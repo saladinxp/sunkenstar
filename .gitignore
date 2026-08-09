@@ -1,0 +1,9 @@
+# 本地数据和构建产物
+/data/
+/dist/
+/chalou
+*.db
+*.db-wal
+*.db-shm
+.env
+node_modules/
