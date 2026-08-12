@@ -1,0 +1,253 @@
+package forum
+
+import (
+	"context"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	entsql "entgo.io/ent/dialect/sql"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/markdown"
+)
+
+// Sort 是主题列表的排序方式。
+type Sort string
+
+const (
+	SortHot    Sort = "hot"    // 热门：按热度
+	SortActive Sort = "active" // 最新回复：按最后回复时间
+	SortNew    Sort = "new"    // 新帖：按发帖时间
+)
+
+// Sorts 是页面上标签页的顺序。
+var Sorts = []Sort{SortHot, SortActive, SortNew}
+
+// ParseSort 解析排序参数，不认识的值当作热门。
+func ParseSort(s string) Sort {
+	switch Sort(s) {
+	case SortActive, SortNew:
+		return Sort(s)
+	}
+	return SortHot
+}
+
+const (
+	ThreadsPerPage = 30
+	PostsPerPage   = 30
+)
+
+// ListOptions 是主题列表的查询条件。
+type ListOptions struct {
+	BoardID  int
+	AuthorID int
+	Sort     Sort
+	Page     int
+}
+
+// ListThreads 返回一页主题，以及是否还有下一页。置顶帖排在前面（个人主页除外）。
+func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread, bool, error) {
+	if o.Page < 1 {
+		o.Page = 1
+	}
+	q := s.db.Thread.Query().WithBoard().WithAuthor().WithLastPoster()
+	if o.BoardID != 0 {
+		q = q.Where(thread.BoardID(o.BoardID))
+	}
+	if o.AuthorID != 0 {
+		q = q.Where(thread.AuthorID(o.AuthorID))
+	} else {
+		q = q.Order(thread.ByPinned(entsql.OrderDesc()))
+	}
+	switch o.Sort {
+	case SortActive:
+		q = q.Order(thread.ByLastPostAt(entsql.OrderDesc()))
+	case SortNew:
+		q = q.Order(thread.ByCreatedAt(entsql.OrderDesc()))
+	default:
+		q = q.Order(thread.ByHotScore(entsql.OrderDesc()))
+	}
+	threads, err := q.Order(thread.ByID(entsql.OrderDesc())).
+		Offset((o.Page - 1) * ThreadsPerPage).
+		Limit(ThreadsPerPage + 1).
+		All(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	more := len(threads) > ThreadsPerPage
+	if more {
+		threads = threads[:ThreadsPerPage]
+	}
+	return threads, more, nil
+}
+
+// Thread 按 ID 取主题，带上版块和作者。
+func (s *Service) Thread(ctx context.Context, id int) (*ent.Thread, error) {
+	t, err := s.db.Thread.Query().Where(thread.ID(id)).WithBoard().WithAuthor().Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrNotFound
+	}
+	return t, err
+}
+
+// Pages 返回主题的总页数。
+func Pages(t *ent.Thread) int { return PageOfFloor(t.ReplyCount + 1) }
+
+// PageOfFloor 返回某一层楼在第几页。
+func PageOfFloor(floor int) int { return (floor-1)/PostsPerPage + 1 }
+
+// Posts 返回主题某一页的楼层。楼层号是连续的，所以按楼层号范围查，能直接用上 (thread_id, floor) 索引。
+func (s *Service) Posts(ctx context.Context, t *ent.Thread, page int) ([]*ent.Post, error) {
+	return s.db.Post.Query().
+		Where(
+			post.ThreadID(t.ID),
+			post.FloorGT((page-1)*PostsPerPage),
+			post.FloorLTE(page*PostsPerPage),
+		).
+		WithAuthor().
+		Order(post.ByFloor()).
+		All(ctx)
+}
+
+// CreateThread 发新帖：在一个事务里创建主题和 1 楼，并更新版块的帖子数。
+func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID int, title, body string) (*ent.Thread, error) {
+	title = strings.Join(strings.Fields(title), " ")
+	body = normalizeBody(body)
+	fe := FormError{}
+	if n := utf8.RuneCountInString(title); n < minTitle || n > maxTitle {
+		fe["title"] = "err.title_length"
+	}
+	checkBody(fe, "body", body)
+	if boardID == 0 {
+		fe["board"] = "err.board_missing"
+	}
+	if len(fe) > 0 {
+		return nil, fe
+	}
+	html, err := markdown.Render(body)
+	if err != nil {
+		return nil, err
+	}
+
+	var t *ent.Thread
+	err = s.tx(ctx, func(tx *ent.Tx) error {
+		b, err := tx.Board.Get(ctx, boardID)
+		if ent.IsNotFound(err) {
+			return FormError{"board": "err.board_missing"}
+		}
+		if err != nil {
+			return err
+		}
+		now := s.Now()
+		t, err = tx.Thread.Create().
+			SetTitle(title).SetBoardID(b.ID).SetAuthorID(author.ID).
+			SetLastPostAt(now).SetLastPosterID(author.ID).
+			SetHotScore(HotScore(0, 0, now, now)).
+			SetCreatedAt(now).SetUpdatedAt(now).
+			Save(ctx)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Post.Create().
+			SetThreadID(t.ID).SetAuthorID(author.ID).SetFloor(1).
+			SetBody(body).SetBodyHTML(html).
+			SetCreatedAt(now).SetUpdatedAt(now).
+			Save(ctx); err != nil {
+			return err
+		}
+		return tx.Board.UpdateOneID(b.ID).AddThreadCount(1).Exec(ctx)
+	})
+	return t, err
+}
+
+// Reply 回帖。楼层号的分配：先原子地把 reply_count 加一，再用新值算楼层号。
+// PostgreSQL 会锁住这一行直到事务结束；SQLite 用 BEGIN IMMEDIATE，整个事务串行。两边都不会出现重复楼层。
+func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int) (*ent.Post, error) {
+	body = normalizeBody(body)
+	fe := FormError{}
+	checkBody(fe, "body", body)
+	if len(fe) > 0 {
+		return nil, fe
+	}
+	html, err := markdown.Render(body)
+	if err != nil {
+		return nil, err
+	}
+
+	var p *ent.Post
+	err = s.tx(ctx, func(tx *ent.Tx) error {
+		t, err := tx.Thread.Get(ctx, threadID)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if t.Locked {
+			return ErrLocked
+		}
+		now := s.Now()
+		// 热度用事务开始时读到的计数估算；极少数并发情况下的误差会被定时重算修正。
+		t, err = tx.Thread.UpdateOneID(threadID).
+			AddReplyCount(1).
+			SetLastPostAt(now).
+			SetLastPosterID(author.ID).
+			SetHotScore(HotScore(t.ReplyCount+1, t.ReactionCount, t.CreatedAt, now)).
+			Save(ctx)
+		if err != nil {
+			return err
+		}
+		floor := t.ReplyCount + 1
+		c := tx.Post.Create().
+			SetThreadID(threadID).SetAuthorID(author.ID).SetFloor(floor).
+			SetBody(body).SetBodyHTML(html).
+			SetCreatedAt(now).SetUpdatedAt(now)
+		if replyTo > 0 && replyTo < floor {
+			c.SetReplyToFloor(replyTo)
+		}
+		p, err = c.Save(ctx)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	p.Edges.Author = author
+	return p, nil
+}
+
+// RecomputeHot 重算最近 14 天有动静的主题的热度（热度会随时间衰减）。
+// 热度是派生数据，这里用原始 SQL 更新，不经过 Ent 钩子，不写变更日志；迁移到新站后由新站自己重算。
+func (s *Service) RecomputeHot(ctx context.Context) (int, error) {
+	now := s.Now()
+	threads, err := s.db.Thread.Query().
+		Where(thread.LastPostAtGT(now.Add(-14*24*time.Hour))).
+		Select(thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldCreatedAt).
+		All(ctx)
+	if err != nil || len(threads) == 0 {
+		return 0, err
+	}
+	err = s.tx(ctx, func(tx *ent.Tx) error {
+		for _, t := range threads {
+			query, args := entsql.Dialect(s.entDialect()).
+				Update(thread.Table).
+				Set(thread.FieldHotScore, HotScore(t.ReplyCount, t.ReactionCount, t.CreatedAt, now)).
+				Where(entsql.EQ(thread.FieldID, t.ID)).
+				Query()
+			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return len(threads), err
+}
+
+func (s *Service) entDialect() string {
+	if s.dialect == "postgres" {
+		return "postgres"
+	}
+	return "sqlite3"
+}

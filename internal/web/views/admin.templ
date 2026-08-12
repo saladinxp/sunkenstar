@@ -1,0 +1,83 @@
+package views
+
+import (
+	"strconv"
+	"sunkenstar/internal/i18n"
+)
+
+// AdminPage 是管理页：概况和版块管理。
+templ AdminPage(p Page, d AdminData) {
+	@Layout(p) {
+		<div class="narrow">
+			<p class="chip-mono">CONSOLE</p>
+			<h1 class="form-title">{ i18n.T(ctx, "admin.heading") }</h1>
+			<div class="stats">
+				<div class="stat card hud">
+					@label("admin.users", "USERS")
+					<b>{ fmtNum(ctx, d.Stats.Users) }</b>
+				</div>
+				<div class="stat card hud">
+					@label("admin.threads", "THREADS")
+					<b>{ fmtNum(ctx, d.Stats.Threads) }</b>
+				</div>
+				<div class="stat card hud">
+					@label("admin.posts", "POSTS")
+					<b>{ fmtNum(ctx, d.Stats.Posts) }</b>
+				</div>
+			</div>
+			<p class="muted small">{ i18n.T(ctx, "admin.version") }: { p.Version } <span class="sep">·</span> { i18n.T(ctx, "admin.db") }: { d.DB }</p>
+			<div class="section-title">
+				@label("admin.boards", "BOARDS")
+			</div>
+			<div class="card table-wrap">
+				<table class="table">
+					<thead>
+						<tr>
+							<th>{ i18n.T(ctx, "admin.name") }</th>
+							<th>{ i18n.T(ctx, "admin.slug") }</th>
+							<th class="num">{ i18n.T(ctx, "admin.threads") }</th>
+							<th class="num">{ i18n.T(ctx, "admin.position") }</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, b := range d.Boards {
+							<tr>
+								<td><a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a></td>
+								<td class="muted"><code>{ b.Slug }</code></td>
+								<td class="num">{ itoa(b.ThreadCount) }</td>
+								<td class="num muted">{ itoa(b.Position) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+			<div class="section-title">
+				@label("admin.new_board", "NEW BOARD")
+			</div>
+			<form method="post" action="/admin/boards" class="form-grid card">
+				@field("slug", i18n.T(ctx, "admin.slug"), i18n.T(ctx, "admin.slug_hint"), errText(ctx, d.Errors, "slug")) {
+					<input id="slug" name="slug" type="text" value={ d.Form.Slug } required maxlength="40" pattern="[a-z0-9][a-z0-9\-]*" autocomplete="off"/>
+				}
+				@field("name", i18n.T(ctx, "admin.name"), "", errText(ctx, d.Errors, "name")) {
+					<input id="name" name="name" type="text" value={ d.Form.Name } required maxlength="30" autocomplete="off"/>
+				}
+				@field("description", i18n.T(ctx, "admin.desc"), "", "") {
+					<input id="description" name="description" type="text" value={ d.Form.Description } maxlength="200" autocomplete="off"/>
+				}
+				@field("color", i18n.T(ctx, "admin.color"), "", "") {
+					<select id="color" name="color">
+						for _, c := range d.Palette {
+							<option value={ c } selected?={ c == d.Form.Color }>{ c }</option>
+						}
+					</select>
+				}
+				@field("position", i18n.T(ctx, "admin.position"), "", "") {
+					<input id="position" name="position" type="number" value={ strconv.Itoa(d.Form.Position) }/>
+				}
+				<div class="form-actions span-2">
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.create") }</button>
+				</div>
+			</form>
+		</div>
+	}
+}

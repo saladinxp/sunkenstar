@@ -1,0 +1,44 @@
+package views
+
+import "sunkenstar/internal/i18n"
+
+// UserPage 是个人主页。
+templ UserPage(p Page, d UserData) {
+	@Layout(p) {
+		<div class="narrow">
+			<header class="profile card hud">
+				<span class={ avatarClass(d.Profile.Username) + " av-lg" } aria-hidden="true">{ initial(d.Profile.Username) }</span>
+				<div>
+					<h1>
+						{ d.Profile.Username }
+						if roleKey(d.Profile) != "" {
+							<span class="badge">{ i18n.T(ctx, roleKey(d.Profile)) }</span>
+						}
+					</h1>
+					<p class="muted">{ joinedText(ctx, d.Profile.CreatedAt) }</p>
+					if d.Profile.Bio != "" {
+						<p>{ d.Profile.Bio }</p>
+					}
+				</div>
+				if d.IsSelf {
+					<form method="post" action="/logout" class="profile-actions">
+						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "nav.logout") }</button>
+					</form>
+				}
+			</header>
+			<div class="section-title">
+				@label("user.threads", "THREADS")
+			</div>
+			if len(d.Threads) == 0 {
+				<p class="empty">{ i18n.T(ctx, "user.no_threads") }</p>
+			} else {
+				<ol class="threads card">
+					for _, t := range d.Threads {
+						@ThreadRow(t, true)
+					}
+				</ol>
+			}
+			@Pager(userPrev(d), userNext(d), "")
+		</div>
+	}
+}

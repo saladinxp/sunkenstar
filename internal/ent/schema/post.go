@@ -1,0 +1,42 @@
+package schema
+
+import (
+	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
+	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
+)
+
+// Post 是楼层。floor=1 是楼主的正文。
+type Post struct{ ent.Schema }
+
+func (Post) Mixin() []ent.Mixin { return []ent.Mixin{TimeMixin{}} }
+
+func (Post) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int("thread_id"),
+		field.Int("author_id"),
+		field.Int("floor").Positive(),
+		field.Text("body").NotEmpty(),
+		// body_html 在写入时渲染好，读取时直接输出，不再跑 Markdown。
+		field.Text("body_html"),
+		field.Int("reply_to_floor").Optional().Nillable(),
+		field.Time("edited_at").Optional().Nillable(),
+	}
+}
+
+func (Post) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("thread", Thread.Type).Ref("posts").Field("thread_id").Unique().Required(),
+		edge.From("author", User.Type).Ref("posts").Field("author_id").Unique().Required(),
+		edge.To("reactions", Reaction.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+	}
+}
+
+func (Post) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("thread_id", "floor").Unique(),
+		index.Fields("author_id"),
+	}
+}

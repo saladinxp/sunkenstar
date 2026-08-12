@@ -1,0 +1,185 @@
+package forum
+
+import (
+	"context"
+	"net/mail"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"sunkenstar/internal/auth"
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/session"
+	"sunkenstar/internal/ent/user"
+)
+
+// SessionTTL 是登录会话的有效期。
+const SessionTTL = 30 * 24 * time.Hour
+
+var (
+	usernameRe    = regexp.MustCompile(`^[\p{L}\p{N}_-]{2,20}$`)
+	reservedNames = map[string]bool{"system": true, "null": true, "undefined": true, "anonymous": true, "deleted": true}
+)
+
+// 用户不存在时也跑一次哈希，让"用户不存在"和"密码错误"的耗时差不多，避免被用来探测用户名。
+var dummyHash = sync.OnceValue(func() string {
+	h, _ := auth.HashPassword("sunkenstar-dummy-password")
+	return h
+})
+
+// Register 注册新用户。第一个注册的用户自动成为管理员。
+func (s *Service) Register(ctx context.Context, username, email, password string) (*ent.User, error) {
+	username = strings.TrimSpace(username)
+	email = strings.ToLower(strings.TrimSpace(email))
+	key := strings.ToLower(username)
+
+	fe := FormError{}
+	if !usernameRe.MatchString(username) || reservedNames[key] {
+		fe["username"] = "err.username_invalid"
+	}
+	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || !strings.Contains(email[strings.LastIndex(email, "@")+1:], ".") {
+		fe["email"] = "err.email_invalid"
+	}
+	switch {
+	case utf8.RuneCountInString(password) < 8:
+		fe["password"] = "err.password_short"
+	case len(password) > 256:
+		fe["password"] = "err.password_long"
+	}
+	if len(fe) > 0 {
+		return nil, fe
+	}
+
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return nil, err
+	}
+	var u *ent.User
+	err = s.tx(ctx, func(tx *ent.Tx) error {
+		if taken, err := tx.User.Query().Where(user.UsernameKey(key)).Exist(ctx); err != nil {
+			return err
+		} else if taken {
+			return FormError{"username": "err.username_taken"}
+		}
+		if taken, err := tx.User.Query().Where(user.Email(email)).Exist(ctx); err != nil {
+			return err
+		} else if taken {
+			return FormError{"email": "err.email_taken"}
+		}
+		n, err := tx.User.Query().Count(ctx)
+		if err != nil {
+			return err
+		}
+		role := user.RoleMember
+		if n == 0 {
+			role = user.RoleAdmin
+		}
+		now := s.Now()
+		u, err = tx.User.Create().
+			SetUsername(username).SetUsernameKey(key).SetEmail(email).
+			SetPasswordHash(hash).SetRole(role).
+			SetCreatedAt(now).SetUpdatedAt(now).
+			Save(ctx)
+		if ent.IsConstraintError(err) {
+			// 两个人同时注册同一个名字时，唯一索引兜底。
+			return FormError{"username": "err.username_taken"}
+		}
+		return err
+	})
+	return u, err
+}
+
+// IsFirstUser 表示还没有任何用户（注册页用来提示"你会成为管理员"）。
+func (s *Service) IsFirstUser(ctx context.Context) (bool, error) {
+	exists, err := s.db.User.Query().Exist(ctx)
+	return !exists, err
+}
+
+// Authenticate 用用户名或邮箱加密码登录。
+func (s *Service) Authenticate(ctx context.Context, login, password string) (*ent.User, error) {
+	login = strings.ToLower(strings.TrimSpace(login))
+	q := s.db.User.Query()
+	if strings.Contains(login, "@") {
+		q = q.Where(user.Email(login))
+	} else {
+		q = q.Where(user.UsernameKey(login))
+	}
+	u, err := q.Only(ctx)
+	if ent.IsNotFound(err) {
+		_, _ = auth.VerifyPassword(password, dummyHash())
+		return nil, FormError{"login": "err.login_failed"}
+	}
+	if err != nil {
+		return nil, err
+	}
+	ok, err := auth.VerifyPassword(password, u.PasswordHash)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, FormError{"login": "err.login_failed"}
+	}
+	return u, nil
+}
+
+// CreateSession 创建会话，返回令牌原文（只给 Cookie 用，数据库存哈希）和过期时间。
+func (s *Service) CreateSession(ctx context.Context, userID int, ip, userAgent string) (string, time.Time, error) {
+	token, err := auth.NewToken()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	now := s.Now()
+	exp := now.Add(SessionTTL)
+	_, err = s.db.Session.Create().
+		SetTokenHash(auth.HashToken(token)).
+		SetUserID(userID).
+		SetExpiresAt(exp).
+		SetIP(truncate(ip, 64)).
+		SetUserAgent(truncate(userAgent, 512)).
+		SetCreatedAt(now).
+		Save(ctx)
+	return token, exp, err
+}
+
+// UserBySession 根据令牌找到登录用户。令牌无效或过期时返回 nil, nil。
+func (s *Service) UserBySession(ctx context.Context, token string) (*ent.User, error) {
+	if token == "" {
+		return nil, nil
+	}
+	sess, err := s.db.Session.Query().
+		Where(session.TokenHash(auth.HashToken(token)), session.ExpiresAtGT(s.Now())).
+		WithUser().
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return sess.Edges.User, nil
+}
+
+// DeleteSession 退出登录。
+func (s *Service) DeleteSession(ctx context.Context, token string) error {
+	if token == "" {
+		return nil
+	}
+	_, err := s.db.Session.Delete().Where(session.TokenHash(auth.HashToken(token))).Exec(ctx)
+	return err
+}
+
+// CleanupSessions 删除过期会话，返回删除的数量。
+func (s *Service) CleanupSessions(ctx context.Context) (int, error) {
+	return s.db.Session.Delete().Where(session.ExpiresAtLT(s.Now())).Exec(ctx)
+}
+
+// UserByName 按用户名查找（不区分大小写）。
+func (s *Service) UserByName(ctx context.Context, name string) (*ent.User, error) {
+	u, err := s.db.User.Query().Where(user.UsernameKey(strings.ToLower(name))).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrNotFound
+	}
+	return u, err
+}

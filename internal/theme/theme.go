@@ -1,0 +1,44 @@
+// Package theme 列出站点的风格和配色。
+//
+// 外观分三层，可以随意组合：
+//
+//	风格 skin：整套布局和装饰，样式在 static/skin-<名字>.css
+//	配色 theme：一组颜色，所有风格通用，样式在 static/app.css
+//	模式 mode：白天、黑夜或跟随系统，每套配色都有两个版本
+package theme
+
+import "slices"
+
+// Skins 是所有风格，来自我们自己的主题：
+//
+//	muse  缪斯：博客主题的 HUD 皮肤，扫描线、蜂巢、角标、状态栏和跑马灯（默认）
+//	nano  纳米：探针主题，细线方框、双语小标签、卡片阵列
+//	clean 简约：左边版块导航、右边列表，安静的阅读型
+var Skins = []string{"muse", "nano", "clean"}
+
+// Names 是所有配色，配色来自博客主题和探针主题：
+//
+//	rose   玫瑰金：博客 HUD 的玫瑰金（默认）
+//	ice    冰蓝：博客 HUD 的冰蓝
+//	white  素白：博客 HUD 的素白
+//	nebula 星云：探针主题的紫到青
+//	teal   青碧：老博客主题的青色
+var Names = []string{"rose", "ice", "white", "nebula", "teal"}
+
+// Modes 是白天、黑夜的选择。auto 跟随系统设置。
+var Modes = []string{"auto", "light", "dark"}
+
+// DefaultSkin 是没设置 SUNKENSTAR_SKIN 时的风格。
+const DefaultSkin = "muse"
+
+// Default 是没设置 SUNKENSTAR_THEME 时的配色。
+const Default = "rose"
+
+// ValidSkin 判断风格名是否存在。
+func ValidSkin(name string) bool { return slices.Contains(Skins, name) }
+
+// Valid 判断配色名是否存在。
+func Valid(name string) bool { return slices.Contains(Names, name) }
+
+// ValidMode 判断模式是否存在。
+func ValidMode(mode string) bool { return slices.Contains(Modes, mode) }

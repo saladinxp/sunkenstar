@@ -1,7 +1,7 @@
 # 本地数据和构建产物
 /data/
 /dist/
-/chalou
+/sunkenstar
 *.db
 *.db-wal
 *.db-shm

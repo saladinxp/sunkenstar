@@ -1,0 +1,304 @@
+package web_test
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+
+	"sunkenstar/internal/config"
+	"sunkenstar/internal/db"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/web"
+)
+
+type env struct {
+	t   *testing.T
+	srv *httptest.Server
+	svc *forum.Service
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	dir := t.TempDir()
+	cfg, err := config.Load([]string{"--data-dir", dir, "--db-dsn", filepath.Join(dir, "test.db"), "--lang", "zh-CN"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := db.Open(cfg.DBDriver, cfg.DBDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { client.Close() })
+	ctx := context.Background()
+	if err := db.Migrate(ctx, client); err != nil {
+		t.Fatal(err)
+	}
+	svc := forum.New(client, cfg.DBDriver)
+	if err := svc.EnsureDefaultBoards(ctx, cfg.Lang); err != nil {
+		t.Fatal(err)
+	}
+	s, err := web.New(cfg, svc, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(s)
+	t.Cleanup(srv.Close)
+	return &env{t: t, srv: srv, svc: svc}
+}
+
+// client 是一个带 Cookie 的浏览器。follow 为 false 时不自动跟随跳转。
+func (e *env) client(follow bool) *http.Client {
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar}
+	if !follow {
+		c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
+	return c
+}
+
+func (e *env) do(c *http.Client, method, path string, form url.Values, headers map[string]string) (*http.Response, string) {
+	e.t.Helper()
+	var body io.Reader
+	if form != nil {
+		body = strings.NewReader(form.Encode())
+	}
+	req, err := http.NewRequest(method, e.srv.URL+path, body)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if form != nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	res, err := c.Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	return res, string(b)
+}
+
+func expect(t *testing.T, res *http.Response, status int) {
+	t.Helper()
+	if res.StatusCode != status {
+		t.Fatalf("%s %s：状态码 %d，应为 %d", res.Request.Method, res.Request.URL.Path, res.StatusCode, status)
+	}
+}
+
+func TestPagesAndHeaders(t *testing.T) {
+	e := newEnv(t)
+	c := e.client(true)
+
+	res, html := e.do(c, "GET", "/", nil, nil)
+	expect(t, res, 200)
+	if !strings.Contains(html, "沉星") {
+		t.Error("首页没有中文站名")
+	}
+	for _, h := range []string{"Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy"} {
+		if res.Header.Get(h) == "" {
+			t.Errorf("缺少响应头 %s", h)
+		}
+	}
+	if csp := res.Header.Get("Content-Security-Policy"); strings.Contains(csp, "unsafe-inline") || strings.Contains(csp, "unsafe-eval") {
+		t.Errorf("CSP 不应允许内联脚本：%s", csp)
+	}
+
+	// 静态文件带版本号，长期缓存。
+	m := regexp.MustCompile(`href="(/static/app\.css\?v=[^"]+)"`).FindStringSubmatch(html)
+	if m == nil {
+		t.Fatal("首页没有引用带版本号的 app.css")
+	}
+	res, _ = e.do(c, "GET", m[1], nil, nil)
+	expect(t, res, 200)
+	if cc := res.Header.Get("Cache-Control"); !strings.Contains(cc, "immutable") {
+		t.Errorf("带版本号的静态文件应该长期缓存，实际 %q", cc)
+	}
+
+	res, html = e.do(c, "GET", "/nope", nil, nil)
+	expect(t, res, 404)
+	if !strings.Contains(html, "404") {
+		t.Error("404 页面没有错误码")
+	}
+
+	res, _ = e.do(c, "GET", "/healthz", nil, nil)
+	expect(t, res, 200)
+
+	// 切到英文后，没设置站名时显示英文默认名。
+	res, html = e.do(c, "GET", "/lang/en?next=/", nil, nil)
+	expect(t, res, 200)
+	if !strings.Contains(html, `lang="en"`) || strings.Contains(html, `<span class="brand-name">沉星</span>`) {
+		t.Error("切换英文后站名或语言没有变")
+	}
+}
+
+func TestForumFlow(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	c := e.client(true)
+
+	// 注册：第一个用户自动成为管理员，注册完直接登录。
+	res, _ := e.do(c, "POST", "/register", url.Values{
+		"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"correct horse"},
+	}, nil)
+	expect(t, res, 200)
+	if res.Request.URL.Path != "/" {
+		t.Fatalf("注册后应回到首页，实际 %s", res.Request.URL.Path)
+	}
+	res, _ = e.do(c, "GET", "/admin", nil, nil)
+	expect(t, res, 200)
+
+	// 发帖。
+	boards, err := e.svc.Boards(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, html := e.do(c, "POST", "/new", url.Values{
+		"board": {strconv.Itoa(boards[0].ID)}, "title": {"第一个帖子"}, "body": {"楼主的**正文**"},
+	}, nil)
+	expect(t, res, 200)
+	if !strings.HasPrefix(res.Request.URL.Path, "/t/") || !strings.Contains(html, "<strong>正文</strong>") {
+		t.Fatalf("发帖后应跳到帖子页，实际 %s", res.Request.URL.Path)
+	}
+	threadPath := res.Request.URL.Path
+
+	// HTMX 回帖：返回新楼层的片段。
+	hx := map[string]string{"HX-Request": "true"}
+	res, frag := e.do(c, "POST", threadPath+"/reply", url.Values{"body": {"沙发！"}, "page": {"1"}, "reply_to": {"1"}}, hx)
+	expect(t, res, 200)
+	if !strings.Contains(frag, `id="f2"`) || strings.Contains(frag, "<html") {
+		t.Fatalf("HTMX 回帖应只返回第 2 楼的片段：%.200s", frag)
+	}
+
+	// 空回复：HTMX 请求把错误放进 #reply-error。
+	res, frag = e.do(c, "POST", threadPath+"/reply", url.Values{"body": {"   "}, "page": {"1"}}, hx)
+	if res.Header.Get("HX-Retarget") != "#reply-error" || frag == "" {
+		t.Fatalf("空回复应返回错误提示，HX-Retarget=%q body=%q", res.Header.Get("HX-Retarget"), frag)
+	}
+
+	// 表情回应：点一下亮，再点一下灭。
+	id, _ := strconv.Atoi(strings.TrimPrefix(threadPath, "/t/"))
+	th, err := e.svc.Thread(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	posts, err := e.svc.Posts(ctx, th, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reactPath := "/p/" + strconv.Itoa(posts[0].ID) + "/react"
+	_, frag = e.do(c, "POST", reactPath, url.Values{"e": {"🍉"}}, hx)
+	if !strings.Contains(frag, `class="rx on"`) {
+		t.Fatalf("点表情后应高亮：%.300s", frag)
+	}
+	_, frag = e.do(c, "POST", reactPath, url.Values{"e": {"🍉"}}, hx)
+	if strings.Contains(frag, `class="rx on"`) {
+		t.Fatal("再点一次应取消")
+	}
+
+	// 退出后不能再发帖。
+	res, _ = e.do(c, "POST", "/logout", url.Values{}, nil)
+	expect(t, res, 200)
+	res, _ = e.do(c, "GET", "/new", nil, nil)
+	if res.Request.URL.Path != "/login" {
+		t.Fatalf("退出后访问发帖页应跳到登录页，实际 %s", res.Request.URL.Path)
+	}
+
+	// 用用户名或邮箱都能登录。
+	res, _ = e.do(c, "POST", "/login", url.Values{"login": {"cat@example.com"}, "password": {"correct horse"}, "next": {threadPath}}, nil)
+	expect(t, res, 200)
+	if res.Request.URL.Path != threadPath {
+		t.Fatalf("登录后应回到原来的页面，实际 %s", res.Request.URL.Path)
+	}
+	res, html = e.do(c, "POST", "/login", url.Values{"login": {"阿猫"}, "password": {"wrong password"}}, nil)
+	if res.StatusCode == 200 && res.Request.URL.Path != "/login" {
+		t.Fatal("密码错误不应登录成功")
+	}
+	_ = html
+}
+
+func TestGuards(t *testing.T) {
+	e := newEnv(t)
+	anon := e.client(false)
+
+	// 没登录不能回帖，跳到登录页并带上回跳地址。
+	res, _ := e.do(anon, "POST", "/t/1/reply", url.Values{"body": {"hi"}}, nil)
+	if res.StatusCode != http.StatusSeeOther || !strings.HasPrefix(res.Header.Get("Location"), "/login?next=") {
+		t.Fatalf("未登录回帖应跳转登录，实际 %d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+
+	// 跨站提交表单被拒绝。
+	res, _ = e.do(anon, "POST", "/login", url.Values{"login": {"x"}, "password": {"y"}}, map[string]string{
+		"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site",
+	})
+	expect(t, res, http.StatusForbidden)
+
+	// 普通用户进不了管理页。
+	c := e.client(true)
+	e.do(c, "POST", "/register", url.Values{"username": {"admin1"}, "email": {"a@example.com"}, "password": {"password-1"}}, nil)
+	c2 := e.client(true)
+	e.do(c2, "POST", "/register", url.Values{"username": {"member"}, "email": {"m@example.com"}, "password": {"password-2"}}, nil)
+	res, _ = e.do(c2, "GET", "/admin", nil, nil)
+	expect(t, res, http.StatusForbidden)
+
+	// 外站地址不能当回跳目标。
+	res, _ = e.do(e.client(false), "POST", "/login", url.Values{"login": {"member"}, "password": {"password-2"}, "next": {"//evil.example/x"}}, nil)
+	if loc := res.Header.Get("Location"); res.StatusCode != http.StatusSeeOther || loc != "/" {
+		t.Fatalf("外站回跳地址应被改成 /，实际 %d %q", res.StatusCode, loc)
+	}
+}
+
+func TestThemeSwitch(t *testing.T) {
+	e := newEnv(t)
+	c := e.client(true)
+
+	res, html := e.do(c, "GET", "/", nil, nil)
+	expect(t, res, 200)
+	if !strings.Contains(html, `data-skin="muse"`) || !strings.Contains(html, `data-theme="rose"`) || !strings.Contains(html, `data-mode="auto"`) {
+		t.Fatal("默认应是缪斯风格、玫瑰金配色、跟随系统")
+	}
+	if !strings.Contains(html, "skin-muse.css") || !strings.Contains(html, `class="m-hero"`) {
+		t.Fatal("缪斯风格应加载 skin-muse.css 并显示状态栏欢迎区")
+	}
+	res, html = e.do(c, "GET", "/theme/teal?next=/", nil, nil)
+	expect(t, res, 200)
+	if !strings.Contains(html, `data-theme="teal"`) {
+		t.Fatal("换成青碧后页面没有变")
+	}
+	res, html = e.do(c, "GET", "/mode/dark?next=/", nil, nil)
+	expect(t, res, 200)
+	if !strings.Contains(html, `data-mode="dark"`) || !strings.Contains(html, `data-theme="teal"`) {
+		t.Fatal("换成黑夜后应保留青碧配色")
+	}
+
+	// 换风格：页面结构跟着变，配色和模式不变。
+	res, html = e.do(c, "GET", "/skin/nano?next=/", nil, nil)
+	expect(t, res, 200)
+	if !strings.Contains(html, `data-skin="nano"`) || !strings.Contains(html, "skin-nano.css") || !strings.Contains(html, `class="n-top"`) {
+		t.Fatal("换成纳米风格后应加载 skin-nano.css 并显示数字卡片")
+	}
+	if !strings.Contains(html, `data-theme="teal"`) || !strings.Contains(html, `data-mode="dark"`) {
+		t.Fatal("换风格不应改配色和模式")
+	}
+	res, html = e.do(c, "GET", "/skin/clean?next=/", nil, nil)
+	expect(t, res, 200)
+	if !strings.Contains(html, `data-skin="clean"`) || !strings.Contains(html, `class="layout"`) {
+		t.Fatal("换成简约风格后应是左边版块导航的布局")
+	}
+
+	for _, bad := range []string{"/theme/nope", "/skin/nope", "/mode/nope"} {
+		res, _ = e.do(c, "GET", bad, nil, nil)
+		expect(t, res, 404)
+	}
+}

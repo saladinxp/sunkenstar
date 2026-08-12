@@ -1,0 +1,247 @@
+// Package seed 写入演示数据，方便开发和截图。只在空库或测试库上用。
+package seed
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+)
+
+// Password 是所有演示账号的密码。
+const Password = "demo-password"
+
+type reply struct {
+	who  string
+	body string
+	to   int // 回复第几楼，0 表示不指定
+}
+
+type thread struct {
+	board, who, title, body string
+	hoursAgo                float64
+	pinned                  bool
+	replies                 []reply
+	reactions               map[string][]string // 用户名 → 给 1 楼点的表情
+}
+
+// Run 写入演示数据。数据库里已经有主题时什么都不做。
+func Run(ctx context.Context, svc *forum.Service, lang string) error {
+	if n, err := svc.DB().Thread.Query().Count(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		return errors.New("数据库里已经有帖子了，演示数据只能写进空库")
+	}
+	users, threads := zhUsers, zhThreads
+	if lang == "en" {
+		users, threads = enUsers, enThreads
+	}
+
+	accounts := map[string]*ent.User{}
+	for i, name := range users {
+		u, err := svc.Register(ctx, name, fmt.Sprintf("demo%d@example.com", i+1), Password)
+		if err != nil {
+			return fmt.Errorf("创建用户 %s：%w", name, err)
+		}
+		accounts[name] = u
+	}
+	boards, err := svc.Boards(ctx)
+	if err != nil {
+		return err
+	}
+	boardID := map[string]int{}
+	for _, b := range boards {
+		boardID[b.Slug] = b.ID
+	}
+
+	realNow := svc.Now
+	defer func() { svc.Now = realNow }()
+	now := realNow()
+
+	for _, t := range threads {
+		start := now.Add(-time.Duration(t.hoursAgo * float64(time.Hour)))
+		at := func(d time.Duration) func() time.Time { return func() time.Time { return start.Add(d) } }
+
+		svc.Now = at(0)
+		th, err := svc.CreateThread(ctx, accounts[t.who], boardID[t.board], t.title, t.body)
+		if err != nil {
+			return fmt.Errorf("发帖 %q：%w", t.title, err)
+		}
+		// 回复均匀分布在发帖之后、现在之前的这段时间里。
+		span := now.Sub(start)
+		for i, r := range t.replies {
+			svc.Now = at(span * time.Duration(i+1) / time.Duration(len(t.replies)+1))
+			if _, err := svc.Reply(ctx, accounts[r.who], th.ID, r.body, r.to); err != nil {
+				return fmt.Errorf("回帖 %q：%w", t.title, err)
+			}
+		}
+		posts, err := svc.Posts(ctx, th, 1)
+		if err != nil {
+			return err
+		}
+		for who, emojis := range t.reactions {
+			for _, e := range emojis {
+				svc.Now = at(span / 2)
+				if _, err := svc.ToggleReaction(ctx, accounts[who].ID, posts[0].ID, e); err != nil {
+					return err
+				}
+			}
+		}
+		// 给回复也点一些表情，让页面看起来像真的有人在玩。
+		for i, p := range posts[1:] {
+			if i%3 == 0 {
+				who := users[(i+1)%len(users)]
+				if _, err := svc.ToggleReaction(ctx, accounts[who].ID, p.ID, forum.ReactionKinds[i%len(forum.ReactionKinds)].Emoji); err != nil {
+					return err
+				}
+			}
+		}
+		if t.pinned {
+			if err := svc.DB().Thread.UpdateOneID(th.ID).SetPinned(true).Exec(ctx); err != nil {
+				return err
+			}
+		}
+	}
+	svc.Now = realNow
+	_, err = svc.RecomputeHot(ctx)
+	return err
+}
+
+var zhUsers = []string{"阿猫", "小狗子", "吃瓜群众", "夜猫子", "路人甲", "Mochi"}
+
+var zhThreads = []thread{
+	{
+		board: "meta", who: "阿猫", hoursAgo: 96, pinned: true,
+		title: "欢迎来到沉星，先来报个到吧",
+		body:  "这里是**沉星**。\n\n名字的意思是：沉在海底的星星，蛰伏着，等哪天一鸣惊人。每个人都可能是那颗星。\n\n几条简单的规矩：\n\n1. 友善一点，吵架可以，别人身攻击\n2. 吃瓜请注明来源\n3. 盖楼欢迎，水贴适度\n\n回复报个到，说说你从哪儿来、平时喜欢玩什么。",
+		replies: []reply{
+			{"小狗子", "报到！温哥华，平时打打游戏。", 0},
+			{"吃瓜群众", "报到，主要是来吃瓜的 🍉", 0},
+			{"夜猫子", "凌晨三点报到，时差党。", 0},
+			{"Mochi", "Hello from Tokyo. 中文还在学，请多指教！", 0},
+			{"路人甲", "路过，顺手报个到。", 0},
+			{"阿猫", "欢迎欢迎，@Mochi 中文已经很好了", 4},
+		},
+		reactions: map[string][]string{"小狗子": {"👍"}, "吃瓜群众": {"👍", "🔥"}, "夜猫子": {"👍"}, "Mochi": {"👍"}},
+	},
+	{
+		board: "melon", who: "吃瓜群众", hoursAgo: 6,
+		title: "隔壁小区的猫又把快递站占领了",
+		body:  "今天去拿快递，发现货架最上层趴着三只猫，快递小哥说已经赶了一个星期了，赶不走。\n\n现在大家拿快递都要先跟猫打招呼。",
+		replies: []reply{
+			{"阿猫", "这是我亲戚。", 0},
+			{"小狗子", "建议快递站改名叫猫站", 0},
+			{"夜猫子", "有图吗？没图不信", 0},
+			{"吃瓜群众", "图明天补，今天被猫凶了不敢拍", 4},
+			{"路人甲", "猫：这里是我先来的", 0},
+			{"Mochi", "日本也有猫站长，车站的那种，很有名", 0},
+			{"小狗子", "那不就是招财猫上岗了", 0},
+			{"夜猫子", "坐等后续", 0},
+			{"阿猫", "猫只是在帮忙看守快递，不要误会", 0},
+			{"路人甲", "快递员：工资得分一半给猫", 0},
+			{"吃瓜群众", "更新：快递站给猫放了个纸箱，猫进去就不出来了", 0},
+			{"Mochi", "纸箱是猫的终极弱点", 0},
+		},
+		reactions: map[string][]string{"阿猫": {"😂", "🍉"}, "小狗子": {"😂"}, "夜猫子": {"🍉"}, "路人甲": {"🍉"}, "Mochi": {"😂", "🍉"}},
+	},
+	{
+		board: "chat", who: "夜猫子", hoursAgo: 11,
+		title: "番茄炒蛋到底先放番茄还是先放蛋？",
+		body:  "和室友吵了一晚上，谁也说服不了谁。\n\n- 先炒蛋派：蛋嫩，最后再回锅\n- 先番茄派：汁多，蛋直接裹上汁\n\n求各位评评理。",
+		replies: []reply{
+			{"小狗子", "先蛋，没有讨论空间", 0},
+			{"路人甲", "先番茄，汁才够", 0},
+			{"阿猫", "我选择点外卖", 0},
+			{"吃瓜群众", "加不加糖才是真正的战场", 0},
+			{"Mochi", "日本的做法是……我们好像不太做这个菜", 0},
+			{"小狗子", "加糖的出去", 4},
+			{"夜猫子", "楼上冷静", 0},
+			{"路人甲", "其实都可以，好吃就行（被两派一起骂）", 0},
+		},
+		reactions: map[string][]string{"小狗子": {"🔥"}, "路人甲": {"🔥"}, "吃瓜群众": {"🍉", "😂"}},
+	},
+	{
+		board: "screen", who: "路人甲", hoursAgo: 28,
+		title: "有没有那种看完会想很久的电影？求推荐",
+		body:  "最近剧荒。想找那种看完不会马上忘、会在脑子里转好几天的。\n\n类型不限，别太吓人就行。",
+		replies: []reply{
+			{"夜猫子", "《星际穿越》，每次看都想给家里打电话", 0},
+			{"Mochi", "《千与千寻》，小时候看和长大看完全不一样", 0},
+			{"阿猫", "《海上钢琴师》，想了很多年", 0},
+			{"小狗子", "《楚门的世界》，看完怀疑人生", 0},
+			{"路人甲", "收藏了，周末一部一部来", 0},
+		},
+		reactions: map[string][]string{"夜猫子": {"👍"}, "阿猫": {"👍"}},
+	},
+	{
+		board: "games", who: "小狗子", hoursAgo: 2.5,
+		title: "周末开黑缺一个辅助，有人吗",
+		body:  "周六晚上 8 点（美西时间），三缺一，会玩辅助的来。不会也行，开心最重要。",
+		replies: []reply{
+			{"夜猫子", "美西 8 点是我这边的中午，可以", 0},
+			{"Mochi", "我可以试试，但是我很菜", 0},
+			{"小狗子", "菜没关系，我们也菜", 2},
+		},
+	},
+	{
+		board: "chat", who: "Mochi", hoursAgo: 0.6,
+		title: "你们上班摸鱼都干嘛",
+		body:  "我先来：假装在看文档，其实在逛论坛。",
+		replies: []reply{
+			{"吃瓜群众", "就是现在", 0},
+		},
+		reactions: map[string][]string{"吃瓜群众": {"😂"}, "路人甲": {"😂"}},
+	},
+	{
+		board: "melon", who: "路人甲", hoursAgo: 52,
+		title: "楼下装修已经第三个月了",
+		body:  "每天早上九点准时开钻，比闹钟还准。\n\n问了物业，说手续齐全。我现在已经能听出来哪天是在打墙、哪天是在铺砖。",
+		replies: []reply{
+			{"夜猫子", "这是练出了听声辨位", 0},
+			{"阿猫", "建议录下来做成白噪音", 0},
+			{"吃瓜群众", "等装修完记得去参观一下，看看三个月到底装了什么", 0},
+		},
+		reactions: map[string][]string{"夜猫子": {"😮"}},
+	},
+	{
+		board: "games", who: "夜猫子", hoursAgo: 0.2,
+		title: "记录一下：连输十把之后终于赢了一把",
+		body:  "没什么好说的，就是想发出来。",
+	},
+}
+
+var enUsers = []string{"mochi", "nightowl", "pixel", "juniper", "sam"}
+
+var enThreads = []thread{
+	{
+		board: "meta", who: "mochi", hoursAgo: 96, pinned: true,
+		title: "Welcome to SunkenStar, say hi",
+		body:  "This is **SunkenStar**. Sunken, not lost: every hidden star gets its moment.\n\nA few ground rules:\n\n1. Be kind\n2. Cite your gossip\n3. Long threads welcome\n\nReply and tell us where you're from.",
+		replies: []reply{
+			{"nightowl", "Hi from Vancouver, 3am as usual.", 0},
+			{"pixel", "Here for the games board.", 0},
+			{"juniper", "Hello! Lurker turned poster.", 0},
+		},
+		reactions: map[string][]string{"nightowl": {"👍"}, "pixel": {"👍"}},
+	},
+	{
+		board: "chat", who: "nightowl", hoursAgo: 5,
+		title: "Pineapple on pizza: final answer?",
+		body:  "Settle it once and for all.",
+		replies: []reply{
+			{"pixel", "Yes. Next question.", 0},
+			{"sam", "Absolutely not.", 0},
+			{"juniper", "Only with jalapeños.", 0},
+			{"mochi", "I'm just here to watch.", 0},
+		},
+		reactions: map[string][]string{"mochi": {"🍉", "😂"}, "sam": {"🔥"}},
+	},
+	{
+		board: "games", who: "pixel", hoursAgo: 0.3,
+		title: "Finally won after ten losses in a row",
+		body:  "That's it. That's the post.",
+	},
+}

@@ -1,0 +1,268 @@
+package web
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"runtime/debug"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/time/rate"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/i18n"
+)
+
+type ctxKey int
+
+const (
+	keyUser ctxKey = iota
+	keyClient
+)
+
+type clientInfo struct {
+	ip    string
+	https bool
+}
+
+func currentUser(ctx context.Context) *ent.User {
+	u, _ := ctx.Value(keyUser).(*ent.User)
+	return u
+}
+
+func client(ctx context.Context) clientInfo {
+	c, _ := ctx.Value(keyClient).(clientInfo)
+	return c
+}
+
+// recoverPanics 防止一个请求的 panic 让整个程序退出。
+func (s *Server) recoverPanics(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				if v == http.ErrAbortHandler {
+					panic(v)
+				}
+				s.log.Error("panic", "err", v, "path", r.URL.Path, "stack", string(debug.Stack()))
+				s.errorPage(w, r, http.StatusInternalServerError)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	if r.status == 0 {
+		r.status = code
+	}
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *statusRecorder) Write(b []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	return r.ResponseWriter.Write(b)
+}
+
+// Unwrap 让 http.ResponseController（以后做 SSE 时会用到）能拿到底层的 ResponseWriter。
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+// logRequests 记录每个请求。静态资源和健康检查太多，不记。
+func (s *Server) logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/healthz" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		start := time.Now()
+		rec := &statusRecorder{ResponseWriter: w}
+		next.ServeHTTP(rec, r)
+		s.log.Info("http",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", rec.status,
+			"ms", time.Since(start).Milliseconds(),
+			"ip", client(r.Context()).ip,
+		)
+	})
+}
+
+// securityHeaders 加上安全响应头。CSP 只允许本站的脚本和样式，所以页面里没有内联脚本和内联样式。
+func securityHeaders(next http.Handler) http.Handler {
+	const csp = "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; " +
+		"object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", csp)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// withClientInfo 算出真实 IP 和是否 HTTPS。
+// 只有请求来自信任的代理（默认只有本机）时，才看 X-Forwarded-For 和 X-Forwarded-Proto，
+// 否则任何人都能伪造 IP 绕过限流。
+func (s *Server) withClientInfo(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			host = r.RemoteAddr
+		}
+		remote, _ := netip.ParseAddr(host)
+		remote = remote.Unmap()
+		ip := remote
+		https := r.TLS != nil
+		if remote.IsValid() && s.trusted(remote) {
+			// 从右往左找第一个不是代理的地址：最右边是离我们最近的一跳，最难伪造。
+			hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+			for i := len(hops) - 1; i >= 0; i-- {
+				a, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+				if err != nil {
+					break
+				}
+				ip = a.Unmap()
+				if !s.trusted(ip) {
+					break
+				}
+			}
+			if strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+				https = true
+			}
+		}
+		ipStr := host
+		if ip.IsValid() {
+			ipStr = ip.String()
+		}
+		ctx := context.WithValue(r.Context(), keyClient, clientInfo{ip: ipStr, https: https || s.cfg.HTTPS()})
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// withLang 选择界面语言。
+func (s *Server) withLang(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(i18n.WithLang(r.Context(), i18n.Detect(r, s.cfg.Lang))))
+	})
+}
+
+// withUser 根据会话 Cookie 找到登录用户。数据库出错时按游客处理，不让整个页面挂掉。
+func (s *Server) withUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/static/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
+			u, err := s.svc.UserBySession(r.Context(), c.Value)
+			if err != nil {
+				s.log.Error("读取会话失败", "err", err)
+			}
+			if u != nil {
+				r = r.WithContext(context.WithValue(r.Context(), keyUser, u))
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// requireUser 要求登录。没登录时跳到登录页，登录后回到原来的页面。
+func (s *Server) requireUser(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if currentUser(r.Context()) == nil {
+			next := r.URL.RequestURI()
+			if r.Method != http.MethodGet {
+				// POST 之后跳回来是没有意义的，跳回来源页面。
+				next = "/"
+				if ref := r.Referer(); ref != "" {
+					next = refererPath(ref)
+				}
+			}
+			redirect(w, r, "/login?next="+url.QueryEscape(next))
+			return
+		}
+		next(w, r)
+	}
+}
+
+// requireAdmin 要求管理员。
+func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
+	return s.requireUser(func(w http.ResponseWriter, r *http.Request) {
+		if u := currentUser(r.Context()); u.Role != user.RoleAdmin {
+			s.errorPage(w, r, http.StatusForbidden)
+			return
+		}
+		next(w, r)
+	})
+}
+
+// ---- 限流 ----
+
+// limiter 是按 IP 的令牌桶。只在单个进程内有效；以后多实例部署时换成 Redis 或 PostgreSQL。
+type limiter struct {
+	mu    sync.Mutex
+	r     rate.Limit
+	burst int
+	m     map[string]*limEntry
+}
+
+type limEntry struct {
+	l    *rate.Limiter
+	seen time.Time
+}
+
+func newLimiter(r rate.Limit, burst int) *limiter {
+	return &limiter{r: r, burst: burst, m: map[string]*limEntry{}}
+}
+
+func (l *limiter) allow(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	e, ok := l.m[key]
+	if !ok {
+		e = &limEntry{l: rate.NewLimiter(l.r, l.burst)}
+		l.m[key] = e
+	}
+	e.seen = time.Now()
+	return e.l.Allow()
+}
+
+// cleanup 删除很久没出现的 IP，防止表无限变大。
+func (l *limiter) cleanup(idle time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	cut := time.Now().Add(-idle)
+	for k, e := range l.m {
+		if e.seen.Before(cut) {
+			delete(l.m, k)
+		}
+	}
+}
+
+func (s *Server) allow(l *limiter, r *http.Request) bool {
+	return l.allow(client(r.Context()).ip)
+}
+
+func refererPath(ref string) string {
+	i := strings.Index(ref, "://")
+	if i < 0 {
+		return "/"
+	}
+	rest := ref[i+3:]
+	if j := strings.Index(rest, "/"); j >= 0 {
+		return safeNext(rest[j:])
+	}
+	return "/"
+}

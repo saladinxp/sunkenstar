@@ -1,0 +1,520 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// ListPage 是首页和版块页。三种风格的布局不一样：
+//
+//	muse  缪斯：顶上是状态栏、跑马灯和大日期，下面左边列表、右边挂件
+//	nano  纳米：顶上一排数字卡片，下面是主题卡片阵列
+//	clean 简约：左边版块导航，右边列表
+templ ListPage(p Page, d ListData) {
+	@Layout(p) {
+		switch p.Skin {
+			case "nano":
+				@nanoList(p, d)
+			case "clean":
+				@cleanList(p, d)
+			default:
+				@museList(p, d)
+		}
+	}
+}
+
+// ---------- 缪斯 ----------
+templ museList(p Page, d ListData) {
+	if d.Hero && d.Stats != nil {
+		@museHero(p, d)
+	}
+	<div class="m-grid">
+		<section class="m-main">
+			if d.Board != nil {
+				@BoardHero(d.Board)
+			}
+			<header class="sec-head">
+				<div class="sec-row">
+					<span class="sec-bar" aria-hidden="true"></span>
+					<h2>
+						if d.Board != nil {
+							{ d.Board.Name }
+						} else {
+							{ i18n.T(ctx, "sec.threads") }
+						}
+					</h2>
+					<span class="sec-line" aria-hidden="true"></span>
+					<span class="sec-num" aria-hidden="true">{ secNum(1) }</span>
+					<span class="sec-tag" aria-hidden="true">SEC.{ secNum(1) }</span>
+				</div>
+				<p class="sec-sub">{ sortEN(d.Sort) } · { itoa(d.threadTotal()) } THREADS</p>
+			</header>
+			<div class="m-filterbar">
+				<nav class="m-filter">
+					<span class="m-filter-label">FILTER<b>{ i18n.T(ctx, "filter.label") }</b></span>
+					<a href={ listURL("/", d.Sort, 1) } class={ templ.KV("on", d.Board == nil) }>
+						{ i18n.T(ctx, "board.all") }
+						if d.Stats != nil {
+							<span class="num">{ itoa(d.Stats.Threads) }</span>
+						}
+					</a>
+					for _, b := range d.Boards {
+						<a href={ listURL(boardURL(b.Slug), d.Sort, 1) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+							{ b.Name }
+							<span class="num">{ itoa(b.ThreadCount) }</span>
+						</a>
+					}
+				</nav>
+				@sortSeg(d)
+			</div>
+			@threadRows(d)
+			@Pager(listPrev(d), listNext(d), "")
+		</section>
+		<aside class="m-side">
+			if d.Stats != nil {
+				<section class="widget">
+					<header class="widget-head">
+						<span class="widget-ico" aria-hidden="true">
+							<svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z" fill="currentColor"></path></svg>
+						</span>
+						<h3>{ i18n.T(ctx, "side.status") }</h3>
+						<span class="chip-live"><i aria-hidden="true"></i>{ i18n.T(ctx, "side.running") }</span>
+					</header>
+					<ul class="widget-rows">
+						<li>
+							<span class="w-key">THREADS</span>
+							<span class="w-zh">
+								if !isEN(ctx) {
+									{ i18n.T(ctx, "hero.threads") }
+								}
+							</span><b>{ fmtNum(ctx, d.Stats.Threads) }</b>
+						</li>
+						<li>
+							<span class="w-key">REPLIES</span>
+							<span class="w-zh">
+								if !isEN(ctx) {
+									{ i18n.T(ctx, "hero.replies") }
+								}
+							</span><b>{ fmtNum(ctx, replies(d.Stats)) }</b>
+						</li>
+						<li>
+							<span class="w-key">MEMBERS</span>
+							<span class="w-zh">
+								if !isEN(ctx) {
+									{ i18n.T(ctx, "hero.members") }
+								}
+							</span><b>{ fmtNum(ctx, d.Stats.Users) }</b>
+						</li>
+						<li>
+							<span class="w-key">STAGE</span>
+							<span class="w-zh">
+								if !isEN(ctx) {
+									{ i18n.T(ctx, "side.stage") }
+								}
+							</span><span class={ "w-stage", "stage-" + string(p.stage()) }><i aria-hidden="true"></i>{ i18n.T(ctx, "stage."+string(p.stage())) }</span>
+						</li>
+					</ul>
+				</section>
+			}
+			<section class="widget">
+				<header class="widget-head">
+					<span class="widget-ico" aria-hidden="true">
+						<svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path></svg>
+					</span>
+					<h3>{ i18n.T(ctx, "side.cta") }</h3>
+				</header>
+				<p class="widget-text">{ i18n.T(ctx, "side.cta_desc") }</p>
+				<a class="btn-arrow" href={ newThreadURL(d.Board) }>{ i18n.T(ctx, "nav.new") }<span aria-hidden="true">→</span></a>
+			</section>
+		</aside>
+	</div>
+}
+
+// museHero 是缪斯风格首页的欢迎区，照着博客首页做：状态栏、跑马灯、大日期、站名和一排数字。
+templ museHero(p Page, d ListData) {
+	<section class="m-hero">
+		<div class="m-status">
+			<span class="m-online"><i class="pulse" aria-hidden="true"></i>SIGNAL ONLINE</span>
+			<span class="hide-sm">FORUM ENGINE</span>
+			<span class="hide-sm">SESSION <b data-session>00:00:00</b></span>
+			<span class="m-clock" data-clock>{ clockText() }</span>
+		</div>
+		<div class="m-ticker">
+			<span class="m-ticker-tag">{ i18n.T(ctx, "hero.latest") }<em>LIVE</em></span>
+			<div class="m-ticker-view">
+				<div class="m-ticker-track">
+					<span class="m-ticker-group">
+						@tickerItems(d, false)
+					</span>
+					<span class="m-ticker-group" aria-hidden="true">
+						@tickerItems(d, true)
+					</span>
+				</div>
+			</div>
+		</div>
+		<div class="m-hero-body">
+			<div class="m-hero-text">
+				<p class="m-date" data-date>
+					<span data-d>{ heroDay() }</span><i>{ "//" }</i><span data-m>{ heroMonth() }</span><i>/</i><span data-y>{ heroYear() }</span>
+				</p>
+				<p class="m-kicker"><b>{ p.SiteName }</b><span class="m-kicker-line" aria-hidden="true"></span>{ i18n.T(ctx, "hero.kicker") }</p>
+				<h1 class="m-title">{ brandHead(p.SiteName) }<wbr/>{ brandTail(p.SiteName) }</h1>
+				<p class="m-desc">{ p.desc(ctx) }</p>
+				<div class="m-cta">
+					<a class="btn-arrow" href={ newThreadURL(nil) }>{ i18n.T(ctx, "nav.new") }<span aria-hidden="true">→</span></a>
+					<a class="btn btn-ghost" href={ listURL("/", forum.SortActive, 1) }>{ i18n.T(ctx, "hero.browse") }</a>
+				</div>
+			</div>
+			<div class="m-art" aria-hidden="true">
+				<span class="m-ring m-ring-1"></span>
+				<span class="m-ring m-ring-2"></span>
+				<span class="orbit orbit-1"><i></i></span>
+				<span class="orbit orbit-2"><i></i></span>
+				@Mark(p.stage(), 104)
+			</div>
+		</div>
+		<dl class="m-stats">
+			<div>
+				<dd>{ itoa(d.Stats.Threads) }</dd>
+				<dt>
+					{ i18n.T(ctx, "hero.threads") }
+					if !isEN(ctx) {
+						<span class="en">THREADS</span>
+					}
+				</dt>
+			</div>
+			<div>
+				<dd>{ itoa(replies(d.Stats)) }</dd>
+				<dt>
+					{ i18n.T(ctx, "hero.replies") }
+					if !isEN(ctx) {
+						<span class="en">REPLIES</span>
+					}
+				</dt>
+			</div>
+			<div>
+				<dd>{ itoa(d.Stats.Users) }</dd>
+				<dt>
+					{ i18n.T(ctx, "hero.members") }
+					if !isEN(ctx) {
+						<span class="en">MEMBERS</span>
+					}
+				</dt>
+			</div>
+			<div>
+				<dd>{ itoa(len(d.Boards)) }</dd>
+				<dt>
+					{ i18n.T(ctx, "hero.boards") }
+					if !isEN(ctx) {
+						<span class="en">BOARDS</span>
+					}
+				</dt>
+			</div>
+		</dl>
+	</section>
+}
+
+// tickerItems 是跑马灯里的一组主题标题。跑马灯要首尾相接，所以同样的一组放两遍，第二遍对读屏软件隐藏。
+templ tickerItems(d ListData, dup bool) {
+	if len(d.Threads) == 0 {
+		<span>{ i18n.T(ctx, "thread.empty") }</span><i>◆</i>
+	}
+	for _, t := range d.tickerThreads() {
+		if dup {
+			<a href={ threadURL(t.ID) } tabindex="-1">{ t.Title }</a>
+		} else {
+			<a href={ threadURL(t.ID) }>{ t.Title }</a>
+		}
+		<i>◆</i>
+	}
+}
+
+// ---------- 纳米 ----------
+templ nanoList(p Page, d ListData) {
+	if d.Hero && d.Stats != nil {
+		<section class="n-top">
+			<div class="n-stat">
+				@label("hero.threads", "THREADS")
+				<p class="n-big"><b>{ itoa(d.Stats.Threads) }</b></p>
+				<p class="n-foot">{ i18n.T(ctx, "stat.boards_n", len(d.Boards)) }</p>
+			</div>
+			<div class="n-stat">
+				@label("hero.replies", "REPLIES")
+				<p class="n-big"><b>{ itoa(replies(d.Stats)) }</b></p>
+				<p class="n-foot">{ i18n.T(ctx, "stat.avg", avgReplies(d.Stats)) }</p>
+			</div>
+			<div class="n-stat">
+				@label("hero.members", "MEMBERS")
+				<p class="n-big"><b>{ itoa(d.Stats.Users) }</b></p>
+				if p.User != nil {
+					<p class="n-foot">{ i18n.T(ctx, "stat.member_no", p.User.ID) }</p>
+				} else {
+					<p class="n-foot"><a href={ registerURL(p.Path) }>{ i18n.T(ctx, "stat.join") } ↗</a></p>
+				}
+			</div>
+			<div class="n-brand">
+				<div class="n-brand-text">
+					<p class="chip-mono"><span class="pulse" aria-hidden="true"></span>SIGNAL · LISTENING<span class="chip-zh">{ i18n.T(ctx, "hero.signal") }</span></p>
+					<h1 class="n-brand-name">
+						@Mark(p.stage(), 30)
+						<span>{ p.SiteName }</span>
+					</h1>
+					<p class="n-brand-desc">{ p.desc(ctx) }</p>
+				</div>
+				<div class="n-brand-art" aria-hidden="true">
+					<span class="orbit orbit-1"><i></i></span>
+					<span class="orbit orbit-2"><i></i></span>
+				</div>
+			</div>
+		</section>
+	}
+	if d.Board != nil {
+		@BoardHero(d.Board)
+	}
+	<div class="n-dir">
+		<h2 class="n-dir-title">
+			if d.Board != nil {
+				{ d.Board.Name }
+			} else {
+				{ i18n.T(ctx, "dir.title") }
+			}
+			if !isEN(ctx) {
+				<span class="en">Thread directory</span>
+			}
+			<span class="n-count">{ itoa(d.threadTotal()) }</span>
+		</h2>
+		<nav class="seg n-boards">
+			<a href={ listURL("/", d.Sort, 1) } class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
+			for _, b := range d.Boards {
+				<a href={ listURL(boardURL(b.Slug), d.Sort, 1) } class={ templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>{ b.Name }</a>
+			}
+		</nav>
+		@sortSeg(d)
+		<a class="btn btn-primary btn-sm" href={ newThreadURL(d.Board) }>{ i18n.T(ctx, "nav.new") }</a>
+	</div>
+	if len(d.Threads) == 0 {
+		<p class="empty">{ i18n.T(ctx, "thread.empty") }</p>
+	} else {
+		<ol class="n-cards">
+			for _, t := range d.Threads {
+				@threadCard(t, d)
+			}
+		</ol>
+	}
+	@Pager(listPrev(d), listNext(d), "")
+}
+
+// threadCard 是纳米风格的主题卡片，照着探针的节点卡片做：状态、方框标签、两条进度条。
+templ threadCard(t *ent.Thread, d ListData) {
+	<li class={ "n-card", "st-" + stateName(t), boardVar(boardColor(t)) }>
+		<div class="n-card-top">
+			<span class="n-sq" aria-hidden="true"></span>
+			if boardOf(t) != nil {
+				<a href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
+				<span class="sep">·</span>
+			}
+			<span class="n-state">{ i18n.T(ctx, "state."+stateName(t)) }</span>
+			<span class="n-box">{ stateBox(t) }</span>
+		</div>
+		<h3 class="n-card-title">
+			<a href={ threadURL(t.ID) }>{ t.Title }</a>
+		</h3>
+		<p class="n-card-sub">
+			<a class={ avatarClass(authorName(t.Edges.Author)) + " av-xs" } href={ userURL(authorName(t.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(t.Edges.Author)) }</a>
+			<a href={ userURL(authorName(t.Edges.Author)) }>{ authorName(t.Edges.Author) }</a>
+			<span class="sep">·</span>
+			<time datetime={ isoTime(t.CreatedAt) } title={ fullTime(t.CreatedAt) }>{ i18n.RelTime(ctx, t.CreatedAt) }</time>
+		</p>
+		<div class="n-meters">
+			<p class="n-meter">
+				<span>{ i18n.T(ctx, "thread.replies") }</span>
+				<span class={ meterClass(t.ReplyCount, d.maxReplies()) }><i></i></span>
+				<b>{ itoa(t.ReplyCount) }</b>
+			</p>
+			<p class="n-meter n-meter-2">
+				<span>{ i18n.T(ctx, "card.reactions") }</span>
+				<span class={ meterClass(t.ReactionCount, d.maxReactions()) }><i></i></span>
+				<b>{ itoa(t.ReactionCount) }</b>
+			</p>
+		</div>
+		<p class="n-card-foot">
+			if t.ReplyCount > 0 && t.Edges.LastPoster != nil {
+				<span>{ i18n.T(ctx, "thread.last_reply") } { t.Edges.LastPoster.Username }</span>
+				<time datetime={ isoTime(t.LastPostAt) } title={ fullTime(t.LastPostAt) }>{ i18n.RelTime(ctx, t.LastPostAt) }</time>
+			} else {
+				<span>{ i18n.T(ctx, "state.new") }</span>
+			}
+			<span class="n-id">#{ itoa(t.ID) }</span>
+		</p>
+		<a class="n-go" href={ threadURL(t.ID) } aria-hidden="true" tabindex="-1">
+			<svg viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+		</a>
+	</li>
+}
+
+// ---------- 简约 ----------
+templ cleanList(p Page, d ListData) {
+	<div class="layout">
+		<aside class="side">
+			<a class="btn btn-primary btn-block" href={ newThreadURL(d.Board) }>
+				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+				{ i18n.T(ctx, "nav.new") }
+			</a>
+			<nav class="side-nav">
+				<a href="/" class={ templ.KV("on", d.Board == nil) }>
+					<span class="side-ico side-ico-all" aria-hidden="true"></span>
+					<span class="side-name">{ i18n.T(ctx, "nav.all") }</span>
+				</a>
+			</nav>
+			@label("sidebar.boards", "BOARDS")
+			<nav class="side-nav">
+				for _, b := range d.Boards {
+					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+						<span class="side-ico" aria-hidden="true"></span>
+						<span class="side-name">{ b.Name }</span>
+						<span class="num">{ fmtNum(ctx, b.ThreadCount) }</span>
+					</a>
+				}
+			</nav>
+		</aside>
+		<section class="content">
+			if d.Hero && d.Stats != nil {
+				@cleanHero(p, *d.Stats)
+			}
+			if d.Board != nil {
+				@BoardHero(d.Board)
+			}
+			<nav class="board-strip">
+				<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
+				for _, b := range d.Boards {
+					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>{ b.Name }</a>
+				}
+			</nav>
+			<div class="toolbar">
+				@sortSeg(d)
+				<a class="btn btn-primary btn-sm show-sm" href={ newThreadURL(d.Board) }>{ i18n.T(ctx, "nav.new") }</a>
+			</div>
+			@threadRows(d)
+			@Pager(listPrev(d), listNext(d), "")
+		</section>
+	</div>
+}
+
+// cleanHero 是简约风格首页顶上的欢迎区：站名、简介、几个数字，右边是会醒来的星。
+templ cleanHero(p Page, st forum.Stats) {
+	<section class="hero">
+		<div class="hero-text">
+			<p class="chip-mono"><span class="pulse" aria-hidden="true"></span>SIGNAL · LISTENING<span class="chip-zh">{ i18n.T(ctx, "hero.signal") }</span></p>
+			<h1 class="hero-title">{ p.SiteName }</h1>
+			<p class="hero-desc">{ p.desc(ctx) }</p>
+			<dl class="hero-stats">
+				<div>
+					<dt>
+						{ i18n.T(ctx, "hero.threads") }
+						if !isEN(ctx) {
+							<span class="en">THREADS</span>
+						}
+					</dt>
+					<dd>{ fmtNum(ctx, st.Threads) }</dd>
+				</div>
+				<div>
+					<dt>
+						{ i18n.T(ctx, "hero.replies") }
+						if !isEN(ctx) {
+							<span class="en">REPLIES</span>
+						}
+					</dt>
+					<dd>{ fmtNum(ctx, replies(&st)) }</dd>
+				</div>
+				<div>
+					<dt>
+						{ i18n.T(ctx, "hero.members") }
+						if !isEN(ctx) {
+							<span class="en">MEMBERS</span>
+						}
+					</dt>
+					<dd>{ fmtNum(ctx, st.Users) }</dd>
+				</div>
+			</dl>
+		</div>
+		<div class="hero-art" aria-hidden="true">
+			<span class="orbit orbit-1"><i></i></span>
+			<span class="orbit orbit-2"><i></i></span>
+			@Mark(p.stage(), 88)
+		</div>
+	</section>
+}
+
+// ---------- 共用 ----------
+
+// sortSeg 是热门、最新回复、新帖的切换。
+templ sortSeg(d ListData) {
+	<nav class="seg seg-sort">
+		for _, so := range forum.Sorts {
+			<a href={ listURL(d.base(), so, 1) } class={ templ.KV("on", so == d.Sort) }>{ i18n.T(ctx, "sort."+string(so)) }</a>
+		}
+	</nav>
+}
+
+// threadRows 是一行一个主题的列表，缪斯和简约风格用。
+templ threadRows(d ListData) {
+	if len(d.Threads) == 0 {
+		<p class="empty">{ i18n.T(ctx, "thread.empty") }</p>
+	} else {
+		<ol class="threads">
+			for _, t := range d.Threads {
+				@ThreadRow(t, d.Board == nil)
+			}
+		</ol>
+	}
+}
+
+// BoardHero 是版块页顶上的版块介绍，色条用版块自己的颜色。
+templ BoardHero(b *ent.Board) {
+	<section class={ "board-hero", "hud", boardVar(b.Color) }>
+		<p class="chip-mono">BOARD / { b.Slug }</p>
+		<h1>{ b.Name }</h1>
+		if b.Description != "" {
+			<p class="board-hero-desc">{ b.Description }</p>
+		}
+		<p class="board-hero-meta">{ i18n.T(ctx, "board.threads", b.ThreadCount) }</p>
+	</section>
+}
+
+// ThreadRow 是列表里的一行主题：头像、标题、版块标签和时间，右边是回复数。
+templ ThreadRow(t *ent.Thread, showBoard bool) {
+	<li class={ "thread", "st-" + stateName(t), boardVar(boardColor(t)) }>
+		<a class={ avatarClass(authorName(t.Edges.Author)) } href={ userURL(authorName(t.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(t.Edges.Author)) }</a>
+		<div class="t-main">
+			<h3 class="t-title">
+				if t.Pinned {
+					<span class="tag tag-pin">{ i18n.T(ctx, "thread.pinned") }</span>
+				}
+				if t.Locked {
+					<span class="tag">{ i18n.T(ctx, "thread.locked") }</span>
+				}
+				<a href={ threadURL(t.ID) }>{ t.Title }</a>
+			</h3>
+			<p class="t-meta">
+				if showBoard && boardOf(t) != nil {
+					<a class={ "board-tag", boardVar(boardOf(t).Color) } href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
+				}
+				<a class="t-author" href={ userURL(authorName(t.Edges.Author)) }>{ authorName(t.Edges.Author) }</a>
+				<time datetime={ isoTime(t.CreatedAt) } title={ fullTime(t.CreatedAt) }>{ i18n.RelTime(ctx, t.CreatedAt) }</time>
+				if t.ReplyCount > 0 && t.Edges.LastPoster != nil {
+					<span class="t-last">
+						<span class="sep">·</span>
+						{ i18n.T(ctx, "thread.last_reply") }
+						<a href={ userURL(t.Edges.LastPoster.Username) }>{ t.Edges.LastPoster.Username }</a>
+						<time datetime={ isoTime(t.LastPostAt) } title={ fullTime(t.LastPostAt) }>{ i18n.RelTime(ctx, t.LastPostAt) }</time>
+					</span>
+				}
+			</p>
+		</div>
+		<a class={ threadCountClass(t) } href={ threadURL(t.ID) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
+			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+			<b>{ fmtNum(ctx, t.ReplyCount) }</b>
+		</a>
+	</li>
+}

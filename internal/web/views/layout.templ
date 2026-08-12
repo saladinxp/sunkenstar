@@ -1,0 +1,194 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/theme"
+)
+
+// Layout 是所有页面的外框：页头、正文、页脚。
+// data-skin 是风格，data-theme 是配色，data-mode 是白天 / 黑夜 / 跟随系统，都由服务器按 Cookie 写好，页面打开时不会闪。
+// app.css 是所有风格共用的部分，skin-<风格>.css 只在用这个风格时加载。
+templ Layout(p Page) {
+	<!DOCTYPE html>
+	<html lang={ i18n.Lang(ctx) } data-skin={ p.Skin } data-theme={ p.Theme } data-mode={ p.Mode }>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ pageTitle(p) }</title>
+			<meta name="description" content={ p.desc(ctx) }/>
+			<meta name="color-scheme" content="light dark"/>
+			<meta name="htmx-config" content={ htmxConfig }/>
+			<link rel="icon" href={ AssetURL("favicon.svg") } type="image/svg+xml"/>
+			<link rel="stylesheet" href={ AssetURL("app.css") }/>
+			<link rel="stylesheet" href={ AssetURL("skin-" + p.Skin + ".css") }/>
+			<script src={ AssetURL("htmx.min.js") } defer></script>
+			<script src={ AssetURL("app.js") } defer></script>
+		</head>
+		<body>
+			<header class="top">
+				<div class="wrap top-in">
+					<a class="brand" href="/">
+						@Mark(p.stage(), 34)
+						<span class="brand-text">
+							<span class="brand-name"><span class="b1">{ brandHead(p.SiteName) }</span><span class="b2">{ brandTail(p.SiteName) }</span></span>
+							<span class="brand-tag">COMMUNITY · { stageEN(p.stage()) }</span>
+						</span>
+						<span class="brand-sys" aria-hidden="true">BBS</span>
+					</a>
+					<nav class="nav-main hide-sm">
+						<a href="/" class={ templ.KV("on", navKey(p) == "home") }>{ i18n.T(ctx, "nav.home") }</a>
+						<a href={ listURL("/", forum.SortActive, 1) } class={ templ.KV("on", navKey(p) == "active") }>{ i18n.T(ctx, "sort.active") }</a>
+						<a href={ listURL("/", forum.SortNew, 1) } class={ templ.KV("on", navKey(p) == "new") }>{ i18n.T(ctx, "sort.new") }</a>
+						if p.IsAdmin() {
+							<a href="/admin" class={ templ.KV("on", navKey(p) == "admin") }>{ i18n.T(ctx, "nav.admin") }</a>
+						}
+					</nav>
+					<nav class="nav">
+						@ThemeMenu(p)
+						if p.User != nil {
+							<a class="btn btn-primary btn-sm hide-sm" href="/new">{ i18n.T(ctx, "nav.new") }</a>
+							<a class="nav-user" href={ userURL(p.User.Username) } title={ p.User.Username }>
+								<span class={ avatarClass(p.User.Username) + " av-sm" } aria-hidden="true">{ initial(p.User.Username) }</span>
+								<span class="hide-sm">{ p.User.Username }</span>
+							</a>
+						} else {
+							<a class="nav-link" href={ loginURL(p.Path) }>{ i18n.T(ctx, "nav.login") }</a>
+							<a class="btn btn-primary btn-sm" href={ registerURL(p.Path) }>{ i18n.T(ctx, "nav.register") }</a>
+						}
+					</nav>
+				</div>
+			</header>
+			<main class="wrap main">
+				{ children... }
+			</main>
+			<footer class="foot">
+				<div class="wrap foot-in">
+					<p class="foot-brand">
+						<span>{ p.SiteName }</span>
+						<span class="sep">{ "//" }</span>
+						<span>{ i18n.T(ctx, "footer.powered") }</span>
+						<span class="sep">{ "//" }</span>
+						<span class={ "stage", "stage-" + string(p.stage()) } title={ p.Version }>{ i18n.T(ctx, "stage."+string(p.stage())) } · { p.Version }</span>
+					</p>
+					<p class="lang">
+						for i, l := range i18n.Supported {
+							if i > 0 {
+								<span class="sep">/</span>
+							}
+							<a href={ langURL(l.Code, p.Path) } class={ templ.KV("on", l.Code == i18n.Lang(ctx)) } hreflang={ l.Code }>{ l.Name }</a>
+						}
+					</p>
+				</div>
+			</footer>
+		</body>
+	</html>
+}
+
+// ThemeMenu 是页头的外观菜单：选风格、配色和白天 / 黑夜。
+// 都是普通链接，没开 JS 也能用；开了 JS 时换配色和模式不刷新页面，换风格会刷新（页面结构不一样）。
+templ ThemeMenu(p Page) {
+	<details class="menu theme-menu">
+		<summary class="icon-btn" title={ i18n.T(ctx, "theme.label") } aria-label={ i18n.T(ctx, "theme.label") }>
+			<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+				<circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+				<path d="M12 3.75a8.25 8.25 0 0 1 0 16.5z" fill="currentColor"></path>
+			</svg>
+		</summary>
+		<div class="menu-panel">
+			@label("skin.label", "STYLE")
+			<div class="skins">
+				for _, sk := range theme.Skins {
+					<a href={ prefURL("skin", sk, p.Path) } class={ "skin-opt", "skin-opt-" + sk, templ.KV("on", sk == p.Skin) } rel="nofollow">
+						<span class="skin-thumb" aria-hidden="true"><i></i><i></i><i></i></span>
+						<span class="skin-name">{ i18n.T(ctx, "skin."+sk) }</span>
+						<span class="skin-en">{ skinEN(sk) }</span>
+					</a>
+				}
+			</div>
+			@label("theme.label", "PALETTE")
+			<div class="swatches">
+				for _, t := range theme.Names {
+					<a href={ prefURL("theme", t, p.Path) } class={ "swatch-opt", templ.KV("on", t == p.Theme) } data-set-theme={ t } rel="nofollow">
+						<span class={ "swatch", "sw-" + t } aria-hidden="true"></span>
+						<span>{ i18n.T(ctx, "theme."+t) }</span>
+					</a>
+				}
+			</div>
+			@label("mode.label", "MODE")
+			<div class="seg seg-block">
+				for _, m := range theme.Modes {
+					<a href={ prefURL("mode", m, p.Path) } class={ templ.KV("on", m == p.Mode) } data-set-mode={ m } rel="nofollow">{ i18n.T(ctx, "mode."+m) }</a>
+				}
+			</div>
+		</div>
+	</details>
+}
+
+// label 是中文标题加一行英文等宽小字，英文界面只显示英文。
+templ label(key, en string) {
+	<p class="label">
+		<span>{ i18n.T(ctx, key) }</span>
+		if !isEN(ctx) {
+			<span class="en">{ en }</span>
+		}
+	</p>
+}
+
+// Mark 是站标：一颗星和一条海平线。蛰伏时星沉在水下，微光时浮到水面、透出光，闪耀时完全升起。
+// 颜色都在 CSS 里（.mark-*），跟着配色和白天 / 黑夜变。
+templ Mark(stage Stage, size int) {
+	<svg class={ "mark", "mark-" + string(stage) } viewBox="0 0 32 32" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false">
+		switch stage {
+			case StageAwake:
+				<g class="mark-rays">
+					<path d="M16 2.5v3.5M16 18v3.5M6.5 12h3.5M22 12h3.5M9.3 5.3l2.4 2.4M20.3 16.3l2.4 2.4M22.7 5.3l-2.4 2.4M11.7 16.3l-2.4 2.4"></path>
+				</g>
+				<circle class="mark-star" cx="16" cy="12" r="4"></circle>
+				<path class="mark-sea" d="M3 25.5c2.2 0 2.2-1.6 4.3-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.3-1.6 2.2 1.6 4.4 1.6 2.2-1.6 4.3-1.6 2.2 1.6 4.3 1.6"></path>
+			case StageGlimmer:
+				<circle class="mark-glow" cx="16" cy="17" r="7.5"></circle>
+				<circle class="mark-star" cx="16" cy="17" r="3.6"></circle>
+				<rect class="mark-water" x="2" y="17" width="28" height="13"></rect>
+				<path class="mark-sea" d="M3 17.5c2.2 0 2.2-1.6 4.3-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.3-1.6 2.2 1.6 4.4 1.6 2.2-1.6 4.3-1.6 2.2 1.6 4.3 1.6"></path>
+			default:
+				<path class="mark-sea" d="M3 12.5c2.2 0 2.2-1.6 4.3-1.6s2.2 1.6 4.4 1.6 2.2-1.6 4.3-1.6 2.2 1.6 4.4 1.6 2.2-1.6 4.3-1.6 2.2 1.6 4.3 1.6"></path>
+				<circle class="mark-glow" cx="16" cy="22" r="6"></circle>
+				<circle class="mark-star mark-star-dim" cx="16" cy="22" r="3.2"></circle>
+		}
+	</svg>
+}
+
+// Pager 是上一页、下一页。
+templ Pager(prevURL, nextURL, text string) {
+	if prevURL != "" || nextURL != "" {
+		<nav class="pager">
+			if prevURL != "" {
+				<a class="btn btn-ghost btn-sm" href={ prevURL } rel="prev">← { i18n.T(ctx, "pager.prev") }</a>
+			} else {
+				<span class="btn btn-ghost btn-sm off">← { i18n.T(ctx, "pager.prev") }</span>
+			}
+			if text != "" {
+				<span class="pager-text">{ text }</span>
+			}
+			if nextURL != "" {
+				<a class="btn btn-ghost btn-sm" href={ nextURL } rel="next">{ i18n.T(ctx, "pager.next") } →</a>
+			} else {
+				<span class="btn btn-ghost btn-sm off">{ i18n.T(ctx, "pager.next") } →</span>
+			}
+		</nav>
+	}
+}
+
+// ErrorPage 是 404、403、500 等错误页。
+templ ErrorPage(p Page, code int, titleKey, bodyKey string) {
+	@Layout(p) {
+		<div class="error-page">
+			<p class="chip-mono">ERROR / { itoa(code) }</p>
+			<div class="error-code">{ itoa(code) }</div>
+			<h1>{ i18n.T(ctx, titleKey) }</h1>
+			<p class="muted">{ i18n.T(ctx, bodyKey) }</p>
+			<p><a class="btn btn-ghost" href="/">{ i18n.T(ctx, "error.back") }</a></p>
+		</div>
+	}
+}

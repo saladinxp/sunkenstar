@@ -1,0 +1,36 @@
+package schema
+
+import (
+	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
+	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/field"
+)
+
+// User 是论坛用户。
+type User struct{ ent.Schema }
+
+func (User) Mixin() []ent.Mixin { return []ent.Mixin{TimeMixin{}} }
+
+func (User) Fields() []ent.Field {
+	return []ent.Field{
+		// username 保留用户输入的大小写，username_key 是小写形式，用来保证不区分大小写的唯一性。
+		// 注意 MaxLen 按字节算（一个汉字 3 字节），字数限制在业务层按字符检查。
+		field.String("username").MaxLen(80).NotEmpty(),
+		field.String("username_key").MaxLen(80).NotEmpty().Unique(),
+		field.String("email").MaxLen(254).NotEmpty().Unique(),
+		field.String("password_hash").Sensitive(),
+		field.Enum("role").Values("member", "moderator", "admin").Default("member"),
+		field.String("bio").MaxLen(1200).Default(""),
+	}
+}
+
+func (User) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("sessions", Session.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("threads", Thread.Type),
+		edge.To("last_posted_threads", Thread.Type),
+		edge.To("posts", Post.Type),
+		edge.To("reactions", Reaction.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+	}
+}

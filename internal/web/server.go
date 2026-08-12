@@ -1,0 +1,295 @@
+// Package web 是 HTTP 层：路由、中间件、页面处理函数、静态资源。
+package web
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/a-h/templ"
+	"golang.org/x/time/rate"
+
+	"sunkenstar/internal/config"
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/theme"
+	"sunkenstar/internal/version"
+	"sunkenstar/internal/web/views"
+)
+
+const sessionCookie = "sunkenstar_session"
+
+// Server 持有处理请求需要的一切。
+type Server struct {
+	cfg     *config.Config
+	svc     *forum.Service
+	log     *slog.Logger
+	assets  *assets
+	handler http.Handler
+
+	postLimit  *limiter // 发帖、回帖
+	reactLimit *limiter // 表情回应
+	authLimit  *limiter // 登录、注册
+
+	statsMu sync.Mutex
+	stats   *forum.Stats
+	statsAt time.Time
+}
+
+// New 创建 Server。
+func New(cfg *config.Config, svc *forum.Service, log *slog.Logger) (*Server, error) {
+	a, err := loadAssets()
+	if err != nil {
+		return nil, err
+	}
+	views.AssetURL = a.url
+
+	s := &Server{
+		cfg:        cfg,
+		svc:        svc,
+		log:        log,
+		assets:     a,
+		postLimit:  newLimiter(rate.Every(3*time.Second), 6),
+		reactLimit: newLimiter(rate.Every(300*time.Millisecond), 20),
+		authLimit:  newLimiter(rate.Every(10*time.Second), 6),
+	}
+
+	// 跨站请求防护（Go 1.25+）：检查 Sec-Fetch-Site 和 Origin，不需要在表单里放令牌。
+	cop := http.NewCrossOriginProtection()
+	if cfg.BaseURL != "" {
+		// 反向代理没有转发原始 Host 时，Origin 和 Host 对不上，这里显式信任对外地址。
+		if err := cop.AddTrustedOrigin(cfg.BaseURL); err != nil {
+			return nil, err
+		}
+	}
+	cop.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.errorPage(w, r, http.StatusForbidden)
+	}))
+
+	// 中间件从外到内：恢复 panic → 真实 IP → 日志 → 安全响应头 → 跨站防护 → 语言 → 登录用户 → 路由。
+	// 真实 IP 要放在日志外面，日志才记得到访客的 IP。
+	var h http.Handler = s.routes()
+	h = s.withUser(h)
+	h = s.withLang(h)
+	h = cop.Handler(h)
+	h = securityHeaders(h)
+	h = s.logRequests(h)
+	h = s.withClientInfo(h)
+	h = s.recoverPanics(h)
+	s.handler = h
+	return s, nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
+
+// StartBackground 启动后台任务：定时重算热度、清理过期会话和限流记录。ctx 取消时退出。
+func (s *Server) StartBackground(ctx context.Context) {
+	go func() {
+		hot := time.NewTicker(10 * time.Minute)
+		hourly := time.NewTicker(time.Hour)
+		defer hot.Stop()
+		defer hourly.Stop()
+		s.recomputeHot(ctx)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-hot.C:
+				s.recomputeHot(ctx)
+			case <-hourly.C:
+				if n, err := s.svc.CleanupSessions(ctx); err != nil {
+					s.log.Error("清理会话失败", "err", err)
+				} else if n > 0 {
+					s.log.Info("清理过期会话", "count", n)
+				}
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit} {
+					l.cleanup(time.Hour)
+				}
+			}
+		}
+	}()
+}
+
+func (s *Server) recomputeHot(ctx context.Context) {
+	if n, err := s.svc.RecomputeHot(ctx); err != nil && ctx.Err() == nil {
+		s.log.Error("重算热度失败", "err", err)
+	} else if n > 0 {
+		s.log.Debug("重算热度", "threads", n)
+	}
+}
+
+// ---- 渲染 ----
+
+// render 先渲染到缓冲区再写出，模板出错时不会输出半个页面。
+func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c templ.Component) {
+	var buf bytes.Buffer
+	if err := c.Render(r.Context(), &buf); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = buf.WriteTo(w)
+}
+
+// siteName 是站名：设置了 SUNKENSTAR_SITE_NAME 就用它，没设置就按访客语言用默认名。
+func (s *Server) siteName(r *http.Request) string {
+	if s.cfg.SiteName != "" {
+		return s.cfg.SiteName
+	}
+	return i18n.T(r.Context(), "site.name")
+}
+
+// page 组装每个页面都要的公共数据。
+func (s *Server) page(r *http.Request, title string) views.Page {
+	return views.Page{
+		Title:    title,
+		SiteName: s.siteName(r),
+		SiteDesc: s.cfg.SiteDesc,
+		Path:     r.URL.RequestURI(),
+		Version:  version.Version,
+		User:     currentUser(r.Context()),
+		Skin:     s.skinOf(r),
+		Theme:    s.themeOf(r),
+		Mode:     modeOf(r),
+	}
+}
+
+// skinOf 是访客选的风格，没选过就用站点默认风格。
+func (s *Server) skinOf(r *http.Request) string {
+	if c, err := r.Cookie("skin"); err == nil && theme.ValidSkin(c.Value) {
+		return c.Value
+	}
+	return s.cfg.Skin
+}
+
+// themeOf 是访客选的配色，没选过就用站点默认配色。
+func (s *Server) themeOf(r *http.Request) string {
+	if c, err := r.Cookie("theme"); err == nil && theme.Valid(c.Value) {
+		return c.Value
+	}
+	return s.cfg.Theme
+}
+
+// modeOf 是访客选的白天、黑夜模式，没选过就跟随系统。
+func modeOf(r *http.Request) string {
+	if c, err := r.Cookie("mode"); err == nil && theme.ValidMode(c.Value) {
+		return c.Value
+	}
+	return "auto"
+}
+
+// cachedStats 是列表页上的社区数字，一分钟算一次，免得每次打开首页都数一遍全表。
+func (s *Server) cachedStats(ctx context.Context) (*forum.Stats, error) {
+	s.statsMu.Lock()
+	defer s.statsMu.Unlock()
+	if s.stats != nil && time.Since(s.statsAt) < time.Minute {
+		return s.stats, nil
+	}
+	st, err := s.svc.Stats(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.stats, s.statsAt = &st, time.Now()
+	return s.stats, nil
+}
+
+func (s *Server) errorPage(w http.ResponseWriter, r *http.Request, status int) {
+	code := strconv.Itoa(status)
+	if status != http.StatusNotFound && status != http.StatusForbidden && status != http.StatusTooManyRequests {
+		code = "500"
+	}
+	if isHTMX(r) {
+		w.WriteHeader(status)
+		return
+	}
+	p := s.page(r, http.StatusText(status))
+	var buf bytes.Buffer
+	if err := views.ErrorPage(p, status, "error."+code+".title", "error."+code+".body").Render(r.Context(), &buf); err != nil {
+		http.Error(w, http.StatusText(status), status)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = buf.WriteTo(w)
+}
+
+func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
+	s.errorPage(w, r, http.StatusNotFound)
+}
+
+func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, context.Canceled) {
+		return // 用户关掉了页面
+	}
+	s.log.Error("请求出错", "method", r.Method, "path", r.URL.Path, "err", err)
+	s.errorPage(w, r, http.StatusInternalServerError)
+}
+
+// handleErr 把业务错误映射成合适的错误页。
+func (s *Server) handleErr(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, forum.ErrNotFound), ent.IsNotFound(err):
+		s.notFound(w, r)
+	case errors.Is(err, forum.ErrForbidden):
+		s.errorPage(w, r, http.StatusForbidden)
+	default:
+		s.serverError(w, r, err)
+	}
+}
+
+// ---- 小工具 ----
+
+func isHTMX(r *http.Request) bool { return r.Header.Get("HX-Request") == "true" }
+
+// redirect 对普通请求返回 303，对 HTMX 请求用 HX-Redirect 让浏览器整页跳转。
+func redirect(w http.ResponseWriter, r *http.Request, to string) {
+	if isHTMX(r) {
+		w.Header().Set("HX-Redirect", to)
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
+}
+
+// safeNext 只允许站内相对路径，防止登录后被跳转到别的网站。
+func safeNext(next string) string {
+	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.HasPrefix(next, "/\\") {
+		return "/"
+	}
+	if u, err := url.Parse(next); err != nil || u.Host != "" || u.Scheme != "" {
+		return "/"
+	}
+	return next
+}
+
+func atoi(s string, def int) int {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return def
+	}
+	return n
+}
+
+func pathID(r *http.Request) (int, bool) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	return id, err == nil && id > 0
+}
+
+func (s *Server) trusted(addr netip.Addr) bool {
+	for _, p := range s.cfg.TrustedProxies {
+		if p.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}

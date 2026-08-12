@@ -1,0 +1,552 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"html"
+	"net/http"
+	"time"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/theme"
+	"sunkenstar/internal/web/views"
+)
+
+const maxFormBytes = 256 << 10 // 正文最多 2 万字，按 UTF-8 最坏 4 字节算也够
+
+func (s *Server) routes() *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.Handle("GET /static/", s.assets.handler())
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, s.assets.url("favicon.svg"), http.StatusMovedPermanently)
+	})
+	mux.HandleFunc("GET /robots.txt", robots)
+	mux.HandleFunc("GET /healthz", s.healthz)
+
+	mux.HandleFunc("GET /{$}", s.home)
+	mux.HandleFunc("GET /b/{slug}", s.board)
+	mux.HandleFunc("GET /t/{id}", s.thread)
+	mux.HandleFunc("POST /t/{id}/reply", s.requireUser(s.reply))
+	mux.HandleFunc("POST /p/{id}/react", s.requireUser(s.react))
+	mux.HandleFunc("GET /new", s.requireUser(s.newThreadForm))
+	mux.HandleFunc("POST /new", s.requireUser(s.createThread))
+	mux.HandleFunc("GET /u/{name}", s.userPage)
+
+	mux.HandleFunc("GET /login", s.loginForm)
+	mux.HandleFunc("POST /login", s.login)
+	mux.HandleFunc("GET /register", s.registerForm)
+	mux.HandleFunc("POST /register", s.register)
+	mux.HandleFunc("POST /logout", s.logout)
+	mux.HandleFunc("GET /lang/{code}", s.setLang)
+	mux.HandleFunc("GET /skin/{name}", s.setSkin)
+	mux.HandleFunc("GET /theme/{name}", s.setTheme)
+	mux.HandleFunc("GET /mode/{mode}", s.setMode)
+
+	mux.HandleFunc("GET /admin", s.requireAdmin(s.admin))
+	mux.HandleFunc("POST /admin/boards", s.requireAdmin(s.createBoard))
+
+	mux.HandleFunc("/", s.notFound)
+	return mux
+}
+
+func (s *Server) parseForm(w http.ResponseWriter, r *http.Request) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
+func robots(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, _ = w.Write([]byte("User-agent: *\nDisallow: /admin\nDisallow: /new\nDisallow: /login\nDisallow: /register\nDisallow: /lang/\n"))
+}
+
+func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if err := s.svc.Ping(ctx); err != nil {
+		s.log.Error("健康检查失败", "err", err)
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte("database unavailable\n"))
+		return
+	}
+	_, _ = w.Write([]byte("ok\n"))
+}
+
+// ---- 列表 ----
+
+func (s *Server) home(w http.ResponseWriter, r *http.Request) { s.list(w, r, nil) }
+
+func (s *Server) board(w http.ResponseWriter, r *http.Request) {
+	b, err := s.svc.BoardBySlug(r.Context(), r.PathValue("slug"))
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	s.list(w, r, b)
+}
+
+func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
+	ctx := r.Context()
+	q := r.URL.Query()
+	d := views.ListData{Board: b, Sort: forum.ParseSort(q.Get("sort")), Page: min(max(atoi(q.Get("page"), 1), 1), 1000)}
+	opts := forum.ListOptions{Sort: d.Sort, Page: d.Page}
+	title := ""
+	if b != nil {
+		opts.BoardID = b.ID
+		title = b.Name
+	}
+	var err error
+	if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, opts); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Boards, err = s.svc.Boards(ctx); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Stats, err = s.cachedStats(ctx); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d.Hero = b == nil && d.Page == 1
+	s.render(w, r, http.StatusOK, views.ListPage(s.page(r, title), d))
+}
+
+// ---- 帖子 ----
+
+func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	t, err := s.svc.Thread(r.Context(), id)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	s.renderThread(w, r, t, atoi(r.URL.Query().Get("page"), 1), "", "", http.StatusOK)
+}
+
+func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thread, page int, body, errMsg string, status int) {
+	ctx := r.Context()
+	pages := forum.Pages(t)
+	page = min(max(page, 1), pages)
+	posts, err := s.svc.Posts(ctx, t, page)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	ids := make([]int, len(posts))
+	for i, p := range posts {
+		ids[i] = p.ID
+	}
+	viewer := 0
+	if u := currentUser(ctx); u != nil {
+		viewer = u.ID
+	}
+	rx, err := s.svc.ReactionSummary(ctx, ids, viewer)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.render(w, r, status, views.ThreadPage(s.page(r, t.Title), views.ThreadData{
+		Thread: t, Posts: posts, Reactions: rx,
+		Page: page, Pages: pages,
+		ReplyBody: body, ReplyError: errMsg,
+	}))
+}
+
+func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	body := r.PostFormValue("body")
+	if !s.allow(s.postLimit, r) {
+		s.replyFailed(w, r, id, body, "err.rate_limited", http.StatusTooManyRequests)
+		return
+	}
+	p, err := s.svc.Reply(ctx, currentUser(ctx), id, body, atoi(r.PostFormValue("reply_to"), 0))
+	var fe forum.FormError
+	switch {
+	case errors.As(err, &fe):
+		s.replyFailed(w, r, id, body, fe["body"], http.StatusUnprocessableEntity)
+		return
+	case errors.Is(err, forum.ErrLocked):
+		s.replyFailed(w, r, id, body, "err.locked", http.StatusForbidden)
+		return
+	case err != nil:
+		s.handleErr(w, r, err)
+		return
+	}
+
+	// HTMX 请求且新楼层就在当前页：只返回这一层楼，追加到列表末尾。否则整页跳到新楼层。
+	if isHTMX(r) && forum.PageOfFloor(p.Floor) == atoi(r.PostFormValue("page"), 0) {
+		t, err := s.svc.Thread(ctx, id)
+		if err != nil {
+			s.handleErr(w, r, err)
+			return
+		}
+		s.render(w, r, http.StatusOK, views.PostItem(t, p, nil, true))
+		return
+	}
+	redirect(w, r, views.FloorURL(id, p.Floor))
+}
+
+// replyFailed 显示回帖错误：HTMX 请求只把错误文字放进回复框下面，普通请求重新渲染整页并保留已写的内容。
+func (s *Server) replyFailed(w http.ResponseWriter, r *http.Request, threadID int, body, key string, status int) {
+	msg := i18n.T(r.Context(), key)
+	if isHTMX(r) {
+		w.Header().Set("HX-Retarget", "#reply-error")
+		w.Header().Set("HX-Reswap", "innerHTML")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(html.EscapeString(msg)))
+		return
+	}
+	t, err := s.svc.Thread(r.Context(), threadID)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	s.renderThread(w, r, t, forum.Pages(t), body, msg, status)
+}
+
+func (s *Server) react(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	if !s.allow(s.reactLimit, r) {
+		s.errorPage(w, r, http.StatusTooManyRequests)
+		return
+	}
+	ctx := r.Context()
+	u := currentUser(ctx)
+	p, err := s.svc.ToggleReaction(ctx, u.ID, id, r.PostFormValue("e"))
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		http.Error(w, "bad reaction", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	if isHTMX(r) {
+		rx, err := s.svc.ReactionSummary(ctx, []int{id}, u.ID)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		s.render(w, r, http.StatusOK, views.Reactions(id, rx[id], true))
+		return
+	}
+	redirect(w, r, views.FloorURL(p.ThreadID, p.Floor))
+}
+
+// ---- 发帖 ----
+
+func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
+	boards, err := s.svc.Boards(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d := views.NewThreadData{Boards: boards}
+	slug := r.URL.Query().Get("board")
+	for _, b := range boards {
+		if b.Slug == slug {
+			d.BoardID = b.ID
+		}
+	}
+	s.render(w, r, http.StatusOK, views.NewThreadPage(s.page(r, i18n.T(r.Context(), "new.heading")), d))
+}
+
+func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	d := views.NewThreadData{
+		BoardID: atoi(r.PostFormValue("board"), 0),
+		Title:   r.PostFormValue("title"),
+		Body:    r.PostFormValue("body"),
+	}
+	status := http.StatusUnprocessableEntity
+	var err error
+	var t *ent.Thread
+	if !s.allow(s.postLimit, r) {
+		err, status = forum.FormError{"body": "err.rate_limited"}, http.StatusTooManyRequests
+	} else {
+		t, err = s.svc.CreateThread(ctx, currentUser(ctx), d.BoardID, d.Title, d.Body)
+	}
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		d.Errors = fe
+		if d.Boards, err = s.svc.Boards(ctx); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		s.render(w, r, status, views.NewThreadPage(s.page(r, i18n.T(ctx, "new.heading")), d))
+		return
+	}
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	redirect(w, r, views.FloorURL(t.ID, 1))
+}
+
+// ---- 用户 ----
+
+func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u, err := s.svc.UserByName(ctx, r.PathValue("name"))
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	d := views.UserData{Profile: u, Page: min(max(atoi(r.URL.Query().Get("page"), 1), 1), 1000)}
+	if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page}); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if me := currentUser(ctx); me != nil && me.ID == u.ID {
+		d.IsSelf = true
+	}
+	s.render(w, r, http.StatusOK, views.UserPage(s.page(r, u.Username), d))
+}
+
+// ---- 登录注册 ----
+
+func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
+	next := safeNext(r.URL.Query().Get("next"))
+	if currentUser(r.Context()) != nil {
+		http.Redirect(w, r, next, http.StatusSeeOther)
+		return
+	}
+	s.render(w, r, http.StatusOK, views.LoginPage(s.page(r, i18n.T(r.Context(), "auth.login_heading")), views.AuthData{Next: next}))
+}
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	d := views.AuthData{Login: r.PostFormValue("login"), Next: safeNext(r.PostFormValue("next"))}
+	fail := func(status int, errs map[string]string) {
+		d.Errors = errs
+		s.render(w, r, status, views.LoginPage(s.page(r, i18n.T(ctx, "auth.login_heading")), d))
+	}
+	if !s.allow(s.authLimit, r) {
+		fail(http.StatusTooManyRequests, map[string]string{"form": "err.rate_limited"})
+		return
+	}
+	u, err := s.svc.Authenticate(ctx, d.Login, r.PostFormValue("password"))
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		fail(http.StatusUnprocessableEntity, fe)
+		return
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if err := s.startSession(w, r, u); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, d.Next, http.StatusSeeOther)
+}
+
+func (s *Server) registerForm(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	next := safeNext(r.URL.Query().Get("next"))
+	if currentUser(ctx) != nil {
+		http.Redirect(w, r, next, http.StatusSeeOther)
+		return
+	}
+	first, err := s.svc.IsFirstUser(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, views.RegisterPage(s.page(r, i18n.T(ctx, "auth.register_heading")), views.AuthData{Next: next, FirstUser: first}))
+}
+
+func (s *Server) register(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	d := views.AuthData{
+		Username: r.PostFormValue("username"),
+		Email:    r.PostFormValue("email"),
+		Next:     safeNext(r.PostFormValue("next")),
+	}
+	fail := func(status int, errs map[string]string) {
+		d.Errors = errs
+		d.FirstUser, _ = s.svc.IsFirstUser(ctx)
+		s.render(w, r, status, views.RegisterPage(s.page(r, i18n.T(ctx, "auth.register_heading")), d))
+	}
+	if !s.allow(s.authLimit, r) {
+		fail(http.StatusTooManyRequests, map[string]string{"form": "err.rate_limited"})
+		return
+	}
+	u, err := s.svc.Register(ctx, d.Username, d.Email, r.PostFormValue("password"))
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		fail(http.StatusUnprocessableEntity, fe)
+		return
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if err := s.startSession(w, r, u); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, d.Next, http.StatusSeeOther)
+}
+
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *ent.User) error {
+	c := client(r.Context())
+	token, exp, err := s.svc.CreateSession(r.Context(), u.ID, c.ip, r.UserAgent())
+	if err != nil {
+		return err
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookie,
+		Value:    token,
+		Path:     "/",
+		Expires:  exp,
+		MaxAge:   int(forum.SessionTTL.Seconds()),
+		HttpOnly: true,
+		Secure:   c.https,
+		SameSite: http.SameSiteLaxMode,
+	})
+	return nil
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		if err := s.svc.DeleteSession(r.Context(), c.Value); err != nil {
+			s.log.Error("退出登录失败", "err", err)
+		}
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: sessionCookie, Value: "", Path: "/", MaxAge: -1,
+		HttpOnly: true, Secure: client(r.Context()).https, SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// setLang 切换界面语言，记在 Cookie 里。
+func (s *Server) setLang(w http.ResponseWriter, r *http.Request) {
+	code := r.PathValue("code")
+	if !i18n.Valid(code) {
+		s.notFound(w, r)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: "lang", Value: code, Path: "/", MaxAge: 365 * 24 * 3600,
+		Secure: client(r.Context()).https, SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusSeeOther)
+}
+
+// setSkin 换风格。不同风格的页面结构不一样，所以换风格总是刷新整页。
+func (s *Server) setSkin(w http.ResponseWriter, r *http.Request) {
+	s.setPref(w, r, "skin", r.PathValue("name"), theme.ValidSkin)
+}
+
+// setTheme 换配色。页面上的 JS 会直接改 Cookie 不刷新页面，这个地址给没开 JS 的访客用。
+func (s *Server) setTheme(w http.ResponseWriter, r *http.Request) {
+	s.setPref(w, r, "theme", r.PathValue("name"), theme.Valid)
+}
+
+// setMode 换白天、黑夜模式。
+func (s *Server) setMode(w http.ResponseWriter, r *http.Request) {
+	s.setPref(w, r, "mode", r.PathValue("mode"), theme.ValidMode)
+}
+
+func (s *Server) setPref(w http.ResponseWriter, r *http.Request, name, value string, valid func(string) bool) {
+	if !valid(value) {
+		s.notFound(w, r)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: name, Value: value, Path: "/", MaxAge: 365 * 24 * 3600,
+		Secure: client(r.Context()).https, SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusSeeOther)
+}
+
+// ---- 管理 ----
+
+func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
+	s.renderAdmin(w, r, views.BoardForm{Color: "ink"}, nil, http.StatusOK)
+}
+
+func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, form views.BoardForm, errs map[string]string, status int) {
+	ctx := r.Context()
+	stats, err := s.svc.Stats(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	boards, err := s.svc.Boards(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if form.Position == 0 {
+		form.Position = (len(boards) + 1) * 10
+	}
+	s.render(w, r, status, views.AdminPage(s.page(r, i18n.T(ctx, "admin.heading")), views.AdminData{
+		Stats: stats, Boards: boards, DB: s.svc.Dialect(),
+		Form: form, Errors: errs, Palette: forum.Palette,
+	}))
+}
+
+func (s *Server) createBoard(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	form := views.BoardForm{
+		Slug:        r.PostFormValue("slug"),
+		Name:        r.PostFormValue("name"),
+		Description: r.PostFormValue("description"),
+		Color:       r.PostFormValue("color"),
+		Position:    atoi(r.PostFormValue("position"), 0),
+	}
+	_, err := s.svc.CreateBoard(r.Context(), form.Slug, form.Name, form.Description, form.Color, form.Position)
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		s.renderAdmin(w, r, form, fe, http.StatusUnprocessableEntity)
+		return
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+}

@@ -1,0 +1,526 @@
+// Package views 是页面模板（templ）。*.templ 是源文件，*_templ.go 由 templ generate 生成。
+package views
+
+import (
+	"context"
+	"fmt"
+	"hash/fnv"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// AssetURL 返回静态资源带版本号的地址，由 web 包在启动时设置。
+var AssetURL = func(name string) string { return "/static/" + name }
+
+// htmxConfig 关掉 htmx 自己注入的样式和 eval，配合严格的 CSP。
+const htmxConfig = `{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}`
+
+// Page 是每个页面都需要的公共数据。
+type Page struct {
+	Title    string
+	SiteName string
+	SiteDesc string
+	Path     string // 当前请求的路径和查询串，用于登录后跳回、切换语言后跳回
+	Version  string
+	User     *ent.User
+	Skin     string // 风格，见 theme.Skins
+	Theme    string // 配色，见 theme.Names
+	Mode     string // auto、light、dark
+}
+
+// Stage 是品牌的"苏醒阶段"，跟着版本走：星星先沉在海平线下（蛰伏），慢慢浮出透光（微光），
+// 1.0 之后完全升起（闪耀）。站标和页脚都会跟着变。
+type Stage string
+
+const (
+	StageDormant Stage = "dormant" // dev 和 0.0.x
+	StageGlimmer Stage = "glimmer" // 0.1 – 0.x
+	StageAwake   Stage = "awake"   // 1.0 及以后
+)
+
+// StageOf 根据版本号判断阶段。
+func StageOf(version string) Stage {
+	v := strings.TrimPrefix(version, "v")
+	switch {
+	case v == "" || v == "dev" || strings.HasPrefix(v, "0.0."):
+		return StageDormant
+	case strings.HasPrefix(v, "0."):
+		return StageGlimmer
+	}
+	return StageAwake
+}
+
+func (p Page) stage() Stage { return StageOf(p.Version) }
+
+func (p Page) IsAdmin() bool { return p.User != nil && p.User.Role == user.RoleAdmin }
+
+func (p Page) desc(ctx context.Context) string {
+	if p.SiteDesc != "" {
+		return p.SiteDesc
+	}
+	return i18n.T(ctx, "site.desc")
+}
+
+func pageTitle(p Page) string {
+	if p.Title == "" {
+		return p.SiteName
+	}
+	return p.Title + " · " + p.SiteName
+}
+
+// ListData 是首页和版块页的主题列表。
+type ListData struct {
+	Board   *ent.Board // 首页为 nil
+	Boards  []*ent.Board
+	Threads []*ent.Thread
+	Sort    forum.Sort
+	Page    int
+	HasMore bool
+	Stats   *forum.Stats // 社区数字（一分钟缓存）
+	Hero    bool         // 首页第一页，显示欢迎区
+}
+
+func (d ListData) base() string {
+	if d.Board != nil {
+		return boardURL(d.Board.Slug)
+	}
+	return "/"
+}
+
+// ThreadData 是帖子页。
+type ThreadData struct {
+	Thread     *ent.Thread
+	Posts      []*ent.Post
+	Reactions  map[int][]forum.ReactionCount
+	Page       int
+	Pages      int
+	ReplyBody  string
+	ReplyError string
+}
+
+// NewThreadData 是发帖页。
+type NewThreadData struct {
+	Boards  []*ent.Board
+	BoardID int
+	Title   string
+	Body    string
+	Errors  map[string]string
+}
+
+// AuthData 是登录和注册页。
+type AuthData struct {
+	Login     string
+	Username  string
+	Email     string
+	Next      string
+	FirstUser bool
+	Errors    map[string]string
+}
+
+// UserData 是个人主页。
+type UserData struct {
+	Profile *ent.User
+	Threads []*ent.Thread
+	Page    int
+	HasMore bool
+	IsSelf  bool
+}
+
+// AdminData 是管理页。
+type AdminData struct {
+	Stats   forum.Stats
+	Boards  []*ent.Board
+	DB      string
+	Form    BoardForm
+	Errors  map[string]string
+	Palette []string
+}
+
+// BoardForm 是新建版块表单的值。
+type BoardForm struct {
+	Slug, Name, Description, Color string
+	Position                       int
+}
+
+// ---- 链接 ----
+
+func threadURL(id int) string { return "/t/" + strconv.Itoa(id) }
+
+func threadPageURL(id, page int) string {
+	if page <= 1 {
+		return threadURL(id)
+	}
+	return fmt.Sprintf("/t/%d?page=%d", id, page)
+}
+
+func floorURL(threadID, floor int) string {
+	return threadPageURL(threadID, forum.PageOfFloor(floor)) + "#f" + strconv.Itoa(floor)
+}
+
+func boardURL(slug string) string    { return "/b/" + slug }
+func userURL(name string) string     { return "/u/" + url.PathEscape(name) }
+func replyURL(id int) string         { return fmt.Sprintf("/t/%d/reply", id) }
+func reactURL(postID int) string     { return fmt.Sprintf("/p/%d/react", postID) }
+func loginURL(next string) string    { return "/login?next=" + url.QueryEscape(next) }
+func registerURL(next string) string { return "/register?next=" + url.QueryEscape(next) }
+
+func langURL(code, next string) string {
+	return "/lang/" + code + "?next=" + url.QueryEscape(next)
+}
+
+func prefURL(kind, value, next string) string {
+	return "/" + kind + "/" + value + "?next=" + url.QueryEscape(next)
+}
+
+func newThreadURL(b *ent.Board) string {
+	if b == nil {
+		return "/new"
+	}
+	return "/new?board=" + url.QueryEscape(b.Slug)
+}
+
+// listURL 生成主题列表的地址；默认值（热门、第 1 页）不写进地址，保持链接干净。
+func listURL(base string, s forum.Sort, page int) string {
+	q := url.Values{}
+	if s != forum.SortHot {
+		q.Set("sort", string(s))
+	}
+	if page > 1 {
+		q.Set("page", strconv.Itoa(page))
+	}
+	if len(q) == 0 {
+		return base
+	}
+	return base + "?" + q.Encode()
+}
+
+// ---- 显示 ----
+
+// floorLabel 返回楼层称呼：楼主、沙发、板凳、地板，之后是"N 楼"。
+func floorLabel(ctx context.Context, n int) string {
+	if n >= 1 && n <= 4 {
+		return i18n.T(ctx, "floor."+strconv.Itoa(n))
+	}
+	return i18n.T(ctx, "floor.n", n)
+}
+
+func floorClass(n int) string {
+	if n <= 4 {
+		return "floor floor-special"
+	}
+	return "floor"
+}
+
+// avatarClass 根据用户名选一个固定颜色，同一个人永远是同一个颜色。
+func avatarClass(name string) string {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(strings.ToLower(name)))
+	return "av av-" + strconv.Itoa(int(h.Sum32()%8))
+}
+
+// initial 是头像里显示的字：用户名的第一个字（字母转大写）。
+func initial(name string) string {
+	r, _ := utf8.DecodeRuneInString(name)
+	if r == utf8.RuneError {
+		return "?"
+	}
+	return string(unicode.ToUpper(r))
+}
+
+func colorClass(c string) string {
+	if !slices.Contains(forum.Palette, c) {
+		c = "ink"
+	}
+	return "c-" + c
+}
+
+// boardVar 让元素拿到版块颜色（CSS 变量 --bc），用于标签、色条。
+// boardColor 是帖子所在版块的颜色，没加载版块时用墨色。
+func boardColor(t *ent.Thread) string {
+	if t.Edges.Board == nil {
+		return "ink"
+	}
+	return t.Edges.Board.Color
+}
+
+func boardVar(c string) string {
+	if !slices.Contains(forum.Palette, c) {
+		c = "ink"
+	}
+	return "bc-" + c
+}
+
+// stageEN 是阶段的英文大写，用在站标下面的小字。
+func stageEN(s Stage) string { return strings.ToUpper(string(s)) }
+
+// isEN 判断当前是不是英文界面。英文界面不再重复显示英文小标签。
+func isEN(ctx context.Context) bool { return i18n.Lang(ctx) == i18n.EN }
+
+func dotClass(c string) string {
+	if !slices.Contains(forum.Palette, c) {
+		c = "ink"
+	}
+	return "dot bg-" + c
+}
+
+func roleKey(u *ent.User) string {
+	switch u.Role {
+	case user.RoleAdmin:
+		return "role.admin"
+	case user.RoleModerator:
+		return "role.moderator"
+	}
+	return ""
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+// fmtNum 把大数字缩短：中文 1.2万，英文 1.2k。
+func fmtNum(ctx context.Context, n int) string {
+	if i18n.Lang(ctx) == i18n.ZH {
+		if n >= 10000 {
+			return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/10000), ".0") + "万"
+		}
+		return strconv.Itoa(n)
+	}
+	if n >= 1000 {
+		return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1000), ".0") + "k"
+	}
+	return strconv.Itoa(n)
+}
+
+func isoTime(t time.Time) string  { return t.UTC().Format(time.RFC3339) }
+func fullTime(t time.Time) string { return t.UTC().Format("2006-01-02 15:04 UTC") }
+
+func errText(ctx context.Context, errs map[string]string, field string) string {
+	if k, ok := errs[field]; ok {
+		return i18n.T(ctx, k)
+	}
+	return ""
+}
+
+func threadCountClass(t *ent.Thread) string {
+	switch {
+	case t.ReplyCount == 0:
+		return "t-count zero"
+	case isHot(t):
+		return "t-count hot"
+	}
+	return "t-count"
+}
+
+// isHot 判断主题算不算"热"：回复或回应够多。
+func isHot(t *ent.Thread) bool { return t.ReplyCount >= 10 || t.ReactionCount >= 15 }
+
+// threadState 是主题的状态：置顶、锁定、热议、等回复、讨论中。
+// 返回状态名（拼 i18n 键和样式类用）和方框里的英文标签。
+func threadState(t *ent.Thread) (state, box string) {
+	switch {
+	case t.Locked:
+		return "locked", "LOCKED"
+	case t.Pinned:
+		return "pinned", "PINNED"
+	case isHot(t):
+		return "hot", "HOT"
+	case t.ReplyCount == 0:
+		return "new", "NEW"
+	}
+	return "active", "OPEN"
+}
+
+func stateName(t *ent.Thread) string { s, _ := threadState(t); return s }
+func stateBox(t *ent.Thread) string  { _, b := threadState(t); return b }
+
+// meterClass 把数量换成进度条的档位（lv-0 到 lv-10），满格是 full。
+// 页面的 CSP 不允许行内样式，所以宽度用档位类而不是 style 属性。
+func meterClass(n, full int) string {
+	if full <= 0 || n <= 0 {
+		return "meter lv-0"
+	}
+	step := (n*10 + full - 1) / full
+	return "meter lv-" + strconv.Itoa(min(step, 10))
+}
+
+// maxReplies 是这一页里最多的回复数，用来给卡片上的进度条定满格。
+func (d ListData) maxReplies() int {
+	m := 10
+	for _, t := range d.Threads {
+		m = max(m, t.ReplyCount)
+	}
+	return m
+}
+
+func (d ListData) maxReactions() int {
+	m := 10
+	for _, t := range d.Threads {
+		m = max(m, t.ReactionCount)
+	}
+	return m
+}
+
+// replies 是回复数（楼层数减去每个主题的首楼）。
+func replies(st *forum.Stats) int { return max(st.Posts-st.Threads, 0) }
+
+// avgReplies 是平均每个主题有几条回复，保留一位小数。
+func avgReplies(st *forum.Stats) string {
+	if st.Threads == 0 {
+		return "0"
+	}
+	return strconv.FormatFloat(float64(replies(st))/float64(st.Threads), 'f', 1, 64)
+}
+
+// brandSplit 把站名切成前后两段，缪斯风格里后一段用强调色：
+// 有空格按最后一个空格切，驼峰按最后一个大写字母切（SunkenStar → Sunken + Star），否则对半切（沉星 → 沉 + 星）。
+func brandSplit(name string) (head, tail string) {
+	n := strings.TrimSpace(name)
+	if i := strings.LastIndex(n, " "); i > 0 {
+		return n[:i], n[i:]
+	}
+	r := []rune(n)
+	for i := len(r) - 1; i > 0; i-- {
+		if unicode.IsUpper(r[i]) && unicode.IsLower(r[i-1]) {
+			return string(r[:i]), string(r[i:])
+		}
+	}
+	return string(r[:len(r)/2]), string(r[len(r)/2:])
+}
+
+func brandHead(name string) string { h, _ := brandSplit(name); return h }
+func brandTail(name string) string { _, t := brandSplit(name); return t }
+
+// heroDate 是缪斯风格首页的大日期：日、月、年（两位）。页面上的 JS 会换成访客本地的日期。
+func heroDate() (day, month, year string) {
+	t := time.Now().UTC()
+	return t.Format("02"), t.Format("01"), t.Format("06")
+}
+
+func heroDay() string   { d, _, _ := heroDate(); return d }
+func heroMonth() string { _, m, _ := heroDate(); return m }
+func heroYear() string  { _, _, y := heroDate(); return y }
+
+// clockText 是状态栏上的时间，JS 接手后每秒更新。
+func clockText() string { return time.Now().UTC().Format("2006/01/02 15:04:05") }
+
+// tickerThreads 是跑马灯里滚动的主题，最多 8 个。
+func (d ListData) tickerThreads() []*ent.Thread { return d.Threads[:min(len(d.Threads), 8)] }
+
+// navKey 判断当前页对应顶部导航的哪一项。
+func navKey(p Page) string {
+	switch {
+	case p.Path == "/" || strings.HasPrefix(p.Path, "/?") && !strings.Contains(p.Path, "sort="):
+		return "home"
+	case strings.HasPrefix(p.Path, "/?") && strings.Contains(p.Path, "sort=active"):
+		return "active"
+	case strings.HasPrefix(p.Path, "/?") && strings.Contains(p.Path, "sort=new"):
+		return "new"
+	case strings.HasPrefix(p.Path, "/admin"):
+		return "admin"
+	}
+	return ""
+}
+
+// skinEN 是风格选项下面的英文小字。
+func skinEN(s string) string {
+	switch s {
+	case "muse":
+		return "HUD"
+	case "nano":
+		return "PROBE"
+	}
+	return "READER"
+}
+
+// sortEN 是节标题副标题里排序方式的英文。
+func sortEN(s forum.Sort) string {
+	switch s {
+	case forum.SortActive:
+		return "LATEST REPLIES"
+	case forum.SortNew:
+		return "NEW THREADS"
+	}
+	return "TRENDING THREADS"
+}
+
+// threadTotal 是当前列表一共有多少主题：版块页用版块的数，首页用全站的数。
+func (d ListData) threadTotal() int {
+	switch {
+	case d.Board != nil:
+		return d.Board.ThreadCount
+	case d.Stats != nil:
+		return d.Stats.Threads
+	}
+	return len(d.Threads)
+}
+
+// secNum 是节标题上的编号：01、02……
+func secNum(n int) string { return fmt.Sprintf("%02d", n) }
+
+func authorName(u *ent.User) string {
+	if u == nil {
+		return "?"
+	}
+	return u.Username
+}
+
+func joinedText(ctx context.Context, t time.Time) string {
+	return i18n.T(ctx, "user.joined", t.Format("2006-01-02"))
+}
+
+func boardOf(t *ent.Thread) *ent.Board { return t.Edges.Board }
+
+// ---- 翻页 ----
+
+func listPrev(d ListData) string {
+	if d.Page <= 1 {
+		return ""
+	}
+	return listURL(d.base(), d.Sort, d.Page-1)
+}
+
+func listNext(d ListData) string {
+	if !d.HasMore {
+		return ""
+	}
+	return listURL(d.base(), d.Sort, d.Page+1)
+}
+
+func threadPrev(d ThreadData) string {
+	if d.Page <= 1 {
+		return ""
+	}
+	return threadPageURL(d.Thread.ID, d.Page-1)
+}
+
+func threadNext(d ThreadData) string {
+	if d.Page >= d.Pages {
+		return ""
+	}
+	return threadPageURL(d.Thread.ID, d.Page+1)
+}
+
+func userPrev(d UserData) string {
+	if d.Page <= 1 {
+		return ""
+	}
+	return fmt.Sprintf("%s?page=%d", userURL(d.Profile.Username), d.Page-1)
+}
+
+func userNext(d UserData) string {
+	if !d.HasMore {
+		return ""
+	}
+	return fmt.Sprintf("%s?page=%d", userURL(d.Profile.Username), d.Page+1)
+}
+
+// FloorURL 返回某层楼的地址（带页码和锚点），给 web 包跳转用。
+func FloorURL(threadID, floor int) string { return floorURL(threadID, floor) }
