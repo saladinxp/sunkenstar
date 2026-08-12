@@ -1,0 +1,51 @@
+# 沉星（SunkenStar）的常用命令。
+
+BINARY  := sunkenstar
+# 只有正好在版本 tag 上才用 tag 当版本号，其余都是 dev（站标保持"蛰伏"）
+VERSION ?= $(shell git describe --tags --exact-match 2>/dev/null || echo dev)
+COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
+DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+LDFLAGS := -s -w \
+	-X sunkenstar/internal/version.Version=$(VERSION) \
+	-X sunkenstar/internal/version.Commit=$(COMMIT) \
+	-X sunkenstar/internal/version.Date=$(DATE)
+
+.PHONY: all generate build test test-pg vet run seed docker clean
+
+all: generate vet test build
+
+## generate：重新生成 templ 模板和 Ent 代码（改了 *.templ 或 ent/schema 之后运行）
+generate:
+	go tool templ generate -path internal
+	go generate ./internal/ent
+
+## build：编译成单个程序文件
+build:
+	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd/sunkenstar
+
+## test：在 SQLite 上跑测试
+test:
+	go test ./...
+
+## test-pg：同时在 PostgreSQL 上跑（测试库会被清空，请用专门的库）
+test-pg:
+	@test -n "$$SUNKENSTAR_TEST_PG_DSN" || { echo "请先设置 SUNKENSTAR_TEST_PG_DSN，例如 postgres://user:pass@127.0.0.1:5432/sunkenstar_test?sslmode=disable"; exit 1; }
+	go test -count=1 ./...
+
+vet:
+	go vet ./...
+
+## run：本地启动，数据放在 ./data
+run: build
+	./$(BINARY) serve
+
+## seed：写入演示数据（只能在空库上运行）
+seed: build
+	./$(BINARY) seed
+
+## docker：构建 Docker 镜像
+docker:
+	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t sunkenstar:$(VERSION) .
+
+clean:
+	rm -rf $(BINARY) dist/

@@ -1,0 +1,10 @@
+.git
+.env
+data/
+dist/
+/sunkenstar
+*.db
+*.db-wal
+*.db-shm
+node_modules/
+docs/screenshots/

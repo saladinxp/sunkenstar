@@ -1,0 +1,42 @@
+# 沉星（SunkenStar）的 systemd 服务。用 deploy/install.sh 安装，或手动：
+#   cp deploy/sunkenstar.service /etc/systemd/system/
+#   systemctl daemon-reload && systemctl enable --now sunkenstar
+# 配置写在 /etc/sunkenstar/sunkenstar.env（格式同 .env.example）。
+
+[Unit]
+Description=SunkenStar forum (沉星论坛)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sunkenstar
+Group=sunkenstar
+EnvironmentFile=-/etc/sunkenstar/sunkenstar.env
+ExecStart=/usr/local/bin/sunkenstar serve
+Restart=on-failure
+RestartSec=3
+
+# 数据放在 /var/lib/sunkenstar；env 文件里写相对路径 ./data 时也落在这里面
+StateDirectory=sunkenstar
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/sunkenstar
+
+# 加固：程序只需要读自己的文件、写数据目录、监听端口
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

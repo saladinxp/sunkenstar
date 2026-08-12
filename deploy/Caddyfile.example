@@ -1,0 +1,7 @@
+# 沉星（SunkenStar）的 Caddy 反向代理示例。Caddy 会自动申请和续期 HTTPS 证书，
+# 并自动带上 X-Forwarded-For 和 X-Forwarded-Proto。forum.example.com 换成你的域名。
+
+forum.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}

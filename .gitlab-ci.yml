@@ -1,0 +1,71 @@
+# 沉星（SunkenStar）的 GitLab CI：每次推送都检查和测试（SQLite 和 PostgreSQL 都跑），打 tag 时发版。
+# 发版需要在项目的 CI/CD 变量里设置 GITLAB_TOKEN（有 api 权限的令牌）。
+
+stages: [test, build, release]
+
+variables:
+  GOPATH: $CI_PROJECT_DIR/.go
+  GOFLAGS: -mod=readonly
+
+cache:
+  key: go-mod
+  paths:
+    - .go/pkg/mod/
+
+test:
+  stage: test
+  image: golang:1.27
+  services:
+    - name: postgres:17-alpine
+      alias: postgres
+  variables:
+    POSTGRES_DB: sunkenstar_test
+    POSTGRES_USER: sunkenstar
+    POSTGRES_PASSWORD: sunkenstar
+    SUNKENSTAR_TEST_PG_DSN: postgres://sunkenstar:sunkenstar@postgres:5432/sunkenstar_test?sslmode=disable
+  script:
+    # 生成的代码必须和源文件一致
+    - go tool templ generate -path internal
+    - go generate ./internal/ent
+    - git diff --exit-code
+    - go vet ./...
+    - go test -count=1 ./...
+
+build:
+  stage: build
+  image: golang:1.27
+  script:
+    - CGO_ENABLED=0 go build -trimpath -o sunkenstar ./cmd/sunkenstar
+    - ./sunkenstar version
+  artifacts:
+    paths: [sunkenstar]
+    expire_in: 1 week
+
+release:
+  stage: release
+  image:
+    name: goreleaser/goreleaser:latest
+    entrypoint: [""]
+  rules:
+    - if: $CI_COMMIT_TAG
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - goreleaser release --clean
+
+# 打 tag 时构建 Docker 镜像，推到这个项目的容器镜像仓库（面板用户直接填这个镜像地址）。
+# 需要支持 docker-in-docker 的 Runner（privileged）。
+docker-image:
+  stage: release
+  image: docker:latest
+  services:
+    - docker:dind
+  rules:
+    - if: $CI_COMMIT_TAG
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - VERSION=${CI_COMMIT_TAG#v}
+    - docker build --build-arg VERSION=$VERSION --build-arg COMMIT=$CI_COMMIT_SHORT_SHA --build-arg DATE=$CI_COMMIT_TIMESTAMP -t "$CI_REGISTRY_IMAGE:$VERSION" -t "$CI_REGISTRY_IMAGE:latest" .
+    - docker push --all-tags "$CI_REGISTRY_IMAGE"

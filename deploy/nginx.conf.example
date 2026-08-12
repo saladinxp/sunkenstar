@@ -1,0 +1,35 @@
+# 沉星（SunkenStar）的 Nginx 反向代理示例。
+# 用 1Panel、宝塔 / aaPanel 的话，在"网站 → 反向代理"里把目标填成 http://127.0.0.1:8080 就行，
+# 下面是手写 Nginx 配置时的参考。forum.example.com 换成你的域名。
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name forum.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;                      # Nginx 1.25 以前的版本改成 listen 443 ssl http2;
+    server_name forum.example.com;
+
+    ssl_certificate     /etc/ssl/forum.example.com/fullchain.pem;
+    ssl_certificate_key /etc/ssl/forum.example.com/privkey.pem;
+
+    client_max_body_size 10m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Connection "";
+
+        # 以后的实时推送（SSE）需要关掉缓冲；程序也会在推送响应里带 X-Accel-Buffering: no
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+}

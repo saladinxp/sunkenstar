@@ -1,0 +1,50 @@
+# 沉星（SunkenStar）+ PostgreSQL。
+#
+#   cp .env.example .env      # 至少填 POSTGRES_PASSWORD 和 SUNKENSTAR_BASE_URL
+#   docker compose up -d
+#
+# 论坛只监听本机的 8080 端口，再由面板或 Nginx、Caddy 反向代理出去并加上 HTTPS。
+# 1Panel 用户可以在"容器 → 编排"里直接粘贴这个文件；宝塔 / aaPanel 用户在 Docker 管理器的编排里粘贴。
+
+services:
+  sunkenstar:
+    image: ${SUNKENSTAR_IMAGE:-sunkenstar:latest}
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SUNKENSTAR_DB_DRIVER: postgres
+      SUNKENSTAR_DB_DSN: postgres://sunkenstar:${POSTGRES_PASSWORD}@db:5432/sunkenstar?sslmode=disable
+      SUNKENSTAR_DATA_DIR: /data
+      SUNKENSTAR_ADDR: ":8080"
+      # 反向代理在宿主机上，经过 Docker 网络转发进来时来源是 Docker 网关（私有地址）。
+      # 端口只绑定在 127.0.0.1，外面连不进来，所以可以放心信任这些私有地址发来的 X-Forwarded-For。
+      SUNKENSTAR_TRUSTED_PROXIES: 127.0.0.1/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7
+    ports:
+      - "127.0.0.1:${SUNKENSTAR_PORT:-8080}:8080"
+    volumes:
+      - sunkenstar-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sunkenstar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请先在 .env 里设置 POSTGRES_PASSWORD}
+      POSTGRES_DB: sunkenstar
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sunkenstar -d sunkenstar"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  sunkenstar-data:
+  pgdata:

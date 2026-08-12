@@ -1,0 +1,48 @@
+# 沉星（SunkenStar）的发版配置。打 tag 后由 GitLab CI 运行：goreleaser release --clean
+# 本地试编译：goreleaser release --snapshot --clean
+version: 2
+
+project_name: sunkenstar
+
+before:
+  hooks:
+    - go mod download
+
+builds:
+  - id: sunkenstar
+    main: ./cmd/sunkenstar
+    binary: sunkenstar
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w
+      - -X sunkenstar/internal/version.Version={{ .Version }}
+      - -X sunkenstar/internal/version.Commit={{ .ShortCommit }}
+      - -X sunkenstar/internal/version.Date={{ .Date }}
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - .env.example
+      - deploy/*
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+# 发布到运行 CI 的这个 GitLab 实例，地址取自 CI 变量，不写死。
+gitlab_urls:
+  api: "{{ .Env.CI_API_V4_URL }}"
+  download: "{{ .Env.CI_SERVER_URL }}"
