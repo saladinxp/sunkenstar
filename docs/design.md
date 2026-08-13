@@ -45,8 +45,8 @@
 | 文件 | 本地磁盘，或 S3 兼容存储（推荐 Cloudflare R2） | R2 没有出流量费 |
 | CDN 和防刷 | Cloudflare CDN、Turnstile（可选） | 有流量以后在后台开启 |
 | HTTPS | 默认交给面板或反向代理；直接装在 VPS 上时可开启程序自带的 CertMagic | |
-| 发版 | GoReleaser | 交叉编译、生成校验和、签名，发布到 GitLab 和 Gitea 的 Releases |
-| 在线升级 | go-selfupdate | 读取 GoReleaser 的发布文件，支持 GitLab 和 Gitea |
+| 发版 | GoReleaser | 交叉编译、打包、生成校验和，发布到 GitLab 的 Releases |
+| 在线升级 | 自己实现：标准库 + ed25519 签名清单 + `execve` 原地重启 | 几百行代码，不依赖托管平台的 API，更新源放哪儿都行，见第 5 节 |
 | 日志和监控 | slog 结构化日志；可选 Sentry | |
 
 **不依赖的东西**：Redis、Node（运行时）、Python。缓存、限流、任务队列都在进程内完成。等以后需要多台机器一起跑时，再引入 Redis，或者用 PostgreSQL 的 `LISTEN/NOTIFY` 和 `SKIP LOCKED`。
@@ -58,10 +58,10 @@
 | 方式 | 怎么装 | 数据库 | HTTPS | 升级 |
 |---|---|---|---|---|
 | 1Panel | 应用商店（提交应用或作为本地应用导入），或在"容器 → 编排"里粘贴 compose 文件 | 1Panel 装的 PostgreSQL | 1Panel 的网站反向代理 | 应用商店里点升级 |
-| 宝塔 / aaPanel | "网站 → Go 项目"里上传程序文件、填端口，或用 Docker | 面板装的 PostgreSQL | 面板的 SSL | 论坛后台一键升级 |
+| 宝塔 / aaPanel | "网站 → Go 项目"里上传程序文件、填端口，或用 Docker | 面板装的 PostgreSQL | 面板的 SSL | 论坛后台在线升级（用 Docker 时拉取新镜像） |
 | Coolify / Dokploy / Easypanel | 填镜像或 Git 仓库地址 | 面板一键装 PostgreSQL | 面板自动处理 | 面板里重新部署 |
 | Docker Compose | 官方 `docker-compose.yml` | 自带 PostgreSQL 容器 | 任选 | 拉取新镜像 |
-| 纯 VPS | 安装脚本，注册成 systemd 服务 | SQLite 或 PostgreSQL | 程序自带或 Caddy | 论坛后台一键升级 |
+| 纯 VPS | 安装脚本，注册成 systemd 服务 | SQLite 或 PostgreSQL | 程序自带或 Caddy | 论坛后台在线升级 |
 | 共享虚拟主机 | ❌ 不支持（Go 程序需要一直在后台运行） | | | |
 
 ### 为了支持多种装法，程序必须做到
@@ -87,7 +87,7 @@
 
 选择理由：
 
-- **表结构变更放在事务里**：迁移失败时整个回滚，不会留下改了一半的数据库。这是后台一键升级的安全基础。
+- **表结构变更放在事务里**：迁移失败时整个回滚，不会留下改了一半的数据库。这是后台在线升级的安全基础。
 - **功能丰富**：JSONB、窗口函数（排行榜）、物化视图（周榜、月榜）、分区表（通知和日志按月分区）、`LISTEN/NOTIFY`、`SKIP LOCKED`。
 - **扩展路线清楚**：先加读副本，再做分区，最后上 Citus。
 - **各家面板都能一键安装**，所以不支持 MySQL 不会影响面板用户。少支持一种数据库，测试工作量和升级风险都会小很多。
@@ -112,14 +112,70 @@
 
 ## 5. 在线升级
 
-1. 打一个版本 tag，GitLab CI 调用 GoReleaser 编译、签名，发布到 Releases，并同步到 Gitea。
-2. 论坛后台显示新版本和更新日志，管理员点"升级"（也可以设成自动升级）。
-3. 程序下载新版本，**校验签名**，然后对数据库做一次快照。
-4. 程序替换自身文件后原地重启，不依赖面板的进程守护。
-5. 新版本启动时自动执行数据库迁移。迁移在事务里进行，失败就回滚。
-6. 健康检查不通过时，自动换回旧版本。
+已经实现，代码在 `internal/update`，入口程序负责原地重启和回滚。
 
-在 Docker 中运行时，后台只提示有新版本，引导用户去面板里更新或拉取新镜像。
+### 5.1 发版
+
+1. 打一个版本 tag，tag 的说明就是更新日志。GitLab CI 调用 GoReleaser 编译 Linux amd64 和 arm64，发布 Release，推送 Docker 镜像。
+2. CI 用 `tools/release` 生成更新清单 `latest.json`，用 ed25519 私钥签名得到 `latest.json.sig`，连同安装包传到项目的通用软件包仓库。`latest/` 目录最后更新，安装包传齐了论坛才看得到新版本。
+3. 公钥在编译时写进程序（`-X sunkenstar/internal/update.PublicKey`）。更新源被人换掉也没用：签不出对的签名，就装不上。
+
+清单格式：
+
+```json
+{
+  "product": "sunkenstar",
+  "version": "v0.1.1",
+  "date": "2026-12-20T04:00:00Z",
+  "notes": "更新日志（Markdown）",
+  "url": "发版说明页面",
+  "min_version": "",
+  "assets": {
+    "linux_amd64": { "url": "sunkenstar_0.1.1_linux_amd64.tar.gz", "sha256": "…", "size": 10649171 }
+  }
+}
+```
+
+安装包地址可以写相对地址（相对于清单），整个更新源能原样搬到对象存储或者自己的网站。
+
+### 5.2 安装
+
+管理员在后台点"升级"（auto 模式下凌晨 4–6 点自动开始）后：
+
+1. 下载安装包，核对大小和 SHA-256。这两个值来自签过名的清单。
+2. 把程序文件解压到程序所在目录的临时文件，运行它的 `version` 命令，确认它能在这台机器上运行，而且版本号对得上。
+3. 备份数据库：SQLite 用 `VACUUM INTO` 备份到数据目录的 `backups/`，保留最近 3 份；PostgreSQL 提醒站长自己备份。
+4. 给旧程序建一个硬链接 `sunkenstar.old`，再把新程序改名覆盖过去。任何时刻程序文件都是完整的。
+5. 写升级记录 `upgrade/state.json`（状态 pending），优雅关闭 HTTP 和数据库，然后用 `execve` 原地换成新程序。进程号不变，systemd 和面板的进程守护都察觉不到，不依赖它们帮忙重启。
+
+后台页面在升级期间每秒刷新一次升级区块。重启那一两秒请求会失败，HTMX 会接着轮询，新版本起来后显示结果。
+
+### 5.3 确认和回滚
+
+新程序启动时先读升级记录：
+
+- 数据库迁移成功、端口也拿到了：记为 done。
+- 启动出错或者崩溃（panic）：把 `sunkenstar.old` 换回来，记为 rolled_back，再 `execve` 旧程序。后台会显示失败原因。
+- 进程直接死掉、来不及回滚：进程守护会重启它。连续 3 次启动都没能确认，就直接换回旧版本。
+- 迁移在事务里执行，而且只加不删，旧版本面对新的表结构一般也能运行；实在不行还有升级前的备份。
+- 自动换回过的版本，auto 模式不会再自动安装，等管理员来看。
+
+### 5.4 不同的部署方式
+
+| 部署方式 | 行为 |
+|---|---|
+| systemd（`install.sh`） | 程序在 `/opt/sunkenstar`，属于服务用户，服务配置了 `ReadWritePaths=/opt/sunkenstar`，可以在线升级 |
+| 宝塔"Go 项目"等直接运行程序文件的方式 | 程序目录对运行用户可写，就可以在线升级 |
+| Docker 和各种容器面板 | 只提示新版本，并给出拉取新镜像的命令。容器里的程序跟着镜像走，原地换掉的话，重建容器时也会丢 |
+
+能不能在线安装是实际试出来的：在程序目录里建一个临时文件，建不了（只读挂载、ProtectSystem 等）就只提示。
+
+### 5.5 取舍
+
+- 服务用户能改写自己的程序文件，这是在线升级的代价：论坛被攻破时，攻击者可以借此留下后门。不接受的话，设 `SUNKENSTAR_UPDATE=notify`，把程序目录交还给 root，用 `install.sh` 手动升级。
+- auto 模式只自动安装同一主版本内的新版本，跨主版本必须管理员手动点。
+- 检查更新时只发送一个带版本号的 User-Agent，不发送站点的任何信息。
+- 更新源是私有仓库时，访问令牌只发给清单所在的主机，跳转到别的主机时不会带上。
 
 ## 6. 备份
 
@@ -274,6 +330,7 @@ sunkenstar-backup-2026-12-19.tar.zst
 - [x] 演示数据命令、健康检查命令
 - [x] 外观：三种风格 × 五套配色 × 白天黑夜，会醒来的站标
 - [x] Dockerfile、docker-compose、systemd 和安装脚本、Nginx 和 Caddy 示例、GoReleaser、GitLab CI
+- [x] 后台在线升级：签名校验、升级前备份、原地重启、启动失败自动回滚；命令行 `sunkenstar upgrade`
 
 ### 第一阶段：MVP
 
@@ -293,7 +350,6 @@ sunkenstar-backup-2026-12-19.tar.zst
 - [ ] SSE 实时新回复提示
 - [ ] Passkey 和 OAuth 登录
 - [ ] SQLite 和 PostgreSQL 一键互转、换服务器向导
-- [ ] 后台一键升级
 
 ### 第三阶段：娱乐化
 
