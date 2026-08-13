@@ -1,0 +1,163 @@
+package web_test
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"sunkenstar/internal/config"
+	"sunkenstar/internal/update"
+)
+
+// newFeed 起一个更新源，发布 v0.2.0。返回清单地址和公钥。
+func newFeed(t *testing.T) (feed, pub string) {
+	t.Helper()
+	pub, priv, err := update.GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	body := []byte("new-binary")
+	_ = tw.WriteHeader(&tar.Header{Name: "sunkenstar", Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg})
+	_, _ = tw.Write(body)
+	_ = tw.Close()
+	_ = gz.Close()
+	pkg := buf.Bytes()
+	sum := sha256.Sum256(pkg)
+	m, _ := json.Marshal(update.Manifest{
+		Product: update.Product, Version: "v0.2.0", Date: time.Now().UTC(), Notes: "- 加了**在线升级**",
+		URL:    "https://example.com/releases/v0.2.0",
+		Assets: map[string]update.Asset{update.Platform(): {URL: "pkg.tar.gz", SHA256: hex.EncodeToString(sum[:]), Size: int64(len(pkg))}},
+	})
+	sig, err := update.Sign(priv, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string][]byte{"/latest.json": m, "/latest.json.sig": []byte(sig), "/pkg.tar.gz": pkg}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if b, ok := files[r.URL.Path]; ok {
+			_, _ = w.Write(b)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL + "/latest.json", pub
+}
+
+func TestAdminUpdate(t *testing.T) {
+	feed, pub := newFeed(t)
+	exe := filepath.Join(t.TempDir(), "sunkenstar")
+	if err := os.WriteFile(exe, []byte("old-binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	restarted := make(chan string, 1)
+	e := newEnvWith(t, func(cfg *config.Config) *update.Updater {
+		return update.New(update.Options{
+			Feed: feed, PublicKey: pub, Current: "0.1.0", DataDir: cfg.DataDir, Exe: exe,
+			Container: func() bool { return false },
+			SelfTest:  func(context.Context, string, string) error { return nil },
+			OnRestart: func(exe string) { restarted <- exe },
+		})
+	})
+	hx := map[string]string{"HX-Request": "true"}
+
+	admin := e.client(true)
+	e.do(admin, "POST", "/register", url.Values{"username": {"站长"}, "email": {"a@example.com"}, "password": {"password-1"}}, nil)
+	member := e.client(true)
+	e.do(member, "POST", "/register", url.Values{"username": {"路人"}, "email": {"m@example.com"}, "password": {"password-2"}}, nil)
+
+	res, html := e.do(admin, "GET", "/admin", nil, nil)
+	expect(t, res, 200)
+	for _, want := range []string{`id="update"`, "v0.1.0", "还没有检查过更新", "检查更新", `class="nav-admin"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("管理页缺少 %q", want)
+		}
+	}
+	if strings.Contains(html, "upd-dot") {
+		t.Error("还没检查就不该有新版本小点")
+	}
+
+	// 普通用户和跨站请求都不能检查或升级。
+	res, _ = e.do(member, "POST", "/admin/update/check", url.Values{}, hx)
+	expect(t, res, http.StatusForbidden)
+	res, _ = e.do(member, "POST", "/admin/update/apply", url.Values{}, hx)
+	expect(t, res, http.StatusForbidden)
+	res, _ = e.do(admin, "POST", "/admin/update/apply", url.Values{}, map[string]string{
+		"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site",
+	})
+	expect(t, res, http.StatusForbidden)
+
+	// 检查更新：HTMX 请求只返回区块。
+	res, frag := e.do(admin, "POST", "/admin/update/check", url.Values{}, hx)
+	expect(t, res, 200)
+	if strings.Contains(frag, "<html") {
+		t.Fatal("HTMX 请求应该只返回区块")
+	}
+	for _, want := range []string{"发现新版本 v0.2.0", "<strong>在线升级</strong>", "升级到 v0.2.0", `hx-confirm=`, "https://example.com/releases/v0.2.0"} {
+		if !strings.Contains(frag, want) {
+			t.Errorf("检查结果缺少 %q：%.600s", want, frag)
+		}
+	}
+	// 管理员在其他页面也能看到小点，普通用户看不到。
+	if _, html := e.do(admin, "GET", "/", nil, nil); !strings.Contains(html, "upd-dot") {
+		t.Error("管理员应该看到新版本小点")
+	}
+	if _, html := e.do(member, "GET", "/", nil, nil); strings.Contains(html, "upd-dot") {
+		t.Error("普通用户不该看到新版本小点")
+	}
+
+	// 不带 HTMX 的表单提交跳回管理页。
+	noFollow := e.client(false)
+	noFollow.Jar = admin.Jar
+	res, _ = e.do(noFollow, "GET", "/admin/update", nil, nil)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/admin#update" {
+		t.Fatalf("普通请求应跳回管理页，得到 %d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+
+	// 升级：换好程序文件后请求重启，区块进入轮询。
+	res, frag = e.do(admin, "POST", "/admin/update/apply", url.Values{}, hx)
+	expect(t, res, 200)
+	if !strings.Contains(frag, `hx-trigger="every 1s"`) {
+		t.Fatalf("点升级后返回的区块应该开始轮询：%.500s", frag)
+	}
+	select {
+	case got := <-restarted:
+		if got != exe {
+			t.Fatalf("重启的程序是 %s", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("没有请求重启")
+	}
+	if b, _ := os.ReadFile(exe); string(b) != "new-binary" {
+		t.Fatalf("程序文件没换：%q", b)
+	}
+	_, frag = e.do(admin, "GET", "/admin/update", nil, hx)
+	if !strings.Contains(frag, `hx-trigger="every 1s"`) || !strings.Contains(frag, "正在重启") {
+		t.Fatalf("重启前区块应该在轮询并显示正在重启：%.500s", frag)
+	}
+}
+
+func TestAdminUpdateDisabled(t *testing.T) {
+	e := newEnv(t) // 没有传升级器：等于关闭
+	c := e.client(true)
+	e.do(c, "POST", "/register", url.Values{"username": {"站长"}, "email": {"a@example.com"}, "password": {"password-1"}}, nil)
+	_, html := e.do(c, "GET", "/admin", nil, nil)
+	if !strings.Contains(html, "在线升级已关闭") || strings.Contains(html, "检查更新</button>") {
+		t.Fatalf("关闭时应该只显示原因：%.300s", html)
+	}
+}

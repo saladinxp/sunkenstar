@@ -311,8 +311,11 @@ body::after {
 
 /* ---------- 窄屏 ---------- */
 
+.nav-admin { display: none; }
+
 @media (max-width: 1080px) {
   .nav-main { display: none; }
+  .nav-admin { display: inline-flex; }
 }
 
 @media (max-width: 960px) {

@@ -41,11 +41,20 @@ templ Layout(p Page) {
 						<a href={ listURL("/", forum.SortActive, 1) } class={ templ.KV("on", navKey(p) == "active") }>{ i18n.T(ctx, "sort.active") }</a>
 						<a href={ listURL("/", forum.SortNew, 1) } class={ templ.KV("on", navKey(p) == "new") }>{ i18n.T(ctx, "sort.new") }</a>
 						if p.IsAdmin() {
-							<a href="/admin" class={ templ.KV("on", navKey(p) == "admin") }>{ i18n.T(ctx, "nav.admin") }</a>
+							<a href="/admin" class={ templ.KV("on", navKey(p) == "admin") }>
+								{ i18n.T(ctx, "nav.admin") }
+								@updateDot(p)
+							</a>
 						}
 					</nav>
 					<nav class="nav">
 						@ThemeMenu(p)
+						if p.IsAdmin() {
+							<a class="nav-admin" href="/admin" title={ i18n.T(ctx, "nav.admin") }>
+								<span class="nav-admin-text">{ i18n.T(ctx, "nav.admin") }</span>
+								@updateDot(p)
+							</a>
+						}
 						if p.User != nil {
 							<a class="btn btn-primary btn-sm hide-sm" href="/new">{ i18n.T(ctx, "nav.new") }</a>
 							<a class="nav-user" href={ userURL(p.User.Username) } title={ p.User.Username }>
@@ -126,6 +135,13 @@ templ ThemeMenu(p Page) {
 }
 
 // label 是中文标题加一行英文等宽小字，英文界面只显示英文。
+// updateDot 是"有新版本"的小点，只有管理员看得到。
+templ updateDot(p Page) {
+	if p.UpdateReady {
+		<span class="upd-dot" title={ i18n.T(ctx, "nav.update_dot") }><span class="sr-only">{ i18n.T(ctx, "nav.update_dot") }</span></span>
+	}
+}
+
 templ label(key, en string) {
 	<p class="label">
 		<span>{ i18n.T(ctx, key) }</span>

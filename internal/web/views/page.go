@@ -17,6 +17,8 @@ import (
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/markdown"
+	"sunkenstar/internal/update"
 )
 
 // AssetURL 返回静态资源带版本号的地址，由 web 包在启动时设置。
@@ -36,6 +38,8 @@ type Page struct {
 	Skin     string // 风格，见 theme.Skins
 	Theme    string // 配色，见 theme.Names
 	Mode     string // auto、light、dark
+
+	UpdateReady bool // 有新版本（只对管理员为 true，导航栏上显示一个小点）
 }
 
 // Stage 是品牌的"苏醒阶段"，跟着版本走：星星先沉在海平线下（蛰伏），慢慢浮出透光（微光），
@@ -144,6 +148,99 @@ type AdminData struct {
 	Form    BoardForm
 	Errors  map[string]string
 	Palette []string
+	Update  UpdateData
+}
+
+// UpdateData 是管理页"系统与升级"区块的数据。
+type UpdateData struct {
+	update.Status
+	DB     string
+	Commit string
+	Built  string
+	Live   bool // 是轮询拿到的区块（升级刚结束时显示"刷新页面"）
+}
+
+// polling：升级进行中，区块每秒刷新一次。
+func (d UpdateData) polling() bool { return d.Progress.Running() }
+
+// lastIs 判断最近一次升级记录的状态，而且是"从当前版本出发"（fromCurrent）或"升级到当前版本"的那条。
+func (d UpdateData) lastIs(status string, fromCurrent bool) bool {
+	if d.Last == nil || d.Last.Status != status {
+		return false
+	}
+	if fromCurrent {
+		return update.Canon(d.Last.From) == d.Current
+	}
+	return update.Canon(d.Last.To) == d.Current
+}
+
+// justUpgraded：刚升级完成（15 分钟内），显示一条成功提示。
+func (d UpdateData) justUpgraded() bool {
+	return d.lastIs(update.StatusDone, false) && time.Since(d.Last.Finished) < 15*time.Minute
+}
+
+// rolledBack：上次升级的新版本没能启动，已经换回了当前版本。
+func (d UpdateData) rolledBack() bool { return d.lastIs(update.StatusRolledBack, true) }
+
+// waitingRestart：命令行装好了新版本，还没重启。
+func (d UpdateData) waitingRestart() bool {
+	return d.lastIs(update.StatusPending, true) && !d.Progress.Running()
+}
+
+// lastDone：显示"上次升级"那一行。
+func (d UpdateData) lastDone() bool { return d.Last != nil && d.Last.Status == update.StatusDone }
+
+func updPhase(ctx context.Context, p update.Progress) string {
+	if p.Phase == update.PhaseDownloading {
+		return i18n.T(ctx, "update.phase.downloading", p.Percent())
+	}
+	return i18n.T(ctx, "update.phase."+string(p.Phase))
+}
+
+// updMeter：下载阶段按下载进度，之后的阶段进度条是满的。
+func updMeter(p update.Progress) string {
+	if p.Phase == update.PhaseDownloading {
+		return meterClass(p.Percent(), 100)
+	}
+	return meterClass(1, 1)
+}
+
+func updBlock(ctx context.Context, d UpdateData) string {
+	if d.BlockArg != "" {
+		return i18n.T(ctx, d.Block, d.BlockArg)
+	}
+	return i18n.T(ctx, d.Block)
+}
+
+func updApplyHint(ctx context.Context, d UpdateData) string {
+	if d.DB == "sqlite" {
+		return i18n.T(ctx, "upd.apply_hint_sqlite")
+	}
+	return i18n.T(ctx, "upd.apply_hint_pg")
+}
+
+// buildDate 把编译时间（GoReleaser 写的是 RFC 3339）显示成日期。
+func buildDate(s string) string {
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t.UTC().Format("2006-01-02")
+	}
+	return s
+}
+
+func updDate(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format("2006-01-02")
+}
+
+// notesHTML 渲染更新日志。清单是签过名的，而且 Markdown 渲染本来就不输出原始 HTML。
+func notesHTML(src string) string {
+	out, err := markdown.Render(src)
+	if err != nil {
+		return ""
+	}
+	return out
 }
 
 // BoardForm 是新建版块表单的值。

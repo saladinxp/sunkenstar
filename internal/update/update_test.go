@@ -1,0 +1,670 @@
+package update
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func TestCanonAndCompare(t *testing.T) {
+	for in, want := range map[string]string{
+		"0.2.0": "v0.2.0", "v1.2.3": "v1.2.3", "1.0": "v1.0.0", "v2.0.0-rc.1": "v2.0.0-rc.1",
+		"dev": "", "": "", "v": "", "1.2.3.4": "",
+	} {
+		if got := Canon(in); got != want {
+			t.Errorf("Canon(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if !Newer("v0.2.0", "0.1.9") || Newer("0.1.0", "v0.1.0") || Newer("dev", "0.1.0") || Newer("0.2.0", "dev") {
+		t.Error("Newer 判断不对")
+	}
+	if !Newer("1.0.0", "1.0.0-rc.1") {
+		t.Error("正式版应该比预发布版新")
+	}
+	if !SameMajor("0.3.0", "v0.1.0") || SameMajor("1.0.0", "0.9.0") {
+		t.Error("SameMajor 判断不对")
+	}
+}
+
+func TestSignVerify(t *testing.T) {
+	pub, priv, err := GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := []byte(`{"product":"sunkenstar"}`)
+	sig, err := Sign(priv, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Verify(pub, data, sig+"\n"); err != nil {
+		t.Fatalf("正确的签名没通过：%v", err)
+	}
+	if err := Verify(pub, append(data, ' '), sig); err == nil {
+		t.Error("改过的数据不应该通过")
+	}
+	other, _, _ := GenerateKey()
+	if err := Verify(other, data, sig); err == nil {
+		t.Error("别的公钥不应该通过")
+	}
+	if _, err := Sign("bad", data); err == nil {
+		t.Error("格式不对的私钥应该报错")
+	}
+}
+
+func TestParseManifest(t *testing.T) {
+	good := `{"product":"sunkenstar","version":"v0.2.0","assets":{"linux_amd64":{"url":"a.tar.gz","sha256":"` +
+		strings.Repeat("AB", 32) + `","size":10}}}`
+	m, err := ParseManifest([]byte(good))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Assets["linux_amd64"].SHA256 != strings.Repeat("ab", 32) {
+		t.Error("校验值应该统一成小写")
+	}
+	for _, bad := range []string{
+		`{"product":"other","version":"v0.2.0"}`,
+		`{"product":"sunkenstar","version":"latest"}`,
+		`{"product":"sunkenstar","version":"v0.2.0","min_version":"x"}`,
+		`{"product":"sunkenstar","version":"v0.2.0","assets":{"linux_amd64":{"url":"a","sha256":"zz","size":1}}}`,
+		`not json`,
+	} {
+		if _, err := ParseManifest([]byte(bad)); err == nil {
+			t.Errorf("应该拒绝：%s", bad)
+		}
+	}
+}
+
+// ---- 完整的升级流程 ----
+
+type fixture struct {
+	t       *testing.T
+	pub     string
+	priv    string
+	srv     *httptest.Server
+	mu      sync.Mutex
+	files   map[string][]byte
+	auth    map[string]string // 路径 → 收到的 Authorization
+	dataDir string
+	exe     string
+	restart chan string
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	pub, priv, err := GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fixture{t: t, pub: pub, priv: priv, files: map[string][]byte{}, auth: map[string]string{}, restart: make(chan string, 1)}
+	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.auth[r.URL.Path] = r.Header.Get("Authorization")
+		data, ok := f.files[r.URL.Path]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(data)
+	}))
+	t.Cleanup(f.srv.Close)
+
+	root := t.TempDir()
+	f.dataDir = filepath.Join(root, "data")
+	binDir := filepath.Join(root, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.exe = filepath.Join(binDir, "sunkenstar")
+	if err := os.WriteFile(f.exe, []byte("old-binary"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// publish 发布一个版本：安装包里的程序文件内容是 body。
+func (f *fixture) publish(version, body string, edit func(*Manifest)) {
+	f.t.Helper()
+	pkg := tarGz(f.t, map[string]string{"README.md": "readme", "deploy/x": "x", "sunkenstar": body})
+	name := "/pkg/sunkenstar_" + strings.TrimPrefix(version, "v") + "_" + Platform() + ".tar.gz"
+	sum := sha256.Sum256(pkg)
+	m := Manifest{
+		Product: Product, Version: version, Date: time.Now().UTC(), Notes: "- 新功能",
+		Assets: map[string]Asset{Platform(): {URL: name, SHA256: hex.EncodeToString(sum[:]), Size: int64(len(pkg))}},
+	}
+	if edit != nil {
+		edit(&m)
+	}
+	data, _ := json.Marshal(m)
+	sig, err := Sign(f.priv, data)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.files[name] = pkg
+	f.files["/feed/latest.json"] = data
+	f.files["/feed/latest.json.sig"] = []byte(sig)
+}
+
+func (f *fixture) updater(edit func(*Options)) *Updater {
+	opt := Options{
+		Feed:      f.srv.URL + "/feed/latest.json",
+		PublicKey: f.pub,
+		Current:   "0.1.0",
+		DataDir:   f.dataDir,
+		Exe:       f.exe,
+		Container: func() bool { return false },
+		SelfTest: func(_ context.Context, bin, version string) error {
+			data, err := os.ReadFile(bin)
+			if err != nil {
+				return err
+			}
+			if string(data) != "new-binary "+version {
+				return errors.New("新程序运行不了")
+			}
+			return nil
+		},
+		Backup: func(_ context.Context, dest string) error {
+			return os.WriteFile(dest, []byte("db"), 0o600)
+		},
+		OnRestart: func(exe string) { f.restart <- exe },
+	}
+	if edit != nil {
+		edit(&opt)
+	}
+	return New(opt)
+}
+
+func tarGz(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	for name, body := range files {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func waitPhase(t *testing.T, u *Updater, want Phase) Status {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if st := u.Status(); st.Progress.Phase == want {
+			return st
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("等不到阶段 %q，现在是 %+v", want, u.Status().Progress)
+	return Status{}
+}
+
+func TestUpgradeConfirmAndRollback(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	u := f.updater(nil)
+
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	st := u.Status()
+	if !st.Available || !st.CanApply || st.Latest.Version != "v0.2.0" || st.Current != "v0.1.0" {
+		t.Fatalf("检查结果不对：%+v", st)
+	}
+	if !u.Available() {
+		t.Error("Available 应该是 true")
+	}
+
+	if err := u.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if p := u.Status().Progress; !p.Running() || p.Target != "v0.2.0" {
+		t.Fatalf("Start 返回时就应该是正在升级，得到 %+v", p)
+	}
+	select {
+	case exe := <-f.restart:
+		if exe != f.exe {
+			t.Fatalf("重启的程序是 %s", exe)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatalf("没有请求重启：%+v", u.Status().Progress)
+	}
+	if err := u.Start(); !errors.Is(err, ErrBusy) {
+		t.Errorf("重启前再点升级应该是 ErrBusy，得到 %v", err)
+	}
+	if got := readFile(t, f.exe); got != "new-binary v0.2.0" {
+		t.Fatalf("程序文件没换：%q", got)
+	}
+	if got := readFile(t, f.exe+".old"); got != "old-binary" {
+		t.Fatalf("旧程序没留下：%q", got)
+	}
+	leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(f.exe), ".sunkenstar-*"))
+	downloads, _ := filepath.Glob(filepath.Join(f.dataDir, "upgrade", "download-*"))
+	if len(leftovers)+len(downloads) > 0 {
+		t.Errorf("留下了临时文件：%v %v", leftovers, downloads)
+	}
+	rec, err := LoadRecord(f.dataDir)
+	if err != nil || rec == nil || rec.Status != StatusPending || rec.From != "v0.1.0" || rec.To != "v0.2.0" {
+		t.Fatalf("升级记录不对：%+v %v", rec, err)
+	}
+	if rec.Backup == "" || readFile(t, rec.Backup) != "db" {
+		t.Fatalf("没有备份数据库：%q", rec.Backup)
+	}
+
+	// 旧版本（比如回滚后）启动时不处理这条记录。
+	if b, _ := Begin(f.dataDir, "0.1.0"); b.Pending() {
+		t.Fatal("旧版本启动不应该当成升级后的首次启动")
+	}
+
+	// 新版本第一次启动失败：换回旧程序。
+	b, err := Begin(f.dataDir, "0.2.0")
+	if err != nil || !b.Pending() || b.GaveUp() {
+		t.Fatalf("Begin：pending=%v gaveUp=%v err=%v", b.Pending(), b.GaveUp(), err)
+	}
+	err = b.Rollback(errors.New("迁移失败"))
+	var rr *RestartRequest
+	if !errors.As(err, &rr) || !rr.Rollback || rr.Exe != f.exe {
+		t.Fatalf("Rollback 应该返回回滚的 RestartRequest，得到 %v", err)
+	}
+	if got := readFile(t, f.exe); got != "old-binary" {
+		t.Fatalf("没有换回旧程序：%q", got)
+	}
+	rec, _ = LoadRecord(f.dataDir)
+	if rec.Status != StatusRolledBack || rec.Error != "迁移失败" {
+		t.Fatalf("回滚记录不对：%+v", rec)
+	}
+	if b, _ := Begin(f.dataDir, "0.2.0"); b.Pending() {
+		t.Fatal("回滚以后不应该再当成待确认的升级")
+	}
+}
+
+func TestUpgradeConfirm(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	u := f.updater(func(o *Options) { o.OnRestart = nil })
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.Install(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if p := u.Status().Progress.Phase; p != PhaseInstalled {
+		t.Fatalf("命令行升级后应该是 installed，得到 %q", p)
+	}
+	b, _ := Begin(f.dataDir, "v0.2.0")
+	if !b.Pending() || b.From() != "v0.1.0" || b.To() != "v0.2.0" {
+		t.Fatal("应该是升级后的首次启动")
+	}
+	if err := b.Confirm(); err != nil {
+		t.Fatal(err)
+	}
+	if b.Pending() {
+		t.Error("确认后不应该再是 pending")
+	}
+	if err := b.Rollback(errors.New("x")); err == nil || errors.As(err, new(*RestartRequest)) {
+		t.Error("确认以后不应该再回滚")
+	}
+	rec, _ := LoadRecord(f.dataDir)
+	if rec.Status != StatusDone || rec.Finished.IsZero() {
+		t.Fatalf("确认记录不对：%+v", rec)
+	}
+}
+
+func TestGiveUpAfterRepeatedCrashes(t *testing.T) {
+	dir := t.TempDir()
+	if err := saveRecord(dir, &Record{Status: StatusPending, From: "v0.1.0", To: "v0.2.0"}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= maxAttempts; i++ {
+		if b, _ := Begin(dir, "0.2.0"); !b.Pending() || b.GaveUp() {
+			t.Fatalf("第 %d 次启动不应该放弃", i)
+		}
+	}
+	if b, _ := Begin(dir, "0.2.0"); !b.GaveUp() {
+		t.Fatal("连续失败后应该放弃新版本")
+	}
+}
+
+func TestRollbackWithoutOldBinary(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "sunkenstar")
+	if err := saveRecord(dir, &Record{Status: StatusPending, From: "v0.1.0", To: "v0.2.0", Exe: exe, Old: exe + ".old"}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := Begin(dir, "0.2.0")
+	err := b.Rollback(errors.New("启动失败"))
+	if err == nil || errors.As(err, new(*RestartRequest)) || !strings.Contains(err.Error(), "启动失败") {
+		t.Fatalf("旧程序不在时应该返回普通错误，得到 %v", err)
+	}
+	if rec, _ := LoadRecord(dir); rec.Status != StatusFailed {
+		t.Fatalf("应该记成 failed：%+v", rec)
+	}
+}
+
+func TestTamperedPackage(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	// 换掉安装包，但清单（和签名）不变。
+	f.mu.Lock()
+	for k := range f.files {
+		if strings.HasSuffix(k, ".tar.gz") {
+			pkg := f.files[k]
+			pkg[len(pkg)/2] ^= 0xff
+		}
+	}
+	f.mu.Unlock()
+	u := f.updater(nil)
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.Start(); err != nil {
+		t.Fatal(err)
+	}
+	st := waitPhase(t, u, PhaseFailed)
+	if !strings.Contains(st.Progress.Err, "校验值") {
+		t.Errorf("错误信息应该说明校验值不对：%s", st.Progress.Err)
+	}
+	if readFile(t, f.exe) != "old-binary" {
+		t.Fatal("程序文件不应该被改动")
+	}
+	if rec, _ := LoadRecord(f.dataDir); rec != nil {
+		t.Fatalf("失败的升级不应该留下记录：%+v", rec)
+	}
+	// 失败以后可以再试。
+	if err := u.Start(); err != nil {
+		t.Fatalf("失败后应该可以重试：%v", err)
+	}
+	waitPhase(t, u, PhaseFailed)
+}
+
+func TestSelfTestFailure(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "garbage", nil)
+	u := f.updater(nil)
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitPhase(t, u, PhaseFailed)
+	if readFile(t, f.exe) != "old-binary" {
+		t.Fatal("自检失败时不应该换程序")
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(f.exe), ".sunkenstar-*")); len(left) > 0 {
+		t.Errorf("留下了解压出来的文件：%v", left)
+	}
+	if backups, _ := filepath.Glob(filepath.Join(f.dataDir, "backups", "*")); len(backups) > 0 {
+		t.Errorf("自检失败时不需要备份：%v", backups)
+	}
+}
+
+func TestBadSignature(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	other, _, _ := GenerateKey()
+	u := f.updater(func(o *Options) { o.PublicKey = other })
+	err := u.Check(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "签名") {
+		t.Fatalf("签名对不上应该报错，得到 %v", err)
+	}
+	st := u.Status()
+	if st.Available || st.CheckErr == "" || st.CheckedAt.IsZero() {
+		t.Fatalf("检查失败的状态不对：%+v", st)
+	}
+	if err := u.Start(); !errors.Is(err, ErrNoUpdate) {
+		t.Fatalf("没有验证过的版本不能装：%v", err)
+	}
+}
+
+func TestNoUpdateAndDowngrade(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.1.0", "new-binary v0.1.0", nil)
+	u := f.updater(nil)
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if u.Status().Available || u.Available() {
+		t.Fatal("同一个版本不算新版本")
+	}
+	if err := u.Start(); !errors.Is(err, ErrNoUpdate) {
+		t.Fatalf("应该是 ErrNoUpdate，得到 %v", err)
+	}
+	u = f.updater(func(o *Options) { o.Current = "0.3.0" })
+	_ = u.Check(context.Background())
+	if u.Status().Available {
+		t.Fatal("旧版本不算新版本")
+	}
+}
+
+func TestDisabledReasons(t *testing.T) {
+	f := newFixture(t)
+	cases := map[string]func(*Options){
+		"update.off.mode":   func(o *Options) { o.Mode = ModeOff },
+		"update.off.dev":    func(o *Options) { o.Current = "dev" },
+		"update.off.nokey":  func(o *Options) { o.PublicKey = "" },
+		"update.off.nofeed": func(o *Options) { o.Feed = "" },
+	}
+	for want, edit := range cases {
+		u := f.updater(edit)
+		st := u.Status()
+		if st.Enabled || st.Disabled != want {
+			t.Errorf("%s：得到 enabled=%v disabled=%q", want, st.Enabled, st.Disabled)
+		}
+		if err := u.Check(context.Background()); !errors.Is(err, ErrDisabled) {
+			t.Errorf("%s：Check 应该返回 ErrDisabled，得到 %v", want, err)
+		}
+	}
+}
+
+func TestBlockReasons(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.3.0", "new-binary v0.3.0", func(m *Manifest) { m.MinVersion = "v0.2.0" })
+	check := func(want string, edit func(*Options)) {
+		t.Helper()
+		u := f.updater(edit)
+		if err := u.Check(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		st := u.Status()
+		if st.CanApply || st.Block != want {
+			t.Errorf("想要 %q，得到 canApply=%v block=%q", want, st.CanApply, st.Block)
+		}
+		if !st.Available {
+			t.Errorf("%s：不能安装也应该提示有新版本", want)
+		}
+		if err := u.Start(); !errors.Is(err, ErrBlocked) {
+			t.Errorf("%s：Start 应该返回 ErrBlocked，得到 %v", want, err)
+		}
+	}
+	check("update.block.minver", nil)
+	check("update.block.notify", func(o *Options) { o.Current = "0.2.5"; o.Mode = ModeNotify })
+	check("update.block.container", func(o *Options) { o.Current = "0.2.5"; o.Container = func() bool { return true } })
+	check("update.block.readonly", func(o *Options) {
+		o.Current = "0.2.5"
+		o.Exe = filepath.Join(t.TempDir(), "missing", "sunkenstar")
+	})
+
+	f.publish("v0.3.0", "new-binary v0.3.0", func(m *Manifest) { m.Assets = map[string]Asset{} })
+	check("update.block.platform", func(o *Options) { o.Current = "0.2.5" })
+}
+
+func TestTokenOnlyForFeedHost(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	u := f.updater(func(o *Options) { o.Token = "secret" })
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	got := f.auth["/feed/latest.json"]
+	f.mu.Unlock()
+	if got != "Bearer secret" {
+		t.Fatalf("更新源应该收到令牌，得到 %q", got)
+	}
+
+	// 换一个主机名（localhost 和 127.0.0.1 是不同的主机），令牌不能发过去。
+	other := strings.Replace(f.srv.URL, "127.0.0.1", "localhost", 1)
+	f.publish("v0.2.0", "new-binary v0.2.0", func(m *Manifest) {
+		a := m.Assets[Platform()]
+		a.URL = other + a.URL
+		m.Assets[Platform()] = a
+	})
+	if err := u.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.Start(); err != nil {
+		t.Fatal(err)
+	}
+	<-f.restart
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for path, a := range f.auth {
+		if strings.HasSuffix(path, ".tar.gz") && a != "" {
+			t.Fatalf("令牌被发给了别的主机：%s %q", path, a)
+		}
+	}
+}
+
+func TestRequireHTTPS(t *testing.T) {
+	f := newFixture(t)
+	u := f.updater(func(o *Options) { o.Feed = "http://example.com/latest.json" })
+	err := u.Check(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "HTTPS") {
+		t.Fatalf("非本机的 HTTP 地址应该拒绝，得到 %v", err)
+	}
+}
+
+func TestAutoUpgradeWindow(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	at := func(hour int) func() time.Time {
+		return func() time.Time { return time.Date(2026, 12, 20, hour, 30, 0, 0, time.Local) }
+	}
+	for _, c := range []struct {
+		mode    string
+		hour    int
+		current string
+		want    bool
+	}{
+		{ModeAuto, 4, "0.1.0", true},
+		{ModeAuto, 7, "0.1.0", false},   // 不在时间窗口里
+		{ModeManual, 4, "0.1.0", false}, // 不是自动模式
+	} {
+		u := f.updater(func(o *Options) { o.Mode = c.mode; o.Now = at(c.hour); o.Current = c.current })
+		if err := u.Check(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got := u.maybeAuto(); got != c.want {
+			t.Errorf("%s %d 点：自动升级=%v，想要 %v", c.mode, c.hour, got, c.want)
+		}
+		if c.want {
+			<-f.restart
+			os.Remove(statePath(f.dataDir))
+			_ = os.WriteFile(f.exe, []byte("old-binary"), 0o755)
+		}
+	}
+
+	// 跨主版本不自动升级。
+	f.publish("v1.0.0", "new-binary v1.0.0", nil)
+	u := f.updater(func(o *Options) { o.Mode = ModeAuto; o.Now = at(5) })
+	_ = u.Check(context.Background())
+	if u.maybeAuto() {
+		t.Error("跨主版本不应该自动升级")
+	}
+
+	// 自动升级失败过的版本不再自动装。
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	if err := saveRecord(f.dataDir, &Record{Status: StatusRolledBack, From: "v0.1.0", To: "v0.2.0"}); err != nil {
+		t.Fatal(err)
+	}
+	u = f.updater(func(o *Options) { o.Mode = ModeAuto; o.Now = at(5) })
+	_ = u.Check(context.Background())
+	if u.maybeAuto() {
+		t.Error("回滚过的版本不应该再自动升级")
+	}
+}
+
+func TestExtractBinaryInDirectory(t *testing.T) {
+	pkg := tarGz(t, map[string]string{"sunkenstar_0.2.0_linux_amd64/sunkenstar": "bin", "a/b/sunkenstar": "deep"})
+	dir := t.TempDir()
+	path, err := extractBinary(bytes.NewReader(pkg), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if readFile(t, path) != "bin" {
+		t.Fatal("取错了文件")
+	}
+	fi, _ := os.Stat(path)
+	if fi.Mode().Perm() != 0o755 {
+		t.Errorf("程序文件权限是 %v", fi.Mode().Perm())
+	}
+	if _, err := extractBinary(bytes.NewReader(tarGz(t, map[string]string{"README.md": "x"})), dir); err == nil {
+		t.Error("没有程序文件时应该报错")
+	}
+}
+
+func TestPruneBackups(t *testing.T) {
+	dir := t.TempDir()
+	names := []string{
+		"pre-upgrade-v0.1.0-20261201-010000.db",
+		"pre-upgrade-v0.10.0-20261203-010000.db",
+		"pre-upgrade-v0.2.0-20261202-010000.db",
+		"pre-upgrade-v0.3.0-20261204-010000.db",
+		"pre-upgrade-v0.4.0-20261205-010000.db",
+		"manual.db",
+	}
+	for _, n := range names {
+		if err := os.WriteFile(filepath.Join(dir, n), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pruneBackups(dir, 3)
+	left, _ := filepath.Glob(filepath.Join(dir, "*.db"))
+	got := map[string]bool{}
+	for _, l := range left {
+		got[filepath.Base(l)] = true
+	}
+	for _, n := range []string{"pre-upgrade-v0.10.0-20261203-010000.db", "pre-upgrade-v0.3.0-20261204-010000.db", "pre-upgrade-v0.4.0-20261205-010000.db", "manual.db"} {
+		if !got[n] {
+			t.Errorf("%s 不该被删", n)
+		}
+	}
+	if len(got) != 4 {
+		t.Errorf("剩下 %v", got)
+	}
+}

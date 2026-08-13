@@ -148,10 +148,13 @@ body::after {
   .n-brand { grid-column: 1 / -1; order: -1; }
 }
 
+.nav-admin { display: none; }
+
 @media (max-width: 960px) {
   .top-in { display: flex; }
   .brand { margin-right: auto; }
   .nav-main { display: none; }
+  .nav-admin { display: inline-flex; }
 }
 
 @media (max-width: 600px) {

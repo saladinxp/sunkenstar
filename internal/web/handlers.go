@@ -11,6 +11,8 @@ import (
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/theme"
+	"sunkenstar/internal/update"
+	"sunkenstar/internal/version"
 	"sunkenstar/internal/web/views"
 )
 
@@ -46,6 +48,9 @@ func (s *Server) routes() *http.ServeMux {
 
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.admin))
 	mux.HandleFunc("POST /admin/boards", s.requireAdmin(s.createBoard))
+	mux.HandleFunc("GET /admin/update", s.requireAdmin(s.updatePanel))
+	mux.HandleFunc("POST /admin/update/check", s.requireAdmin(s.updateCheck))
+	mux.HandleFunc("POST /admin/update/apply", s.requireAdmin(s.updateApply))
 
 	mux.HandleFunc("/", s.notFound)
 	return mux
@@ -524,6 +529,7 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, form views.
 	s.render(w, r, status, views.AdminPage(s.page(r, i18n.T(ctx, "admin.heading")), views.AdminData{
 		Stats: stats, Boards: boards, DB: s.svc.Dialect(),
 		Form: form, Errors: errs, Palette: forum.Palette,
+		Update: s.updateData(),
 	}))
 }
 
@@ -549,4 +555,54 @@ func (s *Server) createBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+}
+
+// ---- 在线升级 ----
+
+func (s *Server) updateData() views.UpdateData {
+	return views.UpdateData{
+		Status: s.upd.Status(),
+		DB:     s.svc.Dialect(),
+		Commit: version.Commit,
+		Built:  version.Date,
+	}
+}
+
+// updatePanel 返回"系统与升级"区块。升级进行中时页面每秒请求一次它。
+func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request) {
+	if !isHTMX(r) {
+		http.Redirect(w, r, "/admin#update", http.StatusSeeOther)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	d := s.updateData()
+	d.Live = true
+	s.render(w, r, http.StatusOK, views.UpdatePanel(d))
+}
+
+func (s *Server) updateCheck(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	// 检查失败的原因会显示在区块里，这里只记日志。
+	if err := s.upd.Check(ctx); err != nil && !errors.Is(err, update.ErrDisabled) {
+		s.log.Warn("检查更新失败", "err", err)
+	}
+	s.updateDone(w, r)
+}
+
+func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
+	// 不能升级的原因（没有新版本、正在升级、部署方式不支持）区块里都会显示，这里不另外报错。
+	if err := s.upd.Start(); err == nil {
+		s.log.Info("管理员开始在线升级", "user", currentUser(r.Context()).Username)
+	}
+	s.updateDone(w, r)
+}
+
+// updateDone 对 HTMX 请求返回新的区块，对普通表单提交跳回管理页。
+func (s *Server) updateDone(w http.ResponseWriter, r *http.Request) {
+	if isHTMX(r) {
+		s.render(w, r, http.StatusOK, views.UpdatePanel(s.updateData()))
+		return
+	}
+	http.Redirect(w, r, "/admin#update", http.StatusSeeOther)
 }

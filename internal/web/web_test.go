@@ -17,6 +17,7 @@ import (
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/forum"
+	"sunkenstar/internal/update"
 	"sunkenstar/internal/web"
 )
 
@@ -26,7 +27,10 @@ type env struct {
 	svc *forum.Service
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { return newEnvWith(t, nil) }
+
+// newEnvWith 可以传入一个在线升级器（拿到配置以后再创建）。
+func newEnvWith(t *testing.T, mkUpd func(*config.Config) *update.Updater) *env {
 	t.Helper()
 	dir := t.TempDir()
 	cfg, err := config.Load([]string{"--data-dir", dir, "--db-dsn", filepath.Join(dir, "test.db"), "--lang", "zh-CN"})
@@ -46,7 +50,11 @@ func newEnv(t *testing.T) *env {
 	if err := svc.EnsureDefaultBoards(ctx, cfg.Lang); err != nil {
 		t.Fatal(err)
 	}
-	s, err := web.New(cfg, svc, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	var upd *update.Updater
+	if mkUpd != nil {
+		upd = mkUpd(cfg)
+	}
+	s, err := web.New(cfg, svc, slog.New(slog.NewTextHandler(io.Discard, nil)), upd)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -70,6 +70,22 @@ func Migrate(ctx context.Context, client *ent.Client) error {
 	return client.Schema.Create(ctx, migrate.WithForeignKeys(true))
 }
 
+// BackupSQLite 用 VACUUM INTO 把 SQLite 数据库复制到 dest。
+// 得到的是某一时刻的完整快照，论坛不用停；dest 已存在时会报错，不会覆盖。
+func BackupSQLite(ctx context.Context, dsn, dest string) error {
+	path, err := sqliteDSN(dsn)
+	if err != nil {
+		return err
+	}
+	sdb, err := sql.Open("sqlite", path)
+	if err != nil {
+		return err
+	}
+	defer sdb.Close()
+	_, err = sdb.ExecContext(ctx, "VACUUM INTO ?", dest)
+	return err
+}
+
 // sqliteDSN 把文件路径转换成带推荐参数的 modernc 连接串。
 // 已经是 file: 开头的连接串原样使用，方便高级用户自己调参数。
 func sqliteDSN(dsn string) (string, error) {

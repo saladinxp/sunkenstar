@@ -3,9 +3,10 @@ package views
 import (
 	"strconv"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/update"
 )
 
-// AdminPage 是管理页：概况和版块管理。
+// AdminPage 是管理页：概况、系统与升级、版块管理。
 templ AdminPage(p Page, d AdminData) {
 	@Layout(p) {
 		<div class="narrow">
@@ -25,7 +26,7 @@ templ AdminPage(p Page, d AdminData) {
 					<b>{ fmtNum(ctx, d.Stats.Posts) }</b>
 				</div>
 			</div>
-			<p class="muted small">{ i18n.T(ctx, "admin.version") }: { p.Version } <span class="sep">·</span> { i18n.T(ctx, "admin.db") }: { d.DB }</p>
+			@UpdatePanel(d.Update)
 			<div class="section-title">
 				@label("admin.boards", "BOARDS")
 			</div>
@@ -79,5 +80,156 @@ templ AdminPage(p Page, d AdminData) {
 				</div>
 			</form>
 		</div>
+	}
+}
+
+// UpdatePanel 是"系统与升级"区块。升级进行中时每秒用 HTMX 刷新一次自己；
+// 重启那几秒请求会失败，htmx 会接着轮询，新版本起来以后就显示结果并停止轮询。
+templ UpdatePanel(d UpdateData) {
+	if d.polling() {
+		<section id="update" class="upd" hx-get="/admin/update" hx-trigger="every 1s" hx-swap="outerHTML">
+			@updateInner(d)
+		</section>
+	} else {
+		<section id="update" class="upd">
+			@updateInner(d)
+		</section>
+	}
+}
+
+templ updateInner(d UpdateData) {
+	<div class="section-title">
+		@label("admin.system", "SYSTEM")
+	</div>
+	<div class="card upd-card">
+		<dl class="upd-sys">
+			<div>
+				<dt>{ i18n.T(ctx, "admin.version") }</dt>
+				<dd class="mono">{ d.Current }</dd>
+			</div>
+			<div>
+				<dt>{ i18n.T(ctx, "upd.build") }</dt>
+				<dd class="mono">{ d.Commit } · { buildDate(d.Built) }</dd>
+			</div>
+			<div>
+				<dt>{ i18n.T(ctx, "admin.db") }</dt>
+				<dd>{ d.DB }</dd>
+			</div>
+			<div>
+				<dt>{ i18n.T(ctx, "upd.mode") }</dt>
+				<dd>{ i18n.T(ctx, "update.mode."+d.Mode) }</dd>
+			</div>
+		</dl>
+		<div class="upd-body">
+			if d.Progress.Running() {
+				<div class="upd-run" role="status">
+					<p class="upd-head"><span class="upd-spin" aria-hidden="true"></span>{ i18n.T(ctx, "upd.running", d.Progress.Target) }</p>
+					<p class="upd-phase">{ updPhase(ctx, d.Progress) }</p>
+					<span class={ updMeter(d.Progress) }><i></i></span>
+					<p class="hint">{ i18n.T(ctx, "upd.running_hint") }</p>
+				</div>
+			} else {
+				@updateMessages(d)
+				if !d.Enabled {
+					<p class="upd-off">{ i18n.T(ctx, d.Disabled) }</p>
+				} else {
+					@updateCheck(d)
+				}
+			}
+		</div>
+	</div>
+}
+
+templ updateMessages(d UpdateData) {
+	if d.Progress.Phase == update.PhaseFailed {
+		<div class="upd-msg upd-bad" role="alert">
+			<b>{ i18n.T(ctx, "upd.failed", d.Progress.Target) }</b>
+			<span>{ d.Progress.Err }</span>
+			<span class="muted">{ i18n.T(ctx, "upd.failed_hint") }</span>
+		</div>
+	}
+	if d.justUpgraded() {
+		<div class="upd-msg upd-good" role="status">
+			<b>{ i18n.T(ctx, "upd.done", d.Last.From, d.Last.To) }</b>
+			if d.Last.Backup != "" {
+				<span class="muted small">{ i18n.T(ctx, "upd.backup_at", d.Last.Backup) }</span>
+			}
+			if d.Live {
+				<a class="upd-reload" href="/admin">{ i18n.T(ctx, "upd.reload") }</a>
+			}
+		</div>
+	}
+	if d.rolledBack() {
+		<div class="upd-msg upd-bad" role="alert">
+			<b>{ i18n.T(ctx, "upd.rolled_back", d.Last.To, d.Last.From) }</b>
+			<span>{ d.Last.Error }</span>
+		</div>
+	}
+	if d.lastIs(update.StatusFailed, true) {
+		<div class="upd-msg upd-bad" role="alert">
+			<b>{ i18n.T(ctx, "upd.failed_hard", d.Last.To) }</b>
+			<span>{ d.Last.Error }</span>
+		</div>
+	}
+	if d.waitingRestart() {
+		<div class="upd-msg" role="status">
+			<b>{ i18n.T(ctx, "upd.waiting_restart", d.Last.To) }</b>
+		</div>
+	}
+}
+
+templ updateCheck(d UpdateData) {
+	<div class="upd-row">
+		<p class="upd-status">
+			if d.CheckedAt.IsZero() {
+				<span>{ i18n.T(ctx, "upd.never") }</span>
+			} else if d.Available {
+				<span class="upd-found">{ i18n.T(ctx, "upd.found", d.Latest.Version) }</span>
+			} else if d.CheckErr == "" {
+				<span>{ i18n.T(ctx, "upd.latest") }</span>
+			} else {
+				<span>{ i18n.T(ctx, "upd.check_failed") }</span>
+			}
+			if !d.CheckedAt.IsZero() {
+				<span class="muted small">{ i18n.T(ctx, "upd.checked", i18n.RelTime(ctx, d.CheckedAt)) }</span>
+			}
+		</p>
+		<form method="post" action="/admin/update/check" hx-post="/admin/update/check" hx-target="#update" hx-swap="outerHTML" hx-disabled-elt="find button">
+			<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "upd.check") }</button>
+		</form>
+	</div>
+	if d.CheckErr != "" {
+		<p class="form-error">{ d.CheckErr }</p>
+	}
+	if d.Available {
+		<div class="upd-new">
+			<p class="upd-ver">
+				<span class="badge badge-op">NEW</span>
+				<b class="mono">{ d.Latest.Version }</b>
+				<span class="muted small">{ updDate(d.Latest.Date) }</span>
+				if d.Latest.URL != "" {
+					<a class="upd-link" href={ templ.URL(d.Latest.URL) } target="_blank" rel="noopener">{ i18n.T(ctx, "upd.details") }</a>
+				}
+			</p>
+			if d.Latest.Notes != "" {
+				<div class="post-body upd-notes">
+					@templ.Raw(notesHTML(d.Latest.Notes))
+				</div>
+			}
+			if d.CanApply {
+				<p class="hint">{ updApplyHint(ctx, d) }</p>
+				<form method="post" action="/admin/update/apply" hx-post="/admin/update/apply" hx-target="#update" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "upd.confirm", d.Latest.Version) } hx-disabled-elt="find button">
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "upd.apply", d.Latest.Version) }</button>
+				</form>
+			} else {
+				<p class="upd-block">{ updBlock(ctx, d) }</p>
+				if d.Block == "update.block.container" {
+					<pre class="upd-cmd"><code>docker compose pull { "&&" } docker compose up -d</code></pre>
+				}
+			}
+		</div>
+	}
+	if d.lastDone() && !d.justUpgraded() {
+		<p class="hint">{ i18n.T(ctx, "upd.last", d.Last.From, d.Last.To, i18n.RelTime(ctx, d.Last.Finished)) }</p>
 	}
 }

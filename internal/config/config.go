@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"sunkenstar/internal/theme"
+	"sunkenstar/internal/update"
 )
 
 type Config struct {
@@ -29,10 +30,15 @@ type Config struct {
 	Theme    string // 默认配色，访客可以自己换
 
 	TrustedProxies []netip.Prefix // 只信任这些地址发来的 X-Forwarded-For / X-Forwarded-Proto
+
+	Update      string // 在线升级：manual（默认）、auto、notify、off
+	UpdateURL   string // 更新源（latest.json 的地址），留空用编译时写入的地址
+	UpdateToken string // 更新源是私有仓库时的访问令牌，只从环境变量读，免得出现在进程列表里
 }
 
 // Load 解析参数和环境变量。args 不含程序名。
-func Load(args []string) (*Config, error) {
+// extra 用来给子命令加自己的参数（比如 upgrade --check）。
+func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs := flag.NewFlagSet("sunkenstar serve", flag.ContinueOnError)
 	c := &Config{}
 	fs.StringVar(&c.Addr, "addr", env("SUNKENSTAR_ADDR", ":8080"), "监听地址 (SUNKENSTAR_ADDR)")
@@ -46,6 +52,12 @@ func Load(args []string) (*Config, error) {
 	fs.StringVar(&c.Skin, "skin", env("SUNKENSTAR_SKIN", theme.DefaultSkin), "默认风格："+strings.Join(theme.Skins, "、")+" (SUNKENSTAR_SKIN)")
 	fs.StringVar(&c.Theme, "theme", env("SUNKENSTAR_THEME", theme.Default), "默认配色："+strings.Join(theme.Names, "、")+" (SUNKENSTAR_THEME)")
 	proxies := fs.String("trusted-proxies", env("SUNKENSTAR_TRUSTED_PROXIES", "127.0.0.1/8,::1/128"), "信任的反向代理地址段，逗号分隔 (SUNKENSTAR_TRUSTED_PROXIES)")
+	fs.StringVar(&c.Update, "update", env("SUNKENSTAR_UPDATE", update.ModeManual), "在线升级："+strings.Join(update.Modes, "、")+" (SUNKENSTAR_UPDATE)")
+	fs.StringVar(&c.UpdateURL, "update-url", env("SUNKENSTAR_UPDATE_URL", update.DefaultFeed), "更新源地址 (SUNKENSTAR_UPDATE_URL)")
+	c.UpdateToken = os.Getenv("SUNKENSTAR_UPDATE_TOKEN")
+	for _, f := range extra {
+		f(fs)
+	}
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
@@ -73,6 +85,16 @@ func Load(args []string) (*Config, error) {
 	}
 	if !theme.Valid(c.Theme) {
 		return nil, fmt.Errorf("没有叫 %q 的配色（可选 %s）", c.Theme, strings.Join(theme.Names, "、"))
+	}
+	c.Update = strings.ToLower(strings.TrimSpace(c.Update))
+	if !update.ValidMode(c.Update) {
+		return nil, fmt.Errorf("SUNKENSTAR_UPDATE 不支持 %q（可选 %s）", c.Update, strings.Join(update.Modes, "、"))
+	}
+	if c.UpdateURL != "" {
+		u, err := url.Parse(c.UpdateURL)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			return nil, fmt.Errorf("SUNKENSTAR_UPDATE_URL 格式不对：%q", c.UpdateURL)
+		}
 	}
 	if c.Lang != "zh-CN" && c.Lang != "en" {
 		return nil, fmt.Errorf("不支持的语言 %q（可选 zh-CN 或 en）", c.Lang)

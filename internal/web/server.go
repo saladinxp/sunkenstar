@@ -22,6 +22,7 @@ import (
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/theme"
+	"sunkenstar/internal/update"
 	"sunkenstar/internal/version"
 	"sunkenstar/internal/web/views"
 )
@@ -32,6 +33,7 @@ const sessionCookie = "sunkenstar_session"
 type Server struct {
 	cfg     *config.Config
 	svc     *forum.Service
+	upd     *update.Updater
 	log     *slog.Logger
 	assets  *assets
 	handler http.Handler
@@ -45,17 +47,21 @@ type Server struct {
 	statsAt time.Time
 }
 
-// New 创建 Server。
-func New(cfg *config.Config, svc *forum.Service, log *slog.Logger) (*Server, error) {
+// New 创建 Server。upd 为 nil 时不提供在线升级。
+func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.Updater) (*Server, error) {
 	a, err := loadAssets()
 	if err != nil {
 		return nil, err
 	}
 	views.AssetURL = a.url
+	if upd == nil {
+		upd = update.New(update.Options{Mode: update.ModeOff, DataDir: cfg.DataDir})
+	}
 
 	s := &Server{
 		cfg:        cfg,
 		svc:        svc,
+		upd:        upd,
 		log:        log,
 		assets:     a,
 		postLimit:  newLimiter(rate.Every(3*time.Second), 6),
@@ -151,7 +157,7 @@ func (s *Server) siteName(r *http.Request) string {
 
 // page 组装每个页面都要的公共数据。
 func (s *Server) page(r *http.Request, title string) views.Page {
-	return views.Page{
+	p := views.Page{
 		Title:    title,
 		SiteName: s.siteName(r),
 		SiteDesc: s.cfg.SiteDesc,
@@ -162,6 +168,8 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 		Theme:    s.themeOf(r),
 		Mode:     modeOf(r),
 	}
+	p.UpdateReady = p.IsAdmin() && s.upd.Available()
+	return p
 }
 
 // skinOf 是访客选的风格，没选过就用站点默认风格。
