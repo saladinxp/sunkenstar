@@ -5,12 +5,17 @@ BINARY  := sunkenstar
 VERSION ?= $(shell git describe --tags --exact-match 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+# 在线升级用的公钥和更新源，从环境变量取（见 README 的"发版"一节）；留空时编出来的程序不检查更新
+SUNKENSTAR_UPDATE_PUBKEY ?=
+SUNKENSTAR_UPDATE_FEED   ?=
 LDFLAGS := -s -w \
 	-X sunkenstar/internal/version.Version=$(VERSION) \
 	-X sunkenstar/internal/version.Commit=$(COMMIT) \
-	-X sunkenstar/internal/version.Date=$(DATE)
+	-X sunkenstar/internal/version.Date=$(DATE) \
+	-X sunkenstar/internal/update.PublicKey=$(SUNKENSTAR_UPDATE_PUBKEY) \
+	-X sunkenstar/internal/update.DefaultFeed=$(SUNKENSTAR_UPDATE_FEED)
 
-.PHONY: all generate build test test-pg vet run seed docker clean
+.PHONY: all generate build test test-pg vet run seed docker keygen clean
 
 all: generate vet test build
 
@@ -45,7 +50,13 @@ seed: build
 
 ## docker：构建 Docker 镜像
 docker:
-	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t sunkenstar:$(VERSION) .
+	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) \
+		--build-arg SUNKENSTAR_UPDATE_PUBKEY=$(SUNKENSTAR_UPDATE_PUBKEY) --build-arg SUNKENSTAR_UPDATE_FEED=$(SUNKENSTAR_UPDATE_FEED) \
+		-t sunkenstar:$(VERSION) .
+
+## keygen：生成在线升级的签名密钥（只需要一次，私钥自己保管好）
+keygen:
+	go run ./tools/release keygen
 
 clean:
 	rm -rf $(BINARY) dist/

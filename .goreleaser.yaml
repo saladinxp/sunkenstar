@@ -22,6 +22,9 @@ builds:
       - -X sunkenstar/internal/version.Version={{ .Version }}
       - -X sunkenstar/internal/version.Commit={{ .ShortCommit }}
       - -X sunkenstar/internal/version.Date={{ .Date }}
+      # 在线升级：验证更新清单的公钥和更新源地址（CI 变量，见 .gitlab-ci.yml）
+      - -X sunkenstar/internal/update.PublicKey={{ envOrDefault "SUNKENSTAR_UPDATE_PUBKEY" "" }}
+      - -X sunkenstar/internal/update.DefaultFeed={{ envOrDefault "SUNKENSTAR_UPDATE_FEED" "" }}
 
 archives:
   - formats: [tar.gz]

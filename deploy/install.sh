@@ -3,14 +3,19 @@
 #
 #   sudo sh deploy/install.sh ./sunkenstar
 #
-# 做的事：创建系统用户 sunkenstar，把程序复制到 /usr/local/bin，
+# 做的事：创建系统用户 sunkenstar，把程序装到 /opt/sunkenstar（并在 /usr/local/bin 放一个链接），
 # 第一次安装时生成 /etc/sunkenstar/sunkenstar.env，注册并启动服务。
-# 再次运行就是升级：换掉程序文件并重启，不会覆盖已有的配置。
+# 再次运行就是手动升级：换掉程序文件并重启，不会覆盖已有的配置。
+#
+# 程序目录属于 sunkenstar 用户，这样后台才能在线升级。不想让论坛改写自己的程序，
+# 就在配置里设 SUNKENSTAR_UPDATE=notify，再执行 chown -R root: /opt/sunkenstar。
 set -eu
 
 BIN=${1:-./sunkenstar}
 DIR=$(cd "$(dirname "$0")" && pwd)
 ENV_FILE=/etc/sunkenstar/sunkenstar.env
+APP_DIR=/opt/sunkenstar
+APP=$APP_DIR/sunkenstar
 
 if [ "$(id -u)" -ne 0 ]; then
   echo "请用 root 运行：sudo sh $0 $BIN" >&2
@@ -29,7 +34,10 @@ if ! id sunkenstar >/dev/null 2>&1; then
   useradd --system --home-dir /var/lib/sunkenstar --shell /usr/sbin/nologin sunkenstar
 fi
 
-install -m 0755 "$BIN" /usr/local/bin/sunkenstar
+install -d -m 0755 -o sunkenstar -g sunkenstar "$APP_DIR"
+install -m 0755 -o sunkenstar -g sunkenstar "$BIN" "$APP"
+# 以前的版本装在 /usr/local/bin，换成指向新位置的链接，命令行里照样能用 sunkenstar
+ln -sfn "$APP" /usr/local/bin/sunkenstar
 install -d -m 0750 -o root -g sunkenstar /etc/sunkenstar
 
 if [ ! -f "$ENV_FILE" ]; then
@@ -48,8 +56,8 @@ systemctl restart sunkenstar
 
 sleep 1
 ADDR=$(sed -n 's/^SUNKENSTAR_ADDR=//p' "$ENV_FILE" | tail -n 1)
-if SUNKENSTAR_ADDR=${ADDR:-:8080} /usr/local/bin/sunkenstar healthcheck >/dev/null 2>&1; then
-  echo "沉星已启动：$(/usr/local/bin/sunkenstar version)"
+if SUNKENSTAR_ADDR=${ADDR:-:8080} "$APP" healthcheck >/dev/null 2>&1; then
+  echo "沉星已启动：$("$APP" version)"
 else
   echo "服务已启动，但健康检查还没通过，查看日志：journalctl -u sunkenstar -n 50" >&2
 fi

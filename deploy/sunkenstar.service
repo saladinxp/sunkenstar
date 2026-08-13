@@ -13,7 +13,8 @@ Type=simple
 User=sunkenstar
 Group=sunkenstar
 EnvironmentFile=-/etc/sunkenstar/sunkenstar.env
-ExecStart=/usr/local/bin/sunkenstar serve
+# 程序放在 /opt/sunkenstar，属于 sunkenstar 用户，后台才能在线升级（替换这个文件后原地重启）
+ExecStart=/opt/sunkenstar/sunkenstar serve
 Restart=on-failure
 RestartSec=3
 
@@ -22,9 +23,10 @@ StateDirectory=sunkenstar
 StateDirectoryMode=0750
 WorkingDirectory=/var/lib/sunkenstar
 
-# 加固：程序只需要读自己的文件、写数据目录、监听端口
+# 加固：程序只需要读写自己的程序目录（在线升级）和数据目录、监听端口
 NoNewPrivileges=true
 ProtectSystem=strict
+ReadWritePaths=/opt/sunkenstar
 ProtectHome=true
 PrivateTmp=true
 PrivateDevices=true
