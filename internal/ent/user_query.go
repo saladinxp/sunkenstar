@@ -7,6 +7,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"math"
+	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/reaction"
@@ -32,6 +33,7 @@ type UserQuery struct {
 	withLastPostedThreads *ThreadQuery
 	withPosts             *PostQuery
 	withReactions         *ReactionQuery
+	withModLogs           *ModLogQuery
 	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -172,6 +174,28 @@ func (_q *UserQuery) QueryReactions() *ReactionQuery {
 			sqlgraph.From(user.Table, user.FieldID, selector),
 			sqlgraph.To(reaction.Table, reaction.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, user.ReactionsTable, user.ReactionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryModLogs chains the current query on the "mod_logs" edge.
+func (_q *UserQuery) QueryModLogs() *ModLogQuery {
+	query := (&ModLogClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(modlog.Table, modlog.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.ModLogsTable, user.ModLogsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -376,6 +400,7 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withLastPostedThreads: _q.withLastPostedThreads.Clone(),
 		withPosts:             _q.withPosts.Clone(),
 		withReactions:         _q.withReactions.Clone(),
+		withModLogs:           _q.withModLogs.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -435,6 +460,17 @@ func (_q *UserQuery) WithReactions(opts ...func(*ReactionQuery)) *UserQuery {
 		opt(query)
 	}
 	_q.withReactions = query
+	return _q
+}
+
+// WithModLogs tells the query-builder to eager-load the nodes that are connected to
+// the "mod_logs" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithModLogs(opts ...func(*ModLogQuery)) *UserQuery {
+	query := (&ModLogClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withModLogs = query
 	return _q
 }
 
@@ -516,12 +552,13 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [5]bool{
+		loadedTypes = [6]bool{
 			_q.withSessions != nil,
 			_q.withThreads != nil,
 			_q.withLastPostedThreads != nil,
 			_q.withPosts != nil,
 			_q.withReactions != nil,
+			_q.withModLogs != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -577,6 +614,13 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadReactions(ctx, query, nodes,
 			func(n *User) { n.Edges.Reactions = []*Reaction{} },
 			func(n *User, e *Reaction) { n.Edges.Reactions = append(n.Edges.Reactions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withModLogs; query != nil {
+		if err := _q.loadModLogs(ctx, query, nodes,
+			func(n *User) { n.Edges.ModLogs = []*ModLog{} },
+			func(n *User, e *ModLog) { n.Edges.ModLogs = append(n.Edges.ModLogs, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -731,6 +775,36 @@ func (_q *UserQuery) loadReactions(ctx context.Context, query *ReactionQuery, no
 		node, ok := nodeids[fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadModLogs(ctx context.Context, query *ModLogQuery, nodes []*User, init func(*User), assign func(*User, *ModLog)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(modlog.FieldActorID)
+	}
+	query.Where(predicate.ModLog(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.ModLogsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ActorID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "actor_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
 	}

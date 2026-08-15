@@ -16,6 +16,7 @@ import (
 
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -70,6 +71,9 @@ func (p Page) stage() Stage { return StageOf(p.Version) }
 
 func (p Page) IsAdmin() bool { return p.User != nil && p.User.Role == user.RoleAdmin }
 
+// IsMod 表示版主（不是管理员）：导航栏上显示管理日志的入口。
+func (p Page) IsMod() bool { return p.User != nil && p.User.Role == user.RoleModerator }
+
 func (p Page) desc(ctx context.Context) string {
 	if p.SiteDesc != "" {
 		return p.SiteDesc
@@ -112,6 +116,121 @@ type ThreadData struct {
 	Pages      int
 	ReplyBody  string
 	ReplyError string
+	Viewer     Viewer
+	Boards     []*ent.Board // 版主移动主题时选版块用，其他人为空
+}
+
+// Viewer 是渲染楼层时"谁在看"：决定显示哪些按钮，以及删除楼层的人叫什么。
+type Viewer struct {
+	User  *ent.User
+	Names map[int]string // 用户 ID → 用户名，只装删除了楼层或主题的人
+}
+
+func (v Viewer) LoggedIn() bool { return v.User != nil }
+
+// Mod 表示能管理帖子（版主和管理员）。
+func (v Viewer) Mod() bool { return forum.CanModerate(v.User) }
+
+func (v Viewer) canEdit(t *ent.Thread, p *ent.Post) bool { return forum.CanEdit(v.User, t, p) }
+
+// canReply 表示能回复：登录了、主题没删除，而且没锁定或者自己是版主。
+func (v Viewer) canReply(t *ent.Thread) bool {
+	return v.User != nil && t.DeletedAt == nil && (!t.Locked || v.Mod())
+}
+
+// deleteNeedsReason 表示删除时要不要填原因：版主删别人的帖子会写管理日志。
+func (v Viewer) deleteNeedsReason(p *ent.Post) bool { return v.Mod() && v.User.ID != p.AuthorID }
+
+func (v Viewer) name(id *int) string {
+	if id == nil {
+		return ""
+	}
+	if n, ok := v.Names[*id]; ok {
+		return n
+	}
+	return "#" + strconv.Itoa(*id)
+}
+
+// deletedKey 是已删除楼层的提示：作者自己删的，还是管理员删的。
+func deletedKey(p *ent.Post) string {
+	if p.DeletedBy != nil && *p.DeletedBy == p.AuthorID {
+		return "post.deleted_self"
+	}
+	return "post.deleted_mod"
+}
+
+// canShowReply 表示侧栏和底部要不要显示回复入口（游客也显示，点了去登录）。
+func (d ThreadData) canShowReply() bool {
+	return d.Thread.DeletedAt == nil && (!d.Thread.Locked || d.Viewer.Mod())
+}
+
+// EditData 是编辑帖子页。
+type EditData struct {
+	Thread *ent.Thread
+	Post   *ent.Post
+	Title  string
+	Body   string
+	ByMod  bool // 版主在改别人的帖子
+	Errors map[string]string
+}
+
+// ModLogData 是管理日志页。
+type ModLogData struct {
+	Logs    []*ent.ModLog
+	Page    int
+	HasMore bool
+}
+
+func logKey(l *ent.ModLog) string { return "log." + string(l.Action) }
+
+// logTarget 是一条日志指向的东西：主题（和楼层）或用户。
+func logTarget(l *ent.ModLog) (text, href string) {
+	switch {
+	case l.ThreadID != nil:
+		floor := 1
+		if l.Floor != nil {
+			floor = *l.Floor
+		}
+		return l.Subject, floorURL(*l.ThreadID, floor)
+	case l.Subject != "":
+		return l.Subject, userURL(l.Subject)
+	}
+	return "", ""
+}
+
+func logTargetText(l *ent.ModLog) string { t, _ := logTarget(l); return t }
+func logTargetURL(l *ent.ModLog) string  { _, h := logTarget(l); return h }
+
+// logFloor 是日志里的楼层号（1 楼不单独写）。
+func logFloor(l *ent.ModLog) int {
+	if l.Floor == nil || *l.Floor <= 1 {
+		return 0
+	}
+	return *l.Floor
+}
+
+// logLongText 表示说明是被改掉的原文，比较长，折叠起来显示。
+func logLongText(l *ent.ModLog) bool { return l.Action == modlog.ActionPostEdit && l.Detail != "" }
+
+func logActor(l *ent.ModLog) string {
+	if l.Edges.Actor != nil {
+		return l.Edges.Actor.Username
+	}
+	return "#" + strconv.Itoa(l.ActorID)
+}
+
+func logPrev(d ModLogData) string {
+	if d.Page <= 1 {
+		return ""
+	}
+	return "/admin/log?page=" + strconv.Itoa(d.Page-1)
+}
+
+func logNext(d ModLogData) string {
+	if !d.HasMore {
+		return ""
+	}
+	return "/admin/log?page=" + strconv.Itoa(d.Page+1)
 }
 
 // NewThreadData 是发帖页。
@@ -135,15 +254,22 @@ type AuthData struct {
 
 // UserData 是个人主页。
 type UserData struct {
-	Profile *ent.User
-	Threads []*ent.Thread
-	Page    int
-	HasMore bool
-	IsSelf  bool
+	Profile  *ent.User
+	Threads  []*ent.Thread
+	Page     int
+	HasMore  bool
+	IsSelf   bool
+	CanRoles bool // 管理员看别人的主页：可以修改身份
 }
+
+// roleOptions 是身份下拉框的选项。
+func roleOptions() []user.Role { return forum.Roles }
+
+func roleLabel(r user.Role) string { return "role." + string(r) }
 
 // AdminData 是管理页。
 type AdminData struct {
+	Logs    []*ent.ModLog // 最近的管理日志
 	Stats   forum.Stats
 	Boards  []*ent.Board
 	DB      string
@@ -313,6 +439,11 @@ func boardURL(slug string) string    { return "/b/" + slug }
 func userURL(name string) string     { return "/u/" + url.PathEscape(name) }
 func replyURL(id int) string         { return fmt.Sprintf("/t/%d/reply", id) }
 func reactURL(postID int) string     { return fmt.Sprintf("/p/%d/react", postID) }
+func editURL(postID int) string      { return fmt.Sprintf("/p/%d/edit", postID) }
+func deleteURL(postID int) string    { return fmt.Sprintf("/p/%d/delete", postID) }
+func restoreURL(postID int) string   { return fmt.Sprintf("/p/%d/restore", postID) }
+func modURL(threadID int) string     { return fmt.Sprintf("/t/%d/mod", threadID) }
+func roleURL(name string) string     { return userURL(name) + "/role" }
 func loginURL(next string) string    { return "/login?next=" + url.QueryEscape(next) }
 func registerURL(next string) string { return "/register?next=" + url.QueryEscape(next) }
 

@@ -23,7 +23,7 @@
   // Ctrl/⌘ + Enter 发送。
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
-      document.querySelectorAll("details.rx-add[open], details.menu[open]").forEach(function (d) { d.open = false; });
+      document.querySelectorAll("details.rx-add[open], details.menu[open], details.act-menu[open]").forEach(function (d) { d.open = false; });
       return;
     }
     if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
@@ -81,7 +81,7 @@
     }
 
     // 点菜单外面，菜单收起来。
-    document.querySelectorAll("details.rx-add[open], details.menu[open]").forEach(function (d) {
+    document.querySelectorAll("details.rx-add[open], details.menu[open], details.act-menu[open]").forEach(function (d) {
       if (!d.contains(t)) d.open = false;
     });
   });

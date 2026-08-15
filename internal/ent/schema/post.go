@@ -23,6 +23,10 @@ func (Post) Fields() []ent.Field {
 		field.Text("body_html"),
 		field.Int("reply_to_floor").Optional().Nillable(),
 		field.Time("edited_at").Optional().Nillable(),
+		// 删除是软删除：楼层号连续、按楼层号分页，所以不能真的删掉这一行。
+		// deleted_by 是删除的人（作者自己或版主），不建外键，用户本来就不会被删除。
+		field.Time("deleted_at").Optional().Nillable(),
+		field.Int("deleted_by").Optional().Nillable(),
 	}
 }
 

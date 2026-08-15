@@ -630,6 +630,29 @@ func HasReactionsWith(preds ...predicate.Reaction) predicate.User {
 	})
 }
 
+// HasModLogs applies the HasEdge predicate on the "mod_logs" edge.
+func HasModLogs() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ModLogsTable, ModLogsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasModLogsWith applies the HasEdge predicate on the "mod_logs" edge with a given conditions (other predicates).
+func HasModLogsWith(preds ...predicate.ModLog) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newModLogsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.User) predicate.User {
 	return predicate.User(sql.AndPredicates(predicates...))

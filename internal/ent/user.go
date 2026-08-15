@@ -51,9 +51,11 @@ type UserEdges struct {
 	Posts []*Post `json:"posts,omitempty"`
 	// Reactions holds the value of the reactions edge.
 	Reactions []*Reaction `json:"reactions,omitempty"`
+	// ModLogs holds the value of the mod_logs edge.
+	ModLogs []*ModLog `json:"mod_logs,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [5]bool
+	loadedTypes [6]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -99,6 +101,15 @@ func (e UserEdges) ReactionsOrErr() ([]*Reaction, error) {
 		return e.Reactions, nil
 	}
 	return nil, &NotLoadedError{edge: "reactions"}
+}
+
+// ModLogsOrErr returns the ModLogs value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) ModLogsOrErr() ([]*ModLog, error) {
+	if e.loadedTypes[5] {
+		return e.ModLogs, nil
+	}
+	return nil, &NotLoadedError{edge: "mod_logs"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -217,6 +228,11 @@ func (_m *User) QueryPosts() *PostQuery {
 // QueryReactions queries the "reactions" edge of the User entity.
 func (_m *User) QueryReactions() *ReactionQuery {
 	return NewUserClient(_m.config).QueryReactions(_m)
+}
+
+// QueryModLogs queries the "mod_logs" edge of the User entity.
+func (_m *User) QueryModLogs() *ModLogQuery {
+	return NewUserClient(_m.config).QueryModLogs(_m)
 }
 
 // Update returns a builder for updating this User.

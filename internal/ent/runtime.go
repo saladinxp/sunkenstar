@@ -5,6 +5,7 @@ package ent
 import (
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/changelog"
+	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/schema"
@@ -115,6 +116,24 @@ func init() {
 	changelogDescCreatedAt := changelogFields[3].Descriptor()
 	// changelog.DefaultCreatedAt holds the default value on creation for the created_at field.
 	changelog.DefaultCreatedAt = changelogDescCreatedAt.Default.(func() time.Time)
+	modlogFields := schema.ModLog{}.Fields()
+	_ = modlogFields
+	// modlogDescSubject is the schema descriptor for subject field.
+	modlogDescSubject := modlogFields[5].Descriptor()
+	// modlog.DefaultSubject holds the default value on creation for the subject field.
+	modlog.DefaultSubject = modlogDescSubject.Default.(string)
+	// modlog.SubjectValidator is a validator for the "subject" field. It is called by the builders before save.
+	modlog.SubjectValidator = modlogDescSubject.Validators[0].(func(string) error)
+	// modlogDescDetail is the schema descriptor for detail field.
+	modlogDescDetail := modlogFields[6].Descriptor()
+	// modlog.DefaultDetail holds the default value on creation for the detail field.
+	modlog.DefaultDetail = modlogDescDetail.Default.(string)
+	// modlog.DetailValidator is a validator for the "detail" field. It is called by the builders before save.
+	modlog.DetailValidator = modlogDescDetail.Validators[0].(func(string) error)
+	// modlogDescCreatedAt is the schema descriptor for created_at field.
+	modlogDescCreatedAt := modlogFields[7].Descriptor()
+	// modlog.DefaultCreatedAt holds the default value on creation for the created_at field.
+	modlog.DefaultCreatedAt = modlogDescCreatedAt.Default.(func() time.Time)
 	postMixin := schema.Post{}.Mixin()
 	postMixinFields0 := postMixin[0].Fields()
 	_ = postMixinFields0

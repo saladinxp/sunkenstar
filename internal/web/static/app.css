@@ -559,7 +559,59 @@ a.av:hover { color: #fff; }
 
 .post-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .post-foot:not(:has(.rx, .rx-add, .act)) { display: none; }
-.act { margin-left: auto; color: var(--ink-3); font-size: 13px; }
+.act { color: var(--ink-3); font-size: 13px; }
+a.act:hover, button.act:hover, .act-menu[open] > .act { color: var(--accent); }
+button.act { padding: 0; border: 0; background: none; cursor: pointer; }
+.post-acts { display: inline-flex; align-items: center; gap: 14px; margin-left: auto; }
+
+/* 删除：点开再确认一次 */
+.act-menu { position: relative; }
+.act-menu > summary { list-style: none; cursor: pointer; user-select: none; }
+.act-menu > summary::-webkit-details-marker { display: none; }
+.act-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  display: grid;
+  gap: 8px;
+  width: max-content;
+  max-width: min(300px, 80vw);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--card);
+  box-shadow: var(--pop-shadow);
+  font-size: 13px;
+}
+.act-pop p { margin: 0; color: var(--ink-2); }
+.act-pop input { width: 260px; max-width: 100%; font-size: 13px; }
+.act-pop .btn { justify-self: end; }
+.btn-danger { border-color: var(--p-red); background: var(--p-red); color: #fff; }
+.btn-danger:hover { border-color: var(--p-red); color: #fff; filter: brightness(1.08); }
+
+/* 已删除、已编辑 */
+.post-edited { color: var(--ink-3); font: 11px var(--mono); }
+.post-del > .av { opacity: .45; }
+.post-del .post-head { opacity: .75; }
+.post-gone { margin: 0; padding: 8px 12px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); color: var(--ink-3); font-size: 14px; }
+.post-gone-src { margin-top: 8px; }
+.post-gone-src > summary { color: var(--ink-3); font-size: 12.5px; cursor: pointer; }
+.post-gone-src > .post-body { margin-top: 8px; padding-left: 12px; border-left: 2px solid var(--line-2); opacity: .8; }
+.post-gone-by { color: var(--ink-3); font-size: 12.5px; }
+
+/* 版务 */
+.mod-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; }
+.mod-label { color: var(--ink-3); font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.mod-bar form.mod-move { display: inline-flex; align-items: center; gap: 6px; }
+.mod-move label { display: inline; margin: 0; color: var(--ink-3); font-size: 13px; }
+.mod-bar select, .role-form select { width: auto; padding: 5px 8px; font-size: 13px; }
+.tag-warn { border-color: var(--p-red); color: var(--p-red); }
+.callout-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.callout-row p { margin: 0; }
+.form-btns { display: flex; gap: 8px; }
+.role-form { display: flex; align-items: center; gap: 8px; }
+.role-form label { color: var(--ink-3); font-size: 13px; }
 
 /* 表情回应 */
 .reactions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -659,6 +711,14 @@ button.rx:hover { border-color: var(--accent-line); }
 .profile-actions { margin: 0 0 0 auto; align-self: flex-start; }
 
 .section-title { margin: 28px 0 10px; }
+.section-title:has(.section-more) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.section-more { color: var(--accent); font-size: 13px; }
+
+/* 管理日志 */
+.modlog-target { min-width: 8em; overflow-wrap: anywhere; }
+.modlog-detail { max-width: 280px; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.modlog-detail summary { color: var(--ink-3); cursor: pointer; }
+.modlog-old { max-height: 200px; margin: 6px 0 0; overflow: auto; white-space: pre-wrap; }
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 12px; }
 .stat { padding: 16px 20px; background: var(--surface); }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/changelog"
+	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/reaction"
@@ -32,6 +33,7 @@ const (
 	// Node types.
 	TypeBoard     = "Board"
 	TypeChangeLog = "ChangeLog"
+	TypeModLog    = "ModLog"
 	TypePost      = "Post"
 	TypeReaction  = "Reaction"
 	TypeSession   = "Session"
@@ -1429,6 +1431,929 @@ func (m *ChangeLogMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown ChangeLog edge %s", name)
 }
 
+// ModLogMutation represents an operation that mutates the ModLog nodes in the graph.
+type ModLogMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int
+	action            *modlog.Action
+	thread_id         *int
+	addthread_id      *int
+	floor             *int
+	addfloor          *int
+	target_user_id    *int
+	addtarget_user_id *int
+	subject           *string
+	detail            *string
+	created_at        *time.Time
+	clearedFields     map[string]struct{}
+	actor             *int
+	clearedactor      bool
+	done              bool
+	oldValue          func(context.Context) (*ModLog, error)
+	predicates        []predicate.ModLog
+}
+
+var _ ent.Mutation = (*ModLogMutation)(nil)
+
+// modlogOption allows management of the mutation configuration using functional options.
+type modlogOption func(*ModLogMutation)
+
+// newModLogMutation creates new mutation for the ModLog entity.
+func newModLogMutation(c config, op Op, opts ...modlogOption) *ModLogMutation {
+	m := &ModLogMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeModLog,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withModLogID sets the ID field of the mutation.
+func withModLogID(id int) modlogOption {
+	return func(m *ModLogMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ModLog
+		)
+		m.oldValue = func(ctx context.Context) (*ModLog, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ModLog.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withModLog sets the old ModLog of the mutation.
+func withModLog(node *ModLog) modlogOption {
+	return func(m *ModLogMutation) {
+		m.oldValue = func(context.Context) (*ModLog, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ModLogMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ModLogMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ModLogMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ModLogMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ModLog.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetActorID sets the "actor_id" field.
+func (m *ModLogMutation) SetActorID(i int) {
+	m.actor = &i
+}
+
+// ActorID returns the value of the "actor_id" field in the mutation.
+func (m *ModLogMutation) ActorID() (r int, exists bool) {
+	v := m.actor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActorID returns the old "actor_id" field's value of the ModLog entity.
+// If the ModLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModLogMutation) OldActorID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActorID: %w", err)
+	}
+	return oldValue.ActorID, nil
+}
+
+// ResetActorID resets all changes to the "actor_id" field.
+func (m *ModLogMutation) ResetActorID() {
+	m.actor = nil
+}
+
+// SetAction sets the "action" field.
+func (m *ModLogMutation) SetAction(value modlog.Action) {
+	m.action = &value
+}
+
+// Action returns the value of the "action" field in the mutation.
+func (m *ModLogMutation) Action() (r modlog.Action, exists bool) {
+	v := m.action
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAction returns the old "action" field's value of the ModLog entity.
+// If the ModLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModLogMutation) OldAction(ctx context.Context) (v modlog.Action, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAction is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAction requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAction: %w", err)
+	}
+	return oldValue.Action, nil
+}
+
+// ResetAction resets all changes to the "action" field.
+func (m *ModLogMutation) ResetAction() {
+	m.action = nil
+}
+
+// SetThreadID sets the "thread_id" field.
+func (m *ModLogMutation) SetThreadID(i int) {
+	m.thread_id = &i
+	m.addthread_id = nil
+}
+
+// ThreadID returns the value of the "thread_id" field in the mutation.
+func (m *ModLogMutation) ThreadID() (r int, exists bool) {
+	v := m.thread_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThreadID returns the old "thread_id" field's value of the ModLog entity.
+// If the ModLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModLogMutation) OldThreadID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThreadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThreadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThreadID: %w", err)
+	}
+	return oldValue.ThreadID, nil
+}
+
+// AddThreadID adds i to the "thread_id" field.
+func (m *ModLogMutation) AddThreadID(i int) {
+	if m.addthread_id != nil {
+		*m.addthread_id += i
+	} else {
+		m.addthread_id = &i
+	}
+}
+
+// AddedThreadID returns the value that was added to the "thread_id" field in this mutation.
+func (m *ModLogMutation) AddedThreadID() (r int, exists bool) {
+	v := m.addthread_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearThreadID clears the value of the "thread_id" field.
+func (m *ModLogMutation) ClearThreadID() {
+	m.thread_id = nil
+	m.addthread_id = nil
+	m.clearedFields[modlog.FieldThreadID] = struct{}{}
+}
+
+// ThreadIDCleared returns if the "thread_id" field was cleared in this mutation.
+func (m *ModLogMutation) ThreadIDCleared() bool {
+	_, ok := m.clearedFields[modlog.FieldThreadID]
+	return ok
+}
+
+// ResetThreadID resets all changes to the "thread_id" field.
+func (m *ModLogMutation) ResetThreadID() {
+	m.thread_id = nil
+	m.addthread_id = nil
+	delete(m.clearedFields, modlog.FieldThreadID)
+}
+
+// SetFloor sets the "floor" field.
+func (m *ModLogMutation) SetFloor(i int) {
+	m.floor = &i
+	m.addfloor = nil
+}
+
+// Floor returns the value of the "floor" field in the mutation.
+func (m *ModLogMutation) Floor() (r int, exists bool) {
+	v := m.floor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFloor returns the old "floor" field's value of the ModLog entity.
+// If the ModLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModLogMutation) OldFloor(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFloor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFloor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFloor: %w", err)
+	}
+	return oldValue.Floor, nil
+}
+
+// AddFloor adds i to the "floor" field.
+func (m *ModLogMutation) AddFloor(i int) {
+	if m.addfloor != nil {
+		*m.addfloor += i
+	} else {
+		m.addfloor = &i
+	}
+}
+
+// AddedFloor returns the value that was added to the "floor" field in this mutation.
+func (m *ModLogMutation) AddedFloor() (r int, exists bool) {
+	v := m.addfloor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearFloor clears the value of the "floor" field.
+func (m *ModLogMutation) ClearFloor() {
+	m.floor = nil
+	m.addfloor = nil
+	m.clearedFields[modlog.FieldFloor] = struct{}{}
+}
+
+// FloorCleared returns if the "floor" field was cleared in this mutation.
+func (m *ModLogMutation) FloorCleared() bool {
+	_, ok := m.clearedFields[modlog.FieldFloor]
+	return ok
+}
+
+// ResetFloor resets all changes to the "floor" field.
+func (m *ModLogMutation) ResetFloor() {
+	m.floor = nil
+	m.addfloor = nil
+	delete(m.clearedFields, modlog.FieldFloor)
+}
+
+// SetTargetUserID sets the "target_user_id" field.
+func (m *ModLogMutation) SetTargetUserID(i int) {
+	m.target_user_id = &i
+	m.addtarget_user_id = nil
+}
+
+// TargetUserID returns the value of the "target_user_id" field in the mutation.
+func (m *ModLogMutation) TargetUserID() (r int, exists bool) {
+	v := m.target_user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTargetUserID returns the old "target_user_id" field's value of the ModLog entity.
+// If the ModLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModLogMutation) OldTargetUserID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTargetUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTargetUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTargetUserID: %w", err)
+	}
+	return oldValue.TargetUserID, nil
+}
+
+// AddTargetUserID adds i to the "target_user_id" field.
+func (m *ModLogMutation) AddTargetUserID(i int) {
+	if m.addtarget_user_id != nil {
+		*m.addtarget_user_id += i
+	} else {
+		m.addtarget_user_id = &i
+	}
+}
+
+// AddedTargetUserID returns the value that was added to the "target_user_id" field in this mutation.
+func (m *ModLogMutation) AddedTargetUserID() (r int, exists bool) {
+	v := m.addtarget_user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearTargetUserID clears the value of the "target_user_id" field.
+func (m *ModLogMutation) ClearTargetUserID() {
+	m.target_user_id = nil
+	m.addtarget_user_id = nil
+	m.clearedFields[modlog.FieldTargetUserID] = struct{}{}
+}
+
+// TargetUserIDCleared returns if the "target_user_id" field was cleared in this mutation.
+func (m *ModLogMutation) TargetUserIDCleared() bool {
+	_, ok := m.clearedFields[modlog.FieldTargetUserID]
+	return ok
+}
+
+// ResetTargetUserID resets all changes to the "target_user_id" field.
+func (m *ModLogMutation) ResetTargetUserID() {
+	m.target_user_id = nil
+	m.addtarget_user_id = nil
+	delete(m.clearedFields, modlog.FieldTargetUserID)
+}
+
+// SetSubject sets the "subject" field.
+func (m *ModLogMutation) SetSubject(s string) {
+	m.subject = &s
+}
+
+// Subject returns the value of the "subject" field in the mutation.
+func (m *ModLogMutation) Subject() (r string, exists bool) {
+	v := m.subject
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubject returns the old "subject" field's value of the ModLog entity.
+// If the ModLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModLogMutation) OldSubject(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubject is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubject requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubject: %w", err)
+	}
+	return oldValue.Subject, nil
+}
+
+// ResetSubject resets all changes to the "subject" field.
+func (m *ModLogMutation) ResetSubject() {
+	m.subject = nil
+}
+
+// SetDetail sets the "detail" field.
+func (m *ModLogMutation) SetDetail(s string) {
+	m.detail = &s
+}
+
+// Detail returns the value of the "detail" field in the mutation.
+func (m *ModLogMutation) Detail() (r string, exists bool) {
+	v := m.detail
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDetail returns the old "detail" field's value of the ModLog entity.
+// If the ModLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModLogMutation) OldDetail(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDetail is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDetail requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDetail: %w", err)
+	}
+	return oldValue.Detail, nil
+}
+
+// ResetDetail resets all changes to the "detail" field.
+func (m *ModLogMutation) ResetDetail() {
+	m.detail = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *ModLogMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ModLogMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the ModLog entity.
+// If the ModLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ModLogMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ModLogMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearActor clears the "actor" edge to the User entity.
+func (m *ModLogMutation) ClearActor() {
+	m.clearedactor = true
+	m.clearedFields[modlog.FieldActorID] = struct{}{}
+}
+
+// ActorCleared reports if the "actor" edge to the User entity was cleared.
+func (m *ModLogMutation) ActorCleared() bool {
+	return m.clearedactor
+}
+
+// ActorIDs returns the "actor" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ActorID instead. It exists only for internal usage by the builders.
+func (m *ModLogMutation) ActorIDs() (ids []int) {
+	if id := m.actor; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetActor resets all changes to the "actor" edge.
+func (m *ModLogMutation) ResetActor() {
+	m.actor = nil
+	m.clearedactor = false
+}
+
+// Where appends a list predicates to the ModLogMutation builder.
+func (m *ModLogMutation) Where(ps ...predicate.ModLog) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ModLogMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ModLogMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ModLog, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ModLogMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ModLogMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ModLog).
+func (m *ModLogMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ModLogMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.actor != nil {
+		fields = append(fields, modlog.FieldActorID)
+	}
+	if m.action != nil {
+		fields = append(fields, modlog.FieldAction)
+	}
+	if m.thread_id != nil {
+		fields = append(fields, modlog.FieldThreadID)
+	}
+	if m.floor != nil {
+		fields = append(fields, modlog.FieldFloor)
+	}
+	if m.target_user_id != nil {
+		fields = append(fields, modlog.FieldTargetUserID)
+	}
+	if m.subject != nil {
+		fields = append(fields, modlog.FieldSubject)
+	}
+	if m.detail != nil {
+		fields = append(fields, modlog.FieldDetail)
+	}
+	if m.created_at != nil {
+		fields = append(fields, modlog.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ModLogMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case modlog.FieldActorID:
+		return m.ActorID()
+	case modlog.FieldAction:
+		return m.Action()
+	case modlog.FieldThreadID:
+		return m.ThreadID()
+	case modlog.FieldFloor:
+		return m.Floor()
+	case modlog.FieldTargetUserID:
+		return m.TargetUserID()
+	case modlog.FieldSubject:
+		return m.Subject()
+	case modlog.FieldDetail:
+		return m.Detail()
+	case modlog.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ModLogMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case modlog.FieldActorID:
+		return m.OldActorID(ctx)
+	case modlog.FieldAction:
+		return m.OldAction(ctx)
+	case modlog.FieldThreadID:
+		return m.OldThreadID(ctx)
+	case modlog.FieldFloor:
+		return m.OldFloor(ctx)
+	case modlog.FieldTargetUserID:
+		return m.OldTargetUserID(ctx)
+	case modlog.FieldSubject:
+		return m.OldSubject(ctx)
+	case modlog.FieldDetail:
+		return m.OldDetail(ctx)
+	case modlog.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown ModLog field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ModLogMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case modlog.FieldActorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActorID(v)
+		return nil
+	case modlog.FieldAction:
+		v, ok := value.(modlog.Action)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAction(v)
+		return nil
+	case modlog.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThreadID(v)
+		return nil
+	case modlog.FieldFloor:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFloor(v)
+		return nil
+	case modlog.FieldTargetUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTargetUserID(v)
+		return nil
+	case modlog.FieldSubject:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubject(v)
+		return nil
+	case modlog.FieldDetail:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDetail(v)
+		return nil
+	case modlog.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ModLog field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ModLogMutation) AddedFields() []string {
+	var fields []string
+	if m.addthread_id != nil {
+		fields = append(fields, modlog.FieldThreadID)
+	}
+	if m.addfloor != nil {
+		fields = append(fields, modlog.FieldFloor)
+	}
+	if m.addtarget_user_id != nil {
+		fields = append(fields, modlog.FieldTargetUserID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ModLogMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case modlog.FieldThreadID:
+		return m.AddedThreadID()
+	case modlog.FieldFloor:
+		return m.AddedFloor()
+	case modlog.FieldTargetUserID:
+		return m.AddedTargetUserID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ModLogMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case modlog.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddThreadID(v)
+		return nil
+	case modlog.FieldFloor:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFloor(v)
+		return nil
+	case modlog.FieldTargetUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTargetUserID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ModLog numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ModLogMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(modlog.FieldThreadID) {
+		fields = append(fields, modlog.FieldThreadID)
+	}
+	if m.FieldCleared(modlog.FieldFloor) {
+		fields = append(fields, modlog.FieldFloor)
+	}
+	if m.FieldCleared(modlog.FieldTargetUserID) {
+		fields = append(fields, modlog.FieldTargetUserID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ModLogMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ModLogMutation) ClearField(name string) error {
+	switch name {
+	case modlog.FieldThreadID:
+		m.ClearThreadID()
+		return nil
+	case modlog.FieldFloor:
+		m.ClearFloor()
+		return nil
+	case modlog.FieldTargetUserID:
+		m.ClearTargetUserID()
+		return nil
+	}
+	return fmt.Errorf("unknown ModLog nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ModLogMutation) ResetField(name string) error {
+	switch name {
+	case modlog.FieldActorID:
+		m.ResetActorID()
+		return nil
+	case modlog.FieldAction:
+		m.ResetAction()
+		return nil
+	case modlog.FieldThreadID:
+		m.ResetThreadID()
+		return nil
+	case modlog.FieldFloor:
+		m.ResetFloor()
+		return nil
+	case modlog.FieldTargetUserID:
+		m.ResetTargetUserID()
+		return nil
+	case modlog.FieldSubject:
+		m.ResetSubject()
+		return nil
+	case modlog.FieldDetail:
+		m.ResetDetail()
+		return nil
+	case modlog.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ModLog field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ModLogMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.actor != nil {
+		edges = append(edges, modlog.EdgeActor)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ModLogMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case modlog.EdgeActor:
+		if id := m.actor; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ModLogMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ModLogMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ModLogMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedactor {
+		edges = append(edges, modlog.EdgeActor)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ModLogMutation) EdgeCleared(name string) bool {
+	switch name {
+	case modlog.EdgeActor:
+		return m.clearedactor
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ModLogMutation) ClearEdge(name string) error {
+	switch name {
+	case modlog.EdgeActor:
+		m.ClearActor()
+		return nil
+	}
+	return fmt.Errorf("unknown ModLog unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ModLogMutation) ResetEdge(name string) error {
+	switch name {
+	case modlog.EdgeActor:
+		m.ResetActor()
+		return nil
+	}
+	return fmt.Errorf("unknown ModLog edge %s", name)
+}
+
 // PostMutation represents an operation that mutates the Post nodes in the graph.
 type PostMutation struct {
 	config
@@ -1444,6 +2369,9 @@ type PostMutation struct {
 	reply_to_floor    *int
 	addreply_to_floor *int
 	edited_at         *time.Time
+	deleted_at        *time.Time
+	deleted_by        *int
+	adddeleted_by     *int
 	clearedFields     map[string]struct{}
 	thread            *int
 	clearedthread     bool
@@ -1946,6 +2874,125 @@ func (m *PostMutation) ResetEditedAt() {
 	delete(m.clearedFields, post.FieldEditedAt)
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (m *PostMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *PostMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *PostMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[post.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *PostMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[post.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *PostMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, post.FieldDeletedAt)
+}
+
+// SetDeletedBy sets the "deleted_by" field.
+func (m *PostMutation) SetDeletedBy(i int) {
+	m.deleted_by = &i
+	m.adddeleted_by = nil
+}
+
+// DeletedBy returns the value of the "deleted_by" field in the mutation.
+func (m *PostMutation) DeletedBy() (r int, exists bool) {
+	v := m.deleted_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedBy returns the old "deleted_by" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldDeletedBy(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedBy: %w", err)
+	}
+	return oldValue.DeletedBy, nil
+}
+
+// AddDeletedBy adds i to the "deleted_by" field.
+func (m *PostMutation) AddDeletedBy(i int) {
+	if m.adddeleted_by != nil {
+		*m.adddeleted_by += i
+	} else {
+		m.adddeleted_by = &i
+	}
+}
+
+// AddedDeletedBy returns the value that was added to the "deleted_by" field in this mutation.
+func (m *PostMutation) AddedDeletedBy() (r int, exists bool) {
+	v := m.adddeleted_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDeletedBy clears the value of the "deleted_by" field.
+func (m *PostMutation) ClearDeletedBy() {
+	m.deleted_by = nil
+	m.adddeleted_by = nil
+	m.clearedFields[post.FieldDeletedBy] = struct{}{}
+}
+
+// DeletedByCleared returns if the "deleted_by" field was cleared in this mutation.
+func (m *PostMutation) DeletedByCleared() bool {
+	_, ok := m.clearedFields[post.FieldDeletedBy]
+	return ok
+}
+
+// ResetDeletedBy resets all changes to the "deleted_by" field.
+func (m *PostMutation) ResetDeletedBy() {
+	m.deleted_by = nil
+	m.adddeleted_by = nil
+	delete(m.clearedFields, post.FieldDeletedBy)
+}
+
 // ClearThread clears the "thread" edge to the Thread entity.
 func (m *PostMutation) ClearThread() {
 	m.clearedthread = true
@@ -2088,7 +3135,7 @@ func (m *PostMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PostMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 11)
 	if m.created_at != nil {
 		fields = append(fields, post.FieldCreatedAt)
 	}
@@ -2116,6 +3163,12 @@ func (m *PostMutation) Fields() []string {
 	if m.edited_at != nil {
 		fields = append(fields, post.FieldEditedAt)
 	}
+	if m.deleted_at != nil {
+		fields = append(fields, post.FieldDeletedAt)
+	}
+	if m.deleted_by != nil {
+		fields = append(fields, post.FieldDeletedBy)
+	}
 	return fields
 }
 
@@ -2142,6 +3195,10 @@ func (m *PostMutation) Field(name string) (ent.Value, bool) {
 		return m.ReplyToFloor()
 	case post.FieldEditedAt:
 		return m.EditedAt()
+	case post.FieldDeletedAt:
+		return m.DeletedAt()
+	case post.FieldDeletedBy:
+		return m.DeletedBy()
 	}
 	return nil, false
 }
@@ -2169,6 +3226,10 @@ func (m *PostMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldReplyToFloor(ctx)
 	case post.FieldEditedAt:
 		return m.OldEditedAt(ctx)
+	case post.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
+	case post.FieldDeletedBy:
+		return m.OldDeletedBy(ctx)
 	}
 	return nil, fmt.Errorf("unknown Post field %s", name)
 }
@@ -2241,6 +3302,20 @@ func (m *PostMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetEditedAt(v)
 		return nil
+	case post.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
+	case post.FieldDeletedBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedBy(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Post field %s", name)
 }
@@ -2255,6 +3330,9 @@ func (m *PostMutation) AddedFields() []string {
 	if m.addreply_to_floor != nil {
 		fields = append(fields, post.FieldReplyToFloor)
 	}
+	if m.adddeleted_by != nil {
+		fields = append(fields, post.FieldDeletedBy)
+	}
 	return fields
 }
 
@@ -2267,6 +3345,8 @@ func (m *PostMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedFloor()
 	case post.FieldReplyToFloor:
 		return m.AddedReplyToFloor()
+	case post.FieldDeletedBy:
+		return m.AddedDeletedBy()
 	}
 	return nil, false
 }
@@ -2290,6 +3370,13 @@ func (m *PostMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddReplyToFloor(v)
 		return nil
+	case post.FieldDeletedBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDeletedBy(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Post numeric field %s", name)
 }
@@ -2303,6 +3390,12 @@ func (m *PostMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(post.FieldEditedAt) {
 		fields = append(fields, post.FieldEditedAt)
+	}
+	if m.FieldCleared(post.FieldDeletedAt) {
+		fields = append(fields, post.FieldDeletedAt)
+	}
+	if m.FieldCleared(post.FieldDeletedBy) {
+		fields = append(fields, post.FieldDeletedBy)
 	}
 	return fields
 }
@@ -2323,6 +3416,12 @@ func (m *PostMutation) ClearField(name string) error {
 		return nil
 	case post.FieldEditedAt:
 		m.ClearEditedAt()
+		return nil
+	case post.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
+	case post.FieldDeletedBy:
+		m.ClearDeletedBy()
 		return nil
 	}
 	return fmt.Errorf("unknown Post nullable field %s", name)
@@ -2358,6 +3457,12 @@ func (m *PostMutation) ResetField(name string) error {
 		return nil
 	case post.FieldEditedAt:
 		m.ResetEditedAt()
+		return nil
+	case post.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
+	case post.FieldDeletedBy:
+		m.ResetDeletedBy()
 		return nil
 	}
 	return fmt.Errorf("unknown Post field %s", name)
@@ -3745,6 +4850,9 @@ type ThreadMutation struct {
 	pinned             *bool
 	locked             *bool
 	last_post_at       *time.Time
+	deleted_at         *time.Time
+	deleted_by         *int
+	adddeleted_by      *int
 	clearedFields      map[string]struct{}
 	board              *int
 	clearedboard       bool
@@ -4363,6 +5471,125 @@ func (m *ThreadMutation) ResetLastPosterID() {
 	delete(m.clearedFields, thread.FieldLastPosterID)
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (m *ThreadMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *ThreadMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *ThreadMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[thread.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *ThreadMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[thread.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *ThreadMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, thread.FieldDeletedAt)
+}
+
+// SetDeletedBy sets the "deleted_by" field.
+func (m *ThreadMutation) SetDeletedBy(i int) {
+	m.deleted_by = &i
+	m.adddeleted_by = nil
+}
+
+// DeletedBy returns the value of the "deleted_by" field in the mutation.
+func (m *ThreadMutation) DeletedBy() (r int, exists bool) {
+	v := m.deleted_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedBy returns the old "deleted_by" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldDeletedBy(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedBy: %w", err)
+	}
+	return oldValue.DeletedBy, nil
+}
+
+// AddDeletedBy adds i to the "deleted_by" field.
+func (m *ThreadMutation) AddDeletedBy(i int) {
+	if m.adddeleted_by != nil {
+		*m.adddeleted_by += i
+	} else {
+		m.adddeleted_by = &i
+	}
+}
+
+// AddedDeletedBy returns the value that was added to the "deleted_by" field in this mutation.
+func (m *ThreadMutation) AddedDeletedBy() (r int, exists bool) {
+	v := m.adddeleted_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearDeletedBy clears the value of the "deleted_by" field.
+func (m *ThreadMutation) ClearDeletedBy() {
+	m.deleted_by = nil
+	m.adddeleted_by = nil
+	m.clearedFields[thread.FieldDeletedBy] = struct{}{}
+}
+
+// DeletedByCleared returns if the "deleted_by" field was cleared in this mutation.
+func (m *ThreadMutation) DeletedByCleared() bool {
+	_, ok := m.clearedFields[thread.FieldDeletedBy]
+	return ok
+}
+
+// ResetDeletedBy resets all changes to the "deleted_by" field.
+func (m *ThreadMutation) ResetDeletedBy() {
+	m.deleted_by = nil
+	m.adddeleted_by = nil
+	delete(m.clearedFields, thread.FieldDeletedBy)
+}
+
 // ClearBoard clears the "board" edge to the Board entity.
 func (m *ThreadMutation) ClearBoard() {
 	m.clearedboard = true
@@ -4532,7 +5759,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 14)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -4569,6 +5796,12 @@ func (m *ThreadMutation) Fields() []string {
 	if m.last_poster != nil {
 		fields = append(fields, thread.FieldLastPosterID)
 	}
+	if m.deleted_at != nil {
+		fields = append(fields, thread.FieldDeletedAt)
+	}
+	if m.deleted_by != nil {
+		fields = append(fields, thread.FieldDeletedBy)
+	}
 	return fields
 }
 
@@ -4601,6 +5834,10 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.LastPostAt()
 	case thread.FieldLastPosterID:
 		return m.LastPosterID()
+	case thread.FieldDeletedAt:
+		return m.DeletedAt()
+	case thread.FieldDeletedBy:
+		return m.DeletedBy()
 	}
 	return nil, false
 }
@@ -4634,6 +5871,10 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldLastPostAt(ctx)
 	case thread.FieldLastPosterID:
 		return m.OldLastPosterID(ctx)
+	case thread.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
+	case thread.FieldDeletedBy:
+		return m.OldDeletedBy(ctx)
 	}
 	return nil, fmt.Errorf("unknown Thread field %s", name)
 }
@@ -4727,6 +5968,20 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetLastPosterID(v)
 		return nil
+	case thread.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
+	case thread.FieldDeletedBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedBy(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Thread field %s", name)
 }
@@ -4744,6 +5999,9 @@ func (m *ThreadMutation) AddedFields() []string {
 	if m.addhot_score != nil {
 		fields = append(fields, thread.FieldHotScore)
 	}
+	if m.adddeleted_by != nil {
+		fields = append(fields, thread.FieldDeletedBy)
+	}
 	return fields
 }
 
@@ -4758,6 +6016,8 @@ func (m *ThreadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedReactionCount()
 	case thread.FieldHotScore:
 		return m.AddedHotScore()
+	case thread.FieldDeletedBy:
+		return m.AddedDeletedBy()
 	}
 	return nil, false
 }
@@ -4788,6 +6048,13 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddHotScore(v)
 		return nil
+	case thread.FieldDeletedBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDeletedBy(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Thread numeric field %s", name)
 }
@@ -4798,6 +6065,12 @@ func (m *ThreadMutation) ClearedFields() []string {
 	var fields []string
 	if m.FieldCleared(thread.FieldLastPosterID) {
 		fields = append(fields, thread.FieldLastPosterID)
+	}
+	if m.FieldCleared(thread.FieldDeletedAt) {
+		fields = append(fields, thread.FieldDeletedAt)
+	}
+	if m.FieldCleared(thread.FieldDeletedBy) {
+		fields = append(fields, thread.FieldDeletedBy)
 	}
 	return fields
 }
@@ -4815,6 +6088,12 @@ func (m *ThreadMutation) ClearField(name string) error {
 	switch name {
 	case thread.FieldLastPosterID:
 		m.ClearLastPosterID()
+		return nil
+	case thread.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
+	case thread.FieldDeletedBy:
+		m.ClearDeletedBy()
 		return nil
 	}
 	return fmt.Errorf("unknown Thread nullable field %s", name)
@@ -4859,6 +6138,12 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldLastPosterID:
 		m.ResetLastPosterID()
+		return nil
+	case thread.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
+	case thread.FieldDeletedBy:
+		m.ResetDeletedBy()
 		return nil
 	}
 	return fmt.Errorf("unknown Thread field %s", name)
@@ -5032,6 +6317,9 @@ type UserMutation struct {
 	reactions                  map[int]struct{}
 	removedreactions           map[int]struct{}
 	clearedreactions           bool
+	mod_logs                   map[int]struct{}
+	removedmod_logs            map[int]struct{}
+	clearedmod_logs            bool
 	done                       bool
 	oldValue                   func(context.Context) (*User, error)
 	predicates                 []predicate.User
@@ -5693,6 +6981,60 @@ func (m *UserMutation) ResetReactions() {
 	m.removedreactions = nil
 }
 
+// AddModLogIDs adds the "mod_logs" edge to the ModLog entity by ids.
+func (m *UserMutation) AddModLogIDs(ids ...int) {
+	if m.mod_logs == nil {
+		m.mod_logs = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.mod_logs[ids[i]] = struct{}{}
+	}
+}
+
+// ClearModLogs clears the "mod_logs" edge to the ModLog entity.
+func (m *UserMutation) ClearModLogs() {
+	m.clearedmod_logs = true
+}
+
+// ModLogsCleared reports if the "mod_logs" edge to the ModLog entity was cleared.
+func (m *UserMutation) ModLogsCleared() bool {
+	return m.clearedmod_logs
+}
+
+// RemoveModLogIDs removes the "mod_logs" edge to the ModLog entity by IDs.
+func (m *UserMutation) RemoveModLogIDs(ids ...int) {
+	if m.removedmod_logs == nil {
+		m.removedmod_logs = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.mod_logs, ids[i])
+		m.removedmod_logs[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedModLogs returns the removed IDs of the "mod_logs" edge to the ModLog entity.
+func (m *UserMutation) RemovedModLogsIDs() (ids []int) {
+	for id := range m.removedmod_logs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ModLogsIDs returns the "mod_logs" edge IDs in the mutation.
+func (m *UserMutation) ModLogsIDs() (ids []int) {
+	for id := range m.mod_logs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetModLogs resets all changes to the "mod_logs" edge.
+func (m *UserMutation) ResetModLogs() {
+	m.mod_logs = nil
+	m.clearedmod_logs = false
+	m.removedmod_logs = nil
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -5945,7 +7287,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -5960,6 +7302,9 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.reactions != nil {
 		edges = append(edges, user.EdgeReactions)
+	}
+	if m.mod_logs != nil {
+		edges = append(edges, user.EdgeModLogs)
 	}
 	return edges
 }
@@ -5998,13 +7343,19 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeModLogs:
+		ids := make([]ent.Value, 0, len(m.mod_logs))
+		for id := range m.mod_logs {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -6019,6 +7370,9 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedreactions != nil {
 		edges = append(edges, user.EdgeReactions)
+	}
+	if m.removedmod_logs != nil {
+		edges = append(edges, user.EdgeModLogs)
 	}
 	return edges
 }
@@ -6057,13 +7411,19 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeModLogs:
+		ids := make([]ent.Value, 0, len(m.removedmod_logs))
+		for id := range m.removedmod_logs {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -6078,6 +7438,9 @@ func (m *UserMutation) ClearedEdges() []string {
 	}
 	if m.clearedreactions {
 		edges = append(edges, user.EdgeReactions)
+	}
+	if m.clearedmod_logs {
+		edges = append(edges, user.EdgeModLogs)
 	}
 	return edges
 }
@@ -6096,6 +7459,8 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedposts
 	case user.EdgeReactions:
 		return m.clearedreactions
+	case user.EdgeModLogs:
+		return m.clearedmod_logs
 	}
 	return false
 }
@@ -6126,6 +7491,9 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeReactions:
 		m.ResetReactions()
+		return nil
+	case user.EdgeModLogs:
+		m.ResetModLogs()
 		return nil
 	}
 	return fmt.Errorf("unknown User edge %s", name)

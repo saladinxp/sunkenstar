@@ -1,0 +1,47 @@
+package schema
+
+import (
+	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
+	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
+)
+
+// ModLog 是管理日志：版主和管理员对别人内容的每一次操作（置顶、锁定、移动、删除、恢复、编辑、任免版主）。
+// 目标只记 ID 和当时的标题或用户名，不建外键：日志要比它指向的东西活得久。
+type ModLog struct{ ent.Schema }
+
+func (ModLog) Annotations() []schema.Annotation {
+	return []schema.Annotation{entsql.Annotation{Table: "mod_logs"}}
+}
+
+func (ModLog) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int("actor_id").Immutable(),
+		field.Enum("action").Values(
+			"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move",
+			"thread_delete", "thread_restore", "thread_edit",
+			"post_delete", "post_restore", "post_edit",
+			"user_role",
+		).Immutable(),
+		field.Int("thread_id").Optional().Nillable().Immutable(),
+		field.Int("floor").Optional().Nillable().Immutable(),
+		field.Int("target_user_id").Optional().Nillable().Immutable(),
+		// subject 是当时的主题标题或用户名，detail 是原因、改动前后的值或被改掉的原文（截断）。
+		field.String("subject").MaxLen(480).Default("").Immutable(),
+		field.String("detail").MaxLen(4000).Default("").Immutable(),
+		field.Time("created_at").Default(now).Immutable(),
+	}
+}
+
+func (ModLog) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("actor", User.Type).Ref("mod_logs").Field("actor_id").Unique().Required().Immutable(),
+	}
+}
+
+func (ModLog) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("created_at"), index.Fields("thread_id")}
+}

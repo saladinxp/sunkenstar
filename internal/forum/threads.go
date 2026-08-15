@@ -53,7 +53,7 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 	if o.Page < 1 {
 		o.Page = 1
 	}
-	q := s.db.Thread.Query().WithBoard().WithAuthor().WithLastPoster()
+	q := s.db.Thread.Query().Where(thread.DeletedAtIsNil()).WithBoard().WithAuthor().WithLastPoster()
 	if o.BoardID != 0 {
 		q = q.Where(thread.BoardID(o.BoardID))
 	}
@@ -163,7 +163,7 @@ func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID in
 	return t, err
 }
 
-// Reply 回帖。楼层号的分配：先原子地把 reply_count 加一，再用新值算楼层号。
+// Reply 回帖。主题锁定后只有版主能回。楼层号的分配：先原子地把 reply_count 加一，再用新值算楼层号。
 // PostgreSQL 会锁住这一行直到事务结束；SQLite 用 BEGIN IMMEDIATE，整个事务串行。两边都不会出现重复楼层。
 func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int) (*ent.Post, error) {
 	body = normalizeBody(body)
@@ -186,7 +186,10 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 		if err != nil {
 			return err
 		}
-		if t.Locked {
+		if t.DeletedAt != nil {
+			return ErrNotFound
+		}
+		if t.Locked && !CanModerate(author) {
 			return ErrLocked
 		}
 		now := s.Now()
@@ -223,7 +226,7 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 func (s *Service) RecomputeHot(ctx context.Context) (int, error) {
 	now := s.Now()
 	threads, err := s.db.Thread.Query().
-		Where(thread.LastPostAtGT(now.Add(-14*24*time.Hour))).
+		Where(thread.LastPostAtGT(now.Add(-14*24*time.Hour)), thread.DeletedAtIsNil()).
 		Select(thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldCreatedAt).
 		All(ctx)
 	if err != nil || len(threads) == 0 {

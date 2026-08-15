@@ -15,6 +15,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
 
@@ -195,6 +196,17 @@ func (s *Server) requireUser(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	}
+}
+
+// requireMod 要求版主或管理员。
+func (s *Server) requireMod(next http.HandlerFunc) http.HandlerFunc {
+	return s.requireUser(func(w http.ResponseWriter, r *http.Request) {
+		if !forum.CanModerate(currentUser(r.Context())) {
+			s.errorPage(w, r, http.StatusForbidden)
+			return
+		}
+		next(w, r)
+	})
 }
 
 // requireAdmin 要求管理员。

@@ -162,6 +162,53 @@ func (_u *PostUpdate) ClearEditedAt() *PostUpdate {
 	return _u
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *PostUpdate) SetDeletedAt(v time.Time) *PostUpdate {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *PostUpdate) SetNillableDeletedAt(v *time.Time) *PostUpdate {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *PostUpdate) ClearDeletedAt() *PostUpdate {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
+// SetDeletedBy sets the "deleted_by" field.
+func (_u *PostUpdate) SetDeletedBy(v int) *PostUpdate {
+	_u.mutation.ResetDeletedBy()
+	_u.mutation.SetDeletedBy(v)
+	return _u
+}
+
+// SetNillableDeletedBy sets the "deleted_by" field if the given value is not nil.
+func (_u *PostUpdate) SetNillableDeletedBy(v *int) *PostUpdate {
+	if v != nil {
+		_u.SetDeletedBy(*v)
+	}
+	return _u
+}
+
+// AddDeletedBy adds value to the "deleted_by" field.
+func (_u *PostUpdate) AddDeletedBy(v int) *PostUpdate {
+	_u.mutation.AddDeletedBy(v)
+	return _u
+}
+
+// ClearDeletedBy clears the value of the "deleted_by" field.
+func (_u *PostUpdate) ClearDeletedBy() *PostUpdate {
+	_u.mutation.ClearDeletedBy()
+	return _u
+}
+
 // SetThread sets the "thread" edge to the Thread entity.
 func (_u *PostUpdate) SetThread(v *Thread) *PostUpdate {
 	return _u.SetThreadID(v.ID)
@@ -329,6 +376,21 @@ func (_u *PostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.EditedAtCleared() {
 		_spec.ClearField(post.FieldEditedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(post.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(post.FieldDeletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DeletedBy(); ok {
+		_spec.SetField(post.FieldDeletedBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedDeletedBy(); ok {
+		_spec.AddField(post.FieldDeletedBy, field.TypeInt, value)
+	}
+	if _u.mutation.DeletedByCleared() {
+		_spec.ClearField(post.FieldDeletedBy, field.TypeInt)
 	}
 	if _u.mutation.ThreadCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -585,6 +647,53 @@ func (_u *PostUpdateOne) ClearEditedAt() *PostUpdateOne {
 	return _u
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *PostUpdateOne) SetDeletedAt(v time.Time) *PostUpdateOne {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *PostUpdateOne) SetNillableDeletedAt(v *time.Time) *PostUpdateOne {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *PostUpdateOne) ClearDeletedAt() *PostUpdateOne {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
+// SetDeletedBy sets the "deleted_by" field.
+func (_u *PostUpdateOne) SetDeletedBy(v int) *PostUpdateOne {
+	_u.mutation.ResetDeletedBy()
+	_u.mutation.SetDeletedBy(v)
+	return _u
+}
+
+// SetNillableDeletedBy sets the "deleted_by" field if the given value is not nil.
+func (_u *PostUpdateOne) SetNillableDeletedBy(v *int) *PostUpdateOne {
+	if v != nil {
+		_u.SetDeletedBy(*v)
+	}
+	return _u
+}
+
+// AddDeletedBy adds value to the "deleted_by" field.
+func (_u *PostUpdateOne) AddDeletedBy(v int) *PostUpdateOne {
+	_u.mutation.AddDeletedBy(v)
+	return _u
+}
+
+// ClearDeletedBy clears the value of the "deleted_by" field.
+func (_u *PostUpdateOne) ClearDeletedBy() *PostUpdateOne {
+	_u.mutation.ClearDeletedBy()
+	return _u
+}
+
 // SetThread sets the "thread" edge to the Thread entity.
 func (_u *PostUpdateOne) SetThread(v *Thread) *PostUpdateOne {
 	return _u.SetThreadID(v.ID)
@@ -782,6 +891,21 @@ func (_u *PostUpdateOne) sqlSave(ctx context.Context) (_node *Post, err error) {
 	}
 	if _u.mutation.EditedAtCleared() {
 		_spec.ClearField(post.FieldEditedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(post.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(post.FieldDeletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DeletedBy(); ok {
+		_spec.SetField(post.FieldDeletedBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedDeletedBy(); ok {
+		_spec.AddField(post.FieldDeletedBy, field.TypeInt, value)
+	}
+	if _u.mutation.DeletedByCleared() {
+		_spec.ClearField(post.FieldDeletedBy, field.TypeInt)
 	}
 	if _u.mutation.ThreadCleared() {
 		edge := &sqlgraph.EdgeSpec{

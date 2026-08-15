@@ -12,6 +12,9 @@ type Board func(*sql.Selector)
 // ChangeLog is the predicate function for changelog builders.
 type ChangeLog func(*sql.Selector)
 
+// ModLog is the predicate function for modlog builders.
+type ModLog func(*sql.Selector)
+
 // Post is the predicate function for post builders.
 type Post func(*sql.Selector)
 

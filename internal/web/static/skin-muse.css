@@ -75,7 +75,7 @@ body::after {
 .board-hero h1, .form-title, .profile h1 { font-weight: 700; letter-spacing: .14em; }
 .topic-hero { padding: 26px 34px 22px; border-top-width: 1px; background: var(--glass); text-align: left; }
 .topic-hero::before { content: ""; position: absolute; top: -1px; left: 34px; width: 120px; height: 2px; background: var(--bc); box-shadow: 0 0 10px var(--bc); }
-.topic-kicker { justify-content: flex-start; }
+.topic-kicker, .topic-hero .mod-bar { justify-content: flex-start; }
 .topic-id { font-family: var(--orb); font-size: 9.5px; letter-spacing: .24em; }
 .topic-title { margin: 12px 0 8px; max-width: none; font-size: 30px; font-weight: 700; letter-spacing: .04em; }
 .topic-meta::before { content: "// "; color: var(--accent); }

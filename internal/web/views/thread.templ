@@ -18,6 +18,12 @@ templ ThreadPage(p Page, d ThreadData) {
 					<span class="topic-id">THREAD · #{ itoa(d.Thread.ID) }</span>
 				</p>
 				<h1 class="topic-title">
+					if d.Thread.DeletedAt != nil {
+						<span class="tag tag-warn">{ i18n.T(ctx, "thread.deleted") }</span>
+					}
+					if d.Thread.Pinned {
+						<span class="tag">{ i18n.T(ctx, "thread.pinned") }</span>
+					}
 					if d.Thread.Locked {
 						<span class="tag">{ i18n.T(ctx, "thread.locked") }</span>
 					}
@@ -28,12 +34,27 @@ templ ThreadPage(p Page, d ThreadData) {
 					<span class="sep">·</span>
 					<time datetime={ isoTime(d.Thread.CreatedAt) } title={ fullTime(d.Thread.CreatedAt) }>{ i18n.RelTime(ctx, d.Thread.CreatedAt) }</time>
 				</p>
+				if d.Viewer.Mod() && d.Thread.DeletedAt == nil {
+					@ModBar(d)
+				}
 			</header>
+			if d.Thread.DeletedAt != nil {
+				<div class="callout callout-row">
+					<p>
+						{ i18n.T(ctx, "thread.deleted_notice") }
+						<span class="muted">{ i18n.T(ctx, "post.deleted_by", d.Viewer.name(d.Thread.DeletedBy)) } · { i18n.RelTime(ctx, *d.Thread.DeletedAt) }</span>
+					</p>
+					<form method="post" action={ modURL(d.Thread.ID) } class="inline">
+						<input type="hidden" name="action" value="restore"/>
+						<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "mod.restore_thread") }</button>
+					</form>
+				</div>
+			}
 			<div class="topic-layout">
 				<div class="topic-main">
 					<ol class="posts" id="posts">
 						for _, post := range d.Posts {
-							@PostItem(d.Thread, post, d.Reactions[post.ID], p.User != nil)
+							@PostItem(d.Thread, post, d.Reactions[post.ID], d.Viewer)
 						}
 					</ol>
 					@Pager(threadPrev(d), threadNext(d), i18n.T(ctx, "pager.page", d.Page, d.Pages))
@@ -41,7 +62,7 @@ templ ThreadPage(p Page, d ThreadData) {
 				</div>
 				<aside class="topic-side">
 					<div class="topic-side-in">
-						if !d.Thread.Locked {
+						if d.canShowReply() {
 							<a class="btn btn-primary btn-block" href="#reply">{ i18n.T(ctx, "thread.to_reply") }</a>
 						}
 						<div class="scrub">
@@ -56,9 +77,47 @@ templ ThreadPage(p Page, d ThreadData) {
 	}
 }
 
+// ModBar 是版主在帖子页标题区看到的操作：置顶、锁定、移动。删除主题用 1 楼的"删除"。
+templ ModBar(d ThreadData) {
+	<div class="mod-bar">
+		<span class="mod-label">{ i18n.T(ctx, "mod.bar") }</span>
+		<form method="post" action={ modURL(d.Thread.ID) } class="inline">
+			if d.Thread.Pinned {
+				<input type="hidden" name="action" value="unpin"/>
+				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mod.unpin") }</button>
+			} else {
+				<input type="hidden" name="action" value="pin"/>
+				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mod.pin") }</button>
+			}
+		</form>
+		<form method="post" action={ modURL(d.Thread.ID) } class="inline">
+			if d.Thread.Locked {
+				<input type="hidden" name="action" value="unlock"/>
+				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mod.unlock") }</button>
+			} else {
+				<input type="hidden" name="action" value="lock"/>
+				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mod.lock") }</button>
+			}
+		</form>
+		if len(d.Boards) > 1 {
+			<form method="post" action={ modURL(d.Thread.ID) } class="inline mod-move">
+				<input type="hidden" name="action" value="move"/>
+				<label for="mod-board">{ i18n.T(ctx, "mod.move") }</label>
+				<select id="mod-board" name="board">
+					for _, b := range d.Boards {
+						<option value={ itoa(b.ID) } selected?={ b.ID == d.Thread.BoardID }>{ b.Name }</option>
+					}
+				</select>
+				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mod.move_do") }</button>
+			</form>
+		}
+	</div>
+}
+
 // PostItem 是一层楼。回帖成功后 HTMX 也用它渲染新楼层，追加到列表末尾。
-templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, loggedIn bool) {
-	<li class={ "post", templ.KV("post-op", post.Floor == 1) } id={ "f" + itoa(post.Floor) }>
+// 删除的楼层保留位置（楼层号连续），只显示提示；版主还能展开原文、恢复。
+templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer) {
+	<li class={ "post", templ.KV("post-op", post.Floor == 1), templ.KV("post-del", post.DeletedAt != nil) } id={ "f" + itoa(post.Floor) }>
 		<a class={ avatarClass(authorName(post.Edges.Author)) } href={ userURL(authorName(post.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(post.Edges.Author)) }</a>
 		<div class="post-main">
 			<header class="post-head">
@@ -70,22 +129,72 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, l
 					<span class="badge">{ i18n.T(ctx, roleKey(a)) }</span>
 				}
 				<time class="post-time" datetime={ isoTime(post.CreatedAt) } title={ fullTime(post.CreatedAt) }>{ i18n.RelTime(ctx, post.CreatedAt) }</time>
+				if post.EditedAt != nil && post.DeletedAt == nil {
+					<span class="post-edited" title={ fullTime(*post.EditedAt) }>{ i18n.T(ctx, "post.edited") }</span>
+				}
 				<a class={ floorClass(post.Floor) } href={ "#f" + itoa(post.Floor) }>{ floorLabel(ctx, post.Floor) }</a>
 			</header>
-			if post.ReplyToFloor != nil {
-				<a class="reply-ref" href={ floorURL(t.ID, *post.ReplyToFloor) }>{ i18n.T(ctx, "post.reply_to", *post.ReplyToFloor) }</a>
-			}
-			<div class="post-body">
-				@templ.Raw(post.BodyHTML)
-			</div>
-			<footer class="post-foot">
-				@Reactions(post.ID, reactions, loggedIn)
-				if loggedIn && !t.Locked {
-					<a href="#reply" class="act" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) }>{ i18n.T(ctx, "post.reply") }</a>
+			if post.DeletedAt != nil {
+				<p class="post-gone">{ i18n.T(ctx, deletedKey(post)) }</p>
+				if v.Mod() {
+					<details class="post-gone-src">
+						<summary>{ i18n.T(ctx, "post.deleted_show") }</summary>
+						<div class="post-body">
+							@templ.Raw(post.BodyHTML)
+						</div>
+					</details>
+					<footer class="post-foot">
+						<span class="post-gone-by">{ i18n.T(ctx, "post.deleted_by", v.name(post.DeletedBy)) } · { i18n.RelTime(ctx, *post.DeletedAt) }</span>
+						<span class="post-acts">
+							<form method="post" action={ restoreURL(post.ID) } class="inline">
+								<button class="act" type="submit">{ i18n.T(ctx, "post.restore") }</button>
+							</form>
+						</span>
+					</footer>
 				}
-			</footer>
+			} else {
+				if post.ReplyToFloor != nil {
+					<a class="reply-ref" href={ floorURL(t.ID, *post.ReplyToFloor) }>{ i18n.T(ctx, "post.reply_to", *post.ReplyToFloor) }</a>
+				}
+				<div class="post-body">
+					@templ.Raw(post.BodyHTML)
+				</div>
+				<footer class="post-foot">
+					@Reactions(post.ID, reactions, v.LoggedIn() && t.DeletedAt == nil)
+					if v.canEdit(t, post) || v.canReply(t) {
+						<span class="post-acts">
+							if v.canEdit(t, post) {
+								<a href={ editURL(post.ID) } class="act">{ i18n.T(ctx, "post.edit") }</a>
+								@deleteMenu(post, v)
+							}
+							if v.canReply(t) {
+								<a href="#reply" class="act" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) }>{ i18n.T(ctx, "post.reply") }</a>
+							}
+						</span>
+					}
+				</footer>
+			}
 		</div>
 	</li>
+}
+
+// deleteMenu 是"删除"：点开以后再确认一次（不用浏览器弹窗，没开 JS 也能用）。
+// 版主删别人的帖子可以写原因。1 楼代表整个主题。
+templ deleteMenu(post *ent.Post, v Viewer) {
+	<details class="act-menu">
+		<summary class="act">{ i18n.T(ctx, "post.delete") }</summary>
+		<form method="post" action={ deleteURL(post.ID) } class="act-pop">
+			if post.Floor == 1 {
+				<p>{ i18n.T(ctx, "post.delete_thread") }</p>
+			} else {
+				<p>{ i18n.T(ctx, "post.delete_confirm") }</p>
+			}
+			if v.deleteNeedsReason(post) {
+				<input type="text" name="reason" maxlength="200" placeholder={ i18n.T(ctx, "post.delete_reason") } aria-label={ i18n.T(ctx, "post.delete_reason") }/>
+			}
+			<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "post.delete_do") }</button>
+		</form>
+	</details>
 }
 
 // Reactions 是一层楼的表情回应条。点击后 HTMX 只替换这一条。
@@ -120,7 +229,9 @@ templ Reactions(postID int, rs []forum.ReactionCount, canReact bool) {
 // ReplyBox 是帖子底部的回复框。
 templ ReplyBox(p Page, d ThreadData) {
 	<section class="reply card" id="reply">
-		if d.Thread.Locked {
+		if d.Thread.DeletedAt != nil {
+			<p class="notice">{ i18n.T(ctx, "thread.deleted_notice") }</p>
+		} else if d.Thread.Locked && !d.Viewer.Mod() {
 			<p class="notice">{ i18n.T(ctx, "thread.locked_notice") }</p>
 		} else if p.User == nil {
 			<p class="notice">

@@ -14,6 +14,7 @@ import (
 
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/theme"
@@ -38,9 +39,15 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /t/{id}", s.thread)
 	mux.HandleFunc("POST /t/{id}/reply", s.requireUser(s.reply))
 	mux.HandleFunc("POST /p/{id}/react", s.requireUser(s.react))
+	mux.HandleFunc("GET /p/{id}/edit", s.requireUser(s.editForm))
+	mux.HandleFunc("POST /p/{id}/edit", s.requireUser(s.editPost))
+	mux.HandleFunc("POST /p/{id}/delete", s.requireUser(s.deletePost))
+	mux.HandleFunc("POST /p/{id}/restore", s.requireMod(s.restorePost))
+	mux.HandleFunc("POST /t/{id}/mod", s.requireMod(s.moderateThread))
 	mux.HandleFunc("GET /new", s.requireUser(s.newThreadForm))
 	mux.HandleFunc("POST /new", s.requireUser(s.createThread))
 	mux.HandleFunc("GET /u/{name}", s.userPage)
+	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.setRole))
 
 	mux.HandleFunc("GET /login", s.loginForm)
 	mux.HandleFunc("POST /login", s.login)
@@ -54,6 +61,7 @@ func (s *Server) routes() *http.ServeMux {
 
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.admin))
 	mux.HandleFunc("POST /admin/boards", s.requireAdmin(s.createBoard))
+	mux.HandleFunc("GET /admin/log", s.requireMod(s.modLog))
 	mux.HandleFunc("GET /admin/update", s.requireAdmin(s.updatePanel))
 	mux.HandleFunc("POST /admin/update/check", s.requireAdmin(s.updateCheck))
 	mux.HandleFunc("POST /admin/update/apply", s.requireAdmin(s.updateApply))
@@ -146,7 +154,7 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	t, err := s.svc.Thread(r.Context(), id)
+	t, err := s.svc.ThreadFor(r.Context(), id, currentUser(r.Context()))
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
@@ -176,11 +184,24 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, status, views.ThreadPage(s.page(r, t.Title), views.ThreadData{
+	v, err := s.viewerFor(r, t, posts)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d := views.ThreadData{
 		Thread: t, Posts: posts, Reactions: rx,
 		Page: page, Pages: pages,
 		ReplyBody: body, ReplyError: errMsg,
-	}))
+		Viewer: v,
+	}
+	if v.Mod() {
+		if d.Boards, err = s.svc.Boards(ctx); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
+	s.render(w, r, status, views.ThreadPage(s.page(r, t.Title), d))
 }
 
 func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
@@ -219,7 +240,7 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 			s.handleErr(w, r, err)
 			return
 		}
-		s.render(w, r, http.StatusOK, views.PostItem(t, p, nil, true))
+		s.render(w, r, http.StatusOK, views.PostItem(t, p, nil, views.Viewer{User: currentUser(ctx)}))
 		return
 	}
 	redirect(w, r, views.FloorURL(id, p.Floor))
@@ -349,6 +370,8 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 	}
 	if me := currentUser(ctx); me != nil && me.ID == u.ID {
 		d.IsSelf = true
+	} else if me != nil && me.Role == user.RoleAdmin {
+		d.CanRoles = true
 	}
 	s.render(w, r, http.StatusOK, views.UserPage(s.page(r, u.Username), d))
 }
@@ -544,11 +567,17 @@ func (s *Server) renderAdminWith(w http.ResponseWriter, r *http.Request, form vi
 	if form.Position == 0 {
 		form.Position = (len(boards) + 1) * 10
 	}
+	logs, _, err := s.svc.ModLogs(ctx, 1, 10)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	s.render(w, r, status, views.AdminPage(s.page(r, i18n.T(ctx, "admin.heading")), views.AdminData{
 		Stats: stats, Boards: boards, DB: s.svc.Dialect(),
 		Form: form, Errors: errs, Palette: forum.Palette,
 		Update: s.updateData(),
 		Backup: bak,
+		Logs:   logs,
 	}))
 }
 

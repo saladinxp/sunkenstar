@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/changelog"
+	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/session"
@@ -81,6 +82,7 @@ func checkColumn(t, c string) error {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			board.Table:     board.ValidColumn,
 			changelog.Table: changelog.ValidColumn,
+			modlog.Table:    modlog.ValidColumn,
 			post.Table:      post.ValidColumn,
 			reaction.Table:  reaction.ValidColumn,
 			session.Table:   session.ValidColumn,

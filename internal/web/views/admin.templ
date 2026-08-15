@@ -3,6 +3,7 @@ package views
 import (
 	"strconv"
 	"sunkenstar/internal/backup"
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/update"
 )
@@ -29,6 +30,13 @@ templ AdminPage(p Page, d AdminData) {
 			</div>
 			@UpdatePanel(d.Update)
 			@BackupPanel(d.Backup)
+			<div class="section-title">
+				@label("admin.modlog", "MOD LOG")
+				if len(d.Logs) > 0 {
+					<a class="section-more" href="/admin/log">{ i18n.T(ctx, "admin.modlog_all") } →</a>
+				}
+			</div>
+			@modLogTable(d.Logs)
 			<div class="section-title">
 				@label("admin.boards", "BOARDS")
 			</div>
@@ -360,4 +368,67 @@ templ tokenCancel() {
 	<form method="post" action="/admin/backup/token/cancel" hx-post="/admin/backup/token/cancel" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
 		<button class="btn btn-sm btn-ghost" type="submit">{ i18n.T(ctx, "bak.token_cancel") }</button>
 	</form>
+}
+
+// ModLogPage 是管理日志页，版主和管理员都能看。
+templ ModLogPage(p Page, d ModLogData) {
+	@Layout(p) {
+		<div class="narrow">
+			<p class="chip-mono">MOD LOG</p>
+			<h1 class="form-title">{ i18n.T(ctx, "log.heading") }</h1>
+			<p class="muted">{ i18n.T(ctx, "log.intro") }</p>
+			@modLogTable(d.Logs)
+			@Pager(logPrev(d), logNext(d), "")
+		</div>
+	}
+}
+
+// modLogTable 是管理日志的表格，管理页显示最近几条，管理日志页显示一整页。
+templ modLogTable(logs []*ent.ModLog) {
+	if len(logs) == 0 {
+		<p class="empty">{ i18n.T(ctx, "log.empty") }</p>
+	} else {
+		<div class="card table-wrap">
+			<table class="table modlog">
+				<thead>
+					<tr>
+						<th>{ i18n.T(ctx, "log.time") }</th>
+						<th>{ i18n.T(ctx, "log.actor") }</th>
+						<th>{ i18n.T(ctx, "log.action") }</th>
+						<th>{ i18n.T(ctx, "log.target") }</th>
+						<th>{ i18n.T(ctx, "log.detail") }</th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, l := range logs {
+						<tr>
+							<td class="bak-nowrap muted"><time datetime={ isoTime(l.CreatedAt) } title={ fullTime(l.CreatedAt) }>{ bakTime(l.CreatedAt) }</time></td>
+							<td><a href={ userURL(logActor(l)) }>{ logActor(l) }</a></td>
+							<td class="bak-nowrap">{ i18n.T(ctx, logKey(l)) }</td>
+							<td class="modlog-target">
+								if logTargetURL(l) != "" {
+									<a href={ templ.SafeURL(logTargetURL(l)) }>{ logTargetText(l) }</a>
+								}
+								if logFloor(l) > 0 {
+									<span class="muted">· { floorLabel(ctx, logFloor(l)) }</span>
+								}
+							</td>
+							<td class="modlog-detail">
+								if logLongText(l) {
+									<details>
+										<summary>{ i18n.T(ctx, "log.old_text") }</summary>
+										<p class="modlog-old">{ l.Detail }</p>
+									</details>
+								} else if l.Action == "thread_edit" {
+									{ i18n.T(ctx, "log.old_title", l.Detail) }
+								} else {
+									{ l.Detail }
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	}
 }

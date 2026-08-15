@@ -169,6 +169,34 @@ func (_c *ThreadCreate) SetNillableLastPosterID(v *int) *ThreadCreate {
 	return _c
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *ThreadCreate) SetDeletedAt(v time.Time) *ThreadCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableDeletedAt(v *time.Time) *ThreadCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
+	return _c
+}
+
+// SetDeletedBy sets the "deleted_by" field.
+func (_c *ThreadCreate) SetDeletedBy(v int) *ThreadCreate {
+	_c.mutation.SetDeletedBy(v)
+	return _c
+}
+
+// SetNillableDeletedBy sets the "deleted_by" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableDeletedBy(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetDeletedBy(*v)
+	}
+	return _c
+}
+
 // SetBoard sets the "board" edge to the Board entity.
 func (_c *ThreadCreate) SetBoard(v *Board) *ThreadCreate {
 	return _c.SetBoardID(v.ID)
@@ -386,6 +414,14 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
 		_node.LastPostAt = value
+	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
+	}
+	if value, ok := _c.mutation.DeletedBy(); ok {
+		_spec.SetField(thread.FieldDeletedBy, field.TypeInt, value)
+		_node.DeletedBy = &value
 	}
 	if nodes := _c.mutation.BoardIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -662,6 +698,48 @@ func (u *ThreadUpsert) ClearLastPosterID() *ThreadUpsert {
 	return u
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (u *ThreadUpsert) SetDeletedAt(v time.Time) *ThreadUpsert {
+	u.Set(thread.FieldDeletedAt, v)
+	return u
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateDeletedAt() *ThreadUpsert {
+	u.SetExcluded(thread.FieldDeletedAt)
+	return u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *ThreadUpsert) ClearDeletedAt() *ThreadUpsert {
+	u.SetNull(thread.FieldDeletedAt)
+	return u
+}
+
+// SetDeletedBy sets the "deleted_by" field.
+func (u *ThreadUpsert) SetDeletedBy(v int) *ThreadUpsert {
+	u.Set(thread.FieldDeletedBy, v)
+	return u
+}
+
+// UpdateDeletedBy sets the "deleted_by" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateDeletedBy() *ThreadUpsert {
+	u.SetExcluded(thread.FieldDeletedBy)
+	return u
+}
+
+// AddDeletedBy adds v to the "deleted_by" field.
+func (u *ThreadUpsert) AddDeletedBy(v int) *ThreadUpsert {
+	u.Add(thread.FieldDeletedBy, v)
+	return u
+}
+
+// ClearDeletedBy clears the value of the "deleted_by" field.
+func (u *ThreadUpsert) ClearDeletedBy() *ThreadUpsert {
+	u.SetNull(thread.FieldDeletedBy)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -886,6 +964,55 @@ func (u *ThreadUpsertOne) UpdateLastPosterID() *ThreadUpsertOne {
 func (u *ThreadUpsertOne) ClearLastPosterID() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearLastPosterID()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *ThreadUpsertOne) SetDeletedAt(v time.Time) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateDeletedAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *ThreadUpsertOne) ClearDeletedAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// SetDeletedBy sets the "deleted_by" field.
+func (u *ThreadUpsertOne) SetDeletedBy(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetDeletedBy(v)
+	})
+}
+
+// AddDeletedBy adds v to the "deleted_by" field.
+func (u *ThreadUpsertOne) AddDeletedBy(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddDeletedBy(v)
+	})
+}
+
+// UpdateDeletedBy sets the "deleted_by" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateDeletedBy() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateDeletedBy()
+	})
+}
+
+// ClearDeletedBy clears the value of the "deleted_by" field.
+func (u *ThreadUpsertOne) ClearDeletedBy() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearDeletedBy()
 	})
 }
 
@@ -1279,6 +1406,55 @@ func (u *ThreadUpsertBulk) UpdateLastPosterID() *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) ClearLastPosterID() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearLastPosterID()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *ThreadUpsertBulk) SetDeletedAt(v time.Time) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateDeletedAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *ThreadUpsertBulk) ClearDeletedAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// SetDeletedBy sets the "deleted_by" field.
+func (u *ThreadUpsertBulk) SetDeletedBy(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetDeletedBy(v)
+	})
+}
+
+// AddDeletedBy adds v to the "deleted_by" field.
+func (u *ThreadUpsertBulk) AddDeletedBy(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddDeletedBy(v)
+	})
+}
+
+// UpdateDeletedBy sets the "deleted_by" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateDeletedBy() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateDeletedBy()
+	})
+}
+
+// ClearDeletedBy clears the value of the "deleted_by" field.
+func (u *ThreadUpsertBulk) ClearDeletedBy() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearDeletedBy()
 	})
 }
 

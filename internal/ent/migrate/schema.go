@@ -48,6 +48,44 @@ var (
 			},
 		},
 	}
+	// ModLogsColumns holds the columns for the "mod_logs" table.
+	ModLogsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role"}},
+		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
+		{Name: "floor", Type: field.TypeInt, Nullable: true},
+		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
+		{Name: "subject", Type: field.TypeString, Size: 480, Default: ""},
+		{Name: "detail", Type: field.TypeString, Size: 4000, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "actor_id", Type: field.TypeInt},
+	}
+	// ModLogsTable holds the schema information for the "mod_logs" table.
+	ModLogsTable = &schema.Table{
+		Name:       "mod_logs",
+		Columns:    ModLogsColumns,
+		PrimaryKey: []*schema.Column{ModLogsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "mod_logs_users_mod_logs",
+				Columns:    []*schema.Column{ModLogsColumns[8]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "modlog_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{ModLogsColumns[7]},
+			},
+			{
+				Name:    "modlog_thread_id",
+				Unique:  false,
+				Columns: []*schema.Column{ModLogsColumns[2]},
+			},
+		},
+	}
 	// PostsColumns holds the columns for the "posts" table.
 	PostsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -58,6 +96,8 @@ var (
 		{Name: "body_html", Type: field.TypeString, Size: 2147483647},
 		{Name: "reply_to_floor", Type: field.TypeInt, Nullable: true},
 		{Name: "edited_at", Type: field.TypeTime, Nullable: true},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
+		{Name: "deleted_by", Type: field.TypeInt, Nullable: true},
 		{Name: "thread_id", Type: field.TypeInt},
 		{Name: "author_id", Type: field.TypeInt},
 	}
@@ -69,13 +109,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "posts_threads_posts",
-				Columns:    []*schema.Column{PostsColumns[8]},
+				Columns:    []*schema.Column{PostsColumns[10]},
 				RefColumns: []*schema.Column{ThreadsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "posts_users_posts",
-				Columns:    []*schema.Column{PostsColumns[9]},
+				Columns:    []*schema.Column{PostsColumns[11]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -84,12 +124,12 @@ var (
 			{
 				Name:    "post_thread_id_floor",
 				Unique:  true,
-				Columns: []*schema.Column{PostsColumns[8], PostsColumns[3]},
+				Columns: []*schema.Column{PostsColumns[10], PostsColumns[3]},
 			},
 			{
 				Name:    "post_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{PostsColumns[9]},
+				Columns: []*schema.Column{PostsColumns[11]},
 			},
 		},
 	}
@@ -171,6 +211,8 @@ var (
 		{Name: "pinned", Type: field.TypeBool, Default: false},
 		{Name: "locked", Type: field.TypeBool, Default: false},
 		{Name: "last_post_at", Type: field.TypeTime},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
+		{Name: "deleted_by", Type: field.TypeInt, Nullable: true},
 		{Name: "board_id", Type: field.TypeInt},
 		{Name: "author_id", Type: field.TypeInt},
 		{Name: "last_poster_id", Type: field.TypeInt, Nullable: true},
@@ -183,19 +225,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "threads_boards_threads",
-				Columns:    []*schema.Column{ThreadsColumns[10]},
+				Columns:    []*schema.Column{ThreadsColumns[12]},
 				RefColumns: []*schema.Column{BoardsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_threads",
-				Columns:    []*schema.Column{ThreadsColumns[11]},
+				Columns:    []*schema.Column{ThreadsColumns[13]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_last_posted_threads",
-				Columns:    []*schema.Column{ThreadsColumns[12]},
+				Columns:    []*schema.Column{ThreadsColumns[14]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -204,7 +246,7 @@ var (
 			{
 				Name:    "thread_board_id_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[10], ThreadsColumns[9]},
+				Columns: []*schema.Column{ThreadsColumns[12], ThreadsColumns[9]},
 			},
 			{
 				Name:    "thread_hot_score",
@@ -224,7 +266,7 @@ var (
 			{
 				Name:    "thread_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[11]},
+				Columns: []*schema.Column{ThreadsColumns[13]},
 			},
 		},
 	}
@@ -250,6 +292,7 @@ var (
 	Tables = []*schema.Table{
 		BoardsTable,
 		ChangeLogsTable,
+		ModLogsTable,
 		PostsTable,
 		ReactionsTable,
 		SessionsTable,
@@ -261,6 +304,10 @@ var (
 func init() {
 	ChangeLogsTable.Annotation = &entsql.Annotation{
 		Table: "change_logs",
+	}
+	ModLogsTable.ForeignKeys[0].RefTable = UsersTable
+	ModLogsTable.Annotation = &entsql.Annotation{
+		Table: "mod_logs",
 	}
 	PostsTable.ForeignKeys[0].RefTable = ThreadsTable
 	PostsTable.ForeignKeys[1].RefTable = UsersTable

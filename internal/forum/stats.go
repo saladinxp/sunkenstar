@@ -1,8 +1,13 @@
 package forum
 
-import "context"
+import (
+	"context"
 
-// Stats 是管理页的概况数字。
+	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/thread"
+)
+
+// Stats 是管理页和首页的社区数字，不算已删除的主题和楼层。
 type Stats struct {
 	Users, Threads, Posts int
 }
@@ -13,10 +18,10 @@ func (s *Service) Stats(ctx context.Context) (Stats, error) {
 	if st.Users, err = s.db.User.Query().Count(ctx); err != nil {
 		return st, err
 	}
-	if st.Threads, err = s.db.Thread.Query().Count(ctx); err != nil {
+	if st.Threads, err = s.db.Thread.Query().Where(thread.DeletedAtIsNil()).Count(ctx); err != nil {
 		return st, err
 	}
-	st.Posts, err = s.db.Post.Query().Count(ctx)
+	st.Posts, err = s.db.Post.Query().Where(post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil())).Count(ctx)
 	return st, err
 }
 

@@ -13,6 +13,7 @@ import (
 
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/changelog"
+	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/session"
@@ -36,6 +37,8 @@ type Client struct {
 	Board *BoardClient
 	// ChangeLog is the client for interacting with the ChangeLog builders.
 	ChangeLog *ChangeLogClient
+	// ModLog is the client for interacting with the ModLog builders.
+	ModLog *ModLogClient
 	// Post is the client for interacting with the Post builders.
 	Post *PostClient
 	// Reaction is the client for interacting with the Reaction builders.
@@ -59,6 +62,7 @@ func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.Board = NewBoardClient(c.config)
 	c.ChangeLog = NewChangeLogClient(c.config)
+	c.ModLog = NewModLogClient(c.config)
 	c.Post = NewPostClient(c.config)
 	c.Reaction = NewReactionClient(c.config)
 	c.Session = NewSessionClient(c.config)
@@ -158,6 +162,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		config:    cfg,
 		Board:     NewBoardClient(cfg),
 		ChangeLog: NewChangeLogClient(cfg),
+		ModLog:    NewModLogClient(cfg),
 		Post:      NewPostClient(cfg),
 		Reaction:  NewReactionClient(cfg),
 		Session:   NewSessionClient(cfg),
@@ -184,6 +189,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		config:    cfg,
 		Board:     NewBoardClient(cfg),
 		ChangeLog: NewChangeLogClient(cfg),
+		ModLog:    NewModLogClient(cfg),
 		Post:      NewPostClient(cfg),
 		Reaction:  NewReactionClient(cfg),
 		Session:   NewSessionClient(cfg),
@@ -218,7 +224,7 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Board, c.ChangeLog, c.Post, c.Reaction, c.Session, c.Thread, c.User,
+		c.Board, c.ChangeLog, c.ModLog, c.Post, c.Reaction, c.Session, c.Thread, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -228,7 +234,7 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Board, c.ChangeLog, c.Post, c.Reaction, c.Session, c.Thread, c.User,
+		c.Board, c.ChangeLog, c.ModLog, c.Post, c.Reaction, c.Session, c.Thread, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -241,6 +247,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Board.mutate(ctx, m)
 	case *ChangeLogMutation:
 		return c.ChangeLog.mutate(ctx, m)
+	case *ModLogMutation:
+		return c.ModLog.mutate(ctx, m)
 	case *PostMutation:
 		return c.Post.mutate(ctx, m)
 	case *ReactionMutation:
@@ -535,6 +543,155 @@ func (c *ChangeLogClient) mutate(ctx context.Context, m *ChangeLogMutation) (Val
 		return (&ChangeLogDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ChangeLog mutation op: %q", m.Op())
+	}
+}
+
+// ModLogClient is a client for the ModLog schema.
+type ModLogClient struct {
+	config
+}
+
+// NewModLogClient returns a client for the ModLog from the given config.
+func NewModLogClient(c config) *ModLogClient {
+	return &ModLogClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `modlog.Hooks(f(g(h())))`.
+func (c *ModLogClient) Use(hooks ...Hook) {
+	c.hooks.ModLog = append(c.hooks.ModLog, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `modlog.Intercept(f(g(h())))`.
+func (c *ModLogClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ModLog = append(c.inters.ModLog, interceptors...)
+}
+
+// Create returns a builder for creating a ModLog entity.
+func (c *ModLogClient) Create() *ModLogCreate {
+	mutation := newModLogMutation(c.config, OpCreate)
+	return &ModLogCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ModLog entities.
+func (c *ModLogClient) CreateBulk(builders ...*ModLogCreate) *ModLogCreateBulk {
+	return &ModLogCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ModLogClient) MapCreateBulk(slice any, setFunc func(*ModLogCreate, int)) *ModLogCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ModLogCreateBulk{err: fmt.Errorf("calling to ModLogClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ModLogCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ModLogCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ModLog.
+func (c *ModLogClient) Update() *ModLogUpdate {
+	mutation := newModLogMutation(c.config, OpUpdate)
+	return &ModLogUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ModLogClient) UpdateOne(_m *ModLog) *ModLogUpdateOne {
+	mutation := newModLogMutation(c.config, OpUpdateOne, withModLog(_m))
+	return &ModLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ModLogClient) UpdateOneID(id int) *ModLogUpdateOne {
+	mutation := newModLogMutation(c.config, OpUpdateOne, withModLogID(id))
+	return &ModLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ModLog.
+func (c *ModLogClient) Delete() *ModLogDelete {
+	mutation := newModLogMutation(c.config, OpDelete)
+	return &ModLogDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ModLogClient) DeleteOne(_m *ModLog) *ModLogDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ModLogClient) DeleteOneID(id int) *ModLogDeleteOne {
+	builder := c.Delete().Where(modlog.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ModLogDeleteOne{builder}
+}
+
+// Query returns a query builder for ModLog.
+func (c *ModLogClient) Query() *ModLogQuery {
+	return &ModLogQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeModLog},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ModLog entity by its id.
+func (c *ModLogClient) Get(ctx context.Context, id int) (*ModLog, error) {
+	return c.Query().Where(modlog.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ModLogClient) GetX(ctx context.Context, id int) *ModLog {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryActor queries the actor edge of a ModLog.
+func (c *ModLogClient) QueryActor(_m *ModLog) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(modlog.Table, modlog.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, modlog.ActorTable, modlog.ActorColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ModLogClient) Hooks() []Hook {
+	return c.hooks.ModLog
+}
+
+// Interceptors returns the client interceptors.
+func (c *ModLogClient) Interceptors() []Interceptor {
+	return c.inters.ModLog
+}
+
+func (c *ModLogClient) mutate(ctx context.Context, m *ModLogMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ModLogCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ModLogUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ModLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ModLogDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ModLog mutation op: %q", m.Op())
 	}
 }
 
@@ -1418,6 +1575,22 @@ func (c *UserClient) QueryReactions(_m *User) *ReactionQuery {
 	return query
 }
 
+// QueryModLogs queries the mod_logs edge of a User.
+func (c *UserClient) QueryModLogs(_m *User) *ModLogQuery {
+	query := (&ModLogClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(modlog.Table, modlog.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.ModLogsTable, user.ModLogsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -1446,10 +1619,11 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Board, ChangeLog, Post, Reaction, Session, Thread, User []ent.Hook
+		Board, ChangeLog, ModLog, Post, Reaction, Session, Thread, User []ent.Hook
 	}
 	inters struct {
-		Board, ChangeLog, Post, Reaction, Session, Thread, User []ent.Interceptor
+		Board, ChangeLog, ModLog, Post, Reaction, Session, Thread,
+		User []ent.Interceptor
 	}
 )
 

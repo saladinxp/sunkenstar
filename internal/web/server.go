@@ -226,13 +226,22 @@ func (s *Server) errorPage(w http.ResponseWriter, r *http.Request, status int) {
 	if status != http.StatusNotFound && status != http.StatusForbidden && status != http.StatusTooManyRequests {
 		code = "500"
 	}
+	s.errorPageWith(w, r, status, "error."+code+".title", "error."+code+".body")
+}
+
+// errorMsg 显示错误页，正文换成更具体的说明（比如"已经有人回复了，不能删除整个主题"）。
+func (s *Server) errorMsg(w http.ResponseWriter, r *http.Request, status int, bodyKey string) {
+	s.errorPageWith(w, r, status, "error.403.title", bodyKey)
+}
+
+func (s *Server) errorPageWith(w http.ResponseWriter, r *http.Request, status int, titleKey, bodyKey string) {
 	if isHTMX(r) {
 		w.WriteHeader(status)
 		return
 	}
 	p := s.page(r, http.StatusText(status))
 	var buf bytes.Buffer
-	if err := views.ErrorPage(p, status, "error."+code+".title", "error."+code+".body").Render(r.Context(), &buf); err != nil {
+	if err := views.ErrorPage(p, status, titleKey, bodyKey).Render(r.Context(), &buf); err != nil {
 		http.Error(w, http.StatusText(status), status)
 		return
 	}

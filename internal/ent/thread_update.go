@@ -205,6 +205,53 @@ func (_u *ThreadUpdate) ClearLastPosterID() *ThreadUpdate {
 	return _u
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *ThreadUpdate) SetDeletedAt(v time.Time) *ThreadUpdate {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableDeletedAt(v *time.Time) *ThreadUpdate {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *ThreadUpdate) ClearDeletedAt() *ThreadUpdate {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
+// SetDeletedBy sets the "deleted_by" field.
+func (_u *ThreadUpdate) SetDeletedBy(v int) *ThreadUpdate {
+	_u.mutation.ResetDeletedBy()
+	_u.mutation.SetDeletedBy(v)
+	return _u
+}
+
+// SetNillableDeletedBy sets the "deleted_by" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableDeletedBy(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetDeletedBy(*v)
+	}
+	return _u
+}
+
+// AddDeletedBy adds value to the "deleted_by" field.
+func (_u *ThreadUpdate) AddDeletedBy(v int) *ThreadUpdate {
+	_u.mutation.AddDeletedBy(v)
+	return _u
+}
+
+// ClearDeletedBy clears the value of the "deleted_by" field.
+func (_u *ThreadUpdate) ClearDeletedBy() *ThreadUpdate {
+	_u.mutation.ClearDeletedBy()
+	return _u
+}
+
 // SetBoard sets the "board" edge to the Board entity.
 func (_u *ThreadUpdate) SetBoard(v *Board) *ThreadUpdate {
 	return _u.SetBoardID(v.ID)
@@ -391,6 +438,21 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(thread.FieldDeletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DeletedBy(); ok {
+		_spec.SetField(thread.FieldDeletedBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedDeletedBy(); ok {
+		_spec.AddField(thread.FieldDeletedBy, field.TypeInt, value)
+	}
+	if _u.mutation.DeletedByCleared() {
+		_spec.ClearField(thread.FieldDeletedBy, field.TypeInt)
 	}
 	if _u.mutation.BoardCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -719,6 +781,53 @@ func (_u *ThreadUpdateOne) ClearLastPosterID() *ThreadUpdateOne {
 	return _u
 }
 
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *ThreadUpdateOne) SetDeletedAt(v time.Time) *ThreadUpdateOne {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableDeletedAt(v *time.Time) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *ThreadUpdateOne) ClearDeletedAt() *ThreadUpdateOne {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
+// SetDeletedBy sets the "deleted_by" field.
+func (_u *ThreadUpdateOne) SetDeletedBy(v int) *ThreadUpdateOne {
+	_u.mutation.ResetDeletedBy()
+	_u.mutation.SetDeletedBy(v)
+	return _u
+}
+
+// SetNillableDeletedBy sets the "deleted_by" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableDeletedBy(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetDeletedBy(*v)
+	}
+	return _u
+}
+
+// AddDeletedBy adds value to the "deleted_by" field.
+func (_u *ThreadUpdateOne) AddDeletedBy(v int) *ThreadUpdateOne {
+	_u.mutation.AddDeletedBy(v)
+	return _u
+}
+
+// ClearDeletedBy clears the value of the "deleted_by" field.
+func (_u *ThreadUpdateOne) ClearDeletedBy() *ThreadUpdateOne {
+	_u.mutation.ClearDeletedBy()
+	return _u
+}
+
 // SetBoard sets the "board" edge to the Board entity.
 func (_u *ThreadUpdateOne) SetBoard(v *Board) *ThreadUpdateOne {
 	return _u.SetBoardID(v.ID)
@@ -935,6 +1044,21 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(thread.FieldDeletedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DeletedBy(); ok {
+		_spec.SetField(thread.FieldDeletedBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedDeletedBy(); ok {
+		_spec.AddField(thread.FieldDeletedBy, field.TypeInt, value)
+	}
+	if _u.mutation.DeletedByCleared() {
+		_spec.ClearField(thread.FieldDeletedBy, field.TypeInt)
 	}
 	if _u.mutation.BoardCleared() {
 		edge := &sqlgraph.EdgeSpec{

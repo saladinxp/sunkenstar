@@ -24,6 +24,16 @@ templ UserPage(p Page, d UserData) {
 					<form method="post" action="/logout" class="profile-actions">
 						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "nav.logout") }</button>
 					</form>
+				} else if d.CanRoles {
+					<form method="post" action={ roleURL(d.Profile.Username) } class="profile-actions role-form">
+						<label for="role">{ i18n.T(ctx, "user.role") }</label>
+						<select id="role" name="role">
+							for _, r := range roleOptions() {
+								<option value={ string(r) } selected?={ r == d.Profile.Role }>{ i18n.T(ctx, roleLabel(r)) }</option>
+							}
+						</select>
+						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "user.role_save") }</button>
+					</form>
 				}
 			</header>
 			<div class="section-title">

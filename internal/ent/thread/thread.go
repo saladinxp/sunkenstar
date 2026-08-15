@@ -38,6 +38,10 @@ const (
 	FieldLastPostAt = "last_post_at"
 	// FieldLastPosterID holds the string denoting the last_poster_id field in the database.
 	FieldLastPosterID = "last_poster_id"
+	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
+	FieldDeletedAt = "deleted_at"
+	// FieldDeletedBy holds the string denoting the deleted_by field in the database.
+	FieldDeletedBy = "deleted_by"
 	// EdgeBoard holds the string denoting the board edge name in mutations.
 	EdgeBoard = "board"
 	// EdgeAuthor holds the string denoting the author edge name in mutations.
@@ -93,6 +97,8 @@ var Columns = []string{
 	FieldLocked,
 	FieldLastPostAt,
 	FieldLastPosterID,
+	FieldDeletedAt,
+	FieldDeletedBy,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -198,6 +204,16 @@ func ByLastPostAt(opts ...sql.OrderTermOption) OrderOption {
 // ByLastPosterID orders the results by the last_poster_id field.
 func ByLastPosterID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastPosterID, opts...).ToFunc()
+}
+
+// ByDeletedAt orders the results by the deleted_at field.
+func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
+}
+
+// ByDeletedBy orders the results by the deleted_by field.
+func ByDeletedBy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeletedBy, opts...).ToFunc()
 }
 
 // ByBoardField orders the results by board field.

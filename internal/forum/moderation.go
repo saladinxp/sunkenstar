@@ -1,0 +1,496 @@
+package forum
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"unicode/utf8"
+
+	entsql "entgo.io/ent/dialect/sql"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/markdown"
+)
+
+// ErrHasReplies 表示主题里已经有别人的回复，作者不能自己删掉整个主题（会连带删掉别人的内容）。
+var ErrHasReplies = errors.New("forum: thread has replies from others")
+
+// CanModerate 表示能管理所有版块的帖子：版主和管理员。
+func CanModerate(u *ent.User) bool {
+	return u != nil && (u.Role == user.RoleModerator || u.Role == user.RoleAdmin)
+}
+
+// CanEdit 表示 u 能编辑或删除这层楼：作者本人（主题没锁），或者版主。已删除的楼层不能编辑。
+func CanEdit(u *ent.User, t *ent.Thread, p *ent.Post) bool {
+	switch {
+	case u == nil || p.DeletedAt != nil || t.DeletedAt != nil:
+		return false
+	case CanModerate(u):
+		return true
+	}
+	return p.AuthorID == u.ID && !t.Locked
+}
+
+// ThreadFor 按 ID 取主题。已删除的主题只有版主和管理员能看到，其他人当作不存在。
+func (s *Service) ThreadFor(ctx context.Context, id int, viewer *ent.User) (*ent.Thread, error) {
+	t, err := s.Thread(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if t.DeletedAt != nil && !CanModerate(viewer) {
+		return nil, ErrNotFound
+	}
+	return t, nil
+}
+
+// PostWithThread 按 ID 取楼层和它所在的主题。
+func (s *Service) PostWithThread(ctx context.Context, id int) (*ent.Post, *ent.Thread, error) {
+	p, err := s.db.Post.Get(ctx, id)
+	if ent.IsNotFound(err) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	t, err := s.Thread(ctx, p.ThreadID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return p, t, nil
+}
+
+// UserNames 返回一批用户的用户名（页面上显示"谁删除的"用）。
+func (s *Service) UserNames(ctx context.Context, ids []int) (map[int]string, error) {
+	out := map[int]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	us, err := s.db.User.Query().Where(user.IDIn(ids...)).Select(user.FieldUsername).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range us {
+		out[u.ID] = u.Username
+	}
+	return out, nil
+}
+
+const maxLogDetail = 500 // 管理日志里保存的原文最多多少个字
+
+// excerpt 截取前 n 个字，超出时加省略号。
+func excerpt(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n]) + "…"
+}
+
+// modLog 在事务里写一条管理日志。
+type modLog struct {
+	action     modlog.Action
+	thread     *ent.Thread
+	floor      int
+	targetUser int
+	subject    string
+	detail     string
+}
+
+func (s *Service) writeLog(ctx context.Context, tx *ent.Tx, actor *ent.User, l modLog) error {
+	c := tx.ModLog.Create().
+		SetActorID(actor.ID).
+		SetAction(l.action).
+		SetCreatedAt(s.Now()).
+		SetDetail(truncate(excerpt(l.detail, maxLogDetail), 4000))
+	subject := l.subject
+	if l.thread != nil {
+		c.SetThreadID(l.thread.ID)
+		if subject == "" {
+			subject = l.thread.Title
+		}
+	}
+	c.SetSubject(truncate(subject, 480))
+	if l.floor > 0 {
+		c.SetFloor(l.floor)
+	}
+	if l.targetUser > 0 {
+		c.SetTargetUserID(l.targetUser)
+	}
+	return c.Exec(ctx)
+}
+
+// EditPost 修改一层楼的内容。作者本人能改（主题锁定后不能），版主能改任何人的。
+// 1 楼同时可以改主题标题。内容和标题都没变时什么也不做。
+// 版主改别人的内容会写管理日志，被改掉的原文截取一段存在日志里。
+func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, title, body string) (*ent.Post, error) {
+	body = normalizeBody(body)
+	title = strings.Join(strings.Fields(title), " ")
+	var p *ent.Post
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		var t *ent.Thread
+		var err error
+		if p, t, err = postAndThread(ctx, tx, postID); err != nil {
+			return err
+		}
+		if p.DeletedAt != nil || t.DeletedAt != nil {
+			return ErrNotFound
+		}
+		if !CanModerate(actor) {
+			if p.AuthorID != actor.ID {
+				return ErrForbidden
+			}
+			if t.Locked {
+				return ErrLocked
+			}
+		}
+		fe := FormError{}
+		checkBody(fe, "body", body)
+		if p.Floor == 1 {
+			if n := utf8.RuneCountInString(title); n < minTitle || n > maxTitle {
+				fe["title"] = "err.title_length"
+			}
+		}
+		if len(fe) > 0 {
+			return fe
+		}
+		bodyChanged := body != p.Body
+		titleChanged := p.Floor == 1 && title != t.Title
+		if !bodyChanged && !titleChanged {
+			return nil
+		}
+		now := s.Now()
+		byOther := actor.ID != p.AuthorID
+		if titleChanged {
+			if err := tx.Thread.UpdateOneID(t.ID).SetTitle(title).Exec(ctx); err != nil {
+				return err
+			}
+			if byOther {
+				if err := s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionThreadEdit, thread: t, floor: 1, targetUser: p.AuthorID, subject: title, detail: t.Title}); err != nil {
+					return err
+				}
+			}
+		}
+		if bodyChanged {
+			html, err := markdown.Render(body)
+			if err != nil {
+				return err
+			}
+			old := p.Body
+			if p, err = tx.Post.UpdateOneID(p.ID).SetBody(body).SetBodyHTML(html).SetEditedAt(now).Save(ctx); err != nil {
+				return err
+			}
+			if byOther {
+				if err := s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionPostEdit, thread: t, floor: p.Floor, targetUser: p.AuthorID, subject: title, detail: old}); err != nil {
+					return err
+				}
+			}
+		} else if p, err = tx.Post.UpdateOneID(p.ID).SetEditedAt(now).Save(ctx); err != nil {
+			return err
+		}
+		return nil
+	})
+	return p, err
+}
+
+// DeletePost 删除一层楼。删除是软删除：楼层号保持连续，页面上显示"已删除"，版主还能看到原文、能恢复。
+// 1 楼代表整个主题，转给 DeleteThread。返回这层楼和它所在的主题。
+func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, reason string) (*ent.Post, *ent.Thread, error) {
+	p, t, err := s.PostWithThread(ctx, postID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if p.Floor == 1 {
+		t, err = s.DeleteThread(ctx, actor, t.ID, reason)
+		return p, t, err
+	}
+	err = s.tx(ctx, func(tx *ent.Tx) error {
+		if p, t, err = postAndThread(ctx, tx, postID); err != nil {
+			return err
+		}
+		mod := CanModerate(actor)
+		if t.DeletedAt != nil && !mod {
+			return ErrNotFound
+		}
+		if !mod {
+			if p.AuthorID != actor.ID {
+				return ErrForbidden
+			}
+			if t.Locked {
+				return ErrLocked
+			}
+		}
+		if p.DeletedAt != nil {
+			return nil
+		}
+		if p, err = tx.Post.UpdateOneID(p.ID).SetDeletedAt(s.Now()).SetDeletedBy(actor.ID).Save(ctx); err != nil {
+			return err
+		}
+		if actor.ID != p.AuthorID {
+			return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionPostDelete, thread: t, floor: p.Floor, targetUser: p.AuthorID, detail: strings.TrimSpace(reason)})
+		}
+		return nil
+	})
+	return p, t, err
+}
+
+// RestorePost 恢复被删除的楼层（版主）。1 楼转给 RestoreThread。
+func (s *Service) RestorePost(ctx context.Context, actor *ent.User, postID int) (*ent.Post, *ent.Thread, error) {
+	if !CanModerate(actor) {
+		return nil, nil, ErrForbidden
+	}
+	p, t, err := s.PostWithThread(ctx, postID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if p.Floor == 1 {
+		t, err = s.RestoreThread(ctx, actor, t.ID)
+		return p, t, err
+	}
+	err = s.tx(ctx, func(tx *ent.Tx) error {
+		if p, t, err = postAndThread(ctx, tx, postID); err != nil {
+			return err
+		}
+		if p.DeletedAt == nil {
+			return nil
+		}
+		if p, err = tx.Post.UpdateOneID(p.ID).ClearDeletedAt().ClearDeletedBy().Save(ctx); err != nil {
+			return err
+		}
+		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionPostRestore, thread: t, floor: p.Floor, targetUser: p.AuthorID})
+	})
+	return p, t, err
+}
+
+// DeleteThread 删除主题（软删除），版块的主题数减一。
+// 作者自己能删，前提是主题没锁、里面没有别人还在的回复；版主随时能删。
+func (s *Service) DeleteThread(ctx context.Context, actor *ent.User, threadID int, reason string) (*ent.Thread, error) {
+	var t *ent.Thread
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		var err error
+		if t, err = threadTx(ctx, tx, threadID); err != nil {
+			return err
+		}
+		mod := CanModerate(actor)
+		if t.DeletedAt != nil {
+			if !mod {
+				return ErrNotFound
+			}
+			return nil
+		}
+		if !mod {
+			if t.AuthorID != actor.ID {
+				return ErrForbidden
+			}
+			if t.Locked {
+				return ErrLocked
+			}
+			others, err := tx.Post.Query().
+				Where(post.ThreadID(t.ID), post.FloorGT(1), post.DeletedAtIsNil(), post.AuthorIDNEQ(actor.ID)).
+				Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if others {
+				return ErrHasReplies
+			}
+		}
+		if t, err = tx.Thread.UpdateOneID(t.ID).SetDeletedAt(s.Now()).SetDeletedBy(actor.ID).Save(ctx); err != nil {
+			return err
+		}
+		if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(-1).Exec(ctx); err != nil {
+			return err
+		}
+		if actor.ID != t.AuthorID {
+			return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionThreadDelete, thread: t, targetUser: t.AuthorID, detail: strings.TrimSpace(reason)})
+		}
+		return nil
+	})
+	return t, err
+}
+
+// RestoreThread 恢复被删除的主题（版主），版块的主题数加回来。
+func (s *Service) RestoreThread(ctx context.Context, actor *ent.User, threadID int) (*ent.Thread, error) {
+	if !CanModerate(actor) {
+		return nil, ErrForbidden
+	}
+	var t *ent.Thread
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		var err error
+		if t, err = threadTx(ctx, tx, threadID); err != nil {
+			return err
+		}
+		if t.DeletedAt == nil {
+			return nil
+		}
+		if t, err = tx.Thread.UpdateOneID(t.ID).ClearDeletedAt().ClearDeletedBy().Save(ctx); err != nil {
+			return err
+		}
+		if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(1).Exec(ctx); err != nil {
+			return err
+		}
+		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionThreadRestore, thread: t, targetUser: t.AuthorID})
+	})
+	return t, err
+}
+
+// SetPinned 置顶或取消置顶（版主）。
+func (s *Service) SetPinned(ctx context.Context, actor *ent.User, threadID int, on bool) (*ent.Thread, error) {
+	action := modlog.ActionThreadUnpin
+	if on {
+		action = modlog.ActionThreadPin
+	}
+	return s.setFlag(ctx, actor, threadID, action, func(t *ent.Thread) bool { return t.Pinned == on },
+		func(u *ent.ThreadUpdateOne) *ent.ThreadUpdateOne { return u.SetPinned(on) })
+}
+
+// SetLocked 锁定或解锁（版主）。锁定后不能回复，作者也不能再编辑、删除；版主不受限制。
+func (s *Service) SetLocked(ctx context.Context, actor *ent.User, threadID int, on bool) (*ent.Thread, error) {
+	action := modlog.ActionThreadUnlock
+	if on {
+		action = modlog.ActionThreadLock
+	}
+	return s.setFlag(ctx, actor, threadID, action, func(t *ent.Thread) bool { return t.Locked == on },
+		func(u *ent.ThreadUpdateOne) *ent.ThreadUpdateOne { return u.SetLocked(on) })
+}
+
+func (s *Service) setFlag(ctx context.Context, actor *ent.User, threadID int, action modlog.Action, same func(*ent.Thread) bool, set func(*ent.ThreadUpdateOne) *ent.ThreadUpdateOne) (*ent.Thread, error) {
+	if !CanModerate(actor) {
+		return nil, ErrForbidden
+	}
+	var t *ent.Thread
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		var err error
+		if t, err = threadTx(ctx, tx, threadID); err != nil {
+			return err
+		}
+		if same(t) {
+			return nil
+		}
+		// 置顶和锁定不算内容更新，updated_at 保持不变。
+		if t, err = set(tx.Thread.UpdateOneID(t.ID)).SetUpdatedAt(t.UpdatedAt).Save(ctx); err != nil {
+			return err
+		}
+		return s.writeLog(ctx, tx, actor, modLog{action: action, thread: t, targetUser: t.AuthorID})
+	})
+	return t, err
+}
+
+// MoveThread 把主题移到另一个版块（版主），两个版块的主题数跟着变。
+func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boardID int) (*ent.Thread, error) {
+	if !CanModerate(actor) {
+		return nil, ErrForbidden
+	}
+	var t *ent.Thread
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		var err error
+		if t, err = threadTx(ctx, tx, threadID); err != nil {
+			return err
+		}
+		if t.BoardID == boardID {
+			return nil
+		}
+		from, err := tx.Board.Get(ctx, t.BoardID)
+		if err != nil {
+			return err
+		}
+		to, err := tx.Board.Get(ctx, boardID)
+		if ent.IsNotFound(err) {
+			return FormError{"board": "err.board_missing"}
+		}
+		if err != nil {
+			return err
+		}
+		if t, err = tx.Thread.UpdateOneID(t.ID).SetBoardID(to.ID).SetUpdatedAt(t.UpdatedAt).Save(ctx); err != nil {
+			return err
+		}
+		if t.DeletedAt == nil {
+			if err := tx.Board.UpdateOneID(from.ID).AddThreadCount(-1).Exec(ctx); err != nil {
+				return err
+			}
+			if err := tx.Board.UpdateOneID(to.ID).AddThreadCount(1).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionThreadMove, thread: t, targetUser: t.AuthorID, detail: from.Name + " → " + to.Name})
+	})
+	return t, err
+}
+
+// Roles 是管理员能设置的身份，按权限从低到高。
+var Roles = []user.Role{user.RoleMember, user.RoleModerator, user.RoleAdmin}
+
+// SetRole 修改用户的身份（管理员）。不能改自己的，免得最后一个管理员把自己降级。
+func (s *Service) SetRole(ctx context.Context, actor *ent.User, userID int, role user.Role) (*ent.User, error) {
+	if actor == nil || actor.Role != user.RoleAdmin {
+		return nil, ErrForbidden
+	}
+	if user.RoleValidator(role) != nil {
+		return nil, FormError{"role": "err.forbidden"}
+	}
+	if actor.ID == userID {
+		return nil, ErrForbidden
+	}
+	var u *ent.User
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		var err error
+		u, err = tx.User.Get(ctx, userID)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+		if err != nil || u.Role == role {
+			return err
+		}
+		old := u.Role
+		if u, err = tx.User.UpdateOneID(u.ID).SetRole(role).Save(ctx); err != nil {
+			return err
+		}
+		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionUserRole, targetUser: u.ID, subject: u.Username, detail: string(old) + " → " + string(role)})
+	})
+	return u, err
+}
+
+// ModLogsPerPage 是管理日志每页的条数。
+const ModLogsPerPage = 50
+
+// ModLogs 返回一页管理日志，最新的在前，以及是否还有下一页。
+func (s *Service) ModLogs(ctx context.Context, page, limit int) ([]*ent.ModLog, bool, error) {
+	if page < 1 {
+		page = 1
+	}
+	logs, err := s.db.ModLog.Query().
+		WithActor().
+		Order(modlog.ByID(entsql.OrderDesc())).
+		Offset((page - 1) * limit).
+		Limit(limit + 1).
+		All(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	more := len(logs) > limit
+	if more {
+		logs = logs[:limit]
+	}
+	return logs, more, nil
+}
+
+func threadTx(ctx context.Context, tx *ent.Tx, id int) (*ent.Thread, error) {
+	t, err := tx.Thread.Get(ctx, id)
+	if ent.IsNotFound(err) {
+		return nil, ErrNotFound
+	}
+	return t, err
+}
+
+func postAndThread(ctx context.Context, tx *ent.Tx, postID int) (*ent.Post, *ent.Thread, error) {
+	p, err := tx.Post.Get(ctx, postID)
+	if ent.IsNotFound(err) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	t, err := threadTx(ctx, tx, p.ThreadID)
+	return p, t, err
+}

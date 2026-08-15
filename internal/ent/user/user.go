@@ -41,6 +41,8 @@ const (
 	EdgePosts = "posts"
 	// EdgeReactions holds the string denoting the reactions edge name in mutations.
 	EdgeReactions = "reactions"
+	// EdgeModLogs holds the string denoting the mod_logs edge name in mutations.
+	EdgeModLogs = "mod_logs"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -78,6 +80,13 @@ const (
 	ReactionsInverseTable = "reactions"
 	// ReactionsColumn is the table column denoting the reactions relation/edge.
 	ReactionsColumn = "user_id"
+	// ModLogsTable is the table that holds the mod_logs relation/edge.
+	ModLogsTable = "mod_logs"
+	// ModLogsInverseTable is the table name for the ModLog entity.
+	// It exists in this package in order to avoid circular dependency with the "modlog" package.
+	ModLogsInverseTable = "mod_logs"
+	// ModLogsColumn is the table column denoting the mod_logs relation/edge.
+	ModLogsColumn = "actor_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -266,6 +275,20 @@ func ByReactions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newReactionsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByModLogsCount orders the results by mod_logs count.
+func ByModLogsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newModLogsStep(), opts...)
+	}
+}
+
+// ByModLogs orders the results by mod_logs terms.
+func ByModLogs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newModLogsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -299,5 +322,12 @@ func newReactionsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ReactionsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ReactionsTable, ReactionsColumn),
+	)
+}
+func newModLogsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ModLogsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ModLogsTable, ModLogsColumn),
 	)
 }

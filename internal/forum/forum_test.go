@@ -203,11 +203,15 @@ func TestThreadsRepliesAndFloors(t *testing.T) {
 			t.Fatal("reply_to_floor not saved")
 		}
 
-		// 锁定后不能回复。
+		// 锁定后普通用户不能回复（版主和管理员可以，见 moderation_test.go）。
 		if err := s.DB().Thread.UpdateOneID(th.ID).SetLocked(true).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.Reply(ctx, u, th.ID, "还能回吗", 0); !errors.Is(err, forum.ErrLocked) {
+		member, err := s.Register(ctx, "member", "member@example.com", "password123")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Reply(ctx, member, th.ID, "还能回吗", 0); !errors.Is(err, forum.ErrLocked) {
 			t.Fatalf("want ErrLocked, got %v", err)
 		}
 

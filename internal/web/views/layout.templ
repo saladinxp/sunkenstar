@@ -45,6 +45,8 @@ templ Layout(p Page) {
 								{ i18n.T(ctx, "nav.admin") }
 								@updateDot(p)
 							</a>
+						} else if p.IsMod() {
+							<a href="/admin/log" class={ templ.KV("on", navKey(p) == "admin") }>{ i18n.T(ctx, "nav.modlog") }</a>
 						}
 					</nav>
 					<nav class="nav">
@@ -53,6 +55,10 @@ templ Layout(p Page) {
 							<a class="nav-admin" href="/admin" title={ i18n.T(ctx, "nav.admin") }>
 								<span class="nav-admin-text">{ i18n.T(ctx, "nav.admin") }</span>
 								@updateDot(p)
+							</a>
+						} else if p.IsMod() {
+							<a class="nav-admin" href="/admin/log" title={ i18n.T(ctx, "nav.modlog") }>
+								<span class="nav-admin-text">{ i18n.T(ctx, "nav.modlog") }</span>
 							</a>
 						}
 						if p.User != nil {

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/seed"
 )
@@ -103,6 +105,24 @@ func fill(t *testing.T, svc *forum.Service) {
 	if _, err := svc.Reply(ctx, u, th.ID, "回复 **二楼** 😀", 1); err != nil {
 		t.Fatal(err)
 	}
+	// 版务：删除楼层、锁定、编辑别人的帖子，让软删除字段和管理日志也进备份。
+	mod, err := svc.Register(ctx, "版主", "mod@example.com", "password123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mod, err = svc.DB().User.UpdateOne(mod).SetRole(user.RoleModerator).Save(ctx); err != nil {
+		t.Fatal(err)
+	}
+	gone, err := svc.Reply(ctx, u, th.ID, "要被删掉的三楼", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := svc.DeletePost(ctx, mod, gone.ID, `广告 <b>&</b> "引号" 🚫`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SetLocked(ctx, mod, th.ID, true); err != nil {
+		t.Fatal(err)
+	}
 	// 纳秒精度的时间：PostgreSQL 只存到微秒，备份统一截到微秒。
 	odd := time.Date(2026, 12, 19, 3, 15, 0, 123456789, time.UTC)
 	if err := svc.DB().Post.Update().Where(post.ThreadID(th.ID), post.Floor(2)).SetEditedAt(odd).Exec(ctx); err != nil {
@@ -120,6 +140,7 @@ type snapshot struct {
 	Posts     []*ent.Post
 	Reactions []*ent.Reaction
 	Sessions  []*ent.Session
+	ModLogs   []*ent.ModLog
 	Changes   int
 }
 
@@ -146,6 +167,9 @@ func snap(t *testing.T, svc *forum.Service) string {
 		t.Fatal(err)
 	}
 	if s.Sessions, err = c.Session.Query().Order(ent.Asc("id")).All(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if s.ModLogs, err = c.ModLog.Query().Order(ent.Asc("id")).All(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if s.Changes, err = c.ChangeLog.Query().Count(ctx); err != nil {
@@ -529,6 +553,36 @@ func TestOlderBackup(t *testing.T) {
 		if b.Color != "ink" || b.Description != "" {
 			t.Fatalf("备份里没有的列应该用默认值，得到 color=%q description=%q", b.Color, b.Description)
 		}
+	}
+}
+
+// 上一个版本的备份里还没有管理日志表：照样能恢复，这张表是空的。
+func TestBackupWithoutTable(t *testing.T) {
+	es := unpack(t, dumpSample(t))
+	var m Manifest
+	_ = json.Unmarshal(es[0].data, &m)
+	m.Tables = slices.DeleteFunc(m.Tables, func(x Table) bool { return x.Name == "mod_logs" })
+	es[0].data, _ = json.Marshal(m)
+	var sums checksums
+	_ = json.Unmarshal(es[len(es)-1].data, &sums)
+	sums.Tables = slices.DeleteFunc(sums.Tables, func(x Table) bool { return x.Name == "mod_logs" })
+	es[len(es)-1].data, _ = json.Marshal(sums)
+	es = slices.DeleteFunc(es, func(e entry) bool { return strings.HasPrefix(e.name, "data/mod_logs.") })
+
+	dsn := sqliteDSN(t)
+	got, err := Restore(context.Background(), "sqlite", dsn, bytes.NewReader(pack(t, es)), RestoreOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.table("mod_logs") != nil {
+		t.Fatal("manifest 里不该有 mod_logs")
+	}
+	c := openSvc(t, "sqlite", dsn).DB()
+	if n, _ := c.ModLog.Query().Count(context.Background()); n != 0 {
+		t.Fatalf("mod_logs 应该是空的，得到 %d 行", n)
+	}
+	if n, _ := c.Post.Query().Where(post.DeletedAtNotNil()).Count(context.Background()); n != 1 {
+		t.Fatalf("删除标记没有恢复：%d", n)
 	}
 }
 

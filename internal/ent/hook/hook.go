@@ -32,6 +32,18 @@ func (f ChangeLogFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ChangeLogMutation", m)
 }
 
+// The ModLogFunc type is an adapter to allow the use of ordinary
+// function as ModLog mutator.
+type ModLogFunc func(context.Context, *ent.ModLogMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ModLogFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ModLogMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ModLogMutation", m)
+}
+
 // The PostFunc type is an adapter to allow the use of ordinary
 // function as Post mutator.
 type PostFunc func(context.Context, *ent.PostMutation) (ent.Value, error)

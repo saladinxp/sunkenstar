@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/reaction"
@@ -198,6 +199,21 @@ func (_u *UserUpdate) AddReactions(v ...*Reaction) *UserUpdate {
 	return _u.AddReactionIDs(ids...)
 }
 
+// AddModLogIDs adds the "mod_logs" edge to the ModLog entity by IDs.
+func (_u *UserUpdate) AddModLogIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddModLogIDs(ids...)
+	return _u
+}
+
+// AddModLogs adds the "mod_logs" edges to the ModLog entity.
+func (_u *UserUpdate) AddModLogs(v ...*ModLog) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddModLogIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdate) Mutation() *UserMutation {
 	return _u.mutation
@@ -306,6 +322,27 @@ func (_u *UserUpdate) RemoveReactions(v ...*Reaction) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveReactionIDs(ids...)
+}
+
+// ClearModLogs clears all "mod_logs" edges to the ModLog entity.
+func (_u *UserUpdate) ClearModLogs() *UserUpdate {
+	_u.mutation.ClearModLogs()
+	return _u
+}
+
+// RemoveModLogIDs removes the "mod_logs" edge to ModLog entities by IDs.
+func (_u *UserUpdate) RemoveModLogIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveModLogIDs(ids...)
+	return _u
+}
+
+// RemoveModLogs removes "mod_logs" edges to ModLog entities.
+func (_u *UserUpdate) RemoveModLogs(v ...*ModLog) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveModLogIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -638,6 +675,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.ModLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ModLogsTable,
+			Columns: []string{user.ModLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modlog.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedModLogsIDs(); len(nodes) > 0 && !_u.mutation.ModLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ModLogsTable,
+			Columns: []string{user.ModLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modlog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ModLogsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ModLogsTable,
+			Columns: []string{user.ModLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modlog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -825,6 +907,21 @@ func (_u *UserUpdateOne) AddReactions(v ...*Reaction) *UserUpdateOne {
 	return _u.AddReactionIDs(ids...)
 }
 
+// AddModLogIDs adds the "mod_logs" edge to the ModLog entity by IDs.
+func (_u *UserUpdateOne) AddModLogIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddModLogIDs(ids...)
+	return _u
+}
+
+// AddModLogs adds the "mod_logs" edges to the ModLog entity.
+func (_u *UserUpdateOne) AddModLogs(v ...*ModLog) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddModLogIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdateOne) Mutation() *UserMutation {
 	return _u.mutation
@@ -933,6 +1030,27 @@ func (_u *UserUpdateOne) RemoveReactions(v ...*Reaction) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveReactionIDs(ids...)
+}
+
+// ClearModLogs clears all "mod_logs" edges to the ModLog entity.
+func (_u *UserUpdateOne) ClearModLogs() *UserUpdateOne {
+	_u.mutation.ClearModLogs()
+	return _u
+}
+
+// RemoveModLogIDs removes the "mod_logs" edge to ModLog entities by IDs.
+func (_u *UserUpdateOne) RemoveModLogIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveModLogIDs(ids...)
+	return _u
+}
+
+// RemoveModLogs removes "mod_logs" edges to ModLog entities.
+func (_u *UserUpdateOne) RemoveModLogs(v ...*ModLog) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveModLogIDs(ids...)
 }
 
 // Where appends a list predicates to the UserUpdate builder.
@@ -1288,6 +1406,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(reaction.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ModLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ModLogsTable,
+			Columns: []string{user.ModLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modlog.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedModLogsIDs(); len(nodes) > 0 && !_u.mutation.ModLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ModLogsTable,
+			Columns: []string{user.ModLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modlog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ModLogsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ModLogsTable,
+			Columns: []string{user.ModLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(modlog.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

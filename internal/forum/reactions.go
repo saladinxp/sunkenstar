@@ -53,6 +53,9 @@ func (s *Service) ToggleReaction(ctx context.Context, userID, postID int, emoji 
 		if err != nil {
 			return err
 		}
+		if p.DeletedAt != nil {
+			return ErrNotFound
+		}
 		existing, err := tx.Reaction.Query().
 			Where(reaction.PostID(postID), reaction.UserID(userID), reaction.Emoji(emoji)).
 			Only(ctx)
@@ -77,6 +80,9 @@ func (s *Service) ToggleReaction(ctx context.Context, userID, postID int, emoji 
 		t, err := tx.Thread.Get(ctx, p.ThreadID)
 		if err != nil {
 			return err
+		}
+		if t.DeletedAt != nil {
+			return ErrNotFound
 		}
 		return tx.Thread.UpdateOneID(t.ID).
 			AddReactionCount(delta).
