@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"sunkenstar/internal/theme"
@@ -34,7 +35,14 @@ type Config struct {
 	Update      string // 在线升级：manual（默认）、auto、notify、off
 	UpdateURL   string // 更新源（latest.json 的地址），留空用编译时写入的地址
 	UpdateToken string // 更新源是私有仓库时的访问令牌，只从环境变量读，免得出现在进程列表里
+
+	BackupKeep int // 每天自动备份、保留最近几份；0 表示不自动备份
+
+	Args []string // 参数后面剩下的位置参数（比如 restore 后面的备份文件）
 }
+
+// BackupDir 是备份目录：在线升级前的备份、自动和手动备份都放在这里。
+func (c *Config) BackupDir() string { return filepath.Join(c.DataDir, "backups") }
 
 // Load 解析参数和环境变量。args 不含程序名。
 // extra 用来给子命令加自己的参数（比如 upgrade --check）。
@@ -55,12 +63,14 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs.StringVar(&c.Update, "update", env("SUNKENSTAR_UPDATE", update.ModeManual), "在线升级："+strings.Join(update.Modes, "、")+" (SUNKENSTAR_UPDATE)")
 	fs.StringVar(&c.UpdateURL, "update-url", env("SUNKENSTAR_UPDATE_URL", update.DefaultFeed), "更新源地址 (SUNKENSTAR_UPDATE_URL)")
 	c.UpdateToken = os.Getenv("SUNKENSTAR_UPDATE_TOKEN")
+	keep := fs.String("backup-keep", env("SUNKENSTAR_BACKUP_KEEP", "7"), "每天凌晨 3 点自动备份，保留最近几份；0 表示不自动备份 (SUNKENSTAR_BACKUP_KEEP)")
 	for _, f := range extra {
 		f(fs)
 	}
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
+	c.Args = fs.Args()
 
 	var err error
 	if c.TrustedProxies, err = parsePrefixes(*proxies); err != nil {
@@ -85,6 +95,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	}
 	if !theme.Valid(c.Theme) {
 		return nil, fmt.Errorf("没有叫 %q 的配色（可选 %s）", c.Theme, strings.Join(theme.Names, "、"))
+	}
+	if c.BackupKeep, err = strconv.Atoi(strings.TrimSpace(*keep)); err != nil || c.BackupKeep < 0 {
+		return nil, fmt.Errorf("SUNKENSTAR_BACKUP_KEEP 要填 0 或正整数：%q", *keep)
 	}
 	c.Update = strings.ToLower(strings.TrimSpace(c.Update))
 	if !update.ValidMode(c.Update) {

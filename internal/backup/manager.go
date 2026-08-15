@@ -1,0 +1,418 @@
+package backup
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	// Prefix 是程序自己做的备份的文件名开头，自动清理只清理这种文件。
+	Prefix = "sunkenstar-backup-"
+	// AutoHour 是每天自动备份的时间（服务器本地时间几点）。
+	AutoHour = 3
+	// TokenTTL 是迁移令牌的有效期。
+	TokenTTL = 30 * time.Minute
+)
+
+var (
+	ErrBusy     = errors.New("已经有一个备份在进行")
+	ErrBadToken = errors.New("迁移令牌不对或者已经过期")
+	ErrNotFound = errors.New("没有这个备份文件")
+)
+
+// Options 配置 Manager。
+type Options struct {
+	Source Source
+	Dir    string // 备份目录，一般是 <数据目录>/backups
+	Keep   int    // 自动备份、保留最近几份；0 表示不自动备份，也不自动清理
+	Log    *slog.Logger
+	Now    func() time.Time
+}
+
+// Result 是一次备份的结果。
+type Result struct {
+	File     string
+	Size     int64
+	Rows     int64
+	Auto     bool
+	Err      string
+	Started  time.Time
+	Finished time.Time
+}
+
+// File 是备份目录里的一个文件。
+type File struct {
+	Name string
+	Size int64
+	Time time.Time
+	Kind string // backup：备份包；upgrade：在线升级前的备份
+}
+
+// Status 是后台页面要显示的状态。
+type Status struct {
+	Keep     int
+	Dir      string
+	Driver   string
+	Running  bool
+	Started  time.Time
+	Last     *Result
+	Files    []File
+	FilesErr string
+	// TokenExpires 是当前迁移令牌的过期时间；没有令牌时为零值。
+	TokenExpires time.Time
+	Exporting    bool // 新服务器正在用迁移令牌拉取数据
+}
+
+// Manager 管理备份目录：定时备份、手动备份、列表、下载、删除，以及换服务器用的迁移令牌。
+type Manager struct {
+	opt Options
+
+	mu        sync.Mutex
+	running   bool
+	started   time.Time
+	last      *Result
+	tokenHash []byte
+	tokenExp  time.Time
+	exporting bool
+}
+
+// NewManager 创建 Manager。
+func NewManager(opt Options) *Manager {
+	if opt.Log == nil {
+		opt.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	if opt.Now == nil {
+		opt.Now = time.Now
+	}
+	if abs, err := filepath.Abs(opt.Dir); err == nil {
+		opt.Dir = abs
+	}
+	return &Manager{opt: opt}
+}
+
+// Dir 是备份目录。
+func (m *Manager) Dir() string { return m.opt.Dir }
+
+// Status 返回当前状态和备份列表。
+func (m *Manager) Status() Status {
+	m.mu.Lock()
+	st := Status{
+		Keep: m.opt.Keep, Dir: m.opt.Dir, Driver: m.opt.Source.Driver,
+		Running: m.running, Started: m.started, Last: m.last, Exporting: m.exporting,
+	}
+	if m.tokenHash != nil && m.opt.Now().Before(m.tokenExp) {
+		st.TokenExpires = m.tokenExp
+	}
+	m.mu.Unlock()
+	files, err := m.Files()
+	st.Files = files
+	if err != nil {
+		st.FilesErr = err.Error()
+	}
+	return st
+}
+
+// Files 列出备份目录里的备份，从新到旧。目录不存在时返回空。
+func (m *Manager) Files() ([]File, error) {
+	entries, err := os.ReadDir(m.opt.Dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []File
+	for _, e := range entries {
+		kind := fileKind(e.Name())
+		if kind == "" || !e.Type().IsRegular() {
+			continue
+		}
+		fi, err := e.Info()
+		if err != nil {
+			continue
+		}
+		out = append(out, File{Name: e.Name(), Size: fi.Size(), Time: fi.ModTime(), Kind: kind})
+	}
+	slices.SortFunc(out, func(a, b File) int { return b.Time.Compare(a.Time) })
+	return out, nil
+}
+
+// fileKind 判断文件是不是备份；临时文件、快照和别的文件返回空串。
+func fileKind(name string) string {
+	switch {
+	case strings.HasPrefix(name, "."):
+		return ""
+	case strings.HasPrefix(name, Prefix) && strings.HasSuffix(name, Ext):
+		return "backup"
+	case strings.HasPrefix(name, "pre-upgrade-") && (strings.HasSuffix(name, ".db") || strings.HasSuffix(name, Ext)):
+		return "upgrade"
+	}
+	return ""
+}
+
+// Path 返回备份文件的完整路径。只认备份目录里列得出来的文件名，防止借下载读到别的文件。
+func (m *Manager) Path(name string) (string, error) {
+	if name == "" || name != filepath.Base(name) || strings.ContainsAny(name, `/\`) || fileKind(name) == "" {
+		return "", ErrNotFound
+	}
+	p := filepath.Join(m.opt.Dir, name)
+	fi, err := os.Lstat(p)
+	if err != nil || !fi.Mode().IsRegular() {
+		return "", ErrNotFound
+	}
+	return p, nil
+}
+
+// Delete 删除一个备份文件。
+func (m *Manager) Delete(name string) error {
+	p, err := m.Path(name)
+	if err != nil {
+		return err
+	}
+	return os.Remove(p)
+}
+
+// Start 在后台做一次备份，马上返回。已经在备份时返回 ErrBusy。
+func (m *Manager) Start() error {
+	if !m.claim() {
+		return ErrBusy
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+		defer cancel()
+		m.backup(ctx, false) //nolint:errcheck // 结果记在 last 里
+	}()
+	return nil
+}
+
+// Backup 做一次备份，等它完成。命令行用它。
+func (m *Manager) Backup(ctx context.Context) (*Result, error) {
+	if !m.claim() {
+		return nil, ErrBusy
+	}
+	return m.backup(ctx, false)
+}
+
+func (m *Manager) claim() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.running {
+		return false
+	}
+	m.running, m.started = true, m.opt.Now()
+	return true
+}
+
+func (m *Manager) backup(ctx context.Context, auto bool) (*Result, error) {
+	res := &Result{Auto: auto}
+	m.mu.Lock()
+	res.Started = m.started
+	m.mu.Unlock()
+
+	err := m.write(ctx, res)
+	res.Finished = m.opt.Now()
+	if err != nil {
+		res.Err = err.Error()
+		m.opt.Log.Error("备份失败", "auto", auto, "err", err)
+	} else {
+		m.opt.Log.Info("备份完成", "auto", auto, "file", res.File, "rows", res.Rows, "size", res.Size,
+			"took", res.Finished.Sub(res.Started).Round(time.Millisecond))
+		m.prune()
+	}
+	m.mu.Lock()
+	m.running, m.last = false, res
+	m.mu.Unlock()
+	if err != nil {
+		return res, err
+	}
+	return res, nil
+}
+
+func (m *Manager) write(ctx context.Context, res *Result) error {
+	if err := os.MkdirAll(m.opt.Dir, 0o700); err != nil {
+		return err
+	}
+	// 同一秒里做了两次就在后面加序号，文件名按时间排序也还是对的。
+	stamp := Stamp(res.Started.UTC())
+	path := filepath.Join(m.opt.Dir, Prefix+stamp+Ext)
+	for i := 2; ; i++ {
+		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		path = filepath.Join(m.opt.Dir, fmt.Sprintf("%s%s-%d%s", Prefix, stamp, i, Ext))
+	}
+	man, err := WriteFile(ctx, m.opt.Source, path)
+	if err != nil {
+		return err
+	}
+	res.File = filepath.Base(path)
+	res.Rows = man.TotalRows()
+	if fi, err := os.Stat(path); err == nil {
+		res.Size = fi.Size()
+	}
+	return nil
+}
+
+// prune 只保留最近 Keep 份备份包。在线升级前的备份由在线升级自己清理。
+func (m *Manager) prune() {
+	if m.opt.Keep <= 0 {
+		return
+	}
+	files, err := m.Files()
+	if err != nil {
+		return
+	}
+	// 按文件名里的时间排，不按修改时间：备份文件被复制、挪动过，修改时间就不准了。
+	var names []string
+	for _, f := range files {
+		if f.Kind == "backup" {
+			names = append(names, f.Name)
+		}
+	}
+	slices.SortFunc(names, func(a, b string) int { return strings.Compare(backupKey(b), backupKey(a)) })
+	for _, name := range names[min(len(names), m.opt.Keep):] {
+		if err := os.Remove(filepath.Join(m.opt.Dir, name)); err == nil {
+			m.opt.Log.Info("删除旧备份", "file", name)
+		}
+	}
+}
+
+// backupKey 是备份包按新旧排序用的键：sunkenstar-backup-20261219-030000-2.tar.zst → 20261219-030000-0002。
+func backupKey(name string) string {
+	s := strings.TrimSuffix(strings.TrimPrefix(name, Prefix), Ext)
+	stamp, seq := s, 1
+	if len(s) > 15 && s[15] == '-' {
+		stamp = s[:15]
+		fmt.Sscanf(s[16:], "%d", &seq)
+	}
+	return fmt.Sprintf("%s-%04d", stamp, seq)
+}
+
+// Run 是后台任务：每天凌晨 AutoHour 点（服务器时间）自动备份一次。Keep 为 0 时什么都不做。ctx 取消时退出。
+func (m *Manager) Run(ctx context.Context) {
+	if m.opt.Keep <= 0 {
+		return
+	}
+	t := time.NewTicker(10 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			m.maybeAuto(ctx)
+		}
+	}
+}
+
+// maybeAuto 到了时间、今天还没备份过就备份。论坛在那个钟点重启过也不会重复备份。
+func (m *Manager) maybeAuto(ctx context.Context) bool {
+	now := m.opt.Now()
+	if now.Hour() != AutoHour {
+		return false
+	}
+	files, _ := m.Files()
+	for _, f := range files {
+		if f.Kind == "backup" && now.Sub(f.Time) < 20*time.Hour {
+			return false
+		}
+	}
+	if !m.claim() {
+		return false
+	}
+	m.backup(ctx, true) //nolint:errcheck // 结果记在 last 里
+	return true
+}
+
+// NewToken 生成换服务器用的迁移令牌，TokenTTL 内有效，新服务器完整拉取一次后作废。
+// 再生成一个，旧的就作废。只保存令牌的 SHA-256。
+func (m *Manager) NewToken() (string, time.Time) {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	token := base64.RawURLEncoding.EncodeToString(b)
+	sum := sha256.Sum256([]byte(token))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.tokenHash, m.tokenExp = sum[:], m.opt.Now().Add(TokenTTL)
+	return token, m.tokenExp
+}
+
+// CancelToken 让当前的迁移令牌作废。
+func (m *Manager) CancelToken() {
+	m.mu.Lock()
+	m.tokenHash = nil
+	m.mu.Unlock()
+}
+
+// BeginExport 校验迁移令牌，开始一次迁移导出。同一时间只能有一个导出；
+// 导出结束后调用 finish(ok)，完整导出（ok 为 true）以后令牌作废，中途断了可以用同一个令牌重试。
+func (m *Manager) BeginExport(token string) (finish func(ok bool), err error) {
+	sum := sha256.Sum256([]byte(token))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.tokenHash == nil || !m.opt.Now().Before(m.tokenExp) || subtle.ConstantTimeCompare(sum[:], m.tokenHash) != 1 {
+		return nil, ErrBadToken
+	}
+	if m.exporting {
+		return nil, ErrBusy
+	}
+	m.exporting = true
+	return func(ok bool) {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.exporting = false
+		if ok && m.tokenHash != nil && subtle.ConstantTimeCompare(sum[:], m.tokenHash) == 1 {
+			m.tokenHash = nil
+		}
+	}, nil
+}
+
+// Dump 导出整个数据库写到 w；SQLite 的快照放在备份目录里。
+func (m *Manager) Dump(ctx context.Context, w io.Writer) (*Manifest, error) {
+	src := m.opt.Source
+	src.TempDir = m.opt.Dir
+	return Dump(ctx, src, w)
+}
+
+// Export 校验迁移令牌并导出，相当于 BeginExport + Dump。
+func (m *Manager) Export(ctx context.Context, token string, w io.Writer) (*Manifest, error) {
+	finish, err := m.BeginExport(token)
+	if err != nil {
+		return nil, err
+	}
+	man, err := m.Dump(ctx, w)
+	finish(err == nil)
+	if err != nil {
+		m.opt.Log.Warn("迁移导出失败", "err", err)
+		return nil, err
+	}
+	m.opt.Log.Info("迁移导出完成，令牌已作废", "rows", man.TotalRows())
+	return man, nil
+}
+
+// Size 把字节数写成人看的大小：812 B、4.2 KB、13.5 MB、1.2 GB。
+func Size(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	div, exp := int64(unit), 0
+	for m := n / unit; m >= unit && exp < 4; m /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTP"[exp])
+}

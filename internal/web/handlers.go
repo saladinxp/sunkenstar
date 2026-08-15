@@ -4,9 +4,15 @@ import (
 	"context"
 	"errors"
 	"html"
+	"mime"
 	"net/http"
+	"net/netip"
+	"net/url"
+	"os"
+	"strings"
 	"time"
 
+	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -51,6 +57,14 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/update", s.requireAdmin(s.updatePanel))
 	mux.HandleFunc("POST /admin/update/check", s.requireAdmin(s.updateCheck))
 	mux.HandleFunc("POST /admin/update/apply", s.requireAdmin(s.updateApply))
+	mux.HandleFunc("GET /admin/backup", s.requireAdmin(s.backupPanel))
+	mux.HandleFunc("POST /admin/backup", s.requireAdmin(s.backupRun))
+	mux.HandleFunc("POST /admin/backup/token", s.requireAdmin(s.backupToken))
+	mux.HandleFunc("POST /admin/backup/token/cancel", s.requireAdmin(s.backupTokenCancel))
+	mux.HandleFunc("GET /admin/backups/{name}", s.requireAdmin(s.backupDownload))
+	mux.HandleFunc("POST /admin/backups/{name}/delete", s.requireAdmin(s.backupDelete))
+	// 换服务器：新服务器用旧站后台生成的迁移令牌来拉数据，不走登录。
+	mux.HandleFunc("GET /migrate/export", s.migrateExport)
 
 	mux.HandleFunc("/", s.notFound)
 	return mux
@@ -512,6 +526,10 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, form views.BoardForm, errs map[string]string, status int) {
+	s.renderAdminWith(w, r, form, errs, status, s.backupData(r))
+}
+
+func (s *Server) renderAdminWith(w http.ResponseWriter, r *http.Request, form views.BoardForm, errs map[string]string, status int, bak views.BackupData) {
 	ctx := r.Context()
 	stats, err := s.svc.Stats(ctx)
 	if err != nil {
@@ -530,6 +548,7 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, form views.
 		Stats: stats, Boards: boards, DB: s.svc.Dialect(),
 		Form: form, Errors: errs, Palette: forum.Palette,
 		Update: s.updateData(),
+		Backup: bak,
 	}))
 }
 
@@ -605,4 +624,158 @@ func (s *Server) updateDone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/admin#update", http.StatusSeeOther)
+}
+
+// ---- 备份和迁移 ----
+
+func (s *Server) backupData(r *http.Request) views.BackupData {
+	site, ok := s.siteURL(r)
+	return views.BackupData{Status: s.bak.Status(), SiteURL: site, MigrateOK: ok}
+}
+
+// siteURL 是这个站对外的地址：设置了 SUNKENSTAR_BASE_URL 就用它，否则按当前请求推断。
+// ok 表示能用令牌迁移：令牌只走 HTTPS，本机地址除外（测试用）。
+func (s *Server) siteURL(r *http.Request) (site string, ok bool) {
+	site = s.cfg.BaseURL
+	if site == "" {
+		scheme := "http"
+		if client(r.Context()).https {
+			scheme = "https"
+		}
+		site = scheme + "://" + r.Host
+	}
+	u, err := url.Parse(site)
+	if err != nil || u.Host == "" {
+		return site, false
+	}
+	if u.Scheme == "https" {
+		return site, true
+	}
+	h := u.Hostname()
+	ip, err := netip.ParseAddr(h)
+	return site, h == "localhost" || (err == nil && ip.IsLoopback())
+}
+
+// backupPanel 返回"备份"区块。正在备份时页面每秒请求一次它。
+func (s *Server) backupPanel(w http.ResponseWriter, r *http.Request) {
+	if !isHTMX(r) {
+		http.Redirect(w, r, "/admin#backup", http.StatusSeeOther)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	d := s.backupData(r)
+	d.Live = true
+	s.render(w, r, http.StatusOK, views.BackupPanel(d))
+}
+
+func (s *Server) backupRun(w http.ResponseWriter, r *http.Request) {
+	if err := s.bak.Start(); err == nil {
+		s.log.Info("管理员开始备份", "user", currentUser(r.Context()).Username)
+	}
+	s.backupDone(w, r, s.backupData(r))
+}
+
+func (s *Server) backupDelete(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if err := s.bak.Delete(name); err != nil {
+		s.log.Warn("删除备份失败", "file", name, "err", err)
+	} else {
+		s.log.Info("管理员删除了备份", "user", currentUser(r.Context()).Username, "file", name)
+	}
+	s.backupDone(w, r, s.backupData(r))
+}
+
+// backupToken 生成迁移令牌。令牌只在这一次的响应里出现，服务器只存它的哈希。
+func (s *Server) backupToken(w http.ResponseWriter, r *http.Request) {
+	d := s.backupData(r)
+	if d.MigrateOK {
+		d.Token, d.TokenExpires = s.bak.NewToken()
+		s.log.Info("管理员生成了迁移令牌", "user", currentUser(r.Context()).Username, "expires", d.TokenExpires)
+	}
+	s.backupDone(w, r, d)
+}
+
+func (s *Server) backupTokenCancel(w http.ResponseWriter, r *http.Request) {
+	s.bak.CancelToken()
+	s.log.Info("管理员作废了迁移令牌", "user", currentUser(r.Context()).Username)
+	s.backupDone(w, r, s.backupData(r))
+}
+
+// backupDone 对 HTMX 请求返回新的区块；普通表单提交时整页显示（迁移令牌只能在这一次显示，不能跳转）。
+func (s *Server) backupDone(w http.ResponseWriter, r *http.Request, d views.BackupData) {
+	w.Header().Set("Cache-Control", "no-store")
+	if isHTMX(r) {
+		s.render(w, r, http.StatusOK, views.BackupPanel(d))
+		return
+	}
+	if d.Token == "" {
+		http.Redirect(w, r, "/admin#backup", http.StatusSeeOther)
+		return
+	}
+	s.renderAdminWith(w, r, views.BoardForm{Color: "ink"}, nil, http.StatusOK, d)
+}
+
+// backupDownload 下载备份文件。文件可能很大，去掉整个响应的写超时。
+func (s *Server) backupDownload(w http.ResponseWriter, r *http.Request) {
+	p, err := s.bak.Path(r.PathValue("name"))
+	if err != nil {
+		s.notFound(w, r)
+		return
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		s.notFound(w, r)
+		return
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": fi.Name()}))
+	w.Header().Set("Cache-Control", "no-store")
+	s.log.Info("管理员下载了备份", "user", currentUser(r.Context()).Username, "file", fi.Name())
+	http.ServeContent(w, r, fi.Name(), fi.ModTime(), f)
+}
+
+// migrateExport 把整个数据库导出给新服务器。要带上旧站后台生成的迁移令牌（Authorization: Bearer）。
+// 先回响应头再做快照，反向代理不会因为等太久没有响应而断开。
+func (s *Server) migrateExport(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || token == "" {
+		http.Error(w, "migration token required", http.StatusUnauthorized)
+		return
+	}
+	finish, err := s.bak.BeginExport(token)
+	if errors.Is(err, backup.ErrBusy) {
+		http.Error(w, "another export is running", http.StatusConflict)
+		return
+	}
+	if err != nil {
+		s.log.Warn("迁移令牌不对或已过期", "ip", client(r.Context()).ip)
+		http.Error(w, "invalid or expired migration token", http.StatusUnauthorized)
+		return
+	}
+	done := false
+	defer func() { finish(done) }()
+
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Time{})
+	w.Header().Set("Content-Type", "application/zstd")
+	w.Header().Set("Content-Disposition", `attachment; filename="sunkenstar-migrate.tar.zst"`)
+	w.WriteHeader(http.StatusOK)
+	_ = rc.Flush()
+	s.log.Info("新服务器开始拉取数据", "ip", client(r.Context()).ip)
+	m, err := s.bak.Dump(r.Context(), w)
+	if err != nil {
+		s.log.Error("迁移导出失败", "err", err)
+		// 直接断开连接，新服务器那边会报错，而不是拿到一个看起来正常结束的半截文件。
+		panic(http.ErrAbortHandler)
+	}
+	done = true
+	s.log.Info("迁移导出完成，令牌已作废", "tables", len(m.Tables), "rows", m.TotalRows())
 }

@@ -3,6 +3,9 @@
 //	sunkenstar serve        启动论坛（默认命令）
 //	sunkenstar migrate      只执行数据库迁移
 //	sunkenstar upgrade      检查并安装新版本（--check 只检查）
+//	sunkenstar backup       导出备份包（默认放到数据目录的 backups/）
+//	sunkenstar restore      从备份包或旧站恢复数据（换服务器、换数据库都用它）
+//	sunkenstar switch-db    把数据复制到另一个数据库（SQLite 和 PostgreSQL 互换）
 //	sunkenstar seed         写入演示数据（开发和截图用）
 //	sunkenstar healthcheck  检查本机的论坛是否正常（给 Docker 健康检查用）
 //	sunkenstar version      显示版本
@@ -14,15 +17,19 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
+	"sunkenstar/internal/backup"
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/forum"
@@ -59,6 +66,12 @@ func run(args []string) error {
 		return err
 	case "upgrade":
 		return upgradeCmd(args)
+	case "backup":
+		return backupCmd(args)
+	case "restore":
+		return restoreCmd(args)
+	case "switch-db":
+		return switchDBCmd(args)
 	case "migrate":
 		return migrate(args)
 	case "seed":
@@ -69,7 +82,7 @@ func run(args []string) error {
 		fmt.Printf("sunkenstar %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
 		return nil
 	case "help", "-h", "--help":
-		fmt.Println("用法：sunkenstar [serve|migrate|upgrade|seed|healthcheck|version] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
+		fmt.Println("用法：sunkenstar [serve|migrate|upgrade|backup|restore|switch-db|seed|healthcheck|version] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
 		return nil
 	}
 	return fmt.Errorf("未知命令 %q，运行 sunkenstar help 查看用法", cmd)
@@ -96,7 +109,18 @@ func open(ctx context.Context, cfg *config.Config) (*forum.Service, func(), erro
 	return forum.New(client, cfg.DBDriver), func() { client.Close() }, nil
 }
 
-// newUpdater 按配置创建在线升级器。用 SQLite 时升级前自动备份数据库。
+// backupSource 是要备份的数据库。
+func backupSource(cfg *config.Config) backup.Source {
+	return backup.Source{Driver: cfg.DBDriver, DSN: cfg.DBDSN, Version: version.Version}
+}
+
+// newBackups 管理数据目录里的备份：定时备份、后台的备份列表、换服务器用的迁移令牌。
+func newBackups(cfg *config.Config, log *slog.Logger) *backup.Manager {
+	return backup.NewManager(backup.Options{Source: backupSource(cfg), Dir: cfg.BackupDir(), Keep: cfg.BackupKeep, Log: log})
+}
+
+// newUpdater 按配置创建在线升级器。升级前自动备份数据库：
+// SQLite 用 VACUUM INTO 复制一份，恢复时直接换文件；PostgreSQL 导出成备份包。
 func newUpdater(cfg *config.Config, log *slog.Logger, onRestart func(string)) *update.Updater {
 	opt := update.Options{
 		Mode:      cfg.Update,
@@ -108,9 +132,16 @@ func newUpdater(cfg *config.Config, log *slog.Logger, onRestart func(string)) *u
 		OnRestart: onRestart,
 		Log:       log,
 	}
-	if cfg.DBDriver == "sqlite" {
+	switch cfg.DBDriver {
+	case "sqlite":
 		opt.Backup = func(ctx context.Context, dest string) error {
 			return db.BackupSQLite(ctx, cfg.DBDSN, dest)
+		}
+	case "postgres":
+		opt.BackupExt = backup.Ext
+		opt.Backup = func(ctx context.Context, dest string) error {
+			_, err := backup.WriteFile(ctx, backupSource(cfg), dest)
+			return err
 		}
 	}
 	return update.New(opt)
@@ -166,7 +197,8 @@ func serve(args []string) (err error) {
 		default:
 		}
 	})
-	srv, err := web.New(cfg, svc, log, upd)
+	bak := newBackups(cfg, log)
+	srv, err := web.New(cfg, svc, log, upd, bak)
 	if err != nil {
 		return err
 	}
@@ -185,6 +217,7 @@ func serve(args []string) (err error) {
 
 	srv.StartBackground(ctx)
 	go upd.Run(ctx)
+	go bak.Run(ctx)
 
 	httpSrv := &http.Server{
 		Handler:           srv,
@@ -268,7 +301,7 @@ func upgradeCmd(args []string) error {
 		return errors.New(blockText(ctx, st))
 	}
 	if !yes {
-		fmt.Printf("\n安装 %s？用 SQLite 时会先备份数据库。[y/N] ", m.Version)
+		fmt.Printf("\n安装 %s？会先备份数据库。[y/N] ", m.Version)
 		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
 		if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
 			fmt.Println("已取消。")
@@ -352,4 +385,299 @@ func healthcheck() error {
 		return fmt.Errorf("健康检查失败：HTTP %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// backupCmd 导出备份包。默认放到数据目录的 backups/，和自动备份一起按 SUNKENSTAR_BACKUP_KEEP 清理。
+func backupCmd(args []string) error {
+	var out string
+	cfg, err := config.Load(args, func(fs *flag.FlagSet) {
+		fs.StringVar(&out, "out", "", "写到这个文件，- 表示写到标准输出；默认放到数据目录的 backups/")
+	})
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	switch out {
+	case "":
+		res, err := newBackups(cfg, nil).Backup(ctx)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("备份完成：%s（%d 行，%s）\n", filepath.Join(cfg.BackupDir(), res.File), res.Rows, backup.Size(res.Size))
+		if cfg.BackupKeep > 0 {
+			fmt.Printf("备份目录里的备份包只保留最近 %d 份（SUNKENSTAR_BACKUP_KEEP）。\n", cfg.BackupKeep)
+		}
+	case "-":
+		// 标准输出只放备份包本身，提示都写到标准错误。
+		m, err := backup.Dump(ctx, backupSource(cfg), os.Stdout)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "备份完成：%d 张表，%d 行\n", len(m.Tables), m.TotalRows())
+	default:
+		if !strings.HasSuffix(out, backup.Ext) {
+			fmt.Fprintf(os.Stderr, "提示：备份包一般用 %s 结尾。\n", backup.Ext)
+		}
+		m, err := backup.WriteFile(ctx, backupSource(cfg), out)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("备份完成：%s（%d 张表，%d 行）\n", out, len(m.Tables), m.TotalRows())
+	}
+	return nil
+}
+
+// restoreCmd 把备份包恢复到当前配置的数据库。来源可以是备份文件、-（标准输入），
+// 或者旧站的地址加迁移令牌（换服务器时在旧站后台生成）。
+func restoreCmd(args []string) error {
+	var src, token string
+	var force, yes bool
+	if len(args) > 0 && (args[0] == "-" || !strings.HasPrefix(args[0], "-")) {
+		src, args = args[0], args[1:]
+	}
+	cfg, err := config.Load(args, func(fs *flag.FlagSet) {
+		fs.StringVar(&token, "token", os.Getenv("SUNKENSTAR_MIGRATE_TOKEN"), "从旧站拉取时用的迁移令牌 (SUNKENSTAR_MIGRATE_TOKEN)")
+		fs.BoolVar(&force, "force", false, "目标数据库里已经有用户时也恢复：现有数据会被清空")
+		fs.BoolVar(&yes, "yes", false, "和 --force 一起用：不用确认")
+	})
+	if err != nil {
+		return err
+	}
+	if src == "" && len(cfg.Args) > 0 {
+		src = cfg.Args[0]
+	}
+	if src == "" {
+		return errors.New("用法：sunkenstar restore 备份文件 [--force]\n      sunkenstar restore https://旧站地址 --token 迁移令牌")
+	}
+	if src == "-" && force && !yes {
+		return errors.New("从标准输入读备份时没法再问你确认，要覆盖现有数据请同时加上 --yes")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	r, err := openBackup(ctx, src, token)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	m, err := restoreInto(ctx, cfg.DBDriver, cfg.DBDSN, r, force, yes)
+	if errors.Is(err, errCancelled) {
+		fmt.Println(err)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Printf("恢复完成：%d 张表，%d 行，逐表核对一致。\n", len(m.Tables), m.TotalRows())
+	if isURL(src) {
+		fmt.Println("旧站的迁移令牌已经作废。确认新站一切正常以后，再把域名解析到这台服务器。")
+	}
+	fmt.Println("论坛正在运行的话，重启一次。")
+	return nil
+}
+
+// switchDBCmd 把当前数据库的数据复制到另一个数据库：先在 backups/ 里做一份备份，再恢复到新数据库。
+// 旧数据库原样保留，改好配置、重启以后就换过去了。
+func switchDBCmd(args []string) error {
+	var to string
+	var force, yes bool
+	cfg, err := config.Load(args, func(fs *flag.FlagSet) {
+		fs.StringVar(&to, "to", "", "新数据库：postgres://… 连接串，或者 SQLite 文件路径")
+		fs.BoolVar(&force, "force", false, "新数据库里已经有用户时也写入：那些数据会被清空")
+		fs.BoolVar(&yes, "yes", false, "和 --force 一起用：不用确认")
+	})
+	if err != nil {
+		return err
+	}
+	if to == "" {
+		return errors.New(`用法：sunkenstar switch-db --to "postgres://用户:密码@127.0.0.1:5432/sunkenstar?sslmode=disable"` + "\n      sunkenstar switch-db --to /var/lib/sunkenstar/sunkenstar.db")
+	}
+	toDriver, toDSN := "sqlite", to
+	if isPostgresDSN(to) {
+		toDriver = "postgres"
+	} else if toDSN, err = filepath.Abs(to); err != nil {
+		return err
+	}
+	cur := cfg.DBDSN
+	if cfg.DBDriver == "sqlite" {
+		if abs, err := filepath.Abs(db.SQLitePath(cur)); err == nil {
+			cur = abs
+		}
+	}
+	if toDriver == cfg.DBDriver && toDSN == cur {
+		return errors.New("新数据库和现在用的是同一个")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	fmt.Printf("1/2 正在备份现在的数据库（%s）……\n", dbLabel(cfg.DBDriver, cfg.DBDSN))
+	res, err := newBackups(cfg, nil).Backup(ctx)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(cfg.BackupDir(), res.File)
+	fmt.Printf("    已备份到 %s\n", path)
+	fmt.Printf("2/2 正在写入新数据库（%s）……\n", dbLabel(toDriver, toDSN))
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	m, err := restoreInto(ctx, toDriver, toDSN, f, force, yes)
+	if errors.Is(err, errCancelled) {
+		fmt.Println(err)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Printf("\n完成：%d 张表，%d 行，逐表核对一致。旧数据库原样保留。\n\n", len(m.Tables), m.TotalRows())
+	fmt.Println("现在把配置改成下面这样，然后重启论坛：")
+	fmt.Printf("  SUNKENSTAR_DB_DRIVER=%s\n  SUNKENSTAR_DB_DSN=%s\n\n", toDriver, toDSN)
+	fmt.Println("这次复制以后旧数据库里新增的内容不会出现在新数据库里，所以最好先停掉论坛再换。")
+	return nil
+}
+
+// errCancelled 表示用户在确认时选了"否"。
+var errCancelled = errors.New("已取消，数据库没有改动")
+
+// restoreInto 恢复并在终端显示进度。force 时先显示备份信息、请用户确认（yes 跳过确认）。
+func restoreInto(ctx context.Context, driver, dsn string, r io.Reader, force, yes bool) (*backup.Manifest, error) {
+	m, err := backup.Restore(ctx, driver, dsn, r, backup.RestoreOptions{
+		Force: force,
+		Check: func(m *backup.Manifest) error {
+			fmt.Printf("备份来自 %s（%s），创建于 %s，%d 张表\n", m.Version, m.Driver, m.Created.Local().Format("2006-01-02 15:04:05"), len(m.Tables))
+			fmt.Printf("恢复到：%s\n", dbLabel(driver, dsn))
+			if force && !yes {
+				fmt.Print("目标数据库里现有的数据会被清空，换成备份里的内容。继续？[y/N] ")
+				line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+				if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
+					return errCancelled
+				}
+			}
+			return nil
+		},
+		Progress: func(table string, rows int64) {
+			fmt.Printf("  %-14s %d 行\n", table, rows)
+		},
+		Verifying: func() { fmt.Println("正在逐表核对……") },
+	})
+	if errors.Is(err, backup.ErrNotEmpty) {
+		return nil, errors.New("目标数据库里已经有用户和帖子了，没有动它。确定要用备份覆盖的话，加上 --force")
+	}
+	if errors.Is(err, errCancelled) {
+		return nil, err
+	}
+	if err != nil {
+		return nil, fmt.Errorf("恢复失败，数据库没有改动：%w", err)
+	}
+	return m, nil
+}
+
+// openBackup 打开备份来源：文件、-（标准输入）或旧站地址。
+func openBackup(ctx context.Context, src, token string) (io.ReadCloser, error) {
+	switch {
+	case src == "-":
+		return io.NopCloser(os.Stdin), nil
+	case isURL(src):
+		return fetchMigration(ctx, src, token)
+	}
+	return os.Open(src)
+}
+
+func isURL(s string) bool { return strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "http://") }
+
+// fetchMigration 用迁移令牌从旧站拉取备份包。只走 HTTPS（本机地址除外），令牌不会发到别的主机。
+func fetchMigration(ctx context.Context, site, token string) (io.ReadCloser, error) {
+	if token == "" {
+		return nil, errors.New("从旧站拉取需要迁移令牌：在旧站的「管理 → 备份」里生成，用 --token 传进来")
+	}
+	u, err := url.Parse(site)
+	if err != nil || u.Host == "" {
+		return nil, fmt.Errorf("旧站地址格式不对：%q", site)
+	}
+	if u.Scheme != "https" && !isLoopback(u.Hostname()) {
+		return nil, errors.New("旧站地址要用 https://，令牌不能明文传输")
+	}
+	if !strings.HasSuffix(u.Path, "/migrate/export") {
+		u.Path = strings.TrimRight(u.Path, "/") + "/migrate/export"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("User-Agent", "sunkenstar/"+version.Version)
+	c := &http.Client{
+		Transport: &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			TLSHandshakeTimeout:   30 * time.Second,
+			ResponseHeaderTimeout: 10 * time.Minute,
+		},
+		CheckRedirect: func(r *http.Request, via []*http.Request) error {
+			if r.URL.Host != u.Host {
+				return fmt.Errorf("旧站把请求转到了别的主机 %s，为了令牌安全不跟过去；请直接填最终的地址", r.URL.Host)
+			}
+			if r.URL.Scheme != "https" && !isLoopback(r.URL.Hostname()) {
+				return errors.New("旧站把请求转到了 http://，为了令牌安全不跟过去")
+			}
+			return nil
+		},
+	}
+	fmt.Printf("正在从 %s 拉取数据……\n", u.Host)
+	resp, err := c.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	switch resp.StatusCode {
+	case http.StatusOK:
+		return resp.Body, nil
+	case http.StatusUnauthorized, http.StatusForbidden:
+		resp.Body.Close()
+		return nil, errors.New("旧站说迁移令牌不对或者已经过期（有效期 30 分钟，完整拉取一次就作废），请在旧站重新生成")
+	case http.StatusConflict:
+		resp.Body.Close()
+		return nil, errors.New("旧站正在导出给另一个请求，等它结束再试")
+	case http.StatusNotFound:
+		resp.Body.Close()
+		return nil, fmt.Errorf("%s 不像是沉星论坛（版本太旧，或者地址不对）", u.Host)
+	}
+	resp.Body.Close()
+	return nil, fmt.Errorf("旧站返回 HTTP %d", resp.StatusCode)
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func isPostgresDSN(s string) bool {
+	return strings.HasPrefix(s, "postgres://") || strings.HasPrefix(s, "postgresql://") ||
+		(strings.Contains(s, "dbname=") && strings.Contains(s, "="))
+}
+
+// dbLabel 是给人看的数据库描述，PostgreSQL 连接串里的密码换成 xxxxx。
+func dbLabel(driver, dsn string) string {
+	if driver == "sqlite" {
+		if abs, err := filepath.Abs(db.SQLitePath(dsn)); err == nil {
+			return "SQLite " + abs
+		}
+		return "SQLite " + dsn
+	}
+	if u, err := url.Parse(dsn); err == nil && u.Scheme != "" {
+		return "PostgreSQL " + u.Redacted()
+	}
+	var parts []string
+	for _, p := range strings.Fields(dsn) {
+		if k, _, ok := strings.Cut(p, "="); ok && strings.EqualFold(k, "password") {
+			p = k + "=xxxxx"
+		}
+		parts = append(parts, p)
+	}
+	return "PostgreSQL " + strings.Join(parts, " ")
 }

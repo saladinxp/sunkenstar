@@ -56,8 +56,10 @@ type Options struct {
 	Current   string // 当前版本
 	DataDir   string
 
-	// Backup 把数据库备份到 dest。为 nil 时不备份（PostgreSQL 交给面板或 pg_dump）。
+	// Backup 把数据库备份到 dest。为 nil 时不备份。
 	Backup func(ctx context.Context, dest string) error
+	// BackupExt 是备份文件的扩展名，默认 .db（SQLite 的 VACUUM INTO）。
+	BackupExt string
 	// OnRestart 在新程序换好以后调用，参数是程序文件路径。为 nil 时不重启（命令行升级）。
 	OnRestart func(exe string)
 	Log       *slog.Logger
@@ -475,7 +477,11 @@ func (u *Updater) backup(ctx context.Context) (string, error) {
 	}
 	matchOwner(dir, u.opt.DataDir)
 	from := Canon(u.opt.Current)
-	dest := filepath.Join(dir, fmt.Sprintf("pre-upgrade-%s-%s.db", from, u.opt.Now().UTC().Format("20060102-150405")))
+	ext := u.opt.BackupExt
+	if ext == "" {
+		ext = ".db"
+	}
+	dest := filepath.Join(dir, fmt.Sprintf("pre-upgrade-%s-%s%s", from, u.opt.Now().UTC().Format("20060102-150405"), ext))
 	if err := u.opt.Backup(ctx, dest); err != nil {
 		os.Remove(dest)
 		return "", fmt.Errorf("升级前备份数据库失败：%w", err)

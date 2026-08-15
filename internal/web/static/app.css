@@ -703,6 +703,20 @@ button.rx:hover { border-color: var(--accent-line); }
 .upd-phase { margin: 0; color: var(--ink-2); font: 13px var(--mono); }
 .upd-run .hint { margin: 0; }
 .upd-run .meter i { transition: width .4s; }
+.bak { margin-top: 6px; }
+.bak-files { border: 1px solid var(--line); border-radius: var(--r-sm); }
+.bak-files .table td { padding: 8px 12px; vertical-align: middle; }
+.bak-files .table th { padding: 8px 12px; }
+.bak-files tr:first-child td { border-top: 0; }
+.bak-nowrap { white-space: nowrap; font-size: 13px; }
+.bak-name { font-size: 13px; }
+.bak-name code { overflow-wrap: anywhere; }
+.bak-name .badge { margin-left: 6px; }
+.bak-act { display: flex; justify-content: flex-end; gap: 6px; white-space: nowrap; }
+.bak-act form { margin: 0; }
+.bak-sub { margin: 0; font-weight: 600; }
+.bak .upd-cmd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.upd-body .bak-hint { margin: 0; font-size: 12.5px; line-height: 1.7; }
 .upd-spin { flex: none; width: 14px; height: 14px; border: 2px solid var(--accent-line); border-top-color: var(--accent); border-radius: 50%; animation: upd-spin .8s linear infinite; }
 @keyframes upd-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .upd-spin { animation: none; } }
@@ -753,6 +767,8 @@ button.rx:hover { border-color: var(--accent-line); }
   .upd-sys div:nth-child(3) { border-left: 0; }
   .upd-sys div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .upd-body { padding: 14px; }
+  .bak-files .table th:first-child, .bak-files .table td:first-child { display: none; }
+  .bak-act { flex-direction: column; align-items: stretch; }
   :root { --head-h: 56px; }
   .wrap { padding: 0 14px; }
   .brand-name { font-size: 16px; }

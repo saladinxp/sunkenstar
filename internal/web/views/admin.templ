@@ -2,11 +2,12 @@ package views
 
 import (
 	"strconv"
+	"sunkenstar/internal/backup"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/update"
 )
 
-// AdminPage 是管理页：概况、系统与升级、版块管理。
+// AdminPage 是管理页：概况、系统与升级、备份、版块管理。
 templ AdminPage(p Page, d AdminData) {
 	@Layout(p) {
 		<div class="narrow">
@@ -27,6 +28,7 @@ templ AdminPage(p Page, d AdminData) {
 				</div>
 			</div>
 			@UpdatePanel(d.Update)
+			@BackupPanel(d.Backup)
 			<div class="section-title">
 				@label("admin.boards", "BOARDS")
 			</div>
@@ -217,7 +219,7 @@ templ updateCheck(d UpdateData) {
 				</div>
 			}
 			if d.CanApply {
-				<p class="hint">{ updApplyHint(ctx, d) }</p>
+				<p class="hint">{ i18n.T(ctx, "upd.apply_hint") }</p>
 				<form method="post" action="/admin/update/apply" hx-post="/admin/update/apply" hx-target="#update" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "upd.confirm", d.Latest.Version) } hx-disabled-elt="find button">
 					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "upd.apply", d.Latest.Version) }</button>
 				</form>
@@ -232,4 +234,130 @@ templ updateCheck(d UpdateData) {
 	if d.lastDone() && !d.justUpgraded() {
 		<p class="hint">{ i18n.T(ctx, "upd.last", d.Last.From, d.Last.To, i18n.RelTime(ctx, d.Last.Finished)) }</p>
 	}
+}
+
+// BackupPanel 是"备份"区块：自动备份的设置、立即备份、备份列表，以及换服务器用的迁移令牌。
+// 正在备份或者新服务器正在拉取数据时，每秒用 HTMX 刷新一次自己。
+templ BackupPanel(d BackupData) {
+	if d.polling() {
+		<section id="backup" class="upd bak" hx-get="/admin/backup" hx-trigger="every 1s" hx-swap="outerHTML">
+			@backupInner(d)
+		</section>
+	} else {
+		<section id="backup" class="upd bak">
+			@backupInner(d)
+		</section>
+	}
+}
+
+templ backupInner(d BackupData) {
+	<div class="section-title">
+		@label("admin.backup", "BACKUP")
+	</div>
+	<div class="card upd-card">
+		<div class="upd-body">
+			<div class="upd-row">
+				<p class="upd-status">
+					if d.Keep > 0 {
+						<span>{ i18n.T(ctx, "bak.auto", backup.AutoHour, d.Keep) }</span>
+					} else {
+						<span>{ i18n.T(ctx, "bak.auto_off") }</span>
+					}
+				</p>
+				if d.Running {
+					<p class="upd-head" role="status"><span class="upd-spin" aria-hidden="true"></span>{ i18n.T(ctx, "bak.running") }</p>
+				} else {
+					<form method="post" action="/admin/backup" hx-post="/admin/backup" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
+						<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "bak.run") }</button>
+					</form>
+				}
+			</div>
+			if d.Last != nil && !d.Running {
+				if d.Last.Err != "" {
+					<div class="upd-msg upd-bad" role="alert">
+						<b>{ i18n.T(ctx, "bak.failed") }</b>
+						<span>{ d.Last.Err }</span>
+					</div>
+				} else if d.justDone() {
+					<div class="upd-msg upd-good" role="status">
+						<b>{ i18n.T(ctx, "bak.done", d.Last.File, fmtNum(ctx, int(d.Last.Rows)), backup.Size(d.Last.Size)) }</b>
+					</div>
+				}
+			}
+			if d.FilesErr != "" {
+				<p class="form-error">{ d.FilesErr }</p>
+			}
+			if len(d.Files) == 0 {
+				<p class="upd-off">{ i18n.T(ctx, "bak.empty") }</p>
+			} else {
+				<div class="table-wrap bak-files">
+					<table class="table">
+						<thead>
+							<tr>
+								<th>{ i18n.T(ctx, "bak.time") }</th>
+								<th>{ i18n.T(ctx, "bak.file") }</th>
+								<th class="num">{ i18n.T(ctx, "bak.size") }</th>
+								<th><span class="sr-only">{ i18n.T(ctx, "bak.download") }</span></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, f := range d.Files {
+								<tr>
+									<td class="mono bak-nowrap">{ bakTime(f.Time) }</td>
+									<td class="bak-name">
+										<code>{ f.Name }</code>
+										if f.Kind == "upgrade" {
+											<span class="badge">{ i18n.T(ctx, "bak.kind_upgrade") }</span>
+										}
+									</td>
+									<td class="num mono bak-nowrap">{ backup.Size(f.Size) }</td>
+									<td class="bak-act">
+										<a class="btn btn-sm btn-ghost" href={ templ.URL(bakURL(f.Name)) } download>{ i18n.T(ctx, "bak.download") }</a>
+										<form method="post" action={ templ.URL(bakDeleteURL(f.Name)) } hx-post={ bakDeleteURL(f.Name) } hx-target="#backup" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "bak.confirm_delete", f.Name) } hx-disabled-elt="find button">
+											<button class="btn btn-sm btn-ghost" type="submit">{ i18n.T(ctx, "bak.delete") }</button>
+										</form>
+									</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+			<p class="hint bak-hint">{ i18n.T(ctx, "bak.hint", d.Dir) }</p>
+			<p class="hint bak-hint">{ i18n.T(ctx, "bak.restore_hint") }</p>
+			<pre class="upd-cmd"><code>{ d.restoreCmd() }</code></pre>
+			<div class="upd-new">
+				<p class="bak-sub">{ i18n.T(ctx, "bak.migrate") }</p>
+				<p class="hint">{ i18n.T(ctx, "bak.migrate_hint") }</p>
+				if !d.MigrateOK {
+					<p class="upd-block">{ i18n.T(ctx, "bak.migrate_https") }</p>
+				} else if d.Token != "" {
+					<p class="hint">{ i18n.T(ctx, "bak.token_shown", bakClock(d.TokenExpires)) }</p>
+					<pre class="upd-cmd"><code>{ d.migrateCmd(false) }</code></pre>
+					<p class="hint">{ i18n.T(ctx, "bak.token_docker") }</p>
+					<pre class="upd-cmd"><code>{ d.migrateCmd(true) }</code></pre>
+					@tokenCancel()
+				} else {
+					if d.Exporting {
+						<p class="upd-head" role="status"><span class="upd-spin" aria-hidden="true"></span>{ i18n.T(ctx, "bak.exporting") }</p>
+					} else if !d.TokenExpires.IsZero() {
+						<div class="upd-row">
+							<p class="upd-status">{ i18n.T(ctx, "bak.token_active", bakClock(d.TokenExpires)) }</p>
+							@tokenCancel()
+						</div>
+					}
+					<form method="post" action="/admin/backup/token" hx-post="/admin/backup/token" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
+						<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "bak.token_new") }</button>
+					</form>
+				}
+				<p class="hint">{ i18n.T(ctx, "bak.migrate_after") }</p>
+			</div>
+		</div>
+	</div>
+}
+
+templ tokenCancel() {
+	<form method="post" action="/admin/backup/token/cancel" hx-post="/admin/backup/token/cancel" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
+		<button class="btn btn-sm btn-ghost" type="submit">{ i18n.T(ctx, "bak.token_cancel") }</button>
+	</form>
 }

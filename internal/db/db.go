@@ -22,15 +22,29 @@ import (
 
 // Open 打开数据库并返回 Ent 客户端。driver 是 "sqlite" 或 "postgres"。
 func Open(driver, dsn string) (*ent.Client, error) {
-	var drv *entsql.Driver
+	sdb, err := OpenSQL(driver, dsn)
+	if err != nil {
+		return nil, err
+	}
+	d := dialect.SQLite
+	if driver == "postgres" {
+		d = dialect.Postgres
+	}
+	client := ent.NewClient(ent.Driver(entsql.OpenDB(d, sdb)))
+	client.Use(changeLogHook())
+	return client, nil
+}
+
+// OpenSQL 打开数据库连接池并确认能连上，连接参数和 Open 一样。备份和恢复直接用它读写各表。
+func OpenSQL(driver, dsn string) (*sql.DB, error) {
+	var sdb *sql.DB
 	switch driver {
 	case "sqlite":
 		path, err := sqliteDSN(dsn)
 		if err != nil {
 			return nil, err
 		}
-		sdb, err := sql.Open("sqlite", path)
-		if err != nil {
+		if sdb, err = sql.Open("sqlite", path); err != nil {
 			return nil, err
 		}
 		// SQLite 同一时间只能有一个写入者。WAL 模式下读不阻塞写；
@@ -38,30 +52,51 @@ func Open(driver, dsn string) (*ent.Client, error) {
 		sdb.SetMaxOpenConns(4)
 		sdb.SetMaxIdleConns(4)
 		sdb.SetConnMaxIdleTime(5 * time.Minute)
-		drv = entsql.OpenDB(dialect.SQLite, sdb)
 	case "postgres":
-		pdb, err := sql.Open("pgx", dsn)
-		if err != nil {
+		var err error
+		if sdb, err = sql.Open("pgx", dsn); err != nil {
 			return nil, err
 		}
-		pdb.SetMaxOpenConns(20)
-		pdb.SetMaxIdleConns(10)
-		pdb.SetConnMaxIdleTime(5 * time.Minute)
-		drv = entsql.OpenDB(dialect.Postgres, pdb)
+		sdb.SetMaxOpenConns(20)
+		sdb.SetMaxIdleConns(10)
+		sdb.SetConnMaxIdleTime(5 * time.Minute)
 	default:
 		return nil, fmt.Errorf("db: unsupported driver %q", driver)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := drv.DB().PingContext(ctx); err != nil {
-		_ = drv.Close()
+	if err := sdb.PingContext(ctx); err != nil {
+		_ = sdb.Close()
 		return nil, fmt.Errorf("db: 连接失败：%w", err)
 	}
+	return sdb, nil
+}
 
-	client := ent.NewClient(ent.Driver(drv))
-	client.Use(changeLogHook())
-	return client, nil
+// OpenSQLiteReadOnly 只读打开一个 SQLite 文件（比如 VACUUM INTO 得到的快照）。
+func OpenSQLiteReadOnly(path string) (*sql.DB, error) {
+	q := url.Values{}
+	q.Set("mode", "ro")
+	q.Add("_pragma", "query_only(1)")
+	sdb, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
+	if err != nil {
+		return nil, err
+	}
+	sdb.SetMaxOpenConns(1)
+	if err := sdb.Ping(); err != nil {
+		sdb.Close()
+		return nil, err
+	}
+	return sdb, nil
+}
+
+// SQLitePath 从连接串里取出数据库文件的路径；file: 形式的连接串去掉前缀和参数。
+func SQLitePath(dsn string) string {
+	if p, ok := strings.CutPrefix(dsn, "file:"); ok {
+		p, _, _ = strings.Cut(p, "?")
+		return p
+	}
+	return dsn
 }
 
 // Migrate 自动迁移数据结构。Ent 默认只加不删（不删列、不删索引），符合"迁移只加不删"的约定。

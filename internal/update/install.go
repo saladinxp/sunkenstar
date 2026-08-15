@@ -182,7 +182,10 @@ func copyFile(src, dst string) error {
 
 // pruneBackups 只保留最近 keep 份升级前的数据库备份。
 func pruneBackups(dir string, keep int) {
-	files, _ := filepath.Glob(filepath.Join(dir, "pre-upgrade-*.db"))
+	files, _ := filepath.Glob(filepath.Join(dir, "pre-upgrade-*"))
+	files = slices.DeleteFunc(files, func(f string) bool {
+		return !strings.HasSuffix(f, ".db") && !strings.HasSuffix(f, ".tar.zst")
+	})
 	if len(files) <= keep {
 		return
 	}
@@ -196,8 +199,9 @@ func pruneBackups(dir string, keep int) {
 }
 
 // backupStamp 取备份文件名最后的时间部分：pre-upgrade-v0.1.0-20261219-083000.db → 20261219-083000。
+// 用 PostgreSQL 时备份是 .tar.zst 备份包。
 func backupStamp(name string) string {
-	base := strings.TrimSuffix(filepath.Base(name), ".db")
+	base := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(name), ".db"), ".tar.zst")
 	if i := strings.LastIndexByte(base, '-'); i > 0 {
 		if j := strings.LastIndexByte(base[:i], '-'); j >= 0 {
 			return base[j+1:]

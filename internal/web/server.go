@@ -17,6 +17,7 @@ import (
 	"github.com/a-h/templ"
 	"golang.org/x/time/rate"
 
+	"sunkenstar/internal/backup"
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
@@ -34,6 +35,7 @@ type Server struct {
 	cfg     *config.Config
 	svc     *forum.Service
 	upd     *update.Updater
+	bak     *backup.Manager
 	log     *slog.Logger
 	assets  *assets
 	handler http.Handler
@@ -47,8 +49,8 @@ type Server struct {
 	statsAt time.Time
 }
 
-// New 创建 Server。upd 为 nil 时不提供在线升级。
-func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.Updater) (*Server, error) {
+// New 创建 Server。upd 为 nil 时不提供在线升级；bak 为 nil 时不自动备份，后台仍然可以手动备份。
+func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.Updater, bak *backup.Manager) (*Server, error) {
 	a, err := loadAssets()
 	if err != nil {
 		return nil, err
@@ -57,11 +59,19 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	if upd == nil {
 		upd = update.New(update.Options{Mode: update.ModeOff, DataDir: cfg.DataDir})
 	}
+	if bak == nil {
+		bak = backup.NewManager(backup.Options{
+			Source: backup.Source{Driver: cfg.DBDriver, DSN: cfg.DBDSN, Version: version.Version},
+			Dir:    cfg.BackupDir(),
+			Log:    log,
+		})
+	}
 
 	s := &Server{
 		cfg:        cfg,
 		svc:        svc,
 		upd:        upd,
+		bak:        bak,
 		log:        log,
 		assets:     a,
 		postLimit:  newLimiter(rate.Every(3*time.Second), 6),

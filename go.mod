@@ -13,6 +13,7 @@ require (
 	entgo.io/ent v0.14.6
 	github.com/a-h/templ v0.3.1118
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/klauspost/compress v1.21.0
 	github.com/yuin/goldmark v1.8.8
 	golang.org/x/crypto v0.62.0
 	golang.org/x/mod v0.43.0

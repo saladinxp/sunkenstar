@@ -281,7 +281,7 @@ func TestUpgradeConfirmAndRollback(t *testing.T) {
 	if err != nil || rec == nil || rec.Status != StatusPending || rec.From != "v0.1.0" || rec.To != "v0.2.0" {
 		t.Fatalf("升级记录不对：%+v %v", rec, err)
 	}
-	if rec.Backup == "" || readFile(t, rec.Backup) != "db" {
+	if rec.Backup == "" || readFile(t, rec.Backup) != "db" || !strings.HasSuffix(rec.Backup, ".db") {
 		t.Fatalf("没有备份数据库：%q", rec.Backup)
 	}
 
@@ -315,7 +315,8 @@ func TestUpgradeConfirmAndRollback(t *testing.T) {
 func TestUpgradeConfirm(t *testing.T) {
 	f := newFixture(t)
 	f.publish("v0.2.0", "new-binary v0.2.0", nil)
-	u := f.updater(func(o *Options) { o.OnRestart = nil })
+	// 用 PostgreSQL 时升级前的备份是备份包，扩展名跟着变。
+	u := f.updater(func(o *Options) { o.OnRestart = nil; o.BackupExt = ".tar.zst" })
 	if err := u.Check(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -324,6 +325,9 @@ func TestUpgradeConfirm(t *testing.T) {
 	}
 	if p := u.Status().Progress.Phase; p != PhaseInstalled {
 		t.Fatalf("命令行升级后应该是 installed，得到 %q", p)
+	}
+	if rec, _ := LoadRecord(f.dataDir); !strings.HasSuffix(rec.Backup, ".tar.zst") || !strings.Contains(rec.Backup, "pre-upgrade-v0.1.0-") {
+		t.Fatalf("备份文件名不对：%q", rec.Backup)
 	}
 	b, _ := Begin(f.dataDir, "v0.2.0")
 	if !b.Pending() || b.From() != "v0.1.0" || b.To() != "v0.2.0" {
@@ -645,7 +649,7 @@ func TestPruneBackups(t *testing.T) {
 		"pre-upgrade-v0.10.0-20261203-010000.db",
 		"pre-upgrade-v0.2.0-20261202-010000.db",
 		"pre-upgrade-v0.3.0-20261204-010000.db",
-		"pre-upgrade-v0.4.0-20261205-010000.db",
+		"pre-upgrade-v0.4.0-20261205-010000.tar.zst", // 用 PostgreSQL 时是备份包
 		"manual.db",
 	}
 	for _, n := range names {
@@ -654,12 +658,12 @@ func TestPruneBackups(t *testing.T) {
 		}
 	}
 	pruneBackups(dir, 3)
-	left, _ := filepath.Glob(filepath.Join(dir, "*.db"))
+	left, _ := filepath.Glob(filepath.Join(dir, "*"))
 	got := map[string]bool{}
 	for _, l := range left {
 		got[filepath.Base(l)] = true
 	}
-	for _, n := range []string{"pre-upgrade-v0.10.0-20261203-010000.db", "pre-upgrade-v0.3.0-20261204-010000.db", "pre-upgrade-v0.4.0-20261205-010000.db", "manual.db"} {
+	for _, n := range []string{"pre-upgrade-v0.10.0-20261203-010000.db", "pre-upgrade-v0.3.0-20261204-010000.db", "pre-upgrade-v0.4.0-20261205-010000.tar.zst", "manual.db"} {
 		if !got[n] {
 			t.Errorf("%s 不该被删", n)
 		}

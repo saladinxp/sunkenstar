@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
@@ -149,7 +151,57 @@ type AdminData struct {
 	Errors  map[string]string
 	Palette []string
 	Update  UpdateData
+	Backup  BackupData
 }
+
+// BackupData 是管理页"备份"区块的数据。
+type BackupData struct {
+	backup.Status
+	Token     string // 刚生成的迁移令牌，只在生成的那一次显示
+	SiteURL   string // 这个站对外的地址，拼进迁移命令里
+	MigrateOK bool   // 能不能用令牌迁移：要 HTTPS（本机地址除外）
+	Live      bool   // 是轮询拿到的区块
+}
+
+// polling：正在备份，或者新服务器正在拉取数据，区块每秒刷新一次。
+func (d BackupData) polling() bool { return d.Running || d.Exporting }
+
+// justDone：刚备份完（15 分钟内），而且那个文件还在，显示一条结果。
+func (d BackupData) justDone() bool {
+	if d.Last == nil || d.Last.Err != "" || time.Since(d.Last.Finished) >= 15*time.Minute {
+		return false
+	}
+	return slices.ContainsFunc(d.Files, func(f backup.File) bool { return f.Name == d.Last.File })
+}
+
+// restoreCmd 是恢复用的命令，用最新的备份包当例子。
+func (d BackupData) restoreCmd() string {
+	file := "sunkenstar-backup-….tar.zst"
+	for _, f := range d.Files {
+		if f.Kind == "backup" {
+			file = f.Name
+			break
+		}
+	}
+	return "sunkenstar restore " + filepath.Join(d.Dir, file) + " --force"
+}
+
+// migrateCmd 是新服务器上要运行的命令。
+func (d BackupData) migrateCmd(docker bool) string {
+	cmd := "sunkenstar restore " + d.SiteURL + " --token " + d.Token
+	if docker {
+		return "docker compose run --rm " + cmd
+	}
+	return cmd
+}
+
+func bakTime(t time.Time) string { return t.Local().Format("2006-01-02 15:04") }
+
+func bakClock(t time.Time) string { return t.Local().Format("15:04") }
+
+func bakURL(name string) string { return "/admin/backups/" + url.PathEscape(name) }
+
+func bakDeleteURL(name string) string { return bakURL(name) + "/delete" }
 
 // UpdateData 是管理页"系统与升级"区块的数据。
 type UpdateData struct {
@@ -210,13 +262,6 @@ func updBlock(ctx context.Context, d UpdateData) string {
 		return i18n.T(ctx, d.Block, d.BlockArg)
 	}
 	return i18n.T(ctx, d.Block)
-}
-
-func updApplyHint(ctx context.Context, d UpdateData) string {
-	if d.DB == "sqlite" {
-		return i18n.T(ctx, "upd.apply_hint_sqlite")
-	}
-	return i18n.T(ctx, "upd.apply_hint_pg")
 }
 
 // buildDate 把编译时间（GoReleaser 写的是 RFC 3339）显示成日期。

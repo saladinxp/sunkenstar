@@ -25,6 +25,7 @@ type env struct {
 	t   *testing.T
 	srv *httptest.Server
 	svc *forum.Service
+	cfg *config.Config
 }
 
 func newEnv(t *testing.T) *env { return newEnvWith(t, nil) }
@@ -54,13 +55,13 @@ func newEnvWith(t *testing.T, mkUpd func(*config.Config) *update.Updater) *env {
 	if mkUpd != nil {
 		upd = mkUpd(cfg)
 	}
-	s, err := web.New(cfg, svc, slog.New(slog.NewTextHandler(io.Discard, nil)), upd)
+	s, err := web.New(cfg, svc, slog.New(slog.NewTextHandler(io.Discard, nil)), upd, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(s)
 	t.Cleanup(srv.Close)
-	return &env{t: t, srv: srv, svc: svc}
+	return &env{t: t, srv: srv, svc: svc, cfg: cfg}
 }
 
 // client 是一个带 Cookie 的浏览器。follow 为 false 时不自动跟随跳转。
