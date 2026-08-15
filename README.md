@@ -17,10 +17,11 @@
   - 风格：**缪斯**（博客 HUD：扫描线、状态栏、跑马灯、大日期）、**纳米**（探针：数字卡片和主题卡片阵列）、**简约**（左边版块、右边列表）
   - 配色：玫瑰金、冰蓝、素白、星云、青碧
   - 每套配色都有白天和黑夜两个版本，也可以跟随系统
-- **后台在线升级**：有新版本时后台提示，点一下就升级。更新包有签名，升级前自动备份 SQLite，原地重启只中断一两秒，新版本起不来会自动换回旧版本。
+- **后台在线升级**：有新版本时后台提示，点一下就升级。更新包有签名，升级前自动备份数据库，原地重启只中断一两秒，新版本起不来会自动换回旧版本。
+- **备份和迁移**：每天自动备份，后台可以立即备份和下载。备份包和数据库无关，PostgreSQL 导出的能恢复到 SQLite，反过来也行，恢复后逐表核对。换数据库一条命令；换服务器时在旧站后台生成迁移令牌，新服务器一条命令把数据拉过去。
 - **中英文界面**，按浏览器语言自动选择，页脚可以切换。
 - **安全默认值**：argon2id 密码哈希、严格的 CSP（没有内联脚本和样式）、跨站请求防护、按 IP 限流、只信任配置里的反向代理。
-- **为迁移做好准备**：每次数据变更都记录在变更日志表里，为以后的备份包、换数据库和不停机同步转移打基础（见[技术方案](docs/design.md)）。
+- **为同步转移做好准备**：每次数据变更都记录在变更日志表里，为以后不停机的同步转移打基础（见[技术方案](docs/design.md)）。
 
 ## 快速试用
 
@@ -106,6 +107,7 @@ sudo sh deploy/install.sh ./sunkenstar
 | `SUNKENSTAR_UPDATE` | `manual` | 在线升级：`manual`、`auto`、`notify`、`off`（Docker 镜像里默认 `notify`） |
 | `SUNKENSTAR_UPDATE_URL` | 发版时写入 | 更新源（`latest.json` 的地址），一般不用改 |
 | `SUNKENSTAR_UPDATE_TOKEN` | | 更新源在私有仓库里时的访问令牌 |
+| `SUNKENSTAR_BACKUP_KEEP` | `7` | 自动备份保留几份，`0` 表示不自动备份 |
 
 ## 升级
 
@@ -117,7 +119,7 @@ sudo sh deploy/install.sh ./sunkenstar
 
 1. 下载对应架构的安装包，核对签名和校验值。更新清单用 ed25519 签名，公钥编译在程序里。
 2. 先运行一次新程序，确认它能在这台机器上跑。
-3. 用 SQLite 时把数据库备份到数据目录的 `backups/`，保留最近 3 份。用 PostgreSQL 的话请先在面板里备份。
+3. 备份数据库到数据目录的 `backups/`，保留最近 3 份：SQLite 直接复制一份 `.db`，PostgreSQL 导出一份备份包（`.tar.zst`）。
 4. 替换程序文件，原地重启。进程号不变，systemd 和面板都察觉不到，网站中断一两秒。
 5. 新版本启动时自动迁移数据库。如果启动失败（迁移出错、崩溃），会自动换回旧版本，后台会显示原因。
 
@@ -167,16 +169,99 @@ sudo mv /opt/sunkenstar/sunkenstar.old /opt/sunkenstar/sunkenstar
 sudo systemctl start sunkenstar
 ```
 
-数据库迁移只加不删，旧版本一般能直接用升级后的数据库；不行的话，再用 `backups/` 里的备份替换 `sunkenstar.db`。
+数据库迁移只加不删，旧版本一般能直接用升级后的数据库。不行的话，用升级前的备份恢复：SQLite 用 `backups/pre-upgrade-….db` 替换 `sunkenstar.db`；PostgreSQL 换回旧程序以后运行 `sunkenstar restore backups/pre-upgrade-….tar.zst --force`（命令的运行方式见下面的[备份](#备份)）。
 
 ## 备份
 
-- **PostgreSQL**：用面板的定时数据库备份，或 `pg_dump`。
-- **SQLite**：备份数据目录（`data/`、Docker 的 `/data` 卷或 `/var/lib/sunkenstar`）。
+### 自动备份和后台
 
-和数据库无关的备份包、换数据库和换服务器向导都在路线图里，见[技术方案](docs/design.md)。
+论坛每天凌晨 3 点（服务器时间）自动做一份备份包，放在数据目录的 `backups/` 里（systemd 部署是 `/var/lib/sunkenstar/backups`，Docker 是 `/data/backups`），保留最近 7 份。份数用 `SUNKENSTAR_BACKUP_KEEP` 调整，设成 `0` 就不自动备份。
 
-**每隔一段时间实际恢复一次，确认备份能用。**
+管理页面的"备份"区块里可以立即备份、下载和删除备份。
+
+- 备份包是一个 `.tar.zst` 文件，里面是每张表的数据和校验值，和数据库无关：PostgreSQL 导出的能恢复到 SQLite，反过来也行。
+- 备份包里有用户的邮箱和密码哈希，下载以后请妥善保管。
+- `backups/` 和数据库在同一台服务器上，硬盘坏了会一起丢。重要的站请定期下载一份，或者用面板把这个目录同步到别处。
+
+### 命令行备份
+
+命令要用和论坛一样的配置运行。systemd 部署：
+
+```bash
+sudo systemd-run --pipe --wait -p User=sunkenstar -p EnvironmentFile=/etc/sunkenstar/sunkenstar.env /opt/sunkenstar/sunkenstar backup
+```
+
+Docker（论坛不用停）：
+
+```bash
+docker compose run --rm sunkenstar backup
+```
+
+`backup` 默认放到 `backups/`，和自动备份一起清理；`--out 文件` 写到指定位置，`--out -` 写到标准输出。
+
+### 恢复
+
+先停掉论坛，再从备份包恢复，然后启动论坛：
+
+```bash
+sunkenstar restore /var/lib/sunkenstar/backups/sunkenstar-backup-20261219-030000.tar.zst --force
+```
+
+systemd 部署照上面的方式运行，把命令最后的 `backup` 换成 `restore 文件 --force`。Docker：
+
+```bash
+docker compose stop sunkenstar
+```
+
+```bash
+docker compose run --rm sunkenstar restore /data/backups/sunkenstar-backup-20261219-030000.tar.zst --force
+```
+
+```bash
+docker compose start sunkenstar
+```
+
+- 数据库里已经有用户时必须加 `--force`。恢复前会显示备份的版本、时间和要恢复到哪个数据库，确认以后才清空现有数据；`--yes` 跳过确认。
+- 整个恢复在一个事务里，写完逐表核对，中途出错数据库保持原样。
+- 新版本能恢复旧版本的备份，新加的字段用默认值；旧版本恢复不了新版本的备份，会提示先升级。
+- 备份包不在服务器上时，可以从标准输入读：`sunkenstar restore - --force --yes < 备份文件`（Docker 用 `docker compose run --rm -T sunkenstar restore - --force --yes < 备份文件`）。
+
+**每隔一段时间实际恢复一次，确认备份能用。** 恢复到一个临时的 SQLite 文件最简单，不会碰到正在用的数据库：
+
+```bash
+sunkenstar restore 备份文件 --db-driver sqlite --db-dsn /tmp/restore-test.db
+```
+
+## 换数据库
+
+SQLite 和 PostgreSQL 可以互换。先停掉论坛，然后运行：
+
+```bash
+sunkenstar switch-db --to "postgres://sunkenstar:密码@127.0.0.1:5432/sunkenstar?sslmode=disable"
+```
+
+换回 SQLite 时 `--to` 写数据库文件的路径，例如 `--to /var/lib/sunkenstar/sunkenstar.db`。
+
+`switch-db` 先在 `backups/` 里备份现在的数据库，再写入新数据库并逐表核对，旧数据库原样保留。完成后按提示把 `SUNKENSTAR_DB_DRIVER` 和 `SUNKENSTAR_DB_DSN` 改成新数据库，重启论坛就换过去了。新数据库里已经有数据时会拒绝写入，确定要覆盖再加 `--force`。
+
+## 换服务器
+
+1. 在新服务器上装好沉星（任意一种安装方式），**不用注册账号**。
+2. 在旧站管理页面的"备份 → 迁移到新服务器"里生成迁移令牌。
+3. 在新服务器上运行页面显示的命令，例如：
+
+   ```bash
+   sunkenstar restore https://旧站域名 --token 迁移令牌
+   ```
+
+   Docker 部署在 `docker-compose.yml` 所在的目录运行 `docker compose run --rm sunkenstar restore https://旧站域名 --token 迁移令牌`。
+
+4. 重启新站，确认一切正常以后，把域名解析到新服务器。
+
+- 数据通过 HTTPS 直接从旧站拉到新站，写完逐表核对。旧站必须能用 HTTPS 访问，令牌不会明文传输。
+- 令牌 30 分钟内有效，完整拉取一次就作废；中途断了可以用同一个令牌重试。
+- 拉取的是那一刻的数据，之后旧站上的新内容不会带过去，所以挑人少的时候做。
+- 旧站不能用 HTTPS 的话，在旧站后台下载一份备份包，`scp` 到新服务器上用 `restore` 恢复，效果一样。
 
 ## 开发
 
@@ -209,7 +294,7 @@ SUNKENSTAR_TEST_PG_DSN='postgres://user:pass@127.0.0.1:5432/sunkenstar_test?sslm
 目录结构：
 
 ```
-cmd/sunkenstar/      入口程序：serve、migrate、upgrade、seed、healthcheck、version
+cmd/sunkenstar/      入口程序：serve、migrate、upgrade、backup、restore、switch-db、seed、healthcheck、version
 internal/config/     配置（环境变量和命令行参数）
 internal/db/         数据库连接、迁移、变更日志
 internal/ent/        数据模型（schema/ 是源文件，其余是生成的代码）
@@ -217,6 +302,7 @@ internal/forum/      论坛业务：用户、版块、主题、楼层、表情�
 internal/web/        路由、中间件、静态文件；views/ 是 templ 模板
 internal/theme/      风格和配色的列表
 internal/update/     在线升级：检查、验签、下载、备份、替换、回滚
+internal/backup/     备份包：导出、恢复、核对，定时备份和迁移令牌
 tools/release/       发版工具：生成签名密钥、生成并签名更新清单
 deploy/              systemd、安装脚本、Nginx 和 Caddy 示例
 docs/design.md       技术方案
