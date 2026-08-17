@@ -40,9 +40,10 @@ type Server struct {
 	assets  *assets
 	handler http.Handler
 
-	postLimit  *limiter // 发帖、回帖
-	reactLimit *limiter // 表情回应
-	authLimit  *limiter // 登录、注册
+	postLimit   *limiter // 发帖、回帖
+	reactLimit  *limiter // 表情回应
+	authLimit   *limiter // 登录、注册
+	reportLimit *limiter // 举报
 
 	statsMu sync.Mutex
 	stats   *forum.Stats
@@ -68,15 +69,16 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	}
 
 	s := &Server{
-		cfg:        cfg,
-		svc:        svc,
-		upd:        upd,
-		bak:        bak,
-		log:        log,
-		assets:     a,
-		postLimit:  newLimiter(rate.Every(3*time.Second), 6),
-		reactLimit: newLimiter(rate.Every(300*time.Millisecond), 20),
-		authLimit:  newLimiter(rate.Every(10*time.Second), 6),
+		cfg:         cfg,
+		svc:         svc,
+		upd:         upd,
+		bak:         bak,
+		log:         log,
+		assets:      a,
+		postLimit:   newLimiter(rate.Every(3*time.Second), 6),
+		reactLimit:  newLimiter(rate.Every(300*time.Millisecond), 20),
+		authLimit:   newLimiter(rate.Every(10*time.Second), 6),
+		reportLimit: newLimiter(rate.Every(20*time.Second), 5),
 	}
 
 	// 跨站请求防护（Go 1.25+）：检查 Sec-Fetch-Site 和 Origin，不需要在表单里放令牌。
@@ -179,6 +181,14 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 		Mode:     modeOf(r),
 	}
 	p.UpdateReady = p.IsAdmin() && s.upd.Available()
+	p.Ban = s.svc.Restriction(p.User)
+	if p.CanMod() {
+		n, err := s.svc.OpenReportCount(r.Context())
+		if err != nil {
+			s.log.Warn("统计待处理举报失败", "err", err)
+		}
+		p.OpenReports = n
+	}
 	return p
 }
 
@@ -269,6 +279,8 @@ func (s *Server) handleErr(w http.ResponseWriter, r *http.Request, err error) {
 		s.notFound(w, r)
 	case errors.Is(err, forum.ErrForbidden):
 		s.errorPage(w, r, http.StatusForbidden)
+	case errors.Is(err, forum.ErrMuted):
+		s.errorMsg(w, r, http.StatusForbidden, "err.muted")
 	default:
 		s.serverError(w, r, err)
 	}

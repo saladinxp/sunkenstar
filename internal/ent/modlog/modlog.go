@@ -97,6 +97,11 @@ const (
 	ActionPostRestore   Action = "post_restore"
 	ActionPostEdit      Action = "post_edit"
 	ActionUserRole      Action = "user_role"
+	ActionUserMute      Action = "user_mute"
+	ActionUserBan       Action = "user_ban"
+	ActionUserUnban     Action = "user_unban"
+	ActionUserPurge     Action = "user_purge"
+	ActionReportDismiss Action = "report_dismiss"
 )
 
 func (a Action) String() string {
@@ -106,7 +111,7 @@ func (a Action) String() string {
 // ActionValidator is a validator for the "action" field enum values. It is called by the builders before save.
 func ActionValidator(a Action) error {
 	switch a {
-	case ActionThreadPin, ActionThreadUnpin, ActionThreadLock, ActionThreadUnlock, ActionThreadMove, ActionThreadDelete, ActionThreadRestore, ActionThreadEdit, ActionPostDelete, ActionPostRestore, ActionPostEdit, ActionUserRole:
+	case ActionThreadPin, ActionThreadUnpin, ActionThreadLock, ActionThreadUnlock, ActionThreadMove, ActionThreadDelete, ActionThreadRestore, ActionThreadEdit, ActionPostDelete, ActionPostRestore, ActionPostEdit, ActionUserRole, ActionUserMute, ActionUserBan, ActionUserUnban, ActionUserPurge, ActionReportDismiss:
 		return nil
 	default:
 		return fmt.Errorf("modlog: invalid enum value for action field: %q", a)

@@ -85,7 +85,7 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		for who, emojis := range t.reactions {
 			for _, e := range emojis {
 				svc.Now = at(span / 2)
-				if _, err := svc.ToggleReaction(ctx, accounts[who].ID, posts[0].ID, e); err != nil {
+				if _, err := svc.ToggleReaction(ctx, accounts[who], posts[0].ID, e); err != nil {
 					return err
 				}
 			}
@@ -94,7 +94,7 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		for i, p := range posts[1:] {
 			if i%3 == 0 {
 				who := users[(i+1)%len(users)]
-				if _, err := svc.ToggleReaction(ctx, accounts[who].ID, p.ID, forum.ReactionKinds[i%len(forum.ReactionKinds)].Emoji); err != nil {
+				if _, err := svc.ToggleReaction(ctx, accounts[who], p.ID, forum.ReactionKinds[i%len(forum.ReactionKinds)].Emoji); err != nil {
 					return err
 				}
 			}

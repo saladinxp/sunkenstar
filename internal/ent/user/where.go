@@ -90,6 +90,26 @@ func Bio(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldBio, v))
 }
 
+// BanUntil applies equality check predicate on the "ban_until" field. It's identical to BanUntilEQ.
+func BanUntil(v time.Time) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBanUntil, v))
+}
+
+// BanAt applies equality check predicate on the "ban_at" field. It's identical to BanAtEQ.
+func BanAt(v time.Time) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBanAt, v))
+}
+
+// BanBy applies equality check predicate on the "ban_by" field. It's identical to BanByEQ.
+func BanBy(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBanBy, v))
+}
+
+// BanReason applies equality check predicate on the "ban_reason" field. It's identical to BanReasonEQ.
+func BanReason(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBanReason, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCreatedAt, v))
@@ -515,6 +535,251 @@ func BioContainsFold(v string) predicate.User {
 	return predicate.User(sql.FieldContainsFold(FieldBio, v))
 }
 
+// BanKindEQ applies the EQ predicate on the "ban_kind" field.
+func BanKindEQ(v BanKind) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBanKind, v))
+}
+
+// BanKindNEQ applies the NEQ predicate on the "ban_kind" field.
+func BanKindNEQ(v BanKind) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldBanKind, v))
+}
+
+// BanKindIn applies the In predicate on the "ban_kind" field.
+func BanKindIn(vs ...BanKind) predicate.User {
+	return predicate.User(sql.FieldIn(FieldBanKind, vs...))
+}
+
+// BanKindNotIn applies the NotIn predicate on the "ban_kind" field.
+func BanKindNotIn(vs ...BanKind) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldBanKind, vs...))
+}
+
+// BanKindIsNil applies the IsNil predicate on the "ban_kind" field.
+func BanKindIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldBanKind))
+}
+
+// BanKindNotNil applies the NotNil predicate on the "ban_kind" field.
+func BanKindNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldBanKind))
+}
+
+// BanUntilEQ applies the EQ predicate on the "ban_until" field.
+func BanUntilEQ(v time.Time) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBanUntil, v))
+}
+
+// BanUntilNEQ applies the NEQ predicate on the "ban_until" field.
+func BanUntilNEQ(v time.Time) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldBanUntil, v))
+}
+
+// BanUntilIn applies the In predicate on the "ban_until" field.
+func BanUntilIn(vs ...time.Time) predicate.User {
+	return predicate.User(sql.FieldIn(FieldBanUntil, vs...))
+}
+
+// BanUntilNotIn applies the NotIn predicate on the "ban_until" field.
+func BanUntilNotIn(vs ...time.Time) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldBanUntil, vs...))
+}
+
+// BanUntilGT applies the GT predicate on the "ban_until" field.
+func BanUntilGT(v time.Time) predicate.User {
+	return predicate.User(sql.FieldGT(FieldBanUntil, v))
+}
+
+// BanUntilGTE applies the GTE predicate on the "ban_until" field.
+func BanUntilGTE(v time.Time) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldBanUntil, v))
+}
+
+// BanUntilLT applies the LT predicate on the "ban_until" field.
+func BanUntilLT(v time.Time) predicate.User {
+	return predicate.User(sql.FieldLT(FieldBanUntil, v))
+}
+
+// BanUntilLTE applies the LTE predicate on the "ban_until" field.
+func BanUntilLTE(v time.Time) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldBanUntil, v))
+}
+
+// BanUntilIsNil applies the IsNil predicate on the "ban_until" field.
+func BanUntilIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldBanUntil))
+}
+
+// BanUntilNotNil applies the NotNil predicate on the "ban_until" field.
+func BanUntilNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldBanUntil))
+}
+
+// BanAtEQ applies the EQ predicate on the "ban_at" field.
+func BanAtEQ(v time.Time) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBanAt, v))
+}
+
+// BanAtNEQ applies the NEQ predicate on the "ban_at" field.
+func BanAtNEQ(v time.Time) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldBanAt, v))
+}
+
+// BanAtIn applies the In predicate on the "ban_at" field.
+func BanAtIn(vs ...time.Time) predicate.User {
+	return predicate.User(sql.FieldIn(FieldBanAt, vs...))
+}
+
+// BanAtNotIn applies the NotIn predicate on the "ban_at" field.
+func BanAtNotIn(vs ...time.Time) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldBanAt, vs...))
+}
+
+// BanAtGT applies the GT predicate on the "ban_at" field.
+func BanAtGT(v time.Time) predicate.User {
+	return predicate.User(sql.FieldGT(FieldBanAt, v))
+}
+
+// BanAtGTE applies the GTE predicate on the "ban_at" field.
+func BanAtGTE(v time.Time) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldBanAt, v))
+}
+
+// BanAtLT applies the LT predicate on the "ban_at" field.
+func BanAtLT(v time.Time) predicate.User {
+	return predicate.User(sql.FieldLT(FieldBanAt, v))
+}
+
+// BanAtLTE applies the LTE predicate on the "ban_at" field.
+func BanAtLTE(v time.Time) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldBanAt, v))
+}
+
+// BanAtIsNil applies the IsNil predicate on the "ban_at" field.
+func BanAtIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldBanAt))
+}
+
+// BanAtNotNil applies the NotNil predicate on the "ban_at" field.
+func BanAtNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldBanAt))
+}
+
+// BanByEQ applies the EQ predicate on the "ban_by" field.
+func BanByEQ(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBanBy, v))
+}
+
+// BanByNEQ applies the NEQ predicate on the "ban_by" field.
+func BanByNEQ(v int) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldBanBy, v))
+}
+
+// BanByIn applies the In predicate on the "ban_by" field.
+func BanByIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldIn(FieldBanBy, vs...))
+}
+
+// BanByNotIn applies the NotIn predicate on the "ban_by" field.
+func BanByNotIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldBanBy, vs...))
+}
+
+// BanByGT applies the GT predicate on the "ban_by" field.
+func BanByGT(v int) predicate.User {
+	return predicate.User(sql.FieldGT(FieldBanBy, v))
+}
+
+// BanByGTE applies the GTE predicate on the "ban_by" field.
+func BanByGTE(v int) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldBanBy, v))
+}
+
+// BanByLT applies the LT predicate on the "ban_by" field.
+func BanByLT(v int) predicate.User {
+	return predicate.User(sql.FieldLT(FieldBanBy, v))
+}
+
+// BanByLTE applies the LTE predicate on the "ban_by" field.
+func BanByLTE(v int) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldBanBy, v))
+}
+
+// BanByIsNil applies the IsNil predicate on the "ban_by" field.
+func BanByIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldBanBy))
+}
+
+// BanByNotNil applies the NotNil predicate on the "ban_by" field.
+func BanByNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldBanBy))
+}
+
+// BanReasonEQ applies the EQ predicate on the "ban_reason" field.
+func BanReasonEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBanReason, v))
+}
+
+// BanReasonNEQ applies the NEQ predicate on the "ban_reason" field.
+func BanReasonNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldBanReason, v))
+}
+
+// BanReasonIn applies the In predicate on the "ban_reason" field.
+func BanReasonIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldBanReason, vs...))
+}
+
+// BanReasonNotIn applies the NotIn predicate on the "ban_reason" field.
+func BanReasonNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldBanReason, vs...))
+}
+
+// BanReasonGT applies the GT predicate on the "ban_reason" field.
+func BanReasonGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldBanReason, v))
+}
+
+// BanReasonGTE applies the GTE predicate on the "ban_reason" field.
+func BanReasonGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldBanReason, v))
+}
+
+// BanReasonLT applies the LT predicate on the "ban_reason" field.
+func BanReasonLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldBanReason, v))
+}
+
+// BanReasonLTE applies the LTE predicate on the "ban_reason" field.
+func BanReasonLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldBanReason, v))
+}
+
+// BanReasonContains applies the Contains predicate on the "ban_reason" field.
+func BanReasonContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldBanReason, v))
+}
+
+// BanReasonHasPrefix applies the HasPrefix predicate on the "ban_reason" field.
+func BanReasonHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldBanReason, v))
+}
+
+// BanReasonHasSuffix applies the HasSuffix predicate on the "ban_reason" field.
+func BanReasonHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldBanReason, v))
+}
+
+// BanReasonEqualFold applies the EqualFold predicate on the "ban_reason" field.
+func BanReasonEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldBanReason, v))
+}
+
+// BanReasonContainsFold applies the ContainsFold predicate on the "ban_reason" field.
+func BanReasonContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldBanReason, v))
+}
+
 // HasSessions applies the HasEdge predicate on the "sessions" edge.
 func HasSessions() predicate.User {
 	return predicate.User(func(s *sql.Selector) {
@@ -645,6 +910,29 @@ func HasModLogs() predicate.User {
 func HasModLogsWith(preds ...predicate.ModLog) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newModLogsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasReports applies the HasEdge predicate on the "reports" edge.
+func HasReports() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ReportsTable, ReportsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasReportsWith applies the HasEdge predicate on the "reports" edge with a given conditions (other predicates).
+func HasReportsWith(preds ...predicate.Report) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newReportsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

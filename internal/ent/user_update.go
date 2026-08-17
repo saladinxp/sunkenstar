@@ -10,6 +10,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/reaction"
+	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
@@ -124,6 +125,107 @@ func (_u *UserUpdate) SetNillableBio(v *string) *UserUpdate {
 	return _u
 }
 
+// SetBanKind sets the "ban_kind" field.
+func (_u *UserUpdate) SetBanKind(v user.BanKind) *UserUpdate {
+	_u.mutation.SetBanKind(v)
+	return _u
+}
+
+// SetNillableBanKind sets the "ban_kind" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableBanKind(v *user.BanKind) *UserUpdate {
+	if v != nil {
+		_u.SetBanKind(*v)
+	}
+	return _u
+}
+
+// ClearBanKind clears the value of the "ban_kind" field.
+func (_u *UserUpdate) ClearBanKind() *UserUpdate {
+	_u.mutation.ClearBanKind()
+	return _u
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (_u *UserUpdate) SetBanUntil(v time.Time) *UserUpdate {
+	_u.mutation.SetBanUntil(v)
+	return _u
+}
+
+// SetNillableBanUntil sets the "ban_until" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableBanUntil(v *time.Time) *UserUpdate {
+	if v != nil {
+		_u.SetBanUntil(*v)
+	}
+	return _u
+}
+
+// ClearBanUntil clears the value of the "ban_until" field.
+func (_u *UserUpdate) ClearBanUntil() *UserUpdate {
+	_u.mutation.ClearBanUntil()
+	return _u
+}
+
+// SetBanAt sets the "ban_at" field.
+func (_u *UserUpdate) SetBanAt(v time.Time) *UserUpdate {
+	_u.mutation.SetBanAt(v)
+	return _u
+}
+
+// SetNillableBanAt sets the "ban_at" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableBanAt(v *time.Time) *UserUpdate {
+	if v != nil {
+		_u.SetBanAt(*v)
+	}
+	return _u
+}
+
+// ClearBanAt clears the value of the "ban_at" field.
+func (_u *UserUpdate) ClearBanAt() *UserUpdate {
+	_u.mutation.ClearBanAt()
+	return _u
+}
+
+// SetBanBy sets the "ban_by" field.
+func (_u *UserUpdate) SetBanBy(v int) *UserUpdate {
+	_u.mutation.ResetBanBy()
+	_u.mutation.SetBanBy(v)
+	return _u
+}
+
+// SetNillableBanBy sets the "ban_by" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableBanBy(v *int) *UserUpdate {
+	if v != nil {
+		_u.SetBanBy(*v)
+	}
+	return _u
+}
+
+// AddBanBy adds value to the "ban_by" field.
+func (_u *UserUpdate) AddBanBy(v int) *UserUpdate {
+	_u.mutation.AddBanBy(v)
+	return _u
+}
+
+// ClearBanBy clears the value of the "ban_by" field.
+func (_u *UserUpdate) ClearBanBy() *UserUpdate {
+	_u.mutation.ClearBanBy()
+	return _u
+}
+
+// SetBanReason sets the "ban_reason" field.
+func (_u *UserUpdate) SetBanReason(v string) *UserUpdate {
+	_u.mutation.SetBanReason(v)
+	return _u
+}
+
+// SetNillableBanReason sets the "ban_reason" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableBanReason(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetBanReason(*v)
+	}
+	return _u
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
 func (_u *UserUpdate) AddSessionIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddSessionIDs(ids...)
@@ -212,6 +314,21 @@ func (_u *UserUpdate) AddModLogs(v ...*ModLog) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddModLogIDs(ids...)
+}
+
+// AddReportIDs adds the "reports" edge to the Report entity by IDs.
+func (_u *UserUpdate) AddReportIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddReportIDs(ids...)
+	return _u
+}
+
+// AddReports adds the "reports" edges to the Report entity.
+func (_u *UserUpdate) AddReports(v ...*Report) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddReportIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -345,6 +462,27 @@ func (_u *UserUpdate) RemoveModLogs(v ...*ModLog) *UserUpdate {
 	return _u.RemoveModLogIDs(ids...)
 }
 
+// ClearReports clears all "reports" edges to the Report entity.
+func (_u *UserUpdate) ClearReports() *UserUpdate {
+	_u.mutation.ClearReports()
+	return _u
+}
+
+// RemoveReportIDs removes the "reports" edge to Report entities by IDs.
+func (_u *UserUpdate) RemoveReportIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveReportIDs(ids...)
+	return _u
+}
+
+// RemoveReports removes "reports" edges to Report entities.
+func (_u *UserUpdate) RemoveReports(v ...*Report) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveReportIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UserUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -408,6 +546,16 @@ func (_u *UserUpdate) check() error {
 			return &ValidationError{Name: "bio", err: fmt.Errorf(`ent: validator failed for field "User.bio": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.BanKind(); ok {
+		if err := user.BanKindValidator(v); err != nil {
+			return &ValidationError{Name: "ban_kind", err: fmt.Errorf(`ent: validator failed for field "User.ban_kind": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.BanReason(); ok {
+		if err := user.BanReasonValidator(v); err != nil {
+			return &ValidationError{Name: "ban_reason", err: fmt.Errorf(`ent: validator failed for field "User.ban_reason": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -449,6 +597,36 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Bio(); ok {
 		_spec.SetField(user.FieldBio, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.BanKind(); ok {
+		_spec.SetField(user.FieldBanKind, field.TypeEnum, value)
+	}
+	if _u.mutation.BanKindCleared() {
+		_spec.ClearField(user.FieldBanKind, field.TypeEnum)
+	}
+	if value, ok := _u.mutation.BanUntil(); ok {
+		_spec.SetField(user.FieldBanUntil, field.TypeTime, value)
+	}
+	if _u.mutation.BanUntilCleared() {
+		_spec.ClearField(user.FieldBanUntil, field.TypeTime)
+	}
+	if value, ok := _u.mutation.BanAt(); ok {
+		_spec.SetField(user.FieldBanAt, field.TypeTime, value)
+	}
+	if _u.mutation.BanAtCleared() {
+		_spec.ClearField(user.FieldBanAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.BanBy(); ok {
+		_spec.SetField(user.FieldBanBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBanBy(); ok {
+		_spec.AddField(user.FieldBanBy, field.TypeInt, value)
+	}
+	if _u.mutation.BanByCleared() {
+		_spec.ClearField(user.FieldBanBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.BanReason(); ok {
+		_spec.SetField(user.FieldBanReason, field.TypeString, value)
 	}
 	if _u.mutation.SessionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -720,6 +898,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.ReportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReportsTable,
+			Columns: []string{user.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(report.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedReportsIDs(); len(nodes) > 0 && !_u.mutation.ReportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReportsTable,
+			Columns: []string{user.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(report.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReportsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReportsTable,
+			Columns: []string{user.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(report.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -832,6 +1055,107 @@ func (_u *UserUpdateOne) SetNillableBio(v *string) *UserUpdateOne {
 	return _u
 }
 
+// SetBanKind sets the "ban_kind" field.
+func (_u *UserUpdateOne) SetBanKind(v user.BanKind) *UserUpdateOne {
+	_u.mutation.SetBanKind(v)
+	return _u
+}
+
+// SetNillableBanKind sets the "ban_kind" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableBanKind(v *user.BanKind) *UserUpdateOne {
+	if v != nil {
+		_u.SetBanKind(*v)
+	}
+	return _u
+}
+
+// ClearBanKind clears the value of the "ban_kind" field.
+func (_u *UserUpdateOne) ClearBanKind() *UserUpdateOne {
+	_u.mutation.ClearBanKind()
+	return _u
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (_u *UserUpdateOne) SetBanUntil(v time.Time) *UserUpdateOne {
+	_u.mutation.SetBanUntil(v)
+	return _u
+}
+
+// SetNillableBanUntil sets the "ban_until" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableBanUntil(v *time.Time) *UserUpdateOne {
+	if v != nil {
+		_u.SetBanUntil(*v)
+	}
+	return _u
+}
+
+// ClearBanUntil clears the value of the "ban_until" field.
+func (_u *UserUpdateOne) ClearBanUntil() *UserUpdateOne {
+	_u.mutation.ClearBanUntil()
+	return _u
+}
+
+// SetBanAt sets the "ban_at" field.
+func (_u *UserUpdateOne) SetBanAt(v time.Time) *UserUpdateOne {
+	_u.mutation.SetBanAt(v)
+	return _u
+}
+
+// SetNillableBanAt sets the "ban_at" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableBanAt(v *time.Time) *UserUpdateOne {
+	if v != nil {
+		_u.SetBanAt(*v)
+	}
+	return _u
+}
+
+// ClearBanAt clears the value of the "ban_at" field.
+func (_u *UserUpdateOne) ClearBanAt() *UserUpdateOne {
+	_u.mutation.ClearBanAt()
+	return _u
+}
+
+// SetBanBy sets the "ban_by" field.
+func (_u *UserUpdateOne) SetBanBy(v int) *UserUpdateOne {
+	_u.mutation.ResetBanBy()
+	_u.mutation.SetBanBy(v)
+	return _u
+}
+
+// SetNillableBanBy sets the "ban_by" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableBanBy(v *int) *UserUpdateOne {
+	if v != nil {
+		_u.SetBanBy(*v)
+	}
+	return _u
+}
+
+// AddBanBy adds value to the "ban_by" field.
+func (_u *UserUpdateOne) AddBanBy(v int) *UserUpdateOne {
+	_u.mutation.AddBanBy(v)
+	return _u
+}
+
+// ClearBanBy clears the value of the "ban_by" field.
+func (_u *UserUpdateOne) ClearBanBy() *UserUpdateOne {
+	_u.mutation.ClearBanBy()
+	return _u
+}
+
+// SetBanReason sets the "ban_reason" field.
+func (_u *UserUpdateOne) SetBanReason(v string) *UserUpdateOne {
+	_u.mutation.SetBanReason(v)
+	return _u
+}
+
+// SetNillableBanReason sets the "ban_reason" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableBanReason(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetBanReason(*v)
+	}
+	return _u
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
 func (_u *UserUpdateOne) AddSessionIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddSessionIDs(ids...)
@@ -920,6 +1244,21 @@ func (_u *UserUpdateOne) AddModLogs(v ...*ModLog) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddModLogIDs(ids...)
+}
+
+// AddReportIDs adds the "reports" edge to the Report entity by IDs.
+func (_u *UserUpdateOne) AddReportIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddReportIDs(ids...)
+	return _u
+}
+
+// AddReports adds the "reports" edges to the Report entity.
+func (_u *UserUpdateOne) AddReports(v ...*Report) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddReportIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -1053,6 +1392,27 @@ func (_u *UserUpdateOne) RemoveModLogs(v ...*ModLog) *UserUpdateOne {
 	return _u.RemoveModLogIDs(ids...)
 }
 
+// ClearReports clears all "reports" edges to the Report entity.
+func (_u *UserUpdateOne) ClearReports() *UserUpdateOne {
+	_u.mutation.ClearReports()
+	return _u
+}
+
+// RemoveReportIDs removes the "reports" edge to Report entities by IDs.
+func (_u *UserUpdateOne) RemoveReportIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveReportIDs(ids...)
+	return _u
+}
+
+// RemoveReports removes "reports" edges to Report entities.
+func (_u *UserUpdateOne) RemoveReports(v ...*Report) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveReportIDs(ids...)
+}
+
 // Where appends a list predicates to the UserUpdate builder.
 func (_u *UserUpdateOne) Where(ps ...predicate.User) *UserUpdateOne {
 	_u.mutation.Where(ps...)
@@ -1129,6 +1489,16 @@ func (_u *UserUpdateOne) check() error {
 			return &ValidationError{Name: "bio", err: fmt.Errorf(`ent: validator failed for field "User.bio": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.BanKind(); ok {
+		if err := user.BanKindValidator(v); err != nil {
+			return &ValidationError{Name: "ban_kind", err: fmt.Errorf(`ent: validator failed for field "User.ban_kind": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.BanReason(); ok {
+		if err := user.BanReasonValidator(v); err != nil {
+			return &ValidationError{Name: "ban_reason", err: fmt.Errorf(`ent: validator failed for field "User.ban_reason": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -1187,6 +1557,36 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.Bio(); ok {
 		_spec.SetField(user.FieldBio, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.BanKind(); ok {
+		_spec.SetField(user.FieldBanKind, field.TypeEnum, value)
+	}
+	if _u.mutation.BanKindCleared() {
+		_spec.ClearField(user.FieldBanKind, field.TypeEnum)
+	}
+	if value, ok := _u.mutation.BanUntil(); ok {
+		_spec.SetField(user.FieldBanUntil, field.TypeTime, value)
+	}
+	if _u.mutation.BanUntilCleared() {
+		_spec.ClearField(user.FieldBanUntil, field.TypeTime)
+	}
+	if value, ok := _u.mutation.BanAt(); ok {
+		_spec.SetField(user.FieldBanAt, field.TypeTime, value)
+	}
+	if _u.mutation.BanAtCleared() {
+		_spec.ClearField(user.FieldBanAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.BanBy(); ok {
+		_spec.SetField(user.FieldBanBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBanBy(); ok {
+		_spec.AddField(user.FieldBanBy, field.TypeInt, value)
+	}
+	if _u.mutation.BanByCleared() {
+		_spec.ClearField(user.FieldBanBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.BanReason(); ok {
+		_spec.SetField(user.FieldBanReason, field.TypeString, value)
 	}
 	if _u.mutation.SessionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1451,6 +1851,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(modlog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ReportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReportsTable,
+			Columns: []string{user.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(report.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedReportsIDs(); len(nodes) > 0 && !_u.mutation.ReportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReportsTable,
+			Columns: []string{user.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(report.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReportsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReportsTable,
+			Columns: []string{user.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(report.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

@@ -22,6 +22,14 @@ func (User) Fields() []ent.Field {
 		field.String("password_hash").Sensitive(),
 		field.Enum("role").Values("member", "moderator", "admin").Default("member"),
 		field.String("bio").MaxLen(1200).Default(""),
+		// 处罚：mute 是禁言（能看、能登录，不能发帖回帖、回应、举报），ban 是封禁（不能登录）。
+		// ban_until 为空表示永久；过了 ban_until 自动失效，不需要定时任务去清。
+		// ban_by 是处理的人，不建外键。
+		field.Enum("ban_kind").Values("mute", "ban").Optional().Nillable(),
+		field.Time("ban_until").Optional().Nillable(),
+		field.Time("ban_at").Optional().Nillable(),
+		field.Int("ban_by").Optional().Nillable(),
+		field.String("ban_reason").MaxLen(600).Default(""),
 	}
 }
 
@@ -33,5 +41,6 @@ func (User) Edges() []ent.Edge {
 		edge.To("posts", Post.Type),
 		edge.To("reactions", Reaction.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("mod_logs", ModLog.Type),
+		edge.To("reports", Report.Type),
 	}
 }

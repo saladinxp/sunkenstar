@@ -43,11 +43,14 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /p/{id}/edit", s.requireUser(s.editPost))
 	mux.HandleFunc("POST /p/{id}/delete", s.requireUser(s.deletePost))
 	mux.HandleFunc("POST /p/{id}/restore", s.requireMod(s.restorePost))
+	mux.HandleFunc("POST /p/{id}/report", s.requireUser(s.reportPost))
 	mux.HandleFunc("POST /t/{id}/mod", s.requireMod(s.moderateThread))
 	mux.HandleFunc("GET /new", s.requireUser(s.newThreadForm))
 	mux.HandleFunc("POST /new", s.requireUser(s.createThread))
 	mux.HandleFunc("GET /u/{name}", s.userPage)
 	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.setRole))
+	mux.HandleFunc("POST /u/{name}/restrict", s.requireMod(s.restrictUser))
+	mux.HandleFunc("POST /u/{name}/unrestrict", s.requireMod(s.liftUser))
 
 	mux.HandleFunc("GET /login", s.loginForm)
 	mux.HandleFunc("POST /login", s.login)
@@ -61,6 +64,9 @@ func (s *Server) routes() *http.ServeMux {
 
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.admin))
 	mux.HandleFunc("POST /admin/boards", s.requireAdmin(s.createBoard))
+	mux.HandleFunc("GET /admin/reports", s.requireMod(s.reports))
+	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireMod(s.dismissReports))
+	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
 	mux.HandleFunc("GET /admin/log", s.requireMod(s.modLog))
 	mux.HandleFunc("GET /admin/update", s.requireAdmin(s.updatePanel))
 	mux.HandleFunc("POST /admin/update/check", s.requireAdmin(s.updateCheck))
@@ -228,6 +234,9 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, forum.ErrLocked):
 		s.replyFailed(w, r, id, body, "err.locked", http.StatusForbidden)
 		return
+	case errors.Is(err, forum.ErrMuted):
+		s.replyFailed(w, r, id, body, "err.muted", http.StatusForbidden)
+		return
 	case err != nil:
 		s.handleErr(w, r, err)
 		return
@@ -279,7 +288,7 @@ func (s *Server) react(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	u := currentUser(ctx)
-	p, err := s.svc.ToggleReaction(ctx, u.ID, id, r.PostFormValue("e"))
+	p, err := s.svc.ToggleReaction(ctx, u, id, r.PostFormValue("e"))
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		http.Error(w, "bad reaction", http.StatusBadRequest)
@@ -304,6 +313,10 @@ func (s *Server) react(w http.ResponseWriter, r *http.Request) {
 // ---- 发帖 ----
 
 func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
+	if s.svc.Restriction(currentUser(r.Context())) != nil {
+		s.errorMsg(w, r, http.StatusForbidden, "err.muted")
+		return
+	}
 	boards, err := s.svc.Boards(r.Context())
 	if err != nil {
 		s.serverError(w, r, err)
@@ -368,10 +381,21 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	if me := currentUser(ctx); me != nil && me.ID == u.ID {
+	me := currentUser(ctx)
+	if me != nil && me.ID == u.ID {
 		d.IsSelf = true
-	} else if me != nil && me.Role == user.RoleAdmin {
-		d.CanRoles = true
+	} else if forum.CanModerate(me) {
+		d.CanRoles = me.Role == user.RoleAdmin
+		d.CanBan = forum.CanRestrict(me, u)
+		d.ShowBan = true
+		if d.Ban = s.svc.Restriction(u); d.Ban != nil && d.Ban.By != nil {
+			names, err := s.svc.UserNames(ctx, []int{*d.Ban.By})
+			if err != nil {
+				s.serverError(w, r, err)
+				return
+			}
+			d.BanBy = names[*d.Ban.By]
+		}
 	}
 	s.render(w, r, http.StatusOK, views.UserPage(s.page(r, u.Username), d))
 }
@@ -405,6 +429,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		fail(http.StatusUnprocessableEntity, fe)
+		return
+	}
+	if errors.As(err, &d.Banned) {
+		fail(http.StatusForbidden, nil)
 		return
 	}
 	if err != nil {

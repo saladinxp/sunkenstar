@@ -36,6 +36,9 @@ templ UserPage(p Page, d UserData) {
 					</form>
 				}
 			</header>
+			if d.ShowBan && (d.CanBan || d.Ban != nil) {
+				@banBox(d)
+			}
 			<div class="section-title">
 				@label("user.threads", "THREADS")
 			</div>
@@ -51,4 +54,86 @@ templ UserPage(p Page, d UserData) {
 			@Pager(userPrev(d), userNext(d), "")
 		</div>
 	}
+}
+
+// banBox 是个人主页上的处罚面板（版主和管理员看）：现在的处罚、解除按钮，以及禁言或封禁的表单。
+// 默认收起；从举报队列点"处理作者"过来时地址带 #ban，app.js 会把它展开。
+templ banBox(d UserData) {
+	<details class="card ban-box" id="ban" open?={ d.Ban != nil }>
+		<summary class="ban-sum">
+			<span class="mod-label">{ i18n.T(ctx, "ban.heading") }</span>
+			if d.Ban != nil {
+				<span class="tag tag-warn">{ i18n.T(ctx, banKindKey(d.Ban)) }</span>
+				<span class="ban-sum-text">{ banUntilShort(ctx, d.Ban) }</span>
+			} else {
+				<span class="ban-sum-text">{ i18n.T(ctx, "ban.none_user") }</span>
+			}
+			<span class="ban-sum-caret" aria-hidden="true"></span>
+		</summary>
+		<div class="ban-body">
+			if d.Ban != nil {
+				<div class="ban-now">
+					<dl class="ban-facts">
+						<dt>{ i18n.T(ctx, "ban.until_label") }</dt>
+						<dd>{ banUntil(ctx, d.Ban) }</dd>
+						if d.Ban.Reason != "" {
+							<dt>{ i18n.T(ctx, "ban.reason_label") }</dt>
+							<dd>{ d.Ban.Reason }</dd>
+						}
+						if d.BanBy != "" {
+							<dt>{ i18n.T(ctx, "ban.by_label") }</dt>
+							<dd>
+								<a href={ userURL(d.BanBy) }>{ d.BanBy }</a>
+								if d.Ban.At != nil {
+									<span class="muted">· { bakTime(*d.Ban.At) }</span>
+								}
+							</dd>
+						}
+					</dl>
+					if d.CanBan {
+						<form method="post" action={ liftURL(d.Profile.Username) } class="inline">
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "ban.lift") }</button>
+						</form>
+					}
+				</div>
+			}
+			if d.CanBan {
+				<form method="post" action={ restrictURL(d.Profile.Username) } class="ban-form">
+					<div class="ban-row">
+						<fieldset class="seg-radio">
+							<legend class="sr-only">{ i18n.T(ctx, "ban.kind_label") }</legend>
+							<label>
+								<input type="radio" name="kind" value="mute" checked/>
+								<span>{ i18n.T(ctx, "ban.kind.mute") }</span>
+							</label>
+							<label>
+								<input type="radio" name="kind" value="ban"/>
+								<span>{ i18n.T(ctx, "ban.kind.ban") }</span>
+							</label>
+						</fieldset>
+						<select name="duration" aria-label={ i18n.T(ctx, "ban.duration_label") }>
+							for _, dur := range banDurations() {
+								<option value={ dur } selected?={ dur == "3d" }>{ i18n.T(ctx, "ban.dur."+dur) }</option>
+							}
+						</select>
+					</div>
+					<input type="text" name="reason" maxlength="200" placeholder={ i18n.T(ctx, "ban.reason_ph") } aria-label={ i18n.T(ctx, "ban.reason_label") }/>
+					<label class="check">
+						<input type="checkbox" name="purge" value="1"/>
+						<span>{ i18n.T(ctx, "ban.purge") }</span>
+					</label>
+					<p class="hint">{ i18n.T(ctx, "ban.help") }</p>
+					<div class="form-btns">
+						<button class="btn btn-danger btn-sm" type="submit">
+							if d.Ban != nil {
+								{ i18n.T(ctx, "ban.update") }
+							} else {
+								{ i18n.T(ctx, "ban.submit") }
+							}
+						</button>
+					</div>
+				</form>
+			}
+		</div>
+	</details>
 }

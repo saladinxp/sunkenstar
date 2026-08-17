@@ -39,7 +39,11 @@ type ReactionCount struct {
 var errAlreadyReacted = errors.New("already reacted")
 
 // ToggleReaction 点或取消表情回应，返回这层楼。
-func (s *Service) ToggleReaction(ctx context.Context, userID, postID int, emoji string) (*ent.Post, error) {
+func (s *Service) ToggleReaction(ctx context.Context, u *ent.User, postID int, emoji string) (*ent.Post, error) {
+	if err := s.checkMuted(u); err != nil {
+		return nil, err
+	}
+	userID := u.ID
 	if _, ok := reactionKey(emoji); !ok {
 		return nil, FormError{"emoji": "err.forbidden"}
 	}

@@ -24,6 +24,7 @@ import (
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/seed"
@@ -123,6 +124,21 @@ func fill(t *testing.T, svc *forum.Service) {
 	if _, err := svc.SetLocked(ctx, mod, th.ID, true); err != nil {
 		t.Fatal(err)
 	}
+	// 举报和处罚：举报表、用户身上的处罚字段也要进备份。
+	reporter, err := svc.Register(ctx, "举报人", "reporter@example.com", "password123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := svc.DB().Post.Query().Where(post.ThreadID(th.ID), post.Floor(2)).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Report(ctx, reporter, second.ID, report.ReasonOther, `<i>说明</i> "引号" 🙈`); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := svc.Restrict(ctx, mod, reporter.ID, forum.RestrictInput{Kind: user.BanKindMute, Duration: "7d", Reason: "刷屏 <b>&</b>"}); err != nil {
+		t.Fatal(err)
+	}
 	// 纳秒精度的时间：PostgreSQL 只存到微秒，备份统一截到微秒。
 	odd := time.Date(2026, 12, 19, 3, 15, 0, 123456789, time.UTC)
 	if err := svc.DB().Post.Update().Where(post.ThreadID(th.ID), post.Floor(2)).SetEditedAt(odd).Exec(ctx); err != nil {
@@ -141,6 +157,7 @@ type snapshot struct {
 	Reactions []*ent.Reaction
 	Sessions  []*ent.Session
 	ModLogs   []*ent.ModLog
+	Reports   []*ent.Report
 	Changes   int
 }
 
@@ -170,6 +187,9 @@ func snap(t *testing.T, svc *forum.Service) string {
 		t.Fatal(err)
 	}
 	if s.ModLogs, err = c.ModLog.Query().Order(ent.Asc("id")).All(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if s.Reports, err = c.Report.Query().Order(ent.Asc("id")).All(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if s.Changes, err = c.ChangeLog.Query().Count(ctx); err != nil {

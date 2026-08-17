@@ -160,12 +160,19 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 					@templ.Raw(post.BodyHTML)
 				</div>
 				<footer class="post-foot">
-					@Reactions(post.ID, reactions, v.LoggedIn() && t.DeletedAt == nil)
-					if v.canEdit(t, post) || v.canReply(t) {
+					@Reactions(post.ID, reactions, v.canReact(t))
+					if v.hasActs(t, post) {
 						<span class="post-acts">
 							if v.canEdit(t, post) {
 								<a href={ editURL(post.ID) } class="act">{ i18n.T(ctx, "post.edit") }</a>
-								@deleteMenu(post, v)
+							}
+							if v.canDelete(t, post) {
+								@deleteMenu(post, v.deleteNeedsReason(post), "", "")
+							}
+							if v.Reported[post.ID] {
+								<span class="act act-done">{ i18n.T(ctx, "report.done") }</span>
+							} else if v.canReport(t, post) {
+								@ReportMenu(post, "", "", "")
 							}
 							if v.canReply(t) {
 								<a href="#reply" class="act" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) }>{ i18n.T(ctx, "post.reply") }</a>
@@ -179,8 +186,9 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 }
 
 // deleteMenu 是"删除"：点开以后再确认一次（不用浏览器弹窗，没开 JS 也能用）。
-// 版主删别人的帖子可以写原因。1 楼代表整个主题。
-templ deleteMenu(post *ent.Post, v Viewer) {
+// withReason 时可以写原因（版主删别人的帖子会写管理日志），reason 是预填的原因。
+// next 是删除以后回到哪里（举报队列里删除时回到队列），为空时回到帖子。1 楼代表整个主题。
+templ deleteMenu(post *ent.Post, withReason bool, reason, next string) {
 	<details class="act-menu">
 		<summary class="act">{ i18n.T(ctx, "post.delete") }</summary>
 		<form method="post" action={ deleteURL(post.ID) } class="act-pop">
@@ -189,12 +197,46 @@ templ deleteMenu(post *ent.Post, v Viewer) {
 			} else {
 				<p>{ i18n.T(ctx, "post.delete_confirm") }</p>
 			}
-			if v.deleteNeedsReason(post) {
-				<input type="text" name="reason" maxlength="200" placeholder={ i18n.T(ctx, "post.delete_reason") } aria-label={ i18n.T(ctx, "post.delete_reason") }/>
+			if withReason {
+				<input type="text" name="reason" value={ reason } maxlength="200" placeholder={ i18n.T(ctx, "post.delete_reason") } aria-label={ i18n.T(ctx, "post.delete_reason") }/>
+			}
+			if next != "" {
+				<input type="hidden" name="next" value={ next }/>
 			}
 			<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "post.delete_do") }</button>
 		</form>
 	</details>
+}
+
+// ReportMenu 是"举报"：点开选理由、写说明。HTMX 提交后整个菜单换成"已举报"；
+// 填错了（比如选了"其他"没写说明）换成带错误提示、保持展开的菜单，已选的理由和写好的说明留着。
+// 没开 JS 时普通提交，回到这层楼。
+templ ReportMenu(post *ent.Post, errKey, reason, note string) {
+	<details class="act-menu report-menu" open?={ errKey != "" }>
+		<summary class="act">{ i18n.T(ctx, "report.action") }</summary>
+		<form method="post" action={ reportURL(post.ID) } hx-post={ reportURL(post.ID) } hx-target="closest .report-menu" hx-swap="outerHTML" class="act-pop report-pop">
+			<p class="act-pop-title">{ i18n.T(ctx, "report.title") }</p>
+			<fieldset class="report-reasons">
+				<legend class="sr-only">{ i18n.T(ctx, "report.title") }</legend>
+				for _, r := range reportReasons() {
+					<label class="radio">
+						<input type="radio" name="reason" value={ string(r) } checked?={ string(r) == reason } required/>
+						<span>{ i18n.T(ctx, reasonKey(r)) }</span>
+					</label>
+				}
+			</fieldset>
+			<input type="text" name="note" value={ note } maxlength="200" placeholder={ i18n.T(ctx, "report.note") } aria-label={ i18n.T(ctx, "report.note") }/>
+			if errKey != "" {
+				<p class="form-error" role="alert">{ i18n.T(ctx, errKey) }</p>
+			}
+			<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "report.submit") }</button>
+		</form>
+	</details>
+}
+
+// ReportDone 是举报成功后替换掉"举报"菜单的文字。
+templ ReportDone() {
+	<span class="act act-done" role="status">{ i18n.T(ctx, "report.thanks") }</span>
 }
 
 // Reactions 是一层楼的表情回应条。点击后 HTMX 只替换这一条。
@@ -233,6 +275,8 @@ templ ReplyBox(p Page, d ThreadData) {
 			<p class="notice">{ i18n.T(ctx, "thread.deleted_notice") }</p>
 		} else if d.Thread.Locked && !d.Viewer.Mod() {
 			<p class="notice">{ i18n.T(ctx, "thread.locked_notice") }</p>
+		} else if p.Ban != nil {
+			<p class="notice">{ banNotice(ctx, p.Ban) }</p>
 		} else if p.User == nil {
 			<p class="notice">
 				{ i18n.T(ctx, "reply.need_login") }

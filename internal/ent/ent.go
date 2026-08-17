@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
+	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
@@ -85,6 +86,7 @@ func checkColumn(t, c string) error {
 			modlog.Table:    modlog.ValidColumn,
 			post.Table:      post.ValidColumn,
 			reaction.Table:  reaction.ValidColumn,
+			report.Table:    report.ValidColumn,
 			session.Table:   session.ValidColumn,
 			thread.Table:    thread.ValidColumn,
 			user.Table:      user.ValidColumn,

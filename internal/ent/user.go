@@ -33,6 +33,16 @@ type User struct {
 	Role user.Role `json:"role,omitempty"`
 	// Bio holds the value of the "bio" field.
 	Bio string `json:"bio,omitempty"`
+	// BanKind holds the value of the "ban_kind" field.
+	BanKind *user.BanKind `json:"ban_kind,omitempty"`
+	// BanUntil holds the value of the "ban_until" field.
+	BanUntil *time.Time `json:"ban_until,omitempty"`
+	// BanAt holds the value of the "ban_at" field.
+	BanAt *time.Time `json:"ban_at,omitempty"`
+	// BanBy holds the value of the "ban_by" field.
+	BanBy *int `json:"ban_by,omitempty"`
+	// BanReason holds the value of the "ban_reason" field.
+	BanReason string `json:"ban_reason,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the UserQuery when eager-loading is set.
 	Edges        UserEdges `json:"edges"`
@@ -53,9 +63,11 @@ type UserEdges struct {
 	Reactions []*Reaction `json:"reactions,omitempty"`
 	// ModLogs holds the value of the mod_logs edge.
 	ModLogs []*ModLog `json:"mod_logs,omitempty"`
+	// Reports holds the value of the reports edge.
+	Reports []*Report `json:"reports,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [6]bool
+	loadedTypes [7]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -112,16 +124,25 @@ func (e UserEdges) ModLogsOrErr() ([]*ModLog, error) {
 	return nil, &NotLoadedError{edge: "mod_logs"}
 }
 
+// ReportsOrErr returns the Reports value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) ReportsOrErr() ([]*Report, error) {
+	if e.loadedTypes[6] {
+		return e.Reports, nil
+	}
+	return nil, &NotLoadedError{edge: "reports"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case user.FieldID:
+		case user.FieldID, user.FieldBanBy:
 			values[i] = new(sql.NullInt64)
-		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio:
+		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason:
 			values[i] = new(sql.NullString)
-		case user.FieldCreatedAt, user.FieldUpdatedAt:
+		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldBanUntil, user.FieldBanAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -192,6 +213,40 @@ func (_m *User) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Bio = value.String
 			}
+		case user.FieldBanKind:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field ban_kind", values[i])
+			} else if value.Valid {
+				_m.BanKind = new(user.BanKind)
+				*_m.BanKind = user.BanKind(value.String)
+			}
+		case user.FieldBanUntil:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field ban_until", values[i])
+			} else if value.Valid {
+				_m.BanUntil = new(time.Time)
+				*_m.BanUntil = value.Time
+			}
+		case user.FieldBanAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field ban_at", values[i])
+			} else if value.Valid {
+				_m.BanAt = new(time.Time)
+				*_m.BanAt = value.Time
+			}
+		case user.FieldBanBy:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field ban_by", values[i])
+			} else if value.Valid {
+				_m.BanBy = new(int)
+				*_m.BanBy = int(value.Int64)
+			}
+		case user.FieldBanReason:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field ban_reason", values[i])
+			} else if value.Valid {
+				_m.BanReason = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -233,6 +288,11 @@ func (_m *User) QueryReactions() *ReactionQuery {
 // QueryModLogs queries the "mod_logs" edge of the User entity.
 func (_m *User) QueryModLogs() *ModLogQuery {
 	return NewUserClient(_m.config).QueryModLogs(_m)
+}
+
+// QueryReports queries the "reports" edge of the User entity.
+func (_m *User) QueryReports() *ReportQuery {
+	return NewUserClient(_m.config).QueryReports(_m)
 }
 
 // Update returns a builder for updating this User.
@@ -280,6 +340,29 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("bio=")
 	builder.WriteString(_m.Bio)
+	builder.WriteString(", ")
+	if v := _m.BanKind; v != nil {
+		builder.WriteString("ban_kind=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.BanUntil; v != nil {
+		builder.WriteString("ban_until=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.BanAt; v != nil {
+		builder.WriteString("ban_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.BanBy; v != nil {
+		builder.WriteString("ban_by=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("ban_reason=")
+	builder.WriteString(_m.BanReason)
 	builder.WriteByte(')')
 	return builder.String()
 }

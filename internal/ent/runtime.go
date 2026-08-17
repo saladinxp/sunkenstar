@@ -8,6 +8,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
+	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/schema"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
@@ -181,6 +182,18 @@ func init() {
 	reactionDescCreatedAt := reactionFields[3].Descriptor()
 	// reaction.DefaultCreatedAt holds the default value on creation for the created_at field.
 	reaction.DefaultCreatedAt = reactionDescCreatedAt.Default.(func() time.Time)
+	reportFields := schema.Report{}.Fields()
+	_ = reportFields
+	// reportDescNote is the schema descriptor for note field.
+	reportDescNote := reportFields[3].Descriptor()
+	// report.DefaultNote holds the default value on creation for the note field.
+	report.DefaultNote = reportDescNote.Default.(string)
+	// report.NoteValidator is a validator for the "note" field. It is called by the builders before save.
+	report.NoteValidator = reportDescNote.Validators[0].(func(string) error)
+	// reportDescCreatedAt is the schema descriptor for created_at field.
+	reportDescCreatedAt := reportFields[7].Descriptor()
+	// report.DefaultCreatedAt holds the default value on creation for the created_at field.
+	report.DefaultCreatedAt = reportDescCreatedAt.Default.(func() time.Time)
 	sessionFields := schema.Session{}.Fields()
 	_ = sessionFields
 	// sessionDescTokenHash is the schema descriptor for token_hash field.
@@ -339,4 +352,10 @@ func init() {
 	user.DefaultBio = userDescBio.Default.(string)
 	// user.BioValidator is a validator for the "bio" field. It is called by the builders before save.
 	user.BioValidator = userDescBio.Validators[0].(func(string) error)
+	// userDescBanReason is the schema descriptor for ban_reason field.
+	userDescBanReason := userFields[10].Descriptor()
+	// user.DefaultBanReason holds the default value on creation for the ban_reason field.
+	user.DefaultBanReason = userDescBanReason.Default.(string)
+	// user.BanReasonValidator is a validator for the "ban_reason" field. It is called by the builders before save.
+	user.BanReasonValidator = userDescBanReason.Validators[0].(func(string) error)
 }

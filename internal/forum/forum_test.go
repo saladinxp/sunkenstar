@@ -237,10 +237,10 @@ func TestReactionsAndHot(t *testing.T) {
 		posts, _ := s.Posts(ctx, th, 1)
 		op := posts[0]
 
-		if _, err := s.ToggleReaction(ctx, u.ID, op.ID, "🍉"); err != nil {
+		if _, err := s.ToggleReaction(ctx, u, op.ID, "🍉"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.ToggleReaction(ctx, u.ID, op.ID, "🦄"); err == nil {
+		if _, err := s.ToggleReaction(ctx, u, op.ID, "🦄"); err == nil {
 			t.Fatal("unknown emoji should be rejected")
 		}
 		sum, err := s.ReactionSummary(ctx, []int{op.ID}, u.ID)
@@ -256,7 +256,7 @@ func TestReactionsAndHot(t *testing.T) {
 		}
 
 		// 再点一次是取消。
-		if _, err := s.ToggleReaction(ctx, u.ID, op.ID, "🍉"); err != nil {
+		if _, err := s.ToggleReaction(ctx, u, op.ID, "🍉"); err != nil {
 			t.Fatal(err)
 		}
 		sum, _ = s.ReactionSummary(ctx, []int{op.ID}, u.ID)

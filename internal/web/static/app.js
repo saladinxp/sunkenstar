@@ -86,6 +86,15 @@
     });
   });
 
+  // 地址带 #锚点、锚点是一个折叠块时把它展开（比如从举报队列点"处理作者"到个人主页的 #ban）。
+  function openHash() {
+    var id = decodeURIComponent(location.hash.slice(1));
+    var el = id && document.getElementById(id);
+    if (el && el.tagName === "DETAILS") el.open = true;
+  }
+  openHash();
+  window.addEventListener("hashchange", openHash);
+
   // 回帖成功后清空输入框。服务器返回 HX-Retarget 表示出错了，出错时保留内容。
   document.addEventListener("htmx:afterRequest", function (e) {
     var form = e.detail.elt;

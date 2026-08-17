@@ -51,7 +51,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -168,6 +168,55 @@ var (
 			},
 		},
 	}
+	// ReportsColumns holds the columns for the "reports" table.
+	ReportsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"spam", "abuse", "illegal", "other"}},
+		{Name: "note", Type: field.TypeString, Size: 600, Default: ""},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"open", "resolved", "dismissed"}, Default: "open"},
+		{Name: "handled_by", Type: field.TypeInt, Nullable: true},
+		{Name: "handled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "post_id", Type: field.TypeInt},
+		{Name: "reporter_id", Type: field.TypeInt},
+	}
+	// ReportsTable holds the schema information for the "reports" table.
+	ReportsTable = &schema.Table{
+		Name:       "reports",
+		Columns:    ReportsColumns,
+		PrimaryKey: []*schema.Column{ReportsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "reports_posts_reports",
+				Columns:    []*schema.Column{ReportsColumns[7]},
+				RefColumns: []*schema.Column{PostsColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+			{
+				Symbol:     "reports_users_reports",
+				Columns:    []*schema.Column{ReportsColumns[8]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "report_status_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{ReportsColumns[3], ReportsColumns[6]},
+			},
+			{
+				Name:    "report_post_id",
+				Unique:  false,
+				Columns: []*schema.Column{ReportsColumns[7]},
+			},
+			{
+				Name:    "report_reporter_id_post_id",
+				Unique:  false,
+				Columns: []*schema.Column{ReportsColumns[8], ReportsColumns[7]},
+			},
+		},
+	}
 	// SessionsColumns holds the columns for the "sessions" table.
 	SessionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -281,6 +330,11 @@ var (
 		{Name: "password_hash", Type: field.TypeString},
 		{Name: "role", Type: field.TypeEnum, Enums: []string{"member", "moderator", "admin"}, Default: "member"},
 		{Name: "bio", Type: field.TypeString, Size: 1200, Default: ""},
+		{Name: "ban_kind", Type: field.TypeEnum, Nullable: true, Enums: []string{"mute", "ban"}},
+		{Name: "ban_until", Type: field.TypeTime, Nullable: true},
+		{Name: "ban_at", Type: field.TypeTime, Nullable: true},
+		{Name: "ban_by", Type: field.TypeInt, Nullable: true},
+		{Name: "ban_reason", Type: field.TypeString, Size: 600, Default: ""},
 	}
 	// UsersTable holds the schema information for the "users" table.
 	UsersTable = &schema.Table{
@@ -295,6 +349,7 @@ var (
 		ModLogsTable,
 		PostsTable,
 		ReactionsTable,
+		ReportsTable,
 		SessionsTable,
 		ThreadsTable,
 		UsersTable,
@@ -313,6 +368,8 @@ func init() {
 	PostsTable.ForeignKeys[1].RefTable = UsersTable
 	ReactionsTable.ForeignKeys[0].RefTable = PostsTable
 	ReactionsTable.ForeignKeys[1].RefTable = UsersTable
+	ReportsTable.ForeignKeys[0].RefTable = PostsTable
+	ReportsTable.ForeignKeys[1].RefTable = UsersTable
 	SessionsTable.ForeignKeys[0].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[0].RefTable = BoardsTable
 	ThreadsTable.ForeignKeys[1].RefTable = UsersTable

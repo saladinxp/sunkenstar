@@ -9,7 +9,8 @@ import (
 	"entgo.io/ent/schema/index"
 )
 
-// ModLog 是管理日志：版主和管理员对别人内容的每一次操作（置顶、锁定、移动、删除、恢复、编辑、任免版主）。
+// ModLog 是管理日志：版主和管理员对别人内容的每一次操作（置顶、锁定、移动、删除、恢复、编辑、任免版主、
+// 禁言封禁、忽略举报）。
 // 目标只记 ID 和当时的标题或用户名，不建外键：日志要比它指向的东西活得久。
 type ModLog struct{ ent.Schema }
 
@@ -24,7 +25,8 @@ func (ModLog) Fields() []ent.Field {
 			"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move",
 			"thread_delete", "thread_restore", "thread_edit",
 			"post_delete", "post_restore", "post_edit",
-			"user_role",
+			"user_role", "user_mute", "user_ban", "user_unban", "user_purge",
+			"report_dismiss",
 		).Immutable(),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.Int("floor").Optional().Nillable().Immutable(),

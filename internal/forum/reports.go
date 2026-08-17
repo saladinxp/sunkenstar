@@ -1,0 +1,436 @@
+package forum
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	entsql "entgo.io/ent/dialect/sql"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/predicate"
+	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/session"
+	"sunkenstar/internal/ent/user"
+)
+
+// ---- 处罚：禁言和封禁 ----
+
+// ErrMuted 表示当前用户被禁言（或封禁）了：不能发帖、回帖、编辑、回应、举报。删除自己的帖子不受影响。
+var ErrMuted = errors.New("forum: user muted")
+
+// BannedError 是被封禁的用户登录时返回的错误，登录页用它告诉对方到什么时候解封、为什么。
+type BannedError struct {
+	Until  *time.Time // nil 表示永久
+	Reason string
+}
+
+func (e *BannedError) Error() string { return "forum: user banned" }
+
+// Restriction 是用户当前生效的处罚。
+type Restriction struct {
+	Kind   user.BanKind
+	Until  *time.Time // nil 表示永久
+	At     *time.Time
+	By     *int
+	Reason string
+}
+
+// Ban 表示封禁（不能登录），否则是禁言。
+func (r *Restriction) Ban() bool { return r != nil && r.Kind == user.BanKindBan }
+
+// RestrictionOf 返回 u 在 now 时刻生效的处罚，没有处罚或者已经到期时返回 nil。
+func RestrictionOf(u *ent.User, now time.Time) *Restriction {
+	if u == nil || u.BanKind == nil || (u.BanUntil != nil && !u.BanUntil.After(now)) {
+		return nil
+	}
+	return &Restriction{Kind: *u.BanKind, Until: u.BanUntil, At: u.BanAt, By: u.BanBy, Reason: u.BanReason}
+}
+
+// Restriction 返回 u 现在生效的处罚。
+func (s *Service) Restriction(u *ent.User) *Restriction { return RestrictionOf(u, s.Now()) }
+
+func (s *Service) checkMuted(u *ent.User) error {
+	if s.Restriction(u) != nil {
+		return ErrMuted
+	}
+	return nil
+}
+
+// BanDurations 是处罚时长的选项。"forever" 是永久。
+var BanDurations = []string{"1d", "3d", "7d", "30d", "forever"}
+
+var banDurations = map[string]time.Duration{
+	"1d":  24 * time.Hour,
+	"3d":  3 * 24 * time.Hour,
+	"7d":  7 * 24 * time.Hour,
+	"30d": 30 * 24 * time.Hour,
+}
+
+// PurgeWindow 是处罚时"顺便删掉最近的帖子"往回看多久。
+const PurgeWindow = 24 * time.Hour
+
+const maxReason = 200 // 处罚理由、举报说明最多多少个字
+
+// CanRestrict 表示 actor 能不能处罚 target：版主能处理普通成员，管理员还能处理版主；
+// 谁都不能处理管理员，也不能处理自己。
+func CanRestrict(actor, target *ent.User) bool {
+	if !CanModerate(actor) || target == nil || actor.ID == target.ID {
+		return false
+	}
+	switch target.Role {
+	case user.RoleMember:
+		return true
+	case user.RoleModerator:
+		return actor.Role == user.RoleAdmin
+	}
+	return false
+}
+
+// RestrictInput 是处罚表单。
+type RestrictInput struct {
+	Kind     user.BanKind
+	Duration string // BanDurations 里的一个
+	Reason   string
+	Purge    bool // 同时删掉对方最近 24 小时发的帖子
+}
+
+// Restrict 禁言或封禁一个用户，已有处罚时覆盖。封禁会让对方所有登录会话失效。
+// 返回处理后的用户，以及顺便删掉了多少条帖子。
+func (s *Service) Restrict(ctx context.Context, actor *ent.User, userID int, in RestrictInput) (*ent.User, int, error) {
+	reason := strings.Join(strings.Fields(in.Reason), " ")
+	fe := FormError{}
+	if user.BanKindValidator(in.Kind) != nil {
+		fe["kind"] = "err.forbidden"
+	}
+	d, ok := banDurations[in.Duration]
+	if !ok && in.Duration != "forever" {
+		fe["duration"] = "err.forbidden"
+	}
+	if utf8.RuneCountInString(reason) > maxReason {
+		fe["reason"] = "err.reason_long"
+	}
+	if len(fe) > 0 {
+		return nil, 0, fe
+	}
+	var u *ent.User
+	purged := 0
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		var err error
+		u, err = tx.User.Get(ctx, userID)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if !CanRestrict(actor, u) {
+			return ErrForbidden
+		}
+		now := s.Now()
+		upd := tx.User.UpdateOneID(u.ID).
+			SetBanKind(in.Kind).SetBanAt(now).SetBanBy(actor.ID).SetBanReason(truncate(reason, 600))
+		if in.Duration == "forever" {
+			upd.ClearBanUntil()
+		} else {
+			upd.SetBanUntil(now.Add(d))
+		}
+		if u, err = upd.Save(ctx); err != nil {
+			return err
+		}
+		action := modlog.ActionUserMute
+		if in.Kind == user.BanKindBan {
+			action = modlog.ActionUserBan
+			if _, err := tx.Session.Delete().Where(session.UserID(u.ID)).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		detail := in.Duration
+		if reason != "" {
+			detail += " · " + reason
+		}
+		if err := s.writeLog(ctx, tx, actor, modLog{action: action, targetUser: u.ID, subject: u.Username, detail: detail}); err != nil {
+			return err
+		}
+		if in.Purge {
+			purged, err = s.purge(ctx, tx, actor, u, now)
+		}
+		return err
+	})
+	return u, purged, err
+}
+
+// purge 删掉 u 在 PurgeWindow 内发的帖子：1 楼连同整个主题一起删，其他楼层单独删。
+func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now time.Time) (int, error) {
+	posts, err := tx.Post.Query().
+		Where(post.AuthorID(u.ID), post.CreatedAtGTE(now.Add(-PurgeWindow)), post.DeletedAtIsNil()).
+		WithThread().
+		Order(post.ByID()).
+		All(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, p := range posts {
+		t := p.Edges.Thread
+		if t.DeletedAt != nil {
+			continue
+		}
+		if p.Floor == 1 {
+			_, err = s.softDeleteThread(ctx, tx, actor, t)
+		} else {
+			_, err = s.softDeletePost(ctx, tx, actor, p)
+		}
+		if err != nil {
+			return 0, err
+		}
+		n++
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	return n, s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionUserPurge, targetUser: u.ID, subject: u.Username, detail: strconv.Itoa(n)})
+}
+
+// Unrestrict 解除处罚。
+func (s *Service) Unrestrict(ctx context.Context, actor *ent.User, userID int) (*ent.User, error) {
+	var u *ent.User
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		var err error
+		u, err = tx.User.Get(ctx, userID)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if !CanRestrict(actor, u) {
+			return ErrForbidden
+		}
+		if u.BanKind == nil {
+			return nil
+		}
+		active := RestrictionOf(u, s.Now())
+		if u, err = tx.User.UpdateOneID(u.ID).
+			ClearBanKind().ClearBanUntil().ClearBanAt().ClearBanBy().SetBanReason("").
+			Save(ctx); err != nil {
+			return err
+		}
+		if active == nil {
+			return nil // 已经到期了，只是顺手清掉，不记日志
+		}
+		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionUserUnban, targetUser: u.ID, subject: u.Username, detail: string(active.Kind)})
+	})
+	return u, err
+}
+
+// Restricted 返回现在被禁言或封禁的用户，最近处理的在前。
+func (s *Service) Restricted(ctx context.Context) ([]*ent.User, error) {
+	return s.db.User.Query().
+		Where(user.BanKindNotNil(), user.Or(user.BanUntilIsNil(), user.BanUntilGT(s.Now()))).
+		Order(user.ByBanAt(entsql.OrderDesc()), user.ByID(entsql.OrderDesc())).
+		Limit(500).
+		All(ctx)
+}
+
+// ---- 举报 ----
+
+// ReportReasons 是举报理由，按页面上显示的顺序。
+var ReportReasons = []report.Reason{report.ReasonSpam, report.ReasonAbuse, report.ReasonIllegal, report.ReasonOther}
+
+// Report 举报一层楼。不能举报自己的、已删除的楼层；理由选"其他"时要写说明。
+// 同一个人对同一层楼已经有一条没处理的举报时，不再新建，直接返回那一条。
+func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, reason report.Reason, note string) (*ent.Report, error) {
+	if err := s.checkMuted(reporter); err != nil {
+		return nil, err
+	}
+	note = strings.Join(strings.Fields(note), " ")
+	fe := FormError{}
+	if report.ReasonValidator(reason) != nil {
+		fe["reason"] = "err.report_reason"
+	}
+	switch {
+	case utf8.RuneCountInString(note) > maxReason:
+		fe["note"] = "err.reason_long"
+	case reason == report.ReasonOther && note == "":
+		fe["note"] = "err.report_note"
+	}
+	if len(fe) > 0 {
+		return nil, fe
+	}
+	var r *ent.Report
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		p, t, err := postAndThread(ctx, tx, postID)
+		if err != nil {
+			return err
+		}
+		if p.DeletedAt != nil || t.DeletedAt != nil {
+			return ErrNotFound
+		}
+		if p.AuthorID == reporter.ID {
+			return ErrForbidden
+		}
+		r, err = tx.Report.Query().
+			Where(report.PostID(p.ID), report.ReporterID(reporter.ID), report.StatusEQ(report.StatusOpen)).
+			First(ctx)
+		if err == nil || !ent.IsNotFound(err) {
+			return err
+		}
+		r, err = tx.Report.Create().
+			SetPostID(p.ID).SetReporterID(reporter.ID).
+			SetReason(reason).SetNote(truncate(note, 600)).
+			SetCreatedAt(s.Now()).
+			Save(ctx)
+		return err
+	})
+	return r, err
+}
+
+// ReportedBy 返回 userID 在这些楼层里举报过、还没处理的那些（楼层页上显示"已举报"）。
+func (s *Service) ReportedBy(ctx context.Context, userID int, postIDs []int) (map[int]bool, error) {
+	out := map[int]bool{}
+	if userID == 0 || len(postIDs) == 0 {
+		return out, nil
+	}
+	ids, err := s.db.Report.Query().
+		Where(report.ReporterID(userID), report.PostIDIn(postIDs...), report.StatusEQ(report.StatusOpen)).
+		Select(report.FieldPostID).
+		Ints(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
+// OpenReportCount 是有多少层楼还有没处理的举报（导航栏上的数字）。
+func (s *Service) OpenReportCount(ctx context.Context) (int, error) {
+	ids, err := s.db.Report.Query().
+		Where(report.StatusEQ(report.StatusOpen)).
+		Unique(true).
+		Select(report.FieldPostID).
+		Ints(ctx)
+	return len(ids), err
+}
+
+// ReportGroup 是举报队列里的一项：一层楼和它收到的所有没处理的举报。
+type ReportGroup struct {
+	Post    *ent.Post     // 带着主题（和版块）、作者
+	Reports []*ent.Report // 带着举报人，最新的在前
+}
+
+// ReasonCount 是一种理由被举报了几次。
+type ReasonCount struct {
+	Reason report.Reason
+	Count  int
+}
+
+// Reasons 按 ReportReasons 的顺序统计每种理由的次数，没出现的不返回。
+func (g ReportGroup) Reasons() []ReasonCount {
+	var out []ReasonCount
+	for _, reason := range ReportReasons {
+		n := 0
+		for _, r := range g.Reports {
+			if r.Reason == reason {
+				n++
+			}
+		}
+		if n > 0 {
+			out = append(out, ReasonCount{reason, n})
+		}
+	}
+	return out
+}
+
+// OpenReports 返回举报队列：按楼层分组，最近被举报的在前，最多 limit 层楼。
+func (s *Service) OpenReports(ctx context.Context, limit int) ([]ReportGroup, error) {
+	reps, err := s.db.Report.Query().
+		Where(report.StatusEQ(report.StatusOpen)).
+		WithReporter().
+		WithPost(func(q *ent.PostQuery) {
+			q.WithAuthor().WithThread(func(q *ent.ThreadQuery) { q.WithBoard() })
+		}).
+		Order(report.ByID(entsql.OrderDesc())).
+		Limit(1000).
+		All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var groups []ReportGroup
+	at := map[int]int{}
+	for _, r := range reps {
+		p := r.Edges.Post
+		if p == nil || p.DeletedAt != nil || p.Edges.Thread == nil || p.Edges.Thread.DeletedAt != nil {
+			continue
+		}
+		i, ok := at[p.ID]
+		if !ok {
+			if len(groups) >= limit {
+				continue
+			}
+			i = len(groups)
+			at[p.ID] = i
+			groups = append(groups, ReportGroup{Post: p})
+		}
+		groups[i].Reports = append(groups[i].Reports, r)
+	}
+	return groups, nil
+}
+
+// DismissReports 忽略一层楼上所有没处理的举报（版主），返回忽略了几条。
+func (s *Service) DismissReports(ctx context.Context, actor *ent.User, postID int) (int, error) {
+	if !CanModerate(actor) {
+		return 0, ErrForbidden
+	}
+	n := 0
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		p, t, err := postAndThread(ctx, tx, postID)
+		if err != nil {
+			return err
+		}
+		if n, err = tx.Report.Update().
+			Where(report.PostID(p.ID), report.StatusEQ(report.StatusOpen)).
+			SetStatus(report.StatusDismissed).SetHandledBy(actor.ID).SetHandledAt(s.Now()).
+			Save(ctx); err != nil || n == 0 {
+			return err
+		}
+		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionReportDismiss, thread: t, floor: p.Floor, targetUser: p.AuthorID, detail: strconv.Itoa(n)})
+	})
+	return n, err
+}
+
+// resolveReports 把没处理的举报标成已处理：楼层被删掉之后，它的举报也就处理完了。
+func (s *Service) resolveReports(ctx context.Context, tx *ent.Tx, actor *ent.User, where predicate.Report) error {
+	return tx.Report.Update().
+		Where(report.StatusEQ(report.StatusOpen), where).
+		SetStatus(report.StatusResolved).SetHandledBy(actor.ID).SetHandledAt(s.Now()).
+		Exec(ctx)
+}
+
+// softDeletePost 删掉一层楼（不是 1 楼），并处理掉它的举报。
+func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.User, p *ent.Post) (*ent.Post, error) {
+	p, err := tx.Post.UpdateOneID(p.ID).SetDeletedAt(s.Now()).SetDeletedBy(actor.ID).Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return p, s.resolveReports(ctx, tx, actor, report.PostID(p.ID))
+}
+
+// softDeleteThread 删掉整个主题：版块的主题数减一，主题里所有楼层的举报都算处理了。
+func (s *Service) softDeleteThread(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread) (*ent.Thread, error) {
+	t, err := tx.Thread.UpdateOneID(t.ID).SetDeletedAt(s.Now()).SetDeletedBy(actor.ID).Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(-1).Exec(ctx); err != nil {
+		return nil, err
+	}
+	return t, s.resolveReports(ctx, tx, actor, report.HasPostWith(post.ThreadID(t.ID)))
+}

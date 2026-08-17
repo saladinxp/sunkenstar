@@ -55,9 +55,11 @@ type PostEdges struct {
 	Author *User `json:"author,omitempty"`
 	// Reactions holds the value of the reactions edge.
 	Reactions []*Reaction `json:"reactions,omitempty"`
+	// Reports holds the value of the reports edge.
+	Reports []*Report `json:"reports,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes [4]bool
 }
 
 // ThreadOrErr returns the Thread value or an error if the edge
@@ -89,6 +91,15 @@ func (e PostEdges) ReactionsOrErr() ([]*Reaction, error) {
 		return e.Reactions, nil
 	}
 	return nil, &NotLoadedError{edge: "reactions"}
+}
+
+// ReportsOrErr returns the Reports value or an error if the edge
+// was not loaded in eager-loading.
+func (e PostEdges) ReportsOrErr() ([]*Report, error) {
+	if e.loadedTypes[3] {
+		return e.Reports, nil
+	}
+	return nil, &NotLoadedError{edge: "reports"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -219,6 +230,11 @@ func (_m *Post) QueryAuthor() *UserQuery {
 // QueryReactions queries the "reactions" edge of the Post entity.
 func (_m *Post) QueryReactions() *ReactionQuery {
 	return NewPostClient(_m.config).QueryReactions(_m)
+}
+
+// QueryReports queries the "reports" edge of the Post entity.
+func (_m *Post) QueryReports() *ReportQuery {
+	return NewPostClient(_m.config).QueryReports(_m)
 }
 
 // Update returns a builder for updating this Post.

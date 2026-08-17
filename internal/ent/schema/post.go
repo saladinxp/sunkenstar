@@ -35,6 +35,7 @@ func (Post) Edges() []ent.Edge {
 		edge.From("thread", Thread.Type).Ref("posts").Field("thread_id").Unique().Required(),
 		edge.From("author", User.Type).Ref("posts").Field("author_id").Unique().Required(),
 		edge.To("reactions", Reaction.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("reports", Report.Type),
 	}
 }
 

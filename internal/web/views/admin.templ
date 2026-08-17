@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/update"
 )
@@ -14,6 +15,12 @@ templ AdminPage(p Page, d AdminData) {
 		<div class="narrow">
 			<p class="chip-mono">CONSOLE</p>
 			<h1 class="form-title">{ i18n.T(ctx, "admin.heading") }</h1>
+			if p.OpenReports > 0 {
+				<div class="callout callout-row">
+					<p>{ i18n.T(ctx, "reports.pending", p.OpenReports) }</p>
+					<a class="btn btn-sm btn-primary" href="/admin/reports">{ i18n.T(ctx, "reports.go") } →</a>
+				</div>
+			}
 			<div class="stats">
 				<div class="stat card hud">
 					@label("admin.users", "USERS")
@@ -319,11 +326,13 @@ templ backupInner(d BackupData) {
 										}
 									</td>
 									<td class="num mono bak-nowrap">{ backup.Size(f.Size) }</td>
-									<td class="bak-act">
-										<a class="btn btn-sm btn-ghost" href={ templ.URL(bakURL(f.Name)) } download>{ i18n.T(ctx, "bak.download") }</a>
-										<form method="post" action={ templ.URL(bakDeleteURL(f.Name)) } hx-post={ bakDeleteURL(f.Name) } hx-target="#backup" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "bak.confirm_delete", f.Name) } hx-disabled-elt="find button">
-											<button class="btn btn-sm btn-ghost" type="submit">{ i18n.T(ctx, "bak.delete") }</button>
-										</form>
+									<td>
+										<div class="bak-act">
+											<a class="btn btn-sm btn-ghost" href={ templ.URL(bakURL(f.Name)) } download>{ i18n.T(ctx, "bak.download") }</a>
+											<form method="post" action={ templ.URL(bakDeleteURL(f.Name)) } hx-post={ bakDeleteURL(f.Name) } hx-target="#backup" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "bak.confirm_delete", f.Name) } hx-disabled-elt="find button">
+												<button class="btn btn-sm btn-ghost" type="submit">{ i18n.T(ctx, "bak.delete") }</button>
+											</form>
+										</div>
 									</td>
 								</tr>
 							}
@@ -370,13 +379,167 @@ templ tokenCancel() {
 	</form>
 }
 
+// modHead 是版务页（举报、封禁名单、管理日志）共用的标题和标签。
+templ modHead(p Page, on ModTab) {
+	<p class="chip-mono">MODERATION</p>
+	<h1 class="form-title">{ i18n.T(ctx, "nav.mod") }</h1>
+	<nav class="seg mod-tabs" aria-label={ i18n.T(ctx, "nav.mod") }>
+		<a href="/admin/reports" class={ templ.KV("on", on == TabReports) }>
+			{ i18n.T(ctx, "mod.tab.reports") }
+			@reportCount(p)
+		</a>
+		<a href="/admin/bans" class={ templ.KV("on", on == TabBans) }>{ i18n.T(ctx, "mod.tab.bans") }</a>
+		<a href="/admin/log" class={ templ.KV("on", on == TabLog) }>{ i18n.T(ctx, "mod.tab.log") }</a>
+	</nav>
+}
+
+// ReportsPage 是举报队列：每层楼一张卡片，可以删除、忽略、去看看、处理作者。
+templ ReportsPage(p Page, d ReportsData) {
+	@Layout(p) {
+		<div class="narrow">
+			@modHead(p, TabReports)
+			if len(d.Groups) == 0 {
+				<p class="empty">{ i18n.T(ctx, "reports.empty") }</p>
+			} else {
+				<p class="muted mod-intro">{ i18n.T(ctx, "reports.intro") }</p>
+				<ol class="report-list">
+					for _, g := range d.Groups {
+						@reportCard(p, g)
+					}
+				</ol>
+			}
+		</div>
+	}
+}
+
+templ reportCard(p Page, g forum.ReportGroup) {
+	<li class="card report-card">
+		<header class="report-head">
+			<span class="report-tags">
+				for _, rc := range g.Reasons() {
+					<span class="tag tag-warn">
+						{ i18n.T(ctx, reasonKey(rc.Reason)) }
+						if rc.Count > 1 {
+							<span class="report-times">×{ itoa(rc.Count) }</span>
+						}
+					</span>
+				}
+			</span>
+			<time class="report-when" datetime={ isoTime(g.Reports[0].CreatedAt) } title={ fullTime(g.Reports[0].CreatedAt) }>{ bakTime(g.Reports[0].CreatedAt) }</time>
+		</header>
+		<p class="report-where">
+			<a href={ floorURL(g.Post.ThreadID, g.Post.Floor) }>{ g.Post.Edges.Thread.Title }</a>
+			<span class="muted">
+				· { floorLabel(ctx, g.Post.Floor) }
+				if b := boardOf(g.Post.Edges.Thread); b != nil {
+					· { b.Name }
+				}
+			</span>
+		</p>
+		<div class="report-quote">
+			<p class="report-author">
+				<span class={ avatarClass(authorName(g.Post.Edges.Author)) + " av-sm" } aria-hidden="true">{ initial(authorName(g.Post.Edges.Author)) }</span>
+				<a href={ userURL(authorName(g.Post.Edges.Author)) }>{ authorName(g.Post.Edges.Author) }</a>
+				<time class="muted" datetime={ isoTime(g.Post.CreatedAt) } title={ fullTime(g.Post.CreatedAt) }>{ bakTime(g.Post.CreatedAt) }</time>
+			</p>
+			<p class="report-excerpt">{ postExcerpt(g.Post) }</p>
+		</div>
+		<ul class="report-who">
+			for _, r := range shownReports(g) {
+				<li>
+					<a href={ userURL(authorName(r.Edges.Reporter)) }>{ authorName(r.Edges.Reporter) }</a>
+					<span class="muted">{ i18n.T(ctx, reasonKey(r.Reason)) }</span>
+					if r.Note != "" {
+						<q>{ r.Note }</q>
+					}
+				</li>
+			}
+			if hiddenReports(g) > 0 {
+				<li class="muted">{ i18n.T(ctx, "reports.more", hiddenReports(g)) }</li>
+			}
+		</ul>
+		<footer class="report-acts">
+			<a class="act" href={ floorURL(g.Post.ThreadID, g.Post.Floor) }>{ i18n.T(ctx, "reports.view") }</a>
+			if forum.CanRestrict(p.User, g.Post.Edges.Author) {
+				<a class="act" href={ templ.SafeURL(userURL(authorName(g.Post.Edges.Author)) + "#ban") }>{ i18n.T(ctx, "reports.author") }</a>
+			}
+			<span class="report-btns">
+				<form method="post" action={ dismissURL(g.Post.ID) } class="inline">
+					<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "reports.dismiss") }</button>
+				</form>
+				@deleteMenu(g.Post, true, reportDeleteReason(ctx, g), "/admin/reports")
+			</span>
+		</footer>
+	</li>
+}
+
+// BansPage 是封禁名单：现在被禁言或封禁的人，可以解除。
+templ BansPage(p Page, d BansData) {
+	@Layout(p) {
+		<div class="narrow">
+			@modHead(p, TabBans)
+			if len(d.Users) == 0 {
+				<p class="empty">{ i18n.T(ctx, "bans.empty") }</p>
+			} else {
+				<p class="muted mod-intro">{ i18n.T(ctx, "bans.intro") }</p>
+				<div class="card table-wrap">
+					<table class="table bans">
+						<thead>
+							<tr>
+								<th>{ i18n.T(ctx, "bans.user") }</th>
+								<th>{ i18n.T(ctx, "bans.kind") }</th>
+								<th>{ i18n.T(ctx, "ban.until_label") }</th>
+								<th>{ i18n.T(ctx, "ban.reason_label") }</th>
+								<th>{ i18n.T(ctx, "ban.by_label") }</th>
+								<th></th>
+							</tr>
+						</thead>
+						<tbody>
+							for _, u := range d.Users {
+								if b := banOf(u); b != nil {
+									<tr>
+										<td>
+											<span class="bans-user">
+												<span class={ avatarClass(u.Username) + " av-sm" } aria-hidden="true">{ initial(u.Username) }</span>
+												<a href={ templ.SafeURL(userURL(u.Username) + "#ban") }>{ u.Username }</a>
+											</span>
+										</td>
+										<td><span class="tag tag-warn">{ i18n.T(ctx, banKindKey(b)) }</span></td>
+										<td class="bak-nowrap">{ banUntil(ctx, b) }</td>
+										<td class="bans-reason">{ b.Reason }</td>
+										<td class="bak-nowrap">
+											if d.by(u) != "" {
+												<a href={ userURL(d.by(u)) }>{ d.by(u) }</a>
+											}
+											if b.At != nil {
+												<span class="muted bans-at">{ bakTime(*b.At) }</span>
+											}
+										</td>
+										<td>
+											if d.canLift(u) {
+												<form method="post" action={ liftURL(u.Username) } class="bak-act">
+													<input type="hidden" name="next" value="/admin/bans"/>
+													<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "ban.lift") }</button>
+												</form>
+											}
+										</td>
+									</tr>
+								}
+							}
+						</tbody>
+					</table>
+				</div>
+			}
+		</div>
+	}
+}
+
 // ModLogPage 是管理日志页，版主和管理员都能看。
 templ ModLogPage(p Page, d ModLogData) {
 	@Layout(p) {
 		<div class="narrow">
-			<p class="chip-mono">MOD LOG</p>
-			<h1 class="form-title">{ i18n.T(ctx, "log.heading") }</h1>
-			<p class="muted">{ i18n.T(ctx, "log.intro") }</p>
+			@modHead(p, TabLog)
+			<p class="muted mod-intro">{ i18n.T(ctx, "log.intro") }</p>
 			@modLogTable(d.Logs)
 			@Pager(logPrev(d), logNext(d), "")
 		</div>
@@ -422,7 +585,7 @@ templ modLogTable(logs []*ent.ModLog) {
 								} else if l.Action == "thread_edit" {
 									{ i18n.T(ctx, "log.old_title", l.Detail) }
 								} else {
-									{ l.Detail }
+									{ logDetail(ctx, l) }
 								}
 							</td>
 						</tr>

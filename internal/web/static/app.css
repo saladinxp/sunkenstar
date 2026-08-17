@@ -585,7 +585,7 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
   font-size: 13px;
 }
 .act-pop p { margin: 0; color: var(--ink-2); }
-.act-pop input { width: 260px; max-width: 100%; font-size: 13px; }
+.act-pop input[type="text"] { width: 260px; max-width: 100%; font-size: 13px; }
 .act-pop .btn { justify-self: end; }
 .btn-danger { border-color: var(--p-red); background: var(--p-red); color: #fff; }
 .btn-danger:hover { border-color: var(--p-red); color: #fff; filter: brightness(1.08); }
@@ -612,6 +612,86 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .form-btns { display: flex; gap: 8px; }
 .role-form { display: flex; align-items: center; gap: 8px; }
 .role-form label { color: var(--ink-3); font-size: 13px; }
+
+/* 举报：楼层上的弹层 */
+.act-done { color: var(--ink-3); font-size: 13px; }
+.act-pop .act-pop-title { color: var(--ink); font-weight: 600; }
+.report-pop { width: 264px; }
+.report-reasons { display: grid; gap: 2px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.radio, .check { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13.5px; cursor: pointer; }
+.radio { padding: 5px 8px; border-radius: var(--r-sm); }
+.radio:hover { background: var(--soft); color: var(--ink); }
+.radio:has(input:checked) { background: var(--accent-soft); color: var(--accent); }
+.radio input, .check input { flex: none; margin: 0; accent-color: var(--accent); }
+.act-pop.report-pop input[type="text"] { width: 100%; }
+.act-pop .form-error { margin: 0; color: var(--p-red); }
+
+/* 被禁言时页头下面的提示条、登录页的封禁提示 */
+.ban-bar { border-bottom: 1px solid color-mix(in srgb, var(--p-red) 28%, transparent); background: color-mix(in srgb, var(--p-red) 9%, var(--bg)); color: var(--ink); font-size: 13.5px; }
+.ban-bar p { margin: 0 auto; padding-top: 9px; padding-bottom: 9px; }
+.callout-danger { border-color: color-mix(in srgb, var(--p-red) 40%, transparent); background: color-mix(in srgb, var(--p-red) 8%, transparent); }
+
+/* 导航上待处理举报的数字 */
+.nav-count { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--p-red); color: #fff; font: 600 11px/1 var(--sans); letter-spacing: 0; }
+
+/* 版务页：标签、举报队列、封禁名单 */
+.mod-tabs { margin: 0 0 18px; }
+.mod-tabs a { display: inline-flex; align-items: center; }
+.mod-intro { margin: 0 0 14px; font-size: 13.5px; }
+.report-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.report-card { padding: 16px 18px; }
+.report-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.report-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.report-tags .tag { margin: 0; vertical-align: 0; }
+.report-times { margin-left: 3px; }
+.report-when { color: var(--ink-3); font: 12px var(--mono); }
+.report-where { margin: 10px 0 0; font-size: 15px; font-weight: 600; line-height: 1.5; }
+.report-where a:hover { color: var(--accent); }
+.report-where .muted { font-size: 13px; font-weight: 400; }
+.report-quote { margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid var(--line-2); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--soft); }
+.report-author { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; }
+.report-author time { font: 400 12px var(--mono); }
+.report-excerpt { margin: 6px 0 0; color: var(--ink-2); font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
+.report-who { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.report-who a { font-weight: 600; }
+.report-who q { color: var(--ink-2); overflow-wrap: anywhere; }
+.report-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.report-btns { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.report-btns form { margin: 0; }
+.report-btns .act-menu > summary.act { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid var(--p-red); border-radius: var(--r-sm); color: var(--p-red); font-size: 13px; font-weight: 600; line-height: 1.25; }
+.report-btns .act-menu > summary.act:hover, .report-btns .act-menu[open] > summary.act { background: var(--p-red); color: #fff; }
+.bans-user { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.bans-user a { font-weight: 600; }
+.bans-reason { min-width: 140px; color: var(--ink-2); overflow-wrap: anywhere; }
+.bans-at { display: block; font-size: 12px; }
+.table.bans td { vertical-align: middle; }
+.table .tag { white-space: nowrap; }
+
+/* 个人主页上的处罚面板 */
+.ban-box { margin-top: 14px; }
+.ban-sum { display: flex; align-items: center; gap: 10px; padding: 12px 18px; list-style: none; cursor: pointer; user-select: none; }
+.ban-sum::-webkit-details-marker { display: none; }
+.ban-sum .tag { margin: 0; vertical-align: 0; }
+.ban-sum-text { color: var(--ink-2); font-size: 13.5px; }
+.ban-sum-caret { flex: none; width: 7px; height: 7px; margin-left: auto; border-right: 1.5px solid var(--ink-3); border-bottom: 1.5px solid var(--ink-3); transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.ban-box[open] .ban-sum-caret { transform: translateY(2px) rotate(-135deg); }
+.ban-body { display: grid; gap: 14px; padding: 2px 18px 18px; }
+.ban-now { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--p-red) 30%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--p-red) 6%, transparent); }
+.ban-now form { margin: 0; }
+.ban-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 13.5px; }
+.ban-facts dt { color: var(--ink-3); }
+.ban-facts dd { margin: 0; overflow-wrap: anywhere; }
+.ban-form { display: grid; gap: 10px; }
+.ban-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ban-row select { width: auto; padding: 6px 10px; font-size: 13.5px; }
+.seg-radio { display: inline-flex; gap: 2px; min-width: 0; margin: 0; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); }
+.seg-radio label { position: relative; cursor: pointer; }
+.seg-radio input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.seg-radio span { display: block; padding: 5px 16px; border-radius: var(--r-sm); color: var(--ink-2); font-size: 13.5px; }
+.seg-radio input:checked + span { background: var(--card); color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.seg-radio input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ban-form .hint { margin: 0; line-height: 1.6; }
+.ban-form .form-btns { justify-content: flex-end; }
 
 /* 表情回应 */
 .reactions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -854,7 +934,9 @@ button.rx:hover { border-color: var(--accent-line); }
   .form-grid { grid-template-columns: minmax(0, 1fr); padding: 18px; }
   .form-actions .hint, .reply-bar .hint { display: none; }
   .form-actions, .reply-bar { justify-content: flex-end; }
-  .profile { padding: 20px 18px; }
+  .profile { flex-wrap: wrap; gap: 14px 16px; padding: 20px 18px; }
+  .profile > div { flex: 1; min-width: 0; }
+  .profile-actions.role-form { width: 100%; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
   .stats { gap: 8px; }
   .stat { padding: 12px 14px; }
   .stat b { font-size: 24px; }

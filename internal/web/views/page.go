@@ -17,6 +17,7 @@ import (
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -43,6 +44,9 @@ type Page struct {
 	Mode     string // auto、light、dark
 
 	UpdateReady bool // 有新版本（只对管理员为 true，导航栏上显示一个小点）
+
+	Ban         *forum.Restriction // 当前用户被禁言时不为空：页头下面显示一条提示
+	OpenReports int                // 待处理的举报（按楼层算），只对版主和管理员有值
 }
 
 // Stage 是品牌的"苏醒阶段"，跟着版本走：星星先沉在海平线下（蛰伏），慢慢浮出透光（微光），
@@ -71,8 +75,14 @@ func (p Page) stage() Stage { return StageOf(p.Version) }
 
 func (p Page) IsAdmin() bool { return p.User != nil && p.User.Role == user.RoleAdmin }
 
-// IsMod 表示版主（不是管理员）：导航栏上显示管理日志的入口。
+// IsMod 表示版主（不是管理员）。
 func (p Page) IsMod() bool { return p.User != nil && p.User.Role == user.RoleModerator }
+
+// CanMod 表示版主或管理员：导航栏上显示"版务"入口。
+func (p Page) CanMod() bool { return forum.CanModerate(p.User) }
+
+// canPost 表示导航栏上显示"发新帖"：登录了而且没被禁言。
+func (p Page) canPost() bool { return p.User != nil && p.Ban == nil }
 
 func (p Page) desc(ctx context.Context) string {
 	if p.SiteDesc != "" {
@@ -122,8 +132,10 @@ type ThreadData struct {
 
 // Viewer 是渲染楼层时"谁在看"：决定显示哪些按钮，以及删除楼层的人叫什么。
 type Viewer struct {
-	User  *ent.User
-	Names map[int]string // 用户 ID → 用户名，只装删除了楼层或主题的人
+	User     *ent.User
+	Names    map[int]string // 用户 ID → 用户名，只装删除了楼层或主题的人
+	Muted    bool           // 被禁言了：不显示回复、编辑、回应、举报
+	Reported map[int]bool   // 自己举报过、还没处理的楼层
 }
 
 func (v Viewer) LoggedIn() bool { return v.User != nil }
@@ -131,11 +143,29 @@ func (v Viewer) LoggedIn() bool { return v.User != nil }
 // Mod 表示能管理帖子（版主和管理员）。
 func (v Viewer) Mod() bool { return forum.CanModerate(v.User) }
 
-func (v Viewer) canEdit(t *ent.Thread, p *ent.Post) bool { return forum.CanEdit(v.User, t, p) }
+// canDelete 表示能删除这层楼（被禁言也能删自己的）。
+func (v Viewer) canDelete(t *ent.Thread, p *ent.Post) bool { return forum.CanEdit(v.User, t, p) }
 
-// canReply 表示能回复：登录了、主题没删除，而且没锁定或者自己是版主。
+func (v Viewer) canEdit(t *ent.Thread, p *ent.Post) bool {
+	return !v.Muted && forum.CanEdit(v.User, t, p)
+}
+
+// canReact 表示能点表情回应。
+func (v Viewer) canReact(t *ent.Thread) bool { return v.User != nil && !v.Muted && t.DeletedAt == nil }
+
+// canReply 表示能回复：登录了、没被禁言、主题没删除，而且没锁定或者自己是版主。
 func (v Viewer) canReply(t *ent.Thread) bool {
-	return v.User != nil && t.DeletedAt == nil && (!t.Locked || v.Mod())
+	return v.User != nil && !v.Muted && t.DeletedAt == nil && (!t.Locked || v.Mod())
+}
+
+// canReport 表示显示"举报"：登录的普通成员看别人还在的楼层。版主直接处理，不用举报。
+func (v Viewer) canReport(t *ent.Thread, p *ent.Post) bool {
+	return v.User != nil && !v.Muted && !v.Mod() && p.AuthorID != v.User.ID && p.DeletedAt == nil && t.DeletedAt == nil
+}
+
+// hasActs 表示楼层底部要不要显示操作区。
+func (v Viewer) hasActs(t *ent.Thread, p *ent.Post) bool {
+	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p)
 }
 
 // deleteNeedsReason 表示删除时要不要填原因：版主删别人的帖子会写管理日志。
@@ -182,6 +212,34 @@ type ModLogData struct {
 }
 
 func logKey(l *ent.ModLog) string { return "log." + string(l.Action) }
+
+// logDetail 是日志"说明"一栏：大多数操作直接显示原因，处罚类的把时长、次数翻译成文字。
+func logDetail(ctx context.Context, l *ent.ModLog) string {
+	switch l.Action {
+	case modlog.ActionUserMute, modlog.ActionUserBan:
+		dur, reason, _ := strings.Cut(l.Detail, " · ")
+		if !slices.Contains(forum.BanDurations, dur) {
+			return l.Detail
+		}
+		if reason == "" {
+			return i18n.T(ctx, "ban.dur."+dur)
+		}
+		return i18n.T(ctx, "ban.dur."+dur) + " · " + reason
+	case modlog.ActionUserUnban:
+		if l.Detail == "mute" || l.Detail == "ban" {
+			return i18n.T(ctx, "ban.kind."+l.Detail)
+		}
+	case modlog.ActionUserPurge:
+		if n, err := strconv.Atoi(l.Detail); err == nil {
+			return i18n.T(ctx, "log.purged", n)
+		}
+	case modlog.ActionReportDismiss:
+		if n, err := strconv.Atoi(l.Detail); err == nil {
+			return i18n.T(ctx, "log.dismissed", n)
+		}
+	}
+	return l.Detail
+}
 
 // logTarget 是一条日志指向的东西：主题（和楼层）或用户。
 func logTarget(l *ent.ModLog) (text, href string) {
@@ -233,6 +291,136 @@ func logNext(d ModLogData) string {
 	return "/admin/log?page=" + strconv.Itoa(d.Page+1)
 }
 
+// ModTab 是版务页顶部的标签：举报、封禁名单、管理日志。
+type ModTab string
+
+const (
+	TabReports ModTab = "reports"
+	TabBans    ModTab = "bans"
+	TabLog     ModTab = "log"
+)
+
+// ReportsData 是举报队列页。
+type ReportsData struct {
+	Groups []forum.ReportGroup
+}
+
+// reportsShown 是每层楼在队列里最多列出几条举报，其余的折叠成"还有 N 条"。
+const reportsShown = 5
+
+func shownReports(g forum.ReportGroup) []*ent.Report {
+	return g.Reports[:min(len(g.Reports), reportsShown)]
+}
+
+func hiddenReports(g forum.ReportGroup) int { return max(len(g.Reports)-reportsShown, 0) }
+
+// reportReasons 是举报理由的选项。
+func reportReasons() []report.Reason { return forum.ReportReasons }
+
+func reasonKey(r report.Reason) string { return "report.reason." + string(r) }
+
+// reportDeleteReason 是在举报队列里删除时预填的原因：最多的那种举报理由。
+func reportDeleteReason(ctx context.Context, g forum.ReportGroup) string {
+	rc := g.Reasons()
+	if len(rc) == 0 {
+		return ""
+	}
+	best := rc[0]
+	for _, c := range rc[1:] {
+		if c.Count > best.Count {
+			best = c
+		}
+	}
+	return i18n.T(ctx, "reports.delete_reason", i18n.T(ctx, reasonKey(best.Reason)))
+}
+
+// postExcerpt 是队列里显示的楼层摘要：Markdown 原文去掉多余空白，截取前 240 个字。
+func postExcerpt(p *ent.Post) string {
+	s := strings.Join(strings.Fields(p.Body), " ")
+	if utf8.RuneCountInString(s) <= 240 {
+		return s
+	}
+	return string([]rune(s)[:240]) + "…"
+}
+
+// BansData 是封禁名单页。
+type BansData struct {
+	Users []*ent.User
+	Names map[int]string // 处理人 ID → 用户名
+	Me    *ent.User
+}
+
+func (d BansData) canLift(u *ent.User) bool { return forum.CanRestrict(d.Me, u) }
+
+func (d BansData) by(u *ent.User) string {
+	if u.BanBy == nil {
+		return ""
+	}
+	if n, ok := d.Names[*u.BanBy]; ok {
+		return n
+	}
+	return "#" + strconv.Itoa(*u.BanBy)
+}
+
+func banOf(u *ent.User) *forum.Restriction { return forum.RestrictionOf(u, time.Now()) }
+
+// banKindKey 是处罚类型的文字：禁言、封禁。
+func banKindKey(r *forum.Restriction) string { return "ban.kind." + string(r.Kind) }
+
+// banUntil 是处罚到什么时候："永久"或者具体时间。
+func banUntil(ctx context.Context, r *forum.Restriction) string {
+	if r.Until == nil {
+		return i18n.T(ctx, "ban.forever")
+	}
+	return fullTime(*r.Until)
+}
+
+// banUntilShort 是处罚面板标题上的一句话："到 2026-12-22 10:43 UTC"或"永久"。
+func banUntilShort(ctx context.Context, r *forum.Restriction) string {
+	if r.Until == nil {
+		return i18n.T(ctx, "ban.forever")
+	}
+	return i18n.T(ctx, "ban.until_at", fullTime(*r.Until))
+}
+
+// banNotice 是被禁言的人在页头下面看到的提示。
+func banNotice(ctx context.Context, r *forum.Restriction) string {
+	var s string
+	if r.Until == nil {
+		s = i18n.T(ctx, "ban.notice_forever")
+	} else {
+		s = i18n.T(ctx, "ban.notice_until", fullTime(*r.Until))
+	}
+	if r.Reason != "" {
+		s = sentences(ctx, s, i18n.T(ctx, "ban.reason_is", r.Reason))
+	}
+	return s
+}
+
+// bannedText 是被封禁的人登录时看到的提示。
+func bannedText(ctx context.Context, e *forum.BannedError) string {
+	var s string
+	if e.Until == nil {
+		s = i18n.T(ctx, "err.banned_forever")
+	} else {
+		s = i18n.T(ctx, "err.banned_until", fullTime(*e.Until))
+	}
+	if e.Reason != "" {
+		s = sentences(ctx, s, i18n.T(ctx, "ban.reason_is", e.Reason))
+	}
+	return s
+}
+
+// sentences 把两句话接起来：英文中间空一格，中文句号后面直接接。
+func sentences(ctx context.Context, a, b string) string {
+	if isEN(ctx) {
+		return a + " " + b
+	}
+	return a + b
+}
+
+func banDurations() []string { return forum.BanDurations }
+
 // NewThreadData 是发帖页。
 type NewThreadData struct {
 	Boards  []*ent.Board
@@ -250,6 +438,7 @@ type AuthData struct {
 	Next      string
 	FirstUser bool
 	Errors    map[string]string
+	Banned    *forum.BannedError // 登录的账号被封禁了
 }
 
 // UserData 是个人主页。
@@ -260,6 +449,10 @@ type UserData struct {
 	HasMore  bool
 	IsSelf   bool
 	CanRoles bool // 管理员看别人的主页：可以修改身份
+	CanBan   bool // 版主看普通成员（管理员还能看版主）：可以禁言、封禁
+	ShowBan  bool // 显示处罚状态：版主和管理员看别人的主页
+	Ban      *forum.Restriction
+	BanBy    string // 处理人的用户名
 }
 
 // roleOptions 是身份下拉框的选项。
@@ -444,6 +637,10 @@ func deleteURL(postID int) string    { return fmt.Sprintf("/p/%d/delete", postID
 func restoreURL(postID int) string   { return fmt.Sprintf("/p/%d/restore", postID) }
 func modURL(threadID int) string     { return fmt.Sprintf("/t/%d/mod", threadID) }
 func roleURL(name string) string     { return userURL(name) + "/role" }
+func restrictURL(name string) string { return userURL(name) + "/restrict" }
+func liftURL(name string) string     { return userURL(name) + "/unrestrict" }
+func reportURL(postID int) string    { return fmt.Sprintf("/p/%d/report", postID) }
+func dismissURL(postID int) string   { return fmt.Sprintf("/admin/reports/%d/dismiss", postID) }
 func loginURL(next string) string    { return "/login?next=" + url.QueryEscape(next) }
 func registerURL(next string) string { return "/register?next=" + url.QueryEscape(next) }
 
@@ -696,6 +893,8 @@ func navKey(p Page) string {
 		return "active"
 	case strings.HasPrefix(p.Path, "/?") && strings.Contains(p.Path, "sort=new"):
 		return "new"
+	case strings.HasPrefix(p.Path, "/admin/reports"), strings.HasPrefix(p.Path, "/admin/bans"), strings.HasPrefix(p.Path, "/admin/log"):
+		return "mod"
 	case strings.HasPrefix(p.Path, "/admin"):
 		return "admin"
 	}

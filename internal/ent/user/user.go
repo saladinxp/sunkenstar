@@ -31,6 +31,16 @@ const (
 	FieldRole = "role"
 	// FieldBio holds the string denoting the bio field in the database.
 	FieldBio = "bio"
+	// FieldBanKind holds the string denoting the ban_kind field in the database.
+	FieldBanKind = "ban_kind"
+	// FieldBanUntil holds the string denoting the ban_until field in the database.
+	FieldBanUntil = "ban_until"
+	// FieldBanAt holds the string denoting the ban_at field in the database.
+	FieldBanAt = "ban_at"
+	// FieldBanBy holds the string denoting the ban_by field in the database.
+	FieldBanBy = "ban_by"
+	// FieldBanReason holds the string denoting the ban_reason field in the database.
+	FieldBanReason = "ban_reason"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
 	EdgeSessions = "sessions"
 	// EdgeThreads holds the string denoting the threads edge name in mutations.
@@ -43,6 +53,8 @@ const (
 	EdgeReactions = "reactions"
 	// EdgeModLogs holds the string denoting the mod_logs edge name in mutations.
 	EdgeModLogs = "mod_logs"
+	// EdgeReports holds the string denoting the reports edge name in mutations.
+	EdgeReports = "reports"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -87,6 +99,13 @@ const (
 	ModLogsInverseTable = "mod_logs"
 	// ModLogsColumn is the table column denoting the mod_logs relation/edge.
 	ModLogsColumn = "actor_id"
+	// ReportsTable is the table that holds the reports relation/edge.
+	ReportsTable = "reports"
+	// ReportsInverseTable is the table name for the Report entity.
+	// It exists in this package in order to avoid circular dependency with the "report" package.
+	ReportsInverseTable = "reports"
+	// ReportsColumn is the table column denoting the reports relation/edge.
+	ReportsColumn = "reporter_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -100,6 +119,11 @@ var Columns = []string{
 	FieldPasswordHash,
 	FieldRole,
 	FieldBio,
+	FieldBanKind,
+	FieldBanUntil,
+	FieldBanAt,
+	FieldBanBy,
+	FieldBanReason,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -129,6 +153,10 @@ var (
 	DefaultBio string
 	// BioValidator is a validator for the "bio" field. It is called by the builders before save.
 	BioValidator func(string) error
+	// DefaultBanReason holds the default value on creation for the "ban_reason" field.
+	DefaultBanReason string
+	// BanReasonValidator is a validator for the "ban_reason" field. It is called by the builders before save.
+	BanReasonValidator func(string) error
 )
 
 // Role defines the type for the "role" enum field.
@@ -155,6 +183,29 @@ func RoleValidator(r Role) error {
 		return nil
 	default:
 		return fmt.Errorf("user: invalid enum value for role field: %q", r)
+	}
+}
+
+// BanKind defines the type for the "ban_kind" enum field.
+type BanKind string
+
+// BanKind values.
+const (
+	BanKindMute BanKind = "mute"
+	BanKindBan  BanKind = "ban"
+)
+
+func (bk BanKind) String() string {
+	return string(bk)
+}
+
+// BanKindValidator is a validator for the "ban_kind" field enum values. It is called by the builders before save.
+func BanKindValidator(bk BanKind) error {
+	switch bk {
+	case BanKindMute, BanKindBan:
+		return nil
+	default:
+		return fmt.Errorf("user: invalid enum value for ban_kind field: %q", bk)
 	}
 }
 
@@ -204,6 +255,31 @@ func ByRole(opts ...sql.OrderTermOption) OrderOption {
 // ByBio orders the results by the bio field.
 func ByBio(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBio, opts...).ToFunc()
+}
+
+// ByBanKind orders the results by the ban_kind field.
+func ByBanKind(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBanKind, opts...).ToFunc()
+}
+
+// ByBanUntil orders the results by the ban_until field.
+func ByBanUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBanUntil, opts...).ToFunc()
+}
+
+// ByBanAt orders the results by the ban_at field.
+func ByBanAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBanAt, opts...).ToFunc()
+}
+
+// ByBanBy orders the results by the ban_by field.
+func ByBanBy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBanBy, opts...).ToFunc()
+}
+
+// ByBanReason orders the results by the ban_reason field.
+func ByBanReason(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBanReason, opts...).ToFunc()
 }
 
 // BySessionsCount orders the results by sessions count.
@@ -289,6 +365,20 @@ func ByModLogs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newModLogsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByReportsCount orders the results by reports count.
+func ByReportsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newReportsStep(), opts...)
+	}
+}
+
+// ByReports orders the results by reports terms.
+func ByReports(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReportsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -329,5 +419,12 @@ func newModLogsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ModLogsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ModLogsTable, ModLogsColumn),
+	)
+}
+func newReportsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReportsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ReportsTable, ReportsColumn),
 	)
 }

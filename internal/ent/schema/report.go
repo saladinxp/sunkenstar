@@ -1,0 +1,41 @@
+package schema
+
+import (
+	"entgo.io/ent"
+	"entgo.io/ent/schema/edge"
+	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
+)
+
+// Report 是用户对一层楼的举报。版主在举报队列里处理：删掉那层楼（举报变成 resolved），
+// 或者忽略（dismissed）。同一个人对同一层楼只能有一条没处理的举报。
+type Report struct{ ent.Schema }
+
+func (Report) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int("post_id").Immutable(),
+		field.Int("reporter_id").Immutable(),
+		field.Enum("reason").Values("spam", "abuse", "illegal", "other").Immutable(),
+		field.String("note").MaxLen(600).Default("").Immutable(),
+		field.Enum("status").Values("open", "resolved", "dismissed").Default("open"),
+		// handled_by 是处理的人（版主，或者自己删帖的作者），不建外键。
+		field.Int("handled_by").Optional().Nillable(),
+		field.Time("handled_at").Optional().Nillable(),
+		field.Time("created_at").Default(now).Immutable(),
+	}
+}
+
+func (Report) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("post", Post.Type).Ref("reports").Field("post_id").Unique().Required().Immutable(),
+		edge.From("reporter", User.Type).Ref("reports").Field("reporter_id").Unique().Required().Immutable(),
+	}
+}
+
+func (Report) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("status", "created_at"),
+		index.Fields("post_id"),
+		index.Fields("reporter_id", "post_id"),
+	}
+}

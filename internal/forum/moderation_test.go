@@ -150,7 +150,7 @@ func TestDeleteAndRestore(t *testing.T) {
 		if err != nil || r4.Floor != 4 {
 			t.Fatalf("floor after delete = %d, %v", r4.Floor, err)
 		}
-		_, err = s.ToggleReaction(ctx, alice.ID, r2.ID, "👍")
+		_, err = s.ToggleReaction(ctx, alice, r2.ID, "👍")
 		wantErr(t, err, forum.ErrNotFound)
 		_, err = s.EditPost(ctx, bob, r2.ID, "", "改已删除的")
 		wantErr(t, err, forum.ErrNotFound)

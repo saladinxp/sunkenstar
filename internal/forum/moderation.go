@@ -125,6 +125,9 @@ func (s *Service) writeLog(ctx context.Context, tx *ent.Tx, actor *ent.User, l m
 // 1 楼同时可以改主题标题。内容和标题都没变时什么也不做。
 // 版主改别人的内容会写管理日志，被改掉的原文截取一段存在日志里。
 func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, title, body string) (*ent.Post, error) {
+	if err := s.checkMuted(actor); err != nil {
+		return nil, err
+	}
 	body = normalizeBody(body)
 	title = strings.Join(strings.Fields(title), " ")
 	var p *ent.Post
@@ -195,7 +198,7 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 }
 
 // DeletePost 删除一层楼。删除是软删除：楼层号保持连续，页面上显示"已删除"，版主还能看到原文、能恢复。
-// 1 楼代表整个主题，转给 DeleteThread。返回这层楼和它所在的主题。
+// 1 楼代表整个主题，转给 DeleteThread。这层楼上没处理的举报一起标成已处理。返回这层楼和它所在的主题。
 func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, reason string) (*ent.Post, *ent.Thread, error) {
 	p, t, err := s.PostWithThread(ctx, postID)
 	if err != nil {
@@ -224,7 +227,7 @@ func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, r
 		if p.DeletedAt != nil {
 			return nil
 		}
-		if p, err = tx.Post.UpdateOneID(p.ID).SetDeletedAt(s.Now()).SetDeletedBy(actor.ID).Save(ctx); err != nil {
+		if p, err = s.softDeletePost(ctx, tx, actor, p); err != nil {
 			return err
 		}
 		if actor.ID != p.AuthorID {
@@ -296,10 +299,7 @@ func (s *Service) DeleteThread(ctx context.Context, actor *ent.User, threadID in
 				return ErrHasReplies
 			}
 		}
-		if t, err = tx.Thread.UpdateOneID(t.ID).SetDeletedAt(s.Now()).SetDeletedBy(actor.ID).Save(ctx); err != nil {
-			return err
-		}
-		if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(-1).Exec(ctx); err != nil {
+		if t, err = s.softDeleteThread(ctx, tx, actor, t); err != nil {
 			return err
 		}
 		if actor.ID != t.AuthorID {

@@ -97,7 +97,7 @@ func (s *Service) IsFirstUser(ctx context.Context) (bool, error) {
 	return !exists, err
 }
 
-// Authenticate 用用户名或邮箱加密码登录。
+// Authenticate 用用户名或邮箱加密码登录。被封禁的用户返回 *BannedError。
 func (s *Service) Authenticate(ctx context.Context, login, password string) (*ent.User, error) {
 	login = strings.ToLower(strings.TrimSpace(login))
 	q := s.db.User.Query()
@@ -121,6 +121,10 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*en
 	if !ok {
 		return nil, FormError{"login": "err.login_failed"}
 	}
+	// 密码对了才告诉对方被封禁了，免得别人拿用户名就能试出谁被封了。
+	if r := s.Restriction(u); r.Ban() {
+		return nil, &BannedError{Until: r.Until, Reason: r.Reason}
+	}
 	return u, nil
 }
 
@@ -143,7 +147,7 @@ func (s *Service) CreateSession(ctx context.Context, userID int, ip, userAgent s
 	return token, exp, err
 }
 
-// UserBySession 根据令牌找到登录用户。令牌无效或过期时返回 nil, nil。
+// UserBySession 根据令牌找到登录用户。令牌无效、过期或者用户被封禁时返回 nil, nil。
 func (s *Service) UserBySession(ctx context.Context, token string) (*ent.User, error) {
 	if token == "" {
 		return nil, nil
@@ -157,6 +161,10 @@ func (s *Service) UserBySession(ctx context.Context, token string) (*ent.User, e
 	}
 	if err != nil {
 		return nil, err
+	}
+	// 封禁时会删掉对方的会话，这里再挡一次（比如数据库里直接改的封禁）。
+	if s.Restriction(sess.Edges.User).Ban() {
+		return nil, nil
 	}
 	return sess.Edges.User, nil
 }

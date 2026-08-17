@@ -9,6 +9,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
+	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
@@ -107,6 +108,76 @@ func (_c *UserCreate) SetNillableBio(v *string) *UserCreate {
 	return _c
 }
 
+// SetBanKind sets the "ban_kind" field.
+func (_c *UserCreate) SetBanKind(v user.BanKind) *UserCreate {
+	_c.mutation.SetBanKind(v)
+	return _c
+}
+
+// SetNillableBanKind sets the "ban_kind" field if the given value is not nil.
+func (_c *UserCreate) SetNillableBanKind(v *user.BanKind) *UserCreate {
+	if v != nil {
+		_c.SetBanKind(*v)
+	}
+	return _c
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (_c *UserCreate) SetBanUntil(v time.Time) *UserCreate {
+	_c.mutation.SetBanUntil(v)
+	return _c
+}
+
+// SetNillableBanUntil sets the "ban_until" field if the given value is not nil.
+func (_c *UserCreate) SetNillableBanUntil(v *time.Time) *UserCreate {
+	if v != nil {
+		_c.SetBanUntil(*v)
+	}
+	return _c
+}
+
+// SetBanAt sets the "ban_at" field.
+func (_c *UserCreate) SetBanAt(v time.Time) *UserCreate {
+	_c.mutation.SetBanAt(v)
+	return _c
+}
+
+// SetNillableBanAt sets the "ban_at" field if the given value is not nil.
+func (_c *UserCreate) SetNillableBanAt(v *time.Time) *UserCreate {
+	if v != nil {
+		_c.SetBanAt(*v)
+	}
+	return _c
+}
+
+// SetBanBy sets the "ban_by" field.
+func (_c *UserCreate) SetBanBy(v int) *UserCreate {
+	_c.mutation.SetBanBy(v)
+	return _c
+}
+
+// SetNillableBanBy sets the "ban_by" field if the given value is not nil.
+func (_c *UserCreate) SetNillableBanBy(v *int) *UserCreate {
+	if v != nil {
+		_c.SetBanBy(*v)
+	}
+	return _c
+}
+
+// SetBanReason sets the "ban_reason" field.
+func (_c *UserCreate) SetBanReason(v string) *UserCreate {
+	_c.mutation.SetBanReason(v)
+	return _c
+}
+
+// SetNillableBanReason sets the "ban_reason" field if the given value is not nil.
+func (_c *UserCreate) SetNillableBanReason(v *string) *UserCreate {
+	if v != nil {
+		_c.SetBanReason(*v)
+	}
+	return _c
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
 func (_c *UserCreate) AddSessionIDs(ids ...int) *UserCreate {
 	_c.mutation.AddSessionIDs(ids...)
@@ -197,6 +268,21 @@ func (_c *UserCreate) AddModLogs(v ...*ModLog) *UserCreate {
 	return _c.AddModLogIDs(ids...)
 }
 
+// AddReportIDs adds the "reports" edge to the Report entity by IDs.
+func (_c *UserCreate) AddReportIDs(ids ...int) *UserCreate {
+	_c.mutation.AddReportIDs(ids...)
+	return _c
+}
+
+// AddReports adds the "reports" edges to the Report entity.
+func (_c *UserCreate) AddReports(v ...*Report) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddReportIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_c *UserCreate) Mutation() *UserMutation {
 	return _c.mutation
@@ -247,6 +333,10 @@ func (_c *UserCreate) defaults() {
 	if _, ok := _c.mutation.Bio(); !ok {
 		v := user.DefaultBio
 		_c.mutation.SetBio(v)
+	}
+	if _, ok := _c.mutation.BanReason(); !ok {
+		v := user.DefaultBanReason
+		_c.mutation.SetBanReason(v)
 	}
 }
 
@@ -299,6 +389,19 @@ func (_c *UserCreate) check() error {
 	if v, ok := _c.mutation.Bio(); ok {
 		if err := user.BioValidator(v); err != nil {
 			return &ValidationError{Name: "bio", err: fmt.Errorf(`ent: validator failed for field "User.bio": %w`, err)}
+		}
+	}
+	if v, ok := _c.mutation.BanKind(); ok {
+		if err := user.BanKindValidator(v); err != nil {
+			return &ValidationError{Name: "ban_kind", err: fmt.Errorf(`ent: validator failed for field "User.ban_kind": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.BanReason(); !ok {
+		return &ValidationError{Name: "ban_reason", err: errors.New(`ent: missing required field "User.ban_reason"`)}
+	}
+	if v, ok := _c.mutation.BanReason(); ok {
+		if err := user.BanReasonValidator(v); err != nil {
+			return &ValidationError{Name: "ban_reason", err: fmt.Errorf(`ent: validator failed for field "User.ban_reason": %w`, err)}
 		}
 	}
 	return nil
@@ -359,6 +462,26 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Bio(); ok {
 		_spec.SetField(user.FieldBio, field.TypeString, value)
 		_node.Bio = value
+	}
+	if value, ok := _c.mutation.BanKind(); ok {
+		_spec.SetField(user.FieldBanKind, field.TypeEnum, value)
+		_node.BanKind = &value
+	}
+	if value, ok := _c.mutation.BanUntil(); ok {
+		_spec.SetField(user.FieldBanUntil, field.TypeTime, value)
+		_node.BanUntil = &value
+	}
+	if value, ok := _c.mutation.BanAt(); ok {
+		_spec.SetField(user.FieldBanAt, field.TypeTime, value)
+		_node.BanAt = &value
+	}
+	if value, ok := _c.mutation.BanBy(); ok {
+		_spec.SetField(user.FieldBanBy, field.TypeInt, value)
+		_node.BanBy = &value
+	}
+	if value, ok := _c.mutation.BanReason(); ok {
+		_spec.SetField(user.FieldBanReason, field.TypeString, value)
+		_node.BanReason = value
 	}
 	if nodes := _c.mutation.SessionsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -449,6 +572,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(modlog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ReportsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReportsTable,
+			Columns: []string{user.ReportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(report.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -592,6 +731,96 @@ func (u *UserUpsert) UpdateBio() *UserUpsert {
 	return u
 }
 
+// SetBanKind sets the "ban_kind" field.
+func (u *UserUpsert) SetBanKind(v user.BanKind) *UserUpsert {
+	u.Set(user.FieldBanKind, v)
+	return u
+}
+
+// UpdateBanKind sets the "ban_kind" field to the value that was provided on create.
+func (u *UserUpsert) UpdateBanKind() *UserUpsert {
+	u.SetExcluded(user.FieldBanKind)
+	return u
+}
+
+// ClearBanKind clears the value of the "ban_kind" field.
+func (u *UserUpsert) ClearBanKind() *UserUpsert {
+	u.SetNull(user.FieldBanKind)
+	return u
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (u *UserUpsert) SetBanUntil(v time.Time) *UserUpsert {
+	u.Set(user.FieldBanUntil, v)
+	return u
+}
+
+// UpdateBanUntil sets the "ban_until" field to the value that was provided on create.
+func (u *UserUpsert) UpdateBanUntil() *UserUpsert {
+	u.SetExcluded(user.FieldBanUntil)
+	return u
+}
+
+// ClearBanUntil clears the value of the "ban_until" field.
+func (u *UserUpsert) ClearBanUntil() *UserUpsert {
+	u.SetNull(user.FieldBanUntil)
+	return u
+}
+
+// SetBanAt sets the "ban_at" field.
+func (u *UserUpsert) SetBanAt(v time.Time) *UserUpsert {
+	u.Set(user.FieldBanAt, v)
+	return u
+}
+
+// UpdateBanAt sets the "ban_at" field to the value that was provided on create.
+func (u *UserUpsert) UpdateBanAt() *UserUpsert {
+	u.SetExcluded(user.FieldBanAt)
+	return u
+}
+
+// ClearBanAt clears the value of the "ban_at" field.
+func (u *UserUpsert) ClearBanAt() *UserUpsert {
+	u.SetNull(user.FieldBanAt)
+	return u
+}
+
+// SetBanBy sets the "ban_by" field.
+func (u *UserUpsert) SetBanBy(v int) *UserUpsert {
+	u.Set(user.FieldBanBy, v)
+	return u
+}
+
+// UpdateBanBy sets the "ban_by" field to the value that was provided on create.
+func (u *UserUpsert) UpdateBanBy() *UserUpsert {
+	u.SetExcluded(user.FieldBanBy)
+	return u
+}
+
+// AddBanBy adds v to the "ban_by" field.
+func (u *UserUpsert) AddBanBy(v int) *UserUpsert {
+	u.Add(user.FieldBanBy, v)
+	return u
+}
+
+// ClearBanBy clears the value of the "ban_by" field.
+func (u *UserUpsert) ClearBanBy() *UserUpsert {
+	u.SetNull(user.FieldBanBy)
+	return u
+}
+
+// SetBanReason sets the "ban_reason" field.
+func (u *UserUpsert) SetBanReason(v string) *UserUpsert {
+	u.Set(user.FieldBanReason, v)
+	return u
+}
+
+// UpdateBanReason sets the "ban_reason" field to the value that was provided on create.
+func (u *UserUpsert) UpdateBanReason() *UserUpsert {
+	u.SetExcluded(user.FieldBanReason)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -732,6 +961,111 @@ func (u *UserUpsertOne) SetBio(v string) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateBio() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateBio()
+	})
+}
+
+// SetBanKind sets the "ban_kind" field.
+func (u *UserUpsertOne) SetBanKind(v user.BanKind) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanKind(v)
+	})
+}
+
+// UpdateBanKind sets the "ban_kind" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateBanKind() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanKind()
+	})
+}
+
+// ClearBanKind clears the value of the "ban_kind" field.
+func (u *UserUpsertOne) ClearBanKind() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearBanKind()
+	})
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (u *UserUpsertOne) SetBanUntil(v time.Time) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanUntil(v)
+	})
+}
+
+// UpdateBanUntil sets the "ban_until" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateBanUntil() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanUntil()
+	})
+}
+
+// ClearBanUntil clears the value of the "ban_until" field.
+func (u *UserUpsertOne) ClearBanUntil() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearBanUntil()
+	})
+}
+
+// SetBanAt sets the "ban_at" field.
+func (u *UserUpsertOne) SetBanAt(v time.Time) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanAt(v)
+	})
+}
+
+// UpdateBanAt sets the "ban_at" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateBanAt() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanAt()
+	})
+}
+
+// ClearBanAt clears the value of the "ban_at" field.
+func (u *UserUpsertOne) ClearBanAt() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearBanAt()
+	})
+}
+
+// SetBanBy sets the "ban_by" field.
+func (u *UserUpsertOne) SetBanBy(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanBy(v)
+	})
+}
+
+// AddBanBy adds v to the "ban_by" field.
+func (u *UserUpsertOne) AddBanBy(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddBanBy(v)
+	})
+}
+
+// UpdateBanBy sets the "ban_by" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateBanBy() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanBy()
+	})
+}
+
+// ClearBanBy clears the value of the "ban_by" field.
+func (u *UserUpsertOne) ClearBanBy() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearBanBy()
+	})
+}
+
+// SetBanReason sets the "ban_reason" field.
+func (u *UserUpsertOne) SetBanReason(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanReason(v)
+	})
+}
+
+// UpdateBanReason sets the "ban_reason" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateBanReason() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanReason()
 	})
 }
 
@@ -1041,6 +1375,111 @@ func (u *UserUpsertBulk) SetBio(v string) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateBio() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateBio()
+	})
+}
+
+// SetBanKind sets the "ban_kind" field.
+func (u *UserUpsertBulk) SetBanKind(v user.BanKind) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanKind(v)
+	})
+}
+
+// UpdateBanKind sets the "ban_kind" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateBanKind() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanKind()
+	})
+}
+
+// ClearBanKind clears the value of the "ban_kind" field.
+func (u *UserUpsertBulk) ClearBanKind() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearBanKind()
+	})
+}
+
+// SetBanUntil sets the "ban_until" field.
+func (u *UserUpsertBulk) SetBanUntil(v time.Time) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanUntil(v)
+	})
+}
+
+// UpdateBanUntil sets the "ban_until" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateBanUntil() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanUntil()
+	})
+}
+
+// ClearBanUntil clears the value of the "ban_until" field.
+func (u *UserUpsertBulk) ClearBanUntil() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearBanUntil()
+	})
+}
+
+// SetBanAt sets the "ban_at" field.
+func (u *UserUpsertBulk) SetBanAt(v time.Time) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanAt(v)
+	})
+}
+
+// UpdateBanAt sets the "ban_at" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateBanAt() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanAt()
+	})
+}
+
+// ClearBanAt clears the value of the "ban_at" field.
+func (u *UserUpsertBulk) ClearBanAt() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearBanAt()
+	})
+}
+
+// SetBanBy sets the "ban_by" field.
+func (u *UserUpsertBulk) SetBanBy(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanBy(v)
+	})
+}
+
+// AddBanBy adds v to the "ban_by" field.
+func (u *UserUpsertBulk) AddBanBy(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddBanBy(v)
+	})
+}
+
+// UpdateBanBy sets the "ban_by" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateBanBy() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanBy()
+	})
+}
+
+// ClearBanBy clears the value of the "ban_by" field.
+func (u *UserUpsertBulk) ClearBanBy() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearBanBy()
+	})
+}
+
+// SetBanReason sets the "ban_reason" field.
+func (u *UserUpsertBulk) SetBanReason(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBanReason(v)
+	})
+}
+
+// UpdateBanReason sets the "ban_reason" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateBanReason() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBanReason()
 	})
 }
 

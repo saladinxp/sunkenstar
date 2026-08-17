@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -29,6 +30,8 @@ func (s *Server) editTarget(w http.ResponseWriter, r *http.Request) (*ent.Post, 
 		return nil, nil, false
 	}
 	switch {
+	case forum.CanEdit(me, t, p) && s.svc.Restriction(me) != nil:
+		s.errorMsg(w, r, http.StatusForbidden, "err.muted")
 	case forum.CanEdit(me, t, p):
 		return p, t, true
 	case p.DeletedAt != nil || t.DeletedAt != nil:
@@ -98,6 +101,10 @@ func (s *Server) deletePost(w http.ResponseWriter, r *http.Request) {
 		return
 	case err != nil:
 		s.handleErr(w, r, err)
+		return
+	}
+	if next := r.PostFormValue("next"); next != "" {
+		redirect(w, r, safeNext(next))
 		return
 	}
 	if p.Floor == 1 && !forum.CanModerate(me) {
@@ -205,11 +212,22 @@ func (s *Server) modLog(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, views.ModLogPage(s.page(r, i18n.T(ctx, "log.heading")), d))
 }
 
-// viewerFor 准备帖子页的 Viewer：版主还要知道删除楼层的人叫什么。
+// viewerFor 准备帖子页的 Viewer：普通成员要知道自己举报过哪些楼层，版主要知道删除楼层的人叫什么。
 func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (views.Viewer, error) {
-	v := views.Viewer{User: currentUser(r.Context())}
-	if !v.Mod() {
+	ctx := r.Context()
+	v := views.Viewer{User: currentUser(ctx)}
+	if v.User == nil {
 		return v, nil
+	}
+	v.Muted = s.svc.Restriction(v.User) != nil
+	if !v.Mod() {
+		ids := make([]int, len(posts))
+		for i, p := range posts {
+			ids[i] = p.ID
+		}
+		var err error
+		v.Reported, err = s.svc.ReportedBy(ctx, v.User.ID, ids)
+		return v, err
 	}
 	var ids []int
 	if t.DeletedBy != nil {
@@ -221,6 +239,159 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 		}
 	}
 	var err error
-	v.Names, err = s.svc.UserNames(r.Context(), ids)
+	v.Names, err = s.svc.UserNames(ctx, ids)
 	return v, err
+}
+
+// ---- 举报和处罚 ----
+
+// reportPost 举报一层楼。HTMX 请求返回替换"举报"菜单的片段，普通请求回到那层楼。
+func (s *Server) reportPost(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	p, _, err := s.svc.PostWithThread(ctx, id)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	failed := func(status int, key string) {
+		if isHTMX(r) {
+			// 返回 200，HTMX 才会把带错误提示的菜单换上去。
+			s.render(w, r, http.StatusOK, views.ReportMenu(p, key, r.PostFormValue("reason"), r.PostFormValue("note")))
+			return
+		}
+		s.errorMsg(w, r, status, key)
+	}
+	if !s.allow(s.reportLimit, r) {
+		failed(http.StatusTooManyRequests, "err.rate_limited")
+		return
+	}
+	_, err = s.svc.Report(ctx, currentUser(ctx), id, report.Reason(r.PostFormValue("reason")), r.PostFormValue("note"))
+	var fe forum.FormError
+	switch {
+	case errors.As(err, &fe):
+		key := fe["reason"]
+		if key == "" {
+			key = fe["note"]
+		}
+		failed(http.StatusUnprocessableEntity, key)
+		return
+	case err != nil:
+		s.handleErr(w, r, err)
+		return
+	}
+	if isHTMX(r) {
+		s.render(w, r, http.StatusOK, views.ReportDone())
+		return
+	}
+	redirect(w, r, views.FloorURL(p.ThreadID, p.Floor))
+}
+
+// reports 是举报队列。
+func (s *Server) reports(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	groups, err := s.svc.OpenReports(ctx, 100)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, views.ReportsPage(s.page(r, i18n.T(ctx, "mod.tab.reports")), views.ReportsData{Groups: groups}))
+}
+
+// dismissReports 忽略一层楼上的举报，回到队列。
+func (s *Server) dismissReports(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	ctx := r.Context()
+	if _, err := s.svc.DismissReports(ctx, currentUser(ctx), id); err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	redirect(w, r, "/admin/reports")
+}
+
+// bans 是封禁名单。
+func (s *Server) bans(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	users, err := s.svc.Restricted(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	var ids []int
+	for _, u := range users {
+		if u.BanBy != nil {
+			ids = append(ids, *u.BanBy)
+		}
+	}
+	names, err := s.svc.UserNames(ctx, ids)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d := views.BansData{Users: users, Names: names, Me: currentUser(ctx)}
+	s.render(w, r, http.StatusOK, views.BansPage(s.page(r, i18n.T(ctx, "mod.tab.bans")), d))
+}
+
+// restrictUser 禁言或封禁（在对方的个人主页上）。
+func (s *Server) restrictUser(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	u, err := s.svc.UserByName(ctx, r.PathValue("name"))
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	in := forum.RestrictInput{
+		Kind:     user.BanKind(r.PostFormValue("kind")),
+		Duration: r.PostFormValue("duration"),
+		Reason:   r.PostFormValue("reason"),
+		Purge:    r.PostFormValue("purge") == "1",
+	}
+	_, _, err = s.svc.Restrict(ctx, currentUser(ctx), u.ID, in)
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		// 表单上的选项和 maxlength 已经限制住了，到这里说明请求是手工拼的。
+		http.Error(w, "bad restriction", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	redirect(w, r, "/u/"+url.PathEscape(u.Username)+"#ban")
+}
+
+// liftUser 解除处罚。next 是解除后回到哪里（封禁名单），默认回到对方的个人主页。
+func (s *Server) liftUser(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	u, err := s.svc.UserByName(ctx, r.PathValue("name"))
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	if _, err := s.svc.Unrestrict(ctx, currentUser(ctx), u.ID); err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	if next := r.PostFormValue("next"); next != "" {
+		redirect(w, r, safeNext(next))
+		return
+	}
+	redirect(w, r, "/u/"+url.PathEscape(u.Username)+"#ban")
 }
