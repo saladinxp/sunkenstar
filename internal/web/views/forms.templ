@@ -21,30 +21,76 @@ templ field(id, label, hint, errMsg string) {
 // NewThreadPage 是发新帖页。
 templ NewThreadPage(p Page, d NewThreadData) {
 	@Layout(p) {
-		<div class="form-page wide card hud">
-			<p class="chip-mono">NEW THREAD</p>
-			<h1 class="form-title">{ i18n.T(ctx, "new.heading") }</h1>
-			<form method="post" action="/new">
-				@field("board", i18n.T(ctx, "new.board"), "", errText(ctx, d.Errors, "board")) {
-					<select id="board" name="board" required>
-						for _, b := range d.Boards {
-							<option value={ strconv.Itoa(b.ID) } selected?={ b.ID == d.BoardID }>{ b.Name }</option>
-						}
-					</select>
-				}
-				@field("title", i18n.T(ctx, "new.subject"), "", errText(ctx, d.Errors, "title")) {
-					<input id="title" name="title" type="text" value={ d.Title } required maxlength="120" autocomplete="off"/>
-				}
-				@field("body", i18n.T(ctx, "new.body"), "", errText(ctx, d.Errors, "body")) {
-					<textarea id="body" name="body" rows="10" maxlength="20000" required placeholder={ i18n.T(ctx, "new.body_placeholder") }>{ d.Body }</textarea>
-				}
-				<div class="form-actions">
-					<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
-					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "new.submit") }</button>
-				</div>
-			</form>
+		<div class="compose">
+			<div class="form-page wide card hud">
+				<p class="chip-mono">NEW THREAD</p>
+				<h1 class="form-title">{ i18n.T(ctx, "new.heading") }</h1>
+				<form method="post" action="/new">
+					@field("board", i18n.T(ctx, "new.board"), "", errText(ctx, d.Errors, "board")) {
+						<select id="board" name="board" required>
+							for _, b := range d.Boards {
+								<option value={ strconv.Itoa(b.ID) } selected?={ b.ID == d.BoardID }>{ b.Name }</option>
+							}
+						</select>
+					}
+					@field("title", i18n.T(ctx, "new.subject"), "", errText(ctx, d.Errors, "title")) {
+						<input id="title" name="title" type="text" value={ d.Title } required maxlength="120" autocomplete="off"/>
+					}
+					@field("body", i18n.T(ctx, "new.body"), "", errText(ctx, d.Errors, "body")) {
+						<textarea id="body" name="body" rows="10" maxlength="20000" required placeholder={ i18n.T(ctx, "new.body_placeholder") }>{ d.Body }</textarea>
+					}
+					<div class="form-actions">
+						<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "new.submit") }</button>
+					</div>
+				</form>
+			</div>
+			@composeTips()
 		</div>
 	}
+}
+
+// composeTips 是发帖页右边的小贴士和 Markdown 速查，手机上不显示。
+templ composeTips() {
+	<aside class="compose-tips">
+		<section class="card tips-card">
+			@label("tips.title", "TIPS")
+			<ul class="tips">
+				<li>{ i18n.T(ctx, "tips.1") }</li>
+				<li>{ i18n.T(ctx, "tips.2") }</li>
+				<li>{ i18n.T(ctx, "tips.3") }</li>
+			</ul>
+		</section>
+		<section class="card tips-card">
+			@label("tips.markdown", "MARKDOWN")
+			<dl class="md-cheat">
+				<div>
+					<dt><code>{ "**" + i18n.T(ctx, "md.bold") + "**" }</code></dt>
+					<dd><strong>{ i18n.T(ctx, "md.bold") }</strong></dd>
+				</div>
+				<div>
+					<dt><code>{ "~~" + i18n.T(ctx, "md.strike") + "~~" }</code></dt>
+					<dd><del>{ i18n.T(ctx, "md.strike") }</del></dd>
+				</div>
+				<div>
+					<dt><code>{ "[" + i18n.T(ctx, "md.link") + "](https://…)" }</code></dt>
+					<dd><span class="md-link">{ i18n.T(ctx, "md.link") }</span></dd>
+				</div>
+				<div>
+					<dt><code>{ "> " + i18n.T(ctx, "md.quote") }</code></dt>
+					<dd><span class="md-quote">{ i18n.T(ctx, "md.quote") }</span></dd>
+				</div>
+				<div>
+					<dt><code>{ "- " + i18n.T(ctx, "md.list") }</code></dt>
+					<dd>• { i18n.T(ctx, "md.list") }</dd>
+				</div>
+				<div>
+					<dt><code>{ "`" + i18n.T(ctx, "md.code") + "`" }</code></dt>
+					<dd><code class="md-code">{ i18n.T(ctx, "md.code") }</code></dd>
+				</div>
+			</dl>
+		</section>
+	</aside>
 }
 
 // LoginPage 是登录页。

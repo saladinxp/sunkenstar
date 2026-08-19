@@ -6,38 +6,45 @@ import "sunkenstar/internal/i18n"
 templ UserPage(p Page, d UserData) {
 	@Layout(p) {
 		<div class="narrow">
-			<header class="profile card hud">
-				<span class={ avatarClass(d.Profile.Username) + " av-lg" } aria-hidden="true">{ initial(d.Profile.Username) }</span>
-				<div>
-					<h1>
-						{ d.Profile.Username }
-						if roleKey(d.Profile) != "" {
-							<span class="badge">{ i18n.T(ctx, roleKey(d.Profile)) }</span>
+			<header class="profile card">
+				<div class={ coverClass(d.Profile.Username) } aria-hidden="true"></div>
+				<div class="profile-body">
+					<span class={ avatarClass(d.Profile.Username) + " av-lg profile-av" } aria-hidden="true">{ initial(d.Profile.Username) }</span>
+					<div class="profile-main">
+						<h1>
+							{ d.Profile.Username }
+							if roleKey(d.Profile) != "" {
+								<span class="badge">{ i18n.T(ctx, roleKey(d.Profile)) }</span>
+							}
+						</h1>
+						<p class="muted">{ joinedText(ctx, d.Profile.CreatedAt) }</p>
+						if d.Profile.Bio != "" {
+							<p class="profile-bio">{ d.Profile.Bio }</p>
 						}
-					</h1>
-					<p class="muted">{ joinedText(ctx, d.Profile.CreatedAt) }</p>
-					if d.Profile.Bio != "" {
-						<p>{ d.Profile.Bio }</p>
+					</div>
+					if d.IsSelf {
+						<form method="post" action="/logout" class="profile-actions">
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "nav.logout") }</button>
+						</form>
 					}
 				</div>
-				if d.IsSelf {
-					<form method="post" action="/logout" class="profile-actions">
-						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "nav.logout") }</button>
-					</form>
-				} else if d.CanRoles {
-					<form method="post" action={ roleURL(d.Profile.Username) } class="profile-actions role-form">
-						<label for="role">{ i18n.T(ctx, "user.role") }</label>
-						<select id="role" name="role">
-							for _, r := range roleOptions() {
-								<option value={ string(r) } selected?={ r == d.Profile.Role }>{ i18n.T(ctx, roleLabel(r)) }</option>
-							}
-						</select>
-						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "user.role_save") }</button>
-					</form>
-				}
+				<dl class="profile-stats">
+					<div>
+						<dt>{ i18n.T(ctx, "user.stat_threads") }</dt>
+						<dd>{ fmtNum(ctx, d.Stats.Threads) }</dd>
+					</div>
+					<div>
+						<dt>{ i18n.T(ctx, "user.stat_replies") }</dt>
+						<dd>{ fmtNum(ctx, d.Stats.Replies) }</dd>
+					</div>
+					<div>
+						<dt>{ i18n.T(ctx, "user.stat_reactions") }</dt>
+						<dd>{ fmtNum(ctx, d.Stats.Reactions) }</dd>
+					</div>
+				</dl>
 			</header>
-			if d.ShowBan && (d.CanBan || d.Ban != nil) {
-				@banBox(d)
+			if d.showMod() {
+				@modBox(d)
 			}
 			<div class="section-title">
 				@label("user.threads", "THREADS")
@@ -56,84 +63,108 @@ templ UserPage(p Page, d UserData) {
 	}
 }
 
-// banBox 是个人主页上的处罚面板（版主和管理员看）：现在的处罚、解除按钮，以及禁言或封禁的表单。
-// 默认收起；从举报队列点"处理作者"过来时地址带 #ban，app.js 会把它展开。
-templ banBox(d UserData) {
+// modBox 是个人主页上的版务卡（版主和管理员看别人时）：管理员能改身份；
+// 版主、管理员能看现在的处罚、解除，以及禁言或封禁。
+// 默认收起，正在受罚时展开；从举报队列点"处理作者"过来时地址带 #ban，app.js 会把它展开。
+templ modBox(d UserData) {
 	<details class="card ban-box" id="ban" open?={ d.Ban != nil }>
 		<summary class="ban-sum">
-			<span class="mod-label">{ i18n.T(ctx, "ban.heading") }</span>
+			<span class="mod-label">{ i18n.T(ctx, "mod.bar") }</span>
 			if d.Ban != nil {
 				<span class="tag tag-warn">{ i18n.T(ctx, banKindKey(d.Ban)) }</span>
 				<span class="ban-sum-text">{ banUntilShort(ctx, d.Ban) }</span>
-			} else {
+			} else if d.showBan() {
 				<span class="ban-sum-text">{ i18n.T(ctx, "ban.none_user") }</span>
+			} else {
+				<span class="ban-sum-text">{ i18n.T(ctx, "user.role") } · { i18n.T(ctx, roleLabel(d.Profile.Role)) }</span>
 			}
 			<span class="ban-sum-caret" aria-hidden="true"></span>
 		</summary>
 		<div class="ban-body">
-			if d.Ban != nil {
-				<div class="ban-now">
-					<dl class="ban-facts">
-						<dt>{ i18n.T(ctx, "ban.until_label") }</dt>
-						<dd>{ banUntil(ctx, d.Ban) }</dd>
-						if d.Ban.Reason != "" {
-							<dt>{ i18n.T(ctx, "ban.reason_label") }</dt>
-							<dd>{ d.Ban.Reason }</dd>
+			if d.CanRoles {
+				<form method="post" action={ roleURL(d.Profile.Username) } class="role-form">
+					<label for="role">{ i18n.T(ctx, "user.role") }</label>
+					<select id="role" name="role">
+						for _, r := range roleOptions() {
+							<option value={ string(r) } selected?={ r == d.Profile.Role }>{ i18n.T(ctx, roleLabel(r)) }</option>
 						}
-						if d.BanBy != "" {
-							<dt>{ i18n.T(ctx, "ban.by_label") }</dt>
-							<dd>
-								<a href={ userURL(d.BanBy) }>{ d.BanBy }</a>
-								if d.Ban.At != nil {
-									<span class="muted">· { bakTime(*d.Ban.At) }</span>
-								}
-							</dd>
-						}
-					</dl>
-					if d.CanBan {
-						<form method="post" action={ liftURL(d.Profile.Username) } class="inline">
-							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "ban.lift") }</button>
-						</form>
-					}
-				</div>
-			}
-			if d.CanBan {
-				<form method="post" action={ restrictURL(d.Profile.Username) } class="ban-form">
-					<div class="ban-row">
-						<fieldset class="seg-radio">
-							<legend class="sr-only">{ i18n.T(ctx, "ban.kind_label") }</legend>
-							<label>
-								<input type="radio" name="kind" value="mute" checked/>
-								<span>{ i18n.T(ctx, "ban.kind.mute") }</span>
-							</label>
-							<label>
-								<input type="radio" name="kind" value="ban"/>
-								<span>{ i18n.T(ctx, "ban.kind.ban") }</span>
-							</label>
-						</fieldset>
-						<select name="duration" aria-label={ i18n.T(ctx, "ban.duration_label") }>
-							for _, dur := range banDurations() {
-								<option value={ dur } selected?={ dur == "3d" }>{ i18n.T(ctx, "ban.dur."+dur) }</option>
-							}
-						</select>
-					</div>
-					<input type="text" name="reason" maxlength="200" placeholder={ i18n.T(ctx, "ban.reason_ph") } aria-label={ i18n.T(ctx, "ban.reason_label") }/>
-					<label class="check">
-						<input type="checkbox" name="purge" value="1"/>
-						<span>{ i18n.T(ctx, "ban.purge") }</span>
-					</label>
-					<p class="hint">{ i18n.T(ctx, "ban.help") }</p>
-					<div class="form-btns">
-						<button class="btn btn-danger btn-sm" type="submit">
-							if d.Ban != nil {
-								{ i18n.T(ctx, "ban.update") }
-							} else {
-								{ i18n.T(ctx, "ban.submit") }
-							}
-						</button>
-					</div>
+					</select>
+					<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "user.role_save") }</button>
 				</form>
+			}
+			if d.showBan() {
+				@banSection(d)
 			}
 		</div>
 	</details>
+}
+
+// banSection 是版务卡里处罚的部分：现在的处罚和解除按钮，以及禁言或封禁的表单。
+templ banSection(d UserData) {
+	<div class="ban-sec">
+		<p class="ban-sec-title">{ i18n.T(ctx, "ban.heading") }</p>
+		if d.Ban != nil {
+			<div class="ban-now">
+				<dl class="ban-facts">
+					<dt>{ i18n.T(ctx, "ban.until_label") }</dt>
+					<dd>{ banUntil(ctx, d.Ban) }</dd>
+					if d.Ban.Reason != "" {
+						<dt>{ i18n.T(ctx, "ban.reason_label") }</dt>
+						<dd>{ d.Ban.Reason }</dd>
+					}
+					if d.BanBy != "" {
+						<dt>{ i18n.T(ctx, "ban.by_label") }</dt>
+						<dd>
+							<a href={ userURL(d.BanBy) }>{ d.BanBy }</a>
+							if d.Ban.At != nil {
+								<span class="muted">· { bakTime(*d.Ban.At) }</span>
+							}
+						</dd>
+					}
+				</dl>
+				if d.CanBan {
+					<form method="post" action={ liftURL(d.Profile.Username) } class="inline">
+						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "ban.lift") }</button>
+					</form>
+				}
+			</div>
+		}
+		if d.CanBan {
+			<form method="post" action={ restrictURL(d.Profile.Username) } class="ban-form">
+				<div class="ban-row">
+					<fieldset class="seg-radio">
+						<legend class="sr-only">{ i18n.T(ctx, "ban.kind_label") }</legend>
+						<label>
+							<input type="radio" name="kind" value="mute" checked/>
+							<span>{ i18n.T(ctx, "ban.kind.mute") }</span>
+						</label>
+						<label>
+							<input type="radio" name="kind" value="ban"/>
+							<span>{ i18n.T(ctx, "ban.kind.ban") }</span>
+						</label>
+					</fieldset>
+					<select name="duration" aria-label={ i18n.T(ctx, "ban.duration_label") }>
+						for _, dur := range banDurations() {
+							<option value={ dur } selected?={ dur == "3d" }>{ i18n.T(ctx, "ban.dur."+dur) }</option>
+						}
+					</select>
+				</div>
+				<input type="text" name="reason" maxlength="200" placeholder={ i18n.T(ctx, "ban.reason_ph") } aria-label={ i18n.T(ctx, "ban.reason_label") }/>
+				<label class="check">
+					<input type="checkbox" name="purge" value="1"/>
+					<span>{ i18n.T(ctx, "ban.purge") }</span>
+				</label>
+				<p class="hint">{ i18n.T(ctx, "ban.help") }</p>
+				<div class="form-btns">
+					<button class="btn btn-danger btn-sm" type="submit">
+						if d.Ban != nil {
+							{ i18n.T(ctx, "ban.update") }
+						} else {
+							{ i18n.T(ctx, "ban.submit") }
+						}
+					</button>
+				</div>
+			</form>
+		}
+	</div>
 }

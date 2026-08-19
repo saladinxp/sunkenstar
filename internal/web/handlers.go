@@ -201,6 +201,10 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		ReplyBody: body, ReplyError: errMsg,
 		Viewer: v,
 	}
+	if d.People, err = s.svc.ThreadPeople(ctx, t.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	if v.Mod() {
 		if d.Boards, err = s.svc.Boards(ctx); err != nil {
 			s.serverError(w, r, err)
@@ -378,6 +382,10 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 	}
 	d := views.UserData{Profile: u, Page: min(max(atoi(r.URL.Query().Get("page"), 1), 1), 1000)}
 	if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page}); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Stats, err = s.svc.UserStatsOf(ctx, u.ID); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

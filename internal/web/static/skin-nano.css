@@ -129,6 +129,7 @@ body::after {
 .n-card-sub { display: flex; align-items: center; gap: 6px; margin: 4px 0 12px; color: var(--ink-3); font: 11.5px var(--mono); }
 .n-card-sub a { color: var(--ink-2); }
 .n-card-sub .sep { margin: 0; }
+.n-mini { display: none; }
 
 .n-meters { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); background: var(--soft); }
 .n-meter { display: grid; grid-template-columns: 3.4em minmax(0, 1fr) 2.6em; align-items: center; gap: 10px; margin: 0; color: var(--ink-2); font-size: 12px; }
@@ -169,5 +170,15 @@ body::after {
   .n-brand-text { max-width: none; }
   .n-brand-art { display: none; }
   .n-dir-title { font-size: 22px; }
-  .n-cards { grid-template-columns: minmax(0, 1fr); }
+  .n-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  /* 手机上卡片收紧：不要两条进度条，回复数挪到作者那一行 */
+  .n-card { padding: 12px 14px 10px; }
+  .n-card-title { min-height: 0; margin: 8px 22px 0 0; font-size: 16px; }
+  .n-card-sub { margin: 6px 0 0; }
+  .n-meters { display: none; }
+  .n-mini { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--ink-2); }
+  .n-card-foot { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+  .n-go { top: 36px; }
+  .n-dir { gap: 10px; }
+  .n-dir .seg { max-width: 100%; }
 }

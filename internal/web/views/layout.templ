@@ -95,21 +95,28 @@ templ Layout(p Page) {
 			</main>
 			<footer class="foot">
 				<div class="wrap foot-in">
-					<p class="foot-brand">
-						<span>{ p.SiteName }</span>
-						<span class="sep">{ "//" }</span>
-						<span>{ i18n.T(ctx, "footer.powered") }</span>
-						<span class="sep">{ "//" }</span>
-						<span class={ "stage", "stage-" + string(p.stage()) } title={ p.Version }>{ i18n.T(ctx, "stage."+string(p.stage())) } · { p.Version }</span>
-					</p>
-					<p class="lang">
-						for i, l := range i18n.Supported {
-							if i > 0 {
-								<span class="sep">/</span>
+					<div class="foot-brand">
+						@Mark(p.stage(), 28)
+						<div>
+							<p class="foot-name">{ p.SiteName }</p>
+							<p class="foot-desc">{ p.desc(ctx) }</p>
+						</div>
+					</div>
+					<div class="foot-meta">
+						<p class="lang">
+							for i, l := range i18n.Supported {
+								if i > 0 {
+									<span class="sep">/</span>
+								}
+								<a href={ langURL(l.Code, p.Path) } class={ templ.KV("on", l.Code == i18n.Lang(ctx)) } hreflang={ l.Code }>{ l.Name }</a>
 							}
-							<a href={ langURL(l.Code, p.Path) } class={ templ.KV("on", l.Code == i18n.Lang(ctx)) } hreflang={ l.Code }>{ l.Name }</a>
-						}
-					</p>
+						</p>
+						<p class="foot-power">
+							<span>{ i18n.T(ctx, "footer.powered") }</span>
+							<span class="sep">·</span>
+							<span class={ "stage", "stage-" + string(p.stage()) } title={ p.Version }>{ i18n.T(ctx, "stage."+string(p.stage())) } · { p.Version }</span>
+						</p>
+					</div>
 				</div>
 			</footer>
 		</body>

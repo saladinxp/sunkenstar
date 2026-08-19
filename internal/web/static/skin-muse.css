@@ -64,7 +64,7 @@ body::after {
 
 /* ---------- 共用组件换成 HUD 的样子 ---------- */
 
-.card, .threads, .posts { background: var(--glass); }
+.card, .threads, .posts, .side-card { background: var(--glass); }
 .chip-mono { letter-spacing: .2em; }
 .seg { background: transparent; }
 .seg a.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
@@ -185,7 +185,7 @@ body::after {
 @keyframes ticker { to { transform: translateX(-50%); } }
 
 /* 大日期、站名 */
-.m-hero-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: center; padding: 34px 48px 30px; }
+.m-hero-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: center; padding: 26px 44px 24px; }
 .m-date {
   display: flex;
   align-items: baseline;
@@ -195,28 +195,28 @@ body::after {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  font: 500 58px/1 var(--orb);
+  font: 500 48px/1 var(--orb);
   letter-spacing: .04em;
 }
 .m-date i { font-size: .5em; font-style: normal; opacity: .7; }
-.m-kicker { display: flex; align-items: center; gap: 14px; margin: 16px 0 0; color: var(--ink-3); font: 500 11px/1.4 var(--orb); letter-spacing: .3em; text-transform: uppercase; }
+.m-kicker { display: flex; align-items: center; gap: 14px; margin: 14px 0 0; color: var(--ink-3); font: 500 11px/1.4 var(--orb); letter-spacing: .3em; text-transform: uppercase; }
 .m-kicker b { color: var(--accent); font: 700 13px/1 var(--sans); letter-spacing: .3em; }
 .m-kicker-line { width: 44px; height: 1px; background: linear-gradient(90deg, var(--accent), transparent); }
 .m-title {
-  margin: 14px 0 0;
-  font: 800 54px/1.1 var(--orb);
+  margin: 10px 0 0;
+  font: 800 46px/1.1 var(--orb);
   font-family: "Orbitron", var(--sans);
   letter-spacing: .26em;
   text-transform: uppercase;
   text-shadow: 0 0 28px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 .m-desc { max-width: 40ch; margin: 12px 0 0; color: var(--ink-2); font-size: 15px; }
-.m-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 24px; }
+.m-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 20px; }
 .m-cta .btn-ghost { border-color: var(--line-2); color: var(--ink); }
 .m-cta .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
 
 /* 右边：会醒来的星和几圈刻度 */
-.m-art { position: relative; display: grid; place-items: center; height: 240px; }
+.m-art { position: relative; display: grid; place-items: center; height: 220px; transform: scale(.9); }
 .m-art .mark { position: relative; filter: drop-shadow(0 0 22px color-mix(in srgb, var(--accent) 55%, transparent)); }
 .m-art .orbit-1 { width: 150px; height: 150px; margin: -75px 0 0 -75px; }
 .m-art .orbit-2 { width: 214px; height: 214px; margin: -107px 0 0 -107px; }
@@ -232,9 +232,9 @@ body::after {
 
 /* 一排数字：第一个用强调色 */
 .m-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; border-top: 1px solid var(--line); background: color-mix(in srgb, #000 25%, transparent); }
-.m-stats div { padding: 16px 12px 14px; text-align: center; }
+.m-stats div { padding: 13px 12px 12px; text-align: center; }
 .m-stats div + div { border-left: 1px solid var(--line); }
-.m-stats dd { margin: 0; color: var(--ink); font: 600 32px/1.1 var(--orb); font-variant-numeric: tabular-nums; }
+.m-stats dd { margin: 0; color: var(--ink); font: 600 28px/1.1 var(--orb); font-variant-numeric: tabular-nums; }
 .m-stats div:first-child dd { color: var(--accent); text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent); }
 .m-stats dt { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 6px; color: var(--ink-3); font-size: 11.5px; letter-spacing: .14em; }
 .m-stats dt .en { font-family: var(--orb); font-size: 9.5px; letter-spacing: .22em; }
@@ -242,7 +242,7 @@ body::after {
 /* ---------- 列表和右边挂件 ---------- */
 
 .m-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
-.m-hero + .m-grid { margin-top: 38px; }
+.m-hero + .m-grid { margin-top: 32px; }
 .m-main { min-width: 0; }
 
 /* 节标题：▌主题列表 - - - - - 01 [SEC.01] */
@@ -251,7 +251,6 @@ body::after {
 .sec-bar { flex: none; width: 3px; height: 22px; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
 .sec-row h2 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: .14em; white-space: nowrap; }
 .sec-line { flex: 1; min-width: 20px; height: 0; border-top: 2px dashed var(--accent-line); -webkit-mask: linear-gradient(90deg, #000, transparent); mask: linear-gradient(90deg, #000, transparent); }
-.sec-num { margin: -16px 0; color: transparent; font: 600 58px/1 var(--orb); -webkit-text-stroke: 1px var(--accent-line); }
 .sec-tag { flex: none; padding: 3px 8px 2px; border: 1px solid var(--line-2); color: var(--ink-3); font: 500 10px/1.4 var(--orb); letter-spacing: .22em; }
 .sec-sub { margin: 4px 0 0 17px; color: var(--ink-3); font: 500 10px/1.4 var(--orb); letter-spacing: .24em; }
 
@@ -309,6 +308,18 @@ body::after {
 .w-stage i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
 .widget-text { margin: 10px 0 16px; color: var(--ink-2); font-size: 13.5px; }
 
+/* 版块挂件：色条、版块名和简介、主题数 */
+.w-boards { display: flex; flex-direction: column; margin: 6px -8px -6px; }
+.w-boards a { display: flex; align-items: center; gap: 11px; padding: 8px; color: var(--ink); transition: background-color .15s; }
+.w-boards a:hover { background: var(--hover); color: var(--ink); }
+.w-boards a.on { background: var(--accent-soft); }
+.w-board-bar { flex: none; align-self: stretch; width: 3px; background: var(--bc); box-shadow: 0 0 8px color-mix(in srgb, var(--bc) 60%, transparent); }
+.w-board-text { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.4; }
+.w-board-text b { font-size: 14px; font-weight: 600; letter-spacing: .04em; }
+.w-board-text span { overflow: hidden; color: var(--ink-3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.w-boards a:hover b, .w-boards a.on b { color: var(--accent); }
+.w-board-num { flex: none; color: var(--ink-2); font: 600 13px var(--orb); font-variant-numeric: tabular-nums; }
+
 /* ---------- 窄屏 ---------- */
 
 .nav-admin { display: none; }
@@ -320,15 +331,14 @@ body::after {
 
 @media (max-width: 960px) {
   .m-grid { grid-template-columns: minmax(0, 1fr); }
-  .m-side { position: static; display: grid; grid-template-columns: 1fr 1fr; margin-top: 22px; }
+  .m-side { display: none; }
   .m-hero-body { grid-template-columns: minmax(0, 1fr) 220px; padding: 28px 30px 24px; }
-  .m-art { transform: scale(.82); }
+  .m-art { transform: scale(.76); }
 }
 
 @media (max-width: 720px) {
   .m-hero-body { grid-template-columns: minmax(0, 1fr); }
   .m-art { display: none; }
-  .m-side { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 600px) {
@@ -337,15 +347,17 @@ body::after {
   .m-hero { margin: -4px -14px 0; border-right: 0; border-left: 0; }
   .m-status { padding: 8px 16px; font-size: 9.5px; }
   .m-ticker-tag { padding: 0 12px 0 16px; }
-  .m-hero-body { padding: 24px 20px 22px; }
-  .m-date { font-size: 38px; gap: 10px; }
-  .m-title { font-size: clamp(26px, 8.4vw, 34px); letter-spacing: .14em; }
-  .m-stats { grid-template-columns: repeat(2, 1fr); }
-  .m-stats div:nth-child(3) { border-left: 0; }
-  .m-stats div:nth-child(n+3) { border-top: 1px solid var(--line); }
-  .m-stats dd { font-size: 24px; }
+  .m-hero-body { padding: 20px 20px 20px; }
+  .m-date { font-size: 30px; gap: 8px; }
+  .m-kicker { margin-top: 10px; }
+  .m-title { margin-top: 8px; font-size: clamp(26px, 8vw, 32px); letter-spacing: .14em; }
+  .m-desc { margin-top: 8px; font-size: 14px; }
+  .m-cta { margin-top: 16px; }
+  .m-stats div { padding: 10px 4px 9px; }
+  .m-stats dd { font-size: 19px; }
+  .m-stats dt { margin-top: 3px; font-size: 11px; letter-spacing: .06em; }
+  .m-stats dt .en { display: none; }
   .m-hero + .m-grid { margin-top: 26px; }
-  .sec-num { display: none; }
   .m-filterbar { flex-wrap: wrap; padding: 6px; }
   .m-filterbar .seg { width: 100%; padding: 6px 0 0; border-top: 1px solid var(--line); border-left: 0; }
   .topic-hero { padding: 22px 18px 18px; }

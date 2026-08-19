@@ -11,7 +11,11 @@ import (
 
 	"sunkenstar/internal/auth"
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/predicate"
+	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/session"
+	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 )
 
@@ -190,4 +194,32 @@ func (s *Service) UserByName(ctx context.Context, name string) (*ent.User, error
 		return nil, ErrNotFound
 	}
 	return u, err
+}
+
+// UserStats 是个人主页上的几个数字。已删除的主题和楼层不算。
+type UserStats struct {
+	Threads   int // 发过的主题
+	Replies   int // 回过的帖（1 楼不算）
+	Reactions int // 自己的楼层收到的表情回应
+}
+
+// UserStatsOf 统计一个人的主题数、回帖数和收到的回应数。
+func (s *Service) UserStatsOf(ctx context.Context, userID int) (UserStats, error) {
+	var st UserStats
+	var err error
+	if st.Threads, err = s.db.Thread.Query().
+		Where(thread.AuthorID(userID), thread.DeletedAtIsNil()).
+		Count(ctx); err != nil {
+		return st, err
+	}
+	live := []predicate.Post{post.AuthorID(userID), post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil())}
+	if st.Replies, err = s.db.Post.Query().
+		Where(append(live, post.FloorGT(1))...).
+		Count(ctx); err != nil {
+		return st, err
+	}
+	st.Reactions, err = s.db.Reaction.Query().
+		Where(reaction.HasPostWith(live...)).
+		Count(ctx)
+	return st, err
 }

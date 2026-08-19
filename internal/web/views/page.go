@@ -128,6 +128,43 @@ type ThreadData struct {
 	ReplyError string
 	Viewer     Viewer
 	Boards     []*ent.Board // 版主移动主题时选版块用，其他人为空
+	People     int          // 发过言的人数（楼主也算）
+}
+
+// op 是 1 楼，只有第一页有，其他页为 nil。帖子页把它单独放一张卡片。
+func (d ThreadData) op() *ent.Post {
+	if len(d.Posts) > 0 && d.Posts[0].Floor == 1 {
+		return d.Posts[0]
+	}
+	return nil
+}
+
+// replies 是这一页除了 1 楼以外的楼层。
+func (d ThreadData) replies() []*ent.Post {
+	if d.op() != nil {
+		return d.Posts[1:]
+	}
+	return d.Posts
+}
+
+// maxParticipants 是侧栏"参与讨论"最多显示几个头像。
+const maxParticipants = 12
+
+// participants 是这一页回过帖的人（去重，楼主和已删除的楼层不算），侧栏显示成一排头像。
+func (d ThreadData) participants() []string {
+	seen := map[int]bool{d.Thread.AuthorID: true}
+	var names []string
+	for _, p := range d.Posts {
+		if p.DeletedAt != nil || seen[p.AuthorID] || p.Edges.Author == nil {
+			continue
+		}
+		seen[p.AuthorID] = true
+		names = append(names, p.Edges.Author.Username)
+		if len(names) == maxParticipants {
+			break
+		}
+	}
+	return names
 }
 
 // Viewer 是渲染楼层时"谁在看"：决定显示哪些按钮，以及删除楼层的人叫什么。
@@ -453,6 +490,22 @@ type UserData struct {
 	ShowBan  bool // 显示处罚状态：版主和管理员看别人的主页
 	Ban      *forum.Restriction
 	BanBy    string // 处理人的用户名
+	Stats    forum.UserStats
+}
+
+// showMod 表示显示版务卡：管理员能改身份，或者版主、管理员能看处罚。
+func (d UserData) showMod() bool {
+	return d.CanRoles || d.showBan()
+}
+
+// showBan 表示版务卡里有处罚这一块：能处罚这个人，或者他正在受罚。
+func (d UserData) showBan() bool {
+	return d.ShowBan && (d.CanBan || d.Ban != nil)
+}
+
+// coverClass 是个人主页封面条的颜色，和头像同色。
+func coverClass(name string) string {
+	return "profile-cover cv-" + strings.TrimPrefix(avatarClass(name), "av av-")
 }
 
 // roleOptions 是身份下拉框的选项。

@@ -57,7 +57,7 @@ body::before {
 .hero-stats { display: flex; margin: 0; }
 .hero-stats div { padding: 0 24px; border-left: 1px solid var(--line); }
 .hero-stats div:first-child { padding-left: 0; border-left: 0; }
-.hero-stats dt { display: flex; align-items: baseline; gap: 7px; color: var(--ink-2); font-size: 12px; }
+.hero-stats dt { display: flex; align-items: baseline; gap: 7px; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
 .hero-stats dd { margin: 2px 0 0; font-family: var(--num); font-size: 28px; font-weight: var(--num-weight); font-variant-numeric: tabular-nums; line-height: 1.2; }
 
 .hero-art { position: relative; display: grid; place-items: center; min-height: 150px; }
@@ -85,4 +85,6 @@ body::before {
   .hero-title { font-size: 28px; }
   .hero-stats div { padding: 0 16px; }
   .hero-stats dd { font-size: 22px; }
+  .hero-stats dt { white-space: nowrap; }
+  .hero-stats .en { display: none; }
 }

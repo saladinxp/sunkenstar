@@ -181,6 +181,11 @@ func TestForumFlow(t *testing.T) {
 		t.Fatalf("发帖后应跳到帖子页，实际 %s", res.Request.URL.Path)
 	}
 	threadPath := res.Request.URL.Path
+	// 1 楼单独一张卡片，回复列表还是空的，提示抢沙发。
+	if !strings.Contains(html, `<ol class="posts posts-op"><li class="post post-op" id="f1">`) ||
+		!strings.Contains(html, `<ol class="posts" id="posts"></ol>`) || !strings.Contains(html, `class="replies-empty"`) {
+		t.Fatal("没有回复时应该是 1 楼卡片加空的回复列表和抢沙发提示")
+	}
 
 	// HTMX 回帖：返回新楼层的片段。
 	hx := map[string]string{"HX-Request": "true"}
@@ -188,6 +193,21 @@ func TestForumFlow(t *testing.T) {
 	expect(t, res, 200)
 	if !strings.Contains(frag, `id="f2"`) || strings.Contains(frag, "<html") {
 		t.Fatalf("HTMX 回帖应只返回第 2 楼的片段：%.200s", frag)
+	}
+
+	// 刷新以后 2 楼在回复列表里，1 楼不在；侧栏的参与人数是 1（只有楼主自己）。
+	_, html = e.do(c, "GET", threadPath, nil, nil)
+	if !strings.Contains(html, `<ol class="posts" id="posts"><li class="post" id="f2">`) || strings.Contains(html, `class="replies-empty"`) {
+		t.Fatal("回复列表里应该从 2 楼开始，也不再显示抢沙发提示")
+	}
+	if !strings.Contains(html, `<dt>参与</dt><dd>1</dd>`) {
+		t.Fatal("侧栏应显示参与人数 1")
+	}
+
+	// 个人主页上的数字：1 个主题、1 条回复。
+	_, html = e.do(c, "GET", "/u/"+url.PathEscape("阿猫"), nil, nil)
+	if !strings.Contains(html, `<dt>主题</dt><dd>1</dd>`) || !strings.Contains(html, `<dt>回复</dt><dd>1</dd>`) {
+		t.Fatal("个人主页应显示 1 个主题、1 条回复")
 	}
 
 	// 空回复：HTMX 请求把错误放进 #reply-error。

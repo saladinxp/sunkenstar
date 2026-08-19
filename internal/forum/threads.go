@@ -112,6 +112,16 @@ func (s *Service) Posts(ctx context.Context, t *ent.Thread, page int) ([]*ent.Po
 		All(ctx)
 }
 
+// ThreadPeople 是主题里发过言的人数，楼主也算，已删除的楼层不算。
+func (s *Service) ThreadPeople(ctx context.Context, threadID int) (int, error) {
+	ids, err := s.db.Post.Query().
+		Where(post.ThreadID(threadID), post.DeletedAtIsNil()).
+		Unique(true).
+		Select(post.FieldAuthorID).
+		Ints(ctx)
+	return len(ids), err
+}
+
 // CreateThread 发新帖：在一个事务里创建主题和 1 楼，并更新版块的帖子数。
 func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID int, title, body string) (*ent.Thread, error) {
 	if err := s.checkMuted(author); err != nil {
