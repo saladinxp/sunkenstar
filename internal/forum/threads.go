@@ -9,9 +9,9 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/thread"
-	"sunkenstar/internal/markdown"
 )
 
 // Sort 是主题列表的排序方式。
@@ -140,7 +140,7 @@ func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID in
 	if len(fe) > 0 {
 		return nil, fe
 	}
-	html, err := markdown.Render(body)
+	r, err := render(ctx, s.db, body)
 	if err != nil {
 		return nil, err
 	}
@@ -164,11 +164,19 @@ func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID in
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Post.Create().
+		p, err := tx.Post.Create().
 			SetThreadID(t.ID).SetAuthorID(author.ID).SetFloor(1).
-			SetBody(body).SetBodyHTML(html).
+			SetBody(body).SetBodyHTML(r.html).
 			SetCreatedAt(now).SetUpdatedAt(now).
-			Save(ctx); err != nil {
+			Save(ctx)
+		if err != nil {
+			return err
+		}
+		to := recipients{}
+		for _, id := range r.mentions {
+			to.add(id, notification.KindMention)
+		}
+		if err := notify(ctx, tx, author.ID, p.ID, now, to); err != nil {
 			return err
 		}
 		return tx.Board.UpdateOneID(b.ID).AddThreadCount(1).Exec(ctx)
@@ -188,7 +196,7 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 	if len(fe) > 0 {
 		return nil, fe
 	}
-	html, err := markdown.Render(body)
+	r, err := render(ctx, s.db, body)
 	if err != nil {
 		return nil, err
 	}
@@ -222,13 +230,30 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 		floor := t.ReplyCount + 1
 		c := tx.Post.Create().
 			SetThreadID(threadID).SetAuthorID(author.ID).SetFloor(floor).
-			SetBody(body).SetBodyHTML(html).
+			SetBody(body).SetBodyHTML(r.html).
 			SetCreatedAt(now).SetUpdatedAt(now)
+		to := recipients{}
+		to.add(t.AuthorID, notification.KindThreadReply)
 		if replyTo > 0 && replyTo < floor {
 			c.SetReplyToFloor(replyTo)
+			target, err := tx.Post.Query().
+				Where(post.ThreadID(threadID), post.Floor(replyTo), post.DeletedAtIsNil()).
+				Select(post.FieldAuthorID).
+				Only(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			if target != nil {
+				to.add(target.AuthorID, notification.KindReply)
+			}
 		}
-		p, err = c.Save(ctx)
-		return err
+		for _, id := range r.mentions {
+			to.add(id, notification.KindMention)
+		}
+		if p, err = c.Save(ctx); err != nil {
+			return err
+		}
+		return notify(ctx, tx, author.ID, p.ID, now, to)
 	})
 	if err != nil {
 		return nil, err

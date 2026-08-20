@@ -10,9 +10,9 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/user"
-	"sunkenstar/internal/markdown"
 )
 
 // ErrHasReplies 表示主题里已经有别人的回复，作者不能自己删掉整个主题（会连带删掉别人的内容）。
@@ -176,13 +176,23 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 			}
 		}
 		if bodyChanged {
-			html, err := markdown.Render(body)
+			r, err := render(ctx, tx.Client(), body)
 			if err != nil {
 				return err
 			}
 			old := p.Body
-			if p, err = tx.Post.UpdateOneID(p.ID).SetBody(body).SetBodyHTML(html).SetEditedAt(now).Save(ctx); err != nil {
+			if p, err = tx.Post.UpdateOneID(p.ID).SetBody(body).SetBodyHTML(r.html).SetEditedAt(now).Save(ctx); err != nil {
 				return err
+			}
+			// 作者自己新加的 @ 补发通知；版主改别人的帖子不发，免得通知上写着"作者 @ 了你"。
+			if !byOther {
+				to := recipients{}
+				for _, id := range r.mentions {
+					to.add(id, notification.KindMention)
+				}
+				if err := notify(ctx, tx, p.AuthorID, p.ID, now, to); err != nil {
+					return err
+				}
 			}
 			if byOther {
 				if err := s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionPostEdit, thread: t, floor: p.Floor, targetUser: p.AuthorID, subject: title, detail: old}); err != nil {

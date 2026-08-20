@@ -1,0 +1,180 @@
+package forum
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	entsql "entgo.io/ent/dialect/sql"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/predicate"
+	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/markdown"
+)
+
+// 通知：有人回复你的主题、回复你的楼层、在帖子里 @ 你。
+//
+// 规则：
+//   - 不给自己发通知；
+//   - 一层楼对同一个人只发一条，几种情况同时满足时按"回复楼层 > @ 提及 > 回复主题"留一种；
+//   - 一层楼最多通知 MaxMentions 个被 @ 的人；
+//   - 作者自己编辑楼层时新加的 @ 会补发通知，已经通知过的人不再发；版主改别人的帖子不发通知；
+//   - 楼层或主题被删掉后通知不显示（也不算未读），恢复后又会出现。
+//
+// 通知不写变更日志（见 internal/db/changelog.go），标记已读这种高频的小改动直接写，不开事务。
+
+const (
+	MaxMentions          = 10
+	NotificationsPerPage = 30
+	// NotificationKeep 是已读通知保留多久，过期的由后台定时清理。
+	NotificationKeep = 90 * 24 * time.Hour
+)
+
+// rank 是同一层楼对同一个人有几种通知时的优先级，大的留下。
+func rank(k notification.Kind) int {
+	switch k {
+	case notification.KindReply:
+		return 3
+	case notification.KindMention:
+		return 2
+	}
+	return 1
+}
+
+// recipients 是一层楼要通知的人：用户 ID → 通知类型。
+type recipients map[int]notification.Kind
+
+func (r recipients) add(userID int, k notification.Kind) {
+	if old, ok := r[userID]; !ok || rank(k) > rank(old) {
+		r[userID] = k
+	}
+}
+
+// rendered 是渲染好的正文和里面 @ 到的用户。
+type rendered struct {
+	html     string
+	mentions []int // 用户 ID，按出现顺序，最多 MaxMentions 个
+}
+
+// render 渲染正文：先找出 @ 候选，去数据库查哪些是真的用户名，再渲染成 HTML。
+// c 是要用的客户端：在事务里调用时传事务的客户端，SQLite 下不会和事务抢连接。
+func render(ctx context.Context, c *ent.Client, body string) (rendered, error) {
+	var names map[string]string
+	ids := map[string]int{}
+	if cands := markdown.Mentions(body); len(cands) > 0 {
+		us, err := c.User.Query().
+			Where(user.UsernameKeyIn(markdown.Prefixes(cands)...)).
+			Select(user.FieldID, user.FieldUsername, user.FieldUsernameKey).
+			All(ctx)
+		if err != nil {
+			return rendered{}, err
+		}
+		names = make(map[string]string, len(us))
+		for _, u := range us {
+			names[u.UsernameKey] = u.Username
+			ids[u.UsernameKey] = u.ID
+		}
+	}
+	html, found, err := markdown.RenderMentions(body, names)
+	if err != nil {
+		return rendered{}, err
+	}
+	r := rendered{html: html}
+	for _, name := range found {
+		if len(r.mentions) == MaxMentions {
+			break
+		}
+		if id, ok := ids[strings.ToLower(name)]; ok {
+			r.mentions = append(r.mentions, id)
+		}
+	}
+	return r, nil
+}
+
+// notify 在发帖、回帖、编辑的事务里写通知。已经有通知的人不会重复收到（唯一索引兜底）。
+func notify(ctx context.Context, tx *ent.Tx, actorID, postID int, now time.Time, to recipients) error {
+	delete(to, actorID)
+	if len(to) == 0 {
+		return nil
+	}
+	uids := make([]int, 0, len(to))
+	for id := range to {
+		uids = append(uids, id)
+	}
+	slices.Sort(uids)
+	bulk := make([]*ent.NotificationCreate, len(uids))
+	for i, id := range uids {
+		bulk[i] = tx.Notification.Create().
+			SetUserID(id).SetActorID(actorID).SetPostID(postID).
+			SetKind(to[id]).SetCreatedAt(now)
+	}
+	return tx.Notification.CreateBulk(bulk...).
+		OnConflictColumns(notification.FieldUserID, notification.FieldPostID).
+		DoNothing().
+		Exec(ctx)
+}
+
+// visible 是"楼层和主题都没被删"的通知。
+func visible() predicate.Notification {
+	return notification.HasPostWith(post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil()))
+}
+
+// Notifications 返回 userID 的通知，最新的在前。每条带着触发的人、楼层和主题。
+// 第二个返回值表示后面还有没有。
+func (s *Service) Notifications(ctx context.Context, userID, page int) ([]*ent.Notification, bool, error) {
+	page = max(page, 1)
+	ns, err := s.db.Notification.Query().
+		Where(notification.UserID(userID), visible()).
+		WithActor().
+		WithPost(func(q *ent.PostQuery) { q.WithThread() }).
+		Order(notification.ByCreatedAt(entsql.OrderDesc()), notification.ByID(entsql.OrderDesc())).
+		Offset((page - 1) * NotificationsPerPage).
+		Limit(NotificationsPerPage + 1).
+		All(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	more := len(ns) > NotificationsPerPage
+	if more {
+		ns = ns[:NotificationsPerPage]
+	}
+	return ns, more, nil
+}
+
+// UnreadCount 是 userID 有几条未读通知（页头铃铛上的数字）。
+func (s *Service) UnreadCount(ctx context.Context, userID int) (int, error) {
+	return s.db.Notification.Query().
+		Where(notification.UserID(userID), notification.ReadAtIsNil(), visible()).
+		Count(ctx)
+}
+
+// MarkAllRead 把 userID 的通知全部标为已读，返回标了几条。
+func (s *Service) MarkAllRead(ctx context.Context, userID int) (int, error) {
+	return s.db.Notification.Update().
+		Where(notification.UserID(userID), notification.ReadAtIsNil()).
+		SetReadAt(s.Now()).
+		Save(ctx)
+}
+
+// MarkPostsRead 把 userID 在这些楼层上的通知标为已读（打开帖子看到了就算读过），返回标了几条。
+func (s *Service) MarkPostsRead(ctx context.Context, userID int, postIDs []int) (int, error) {
+	if userID == 0 || len(postIDs) == 0 {
+		return 0, nil
+	}
+	return s.db.Notification.Update().
+		Where(notification.UserID(userID), notification.ReadAtIsNil(), notification.PostIDIn(postIDs...)).
+		SetReadAt(s.Now()).
+		Save(ctx)
+}
+
+// CleanupNotifications 删掉读过超过 NotificationKeep 的通知。
+func (s *Service) CleanupNotifications(ctx context.Context) (int, error) {
+	return s.db.Notification.Delete().
+		Where(notification.ReadAtLT(s.Now().Add(-NotificationKeep))).
+		Exec(ctx)
+}

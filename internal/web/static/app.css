@@ -989,6 +989,49 @@ button.rx:hover { border-color: var(--accent-line); }
 .bc-blue { --bc: var(--p-blue); }
 .bc-plum { --bc: var(--p-plum); }
 
+/* ---------- 通知 ---------- */
+
+/* 页头铃铛：和外观按钮一样大，有未读时右上角一个红色数字 */
+.bell { position: relative; }
+.bell-on { color: var(--ink); }
+.bell-count {
+  position: absolute;
+  top: -8px;
+  right: -9px;
+  min-width: 9px;
+  height: 15px;
+  padding: 0 3px;
+  border: 2px solid var(--bg);
+  border-radius: 10px;
+  background: var(--p-red);
+  color: #fff;
+  font: 600 10px/15px var(--sans);
+  text-align: center;
+  box-sizing: content-box;
+}
+
+/* 正文里的 @ 提及：像一个小名牌，不带下划线 */
+.post-body a.mention { padding: 0 .2em; border-radius: 4px; background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 500; text-decoration: none; }
+.post-body a.mention:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+.notif-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+.notif-head .form-title { margin: 0; }
+.notif-list { margin: 0; padding: 0; overflow: hidden; list-style: none; }
+.notif + .notif { border-top: 1px solid var(--line); }
+.notif-link { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; padding: 14px 18px; color: var(--ink); }
+.notif-link:hover { background: var(--soft); color: var(--ink); }
+.notif-link > .av { width: 36px; height: 36px; font-size: 14px; }
+.notif-new .notif-link { background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+.notif-new .notif-link:hover { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.notif-main { display: grid; gap: 3px; min-width: 0; }
+.notif-line { font-size: 14px; }
+.notif-line b { margin-right: 6px; font-weight: 600; }
+.notif-kind { color: var(--ink-2); }
+.notif-title { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.notif-excerpt { display: -webkit-box; overflow: hidden; color: var(--ink-2); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.notif-meta { display: flex; gap: 4px; color: var(--ink-3); font-size: 12px; }
+.notif-dot { align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+
 /* ---------- 窄屏 ---------- */
 
 @media (max-width: 960px) {
@@ -1066,6 +1109,8 @@ button.rx:hover { border-color: var(--accent-line); }
   .foot-in { flex-direction: column; justify-content: center; gap: 12px; padding-top: 22px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); text-align: center; }
   .foot-brand { flex-direction: column; gap: 6px; }
   .foot-meta { align-items: center; }
+  .notif-link { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; padding: 12px 14px; }
+  .notif-link > .av { width: 32px; height: 32px; font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

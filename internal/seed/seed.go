@@ -133,7 +133,7 @@ var zhThreads = []thread{
 		body:  "今天去拿快递，发现货架最上层趴着三只猫，快递小哥说已经赶了一个星期了，赶不走。\n\n现在大家拿快递都要先跟猫打招呼。",
 		replies: []reply{
 			{"阿猫", "这是我亲戚。", 0},
-			{"小狗子", "建议快递站改名叫猫站", 0},
+			{"小狗子", "@阿猫 建议快递站改名叫猫站", 0},
 			{"夜猫子", "有图吗？没图不信", 0},
 			{"吃瓜群众", "图明天补，今天被猫凶了不敢拍", 4},
 			{"路人甲", "猫：这里是我先来的", 0},
@@ -172,7 +172,7 @@ var zhThreads = []thread{
 			{"Mochi", "《千与千寻》，小时候看和长大看完全不一样", 0},
 			{"阿猫", "《海上钢琴师》，想了很多年", 0},
 			{"小狗子", "《楚门的世界》，看完怀疑人生", 0},
-			{"路人甲", "收藏了，周末一部一部来", 0},
+			{"路人甲", "收藏了，周末一部一部来，谢谢 @夜猫子 @阿猫", 0},
 		},
 		reactions: map[string][]string{"夜猫子": {"👍"}, "阿猫": {"👍"}},
 	},
@@ -223,7 +223,7 @@ var enThreads = []thread{
 		replies: []reply{
 			{"nightowl", "Hi from Vancouver, 3am as usual.", 0},
 			{"pixel", "Here for the games board.", 0},
-			{"juniper", "Hello! Lurker turned poster.", 0},
+			{"juniper", "Hello! Lurker turned poster. Thanks for the invite @mochi", 0},
 		},
 		reactions: map[string][]string{"nightowl": {"👍"}, "pixel": {"👍"}},
 	},

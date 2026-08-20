@@ -109,7 +109,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
 
-// StartBackground 启动后台任务：定时重算热度、清理过期会话和限流记录。ctx 取消时退出。
+// StartBackground 启动后台任务：定时重算热度、清理过期会话、旧通知和限流记录。ctx 取消时退出。
 func (s *Server) StartBackground(ctx context.Context) {
 	go func() {
 		hot := time.NewTicker(10 * time.Minute)
@@ -129,7 +129,12 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理过期会话", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit} {
+				if n, err := s.svc.CleanupNotifications(ctx); err != nil {
+					s.log.Error("清理旧通知失败", "err", err)
+				} else if n > 0 {
+					s.log.Info("清理读过的旧通知", "count", n)
+				}
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit} {
 					l.cleanup(time.Hour)
 				}
 			}
@@ -189,7 +194,21 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 		}
 		p.OpenReports = n
 	}
+	p.Unread = s.unread(r)
 	return p
+}
+
+// unread 是当前用户的未读通知数，没登录时是 0。
+func (s *Server) unread(r *http.Request) int {
+	u := currentUser(r.Context())
+	if u == nil {
+		return 0
+	}
+	n, err := s.svc.UnreadCount(r.Context(), u.ID)
+	if err != nil {
+		s.log.Warn("统计未读通知失败", "err", err)
+	}
+	return n
 }
 
 // skinOf 是访客选的风格，没选过就用站点默认风格。

@@ -10,6 +10,7 @@ import (
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -81,15 +82,16 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			board.Table:     board.ValidColumn,
-			changelog.Table: changelog.ValidColumn,
-			modlog.Table:    modlog.ValidColumn,
-			post.Table:      post.ValidColumn,
-			reaction.Table:  reaction.ValidColumn,
-			report.Table:    report.ValidColumn,
-			session.Table:   session.ValidColumn,
-			thread.Table:    thread.ValidColumn,
-			user.Table:      user.ValidColumn,
+			board.Table:        board.ValidColumn,
+			changelog.Table:    changelog.ValidColumn,
+			modlog.Table:       modlog.ValidColumn,
+			notification.Table: notification.ValidColumn,
+			post.Table:         post.ValidColumn,
+			reaction.Table:     reaction.ValidColumn,
+			report.Table:       report.ValidColumn,
+			session.Table:      session.ValidColumn,
+			thread.Table:       thread.ValidColumn,
+			user.Table:         user.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

@@ -74,6 +74,7 @@ templ Layout(p Page) {
 							<a class="btn btn-primary btn-sm hide-sm" href="/new">{ i18n.T(ctx, "nav.new") }</a>
 						}
 						if p.User != nil {
+							@Bell(p.Unread)
 							<a class="nav-user" href={ userURL(p.User.Username) } title={ p.User.Username }>
 								<span class={ avatarClass(p.User.Username) + " av-sm" } aria-hidden="true">{ initial(p.User.Username) }</span>
 								<span class="hide-sm">{ p.User.Username }</span>

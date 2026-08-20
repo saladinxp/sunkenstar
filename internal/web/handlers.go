@@ -51,6 +51,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.setRole))
 	mux.HandleFunc("POST /u/{name}/restrict", s.requireMod(s.restrictUser))
 	mux.HandleFunc("POST /u/{name}/unrestrict", s.requireMod(s.liftUser))
+	mux.HandleFunc("GET /notifications", s.requireUser(s.notifications))
+	mux.HandleFunc("POST /notifications/read-all", s.requireUser(s.readAllNotifications))
+	mux.HandleFunc("GET /notifications/bell", s.bell)
 
 	mux.HandleFunc("GET /login", s.loginForm)
 	mux.HandleFunc("POST /login", s.login)
@@ -211,7 +214,22 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 			return
 		}
 	}
-	s.render(w, r, status, views.ThreadPage(s.page(r, t.Title), d))
+	p := s.page(r, t.Title)
+	if p.Unread > 0 {
+		// 这一页上的楼层算读过了：把对应的通知标为已读，铃铛上的数字跟着变。
+		var live []int
+		for _, post := range posts {
+			if post.DeletedAt == nil {
+				live = append(live, post.ID)
+			}
+		}
+		if n, err := s.svc.MarkPostsRead(ctx, viewer, live); err != nil {
+			s.log.Warn("标记通知已读失败", "err", err)
+		} else if n > 0 {
+			p.Unread = s.unread(r)
+		}
+	}
+	s.render(w, r, status, views.ThreadPage(p, d))
 }
 
 func (s *Server) reply(w http.ResponseWriter, r *http.Request) {

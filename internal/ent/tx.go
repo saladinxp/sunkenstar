@@ -20,6 +20,8 @@ type Tx struct {
 	ChangeLog *ChangeLogClient
 	// ModLog is the client for interacting with the ModLog builders.
 	ModLog *ModLogClient
+	// Notification is the client for interacting with the Notification builders.
+	Notification *NotificationClient
 	// Post is the client for interacting with the Post builders.
 	Post *PostClient
 	// Reaction is the client for interacting with the Reaction builders.
@@ -166,6 +168,7 @@ func (tx *Tx) init() {
 	tx.Board = NewBoardClient(tx.config)
 	tx.ChangeLog = NewChangeLogClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)
+	tx.Notification = NewNotificationClient(tx.config)
 	tx.Post = NewPostClient(tx.config)
 	tx.Reaction = NewReactionClient(tx.config)
 	tx.Report = NewReportClient(tx.config)

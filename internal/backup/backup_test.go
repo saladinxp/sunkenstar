@@ -23,6 +23,7 @@ import (
 
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/user"
@@ -147,6 +148,25 @@ func fill(t *testing.T, svc *forum.Service) {
 	if _, _, err := svc.CreateSession(ctx, u.ID, "203.0.113.9", "Mozilla/5.0 (测试)"); err != nil {
 		t.Fatal(err)
 	}
+	// 通知：一条读过的、一条没读的，读过的时间也是纳秒精度。
+	if _, err := svc.Reply(ctx, reporter, th.ID, "@阿猫 看这里", 0); err == nil {
+		t.Fatal("被禁言的人不该能回帖")
+	}
+	if _, err := svc.SetLocked(ctx, mod, th.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Reply(ctx, mod, th.ID, "@阿猫 解锁了", 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DB().Notification.Update().Where(notification.UserID(u.ID)).SetReadAt(odd).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.CreateThread(ctx, mod, boards[0].ID, "点名", "@阿猫 @举报人 新的通知"); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := svc.DB().Notification.Query().Where(notification.ReadAtIsNil()).Count(ctx); n == 0 {
+		t.Fatal("应该有没读的通知")
+	}
 }
 
 type snapshot struct {
@@ -158,6 +178,7 @@ type snapshot struct {
 	Sessions  []*ent.Session
 	ModLogs   []*ent.ModLog
 	Reports   []*ent.Report
+	Notices   []*ent.Notification
 	Changes   int
 }
 
@@ -190,6 +211,9 @@ func snap(t *testing.T, svc *forum.Service) string {
 		t.Fatal(err)
 	}
 	if s.Reports, err = c.Report.Query().Order(ent.Asc("id")).All(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if s.Notices, err = c.Notification.Query().Order(ent.Asc("id")).All(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if s.Changes, err = c.ChangeLog.Query().Count(ctx); err != nil {

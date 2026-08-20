@@ -9,6 +9,7 @@ import (
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
+	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
@@ -16,18 +17,37 @@ import (
 
 var md = goldmark.New(
 	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify, extension.Table),
-	goldmark.WithParserOptions(parser.WithASTTransformers(util.Prioritized(linkAttrs{}, 100))),
+	goldmark.WithParserOptions(
+		parser.WithInlineParsers(util.Prioritized(mentionParser{}, 500)),
+		parser.WithASTTransformers(util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200)),
+	),
 	// 论坛用户习惯回车就换行。
-	goldmark.WithRendererOptions(html.WithHardWraps()),
+	goldmark.WithRendererOptions(
+		html.WithHardWraps(),
+		renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500)),
+	),
 )
 
-// Render 渲染 Markdown。永远不会输出原始 HTML。
+// Render 渲染 Markdown。永远不会输出原始 HTML。@ 不会变成链接，要识别提及用 RenderMentions。
 func Render(src string) (string, error) {
-	var buf bytes.Buffer
-	if err := md.Convert([]byte(src), &buf); err != nil {
-		return "", err
+	out, _, err := RenderMentions(src, nil)
+	return out, err
+}
+
+// RenderMentions 渲染 Markdown，并把 @ 提及变成指向个人主页的链接。
+// names 是存在的用户名（小写 → 用户名），一般由 Mentions 和 Prefixes 查出来。
+// 返回的第二个值是真正变成链接的用户名，按出现顺序去重。
+func RenderMentions(src string, names map[string]string) (string, []string, error) {
+	st := &mentionState{names: names}
+	pc := parser.NewContext()
+	if len(names) > 0 {
+		pc.Set(mentionKey, st)
 	}
-	return buf.String(), nil
+	var buf bytes.Buffer
+	if err := md.Convert([]byte(src), &buf, parser.WithContext(pc)); err != nil {
+		return "", nil, err
+	}
+	return buf.String(), st.found, nil
 }
 
 // linkAttrs 给所有链接加上 rel="nofollow ugc noopener"，防止被当成刷外链的地方。

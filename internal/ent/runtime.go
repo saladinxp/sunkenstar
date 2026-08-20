@@ -6,6 +6,7 @@ import (
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -135,6 +136,12 @@ func init() {
 	modlogDescCreatedAt := modlogFields[7].Descriptor()
 	// modlog.DefaultCreatedAt holds the default value on creation for the created_at field.
 	modlog.DefaultCreatedAt = modlogDescCreatedAt.Default.(func() time.Time)
+	notificationFields := schema.Notification{}.Fields()
+	_ = notificationFields
+	// notificationDescCreatedAt is the schema descriptor for created_at field.
+	notificationDescCreatedAt := notificationFields[5].Descriptor()
+	// notification.DefaultCreatedAt holds the default value on creation for the created_at field.
+	notification.DefaultCreatedAt = notificationDescCreatedAt.Default.(func() time.Time)
 	postMixin := schema.Post{}.Mixin()
 	postMixinFields0 := postMixin[0].Fields()
 	_ = postMixinFields0

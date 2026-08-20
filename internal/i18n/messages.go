@@ -79,6 +79,7 @@ var zh = map[string]string{
 	"tips.1":              "标题说清楚想聊什么，别人一眼就知道要不要点进来。",
 	"tips.2":              "选对版块，更容易遇到同好。",
 	"tips.3":              "友善一点，吵架可以，别人身攻击。",
+	"tips.4":              "写 @用户名 可以叫对方来看，对方会收到通知。",
 	"tips.markdown":       "排版",
 	"md.bold":             "粗体",
 	"md.strike":           "删除线",
@@ -406,6 +407,15 @@ var zh = map[string]string{
 	"log.report_dismiss":    "忽略举报",
 	"log.purged":            "删除了最近 24 小时的 %d 条",
 	"log.dismissed":         "%d 条举报",
+
+	"notif.heading":      "通知",
+	"notif.read_all":     "全部标为已读",
+	"notif.empty":        "还没有通知。有人回复你、或者在帖子里 @ 你的时候，会在这里告诉你。",
+	"notif.reply":        "回复了你的楼层",
+	"notif.thread_reply": "回复了你的主题",
+	"notif.mention":      "在帖子里提到了你",
+	"notif.unread":       "未读",
+	"notif.bell_unread":  "通知（%d 条未读）",
 }
 
 var en = map[string]string{
@@ -485,6 +495,7 @@ var en = map[string]string{
 	"tips.1":              "Make the title say what it's about, so people know whether to click.",
 	"tips.2":              "Pick the right board to find your people.",
 	"tips.3":              "Be kind. Argue all you like, but no personal attacks.",
+	"tips.4":              "Write @username to call someone over. They'll get a notification.",
 	"tips.markdown":       "Formatting",
 	"md.bold":             "bold",
 	"md.strike":           "strike",
@@ -812,4 +823,13 @@ var en = map[string]string{
 	"log.report_dismiss":    "Dismissed reports",
 	"log.purged":            "%d posts from the last 24 hours",
 	"log.dismissed":         "%d reports",
+
+	"notif.heading":      "Notifications",
+	"notif.read_all":     "Mark all as read",
+	"notif.empty":        "No notifications yet. When someone replies to you or @mentions you, it shows up here.",
+	"notif.reply":        "replied to your post",
+	"notif.thread_reply": "replied to your thread",
+	"notif.mention":      "mentioned you",
+	"notif.unread":       "Unread",
+	"notif.bell_unread":  "Notifications (%d unread)",
 }

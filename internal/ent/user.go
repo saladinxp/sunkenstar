@@ -65,9 +65,13 @@ type UserEdges struct {
 	ModLogs []*ModLog `json:"mod_logs,omitempty"`
 	// Reports holds the value of the reports edge.
 	Reports []*Report `json:"reports,omitempty"`
+	// Notifications holds the value of the notifications edge.
+	Notifications []*Notification `json:"notifications,omitempty"`
+	// NotificationsSent holds the value of the notifications_sent edge.
+	NotificationsSent []*Notification `json:"notifications_sent,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [7]bool
+	loadedTypes [9]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -131,6 +135,24 @@ func (e UserEdges) ReportsOrErr() ([]*Report, error) {
 		return e.Reports, nil
 	}
 	return nil, &NotLoadedError{edge: "reports"}
+}
+
+// NotificationsOrErr returns the Notifications value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) NotificationsOrErr() ([]*Notification, error) {
+	if e.loadedTypes[7] {
+		return e.Notifications, nil
+	}
+	return nil, &NotLoadedError{edge: "notifications"}
+}
+
+// NotificationsSentOrErr returns the NotificationsSent value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) NotificationsSentOrErr() ([]*Notification, error) {
+	if e.loadedTypes[8] {
+		return e.NotificationsSent, nil
+	}
+	return nil, &NotLoadedError{edge: "notifications_sent"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -293,6 +315,16 @@ func (_m *User) QueryModLogs() *ModLogQuery {
 // QueryReports queries the "reports" edge of the User entity.
 func (_m *User) QueryReports() *ReportQuery {
 	return NewUserClient(_m.config).QueryReports(_m)
+}
+
+// QueryNotifications queries the "notifications" edge of the User entity.
+func (_m *User) QueryNotifications() *NotificationQuery {
+	return NewUserClient(_m.config).QueryNotifications(_m)
+}
+
+// QueryNotificationsSent queries the "notifications_sent" edge of the User entity.
+func (_m *User) QueryNotificationsSent() *NotificationQuery {
+	return NewUserClient(_m.config).QueryNotificationsSent(_m)
 }
 
 // Update returns a builder for updating this User.

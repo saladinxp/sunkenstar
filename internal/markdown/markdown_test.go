@@ -36,3 +36,56 @@ func TestHardWraps(t *testing.T) {
 		t.Errorf("newline should become <br>, got %q", out)
 	}
 }
+
+func TestMentions(t *testing.T) {
+	src := "谢谢@阿猫你好，@Mochi 也来\n" +
+		"邮箱 me@example.com 不算，abc@阿猫 不算，`@阿猫` 代码里不算\n" +
+		"```\n@小狗子\n```\n" +
+		"[@吃瓜群众](https://example.com) 链接里的 @路人 也算候选"
+	got := Mentions(src)
+	want := []string{"阿猫你好", "Mochi", "吃瓜群众", "路人"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("Mentions = %q, want %q", got, want)
+	}
+	if Mentions("没有提及") != nil {
+		t.Error("no @ should give nil")
+	}
+
+	pre := Prefixes([]string{"阿猫你好", "Mochi"})
+	if strings.Join(pre, ",") != "阿猫,阿猫你,阿猫你好,mo,moc,moch,mochi" {
+		t.Errorf("Prefixes = %q", pre)
+	}
+
+	names := map[string]string{"阿猫": "阿猫", "mochi": "Mochi", "吃瓜群众": "吃瓜群众"}
+	out, found, err := RenderMentions(src, names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{
+		`谢谢<a class="mention" href="/u/%E9%98%BF%E7%8C%AB">@阿猫</a>你好`,
+		`<a class="mention" href="/u/Mochi">@Mochi</a> 也来`,
+		`<code>@阿猫</code>`,
+		`>@吃瓜群众</a>`, // 链接文字里只是文字
+	} {
+		if !strings.Contains(out, s) {
+			t.Errorf("output should contain %q, got\n%s", s, out)
+		}
+	}
+	if strings.Count(out, `class="mention"`) != 2 {
+		t.Errorf("want 2 mention links, got\n%s", out)
+	}
+	if strings.Join(found, ",") != "阿猫,Mochi" {
+		t.Errorf("found = %q", found)
+	}
+
+	// 写的是小写，链接用真实用户名，显示保留原样；同一个人只算一次。
+	out, found, _ = RenderMentions("@mochi @MOCHI", names)
+	if !strings.Contains(out, `href="/u/Mochi">@mochi</a>`) || len(found) != 1 {
+		t.Errorf("case-insensitive mention: %q %q", out, found)
+	}
+	// 没有名字时和 Render 一样。
+	plain, _ := Render("@阿猫")
+	if strings.Contains(plain, "<a") {
+		t.Errorf("Render should not link mentions: %q", plain)
+	}
+}

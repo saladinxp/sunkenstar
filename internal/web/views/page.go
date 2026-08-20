@@ -47,6 +47,7 @@ type Page struct {
 
 	Ban         *forum.Restriction // 当前用户被禁言时不为空：页头下面显示一条提示
 	OpenReports int                // 待处理的举报（按楼层算），只对版主和管理员有值
+	Unread      int                // 当前用户的未读通知数
 }
 
 // Stage 是品牌的"苏醒阶段"，跟着版本走：星星先沉在海平线下（蛰伏），慢慢浮出透光（微光），
@@ -92,10 +93,15 @@ func (p Page) desc(ctx context.Context) string {
 }
 
 func pageTitle(p Page) string {
-	if p.Title == "" {
-		return p.SiteName
+	t := p.SiteName
+	if p.Title != "" {
+		t = p.Title + " · " + p.SiteName
 	}
-	return p.Title + " · " + p.SiteName
+	if p.Unread > 0 {
+		// 有未读通知时标题前面带上数字，切到别的标签页也看得到。
+		t = "(" + countText(p.Unread) + ") " + t
+	}
+	return t
 }
 
 // ListData 是首页和版块页的主题列表。
@@ -378,6 +384,52 @@ func postExcerpt(p *ent.Post) string {
 		return s
 	}
 	return string([]rune(s)[:240]) + "…"
+}
+
+// NotificationsData 是通知页。
+type NotificationsData struct {
+	Items   []*ent.Notification // 带着触发的人、楼层和主题
+	Page    int
+	HasMore bool
+}
+
+func notifPrev(d NotificationsData) string {
+	if d.Page <= 1 {
+		return ""
+	}
+	return "/notifications?page=" + strconv.Itoa(d.Page-1)
+}
+
+func notifNext(d NotificationsData) string {
+	if !d.HasMore {
+		return ""
+	}
+	return "/notifications?page=" + strconv.Itoa(d.Page+1)
+}
+
+// notifExcerpt 是通知里楼层内容的一小段（Markdown 原文，压成一行）。
+func notifExcerpt(p *ent.Post) string {
+	s := strings.Join(strings.Fields(p.Body), " ")
+	if utf8.RuneCountInString(s) <= 120 {
+		return s
+	}
+	return string([]rune(s)[:120]) + "…"
+}
+
+// bellTitle 是铃铛的提示文字：有未读时带上数字。
+func bellTitle(ctx context.Context, n int) string {
+	if n > 0 {
+		return i18n.T(ctx, "notif.bell_unread", n)
+	}
+	return i18n.T(ctx, "notif.heading")
+}
+
+// countText 是角标上的数字，太多时显示 99+。
+func countText(n int) string {
+	if n > 99 {
+		return "99+"
+	}
+	return strconv.Itoa(n)
 }
 
 // BansData 是封禁名单页。
