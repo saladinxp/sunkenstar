@@ -15,6 +15,7 @@
 - **楼层文化**：楼主、沙发、板凳、地板；表情回应 👍 😂 🍉 🔥 😮；热门、最新回复、新帖三种排序。
 - **版务**：作者能编辑、删除自己的帖子；版主和管理员能置顶、锁定、移动、删除和恢复，删掉的楼层保留楼层号。用户可以举报楼层，版主在举报队列里删除或忽略；捣乱的人可以禁言或封禁（限时或永久），封禁时可以顺手删掉对方最近 24 小时的帖子。版主和管理员对别人内容的操作都记进管理日志。
 - **通知**：有人回复你的主题、回复你的楼层、或者写 @你的用户名 时，页头的铃铛上会出现数字；打开那一楼就算读过。中文名字后面直接接着字也能认出来（"@阿猫你看"）。
+- **图片**：发帖框里点"图片"、直接粘贴截图或者把图片拖进输入框就能上传。上传时自动去掉照片里的位置等信息、按拍摄方向转正、把太大的图缩小。图片可以存在本地、S3 兼容的对象存储（R2、S3、B2、MinIO……），也可以传到外部图床（兰空图床、Chevereto、SM.MS、Imgur、Cloudinary……）；帖子里直接贴外链图片也行。
 - **多种风格**：外观分三层，访客在页头随意组合，站长可以设默认值：
   - 风格：**缪斯**（博客 HUD：扫描线、状态栏、跑马灯、大日期）、**纳米**（探针：数字卡片和主题卡片阵列）、**简约**（左边版块、右边列表）
   - 配色：玫瑰金、冰蓝、素白、星云、青碧
@@ -110,6 +111,111 @@ sudo sh deploy/install.sh ./sunkenstar
 | `SUNKENSTAR_UPDATE_URL` | 发版时写入 | 更新源（`latest.json` 的地址），一般不用改 |
 | `SUNKENSTAR_UPDATE_TOKEN` | | 更新源在私有仓库里时的访问令牌 |
 | `SUNKENSTAR_BACKUP_KEEP` | `7` | 自动备份保留几份，`0` 表示不自动备份 |
+| `SUNKENSTAR_UPLOAD_MAX_MB` | `10` | 单张图片最大几 MB，`0` 表示关闭上传 |
+| `SUNKENSTAR_UPLOAD_STORAGE` | `local` | 图片存在哪：`local`、`s3`、`imghost`，见下面的[图片](#图片) |
+
+## 图片
+
+发帖、回帖和编辑时，输入框下面有"图片"按钮；也可以直接往输入框里粘贴截图，或者把图片拖进去。可以一次选好几张，每张先在光标处放一行"上传中"，传好了换成 `![](图片地址)`。图片还没传完时按发送，会提示稍等，不会把"上传中"发出去。
+
+上传的图片会先处理一遍，不管存到哪里：
+
+- 只收 JPG、PNG、GIF、WebP，按文件内容判断，改扩展名没用；SVG 不收（里面能藏脚本）。
+- 去掉 JPG 里的 EXIF（拍摄地点、相机型号等）、XMP 和注释，PNG 只留显示要用的块，WebP 去掉 EXIF 和 XMP；颜色配置（ICC）保留。
+- 手机竖着拍的照片按 EXIF 里的方向转正。
+- 长边超过 2560 像素的 JPG 和 PNG 缩小到 2560；不用缩小也不用转的 JPG 不重新压缩，画质不变。GIF 原样保存（保留动画）。
+- 文件名是内容的哈希，同一张图片传几次都只存一份；浏览器和 CDN 可以一直缓存。
+- 帖子里的图片缩到版面宽度，点开看原图。
+
+限制：单张最大 `SUNKENSTAR_UPLOAD_MAX_MB`（默认 10 MB），最多 5000 万像素；普通成员 24 小时内最多传 50 张，版主和管理员不限；同一个 IP 平均 5 秒一张，最多连着传 10 张。被禁言的人不能上传。前面有 Nginx 时，`client_max_body_size` 要比上传上限大一点（[示例配置](deploy/nginx.conf.example)里是 `12m`），宝塔、1Panel 的反向代理设置里一般也有这一项。
+
+不想开放上传就把 `SUNKENSTAR_UPLOAD_MAX_MB` 设成 `0`，帖子里照样可以用 `![](https://…)` 贴外链图片。页面只允许显示 https 的外链图片。
+
+### 存在本地（默认）
+
+图片放在数据目录的 `uploads/` 里（systemd 部署是 `/var/lib/sunkenstar/uploads`，Docker 是 `/data/uploads`），由论坛自己提供。不用任何配置。
+
+### 存到对象存储
+
+设置 `SUNKENSTAR_UPLOAD_STORAGE=s3`，图片传到 S3 兼容的对象存储，访客的浏览器直接从对象存储（或者它前面的 CDN）拿图片，不占论坛服务器的流量。帖子里的地址还是 `/uploads/…`，论坛把它跳转到 `SUNKENSTAR_S3_PUBLIC_URL`，所以以后换 CDN 域名只要改这一项。
+
+| 环境变量 | 说明 |
+|---|---|
+| `SUNKENSTAR_S3_ENDPOINT` | 接口地址；留空表示 AWS S3 |
+| `SUNKENSTAR_S3_REGION` | 区域，默认 `auto`；用 AWS S3 时必须填桶所在的区域 |
+| `SUNKENSTAR_S3_BUCKET` | 桶名 |
+| `SUNKENSTAR_S3_ACCESS_KEY_ID` / `SUNKENSTAR_S3_SECRET_ACCESS_KEY` | 访问密钥，只能用环境变量设置 |
+| `SUNKENSTAR_S3_PUBLIC_URL` | 访客看图片用的地址：桶的公开地址或者 CDN 域名，必须是 https |
+| `SUNKENSTAR_S3_VIRTUAL_HOST` | 用 `桶名.接口域名` 的地址访问，只支持这种写法的服务要设成 `true` |
+
+桶要允许公开读（或者前面有能读它的 CDN），密钥只要有写入这个桶的权限就够了。几个常见的例子（具体以各家的文档为准）：
+
+```bash
+# Cloudflare R2：在 R2 里给桶打开公开访问（r2.dev 子域名或者绑定自己的域名）
+SUNKENSTAR_UPLOAD_STORAGE=s3
+SUNKENSTAR_S3_ENDPOINT=https://<账号 ID>.r2.cloudflarestorage.com
+SUNKENSTAR_S3_BUCKET=forum-images
+SUNKENSTAR_S3_ACCESS_KEY_ID=…
+SUNKENSTAR_S3_SECRET_ACCESS_KEY=…
+SUNKENSTAR_S3_PUBLIC_URL=https://img.example.com
+```
+
+```bash
+# AWS S3：不填接口地址，填区域
+SUNKENSTAR_UPLOAD_STORAGE=s3
+SUNKENSTAR_S3_REGION=us-east-1
+SUNKENSTAR_S3_BUCKET=forum-images
+SUNKENSTAR_S3_ACCESS_KEY_ID=…
+SUNKENSTAR_S3_SECRET_ACCESS_KEY=…
+SUNKENSTAR_S3_PUBLIC_URL=https://forum-images.s3.us-east-1.amazonaws.com
+```
+
+Backblaze B2 的接口地址是 `https://s3.<区域>.backblazeb2.com`，区域填 `us-west-004` 这样的写法；自己搭的 MinIO 填它的地址，区域一般是 `us-east-1`。
+
+从本地换到对象存储时，已经传过的图片可以留在 `uploads/` 里：论坛先找本地文件，找不到才跳转到对象存储。想全部搬过去，把 `uploads/` 里的内容原样（保留 `年/月/` 目录）复制到桶里就行，比如用 `rclone copy`。
+
+### 传到外部图床
+
+设置 `SUNKENSTAR_UPLOAD_STORAGE=imghost`，论坛把处理好的图片传到图床的上传接口，帖子里直接用图床返回的地址。大部分图床的接口都差不多：POST 一个表单，返回一段 JSON，图片地址在里面某个位置。不同的只是接口地址、文件字段名、令牌放在哪、地址在 JSON 的哪个位置，所以都可以配置：
+
+| 环境变量 | 说明 |
+|---|---|
+| `SUNKENSTAR_IMGHOST_URL` | 上传接口 |
+| `SUNKENSTAR_IMGHOST_FIELD` | 文件的字段名，默认 `file` |
+| `SUNKENSTAR_IMGHOST_FORM` | 一起发过去的其他字段，写成 `a=1&b=2` |
+| `SUNKENSTAR_IMGHOST_HEADER` | 一个请求头，一般是令牌，比如 `Authorization: Bearer 令牌`；只能用环境变量设置 |
+| `SUNKENSTAR_IMGHOST_RESULT` | 返回的 JSON 里图片地址的位置，用点分隔，数字是数组下标，比如 `data.links.url` |
+
+常见图床的写法（接口会变，以各家最新的文档为准）：
+
+| 图床 | `URL` | `FIELD` | `HEADER` | `FORM` | `RESULT` |
+|---|---|---|---|---|---|
+| 兰空图床 Lsky Pro | `https://图床域名/api/v1/upload` | `file` | `Authorization: Bearer 令牌` | 可选 `strategy_id=1` | `data.links.url` |
+| Chevereto | `https://图床域名/api/1/upload` | `source` | `X-API-Key: 密钥` | `format=json` | `image.url` |
+| SM.MS | `https://sm.ms/api/v2/upload` | `smfile` | `Authorization: 令牌` | `format=json` | `data.url` |
+| Imgur | `https://api.imgur.com/3/image` | `image` | `Authorization: Client-ID 应用 ID` | | `data.link` |
+| Cloudinary | `https://api.cloudinary.com/v1_1/云名称/image/upload` | `file` | | `upload_preset=不签名的预设` | `secure_url` |
+
+例如兰空图床：
+
+```bash
+SUNKENSTAR_UPLOAD_STORAGE=imghost
+SUNKENSTAR_IMGHOST_URL=https://img.example.com/api/v1/upload
+SUNKENSTAR_IMGHOST_HEADER="Authorization: Bearer 1|xxxxxxxx"
+SUNKENSTAR_IMGHOST_RESULT=data.links.url
+```
+
+- 图床返回的地址必须是 https，不然页面显示不出来，上传会报错。
+- 同一张图片在论坛上传过，就直接用上次的地址，不再传给图床。有的图床（比如 SM.MS）收到已经有的图片会返回"重复"而不是地址，这种情况会上传失败。
+- 上传失败时用户看到"上传失败了，稍后再试试"，具体原因（图床返回的状态码和内容）记在论坛的日志里。
+
+后台管理页的"系统"里能看到图片现在存在哪。
+
+### 图片和备份
+
+- 存在本地的图片：后台"立即备份"默认勾上"包括图片"，命令行 `sunkenstar backup` 默认也带图片（`--no-uploads` 只备份数据库）；换服务器时总是带上。恢复时图片写回数据目录的 `uploads/`，每张都核对内容和文件名里的哈希。
+- 每天的自动备份、在线升级前的备份、换数据库前的备份**不带图片**：图片只增不改，原图就在旁边，每天打包一遍太占地方。图片多的站，建议用面板或者 `rsync`、`rclone` 定期把 `uploads/` 同步到别处。
+- 存在对象存储和外部图床的图片不在备份里，由那边负责保存。
 
 ## 升级
 
@@ -184,6 +290,7 @@ sudo systemctl start sunkenstar
 - 备份包是一个 `.tar.zst` 文件，里面是每张表的数据和校验值，和数据库无关：PostgreSQL 导出的能恢复到 SQLite，反过来也行。
 - 备份包里有用户的邮箱和密码哈希，下载以后请妥善保管。
 - `backups/` 和数据库在同一台服务器上，硬盘坏了会一起丢。重要的站请定期下载一份，或者用面板把这个目录同步到别处。
+- 自动备份不带上传的图片，"立即备份"可以勾选带上，见[图片和备份](#图片和备份)。
 
 ### 命令行备份
 
@@ -199,7 +306,7 @@ Docker（论坛不用停）：
 docker compose run --rm sunkenstar backup
 ```
 
-`backup` 默认放到 `backups/`，和自动备份一起清理；`--out 文件` 写到指定位置，`--out -` 写到标准输出。
+`backup` 默认放到 `backups/`，和自动备份一起清理；`--out 文件` 写到指定位置，`--out -` 写到标准输出。默认带上本地存的图片，`--no-uploads` 只备份数据库（见[图片和备份](#图片和备份)）。
 
 ### 恢复
 
@@ -263,7 +370,8 @@ sunkenstar switch-db --to "postgres://sunkenstar:密码@127.0.0.1:5432/sunkensta
 - 数据通过 HTTPS 直接从旧站拉到新站，写完逐表核对。旧站必须能用 HTTPS 访问，令牌不会明文传输。
 - 令牌 30 分钟内有效，完整拉取一次就作废；中途断了可以用同一个令牌重试。
 - 拉取的是那一刻的数据，之后旧站上的新内容不会带过去，所以挑人少的时候做。
-- 旧站不能用 HTTPS 的话，在旧站后台下载一份备份包，`scp` 到新服务器上用 `restore` 恢复，效果一样。
+- 旧站存在本地的图片一起拉过来，写到新站数据目录的 `uploads/`。图片存在对象存储或图床的，新站照样配好同样的设置就行。
+- 旧站不能用 HTTPS 的话，在旧站后台下载一份备份包（勾上"包括图片"），`scp` 到新服务器上用 `restore` 恢复，效果一样。
 
 ## 开发
 
@@ -300,11 +408,12 @@ cmd/sunkenstar/      入口程序：serve、migrate、upgrade、backup、restore
 internal/config/     配置（环境变量和命令行参数）
 internal/db/         数据库连接、迁移、变更日志
 internal/ent/        数据模型（schema/ 是源文件，其余是生成的代码）
-internal/forum/      论坛业务：用户、版块、主题、楼层、表情回应、热度
+internal/forum/      论坛业务：用户、版块、主题、楼层、表情回应、热度、通知、上传记录
 internal/web/        路由、中间件、静态文件；views/ 是 templ 模板
 internal/theme/      风格和配色的列表
 internal/update/     在线升级：检查、验签、下载、备份、替换、回滚
 internal/backup/     备份包：导出、恢复、核对，定时备份和迁移令牌
+internal/upload/     图片：检查格式、去掉元数据、转正和缩小，本地、对象存储和图床三种存储
 tools/release/       发版工具：生成签名密钥、生成并签名更新清单
 deploy/              systemd、安装脚本、Nginx 和 Caddy 示例
 docs/design.md       技术方案
