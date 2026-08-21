@@ -1,0 +1,183 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/upload"
+)
+
+// uploadEnabled 表示能不能上传图片。
+func (s *Server) uploadEnabled() bool { return s.cfg.UploadMaxMB > 0 && s.store != nil }
+
+// uploadMax 是单张图片的大小上限（字节）。
+func (s *Server) uploadMax() int64 { return int64(s.cfg.UploadMaxMB) << 20 }
+
+// uploadResult 是上传接口返回的 JSON。
+type uploadResult struct {
+	URL      string `json:"url,omitempty"`
+	Markdown string `json:"markdown,omitempty"`
+	Width    int    `json:"width,omitempty"`
+	Height   int    `json:"height,omitempty"`
+	Error    string `json:"error,omitempty"`
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (s *Server) uploadError(w http.ResponseWriter, r *http.Request, status int, key string, args ...any) {
+	writeJSON(w, status, uploadResult{Error: i18n.T(r.Context(), key, args...)})
+}
+
+// uploadImage 接收发帖框传上来的一张图片：去掉位置等信息、缩小太大的，存好后返回地址。
+// 是给页面里的脚本用的接口，出错时也返回 JSON，不跳转到登录页或错误页。
+func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if !s.uploadEnabled() {
+		s.uploadError(w, r, http.StatusNotFound, "upload.disabled")
+		return
+	}
+	u := currentUser(ctx)
+	if u == nil {
+		s.uploadError(w, r, http.StatusUnauthorized, "upload.login")
+		return
+	}
+	if !s.allow(s.uploadLimit, r) {
+		s.uploadError(w, r, http.StatusTooManyRequests, "upload.rate")
+		return
+	}
+	if err := s.svc.CheckUpload(ctx, u); err != nil {
+		switch {
+		case errors.Is(err, forum.ErrMuted):
+			s.uploadError(w, r, http.StatusForbidden, "err.muted")
+		case errors.Is(err, forum.ErrUploadQuota):
+			s.uploadError(w, r, http.StatusTooManyRequests, "upload.quota")
+		default:
+			s.log.Error("检查上传数量失败", "err", err)
+			s.uploadError(w, r, http.StatusInternalServerError, "upload.failed")
+		}
+		return
+	}
+
+	max := s.uploadMax()
+	// 表单里除了图片只有很少的东西，多留 1 MB 足够了。
+	r.Body = http.MaxBytesReader(w, r.Body, max+1<<20)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		s.uploadError(w, r, http.StatusBadRequest, "upload.failed")
+		return
+	}
+	var file io.Reader
+	for range 8 {
+		p, err := mr.NextPart()
+		if err != nil {
+			break
+		}
+		if p.FormName() == "file" {
+			file = p
+			break
+		}
+	}
+	if file == nil {
+		s.uploadError(w, r, http.StatusBadRequest, "upload.not_image")
+		return
+	}
+
+	// 解码和缩小大图很占内存，同时最多处理两张。
+	select {
+	case s.imgSem <- struct{}{}:
+	case <-ctx.Done():
+		return
+	}
+	im, err := upload.Process(file, max)
+	<-s.imgSem
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		switch {
+		case errors.Is(err, upload.ErrTooLarge), errors.As(err, &tooBig):
+			s.uploadError(w, r, http.StatusRequestEntityTooLarge, "upload.too_large", s.cfg.UploadMaxMB)
+		case errors.Is(err, upload.ErrFormat):
+			s.uploadError(w, r, http.StatusUnsupportedMediaType, "upload.not_image")
+		case errors.Is(err, upload.ErrPixels):
+			s.uploadError(w, r, http.StatusRequestEntityTooLarge, "upload.pixels")
+		case errors.Is(err, upload.ErrBroken):
+			s.uploadError(w, r, http.StatusBadRequest, "upload.broken")
+		default:
+			if ctx.Err() != nil {
+				return // 用户取消了
+			}
+			s.log.Error("处理图片失败", "err", err)
+			s.uploadError(w, r, http.StatusInternalServerError, "upload.failed")
+		}
+		return
+	}
+
+	key := im.Key(s.svc.Now())
+	hash := im.Hash()
+	var link string
+	if _, ok := s.store.(*upload.Host); ok {
+		// 同一张图片传过就不再传给图床了：省流量，有的图床收到重复的图片还会报错。
+		if prev, err := s.svc.UploadedURL(ctx, hash); err == nil && strings.HasPrefix(prev, "https://") {
+			link = prev
+		}
+	}
+	if link == "" {
+		if link, err = s.store.Put(ctx, key, im.Data); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			s.log.Error("保存图片失败", "storage", s.cfg.UploadStorage, "err", err)
+			s.uploadError(w, r, http.StatusBadGateway, "upload.failed")
+			return
+		}
+	}
+	if _, err := s.svc.RecordUpload(ctx, u, forum.UploadInfo{
+		Key: key, Hash: hash, URL: link, Size: len(im.Data), Width: im.Width, Height: im.Height,
+	}); err != nil {
+		s.log.Error("记录上传失败", "err", err)
+		s.uploadError(w, r, http.StatusInternalServerError, "upload.failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, uploadResult{
+		URL: link, Markdown: "![](" + link + ")", Width: im.Width, Height: im.Height,
+	})
+}
+
+// uploadFile 读出本地存的图片。本地没有、图片存在对象存储时跳转到对象存储的公开地址。
+// 文件名里带内容哈希，内容永远不变，可以让浏览器和 CDN 一直缓存。
+func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
+	key := r.PathValue("key")
+	if !upload.KeyRe.MatchString(key) {
+		http.NotFound(w, r)
+		return
+	}
+	if f, err := upload.Open(s.cfg.UploadDir(), key); err == nil {
+		defer f.Close()
+		st, err := f.Stat()
+		if err != nil || !st.Mode().IsRegular() {
+			http.NotFound(w, r)
+			return
+		}
+		h := w.Header()
+		h.Set("Content-Type", upload.ContentType(key))
+		h.Set("Cache-Control", upload.CacheControl)
+		h.Set("ETag", `"`+upload.HashOf(key)+`"`)
+		http.ServeContent(w, r, "", st.ModTime(), f)
+		return
+	}
+	if s3, ok := s.store.(*upload.S3); ok {
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		http.Redirect(w, r, s3.URL(key), http.StatusMovedPermanently)
+		return
+	}
+	http.NotFound(w, r)
+}

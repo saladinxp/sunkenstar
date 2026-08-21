@@ -1,0 +1,77 @@
+package forum
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	entsql "entgo.io/ent/dialect/sql"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/upload"
+)
+
+// UploadsPerDay 是普通成员 24 小时内最多能传几张图片。版主和管理员不限。
+const UploadsPerDay = 50
+
+// ErrUploadQuota 表示 24 小时内传的图片到上限了。
+var ErrUploadQuota = errors.New("forum: upload quota reached")
+
+// CheckUpload 检查 u 现在能不能传图片：被禁言的不能，24 小时内传满 UploadsPerDay 张的也不能。
+// 在处理图片之前调用，免得白白处理一遍。
+func (s *Service) CheckUpload(ctx context.Context, u *ent.User) error {
+	if err := s.checkMuted(u); err != nil {
+		return err
+	}
+	if CanModerate(u) {
+		return nil
+	}
+	n, err := s.db.Upload.Query().
+		Where(upload.UserID(u.ID), upload.CreatedAtGT(s.Now().Add(-24*time.Hour))).
+		Count(ctx)
+	if err != nil {
+		return err
+	}
+	if n >= UploadsPerDay {
+		return ErrUploadQuota
+	}
+	return nil
+}
+
+// UploadedURL 返回同一张图片（内容哈希相同）最近一次存下的地址，没有时返回空字符串。
+func (s *Service) UploadedURL(ctx context.Context, hash string) (string, error) {
+	u, err := s.db.Upload.Query().
+		Where(upload.Hash(hash)).
+		Order(upload.ByID(entsql.OrderDesc())).
+		First(ctx)
+	if ent.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return u.URL, nil
+}
+
+// UploadInfo 是一次上传的信息。
+type UploadInfo struct {
+	Key, Hash     string
+	URL           string
+	Size          int
+	Width, Height int
+}
+
+// RecordUpload 记下 u 传的一张图片。
+func (s *Service) RecordUpload(ctx context.Context, u *ent.User, in UploadInfo) (*ent.Upload, error) {
+	var rec *ent.Upload
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		var err error
+		rec, err = tx.Upload.Create().
+			SetUserID(u.ID).SetKey(in.Key).SetHash(in.Hash).SetURL(in.URL).
+			SetSize(in.Size).SetWidth(in.Width).SetHeight(in.Height).
+			SetCreatedAt(s.Now()).
+			Save(ctx)
+		return err
+	})
+	return rec, err
+}

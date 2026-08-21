@@ -24,6 +24,9 @@ type Source struct {
 	// TempDir 放 SQLite 快照的目录，默认和数据库文件在同一个目录。
 	// 快照和数据库一样大，导出完就删。
 	TempDir string
+	// Uploads 是本地存图片的目录，不为空时把里面的图片也写进备份包。
+	// 存在对象存储和外部图床的图片不在这里，也不进备份。
+	Uploads string
 }
 
 // Dump 导出整个数据库写到 w。论坛不用停：
@@ -57,7 +60,7 @@ func dump(ctx context.Context, src Source, tables []*schema.Table, w io.Writer) 
 			return nil, err
 		}
 		defer sdb.Close()
-		return export(ctx, sdb, "sqlite", tables, meta, w)
+		return export(ctx, sdb, "sqlite", tables, meta, src.Uploads, w)
 	case "postgres":
 		sdb, err := db.OpenSQL(src.Driver, src.DSN)
 		if err != nil {
@@ -69,7 +72,7 @@ func dump(ctx context.Context, src Source, tables []*schema.Table, w io.Writer) 
 			return nil, err
 		}
 		defer tx.Rollback() //nolint:errcheck // 只读事务
-		return export(ctx, tx, "postgres", tables, meta, w)
+		return export(ctx, tx, "postgres", tables, meta, src.Uploads, w)
 	}
 	return nil, fmt.Errorf("不支持的数据库 %q", src.Driver)
 }
@@ -147,6 +150,8 @@ type RestoreOptions struct {
 	Progress func(table string, rows int64)
 	// Verifying 开始逐表核对前调用。
 	Verifying func()
+	// Uploads 是写图片的目录。为空时不恢复备份包里的图片。
+	Uploads string
 }
 
 // Restore 把备份包恢复到 driver/dsn 指定的数据库。整个过程在一个事务里：
@@ -210,7 +215,7 @@ func restore(ctx context.Context, driver, dsn string, tables []*schema.Table, r 
 		}
 	}
 
-	sums, err := br.load(ctx, tx, driver, tables, opt.Progress)
+	sums, got, err := br.load(ctx, tx, driver, tables, opt.Progress, opt.Uploads)
 	if err != nil {
 		return nil, err
 	}
@@ -226,6 +231,7 @@ func restore(ctx context.Context, driver, dsn string, tables []*schema.Table, r 
 	}
 	m := *br.Manifest
 	m.Tables = slices.Clone(m.Tables)
+	m.Uploads, m.UploadBytes = got.Files, got.Bytes
 	for i, mt := range m.Tables {
 		var want Table
 		for _, s := range sums.Tables {

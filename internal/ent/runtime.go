@@ -13,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/schema"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"time"
 )
@@ -284,6 +285,78 @@ func init() {
 	threadDescLastPostAt := threadFields[8].Descriptor()
 	// thread.DefaultLastPostAt holds the default value on creation for the last_post_at field.
 	thread.DefaultLastPostAt = threadDescLastPostAt.Default.(func() time.Time)
+	uploadFields := schema.Upload{}.Fields()
+	_ = uploadFields
+	// uploadDescKey is the schema descriptor for key field.
+	uploadDescKey := uploadFields[1].Descriptor()
+	// upload.KeyValidator is a validator for the "key" field. It is called by the builders before save.
+	upload.KeyValidator = func() func(string) error {
+		validators := uploadDescKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(key string) error {
+			for _, fn := range fns {
+				if err := fn(key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// uploadDescHash is the schema descriptor for hash field.
+	uploadDescHash := uploadFields[2].Descriptor()
+	// upload.HashValidator is a validator for the "hash" field. It is called by the builders before save.
+	upload.HashValidator = func() func(string) error {
+		validators := uploadDescHash.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(hash string) error {
+			for _, fn := range fns {
+				if err := fn(hash); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// uploadDescURL is the schema descriptor for url field.
+	uploadDescURL := uploadFields[3].Descriptor()
+	// upload.URLValidator is a validator for the "url" field. It is called by the builders before save.
+	upload.URLValidator = func() func(string) error {
+		validators := uploadDescURL.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(url string) error {
+			for _, fn := range fns {
+				if err := fn(url); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// uploadDescSize is the schema descriptor for size field.
+	uploadDescSize := uploadFields[4].Descriptor()
+	// upload.SizeValidator is a validator for the "size" field. It is called by the builders before save.
+	upload.SizeValidator = uploadDescSize.Validators[0].(func(int) error)
+	// uploadDescWidth is the schema descriptor for width field.
+	uploadDescWidth := uploadFields[5].Descriptor()
+	// upload.WidthValidator is a validator for the "width" field. It is called by the builders before save.
+	upload.WidthValidator = uploadDescWidth.Validators[0].(func(int) error)
+	// uploadDescHeight is the schema descriptor for height field.
+	uploadDescHeight := uploadFields[6].Descriptor()
+	// upload.HeightValidator is a validator for the "height" field. It is called by the builders before save.
+	upload.HeightValidator = uploadDescHeight.Validators[0].(func(int) error)
+	// uploadDescCreatedAt is the schema descriptor for created_at field.
+	uploadDescCreatedAt := uploadFields[7].Descriptor()
+	// upload.DefaultCreatedAt holds the default value on creation for the created_at field.
+	upload.DefaultCreatedAt = uploadDescCreatedAt.Default.(func() time.Time)
 	userMixin := schema.User{}.Mixin()
 	userMixinFields0 := userMixin[0].Fields()
 	_ = userMixinFields0

@@ -73,6 +73,25 @@
       return;
     }
 
+    // 点「图片」：选图上传。
+    var up = t.closest && t.closest("[data-upload]");
+    if (up) {
+      var ta = $(up.getAttribute("data-upload"));
+      if (!ta) return;
+      var input = document.createElement("input");
+      input.type = "file";
+      input.accept = "image/jpeg,image/png,image/gif,image/webp";
+      input.multiple = true;
+      input.hidden = true;
+      input.addEventListener("change", function () {
+        uploadFiles(ta, up, input.files);
+        input.remove();
+      });
+      document.body.appendChild(input);
+      input.click();
+      return;
+    }
+
     if (t.id === "reply-cancel") {
       clearReplyTo();
       var b = $("#reply-body");
@@ -84,6 +103,153 @@
     document.querySelectorAll("details.rx-add[open], details.menu[open], details.act-menu[open]").forEach(function (d) {
       if (!d.contains(t)) d.open = false;
     });
+  });
+
+  // ---- 上传图片：点按钮选图、往输入框里粘贴、拖进输入框 ----
+  // 一张一张传，先在光标处放一行"上传中"的占位，传好了换成图片的 Markdown。
+
+  var canUpload = !!(window.fetch && window.FormData);
+  var uploadSeq = 0;
+
+  function showUploadButtons(root) {
+    if (!canUpload) return;
+    (root || document).querySelectorAll("[data-upload]").forEach(function (b) { b.hidden = false; });
+  }
+
+  // 输入框对应的上传按钮（按钮隐藏着表示不能上传）。
+  function uploadButtonFor(ta) {
+    if (!canUpload || !ta || ta.tagName !== "TEXTAREA" || !ta.id) return null;
+    var b = document.querySelector('[data-upload="#' + ta.id + '"]');
+    return b && !b.hidden ? b : null;
+  }
+
+  function uploadMsg(form, text) {
+    var el = form && form.querySelector(".upload-msg");
+    if (!el) return;
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+
+  function uploadingCount(form, delta) {
+    var n = Math.max(0, (+form.getAttribute("data-uploading") || 0) + (delta || 0));
+    if (delta) form.setAttribute("data-uploading", n);
+    return n;
+  }
+
+  // 在光标处插入一行；输入框还没点过时加在最后。
+  function insertLine(ta, text) {
+    var v = ta.value, start = v.length, end = v.length;
+    if (ta.hasAttribute("data-touched")) { start = ta.selectionStart; end = ta.selectionEnd; }
+    var before = v.slice(0, start), after = v.slice(end);
+    var line = (before && !/\n$/.test(before) ? "\n" : "") + text + (after && !/^\n/.test(after) ? "\n" : "");
+    ta.value = before + line + after;
+    var pos = before.length + line.length;
+    ta.setSelectionRange(pos, pos);
+    ta.setAttribute("data-touched", "");
+    grow(ta);
+  }
+
+  // 把占位换成 md；md 为空时连同它那一行的换行一起去掉。用户已经删掉了占位就什么都不做。
+  function replaceLine(ta, tag, md) {
+    var v = ta.value, i = v.indexOf(tag);
+    if (i < 0) return;
+    var j = i + tag.length;
+    if (!md && v.charAt(j) === "\n") j++;
+    else if (!md && i > 0 && v.charAt(i - 1) === "\n") i--;
+    var caret = ta.selectionStart, shift = md.length - (j - i);
+    ta.value = v.slice(0, i) + md + v.slice(j);
+    if (caret >= j) caret += shift; else if (caret > i) caret = i + md.length;
+    ta.setSelectionRange(caret, caret);
+    grow(ta);
+  }
+
+  function uploadFiles(ta, btn, files) {
+    var form = ta.form, max = +btn.getAttribute("data-max") || 0, jobs = [], msg = "";
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i];
+      if (!/^image\/(jpeg|png|gif|webp)$/.test(f.type)) { msg = btn.getAttribute("data-not-image"); continue; }
+      if (max && f.size > max) { msg = btn.getAttribute("data-too-large"); continue; }
+      var tag = "![" + btn.getAttribute("data-uploading") + " " + (f.name || "image").replace(/[\[\]\n]/g, "") + " #" + (++uploadSeq) + "]()";
+      insertLine(ta, tag);
+      jobs.push({ file: f, tag: tag });
+    }
+    uploadMsg(form, msg);
+    if (!jobs.length) return;
+    uploadingCount(form, jobs.length);
+    var failed = btn.getAttribute("data-failed");
+    var next = function () {
+      var job = jobs.shift();
+      if (!job) return;
+      var fd = new FormData();
+      fd.append("file", job.file, job.file.name || "image");
+      fetch("/upload", { method: "POST", body: fd, credentials: "same-origin", headers: { Accept: "application/json" } })
+        .then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok || !j.markdown) throw { msg: j.error || failed };
+            return j;
+          });
+        })
+        .then(function (j) { replaceLine(ta, job.tag, j.markdown); })
+        .catch(function (e) {
+          replaceLine(ta, job.tag, "");
+          uploadMsg(form, (e && e.msg) || failed);
+        })
+        .then(function () {
+          uploadingCount(form, -1);
+          next();
+        });
+    };
+    next();
+  }
+
+  showUploadButtons();
+  document.addEventListener("htmx:load", function (e) { showUploadButtons(e.detail.elt); });
+  document.addEventListener("focusin", function (e) {
+    if (e.target.tagName === "TEXTAREA") e.target.setAttribute("data-touched", "");
+  });
+
+  // 粘贴截图。剪贴板里同时有文字（比如从表格里复制）时按文字粘贴。
+  document.addEventListener("paste", function (e) {
+    var btn = uploadButtonFor(e.target), cd = e.clipboardData;
+    if (!btn || !cd || !cd.files || !cd.files.length || cd.getData("text/plain")) return;
+    e.preventDefault();
+    uploadFiles(e.target, btn, cd.files);
+  });
+
+  // 把图片拖进输入框。
+  var hasFiles = function (e) {
+    var types = e.dataTransfer && e.dataTransfer.types;
+    return !!types && Array.prototype.indexOf.call(types, "Files") >= 0;
+  };
+  document.addEventListener("dragover", function (e) {
+    if (!uploadButtonFor(e.target) || !hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    e.target.classList.add("drop-on");
+  });
+  document.addEventListener("dragleave", function (e) {
+    if (e.target.classList) e.target.classList.remove("drop-on");
+  });
+  document.addEventListener("drop", function (e) {
+    var btn = uploadButtonFor(e.target);
+    if (!btn || !hasFiles(e)) return;
+    e.preventDefault();
+    e.target.classList.remove("drop-on");
+    uploadFiles(e.target, btn, e.dataTransfer.files);
+  });
+
+  // 图片还没传完时先不发出去，免得帖子里留下"上传中"的占位。
+  function holdIfUploading(form) {
+    if (!form || form.tagName !== "FORM" || !uploadingCount(form)) return false;
+    var b = form.querySelector("[data-upload]");
+    uploadMsg(form, b ? b.getAttribute("data-wait") : "");
+    return true;
+  }
+  document.addEventListener("submit", function (e) {
+    if (holdIfUploading(e.target)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  document.addEventListener("htmx:beforeRequest", function (e) {
+    if (holdIfUploading(e.detail.elt)) e.preventDefault();
   });
 
   // 地址带 #锚点、锚点是一个折叠块时把它展开（比如从举报队列点"处理作者"到个人主页的 #ban）。
@@ -105,6 +271,7 @@
     clearReplyTo();
     var err = $("#reply-error");
     if (err) err.textContent = "";
+    uploadMsg(form, "");
     var ta = form.querySelector("textarea");
     if (ta) ta.style.height = "";
   });

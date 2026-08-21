@@ -116,7 +116,9 @@ func backupSource(cfg *config.Config) backup.Source {
 
 // newBackups 管理数据目录里的备份：定时备份、后台的备份列表、换服务器用的迁移令牌。
 func newBackups(cfg *config.Config, log *slog.Logger) *backup.Manager {
-	return backup.NewManager(backup.Options{Source: backupSource(cfg), Dir: cfg.BackupDir(), Keep: cfg.BackupKeep, Log: log})
+	return backup.NewManager(backup.Options{
+		Source: backupSource(cfg), Dir: cfg.BackupDir(), Uploads: cfg.UploadDir(), Keep: cfg.BackupKeep, Log: log,
+	})
 }
 
 // newUpdater 按配置创建在线升级器。升级前自动备份数据库：
@@ -388,43 +390,50 @@ func healthcheck() error {
 }
 
 // backupCmd 导出备份包。默认放到数据目录的 backups/，和自动备份一起按 SUNKENSTAR_BACKUP_KEEP 清理。
+// 默认带上本地存的图片，--no-uploads 只备份数据库。
 func backupCmd(args []string) error {
 	var out string
+	var noUploads bool
 	cfg, err := config.Load(args, func(fs *flag.FlagSet) {
 		fs.StringVar(&out, "out", "", "写到这个文件，- 表示写到标准输出；默认放到数据目录的 backups/")
+		fs.BoolVar(&noUploads, "no-uploads", false, "不带图片，只备份数据库")
 	})
 	if err != nil {
 		return err
+	}
+	src := backupSource(cfg)
+	if !noUploads {
+		src.Uploads = cfg.UploadDir()
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	switch out {
 	case "":
-		res, err := newBackups(cfg, nil).Backup(ctx)
+		res, err := newBackups(cfg, nil).Backup(ctx, !noUploads)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("备份完成：%s（%d 行，%s）\n", filepath.Join(cfg.BackupDir(), res.File), res.Rows, backup.Size(res.Size))
+		fmt.Printf("备份完成：%s（%d 行、%d 张图片，%s）\n", filepath.Join(cfg.BackupDir(), res.File), res.Rows, res.Uploads, backup.Size(res.Size))
 		if cfg.BackupKeep > 0 {
 			fmt.Printf("备份目录里的备份包只保留最近 %d 份（SUNKENSTAR_BACKUP_KEEP）。\n", cfg.BackupKeep)
 		}
 	case "-":
 		// 标准输出只放备份包本身，提示都写到标准错误。
-		m, err := backup.Dump(ctx, backupSource(cfg), os.Stdout)
+		m, err := backup.Dump(ctx, src, os.Stdout)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(os.Stderr, "备份完成：%d 张表，%d 行\n", len(m.Tables), m.TotalRows())
+		fmt.Fprintf(os.Stderr, "备份完成：%d 张表，%d 行，%d 张图片\n", len(m.Tables), m.TotalRows(), m.Uploads)
 	default:
 		if !strings.HasSuffix(out, backup.Ext) {
 			fmt.Fprintf(os.Stderr, "提示：备份包一般用 %s 结尾。\n", backup.Ext)
 		}
-		m, err := backup.WriteFile(ctx, backupSource(cfg), out)
+		m, err := backup.WriteFile(ctx, src, out)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("备份完成：%s（%d 张表，%d 行）\n", out, len(m.Tables), m.TotalRows())
+		fmt.Printf("备份完成：%s（%d 张表，%d 行，%d 张图片）\n", out, len(m.Tables), m.TotalRows(), m.Uploads)
 	}
 	return nil
 }
@@ -462,7 +471,7 @@ func restoreCmd(args []string) error {
 		return err
 	}
 	defer r.Close()
-	m, err := restoreInto(ctx, cfg.DBDriver, cfg.DBDSN, r, force, yes)
+	m, err := restoreInto(ctx, cfg.DBDriver, cfg.DBDSN, r, force, yes, cfg.UploadDir())
 	if errors.Is(err, errCancelled) {
 		fmt.Println(err)
 		return nil
@@ -471,6 +480,9 @@ func restoreCmd(args []string) error {
 		return err
 	}
 	fmt.Printf("恢复完成：%d 张表，%d 行，逐表核对一致。\n", len(m.Tables), m.TotalRows())
+	if m.Uploads > 0 {
+		fmt.Printf("图片：%d 张（%s），已写到 %s。\n", m.Uploads, backup.Size(m.UploadBytes), cfg.UploadDir())
+	}
 	if isURL(src) {
 		fmt.Println("旧站的迁移令牌已经作废。确认新站一切正常以后，再把域名解析到这台服务器。")
 	}
@@ -512,8 +524,9 @@ func switchDBCmd(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// 图片不动：换数据库还是同一个数据目录，不用带图片。
 	fmt.Printf("1/2 正在备份现在的数据库（%s）……\n", dbLabel(cfg.DBDriver, cfg.DBDSN))
-	res, err := newBackups(cfg, nil).Backup(ctx)
+	res, err := newBackups(cfg, nil).Backup(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -525,7 +538,7 @@ func switchDBCmd(args []string) error {
 		return err
 	}
 	defer f.Close()
-	m, err := restoreInto(ctx, toDriver, toDSN, f, force, yes)
+	m, err := restoreInto(ctx, toDriver, toDSN, f, force, yes, "")
 	if errors.Is(err, errCancelled) {
 		fmt.Println(err)
 		return nil
@@ -544,9 +557,11 @@ func switchDBCmd(args []string) error {
 var errCancelled = errors.New("已取消，数据库没有改动")
 
 // restoreInto 恢复并在终端显示进度。force 时先显示备份信息、请用户确认（yes 跳过确认）。
-func restoreInto(ctx context.Context, driver, dsn string, r io.Reader, force, yes bool) (*backup.Manifest, error) {
+// uploads 是写图片的目录，为空时不恢复备份包里的图片。
+func restoreInto(ctx context.Context, driver, dsn string, r io.Reader, force, yes bool, uploads string) (*backup.Manifest, error) {
 	m, err := backup.Restore(ctx, driver, dsn, r, backup.RestoreOptions{
-		Force: force,
+		Force:   force,
+		Uploads: uploads,
 		Check: func(m *backup.Manifest) error {
 			fmt.Printf("备份来自 %s（%s），创建于 %s，%d 张表\n", m.Version, m.Driver, m.Created.Local().Format("2006-01-02 15:04:05"), len(m.Tables))
 			fmt.Printf("恢复到：%s\n", dbLabel(driver, dsn))

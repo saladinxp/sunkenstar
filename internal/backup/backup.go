@@ -6,8 +6,11 @@
 //	data/users.0001.jsonl  每张表按 8 MB 左右切成几段，一行一条记录
 //	data/threads.0001.jsonl
 //	...
-//	checksums.json         最后写：每张表的行数和 SHA-256
+//	uploads/2026/12/<哈希>.jpg  本地存的图片（可选；文件名里就是内容的哈希）
+//	...
+//	checksums.json         最后写：每张表的行数和 SHA-256，图片的数量和总大小
 //
+// 图片是后来加的：更早的版本读到 uploads/ 会跳过，所以格式版本还是 1。
 // 从 PostgreSQL 导出的包可以导入 SQLite，反过来也行；ID 原样保留，帖子链接不变。
 // 表和列直接取自 Ent 生成的表结构，以后加表加列不用改这里。
 package backup
@@ -24,6 +27,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"regexp"
 	"slices"
 	"strings"
@@ -31,6 +35,8 @@ import (
 
 	"entgo.io/ent/dialect/sql/schema"
 	"github.com/klauspost/compress/zstd"
+
+	"sunkenstar/internal/upload"
 )
 
 const (
@@ -43,6 +49,8 @@ const (
 	maxLine       = 64 << 20 // 一行（一条记录）最多多大，防止坏文件把内存吃光
 	batchParams   = 16000    // 一条 INSERT 最多带多少个参数（SQLite 上限 32766，PostgreSQL 65535）
 	batchRows     = 500
+	maxUpload     = 128 << 20 // 一张图片最大多大（上传上限是 100 MB）
+	uploadsPrefix = "uploads/"
 )
 
 // chunkSize 是每段数据文件大约多大（测试里改小）。
@@ -59,6 +67,11 @@ type Manifest struct {
 	Driver  string    `json:"driver"`  // 来源数据库：sqlite 或 postgres
 	Created time.Time `json:"created"`
 	Tables  []Table   `json:"tables"`
+
+	// 备份里图片的数量和总大小。manifest.json 最先写，那时还不知道，所以不写进去：
+	// 导出、恢复完才有值（来自 checksums.json）。
+	Uploads     int64 `json:"-"`
+	UploadBytes int64 `json:"-"`
 }
 
 // Table 是一张表。manifest.json 里只有 Name 和 Columns，checksums.json 里只有 Name、Rows 和 SHA256。
@@ -88,7 +101,13 @@ func (m *Manifest) table(name string) *Table {
 }
 
 type checksums struct {
-	Tables []Table `json:"tables"`
+	Tables  []Table    `json:"tables"`
+	Uploads *uploadSum `json:"uploads,omitempty"` // 没带图片的备份没有这一项
+}
+
+type uploadSum struct {
+	Files int64 `json:"files"`
+	Bytes int64 `json:"bytes"`
 }
 
 // queryer 是 *sql.DB 或 *sql.Tx。
@@ -231,7 +250,8 @@ func scanTable(ctx context.Context, q queryer, t *schema.Table, cols []string, f
 
 // export 把 q 看到的数据写成备份包。q 应该是同一时刻的快照
 // （PostgreSQL 的可重复读事务，或者 SQLite 的 VACUUM INTO 副本），各表之间才对得上。
-func export(ctx context.Context, q queryer, dialect string, tables []*schema.Table, m Manifest, w io.Writer) (*Manifest, error) {
+// uploads 不为空时把这个目录里的图片也写进去。
+func export(ctx context.Context, q queryer, dialect string, tables []*schema.Table, m Manifest, uploads string, w io.Writer) (*Manifest, error) {
 	m.Product, m.Format, m.Driver = Product, Format, dialect
 	if m.Created.IsZero() {
 		m.Created = time.Now()
@@ -280,6 +300,29 @@ func export(ctx context.Context, q queryer, dialect string, tables []*schema.Tab
 		m.Tables[i].Rows, m.Tables[i].SHA256 = rows, sum
 		sums.Tables[i] = Table{Name: t.Name, Rows: rows, SHA256: sum}
 	}
+	if uploads != "" {
+		us := &uploadSum{}
+		err := upload.Walk(uploads, func(key string, _ int64) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			n, err := writeUpload(tw, uploads, key, m.Created)
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil // 导出途中被删掉了
+			}
+			if err != nil {
+				return fmt.Errorf("备份图片 %s：%w", key, err)
+			}
+			us.Files++
+			us.Bytes += n
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		sums.Uploads = us
+		m.Uploads, m.UploadBytes = us.Files, us.Bytes
+	}
 	if err := writeJSON(tw, checksumsName, sums, m.Created); err != nil {
 		return nil, err
 	}
@@ -308,6 +351,57 @@ func writeEntry(tw *tar.Writer, name string, data []byte, mod time.Time) error {
 	}
 	_, err := tw.Write(data)
 	return err
+}
+
+// writeUpload 把一张图片写进备份包，返回字节数。
+func writeUpload(tw *tar.Writer, dir, key string, mod time.Time) (int64, error) {
+	f, err := upload.Open(dir, key)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return 0, err
+	}
+	if st.Size() > maxUpload {
+		return 0, fmt.Errorf("文件太大（%s）", Size(st.Size()))
+	}
+	if err := tw.WriteHeader(&tar.Header{
+		Typeflag: tar.TypeReg, Name: uploadsPrefix + key, Mode: 0o644, Size: st.Size(), ModTime: mod, Format: tar.FormatPAX,
+	}); err != nil {
+		return 0, err
+	}
+	return io.CopyN(tw, f, st.Size())
+}
+
+// readUpload 读出备份包里的一张图片，核对内容和文件名里的哈希，写进 dir。
+// dir 为空表示不恢复图片，只数一数。
+func readUpload(r io.Reader, hdr *tar.Header, dir string, got *uploadSum) error {
+	key := strings.TrimPrefix(hdr.Name, uploadsPrefix)
+	if !upload.KeyRe.MatchString(key) {
+		return fmt.Errorf("备份包里的图片文件名不对：%s", hdr.Name)
+	}
+	if hdr.Size < 0 || hdr.Size > maxUpload {
+		return fmt.Errorf("备份包里的图片 %s 太大了", key)
+	}
+	got.Files++
+	got.Bytes += hdr.Size
+	if dir == "" {
+		return nil // 读下一个文件时 tar 会跳过它的内容
+	}
+	data, err := io.ReadAll(io.LimitReader(r, hdr.Size))
+	if err != nil || int64(len(data)) != hdr.Size {
+		return fmt.Errorf("读备份包里的图片 %s 出错（文件不完整？）：%v", key, err)
+	}
+	sum := sha256.Sum256(data)
+	if hex.EncodeToString(sum[:16]) != upload.HashOf(key) {
+		return fmt.Errorf("图片 %s 的内容和文件名里的校验值对不上：备份包可能损坏了", key)
+	}
+	if err := upload.WriteFile(dir, key, data); err != nil {
+		return fmt.Errorf("写入图片 %s：%w", key, err)
+	}
+	return nil
 }
 
 // chunker 把一张表的数据攒到 8 MB 左右写成一段。tar 要求先知道文件大小，分段以后不用临时文件。
@@ -409,7 +503,9 @@ func (br *Reader) check(tables []*schema.Table) error {
 var dataName = regexp.MustCompile(`^data/([a-z0-9_]+)\.[0-9]+\.jsonl$`)
 
 // load 把数据写进 tx，最后读 checksums.json 核对每张表的行数和校验值（核对的是备份包本身有没有损坏）。
-func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables []*schema.Table, progress func(string, int64)) (*checksums, error) {
+// 包里的图片写进 uploads 目录（为空时不恢复图片），返回的 got 是读到的图片数量和总大小。
+// 图片不在事务里：恢复失败时已经写出去的图片会留下，文件名就是内容的哈希，留着也不碍事。
+func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables []*schema.Table, progress func(string, int64), uploads string) (*checksums, *uploadSum, error) {
 	var cur *loader
 	done := map[string]*loader{}
 	finish := func() error {
@@ -428,56 +524,69 @@ func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables [
 	}
 
 	var sums *checksums
+	got := &uploadSum{}
 	for {
 		hdr, err := br.tr.Next()
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("备份包读到一半出错（文件不完整？）：%w", err)
+			return nil, nil, fmt.Errorf("备份包读到一半出错（文件不完整？）：%w", err)
 		}
 		if sums != nil {
-			return nil, fmt.Errorf("checksums.json 后面还有文件 %s", hdr.Name)
+			return nil, nil, fmt.Errorf("checksums.json 后面还有文件 %s", hdr.Name)
 		}
 		if hdr.Name == checksumsName {
 			if err := finish(); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			sums = &checksums{}
 			if err := json.NewDecoder(io.LimitReader(br.tr, 1<<20)).Decode(sums); err != nil {
-				return nil, fmt.Errorf("checksums.json 格式不对：%w", err)
+				return nil, nil, fmt.Errorf("checksums.json 格式不对：%w", err)
+			}
+			continue
+		}
+		if strings.HasPrefix(hdr.Name, uploadsPrefix) {
+			if err := finish(); err != nil {
+				return nil, nil, err
+			}
+			if err := ctx.Err(); err != nil {
+				return nil, nil, err
+			}
+			if err := readUpload(br.tr, hdr, uploads, got); err != nil {
+				return nil, nil, err
 			}
 			continue
 		}
 		mm := dataName.FindStringSubmatch(hdr.Name)
 		if mm == nil {
-			continue // 以后的上传文件等，这一版先跳过
+			continue // 以后的版本可能加别的文件，这一版跳过
 		}
 		name := mm[1]
 		if cur == nil || cur.table.Name != name {
 			if err := finish(); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if done[name] != nil {
-				return nil, fmt.Errorf("表 %s 的数据不连续", name)
+				return nil, nil, fmt.Errorf("表 %s 的数据不连续", name)
 			}
 			mt := br.Manifest.table(name)
 			if mt == nil {
-				return nil, fmt.Errorf("manifest.json 里没有表 %s", name)
+				return nil, nil, fmt.Errorf("manifest.json 里没有表 %s", name)
 			}
 			if cur, err = newLoader(tx, dialect, findTable(tables, name), mt.Columns); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		if err := cur.read(ctx, br.tr); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	if err := finish(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if sums == nil {
-		return nil, errors.New("备份包不完整：缺少最后的 checksums.json")
+		return nil, nil, errors.New("备份包不完整：缺少最后的 checksums.json")
 	}
 
 	empty := hex.EncodeToString(sha256.New().Sum(nil))
@@ -489,7 +598,7 @@ func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables [
 			}
 		}
 		if want == nil {
-			return nil, fmt.Errorf("checksums.json 里没有表 %s", mt.Name)
+			return nil, nil, fmt.Errorf("checksums.json 里没有表 %s", mt.Name)
 		}
 		rows, sum := int64(0), empty
 		if l := done[mt.Name]; l != nil {
@@ -498,10 +607,14 @@ func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables [
 			progress(mt.Name, 0)
 		}
 		if rows != want.Rows || sum != want.SHA256 {
-			return nil, fmt.Errorf("表 %s 的数据和校验值对不上（%d 行，想要 %d 行）：备份包可能损坏了", mt.Name, rows, want.Rows)
+			return nil, nil, fmt.Errorf("表 %s 的数据和校验值对不上（%d 行，想要 %d 行）：备份包可能损坏了", mt.Name, rows, want.Rows)
 		}
 	}
-	return sums, nil
+	if sums.Uploads != nil && *sums.Uploads != *got {
+		return nil, nil, fmt.Errorf("备份包里的图片对不上（%d 张 %d 字节，应该是 %d 张 %d 字节）：备份包可能损坏了",
+			got.Files, got.Bytes, sums.Uploads.Files, sums.Uploads.Bytes)
+	}
+	return sums, got, nil
 }
 
 // loader 把一张表的数据攒成批量 INSERT 写进去。

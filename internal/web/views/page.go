@@ -48,6 +48,7 @@ type Page struct {
 	Ban         *forum.Restriction // 当前用户被禁言时不为空：页头下面显示一条提示
 	OpenReports int                // 待处理的举报（按楼层算），只对版主和管理员有值
 	Unread      int                // 当前用户的未读通知数
+	UploadMax   int64              // 能上传图片时是单张图片的大小上限（字节），不能上传（没登录、上传关闭）时是 0
 }
 
 // Stage 是品牌的"苏醒阶段"，跟着版本走：星星先沉在海平线下（蛰伏），慢慢浮出透光（微光），
@@ -634,6 +635,10 @@ type UpdateData struct {
 	Commit string
 	Built  string
 	Live   bool // 是轮询拿到的区块（升级刚结束时显示"刷新页面"）
+
+	// 图片上传：存储方式（local、s3、imghost）、存在哪、单张最大几 MB（0 表示不能上传）。
+	Storage, StorageName string
+	UploadMB             int
 }
 
 // polling：升级进行中，区块每秒刷新一次。
@@ -689,6 +694,17 @@ func updBlock(ctx context.Context, d UpdateData) string {
 }
 
 // buildDate 把编译时间（GoReleaser 写的是 RFC 3339）显示成日期。
+// storageText 是后台"系统"里图片存储那一行。
+func storageText(ctx context.Context, d UpdateData) string {
+	switch {
+	case d.UploadMB == 0:
+		return i18n.T(ctx, "admin.storage_off")
+	case d.Storage == "local":
+		return i18n.T(ctx, "admin.storage_local", d.UploadMB) // 路径很长，备份那里已经显示了数据目录
+	}
+	return i18n.T(ctx, "admin.storage_"+d.Storage, d.StorageName, d.UploadMB)
+}
+
 func buildDate(s string) string {
 	if t, err := time.Parse(time.RFC3339, s); err == nil {
 		return t.UTC().Format("2006-01-02")

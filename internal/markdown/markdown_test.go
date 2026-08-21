@@ -30,6 +30,26 @@ func TestRenderLinks(t *testing.T) {
 	}
 }
 
+func TestImages(t *testing.T) {
+	// 单独的图片包一层指向原图的链接，点开看大图。
+	out, _ := Render("![猫](/uploads/2026/12/0123456789abcdef0123456789abcdef.jpg)")
+	want := `<a href="/uploads/2026/12/0123456789abcdef0123456789abcdef.jpg" class="img-link" target="_blank" rel="nofollow ugc noopener"><img src="/uploads/2026/12/0123456789abcdef0123456789abcdef.jpg" alt="猫" loading="lazy"></a>`
+	if !strings.Contains(out, want) {
+		t.Errorf("图片应该包一层链接，得到 %q", out)
+	}
+	// 本来就在链接里的图片不再包。
+	out, _ = Render("[![x](https://a.example/b.png)](https://example.com)")
+	if strings.Count(out, "<a ") != 1 || strings.Contains(out, "img-link") || !strings.Contains(out, `href="https://example.com"`) {
+		t.Errorf("链接里的图片不该再包一层，得到 %q", out)
+	}
+	// 地址是空的（比如还在上传的占位）或者危险的，不加链接。
+	for _, in := range []string{"![上传中 a.png #1]()", "![x](javascript:alert(1))"} {
+		if out, _ := Render(in); strings.Contains(out, "<a") || strings.Contains(out, "javascript") {
+			t.Errorf("Render(%q) = %q，不该有链接", in, out)
+		}
+	}
+}
+
 func TestHardWraps(t *testing.T) {
 	out, _ := Render("第一行\n第二行")
 	if !strings.Contains(out, "<br") {

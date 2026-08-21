@@ -16,6 +16,7 @@ import (
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sync"
 
@@ -91,6 +92,7 @@ func checkColumn(t, c string) error {
 			report.Table:       report.ValidColumn,
 			session.Table:      session.ValidColumn,
 			thread.Table:       thread.ValidColumn,
+			upload.Table:       upload.ValidColumn,
 			user.Table:         user.ValidColumn,
 		})
 	})

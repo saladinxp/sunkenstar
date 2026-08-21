@@ -54,6 +54,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /notifications", s.requireUser(s.notifications))
 	mux.HandleFunc("POST /notifications/read-all", s.requireUser(s.readAllNotifications))
 	mux.HandleFunc("GET /notifications/bell", s.bell)
+	mux.HandleFunc("POST /upload", s.uploadImage)
+	mux.HandleFunc("GET /uploads/{key...}", s.uploadFile)
 
 	mux.HandleFunc("GET /login", s.loginForm)
 	mux.HandleFunc("POST /login", s.login)
@@ -662,12 +664,18 @@ func (s *Server) createBoard(w http.ResponseWriter, r *http.Request) {
 // ---- 在线升级 ----
 
 func (s *Server) updateData() views.UpdateData {
-	return views.UpdateData{
-		Status: s.upd.Status(),
-		DB:     s.svc.Dialect(),
-		Commit: version.Commit,
-		Built:  version.Date,
+	d := views.UpdateData{
+		Status:   s.upd.Status(),
+		DB:       s.svc.Dialect(),
+		Commit:   version.Commit,
+		Built:    version.Date,
+		Storage:  s.cfg.UploadStorage,
+		UploadMB: s.cfg.UploadMaxMB,
 	}
+	if s.store != nil {
+		d.StorageName = s.store.Name()
+	}
+	return d
 }
 
 // updatePanel 返回"系统与升级"区块。升级进行中时页面每秒请求一次它。
@@ -752,8 +760,9 @@ func (s *Server) backupPanel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) backupRun(w http.ResponseWriter, r *http.Request) {
-	if err := s.bak.Start(); err == nil {
-		s.log.Info("管理员开始备份", "user", currentUser(r.Context()).Username)
+	uploads := r.PostFormValue("uploads") == "1"
+	if err := s.bak.Start(uploads); err == nil {
+		s.log.Info("管理员开始备份", "user", currentUser(r.Context()).Username, "uploads", uploads)
 	}
 	s.backupDone(w, r, s.backupData(r))
 }

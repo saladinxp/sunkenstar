@@ -32,13 +32,16 @@ func TestManagerBackupAndPrune(t *testing.T) {
 	}
 	// 在线升级前的备份不归这里清理。
 	os.MkdirAll(m.Dir(), 0o700)
-	os.WriteFile(filepath.Join(m.Dir(), "pre-upgrade-v0.1.0-20261218-040000.db"), []byte("x"), 0o600)
+	pre := filepath.Join(m.Dir(), "pre-upgrade-v0.1.0-20261218-040000.db")
+	os.WriteFile(pre, []byte("x"), 0o600)
+	// 修改时间要早于下面的备份，不能用真实时间（真实时间可能比测试里假的"现在"晚）。
+	os.Chtimes(pre, now.Add(-30*time.Hour), now.Add(-30*time.Hour))
 	os.WriteFile(filepath.Join(m.Dir(), ".tmp-123.tar.zst"), []byte("x"), 0o600)
 	os.WriteFile(filepath.Join(m.Dir(), "notes.txt"), []byte("x"), 0o600)
 
 	var names []string
 	for i := range 3 {
-		res, err := m.Backup(ctx)
+		res, err := m.Backup(ctx, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +51,7 @@ func TestManagerBackupAndPrune(t *testing.T) {
 		names = append(names, res.File)
 		if i == 0 {
 			// 同一秒再备份一次：文件名加序号，不覆盖。
-			res2, err := m.Backup(ctx)
+			res2, err := m.Backup(ctx, false)
 			if err != nil || res2.File == res.File {
 				t.Fatalf("同一秒的第二个备份：%v %v", res2, err)
 			}
@@ -93,10 +96,10 @@ func TestManagerBackupAndPrune(t *testing.T) {
 
 func TestManagerStartBusy(t *testing.T) {
 	m, _ := newTestManager(t, 0)
-	if err := m.Start(); err != nil {
+	if err := m.Start(false); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Start(); !errors.Is(err, ErrBusy) {
+	if err := m.Start(false); !errors.Is(err, ErrBusy) {
 		t.Fatalf("正在备份时应该是 ErrBusy，得到 %v", err)
 	}
 	deadline := time.Now().Add(10 * time.Second)

@@ -39,19 +39,53 @@ templ NewThreadPage(p Page, d NewThreadData) {
 					@field("body", i18n.T(ctx, "new.body"), "", errText(ctx, d.Errors, "body")) {
 						<textarea id="body" name="body" rows="10" maxlength="20000" required placeholder={ i18n.T(ctx, "new.body_placeholder") }>{ d.Body }</textarea>
 					}
+					@uploadMsg(p)
 					<div class="form-actions">
-						<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
+						<span class="compose-tools">
+							@uploadButton(p, "#body")
+							<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
+						</span>
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "new.submit") }</button>
 					</div>
 				</form>
 			</div>
-			@composeTips()
+			@composeTips(p)
 		</div>
 	}
 }
 
 // composeTips 是发帖页右边的小贴士和 Markdown 速查，手机上不显示。
-templ composeTips() {
+// uploadButton 是输入框下面的"图片"按钮，target 是输入框的选择器。
+// 先隐藏，页面脚本跑起来才显示：没有脚本时上传不了。
+templ uploadButton(p Page, target string) {
+	if p.UploadMax > 0 {
+		<button
+			type="button"
+			class="btn btn-ghost btn-sm upload-btn"
+			data-upload={ target }
+			data-max={ strconv.FormatInt(p.UploadMax, 10) }
+			data-uploading={ i18n.T(ctx, "upload.uploading") }
+			data-too-large={ i18n.T(ctx, "upload.too_large", p.UploadMax>>20) }
+			data-not-image={ i18n.T(ctx, "upload.not_image") }
+			data-failed={ i18n.T(ctx, "upload.failed") }
+			data-wait={ i18n.T(ctx, "upload.wait") }
+			title={ i18n.T(ctx, "upload.title") }
+			hidden
+		>
+			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"></rect><circle cx="9" cy="10" r="1.6" fill="currentColor"></circle><path d="m4.5 17.5 5-5 3.5 3.5 2.5-2.5 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg>
+			<span>{ i18n.T(ctx, "upload.button") }</span>
+		</button>
+	}
+}
+
+// uploadMsg 显示上传出错的提示。
+templ uploadMsg(p Page) {
+	if p.UploadMax > 0 {
+		<p class="upload-msg" role="status" aria-live="polite" hidden></p>
+	}
+}
+
+templ composeTips(p Page) {
 	<aside class="compose-tips">
 		<section class="card tips-card">
 			@label("tips.title", "TIPS")
@@ -60,6 +94,9 @@ templ composeTips() {
 				<li>{ i18n.T(ctx, "tips.2") }</li>
 				<li>{ i18n.T(ctx, "tips.3") }</li>
 				<li>{ i18n.T(ctx, "tips.4") }</li>
+				if p.UploadMax > 0 {
+					<li>{ i18n.T(ctx, "tips.5") }</li>
+				}
 			</ul>
 		</section>
 		<section class="card tips-card">
@@ -88,6 +125,10 @@ templ composeTips() {
 				<div>
 					<dt><code>{ "`" + i18n.T(ctx, "md.code") + "`" }</code></dt>
 					<dd><code class="md-code">{ i18n.T(ctx, "md.code") }</code></dd>
+				</div>
+				<div>
+					<dt><code>![](https://…)</code></dt>
+					<dd>{ i18n.T(ctx, "md.image") }</dd>
 				</div>
 			</dl>
 		</section>
@@ -177,8 +218,12 @@ templ EditPostPage(p Page, d EditData) {
 				@field("body", i18n.T(ctx, "new.body"), "", errText(ctx, d.Errors, "body")) {
 					<textarea id="body" name="body" rows="12" maxlength="20000" required>{ d.Body }</textarea>
 				}
+				@uploadMsg(p)
 				<div class="form-actions">
-					<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
+					<span class="compose-tools">
+						@uploadButton(p, "#body")
+						<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
+					</span>
 					<span class="form-btns">
 						<a class="btn btn-ghost" href={ floorURL(d.Thread.ID, d.Post.Floor) }>{ i18n.T(ctx, "edit.cancel") }</a>
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "edit.submit") }</button>

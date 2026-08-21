@@ -51,19 +51,49 @@ func RenderMentions(src string, names map[string]string) (string, []string, erro
 }
 
 // linkAttrs 给所有链接加上 rel="nofollow ugc noopener"，防止被当成刷外链的地方。
+// 图片延迟加载；不在链接里的图片包一层指向图片本身的链接，点开看原图（帖子里的图片会被缩到版面宽度）。
 type linkAttrs struct{}
 
+const linkRel = "nofollow ugc noopener"
+
 func (linkAttrs) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
+	var bare []*ast.Image
+	inLink := 0
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
-		}
-		switch n.(type) {
-		case *ast.Link, *ast.AutoLink:
-			n.SetAttributeString("rel", []byte("nofollow ugc noopener"))
+		switch n := n.(type) {
+		case *ast.Link:
+			if entering {
+				n.SetAttributeString("rel", []byte(linkRel))
+				inLink++
+			} else {
+				inLink--
+			}
+		case *ast.AutoLink:
+			if entering {
+				n.SetAttributeString("rel", []byte(linkRel))
+			}
 		case *ast.Image:
-			n.SetAttributeString("loading", []byte("lazy"))
+			if entering {
+				n.SetAttributeString("loading", []byte("lazy"))
+				if inLink == 0 && len(n.Destination) > 0 && !html.IsDangerousURL(n.Destination) {
+					bare = append(bare, n)
+				}
+			}
 		}
 		return ast.WalkContinue, nil
 	})
+	// 遍历的时候不能改树，先记下来再包。
+	for _, img := range bare {
+		parent := img.Parent()
+		if parent == nil {
+			continue
+		}
+		a := ast.NewLink()
+		a.Destination = img.Destination
+		a.SetAttributeString("class", []byte("img-link"))
+		a.SetAttributeString("target", []byte("_blank"))
+		a.SetAttributeString("rel", []byte(linkRel))
+		parent.ReplaceChild(parent, img, a)
+		a.AppendChild(a, img)
+	}
 }

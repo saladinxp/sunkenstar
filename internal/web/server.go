@@ -24,6 +24,7 @@ import (
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/theme"
 	"sunkenstar/internal/update"
+	"sunkenstar/internal/upload"
 	"sunkenstar/internal/version"
 	"sunkenstar/internal/web/views"
 )
@@ -44,6 +45,10 @@ type Server struct {
 	reactLimit  *limiter // 表情回应
 	authLimit   *limiter // 登录、注册
 	reportLimit *limiter // 举报
+	uploadLimit *limiter // 上传图片
+
+	store  upload.Store  // 上传的图片存在哪
+	imgSem chan struct{} // 同时处理的图片数
 
 	statsMu sync.Mutex
 	stats   *forum.Stats
@@ -62,10 +67,16 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	}
 	if bak == nil {
 		bak = backup.NewManager(backup.Options{
-			Source: backup.Source{Driver: cfg.DBDriver, DSN: cfg.DBDSN, Version: version.Version},
-			Dir:    cfg.BackupDir(),
-			Log:    log,
+			Source:  backup.Source{Driver: cfg.DBDriver, DSN: cfg.DBDSN, Version: version.Version},
+			Dir:     cfg.BackupDir(),
+			Uploads: cfg.UploadDir(),
+			Log:     log,
 		})
+	}
+
+	store, err := cfg.UploadStore()
+	if err != nil {
+		return nil, err
 	}
 
 	s := &Server{
@@ -79,6 +90,9 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		reactLimit:  newLimiter(rate.Every(300*time.Millisecond), 20),
 		authLimit:   newLimiter(rate.Every(10*time.Second), 6),
 		reportLimit: newLimiter(rate.Every(20*time.Second), 5),
+		uploadLimit: newLimiter(rate.Every(5*time.Second), 10),
+		store:       store,
+		imgSem:      make(chan struct{}, 2),
 	}
 
 	// 跨站请求防护（Go 1.25+）：检查 Sec-Fetch-Site 和 Origin，不需要在表单里放令牌。
@@ -134,7 +148,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit} {
 					l.cleanup(time.Hour)
 				}
 			}
@@ -195,6 +209,9 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 		p.OpenReports = n
 	}
 	p.Unread = s.unread(r)
+	if p.User != nil && s.uploadEnabled() {
+		p.UploadMax = s.uploadMax()
+	}
 	return p
 }
 

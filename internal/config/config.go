@@ -15,13 +15,14 @@ import (
 
 	"sunkenstar/internal/theme"
 	"sunkenstar/internal/update"
+	"sunkenstar/internal/upload"
 )
 
 type Config struct {
 	Addr     string // 监听地址，例如 :8080 或 127.0.0.1:8080
 	DBDriver string // sqlite 或 postgres
 	DBDSN    string // 留空时：sqlite 用 DataDir/sunkenstar.db
-	DataDir  string // 所有本地数据（SQLite 数据库、以后的上传文件）都放这里
+	DataDir  string // 所有本地数据（SQLite 数据库、上传的图片、备份）都放这里
 
 	SiteName string
 	SiteDesc string
@@ -38,11 +39,99 @@ type Config struct {
 
 	BackupKeep int // 每天自动备份、保留最近几份；0 表示不自动备份
 
+	UploadMaxMB   int    // 单张图片最大几 MB；0 表示不能上传图片（帖子里照样能贴外链图片）
+	UploadStorage string // 上传的图片存在哪：local（数据目录，默认）、s3（S3 兼容的对象存储）、imghost（外部图床）
+
+	// S3 兼容的对象存储：AWS S3、Cloudflare R2、Backblaze B2、MinIO、阿里云 OSS、腾讯云 COS……
+	S3Endpoint    string // 接口地址，比如 https://<账号>.r2.cloudflarestorage.com；留空表示 AWS S3
+	S3Region      string // 区域，R2 填 auto；用 AWS S3 时要填真实区域
+	S3Bucket      string
+	S3AccessKey   string // 只从环境变量读
+	S3SecretKey   string // 只从环境变量读
+	S3PublicURL   string // 访客看图片用的地址（桶的公开地址或 CDN），必须是 https
+	S3VirtualHost bool   // 用 桶名.接口域名 的地址（阿里云 OSS 这类只支持这种写法的服务要打开）
+
+	// 外部图床：POST 一个 multipart 表单，从返回的 JSON 里取图片地址。
+	ImgHostURL    string // 上传接口
+	ImgHostField  string // 文件的字段名，默认 file
+	ImgHostForm   string // 一起发过去的其他字段，写成 a=1&b=2
+	ImgHostHeader string // 一个额外的请求头，一般是令牌，比如 "Authorization: Bearer …"；只从环境变量读
+	ImgHostResult string // 返回的 JSON 里图片地址的位置，比如 data.links.url
+
 	Args []string // 参数后面剩下的位置参数（比如 restore 后面的备份文件）
 }
 
 // BackupDir 是备份目录：在线升级前的备份、自动和手动备份都放在这里。
 func (c *Config) BackupDir() string { return filepath.Join(c.DataDir, "backups") }
+
+// UploadDir 是本地上传图片的目录。
+func (c *Config) UploadDir() string { return filepath.Join(c.DataDir, "uploads") }
+
+// Upload 存储方式。
+const (
+	StorageLocal   = "local"
+	StorageS3      = "s3"
+	StorageImgHost = "imghost"
+)
+
+// UploadStore 按配置建图片存储。上传关闭（UploadMaxMB 是 0）时也照样建：
+// 以前传到对象存储的图片还要靠它跳转过去。
+func (c *Config) UploadStore() (upload.Store, error) {
+	switch c.UploadStorage {
+	case StorageLocal:
+		return upload.Local{Dir: c.UploadDir()}, nil
+	case StorageS3:
+		var miss []string
+		for _, f := range []struct{ name, v string }{
+			{"SUNKENSTAR_S3_BUCKET", c.S3Bucket},
+			{"SUNKENSTAR_S3_ACCESS_KEY_ID", c.S3AccessKey},
+			{"SUNKENSTAR_S3_SECRET_ACCESS_KEY", c.S3SecretKey},
+			{"SUNKENSTAR_S3_PUBLIC_URL", c.S3PublicURL},
+		} {
+			if f.v == "" {
+				miss = append(miss, f.name)
+			}
+		}
+		if len(miss) > 0 {
+			return nil, fmt.Errorf("图片存到对象存储时还要设置 %s", strings.Join(miss, "、"))
+		}
+		if c.S3Endpoint == "" && (c.S3Region == "" || c.S3Region == "auto") {
+			return nil, errors.New("用 AWS S3 时要在 SUNKENSTAR_S3_REGION 填桶所在的区域，比如 us-east-1；其他对象存储要填 SUNKENSTAR_S3_ENDPOINT")
+		}
+		if c.S3Endpoint != "" {
+			if u, err := url.Parse(c.S3Endpoint); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+				return nil, fmt.Errorf("SUNKENSTAR_S3_ENDPOINT 格式不对：%q", c.S3Endpoint)
+			}
+		}
+		// 访客的浏览器从这个地址拿图片；页面的内容安全策略只允许 https 的外链图片。
+		if u, err := url.Parse(c.S3PublicURL); err != nil || u.Scheme != "https" || u.Host == "" {
+			return nil, fmt.Errorf("SUNKENSTAR_S3_PUBLIC_URL 要填 https 开头的完整地址：%q", c.S3PublicURL)
+		}
+		return &upload.S3{
+			Endpoint: c.S3Endpoint, VirtualHost: c.S3VirtualHost, Region: c.S3Region, Bucket: c.S3Bucket,
+			AccessKey: c.S3AccessKey, SecretKey: c.S3SecretKey, PublicURL: c.S3PublicURL,
+		}, nil
+	case StorageImgHost:
+		if c.ImgHostURL == "" || c.ImgHostResult == "" {
+			return nil, errors.New("图片传到外部图床时要设置 SUNKENSTAR_IMGHOST_URL 和 SUNKENSTAR_IMGHOST_RESULT")
+		}
+		if u, err := url.Parse(c.ImgHostURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			return nil, fmt.Errorf("SUNKENSTAR_IMGHOST_URL 格式不对：%q", c.ImgHostURL)
+		}
+		form, err := url.ParseQuery(c.ImgHostForm)
+		if err != nil {
+			return nil, fmt.Errorf("SUNKENSTAR_IMGHOST_FORM 要写成 a=1&b=2：%w", err)
+		}
+		h := &upload.Host{URL: c.ImgHostURL, Field: c.ImgHostField, Form: form, Result: c.ImgHostResult}
+		if c.ImgHostHeader != "" {
+			if h.Header, err = upload.ParseHeader(c.ImgHostHeader); err != nil {
+				return nil, fmt.Errorf("SUNKENSTAR_IMGHOST_HEADER 要写成 \"名字: 值\"：%w", err)
+			}
+		}
+		return h, nil
+	}
+	return nil, fmt.Errorf("SUNKENSTAR_UPLOAD_STORAGE 不支持 %q（可选 local、s3、imghost）", c.UploadStorage)
+}
 
 // Load 解析参数和环境变量。args 不含程序名。
 // extra 用来给子命令加自己的参数（比如 upgrade --check）。
@@ -64,6 +153,20 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs.StringVar(&c.UpdateURL, "update-url", env("SUNKENSTAR_UPDATE_URL", update.DefaultFeed), "更新源地址 (SUNKENSTAR_UPDATE_URL)")
 	c.UpdateToken = os.Getenv("SUNKENSTAR_UPDATE_TOKEN")
 	keep := fs.String("backup-keep", env("SUNKENSTAR_BACKUP_KEEP", "7"), "每天凌晨 3 点自动备份，保留最近几份；0 表示不自动备份 (SUNKENSTAR_BACKUP_KEEP)")
+	maxMB := fs.String("upload-max-mb", env("SUNKENSTAR_UPLOAD_MAX_MB", "10"), "单张图片最大几 MB；0 表示不能上传图片 (SUNKENSTAR_UPLOAD_MAX_MB)")
+	fs.StringVar(&c.UploadStorage, "upload-storage", env("SUNKENSTAR_UPLOAD_STORAGE", StorageLocal), "图片存在哪：local、s3、imghost (SUNKENSTAR_UPLOAD_STORAGE)")
+	fs.StringVar(&c.S3Endpoint, "s3-endpoint", env("SUNKENSTAR_S3_ENDPOINT", ""), "对象存储的接口地址，留空表示 AWS S3 (SUNKENSTAR_S3_ENDPOINT)")
+	fs.StringVar(&c.S3Region, "s3-region", env("SUNKENSTAR_S3_REGION", "auto"), "对象存储的区域 (SUNKENSTAR_S3_REGION)")
+	fs.StringVar(&c.S3Bucket, "s3-bucket", env("SUNKENSTAR_S3_BUCKET", ""), "桶名 (SUNKENSTAR_S3_BUCKET)")
+	fs.StringVar(&c.S3PublicURL, "s3-public-url", env("SUNKENSTAR_S3_PUBLIC_URL", ""), "访客看图片用的地址 (SUNKENSTAR_S3_PUBLIC_URL)")
+	vhost := fs.String("s3-virtual-host", env("SUNKENSTAR_S3_VIRTUAL_HOST", "false"), "用 桶名.接口域名 的地址 (SUNKENSTAR_S3_VIRTUAL_HOST)")
+	c.S3AccessKey = os.Getenv("SUNKENSTAR_S3_ACCESS_KEY_ID")
+	c.S3SecretKey = os.Getenv("SUNKENSTAR_S3_SECRET_ACCESS_KEY")
+	fs.StringVar(&c.ImgHostURL, "imghost-url", env("SUNKENSTAR_IMGHOST_URL", ""), "图床的上传接口 (SUNKENSTAR_IMGHOST_URL)")
+	fs.StringVar(&c.ImgHostField, "imghost-field", env("SUNKENSTAR_IMGHOST_FIELD", "file"), "图床接口里文件的字段名 (SUNKENSTAR_IMGHOST_FIELD)")
+	fs.StringVar(&c.ImgHostForm, "imghost-form", env("SUNKENSTAR_IMGHOST_FORM", ""), "一起发给图床的其他字段，写成 a=1&b=2 (SUNKENSTAR_IMGHOST_FORM)")
+	fs.StringVar(&c.ImgHostResult, "imghost-result", env("SUNKENSTAR_IMGHOST_RESULT", ""), "图床返回的 JSON 里图片地址的位置，比如 data.links.url (SUNKENSTAR_IMGHOST_RESULT)")
+	c.ImgHostHeader = os.Getenv("SUNKENSTAR_IMGHOST_HEADER")
 	for _, f := range extra {
 		f(fs)
 	}
@@ -98,6 +201,16 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	}
 	if c.BackupKeep, err = strconv.Atoi(strings.TrimSpace(*keep)); err != nil || c.BackupKeep < 0 {
 		return nil, fmt.Errorf("SUNKENSTAR_BACKUP_KEEP 要填 0 或正整数：%q", *keep)
+	}
+	if c.UploadMaxMB, err = strconv.Atoi(strings.TrimSpace(*maxMB)); err != nil || c.UploadMaxMB < 0 || c.UploadMaxMB > 100 {
+		return nil, fmt.Errorf("SUNKENSTAR_UPLOAD_MAX_MB 要填 0 到 100 的整数：%q", *maxMB)
+	}
+	if c.S3VirtualHost, err = strconv.ParseBool(strings.TrimSpace(*vhost)); err != nil {
+		return nil, fmt.Errorf("SUNKENSTAR_S3_VIRTUAL_HOST 要填 true 或 false：%q", *vhost)
+	}
+	c.UploadStorage = strings.ToLower(strings.TrimSpace(c.UploadStorage))
+	if _, err := c.UploadStore(); err != nil {
+		return nil, err
 	}
 	c.Update = strings.ToLower(strings.TrimSpace(c.Update))
 	if !update.ValidMode(c.Update) {

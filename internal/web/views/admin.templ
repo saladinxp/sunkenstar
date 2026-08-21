@@ -133,6 +133,10 @@ templ updateInner(d UpdateData) {
 				<dd>{ d.DB }</dd>
 			</div>
 			<div>
+				<dt>{ i18n.T(ctx, "admin.storage") }</dt>
+				<dd>{ storageText(ctx, d) }</dd>
+			</div>
+			<div>
 				<dt>{ i18n.T(ctx, "upd.mode") }</dt>
 				<dd>{ i18n.T(ctx, "update.mode."+d.Mode) }</dd>
 			</div>
@@ -282,11 +286,17 @@ templ backupInner(d BackupData) {
 				if d.Running {
 					<p class="upd-head" role="status"><span class="upd-spin" aria-hidden="true"></span>{ i18n.T(ctx, "bak.running") }</p>
 				} else {
-					<form method="post" action="/admin/backup" hx-post="/admin/backup" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
+					<form class="bak-run" method="post" action="/admin/backup" hx-post="/admin/backup" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
+						if d.Uploads {
+							<label class="check"><input type="checkbox" name="uploads" value="1" checked/> { i18n.T(ctx, "bak.with_uploads") }</label>
+						}
 						<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "bak.run") }</button>
 					</form>
 				}
 			</div>
+			if d.Uploads && d.Keep > 0 {
+				<p class="hint bak-note">{ i18n.T(ctx, "bak.auto_images") }</p>
+			}
 			if d.Last != nil && !d.Running {
 				if d.Last.Err != "" {
 					<div class="upd-msg upd-bad" role="alert">
@@ -295,7 +305,11 @@ templ backupInner(d BackupData) {
 					</div>
 				} else if d.justDone() {
 					<div class="upd-msg upd-good" role="status">
-						<b>{ i18n.T(ctx, "bak.done", d.Last.File, fmtNum(ctx, int(d.Last.Rows)), backup.Size(d.Last.Size)) }</b>
+						if d.Last.Uploads > 0 {
+							<b>{ i18n.T(ctx, "bak.done_uploads", d.Last.File, fmtNum(ctx, int(d.Last.Rows)), fmtNum(ctx, int(d.Last.Uploads)), backup.Size(d.Last.Size)) }</b>
+						} else {
+							<b>{ i18n.T(ctx, "bak.done", d.Last.File, fmtNum(ctx, int(d.Last.Rows)), backup.Size(d.Last.Size)) }</b>
+						}
 					</div>
 				}
 			}

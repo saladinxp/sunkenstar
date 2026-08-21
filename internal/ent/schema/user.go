@@ -44,5 +44,6 @@ func (User) Edges() []ent.Edge {
 		edge.To("reports", Report.Type),
 		edge.To("notifications", Notification.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("notifications_sent", Notification.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("uploads", Upload.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

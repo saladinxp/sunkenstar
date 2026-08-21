@@ -38,8 +38,11 @@ type Options struct {
 	Source Source
 	Dir    string // 备份目录，一般是 <数据目录>/backups
 	Keep   int    // 自动备份、保留最近几份；0 表示不自动备份，也不自动清理
-	Log    *slog.Logger
-	Now    func() time.Time
+	// Uploads 是本地存图片的目录。手动备份可以选择带上图片，迁移导出总是带上；
+	// 每天的自动备份不带（图片只增不改，原图就在旁边，每天打包一遍太占地方）。
+	Uploads string
+	Log     *slog.Logger
+	Now     func() time.Time
 }
 
 // Result 是一次备份的结果。
@@ -47,6 +50,7 @@ type Result struct {
 	File     string
 	Size     int64
 	Rows     int64
+	Uploads  int64 // 带了几张图片
 	Auto     bool
 	Err      string
 	Started  time.Time
@@ -66,6 +70,7 @@ type Status struct {
 	Keep     int
 	Dir      string
 	Driver   string
+	Uploads  bool // 本地有图片目录：手动备份时可以选择带上图片
 	Running  bool
 	Started  time.Time
 	Last     *Result
@@ -112,6 +117,11 @@ func (m *Manager) Status() Status {
 	st := Status{
 		Keep: m.opt.Keep, Dir: m.opt.Dir, Driver: m.opt.Source.Driver,
 		Running: m.running, Started: m.started, Last: m.last, Exporting: m.exporting,
+	}
+	if m.opt.Uploads != "" {
+		if fi, err := os.Stat(m.opt.Uploads); err == nil && fi.IsDir() {
+			st.Uploads = true
+		}
 	}
 	if m.tokenHash != nil && m.opt.Now().Before(m.tokenExp) {
 		st.TokenExpires = m.tokenExp
@@ -185,25 +195,25 @@ func (m *Manager) Delete(name string) error {
 	return os.Remove(p)
 }
 
-// Start 在后台做一次备份，马上返回。已经在备份时返回 ErrBusy。
-func (m *Manager) Start() error {
+// Start 在后台做一次备份，马上返回。uploads 表示带上本地的图片。已经在备份时返回 ErrBusy。
+func (m *Manager) Start(uploads bool) error {
 	if !m.claim() {
 		return ErrBusy
 	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
 		defer cancel()
-		m.backup(ctx, false) //nolint:errcheck // 结果记在 last 里
+		m.backup(ctx, false, uploads) //nolint:errcheck // 结果记在 last 里
 	}()
 	return nil
 }
 
-// Backup 做一次备份，等它完成。命令行用它。
-func (m *Manager) Backup(ctx context.Context) (*Result, error) {
+// Backup 做一次备份，等它完成。uploads 表示带上本地的图片。
+func (m *Manager) Backup(ctx context.Context, uploads bool) (*Result, error) {
 	if !m.claim() {
 		return nil, ErrBusy
 	}
-	return m.backup(ctx, false)
+	return m.backup(ctx, false, uploads)
 }
 
 func (m *Manager) claim() bool {
@@ -216,19 +226,23 @@ func (m *Manager) claim() bool {
 	return true
 }
 
-func (m *Manager) backup(ctx context.Context, auto bool) (*Result, error) {
+func (m *Manager) backup(ctx context.Context, auto, uploads bool) (*Result, error) {
 	res := &Result{Auto: auto}
 	m.mu.Lock()
 	res.Started = m.started
 	m.mu.Unlock()
 
-	err := m.write(ctx, res)
+	src := m.opt.Source
+	if uploads {
+		src.Uploads = m.opt.Uploads
+	}
+	err := m.write(ctx, src, res)
 	res.Finished = m.opt.Now()
 	if err != nil {
 		res.Err = err.Error()
 		m.opt.Log.Error("备份失败", "auto", auto, "err", err)
 	} else {
-		m.opt.Log.Info("备份完成", "auto", auto, "file", res.File, "rows", res.Rows, "size", res.Size,
+		m.opt.Log.Info("备份完成", "auto", auto, "file", res.File, "rows", res.Rows, "uploads", res.Uploads, "size", res.Size,
 			"took", res.Finished.Sub(res.Started).Round(time.Millisecond))
 		m.prune()
 	}
@@ -241,7 +255,7 @@ func (m *Manager) backup(ctx context.Context, auto bool) (*Result, error) {
 	return res, nil
 }
 
-func (m *Manager) write(ctx context.Context, res *Result) error {
+func (m *Manager) write(ctx context.Context, src Source, res *Result) error {
 	if err := os.MkdirAll(m.opt.Dir, 0o700); err != nil {
 		return err
 	}
@@ -254,12 +268,13 @@ func (m *Manager) write(ctx context.Context, res *Result) error {
 		}
 		path = filepath.Join(m.opt.Dir, fmt.Sprintf("%s%s-%d%s", Prefix, stamp, i, Ext))
 	}
-	man, err := WriteFile(ctx, m.opt.Source, path)
+	man, err := WriteFile(ctx, src, path)
 	if err != nil {
 		return err
 	}
 	res.File = filepath.Base(path)
 	res.Rows = man.TotalRows()
+	res.Uploads = man.Uploads
 	if fi, err := os.Stat(path); err == nil {
 		res.Size = fi.Size()
 	}
@@ -333,7 +348,7 @@ func (m *Manager) maybeAuto(ctx context.Context) bool {
 	if !m.claim() {
 		return false
 	}
-	m.backup(ctx, true) //nolint:errcheck // 结果记在 last 里
+	m.backup(ctx, true, false) //nolint:errcheck // 结果记在 last 里
 	return true
 }
 
@@ -380,10 +395,11 @@ func (m *Manager) BeginExport(token string) (finish func(ok bool), err error) {
 	}, nil
 }
 
-// Dump 导出整个数据库写到 w；SQLite 的快照放在备份目录里。
+// Dump 导出整个数据库和本地的图片写到 w（换服务器用）；SQLite 的快照放在备份目录里。
 func (m *Manager) Dump(ctx context.Context, w io.Writer) (*Manifest, error) {
 	src := m.opt.Source
 	src.TempDir = m.opt.Dir
+	src.Uploads = m.opt.Uploads
 	return Dump(ctx, src, w)
 }
 
@@ -399,7 +415,7 @@ func (m *Manager) Export(ctx context.Context, token string, w io.Writer) (*Manif
 		m.opt.Log.Warn("迁移导出失败", "err", err)
 		return nil, err
 	}
-	m.opt.Log.Info("迁移导出完成，令牌已作废", "rows", man.TotalRows())
+	m.opt.Log.Info("迁移导出完成，令牌已作废", "rows", man.TotalRows(), "uploads", man.Uploads)
 	return man, nil
 }
 
