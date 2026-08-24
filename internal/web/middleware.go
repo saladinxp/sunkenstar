@@ -49,7 +49,7 @@ func (s *Server) recoverPanics(next http.Handler) http.Handler {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
-				s.log.Error("panic", "err", v, "path", r.URL.Path, "stack", string(debug.Stack()))
+				s.log.Error("panic", "err", v, "path", logPath(r), "stack", string(debug.Stack()))
 				s.errorPage(w, r, http.StatusInternalServerError)
 			}
 		}()
@@ -79,6 +79,14 @@ func (r *statusRecorder) Write(b []byte) (int, error) {
 // Unwrap 让 http.ResponseController（以后做 SSE 时会用到）能拿到底层的 ResponseWriter。
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
+// logPath 是写进日志的路径：找回密码链接里的令牌换成省略号，不进日志。
+func logPath(r *http.Request) string {
+	if p := r.URL.Path; strings.HasPrefix(p, "/reset/") && p != "/reset/done" {
+		return "/reset/…"
+	}
+	return r.URL.Path
+}
+
 // logRequests 记录每个请求。静态资源和健康检查太多，不记。
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -91,7 +99,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		next.ServeHTTP(rec, r)
 		s.log.Info("http",
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", logPath(r),
 			"status", rec.status,
 			"ms", time.Since(start).Milliseconds(),
 			"ip", client(r.Context()).ip,

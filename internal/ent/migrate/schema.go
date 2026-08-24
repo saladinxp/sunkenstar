@@ -51,7 +51,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -433,6 +433,42 @@ var (
 		Columns:    UsersColumns,
 		PrimaryKey: []*schema.Column{UsersColumns[0]},
 	}
+	// UserTokensColumns holds the columns for the "user_tokens" table.
+	UserTokensColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "token_hash", Type: field.TypeString, Unique: true},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reset_password"}},
+		{Name: "email", Type: field.TypeString, Size: 254},
+		{Name: "expires_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// UserTokensTable holds the schema information for the "user_tokens" table.
+	UserTokensTable = &schema.Table{
+		Name:       "user_tokens",
+		Columns:    UserTokensColumns,
+		PrimaryKey: []*schema.Column{UserTokensColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "user_tokens_users_tokens",
+				Columns:    []*schema.Column{UserTokensColumns[6]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "usertoken_user_id_kind_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{UserTokensColumns[6], UserTokensColumns[2], UserTokensColumns[5]},
+			},
+			{
+				Name:    "usertoken_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{UserTokensColumns[4]},
+			},
+		},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		BoardsTable,
@@ -446,6 +482,7 @@ var (
 		ThreadsTable,
 		UploadsTable,
 		UsersTable,
+		UserTokensTable,
 	}
 )
 
@@ -471,4 +508,5 @@ func init() {
 	ThreadsTable.ForeignKeys[1].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[2].RefTable = UsersTable
 	UploadsTable.ForeignKeys[0].RefTable = UsersTable
+	UserTokensTable.ForeignKeys[0].RefTable = UsersTable
 }

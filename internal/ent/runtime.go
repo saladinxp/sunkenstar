@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/usertoken"
 	"time"
 )
 
@@ -438,4 +439,18 @@ func init() {
 	user.DefaultBanReason = userDescBanReason.Default.(string)
 	// user.BanReasonValidator is a validator for the "ban_reason" field. It is called by the builders before save.
 	user.BanReasonValidator = userDescBanReason.Validators[0].(func(string) error)
+	usertokenFields := schema.UserToken{}.Fields()
+	_ = usertokenFields
+	// usertokenDescTokenHash is the schema descriptor for token_hash field.
+	usertokenDescTokenHash := usertokenFields[0].Descriptor()
+	// usertoken.TokenHashValidator is a validator for the "token_hash" field. It is called by the builders before save.
+	usertoken.TokenHashValidator = usertokenDescTokenHash.Validators[0].(func(string) error)
+	// usertokenDescEmail is the schema descriptor for email field.
+	usertokenDescEmail := usertokenFields[3].Descriptor()
+	// usertoken.EmailValidator is a validator for the "email" field. It is called by the builders before save.
+	usertoken.EmailValidator = usertokenDescEmail.Validators[0].(func(string) error)
+	// usertokenDescCreatedAt is the schema descriptor for created_at field.
+	usertokenDescCreatedAt := usertokenFields[5].Descriptor()
+	// usertoken.DefaultCreatedAt holds the default value on creation for the created_at field.
+	usertoken.DefaultCreatedAt = usertokenDescCreatedAt.Default.(func() time.Time)
 }

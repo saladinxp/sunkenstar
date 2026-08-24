@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"sunkenstar/internal/mail"
 	"sunkenstar/internal/upload"
 )
 
@@ -118,5 +119,79 @@ func TestUploadImgHost(t *testing.T) {
 	env["SUNKENSTAR_IMGHOST_HEADER"] = "no colon here"
 	if _, err := load(t, env); err == nil || !strings.Contains(err.Error(), "SUNKENSTAR_IMGHOST_HEADER") {
 		t.Fatalf("请求头格式不对应该报错：%v", err)
+	}
+}
+
+func TestMail(t *testing.T) {
+	c, err := load(t, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, err := c.Mailer(); m != nil || err != nil {
+		t.Fatalf("默认不发邮件：%v %v", m, err)
+	}
+
+	ok := map[string]string{
+		"SUNKENSTAR_BASE_URL":      "https://forum.example.com:8443/",
+		"SUNKENSTAR_SMTP_HOST":     "smtp.example.com",
+		"SUNKENSTAR_SMTP_USER":     "apikey",
+		"SUNKENSTAR_SMTP_PASSWORD": "秘密",
+		"SUNKENSTAR_MAIL_FROM":     "noreply@example.com",
+	}
+	with := func(kv ...string) map[string]string {
+		m := map[string]string{}
+		for k, v := range ok {
+			m[k] = v
+		}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return m
+	}
+	c, err = load(t, ok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := c.Mailer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Host != "smtp.example.com" || m.Port != 587 || m.Security != mail.StartTLS ||
+		m.User != "apikey" || m.Password != "秘密" || m.From.Address != "noreply@example.com" || m.From.Name != "" ||
+		m.Hello != "forum.example.com" {
+		t.Fatalf("配置不对：%+v", m)
+	}
+
+	// 465 端口默认一连上就加密；显式填的加密方式优先。
+	c, _ = load(t, with("SUNKENSTAR_SMTP_PORT", "465", "SUNKENSTAR_MAIL_FROM", "沉星 <noreply@example.com>"))
+	if m, _ := c.Mailer(); m.Security != mail.TLS || m.From.Name != "沉星" {
+		t.Errorf("465 端口：%+v", m)
+	}
+	c, _ = load(t, with("SUNKENSTAR_SMTP_PORT", "465", "SUNKENSTAR_SMTP_SECURITY", "STARTTLS"))
+	if m, _ := c.Mailer(); m.Security != mail.StartTLS {
+		t.Errorf("显式填的加密方式：%+v", m)
+	}
+	// 本机的邮件中转可以不加密，带密码也行。
+	if _, err := load(t, with("SUNKENSTAR_SMTP_HOST", "127.0.0.1", "SUNKENSTAR_SMTP_PORT", "25", "SUNKENSTAR_SMTP_SECURITY", "none")); err != nil {
+		t.Errorf("本机不加密：%v", err)
+	}
+
+	for name, c := range map[string]struct {
+		env  map[string]string
+		want string
+	}{
+		"没有站点地址":   {with("SUNKENSTAR_BASE_URL", ""), "SUNKENSTAR_BASE_URL"},
+		"没有发件人":    {with("SUNKENSTAR_MAIL_FROM", ""), "SUNKENSTAR_MAIL_FROM"},
+		"发件人格式不对":  {with("SUNKENSTAR_MAIL_FROM", "不是地址"), "SUNKENSTAR_MAIL_FROM"},
+		"端口不是数字":   {with("SUNKENSTAR_SMTP_PORT", "abc"), "SUNKENSTAR_SMTP_PORT"},
+		"端口超出范围":   {with("SUNKENSTAR_SMTP_PORT", "70000"), "SUNKENSTAR_SMTP_PORT"},
+		"不认识的加密方式": {with("SUNKENSTAR_SMTP_SECURITY", "ssl3"), "SUNKENSTAR_SMTP_SECURITY"},
+		"不加密连外面":   {with("SUNKENSTAR_SMTP_SECURITY", "none"), "明文"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := load(t, c.env); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("应该报 %q，实际 %v", c.want, err)
+			}
+		})
 	}
 }

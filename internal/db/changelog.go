@@ -9,12 +9,13 @@ import (
 	"sunkenstar/internal/ent/changelog"
 )
 
-// 不记录变更的实体：会话是临时数据，变更日志本身也不记。
+// 不记录变更的实体：会话和邮件令牌是临时数据，变更日志本身也不记。
 // 通知改动很频繁（每次打开帖子都可能标记已读），又不是什么要紧的数据，也不记；
 // 备份和搬家时通知照样带上，只是以后做增量同步时，同步期间新来的通知不会跟过去。
 var skipChangeLog = map[string]bool{
 	ent.TypeChangeLog:    true,
 	ent.TypeSession:      true,
+	ent.TypeUserToken:    true,
 	ent.TypeNotification: true,
 }
 

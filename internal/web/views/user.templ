@@ -95,8 +95,38 @@ templ modBox(d UserData) {
 			if d.showBan() {
 				@banSection(d)
 			}
+			if d.CanRoles {
+				<div class="ban-sec">
+					<p class="ban-sec-title">{ i18n.T(ctx, "reset.admin_title") }</p>
+					<div class="reset-row">
+						<p class="hint">{ i18n.T(ctx, "reset.admin_hint") }</p>
+						<form method="post" action={ templ.SafeURL(resetLinkURL(d.Profile.Username)) } hx-post={ resetLinkURL(d.Profile.Username) } hx-target="#reset-link" hx-swap="innerHTML" class="inline">
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "reset.admin_btn") }</button>
+						</form>
+					</div>
+					<div id="reset-link"></div>
+				</div>
+			}
 		</div>
 	</details>
+}
+
+// ResetLink 是管理员生成的重置密码链接，点一下输入框就全选，方便复制。
+templ ResetLink(link string) {
+	<p class="hint">{ i18n.T(ctx, "reset.admin_done") }</p>
+	<input class="reset-link" type="text" value={ link } readonly data-select aria-label={ i18n.T(ctx, "reset.admin_title") }/>
+}
+
+// ResetLinkPage 是没有 HTMX 时生成链接后的页面。
+templ ResetLinkPage(p Page, name, link string) {
+	@Layout(p) {
+		<div class="form-page card hud">
+			<p class="chip-mono">RESET LINK</p>
+			<h1 class="form-title">{ i18n.T(ctx, "reset.admin_title") }</h1>
+			@ResetLink(link)
+			<p class="form-alt"><a href={ templ.SafeURL(userURL(name)) }>← { name }</a></p>
+		</div>
+	}
 }
 
 // banSection 是版务卡里处罚的部分：现在的处罚和解除按钮，以及禁言或封禁的表单。

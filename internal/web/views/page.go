@@ -531,6 +531,30 @@ type AuthData struct {
 	Banned    *forum.BannedError // 登录的账号被封禁了
 }
 
+// ForgotData 是找回密码页。
+type ForgotData struct {
+	Login  string
+	Mail   bool // 站点配置了邮件
+	Sent   bool // 已经提交过（不管账号存不存在，都显示同样的话）
+	Errors map[string]string
+}
+
+// ResetData 是设置新密码页。
+type ResetData struct {
+	Token    string
+	Username string
+	Invalid  bool // 链接无效或者过期了
+	Errors   map[string]string
+}
+
+// MailData 是管理页"邮件"区块。
+type MailData struct {
+	On     bool
+	Server string // smtp.example.com:587
+	From   string // 发件人
+	To     string // 测试邮件发到哪（管理员自己的邮箱）
+}
+
 // UserData 是个人主页。
 type UserData struct {
 	Profile  *ent.User
@@ -577,6 +601,7 @@ type AdminData struct {
 	Palette []string
 	Update  UpdateData
 	Backup  BackupData
+	Mail    MailData
 }
 
 // BackupData 是管理页"备份"区块的数据。
@@ -764,6 +789,17 @@ func reportURL(postID int) string    { return fmt.Sprintf("/p/%d/report", postID
 func dismissURL(postID int) string   { return fmt.Sprintf("/admin/reports/%d/dismiss", postID) }
 func loginURL(next string) string    { return "/login?next=" + url.QueryEscape(next) }
 func registerURL(next string) string { return "/register?next=" + url.QueryEscape(next) }
+
+func resetURL(token string) string    { return "/reset/" + url.PathEscape(token) }
+func resetLinkURL(name string) string { return userURL(name) + "/reset-link" }
+
+// forgotURL 是找回密码页，带上登录页已经填的用户名或邮箱。
+func forgotURL(login string) string {
+	if login = strings.TrimSpace(login); login != "" {
+		return "/forgot?login=" + url.QueryEscape(login)
+	}
+	return "/forgot"
+}
 
 func langURL(code, next string) string {
 	return "/lang/" + code + "?next=" + url.QueryEscape(next)

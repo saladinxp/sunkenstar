@@ -6,13 +6,16 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	netmail "net/mail"
 	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
+	"sunkenstar/internal/mail"
 	"sunkenstar/internal/theme"
 	"sunkenstar/internal/update"
 	"sunkenstar/internal/upload"
@@ -57,6 +60,14 @@ type Config struct {
 	ImgHostForm   string // 一起发过去的其他字段，写成 a=1&b=2
 	ImgHostHeader string // 一个额外的请求头，一般是令牌，比如 "Authorization: Bearer …"；只从环境变量读
 	ImgHostResult string // 返回的 JSON 里图片地址的位置，比如 data.links.url
+
+	// 发邮件（找回密码）：SMTP。SMTPHost 留空表示不发邮件。
+	SMTPHost     string
+	SMTPPort     int    // 默认 587
+	SMTPSecurity string // starttls、tls、none；没填时 465 端口用 tls，其他用 starttls
+	SMTPUser     string
+	SMTPPassword string // 只从环境变量读
+	MailFrom     string // 发件人，比如 noreply@example.com 或 "沉星 <noreply@example.com>"
 
 	Args []string // 参数后面剩下的位置参数（比如 restore 后面的备份文件）
 }
@@ -133,6 +144,43 @@ func (c *Config) UploadStore() (upload.Store, error) {
 	return nil, fmt.Errorf("SUNKENSTAR_UPLOAD_STORAGE 不支持 %q（可选 local、s3、imghost）", c.UploadStorage)
 }
 
+// Mailer 按配置建发信器。没配置 SMTP 时返回 nil, nil。
+// 发件人没写名字时 From.Name 为空，由调用方填站名。
+func (c *Config) Mailer() (*mail.SMTP, error) {
+	if c.SMTPHost == "" {
+		return nil, nil
+	}
+	if c.BaseURL == "" {
+		// 邮件里的链接只按这个地址生成，不按请求的 Host 推断：
+		// 否则别人伪造 Host 请求找回密码，用户收到的链接就指到别人的网站去了。
+		return nil, errors.New("发邮件时要设置 SUNKENSTAR_BASE_URL（邮件里的链接用它生成）")
+	}
+	if c.MailFrom == "" {
+		return nil, errors.New("发邮件时要设置 SUNKENSTAR_MAIL_FROM（发件人地址，比如 noreply@example.com）")
+	}
+	from, err := netmail.ParseAddress(c.MailFrom)
+	if err != nil {
+		return nil, fmt.Errorf("SUNKENSTAR_MAIL_FROM 格式不对，要写成 noreply@example.com 或 \"沉星 <noreply@example.com>\"：%q", c.MailFrom)
+	}
+	if c.SMTPPort < 1 || c.SMTPPort > 65535 {
+		return nil, fmt.Errorf("SUNKENSTAR_SMTP_PORT 要填 1 到 65535：%d", c.SMTPPort)
+	}
+	if !slices.Contains(mail.Securities, c.SMTPSecurity) {
+		return nil, fmt.Errorf("SUNKENSTAR_SMTP_SECURITY 不支持 %q（可选 %s）", c.SMTPSecurity, strings.Join(mail.Securities, "、"))
+	}
+	if c.SMTPSecurity == mail.None && c.SMTPUser != "" && !mail.IsLocal(c.SMTPHost) {
+		return nil, errors.New("SUNKENSTAR_SMTP_SECURITY 是 none 时密码会明文传出去，只能连本机的邮件服务器；连外面的服务器请用 starttls 或 tls")
+	}
+	hello := "localhost"
+	if u, err := url.Parse(c.BaseURL); err == nil && u.Hostname() != "" {
+		hello = u.Hostname()
+	}
+	return &mail.SMTP{
+		Host: c.SMTPHost, Port: c.SMTPPort, Security: c.SMTPSecurity,
+		User: c.SMTPUser, Password: c.SMTPPassword, From: *from, Hello: hello,
+	}, nil
+}
+
 // Load 解析参数和环境变量。args 不含程序名。
 // extra 用来给子命令加自己的参数（比如 upgrade --check）。
 func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
@@ -167,6 +215,12 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs.StringVar(&c.ImgHostForm, "imghost-form", env("SUNKENSTAR_IMGHOST_FORM", ""), "一起发给图床的其他字段，写成 a=1&b=2 (SUNKENSTAR_IMGHOST_FORM)")
 	fs.StringVar(&c.ImgHostResult, "imghost-result", env("SUNKENSTAR_IMGHOST_RESULT", ""), "图床返回的 JSON 里图片地址的位置，比如 data.links.url (SUNKENSTAR_IMGHOST_RESULT)")
 	c.ImgHostHeader = os.Getenv("SUNKENSTAR_IMGHOST_HEADER")
+	fs.StringVar(&c.SMTPHost, "smtp-host", env("SUNKENSTAR_SMTP_HOST", ""), "发邮件用的 SMTP 服务器，留空表示不发邮件 (SUNKENSTAR_SMTP_HOST)")
+	smtpPort := fs.String("smtp-port", env("SUNKENSTAR_SMTP_PORT", "587"), "SMTP 端口 (SUNKENSTAR_SMTP_PORT)")
+	fs.StringVar(&c.SMTPSecurity, "smtp-security", env("SUNKENSTAR_SMTP_SECURITY", ""), "SMTP 加密方式："+strings.Join(mail.Securities, "、")+"；没填时 465 端口用 tls，其他用 starttls (SUNKENSTAR_SMTP_SECURITY)")
+	fs.StringVar(&c.SMTPUser, "smtp-user", env("SUNKENSTAR_SMTP_USER", ""), "SMTP 用户名 (SUNKENSTAR_SMTP_USER)")
+	fs.StringVar(&c.MailFrom, "mail-from", env("SUNKENSTAR_MAIL_FROM", ""), "发件人 (SUNKENSTAR_MAIL_FROM)")
+	c.SMTPPassword = os.Getenv("SUNKENSTAR_SMTP_PASSWORD")
 	for _, f := range extra {
 		f(fs)
 	}
@@ -212,6 +266,17 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	if _, err := c.UploadStore(); err != nil {
 		return nil, err
 	}
+	c.SMTPHost = strings.TrimSpace(c.SMTPHost)
+	if c.SMTPPort, err = strconv.Atoi(strings.TrimSpace(*smtpPort)); err != nil {
+		return nil, fmt.Errorf("SUNKENSTAR_SMTP_PORT 要填端口号：%q", *smtpPort)
+	}
+	c.SMTPSecurity = strings.ToLower(strings.TrimSpace(c.SMTPSecurity))
+	if c.SMTPSecurity == "" {
+		c.SMTPSecurity = mail.StartTLS
+		if c.SMTPPort == 465 {
+			c.SMTPSecurity = mail.TLS
+		}
+	}
 	c.Update = strings.ToLower(strings.TrimSpace(c.Update))
 	if !update.ValidMode(c.Update) {
 		return nil, fmt.Errorf("SUNKENSTAR_UPDATE 不支持 %q（可选 %s）", c.Update, strings.Join(update.Modes, "、"))
@@ -231,6 +296,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 			return nil, fmt.Errorf("SUNKENSTAR_BASE_URL 格式不对：%q", c.BaseURL)
 		}
 		c.BaseURL = strings.TrimRight(c.BaseURL, "/")
+	}
+	if _, err := c.Mailer(); err != nil {
+		return nil, err
 	}
 	return c, nil
 }

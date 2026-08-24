@@ -1,0 +1,136 @@
+package web
+
+import (
+	"bytes"
+	"context"
+	"html/template"
+	"net/url"
+	"strings"
+	"time"
+
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/mail"
+)
+
+// mailBody 是一封通知邮件的内容：称呼、几段话、一个按钮、按钮下面的几段话。
+// 纯文本和 HTML 两个版本都从它生成，内容保持一致。
+type mailBody struct {
+	Lang     string
+	Subject  string
+	Site     string
+	SiteURL  string
+	SiteHost string
+	Hello    string
+	Paras    []string
+	Button   string
+	Link     string
+	LinkHint string
+	After    []string
+	Footer   string
+}
+
+// 邮件里只能用内联样式。配色取默认的玫瑰配色，浅色，深色模式的邮箱客户端会自己处理。
+var mailHTML = template.Must(template.New("mail").Parse(`<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Subject}}</title>
+</head>
+<body style="margin:0;padding:0;background:#f7efec;">
+<div style="max-width:520px;margin:0 auto;padding:32px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',Roboto,sans-serif;color:#2d1b1e;font-size:15px;line-height:1.75;">
+<p style="margin:0 0 16px;font-size:14px;font-weight:700;letter-spacing:.12em;color:#9a4e58;">{{.Site}}</p>
+<div style="background:#fffaf8;border:1px solid #ead8d3;border-radius:14px;padding:26px 24px;">
+<p style="margin:0 0 14px;">{{.Hello}}</p>
+{{range .Paras}}<p style="margin:0 0 14px;">{{.}}</p>
+{{end}}{{if .Link}}<p style="margin:22px 0;"><a href="{{.Link}}" style="display:inline-block;background:#9a4e58;color:#fffaf8;text-decoration:none;padding:11px 24px;border-radius:9px;font-weight:600;">{{.Button}}</a></p>
+<p style="margin:0 0 14px;font-size:13px;color:#8a6d6f;">{{.LinkHint}}<br><a href="{{.Link}}" style="color:#9a4e58;word-break:break-all;">{{.Link}}</a></p>
+{{end}}{{range .After}}<p style="margin:0 0 14px;color:#6e5053;">{{.}}</p>
+{{end}}</div>
+<p style="margin:16px 4px 0;font-size:12px;color:#8a6d6f;">{{.Footer}} · <a href="{{.SiteURL}}" style="color:#8a6d6f;">{{.SiteHost}}</a></p>
+</div>
+</body>
+</html>
+`))
+
+func (b mailBody) text() string {
+	var sb strings.Builder
+	sb.WriteString(b.Hello + "\n\n")
+	for _, p := range b.Paras {
+		sb.WriteString(p + "\n\n")
+	}
+	if b.Link != "" {
+		sb.WriteString(b.Link + "\n\n")
+	}
+	for _, p := range b.After {
+		sb.WriteString(p + "\n\n")
+	}
+	sb.WriteString("-- \n" + b.Footer + "\n" + b.SiteURL + "\n")
+	return sb.String()
+}
+
+// newMail 填好每封邮件都一样的部分。
+func (s *Server) newMail(ctx context.Context, name, subjectKey string) mailBody {
+	site := s.cfg.SiteName
+	if site == "" {
+		site = i18n.T(ctx, "site.name")
+	}
+	host := s.cfg.BaseURL
+	if u, err := url.Parse(s.cfg.BaseURL); err == nil && u.Host != "" {
+		host = u.Host
+	}
+	return mailBody{
+		Lang:     i18n.Lang(ctx),
+		Subject:  i18n.T(ctx, subjectKey, site),
+		Site:     site,
+		SiteURL:  s.cfg.BaseURL,
+		SiteHost: host,
+		Hello:    i18n.T(ctx, "mail.hello", name),
+		LinkHint: i18n.T(ctx, "mail.link_hint"),
+		Footer:   i18n.T(ctx, "mail.footer", site),
+	}
+}
+
+func (b mailBody) message(to string) (mail.Message, error) {
+	var h bytes.Buffer
+	if err := mailHTML.Execute(&h, b); err != nil {
+		return mail.Message{}, err
+	}
+	return mail.Message{To: to, Subject: b.Subject, Text: b.text(), HTML: h.String()}, nil
+}
+
+// resetMail 是找回密码的邮件。链接只用配置的站点地址生成（见 config.Mailer）。
+func (s *Server) resetMail(ctx context.Context, name, to, token string) (mail.Message, error) {
+	b := s.newMail(ctx, name, "mail.reset.subj")
+	b.Paras = []string{i18n.T(ctx, "mail.reset.body", b.Site)}
+	b.Button = i18n.T(ctx, "mail.reset.btn")
+	b.Link = s.cfg.BaseURL + "/reset/" + url.PathEscape(token)
+	b.After = []string{i18n.T(ctx, "mail.reset.skip")}
+	return b.message(to)
+}
+
+// passwordChangedMail 是改好密码以后的提醒：万一不是本人改的，本人能马上知道。
+func (s *Server) passwordChangedMail(ctx context.Context, name, to, ip string, at time.Time) (mail.Message, error) {
+	b := s.newMail(ctx, name, "mail.pw.subj")
+	if ip == "" {
+		ip = "?"
+	}
+	b.Paras = []string{
+		i18n.T(ctx, "mail.pw.body", at.UTC().Format("2006-01-02 15:04 UTC"), ip),
+		i18n.T(ctx, "mail.pw.ok"),
+		i18n.T(ctx, "mail.pw.warn"),
+	}
+	b.Button = i18n.T(ctx, "mail.pw.btn")
+	b.Link = s.cfg.BaseURL + "/forgot"
+	return b.message(to)
+}
+
+// testMail 是后台"发测试邮件"发的信。
+func (s *Server) testMail(ctx context.Context, name, to string) (mail.Message, error) {
+	b := s.newMail(ctx, name, "mail.test.subj")
+	b.Paras = []string{
+		i18n.T(ctx, "mail.test.body"),
+		i18n.T(ctx, "mail.test.info", s.mailer.Name(), s.mailFrom()),
+	}
+	return b.message(to)
+}

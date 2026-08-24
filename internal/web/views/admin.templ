@@ -36,6 +36,7 @@ templ AdminPage(p Page, d AdminData) {
 				</div>
 			</div>
 			@UpdatePanel(d.Update)
+			@mailPanel(d.Mail)
 			@BackupPanel(d.Backup)
 			<div class="section-title">
 				@label("admin.modlog", "MOD LOG")
@@ -97,6 +98,39 @@ templ AdminPage(p Page, d AdminData) {
 				</div>
 			</form>
 		</div>
+	}
+}
+
+// mailPanel 是"邮件"区块：发信服务器和测试按钮；没配置时说明怎么配。
+templ mailPanel(d MailData) {
+	<section id="mail">
+		<div class="section-title">
+			@label("admin.mail", "MAIL")
+		</div>
+		<div class="card mail-card">
+			if d.On {
+				<div class="mail-row">
+					<p class="mail-status"><span class="mail-dot" aria-hidden="true"></span>{ i18n.T(ctx, "admin.mail_on", d.Server, d.From) }</p>
+					<form method="post" action="/admin/mail/test" hx-post="/admin/mail/test" hx-target="#mail-result" hx-swap="innerHTML" hx-disabled-elt="find button">
+						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mail.test_btn") }</button>
+					</form>
+				</div>
+				<p class="hint">{ i18n.T(ctx, "mail.test_to", d.To) }</p>
+				<div id="mail-result" role="status" aria-live="polite"></div>
+			} else {
+				<p class="mail-status mail-off"><span class="mail-dot" aria-hidden="true"></span>{ i18n.T(ctx, "admin.mail_off") }</p>
+				<p class="hint">{ i18n.T(ctx, "mail.off_hint") }</p>
+			}
+		</div>
+	</section>
+}
+
+// MailTestResult 是测试邮件的结果。
+templ MailTestResult(to, errMsg string) {
+	if errMsg == "" {
+		<p class="mail-res">{ i18n.T(ctx, "mail.test_ok", to) }</p>
+	} else {
+		<p class="mail-res mail-err">{ i18n.T(ctx, "mail.test_fail", errMsg) }</p>
 	}
 }
 

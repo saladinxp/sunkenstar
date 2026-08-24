@@ -71,9 +71,11 @@ type UserEdges struct {
 	NotificationsSent []*Notification `json:"notifications_sent,omitempty"`
 	// Uploads holds the value of the uploads edge.
 	Uploads []*Upload `json:"uploads,omitempty"`
+	// Tokens holds the value of the tokens edge.
+	Tokens []*UserToken `json:"tokens,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [10]bool
+	loadedTypes [11]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -164,6 +166,15 @@ func (e UserEdges) UploadsOrErr() ([]*Upload, error) {
 		return e.Uploads, nil
 	}
 	return nil, &NotLoadedError{edge: "uploads"}
+}
+
+// TokensOrErr returns the Tokens value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) TokensOrErr() ([]*UserToken, error) {
+	if e.loadedTypes[10] {
+		return e.Tokens, nil
+	}
+	return nil, &NotLoadedError{edge: "tokens"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -341,6 +352,11 @@ func (_m *User) QueryNotificationsSent() *NotificationQuery {
 // QueryUploads queries the "uploads" edge of the User entity.
 func (_m *User) QueryUploads() *UploadQuery {
 	return NewUserClient(_m.config).QueryUploads(_m)
+}
+
+// QueryTokens queries the "tokens" edge of the User entity.
+func (_m *User) QueryTokens() *UserTokenQuery {
+	return NewUserClient(_m.config).QueryTokens(_m)
 }
 
 // Update returns a builder for updating this User.

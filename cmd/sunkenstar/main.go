@@ -6,6 +6,7 @@
 //	sunkenstar backup       导出备份包（默认放到数据目录的 backups/）
 //	sunkenstar restore      从备份包或旧站恢复数据（换服务器、换数据库都用它）
 //	sunkenstar switch-db    把数据复制到另一个数据库（SQLite 和 PostgreSQL 互换）
+//	sunkenstar reset-password 生成某个用户设置新密码的链接（没配邮件，或者管理员自己忘了密码时用）
 //	sunkenstar seed         写入演示数据（开发和截图用）
 //	sunkenstar healthcheck  检查本机的论坛是否正常（给 Docker 健康检查用）
 //	sunkenstar version      显示版本
@@ -74,6 +75,8 @@ func run(args []string) error {
 		return switchDBCmd(args)
 	case "migrate":
 		return migrate(args)
+	case "reset-password":
+		return resetPasswordCmd(args)
 	case "seed":
 		return seedCmd(args)
 	case "healthcheck":
@@ -82,7 +85,7 @@ func run(args []string) error {
 		fmt.Printf("sunkenstar %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
 		return nil
 	case "help", "-h", "--help":
-		fmt.Println("用法：sunkenstar [serve|migrate|upgrade|backup|restore|switch-db|seed|healthcheck|version] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
+		fmt.Println("用法：sunkenstar [serve|migrate|upgrade|backup|restore|switch-db|reset-password|seed|healthcheck|version] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
 		return nil
 	}
 	return fmt.Errorf("未知命令 %q，运行 sunkenstar help 查看用法", cmd)
@@ -243,7 +246,9 @@ func serve(args []string) (err error) {
 		return nil
 	case <-ctx.Done():
 		log.Info("正在关闭……")
-		return shutdown(httpSrv, log)
+		err := shutdown(httpSrv, log)
+		flushMail(srv)
+		return err
 	case exe := <-restart:
 		// 新程序已经换好：停掉后台任务，等正在处理的请求结束，关闭数据库后由 run 原地重启。
 		log.Info("新版本已就绪，正在重启……")
@@ -251,8 +256,16 @@ func serve(args []string) (err error) {
 		if err := shutdown(httpSrv, log); err != nil {
 			log.Warn("关闭时出错", "err", err)
 		}
+		flushMail(srv)
 		return &update.RestartRequest{Exe: exe}
 	}
+}
+
+// flushMail 等后台还没发完的信（找回密码的邮件），最多 15 秒。
+func flushMail(srv *web.Server) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	srv.WaitMail(ctx)
 }
 
 func shutdown(s *http.Server, log *slog.Logger) error {
@@ -340,6 +353,42 @@ func migrate(args []string) error {
 	}
 	closeDB()
 	fmt.Println("数据库迁移完成")
+	return nil
+}
+
+// resetPasswordCmd 生成某个用户设置新密码的链接。没配邮件的站、管理员自己忘了密码时用：
+// 能在服务器上运行命令的人本来就能动数据库，所以不限次数，也不需要登录。
+func resetPasswordCmd(args []string) error {
+	ctx := context.Background()
+	cfg, err := config.Load(args)
+	if err != nil {
+		return err
+	}
+	if len(cfg.Args) != 1 {
+		return errors.New("用法：sunkenstar reset-password [参数] <用户名或邮箱>")
+	}
+	svc, closeDB, err := open(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer closeDB()
+	u, token, err := svc.ResetToken(ctx, cfg.Args[0])
+	if errors.Is(err, forum.ErrNotFound) {
+		return fmt.Errorf("没有找到用户 %q", cfg.Args[0])
+	}
+	if err != nil {
+		return err
+	}
+	link := "/reset/" + url.PathEscape(token)
+	if cfg.BaseURL != "" {
+		link = cfg.BaseURL + link
+	}
+	fmt.Printf("给 %s 设置新密码的链接（%s 之前有效，只能用一次）：\n\n  %s\n\n",
+		u.Username, time.Now().Add(forum.ResetTTL).Format("15:04"), link)
+	if cfg.BaseURL == "" {
+		fmt.Println("没有设置 SUNKENSTAR_BASE_URL：在前面加上论坛的地址再打开，比如 https://forum.example.com/reset/…")
+	}
+	fmt.Println("设置新密码以后，这个账号在所有设备上的登录都会退出。链接只发给本人，别贴在公开的地方。")
 	return nil
 }
 

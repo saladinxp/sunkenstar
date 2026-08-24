@@ -46,12 +46,7 @@ func (s *Service) Register(ctx context.Context, username, email, password string
 	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || !strings.Contains(email[strings.LastIndex(email, "@")+1:], ".") {
 		fe["email"] = "err.email_invalid"
 	}
-	switch {
-	case utf8.RuneCountInString(password) < 8:
-		fe["password"] = "err.password_short"
-	case len(password) > 256:
-		fe["password"] = "err.password_long"
-	}
+	checkPassword(fe, "password", password)
 	if len(fe) > 0 {
 		return nil, fe
 	}
@@ -95,6 +90,16 @@ func (s *Service) Register(ctx context.Context, username, email, password string
 	return u, err
 }
 
+// checkPassword 检查密码长度：至少 8 个字，最多 256 字节。
+func checkPassword(fe FormError, field, password string) {
+	switch {
+	case utf8.RuneCountInString(password) < 8:
+		fe[field] = "err.password_short"
+	case len(password) > 256:
+		fe[field] = "err.password_long"
+	}
+}
+
 // IsFirstUser 表示还没有任何用户（注册页用来提示"你会成为管理员"）。
 func (s *Service) IsFirstUser(ctx context.Context) (bool, error) {
 	exists, err := s.db.User.Query().Exist(ctx)
@@ -103,14 +108,7 @@ func (s *Service) IsFirstUser(ctx context.Context) (bool, error) {
 
 // Authenticate 用用户名或邮箱加密码登录。被封禁的用户返回 *BannedError。
 func (s *Service) Authenticate(ctx context.Context, login, password string) (*ent.User, error) {
-	login = strings.ToLower(strings.TrimSpace(login))
-	q := s.db.User.Query()
-	if strings.Contains(login, "@") {
-		q = q.Where(user.Email(login))
-	} else {
-		q = q.Where(user.UsernameKey(login))
-	}
-	u, err := q.Only(ctx)
+	u, err := s.userByLogin(ctx, login)
 	if ent.IsNotFound(err) {
 		_, _ = auth.VerifyPassword(password, dummyHash())
 		return nil, FormError{"login": "err.login_failed"}
@@ -130,6 +128,18 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*en
 		return nil, &BannedError{Until: r.Until, Reason: r.Reason}
 	}
 	return u, nil
+}
+
+// userByLogin 按用户名或邮箱找用户（带 @ 的当邮箱）。
+func (s *Service) userByLogin(ctx context.Context, login string) (*ent.User, error) {
+	login = strings.ToLower(strings.TrimSpace(login))
+	q := s.db.User.Query()
+	if strings.Contains(login, "@") {
+		q = q.Where(user.Email(login))
+	} else {
+		q = q.Where(user.UsernameKey(login))
+	}
+	return q.Only(ctx)
 }
 
 // CreateSession 创建会话，返回令牌原文（只给 Cookie 用，数据库存哈希）和过期时间。

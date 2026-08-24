@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
@@ -12,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"sunkenstar/internal/config"
@@ -22,19 +24,45 @@ import (
 )
 
 type env struct {
-	t   *testing.T
-	srv *httptest.Server
-	svc *forum.Service
-	cfg *config.Config
+	t    *testing.T
+	srv  *httptest.Server
+	svc  *forum.Service
+	cfg  *config.Config
+	logs *syncBuffer // 程序的日志
+}
+
+// syncBuffer 是可以一边写一边读的日志缓冲区（后台发信的 goroutine 也会写日志）。
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }
 
 func newEnv(t *testing.T) *env { return newEnvWith(t, nil) }
 
+// newEnvArgs 可以加启动参数（比如邮件服务器）。
+func newEnvArgs(t *testing.T, args ...string) *env { return newEnvOpts(t, nil, args) }
+
 // newEnvWith 可以传入一个在线升级器（拿到配置以后再创建）。
 func newEnvWith(t *testing.T, mkUpd func(*config.Config) *update.Updater) *env {
+	return newEnvOpts(t, mkUpd, nil)
+}
+
+func newEnvOpts(t *testing.T, mkUpd func(*config.Config) *update.Updater, args []string) *env {
 	t.Helper()
 	dir := t.TempDir()
-	cfg, err := config.Load([]string{"--data-dir", dir, "--db-dsn", filepath.Join(dir, "test.db"), "--lang", "zh-CN"})
+	cfg, err := config.Load(append([]string{"--data-dir", dir, "--db-dsn", filepath.Join(dir, "test.db"), "--lang", "zh-CN"}, args...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,13 +83,14 @@ func newEnvWith(t *testing.T, mkUpd func(*config.Config) *update.Updater) *env {
 	if mkUpd != nil {
 		upd = mkUpd(cfg)
 	}
-	s, err := web.New(cfg, svc, slog.New(slog.NewTextHandler(io.Discard, nil)), upd, nil)
+	logs := &syncBuffer{}
+	s, err := web.New(cfg, svc, slog.New(slog.NewTextHandler(logs, nil)), upd, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(s)
 	t.Cleanup(srv.Close)
-	return &env{t: t, srv: srv, svc: svc, cfg: cfg}
+	return &env{t: t, srv: srv, svc: svc, cfg: cfg, logs: logs}
 }
 
 // client 是一个带 Cookie 的浏览器。follow 为 false 时不自动跟随跳转。

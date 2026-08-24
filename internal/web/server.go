@@ -22,6 +22,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/mail"
 	"sunkenstar/internal/theme"
 	"sunkenstar/internal/update"
 	"sunkenstar/internal/upload"
@@ -49,6 +50,10 @@ type Server struct {
 
 	store  upload.Store  // 上传的图片存在哪
 	imgSem chan struct{} // 同时处理的图片数
+
+	mailer       mail.Sender // 没配置邮件时为 nil
+	mailFromText string      // 发件人，给后台显示
+	mailWG       sync.WaitGroup
 
 	statsMu sync.Mutex
 	stats   *forum.Stats
@@ -78,6 +83,10 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	if err != nil {
 		return nil, err
 	}
+	smtp, err := cfg.Mailer()
+	if err != nil {
+		return nil, err
+	}
 
 	s := &Server{
 		cfg:         cfg,
@@ -93,6 +102,17 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		uploadLimit: newLimiter(rate.Every(5*time.Second), 10),
 		store:       store,
 		imgSem:      make(chan struct{}, 2),
+	}
+	if smtp != nil {
+		if smtp.From.Name == "" {
+			// 发件人没写名字就用站名，收件箱里显示"沉星"而不是一串地址。
+			smtp.From.Name = cfg.SiteName
+			if smtp.From.Name == "" {
+				smtp.From.Name = i18n.T(i18n.WithLang(context.Background(), cfg.Lang), "site.name")
+			}
+		}
+		// From.String() 会把中文名编码成 =?utf-8?…?=，后台显示用好读的写法。
+		s.mailer, s.mailFromText = smtp, smtp.From.Name+" <"+smtp.From.Address+">"
 	}
 
 	// 跨站请求防护（Go 1.25+）：检查 Sec-Fetch-Site 和 Origin，不需要在表单里放令牌。
@@ -123,7 +143,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
 
-// StartBackground 启动后台任务：定时重算热度、清理过期会话、旧通知和限流记录。ctx 取消时退出。
+// StartBackground 启动后台任务：定时重算热度、清理过期会话、邮件令牌、旧通知和限流记录。ctx 取消时退出。
 func (s *Server) StartBackground(ctx context.Context) {
 	go func() {
 		hot := time.NewTicker(10 * time.Minute)
@@ -142,6 +162,9 @@ func (s *Server) StartBackground(ctx context.Context) {
 					s.log.Error("清理会话失败", "err", err)
 				} else if n > 0 {
 					s.log.Info("清理过期会话", "count", n)
+				}
+				if _, err := s.svc.CleanupTokens(ctx); err != nil {
+					s.log.Error("清理过期的邮件令牌失败", "err", err)
 				}
 				if n, err := s.svc.CleanupNotifications(ctx); err != nil {
 					s.log.Error("清理旧通知失败", "err", err)
@@ -304,7 +327,7 @@ func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) 
 	if errors.Is(err, context.Canceled) {
 		return // 用户关掉了页面
 	}
-	s.log.Error("请求出错", "method", r.Method, "path", r.URL.Path, "err", err)
+	s.log.Error("请求出错", "method", r.Method, "path", logPath(r), "err", err)
 	s.errorPage(w, r, http.StatusInternalServerError)
 }
 

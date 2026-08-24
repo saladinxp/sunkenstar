@@ -296,6 +296,11 @@
   document.addEventListener("htmx:load", function (e) { localTimes(e.detail.elt); });
   localTimes();
 
+  // 只读的链接框（管理员生成的重置密码链接）：点一下全选，方便复制。
+  document.addEventListener("focusin", function (e) {
+    if (e.target.matches && e.target.matches("input[data-select]")) e.target.select();
+  });
+
   document.querySelectorAll("textarea").forEach(function (t) { if (t.value) grow(t); });
 
   // 缪斯风格首页：状态栏上的时钟、打开页面多久了，大日期换成访客本地的日期。

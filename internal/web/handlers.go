@@ -51,6 +51,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.setRole))
 	mux.HandleFunc("POST /u/{name}/restrict", s.requireMod(s.restrictUser))
 	mux.HandleFunc("POST /u/{name}/unrestrict", s.requireMod(s.liftUser))
+	mux.HandleFunc("POST /u/{name}/reset-link", s.requireAdmin(s.resetLink))
 	mux.HandleFunc("GET /notifications", s.requireUser(s.notifications))
 	mux.HandleFunc("POST /notifications/read-all", s.requireUser(s.readAllNotifications))
 	mux.HandleFunc("GET /notifications/bell", s.bell)
@@ -62,6 +63,11 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /register", s.registerForm)
 	mux.HandleFunc("POST /register", s.register)
 	mux.HandleFunc("POST /logout", s.logout)
+	mux.HandleFunc("GET /forgot", s.forgotForm)
+	mux.HandleFunc("POST /forgot", s.forgot)
+	mux.HandleFunc("GET /reset/done", s.resetDone)
+	mux.HandleFunc("GET /reset/{token}", s.resetForm)
+	mux.HandleFunc("POST /reset/{token}", s.reset)
 	mux.HandleFunc("GET /lang/{code}", s.setLang)
 	mux.HandleFunc("GET /skin/{name}", s.setSkin)
 	mux.HandleFunc("GET /theme/{name}", s.setTheme)
@@ -69,6 +75,7 @@ func (s *Server) routes() *http.ServeMux {
 
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.admin))
 	mux.HandleFunc("POST /admin/boards", s.requireAdmin(s.createBoard))
+	mux.HandleFunc("POST /admin/mail/test", s.requireAdmin(s.mailTest))
 	mux.HandleFunc("GET /admin/reports", s.requireMod(s.reports))
 	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireMod(s.dismissReports))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
@@ -633,6 +640,7 @@ func (s *Server) renderAdminWith(w http.ResponseWriter, r *http.Request, form vi
 		Form: form, Errors: errs, Palette: forum.Palette,
 		Update: s.updateData(),
 		Backup: bak,
+		Mail:   s.mailData(r),
 		Logs:   logs,
 	}))
 }

@@ -155,9 +155,13 @@ templ LoginPage(p Page, d AuthData) {
 				@field("login", i18n.T(ctx, "auth.login_field"), "", "") {
 					<input id="login" name="login" type="text" value={ d.Login } required autocomplete="username" autofocus/>
 				}
-				@field("password", i18n.T(ctx, "auth.password"), "", "") {
+				<div class="field">
+					<div class="field-head">
+						<label for="password">{ i18n.T(ctx, "auth.password") }</label>
+						<a class="field-link" href={ templ.SafeURL(forgotURL(d.Login)) }>{ i18n.T(ctx, "auth.forgot") }</a>
+					</div>
 					<input id="password" name="password" type="password" required autocomplete="current-password"/>
-				}
+				</div>
 				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.login_heading") }</button>
 			</form>
 			<p class="form-alt">{ i18n.T(ctx, "auth.no_account") } <a href={ registerURL(d.Next) }>{ i18n.T(ctx, "nav.register") }</a></p>
@@ -191,6 +195,78 @@ templ RegisterPage(p Page, d AuthData) {
 				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.register_heading") }</button>
 			</form>
 			<p class="form-alt">{ i18n.T(ctx, "auth.has_account") } <a href={ loginURL(d.Next) }>{ i18n.T(ctx, "nav.login") }</a></p>
+		</div>
+	}
+}
+
+// ForgotPage 是找回密码页：填用户名或邮箱，往注册邮箱发重置链接。
+// 提交以后不管账号存不存在都显示同样的话，不让人用它试出谁注册过。
+templ ForgotPage(p Page, d ForgotData) {
+	@Layout(p) {
+		<div class="form-page card hud">
+			<p class="chip-mono">RECOVER</p>
+			<h1 class="form-title">{ i18n.T(ctx, "forgot.heading") }</h1>
+			if !d.Mail {
+				<p class="callout">{ i18n.T(ctx, "forgot.no_mail") }</p>
+			} else if d.Sent {
+				<p class="callout" role="status">{ i18n.T(ctx, "forgot.sent") }</p>
+			} else {
+				<p class="form-intro">{ i18n.T(ctx, "forgot.intro") }</p>
+				if msg := errText(ctx, d.Errors, "form"); msg != "" {
+					<p class="callout">{ msg }</p>
+				}
+				<form method="post" action="/forgot">
+					@field("login", i18n.T(ctx, "auth.login_field"), "", errText(ctx, d.Errors, "login")) {
+						<input id="login" name="login" type="text" value={ d.Login } required autocomplete="username" autofocus/>
+					}
+					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "forgot.submit") }</button>
+				</form>
+			}
+			<p class="form-alt">{ i18n.T(ctx, "forgot.remember") } <a href="/login">{ i18n.T(ctx, "nav.login") }</a></p>
+		</div>
+	}
+}
+
+// ResetPage 是邮件里的链接打开的页面：设置新密码。
+// 藏起来的用户名输入框是给密码管理器看的，让它知道新密码是哪个账号的。
+templ ResetPage(p Page, d ResetData) {
+	@Layout(p) {
+		<div class="form-page card hud">
+			<p class="chip-mono">NEW PASSWORD</p>
+			<h1 class="form-title">{ i18n.T(ctx, "reset.heading") }</h1>
+			if d.Invalid {
+				<p class="callout">{ i18n.T(ctx, "reset.invalid") }</p>
+				<a class="btn btn-primary btn-block" href="/forgot">{ i18n.T(ctx, "reset.again") }</a>
+			} else {
+				<p class="form-intro">{ i18n.T(ctx, "reset.for", d.Username) }</p>
+				if msg := errText(ctx, d.Errors, "form"); msg != "" {
+					<p class="callout">{ msg }</p>
+				}
+				<form method="post" action={ templ.SafeURL(resetURL(d.Token)) }>
+					<input type="text" name="username" value={ d.Username } autocomplete="username" hidden/>
+					@field("password", i18n.T(ctx, "reset.password"), i18n.T(ctx, "auth.password_hint"), errText(ctx, d.Errors, "password")) {
+						<input id="password" name="password" type="password" required minlength="8" autocomplete="new-password" autofocus/>
+					}
+					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "reset.submit") }</button>
+				</form>
+			}
+		</div>
+	}
+}
+
+// ResetDonePage 是改好密码以后的页面。
+templ ResetDonePage(p Page) {
+	@Layout(p) {
+		<div class="form-page card hud">
+			<p class="chip-mono">DONE</p>
+			<h1 class="form-title">{ i18n.T(ctx, "reset.done_heading") }</h1>
+			if p.User != nil {
+				<p class="form-intro">{ i18n.T(ctx, "reset.done_in") }</p>
+				<a class="btn btn-primary btn-block" href="/">{ i18n.T(ctx, "reset.home") }</a>
+			} else {
+				<p class="form-intro">{ i18n.T(ctx, "reset.done_out") }</p>
+				<a class="btn btn-primary btn-block" href="/login">{ i18n.T(ctx, "nav.login") }</a>
+			}
 		</div>
 	}
 }

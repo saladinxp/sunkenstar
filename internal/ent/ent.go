@@ -18,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/usertoken"
 	"sync"
 
 	"entgo.io/ent"
@@ -94,6 +95,7 @@ func checkColumn(t, c string) error {
 			thread.Table:       thread.ValidColumn,
 			upload.Table:       upload.ValidColumn,
 			user.Table:         user.ValidColumn,
+			usertoken.Table:    usertoken.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)
