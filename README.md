@@ -15,6 +15,7 @@
 - **楼层文化**：楼主、沙发、板凳、地板；表情回应 👍 😂 🍉 🔥 😮；热门、最新回复、新帖三种排序。
 - **版务**：作者能编辑、删除自己的帖子；版主和管理员能置顶、锁定、移动、删除和恢复，删掉的楼层保留楼层号。用户可以举报楼层，版主在举报队列里删除或忽略；捣乱的人可以禁言或封禁（限时或永久），封禁时可以顺手删掉对方最近 24 小时的帖子。版主和管理员对别人内容的操作都记进管理日志。
 - **通知**：有人回复你的主题、回复你的楼层、或者写 @你的用户名 时，页头的铃铛上会出现数字；打开那一楼就算读过。中文名字后面直接接着字也能认出来（"@阿猫你看"）。
+- **找回密码**：配好 SMTP 以后，忘了密码的人在登录页点"忘记密码？"，收到一封带一次性链接的邮件，设置新密码。没配邮件的站，管理员可以在对方的个人主页上生成重置链接私下发过去，或者用命令行生成。
 - **图片**：发帖框里点"图片"、直接粘贴截图或者把图片拖进输入框就能上传。上传时自动去掉照片里的位置等信息、按拍摄方向转正、把太大的图缩小。图片可以存在本地、S3 兼容的对象存储（R2、S3、B2、MinIO……），也可以传到外部图床（兰空图床、Chevereto、SM.MS、Imgur、Cloudinary……）；帖子里直接贴外链图片也行。
 - **多种风格**：外观分三层，访客在页头随意组合，站长可以设默认值：
   - 风格：**缪斯**（博客 HUD：扫描线、状态栏、跑马灯、大日期）、**纳米**（探针：数字卡片和主题卡片阵列）、**简约**（左边版块、右边列表）
@@ -113,6 +114,7 @@ sudo sh deploy/install.sh ./sunkenstar
 | `SUNKENSTAR_BACKUP_KEEP` | `7` | 自动备份保留几份，`0` 表示不自动备份 |
 | `SUNKENSTAR_UPLOAD_MAX_MB` | `10` | 单张图片最大几 MB，`0` 表示关闭上传 |
 | `SUNKENSTAR_UPLOAD_STORAGE` | `local` | 图片存在哪：`local`、`s3`、`imghost`，见下面的[图片](#图片) |
+| `SUNKENSTAR_SMTP_HOST` 等 | | 发邮件（找回密码），见下面的[邮件](#邮件) |
 
 ## 图片
 
@@ -216,6 +218,70 @@ SUNKENSTAR_IMGHOST_RESULT=data.links.url
 - 存在本地的图片：后台"立即备份"默认勾上"包括图片"，命令行 `sunkenstar backup` 默认也带图片（`--no-uploads` 只备份数据库）；换服务器时总是带上。恢复时图片写回数据目录的 `uploads/`，每张都核对内容和文件名里的哈希。
 - 每天的自动备份、在线升级前的备份、换数据库前的备份**不带图片**：图片只增不改，原图就在旁边，每天打包一遍太占地方。图片多的站，建议用面板或者 `rsync`、`rclone` 定期把 `uploads/` 同步到别处。
 - 存在对象存储和外部图床的图片不在备份里，由那边负责保存。
+
+## 邮件
+
+论坛用邮件做两件事：找回密码，以及密码改了以后提醒本人。只支持 SMTP，常见的发信服务（Resend、Amazon SES、Postmark、Mailgun、Brevo）和邮箱（Gmail、QQ 邮箱、163 邮箱）都提供。
+
+| 环境变量 | 默认值 | 说明 |
+|---|---|---|
+| `SUNKENSTAR_SMTP_HOST` | | SMTP 服务器，留空表示不发邮件 |
+| `SUNKENSTAR_SMTP_PORT` | `587` | 端口 |
+| `SUNKENSTAR_SMTP_SECURITY` | 看端口 | `starttls`（587 端口）、`tls`（465 端口）、`none`（只能连本机的邮件中转）。不填时 465 端口用 `tls`，其他用 `starttls` |
+| `SUNKENSTAR_SMTP_USER` | | 用户名，留空表示不登录 |
+| `SUNKENSTAR_SMTP_PASSWORD` | | 密码或者发信服务的密钥，只从环境变量读 |
+| `SUNKENSTAR_MAIL_FROM` | | 发件人，写 `noreply@example.com` 或 `沉星 <noreply@example.com>`；不写名字时用站名 |
+
+还必须设置 `SUNKENSTAR_BASE_URL`：邮件里的链接只按它生成，不按访问时的域名推断，免得有人伪造请求，让用户收到指向别的网站的链接。缺了哪一项，论坛启动时会直接说缺什么。
+
+常见服务的写法（以对方的文档为准）：
+
+| 服务 | 服务器 | 端口 | 用户名 | 密码 |
+|---|---|---|---|---|
+| Resend | `smtp.resend.com` | 465 或 587 | `resend` | API 密钥 |
+| Amazon SES | `email-smtp.区域.amazonaws.com` | 587 | SES 控制台生成的 SMTP 凭证 | 同左 |
+| Postmark | `smtp.postmarkapp.com` | 587 | Server API Token | 同一个 Token |
+| Mailgun | `smtp.mailgun.org`（欧洲区是 `smtp.eu.mailgun.org`） | 587 | `postmaster@你的域名` | 域名的 SMTP 密码 |
+| Brevo | `smtp-relay.brevo.com` | 587 | 后台显示的 SMTP 登录名 | SMTP 密钥 |
+| Gmail | `smtp.gmail.com` | 465 或 587 | 完整邮箱地址 | 应用专用密码（要先开两步验证） |
+| QQ 邮箱 | `smtp.qq.com` | 465 | 完整邮箱地址 | 授权码（在邮箱设置里开启 SMTP 后生成） |
+| 163 邮箱 | `smtp.163.com` | 465 | 完整邮箱地址 | 授权码 |
+
+比如用 Resend：
+
+```bash
+SUNKENSTAR_BASE_URL=https://forum.example.com
+SUNKENSTAR_SMTP_HOST=smtp.resend.com
+SUNKENSTAR_SMTP_PORT=465
+SUNKENSTAR_SMTP_USER=resend
+SUNKENSTAR_SMTP_PASSWORD=re_xxxxxxxx
+SUNKENSTAR_MAIL_FROM="沉星 <noreply@forum.example.com>"
+```
+
+- 发信服务一般要求发件人的域名先在他们那里验证过（加几条 DNS 记录）；用邮箱发信时，发件人要和登录的邮箱一致。
+- 配好以后重启论坛，在后台管理页的"邮件"区块点"发测试邮件"，信会发到你自己的邮箱，失败时当场显示邮件服务器返回的原因。
+- 个人邮箱每天能发的数量有限，适合小站。人多了建议用发信服务，并按对方的说明给域名配好 SPF 和 DKIM，不容易进垃圾邮件箱。
+
+### 找回密码怎么工作
+
+- 登录页的"忘记密码？"打开找回页，填用户名或注册邮箱。不管账号存不存在，页面都显示一样的话，不让人用它试出谁注册过。
+- 邮件里的链接 1 小时内有效，只能用一次。同一个账号一小时内最多发 3 封；被封禁的账号不发。
+- 设置新密码以后，这个账号所有的找回链接作废，所有设备上的登录退出，当前这台设备直接登录；同时给本人发一封"密码已经改了"的提醒，万一不是本人操作，本人能马上知道。
+- 数据库里只存链接里令牌的哈希，日志里令牌显示成 `/reset/…`。
+
+### 没配邮件时
+
+找回页会提示联系管理员。管理员打开对方的个人主页，展开"版务"，在"重置密码"里点"生成链接"，把链接私下发给对方（这个操作会记进管理日志）。
+
+管理员自己忘了密码，或者打不开后台时，在服务器上用命令行生成链接（systemd 和 Docker 的写法同[命令行备份](#命令行备份)，把 `backup` 换成 `reset-password 用户名`）：
+
+```bash
+sunkenstar reset-password 阿猫
+```
+
+```bash
+docker compose run --rm sunkenstar reset-password 阿猫
+```
 
 ## 升级
 
@@ -404,16 +470,17 @@ SUNKENSTAR_TEST_PG_DSN='postgres://user:pass@127.0.0.1:5432/sunkenstar_test?sslm
 目录结构：
 
 ```
-cmd/sunkenstar/      入口程序：serve、migrate、upgrade、backup、restore、switch-db、seed、healthcheck、version
+cmd/sunkenstar/      入口程序：serve、migrate、upgrade、backup、restore、switch-db、reset-password、seed、healthcheck、version
 internal/config/     配置（环境变量和命令行参数）
 internal/db/         数据库连接、迁移、变更日志
 internal/ent/        数据模型（schema/ 是源文件，其余是生成的代码）
-internal/forum/      论坛业务：用户、版块、主题、楼层、表情回应、热度、通知、上传记录
+internal/forum/      论坛业务：用户、版块、主题、楼层、表情回应、热度、通知、上传记录、找回密码
 internal/web/        路由、中间件、静态文件；views/ 是 templ 模板
 internal/theme/      风格和配色的列表
 internal/update/     在线升级：检查、验签、下载、备份、替换、回滚
 internal/backup/     备份包：导出、恢复、核对，定时备份和迁移令牌
 internal/upload/     图片：检查格式、去掉元数据、转正和缩小，本地、对象存储和图床三种存储
+internal/mail/       用 SMTP 发邮件；mailtest/ 是测试用的假邮件服务器
 tools/release/       发版工具：生成签名密钥、生成并签名更新清单
 deploy/              systemd、安装脚本、Nginx 和 Caddy 示例
 docs/design.md       技术方案
