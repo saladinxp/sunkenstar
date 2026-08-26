@@ -46,7 +46,7 @@ if [ ! -f "$ENV_FILE" ]; then
     -e 's#^SUNKENSTAR_ADDR=.*#SUNKENSTAR_ADDR=127.0.0.1:8080#' \
     -e 's#^SUNKENSTAR_DATA_DIR=.*#SUNKENSTAR_DATA_DIR=/var/lib/sunkenstar#' \
     "$ENV_FILE"
-  echo "已生成配置文件 $ENV_FILE，记得填 SUNKENSTAR_BASE_URL。"
+  echo "已生成配置文件 $ENV_FILE。数据库、站名、对外网址等可以在网页安装向导里填，这个文件里的项会优先生效。"
 fi
 
 install -m 0644 "$DIR/sunkenstar.service" /etc/systemd/system/sunkenstar.service
@@ -61,4 +61,10 @@ if SUNKENSTAR_ADDR=${ADDR:-:8080} "$APP" healthcheck >/dev/null 2>&1; then
 else
   echo "服务已启动，但健康检查还没通过，查看日志：journalctl -u sunkenstar -n 50" >&2
 fi
-echo "下一步：用 Nginx 或 Caddy 把域名反向代理到 127.0.0.1:8080（示例在 deploy/ 目录），打开网站注册的第一个用户就是管理员。"
+echo "下一步：用 Nginx 或 Caddy 把域名反向代理到 127.0.0.1:8080（示例在 deploy/ 目录），然后打开网站按安装向导完成安装。"
+# 还没装好时，安装码在数据目录的 setup-code.txt 里，装好以后这个文件会被删掉
+DATA=$(sed -n 's/^SUNKENSTAR_DATA_DIR=//p' "$ENV_FILE" | tail -n 1)
+CODE_FILE=${DATA:-/var/lib/sunkenstar}/setup-code.txt
+if [ -f "$CODE_FILE" ]; then
+  echo "安装码：$(cat "$CODE_FILE")（也可以用 journalctl -u sunkenstar 查看）"
+fi

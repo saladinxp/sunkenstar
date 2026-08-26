@@ -11,6 +11,7 @@
 ## 特点
 
 - **单个程序文件**：Go 编译，空闲内存几十 MB，1 核 1G 就能跑；不需要 Redis、Node 或 Python。
+- **网页安装**：第一次打开网站就是安装向导，一页填完：选数据库（SQLite 或 PostgreSQL，可以先测试连接）、站名、默认外观、管理员账号。要填启动日志里的安装码，别人没法抢在你前面装。设置写在数据目录的 `config.env` 里，以后直接改这个文件。
 - **两种数据库**：PostgreSQL（推荐）或 SQLite（零配置，适合小站和试用）。同一套测试在两种数据库上都跑。
 - **楼层文化**：楼主、沙发、板凳、地板；表情回应 👍 😂 🍉 🔥 😮；热门、最新回复、新帖三种排序。
 - **版务**：作者能编辑、删除自己的帖子；版主和管理员能置顶、锁定、移动、删除和恢复，删掉的楼层保留楼层号。用户可以举报楼层，版主在举报队列里删除或忽略；捣乱的人可以禁言或封禁（限时或永久），封禁时可以顺手删掉对方最近 24 小时的帖子。版主和管理员对别人内容的操作都记进管理日志。
@@ -39,17 +40,27 @@ docker build -t sunkenstar .
 docker run -d --name sunkenstar -p 127.0.0.1:8080:8080 -v sunkenstar-data:/data sunkenstar
 ```
 
-打开 http://127.0.0.1:8080 ，**第一个注册的用户自动成为管理员**。要找人帮忙管理，在对方的个人主页上把身份改成"版主"。
+打开 http://127.0.0.1:8080 ，按[安装向导](#安装向导)填完就能用。安装码在启动日志里：
 
-想先看看效果，可以在空库上写入演示数据（所有演示账号的密码都是 `demo-password`）：
+```bash
+docker logs sunkenstar
+```
+
+装好以后你就是管理员。要找人帮忙管理，在对方的个人主页上把身份改成"版主"。
+
+想先看看效果，也可以不走安装向导，直接写入演示数据（所有演示账号的密码都是 `demo-password`，第一个演示账号是管理员），再重启一下：
 
 ```bash
 docker exec sunkenstar sunkenstar seed
 ```
 
+```bash
+docker restart sunkenstar
+```
+
 ## 安装
 
-论坛默认只监听本机的 8080 端口，HTTPS 交给面板或反向代理。无论哪种装法，都要把 `SUNKENSTAR_BASE_URL` 设成对外访问地址，例如 `https://forum.example.com`。
+论坛默认只监听本机的 8080 端口，HTTPS 交给面板或反向代理。不管哪种装法，装好以后第一次打开网站都会进入[安装向导](#安装向导)；对外访问地址（`SUNKENSTAR_BASE_URL`，例如 `https://forum.example.com`）可以在向导里填，也可以事先用环境变量设好。
 
 ### Docker Compose（论坛 + PostgreSQL）
 
@@ -57,25 +68,30 @@ docker exec sunkenstar sunkenstar seed
 cp .env.example .env
 ```
 
-编辑 `.env`，至少填 `POSTGRES_PASSWORD` 和 `SUNKENSTAR_BASE_URL`，然后：
+编辑 `.env`，至少填 `POSTGRES_PASSWORD`，然后：
 
 ```bash
 docker compose up -d
 ```
 
-再用 Nginx 或 Caddy 把域名反向代理到 `127.0.0.1:8080`，示例在 [`deploy/`](deploy/)。
+再用 Nginx 或 Caddy 把域名反向代理到 `127.0.0.1:8080`，示例在 [`deploy/`](deploy/)。打开网站进入安装向导，安装码用下面的命令看。数据库已经由 `docker-compose.yml` 指定成 PostgreSQL，向导里不用再选：
+
+```bash
+docker compose logs sunkenstar
+```
 
 ### 1Panel
 
-1. "容器 → 编排 → 创建编排"，粘贴 [`docker-compose.yml`](docker-compose.yml) 的内容，环境变量里填 `POSTGRES_PASSWORD` 和 `SUNKENSTAR_BASE_URL`。
+1. "容器 → 编排 → 创建编排"，粘贴 [`docker-compose.yml`](docker-compose.yml) 的内容，环境变量里填 `POSTGRES_PASSWORD`。
 2. "网站 → 创建网站 → 反向代理"，代理地址填 `http://127.0.0.1:8080`，再申请证书。
+3. 打开网站进入安装向导。安装码在 sunkenstar 容器的日志里。
 
 面板里没有源码可以构建，所以要用已经构建好的镜像：打 tag 发版时 CI 会把镜像推到 GitLab 的容器镜像仓库，把环境变量 `SUNKENSTAR_IMAGE` 设成那个镜像地址即可；也可以先在服务器上执行 `docker build -t sunkenstar .`。
 
 ### 宝塔 / aaPanel
 
 - **用 Docker**：在 Docker 管理器的编排里粘贴 `docker-compose.yml`，其余同 1Panel。
-- **不用 Docker**：从 Releases 下载对应架构的程序文件，在"网站 → Go 项目"里添加项目：执行文件选 `sunkenstar`，启动参数填 `serve`，端口填 `8080`，环境变量参照 [`.env.example`](.env.example)。数据库可以用面板装的 PostgreSQL，也可以直接用 SQLite。以后在论坛后台就能在线升级。
+- **不用 Docker**：从 Releases 下载对应架构的程序文件，在"网站 → Go 项目"里添加项目：执行文件选 `sunkenstar`，启动参数填 `serve`，端口填 `8080`，环境变量不用填。启动后打开网站进入安装向导，安装码在项目日志里，也在运行目录的 `data/setup-code.txt` 里。数据库在向导里选：用面板装的 PostgreSQL（先在面板里建好数据库和用户），或者直接用 SQLite。以后在论坛后台就能在线升级。
 
 ### 纯 VPS（systemd）
 
@@ -85,21 +101,35 @@ docker compose up -d
 sudo sh deploy/install.sh ./sunkenstar
 ```
 
-脚本会创建系统用户 `sunkenstar`，把程序装到 `/opt/sunkenstar`（`/usr/local/bin/sunkenstar` 是指向它的链接），生成 `/etc/sunkenstar/sunkenstar.env`，注册并启动服务，数据放在 `/var/lib/sunkenstar`。以后在论坛后台在线升级；再次运行脚本就是手动升级（换程序文件并重启，不覆盖配置）。反向代理用 [`deploy/Caddyfile.example`](deploy/Caddyfile.example)（自动 HTTPS）或 [`deploy/nginx.conf.example`](deploy/nginx.conf.example)。反向代理用 [`deploy/Caddyfile.example`](deploy/Caddyfile.example)（自动 HTTPS）或 [`deploy/nginx.conf.example`](deploy/nginx.conf.example)。
+脚本会创建系统用户 `sunkenstar`，把程序装到 `/opt/sunkenstar`（`/usr/local/bin/sunkenstar` 是指向它的链接），生成 `/etc/sunkenstar/sunkenstar.env`，注册并启动服务，数据放在 `/var/lib/sunkenstar`。以后在论坛后台在线升级；再次运行脚本就是手动升级（换程序文件并重启，不覆盖配置）。反向代理用 [`deploy/Caddyfile.example`](deploy/Caddyfile.example)（自动 HTTPS）或 [`deploy/nginx.conf.example`](deploy/nginx.conf.example)。配好以后打开网站进入安装向导，安装码用 `journalctl -u sunkenstar` 查看。
 
 ### Coolify / Dokploy / Easypanel
 
-用这个仓库的 Dockerfile 部署，或者填构建好的镜像地址；数据卷挂到 `/data`，数据库用面板一键装的 PostgreSQL。
+用这个仓库的 Dockerfile 部署，或者填构建好的镜像地址；数据卷挂到 `/data`，数据库用面板一键装的 PostgreSQL（在向导里填连接信息，或者用环境变量 `SUNKENSTAR_DB_DRIVER=postgres` 和 `SUNKENSTAR_DB_DSN` 指定）。
+
+### 安装向导
+
+论坛里还没有任何用户时，打开网站的任何页面都会跳到 `/setup`。一页填完四样东西：
+
+1. **安装码**：论坛启动时写在日志里（一段醒目的提示，带着可以直接点的链接），也写在数据目录的 `setup-code.txt` 里。谁先打开网站谁就能装、成为管理员，所以要靠它证明你是服务器的主人。猜安装码有限流；重启以后安装码不变，装好以后删掉。
+2. **数据库**：SQLite（不用另装，适合小站和试用）或 PostgreSQL（填地址、端口、数据库名、用户名、密码，可以先点"测试连接"）。数据库已经用环境变量、命令行参数或配置文件指定过时，这一步只显示用的是哪个。PostgreSQL 要先建好一个空数据库和能建表的用户。
+3. **站点**：站名、简介、对外网址（按你现在访问的地址预填）、默认语言、默认风格和配色。
+4. **管理员账号**：用户名、邮箱、密码。
+
+点"完成安装"以后，设置写进数据目录的 `config.env`，建好管理员和默认版块，你会自动登录并跳到后台；论坛在同一个端口上接着运行，不用重启。已经用环境变量或命令行参数设置的项在向导里是只读的（写进配置文件也不起作用），页面上会说明是哪个环境变量或命令行参数。
 
 ## 配置
 
-所有配置都可以用环境变量或命令行参数（`sunkenstar serve -h`）提供，完整说明见 [`.env.example`](.env.example)。
+配置有三个来源，优先级从高到低：命令行参数（`sunkenstar serve -h`）、环境变量、数据目录里的配置文件 `config.env`，都没有时用默认值。`config.env` 由安装向导生成，写法和环境变量一样（`SUNKENSTAR_SITE_NAME=沉星`），完整说明见 [`.env.example`](.env.example)；可以手动改，改完重启生效。`SUNKENSTAR_DATA_DIR`、`SUNKENSTAR_CONFIG` 和 `SUNKENSTAR_LOG_LEVEL` 只能用环境变量或命令行参数设置。
+
+密钥（数据库密码、对象存储的密钥、邮件密码等）不能写在命令行参数里（会出现在进程列表中），可以用环境变量，也可以写在 `config.env` 里（文件权限是 0600）。
 
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
 | `SUNKENSTAR_ADDR` | `:8080` | 监听地址 |
 | `SUNKENSTAR_BASE_URL` | | 对外访问地址 |
 | `SUNKENSTAR_DATA_DIR` | `./data` | 数据目录 |
+| `SUNKENSTAR_CONFIG` | 数据目录里的 `config.env` | 配置文件的位置 |
 | `SUNKENSTAR_DB_DRIVER` | `sqlite` | `sqlite` 或 `postgres` |
 | `SUNKENSTAR_DB_DSN` | | PostgreSQL 连接串 |
 | `SUNKENSTAR_SITE_NAME` / `SUNKENSTAR_SITE_DESC` | | 站名和简介，留空按语言显示默认值 |
@@ -146,7 +176,7 @@ sudo sh deploy/install.sh ./sunkenstar
 | `SUNKENSTAR_S3_ENDPOINT` | 接口地址；留空表示 AWS S3 |
 | `SUNKENSTAR_S3_REGION` | 区域，默认 `auto`；用 AWS S3 时必须填桶所在的区域 |
 | `SUNKENSTAR_S3_BUCKET` | 桶名 |
-| `SUNKENSTAR_S3_ACCESS_KEY_ID` / `SUNKENSTAR_S3_SECRET_ACCESS_KEY` | 访问密钥，只能用环境变量设置 |
+| `SUNKENSTAR_S3_ACCESS_KEY_ID` / `SUNKENSTAR_S3_SECRET_ACCESS_KEY` | 访问密钥，用环境变量或配置文件设置 |
 | `SUNKENSTAR_S3_PUBLIC_URL` | 访客看图片用的地址：桶的公开地址或者 CDN 域名，必须是 https |
 | `SUNKENSTAR_S3_VIRTUAL_HOST` | 用 `桶名.接口域名` 的地址访问，只支持这种写法的服务要设成 `true` |
 
@@ -185,7 +215,7 @@ Backblaze B2 的接口地址是 `https://s3.<区域>.backblazeb2.com`，区域�
 | `SUNKENSTAR_IMGHOST_URL` | 上传接口 |
 | `SUNKENSTAR_IMGHOST_FIELD` | 文件的字段名，默认 `file` |
 | `SUNKENSTAR_IMGHOST_FORM` | 一起发过去的其他字段，写成 `a=1&b=2` |
-| `SUNKENSTAR_IMGHOST_HEADER` | 一个请求头，一般是令牌，比如 `Authorization: Bearer 令牌`；只能用环境变量设置 |
+| `SUNKENSTAR_IMGHOST_HEADER` | 一个请求头，一般是令牌，比如 `Authorization: Bearer 令牌`；用环境变量或配置文件设置 |
 | `SUNKENSTAR_IMGHOST_RESULT` | 返回的 JSON 里图片地址的位置，用点分隔，数字是数组下标，比如 `data.links.url` |
 
 常见图床的写法（接口会变，以各家最新的文档为准）：
@@ -229,10 +259,10 @@ SUNKENSTAR_IMGHOST_RESULT=data.links.url
 | `SUNKENSTAR_SMTP_PORT` | `587` | 端口 |
 | `SUNKENSTAR_SMTP_SECURITY` | 看端口 | `starttls`（587 端口）、`tls`（465 端口）、`none`（只能连本机的邮件中转）。不填时 465 端口用 `tls`，其他用 `starttls` |
 | `SUNKENSTAR_SMTP_USER` | | 用户名，留空表示不登录 |
-| `SUNKENSTAR_SMTP_PASSWORD` | | 密码或者发信服务的密钥，只从环境变量读 |
+| `SUNKENSTAR_SMTP_PASSWORD` | | 密码或者发信服务的密钥，用环境变量或配置文件设置 |
 | `SUNKENSTAR_MAIL_FROM` | | 发件人，写 `noreply@example.com` 或 `沉星 <noreply@example.com>`；不写名字时用站名 |
 
-还必须设置 `SUNKENSTAR_BASE_URL`：邮件里的链接只按它生成，不按访问时的域名推断，免得有人伪造请求，让用户收到指向别的网站的链接。缺了哪一项，论坛启动时会直接说缺什么。
+还必须设置 `SUNKENSTAR_BASE_URL`（安装向导里填的"对外网址"就是它）：邮件里的链接只按它生成，不按访问时的域名推断，免得有人伪造请求，让用户收到指向别的网站的链接。缺了哪一项，论坛启动时会直接说缺什么。
 
 常见服务的写法（以对方的文档为准）：
 
@@ -447,6 +477,8 @@ sunkenstar switch-db --to "postgres://sunkenstar:密码@127.0.0.1:5432/sunkensta
 make run
 ```
 
+第一次运行会进入安装向导。想直接用演示数据，先运行下面的命令再 `make run`：
+
 ```bash
 make seed
 ```
@@ -471,11 +503,11 @@ SUNKENSTAR_TEST_PG_DSN='postgres://user:pass@127.0.0.1:5432/sunkenstar_test?sslm
 
 ```
 cmd/sunkenstar/      入口程序：serve、migrate、upgrade、backup、restore、switch-db、reset-password、seed、healthcheck、version
-internal/config/     配置（环境变量和命令行参数）
+internal/config/     配置（命令行参数、环境变量、config.env）
 internal/db/         数据库连接、迁移、变更日志
 internal/ent/        数据模型（schema/ 是源文件，其余是生成的代码）
 internal/forum/      论坛业务：用户、版块、主题、楼层、表情回应、热度、通知、上传记录、找回密码
-internal/web/        路由、中间件、静态文件；views/ 是 templ 模板
+internal/web/        路由、中间件、静态文件、安装向导；views/ 是 templ 模板
 internal/theme/      风格和配色的列表
 internal/update/     在线升级：检查、验签、下载、备份、替换、回滚
 internal/backup/     备份包：导出、恢复、核对，定时备份和迁移令牌

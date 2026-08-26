@@ -1,8 +1,10 @@
 # 沉星（SunkenStar）+ PostgreSQL。
 #
-#   cp .env.example .env      # 至少填 POSTGRES_PASSWORD 和 SUNKENSTAR_BASE_URL
+#   cp .env.example .env      # 至少填 POSTGRES_PASSWORD
 #   docker compose up -d
+#   docker compose logs sunkenstar   # 看安装码
 #
+# 然后打开网站按安装向导填站名和管理员账号（数据库已经在下面指定成 PostgreSQL，向导里不用选）。
 # 论坛只监听本机的 8080 端口，再由面板或 Nginx、Caddy 反向代理出去并加上 HTTPS。
 # 1Panel 用户可以在"容器 → 编排"里直接粘贴这个文件；宝塔 / aaPanel 用户在 Docker 管理器的编排里粘贴。
 
