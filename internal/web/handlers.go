@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -69,6 +70,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /reset/{token}", s.resetForm)
 	mux.HandleFunc("POST /reset/{token}", s.reset)
 	mux.HandleFunc("GET /lang/{code}", s.setLang)
+	// 安装向导的地址：装好以后还有人打开（浏览器历史、日志里的链接），回首页。
+	mux.HandleFunc("GET /setup", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/", http.StatusSeeOther) })
 	mux.HandleFunc("GET /skin/{name}", s.setSkin)
 	mux.HandleFunc("GET /theme/{name}", s.setTheme)
 	mux.HandleFunc("GET /mode/{mode}", s.setMode)
@@ -642,7 +645,18 @@ func (s *Server) renderAdminWith(w http.ResponseWriter, r *http.Request, form vi
 		Backup: bak,
 		Mail:   s.mailData(r),
 		Logs:   logs,
+
+		Welcome:    r.Method == http.MethodGet && r.URL.Query().Get("welcome") == "1",
+		ConfigFile: s.configFile(),
 	}))
+}
+
+// configFile 是配置文件的绝对路径，给管理员看。
+func (s *Server) configFile() string {
+	if abs, err := filepath.Abs(s.cfg.File); err == nil {
+		return abs
+	}
+	return s.cfg.File
 }
 
 func (s *Server) createBoard(w http.ResponseWriter, r *http.Request) {

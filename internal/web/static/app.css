@@ -933,6 +933,65 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .mail-res.mail-err { border-color: color-mix(in srgb, var(--p-red) 35%, transparent); background: color-mix(in srgb, var(--p-red) 7%, transparent); }
 .mail-row button.htmx-request, .mail-row button[disabled] { opacity: .6; cursor: progress; }
 
+/* 安装向导 */
+.setup .form-intro { margin-bottom: 8px; }
+.setup-step { padding: 22px 0 6px; border-top: 1px solid var(--line); }
+.setup-form > .setup-step:first-child { margin-top: 16px; }
+.setup-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.setup-num { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border: 1px solid var(--accent-line); border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); font: 600 13px/1 var(--mono); }
+.setup-en { margin: 0; color: var(--ink-3); font: 600 10px/1.2 var(--mono); letter-spacing: .18em; }
+.setup-head h2 { margin: 2px 0 0; font-size: 17px; font-weight: 600; }
+.setup-hint { margin: -6px 0 14px; line-height: 1.7; }
+.setup-lead { margin-top: -8px; }
+.setup-code { font-family: var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
+.field-group { margin-bottom: 16px; }
+.field-label { margin: 0 0 6px; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.field input:disabled, .field select:disabled { opacity: .7; cursor: not-allowed; }
+
+.picks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 12px; }
+.pick { position: relative; display: block; cursor: pointer; }
+.pick input { position: absolute; top: 15px; left: 14px; margin: 0; accent-color: var(--accent); }
+.pick-body { display: grid; gap: 5px; height: 100%; padding: 12px 14px 13px 38px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-2); font-size: 13px; line-height: 1.65; }
+.pick-body b { color: var(--ink); font-size: 14.5px; }
+.pick-body em { margin-left: 6px; color: var(--accent); font: 600 10.5px var(--mono); font-style: normal; letter-spacing: .08em; }
+.pick:hover .pick-body { border-color: var(--accent-line); }
+.pick input:checked + .pick-body { border-color: var(--accent); background: var(--accent-soft); }
+.pick input:focus-visible + .pick-body { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* 选了 PostgreSQL 才显示连接信息；浏览器不支持 :has 时两样都显示 */
+.setup-pg { margin: 4px 0 14px; padding: 16px 16px 2px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); background: var(--soft); }
+.setup-db:has(#db-sqlite:checked) .setup-pg { display: none; }
+.setup-db:has(#db-postgres:checked) .setup-sqlite-path { display: none; }
+.setup-test { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 14px; margin: 2px 0 14px; }
+.setup-test button.htmx-request, .setup-test button[disabled] { opacity: .6; cursor: progress; }
+#db-result { flex: 1 1 260px; min-width: 0; }
+#db-result:empty { display: none; }
+.setup-result, .setup-db-err { padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--p-red) 35%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--p-red) 7%, transparent); font-size: 13.5px; line-height: 1.65; overflow-wrap: anywhere; }
+.setup-result.ok { border-color: color-mix(in srgb, var(--p-green) 35%, transparent); background: color-mix(in srgb, var(--p-green) 8%, transparent); }
+.setup-result p, .setup-db-err p { margin: 0; }
+.setup-db-err { margin: 4px 0 14px; }
+.setup-raw { margin-top: 4px !important; color: var(--ink-2); font: 12px/1.6 var(--mono); }
+.setup-fixed { margin: 0 0 14px; padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font-size: 13.5px; line-height: 1.7; overflow-wrap: anywhere; }
+
+.setup-skins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.setup-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.pick-opt { position: relative; cursor: pointer; }
+.pick-opt input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.pick-opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.pick-opt:has(input:checked) .skin-thumb i { background: var(--accent-line); }
+.skin-opt-muse.pick-opt:has(input:checked) .skin-thumb i:nth-child(1) { background: var(--accent); }
+.pick-opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pick-opt:has(input:disabled) { opacity: .6; cursor: not-allowed; }
+.setup-skins .skin-opt { padding: 10px 8px 9px; }
+.setup-skins .skin-thumb { height: 48px; }
+
+.setup-submit { padding-top: 18px; border-top: 1px solid var(--line); }
+.setup-submit .hint { margin-top: 10px; line-height: 1.7; text-align: center; overflow-wrap: anywhere; }
+
+.welcome ul { margin: 6px 0 0; padding-left: 20px; line-height: 1.9; }
+.welcome p { margin: 0; }
+
 /* 系统与升级 */
 .upd-card { overflow: hidden; }
 .upd-sys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--line); background: var(--soft); }
@@ -1129,6 +1188,8 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .replies { margin-top: 20px; }
 
   .form-page { padding: 24px 18px 22px; }
+  .picks, .field-row { grid-template-columns: minmax(0, 1fr); }
+  .setup-pg { padding: 14px 12px 2px; }
   .compose-tips { display: none; }
   .form-grid { grid-template-columns: minmax(0, 1fr); padding: 18px; }
   .form-actions .hint, .reply-bar .hint { display: none; }

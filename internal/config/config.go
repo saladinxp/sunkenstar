@@ -1,5 +1,5 @@
-// Package config 读取配置。优先级：命令行参数 > 环境变量 > 默认值。
-// 以后会加配置文件和网页安装向导，这里的字段名保持稳定。
+// Package config 读取配置。优先级：命令行参数 > 环境变量 > 配置文件 > 默认值。
+// 配置文件默认是数据目录里的 config.env，网页安装向导把选好的设置写在那里。
 package config
 
 import (
@@ -70,7 +70,22 @@ type Config struct {
 	MailFrom     string // 发件人，比如 noreply@example.com 或 "沉星 <noreply@example.com>"
 
 	Args []string // 参数后面剩下的位置参数（比如 restore 后面的备份文件）
+
+	File string            // 配置文件的路径：数据目录里的 config.env，或者 SUNKENSTAR_CONFIG 指定的文件（不一定存在）
+	src  map[string]string // 每一项是从哪来的：flag、env、file；没有的是默认值
 }
+
+// 配置项的来源，见 Source。
+const (
+	FromFlag = "flag"
+	FromEnv  = "env"
+	FromFile = "file"
+)
+
+// Source 说明一项配置是从哪来的：FromFlag（命令行参数）、FromEnv（环境变量）、FromFile（配置文件），
+// 空字符串表示用的是默认值。key 是环境变量的名字，比如 SUNKENSTAR_SITE_NAME。
+// 安装向导用它判断哪些项能在网页上改：命令行和环境变量设置的项写进配置文件也不起作用。
+func (c *Config) Source(key string) string { return c.src[key] }
 
 // BackupDir 是备份目录：在线升级前的备份、自动和手动备份都放在这里。
 func (c *Config) BackupDir() string { return filepath.Join(c.DataDir, "backups") }
@@ -221,6 +236,10 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs.StringVar(&c.SMTPUser, "smtp-user", env("SUNKENSTAR_SMTP_USER", ""), "SMTP 用户名 (SUNKENSTAR_SMTP_USER)")
 	fs.StringVar(&c.MailFrom, "mail-from", env("SUNKENSTAR_MAIL_FROM", ""), "发件人 (SUNKENSTAR_MAIL_FROM)")
 	c.SMTPPassword = os.Getenv("SUNKENSTAR_SMTP_PASSWORD")
+	file := fs.String("config", env("SUNKENSTAR_CONFIG", ""), "配置文件，留空是数据目录里的 "+FileName+" (SUNKENSTAR_CONFIG)")
+	// 上面这些是配置项；extra 加的是子命令自己的参数（比如 upgrade --check），配置文件里不能写。
+	known := map[string]bool{}
+	fs.VisitAll(func(f *flag.Flag) { known[f.Name] = true })
 	for _, f := range extra {
 		f(fs)
 	}
@@ -228,6 +247,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 		return nil, err
 	}
 	c.Args = fs.Args()
+	if err := c.applyFile(fs, known, *file); err != nil {
+		return nil, err
+	}
 
 	var err error
 	if c.TrustedProxies, err = parsePrefixes(*proxies); err != nil {
@@ -301,6 +323,64 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 		return nil, err
 	}
 	return c, nil
+}
+
+// applyFile 读配置文件，把命令行和环境变量都没设置的项填进去，并记下每一项的来源。
+func (c *Config) applyFile(fs *flag.FlagSet, known map[string]bool, path string) error {
+	c.File = path
+	if c.File == "" {
+		c.File = filepath.Join(c.DataDir, FileName)
+	}
+	vals, err := readFile(c.File)
+	if err != nil {
+		return err
+	}
+	c.src = map[string]string{}
+	onCmdline := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { onCmdline[f.Name] = true })
+	for name := range known {
+		key := envKey(name)
+		switch {
+		case onCmdline[name]:
+			c.src[key] = FromFlag
+		case os.Getenv(key) != "":
+			c.src[key] = FromEnv
+		}
+	}
+	secrets := map[string]*string{
+		"SUNKENSTAR_UPDATE_TOKEN":         &c.UpdateToken,
+		"SUNKENSTAR_S3_ACCESS_KEY_ID":     &c.S3AccessKey,
+		"SUNKENSTAR_S3_SECRET_ACCESS_KEY": &c.S3SecretKey,
+		"SUNKENSTAR_IMGHOST_HEADER":       &c.ImgHostHeader,
+		"SUNKENSTAR_SMTP_PASSWORD":        &c.SMTPPassword,
+	}
+	for _, key := range secretKeys {
+		if *secrets[key] != "" {
+			c.src[key] = FromEnv
+		}
+	}
+	for key, v := range vals {
+		name := FlagName(key)
+		switch {
+		case envOnly[key]:
+			return fmt.Errorf("配置文件 %s 里不能写 %s，请用环境变量或命令行参数设置", c.File, key)
+		case secrets[key] != nil:
+			if *secrets[key] == "" && v != "" {
+				*secrets[key] = v
+				c.src[key] = FromFile
+			}
+		case !strings.HasPrefix(key, "SUNKENSTAR_") || !known[name]:
+			return fmt.Errorf("配置文件 %s 里有不认识的设置 %s（拼写错了？）", c.File, key)
+		case c.src[key] != "" || v == "":
+			// 命令行或环境变量已经设置了，以它们为准；空值表示用默认值
+		default:
+			if err := fs.Set(name, v); err != nil {
+				return fmt.Errorf("配置文件 %s 里 %s 的值不对：%w", c.File, key, err)
+			}
+			c.src[key] = FromFile
+		}
+	}
+	return nil
 }
 
 // HTTPS 表示站点是否对外使用 HTTPS（根据 BaseURL 判断）。

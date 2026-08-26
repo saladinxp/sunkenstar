@@ -1,0 +1,197 @@
+package views
+
+import (
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/theme"
+)
+
+// SetupPage 是网页安装向导：论坛还没有任何用户时，所有页面都跳到这里。
+// 一页填完：安装码、数据库、站点、管理员账号。没开 JS 也能用；选 PostgreSQL 时才显示它的连接信息（CSS 的 :has）。
+templ SetupPage(p Page, d SetupData) {
+	@Layout(p) {
+		<div class="form-page wide card hud setup">
+			<p class="chip-mono">SETUP</p>
+			<h1 class="form-title">{ i18n.T(ctx, "setup.heading") }</h1>
+			<p class="form-intro">{ i18n.T(ctx, "setup.intro") }</p>
+			if d.Problem != "" {
+				<p class="callout callout-danger" role="alert">{ d.Problem }</p>
+			}
+			if msg := errText(ctx, d.Errors, "form"); msg != "" {
+				<p class="callout callout-danger" role="alert">{ msg }</p>
+			}
+			<form method="post" action="/setup" class="setup-form">
+				<section class="setup-step">
+					@setupHead("00", "CODE", i18n.T(ctx, "setup.code_title"))
+					@field("code", i18n.T(ctx, "setup.code"), "", errText(ctx, d.Errors, "code")) {
+						<input id="code" name="code" type="text" value={ d.Code } required autocomplete="off" spellcheck="false" class="setup-code" placeholder="XXXX-XXXX-XXXX"/>
+					}
+					<p class="hint setup-hint">{ i18n.T(ctx, "setup.code_hint") }</p>
+				</section>
+				<section class="setup-step setup-db">
+					@setupHead("01", "DATABASE", i18n.T(ctx, "setup.db_title"))
+					if d.DBChoice {
+						<div class="picks" role="radiogroup" aria-label={ i18n.T(ctx, "setup.db_title") }>
+							<label class="pick">
+								<input type="radio" name="db" value="sqlite" id="db-sqlite" checked?={ d.DB != "postgres" }/>
+								<span class="pick-body">
+									<b>SQLite <em>{ i18n.T(ctx, "setup.db_sqlite_tag") }</em></b>
+									<span>{ i18n.T(ctx, "setup.db_sqlite") }</span>
+								</span>
+							</label>
+							<label class="pick">
+								<input type="radio" name="db" value="postgres" id="db-postgres" checked?={ d.DB == "postgres" }/>
+								<span class="pick-body">
+									<b>PostgreSQL</b>
+									<span>{ i18n.T(ctx, "setup.db_pg") }</span>
+								</span>
+							</label>
+						</div>
+						<p class="hint setup-hint setup-sqlite-path">{ i18n.T(ctx, "setup.db_sqlite_path", d.SQLitePath) }</p>
+						<div class="setup-pg">
+							<div class="field-row">
+								@field("pg_host", i18n.T(ctx, "setup.pg_host"), "", errText(ctx, d.Errors, "pg_host")) {
+									<input id="pg_host" name="pg_host" type="text" value={ d.PG.Host } autocomplete="off" spellcheck="false"/>
+								}
+								@field("pg_port", i18n.T(ctx, "setup.pg_port"), "", errText(ctx, d.Errors, "pg_port")) {
+									<input id="pg_port" name="pg_port" type="text" inputmode="numeric" value={ d.PG.Port } autocomplete="off"/>
+								}
+							</div>
+							<div class="field-row">
+								@field("pg_name", i18n.T(ctx, "setup.pg_name"), "", errText(ctx, d.Errors, "pg_name")) {
+									<input id="pg_name" name="pg_name" type="text" value={ d.PG.Name } autocomplete="off" spellcheck="false"/>
+								}
+								@field("pg_user", i18n.T(ctx, "setup.pg_user"), "", errText(ctx, d.Errors, "pg_user")) {
+									<input id="pg_user" name="pg_user" type="text" value={ d.PG.User } autocomplete="off" spellcheck="false"/>
+								}
+							</div>
+							<div class="field-row">
+								@field("pg_password", i18n.T(ctx, "setup.pg_password"), i18n.T(ctx, "setup.pg_password_hint"), "") {
+									<input id="pg_password" name="pg_password" type="password" autocomplete="new-password"/>
+								}
+								@field("pg_sslmode", i18n.T(ctx, "setup.pg_ssl"), "", "") {
+									<select id="pg_sslmode" name="pg_sslmode">
+										for _, m := range []string{"disable", "require", "verify-full"} {
+											<option value={ m } selected?={ d.PG.SSLMode == m }>{ i18n.T(ctx, "setup.ssl_"+m) }</option>
+										}
+									</select>
+								}
+							</div>
+							<div class="setup-test">
+								<button class="btn btn-sm" type="button" hx-post="/setup/db-test" hx-include="closest form" hx-target="#db-result" hx-disabled-elt="this">{ i18n.T(ctx, "setup.pg_test") }</button>
+								<div id="db-result" aria-live="polite"></div>
+							</div>
+						</div>
+					} else {
+						<p class="setup-fixed">{ d.DBFixed }</p>
+					}
+					if d.DBResult != "" || errText(ctx, d.Errors, "db") != "" {
+						<div class="setup-db-err" role="alert">
+							if msg := errText(ctx, d.Errors, "db"); msg != "" {
+								<p>{ msg }</p>
+							}
+							if d.DBResult != "" {
+								<p class="setup-raw">{ d.DBResult }</p>
+							}
+						</div>
+					}
+				</section>
+				<section class="setup-step">
+					@setupHead("02", "SITE", i18n.T(ctx, "setup.site_title"))
+					@setupInput(d, "site_name", i18n.T(ctx, "setup.site_name"), i18n.T(ctx, "setup.site_name_hint"), d.Site.Name, i18n.T(ctx, "site.name"), "40")
+					@setupInput(d, "site_desc", i18n.T(ctx, "setup.site_desc"), "", d.Site.Desc, i18n.T(ctx, "site.desc"), "200")
+					@setupInput(d, "base_url", i18n.T(ctx, "setup.base_url"), i18n.T(ctx, "setup.base_url_hint"), d.Site.BaseURL, "https://forum.example.com", "200")
+					@field("lang", i18n.T(ctx, "setup.lang"), setupLockHint(ctx, d, "lang"), errText(ctx, d.Errors, "lang")) {
+						<select id="lang" name="lang" disabled?={ d.Locked["lang"] != "" }>
+							for _, l := range i18n.Supported {
+								<option value={ l.Code } selected?={ l.Code == d.Site.Lang }>{ l.Name }</option>
+							}
+						</select>
+					}
+					<div class="field-group">
+						<p class="field-label">{ i18n.T(ctx, "setup.skin") }</p>
+						<div class="setup-skins">
+							for _, sk := range theme.Skins {
+								<label class={ "skin-opt", "skin-opt-" + sk, "pick-opt" }>
+									<input type="radio" name="skin" value={ sk } checked?={ sk == d.Site.Skin } disabled?={ d.Locked["skin"] != "" }/>
+									<span class="skin-thumb" aria-hidden="true"><i></i><i></i><i></i></span>
+									<span class="skin-name">{ i18n.T(ctx, "skin."+sk) }</span>
+									<span class="skin-en">{ skinEN(sk) }</span>
+								</label>
+							}
+						</div>
+						if h := setupLockHint(ctx, d, "skin"); h != "" {
+							<p class="hint">{ h }</p>
+						}
+					</div>
+					<div class="field-group">
+						<p class="field-label">{ i18n.T(ctx, "setup.theme") }</p>
+						<div class="setup-swatches">
+							for _, t := range theme.Names {
+								<label class="swatch-opt pick-opt">
+									<input type="radio" name="theme" value={ t } checked?={ t == d.Site.Theme } disabled?={ d.Locked["theme"] != "" }/>
+									<span class={ "swatch", "sw-" + t } aria-hidden="true"></span>
+									<span>{ i18n.T(ctx, "theme."+t) }</span>
+								</label>
+							}
+						</div>
+						if h := setupLockHint(ctx, d, "theme"); h != "" {
+							<p class="hint">{ h }</p>
+						} else {
+							<p class="hint">{ i18n.T(ctx, "setup.look_hint") }</p>
+						}
+					</div>
+				</section>
+				<section class="setup-step">
+					@setupHead("03", "ADMIN", i18n.T(ctx, "setup.admin_title"))
+					<p class="hint setup-hint setup-lead">{ i18n.T(ctx, "setup.admin_hint") }</p>
+					@field("username", i18n.T(ctx, "auth.username"), i18n.T(ctx, "auth.username_hint"), errText(ctx, d.Errors, "username")) {
+						<input id="username" name="username" type="text" value={ d.Username } required maxlength="20" autocomplete="username"/>
+					}
+					@field("email", i18n.T(ctx, "auth.email"), "", errText(ctx, d.Errors, "email")) {
+						<input id="email" name="email" type="email" value={ d.Email } required autocomplete="email"/>
+					}
+					<div class="field-row">
+						@field("password", i18n.T(ctx, "auth.password"), i18n.T(ctx, "auth.password_hint"), errText(ctx, d.Errors, "password")) {
+							<input id="password" name="password" type="password" required minlength="8" autocomplete="new-password"/>
+						}
+						@field("password2", i18n.T(ctx, "setup.password2"), "", errText(ctx, d.Errors, "password2")) {
+							<input id="password2" name="password2" type="password" required minlength="8" autocomplete="new-password"/>
+						}
+					</div>
+				</section>
+				<div class="setup-submit">
+					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "setup.submit") }</button>
+					<p class="hint">{ i18n.T(ctx, "setup.file_hint", d.ConfigFile) }</p>
+				</div>
+			</form>
+		</div>
+	}
+}
+
+// setupHead 是每一步的标题：编号、英文小标签、中文标题。
+templ setupHead(num, en, title string) {
+	<div class="setup-head">
+		<span class="setup-num">{ num }</span>
+		<div>
+			<p class="setup-en">{ en }</p>
+			<h2>{ title }</h2>
+		</div>
+	</div>
+}
+
+// setupInput 是站点设置里的文本框；由环境变量设置的项显示成只读，并说明去哪改。
+templ setupInput(d SetupData, name, label, hint, value, placeholder, max string) {
+	@field(name, label, setupHintFor(ctx, d, name, hint), errText(ctx, d.Errors, name)) {
+		<input id={ name } name={ name } type="text" value={ value } placeholder={ placeholder } maxlength={ max } autocomplete="off" disabled?={ d.Locked[name] != "" }/>
+	}
+}
+
+// SetupDBResult 是"测试连接"的结果。
+templ SetupDBResult(ok bool, msg, raw string) {
+	<div class={ "setup-result", templ.KV("ok", ok) }>
+		<p>{ msg }</p>
+		if raw != "" {
+			<p class="setup-raw">{ raw }</p>
+		}
+	</div>
+}

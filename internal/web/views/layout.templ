@@ -6,7 +6,7 @@ import (
 	"sunkenstar/internal/theme"
 )
 
-// Layout 是所有页面的外框：页头、正文、页脚。
+// Layout 是所有页面的外框：页头、正文、页脚。安装向导（p.Bare）的页头只有站标。
 // data-skin 是风格，data-theme 是配色，data-mode 是白天 / 黑夜 / 跟随系统，都由服务器按 Cookie 写好，页面打开时不会闪。
 // app.css 是所有风格共用的部分，skin-<风格>.css 只在用这个风格时加载。
 templ Layout(p Page) {
@@ -36,54 +36,56 @@ templ Layout(p Page) {
 						</span>
 						<span class="brand-sys" aria-hidden="true">BBS</span>
 					</a>
-					<nav class="nav-main hide-sm">
-						<a href="/" class={ templ.KV("on", navKey(p) == "home") }>{ i18n.T(ctx, "nav.home") }</a>
-						<a href={ listURL("/", forum.SortActive, 1) } class={ templ.KV("on", navKey(p) == "active") }>{ i18n.T(ctx, "sort.active") }</a>
-						<a href={ listURL("/", forum.SortNew, 1) } class={ templ.KV("on", navKey(p) == "new") }>{ i18n.T(ctx, "sort.new") }</a>
-						if p.CanMod() {
-							<a href="/admin/reports" class={ templ.KV("on", navKey(p) == "mod") }>
-								{ i18n.T(ctx, "nav.mod") }
-								@reportCount(p)
-							</a>
-						}
-						if p.IsAdmin() {
-							<a href="/admin" class={ templ.KV("on", navKey(p) == "admin") }>
-								{ i18n.T(ctx, "nav.admin") }
-								@updateDot(p)
-							</a>
-						}
-					</nav>
-					<nav class="nav">
-						@ThemeMenu(p)
-						if p.IsAdmin() {
-							<a class="nav-admin" href="/admin" title={ i18n.T(ctx, "nav.admin") }>
-								<span class="nav-admin-text">{ i18n.T(ctx, "nav.admin") }</span>
-								if p.OpenReports > 0 {
+					if !p.Bare {
+						<nav class="nav-main hide-sm">
+							<a href="/" class={ templ.KV("on", navKey(p) == "home") }>{ i18n.T(ctx, "nav.home") }</a>
+							<a href={ listURL("/", forum.SortActive, 1) } class={ templ.KV("on", navKey(p) == "active") }>{ i18n.T(ctx, "sort.active") }</a>
+							<a href={ listURL("/", forum.SortNew, 1) } class={ templ.KV("on", navKey(p) == "new") }>{ i18n.T(ctx, "sort.new") }</a>
+							if p.CanMod() {
+								<a href="/admin/reports" class={ templ.KV("on", navKey(p) == "mod") }>
+									{ i18n.T(ctx, "nav.mod") }
 									@reportCount(p)
-								} else {
+								</a>
+							}
+							if p.IsAdmin() {
+								<a href="/admin" class={ templ.KV("on", navKey(p) == "admin") }>
+									{ i18n.T(ctx, "nav.admin") }
 									@updateDot(p)
-								}
-							</a>
-						} else if p.IsMod() {
-							<a class="nav-admin" href="/admin/reports" title={ i18n.T(ctx, "nav.mod") }>
-								<span class="nav-admin-text">{ i18n.T(ctx, "nav.mod") }</span>
-								@reportCount(p)
-							</a>
-						}
-						if p.canPost() {
-							<a class="btn btn-primary btn-sm hide-sm" href="/new">{ i18n.T(ctx, "nav.new") }</a>
-						}
-						if p.User != nil {
-							@Bell(p.Unread)
-							<a class="nav-user" href={ userURL(p.User.Username) } title={ p.User.Username }>
-								<span class={ avatarClass(p.User.Username) + " av-sm" } aria-hidden="true">{ initial(p.User.Username) }</span>
-								<span class="hide-sm">{ p.User.Username }</span>
-							</a>
-						} else {
-							<a class="nav-link" href={ loginURL(p.Path) }>{ i18n.T(ctx, "nav.login") }</a>
-							<a class="btn btn-primary btn-sm" href={ registerURL(p.Path) }>{ i18n.T(ctx, "nav.register") }</a>
-						}
-					</nav>
+								</a>
+							}
+						</nav>
+						<nav class="nav">
+							@ThemeMenu(p)
+							if p.IsAdmin() {
+								<a class="nav-admin" href="/admin" title={ i18n.T(ctx, "nav.admin") }>
+									<span class="nav-admin-text">{ i18n.T(ctx, "nav.admin") }</span>
+									if p.OpenReports > 0 {
+										@reportCount(p)
+									} else {
+										@updateDot(p)
+									}
+								</a>
+							} else if p.IsMod() {
+								<a class="nav-admin" href="/admin/reports" title={ i18n.T(ctx, "nav.mod") }>
+									<span class="nav-admin-text">{ i18n.T(ctx, "nav.mod") }</span>
+									@reportCount(p)
+								</a>
+							}
+							if p.canPost() {
+								<a class="btn btn-primary btn-sm hide-sm" href="/new">{ i18n.T(ctx, "nav.new") }</a>
+							}
+							if p.User != nil {
+								@Bell(p.Unread)
+								<a class="nav-user" href={ userURL(p.User.Username) } title={ p.User.Username }>
+									<span class={ avatarClass(p.User.Username) + " av-sm" } aria-hidden="true">{ initial(p.User.Username) }</span>
+									<span class="hide-sm">{ p.User.Username }</span>
+								</a>
+							} else {
+								<a class="nav-link" href={ loginURL(p.Path) }>{ i18n.T(ctx, "nav.login") }</a>
+								<a class="btn btn-primary btn-sm" href={ registerURL(p.Path) }>{ i18n.T(ctx, "nav.register") }</a>
+							}
+						</nav>
+					}
 				</div>
 			</header>
 			if p.Ban != nil {

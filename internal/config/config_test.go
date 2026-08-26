@@ -1,6 +1,10 @@
 package config
 
 import (
+	"flag"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -193,5 +197,158 @@ func TestMail(t *testing.T) {
 				t.Fatalf("应该报 %q，实际 %v", c.want, err)
 			}
 		})
+	}
+}
+
+func TestConfigFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, FileName)
+	write := func(s string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(`# 注释
+SUNKENSTAR_SITE_NAME="沉星 \"测试\" 站"
+SUNKENSTAR_SITE_DESC='一个 #不是注释 的简介'
+export SUNKENSTAR_LANG=en   # 行尾注释
+SUNKENSTAR_SKIN=nano
+SUNKENSTAR_THEME=ice
+SUNKENSTAR_BASE_URL=https://forum.example.com/
+SUNKENSTAR_SMTP_PASSWORD="p@ss word"
+SUNKENSTAR_UPLOAD_MAX_MB=
+`)
+	t.Setenv("SUNKENSTAR_THEME", "teal")
+	c, err := Load([]string{"--data-dir", dir, "--skin", "clean"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.File != path {
+		t.Errorf("File = %q", c.File)
+	}
+	for _, x := range []struct{ got, want, src, key string }{
+		{c.SiteName, `沉星 "测试" 站`, FromFile, "SUNKENSTAR_SITE_NAME"},
+		{c.SiteDesc, "一个 #不是注释 的简介", FromFile, "SUNKENSTAR_SITE_DESC"},
+		{c.Lang, "en", FromFile, "SUNKENSTAR_LANG"},
+		{c.Skin, "clean", FromFlag, "SUNKENSTAR_SKIN"}, // 命令行优先
+		{c.Theme, "teal", FromEnv, "SUNKENSTAR_THEME"}, // 环境变量优先
+		{c.BaseURL, "https://forum.example.com", FromFile, "SUNKENSTAR_BASE_URL"},
+		{c.SMTPPassword, "p@ss word", FromFile, "SUNKENSTAR_SMTP_PASSWORD"},
+		{c.DBDriver, "sqlite", "", "SUNKENSTAR_DB_DRIVER"}, // 默认值
+		{strconv.Itoa(c.UploadMaxMB), "10", "", "SUNKENSTAR_UPLOAD_MAX_MB"},
+		{c.DataDir, dir, FromFlag, "SUNKENSTAR_DATA_DIR"},
+	} {
+		if x.got != x.want || c.Source(x.key) != x.src {
+			t.Errorf("%s = %q（来自 %q），想要 %q（来自 %q）", x.key, x.got, c.Source(x.key), x.want, x.src)
+		}
+	}
+
+	// 环境变量里的密钥优先
+	t.Setenv("SUNKENSTAR_SMTP_PASSWORD", "from-env")
+	if c, err = Load([]string{"--data-dir", dir}); err != nil || c.SMTPPassword != "from-env" || c.Source("SUNKENSTAR_SMTP_PASSWORD") != FromEnv {
+		t.Errorf("密钥：%v %q %q", err, c.SMTPPassword, c.Source("SUNKENSTAR_SMTP_PASSWORD"))
+	}
+
+	// 用 SUNKENSTAR_CONFIG 指定别的文件；文件不存在不算错
+	other := filepath.Join(t.TempDir(), "other.env")
+	t.Setenv("SUNKENSTAR_CONFIG", other)
+	if c, err = Load([]string{"--data-dir", dir}); err != nil || c.File != other || c.SiteName != "" {
+		t.Errorf("SUNKENSTAR_CONFIG：%v %q %q", err, c.File, c.SiteName)
+	}
+	t.Setenv("SUNKENSTAR_CONFIG", "")
+
+	// 配置文件里的值也要通过检查；写错的地方要说清楚
+	for _, x := range []struct{ file, want string }{
+		{"SUNKENSTAR_SKIN=nope\n", "nope"},
+		{"SUNKENSTAR_SIET_NAME=x\n", "不认识的设置 SUNKENSTAR_SIET_NAME"},
+		{"OTHER_THING=x\n", "不认识的设置 OTHER_THING"},
+		{"SUNKENSTAR_DATA_DIR=/tmp\n", "不能写 SUNKENSTAR_DATA_DIR"},
+		{"SUNKENSTAR_LOG_LEVEL=debug\n", "不能写 SUNKENSTAR_LOG_LEVEL"},
+		{"# ok\nSUNKENSTAR_SITE_NAME=\"没闭合\n", "第 2 行：双引号没有闭合"},
+		{"SUNKENSTAR_SITE_NAME='x' y\n", "引号后面还有别的内容"},
+		{"just text\n", "第 1 行：要写成 名字=值"},
+		{"SUNKENSTAR_BACKUP_KEEP=-1\n", "SUNKENSTAR_BACKUP_KEEP"},
+	} {
+		write(x.file)
+		if _, err := Load([]string{"--data-dir", dir}); err == nil || !strings.Contains(err.Error(), x.want) {
+			t.Errorf("%q：错误 %v，想要包含 %q", x.file, err, x.want)
+		}
+	}
+
+	// 子命令自己的参数不能从配置文件里来
+	write("SUNKENSTAR_CHECK=true\n")
+	var check bool
+	if _, err := Load([]string{"--data-dir", dir}, func(fs *flag.FlagSet) { fs.BoolVar(&check, "check", false, "") }); err == nil || check {
+		t.Errorf("子命令参数：%v %v", err, check)
+	}
+}
+
+func TestSaveFile(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	path := filepath.Join(dir, FileName)
+	if err := SaveFile(path, []Setting{
+		{"SUNKENSTAR_SITE_NAME", "沉星 论坛"},
+		{"SUNKENSTAR_SITE_DESC", ""}, // 空值不写
+		{"SUNKENSTAR_DB_DSN", `postgres://u:p"a$s#w\rd@127.0.0.1:5432/db?sslmode=disable`},
+		{"SUNKENSTAR_LANG", "en"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Mode().Perm() != 0o600 {
+		t.Errorf("权限 %v", st.Mode().Perm())
+	}
+	b, _ := os.ReadFile(path)
+	if !strings.HasPrefix(string(b), "# 沉星") || strings.Contains(string(b), "SITE_DESC") {
+		t.Errorf("新文件：\n%s", b)
+	}
+	vals, err := readFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if vals["SUNKENSTAR_SITE_NAME"] != "沉星 论坛" || vals["SUNKENSTAR_DB_DSN"] != `postgres://u:p"a$s#w\rd@127.0.0.1:5432/db?sslmode=disable` || vals["SUNKENSTAR_LANG"] != "en" {
+		t.Errorf("读回来：%q", vals)
+	}
+
+	// 手动加的注释和别的设置原样保留；已有的项原地改，重复的删掉；值为空的删掉
+	f, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	f.WriteString("\n# 我自己加的\nSUNKENSTAR_BACKUP_KEEP=3\nSUNKENSTAR_LANG=zh-CN\n")
+	f.Close()
+	if err := SaveFile(path, []Setting{{"SUNKENSTAR_LANG", "en"}, {"SUNKENSTAR_SITE_NAME", ""}, {"SUNKENSTAR_SKIN", "nano"}}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(path)
+	got := string(b)
+	for _, want := range []string{"# 我自己加的\n", "SUNKENSTAR_BACKUP_KEEP=3\n", "SUNKENSTAR_SKIN=nano\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("没有 %q：\n%s", want, got)
+		}
+	}
+	if strings.Count(got, "SUNKENSTAR_LANG=") != 1 || strings.Contains(got, "SITE_NAME") || strings.Index(got, "SUNKENSTAR_LANG=en") > strings.Index(got, "# 我自己加的") {
+		t.Errorf("改值：\n%s", got)
+	}
+	if ents, _ := os.ReadDir(dir); len(ents) != 1 {
+		t.Errorf("留下了临时文件：%v", ents)
+	}
+	c, err := Load([]string{"--data-dir", dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Lang != "en" || c.Skin != "nano" || c.BackupKeep != 3 {
+		t.Errorf("Load：%q %q %d", c.Lang, c.Skin, c.BackupKeep)
+	}
+}
+
+func TestQuote(t *testing.T) {
+	for _, v := range []string{"plain", "沉星", "a b", " lead", "trail ", `q"uote`, "sin'gle", "ha#sh", `back\slash`, "dol$lar", "tab\tx", "new\nline", "x=y&z?w"} {
+		k, got, ok, err := parseLine("K=" + quote(v))
+		want := strings.ReplaceAll(v, "\r", "")
+		if err != nil || !ok || k != "K" || got != want {
+			t.Errorf("%q → %q → %q %v", v, quote(v), got, err)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -13,6 +14,7 @@ import (
 
 	"golang.org/x/time/rate"
 
+	"sunkenstar/internal/config"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
@@ -88,7 +90,9 @@ func logPath(r *http.Request) string {
 }
 
 // logRequests 记录每个请求。静态资源和健康检查太多，不记。
-func (s *Server) logRequests(next http.Handler) http.Handler {
+func (s *Server) logRequests(next http.Handler) http.Handler { return logRequests(s.log, next) }
+
+func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/healthz" {
 			next.ServeHTTP(w, r)
@@ -97,7 +101,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w}
 		next.ServeHTTP(rec, r)
-		s.log.Info("http",
+		log.Info("http",
 			"method", r.Method,
 			"path", logPath(r),
 			"status", rec.status,
@@ -124,7 +128,17 @@ func securityHeaders(next http.Handler) http.Handler {
 // withClientInfo 算出真实 IP 和是否 HTTPS。
 // 只有请求来自信任的代理（默认只有本机）时，才看 X-Forwarded-For 和 X-Forwarded-Proto，
 // 否则任何人都能伪造 IP 绕过限流。
-func (s *Server) withClientInfo(next http.Handler) http.Handler {
+func (s *Server) withClientInfo(next http.Handler) http.Handler { return withClientInfo(s.cfg, next) }
+
+func withClientInfo(cfg *config.Config, next http.Handler) http.Handler {
+	trusted := func(a netip.Addr) bool {
+		for _, p := range cfg.TrustedProxies {
+			if p.Contains(a) {
+				return true
+			}
+		}
+		return false
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.RemoteAddr)
 		if err != nil {
@@ -134,7 +148,7 @@ func (s *Server) withClientInfo(next http.Handler) http.Handler {
 		remote = remote.Unmap()
 		ip := remote
 		https := r.TLS != nil
-		if remote.IsValid() && s.trusted(remote) {
+		if remote.IsValid() && trusted(remote) {
 			// 从右往左找第一个不是代理的地址：最右边是离我们最近的一跳，最难伪造。
 			hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
 			for i := len(hops) - 1; i >= 0; i-- {
@@ -143,7 +157,7 @@ func (s *Server) withClientInfo(next http.Handler) http.Handler {
 					break
 				}
 				ip = a.Unmap()
-				if !s.trusted(ip) {
+				if !trusted(ip) {
 					break
 				}
 			}
@@ -155,7 +169,7 @@ func (s *Server) withClientInfo(next http.Handler) http.Handler {
 		if ip.IsValid() {
 			ipStr = ip.String()
 		}
-		ctx := context.WithValue(r.Context(), keyClient, clientInfo{ip: ipStr, https: https || s.cfg.HTTPS()})
+		ctx := context.WithValue(r.Context(), keyClient, clientInfo{ip: ipStr, https: https || cfg.HTTPS()})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

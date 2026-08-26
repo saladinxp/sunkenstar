@@ -49,6 +49,8 @@ type Page struct {
 	OpenReports int                // 待处理的举报（按楼层算），只对版主和管理员有值
 	Unread      int                // 当前用户的未读通知数
 	UploadMax   int64              // 能上传图片时是单张图片的大小上限（字节），不能上传（没登录、上传关闭）时是 0
+
+	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 }
 
 // Stage 是品牌的"苏醒阶段"，跟着版本走：星星先沉在海平线下（蛰伏），慢慢浮出透光（微光），
@@ -555,6 +557,34 @@ type MailData struct {
 	To     string // 测试邮件发到哪（管理员自己的邮箱）
 }
 
+// SetupData 是安装向导。
+type SetupData struct {
+	Code       string // 安装码（从链接里带过来的，或者上次填的）
+	DBChoice   bool   // 能在网页上选数据库（没有用环境变量、命令行参数或配置文件指定过）
+	DB         string // sqlite 或 postgres
+	DBFixed    string // 不能选时，显示用的数据库说明
+	SQLitePath string // 选 SQLite 时数据库文件的位置
+	PG         SetupPG
+	DBResult   string // 连接数据库时的原始报错（驱动的英文原话，不翻译）
+	Site       SetupSite
+	Locked     map[string]string // 由环境变量或命令行参数设置、网页上改不了的项：表单字段名 → 环境变量名或 --参数名
+	Username   string
+	Email      string
+	ConfigFile string // 设置会写到哪个文件
+	Problem    string // 其他出错的原话（比如写配置文件失败）
+	Errors     map[string]string
+}
+
+// SetupPG 是安装向导里 PostgreSQL 的连接信息（密码不回填）。
+type SetupPG struct {
+	Host, Port, Name, User, SSLMode string
+}
+
+// SetupSite 是安装向导里的站点设置。
+type SetupSite struct {
+	Name, Desc, BaseURL, Lang, Skin, Theme string
+}
+
 // UserData 是个人主页。
 type UserData struct {
 	Profile  *ent.User
@@ -602,6 +632,9 @@ type AdminData struct {
 	Update  UpdateData
 	Backup  BackupData
 	Mail    MailData
+
+	Welcome    bool   // 刚装好：顶部显示接下来可以做什么
+	ConfigFile string // 配置文件的位置
 }
 
 // BackupData 是管理页"备份"区块的数据。
@@ -1153,3 +1186,21 @@ func userNext(d UserData) string {
 
 // FloorURL 返回某层楼的地址（带页码和锚点），给 web 包跳转用。
 func FloorURL(threadID, floor int) string { return floorURL(threadID, floor) }
+
+// setupLockHint 说明这一项由哪个环境变量设置、网页上改不了；没锁定时返回空字符串。
+func setupLockHint(ctx context.Context, d SetupData, name string) string {
+	if key := d.Locked[name]; strings.HasPrefix(key, "--") {
+		return i18n.T(ctx, "setup.locked_flag", key)
+	} else if key != "" {
+		return i18n.T(ctx, "setup.locked", key)
+	}
+	return ""
+}
+
+// setupHintFor 是文本框下面的提示：锁定时说明去哪改，否则是普通提示。
+func setupHintFor(ctx context.Context, d SetupData, name, hint string) string {
+	if h := setupLockHint(ctx, d, name); h != "" {
+		return h
+	}
+	return hint
+}

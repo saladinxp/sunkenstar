@@ -19,6 +19,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -186,6 +187,53 @@ func serve(args []string) (err error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	httpSrv := &http.Server{
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
+	}
+	errc := make(chan error, 1)
+	var ln net.Listener
+	listen := func(h http.Handler) error {
+		l, err := net.Listen("tcp", cfg.Addr)
+		if err != nil {
+			return err
+		}
+		ln, httpSrv.Handler = l, h
+		go func() { errc <- httpSrv.Serve(l) }()
+		return nil
+	}
+
+	// 还没有任何用户：先开网页安装向导。装好以后按它写的配置文件启动论坛，端口一直不断。
+	need, choice, err := needSetup(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	var setup *web.Setup
+	if need {
+		if setup, err = web.NewSetup(cfg, log, web.SetupOptions{DBChoice: choice}); err != nil {
+			return err
+		}
+		if err := listen(setup); err != nil {
+			return err
+		}
+		printSetup(cfg, setup)
+		log.Warn("论坛还没安装，等待网页安装向导", "addr", ln.Addr().String(), "url", web.SetupURL(cfg, setup.Code()))
+		select {
+		case <-setup.Done():
+		case err := <-errc:
+			return err
+		case <-ctx.Done():
+			log.Info("正在关闭……")
+			return shutdown(httpSrv, log)
+		}
+		if cfg, err = config.Load(args); err != nil {
+			return fmt.Errorf("安装好了，但读取新的配置失败：%w", err)
+		}
+	}
+
 	svc, closeDB, err := open(ctx, cfg)
 	if err != nil {
 		return err
@@ -208,8 +256,9 @@ func serve(args []string) (err error) {
 		return err
 	}
 
-	ln, err := net.Listen("tcp", cfg.Addr)
-	if err != nil {
+	if setup != nil {
+		setup.Handoff(srv)
+	} else if err := listen(srv); err != nil {
 		return err
 	}
 	// 走到这里，数据库迁移成功了，端口也拿到了，新版本算启动成功。
@@ -224,19 +273,7 @@ func serve(args []string) (err error) {
 	go upd.Run(ctx)
 	go bak.Run(ctx)
 
-	httpSrv := &http.Server{
-		Handler:           srv,
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      60 * time.Second,
-		IdleTimeout:       120 * time.Second,
-		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
-	}
-	errc := make(chan error, 1)
-	go func() {
-		log.Info("沉星已启动", "addr", ln.Addr().String(), "db", cfg.DBDriver, "version", version.Version)
-		errc <- httpSrv.Serve(ln)
-	}()
+	log.Info("沉星已启动", "addr", ln.Addr().String(), "db", cfg.DBDriver, "version", version.Version)
 
 	select {
 	case err := <-errc:
@@ -259,6 +296,36 @@ func serve(args []string) (err error) {
 		flushMail(srv)
 		return &update.RestartRequest{Exe: exe}
 	}
+}
+
+// needSetup 判断要不要先开安装向导：数据库里还没有任何用户。
+// choice 表示能不能在网页上选数据库：数据库没有用命令行参数、环境变量或配置文件指定过，
+// 默认的 SQLite 文件也还不存在。这种情况下先不建数据库，等向导选好再建。
+func needSetup(ctx context.Context, cfg *config.Config) (need, choice bool, err error) {
+	explicit := cfg.Source("SUNKENSTAR_DB_DRIVER") != "" || cfg.Source("SUNKENSTAR_DB_DSN") != ""
+	if !explicit && cfg.DBDriver == "sqlite" {
+		if _, err := os.Stat(cfg.DBDSN); errors.Is(err, fs.ErrNotExist) {
+			return true, true, nil
+		}
+	}
+	svc, closeDB, err := open(ctx, cfg)
+	if err != nil {
+		return false, false, err
+	}
+	defer closeDB()
+	first, err := svc.IsFirstUser(ctx)
+	return first, false, err
+}
+
+// printSetup 在启动日志里显眼地写出安装链接和安装码。面板和 docker compose logs 里一眼就能看到。
+func printSetup(cfg *config.Config, s *web.Setup) {
+	u := web.SetupURL(cfg, s.Code())
+	line := strings.Repeat("=", 64)
+	fmt.Printf("\n%s\n  沉星还没安装。在浏览器里打开下面的地址，按提示完成安装：\n\n    %s\n\n", line, u)
+	if cfg.BaseURL == "" {
+		fmt.Println("  在别的电脑上打开时，把地址里的 127.0.0.1 换成服务器的 IP 或域名。")
+	}
+	fmt.Printf("  安装码：%s（也写在 %s 里）\n%s\n\n", s.Code(), s.CodeFile(), line)
 }
 
 // flushMail 等后台还没发完的信（找回密码的邮件），最多 15 秒。

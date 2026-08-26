@@ -38,16 +38,7 @@ func (s *Service) Register(ctx context.Context, username, email, password string
 	username = strings.TrimSpace(username)
 	email = strings.ToLower(strings.TrimSpace(email))
 	key := strings.ToLower(username)
-
-	fe := FormError{}
-	if !usernameRe.MatchString(username) || reservedNames[key] {
-		fe["username"] = "err.username_invalid"
-	}
-	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || !strings.Contains(email[strings.LastIndex(email, "@")+1:], ".") {
-		fe["email"] = "err.email_invalid"
-	}
-	checkPassword(fe, "password", password)
-	if len(fe) > 0 {
+	if fe := ValidateRegister(username, email, password); fe != nil {
 		return nil, fe
 	}
 
@@ -91,6 +82,25 @@ func (s *Service) Register(ctx context.Context, username, email, password string
 }
 
 // checkPassword 检查密码长度：至少 8 个字，最多 256 字节。
+// ValidateRegister 检查用户名、邮箱和密码的格式（不查是否已经被占用），没问题时返回 nil。
+// 安装向导在动数据库之前先用它检查管理员账号。
+func ValidateRegister(username, email, password string) FormError {
+	username = strings.TrimSpace(username)
+	email = strings.ToLower(strings.TrimSpace(email))
+	fe := FormError{}
+	if !usernameRe.MatchString(username) || reservedNames[strings.ToLower(username)] {
+		fe["username"] = "err.username_invalid"
+	}
+	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || !strings.Contains(email[strings.LastIndex(email, "@")+1:], ".") {
+		fe["email"] = "err.email_invalid"
+	}
+	checkPassword(fe, "password", password)
+	if len(fe) > 0 {
+		return fe
+	}
+	return nil
+}
+
 func checkPassword(fe FormError, field, password string) {
 	switch {
 	case utf8.RuneCountInString(password) < 8:

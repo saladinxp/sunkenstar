@@ -15,6 +15,16 @@ templ AdminPage(p Page, d AdminData) {
 		<div class="narrow">
 			<p class="chip-mono">CONSOLE</p>
 			<h1 class="form-title">{ i18n.T(ctx, "admin.heading") }</h1>
+			if d.Welcome {
+				<div class="callout welcome">
+					<p><b>{ i18n.T(ctx, "admin.welcome") }</b></p>
+					<ul>
+						<li><a href="#boards">{ i18n.T(ctx, "admin.welcome_board") }</a></li>
+						<li><a href="#mail">{ i18n.T(ctx, "admin.welcome_mail") }</a></li>
+						<li>{ i18n.T(ctx, "admin.welcome_more", d.ConfigFile) }</li>
+					</ul>
+				</div>
+			}
 			if p.OpenReports > 0 {
 				<div class="callout callout-row">
 					<p>{ i18n.T(ctx, "reports.pending", p.OpenReports) }</p>
@@ -45,7 +55,7 @@ templ AdminPage(p Page, d AdminData) {
 				}
 			</div>
 			@modLogTable(d.Logs)
-			<div class="section-title">
+			<div class="section-title" id="boards">
 				@label("admin.boards", "BOARDS")
 			</div>
 			<div class="card table-wrap">
