@@ -143,16 +143,6 @@ templ museList(p Page, d ListData) {
 					</ul>
 				</section>
 			}
-			<section class="widget">
-				<header class="widget-head">
-					<span class="widget-ico" aria-hidden="true">
-						<svg viewBox="0 0 24 24" width="14" height="14" focusable="false"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path></svg>
-					</span>
-					<h3>{ i18n.T(ctx, "side.cta") }</h3>
-				</header>
-				<p class="widget-text">{ i18n.T(ctx, "side.cta_desc") }</p>
-				<a class="btn-arrow" href={ newThreadURL(d.Board) }>{ i18n.T(ctx, "nav.new") }<span aria-hidden="true">→</span></a>
-			</section>
 		</aside>
 	</div>
 }
@@ -331,17 +321,18 @@ templ nanoList(p Page, d ListData) {
 	@Pager(listPrev(d), listNext(d), "")
 }
 
-// threadCard 是纳米风格的主题卡片，照着探针的节点卡片做：状态、方框标签、两条进度条。
+// threadCard 是纳米风格的主题卡片，照着探针的节点卡片做：版块、状态方框、两条进度条。
+// 普通的"讨论中"不显示方框，只有置顶、热议、等回复、锁定才有。
 templ threadCard(t *ent.Thread, d ListData) {
 	<li class={ "n-card", "st-" + stateName(t), boardVar(boardColor(t)) }>
 		<div class="n-card-top">
 			<span class="n-sq" aria-hidden="true"></span>
 			if boardOf(t) != nil {
 				<a href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
-				<span class="sep">·</span>
 			}
-			<span class="n-state">{ i18n.T(ctx, "state."+stateName(t)) }</span>
-			<span class="n-box">{ stateBox(t) }</span>
+			if stateName(t) != "active" {
+				<span class="n-box" title={ i18n.T(ctx, "state."+stateName(t)) }>{ stateBox(t) }</span>
+			}
 		</div>
 		<h3 class="n-card-title">
 			<a href={ threadURL(t.ID) }>{ t.Title }</a>
@@ -377,9 +368,6 @@ templ threadCard(t *ent.Thread, d ListData) {
 			}
 			<span class="n-id">#{ itoa(t.ID) }</span>
 		</p>
-		<a class="n-go" href={ threadURL(t.ID) } aria-hidden="true" tabindex="-1">
-			<svg viewBox="0 0 24 24" width="16" height="16" focusable="false"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-		</a>
 	</li>
 }
 

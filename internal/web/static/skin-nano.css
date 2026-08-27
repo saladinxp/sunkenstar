@@ -107,17 +107,15 @@ body::after {
 .n-card-top { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11.5px; white-space: nowrap; }
 .n-sq { flex: none; width: 6px; height: 6px; background: var(--bc); }
 .n-card-top a { overflow: hidden; color: var(--bc); font-weight: 600; text-overflow: ellipsis; }
-.n-card-top .sep { margin: 0; }
-.n-state { color: var(--accent-2); }
 .n-box { margin-left: auto; padding: 0 6px; border: 1px solid currentColor; color: var(--accent-2); font: 500 10px/1.6 var(--mono); letter-spacing: .14em; }
-.st-hot .n-state, .st-hot .n-box { color: var(--p-red); }
-.st-pinned .n-state, .st-pinned .n-box { color: var(--accent); }
-.st-new .n-state, .st-new .n-box, .st-locked .n-state, .st-locked .n-box { color: var(--ink-3); }
+.st-hot .n-box { color: var(--p-red); }
+.st-pinned .n-box { color: var(--accent); }
+.st-new .n-box, .st-locked .n-box { color: var(--ink-3); }
 
 .n-card-title {
   display: -webkit-box;
   min-height: 2.9em;
-  margin: 10px 26px 2px 0;
+  margin: 10px 0 2px;
   overflow: hidden;
   font-size: 16.5px;
   font-weight: 600;
@@ -139,8 +137,6 @@ body::after {
 .n-card-foot { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; color: var(--ink-3); font: 11px var(--mono); }
 .n-card-foot span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .n-id { margin-left: auto; }
-.n-go { position: absolute; top: 42px; right: 14px; color: var(--ink-3); }
-.n-card:hover .n-go { color: var(--accent); }
 
 /* ---------- 窄屏 ---------- */
 
@@ -173,12 +169,11 @@ body::after {
   .n-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   /* 手机上卡片收紧：不要两条进度条，回复数挪到作者那一行 */
   .n-card { padding: 12px 14px 10px; }
-  .n-card-title { min-height: 0; margin: 8px 22px 0 0; font-size: 16px; }
+  .n-card-title { min-height: 0; margin: 8px 0 0; font-size: 16px; }
   .n-card-sub { margin: 6px 0 0; }
   .n-meters { display: none; }
   .n-mini { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--ink-2); }
   .n-card-foot { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
-  .n-go { top: 36px; }
   .n-dir { gap: 10px; }
   .n-dir .seg { max-width: 100%; }
 }

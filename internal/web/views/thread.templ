@@ -140,41 +140,46 @@ templ topicSide(d ThreadData) {
 	</nav>
 }
 
-// ModBar 是版主在帖子页标题区看到的操作：置顶、锁定、移动。删除主题用 1 楼的"删除"。
+// ModBar 是版主在帖子页标题区看到的操作：置顶、锁定、移动，收在右上角的"版务"菜单里。删除主题用 1 楼的"删除"。
 templ ModBar(d ThreadData) {
-	<div class="mod-bar">
-		<span class="mod-label">{ i18n.T(ctx, "mod.bar") }</span>
-		<form method="post" action={ modURL(d.Thread.ID) } class="inline">
-			if d.Thread.Pinned {
-				<input type="hidden" name="action" value="unpin"/>
-				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mod.unpin") }</button>
-			} else {
-				<input type="hidden" name="action" value="pin"/>
-				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mod.pin") }</button>
-			}
-		</form>
-		<form method="post" action={ modURL(d.Thread.ID) } class="inline">
-			if d.Thread.Locked {
-				<input type="hidden" name="action" value="unlock"/>
-				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mod.unlock") }</button>
-			} else {
-				<input type="hidden" name="action" value="lock"/>
-				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mod.lock") }</button>
-			}
-		</form>
-		if len(d.Boards) > 1 {
-			<form method="post" action={ modURL(d.Thread.ID) } class="inline mod-move">
-				<input type="hidden" name="action" value="move"/>
-				<label for="mod-board">{ i18n.T(ctx, "mod.move") }</label>
-				<select id="mod-board" name="board">
-					for _, b := range d.Boards {
-						<option value={ itoa(b.ID) } selected?={ b.ID == d.Thread.BoardID }>{ b.Name }</option>
-					}
-				</select>
-				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mod.move_do") }</button>
+	<details class="mod-bar act-menu">
+		<summary class="btn btn-ghost btn-sm">
+			<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg>
+			{ i18n.T(ctx, "mod.bar") }
+		</summary>
+		<div class="mod-pop">
+			<form method="post" action={ modURL(d.Thread.ID) }>
+				if d.Thread.Pinned {
+					<input type="hidden" name="action" value="unpin"/>
+					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.unpin") }</button>
+				} else {
+					<input type="hidden" name="action" value="pin"/>
+					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.pin") }</button>
+				}
 			</form>
-		}
-	</div>
+			<form method="post" action={ modURL(d.Thread.ID) }>
+				if d.Thread.Locked {
+					<input type="hidden" name="action" value="unlock"/>
+					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.unlock") }</button>
+				} else {
+					<input type="hidden" name="action" value="lock"/>
+					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.lock") }</button>
+				}
+			</form>
+			if len(d.Boards) > 1 {
+				<form method="post" action={ modURL(d.Thread.ID) } class="mod-move">
+					<input type="hidden" name="action" value="move"/>
+					<label for="mod-board">{ i18n.T(ctx, "mod.move") }</label>
+					<select id="mod-board" name="board">
+						for _, b := range d.Boards {
+							<option value={ itoa(b.ID) } selected?={ b.ID == d.Thread.BoardID }>{ b.Name }</option>
+						}
+					</select>
+					<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "mod.move_do") }</button>
+				</form>
+			}
+		</div>
+	</details>
 }
 
 // PostItem 是一层楼。回帖成功后 HTMX 也用它渲染新楼层，追加到列表末尾。
@@ -195,8 +200,8 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				if post.EditedAt != nil && post.DeletedAt == nil {
 					<span class="post-edited" title={ fullTime(*post.EditedAt) }>{ i18n.T(ctx, "post.edited") }</span>
 				}
-				<a class={ floorClass(post.Floor) } href={ "#f" + itoa(post.Floor) }>{ floorLabel(ctx, post.Floor) }</a>
 			</header>
+			<a class={ floorClass(post.Floor) } href={ "#f" + itoa(post.Floor) }>{ floorLabel(ctx, post.Floor) }</a>
 			if post.DeletedAt != nil {
 				<p class="post-gone">{ i18n.T(ctx, deletedKey(post)) }</p>
 				if v.Mod() {
