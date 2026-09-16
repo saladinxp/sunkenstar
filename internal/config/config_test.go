@@ -165,6 +165,12 @@ func TestMail(t *testing.T) {
 		m.Hello != "forum.example.com" {
 		t.Fatalf("配置不对：%+v", m)
 	}
+	if !c.VerifyEmail {
+		t.Error("默认要求验证邮箱")
+	}
+	if c, _ := load(t, with("SUNKENSTAR_VERIFY_EMAIL", "false")); c == nil || c.VerifyEmail {
+		t.Error("SUNKENSTAR_VERIFY_EMAIL=false 应该关掉验证")
+	}
 
 	// 465 端口默认一连上就加密；显式填的加密方式优先。
 	c, _ = load(t, with("SUNKENSTAR_SMTP_PORT", "465", "SUNKENSTAR_MAIL_FROM", "沉星 <noreply@example.com>"))
@@ -191,6 +197,7 @@ func TestMail(t *testing.T) {
 		"端口超出范围":   {with("SUNKENSTAR_SMTP_PORT", "70000"), "SUNKENSTAR_SMTP_PORT"},
 		"不认识的加密方式": {with("SUNKENSTAR_SMTP_SECURITY", "ssl3"), "SUNKENSTAR_SMTP_SECURITY"},
 		"不加密连外面":   {with("SUNKENSTAR_SMTP_SECURITY", "none"), "明文"},
+		"验证邮箱填错":   {with("SUNKENSTAR_VERIFY_EMAIL", "要"), "SUNKENSTAR_VERIFY_EMAIL"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := load(t, c.env); err == nil || !strings.Contains(err.Error(), c.want) {

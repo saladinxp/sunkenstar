@@ -113,6 +113,8 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		// From.String() 会把中文名编码成 =?utf-8?…?=，后台显示用好读的写法。
 		s.mailer, s.mailFromText = smtp, smtp.From.Name+" <"+smtp.From.Address+">"
 	}
+	// 配好了邮件才要求验证邮箱：收不到信的站不能把新注册的人卡住。
+	svc.VerifyEmail = s.mailer != nil && cfg.VerifyEmail
 
 	// 跨站请求防护（Go 1.25+）：检查 Sec-Fetch-Site 和 Origin，不需要在表单里放令牌。
 	cop := http.NewCrossOriginProtection()
@@ -223,6 +225,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	}
 	p.UpdateReady = p.IsAdmin() && s.upd.Available()
 	p.Ban = s.svc.Restriction(p.User)
+	p.Unverified = s.svc.NeedsVerify(p.User)
 	if p.CanMod() {
 		n, err := s.svc.OpenReportCount(r.Context())
 		if err != nil {
@@ -339,6 +342,8 @@ func (s *Server) handleErr(w http.ResponseWriter, r *http.Request, err error) {
 		s.errorPage(w, r, http.StatusForbidden)
 	case errors.Is(err, forum.ErrMuted):
 		s.errorMsg(w, r, http.StatusForbidden, "err.muted")
+	case errors.Is(err, forum.ErrUnverified):
+		s.errorMsg(w, r, http.StatusForbidden, "err.unverified")
 	default:
 		s.serverError(w, r, err)
 	}

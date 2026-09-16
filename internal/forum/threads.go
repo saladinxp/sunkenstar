@@ -124,7 +124,7 @@ func (s *Service) ThreadPeople(ctx context.Context, threadID int) (int, error) {
 
 // CreateThread 发新帖：在一个事务里创建主题和 1 楼，并更新版块的帖子数。
 func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID int, title, body string) (*ent.Thread, error) {
-	if err := s.checkMuted(author); err != nil {
+	if err := s.CheckWrite(author); err != nil {
 		return nil, err
 	}
 	title = strings.Join(strings.Fields(title), " ")
@@ -187,7 +187,7 @@ func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID in
 // Reply 回帖。主题锁定后只有版主能回。楼层号的分配：先原子地把 reply_count 加一，再用新值算楼层号。
 // PostgreSQL 会锁住这一行直到事务结束；SQLite 用 BEGIN IMMEDIATE，整个事务串行。两边都不会出现重复楼层。
 func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int) (*ent.Post, error) {
-	if err := s.checkMuted(author); err != nil {
+	if err := s.CheckWrite(author); err != nil {
 		return nil, err
 	}
 	body = normalizeBody(body)

@@ -125,7 +125,7 @@ func (s *Service) writeLog(ctx context.Context, tx *ent.Tx, actor *ent.User, l m
 // 1 楼同时可以改主题标题。内容和标题都没变时什么也不做。
 // 版主改别人的内容会写管理日志，被改掉的原文截取一段存在日志里。
 func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, title, body string) (*ent.Post, error) {
-	if err := s.checkMuted(actor); err != nil {
+	if err := s.CheckWrite(actor); err != nil {
 		return nil, err
 	}
 	body = normalizeBody(body)

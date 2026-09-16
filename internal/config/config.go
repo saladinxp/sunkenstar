@@ -61,13 +61,14 @@ type Config struct {
 	ImgHostHeader string // 一个额外的请求头，一般是令牌，比如 "Authorization: Bearer …"；只从环境变量读
 	ImgHostResult string // 返回的 JSON 里图片地址的位置，比如 data.links.url
 
-	// 发邮件（找回密码）：SMTP。SMTPHost 留空表示不发邮件。
+	// 发邮件（找回密码、验证邮箱）：SMTP。SMTPHost 留空表示不发邮件。
 	SMTPHost     string
 	SMTPPort     int    // 默认 587
 	SMTPSecurity string // starttls、tls、none；没填时 465 端口用 tls，其他用 starttls
 	SMTPUser     string
 	SMTPPassword string // 只从环境变量读
 	MailFrom     string // 发件人，比如 noreply@example.com 或 "沉星 <noreply@example.com>"
+	VerifyEmail  bool   // 配好了邮件时，新注册的人要先验证邮箱才能发帖（默认 true）；没配邮件时不起作用
 
 	Args []string // 参数后面剩下的位置参数（比如 restore 后面的备份文件）
 
@@ -236,6 +237,7 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs.StringVar(&c.SMTPUser, "smtp-user", env("SUNKENSTAR_SMTP_USER", ""), "SMTP 用户名 (SUNKENSTAR_SMTP_USER)")
 	fs.StringVar(&c.MailFrom, "mail-from", env("SUNKENSTAR_MAIL_FROM", ""), "发件人 (SUNKENSTAR_MAIL_FROM)")
 	c.SMTPPassword = os.Getenv("SUNKENSTAR_SMTP_PASSWORD")
+	verify := fs.String("verify-email", env("SUNKENSTAR_VERIFY_EMAIL", "true"), "配好邮件时，新注册的人要先验证邮箱才能发帖 (SUNKENSTAR_VERIFY_EMAIL)")
 	file := fs.String("config", env("SUNKENSTAR_CONFIG", ""), "配置文件，留空是数据目录里的 "+FileName+" (SUNKENSTAR_CONFIG)")
 	// 上面这些是配置项；extra 加的是子命令自己的参数（比如 upgrade --check），配置文件里不能写。
 	known := map[string]bool{}
@@ -291,6 +293,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	c.SMTPHost = strings.TrimSpace(c.SMTPHost)
 	if c.SMTPPort, err = strconv.Atoi(strings.TrimSpace(*smtpPort)); err != nil {
 		return nil, fmt.Errorf("SUNKENSTAR_SMTP_PORT 要填端口号：%q", *smtpPort)
+	}
+	if c.VerifyEmail, err = strconv.ParseBool(strings.TrimSpace(*verify)); err != nil {
+		return nil, fmt.Errorf("SUNKENSTAR_VERIFY_EMAIL 要填 true 或 false：%q", *verify)
 	}
 	c.SMTPSecurity = strings.ToLower(strings.TrimSpace(c.SMTPSecurity))
 	if c.SMTPSecurity == "" {

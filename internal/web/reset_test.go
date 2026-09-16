@@ -17,13 +17,14 @@ import (
 )
 
 // mailEnv 是配好了假邮件服务器的论坛。
-func mailEnv(t *testing.T, opt mailtest.Options) (*env, *mailtest.Server) {
+// extra 是另外加的参数（比如 --verify-email=false）。
+func mailEnv(t *testing.T, opt mailtest.Options, extra ...string) (*env, *mailtest.Server) {
 	t.Helper()
 	fs := mailtest.Start(t, opt)
-	e := newEnvArgs(t,
+	e := newEnvArgs(t, append([]string{
 		"--base-url", "https://forum.example.com",
 		"--smtp-host", fs.Host, "--smtp-port", strconv.Itoa(fs.Port), "--smtp-security", "none",
-		"--mail-from", "noreply@example.com")
+		"--mail-from", "noreply@example.com"}, extra...)...)
 	return e, fs
 }
 
@@ -39,6 +40,7 @@ func TestResetFlow(t *testing.T) {
 	e.do(admin, "POST", "/register", url.Values{"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"password-1"}}, from("203.0.113.1"))
 	phone := e.client(true) // alice 已经登录的另一台设备
 	e.do(phone, "POST", "/register", url.Values{"username": {"alice"}, "email": {"alice@example.com"}, "password": {"password-2"}}, from("203.0.113.2"))
+	verifyMailTo(t, fs, "alice@example.com") // 注册以后的验证邮件，见 verify_test.go
 	guest := e.client(true)
 
 	// 登录页有"忘记密码？"，登录失败以后链接带上填过的用户名。
@@ -203,11 +205,12 @@ func TestMailAdmin(t *testing.T) {
 	e.do(admin, "POST", "/register", url.Values{"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"password-1"}}, nil)
 	alice := e.client(true)
 	e.do(alice, "POST", "/register", url.Values{"username": {"alice"}, "email": {"alice@example.com"}, "password": {"password-2"}}, nil)
+	verifyMailTo(t, fs, "alice@example.com")
 
 	_, html := e.do(admin, "GET", "/admin", nil, nil)
 	if !strings.Contains(html, fs.Addr()+" · 发件人 沉星 &lt;noreply@example.com&gt;") || !strings.Contains(html, `hx-post="/admin/mail/test"`) ||
-		!strings.Contains(html, "发到你的邮箱 cat@example.com") {
-		t.Fatal("后台应该显示邮件服务器和测试按钮")
+		!strings.Contains(html, "发到你的邮箱 cat@example.com") || !strings.Contains(html, "新注册的人要先验证邮箱才能发帖") {
+		t.Fatal("后台应该显示邮件服务器、测试按钮和要求验证邮箱")
 	}
 	hx := map[string]string{"HX-Request": "true"}
 	res, frag := e.do(admin, "POST", "/admin/mail/test", nil, hx)

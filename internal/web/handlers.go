@@ -53,6 +53,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /u/{name}/restrict", s.requireMod(s.restrictUser))
 	mux.HandleFunc("POST /u/{name}/unrestrict", s.requireMod(s.liftUser))
 	mux.HandleFunc("POST /u/{name}/reset-link", s.requireAdmin(s.resetLink))
+	mux.HandleFunc("POST /u/{name}/verify", s.requireAdmin(s.adminVerify))
 	mux.HandleFunc("GET /notifications", s.requireUser(s.notifications))
 	mux.HandleFunc("POST /notifications/read-all", s.requireUser(s.readAllNotifications))
 	mux.HandleFunc("GET /notifications/bell", s.bell)
@@ -69,6 +70,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /reset/done", s.resetDone)
 	mux.HandleFunc("GET /reset/{token}", s.resetForm)
 	mux.HandleFunc("POST /reset/{token}", s.reset)
+	mux.HandleFunc("GET /verify", s.requireUser(s.verifyPage))
+	mux.HandleFunc("POST /verify/resend", s.requireUser(s.verifyResend))
+	mux.HandleFunc("POST /verify/email", s.requireUser(s.verifyChangeEmail))
+	mux.HandleFunc("GET /verify/done", s.verifyDone)
+	mux.HandleFunc("GET /verify/{token}", s.verifyForm)
+	mux.HandleFunc("POST /verify/{token}", s.verifyConfirm)
 	mux.HandleFunc("GET /lang/{code}", s.setLang)
 	// 安装向导的地址：装好以后还有人打开（浏览器历史、日志里的链接），回首页。
 	mux.HandleFunc("GET /setup", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/", http.StatusSeeOther) })
@@ -271,6 +278,9 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, forum.ErrMuted):
 		s.replyFailed(w, r, id, body, "err.muted", http.StatusForbidden)
 		return
+	case errors.Is(err, forum.ErrUnverified):
+		s.replyFailed(w, r, id, body, "err.unverified", http.StatusForbidden)
+		return
 	case err != nil:
 		s.handleErr(w, r, err)
 		return
@@ -347,8 +357,11 @@ func (s *Server) react(w http.ResponseWriter, r *http.Request) {
 // ---- 发帖 ----
 
 func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
-	if s.svc.Restriction(currentUser(r.Context())) != nil {
-		s.errorMsg(w, r, http.StatusForbidden, "err.muted")
+	if err := s.svc.CheckWrite(currentUser(r.Context())); errors.Is(err, forum.ErrUnverified) {
+		http.Redirect(w, r, "/verify", http.StatusSeeOther)
+		return
+	} else if err != nil {
+		s.handleErr(w, r, err)
 		return
 	}
 	boards, err := s.svc.Boards(r.Context())
@@ -426,6 +439,7 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 		d.CanRoles = me.Role == user.RoleAdmin
 		d.CanBan = forum.CanRestrict(me, u)
 		d.ShowBan = true
+		d.Unverified = s.svc.NeedsVerify(u)
 		if d.Ban = s.svc.Restriction(u); d.Ban != nil && d.Ban.By != nil {
 			names, err := s.svc.UserNames(ctx, []int{*d.Ban.By})
 			if err != nil {
@@ -531,6 +545,10 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	if err := s.startSession(w, r, u); err != nil {
 		s.serverError(w, r, err)
 		return
+	}
+	// 要验证邮箱时发验证邮件。发信失败不影响注册：页头的提示里能重发。
+	if err := s.sendVerifyMail(r, u); err != nil {
+		s.log.Error("生成验证邮件失败", "user", u.Username, "err", err)
 	}
 	http.Redirect(w, r, d.Next, http.StatusSeeOther)
 }

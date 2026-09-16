@@ -46,6 +46,7 @@ type Page struct {
 	UpdateReady bool // 有新版本（只对管理员为 true，导航栏上显示一个小点）
 
 	Ban         *forum.Restriction // 当前用户被禁言时不为空：页头下面显示一条提示
+	Unverified  bool               // 当前用户还没验证邮箱：页头下面显示一条提示，不能发帖
 	OpenReports int                // 待处理的举报（按楼层算），只对版主和管理员有值
 	Unread      int                // 当前用户的未读通知数
 	UploadMax   int64              // 能上传图片时是单张图片的大小上限（字节），不能上传（没登录、上传关闭）时是 0
@@ -85,8 +86,11 @@ func (p Page) IsMod() bool { return p.User != nil && p.User.Role == user.RoleMod
 // CanMod 表示版主或管理员：导航栏上显示"版务"入口。
 func (p Page) CanMod() bool { return forum.CanModerate(p.User) }
 
-// canPost 表示导航栏上显示"发新帖"：登录了而且没被禁言。
-func (p Page) canPost() bool { return p.User != nil && p.Ban == nil }
+// canPost 表示导航栏上显示"发新帖"：登录了、没被禁言，邮箱也验证过了（或者不用验证）。
+func (p Page) canPost() bool { return p.User != nil && p.Ban == nil && !p.Unverified }
+
+// verifyBar 表示页头下面显示"请验证邮箱"：验证邮箱的几个页面自己会说，不用再提示。
+func (p Page) verifyBar() bool { return p.Unverified && !strings.HasPrefix(p.Path, "/verify") }
 
 func (p Page) desc(ctx context.Context) string {
 	if p.SiteDesc != "" {
@@ -180,7 +184,7 @@ func (d ThreadData) participants() []string {
 type Viewer struct {
 	User     *ent.User
 	Names    map[int]string // 用户 ID → 用户名，只装删除了楼层或主题的人
-	Muted    bool           // 被禁言了：不显示回复、编辑、回应、举报
+	Muted    bool           // 被禁言了，或者还没验证邮箱：不显示回复、编辑、回应、举报
 	Reported map[int]bool   // 自己举报过、还没处理的楼层
 }
 
@@ -541,6 +545,22 @@ type ForgotData struct {
 	Errors map[string]string
 }
 
+// VerifyData 是"验证邮箱"页（还没验证的人自己看）。
+type VerifyData struct {
+	Email    string // 验证邮件发到的地址
+	Sent     bool   // 刚重发过
+	Change   bool   // 提交过改邮箱的表单：展开它
+	NewEmail string
+	Errors   map[string]string // form 是重发的错误，change、email、password 是改邮箱的错误
+}
+
+// VerifyConfirmData 是验证邮件里的链接打开的页面。
+type VerifyConfirmData struct {
+	Token    string
+	Username string
+	Invalid  bool // 链接无效、过期了或者用过了
+}
+
 // ResetData 是设置新密码页。
 type ResetData struct {
 	Token    string
@@ -555,6 +575,7 @@ type MailData struct {
 	Server string // smtp.example.com:587
 	From   string // 发件人
 	To     string // 测试邮件发到哪（管理员自己的邮箱）
+	Verify bool   // 新注册的人要验证邮箱
 }
 
 // SetupData 是安装向导。
@@ -598,11 +619,13 @@ type UserData struct {
 	Ban      *forum.Restriction
 	BanBy    string // 处理人的用户名
 	Stats    forum.UserStats
+
+	Unverified bool // 这个人还没验证邮箱（只对版主和管理员有值）
 }
 
 // showMod 表示显示版务卡：管理员能改身份，或者版主、管理员能看处罚。
 func (d UserData) showMod() bool {
-	return d.CanRoles || d.showBan()
+	return d.CanRoles || d.showBan() || d.Unverified
 }
 
 // showBan 表示版务卡里有处罚这一块：能处罚这个人，或者他正在受罚。
@@ -823,8 +846,10 @@ func dismissURL(postID int) string   { return fmt.Sprintf("/admin/reports/%d/dis
 func loginURL(next string) string    { return "/login?next=" + url.QueryEscape(next) }
 func registerURL(next string) string { return "/register?next=" + url.QueryEscape(next) }
 
-func resetURL(token string) string    { return "/reset/" + url.PathEscape(token) }
-func resetLinkURL(name string) string { return userURL(name) + "/reset-link" }
+func resetURL(token string) string     { return "/reset/" + url.PathEscape(token) }
+func resetLinkURL(name string) string  { return userURL(name) + "/reset-link" }
+func verifyUserURL(name string) string { return userURL(name) + "/verify" }
+func verifyURL(token string) string    { return "/verify/" + url.PathEscape(token) }
 
 // forgotURL 是找回密码页，带上登录页已经填的用户名或邮箱。
 func forgotURL(login string) string {

@@ -81,12 +81,16 @@ func (r *statusRecorder) Write(b []byte) (int, error) {
 // Unwrap 让 http.ResponseController（以后做 SSE 时会用到）能拿到底层的 ResponseWriter。
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-// logPath 是写进日志的路径：找回密码链接里的令牌换成省略号，不进日志。
+// logPath 是写进日志的路径：找回密码、验证邮箱链接里的令牌换成省略号，不进日志。
 func logPath(r *http.Request) string {
-	if p := r.URL.Path; strings.HasPrefix(p, "/reset/") && p != "/reset/done" {
+	p := r.URL.Path
+	switch {
+	case strings.HasPrefix(p, "/reset/") && p != "/reset/done":
 		return "/reset/…"
+	case strings.HasPrefix(p, "/verify/") && p != "/verify/done" && p != "/verify/resend" && p != "/verify/email":
+		return "/verify/…"
 	}
-	return r.URL.Path
+	return p
 }
 
 // logRequests 记录每个请求。静态资源和健康检查太多，不记。

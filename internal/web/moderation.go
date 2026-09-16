@@ -30,8 +30,8 @@ func (s *Server) editTarget(w http.ResponseWriter, r *http.Request) (*ent.Post, 
 		return nil, nil, false
 	}
 	switch {
-	case forum.CanEdit(me, t, p) && s.svc.Restriction(me) != nil:
-		s.errorMsg(w, r, http.StatusForbidden, "err.muted")
+	case forum.CanEdit(me, t, p) && s.svc.CheckWrite(me) != nil:
+		s.handleErr(w, r, s.svc.CheckWrite(me))
 	case forum.CanEdit(me, t, p):
 		return p, t, true
 	case p.DeletedAt != nil || t.DeletedAt != nil:
@@ -219,7 +219,7 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 	if v.User == nil {
 		return v, nil
 	}
-	v.Muted = s.svc.Restriction(v.User) != nil
+	v.Muted = s.svc.CheckWrite(v.User) != nil
 	if !v.Mod() {
 		ids := make([]int, len(posts))
 		for i, p := range posts {

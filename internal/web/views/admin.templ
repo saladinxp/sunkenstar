@@ -127,6 +127,11 @@ templ mailPanel(d MailData) {
 				</div>
 				<p class="hint">{ i18n.T(ctx, "mail.test_to", d.To) }</p>
 				<div id="mail-result" role="status" aria-live="polite"></div>
+				if d.Verify {
+					<p class="hint">{ i18n.T(ctx, "mail.verify_on") }</p>
+				} else {
+					<p class="hint">{ i18n.T(ctx, "mail.verify_off") }</p>
+				}
 			} else {
 				<p class="mail-status mail-off"><span class="mail-dot" aria-hidden="true"></span>{ i18n.T(ctx, "admin.mail_off") }</p>
 				<p class="hint">{ i18n.T(ctx, "mail.off_hint") }</p>

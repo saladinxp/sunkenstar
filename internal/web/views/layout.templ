@@ -92,6 +92,13 @@ templ Layout(p Page) {
 				<div class="ban-bar" role="status">
 					<p class="wrap">{ banNotice(ctx, p.Ban) }</p>
 				</div>
+			} else if p.verifyBar() {
+				<div class="ban-bar verify-bar" role="status">
+					<p class="wrap">
+						{ i18n.T(ctx, "verify.bar") }
+						<a href="/verify">{ i18n.T(ctx, "verify.bar_link") }</a>
+					</p>
+				</div>
 			}
 			<main class="wrap main">
 				{ children... }

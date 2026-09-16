@@ -271,6 +271,85 @@ templ ResetDonePage(p Page) {
 	}
 }
 
+// VerifyPage 是"验证邮箱"页：信发到哪了、重发，邮箱填错了可以改。
+templ VerifyPage(p Page, d VerifyData) {
+	@Layout(p) {
+		<div class="form-page card hud">
+			<p class="chip-mono">VERIFY EMAIL</p>
+			<h1 class="form-title">{ i18n.T(ctx, "verify.heading") }</h1>
+			<p class="form-intro">{ i18n.T(ctx, "verify.intro") }</p>
+			<p class="verify-to">{ i18n.T(ctx, "verify.to") }<b>{ d.Email }</b></p>
+			if d.Sent {
+				<p class="callout" role="status">{ i18n.T(ctx, "verify.sent") }</p>
+			}
+			if msg := errText(ctx, d.Errors, "form"); msg != "" {
+				<p class="callout callout-danger">{ msg }</p>
+			}
+			<form method="post" action="/verify/resend">
+				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "verify.resend") }</button>
+			</form>
+			<p class="hint verify-tip">{ i18n.T(ctx, "verify.tip") }</p>
+			<details class="verify-change" open?={ d.Change }>
+				<summary>{ i18n.T(ctx, "verify.change") }</summary>
+				if msg := errText(ctx, d.Errors, "change"); msg != "" {
+					<p class="callout callout-danger">{ msg }</p>
+				}
+				<form method="post" action="/verify/email">
+					@field("new-email", i18n.T(ctx, "verify.new_email"), "", errText(ctx, d.Errors, "email")) {
+						<input id="new-email" name="email" type="email" value={ d.NewEmail } required autocomplete="email"/>
+					}
+					@field("cur-password", i18n.T(ctx, "verify.password"), i18n.T(ctx, "verify.password_hint"), errText(ctx, d.Errors, "password")) {
+						<input id="cur-password" name="password" type="password" required autocomplete="current-password"/>
+					}
+					<button class="btn btn-ghost btn-block" type="submit">{ i18n.T(ctx, "verify.change_submit") }</button>
+				</form>
+			</details>
+		</div>
+	}
+}
+
+// VerifyConfirmPage 是验证邮件里的链接打开的页面：点按钮确认。
+templ VerifyConfirmPage(p Page, d VerifyConfirmData) {
+	@Layout(p) {
+		<div class="form-page card hud">
+			<p class="chip-mono">VERIFY EMAIL</p>
+			<h1 class="form-title">{ i18n.T(ctx, "verify.heading") }</h1>
+			if d.Invalid {
+				<p class="callout">{ i18n.T(ctx, "verify.invalid") }</p>
+				if p.Unverified {
+					<a class="btn btn-primary btn-block" href="/verify">{ i18n.T(ctx, "verify.again") }</a>
+				} else if p.User == nil {
+					<a class="btn btn-primary btn-block" href={ loginURL("/verify") }>{ i18n.T(ctx, "verify.login_again") }</a>
+				} else {
+					<a class="btn btn-primary btn-block" href="/">{ i18n.T(ctx, "reset.home") }</a>
+				}
+			} else {
+				<p class="form-intro">{ i18n.T(ctx, "verify.for", d.Username) }</p>
+				<form method="post" action={ templ.SafeURL(verifyURL(d.Token)) }>
+					<button class="btn btn-primary btn-block" type="submit" autofocus>{ i18n.T(ctx, "verify.confirm") }</button>
+				</form>
+			}
+		</div>
+	}
+}
+
+// VerifyDonePage 是验证好邮箱以后的页面。
+templ VerifyDonePage(p Page) {
+	@Layout(p) {
+		<div class="form-page card hud">
+			<p class="chip-mono">DONE</p>
+			<h1 class="form-title">{ i18n.T(ctx, "verify.done_heading") }</h1>
+			if p.User == nil {
+				<p class="form-intro">{ i18n.T(ctx, "verify.done_out") }</p>
+				<a class="btn btn-primary btn-block" href="/login">{ i18n.T(ctx, "nav.login") }</a>
+			} else {
+				<p class="form-intro">{ i18n.T(ctx, "verify.done_in") }</p>
+				<a class="btn btn-primary btn-block" href="/">{ i18n.T(ctx, "reset.home") }</a>
+			}
+		</div>
+	}
+}
+
 // EditPostPage 是编辑帖子页。1 楼可以同时改标题。
 templ EditPostPage(p Page, d EditData) {
 	@Layout(p) {

@@ -345,6 +345,11 @@ templ ReplyBox(p Page, d ThreadData) {
 			<p class="notice">{ i18n.T(ctx, "thread.locked_notice") }</p>
 		} else if p.Ban != nil {
 			<p class="notice">{ banNotice(ctx, p.Ban) }</p>
+		} else if p.Unverified {
+			<p class="notice">
+				{ i18n.T(ctx, "verify.reply") }
+				<a href="/verify">{ i18n.T(ctx, "verify.bar_link") }</a>
+			</p>
 		} else if p.User == nil {
 			<p class="notice">
 				{ i18n.T(ctx, "reply.need_login") }

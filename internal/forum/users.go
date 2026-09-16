@@ -34,6 +34,7 @@ var dummyHash = sync.OnceValue(func() string {
 })
 
 // Register 注册新用户。第一个注册的用户自动成为管理员。
+// 要求验证邮箱时（见 Service.VerifyEmail），除了第一个用户，新注册的账号要先验证邮箱才能发帖。
 func (s *Service) Register(ctx context.Context, username, email, password string) (*ent.User, error) {
 	username = strings.TrimSpace(username)
 	email = strings.ToLower(strings.TrimSpace(email))
@@ -67,11 +68,14 @@ func (s *Service) Register(ctx context.Context, username, email, password string
 			role = user.RoleAdmin
 		}
 		now := s.Now()
-		u, err = tx.User.Create().
+		c := tx.User.Create().
 			SetUsername(username).SetUsernameKey(key).SetEmail(email).
 			SetPasswordHash(hash).SetRole(role).
-			SetCreatedAt(now).SetUpdatedAt(now).
-			Save(ctx)
+			SetCreatedAt(now).SetUpdatedAt(now)
+		if n > 0 && s.VerifyEmail {
+			c.SetEmailVerified(false)
+		}
+		u, err = c.Save(ctx)
 		if ent.IsConstraintError(err) {
 			// 两个人同时注册同一个名字时，唯一索引兜底。
 			return FormError{"username": "err.username_taken"}
@@ -91,7 +95,7 @@ func ValidateRegister(username, email, password string) FormError {
 	if !usernameRe.MatchString(username) || reservedNames[strings.ToLower(username)] {
 		fe["username"] = "err.username_invalid"
 	}
-	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || !strings.Contains(email[strings.LastIndex(email, "@")+1:], ".") {
+	if !validEmail(email) {
 		fe["email"] = "err.email_invalid"
 	}
 	checkPassword(fe, "password", password)
@@ -99,6 +103,12 @@ func ValidateRegister(username, email, password string) FormError {
 		return fe
 	}
 	return nil
+}
+
+// validEmail 检查邮箱格式。email 要先去掉首尾空白、转成小写。
+func validEmail(email string) bool {
+	a, err := mail.ParseAddress(email)
+	return err == nil && a.Address == email && strings.Contains(email[strings.LastIndex(email, "@")+1:], ".")
 }
 
 func checkPassword(fe FormError, field, password string) {

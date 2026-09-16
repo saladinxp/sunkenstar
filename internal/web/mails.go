@@ -109,6 +109,16 @@ func (s *Server) resetMail(ctx context.Context, name, to, token string) (mail.Me
 	return b.message(to)
 }
 
+// verifyMail 是验证邮箱的邮件。
+func (s *Server) verifyMail(ctx context.Context, name, to, token string) (mail.Message, error) {
+	b := s.newMail(ctx, name, "mail.verify.subj")
+	b.Paras = []string{i18n.T(ctx, "mail.verify.body", b.Site)}
+	b.Button = i18n.T(ctx, "mail.verify.btn")
+	b.Link = s.cfg.BaseURL + "/verify/" + url.PathEscape(token)
+	b.After = []string{i18n.T(ctx, "mail.verify.ttl"), i18n.T(ctx, "mail.verify.skip")}
+	return b.message(to)
+}
+
 // passwordChangedMail 是改好密码以后的提醒：万一不是本人改的，本人能马上知道。
 func (s *Server) passwordChangedMail(ctx context.Context, name, to, ip string, at time.Time) (mail.Message, error) {
 	b := s.newMail(ctx, name, "mail.pw.subj")

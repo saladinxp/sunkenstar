@@ -17,10 +17,10 @@ const UploadsPerDay = 50
 // ErrUploadQuota 表示 24 小时内传的图片到上限了。
 var ErrUploadQuota = errors.New("forum: upload quota reached")
 
-// CheckUpload 检查 u 现在能不能传图片：被禁言的不能，24 小时内传满 UploadsPerDay 张的也不能。
+// CheckUpload 检查 u 现在能不能传图片：被禁言的、还没验证邮箱的不能，24 小时内传满 UploadsPerDay 张的也不能。
 // 在处理图片之前调用，免得白白处理一遍。
 func (s *Service) CheckUpload(ctx context.Context, u *ent.User) error {
-	if err := s.checkMuted(u); err != nil {
+	if err := s.CheckWrite(u); err != nil {
 		return err
 	}
 	if CanModerate(u) {

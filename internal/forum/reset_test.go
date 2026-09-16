@@ -100,7 +100,7 @@ func TestResetPassword(t *testing.T) {
 			}
 		}
 		_, _, err = s.RequestReset(ctx, "alice")
-		wantErr(t, err, forum.ErrResetLimit)
+		wantErr(t, err, forum.ErrMailLimit)
 		for range 2 {
 			if u, tok, err := s.AdminResetToken(ctx, admin, alice.ID); err != nil || tok == "" || u.ID != alice.ID {
 				t.Fatalf("管理员生成：%q %v", tok, err)

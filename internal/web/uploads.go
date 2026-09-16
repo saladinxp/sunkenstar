@@ -59,6 +59,8 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, forum.ErrMuted):
 			s.uploadError(w, r, http.StatusForbidden, "err.muted")
+		case errors.Is(err, forum.ErrUnverified):
+			s.uploadError(w, r, http.StatusForbidden, "err.unverified")
 		case errors.Is(err, forum.ErrUploadQuota):
 			s.uploadError(w, r, http.StatusTooManyRequests, "upload.quota")
 		default:

@@ -711,6 +711,9 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .ban-bar { border-bottom: 1px solid color-mix(in srgb, var(--p-red) 28%, transparent); background: color-mix(in srgb, var(--p-red) 9%, var(--bg)); color: var(--ink); font-size: 13.5px; }
 .ban-bar p { margin: 0 auto; padding-top: 9px; padding-bottom: 9px; }
 .callout-danger { border-color: color-mix(in srgb, var(--p-red) 40%, transparent); background: color-mix(in srgb, var(--p-red) 8%, transparent); }
+/* 还没验证邮箱：和禁言提示同一个位置，用主题色，不用红色 */
+.verify-bar { border-bottom-color: var(--accent-line); background: color-mix(in srgb, var(--accent) 8%, var(--bg)); }
+.verify-bar a { margin-left: 4px; color: var(--accent); font-weight: 600; white-space: nowrap; }
 
 /* 导航上待处理举报的数字 */
 .nav-count { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--p-red); color: #fff; font: 600 11px/1 var(--sans); letter-spacing: 0; }
@@ -883,6 +886,14 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .form-alt { margin: 20px 0 0; color: var(--ink-2); font-size: 14px; text-align: center; }
 .form-alt a { color: var(--accent); font-weight: 600; }
 .form-intro { margin: -10px 0 20px; color: var(--ink-2); font-size: 14px; line-height: 1.75; }
+/* 验证邮箱页 */
+.verify-to { margin: -8px 0 20px; color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; }
+.verify-to b { color: var(--ink); font-family: var(--mono); font-weight: 600; }
+.verify-tip { margin: 12px 0 0; line-height: 1.65; }
+.verify-change { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.verify-change > summary { color: var(--ink-2); font-size: 13.5px; cursor: pointer; }
+.verify-change > summary:hover { color: var(--ink); }
+.verify-change[open] > summary { margin-bottom: 14px; }
 /* 标签和右边的小链接（登录页的"忘记密码？"） */
 .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .field-head label { margin-bottom: 0; }

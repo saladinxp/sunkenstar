@@ -30,6 +30,10 @@ func (User) Fields() []ent.Field {
 		field.Time("ban_at").Optional().Nillable(),
 		field.Int("ban_by").Optional().Nillable(),
 		field.String("ban_reason").MaxLen(600).Default(""),
+		// 邮箱验证：false 表示要先点验证邮件里的链接才能发帖（站点开了邮件以后注册的人）；
+		// true 表示验证过了；为空表示没要求过验证：注册时站点没开邮件、第一个用户，
+		// 或者是有这个功能之前注册的。这样站长后来才配好邮件，老用户也不会突然被限制。
+		field.Bool("email_verified").Optional().Nillable(),
 	}
 }
 

@@ -84,7 +84,7 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 	}
 	u, token, err := s.svc.RequestReset(ctx, d.Login)
 	switch {
-	case errors.Is(err, forum.ErrResetLimit):
+	case errors.Is(err, forum.ErrMailLimit):
 		// 对外照样说"发了"，不然就能试出账号存在。
 		s.log.Info("找回密码的邮件一小时内发得太多，这次不发", "user", u.Username)
 	case err != nil:
@@ -201,7 +201,7 @@ func (s *Server) resetLink(w http.ResponseWriter, r *http.Request) {
 
 // mailData 是管理页"邮件"区块的数据。
 func (s *Server) mailData(r *http.Request) views.MailData {
-	d := views.MailData{On: s.mailer != nil}
+	d := views.MailData{On: s.mailer != nil, Verify: s.svc.VerifyEmail}
 	if d.On {
 		d.Server, d.From = s.mailer.Name(), s.mailFrom()
 	}

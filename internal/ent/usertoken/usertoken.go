@@ -76,6 +76,7 @@ type Kind string
 // Kind values.
 const (
 	KindResetPassword Kind = "reset_password"
+	KindVerifyEmail   Kind = "verify_email"
 )
 
 func (k Kind) String() string {
@@ -85,7 +86,7 @@ func (k Kind) String() string {
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
 func KindValidator(k Kind) error {
 	switch k {
-	case KindResetPassword:
+	case KindResetPassword, KindVerifyEmail:
 		return nil
 	default:
 		return fmt.Errorf("usertoken: invalid enum value for kind field: %q", k)

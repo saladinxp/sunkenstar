@@ -8990,6 +8990,7 @@ type UserMutation struct {
 	ban_by                     *int
 	addban_by                  *int
 	ban_reason                 *string
+	email_verified             *bool
 	clearedFields              map[string]struct{}
 	sessions                   map[int]struct{}
 	removedsessions            map[int]struct{}
@@ -9668,6 +9669,55 @@ func (m *UserMutation) ResetBanReason() {
 	m.ban_reason = nil
 }
 
+// SetEmailVerified sets the "email_verified" field.
+func (m *UserMutation) SetEmailVerified(b bool) {
+	m.email_verified = &b
+}
+
+// EmailVerified returns the value of the "email_verified" field in the mutation.
+func (m *UserMutation) EmailVerified() (r bool, exists bool) {
+	v := m.email_verified
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEmailVerified returns the old "email_verified" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldEmailVerified(ctx context.Context) (v *bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEmailVerified is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEmailVerified requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEmailVerified: %w", err)
+	}
+	return oldValue.EmailVerified, nil
+}
+
+// ClearEmailVerified clears the value of the "email_verified" field.
+func (m *UserMutation) ClearEmailVerified() {
+	m.email_verified = nil
+	m.clearedFields[user.FieldEmailVerified] = struct{}{}
+}
+
+// EmailVerifiedCleared returns if the "email_verified" field was cleared in this mutation.
+func (m *UserMutation) EmailVerifiedCleared() bool {
+	_, ok := m.clearedFields[user.FieldEmailVerified]
+	return ok
+}
+
+// ResetEmailVerified resets all changes to the "email_verified" field.
+func (m *UserMutation) ResetEmailVerified() {
+	m.email_verified = nil
+	delete(m.clearedFields, user.FieldEmailVerified)
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by ids.
 func (m *UserMutation) AddSessionIDs(ids ...int) {
 	if m.sessions == nil {
@@ -10296,7 +10346,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 13)
+	fields := make([]string, 0, 14)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -10336,6 +10386,9 @@ func (m *UserMutation) Fields() []string {
 	if m.ban_reason != nil {
 		fields = append(fields, user.FieldBanReason)
 	}
+	if m.email_verified != nil {
+		fields = append(fields, user.FieldEmailVerified)
+	}
 	return fields
 }
 
@@ -10370,6 +10423,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.BanBy()
 	case user.FieldBanReason:
 		return m.BanReason()
+	case user.FieldEmailVerified:
+		return m.EmailVerified()
 	}
 	return nil, false
 }
@@ -10405,6 +10460,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldBanBy(ctx)
 	case user.FieldBanReason:
 		return m.OldBanReason(ctx)
+	case user.FieldEmailVerified:
+		return m.OldEmailVerified(ctx)
 	}
 	return nil, fmt.Errorf("unknown User field %s", name)
 }
@@ -10505,6 +10562,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetBanReason(v)
 		return nil
+	case user.FieldEmailVerified:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEmailVerified(v)
+		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)
 }
@@ -10562,6 +10626,9 @@ func (m *UserMutation) ClearedFields() []string {
 	if m.FieldCleared(user.FieldBanBy) {
 		fields = append(fields, user.FieldBanBy)
 	}
+	if m.FieldCleared(user.FieldEmailVerified) {
+		fields = append(fields, user.FieldEmailVerified)
+	}
 	return fields
 }
 
@@ -10587,6 +10654,9 @@ func (m *UserMutation) ClearField(name string) error {
 		return nil
 	case user.FieldBanBy:
 		m.ClearBanBy()
+		return nil
+	case user.FieldEmailVerified:
+		m.ClearEmailVerified()
 		return nil
 	}
 	return fmt.Errorf("unknown User nullable field %s", name)
@@ -10634,6 +10704,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldBanReason:
 		m.ResetBanReason()
+		return nil
+	case user.FieldEmailVerified:
+		m.ResetEmailVerified()
 		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)

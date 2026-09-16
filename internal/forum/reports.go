@@ -55,13 +55,6 @@ func RestrictionOf(u *ent.User, now time.Time) *Restriction {
 // Restriction 返回 u 现在生效的处罚。
 func (s *Service) Restriction(u *ent.User) *Restriction { return RestrictionOf(u, s.Now()) }
 
-func (s *Service) checkMuted(u *ent.User) error {
-	if s.Restriction(u) != nil {
-		return ErrMuted
-	}
-	return nil
-}
-
 // BanDurations 是处罚时长的选项。"forever" 是永久。
 var BanDurations = []string{"1d", "3d", "7d", "30d", "forever"}
 
@@ -246,7 +239,7 @@ var ReportReasons = []report.Reason{report.ReasonSpam, report.ReasonAbuse, repor
 // Report 举报一层楼。不能举报自己的、已删除的楼层；理由选"其他"时要写说明。
 // 同一个人对同一层楼已经有一条没处理的举报时，不再新建，直接返回那一条。
 func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, reason report.Reason, note string) (*ent.Report, error) {
-	if err := s.checkMuted(reporter); err != nil {
+	if err := s.CheckWrite(reporter); err != nil {
 		return nil, err
 	}
 	note = strings.Join(strings.Fields(note), " ")
