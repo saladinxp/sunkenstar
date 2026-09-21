@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
+	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
@@ -92,6 +93,7 @@ func checkColumn(t, c string) error {
 			reaction.Table:     reaction.ValidColumn,
 			report.Table:       report.ValidColumn,
 			session.Table:      session.ValidColumn,
+			setting.Table:      setting.ValidColumn,
 			thread.Table:       thread.ValidColumn,
 			upload.Table:       upload.ValidColumn,
 			user.Table:         user.ValidColumn,

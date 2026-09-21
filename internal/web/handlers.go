@@ -86,6 +86,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.admin))
 	mux.HandleFunc("POST /admin/boards", s.requireAdmin(s.createBoard))
 	mux.HandleFunc("POST /admin/mail/test", s.requireAdmin(s.mailTest))
+	mux.HandleFunc("POST /admin/hero", s.requireAdmin(s.heroSave))
+	mux.HandleFunc("POST /admin/hero/remove", s.requireAdmin(s.heroRemove))
 	mux.HandleFunc("GET /admin/reports", s.requireMod(s.reports))
 	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireMod(s.dismissReports))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
@@ -171,6 +173,12 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 		return
 	}
 	d.Hero = b == nil && d.Page == 1
+	if d.Hero {
+		// 插画设置读不出来时首页照常显示，只是没有插画。
+		if d.Art, err = s.svc.HeroArt(ctx); err != nil {
+			s.log.Error("读首屏插画设置失败", "err", err)
+		}
+	}
 	s.render(w, r, http.StatusOK, views.ListPage(s.page(r, title), d))
 }
 
@@ -629,14 +637,11 @@ func (s *Server) setPref(w http.ResponseWriter, r *http.Request, name, value str
 // ---- 管理 ----
 
 func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
-	s.renderAdmin(w, r, views.BoardForm{Color: "ink"}, nil, http.StatusOK)
+	s.renderAdmin(w, r, http.StatusOK, nil)
 }
 
-func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, form views.BoardForm, errs map[string]string, status int) {
-	s.renderAdminWith(w, r, form, errs, status, s.backupData(r))
-}
-
-func (s *Server) renderAdminWith(w http.ResponseWriter, r *http.Request, form views.BoardForm, errs map[string]string, status int, bak views.BackupData) {
+// renderAdmin 显示管理页。fill 改动默认的数据：没通过校验的表单、刚生成的迁移令牌等，可以为 nil。
+func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.AdminData)) {
 	ctx := r.Context()
 	stats, err := s.svc.Stats(ctx)
 	if err != nil {
@@ -648,25 +653,34 @@ func (s *Server) renderAdminWith(w http.ResponseWriter, r *http.Request, form vi
 		s.serverError(w, r, err)
 		return
 	}
-	if form.Position == 0 {
-		form.Position = (len(boards) + 1) * 10
-	}
 	logs, _, err := s.svc.ModLogs(ctx, 1, 10)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, status, views.AdminPage(s.page(r, i18n.T(ctx, "admin.heading")), views.AdminData{
+	art, err := s.svc.HeroArt(ctx)
+	if err != nil {
+		s.log.Error("读首屏插画设置失败", "err", err)
+	}
+	d := views.AdminData{
 		Stats: stats, Boards: boards, DB: s.svc.Dialect(),
-		Form: form, Errors: errs, Palette: forum.Palette,
+		Form: views.BoardForm{Color: "ink"}, Palette: forum.Palette,
 		Update: s.updateData(),
-		Backup: bak,
+		Backup: s.backupData(r),
 		Mail:   s.mailData(r),
 		Logs:   logs,
+		Hero:   views.HeroForm{Form: art, Saved: art, Upload: s.uploadEnabled(), MaxMB: s.cfg.UploadMaxMB},
 
 		Welcome:    r.Method == http.MethodGet && r.URL.Query().Get("welcome") == "1",
 		ConfigFile: s.configFile(),
-	}))
+	}
+	if fill != nil {
+		fill(&d)
+	}
+	if d.Form.Position == 0 {
+		d.Form.Position = (len(boards) + 1) * 10
+	}
+	s.render(w, r, status, views.AdminPage(s.page(r, i18n.T(ctx, "admin.heading")), d))
 }
 
 // configFile 是配置文件的绝对路径，给管理员看。
@@ -691,7 +705,7 @@ func (s *Server) createBoard(w http.ResponseWriter, r *http.Request) {
 	_, err := s.svc.CreateBoard(r.Context(), form.Slug, form.Name, form.Description, form.Color, form.Position)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
-		s.renderAdmin(w, r, form, fe, http.StatusUnprocessableEntity)
+		s.renderAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.AdminData) { d.Form, d.Errors = form, fe })
 		return
 	}
 	if err != nil {
@@ -844,7 +858,7 @@ func (s *Server) backupDone(w http.ResponseWriter, r *http.Request, d views.Back
 		http.Redirect(w, r, "/admin#backup", http.StatusSeeOther)
 		return
 	}
-	s.renderAdminWith(w, r, views.BoardForm{Color: "ink"}, nil, http.StatusOK, d)
+	s.renderAdmin(w, r, http.StatusOK, func(a *views.AdminData) { a.Backup = d })
 }
 
 // backupDownload 下载备份文件。文件可能很大，去掉整个响应的写超时。

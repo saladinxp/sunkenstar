@@ -242,6 +242,45 @@ body::after {
 .m-stats dt { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 6px; color: var(--ink-3); font-size: 11.5px; letter-spacing: .14em; }
 .m-stats dt .en { font-family: var(--orb); font-size: 9.5px; letter-spacing: .22em; }
 
+/* 首屏插画（后台设置）：图片在最底下，上面依次是扫描线、文字和四角线。
+   状态栏和数字栏本来就是半透明的深色条，压在插画上像屏幕上的 HUD。 */
+.m-illust { position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+.m-illust img { position: absolute; top: 0; right: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+.focus-center .m-illust img { object-position: 50% 50%; }
+.focus-bottom .m-illust img { object-position: 50% 100%; }
+/* 右侧渐隐：插画占右边六成，往左融进背景 */
+.art-side .m-illust img {
+  width: 62%;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 48%);
+  mask: linear-gradient(90deg, transparent, #000 48%);
+}
+/* 铺满：左边压一层深色，文字看得清 */
+.art-cover .m-illust::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--d-bg) 90%, transparent), color-mix(in srgb, var(--d-bg) 62%, transparent) 45%, color-mix(in srgb, var(--d-bg) 10%, transparent));
+}
+.has-art .m-kicker, .has-art .m-desc { text-shadow: 0 1px 10px var(--d-bg); }
+/* 署名放在右栏底部（原来放星和刻度的地方） */
+.m-credit {
+  display: flex;
+  align-items: baseline;
+  align-self: end;
+  justify-self: end;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, #000 45%, transparent);
+  color: var(--ink-2);
+  font: 500 10px/1.6 var(--orb);
+  letter-spacing: .18em;
+}
+.m-credit a, .m-credit b { overflow: hidden; color: var(--ink); font: 500 12px/1.6 var(--sans); letter-spacing: .04em; text-overflow: ellipsis; white-space: nowrap; }
+.m-credit a:hover { color: var(--accent); }
+
 /* ---------- 列表和右边挂件 ---------- */
 
 .m-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
@@ -341,6 +380,15 @@ body::after {
 @media (max-width: 720px) {
   .m-hero-body { grid-template-columns: minmax(0, 1fr); }
   .m-art { display: none; }
+  /* 窄屏上插画铺满整块、压暗，退到文字后面 */
+  .has-art .m-illust img { width: 100%; -webkit-mask: none; mask: none; }
+  .has-art .m-illust::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--d-bg) 50%, transparent), color-mix(in srgb, var(--d-bg) 80%, transparent));
+  }
+  .m-credit { justify-self: start; margin-top: -8px; }
 }
 
 @media (max-width: 600px) {

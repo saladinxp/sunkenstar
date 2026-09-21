@@ -1,12 +1,14 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"strings"
 
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/upload"
@@ -94,11 +96,41 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	img, uerr := s.saveImage(ctx, u, file)
+	if uerr != nil {
+		if uerr.status != 0 {
+			s.uploadError(w, r, uerr.status, uerr.key, uerr.args...)
+		}
+		return
+	}
+	link := img.URL
+	writeJSON(w, http.StatusOK, uploadResult{
+		URL: link, Markdown: "![](" + link + ")", Width: img.Width, Height: img.Height,
+	})
+}
+
+// savedImage 是存好的一张图片。
+type savedImage struct {
+	URL           string
+	Width, Height int
+}
+
+// uploadErr 是处理、保存图片时出的错：返回给用户的状态码和文案。status 为 0 表示用户已经取消了请求，什么都不用回。
+type uploadErr struct {
+	status int
+	key    string
+	args   []any
+}
+
+// saveImage 处理一张传上来的图片（去掉位置等信息、转正、缩小太大的），存好并写上传记录。
+// 发帖框的上传接口和后台的首屏插画都用它。调用前要检查好能不能传、限制好请求体的大小。
+func (s *Server) saveImage(ctx context.Context, u *ent.User, file io.Reader) (*savedImage, *uploadErr) {
+	max := s.uploadMax()
 	// 解码和缩小大图很占内存，同时最多处理两张。
 	select {
 	case s.imgSem <- struct{}{}:
 	case <-ctx.Done():
-		return
+		return nil, &uploadErr{}
 	}
 	im, err := upload.Process(file, max)
 	<-s.imgSem
@@ -106,21 +138,19 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 		var tooBig *http.MaxBytesError
 		switch {
 		case errors.Is(err, upload.ErrTooLarge), errors.As(err, &tooBig):
-			s.uploadError(w, r, http.StatusRequestEntityTooLarge, "upload.too_large", s.cfg.UploadMaxMB)
+			return nil, &uploadErr{http.StatusRequestEntityTooLarge, "upload.too_large", []any{s.cfg.UploadMaxMB}}
 		case errors.Is(err, upload.ErrFormat):
-			s.uploadError(w, r, http.StatusUnsupportedMediaType, "upload.not_image")
+			return nil, &uploadErr{status: http.StatusUnsupportedMediaType, key: "upload.not_image"}
 		case errors.Is(err, upload.ErrPixels):
-			s.uploadError(w, r, http.StatusRequestEntityTooLarge, "upload.pixels")
+			return nil, &uploadErr{status: http.StatusRequestEntityTooLarge, key: "upload.pixels"}
 		case errors.Is(err, upload.ErrBroken):
-			s.uploadError(w, r, http.StatusBadRequest, "upload.broken")
-		default:
-			if ctx.Err() != nil {
-				return // 用户取消了
-			}
-			s.log.Error("处理图片失败", "err", err)
-			s.uploadError(w, r, http.StatusInternalServerError, "upload.failed")
+			return nil, &uploadErr{status: http.StatusBadRequest, key: "upload.broken"}
 		}
-		return
+		if ctx.Err() != nil {
+			return nil, &uploadErr{} // 用户取消了
+		}
+		s.log.Error("处理图片失败", "err", err)
+		return nil, &uploadErr{status: http.StatusInternalServerError, key: "upload.failed"}
 	}
 
 	key := im.Key(s.svc.Now())
@@ -135,23 +165,19 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 	if link == "" {
 		if link, err = s.store.Put(ctx, key, im.Data); err != nil {
 			if ctx.Err() != nil {
-				return
+				return nil, &uploadErr{}
 			}
 			s.log.Error("保存图片失败", "storage", s.cfg.UploadStorage, "err", err)
-			s.uploadError(w, r, http.StatusBadGateway, "upload.failed")
-			return
+			return nil, &uploadErr{status: http.StatusBadGateway, key: "upload.failed"}
 		}
 	}
 	if _, err := s.svc.RecordUpload(ctx, u, forum.UploadInfo{
 		Key: key, Hash: hash, URL: link, Size: len(im.Data), Width: im.Width, Height: im.Height,
 	}); err != nil {
 		s.log.Error("记录上传失败", "err", err)
-		s.uploadError(w, r, http.StatusInternalServerError, "upload.failed")
-		return
+		return nil, &uploadErr{status: http.StatusInternalServerError, key: "upload.failed"}
 	}
-	writeJSON(w, http.StatusOK, uploadResult{
-		URL: link, Markdown: "![](" + link + ")", Width: im.Width, Height: im.Height,
-	})
+	return &savedImage{URL: link, Width: im.Width, Height: im.Height}, nil
 }
 
 // uploadFile 读出本地存的图片。本地没有、图片存在对象存储时跳转到对象存储的公开地址。

@@ -89,6 +89,31 @@ body::after {
   animation: spin 140s linear infinite;
 }
 
+/* 首屏插画（后台设置）：放在品牌卡右边，往左融进卡片的底色 */
+.n-illust { position: absolute; top: 0; right: 0; bottom: 0; width: 58%; pointer-events: none; }
+.n-illust img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; -webkit-mask: linear-gradient(90deg, transparent, #000 55%); mask: linear-gradient(90deg, transparent, #000 55%); }
+.focus-center .n-illust img { object-position: 50% 50%; }
+.focus-bottom .n-illust img { object-position: 50% 100%; }
+.art-cover .n-illust { width: 100%; }
+.art-cover .n-illust img { -webkit-mask: none; mask: none; }
+.art-cover .n-illust::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--card), color-mix(in srgb, var(--card) 72%, transparent) 45%, transparent); }
+.n-credit {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  max-width: 45%;
+  margin: 0;
+  padding: 1px 8px;
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  color: var(--ink-3);
+  font: 10.5px/1.7 var(--mono);
+}
+.n-credit a, .n-credit b { overflow: hidden; color: var(--ink-2); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.n-credit a:hover { color: var(--accent); }
+
 /* ---------- 主题阵列 ---------- */
 
 .n-dir { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 16px; }
@@ -165,6 +190,12 @@ body::after {
   .n-brand { padding: 18px; }
   .n-brand-text { max-width: none; }
   .n-brand-art { display: none; }
+  /* 手机上卡片窄，文字只占左边六成，插画收到右边一半，渐隐得更早 */
+  .has-art .n-brand-text { max-width: 60%; }
+  .has-art .n-illust { width: 50%; }
+  .has-art .n-illust img { -webkit-mask: linear-gradient(90deg, transparent, #000 65%); mask: linear-gradient(90deg, transparent, #000 65%); }
+  .art-cover .n-illust { width: 100%; }
+  .art-cover .n-illust img { -webkit-mask: none; mask: none; }
   .n-dir-title { font-size: 22px; }
   .n-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   /* 手机上卡片收紧：不要两条进度条，回复数挪到作者那一行 */

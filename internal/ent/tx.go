@@ -30,6 +30,8 @@ type Tx struct {
 	Report *ReportClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
+	// Setting is the client for interacting with the Setting builders.
+	Setting *SettingClient
 	// Thread is the client for interacting with the Thread builders.
 	Thread *ThreadClient
 	// Upload is the client for interacting with the Upload builders.
@@ -177,6 +179,7 @@ func (tx *Tx) init() {
 	tx.Reaction = NewReactionClient(tx.config)
 	tx.Report = NewReportClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
+	tx.Setting = NewSettingClient(tx.config)
 	tx.Thread = NewThreadClient(tx.config)
 	tx.Upload = NewUploadClient(tx.config)
 	tx.User = NewUserClient(tx.config)

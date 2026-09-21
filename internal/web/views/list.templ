@@ -148,8 +148,32 @@ templ museList(p Page, d ListData) {
 }
 
 // museHero 是缪斯风格首页的欢迎区，照着博客首页做：状态栏、跑马灯、大日期、站名和一排数字。
+// heroImg 是首屏插画。只是装饰，读屏软件跳过；不让浏览器把来源页告诉外链图床，有些图床会因此拒绝外链。
+templ heroImg(class string, art forum.HeroArt) {
+	<div class={ class } aria-hidden="true">
+		<img src={ art.Image } alt="" decoding="async" fetchpriority="high" referrerpolicy="no-referrer"/>
+	</div>
+}
+
+// heroCredit 是插画的署名，没填署名时什么都不显示。
+templ heroCredit(class string, art forum.HeroArt) {
+	if art.Credit != "" {
+		<p class={ class }>
+			<span>{ i18n.T(ctx, "hero.by") }</span>
+			if art.CreditURL != "" {
+				<a href={ templ.SafeURL(art.CreditURL) } target="_blank" rel="noopener noreferrer nofollow">{ art.Credit }</a>
+			} else {
+				<b>{ art.Credit }</b>
+			}
+		</p>
+	}
+}
+
 templ museHero(p Page, d ListData) {
-	<section class="m-hero">
+	<section class={ d.heroClass("m-hero") }>
+		if d.Art.On() {
+			@heroImg("m-illust", d.Art)
+		}
 		<div class="m-status">
 			<span class="m-online"><i class="pulse" aria-hidden="true"></i>SIGNAL ONLINE</span>
 			<span class="hide-sm">FORUM ENGINE</span>
@@ -182,13 +206,17 @@ templ museHero(p Page, d ListData) {
 					<a class="btn btn-ghost" href={ listURL("/", forum.SortActive, 1) }>{ i18n.T(ctx, "hero.browse") }</a>
 				</div>
 			</div>
-			<div class="m-art" aria-hidden="true">
-				<span class="m-ring m-ring-1"></span>
-				<span class="m-ring m-ring-2"></span>
-				<span class="orbit orbit-1"><i></i></span>
-				<span class="orbit orbit-2"><i></i></span>
-				@Mark(p.stage(), 104)
-			</div>
+			if d.Art.On() {
+				@heroCredit("m-credit", d.Art)
+			} else {
+				<div class="m-art" aria-hidden="true">
+					<span class="m-ring m-ring-1"></span>
+					<span class="m-ring m-ring-2"></span>
+					<span class="orbit orbit-1"><i></i></span>
+					<span class="orbit orbit-2"><i></i></span>
+					@Mark(p.stage(), 104)
+				</div>
+			}
 		</div>
 		<dl class="m-stats">
 			<div>
@@ -269,7 +297,10 @@ templ nanoList(p Page, d ListData) {
 					<p class="n-foot"><a href={ registerURL(p.Path) }>{ i18n.T(ctx, "stat.join") } ↗</a></p>
 				}
 			</div>
-			<div class="n-brand">
+			<div class={ d.heroClass("n-brand") }>
+				if d.Art.On() {
+					@heroImg("n-illust", d.Art)
+				}
 				<div class="n-brand-text">
 					<p class="chip-mono"><span class="pulse" aria-hidden="true"></span>SIGNAL · LISTENING<span class="chip-zh">{ i18n.T(ctx, "hero.signal") }</span></p>
 					<h1 class="n-brand-name">
@@ -278,10 +309,14 @@ templ nanoList(p Page, d ListData) {
 					</h1>
 					<p class="n-brand-desc">{ p.desc(ctx) }</p>
 				</div>
-				<div class="n-brand-art" aria-hidden="true">
-					<span class="orbit orbit-1"><i></i></span>
-					<span class="orbit orbit-2"><i></i></span>
-				</div>
+				if d.Art.On() {
+					@heroCredit("n-credit", d.Art)
+				} else {
+					<div class="n-brand-art" aria-hidden="true">
+						<span class="orbit orbit-1"><i></i></span>
+						<span class="orbit orbit-2"><i></i></span>
+					</div>
+				}
 			</div>
 		</section>
 	}

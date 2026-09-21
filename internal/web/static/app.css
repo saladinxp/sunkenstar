@@ -987,6 +987,38 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .mail-res.mail-err { border-color: color-mix(in srgb, var(--p-red) 35%, transparent); background: color-mix(in srgb, var(--p-red) 7%, transparent); }
 .mail-row button.htmx-request, .mail-row button[disabled] { opacity: .6; cursor: progress; }
 
+/* 首屏插画（管理页）：左边预览已经保存的插画，深色底和首页的首屏一样 */
+.hero-card { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 22px; align-items: start; padding: 18px; }
+.hero-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: radial-gradient(120% 90% at 85% 30%, color-mix(in srgb, var(--d-accent) 22%, transparent), transparent 70%), var(--d-bg);
+}
+.hero-preview p { margin: 0; padding: 16px; color: color-mix(in srgb, #fff 62%, transparent); font-size: 12.5px; line-height: 1.6; text-align: center; }
+.hero-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+.hero-preview.art-side img { left: auto; width: 78%; -webkit-mask: linear-gradient(90deg, transparent, #000 45%); mask: linear-gradient(90deg, transparent, #000 45%); }
+.hero-preview.focus-center img { object-position: 50% 50%; }
+.hero-preview.focus-bottom img { object-position: 50% 100%; }
+.hero-choices { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.hero-choices fieldset { min-width: 0; margin: 0 0 8px; padding: 0; border: 0; }
+.hero-choices legend { margin-bottom: 6px; padding: 0; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.hero-choices .seg-radio label { margin: 0; font-weight: 400; }
+.hero-layout-hint { margin: 0 0 16px; line-height: 1.6; }
+.hero-form input[type="file"] { display: block; width: 100%; color: var(--ink-2); font-size: 13px; }
+.hero-form input[type="file"]::file-selector-button { margin-right: 12px; padding: 6px 12px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--soft); color: var(--ink); font: inherit; cursor: pointer; }
+.hero-form input[type="file"]::file-selector-button:hover { border-color: var(--accent); color: var(--accent); }
+.hero-form .form-actions { flex-wrap: wrap; justify-content: flex-end; }
+.hero-form .form-actions .hint { flex: 1 1 240px; margin: 0; font-family: inherit; font-size: 12px; line-height: 1.6; }
+@media (max-width: 720px) {
+  .hero-card { grid-template-columns: minmax(0, 1fr); }
+  .hero-preview { aspect-ratio: 16 / 7; }
+}
+
 /* 安装向导 */
 .setup .form-intro { margin-bottom: 8px; }
 .setup-step { padding: 22px 0 6px; border-top: 1px solid var(--line); }

@@ -55,6 +55,7 @@ templ AdminPage(p Page, d AdminData) {
 				}
 			</div>
 			@modLogTable(d.Logs)
+			@heroPanel(d.Hero)
 			<div class="section-title" id="boards">
 				@label("admin.boards", "BOARDS")
 			</div>
@@ -109,6 +110,82 @@ templ AdminPage(p Page, d AdminData) {
 			</form>
 		</div>
 	}
+}
+
+// heroPanel 是"首屏插画"区块：左边预览已经保存的插画，右边是表单。
+// 表单用 multipart 提交：能上传时可以直接选一张图片，不能上传时只填地址。
+// "去掉插画"是同一个表单里的另一个提交按钮，提交到另一个地址（表单不能嵌套）。
+templ heroPanel(d HeroForm) {
+	<section id="hero">
+		<div class="section-title">
+			@label("admin.hero", "HERO ART")
+		</div>
+		<div class="card hero-card">
+			<div class={ "hero-preview", templ.KV("art-"+d.Saved.Layout+" focus-"+d.Saved.Focus, d.Saved.On()) }>
+				if d.Saved.On() {
+					<img src={ d.Saved.Image } alt={ i18n.T(ctx, "hero.preview") } decoding="async" referrerpolicy="no-referrer"/>
+				} else {
+					<p>{ i18n.T(ctx, "hero.none") }</p>
+				}
+			</div>
+			<form method="post" action="/admin/hero" enctype="multipart/form-data" class="hero-form">
+				if d.Upload {
+					@field("hero-file", i18n.T(ctx, "hero.file"), i18n.T(ctx, "hero.file_hint", d.MaxMB), d.FileErr) {
+						<input id="hero-file" name="file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"/>
+					}
+				}
+				@field("hero-image", i18n.T(ctx, "hero.image"), heroImageHint(ctx, d.Upload), heroImageErr(ctx, d)) {
+					<input id="hero-image" name="image" type="text" inputmode="url" value={ d.Form.Image } maxlength="1000" autocomplete="off" spellcheck="false" placeholder="https://"/>
+				}
+				<div class="hero-choices">
+					<fieldset class={ "field", templ.KV("has-err", d.Errors["layout"] != "") }>
+						<legend>{ i18n.T(ctx, "hero.layout") }</legend>
+						<div class="seg-radio">
+							for _, v := range forum.HeroLayouts {
+								<label>
+									<input type="radio" name="layout" value={ v } checked?={ v == d.Form.Layout }/>
+									<span>{ i18n.T(ctx, "hero.layout."+v) }</span>
+								</label>
+							}
+						</div>
+						if d.Errors["layout"] != "" {
+							<p class="field-err">{ errText(ctx, d.Errors, "layout") }</p>
+						}
+					</fieldset>
+					<fieldset class={ "field", templ.KV("has-err", d.Errors["focus"] != "") }>
+						<legend>{ i18n.T(ctx, "hero.focus") }</legend>
+						<div class="seg-radio">
+							for _, v := range forum.HeroFocuses {
+								<label>
+									<input type="radio" name="focus" value={ v } checked?={ v == d.Form.Focus }/>
+									<span>{ i18n.T(ctx, "hero.focus."+v) }</span>
+								</label>
+							}
+						</div>
+						if d.Errors["focus"] != "" {
+							<p class="field-err">{ errText(ctx, d.Errors, "focus") }</p>
+						}
+					</fieldset>
+				</div>
+				<p class="hint hero-layout-hint">{ i18n.T(ctx, "hero.layout_hint") }</p>
+				<div class="field-row">
+					@field("hero-credit", i18n.T(ctx, "hero.credit"), "", errText(ctx, d.Errors, "credit")) {
+						<input id="hero-credit" name="credit" type="text" value={ d.Form.Credit } maxlength="60" autocomplete="off"/>
+					}
+					@field("hero-credit-url", i18n.T(ctx, "hero.credit_url"), "", errText(ctx, d.Errors, "credit_url")) {
+						<input id="hero-credit-url" name="credit_url" type="text" inputmode="url" value={ d.Form.CreditURL } maxlength="500" autocomplete="off" spellcheck="false" placeholder="https://"/>
+					}
+				</div>
+				<div class="form-actions">
+					<p class="hint">{ i18n.T(ctx, "hero.where") }</p>
+					if d.Saved.On() {
+						<button class="btn btn-ghost" type="submit" formaction="/admin/hero/remove" formenctype="application/x-www-form-urlencoded" formnovalidate>{ i18n.T(ctx, "hero.remove") }</button>
+					}
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "hero.save") }</button>
+				</div>
+			</form>
+		</div>
+	</section>
 }
 
 // mailPanel 是"邮件"区块：发信服务器和测试按钮；没配置时说明怎么配。

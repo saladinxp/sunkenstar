@@ -119,8 +119,17 @@ type ListData struct {
 	Sort    forum.Sort
 	Page    int
 	HasMore bool
-	Stats   *forum.Stats // 社区数字（一分钟缓存）
-	Hero    bool         // 首页第一页，显示欢迎区
+	Stats   *forum.Stats  // 社区数字（一分钟缓存）
+	Hero    bool          // 首页第一页，显示欢迎区
+	Art     forum.HeroArt // 首屏插画，Image 为空时用默认的图案
+}
+
+// heroClass 是缪斯首屏的类：有插画时加上布局和焦点。
+func (d ListData) heroClass(base string) string {
+	if !d.Art.On() {
+		return base
+	}
+	return base + " has-art art-" + d.Art.Layout + " focus-" + d.Art.Focus
 }
 
 func (d ListData) base() string {
@@ -656,8 +665,21 @@ type AdminData struct {
 	Backup  BackupData
 	Mail    MailData
 
+	Hero HeroForm
+
 	Welcome    bool   // 刚装好：顶部显示接下来可以做什么
 	ConfigFile string // 配置文件的位置
+}
+
+// HeroForm 是管理页"首屏插画"区块。Form 是表单里的值（当前设置，或者刚提交、没通过校验的值），
+// Saved 是已经保存的设置，预览用。
+type HeroForm struct {
+	Form    forum.HeroArt
+	Saved   forum.HeroArt
+	Upload  bool              // 能不能上传图片
+	MaxMB   int               // 单张图片的大小上限
+	FileErr string            // 传图片出的错（已经翻译好）
+	Errors  map[string]string // 字段名 → 文案键
 }
 
 // BackupData 是管理页"备份"区块的数据。
@@ -776,6 +798,22 @@ func updBlock(ctx context.Context, d UpdateData) string {
 
 // buildDate 把编译时间（GoReleaser 写的是 RFC 3339）显示成日期。
 // storageText 是后台"系统"里图片存储那一行。
+// heroImageHint 是首屏插画"图片地址"的说明：不能上传时提示可以用图床。
+func heroImageHint(ctx context.Context, upload bool) string {
+	if upload {
+		return i18n.T(ctx, "hero.image_hint")
+	}
+	return i18n.T(ctx, "hero.image_hint_noup")
+}
+
+// heroImageErr 是"图片地址"下面的错误。没开上传时表单里没有选文件的地方，硬传文件的错误也显示在这里。
+func heroImageErr(ctx context.Context, d HeroForm) string {
+	if !d.Upload && d.FileErr != "" {
+		return d.FileErr
+	}
+	return errText(ctx, d.Errors, "image")
+}
+
 func storageText(ctx context.Context, d UpdateData) string {
 	switch {
 	case d.UploadMB == 0:

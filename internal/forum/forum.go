@@ -42,6 +42,8 @@ type Service struct {
 	// VerifyEmail 表示新注册的人要先验证邮箱才能发帖。站点配好了邮件才打开（网页层启动时设置），
 	// 关掉以后还没验证的人也不再受限制：收不到信的站不能把人卡住。
 	VerifyEmail bool
+
+	settings settingCache
 }
 
 // New 创建 Service。dialect 是 "sqlite" 或 "postgres"。
