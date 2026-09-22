@@ -19,7 +19,8 @@ import (
 //  1. Mentions 找出所有候选：@ 后面最多 20 个用户名字符；
 //  2. 调用方去数据库查这些候选的所有前缀，把存在的名字交给 RenderMentions，渲染时取最长的那个。
 //
-// 代码块和行内代码里的 @ 不算；链接文字里的 @ 只显示成文字，不再套一层链接。
+// 代码块和行内代码里的 @ 不算；链接文字里的 @ 只显示成文字，不再套一层链接；
+// 引用块里的 @ 照样显示成链接，但不算提及（不发提醒），免得引用别人的话时把原文里提到的人再提醒一遍。
 
 // ProfilePath 是个人主页的地址前缀，和网页层的路由保持一致。
 const ProfilePath = "/u/"
@@ -106,7 +107,7 @@ func (mentionParser) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast
 	return nil
 }
 
-// mentionTransformer 把链接文字里的提及换回普通文字，并记下真正生效的提及。
+// mentionTransformer 把链接文字里的提及换回普通文字，并记下真正生效的提及（引用块里的不算）。
 type mentionTransformer struct{}
 
 func (mentionTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.Context) {
@@ -127,6 +128,9 @@ func (mentionTransformer) Transform(doc *ast.Document, _ text.Reader, pc parser.
 			m.Parent().ReplaceChild(m.Parent(), m, ast.NewString([]byte("@"+m.Typed)))
 			continue
 		}
+		if inQuote(m) {
+			continue
+		}
 		if key := strings.ToLower(m.Name); !seen[key] {
 			seen[key] = true
 			st.found = append(st.found, m.Name)
@@ -138,6 +142,15 @@ func inLink(n ast.Node) bool {
 	for p := n.Parent(); p != nil; p = p.Parent() {
 		switch p.(type) {
 		case *ast.Link, *ast.AutoLink:
+			return true
+		}
+	}
+	return false
+}
+
+func inQuote(n ast.Node) bool {
+	for p := n.Parent(); p != nil; p = p.Parent() {
+		if _, ok := p.(*ast.Blockquote); ok {
 			return true
 		}
 	}

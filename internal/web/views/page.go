@@ -151,6 +151,36 @@ type ThreadData struct {
 	Viewer     Viewer
 	Boards     []*ent.Board // 版主移动主题时选版块用，其他人为空
 	People     int          // 发过言的人数（楼主也算）
+	ReplyTo    *ent.Post    // 回复框正在回复的楼层（没开 JS 时点"回复""引用"，或者回帖出错重新显示时）
+}
+
+// replyToValue 是回复框里隐藏字段 reply_to 的值。
+func (d ThreadData) replyToValue() string {
+	if d.ReplyTo == nil {
+		return ""
+	}
+	return strconv.Itoa(d.ReplyTo.Floor)
+}
+
+// replyChip 是回复框上面"回复 谁 · 几楼"的提示，和脚本里用的是同一个模板。
+func replyChip(ctx context.Context, p *ent.Post) string {
+	if p == nil {
+		return ""
+	}
+	return strings.NewReplacer("{name}", authorName(p.Edges.Author), "{floor}", floorLabel(ctx, p.Floor)).
+		Replace(i18n.T(ctx, "reply.to"))
+}
+
+// Quote 是点"引用"时放进回复框的 Markdown：作者、楼层号（链接到那一楼）和原文摘要。
+func Quote(ctx context.Context, t *ent.Thread, p *ent.Post) string {
+	return forum.QuoteText(authorName(p.Edges.Author), p.Floor, floorURL(t.ID, p.Floor), p.Body,
+		forum.QuoteLabels{Image: i18n.T(ctx, "quote.image"), Code: i18n.T(ctx, "quote.code")})
+}
+
+// replyActURL 是楼层上"回复""引用"的链接，给没开 JS 的浏览器用：打开这一楼所在的页，
+// 回复框预先填好（kind 是 reply 或 quote）。开了 JS 时脚本直接把内容放进回复框，不跳转。
+func replyActURL(threadID, floor int, kind string) string {
+	return fmt.Sprintf("/t/%d?page=%d&%s=%d#reply", threadID, forum.PageOfFloor(floor), kind, floor)
 }
 
 // op 是 1 楼，只有第一页有，其他页为 nil。帖子页把它单独放一张卡片。

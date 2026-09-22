@@ -112,6 +112,18 @@ func (s *Service) Posts(ctx context.Context, t *ent.Thread, page int) ([]*ent.Po
 		All(ctx)
 }
 
+// PostAt 返回主题里第 floor 层（带作者）。没有这一层或者已经删除时返回 ErrNotFound。
+func (s *Service) PostAt(ctx context.Context, threadID, floor int) (*ent.Post, error) {
+	p, err := s.db.Post.Query().
+		Where(post.ThreadID(threadID), post.Floor(floor), post.DeletedAtIsNil()).
+		WithAuthor().
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrNotFound
+	}
+	return p, err
+}
+
 // ThreadPeople 是主题里发过言的人数，楼主也算，已删除的楼层不算。
 func (s *Service) ThreadPeople(ctx context.Context, threadID int) (int, error) {
 	ids, err := s.db.Post.Query().

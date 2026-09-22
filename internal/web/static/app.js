@@ -18,6 +18,19 @@
     if (chip) chip.hidden = true;
   }
 
+  // 把引用放进回复框：输入框点过时放在光标处，否则放在最后，和前后的文字之间空一行。同一段引用不重复放。
+  function insertQuote(ta, text) {
+    var v = ta.value;
+    if (v.indexOf(text.replace(/\s+$/, "")) >= 0) return;
+    var at = ta.hasAttribute("data-touched") ? ta.selectionStart : v.length;
+    var before = v.slice(0, at).replace(/\s+$/, ""), after = v.slice(at).replace(/^\s+/, "");
+    var head = (before ? before + "\n\n" : "") + text;
+    ta.value = head + after;
+    ta.setSelectionRange(head.length, head.length);
+    ta.setAttribute("data-touched", "");
+    grow(ta);
+  }
+
   document.addEventListener("input", function (e) { grow(e.target); });
 
   // Ctrl/⌘ + Enter 发送。
@@ -53,7 +66,7 @@
       return;
     }
 
-    // 点「回复」：记下回的是哪一楼，显示提示，光标放进输入框。
+    // 点「回复」「引用」：记下回的是哪一楼，显示提示，光标放进输入框；「引用」还把那一楼的摘要放进去。
     var act = t.closest && t.closest("[data-reply-floor]");
     if (act) {
       var body = $("#reply-body"), to = $("#reply-to"), chip = $("#reply-chip");
@@ -67,6 +80,9 @@
             .replace("{floor}", act.getAttribute("data-reply-label") || ("#" + to.value));
           chip.hidden = false;
         }
+        // 先放引用再聚焦：聚焦会把输入框标成"点过"，引用就该放在光标处了。
+        var quote = act.getAttribute("data-quote");
+        if (quote) insertQuote(body, quote);
         body.focus({ preventScroll: true });
         $("#reply").scrollIntoView({ block: "center", behavior: "smooth" });
       }
@@ -93,6 +109,7 @@
     }
 
     if (t.id === "reply-cancel") {
+      e.preventDefault();
       clearReplyTo();
       var b = $("#reply-body");
       if (b) b.focus();
@@ -267,8 +284,10 @@
     if (!form || !form.hasAttribute || !form.hasAttribute("data-reset-on-success")) return;
     var xhr = e.detail.xhr;
     if (!e.detail.successful || (xhr && xhr.getResponseHeader("HX-Retarget"))) return;
+    // reset 会把输入框恢复成页面打开时的内容（没开 JS 时点"引用"预填的那段），所以再清空一次。
     form.reset();
     clearReplyTo();
+    form.querySelectorAll("textarea").forEach(function (ta) { ta.value = ""; });
     var err = $("#reply-error");
     if (err) err.textContent = "";
     uploadMsg(form, "");

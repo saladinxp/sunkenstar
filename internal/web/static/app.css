@@ -590,6 +590,11 @@ a.av:hover { color: #fff; }
 .post-body ul, .post-body ol { margin: 0 0 .85em; padding-left: 1.5em; }
 .post-body li + li { margin-top: .2em; }
 .post-body blockquote { margin: 0 0 .85em; padding: 6px 12px; border-left: 3px solid var(--accent-line); background: var(--soft); color: var(--ink-2); }
+.post-body blockquote > :last-child { margin-bottom: 0; }
+/* 引用回复的小标题"@作者 #楼层"（引用块第一段以 @ 开头） */
+.post-body blockquote > p:first-child:has(> .mention:first-child) { margin-bottom: 4px; color: var(--ink-3); font: 12px var(--mono); }
+.post-body blockquote > p:first-child:has(> .mention:first-child) a { padding: 0; background: none; color: inherit; font-weight: 600; text-decoration: none; }
+.post-body blockquote > p:first-child:has(> .mention:first-child) a:hover { color: var(--accent); }
 .post-body code { padding: .1em .4em; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); }
 .post-body pre { margin: 0 0 .85em; padding: 12px 14px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font-size: 13.5px; line-height: 1.6; }
 .post-body pre code { padding: 0; border: 0; background: none; }

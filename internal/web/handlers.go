@@ -195,10 +195,24 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	s.renderThread(w, r, t, atoi(r.URL.Query().Get("page"), 1), "", "", http.StatusOK)
+	q := r.URL.Query()
+	var draft replyDraft
+	if f := atoi(q.Get("quote"), 0); f > 0 {
+		draft = replyDraft{to: f, quote: true}
+	} else {
+		draft.to = atoi(q.Get("reply"), 0)
+	}
+	s.renderThread(w, r, t, atoi(q.Get("page"), 1), draft, http.StatusOK)
 }
 
-func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thread, page int, body, errMsg string, status int) {
+// replyDraft 是帖子页回复框里预先放好的东西。
+type replyDraft struct {
+	body, err string
+	to        int  // 回复哪一楼，0 表示不回复某一楼
+	quote     bool // 回复框里放进那一楼的引用（没开 JS 时点"引用"）
+}
+
+func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thread, page int, draft replyDraft, status int) {
 	ctx := r.Context()
 	pages := forum.Pages(t)
 	page = min(max(page, 1), pages)
@@ -228,8 +242,18 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 	d := views.ThreadData{
 		Thread: t, Posts: posts, Reactions: rx,
 		Page: page, Pages: pages,
-		ReplyBody: body, ReplyError: errMsg,
+		ReplyBody: draft.body, ReplyError: draft.err,
 		Viewer: v,
+	}
+	if draft.to > 0 && v.User != nil && !v.Muted {
+		// 楼层不存在或者已经删除时当作没有回复对象。
+		if d.ReplyTo, err = s.svc.PostAt(ctx, t.ID, draft.to); err != nil && !errors.Is(err, forum.ErrNotFound) {
+			s.serverError(w, r, err)
+			return
+		}
+		if d.ReplyTo != nil && draft.quote && d.ReplyBody == "" {
+			d.ReplyBody = views.Quote(ctx, t, d.ReplyTo)
+		}
 	}
 	if d.People, err = s.svc.ThreadPeople(ctx, t.ID); err != nil {
 		s.serverError(w, r, err)
@@ -270,24 +294,25 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	body := r.PostFormValue("body")
+	replyTo := atoi(r.PostFormValue("reply_to"), 0)
 	if !s.allow(s.postLimit, r) {
-		s.replyFailed(w, r, id, body, "err.rate_limited", http.StatusTooManyRequests)
+		s.replyFailed(w, r, id, body, replyTo, "err.rate_limited", http.StatusTooManyRequests)
 		return
 	}
-	p, err := s.svc.Reply(ctx, currentUser(ctx), id, body, atoi(r.PostFormValue("reply_to"), 0))
+	p, err := s.svc.Reply(ctx, currentUser(ctx), id, body, replyTo)
 	var fe forum.FormError
 	switch {
 	case errors.As(err, &fe):
-		s.replyFailed(w, r, id, body, fe["body"], http.StatusUnprocessableEntity)
+		s.replyFailed(w, r, id, body, replyTo, fe["body"], http.StatusUnprocessableEntity)
 		return
 	case errors.Is(err, forum.ErrLocked):
-		s.replyFailed(w, r, id, body, "err.locked", http.StatusForbidden)
+		s.replyFailed(w, r, id, body, replyTo, "err.locked", http.StatusForbidden)
 		return
 	case errors.Is(err, forum.ErrMuted):
-		s.replyFailed(w, r, id, body, "err.muted", http.StatusForbidden)
+		s.replyFailed(w, r, id, body, replyTo, "err.muted", http.StatusForbidden)
 		return
 	case errors.Is(err, forum.ErrUnverified):
-		s.replyFailed(w, r, id, body, "err.unverified", http.StatusForbidden)
+		s.replyFailed(w, r, id, body, replyTo, "err.unverified", http.StatusForbidden)
 		return
 	case err != nil:
 		s.handleErr(w, r, err)
@@ -308,7 +333,7 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 }
 
 // replyFailed 显示回帖错误：HTMX 请求只把错误文字放进回复框下面，普通请求重新渲染整页并保留已写的内容。
-func (s *Server) replyFailed(w http.ResponseWriter, r *http.Request, threadID int, body, key string, status int) {
+func (s *Server) replyFailed(w http.ResponseWriter, r *http.Request, threadID int, body string, replyTo int, key string, status int) {
 	msg := i18n.T(r.Context(), key)
 	if isHTMX(r) {
 		w.Header().Set("HX-Retarget", "#reply-error")
@@ -322,7 +347,7 @@ func (s *Server) replyFailed(w http.ResponseWriter, r *http.Request, threadID in
 		s.handleErr(w, r, err)
 		return
 	}
-	s.renderThread(w, r, t, forum.Pages(t), body, msg, status)
+	s.renderThread(w, r, t, forum.Pages(t), replyDraft{body: body, err: msg, to: replyTo}, status)
 }
 
 func (s *Server) react(w http.ResponseWriter, r *http.Request) {

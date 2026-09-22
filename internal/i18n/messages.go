@@ -31,6 +31,9 @@ var zh = map[string]string{
 
 	"post.reply":    "回复",
 	"post.reply_to": "回复 #%d",
+	"post.quote":    "引用",
+	"quote.image":   "[图片]",
+	"quote.code":    "[代码]",
 	"post.op":       "楼主",
 
 	"floor.1": "楼主",
@@ -648,6 +651,9 @@ var en = map[string]string{
 
 	"post.reply":    "Reply",
 	"post.reply_to": "re #%d",
+	"post.quote":    "Quote",
+	"quote.image":   "[image]",
+	"quote.code":    "[code]",
 	"post.op":       "OP",
 
 	"floor.1": "OP",

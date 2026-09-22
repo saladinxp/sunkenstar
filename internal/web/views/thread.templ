@@ -243,7 +243,8 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 								@ReportMenu(post, "", "", "")
 							}
 							if v.canReply(t) {
-								<a href="#reply" class="act act-reply" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) }>{ i18n.T(ctx, "post.reply") }</a>
+								<a href={ replyActURL(t.ID, post.Floor, "quote") } rel="nofollow" class="act act-quote" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) } data-quote={ Quote(ctx, t, post) }>{ i18n.T(ctx, "post.quote") }</a>
+								<a href={ replyActURL(t.ID, post.Floor, "reply") } rel="nofollow" class="act act-reply" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) }>{ i18n.T(ctx, "post.reply") }</a>
 							}
 						</span>
 					}
@@ -364,10 +365,10 @@ templ ReplyBox(p Page, d ThreadData) {
 					<h2 class="reply-title">{ i18n.T(ctx, "reply.heading") }</h2>
 					<form method="post" action={ replyURL(d.Thread.ID) } hx-post={ replyURL(d.Thread.ID) } hx-target="#posts" hx-swap="beforeend" data-reset-on-success class="reply-form">
 						<input type="hidden" name="page" value={ itoa(d.Page) }/>
-						<input type="hidden" name="reply_to" value="" id="reply-to"/>
-						<p class="reply-chip" id="reply-chip" data-tpl={ i18n.T(ctx, "reply.to") } hidden>
-							<span id="reply-chip-text"></span>
-							<button type="button" class="linkish" id="reply-cancel">{ i18n.T(ctx, "reply.cancel") }</button>
+						<input type="hidden" name="reply_to" value={ d.replyToValue() } id="reply-to"/>
+						<p class="reply-chip" id="reply-chip" data-tpl={ i18n.T(ctx, "reply.to") } hidden?={ d.ReplyTo == nil }>
+							<span id="reply-chip-text">{ replyChip(ctx, d.ReplyTo) }</span>
+							<a href={ threadPageURL(d.Thread.ID, d.Page) + "#reply" } class="linkish" id="reply-cancel" role="button">{ i18n.T(ctx, "reply.cancel") }</a>
 						</p>
 						<textarea id="reply-body" name="body" rows="4" maxlength="20000" required placeholder={ i18n.T(ctx, "reply.placeholder") } aria-label={ i18n.T(ctx, "reply.heading") }>{ d.ReplyBody }</textarea>
 						<p class="form-error" id="reply-error" role="alert">{ d.ReplyError }</p>

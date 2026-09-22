@@ -103,6 +103,15 @@ func TestMentions(t *testing.T) {
 	if !strings.Contains(out, `href="/u/Mochi">@mochi</a>`) || len(found) != 1 {
 		t.Errorf("case-insensitive mention: %q %q", out, found)
 	}
+	// 引用块里的 @ 显示成链接，但不算提及；引用块外面再提到同一个人照样算。
+	out, found, _ = RenderMentions("> @阿猫 #3\n> @Mochi 说的\n\n回复正文", names)
+	if strings.Count(out, `class="mention"`) != 2 || len(found) != 0 {
+		t.Errorf("mentions in quotes should render but not count: %q %q", out, found)
+	}
+	_, found, _ = RenderMentions("> @阿猫 #3\n\n@阿猫 你好", names)
+	if strings.Join(found, ",") != "阿猫" {
+		t.Errorf("mention outside the quote should count: %q", found)
+	}
 	// 没有名字时和 Render 一样。
 	plain, _ := Render("@阿猫")
 	if strings.Contains(plain, "<a") {

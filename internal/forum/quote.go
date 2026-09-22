@@ -1,0 +1,121 @@
+package forum
+
+import (
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+)
+
+// 引用回复：点某一楼的"引用"，回复框里放进一段 Markdown 引用块，第一行是"@作者 #楼层"（楼层号链接到那一楼），
+// 下面是原文的摘要。摘要只取开头几行、去掉格式，免得回复里堆着长长的原文。
+// 引用块里的 @ 只显示成链接，不发提醒（见 markdown 包），被引用的人由 reply_to 通知。
+
+const (
+	quoteMaxLines = 3
+	quoteMaxRunes = 120
+)
+
+// QuoteLabels 是摘要里替换掉的内容显示成什么（跟着界面语言）。
+type QuoteLabels struct {
+	Image string // 图片，比如"[图片]"
+	Code  string // 代码块，比如"[代码]"
+}
+
+var (
+	quoteImageRe   = regexp.MustCompile(`!\[[^\]\n]*\]\([^)\n]*\)`)
+	quoteLinkRe    = regexp.MustCompile(`\[([^\]\n]*)\]\([^)\n]*\)`)
+	quoteHeadingRe = regexp.MustCompile(`^#{1,6}\s+`)
+	quoteRuleRe    = regexp.MustCompile(`^(?:[-*_=]\s*){3,}$|^=+$`)
+	quoteTableRe   = regexp.MustCompile(`^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$`)
+)
+
+// QuoteText 生成引用某一楼的 Markdown，结尾空一行，接着就能写回复。
+// link 是楼层的地址，为空时楼层号不加链接。
+func QuoteText(name string, floor int, link, body string, l QuoteLabels) string {
+	head := "#" + strconv.Itoa(floor)
+	if link != "" {
+		head = "[" + head + "](" + link + ")"
+	}
+	var b strings.Builder
+	b.WriteString("> @" + name + " " + head + "\n")
+	// 作者和楼层单独一段，页面上显示成引用块的小标题。
+	lines := quoteExcerpt(body, l)
+	if len(lines) > 0 {
+		b.WriteString(">\n")
+	}
+	for _, line := range lines {
+		b.WriteString("> " + line + "\n")
+	}
+	b.WriteString("\n")
+	return b.String()
+}
+
+// quoteExcerpt 返回摘要的几行：跳过空行、别人的引用、分隔线和表格分隔行，代码块换成一个标记，
+// 图片换成标记，链接只留文字。最多 3 行、120 个字，截断时末尾加"…"。
+func quoteExcerpt(body string, l QuoteLabels) []string {
+	var lines []string
+	fence := ""
+	more := false
+	for _, raw := range strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n") {
+		line := strings.TrimSpace(raw)
+		if fence != "" {
+			if strings.HasPrefix(line, fence) {
+				fence = ""
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
+			fence = line[:3]
+			line = l.Code
+		} else {
+			if line == "" || strings.HasPrefix(line, ">") || quoteRuleRe.MatchString(line) || quoteTableRe.MatchString(line) {
+				continue
+			}
+			line = quoteHeadingRe.ReplaceAllString(line, "")
+			line = quoteImageRe.ReplaceAllString(line, l.Image)
+			line = strings.TrimSpace(quoteLinkRe.ReplaceAllString(line, "$1"))
+		}
+		if line == "" {
+			continue
+		}
+		if len(lines) == quoteMaxLines {
+			more = true
+			break
+		}
+		lines = append(lines, line)
+	}
+
+	left := quoteMaxRunes
+	for i, line := range lines {
+		n := utf8.RuneCountInString(line)
+		if n <= left {
+			left -= n
+			continue
+		}
+		lines[i] = cutRunes(line, left)
+		lines = lines[:i+1]
+		more = true
+		break
+	}
+	if more && len(lines) > 0 {
+		lines[len(lines)-1] += "…"
+	}
+	return lines
+}
+
+// cutRunes 截取前 n 个字。截断处落在网址中间时连网址一起去掉，免得留下一个打不开的半截链接。
+func cutRunes(s string, n int) string {
+	i := 0
+	for pos := range s {
+		if i == n {
+			s = s[:pos]
+			break
+		}
+		i++
+	}
+	if sp := strings.LastIndexAny(s, " \t"); strings.Contains(s[sp+1:], "://") || strings.HasPrefix(s[sp+1:], "www.") {
+		s = s[:sp+1]
+	}
+	return strings.TrimRight(s, " \t")
+}
