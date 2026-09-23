@@ -118,3 +118,26 @@ func TestMentions(t *testing.T) {
 		t.Errorf("Render should not link mentions: %q", plain)
 	}
 }
+
+func TestRenderInline(t *testing.T) {
+	names := map[string]string{"阿猫": "阿猫"}
+	cases := map[string]string{
+		"**粗** _斜_ ~~删~~ `码`":                  "<strong>粗</strong> <em>斜</em> <del>删</del> <code>码</code>",
+		"# 不是标题\n- 也不是列表":                      "# 不是标题 - 也不是列表",
+		"> 不是引用":                               "&gt; 不是引用",
+		"看 https://example.com/a 这里":           `看 <a href="https://example.com/a" rel="nofollow ugc noopener">https://example.com/a</a> 这里`,
+		"![猫猫](https://img.example.com/a.png)": `<a href="https://img.example.com/a.png" rel="nofollow ugc noopener">猫猫</a>`,
+		"![](https://img.example.com/b.png)":   `<a href="https://img.example.com/b.png" rel="nofollow ugc noopener">https://img.example.com/b.png</a>`,
+		"<b>x</b> [点](javascript:alert(1))":    `<!-- raw HTML omitted -->x<!-- raw HTML omitted --> <a href="" rel="nofollow ugc noopener">点</a>`,
+	}
+	for src, want := range cases {
+		got, _, err := RenderInline(src, names)
+		if err != nil || got != want {
+			t.Errorf("RenderInline(%q)\n got %q\nwant %q", src, got, want)
+		}
+	}
+	got, found, _ := RenderInline("谢谢@阿猫你看", names)
+	if got != `谢谢<a class="mention" href="/u/%E9%98%BF%E7%8C%AB">@阿猫</a>你看` || len(found) != 1 {
+		t.Errorf("inline mention: %q %q", got, found)
+	}
+}

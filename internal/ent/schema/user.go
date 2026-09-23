@@ -43,6 +43,8 @@ func (User) Edges() []ent.Edge {
 		edge.To("threads", Thread.Type),
 		edge.To("last_posted_threads", Thread.Type),
 		edge.To("posts", Post.Type),
+		edge.To("comments", Comment.Type),
+		edge.To("comment_replies", Comment.Type),
 		edge.To("reactions", Reaction.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("mod_logs", ModLog.Type),
 		edge.To("reports", Report.Type),

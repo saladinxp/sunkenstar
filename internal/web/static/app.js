@@ -36,6 +36,11 @@
   // Ctrl/⌘ + Enter 发送。
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
+      // 评论框里还没写东西时，Esc 收起评论框。
+      if (e.target.classList && e.target.classList.contains("cm-input") && !e.target.value && e.target.form) {
+        e.target.form.hidden = true;
+        return;
+      }
       document.querySelectorAll("details.rx-add[open], details.menu[open], details.act-menu[open]").forEach(function (d) { d.open = false; });
       return;
     }
@@ -63,6 +68,23 @@
       e.preventDefault();
       if (pick.hasAttribute("data-set-theme")) setPref("theme", pick.getAttribute("data-set-theme"), "data-theme", "[data-set-theme]");
       else setPref("mode", pick.getAttribute("data-set-mode"), "data-mode", "[data-set-mode]");
+      return;
+    }
+
+    // 楼中楼：点楼层上的「评论」打开评论框；点某条评论后面的「回复」打开评论框，记下回复的是哪条。
+    var cm = t.closest && t.closest("[data-cm-open]");
+    if (cm) {
+      var cf = document.getElementById("cf" + cm.getAttribute("data-cm-open"));
+      if (cf) {
+        e.preventDefault();
+        var cto = cm.getAttribute("data-cm-to") || "", input = cf.querySelector(".cm-input");
+        cf.querySelector(".cm-reply-to").value = cto;
+        input.placeholder = cto
+          ? (cf.getAttribute("data-tpl") || "{name}").replace("{name}", cm.getAttribute("data-cm-name") || "")
+          : cf.getAttribute("data-placeholder") || "";
+        cf.hidden = false;
+        input.focus();
+      }
       return;
     }
 
@@ -303,6 +325,14 @@
     if (!last) return;
     last.classList.add("post-new");
     last.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+
+  // 楼中楼整块换掉以后（展开、翻页、发表），刚发的评论滚到看得见的地方。
+  document.addEventListener("htmx:load", function (e) {
+    var el = e.detail.elt;
+    if (!el.classList || !el.classList.contains("cm")) return;
+    var fresh = el.querySelector(".cm-new");
+    if (fresh) fresh.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
 
   // 时间的悬停提示换成访客自己时区的时间（服务器存的是 UTC）。

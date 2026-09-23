@@ -51,6 +51,10 @@ const (
 	EdgeLastPostedThreads = "last_posted_threads"
 	// EdgePosts holds the string denoting the posts edge name in mutations.
 	EdgePosts = "posts"
+	// EdgeComments holds the string denoting the comments edge name in mutations.
+	EdgeComments = "comments"
+	// EdgeCommentReplies holds the string denoting the comment_replies edge name in mutations.
+	EdgeCommentReplies = "comment_replies"
 	// EdgeReactions holds the string denoting the reactions edge name in mutations.
 	EdgeReactions = "reactions"
 	// EdgeModLogs holds the string denoting the mod_logs edge name in mutations.
@@ -95,6 +99,20 @@ const (
 	PostsInverseTable = "posts"
 	// PostsColumn is the table column denoting the posts relation/edge.
 	PostsColumn = "author_id"
+	// CommentsTable is the table that holds the comments relation/edge.
+	CommentsTable = "comments"
+	// CommentsInverseTable is the table name for the Comment entity.
+	// It exists in this package in order to avoid circular dependency with the "comment" package.
+	CommentsInverseTable = "comments"
+	// CommentsColumn is the table column denoting the comments relation/edge.
+	CommentsColumn = "author_id"
+	// CommentRepliesTable is the table that holds the comment_replies relation/edge.
+	CommentRepliesTable = "comments"
+	// CommentRepliesInverseTable is the table name for the Comment entity.
+	// It exists in this package in order to avoid circular dependency with the "comment" package.
+	CommentRepliesInverseTable = "comments"
+	// CommentRepliesColumn is the table column denoting the comment_replies relation/edge.
+	CommentRepliesColumn = "reply_to_user_id"
 	// ReactionsTable is the table that holds the reactions relation/edge.
 	ReactionsTable = "reactions"
 	// ReactionsInverseTable is the table name for the Reaction entity.
@@ -382,6 +400,34 @@ func ByPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByCommentsCount orders the results by comments count.
+func ByCommentsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCommentsStep(), opts...)
+	}
+}
+
+// ByComments orders the results by comments terms.
+func ByComments(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCommentsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByCommentRepliesCount orders the results by comment_replies count.
+func ByCommentRepliesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCommentRepliesStep(), opts...)
+	}
+}
+
+// ByCommentReplies orders the results by comment_replies terms.
+func ByCommentReplies(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCommentRepliesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByReactionsCount orders the results by reactions count.
 func ByReactionsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -505,6 +551,20 @@ func newPostsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(PostsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, PostsTable, PostsColumn),
+	)
+}
+func newCommentsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CommentsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CommentsTable, CommentsColumn),
+	)
+}
+func newCommentRepliesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CommentRepliesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CommentRepliesTable, CommentRepliesColumn),
 	)
 }
 func newReactionsStep() *sqlgraph.Step {

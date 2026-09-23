@@ -158,7 +158,7 @@ func (s *Service) Restrict(ctx context.Context, actor *ent.User, userID int, in 
 	return u, purged, err
 }
 
-// purge 删掉 u 在 PurgeWindow 内发的帖子：1 楼连同整个主题一起删，其他楼层单独删。
+// purge 删掉 u 在 PurgeWindow 内发的帖子和楼中楼：1 楼连同整个主题一起删，其他楼层单独删。
 func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now time.Time) (int, error) {
 	posts, err := tx.Post.Query().
 		Where(post.AuthorID(u.ID), post.CreatedAtGTE(now.Add(-PurgeWindow)), post.DeletedAtIsNil()).
@@ -168,7 +168,10 @@ func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now
 	if err != nil {
 		return 0, err
 	}
-	n := 0
+	n, err := purgeComments(ctx, tx, actor, u, now.Add(-PurgeWindow), now)
+	if err != nil {
+		return 0, err
+	}
 	for _, p := range posts {
 		t := p.Edges.Thread
 		if t.DeletedAt != nil {

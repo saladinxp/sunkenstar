@@ -57,7 +57,7 @@ templ NotificationsPage(p Page, d NotificationsData) {
 
 templ notifItem(n *ent.Notification) {
 	<li class={ "notif", templ.KV("notif-new", n.ReadAt == nil) }>
-		<a class="notif-link" href={ templ.SafeURL(floorURL(n.Edges.Post.ThreadID, n.Edges.Post.Floor)) }>
+		<a class="notif-link" href={ templ.SafeURL(notifURL(n)) }>
 			<span class={ avatarClass(n.Edges.Actor.Username) } aria-hidden="true">{ initial(n.Edges.Actor.Username) }</span>
 			<span class="notif-main">
 				<span class="notif-line">
@@ -65,7 +65,7 @@ templ notifItem(n *ent.Notification) {
 					<span class={ "notif-kind", "notif-" + string(n.Kind) }>{ i18n.T(ctx, "notif." + string(n.Kind)) }</span>
 				</span>
 				<span class="notif-title">{ n.Edges.Post.Edges.Thread.Title }</span>
-				<span class="notif-excerpt">{ notifExcerpt(n.Edges.Post) }</span>
+				<span class="notif-excerpt">{ notifExcerpt(n) }</span>
 				<span class="notif-meta">
 					<time datetime={ isoTime(n.CreatedAt) } title={ fullTime(n.CreatedAt) }>{ i18n.RelTime(ctx, n.CreatedAt) }</time>
 					<span>· { floorLabel(ctx, n.Edges.Post.Floor) }</span>

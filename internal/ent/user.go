@@ -61,6 +61,10 @@ type UserEdges struct {
 	LastPostedThreads []*Thread `json:"last_posted_threads,omitempty"`
 	// Posts holds the value of the posts edge.
 	Posts []*Post `json:"posts,omitempty"`
+	// Comments holds the value of the comments edge.
+	Comments []*Comment `json:"comments,omitempty"`
+	// CommentReplies holds the value of the comment_replies edge.
+	CommentReplies []*Comment `json:"comment_replies,omitempty"`
 	// Reactions holds the value of the reactions edge.
 	Reactions []*Reaction `json:"reactions,omitempty"`
 	// ModLogs holds the value of the mod_logs edge.
@@ -77,7 +81,7 @@ type UserEdges struct {
 	Tokens []*UserToken `json:"tokens,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [11]bool
+	loadedTypes [13]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -116,10 +120,28 @@ func (e UserEdges) PostsOrErr() ([]*Post, error) {
 	return nil, &NotLoadedError{edge: "posts"}
 }
 
+// CommentsOrErr returns the Comments value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) CommentsOrErr() ([]*Comment, error) {
+	if e.loadedTypes[4] {
+		return e.Comments, nil
+	}
+	return nil, &NotLoadedError{edge: "comments"}
+}
+
+// CommentRepliesOrErr returns the CommentReplies value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) CommentRepliesOrErr() ([]*Comment, error) {
+	if e.loadedTypes[5] {
+		return e.CommentReplies, nil
+	}
+	return nil, &NotLoadedError{edge: "comment_replies"}
+}
+
 // ReactionsOrErr returns the Reactions value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ReactionsOrErr() ([]*Reaction, error) {
-	if e.loadedTypes[4] {
+	if e.loadedTypes[6] {
 		return e.Reactions, nil
 	}
 	return nil, &NotLoadedError{edge: "reactions"}
@@ -128,7 +150,7 @@ func (e UserEdges) ReactionsOrErr() ([]*Reaction, error) {
 // ModLogsOrErr returns the ModLogs value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ModLogsOrErr() ([]*ModLog, error) {
-	if e.loadedTypes[5] {
+	if e.loadedTypes[7] {
 		return e.ModLogs, nil
 	}
 	return nil, &NotLoadedError{edge: "mod_logs"}
@@ -137,7 +159,7 @@ func (e UserEdges) ModLogsOrErr() ([]*ModLog, error) {
 // ReportsOrErr returns the Reports value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ReportsOrErr() ([]*Report, error) {
-	if e.loadedTypes[6] {
+	if e.loadedTypes[8] {
 		return e.Reports, nil
 	}
 	return nil, &NotLoadedError{edge: "reports"}
@@ -146,7 +168,7 @@ func (e UserEdges) ReportsOrErr() ([]*Report, error) {
 // NotificationsOrErr returns the Notifications value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) NotificationsOrErr() ([]*Notification, error) {
-	if e.loadedTypes[7] {
+	if e.loadedTypes[9] {
 		return e.Notifications, nil
 	}
 	return nil, &NotLoadedError{edge: "notifications"}
@@ -155,7 +177,7 @@ func (e UserEdges) NotificationsOrErr() ([]*Notification, error) {
 // NotificationsSentOrErr returns the NotificationsSent value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) NotificationsSentOrErr() ([]*Notification, error) {
-	if e.loadedTypes[8] {
+	if e.loadedTypes[10] {
 		return e.NotificationsSent, nil
 	}
 	return nil, &NotLoadedError{edge: "notifications_sent"}
@@ -164,7 +186,7 @@ func (e UserEdges) NotificationsSentOrErr() ([]*Notification, error) {
 // UploadsOrErr returns the Uploads value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) UploadsOrErr() ([]*Upload, error) {
-	if e.loadedTypes[9] {
+	if e.loadedTypes[11] {
 		return e.Uploads, nil
 	}
 	return nil, &NotLoadedError{edge: "uploads"}
@@ -173,7 +195,7 @@ func (e UserEdges) UploadsOrErr() ([]*Upload, error) {
 // TokensOrErr returns the Tokens value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) TokensOrErr() ([]*UserToken, error) {
-	if e.loadedTypes[10] {
+	if e.loadedTypes[12] {
 		return e.Tokens, nil
 	}
 	return nil, &NotLoadedError{edge: "tokens"}
@@ -333,6 +355,16 @@ func (_m *User) QueryLastPostedThreads() *ThreadQuery {
 // QueryPosts queries the "posts" edge of the User entity.
 func (_m *User) QueryPosts() *PostQuery {
 	return NewUserClient(_m.config).QueryPosts(_m)
+}
+
+// QueryComments queries the "comments" edge of the User entity.
+func (_m *User) QueryComments() *CommentQuery {
+	return NewUserClient(_m.config).QueryComments(_m)
+}
+
+// QueryCommentReplies queries the "comment_replies" edge of the User entity.
+func (_m *User) QueryCommentReplies() *CommentQuery {
+	return NewUserClient(_m.config).QueryCommentReplies(_m)
 }
 
 // QueryReactions queries the "reactions" edge of the User entity.

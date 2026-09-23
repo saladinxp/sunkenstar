@@ -1,0 +1,205 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"html"
+	"net/http"
+	"strconv"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/web/views"
+)
+
+// ---- 楼中楼 ----
+
+// commentBlocks 是帖子页上每层楼的楼中楼：默认是最早的几条，o 里指定的那一层展开到某一页、评论框打开。
+func (s *Server) commentBlocks(ctx context.Context, posts []*ent.Post, o threadOpts) (map[int]views.CommentBlock, error) {
+	var ids []int
+	for _, p := range posts {
+		if p.DeletedAt == nil {
+			ids = append(ids, p.ID)
+		}
+	}
+	pre, counts, err := s.svc.CommentPreviews(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	m := make(map[int]views.CommentBlock, len(ids))
+	for _, id := range ids {
+		m[id] = views.CommentBlock{Comments: pre[id], Total: counts[id]}
+	}
+	if b, ok := m[o.open]; ok && b.Total > forum.CommentsPreview {
+		if m[o.open], err = s.commentBlock(ctx, o.open, o.cpage); err != nil {
+			return nil, err
+		}
+	}
+	if b, ok := m[o.cmForm]; ok {
+		b.FormOpen, b.Body, b.Err = true, o.cmBody, o.cmErr
+		if o.cmReplyTo > 0 {
+			c, err := s.svc.Comment(ctx, o.cmReplyTo)
+			if err != nil && !errors.Is(err, forum.ErrNotFound) {
+				return nil, err
+			}
+			if c != nil && c.PostID == o.cmForm {
+				b.ReplyTo = c
+			}
+		}
+		m[o.cmForm] = b
+	}
+	return m, nil
+}
+
+// commentBlock 是一层楼的楼中楼：page 为 0 时是最早的几条，否则是展开以后的第 page 页。
+func (s *Server) commentBlock(ctx context.Context, postID, page int) (views.CommentBlock, error) {
+	if page <= 0 {
+		pre, counts, err := s.svc.CommentPreviews(ctx, []int{postID})
+		return views.CommentBlock{Comments: pre[postID], Total: counts[postID]}, err
+	}
+	cs, total, page, err := s.svc.Comments(ctx, postID, page)
+	return views.CommentBlock{Comments: cs, Total: total, Page: page}, err
+}
+
+// commentViewer 是 HTMX 片段用的 Viewer：只需要知道是谁、能不能发言。
+func (s *Server) commentViewer(ctx context.Context) views.Viewer {
+	v := views.Viewer{User: currentUser(ctx)}
+	v.Muted = v.User != nil && s.svc.CheckWrite(v.User) != nil
+	return v
+}
+
+// livePost 返回没删除的楼层和它的主题。
+func (s *Server) livePost(w http.ResponseWriter, r *http.Request) (*ent.Post, *ent.Thread, bool) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return nil, nil, false
+	}
+	p, t, err := s.svc.PostWithThread(r.Context(), id)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return nil, nil, false
+	}
+	if p.DeletedAt != nil || t.DeletedAt != nil {
+		s.notFound(w, r)
+		return nil, nil, false
+	}
+	return p, t, true
+}
+
+// comments 返回一层楼的楼中楼（HTMX 片段）。普通请求跳到帖子页上展开的那一层。
+func (s *Server) comments(w http.ResponseWriter, r *http.Request) {
+	p, t, ok := s.livePost(w, r)
+	if !ok {
+		return
+	}
+	page := atoi(r.URL.Query().Get("page"), 0)
+	if !isHTMX(r) {
+		http.Redirect(w, r, views.CommentsURL(t.ID, p, page), http.StatusSeeOther)
+		return
+	}
+	b, err := s.commentBlock(r.Context(), p.ID, page)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(r.Context())))
+}
+
+func (s *Server) addComment(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	p, t, ok := s.livePost(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	body := r.PostFormValue("body")
+	replyTo := atoi(r.PostFormValue("reply_to"), 0)
+	if !s.allow(s.postLimit, r) {
+		s.commentFailed(w, r, t, p, body, replyTo, "err.rate_limited", http.StatusTooManyRequests)
+		return
+	}
+	c, err := s.svc.AddComment(ctx, currentUser(ctx), p.ID, body, replyTo)
+	var fe forum.FormError
+	switch {
+	case errors.As(err, &fe):
+		s.commentFailed(w, r, t, p, body, replyTo, fe["body"], http.StatusUnprocessableEntity)
+		return
+	case errors.Is(err, forum.ErrLocked):
+		s.commentFailed(w, r, t, p, body, replyTo, "err.locked", http.StatusForbidden)
+		return
+	case errors.Is(err, forum.ErrMuted):
+		s.commentFailed(w, r, t, p, body, replyTo, "err.muted", http.StatusForbidden)
+		return
+	case errors.Is(err, forum.ErrUnverified):
+		s.commentFailed(w, r, t, p, body, replyTo, "err.unverified", http.StatusForbidden)
+		return
+	case err != nil:
+		s.handleErr(w, r, err)
+		return
+	}
+	if !isHTMX(r) {
+		redirect(w, r, views.CommentURL(t.ID, p.Floor, c.ID))
+		return
+	}
+	// 新评论不在最早的几条里时，展开到它所在的那一页。
+	b, err := s.commentBlock(ctx, p.ID, 0)
+	if err == nil && b.Total > forum.CommentsPreview {
+		var page int
+		if page, err = s.svc.CommentPage(ctx, c); err == nil {
+			b, err = s.commentBlock(ctx, p.ID, page)
+		}
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	b.NewID = c.ID
+	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(ctx)))
+}
+
+// commentFailed 显示评论错误：HTMX 请求只把错误文字放进评论框下面，普通请求重新渲染整页，评论框打开、内容保留。
+func (s *Server) commentFailed(w http.ResponseWriter, r *http.Request, t *ent.Thread, p *ent.Post, body string, replyTo int, key string, status int) {
+	msg := i18n.T(r.Context(), key)
+	if isHTMX(r) {
+		w.Header().Set("HX-Retarget", "#cerr"+strconv.Itoa(p.ID))
+		w.Header().Set("HX-Reswap", "innerHTML")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(html.EscapeString(msg)))
+		return
+	}
+	s.renderThread(w, r, t, forum.PageOfFloor(p.Floor), threadOpts{cmForm: p.ID, cmBody: body, cmErr: msg, cmReplyTo: replyTo}, status)
+}
+
+func (s *Server) deleteComment(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	c, err := s.svc.DeleteComment(ctx, currentUser(ctx), id)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	p := c.Edges.Post
+	t := p.Edges.Thread
+	page := atoi(r.PostFormValue("page"), 0)
+	if !isHTMX(r) {
+		redirect(w, r, views.CommentsURL(t.ID, p, page))
+		return
+	}
+	b, err := s.commentBlock(ctx, p.ID, page)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(ctx)))
+}

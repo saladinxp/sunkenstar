@@ -5,6 +5,7 @@ package ent
 import (
 	"fmt"
 	"strings"
+	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/user"
@@ -25,6 +26,8 @@ type Notification struct {
 	ActorID int `json:"actor_id,omitempty"`
 	// PostID holds the value of the "post_id" field.
 	PostID int `json:"post_id,omitempty"`
+	// CommentID holds the value of the "comment_id" field.
+	CommentID *int `json:"comment_id,omitempty"`
 	// Kind holds the value of the "kind" field.
 	Kind notification.Kind `json:"kind,omitempty"`
 	// ReadAt holds the value of the "read_at" field.
@@ -45,9 +48,11 @@ type NotificationEdges struct {
 	Actor *User `json:"actor,omitempty"`
 	// Post holds the value of the post edge.
 	Post *Post `json:"post,omitempty"`
+	// Comment holds the value of the comment edge.
+	Comment *Comment `json:"comment,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes [4]bool
 }
 
 // UserOrErr returns the User value or an error if the edge
@@ -83,12 +88,23 @@ func (e NotificationEdges) PostOrErr() (*Post, error) {
 	return nil, &NotLoadedError{edge: "post"}
 }
 
+// CommentOrErr returns the Comment value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e NotificationEdges) CommentOrErr() (*Comment, error) {
+	if e.Comment != nil {
+		return e.Comment, nil
+	} else if e.loadedTypes[3] {
+		return nil, &NotFoundError{label: comment.Label}
+	}
+	return nil, &NotLoadedError{edge: "comment"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Notification) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case notification.FieldID, notification.FieldUserID, notification.FieldActorID, notification.FieldPostID:
+		case notification.FieldID, notification.FieldUserID, notification.FieldActorID, notification.FieldPostID, notification.FieldCommentID:
 			values[i] = new(sql.NullInt64)
 		case notification.FieldKind:
 			values[i] = new(sql.NullString)
@@ -132,6 +148,13 @@ func (_m *Notification) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field post_id", values[i])
 			} else if value.Valid {
 				_m.PostID = int(value.Int64)
+			}
+		case notification.FieldCommentID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field comment_id", values[i])
+			} else if value.Valid {
+				_m.CommentID = new(int)
+				*_m.CommentID = int(value.Int64)
 			}
 		case notification.FieldKind:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -180,6 +203,11 @@ func (_m *Notification) QueryPost() *PostQuery {
 	return NewNotificationClient(_m.config).QueryPost(_m)
 }
 
+// QueryComment queries the "comment" edge of the Notification entity.
+func (_m *Notification) QueryComment() *CommentQuery {
+	return NewNotificationClient(_m.config).QueryComment(_m)
+}
+
 // Update returns a builder for updating this Notification.
 // Note that you need to call Notification.Unwrap() before calling this method if this Notification
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -211,6 +239,11 @@ func (_m *Notification) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("post_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PostID))
+	builder.WriteString(", ")
+	if v := _m.CommentID; v != nil {
+		builder.WriteString("comment_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("kind=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Kind))

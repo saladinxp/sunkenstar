@@ -9,6 +9,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
@@ -17,7 +18,7 @@ import (
 	"sunkenstar/internal/markdown"
 )
 
-// 通知：有人回复你的主题、回复你的楼层、在帖子里 @ 你。
+// 通知：有人回复你的主题、回复你的楼层、在帖子里 @ 你；楼中楼的通知见 comments.go。
 //
 // 规则：
 //   - 不给自己发通知；
@@ -36,11 +37,12 @@ const (
 )
 
 // rank 是同一层楼对同一个人有几种通知时的优先级，大的留下。
+// 楼层的通知和楼中楼的通知不会出现在同一个 recipients 里。
 func rank(k notification.Kind) int {
 	switch k {
-	case notification.KindReply:
+	case notification.KindReply, notification.KindCommentReply:
 		return 3
-	case notification.KindMention:
+	case notification.KindMention, notification.KindCommentMention:
 		return 2
 	}
 	return 1
@@ -64,6 +66,11 @@ type rendered struct {
 // render 渲染正文：先找出 @ 候选，去数据库查哪些是真的用户名，再渲染成 HTML。
 // c 是要用的客户端：在事务里调用时传事务的客户端，SQLite 下不会和事务抢连接。
 func render(ctx context.Context, c *ent.Client, body string) (rendered, error) {
+	return renderWith(ctx, c, body, markdown.RenderMentions)
+}
+
+// renderWith 是 render 和 renderInline 共用的部分：查出 @ 候选里真实存在的用户，交给 fn 渲染。
+func renderWith(ctx context.Context, c *ent.Client, body string, fn func(string, map[string]string) (string, []string, error)) (rendered, error) {
 	var names map[string]string
 	ids := map[string]int{}
 	if cands := markdown.Mentions(body); len(cands) > 0 {
@@ -80,7 +87,7 @@ func render(ctx context.Context, c *ent.Client, body string) (rendered, error) {
 			ids[u.UsernameKey] = u.ID
 		}
 	}
-	html, found, err := markdown.RenderMentions(body, names)
+	html, found, err := fn(body, names)
 	if err != nil {
 		return rendered{}, err
 	}
@@ -119,9 +126,38 @@ func notify(ctx context.Context, tx *ent.Tx, actorID, postID int, now time.Time,
 		Exec(ctx)
 }
 
-// visible 是"楼层和主题都没被删"的通知。
+// notifyComment 在发评论的事务里写通知。和 notify 不同，已经有通知的人会更新成这一条：
+// 一层楼对一个人只留一条，换成最新的触发人和评论，重新算未读。
+func notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID, commentID int, now time.Time, to recipients) error {
+	delete(to, actorID)
+	if len(to) == 0 {
+		return nil
+	}
+	uids := make([]int, 0, len(to))
+	for id := range to {
+		uids = append(uids, id)
+	}
+	slices.Sort(uids)
+	bulk := make([]*ent.NotificationCreate, len(uids))
+	for i, id := range uids {
+		bulk[i] = tx.Notification.Create().
+			SetUserID(id).SetActorID(actorID).SetPostID(postID).SetCommentID(commentID).
+			SetKind(to[id]).SetCreatedAt(now)
+	}
+	return tx.Notification.CreateBulk(bulk...).
+		OnConflictColumns(notification.FieldUserID, notification.FieldPostID).
+		Update(func(u *ent.NotificationUpsert) {
+			u.UpdateActorID().UpdateCommentID().UpdateKind().UpdateCreatedAt().ClearReadAt()
+		}).
+		Exec(ctx)
+}
+
+// visible 是"楼层和主题都没被删"、楼中楼的通知还要"评论没被删"的通知。
 func visible() predicate.Notification {
-	return notification.HasPostWith(post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil()))
+	return notification.And(
+		notification.HasPostWith(post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil())),
+		notification.Or(notification.CommentIDIsNil(), notification.HasCommentWith(comment.DeletedAtIsNil())),
+	)
 }
 
 // Notifications 返回 userID 的通知，最新的在前。每条带着触发的人、楼层和主题。
@@ -132,6 +168,7 @@ func (s *Service) Notifications(ctx context.Context, userID, page int) ([]*ent.N
 		Where(notification.UserID(userID), visible()).
 		WithActor().
 		WithPost(func(q *ent.PostQuery) { q.WithThread() }).
+		WithComment().
 		Order(notification.ByCreatedAt(entsql.OrderDesc()), notification.ByID(entsql.OrderDesc())).
 		Offset((page - 1) * NotificationsPerPage).
 		Limit(NotificationsPerPage + 1).

@@ -54,7 +54,7 @@ templ ThreadPage(p Page, d ThreadData) {
 				<div class="topic-main">
 					if op := d.op(); op != nil {
 						<ol class="posts posts-op">
-							@PostItem(d.Thread, op, d.Reactions[op.ID], d.Viewer)
+							@PostItem(d.Thread, op, d.Reactions[op.ID], d.Viewer, d.Comments[op.ID])
 						</ol>
 					}
 					<section class="replies">
@@ -64,7 +64,7 @@ templ ThreadPage(p Page, d ThreadData) {
 						</h2>
 						<ol class="posts" id="posts">
 							for _, post := range d.replies() {
-								@PostItem(d.Thread, post, d.Reactions[post.ID], d.Viewer)
+								@PostItem(d.Thread, post, d.Reactions[post.ID], d.Viewer, d.Comments[post.ID])
 							}
 						</ol>
 						if len(d.replies()) == 0 {
@@ -182,9 +182,9 @@ templ ModBar(d ThreadData) {
 	</details>
 }
 
-// PostItem 是一层楼。回帖成功后 HTMX 也用它渲染新楼层，追加到列表末尾。
+// PostItem 是一层楼，cm 是它下面的楼中楼。回帖成功后 HTMX 也用它渲染新楼层，追加到列表末尾。
 // 删除的楼层保留位置（楼层号连续），只显示提示；版主还能展开原文、恢复。
-templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer) {
+templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer, cm CommentBlock) {
 	<li class={ "post", templ.KV("post-op", post.Floor == 1), templ.KV("post-del", post.DeletedAt != nil) } id={ "f" + itoa(post.Floor) }>
 		<a class={ avatarClass(authorName(post.Edges.Author)) } href={ userURL(authorName(post.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(post.Edges.Author)) }</a>
 		<div class="post-main">
@@ -242,6 +242,9 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 							} else if v.canReport(t, post) {
 								@ReportMenu(post, "", "", "")
 							}
+							if v.canComment(t, post) {
+								<a href={ commentFormURL(t.ID, post, 0) } rel="nofollow" class="act act-cm" data-cm-open={ itoa(post.ID) }>{ i18n.T(ctx, "post.comment") }</a>
+							}
 							if v.canReply(t) {
 								<a href={ replyActURL(t.ID, post.Floor, "quote") } rel="nofollow" class="act act-quote" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) } data-quote={ Quote(ctx, t, post) }>{ i18n.T(ctx, "post.quote") }</a>
 								<a href={ replyActURL(t.ID, post.Floor, "reply") } rel="nofollow" class="act act-reply" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) }>{ i18n.T(ctx, "post.reply") }</a>
@@ -249,8 +252,93 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 						</span>
 					}
 				</footer>
+				@CommentBox(t, post, cm, v)
 			}
 		</div>
+	</li>
+}
+
+// CommentBox 是一层楼下面的楼中楼：评论、"还有 N 条"或者翻页、评论框。
+// 展开、翻页、发表、删除都用 HTMX 整块替换；没开 JS 时链接到带参数的帖子页，普通提交。
+// 没有评论、评论框也收着的时候整块不占地方（CSS 隐藏）。
+templ CommentBox(t *ent.Thread, post *ent.Post, b CommentBlock, v Viewer) {
+	<div class="cm" id={ "cm" + itoa(post.ID) }>
+		if len(b.Comments) > 0 {
+			<ul class="cm-list">
+				for _, c := range b.Comments {
+					@commentItem(t, post, b, c, v)
+				}
+			</ul>
+		}
+		if n := b.more(); n > 0 {
+			<a class="cm-more" href={ commentsURL(t.ID, post, 1) } rel="nofollow" hx-get={ commentsPart(post.ID, 1) } hx-target={ "#cm" + itoa(post.ID) } hx-swap="outerHTML">{ i18n.T(ctx, "cm.more", n) }</a>
+		}
+		if b.pager() {
+			<nav class="cm-pager" aria-label={ i18n.T(ctx, "cm.pages") }>
+				if b.Page > 1 {
+					<a href={ commentsURL(t.ID, post, b.Page-1) } rel="nofollow" hx-get={ commentsPart(post.ID, b.Page-1) } hx-target={ "#cm" + itoa(post.ID) } hx-swap="outerHTML">{ i18n.T(ctx, "pager.prev") }</a>
+				}
+				if b.pages() > 1 {
+					<span>{ i18n.T(ctx, "pager.page", b.Page, b.pages()) }</span>
+				}
+				if b.Page < b.pages() {
+					<a href={ commentsURL(t.ID, post, b.Page+1) } rel="nofollow" hx-get={ commentsPart(post.ID, b.Page+1) } hx-target={ "#cm" + itoa(post.ID) } hx-swap="outerHTML">{ i18n.T(ctx, "pager.next") }</a>
+				}
+				<a href={ commentsURL(t.ID, post, 0) } rel="nofollow" hx-get={ commentsPart(post.ID, 0) } hx-target={ "#cm" + itoa(post.ID) } hx-swap="outerHTML">{ i18n.T(ctx, "cm.collapse") }</a>
+			</nav>
+		}
+		if v.canComment(t, post) {
+			<form
+				class="cm-form"
+				id={ "cf" + itoa(post.ID) }
+				method="post"
+				action={ commentPostURL(post.ID) }
+				hx-post={ commentPostURL(post.ID) }
+				hx-target={ "#cm" + itoa(post.ID) }
+				hx-swap="outerHTML"
+				data-placeholder={ i18n.T(ctx, "cm.placeholder") }
+				data-tpl={ i18n.T(ctx, "cm.reply_placeholder") }
+				hidden?={ !b.FormOpen }
+			>
+				<input type="hidden" name="reply_to" value={ b.replyToValue() } class="cm-reply-to"/>
+				<input type="text" name="body" value={ b.Body } maxlength="500" required autocomplete="off" class="cm-input" placeholder={ commentPlaceholder(ctx, b) } aria-label={ i18n.T(ctx, "post.comment") }/>
+				<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "cm.submit") }</button>
+				<p class="form-error cm-err" id={ "cerr" + itoa(post.ID) } role="alert">{ b.Err }</p>
+			</form>
+		}
+	</div>
+}
+
+// commentItem 是一条楼中楼："作者 回复 某某：内容"，后面是时间和操作。
+// 冒号前后不要空格：几个 span 之间的空格由 CSS 去掉（.cm-item 的字号为 0）。
+templ commentItem(t *ent.Thread, post *ent.Post, b CommentBlock, c *ent.Comment, v Viewer) {
+	<li class={ "cm-item", templ.KV("cm-new", c.ID == b.NewID) } id={ "c" + itoa(c.ID) }>
+		<span class="cm-who">
+			<a class="cm-author" href={ userURL(authorName(c.Edges.Author)) }>{ authorName(c.Edges.Author) }</a>
+			if to := c.Edges.ReplyToUser; to != nil {
+				<span class="cm-to">{ i18n.T(ctx, "cm.reply_to") }</span>
+				<a class="cm-author" href={ userURL(to.Username) }>{ to.Username }</a>
+			}
+		</span><span class="cm-colon">{ i18n.T(ctx, "cm.colon") }</span>
+		<span class="cm-body">
+			@templ.Raw(c.BodyHTML)
+		</span>
+		<span class="cm-meta">
+			<time datetime={ isoTime(c.CreatedAt) } title={ fullTime(c.CreatedAt) }>{ i18n.RelTime(ctx, c.CreatedAt) }</time>
+			if v.canReplyComment(t, post, c) {
+				<a href={ commentFormURL(t.ID, post, c.ID) } rel="nofollow" class="cm-act" data-cm-open={ itoa(post.ID) } data-cm-to={ itoa(c.ID) } data-cm-name={ authorName(c.Edges.Author) }>{ i18n.T(ctx, "post.reply") }</a>
+			}
+			if v.canDeleteComment(c) {
+				<details class="act-menu cm-del">
+					<summary class="cm-act">{ i18n.T(ctx, "post.delete") }</summary>
+					<form method="post" action={ commentDeleteURL(c.ID) } hx-post={ commentDeleteURL(c.ID) } hx-target={ "#cm" + itoa(post.ID) } hx-swap="outerHTML" class="act-pop">
+						<input type="hidden" name="page" value={ itoa(b.Page) }/>
+						<p>{ i18n.T(ctx, "cm.delete_confirm") }</p>
+						<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "post.delete_do") }</button>
+					</form>
+				</details>
+			}
+		</span>
 	</li>
 }
 

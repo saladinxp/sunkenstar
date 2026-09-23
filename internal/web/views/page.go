@@ -149,9 +149,81 @@ type ThreadData struct {
 	ReplyBody  string
 	ReplyError string
 	Viewer     Viewer
-	Boards     []*ent.Board // 版主移动主题时选版块用，其他人为空
-	People     int          // 发过言的人数（楼主也算）
-	ReplyTo    *ent.Post    // 回复框正在回复的楼层（没开 JS 时点"回复""引用"，或者回帖出错重新显示时）
+	Boards     []*ent.Board         // 版主移动主题时选版块用，其他人为空
+	People     int                  // 发过言的人数（楼主也算）
+	ReplyTo    *ent.Post            // 回复框正在回复的楼层（没开 JS 时点"回复""引用"，或者回帖出错重新显示时）
+	Comments   map[int]CommentBlock // 楼层 ID → 楼中楼
+}
+
+// CommentBlock 是一层楼下面的楼中楼。
+type CommentBlock struct {
+	Comments []*ent.Comment
+	Total    int
+	Page     int          // 0：只显示最早的几条；大于 0：展开以后的第几页
+	FormOpen bool         // 评论框直接显示出来（没开 JS 时点了"评论"，或者出错重新显示）
+	Body     string       // 评论框里预先填好的内容
+	Err      string       // 评论框下面的错误
+	ReplyTo  *ent.Comment // 评论框正在回复的评论
+	NewID    int          // 刚发的评论，闪一下
+}
+
+func (b CommentBlock) pages() int { return forum.CommentPages(b.Total) }
+
+// more 是预览时没显示出来的条数。
+func (b CommentBlock) more() int {
+	if b.Page > 0 {
+		return 0
+	}
+	return b.Total - len(b.Comments)
+}
+
+// pager 表示展开以后要不要显示翻页和"收起"。
+func (b CommentBlock) pager() bool { return b.Page > 0 && b.Total > forum.CommentsPreview }
+
+func (b CommentBlock) replyToValue() string {
+	if b.ReplyTo == nil {
+		return ""
+	}
+	return strconv.Itoa(b.ReplyTo.ID)
+}
+
+// commentPlaceholder 是评论框的提示文字：回复某人时是"回复 某某："。
+func commentPlaceholder(ctx context.Context, b CommentBlock) string {
+	if b.ReplyTo != nil {
+		return strings.ReplaceAll(i18n.T(ctx, "cm.reply_placeholder"), "{name}", authorName(b.ReplyTo.Edges.Author))
+	}
+	return i18n.T(ctx, "cm.placeholder")
+}
+
+// 楼中楼的地址。带 #cm 的是整页（没开 JS 时用），/p/{id}/comments 是 HTMX 取的片段。
+func commentsURL(threadID int, p *ent.Post, page int) string {
+	u := threadPageURL(threadID, forum.PageOfFloor(p.Floor))
+	if page > 0 {
+		u = fmt.Sprintf("/t/%d?page=%d&open=%d&cpage=%d", threadID, forum.PageOfFloor(p.Floor), p.ID, page)
+	}
+	return u + "#cm" + strconv.Itoa(p.ID)
+}
+
+// CommentsURL 是 commentsURL 给网页层用的版本。
+func CommentsURL(threadID int, p *ent.Post, page int) string { return commentsURL(threadID, p, page) }
+func commentsPart(postID, page int) string {
+	return fmt.Sprintf("/p/%d/comments?page=%d", postID, page)
+}
+func commentPostURL(postID int) string { return fmt.Sprintf("/p/%d/comments", postID) }
+func commentDeleteURL(id int) string   { return fmt.Sprintf("/c/%d/delete", id) }
+
+// commentFormURL 是没开 JS 时"评论"和评论里"回复"的链接：打开那一页，评论框直接显示，to 是回复的评论。
+func commentFormURL(threadID int, p *ent.Post, to int) string {
+	u := fmt.Sprintf("/t/%d?page=%d&sub=%d", threadID, forum.PageOfFloor(p.Floor), p.ID)
+	if to > 0 {
+		u += "&rc=" + strconv.Itoa(to)
+	}
+	return u + "#cf" + strconv.Itoa(p.ID)
+}
+
+// CommentURL 是一条评论的地址：帖子页把那一楼的楼中楼展开到它所在的页。
+func CommentURL(threadID, floor, commentID int) string {
+	return fmt.Sprintf("/t/%d?page=%d&c=%d#c%d", threadID, forum.PageOfFloor(floor), commentID, commentID)
 }
 
 // replyToValue 是回复框里隐藏字段 reply_to 的值。
@@ -241,6 +313,19 @@ func (v Viewer) canEdit(t *ent.Thread, p *ent.Post) bool {
 
 // canReact 表示能点表情回应。
 func (v Viewer) canReact(t *ent.Thread) bool { return v.User != nil && !v.Muted && t.DeletedAt == nil }
+
+// canComment 表示能在这层楼下面发楼中楼：能回复，而且楼层没删除。
+func (v Viewer) canComment(t *ent.Thread, p *ent.Post) bool {
+	return v.canReply(t) && p.DeletedAt == nil
+}
+
+// canDeleteComment 表示能删这条评论：作者本人或者版主。
+func (v Viewer) canDeleteComment(c *ent.Comment) bool { return forum.CanDeleteComment(v.User, c) }
+
+// canReplyComment 表示评论后面显示"回复"：能评论，而且不是自己的评论。
+func (v Viewer) canReplyComment(t *ent.Thread, p *ent.Post, c *ent.Comment) bool {
+	return v.canComment(t, p) && c.AuthorID != v.User.ID
+}
 
 // canReply 表示能回复：登录了、没被禁言、主题没删除，而且没锁定或者自己是版主。
 func (v Viewer) canReply(t *ent.Thread) bool {
@@ -453,9 +538,22 @@ func notifNext(d NotificationsData) string {
 	return "/notifications?page=" + strconv.Itoa(d.Page+1)
 }
 
-// notifExcerpt 是通知里楼层内容的一小段（Markdown 原文，压成一行）。
-func notifExcerpt(p *ent.Post) string {
-	s := strings.Join(strings.Fields(p.Body), " ")
+// notifURL 是点通知去的地方：楼层，或者楼中楼里的那条评论。
+func notifURL(n *ent.Notification) string {
+	p := n.Edges.Post
+	if c := n.Edges.Comment; c != nil {
+		return CommentURL(p.ThreadID, p.Floor, c.ID)
+	}
+	return floorURL(p.ThreadID, p.Floor)
+}
+
+// notifExcerpt 是通知里内容的一小段（Markdown 原文，压成一行）：楼中楼的通知是那条评论，其他是楼层。
+func notifExcerpt(n *ent.Notification) string {
+	body := n.Edges.Post.Body
+	if c := n.Edges.Comment; c != nil {
+		body = c.Body
+	}
+	s := strings.Join(strings.Fields(body), " ")
 	if utf8.RuneCountInString(s) <= 120 {
 		return s
 	}

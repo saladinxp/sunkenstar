@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/user"
@@ -39,6 +40,20 @@ func (_c *NotificationCreate) SetActorID(v int) *NotificationCreate {
 // SetPostID sets the "post_id" field.
 func (_c *NotificationCreate) SetPostID(v int) *NotificationCreate {
 	_c.mutation.SetPostID(v)
+	return _c
+}
+
+// SetCommentID sets the "comment_id" field.
+func (_c *NotificationCreate) SetCommentID(v int) *NotificationCreate {
+	_c.mutation.SetCommentID(v)
+	return _c
+}
+
+// SetNillableCommentID sets the "comment_id" field if the given value is not nil.
+func (_c *NotificationCreate) SetNillableCommentID(v *int) *NotificationCreate {
+	if v != nil {
+		_c.SetCommentID(*v)
+	}
 	return _c
 }
 
@@ -89,6 +104,11 @@ func (_c *NotificationCreate) SetActor(v *User) *NotificationCreate {
 // SetPost sets the "post" edge to the Post entity.
 func (_c *NotificationCreate) SetPost(v *Post) *NotificationCreate {
 	return _c.SetPostID(v.ID)
+}
+
+// SetComment sets the "comment" edge to the Comment entity.
+func (_c *NotificationCreate) SetComment(v *Comment) *NotificationCreate {
+	return _c.SetCommentID(v.ID)
 }
 
 // Mutation returns the NotificationMutation object of the builder.
@@ -253,6 +273,23 @@ func (_c *NotificationCreate) createSpec() (*Notification, *sqlgraph.CreateSpec)
 		_node.PostID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.CommentIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   notification.CommentTable,
+			Columns: []string{notification.CommentColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CommentID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
 }
 
@@ -305,6 +342,48 @@ type (
 	}
 )
 
+// SetActorID sets the "actor_id" field.
+func (u *NotificationUpsert) SetActorID(v int) *NotificationUpsert {
+	u.Set(notification.FieldActorID, v)
+	return u
+}
+
+// UpdateActorID sets the "actor_id" field to the value that was provided on create.
+func (u *NotificationUpsert) UpdateActorID() *NotificationUpsert {
+	u.SetExcluded(notification.FieldActorID)
+	return u
+}
+
+// SetCommentID sets the "comment_id" field.
+func (u *NotificationUpsert) SetCommentID(v int) *NotificationUpsert {
+	u.Set(notification.FieldCommentID, v)
+	return u
+}
+
+// UpdateCommentID sets the "comment_id" field to the value that was provided on create.
+func (u *NotificationUpsert) UpdateCommentID() *NotificationUpsert {
+	u.SetExcluded(notification.FieldCommentID)
+	return u
+}
+
+// ClearCommentID clears the value of the "comment_id" field.
+func (u *NotificationUpsert) ClearCommentID() *NotificationUpsert {
+	u.SetNull(notification.FieldCommentID)
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *NotificationUpsert) SetKind(v notification.Kind) *NotificationUpsert {
+	u.Set(notification.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *NotificationUpsert) UpdateKind() *NotificationUpsert {
+	u.SetExcluded(notification.FieldKind)
+	return u
+}
+
 // SetReadAt sets the "read_at" field.
 func (u *NotificationUpsert) SetReadAt(v time.Time) *NotificationUpsert {
 	u.Set(notification.FieldReadAt, v)
@@ -323,6 +402,18 @@ func (u *NotificationUpsert) ClearReadAt() *NotificationUpsert {
 	return u
 }
 
+// SetCreatedAt sets the "created_at" field.
+func (u *NotificationUpsert) SetCreatedAt(v time.Time) *NotificationUpsert {
+	u.Set(notification.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *NotificationUpsert) UpdateCreatedAt() *NotificationUpsert {
+	u.SetExcluded(notification.FieldCreatedAt)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -337,17 +428,8 @@ func (u *NotificationUpsertOne) UpdateNewValues() *NotificationUpsertOne {
 		if _, exists := u.create.mutation.UserID(); exists {
 			s.SetIgnore(notification.FieldUserID)
 		}
-		if _, exists := u.create.mutation.ActorID(); exists {
-			s.SetIgnore(notification.FieldActorID)
-		}
 		if _, exists := u.create.mutation.PostID(); exists {
 			s.SetIgnore(notification.FieldPostID)
-		}
-		if _, exists := u.create.mutation.Kind(); exists {
-			s.SetIgnore(notification.FieldKind)
-		}
-		if _, exists := u.create.mutation.CreatedAt(); exists {
-			s.SetIgnore(notification.FieldCreatedAt)
 		}
 	}))
 	return u
@@ -380,6 +462,55 @@ func (u *NotificationUpsertOne) Update(set func(*NotificationUpsert)) *Notificat
 	return u
 }
 
+// SetActorID sets the "actor_id" field.
+func (u *NotificationUpsertOne) SetActorID(v int) *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetActorID(v)
+	})
+}
+
+// UpdateActorID sets the "actor_id" field to the value that was provided on create.
+func (u *NotificationUpsertOne) UpdateActorID() *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateActorID()
+	})
+}
+
+// SetCommentID sets the "comment_id" field.
+func (u *NotificationUpsertOne) SetCommentID(v int) *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetCommentID(v)
+	})
+}
+
+// UpdateCommentID sets the "comment_id" field to the value that was provided on create.
+func (u *NotificationUpsertOne) UpdateCommentID() *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateCommentID()
+	})
+}
+
+// ClearCommentID clears the value of the "comment_id" field.
+func (u *NotificationUpsertOne) ClearCommentID() *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.ClearCommentID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *NotificationUpsertOne) SetKind(v notification.Kind) *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *NotificationUpsertOne) UpdateKind() *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateKind()
+	})
+}
+
 // SetReadAt sets the "read_at" field.
 func (u *NotificationUpsertOne) SetReadAt(v time.Time) *NotificationUpsertOne {
 	return u.Update(func(s *NotificationUpsert) {
@@ -398,6 +529,20 @@ func (u *NotificationUpsertOne) UpdateReadAt() *NotificationUpsertOne {
 func (u *NotificationUpsertOne) ClearReadAt() *NotificationUpsertOne {
 	return u.Update(func(s *NotificationUpsert) {
 		s.ClearReadAt()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *NotificationUpsertOne) SetCreatedAt(v time.Time) *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *NotificationUpsertOne) UpdateCreatedAt() *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateCreatedAt()
 	})
 }
 
@@ -580,17 +725,8 @@ func (u *NotificationUpsertBulk) UpdateNewValues() *NotificationUpsertBulk {
 			if _, exists := b.mutation.UserID(); exists {
 				s.SetIgnore(notification.FieldUserID)
 			}
-			if _, exists := b.mutation.ActorID(); exists {
-				s.SetIgnore(notification.FieldActorID)
-			}
 			if _, exists := b.mutation.PostID(); exists {
 				s.SetIgnore(notification.FieldPostID)
-			}
-			if _, exists := b.mutation.Kind(); exists {
-				s.SetIgnore(notification.FieldKind)
-			}
-			if _, exists := b.mutation.CreatedAt(); exists {
-				s.SetIgnore(notification.FieldCreatedAt)
 			}
 		}
 	}))
@@ -624,6 +760,55 @@ func (u *NotificationUpsertBulk) Update(set func(*NotificationUpsert)) *Notifica
 	return u
 }
 
+// SetActorID sets the "actor_id" field.
+func (u *NotificationUpsertBulk) SetActorID(v int) *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetActorID(v)
+	})
+}
+
+// UpdateActorID sets the "actor_id" field to the value that was provided on create.
+func (u *NotificationUpsertBulk) UpdateActorID() *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateActorID()
+	})
+}
+
+// SetCommentID sets the "comment_id" field.
+func (u *NotificationUpsertBulk) SetCommentID(v int) *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetCommentID(v)
+	})
+}
+
+// UpdateCommentID sets the "comment_id" field to the value that was provided on create.
+func (u *NotificationUpsertBulk) UpdateCommentID() *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateCommentID()
+	})
+}
+
+// ClearCommentID clears the value of the "comment_id" field.
+func (u *NotificationUpsertBulk) ClearCommentID() *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.ClearCommentID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *NotificationUpsertBulk) SetKind(v notification.Kind) *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *NotificationUpsertBulk) UpdateKind() *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateKind()
+	})
+}
+
 // SetReadAt sets the "read_at" field.
 func (u *NotificationUpsertBulk) SetReadAt(v time.Time) *NotificationUpsertBulk {
 	return u.Update(func(s *NotificationUpsert) {
@@ -642,6 +827,20 @@ func (u *NotificationUpsertBulk) UpdateReadAt() *NotificationUpsertBulk {
 func (u *NotificationUpsertBulk) ClearReadAt() *NotificationUpsertBulk {
 	return u.Update(func(s *NotificationUpsert) {
 		s.ClearReadAt()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *NotificationUpsertBulk) SetCreatedAt(v time.Time) *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *NotificationUpsertBulk) UpdateCreatedAt() *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateCreatedAt()
 	})
 }
 

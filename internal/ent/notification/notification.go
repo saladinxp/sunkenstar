@@ -21,6 +21,8 @@ const (
 	FieldActorID = "actor_id"
 	// FieldPostID holds the string denoting the post_id field in the database.
 	FieldPostID = "post_id"
+	// FieldCommentID holds the string denoting the comment_id field in the database.
+	FieldCommentID = "comment_id"
 	// FieldKind holds the string denoting the kind field in the database.
 	FieldKind = "kind"
 	// FieldReadAt holds the string denoting the read_at field in the database.
@@ -33,6 +35,8 @@ const (
 	EdgeActor = "actor"
 	// EdgePost holds the string denoting the post edge name in mutations.
 	EdgePost = "post"
+	// EdgeComment holds the string denoting the comment edge name in mutations.
+	EdgeComment = "comment"
 	// Table holds the table name of the notification in the database.
 	Table = "notifications"
 	// UserTable is the table that holds the user relation/edge.
@@ -56,6 +60,13 @@ const (
 	PostInverseTable = "posts"
 	// PostColumn is the table column denoting the post relation/edge.
 	PostColumn = "post_id"
+	// CommentTable is the table that holds the comment relation/edge.
+	CommentTable = "notifications"
+	// CommentInverseTable is the table name for the Comment entity.
+	// It exists in this package in order to avoid circular dependency with the "comment" package.
+	CommentInverseTable = "comments"
+	// CommentColumn is the table column denoting the comment relation/edge.
+	CommentColumn = "comment_id"
 )
 
 // Columns holds all SQL columns for notification fields.
@@ -64,6 +75,7 @@ var Columns = []string{
 	FieldUserID,
 	FieldActorID,
 	FieldPostID,
+	FieldCommentID,
 	FieldKind,
 	FieldReadAt,
 	FieldCreatedAt,
@@ -89,9 +101,12 @@ type Kind string
 
 // Kind values.
 const (
-	KindReply       Kind = "reply"
-	KindThreadReply Kind = "thread_reply"
-	KindMention     Kind = "mention"
+	KindReply          Kind = "reply"
+	KindThreadReply    Kind = "thread_reply"
+	KindMention        Kind = "mention"
+	KindComment        Kind = "comment"
+	KindCommentReply   Kind = "comment_reply"
+	KindCommentMention Kind = "comment_mention"
 )
 
 func (k Kind) String() string {
@@ -101,7 +116,7 @@ func (k Kind) String() string {
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
 func KindValidator(k Kind) error {
 	switch k {
-	case KindReply, KindThreadReply, KindMention:
+	case KindReply, KindThreadReply, KindMention, KindComment, KindCommentReply, KindCommentMention:
 		return nil
 	default:
 		return fmt.Errorf("notification: invalid enum value for kind field: %q", k)
@@ -129,6 +144,11 @@ func ByActorID(opts ...sql.OrderTermOption) OrderOption {
 // ByPostID orders the results by the post_id field.
 func ByPostID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPostID, opts...).ToFunc()
+}
+
+// ByCommentID orders the results by the comment_id field.
+func ByCommentID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCommentID, opts...).ToFunc()
 }
 
 // ByKind orders the results by the kind field.
@@ -166,6 +186,13 @@ func ByPostField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newPostStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByCommentField orders the results by comment field.
+func ByCommentField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCommentStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newUserStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -185,5 +212,12 @@ func newPostStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(PostInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, PostTable, PostColumn),
+	)
+}
+func newCommentStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CommentInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, CommentTable, CommentColumn),
 	)
 }

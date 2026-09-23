@@ -20,11 +20,19 @@ type reply struct {
 	to   int // 回复第几楼，0 表示不指定
 }
 
+// comment 是楼中楼。to 是回复这个主题里第几条评论（从 1 数），0 表示不回复谁。
+type comment struct {
+	floor     int
+	who, body string
+	to        int
+}
+
 type thread struct {
 	board, who, title, body string
 	hoursAgo                float64
 	pinned                  bool
 	replies                 []reply
+	comments                []comment
 	reactions               map[string][]string // 用户名 → 给 1 楼点的表情
 }
 
@@ -99,6 +107,20 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 				}
 			}
 		}
+		// 楼中楼放在最后一条回复之后。
+		var made []*ent.Comment
+		for i, c := range t.comments {
+			svc.Now = at(span * time.Duration(len(t.replies)*10+i+1) / time.Duration((len(t.replies)+1)*10))
+			to := 0
+			if c.to > 0 {
+				to = made[c.to-1].ID
+			}
+			cm, err := svc.AddComment(ctx, accounts[c.who], posts[c.floor-1].ID, c.body, to)
+			if err != nil {
+				return fmt.Errorf("楼中楼 %q：%w", t.title, err)
+			}
+			made = append(made, cm)
+		}
 		if t.pinned {
 			if err := svc.DB().Thread.UpdateOneID(th.ID).SetPinned(true).Exec(ctx); err != nil {
 				return err
@@ -144,6 +166,15 @@ var zhThreads = []thread{
 			{"路人甲", "快递员：工资得分一半给猫", 0},
 			{"吃瓜群众", "更新：快递站给猫放了个纸箱，猫进去就不出来了", 0},
 			{"Mochi", "纸箱是猫的终极弱点", 0},
+		},
+		comments: []comment{
+			{2, "吃瓜群众", "你家亲戚有点多", 0},
+			{2, "阿猫", "整条街都是", 1},
+			{2, "夜猫子", "笑死，原来是家族企业", 0},
+			{2, "小狗子", "那快递费是不是能打折", 2},
+			{2, "路人甲", "建议给猫发工牌", 0},
+			{12, "夜猫子", "坐等纸箱照片", 0},
+			{12, "吃瓜群众", "@夜猫子 明天一起补", 6},
 		},
 		reactions: map[string][]string{"阿猫": {"😂", "🍉"}, "小狗子": {"😂"}, "夜猫子": {"🍉"}, "路人甲": {"🍉"}, "Mochi": {"😂", "🍉"}},
 	},
@@ -236,6 +267,10 @@ var enThreads = []thread{
 			{"sam", "Absolutely not.", 0},
 			{"juniper", "Only with jalapeños.", 0},
 			{"mochi", "I'm just here to watch.", 0},
+		},
+		comments: []comment{
+			{3, "sam", "jalapeños make everything acceptable", 0},
+			{3, "juniper", "exactly my point", 1},
 		},
 		reactions: map[string][]string{"mochi": {"🍉", "😂"}, "sam": {"🔥"}},
 	},

@@ -45,6 +45,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /p/{id}/delete", s.requireUser(s.deletePost))
 	mux.HandleFunc("POST /p/{id}/restore", s.requireMod(s.restorePost))
 	mux.HandleFunc("POST /p/{id}/report", s.requireUser(s.reportPost))
+	mux.HandleFunc("GET /p/{id}/comments", s.comments)
+	mux.HandleFunc("POST /p/{id}/comments", s.requireUser(s.addComment))
+	mux.HandleFunc("POST /c/{id}/delete", s.requireUser(s.deleteComment))
 	mux.HandleFunc("POST /t/{id}/mod", s.requireMod(s.moderateThread))
 	mux.HandleFunc("GET /new", s.requireUser(s.newThreadForm))
 	mux.HandleFunc("POST /new", s.requireUser(s.createThread))
@@ -196,23 +199,42 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	var draft replyDraft
+	page := atoi(q.Get("page"), 1)
+	var o threadOpts
 	if f := atoi(q.Get("quote"), 0); f > 0 {
-		draft = replyDraft{to: f, quote: true}
+		o.to, o.quote = f, true
 	} else {
-		draft.to = atoi(q.Get("reply"), 0)
+		o.to = atoi(q.Get("reply"), 0)
 	}
-	s.renderThread(w, r, t, atoi(q.Get("page"), 1), draft, http.StatusOK)
+	o.open, o.cpage = atoi(q.Get("open"), 0), atoi(q.Get("cpage"), 1)
+	o.cmForm, o.cmReplyTo = atoi(q.Get("sub"), 0), atoi(q.Get("rc"), 0)
+	// ?c= 是通知里的评论链接：翻到那一楼所在的页，把楼中楼展开到那条评论所在的页。
+	if cid := atoi(q.Get("c"), 0); cid > 0 {
+		if c, err := s.svc.Comment(r.Context(), cid); err == nil && c.Edges.Post.ThreadID == t.ID {
+			cp, err := s.svc.CommentPage(r.Context(), c)
+			if err != nil {
+				s.serverError(w, r, err)
+				return
+			}
+			page, o.open, o.cpage = forum.PageOfFloor(c.Edges.Post.Floor), c.PostID, cp
+		}
+	}
+	s.renderThread(w, r, t, page, o, http.StatusOK)
 }
 
-// replyDraft 是帖子页回复框里预先放好的东西。
-type replyDraft struct {
+// threadOpts 是帖子页上预先打开、填好的东西。
+type threadOpts struct {
 	body, err string
-	to        int  // 回复哪一楼，0 表示不回复某一楼
+	to        int  // 回复框回复哪一楼，0 表示不回复某一楼
 	quote     bool // 回复框里放进那一楼的引用（没开 JS 时点"引用"）
+
+	open, cpage   int    // 展开哪一层楼（楼层 ID）的楼中楼、第几页
+	cmForm        int    // 哪一层楼（楼层 ID）的评论框直接显示
+	cmBody, cmErr string // 评论框里的内容和错误
+	cmReplyTo     int    // 评论框回复哪条评论
 }
 
-func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thread, page int, draft replyDraft, status int) {
+func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thread, page int, draft threadOpts, status int) {
 	ctx := r.Context()
 	pages := forum.Pages(t)
 	page = min(max(page, 1), pages)
@@ -254,6 +276,10 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		if d.ReplyTo != nil && draft.quote && d.ReplyBody == "" {
 			d.ReplyBody = views.Quote(ctx, t, d.ReplyTo)
 		}
+	}
+	if d.Comments, err = s.commentBlocks(ctx, posts, draft); err != nil {
+		s.serverError(w, r, err)
+		return
 	}
 	if d.People, err = s.svc.ThreadPeople(ctx, t.ID); err != nil {
 		s.serverError(w, r, err)
@@ -326,7 +352,7 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 			s.handleErr(w, r, err)
 			return
 		}
-		s.render(w, r, http.StatusOK, views.PostItem(t, p, nil, views.Viewer{User: currentUser(ctx)}))
+		s.render(w, r, http.StatusOK, views.PostItem(t, p, nil, views.Viewer{User: currentUser(ctx)}, views.CommentBlock{}))
 		return
 	}
 	redirect(w, r, views.FloorURL(id, p.Floor))
@@ -347,7 +373,7 @@ func (s *Server) replyFailed(w http.ResponseWriter, r *http.Request, threadID in
 		s.handleErr(w, r, err)
 		return
 	}
-	s.renderThread(w, r, t, forum.Pages(t), replyDraft{body: body, err: msg, to: replyTo}, status)
+	s.renderThread(w, r, t, forum.Pages(t), threadOpts{body: body, err: msg, to: replyTo}, status)
 }
 
 func (s *Server) react(w http.ResponseWriter, r *http.Request) {

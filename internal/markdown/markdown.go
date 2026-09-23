@@ -4,6 +4,7 @@ package markdown
 
 import (
 	"bytes"
+	"strings"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -27,6 +28,67 @@ var md = goldmark.New(
 		renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500)),
 	),
 )
+
+// inline 是楼中楼用的：只有一行，只认行内格式（粗体、斜体、删除线、行内代码、链接）和 @，
+// 标题、列表、引用这些块级写法按原样显示成文字，图片显示成链接（楼中楼里放不下图）。
+var inline = goldmark.New(
+	goldmark.WithParser(parser.NewParser(
+		parser.WithBlockParsers(util.Prioritized(parser.NewParagraphParser(), 1000)),
+		parser.WithInlineParsers(parser.DefaultInlineParsers()...),
+		parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
+	)),
+	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify),
+	goldmark.WithParserOptions(
+		parser.WithInlineParsers(util.Prioritized(mentionParser{}, 500)),
+		parser.WithASTTransformers(util.Prioritized(noImages{}, 50), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200)),
+	),
+	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500))),
+)
+
+// RenderInline 把一行文字渲染成行内 HTML（不带 <p>），换行当成空格。names 和返回的提及同 RenderMentions。
+func RenderInline(src string, names map[string]string) (string, []string, error) {
+	src = strings.Join(strings.Fields(strings.ReplaceAll(src, "\n", " ")), " ")
+	st := &mentionState{names: names}
+	pc := parser.NewContext()
+	if len(names) > 0 {
+		pc.Set(mentionKey, st)
+	}
+	var buf bytes.Buffer
+	if err := inline.Convert([]byte(src), &buf, parser.WithContext(pc)); err != nil {
+		return "", nil, err
+	}
+	out := strings.TrimSpace(buf.String())
+	out = strings.TrimSuffix(strings.TrimPrefix(out, "<p>"), "</p>")
+	return out, st.found, nil
+}
+
+// noImages 把图片换成指向图片的链接，链接文字是图片的说明（没有说明时是地址）。
+type noImages struct{}
+
+func (noImages) Transform(doc *ast.Document, reader text.Reader, _ parser.Context) {
+	var imgs []*ast.Image
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if img, ok := n.(*ast.Image); ok && entering {
+			imgs = append(imgs, img)
+		}
+		return ast.WalkContinue, nil
+	})
+	for _, img := range imgs {
+		a := ast.NewLink()
+		a.Destination = img.Destination
+		a.Title = img.Title
+		if img.HasChildren() {
+			for c := img.FirstChild(); c != nil; {
+				next := c.NextSibling()
+				a.AppendChild(a, c)
+				c = next
+			}
+		} else {
+			a.AppendChild(a, ast.NewString(img.Destination))
+		}
+		img.Parent().ReplaceChild(img.Parent(), img, a)
+	}
+}
 
 // Render 渲染 Markdown。永远不会输出原始 HTML。@ 不会变成链接，要识别提及用 RenderMentions。
 func Render(src string) (string, error) {

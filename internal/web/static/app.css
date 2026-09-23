@@ -572,6 +572,41 @@ a.av:hover { color: #fff; }
 .post:target, .post.post-new { animation: flash 2.6s ease-out; }
 @keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
 
+/* 楼中楼：楼层下面一块浅底，一条一行，"作者 回复 某某：内容 时间 回复 删除" */
+.cm { margin-top: 10px; padding: 2px 14px; border-radius: var(--r-sm); background: var(--soft); font-size: 13.5px; }
+.cm:not(:has(.cm-item, .cm-more, .cm-form:not([hidden]))) { display: none; }
+.cm-list { margin: 0; padding: 0; list-style: none; }
+.cm-item { padding: 7px 0; border-top: 1px dashed var(--line); line-height: 1.7; overflow-wrap: anywhere; scroll-margin-top: calc(var(--head-h) + 18px); }
+.cm-item:first-child { border-top: 0; }
+/* 模板在"作者""冒号""内容"之间会留空格，字号设成 0 让这些空格不占地方（中文冒号前后不要空格），"回复"两边用外边距 */
+.cm-item, .cm-item > .cm-who { font-size: 0; }
+.cm-item > :not(.cm-who), .cm-who > * { font-size: 13.5px; }
+.cm-item:target, .cm-item.cm-new { animation: flash 2.6s ease-out; }
+.cm-author { color: var(--accent); font-weight: 500; }
+.cm-to { margin: 0 .3em; color: var(--ink-3); }
+.cm-colon { color: var(--ink-3); }
+.cm-body { color: var(--ink); }
+.cm-body a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-line); text-underline-offset: 3px; }
+.cm-body a.mention { text-decoration: none; }
+.cm-body code { padding: .05em .35em; border: 1px solid var(--line); border-radius: 4px; background: var(--card); font-size: .92em; }
+.cm-item > .cm-meta { display: inline-flex; align-items: baseline; gap: 10px; margin-left: 10px; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.cm-act { padding: 0; border: 0; background: none; color: var(--ink-3); font-size: 12px; cursor: pointer; }
+a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--accent); }
+.cm-del .act-pop { white-space: normal; }
+@media (hover: hover) {
+  .cm-item .cm-act { opacity: 0; transition: opacity .15s; }
+  .cm-item:hover .cm-act, .cm-item:focus-within .cm-act, .cm-del[open] > .cm-act { opacity: 1; }
+}
+.cm-more { display: block; padding: 7px 0; color: var(--accent); font-size: 12.5px; }
+.cm-list + .cm-more, .cm-list + .cm-pager { border-top: 1px dashed var(--line); }
+.cm-pager { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 7px 0; color: var(--ink-3); font-size: 12.5px; }
+.cm-pager a { color: var(--accent); }
+.cm-pager a:last-child { margin-left: auto; }
+.cm-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 0; }
+.cm-list + .cm-form, .cm-more + .cm-form, .cm-pager + .cm-form { border-top: 1px dashed var(--line); }
+.cm-form .cm-input { flex: 1; width: auto; min-width: 0; padding-top: 6px; padding-bottom: 6px; background: var(--card); font-size: 13.5px; }
+.cm-form .cm-err { flex-basis: 100%; margin: 0; }
+
 .post-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 6px; color: var(--ink-3); font-size: 12.5px; }
 .post-author { color: var(--ink); font-size: 14.5px; font-weight: 600; }
 .badge { padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); color: var(--ink-2); font-size: 11px; font-weight: 600; line-height: 1.7; }
@@ -626,7 +661,7 @@ a.act:hover, button.act:hover, .act-menu[open] > .act { color: var(--accent); }
 button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .post-acts { display: inline-flex; align-items: center; gap: 14px; margin-left: auto; }
 @media (hover: hover) {
-  .post-acts > :not(.act-reply, .act-done) { opacity: 0; transition: opacity .15s; }
+  .post-acts > :not(.act-reply, .act-cm, .act-done) { opacity: 0; transition: opacity .15s; }
   .post:hover .post-acts > *, .post:focus-within .post-acts > *, .post-acts > [open] { opacity: 1; }
 }
 
