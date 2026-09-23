@@ -51,6 +51,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /t/{id}/mod", s.requireMod(s.moderateThread))
 	mux.HandleFunc("GET /new", s.requireUser(s.newThreadForm))
 	mux.HandleFunc("POST /new", s.requireUser(s.createThread))
+	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /u/{name}", s.userPage)
 	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.setRole))
 	mux.HandleFunc("POST /u/{name}/restrict", s.requireMod(s.restrictUser))
@@ -122,7 +123,7 @@ func (s *Server) parseForm(w http.ResponseWriter, r *http.Request) bool {
 
 func robots(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	_, _ = w.Write([]byte("User-agent: *\nDisallow: /admin\nDisallow: /new\nDisallow: /login\nDisallow: /register\nDisallow: /lang/\n"))
+	_, _ = w.Write([]byte("User-agent: *\nDisallow: /admin\nDisallow: /new\nDisallow: /login\nDisallow: /register\nDisallow: /lang/\nDisallow: /search\n"))
 }
 
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {

@@ -291,6 +291,14 @@
     if (holdIfUploading(e.detail.elt)) e.preventDefault();
   });
 
+  // 搜索表单提交时去掉空的条件，地址里只剩 ?q=……，方便复制。
+  document.addEventListener("formdata", function (e) {
+    if (!e.target.classList || !e.target.classList.contains("search-form")) return;
+    var empty = [];
+    e.formData.forEach(function (v, k) { if (v === "" && k !== "q") empty.push(k); });
+    empty.forEach(function (k) { e.formData.delete(k); });
+  });
+
   // 地址带 #锚点、锚点是一个折叠块时把它展开（比如从举报队列点"处理作者"到个人主页的 #ban）。
   function openHash() {
     var id = decodeURIComponent(location.hash.slice(1));

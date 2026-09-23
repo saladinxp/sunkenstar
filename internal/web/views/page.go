@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"hash/fnv"
+	"html"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -153,6 +154,62 @@ type ThreadData struct {
 	People     int                  // 发过言的人数（楼主也算）
 	ReplyTo    *ent.Post            // 回复框正在回复的楼层（没开 JS 时点"回复""引用"，或者回帖出错重新显示时）
 	Comments   map[int]CommentBlock // 楼层 ID → 楼中楼
+}
+
+// SearchData 是搜索页。
+type SearchData struct {
+	Query     string
+	Terms     []string // 拆出来的关键词，用来高亮
+	BoardID   int
+	TitleOnly bool
+	Page      int
+	Results   []*ent.Post // 楼层，带着主题、版块和作者
+	HasMore   bool
+	Boards    []*ent.Board
+	Err       string
+}
+
+// searchURL 是搜索结果第 page 页的地址，带着同样的条件。
+func searchURL(d SearchData, page int) string {
+	v := url.Values{"q": {d.Query}}
+	if d.BoardID > 0 {
+		v.Set("board", strconv.Itoa(d.BoardID))
+	}
+	if d.TitleOnly {
+		v.Set("in", "title")
+	}
+	if page > 1 {
+		v.Set("page", strconv.Itoa(page))
+	}
+	return "/search?" + v.Encode()
+}
+
+func searchPrev(d SearchData) string {
+	if d.Page <= 1 {
+		return ""
+	}
+	return searchURL(d, d.Page-1)
+}
+
+func searchNext(d SearchData) string {
+	if !d.HasMore {
+		return ""
+	}
+	return searchURL(d, d.Page+1)
+}
+
+// segHTML 把切好的文字拼成 HTML，命中的关键词包在 <mark> 里。直接拼字符串，
+// 免得模板在 <mark> 前后插空格。
+func segHTML(segs []forum.Seg) string {
+	var b strings.Builder
+	for _, s := range segs {
+		if s.Hit {
+			b.WriteString("<mark>" + html.EscapeString(s.Text) + "</mark>")
+		} else {
+			b.WriteString(html.EscapeString(s.Text))
+		}
+	}
+	return b.String()
 }
 
 // CommentBlock 是一层楼下面的楼中楼。

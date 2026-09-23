@@ -46,6 +46,7 @@ type Server struct {
 	authLimit   *limiter // 登录、注册
 	reportLimit *limiter // 举报
 	uploadLimit *limiter // 上传图片
+	searchLimit *limiter // 搜索（每次都要扫一遍楼层表）
 
 	store  upload.Store  // 上传的图片存在哪
 	imgSem chan struct{} // 同时处理的图片数
@@ -99,6 +100,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		authLimit:   newLimiter(rate.Every(10*time.Second), 6),
 		reportLimit: newLimiter(rate.Every(20*time.Second), 5),
 		uploadLimit: newLimiter(rate.Every(5*time.Second), 10),
+		searchLimit: newLimiter(rate.Every(2*time.Second), 10),
 		store:       store,
 		imgSem:      make(chan struct{}, 2),
 	}
@@ -172,7 +174,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit} {
 					l.cleanup(time.Hour)
 				}
 			}

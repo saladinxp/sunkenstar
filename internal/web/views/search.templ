@@ -1,0 +1,73 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// SearchPage 是搜索页：上面是搜索框和条件，下面是结果（楼层），关键词高亮。
+templ SearchPage(p Page, d SearchData) {
+	@Layout(p) {
+		<div class="narrow">
+			<p class="chip-mono">SEARCH</p>
+			<h1 class="form-title">{ i18n.T(ctx, "search.heading") }</h1>
+			<form class="card search-form" method="get" action="/search" role="search">
+				<div class="search-row">
+					<input type="search" name="q" value={ d.Query } maxlength="100" placeholder={ i18n.T(ctx, "search.placeholder") } aria-label={ i18n.T(ctx, "search.heading") } autofocus?={ d.Query == "" }/>
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "search.submit") }</button>
+				</div>
+				<div class="search-opts">
+					<select name="board" aria-label={ i18n.T(ctx, "search.board") }>
+						<option value="">{ i18n.T(ctx, "search.all_boards") }</option>
+						for _, b := range d.Boards {
+							<option value={ itoa(b.ID) } selected?={ b.ID == d.BoardID }>{ b.Name }</option>
+						}
+					</select>
+					<label class="radio">
+						<input type="radio" name="in" value="" checked?={ !d.TitleOnly }/>
+						<span>{ i18n.T(ctx, "search.in_all") }</span>
+					</label>
+					<label class="radio">
+						<input type="radio" name="in" value="title" checked?={ d.TitleOnly }/>
+						<span>{ i18n.T(ctx, "search.in_title") }</span>
+					</label>
+				</div>
+			</form>
+			if d.Err != "" {
+				<p class="form-error" role="alert">{ d.Err }</p>
+			} else if d.Query == "" {
+				<p class="empty">{ i18n.T(ctx, "search.hint") }</p>
+			} else if len(d.Results) == 0 {
+				<p class="empty">{ i18n.T(ctx, "search.none", d.Query) }</p>
+				@Pager(searchPrev(d), "", i18n.T(ctx, "search.page", d.Page))
+			} else {
+				<ol class="card search-list">
+					for _, r := range d.Results {
+						@searchItem(r, d.Terms)
+					}
+				</ol>
+				@Pager(searchPrev(d), searchNext(d), i18n.T(ctx, "search.page", d.Page))
+			}
+		</div>
+	}
+}
+
+templ searchItem(r *ent.Post, terms []string) {
+	<li class="search-item">
+		<a class="search-title" href={ floorURL(r.ThreadID, r.Floor) }>
+			@templ.Raw(segHTML(forum.Highlight(r.Edges.Thread.Title, terms)))
+		</a>
+		<p class="search-excerpt">
+			@templ.Raw(segHTML(forum.SearchExcerpt(r.BodyHTML, terms)))
+		</p>
+		<p class="search-meta">
+			if b := r.Edges.Thread.Edges.Board; b != nil {
+				<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+			}
+			<a href={ userURL(authorName(r.Edges.Author)) }>{ authorName(r.Edges.Author) }</a>
+			<span>· { floorLabel(ctx, r.Floor) }</span>
+			<span>· <time datetime={ isoTime(r.CreatedAt) } title={ fullTime(r.CreatedAt) }>{ i18n.RelTime(ctx, r.CreatedAt) }</time></span>
+		</p>
+	</li>
+}

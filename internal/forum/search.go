@@ -1,0 +1,231 @@
+package forum
+
+import (
+	"context"
+	"html"
+	"strings"
+	"unicode"
+
+	entsql "entgo.io/ent/dialect/sql"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/predicate"
+	"sunkenstar/internal/ent/thread"
+)
+
+// 搜索：在楼层内容和主题标题里找关键词。
+//
+// 用的是不区分大小写的子串匹配（PostgreSQL 的 ILIKE，SQLite 的 LIKE），中文不用分词，
+// 搜"快递"就能找到"快递站"。代价是每次都要扫一遍楼层表，几十万楼以内都很快；
+// 更大的站以后可以换成 PostgreSQL 的 pg_trgm 索引或者外接 Meilisearch。
+//
+// 规则：关键词按空格分开，最多 5 个，每个都要出现（可以一个在标题里、一个在 1 楼的内容里）；
+// 已删除的楼层和主题不算；最新的在前，每页 20 条。
+
+const (
+	SearchPerPage  = 20
+	maxSearchTerms = 5
+	maxSearchRunes = 100
+)
+
+// SearchOptions 是一次搜索的条件。
+type SearchOptions struct {
+	Query     string
+	BoardID   int  // 0 表示所有版块
+	TitleOnly bool // 只搜主题标题（结果是各主题的 1 楼）
+	Page      int
+}
+
+// SearchTerms 把搜索词拆成关键词：按空白分开，去掉重复的（不分大小写），最多 5 个，总长最多 100 个字。
+func SearchTerms(q string) []string {
+	if r := []rune(q); len(r) > maxSearchRunes {
+		q = string(r[:maxSearchRunes])
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, f := range strings.Fields(q) {
+		k := lowerRunes(f)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, f)
+		if len(out) == maxSearchTerms {
+			break
+		}
+	}
+	return out
+}
+
+// Search 返回匹配的楼层（带主题、版块和作者）和拆出来的关键词。第三个值表示后面还有没有。
+func (s *Service) Search(ctx context.Context, o SearchOptions) ([]*ent.Post, []string, bool, error) {
+	terms := SearchTerms(o.Query)
+	if len(terms) == 0 {
+		return nil, nil, false, nil
+	}
+	where := []predicate.Post{post.DeletedAtIsNil()}
+	live := []predicate.Thread{thread.DeletedAtIsNil()}
+	if o.BoardID > 0 {
+		live = append(live, thread.BoardID(o.BoardID))
+	}
+	where = append(where, post.HasThreadWith(live...))
+	if o.TitleOnly {
+		where = append(where, post.Floor(1))
+	}
+	for _, t := range terms {
+		inTitle := post.And(post.Floor(1), post.HasThreadWith(thread.TitleContainsFold(t)))
+		if o.TitleOnly {
+			where = append(where, inTitle)
+		} else {
+			where = append(where, post.Or(post.BodyContainsFold(t), inTitle))
+		}
+	}
+	page := max(o.Page, 1)
+	ps, err := s.db.Post.Query().
+		Where(where...).
+		WithThread(func(q *ent.ThreadQuery) { q.WithBoard() }).
+		WithAuthor().
+		Order(post.ByCreatedAt(entsql.OrderDesc()), post.ByID(entsql.OrderDesc())).
+		Offset((page - 1) * SearchPerPage).
+		Limit(SearchPerPage + 1).
+		All(ctx)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	more := len(ps) > SearchPerPage
+	if more {
+		ps = ps[:SearchPerPage]
+	}
+	return ps, terms, more, nil
+}
+
+// Seg 是一段文字，Hit 表示它是命中的关键词（页面上高亮）。
+type Seg struct {
+	Text string
+	Hit  bool
+}
+
+// Highlight 把 text 按关键词切成几段，命中的段 Hit 为 true。不分大小写。
+func Highlight(text string, terms []string) []Seg {
+	return highlight([]rune(text), terms)
+}
+
+// SearchExcerpt 从渲染好的楼层 HTML 里取一段纯文字：从第一个命中的关键词前面一点开始，最多 140 个字，
+// 前后被截掉时加"…"，关键词高亮。内容里没有关键词（只是标题命中）时取开头。
+func SearchExcerpt(bodyHTML string, terms []string) []Seg {
+	const before, width = 30, 140
+	text := []rune(PlainText(bodyHTML))
+	lower := []rune(lowerRunes(string(text)))
+	start := 0
+	if i, _ := firstHit(lower, lowerTerms(terms), 0); i > before {
+		start = i - before
+	}
+	end := min(len(text), start+width)
+	segs := highlight(text[start:end], terms)
+	if start > 0 {
+		segs = append([]Seg{{Text: "…"}}, segs...)
+	}
+	if end < len(text) {
+		segs = append(segs, Seg{Text: "…"})
+	}
+	return segs
+}
+
+// PlainText 把渲染好的 HTML 变成一行纯文字：去掉标签（段落、换行、列表项之间留一个空格），还原实体，压缩空白。
+func PlainText(h string) string {
+	var b strings.Builder
+	for len(h) > 0 {
+		i := strings.IndexByte(h, '<')
+		if i < 0 {
+			b.WriteString(h)
+			break
+		}
+		b.WriteString(h[:i])
+		j := strings.IndexByte(h[i:], '>')
+		if j < 0 {
+			break
+		}
+		if blockTag(h[i+1 : i+j]) {
+			b.WriteByte(' ')
+		}
+		h = h[i+j+1:]
+	}
+	return strings.Join(strings.Fields(html.UnescapeString(b.String())), " ")
+}
+
+// blockTag 表示标签前后应该留空格（块级元素和换行）。
+func blockTag(tag string) bool {
+	tag = strings.TrimPrefix(tag, "/")
+	if i := strings.IndexAny(tag, " \t\n/"); i >= 0 {
+		tag = tag[:i]
+	}
+	switch strings.ToLower(tag) {
+	case "p", "br", "li", "ul", "ol", "div", "blockquote", "pre", "h1", "h2", "h3", "h4", "h5", "h6",
+		"table", "tr", "td", "th", "hr":
+		return true
+	}
+	return false
+}
+
+func highlight(text []rune, terms []string) []Seg {
+	lower := []rune(lowerRunes(string(text)))
+	lt := lowerTerms(terms)
+	var segs []Seg
+	pos := 0
+	for pos < len(text) {
+		i, n := firstHit(lower, lt, pos)
+		if i < 0 {
+			break
+		}
+		if i > pos {
+			segs = append(segs, Seg{Text: string(text[pos:i])})
+		}
+		segs = append(segs, Seg{Text: string(text[i : i+n]), Hit: true})
+		pos = i + n
+	}
+	if pos < len(text) {
+		segs = append(segs, Seg{Text: string(text[pos:])})
+	}
+	return segs
+}
+
+// firstHit 返回从 from 开始第一个命中的位置和长度（同一位置命中几个时取最长的），没有时返回 -1。
+func firstHit(lower []rune, terms [][]rune, from int) (int, int) {
+	for i := from; i < len(lower); i++ {
+		n := 0
+		for _, t := range terms {
+			if len(t) > n && i+len(t) <= len(lower) && equalRunes(lower[i:i+len(t)], t) {
+				n = len(t)
+			}
+		}
+		if n > 0 {
+			return i, n
+		}
+	}
+	return -1, 0
+}
+
+func equalRunes(a, b []rune) bool {
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// lowerRunes 逐个字符转小写，字符数不变（strings.ToLower 对个别字符会改变长度，位置就对不上了）。
+func lowerRunes(s string) string {
+	return strings.Map(unicode.ToLower, s)
+}
+
+func lowerTerms(terms []string) [][]rune {
+	out := make([][]rune, 0, len(terms))
+	for _, t := range terms {
+		if t != "" {
+			out = append(out, []rune(lowerRunes(t)))
+		}
+	}
+	return out
+}
