@@ -15,6 +15,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/a-h/templ"
+
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/modlog"
@@ -52,8 +54,28 @@ type Page struct {
 	Unread      int                // 当前用户的未读通知数
 	UploadMax   int64              // 能上传图片时是单张图片的大小上限（字节），不能上传（没登录、上传关闭）时是 0
 	CanCheckin  bool               // 当前用户今天还没签到：页头显示签到按钮
+	LiveThread  int                // 帖子页的主题 ID：订阅这个主题的新回复
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
+}
+
+// bodyAttrs 是 <body> 上给 app.js 用的属性：data-live 是实时推送的地址（帖子页订阅这个主题，
+// 登录了还订阅自己的通知；游客在别的页面上不连），data-me 是当前用户 ID（自己发的回帖不提示）。
+func (p Page) bodyAttrs() templ.Attributes {
+	a := templ.Attributes{}
+	if p.Bare {
+		return a
+	}
+	switch {
+	case p.LiveThread > 0:
+		a["data-live"] = "/live?t=" + strconv.Itoa(p.LiveThread)
+	case p.User != nil:
+		a["data-live"] = "/live"
+	}
+	if p.User != nil {
+		a["data-me"] = strconv.Itoa(p.User.ID)
+	}
+	return a
 }
 
 // Stage 是品牌的"苏醒阶段"，跟着版本走：星星先沉在海平线下（蛰伏），慢慢浮出透光（微光），

@@ -62,7 +62,7 @@ templ ThreadPage(p Page, d ThreadData) {
 							<span>{ i18n.T(ctx, "thread.all_replies") }</span>
 							<b>{ fmtNum(ctx, d.Thread.ReplyCount) }</b>
 						</h2>
-						<ol class="posts" id="posts">
+						<ol class="posts" id="posts" data-thread={ itoa(d.Thread.ID) } data-page={ itoa(d.Page) } data-per={ itoa(forum.PostsPerPage) } data-last={ itoa(d.Thread.ReplyCount + 1) }>
 							for _, post := range d.replies() {
 								@PostItem(d.Thread, post, d.Reactions[post.ID], d.Viewer, d.Comments[post.ID])
 							}
@@ -73,6 +73,17 @@ templ ThreadPage(p Page, d ThreadData) {
 					</section>
 					@Pager(threadPrev(d), threadNext(d), i18n.T(ctx, "pager.page", d.Page, d.Pages))
 					@ReplyBox(p, d)
+					if p.LiveThread > 0 {
+						<button
+							type="button"
+							class="live-pill"
+							id="live-pill"
+							hidden
+							aria-live="polite"
+							data-one={ i18n.T(ctx, "live.new_one") }
+							data-many={ i18n.T(ctx, "live.new", "{n}") }
+						></button>
+					}
 				</div>
 				<aside class="topic-side">
 					<div class="topic-side-in">
@@ -81,6 +92,13 @@ templ ThreadPage(p Page, d ThreadData) {
 				</aside>
 			</div>
 		</article>
+	}
+}
+
+// NewPosts 是就地加载的新楼层：实时提示"有新回复"以后点一下，追加到 #posts 末尾。
+templ NewPosts(d ThreadData) {
+	for _, post := range d.Posts {
+		@PostItem(d.Thread, post, d.Reactions[post.ID], d.Viewer, d.Comments[post.ID])
 	}
 }
 

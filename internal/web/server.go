@@ -58,6 +58,8 @@ type Server struct {
 	statsMu sync.Mutex
 	stats   *forum.Stats
 	statsAt time.Time
+
+	live *liveHub // 实时推送的连接
 }
 
 // New 创建 Server。upd 为 nil 时不提供在线升级；bak 为 nil 时不自动备份，后台仍然可以手动备份。
@@ -103,7 +105,10 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		searchLimit: newLimiter(rate.Every(2*time.Second), 10),
 		store:       store,
 		imgSem:      make(chan struct{}, 2),
+		live:        newLiveHub(),
 	}
+	// 新回复、新通知在事务提交以后推给打开着的页面。
+	svc.Events = s.onEvent
 	if smtp != nil {
 		if smtp.From.Name == "" {
 			// 发件人没写名字就用站名，收件箱里显示"沉星"而不是一串地址。
@@ -147,7 +152,12 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
 
 // StartBackground 启动后台任务：定时重算热度、清理过期会话、邮件令牌、旧通知和限流记录。ctx 取消时退出。
+// ctx 取消时还会断开所有实时推送的长连接，不然关闭服务器时要等它们超时。
 func (s *Server) StartBackground(ctx context.Context) {
+	go func() {
+		<-ctx.Done()
+		s.live.close()
+	}()
 	go func() {
 		hot := time.NewTicker(10 * time.Minute)
 		hourly := time.NewTicker(time.Hour)

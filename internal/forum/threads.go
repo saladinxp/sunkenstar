@@ -189,7 +189,7 @@ func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID in
 		for _, id := range r.mentions {
 			to.add(id, notification.KindMention)
 		}
-		if err := notify(ctx, tx, author.ID, p.ID, now, to); err != nil {
+		if err := s.notify(ctx, tx, author.ID, p.ID, now, to); err != nil {
 			return err
 		}
 		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonThread, ExpThread, p.ID, 0, now); err != nil {
@@ -272,7 +272,8 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonReply, ExpReply, p.ID, 0, now); err != nil {
 			return err
 		}
-		return notify(ctx, tx, author.ID, p.ID, now, to)
+		s.emit(tx, Event{Kind: EventReply, ThreadID: threadID, Floor: floor, ActorID: author.ID})
+		return s.notify(ctx, tx, author.ID, p.ID, now, to)
 	})
 	if err != nil {
 		return nil, err

@@ -6,7 +6,8 @@ import (
 )
 
 // Bell 是页头的通知铃铛，有未读时右上角显示数字。
-// 每两分钟用 htmx 自己刷新一次；登录过期时服务器返回 204，铃铛保持原样。
+// 实时推送收到新通知时（app.js 在 body 上触发 bell 事件）马上刷新；推送连不上时每两分钟刷新一次兜底。
+// 登录过期时服务器返回 204，铃铛保持原样。
 templ Bell(n int) {
 	<a
 		class={ "icon-btn", "bell", templ.KV("bell-on", n > 0) }
@@ -15,7 +16,7 @@ templ Bell(n int) {
 		title={ bellTitle(ctx, n) }
 		aria-label={ bellTitle(ctx, n) }
 		hx-get="/notifications/bell"
-		hx-trigger="every 120s"
+		hx-trigger="every 120s, bell from:body"
 		hx-swap="outerHTML"
 	>
 		<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">

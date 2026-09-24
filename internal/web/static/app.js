@@ -325,14 +325,115 @@
     if (ta) ta.style.height = "";
   });
 
-  // 新楼层追加进来以后，闪一下并滚到它。
+  // ---- 实时推送：别人回帖时提示"有 N 条新回复"，有新通知时马上刷新铃铛 ----
+  // <body data-live> 是推送地址（帖子页订阅这个主题，登录了还订阅自己的通知）。浏览器不支持、
+  // 服务器拒绝（连接满了）时什么都不做：铃铛照旧每两分钟刷新，新回复要刷新页面才看得到。
+  var floorOf = function (li) { return parseInt(li.id.slice(1), 10) || 0; };
+  var liveCut = -1; // 正在就地加载新楼层：楼层号大于它的楼先去掉，再按顺序加回来
+  var live = (function () {
+    var url = document.body.getAttribute("data-live");
+    var posts = $("#posts"), pill = $("#live-pill");
+    var me = document.body.getAttribute("data-me") || "";
+    var known = posts ? parseInt(posts.getAttribute("data-last"), 10) || 0 : 0; // 知道的最新楼层
+    var pending = []; // 推送来了、还没显示的楼层号
+    var es = null, opened = false, idle = null;
+    var has = function (f) { return !!document.getElementById("f" + f); };
+
+    function show() {
+      pending = pending.filter(function (f) { return !has(f); }).sort(function (a, b) { return a - b; });
+      if (!pill) return;
+      pill.hidden = pending.length === 0 || liveCut >= 0;
+      var tpl = pending.length === 1 ? pill.getAttribute("data-one") : pill.getAttribute("data-many");
+      pill.textContent = (tpl || "").replace("{n}", pending.length);
+    }
+    // 楼层 f 是新的：不在页面上、也没记下来过时记下来。
+    function add(f) {
+      if (posts && f > 1 && !has(f) && pending.indexOf(f) < 0) pending.push(f);
+    }
+    var bell = function () { if (window.htmx) htmx.trigger(document.body, "bell"); };
+
+    function connect() {
+      if (!url || !window.EventSource || es) return;
+      es = new EventSource(url);
+      es.onopen = function () {
+        // 重连（断线、切回前台、服务器重启）以后，断开期间的通知可能漏了，刷新一次铃铛。
+        if (opened) bell();
+        opened = true;
+      };
+      // 连上时服务器先告诉我们最新楼层，断开期间漏掉的新回复在这里补上。
+      es.addEventListener("floor", function (e) {
+        var d;
+        try { d = JSON.parse(e.data); } catch (err) { return; }
+        for (var f = known + 1; f <= d.last && f - known <= 1000; f++) add(f);
+        known = Math.max(known, d.last);
+        show();
+      });
+      es.addEventListener("reply", function (e) {
+        var d;
+        try { d = JSON.parse(e.data); } catch (err) { return; }
+        known = Math.max(known, d.floor);
+        // 自己发的（这个标签页或者别的标签页）不提示。
+        if (String(d.author) !== me) add(d.floor);
+        show();
+      });
+      es.addEventListener("bell", bell);
+    }
+    function disconnect() {
+      if (es) { es.close(); es = null; }
+    }
+    connect();
+    // 切到后台一分钟就断开，切回来再连（HTTP/1.1 下一个站最多 6 条连接，别让后台的标签页占着）。
+    document.addEventListener("visibilitychange", function () {
+      clearTimeout(idle);
+      if (document.hidden) idle = setTimeout(disconnect, 60000);
+      else connect();
+    });
+    // 离开页面时断开；从往返缓存（后退）回来时重新连上。
+    window.addEventListener("pagehide", disconnect);
+    window.addEventListener("pageshow", function (e) { if (e.persisted) connect(); });
+
+    // 点提示：第一条新楼层在这一页就地加载这一页里的新楼层（下一页的留着，再点一次翻过去），否则跳到它所在的页。
+    if (pill && posts) pill.addEventListener("click", function () {
+      show();
+      if (!pending.length) return;
+      var per = parseInt(posts.getAttribute("data-per"), 10) || 30;
+      var page = parseInt(posts.getAttribute("data-page"), 10) || 1;
+      var id = posts.getAttribute("data-thread"), first = pending[0];
+      var pageOf = Math.floor((first - 1) / per) + 1;
+      if (pageOf !== page || !window.htmx) {
+        location.href = "/t/" + id + "?page=" + pageOf + "#f" + first;
+        return;
+      }
+      liveCut = first - 1;
+      show();
+      htmx.ajax("GET", "/t/" + id + "/new?after=" + liveCut + "&page=" + page, { source: posts, target: posts, swap: "beforeend" })
+        .then(function () { liveCut = -1; show(); }, function () { liveCut = -1; show(); });
+    });
+    return { show: show };
+  })();
+
+  // 就地加载新楼层：换进来之前先去掉页面上楼层号更大的楼（刚发的回帖），免得重复、乱序。
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    var t = e.detail.target;
+    if (liveCut < 0 || !t || t.id !== "posts" || !e.detail.shouldSwap) return;
+    var path = (e.detail.pathInfo && e.detail.pathInfo.requestPath) || "";
+    if (path.indexOf("/new?") < 0) return;
+    t.querySelectorAll(":scope > .post").forEach(function (li) { if (floorOf(li) > liveCut) li.remove(); });
+  });
+
+  // 新楼层追加进来以后，闪一下并滚到它（就地加载的一批新楼层都闪，滚到第一条）。
   document.addEventListener("htmx:afterSwap", function (e) {
     if (!e.detail.target || e.detail.target.id !== "posts") return;
-    var posts = e.detail.target.querySelectorAll(".post");
-    var last = posts[posts.length - 1];
-    if (!last) return;
-    last.classList.add("post-new");
-    last.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    var posts = e.detail.target.querySelectorAll(":scope > .post");
+    var fresh = [];
+    if (liveCut >= 0) {
+      posts.forEach(function (li) { if (floorOf(li) > liveCut) fresh.push(li); });
+    } else if (posts.length) {
+      fresh.push(posts[posts.length - 1]);
+    }
+    fresh.forEach(function (li) { li.classList.add("post-new"); });
+    if (fresh[0]) fresh[0].scrollIntoView({ block: "nearest", behavior: "smooth" });
+    live.show();
   });
 
   // 楼中楼整块换掉以后（展开、翻页、发表），刚发的评论滚到看得见的地方。

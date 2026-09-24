@@ -190,7 +190,7 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 				for _, id := range r.mentions {
 					to.add(id, notification.KindMention)
 				}
-				if err := notify(ctx, tx, p.AuthorID, p.ID, now, to); err != nil {
+				if err := s.notify(ctx, tx, p.AuthorID, p.ID, now, to); err != nil {
 					return err
 				}
 			}

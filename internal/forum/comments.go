@@ -214,7 +214,7 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonComment, ExpComment, 0, c.ID, now); err != nil {
 			return err
 		}
-		return notifyComment(ctx, tx, author.ID, p.ID, c.ID, now, to)
+		return s.notifyComment(ctx, tx, author.ID, p.ID, c.ID, now, to)
 	})
 	if err != nil {
 		return nil, err

@@ -104,7 +104,7 @@ func renderWith(ctx context.Context, c *ent.Client, body string, fn func(string,
 }
 
 // notify 在发帖、回帖、编辑的事务里写通知。已经有通知的人不会重复收到（唯一索引兜底）。
-func notify(ctx context.Context, tx *ent.Tx, actorID, postID int, now time.Time, to recipients) error {
+func (s *Service) notify(ctx context.Context, tx *ent.Tx, actorID, postID int, now time.Time, to recipients) error {
 	delete(to, actorID)
 	if len(to) == 0 {
 		return nil
@@ -114,6 +114,7 @@ func notify(ctx context.Context, tx *ent.Tx, actorID, postID int, now time.Time,
 		uids = append(uids, id)
 	}
 	slices.Sort(uids)
+	s.emit(tx, Event{Kind: EventNotify, ActorID: actorID, Users: uids})
 	bulk := make([]*ent.NotificationCreate, len(uids))
 	for i, id := range uids {
 		bulk[i] = tx.Notification.Create().
@@ -128,7 +129,7 @@ func notify(ctx context.Context, tx *ent.Tx, actorID, postID int, now time.Time,
 
 // notifyComment 在发评论的事务里写通知。和 notify 不同，已经有通知的人会更新成这一条：
 // 一层楼对一个人只留一条，换成最新的触发人和评论，重新算未读。
-func notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID, commentID int, now time.Time, to recipients) error {
+func (s *Service) notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID, commentID int, now time.Time, to recipients) error {
 	delete(to, actorID)
 	if len(to) == 0 {
 		return nil
@@ -138,6 +139,7 @@ func notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID, commentID i
 		uids = append(uids, id)
 	}
 	slices.Sort(uids)
+	s.emit(tx, Event{Kind: EventNotify, ActorID: actorID, Users: uids})
 	bulk := make([]*ent.NotificationCreate, len(uids))
 	for i, id := range uids {
 		bulk[i] = tx.Notification.Create().

@@ -552,6 +552,9 @@ var zh = map[string]string{
 	"log.purged":            "删除了最近 24 小时的 %d 条",
 	"log.dismissed":         "%d 条举报",
 
+	"live.new":     "有 %s 条新回复，点击加载",
+	"live.new_one": "有 1 条新回复，点击加载",
+
 	"notif.heading":      "通知",
 	"notif.read_all":     "全部标为已读",
 	"notif.empty":        "还没有通知。有人回复你、或者在帖子里 @ 你的时候，会在这里告诉你。",
@@ -1234,6 +1237,9 @@ var en = map[string]string{
 	"log.comment_delete":    "Deleted comment",
 	"log.purged":            "%d posts from the last 24 hours",
 	"log.dismissed":         "%d reports",
+
+	"live.new":     "%s new replies · show",
+	"live.new_one": "1 new reply · show",
 
 	"notif.heading":      "Notifications",
 	"notif.read_all":     "Mark all as read",

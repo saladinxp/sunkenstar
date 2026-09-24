@@ -9,6 +9,7 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -44,6 +45,11 @@ type Service struct {
 	VerifyEmail bool
 	// Loc 是站点时区，签到和"每天的经验上限"按它换日。为空时用服务器的时区。
 	Loc *time.Location
+	// Events 收实时事件（新回复、有新通知），网页层用它推给打开着页面的人。在事务提交以后调用，不能阻塞。
+	Events func(Event)
+
+	evMu    sync.Mutex
+	evQueue map[*ent.Tx][]Event // 还没提交的事务里排着的事件
 
 	settings settingCache
 }
@@ -58,6 +64,66 @@ func (s *Service) DB() *ent.Client { return s.db }
 
 // Dialect 返回数据库类型。
 func (s *Service) Dialect() string { return s.dialect }
+
+// EventKind 是实时事件的种类。
+type EventKind int
+
+const (
+	EventReply  EventKind = iota + 1 // 有人回帖：ThreadID、Floor、ActorID
+	EventNotify                      // 有人收到了新通知（或者通知更新成了未读）：Users
+)
+
+// Event 是推给网页层的实时事件。
+type Event struct {
+	Kind     EventKind
+	ThreadID int
+	Floor    int
+	ActorID  int
+	Users    []int
+}
+
+// emit 在事务提交成功以后发出事件：没提交的数据不能先让别人看到，回滚了也不该发。
+// 同一个事务里的事件先排队，每个事务只挂一个提交钩子，提交以后按发出的顺序一条条送出
+// （ent 的多个提交钩子是倒着执行的，各挂各的顺序会反）。
+func (s *Service) emit(tx *ent.Tx, e Event) {
+	if s.Events == nil {
+		return
+	}
+	s.evMu.Lock()
+	if s.evQueue == nil {
+		s.evQueue = map[*ent.Tx][]Event{}
+	}
+	q, queued := s.evQueue[tx]
+	s.evQueue[tx] = append(q, e)
+	s.evMu.Unlock()
+	if queued {
+		return
+	}
+	take := func() []Event {
+		s.evMu.Lock()
+		defer s.evMu.Unlock()
+		q := s.evQueue[tx]
+		delete(s.evQueue, tx)
+		return q
+	}
+	tx.OnCommit(func(next ent.Committer) ent.Committer {
+		return ent.CommitFunc(func(ctx context.Context, tx *ent.Tx) error {
+			err := next.Commit(ctx, tx)
+			for _, e := range take() {
+				if err == nil {
+					s.Events(e)
+				}
+			}
+			return err
+		})
+	})
+	tx.OnRollback(func(next ent.Rollbacker) ent.Rollbacker {
+		return ent.RollbackFunc(func(ctx context.Context, tx *ent.Tx) error {
+			take()
+			return next.Rollback(ctx, tx)
+		})
+	})
+}
 
 // tx 在事务里执行 fn。所有写操作都应该走这里，这样变更日志和数据变更才能一起提交或回滚。
 func (s *Service) tx(ctx context.Context, fn func(tx *ent.Tx) error) (err error) {

@@ -28,6 +28,7 @@ type env struct {
 	srv  *httptest.Server
 	svc  *forum.Service
 	cfg  *config.Config
+	web  *web.Server
 	logs *syncBuffer // 程序的日志
 }
 
@@ -90,7 +91,7 @@ func newEnvOpts(t *testing.T, mkUpd func(*config.Config) *update.Updater, args [
 	}
 	srv := httptest.NewServer(s)
 	t.Cleanup(srv.Close)
-	return &env{t: t, srv: srv, svc: svc, cfg: cfg, logs: logs}
+	return &env{t: t, srv: srv, svc: svc, cfg: cfg, web: s, logs: logs}
 }
 
 // client 是一个带 Cookie 的浏览器。follow 为 false 时不自动跟随跳转。
@@ -212,7 +213,8 @@ func TestForumFlow(t *testing.T) {
 	threadPath := res.Request.URL.Path
 	// 1 楼单独一张卡片，回复列表还是空的，提示抢沙发。
 	if !strings.Contains(html, `<ol class="posts posts-op"><li class="post post-op" id="f1">`) ||
-		!strings.Contains(html, `<ol class="posts" id="posts"></ol>`) || !strings.Contains(html, `class="replies-empty"`) {
+		!regexp.MustCompile(`<ol class="posts" id="posts" data-thread="\d+" data-page="1" data-per="30" data-last="1"></ol>`).MatchString(html) ||
+		!strings.Contains(html, `class="replies-empty"`) {
 		t.Fatal("没有回复时应该是 1 楼卡片加空的回复列表和抢沙发提示")
 	}
 
@@ -226,7 +228,7 @@ func TestForumFlow(t *testing.T) {
 
 	// 刷新以后 2 楼在回复列表里，1 楼不在；侧栏的参与人数是 1（只有楼主自己）。
 	_, html = e.do(c, "GET", threadPath, nil, nil)
-	if !strings.Contains(html, `<ol class="posts" id="posts"><li class="post" id="f2">`) || strings.Contains(html, `class="replies-empty"`) {
+	if !regexp.MustCompile(`<ol class="posts" id="posts"[^>]*><li class="post" id="f2">`).MatchString(html) || strings.Contains(html, `class="replies-empty"`) {
 		t.Fatal("回复列表里应该从 2 楼开始，也不再显示抢沙发提示")
 	}
 	if !strings.Contains(html, `<dt>参与</dt><dd>1</dd>`) {

@@ -1,0 +1,88 @@
+package forum_test
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"testing"
+
+	"sunkenstar/internal/forum"
+)
+
+// 回帖、@ 人、楼中楼都会发出实时事件；发不出去的（被锁、内容不合格）不发。
+func TestEvents(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		var mu sync.Mutex
+		var got []forum.Event
+		s.Events = func(e forum.Event) {
+			mu.Lock()
+			got = append(got, e)
+			mu.Unlock()
+		}
+		take := func() []forum.Event {
+			mu.Lock()
+			defer mu.Unlock()
+			out := got
+			got = nil
+			return out
+		}
+
+		op := register(t, s, "阿猫")
+		dog := register(t, s, "小狗子")
+		mochi := register(t, s, "Mochi")
+		if err := s.EnsureDefaultBoards(ctx, "zh-CN"); err != nil {
+			t.Fatal(err)
+		}
+		boards, _ := s.Boards(ctx)
+		th, err := s.CreateThread(ctx, op, boards[0].ID, "实时测试", "1 楼")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ev := take(); len(ev) != 0 {
+			t.Fatalf("没 @ 人的新主题不需要推送：%+v", ev)
+		}
+
+		// 小狗子回帖并 @Mochi：主题收到新楼层，楼主和 Mochi 的铃铛要刷新。
+		f2, err := s.Reply(ctx, dog, th.ID, "沙发 @Mochi", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev := take()
+		if len(ev) != 2 {
+			t.Fatalf("应该有一条新回复、一条通知：%+v", ev)
+		}
+		if r := ev[0]; r.Kind != forum.EventReply || r.ThreadID != th.ID || r.Floor != f2.Floor || r.ActorID != dog.ID {
+			t.Fatalf("新回复事件不对：%+v", r)
+		}
+		n := ev[1]
+		slices.Sort(n.Users)
+		if n.Kind != forum.EventNotify || !slices.Equal(n.Users, []int{op.ID, mochi.ID}) {
+			t.Fatalf("通知事件应该发给楼主和 Mochi：%+v", n)
+		}
+
+		// 楼主自己回帖：主题有新楼层，但没有人要收通知。
+		if _, err := s.Reply(ctx, op, th.ID, "楼主自己顶一下", 0); err != nil {
+			t.Fatal(err)
+		}
+		if ev := take(); len(ev) != 1 || ev[0].Kind != forum.EventReply || ev[0].Floor != 3 {
+			t.Fatalf("自己回自己只有新回复事件：%+v", ev)
+		}
+
+		// 楼中楼：只刷新被评论的人的铃铛，不算新楼层。
+		if _, err := s.AddComment(ctx, mochi, f2.ID, "同意", 0); err != nil {
+			t.Fatal(err)
+		}
+		if ev := take(); len(ev) != 1 || ev[0].Kind != forum.EventNotify || !slices.Equal(ev[0].Users, []int{dog.ID}) {
+			t.Fatalf("楼中楼应该只通知 2 楼作者：%+v", ev)
+		}
+
+		// 回帖失败（内容为空）时什么都不发。
+		if _, err := s.Reply(ctx, dog, th.ID, "   ", 0); err == nil {
+			t.Fatal("空回帖应该失败")
+		}
+		if ev := take(); len(ev) != 0 {
+			t.Fatalf("失败的回帖不应该发事件：%+v", ev)
+		}
+	})
+}

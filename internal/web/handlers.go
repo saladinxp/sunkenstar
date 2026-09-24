@@ -39,6 +39,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /b/{slug}", s.board)
 	mux.HandleFunc("GET /t/{id}", s.thread)
 	mux.HandleFunc("POST /t/{id}/reply", s.requireUser(s.reply))
+	mux.HandleFunc("GET /t/{id}/new", s.newPosts)
+	mux.HandleFunc("GET /live", s.liveStream)
 	mux.HandleFunc("POST /p/{id}/react", s.requireUser(s.react))
 	mux.HandleFunc("GET /p/{id}/edit", s.requireUser(s.editForm))
 	mux.HandleFunc("POST /p/{id}/edit", s.requireUser(s.editPost))
@@ -295,6 +297,9 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		}
 	}
 	p := s.page(r, t.Title)
+	if t.DeletedAt == nil {
+		p.LiveThread = t.ID
+	}
 	if p.Unread > 0 {
 		// 这一页上的楼层算读过了：把对应的通知标为已读，铃铛上的数字跟着变。
 		var live []int

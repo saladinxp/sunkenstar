@@ -25,7 +25,7 @@ templ Layout(p Page) {
 			<script src={ AssetURL("htmx.min.js") } defer></script>
 			<script src={ AssetURL("app.js") } defer></script>
 		</head>
-		<body>
+		<body { p.bodyAttrs()... }>
 			<header class="top">
 				<div class="wrap top-in">
 					<a class="brand" href="/">
