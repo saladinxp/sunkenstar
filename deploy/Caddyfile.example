@@ -2,6 +2,8 @@
 # 并自动带上 X-Forwarded-For 和 X-Forwarded-Proto。forum.example.com 换成你的域名。
 
 forum.example.com {
-	encode zstd gzip
+	# 实时推送（/live）不压缩：一条只有几十个字节，也免得压缩层攒着不发
+	@compress not path /live
+	encode @compress zstd gzip
 	reverse_proxy 127.0.0.1:8080
 }
