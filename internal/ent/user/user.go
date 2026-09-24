@@ -43,6 +43,18 @@ const (
 	FieldBanReason = "ban_reason"
 	// FieldEmailVerified holds the string denoting the email_verified field in the database.
 	FieldEmailVerified = "email_verified"
+	// FieldExp holds the string denoting the exp field in the database.
+	FieldExp = "exp"
+	// FieldTitle holds the string denoting the title field in the database.
+	FieldTitle = "title"
+	// FieldTitleLocked holds the string denoting the title_locked field in the database.
+	FieldTitleLocked = "title_locked"
+	// FieldCheckinDay holds the string denoting the checkin_day field in the database.
+	FieldCheckinDay = "checkin_day"
+	// FieldCheckinStreak holds the string denoting the checkin_streak field in the database.
+	FieldCheckinStreak = "checkin_streak"
+	// FieldCheckinTotal holds the string denoting the checkin_total field in the database.
+	FieldCheckinTotal = "checkin_total"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
 	EdgeSessions = "sessions"
 	// EdgeThreads holds the string denoting the threads edge name in mutations.
@@ -69,6 +81,10 @@ const (
 	EdgeUploads = "uploads"
 	// EdgeTokens holds the string denoting the tokens edge name in mutations.
 	EdgeTokens = "tokens"
+	// EdgeCheckins holds the string denoting the checkins edge name in mutations.
+	EdgeCheckins = "checkins"
+	// EdgeExpLogs holds the string denoting the exp_logs edge name in mutations.
+	EdgeExpLogs = "exp_logs"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -162,6 +178,20 @@ const (
 	TokensInverseTable = "user_tokens"
 	// TokensColumn is the table column denoting the tokens relation/edge.
 	TokensColumn = "user_id"
+	// CheckinsTable is the table that holds the checkins relation/edge.
+	CheckinsTable = "checkins"
+	// CheckinsInverseTable is the table name for the Checkin entity.
+	// It exists in this package in order to avoid circular dependency with the "checkin" package.
+	CheckinsInverseTable = "checkins"
+	// CheckinsColumn is the table column denoting the checkins relation/edge.
+	CheckinsColumn = "user_id"
+	// ExpLogsTable is the table that holds the exp_logs relation/edge.
+	ExpLogsTable = "exp_logs"
+	// ExpLogsInverseTable is the table name for the ExpLog entity.
+	// It exists in this package in order to avoid circular dependency with the "explog" package.
+	ExpLogsInverseTable = "exp_logs"
+	// ExpLogsColumn is the table column denoting the exp_logs relation/edge.
+	ExpLogsColumn = "user_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -181,6 +211,12 @@ var Columns = []string{
 	FieldBanBy,
 	FieldBanReason,
 	FieldEmailVerified,
+	FieldExp,
+	FieldTitle,
+	FieldTitleLocked,
+	FieldCheckinDay,
+	FieldCheckinStreak,
+	FieldCheckinTotal,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -214,6 +250,22 @@ var (
 	DefaultBanReason string
 	// BanReasonValidator is a validator for the "ban_reason" field. It is called by the builders before save.
 	BanReasonValidator func(string) error
+	// DefaultExp holds the default value on creation for the "exp" field.
+	DefaultExp int
+	// DefaultTitle holds the default value on creation for the "title" field.
+	DefaultTitle string
+	// TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	TitleValidator func(string) error
+	// DefaultTitleLocked holds the default value on creation for the "title_locked" field.
+	DefaultTitleLocked bool
+	// DefaultCheckinDay holds the default value on creation for the "checkin_day" field.
+	DefaultCheckinDay string
+	// CheckinDayValidator is a validator for the "checkin_day" field. It is called by the builders before save.
+	CheckinDayValidator func(string) error
+	// DefaultCheckinStreak holds the default value on creation for the "checkin_streak" field.
+	DefaultCheckinStreak int
+	// DefaultCheckinTotal holds the default value on creation for the "checkin_total" field.
+	DefaultCheckinTotal int
 )
 
 // Role defines the type for the "role" enum field.
@@ -342,6 +394,36 @@ func ByBanReason(opts ...sql.OrderTermOption) OrderOption {
 // ByEmailVerified orders the results by the email_verified field.
 func ByEmailVerified(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEmailVerified, opts...).ToFunc()
+}
+
+// ByExp orders the results by the exp field.
+func ByExp(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldExp, opts...).ToFunc()
+}
+
+// ByTitle orders the results by the title field.
+func ByTitle(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTitle, opts...).ToFunc()
+}
+
+// ByTitleLocked orders the results by the title_locked field.
+func ByTitleLocked(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTitleLocked, opts...).ToFunc()
+}
+
+// ByCheckinDay orders the results by the checkin_day field.
+func ByCheckinDay(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCheckinDay, opts...).ToFunc()
+}
+
+// ByCheckinStreak orders the results by the checkin_streak field.
+func ByCheckinStreak(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCheckinStreak, opts...).ToFunc()
+}
+
+// ByCheckinTotal orders the results by the checkin_total field.
+func ByCheckinTotal(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCheckinTotal, opts...).ToFunc()
 }
 
 // BySessionsCount orders the results by sessions count.
@@ -525,6 +607,34 @@ func ByTokens(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newTokensStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByCheckinsCount orders the results by checkins count.
+func ByCheckinsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCheckinsStep(), opts...)
+	}
+}
+
+// ByCheckins orders the results by checkins terms.
+func ByCheckins(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCheckinsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByExpLogsCount orders the results by exp_logs count.
+func ByExpLogsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newExpLogsStep(), opts...)
+	}
+}
+
+// ByExpLogs orders the results by exp_logs terms.
+func ByExpLogs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newExpLogsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -614,5 +724,19 @@ func newTokensStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(TokensInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, TokensTable, TokensColumn),
+	)
+}
+func newCheckinsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CheckinsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CheckinsTable, CheckinsColumn),
+	)
+}
+func newExpLogsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ExpLogsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ExpLogsTable, ExpLogsColumn),
 	)
 }

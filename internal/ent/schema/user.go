@@ -34,6 +34,17 @@ func (User) Fields() []ent.Field {
 		// true 表示验证过了；为空表示没要求过验证：注册时站点没开邮件、第一个用户，
 		// 或者是有这个功能之前注册的。这样站长后来才配好邮件，老用户也不会突然被限制。
 		field.Bool("email_verified").Optional().Nillable(),
+		// 经验值：经验流水（exp_logs）的和，用来算等级。
+		field.Int("exp").Default(0),
+		// 头衔：显示在名字旁边。空表示没有（只显示等级）。到一定等级能自己改；
+		// 管理员设的 title_locked 为 true，本人不能改，管理员清空以后解锁。
+		field.String("title").MaxLen(60).Default(""),
+		field.Bool("title_locked").Default(false),
+		// 签到：最近一次签到的日期（站点时区，2006-01-02；没签过是空）、那天的连续天数、累计天数。
+		// 每次打开页面都要知道"今天签了没有"，放在用户表上省一次查询。
+		field.String("checkin_day").MaxLen(10).Default(""),
+		field.Int("checkin_streak").Default(0),
+		field.Int("checkin_total").Default(0),
 	}
 }
 
@@ -52,5 +63,7 @@ func (User) Edges() []ent.Edge {
 		edge.To("notifications_sent", Notification.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("uploads", Upload.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("tokens", UserToken.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("checkins", Checkin.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("exp_logs", ExpLog.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

@@ -18,8 +18,12 @@ type Tx struct {
 	Board *BoardClient
 	// ChangeLog is the client for interacting with the ChangeLog builders.
 	ChangeLog *ChangeLogClient
+	// Checkin is the client for interacting with the Checkin builders.
+	Checkin *CheckinClient
 	// Comment is the client for interacting with the Comment builders.
 	Comment *CommentClient
+	// ExpLog is the client for interacting with the ExpLog builders.
+	ExpLog *ExpLogClient
 	// ModLog is the client for interacting with the ModLog builders.
 	ModLog *ModLogClient
 	// Notification is the client for interacting with the Notification builders.
@@ -175,7 +179,9 @@ func (tx *Tx) Client() *Client {
 func (tx *Tx) init() {
 	tx.Board = NewBoardClient(tx.config)
 	tx.ChangeLog = NewChangeLogClient(tx.config)
+	tx.Checkin = NewCheckinClient(tx.config)
 	tx.Comment = NewCommentClient(tx.config)
+	tx.ExpLog = NewExpLogClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)
 	tx.Post = NewPostClient(tx.config)

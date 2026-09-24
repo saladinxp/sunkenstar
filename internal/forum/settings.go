@@ -102,10 +102,11 @@ var (
 )
 
 const (
-	heroKey          = "hero"
-	maxHeroImage     = 1000
-	maxHeroCredit    = 60
-	maxHeroCreditURL = 500
+	settingExpBackfill = "exp_backfill" // 给老帖补经验做过了（值是做的时间），见 BackfillExp
+	heroKey            = "hero"
+	maxHeroImage       = 1000
+	maxHeroCredit      = 60
+	maxHeroCreditURL   = 500
 )
 
 // HeroArt 是首页首屏的插画（缪斯和纳米风格显示，简洁风格没有首屏）。Image 为空表示不放插画。

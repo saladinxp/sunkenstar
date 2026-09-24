@@ -9,6 +9,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
@@ -210,6 +211,9 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 		if c, err = create.Save(ctx); err != nil {
 			return err
 		}
+		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonComment, ExpComment, 0, c.ID, now); err != nil {
+			return err
+		}
 		return notifyComment(ctx, tx, author.ID, p.ID, c.ID, now, to)
 	})
 	if err != nil {
@@ -245,6 +249,9 @@ func (s *Service) DeleteComment(ctx context.Context, actor *ent.User, id int) (*
 			return err
 		}
 		c.DeletedAt, c.DeletedBy = &now, &actor.ID
+		if err := s.revokeExp(ctx, tx, 0, c.ID, now); err != nil {
+			return err
+		}
 		if c.AuthorID == actor.ID {
 			return nil
 		}
@@ -261,12 +268,24 @@ func (s *Service) DeleteComment(ctx context.Context, actor *ent.User, id int) (*
 	return c, err
 }
 
-// purgeComments 删掉 u 在 since 以后发的评论（处罚时顺便清理），返回删了几条。
-func purgeComments(ctx context.Context, tx *ent.Tx, actor, u *ent.User, since, now time.Time) (int, error) {
-	return tx.Comment.Update().
+// purgeComments 删掉 u 在 since 以后发的评论（处罚时顺便清理），扣回它们得的经验，返回删了几条。
+func (s *Service) purgeComments(ctx context.Context, tx *ent.Tx, actor, u *ent.User, since, now time.Time) (int, error) {
+	ids, err := tx.Comment.Query().
 		Where(comment.AuthorID(u.ID), comment.CreatedAtGTE(since), comment.DeletedAtIsNil()).
-		SetDeletedAt(now).SetDeletedBy(actor.ID).
-		Save(ctx)
+		IDs(ctx)
+	if err != nil || len(ids) == 0 {
+		return 0, err
+	}
+	n, err := tx.Comment.Update().Where(comment.IDIn(ids...)).SetDeletedAt(now).SetDeletedBy(actor.ID).Save(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range ids {
+		if err := s.revokeExp(ctx, tx, 0, id, now); err != nil {
+			return 0, err
+		}
+	}
+	return n, nil
 }
 
 // renderInline 渲染评论：和 render 一样查出 @ 的人，用单行渲染。

@@ -168,7 +168,7 @@ func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now
 	if err != nil {
 		return 0, err
 	}
-	n, err := purgeComments(ctx, tx, actor, u, now.Add(-PurgeWindow), now)
+	n, err := s.purgeComments(ctx, tx, actor, u, now.Add(-PurgeWindow), now)
 	if err != nil {
 		return 0, err
 	}
@@ -416,6 +416,9 @@ func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.Use
 	if err != nil {
 		return nil, err
 	}
+	if err := s.revokeExp(ctx, tx, p.ID, 0, s.Now()); err != nil {
+		return nil, err
+	}
 	return p, s.resolveReports(ctx, tx, actor, report.PostID(p.ID))
 }
 
@@ -426,6 +429,12 @@ func (s *Service) softDeleteThread(ctx context.Context, tx *ent.Tx, actor *ent.U
 		return nil, err
 	}
 	if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(-1).Exec(ctx); err != nil {
+		return nil, err
+	}
+	// 删主题只扣回发主题得的经验，里面别人的回帖不扣。
+	if first, err := firstPostID(ctx, tx, t.ID); err != nil {
+		return nil, err
+	} else if err := s.revokeExp(ctx, tx, first, 0, s.Now()); err != nil {
 		return nil, err
 	}
 	return t, s.resolveReports(ctx, tx, actor, report.HasPostWith(post.ThreadID(t.ID)))

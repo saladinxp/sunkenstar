@@ -48,8 +48,14 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		users, threads = enUsers, enThreads
 	}
 
+	realNow := svc.Now
+	defer func() { svc.Now = realNow }()
+	now := realNow()
+
 	accounts := map[string]*ent.User{}
 	for i, name := range users {
+		// 注册时间放在第一次签到之前。
+		svc.Now = func() time.Time { return now.AddDate(0, 0, -checkinDaysOf(i, len(users))-7-i) }
 		u, err := svc.Register(ctx, name, fmt.Sprintf("demo%d@example.com", i+1), Password)
 		if err != nil {
 			return fmt.Errorf("创建用户 %s：%w", name, err)
@@ -65,9 +71,21 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		boardID[b.Slug] = b.ID
 	}
 
-	realNow := svc.Now
-	defer func() { svc.Now = realNow }()
-	now := realNow()
+	// 签到：每个人签了不同的天数，等级有高有低。第一个人（站长）今天也签过了，其他人签到昨天。
+	for i, name := range users {
+		days := checkinDaysOf(i, len(users))
+		last := 1
+		if i == 0 {
+			last = 0
+		}
+		for k := days + last - 1; k >= last; k-- {
+			svc.Now = func() time.Time { return now.AddDate(0, 0, -k) }
+			if _, err := svc.Checkin(ctx, accounts[name]); err != nil {
+				return fmt.Errorf("%s 签到：%w", name, err)
+			}
+		}
+	}
+	svc.Now = realNow
 
 	for _, t := range threads {
 		start := now.Add(-time.Duration(t.hoursAgo * float64(time.Hour)))
@@ -128,9 +146,38 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		}
 	}
 	svc.Now = realNow
+	// 头衔：一个是站长给的（锁定），一个是最后那个人自己设的（到了 6 级）。
+	titles := zhTitles
+	if lang == "en" {
+		titles = enTitles
+	}
+	admin := accounts[users[0]]
+	if _, err := svc.SetTitle(ctx, admin, accounts[users[2]].ID, titles[0]); err != nil {
+		return fmt.Errorf("设置头衔：%w", err)
+	}
+	if me := accounts[users[len(users)-1]]; forum.UserLevel(me).N >= forum.TitleMinLevel {
+		if _, err := svc.SetTitle(ctx, me, me.ID, titles[1]); err != nil {
+			return fmt.Errorf("设置头衔：%w", err)
+		}
+	}
 	_, err = svc.RecomputeHot(ctx)
 	return err
 }
+
+// checkinDays 是每个演示账号连续签到的天数（按 users 的顺序；最后一个人签得最多，能自己设头衔）。
+var checkinDays = []int{40, 12, 25, 3, 0, 60}
+
+func checkinDaysOf(i, n int) int {
+	if i == n-1 {
+		return checkinDays[len(checkinDays)-1]
+	}
+	return checkinDays[i%(len(checkinDays)-1)]
+}
+
+var (
+	zhTitles = []string{"瓜田守望者", "猫猫教主"}
+	enTitles = []string{"Gossip Warden", "Cat Overlord"}
+)
 
 var zhUsers = []string{"阿猫", "小狗子", "吃瓜群众", "夜猫子", "路人甲", "Mochi"}
 

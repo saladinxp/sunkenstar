@@ -110,7 +110,14 @@ func open(ctx context.Context, cfg *config.Config) (*forum.Service, func(), erro
 		client.Close()
 		return nil, nil, fmt.Errorf("数据库迁移失败：%w", err)
 	}
-	return forum.New(client, cfg.DBDriver), func() { client.Close() }, nil
+	svc := forum.New(client, cfg.DBDriver)
+	svc.Loc = cfg.Location
+	// 升级到有经验值的版本后第一次打开：按以前发的帖补上经验（只做一次）。
+	if _, err := svc.BackfillExp(ctx); err != nil {
+		client.Close()
+		return nil, nil, fmt.Errorf("补经验值失败：%w", err)
+	}
+	return svc, func() { client.Close() }, nil
 }
 
 // backupSource 是要备份的数据库。

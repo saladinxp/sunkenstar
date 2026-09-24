@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
@@ -192,6 +194,90 @@ func (_c *UserCreate) SetEmailVerified(v bool) *UserCreate {
 func (_c *UserCreate) SetNillableEmailVerified(v *bool) *UserCreate {
 	if v != nil {
 		_c.SetEmailVerified(*v)
+	}
+	return _c
+}
+
+// SetExp sets the "exp" field.
+func (_c *UserCreate) SetExp(v int) *UserCreate {
+	_c.mutation.SetExp(v)
+	return _c
+}
+
+// SetNillableExp sets the "exp" field if the given value is not nil.
+func (_c *UserCreate) SetNillableExp(v *int) *UserCreate {
+	if v != nil {
+		_c.SetExp(*v)
+	}
+	return _c
+}
+
+// SetTitle sets the "title" field.
+func (_c *UserCreate) SetTitle(v string) *UserCreate {
+	_c.mutation.SetTitle(v)
+	return _c
+}
+
+// SetNillableTitle sets the "title" field if the given value is not nil.
+func (_c *UserCreate) SetNillableTitle(v *string) *UserCreate {
+	if v != nil {
+		_c.SetTitle(*v)
+	}
+	return _c
+}
+
+// SetTitleLocked sets the "title_locked" field.
+func (_c *UserCreate) SetTitleLocked(v bool) *UserCreate {
+	_c.mutation.SetTitleLocked(v)
+	return _c
+}
+
+// SetNillableTitleLocked sets the "title_locked" field if the given value is not nil.
+func (_c *UserCreate) SetNillableTitleLocked(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetTitleLocked(*v)
+	}
+	return _c
+}
+
+// SetCheckinDay sets the "checkin_day" field.
+func (_c *UserCreate) SetCheckinDay(v string) *UserCreate {
+	_c.mutation.SetCheckinDay(v)
+	return _c
+}
+
+// SetNillableCheckinDay sets the "checkin_day" field if the given value is not nil.
+func (_c *UserCreate) SetNillableCheckinDay(v *string) *UserCreate {
+	if v != nil {
+		_c.SetCheckinDay(*v)
+	}
+	return _c
+}
+
+// SetCheckinStreak sets the "checkin_streak" field.
+func (_c *UserCreate) SetCheckinStreak(v int) *UserCreate {
+	_c.mutation.SetCheckinStreak(v)
+	return _c
+}
+
+// SetNillableCheckinStreak sets the "checkin_streak" field if the given value is not nil.
+func (_c *UserCreate) SetNillableCheckinStreak(v *int) *UserCreate {
+	if v != nil {
+		_c.SetCheckinStreak(*v)
+	}
+	return _c
+}
+
+// SetCheckinTotal sets the "checkin_total" field.
+func (_c *UserCreate) SetCheckinTotal(v int) *UserCreate {
+	_c.mutation.SetCheckinTotal(v)
+	return _c
+}
+
+// SetNillableCheckinTotal sets the "checkin_total" field if the given value is not nil.
+func (_c *UserCreate) SetNillableCheckinTotal(v *int) *UserCreate {
+	if v != nil {
+		_c.SetCheckinTotal(*v)
 	}
 	return _c
 }
@@ -391,6 +477,36 @@ func (_c *UserCreate) AddTokens(v ...*UserToken) *UserCreate {
 	return _c.AddTokenIDs(ids...)
 }
 
+// AddCheckinIDs adds the "checkins" edge to the Checkin entity by IDs.
+func (_c *UserCreate) AddCheckinIDs(ids ...int) *UserCreate {
+	_c.mutation.AddCheckinIDs(ids...)
+	return _c
+}
+
+// AddCheckins adds the "checkins" edges to the Checkin entity.
+func (_c *UserCreate) AddCheckins(v ...*Checkin) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCheckinIDs(ids...)
+}
+
+// AddExpLogIDs adds the "exp_logs" edge to the ExpLog entity by IDs.
+func (_c *UserCreate) AddExpLogIDs(ids ...int) *UserCreate {
+	_c.mutation.AddExpLogIDs(ids...)
+	return _c
+}
+
+// AddExpLogs adds the "exp_logs" edges to the ExpLog entity.
+func (_c *UserCreate) AddExpLogs(v ...*ExpLog) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddExpLogIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_c *UserCreate) Mutation() *UserMutation {
 	return _c.mutation
@@ -445,6 +561,30 @@ func (_c *UserCreate) defaults() {
 	if _, ok := _c.mutation.BanReason(); !ok {
 		v := user.DefaultBanReason
 		_c.mutation.SetBanReason(v)
+	}
+	if _, ok := _c.mutation.Exp(); !ok {
+		v := user.DefaultExp
+		_c.mutation.SetExp(v)
+	}
+	if _, ok := _c.mutation.Title(); !ok {
+		v := user.DefaultTitle
+		_c.mutation.SetTitle(v)
+	}
+	if _, ok := _c.mutation.TitleLocked(); !ok {
+		v := user.DefaultTitleLocked
+		_c.mutation.SetTitleLocked(v)
+	}
+	if _, ok := _c.mutation.CheckinDay(); !ok {
+		v := user.DefaultCheckinDay
+		_c.mutation.SetCheckinDay(v)
+	}
+	if _, ok := _c.mutation.CheckinStreak(); !ok {
+		v := user.DefaultCheckinStreak
+		_c.mutation.SetCheckinStreak(v)
+	}
+	if _, ok := _c.mutation.CheckinTotal(); !ok {
+		v := user.DefaultCheckinTotal
+		_c.mutation.SetCheckinTotal(v)
 	}
 }
 
@@ -511,6 +651,34 @@ func (_c *UserCreate) check() error {
 		if err := user.BanReasonValidator(v); err != nil {
 			return &ValidationError{Name: "ban_reason", err: fmt.Errorf(`ent: validator failed for field "User.ban_reason": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.Exp(); !ok {
+		return &ValidationError{Name: "exp", err: errors.New(`ent: missing required field "User.exp"`)}
+	}
+	if _, ok := _c.mutation.Title(); !ok {
+		return &ValidationError{Name: "title", err: errors.New(`ent: missing required field "User.title"`)}
+	}
+	if v, ok := _c.mutation.Title(); ok {
+		if err := user.TitleValidator(v); err != nil {
+			return &ValidationError{Name: "title", err: fmt.Errorf(`ent: validator failed for field "User.title": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.TitleLocked(); !ok {
+		return &ValidationError{Name: "title_locked", err: errors.New(`ent: missing required field "User.title_locked"`)}
+	}
+	if _, ok := _c.mutation.CheckinDay(); !ok {
+		return &ValidationError{Name: "checkin_day", err: errors.New(`ent: missing required field "User.checkin_day"`)}
+	}
+	if v, ok := _c.mutation.CheckinDay(); ok {
+		if err := user.CheckinDayValidator(v); err != nil {
+			return &ValidationError{Name: "checkin_day", err: fmt.Errorf(`ent: validator failed for field "User.checkin_day": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.CheckinStreak(); !ok {
+		return &ValidationError{Name: "checkin_streak", err: errors.New(`ent: missing required field "User.checkin_streak"`)}
+	}
+	if _, ok := _c.mutation.CheckinTotal(); !ok {
+		return &ValidationError{Name: "checkin_total", err: errors.New(`ent: missing required field "User.checkin_total"`)}
 	}
 	return nil
 }
@@ -594,6 +762,30 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.EmailVerified(); ok {
 		_spec.SetField(user.FieldEmailVerified, field.TypeBool, value)
 		_node.EmailVerified = &value
+	}
+	if value, ok := _c.mutation.Exp(); ok {
+		_spec.SetField(user.FieldExp, field.TypeInt, value)
+		_node.Exp = value
+	}
+	if value, ok := _c.mutation.Title(); ok {
+		_spec.SetField(user.FieldTitle, field.TypeString, value)
+		_node.Title = value
+	}
+	if value, ok := _c.mutation.TitleLocked(); ok {
+		_spec.SetField(user.FieldTitleLocked, field.TypeBool, value)
+		_node.TitleLocked = value
+	}
+	if value, ok := _c.mutation.CheckinDay(); ok {
+		_spec.SetField(user.FieldCheckinDay, field.TypeString, value)
+		_node.CheckinDay = value
+	}
+	if value, ok := _c.mutation.CheckinStreak(); ok {
+		_spec.SetField(user.FieldCheckinStreak, field.TypeInt, value)
+		_node.CheckinStreak = value
+	}
+	if value, ok := _c.mutation.CheckinTotal(); ok {
+		_spec.SetField(user.FieldCheckinTotal, field.TypeInt, value)
+		_node.CheckinTotal = value
 	}
 	if nodes := _c.mutation.SessionsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -796,6 +988,38 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(usertoken.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CheckinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CheckinsTable,
+			Columns: []string{user.CheckinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(checkin.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ExpLogsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ExpLogsTable,
+			Columns: []string{user.ExpLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(explog.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1044,6 +1268,96 @@ func (u *UserUpsert) UpdateEmailVerified() *UserUpsert {
 // ClearEmailVerified clears the value of the "email_verified" field.
 func (u *UserUpsert) ClearEmailVerified() *UserUpsert {
 	u.SetNull(user.FieldEmailVerified)
+	return u
+}
+
+// SetExp sets the "exp" field.
+func (u *UserUpsert) SetExp(v int) *UserUpsert {
+	u.Set(user.FieldExp, v)
+	return u
+}
+
+// UpdateExp sets the "exp" field to the value that was provided on create.
+func (u *UserUpsert) UpdateExp() *UserUpsert {
+	u.SetExcluded(user.FieldExp)
+	return u
+}
+
+// AddExp adds v to the "exp" field.
+func (u *UserUpsert) AddExp(v int) *UserUpsert {
+	u.Add(user.FieldExp, v)
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *UserUpsert) SetTitle(v string) *UserUpsert {
+	u.Set(user.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *UserUpsert) UpdateTitle() *UserUpsert {
+	u.SetExcluded(user.FieldTitle)
+	return u
+}
+
+// SetTitleLocked sets the "title_locked" field.
+func (u *UserUpsert) SetTitleLocked(v bool) *UserUpsert {
+	u.Set(user.FieldTitleLocked, v)
+	return u
+}
+
+// UpdateTitleLocked sets the "title_locked" field to the value that was provided on create.
+func (u *UserUpsert) UpdateTitleLocked() *UserUpsert {
+	u.SetExcluded(user.FieldTitleLocked)
+	return u
+}
+
+// SetCheckinDay sets the "checkin_day" field.
+func (u *UserUpsert) SetCheckinDay(v string) *UserUpsert {
+	u.Set(user.FieldCheckinDay, v)
+	return u
+}
+
+// UpdateCheckinDay sets the "checkin_day" field to the value that was provided on create.
+func (u *UserUpsert) UpdateCheckinDay() *UserUpsert {
+	u.SetExcluded(user.FieldCheckinDay)
+	return u
+}
+
+// SetCheckinStreak sets the "checkin_streak" field.
+func (u *UserUpsert) SetCheckinStreak(v int) *UserUpsert {
+	u.Set(user.FieldCheckinStreak, v)
+	return u
+}
+
+// UpdateCheckinStreak sets the "checkin_streak" field to the value that was provided on create.
+func (u *UserUpsert) UpdateCheckinStreak() *UserUpsert {
+	u.SetExcluded(user.FieldCheckinStreak)
+	return u
+}
+
+// AddCheckinStreak adds v to the "checkin_streak" field.
+func (u *UserUpsert) AddCheckinStreak(v int) *UserUpsert {
+	u.Add(user.FieldCheckinStreak, v)
+	return u
+}
+
+// SetCheckinTotal sets the "checkin_total" field.
+func (u *UserUpsert) SetCheckinTotal(v int) *UserUpsert {
+	u.Set(user.FieldCheckinTotal, v)
+	return u
+}
+
+// UpdateCheckinTotal sets the "checkin_total" field to the value that was provided on create.
+func (u *UserUpsert) UpdateCheckinTotal() *UserUpsert {
+	u.SetExcluded(user.FieldCheckinTotal)
+	return u
+}
+
+// AddCheckinTotal adds v to the "checkin_total" field.
+func (u *UserUpsert) AddCheckinTotal(v int) *UserUpsert {
+	u.Add(user.FieldCheckinTotal, v)
 	return u
 }
 
@@ -1313,6 +1627,111 @@ func (u *UserUpsertOne) UpdateEmailVerified() *UserUpsertOne {
 func (u *UserUpsertOne) ClearEmailVerified() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.ClearEmailVerified()
+	})
+}
+
+// SetExp sets the "exp" field.
+func (u *UserUpsertOne) SetExp(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetExp(v)
+	})
+}
+
+// AddExp adds v to the "exp" field.
+func (u *UserUpsertOne) AddExp(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddExp(v)
+	})
+}
+
+// UpdateExp sets the "exp" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateExp() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateExp()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *UserUpsertOne) SetTitle(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateTitle() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetTitleLocked sets the "title_locked" field.
+func (u *UserUpsertOne) SetTitleLocked(v bool) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetTitleLocked(v)
+	})
+}
+
+// UpdateTitleLocked sets the "title_locked" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateTitleLocked() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateTitleLocked()
+	})
+}
+
+// SetCheckinDay sets the "checkin_day" field.
+func (u *UserUpsertOne) SetCheckinDay(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCheckinDay(v)
+	})
+}
+
+// UpdateCheckinDay sets the "checkin_day" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateCheckinDay() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCheckinDay()
+	})
+}
+
+// SetCheckinStreak sets the "checkin_streak" field.
+func (u *UserUpsertOne) SetCheckinStreak(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCheckinStreak(v)
+	})
+}
+
+// AddCheckinStreak adds v to the "checkin_streak" field.
+func (u *UserUpsertOne) AddCheckinStreak(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddCheckinStreak(v)
+	})
+}
+
+// UpdateCheckinStreak sets the "checkin_streak" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateCheckinStreak() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCheckinStreak()
+	})
+}
+
+// SetCheckinTotal sets the "checkin_total" field.
+func (u *UserUpsertOne) SetCheckinTotal(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCheckinTotal(v)
+	})
+}
+
+// AddCheckinTotal adds v to the "checkin_total" field.
+func (u *UserUpsertOne) AddCheckinTotal(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddCheckinTotal(v)
+	})
+}
+
+// UpdateCheckinTotal sets the "checkin_total" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateCheckinTotal() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCheckinTotal()
 	})
 }
 
@@ -1748,6 +2167,111 @@ func (u *UserUpsertBulk) UpdateEmailVerified() *UserUpsertBulk {
 func (u *UserUpsertBulk) ClearEmailVerified() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.ClearEmailVerified()
+	})
+}
+
+// SetExp sets the "exp" field.
+func (u *UserUpsertBulk) SetExp(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetExp(v)
+	})
+}
+
+// AddExp adds v to the "exp" field.
+func (u *UserUpsertBulk) AddExp(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddExp(v)
+	})
+}
+
+// UpdateExp sets the "exp" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateExp() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateExp()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *UserUpsertBulk) SetTitle(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateTitle() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetTitleLocked sets the "title_locked" field.
+func (u *UserUpsertBulk) SetTitleLocked(v bool) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetTitleLocked(v)
+	})
+}
+
+// UpdateTitleLocked sets the "title_locked" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateTitleLocked() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateTitleLocked()
+	})
+}
+
+// SetCheckinDay sets the "checkin_day" field.
+func (u *UserUpsertBulk) SetCheckinDay(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCheckinDay(v)
+	})
+}
+
+// UpdateCheckinDay sets the "checkin_day" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateCheckinDay() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCheckinDay()
+	})
+}
+
+// SetCheckinStreak sets the "checkin_streak" field.
+func (u *UserUpsertBulk) SetCheckinStreak(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCheckinStreak(v)
+	})
+}
+
+// AddCheckinStreak adds v to the "checkin_streak" field.
+func (u *UserUpsertBulk) AddCheckinStreak(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddCheckinStreak(v)
+	})
+}
+
+// UpdateCheckinStreak sets the "checkin_streak" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateCheckinStreak() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCheckinStreak()
+	})
+}
+
+// SetCheckinTotal sets the "checkin_total" field.
+func (u *UserUpsertBulk) SetCheckinTotal(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCheckinTotal(v)
+	})
+}
+
+// AddCheckinTotal adds v to the "checkin_total" field.
+func (u *UserUpsertBulk) AddCheckinTotal(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddCheckinTotal(v)
+	})
+}
+
+// UpdateCheckinTotal sets the "checkin_total" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateCheckinTotal() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCheckinTotal()
 	})
 }
 

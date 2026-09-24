@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
+	_ "time/tzdata"
 
 	"sunkenstar/internal/mail"
 	"sunkenstar/internal/theme"
@@ -41,6 +43,9 @@ type Config struct {
 	UpdateToken string // 更新源是私有仓库时的访问令牌，只从环境变量读，免得出现在进程列表里
 
 	BackupKeep int // 每天自动备份、保留最近几份；0 表示不自动备份
+
+	Timezone string         // 站点时区（IANA 名字，比如 Asia/Shanghai），签到按它换日；留空用服务器的时区
+	Location *time.Location // Timezone 解析出来的时区
 
 	UploadMaxMB   int    // 单张图片最大几 MB；0 表示不能上传图片（帖子里照样能贴外链图片）
 	UploadStorage string // 上传的图片存在哪：local（数据目录，默认）、s3（S3 兼容的对象存储）、imghost（外部图床）
@@ -216,6 +221,7 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs.StringVar(&c.Update, "update", env("SUNKENSTAR_UPDATE", update.ModeManual), "在线升级："+strings.Join(update.Modes, "、")+" (SUNKENSTAR_UPDATE)")
 	fs.StringVar(&c.UpdateURL, "update-url", env("SUNKENSTAR_UPDATE_URL", update.DefaultFeed), "更新源地址 (SUNKENSTAR_UPDATE_URL)")
 	c.UpdateToken = os.Getenv("SUNKENSTAR_UPDATE_TOKEN")
+	fs.StringVar(&c.Timezone, "timezone", env("SUNKENSTAR_TIMEZONE", ""), "站点时区，比如 Asia/Shanghai，签到按它换日；留空用服务器的时区 (SUNKENSTAR_TIMEZONE)")
 	keep := fs.String("backup-keep", env("SUNKENSTAR_BACKUP_KEEP", "7"), "每天凌晨 3 点自动备份，保留最近几份；0 表示不自动备份 (SUNKENSTAR_BACKUP_KEEP)")
 	maxMB := fs.String("upload-max-mb", env("SUNKENSTAR_UPLOAD_MAX_MB", "10"), "单张图片最大几 MB；0 表示不能上传图片 (SUNKENSTAR_UPLOAD_MAX_MB)")
 	fs.StringVar(&c.UploadStorage, "upload-storage", env("SUNKENSTAR_UPLOAD_STORAGE", StorageLocal), "图片存在哪：local、s3、imghost (SUNKENSTAR_UPLOAD_STORAGE)")
@@ -276,6 +282,14 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	}
 	if !theme.Valid(c.Theme) {
 		return nil, fmt.Errorf("没有叫 %q 的配色（可选 %s）", c.Theme, strings.Join(theme.Names, "、"))
+	}
+	c.Timezone = strings.TrimSpace(c.Timezone)
+	c.Location = time.Local
+	if c.Timezone != "" {
+		// 程序里带了时区数据库（time/tzdata），不带 /usr/share/zoneinfo 的最小镜像里也能用。
+		if c.Location, err = time.LoadLocation(c.Timezone); err != nil || c.Timezone == "Local" {
+			return nil, fmt.Errorf("SUNKENSTAR_TIMEZONE 要填 IANA 时区名，比如 Asia/Shanghai、UTC：%q", c.Timezone)
+		}
 	}
 	if c.BackupKeep, err = strconv.Atoi(strings.TrimSpace(*keep)); err != nil || c.BackupKeep < 0 {
 		return nil, fmt.Errorf("SUNKENSTAR_BACKUP_KEEP 要填 0 或正整数：%q", *keep)

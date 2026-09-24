@@ -13,6 +13,7 @@ templ UserPage(p Page, d UserData) {
 					<div class="profile-main">
 						<h1>
 							{ d.Profile.Username }
+							@LevelTag(d.Profile)
 							if roleKey(d.Profile) != "" {
 								<span class="badge">{ i18n.T(ctx, roleKey(d.Profile)) }</span>
 							}
@@ -28,6 +29,7 @@ templ UserPage(p Page, d UserData) {
 						</form>
 					}
 				</div>
+				@profileLevel(d)
 				<dl class="profile-stats">
 					<div>
 						<dt>{ i18n.T(ctx, "user.stat_threads") }</dt>
@@ -67,7 +69,7 @@ templ UserPage(p Page, d UserData) {
 // 版主、管理员能看现在的处罚、解除，以及禁言或封禁。
 // 默认收起，正在受罚时展开；从举报队列点"处理作者"过来时地址带 #ban，app.js 会把它展开。
 templ modBox(d UserData) {
-	<details class="card ban-box" id="ban" open?={ d.Ban != nil }>
+	<details class="card ban-box" id="ban" open?={ d.Ban != nil || d.TitleErr != "" }>
 		<summary class="ban-sum">
 			<span class="mod-label">{ i18n.T(ctx, "mod.bar") }</span>
 			if d.Unverified {
@@ -94,6 +96,12 @@ templ modBox(d UserData) {
 					</select>
 					<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "user.role_save") }</button>
 				</form>
+			}
+			if d.CanRoles {
+				<div class="ban-sec" id="title">
+					<p class="ban-sec-title">{ i18n.T(ctx, "title.label") }</p>
+					@titleForm(d)
+				</div>
 			}
 			if d.showBan() {
 				@banSection(d)

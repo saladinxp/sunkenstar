@@ -1,0 +1,107 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// LevelTag 是名字旁边的等级标记（Lv6）和头衔。
+templ LevelTag(u *ent.User) {
+	if u != nil {
+		<span class={ levelClass(forum.UserLevel(u)) } title={ levelTip(ctx, u) }>{ "Lv" + itoa(forum.UserLevel(u).N) }</span>
+		if u.Title != "" {
+			<span class="user-title">{ u.Title }</span>
+		}
+	}
+}
+
+// CheckinSlot 是页头的签到按钮（今天还没签到时才有）。HTMX 提交后整个换成一条提示。
+templ CheckinSlot() {
+	<span class="checkin-slot">
+		<form method="post" action="/checkin" hx-post="/checkin" hx-target="closest .checkin-slot" hx-swap="innerHTML" class="inline">
+			<button class="icon-btn checkin-btn" type="submit" title={ i18n.T(ctx, "checkin.do") } aria-label={ i18n.T(ctx, "checkin.do") }>
+				<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+					<rect x="4" y="5.5" width="16" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"></rect>
+					<path d="M8 3.5v4M16 3.5v4M4 10h16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+					<path d="m9.2 14.6 2 2 3.8-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+				</svg>
+				<span class="checkin-dot" aria-hidden="true"></span>
+			</button>
+		</form>
+	</span>
+}
+
+// CheckinToast 是页头签到以后的提示，几秒后自己淡出（CSS 动画）。errKey 不为空时显示出错的原因。
+templ CheckinToast(r forum.CheckinResult, errKey string) {
+	<span class={ "checkin-toast", templ.KV("checkin-toast-err", errKey != "") } role="status">
+		if errKey != "" {
+			{ i18n.T(ctx, errKey) }
+		} else {
+			<b>{ i18n.T(ctx, "checkin.ok", r.Exp) }</b>
+			<span>{ i18n.T(ctx, "checkin.streak", r.Streak) }</span>
+			if r.LevelUp {
+				<span class="checkin-up">{ i18n.T(ctx, "checkin.levelup", r.Level.N, levelName(ctx, r.Level.N)) }</span>
+			}
+		}
+	</span>
+}
+
+// profileLevel 是个人主页上的等级、经验进度和签到。
+templ profileLevel(d UserData) {
+	<div class="profile-level" id="checkin">
+		<span class={ levelClass(d.level()) + " lv-big" } aria-hidden="true">{ "Lv" + itoa(d.level().N) }</span>
+		<div class="lv-info">
+			<p class="lv-line">
+				<b>{ "Lv" + itoa(d.level().N) } { levelName(ctx, d.level().N) }</b>
+				<span class="lv-exp">{ levelExpText(ctx, d.level()) }</span>
+			</p>
+			<progress class="lv-bar" value={ itoa(d.level().Gained()) } max={ itoa(d.level().Span()) } aria-label={ levelExpText(ctx, d.level()) }></progress>
+			<p class="lv-meta">
+				if !d.level().Max() {
+					<span>{ i18n.T(ctx, "level.need", d.level().N+1, d.level().Need()) }</span>
+				}
+				<span>{ i18n.T(ctx, "checkin.stats", d.Checkin.Streak, d.Checkin.Total) }</span>
+			</p>
+		</div>
+		if d.IsSelf {
+			if d.CanCheckin {
+				<form method="post" action="/checkin" class="lv-act">
+					<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "checkin.do") }</button>
+				</form>
+			} else if d.Checkin.Today {
+				<span class="lv-act lv-done">{ i18n.T(ctx, "checkin.today") }</span>
+			}
+		}
+	</div>
+	if d.IsSelf {
+		<div class="title-self" id="title">
+			if d.TitleForm {
+				<details class="title-edit" open?={ d.TitleErr != "" }>
+					<summary class="linkish">{ i18n.T(ctx, "title.edit") }</summary>
+					@titleForm(d)
+				</details>
+			} else if d.Profile.TitleLocked {
+				<p class="hint">{ i18n.T(ctx, "title.locked") }</p>
+			} else {
+				<p class="hint">{ i18n.T(ctx, "title.need_level", forum.TitleMinLevel, levelName(ctx, forum.TitleMinLevel)) }</p>
+			}
+		</div>
+	}
+}
+
+// titleForm 是改头衔的表单：本人在主页上，管理员在版务卡里。
+templ titleForm(d UserData) {
+	<form method="post" action={ templ.SafeURL(titleURL(d.Profile.Username)) } class="title-form">
+		<input type="text" name="title" value={ d.TitleValue } maxlength="20" aria-label={ i18n.T(ctx, "title.label") } placeholder={ i18n.T(ctx, "title.placeholder") }/>
+		<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "title.save") }</button>
+	</form>
+	if d.TitleErr != "" {
+		<p class="form-error" role="alert">{ i18n.T(ctx, d.TitleErr) }</p>
+	}
+	if d.IsSelf {
+		<p class="hint">{ i18n.T(ctx, "title.hint", forum.TitleMaxWidth / 2) }</p>
+	} else {
+		<p class="hint">{ i18n.T(ctx, "title.admin_hint", forum.TitleMaxWidth / 2) }</p>
+	}
+}

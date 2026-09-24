@@ -48,6 +48,36 @@ var (
 			},
 		},
 	}
+	// CheckinsColumns holds the columns for the "checkins" table.
+	CheckinsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "day", Type: field.TypeString, Size: 10},
+		{Name: "streak", Type: field.TypeInt},
+		{Name: "exp", Type: field.TypeInt},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// CheckinsTable holds the schema information for the "checkins" table.
+	CheckinsTable = &schema.Table{
+		Name:       "checkins",
+		Columns:    CheckinsColumns,
+		PrimaryKey: []*schema.Column{CheckinsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "checkins_users_checkins",
+				Columns:    []*schema.Column{CheckinsColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "checkin_user_id_day",
+				Unique:  true,
+				Columns: []*schema.Column{CheckinsColumns[5], CheckinsColumns[1]},
+			},
+		},
+	}
 	// CommentsColumns holds the columns for the "comments" table.
 	CommentsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -98,10 +128,52 @@ var (
 			},
 		},
 	}
+	// ExpLogsColumns holds the columns for the "exp_logs" table.
+	ExpLogsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "amount", Type: field.TypeInt},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"checkin", "thread", "reply", "comment", "revoke", "restore", "backfill"}},
+		{Name: "post_id", Type: field.TypeInt, Nullable: true},
+		{Name: "comment_id", Type: field.TypeInt, Nullable: true},
+		{Name: "day", Type: field.TypeString, Size: 10},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// ExpLogsTable holds the schema information for the "exp_logs" table.
+	ExpLogsTable = &schema.Table{
+		Name:       "exp_logs",
+		Columns:    ExpLogsColumns,
+		PrimaryKey: []*schema.Column{ExpLogsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "exp_logs_users_exp_logs",
+				Columns:    []*schema.Column{ExpLogsColumns[7]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "explog_user_id_day",
+				Unique:  false,
+				Columns: []*schema.Column{ExpLogsColumns[7], ExpLogsColumns[5]},
+			},
+			{
+				Name:    "explog_post_id",
+				Unique:  false,
+				Columns: []*schema.Column{ExpLogsColumns[3]},
+			},
+			{
+				Name:    "explog_comment_id",
+				Unique:  false,
+				Columns: []*schema.Column{ExpLogsColumns[4]},
+			},
+		},
+	}
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -497,6 +569,12 @@ var (
 		{Name: "ban_by", Type: field.TypeInt, Nullable: true},
 		{Name: "ban_reason", Type: field.TypeString, Size: 600, Default: ""},
 		{Name: "email_verified", Type: field.TypeBool, Nullable: true},
+		{Name: "exp", Type: field.TypeInt, Default: 0},
+		{Name: "title", Type: field.TypeString, Size: 60, Default: ""},
+		{Name: "title_locked", Type: field.TypeBool, Default: false},
+		{Name: "checkin_day", Type: field.TypeString, Size: 10, Default: ""},
+		{Name: "checkin_streak", Type: field.TypeInt, Default: 0},
+		{Name: "checkin_total", Type: field.TypeInt, Default: 0},
 	}
 	// UsersTable holds the schema information for the "users" table.
 	UsersTable = &schema.Table{
@@ -544,7 +622,9 @@ var (
 	Tables = []*schema.Table{
 		BoardsTable,
 		ChangeLogsTable,
+		CheckinsTable,
 		CommentsTable,
+		ExpLogsTable,
 		ModLogsTable,
 		NotificationsTable,
 		PostsTable,
@@ -563,9 +643,11 @@ func init() {
 	ChangeLogsTable.Annotation = &entsql.Annotation{
 		Table: "change_logs",
 	}
+	CheckinsTable.ForeignKeys[0].RefTable = UsersTable
 	CommentsTable.ForeignKeys[0].RefTable = PostsTable
 	CommentsTable.ForeignKeys[1].RefTable = UsersTable
 	CommentsTable.ForeignKeys[2].RefTable = UsersTable
+	ExpLogsTable.ForeignKeys[0].RefTable = UsersTable
 	ModLogsTable.ForeignKeys[0].RefTable = UsersTable
 	ModLogsTable.Annotation = &entsql.Annotation{
 		Table: "mod_logs",

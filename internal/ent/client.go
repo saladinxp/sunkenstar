@@ -13,7 +13,9 @@ import (
 
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/changelog"
+	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
@@ -43,8 +45,12 @@ type Client struct {
 	Board *BoardClient
 	// ChangeLog is the client for interacting with the ChangeLog builders.
 	ChangeLog *ChangeLogClient
+	// Checkin is the client for interacting with the Checkin builders.
+	Checkin *CheckinClient
 	// Comment is the client for interacting with the Comment builders.
 	Comment *CommentClient
+	// ExpLog is the client for interacting with the ExpLog builders.
+	ExpLog *ExpLogClient
 	// ModLog is the client for interacting with the ModLog builders.
 	ModLog *ModLogClient
 	// Notification is the client for interacting with the Notification builders.
@@ -80,7 +86,9 @@ func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.Board = NewBoardClient(c.config)
 	c.ChangeLog = NewChangeLogClient(c.config)
+	c.Checkin = NewCheckinClient(c.config)
 	c.Comment = NewCommentClient(c.config)
+	c.ExpLog = NewExpLogClient(c.config)
 	c.ModLog = NewModLogClient(c.config)
 	c.Notification = NewNotificationClient(c.config)
 	c.Post = NewPostClient(c.config)
@@ -186,7 +194,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		config:       cfg,
 		Board:        NewBoardClient(cfg),
 		ChangeLog:    NewChangeLogClient(cfg),
+		Checkin:      NewCheckinClient(cfg),
 		Comment:      NewCommentClient(cfg),
+		ExpLog:       NewExpLogClient(cfg),
 		ModLog:       NewModLogClient(cfg),
 		Notification: NewNotificationClient(cfg),
 		Post:         NewPostClient(cfg),
@@ -219,7 +229,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		config:       cfg,
 		Board:        NewBoardClient(cfg),
 		ChangeLog:    NewChangeLogClient(cfg),
+		Checkin:      NewCheckinClient(cfg),
 		Comment:      NewCommentClient(cfg),
+		ExpLog:       NewExpLogClient(cfg),
 		ModLog:       NewModLogClient(cfg),
 		Notification: NewNotificationClient(cfg),
 		Post:         NewPostClient(cfg),
@@ -260,8 +272,9 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Board, c.ChangeLog, c.Comment, c.ModLog, c.Notification, c.Post, c.Reaction,
-		c.Report, c.Session, c.Setting, c.Thread, c.Upload, c.User, c.UserToken,
+		c.Board, c.ChangeLog, c.Checkin, c.Comment, c.ExpLog, c.ModLog, c.Notification,
+		c.Post, c.Reaction, c.Report, c.Session, c.Setting, c.Thread, c.Upload, c.User,
+		c.UserToken,
 	} {
 		n.Use(hooks...)
 	}
@@ -271,8 +284,9 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Board, c.ChangeLog, c.Comment, c.ModLog, c.Notification, c.Post, c.Reaction,
-		c.Report, c.Session, c.Setting, c.Thread, c.Upload, c.User, c.UserToken,
+		c.Board, c.ChangeLog, c.Checkin, c.Comment, c.ExpLog, c.ModLog, c.Notification,
+		c.Post, c.Reaction, c.Report, c.Session, c.Setting, c.Thread, c.Upload, c.User,
+		c.UserToken,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -285,8 +299,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Board.mutate(ctx, m)
 	case *ChangeLogMutation:
 		return c.ChangeLog.mutate(ctx, m)
+	case *CheckinMutation:
+		return c.Checkin.mutate(ctx, m)
 	case *CommentMutation:
 		return c.Comment.mutate(ctx, m)
+	case *ExpLogMutation:
+		return c.ExpLog.mutate(ctx, m)
 	case *ModLogMutation:
 		return c.ModLog.mutate(ctx, m)
 	case *NotificationMutation:
@@ -596,6 +614,155 @@ func (c *ChangeLogClient) mutate(ctx context.Context, m *ChangeLogMutation) (Val
 	}
 }
 
+// CheckinClient is a client for the Checkin schema.
+type CheckinClient struct {
+	config
+}
+
+// NewCheckinClient returns a client for the Checkin from the given config.
+func NewCheckinClient(c config) *CheckinClient {
+	return &CheckinClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `checkin.Hooks(f(g(h())))`.
+func (c *CheckinClient) Use(hooks ...Hook) {
+	c.hooks.Checkin = append(c.hooks.Checkin, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `checkin.Intercept(f(g(h())))`.
+func (c *CheckinClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Checkin = append(c.inters.Checkin, interceptors...)
+}
+
+// Create returns a builder for creating a Checkin entity.
+func (c *CheckinClient) Create() *CheckinCreate {
+	mutation := newCheckinMutation(c.config, OpCreate)
+	return &CheckinCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Checkin entities.
+func (c *CheckinClient) CreateBulk(builders ...*CheckinCreate) *CheckinCreateBulk {
+	return &CheckinCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CheckinClient) MapCreateBulk(slice any, setFunc func(*CheckinCreate, int)) *CheckinCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CheckinCreateBulk{err: fmt.Errorf("calling to CheckinClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CheckinCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CheckinCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Checkin.
+func (c *CheckinClient) Update() *CheckinUpdate {
+	mutation := newCheckinMutation(c.config, OpUpdate)
+	return &CheckinUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CheckinClient) UpdateOne(_m *Checkin) *CheckinUpdateOne {
+	mutation := newCheckinMutation(c.config, OpUpdateOne, withCheckin(_m))
+	return &CheckinUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CheckinClient) UpdateOneID(id int) *CheckinUpdateOne {
+	mutation := newCheckinMutation(c.config, OpUpdateOne, withCheckinID(id))
+	return &CheckinUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Checkin.
+func (c *CheckinClient) Delete() *CheckinDelete {
+	mutation := newCheckinMutation(c.config, OpDelete)
+	return &CheckinDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CheckinClient) DeleteOne(_m *Checkin) *CheckinDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CheckinClient) DeleteOneID(id int) *CheckinDeleteOne {
+	builder := c.Delete().Where(checkin.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CheckinDeleteOne{builder}
+}
+
+// Query returns a query builder for Checkin.
+func (c *CheckinClient) Query() *CheckinQuery {
+	return &CheckinQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCheckin},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Checkin entity by its id.
+func (c *CheckinClient) Get(ctx context.Context, id int) (*Checkin, error) {
+	return c.Query().Where(checkin.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CheckinClient) GetX(ctx context.Context, id int) *Checkin {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a Checkin.
+func (c *CheckinClient) QueryUser(_m *Checkin) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(checkin.Table, checkin.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, checkin.UserTable, checkin.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *CheckinClient) Hooks() []Hook {
+	return c.hooks.Checkin
+}
+
+// Interceptors returns the client interceptors.
+func (c *CheckinClient) Interceptors() []Interceptor {
+	return c.inters.Checkin
+}
+
+func (c *CheckinClient) mutate(ctx context.Context, m *CheckinMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CheckinCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CheckinUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CheckinUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CheckinDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Checkin mutation op: %q", m.Op())
+	}
+}
+
 // CommentClient is a client for the Comment schema.
 type CommentClient struct {
 	config
@@ -790,6 +957,155 @@ func (c *CommentClient) mutate(ctx context.Context, m *CommentMutation) (Value, 
 		return (&CommentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Comment mutation op: %q", m.Op())
+	}
+}
+
+// ExpLogClient is a client for the ExpLog schema.
+type ExpLogClient struct {
+	config
+}
+
+// NewExpLogClient returns a client for the ExpLog from the given config.
+func NewExpLogClient(c config) *ExpLogClient {
+	return &ExpLogClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `explog.Hooks(f(g(h())))`.
+func (c *ExpLogClient) Use(hooks ...Hook) {
+	c.hooks.ExpLog = append(c.hooks.ExpLog, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `explog.Intercept(f(g(h())))`.
+func (c *ExpLogClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ExpLog = append(c.inters.ExpLog, interceptors...)
+}
+
+// Create returns a builder for creating a ExpLog entity.
+func (c *ExpLogClient) Create() *ExpLogCreate {
+	mutation := newExpLogMutation(c.config, OpCreate)
+	return &ExpLogCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ExpLog entities.
+func (c *ExpLogClient) CreateBulk(builders ...*ExpLogCreate) *ExpLogCreateBulk {
+	return &ExpLogCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ExpLogClient) MapCreateBulk(slice any, setFunc func(*ExpLogCreate, int)) *ExpLogCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ExpLogCreateBulk{err: fmt.Errorf("calling to ExpLogClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ExpLogCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ExpLogCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ExpLog.
+func (c *ExpLogClient) Update() *ExpLogUpdate {
+	mutation := newExpLogMutation(c.config, OpUpdate)
+	return &ExpLogUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ExpLogClient) UpdateOne(_m *ExpLog) *ExpLogUpdateOne {
+	mutation := newExpLogMutation(c.config, OpUpdateOne, withExpLog(_m))
+	return &ExpLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ExpLogClient) UpdateOneID(id int) *ExpLogUpdateOne {
+	mutation := newExpLogMutation(c.config, OpUpdateOne, withExpLogID(id))
+	return &ExpLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ExpLog.
+func (c *ExpLogClient) Delete() *ExpLogDelete {
+	mutation := newExpLogMutation(c.config, OpDelete)
+	return &ExpLogDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ExpLogClient) DeleteOne(_m *ExpLog) *ExpLogDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ExpLogClient) DeleteOneID(id int) *ExpLogDeleteOne {
+	builder := c.Delete().Where(explog.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ExpLogDeleteOne{builder}
+}
+
+// Query returns a query builder for ExpLog.
+func (c *ExpLogClient) Query() *ExpLogQuery {
+	return &ExpLogQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeExpLog},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ExpLog entity by its id.
+func (c *ExpLogClient) Get(ctx context.Context, id int) (*ExpLog, error) {
+	return c.Query().Where(explog.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ExpLogClient) GetX(ctx context.Context, id int) *ExpLog {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a ExpLog.
+func (c *ExpLogClient) QueryUser(_m *ExpLog) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(explog.Table, explog.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, explog.UserTable, explog.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ExpLogClient) Hooks() []Hook {
+	return c.hooks.ExpLog
+}
+
+// Interceptors returns the client interceptors.
+func (c *ExpLogClient) Interceptors() []Interceptor {
+	return c.inters.ExpLog
+}
+
+func (c *ExpLogClient) mutate(ctx context.Context, m *ExpLogMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ExpLogCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ExpLogUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ExpLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ExpLogDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ExpLog mutation op: %q", m.Op())
 	}
 }
 
@@ -2642,6 +2958,38 @@ func (c *UserClient) QueryTokens(_m *User) *UserTokenQuery {
 	return query
 }
 
+// QueryCheckins queries the checkins edge of a User.
+func (c *UserClient) QueryCheckins(_m *User) *CheckinQuery {
+	query := (&CheckinClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(checkin.Table, checkin.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.CheckinsTable, user.CheckinsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryExpLogs queries the exp_logs edge of a User.
+func (c *UserClient) QueryExpLogs(_m *User) *ExpLogQuery {
+	query := (&ExpLogClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(explog.Table, explog.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.ExpLogsTable, user.ExpLogsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -2819,12 +3167,13 @@ func (c *UserTokenClient) mutate(ctx context.Context, m *UserTokenMutation) (Val
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Board, ChangeLog, Comment, ModLog, Notification, Post, Reaction, Report,
-		Session, Setting, Thread, Upload, User, UserToken []ent.Hook
+		Board, ChangeLog, Checkin, Comment, ExpLog, ModLog, Notification, Post,
+		Reaction, Report, Session, Setting, Thread, Upload, User, UserToken []ent.Hook
 	}
 	inters struct {
-		Board, ChangeLog, Comment, ModLog, Notification, Post, Reaction, Report,
-		Session, Setting, Thread, Upload, User, UserToken []ent.Interceptor
+		Board, ChangeLog, Checkin, Comment, ExpLog, ModLog, Notification, Post,
+		Reaction, Report, Session, Setting, Thread, Upload, User,
+		UserToken []ent.Interceptor
 	}
 )
 

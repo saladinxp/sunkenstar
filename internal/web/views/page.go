@@ -51,6 +51,7 @@ type Page struct {
 	OpenReports int                // 待处理的举报（按楼层算），只对版主和管理员有值
 	Unread      int                // 当前用户的未读通知数
 	UploadMax   int64              // 能上传图片时是单张图片的大小上限（字节），不能上传（没登录、上传关闭）时是 0
+	CanCheckin  bool               // 当前用户今天还没签到：页头显示签到按钮
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 }
@@ -815,12 +816,21 @@ type UserData struct {
 	Stats    forum.UserStats
 
 	Unverified bool // 这个人还没验证邮箱（只对版主和管理员有值）
+
+	Checkin    forum.CheckinState // 签到情况
+	CanCheckin bool               // 看自己的主页，今天还能签到
+	TitleForm  bool               // 看自己的主页，能自己改头衔（到了等级，或者是管理员）
+	TitleValue string             // 头衔输入框里的值
+	TitleErr   string             // 改头衔出错时的文案键
 }
 
 // showMod 表示显示版务卡：管理员能改身份，或者版主、管理员能看处罚。
 func (d UserData) showMod() bool {
 	return d.CanRoles || d.showBan() || d.Unverified
 }
+
+// level 是主页主人的等级。
+func (d UserData) level() forum.Level { return forum.UserLevel(d.Profile) }
 
 // showBan 表示版务卡里有处罚这一块：能处罚这个人，或者他正在受罚。
 func (d UserData) showBan() bool {
@@ -1062,6 +1072,7 @@ func deleteURL(postID int) string    { return fmt.Sprintf("/p/%d/delete", postID
 func restoreURL(postID int) string   { return fmt.Sprintf("/p/%d/restore", postID) }
 func modURL(threadID int) string     { return fmt.Sprintf("/t/%d/mod", threadID) }
 func roleURL(name string) string     { return userURL(name) + "/role" }
+func titleURL(name string) string    { return userURL(name) + "/title" }
 func restrictURL(name string) string { return userURL(name) + "/restrict" }
 func liftURL(name string) string     { return userURL(name) + "/unrestrict" }
 func reportURL(postID int) string    { return fmt.Sprintf("/p/%d/report", postID) }
@@ -1451,4 +1462,24 @@ func setupHintFor(ctx context.Context, d SetupData, name, hint string) string {
 		return h
 	}
 	return hint
+}
+
+// levelName 是第 n 级的名字。
+func levelName(ctx context.Context, n int) string { return i18n.T(ctx, "level."+strconv.Itoa(n)) }
+
+// levelClass 是等级标记的 class，4 档颜色。
+func levelClass(l forum.Level) string { return "lv lv-t" + strconv.Itoa(l.Tier()) }
+
+// levelTip 是等级标记的悬停提示：Lv6 流星 · 820 经验。
+func levelTip(ctx context.Context, u *ent.User) string {
+	l := forum.UserLevel(u)
+	return i18n.T(ctx, "level.tip", l.N, levelName(ctx, l.N), l.Exp)
+}
+
+// levelExpText 是主页上的经验：820 / 1200，满级时只有经验。
+func levelExpText(ctx context.Context, l forum.Level) string {
+	if l.Max() {
+		return i18n.T(ctx, "level.exp_max", fmtNum(ctx, l.Exp))
+	}
+	return i18n.T(ctx, "level.exp", fmtNum(ctx, l.Exp), fmtNum(ctx, l.Next))
 }

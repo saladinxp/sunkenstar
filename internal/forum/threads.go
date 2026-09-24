@@ -9,6 +9,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/thread"
@@ -191,6 +192,9 @@ func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID in
 		if err := notify(ctx, tx, author.ID, p.ID, now, to); err != nil {
 			return err
 		}
+		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonThread, ExpThread, p.ID, 0, now); err != nil {
+			return err
+		}
 		return tx.Board.UpdateOneID(b.ID).AddThreadCount(1).Exec(ctx)
 	})
 	return t, err
@@ -263,6 +267,9 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 			to.add(id, notification.KindMention)
 		}
 		if p, err = c.Save(ctx); err != nil {
+			return err
+		}
+		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonReply, ExpReply, p.ID, 0, now); err != nil {
 			return err
 		}
 		return notify(ctx, tx, author.ID, p.ID, now, to)

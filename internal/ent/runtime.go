@@ -5,7 +5,9 @@ package ent
 import (
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/changelog"
+	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
@@ -122,6 +124,38 @@ func init() {
 	changelogDescCreatedAt := changelogFields[3].Descriptor()
 	// changelog.DefaultCreatedAt holds the default value on creation for the created_at field.
 	changelog.DefaultCreatedAt = changelogDescCreatedAt.Default.(func() time.Time)
+	checkinFields := schema.Checkin{}.Fields()
+	_ = checkinFields
+	// checkinDescDay is the schema descriptor for day field.
+	checkinDescDay := checkinFields[1].Descriptor()
+	// checkin.DayValidator is a validator for the "day" field. It is called by the builders before save.
+	checkin.DayValidator = func() func(string) error {
+		validators := checkinDescDay.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(day string) error {
+			for _, fn := range fns {
+				if err := fn(day); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// checkinDescStreak is the schema descriptor for streak field.
+	checkinDescStreak := checkinFields[2].Descriptor()
+	// checkin.StreakValidator is a validator for the "streak" field. It is called by the builders before save.
+	checkin.StreakValidator = checkinDescStreak.Validators[0].(func(int) error)
+	// checkinDescExp is the schema descriptor for exp field.
+	checkinDescExp := checkinFields[3].Descriptor()
+	// checkin.ExpValidator is a validator for the "exp" field. It is called by the builders before save.
+	checkin.ExpValidator = checkinDescExp.Validators[0].(func(int) error)
+	// checkinDescCreatedAt is the schema descriptor for created_at field.
+	checkinDescCreatedAt := checkinFields[4].Descriptor()
+	// checkin.DefaultCreatedAt holds the default value on creation for the created_at field.
+	checkin.DefaultCreatedAt = checkinDescCreatedAt.Default.(func() time.Time)
 	commentFields := schema.Comment{}.Fields()
 	_ = commentFields
 	// commentDescBody is the schema descriptor for body field.
@@ -132,6 +166,30 @@ func init() {
 	commentDescCreatedAt := commentFields[5].Descriptor()
 	// comment.DefaultCreatedAt holds the default value on creation for the created_at field.
 	comment.DefaultCreatedAt = commentDescCreatedAt.Default.(func() time.Time)
+	explogFields := schema.ExpLog{}.Fields()
+	_ = explogFields
+	// explogDescDay is the schema descriptor for day field.
+	explogDescDay := explogFields[5].Descriptor()
+	// explog.DayValidator is a validator for the "day" field. It is called by the builders before save.
+	explog.DayValidator = func() func(string) error {
+		validators := explogDescDay.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(day string) error {
+			for _, fn := range fns {
+				if err := fn(day); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// explogDescCreatedAt is the schema descriptor for created_at field.
+	explogDescCreatedAt := explogFields[6].Descriptor()
+	// explog.DefaultCreatedAt holds the default value on creation for the created_at field.
+	explog.DefaultCreatedAt = explogDescCreatedAt.Default.(func() time.Time)
 	modlogFields := schema.ModLog{}.Fields()
 	_ = modlogFields
 	// modlogDescSubject is the schema descriptor for subject field.
@@ -483,6 +541,34 @@ func init() {
 	user.DefaultBanReason = userDescBanReason.Default.(string)
 	// user.BanReasonValidator is a validator for the "ban_reason" field. It is called by the builders before save.
 	user.BanReasonValidator = userDescBanReason.Validators[0].(func(string) error)
+	// userDescExp is the schema descriptor for exp field.
+	userDescExp := userFields[12].Descriptor()
+	// user.DefaultExp holds the default value on creation for the exp field.
+	user.DefaultExp = userDescExp.Default.(int)
+	// userDescTitle is the schema descriptor for title field.
+	userDescTitle := userFields[13].Descriptor()
+	// user.DefaultTitle holds the default value on creation for the title field.
+	user.DefaultTitle = userDescTitle.Default.(string)
+	// user.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	user.TitleValidator = userDescTitle.Validators[0].(func(string) error)
+	// userDescTitleLocked is the schema descriptor for title_locked field.
+	userDescTitleLocked := userFields[14].Descriptor()
+	// user.DefaultTitleLocked holds the default value on creation for the title_locked field.
+	user.DefaultTitleLocked = userDescTitleLocked.Default.(bool)
+	// userDescCheckinDay is the schema descriptor for checkin_day field.
+	userDescCheckinDay := userFields[15].Descriptor()
+	// user.DefaultCheckinDay holds the default value on creation for the checkin_day field.
+	user.DefaultCheckinDay = userDescCheckinDay.Default.(string)
+	// user.CheckinDayValidator is a validator for the "checkin_day" field. It is called by the builders before save.
+	user.CheckinDayValidator = userDescCheckinDay.Validators[0].(func(string) error)
+	// userDescCheckinStreak is the schema descriptor for checkin_streak field.
+	userDescCheckinStreak := userFields[16].Descriptor()
+	// user.DefaultCheckinStreak holds the default value on creation for the checkin_streak field.
+	user.DefaultCheckinStreak = userDescCheckinStreak.Default.(int)
+	// userDescCheckinTotal is the schema descriptor for checkin_total field.
+	userDescCheckinTotal := userFields[17].Descriptor()
+	// user.DefaultCheckinTotal holds the default value on creation for the checkin_total field.
+	user.DefaultCheckinTotal = userDescCheckinTotal.Default.(int)
 	usertokenFields := schema.UserToken{}.Fields()
 	_ = usertokenFields
 	// usertokenDescTokenHash is the schema descriptor for token_hash field.

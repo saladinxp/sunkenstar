@@ -21,6 +21,8 @@ services:
       SUNKENSTAR_DB_DSN: postgres://sunkenstar:${POSTGRES_PASSWORD}@db:5432/sunkenstar?sslmode=disable
       SUNKENSTAR_DATA_DIR: /data
       SUNKENSTAR_ADDR: ":8080"
+      # 签到按这个时区换日。容器里默认是 UTC，在 .env 里填 SUNKENSTAR_TIMEZONE 可以改。
+      SUNKENSTAR_TIMEZONE: ${SUNKENSTAR_TIMEZONE:-Asia/Shanghai}
       # 反向代理在宿主机上，经过 Docker 网络转发进来时来源是 Docker 网关（私有地址）。
       # 端口只绑定在 127.0.0.1，外面连不进来，所以可以放心信任这些私有地址发来的 X-Forwarded-For。
       SUNKENSTAR_TRUSTED_PROXIES: 127.0.0.1/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7

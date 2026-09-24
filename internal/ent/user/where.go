@@ -115,6 +115,36 @@ func EmailVerified(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldEmailVerified, v))
 }
 
+// Exp applies equality check predicate on the "exp" field. It's identical to ExpEQ.
+func Exp(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldExp, v))
+}
+
+// Title applies equality check predicate on the "title" field. It's identical to TitleEQ.
+func Title(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldTitle, v))
+}
+
+// TitleLocked applies equality check predicate on the "title_locked" field. It's identical to TitleLockedEQ.
+func TitleLocked(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldTitleLocked, v))
+}
+
+// CheckinDay applies equality check predicate on the "checkin_day" field. It's identical to CheckinDayEQ.
+func CheckinDay(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCheckinDay, v))
+}
+
+// CheckinStreak applies equality check predicate on the "checkin_streak" field. It's identical to CheckinStreakEQ.
+func CheckinStreak(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCheckinStreak, v))
+}
+
+// CheckinTotal applies equality check predicate on the "checkin_total" field. It's identical to CheckinTotalEQ.
+func CheckinTotal(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCheckinTotal, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCreatedAt, v))
@@ -805,6 +835,266 @@ func EmailVerifiedNotNil() predicate.User {
 	return predicate.User(sql.FieldNotNull(FieldEmailVerified))
 }
 
+// ExpEQ applies the EQ predicate on the "exp" field.
+func ExpEQ(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldExp, v))
+}
+
+// ExpNEQ applies the NEQ predicate on the "exp" field.
+func ExpNEQ(v int) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldExp, v))
+}
+
+// ExpIn applies the In predicate on the "exp" field.
+func ExpIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldIn(FieldExp, vs...))
+}
+
+// ExpNotIn applies the NotIn predicate on the "exp" field.
+func ExpNotIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldExp, vs...))
+}
+
+// ExpGT applies the GT predicate on the "exp" field.
+func ExpGT(v int) predicate.User {
+	return predicate.User(sql.FieldGT(FieldExp, v))
+}
+
+// ExpGTE applies the GTE predicate on the "exp" field.
+func ExpGTE(v int) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldExp, v))
+}
+
+// ExpLT applies the LT predicate on the "exp" field.
+func ExpLT(v int) predicate.User {
+	return predicate.User(sql.FieldLT(FieldExp, v))
+}
+
+// ExpLTE applies the LTE predicate on the "exp" field.
+func ExpLTE(v int) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldExp, v))
+}
+
+// TitleEQ applies the EQ predicate on the "title" field.
+func TitleEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldTitle, v))
+}
+
+// TitleNEQ applies the NEQ predicate on the "title" field.
+func TitleNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldTitle, v))
+}
+
+// TitleIn applies the In predicate on the "title" field.
+func TitleIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldTitle, vs...))
+}
+
+// TitleNotIn applies the NotIn predicate on the "title" field.
+func TitleNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldTitle, vs...))
+}
+
+// TitleGT applies the GT predicate on the "title" field.
+func TitleGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldTitle, v))
+}
+
+// TitleGTE applies the GTE predicate on the "title" field.
+func TitleGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldTitle, v))
+}
+
+// TitleLT applies the LT predicate on the "title" field.
+func TitleLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldTitle, v))
+}
+
+// TitleLTE applies the LTE predicate on the "title" field.
+func TitleLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldTitle, v))
+}
+
+// TitleContains applies the Contains predicate on the "title" field.
+func TitleContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldTitle, v))
+}
+
+// TitleHasPrefix applies the HasPrefix predicate on the "title" field.
+func TitleHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldTitle, v))
+}
+
+// TitleHasSuffix applies the HasSuffix predicate on the "title" field.
+func TitleHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldTitle, v))
+}
+
+// TitleEqualFold applies the EqualFold predicate on the "title" field.
+func TitleEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldTitle, v))
+}
+
+// TitleContainsFold applies the ContainsFold predicate on the "title" field.
+func TitleContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldTitle, v))
+}
+
+// TitleLockedEQ applies the EQ predicate on the "title_locked" field.
+func TitleLockedEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldTitleLocked, v))
+}
+
+// TitleLockedNEQ applies the NEQ predicate on the "title_locked" field.
+func TitleLockedNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldTitleLocked, v))
+}
+
+// CheckinDayEQ applies the EQ predicate on the "checkin_day" field.
+func CheckinDayEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCheckinDay, v))
+}
+
+// CheckinDayNEQ applies the NEQ predicate on the "checkin_day" field.
+func CheckinDayNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldCheckinDay, v))
+}
+
+// CheckinDayIn applies the In predicate on the "checkin_day" field.
+func CheckinDayIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldCheckinDay, vs...))
+}
+
+// CheckinDayNotIn applies the NotIn predicate on the "checkin_day" field.
+func CheckinDayNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldCheckinDay, vs...))
+}
+
+// CheckinDayGT applies the GT predicate on the "checkin_day" field.
+func CheckinDayGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldCheckinDay, v))
+}
+
+// CheckinDayGTE applies the GTE predicate on the "checkin_day" field.
+func CheckinDayGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldCheckinDay, v))
+}
+
+// CheckinDayLT applies the LT predicate on the "checkin_day" field.
+func CheckinDayLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldCheckinDay, v))
+}
+
+// CheckinDayLTE applies the LTE predicate on the "checkin_day" field.
+func CheckinDayLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldCheckinDay, v))
+}
+
+// CheckinDayContains applies the Contains predicate on the "checkin_day" field.
+func CheckinDayContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldCheckinDay, v))
+}
+
+// CheckinDayHasPrefix applies the HasPrefix predicate on the "checkin_day" field.
+func CheckinDayHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldCheckinDay, v))
+}
+
+// CheckinDayHasSuffix applies the HasSuffix predicate on the "checkin_day" field.
+func CheckinDayHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldCheckinDay, v))
+}
+
+// CheckinDayEqualFold applies the EqualFold predicate on the "checkin_day" field.
+func CheckinDayEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldCheckinDay, v))
+}
+
+// CheckinDayContainsFold applies the ContainsFold predicate on the "checkin_day" field.
+func CheckinDayContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldCheckinDay, v))
+}
+
+// CheckinStreakEQ applies the EQ predicate on the "checkin_streak" field.
+func CheckinStreakEQ(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCheckinStreak, v))
+}
+
+// CheckinStreakNEQ applies the NEQ predicate on the "checkin_streak" field.
+func CheckinStreakNEQ(v int) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldCheckinStreak, v))
+}
+
+// CheckinStreakIn applies the In predicate on the "checkin_streak" field.
+func CheckinStreakIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldIn(FieldCheckinStreak, vs...))
+}
+
+// CheckinStreakNotIn applies the NotIn predicate on the "checkin_streak" field.
+func CheckinStreakNotIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldCheckinStreak, vs...))
+}
+
+// CheckinStreakGT applies the GT predicate on the "checkin_streak" field.
+func CheckinStreakGT(v int) predicate.User {
+	return predicate.User(sql.FieldGT(FieldCheckinStreak, v))
+}
+
+// CheckinStreakGTE applies the GTE predicate on the "checkin_streak" field.
+func CheckinStreakGTE(v int) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldCheckinStreak, v))
+}
+
+// CheckinStreakLT applies the LT predicate on the "checkin_streak" field.
+func CheckinStreakLT(v int) predicate.User {
+	return predicate.User(sql.FieldLT(FieldCheckinStreak, v))
+}
+
+// CheckinStreakLTE applies the LTE predicate on the "checkin_streak" field.
+func CheckinStreakLTE(v int) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldCheckinStreak, v))
+}
+
+// CheckinTotalEQ applies the EQ predicate on the "checkin_total" field.
+func CheckinTotalEQ(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCheckinTotal, v))
+}
+
+// CheckinTotalNEQ applies the NEQ predicate on the "checkin_total" field.
+func CheckinTotalNEQ(v int) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldCheckinTotal, v))
+}
+
+// CheckinTotalIn applies the In predicate on the "checkin_total" field.
+func CheckinTotalIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldIn(FieldCheckinTotal, vs...))
+}
+
+// CheckinTotalNotIn applies the NotIn predicate on the "checkin_total" field.
+func CheckinTotalNotIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldCheckinTotal, vs...))
+}
+
+// CheckinTotalGT applies the GT predicate on the "checkin_total" field.
+func CheckinTotalGT(v int) predicate.User {
+	return predicate.User(sql.FieldGT(FieldCheckinTotal, v))
+}
+
+// CheckinTotalGTE applies the GTE predicate on the "checkin_total" field.
+func CheckinTotalGTE(v int) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldCheckinTotal, v))
+}
+
+// CheckinTotalLT applies the LT predicate on the "checkin_total" field.
+func CheckinTotalLT(v int) predicate.User {
+	return predicate.User(sql.FieldLT(FieldCheckinTotal, v))
+}
+
+// CheckinTotalLTE applies the LTE predicate on the "checkin_total" field.
+func CheckinTotalLTE(v int) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldCheckinTotal, v))
+}
+
 // HasSessions applies the HasEdge predicate on the "sessions" edge.
 func HasSessions() predicate.User {
 	return predicate.User(func(s *sql.Selector) {
@@ -1096,6 +1386,52 @@ func HasTokens() predicate.User {
 func HasTokensWith(preds ...predicate.UserToken) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newTokensStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasCheckins applies the HasEdge predicate on the "checkins" edge.
+func HasCheckins() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, CheckinsTable, CheckinsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCheckinsWith applies the HasEdge predicate on the "checkins" edge with a given conditions (other predicates).
+func HasCheckinsWith(preds ...predicate.Checkin) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newCheckinsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasExpLogs applies the HasEdge predicate on the "exp_logs" edge.
+func HasExpLogs() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ExpLogsTable, ExpLogsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasExpLogsWith applies the HasEdge predicate on the "exp_logs" edge with a given conditions (other predicates).
+func HasExpLogsWith(preds ...predicate.ExpLog) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newExpLogsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

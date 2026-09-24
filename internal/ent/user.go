@@ -45,6 +45,18 @@ type User struct {
 	BanReason string `json:"ban_reason,omitempty"`
 	// EmailVerified holds the value of the "email_verified" field.
 	EmailVerified *bool `json:"email_verified,omitempty"`
+	// Exp holds the value of the "exp" field.
+	Exp int `json:"exp,omitempty"`
+	// Title holds the value of the "title" field.
+	Title string `json:"title,omitempty"`
+	// TitleLocked holds the value of the "title_locked" field.
+	TitleLocked bool `json:"title_locked,omitempty"`
+	// CheckinDay holds the value of the "checkin_day" field.
+	CheckinDay string `json:"checkin_day,omitempty"`
+	// CheckinStreak holds the value of the "checkin_streak" field.
+	CheckinStreak int `json:"checkin_streak,omitempty"`
+	// CheckinTotal holds the value of the "checkin_total" field.
+	CheckinTotal int `json:"checkin_total,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the UserQuery when eager-loading is set.
 	Edges        UserEdges `json:"edges"`
@@ -79,9 +91,13 @@ type UserEdges struct {
 	Uploads []*Upload `json:"uploads,omitempty"`
 	// Tokens holds the value of the tokens edge.
 	Tokens []*UserToken `json:"tokens,omitempty"`
+	// Checkins holds the value of the checkins edge.
+	Checkins []*Checkin `json:"checkins,omitempty"`
+	// ExpLogs holds the value of the exp_logs edge.
+	ExpLogs []*ExpLog `json:"exp_logs,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [13]bool
+	loadedTypes [15]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -201,16 +217,34 @@ func (e UserEdges) TokensOrErr() ([]*UserToken, error) {
 	return nil, &NotLoadedError{edge: "tokens"}
 }
 
+// CheckinsOrErr returns the Checkins value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) CheckinsOrErr() ([]*Checkin, error) {
+	if e.loadedTypes[13] {
+		return e.Checkins, nil
+	}
+	return nil, &NotLoadedError{edge: "checkins"}
+}
+
+// ExpLogsOrErr returns the ExpLogs value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) ExpLogsOrErr() ([]*ExpLog, error) {
+	if e.loadedTypes[14] {
+		return e.ExpLogs, nil
+	}
+	return nil, &NotLoadedError{edge: "exp_logs"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case user.FieldEmailVerified:
+		case user.FieldEmailVerified, user.FieldTitleLocked:
 			values[i] = new(sql.NullBool)
-		case user.FieldID, user.FieldBanBy:
+		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal:
 			values[i] = new(sql.NullInt64)
-		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason:
+		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay:
 			values[i] = new(sql.NullString)
 		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldBanUntil, user.FieldBanAt:
 			values[i] = new(sql.NullTime)
@@ -324,6 +358,42 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				_m.EmailVerified = new(bool)
 				*_m.EmailVerified = value.Bool
 			}
+		case user.FieldExp:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field exp", values[i])
+			} else if value.Valid {
+				_m.Exp = int(value.Int64)
+			}
+		case user.FieldTitle:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field title", values[i])
+			} else if value.Valid {
+				_m.Title = value.String
+			}
+		case user.FieldTitleLocked:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field title_locked", values[i])
+			} else if value.Valid {
+				_m.TitleLocked = value.Bool
+			}
+		case user.FieldCheckinDay:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field checkin_day", values[i])
+			} else if value.Valid {
+				_m.CheckinDay = value.String
+			}
+		case user.FieldCheckinStreak:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field checkin_streak", values[i])
+			} else if value.Valid {
+				_m.CheckinStreak = int(value.Int64)
+			}
+		case user.FieldCheckinTotal:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field checkin_total", values[i])
+			} else if value.Valid {
+				_m.CheckinTotal = int(value.Int64)
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -402,6 +472,16 @@ func (_m *User) QueryTokens() *UserTokenQuery {
 	return NewUserClient(_m.config).QueryTokens(_m)
 }
 
+// QueryCheckins queries the "checkins" edge of the User entity.
+func (_m *User) QueryCheckins() *CheckinQuery {
+	return NewUserClient(_m.config).QueryCheckins(_m)
+}
+
+// QueryExpLogs queries the "exp_logs" edge of the User entity.
+func (_m *User) QueryExpLogs() *ExpLogQuery {
+	return NewUserClient(_m.config).QueryExpLogs(_m)
+}
+
 // Update returns a builder for updating this User.
 // Note that you need to call User.Unwrap() before calling this method if this User
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -475,6 +555,24 @@ func (_m *User) String() string {
 		builder.WriteString("email_verified=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("exp=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Exp))
+	builder.WriteString(", ")
+	builder.WriteString("title=")
+	builder.WriteString(_m.Title)
+	builder.WriteString(", ")
+	builder.WriteString("title_locked=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TitleLocked))
+	builder.WriteString(", ")
+	builder.WriteString("checkin_day=")
+	builder.WriteString(_m.CheckinDay)
+	builder.WriteString(", ")
+	builder.WriteString("checkin_streak=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CheckinStreak))
+	builder.WriteString(", ")
+	builder.WriteString("checkin_total=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CheckinTotal))
 	builder.WriteByte(')')
 	return builder.String()
 }

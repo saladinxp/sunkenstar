@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
@@ -250,6 +252,111 @@ func (_u *UserUpdate) ClearEmailVerified() *UserUpdate {
 	return _u
 }
 
+// SetExp sets the "exp" field.
+func (_u *UserUpdate) SetExp(v int) *UserUpdate {
+	_u.mutation.ResetExp()
+	_u.mutation.SetExp(v)
+	return _u
+}
+
+// SetNillableExp sets the "exp" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableExp(v *int) *UserUpdate {
+	if v != nil {
+		_u.SetExp(*v)
+	}
+	return _u
+}
+
+// AddExp adds value to the "exp" field.
+func (_u *UserUpdate) AddExp(v int) *UserUpdate {
+	_u.mutation.AddExp(v)
+	return _u
+}
+
+// SetTitle sets the "title" field.
+func (_u *UserUpdate) SetTitle(v string) *UserUpdate {
+	_u.mutation.SetTitle(v)
+	return _u
+}
+
+// SetNillableTitle sets the "title" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableTitle(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetTitle(*v)
+	}
+	return _u
+}
+
+// SetTitleLocked sets the "title_locked" field.
+func (_u *UserUpdate) SetTitleLocked(v bool) *UserUpdate {
+	_u.mutation.SetTitleLocked(v)
+	return _u
+}
+
+// SetNillableTitleLocked sets the "title_locked" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableTitleLocked(v *bool) *UserUpdate {
+	if v != nil {
+		_u.SetTitleLocked(*v)
+	}
+	return _u
+}
+
+// SetCheckinDay sets the "checkin_day" field.
+func (_u *UserUpdate) SetCheckinDay(v string) *UserUpdate {
+	_u.mutation.SetCheckinDay(v)
+	return _u
+}
+
+// SetNillableCheckinDay sets the "checkin_day" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableCheckinDay(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetCheckinDay(*v)
+	}
+	return _u
+}
+
+// SetCheckinStreak sets the "checkin_streak" field.
+func (_u *UserUpdate) SetCheckinStreak(v int) *UserUpdate {
+	_u.mutation.ResetCheckinStreak()
+	_u.mutation.SetCheckinStreak(v)
+	return _u
+}
+
+// SetNillableCheckinStreak sets the "checkin_streak" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableCheckinStreak(v *int) *UserUpdate {
+	if v != nil {
+		_u.SetCheckinStreak(*v)
+	}
+	return _u
+}
+
+// AddCheckinStreak adds value to the "checkin_streak" field.
+func (_u *UserUpdate) AddCheckinStreak(v int) *UserUpdate {
+	_u.mutation.AddCheckinStreak(v)
+	return _u
+}
+
+// SetCheckinTotal sets the "checkin_total" field.
+func (_u *UserUpdate) SetCheckinTotal(v int) *UserUpdate {
+	_u.mutation.ResetCheckinTotal()
+	_u.mutation.SetCheckinTotal(v)
+	return _u
+}
+
+// SetNillableCheckinTotal sets the "checkin_total" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableCheckinTotal(v *int) *UserUpdate {
+	if v != nil {
+		_u.SetCheckinTotal(*v)
+	}
+	return _u
+}
+
+// AddCheckinTotal adds value to the "checkin_total" field.
+func (_u *UserUpdate) AddCheckinTotal(v int) *UserUpdate {
+	_u.mutation.AddCheckinTotal(v)
+	return _u
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
 func (_u *UserUpdate) AddSessionIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddSessionIDs(ids...)
@@ -443,6 +550,36 @@ func (_u *UserUpdate) AddTokens(v ...*UserToken) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddTokenIDs(ids...)
+}
+
+// AddCheckinIDs adds the "checkins" edge to the Checkin entity by IDs.
+func (_u *UserUpdate) AddCheckinIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddCheckinIDs(ids...)
+	return _u
+}
+
+// AddCheckins adds the "checkins" edges to the Checkin entity.
+func (_u *UserUpdate) AddCheckins(v ...*Checkin) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCheckinIDs(ids...)
+}
+
+// AddExpLogIDs adds the "exp_logs" edge to the ExpLog entity by IDs.
+func (_u *UserUpdate) AddExpLogIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddExpLogIDs(ids...)
+	return _u
+}
+
+// AddExpLogs adds the "exp_logs" edges to the ExpLog entity.
+func (_u *UserUpdate) AddExpLogs(v ...*ExpLog) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddExpLogIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -723,6 +860,48 @@ func (_u *UserUpdate) RemoveTokens(v ...*UserToken) *UserUpdate {
 	return _u.RemoveTokenIDs(ids...)
 }
 
+// ClearCheckins clears all "checkins" edges to the Checkin entity.
+func (_u *UserUpdate) ClearCheckins() *UserUpdate {
+	_u.mutation.ClearCheckins()
+	return _u
+}
+
+// RemoveCheckinIDs removes the "checkins" edge to Checkin entities by IDs.
+func (_u *UserUpdate) RemoveCheckinIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveCheckinIDs(ids...)
+	return _u
+}
+
+// RemoveCheckins removes "checkins" edges to Checkin entities.
+func (_u *UserUpdate) RemoveCheckins(v ...*Checkin) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCheckinIDs(ids...)
+}
+
+// ClearExpLogs clears all "exp_logs" edges to the ExpLog entity.
+func (_u *UserUpdate) ClearExpLogs() *UserUpdate {
+	_u.mutation.ClearExpLogs()
+	return _u
+}
+
+// RemoveExpLogIDs removes the "exp_logs" edge to ExpLog entities by IDs.
+func (_u *UserUpdate) RemoveExpLogIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveExpLogIDs(ids...)
+	return _u
+}
+
+// RemoveExpLogs removes "exp_logs" edges to ExpLog entities.
+func (_u *UserUpdate) RemoveExpLogs(v ...*ExpLog) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveExpLogIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UserUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -794,6 +973,16 @@ func (_u *UserUpdate) check() error {
 	if v, ok := _u.mutation.BanReason(); ok {
 		if err := user.BanReasonValidator(v); err != nil {
 			return &ValidationError{Name: "ban_reason", err: fmt.Errorf(`ent: validator failed for field "User.ban_reason": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Title(); ok {
+		if err := user.TitleValidator(v); err != nil {
+			return &ValidationError{Name: "title", err: fmt.Errorf(`ent: validator failed for field "User.title": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.CheckinDay(); ok {
+		if err := user.CheckinDayValidator(v); err != nil {
+			return &ValidationError{Name: "checkin_day", err: fmt.Errorf(`ent: validator failed for field "User.checkin_day": %w`, err)}
 		}
 	}
 	return nil
@@ -873,6 +1062,33 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.EmailVerifiedCleared() {
 		_spec.ClearField(user.FieldEmailVerified, field.TypeBool)
+	}
+	if value, ok := _u.mutation.Exp(); ok {
+		_spec.SetField(user.FieldExp, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedExp(); ok {
+		_spec.AddField(user.FieldExp, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Title(); ok {
+		_spec.SetField(user.FieldTitle, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.TitleLocked(); ok {
+		_spec.SetField(user.FieldTitleLocked, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CheckinDay(); ok {
+		_spec.SetField(user.FieldCheckinDay, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.CheckinStreak(); ok {
+		_spec.SetField(user.FieldCheckinStreak, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCheckinStreak(); ok {
+		_spec.AddField(user.FieldCheckinStreak, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.CheckinTotal(); ok {
+		_spec.SetField(user.FieldCheckinTotal, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCheckinTotal(); ok {
+		_spec.AddField(user.FieldCheckinTotal, field.TypeInt, value)
 	}
 	if _u.mutation.SessionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1459,6 +1675,96 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.CheckinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CheckinsTable,
+			Columns: []string{user.CheckinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(checkin.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCheckinsIDs(); len(nodes) > 0 && !_u.mutation.CheckinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CheckinsTable,
+			Columns: []string{user.CheckinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(checkin.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CheckinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CheckinsTable,
+			Columns: []string{user.CheckinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(checkin.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ExpLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ExpLogsTable,
+			Columns: []string{user.ExpLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(explog.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedExpLogsIDs(); len(nodes) > 0 && !_u.mutation.ExpLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ExpLogsTable,
+			Columns: []string{user.ExpLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(explog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ExpLogsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ExpLogsTable,
+			Columns: []string{user.ExpLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(explog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -1692,6 +1998,111 @@ func (_u *UserUpdateOne) ClearEmailVerified() *UserUpdateOne {
 	return _u
 }
 
+// SetExp sets the "exp" field.
+func (_u *UserUpdateOne) SetExp(v int) *UserUpdateOne {
+	_u.mutation.ResetExp()
+	_u.mutation.SetExp(v)
+	return _u
+}
+
+// SetNillableExp sets the "exp" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableExp(v *int) *UserUpdateOne {
+	if v != nil {
+		_u.SetExp(*v)
+	}
+	return _u
+}
+
+// AddExp adds value to the "exp" field.
+func (_u *UserUpdateOne) AddExp(v int) *UserUpdateOne {
+	_u.mutation.AddExp(v)
+	return _u
+}
+
+// SetTitle sets the "title" field.
+func (_u *UserUpdateOne) SetTitle(v string) *UserUpdateOne {
+	_u.mutation.SetTitle(v)
+	return _u
+}
+
+// SetNillableTitle sets the "title" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableTitle(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetTitle(*v)
+	}
+	return _u
+}
+
+// SetTitleLocked sets the "title_locked" field.
+func (_u *UserUpdateOne) SetTitleLocked(v bool) *UserUpdateOne {
+	_u.mutation.SetTitleLocked(v)
+	return _u
+}
+
+// SetNillableTitleLocked sets the "title_locked" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableTitleLocked(v *bool) *UserUpdateOne {
+	if v != nil {
+		_u.SetTitleLocked(*v)
+	}
+	return _u
+}
+
+// SetCheckinDay sets the "checkin_day" field.
+func (_u *UserUpdateOne) SetCheckinDay(v string) *UserUpdateOne {
+	_u.mutation.SetCheckinDay(v)
+	return _u
+}
+
+// SetNillableCheckinDay sets the "checkin_day" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableCheckinDay(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetCheckinDay(*v)
+	}
+	return _u
+}
+
+// SetCheckinStreak sets the "checkin_streak" field.
+func (_u *UserUpdateOne) SetCheckinStreak(v int) *UserUpdateOne {
+	_u.mutation.ResetCheckinStreak()
+	_u.mutation.SetCheckinStreak(v)
+	return _u
+}
+
+// SetNillableCheckinStreak sets the "checkin_streak" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableCheckinStreak(v *int) *UserUpdateOne {
+	if v != nil {
+		_u.SetCheckinStreak(*v)
+	}
+	return _u
+}
+
+// AddCheckinStreak adds value to the "checkin_streak" field.
+func (_u *UserUpdateOne) AddCheckinStreak(v int) *UserUpdateOne {
+	_u.mutation.AddCheckinStreak(v)
+	return _u
+}
+
+// SetCheckinTotal sets the "checkin_total" field.
+func (_u *UserUpdateOne) SetCheckinTotal(v int) *UserUpdateOne {
+	_u.mutation.ResetCheckinTotal()
+	_u.mutation.SetCheckinTotal(v)
+	return _u
+}
+
+// SetNillableCheckinTotal sets the "checkin_total" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableCheckinTotal(v *int) *UserUpdateOne {
+	if v != nil {
+		_u.SetCheckinTotal(*v)
+	}
+	return _u
+}
+
+// AddCheckinTotal adds value to the "checkin_total" field.
+func (_u *UserUpdateOne) AddCheckinTotal(v int) *UserUpdateOne {
+	_u.mutation.AddCheckinTotal(v)
+	return _u
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
 func (_u *UserUpdateOne) AddSessionIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddSessionIDs(ids...)
@@ -1885,6 +2296,36 @@ func (_u *UserUpdateOne) AddTokens(v ...*UserToken) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddTokenIDs(ids...)
+}
+
+// AddCheckinIDs adds the "checkins" edge to the Checkin entity by IDs.
+func (_u *UserUpdateOne) AddCheckinIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddCheckinIDs(ids...)
+	return _u
+}
+
+// AddCheckins adds the "checkins" edges to the Checkin entity.
+func (_u *UserUpdateOne) AddCheckins(v ...*Checkin) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCheckinIDs(ids...)
+}
+
+// AddExpLogIDs adds the "exp_logs" edge to the ExpLog entity by IDs.
+func (_u *UserUpdateOne) AddExpLogIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddExpLogIDs(ids...)
+	return _u
+}
+
+// AddExpLogs adds the "exp_logs" edges to the ExpLog entity.
+func (_u *UserUpdateOne) AddExpLogs(v ...*ExpLog) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddExpLogIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -2165,6 +2606,48 @@ func (_u *UserUpdateOne) RemoveTokens(v ...*UserToken) *UserUpdateOne {
 	return _u.RemoveTokenIDs(ids...)
 }
 
+// ClearCheckins clears all "checkins" edges to the Checkin entity.
+func (_u *UserUpdateOne) ClearCheckins() *UserUpdateOne {
+	_u.mutation.ClearCheckins()
+	return _u
+}
+
+// RemoveCheckinIDs removes the "checkins" edge to Checkin entities by IDs.
+func (_u *UserUpdateOne) RemoveCheckinIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveCheckinIDs(ids...)
+	return _u
+}
+
+// RemoveCheckins removes "checkins" edges to Checkin entities.
+func (_u *UserUpdateOne) RemoveCheckins(v ...*Checkin) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCheckinIDs(ids...)
+}
+
+// ClearExpLogs clears all "exp_logs" edges to the ExpLog entity.
+func (_u *UserUpdateOne) ClearExpLogs() *UserUpdateOne {
+	_u.mutation.ClearExpLogs()
+	return _u
+}
+
+// RemoveExpLogIDs removes the "exp_logs" edge to ExpLog entities by IDs.
+func (_u *UserUpdateOne) RemoveExpLogIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveExpLogIDs(ids...)
+	return _u
+}
+
+// RemoveExpLogs removes "exp_logs" edges to ExpLog entities.
+func (_u *UserUpdateOne) RemoveExpLogs(v ...*ExpLog) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveExpLogIDs(ids...)
+}
+
 // Where appends a list predicates to the UserUpdate builder.
 func (_u *UserUpdateOne) Where(ps ...predicate.User) *UserUpdateOne {
 	_u.mutation.Where(ps...)
@@ -2249,6 +2732,16 @@ func (_u *UserUpdateOne) check() error {
 	if v, ok := _u.mutation.BanReason(); ok {
 		if err := user.BanReasonValidator(v); err != nil {
 			return &ValidationError{Name: "ban_reason", err: fmt.Errorf(`ent: validator failed for field "User.ban_reason": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Title(); ok {
+		if err := user.TitleValidator(v); err != nil {
+			return &ValidationError{Name: "title", err: fmt.Errorf(`ent: validator failed for field "User.title": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.CheckinDay(); ok {
+		if err := user.CheckinDayValidator(v); err != nil {
+			return &ValidationError{Name: "checkin_day", err: fmt.Errorf(`ent: validator failed for field "User.checkin_day": %w`, err)}
 		}
 	}
 	return nil
@@ -2345,6 +2838,33 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if _u.mutation.EmailVerifiedCleared() {
 		_spec.ClearField(user.FieldEmailVerified, field.TypeBool)
+	}
+	if value, ok := _u.mutation.Exp(); ok {
+		_spec.SetField(user.FieldExp, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedExp(); ok {
+		_spec.AddField(user.FieldExp, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Title(); ok {
+		_spec.SetField(user.FieldTitle, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.TitleLocked(); ok {
+		_spec.SetField(user.FieldTitleLocked, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.CheckinDay(); ok {
+		_spec.SetField(user.FieldCheckinDay, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.CheckinStreak(); ok {
+		_spec.SetField(user.FieldCheckinStreak, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCheckinStreak(); ok {
+		_spec.AddField(user.FieldCheckinStreak, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.CheckinTotal(); ok {
+		_spec.SetField(user.FieldCheckinTotal, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCheckinTotal(); ok {
+		_spec.AddField(user.FieldCheckinTotal, field.TypeInt, value)
 	}
 	if _u.mutation.SessionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -2924,6 +3444,96 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(usertoken.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CheckinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CheckinsTable,
+			Columns: []string{user.CheckinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(checkin.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCheckinsIDs(); len(nodes) > 0 && !_u.mutation.CheckinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CheckinsTable,
+			Columns: []string{user.CheckinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(checkin.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CheckinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CheckinsTable,
+			Columns: []string{user.CheckinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(checkin.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ExpLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ExpLogsTable,
+			Columns: []string{user.ExpLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(explog.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedExpLogsIDs(); len(nodes) > 0 && !_u.mutation.ExpLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ExpLogsTable,
+			Columns: []string{user.ExpLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(explog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ExpLogsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ExpLogsTable,
+			Columns: []string{user.ExpLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(explog.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

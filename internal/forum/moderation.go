@@ -271,6 +271,9 @@ func (s *Service) RestorePost(ctx context.Context, actor *ent.User, postID int) 
 		if p, err = tx.Post.UpdateOneID(p.ID).ClearDeletedAt().ClearDeletedBy().Save(ctx); err != nil {
 			return err
 		}
+		if err := s.restoreExp(ctx, tx, p.ID, s.Now()); err != nil {
+			return err
+		}
 		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionPostRestore, thread: t, floor: p.Floor, targetUser: p.AuthorID})
 	})
 	return p, t, err
@@ -338,6 +341,11 @@ func (s *Service) RestoreThread(ctx context.Context, actor *ent.User, threadID i
 			return err
 		}
 		if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(1).Exec(ctx); err != nil {
+			return err
+		}
+		if first, err := firstPostID(ctx, tx, t.ID); err != nil {
+			return err
+		} else if err := s.restoreExp(ctx, tx, first, s.Now()); err != nil {
 			return err
 		}
 		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionThreadRestore, thread: t, targetUser: t.AuthorID})

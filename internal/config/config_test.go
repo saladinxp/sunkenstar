@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"sunkenstar/internal/mail"
 	"sunkenstar/internal/upload"
@@ -356,6 +357,25 @@ func TestQuote(t *testing.T) {
 		want := strings.ReplaceAll(v, "\r", "")
 		if err != nil || !ok || k != "K" || got != want {
 			t.Errorf("%q → %q → %q %v", v, quote(v), got, err)
+		}
+	}
+}
+
+func TestTimezone(t *testing.T) {
+	c, err := load(t, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Location != time.Local {
+		t.Fatalf("没填时区时用服务器的时区，得到 %v", c.Location)
+	}
+	c, err = load(t, map[string]string{"SUNKENSTAR_TIMEZONE": " Asia/Shanghai "})
+	if err != nil || c.Location.String() != "Asia/Shanghai" {
+		t.Fatalf("Asia/Shanghai：%v %v", c, err)
+	}
+	for _, bad := range []string{"Mars/Base", "Local", "+08:00"} {
+		if _, err := load(t, nil, "--timezone", bad); err == nil {
+			t.Errorf("--timezone %s 应该报错", bad)
 		}
 	}
 }

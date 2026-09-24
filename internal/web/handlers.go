@@ -54,6 +54,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /u/{name}", s.userPage)
 	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.setRole))
+	mux.HandleFunc("POST /u/{name}/title", s.requireUser(s.setTitle))
+	mux.HandleFunc("POST /checkin", s.requireUser(s.checkin))
 	mux.HandleFunc("POST /u/{name}/restrict", s.requireMod(s.restrictUser))
 	mux.HandleFunc("POST /u/{name}/unrestrict", s.requireMod(s.liftUser))
 	mux.HandleFunc("POST /u/{name}/reset-link", s.requireAdmin(s.resetLink))
@@ -483,18 +485,31 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	d := views.UserData{Profile: u, Page: min(max(atoi(r.URL.Query().Get("page"), 1), 1), 1000)}
-	if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page}); err != nil {
+	d, err := s.userData(r, u)
+	if err != nil {
 		s.serverError(w, r, err)
 		return
+	}
+	s.render(w, r, http.StatusOK, views.UserPage(s.page(r, u.Username), d))
+}
+
+// userData 准备个人主页要显示的东西（改头衔出错时也用它重新显示）。
+func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) {
+	ctx := r.Context()
+	d := views.UserData{Profile: u, Page: min(max(atoi(r.URL.Query().Get("page"), 1), 1), 1000), TitleValue: u.Title}
+	var err error
+	if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page}); err != nil {
+		return d, err
 	}
 	if d.Stats, err = s.svc.UserStatsOf(ctx, u.ID); err != nil {
-		s.serverError(w, r, err)
-		return
+		return d, err
 	}
+	d.Checkin = s.svc.CheckinStateOf(u)
 	me := currentUser(ctx)
 	if me != nil && me.ID == u.ID {
 		d.IsSelf = true
+		d.CanCheckin = s.svc.CanCheckin(me)
+		d.TitleForm = me.Role == user.RoleAdmin || s.svc.CanSetOwnTitle(me)
 	} else if forum.CanModerate(me) {
 		d.CanRoles = me.Role == user.RoleAdmin
 		d.CanBan = forum.CanRestrict(me, u)
@@ -503,13 +518,12 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 		if d.Ban = s.svc.Restriction(u); d.Ban != nil && d.Ban.By != nil {
 			names, err := s.svc.UserNames(ctx, []int{*d.Ban.By})
 			if err != nil {
-				s.serverError(w, r, err)
-				return
+				return d, err
 			}
 			d.BanBy = names[*d.Ban.By]
 		}
 	}
-	s.render(w, r, http.StatusOK, views.UserPage(s.page(r, u.Username), d))
+	return d, nil
 }
 
 // ---- 登录注册 ----

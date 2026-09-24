@@ -97,6 +97,7 @@ templ topicSide(d ThreadData) {
 						if roleKey(a) != "" {
 							· { i18n.T(ctx, roleKey(a)) }
 						}
+						· { "Lv" + itoa(forum.UserLevel(a).N) } { levelName(ctx, forum.UserLevel(a).N) }
 					</span>
 				</span>
 			</a>
@@ -190,6 +191,7 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 		<div class="post-main">
 			<header class="post-head">
 				<a class="post-author" href={ userURL(authorName(post.Edges.Author)) }>{ authorName(post.Edges.Author) }</a>
+				@LevelTag(post.Edges.Author)
 				if post.AuthorID == t.AuthorID && post.Floor != 1 {
 					<span class="badge badge-op">{ i18n.T(ctx, "post.op") }</span>
 				}

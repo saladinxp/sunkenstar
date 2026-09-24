@@ -32,6 +32,18 @@ func (f ChangeLogFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ChangeLogMutation", m)
 }
 
+// The CheckinFunc type is an adapter to allow the use of ordinary
+// function as Checkin mutator.
+type CheckinFunc func(context.Context, *ent.CheckinMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CheckinFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CheckinMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CheckinMutation", m)
+}
+
 // The CommentFunc type is an adapter to allow the use of ordinary
 // function as Comment mutator.
 type CommentFunc func(context.Context, *ent.CommentMutation) (ent.Value, error)
@@ -42,6 +54,18 @@ func (f CommentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CommentMutation", m)
+}
+
+// The ExpLogFunc type is an adapter to allow the use of ordinary
+// function as ExpLog mutator.
+type ExpLogFunc func(context.Context, *ent.ExpLogMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ExpLogFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ExpLogMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ExpLogMutation", m)
 }
 
 // The ModLogFunc type is an adapter to allow the use of ordinary
