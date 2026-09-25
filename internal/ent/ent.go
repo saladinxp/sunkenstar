@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -95,6 +96,7 @@ func checkColumn(t, c string) error {
 			explog.Table:       explog.ValidColumn,
 			modlog.Table:       modlog.ValidColumn,
 			notification.Table: notification.ValidColumn,
+			passkey.Table:      passkey.ValidColumn,
 			post.Table:         post.ValidColumn,
 			reaction.Table:     reaction.ValidColumn,
 			report.Table:       report.ValidColumn,

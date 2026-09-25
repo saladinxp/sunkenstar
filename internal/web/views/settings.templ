@@ -1,0 +1,97 @@
+package views
+
+import (
+	"strconv"
+	"sunkenstar/internal/i18n"
+)
+
+// SettingsPage 是账号设置页。现在只有 Passkey 一节，以后第三方账号绑定也放这里。
+templ SettingsPage(p Page, d SettingsData) {
+	@Layout(p) {
+		<div class="settings">
+			<p class="chip-mono">SETTINGS</p>
+			<h1 class="form-title">{ i18n.T(ctx, "settings.heading") }</h1>
+			<section class="card settings-sec" id="passkeys">
+				<header class="settings-head">
+					<h2>
+						@passkeyIcon()
+						Passkey
+					</h2>
+					<p>{ i18n.T(ctx, "passkey.intro") }</p>
+				</header>
+				if d.Added {
+					<p class="callout" role="status">{ i18n.T(ctx, "passkey.added") }</p>
+				}
+				if d.Removed {
+					<p class="callout" role="status">{ i18n.T(ctx, "passkey.removed") }</p>
+				}
+				if msg := errText(ctx, d.Errors, "form"); msg != "" {
+					<p class="callout callout-danger" role="alert">{ msg }</p>
+				}
+				if len(d.Passkeys) > 0 {
+					<ul class="pk-list">
+						for _, pk := range d.Passkeys {
+							<li class="pk-item">
+								<span class="pk-ico" aria-hidden="true">
+									@passkeyIcon()
+								</span>
+								<span class="pk-text">
+									<b>{ pk.Name }</b>
+									<span class="pk-meta">
+										<time datetime={ isoTime(pk.CreatedAt) } title={ fullTime(pk.CreatedAt) }>{ i18n.T(ctx, "passkey.added_at", i18n.RelTime(ctx, pk.CreatedAt)) }</time>
+										<span class="sep">·</span>
+										{ passkeyUsed(ctx, pk) }
+									</span>
+								</span>
+								<form method="post" action={ templ.SafeURL("/settings/passkeys/" + strconv.Itoa(pk.ID) + "/delete") }>
+									<button class="btn btn-ghost btn-sm pk-del" type="submit" aria-label={ i18n.T(ctx, "passkey.delete_named", pk.Name) }>{ i18n.T(ctx, "passkey.delete") }</button>
+								</form>
+							</li>
+						}
+					</ul>
+				} else {
+					<p class="pk-empty">{ i18n.T(ctx, "passkey.empty") }</p>
+				}
+				if !d.PasskeyOK {
+					<p class="hint pk-note">{ i18n.T(ctx, "passkey.unavailable") }</p>
+				} else if len(d.Passkeys) < d.MaxPasskeys {
+					<form
+						class="pk-add"
+						method="post"
+						action="/settings/passkeys/options"
+						data-passkey-add
+						data-msg-wait={ i18n.T(ctx, "passkey.waiting") }
+						data-msg-cancel={ i18n.T(ctx, "passkey.cancelled") }
+						data-msg-site={ i18n.T(ctx, "passkey.wrong_site") }
+						data-msg-exists={ i18n.T(ctx, "err.passkey_exists") }
+					>
+						<h3>{ i18n.T(ctx, "passkey.add_heading") }</h3>
+						<div class="pk-fields">
+							@field("pk-name", i18n.T(ctx, "passkey.name"), "", errText(ctx, d.Errors, "name")) {
+								<input id="pk-name" name="name" type="text" value={ d.Name } maxlength="40" placeholder={ i18n.T(ctx, "passkey.name_ph") } autocomplete="off"/>
+							}
+							if d.HasPassword {
+								@field("pk-password", i18n.T(ctx, "passkey.password"), i18n.T(ctx, "passkey.password_hint"), errText(ctx, d.Errors, "password")) {
+									<input id="pk-password" name="password" type="password" required autocomplete="current-password"/>
+								}
+							}
+						</div>
+						<p class="pk-status" role="status" aria-live="polite" hidden></p>
+						<p class="hint pk-unsupported" hidden>{ i18n.T(ctx, "passkey.unsupported") }</p>
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "passkey.add") }</button>
+					</form>
+				}
+			</section>
+		</div>
+	}
+}
+
+// passkeyIcon 是 Passkey 的小图标：一个人加一把钥匙。
+templ passkeyIcon() {
+	<svg class="pk-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+		<circle cx="9" cy="7.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+		<path d="M3 20c0-3.3 2.7-6 6-6 1.2 0 2.3.3 3.2.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+		<circle cx="17" cy="14" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+		<path d="M17 16.6V21m0-2h1.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+	</svg>
+}

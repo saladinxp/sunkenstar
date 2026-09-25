@@ -145,6 +145,11 @@ func CheckinTotal(v int) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCheckinTotal, v))
 }
 
+// WebauthnID applies equality check predicate on the "webauthn_id" field. It's identical to WebauthnIDEQ.
+func WebauthnID(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldWebauthnID, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCreatedAt, v))
@@ -1095,6 +1100,81 @@ func CheckinTotalLTE(v int) predicate.User {
 	return predicate.User(sql.FieldLTE(FieldCheckinTotal, v))
 }
 
+// WebauthnIDEQ applies the EQ predicate on the "webauthn_id" field.
+func WebauthnIDEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldWebauthnID, v))
+}
+
+// WebauthnIDNEQ applies the NEQ predicate on the "webauthn_id" field.
+func WebauthnIDNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldWebauthnID, v))
+}
+
+// WebauthnIDIn applies the In predicate on the "webauthn_id" field.
+func WebauthnIDIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldWebauthnID, vs...))
+}
+
+// WebauthnIDNotIn applies the NotIn predicate on the "webauthn_id" field.
+func WebauthnIDNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldWebauthnID, vs...))
+}
+
+// WebauthnIDGT applies the GT predicate on the "webauthn_id" field.
+func WebauthnIDGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldWebauthnID, v))
+}
+
+// WebauthnIDGTE applies the GTE predicate on the "webauthn_id" field.
+func WebauthnIDGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldWebauthnID, v))
+}
+
+// WebauthnIDLT applies the LT predicate on the "webauthn_id" field.
+func WebauthnIDLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldWebauthnID, v))
+}
+
+// WebauthnIDLTE applies the LTE predicate on the "webauthn_id" field.
+func WebauthnIDLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldWebauthnID, v))
+}
+
+// WebauthnIDContains applies the Contains predicate on the "webauthn_id" field.
+func WebauthnIDContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldWebauthnID, v))
+}
+
+// WebauthnIDHasPrefix applies the HasPrefix predicate on the "webauthn_id" field.
+func WebauthnIDHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldWebauthnID, v))
+}
+
+// WebauthnIDHasSuffix applies the HasSuffix predicate on the "webauthn_id" field.
+func WebauthnIDHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldWebauthnID, v))
+}
+
+// WebauthnIDIsNil applies the IsNil predicate on the "webauthn_id" field.
+func WebauthnIDIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldWebauthnID))
+}
+
+// WebauthnIDNotNil applies the NotNil predicate on the "webauthn_id" field.
+func WebauthnIDNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldWebauthnID))
+}
+
+// WebauthnIDEqualFold applies the EqualFold predicate on the "webauthn_id" field.
+func WebauthnIDEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldWebauthnID, v))
+}
+
+// WebauthnIDContainsFold applies the ContainsFold predicate on the "webauthn_id" field.
+func WebauthnIDContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldWebauthnID, v))
+}
+
 // HasSessions applies the HasEdge predicate on the "sessions" edge.
 func HasSessions() predicate.User {
 	return predicate.User(func(s *sql.Selector) {
@@ -1432,6 +1512,29 @@ func HasExpLogs() predicate.User {
 func HasExpLogsWith(preds ...predicate.ExpLog) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newExpLogsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasPasskeys applies the HasEdge predicate on the "passkeys" edge.
+func HasPasskeys() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, PasskeysTable, PasskeysColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasPasskeysWith applies the HasEdge predicate on the "passkeys" edge with a given conditions (other predicates).
+func HasPasskeysWith(preds ...predicate.Passkey) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newPasskeysStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

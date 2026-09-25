@@ -41,12 +41,13 @@ type Server struct {
 	assets  *assets
 	handler http.Handler
 
-	postLimit   *limiter // 发帖、回帖
-	reactLimit  *limiter // 表情回应
-	authLimit   *limiter // 登录、注册
-	reportLimit *limiter // 举报
-	uploadLimit *limiter // 上传图片
-	searchLimit *limiter // 搜索（每次都要扫一遍楼层表）
+	postLimit    *limiter // 发帖、回帖
+	reactLimit   *limiter // 表情回应
+	authLimit    *limiter // 登录、注册
+	reportLimit  *limiter // 举报
+	uploadLimit  *limiter // 上传图片
+	searchLimit  *limiter // 搜索（每次都要扫一遍楼层表）
+	passkeyLimit *limiter // 要 Passkey 登录的题目
 
 	store  upload.Store  // 上传的图片存在哪
 	imgSem chan struct{} // 同时处理的图片数
@@ -60,6 +61,11 @@ type Server struct {
 	statsAt time.Time
 
 	live *liveHub // 实时推送的连接
+
+	cer     ceremonies // 没完成的 Passkey 操作
+	waCache sync.Map   // 对外地址 → WebAuthn 配置
+	waMu    sync.Mutex
+	waHosts int
 }
 
 // New 创建 Server。upd 为 nil 时不提供在线升级；bak 为 nil 时不自动备份，后台仍然可以手动备份。
@@ -91,21 +97,22 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	}
 
 	s := &Server{
-		cfg:         cfg,
-		svc:         svc,
-		upd:         upd,
-		bak:         bak,
-		log:         log,
-		assets:      a,
-		postLimit:   newLimiter(rate.Every(3*time.Second), 6),
-		reactLimit:  newLimiter(rate.Every(300*time.Millisecond), 20),
-		authLimit:   newLimiter(rate.Every(10*time.Second), 6),
-		reportLimit: newLimiter(rate.Every(20*time.Second), 5),
-		uploadLimit: newLimiter(rate.Every(5*time.Second), 10),
-		searchLimit: newLimiter(rate.Every(2*time.Second), 10),
-		store:       store,
-		imgSem:      make(chan struct{}, 2),
-		live:        newLiveHub(),
+		cfg:          cfg,
+		svc:          svc,
+		upd:          upd,
+		bak:          bak,
+		log:          log,
+		assets:       a,
+		postLimit:    newLimiter(rate.Every(3*time.Second), 6),
+		reactLimit:   newLimiter(rate.Every(300*time.Millisecond), 20),
+		authLimit:    newLimiter(rate.Every(10*time.Second), 6),
+		reportLimit:  newLimiter(rate.Every(20*time.Second), 5),
+		uploadLimit:  newLimiter(rate.Every(5*time.Second), 10),
+		searchLimit:  newLimiter(rate.Every(2*time.Second), 10),
+		passkeyLimit: newLimiter(rate.Every(2*time.Second), 10),
+		store:        store,
+		imgSem:       make(chan struct{}, 2),
+		live:         newLiveHub(),
 	}
 	// 新回复、新通知在事务提交以后推给打开着的页面。
 	svc.Events = s.onEvent
@@ -184,9 +191,10 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit} {
 					l.cleanup(time.Hour)
 				}
+				s.cer.cleanup()
 			}
 		}
 	}()

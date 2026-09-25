@@ -55,6 +55,8 @@ const (
 	FieldCheckinStreak = "checkin_streak"
 	// FieldCheckinTotal holds the string denoting the checkin_total field in the database.
 	FieldCheckinTotal = "checkin_total"
+	// FieldWebauthnID holds the string denoting the webauthn_id field in the database.
+	FieldWebauthnID = "webauthn_id"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
 	EdgeSessions = "sessions"
 	// EdgeThreads holds the string denoting the threads edge name in mutations.
@@ -85,6 +87,8 @@ const (
 	EdgeCheckins = "checkins"
 	// EdgeExpLogs holds the string denoting the exp_logs edge name in mutations.
 	EdgeExpLogs = "exp_logs"
+	// EdgePasskeys holds the string denoting the passkeys edge name in mutations.
+	EdgePasskeys = "passkeys"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -192,6 +196,13 @@ const (
 	ExpLogsInverseTable = "exp_logs"
 	// ExpLogsColumn is the table column denoting the exp_logs relation/edge.
 	ExpLogsColumn = "user_id"
+	// PasskeysTable is the table that holds the passkeys relation/edge.
+	PasskeysTable = "passkeys"
+	// PasskeysInverseTable is the table name for the Passkey entity.
+	// It exists in this package in order to avoid circular dependency with the "passkey" package.
+	PasskeysInverseTable = "passkeys"
+	// PasskeysColumn is the table column denoting the passkeys relation/edge.
+	PasskeysColumn = "user_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -217,6 +228,7 @@ var Columns = []string{
 	FieldCheckinDay,
 	FieldCheckinStreak,
 	FieldCheckinTotal,
+	FieldWebauthnID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -266,6 +278,8 @@ var (
 	DefaultCheckinStreak int
 	// DefaultCheckinTotal holds the default value on creation for the "checkin_total" field.
 	DefaultCheckinTotal int
+	// WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
+	WebauthnIDValidator func(string) error
 )
 
 // Role defines the type for the "role" enum field.
@@ -424,6 +438,11 @@ func ByCheckinStreak(opts ...sql.OrderTermOption) OrderOption {
 // ByCheckinTotal orders the results by the checkin_total field.
 func ByCheckinTotal(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCheckinTotal, opts...).ToFunc()
+}
+
+// ByWebauthnID orders the results by the webauthn_id field.
+func ByWebauthnID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWebauthnID, opts...).ToFunc()
 }
 
 // BySessionsCount orders the results by sessions count.
@@ -635,6 +654,20 @@ func ByExpLogs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newExpLogsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByPasskeysCount orders the results by passkeys count.
+func ByPasskeysCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newPasskeysStep(), opts...)
+	}
+}
+
+// ByPasskeys orders the results by passkeys terms.
+func ByPasskeys(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPasskeysStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -738,5 +771,12 @@ func newExpLogsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ExpLogsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ExpLogsTable, ExpLogsColumn),
+	)
+}
+func newPasskeysStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PasskeysInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, PasskeysTable, PasskeysColumn),
 	)
 }

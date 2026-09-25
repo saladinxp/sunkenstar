@@ -752,6 +752,30 @@ type AuthData struct {
 	FirstUser bool
 	Errors    map[string]string
 	Banned    *forum.BannedError // 登录的账号被封禁了
+	Passkey   bool               // 这个地址上能用 Passkey 登录（HTTPS 加域名，或者 localhost）
+}
+
+// SettingsData 是账号设置页。
+type SettingsData struct {
+	Passkeys    []*ent.Passkey
+	PasskeyOK   bool // 这个地址上能用 Passkey
+	HasPassword bool // 添加 Passkey 前要再输一次密码
+	MaxPasskeys int
+	Added       bool   // 刚添加了一个
+	Removed     bool   // 刚删掉了一个
+	Name        string // 没开 JS 提交时保留填的名字
+	Errors      map[string]string
+}
+
+// BannedText 是封禁的说明（到什么时候、原因），给网页层的 JSON 接口用。
+func BannedText(ctx context.Context, e *forum.BannedError) string { return bannedText(ctx, e) }
+
+// passkeyUsed 是 Passkey 列表里的"上次使用"。
+func passkeyUsed(ctx context.Context, pk *ent.Passkey) string {
+	if pk.LastUsedAt == nil {
+		return i18n.T(ctx, "passkey.never")
+	}
+	return i18n.T(ctx, "passkey.used_at", i18n.RelTime(ctx, *pk.LastUsedAt))
 }
 
 // ForgotData 是找回密码页。

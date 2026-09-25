@@ -25,6 +25,7 @@ templ UserPage(p Page, d UserData) {
 					</div>
 					if d.IsSelf {
 						<form method="post" action="/logout" class="profile-actions">
+							<a class="btn btn-ghost btn-sm" href="/settings">{ i18n.T(ctx, "settings.heading") }</a>
 							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "nav.logout") }</button>
 						</form>
 					}

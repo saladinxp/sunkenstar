@@ -57,6 +57,8 @@ type User struct {
 	CheckinStreak int `json:"checkin_streak,omitempty"`
 	// CheckinTotal holds the value of the "checkin_total" field.
 	CheckinTotal int `json:"checkin_total,omitempty"`
+	// WebauthnID holds the value of the "webauthn_id" field.
+	WebauthnID *string `json:"webauthn_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the UserQuery when eager-loading is set.
 	Edges        UserEdges `json:"edges"`
@@ -95,9 +97,11 @@ type UserEdges struct {
 	Checkins []*Checkin `json:"checkins,omitempty"`
 	// ExpLogs holds the value of the exp_logs edge.
 	ExpLogs []*ExpLog `json:"exp_logs,omitempty"`
+	// Passkeys holds the value of the passkeys edge.
+	Passkeys []*Passkey `json:"passkeys,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [15]bool
+	loadedTypes [16]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -235,6 +239,15 @@ func (e UserEdges) ExpLogsOrErr() ([]*ExpLog, error) {
 	return nil, &NotLoadedError{edge: "exp_logs"}
 }
 
+// PasskeysOrErr returns the Passkeys value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) PasskeysOrErr() ([]*Passkey, error) {
+	if e.loadedTypes[15] {
+		return e.Passkeys, nil
+	}
+	return nil, &NotLoadedError{edge: "passkeys"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -244,7 +257,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal:
 			values[i] = new(sql.NullInt64)
-		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay:
+		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldWebauthnID:
 			values[i] = new(sql.NullString)
 		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldBanUntil, user.FieldBanAt:
 			values[i] = new(sql.NullTime)
@@ -394,6 +407,13 @@ func (_m *User) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CheckinTotal = int(value.Int64)
 			}
+		case user.FieldWebauthnID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field webauthn_id", values[i])
+			} else if value.Valid {
+				_m.WebauthnID = new(string)
+				*_m.WebauthnID = value.String
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -480,6 +500,11 @@ func (_m *User) QueryCheckins() *CheckinQuery {
 // QueryExpLogs queries the "exp_logs" edge of the User entity.
 func (_m *User) QueryExpLogs() *ExpLogQuery {
 	return NewUserClient(_m.config).QueryExpLogs(_m)
+}
+
+// QueryPasskeys queries the "passkeys" edge of the User entity.
+func (_m *User) QueryPasskeys() *PasskeyQuery {
+	return NewUserClient(_m.config).QueryPasskeys(_m)
 }
 
 // Update returns a builder for updating this User.
@@ -573,6 +598,11 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("checkin_total=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CheckinTotal))
+	builder.WriteString(", ")
+	if v := _m.WebauthnID; v != nil {
+		builder.WriteString("webauthn_id=")
+		builder.WriteString(*v)
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

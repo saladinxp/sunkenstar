@@ -444,6 +444,117 @@
     if (fresh) fresh.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
 
+  // ---- Passkey：在账号设置里添加，在登录页用它登录 ----
+  // 两步：先向服务器要一道题（JSON），交给浏览器的 navigator.credentials 让用户确认，再把结果发回去验证。
+  // 二进制的字段在 JSON 里是 base64url，交给浏览器前要换成 ArrayBuffer，发回去时再换回来。
+  var passkeyOK = !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
+  var b64url = {
+    dec: function (v) {
+      v = v.replace(/-/g, "+").replace(/_/g, "/");
+      while (v.length % 4) v += "=";
+      var bin = atob(v), out = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out.buffer;
+    },
+    enc: function (buf) {
+      var u = new Uint8Array(buf), bin = "";
+      for (var i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]);
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+  };
+  function decodeIDs(list) {
+    (list || []).forEach(function (c) { c.id = b64url.dec(c.id); });
+  }
+  function credentialJSON(c) {
+    var r = c.response;
+    var out = {
+      id: c.id, rawId: b64url.enc(c.rawId), type: c.type,
+      authenticatorAttachment: c.authenticatorAttachment || undefined,
+      clientExtensionResults: c.getClientExtensionResults ? c.getClientExtensionResults() : {},
+      response: { clientDataJSON: b64url.enc(r.clientDataJSON) }
+    };
+    if (r.attestationObject) {
+      out.response.attestationObject = b64url.enc(r.attestationObject);
+      if (r.getTransports) out.response.transports = r.getTransports();
+    } else {
+      out.response.authenticatorData = b64url.enc(r.authenticatorData);
+      out.response.signature = b64url.enc(r.signature);
+      if (r.userHandle) out.response.userHandle = b64url.enc(r.userHandle);
+    }
+    return out;
+  }
+  // 发给服务器：form 为真时按表单编码，否则发 JSON。出错时抛出服务器给的说明。
+  function postPasskey(url, body, form) {
+    return fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Accept": "application/json", "Content-Type": form ? "application/x-www-form-urlencoded" : "application/json" },
+      body: form ? new URLSearchParams(body) : JSON.stringify(body)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (d) {
+        if (!res.ok) throw new Error(d.error || res.status + " " + res.statusText);
+        return d;
+      });
+    });
+  }
+  function passkeyMsg(box, el, err) {
+    var name = err && err.name;
+    var msg = name === "NotAllowedError" || name === "AbortError" ? box.getAttribute("data-msg-cancel")
+      : name === "InvalidStateError" && box.getAttribute("data-msg-exists") ? box.getAttribute("data-msg-exists")
+      : name === "SecurityError" ? box.getAttribute("data-msg-site")
+      : (err && err.message) || "";
+    el.textContent = msg;
+    el.hidden = !msg;
+  }
+
+  var pkAdd = $("[data-passkey-add]");
+  if (pkAdd) {
+    if (!passkeyOK) {
+      $(".pk-unsupported", pkAdd).hidden = false;
+      $("button[type=submit]", pkAdd).disabled = true;
+    }
+    pkAdd.addEventListener("submit", function (e) {
+      if (!passkeyOK) return;
+      e.preventDefault();
+      var st = $(".pk-status", pkAdd), btn = $("button[type=submit]", pkAdd);
+      st.textContent = pkAdd.getAttribute("data-msg-wait");
+      st.hidden = false;
+      btn.disabled = true;
+      postPasskey(pkAdd.action, new FormData(pkAdd), true)
+        .then(function (d) {
+          var o = d.publicKey;
+          o.challenge = b64url.dec(o.challenge);
+          o.user.id = b64url.dec(o.user.id);
+          decodeIDs(o.excludeCredentials);
+          return navigator.credentials.create({ publicKey: o });
+        })
+        .then(function (c) { return postPasskey("/settings/passkeys", credentialJSON(c)); })
+        .then(function (d) { location.href = d.redirect; })
+        .catch(function (err) { passkeyMsg(pkAdd, st, err); btn.disabled = false; });
+    });
+  }
+
+  var pkLogin = $("[data-passkey-login]");
+  if (pkLogin && passkeyOK) {
+    pkLogin.hidden = false;
+    var pkBtn = $(".pk-btn", pkLogin), pkSt = $(".pk-status", pkLogin);
+    pkBtn.addEventListener("click", function () {
+      pkSt.textContent = pkLogin.getAttribute("data-msg-wait");
+      pkSt.hidden = false;
+      pkBtn.disabled = true;
+      postPasskey("/login/passkey/options", { next: pkLogin.getAttribute("data-next") || "/" }, true)
+        .then(function (d) {
+          var o = d.publicKey;
+          o.challenge = b64url.dec(o.challenge);
+          decodeIDs(o.allowCredentials);
+          return navigator.credentials.get({ publicKey: o });
+        })
+        .then(function (c) { return postPasskey("/login/passkey", credentialJSON(c)); })
+        .then(function (d) { location.href = d.redirect || "/"; })
+        .catch(function (err) { passkeyMsg(pkLogin, pkSt, err); pkBtn.disabled = false; });
+    });
+  }
+
   // 时间的悬停提示换成访客自己时区的时间（服务器存的是 UTC）。
   function localTimes(root) {
     (root || document).querySelectorAll("time[datetime]").forEach(function (el) {

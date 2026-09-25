@@ -45,6 +45,9 @@ func (User) Fields() []ent.Field {
 		field.String("checkin_day").MaxLen(10).Default(""),
 		field.Int("checkin_streak").Default(0),
 		field.Int("checkin_total").Default(0),
+		// webauthn_id 是 Passkey 用的用户句柄：随机 32 字节的 base64url，第一次添加 Passkey 时生成。
+		// 不用数据库 ID，免得通过 Passkey 泄露注册顺序。
+		field.String("webauthn_id").MaxLen(64).Optional().Nillable().Unique(),
 	}
 }
 
@@ -65,5 +68,6 @@ func (User) Edges() []ent.Edge {
 		edge.To("tokens", UserToken.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("checkins", Checkin.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("exp_logs", ExpLog.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("passkeys", Passkey.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

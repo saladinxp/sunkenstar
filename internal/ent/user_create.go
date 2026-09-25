@@ -11,6 +11,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -282,6 +283,20 @@ func (_c *UserCreate) SetNillableCheckinTotal(v *int) *UserCreate {
 	return _c
 }
 
+// SetWebauthnID sets the "webauthn_id" field.
+func (_c *UserCreate) SetWebauthnID(v string) *UserCreate {
+	_c.mutation.SetWebauthnID(v)
+	return _c
+}
+
+// SetNillableWebauthnID sets the "webauthn_id" field if the given value is not nil.
+func (_c *UserCreate) SetNillableWebauthnID(v *string) *UserCreate {
+	if v != nil {
+		_c.SetWebauthnID(*v)
+	}
+	return _c
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
 func (_c *UserCreate) AddSessionIDs(ids ...int) *UserCreate {
 	_c.mutation.AddSessionIDs(ids...)
@@ -507,6 +522,21 @@ func (_c *UserCreate) AddExpLogs(v ...*ExpLog) *UserCreate {
 	return _c.AddExpLogIDs(ids...)
 }
 
+// AddPasskeyIDs adds the "passkeys" edge to the Passkey entity by IDs.
+func (_c *UserCreate) AddPasskeyIDs(ids ...int) *UserCreate {
+	_c.mutation.AddPasskeyIDs(ids...)
+	return _c
+}
+
+// AddPasskeys adds the "passkeys" edges to the Passkey entity.
+func (_c *UserCreate) AddPasskeys(v ...*Passkey) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPasskeyIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_c *UserCreate) Mutation() *UserMutation {
 	return _c.mutation
@@ -680,6 +710,11 @@ func (_c *UserCreate) check() error {
 	if _, ok := _c.mutation.CheckinTotal(); !ok {
 		return &ValidationError{Name: "checkin_total", err: errors.New(`ent: missing required field "User.checkin_total"`)}
 	}
+	if v, ok := _c.mutation.WebauthnID(); ok {
+		if err := user.WebauthnIDValidator(v); err != nil {
+			return &ValidationError{Name: "webauthn_id", err: fmt.Errorf(`ent: validator failed for field "User.webauthn_id": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -786,6 +821,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CheckinTotal(); ok {
 		_spec.SetField(user.FieldCheckinTotal, field.TypeInt, value)
 		_node.CheckinTotal = value
+	}
+	if value, ok := _c.mutation.WebauthnID(); ok {
+		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
+		_node.WebauthnID = &value
 	}
 	if nodes := _c.mutation.SessionsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -1020,6 +1059,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(explog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PasskeysIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PasskeysTable,
+			Columns: []string{user.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1358,6 +1413,24 @@ func (u *UserUpsert) UpdateCheckinTotal() *UserUpsert {
 // AddCheckinTotal adds v to the "checkin_total" field.
 func (u *UserUpsert) AddCheckinTotal(v int) *UserUpsert {
 	u.Add(user.FieldCheckinTotal, v)
+	return u
+}
+
+// SetWebauthnID sets the "webauthn_id" field.
+func (u *UserUpsert) SetWebauthnID(v string) *UserUpsert {
+	u.Set(user.FieldWebauthnID, v)
+	return u
+}
+
+// UpdateWebauthnID sets the "webauthn_id" field to the value that was provided on create.
+func (u *UserUpsert) UpdateWebauthnID() *UserUpsert {
+	u.SetExcluded(user.FieldWebauthnID)
+	return u
+}
+
+// ClearWebauthnID clears the value of the "webauthn_id" field.
+func (u *UserUpsert) ClearWebauthnID() *UserUpsert {
+	u.SetNull(user.FieldWebauthnID)
 	return u
 }
 
@@ -1732,6 +1805,27 @@ func (u *UserUpsertOne) AddCheckinTotal(v int) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateCheckinTotal() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateCheckinTotal()
+	})
+}
+
+// SetWebauthnID sets the "webauthn_id" field.
+func (u *UserUpsertOne) SetWebauthnID(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetWebauthnID(v)
+	})
+}
+
+// UpdateWebauthnID sets the "webauthn_id" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateWebauthnID() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateWebauthnID()
+	})
+}
+
+// ClearWebauthnID clears the value of the "webauthn_id" field.
+func (u *UserUpsertOne) ClearWebauthnID() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearWebauthnID()
 	})
 }
 
@@ -2272,6 +2366,27 @@ func (u *UserUpsertBulk) AddCheckinTotal(v int) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateCheckinTotal() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateCheckinTotal()
+	})
+}
+
+// SetWebauthnID sets the "webauthn_id" field.
+func (u *UserUpsertBulk) SetWebauthnID(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetWebauthnID(v)
+	})
+}
+
+// UpdateWebauthnID sets the "webauthn_id" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateWebauthnID() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateWebauthnID()
+	})
+}
+
+// ClearWebauthnID clears the value of the "webauthn_id" field.
+func (u *UserUpsertBulk) ClearWebauthnID() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearWebauthnID()
 	})
 }
 

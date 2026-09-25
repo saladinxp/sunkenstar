@@ -118,7 +118,11 @@ func (e *env) do(c *http.Client, method, path string, form url.Values, headers m
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
 	for k, v := range headers {
-		req.Header.Set(k, v)
+		if k == "Host" {
+			req.Host = v // 用别的域名访问（比如 Passkey 要 localhost）
+		} else {
+			req.Header.Set(k, v)
+		}
 	}
 	res, err := c.Do(req)
 	if err != nil {

@@ -28,6 +28,8 @@ type Tx struct {
 	ModLog *ModLogClient
 	// Notification is the client for interacting with the Notification builders.
 	Notification *NotificationClient
+	// Passkey is the client for interacting with the Passkey builders.
+	Passkey *PasskeyClient
 	// Post is the client for interacting with the Post builders.
 	Post *PostClient
 	// Reaction is the client for interacting with the Reaction builders.
@@ -184,6 +186,7 @@ func (tx *Tx) init() {
 	tx.ExpLog = NewExpLogClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)
+	tx.Passkey = NewPasskeyClient(tx.config)
 	tx.Post = NewPostClient(tx.config)
 	tx.Reaction = NewReactionClient(tx.config)
 	tx.Report = NewReportClient(tx.config)

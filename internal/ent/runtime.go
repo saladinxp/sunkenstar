@@ -10,6 +10,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -214,6 +215,52 @@ func init() {
 	notificationDescCreatedAt := notificationFields[6].Descriptor()
 	// notification.DefaultCreatedAt holds the default value on creation for the created_at field.
 	notification.DefaultCreatedAt = notificationDescCreatedAt.Default.(func() time.Time)
+	passkeyFields := schema.Passkey{}.Fields()
+	_ = passkeyFields
+	// passkeyDescCredentialID is the schema descriptor for credential_id field.
+	passkeyDescCredentialID := passkeyFields[1].Descriptor()
+	// passkey.CredentialIDValidator is a validator for the "credential_id" field. It is called by the builders before save.
+	passkey.CredentialIDValidator = func() func(string) error {
+		validators := passkeyDescCredentialID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(credential_id string) error {
+			for _, fn := range fns {
+				if err := fn(credential_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// passkeyDescName is the schema descriptor for name field.
+	passkeyDescName := passkeyFields[2].Descriptor()
+	// passkey.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	passkey.NameValidator = func() func(string) error {
+		validators := passkeyDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// passkeyDescData is the schema descriptor for data field.
+	passkeyDescData := passkeyFields[3].Descriptor()
+	// passkey.DataValidator is a validator for the "data" field. It is called by the builders before save.
+	passkey.DataValidator = passkeyDescData.Validators[0].(func(string) error)
+	// passkeyDescCreatedAt is the schema descriptor for created_at field.
+	passkeyDescCreatedAt := passkeyFields[4].Descriptor()
+	// passkey.DefaultCreatedAt holds the default value on creation for the created_at field.
+	passkey.DefaultCreatedAt = passkeyDescCreatedAt.Default.(func() time.Time)
 	postMixin := schema.Post{}.Mixin()
 	postMixinFields0 := postMixin[0].Fields()
 	_ = postMixinFields0
@@ -569,6 +616,10 @@ func init() {
 	userDescCheckinTotal := userFields[17].Descriptor()
 	// user.DefaultCheckinTotal holds the default value on creation for the checkin_total field.
 	user.DefaultCheckinTotal = userDescCheckinTotal.Default.(int)
+	// userDescWebauthnID is the schema descriptor for webauthn_id field.
+	userDescWebauthnID := userFields[18].Descriptor()
+	// user.WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
+	user.WebauthnIDValidator = userDescWebauthnID.Validators[0].(func(string) error)
 	usertokenFields := schema.UserToken{}.Fields()
 	_ = usertokenFields
 	// usertokenDescTokenHash is the schema descriptor for token_hash field.

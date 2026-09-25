@@ -73,6 +73,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /register", s.registerForm)
 	mux.HandleFunc("POST /register", s.register)
 	mux.HandleFunc("POST /logout", s.logout)
+	mux.HandleFunc("POST /login/passkey/options", s.loginPasskeyOptions)
+	mux.HandleFunc("POST /login/passkey", s.loginPasskey)
+	mux.HandleFunc("GET /settings", s.requireUser(s.settingsPage))
+	mux.HandleFunc("POST /settings/passkeys/options", s.requireUser(s.passkeyOptions))
+	mux.HandleFunc("POST /settings/passkeys", s.requireUser(s.passkeyAdd))
+	mux.HandleFunc("POST /settings/passkeys/{id}/delete", s.requireUser(s.passkeyDelete))
 	mux.HandleFunc("GET /forgot", s.forgotForm)
 	mux.HandleFunc("POST /forgot", s.forgot)
 	mux.HandleFunc("GET /reset/done", s.resetDone)
@@ -539,7 +545,7 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.LoginPage(s.page(r, i18n.T(r.Context(), "auth.login_heading")), views.AuthData{Next: next}))
+	s.render(w, r, http.StatusOK, views.LoginPage(s.page(r, i18n.T(r.Context(), "auth.login_heading")), views.AuthData{Next: next, Passkey: s.webAuthn(r) != nil}))
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -547,7 +553,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	d := views.AuthData{Login: r.PostFormValue("login"), Next: safeNext(r.PostFormValue("next"))}
+	d := views.AuthData{Login: r.PostFormValue("login"), Next: safeNext(r.PostFormValue("next")), Passkey: s.webAuthn(r) != nil}
 	fail := func(status int, errs map[string]string) {
 		d.Errors = errs
 		s.render(w, r, status, views.LoginPage(s.page(r, i18n.T(ctx, "auth.login_heading")), d))

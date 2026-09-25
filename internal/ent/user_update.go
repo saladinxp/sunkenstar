@@ -11,6 +11,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/reaction"
@@ -357,6 +358,26 @@ func (_u *UserUpdate) AddCheckinTotal(v int) *UserUpdate {
 	return _u
 }
 
+// SetWebauthnID sets the "webauthn_id" field.
+func (_u *UserUpdate) SetWebauthnID(v string) *UserUpdate {
+	_u.mutation.SetWebauthnID(v)
+	return _u
+}
+
+// SetNillableWebauthnID sets the "webauthn_id" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableWebauthnID(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetWebauthnID(*v)
+	}
+	return _u
+}
+
+// ClearWebauthnID clears the value of the "webauthn_id" field.
+func (_u *UserUpdate) ClearWebauthnID() *UserUpdate {
+	_u.mutation.ClearWebauthnID()
+	return _u
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
 func (_u *UserUpdate) AddSessionIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddSessionIDs(ids...)
@@ -580,6 +601,21 @@ func (_u *UserUpdate) AddExpLogs(v ...*ExpLog) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddExpLogIDs(ids...)
+}
+
+// AddPasskeyIDs adds the "passkeys" edge to the Passkey entity by IDs.
+func (_u *UserUpdate) AddPasskeyIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddPasskeyIDs(ids...)
+	return _u
+}
+
+// AddPasskeys adds the "passkeys" edges to the Passkey entity.
+func (_u *UserUpdate) AddPasskeys(v ...*Passkey) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPasskeyIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -902,6 +938,27 @@ func (_u *UserUpdate) RemoveExpLogs(v ...*ExpLog) *UserUpdate {
 	return _u.RemoveExpLogIDs(ids...)
 }
 
+// ClearPasskeys clears all "passkeys" edges to the Passkey entity.
+func (_u *UserUpdate) ClearPasskeys() *UserUpdate {
+	_u.mutation.ClearPasskeys()
+	return _u
+}
+
+// RemovePasskeyIDs removes the "passkeys" edge to Passkey entities by IDs.
+func (_u *UserUpdate) RemovePasskeyIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemovePasskeyIDs(ids...)
+	return _u
+}
+
+// RemovePasskeys removes "passkeys" edges to Passkey entities.
+func (_u *UserUpdate) RemovePasskeys(v ...*Passkey) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePasskeyIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UserUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -983,6 +1040,11 @@ func (_u *UserUpdate) check() error {
 	if v, ok := _u.mutation.CheckinDay(); ok {
 		if err := user.CheckinDayValidator(v); err != nil {
 			return &ValidationError{Name: "checkin_day", err: fmt.Errorf(`ent: validator failed for field "User.checkin_day": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.WebauthnID(); ok {
+		if err := user.WebauthnIDValidator(v); err != nil {
+			return &ValidationError{Name: "webauthn_id", err: fmt.Errorf(`ent: validator failed for field "User.webauthn_id": %w`, err)}
 		}
 	}
 	return nil
@@ -1089,6 +1151,12 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedCheckinTotal(); ok {
 		_spec.AddField(user.FieldCheckinTotal, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.WebauthnID(); ok {
+		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
+	}
+	if _u.mutation.WebauthnIDCleared() {
+		_spec.ClearField(user.FieldWebauthnID, field.TypeString)
 	}
 	if _u.mutation.SessionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1758,6 +1826,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(explog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PasskeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PasskeysTable,
+			Columns: []string{user.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPasskeysIDs(); len(nodes) > 0 && !_u.mutation.PasskeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PasskeysTable,
+			Columns: []string{user.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PasskeysIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PasskeysTable,
+			Columns: []string{user.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -2103,6 +2216,26 @@ func (_u *UserUpdateOne) AddCheckinTotal(v int) *UserUpdateOne {
 	return _u
 }
 
+// SetWebauthnID sets the "webauthn_id" field.
+func (_u *UserUpdateOne) SetWebauthnID(v string) *UserUpdateOne {
+	_u.mutation.SetWebauthnID(v)
+	return _u
+}
+
+// SetNillableWebauthnID sets the "webauthn_id" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableWebauthnID(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetWebauthnID(*v)
+	}
+	return _u
+}
+
+// ClearWebauthnID clears the value of the "webauthn_id" field.
+func (_u *UserUpdateOne) ClearWebauthnID() *UserUpdateOne {
+	_u.mutation.ClearWebauthnID()
+	return _u
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
 func (_u *UserUpdateOne) AddSessionIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddSessionIDs(ids...)
@@ -2326,6 +2459,21 @@ func (_u *UserUpdateOne) AddExpLogs(v ...*ExpLog) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddExpLogIDs(ids...)
+}
+
+// AddPasskeyIDs adds the "passkeys" edge to the Passkey entity by IDs.
+func (_u *UserUpdateOne) AddPasskeyIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddPasskeyIDs(ids...)
+	return _u
+}
+
+// AddPasskeys adds the "passkeys" edges to the Passkey entity.
+func (_u *UserUpdateOne) AddPasskeys(v ...*Passkey) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPasskeyIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -2648,6 +2796,27 @@ func (_u *UserUpdateOne) RemoveExpLogs(v ...*ExpLog) *UserUpdateOne {
 	return _u.RemoveExpLogIDs(ids...)
 }
 
+// ClearPasskeys clears all "passkeys" edges to the Passkey entity.
+func (_u *UserUpdateOne) ClearPasskeys() *UserUpdateOne {
+	_u.mutation.ClearPasskeys()
+	return _u
+}
+
+// RemovePasskeyIDs removes the "passkeys" edge to Passkey entities by IDs.
+func (_u *UserUpdateOne) RemovePasskeyIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemovePasskeyIDs(ids...)
+	return _u
+}
+
+// RemovePasskeys removes "passkeys" edges to Passkey entities.
+func (_u *UserUpdateOne) RemovePasskeys(v ...*Passkey) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePasskeyIDs(ids...)
+}
+
 // Where appends a list predicates to the UserUpdate builder.
 func (_u *UserUpdateOne) Where(ps ...predicate.User) *UserUpdateOne {
 	_u.mutation.Where(ps...)
@@ -2742,6 +2911,11 @@ func (_u *UserUpdateOne) check() error {
 	if v, ok := _u.mutation.CheckinDay(); ok {
 		if err := user.CheckinDayValidator(v); err != nil {
 			return &ValidationError{Name: "checkin_day", err: fmt.Errorf(`ent: validator failed for field "User.checkin_day": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.WebauthnID(); ok {
+		if err := user.WebauthnIDValidator(v); err != nil {
+			return &ValidationError{Name: "webauthn_id", err: fmt.Errorf(`ent: validator failed for field "User.webauthn_id": %w`, err)}
 		}
 	}
 	return nil
@@ -2865,6 +3039,12 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.AddedCheckinTotal(); ok {
 		_spec.AddField(user.FieldCheckinTotal, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.WebauthnID(); ok {
+		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
+	}
+	if _u.mutation.WebauthnIDCleared() {
+		_spec.ClearField(user.FieldWebauthnID, field.TypeString)
 	}
 	if _u.mutation.SessionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -3534,6 +3714,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(explog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PasskeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PasskeysTable,
+			Columns: []string{user.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPasskeysIDs(); len(nodes) > 0 && !_u.mutation.PasskeysCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PasskeysTable,
+			Columns: []string{user.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PasskeysIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PasskeysTable,
+			Columns: []string{user.PasskeysColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

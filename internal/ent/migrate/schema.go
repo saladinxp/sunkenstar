@@ -268,6 +268,30 @@ var (
 			},
 		},
 	}
+	// PasskeysColumns holds the columns for the "passkeys" table.
+	PasskeysColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "credential_id", Type: field.TypeString, Unique: true, Size: 1400},
+		{Name: "name", Type: field.TypeString, Size: 60},
+		{Name: "data", Type: field.TypeString, Size: 2147483647},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "last_used_at", Type: field.TypeTime, Nullable: true},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// PasskeysTable holds the schema information for the "passkeys" table.
+	PasskeysTable = &schema.Table{
+		Name:       "passkeys",
+		Columns:    PasskeysColumns,
+		PrimaryKey: []*schema.Column{PasskeysColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "passkeys_users_passkeys",
+				Columns:    []*schema.Column{PasskeysColumns[6]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// PostsColumns holds the columns for the "posts" table.
 	PostsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -575,6 +599,7 @@ var (
 		{Name: "checkin_day", Type: field.TypeString, Size: 10, Default: ""},
 		{Name: "checkin_streak", Type: field.TypeInt, Default: 0},
 		{Name: "checkin_total", Type: field.TypeInt, Default: 0},
+		{Name: "webauthn_id", Type: field.TypeString, Unique: true, Nullable: true, Size: 64},
 	}
 	// UsersTable holds the schema information for the "users" table.
 	UsersTable = &schema.Table{
@@ -627,6 +652,7 @@ var (
 		ExpLogsTable,
 		ModLogsTable,
 		NotificationsTable,
+		PasskeysTable,
 		PostsTable,
 		ReactionsTable,
 		ReportsTable,
@@ -656,6 +682,7 @@ func init() {
 	NotificationsTable.ForeignKeys[1].RefTable = PostsTable
 	NotificationsTable.ForeignKeys[2].RefTable = UsersTable
 	NotificationsTable.ForeignKeys[3].RefTable = UsersTable
+	PasskeysTable.ForeignKeys[0].RefTable = UsersTable
 	PostsTable.ForeignKeys[0].RefTable = ThreadsTable
 	PostsTable.ForeignKeys[1].RefTable = UsersTable
 	ReactionsTable.ForeignKeys[0].RefTable = PostsTable

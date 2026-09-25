@@ -164,6 +164,17 @@ templ LoginPage(p Page, d AuthData) {
 				</div>
 				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.login_heading") }</button>
 			</form>
+			if d.Passkey {
+				// 浏览器支持时由 app.js 显示出来。
+				<div class="pk-login" data-passkey-login data-next={ d.Next } data-msg-wait={ i18n.T(ctx, "passkey.waiting") } data-msg-cancel={ i18n.T(ctx, "passkey.cancelled") } data-msg-site={ i18n.T(ctx, "passkey.wrong_site") } hidden>
+					<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
+					<button class="btn btn-ghost btn-block pk-btn" type="button">
+						@passkeyIcon()
+						{ i18n.T(ctx, "passkey.login") }
+					</button>
+					<p class="pk-status" role="status" aria-live="polite" hidden></p>
+				</div>
+			}
 			<p class="form-alt">{ i18n.T(ctx, "auth.no_account") } <a href={ registerURL(d.Next) }>{ i18n.T(ctx, "nav.register") }</a></p>
 		</div>
 	}
