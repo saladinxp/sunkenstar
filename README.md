@@ -20,6 +20,7 @@
 - **通知**：有人回复你的主题、回复你的楼层、在楼中楼里评论或回复你、或者写 @你的用户名 时，页头的铃铛上会出现数字；打开那一楼就算读过。同一层楼的楼中楼再热闹，通知页上也只有一条最新的。中文名字后面直接接着字也能认出来（"@阿猫你看"）。
 - **实时提醒**：看着帖子的时候有人回帖，页面底部浮出"有 N 条新回复"，点一下就地加载，不用刷新，也不会打断正在写的回复；有新通知时页头的铃铛马上变。断线、服务器重启、标签页在后台时漏掉的新回复，重新连上以后照样提示。
 - **验证邮箱和找回密码**：配好 SMTP 以后，新注册的人要点一下验证邮件里的链接才能发帖，挡掉随手填的假邮箱；忘了密码的人在登录页点"忘记密码？"，收到一封带一次性链接的邮件，设置新密码。没配邮件的站不要求验证，管理员可以在对方的个人主页上生成重置链接私下发过去，或者用命令行生成。
+- **Passkey 登录**：在"账号设置"里添加 Passkey 以后，登录页点「用 Passkey 登录」，按一下指纹、看一眼摄像头或者输设备的解锁密码就进来了，不用输用户名和密码。网站只存公钥，被拖库也拿它没办法；Passkey 绑定在本站的域名上，钓鱼网站骗不走。
 - **图片**：发帖框里点"图片"、直接粘贴截图或者把图片拖进输入框就能上传。上传时自动去掉照片里的位置等信息、按拍摄方向转正、把太大的图缩小。图片可以存在本地、S3 兼容的对象存储（R2、S3、B2、MinIO……），也可以传到外部图床（兰空图床、Chevereto、SM.MS、Imgur、Cloudinary……）；帖子里直接贴外链图片也行。
 - **多种风格**：外观分三层，访客在页头随意组合，站长可以设默认值：
   - 风格：**缪斯**（博客 HUD：扫描线、状态栏、跑马灯、大日期）、**纳米**（探针：数字卡片和主题卡片阵列）、**简约**（左边版块、右边列表）
@@ -133,7 +134,7 @@ sudo sh deploy/install.sh ./sunkenstar
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
 | `SUNKENSTAR_ADDR` | `:8080` | 监听地址 |
-| `SUNKENSTAR_BASE_URL` | | 对外访问地址 |
+| `SUNKENSTAR_BASE_URL` | | 对外访问地址，邮件里的链接和 [Passkey](#passkey) 都按它 |
 | `SUNKENSTAR_DATA_DIR` | `./data` | 数据目录 |
 | `SUNKENSTAR_CONFIG` | 数据目录里的 `config.env` | 配置文件的位置 |
 | `SUNKENSTAR_DB_DRIVER` | `sqlite` | `sqlite` 或 `postgres` |
@@ -371,6 +372,20 @@ sunkenstar reset-password 阿猫
 ```bash
 docker compose run --rm sunkenstar reset-password 阿猫
 ```
+
+## Passkey
+
+Passkey 是浏览器自带的一种登录方式：钥匙存在用户的手机、电脑或者密码管理器里（iCloud 钥匙串、Google 密码管理器、1Password……），登录时用指纹、面容或者设备的解锁密码确认一下，不用记密码。论坛只存公钥，数据库泄露了别人也没法拿它登录。
+
+用法：登录以后点自己主页上的"账号设置"，填个名字（比如"我的手机"），输一遍当前密码，点"添加 Passkey"，在弹出的窗口里确认。之后在登录页点「用 Passkey 登录」，选一个 Passkey 就进来了，不用先填用户名。每人最多添加 20 个，可以随时删掉；删掉的那个就不能再用来登录了。账号被封禁时用 Passkey 也登不进来。
+
+站长要注意的几点：
+
+- **要用域名，通过 HTTPS 打开。** 这是浏览器的规定：用 IP 地址或者普通的 http 打开时，浏览器根本不提供 Passkey，论坛也就不显示这个按钮，账号设置页会说明原因。在本机试用时，用 `http://localhost:8080` 打开也可以。
+- **Passkey 绑定在域名上。** 论坛按 `SUNKENSTAR_BASE_URL` 里的域名登记 Passkey（没填时按访问时的域名）。以后换了域名，用户以前添加的 Passkey 在新域名上用不了，要用密码登录，再重新添加；`forum.example.com` 上添加的，在 `www.forum.example.com` 上也用不了。所以最好先定好域名，填进 `SUNKENSTAR_BASE_URL`，再让大家添加 Passkey。
+- 从对外网址以外的地址（比如另一个域名）打开时，点按钮会提示"现在打开的网址和站点设置的对外网址不一样"。
+- 不用另外配置什么，也不依赖外部服务。Passkey 跟着备份走，换服务器、换数据库以后照样能用（只要域名不变）。
+- Passkey 登录和密码登录共用一个按 IP 的限流。
 
 ## 升级
 
@@ -611,4 +626,4 @@ CI 会编译、发 Release、推 Docker 镜像，再把签好名的更新清单�
 
 ## 技术栈
 
-Go · 标准库 `net/http` · Ent · PostgreSQL / SQLite（pgx、modernc） · templ + HTMX 2 · SSE · 手写 CSS · goldmark · argon2id · GoReleaser
+Go · 标准库 `net/http` · Ent · PostgreSQL / SQLite（pgx、modernc） · templ + HTMX 2 · SSE · 手写 CSS · goldmark · argon2id · WebAuthn（go-webauthn） · GoReleaser

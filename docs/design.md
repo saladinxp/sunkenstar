@@ -39,7 +39,7 @@
 | 样式 | **手写 CSS**，不用 Tailwind 和组件库 | 体积小（十几 KB），也避免千篇一律的模板化外观，见第 9 节 |
 | Markdown | goldmark | 成熟，默认过滤原始 HTML 和危险链接 |
 | 实时 | SSE（服务器推送），浏览器自带的 `EventSource` | 标准协议，断线自动重连，穿过面板的 Nginx 不用改配置，见"实时推送"一节 |
-| 登录 | 起步用邮箱加密码（argon2id），之后加 Passkey、OAuth（Google、GitHub、Discord）和邮箱登录链接 | 海外用户习惯，不需要手机号 |
+| 登录 | 邮箱加密码（argon2id）、Passkey（go-webauthn），之后加 OAuth（Google、GitHub、Discord）和邮箱登录链接 | 海外用户习惯，不需要手机号 |
 | 邮件 | SMTP（Resend、SES、Postmark 等都可以），标准库 `net/smtp` | 验证邮箱、找回密码；用环境变量或配置文件设置，后台能发测试邮件，见第 10 节 |
 | 搜索 | 现在用不区分大小写的子串匹配（PostgreSQL 的 `ILIKE`，SQLite 的 `LIKE`）；站大了换 PostgreSQL 的 pg_trgm 索引，或者外接 Meilisearch | 中文不用分词就能搜；几十万楼以内扫一遍表也很快，见"搜索"一节 |
 | 文件 | 本地磁盘，或 S3 兼容存储（推荐 Cloudflare R2） | R2 没有出流量费 |
@@ -309,7 +309,7 @@ sunkenstar-backup-20261219-030000.tar.zst
 
 | 表 | 主要字段 |
 |---|---|
-| users | 用户名（唯一）、邮箱（唯一）、密码哈希、角色（member、moderator、admin）、简介、处罚（禁言或封禁、到期时间、理由、处理人和时间）、邮箱是否验证过（可空）、经验值、头衔和头衔是否被管理员锁定、最近一次签到的日期、连续签到天数、累计签到天数 |
+| users | 用户名（唯一）、邮箱（唯一）、密码哈希、角色（member、moderator、admin）、简介、处罚（禁言或封禁、到期时间、理由、处理人和时间）、邮箱是否验证过（可空）、经验值、头衔和头衔是否被管理员锁定、最近一次签到的日期、连续签到天数、累计签到天数、Passkey 用户句柄（可空，唯一） |
 | sessions | 令牌哈希（只存 SHA-256）、用户、过期时间、IP、UA |
 | boards | slug、名称、简介、色板颜色、排序 |
 | threads | 标题、版块、作者、回复数、表情回应数、热度、置顶、锁定、最后回复时间、最后回复人、删除时间和删除人 |
@@ -323,6 +323,7 @@ sunkenstar-backup-20261219-030000.tar.zst
 | checkins | 用户、日期（站点时区，`2006-01-02`）、当天的连续天数、得的经验、时间（用户和日期组合唯一） |
 | exp_logs | 经验流水：用户、加减多少、原因（checkin、thread、reply、comment、revoke、restore、backfill）、楼层或评论（可空）、日期、时间 |
 | user_tokens | 令牌哈希（只存 SHA-256）、用户、种类（reset_password、verify_email）、生成时的邮箱、过期时间、生成时间 |
+| passkeys | 用户、凭据 ID（唯一）、名字、凭据（go-webauthn 的 `Credential` 存成 JSON：公钥、签名计数、传输方式、备份标记）、添加时间、上次使用时间（可空） |
 
 楼层号的分配：在事务里先执行 `UPDATE threads SET reply_count = reply_count + 1`，再读回新值。PostgreSQL 会锁住这一行，SQLite 用 `BEGIN IMMEDIATE`，两种数据库都不会出现重复的楼层号。
 
@@ -470,6 +471,15 @@ sunkenstar-backup-20261219-030000.tar.zst
 - **后台表单**：`POST /admin/hero` 用 multipart 提交，可以带一张图片。为了不把大图先存成临时文件，处理函数按顺序一段一段读表单，读到文件就直接交给和发帖上传共用的 `saveImage`（处理、存储、写上传记录）；图片太大时后面的字段不再读，用现在的设置补上。图片传好了、别的字段没通过校验时，表单里填上新图片的地址，改好再保存不用重新传。"去掉插画"是同一个表单里的另一个提交按钮（`formaction="/admin/hero/remove"`，按普通表单提交，不带文件），因为表单不能嵌套。
 - **显示**：首页第一页才读设置（版块页和翻页不显示首屏）。缪斯的首屏加上 `has-art art-side focus-top` 这样的类，里面放一个 `<img>`，`object-fit: cover` 加 `object-position` 实现裁切，不用 style 属性和背景图，符合 CSP。图层从下到上是插画（`z-index: -2`）、扫描线（`-1`）、文字、四角线；状态栏和数字栏本来就是半透明的深色条，压在插画上像屏幕上的 HUD。右侧渐隐时图占右边 62%，用 `mask` 从左往右渐显；铺满时上面加一层从左往右变淡的深色渐变。有插画时不显示默认的星和刻度，右栏底部放署名。宽度 720px 以下都改成铺满、整块压暗。纳米风格放在品牌卡右边，往左融进卡片的底色；简洁风格没有首屏，不显示。图片加 `referrerpolicy="no-referrer"`（有些图床会拒绝带着别的网站 Referer 的请求）和 `fetchpriority="high"`（首屏最大的元素）。
 
+### Passkey
+
+- **两步**：添加和登录都分两步，每步是一个给页面脚本用的 JSON 接口。第一步要一份"题目"（`/settings/passkeys/options`、`/login/passkey/options`）：服务器出一个随机挑战，存在内存里，用 5 分钟有效的 Cookie `sunkenstar_wa` 对上这个浏览器；第二步（`/settings/passkeys`、`/login/passkey`）浏览器把签过名的结果发回来，服务器取出挑战（只能用一次，取出就删）验证。没完成的挑战最多同时记 1 万个，满了先清掉过期的，还是满的就让用户过会儿再试。程序重启以后，正在进行的那次要重来。
+- **添加**：要登录，还要再输一遍密码：会话被盗时，别人不能偷偷加一个自己的 Passkey 长期登录。要求可发现凭据（`residentKey: required`）和用户验证（`userVerification: required`）；`excludeCredentials` 列出这个人已有的 Passkey，同一个认证器不会添加两次。每人最多 20 个，名字最多 20 个汉字或 40 个字母，没填叫"Passkey"。
+- **登录**：用可发现凭据，不用先填用户名。浏览器返回凭据 ID 和用户句柄，两个都对得上才算是这个人的 Passkey。用户句柄是第一次添加时生成的随机 32 字节（存在 `users.webauthn_id`），不用用户 ID，免得透露注册顺序。签名计数倒退（Passkey 可能被复制过）时拒绝登录；被封禁时返回封禁说明。登录成功后更新签名计数和上次使用时间，和密码登录一样新建会话。按 IP 限流：拿题目每 2 秒 1 次、最多连续 10 次；提交和密码登录共用一个限流。
+- **RP ID**：Passkey 绑定的域名，取 `SUNKENSTAR_BASE_URL` 的域名，没填时取请求的 `Host`。浏览器只在 HTTPS 页面（和 `localhost`）上提供 Passkey，RP ID 也不能是 IP，这些情况下 `webAuthn(r)` 返回 nil，登录页不放按钮，账号设置页说明原因。没填对外地址时按 origin 缓存 WebAuthn 配置，`Host` 是请求带来的，最多缓存 16 个。从别的域名打开时浏览器报 `SecurityError`，页面提示网址和对外网址不一致。
+- **前端**：`app.js` 在 `PublicKeyCredential` 可用、页面是安全上下文时才显示登录按钮；题目里的二进制字段按 base64url 转成 `ArrayBuffer`，结果再转回 JSON（不依赖 `PublicKeyCredential.parseCreationOptionsFromJSON` 这些新接口）。用户取消或超时（`NotAllowedError`）提示"已取消"。没开 JS 时添加表单提交回设置页，提示要开 JavaScript。
+- **测试**：测试里用一个软件实现的认证器（P-256 密钥，`none` 证明），覆盖添加、重复添加、登录、计数倒退、未登记的凭据、别人的钥匙签的、origin 不对、封禁、删除以后不能再登录。浏览器端用 Chromium 的虚拟认证器（CDP `WebAuthn` 域）走一遍。
+
 ## 11. 安全
 
 - 密码用 argon2id 哈希（m=19 MiB，t=2，p=1，OWASP 推荐的参数）。
@@ -481,6 +491,7 @@ sunkenstar-backup-20261219-030000.tar.zst
 - 上传的图片按文件内容判断格式，不收 SVG；去掉 EXIF 等元数据，免得把拍摄地点发出去；文件名由程序按内容生成，读取时只认这种格式。
 - 找回密码和验证邮箱的链接只用配置里的站点地址生成，不信任请求的 `Host` 头；令牌只存哈希、一次性（找回密码 1 小时、验证邮箱 48 小时过期），不写进日志，页面不缓存、不带 Referer。
 - 邮件的标题和地址拒绝换行，防止邮件头注入。
+- Passkey 只存公钥；添加时要再输一次密码；签名计数倒退时拒绝登录；挑战一次性、5 分钟过期。
 - 新站的安装向导要填启动日志里的安装码，猜测有限流；装好后向导关闭，安装码作废。配置文件权限是 0600。
 
 ## 12. 海外运营的合规
@@ -530,7 +541,8 @@ sunkenstar-backup-20261219-030000.tar.zst
 - [x] 搜索（标题和内容，多个关键词都要出现；限定版块、只搜标题；关键词高亮；按 IP 限流）
 - [x] 签到、经验值和等级、头衔（连续签到加成；发帖每天有上限、删帖扣回；12 级；6 级起自己设头衔，管理员设的锁定）
 - [x] 实时推送（看着帖子时提示"有 N 条新回复"，点一下就地加载；新通知马上刷新铃铛；断线重连后补上漏掉的）
-- [ ] Passkey 和 OAuth 登录
+- [x] Passkey 登录（在账号设置里添加和删除；登录不用填用户名；添加时要再输一次密码；计数倒退时拒绝）
+- [ ] OAuth 登录（GitHub、Google、Discord）
 - [ ] 网页上的迁移向导和备份恢复；备份上传到 R2 或 S3
 
 ### 第三阶段：娱乐化
