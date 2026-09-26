@@ -164,15 +164,25 @@ templ LoginPage(p Page, d AuthData) {
 				</div>
 				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.login_heading") }</button>
 			</form>
-			if d.Passkey {
-				// 浏览器支持时由 app.js 显示出来。
-				<div class="pk-login" data-passkey-login data-next={ d.Next } data-msg-wait={ i18n.T(ctx, "passkey.waiting") } data-msg-cancel={ i18n.T(ctx, "passkey.cancelled") } data-msg-site={ i18n.T(ctx, "passkey.wrong_site") } hidden>
-					<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
-					<button class="btn btn-ghost btn-block pk-btn" type="button">
-						@passkeyIcon()
-						{ i18n.T(ctx, "passkey.login") }
-					</button>
-					<p class="pk-status" role="status" aria-live="polite" hidden></p>
+			if len(d.OAuth) > 0 || d.Passkey {
+				<div class="alt-login">
+					if len(d.OAuth) > 0 {
+						<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
+						@oauthButtons(d.OAuth, "oauth.login")
+					}
+					if d.Passkey {
+						// 浏览器支持时由 app.js 显示出来。
+						<div class="pk-login" data-passkey-login data-next={ d.Next } data-msg-wait={ i18n.T(ctx, "passkey.waiting") } data-msg-cancel={ i18n.T(ctx, "passkey.cancelled") } data-msg-site={ i18n.T(ctx, "passkey.wrong_site") } hidden>
+							if len(d.OAuth) == 0 {
+								<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
+							}
+							<button class="btn btn-ghost btn-block pk-btn" type="button">
+								@passkeyIcon()
+								{ i18n.T(ctx, "passkey.login") }
+							</button>
+							<p class="pk-status" role="status" aria-live="polite" hidden></p>
+						</div>
+					}
 				</div>
 			}
 			<p class="form-alt">{ i18n.T(ctx, "auth.no_account") } <a href={ registerURL(d.Next) }>{ i18n.T(ctx, "nav.register") }</a></p>
@@ -205,6 +215,12 @@ templ RegisterPage(p Page, d AuthData) {
 				}
 				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.register_heading") }</button>
 			</form>
+			if len(d.OAuth) > 0 {
+				<div class="alt-login">
+					<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
+					@oauthButtons(d.OAuth, "oauth.register")
+				</div>
+			}
 			<p class="form-alt">{ i18n.T(ctx, "auth.has_account") } <a href={ loginURL(d.Next) }>{ i18n.T(ctx, "nav.login") }</a></p>
 		</div>
 	}
@@ -309,8 +325,10 @@ templ VerifyPage(p Page, d VerifyData) {
 					@field("new-email", i18n.T(ctx, "verify.new_email"), "", errText(ctx, d.Errors, "email")) {
 						<input id="new-email" name="email" type="email" value={ d.NewEmail } required autocomplete="email"/>
 					}
-					@field("cur-password", i18n.T(ctx, "verify.password"), i18n.T(ctx, "verify.password_hint"), errText(ctx, d.Errors, "password")) {
-						<input id="cur-password" name="password" type="password" required autocomplete="current-password"/>
+					if !d.NoPass {
+						@field("cur-password", i18n.T(ctx, "verify.password"), i18n.T(ctx, "verify.password_hint"), errText(ctx, d.Errors, "password")) {
+							<input id="cur-password" name="password" type="password" required autocomplete="current-password"/>
+						}
 					}
 					<button class="btn btn-ghost btn-block" type="submit">{ i18n.T(ctx, "verify.change_submit") }</button>
 				</form>

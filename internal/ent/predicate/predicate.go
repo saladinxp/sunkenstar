@@ -21,6 +21,9 @@ type Comment func(*sql.Selector)
 // ExpLog is the predicate function for explog builders.
 type ExpLog func(*sql.Selector)
 
+// Identity is the predicate function for identity builders.
+type Identity func(*sql.Selector)
+
 // ModLog is the predicate function for modlog builders.
 type ModLog func(*sql.Selector)
 

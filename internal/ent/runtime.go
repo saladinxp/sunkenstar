@@ -8,6 +8,7 @@ import (
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/explog"
+	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
@@ -191,6 +192,54 @@ func init() {
 	explogDescCreatedAt := explogFields[6].Descriptor()
 	// explog.DefaultCreatedAt holds the default value on creation for the created_at field.
 	explog.DefaultCreatedAt = explogDescCreatedAt.Default.(func() time.Time)
+	identityFields := schema.Identity{}.Fields()
+	_ = identityFields
+	// identityDescProvider is the schema descriptor for provider field.
+	identityDescProvider := identityFields[1].Descriptor()
+	// identity.ProviderValidator is a validator for the "provider" field. It is called by the builders before save.
+	identity.ProviderValidator = func() func(string) error {
+		validators := identityDescProvider.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(provider string) error {
+			for _, fn := range fns {
+				if err := fn(provider); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// identityDescSubject is the schema descriptor for subject field.
+	identityDescSubject := identityFields[2].Descriptor()
+	// identity.SubjectValidator is a validator for the "subject" field. It is called by the builders before save.
+	identity.SubjectValidator = func() func(string) error {
+		validators := identityDescSubject.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(subject string) error {
+			for _, fn := range fns {
+				if err := fn(subject); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// identityDescLogin is the schema descriptor for login field.
+	identityDescLogin := identityFields[3].Descriptor()
+	// identity.DefaultLogin holds the default value on creation for the login field.
+	identity.DefaultLogin = identityDescLogin.Default.(string)
+	// identity.LoginValidator is a validator for the "login" field. It is called by the builders before save.
+	identity.LoginValidator = identityDescLogin.Validators[0].(func(string) error)
+	// identityDescCreatedAt is the schema descriptor for created_at field.
+	identityDescCreatedAt := identityFields[4].Descriptor()
+	// identity.DefaultCreatedAt holds the default value on creation for the created_at field.
+	identity.DefaultCreatedAt = identityDescCreatedAt.Default.(func() time.Time)
 	modlogFields := schema.ModLog{}.Fields()
 	_ = modlogFields
 	// modlogDescSubject is the schema descriptor for subject field.

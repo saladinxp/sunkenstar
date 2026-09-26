@@ -1,0 +1,292 @@
+package forum
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"sunkenstar/internal/auth"
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/session"
+	"sunkenstar/internal/ent/user"
+)
+
+// 第三方账号（OAuth）的绑定和登录。和对方网站打交道（跳转、换令牌、读用户信息）在网页层做，
+// 这里只管：这个第三方账号是谁的、绑定和解绑、用它注册新账号。
+//
+// 用第三方账号注册的人没有密码。一个人至少要留一种登录方式（密码、Passkey、第三方账号），
+// 解绑最后一个第三方账号、删掉最后一个 Passkey 时会被拦下。
+
+// 支持的第三方网站。
+const (
+	GitHub  = "github"
+	Google  = "google"
+	Discord = "discord"
+)
+
+// Providers 是支持的第三方网站，按登录页上的顺序。
+var Providers = []string{GitHub, Google, Discord}
+
+// Identity 是第三方网站告诉我们的用户信息。
+type Identity struct {
+	Provider string
+	Subject  string // 对方网站上不会变的用户 ID
+	Login    string // 对方网站上的名字（显示用，也用来推荐用户名）
+	Email    string // 对方给的邮箱，没给时为空
+	EmailOK  bool   // 对方确认过这个邮箱是这个人的
+}
+
+// ErrNoIdentity 表示这个第三方账号还没绑定任何用户。
+var ErrNoIdentity = errors.New("forum: identity not linked")
+
+// Normalize 整理对方给的信息：名字截到 255 字节，邮箱转小写，格式不对的邮箱当作没有。
+func (in *Identity) Normalize() {
+	in.Login = clip(strings.TrimSpace(in.Login), 255)
+	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
+	if !validEmail(in.Email) {
+		in.Email, in.EmailOK = "", false
+	}
+}
+
+// clip 把 s 截到最多 n 字节，不切断字符。
+func clip(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}
+
+// IdentityLogin 找到绑定了这个第三方账号的用户，顺便更新对方网站上的名字和使用时间。
+// 没绑定时返回 ErrNoIdentity，被封禁时返回 *BannedError。
+func (s *Service) IdentityLogin(ctx context.Context, in Identity) (*ent.User, error) {
+	in.Normalize()
+	id, err := s.db.Identity.Query().
+		Where(identity.Provider(in.Provider), identity.Subject(in.Subject)).
+		WithUser().Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrNoIdentity
+	}
+	if err != nil {
+		return nil, err
+	}
+	u := id.Edges.User
+	if r := s.Restriction(u); r.Ban() {
+		return nil, &BannedError{Until: r.Until, Reason: r.Reason}
+	}
+	if err := id.Update().SetLogin(in.Login).SetLastUsedAt(s.Now()).Exec(ctx); err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+// Identities 是用户绑定的第三方账号。
+func (s *Service) Identities(ctx context.Context, userID int) ([]*ent.Identity, error) {
+	return s.db.Identity.Query().Where(identity.UserID(userID)).Order(identity.ByCreatedAt(), identity.ByID()).All(ctx)
+}
+
+// LinkIdentity 把第三方账号绑定到用户。这个账号已经绑定了别人时返回 form=err.oauth_taken；
+// 这个人在这个网站已经绑了另一个账号时返回 form=err.oauth_has。再绑一次同一个账号不算错。
+func (s *Service) LinkIdentity(ctx context.Context, u *ent.User, in Identity) error {
+	in.Normalize()
+	return s.tx(ctx, func(tx *ent.Tx) error {
+		cur, err := tx.Identity.Query().Where(identity.Provider(in.Provider), identity.Subject(in.Subject)).Only(ctx)
+		switch {
+		case err == nil && cur.UserID == u.ID:
+			return cur.Update().SetLogin(in.Login).Exec(ctx)
+		case err == nil:
+			return FormError{"form": "err.oauth_taken"}
+		case !ent.IsNotFound(err):
+			return err
+		}
+		if has, err := tx.Identity.Query().Where(identity.UserID(u.ID), identity.Provider(in.Provider)).Exist(ctx); err != nil {
+			return err
+		} else if has {
+			return FormError{"form": "err.oauth_has"}
+		}
+		err = tx.Identity.Create().SetUserID(u.ID).SetProvider(in.Provider).SetSubject(in.Subject).
+			SetLogin(in.Login).SetCreatedAt(s.Now()).Exec(ctx)
+		if ent.IsConstraintError(err) {
+			return FormError{"form": "err.oauth_taken"}
+		}
+		return err
+	})
+}
+
+// UnlinkIdentity 解绑这个人在 provider 上的账号。解绑以后还得有别的登录方式，否则返回 form=err.oauth_last。
+func (s *Service) UnlinkIdentity(ctx context.Context, u *ent.User, provider string) error {
+	return s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockUser(ctx, tx, u.ID); err != nil {
+			return err
+		}
+		id, err := tx.Identity.Query().Where(identity.UserID(u.ID), identity.Provider(provider)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if n, err := loginMethods(ctx, tx, u.ID); err != nil {
+			return err
+		} else if n <= 1 {
+			return FormError{"form": "err.oauth_last"}
+		}
+		return tx.Identity.DeleteOne(id).Exec(ctx)
+	})
+}
+
+// lockUser 先改一下用户这一行，把它锁住：同一个人同时解绑、删 Passkey 时一个一个来，
+// 免得两边都以为还剩别的登录方式。（SQLite 的写事务本来就是一个一个来的。）
+func (s *Service) lockUser(ctx context.Context, tx *ent.Tx, userID int) error {
+	return tx.User.UpdateOneID(userID).SetUpdatedAt(s.Now()).Exec(ctx)
+}
+
+// loginMethods 数一个人有几种登录方式：密码算一种，每个 Passkey、每个第三方账号各算一种。
+func loginMethods(ctx context.Context, tx *ent.Tx, userID int) (int, error) {
+	u, err := tx.User.Get(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	if u.PasswordHash != "" {
+		n++
+	}
+	pks, err := tx.Passkey.Query().Where(passkey.UserID(userID)).Count(ctx)
+	if err != nil {
+		return 0, err
+	}
+	ids, err := tx.Identity.Query().Where(identity.UserID(userID)).Count(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return n + pks + ids, nil
+}
+
+// EmailTaken 表示这个邮箱已经注册过了。
+func (s *Service) EmailTaken(ctx context.Context, email string) (bool, error) {
+	return s.db.User.Query().Where(user.Email(strings.ToLower(strings.TrimSpace(email)))).Exist(ctx)
+}
+
+// RegisterIdentity 用第三方账号注册新用户（没有密码）并绑定。对方确认过的邮箱直接用，算验证过；
+// 对方没给邮箱或者没确认时用 email（用户自己填的），和普通注册一样，要求验证时要先验证才能发帖。
+func (s *Service) RegisterIdentity(ctx context.Context, in Identity, username, email string) (*ent.User, error) {
+	in.Normalize()
+	username = strings.TrimSpace(username)
+	if in.EmailOK {
+		email = in.Email
+	} else {
+		email = strings.ToLower(strings.TrimSpace(email))
+	}
+	fe := FormError{}
+	if !usernameRe.MatchString(username) || reservedNames[strings.ToLower(username)] {
+		fe["username"] = "err.username_invalid"
+	}
+	if !validEmail(email) {
+		fe["email"] = "err.email_invalid"
+	}
+	if len(fe) > 0 {
+		return nil, fe
+	}
+	var u *ent.User
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		if taken, err := tx.Identity.Query().Where(identity.Provider(in.Provider), identity.Subject(in.Subject)).Exist(ctx); err != nil {
+			return err
+		} else if taken {
+			return FormError{"form": "err.oauth_taken"}
+		}
+		var err error
+		u, err = s.newUser(ctx, tx, username, email, "", in.EmailOK)
+		var fe FormError
+		if errors.As(err, &fe) && fe["email"] != "" && in.EmailOK {
+			// 邮箱是对方给的，用户改不了：说清楚该怎么办。
+			return FormError{"form": "err.oauth_email_taken"}
+		}
+		if err != nil {
+			return err
+		}
+		err = tx.Identity.Create().SetUserID(u.ID).SetProvider(in.Provider).SetSubject(in.Subject).
+			SetLogin(in.Login).SetCreatedAt(s.Now()).SetLastUsedAt(s.Now()).Exec(ctx)
+		if ent.IsConstraintError(err) {
+			return FormError{"form": "err.oauth_taken"}
+		}
+		return err
+	})
+	return u, err
+}
+
+// SuggestUsername 按第三方网站上的名字推荐一个还没被占用的用户名：去掉不能用的字符，
+// 被占用了就在后面加数字。推荐不出来时返回空。
+func (s *Service) SuggestUsername(ctx context.Context, login string) (string, error) {
+	var b strings.Builder
+	n := 0
+	for _, r := range login {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_' || r == '-' {
+			b.WriteRune(r)
+			if n++; n == 20 {
+				break
+			}
+		}
+	}
+	base := b.String()
+	if n < 2 || reservedNames[strings.ToLower(base)] {
+		return "", nil
+	}
+	for i := 1; i < 20; i++ {
+		name := base
+		if i > 1 {
+			suffix := strconv.Itoa(i)
+			r := []rune(base)
+			if len(r)+len(suffix) > 20 {
+				r = r[:20-len(suffix)]
+			}
+			name = string(r) + suffix
+		}
+		taken, err := s.db.User.Query().Where(user.UsernameKey(strings.ToLower(name))).Exist(ctx)
+		if err != nil {
+			return "", err
+		}
+		if !taken {
+			return name, nil
+		}
+	}
+	return "", nil
+}
+
+// SetPassword 修改密码，current 是当前密码；没有密码的账号（用第三方账号注册的）直接设一个，不用填当前密码。
+// 改好以后这个人所有的会话都退出（网页层接着在当前设备上重新登录）。表单字段：password（当前密码）、new_password。
+func (s *Service) SetPassword(ctx context.Context, u *ent.User, current, password string) (*ent.User, error) {
+	fe := FormError{}
+	checkPassword(fe, "new_password", password)
+	if err := s.CheckPassword(u, current); err != nil {
+		var pfe FormError
+		if !errors.As(err, &pfe) {
+			return nil, err
+		}
+		for k, v := range pfe {
+			fe[k] = v
+		}
+	}
+	if len(fe) > 0 {
+		return nil, fe
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return nil, err
+	}
+	var out *ent.User
+	err = s.tx(ctx, func(tx *ent.Tx) error {
+		if _, err := tx.Session.Delete().Where(session.UserID(u.ID)).Exec(ctx); err != nil {
+			return err
+		}
+		out, err = tx.User.UpdateOneID(u.ID).SetPasswordHash(hash).SetUpdatedAt(s.Now()).Save(ctx)
+		return err
+	})
+	return out, err
+}

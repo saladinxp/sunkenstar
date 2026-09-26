@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -39,14 +40,18 @@ const (
 	waCacheHosts = 16       // 没填对外地址时，按 Host 缓存的 WebAuthn 配置最多几个
 )
 
-// ceremony 是一次没完成的 Passkey 操作（添加或登录）。
+// ceremony 是一次没完成的操作：Passkey 的添加和登录，第三方登录（见 oauth.go）。
 type ceremony struct {
-	kind   string // add、login
-	userID int    // 添加时是谁
-	name   string // 添加时起的名字
+	kind   string // add、login（Passkey）；oauth（去第三方网站登录）、signup（第三方账号还没注册，等着填用户名）
+	userID int    // 添加 Passkey、绑定第三方账号的人
+	name   string // 添加时起的名字；注册时推荐的用户名
 	next   string // 登录以后去哪
 	data   webauthn.SessionData
-	exp    time.Time
+	exp    time.Time // 没填时 put 设成 5 分钟以后
+
+	provider string          // 第三方网站
+	verifier string          // PKCE 的 code_verifier
+	ident    *forum.Identity // 注册时：对方网站给的用户信息
 }
 
 type ceremonies struct {
@@ -61,7 +66,9 @@ func (c *ceremonies) put(cer *ceremony) (string, bool) {
 	}
 	key := base64.RawURLEncoding.EncodeToString(b)
 	now := time.Now()
-	cer.exp = now.Add(waTTL)
+	if cer.exp.IsZero() {
+		cer.exp = now.Add(waTTL)
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.m == nil {
@@ -87,6 +94,17 @@ func (c *ceremonies) take(key string) *ceremony {
 	defer c.mu.Unlock()
 	cer := c.m[key]
 	delete(c.m, key)
+	if cer == nil || time.Now().After(cer.exp) {
+		return nil
+	}
+	return cer
+}
+
+// peek 看一眼还没过期的挑战，不删。
+func (c *ceremonies) peek(key string) *ceremony {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	cer := c.m[key]
 	if cer == nil || time.Now().After(cer.exp) {
 		return nil
 	}
@@ -235,7 +253,25 @@ func (s *Server) takeCeremony(w http.ResponseWriter, r *http.Request, kind strin
 
 func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	s.renderSettings(w, r, http.StatusOK, views.SettingsData{Added: q.Get("added") == "1", Removed: q.Get("removed") == "1"})
+	var d views.SettingsData
+	// 刚做完的事（跳回来时带在地址里）。
+	switch {
+	case q.Get("added") == "1":
+		d.At, d.Notice = "passkeys", "passkey.added"
+	case q.Get("removed") == "1":
+		d.At, d.Notice = "passkeys", "passkey.removed"
+	case q.Get("password") == "1":
+		d.At, d.Notice = "password", "password.changed"
+	case q.Get("password") == "set":
+		d.At, d.Notice = "password", "password.set_done"
+	case slices.Contains(forum.Providers, q.Get("linked")):
+		d.At, d.Notice, d.NoticeArg = "oauth", "oauth.linked", views.ProviderLabel(q.Get("linked"))
+	case slices.Contains(forum.Providers, q.Get("unlinked")):
+		d.At, d.Notice, d.NoticeArg = "oauth", "oauth.unlinked", views.ProviderLabel(q.Get("unlinked"))
+	case oauthErrs[q.Get("e")] != "":
+		d.At, d.Errors = "oauth", map[string]string{"form": oauthErrs[q.Get("e")]}
+	}
+	s.renderSettings(w, r, http.StatusOK, d)
 }
 
 func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status int, d views.SettingsData) {
@@ -249,6 +285,23 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	d.PasskeyOK = s.webAuthn(r) != nil
 	d.HasPassword = u.PasswordHash != ""
 	d.MaxPasskeys = forum.MaxPasskeys
+	ids, err := s.svc.Identities(ctx, u.ID)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	// 配好了的网站都列出来；配置里去掉了的网站，绑过的人还能看到、能解绑。
+	for _, name := range forum.Providers {
+		row := views.OAuthRow{Provider: name, Enabled: s.oauth[name] != nil}
+		for _, id := range ids {
+			if id.Provider == name {
+				row.Linked = id
+			}
+		}
+		if row.Enabled || row.Linked != nil {
+			d.OAuth = append(d.OAuth, row)
+		}
+	}
 	s.render(w, r, status, views.SettingsPage(s.page(r, i18n.T(ctx, "settings.heading")), d))
 }
 
@@ -261,7 +314,7 @@ func (s *Server) passkeyOptions(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(ctx)
 	if !strings.Contains(r.Header.Get("Accept"), "application/json") {
-		s.renderSettings(w, r, http.StatusBadRequest, views.SettingsData{Errors: map[string]string{"form": "err.passkey_js"}, Name: r.PostFormValue("name")})
+		s.renderSettings(w, r, http.StatusBadRequest, views.SettingsData{At: "passkeys", Errors: map[string]string{"form": "err.passkey_js"}, Name: r.PostFormValue("name")})
 		return
 	}
 	wa := s.webAuthn(r)
@@ -376,7 +429,13 @@ func (s *Server) passkeyDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	if err := s.svc.DeletePasskey(ctx, currentUser(ctx), id); err != nil {
+	err := s.svc.DeletePasskey(ctx, currentUser(ctx), id)
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		s.renderSettings(w, r, http.StatusUnprocessableEntity, views.SettingsData{At: "passkeys", Errors: fe})
+		return
+	}
+	if err != nil {
 		s.handleErr(w, r, err)
 		return
 	}

@@ -48,6 +48,7 @@ type Server struct {
 	uploadLimit  *limiter // 上传图片
 	searchLimit  *limiter // 搜索（每次都要扫一遍楼层表）
 	passkeyLimit *limiter // 要 Passkey 登录的题目
+	oauthLimit   *limiter // 去第三方网站登录
 
 	store  upload.Store  // 上传的图片存在哪
 	imgSem chan struct{} // 同时处理的图片数
@@ -66,6 +67,9 @@ type Server struct {
 	waCache sync.Map   // 对外地址 → WebAuthn 配置
 	waMu    sync.Mutex
 	waHosts int
+
+	oauth     map[string]*oauthProvider // 配好了的第三方登录
+	oauthHTTP *http.Client              // 和第三方网站的接口打交道
 }
 
 // New 创建 Server。upd 为 nil 时不提供在线升级；bak 为 nil 时不自动备份，后台仍然可以手动备份。
@@ -110,9 +114,12 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		uploadLimit:  newLimiter(rate.Every(5*time.Second), 10),
 		searchLimit:  newLimiter(rate.Every(2*time.Second), 10),
 		passkeyLimit: newLimiter(rate.Every(2*time.Second), 10),
+		oauthLimit:   newLimiter(rate.Every(2*time.Second), 10),
 		store:        store,
 		imgSem:       make(chan struct{}, 2),
 		live:         newLiveHub(),
+		oauth:        newOAuthProviders(cfg),
+		oauthHTTP:    &http.Client{Timeout: 15 * time.Second},
 	}
 	// 新回复、新通知在事务提交以后推给打开着的页面。
 	svc.Events = s.onEvent
@@ -191,7 +198,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.cer.cleanup()

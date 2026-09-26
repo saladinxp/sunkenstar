@@ -79,6 +79,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /settings/passkeys/options", s.requireUser(s.passkeyOptions))
 	mux.HandleFunc("POST /settings/passkeys", s.requireUser(s.passkeyAdd))
 	mux.HandleFunc("POST /settings/passkeys/{id}/delete", s.requireUser(s.passkeyDelete))
+	mux.HandleFunc("POST /settings/password", s.requireUser(s.setPassword))
+	mux.HandleFunc("POST /settings/oauth/{provider}/unlink", s.requireUser(s.oauthUnlink))
+	mux.HandleFunc("GET /oauth/signup", s.oauthSignupForm)
+	mux.HandleFunc("POST /oauth/signup", s.oauthSignup)
+	mux.HandleFunc("GET /oauth/{provider}", s.oauthStart)
+	mux.HandleFunc("GET /oauth/{provider}/callback", s.oauthCallback)
 	mux.HandleFunc("GET /forgot", s.forgotForm)
 	mux.HandleFunc("POST /forgot", s.forgot)
 	mux.HandleFunc("GET /reset/done", s.resetDone)
@@ -545,7 +551,12 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.LoginPage(s.page(r, i18n.T(r.Context(), "auth.login_heading")), views.AuthData{Next: next, Passkey: s.webAuthn(r) != nil}))
+	d := views.AuthData{Next: next, Passkey: s.webAuthn(r) != nil, OAuth: s.oauthButtons(next)}
+	// 第三方登录失败跳回来时带着错误代码。
+	if key := oauthErrs[r.URL.Query().Get("e")]; key != "" {
+		d.Errors = map[string]string{"form": key}
+	}
+	s.render(w, r, http.StatusOK, views.LoginPage(s.page(r, i18n.T(r.Context(), "auth.login_heading")), d))
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -554,6 +565,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	d := views.AuthData{Login: r.PostFormValue("login"), Next: safeNext(r.PostFormValue("next")), Passkey: s.webAuthn(r) != nil}
+	d.OAuth = s.oauthButtons(d.Next)
 	fail := func(status int, errs map[string]string) {
 		d.Errors = errs
 		s.render(w, r, status, views.LoginPage(s.page(r, i18n.T(ctx, "auth.login_heading")), d))
@@ -595,7 +607,7 @@ func (s *Server) registerForm(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.RegisterPage(s.page(r, i18n.T(ctx, "auth.register_heading")), views.AuthData{Next: next, FirstUser: first}))
+	s.render(w, r, http.StatusOK, views.RegisterPage(s.page(r, i18n.T(ctx, "auth.register_heading")), views.AuthData{Next: next, FirstUser: first, OAuth: s.oauthButtons(next)}))
 }
 
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
@@ -611,6 +623,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	fail := func(status int, errs map[string]string) {
 		d.Errors = errs
 		d.FirstUser, _ = s.svc.IsFirstUser(ctx)
+		d.OAuth = s.oauthButtons(d.Next)
 		s.render(w, r, status, views.RegisterPage(s.page(r, i18n.T(ctx, "auth.register_heading")), d))
 	}
 	if !s.allow(s.authLimit, r) {
@@ -745,6 +758,7 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 		Update: s.updateData(),
 		Backup: s.backupData(r),
 		Mail:   s.mailData(r),
+		OAuth:  s.oauthStatus(),
 		Logs:   logs,
 		Hero:   views.HeroForm{Form: art, Saved: art, Upload: s.uploadEnabled(), MaxMB: s.cfg.UploadMaxMB},
 

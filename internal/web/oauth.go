@@ -1,0 +1,550 @@
+package web
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/endpoints"
+
+	"sunkenstar/internal/config"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/web/views"
+)
+
+// 用第三方账号（GitHub、Google、Discord）登录，OAuth 2.0 授权码流程加 PKCE：
+//
+//  1. GET /oauth/{provider}：出一个随机的 state 和 PKCE 的 code_verifier，记在内存里，
+//     用 Cookie 对上这个浏览器，然后跳到对方网站；
+//  2. 用户在对方网站上同意以后，跳回 GET /oauth/{provider}/callback?code=…&state=…：
+//     state 要和 Cookie 对得上（防止别人把他自己的授权码塞给你，让你登录成他的账号），
+//     再用授权码加 code_verifier 换访问令牌，读出对方网站上的用户 ID、名字和邮箱；
+//  3. 这个第三方账号绑定过谁就登录谁；没绑定过就到 /oauth/signup 填个用户名注册。
+//     登录了的人走这一趟是来绑定的，回到账号设置页。
+//
+// 对方确认过的邮箱已经注册过时，不自动绑定到那个账号，请对方先用原来的方式登录再绑定：
+// 自动绑定等于把账号的安全交给了对方网站对邮箱的验证。
+
+const (
+	oauthCookie    = "sunkenstar_oauth"
+	oauthTTL       = 10 * time.Minute // 在对方网站上登录、同意最多等多久
+	oauthSignupTTL = 30 * time.Minute // 注册页最多等多久
+	oauthMaxBody   = 1 << 20          // 对方接口返回的 JSON 最多多大
+)
+
+// oauthProvider 是一个配好了的第三方网站。
+type oauthProvider struct {
+	name      string // github、google、discord
+	conf      *oauth2.Config
+	userURL   string // 读用户信息的接口
+	emailsURL string // GitHub：读邮箱列表的接口（用户信息里的邮箱可能不公开）
+	extra     []oauth2.AuthCodeOption
+}
+
+// newOAuthProviders 按配置建第三方登录。
+func newOAuthProviders(cfg *config.Config) map[string]*oauthProvider {
+	out := map[string]*oauthProvider{}
+	for _, a := range cfg.OAuthApps() {
+		p := &oauthProvider{name: a.Provider, conf: &oauth2.Config{
+			ClientID:     a.ID,
+			ClientSecret: a.Secret,
+			RedirectURL:  cfg.OAuthCallback(a.Provider),
+		}}
+		switch a.Provider {
+		case forum.GitHub:
+			p.conf.Endpoint = endpoints.GitHub
+			p.conf.Scopes = []string{"read:user", "user:email"}
+			p.userURL = "https://api.github.com/user"
+			p.emailsURL = "https://api.github.com/user/emails"
+		case forum.Google:
+			p.conf.Endpoint = endpoints.Google
+			p.conf.Scopes = []string{"openid", "email", "profile"}
+			p.userURL = "https://openidconnect.googleapis.com/v1/userinfo"
+			// 登录了好几个 Google 账号时让用户选，不要默默用上一个。
+			p.extra = []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("prompt", "select_account")}
+		case forum.Discord:
+			p.conf.Endpoint = endpoints.Discord
+			p.conf.Scopes = []string{"identify", "email"}
+			p.userURL = "https://discord.com/api/users/@me"
+		default:
+			continue
+		}
+		// 三家都支持把 client_secret 放在表单里，不用先试一次 Basic 认证。
+		p.conf.Endpoint.AuthStyle = oauth2.AuthStyleInParams
+		out[a.Provider] = p
+	}
+	return out
+}
+
+// oauthButtons 是登录页、注册页上的第三方登录按钮。
+func (s *Server) oauthButtons(next string) []views.OAuthButton {
+	var out []views.OAuthButton
+	for _, name := range forum.Providers {
+		if s.oauth[name] != nil {
+			out = append(out, views.OAuthButton{Provider: name, URL: "/oauth/" + name + "?next=" + url.QueryEscape(next)})
+		}
+	}
+	return out
+}
+
+// oauthStatus 是管理页上第三方登录的状态。
+func (s *Server) oauthStatus() []views.OAuthStatus {
+	var out []views.OAuthStatus
+	for _, name := range forum.Providers {
+		o := views.OAuthStatus{Provider: name, On: s.oauth[name] != nil}
+		if s.cfg.BaseURL != "" {
+			o.Callback = s.cfg.OAuthCallback(name)
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+// 跳回登录页或设置页时带的错误代码（只认这几个，免得别人拼地址显示任意的话）。
+var oauthErrs = map[string]string{
+	"cancelled": "err.oauth_cancelled",
+	"failed":    "err.oauth_failed",
+	"expired":   "err.oauth_expired",
+	"taken":     "err.oauth_taken",
+	"has":       "err.oauth_has",
+	"email":     "err.oauth_email_taken",
+	"rate":      "err.rate_limited",
+}
+
+// oauthErrCode 是 FormError 对应的错误代码。
+func oauthErrCode(key string) string {
+	for code, k := range oauthErrs {
+		if k == key {
+			return code
+		}
+	}
+	return "failed"
+}
+
+// oauthBack 回到出发的地方：绑定回账号设置页，登录回登录页。code 为空时不显示错误。
+func oauthBack(w http.ResponseWriter, r *http.Request, link bool, next, code string) {
+	q := url.Values{}
+	if code != "" {
+		q.Set("e", code)
+	}
+	if link {
+		to := "/settings"
+		if len(q) > 0 {
+			to += "?" + q.Encode()
+		}
+		http.Redirect(w, r, to+"#oauth", http.StatusSeeOther)
+		return
+	}
+	q.Set("next", next)
+	http.Redirect(w, r, "/login?"+q.Encode(), http.StatusSeeOther)
+}
+
+func (s *Server) setOAuthCookie(w http.ResponseWriter, r *http.Request, value string, ttl time.Duration) {
+	maxAge := int(ttl.Seconds())
+	if value == "" {
+		maxAge = -1
+	}
+	// SameSite=Lax：从对方网站跳回来是顶层的 GET 跳转，Lax 的 Cookie 会带上。
+	http.SetCookie(w, &http.Cookie{
+		Name: oauthCookie, Value: value, Path: "/oauth", MaxAge: maxAge,
+		HttpOnly: true, Secure: client(r.Context()).https, SameSite: http.SameSiteLaxMode,
+	})
+}
+
+// oauthStart 是 GET /oauth/{provider}：跳到对方网站。登录了的人是来绑定的。
+func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
+	p := s.oauth[r.PathValue("provider")]
+	if p == nil {
+		s.notFound(w, r)
+		return
+	}
+	u := currentUser(r.Context())
+	next := safeNext(r.URL.Query().Get("next"))
+	// 是 GET 请求（表单提交后跳到别的网站会被 CSP 的 form-action 拦下），所以自己看一下从哪来：
+	// 只接受本站页面上点的或者直接打开的，别的网站不能替用户发起绑定。
+	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
+		oauthBack(w, r, u != nil, next, "")
+		return
+	}
+	if !s.allow(s.oauthLimit, r) {
+		oauthBack(w, r, u != nil, next, "rate")
+		return
+	}
+	cer := &ceremony{kind: "oauth", provider: p.name, verifier: oauth2.GenerateVerifier(), next: next, exp: time.Now().Add(oauthTTL)}
+	if u != nil {
+		cer.userID = u.ID
+	}
+	state, ok := s.cer.put(cer)
+	if !ok {
+		oauthBack(w, r, u != nil, next, "rate")
+		return
+	}
+	s.setOAuthCookie(w, r, state, oauthTTL)
+	noTrace(w)
+	opts := append([]oauth2.AuthCodeOption{oauth2.S256ChallengeOption(cer.verifier)}, p.extra...)
+	http.Redirect(w, r, p.conf.AuthCodeURL(state, opts...), http.StatusSeeOther)
+}
+
+// oauthCallback 是 GET /oauth/{provider}/callback：对方网站登录完跳回来。
+func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
+	p := s.oauth[r.PathValue("provider")]
+	if p == nil {
+		s.notFound(w, r)
+		return
+	}
+	noTrace(w)
+	ctx := r.Context()
+	u := currentUser(ctx)
+	q := r.URL.Query()
+	state := q.Get("state")
+	var cer *ceremony
+	if c, err := r.Cookie(oauthCookie); err == nil && state != "" && subtle.ConstantTimeCompare([]byte(c.Value), []byte(state)) == 1 {
+		cer = s.cer.take(state)
+		s.setOAuthCookie(w, r, "", 0)
+	}
+	// 对不上时不动 Cookie：比如从注册页后退到这个地址，正在进行的注册还在。
+	if cer == nil || cer.kind != "oauth" || cer.provider != p.name {
+		oauthBack(w, r, u != nil, "/", "expired")
+		return
+	}
+	link := cer.userID != 0
+	if link && (u == nil || u.ID != cer.userID) {
+		// 出发时登录的人退出了，或者换了账号。
+		oauthBack(w, r, u != nil, cer.next, "expired")
+		return
+	}
+	if e := q.Get("error"); e != "" {
+		code := "failed"
+		if e == "access_denied" {
+			code = "cancelled"
+		} else {
+			s.log.Warn("第三方登录被对方拒绝", "provider", p.name, "error", e, "desc", q.Get("error_description"))
+		}
+		oauthBack(w, r, link, cer.next, code)
+		return
+	}
+	in, suggest, err := s.oauthIdentity(ctx, p, q.Get("code"), cer.verifier)
+	if err != nil {
+		s.log.Warn("第三方登录失败", "provider", p.name, "err", err)
+		oauthBack(w, r, link, cer.next, "failed")
+		return
+	}
+
+	if link {
+		err := s.svc.LinkIdentity(ctx, u, in)
+		var fe forum.FormError
+		if errors.As(err, &fe) {
+			oauthBack(w, r, true, "", oauthErrCode(fe["form"]))
+			return
+		}
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		http.Redirect(w, r, "/settings?linked="+p.name+"#oauth", http.StatusSeeOther)
+		return
+	}
+	if u != nil {
+		// 在别的标签页里已经登录了。
+		http.Redirect(w, r, cer.next, http.StatusSeeOther)
+		return
+	}
+	lu, err := s.svc.IdentityLogin(ctx, in)
+	var banned *forum.BannedError
+	switch {
+	case err == nil:
+		if err := s.startSession(w, r, lu); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		http.Redirect(w, r, cer.next, http.StatusSeeOther)
+	case errors.As(err, &banned):
+		d := views.AuthData{Next: cer.next, Banned: banned, Passkey: s.webAuthn(r) != nil, OAuth: s.oauthButtons(cer.next)}
+		s.render(w, r, http.StatusForbidden, views.LoginPage(s.page(r, i18n.T(ctx, "auth.login_heading")), d))
+	case errors.Is(err, forum.ErrNoIdentity):
+		if in.EmailOK {
+			if taken, err := s.svc.EmailTaken(ctx, in.Email); err != nil {
+				s.serverError(w, r, err)
+				return
+			} else if taken {
+				oauthBack(w, r, false, cer.next, "email")
+				return
+			}
+		}
+		name, err := s.svc.SuggestUsername(ctx, suggest)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		key, ok := s.cer.put(&ceremony{kind: "signup", provider: p.name, ident: &in, name: name, next: cer.next, exp: time.Now().Add(oauthSignupTTL)})
+		if !ok {
+			oauthBack(w, r, false, cer.next, "rate")
+			return
+		}
+		s.setOAuthCookie(w, r, key, oauthSignupTTL)
+		http.Redirect(w, r, "/oauth/signup", http.StatusSeeOther)
+	default:
+		s.serverError(w, r, err)
+	}
+}
+
+// oauthIdentity 用授权码换访问令牌，再读出对方网站上的用户。suggest 是推荐用户名用的名字。
+func (s *Server) oauthIdentity(ctx context.Context, p *oauthProvider, code, verifier string) (in forum.Identity, suggest string, err error) {
+	if code == "" {
+		return in, "", errors.New("没有授权码")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	ctx = context.WithValue(ctx, oauth2.HTTPClient, s.oauthHTTP)
+	tok, err := p.conf.Exchange(ctx, code, oauth2.VerifierOption(verifier))
+	if err != nil {
+		return in, "", fmt.Errorf("换访问令牌：%w", err)
+	}
+	get := func(u string, out any) error { return s.oauthGet(ctx, u, tok, out) }
+	in.Provider = p.name
+	switch p.name {
+	case forum.GitHub:
+		var gu struct {
+			ID    json.Number `json:"id"`
+			Login string      `json:"login"`
+			Email string      `json:"email"`
+		}
+		if err := get(p.userURL, &gu); err != nil {
+			return in, "", err
+		}
+		in.Subject, in.Login, suggest = gu.ID.String(), gu.Login, gu.Login
+		// 用户信息里的邮箱是公开邮箱，可能没有、也不说验证过没有；邮箱列表里有主邮箱和是否验证过。
+		var emails []struct {
+			Email    string `json:"email"`
+			Primary  bool   `json:"primary"`
+			Verified bool   `json:"verified"`
+		}
+		if err := get(p.emailsURL, &emails); err == nil {
+			for _, e := range emails {
+				if e.Primary {
+					in.Email, in.EmailOK = e.Email, e.Verified
+				}
+			}
+		} else {
+			s.log.Warn("读 GitHub 邮箱列表失败", "err", err)
+			in.Email = gu.Email
+		}
+	case forum.Google:
+		var gu struct {
+			Sub           string `json:"sub"`
+			Email         string `json:"email"`
+			EmailVerified any    `json:"email_verified"` // 一般是 true/false，也见过字符串
+			Name          string `json:"name"`
+		}
+		if err := get(p.userURL, &gu); err != nil {
+			return in, "", err
+		}
+		in.Subject, in.Email = gu.Sub, gu.Email
+		in.EmailOK = gu.EmailVerified == true || gu.EmailVerified == "true"
+		in.Login = gu.Email
+		if in.Login == "" {
+			in.Login = gu.Name
+		}
+		suggest = gu.Name
+		if suggest == "" {
+			suggest, _, _ = strings.Cut(gu.Email, "@")
+		}
+	case forum.Discord:
+		var du struct {
+			ID       string `json:"id"`
+			Username string `json:"username"`
+			Email    string `json:"email"`
+			Verified bool   `json:"verified"`
+		}
+		if err := get(p.userURL, &du); err != nil {
+			return in, "", err
+		}
+		in.Subject, in.Login, suggest = du.ID, du.Username, du.Username
+		in.Email, in.EmailOK = du.Email, du.Verified
+	}
+	if in.Subject == "" {
+		return in, "", errors.New("对方没有返回用户 ID")
+	}
+	in.Normalize()
+	return in, suggest, nil
+}
+
+// oauthGet 带着访问令牌 GET 一个 JSON 接口。
+func (s *Server) oauthGet(ctx context.Context, u string, tok *oauth2.Token, out any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "SunkenStar")
+	tok.SetAuthHeader(req)
+	res, err := s.oauthHTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(res.Body, oauthMaxBody))
+	if err != nil {
+		return err
+	}
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s 返回 %s", u, res.Status)
+	}
+	return json.Unmarshal(body, out)
+}
+
+// ---- 用第三方账号注册 ----
+
+// signupCeremony 是这个浏览器正在注册的第三方账号，没有或者过期了返回 nil。
+func (s *Server) signupCeremony(r *http.Request) (string, *ceremony) {
+	c, err := r.Cookie(oauthCookie)
+	if err != nil {
+		return "", nil
+	}
+	cer := s.cer.peek(c.Value)
+	if cer == nil || cer.kind != "signup" {
+		return "", nil
+	}
+	return c.Value, cer
+}
+
+func (s *Server) renderSignup(w http.ResponseWriter, r *http.Request, status int, cer *ceremony, username, email string, errs map[string]string) {
+	in := cer.ident
+	d := views.OAuthSignupData{
+		Provider: cer.provider, Login: in.Login, Username: username, Next: cer.next, Errors: errs,
+	}
+	if in.EmailOK {
+		d.Email = in.Email
+	} else {
+		d.NeedEmail, d.EmailValue = true, email
+	}
+	s.render(w, r, status, views.OAuthSignupPage(s.page(r, i18n.T(r.Context(), "oauth.signup_heading")), d))
+}
+
+// oauthSignupForm 是 GET /oauth/signup：第三方账号还没注册，填个用户名（对方没给验证过的邮箱时还要填邮箱）。
+func (s *Server) oauthSignupForm(w http.ResponseWriter, r *http.Request) {
+	noTrace(w)
+	if currentUser(r.Context()) != nil {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	_, cer := s.signupCeremony(r)
+	if cer == nil {
+		oauthBack(w, r, false, "/", "expired")
+		return
+	}
+	s.renderSignup(w, r, http.StatusOK, cer, cer.name, cer.ident.Email, nil)
+}
+
+// oauthSignup 是 POST /oauth/signup：建账号、绑定、登录。
+func (s *Server) oauthSignup(w http.ResponseWriter, r *http.Request) {
+	noTrace(w)
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	if currentUser(ctx) != nil {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	key, cer := s.signupCeremony(r)
+	if cer == nil {
+		oauthBack(w, r, false, "/", "expired")
+		return
+	}
+	username, email := r.PostFormValue("username"), r.PostFormValue("email")
+	if !s.allow(s.authLimit, r) {
+		s.renderSignup(w, r, http.StatusTooManyRequests, cer, username, email, map[string]string{"form": "err.rate_limited"})
+		return
+	}
+	u, err := s.svc.RegisterIdentity(ctx, *cer.ident, username, email)
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		s.renderSignup(w, r, http.StatusUnprocessableEntity, cer, username, email, fe)
+		return
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.cer.take(key)
+	s.setOAuthCookie(w, r, "", 0)
+	s.log.Info("用第三方账号注册", "user", u.Username, "provider", cer.provider)
+	if err := s.startSession(w, r, u); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if err := s.sendVerifyMail(r, u); err != nil {
+		s.log.Error("生成验证邮件失败", "user", u.Username, "err", err)
+	}
+	http.Redirect(w, r, cer.next, http.StatusSeeOther)
+}
+
+// ---- 账号设置：解绑、密码 ----
+
+// oauthUnlink 是 POST /settings/oauth/{provider}/unlink。
+func (s *Server) oauthUnlink(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	provider := r.PathValue("provider")
+	err := s.svc.UnlinkIdentity(ctx, currentUser(ctx), provider)
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		s.renderSettings(w, r, http.StatusUnprocessableEntity, views.SettingsData{At: "oauth", Errors: fe})
+		return
+	}
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/settings?unlinked="+url.QueryEscape(provider)+"#oauth", http.StatusSeeOther)
+}
+
+// setPassword 是 POST /settings/password：改密码，没有密码的人设一个。改完以后别的设备都退出，这里重新登录。
+func (s *Server) setPassword(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	u := currentUser(ctx)
+	if !s.allow(s.authLimit, r) {
+		s.renderSettings(w, r, http.StatusTooManyRequests, views.SettingsData{At: "password", Errors: map[string]string{"form": "err.rate_limited"}})
+		return
+	}
+	had := u.PasswordHash != ""
+	nu, err := s.svc.SetPassword(ctx, u, r.PostFormValue("password"), r.PostFormValue("new_password"))
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		s.renderSettings(w, r, http.StatusUnprocessableEntity, views.SettingsData{At: "password", Errors: fe})
+		return
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.log.Info("在账号设置里改了密码", "user", u.Username, "ip", client(ctx).ip)
+	if s.mailer != nil && had {
+		if m, err := s.passwordChangedMail(ctx, nu.Username, nu.Email, client(ctx).ip, s.svc.Now()); err == nil {
+			s.sendMail("password_changed", nu.Username, m)
+		} else {
+			s.log.Error("生成密码已修改的提醒邮件失败", "err", err)
+		}
+	}
+	if err := s.startSession(w, r, nu); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	done := "set"
+	if had {
+		done = "1"
+	}
+	http.Redirect(w, r, "/settings?password="+done+"#password", http.StatusSeeOther)
+}

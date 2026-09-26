@@ -753,18 +753,87 @@ type AuthData struct {
 	Errors    map[string]string
 	Banned    *forum.BannedError // 登录的账号被封禁了
 	Passkey   bool               // 这个地址上能用 Passkey 登录（HTTPS 加域名，或者 localhost）
+	OAuth     []OAuthButton      // 配好了的第三方登录
+}
+
+// OAuthButton 是登录页、注册页上的一个第三方登录按钮。
+type OAuthButton struct {
+	Provider string // github、google、discord
+	URL      string
+}
+
+// OAuthRow 是账号设置里的一个第三方网站。
+type OAuthRow struct {
+	Provider string
+	Enabled  bool          // 站点配着这个网站的登录（没配了只能解绑）
+	Linked   *ent.Identity // 绑定的账号，没绑时为 nil
+}
+
+// OAuthSignupData 是用第三方账号注册的页面。
+type OAuthSignupData struct {
+	Provider   string
+	Login      string // 对方网站上的名字
+	Username   string
+	Email      string // 对方确认过的邮箱，直接用
+	NeedEmail  bool   // 对方没给确认过的邮箱，要自己填
+	EmailValue string
+	Next       string
+	Errors     map[string]string
+}
+
+// ProviderLabel 是第三方网站的名字（品牌名，不翻译）。
+func ProviderLabel(p string) string {
+	switch p {
+	case forum.GitHub:
+		return "GitHub"
+	case forum.Google:
+		return "Google"
+	case forum.Discord:
+		return "Discord"
+	}
+	return p
 }
 
 // SettingsData 是账号设置页。
 type SettingsData struct {
 	Passkeys    []*ent.Passkey
 	PasskeyOK   bool // 这个地址上能用 Passkey
-	HasPassword bool // 添加 Passkey 前要再输一次密码
+	HasPassword bool // 有密码：改密码、添加 Passkey 前要输当前密码
 	MaxPasskeys int
-	Added       bool   // 刚添加了一个
-	Removed     bool   // 刚删掉了一个
-	Name        string // 没开 JS 提交时保留填的名字
-	Errors      map[string]string
+	OAuth       []OAuthRow
+	Name        string // 没开 JS 提交时保留填的 Passkey 名字
+
+	At        string // Notice 和 Errors 属于哪一节：password、passkeys、oauth
+	Notice    string // 刚做完的事（i18n 键）
+	NoticeArg string
+	Errors    map[string]string
+}
+
+// secErr 是 sec 这一节里某个字段的错误。
+func (d SettingsData) secErr(ctx context.Context, sec, field string) string {
+	if d.At != sec {
+		return ""
+	}
+	return errText(ctx, d.Errors, field)
+}
+
+// notice 是 sec 这一节刚做完的事。
+func (d SettingsData) notice(ctx context.Context, sec string) string {
+	if d.At != sec || d.Notice == "" {
+		return ""
+	}
+	if d.NoticeArg != "" {
+		return i18n.T(ctx, d.Notice, d.NoticeArg)
+	}
+	return i18n.T(ctx, d.Notice)
+}
+
+// identityUsed 是第三方账号的"上次使用"。
+func identityUsed(ctx context.Context, id *ent.Identity) string {
+	if id.LastUsedAt == nil {
+		return i18n.T(ctx, "passkey.never")
+	}
+	return i18n.T(ctx, "passkey.used_at", i18n.RelTime(ctx, *id.LastUsedAt))
 }
 
 // BannedText 是封禁的说明（到什么时候、原因），给网页层的 JSON 接口用。
@@ -792,6 +861,7 @@ type VerifyData struct {
 	Sent     bool   // 刚重发过
 	Change   bool   // 提交过改邮箱的表单：展开它
 	NewEmail string
+	NoPass   bool              // 用第三方账号注册、没设密码：改邮箱不用输密码
 	Errors   map[string]string // form 是重发的错误，change、email、password 是改邮箱的错误
 }
 
@@ -817,6 +887,13 @@ type MailData struct {
 	From   string // 发件人
 	To     string // 测试邮件发到哪（管理员自己的邮箱）
 	Verify bool   // 新注册的人要验证邮箱
+}
+
+// OAuthStatus 是管理页"第三方登录"区块里的一个网站。
+type OAuthStatus struct {
+	Provider string
+	On       bool
+	Callback string // 在对方网站上建应用时要填的回调地址；没设置对外地址时为空
 }
 
 // SetupData 是安装向导。
@@ -905,6 +982,7 @@ type AdminData struct {
 	Update  UpdateData
 	Backup  BackupData
 	Mail    MailData
+	OAuth   []OAuthStatus
 
 	Hero HeroForm
 

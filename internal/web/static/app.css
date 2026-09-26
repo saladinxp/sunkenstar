@@ -1022,6 +1022,10 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .mail-dot { flex: none; width: 8px; height: 8px; margin-top: calc(.8em - 4px); border-radius: 50%; background: var(--p-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--p-green) 18%, transparent); }
 .mail-off .mail-dot { background: var(--ink-3); box-shadow: none; }
 .mail-card .hint { margin: 0; line-height: 1.7; }
+.oauth-admin { display: grid; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; }
+.oauth-admin .mail-status b { margin-right: 6px; font-weight: 600; }
+.oauth-cb { padding-left: 17px; overflow-wrap: anywhere; }
+.oauth-cb code { font-family: var(--mono); font-size: 11.5px; }
 #mail-result:empty { display: none; }
 .mail-res { margin: 4px 0 0; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--p-green) 35%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--p-green) 8%, transparent); font-size: 13.5px; overflow-wrap: anywhere; }
 .mail-res.mail-err { border-color: color-mix(in srgb, var(--p-red) 35%, transparent); background: color-mix(in srgb, var(--p-red) 7%, transparent); }
@@ -1347,6 +1351,24 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .pk-btn { align-items: center; justify-content: center; gap: 8px; }
 .pk-login .pk-status { margin: 10px 0 0; text-align: center; }
+.alt-login { margin-top: 18px; }
+.alt-login .pk-login { margin-top: 10px; }
+.oauth-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.oauth-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.oauth-icon { flex: none; }
+.oauth-who { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; color: var(--ink-2); font-size: 14px; line-height: 1.7; }
+.oauth-badge { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); }
+.field-static { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); overflow-wrap: anywhere; }
+.field-static .hint { margin: 0; }
+.oauth-alt { margin: 8px 0 0; line-height: 1.7; text-align: center; }
+.settings-sec + .settings-sec { margin-top: 18px; }
+.oauth-list { margin-bottom: 0; }
+.pk-meta > * { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  /* 窄屏上一项一行，免得换行以后行首是个点 */
+  .pk-meta .sep { display: none; }
+  .pk-meta > * { display: block; }
+}
 
 /* 实时推送：别人回帖时浮在页面底部的"有 N 条新回复"，点一下就地加载 */
 .live-pill { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 14; display: inline-flex; align-items: center; gap: 9px; max-width: calc(100vw - 150px); padding: 9px 16px 9px 13px; border: 1px solid var(--accent-line); border-radius: min(calc(var(--r) * 2.6), 20px); background: var(--card); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.3; box-shadow: 0 12px 30px -12px color-mix(in srgb, #000 40%, transparent), 0 2px 6px color-mix(in srgb, var(--ink) 10%, transparent); cursor: pointer; transform: translateX(-50%); animation: pill-in .24s ease; }

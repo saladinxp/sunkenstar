@@ -105,16 +105,24 @@ func (s *Service) AddPasskey(ctx context.Context, u *ent.User, credID, name stri
 	return pk, err
 }
 
-// DeletePasskey 删掉自己的一个 Passkey。
+// DeletePasskey 删掉自己的一个 Passkey。这是最后一种登录方式时（没有密码、没绑第三方账号）返回 form=err.passkey_last。
 func (s *Service) DeletePasskey(ctx context.Context, u *ent.User, id int) error {
-	n, err := s.db.Passkey.Delete().Where(passkey.ID(id), passkey.UserID(u.ID)).Exec(ctx)
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockUser(ctx, tx, u.ID); err != nil {
+			return err
+		}
+		if ok, err := tx.Passkey.Query().Where(passkey.ID(id), passkey.UserID(u.ID)).Exist(ctx); err != nil {
+			return err
+		} else if !ok {
+			return ErrNotFound
+		}
+		if n, err := loginMethods(ctx, tx, u.ID); err != nil {
+			return err
+		} else if n <= 1 {
+			return FormError{"form": "err.passkey_last"}
+		}
+		return tx.Passkey.DeleteOneID(id).Exec(ctx)
+	})
 }
 
 // PasskeyLogin 找到用 Passkey 登录的人：凭据要登记过，浏览器发回的用户句柄要和凭据的主人对得上。

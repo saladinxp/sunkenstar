@@ -379,3 +379,60 @@ func TestTimezone(t *testing.T) {
 		}
 	}
 }
+
+func TestOAuth(t *testing.T) {
+	c, err := load(t, nil)
+	if err != nil || len(c.OAuthApps()) != 0 {
+		t.Fatalf("默认不开第三方登录：%v %v", c.OAuthApps(), err)
+	}
+	t.Run("配好", func(t *testing.T) {
+		c, err := load(t, map[string]string{
+			"SUNKENSTAR_BASE_URL":             "https://forum.example.com/",
+			"SUNKENSTAR_OAUTH_DISCORD_ID":     " 123 ",
+			"SUNKENSTAR_OAUTH_DISCORD_SECRET": "d-secret",
+			"SUNKENSTAR_OAUTH_GITHUB_ID":      "gh-id",
+			"SUNKENSTAR_OAUTH_GITHUB_SECRET":  "gh-secret",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		apps := c.OAuthApps()
+		if len(apps) != 2 || apps[0] != (OAuthApp{"github", "gh-id", "gh-secret"}) || apps[1] != (OAuthApp{"discord", "123", "d-secret"}) {
+			t.Fatalf("按 GitHub、Google、Discord 的顺序：%+v", apps)
+		}
+		if got := c.OAuthCallback("github"); got != "https://forum.example.com/oauth/github/callback" {
+			t.Errorf("回调地址 %q", got)
+		}
+	})
+	t.Run("密钥只能用环境变量或配置文件", func(t *testing.T) {
+		if _, err := load(t, nil, "--oauth-github-secret", "x"); err == nil {
+			t.Error("命令行里不能写密钥")
+		}
+	})
+	t.Run("ID 和密钥要成对", func(t *testing.T) {
+		_, err := load(t, map[string]string{"SUNKENSTAR_BASE_URL": "https://forum.example.com", "SUNKENSTAR_OAUTH_GOOGLE_ID": "g"})
+		if err == nil || !strings.Contains(err.Error(), "SUNKENSTAR_OAUTH_GOOGLE_SECRET") {
+			t.Errorf("缺密钥：%v", err)
+		}
+	})
+	t.Run("要有对外地址", func(t *testing.T) {
+		_, err := load(t, map[string]string{"SUNKENSTAR_OAUTH_GITHUB_ID": "a", "SUNKENSTAR_OAUTH_GITHUB_SECRET": "b"})
+		if err == nil || !strings.Contains(err.Error(), "SUNKENSTAR_BASE_URL") {
+			t.Errorf("缺对外地址：%v", err)
+		}
+	})
+	t.Run("配置文件", func(t *testing.T) {
+		dir := t.TempDir()
+		body := "SUNKENSTAR_BASE_URL=https://forum.example.com\nSUNKENSTAR_OAUTH_GOOGLE_ID=g-id\nSUNKENSTAR_OAUTH_GOOGLE_SECRET=g-secret\n"
+		if err := os.WriteFile(filepath.Join(dir, FileName), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := Load([]string{"--data-dir", dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if apps := c.OAuthApps(); len(apps) != 1 || apps[0].Secret != "g-secret" || c.Source("SUNKENSTAR_OAUTH_GOOGLE_SECRET") != FromFile {
+			t.Errorf("从配置文件读：%+v", apps)
+		}
+	})
+}

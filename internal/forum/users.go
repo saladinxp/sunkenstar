@@ -38,7 +38,6 @@ var dummyHash = sync.OnceValue(func() string {
 func (s *Service) Register(ctx context.Context, username, email, password string) (*ent.User, error) {
 	username = strings.TrimSpace(username)
 	email = strings.ToLower(strings.TrimSpace(email))
-	key := strings.ToLower(username)
 	if fe := ValidateRegister(username, email, password); fe != nil {
 		return nil, fe
 	}
@@ -49,39 +48,51 @@ func (s *Service) Register(ctx context.Context, username, email, password string
 	}
 	var u *ent.User
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		if taken, err := tx.User.Query().Where(user.UsernameKey(key)).Exist(ctx); err != nil {
-			return err
-		} else if taken {
-			return FormError{"username": "err.username_taken"}
-		}
-		if taken, err := tx.User.Query().Where(user.Email(email)).Exist(ctx); err != nil {
-			return err
-		} else if taken {
-			return FormError{"email": "err.email_taken"}
-		}
-		n, err := tx.User.Query().Count(ctx)
-		if err != nil {
-			return err
-		}
-		role := user.RoleMember
-		if n == 0 {
-			role = user.RoleAdmin
-		}
-		now := s.Now()
-		c := tx.User.Create().
-			SetUsername(username).SetUsernameKey(key).SetEmail(email).
-			SetPasswordHash(hash).SetRole(role).
-			SetCreatedAt(now).SetUpdatedAt(now)
-		if n > 0 && s.VerifyEmail {
-			c.SetEmailVerified(false)
-		}
-		u, err = c.Save(ctx)
-		if ent.IsConstraintError(err) {
-			// 两个人同时注册同一个名字时，唯一索引兜底。
-			return FormError{"username": "err.username_taken"}
-		}
+		u, err = s.newUser(ctx, tx, username, email, hash, false)
 		return err
 	})
+	return u, err
+}
+
+// newUser 在事务里建用户，username 和 email 要先检查过格式。第一个用户是管理员。
+// hash 为空表示没有密码（用第三方账号注册）。emailOK 表示邮箱已经确认过（第三方网站验证过的邮箱）；
+// 否则要求验证邮箱时（见 Service.VerifyEmail），除了第一个用户，新账号要先验证邮箱才能发帖。
+func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash string, emailOK bool) (*ent.User, error) {
+	key := strings.ToLower(username)
+	if taken, err := tx.User.Query().Where(user.UsernameKey(key)).Exist(ctx); err != nil {
+		return nil, err
+	} else if taken {
+		return nil, FormError{"username": "err.username_taken"}
+	}
+	if taken, err := tx.User.Query().Where(user.Email(email)).Exist(ctx); err != nil {
+		return nil, err
+	} else if taken {
+		return nil, FormError{"email": "err.email_taken"}
+	}
+	n, err := tx.User.Query().Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	role := user.RoleMember
+	if n == 0 {
+		role = user.RoleAdmin
+	}
+	now := s.Now()
+	c := tx.User.Create().
+		SetUsername(username).SetUsernameKey(key).SetEmail(email).
+		SetPasswordHash(hash).SetRole(role).
+		SetCreatedAt(now).SetUpdatedAt(now)
+	switch {
+	case emailOK:
+		c.SetEmailVerified(true)
+	case n > 0 && s.VerifyEmail:
+		c.SetEmailVerified(false)
+	}
+	u, err := c.Save(ctx)
+	if ent.IsConstraintError(err) {
+		// 两个人同时注册同一个名字时，唯一索引兜底。
+		return nil, FormError{"username": "err.username_taken"}
+	}
 	return u, err
 }
 
@@ -135,6 +146,11 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*en
 	}
 	if err != nil {
 		return nil, err
+	}
+	if u.PasswordHash == "" {
+		// 用第三方账号注册、还没设密码的人：照样跑一次哈希，耗时和密码错误一样。
+		_, _ = auth.VerifyPassword(password, dummyHash())
+		return nil, FormError{"login": "err.login_failed"}
 	}
 	ok, err := auth.VerifyPassword(password, u.PasswordHash)
 	if err != nil {

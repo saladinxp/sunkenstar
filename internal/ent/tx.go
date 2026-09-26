@@ -24,6 +24,8 @@ type Tx struct {
 	Comment *CommentClient
 	// ExpLog is the client for interacting with the ExpLog builders.
 	ExpLog *ExpLogClient
+	// Identity is the client for interacting with the Identity builders.
+	Identity *IdentityClient
 	// ModLog is the client for interacting with the ModLog builders.
 	ModLog *ModLogClient
 	// Notification is the client for interacting with the Notification builders.
@@ -184,6 +186,7 @@ func (tx *Tx) init() {
 	tx.Checkin = NewCheckinClient(tx.config)
 	tx.Comment = NewCommentClient(tx.config)
 	tx.ExpLog = NewExpLogClient(tx.config)
+	tx.Identity = NewIdentityClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)
 	tx.Passkey = NewPasskeyClient(tx.config)

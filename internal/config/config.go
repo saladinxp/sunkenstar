@@ -75,6 +75,14 @@ type Config struct {
 	MailFrom     string // 发件人，比如 noreply@example.com 或 "沉星 <noreply@example.com>"
 	VerifyEmail  bool   // 配好了邮件时，新注册的人要先验证邮箱才能发帖（默认 true）；没配邮件时不起作用
 
+	// 第三方账号登录（OAuth）：在对方网站上建一个 OAuth 应用，填上 ID 和密钥就打开了。密钥只从环境变量或配置文件读。
+	OAuthGitHubID      string
+	OAuthGitHubSecret  string
+	OAuthGoogleID      string
+	OAuthGoogleSecret  string
+	OAuthDiscordID     string
+	OAuthDiscordSecret string
+
 	Args []string // 参数后面剩下的位置参数（比如 restore 后面的备份文件）
 
 	File string            // 配置文件的路径：数据目录里的 config.env，或者 SUNKENSTAR_CONFIG 指定的文件（不一定存在）
@@ -202,6 +210,51 @@ func (c *Config) Mailer() (*mail.SMTP, error) {
 	}, nil
 }
 
+// OAuthApp 是在第三方网站上建的一个 OAuth 应用。
+type OAuthApp struct {
+	Provider string // github、google、discord
+	ID       string
+	Secret   string
+}
+
+// OAuthApps 是配好了的第三方登录，按 GitHub、Google、Discord 的顺序。
+func (c *Config) OAuthApps() []OAuthApp {
+	var out []OAuthApp
+	for _, a := range c.oauthAll() {
+		if a.ID != "" && a.Secret != "" {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func (c *Config) oauthAll() []OAuthApp {
+	return []OAuthApp{
+		{"github", c.OAuthGitHubID, c.OAuthGitHubSecret},
+		{"google", c.OAuthGoogleID, c.OAuthGoogleSecret},
+		{"discord", c.OAuthDiscordID, c.OAuthDiscordSecret},
+	}
+}
+
+// OAuthCallback 是第三方网站登录完跳回来的地址，在对方网站上建应用时要填它。
+func (c *Config) OAuthCallback(provider string) string {
+	return c.BaseURL + "/oauth/" + provider + "/callback"
+}
+
+// checkOAuth 检查第三方登录的配置：ID 和密钥要成对，还要有对外地址（回调地址按它生成）。
+func (c *Config) checkOAuth() error {
+	for _, a := range c.oauthAll() {
+		key := "SUNKENSTAR_OAUTH_" + strings.ToUpper(a.Provider)
+		if (a.ID == "") != (a.Secret == "") {
+			return fmt.Errorf("%s_ID 和 %s_SECRET 要一起设置", key, key)
+		}
+		if a.ID != "" && c.BaseURL == "" {
+			return fmt.Errorf("用第三方账号登录还要设置 SUNKENSTAR_BASE_URL：对方网站登录完跳回来的地址（比如 https://forum.example.com/oauth/%s/callback）按它生成", a.Provider)
+		}
+	}
+	return nil
+}
+
 // Load 解析参数和环境变量。args 不含程序名。
 // extra 用来给子命令加自己的参数（比如 upgrade --check）。
 func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
@@ -243,6 +296,12 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs.StringVar(&c.SMTPUser, "smtp-user", env("SUNKENSTAR_SMTP_USER", ""), "SMTP 用户名 (SUNKENSTAR_SMTP_USER)")
 	fs.StringVar(&c.MailFrom, "mail-from", env("SUNKENSTAR_MAIL_FROM", ""), "发件人 (SUNKENSTAR_MAIL_FROM)")
 	c.SMTPPassword = os.Getenv("SUNKENSTAR_SMTP_PASSWORD")
+	fs.StringVar(&c.OAuthGitHubID, "oauth-github-id", env("SUNKENSTAR_OAUTH_GITHUB_ID", ""), "GitHub OAuth 应用的 Client ID，和密钥一起设置就能用 GitHub 账号登录 (SUNKENSTAR_OAUTH_GITHUB_ID)")
+	fs.StringVar(&c.OAuthGoogleID, "oauth-google-id", env("SUNKENSTAR_OAUTH_GOOGLE_ID", ""), "Google OAuth 客户端 ID (SUNKENSTAR_OAUTH_GOOGLE_ID)")
+	fs.StringVar(&c.OAuthDiscordID, "oauth-discord-id", env("SUNKENSTAR_OAUTH_DISCORD_ID", ""), "Discord 应用的 Client ID (SUNKENSTAR_OAUTH_DISCORD_ID)")
+	c.OAuthGitHubSecret = os.Getenv("SUNKENSTAR_OAUTH_GITHUB_SECRET")
+	c.OAuthGoogleSecret = os.Getenv("SUNKENSTAR_OAUTH_GOOGLE_SECRET")
+	c.OAuthDiscordSecret = os.Getenv("SUNKENSTAR_OAUTH_DISCORD_SECRET")
 	verify := fs.String("verify-email", env("SUNKENSTAR_VERIFY_EMAIL", "true"), "配好邮件时，新注册的人要先验证邮箱才能发帖 (SUNKENSTAR_VERIFY_EMAIL)")
 	file := fs.String("config", env("SUNKENSTAR_CONFIG", ""), "配置文件，留空是数据目录里的 "+FileName+" (SUNKENSTAR_CONFIG)")
 	// 上面这些是配置项；extra 加的是子命令自己的参数（比如 upgrade --check），配置文件里不能写。
@@ -341,6 +400,12 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	if _, err := c.Mailer(); err != nil {
 		return nil, err
 	}
+	for _, p := range []*string{&c.OAuthGitHubID, &c.OAuthGoogleID, &c.OAuthDiscordID} {
+		*p = strings.TrimSpace(*p)
+	}
+	if err := c.checkOAuth(); err != nil {
+		return nil, err
+	}
 	return c, nil
 }
 
@@ -372,6 +437,9 @@ func (c *Config) applyFile(fs *flag.FlagSet, known map[string]bool, path string)
 		"SUNKENSTAR_S3_SECRET_ACCESS_KEY": &c.S3SecretKey,
 		"SUNKENSTAR_IMGHOST_HEADER":       &c.ImgHostHeader,
 		"SUNKENSTAR_SMTP_PASSWORD":        &c.SMTPPassword,
+		"SUNKENSTAR_OAUTH_GITHUB_SECRET":  &c.OAuthGitHubSecret,
+		"SUNKENSTAR_OAUTH_GOOGLE_SECRET":  &c.OAuthGoogleSecret,
+		"SUNKENSTAR_OAUTH_DISCORD_SECRET": &c.OAuthDiscordSecret,
 	}
 	for _, key := range secretKeys {
 		if *secrets[key] != "" {

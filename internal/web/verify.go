@@ -36,7 +36,7 @@ func (s *Server) verifyPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	s.renderVerify(w, r, views.VerifyData{Email: u.Email, Sent: r.URL.Query().Get("sent") == "1"}, http.StatusOK)
+	s.renderVerify(w, r, views.VerifyData{Email: u.Email, NoPass: u.PasswordHash == "", Sent: r.URL.Query().Get("sent") == "1"}, http.StatusOK)
 }
 
 func (s *Server) renderVerify(w http.ResponseWriter, r *http.Request, d views.VerifyData, status int) {
@@ -53,7 +53,7 @@ func (s *Server) verifyResend(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	d := views.VerifyData{Email: u.Email}
+	d := views.VerifyData{Email: u.Email, NoPass: u.PasswordHash == ""}
 	if !s.allow(s.authLimit, r) {
 		d.Errors = map[string]string{"form": "err.rate_limited"}
 		s.renderVerify(w, r, d, http.StatusTooManyRequests)
@@ -83,7 +83,7 @@ func (s *Server) verifyChangeEmail(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	d := views.VerifyData{Email: u.Email, NewEmail: r.PostFormValue("email"), Change: true}
+	d := views.VerifyData{Email: u.Email, NoPass: u.PasswordHash == "", NewEmail: r.PostFormValue("email"), Change: true}
 	// 要输入密码，和登录一样限流，免得被人拿来试密码。
 	if !s.allow(s.authLimit, r) {
 		d.Errors = map[string]string{"change": "err.rate_limited"}

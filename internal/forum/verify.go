@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"sunkenstar/internal/auth"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/user"
@@ -79,7 +78,8 @@ func (s *Service) ConfirmEmail(ctx context.Context, token string) (*ent.User, er
 	return u, err
 }
 
-// ChangeEmail 让还没验证邮箱的人改邮箱（注册时填错了，验证邮件收不到）。要输入密码。
+// ChangeEmail 让还没验证邮箱的人改邮箱（注册时填错了，验证邮件收不到）。要输入密码
+// （用第三方账号注册、没设密码的人不用）。
 // 改好以后发到旧邮箱的验证链接自动作废（令牌里记着发给谁），调用方再给新邮箱发一封。
 // 已经验证过的人不能在这里改。
 func (s *Service) ChangeEmail(ctx context.Context, u *ent.User, email, password string) (*ent.User, error) {
@@ -96,10 +96,8 @@ func (s *Service) ChangeEmail(ctx context.Context, u *ent.User, email, password 
 	if len(fe) > 0 {
 		return nil, fe
 	}
-	if ok, err := auth.VerifyPassword(password, u.PasswordHash); err != nil {
+	if err := s.CheckPassword(u, password); err != nil {
 		return nil, err
-	} else if !ok {
-		return nil, FormError{"password": "err.password_wrong"}
 	}
 	var out *ent.User
 	err := s.tx(ctx, func(tx *ent.Tx) error {

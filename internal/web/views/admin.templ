@@ -47,6 +47,7 @@ templ AdminPage(p Page, d AdminData) {
 			</div>
 			@UpdatePanel(d.Update)
 			@mailPanel(d.Mail)
+			@oauthPanel(d.OAuth)
 			@BackupPanel(d.Backup)
 			<div class="section-title">
 				@label("admin.modlog", "MOD LOG")
@@ -213,6 +214,41 @@ templ mailPanel(d MailData) {
 				<p class="mail-status mail-off"><span class="mail-dot" aria-hidden="true"></span>{ i18n.T(ctx, "admin.mail_off") }</p>
 				<p class="hint">{ i18n.T(ctx, "mail.off_hint") }</p>
 			}
+		</div>
+	</section>
+}
+
+// oauthPanel 是"第三方登录"区块：哪些网站配好了，在对方网站上建应用时回调地址填什么。
+templ oauthPanel(list []OAuthStatus) {
+	<section id="oauth">
+		<div class="section-title">
+			@label("admin.oauth", "OAUTH")
+		</div>
+		<div class="card mail-card">
+			<ul class="oauth-admin">
+				for _, o := range list {
+					<li>
+						<p class={ "mail-status", templ.KV("mail-off", !o.On) }>
+							<span class="mail-dot" aria-hidden="true"></span>
+							<span>
+								<b>{ ProviderLabel(o.Provider) }</b>
+								if o.On {
+									{ i18n.T(ctx, "admin.oauth_on") }
+								} else {
+									{ i18n.T(ctx, "admin.mail_off") }
+								}
+							</span>
+						</p>
+						if o.Callback != "" {
+							<p class="hint oauth-cb">{ i18n.T(ctx, "admin.oauth_callback") } <code>{ o.Callback }</code></p>
+						}
+					</li>
+				}
+			</ul>
+			if len(list) > 0 && list[0].Callback == "" {
+				<p class="hint">{ i18n.T(ctx, "admin.oauth_need_base") }</p>
+			}
+			<p class="hint">{ i18n.T(ctx, "admin.oauth_hint") }</p>
 		</div>
 	</section>
 }

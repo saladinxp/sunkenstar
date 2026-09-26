@@ -99,9 +99,11 @@ type UserEdges struct {
 	ExpLogs []*ExpLog `json:"exp_logs,omitempty"`
 	// Passkeys holds the value of the passkeys edge.
 	Passkeys []*Passkey `json:"passkeys,omitempty"`
+	// Identities holds the value of the identities edge.
+	Identities []*Identity `json:"identities,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [16]bool
+	loadedTypes [17]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -246,6 +248,15 @@ func (e UserEdges) PasskeysOrErr() ([]*Passkey, error) {
 		return e.Passkeys, nil
 	}
 	return nil, &NotLoadedError{edge: "passkeys"}
+}
+
+// IdentitiesOrErr returns the Identities value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) IdentitiesOrErr() ([]*Identity, error) {
+	if e.loadedTypes[16] {
+		return e.Identities, nil
+	}
+	return nil, &NotLoadedError{edge: "identities"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -505,6 +516,11 @@ func (_m *User) QueryExpLogs() *ExpLogQuery {
 // QueryPasskeys queries the "passkeys" edge of the User entity.
 func (_m *User) QueryPasskeys() *PasskeyQuery {
 	return NewUserClient(_m.config).QueryPasskeys(_m)
+}
+
+// QueryIdentities queries the "identities" edge of the User entity.
+func (_m *User) QueryIdentities() *IdentityQuery {
+	return NewUserClient(_m.config).QueryIdentities(_m)
 }
 
 // Update returns a builder for updating this User.

@@ -19,6 +19,7 @@ func (User) Fields() []ent.Field {
 		field.String("username").MaxLen(80).NotEmpty(),
 		field.String("username_key").MaxLen(80).NotEmpty().Unique(),
 		field.String("email").MaxLen(254).NotEmpty().Unique(),
+		// 空的表示没设密码：用第三方账号注册的人，只能用第三方账号或 Passkey 登录，可以在账号设置里设一个。
 		field.String("password_hash").Sensitive(),
 		field.Enum("role").Values("member", "moderator", "admin").Default("member"),
 		field.String("bio").MaxLen(1200).Default(""),
@@ -69,5 +70,6 @@ func (User) Edges() []ent.Edge {
 		edge.To("checkins", Checkin.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("exp_logs", ExpLog.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("passkeys", Passkey.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("identities", Identity.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
