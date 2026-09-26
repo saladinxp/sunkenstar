@@ -42,13 +42,7 @@ templ museList(p Page, d ListData) {
 			<header class="sec-head">
 				<div class="sec-row">
 					<span class="sec-bar" aria-hidden="true"></span>
-					<h2>
-						if d.Board != nil {
-							{ d.Board.Name }
-						} else {
-							{ i18n.T(ctx, "sec.threads") }
-						}
-					</h2>
+					<h2>{ i18n.T(ctx, "sec.threads") }</h2>
 					<span class="sec-line" aria-hidden="true"></span>
 					<span class="sec-tag" aria-hidden="true">SEC.{ secNum(1) }</span>
 				</div>
@@ -325,11 +319,7 @@ templ nanoList(p Page, d ListData) {
 	}
 	<div class="n-dir">
 		<h2 class="n-dir-title">
-			if d.Board != nil {
-				{ d.Board.Name }
-			} else {
-				{ i18n.T(ctx, "dir.title") }
-			}
+			{ i18n.T(ctx, "dir.title") }
 			if !isEN(ctx) {
 				<span class="en">Thread directory</span>
 			}

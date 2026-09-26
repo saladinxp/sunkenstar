@@ -12,105 +12,130 @@ import (
 // AdminPage 是管理页：概况、系统与升级、备份、版块管理。
 templ AdminPage(p Page, d AdminData) {
 	@Layout(p) {
-		<div class="narrow">
-			<p class="chip-mono">CONSOLE</p>
-			<h1 class="form-title">{ i18n.T(ctx, "admin.heading") }</h1>
-			if d.Welcome {
-				<div class="callout welcome">
-					<p><b>{ i18n.T(ctx, "admin.welcome") }</b></p>
-					<ul>
-						<li><a href="#boards">{ i18n.T(ctx, "admin.welcome_board") }</a></li>
-						<li><a href="#mail">{ i18n.T(ctx, "admin.welcome_mail") }</a></li>
-						<li>{ i18n.T(ctx, "admin.welcome_more", d.ConfigFile) }</li>
-					</ul>
-				</div>
-			}
-			if p.OpenReports > 0 {
-				<div class="callout callout-row">
-					<p>{ i18n.T(ctx, "reports.pending", p.OpenReports) }</p>
-					<a class="btn btn-sm btn-primary" href="/admin/reports">{ i18n.T(ctx, "reports.go") } →</a>
-				</div>
-			}
-			<div class="stats">
-				<div class="stat card hud">
-					@label("admin.users", "USERS")
-					<b>{ fmtNum(ctx, d.Stats.Users) }</b>
-				</div>
-				<div class="stat card hud">
-					@label("admin.threads", "THREADS")
-					<b>{ fmtNum(ctx, d.Stats.Threads) }</b>
-				</div>
-				<div class="stat card hud">
-					@label("admin.posts", "POSTS")
-					<b>{ fmtNum(ctx, d.Stats.Posts) }</b>
-				</div>
-			</div>
-			@UpdatePanel(d.Update)
-			@mailPanel(d.Mail)
-			@oauthPanel(d.OAuth)
-			@BackupPanel(d.Backup)
-			<div class="section-title">
-				@label("admin.modlog", "MOD LOG")
-				if len(d.Logs) > 0 {
-					<a class="section-more" href="/admin/log">{ i18n.T(ctx, "admin.modlog_all") } →</a>
+		<div class="admin-wrap">
+			@adminNav(p)
+			<div class="admin-main">
+				<p class="chip-mono">CONSOLE</p>
+				<h1 class="form-title" id="overview">{ i18n.T(ctx, "admin.heading") }</h1>
+				if d.Welcome {
+					<div class="callout welcome">
+						<p><b>{ i18n.T(ctx, "admin.welcome") }</b></p>
+						<ul>
+							<li><a href="#boards">{ i18n.T(ctx, "admin.welcome_board") }</a></li>
+							<li><a href="#mail">{ i18n.T(ctx, "admin.welcome_mail") }</a></li>
+							<li>{ i18n.T(ctx, "admin.welcome_more", d.ConfigFile) }</li>
+						</ul>
+					</div>
 				}
-			</div>
-			@modLogTable(d.Logs)
-			@heroPanel(d.Hero)
-			<div class="section-title" id="boards">
-				@label("admin.boards", "BOARDS")
-			</div>
-			<div class="card table-wrap">
-				<table class="table">
-					<thead>
-						<tr>
-							<th>{ i18n.T(ctx, "admin.name") }</th>
-							<th>{ i18n.T(ctx, "admin.slug") }</th>
-							<th class="num">{ i18n.T(ctx, "admin.threads") }</th>
-							<th class="num">{ i18n.T(ctx, "admin.position") }</th>
-						</tr>
-					</thead>
-					<tbody>
-						for _, b := range d.Boards {
+				if p.OpenReports > 0 {
+					<div class="callout callout-row">
+						<p>{ i18n.T(ctx, "reports.pending", p.OpenReports) }</p>
+						<a class="btn btn-sm btn-primary" href="/admin/reports">{ i18n.T(ctx, "reports.go") } →</a>
+					</div>
+				}
+				<div class="stats">
+					<div class="stat card hud">
+						@label("admin.users", "USERS")
+						<b>{ fmtNum(ctx, d.Stats.Users) }</b>
+					</div>
+					<div class="stat card hud">
+						@label("admin.threads", "THREADS")
+						<b>{ fmtNum(ctx, d.Stats.Threads) }</b>
+					</div>
+					<div class="stat card hud">
+						@label("admin.posts", "POSTS")
+						<b>{ fmtNum(ctx, d.Stats.Posts) }</b>
+					</div>
+				</div>
+				@UpdatePanel(d.Update)
+				@mailPanel(d.Mail)
+				@oauthPanel(d.OAuth)
+				@BackupPanel(d.Backup)
+				<div class="section-title" id="modlog">
+					@label("admin.modlog", "MOD LOG")
+					if len(d.Logs) > 0 {
+						<a class="section-more" href="/admin/log">{ i18n.T(ctx, "admin.modlog_all") } →</a>
+					}
+				</div>
+				@modLogTable(d.Logs)
+				@heroPanel(d.Hero)
+				<div class="section-title" id="boards">
+					@label("admin.boards", "BOARDS")
+				</div>
+				<div class="card table-wrap">
+					<table class="table">
+						<thead>
 							<tr>
-								<td><a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a></td>
-								<td class="muted"><code>{ b.Slug }</code></td>
-								<td class="num">{ itoa(b.ThreadCount) }</td>
-								<td class="num muted">{ itoa(b.Position) }</td>
+								<th>{ i18n.T(ctx, "admin.name") }</th>
+								<th>{ i18n.T(ctx, "admin.slug") }</th>
+								<th class="num">{ i18n.T(ctx, "admin.threads") }</th>
+								<th class="num">{ i18n.T(ctx, "admin.position") }</th>
 							</tr>
-						}
-					</tbody>
-				</table>
-			</div>
-			<div class="section-title">
-				@label("admin.new_board", "NEW BOARD")
-			</div>
-			<form method="post" action="/admin/boards" class="form-grid card">
-				@field("slug", i18n.T(ctx, "admin.slug"), i18n.T(ctx, "admin.slug_hint"), errText(ctx, d.Errors, "slug")) {
-					<input id="slug" name="slug" type="text" value={ d.Form.Slug } required maxlength="40" pattern="[a-z0-9][a-z0-9\-]*" autocomplete="off"/>
-				}
-				@field("name", i18n.T(ctx, "admin.name"), "", errText(ctx, d.Errors, "name")) {
-					<input id="name" name="name" type="text" value={ d.Form.Name } required maxlength="30" autocomplete="off"/>
-				}
-				@field("description", i18n.T(ctx, "admin.desc"), "", "") {
-					<input id="description" name="description" type="text" value={ d.Form.Description } maxlength="200" autocomplete="off"/>
-				}
-				@field("color", i18n.T(ctx, "admin.color"), "", "") {
-					<select id="color" name="color">
-						for _, c := range d.Palette {
-							<option value={ c } selected?={ c == d.Form.Color }>{ c }</option>
-						}
-					</select>
-				}
-				@field("position", i18n.T(ctx, "admin.position"), "", "") {
-					<input id="position" name="position" type="number" value={ strconv.Itoa(d.Form.Position) }/>
-				}
-				<div class="form-actions span-2">
-					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.create") }</button>
+						</thead>
+						<tbody>
+							for _, b := range d.Boards {
+								<tr>
+									<td><a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a></td>
+									<td class="muted"><code>{ b.Slug }</code></td>
+									<td class="num">{ itoa(b.ThreadCount) }</td>
+									<td class="num muted">{ itoa(b.Position) }</td>
+								</tr>
+							}
+						</tbody>
+					</table>
 				</div>
-			</form>
+				<div class="section-title" id="new-board">
+					@label("admin.new_board", "NEW BOARD")
+				</div>
+				<form method="post" action="/admin/boards" class="form-grid card">
+					@field("slug", i18n.T(ctx, "admin.slug"), i18n.T(ctx, "admin.slug_hint"), errText(ctx, d.Errors, "slug")) {
+						<input id="slug" name="slug" type="text" value={ d.Form.Slug } required maxlength="40" pattern="[a-z0-9][a-z0-9\-]*" autocomplete="off"/>
+					}
+					@field("name", i18n.T(ctx, "admin.name"), "", errText(ctx, d.Errors, "name")) {
+						<input id="name" name="name" type="text" value={ d.Form.Name } required maxlength="30" autocomplete="off"/>
+					}
+					@field("description", i18n.T(ctx, "admin.desc"), "", "") {
+						<input id="description" name="description" type="text" value={ d.Form.Description } maxlength="200" autocomplete="off"/>
+					}
+					@field("color", i18n.T(ctx, "admin.color"), "", "") {
+						<select id="color" name="color">
+							for _, c := range d.Palette {
+								<option value={ c } selected?={ c == d.Form.Color }>{ c }</option>
+							}
+						</select>
+					}
+					@field("position", i18n.T(ctx, "admin.position"), "", "") {
+						<input id="position" name="position" type="number" value={ strconv.Itoa(d.Form.Position) }/>
+					}
+					<div class="form-actions span-2">
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.create") }</button>
+					</div>
+				</form>
+			</div>
 		</div>
 	}
+}
+
+// adminNav 是后台页的目录：宽屏上在左边，跟着页面滚动停在页头下面；窄屏上是页面顶上一排可以横着滑的标签。
+// 下面三个是版务的几个页面。滚到哪一节，app.js 就把哪一项标成当前。
+templ adminNav(p Page) {
+	<nav class="admin-nav" aria-label={ i18n.T(ctx, "admin.toc") }>
+		<a href="#overview">{ i18n.T(ctx, "admin.overview") }</a>
+		<a href="#update">{ i18n.T(ctx, "admin.system") }</a>
+		<a href="#mail">{ i18n.T(ctx, "admin.mail") }</a>
+		<a href="#oauth">{ i18n.T(ctx, "admin.oauth") }</a>
+		<a href="#backup">{ i18n.T(ctx, "admin.backup") }</a>
+		<a href="#modlog">{ i18n.T(ctx, "admin.modlog") }</a>
+		<a href="#hero">{ i18n.T(ctx, "admin.hero") }</a>
+		<a href="#boards">{ i18n.T(ctx, "admin.boards") }</a>
+		<a href="#new-board">{ i18n.T(ctx, "admin.new_board") }</a>
+		<span class="admin-nav-sep" aria-hidden="true"></span>
+		<a href="/admin/reports" class="admin-nav-out">
+			{ i18n.T(ctx, "mod.tab.reports") }
+			@reportCount(p)
+		</a>
+		<a href="/admin/bans" class="admin-nav-out">{ i18n.T(ctx, "mod.tab.bans") }</a>
+	</nav>
 }
 
 // heroPanel 是"首屏插画"区块：左边预览已经保存的插画，右边是表单。

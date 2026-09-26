@@ -227,6 +227,7 @@ var zh = map[string]string{
 
 	"admin.heading":   "管理",
 	"admin.overview":  "概况",
+	"admin.toc":       "后台目录",
 	"admin.users":     "用户",
 	"admin.threads":   "主题",
 	"admin.posts":     "楼层",
@@ -985,6 +986,7 @@ var en = map[string]string{
 
 	"admin.heading":   "Admin",
 	"admin.overview":  "Overview",
+	"admin.toc":       "Admin sections",
 	"admin.users":     "Users",
 	"admin.threads":   "Threads",
 	"admin.posts":     "Posts",
