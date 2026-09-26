@@ -21,6 +21,7 @@
 - **实时提醒**：看着帖子的时候有人回帖，页面底部浮出"有 N 条新回复"，点一下就地加载，不用刷新，也不会打断正在写的回复；有新通知时页头的铃铛马上变。断线、服务器重启、标签页在后台时漏掉的新回复，重新连上以后照样提示。
 - **验证邮箱和找回密码**：配好 SMTP 以后，新注册的人要点一下验证邮件里的链接才能发帖，挡掉随手填的假邮箱；忘了密码的人在登录页点"忘记密码？"，收到一封带一次性链接的邮件，设置新密码。没配邮件的站不要求验证，管理员可以在对方的个人主页上生成重置链接私下发过去，或者用命令行生成。
 - **Passkey 登录**：在"账号设置"里添加 Passkey 以后，登录页点「用 Passkey 登录」，按一下指纹、看一眼摄像头或者输设备的解锁密码就进来了，不用输用户名和密码。网站只存公钥，被拖库也拿它没办法；Passkey 绑定在本站的域名上，钓鱼网站骗不走。
+- **第三方账号登录**：站长配好以后，登录页有 GitHub、Google、Discord 的按钮，第一次用时起个用户名就注册好了。已有的账号可以在账号设置里绑定、解绑；用第三方账号注册的人也可以设一个密码。
 - **图片**：发帖框里点"图片"、直接粘贴截图或者把图片拖进输入框就能上传。上传时自动去掉照片里的位置等信息、按拍摄方向转正、把太大的图缩小。图片可以存在本地、S3 兼容的对象存储（R2、S3、B2、MinIO……），也可以传到外部图床（兰空图床、Chevereto、SM.MS、Imgur、Cloudinary……）；帖子里直接贴外链图片也行。
 - **多种风格**：外观分三层，访客在页头随意组合，站长可以设默认值：
   - 风格：**缪斯**（博客 HUD：扫描线、状态栏、跑马灯、大日期）、**纳米**（探针：数字卡片和主题卡片阵列）、**简约**（左边版块、右边列表）
@@ -153,6 +154,7 @@ sudo sh deploy/install.sh ./sunkenstar
 | `SUNKENSTAR_UPLOAD_MAX_MB` | `10` | 单张图片最大几 MB，`0` 表示关闭上传 |
 | `SUNKENSTAR_UPLOAD_STORAGE` | `local` | 图片存在哪：`local`、`s3`、`imghost`，见下面的[图片](#图片) |
 | `SUNKENSTAR_SMTP_HOST` 等 | | 发邮件（验证邮箱、找回密码），见下面的[邮件](#邮件) |
+| `SUNKENSTAR_OAUTH_GITHUB_ID` 等 | | 用 GitHub、Google、Discord 账号登录，见下面的[第三方登录](#第三方登录) |
 
 ## 图片
 
@@ -386,6 +388,44 @@ Passkey 是浏览器自带的一种登录方式：钥匙存在用户的手机、
 - 从对外网址以外的地址（比如另一个域名）打开时，点按钮会提示"现在打开的网址和站点设置的对外网址不一样"。
 - 不用另外配置什么，也不依赖外部服务。Passkey 跟着备份走，换服务器、换数据库以后照样能用（只要域名不变）。
 - Passkey 登录和密码登录共用一个按 IP 的限流。
+
+## 第三方登录
+
+可以用 GitHub、Google、Discord 的账号登录。每个网站单独开：在对方网站上建一个 OAuth 应用，把 ID 和密钥写进配置，重启以后登录页、注册页就多出对应的按钮。哪个都不配也没关系，按钮就不显示。
+
+先要设置 `SUNKENSTAR_BASE_URL`（安装向导里的"对外网址"）：对方网站登录完跳回来的地址（回调地址）按它生成，比如 `https://forum.example.com/oauth/github/callback`。后台的"第三方登录"区块里列着三个网站的回调地址，照着填就行。
+
+**GitHub**：打开 [github.com/settings/developers](https://github.com/settings/developers)，点 "New OAuth App"。Homepage URL 填论坛地址，Authorization callback URL 填 `https://你的域名/oauth/github/callback`。建好以后点 "Generate a new client secret"。
+
+**Google**：在 [Google Cloud 控制台](https://console.cloud.google.com/apis/credentials) 里先配置"OAuth 同意屏幕"（用户类型选"外部"，填应用名和邮箱；只用到 `openid`、`email`、`profile` 这几项，一般不用提交审核），然后"创建凭据 → OAuth 客户端 ID"，应用类型选"Web 应用"，"已获授权的重定向 URI"填 `https://你的域名/oauth/google/callback`。同意屏幕处于"测试"状态时只有测试用户能登录，要让所有人都能用，点"发布应用"。
+
+**Discord**：在 [Discord 开发者门户](https://discord.com/developers/applications) 里新建一个应用，打开 OAuth2 页面，在 Redirects 里添加 `https://你的域名/oauth/discord/callback`，复制 Client ID，点 "Reset Secret" 拿到密钥。
+
+然后写进数据目录的 `config.env`（或者环境变量），ID 和密钥要成对：
+
+```bash
+SUNKENSTAR_BASE_URL=https://forum.example.com
+SUNKENSTAR_OAUTH_GITHUB_ID=Ov23li...
+SUNKENSTAR_OAUTH_GITHUB_SECRET=...
+SUNKENSTAR_OAUTH_GOOGLE_ID=1234-abc.apps.googleusercontent.com
+SUNKENSTAR_OAUTH_GOOGLE_SECRET=...
+SUNKENSTAR_OAUTH_DISCORD_ID=1234567890
+SUNKENSTAR_OAUTH_DISCORD_SECRET=...
+```
+
+用户看到的是这样：
+
+- **第一次用**：点"GitHub"，在 GitHub 上同意，回来起个用户名（默认填的是对方网站上的名字）就注册好了。对方确认过的邮箱直接用，算验证过；对方没给验证过的邮箱时（比如 Discord 账号没验证邮箱）要自己填一个，和普通注册一样要验证。
+- **以后**：点一下就登录。被封禁的人用第三方账号也登不进来。
+- **已经有本站账号的人**：先用原来的方式登录，在"账号设置"里点"绑定"。如果第三方账号的邮箱已经注册过本站，用它登录时会提示先登录再绑定，不会自动合并到那个账号：自动合并等于把账号的安全交给了对方网站。
+- 一个第三方账号只能绑一个用户，每个网站每人只能绑一个。账号设置里能看到绑了哪个账号、上次什么时候用的，可以解绑；但至少要留一种登录方式（密码、Passkey 或另一个第三方账号），最后一种解绑不了。
+- 用第三方账号注册的人没有密码，可以在账号设置的"密码"一节设一个，之后也能用用户名加密码登录。有邮箱的话，"忘记密码？"也能用来设密码。
+
+站长要注意的几点：
+
+- 论坛只要读取用户 ID、名字和邮箱的权限（GitHub 是 `read:user`、`user:email`，Google 是 `openid email profile`，Discord 是 `identify email`），不会替用户发东西。授权码换令牌用了 PKCE，`state` 绑定在浏览器的 Cookie 上，别人没法把自己的授权码塞给你，让你登录成他的账号。
+- 服务器要能连上对方网站的接口（`github.com`、`api.github.com`、`oauth2.googleapis.com`、`openidconnect.googleapis.com`、`discord.com`）。连不上时用户会看到"第三方登录没有成功"，日志里有原因。服务器访问不了这些网站时，可以给程序设置 `HTTPS_PROXY` 环境变量走代理。
+- 换了域名要到对方网站上把回调地址也改掉。绑定关系存在数据库里，跟着备份走，换服务器以后照样能用。
 
 ## 升级
 

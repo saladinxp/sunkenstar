@@ -39,7 +39,7 @@
 | 样式 | **手写 CSS**，不用 Tailwind 和组件库 | 体积小（十几 KB），也避免千篇一律的模板化外观，见第 9 节 |
 | Markdown | goldmark | 成熟，默认过滤原始 HTML 和危险链接 |
 | 实时 | SSE（服务器推送），浏览器自带的 `EventSource` | 标准协议，断线自动重连，穿过面板的 Nginx 不用改配置，见"实时推送"一节 |
-| 登录 | 邮箱加密码（argon2id）、Passkey（go-webauthn），之后加 OAuth（Google、GitHub、Discord）和邮箱登录链接 | 海外用户习惯，不需要手机号 |
+| 登录 | 邮箱加密码（argon2id）、Passkey（go-webauthn）、OAuth（GitHub、Google、Discord，golang.org/x/oauth2），之后加邮箱登录链接 | 海外用户习惯，不需要手机号 |
 | 邮件 | SMTP（Resend、SES、Postmark 等都可以），标准库 `net/smtp` | 验证邮箱、找回密码；用环境变量或配置文件设置，后台能发测试邮件，见第 10 节 |
 | 搜索 | 现在用不区分大小写的子串匹配（PostgreSQL 的 `ILIKE`，SQLite 的 `LIKE`）；站大了换 PostgreSQL 的 pg_trgm 索引，或者外接 Meilisearch | 中文不用分词就能搜；几十万楼以内扫一遍表也很快，见"搜索"一节 |
 | 文件 | 本地磁盘，或 S3 兼容存储（推荐 Cloudflare R2） | R2 没有出流量费 |
@@ -309,7 +309,7 @@ sunkenstar-backup-20261219-030000.tar.zst
 
 | 表 | 主要字段 |
 |---|---|
-| users | 用户名（唯一）、邮箱（唯一）、密码哈希、角色（member、moderator、admin）、简介、处罚（禁言或封禁、到期时间、理由、处理人和时间）、邮箱是否验证过（可空）、经验值、头衔和头衔是否被管理员锁定、最近一次签到的日期、连续签到天数、累计签到天数、Passkey 用户句柄（可空，唯一） |
+| users | 用户名（唯一）、邮箱（唯一）、密码哈希（用第三方账号注册的人为空）、角色（member、moderator、admin）、简介、处罚（禁言或封禁、到期时间、理由、处理人和时间）、邮箱是否验证过（可空）、经验值、头衔和头衔是否被管理员锁定、最近一次签到的日期、连续签到天数、累计签到天数、Passkey 用户句柄（可空，唯一） |
 | sessions | 令牌哈希（只存 SHA-256）、用户、过期时间、IP、UA |
 | boards | slug、名称、简介、色板颜色、排序 |
 | threads | 标题、版块、作者、回复数、表情回应数、热度、置顶、锁定、最后回复时间、最后回复人、删除时间和删除人 |
@@ -323,6 +323,7 @@ sunkenstar-backup-20261219-030000.tar.zst
 | checkins | 用户、日期（站点时区，`2006-01-02`）、当天的连续天数、得的经验、时间（用户和日期组合唯一） |
 | exp_logs | 经验流水：用户、加减多少、原因（checkin、thread、reply、comment、revoke、restore、backfill）、楼层或评论（可空）、日期、时间 |
 | user_tokens | 令牌哈希（只存 SHA-256）、用户、种类（reset_password、verify_email）、生成时的邮箱、过期时间、生成时间 |
+| identities | 第三方账号：用户、网站（github、google、discord）、对方网站上的用户 ID、对方网站上的名字（显示用）、绑定时间、上次使用时间（网站和用户 ID 组合唯一，用户和网站组合唯一） |
 | passkeys | 用户、凭据 ID（唯一）、名字、凭据（go-webauthn 的 `Credential` 存成 JSON：公钥、签名计数、传输方式、备份标记）、添加时间、上次使用时间（可空） |
 
 楼层号的分配：在事务里先执行 `UPDATE threads SET reply_count = reply_count + 1`，再读回新值。PostgreSQL 会锁住这一行，SQLite 用 `BEGIN IMMEDIATE`，两种数据库都不会出现重复的楼层号。
@@ -480,6 +481,17 @@ sunkenstar-backup-20261219-030000.tar.zst
 - **前端**：`app.js` 在 `PublicKeyCredential` 可用、页面是安全上下文时才显示登录按钮；题目里的二进制字段按 base64url 转成 `ArrayBuffer`，结果再转回 JSON（不依赖 `PublicKeyCredential.parseCreationOptionsFromJSON` 这些新接口）。用户取消或超时（`NotAllowedError`）提示"已取消"。没开 JS 时添加表单提交回设置页，提示要开 JavaScript。
 - **测试**：测试里用一个软件实现的认证器（P-256 密钥，`none` 证明），覆盖添加、重复添加、登录、计数倒退、未登记的凭据、别人的钥匙签的、origin 不对、封禁、删除以后不能再登录。浏览器端用 Chromium 的虚拟认证器（CDP `WebAuthn` 域）走一遍。
 
+### 第三方登录
+
+- **流程**：OAuth 2.0 授权码加 PKCE（S256）。`GET /oauth/{网站}` 出一个随机的 `state` 和 `code_verifier`，记在内存里（和 Passkey 的挑战放在一起，10 分钟过期），`state` 同时写进 Cookie `sunkenstar_oauth`（`Path=/oauth`、`HttpOnly`、`SameSite=Lax`：从对方网站跳回来是顶层的 GET 跳转，Lax 的 Cookie 会带上），然后跳到对方网站。回调 `GET /oauth/{网站}/callback` 先核对 `state` 和 Cookie（常数时间比较），取出就删，再用授权码加 `code_verifier` 换访问令牌，读用户信息。`state` 和 Cookie 对不上时不动 Cookie，免得从注册页后退一下就把正在进行的注册弄丢。
+- **为什么用 GET**：按钮是链接，不是表单。CSP 的 `form-action 'self'` 会拦下表单提交以后跳到别的网站的跳转。GET 请求没有跨站防护，所以自己看 `Sec-Fetch-Site`：不是 `same-origin` 或 `none`（地址栏直接打开）就不出发，回到出发的页面，别的网站不能替用户发起绑定。
+- **读什么**：GitHub 读 `/user`（数字 ID、login）和 `/user/emails`（主邮箱和是否验证过，`/user` 里的邮箱是公开邮箱，可能没有）；Google 读 OpenID 的 userinfo（`sub`、`email`、`email_verified`、`name`），`prompt=select_account` 让登录了好几个账号的人选一个；Discord 读 `/users/@me`（ID、username、email、verified）。只认对方网站上不会变的用户 ID，名字每次登录时更新，只用来显示。三家都把 `client_secret` 放在表单里（`AuthStyleInParams`），不用先试一次 Basic 认证。每个请求 15 秒超时，换令牌加读用户信息一共不超过 20 秒，返回最多读 1 MB。
+- **登录或注册**：绑定过的直接登录（被封禁的显示封禁说明）。没绑定过的到 `/oauth/signup` 填用户名，推荐对方网站上的名字（去掉不能用的字符，被占了加数字）；对方确认过的邮箱直接用、算验证过，没有时自己填，和普通注册一样验证。注册页的数据也在内存里，30 分钟过期。对方确认过的邮箱已经注册过本站时，不自动绑定：提示先用原来的方式登录，再到账号设置里绑定。自动绑定等于把账号的安全交给了对方网站对邮箱的验证，有的网站允许不验证就改邮箱。
+- **绑定和解绑**：登录了的人走同一个流程就是绑定，回到账号设置页。出发时登录的人回来时已经退出或者换了人，就当超时。一个第三方账号只能绑一个用户，每个网站每人只能绑一个。解绑和删 Passkey 时，先改一下用户这一行把它锁住，再数剩下几种登录方式（密码、Passkey、第三方账号各算一种），最后一种不能删，免得两个请求同时进来都以为还剩别的。
+- **没有密码的账号**：密码哈希为空。密码登录时照样跑一次哈希再说用户名或密码不对，耗时和密码错误一样。账号设置里能直接设一个密码（不用填当前密码），设了以后改密码要填当前密码；改完退出这个人所有的会话，在当前设备上重新登录，有邮件时发一封"密码已修改"的提醒。添加 Passkey、在验证页改邮箱这些要确认密码的操作，没有密码的人不显示密码框，也不检查。
+- **配置**：`SUNKENSTAR_OAUTH_{GITHUB,GOOGLE,DISCORD}_ID` 和 `_SECRET`，密钥只能写在环境变量或配置文件里。ID 和密钥要成对，还要有 `SUNKENSTAR_BASE_URL`（回调地址按它生成，不按请求的 `Host`），缺了哪项启动时直接说。后台有一块显示每个网站开没开、回调地址是什么。
+- **测试**：测试里起一个假的第三方网站（发授权码、检查密钥、回调地址和 PKCE，返回用户信息），走注册、登录、绑定、解绑、取消、授权码不对、邮箱已注册、封禁、回来时已退出这些情况。浏览器端到端也用假网站，三种风格、电脑和手机宽度都看过。
+
 ## 11. 安全
 
 - 密码用 argon2id 哈希（m=19 MiB，t=2，p=1，OWASP 推荐的参数）。
@@ -491,6 +503,7 @@ sunkenstar-backup-20261219-030000.tar.zst
 - 上传的图片按文件内容判断格式，不收 SVG；去掉 EXIF 等元数据，免得把拍摄地点发出去；文件名由程序按内容生成，读取时只认这种格式。
 - 找回密码和验证邮箱的链接只用配置里的站点地址生成，不信任请求的 `Host` 头；令牌只存哈希、一次性（找回密码 1 小时、验证邮箱 48 小时过期），不写进日志，页面不缓存、不带 Referer。
 - 邮件的标题和地址拒绝换行，防止邮件头注入。
+- 第三方登录用授权码加 PKCE，`state` 绑定浏览器的 Cookie、一次性；回调地址只按配置的站点地址生成；不按邮箱自动合并账号；每人至少留一种登录方式。
 - Passkey 只存公钥；添加时要再输一次密码；签名计数倒退时拒绝登录；挑战一次性、5 分钟过期。
 - 新站的安装向导要填启动日志里的安装码，猜测有限流；装好后向导关闭，安装码作废。配置文件权限是 0600。
 
@@ -542,7 +555,7 @@ sunkenstar-backup-20261219-030000.tar.zst
 - [x] 签到、经验值和等级、头衔（连续签到加成；发帖每天有上限、删帖扣回；12 级；6 级起自己设头衔，管理员设的锁定）
 - [x] 实时推送（看着帖子时提示"有 N 条新回复"，点一下就地加载；新通知马上刷新铃铛；断线重连后补上漏掉的）
 - [x] Passkey 登录（在账号设置里添加和删除；登录不用填用户名；添加时要再输一次密码；计数倒退时拒绝）
-- [ ] OAuth 登录（GitHub、Google、Discord）
+- [x] OAuth 登录（GitHub、Google、Discord；第一次用起个用户名就注册好；账号设置里绑定、解绑；第三方注册的账号可以设密码）
 - [ ] 网页上的迁移向导和备份恢复；备份上传到 R2 或 S3
 
 ### 第三阶段：娱乐化
