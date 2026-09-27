@@ -732,66 +732,12 @@ func fetchMigration(ctx context.Context, site, token string) (io.ReadCloser, err
 	if token == "" {
 		return nil, errors.New("从旧站拉取需要迁移令牌：在旧站的「管理 → 备份」里生成，用 --token 传进来")
 	}
-	u, err := url.Parse(site)
-	if err != nil || u.Host == "" {
-		return nil, fmt.Errorf("旧站地址格式不对：%q", site)
-	}
-	if u.Scheme != "https" && !isLoopback(u.Hostname()) {
-		return nil, errors.New("旧站地址要用 https://，令牌不能明文传输")
-	}
-	if !strings.HasSuffix(u.Path, "/migrate/export") {
-		u.Path = strings.TrimRight(u.Path, "/") + "/migrate/export"
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	u, err := backup.MigrateURL(site)
 	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("User-Agent", "sunkenstar/"+version.Version)
-	c := &http.Client{
-		Transport: &http.Transport{
-			Proxy:                 http.ProxyFromEnvironment,
-			TLSHandshakeTimeout:   30 * time.Second,
-			ResponseHeaderTimeout: 10 * time.Minute,
-		},
-		CheckRedirect: func(r *http.Request, via []*http.Request) error {
-			if r.URL.Host != u.Host {
-				return fmt.Errorf("旧站把请求转到了别的主机 %s，为了令牌安全不跟过去；请直接填最终的地址", r.URL.Host)
-			}
-			if r.URL.Scheme != "https" && !isLoopback(r.URL.Hostname()) {
-				return errors.New("旧站把请求转到了 http://，为了令牌安全不跟过去")
-			}
-			return nil
-		},
+		return nil, fmt.Errorf("%w：%q", err, site)
 	}
 	fmt.Printf("正在从 %s 拉取数据……\n", u.Host)
-	resp, err := c.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	switch resp.StatusCode {
-	case http.StatusOK:
-		return resp.Body, nil
-	case http.StatusUnauthorized, http.StatusForbidden:
-		resp.Body.Close()
-		return nil, errors.New("旧站说迁移令牌不对或者已经过期（有效期 30 分钟，完整拉取一次就作废），请在旧站重新生成")
-	case http.StatusConflict:
-		resp.Body.Close()
-		return nil, errors.New("旧站正在导出给另一个请求，等它结束再试")
-	case http.StatusNotFound:
-		resp.Body.Close()
-		return nil, fmt.Errorf("%s 不像是沉星论坛（版本太旧，或者地址不对）", u.Host)
-	}
-	resp.Body.Close()
-	return nil, fmt.Errorf("旧站返回 HTTP %d", resp.StatusCode)
-}
-
-func isLoopback(host string) bool {
-	if host == "localhost" {
-		return true
-	}
-	ip := net.ParseIP(host)
-	return ip != nil && ip.IsLoopback()
+	return backup.Fetch(ctx, site, token, "sunkenstar/"+version.Version)
 }
 
 func isPostgresDSN(s string) bool {

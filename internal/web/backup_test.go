@@ -131,6 +131,10 @@ func TestMigrate(t *testing.T) {
 		t.Fatalf("区块里没有迁移命令：%.800s", frag)
 	}
 	token := m[2]
+	// 安装向导里要填的两项单独列出来
+	if !strings.Contains(frag, "在新服务器的安装向导里填") || !strings.Contains(frag, "<dd><code>"+e.srv.URL+"</code></dd>") || !strings.Contains(frag, "<dd><code>"+token+"</code></dd>") {
+		t.Errorf("没有列出安装向导要填的地址和令牌：%.1200s", frag)
+	}
 	if !strings.Contains(frag, "docker compose run --rm sunkenstar restore") {
 		t.Error("缺少 Docker 的命令")
 	}

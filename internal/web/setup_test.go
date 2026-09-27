@@ -374,7 +374,9 @@ func TestSetupDBTest(t *testing.T) {
 
 // TestSetupPostgres 用 PostgreSQL 走一遍安装：设置了 SUNKENSTAR_TEST_PG_DSN 时才跑，
 // 会临时建一个数据库，测完删掉。
-func TestSetupPostgres(t *testing.T) {
+// pgSetupFields 建一个空的 PostgreSQL 测试库，返回安装表单里数据库那几项。没有测试库时跳过。
+func pgSetupFields(t *testing.T) (fields []string, name string) {
+	t.Helper()
 	dsn := os.Getenv("SUNKENSTAR_TEST_PG_DSN")
 	if dsn == "" {
 		t.Skip("没有设置 SUNKENSTAR_TEST_PG_DSN")
@@ -383,20 +385,26 @@ func TestSetupPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Close()
-	name := fmt.Sprintf("setup_test_%d", time.Now().UnixNano())
+	name = fmt.Sprintf("setup_test_%d", time.Now().UnixNano())
 	if _, err := admin.Exec("CREATE DATABASE " + name); err != nil {
+		admin.Close()
 		t.Skip("不能建数据库：", err)
 	}
-	t.Cleanup(func() { admin.Exec("DROP DATABASE IF EXISTS " + name + " WITH (FORCE)") })
+	t.Cleanup(func() {
+		admin.Exec("DROP DATABASE IF EXISTS " + name + " WITH (FORCE)")
+		admin.Close()
+	})
 	u, _ := url.Parse(dsn)
 	pw, _ := u.User.Password()
 	ssl := u.Query().Get("sslmode")
 	if ssl == "" {
 		ssl = "disable"
 	}
-	fields := []string{"db", "postgres", "pg_host", u.Hostname(), "pg_port", u.Port(), "pg_name", name, "pg_user", u.User.Username(), "pg_password", pw, "pg_sslmode", ssl}
+	return []string{"db", "postgres", "pg_host", u.Hostname(), "pg_port", u.Port(), "pg_name", name, "pg_user", u.User.Username(), "pg_password", pw, "pg_sslmode", ssl}, name
+}
 
+func TestSetupPostgres(t *testing.T) {
+	fields, name := pgSetupFields(t)
 	e := newSetupEnv(t, true)
 	c := e.client(false)
 	f := e.form(fields...)

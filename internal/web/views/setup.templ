@@ -7,19 +7,27 @@ import (
 
 // SetupPage 是网页安装向导：论坛还没有任何用户时，所有页面都跳到这里。
 // 一页填完：安装码、数据库、站点、管理员账号。没开 JS 也能用；选 PostgreSQL 时才显示它的连接信息（CSS 的 :has）。
+// 顶上可以换成"从旧站搬过来"或"从备份恢复"：最后一步换成数据来源，不建管理员。换方式是链接，由服务器只渲染需要的那一步，
+// 这样藏起来的必填项不会挡住提交。
 templ SetupPage(p Page, d SetupData) {
 	@Layout(p) {
 		<div class="form-page wide card hud setup">
 			<p class="chip-mono">SETUP</p>
 			<h1 class="form-title">{ i18n.T(ctx, "setup.heading") }</h1>
-			<p class="form-intro">{ i18n.T(ctx, "setup.intro") }</p>
+			<p class="form-intro">{ i18n.T(ctx, setupIntroKey(d.Mode)) }</p>
+			<nav class="seg seg-block setup-modes" aria-label={ i18n.T(ctx, "setup.modes") }>
+				for _, m := range SetupModes {
+					<a href={ setupModeURL(d.Code, m) } class={ templ.KV("on", d.Mode == m) } aria-current?={ d.Mode == m }>{ i18n.T(ctx, "setup.mode_"+m) }</a>
+				}
+			</nav>
 			if d.Problem != "" {
 				<p class="callout callout-danger" role="alert">{ d.Problem }</p>
 			}
 			if msg := errText(ctx, d.Errors, "form"); msg != "" {
 				<p class="callout callout-danger" role="alert">{ msg }</p>
 			}
-			<form method="post" action="/setup" class="setup-form">
+			<form method="post" action="/setup" class="setup-form" { setupFormAttrs(d.Mode)... }>
+				<input type="hidden" name="mode" value={ d.Mode }/>
 				<section class="setup-step">
 					@setupHead("00", "CODE", i18n.T(ctx, "setup.code_title"))
 					@field("code", i18n.T(ctx, "setup.code"), "", errText(ctx, d.Errors, "code")) {
@@ -141,31 +149,118 @@ templ SetupPage(p Page, d SetupData) {
 						}
 					</div>
 				</section>
-				<section class="setup-step">
-					@setupHead("03", "ADMIN", i18n.T(ctx, "setup.admin_title"))
-					<p class="hint setup-hint setup-lead">{ i18n.T(ctx, "setup.admin_hint") }</p>
-					@field("username", i18n.T(ctx, "auth.username"), i18n.T(ctx, "auth.username_hint"), errText(ctx, d.Errors, "username")) {
-						<input id="username" name="username" type="text" value={ d.Username } required maxlength="20" autocomplete="username"/>
-					}
-					@field("email", i18n.T(ctx, "auth.email"), "", errText(ctx, d.Errors, "email")) {
-						<input id="email" name="email" type="email" value={ d.Email } required autocomplete="email"/>
-					}
-					<div class="field-row">
-						@field("password", i18n.T(ctx, "auth.password"), i18n.T(ctx, "auth.password_hint"), errText(ctx, d.Errors, "password")) {
-							<input id="password" name="password" type="password" required minlength="8" autocomplete="new-password"/>
+				if d.Mode == "new" {
+					<section class="setup-step">
+						@setupHead("03", "ADMIN", i18n.T(ctx, "setup.admin_title"))
+						<p class="hint setup-hint setup-lead">{ i18n.T(ctx, "setup.admin_hint") }</p>
+						@field("username", i18n.T(ctx, "auth.username"), i18n.T(ctx, "auth.username_hint"), errText(ctx, d.Errors, "username")) {
+							<input id="username" name="username" type="text" value={ d.Username } required maxlength="20" autocomplete="username"/>
 						}
-						@field("password2", i18n.T(ctx, "setup.password2"), "", errText(ctx, d.Errors, "password2")) {
-							<input id="password2" name="password2" type="password" required minlength="8" autocomplete="new-password"/>
+						@field("email", i18n.T(ctx, "auth.email"), "", errText(ctx, d.Errors, "email")) {
+							<input id="email" name="email" type="email" value={ d.Email } required autocomplete="email"/>
 						}
-					</div>
-				</section>
+						<div class="field-row">
+							@field("password", i18n.T(ctx, "auth.password"), i18n.T(ctx, "auth.password_hint"), errText(ctx, d.Errors, "password")) {
+								<input id="password" name="password" type="password" required minlength="8" autocomplete="new-password"/>
+							}
+							@field("password2", i18n.T(ctx, "setup.password2"), "", errText(ctx, d.Errors, "password2")) {
+								<input id="password2" name="password2" type="password" required minlength="8" autocomplete="new-password"/>
+							}
+						</div>
+					</section>
+				} else {
+					@setupSource(d)
+				}
 				<div class="setup-submit">
-					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "setup.submit") }</button>
+					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, setupSubmitKey(d.Mode)) }</button>
 					<p class="hint">{ i18n.T(ctx, "setup.file_hint", d.ConfigFile) }</p>
 				</div>
 			</form>
 		</div>
 	}
+}
+
+// setupSource 是"从旧站搬过来"和"从备份恢复"的最后一步：旧站地址和迁移令牌，或者备份文件。
+// 文件框放在表单最后，服务器边收边存，先读到前面的安装码，安装码不对就不收文件。
+templ setupSource(d SetupData) {
+	<section class="setup-step setup-source">
+		@setupHead("03", "SOURCE", i18n.T(ctx, "setup.source_title"))
+		if d.Mode == "move" {
+			<p class="hint setup-hint setup-lead">{ i18n.T(ctx, "setup.move_lead") }</p>
+			@field("move_url", i18n.T(ctx, "setup.move_url"), i18n.T(ctx, "setup.move_url_hint"), errText(ctx, d.Errors, "move_url")) {
+				<input id="move_url" name="move_url" type="url" value={ d.MoveURL } required placeholder="https://forum.example.com" autocomplete="off" spellcheck="false"/>
+			}
+			@field("move_token", i18n.T(ctx, "setup.move_token"), i18n.T(ctx, "setup.move_token_hint"), errText(ctx, d.Errors, "move_token")) {
+				<input id="move_token" name="move_token" type="password" required autocomplete="off" spellcheck="false" class="setup-token"/>
+			}
+		} else {
+			<p class="hint setup-hint setup-lead">{ i18n.T(ctx, "setup.file_lead") }</p>
+			@field("backup", i18n.T(ctx, "setup.backup_file"), i18n.T(ctx, "setup.backup_file_hint"), errText(ctx, d.Errors, "backup")) {
+				<input id="backup" name="backup" type="file" required accept=".zst,.tar.zst,application/zstd" class="setup-file"/>
+			}
+		}
+		<p class="callout setup-note">{ i18n.T(ctx, "setup.secrets_note") }</p>
+	</section>
+}
+
+// SetupProgressPage 是搬数据、恢复备份时的页面，进度那一块每秒刷新一次。
+templ SetupProgressPage(p Page, d SetupProgressData) {
+	@Layout(p) {
+		<div class="form-page wide card hud setup">
+			<p class="chip-mono">SETUP</p>
+			<h1 class="form-title">{ i18n.T(ctx, "setup."+d.Mode+"_heading") }</h1>
+			if d.Mine {
+				<p class="form-intro">{ i18n.T(ctx, "setup.progress_intro") }</p>
+			}
+			@SetupProgress(d)
+		</div>
+	}
+}
+
+// SetupProgress 是进度那一块：现在在做什么、导入完的表和行数。
+templ SetupProgress(d SetupProgressData) {
+	<div id="setup-progress" class="setup-progress" hx-get="/setup/progress" hx-trigger="every 1s" hx-swap="outerHTML" role="status" aria-live="polite">
+		if !d.Mine {
+			<p class="setup-phase"><span class="upd-spin" aria-hidden="true"></span><span class="setup-phase-text">{ i18n.T(ctx, "setup.progress_busy") }</span></p>
+		} else {
+			<p class="setup-phase">
+				if d.Phase != "done" {
+					<span class="upd-spin" aria-hidden="true"></span>
+				}
+				<span class="setup-phase-text">
+					switch d.Phase {
+						case "connect":
+							{ i18n.T(ctx, "setup.phase_connect", d.Host) }
+						case "receive":
+							{ i18n.T(ctx, "setup.phase_receive", d.Host) }
+						case "read":
+							{ i18n.T(ctx, "setup.phase_read") }
+						case "verify":
+							{ i18n.T(ctx, "setup.phase_verify") }
+						case "done":
+							{ i18n.T(ctx, "setup.phase_done") }
+						default:
+							{ i18n.T(ctx, "setup.phase_load") }
+					}
+				</span>
+				if d.Got != "" && d.Phase != "done" {
+					if d.Total != "" {
+						<span class="setup-bytes">{ d.Got } / { d.Total }</span>
+					} else {
+						<span class="setup-bytes">{ i18n.T(ctx, "setup.progress_got", d.Got) }</span>
+					}
+				}
+			</p>
+			if len(d.Tables) > 0 {
+				<ol class="setup-tables">
+					for _, t := range d.Tables {
+						<li><code>{ t.Name }</code><span>{ i18n.T(ctx, "setup.progress_rows", fmtNum(ctx, int(t.Rows))) }</span></li>
+					}
+				</ol>
+				<p class="hint">{ i18n.T(ctx, "setup.progress_total", len(d.Tables), fmtNum(ctx, int(d.Rows)), d.Elapsed) }</p>
+			}
+		}
+	</div>
 }
 
 // setupHead 是每一步的标题：编号、英文小标签、中文标题。

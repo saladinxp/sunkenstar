@@ -99,6 +99,11 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /lang/{code}", s.setLang)
 	// 安装向导的地址：装好以后还有人打开（浏览器历史、日志里的链接），回首页。
 	mux.HandleFunc("GET /setup", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/", http.StatusSeeOther) })
+	// 安装向导从旧站搬数据时，页面每秒取一次进度；论坛起来了说明已经搬好，让页面跳到登录页。
+	mux.HandleFunc("GET /setup/progress", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		hxRedirect(w, r, "/login?moved=1")
+	})
 	mux.HandleFunc("GET /skin/{name}", s.setSkin)
 	mux.HandleFunc("GET /theme/{name}", s.setTheme)
 	mux.HandleFunc("GET /mode/{mode}", s.setMode)
@@ -556,6 +561,7 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 	if key := oauthErrs[r.URL.Query().Get("e")]; key != "" {
 		d.Errors = map[string]string{"form": key}
 	}
+	d.Moved = r.URL.Query().Get("moved") == "1"
 	s.render(w, r, http.StatusOK, views.LoginPage(s.page(r, i18n.T(r.Context(), "auth.login_heading")), d))
 }
 

@@ -274,7 +274,7 @@ form.inline { display: inline; margin: 0; }
 .btn-arrow:hover span { transform: translateX(3px); }
 .btn-arrow span { transition: transform .15s; }
 
-input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="number"], select, textarea {
+input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], input[type="number"], select, textarea {
   display: block;
   width: 100%;
   padding: 9px 12px;
@@ -756,7 +756,6 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 /* 被禁言时页头下面的提示条、登录页的封禁提示 */
 .ban-bar { border-bottom: 1px solid color-mix(in srgb, var(--p-red) 28%, transparent); background: color-mix(in srgb, var(--p-red) 9%, var(--bg)); color: var(--ink); font-size: 13.5px; }
 .ban-bar p { margin: 0 auto; padding-top: 9px; padding-bottom: 9px; }
-.callout-danger { border-color: color-mix(in srgb, var(--p-red) 40%, transparent); background: color-mix(in srgb, var(--p-red) 8%, transparent); }
 /* 还没验证邮箱：和禁言提示同一个位置，用主题色，不用红色 */
 .verify-bar { border-bottom-color: var(--accent-line); background: color-mix(in srgb, var(--accent) 8%, var(--bg)); }
 .verify-bar a { margin-left: 4px; color: var(--accent); font-weight: 600; white-space: nowrap; }
@@ -927,6 +926,9 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .field-err { margin: 6px 0 0; color: var(--p-red); font-size: 13px; }
 .has-err input, .has-err select, .has-err textarea { border-color: var(--p-red); }
 .callout { margin: 0 0 18px; padding: 10px 12px; border: 1px solid var(--accent-line); border-radius: var(--r-sm); background: var(--accent-soft); font-size: 13.5px; }
+/* 写在 .callout 后面：优先级一样，后写的才生效 */
+.callout-danger { border-color: color-mix(in srgb, var(--p-red) 40%, transparent); background: color-mix(in srgb, var(--p-red) 8%, transparent); }
+.callout-ok { border-color: color-mix(in srgb, var(--p-green) 40%, transparent); background: color-mix(in srgb, var(--p-green) 9%, transparent); }
 .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
 .form-actions.span-2 { justify-content: flex-end; }
 .form-alt { margin: 20px 0 0; color: var(--ink-2); font-size: 14px; text-align: center; }
@@ -1101,9 +1103,28 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .setup-num { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border: 1px solid var(--accent-line); border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); font: 600 13px/1 var(--mono); }
 .setup-en { margin: 0; color: var(--ink-3); font: 600 10px/1.2 var(--mono); letter-spacing: .18em; }
 .setup-head h2 { margin: 2px 0 0; font-size: 17px; font-weight: 600; }
-.setup-hint { margin: -6px 0 14px; line-height: 1.7; }
+.setup-hint { margin: -6px 0 14px; line-height: 1.7; overflow-wrap: anywhere; }
 .setup-lead { margin-top: -8px; }
 .setup-code { font-family: var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.setup-token { font-family: var(--mono); }
+/* 安装方式：全新安装 / 从旧站搬过来 / 从备份恢复 */
+.setup-modes { margin: 18px 0 4px; }
+/* 英文的"Move from old site"在手机上放不下一行：允许折行，文字居中 */
+.setup-modes a { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 7px 6px; line-height: 1.35; white-space: normal; }
+.setup-file { display: block; width: 100%; max-width: 100%; overflow: hidden; padding: 7px 8px; font: inherit; font-size: 13.5px; text-overflow: ellipsis; cursor: pointer; }
+.setup-file::file-selector-button { margin-right: 12px; padding: 5px 12px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--soft); color: var(--ink); font: inherit; cursor: pointer; }
+.setup-file:hover::file-selector-button { border-color: var(--accent-line); color: var(--accent); }
+.setup-note { margin: 2px 0 14px; font-size: 13.5px; line-height: 1.7; }
+/* 搬数据、恢复备份的进度 */
+.setup-progress { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.setup-phase { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 14px; font-weight: 600; }
+.setup-phase-text { flex: 1 1 12em; min-width: 0; }
+.setup-bytes { margin-left: auto; color: var(--ink-3); font: 12px var(--mono); }
+.setup-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 18px; margin: 0 0 12px; padding: 0; list-style: none; }
+.setup-tables li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+.setup-tables code { overflow: hidden; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.setup-tables span { flex: none; color: var(--ink-3); font: 12px var(--mono); }
+.setup-tables li:last-child span { color: var(--accent); }
 .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
 .field-group { margin-bottom: 16px; }
 .field-label { margin: 0 0 6px; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
@@ -1176,6 +1197,11 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .upd-link { color: var(--accent); font-size: 13px; }
 .upd-notes { max-height: 260px; overflow-y: auto; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font-size: 14px; }
 .upd-cmd { margin: 0; padding: 10px 14px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font: 13px var(--mono); }
+/* 迁移令牌：安装向导里要填的两项 */
+.bak-token { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; padding: 10px 14px; border: 1px solid var(--accent-line); border-radius: var(--r-sm); background: var(--accent-soft); font-size: 13px; }
+.bak-token dt { color: var(--ink-2); }
+.bak-token dd { margin: 0; min-width: 0; }
+.bak-token code { font: 13px var(--mono); overflow-wrap: anywhere; user-select: all; }
 .upd-msg { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--r-sm); background: var(--soft); font-size: 14px; }
 .upd-msg span { overflow-wrap: anywhere; }
 .upd-good { border-left-color: var(--p-green); }

@@ -550,7 +550,14 @@ templ backupInner(d BackupData) {
 				if !d.MigrateOK {
 					<p class="upd-block">{ i18n.T(ctx, "bak.migrate_https") }</p>
 				} else if d.Token != "" {
-					<p class="hint">{ i18n.T(ctx, "bak.token_shown", bakClock(d.TokenExpires)) }</p>
+					<p class="hint">{ i18n.T(ctx, "bak.token_wizard", bakClock(d.TokenExpires)) }</p>
+					<dl class="bak-token">
+						<dt>{ i18n.T(ctx, "setup.move_url") }</dt>
+						<dd><code>{ d.SiteURL }</code></dd>
+						<dt>{ i18n.T(ctx, "setup.move_token") }</dt>
+						<dd><code>{ d.Token }</code></dd>
+					</dl>
+					<p class="hint">{ i18n.T(ctx, "bak.token_shown") }</p>
 					<pre class="upd-cmd"><code>{ d.migrateCmd(false) }</code></pre>
 					<p class="hint">{ i18n.T(ctx, "bak.token_docker") }</p>
 					<pre class="upd-cmd"><code>{ d.migrateCmd(true) }</code></pre>

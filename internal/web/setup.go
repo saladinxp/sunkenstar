@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -55,6 +56,9 @@ type Setup struct {
 	ready chan struct{}
 	next  atomic.Pointer[http.Handler]
 	admin string // 装好以后的管理员用户名（给日志用）
+
+	job    *setupJob // 正在从旧站或备份文件恢复数据（受 mu 保护）
+	failed *setupJob // 上一次恢复失败了：回到表单时显示原因
 }
 
 // SetupOptions 是安装向导的选项。
@@ -108,6 +112,7 @@ func NewSetup(cfg *config.Config, log *slog.Logger, opt SetupOptions) (*Setup, e
 	mux.HandleFunc("GET /setup", s.form)
 	mux.HandleFunc("POST /setup", s.submit)
 	mux.HandleFunc("POST /setup/db-test", s.testDB)
+	mux.HandleFunc("GET /setup/progress", s.progress)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet || r.Method == http.MethodHead {
 			http.Redirect(w, r, "/setup", http.StatusSeeOther)
@@ -272,6 +277,7 @@ var setupFields = []struct{ field, key string }{
 // full 表示访客填对了安装码，可以看服务器上的完整路径；没填对时只显示文件名，不把目录结构露给随便来的人。
 func (s *Setup) data(r *http.Request, full bool) views.SetupData {
 	d := views.SetupData{
+		Mode:       setupMode(r.URL.Query().Get("mode")),
 		Code:       r.URL.Query().Get("code"),
 		DBChoice:   s.dbChoice,
 		DB:         "sqlite",
@@ -359,7 +365,27 @@ func (s *Setup) render(w http.ResponseWriter, r *http.Request, status int, d vie
 }
 
 func (s *Setup) form(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, s.data(r, s.checkCode(r.URL.Query().Get("code"))))
+	if s.showProgress(w, r) {
+		return
+	}
+	d := s.data(r, s.checkCode(r.URL.Query().Get("code")))
+	s.mu.Lock()
+	failed := s.failed
+	s.mu.Unlock()
+	if failed != nil && failed.owns(r) && failed.mode == d.Mode {
+		d = failed.form // 上次填的内容放回去，令牌、密码和文件要重新填
+		d.Problem = failed.message(r.Context())
+	}
+	s.render(w, r, http.StatusOK, d)
+}
+
+// setupMode 把地址或表单里的安装方式整理成 new、move、file 之一。
+func setupMode(m string) string {
+	switch m {
+	case "move", "file":
+		return m
+	}
+	return "new"
 }
 
 func (s *Setup) setLang(w http.ResponseWriter, r *http.Request) {
@@ -381,11 +407,13 @@ type setupForm struct {
 	pgPassword string
 	password   string
 	password2  string
+	moveToken  string
 }
 
 func (s *Setup) readForm(r *http.Request) setupForm {
 	d := s.data(r, s.checkCode(r.PostFormValue("code")))
 	f := setupForm{SetupData: d}
+	f.Mode = setupMode(r.PostFormValue("mode"))
 	f.Code = r.PostFormValue("code")
 	if s.dbChoice {
 		f.DB = "sqlite"
@@ -420,6 +448,8 @@ func (s *Setup) readForm(r *http.Request) setupForm {
 	f.Email = strings.TrimSpace(r.PostFormValue("email"))
 	f.password = r.PostFormValue("password")
 	f.password2 = r.PostFormValue("password2")
+	f.MoveURL = strings.TrimSpace(r.PostFormValue("move_url"))
+	f.moveToken = strings.TrimSpace(r.PostFormValue("move_token"))
 	return f
 }
 
@@ -493,11 +523,13 @@ func (s *Setup) validate(f *setupForm) (driver, dsn string) {
 	if !theme.Valid(f.Site.Theme) {
 		f.Site.Theme = theme.Default
 	}
-	for k, v := range forum.ValidateRegister(f.Username, f.Email, f.password) {
-		errs[k] = v
-	}
-	if f.password2 != f.password && errs["password"] == "" {
-		errs["password2"] = "setup.err_password2"
+	if f.Mode == "new" { // 搬家和恢复不建管理员，账号都来自旧站
+		for k, v := range forum.ValidateRegister(f.Username, f.Email, f.password) {
+			errs[k] = v
+		}
+		if f.password2 != f.password && errs["password"] == "" {
+			errs["password2"] = "setup.err_password2"
+		}
 	}
 	f.Errors = errs
 	return driver, dsn
@@ -508,17 +540,42 @@ func hasControl(s string) bool {
 }
 
 func (s *Setup) submit(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
+	upload := "" // 上传的备份文件存在这里；交给后台恢复以后由它删，别的情况在这里删
+	defer func() {
+		if upload != "" {
+			_ = os.Remove(upload)
+		}
+	}()
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		// 上传备份文件：先限流再收文件。
+		if !s.limit.allow(client(r.Context()).ip) {
+			d := s.data(r, false)
+			d.Mode, d.Errors = "file", map[string]string{"form": "err.rate_limited"}
+			s.render(w, r, http.StatusTooManyRequests, d)
+			return
+		}
+		var err error
+		if upload, err = s.readUpload(w, r); err != nil {
+			s.log.Warn("上传备份文件失败", "err", err, "ip", client(r.Context()).ip)
+			d := s.data(r, false)
+			d.Mode, d.Problem = "file", i18n.T(r.Context(), "setup.err_upload", err.Error())
+			s.render(w, r, http.StatusBadRequest, d)
+			return
+		}
+	} else {
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		if !s.limit.allow(client(r.Context()).ip) {
+			f := s.readForm(r)
+			f.Errors = map[string]string{"form": "err.rate_limited"}
+			s.render(w, r, http.StatusTooManyRequests, f.SetupData)
+			return
+		}
 	}
 	f := s.readForm(r)
-	if !s.limit.allow(client(r.Context()).ip) {
-		f.Errors = map[string]string{"form": "err.rate_limited"}
-		s.render(w, r, http.StatusTooManyRequests, f.SetupData)
-		return
-	}
 	if !s.checkCode(f.Code) {
 		f.Errors = map[string]string{"code": "setup.err_code"}
 		s.log.Warn("安装码不对", "ip", client(r.Context()).ip)
@@ -526,6 +583,18 @@ func (s *Setup) submit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	driver, dsn := s.validate(&f)
+	var host string
+	var open func(context.Context) (io.ReadCloser, error)
+	switch f.Mode {
+	case "move":
+		host, open = s.moveSource(&f)
+	case "file":
+		if upload == "" {
+			f.Errors["backup"] = "setup.err_backup_file"
+		}
+		path := upload
+		open = func(context.Context) (io.ReadCloser, error) { return os.Open(path) }
+	}
 	if len(f.Errors) > 0 {
 		s.render(w, r, http.StatusUnprocessableEntity, f.SetupData)
 		return
@@ -540,6 +609,11 @@ func (s *Setup) submit(w http.ResponseWriter, r *http.Request) {
 	default:
 	}
 	fail := func(status int) { s.render(w, r, status, f.SetupData) }
+	if s.job != nil {
+		f.Problem = i18n.T(r.Context(), "setup.err_busy")
+		fail(http.StatusConflict)
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
@@ -570,6 +644,18 @@ func (s *Setup) submit(w http.ResponseWriter, r *http.Request) {
 	if err := config.SaveFile(s.cfg.File, s.settings(f, driver, dsn)); err != nil {
 		f.Problem = i18n.T(r.Context(), "setup.err_file", err.Error())
 		fail(http.StatusInternalServerError)
+		return
+	}
+	if f.Mode != "new" {
+		file := upload
+		upload = "" // 交给后台恢复，恢复完再删
+		s.startJob(w, r, f.SetupData, host, driver, dsn, open, func() {
+			if file != "" {
+				_ = os.Remove(file)
+			}
+		})
+		// 带上安装方式：后台很快就失败时（比如令牌不对），这个地址直接显示原来的表单和失败原因。
+		http.Redirect(w, r, "/setup?mode="+f.Mode, http.StatusSeeOther)
 		return
 	}
 	u, err := svc.Register(ctx, f.Username, f.Email, f.password)

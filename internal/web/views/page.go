@@ -754,6 +754,7 @@ type AuthData struct {
 	Banned    *forum.BannedError // 登录的账号被封禁了
 	Passkey   bool               // 这个地址上能用 Passkey 登录（HTTPS 加域名，或者 localhost）
 	OAuth     []OAuthButton      // 配好了的第三方登录
+	Moved     bool               // 安装向导刚从旧站搬完数据：提示用原来的账号登录
 }
 
 // OAuthButton 是登录页、注册页上的一个第三方登录按钮。
@@ -898,6 +899,7 @@ type OAuthStatus struct {
 
 // SetupData 是安装向导。
 type SetupData struct {
+	Mode       string // new（全新安装）、move（从旧站搬过来）、file（上传备份文件恢复）
 	Code       string // 安装码（从链接里带过来的，或者上次填的）
 	DBChoice   bool   // 能在网页上选数据库（没有用环境变量、命令行参数或配置文件指定过）
 	DB         string // sqlite 或 postgres
@@ -909,9 +911,74 @@ type SetupData struct {
 	Locked     map[string]string // 由环境变量或命令行参数设置、网页上改不了的项：表单字段名 → 环境变量名或 --参数名
 	Username   string
 	Email      string
+	MoveURL    string // 旧站地址（令牌不回填）
 	ConfigFile string // 设置会写到哪个文件
 	Problem    string // 其他出错的原话（比如写配置文件失败）
 	Errors     map[string]string
+}
+
+// SetupModes 是安装向导的三种方式。
+var SetupModes = []string{"new", "move", "file"}
+
+// setupModeURL 是切换安装方式的链接，带着链接里的安装码。
+func setupModeURL(code, mode string) templ.SafeURL {
+	v := url.Values{}
+	if mode != "new" {
+		v.Set("mode", mode)
+	}
+	if code != "" {
+		v.Set("code", code)
+	}
+	if len(v) == 0 {
+		return "/setup"
+	}
+	return templ.SafeURL("/setup?" + v.Encode())
+}
+
+// setupFormAttrs 是表单的额外属性：上传备份文件时要用 multipart 编码。
+func setupFormAttrs(mode string) templ.Attributes {
+	if mode == "file" {
+		return templ.Attributes{"enctype": "multipart/form-data"}
+	}
+	return nil
+}
+
+// setupIntroKey 是页首那句说明：搬家和恢复不建管理员，用旧站的账号登录。
+func setupIntroKey(mode string) string {
+	if mode == "new" {
+		return "setup.intro"
+	}
+	return "setup.intro_restore"
+}
+
+// setupSubmitKey 是提交按钮的文案。
+func setupSubmitKey(mode string) string {
+	switch mode {
+	case "move":
+		return "setup.submit_move"
+	case "file":
+		return "setup.submit_file"
+	}
+	return "setup.submit"
+}
+
+// SetupProgressData 是从旧站搬数据、恢复备份时的进度。
+type SetupProgressData struct {
+	Mode    string // move 或 file
+	Mine    bool   // 是这个浏览器提交的：显示详细进度；别人打开只看到"正在恢复"
+	Phase   string // connect、receive、read、load、verify、done
+	Host    string // 旧站的主机名
+	Tables  []SetupTable
+	Rows    int64
+	Elapsed string
+	Got     string // 已经收到（读了）多少，比如 13.5 MB；还没开始时为空
+	Total   string // 备份文件一共多大；从旧站拉取时不知道，为空
+}
+
+// SetupTable 是导入完的一张表。
+type SetupTable struct {
+	Name string
+	Rows int64
 }
 
 // SetupPG 是安装向导里 PostgreSQL 的连接信息（密码不回填）。
