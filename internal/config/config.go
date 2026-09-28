@@ -18,6 +18,7 @@ import (
 	_ "time/tzdata"
 
 	"sunkenstar/internal/mail"
+	"sunkenstar/internal/s3"
 	"sunkenstar/internal/theme"
 	"sunkenstar/internal/update"
 	"sunkenstar/internal/upload"
@@ -43,6 +44,17 @@ type Config struct {
 	UpdateToken string // 更新源是私有仓库时的访问令牌，只从环境变量读，免得出现在进程列表里
 
 	BackupKeep int // 每天自动备份、保留最近几份；0 表示不自动备份
+
+	// 备份上传到 S3 兼容的对象存储（异地备份）。没设置桶表示不上传。
+	// 接口地址、区域、密钥、地址写法没填的，沿用图片那组 SUNKENSTAR_S3_* 设置。
+	BackupS3Bucket      string
+	BackupS3Endpoint    string
+	BackupS3Region      string
+	BackupS3AccessKey   string // 只从环境变量或配置文件读
+	BackupS3SecretKey   string // 只从环境变量或配置文件读
+	BackupS3VirtualHost bool
+	BackupS3Prefix      string // 对象名前缀，默认 backups/
+	BackupS3Keep        int    // 远端保留最近几份，默认 30；0 表示从不删除远端的备份
 
 	Timezone string         // 站点时区（IANA 名字，比如 Asia/Shanghai），签到按它换日；留空用服务器的时区
 	Location *time.Location // Timezone 解析出来的时区
@@ -276,6 +288,14 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	c.UpdateToken = os.Getenv("SUNKENSTAR_UPDATE_TOKEN")
 	fs.StringVar(&c.Timezone, "timezone", env("SUNKENSTAR_TIMEZONE", ""), "站点时区，比如 Asia/Shanghai，签到按它换日；留空用服务器的时区 (SUNKENSTAR_TIMEZONE)")
 	keep := fs.String("backup-keep", env("SUNKENSTAR_BACKUP_KEEP", "7"), "每天凌晨 3 点自动备份，保留最近几份；0 表示不自动备份 (SUNKENSTAR_BACKUP_KEEP)")
+	fs.StringVar(&c.BackupS3Bucket, "backup-s3-bucket", env("SUNKENSTAR_BACKUP_S3_BUCKET", ""), "每次备份完上传到这个桶（异地备份），留空表示不上传 (SUNKENSTAR_BACKUP_S3_BUCKET)")
+	fs.StringVar(&c.BackupS3Endpoint, "backup-s3-endpoint", env("SUNKENSTAR_BACKUP_S3_ENDPOINT", ""), "备份用的对象存储接口地址，留空沿用 SUNKENSTAR_S3_ENDPOINT (SUNKENSTAR_BACKUP_S3_ENDPOINT)")
+	fs.StringVar(&c.BackupS3Region, "backup-s3-region", env("SUNKENSTAR_BACKUP_S3_REGION", ""), "备份用的对象存储区域，留空沿用 SUNKENSTAR_S3_REGION (SUNKENSTAR_BACKUP_S3_REGION)")
+	bvhost := fs.String("backup-s3-virtual-host", env("SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST", ""), "备份用 桶名.接口域名 的地址，留空沿用 SUNKENSTAR_S3_VIRTUAL_HOST (SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST)")
+	fs.StringVar(&c.BackupS3Prefix, "backup-s3-prefix", env("SUNKENSTAR_BACKUP_S3_PREFIX", "backups/"), "备份在桶里的目录 (SUNKENSTAR_BACKUP_S3_PREFIX)")
+	bkeep := fs.String("backup-s3-keep", env("SUNKENSTAR_BACKUP_S3_KEEP", "30"), "对象存储里保留最近几份备份；0 表示从不删除 (SUNKENSTAR_BACKUP_S3_KEEP)")
+	c.BackupS3AccessKey = os.Getenv("SUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID")
+	c.BackupS3SecretKey = os.Getenv("SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY")
 	maxMB := fs.String("upload-max-mb", env("SUNKENSTAR_UPLOAD_MAX_MB", "10"), "单张图片最大几 MB；0 表示不能上传图片 (SUNKENSTAR_UPLOAD_MAX_MB)")
 	fs.StringVar(&c.UploadStorage, "upload-storage", env("SUNKENSTAR_UPLOAD_STORAGE", StorageLocal), "图片存在哪：local、s3、imghost (SUNKENSTAR_UPLOAD_STORAGE)")
 	fs.StringVar(&c.S3Endpoint, "s3-endpoint", env("SUNKENSTAR_S3_ENDPOINT", ""), "对象存储的接口地址，留空表示 AWS S3 (SUNKENSTAR_S3_ENDPOINT)")
@@ -363,6 +383,23 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	if _, err := c.UploadStore(); err != nil {
 		return nil, err
 	}
+	if c.BackupS3Keep, err = strconv.Atoi(strings.TrimSpace(*bkeep)); err != nil || c.BackupS3Keep < 0 {
+		return nil, fmt.Errorf("SUNKENSTAR_BACKUP_S3_KEEP 要填 0 或正整数：%q", *bkeep)
+	}
+	c.BackupS3VirtualHost = c.S3VirtualHost
+	if v := strings.TrimSpace(*bvhost); v != "" {
+		if c.BackupS3VirtualHost, err = strconv.ParseBool(v); err != nil {
+			return nil, fmt.Errorf("SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST 要填 true 或 false：%q", *bvhost)
+		}
+	}
+	c.BackupS3Bucket = strings.TrimSpace(c.BackupS3Bucket)
+	c.BackupS3Prefix = strings.TrimLeft(strings.TrimSpace(c.BackupS3Prefix), "/")
+	if c.BackupS3Prefix != "" && !strings.HasSuffix(c.BackupS3Prefix, "/") {
+		c.BackupS3Prefix += "/"
+	}
+	if _, err := c.BackupRemote(); err != nil {
+		return nil, err
+	}
 	c.SMTPHost = strings.TrimSpace(c.SMTPHost)
 	if c.SMTPPort, err = strconv.Atoi(strings.TrimSpace(*smtpPort)); err != nil {
 		return nil, fmt.Errorf("SUNKENSTAR_SMTP_PORT 要填端口号：%q", *smtpPort)
@@ -432,14 +469,16 @@ func (c *Config) applyFile(fs *flag.FlagSet, known map[string]bool, path string)
 		}
 	}
 	secrets := map[string]*string{
-		"SUNKENSTAR_UPDATE_TOKEN":         &c.UpdateToken,
-		"SUNKENSTAR_S3_ACCESS_KEY_ID":     &c.S3AccessKey,
-		"SUNKENSTAR_S3_SECRET_ACCESS_KEY": &c.S3SecretKey,
-		"SUNKENSTAR_IMGHOST_HEADER":       &c.ImgHostHeader,
-		"SUNKENSTAR_SMTP_PASSWORD":        &c.SMTPPassword,
-		"SUNKENSTAR_OAUTH_GITHUB_SECRET":  &c.OAuthGitHubSecret,
-		"SUNKENSTAR_OAUTH_GOOGLE_SECRET":  &c.OAuthGoogleSecret,
-		"SUNKENSTAR_OAUTH_DISCORD_SECRET": &c.OAuthDiscordSecret,
+		"SUNKENSTAR_UPDATE_TOKEN":                &c.UpdateToken,
+		"SUNKENSTAR_S3_ACCESS_KEY_ID":            &c.S3AccessKey,
+		"SUNKENSTAR_S3_SECRET_ACCESS_KEY":        &c.S3SecretKey,
+		"SUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID":     &c.BackupS3AccessKey,
+		"SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY": &c.BackupS3SecretKey,
+		"SUNKENSTAR_IMGHOST_HEADER":              &c.ImgHostHeader,
+		"SUNKENSTAR_SMTP_PASSWORD":               &c.SMTPPassword,
+		"SUNKENSTAR_OAUTH_GITHUB_SECRET":         &c.OAuthGitHubSecret,
+		"SUNKENSTAR_OAUTH_GOOGLE_SECRET":         &c.OAuthGoogleSecret,
+		"SUNKENSTAR_OAUTH_DISCORD_SECRET":        &c.OAuthDiscordSecret,
 	}
 	for _, key := range secretKeys {
 		if *secrets[key] != "" {
@@ -468,6 +507,45 @@ func (c *Config) applyFile(fs *flag.FlagSet, known map[string]bool, path string)
 		}
 	}
 	return nil
+}
+
+// BackupRemote 返回异地备份用的对象存储；没设置 SUNKENSTAR_BACKUP_S3_BUCKET 时返回 nil。
+func (c *Config) BackupRemote() (*s3.Client, error) {
+	if c.BackupS3Bucket == "" {
+		return nil, nil
+	}
+	or := func(a, b string) string {
+		if a != "" {
+			return a
+		}
+		return b
+	}
+	cl := &s3.Client{
+		Endpoint: or(c.BackupS3Endpoint, c.S3Endpoint), Region: or(c.BackupS3Region, c.S3Region), Bucket: c.BackupS3Bucket,
+		AccessKey: or(c.BackupS3AccessKey, c.S3AccessKey), SecretKey: or(c.BackupS3SecretKey, c.S3SecretKey), VirtualHost: c.BackupS3VirtualHost,
+	}
+	if cl.AccessKey == "" || cl.SecretKey == "" {
+		return nil, errors.New("备份上传到对象存储时要设置 SUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID 和 SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY（和图片共用一组密钥的话，设置 SUNKENSTAR_S3_ACCESS_KEY_ID 和 SUNKENSTAR_S3_SECRET_ACCESS_KEY）")
+	}
+	if cl.Endpoint == "" && (cl.Region == "" || cl.Region == "auto") {
+		return nil, errors.New("备份传到 AWS S3 时要在 SUNKENSTAR_BACKUP_S3_REGION 填桶所在的区域，比如 us-east-1；其他对象存储要填 SUNKENSTAR_BACKUP_S3_ENDPOINT")
+	}
+	if cl.Endpoint != "" {
+		if u, err := url.Parse(cl.Endpoint); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			return nil, fmt.Errorf("SUNKENSTAR_BACKUP_S3_ENDPOINT 格式不对：%q", cl.Endpoint)
+		}
+	}
+	if strings.Contains(c.BackupS3Prefix, "..") || strings.ContainsAny(c.BackupS3Prefix, "\\?#") {
+		return nil, fmt.Errorf("SUNKENSTAR_BACKUP_S3_PREFIX 格式不对：%q", c.BackupS3Prefix)
+	}
+	// 图片桶是公开的（访客直接从那里读图片），备份包里有邮箱和密码哈希，不能放在一起。
+	if c.UploadStorage == StorageS3 {
+		img := &s3.Client{Endpoint: c.S3Endpoint, Region: c.S3Region, Bucket: c.S3Bucket, VirtualHost: c.S3VirtualHost}
+		if img.Same(cl) {
+			return nil, errors.New("备份不能和图片放在同一个桶里：图片桶是公开的，备份里有用户的邮箱和密码哈希。请另建一个不公开的桶，填到 SUNKENSTAR_BACKUP_S3_BUCKET")
+		}
+	}
+	return cl, nil
 }
 
 // HTTPS 表示站点是否对外使用 HTTPS（根据 BaseURL 判断）。

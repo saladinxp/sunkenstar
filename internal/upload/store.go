@@ -1,24 +1,19 @@
 package upload
 
 import (
-	"bytes"
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
+
+	"sunkenstar/internal/s3"
 )
 
 // KeyRe 是图片路径的格式：年/月/32 位十六进制.扩展名。
@@ -161,128 +156,32 @@ type S3 struct {
 	Now    func() time.Time
 }
 
-func (s *S3) Name() string {
-	host := s.Endpoint
-	if host == "" {
-		host = "s3." + s.Region + ".amazonaws.com"
-	}
-	return s.Bucket + " @ " + strings.TrimPrefix(strings.TrimPrefix(host, "https://"), "http://")
-}
+func (s *S3) Name() string { return s.client().Name() }
 
 // URL 是访客看到的图片地址。
 func (s *S3) URL(key string) string { return strings.TrimRight(s.PublicURL, "/") + "/" + key }
 
-func (s *S3) objectURL(key string) string {
-	if s.Endpoint == "" {
-		return "https://" + s.Bucket + ".s3." + s.Region + ".amazonaws.com/" + key
+func (s *S3) client() *s3.Client {
+	return &s3.Client{
+		Endpoint: s.Endpoint, VirtualHost: s.VirtualHost, Region: s.Region, Bucket: s.Bucket,
+		AccessKey: s.AccessKey, SecretKey: s.SecretKey, HTTP: s.Client, Now: s.Now,
 	}
-	ep := strings.TrimRight(s.Endpoint, "/")
-	if s.VirtualHost {
-		if u, err := url.Parse(ep); err == nil && u.Host != "" {
-			u.Host = s.Bucket + "." + u.Host
-			return u.String() + "/" + key
-		}
-	}
-	return ep + "/" + s.Bucket + "/" + key
 }
+
+func (s *S3) objectURL(key string) string { return s.client().ObjectURL(key) }
 
 func (s *S3) Put(ctx context.Context, key string, data []byte) (string, error) {
 	if !KeyRe.MatchString(key) {
 		return "", fmt.Errorf("图片路径格式不对：%q", key)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, s.objectURL(key), bytes.NewReader(data))
-	if err != nil {
-		return "", err
+	if s.Client == nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 60*time.Second)
+		defer cancel()
 	}
-	req.Header.Set("Content-Type", ContentType(key))
-	req.Header.Set("Cache-Control", CacheControl)
-	now := time.Now
-	if s.Now != nil {
-		now = s.Now
-	}
-	sum := sha256.Sum256(data)
-	sign(req, s.AccessKey, s.SecretKey, s.Region, hex.EncodeToString(sum[:]), now())
-	c := s.Client
-	if c == nil {
-		c = &http.Client{Timeout: 60 * time.Second}
-	}
-	resp, err := c.Do(req)
-	if err != nil {
+	h := http.Header{"Content-Type": {ContentType(key)}, "Cache-Control": {CacheControl}}
+	if err := s.client().PutBytes(ctx, key, data, h); err != nil {
 		return "", fmt.Errorf("上传到对象存储失败：%w", err)
 	}
-	defer resp.Body.Close()
-	if resp.StatusCode/100 != 2 {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return "", fmt.Errorf("上传到对象存储失败：HTTP %d %s", resp.StatusCode, strings.TrimSpace(string(msg)))
-	}
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
 	return Path(key), nil
-}
-
-// sign 按 AWS 签名第 4 版（SigV4）给请求签名。签 host、Content-Type、Cache-Control、Date、Range 和所有 x-amz-* 头。
-// 只用到不带查询参数的请求。
-func sign(req *http.Request, accessKey, secretKey, region, payloadHash string, t time.Time) {
-	amzDate := t.UTC().Format("20060102T150405Z")
-	date := amzDate[:8]
-	req.Header.Set("X-Amz-Date", amzDate)
-	req.Header.Set("X-Amz-Content-Sha256", payloadHash)
-
-	headers := map[string]string{"host": req.URL.Host}
-	for k, vs := range req.Header {
-		lk := strings.ToLower(k)
-		switch {
-		case lk == "content-type", lk == "cache-control", lk == "date", lk == "range", strings.HasPrefix(lk, "x-amz-"):
-			trimmed := make([]string, len(vs))
-			for i, v := range vs {
-				trimmed[i] = strings.Join(strings.Fields(v), " ")
-			}
-			headers[lk] = strings.Join(trimmed, ",")
-		}
-	}
-	names := make([]string, 0, len(headers))
-	for k := range headers {
-		names = append(names, k)
-	}
-	sort.Strings(names)
-	var ch strings.Builder
-	for _, k := range names {
-		ch.WriteString(k + ":" + headers[k] + "\n")
-	}
-	signed := strings.Join(names, ";")
-
-	uri := encodePath(req.URL.Path)
-	req.URL.RawPath = uri
-	creq := strings.Join([]string{req.Method, uri, "", ch.String(), signed, payloadHash}, "\n")
-	scope := date + "/" + region + "/s3/aws4_request"
-	h := sha256.Sum256([]byte(creq))
-	sts := "AWS4-HMAC-SHA256\n" + amzDate + "\n" + scope + "\n" + hex.EncodeToString(h[:])
-	k := hmacSHA256([]byte("AWS4"+secretKey), date)
-	k = hmacSHA256(k, region)
-	k = hmacSHA256(k, "s3")
-	k = hmacSHA256(k, "aws4_request")
-	sig := hex.EncodeToString(hmacSHA256(k, sts))
-	req.Header.Set("Authorization", "AWS4-HMAC-SHA256 Credential="+accessKey+"/"+scope+", SignedHeaders="+signed+", Signature="+sig)
-}
-
-func hmacSHA256(key []byte, msg string) []byte {
-	m := hmac.New(sha256.New, key)
-	m.Write([]byte(msg))
-	return m.Sum(nil)
-}
-
-// encodePath 按 S3 的规则编码路径：除了字母、数字和 -_.~ 以外都写成 %XX，斜杠保留。
-func encodePath(p string) string {
-	if p == "" {
-		return "/"
-	}
-	var b strings.Builder
-	for i := 0; i < len(p); i++ {
-		c := p[i]
-		if c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.' || c == '~' || c == '/' {
-			b.WriteByte(c)
-		} else {
-			fmt.Fprintf(&b, "%%%02X", c)
-		}
-	}
-	return b.String()
 }

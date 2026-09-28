@@ -614,6 +614,7 @@ a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--acc
 .post-author { color: var(--ink); font-size: 14.5px; font-weight: 600; }
 .badge { padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); color: var(--ink-2); font-size: 11px; font-weight: 600; line-height: 1.7; }
 .badge-op { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+.badge-ok { border-color: color-mix(in srgb, var(--p-green) 40%, transparent); background: color-mix(in srgb, var(--p-green) 10%, transparent); color: color-mix(in srgb, var(--p-green) 70%, var(--ink)); }
 .floor { color: var(--ink-3); font: 11.5px var(--mono); white-space: nowrap; }
 .floor-special { padding: 0 7px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); font: 600 11.5px/1.75 var(--sans); }
 
@@ -1182,7 +1183,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .upd-sys dt { color: var(--ink-3); font: 600 10.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
 .upd-sys dd { margin: 4px 0 0; font-size: 13.5px; overflow-wrap: break-word; }
 .mono { font-family: var(--mono); }
-.upd-body { display: grid; gap: 12px; padding: 16px 18px 18px; }
+.upd-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 18px 18px; }
 .upd-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .upd-row form { margin: 0; }
 .upd-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
@@ -1220,12 +1221,21 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .bak-nowrap { white-space: nowrap; font-size: 13px; }
 .bak-name { font-size: 13px; }
 .bak-name code { overflow-wrap: anywhere; }
-.bak-name .badge { margin-left: 6px; }
+.bak-name .badge { display: inline-block; margin-left: 6px; white-space: nowrap; }
 .bak-act { display: flex; justify-content: flex-end; gap: 6px; white-space: nowrap; }
 .bak-act form { margin: 0; }
 .bak-sub { margin: 0; font-weight: 600; }
 .bak .upd-cmd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cmd-flag { white-space: nowrap; }
 .upd-body .bak-hint { margin: 0; font-size: 12.5px; line-height: 1.7; }
+.bak-where { flex: 1 1 260px; margin: 0; font-size: 14px; line-height: 1.7; }
+.bak-where code { margin-left: .35em; font: 13px var(--mono); overflow-wrap: anywhere; }
+:lang(en) .bak-where code { margin-left: 0; }
+.bak-remote-err code { display: block; flex-basis: 100%; margin-top: 2px; color: var(--ink-2); font: 12.5px var(--mono); overflow-wrap: anywhere; }
+.form-error.bak-remote-err { margin: 0; }
+.bak-remote-list summary { width: fit-content; color: var(--ink-2); font-size: 14px; cursor: pointer; }
+.bak-remote-list summary:hover { color: var(--ink); }
+.bak-remote-list[open] summary { margin-bottom: 8px; }
 .upd-spin { flex: none; width: 14px; height: 14px; border: 2px solid var(--accent-line); border-top-color: var(--accent); border-radius: 50%; animation: upd-spin .8s linear infinite; }
 @keyframes upd-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .upd-spin { animation: none; } }
@@ -1233,6 +1243,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 /* 导航里的管理入口和"有新版本"的小点 */
 .nav-admin { display: inline-flex; align-items: center; padding: 6px 8px; color: var(--ink-2); font-size: 14px; white-space: nowrap; }
 .nav-admin:hover { color: var(--ink); }
+.nav-admin-icon { display: none; }
 .upd-dot { display: inline-block; flex: none; width: 7px; height: 7px; margin-left: 5px; border-radius: 50%; background: var(--p-red); vertical-align: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -1451,6 +1462,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .upd-body { padding: 14px; }
   .bak-files .table th:first-child, .bak-files .table td:first-child { display: none; }
   .bak-act { flex-direction: column; align-items: stretch; }
+  .bak-files .table td, .bak-files .table th { padding-left: 8px; padding-right: 8px; }
   :root { --head-h: 56px; }
   .wrap { padding-left: 14px; padding-right: 14px; }
   .brand-name { font-size: 16px; }
@@ -1522,4 +1534,18 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* 很窄的手机（320–400px）：英文站名和页头按钮挤不下，收紧一点，"管理"换成图标。 */
+@media (max-width: 400px) {
+  .top .brand { gap: 6px; }
+  .top .brand > .mark { width: 26px; height: 26px; }
+  .top .brand-name { font-size: 13px; letter-spacing: .05em; }
+  .top .nav-link { font-size: 13px; }
+  .top .nav { gap: 6px; }
+  .top .icon-btn { width: 32px; height: 32px; }
+  .top .nav .btn-sm { padding-left: 10px; padding-right: 10px; }
+  .top .nav-admin { padding: 6px 4px; }
+  .top .nav-admin-icon { display: block; }
+  .top .nav-admin-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }

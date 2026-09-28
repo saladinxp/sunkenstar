@@ -16,6 +16,7 @@ import (
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/s3/s3test"
 )
 
 func TestAdminBackup(t *testing.T) {
@@ -28,7 +29,7 @@ func TestAdminBackup(t *testing.T) {
 
 	res, html := e.do(admin, "GET", "/admin", nil, nil)
 	expect(t, res, 200)
-	for _, want := range []string{`id="backup"`, "立即备份", "还没有备份", "生成迁移令牌", "sunkenstar restore "} {
+	for _, want := range []string{`id="backup"`, "立即备份", "还没有备份", "生成迁移令牌", "sunkenstar restore ", "异地备份", "SUNKENSTAR_BACKUP_S3_BUCKET"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("管理页缺少 %q", want)
 		}
@@ -93,6 +94,88 @@ func TestAdminBackup(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(e.cfg.BackupDir(), name)); !os.IsNotExist(err) {
 		t.Fatal("备份文件没删掉")
 	}
+}
+
+// TestAdminBackupRemote：设置了对象存储，备份完自动传上去，后台显示远端的情况，失败了能重试。
+func TestAdminBackupRemote(t *testing.T) {
+	srv := s3test.New()
+	defer srv.Close()
+	t.Setenv("SUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID", srv.AccessKey)
+	t.Setenv("SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY", srv.SecretKey)
+	e := newEnvArgs(t, "--backup-s3-bucket", srv.Bucket, "--backup-s3-endpoint", srv.URL, "--backup-s3-keep", "2")
+	hx := map[string]string{"HX-Request": "true"}
+	admin := e.client(true)
+	e.do(admin, "POST", "/register", url.Values{"username": {"站长"}, "email": {"a@example.com"}, "password": {"password-1"}}, nil)
+	member := e.client(true)
+	e.do(member, "POST", "/register", url.Values{"username": {"路人"}, "email": {"m@example.com"}, "password": {"password-2"}}, nil)
+
+	// 第一次打开：远端列表在后台读，区块轮询到读完。
+	_, frag := e.do(admin, "GET", "/admin/backup", nil, hx)
+	host := strings.TrimPrefix(srv.URL, "http://")
+	for _, want := range []string{"异地备份", "每次备份完传一份到", "forum/backups/ @ " + host, "远端保留最近 2 份", "立即上传", "sunkenstar restore remote:latest <span class=\"cmd-flag\">--force</span>"} {
+		if !strings.Contains(frag, want) {
+			t.Errorf("区块里缺少 %q", want)
+		}
+	}
+	waitFor := func(want string) string {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			_, frag := e.do(admin, "GET", "/admin/backup", nil, hx)
+			if strings.Contains(frag, want) && !strings.Contains(frag, `hx-trigger="every 1s"`) {
+				return frag
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("一直没等到 %q：%.1500s", want, frag)
+			}
+			time.Sleep(30 * time.Millisecond)
+		}
+	}
+	waitFor("远端还没有备份")
+
+	// 普通用户不能点上传。
+	res, _ := e.do(member, "POST", "/admin/backup/sync", url.Values{}, hx)
+	expect(t, res, http.StatusForbidden)
+
+	// 立即备份：备份完传上去。
+	e.do(admin, "POST", "/admin/backup", url.Values{}, hx)
+	frag = waitFor("已上传 1 份")
+	name := regexp.MustCompile(`sunkenstar-backup-[0-9-]+\.tar\.zst`).FindString(frag)
+	if !strings.Contains(frag, "远端有 1 份") || !strings.Contains(frag, `badge-ok`) {
+		t.Fatalf("应该显示远端有 1 份，本地那份标上已上传：%.2000s", frag)
+	}
+	if _, ok := srv.Object("backups/" + name); !ok {
+		t.Fatalf("对象存储里没有 %s：%v", name, srv.Keys())
+	}
+
+	// 上传失败：显示原因和重试按钮，本地备份照样在。
+	srv.SetFail("PUT", http.StatusForbidden)
+	time.Sleep(1100 * time.Millisecond) // 备份文件名精确到秒
+	e.do(admin, "POST", "/admin/backup", url.Values{}, hx)
+	frag = waitFor("上传到对象存储失败")
+	for _, want := range []string{"还有 1 份没传", "HTTP 403", "本地的备份不受影响", "立即上传", "备份完成"} {
+		if !strings.Contains(frag, want) {
+			t.Errorf("失败时区块里缺少 %q：%.2500s", want, frag)
+		}
+	}
+	if !strings.Contains(e.logs.String(), "上传备份到对象存储失败") {
+		t.Error("日志里应该记下上传失败")
+	}
+
+	// 重试成功。
+	srv.SetFail("PUT", 0)
+	res, _ = e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
+	expect(t, res, 200)
+	frag = waitFor("已上传 1 份")
+	if strings.Contains(frag, "上传到对象存储失败") || !strings.Contains(frag, "远端有 2 份") {
+		t.Fatalf("重试以后应该是两份：%.2000s", frag)
+	}
+	if !strings.Contains(e.logs.String(), "管理员开始上传备份到对象存储") {
+		t.Error("日志里应该记下谁点了上传")
+	}
+	// 再点一次：没有要传的。
+	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
+	waitFor("远端已经是最新的")
 }
 
 func TestMigrate(t *testing.T) {

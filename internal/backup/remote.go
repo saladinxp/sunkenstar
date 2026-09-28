@@ -1,0 +1,278 @@
+package backup
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"sunkenstar/internal/s3"
+)
+
+// RemoteTTL 是后台页面上远端列表的缓存时间。
+const RemoteTTL = 2 * time.Minute
+
+// ErrNoRemote 表示没有设置异地备份。
+var ErrNoRemote = errors.New("没有设置对象存储（SUNKENSTAR_BACKUP_S3_BUCKET）")
+
+// Remote 是异地备份的位置：S3 兼容对象存储（R2、S3、B2、MinIO……）里的一个目录。
+// 每次备份完，把备份包传上去，远端只留最近 Keep 份。
+type Remote struct {
+	Client *s3.Client
+	Prefix string // 对象名前缀，比如 backups/
+	Keep   int    // 远端保留最近几份；0 表示从不删除远端的备份
+}
+
+// SyncResult 是一次上传到远端的结果。
+type SyncResult struct {
+	Uploaded int   // 传了几个
+	Bytes    int64 // 传了多少字节
+	Deleted  int   // 删了远端几个超出保留份数的
+	Pending  int   // 还有几个没传（失败时）
+	// 失败时：Step 是 list（读远端列表）、upload（上传）或 delete（删除旧的），File 是出错的文件，Err 是原因。
+	Step     string
+	File     string
+	Err      string
+	Started  time.Time
+	Finished time.Time
+}
+
+// RemoteStatus 是后台页面上异地备份的状态。
+type RemoteStatus struct {
+	Name    string // 桶 @ 服务地址
+	Where   string // 桶/前缀 @ 服务地址
+	Prefix  string
+	Keep    int
+	Files   []File // 远端的备份包，从新到旧
+	Loaded  bool   // 读到过远端列表
+	Loading bool   // 正在读远端列表
+	Err     string // 读远端列表失败的原因
+	Last    *SyncResult
+}
+
+// List 列出远端的备份包，从新到旧（按文件名里的时间）。
+func (r *Remote) List(ctx context.Context) ([]File, error) {
+	objs, err := r.Client.List(ctx, r.Prefix)
+	if err != nil {
+		return nil, err
+	}
+	var out []File
+	for _, o := range objs {
+		name := strings.TrimPrefix(o.Key, r.Prefix)
+		if strings.Contains(name, "/") || fileKind(name) != "backup" {
+			continue
+		}
+		f := File{Name: name, Size: o.Size, Time: o.Modified, Kind: "backup", Remote: true}
+		// 显示备份的时间，不是上传的时间（补传的那几份上传得晚）。
+		if t, ok := nameTime(name); ok {
+			f.Time = t
+		}
+		out = append(out, f)
+	}
+	sortNewest(out)
+	return out, nil
+}
+
+// Open 从远端下载一个备份包；name 为 latest 时取最新的一个。返回内容和文件信息，用完要关掉。
+func (r *Remote) Open(ctx context.Context, name string) (io.ReadCloser, File, error) {
+	if name == "latest" || name == "" {
+		files, err := r.List(ctx)
+		if err != nil {
+			return nil, File{}, err
+		}
+		if len(files) == 0 {
+			return nil, File{}, fmt.Errorf("%s 里还没有备份", r.Client.Name()+"/"+r.Prefix)
+		}
+		name = files[0].Name
+	}
+	if name != filepath.Base(name) || strings.ContainsAny(name, `/\`) || fileKind(name) != "backup" {
+		return nil, File{}, ErrNotFound
+	}
+	rc, n, err := r.Client.Get(ctx, r.Prefix+name)
+	if s3.NotFound(err) {
+		return nil, File{}, fmt.Errorf("%w：%s", ErrNotFound, r.Prefix+name)
+	}
+	if err != nil {
+		return nil, File{}, err
+	}
+	return rc, File{Name: name, Size: n, Kind: "backup", Remote: true}, nil
+}
+
+// nameTime 从备份包的文件名里读出备份的时间（文件名里是 UTC）。
+func nameTime(name string) (time.Time, bool) {
+	s := strings.TrimSuffix(strings.TrimPrefix(name, Prefix), Ext)
+	if len(s) < 15 {
+		return time.Time{}, false
+	}
+	t, err := time.ParseInLocation("20060102-150405", s[:15], time.UTC)
+	return t, err == nil
+}
+
+func sortNewest(files []File) {
+	slices.SortFunc(files, func(a, b File) int { return strings.Compare(backupKey(b.Name), backupKey(a.Name)) })
+}
+
+// planSync 算出要上传和要删除的：本地和远端合起来最新的 keep 份（keep 为 0 表示全部）应该都在远端，
+// 其中远端没有的（或者大小对不上的）从本地传上去；远端超出这些的删掉。要上传的从新到旧排。
+func planSync(local, remote []File, keep int) (up []File, del []string) {
+	have := map[string]int64{}
+	for _, f := range remote {
+		have[f.Name] = f.Size
+	}
+	all := map[string]bool{}
+	for _, f := range local {
+		all[f.Name] = true
+	}
+	for _, f := range remote {
+		all[f.Name] = true
+	}
+	names := make([]string, 0, len(all))
+	for n := range all {
+		names = append(names, n)
+	}
+	slices.SortFunc(names, func(a, b string) int { return strings.Compare(backupKey(b), backupKey(a)) })
+	if keep > 0 && len(names) > keep {
+		names = names[:keep]
+	}
+	want := map[string]bool{}
+	for _, n := range names {
+		want[n] = true
+	}
+	sortNewest(local)
+	for _, f := range local {
+		if size, ok := have[f.Name]; want[f.Name] && (!ok || size != f.Size) {
+			up = append(up, f)
+		}
+	}
+	for _, f := range remote {
+		if !want[f.Name] {
+			del = append(del, f.Name)
+		}
+	}
+	return up, del
+}
+
+// sync 把本地的备份包传到远端，再删掉远端超出保留份数的。调用方要先 claim。
+func (m *Manager) sync(ctx context.Context) *SyncResult {
+	r := m.opt.Remote
+	res := &SyncResult{Started: m.opt.Now()}
+	fail := func(step, file string, err error) {
+		res.Step, res.File, res.Err = step, file, err.Error()
+	}
+	lctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	remote, err := r.List(lctx)
+	cancel()
+	if err != nil {
+		fail("list", "", err)
+	} else {
+		files, ferr := m.Files()
+		var local []File
+		for _, f := range files {
+			if f.Kind == "backup" {
+				local = append(local, f)
+			}
+		}
+		up, del := planSync(local, remote, r.Keep)
+		if ferr != nil {
+			fail("list", "", ferr)
+			up, del = nil, nil
+		}
+		for i, f := range up {
+			err := r.Client.PutFile(ctx, r.Prefix+f.Name, filepath.Join(m.opt.Dir, f.Name), http.Header{"Content-Type": {"application/zstd"}})
+			if err != nil {
+				fail("upload", f.Name, err)
+				res.Pending = len(up) - i
+				break
+			}
+			res.Uploaded++
+			res.Bytes += f.Size
+		}
+		// 上传没成功就先不删远端的旧备份：宁可多留几份。
+		for _, name := range del {
+			if res.Err != "" {
+				break
+			}
+			if err := r.Client.Delete(ctx, r.Prefix+name); err != nil {
+				fail("delete", name, err)
+				break
+			}
+			res.Deleted++
+		}
+		lctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		remote, err = r.List(lctx)
+		cancel()
+	}
+	res.Finished = m.opt.Now()
+	m.mu.Lock()
+	m.lastSync = res
+	m.setRemoteLocked(remote, err)
+	m.mu.Unlock()
+	took := res.Finished.Sub(res.Started).Round(time.Millisecond)
+	if res.Err != "" {
+		m.opt.Log.Error("上传备份到对象存储失败", "remote", r.Client.Name(), "step", res.Step, "file", res.File, "err", res.Err,
+			"uploaded", res.Uploaded, "pending", res.Pending)
+	} else {
+		m.opt.Log.Info("备份已上传到对象存储", "remote", r.Client.Name(), "uploaded", res.Uploaded, "size", res.Bytes, "deleted", res.Deleted, "took", took)
+	}
+	return res
+}
+
+func (m *Manager) setRemoteLocked(files []File, err error) {
+	m.remoteChecked = m.opt.Now()
+	if err != nil {
+		m.remoteErr = err.Error()
+		return
+	}
+	m.remoteFiles, m.remoteErr, m.remoteLoaded = files, "", true
+}
+
+// StartSync 在后台把还没传上去的备份包传到远端（后台的"重新上传"按钮），马上返回。
+func (m *Manager) StartSync() error {
+	if m.opt.Remote == nil {
+		return ErrNoRemote
+	}
+	if !m.claim() {
+		return ErrBusy
+	}
+	m.mu.Lock()
+	m.phase = "upload"
+	m.mu.Unlock()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+		defer cancel()
+		m.sync(ctx)
+		m.mu.Lock()
+		m.running, m.phase = false, ""
+		m.mu.Unlock()
+	}()
+	return nil
+}
+
+// remoteStatusLocked 返回远端的状态；列表过期了就在后台重新读一次（页面会轮询到读完）。
+func (m *Manager) remoteStatusLocked() *RemoteStatus {
+	r := m.opt.Remote
+	if r == nil {
+		return nil
+	}
+	if !m.remoteLoading && !m.running && (m.remoteChecked.IsZero() || m.opt.Now().Sub(m.remoteChecked) > RemoteTTL) {
+		m.remoteLoading = true
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			files, err := r.List(ctx)
+			m.mu.Lock()
+			m.remoteLoading = false
+			m.setRemoteLocked(files, err)
+			m.mu.Unlock()
+		}()
+	}
+	return &RemoteStatus{
+		Name: r.Client.Name(), Where: r.Client.Bucket + "/" + r.Prefix + " @ " + r.Client.Host(), Prefix: r.Prefix, Keep: r.Keep,
+		Files: m.remoteFiles, Loaded: m.remoteLoaded, Loading: m.remoteLoading, Err: m.remoteErr, Last: m.lastSync,
+	}
+}

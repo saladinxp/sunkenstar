@@ -1077,8 +1077,24 @@ type BackupData struct {
 	Live      bool   // 是轮询拿到的区块
 }
 
-// polling：正在备份，或者新服务器正在拉取数据，区块每秒刷新一次。
-func (d BackupData) polling() bool { return d.Running || d.Exporting }
+// polling：正在备份或上传，新服务器正在拉取数据，或者正在读远端的列表，区块每秒刷新一次。
+func (d BackupData) polling() bool {
+	return d.Running || d.Exporting || (d.Remote != nil && d.Remote.Loading)
+}
+
+// keepText 是远端保留几份的说明，接在"每次备份完传一份到 …"后面。
+func (d BackupData) keepText(ctx context.Context) string {
+	if d.Remote.Keep > 0 {
+		return i18n.T(ctx, "bak.remote_keep", d.Remote.Keep)
+	}
+	return i18n.T(ctx, "bak.remote_keep_all")
+}
+
+// justSynced：刚上传完（15 分钟内），显示一条结果。
+func (d BackupData) justSynced() bool {
+	l := d.Remote.Last
+	return l != nil && l.Err == "" && time.Since(l.Finished) < 15*time.Minute
+}
 
 // justDone：刚备份完（15 分钟内），而且那个文件还在，显示一条结果。
 func (d BackupData) justDone() bool {

@@ -122,6 +122,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/update/apply", s.requireAdmin(s.updateApply))
 	mux.HandleFunc("GET /admin/backup", s.requireAdmin(s.backupPanel))
 	mux.HandleFunc("POST /admin/backup", s.requireAdmin(s.backupRun))
+	mux.HandleFunc("POST /admin/backup/sync", s.requireAdmin(s.backupSync))
 	mux.HandleFunc("POST /admin/backup/token", s.requireAdmin(s.backupToken))
 	mux.HandleFunc("POST /admin/backup/token/cancel", s.requireAdmin(s.backupTokenCancel))
 	mux.HandleFunc("GET /admin/backups/{name}", s.requireAdmin(s.backupDownload))
@@ -914,6 +915,14 @@ func (s *Server) backupRun(w http.ResponseWriter, r *http.Request) {
 	uploads := r.PostFormValue("uploads") == "1"
 	if err := s.bak.Start(uploads); err == nil {
 		s.log.Info("管理员开始备份", "user", currentUser(r.Context()).Username, "uploads", uploads)
+	}
+	s.backupDone(w, r, s.backupData(r))
+}
+
+// backupSync 把还没传上去的备份传到对象存储（"立即上传"按钮）。
+func (s *Server) backupSync(w http.ResponseWriter, r *http.Request) {
+	if err := s.bak.StartSync(); err == nil {
+		s.log.Info("管理员开始上传备份到对象存储", "user", currentUser(r.Context()).Username)
 	}
 	s.backupDone(w, r, s.backupData(r))
 }

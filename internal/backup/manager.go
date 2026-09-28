@@ -41,8 +41,10 @@ type Options struct {
 	// Uploads 是本地存图片的目录。手动备份可以选择带上图片，迁移导出总是带上；
 	// 每天的自动备份不带（图片只增不改，原图就在旁边，每天打包一遍太占地方）。
 	Uploads string
-	Log     *slog.Logger
-	Now     func() time.Time
+	// Remote 是异地备份的位置；为 nil 表示不上传。
+	Remote *Remote
+	Log    *slog.Logger
+	Now    func() time.Time
 }
 
 // Result 是一次备份的结果。
@@ -63,6 +65,8 @@ type File struct {
 	Size int64
 	Time time.Time
 	Kind string // backup：备份包；upgrade：在线升级前的备份
+	// Remote：本地的这份已经传到远端了（同名同大小）；远端列表里的都是 true。
+	Remote bool
 }
 
 // Status 是后台页面要显示的状态。
@@ -72,6 +76,7 @@ type Status struct {
 	Driver   string
 	Uploads  bool // 本地有图片目录：手动备份时可以选择带上图片
 	Running  bool
+	Phase    string // 进行中的是什么：backup（备份）或 upload（上传到远端）
 	Started  time.Time
 	Last     *Result
 	Files    []File
@@ -79,6 +84,8 @@ type Status struct {
 	// TokenExpires 是当前迁移令牌的过期时间；没有令牌时为零值。
 	TokenExpires time.Time
 	Exporting    bool // 新服务器正在用迁移令牌拉取数据
+	// Remote 是异地备份的状态；没设置时为 nil。
+	Remote *RemoteStatus
 }
 
 // Manager 管理备份目录：定时备份、手动备份、列表、下载、删除，以及换服务器用的迁移令牌。
@@ -87,11 +94,19 @@ type Manager struct {
 
 	mu        sync.Mutex
 	running   bool
+	phase     string
 	started   time.Time
 	last      *Result
 	tokenHash []byte
 	tokenExp  time.Time
 	exporting bool
+
+	remoteFiles   []File
+	remoteErr     string
+	remoteLoaded  bool
+	remoteLoading bool
+	remoteChecked time.Time
+	lastSync      *SyncResult
 }
 
 // NewManager 创建 Manager。
@@ -116,8 +131,9 @@ func (m *Manager) Status() Status {
 	m.mu.Lock()
 	st := Status{
 		Keep: m.opt.Keep, Dir: m.opt.Dir, Driver: m.opt.Source.Driver,
-		Running: m.running, Started: m.started, Last: m.last, Exporting: m.exporting,
+		Running: m.running, Phase: m.phase, Started: m.started, Last: m.last, Exporting: m.exporting,
 	}
+	st.Remote = m.remoteStatusLocked()
 	if m.opt.Uploads != "" {
 		if fi, err := os.Stat(m.opt.Uploads); err == nil && fi.IsDir() {
 			st.Uploads = true
@@ -131,6 +147,17 @@ func (m *Manager) Status() Status {
 	st.Files = files
 	if err != nil {
 		st.FilesErr = err.Error()
+	}
+	if st.Remote != nil {
+		up := map[string]int64{}
+		for _, f := range st.Remote.Files {
+			up[f.Name] = f.Size
+		}
+		for i, f := range st.Files {
+			if size, ok := up[f.Name]; ok && f.Kind == "backup" && size == f.Size {
+				st.Files[i].Remote = true
+			}
+		}
 	}
 	return st
 }
@@ -222,7 +249,7 @@ func (m *Manager) claim() bool {
 	if m.running {
 		return false
 	}
-	m.running, m.started = true, m.opt.Now()
+	m.running, m.phase, m.started = true, "backup", m.opt.Now()
 	return true
 }
 
@@ -247,7 +274,17 @@ func (m *Manager) backup(ctx context.Context, auto, uploads bool) (*Result, erro
 		m.prune()
 	}
 	m.mu.Lock()
-	m.running, m.last = false, res
+	m.last = res
+	upload := err == nil && m.opt.Remote != nil
+	if upload {
+		m.phase = "upload"
+	}
+	m.mu.Unlock()
+	if upload {
+		m.sync(ctx)
+	}
+	m.mu.Lock()
+	m.running, m.phase = false, ""
 	m.mu.Unlock()
 	if err != nil {
 		return res, err

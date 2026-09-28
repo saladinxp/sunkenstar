@@ -64,6 +64,7 @@ templ Layout(p Page) {
 							@ThemeMenu(p)
 							if p.IsAdmin() {
 								<a class="nav-admin" href="/admin" title={ i18n.T(ctx, "nav.admin") }>
+									@navAdminIcon()
 									<span class="nav-admin-text">{ i18n.T(ctx, "nav.admin") }</span>
 									if p.OpenReports > 0 {
 										@reportCount(p)
@@ -73,6 +74,7 @@ templ Layout(p Page) {
 								</a>
 							} else if p.IsMod() {
 								<a class="nav-admin" href="/admin/reports" title={ i18n.T(ctx, "nav.mod") }>
+									@navAdminIcon()
 									<span class="nav-admin-text">{ i18n.T(ctx, "nav.mod") }</span>
 									@reportCount(p)
 								</a>
@@ -262,4 +264,13 @@ templ ErrorPage(p Page, code int, titleKey, bodyKey string) {
 			<p><a class="btn btn-ghost" href="/">{ i18n.T(ctx, "error.back") }</a></p>
 		</div>
 	}
+}
+
+// navAdminIcon 是页头"管理""版务"链接在很窄的屏幕上代替文字的图标（三条滑杆）。
+templ navAdminIcon() {
+	<svg class="nav-admin-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+		<path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+		<circle cx="15" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.7"></circle>
+		<circle cx="9" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.7"></circle>
+	</svg>
 }

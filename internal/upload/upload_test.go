@@ -379,26 +379,6 @@ func TestLocalStore(t *testing.T) {
 }
 
 // AWS 文档里的签名示例（Signature Version 4，S3 的 GET Object 和 PUT Object）。
-func TestSignVectors(t *testing.T) {
-	at := time.Date(2013, 5, 24, 0, 0, 0, 0, time.UTC)
-	const ak, sk = "AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
-
-	req, _ := http.NewRequest("GET", "https://examplebucket.s3.amazonaws.com/test.txt", nil)
-	req.Header.Set("Range", "bytes=0-9")
-	sign(req, ak, sk, "us-east-1", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", at)
-	if got := req.Header.Get("Authorization"); !strings.HasSuffix(got, "SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41") {
-		t.Errorf("GET 签名不对：%s", got)
-	}
-
-	req, _ = http.NewRequest("PUT", "https://examplebucket.s3.amazonaws.com/test$file.text", strings.NewReader("Welcome to Amazon S3."))
-	req.Header.Set("Date", "Fri, 24 May 2013 00:00:00 GMT")
-	req.Header.Set("X-Amz-Storage-Class", "REDUCED_REDUNDANCY")
-	sign(req, ak, sk, "us-east-1", "44ce7dd67c959e0d3524ffac1771dfbba87d2b6b4b4e99e42034a8b803f8b072", at)
-	if got := req.Header.Get("Authorization"); !strings.HasSuffix(got, "SignedHeaders=date;host;x-amz-content-sha256;x-amz-date;x-amz-storage-class, Signature=98ad721746da40c64f1a55b78f14c238d841ea1380cd77a1b5971af0ece108bd") {
-		t.Errorf("PUT 签名不对：%s", got)
-	}
-}
-
 func TestS3Put(t *testing.T) {
 	var got *http.Request
 	var body []byte

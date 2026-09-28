@@ -83,12 +83,16 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		upd = update.New(update.Options{Mode: update.ModeOff, DataDir: cfg.DataDir})
 	}
 	if bak == nil {
-		bak = backup.NewManager(backup.Options{
+		opt := backup.Options{
 			Source:  backup.Source{Driver: cfg.DBDriver, DSN: cfg.DBDSN, Version: version.Version},
 			Dir:     cfg.BackupDir(),
 			Uploads: cfg.UploadDir(),
 			Log:     log,
-		})
+		}
+		if cl, err := cfg.BackupRemote(); err == nil && cl != nil {
+			opt.Remote = &backup.Remote{Client: cl, Prefix: cfg.BackupS3Prefix, Keep: cfg.BackupS3Keep}
+		}
+		bak = backup.NewManager(opt)
 	}
 
 	store, err := cfg.UploadStore()

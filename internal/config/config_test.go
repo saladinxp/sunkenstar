@@ -99,6 +99,113 @@ func TestUploadS3(t *testing.T) {
 	})
 }
 
+func TestBackupS3(t *testing.T) {
+	c, err := load(t, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cl, err := c.BackupRemote(); cl != nil || err != nil || c.BackupS3Keep != 30 || c.BackupS3Prefix != "backups/" {
+		t.Fatalf("默认不上传：%v %v keep=%d prefix=%q", cl, err, c.BackupS3Keep, c.BackupS3Prefix)
+	}
+
+	// 自己一组设置。
+	own := map[string]string{
+		"SUNKENSTAR_BACKUP_S3_BUCKET":            "forum-backups",
+		"SUNKENSTAR_BACKUP_S3_ENDPOINT":          "https://acc.r2.cloudflarestorage.com",
+		"SUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID":     "bak-ak",
+		"SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY": "bak-sk",
+		"SUNKENSTAR_BACKUP_S3_PREFIX":            "/site-a",
+		"SUNKENSTAR_BACKUP_S3_KEEP":              "0",
+	}
+	t.Run("自己一组设置", func(t *testing.T) {
+		c, err := load(t, own)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cl, _ := c.BackupRemote()
+		if cl == nil || cl.Bucket != "forum-backups" || cl.Region != "auto" || cl.AccessKey != "bak-ak" || cl.SecretKey != "bak-sk" ||
+			c.BackupS3Prefix != "site-a/" || c.BackupS3Keep != 0 || cl.Name() != "forum-backups @ acc.r2.cloudflarestorage.com" {
+			t.Fatalf("备份的对象存储配置不对：%+v prefix=%q keep=%d", cl, c.BackupS3Prefix, c.BackupS3Keep)
+		}
+		if c.Source("SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY") != FromEnv {
+			t.Fatalf("密钥来源应该是环境变量：%q", c.Source("SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY"))
+		}
+	})
+
+	// 只填桶名：接口地址、区域、密钥、地址写法沿用图片那组。
+	img := map[string]string{
+		"SUNKENSTAR_UPLOAD_STORAGE":       "s3",
+		"SUNKENSTAR_S3_ENDPOINT":          "https://oss.example.com",
+		"SUNKENSTAR_S3_REGION":            "cn-east",
+		"SUNKENSTAR_S3_VIRTUAL_HOST":      "true",
+		"SUNKENSTAR_S3_BUCKET":            "pics",
+		"SUNKENSTAR_S3_ACCESS_KEY_ID":     "ak",
+		"SUNKENSTAR_S3_SECRET_ACCESS_KEY": "sk",
+		"SUNKENSTAR_S3_PUBLIC_URL":        "https://img.example.com",
+		"SUNKENSTAR_BACKUP_S3_BUCKET":     "private",
+	}
+	t.Run("只填桶名", func(t *testing.T) {
+		c, err := load(t, img)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cl, _ := c.BackupRemote()
+		if cl.Endpoint != "https://oss.example.com" || cl.Region != "cn-east" || !cl.VirtualHost || cl.AccessKey != "ak" || cl.ObjectURL("k") != "https://private.oss.example.com/k" {
+			t.Fatalf("没填的应该沿用图片的设置：%+v", cl)
+		}
+	})
+
+	with := func(base map[string]string, kv ...string) map[string]string {
+		m := map[string]string{}
+		for a, b := range base {
+			m[a] = b
+		}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return m
+	}
+	for name, c := range map[string]struct {
+		env  map[string]string
+		want string
+	}{
+		"和图片同一个桶":  {with(img, "SUNKENSTAR_BACKUP_S3_BUCKET", "pics"), "同一个桶"},
+		"没有密钥":     {with(own, "SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY", ""), "SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY"},
+		"AWS 要填区域": {with(own, "SUNKENSTAR_BACKUP_S3_ENDPOINT", ""), "SUNKENSTAR_BACKUP_S3_REGION"},
+		"接口地址不对":   {with(own, "SUNKENSTAR_BACKUP_S3_ENDPOINT", "ftp://x"), "SUNKENSTAR_BACKUP_S3_ENDPOINT"},
+		"保留份数不对":   {with(own, "SUNKENSTAR_BACKUP_S3_KEEP", "-1"), "SUNKENSTAR_BACKUP_S3_KEEP"},
+		"地址写法不对":   {with(own, "SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST", "maybe"), "SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST"},
+		"前缀里有 ..":  {with(own, "SUNKENSTAR_BACKUP_S3_PREFIX", "a/../b"), "SUNKENSTAR_BACKUP_S3_PREFIX"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := load(t, c.env); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("想要包含 %q 的错误，得到 %v", c.want, err)
+			}
+		})
+	}
+	t.Run("AWS 填了区域", func(t *testing.T) {
+		c, err := load(t, with(own, "SUNKENSTAR_BACKUP_S3_ENDPOINT", "", "SUNKENSTAR_BACKUP_S3_REGION", "eu-west-1"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cl, _ := c.BackupRemote(); cl.ObjectURL("k") != "https://forum-backups.s3.eu-west-1.amazonaws.com/k" {
+			t.Fatalf("AWS 地址不对：%s", cl.ObjectURL("k"))
+		}
+	})
+	t.Run("密钥写在配置文件里", func(t *testing.T) {
+		dir := t.TempDir()
+		f := filepath.Join(dir, "config.env")
+		os.WriteFile(f, []byte("SUNKENSTAR_BACKUP_S3_BUCKET=b\nSUNKENSTAR_BACKUP_S3_ENDPOINT=https://x.example.com\nSUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID=fa\nSUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY=fs\n"), 0o600)
+		c, err := Load([]string{"--data-dir", dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cl, _ := c.BackupRemote(); cl == nil || cl.AccessKey != "fa" || cl.SecretKey != "fs" {
+			t.Fatalf("配置文件里的密钥没读到：%+v", cl)
+		}
+	})
+}
+
 func TestUploadImgHost(t *testing.T) {
 	env := map[string]string{
 		"SUNKENSTAR_UPLOAD_STORAGE": "imghost",
