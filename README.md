@@ -29,7 +29,7 @@
   - 每套配色都有白天和黑夜两个版本，也可以跟随系统
   - 管理员可以在后台给首页首屏放一张插画：人物立绘放在右边、往左融进背景，风景可以铺满，改了马上生效
 - **后台在线升级**：有新版本时后台提示，点一下就升级。更新包有签名，升级前自动备份数据库，原地重启只中断一两秒，新版本起不来会自动换回旧版本。
-- **备份和迁移**：每天自动备份，后台可以立即备份和下载。备份包和数据库无关，PostgreSQL 导出的能恢复到 SQLite，反过来也行，恢复后逐表核对。换数据库一条命令；换服务器时在旧站后台生成迁移令牌，填进新服务器的安装向导就把数据拉过去（也可以用命令）。
+- **备份和迁移**：每天自动备份，后台可以立即备份和下载；设置好对象存储，每份备份再自动传一份到 R2、S3 这类地方，服务器整个没了也能恢复。备份包和数据库无关，PostgreSQL 导出的能恢复到 SQLite，反过来也行，恢复后逐表核对。换数据库一条命令；换服务器时在旧站后台生成迁移令牌，填进新服务器的安装向导就把数据拉过去（也可以用命令）。
 - **中英文界面**，按浏览器语言自动选择，页脚可以切换。
 - **安全默认值**：argon2id 密码哈希、严格的 CSP（没有内联脚本和样式）、跨站请求防护、按 IP 限流、只信任配置里的反向代理。
 - **为同步转移做好准备**：每次数据变更都记录在变更日志表里，为以后不停机的同步转移打基础（见[技术方案](docs/design.md)）。
@@ -160,6 +160,7 @@ sudo sh deploy/install.sh ./sunkenstar
 | `SUNKENSTAR_UPDATE_URL` | 发版时写入 | 更新源（`latest.json` 的地址），一般不用改 |
 | `SUNKENSTAR_UPDATE_TOKEN` | | 更新源在私有仓库里时的访问令牌 |
 | `SUNKENSTAR_BACKUP_KEEP` | `7` | 自动备份保留几份，`0` 表示不自动备份 |
+| `SUNKENSTAR_BACKUP_S3_BUCKET` | 空 | 每份备份再传一份到这个桶，见[异地备份](#异地备份) |
 | `SUNKENSTAR_UPLOAD_MAX_MB` | `10` | 单张图片最大几 MB，`0` 表示关闭上传 |
 | `SUNKENSTAR_UPLOAD_STORAGE` | `local` | 图片存在哪：`local`、`s3`、`imghost`，见下面的[图片](#图片) |
 | `SUNKENSTAR_SMTP_HOST` 等 | | 发邮件（验证邮箱、找回密码），见下面的[邮件](#邮件) |
@@ -508,8 +509,40 @@ sudo systemctl start sunkenstar
 
 - 备份包是一个 `.tar.zst` 文件，里面是每张表的数据和校验值，和数据库无关：PostgreSQL 导出的能恢复到 SQLite，反过来也行。
 - 备份包里有用户的邮箱和密码哈希，下载以后请妥善保管。
-- `backups/` 和数据库在同一台服务器上，硬盘坏了会一起丢。重要的站请定期下载一份，或者用面板把这个目录同步到别处。
+- `backups/` 和数据库在同一台服务器上，硬盘坏了会一起丢。请打开[异地备份](#异地备份)，或者定期下载一份。
 - 自动备份不带上传的图片，"立即备份"可以勾选带上，见[图片和备份](#图片和备份)。
+
+### 异地备份
+
+设置一个 S3 兼容的对象存储（Cloudflare R2、AWS S3、Backblaze B2、MinIO……），每次备份完（每天的自动备份、后台的"立即备份"、命令行 `sunkenstar backup`）就把备份包传一份上去，远端保留最近 30 份。服务器整个丢了，在新服务器上配好同样的设置，一条命令就能恢复。
+
+| 环境变量 | 说明 |
+|---|---|
+| `SUNKENSTAR_BACKUP_S3_BUCKET` | 备份放在哪个桶；留空表示不上传。**要用不公开的桶** |
+| `SUNKENSTAR_BACKUP_S3_ENDPOINT` | 接口地址，R2 是 `https://<账号 ID>.r2.cloudflarestorage.com`；留空沿用 `SUNKENSTAR_S3_ENDPOINT` |
+| `SUNKENSTAR_BACKUP_S3_REGION` | 区域；留空沿用 `SUNKENSTAR_S3_REGION`（默认 `auto`）。用 AWS S3 时填桶所在的区域 |
+| `SUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID` / `SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY` | 访问密钥，用环境变量或配置文件设置；留空沿用图片那组密钥 |
+| `SUNKENSTAR_BACKUP_S3_PREFIX` | 桶里的目录，默认 `backups/`。几个站共用一个桶时各用各的目录 |
+| `SUNKENSTAR_BACKUP_S3_KEEP` | 远端保留最近几份，默认 `30`；`0` 表示从不删除 |
+| `SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST` | 用 `桶名.接口域名` 的地址；留空沿用 `SUNKENSTAR_S3_VIRTUAL_HOST` |
+
+Cloudflare R2 的例子：在 R2 里新建一个桶（不要打开公开访问），再创建一个 API 令牌，权限选"对象读和写"，只给这个桶。
+
+```bash
+SUNKENSTAR_BACKUP_S3_ENDPOINT=https://<账号 ID>.r2.cloudflarestorage.com
+SUNKENSTAR_BACKUP_S3_BUCKET=forum-backups
+SUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID=…
+SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY=…
+```
+
+图片已经存在同一个 R2 账号里的话，只要多填一行 `SUNKENSTAR_BACKUP_S3_BUCKET`，接口地址和密钥都沿用图片的设置（那组密钥要能写这个桶）。
+
+- 管理页面"备份"区块里的"异地备份"一栏显示传到哪、远端有几份，本地已经传上去的备份标着"已上传"。
+- 上传失败不影响本地的备份。后台会显示原因（比如密钥不对时是 `HTTP 403 SignatureDoesNotMatch`），日志里也有记录；改好以后点"立即上传"，或者等下次备份完自动补传。命令行 `sunkenstar backup` 上传失败时退出码不是 0，可以接到定时任务的告警里。
+- 传的是 `backups/` 里的备份包（每天的自动备份和手动备份），在线升级前的备份不传。第一次打开时，本地已有的备份也会补传上去。远端保留的是本地和远端合起来最新的那几份，多出来的旧备份在上传成功以后删掉；只动 `sunkenstar-backup-*.tar.zst`，桶里别的文件不碰。
+- 备份包里有用户的邮箱和密码哈希，所以**不能放在公开的桶里**：备份的桶和图片的桶（`SUNKENSTAR_UPLOAD_STORAGE=s3` 时）是同一个的话，论坛会拒绝启动。
+- 论坛的密钥能删远端的备份。担心服务器被人攻破、连远端的备份一起删掉的话，在对象存储那边给桶加保留规则（R2 的 Bucket Lock、S3 的 Object Lock），把 `SUNKENSTAR_BACKUP_S3_KEEP` 设成 `0`，旧备份交给对象存储的生命周期规则清理。
+- 单个备份包最大 5 GB（不分片上传的上限），只备份数据库的话一般远小于这个大小。
 
 ### 命令行备份
 
@@ -552,6 +585,7 @@ docker compose start sunkenstar
 - 数据库里已经有用户时必须加 `--force`。恢复前会显示备份的版本、时间和要恢复到哪个数据库，确认以后才清空现有数据；`--yes` 跳过确认。
 - 整个恢复在一个事务里，写完逐表核对，中途出错数据库保持原样。
 - 新版本能恢复旧版本的备份，新加的字段用默认值；旧版本恢复不了新版本的备份，会提示先升级。
+- 从异地备份恢复：`sunkenstar restore remote:latest --force` 下载远端最新的一份恢复，`remote:sunkenstar-backup-20261219-030000.tar.zst` 指定某一份（文件名在后台的"异地备份"里能看到）。新服务器上只要配好同样的 `SUNKENSTAR_BACKUP_S3_*` 设置就能用。
 - 备份包不在服务器上时，可以从标准输入读：`sunkenstar restore - --force --yes < 备份文件`（Docker 用 `docker compose run --rm -T sunkenstar restore - --force --yes < 备份文件`）。
 
 **每隔一段时间实际恢复一次，确认备份能用。** 恢复到一个临时的 SQLite 文件最简单，不会碰到正在用的数据库：
@@ -593,6 +627,7 @@ Docker 部署在 `docker-compose.yml` 所在的目录运行 `docker compose run 
 - 令牌 30 分钟内有效，完整拉取一次就作废；中途断了可以用同一个令牌重试。
 - 拉取的是那一刻的数据，之后旧站上的新内容不会带过去，所以挑人少的时候做。
 - 旧站存在本地的图片一起拉过来，写到新站数据目录的 `uploads/`。图片存在对象存储或图床的，新站照样配好同样的设置就行。
+- 旧服务器已经打不开了：配了[异地备份](#异地备份)的话，新服务器装好以后配上同样的 `SUNKENSTAR_BACKUP_S3_*` 设置，运行 `sunkenstar restore remote:latest`。
 - 旧站不能用 HTTPS 的话，在旧站后台下载一份备份包（勾上"包括图片"），在新服务器的安装向导里选"从备份恢复"上传，或者 `scp` 到新服务器上用 `restore` 恢复，效果一样。
 
 ## 开发
