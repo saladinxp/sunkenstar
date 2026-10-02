@@ -269,6 +269,14 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 								<a href={ replyActURL(t.ID, post.Floor, "quote") } rel="nofollow" class="act act-quote" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) } data-quote={ Quote(ctx, t, post) }>{ i18n.T(ctx, "post.quote") }</a>
 								<a href={ replyActURL(t.ID, post.Floor, "reply") } rel="nofollow" class="act act-reply" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) }>{ i18n.T(ctx, "post.reply") }</a>
 							}
+							if v.hasMoreActs(t, post) {
+								// 触屏上没有"鼠标移上来"，编辑、删除、举报、引用收在这个"⋯"后面，点开才排出来
+								<details class="act-more">
+									<summary class="act" title={ i18n.T(ctx, "post.more") } aria-label={ i18n.T(ctx, "post.more") }>
+										<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="5.5" cy="12" r="1.6" fill="currentColor"></circle><circle cx="12" cy="12" r="1.6" fill="currentColor"></circle><circle cx="18.5" cy="12" r="1.6" fill="currentColor"></circle></svg>
+									</summary>
+								</details>
+							}
 						</span>
 					}
 				</footer>

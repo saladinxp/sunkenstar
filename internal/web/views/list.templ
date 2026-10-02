@@ -37,17 +37,10 @@ templ museList(p Page, d ListData) {
 	<div class="m-grid">
 		<section class="m-main">
 			if d.Board != nil {
-				@BoardHero(d.Board)
+				@BoardHero(d.Board, true)
+			} else {
+				@museSecHead(d)
 			}
-			<header class="sec-head">
-				<div class="sec-row">
-					<span class="sec-bar" aria-hidden="true"></span>
-					<h2>{ i18n.T(ctx, "sec.threads") }</h2>
-					<span class="sec-line" aria-hidden="true"></span>
-					<span class="sec-tag" aria-hidden="true">SEC.{ secNum(1) }</span>
-				</div>
-				<p class="sec-sub">{ sortEN(d.Sort) } · { itoa(d.threadTotal()) } THREADS</p>
-			</header>
 			<div class="m-filterbar">
 				<nav class="m-filter">
 					<span class="m-filter-label">FILTER<b>{ i18n.T(ctx, "filter.label") }</b></span>
@@ -268,6 +261,19 @@ templ tickerItems(d ListData, dup bool) {
 	}
 }
 
+// museSecHead 是缪斯首页列表上面的小节标题。版块页有版块头了，就不再显示。
+templ museSecHead(d ListData) {
+	<header class="sec-head">
+		<div class="sec-row">
+			<span class="sec-bar" aria-hidden="true"></span>
+			<h2>{ i18n.T(ctx, "sec.threads") }</h2>
+			<span class="sec-line" aria-hidden="true"></span>
+			<span class="sec-tag" aria-hidden="true">SEC.{ secNum(1) }</span>
+		</div>
+		<p class="sec-sub">{ sortEN(d.Sort) } · { itoa(d.threadTotal()) } THREADS</p>
+	</header>
+}
+
 // ---------- 纳米 ----------
 templ nanoList(p Page, d ListData) {
 	if d.Hero && d.Stats != nil {
@@ -315,16 +321,18 @@ templ nanoList(p Page, d ListData) {
 		</section>
 	}
 	if d.Board != nil {
-		@BoardHero(d.Board)
+		@BoardHero(d.Board, true)
 	}
-	<div class="n-dir">
-		<h2 class="n-dir-title">
-			{ i18n.T(ctx, "dir.title") }
-			if !isEN(ctx) {
-				<span class="en">Thread directory</span>
-			}
-			<span class="n-count">{ itoa(d.threadTotal()) }</span>
-		</h2>
+	<div class={ "n-dir", templ.KV("n-dir-board", d.Board != nil) }>
+		if d.Board == nil {
+			<h2 class="n-dir-title">
+				{ i18n.T(ctx, "dir.title") }
+				if !isEN(ctx) {
+					<span class="en">Thread directory</span>
+				}
+				<span class="n-count">{ itoa(d.threadTotal()) }</span>
+			</h2>
+		}
 		<nav class="seg n-boards">
 			<a href={ listURL("/", d.Sort, 1) } class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
 			for _, b := range d.Boards {
@@ -332,7 +340,9 @@ templ nanoList(p Page, d ListData) {
 			}
 		</nav>
 		@sortSeg(d)
-		<a class="btn btn-primary btn-sm hide-sm" href={ newThreadURL(d.Board) }>{ i18n.T(ctx, "nav.new") }</a>
+		if d.Board == nil {
+			<a class="btn btn-primary btn-sm hide-sm" href={ newThreadURL(d.Board) }>{ i18n.T(ctx, "nav.new") }</a>
+		}
 	</div>
 	if len(d.Threads) == 0 {
 		<p class="empty">{ i18n.T(ctx, "thread.empty") }</p>
@@ -426,7 +436,7 @@ templ cleanList(p Page, d ListData) {
 				@cleanHero(p, *d.Stats)
 			}
 			if d.Board != nil {
-				@BoardHero(d.Board)
+				@BoardHero(d.Board, false)
 			}
 			<nav class="board-strip">
 				<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
@@ -513,14 +523,25 @@ templ threadRows(d ListData) {
 }
 
 // BoardHero 是版块页顶上的版块介绍，色条用版块自己的颜色。
-templ BoardHero(b *ent.Board) {
+// 右边是主题数；post 为真时再放一个"在本版发帖"（简约风格左栏已经有发帖按钮，就不放）。
+templ BoardHero(b *ent.Board, post bool) {
 	<section class={ "board-hero", "hud", boardVar(b.Color) }>
-		<p class="chip-mono">BOARD / { b.Slug }</p>
-		<h1>{ b.Name }</h1>
-		if b.Description != "" {
-			<p class="board-hero-desc">{ b.Description }</p>
-		}
-		<p class="board-hero-meta">{ i18n.T(ctx, "board.threads", b.ThreadCount) }</p>
+		<div class="board-hero-text">
+			<p class="chip-mono">BOARD / { b.Slug }</p>
+			<h1>{ b.Name }</h1>
+			if b.Description != "" {
+				<p class="board-hero-desc">{ b.Description }</p>
+			}
+		</div>
+		<div class="board-hero-side">
+			<p class="board-hero-num"><b>{ fmtNum(ctx, b.ThreadCount) }</b><span>{ i18n.T(ctx, "hero.threads") }</span></p>
+			if post {
+				<a class="btn btn-primary btn-sm" href={ newThreadURL(b) }>
+					<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>
+					{ i18n.T(ctx, "board.post_here") }
+				</a>
+			}
+		</div>
 	</section>
 }
 
@@ -530,15 +551,16 @@ templ ThreadRow(t *ent.Thread, showBoard bool) {
 		<a class={ avatarClass(authorName(t.Edges.Author)) } href={ userURL(authorName(t.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(t.Edges.Author)) }</a>
 		<div class="t-main">
 			<h3 class="t-title">
+				<a href={ threadURL(t.ID) }>{ t.Title }</a>
+			</h3>
+			<p class="t-meta">
+				// 置顶、锁定放在下面这行，和版块标签一起；放在标题前面会挤得标题在怪地方折行
 				if t.Pinned {
 					<span class="tag tag-pin">{ i18n.T(ctx, "thread.pinned") }</span>
 				}
 				if t.Locked {
-					<span class="tag">{ i18n.T(ctx, "thread.locked") }</span>
+					<span class="tag tag-lock">{ i18n.T(ctx, "thread.locked") }</span>
 				}
-				<a href={ threadURL(t.ID) }>{ t.Title }</a>
-			</h3>
-			<p class="t-meta">
 				if showBoard && boardOf(t) != nil {
 					<a class={ "board-tag", boardVar(boardOf(t).Color) } href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
 				}

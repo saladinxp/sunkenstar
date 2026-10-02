@@ -366,3 +366,69 @@ func TestThemeSwitch(t *testing.T) {
 		expect(t, res, 404)
 	}
 }
+
+// TestBoardHeroAndActs 测这一轮界面调整里有判断的地方：
+// 版块头右边的主题数和"在本版发帖"（简约风格不放）、版块页不再重复"主题列表"标题、
+// 置顶标签在标题下面那行、帖子页给触屏用的"⋯"只在有收起来的操作时才有。
+func TestBoardHeroAndActs(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	c := e.client(true)
+	res, _ := e.do(c, "POST", "/register", url.Values{
+		"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"correct horse"},
+	}, nil)
+	expect(t, res, 200)
+	boards, err := e.svc.Boards(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, _ = e.do(c, "POST", "/new", url.Values{
+		"board": {strconv.Itoa(boards[0].ID)}, "title": {"置顶的帖子"}, "body": {"正文"},
+	}, nil)
+	expect(t, res, 200)
+	threadPath := res.Request.URL.Path
+	id, _ := strconv.Atoi(strings.TrimPrefix(threadPath, "/t/"))
+	admin, err := e.svc.UserByName(ctx, "阿猫")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetPinned(ctx, admin, id, true); err != nil {
+		t.Fatal(err)
+	}
+	boardPath := "/b/" + boards[0].Slug
+
+	// 缪斯：首页有"主题列表"小节标题，版块页没有，换成版块头里的数字和发帖按钮。
+	_, html := e.do(c, "GET", "/", nil, nil)
+	if !strings.Contains(html, `class="sec-head"`) {
+		t.Fatal("缪斯首页应有主题列表小节标题")
+	}
+	if !strings.Contains(html, `<p class="t-meta"><span class="tag tag-pin">置顶</span>`) || strings.Contains(html, `<h3 class="t-title"><span class="tag`) {
+		t.Fatal("置顶标签应在标题下面那行，不在标题前面")
+	}
+	_, html = e.do(c, "GET", boardPath, nil, nil)
+	if strings.Contains(html, `class="sec-head"`) || !strings.Contains(html, `class="board-hero-num"><b>1</b>`) || !strings.Contains(html, "在本版发帖") {
+		t.Fatal("缪斯版块页应去掉小节标题，版块头显示主题数和在本版发帖")
+	}
+	// 纳米：版块页没有"主题阵列"标题，发帖按钮在版块头里。
+	e.do(c, "GET", "/skin/nano?next=/", nil, nil)
+	_, html = e.do(c, "GET", boardPath, nil, nil)
+	if strings.Contains(html, `class="n-dir-title"`) || !strings.Contains(html, "在本版发帖") {
+		t.Fatal("纳米版块页应去掉主题阵列标题，发帖按钮放在版块头")
+	}
+	// 简约：左栏已经有发帖按钮，版块头只放数字。
+	e.do(c, "GET", "/skin/clean?next=/", nil, nil)
+	_, html = e.do(c, "GET", boardPath, nil, nil)
+	if !strings.Contains(html, `class="board-hero-num"`) || strings.Contains(html, "在本版发帖") {
+		t.Fatal("简约版块页的版块头不放发帖按钮")
+	}
+
+	// 帖子页：作者自己能编辑、删除、引用，有"⋯"；没登录的人什么操作都没有，也就没有"⋯"。
+	_, html = e.do(c, "GET", threadPath, nil, nil)
+	if !strings.Contains(html, `class="act-more"`) {
+		t.Fatal("有收起来的操作时应有更多按钮")
+	}
+	_, html = e.do(e.client(true), "GET", threadPath, nil, nil)
+	if strings.Contains(html, `class="act-more"`) {
+		t.Fatal("没登录时不应有更多按钮")
+	}
+}

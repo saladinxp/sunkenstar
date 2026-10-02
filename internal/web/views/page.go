@@ -422,6 +422,12 @@ func (v Viewer) hasActs(t *ent.Thread, p *ent.Post) bool {
 	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p)
 }
 
+// hasMoreActs 表示这层楼有没有平时收起来的操作（编辑、删除、举报、引用）。
+// 触屏上它们收在"⋯"后面，有才显示"⋯"。
+func (v Viewer) hasMoreActs(t *ent.Thread, p *ent.Post) bool {
+	return v.canEdit(t, p) || v.canDelete(t, p) || v.canReply(t) || (!v.Reported[p.ID] && v.canReport(t, p))
+}
+
 // deleteNeedsReason 表示删除时要不要填原因：版主删别人的帖子会写管理日志。
 func (v Viewer) deleteNeedsReason(p *ent.Post) bool { return v.Mod() && v.User.ID != p.AuthorID }
 

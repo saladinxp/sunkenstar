@@ -61,16 +61,17 @@ templ notifItem(n *ent.Notification) {
 		<a class="notif-link" href={ templ.SafeURL(notifURL(n)) }>
 			<span class={ avatarClass(n.Edges.Actor.Username) } aria-hidden="true">{ initial(n.Edges.Actor.Username) }</span>
 			<span class="notif-main">
+				// 三行：谁做了什么（时间靠右）、哪个帖子哪层楼、说了什么
 				<span class="notif-line">
 					<b>{ n.Edges.Actor.Username }</b>
 					<span class={ "notif-kind", "notif-" + string(n.Kind) }>{ i18n.T(ctx, "notif." + string(n.Kind)) }</span>
+					<time class="notif-time" datetime={ isoTime(n.CreatedAt) } title={ fullTime(n.CreatedAt) }>{ i18n.RelTime(ctx, n.CreatedAt) }</time>
 				</span>
-				<span class="notif-title">{ n.Edges.Post.Edges.Thread.Title }</span>
+				<span class="notif-title">
+					<span class="notif-title-text">{ n.Edges.Post.Edges.Thread.Title }</span>
+					<span class="notif-floor">{ floorLabel(ctx, n.Edges.Post.Floor) }</span>
+				</span>
 				<span class="notif-excerpt">{ notifExcerpt(n) }</span>
-				<span class="notif-meta">
-					<time datetime={ isoTime(n.CreatedAt) } title={ fullTime(n.CreatedAt) }>{ i18n.RelTime(ctx, n.CreatedAt) }</time>
-					<span>· { floorLabel(ctx, n.Edges.Post.Floor) }</span>
-				</span>
 			</span>
 			if n.ReadAt == nil {
 				<span class="notif-dot" title={ i18n.T(ctx, "notif.unread") }><span class="sr-only">{ i18n.T(ctx, "notif.unread") }</span></span>
