@@ -17,7 +17,7 @@ templ SetupPage(p Page, d SetupData) {
 			<p class="form-intro">{ i18n.T(ctx, setupIntroKey(d.Mode)) }</p>
 			<nav class="seg seg-block setup-modes" aria-label={ i18n.T(ctx, "setup.modes") }>
 				for _, m := range SetupModes {
-					<a href={ setupModeURL(d.Code, m) } class={ templ.KV("on", d.Mode == m) } aria-current?={ d.Mode == m }>{ i18n.T(ctx, "setup.mode_"+m) }</a>
+					<a href={ setupModeURL(d.Code, m) } class={ templ.KV("on", d.Mode == m) } { currentAttr(d.Mode == m)... }>{ i18n.T(ctx, "setup.mode_"+m) }</a>
 				}
 			</nav>
 			if d.Problem != "" {

@@ -370,6 +370,64 @@ func TestThemeSwitch(t *testing.T) {
 // TestBoardHeroAndActs 测这一轮界面调整里有判断的地方：
 // 版块头右边的主题数和"在本版发帖"（简约风格不放）、版块页不再重复"主题列表"标题、
 // 置顶标签在标题下面那行、帖子页给触屏用的"⋯"只在有收起来的操作时才有。
+// 个人主页两个标签：主题（默认）和回复；回复条目的摘要不带被引用的原文，图片显示成标记。
+func TestProfileTabs(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	c := e.client(true)
+	res, _ := e.do(c, "POST", "/register", url.Values{
+		"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"correct horse"},
+	}, nil)
+	expect(t, res, 200)
+	boards, err := e.svc.Boards(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, _ = e.do(c, "POST", "/new", url.Values{
+		"board": {strconv.Itoa(boards[0].ID)}, "title": {"今天吃什么"}, "body": {"原来的话"},
+	}, nil)
+	expect(t, res, 200)
+	threadPath := res.Request.URL.Path
+	profile := "/u/" + url.PathEscape("阿猫")
+
+	// 还没回过帖：回复标签是空状态。
+	_, html := e.do(c, "GET", profile+"?tab=replies", nil, nil)
+	if !strings.Contains(html, "还没回过帖子。") {
+		t.Fatal("没有回复时应显示空状态")
+	}
+
+	res, _ = e.do(c, "POST", threadPath+"/reply", url.Values{
+		"body": {"> @阿猫 #1\n>\n> 原来的话\n\n楼上说得对 ![图](/uploads/x.webp)"}, "page": {"1"},
+	}, nil)
+	expect(t, res, 200)
+
+	// 默认是主题标签：主题列表在，回复列表不在；等级方块里只有数字和小的 LV。
+	_, html = e.do(c, "GET", profile, nil, nil)
+	if !strings.Contains(html, `class="threads card"`) || strings.Contains(html, `class="u-replies card"`) {
+		t.Fatal("默认应显示主题列表")
+	}
+	if !regexp.MustCompile(`<a href="/u/[^"?]+" class="on" aria-current="page">主题`).MatchString(html) {
+		t.Fatal("主题标签应高亮")
+	}
+	if !strings.Contains(html, `<small>LV</small>1</span>`) {
+		t.Fatal("等级方块里应是小的 LV 加数字")
+	}
+
+	_, html = e.do(c, "GET", profile+"?tab=replies", nil, nil)
+	if !regexp.MustCompile(`<a href="/u/[^"]+\?tab=replies" class="on" aria-current="page">回复`).MatchString(html) {
+		t.Fatal("回复标签应高亮")
+	}
+	if strings.Contains(html, `class="threads card"`) || !strings.Contains(html, `class="u-reply-thread" href="`+threadPath+`">今天吃什么</a>`) {
+		t.Fatal("回复标签应列出回在哪个帖子，不显示主题列表")
+	}
+	if !strings.Contains(html, ">楼上说得对 [图片]</a>") || strings.Contains(html, "原来的话</a>") {
+		t.Fatal("回复摘要应去掉被引用的原文，图片显示成标记")
+	}
+	if !strings.Contains(html, `href="`+threadPath+`#f2">沙发</a>`) {
+		t.Fatal("回复条目应链接到那一楼")
+	}
+}
+
 func TestBoardHeroAndActs(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

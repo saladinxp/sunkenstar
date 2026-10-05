@@ -309,6 +309,13 @@ func modeOf(r *http.Request) string {
 	return "auto"
 }
 
+// authPage 是登录、注册、找回密码页的 Page：多带上社区数字，显示在表单左边。数不出来时不显示，不影响登录。
+func (s *Server) authPage(r *http.Request, title string) views.Page {
+	p := s.page(r, title)
+	p.Community, _ = s.cachedStats(r.Context())
+	return p
+}
+
 // cachedStats 是列表页上的社区数字，一分钟算一次，免得每次打开首页都数一遍全表。
 func (s *Server) cachedStats(ctx context.Context) (*forum.Stats, error) {
 	s.statsMu.Lock()

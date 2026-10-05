@@ -51,6 +51,12 @@ func QuoteText(name string, floor int, link, body string, l QuoteLabels) string 
 	return b.String()
 }
 
+// Excerpt 是一层楼的一行摘要（个人主页的"回复"列表用）：取法和引用摘要一样，跳过别人的引用，
+// 图片、代码块换成标记，几行用空格连起来，最多 120 个字。
+func Excerpt(body string, l QuoteLabels) string {
+	return strings.Join(quoteExcerpt(body, l), " ")
+}
+
 // quoteExcerpt 返回摘要的几行：跳过空行、别人的引用、分隔线和表格分隔行，代码块换成一个标记，
 // 图片换成标记，链接只留文字。最多 3 行、120 个字，截断时末尾加"…"。
 func quoteExcerpt(body string, l QuoteLabels) []string {

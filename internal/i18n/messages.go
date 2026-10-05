@@ -207,7 +207,7 @@ var zh = map[string]string{
 	"mail.test.info":        "发信服务器：%s，发件人：%s",
 
 	"user.joined":         "加入于 %s",
-	"user.threads":        "发过的帖子",
+	"user.no_replies":     "还没回过帖子。",
 	"user.no_threads":     "还没发过帖子。",
 	"user.stat_threads":   "主题",
 	"user.stat_replies":   "回复",
@@ -601,7 +601,10 @@ var zh = map[string]string{
 	"live.new":     "有 %s 条新回复，点击加载",
 	"live.new_one": "有 1 条新回复，点击加载",
 
-	"settings.heading": "账号设置",
+	"settings.heading":   "账号设置",
+	"settings.profile":   "个人主页",
+	"settings.verified":  "已验证",
+	"settings.verify_go": "去验证",
 
 	"passkey.intro":          "用指纹、面容或设备的解锁密码登录，不用输密码。Passkey 保存在你的手机、电脑或密码管理器里，网站只存公钥，就算数据泄露也没法拿它登录。",
 	"passkey.empty":          "还没有添加 Passkey。",
@@ -668,6 +671,7 @@ var zh = map[string]string{
 	"search.hint":        "多个关键词用空格分开，要同时出现才算，不分大小写。已删除的帖子搜不到。",
 	"search.none":        "没有找到包含“%s”的帖子。",
 	"search.page":        "第 %d 页",
+	"search.more_hits":   "这个帖子里还有 %d 处",
 
 	"level.1":           "沉星",
 	"level.2":           "浮光",
@@ -1037,7 +1041,7 @@ var en = map[string]string{
 	"mail.test.info":        "Server: %s, sender: %s",
 
 	"user.joined":         "Joined %s",
-	"user.threads":        "Threads",
+	"user.no_replies":     "No replies yet.",
 	"user.no_threads":     "No threads yet.",
 	"user.stat_threads":   "Threads",
 	"user.stat_replies":   "Replies",
@@ -1431,7 +1435,10 @@ var en = map[string]string{
 	"live.new":     "%s new replies · show",
 	"live.new_one": "1 new reply · show",
 
-	"settings.heading": "Account settings",
+	"settings.heading":   "Account settings",
+	"settings.profile":   "View profile",
+	"settings.verified":  "Verified",
+	"settings.verify_go": "Verify now",
 
 	"passkey.intro":          "Sign in with your fingerprint, face or device PIN instead of a password. The passkey stays on your phone, computer or password manager; the site only keeps a public key, which is useless to anyone who steals it.",
 	"passkey.empty":          "No passkeys yet.",
@@ -1498,6 +1505,7 @@ var en = map[string]string{
 	"search.hint":        "Separate keywords with spaces; results must contain all of them. Case doesn't matter. Deleted posts aren't searchable.",
 	"search.none":        "Nothing found for “%s”.",
 	"search.page":        "Page %d",
+	"search.more_hits":   "%d more in this thread",
 
 	"level.1":           "Sunken Star",
 	"level.2":           "Drift Glow",

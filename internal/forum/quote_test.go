@@ -47,3 +47,17 @@ func TestQuoteText(t *testing.T) {
 		t.Errorf("cut url: %q", got)
 	}
 }
+
+func TestExcerpt(t *testing.T) {
+	l := QuoteLabels{Image: "[图片]", Code: "[代码]"}
+	cases := []struct{ body, want string }{
+		{"> @小狗 [#2](/t/1#f2)\n>\n> 原来的话\n\n同意楼上\n![猫](/u/x.webp)", "同意楼上 [图片]"},
+		{"一\n二\n三\n四", "一 二 三…"},
+		{"> 只有引用", ""},
+	}
+	for _, c := range cases {
+		if got := Excerpt(c.body, l); got != c.want {
+			t.Errorf("Excerpt(%q) = %q, want %q", c.body, got, c.want)
+		}
+	}
+}

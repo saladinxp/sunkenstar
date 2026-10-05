@@ -11,12 +11,42 @@ templ SettingsPage(p Page, d SettingsData) {
 		<div class="settings">
 			<p class="chip-mono">SETTINGS</p>
 			<h1 class="form-title">{ i18n.T(ctx, "settings.heading") }</h1>
+			@settingsAccount(p)
 			@settingsPassword(d)
 			@settingsPasskeys(d)
 			if len(d.OAuth) > 0 {
 				@settingsOAuth(d)
 			}
 		</div>
+	}
+}
+
+// settingsAccount 是设置页最上面的账号卡：头像、名字、邮箱和验证状态、加入时间，右边去个人主页。
+templ settingsAccount(p Page) {
+	if u := p.User; u != nil {
+		<section class="card settings-account">
+			<span class={ avatarClass(u.Username) + " settings-av" } aria-hidden="true">{ initial(u.Username) }</span>
+			<div class="settings-who">
+				<p class="settings-name">
+					<b>{ u.Username }</b>
+					@LevelTag(u)
+					if roleKey(u) != "" {
+						<span class="badge">{ i18n.T(ctx, roleKey(u)) }</span>
+					}
+				</p>
+				<p class="settings-mail">
+					<span class="settings-email">{ u.Email }</span>
+					if p.Unverified {
+						<span class="tag tag-warn">{ i18n.T(ctx, "verify.tag") }</span>
+						<a href="/verify">{ i18n.T(ctx, "settings.verify_go") }</a>
+					} else if u.EmailVerified != nil && *u.EmailVerified {
+						<span class="settings-ok">{ i18n.T(ctx, "settings.verified") }</span>
+					}
+				</p>
+				<p class="settings-joined">{ joinedText(ctx, u.CreatedAt) }</p>
+			</div>
+			<a class="btn btn-ghost btn-sm settings-prof" href={ templ.SafeURL(userURL(u.Username)) }>{ i18n.T(ctx, "settings.profile") }</a>
+		</section>
 	}
 }
 

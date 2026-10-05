@@ -1,69 +1,112 @@
 package views
 
-import "sunkenstar/internal/i18n"
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/i18n"
+)
 
-// UserPage 是个人主页。
+// UserPage 是个人主页。宽屏两栏：左边资料卡（封面、头像、等级、数字），右边是版务卡（版主看别人时）
+// 和"主题 / 回复"两个标签；窄屏上下排。
 templ UserPage(p Page, d UserData) {
 	@Layout(p) {
-		<div class="narrow">
-			<header class="profile card">
-				<div class={ coverClass(d.Profile.Username) } aria-hidden="true"></div>
-				<div class="profile-body">
-					<span class={ avatarClass(d.Profile.Username) + " av-lg profile-av" } aria-hidden="true">{ initial(d.Profile.Username) }</span>
-					<div class="profile-main">
-						<h1>
-							{ d.Profile.Username }
-							@LevelTag(d.Profile)
-							if roleKey(d.Profile) != "" {
-								<span class="badge">{ i18n.T(ctx, roleKey(d.Profile)) }</span>
+		<div class="profile-page">
+			<aside class="profile-side">
+				<header class="profile card">
+					<div class={ coverClass(d.Profile.Username) } aria-hidden="true"></div>
+					<div class="profile-body">
+						<span class={ avatarClass(d.Profile.Username) + " av-lg profile-av" } aria-hidden="true">{ initial(d.Profile.Username) }</span>
+						<div class="profile-main">
+							<h1>
+								{ d.Profile.Username }
+								@LevelTag(d.Profile)
+								if roleKey(d.Profile) != "" {
+									<span class="badge">{ i18n.T(ctx, roleKey(d.Profile)) }</span>
+								}
+							</h1>
+							<p class="muted">{ joinedText(ctx, d.Profile.CreatedAt) }</p>
+							if d.Profile.Bio != "" {
+								<p class="profile-bio">{ d.Profile.Bio }</p>
 							}
-						</h1>
-						<p class="muted">{ joinedText(ctx, d.Profile.CreatedAt) }</p>
-						if d.Profile.Bio != "" {
-							<p class="profile-bio">{ d.Profile.Bio }</p>
+						</div>
+						if d.IsSelf {
+							<form method="post" action="/logout" class="profile-actions">
+								<a class="btn btn-ghost btn-sm" href="/settings">{ i18n.T(ctx, "settings.heading") }</a>
+								<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "nav.logout") }</button>
+							</form>
 						}
 					</div>
-					if d.IsSelf {
-						<form method="post" action="/logout" class="profile-actions">
-							<a class="btn btn-ghost btn-sm" href="/settings">{ i18n.T(ctx, "settings.heading") }</a>
-							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "nav.logout") }</button>
-						</form>
+					@profileLevel(d)
+					<dl class="profile-stats">
+						<div>
+							<dt>{ i18n.T(ctx, "user.stat_threads") }</dt>
+							<dd>{ fmtNum(ctx, d.Stats.Threads) }</dd>
+						</div>
+						<div>
+							<dt>{ i18n.T(ctx, "user.stat_replies") }</dt>
+							<dd>{ fmtNum(ctx, d.Stats.Replies) }</dd>
+						</div>
+						<div>
+							<dt>{ i18n.T(ctx, "user.stat_reactions") }</dt>
+							<dd>{ fmtNum(ctx, d.Stats.Reactions) }</dd>
+						</div>
+					</dl>
+				</header>
+			</aside>
+			<section class="profile-content">
+				if d.showMod() {
+					@modBox(d)
+				}
+				<nav class="seg profile-tabs" aria-label={ d.Profile.Username }>
+					<a href={ templ.SafeURL(userURL(d.Profile.Username)) } class={ templ.KV("on", !d.repliesTab()) } { currentAttr(!d.repliesTab())... }>
+						{ i18n.T(ctx, "user.stat_threads") }
+						<span class="num">{ fmtNum(ctx, d.Stats.Threads) }</span>
+					</a>
+					<a href={ templ.SafeURL(userURL(d.Profile.Username) + "?tab=replies") } class={ templ.KV("on", d.repliesTab()) } { currentAttr(d.repliesTab())... }>
+						{ i18n.T(ctx, "user.stat_replies") }
+						<span class="num">{ fmtNum(ctx, d.Stats.Replies) }</span>
+					</a>
+				</nav>
+				if d.repliesTab() {
+					if len(d.Replies) == 0 {
+						<p class="empty">{ i18n.T(ctx, "user.no_replies") }</p>
+					} else {
+						<ol class="u-replies card">
+							for _, r := range d.Replies {
+								@userReplyRow(r)
+							}
+						</ol>
 					}
-				</div>
-				@profileLevel(d)
-				<dl class="profile-stats">
-					<div>
-						<dt>{ i18n.T(ctx, "user.stat_threads") }</dt>
-						<dd>{ fmtNum(ctx, d.Stats.Threads) }</dd>
-					</div>
-					<div>
-						<dt>{ i18n.T(ctx, "user.stat_replies") }</dt>
-						<dd>{ fmtNum(ctx, d.Stats.Replies) }</dd>
-					</div>
-					<div>
-						<dt>{ i18n.T(ctx, "user.stat_reactions") }</dt>
-						<dd>{ fmtNum(ctx, d.Stats.Reactions) }</dd>
-					</div>
-				</dl>
-			</header>
-			if d.showMod() {
-				@modBox(d)
-			}
-			<div class="section-title">
-				@label("user.threads", "THREADS")
-			</div>
-			if len(d.Threads) == 0 {
-				<p class="empty">{ i18n.T(ctx, "user.no_threads") }</p>
-			} else {
-				<ol class="threads card">
-					for _, t := range d.Threads {
-						@ThreadRow(t, true)
-					}
-				</ol>
-			}
-			@Pager(userPrev(d), userNext(d), "")
+				} else if len(d.Threads) == 0 {
+					<p class="empty">{ i18n.T(ctx, "user.no_threads") }</p>
+				} else {
+					<ol class="threads card">
+						for _, t := range d.Threads {
+							@ThreadRow(t, true)
+						}
+					</ol>
+				}
+				@Pager(userPrev(d), userNext(d), "")
+			</section>
 		</div>
 	}
+}
+
+// userReplyRow 是个人主页"回复"标签里的一条：回在哪个帖子、说了什么、第几楼、什么时候。
+templ userReplyRow(r *ent.Post) {
+	<li class="u-reply">
+		<p class="u-reply-head">
+			if b := replyBoard(r); b != nil {
+				<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+			}
+			<a class="u-reply-thread" href={ threadURL(r.ThreadID) }>{ replyThreadTitle(r) }</a>
+		</p>
+		<a class="u-reply-body" href={ floorURL(r.ThreadID, r.Floor) }>{ replyExcerpt(ctx, r) }</a>
+		<p class="u-reply-meta">
+			<a href={ floorURL(r.ThreadID, r.Floor) }>{ floorLabel(ctx, r.Floor) }</a>
+			<span class="sep">·</span>
+			<time datetime={ isoTime(r.CreatedAt) } title={ fullTime(r.CreatedAt) }>{ i18n.RelTime(ctx, r.CreatedAt) }</time>
+		</p>
+	</li>
 }
 
 // modBox 是个人主页上的版务卡（版主和管理员看别人时）：管理员能改身份；

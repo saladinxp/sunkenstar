@@ -6,7 +6,7 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// SearchPage 是搜索页：上面是搜索框和条件，下面是结果（楼层），关键词高亮。
+// SearchPage 是搜索页：上面是搜索框和条件，下面是结果。同一个帖子里命中的楼层合成一张卡片，关键词高亮。
 templ SearchPage(p Page, d SearchData) {
 	@Layout(p) {
 		<div class="narrow">
@@ -37,14 +37,14 @@ templ SearchPage(p Page, d SearchData) {
 			if d.Err != "" {
 				<p class="form-error" role="alert">{ d.Err }</p>
 			} else if d.Query == "" {
-				<p class="empty">{ i18n.T(ctx, "search.hint") }</p>
+				@searchEmpty(i18n.T(ctx, "search.hint"))
 			} else if len(d.Results) == 0 {
-				<p class="empty">{ i18n.T(ctx, "search.none", d.Query) }</p>
+				@searchEmpty(i18n.T(ctx, "search.none", d.Query))
 				@Pager(searchPrev(d), "", i18n.T(ctx, "search.page", d.Page))
 			} else {
-				<ol class="card search-list">
-					for _, r := range d.Results {
-						@searchItem(r, d.Terms)
+				<ol class="search-groups">
+					for _, g := range searchGroups(d.Results) {
+						@searchGroupItem(g, d.Terms)
 					}
 				</ol>
 				@Pager(searchPrev(d), searchNext(d), i18n.T(ctx, "search.page", d.Page))
@@ -53,21 +53,64 @@ templ SearchPage(p Page, d SearchData) {
 	}
 }
 
-templ searchItem(r *ent.Post, terms []string) {
-	<li class="search-item">
-		<a class="search-title" href={ floorURL(r.ThreadID, r.Floor) }>
-			@templ.Raw(segHTML(forum.Highlight(r.Edges.Thread.Title, terms)))
-		</a>
-		<p class="search-excerpt">
-			@templ.Raw(segHTML(forum.SearchExcerpt(r.BodyHTML, terms)))
-		</p>
-		<p class="search-meta">
-			if b := r.Edges.Thread.Edges.Board; b != nil {
-				<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+// searchEmpty 是还没搜、或者没搜到时的提示，上面一个放大镜。
+templ searchEmpty(text string) {
+	<div class="empty search-empty">
+		<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M15.5 15.5 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+		<p>{ text }</p>
+	</div>
+}
+
+// searchGroupItem 是一个帖子的命中：卡片头是版块、标题和回复数，下面是命中的楼层，
+// 超过 3 层的收进"还有几处"里。
+templ searchGroupItem(g searchGroup, terms []string) {
+	<li class="search-group card">
+		<div class="sg-head">
+			<a class="search-title" href={ threadURL(g.Thread.ID) }>
+				@templ.Raw(segHTML(forum.Highlight(g.Thread.Title, terms)))
+			</a>
+			<p class="search-meta">
+				if b := g.Thread.Edges.Board; b != nil {
+					<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+				}
+				<span class="sg-replies" title={ i18n.T(ctx, "thread.replies") }>
+					<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+					<span class="sr-only">{ i18n.T(ctx, "thread.replies") }</span>
+					{ fmtNum(ctx, g.Thread.ReplyCount) }
+				</span>
+			</p>
+		</div>
+		<ol class="sg-hits">
+			for _, r := range g.shown() {
+				@searchHit(r, terms)
 			}
-			<a href={ userURL(authorName(r.Edges.Author)) }>{ authorName(r.Edges.Author) }</a>
-			<span>· { floorLabel(ctx, r.Floor) }</span>
-			<span>· <time datetime={ isoTime(r.CreatedAt) } title={ fullTime(r.CreatedAt) }>{ i18n.RelTime(ctx, r.CreatedAt) }</time></span>
-		</p>
+		</ol>
+		if rest := g.rest(); len(rest) > 0 {
+			<details class="sg-more">
+				<summary>{ i18n.T(ctx, "search.more_hits", len(rest)) }</summary>
+				<ol class="sg-hits">
+					for _, r := range rest {
+						@searchHit(r, terms)
+					}
+				</ol>
+			</details>
+		}
+	</li>
+}
+
+// searchHit 是命中的一层楼：左边楼层号，右边摘要（关键词高亮）、作者和时间。
+templ searchHit(r *ent.Post, terms []string) {
+	<li class="search-item">
+		<a class="sg-floor" href={ floorURL(r.ThreadID, r.Floor) }>{ floorLabel(ctx, r.Floor) }</a>
+		<div class="sg-body">
+			<a class="search-excerpt" href={ floorURL(r.ThreadID, r.Floor) } tabindex="-1">
+				@templ.Raw(segHTML(forum.SearchExcerpt(r.BodyHTML, terms)))
+			</a>
+			<p class="search-meta">
+				<a href={ userURL(authorName(r.Edges.Author)) }>{ authorName(r.Edges.Author) }</a>
+				<span class="sep">·</span>
+				<time datetime={ isoTime(r.CreatedAt) } title={ fullTime(r.CreatedAt) }>{ i18n.RelTime(ctx, r.CreatedAt) }</time>
+			</p>
+		</div>
 	</li>
 }

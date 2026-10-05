@@ -521,7 +521,12 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 	ctx := r.Context()
 	d := views.UserData{Profile: u, Page: min(max(atoi(r.URL.Query().Get("page"), 1), 1), 1000), TitleValue: u.Title}
 	var err error
-	if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page}); err != nil {
+	if r.URL.Query().Get("tab") == "replies" {
+		d.Tab = "replies"
+		if d.Replies, d.HasMore, err = s.svc.UserReplies(ctx, u.ID, d.Page); err != nil {
+			return d, err
+		}
+	} else if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page}); err != nil {
 		return d, err
 	}
 	if d.Stats, err = s.svc.UserStatsOf(ctx, u.ID); err != nil {
@@ -563,7 +568,7 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 		d.Errors = map[string]string{"form": key}
 	}
 	d.Moved = r.URL.Query().Get("moved") == "1"
-	s.render(w, r, http.StatusOK, views.LoginPage(s.page(r, i18n.T(r.Context(), "auth.login_heading")), d))
+	s.render(w, r, http.StatusOK, views.LoginPage(s.authPage(r, i18n.T(r.Context(), "auth.login_heading")), d))
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -575,7 +580,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	d.OAuth = s.oauthButtons(d.Next)
 	fail := func(status int, errs map[string]string) {
 		d.Errors = errs
-		s.render(w, r, status, views.LoginPage(s.page(r, i18n.T(ctx, "auth.login_heading")), d))
+		s.render(w, r, status, views.LoginPage(s.authPage(r, i18n.T(ctx, "auth.login_heading")), d))
 	}
 	if !s.allow(s.authLimit, r) {
 		fail(http.StatusTooManyRequests, map[string]string{"form": "err.rate_limited"})
@@ -614,7 +619,7 @@ func (s *Server) registerForm(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.RegisterPage(s.page(r, i18n.T(ctx, "auth.register_heading")), views.AuthData{Next: next, FirstUser: first, OAuth: s.oauthButtons(next)}))
+	s.render(w, r, http.StatusOK, views.RegisterPage(s.authPage(r, i18n.T(ctx, "auth.register_heading")), views.AuthData{Next: next, FirstUser: first, OAuth: s.oauthButtons(next)}))
 }
 
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
@@ -631,7 +636,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		d.Errors = errs
 		d.FirstUser, _ = s.svc.IsFirstUser(ctx)
 		d.OAuth = s.oauthButtons(d.Next)
-		s.render(w, r, status, views.RegisterPage(s.page(r, i18n.T(ctx, "auth.register_heading")), d))
+		s.render(w, r, status, views.RegisterPage(s.authPage(r, i18n.T(ctx, "auth.register_heading")), d))
 	}
 	if !s.allow(s.authLimit, r) {
 		fail(http.StatusTooManyRequests, map[string]string{"form": "err.rate_limited"})

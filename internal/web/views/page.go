@@ -57,6 +57,8 @@ type Page struct {
 	LiveThread  int                // 帖子页的主题 ID：订阅这个主题的新回复
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
+
+	Community *forum.Stats // 登录、注册、找回密码页左边的社区数字（一分钟缓存），别的页面是 nil
 }
 
 // bodyAttrs 是 <body> 上给 app.js 用的属性：data-live 是实时推送的地址（帖子页订阅这个主题，
@@ -205,6 +207,34 @@ func searchURL(d SearchData, page int) string {
 		v.Set("page", strconv.Itoa(page))
 	}
 	return "/search?" + v.Encode()
+}
+
+// searchGroup 是搜索结果里的一个帖子和它在这一页命中的楼层。
+type searchGroup struct {
+	Thread *ent.Thread
+	Hits   []*ent.Post
+}
+
+// searchShown 是每个帖子直接显示几层命中，其余的收起来。
+const searchShown = 3
+
+func (g searchGroup) shown() []*ent.Post { return g.Hits[:min(len(g.Hits), searchShown)] }
+func (g searchGroup) rest() []*ent.Post  { return g.Hits[min(len(g.Hits), searchShown):] }
+
+// searchGroups 把一页结果按帖子归在一起：帖子按第一次出现的顺序排，楼层保持原来的顺序。
+func searchGroups(rs []*ent.Post) []searchGroup {
+	var gs []searchGroup
+	at := map[int]int{}
+	for _, r := range rs {
+		i, ok := at[r.ThreadID]
+		if !ok {
+			i = len(gs)
+			at[r.ThreadID] = i
+			gs = append(gs, searchGroup{Thread: r.Edges.Thread})
+		}
+		gs[i].Hits = append(gs[i].Hits, r)
+	}
+	return gs
 }
 
 func searchPrev(d SearchData) string {
@@ -942,6 +972,14 @@ func setupModeURL(code, mode string) templ.SafeURL {
 }
 
 // setupFormAttrs 是表单的额外属性：上传备份文件时要用 multipart 编码。
+// currentAttr 给当前所在的标签链接加 aria-current="page"（写成布尔属性时值是空的，读屏软件当成 false）。
+func currentAttr(on bool) templ.Attributes {
+	if on {
+		return templ.Attributes{"aria-current": "page"}
+	}
+	return nil
+}
+
 func setupFormAttrs(mode string) templ.Attributes {
 	if mode == "file" {
 		return templ.Attributes{"enctype": "multipart/form-data"}
@@ -1000,7 +1038,9 @@ type SetupSite struct {
 // UserData 是个人主页。
 type UserData struct {
 	Profile  *ent.User
+	Tab      string // "replies" 是回复标签，空着是主题标签
 	Threads  []*ent.Thread
+	Replies  []*ent.Post // 回复标签里的楼层（带主题和版块）
 	Page     int
 	HasMore  bool
 	IsSelf   bool
@@ -1646,14 +1686,53 @@ func userPrev(d UserData) string {
 	if d.Page <= 1 {
 		return ""
 	}
-	return fmt.Sprintf("%s?page=%d", userURL(d.Profile.Username), d.Page-1)
+	return userPageURL(d, d.Page-1)
 }
 
 func userNext(d UserData) string {
 	if !d.HasMore {
 		return ""
 	}
-	return fmt.Sprintf("%s?page=%d", userURL(d.Profile.Username), d.Page+1)
+	return userPageURL(d, d.Page+1)
+}
+
+// userPageURL 是个人主页某个标签的第几页。
+func userPageURL(d UserData, page int) string {
+	if d.repliesTab() {
+		return fmt.Sprintf("%s?tab=replies&page=%d", userURL(d.Profile.Username), page)
+	}
+	return fmt.Sprintf("%s?page=%d", userURL(d.Profile.Username), page)
+}
+
+// repliesTab 表示个人主页正在看"回复"标签。
+func (d UserData) repliesTab() bool { return d.Tab == "replies" }
+
+// replyBoard 和 replyThreadTitle 取一条回复所在的版块和主题标题（查询时带上了）。
+func replyBoard(p *ent.Post) *ent.Board {
+	if p.Edges.Thread == nil {
+		return nil
+	}
+	return p.Edges.Thread.Edges.Board
+}
+
+func replyThreadTitle(p *ent.Post) string {
+	if p.Edges.Thread == nil {
+		return ""
+	}
+	return p.Edges.Thread.Title
+}
+
+// replyExcerpt 是个人主页上一条回复的摘要：不带被引用的原文，图片、代码块显示成标记。
+// 整层只有引用时退回到渲染后的纯文字。
+func replyExcerpt(ctx context.Context, p *ent.Post) string {
+	if s := forum.Excerpt(p.Body, forum.QuoteLabels{Image: i18n.T(ctx, "quote.image"), Code: i18n.T(ctx, "quote.code")}); s != "" {
+		return s
+	}
+	s := forum.PlainText(p.BodyHTML)
+	if utf8.RuneCountInString(s) <= 120 {
+		return s
+	}
+	return string([]rune(s)[:120]) + "…"
 }
 
 // FloorURL 返回某层楼的地址（带页码和锚点），给 web 包跳转用。

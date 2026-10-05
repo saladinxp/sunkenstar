@@ -50,10 +50,10 @@ templ CheckinToast(r forum.CheckinResult, errKey string) {
 // profileLevel 是个人主页上的等级、经验进度和签到。
 templ profileLevel(d UserData) {
 	<div class="profile-level" id="checkin">
-		<span class={ levelClass(d.level()) + " lv-big" } aria-hidden="true">{ "Lv" + itoa(d.level().N) }</span>
+		<span class={ levelClass(d.level()) + " lv-big" } aria-hidden="true"><small>LV</small>{ itoa(d.level().N) }</span>
 		<div class="lv-info">
 			<p class="lv-line">
-				<b>{ "Lv" + itoa(d.level().N) } { levelName(ctx, d.level().N) }</b>
+				<b><span class="sr-only">{ "Lv" + itoa(d.level().N) } </span>{ levelName(ctx, d.level().N) }</b>
 				<span class="lv-exp">{ levelExpText(ctx, d.level()) }</span>
 			</p>
 			<progress class="lv-bar" value={ itoa(d.level().Gained()) } max={ itoa(d.level().Span()) } aria-label={ levelExpText(ctx, d.level()) }></progress>

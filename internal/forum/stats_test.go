@@ -53,6 +53,28 @@ func TestUserStatsAndPeople(t *testing.T) {
 		}
 		want("楼主", u.ID, forum.UserStats{Threads: 1, Replies: 1, Reactions: 2})
 		want("访客", v.ID, forum.UserStats{Threads: 0, Replies: 2, Reactions: 0})
+		// 个人主页"回复"标签：最新的在前，不含自己开的 1 楼，带着主题。
+		replies := func(id int) []string {
+			t.Helper()
+			ps, more, err := s.UserReplies(ctx, id, 1)
+			if err != nil || more {
+				t.Fatalf("UserReplies: more=%v err=%v", more, err)
+			}
+			var out []string
+			for _, p := range ps {
+				if p.Edges.Thread == nil || p.Edges.Thread.Edges.Board == nil {
+					t.Fatal("回复要带着主题和版块")
+				}
+				out = append(out, p.Body)
+			}
+			return out
+		}
+		if got := replies(v.ID); len(got) != 2 || got[0] != "再来一楼" || got[1] != "沙发" {
+			t.Fatalf("访客的回复 = %q", got)
+		}
+		if got := replies(u.ID); len(got) != 1 || got[0] != "谢谢捧场" {
+			t.Fatalf("楼主的回复 = %q，不应该有自己开的 1 楼", got)
+		}
 		if n, err := s.ThreadPeople(ctx, th.ID); err != nil || n != 2 {
 			t.Fatalf("参与人数 = %d, %v，应该是 2（同一个人回两次只算一个）", n, err)
 		}
@@ -66,6 +88,9 @@ func TestUserStatsAndPeople(t *testing.T) {
 		}
 		want("楼主", u.ID, forum.UserStats{Threads: 1, Replies: 0, Reactions: 1})
 		want("访客", v.ID, forum.UserStats{Threads: 0, Replies: 1, Reactions: 0})
+		if got := replies(v.ID); len(got) != 1 || got[0] != "再来一楼" {
+			t.Fatalf("删掉的楼层不应该出现在回复里：%q", got)
+		}
 		if n, err := s.ThreadPeople(ctx, th.ID); err != nil || n != 2 {
 			t.Fatalf("删帖后参与人数 = %d, %v，访客还有一楼，应该还是 2", n, err)
 		}

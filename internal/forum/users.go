@@ -9,6 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	entsql "entgo.io/ent/dialect/sql"
+
 	"sunkenstar/internal/auth"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/post"
@@ -250,6 +252,30 @@ type UserStats struct {
 }
 
 // UserStatsOf 统计一个人的主题数、回帖数和收到的回应数。
+// UserRepliesPerPage 是个人主页"回复"标签每页的条数。
+const UserRepliesPerPage = 20
+
+// UserReplies 返回一个人回过的楼层（不含自己开的 1 楼），最新的在前，带主题和版块。
+// 已删除的楼层和已删除主题里的楼层不算，和 UserStatsOf 里的回复数对得上。第二个值表示后面还有没有。
+func (s *Service) UserReplies(ctx context.Context, userID, page int) ([]*ent.Post, bool, error) {
+	page = max(page, 1)
+	ps, err := s.db.Post.Query().
+		Where(post.AuthorID(userID), post.DeletedAtIsNil(), post.FloorGT(1), post.HasThreadWith(thread.DeletedAtIsNil())).
+		WithThread(func(q *ent.ThreadQuery) { q.WithBoard() }).
+		Order(post.ByCreatedAt(entsql.OrderDesc()), post.ByID(entsql.OrderDesc())).
+		Offset((page - 1) * UserRepliesPerPage).
+		Limit(UserRepliesPerPage + 1).
+		All(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	more := len(ps) > UserRepliesPerPage
+	if more {
+		ps = ps[:UserRepliesPerPage]
+	}
+	return ps, more, nil
+}
+
 func (s *Service) UserStatsOf(ctx context.Context, userID int) (UserStats, error) {
 	var st UserStats
 	var err error

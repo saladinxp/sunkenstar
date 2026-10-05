@@ -135,97 +135,130 @@ templ composeTips(p Page) {
 	</aside>
 }
 
+// authShell 是登录、注册、找回密码页的外框：宽屏左边是站标、站名、简介和社区数字，右边是表单卡片；
+// 窄屏只有表单。
+templ authShell(p Page) {
+	<div class="auth-page">
+		<aside class="auth-intro">
+			@Mark(p.stage(), 44)
+			<p class="auth-site">{ p.SiteName }</p>
+			<p class="auth-desc">{ p.desc(ctx) }</p>
+			if c := p.Community; c != nil && c.Threads > 0 {
+				<dl class="auth-stats">
+					<div>
+						<dt>{ i18n.T(ctx, "hero.members") }</dt>
+						<dd>{ fmtNum(ctx, c.Users) }</dd>
+					</div>
+					<div>
+						<dt>{ i18n.T(ctx, "hero.threads") }</dt>
+						<dd>{ fmtNum(ctx, c.Threads) }</dd>
+					</div>
+					<div>
+						<dt>{ i18n.T(ctx, "hero.replies") }</dt>
+						<dd>{ fmtNum(ctx, replies(c)) }</dd>
+					</div>
+				</dl>
+			}
+		</aside>
+		{ children... }
+	</div>
+}
+
 // LoginPage 是登录页。
 templ LoginPage(p Page, d AuthData) {
 	@Layout(p) {
-		<div class="form-page card hud">
-			<p class="chip-mono">SIGN IN</p>
-			<h1 class="form-title">{ i18n.T(ctx, "auth.login_heading") }</h1>
-			<form method="post" action="/login">
-				<input type="hidden" name="next" value={ d.Next }/>
-				if d.Moved {
-					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "auth.moved") }</p>
-				}
-				if d.Banned != nil {
-					<p class="callout callout-danger" role="alert">{ bannedText(ctx, d.Banned) }</p>
-				}
-				if msg := errText(ctx, d.Errors, "login"); msg != "" {
-					<p class="callout">{ msg }</p>
-				}
-				if msg := errText(ctx, d.Errors, "form"); msg != "" {
-					<p class="callout">{ msg }</p>
-				}
-				@field("login", i18n.T(ctx, "auth.login_field"), "", "") {
-					<input id="login" name="login" type="text" value={ d.Login } required autocomplete="username" autofocus/>
-				}
-				<div class="field">
-					<div class="field-head">
-						<label for="password">{ i18n.T(ctx, "auth.password") }</label>
-						<a class="field-link" href={ templ.SafeURL(forgotURL(d.Login)) }>{ i18n.T(ctx, "auth.forgot") }</a>
-					</div>
-					<input id="password" name="password" type="password" required autocomplete="current-password"/>
-				</div>
-				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.login_heading") }</button>
-			</form>
-			if len(d.OAuth) > 0 || d.Passkey {
-				<div class="alt-login">
-					if len(d.OAuth) > 0 {
-						<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
-						@oauthButtons(d.OAuth, "oauth.login")
+		@authShell(p) {
+			<div class="form-page card hud">
+				<p class="chip-mono">SIGN IN</p>
+				<h1 class="form-title">{ i18n.T(ctx, "auth.login_heading") }</h1>
+				<form method="post" action="/login">
+					<input type="hidden" name="next" value={ d.Next }/>
+					if d.Moved {
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "auth.moved") }</p>
 					}
-					if d.Passkey {
-						// 浏览器支持时由 app.js 显示出来。
-						<div class="pk-login" data-passkey-login data-next={ d.Next } data-msg-wait={ i18n.T(ctx, "passkey.waiting") } data-msg-cancel={ i18n.T(ctx, "passkey.cancelled") } data-msg-site={ i18n.T(ctx, "passkey.wrong_site") } hidden>
-							if len(d.OAuth) == 0 {
-								<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
-							}
-							<button class="btn btn-ghost btn-block pk-btn" type="button">
-								@passkeyIcon()
-								{ i18n.T(ctx, "passkey.login") }
-							</button>
-							<p class="pk-status" role="status" aria-live="polite" hidden></p>
+					if d.Banned != nil {
+						<p class="callout callout-danger" role="alert">{ bannedText(ctx, d.Banned) }</p>
+					}
+					if msg := errText(ctx, d.Errors, "login"); msg != "" {
+						<p class="callout">{ msg }</p>
+					}
+					if msg := errText(ctx, d.Errors, "form"); msg != "" {
+						<p class="callout">{ msg }</p>
+					}
+					@field("login", i18n.T(ctx, "auth.login_field"), "", "") {
+						<input id="login" name="login" type="text" value={ d.Login } required autocomplete="username" autofocus/>
+					}
+					<div class="field">
+						<div class="field-head">
+							<label for="password">{ i18n.T(ctx, "auth.password") }</label>
+							<a class="field-link" href={ templ.SafeURL(forgotURL(d.Login)) }>{ i18n.T(ctx, "auth.forgot") }</a>
 						</div>
-					}
-				</div>
-			}
-			<p class="form-alt">{ i18n.T(ctx, "auth.no_account") } <a href={ registerURL(d.Next) }>{ i18n.T(ctx, "nav.register") }</a></p>
-		</div>
+						<input id="password" name="password" type="password" required autocomplete="current-password"/>
+					</div>
+					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.login_heading") }</button>
+				</form>
+				if len(d.OAuth) > 0 || d.Passkey {
+					<div class="alt-login">
+						if len(d.OAuth) > 0 {
+							<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
+							@oauthButtons(d.OAuth, "oauth.login")
+						}
+						if d.Passkey {
+							// 浏览器支持时由 app.js 显示出来。
+							<div class="pk-login" data-passkey-login data-next={ d.Next } data-msg-wait={ i18n.T(ctx, "passkey.waiting") } data-msg-cancel={ i18n.T(ctx, "passkey.cancelled") } data-msg-site={ i18n.T(ctx, "passkey.wrong_site") } hidden>
+								if len(d.OAuth) == 0 {
+									<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
+								}
+								<button class="btn btn-ghost btn-block pk-btn" type="button">
+									@passkeyIcon()
+									{ i18n.T(ctx, "passkey.login") }
+								</button>
+								<p class="pk-status" role="status" aria-live="polite" hidden></p>
+							</div>
+						}
+					</div>
+				}
+				<p class="form-alt">{ i18n.T(ctx, "auth.no_account") } <a href={ registerURL(d.Next) }>{ i18n.T(ctx, "nav.register") }</a></p>
+			</div>
+		}
 	}
 }
 
 // RegisterPage 是注册页。
 templ RegisterPage(p Page, d AuthData) {
 	@Layout(p) {
-		<div class="form-page card hud">
-			<p class="chip-mono">SIGN UP</p>
-			<h1 class="form-title">{ i18n.T(ctx, "auth.register_heading") }</h1>
-			if d.FirstUser {
-				<p class="callout">{ i18n.T(ctx, "auth.first_admin") }</p>
-			}
-			if msg := errText(ctx, d.Errors, "form"); msg != "" {
-				<p class="callout">{ msg }</p>
-			}
-			<form method="post" action="/register">
-				<input type="hidden" name="next" value={ d.Next }/>
-				@field("username", i18n.T(ctx, "auth.username"), i18n.T(ctx, "auth.username_hint"), errText(ctx, d.Errors, "username")) {
-					<input id="username" name="username" type="text" value={ d.Username } required maxlength="20" autocomplete="username" autofocus/>
+		@authShell(p) {
+			<div class="form-page card hud">
+				<p class="chip-mono">SIGN UP</p>
+				<h1 class="form-title">{ i18n.T(ctx, "auth.register_heading") }</h1>
+				if d.FirstUser {
+					<p class="callout">{ i18n.T(ctx, "auth.first_admin") }</p>
 				}
-				@field("email", i18n.T(ctx, "auth.email"), "", errText(ctx, d.Errors, "email")) {
-					<input id="email" name="email" type="email" value={ d.Email } required autocomplete="email"/>
+				if msg := errText(ctx, d.Errors, "form"); msg != "" {
+					<p class="callout">{ msg }</p>
 				}
-				@field("password", i18n.T(ctx, "auth.password"), i18n.T(ctx, "auth.password_hint"), errText(ctx, d.Errors, "password")) {
-					<input id="password" name="password" type="password" required minlength="8" autocomplete="new-password"/>
+				<form method="post" action="/register">
+					<input type="hidden" name="next" value={ d.Next }/>
+					@field("username", i18n.T(ctx, "auth.username"), i18n.T(ctx, "auth.username_hint"), errText(ctx, d.Errors, "username")) {
+						<input id="username" name="username" type="text" value={ d.Username } required maxlength="20" autocomplete="username" autofocus/>
+					}
+					@field("email", i18n.T(ctx, "auth.email"), "", errText(ctx, d.Errors, "email")) {
+						<input id="email" name="email" type="email" value={ d.Email } required autocomplete="email"/>
+					}
+					@field("password", i18n.T(ctx, "auth.password"), i18n.T(ctx, "auth.password_hint"), errText(ctx, d.Errors, "password")) {
+						<input id="password" name="password" type="password" required minlength="8" autocomplete="new-password"/>
+					}
+					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.register_heading") }</button>
+				</form>
+				if len(d.OAuth) > 0 {
+					<div class="alt-login">
+						<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
+						@oauthButtons(d.OAuth, "oauth.register")
+					</div>
 				}
-				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.register_heading") }</button>
-			</form>
-			if len(d.OAuth) > 0 {
-				<div class="alt-login">
-					<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
-					@oauthButtons(d.OAuth, "oauth.register")
-				</div>
-			}
-			<p class="form-alt">{ i18n.T(ctx, "auth.has_account") } <a href={ loginURL(d.Next) }>{ i18n.T(ctx, "nav.login") }</a></p>
-		</div>
+				<p class="form-alt">{ i18n.T(ctx, "auth.has_account") } <a href={ loginURL(d.Next) }>{ i18n.T(ctx, "nav.login") }</a></p>
+			</div>
+		}
 	}
 }
 
@@ -233,27 +266,29 @@ templ RegisterPage(p Page, d AuthData) {
 // 提交以后不管账号存不存在都显示同样的话，不让人用它试出谁注册过。
 templ ForgotPage(p Page, d ForgotData) {
 	@Layout(p) {
-		<div class="form-page card hud">
-			<p class="chip-mono">RECOVER</p>
-			<h1 class="form-title">{ i18n.T(ctx, "forgot.heading") }</h1>
-			if !d.Mail {
-				<p class="callout">{ i18n.T(ctx, "forgot.no_mail") }</p>
-			} else if d.Sent {
-				<p class="callout" role="status">{ i18n.T(ctx, "forgot.sent") }</p>
-			} else {
-				<p class="form-intro">{ i18n.T(ctx, "forgot.intro") }</p>
-				if msg := errText(ctx, d.Errors, "form"); msg != "" {
-					<p class="callout">{ msg }</p>
-				}
-				<form method="post" action="/forgot">
-					@field("login", i18n.T(ctx, "auth.login_field"), "", errText(ctx, d.Errors, "login")) {
-						<input id="login" name="login" type="text" value={ d.Login } required autocomplete="username" autofocus/>
+		@authShell(p) {
+			<div class="form-page card hud">
+				<p class="chip-mono">RECOVER</p>
+				<h1 class="form-title">{ i18n.T(ctx, "forgot.heading") }</h1>
+				if !d.Mail {
+					<p class="callout">{ i18n.T(ctx, "forgot.no_mail") }</p>
+				} else if d.Sent {
+					<p class="callout" role="status">{ i18n.T(ctx, "forgot.sent") }</p>
+				} else {
+					<p class="form-intro">{ i18n.T(ctx, "forgot.intro") }</p>
+					if msg := errText(ctx, d.Errors, "form"); msg != "" {
+						<p class="callout">{ msg }</p>
 					}
-					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "forgot.submit") }</button>
-				</form>
-			}
-			<p class="form-alt">{ i18n.T(ctx, "forgot.remember") } <a href="/login">{ i18n.T(ctx, "nav.login") }</a></p>
-		</div>
+					<form method="post" action="/forgot">
+						@field("login", i18n.T(ctx, "auth.login_field"), "", errText(ctx, d.Errors, "login")) {
+							<input id="login" name="login" type="text" value={ d.Login } required autocomplete="username" autofocus/>
+						}
+						<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "forgot.submit") }</button>
+					</form>
+				}
+				<p class="form-alt">{ i18n.T(ctx, "forgot.remember") } <a href="/login">{ i18n.T(ctx, "nav.login") }</a></p>
+			</div>
+		}
 	}
 }
 

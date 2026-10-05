@@ -269,7 +269,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, cer.next, http.StatusSeeOther)
 	case errors.As(err, &banned):
 		d := views.AuthData{Next: cer.next, Banned: banned, Passkey: s.webAuthn(r) != nil, OAuth: s.oauthButtons(cer.next)}
-		s.render(w, r, http.StatusForbidden, views.LoginPage(s.page(r, i18n.T(ctx, "auth.login_heading")), d))
+		s.render(w, r, http.StatusForbidden, views.LoginPage(s.authPage(r, i18n.T(ctx, "auth.login_heading")), d))
 	case errors.Is(err, forum.ErrNoIdentity):
 		if in.EmailOK {
 			if taken, err := s.svc.EmailTaken(ctx, in.Email); err != nil {

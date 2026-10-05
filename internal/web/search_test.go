@@ -68,6 +68,10 @@ func TestSearchPage(t *testing.T) {
 	if i, j := strings.Index(page, "新的<mark>"), strings.Index(page, "早上去取件"); i < 0 || j < 0 || i > j {
 		t.Fatal("新的楼层应该排在前面")
 	}
+	// 同一个帖子的两层合成一张卡片。
+	if strings.Count(page, `class="search-group card"`) != 1 || strings.Count(page, `class="search-item"`) != 2 {
+		t.Fatal("同一个帖子命中的楼层应该在一张卡片里")
+	}
 	if strings.Contains(page, " autofocus") {
 		t.Fatal("有搜索词时不该自动聚焦")
 	}
@@ -98,6 +102,10 @@ func TestSearchPage(t *testing.T) {
 	next := `href="/search?board=` + strconv.Itoa(b0.ID) + `&amp;page=2&amp;q=` + url.QueryEscape("快递") + `" rel="next"`
 	if strings.Count(page, `class="search-item"`) != forum.SearchPerPage || !strings.Contains(page, next) {
 		t.Fatal("第一页应该是 20 条，带下一页链接")
+	}
+	// 都在一个帖子里：直接显示 3 层，其余收进"还有几处"。
+	if strings.Count(page, `class="search-group card"`) != 1 || !strings.Contains(page, "这个帖子里还有 17 处") {
+		t.Fatal("一个帖子命中太多时应该收起来")
 	}
 	_, page = e.do(guest, "GET", "/search?board="+strconv.Itoa(b0.ID)+"&page=2&q="+url.QueryEscape("快递"), nil, nil)
 	if strings.Count(page, `class="search-item"`) != 2 || !strings.Contains(page, `rel="prev"`) || strings.Contains(page, `rel="next"`) {

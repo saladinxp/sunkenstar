@@ -56,7 +56,7 @@ func noTrace(w http.ResponseWriter) {
 
 func (s *Server) forgotForm(w http.ResponseWriter, r *http.Request) {
 	d := views.ForgotData{Login: r.URL.Query().Get("login"), Mail: s.mailer != nil}
-	s.render(w, r, http.StatusOK, views.ForgotPage(s.page(r, i18n.T(r.Context(), "forgot.heading")), d))
+	s.render(w, r, http.StatusOK, views.ForgotPage(s.authPage(r, i18n.T(r.Context(), "forgot.heading")), d))
 }
 
 func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +66,7 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	d := views.ForgotData{Login: strings.TrimSpace(r.PostFormValue("login")), Mail: s.mailer != nil}
 	show := func(status int) {
-		s.render(w, r, status, views.ForgotPage(s.page(r, i18n.T(ctx, "forgot.heading")), d))
+		s.render(w, r, status, views.ForgotPage(s.authPage(r, i18n.T(ctx, "forgot.heading")), d))
 	}
 	if s.mailer == nil {
 		show(http.StatusOK)
