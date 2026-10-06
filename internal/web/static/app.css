@@ -1,5 +1,5 @@
 /* 沉星 · 共用样式
-   外观分三层：<html data-skin="muse|nano|clean" data-theme="rose|ice|white|nebula|teal" data-mode="auto|light|dark">。
+   外观分三层：<html data-skin="muse|nano|clean|tide" data-theme="rose|ice|white|nebula|teal" data-mode="auto|light|dark">。
    这个文件是所有风格共用的：字体、配色、按钮、表单、帖子正文等。
    每种风格自己的布局和装饰在 skin-<风格>.css，只在用这个风格时加载。 */
 
@@ -365,7 +365,7 @@ form.htmx-request .btn-primary { opacity: .6; pointer-events: none; }
 .menu-panel .label { margin: 0 0 8px; }
 .menu-panel .seg { margin-top: 0; }
 
-.skins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
+.skins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
 .skin-opt { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 7px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-2); font-size: 13px; text-align: center; }
 .skin-opt:hover { border-color: var(--accent-line); color: var(--ink); }
 .skin-opt.on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
@@ -384,6 +384,9 @@ form.htmx-request .btn-primary { opacity: .6; pointer-events: none; }
 .skin-opt-clean .skin-thumb i:nth-child(1) { top: 4px; left: 4px; width: 22%; bottom: 4px; }
 .skin-opt-clean .skin-thumb i:nth-child(2) { top: 4px; left: 32%; right: 4px; height: 13px; }
 .skin-opt-clean .skin-thumb i:nth-child(3) { top: 21px; left: 32%; right: 4px; bottom: 4px; }
+.skin-opt-tide .skin-thumb i:nth-child(1) { inset: 4px 4px auto; height: 4px; }
+.skin-opt-tide .skin-thumb i:nth-child(2) { top: 12px; left: 4px; right: 34%; bottom: 4px; border-left: 2px solid var(--accent); }
+.skin-opt-tide .skin-thumb i:nth-child(3) { top: 12px; left: 70%; right: 4px; height: 16px; }
 
 .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
 .swatch-opt { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-2); font-size: 13px; }
@@ -530,6 +533,8 @@ a.av:hover { color: #fff; }
 .topic-meta { margin: 0; color: var(--ink-3); font: 12px var(--mono); }
 
 .topic-layout { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: 24px; align-items: start; margin-top: 20px; }
+/* 右栏拉到和左边一样高，里面的内容才能跟着滚动停在页头下面 */
+.topic-side { align-self: stretch; }
 .topic-side-in { position: sticky; top: calc(var(--head-h) + 20px); display: flex; flex-direction: column; gap: 18px; }
 
 /* 帖子右栏：楼主、几个数字、参与讨论的人 */
@@ -692,6 +697,10 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 @media (hover: none) {
   .post-acts { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
   .post-acts:not(:has(> .act-more[open])) > :not(.act-reply, .act-cm, .act-done, .act-more, [open]) { display: none; }
+}
+/* 很窄的电脑窗口（不是触屏，按钮都排出来）：英文的按钮多，排不下时折行，不撑出横向滚动 */
+@media (max-width: 600px) {
+  .post-acts { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
 }
 
 /* 删除：点开再确认一次 */
@@ -960,6 +969,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .form-page.wide { max-width: 780px; margin-top: 0; }
 .form-title { margin: 0 0 22px; font-size: 26px; font-weight: 400; letter-spacing: .06em; }
 .field { margin-bottom: 16px; }
+.field-pair { display: contents; }
 .field label { display: block; margin-bottom: 6px; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
 .field-err { margin: 6px 0 0; color: var(--p-red); font-size: 13px; }
 .has-err input, .has-err select, .has-err textarea { border-color: var(--p-red); }
@@ -1226,7 +1236,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .setup-raw { margin-top: 4px !important; color: var(--ink-2); font: 12px/1.6 var(--mono); }
 .setup-fixed { margin: 0 0 14px; padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font-size: 13.5px; line-height: 1.7; overflow-wrap: anywhere; }
 
-.setup-skins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.setup-skins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .setup-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .pick-opt { position: relative; cursor: pointer; }
 .pick-opt input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
@@ -1617,6 +1627,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 
   .form-page { padding: 24px 18px 22px; }
   .picks, .field-row { grid-template-columns: minmax(0, 1fr); }
+  .setup-skins { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .setup-pg { padding: 14px 12px 2px; }
   .compose-tips { display: none; }
   .form-grid { grid-template-columns: minmax(0, 1fr); padding: 18px; }

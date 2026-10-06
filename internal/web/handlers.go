@@ -308,6 +308,13 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		s.serverError(w, r, err)
 		return
 	}
+	if s.skinOf(r) == "tide" && t.ReplyCount > 0 {
+		// 潮汐风格侧栏的楼层深度尺要标出楼主说话的楼层，别的风格用不上，不查。
+		if d.OPFloors, err = s.svc.OPFloors(ctx, t, views.RulerMarks); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	if v.Mod() {
 		if d.Boards, err = s.svc.Boards(ctx); err != nil {
 			s.serverError(w, r, err)

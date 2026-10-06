@@ -1,6 +1,11 @@
 package views
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"sunkenstar/internal/ent"
+)
 
 func TestBrandSplit(t *testing.T) {
 	for _, c := range []struct{ in, head, tail string }{
@@ -25,6 +30,49 @@ func TestMeterClass(t *testing.T) {
 	} {
 		if got := meterClass(c.n, c.full); got != c.want {
 			t.Errorf("meterClass(%d, %d) = %q，应为 %q", c.n, c.full, got, c.want)
+		}
+	}
+}
+
+func TestDepthLevel(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		ago  time.Duration
+		want int
+	}{
+		{0, 0}, {2 * time.Hour, 0}, {5 * time.Hour, 1}, {47 * time.Hour, 2}, {10 * 24 * time.Hour, 3}, {40 * 24 * time.Hour, 4},
+	} {
+		th := &ent.Thread{LastPostAt: now.Add(-c.ago)}
+		if got := depthLevel(th, now); got != c.want {
+			t.Errorf("%v 没人回，深度 %d，应为 %d", c.ago, got, c.want)
+		}
+	}
+	// 没有最后回复时间时按发帖时间算。
+	if got := depthLevel(&ent.Thread{CreatedAt: now.Add(-40 * 24 * time.Hour)}, now); got != 4 {
+		t.Errorf("没有最后回复时间时应按发帖时间算，深度 %d，应为 4", got)
+	}
+}
+
+func TestRulerStep(t *testing.T) {
+	for _, c := range []struct{ floor, last, want int }{
+		{1, 1, 0}, {1, 46, 0}, {46, 46, 20}, {31, 46, 13}, {24, 46, 10}, {2, 3, 10}, {50, 46, 20},
+	} {
+		if got := rulerStep(c.floor, c.last); got != c.want {
+			t.Errorf("rulerStep(%d, %d) = %d，应为 %d", c.floor, c.last, got, c.want)
+		}
+	}
+}
+
+func TestSunkDays(t *testing.T) {
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		ago  time.Duration
+		want int
+	}{
+		{time.Hour, 0}, {30*24*time.Hour - time.Minute, 29}, {42 * 24 * time.Hour, 42},
+	} {
+		if got := sunkDays(&ent.Thread{LastPostAt: now.Add(-c.ago)}, now); got != c.want {
+			t.Errorf("%v 没人回，算出 %d 天，应为 %d", c.ago, got, c.want)
 		}
 	}
 }

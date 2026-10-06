@@ -135,6 +135,17 @@ func (s *Service) ThreadPeople(ctx context.Context, threadID int) (int, error) {
 	return len(ids), err
 }
 
+// OPFloors 是楼主在这个主题里发过言的楼层（1 楼也算，已删除的不算），从小到大，最多 limit 个。
+// 潮汐风格帖子页侧栏的"楼层深度尺"用它标出楼主说话的位置。
+func (s *Service) OPFloors(ctx context.Context, t *ent.Thread, limit int) ([]int, error) {
+	return s.db.Post.Query().
+		Where(post.ThreadID(t.ID), post.AuthorID(t.AuthorID), post.DeletedAtIsNil()).
+		Order(ent.Asc(post.FieldFloor)).
+		Limit(limit).
+		Select(post.FieldFloor).
+		Ints(ctx)
+}
+
 // CreateThread 发新帖：在一个事务里创建主题和 1 楼，并更新版块的帖子数。
 func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID int, title, body string) (*ent.Thread, error) {
 	if err := s.CheckWrite(author); err != nil {

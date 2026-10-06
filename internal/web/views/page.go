@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"html"
+	"math"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -179,6 +180,7 @@ type ThreadData struct {
 	People     int                  // 发过言的人数（楼主也算）
 	ReplyTo    *ent.Post            // 回复框正在回复的楼层（没开 JS 时点"回复""引用"，或者回帖出错重新显示时）
 	Comments   map[int]CommentBlock // 楼层 ID → 楼中楼
+	OPFloors   []int                // 楼主发过言的楼层，只有潮汐风格查（侧栏的楼层深度尺用）
 }
 
 // SearchData 是搜索页。
@@ -1610,8 +1612,100 @@ func skinEN(s string) string {
 		return "HUD"
 	case "nano":
 		return "PROBE"
+	case "tide":
+		return "FORUM"
 	}
 	return "READER"
+}
+
+// depthLevel 是潮汐风格里帖子"沉"到的深度：按最后一次有人回（没人回时按发帖）到现在多久，
+// 0 水面（3 小时内）、1 浅水（一天内）、2 中层（一周内）、3 深水（一个月内）、4 沉底。
+func depthLevel(t *ent.Thread, now time.Time) int {
+	last := t.LastPostAt
+	if last.IsZero() {
+		last = t.CreatedAt
+	}
+	switch age := now.Sub(last); {
+	case age < 3*time.Hour:
+		return 0
+	case age < 24*time.Hour:
+		return 1
+	case age < 7*24*time.Hour:
+		return 2
+	case age < 30*24*time.Hour:
+		return 3
+	}
+	return 4
+}
+
+func depthClass(t *ent.Thread) string { return "depth-" + strconv.Itoa(depthLevel(t, time.Now())) }
+
+func depthTip(ctx context.Context, t *ent.Thread) string {
+	return i18n.T(ctx, "tide.depth."+strconv.Itoa(depthLevel(t, time.Now())))
+}
+
+// RulerMarks 是楼层深度尺上最多标几个楼主发言的点。
+const RulerMarks = 60
+
+// rulerSteps 是深度尺分几格：位置只能用类名给（CSP 不让写行内样式），0 到 rulerSteps 每格一个类。
+const rulerSteps = 20
+
+// lastFloor 是现在最深的一层（1 楼加上回复数）。
+func (d ThreadData) lastFloor() int { return d.Thread.ReplyCount + 1 }
+
+// rulerStep 是第 floor 层在深度尺上的格子：1 楼在最上面（0），最新一层在最下面（rulerSteps）。
+func rulerStep(floor, last int) int {
+	if last <= 1 || floor <= 1 {
+		return 0
+	}
+	if floor >= last {
+		return rulerSteps
+	}
+	return int(math.Round(float64(floor-1) / float64(last-1) * rulerSteps))
+}
+
+// pageFloors 是这一页从第几层到第几层。
+func (d ThreadData) pageFloors() (from, to int) {
+	from = (d.Page-1)*forum.PostsPerPage + 1
+	to = min(d.Page*forum.PostsPerPage, d.lastFloor())
+	return from, max(from, to)
+}
+
+// rulerOPClass 是深度尺上一个楼主发言点的类名。
+func (d ThreadData) rulerOPClass(floor int) string {
+	return "rl-op at-" + strconv.Itoa(rulerStep(floor, d.lastFloor()))
+}
+
+// rulerHereClass 是深度尺上"这一页"那一段的类名：从哪一格到哪一格。
+func (d ThreadData) rulerHereClass() string {
+	from, to := d.pageFloors()
+	last := d.lastFloor()
+	return "rl-here at-" + strconv.Itoa(rulerStep(from, last)) + " to-" + strconv.Itoa(rulerStep(to, last))
+}
+
+func (d ThreadData) rulerHereTip(ctx context.Context) string {
+	from, to := d.pageFloors()
+	return i18n.T(ctx, "tide.ruler_here_tip", from, to)
+}
+
+// bumpDays 是潮汐风格里多少天没人回就在回复框上面提示"回复会把它捞上来"。
+const bumpDays = 30
+
+// sunkDays 是这个帖子多少天没人回了（按最后一次回复，没人回时按发帖）。
+func sunkDays(t *ent.Thread, now time.Time) int {
+	last := t.LastPostAt
+	if last.IsZero() {
+		last = t.CreatedAt
+	}
+	return int(now.Sub(last) / (24 * time.Hour))
+}
+
+// bumpNotice 是回复框上面的捞帖提示，不到 bumpDays 天时为空。
+func (d ThreadData) bumpNotice(ctx context.Context) string {
+	if n := sunkDays(d.Thread, time.Now()); n >= bumpDays {
+		return i18n.T(ctx, "tide.bump", n)
+	}
+	return ""
 }
 
 // sortEN 是节标题副标题里排序方式的英文。

@@ -11,6 +11,7 @@ import (
 //	muse  缪斯：顶上是状态栏、跑马灯和大日期，下面左边列表、右边挂件
 //	nano  纳米：顶上一排数字卡片，下面是主题卡片阵列
 //	clean 简约：左边版块导航，右边列表
+//	tide  潮汐：左边列表（带"回复""最后回复"两列），右边版块和社区概况
 templ ListPage(p Page, d ListData) {
 	@Layout(p) {
 		switch p.Skin {
@@ -18,6 +19,8 @@ templ ListPage(p Page, d ListData) {
 				@nanoList(p, d)
 			case "clean":
 				@cleanList(p, d)
+			case "tide":
+				@tideList(p, d)
 			default:
 				@museList(p, d)
 		}
@@ -496,6 +499,152 @@ templ cleanHero(p Page, st forum.Stats) {
 			@Mark(p.stage(), 88)
 		</div>
 	</section>
+}
+
+// ---------- 潮汐 ----------
+
+// tideList 是潮汐风格的首页和版块页：左边一张列表卡片，右边版块和社区概况；窄屏上版块变成横着滑的标签。
+templ tideList(p Page, d ListData) {
+	<nav class="board-strip" aria-label={ i18n.T(ctx, "sidebar.boards") }>
+		<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "nav.all") }</a>
+		for _, b := range d.Boards {
+			<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>{ b.Name }</a>
+		}
+	</nav>
+	<div class="tide-grid">
+		<div class="tide-main">
+			<section class="tide-panel">
+				if b := d.Board; b != nil {
+					<header class={ "tide-board", boardVar(b.Color) }>
+						<span class="tide-board-ico" aria-hidden="true">{ initial(b.Name) }</span>
+						<div class="tide-board-text">
+							<h1>{ b.Name }</h1>
+							if b.Description != "" {
+								<p>{ b.Description }</p>
+							}
+						</div>
+					</header>
+				}
+				<div class="tide-head">
+					<nav class="tide-tabs">
+						for _, so := range forum.Sorts {
+							<a href={ listURL(d.base(), so, 1) } class={ templ.KV("on", so == d.Sort) } { currentAttr(so == d.Sort)... }>
+								@sortIcon(so)
+								{ i18n.T(ctx, "sort."+string(so)) }
+							</a>
+						}
+					</nav>
+					<p class="tide-cols" aria-hidden="true">
+						<span>{ i18n.T(ctx, "tide.col_replies") }</span>
+						<span>{ i18n.T(ctx, "tide.col_last") }</span>
+					</p>
+				</div>
+				if len(d.Threads) == 0 {
+					<p class="tide-empty">{ i18n.T(ctx, "thread.empty") }</p>
+				} else {
+					<ol class="tide-rows">
+						for _, t := range d.Threads {
+							@tideRow(t, d.Board == nil)
+						}
+					</ol>
+				}
+			</section>
+			@Pager(listPrev(d), listNext(d), "")
+		</div>
+		<aside class="tide-side">
+			<section class="tide-panel tide-side-sec">
+				<h2>{ i18n.T(ctx, "sidebar.boards") }</h2>
+				<nav class="tide-boards">
+					<a href="/" class={ templ.KV("on", d.Board == nil) }>
+						<span class="tb-ico tb-all" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg></span>
+						<span class="tb-name">{ i18n.T(ctx, "nav.all") }</span>
+						if d.Stats != nil {
+							<span class="tb-num">{ fmtNum(ctx, d.Stats.Threads) }</span>
+						}
+					</a>
+					for _, b := range d.Boards {
+						<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+							<span class="tb-ico" aria-hidden="true">{ initial(b.Name) }</span>
+							<span class="tb-name">{ b.Name }</span>
+							<span class="tb-num">{ fmtNum(ctx, b.ThreadCount) }</span>
+						</a>
+					}
+				</nav>
+			</section>
+			if st := d.Stats; st != nil {
+				<section class="tide-panel tide-side-sec">
+					<h2>{ i18n.T(ctx, "tide.overview") }</h2>
+					<dl class="tide-stats">
+						<div>
+							<dd>{ fmtNum(ctx, st.Threads) }</dd>
+							<dt>{ i18n.T(ctx, "hero.threads") }</dt>
+						</div>
+						<div>
+							<dd>{ fmtNum(ctx, replies(st)) }</dd>
+							<dt>{ i18n.T(ctx, "hero.replies") }</dt>
+						</div>
+						<div>
+							<dd>{ fmtNum(ctx, st.Users) }</dd>
+							<dt>{ i18n.T(ctx, "hero.members") }</dt>
+						</div>
+					</dl>
+				</section>
+			}
+		</aside>
+	</div>
+}
+
+// tideRow 是潮汐风格列表里的一行：最左边一根水柱，星星按多久没人回沉到不同深度；
+// 然后是头像、标题和标签，右边两列是回复数和最后回复的人、时间。
+templ tideRow(t *ent.Thread, showBoard bool) {
+	<li class={ "tide-row", "st-" + stateName(t), depthClass(t) }>
+		<span class="depth" title={ depthTip(ctx, t) }><i></i><span class="sr-only">{ depthTip(ctx, t) }</span></span>
+		<a class={ avatarClass(authorName(t.Edges.Author)) } href={ userURL(authorName(t.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(t.Edges.Author)) }</a>
+		<div class="tr-main">
+			<h3 class="t-title"><a href={ threadURL(t.ID) }>{ t.Title }</a></h3>
+			<p class="t-meta">
+				if t.Pinned {
+					<span class="tag tag-pin">{ i18n.T(ctx, "thread.pinned") }</span>
+				}
+				if t.Locked {
+					<span class="tag tag-lock">{ i18n.T(ctx, "thread.locked") }</span>
+				}
+				if showBoard && boardOf(t) != nil {
+					<a class={ "board-tag", boardVar(boardOf(t).Color) } href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
+				}
+				<a class="t-author" href={ userURL(authorName(t.Edges.Author)) }>{ authorName(t.Edges.Author) }</a>
+				<span class="sep">·</span>
+				<time datetime={ isoTime(t.CreatedAt) } title={ fullTime(t.CreatedAt) }>{ i18n.RelTime(ctx, t.CreatedAt) }</time>
+			</p>
+		</div>
+		<a class={ "tr-count", threadCountClass(t) } href={ threadURL(t.ID) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
+			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+			<b>{ fmtNum(ctx, t.ReplyCount) }</b>
+		</a>
+		<p class="tr-last">
+			if t.ReplyCount > 0 && t.Edges.LastPoster != nil {
+				<a href={ userURL(t.Edges.LastPoster.Username) }>{ t.Edges.LastPoster.Username }</a>
+				<time datetime={ isoTime(t.LastPostAt) } title={ fullTime(t.LastPostAt) }>{ i18n.RelTime(ctx, t.LastPostAt) }</time>
+			} else {
+				<span>{ i18n.T(ctx, "tide.no_reply") }</span>
+			}
+		</p>
+	</li>
+}
+
+// sortIcon 是潮汐风格排序标签前面的小图标：热门是火苗，最新回复是对话框，新帖是时钟。
+templ sortIcon(so forum.Sort) {
+	<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+		switch so {
+			case forum.SortHot:
+				<path d="M12 3c2.6 2.7 4.4 4.8 3.6 8.3 1.6-.7 2.6-2.3 2.6-2.3 4.4 9.4-5 13.4-9.6 9.6C5 15.6 6.4 10.5 9 7.6c0 3 1.6 4 2.6 4C10.8 7.8 13.2 6.6 12 3z"></path>
+			case forum.SortActive:
+				<path d="M4.5 5h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H11l-4.5 3.5V17h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"></path>
+			default:
+				<circle cx="12" cy="12" r="8.25"></circle>
+				<path d="M12 7.5V12l3 2"></path>
+		}
+	</svg>
 }
 
 // ---------- 共用 ----------

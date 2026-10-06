@@ -15,9 +15,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/db"
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/update"
 	"sunkenstar/internal/web"
@@ -30,6 +32,7 @@ type env struct {
 	cfg  *config.Config
 	web  *web.Server
 	logs *syncBuffer // 程序的日志
+	db   *ent.Client // 直接改数据（比如把帖子的最后回复时间往前挪）
 }
 
 // syncBuffer 是可以一边写一边读的日志缓冲区（后台发信的 goroutine 也会写日志）。
@@ -91,7 +94,7 @@ func newEnvOpts(t *testing.T, mkUpd func(*config.Config) *update.Updater, args [
 	}
 	srv := httptest.NewServer(s)
 	t.Cleanup(srv.Close)
-	return &env{t: t, srv: srv, svc: svc, cfg: cfg, web: s, logs: logs}
+	return &env{t: t, srv: srv, svc: svc, cfg: cfg, web: s, logs: logs, db: client}
 }
 
 // client 是一个带 Cookie 的浏览器。follow 为 false 时不自动跟随跳转。
@@ -488,5 +491,97 @@ func TestBoardHeroAndActs(t *testing.T) {
 	_, html = e.do(e.client(true), "GET", threadPath, nil, nil)
 	if strings.Contains(html, `class="act-more"`) {
 		t.Fatal("没登录时不应有更多按钮")
+	}
+}
+
+// TestTideSkin 测潮汐风格：页头搜索框和两栏列表、帖子按多久没人回沉到不同深度、
+// 帖子页的面包屑和楼层深度尺（楼主发言的楼层、这一页的范围）、沉了很久的帖子在回复框上面有捞帖提示，
+// 发帖页版块和标题一行。
+func TestTideSkin(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	c := e.client(true)
+	res, _ := e.do(c, "POST", "/register", url.Values{
+		"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"correct horse"},
+	}, nil)
+	expect(t, res, 200)
+	boards, err := e.svc.Boards(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, _ = e.do(c, "POST", "/new", url.Values{
+		"board": {strconv.Itoa(boards[0].ID)}, "title": {"潮汐里的帖子"}, "body": {"一楼"},
+	}, nil)
+	expect(t, res, 200)
+	threadPath := res.Request.URL.Path
+	id, _ := strconv.Atoi(strings.TrimPrefix(threadPath, "/t/"))
+	for _, body := range []string{"楼主自己顶一下", "再顶一下"} {
+		res, _ = e.do(c, "POST", threadPath+"/reply", url.Values{"body": {body}, "page": {"1"}}, nil)
+		expect(t, res, 200)
+	}
+
+	// 别的风格不查楼主发言的楼层，也没有深度尺。
+	_, html := e.do(c, "GET", threadPath, nil, nil)
+	if strings.Contains(html, `class="tide-ruler"`) {
+		t.Fatal("缪斯风格不应有楼层深度尺")
+	}
+
+	res, html = e.do(c, "GET", "/skin/tide?next=/", nil, nil)
+	expect(t, res, 200)
+	if !strings.Contains(html, `data-skin="tide"`) || !strings.Contains(html, "skin-tide.css") || !strings.Contains(html, `class="top-search"`) {
+		t.Fatal("潮汐风格应加载 skin-tide.css，页头有搜索框")
+	}
+	if !regexp.MustCompile(`class="tide-row [^"]*depth-0"`).MatchString(html) {
+		t.Fatal("刚有人回的帖子应浮在水面（depth-0）")
+	}
+	if !strings.Contains(html, `class="tide-side"`) {
+		t.Fatal("潮汐首页右边应有版块栏")
+	}
+
+	// 帖子页：面包屑、标题收进 1 楼的卡片、深度尺上 1 楼在最上面、3 楼在最下面，这一页是整根。
+	_, html = e.do(c, "GET", threadPath, nil, nil)
+	for _, want := range []string{
+		`class="tide-crumbs"`, `<span aria-current="page">潮汐里的帖子</span>`,
+		`class="tide-op"`, `class="tide-ruler"`,
+		`class="rl-here at-0 to-20"`, `class="rl-op at-0"`, `class="rl-op at-10"`, `class="rl-op at-20"`,
+		"这一页：1–3 楼",
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("潮汐帖子页应有 %s", want)
+		}
+	}
+	if strings.Contains(html, `class="tide-bump"`) {
+		t.Fatal("刚有人回的帖子不应有捞帖提示")
+	}
+
+	// 一个多月没人回：列表里沉底，帖子页回复框上面提示回复会把它捞上来。
+	if err := e.db.Thread.UpdateOneID(id).SetLastPostAt(time.Now().Add(-40 * 24 * time.Hour)).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, html = e.do(c, "GET", threadPath, nil, nil)
+	if !strings.Contains(html, "这个帖子沉了 40 天，回复会把它捞上来") {
+		t.Fatal("沉了 40 天的帖子应有捞帖提示")
+	}
+	_, html = e.do(c, "GET", "/", nil, nil)
+	if !regexp.MustCompile(`class="tide-row [^"]*depth-4"`).MatchString(html) {
+		t.Fatal("一个多月没人回的帖子应沉底（depth-4）")
+	}
+
+	// 锁了的帖子不能回，也就不提示捞帖。
+	admin, err := e.svc.UserByName(ctx, "阿猫")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetLocked(ctx, admin, id, true); err != nil {
+		t.Fatal(err)
+	}
+	_, html = e.do(e.client(true), "GET", threadPath, nil, nil)
+	if strings.Contains(html, `class="tide-bump"`) {
+		t.Fatal("锁了的帖子不应有捞帖提示")
+	}
+
+	_, html = e.do(c, "GET", "/new", nil, nil)
+	if !strings.Contains(html, `class="field-pair"`) || !strings.Contains(html, `<span aria-current="page">发新帖</span>`) {
+		t.Fatal("潮汐发帖页应有面包屑，版块和标题在一行")
 	}
 }

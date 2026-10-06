@@ -7,37 +7,15 @@ import (
 )
 
 // ThreadPage 是帖子页：标题区、楼层，宽屏时右边有一栏回复按钮和楼层数。
+// 潮汐风格的标题收进 1 楼的卡片里，上面是面包屑，右边一栏换成参与的人、楼层深度尺和版块。
 templ ThreadPage(p Page, d ThreadData) {
 	@Layout(p) {
 		<article class="topic">
-			<header class={ "topic-hero", "hud", boardVar(boardColor(d.Thread)) }>
-				<p class="topic-kicker">
-					if b := d.Thread.Edges.Board; b != nil {
-						<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
-					}
-					<span class="topic-id">THREAD · #{ itoa(d.Thread.ID) }</span>
-				</p>
-				<h1 class="topic-title">
-					if d.Thread.DeletedAt != nil {
-						<span class="tag tag-warn">{ i18n.T(ctx, "thread.deleted") }</span>
-					}
-					if d.Thread.Pinned {
-						<span class="tag">{ i18n.T(ctx, "thread.pinned") }</span>
-					}
-					if d.Thread.Locked {
-						<span class="tag">{ i18n.T(ctx, "thread.locked") }</span>
-					}
-					{ d.Thread.Title }
-				</h1>
-				<p class="topic-meta">
-					<span>{ fmtNum(ctx, d.Thread.ReplyCount) } { i18n.T(ctx, "thread.replies") }</span>
-					<span class="sep">·</span>
-					<time datetime={ isoTime(d.Thread.CreatedAt) } title={ fullTime(d.Thread.CreatedAt) }>{ i18n.RelTime(ctx, d.Thread.CreatedAt) }</time>
-				</p>
-				if d.Viewer.Mod() && d.Thread.DeletedAt == nil {
-					@ModBar(d)
-				}
-			</header>
+			if p.Skin == "tide" {
+				@tideCrumbs(d)
+			} else {
+				@topicHero(d)
+			}
 			if d.Thread.DeletedAt != nil {
 				<div class="callout callout-row">
 					<p>
@@ -52,10 +30,13 @@ templ ThreadPage(p Page, d ThreadData) {
 			}
 			<div class="topic-layout">
 				<div class="topic-main">
-					if op := d.op(); op != nil {
-						<ol class="posts posts-op">
-							@PostItem(d.Thread, op, d.Reactions[op.ID], d.Viewer, d.Comments[op.ID])
-						</ol>
+					if p.Skin == "tide" {
+						<section class="tide-op">
+							@topicHero(d)
+							@opPost(d)
+						</section>
+					} else {
+						@opPost(d)
 					}
 					<section class="replies">
 						<h2 class="replies-head">
@@ -72,6 +53,14 @@ templ ThreadPage(p Page, d ThreadData) {
 						}
 					</section>
 					@Pager(threadPrev(d), threadNext(d), i18n.T(ctx, "pager.page", d.Page, d.Pages))
+					if p.Skin == "tide" && d.canShowReply() {
+						if msg := d.bumpNotice(ctx); msg != "" {
+							<p class="tide-bump">
+								<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 20V7m0 0-5 5m5-5 5 5M4 4h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+								<span>{ msg }</span>
+							</p>
+						}
+					}
 					@ReplyBox(p, d)
 					if p.LiveThread > 0 {
 						<button
@@ -87,12 +76,150 @@ templ ThreadPage(p Page, d ThreadData) {
 				</div>
 				<aside class="topic-side">
 					<div class="topic-side-in">
-						@topicSide(d)
+						if p.Skin == "tide" {
+							@tideSide(d)
+						} else {
+							@topicSide(d)
+						}
 					</div>
 				</aside>
 			</div>
 		</article>
 	}
+}
+
+// topicHero 是帖子的标题区：版块、标题、回复数和时间，版主还有"版务"菜单。
+templ topicHero(d ThreadData) {
+	<header class={ "topic-hero", "hud", boardVar(boardColor(d.Thread)) }>
+		<p class="topic-kicker">
+			if b := d.Thread.Edges.Board; b != nil {
+				<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+			}
+			<span class="topic-id">THREAD · #{ itoa(d.Thread.ID) }</span>
+		</p>
+		<h1 class="topic-title">
+			if d.Thread.DeletedAt != nil {
+				<span class="tag tag-warn">{ i18n.T(ctx, "thread.deleted") }</span>
+			}
+			if d.Thread.Pinned {
+				<span class="tag">{ i18n.T(ctx, "thread.pinned") }</span>
+			}
+			if d.Thread.Locked {
+				<span class="tag">{ i18n.T(ctx, "thread.locked") }</span>
+			}
+			{ d.Thread.Title }
+		</h1>
+		<p class="topic-meta">
+			<span>{ fmtNum(ctx, d.Thread.ReplyCount) } { i18n.T(ctx, "thread.replies") }</span>
+			<span class="sep">·</span>
+			<time datetime={ isoTime(d.Thread.CreatedAt) } title={ fullTime(d.Thread.CreatedAt) }>{ i18n.RelTime(ctx, d.Thread.CreatedAt) }</time>
+		</p>
+		if d.Viewer.Mod() && d.Thread.DeletedAt == nil {
+			@ModBar(d)
+		}
+	</header>
+}
+
+// opPost 是 1 楼，单独一张卡片；只有第一页有。
+templ opPost(d ThreadData) {
+	if op := d.op(); op != nil {
+		<ol class="posts posts-op">
+			@PostItem(d.Thread, op, d.Reactions[op.ID], d.Viewer, d.Comments[op.ID])
+		</ol>
+	}
+}
+
+// tideCrumbs 是潮汐风格帖子页上面的面包屑：全部主题 › 版块 › 标题。
+templ tideCrumbs(d ThreadData) {
+	@tideCrumbBar(d.Thread.Edges.Board, d.Thread.Title)
+}
+
+// tideCrumbBar 是潮汐风格的面包屑：全部主题 ›（版块 ›）这一页。b 为 nil 时没有版块那一级。
+templ tideCrumbBar(b *ent.Board, here string) {
+	<nav class="tide-crumbs" aria-label={ i18n.T(ctx, "tide.crumbs") }>
+		<ol>
+			<li>
+				<a href="/">
+					<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M19 12H5m0 0 6-6m-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+					{ i18n.T(ctx, "nav.all") }
+				</a>
+			</li>
+			if b != nil {
+				<li><a href={ boardURL(b.Slug) }>{ b.Name }</a></li>
+			}
+			<li><span aria-current="page">{ here }</span></li>
+		</ol>
+	</nav>
+}
+
+// tideSide 是潮汐风格帖子页的右栏：参与讨论的人、写回复、楼层深度尺，下面是版块卡片。
+templ tideSide(d ThreadData) {
+	<section class="side-card tide-people">
+		<h2 class="ts-head">
+			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 5h14v10H9l-4 4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg>
+			{ i18n.T(ctx, "thread.participants") }
+			<span class="ts-n">{ i18n.T(ctx, "tide.people_n", max(d.People, 1)) }</span>
+		</h2>
+		<div class="av-stack">
+			if a := d.Thread.Edges.Author; a != nil {
+				<a class={ avatarClass(a.Username) + " av-sm" } href={ userURL(a.Username) } title={ a.Username }>{ initial(a.Username) }</a>
+			}
+			for _, name := range d.participants() {
+				<a class={ avatarClass(name) + " av-sm" } href={ userURL(name) } title={ name }>{ initial(name) }</a>
+			}
+		</div>
+		if d.canShowReply() {
+			<a class="btn btn-primary btn-block" href="#reply">
+				<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="m14.5 5.5 4 4M4 20l1-5L15.5 4.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg>
+				{ i18n.T(ctx, "tide.write_reply") }
+			</a>
+		}
+		if d.Thread.ReplyCount > 0 {
+			@tideRuler(d)
+		}
+	</section>
+	if b := d.Thread.Edges.Board; b != nil {
+		<section class={ "side-card", "tide-boardcard", boardVar(b.Color) }>
+			<a class="tbc-head" href={ boardURL(b.Slug) }>
+				<span class="tb-ico" aria-hidden="true">{ initial(b.Name) }</span>
+				<b>{ b.Name }</b>
+			</a>
+			if b.Description != "" {
+				<p class="tbc-desc">{ b.Description }</p>
+			}
+			<nav class="tbc-links">
+				<a href={ boardURL(b.Slug) }>{ i18n.T(ctx, "tide.back_board") }</a>
+				<a href="/">{ i18n.T(ctx, "nav.all") }</a>
+			</nav>
+		</section>
+	}
+}
+
+// tideRuler 是楼层深度尺：一根竖条，1 楼在水面（上），最新一层在最深处（下），
+// 标出这一页在哪一段、楼主在哪几层说过话。点上下两头跳到 1 楼和最新一层，点圆点跳到那一层。
+templ tideRuler(d ThreadData) {
+	<nav class="tide-ruler" aria-label={ i18n.T(ctx, "tide.ruler") }>
+		<span class="rl-bar">
+			<span class={ d.rulerHereClass() } title={ d.rulerHereTip(ctx) }></span>
+			for _, f := range d.OPFloors {
+				<a class={ d.rulerOPClass(f) } href={ floorURL(d.Thread.ID, f) } title={ i18n.T(ctx, "tide.op_tip", f) } tabindex="-1" aria-hidden="true"></a>
+			}
+		</span>
+		<a class="rl-top" href={ floorURL(d.Thread.ID, 1) }>
+			<b>{ i18n.T(ctx, "tide.floor_n", 1) }</b>
+			<span>{ i18n.T(ctx, "tide.surface") }</span>
+		</a>
+		<a class="rl-bot" href={ floorURL(d.Thread.ID, d.lastFloor()) }>
+			<b>{ i18n.T(ctx, "tide.floor_n", d.lastFloor()) }</b>
+			<span>{ i18n.T(ctx, "tide.latest") }</span>
+		</a>
+	</nav>
+	<p class="rl-key">
+		<span><i class="k-here"></i>{ d.rulerHereTip(ctx) }</span>
+		if len(d.OPFloors) > 0 {
+			<span><i class="k-op"></i>{ i18n.T(ctx, "tide.ruler_op") }</span>
+		}
+	</p>
 }
 
 // NewPosts 是就地加载的新楼层：实时提示"有新回复"以后点一下，追加到 #posts 末尾。

@@ -14,7 +14,8 @@ import "slices"
 //	muse  缪斯：博客主题的 HUD 皮肤，扫描线、蜂巢、角标、状态栏和跑马灯（默认）
 //	nano  纳米：探针主题，细线方框、双语小标签、卡片阵列
 //	clean 简约：左边版块导航、右边列表，安静的阅读型
-var Skins = []string{"muse", "nano", "clean"}
+//	tide  潮汐：通用的论坛布局（左边列表、右边版块），帖子按多久没人回"沉"到不同深度
+var Skins = []string{"muse", "nano", "clean", "tide"}
 
 // Names 是所有配色，配色来自博客主题和探针主题：
 //

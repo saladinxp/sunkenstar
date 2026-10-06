@@ -44,7 +44,7 @@ func TestSearchPage(t *testing.T) {
 		t.Fatalf("空搜索页不对：%d", res.StatusCode)
 	}
 	// 页头有放大镜。
-	if !strings.Contains(page, `<a class="icon-btn" href="/search"`) {
+	if !strings.Contains(page, `<a class="icon-btn nav-search" href="/search"`) {
 		t.Fatal("页头应该有搜索入口")
 	}
 
