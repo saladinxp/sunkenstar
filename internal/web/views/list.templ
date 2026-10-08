@@ -552,11 +552,14 @@ templ tideList(p Page, d ListData) {
 			@Pager(listPrev(d), listNext(d), "")
 		</div>
 		<aside class="tide-side">
+			if p.User != nil {
+				@TideCheckin(p.User, d.Checkin, p.CanCheckin, CheckinNote{}, false)
+			}
 			<section class="tide-panel tide-side-sec">
 				<h2>{ i18n.T(ctx, "sidebar.boards") }</h2>
 				<nav class="tide-boards">
 					<a href="/" class={ templ.KV("on", d.Board == nil) }>
-						<span class="tb-ico tb-all" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg></span>
+						<span class="tb-dot tb-all" aria-hidden="true"></span>
 						<span class="tb-name">{ i18n.T(ctx, "nav.all") }</span>
 						if d.Stats != nil {
 							<span class="tb-num">{ fmtNum(ctx, d.Stats.Threads) }</span>
@@ -564,13 +567,27 @@ templ tideList(p Page, d ListData) {
 					</a>
 					for _, b := range d.Boards {
 						<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
-							<span class="tb-ico" aria-hidden="true">{ initial(b.Name) }</span>
+							<span class="tb-dot" aria-hidden="true"></span>
 							<span class="tb-name">{ b.Name }</span>
 							<span class="tb-num">{ fmtNum(ctx, b.ThreadCount) }</span>
 						</a>
 					}
 				</nav>
 			</section>
+			if len(d.Hot) > 0 {
+				<section class="tide-panel tide-side-sec">
+					<h2>{ i18n.T(ctx, "tide.hot") }</h2>
+					<ol class="tide-hot">
+						for i, t := range d.Hot {
+							<li>
+								<span class={ "th-rank", templ.KV("th-top", i < 3) } aria-hidden="true">{ itoa(i + 1) }</span>
+								<a class="th-title" href={ threadURL(t.ID) }>{ t.Title }</a>
+								<span class="th-num" title={ i18n.T(ctx, "tide.hot_replies", t.ReplyCount) }><span aria-hidden="true">{ fmtNum(ctx, t.ReplyCount) }</span><span class="sr-only">{ i18n.T(ctx, "tide.hot_replies", t.ReplyCount) }</span></span>
+							</li>
+						}
+					</ol>
+				</section>
+			}
 			if st := d.Stats; st != nil {
 				<section class="tide-panel tide-side-sec">
 					<h2>{ i18n.T(ctx, "tide.overview") }</h2>

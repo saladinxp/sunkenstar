@@ -42,7 +42,18 @@ templ NotificationsPage(p Page, d NotificationsData) {
 					</form>
 				}
 			</div>
-			if len(d.Items) == 0 {
+			<nav class="seg notif-tabs" aria-label={ i18n.T(ctx, "notif.heading") }>
+				<a href="/notifications" class={ templ.KV("on", !d.Unread) } { currentAttr(!d.Unread)... }>{ i18n.T(ctx, "notif.all") }</a>
+				<a href="/notifications?filter=unread" class={ templ.KV("on", d.Unread) } { currentAttr(d.Unread)... }>
+					{ i18n.T(ctx, "notif.unread") }
+					if p.Unread > 0 {
+						<span class="num">{ countText(p.Unread) }</span>
+					}
+				</a>
+			</nav>
+			if len(d.Items) == 0 && d.Unread {
+				<p class="empty">{ i18n.T(ctx, "notif.empty_unread") }</p>
+			} else if len(d.Items) == 0 {
 				<p class="empty">{ i18n.T(ctx, "notif.empty") }</p>
 			} else {
 				<ol class="card notif-list">

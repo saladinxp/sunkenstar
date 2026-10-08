@@ -107,6 +107,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /skin/{name}", s.setSkin)
 	mux.HandleFunc("GET /theme/{name}", s.setTheme)
 	mux.HandleFunc("GET /mode/{mode}", s.setMode)
+	mux.HandleFunc("GET /density/{density}", s.setDensity)
 
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.admin))
 	mux.HandleFunc("POST /admin/boards", s.requireAdmin(s.createBoard))
@@ -197,6 +198,13 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 	if d.Stats, err = s.cachedStats(ctx); err != nil {
 		s.serverError(w, r, err)
 		return
+	}
+	if s.skinOf(r) == "tide" {
+		// 侧栏的本周热议读不出来时照常显示列表，只是少一张卡。
+		if d.Hot, err = s.cachedHot(ctx); err != nil {
+			s.log.Warn("读本周热议失败", "err", err)
+		}
+		d.Checkin = s.svc.CheckinStateOf(currentUser(ctx))
 	}
 	d.Hero = b == nil && d.Page == 1
 	if d.Hero {
@@ -528,13 +536,19 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 	ctx := r.Context()
 	d := views.UserData{Profile: u, Page: min(max(atoi(r.URL.Query().Get("page"), 1), 1), 1000), TitleValue: u.Title}
 	var err error
-	if r.URL.Query().Get("tab") == "replies" {
+	switch r.URL.Query().Get("tab") {
+	case "replies":
 		d.Tab = "replies"
 		if d.Replies, d.HasMore, err = s.svc.UserReplies(ctx, u.ID, d.Page); err != nil {
 			return d, err
 		}
-	} else if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page}); err != nil {
-		return d, err
+	case "levels":
+		// 等级表只有一页，不用查帖子。
+		d.Tab, d.Page = "levels", 1
+	default:
+		if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page}); err != nil {
+			return d, err
+		}
 	}
 	if d.Stats, err = s.svc.UserStatsOf(ctx, u.ID); err != nil {
 		return d, err
@@ -729,6 +743,11 @@ func (s *Server) setTheme(w http.ResponseWriter, r *http.Request) {
 // setMode 换白天、黑夜模式。
 func (s *Server) setMode(w http.ResponseWriter, r *http.Request) {
 	s.setPref(w, r, "mode", r.PathValue("mode"), theme.ValidMode)
+}
+
+// setDensity 换列表密度（舒适、紧凑），和换配色一样，开了 JS 时不刷新页面。
+func (s *Server) setDensity(w http.ResponseWriter, r *http.Request) {
+	s.setPref(w, r, "density", r.PathValue("density"), theme.ValidDensity)
 }
 
 func (s *Server) setPref(w http.ResponseWriter, r *http.Request, name, value string, valid func(string) bool) {

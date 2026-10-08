@@ -146,6 +146,23 @@ func (s *Service) OPFloors(ctx context.Context, t *ent.Thread, limit int) ([]int
 		Ints(ctx)
 }
 
+// HotDays、HotLimit 是"本周热议"的范围：最近几天发的主题，取几个。
+const (
+	HotDays  = 7
+	HotLimit = 5
+)
+
+// HotThreads 是"本周热议"：最近 HotDays 天发的主题里回复最多的 HotLimit 个，回复一样多时最近有人回的在前。
+// 没人回过的不算，一个都没有时返回空。
+func (s *Service) HotThreads(ctx context.Context) ([]*ent.Thread, error) {
+	since := s.Now().AddDate(0, 0, -HotDays)
+	return s.db.Thread.Query().
+		Where(thread.DeletedAtIsNil(), thread.CreatedAtGTE(since), thread.ReplyCountGT(0)).
+		Order(thread.ByReplyCount(entsql.OrderDesc()), thread.ByLastPostAt(entsql.OrderDesc()), thread.ByID(entsql.OrderDesc())).
+		Limit(HotLimit).
+		All(ctx)
+}
+
 // CreateThread 发新帖：在一个事务里创建主题和 1 楼，并更新版块的帖子数。
 func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID int, title, body string) (*ent.Thread, error) {
 	if err := s.CheckWrite(author); err != nil {

@@ -18,7 +18,7 @@ templ LevelTag(u *ent.User) {
 
 // CheckinSlot 是页头的签到按钮（今天还没签到时才有）。HTMX 提交后整个换成一条提示。
 templ CheckinSlot() {
-	<span class="checkin-slot">
+	<span class="checkin-slot" id="checkin-slot">
 		<form method="post" action="/checkin" hx-post="/checkin" hx-target="closest .checkin-slot" hx-swap="innerHTML" class="inline">
 			<button class="icon-btn checkin-btn" type="submit" title={ i18n.T(ctx, "checkin.do") } aria-label={ i18n.T(ctx, "checkin.do") }>
 				<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
@@ -45,6 +45,58 @@ templ CheckinToast(r forum.CheckinResult, errKey string) {
 			}
 		}
 	</span>
+}
+
+// CheckinSlotGone 跟着侧栏签到卡的结果一起回去，把页头的签到按钮拿掉（HTMX 的 OOB 替换）。
+templ CheckinSlotGone() {
+	<span id="checkin-slot" hx-swap-oob="true"></span>
+}
+
+// TideCheckin 是潮汐风格首页和版块页侧栏的签到卡：等级、经验进度和签到按钮。
+// 点签到用 HTMX 换掉整张卡，同时拿掉页头的签到按钮；没开 JS 时提交到 /checkin，跳到自己的主页。
+// 在页头签到时，这张卡带着 oob 跟着页头的提示一起回去，两边保持一致。
+templ TideCheckin(u *ent.User, st forum.CheckinState, can bool, note CheckinNote, oob bool) {
+	@tideCheckinCard(forum.UserLevel(u), st, can, note, oob)
+}
+
+templ tideCheckinCard(lvl forum.Level, st forum.CheckinState, can bool, note CheckinNote, oob bool) {
+	<section class="tide-panel tide-side-sec tide-checkin" id="tide-checkin" { oobAttr(oob)... }>
+		<h2>{ i18n.T(ctx, "tide.checkin") }</h2>
+		<div class="tc-me">
+			<span class={ levelClass(lvl) + " lv-big" } aria-hidden="true"><small>LV</small>{ itoa(lvl.N) }</span>
+			<p class="tc-line">
+				<b><span class="sr-only">{ "Lv" + itoa(lvl.N) } </span>{ levelName(ctx, lvl.N) }</b>
+				<span class="tc-exp">{ levelExpText(ctx, lvl) }</span>
+			</p>
+		</div>
+		<progress class="lv-bar" value={ itoa(lvl.Gained()) } max={ itoa(lvl.Span()) } aria-label={ levelExpText(ctx, lvl) }></progress>
+		<p class="tc-next">
+			if lvl.Max() {
+				{ i18n.T(ctx, "tide.level_max") }
+			} else {
+				{ i18n.T(ctx, "tide.checkin_next", lvl.N+1, levelName(ctx, lvl.N+1), lvl.Need()) }
+			}
+		</p>
+		if can {
+			<form method="post" action="/checkin" hx-post="/checkin" hx-target="#tide-checkin" hx-swap="outerHTML" class="tc-act">
+				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "tide.checkin_do", forum.CheckinExp(st.Streak+1)) }</button>
+			</form>
+		} else if st.Today {
+			<p class="tc-act tc-done">{ i18n.T(ctx, "tide.checkin_done", st.Streak) }</p>
+		} else {
+			<p class="tc-act tc-off">{ i18n.T(ctx, "checkin.muted") }</p>
+		}
+		if note.ErrKey != "" {
+			<p class="tc-note tc-note-err" role="status">{ i18n.T(ctx, note.ErrKey) }</p>
+		} else if note.Done {
+			<p class="tc-note" role="status">
+				{ i18n.T(ctx, "checkin.ok", note.Result.Exp) }
+				if note.Result.LevelUp {
+					<b>{ i18n.T(ctx, "checkin.levelup", note.Result.Level.N, levelName(ctx, note.Result.Level.N)) }</b>
+				}
+			</p>
+		}
+	</section>
 }
 
 // profileLevel 是个人主页上的等级、经验进度和签到。
@@ -88,6 +140,38 @@ templ profileLevel(d UserData) {
 			}
 		</div>
 	}
+}
+
+// levelTable 是个人主页的"等级"标签：12 级一级一格，到过的正常显示，现在这一级框出来，没到的淡一点；
+// 下面写怎么攒经验（数字都来自 forum 里的常量，改了规则这里跟着变）。
+templ levelTable(d UserData) {
+	<ol class="lv-grid">
+		for _, n := range levelNums() {
+			<li class={ d.levelCellClass(n) } { trueAttr("aria-current", n == d.level().N)... }>
+				<span class={ levelClass(forum.Level{N: n}) }>{ "Lv" + itoa(n) }</span>
+				<b>{ levelName(ctx, n) }</b>
+				<span class="lv-from">{ i18n.T(ctx, "levels.from", itoa(forum.LevelMin(n))) }</span>
+				if n == d.level().N {
+					<span class="lv-now-tag">
+						if d.level().Max() {
+							{ i18n.T(ctx, "levels.here") }
+						} else {
+							{ i18n.T(ctx, "levels.here") } · { i18n.T(ctx, "level.need", n+1, d.level().Need()) }
+						}
+					</span>
+				}
+			</li>
+		}
+	</ol>
+	<section class="card lv-how">
+		<h2>{ i18n.T(ctx, "levels.how") }</h2>
+		<ul>
+			<li>{ i18n.T(ctx, "levels.how_checkin", forum.ExpCheckin, forum.ExpStreakBonus) }</li>
+			<li>{ i18n.T(ctx, "levels.how_post", forum.ExpThread, forum.ExpReply, forum.ExpComment) }</li>
+			<li>{ i18n.T(ctx, "levels.how_cap", forum.ExpDailyPostCap) }</li>
+			<li>{ i18n.T(ctx, "levels.how_title", forum.TitleMinLevel, levelName(ctx, forum.TitleMinLevel)) }</li>
+		</ul>
+	</section>
 }
 
 // titleForm 是改头衔的表单：本人在主页上，管理员在版务卡里。

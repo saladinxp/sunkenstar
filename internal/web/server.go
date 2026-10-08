@@ -61,6 +61,10 @@ type Server struct {
 	stats   *forum.Stats
 	statsAt time.Time
 
+	hotMu sync.Mutex
+	hot   []*ent.Thread // 潮汐风格侧栏的本周热议
+	hotAt time.Time
+
 	live *liveHub // 实时推送的连接
 
 	cer     ceremonies // 没完成的 Passkey 操作
@@ -253,6 +257,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 		Skin:     s.skinOf(r),
 		Theme:    s.themeOf(r),
 		Mode:     modeOf(r),
+		Density:  densityOf(r),
 	}
 	p.UpdateReady = p.IsAdmin() && s.upd.Available()
 	p.Ban = s.svc.Restriction(p.User)
@@ -309,6 +314,14 @@ func modeOf(r *http.Request) string {
 	return "auto"
 }
 
+// densityOf 是访客选的列表密度，没选过就是舒适。
+func densityOf(r *http.Request) string {
+	if c, err := r.Cookie("density"); err == nil && theme.ValidDensity(c.Value) {
+		return c.Value
+	}
+	return "comfortable"
+}
+
 // authPage 是登录、注册、找回密码页的 Page：多带上社区数字，显示在表单左边。数不出来时不显示，不影响登录。
 func (s *Server) authPage(r *http.Request, title string) views.Page {
 	p := s.page(r, title)
@@ -329,6 +342,21 @@ func (s *Server) cachedStats(ctx context.Context) (*forum.Stats, error) {
 	}
 	s.stats, s.statsAt = &st, time.Now()
 	return s.stats, nil
+}
+
+// cachedHot 是潮汐风格侧栏的"本周热议"，和社区数字一样一分钟算一次。
+func (s *Server) cachedHot(ctx context.Context) ([]*ent.Thread, error) {
+	s.hotMu.Lock()
+	defer s.hotMu.Unlock()
+	if !s.hotAt.IsZero() && time.Since(s.hotAt) < time.Minute {
+		return s.hot, nil
+	}
+	hot, err := s.svc.HotThreads(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.hot, s.hotAt = hot, time.Now()
+	return s.hot, nil
 }
 
 func (s *Server) errorPage(w http.ResponseWriter, r *http.Request, status int) {

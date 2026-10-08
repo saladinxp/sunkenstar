@@ -23,7 +23,7 @@ func TestCheckinAndTitles(t *testing.T) {
 	guest := e.client(true)
 
 	// 页头：登录了、今天没签到才有签到按钮。
-	if _, page := e.do(alice, "GET", "/", nil, nil); !strings.Contains(page, `<span class="checkin-slot">`) {
+	if _, page := e.do(alice, "GET", "/", nil, nil); !strings.Contains(page, `<span class="checkin-slot" id="checkin-slot">`) {
 		t.Fatal("没签到时页头应该有签到按钮")
 	}
 	if _, page := e.do(guest, "GET", "/", nil, nil); strings.Contains(page, "checkin-slot") {

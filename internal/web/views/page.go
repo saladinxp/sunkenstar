@@ -46,6 +46,7 @@ type Page struct {
 	Skin     string // 风格，见 theme.Skins
 	Theme    string // 配色，见 theme.Names
 	Mode     string // auto、light、dark
+	Density  string // 列表密度：comfortable、compact，见 theme.Densities
 
 	UpdateReady bool // 有新版本（只对管理员为 true，导航栏上显示一个小点）
 
@@ -60,6 +61,14 @@ type Page struct {
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 
 	Community *forum.Stats // 登录、注册、找回密码页左边的社区数字（一分钟缓存），别的页面是 nil
+}
+
+// density 是 <html> 上的列表密度，没设置时是舒适。
+func (p Page) density() string {
+	if p.Density == "" {
+		return "comfortable"
+	}
+	return p.Density
 }
 
 // bodyAttrs 是 <body> 上给 app.js 用的属性：data-live 是实时推送的地址（帖子页订阅这个主题，
@@ -149,6 +158,16 @@ type ListData struct {
 	Stats   *forum.Stats  // 社区数字（一分钟缓存）
 	Hero    bool          // 首页第一页，显示欢迎区
 	Art     forum.HeroArt // 首屏插画，Image 为空时用默认的图案
+
+	Hot     []*ent.Thread      // 潮汐风格侧栏的本周热议（一分钟缓存），别的风格是空
+	Checkin forum.CheckinState // 潮汐风格侧栏签到卡用的签到情况，没登录时是零值
+}
+
+// CheckinNote 是侧栏签到卡上刚签完到的提示：Done 表示刚签到成功，ErrKey 不为空时是没签上的原因。
+type CheckinNote struct {
+	Done   bool
+	Result forum.CheckinResult
+	ErrKey string
 }
 
 // heroClass 是缪斯首屏的类：有插画时加上布局和焦点。
@@ -640,20 +659,29 @@ type NotificationsData struct {
 	Items   []*ent.Notification // 带着触发的人、楼层和主题
 	Page    int
 	HasMore bool
+	Unread  bool // 只看未读（?filter=unread）
 }
 
 func notifPrev(d NotificationsData) string {
 	if d.Page <= 1 {
 		return ""
 	}
-	return "/notifications?page=" + strconv.Itoa(d.Page-1)
+	return notifPageURL(d, d.Page-1)
 }
 
 func notifNext(d NotificationsData) string {
 	if !d.HasMore {
 		return ""
 	}
-	return "/notifications?page=" + strconv.Itoa(d.Page+1)
+	return notifPageURL(d, d.Page+1)
+}
+
+// notifPageURL 是通知页的第几页，翻页时保留"未读"筛选。
+func notifPageURL(d NotificationsData, page int) string {
+	if d.Unread {
+		return "/notifications?filter=unread&page=" + strconv.Itoa(page)
+	}
+	return "/notifications?page=" + strconv.Itoa(page)
 }
 
 // notifURL 是点通知去的地方：楼层，或者楼中楼里的那条评论。
@@ -982,6 +1010,22 @@ func currentAttr(on bool) templ.Attributes {
 	return nil
 }
 
+// trueAttr 在 on 时给元素加上 name="true"（比如等级表里现在这一级的 aria-current）。
+func trueAttr(name string, on bool) templ.Attributes {
+	if on {
+		return templ.Attributes{name: "true"}
+	}
+	return nil
+}
+
+// oobAttr 让这块 HTML 跟着别的响应一起回去，按 id 换掉页面上的同一块（HTMX 的 OOB 替换）。
+func oobAttr(on bool) templ.Attributes {
+	if on {
+		return templ.Attributes{"hx-swap-oob": "true"}
+	}
+	return nil
+}
+
 func setupFormAttrs(mode string) templ.Attributes {
 	if mode == "file" {
 		return templ.Attributes{"enctype": "multipart/form-data"}
@@ -1040,7 +1084,7 @@ type SetupSite struct {
 // UserData 是个人主页。
 type UserData struct {
 	Profile  *ent.User
-	Tab      string // "replies" 是回复标签，空着是主题标签
+	Tab      string // "replies" 是回复标签，"levels" 是等级标签，空着是主题标签
 	Threads  []*ent.Thread
 	Replies  []*ent.Post // 回复标签里的楼层（带主题和版块）
 	Page     int
@@ -1800,6 +1844,30 @@ func userPageURL(d UserData, page int) string {
 
 // repliesTab 表示个人主页正在看"回复"标签。
 func (d UserData) repliesTab() bool { return d.Tab == "replies" }
+
+// levelsTab 表示个人主页正在看"等级"标签；threadsTab 是默认的"主题"标签。
+func (d UserData) levelsTab() bool  { return d.Tab == "levels" }
+func (d UserData) threadsTab() bool { return d.Tab == "" }
+
+// levelNums 是 1 到满级，等级表一级一格。
+func levelNums() []int {
+	ns := make([]int, forum.MaxLevel)
+	for i := range ns {
+		ns[i] = i + 1
+	}
+	return ns
+}
+
+// levelCellClass 是等级表里一格的 class：已经到过的、现在这一级、还没到的。
+func (d UserData) levelCellClass(n int) string {
+	switch cur := d.level().N; {
+	case n == cur:
+		return "lv-cell lv-now"
+	case n < cur:
+		return "lv-cell lv-past"
+	}
+	return "lv-cell lv-ahead"
+}
 
 // replyBoard 和 replyThreadTitle 取一条回复所在的版块和主题标题（查询时带上了）。
 func replyBoard(p *ent.Post) *ent.Board {

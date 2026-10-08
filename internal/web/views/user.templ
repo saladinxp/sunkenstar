@@ -57,7 +57,7 @@ templ UserPage(p Page, d UserData) {
 					@modBox(d)
 				}
 				<nav class="seg profile-tabs" aria-label={ d.Profile.Username }>
-					<a href={ templ.SafeURL(userURL(d.Profile.Username)) } class={ templ.KV("on", !d.repliesTab()) } { currentAttr(!d.repliesTab())... }>
+					<a href={ templ.SafeURL(userURL(d.Profile.Username)) } class={ templ.KV("on", d.threadsTab()) } { currentAttr(d.threadsTab())... }>
 						{ i18n.T(ctx, "user.stat_threads") }
 						<span class="num">{ fmtNum(ctx, d.Stats.Threads) }</span>
 					</a>
@@ -65,8 +65,14 @@ templ UserPage(p Page, d UserData) {
 						{ i18n.T(ctx, "user.stat_replies") }
 						<span class="num">{ fmtNum(ctx, d.Stats.Replies) }</span>
 					</a>
+					<a href={ templ.SafeURL(userURL(d.Profile.Username) + "?tab=levels") } class={ templ.KV("on", d.levelsTab()) } { currentAttr(d.levelsTab())... }>
+						{ i18n.T(ctx, "user.tab_levels") }
+						<span class="num">{ "Lv" + itoa(d.level().N) }</span>
+					</a>
 				</nav>
-				if d.repliesTab() {
+				if d.levelsTab() {
+					@levelTable(d)
+				} else if d.repliesTab() {
 					if len(d.Replies) == 0 {
 						<p class="empty">{ i18n.T(ctx, "user.no_replies") }</p>
 					} else {

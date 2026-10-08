@@ -51,7 +51,7 @@
     if (t.form.requestSubmit) t.form.requestSubmit(); else t.form.submit();
   });
 
-  // 换配色、换白天 / 黑夜：直接改 <html> 上的属性并记进 Cookie，不刷新页面。
+  // 换配色、换白天 / 黑夜、换列表密度：直接改 <html> 上的属性并记进 Cookie，不刷新页面。
   function setPref(name, value, attr, sel) {
     document.documentElement.setAttribute(attr, value);
     document.cookie = name + "=" + value + "; path=/; max-age=31536000; samesite=lax";
@@ -63,11 +63,12 @@
   document.addEventListener("click", function (e) {
     var t = e.target;
 
-    var pick = t.closest && t.closest("[data-set-theme], [data-set-mode]");
+    var pick = t.closest && t.closest("[data-set-theme], [data-set-mode], [data-set-density]");
     if (pick) {
       e.preventDefault();
       if (pick.hasAttribute("data-set-theme")) setPref("theme", pick.getAttribute("data-set-theme"), "data-theme", "[data-set-theme]");
-      else setPref("mode", pick.getAttribute("data-set-mode"), "data-mode", "[data-set-mode]");
+      else if (pick.hasAttribute("data-set-mode")) setPref("mode", pick.getAttribute("data-set-mode"), "data-mode", "[data-set-mode]");
+      else setPref("density", pick.getAttribute("data-set-density"), "data-density", "[data-set-density]");
       return;
     }
 

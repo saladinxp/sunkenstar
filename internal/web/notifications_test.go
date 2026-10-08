@@ -88,10 +88,24 @@ func TestNotificationsFlow(t *testing.T) {
 	if !strings.Contains(html, "回复了你的主题") || !strings.Contains(html, "回复了你的楼层") {
 		t.Fatal("alice 应该收到回复主题和回复楼层两条通知")
 	}
+	// 未读筛选：只列未读的，翻页保留筛选；标签上是未读数。
+	_, html = e.do(alice, "GET", "/notifications?filter=unread", nil, nil)
+	if !strings.Contains(html, `<a href="/notifications?filter=unread" class="on" aria-current="page">`) || !strings.Contains(html, `<span class="num">2</span>`) || strings.Count(html, `class="notif notif-new"`) != 2 {
+		t.Fatal("未读筛选应高亮、带着未读数、列出两条未读")
+	}
 	res, html = e.do(alice, "POST", "/notifications/read-all", url.Values{}, nil)
 	expect(t, res, http.StatusOK)
 	if res.Request.URL.Path != "/notifications" || strings.Contains(html, "notif-new") || strings.Contains(html, "bell-count") {
 		t.Fatal("全部标为已读后应该回到通知页、没有未读")
+	}
+
+	_, html = e.do(alice, "GET", "/notifications?filter=unread", nil, nil)
+	if !strings.Contains(html, "没有未读的通知了。") || strings.Contains(html, `class="notif-list`) {
+		t.Fatal("全部读过以后未读筛选应是空状态")
+	}
+	_, html = e.do(alice, "GET", "/notifications", nil, nil)
+	if !strings.Contains(html, `<a href="/notifications" class="on" aria-current="page">全部</a>`) || strings.Count(html, `class="notif"`) != 2 {
+		t.Fatal("全部标签里读过的通知还在")
 	}
 
 	// 英文界面的文案。

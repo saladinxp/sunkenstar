@@ -74,6 +74,9 @@ func LevelOf(exp int) Level {
 	return l
 }
 
+// LevelMin 是第 n 级的起点经验（个人主页的等级表用），n 超出 1 到 MaxLevel 时按最近的一级算。
+func LevelMin(n int) int { return levelExp[min(max(n, 1), MaxLevel)-1] }
+
 // Max 表示满级了。
 func (l Level) Max() bool { return l.Next == 0 }
 

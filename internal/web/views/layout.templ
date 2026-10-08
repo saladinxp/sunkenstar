@@ -7,11 +7,12 @@ import (
 )
 
 // Layout 是所有页面的外框：页头、正文、页脚。安装向导（p.Bare）的页头只有站标。
-// data-skin 是风格，data-theme 是配色，data-mode 是白天 / 黑夜 / 跟随系统，都由服务器按 Cookie 写好，页面打开时不会闪。
+// data-skin 是风格，data-theme 是配色，data-mode 是白天 / 黑夜 / 跟随系统，data-density 是列表密度，
+// 都由服务器按 Cookie 写好，页面打开时不会闪。
 // app.css 是所有风格共用的部分，skin-<风格>.css 只在用这个风格时加载。
 templ Layout(p Page) {
 	<!DOCTYPE html>
-	<html lang={ i18n.Lang(ctx) } data-skin={ p.Skin } data-theme={ p.Theme } data-mode={ p.Mode }>
+	<html lang={ i18n.Lang(ctx) } data-skin={ p.Skin } data-theme={ p.Theme } data-mode={ p.Mode } data-density={ p.density() }>
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -190,6 +191,14 @@ templ ThemeMenu(p Page) {
 					<a href={ prefURL("mode", m, p.Path) } class={ templ.KV("on", m == p.Mode) } data-set-mode={ m } rel="nofollow">{ i18n.T(ctx, "mode."+m) }</a>
 				}
 			</div>
+			if p.Skin == "tide" {
+				@label("density.label", "DENSITY")
+				<div class="seg seg-block">
+					for _, d := range theme.Densities {
+						<a href={ prefURL("density", d, p.Path) } class={ templ.KV("on", d == p.density()) } data-set-density={ d } rel="nofollow">{ i18n.T(ctx, "density."+d) }</a>
+					}
+				</div>
+			}
 		</div>
 	</details>
 }

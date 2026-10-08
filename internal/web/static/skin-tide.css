@@ -111,7 +111,8 @@ a.av:hover { color: var(--accent); }
 .tide-empty { margin: 0; padding: 56px 24px; color: var(--ink-3); text-align: center; }
 
 .tide-rows { margin: 0; padding: 0 24px; list-style: none; }
-.tide-row { display: grid; grid-template-columns: 6px 40px minmax(0, 1fr) 72px 128px; gap: 0 14px; align-items: center; padding: 15px 0; }
+.tide-row { --av: 40px; --row-py: 15px; display: grid; grid-template-columns: 6px var(--av) minmax(0, 1fr) 72px 128px; gap: 0 14px; align-items: center; padding: var(--row-py) 0; }
+.tide-row .av { width: var(--av); height: var(--av); }
 .tide-row + .tide-row { border-top: 1px solid var(--line); }
 .tr-main { min-width: 0; }
 .tide-row .t-title { margin: 0; font-size: 15.5px; font-weight: 600; line-height: 1.45; }
@@ -133,7 +134,8 @@ a.av:hover { color: var(--accent); }
 .depth-4 .depth i { top: calc(100% - 4px); background: var(--ink-3); opacity: .55; }
 .depth-4 .t-title a { color: var(--ink-2); }
 
-.tide-side { position: sticky; top: calc(var(--head-h) + 22px); display: grid; gap: 16px; min-width: 0; }
+/* 侧栏有签到卡和本周热议以后比一屏高，不再粘在顶上 */
+.tide-side { display: grid; gap: 16px; min-width: 0; }
 .tide-side-sec { padding: 18px 14px 14px; }
 .tide-side-sec h2 { margin: 0 0 10px 8px; font-size: 15.5px; font-weight: 700; }
 .tide-boards { display: grid; gap: 2px; }
@@ -141,7 +143,9 @@ a.av:hover { color: var(--accent); }
 .tide-boards a:hover { background: var(--hover); color: var(--ink); }
 .tide-boards a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .tb-ico { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: color-mix(in srgb, var(--bc, var(--accent)) 14%, transparent); color: var(--bc, var(--accent)); font-size: 12px; font-weight: 700; }
-.tb-all { background: none; }
+.tb-dot { flex: none; width: 9px; height: 9px; margin: 0 3px; border-radius: 50%; background: var(--bc, var(--accent)); }
+.tb-all { background: none; box-shadow: inset 0 0 0 2px var(--ink-3); }
+.tide-boards a.on .tb-all { box-shadow: inset 0 0 0 2px currentColor; }
 .tb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tb-num { color: var(--ink-3); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
 .tide-boards a.on .tb-num { color: inherit; }
@@ -150,6 +154,44 @@ a.av:hover { color: var(--accent); }
 .tide-stats div + div { border-left: 1px solid var(--line); }
 .tide-stats dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; }
 .tide-stats dt { color: var(--ink-3); font-size: 12px; }
+
+/* 紧凑（外观菜单里的列表密度）：列表每行矮一点、头像小一点，回复的楼层也收紧。
+   只改变量和字号，窄屏的布局规则照常起作用 */
+[data-density="compact"] .tide-row { --av: 30px; --row-py: 8px; }
+[data-density="compact"] .tide-row .av { font-size: 13px; }
+[data-density="compact"] .tide-row .t-title { font-size: 14.5px; }
+[data-density="compact"] .tide-row .t-meta { margin-top: 1px; font-size: 12px; }
+[data-density="compact"] .depth { min-height: 28px; }
+[data-density="compact"] .tr-last { line-height: 1.45; }
+[data-density="compact"] .replies .post { grid-template-columns: 34px minmax(0, 1fr); gap: 12px; padding-top: 12px; padding-bottom: 11px; }
+[data-density="compact"] .replies .post > .av { width: 34px; height: 34px; font-size: 14px; }
+[data-density="compact"] .replies .post-body { font-size: 14.5px; line-height: 1.7; }
+
+/* 签到卡：等级、经验进度、签到按钮 */
+.tide-checkin { padding-bottom: 16px; }
+.tc-me { display: flex; align-items: center; gap: 12px; margin: 0 4px; }
+.tc-me .lv-big { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 42px; height: 42px; padding: 0; border-radius: var(--r); font-size: 17px; line-height: 1; }
+.tc-line { display: grid; gap: 1px; min-width: 0; margin: 0; }
+.tc-line b { font-size: 15px; }
+.tc-exp { color: var(--ink-3); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+.tide-checkin .lv-bar { width: calc(100% - 8px); margin: 13px 4px 6px; }
+.tc-next { margin: 0 4px 13px; color: var(--ink-3); font-size: 12.5px; }
+.tc-act { margin: 0 4px; }
+.tc-done { padding: 8px 6px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); font-size: 13.5px; font-weight: 600; text-align: center; }
+.tc-done::before { content: "✓ "; }
+.tc-off { color: var(--ink-3); font-size: 13px; text-align: center; }
+.tc-note { margin: 10px 4px 0; color: var(--ink-2); font-size: 12.5px; text-align: center; }
+.tc-note b { display: block; color: var(--accent); }
+
+/* 本周热议：前三名的序号用主色 */
+.tide-hot { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.tide-hot li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 7px 8px; border-radius: var(--r-sm); }
+.tide-hot li:hover { background: var(--hover); }
+.th-rank { display: grid; place-items: center; height: 20px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink-3); font: 700 11.5px var(--mono); }
+.th-top { background: var(--accent-soft); color: var(--accent); }
+.th-title { display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.th-title:hover { color: var(--accent); }
+.th-num { padding-top: 1px; color: var(--ink-3); font: 12px/1.6 var(--mono); font-variant-numeric: tabular-nums; }
 
 .board-strip { display: none; }
 
@@ -279,7 +321,7 @@ a.av:hover { color: var(--accent); }
   .nav-search { display: inline-grid; }
   .brand { margin-right: auto; }
   .tide-cols { display: none; }
-  .tide-row { grid-template-columns: 6px 34px minmax(0, 1fr) auto; gap: 0 11px; }
+  .tide-row { grid-template-columns: 6px var(--av) minmax(0, 1fr) auto; gap: 0 11px; }
   .tr-last { display: none; }
   .tr-count { justify-content: flex-end; }
 }
@@ -291,8 +333,8 @@ a.av:hover { color: var(--accent); }
   .tide-tabs { gap: 20px; }
   .tide-tabs a { padding: 13px 1px 11px; font-size: 14px; }
   .tide-rows { padding: 0 14px; }
-  .tide-row { padding: 13px 0; }
-  .tide-row .av { width: 34px; height: 34px; font-size: 14px; }
+  .tide-row { --av: 34px; --row-py: 13px; }
+  .tide-row .av { font-size: 14px; }
   .tide-row .t-title { font-size: 15px; }
   .tide-board { padding: 18px 14px 6px; }
   .tide-crumbs { margin-bottom: 10px; font-size: 13px; }

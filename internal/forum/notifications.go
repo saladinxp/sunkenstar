@@ -165,9 +165,21 @@ func visible() predicate.Notification {
 // Notifications 返回 userID 的通知，最新的在前。每条带着触发的人、楼层和主题。
 // 第二个返回值表示后面还有没有。
 func (s *Service) Notifications(ctx context.Context, userID, page int) ([]*ent.Notification, bool, error) {
+	return s.notificationList(ctx, userID, page, false)
+}
+
+// UnreadNotifications 和 Notifications 一样，只是只要未读的（通知页的"未读"筛选）。
+func (s *Service) UnreadNotifications(ctx context.Context, userID, page int) ([]*ent.Notification, bool, error) {
+	return s.notificationList(ctx, userID, page, true)
+}
+
+func (s *Service) notificationList(ctx context.Context, userID, page int, unread bool) ([]*ent.Notification, bool, error) {
 	page = max(page, 1)
-	ns, err := s.db.Notification.Query().
-		Where(notification.UserID(userID), visible()).
+	q := s.db.Notification.Query().Where(notification.UserID(userID), visible())
+	if unread {
+		q = q.Where(notification.ReadAtIsNil())
+	}
+	ns, err := q.
 		WithActor().
 		WithPost(func(q *ent.PostQuery) { q.WithThread() }).
 		WithComment().

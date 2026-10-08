@@ -11,9 +11,14 @@ import (
 func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(ctx)
-	d := views.NotificationsData{Page: min(max(atoi(r.URL.Query().Get("page"), 1), 1), 10000)}
+	q := r.URL.Query()
+	d := views.NotificationsData{Page: min(max(atoi(q.Get("page"), 1), 1), 10000), Unread: q.Get("filter") == "unread"}
+	list := s.svc.Notifications
+	if d.Unread {
+		list = s.svc.UnreadNotifications
+	}
 	var err error
-	if d.Items, d.HasMore, err = s.svc.Notifications(ctx, u.ID, d.Page); err != nil {
+	if d.Items, d.HasMore, err = list(ctx, u.ID, d.Page); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

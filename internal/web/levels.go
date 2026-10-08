@@ -4,12 +4,16 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
+
+	"github.com/a-h/templ"
 
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/web/views"
 )
 
 // checkin 是每日签到 POST /checkin。页头的按钮用 HTMX 提交，回一条几秒后自己消失的提示；
+// 潮汐风格侧栏的签到卡也用 HTMX 提交，回一张新的卡，顺便拿掉页头的按钮。
 // 没开 JS 时跳到自己的主页，那里显示签到情况。
 func (s *Server) checkin(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -20,11 +24,32 @@ func (s *Server) checkin(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	if isHTMX(r) {
-		s.render(w, r, http.StatusOK, views.CheckinToast(res, checkinErrKey(err)))
+	if !isHTMX(r) {
+		redirect(w, r, "/u/"+url.PathEscape(me.Username)+"#checkin")
 		return
 	}
-	redirect(w, r, "/u/"+url.PathEscape(me.Username)+"#checkin")
+	errKey := checkinErrKey(err)
+	st, can := s.svc.CheckinStateOf(me), s.svc.CanCheckin(me)
+	if r.Header.Get("HX-Target") == "tide-checkin" {
+		note := views.CheckinNote{Done: err == nil, Result: res, ErrKey: errKey}
+		s.render(w, r, http.StatusOK, templ.Join(views.TideCheckin(me, st, can, note, false), views.CheckinSlotGone()))
+		return
+	}
+	toast := views.CheckinToast(res, errKey)
+	if s.skinOf(r) == "tide" && fromListPage(r) {
+		// 页头签到时侧栏的卡也跟着变（不带刚签到的提示，页头已经有了）。
+		toast = templ.Join(toast, views.TideCheckin(me, st, can, views.CheckinNote{}, true))
+	}
+	s.render(w, r, http.StatusOK, toast)
+}
+
+// fromListPage 表示 HTMX 请求是从首页或者版块页发出来的（潮汐风格这两页的侧栏有签到卡）。
+func fromListPage(r *http.Request) bool {
+	u, err := url.Parse(r.Header.Get("HX-Current-URL"))
+	if err != nil {
+		return false
+	}
+	return u.Path == "/" || strings.HasPrefix(u.Path, "/b/")
 }
 
 func checkinErrKey(err error) string {

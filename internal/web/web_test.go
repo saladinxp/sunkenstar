@@ -364,7 +364,22 @@ func TestThemeSwitch(t *testing.T) {
 		t.Fatal("换成简约风格后应是左边版块导航的布局")
 	}
 
-	for _, bad := range []string{"/theme/nope", "/skin/nope", "/mode/nope"} {
+	// 列表密度：只有潮汐风格的外观菜单里有，<html> 上一直带着（默认舒适）。
+	if !strings.Contains(html, `data-density="comfortable"`) || strings.Contains(html, "data-set-density") {
+		t.Fatal("默认是舒适密度，简约风格的外观菜单里没有列表密度")
+	}
+	res, html = e.do(c, "GET", "/skin/tide?next=/", nil, nil)
+	expect(t, res, 200)
+	if !strings.Contains(html, `data-set-density="compact"`) || !strings.Contains(html, "列表密度") {
+		t.Fatal("潮汐风格的外观菜单里应有列表密度")
+	}
+	res, html = e.do(c, "GET", "/density/compact?next=/", nil, nil)
+	expect(t, res, 200)
+	if !strings.Contains(html, `data-density="compact"`) || !strings.Contains(html, `class="on" data-set-density="compact"`) || !strings.Contains(html, `data-theme="teal"`) {
+		t.Fatal("换成紧凑后 <html> 上应是 compact，菜单里紧凑高亮，配色不变")
+	}
+
+	for _, bad := range []string{"/theme/nope", "/skin/nope", "/mode/nope", "/density/nope"} {
 		res, _ = e.do(c, "GET", bad, nil, nil)
 		expect(t, res, 404)
 	}
@@ -428,6 +443,27 @@ func TestProfileTabs(t *testing.T) {
 	}
 	if !strings.Contains(html, `href="`+threadPath+`#f2">沙发</a>`) {
 		t.Fatal("回复条目应链接到那一楼")
+	}
+
+	// 等级标签：12 级都在，现在这一级框出来（发主题 5 + 回帖 2 = 7 经验，Lv1 还差 13），没到的 11 级是虚线格；
+	// 下面写怎么攒经验。只有一页，带着 page 也不翻页。
+	_, html = e.do(c, "GET", profile+"?tab=levels&page=3", nil, nil)
+	if !regexp.MustCompile(`<a href="/u/[^"]+\?tab=levels" class="on" aria-current="page">等级`).MatchString(html) {
+		t.Fatal("等级标签应高亮")
+	}
+	for _, want := range []string{
+		`<li class="lv-cell lv-now" aria-current="true">`, "当前等级 · 距 Lv2 还差 13", "苍穹", "5000 经验起",
+		"每日签到得 5 点，连续签到每天多 1 点，最多多 5 点", "发帖、回帖、楼中楼每天最多得 50 点", "到 Lv6 流星 就能自己设头衔",
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("等级标签应有 %s", want)
+		}
+	}
+	if n := strings.Count(html, `class="lv-cell lv-ahead"`); n != 11 {
+		t.Fatalf("没到的等级应有 11 格，实际 %d", n)
+	}
+	if strings.Contains(html, `class="threads card"`) || strings.Contains(html, `class="pager"`) {
+		t.Fatal("等级标签不显示主题列表，也没有翻页")
 	}
 }
 
@@ -583,5 +619,86 @@ func TestTideSkin(t *testing.T) {
 	_, html = e.do(c, "GET", "/new", nil, nil)
 	if !strings.Contains(html, `class="field-pair"`) || !strings.Contains(html, `<span aria-current="page">发新帖</span>`) {
 		t.Fatal("潮汐发帖页应有面包屑，版块和标题在一行")
+	}
+}
+
+// 潮汐风格首页侧栏：登录了有签到卡，大家都能看到本周热议；在卡上签到会换掉整张卡、拿掉页头的按钮，
+// 在页头签到时卡也跟着变（只在首页和版块页）。别的风格没有这两张卡。
+func TestTideSidebar(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	c := e.client(true)
+	res, _ := e.do(c, "POST", "/register", url.Values{
+		"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"correct horse"},
+	}, nil)
+	expect(t, res, 200)
+	boards, err := e.svc.Boards(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, _ = e.do(c, "POST", "/new", url.Values{
+		"board": {strconv.Itoa(boards[0].ID)}, "title": {"这周最热闹的帖子"}, "body": {"一楼"},
+	}, nil)
+	expect(t, res, 200)
+	threadPath := res.Request.URL.Path
+	res, _ = e.do(c, "POST", threadPath+"/reply", url.Values{"body": {"二楼"}, "page": {"1"}}, nil)
+	expect(t, res, 200)
+
+	// 缪斯风格（默认）没有签到卡和本周热议。
+	_, html := e.do(c, "GET", "/", nil, nil)
+	if strings.Contains(html, `id="tide-checkin"`) || strings.Contains(html, `class="tide-hot"`) {
+		t.Fatal("缪斯风格不应有签到卡和本周热议")
+	}
+
+	_, html = e.do(c, "GET", "/skin/tide?next=/", nil, nil)
+	for _, want := range []string{
+		`id="tide-checkin"`, "签到 · 经验 +5", `hx-target="#tide-checkin"`, "距 Lv2 浮光 还差 13 经验",
+		`class="tide-hot"`, `<a class="th-title" href="` + threadPath + `">这周最热闹的帖子</a>`, "1 条回复",
+		`class="tb-dot"`, `id="checkin-slot"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("潮汐首页侧栏应有 %s", want)
+		}
+	}
+
+	// 游客：没有签到卡，有本周热议。
+	guest := e.client(true)
+	_, html = e.do(guest, "GET", "/skin/tide?next=/b/"+boards[0].Slug, nil, nil)
+	if strings.Contains(html, `id="tide-checkin"`) || !strings.Contains(html, `class="tide-hot"`) {
+		t.Fatal("游客没有签到卡，但能看到本周热议")
+	}
+
+	// 在卡上签到：回一张新卡（已签到、刚签到的提示），顺便拿掉页头的按钮。
+	res, body := e.do(c, "POST", "/checkin", url.Values{}, map[string]string{"HX-Request": "true", "HX-Target": "tide-checkin", "HX-Current-URL": e.srv.URL + "/"})
+	expect(t, res, 200)
+	for _, want := range []string{`id="tide-checkin"`, "签到成功，经验 +5", "今天已签到 · 连续 1 天", `<span id="checkin-slot" hx-swap-oob="true"></span>`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("卡上签到的结果应有 %s：%s", want, body)
+		}
+	}
+	if strings.Contains(body, "<html") || strings.Contains(body, `class="checkin-toast`) {
+		t.Fatalf("卡上签到只回卡片：%s", body)
+	}
+	_, html = e.do(c, "GET", "/", nil, nil)
+	if strings.Contains(html, `id="checkin-slot"`) || !strings.Contains(html, "今天已签到 · 连续 1 天") || strings.Contains(html, "签到 · 经验") {
+		t.Fatal("签到以后页头没有按钮，卡上显示已签到")
+	}
+
+	// 在页头签到：回提示，在首页、版块页上还带着侧栏的卡（OOB），在帖子页上不带。
+	bob := e.client(true)
+	e.do(bob, "POST", "/register", url.Values{"username": {"bob"}, "email": {"bob@example.com"}, "password": {"password-3"}}, nil)
+	e.do(bob, "GET", "/skin/tide?next=/", nil, nil)
+	hx := map[string]string{"HX-Request": "true", "HX-Target": "checkin-slot", "HX-Current-URL": e.srv.URL + "/b/" + boards[0].Slug + "?sort=new"}
+	_, body = e.do(bob, "POST", "/checkin", url.Values{}, hx)
+	if !strings.Contains(body, `class="checkin-toast"`) || !strings.Contains(body, `id="tide-checkin" hx-swap-oob="true"`) || !strings.Contains(body, "今天已签到 · 连续 1 天") {
+		t.Fatalf("在版块页的页头签到应带上侧栏的卡：%s", body)
+	}
+	if strings.Contains(body, "签到成功，经验 +5</p>") {
+		t.Fatal("侧栏的卡不再重复刚签到的提示")
+	}
+	hx["HX-Current-URL"] = e.srv.URL + threadPath
+	_, body = e.do(bob, "POST", "/checkin", url.Values{}, hx)
+	if !strings.Contains(body, "今天已经签过到了") || strings.Contains(body, "tide-checkin") {
+		t.Fatalf("帖子页没有侧栏的签到卡：%s", body)
 	}
 }
