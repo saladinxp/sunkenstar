@@ -652,7 +652,7 @@ func TestTideSidebar(t *testing.T) {
 
 	_, html = e.do(c, "GET", "/skin/tide?next=/", nil, nil)
 	for _, want := range []string{
-		`id="tide-checkin"`, "签到 · 经验 +5", `hx-target="#tide-checkin"`, "距 Lv2 浮光 还差 13 经验",
+		`id="tide-checkin"`, "<b>签到</b> <span>经验 +5</span>", `hx-target="#tide-checkin"`, "距 Lv2 浮光 还差 13 经验",
 		`class="tide-hot"`, `<a class="th-title" href="` + threadPath + `">这周最热闹的帖子</a>`, "1 条回复",
 		`class="tb-dot"`, `id="checkin-slot"`,
 	} {
@@ -661,17 +661,32 @@ func TestTideSidebar(t *testing.T) {
 		}
 	}
 
+	// 签到卡在 HTML 里排在列表前面（窄屏放在列表上面，键盘和读屏的顺序跟看到的一样），
+	// 版块按钮那一排在列表的那一栏里；侧栏各张卡有自己的 class，窄屏按它决定显示哪几张。
+	card, main, side := strings.Index(html, `id="tide-checkin"`), strings.Index(html, `class="tide-main"`), strings.Index(html, `class="tide-side"`)
+	if !strings.Contains(html, `class="tide-grid with-checkin"`) || card < 0 || card > main || main > side {
+		t.Fatal("登录后签到卡应排在列表前面，网格带 with-checkin")
+	}
+	if strip := strings.Index(html, `class="board-strip"`); strip < main || strip > side {
+		t.Fatal("版块按钮那一排应在列表那一栏里")
+	}
+	for _, want := range []string{`class="tide-panel tide-side-sec tide-side-boards"`, `class="tide-panel tide-side-sec tide-side-hot"`, `class="tide-panel tide-side-sec tide-side-stats"`} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("侧栏应有 %s", want)
+		}
+	}
+
 	// 游客：没有签到卡，有本周热议。
 	guest := e.client(true)
 	_, html = e.do(guest, "GET", "/skin/tide?next=/b/"+boards[0].Slug, nil, nil)
-	if strings.Contains(html, `id="tide-checkin"`) || !strings.Contains(html, `class="tide-hot"`) {
+	if strings.Contains(html, `id="tide-checkin"`) || !strings.Contains(html, `class="tide-hot"`) || !strings.Contains(html, `<div class="tide-grid">`) {
 		t.Fatal("游客没有签到卡，但能看到本周热议")
 	}
 
 	// 在卡上签到：回一张新卡（已签到、刚签到的提示），顺便拿掉页头的按钮。
 	res, body := e.do(c, "POST", "/checkin", url.Values{}, map[string]string{"HX-Request": "true", "HX-Target": "tide-checkin", "HX-Current-URL": e.srv.URL + "/"})
 	expect(t, res, 200)
-	for _, want := range []string{`id="tide-checkin"`, "签到成功，经验 +5", "今天已签到 · 连续 1 天", `<span id="checkin-slot" hx-swap-oob="true"></span>`} {
+	for _, want := range []string{`id="tide-checkin"`, "签到成功，经验 +5", "<b>今天已签到</b> <span>连续 1 天</span>", `<span id="checkin-slot" hx-swap-oob="true"></span>`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("卡上签到的结果应有 %s：%s", want, body)
 		}
@@ -680,7 +695,7 @@ func TestTideSidebar(t *testing.T) {
 		t.Fatalf("卡上签到只回卡片：%s", body)
 	}
 	_, html = e.do(c, "GET", "/", nil, nil)
-	if strings.Contains(html, `id="checkin-slot"`) || !strings.Contains(html, "今天已签到 · 连续 1 天") || strings.Contains(html, "签到 · 经验") {
+	if strings.Contains(html, `id="checkin-slot"`) || !strings.Contains(html, "<b>今天已签到</b> <span>连续 1 天</span>") || strings.Contains(html, "<span>经验 +") {
 		t.Fatal("签到以后页头没有按钮，卡上显示已签到")
 	}
 
@@ -690,7 +705,7 @@ func TestTideSidebar(t *testing.T) {
 	e.do(bob, "GET", "/skin/tide?next=/", nil, nil)
 	hx := map[string]string{"HX-Request": "true", "HX-Target": "checkin-slot", "HX-Current-URL": e.srv.URL + "/b/" + boards[0].Slug + "?sort=new"}
 	_, body = e.do(bob, "POST", "/checkin", url.Values{}, hx)
-	if !strings.Contains(body, `class="checkin-toast"`) || !strings.Contains(body, `id="tide-checkin" hx-swap-oob="true"`) || !strings.Contains(body, "今天已签到 · 连续 1 天") {
+	if !strings.Contains(body, `class="checkin-toast"`) || !strings.Contains(body, `id="tide-checkin" hx-swap-oob="true"`) || !strings.Contains(body, "<b>今天已签到</b> <span>连续 1 天</span>") {
 		t.Fatalf("在版块页的页头签到应带上侧栏的卡：%s", body)
 	}
 	if strings.Contains(body, "签到成功，经验 +5</p>") {

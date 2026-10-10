@@ -79,10 +79,11 @@ templ tideCheckinCard(lvl forum.Level, st forum.CheckinState, can bool, note Che
 		</p>
 		if can {
 			<form method="post" action="/checkin" hx-post="/checkin" hx-target="#tide-checkin" hx-swap="outerHTML" class="tc-act">
-				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "tide.checkin_do", forum.CheckinExp(st.Streak+1)) }</button>
+				<button class="btn btn-primary btn-block" type="submit"><b>{ i18n.T(ctx, "checkin.do") }</b> <span>{ i18n.T(ctx, "tide.checkin_exp", forum.CheckinExp(st.Streak+1)) }</span></button>
 			</form>
 		} else if st.Today {
-			<p class="tc-act tc-done">{ i18n.T(ctx, "tide.checkin_done", st.Streak) }</p>
+			// 按钮和"已签到"宽屏排成一行（"签到 · 经验 +N""今天已签到 · 连续 N 天"），窄屏拆成两行，好和等级放在同一排。
+			<p class="tc-act tc-done"><b>{ i18n.T(ctx, "checkin.today") }</b> <span>{ i18n.T(ctx, "checkin.streak", st.Streak) }</span></p>
 		} else {
 			<p class="tc-act tc-off">{ i18n.T(ctx, "checkin.muted") }</p>
 		}

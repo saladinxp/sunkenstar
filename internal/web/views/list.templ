@@ -505,14 +505,19 @@ templ cleanHero(p Page, st forum.Stats) {
 
 // tideList 是潮汐风格的首页和版块页：左边一张列表卡片，右边版块和社区概况；窄屏上版块变成横着滑的标签。
 templ tideList(p Page, d ListData) {
-	<nav class="board-strip" aria-label={ i18n.T(ctx, "sidebar.boards") }>
-		<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "nav.all") }</a>
-		for _, b := range d.Boards {
-			<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>{ b.Name }</a>
+	<div class={ "tide-grid", templ.KV("with-checkin", p.User != nil) }>
+		// 签到卡在 HTML 里排在列表前面：宽屏用网格放到右栏最上面，窄屏收成一条放在列表上面。
+		// 这样手机上看到的顺序和键盘、读屏软件走的顺序一致。
+		if p.User != nil {
+			@TideCheckin(p.User, d.Checkin, p.CanCheckin, CheckinNote{}, false)
 		}
-	</nav>
-	<div class="tide-grid">
 		<div class="tide-main">
+			<nav class="board-strip" aria-label={ i18n.T(ctx, "sidebar.boards") }>
+				<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "nav.all") }</a>
+				for _, b := range d.Boards {
+					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>{ b.Name }</a>
+				}
+			</nav>
 			<section class="tide-panel">
 				if b := d.Board; b != nil {
 					<header class={ "tide-board", boardVar(b.Color) }>
@@ -552,10 +557,7 @@ templ tideList(p Page, d ListData) {
 			@Pager(listPrev(d), listNext(d), "")
 		</div>
 		<aside class="tide-side">
-			if p.User != nil {
-				@TideCheckin(p.User, d.Checkin, p.CanCheckin, CheckinNote{}, false)
-			}
-			<section class="tide-panel tide-side-sec">
+			<section class="tide-panel tide-side-sec tide-side-boards">
 				<h2>{ i18n.T(ctx, "sidebar.boards") }</h2>
 				<nav class="tide-boards">
 					<a href="/" class={ templ.KV("on", d.Board == nil) }>
@@ -575,7 +577,7 @@ templ tideList(p Page, d ListData) {
 				</nav>
 			</section>
 			if len(d.Hot) > 0 {
-				<section class="tide-panel tide-side-sec">
+				<section class="tide-panel tide-side-sec tide-side-hot">
 					<h2>{ i18n.T(ctx, "tide.hot") }</h2>
 					<ol class="tide-hot">
 						for i, t := range d.Hot {
@@ -589,7 +591,7 @@ templ tideList(p Page, d ListData) {
 				</section>
 			}
 			if st := d.Stats; st != nil {
-				<section class="tide-panel tide-side-sec">
+				<section class="tide-panel tide-side-sec tide-side-stats">
 					<h2>{ i18n.T(ctx, "tide.overview") }</h2>
 					<dl class="tide-stats">
 						<div>

@@ -90,6 +90,12 @@ a.av:hover { color: var(--accent); }
 /* ---------- 首页和版块页 ---------- */
 
 .tide-grid { display: grid; grid-template-columns: minmax(0, 1fr) 296px; gap: 24px; align-items: start; }
+/* 登录了有签到卡：它在 HTML 里排在列表前面，宽屏放到右栏最上面，列表跨两行，右栏其他卡片接在签到卡下面。
+   第二行用 1fr，列表多出来的高度只分给第二行，签到卡和下面的卡片之间不会空出一块 */
+.tide-grid.with-checkin { grid-template-rows: auto 1fr; row-gap: 16px; }
+.with-checkin > .tide-checkin { grid-column: 2; grid-row: 1; }
+.with-checkin > .tide-main { grid-column: 1; grid-row: 1 / span 2; }
+.with-checkin > .tide-side { grid-column: 2; grid-row: 2; }
 .tide-main { min-width: 0; }
 .tide-panel { border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent); }
 .tide-main > .tide-panel { overflow: hidden; }
@@ -179,6 +185,8 @@ a.av:hover { color: var(--accent); }
 .tc-act { margin: 0 4px; }
 .tc-done { padding: 8px 6px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); font-size: 13.5px; font-weight: 600; text-align: center; }
 .tc-done::before { content: "✓ "; }
+.tc-act b { font-weight: inherit; }
+.tc-act span::before { content: "· "; }
 .tc-off { color: var(--ink-3); font-size: 13px; text-align: center; }
 .tc-note { margin: 10px 4px 0; color: var(--ink-2); font-size: 12.5px; text-align: center; }
 .tc-note b { display: block; color: var(--accent); }
@@ -307,8 +315,28 @@ a.av:hover { color: var(--accent); }
 /* ---------- 窄屏 ---------- */
 
 @media (max-width: 960px) {
-  .tide-grid { grid-template-columns: minmax(0, 1fr); }
-  .tide-side { display: none; }
+  .tide-grid, .tide-grid.with-checkin { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 16px; }
+  .with-checkin > .tide-checkin, .with-checkin > .tide-main, .with-checkin > .tide-side { grid-column: auto; grid-row: auto; }
+  /* 窄屏：签到卡收成一条放在列表上面，本周热议放在列表下面；版块在列表上面那排按钮里，社区概况不显示 */
+  .tide-side-boards, .tide-side-stats { display: none; }
+  .tide-checkin { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 14px; padding: 14px 16px; }
+  .tide-checkin h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tc-me { grid-column: 1; grid-row: 1; min-width: 0; margin: 0; }
+  .tc-line { overflow: hidden; }
+  .tc-line b, .tc-exp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tc-act { grid-column: 2; grid-row: 1; margin: 0; }
+  .tide-checkin .lv-bar { grid-column: 1 / -1; grid-row: 2; width: 100%; margin: 12px 0 0; }
+  .tc-next { display: none; }
+  /* 按钮和"已签到"拆成两行（"签到 / 经验 +N""今天已签到 / 连续 N 天"），和等级方块差不多高，320px 也能排在一排 */
+  .tide-checkin .btn-block { display: block; width: auto; padding: 5px 16px; line-height: 1.35; white-space: nowrap; }
+  .tc-done, .tc-off { padding: 5px 12px; line-height: 1.35; white-space: nowrap; }
+  .tc-act span { display: block; font-size: 11.5px; font-weight: 500; }
+  .tc-act span::before { content: none; }
+  .tc-off { max-width: 9em; white-space: normal; text-align: right; }
+  .tc-me { gap: 10px; }
+  .tc-me .lv-big { width: 38px; height: 38px; font-size: 15px; }
+  .tc-note { grid-column: 1 / -1; grid-row: 3; margin: 8px 0 0; text-align: left; }
+  .tc-note b { display: inline; margin-left: 6px; }
   .topic-layout { grid-template-columns: minmax(0, 1fr); }
   .board-strip { display: flex; gap: 8px; margin: 0 -24px 14px; padding: 2px 24px; overflow-x: auto; scrollbar-width: none; }
   .board-strip::-webkit-scrollbar { display: none; }
@@ -346,6 +374,15 @@ a.av:hover { color: var(--accent); }
   .replies-head { padding: 12px 14px 10px; }
   .tide-bump { padding: 9px 12px; font-size: 13px; }
   .field-pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 手机上"已签到"只留一行"✓ 连续 N 天"（"今天已签到"留给读屏软件），不然旁边的经验数会被挤成省略号 */
+@media (max-width: 400px) {
+  .tc-done b { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .tc-done span { display: inline; padding: 4px 0; font-size: 12.5px; font-weight: 600; }
+  .tide-checkin { column-gap: 10px; }
+  .tc-done, .tc-off { padding: 5px 10px; }
+  .tc-exp { font-size: 11.5px; word-spacing: -.25em; }
 }
 
 /* 最窄的手机：英文站名 SunkenStar 比较长，页头收紧一点 */
