@@ -319,6 +319,8 @@ a.av:hover { color: var(--accent); }
   .with-checkin > .tide-checkin, .with-checkin > .tide-main, .with-checkin > .tide-side { grid-column: auto; grid-row: auto; }
   /* 窄屏：签到卡收成一条放在列表上面，本周热议放在列表下面；版块在列表上面那排按钮里，社区概况不显示 */
   .tide-side-boards, .tide-side-stats { display: none; }
+  /* 页头不放签到按钮：首页和版块页列表上面就是签到条，页头再放一个是重复的，手机页头也挤 */
+  .checkin-slot { display: none; }
   .tide-checkin { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 14px; padding: 14px 16px; }
   .tide-checkin h2 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tc-me { grid-column: 1; grid-row: 1; min-width: 0; margin: 0; }
