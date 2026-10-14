@@ -11217,6 +11217,7 @@ type ThreadMutation struct {
 	pinned             *bool
 	locked             *bool
 	last_post_at       *time.Time
+	video_url          *string
 	deleted_at         *time.Time
 	deleted_by         *int
 	adddeleted_by      *int
@@ -11838,6 +11839,42 @@ func (m *ThreadMutation) ResetLastPosterID() {
 	delete(m.clearedFields, thread.FieldLastPosterID)
 }
 
+// SetVideoURL sets the "video_url" field.
+func (m *ThreadMutation) SetVideoURL(s string) {
+	m.video_url = &s
+}
+
+// VideoURL returns the value of the "video_url" field in the mutation.
+func (m *ThreadMutation) VideoURL() (r string, exists bool) {
+	v := m.video_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVideoURL returns the old "video_url" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldVideoURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVideoURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVideoURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVideoURL: %w", err)
+	}
+	return oldValue.VideoURL, nil
+}
+
+// ResetVideoURL resets all changes to the "video_url" field.
+func (m *ThreadMutation) ResetVideoURL() {
+	m.video_url = nil
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (m *ThreadMutation) SetDeletedAt(t time.Time) {
 	m.deleted_at = &t
@@ -12126,7 +12163,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 15)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -12162,6 +12199,9 @@ func (m *ThreadMutation) Fields() []string {
 	}
 	if m.last_poster != nil {
 		fields = append(fields, thread.FieldLastPosterID)
+	}
+	if m.video_url != nil {
+		fields = append(fields, thread.FieldVideoURL)
 	}
 	if m.deleted_at != nil {
 		fields = append(fields, thread.FieldDeletedAt)
@@ -12201,6 +12241,8 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.LastPostAt()
 	case thread.FieldLastPosterID:
 		return m.LastPosterID()
+	case thread.FieldVideoURL:
+		return m.VideoURL()
 	case thread.FieldDeletedAt:
 		return m.DeletedAt()
 	case thread.FieldDeletedBy:
@@ -12238,6 +12280,8 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldLastPostAt(ctx)
 	case thread.FieldLastPosterID:
 		return m.OldLastPosterID(ctx)
+	case thread.FieldVideoURL:
+		return m.OldVideoURL(ctx)
 	case thread.FieldDeletedAt:
 		return m.OldDeletedAt(ctx)
 	case thread.FieldDeletedBy:
@@ -12334,6 +12378,13 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLastPosterID(v)
+		return nil
+	case thread.FieldVideoURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVideoURL(v)
 		return nil
 	case thread.FieldDeletedAt:
 		v, ok := value.(time.Time)
@@ -12505,6 +12556,9 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldLastPosterID:
 		m.ResetLastPosterID()
+		return nil
+	case thread.FieldVideoURL:
+		m.ResetVideoURL()
 		return nil
 	case thread.FieldDeletedAt:
 		m.ResetDeletedAt()

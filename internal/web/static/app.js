@@ -72,6 +72,24 @@
       return;
     }
 
+    // 视频封面：点了才换成视频网站的播放器，打开帖子时不连视频网站。按着 Ctrl、⌘、Shift 点还是在新标签页打开原视频。
+    var vc = t.closest && t.closest("a.video-cover[data-embed]");
+    if (vc) {
+      var src = vc.getAttribute("data-embed");
+      if (e.ctrlKey || e.metaKey || e.shiftKey || !/^https:\/\//.test(src)) return;
+      e.preventDefault();
+      var frame = document.createElement("iframe");
+      frame.className = "video-frame";
+      frame.src = src;
+      frame.title = vc.getAttribute("aria-label") || vc.textContent;
+      frame.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media; clipboard-write";
+      frame.allowFullscreen = true;
+      frame.referrerPolicy = "strict-origin-when-cross-origin";
+      vc.replaceWith(frame);
+      frame.focus();
+      return;
+    }
+
     // 楼中楼：点楼层上的「评论」打开评论框；点某条评论后面的「回复」打开评论框，记下回复的是哪条。
     var cm = t.closest && t.closest("[data-cm-open]");
     if (cm) {
@@ -243,7 +261,18 @@
   }
 
   showUploadButtons();
-  document.addEventListener("htmx:load", function (e) { showUploadButtons(e.detail.elt); });
+  document.addEventListener("htmx:load", function (e) { showUploadButtons(e.detail.elt); labelVideos(e.detail.elt); });
+
+  // 视频封面的读屏文字（"播放视频（会连接到 bilibili.com）"）。存进数据库的正文里没有要翻译的字，这里按界面语言补上。
+  function labelVideos(root) {
+    var tpl = document.body.getAttribute("data-video-label");
+    if (!tpl) return;
+    (root || document).querySelectorAll("a.video-cover:not([aria-label])").forEach(function (a) {
+      var host = a.querySelector(".video-host");
+      a.setAttribute("aria-label", tpl.replace("{host}", host ? host.textContent : ""));
+    });
+  }
+  labelVideos();
   document.addEventListener("focusin", function (e) {
     if (e.target.tagName === "TEXTAREA") e.target.setAttribute("data-touched", "");
   });

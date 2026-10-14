@@ -13,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/markdown"
 )
 
 // Sort 是主题列表的排序方式。
@@ -200,6 +201,7 @@ func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID in
 			SetTitle(title).SetBoardID(b.ID).SetAuthorID(author.ID).
 			SetLastPostAt(now).SetLastPosterID(author.ID).
 			SetHotScore(HotScore(0, 0, now, now)).
+			SetVideoURL(markdown.FirstVideo(body)).
 			SetCreatedAt(now).SetUpdatedAt(now).
 			Save(ctx)
 		if err != nil {

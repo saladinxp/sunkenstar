@@ -20,12 +20,12 @@ var md = goldmark.New(
 	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify, extension.Table),
 	goldmark.WithParserOptions(
 		parser.WithInlineParsers(util.Prioritized(mentionParser{}, 500)),
-		parser.WithASTTransformers(util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200)),
+		parser.WithASTTransformers(util.Prioritized(videoLines{}, 80), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200)),
 	),
 	// 论坛用户习惯回车就换行。
 	goldmark.WithRendererOptions(
 		html.WithHardWraps(),
-		renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500)),
+		renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500), util.Prioritized(videoRenderer{}, 500)),
 	),
 )
 

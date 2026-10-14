@@ -19,6 +19,7 @@ import (
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/video"
 )
 
 type ctxKey int
@@ -115,10 +116,14 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 	})
 }
 
-// securityHeaders 加上安全响应头。CSP 只允许本站的脚本和样式，所以页面里没有内联脚本和内联样式。
+// csp 只允许本站的脚本和样式，所以页面里没有内联脚本和内联样式。
+// iframe 只能来自支持的视频网站的播放器域名；视频直链可以是任何 https 地址（和图片一样）。
+var csp = "default-src 'self'; img-src 'self' https: data:; media-src 'self' https:; " +
+	"frame-src https://" + strings.Join(video.FrameHosts, " https://") + "; " +
+	"style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+// securityHeaders 加上安全响应头。
 func securityHeaders(next http.Handler) http.Handler {
-	const csp = "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; " +
-		"object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", csp)

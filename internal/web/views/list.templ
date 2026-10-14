@@ -368,6 +368,7 @@ templ threadCard(t *ent.Thread, d ListData) {
 			if boardOf(t) != nil {
 				<a href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
 			}
+			@videoTag(t)
 			if stateName(t) != "active" {
 				<span class="n-box" title={ i18n.T(ctx, "state."+stateName(t)) }>{ stateBox(t) }</span>
 			}
@@ -628,6 +629,7 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 				if t.Locked {
 					<span class="tag tag-lock">{ i18n.T(ctx, "thread.locked") }</span>
 				}
+				@videoTag(t)
 				if showBoard && boardOf(t) != nil {
 					<a class={ "board-tag", boardVar(boardOf(t).Color) } href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
 				}
@@ -649,6 +651,17 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 			}
 		</p>
 	</li>
+}
+
+// videoTag 是列表里视频帖的标记：播放三角加上视频网站的名字。
+templ videoTag(t *ent.Thread) {
+	if v, ok := threadVideo(t); ok {
+		<span class={ "tag", "tag-video", "tv-" + string(v.Site) } title={ i18n.T(ctx, "video.tag_title") }>
+			<svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true" focusable="false"><path d="M3 1.8v8.4L10 6z" fill="currentColor"></path></svg>
+			<span class="sr-only">{ i18n.T(ctx, "video.tag") }</span>
+			{ i18n.T(ctx, "video.site." + string(v.Site)) }
+		</span>
+	}
 }
 
 // sortIcon 是潮汐风格排序标签前面的小图标：热门是火苗，最新回复是对话框，新帖是时钟。
@@ -729,6 +742,7 @@ templ ThreadRow(t *ent.Thread, showBoard bool) {
 				if t.Locked {
 					<span class="tag tag-lock">{ i18n.T(ctx, "thread.locked") }</span>
 				}
+				@videoTag(t)
 				if showBoard && boardOf(t) != nil {
 					<a class={ "board-tag", boardVar(boardOf(t).Color) } href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
 				}

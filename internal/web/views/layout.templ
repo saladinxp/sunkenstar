@@ -26,7 +26,7 @@ templ Layout(p Page) {
 			<script src={ AssetURL("htmx.min.js") } defer></script>
 			<script src={ AssetURL("app.js") } defer></script>
 		</head>
-		<body { p.bodyAttrs()... }>
+		<body { p.bodyAttrs()... } data-video-label={ i18n.T(ctx, "video.label", "{host}") }>
 			<header class="top">
 				<div class="wrap top-in">
 					<a class="brand" href="/">

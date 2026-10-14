@@ -484,6 +484,12 @@ func init() {
 	threadDescLastPostAt := threadFields[8].Descriptor()
 	// thread.DefaultLastPostAt holds the default value on creation for the last_post_at field.
 	thread.DefaultLastPostAt = threadDescLastPostAt.Default.(func() time.Time)
+	// threadDescVideoURL is the schema descriptor for video_url field.
+	threadDescVideoURL := threadFields[10].Descriptor()
+	// thread.DefaultVideoURL holds the default value on creation for the video_url field.
+	thread.DefaultVideoURL = threadDescVideoURL.Default.(string)
+	// thread.VideoURLValidator is a validator for the "video_url" field. It is called by the builders before save.
+	thread.VideoURLValidator = threadDescVideoURL.Validators[0].(func(string) error)
 	uploadFields := schema.Upload{}.Fields()
 	_ = uploadFields
 	// uploadDescKey is the schema descriptor for key field.

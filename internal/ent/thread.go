@@ -43,6 +43,8 @@ type Thread struct {
 	LastPostAt time.Time `json:"last_post_at,omitempty"`
 	// LastPosterID holds the value of the "last_poster_id" field.
 	LastPosterID *int `json:"last_poster_id,omitempty"`
+	// VideoURL holds the value of the "video_url" field.
+	VideoURL string `json:"video_url,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// DeletedBy holds the value of the "deleted_by" field.
@@ -121,7 +123,7 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldLastPosterID, thread.FieldDeletedBy:
 			values[i] = new(sql.NullInt64)
-		case thread.FieldTitle:
+		case thread.FieldTitle, thread.FieldVideoURL:
 			values[i] = new(sql.NullString)
 		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldLastPostAt, thread.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -218,6 +220,12 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.LastPosterID = new(int)
 				*_m.LastPosterID = int(value.Int64)
+			}
+		case thread.FieldVideoURL:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field video_url", values[i])
+			} else if value.Valid {
+				_m.VideoURL = value.String
 			}
 		case thread.FieldDeletedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -326,6 +334,9 @@ func (_m *Thread) String() string {
 		builder.WriteString("last_poster_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("video_url=")
+	builder.WriteString(_m.VideoURL)
 	builder.WriteString(", ")
 	if v := _m.DeletedAt; v != nil {
 		builder.WriteString("deleted_at=")

@@ -27,6 +27,7 @@ import (
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/markdown"
 	"sunkenstar/internal/update"
+	"sunkenstar/internal/video"
 )
 
 // AssetURL 返回静态资源带版本号的地址，由 web 包在启动时设置。
@@ -392,6 +393,33 @@ func (d ThreadData) op() *ent.Post {
 		return d.Posts[0]
 	}
 	return nil
+}
+
+// threadVideo 是视频帖的视频；不是视频帖时第二个返回值为假。
+func threadVideo(t *ent.Thread) (video.Video, bool) {
+	if t == nil || t.VideoURL == "" {
+		return video.Video{}, false
+	}
+	return video.Parse(t.VideoURL)
+}
+
+// heroVideo 是帖子页标题下面的大播放器：视频帖的第一页，1 楼没被删的时候才有。
+func (d ThreadData) heroVideo() (video.Video, bool) {
+	if op := d.op(); op == nil || op.DeletedAt != nil {
+		return video.Video{}, false
+	}
+	return threadVideo(d.Thread)
+}
+
+// opShown 是页面上显示的 1 楼：视频帖的视频已经放大放在标题下面了，正文里就不再放一遍。
+func (d ThreadData) opShown() *ent.Post {
+	op := d.op()
+	if _, ok := d.heroVideo(); !ok {
+		return op
+	}
+	cp := *op
+	cp.BodyHTML = markdown.StripFirstVideo(op.BodyHTML)
+	return &cp
 }
 
 // replies 是这一页除了 1 楼以外的楼层。

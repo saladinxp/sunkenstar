@@ -205,6 +205,20 @@ func (_u *ThreadUpdate) ClearLastPosterID() *ThreadUpdate {
 	return _u
 }
 
+// SetVideoURL sets the "video_url" field.
+func (_u *ThreadUpdate) SetVideoURL(v string) *ThreadUpdate {
+	_u.mutation.SetVideoURL(v)
+	return _u
+}
+
+// SetNillableVideoURL sets the "video_url" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableVideoURL(v *string) *ThreadUpdate {
+	if v != nil {
+		_u.SetVideoURL(*v)
+	}
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *ThreadUpdate) SetDeletedAt(v time.Time) *ThreadUpdate {
 	_u.mutation.SetDeletedAt(v)
@@ -379,6 +393,11 @@ func (_u *ThreadUpdate) check() error {
 			return &ValidationError{Name: "reaction_count", err: fmt.Errorf(`ent: validator failed for field "Thread.reaction_count": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.VideoURL(); ok {
+		if err := thread.VideoURLValidator(v); err != nil {
+			return &ValidationError{Name: "video_url", err: fmt.Errorf(`ent: validator failed for field "Thread.video_url": %w`, err)}
+		}
+	}
 	if _u.mutation.BoardCleared() && len(_u.mutation.BoardIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Thread.board"`)
 	}
@@ -438,6 +457,9 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.VideoURL(); ok {
+		_spec.SetField(thread.FieldVideoURL, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
@@ -781,6 +803,20 @@ func (_u *ThreadUpdateOne) ClearLastPosterID() *ThreadUpdateOne {
 	return _u
 }
 
+// SetVideoURL sets the "video_url" field.
+func (_u *ThreadUpdateOne) SetVideoURL(v string) *ThreadUpdateOne {
+	_u.mutation.SetVideoURL(v)
+	return _u
+}
+
+// SetNillableVideoURL sets the "video_url" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableVideoURL(v *string) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetVideoURL(*v)
+	}
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *ThreadUpdateOne) SetDeletedAt(v time.Time) *ThreadUpdateOne {
 	_u.mutation.SetDeletedAt(v)
@@ -968,6 +1004,11 @@ func (_u *ThreadUpdateOne) check() error {
 			return &ValidationError{Name: "reaction_count", err: fmt.Errorf(`ent: validator failed for field "Thread.reaction_count": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.VideoURL(); ok {
+		if err := thread.VideoURLValidator(v); err != nil {
+			return &ValidationError{Name: "video_url", err: fmt.Errorf(`ent: validator failed for field "Thread.video_url": %w`, err)}
+		}
+	}
 	if _u.mutation.BoardCleared() && len(_u.mutation.BoardIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Thread.board"`)
 	}
@@ -1044,6 +1085,9 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.VideoURL(); ok {
+		_spec.SetField(thread.FieldVideoURL, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)

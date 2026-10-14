@@ -289,6 +289,26 @@ var zhThreads = []thread{
 		title: "记录一下：连输十把之后终于赢了一把",
 		body:  "没什么好说的，就是想发出来。",
 	},
+	{
+		board: "screen", who: "Mochi", hoursAgo: 20,
+		title: "Blender 的开源短片《大雄兔》，十几年了还是好看",
+		body:  "Blender 基金会做的动画短片，从建模到渲染全用开源软件，素材也都公开了。\n\nhttps://www.youtube.com/watch?v=aqz-KE-bpKQ\n\n第一次看是在电脑城的演示机上，最近又翻出来看了一遍。十分钟，适合摸鱼。",
+		replies: []reply{
+			{"阿猫", "那只松鼠太欠揍了", 0},
+			{"夜猫子", "当年拿来测显卡的片子", 0},
+		},
+		reactions: map[string][]string{"阿猫": {"👍"}, "夜猫子": {"👍"}},
+	},
+	{
+		board: "screen", who: "阿猫", hoursAgo: 40,
+		title: "经典永流传（点开有惊喜）",
+		body:  "https://www.bilibili.com/video/BV1GJ411x7h7\n\n别问，问就是经典。",
+		replies: []reply{
+			{"吃瓜群众", "我就知道", 0},
+			{"小狗子", "又被骗了", 0},
+		},
+		reactions: map[string][]string{"吃瓜群众": {"😂"}, "小狗子": {"😂"}},
+	},
 }
 
 var enUsers = []string{"mochi", "nightowl", "pixel", "juniper", "sam"}
@@ -325,5 +345,14 @@ var enThreads = []thread{
 		board: "games", who: "pixel", hoursAgo: 0.3,
 		title: "Finally won after ten losses in a row",
 		body:  "That's it. That's the post.",
+	},
+	{
+		board: "screen", who: "juniper", hoursAgo: 20,
+		title: "Big Buck Bunny still holds up",
+		body:  "The Blender Foundation's open movie, made entirely with open source tools.\n\nhttps://www.youtube.com/watch?v=aqz-KE-bpKQ\n\nTen minutes, perfect for a coffee break.",
+		replies: []reply{
+			{"nightowl", "That squirrel had it coming", 0},
+		},
+		reactions: map[string][]string{"nightowl": {"👍"}},
 	},
 }

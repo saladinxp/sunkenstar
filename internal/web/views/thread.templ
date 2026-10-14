@@ -4,6 +4,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/markdown"
 )
 
 // ThreadPage 是帖子页：标题区、楼层，宽屏时右边有一栏回复按钮和楼层数。
@@ -33,9 +34,11 @@ templ ThreadPage(p Page, d ThreadData) {
 					if p.Skin == "tide" {
 						<section class="tide-op">
 							@topicHero(d)
+							@videoHero(d)
 							@opPost(d)
 						</section>
 					} else {
+						@videoHero(d)
 						@opPost(d)
 					}
 					<section class="replies">
@@ -120,9 +123,18 @@ templ topicHero(d ThreadData) {
 	</header>
 }
 
+// videoHero 是视频帖标题下面的大播放器，和正文里的视频一样点了才加载。竖屏视频放在一条深色底上，居中。
+templ videoHero(d ThreadData) {
+	if v, ok := d.heroVideo(); ok {
+		<div class={ "video-hero", templ.KV("video-hero-tall", v.Tall) }>
+			@templ.Raw(markdown.VideoHTML(v))
+		</div>
+	}
+}
+
 // opPost 是 1 楼，单独一张卡片；只有第一页有。
 templ opPost(d ThreadData) {
-	if op := d.op(); op != nil {
+	if op := d.opShown(); op != nil {
 		<ol class="posts posts-op">
 			@PostItem(d.Thread, op, d.Reactions[op.ID], d.Viewer, d.Comments[op.ID])
 		</ol>

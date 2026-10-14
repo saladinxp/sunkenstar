@@ -13,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/markdown"
 )
 
 // ErrHasReplies 表示主题里已经有别人的回复，作者不能自己删掉整个主题（会连带删掉别人的内容）。
@@ -183,6 +184,14 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 			old := p.Body
 			if p, err = tx.Post.UpdateOneID(p.ID).SetBody(body).SetBodyHTML(r.html).SetEditedAt(now).Save(ctx); err != nil {
 				return err
+			}
+			// 改 1 楼时重新看是不是视频帖：加了视频就成了视频帖，删了就变回普通帖子。
+			if p.Floor == 1 {
+				if v := markdown.FirstVideo(body); v != t.VideoURL {
+					if err := tx.Thread.UpdateOneID(t.ID).SetVideoURL(v).Exec(ctx); err != nil {
+						return err
+					}
+				}
 			}
 			// 作者自己新加的 @ 补发通知；版主改别人的帖子不发，免得通知上写着"作者 @ 了你"。
 			if !byOther {

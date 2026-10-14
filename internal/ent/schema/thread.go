@@ -25,6 +25,8 @@ func (Thread) Fields() []ent.Field {
 		field.Bool("locked").Default(false),
 		field.Time("last_post_at").Default(now),
 		field.Int("last_poster_id").Optional().Nillable(),
+		// 1 楼里第一个变成播放器的视频（规范化以后的地址），有它就是视频帖；发帖、改 1 楼时更新。
+		field.String("video_url").Default("").MaxLen(2048),
 		// 删除主题也是软删除：列表里不再出现，版主和管理员还能看到、能恢复。
 		field.Time("deleted_at").Optional().Nillable(),
 		field.Int("deleted_by").Optional().Nillable(),

@@ -38,6 +38,8 @@ const (
 	FieldLastPostAt = "last_post_at"
 	// FieldLastPosterID holds the string denoting the last_poster_id field in the database.
 	FieldLastPosterID = "last_poster_id"
+	// FieldVideoURL holds the string denoting the video_url field in the database.
+	FieldVideoURL = "video_url"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
 	FieldDeletedAt = "deleted_at"
 	// FieldDeletedBy holds the string denoting the deleted_by field in the database.
@@ -97,6 +99,7 @@ var Columns = []string{
 	FieldLocked,
 	FieldLastPostAt,
 	FieldLastPosterID,
+	FieldVideoURL,
 	FieldDeletedAt,
 	FieldDeletedBy,
 }
@@ -136,6 +139,10 @@ var (
 	DefaultLocked bool
 	// DefaultLastPostAt holds the default value on creation for the "last_post_at" field.
 	DefaultLastPostAt func() time.Time
+	// DefaultVideoURL holds the default value on creation for the "video_url" field.
+	DefaultVideoURL string
+	// VideoURLValidator is a validator for the "video_url" field. It is called by the builders before save.
+	VideoURLValidator func(string) error
 )
 
 // OrderOption defines the ordering options for the Thread queries.
@@ -204,6 +211,11 @@ func ByLastPostAt(opts ...sql.OrderTermOption) OrderOption {
 // ByLastPosterID orders the results by the last_poster_id field.
 func ByLastPosterID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastPosterID, opts...).ToFunc()
+}
+
+// ByVideoURL orders the results by the video_url field.
+func ByVideoURL(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVideoURL, opts...).ToFunc()
 }
 
 // ByDeletedAt orders the results by the deleted_at field.

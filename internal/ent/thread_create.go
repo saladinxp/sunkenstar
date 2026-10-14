@@ -169,6 +169,20 @@ func (_c *ThreadCreate) SetNillableLastPosterID(v *int) *ThreadCreate {
 	return _c
 }
 
+// SetVideoURL sets the "video_url" field.
+func (_c *ThreadCreate) SetVideoURL(v string) *ThreadCreate {
+	_c.mutation.SetVideoURL(v)
+	return _c
+}
+
+// SetNillableVideoURL sets the "video_url" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableVideoURL(v *string) *ThreadCreate {
+	if v != nil {
+		_c.SetVideoURL(*v)
+	}
+	return _c
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_c *ThreadCreate) SetDeletedAt(v time.Time) *ThreadCreate {
 	_c.mutation.SetDeletedAt(v)
@@ -294,6 +308,10 @@ func (_c *ThreadCreate) defaults() {
 		v := thread.DefaultLastPostAt()
 		_c.mutation.SetLastPostAt(v)
 	}
+	if _, ok := _c.mutation.VideoURL(); !ok {
+		v := thread.DefaultVideoURL
+		_c.mutation.SetVideoURL(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -345,6 +363,14 @@ func (_c *ThreadCreate) check() error {
 	}
 	if _, ok := _c.mutation.LastPostAt(); !ok {
 		return &ValidationError{Name: "last_post_at", err: errors.New(`ent: missing required field "Thread.last_post_at"`)}
+	}
+	if _, ok := _c.mutation.VideoURL(); !ok {
+		return &ValidationError{Name: "video_url", err: errors.New(`ent: missing required field "Thread.video_url"`)}
+	}
+	if v, ok := _c.mutation.VideoURL(); ok {
+		if err := thread.VideoURLValidator(v); err != nil {
+			return &ValidationError{Name: "video_url", err: fmt.Errorf(`ent: validator failed for field "Thread.video_url": %w`, err)}
+		}
 	}
 	if len(_c.mutation.BoardIDs()) == 0 {
 		return &ValidationError{Name: "board", err: errors.New(`ent: missing required edge "Thread.board"`)}
@@ -414,6 +440,10 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
 		_node.LastPostAt = value
+	}
+	if value, ok := _c.mutation.VideoURL(); ok {
+		_spec.SetField(thread.FieldVideoURL, field.TypeString, value)
+		_node.VideoURL = value
 	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
@@ -698,6 +728,18 @@ func (u *ThreadUpsert) ClearLastPosterID() *ThreadUpsert {
 	return u
 }
 
+// SetVideoURL sets the "video_url" field.
+func (u *ThreadUpsert) SetVideoURL(v string) *ThreadUpsert {
+	u.Set(thread.FieldVideoURL, v)
+	return u
+}
+
+// UpdateVideoURL sets the "video_url" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateVideoURL() *ThreadUpsert {
+	u.SetExcluded(thread.FieldVideoURL)
+	return u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (u *ThreadUpsert) SetDeletedAt(v time.Time) *ThreadUpsert {
 	u.Set(thread.FieldDeletedAt, v)
@@ -964,6 +1006,20 @@ func (u *ThreadUpsertOne) UpdateLastPosterID() *ThreadUpsertOne {
 func (u *ThreadUpsertOne) ClearLastPosterID() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearLastPosterID()
+	})
+}
+
+// SetVideoURL sets the "video_url" field.
+func (u *ThreadUpsertOne) SetVideoURL(v string) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoURL(v)
+	})
+}
+
+// UpdateVideoURL sets the "video_url" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateVideoURL() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoURL()
 	})
 }
 
@@ -1406,6 +1462,20 @@ func (u *ThreadUpsertBulk) UpdateLastPosterID() *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) ClearLastPosterID() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearLastPosterID()
+	})
+}
+
+// SetVideoURL sets the "video_url" field.
+func (u *ThreadUpsertBulk) SetVideoURL(v string) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoURL(v)
+	})
+}
+
+// UpdateVideoURL sets the "video_url" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateVideoURL() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoURL()
 	})
 }
 

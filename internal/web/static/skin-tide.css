@@ -224,6 +224,7 @@ a.av:hover { color: var(--accent); }
 .tide-op .topic-meta { margin-top: 8px; font-family: var(--sans); font-size: 13px; }
 .tide-op:has(.posts-op) .topic-meta { display: none; }
 .tide-op:not(:has(.posts-op)) .topic-hero { padding-bottom: 22px; }
+.tide-op .video-hero { margin: 18px 30px 0; }
 .tide-op .posts-op { border: 0; border-radius: 0 0 var(--r) var(--r); background: none; }
 .tide-op .posts-op .post { padding: 16px 30px 20px; border-top: 0; }
 .tide-op .posts-op .post-foot { padding-top: 12px; border-top: 1px solid var(--line); }
@@ -373,6 +374,7 @@ a.av:hover { color: var(--accent); }
   .tide-op .topic-hero:has(.mod-bar) .topic-title { padding-right: 80px; }
   .tide-op:not(:has(.posts-op)) .topic-hero { padding-bottom: 16px; }
   .tide-op .posts-op .post { padding: 12px 14px 14px; }
+  .tide-op .video-hero { margin: 14px 14px 0; }
   .replies-head { padding: 12px 14px 10px; }
   .tide-bump { padding: 9px 12px; font-size: 13px; }
   .field-pair { grid-template-columns: minmax(0, 1fr); }
