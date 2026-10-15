@@ -42,7 +42,7 @@ var FrameHosts = []string{
 	"open.douyin.com",
 	"www.acfun.cn",
 	"player.vimeo.com",
-	"www.dailymotion.com",
+	"geo.dailymotion.com",
 	"embed.nicovideo.jp",
 	"www.tiktok.com",
 }
@@ -143,11 +143,13 @@ func (v Video) Embed(autoplay bool) string {
 		}
 		on("autoplay", "1", "")
 	case Dailymotion:
-		base = "https://www.dailymotion.com/embed/video/" + v.ID
+		// 旧的 www.dailymotion.com/embed/video/<id> 会跳到这里（start 换成 startTime，不认自动播放）。
+		// 直接用新地址：CSP 检查跳转以后的地址，少一次跳转也少放行一个域名。
+		base = "https://geo.dailymotion.com/player.html"
+		q.Set("video", v.ID)
 		if v.Start > 0 {
-			q.Set("start", strconv.Itoa(v.Start))
+			q.Set("startTime", strconv.Itoa(v.Start))
 		}
-		on("autoplay", "1", "")
 	case Niconico:
 		base = "https://embed.nicovideo.jp/watch/" + v.ID
 		if v.Start > 0 {

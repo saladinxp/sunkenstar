@@ -29,8 +29,8 @@ func TestParse(t *testing.T) {
 		{"https://vimeo.com/76979871", Vimeo, "76979871", "https://vimeo.com/76979871", "https://player.vimeo.com/video/76979871", false},
 		{"https://vimeo.com/76979871/0a1b2c3d4e", Vimeo, "76979871", "https://vimeo.com/76979871/0a1b2c3d4e", "https://player.vimeo.com/video/76979871?h=0a1b2c3d4e", false},
 		{"https://vimeo.com/channels/staffpicks/76979871", Vimeo, "76979871", "https://vimeo.com/76979871", "https://player.vimeo.com/video/76979871", false},
-		{"https://www.dailymotion.com/video/x8abcd1", Dailymotion, "x8abcd1", "https://www.dailymotion.com/video/x8abcd1", "https://www.dailymotion.com/embed/video/x8abcd1", false},
-		{"https://dai.ly/x8abcd1", Dailymotion, "x8abcd1", "https://www.dailymotion.com/video/x8abcd1", "https://www.dailymotion.com/embed/video/x8abcd1", false},
+		{"https://www.dailymotion.com/video/x8abcd1", Dailymotion, "x8abcd1", "https://www.dailymotion.com/video/x8abcd1", "https://geo.dailymotion.com/player.html?video=x8abcd1", false},
+		{"https://dai.ly/x8abcd1", Dailymotion, "x8abcd1", "https://www.dailymotion.com/video/x8abcd1", "https://geo.dailymotion.com/player.html?video=x8abcd1", false},
 		{"https://www.nicovideo.jp/watch/sm9?from=30", Niconico, "sm9", "https://www.nicovideo.jp/watch/sm9?from=30", "https://embed.nicovideo.jp/watch/sm9?from=30", false},
 		{"https://nico.ms/sm9", Niconico, "sm9", "https://www.nicovideo.jp/watch/sm9", "https://embed.nicovideo.jp/watch/sm9", false},
 		{"https://www.tiktok.com/@scout2015/video/6718335390845095173?lang=en", TikTok, "6718335390845095173", "https://www.tiktok.com/@scout2015/video/6718335390845095173", "https://www.tiktok.com/player/v1/6718335390845095173", true},
@@ -93,6 +93,10 @@ func TestEmbedAutoplay(t *testing.T) {
 	v, _ = Parse("https://youtu.be/dQw4w9WgXcQ?t=42")
 	if got := v.Embed(true); got != "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&start=42" {
 		t.Errorf("YouTube 自动播放：%s", got)
+	}
+	v, _ = Parse("https://www.dailymotion.com/video/x8abcd1?start=30")
+	if got := v.Embed(true); got != "https://geo.dailymotion.com/player.html?startTime=30&video=x8abcd1" {
+		t.Errorf("Dailymotion：%s", got)
 	}
 	v, _ = Parse("https://vimeo.com/76979871#t=10s")
 	if got := v.Embed(true); got != "https://player.vimeo.com/video/76979871?autoplay=1" {
