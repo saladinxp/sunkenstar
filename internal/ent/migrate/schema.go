@@ -516,6 +516,10 @@ var (
 		{Name: "locked", Type: field.TypeBool, Default: false},
 		{Name: "last_post_at", Type: field.TypeTime},
 		{Name: "video_url", Type: field.TypeString, Size: 2048, Default: ""},
+		{Name: "video_cover", Type: field.TypeString, Size: 1024, Default: ""},
+		{Name: "video_thumb", Type: field.TypeString, Size: 1024, Default: ""},
+		{Name: "video_duration", Type: field.TypeInt, Default: 0},
+		{Name: "video_cover_for", Type: field.TypeString, Size: 2048, Default: ""},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "deleted_by", Type: field.TypeInt, Nullable: true},
 		{Name: "board_id", Type: field.TypeInt},
@@ -530,19 +534,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "threads_boards_threads",
-				Columns:    []*schema.Column{ThreadsColumns[13]},
+				Columns:    []*schema.Column{ThreadsColumns[17]},
 				RefColumns: []*schema.Column{BoardsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_threads",
-				Columns:    []*schema.Column{ThreadsColumns[14]},
+				Columns:    []*schema.Column{ThreadsColumns[18]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_last_posted_threads",
-				Columns:    []*schema.Column{ThreadsColumns[15]},
+				Columns:    []*schema.Column{ThreadsColumns[19]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -551,7 +555,7 @@ var (
 			{
 				Name:    "thread_board_id_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[13], ThreadsColumns[9]},
+				Columns: []*schema.Column{ThreadsColumns[17], ThreadsColumns[9]},
 			},
 			{
 				Name:    "thread_hot_score",
@@ -571,7 +575,7 @@ var (
 			{
 				Name:    "thread_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[14]},
+				Columns: []*schema.Column{ThreadsColumns[18]},
 			},
 		},
 	}

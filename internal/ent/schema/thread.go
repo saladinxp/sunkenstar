@@ -27,6 +27,14 @@ func (Thread) Fields() []ent.Field {
 		field.Int("last_poster_id").Optional().Nillable(),
 		// 1 楼里第一个变成播放器的视频（规范化以后的地址），有它就是视频帖；发帖、改 1 楼时更新。
 		field.String("video_url").Default("").MaxLen(2048),
+		// 视频封面：服务器从视频网站抓来、存在上传目录（或对象存储、图床）里的两张图，
+		// video_cover 是帖子页大播放器用的大图，video_thumb 是列表用的小图；video_duration 是时长（秒），0 表示不知道。
+		field.String("video_cover").Default("").MaxLen(1024),
+		field.String("video_thumb").Default("").MaxLen(1024),
+		field.Int("video_duration").Default(0).NonNegative(),
+		// video_cover_for 是上面的封面按哪个视频地址处理过（抓到了，或者确定拿不到）。
+		// 和 video_url 不一样时说明还没抓，启动时和每小时会补抓；换了视频时封面跟着清空。
+		field.String("video_cover_for").Default("").MaxLen(2048),
 		// 删除主题也是软删除：列表里不再出现，版主和管理员还能看到、能恢复。
 		field.Time("deleted_at").Optional().Nillable(),
 		field.Int("deleted_by").Optional().Nillable(),

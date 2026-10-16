@@ -122,6 +122,8 @@ func (s *Server) onEvent(e forum.Event) {
 		for _, id := range e.Users {
 			s.live.publish(userTopic(id), liveMsg{"bell", "{}"})
 		}
+	case forum.EventVideo:
+		s.queueCover(e.ThreadID)
 	}
 }
 

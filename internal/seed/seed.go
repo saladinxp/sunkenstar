@@ -301,11 +301,11 @@ var zhThreads = []thread{
 	},
 	{
 		board: "screen", who: "阿猫", hoursAgo: 40,
-		title: "经典永流传（点开有惊喜）",
-		body:  "https://www.bilibili.com/video/BV1GJ411x7h7\n\n别问，问就是经典。",
+		title: "火柴人 VS 数学，看完我数学变好了吗",
+		body:  "https://www.bilibili.com/video/BV1ph4y1g75E\n\n入站必刷里的老片子，一个公式都没讲，但是看得懂。",
 		replies: []reply{
-			{"吃瓜群众", "我就知道", 0},
-			{"小狗子", "又被骗了", 0},
+			{"吃瓜群众", "看到虚数那段笑出声", 0},
+			{"小狗子", "数学没变好，但是想去学了", 0},
 		},
 		reactions: map[string][]string{"吃瓜群众": {"😂"}, "小狗子": {"😂"}},
 	},

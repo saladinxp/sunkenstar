@@ -183,6 +183,62 @@ func (_c *ThreadCreate) SetNillableVideoURL(v *string) *ThreadCreate {
 	return _c
 }
 
+// SetVideoCover sets the "video_cover" field.
+func (_c *ThreadCreate) SetVideoCover(v string) *ThreadCreate {
+	_c.mutation.SetVideoCover(v)
+	return _c
+}
+
+// SetNillableVideoCover sets the "video_cover" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableVideoCover(v *string) *ThreadCreate {
+	if v != nil {
+		_c.SetVideoCover(*v)
+	}
+	return _c
+}
+
+// SetVideoThumb sets the "video_thumb" field.
+func (_c *ThreadCreate) SetVideoThumb(v string) *ThreadCreate {
+	_c.mutation.SetVideoThumb(v)
+	return _c
+}
+
+// SetNillableVideoThumb sets the "video_thumb" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableVideoThumb(v *string) *ThreadCreate {
+	if v != nil {
+		_c.SetVideoThumb(*v)
+	}
+	return _c
+}
+
+// SetVideoDuration sets the "video_duration" field.
+func (_c *ThreadCreate) SetVideoDuration(v int) *ThreadCreate {
+	_c.mutation.SetVideoDuration(v)
+	return _c
+}
+
+// SetNillableVideoDuration sets the "video_duration" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableVideoDuration(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetVideoDuration(*v)
+	}
+	return _c
+}
+
+// SetVideoCoverFor sets the "video_cover_for" field.
+func (_c *ThreadCreate) SetVideoCoverFor(v string) *ThreadCreate {
+	_c.mutation.SetVideoCoverFor(v)
+	return _c
+}
+
+// SetNillableVideoCoverFor sets the "video_cover_for" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableVideoCoverFor(v *string) *ThreadCreate {
+	if v != nil {
+		_c.SetVideoCoverFor(*v)
+	}
+	return _c
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_c *ThreadCreate) SetDeletedAt(v time.Time) *ThreadCreate {
 	_c.mutation.SetDeletedAt(v)
@@ -312,6 +368,22 @@ func (_c *ThreadCreate) defaults() {
 		v := thread.DefaultVideoURL
 		_c.mutation.SetVideoURL(v)
 	}
+	if _, ok := _c.mutation.VideoCover(); !ok {
+		v := thread.DefaultVideoCover
+		_c.mutation.SetVideoCover(v)
+	}
+	if _, ok := _c.mutation.VideoThumb(); !ok {
+		v := thread.DefaultVideoThumb
+		_c.mutation.SetVideoThumb(v)
+	}
+	if _, ok := _c.mutation.VideoDuration(); !ok {
+		v := thread.DefaultVideoDuration
+		_c.mutation.SetVideoDuration(v)
+	}
+	if _, ok := _c.mutation.VideoCoverFor(); !ok {
+		v := thread.DefaultVideoCoverFor
+		_c.mutation.SetVideoCoverFor(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -370,6 +442,38 @@ func (_c *ThreadCreate) check() error {
 	if v, ok := _c.mutation.VideoURL(); ok {
 		if err := thread.VideoURLValidator(v); err != nil {
 			return &ValidationError{Name: "video_url", err: fmt.Errorf(`ent: validator failed for field "Thread.video_url": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.VideoCover(); !ok {
+		return &ValidationError{Name: "video_cover", err: errors.New(`ent: missing required field "Thread.video_cover"`)}
+	}
+	if v, ok := _c.mutation.VideoCover(); ok {
+		if err := thread.VideoCoverValidator(v); err != nil {
+			return &ValidationError{Name: "video_cover", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.VideoThumb(); !ok {
+		return &ValidationError{Name: "video_thumb", err: errors.New(`ent: missing required field "Thread.video_thumb"`)}
+	}
+	if v, ok := _c.mutation.VideoThumb(); ok {
+		if err := thread.VideoThumbValidator(v); err != nil {
+			return &ValidationError{Name: "video_thumb", err: fmt.Errorf(`ent: validator failed for field "Thread.video_thumb": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.VideoDuration(); !ok {
+		return &ValidationError{Name: "video_duration", err: errors.New(`ent: missing required field "Thread.video_duration"`)}
+	}
+	if v, ok := _c.mutation.VideoDuration(); ok {
+		if err := thread.VideoDurationValidator(v); err != nil {
+			return &ValidationError{Name: "video_duration", err: fmt.Errorf(`ent: validator failed for field "Thread.video_duration": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.VideoCoverFor(); !ok {
+		return &ValidationError{Name: "video_cover_for", err: errors.New(`ent: missing required field "Thread.video_cover_for"`)}
+	}
+	if v, ok := _c.mutation.VideoCoverFor(); ok {
+		if err := thread.VideoCoverForValidator(v); err != nil {
+			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
 		}
 	}
 	if len(_c.mutation.BoardIDs()) == 0 {
@@ -444,6 +548,22 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.VideoURL(); ok {
 		_spec.SetField(thread.FieldVideoURL, field.TypeString, value)
 		_node.VideoURL = value
+	}
+	if value, ok := _c.mutation.VideoCover(); ok {
+		_spec.SetField(thread.FieldVideoCover, field.TypeString, value)
+		_node.VideoCover = value
+	}
+	if value, ok := _c.mutation.VideoThumb(); ok {
+		_spec.SetField(thread.FieldVideoThumb, field.TypeString, value)
+		_node.VideoThumb = value
+	}
+	if value, ok := _c.mutation.VideoDuration(); ok {
+		_spec.SetField(thread.FieldVideoDuration, field.TypeInt, value)
+		_node.VideoDuration = value
+	}
+	if value, ok := _c.mutation.VideoCoverFor(); ok {
+		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)
+		_node.VideoCoverFor = value
 	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
@@ -740,6 +860,60 @@ func (u *ThreadUpsert) UpdateVideoURL() *ThreadUpsert {
 	return u
 }
 
+// SetVideoCover sets the "video_cover" field.
+func (u *ThreadUpsert) SetVideoCover(v string) *ThreadUpsert {
+	u.Set(thread.FieldVideoCover, v)
+	return u
+}
+
+// UpdateVideoCover sets the "video_cover" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateVideoCover() *ThreadUpsert {
+	u.SetExcluded(thread.FieldVideoCover)
+	return u
+}
+
+// SetVideoThumb sets the "video_thumb" field.
+func (u *ThreadUpsert) SetVideoThumb(v string) *ThreadUpsert {
+	u.Set(thread.FieldVideoThumb, v)
+	return u
+}
+
+// UpdateVideoThumb sets the "video_thumb" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateVideoThumb() *ThreadUpsert {
+	u.SetExcluded(thread.FieldVideoThumb)
+	return u
+}
+
+// SetVideoDuration sets the "video_duration" field.
+func (u *ThreadUpsert) SetVideoDuration(v int) *ThreadUpsert {
+	u.Set(thread.FieldVideoDuration, v)
+	return u
+}
+
+// UpdateVideoDuration sets the "video_duration" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateVideoDuration() *ThreadUpsert {
+	u.SetExcluded(thread.FieldVideoDuration)
+	return u
+}
+
+// AddVideoDuration adds v to the "video_duration" field.
+func (u *ThreadUpsert) AddVideoDuration(v int) *ThreadUpsert {
+	u.Add(thread.FieldVideoDuration, v)
+	return u
+}
+
+// SetVideoCoverFor sets the "video_cover_for" field.
+func (u *ThreadUpsert) SetVideoCoverFor(v string) *ThreadUpsert {
+	u.Set(thread.FieldVideoCoverFor, v)
+	return u
+}
+
+// UpdateVideoCoverFor sets the "video_cover_for" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateVideoCoverFor() *ThreadUpsert {
+	u.SetExcluded(thread.FieldVideoCoverFor)
+	return u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (u *ThreadUpsert) SetDeletedAt(v time.Time) *ThreadUpsert {
 	u.Set(thread.FieldDeletedAt, v)
@@ -1020,6 +1194,69 @@ func (u *ThreadUpsertOne) SetVideoURL(v string) *ThreadUpsertOne {
 func (u *ThreadUpsertOne) UpdateVideoURL() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateVideoURL()
+	})
+}
+
+// SetVideoCover sets the "video_cover" field.
+func (u *ThreadUpsertOne) SetVideoCover(v string) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoCover(v)
+	})
+}
+
+// UpdateVideoCover sets the "video_cover" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateVideoCover() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoCover()
+	})
+}
+
+// SetVideoThumb sets the "video_thumb" field.
+func (u *ThreadUpsertOne) SetVideoThumb(v string) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoThumb(v)
+	})
+}
+
+// UpdateVideoThumb sets the "video_thumb" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateVideoThumb() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoThumb()
+	})
+}
+
+// SetVideoDuration sets the "video_duration" field.
+func (u *ThreadUpsertOne) SetVideoDuration(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoDuration(v)
+	})
+}
+
+// AddVideoDuration adds v to the "video_duration" field.
+func (u *ThreadUpsertOne) AddVideoDuration(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddVideoDuration(v)
+	})
+}
+
+// UpdateVideoDuration sets the "video_duration" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateVideoDuration() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoDuration()
+	})
+}
+
+// SetVideoCoverFor sets the "video_cover_for" field.
+func (u *ThreadUpsertOne) SetVideoCoverFor(v string) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoCoverFor(v)
+	})
+}
+
+// UpdateVideoCoverFor sets the "video_cover_for" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateVideoCoverFor() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoCoverFor()
 	})
 }
 
@@ -1476,6 +1713,69 @@ func (u *ThreadUpsertBulk) SetVideoURL(v string) *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) UpdateVideoURL() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateVideoURL()
+	})
+}
+
+// SetVideoCover sets the "video_cover" field.
+func (u *ThreadUpsertBulk) SetVideoCover(v string) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoCover(v)
+	})
+}
+
+// UpdateVideoCover sets the "video_cover" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateVideoCover() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoCover()
+	})
+}
+
+// SetVideoThumb sets the "video_thumb" field.
+func (u *ThreadUpsertBulk) SetVideoThumb(v string) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoThumb(v)
+	})
+}
+
+// UpdateVideoThumb sets the "video_thumb" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateVideoThumb() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoThumb()
+	})
+}
+
+// SetVideoDuration sets the "video_duration" field.
+func (u *ThreadUpsertBulk) SetVideoDuration(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoDuration(v)
+	})
+}
+
+// AddVideoDuration adds v to the "video_duration" field.
+func (u *ThreadUpsertBulk) AddVideoDuration(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddVideoDuration(v)
+	})
+}
+
+// UpdateVideoDuration sets the "video_duration" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateVideoDuration() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoDuration()
+	})
+}
+
+// SetVideoCoverFor sets the "video_cover_for" field.
+func (u *ThreadUpsertBulk) SetVideoCoverFor(v string) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoCoverFor(v)
+	})
+}
+
+// UpdateVideoCoverFor sets the "video_cover_for" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateVideoCoverFor() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoCoverFor()
 	})
 }
 

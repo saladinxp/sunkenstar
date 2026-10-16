@@ -490,3 +490,58 @@ func TestHost(t *testing.T) {
 		}
 	}
 }
+
+func TestThumb(t *testing.T) {
+	// 大 JPEG 缩到框里，比例不变；带的 EXIF 也没了。
+	big := insertAfterSOI(encJPEG(t, halves(1920, 1080)), exifSegment(1))
+	im, err := Thumb(big, 480, 270)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if im.Format != "jpeg" || im.Width != 480 || im.Height != 270 {
+		t.Fatalf("得到 %s %d×%d", im.Format, im.Width, im.Height)
+	}
+	if bytes.Contains(im.Data, []byte("Exif")) {
+		t.Fatal("缩略图里还有 EXIF")
+	}
+	m, err := jpeg.Decode(bytes.NewReader(im.Data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !near(m.At(10, 100), 220, 20) || !near(m.At(470, 100), 20, 220) {
+		t.Fatal("缩小以后左红右蓝没了")
+	}
+
+	// 竖的图按高度缩；小图不放大。
+	if im, err := Thumb(encJPEG(t, halves(720, 1280)), 480, 270); err != nil || im.Width != 152 || im.Height != 270 {
+		t.Fatalf("竖图：%v %+v", err, im)
+	}
+	if im, err := Thumb(encJPEG(t, halves(320, 180)), 1280, 720); err != nil || im.Width != 320 || im.Height != 180 {
+		t.Fatalf("小图：%v %+v", err, im)
+	}
+
+	// 透明 PNG 铺上深色底，存成 JPEG。
+	clear := image.NewNRGBA(image.Rect(0, 0, 64, 36))
+	var pb bytes.Buffer
+	if err := png.Encode(&pb, clear); err != nil {
+		t.Fatal(err)
+	}
+	im, err = Thumb(pb.Bytes(), 480, 270)
+	if err != nil || im.Format != "jpeg" {
+		t.Fatalf("透明 PNG：%v %+v", err, im)
+	}
+	m, _ = jpeg.Decode(bytes.NewReader(im.Data))
+	if r, g, b, _ := m.At(5, 5).RGBA(); r>>8 > 30 || g>>8 > 30 || b>>8 > 40 {
+		t.Fatalf("透明的地方是 %d,%d,%d，要深色", r>>8, g>>8, b>>8)
+	}
+
+	for name, data := range map[string][]byte{
+		"html": []byte("<html>"),
+		"svg":  []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`),
+		"坏的":   []byte("\xff\xd8\xff\xe0broken"),
+	} {
+		if _, err := Thumb(data, 480, 270); err == nil {
+			t.Errorf("%s：应该报错", name)
+		}
+	}
+}

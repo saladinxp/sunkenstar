@@ -11218,6 +11218,11 @@ type ThreadMutation struct {
 	locked             *bool
 	last_post_at       *time.Time
 	video_url          *string
+	video_cover        *string
+	video_thumb        *string
+	video_duration     *int
+	addvideo_duration  *int
+	video_cover_for    *string
 	deleted_at         *time.Time
 	deleted_by         *int
 	adddeleted_by      *int
@@ -11875,6 +11880,170 @@ func (m *ThreadMutation) ResetVideoURL() {
 	m.video_url = nil
 }
 
+// SetVideoCover sets the "video_cover" field.
+func (m *ThreadMutation) SetVideoCover(s string) {
+	m.video_cover = &s
+}
+
+// VideoCover returns the value of the "video_cover" field in the mutation.
+func (m *ThreadMutation) VideoCover() (r string, exists bool) {
+	v := m.video_cover
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVideoCover returns the old "video_cover" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldVideoCover(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVideoCover is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVideoCover requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVideoCover: %w", err)
+	}
+	return oldValue.VideoCover, nil
+}
+
+// ResetVideoCover resets all changes to the "video_cover" field.
+func (m *ThreadMutation) ResetVideoCover() {
+	m.video_cover = nil
+}
+
+// SetVideoThumb sets the "video_thumb" field.
+func (m *ThreadMutation) SetVideoThumb(s string) {
+	m.video_thumb = &s
+}
+
+// VideoThumb returns the value of the "video_thumb" field in the mutation.
+func (m *ThreadMutation) VideoThumb() (r string, exists bool) {
+	v := m.video_thumb
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVideoThumb returns the old "video_thumb" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldVideoThumb(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVideoThumb is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVideoThumb requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVideoThumb: %w", err)
+	}
+	return oldValue.VideoThumb, nil
+}
+
+// ResetVideoThumb resets all changes to the "video_thumb" field.
+func (m *ThreadMutation) ResetVideoThumb() {
+	m.video_thumb = nil
+}
+
+// SetVideoDuration sets the "video_duration" field.
+func (m *ThreadMutation) SetVideoDuration(i int) {
+	m.video_duration = &i
+	m.addvideo_duration = nil
+}
+
+// VideoDuration returns the value of the "video_duration" field in the mutation.
+func (m *ThreadMutation) VideoDuration() (r int, exists bool) {
+	v := m.video_duration
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVideoDuration returns the old "video_duration" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldVideoDuration(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVideoDuration is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVideoDuration requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVideoDuration: %w", err)
+	}
+	return oldValue.VideoDuration, nil
+}
+
+// AddVideoDuration adds i to the "video_duration" field.
+func (m *ThreadMutation) AddVideoDuration(i int) {
+	if m.addvideo_duration != nil {
+		*m.addvideo_duration += i
+	} else {
+		m.addvideo_duration = &i
+	}
+}
+
+// AddedVideoDuration returns the value that was added to the "video_duration" field in this mutation.
+func (m *ThreadMutation) AddedVideoDuration() (r int, exists bool) {
+	v := m.addvideo_duration
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVideoDuration resets all changes to the "video_duration" field.
+func (m *ThreadMutation) ResetVideoDuration() {
+	m.video_duration = nil
+	m.addvideo_duration = nil
+}
+
+// SetVideoCoverFor sets the "video_cover_for" field.
+func (m *ThreadMutation) SetVideoCoverFor(s string) {
+	m.video_cover_for = &s
+}
+
+// VideoCoverFor returns the value of the "video_cover_for" field in the mutation.
+func (m *ThreadMutation) VideoCoverFor() (r string, exists bool) {
+	v := m.video_cover_for
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVideoCoverFor returns the old "video_cover_for" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldVideoCoverFor(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVideoCoverFor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVideoCoverFor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVideoCoverFor: %w", err)
+	}
+	return oldValue.VideoCoverFor, nil
+}
+
+// ResetVideoCoverFor resets all changes to the "video_cover_for" field.
+func (m *ThreadMutation) ResetVideoCoverFor() {
+	m.video_cover_for = nil
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (m *ThreadMutation) SetDeletedAt(t time.Time) {
 	m.deleted_at = &t
@@ -12163,7 +12332,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 19)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -12202,6 +12371,18 @@ func (m *ThreadMutation) Fields() []string {
 	}
 	if m.video_url != nil {
 		fields = append(fields, thread.FieldVideoURL)
+	}
+	if m.video_cover != nil {
+		fields = append(fields, thread.FieldVideoCover)
+	}
+	if m.video_thumb != nil {
+		fields = append(fields, thread.FieldVideoThumb)
+	}
+	if m.video_duration != nil {
+		fields = append(fields, thread.FieldVideoDuration)
+	}
+	if m.video_cover_for != nil {
+		fields = append(fields, thread.FieldVideoCoverFor)
 	}
 	if m.deleted_at != nil {
 		fields = append(fields, thread.FieldDeletedAt)
@@ -12243,6 +12424,14 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.LastPosterID()
 	case thread.FieldVideoURL:
 		return m.VideoURL()
+	case thread.FieldVideoCover:
+		return m.VideoCover()
+	case thread.FieldVideoThumb:
+		return m.VideoThumb()
+	case thread.FieldVideoDuration:
+		return m.VideoDuration()
+	case thread.FieldVideoCoverFor:
+		return m.VideoCoverFor()
 	case thread.FieldDeletedAt:
 		return m.DeletedAt()
 	case thread.FieldDeletedBy:
@@ -12282,6 +12471,14 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldLastPosterID(ctx)
 	case thread.FieldVideoURL:
 		return m.OldVideoURL(ctx)
+	case thread.FieldVideoCover:
+		return m.OldVideoCover(ctx)
+	case thread.FieldVideoThumb:
+		return m.OldVideoThumb(ctx)
+	case thread.FieldVideoDuration:
+		return m.OldVideoDuration(ctx)
+	case thread.FieldVideoCoverFor:
+		return m.OldVideoCoverFor(ctx)
 	case thread.FieldDeletedAt:
 		return m.OldDeletedAt(ctx)
 	case thread.FieldDeletedBy:
@@ -12386,6 +12583,34 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetVideoURL(v)
 		return nil
+	case thread.FieldVideoCover:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVideoCover(v)
+		return nil
+	case thread.FieldVideoThumb:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVideoThumb(v)
+		return nil
+	case thread.FieldVideoDuration:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVideoDuration(v)
+		return nil
+	case thread.FieldVideoCoverFor:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVideoCoverFor(v)
+		return nil
 	case thread.FieldDeletedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -12417,6 +12642,9 @@ func (m *ThreadMutation) AddedFields() []string {
 	if m.addhot_score != nil {
 		fields = append(fields, thread.FieldHotScore)
 	}
+	if m.addvideo_duration != nil {
+		fields = append(fields, thread.FieldVideoDuration)
+	}
 	if m.adddeleted_by != nil {
 		fields = append(fields, thread.FieldDeletedBy)
 	}
@@ -12434,6 +12662,8 @@ func (m *ThreadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedReactionCount()
 	case thread.FieldHotScore:
 		return m.AddedHotScore()
+	case thread.FieldVideoDuration:
+		return m.AddedVideoDuration()
 	case thread.FieldDeletedBy:
 		return m.AddedDeletedBy()
 	}
@@ -12465,6 +12695,13 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddHotScore(v)
+		return nil
+	case thread.FieldVideoDuration:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVideoDuration(v)
 		return nil
 	case thread.FieldDeletedBy:
 		v, ok := value.(int)
@@ -12559,6 +12796,18 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldVideoURL:
 		m.ResetVideoURL()
+		return nil
+	case thread.FieldVideoCover:
+		m.ResetVideoCover()
+		return nil
+	case thread.FieldVideoThumb:
+		m.ResetVideoThumb()
+		return nil
+	case thread.FieldVideoDuration:
+		m.ResetVideoDuration()
+		return nil
+	case thread.FieldVideoCoverFor:
+		m.ResetVideoCoverFor()
 		return nil
 	case thread.FieldDeletedAt:
 		m.ResetDeletedAt()

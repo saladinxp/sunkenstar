@@ -120,6 +120,26 @@ func VideoURL(v string) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldVideoURL, v))
 }
 
+// VideoCover applies equality check predicate on the "video_cover" field. It's identical to VideoCoverEQ.
+func VideoCover(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldVideoCover, v))
+}
+
+// VideoThumb applies equality check predicate on the "video_thumb" field. It's identical to VideoThumbEQ.
+func VideoThumb(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldVideoThumb, v))
+}
+
+// VideoDuration applies equality check predicate on the "video_duration" field. It's identical to VideoDurationEQ.
+func VideoDuration(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldVideoDuration, v))
+}
+
+// VideoCoverFor applies equality check predicate on the "video_cover_for" field. It's identical to VideoCoverForEQ.
+func VideoCoverFor(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldVideoCoverFor, v))
+}
+
 // DeletedAt applies equality check predicate on the "deleted_at" field. It's identical to DeletedAtEQ.
 func DeletedAt(v time.Time) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldDeletedAt, v))
@@ -588,6 +608,241 @@ func VideoURLEqualFold(v string) predicate.Thread {
 // VideoURLContainsFold applies the ContainsFold predicate on the "video_url" field.
 func VideoURLContainsFold(v string) predicate.Thread {
 	return predicate.Thread(sql.FieldContainsFold(FieldVideoURL, v))
+}
+
+// VideoCoverEQ applies the EQ predicate on the "video_cover" field.
+func VideoCoverEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldVideoCover, v))
+}
+
+// VideoCoverNEQ applies the NEQ predicate on the "video_cover" field.
+func VideoCoverNEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldVideoCover, v))
+}
+
+// VideoCoverIn applies the In predicate on the "video_cover" field.
+func VideoCoverIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldVideoCover, vs...))
+}
+
+// VideoCoverNotIn applies the NotIn predicate on the "video_cover" field.
+func VideoCoverNotIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldVideoCover, vs...))
+}
+
+// VideoCoverGT applies the GT predicate on the "video_cover" field.
+func VideoCoverGT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldVideoCover, v))
+}
+
+// VideoCoverGTE applies the GTE predicate on the "video_cover" field.
+func VideoCoverGTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldVideoCover, v))
+}
+
+// VideoCoverLT applies the LT predicate on the "video_cover" field.
+func VideoCoverLT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldVideoCover, v))
+}
+
+// VideoCoverLTE applies the LTE predicate on the "video_cover" field.
+func VideoCoverLTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldVideoCover, v))
+}
+
+// VideoCoverContains applies the Contains predicate on the "video_cover" field.
+func VideoCoverContains(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContains(FieldVideoCover, v))
+}
+
+// VideoCoverHasPrefix applies the HasPrefix predicate on the "video_cover" field.
+func VideoCoverHasPrefix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasPrefix(FieldVideoCover, v))
+}
+
+// VideoCoverHasSuffix applies the HasSuffix predicate on the "video_cover" field.
+func VideoCoverHasSuffix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasSuffix(FieldVideoCover, v))
+}
+
+// VideoCoverEqualFold applies the EqualFold predicate on the "video_cover" field.
+func VideoCoverEqualFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEqualFold(FieldVideoCover, v))
+}
+
+// VideoCoverContainsFold applies the ContainsFold predicate on the "video_cover" field.
+func VideoCoverContainsFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContainsFold(FieldVideoCover, v))
+}
+
+// VideoThumbEQ applies the EQ predicate on the "video_thumb" field.
+func VideoThumbEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldVideoThumb, v))
+}
+
+// VideoThumbNEQ applies the NEQ predicate on the "video_thumb" field.
+func VideoThumbNEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldVideoThumb, v))
+}
+
+// VideoThumbIn applies the In predicate on the "video_thumb" field.
+func VideoThumbIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldVideoThumb, vs...))
+}
+
+// VideoThumbNotIn applies the NotIn predicate on the "video_thumb" field.
+func VideoThumbNotIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldVideoThumb, vs...))
+}
+
+// VideoThumbGT applies the GT predicate on the "video_thumb" field.
+func VideoThumbGT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldVideoThumb, v))
+}
+
+// VideoThumbGTE applies the GTE predicate on the "video_thumb" field.
+func VideoThumbGTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldVideoThumb, v))
+}
+
+// VideoThumbLT applies the LT predicate on the "video_thumb" field.
+func VideoThumbLT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldVideoThumb, v))
+}
+
+// VideoThumbLTE applies the LTE predicate on the "video_thumb" field.
+func VideoThumbLTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldVideoThumb, v))
+}
+
+// VideoThumbContains applies the Contains predicate on the "video_thumb" field.
+func VideoThumbContains(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContains(FieldVideoThumb, v))
+}
+
+// VideoThumbHasPrefix applies the HasPrefix predicate on the "video_thumb" field.
+func VideoThumbHasPrefix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasPrefix(FieldVideoThumb, v))
+}
+
+// VideoThumbHasSuffix applies the HasSuffix predicate on the "video_thumb" field.
+func VideoThumbHasSuffix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasSuffix(FieldVideoThumb, v))
+}
+
+// VideoThumbEqualFold applies the EqualFold predicate on the "video_thumb" field.
+func VideoThumbEqualFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEqualFold(FieldVideoThumb, v))
+}
+
+// VideoThumbContainsFold applies the ContainsFold predicate on the "video_thumb" field.
+func VideoThumbContainsFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContainsFold(FieldVideoThumb, v))
+}
+
+// VideoDurationEQ applies the EQ predicate on the "video_duration" field.
+func VideoDurationEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldVideoDuration, v))
+}
+
+// VideoDurationNEQ applies the NEQ predicate on the "video_duration" field.
+func VideoDurationNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldVideoDuration, v))
+}
+
+// VideoDurationIn applies the In predicate on the "video_duration" field.
+func VideoDurationIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldVideoDuration, vs...))
+}
+
+// VideoDurationNotIn applies the NotIn predicate on the "video_duration" field.
+func VideoDurationNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldVideoDuration, vs...))
+}
+
+// VideoDurationGT applies the GT predicate on the "video_duration" field.
+func VideoDurationGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldVideoDuration, v))
+}
+
+// VideoDurationGTE applies the GTE predicate on the "video_duration" field.
+func VideoDurationGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldVideoDuration, v))
+}
+
+// VideoDurationLT applies the LT predicate on the "video_duration" field.
+func VideoDurationLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldVideoDuration, v))
+}
+
+// VideoDurationLTE applies the LTE predicate on the "video_duration" field.
+func VideoDurationLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldVideoDuration, v))
+}
+
+// VideoCoverForEQ applies the EQ predicate on the "video_cover_for" field.
+func VideoCoverForEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldVideoCoverFor, v))
+}
+
+// VideoCoverForNEQ applies the NEQ predicate on the "video_cover_for" field.
+func VideoCoverForNEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldVideoCoverFor, v))
+}
+
+// VideoCoverForIn applies the In predicate on the "video_cover_for" field.
+func VideoCoverForIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldVideoCoverFor, vs...))
+}
+
+// VideoCoverForNotIn applies the NotIn predicate on the "video_cover_for" field.
+func VideoCoverForNotIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldVideoCoverFor, vs...))
+}
+
+// VideoCoverForGT applies the GT predicate on the "video_cover_for" field.
+func VideoCoverForGT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldVideoCoverFor, v))
+}
+
+// VideoCoverForGTE applies the GTE predicate on the "video_cover_for" field.
+func VideoCoverForGTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldVideoCoverFor, v))
+}
+
+// VideoCoverForLT applies the LT predicate on the "video_cover_for" field.
+func VideoCoverForLT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldVideoCoverFor, v))
+}
+
+// VideoCoverForLTE applies the LTE predicate on the "video_cover_for" field.
+func VideoCoverForLTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldVideoCoverFor, v))
+}
+
+// VideoCoverForContains applies the Contains predicate on the "video_cover_for" field.
+func VideoCoverForContains(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContains(FieldVideoCoverFor, v))
+}
+
+// VideoCoverForHasPrefix applies the HasPrefix predicate on the "video_cover_for" field.
+func VideoCoverForHasPrefix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasPrefix(FieldVideoCoverFor, v))
+}
+
+// VideoCoverForHasSuffix applies the HasSuffix predicate on the "video_cover_for" field.
+func VideoCoverForHasSuffix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasSuffix(FieldVideoCoverFor, v))
+}
+
+// VideoCoverForEqualFold applies the EqualFold predicate on the "video_cover_for" field.
+func VideoCoverForEqualFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEqualFold(FieldVideoCoverFor, v))
+}
+
+// VideoCoverForContainsFold applies the ContainsFold predicate on the "video_cover_for" field.
+func VideoCoverForContainsFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContainsFold(FieldVideoCoverFor, v))
 }
 
 // DeletedAtEQ applies the EQ predicate on the "deleted_at" field.

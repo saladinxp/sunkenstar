@@ -61,6 +61,7 @@ type Config struct {
 
 	UploadMaxMB   int    // 单张图片最大几 MB；0 表示不能上传图片（帖子里照样能贴外链图片）
 	UploadStorage string // 上传的图片存在哪：local（数据目录，默认）、s3（S3 兼容的对象存储）、imghost（外部图床）
+	VideoCovers   bool   // 去视频网站抓视频帖的封面，和上传的图片存在一起（默认 true）
 
 	// S3 兼容的对象存储：AWS S3、Cloudflare R2、Backblaze B2、MinIO、阿里云 OSS、腾讯云 COS……
 	S3Endpoint    string // 接口地址，比如 https://<账号>.r2.cloudflarestorage.com；留空表示 AWS S3
@@ -297,6 +298,7 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	c.BackupS3AccessKey = os.Getenv("SUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID")
 	c.BackupS3SecretKey = os.Getenv("SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY")
 	maxMB := fs.String("upload-max-mb", env("SUNKENSTAR_UPLOAD_MAX_MB", "10"), "单张图片最大几 MB；0 表示不能上传图片 (SUNKENSTAR_UPLOAD_MAX_MB)")
+	covers := fs.String("video-covers", env("SUNKENSTAR_VIDEO_COVERS", "true"), "去视频网站抓视频帖的封面，存到本站；false 表示不抓，列表里不显示封面 (SUNKENSTAR_VIDEO_COVERS)")
 	fs.StringVar(&c.UploadStorage, "upload-storage", env("SUNKENSTAR_UPLOAD_STORAGE", StorageLocal), "图片存在哪：local、s3、imghost (SUNKENSTAR_UPLOAD_STORAGE)")
 	fs.StringVar(&c.S3Endpoint, "s3-endpoint", env("SUNKENSTAR_S3_ENDPOINT", ""), "对象存储的接口地址，留空表示 AWS S3 (SUNKENSTAR_S3_ENDPOINT)")
 	fs.StringVar(&c.S3Region, "s3-region", env("SUNKENSTAR_S3_REGION", "auto"), "对象存储的区域 (SUNKENSTAR_S3_REGION)")
@@ -403,6 +405,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	c.SMTPHost = strings.TrimSpace(c.SMTPHost)
 	if c.SMTPPort, err = strconv.Atoi(strings.TrimSpace(*smtpPort)); err != nil {
 		return nil, fmt.Errorf("SUNKENSTAR_SMTP_PORT 要填端口号：%q", *smtpPort)
+	}
+	if c.VideoCovers, err = strconv.ParseBool(strings.TrimSpace(*covers)); err != nil {
+		return nil, fmt.Errorf("SUNKENSTAR_VIDEO_COVERS 要填 true 或 false：%q", *covers)
 	}
 	if c.VerifyEmail, err = strconv.ParseBool(strings.TrimSpace(*verify)); err != nil {
 		return nil, fmt.Errorf("SUNKENSTAR_VERIFY_EMAIL 要填 true 或 false：%q", *verify)

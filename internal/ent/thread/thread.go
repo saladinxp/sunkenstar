@@ -40,6 +40,14 @@ const (
 	FieldLastPosterID = "last_poster_id"
 	// FieldVideoURL holds the string denoting the video_url field in the database.
 	FieldVideoURL = "video_url"
+	// FieldVideoCover holds the string denoting the video_cover field in the database.
+	FieldVideoCover = "video_cover"
+	// FieldVideoThumb holds the string denoting the video_thumb field in the database.
+	FieldVideoThumb = "video_thumb"
+	// FieldVideoDuration holds the string denoting the video_duration field in the database.
+	FieldVideoDuration = "video_duration"
+	// FieldVideoCoverFor holds the string denoting the video_cover_for field in the database.
+	FieldVideoCoverFor = "video_cover_for"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
 	FieldDeletedAt = "deleted_at"
 	// FieldDeletedBy holds the string denoting the deleted_by field in the database.
@@ -100,6 +108,10 @@ var Columns = []string{
 	FieldLastPostAt,
 	FieldLastPosterID,
 	FieldVideoURL,
+	FieldVideoCover,
+	FieldVideoThumb,
+	FieldVideoDuration,
+	FieldVideoCoverFor,
 	FieldDeletedAt,
 	FieldDeletedBy,
 }
@@ -143,6 +155,22 @@ var (
 	DefaultVideoURL string
 	// VideoURLValidator is a validator for the "video_url" field. It is called by the builders before save.
 	VideoURLValidator func(string) error
+	// DefaultVideoCover holds the default value on creation for the "video_cover" field.
+	DefaultVideoCover string
+	// VideoCoverValidator is a validator for the "video_cover" field. It is called by the builders before save.
+	VideoCoverValidator func(string) error
+	// DefaultVideoThumb holds the default value on creation for the "video_thumb" field.
+	DefaultVideoThumb string
+	// VideoThumbValidator is a validator for the "video_thumb" field. It is called by the builders before save.
+	VideoThumbValidator func(string) error
+	// DefaultVideoDuration holds the default value on creation for the "video_duration" field.
+	DefaultVideoDuration int
+	// VideoDurationValidator is a validator for the "video_duration" field. It is called by the builders before save.
+	VideoDurationValidator func(int) error
+	// DefaultVideoCoverFor holds the default value on creation for the "video_cover_for" field.
+	DefaultVideoCoverFor string
+	// VideoCoverForValidator is a validator for the "video_cover_for" field. It is called by the builders before save.
+	VideoCoverForValidator func(string) error
 )
 
 // OrderOption defines the ordering options for the Thread queries.
@@ -216,6 +244,26 @@ func ByLastPosterID(opts ...sql.OrderTermOption) OrderOption {
 // ByVideoURL orders the results by the video_url field.
 func ByVideoURL(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVideoURL, opts...).ToFunc()
+}
+
+// ByVideoCover orders the results by the video_cover field.
+func ByVideoCover(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVideoCover, opts...).ToFunc()
+}
+
+// ByVideoThumb orders the results by the video_thumb field.
+func ByVideoThumb(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVideoThumb, opts...).ToFunc()
+}
+
+// ByVideoDuration orders the results by the video_duration field.
+func ByVideoDuration(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVideoDuration, opts...).ToFunc()
+}
+
+// ByVideoCoverFor orders the results by the video_cover_for field.
+func ByVideoCoverFor(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVideoCoverFor, opts...).ToFunc()
 }
 
 // ByDeletedAt orders the results by the deleted_at field.

@@ -123,11 +123,15 @@ templ topicHero(d ThreadData) {
 	</header>
 }
 
-// videoHero 是视频帖标题下面的大播放器，和正文里的视频一样点了才加载。竖屏视频放在一条深色底上，居中。
+// videoHero 是视频帖标题下面的大播放器，和正文里的视频一样点了才加载；抓到了封面就铺上封面、写上时长。
+// 竖屏视频放在一条深色底上，居中；有封面时深色底是封面放大、模糊以后的样子。
 templ videoHero(d ThreadData) {
 	if v, ok := d.heroVideo(); ok {
 		<div class={ "video-hero", templ.KV("video-hero-tall", v.Tall) }>
-			@templ.Raw(markdown.VideoHTML(v))
+			if v.Tall && d.Thread.VideoCover != "" {
+				<img class="video-hero-bg" src={ d.Thread.VideoCover } alt="" aria-hidden="true" decoding="async"/>
+			}
+			@templ.Raw(markdown.VideoPosterHTML(v, d.Thread.VideoCover, d.Thread.VideoDuration))
 		</div>
 	}
 }

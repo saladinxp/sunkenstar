@@ -349,11 +349,12 @@ func printSetup(cfg *config.Config, s *web.Setup) {
 	fmt.Printf("  安装码：%s（也写在 %s 里）\n%s\n\n", s.Code(), s.CodeFile(), line)
 }
 
-// flushMail 等后台还没发完的信（找回密码的邮件），最多 15 秒。
+// flushMail 等后台还没发完的信（找回密码的邮件）和正在存的视频封面，最多 15 秒。
 func flushMail(srv *web.Server) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	srv.WaitMail(ctx)
+	srv.WaitCovers(ctx)
 }
 
 func shutdown(s *http.Server, log *slog.Logger) error {

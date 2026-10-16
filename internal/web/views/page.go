@@ -403,6 +403,9 @@ func threadVideo(t *ent.Thread) (video.Video, bool) {
 	return video.Parse(t.VideoURL)
 }
 
+// hasCover 表示列表里要不要给这个主题显示视频封面：是视频帖，也抓到了封面。
+func hasCover(t *ent.Thread) bool { return t != nil && t.VideoURL != "" && t.VideoThumb != "" }
+
 // heroVideo 是帖子页标题下面的大播放器：视频帖的第一页，1 楼没被删的时候才有。
 func (d ThreadData) heroVideo() (video.Video, bool) {
 	if op := d.op(); op == nil || op.DeletedAt != nil {

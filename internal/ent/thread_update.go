@@ -219,6 +219,69 @@ func (_u *ThreadUpdate) SetNillableVideoURL(v *string) *ThreadUpdate {
 	return _u
 }
 
+// SetVideoCover sets the "video_cover" field.
+func (_u *ThreadUpdate) SetVideoCover(v string) *ThreadUpdate {
+	_u.mutation.SetVideoCover(v)
+	return _u
+}
+
+// SetNillableVideoCover sets the "video_cover" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableVideoCover(v *string) *ThreadUpdate {
+	if v != nil {
+		_u.SetVideoCover(*v)
+	}
+	return _u
+}
+
+// SetVideoThumb sets the "video_thumb" field.
+func (_u *ThreadUpdate) SetVideoThumb(v string) *ThreadUpdate {
+	_u.mutation.SetVideoThumb(v)
+	return _u
+}
+
+// SetNillableVideoThumb sets the "video_thumb" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableVideoThumb(v *string) *ThreadUpdate {
+	if v != nil {
+		_u.SetVideoThumb(*v)
+	}
+	return _u
+}
+
+// SetVideoDuration sets the "video_duration" field.
+func (_u *ThreadUpdate) SetVideoDuration(v int) *ThreadUpdate {
+	_u.mutation.ResetVideoDuration()
+	_u.mutation.SetVideoDuration(v)
+	return _u
+}
+
+// SetNillableVideoDuration sets the "video_duration" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableVideoDuration(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetVideoDuration(*v)
+	}
+	return _u
+}
+
+// AddVideoDuration adds value to the "video_duration" field.
+func (_u *ThreadUpdate) AddVideoDuration(v int) *ThreadUpdate {
+	_u.mutation.AddVideoDuration(v)
+	return _u
+}
+
+// SetVideoCoverFor sets the "video_cover_for" field.
+func (_u *ThreadUpdate) SetVideoCoverFor(v string) *ThreadUpdate {
+	_u.mutation.SetVideoCoverFor(v)
+	return _u
+}
+
+// SetNillableVideoCoverFor sets the "video_cover_for" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableVideoCoverFor(v *string) *ThreadUpdate {
+	if v != nil {
+		_u.SetVideoCoverFor(*v)
+	}
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *ThreadUpdate) SetDeletedAt(v time.Time) *ThreadUpdate {
 	_u.mutation.SetDeletedAt(v)
@@ -398,6 +461,26 @@ func (_u *ThreadUpdate) check() error {
 			return &ValidationError{Name: "video_url", err: fmt.Errorf(`ent: validator failed for field "Thread.video_url": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.VideoCover(); ok {
+		if err := thread.VideoCoverValidator(v); err != nil {
+			return &ValidationError{Name: "video_cover", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.VideoThumb(); ok {
+		if err := thread.VideoThumbValidator(v); err != nil {
+			return &ValidationError{Name: "video_thumb", err: fmt.Errorf(`ent: validator failed for field "Thread.video_thumb": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.VideoDuration(); ok {
+		if err := thread.VideoDurationValidator(v); err != nil {
+			return &ValidationError{Name: "video_duration", err: fmt.Errorf(`ent: validator failed for field "Thread.video_duration": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.VideoCoverFor(); ok {
+		if err := thread.VideoCoverForValidator(v); err != nil {
+			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
+		}
+	}
 	if _u.mutation.BoardCleared() && len(_u.mutation.BoardIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Thread.board"`)
 	}
@@ -460,6 +543,21 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.VideoURL(); ok {
 		_spec.SetField(thread.FieldVideoURL, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.VideoCover(); ok {
+		_spec.SetField(thread.FieldVideoCover, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.VideoThumb(); ok {
+		_spec.SetField(thread.FieldVideoThumb, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.VideoDuration(); ok {
+		_spec.SetField(thread.FieldVideoDuration, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedVideoDuration(); ok {
+		_spec.AddField(thread.FieldVideoDuration, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.VideoCoverFor(); ok {
+		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
@@ -817,6 +915,69 @@ func (_u *ThreadUpdateOne) SetNillableVideoURL(v *string) *ThreadUpdateOne {
 	return _u
 }
 
+// SetVideoCover sets the "video_cover" field.
+func (_u *ThreadUpdateOne) SetVideoCover(v string) *ThreadUpdateOne {
+	_u.mutation.SetVideoCover(v)
+	return _u
+}
+
+// SetNillableVideoCover sets the "video_cover" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableVideoCover(v *string) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetVideoCover(*v)
+	}
+	return _u
+}
+
+// SetVideoThumb sets the "video_thumb" field.
+func (_u *ThreadUpdateOne) SetVideoThumb(v string) *ThreadUpdateOne {
+	_u.mutation.SetVideoThumb(v)
+	return _u
+}
+
+// SetNillableVideoThumb sets the "video_thumb" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableVideoThumb(v *string) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetVideoThumb(*v)
+	}
+	return _u
+}
+
+// SetVideoDuration sets the "video_duration" field.
+func (_u *ThreadUpdateOne) SetVideoDuration(v int) *ThreadUpdateOne {
+	_u.mutation.ResetVideoDuration()
+	_u.mutation.SetVideoDuration(v)
+	return _u
+}
+
+// SetNillableVideoDuration sets the "video_duration" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableVideoDuration(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetVideoDuration(*v)
+	}
+	return _u
+}
+
+// AddVideoDuration adds value to the "video_duration" field.
+func (_u *ThreadUpdateOne) AddVideoDuration(v int) *ThreadUpdateOne {
+	_u.mutation.AddVideoDuration(v)
+	return _u
+}
+
+// SetVideoCoverFor sets the "video_cover_for" field.
+func (_u *ThreadUpdateOne) SetVideoCoverFor(v string) *ThreadUpdateOne {
+	_u.mutation.SetVideoCoverFor(v)
+	return _u
+}
+
+// SetNillableVideoCoverFor sets the "video_cover_for" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableVideoCoverFor(v *string) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetVideoCoverFor(*v)
+	}
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *ThreadUpdateOne) SetDeletedAt(v time.Time) *ThreadUpdateOne {
 	_u.mutation.SetDeletedAt(v)
@@ -1009,6 +1170,26 @@ func (_u *ThreadUpdateOne) check() error {
 			return &ValidationError{Name: "video_url", err: fmt.Errorf(`ent: validator failed for field "Thread.video_url": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.VideoCover(); ok {
+		if err := thread.VideoCoverValidator(v); err != nil {
+			return &ValidationError{Name: "video_cover", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.VideoThumb(); ok {
+		if err := thread.VideoThumbValidator(v); err != nil {
+			return &ValidationError{Name: "video_thumb", err: fmt.Errorf(`ent: validator failed for field "Thread.video_thumb": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.VideoDuration(); ok {
+		if err := thread.VideoDurationValidator(v); err != nil {
+			return &ValidationError{Name: "video_duration", err: fmt.Errorf(`ent: validator failed for field "Thread.video_duration": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.VideoCoverFor(); ok {
+		if err := thread.VideoCoverForValidator(v); err != nil {
+			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
+		}
+	}
 	if _u.mutation.BoardCleared() && len(_u.mutation.BoardIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Thread.board"`)
 	}
@@ -1088,6 +1269,21 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.VideoURL(); ok {
 		_spec.SetField(thread.FieldVideoURL, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.VideoCover(); ok {
+		_spec.SetField(thread.FieldVideoCover, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.VideoThumb(); ok {
+		_spec.SetField(thread.FieldVideoThumb, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.VideoDuration(); ok {
+		_spec.SetField(thread.FieldVideoDuration, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedVideoDuration(); ok {
+		_spec.AddField(thread.FieldVideoDuration, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.VideoCoverFor(); ok {
+		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)

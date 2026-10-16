@@ -45,6 +45,14 @@ type Thread struct {
 	LastPosterID *int `json:"last_poster_id,omitempty"`
 	// VideoURL holds the value of the "video_url" field.
 	VideoURL string `json:"video_url,omitempty"`
+	// VideoCover holds the value of the "video_cover" field.
+	VideoCover string `json:"video_cover,omitempty"`
+	// VideoThumb holds the value of the "video_thumb" field.
+	VideoThumb string `json:"video_thumb,omitempty"`
+	// VideoDuration holds the value of the "video_duration" field.
+	VideoDuration int `json:"video_duration,omitempty"`
+	// VideoCoverFor holds the value of the "video_cover_for" field.
+	VideoCoverFor string `json:"video_cover_for,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// DeletedBy holds the value of the "deleted_by" field.
@@ -121,9 +129,9 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case thread.FieldHotScore:
 			values[i] = new(sql.NullFloat64)
-		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldLastPosterID, thread.FieldDeletedBy:
+		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldDeletedBy:
 			values[i] = new(sql.NullInt64)
-		case thread.FieldTitle, thread.FieldVideoURL:
+		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoCoverFor:
 			values[i] = new(sql.NullString)
 		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldLastPostAt, thread.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -226,6 +234,30 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field video_url", values[i])
 			} else if value.Valid {
 				_m.VideoURL = value.String
+			}
+		case thread.FieldVideoCover:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field video_cover", values[i])
+			} else if value.Valid {
+				_m.VideoCover = value.String
+			}
+		case thread.FieldVideoThumb:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field video_thumb", values[i])
+			} else if value.Valid {
+				_m.VideoThumb = value.String
+			}
+		case thread.FieldVideoDuration:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field video_duration", values[i])
+			} else if value.Valid {
+				_m.VideoDuration = int(value.Int64)
+			}
+		case thread.FieldVideoCoverFor:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field video_cover_for", values[i])
+			} else if value.Valid {
+				_m.VideoCoverFor = value.String
 			}
 		case thread.FieldDeletedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -337,6 +369,18 @@ func (_m *Thread) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("video_url=")
 	builder.WriteString(_m.VideoURL)
+	builder.WriteString(", ")
+	builder.WriteString("video_cover=")
+	builder.WriteString(_m.VideoCover)
+	builder.WriteString(", ")
+	builder.WriteString("video_thumb=")
+	builder.WriteString(_m.VideoThumb)
+	builder.WriteString(", ")
+	builder.WriteString("video_duration=")
+	builder.WriteString(fmt.Sprintf("%v", _m.VideoDuration))
+	builder.WriteString(", ")
+	builder.WriteString("video_cover_for=")
+	builder.WriteString(_m.VideoCoverFor)
 	builder.WriteString(", ")
 	if v := _m.DeletedAt; v != nil {
 		builder.WriteString("deleted_at=")

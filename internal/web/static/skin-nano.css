@@ -156,6 +156,12 @@ body::after {
 .n-mini { display: none; }
 
 .n-meters { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); background: var(--soft); }
+/* 视频帖：仪表框左边是一块"屏幕"（封面），右边两行读数，不画进度条。框的高度和别的卡片差不多，同一排不会被撑高 */
+.n-card .v-thumb { width: 88px; border-radius: 0; box-shadow: 0 0 0 1px var(--line); }
+.n-card.has-cover .n-meters { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 4px 14px; padding: 9px 12px 9px 9px; }
+.n-card.has-cover .v-thumb { grid-row: 1 / 3; }
+.n-card.has-cover .n-meter { grid-column: 2; grid-template-columns: minmax(0, 1fr) auto; }
+.n-card.has-cover .n-meter .meter { display: none; }
 .n-meter { display: grid; grid-template-columns: 3.4em minmax(0, 1fr) 2.6em; align-items: center; gap: 10px; margin: 0; color: var(--ink-2); font-size: 12px; }
 .n-meter b { color: var(--ink); font: 500 12px var(--mono); text-align: right; }
 .n-meter-2 .meter i { background: var(--accent-2); }
@@ -204,6 +210,16 @@ body::after {
   .n-card-title { min-height: 0; margin: 8px 0 0; font-size: 16px; }
   .n-card-sub { margin: 6px 0 0; }
   .n-meters { display: none; }
+  /* 视频帖：封面缩成小图放在标题右边，卡片不会变得很高 */
+  .n-card.has-cover { display: grid; grid-template-columns: minmax(0, 1fr) 92px; column-gap: 12px; align-items: start; }
+  .n-card.has-cover > * { grid-column: 1 / -1; }
+  .n-card.has-cover .n-card-top { grid-row: 1; }
+  .n-card.has-cover .n-card-title { grid-column: 1; grid-row: 2; }
+  .n-card.has-cover .n-card-sub { grid-column: 1; grid-row: 3; }
+  .n-card.has-cover .n-meters { display: block; grid-column: 2; grid-row: 2 / 4; margin: 9px 0 0; padding: 0; border: 0; background: none; }
+  .n-card.has-cover .n-meter { display: none; }
+  .n-card.has-cover .v-thumb { width: 92px; }
+  .n-card.has-cover .n-card-foot { grid-row: 4; }
   .n-mini { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--ink-2); }
   .n-card-foot { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
   .n-dir { gap: 10px; }

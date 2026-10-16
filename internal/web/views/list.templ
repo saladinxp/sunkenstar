@@ -4,6 +4,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/video"
 )
 
 // ListPage 是首页和版块页。三种风格的布局不一样：
@@ -362,7 +363,7 @@ templ nanoList(p Page, d ListData) {
 // threadCard 是纳米风格的主题卡片，照着探针的节点卡片做：版块、状态方框、两条进度条。
 // 普通的"讨论中"不显示方框，只有置顶、热议、等回复、锁定才有。
 templ threadCard(t *ent.Thread, d ListData) {
-	<li class={ "n-card", "st-" + stateName(t), boardVar(boardColor(t)) }>
+	<li class={ "n-card", "st-" + stateName(t), boardVar(boardColor(t)), templ.KV("has-cover", hasCover(t)) }>
 		<div class="n-card-top">
 			<span class="n-sq" aria-hidden="true"></span>
 			if boardOf(t) != nil {
@@ -387,6 +388,8 @@ templ threadCard(t *ent.Thread, d ListData) {
 			</span>
 		</p>
 		<div class="n-meters">
+			// 视频帖的封面放在仪表框里，左边是"屏幕"，右边是读数，卡片不会比同一排的高
+			@videoThumb(t)
 			<p class="n-meter">
 				<span>{ i18n.T(ctx, "thread.replies") }</span>
 				<span class={ meterClass(t.ReplyCount, d.maxReplies()) }><i></i></span>
@@ -617,7 +620,7 @@ templ tideList(p Page, d ListData) {
 // tideRow 是潮汐风格列表里的一行：最左边一根水柱，星星按多久没人回沉到不同深度；
 // 然后是头像、标题和标签，右边两列是回复数和最后回复的人、时间。
 templ tideRow(t *ent.Thread, showBoard bool) {
-	<li class={ "tide-row", "st-" + stateName(t), depthClass(t) }>
+	<li class={ "tide-row", "st-" + stateName(t), depthClass(t), templ.KV("has-cover", hasCover(t)) }>
 		<span class="depth" title={ depthTip(ctx, t) }><i></i><span class="sr-only">{ depthTip(ctx, t) }</span></span>
 		<a class={ avatarClass(authorName(t.Edges.Author)) } href={ userURL(authorName(t.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(t.Edges.Author)) }</a>
 		<div class="tr-main">
@@ -638,6 +641,7 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 				<time datetime={ isoTime(t.CreatedAt) } title={ fullTime(t.CreatedAt) }>{ i18n.RelTime(ctx, t.CreatedAt) }</time>
 			</p>
 		</div>
+		@videoThumb(t)
 		<a class={ "tr-count", threadCountClass(t) } href={ threadURL(t.ID) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
 			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
 			<b>{ fmtNum(ctx, t.ReplyCount) }</b>
@@ -661,6 +665,21 @@ templ videoTag(t *ent.Thread) {
 			<span class="sr-only">{ i18n.T(ctx, "video.tag") }</span>
 			{ i18n.T(ctx, "video.site." + string(v.Site)) }
 		</span>
+	}
+}
+
+// videoThumb 是列表里视频帖的封面小图，点了进帖子（不在列表里播放）。右下角是时长，不知道时长时是个播放三角。
+// 读屏软件跳过它：标题和"视频"标记已经说清楚了。
+templ videoThumb(t *ent.Thread) {
+	if hasCover(t) {
+		<a class="v-thumb" href={ threadURL(t.ID) } tabindex="-1" aria-hidden="true">
+			<img src={ t.VideoThumb } alt="" loading="lazy" decoding="async"/>
+			if d := video.FormatDuration(t.VideoDuration); d != "" {
+				<span class="v-dur">{ d }</span>
+			} else {
+				<span class="v-dur v-dur-play"><svg viewBox="0 0 12 12" width="9" height="9" focusable="false"><path d="M3 1.8v8.4L10 6z" fill="currentColor"></path></svg></span>
+			}
+		</a>
 	}
 }
 
@@ -728,7 +747,7 @@ templ BoardHero(b *ent.Board, post bool) {
 
 // ThreadRow 是列表里的一行主题：头像、标题、版块标签和时间，右边是回复数。
 templ ThreadRow(t *ent.Thread, showBoard bool) {
-	<li class={ "thread", "st-" + stateName(t), boardVar(boardColor(t)) }>
+	<li class={ "thread", "st-" + stateName(t), boardVar(boardColor(t)), templ.KV("has-cover", hasCover(t)) }>
 		<a class={ avatarClass(authorName(t.Edges.Author)) } href={ userURL(authorName(t.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(t.Edges.Author)) }</a>
 		<div class="t-main">
 			<h3 class="t-title">
@@ -758,6 +777,7 @@ templ ThreadRow(t *ent.Thread, showBoard bool) {
 				}
 			</p>
 		</div>
+		@videoThumb(t)
 		<a class={ threadCountClass(t) } href={ threadURL(t.ID) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
 			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
 			<b>{ fmtNum(ctx, t.ReplyCount) }</b>

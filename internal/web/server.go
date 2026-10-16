@@ -52,6 +52,7 @@ type Server struct {
 
 	store  upload.Store  // 上传的图片存在哪
 	imgSem chan struct{} // 同时处理的图片数
+	covers *coverQueue   // 后台抓视频封面
 
 	mailer       mail.Sender // 没配置邮件时为 nil
 	mailFromText string      // 发件人，给后台显示
@@ -125,6 +126,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		oauthLimit:   newLimiter(rate.Every(2*time.Second), 10),
 		store:        store,
 		imgSem:       make(chan struct{}, 2),
+		covers:       newCoverQueue(cfg.VideoCovers),
 		live:         newLiveHub(),
 		oauth:        newOAuthProviders(cfg),
 		oauthHTTP:    &http.Client{Timeout: 15 * time.Second},
@@ -173,13 +175,17 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
 
-// StartBackground 启动后台任务：定时重算热度、清理过期会话、邮件令牌、旧通知和限流记录。ctx 取消时退出。
+// StartBackground 启动后台任务：定时重算热度、清理过期会话、邮件令牌、旧通知和限流记录，补抓视频封面。ctx 取消时退出。
 // ctx 取消时还会断开所有实时推送的长连接，不然关闭服务器时要等它们超时。
 func (s *Server) StartBackground(ctx context.Context) {
 	go func() {
 		<-ctx.Done()
 		s.live.close()
 	}()
+	s.covers.mu.Lock()
+	s.covers.base = ctx
+	s.covers.mu.Unlock()
+	go s.backfillCovers(ctx)
 	go func() {
 		hot := time.NewTicker(10 * time.Minute)
 		hourly := time.NewTicker(time.Hour)
@@ -210,6 +216,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 					l.cleanup(time.Hour)
 				}
 				s.cer.cleanup()
+				go s.backfillCovers(ctx)
 			}
 		}
 	}()

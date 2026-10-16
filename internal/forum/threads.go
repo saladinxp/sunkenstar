@@ -207,6 +207,9 @@ func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID in
 		if err != nil {
 			return err
 		}
+		if t.VideoURL != "" {
+			s.emit(tx, Event{Kind: EventVideo, ThreadID: t.ID})
+		}
 		p, err := tx.Post.Create().
 			SetThreadID(t.ID).SetAuthorID(author.ID).SetFloor(1).
 			SetBody(body).SetBodyHTML(r.html).
