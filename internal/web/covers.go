@@ -153,20 +153,25 @@ func (s *Server) backfillCovers(ctx context.Context) {
 // 拿不到封面（网站不支持、视频不在了、图片坏的）也记下来，以后不再抓；连不上、限流的下次再试。
 func (s *Server) coverThread(ctx context.Context, f *video.Fetcher, t *ent.Thread) {
 	log := s.log.With("thread", t.ID, "video", t.VideoURL)
-	none := func(reason error) {
+	// none 记下"拿不到封面"；网站回答了的标题、作者和时长（c 不为空时）照样记下，信息栏里用。
+	none := func(reason error, c *video.Cover) {
 		log.Debug("视频帖没有封面", "reason", reason)
-		if _, err := s.svc.SetVideoCover(ctx, t.ID, t.VideoURL, forum.VideoCover{}); err != nil && ctx.Err() == nil {
+		var vc forum.VideoCover
+		if c != nil {
+			vc = forum.VideoCover{Duration: c.Duration, Title: c.Title, Author: c.Author}
+		}
+		if _, err := s.svc.SetVideoCover(ctx, t.ID, t.VideoURL, vc); err != nil && ctx.Err() == nil {
 			log.Error("记录封面失败", "err", err)
 		}
 	}
 	v, ok := video.Parse(t.VideoURL)
 	if !ok {
-		none(errors.New("地址认不出来"))
+		none(errors.New("地址认不出来"), nil)
 		return
 	}
 	c, err := f.Fetch(ctx, v)
 	if errors.Is(err, video.ErrNoCover) {
-		none(err)
+		none(err, c)
 		return
 	}
 	if err != nil {
@@ -189,7 +194,7 @@ func (s *Server) coverThread(ctx context.Context, f *video.Fetcher, t *ent.Threa
 	}
 	<-s.imgSem
 	if err != nil {
-		none(err) // 网站给的不是图片，或者坏了
+		none(err, c) // 网站给的不是图片，或者坏了
 		return
 	}
 
@@ -203,7 +208,7 @@ func (s *Server) coverThread(ctx context.Context, f *video.Fetcher, t *ent.Threa
 			return
 		}
 	}
-	saved, err := s.svc.SetVideoCover(ctx, t.ID, t.VideoURL, forum.VideoCover{Cover: urls[0], Thumb: urls[1], Duration: c.Duration})
+	saved, err := s.svc.SetVideoCover(ctx, t.ID, t.VideoURL, forum.VideoCover{Cover: urls[0], Thumb: urls[1], Duration: c.Duration, Title: c.Title, Author: c.Author})
 	if err != nil {
 		if ctx.Err() == nil {
 			log.Error("记录封面失败", "err", err)

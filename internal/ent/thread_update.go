@@ -268,6 +268,34 @@ func (_u *ThreadUpdate) AddVideoDuration(v int) *ThreadUpdate {
 	return _u
 }
 
+// SetVideoTitle sets the "video_title" field.
+func (_u *ThreadUpdate) SetVideoTitle(v string) *ThreadUpdate {
+	_u.mutation.SetVideoTitle(v)
+	return _u
+}
+
+// SetNillableVideoTitle sets the "video_title" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableVideoTitle(v *string) *ThreadUpdate {
+	if v != nil {
+		_u.SetVideoTitle(*v)
+	}
+	return _u
+}
+
+// SetVideoAuthor sets the "video_author" field.
+func (_u *ThreadUpdate) SetVideoAuthor(v string) *ThreadUpdate {
+	_u.mutation.SetVideoAuthor(v)
+	return _u
+}
+
+// SetNillableVideoAuthor sets the "video_author" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableVideoAuthor(v *string) *ThreadUpdate {
+	if v != nil {
+		_u.SetVideoAuthor(*v)
+	}
+	return _u
+}
+
 // SetVideoCoverFor sets the "video_cover_for" field.
 func (_u *ThreadUpdate) SetVideoCoverFor(v string) *ThreadUpdate {
 	_u.mutation.SetVideoCoverFor(v)
@@ -476,6 +504,16 @@ func (_u *ThreadUpdate) check() error {
 			return &ValidationError{Name: "video_duration", err: fmt.Errorf(`ent: validator failed for field "Thread.video_duration": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.VideoTitle(); ok {
+		if err := thread.VideoTitleValidator(v); err != nil {
+			return &ValidationError{Name: "video_title", err: fmt.Errorf(`ent: validator failed for field "Thread.video_title": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.VideoAuthor(); ok {
+		if err := thread.VideoAuthorValidator(v); err != nil {
+			return &ValidationError{Name: "video_author", err: fmt.Errorf(`ent: validator failed for field "Thread.video_author": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.VideoCoverFor(); ok {
 		if err := thread.VideoCoverForValidator(v); err != nil {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
@@ -555,6 +593,12 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedVideoDuration(); ok {
 		_spec.AddField(thread.FieldVideoDuration, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.VideoTitle(); ok {
+		_spec.SetField(thread.FieldVideoTitle, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.VideoAuthor(); ok {
+		_spec.SetField(thread.FieldVideoAuthor, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.VideoCoverFor(); ok {
 		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)
@@ -964,6 +1008,34 @@ func (_u *ThreadUpdateOne) AddVideoDuration(v int) *ThreadUpdateOne {
 	return _u
 }
 
+// SetVideoTitle sets the "video_title" field.
+func (_u *ThreadUpdateOne) SetVideoTitle(v string) *ThreadUpdateOne {
+	_u.mutation.SetVideoTitle(v)
+	return _u
+}
+
+// SetNillableVideoTitle sets the "video_title" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableVideoTitle(v *string) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetVideoTitle(*v)
+	}
+	return _u
+}
+
+// SetVideoAuthor sets the "video_author" field.
+func (_u *ThreadUpdateOne) SetVideoAuthor(v string) *ThreadUpdateOne {
+	_u.mutation.SetVideoAuthor(v)
+	return _u
+}
+
+// SetNillableVideoAuthor sets the "video_author" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableVideoAuthor(v *string) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetVideoAuthor(*v)
+	}
+	return _u
+}
+
 // SetVideoCoverFor sets the "video_cover_for" field.
 func (_u *ThreadUpdateOne) SetVideoCoverFor(v string) *ThreadUpdateOne {
 	_u.mutation.SetVideoCoverFor(v)
@@ -1185,6 +1257,16 @@ func (_u *ThreadUpdateOne) check() error {
 			return &ValidationError{Name: "video_duration", err: fmt.Errorf(`ent: validator failed for field "Thread.video_duration": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.VideoTitle(); ok {
+		if err := thread.VideoTitleValidator(v); err != nil {
+			return &ValidationError{Name: "video_title", err: fmt.Errorf(`ent: validator failed for field "Thread.video_title": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.VideoAuthor(); ok {
+		if err := thread.VideoAuthorValidator(v); err != nil {
+			return &ValidationError{Name: "video_author", err: fmt.Errorf(`ent: validator failed for field "Thread.video_author": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.VideoCoverFor(); ok {
 		if err := thread.VideoCoverForValidator(v); err != nil {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
@@ -1281,6 +1363,12 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.AddedVideoDuration(); ok {
 		_spec.AddField(thread.FieldVideoDuration, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.VideoTitle(); ok {
+		_spec.SetField(thread.FieldVideoTitle, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.VideoAuthor(); ok {
+		_spec.SetField(thread.FieldVideoAuthor, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.VideoCoverFor(); ok {
 		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)

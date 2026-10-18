@@ -69,7 +69,7 @@ func TestCoverBilibili(t *testing.T) {
 		if r.Header.Get("User-Agent") != "test" {
 			t.Errorf("User-Agent = %q", r.Header.Get("User-Agent"))
 		}
-		text("application/json", `{"code":0,"data":{"pic":"http://i2.hdslb.com/bfs/archive/a.jpg","duration":300,"pages":[{"duration":100},{"duration":200}]}}`)(w, r)
+		text("application/json", `{"code":0,"data":{"title":"  一个\n视频\u200b  ","owner":{"name":"UP 主"},"pic":"http://i2.hdslb.com/bfs/archive/a.jpg","duration":300,"pages":[{"duration":100},{"duration":200}]}}`)(w, r)
 	})
 	web.mux.HandleFunc("i2.hdslb.com/bfs/archive/a.jpg", image(jpegBytes))
 
@@ -79,6 +79,10 @@ func TestCoverBilibili(t *testing.T) {
 	}
 	if !bytes.Equal(c.Image, jpegBytes) || c.Duration != 200 {
 		t.Fatalf("封面 %q，时长 %d；要第 2 P 的时长 200", c.Image, c.Duration)
+	}
+	// 标题里的换行、看不见的字符整理掉。
+	if c.Title != "一个 视频" || c.Author != "UP 主" {
+		t.Fatalf("标题 %q，作者 %q", c.Title, c.Author)
 	}
 	// 接口给的是 http://，下载时换成了 https://。
 	if got := web.hits[len(web.hits)-1]; got != "https://i2.hdslb.com/bfs/archive/a.jpg" {
@@ -107,16 +111,23 @@ func TestCoverBilibiliCodes(t *testing.T) {
 
 func TestCoverYouTubeFallback(t *testing.T) {
 	web := newFakeWeb()
+	web.mux.HandleFunc("www.youtube.com/oembed", func(w http.ResponseWriter, r *http.Request) {
+		if u := r.URL.Query().Get("url"); u != "https://www.youtube.com/watch?v=aqz-KE-bpKQ" {
+			t.Errorf("YouTube oEmbed url = %q", u)
+		}
+		text("application/json", `{"title":"Big Buck Bunny 60fps 4K","author_name":"Blender"}`)(w, r)
+	})
 	// maxresdefault 没有（YouTube 这时返回 404），hq720 也没有，用 mqdefault。
 	web.mux.HandleFunc("i.ytimg.com/vi/aqz-KE-bpKQ/mqdefault.jpg", image(jpegBytes))
 	c, err := web.fetcher().Fetch(context.Background(), mustParse(t, "https://youtu.be/aqz-KE-bpKQ"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(c.Image, jpegBytes) || c.Duration != 0 {
-		t.Fatalf("封面 %q，时长 %d", c.Image, c.Duration)
+	if !bytes.Equal(c.Image, jpegBytes) || c.Duration != 0 || c.Title != "Big Buck Bunny 60fps 4K" || c.Author != "Blender" {
+		t.Fatalf("封面 %q，时长 %d，标题 %q，作者 %q", c.Image, c.Duration, c.Title, c.Author)
 	}
 	want := []string{
+		"https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Daqz-KE-bpKQ",
 		"https://i.ytimg.com/vi/aqz-KE-bpKQ/maxresdefault.jpg",
 		"https://i.ytimg.com/vi/aqz-KE-bpKQ/hq720.jpg",
 		"https://i.ytimg.com/vi/aqz-KE-bpKQ/mqdefault.jpg",
@@ -125,17 +136,25 @@ func TestCoverYouTubeFallback(t *testing.T) {
 		t.Fatalf("请求了 %v", web.hits)
 	}
 
-	// 三个尺寸都没有：视频不在了，以后也拿不到。
+	// 三个尺寸都没有：视频不在了，以后也拿不到。oEmbed 问不到不影响。
 	empty := newFakeWeb()
-	if _, err := empty.fetcher().Fetch(context.Background(), mustParse(t, "https://youtu.be/aqz-KE-bpKQ")); !errors.Is(err, ErrNoCover) {
-		t.Fatalf("err = %v，要 ErrNoCover", err)
+	if c, err := empty.fetcher().Fetch(context.Background(), mustParse(t, "https://youtu.be/aqz-KE-bpKQ")); !errors.Is(err, ErrNoCover) || c == nil || c.Image != nil || c.Title != "" {
+		t.Fatalf("err = %v，要 ErrNoCover：%+v", err, c)
+	}
+	// 没有图片，但 oEmbed 回答了标题：标题和作者照样给出来。
+	noPic := newFakeWeb()
+	noPic.mux.HandleFunc("www.youtube.com/oembed", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"title":"只有标题","author_name":"某人"}`)
+	})
+	if c, err := noPic.fetcher().Fetch(context.Background(), mustParse(t, "https://youtu.be/aqz-KE-bpKQ")); !errors.Is(err, ErrNoCover) || c == nil || c.Image != nil || c.Title != "只有标题" || c.Author != "某人" {
+		t.Fatalf("err = %v：%+v", err, c)
 	}
 
 	// 图片主机出错（5xx）不再试后面的尺寸，以后再试。
 	broken := newFakeWeb()
 	broken.mux.HandleFunc("i.ytimg.com/", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusBadGateway) })
 	_, err = broken.fetcher().Fetch(context.Background(), mustParse(t, "https://youtu.be/aqz-KE-bpKQ"))
-	if err == nil || errors.Is(err, ErrNoCover) || len(broken.hits) != 1 {
+	if err == nil || errors.Is(err, ErrNoCover) || len(broken.hits) != 2 { // oEmbed 一次，图片一次
 		t.Fatalf("err = %v，请求了 %v", err, broken.hits)
 	}
 }
@@ -146,7 +165,7 @@ func TestCoverOtherSites(t *testing.T) {
 		if u := r.URL.Query().Get("url"); u != "https://vimeo.com/76979871/abc123" {
 			t.Errorf("Vimeo oEmbed url = %q", u)
 		}
-		text("application/json", `{"thumbnail_url":"https://i.vimeocdn.com/video/452001751-8216e0-d_640","duration":62}`)(w, r)
+		text("application/json", `{"title":"Vimeo 短片","author_name":"导演","thumbnail_url":"https://i.vimeocdn.com/video/452001751-8216e0-d_640","duration":62}`)(w, r)
 	})
 	web.mux.HandleFunc("i.vimeocdn.com/video/452001751-8216e0-d_1280", image(jpegBytes))
 
@@ -154,42 +173,43 @@ func TestCoverOtherSites(t *testing.T) {
 		if f := r.URL.Query().Get("fields"); !strings.Contains(f, "thumbnail_720_url") {
 			t.Errorf("Dailymotion fields = %q", f)
 		}
-		text("application/json", `{"thumbnail_720_url":"https://s2.dmcdn.net/v/abc/x720","duration":95}`)(w, r)
+		text("application/json", `{"thumbnail_720_url":"https://s2.dmcdn.net/v/abc/x720","duration":95,"title":"DM 视频","owner.screenname":"频道"}`)(w, r)
 	})
 	web.mux.HandleFunc("s2.dmcdn.net/v/abc/x720", image(jpegBytes))
 
 	web.mux.HandleFunc("ext.nicovideo.jp/api/getthumbinfo/sm9", text("text/xml", `<?xml version="1.0" encoding="UTF-8"?>
-<nicovideo_thumb_response status="ok"><thumb><video_id>sm9</video_id><thumbnail_url>https://nicovideo.cdn.nimg.jp/thumbnails/9/9</thumbnail_url><length>5:19</length></thumb></nicovideo_thumb_response>`))
+<nicovideo_thumb_response status="ok"><thumb><video_id>sm9</video_id><title>新・豪血寺一族 -煩悩解放 - レッツゴー！陰陽師</title><thumbnail_url>https://nicovideo.cdn.nimg.jp/thumbnails/9/9</thumbnail_url><length>5:19</length><user_nickname>中の</user_nickname></thumb></nicovideo_thumb_response>`))
 	web.mux.HandleFunc("nicovideo.cdn.nimg.jp/thumbnails/9/9.M", image(jpegBytes)) // 没有 .L 大图
 
 	web.mux.HandleFunc("www.tiktok.com/oembed", func(w http.ResponseWriter, r *http.Request) {
 		if u := r.URL.Query().Get("url"); u != "https://www.tiktok.com/@scout2015/video/6718335390845095173" {
 			t.Errorf("TikTok oEmbed url = %q", u)
 		}
-		text("application/json", `{"thumbnail_url":"https://p16-sign-va.tiktokcdn.com/obj/cover.jpeg?x-expires=1"}`)(w, r)
+		text("application/json", `{"title":"抖一抖","author_name":"Scout","thumbnail_url":"https://p16-sign-va.tiktokcdn.com/obj/cover.jpeg?x-expires=1"}`)(w, r)
 	})
 	web.mux.HandleFunc("p16-sign-va.tiktokcdn.com/obj/cover.jpeg", image(jpegBytes))
 
-	web.mux.HandleFunc("www.acfun.cn/v/ac49088862", text("text/html", `<script>window.pageInfo = window.videoInfo = {"title":"x","coverUrl":"https:\/\/tx-free-imgs.acfun.cn\/newUpload\/1_9c.jpeg?imageslim","durationMillis":49041};</script>`))
+	web.mux.HandleFunc("www.acfun.cn/v/ac49088862", text("text/html", `<script>window.pageInfo = window.videoInfo = {"currentVideoInfo":{"title":"分 P 的名字"},"title":"和你恋爱的条件是？","coverUrl":"https:\/\/tx-free-imgs.acfun.cn\/newUpload\/1_9c.jpeg?imageslim","durationMillis":49041,"user":{"id":"1","name":"巫小萤"}};\nwindow.other = {"title":"别的"};</script>`))
 	web.mux.HandleFunc("tx-free-imgs.acfun.cn/newUpload/1_9c.jpeg", image(jpegBytes))
 
 	for _, tc := range []struct {
-		link string
-		dur  int
+		link          string
+		dur           int
+		title, author string
 	}{
-		{"https://vimeo.com/76979871/abc123", 62},
-		{"https://www.dailymotion.com/video/x8abc12", 95},
-		{"https://www.nicovideo.jp/watch/sm9", 319},
-		{"https://www.tiktok.com/@scout2015/video/6718335390845095173", 0},
-		{"https://www.acfun.cn/v/ac49088862", 49},
+		{"https://vimeo.com/76979871/abc123", 62, "Vimeo 短片", "导演"},
+		{"https://www.dailymotion.com/video/x8abc12", 95, "DM 视频", "频道"},
+		{"https://www.nicovideo.jp/watch/sm9", 319, "新・豪血寺一族 -煩悩解放 - レッツゴー！陰陽師", "中の"},
+		{"https://www.tiktok.com/@scout2015/video/6718335390845095173", 0, "抖一抖", "Scout"},
+		{"https://www.acfun.cn/v/ac49088862", 49, "和你恋爱的条件是？", "巫小萤"},
 	} {
 		c, err := web.fetcher().Fetch(context.Background(), mustParse(t, tc.link))
 		if err != nil {
 			t.Errorf("%s：%v", tc.link, err)
 			continue
 		}
-		if !bytes.Equal(c.Image, jpegBytes) || c.Duration != tc.dur {
-			t.Errorf("%s：封面 %q，时长 %d，要 %d", tc.link, c.Image, c.Duration, tc.dur)
+		if !bytes.Equal(c.Image, jpegBytes) || c.Duration != tc.dur || c.Title != tc.title || c.Author != tc.author {
+			t.Errorf("%s：封面 %q，时长 %d，标题 %q，作者 %q；要 %d %q %q", tc.link, c.Image, c.Duration, c.Title, c.Author, tc.dur, tc.title, tc.author)
 		}
 	}
 }
@@ -290,6 +310,24 @@ func TestClockAndFormat(t *testing.T) {
 	for in, want := range map[int]string{0: "", 7: "0:07", 319: "5:19", 3723: "1:02:03", 36000: "10:00:00"} {
 		if got := FormatDuration(in); got != want {
 			t.Errorf("FormatDuration(%d) = %q，要 %q", in, got, want)
+		}
+	}
+}
+
+func TestCleanText(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		n    int
+		want string
+	}{
+		{"  a  b\tc\n", 10, "a b c"},
+		{"零\u200b宽\u202e反转\x00", 10, "零宽反转"},
+		{"一二三四五六", 4, "一二三四…"},
+		{"ab cd ef", 5, "ab cd…"},
+		{"", 5, ""},
+	} {
+		if got := cleanText(tc.in, tc.n); got != tc.want {
+			t.Errorf("cleanText(%q, %d) = %q，要 %q", tc.in, tc.n, got, tc.want)
 		}
 	}
 }

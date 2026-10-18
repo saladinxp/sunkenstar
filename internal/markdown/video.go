@@ -172,11 +172,11 @@ func (videoRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 
 // VideoHTML 是一个视频的"封面"。帖子页标题下面的大播放器也用它，所以导出。
 // 里面没有要翻译的字：存进数据库的正文换了界面语言也照样能用，"点一下播放"这类提示由 CSS 画。
-func VideoHTML(v video.Video) string { return VideoPosterHTML(v, "", 0) }
+func VideoHTML(v video.Video) string { return VideoPosterHTML(v, "") }
 
-// VideoPosterHTML 和 VideoHTML 一样，再在封面上铺一张图（poster，本站存的视频封面）、右下角写上时长（秒，0 不写）。
+// VideoPosterHTML 和 VideoHTML 一样，再在封面上铺一张图（poster，本站存的视频封面）。
 // 帖子页标题下面的大播放器用它。
-func VideoPosterHTML(v video.Video, poster string, duration int) string {
+func VideoPosterHTML(v video.Video, poster string) string {
 	var b strings.Builder
 	cls := "video"
 	if v.Tall {
@@ -202,11 +202,7 @@ func VideoPosterHTML(v video.Video, poster string, duration int) string {
 	b.WriteString(`<span class="video-play" aria-hidden="true"></span>`)
 	b.WriteString(`<span class="video-host">`)
 	b.Write(util.EscapeHTML([]byte(v.Host())))
-	b.WriteString(`</span>`)
-	if d := video.FormatDuration(duration); d != "" {
-		b.WriteString(`<span class="video-dur">` + d + `</span>`)
-	}
-	b.WriteString(`</a></figure>`)
+	b.WriteString(`</span></a></figure>`)
 	return b.String()
 }
 

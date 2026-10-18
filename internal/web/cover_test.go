@@ -39,7 +39,7 @@ func (f *fakeSites) RoundTrip(r *http.Request) (*http.Response, error) {
 			rec.WriteHeader(http.StatusPreconditionFailed)
 			break
 		}
-		fmt.Fprint(rec, `{"code":0,"data":{"pic":"http://i0.hdslb.com/bfs/archive/cover.jpg","duration":125,"pages":[{"duration":125}]}}`)
+		fmt.Fprint(rec, `{"code":0,"data":{"title":"猫 & 狗 <第一集>","owner":{"name":"喵喵放映室"},"pic":"http://i0.hdslb.com/bfs/archive/cover.jpg","duration":125,"pages":[{"duration":125}]}}`)
 	case "i0.hdslb.com/bfs/archive/cover.jpg", "i.ytimg.com/vi/aqz-KE-bpKQ/maxresdefault.jpg":
 		rec.Header().Set("Content-Type", "image/jpeg")
 		rec.Write(testCover(1920, 1080))
@@ -96,7 +96,7 @@ func TestVideoCovers(t *testing.T) {
 	boards, _ := e.svc.Boards(ctx)
 	board := strconv.Itoa(boards[0].ID)
 
-	// 发了 B 站视频帖：后台抓到封面，缩成大小两张存在上传目录里，记下时长。
+	// 发了 B 站视频帖：后台抓到封面，缩成大小两张存在上传目录里，记下时长、标题和 UP 主。
 	res, _ := e.do(alice, "POST", "/new", url.Values{"board": {board}, "title": {"有封面的视频"}, "body": {"https://www.bilibili.com/video/BV1GJ411x7h7"}}, nil)
 	expect(t, res, 200)
 	threadPath := res.Request.URL.Path
@@ -104,6 +104,9 @@ func TestVideoCovers(t *testing.T) {
 	th := waitThread(t, e, id, func(th *ent.Thread) bool { return th.VideoCoverFor != "" })
 	if !strings.HasPrefix(th.VideoCover, "/uploads/") || !strings.HasPrefix(th.VideoThumb, "/uploads/") || th.VideoCover == th.VideoThumb || th.VideoDuration != 125 {
 		t.Fatalf("封面 %q 小图 %q 时长 %d", th.VideoCover, th.VideoThumb, th.VideoDuration)
+	}
+	if th.VideoTitle != "猫 & 狗 <第一集>" || th.VideoAuthor != "喵喵放映室" {
+		t.Fatalf("标题 %q UP 主 %q", th.VideoTitle, th.VideoAuthor)
 	}
 	for path, w := range map[string]int{th.VideoCover: 1280, th.VideoThumb: 480} {
 		res, body := e.do(alice, "GET", path, nil, nil)
@@ -117,7 +120,7 @@ func TestVideoCovers(t *testing.T) {
 		}
 	}
 
-	// 四种风格的列表里都有封面小图和时长；帖子页大播放器铺着封面。
+	// 四种风格的列表里都有封面小图和时长；帖子页大播放器铺着封面，下面的信息栏写着标题、UP 主和时长。
 	thumb := `<a class="v-thumb" href="` + threadPath + `" tabindex="-1" aria-hidden="true"><img src="` + th.VideoThumb + `" alt="" loading="lazy" decoding="async"> <span class="v-dur">2:05</span></a>`
 	for _, skin := range []string{"muse", "tide", "nano", "clean"} {
 		_, html := e.do(alice, "GET", "/skin/"+skin+"?next=/", nil, nil)
@@ -126,8 +129,20 @@ func TestVideoCovers(t *testing.T) {
 		}
 	}
 	_, html := e.do(alice, "GET", threadPath, nil, nil)
-	if !strings.Contains(html, `<img class="video-poster" src="`+th.VideoCover+`" alt="" decoding="async"><span class="video-play" aria-hidden="true"></span><span class="video-host">bilibili.com</span><span class="video-dur">2:05</span>`) {
-		t.Fatal("帖子页大播放器应该铺着封面、写着时长")
+	if !strings.Contains(html, `<figure class="video-hero tv-bilibili"><div class="vh-stage"><figure class="video" data-site="bilibili">`) ||
+		!strings.Contains(html, `<img class="video-poster" src="`+th.VideoCover+`" alt="" decoding="async"><span class="video-play" aria-hidden="true"></span><span class="video-host">bilibili.com</span></a></figure></div><figcaption class="vh-bar">`) {
+		t.Fatal("帖子页大播放器应该铺着封面，下面是信息栏")
+	}
+	for _, want := range []string{
+		`<p class="vh-title" title="猫 &amp; 狗 &lt;第一集&gt;">猫 &amp; 狗 &lt;第一集&gt;</p>`,
+		`<span class="vh-site">哔哩哔哩</span>`,
+		`<span class="vh-author">喵喵放映室</span>`,
+		`<span class="vh-dur"><span class="sr-only">时长</span>2:05</span>`,
+		`<a class="vh-open" href="https://www.bilibili.com/video/BV1GJ411x7h7" target="_blank" rel="nofollow ugc noopener">去哔哩哔哩看`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("信息栏里缺 %s", want)
+		}
 	}
 	if strings.Contains(html, "video-hero-bg") {
 		t.Fatal("横屏视频不用模糊底")
@@ -140,11 +155,14 @@ func TestVideoCovers(t *testing.T) {
 	res, html = e.do(alice, "POST", opPath+"/edit", url.Values{"title": {"有封面的视频"}, "body": {youku}}, nil)
 	expect(t, res, 200)
 	th = waitThread(t, e, id, func(th *ent.Thread) bool { return th.VideoCoverFor == th.VideoURL })
-	if th.VideoCover != "" || th.VideoThumb != "" || th.VideoDuration != 0 || !strings.Contains(th.VideoURL, "youku") {
+	if th.VideoCover != "" || th.VideoThumb != "" || th.VideoDuration != 0 || th.VideoTitle != "" || th.VideoAuthor != "" || !strings.Contains(th.VideoURL, "youku") {
 		t.Fatalf("换成优酷以后：%+v", th)
 	}
-	if strings.Contains(html, "video-poster") {
-		t.Fatal("换了视频以后不该还铺着旧封面")
+	if strings.Contains(html, "video-poster") || strings.Contains(html, "vh-title") || strings.Contains(html, "vh-author") || strings.Contains(html, "vh-dur") {
+		t.Fatal("换了视频以后不该还铺着旧封面、写着旧标题")
+	}
+	if !strings.Contains(html, `<span class="vh-site">优酷</span>`) || !strings.Contains(html, `>去优酷看`) {
+		t.Fatal("拿不到标题时信息栏只写网站名")
 	}
 	_, html = e.do(alice, "GET", "/", nil, nil)
 	if strings.Contains(html, "v-thumb") || !strings.Contains(html, "tv-youku") {
@@ -189,7 +207,7 @@ func TestVideoCoverTall(t *testing.T) {
 	// TikTok 的封面：oEmbed 给图片地址，图片是竖的。
 	mux := http.NewServeMux()
 	mux.HandleFunc("www.tiktok.com/oembed", func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"thumbnail_url":"https://p16-sign.tiktokcdn-us.com/cover.jpeg"}`)
+		fmt.Fprint(w, `{"title":"scout 的一天","author_name":"Scout","thumbnail_url":"https://p16-sign.tiktokcdn-us.com/cover.jpeg"}`)
 	})
 	mux.HandleFunc("p16-sign.tiktokcdn-us.com/cover.jpeg", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "image/jpeg")
@@ -214,13 +232,50 @@ func TestVideoCoverTall(t *testing.T) {
 		t.Fatalf("竖的小图：%v %+v", err, cfg)
 	}
 	_, html := e.do(alice, "GET", res.Request.URL.Path, nil, nil)
-	if !strings.Contains(html, `<div class="video-hero video-hero-tall"><img class="video-hero-bg" src="`+th.VideoCover+`" alt="" aria-hidden="true" decoding="async">`) {
+	if !strings.Contains(html, `<figure class="video-hero tv-tiktok video-hero-tall"><div class="vh-stage"><img class="video-hero-bg" src="`+th.VideoCover+`" alt="" aria-hidden="true" decoding="async">`) {
 		t.Fatal("竖屏视频两边应铺着模糊的封面")
+	}
+	// 不知道时长：信息栏里不写时长。
+	if !strings.Contains(html, `<span class="vh-author">Scout</span>`) || strings.Contains(html, "vh-dur") {
+		t.Fatal("TikTok 的信息栏应有作者、没有时长")
 	}
 	// 不知道时长：列表小图角上是播放三角。
 	_, html = e.do(alice, "GET", "/", nil, nil)
 	if !strings.Contains(html, `<span class="v-dur v-dur-play">`) {
 		t.Fatal("不知道时长时角上应是播放三角")
+	}
+	wctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	e.web.WaitCovers(wctx)
+	cancel()
+}
+
+// 网站回答了标题和作者，但没给图片：记下"没有封面"，信息栏里照样写着标题和作者。
+func TestVideoTitleWithoutCover(t *testing.T) {
+	e := newEnvArgs(t, "--video-covers=true")
+	ctx := context.Background()
+	alice := e.client(true)
+	e.do(alice, "POST", "/register", url.Values{"username": {"alice"}, "email": {"alice@example.com"}, "password": {"password-1"}}, nil)
+	boards, _ := e.svc.Boards(ctx)
+	rt := roundTrip(func(r *http.Request) (*http.Response, error) {
+		rec := httptest.NewRecorder()
+		if r.URL.Host+r.URL.Path == "www.tiktok.com/oembed" {
+			fmt.Fprint(rec, `{"title":"没有封面的视频","author_name":"Scout"}`)
+		} else {
+			rec.WriteHeader(http.StatusNotFound)
+		}
+		return rec.Result(), nil
+	})
+	e.web.SetVideoFetcher(&video.Fetcher{Client: &http.Client{Transport: rt}})
+	res, _ := e.do(alice, "POST", "/new", url.Values{"board": {strconv.Itoa(boards[0].ID)}, "title": {"只有标题"}, "body": {"https://www.tiktok.com/@scout2015/video/6718335390845095173"}}, nil)
+	expect(t, res, 200)
+	id, _ := strconv.Atoi(strings.TrimPrefix(res.Request.URL.Path, "/t/"))
+	th := waitThread(t, e, id, func(th *ent.Thread) bool { return th.VideoCoverFor != "" })
+	if th.VideoCover != "" || th.VideoThumb != "" || th.VideoTitle != "没有封面的视频" || th.VideoAuthor != "Scout" {
+		t.Fatalf("%+v", th)
+	}
+	_, html := e.do(alice, "GET", res.Request.URL.Path, nil, nil)
+	if strings.Contains(html, "video-poster") || !strings.Contains(html, `<p class="vh-title" title="没有封面的视频">没有封面的视频</p>`) || !strings.Contains(html, `<span class="vh-author">Scout</span>`) {
+		t.Fatal("没有封面时信息栏也该写着标题和作者")
 	}
 	wctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	e.web.WaitCovers(wctx)

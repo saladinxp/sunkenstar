@@ -51,6 +51,10 @@ type Thread struct {
 	VideoThumb string `json:"video_thumb,omitempty"`
 	// VideoDuration holds the value of the "video_duration" field.
 	VideoDuration int `json:"video_duration,omitempty"`
+	// VideoTitle holds the value of the "video_title" field.
+	VideoTitle string `json:"video_title,omitempty"`
+	// VideoAuthor holds the value of the "video_author" field.
+	VideoAuthor string `json:"video_author,omitempty"`
 	// VideoCoverFor holds the value of the "video_cover_for" field.
 	VideoCoverFor string `json:"video_cover_for,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
@@ -131,7 +135,7 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldDeletedBy:
 			values[i] = new(sql.NullInt64)
-		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoCoverFor:
+		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor:
 			values[i] = new(sql.NullString)
 		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldLastPostAt, thread.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -252,6 +256,18 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field video_duration", values[i])
 			} else if value.Valid {
 				_m.VideoDuration = int(value.Int64)
+			}
+		case thread.FieldVideoTitle:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field video_title", values[i])
+			} else if value.Valid {
+				_m.VideoTitle = value.String
+			}
+		case thread.FieldVideoAuthor:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field video_author", values[i])
+			} else if value.Valid {
+				_m.VideoAuthor = value.String
 			}
 		case thread.FieldVideoCoverFor:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -378,6 +394,12 @@ func (_m *Thread) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("video_duration=")
 	builder.WriteString(fmt.Sprintf("%v", _m.VideoDuration))
+	builder.WriteString(", ")
+	builder.WriteString("video_title=")
+	builder.WriteString(_m.VideoTitle)
+	builder.WriteString(", ")
+	builder.WriteString("video_author=")
+	builder.WriteString(_m.VideoAuthor)
 	builder.WriteString(", ")
 	builder.WriteString("video_cover_for=")
 	builder.WriteString(_m.VideoCoverFor)

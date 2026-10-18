@@ -1,6 +1,7 @@
 package video
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"encoding/xml"
@@ -13,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // 封面抓取：服务器替访客去视频网站拿一张封面图，存到本站。列表里显示封面时访客的浏览器不用连视频网站
@@ -26,10 +29,12 @@ import (
 // 其他错误（连不上、网站限流、返回 5xx）可以以后再试。
 var ErrNoCover = errors.New("这个视频拿不到封面")
 
-// Cover 是抓到的封面。
+// Cover 是抓到的封面，和顺便拿到的视频信息。
 type Cover struct {
 	Image    []byte // 图片原样的字节，调用方自己检查格式、缩小
 	Duration int    // 视频时长（秒），0 表示不知道
+	Title    string // 视频标题，不知道时为空；已经去掉控制字符、合并空白、截短
+	Author   string // 上传的人（UP 主、频道），不知道时为空
 }
 
 // Fetcher 去视频网站抓封面。零值可以直接用。
@@ -71,6 +76,7 @@ const (
 	dailymotionAPI = "https://api.dailymotion.com/video/"
 	niconicoAPI    = "https://ext.nicovideo.jp/api/getthumbinfo/"
 	tiktokOEmbed   = "https://www.tiktok.com/oembed"
+	youtubeOEmbed  = "https://www.youtube.com/oembed"
 )
 
 const (
@@ -78,33 +84,49 @@ const (
 	apiMaxBytes     = 4 << 20 // 接口返回的 JSON、XML 和 AcFun 的网页
 )
 
-// Fetch 抓 v 的封面。不支持的网站返回 ErrNoCover。
+// Fetch 抓 v 的封面。不支持的网站、视频不在了、网站没给能用的图片时返回 ErrNoCover；
+// 后两种情况如果网站回答了标题、作者和时长，同时返回一个没有图片的 Cover，这些照样可以记下来。
 func (f *Fetcher) Fetch(ctx context.Context, v Video) (*Cover, error) {
 	if !CoverSupported(v.Site) || v.ID == "" {
 		return nil, ErrNoCover
 	}
-	images, dur, err := f.locate(ctx, v)
+	info, err := f.locate(ctx, v)
 	if err != nil {
 		return nil, err
 	}
-	if len(images) == 0 {
-		return nil, fmt.Errorf("%w：网站没给封面地址", ErrNoCover)
+	c := &Cover{Duration: max(info.duration, 0), Title: cleanText(info.title, maxTitle), Author: cleanText(info.author, maxAuthor)}
+	if len(info.images) == 0 {
+		return c, fmt.Errorf("%w：网站没给封面地址", ErrNoCover)
 	}
-	data, err := f.download(ctx, v.Site, images)
+	data, err := f.download(ctx, v.Site, info.images)
+	if errors.Is(err, ErrNoCover) {
+		return c, err
+	}
 	if err != nil {
 		return nil, err
 	}
-	return &Cover{Image: data, Duration: dur}, nil
+	c.Image = data
+	return c, nil
 }
 
-// locate 问网站要封面地址（按顺序试，前面的清楚）和时长。
-func (f *Fetcher) locate(ctx context.Context, v Video) ([]string, int, error) {
+// found 是问网站得到的信息。
+type found struct {
+	images        []string // 封面地址，按顺序试，前面的清楚
+	duration      int
+	title, author string
+}
+
+// 标题和作者最多留几个字。
+const (
+	maxTitle  = 120
+	maxAuthor = 40
+)
+
+// locate 问网站要封面地址、时长、标题和作者。
+func (f *Fetcher) locate(ctx context.Context, v Video) (*found, error) {
 	switch v.Site {
 	case YouTube:
-		// 图片地址是固定的，不用先问接口。maxresdefault 不是每个视频都有，没有时返回 404；
-		// hq720 和 mqdefault 也是 16:9，hqdefault、sddefault 是 4:3 带黑边的，不用。
-		base := "https://i.ytimg.com/vi/" + v.ID + "/"
-		return []string{base + "maxresdefault.jpg", base + "hq720.jpg", base + "mqdefault.jpg"}, 0, nil
+		return f.youtube(ctx, v), nil
 	case Bilibili:
 		return f.bilibili(ctx, v)
 	case Vimeo:
@@ -118,10 +140,31 @@ func (f *Fetcher) locate(ctx context.Context, v Video) ([]string, int, error) {
 	case AcFun:
 		return f.acfun(ctx, v)
 	}
-	return nil, 0, ErrNoCover
+	return nil, ErrNoCover
 }
 
-func (f *Fetcher) bilibili(ctx context.Context, v Video) ([]string, int, error) {
+// youtube 的图片地址是固定的，不用先问接口。maxresdefault 不是每个视频都有，没有时返回 404；
+// hq720 和 mqdefault 也是 16:9，hqdefault、sddefault 是 4:3 带黑边的，不用。
+// 标题和频道名问 oEmbed，问不到也不要紧（YouTube 不公开时长，要用带密钥的接口）。
+func (f *Fetcher) youtube(ctx context.Context, v Video) *found {
+	base := "https://i.ytimg.com/vi/" + v.ID + "/"
+	r := &found{images: []string{base + "maxresdefault.jpg", base + "hq720.jpg", base + "mqdefault.jpg"}}
+	var o oembed
+	if err := f.getJSON(ctx, youtubeOEmbed+"?"+url.Values{"url": {v.watchURL()}, "format": {"json"}}.Encode(), &o); err == nil {
+		r.title, r.author = o.Title, o.Author
+	}
+	return r
+}
+
+// oembed 是 oEmbed 接口返回的字段。
+type oembed struct {
+	Title    string `json:"title"`
+	Author   string `json:"author_name"`
+	Thumb    string `json:"thumbnail_url"`
+	Duration int    `json:"duration"` // Vimeo 才有
+}
+
+func (f *Fetcher) bilibili(ctx context.Context, v Video) (*found, error) {
 	q := url.Values{}
 	if strings.HasPrefix(v.ID, "av") {
 		q.Set("aid", v.ID[2:])
@@ -132,87 +175,93 @@ func (f *Fetcher) bilibili(ctx context.Context, v Video) ([]string, int, error) 
 		Code    int    `json:"code"`
 		Message string `json:"message"`
 		Data    struct {
+			Title    string `json:"title"`
 			Pic      string `json:"pic"`
 			Duration int    `json:"duration"`
-			Pages    []struct {
+			Owner    struct {
+				Name string `json:"name"`
+			} `json:"owner"`
+			Pages []struct {
 				Duration int `json:"duration"`
 			} `json:"pages"`
 		} `json:"data"`
 	}
 	if err := f.getJSON(ctx, bilibiliAPI+"?"+q.Encode(), &r); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	switch r.Code {
 	case 0:
 	case -404, 62002, 62004, 62012: // 视频不存在、不可见、审核中、仅自己可见
-		return nil, 0, fmt.Errorf("%w：哔哩哔哩说 %d %s", ErrNoCover, r.Code, r.Message)
+		return nil, fmt.Errorf("%w：哔哩哔哩说 %d %s", ErrNoCover, r.Code, r.Message)
 	default: // -412（请求太频繁被拦）等，过一阵再试
-		return nil, 0, fmt.Errorf("哔哩哔哩接口返回 %d %s", r.Code, r.Message)
+		return nil, fmt.Errorf("哔哩哔哩接口返回 %d %s", r.Code, r.Message)
 	}
 	// 分 P 的视频总时长是各 P 加起来的，链接指的是哪一 P 就用那一 P 的时长。
 	dur := r.Data.Duration
 	if i := max(v.Page, 1) - 1; i < len(r.Data.Pages) {
 		dur = r.Data.Pages[i].Duration
 	}
-	return compact(httpsURL(r.Data.Pic)), dur, nil
+	return &found{images: compact(httpsURL(r.Data.Pic)), duration: dur, title: r.Data.Title, author: r.Data.Owner.Name}, nil
 }
 
-func (f *Fetcher) vimeo(ctx context.Context, v Video) ([]string, int, error) {
+func (f *Fetcher) vimeo(ctx context.Context, v Video) (*found, error) {
 	page := "https://vimeo.com/" + v.ID
 	if v.Hash != "" {
 		page += "/" + v.Hash
 	}
-	var r struct {
-		Thumb    string `json:"thumbnail_url"`
-		Duration int    `json:"duration"`
-	}
+	var r oembed
 	if err := f.getJSON(ctx, vimeoOEmbed+"?"+url.Values{"url": {page}, "width": {"1280"}}.Encode(), &r); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	// 缩略图地址末尾是尺寸（…-d_640、…-d_295x166），换成 1280 宽的；没有这么大的图时退回原地址。
 	var urls []string
 	if m := reVimeoSize.FindStringIndex(r.Thumb); m != nil {
 		urls = append(urls, r.Thumb[:m[0]]+"_1280")
 	}
-	return compact(append(urls, r.Thumb)...), r.Duration, nil
+	return &found{images: compact(append(urls, r.Thumb)...), duration: r.Duration, title: r.Title, author: r.Author}, nil
 }
 
 var reVimeoSize = regexp.MustCompile(`_[0-9]+(x[0-9]+)?$`)
 
-func (f *Fetcher) dailymotion(ctx context.Context, v Video) ([]string, int, error) {
+func (f *Fetcher) dailymotion(ctx context.Context, v Video) (*found, error) {
 	var r struct {
 		T720     string `json:"thumbnail_720_url"`
 		T480     string `json:"thumbnail_480_url"`
 		Duration int    `json:"duration"`
+		Title    string `json:"title"`
+		Owner    string `json:"owner.screenname"`
 	}
-	q := url.Values{"fields": {"thumbnail_720_url,thumbnail_480_url,duration"}}
+	q := url.Values{"fields": {"thumbnail_720_url,thumbnail_480_url,duration,title,owner.screenname"}}
 	if err := f.getJSON(ctx, dailymotionAPI+url.PathEscape(v.ID)+"?"+q.Encode(), &r); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	return compact(r.T720, r.T480), r.Duration, nil
+	return &found{images: compact(r.T720, r.T480), duration: r.Duration, title: r.Title, author: r.Owner}, nil
 }
 
-func (f *Fetcher) niconico(ctx context.Context, v Video) ([]string, int, error) {
+func (f *Fetcher) niconico(ctx context.Context, v Video) (*found, error) {
 	body, err := f.get(ctx, niconicoAPI+url.PathEscape(v.ID), apiMaxBytes)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	var r struct {
 		Status string `xml:"status,attr"`
 		Thumb  struct {
-			URL    string `xml:"thumbnail_url"`
-			Length string `xml:"length"`
+			Title   string `xml:"title"`
+			URL     string `xml:"thumbnail_url"`
+			Length  string `xml:"length"`
+			User    string `xml:"user_nickname"`
+			Channel string `xml:"ch_name"`
 		} `xml:"thumb"`
 		Error struct {
 			Code string `xml:"code"`
 		} `xml:"error"`
 	}
 	if err := xml.Unmarshal(body, &r); err != nil {
-		return nil, 0, fmt.Errorf("niconico 返回的不是 XML：%w", err)
+		return nil, fmt.Errorf("niconico 返回的不是 XML：%w", err)
 	}
 	if r.Status != "ok" {
 		// DELETED、NOT_FOUND、COMMUNITY（只给社区成员看）都不会变好。
-		return nil, 0, fmt.Errorf("%w：niconico 说 %s", ErrNoCover, r.Error.Code)
+		return nil, fmt.Errorf("%w：niconico 说 %s", ErrNoCover, r.Error.Code)
 	}
 	// 缩略图加 .L 是大图（不是每个视频都有），加 .M 是中图，都没有就用原来的小图。
 	t := httpsURL(r.Thumb.URL)
@@ -220,44 +269,47 @@ func (f *Fetcher) niconico(ctx context.Context, v Video) ([]string, int, error) 
 	if t != "" {
 		urls = []string{t + ".L", t + ".M", t}
 	}
-	return urls, clock(r.Thumb.Length), nil
+	author := r.Thumb.User
+	if author == "" {
+		author = r.Thumb.Channel // 频道的视频没有投稿人，用频道名
+	}
+	return &found{images: urls, duration: clock(r.Thumb.Length), title: r.Thumb.Title, author: author}, nil
 }
 
-func (f *Fetcher) tiktok(ctx context.Context, v Video) ([]string, int, error) {
-	var r struct {
-		Thumb string `json:"thumbnail_url"`
-	}
+func (f *Fetcher) tiktok(ctx context.Context, v Video) (*found, error) {
+	var r oembed
 	if err := f.getJSON(ctx, tiktokOEmbed+"?"+url.Values{"url": {v.watchURL()}}.Encode(), &r); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	return compact(r.Thumb), 0, nil
+	return &found{images: compact(r.Thumb), title: r.Title, author: r.Author}, nil
 }
 
-var (
-	reAcfunCover = regexp.MustCompile(`"coverUrl":("(?:[^"\\]|\\.){1,1000}")`)
-	reAcfunDur   = regexp.MustCompile(`"durationMillis":([0-9]{1,10})`)
-)
+var acfunInfo = []byte("window.videoInfo = ")
 
-// acfun 从视频页里找封面：AcFun 没有公开的接口，页面里内嵌的 JSON 带着封面地址和时长。
-func (f *Fetcher) acfun(ctx context.Context, v Video) ([]string, int, error) {
+// acfun 从视频页里找封面：AcFun 没有公开的接口，页面里内嵌的 window.videoInfo 是一段 JSON，
+// 带着封面地址、时长、标题和 UP 主。
+func (f *Fetcher) acfun(ctx context.Context, v Video) (*found, error) {
 	body, err := f.get(ctx, "https://www.acfun.cn/v/ac"+v.ID, apiMaxBytes)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	m := reAcfunCover.FindSubmatch(body)
-	if m == nil {
-		return nil, 0, fmt.Errorf("%w：AcFun 页面里没有封面", ErrNoCover)
+	i := bytes.Index(body, acfunInfo)
+	if i < 0 {
+		return nil, fmt.Errorf("%w：AcFun 页面里没有视频信息", ErrNoCover)
 	}
-	var cover string
-	if err := json.Unmarshal(m[1], &cover); err != nil {
-		return nil, 0, fmt.Errorf("%w：AcFun 页面里的封面地址读不出来", ErrNoCover)
+	var r struct {
+		Title    string `json:"title"`
+		Cover    string `json:"coverUrl"`
+		Duration int    `json:"durationMillis"`
+		User     struct {
+			Name string `json:"name"`
+		} `json:"user"`
 	}
-	dur := 0
-	if d := reAcfunDur.FindSubmatch(body); d != nil {
-		ms, _ := strconv.Atoi(string(d[1]))
-		dur = (ms + 500) / 1000
+	// Decoder 只读开头的一个 JSON 值，后面的脚本不管。
+	if err := json.NewDecoder(bytes.NewReader(body[i+len(acfunInfo):])).Decode(&r); err != nil {
+		return nil, fmt.Errorf("%w：AcFun 页面里的视频信息读不出来", ErrNoCover)
 	}
-	return compact(httpsURL(cover)), dur, nil
+	return &found{images: compact(httpsURL(r.Cover)), duration: (r.Duration + 500) / 1000, title: r.Title, author: r.User.Name}, nil
 }
 
 // download 按顺序下载封面地址，返回第一张拿到的图。地址都是 404 时返回 ErrNoCover。
@@ -473,4 +525,31 @@ func FormatDuration(sec int) string {
 		return fmt.Sprintf("%d:%02d:%02d", h, m, s)
 	}
 	return fmt.Sprintf("%d:%02d", m, s)
+}
+
+// cleanText 整理网站给的标题、名字：去掉控制字符和看不见的格式字符，空白合成一个空格，最多留 n 个字（超了加省略号）。
+func cleanText(s string, n int) string {
+	var b strings.Builder
+	space := false
+	count := 0
+	for _, r := range strings.TrimSpace(s) {
+		if unicode.IsSpace(r) {
+			space = true
+			continue
+		}
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == utf8.RuneError {
+			continue
+		}
+		if space && b.Len() > 0 {
+			b.WriteByte(' ')
+			count++
+		}
+		space = false
+		if count >= n {
+			return strings.TrimSpace(b.String()) + "…"
+		}
+		b.WriteRune(r)
+		count++
+	}
+	return b.String()
 }

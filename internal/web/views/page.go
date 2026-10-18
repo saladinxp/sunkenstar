@@ -403,6 +403,22 @@ func threadVideo(t *ent.Thread) (video.Video, bool) {
 	return video.Parse(t.VideoURL)
 }
 
+// videoSiteName 是信息栏里视频网站的名字；直链没有网站，写它的域名。
+func videoSiteName(ctx context.Context, v video.Video) string {
+	if v.Site == video.File {
+		return v.Host()
+	}
+	return i18n.T(ctx, "video.site."+string(v.Site))
+}
+
+// videoOpenLabel 是信息栏右边"去原网站看"的链接文字。
+func videoOpenLabel(ctx context.Context, v video.Video) string {
+	if v.Site == video.File {
+		return i18n.T(ctx, "video.open_file")
+	}
+	return i18n.T(ctx, "video.open", i18n.T(ctx, "video.site."+string(v.Site)))
+}
+
 // hasCover 表示列表里要不要给这个主题显示视频封面：是视频帖，也抓到了封面。
 func hasCover(t *ent.Thread) bool { return t != nil && t.VideoURL != "" && t.VideoThumb != "" }
 

@@ -32,6 +32,9 @@ func (Thread) Fields() []ent.Field {
 		field.String("video_cover").Default("").MaxLen(1024),
 		field.String("video_thumb").Default("").MaxLen(1024),
 		field.Int("video_duration").Default(0).NonNegative(),
+		// 抓封面时顺便拿到的视频标题和上传的人（UP 主、频道），帖子页大播放器下面的信息栏用。拿不到时为空。
+		field.String("video_title").Default("").MaxLen(600),
+		field.String("video_author").Default("").MaxLen(200),
 		// video_cover_for 是上面的封面按哪个视频地址处理过（抓到了，或者确定拿不到）。
 		// 和 video_url 不一样时说明还没抓，启动时和每小时会补抓；换了视频时封面跟着清空。
 		field.String("video_cover_for").Default("").MaxLen(2048),

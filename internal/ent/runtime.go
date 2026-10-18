@@ -508,8 +508,20 @@ func init() {
 	thread.DefaultVideoDuration = threadDescVideoDuration.Default.(int)
 	// thread.VideoDurationValidator is a validator for the "video_duration" field. It is called by the builders before save.
 	thread.VideoDurationValidator = threadDescVideoDuration.Validators[0].(func(int) error)
+	// threadDescVideoTitle is the schema descriptor for video_title field.
+	threadDescVideoTitle := threadFields[14].Descriptor()
+	// thread.DefaultVideoTitle holds the default value on creation for the video_title field.
+	thread.DefaultVideoTitle = threadDescVideoTitle.Default.(string)
+	// thread.VideoTitleValidator is a validator for the "video_title" field. It is called by the builders before save.
+	thread.VideoTitleValidator = threadDescVideoTitle.Validators[0].(func(string) error)
+	// threadDescVideoAuthor is the schema descriptor for video_author field.
+	threadDescVideoAuthor := threadFields[15].Descriptor()
+	// thread.DefaultVideoAuthor holds the default value on creation for the video_author field.
+	thread.DefaultVideoAuthor = threadDescVideoAuthor.Default.(string)
+	// thread.VideoAuthorValidator is a validator for the "video_author" field. It is called by the builders before save.
+	thread.VideoAuthorValidator = threadDescVideoAuthor.Validators[0].(func(string) error)
 	// threadDescVideoCoverFor is the schema descriptor for video_cover_for field.
-	threadDescVideoCoverFor := threadFields[14].Descriptor()
+	threadDescVideoCoverFor := threadFields[16].Descriptor()
 	// thread.DefaultVideoCoverFor holds the default value on creation for the video_cover_for field.
 	thread.DefaultVideoCoverFor = threadDescVideoCoverFor.Default.(string)
 	// thread.VideoCoverForValidator is a validator for the "video_cover_for" field. It is called by the builders before save.

@@ -46,6 +46,10 @@ const (
 	FieldVideoThumb = "video_thumb"
 	// FieldVideoDuration holds the string denoting the video_duration field in the database.
 	FieldVideoDuration = "video_duration"
+	// FieldVideoTitle holds the string denoting the video_title field in the database.
+	FieldVideoTitle = "video_title"
+	// FieldVideoAuthor holds the string denoting the video_author field in the database.
+	FieldVideoAuthor = "video_author"
 	// FieldVideoCoverFor holds the string denoting the video_cover_for field in the database.
 	FieldVideoCoverFor = "video_cover_for"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
@@ -111,6 +115,8 @@ var Columns = []string{
 	FieldVideoCover,
 	FieldVideoThumb,
 	FieldVideoDuration,
+	FieldVideoTitle,
+	FieldVideoAuthor,
 	FieldVideoCoverFor,
 	FieldDeletedAt,
 	FieldDeletedBy,
@@ -167,6 +173,14 @@ var (
 	DefaultVideoDuration int
 	// VideoDurationValidator is a validator for the "video_duration" field. It is called by the builders before save.
 	VideoDurationValidator func(int) error
+	// DefaultVideoTitle holds the default value on creation for the "video_title" field.
+	DefaultVideoTitle string
+	// VideoTitleValidator is a validator for the "video_title" field. It is called by the builders before save.
+	VideoTitleValidator func(string) error
+	// DefaultVideoAuthor holds the default value on creation for the "video_author" field.
+	DefaultVideoAuthor string
+	// VideoAuthorValidator is a validator for the "video_author" field. It is called by the builders before save.
+	VideoAuthorValidator func(string) error
 	// DefaultVideoCoverFor holds the default value on creation for the "video_cover_for" field.
 	DefaultVideoCoverFor string
 	// VideoCoverForValidator is a validator for the "video_cover_for" field. It is called by the builders before save.
@@ -259,6 +273,16 @@ func ByVideoThumb(opts ...sql.OrderTermOption) OrderOption {
 // ByVideoDuration orders the results by the video_duration field.
 func ByVideoDuration(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVideoDuration, opts...).ToFunc()
+}
+
+// ByVideoTitle orders the results by the video_title field.
+func ByVideoTitle(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVideoTitle, opts...).ToFunc()
+}
+
+// ByVideoAuthor orders the results by the video_author field.
+func ByVideoAuthor(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVideoAuthor, opts...).ToFunc()
 }
 
 // ByVideoCoverFor orders the results by the video_cover_for field.

@@ -191,6 +191,7 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 				if v := markdown.FirstVideo(body); v != t.VideoURL {
 					err := tx.Thread.UpdateOneID(t.ID).SetVideoURL(v).
 						SetVideoCover("").SetVideoThumb("").SetVideoDuration(0).SetVideoCoverFor("").
+						SetVideoTitle("").SetVideoAuthor("").
 						Exec(ctx)
 					if err != nil {
 						return err

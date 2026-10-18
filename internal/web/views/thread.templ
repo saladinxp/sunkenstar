@@ -5,6 +5,7 @@ import (
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/markdown"
+	"sunkenstar/internal/video"
 )
 
 // ThreadPage 是帖子页：标题区、楼层，宽屏时右边有一栏回复按钮和楼层数。
@@ -123,16 +124,40 @@ templ topicHero(d ThreadData) {
 	</header>
 }
 
-// videoHero 是视频帖标题下面的大播放器，和正文里的视频一样点了才加载；抓到了封面就铺上封面、写上时长。
-// 竖屏视频放在一条深色底上，居中；有封面时深色底是封面放大、模糊以后的样子。
+// videoHero 是视频帖标题下面的大播放器：一块带框的"屏幕"，下面一条信息栏。
+// 屏幕和正文里的视频一样点了才加载，抓到了封面就铺上封面；竖屏视频放在一条深色底上居中，
+// 有封面时深色底是封面放大、模糊以后的样子。
+// 信息栏是抓封面时拿到的标题、上传的人和时长（拿不到时只有网站名），右边是去原网站看的链接。
 templ videoHero(d ThreadData) {
 	if v, ok := d.heroVideo(); ok {
-		<div class={ "video-hero", templ.KV("video-hero-tall", v.Tall) }>
-			if v.Tall && d.Thread.VideoCover != "" {
-				<img class="video-hero-bg" src={ d.Thread.VideoCover } alt="" aria-hidden="true" decoding="async"/>
-			}
-			@templ.Raw(markdown.VideoPosterHTML(v, d.Thread.VideoCover, d.Thread.VideoDuration))
-		</div>
+		<figure class={ "video-hero", "tv-" + string(v.Site), templ.KV("video-hero-tall", v.Tall) }>
+			<div class="vh-stage">
+				if v.Tall && d.Thread.VideoCover != "" {
+					<img class="video-hero-bg" src={ d.Thread.VideoCover } alt="" aria-hidden="true" decoding="async"/>
+				}
+				@templ.Raw(markdown.VideoPosterHTML(v, d.Thread.VideoCover))
+			</div>
+			<figcaption class="vh-bar">
+				<div class="vh-text">
+					if d.Thread.VideoTitle != "" {
+						<p class="vh-title" title={ d.Thread.VideoTitle }>{ d.Thread.VideoTitle }</p>
+					}
+					<p class="vh-meta">
+						<span class="vh-site">{ videoSiteName(ctx, v) }</span>
+						if d.Thread.VideoAuthor != "" {
+							<span class="vh-author">{ d.Thread.VideoAuthor }</span>
+						}
+						if dur := video.FormatDuration(d.Thread.VideoDuration); dur != "" {
+							<span class="vh-dur"><span class="sr-only">{ i18n.T(ctx, "video.duration") }</span>{ dur }</span>
+						}
+					</p>
+				</div>
+				<a class="vh-open" href={ templ.SafeURL(v.URL) } target="_blank" rel="nofollow ugc noopener">
+					{ videoOpenLabel(ctx, v) }
+					<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M6 3.5H3.5v9h9V10M9 3.5h3.5V7M12.5 3.5 7 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+				</a>
+			</figcaption>
+		</figure>
 	}
 }
 

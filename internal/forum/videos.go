@@ -27,8 +27,9 @@ func (s *Service) CoverTodo(ctx context.Context, limit int) ([]*ent.Thread, erro
 
 // VideoCover 是抓封面的结果。Cover 和 Thumb 为空表示确定拿不到封面，以后不再抓。
 type VideoCover struct {
-	Cover, Thumb string
-	Duration     int
+	Cover, Thumb  string
+	Duration      int
+	Title, Author string // 视频标题和上传的人，不知道时为空
 }
 
 // SetVideoCover 记下主题 threadID 的封面。videoURL 是开始抓的时候主题的视频地址：
@@ -40,6 +41,7 @@ func (s *Service) SetVideoCover(ctx context.Context, threadID int, videoURL stri
 	n, err := s.db.Thread.Update().
 		Where(thread.ID(threadID), thread.VideoURL(videoURL)).
 		SetVideoCover(c.Cover).SetVideoThumb(c.Thumb).SetVideoDuration(max(c.Duration, 0)).
+		SetVideoTitle(clip(c.Title, 600)).SetVideoAuthor(clip(c.Author, 200)).
 		SetVideoCoverFor(videoURL).
 		Save(ctx)
 	return n > 0, err

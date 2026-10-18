@@ -33,9 +33,14 @@ func TestVideoThread(t *testing.T) {
 	}
 
 	// 帖子页：标题下面一个大播放器，1 楼正文里不再重复，前后的文字还在。
-	hero := `<div class="video-hero"><figure class="video" data-site="bilibili"><a class="video-cover" href="https://www.bilibili.com/video/BV1GJ411x7h7" data-embed="https://player.bilibili.com/player.html?autoplay=1&amp;bvid=BV1GJ411x7h7&amp;p=1"`
+	hero := `<figure class="video-hero tv-bilibili"><div class="vh-stage"><figure class="video" data-site="bilibili"><a class="video-cover" href="https://www.bilibili.com/video/BV1GJ411x7h7" data-embed="https://player.bilibili.com/player.html?autoplay=1&amp;bvid=BV1GJ411x7h7&amp;p=1"`
 	if !strings.Contains(html, hero) {
 		t.Fatal("帖子页应有大播放器")
+	}
+	// 没抓封面（测试默认关着）：信息栏只有网站名和去原网站看的链接。
+	if !strings.Contains(html, `<span class="vh-site">哔哩哔哩</span>`) || strings.Contains(html, "vh-title") ||
+		!strings.Contains(html, `<a class="vh-open" href="https://www.bilibili.com/video/BV1GJ411x7h7" target="_blank" rel="nofollow ugc noopener">去哔哩哔哩看`) {
+		t.Fatal("信息栏应写着网站名和去原网站看的链接")
 	}
 	if strings.Count(html, `<figure class="video"`) != 1 || !strings.Contains(html, "<p>先说两句</p>") || !strings.Contains(html, "<p>后面的介绍</p>") {
 		t.Fatal("1 楼正文里的视频应该去掉，文字留着")
@@ -92,6 +97,14 @@ func TestVideoThread(t *testing.T) {
 	id2, _ := strconv.Atoi(strings.TrimPrefix(res.Request.URL.Path, "/t/"))
 	if th2, _ := e.svc.Thread(ctx, id2); th2.VideoURL != "" {
 		t.Fatalf("不该是视频帖：%q", th2.VideoURL)
+	}
+
+	// 直链视频帖：信息栏写视频文件的域名，链接是"打开视频文件"。
+	res, html = e.do(alice, "POST", "/new", url.Values{"board": {board}, "title": {"直链"}, "body": {"https://cdn.example.com/clip.mp4"}}, nil)
+	expect(t, res, 200)
+	if !strings.Contains(html, `<figure class="video-hero tv-file"><div class="vh-stage"><figure class="video video-file">`) ||
+		!strings.Contains(html, `<span class="vh-site">cdn.example.com</span>`) || !strings.Contains(html, `>打开视频文件`) {
+		t.Fatal("直链视频帖的大播放器不对")
 	}
 }
 

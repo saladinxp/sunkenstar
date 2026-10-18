@@ -225,6 +225,34 @@ func (_c *ThreadCreate) SetNillableVideoDuration(v *int) *ThreadCreate {
 	return _c
 }
 
+// SetVideoTitle sets the "video_title" field.
+func (_c *ThreadCreate) SetVideoTitle(v string) *ThreadCreate {
+	_c.mutation.SetVideoTitle(v)
+	return _c
+}
+
+// SetNillableVideoTitle sets the "video_title" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableVideoTitle(v *string) *ThreadCreate {
+	if v != nil {
+		_c.SetVideoTitle(*v)
+	}
+	return _c
+}
+
+// SetVideoAuthor sets the "video_author" field.
+func (_c *ThreadCreate) SetVideoAuthor(v string) *ThreadCreate {
+	_c.mutation.SetVideoAuthor(v)
+	return _c
+}
+
+// SetNillableVideoAuthor sets the "video_author" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableVideoAuthor(v *string) *ThreadCreate {
+	if v != nil {
+		_c.SetVideoAuthor(*v)
+	}
+	return _c
+}
+
 // SetVideoCoverFor sets the "video_cover_for" field.
 func (_c *ThreadCreate) SetVideoCoverFor(v string) *ThreadCreate {
 	_c.mutation.SetVideoCoverFor(v)
@@ -380,6 +408,14 @@ func (_c *ThreadCreate) defaults() {
 		v := thread.DefaultVideoDuration
 		_c.mutation.SetVideoDuration(v)
 	}
+	if _, ok := _c.mutation.VideoTitle(); !ok {
+		v := thread.DefaultVideoTitle
+		_c.mutation.SetVideoTitle(v)
+	}
+	if _, ok := _c.mutation.VideoAuthor(); !ok {
+		v := thread.DefaultVideoAuthor
+		_c.mutation.SetVideoAuthor(v)
+	}
 	if _, ok := _c.mutation.VideoCoverFor(); !ok {
 		v := thread.DefaultVideoCoverFor
 		_c.mutation.SetVideoCoverFor(v)
@@ -466,6 +502,22 @@ func (_c *ThreadCreate) check() error {
 	if v, ok := _c.mutation.VideoDuration(); ok {
 		if err := thread.VideoDurationValidator(v); err != nil {
 			return &ValidationError{Name: "video_duration", err: fmt.Errorf(`ent: validator failed for field "Thread.video_duration": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.VideoTitle(); !ok {
+		return &ValidationError{Name: "video_title", err: errors.New(`ent: missing required field "Thread.video_title"`)}
+	}
+	if v, ok := _c.mutation.VideoTitle(); ok {
+		if err := thread.VideoTitleValidator(v); err != nil {
+			return &ValidationError{Name: "video_title", err: fmt.Errorf(`ent: validator failed for field "Thread.video_title": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.VideoAuthor(); !ok {
+		return &ValidationError{Name: "video_author", err: errors.New(`ent: missing required field "Thread.video_author"`)}
+	}
+	if v, ok := _c.mutation.VideoAuthor(); ok {
+		if err := thread.VideoAuthorValidator(v); err != nil {
+			return &ValidationError{Name: "video_author", err: fmt.Errorf(`ent: validator failed for field "Thread.video_author": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.VideoCoverFor(); !ok {
@@ -560,6 +612,14 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.VideoDuration(); ok {
 		_spec.SetField(thread.FieldVideoDuration, field.TypeInt, value)
 		_node.VideoDuration = value
+	}
+	if value, ok := _c.mutation.VideoTitle(); ok {
+		_spec.SetField(thread.FieldVideoTitle, field.TypeString, value)
+		_node.VideoTitle = value
+	}
+	if value, ok := _c.mutation.VideoAuthor(); ok {
+		_spec.SetField(thread.FieldVideoAuthor, field.TypeString, value)
+		_node.VideoAuthor = value
 	}
 	if value, ok := _c.mutation.VideoCoverFor(); ok {
 		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)
@@ -899,6 +959,30 @@ func (u *ThreadUpsert) UpdateVideoDuration() *ThreadUpsert {
 // AddVideoDuration adds v to the "video_duration" field.
 func (u *ThreadUpsert) AddVideoDuration(v int) *ThreadUpsert {
 	u.Add(thread.FieldVideoDuration, v)
+	return u
+}
+
+// SetVideoTitle sets the "video_title" field.
+func (u *ThreadUpsert) SetVideoTitle(v string) *ThreadUpsert {
+	u.Set(thread.FieldVideoTitle, v)
+	return u
+}
+
+// UpdateVideoTitle sets the "video_title" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateVideoTitle() *ThreadUpsert {
+	u.SetExcluded(thread.FieldVideoTitle)
+	return u
+}
+
+// SetVideoAuthor sets the "video_author" field.
+func (u *ThreadUpsert) SetVideoAuthor(v string) *ThreadUpsert {
+	u.Set(thread.FieldVideoAuthor, v)
+	return u
+}
+
+// UpdateVideoAuthor sets the "video_author" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateVideoAuthor() *ThreadUpsert {
+	u.SetExcluded(thread.FieldVideoAuthor)
 	return u
 }
 
@@ -1243,6 +1327,34 @@ func (u *ThreadUpsertOne) AddVideoDuration(v int) *ThreadUpsertOne {
 func (u *ThreadUpsertOne) UpdateVideoDuration() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateVideoDuration()
+	})
+}
+
+// SetVideoTitle sets the "video_title" field.
+func (u *ThreadUpsertOne) SetVideoTitle(v string) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoTitle(v)
+	})
+}
+
+// UpdateVideoTitle sets the "video_title" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateVideoTitle() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoTitle()
+	})
+}
+
+// SetVideoAuthor sets the "video_author" field.
+func (u *ThreadUpsertOne) SetVideoAuthor(v string) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoAuthor(v)
+	})
+}
+
+// UpdateVideoAuthor sets the "video_author" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateVideoAuthor() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoAuthor()
 	})
 }
 
@@ -1762,6 +1874,34 @@ func (u *ThreadUpsertBulk) AddVideoDuration(v int) *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) UpdateVideoDuration() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateVideoDuration()
+	})
+}
+
+// SetVideoTitle sets the "video_title" field.
+func (u *ThreadUpsertBulk) SetVideoTitle(v string) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoTitle(v)
+	})
+}
+
+// UpdateVideoTitle sets the "video_title" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateVideoTitle() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoTitle()
+	})
+}
+
+// SetVideoAuthor sets the "video_author" field.
+func (u *ThreadUpsertBulk) SetVideoAuthor(v string) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetVideoAuthor(v)
+	})
+}
+
+// UpdateVideoAuthor sets the "video_author" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateVideoAuthor() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateVideoAuthor()
 	})
 }
 
