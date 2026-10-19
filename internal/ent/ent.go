@@ -16,6 +16,9 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/poll"
+	"sunkenstar/internal/ent/polloption"
+	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -99,6 +102,9 @@ func checkColumn(t, c string) error {
 			modlog.Table:       modlog.ValidColumn,
 			notification.Table: notification.ValidColumn,
 			passkey.Table:      passkey.ValidColumn,
+			poll.Table:         poll.ValidColumn,
+			polloption.Table:   polloption.ValidColumn,
+			pollvote.Table:     pollvote.ValidColumn,
 			post.Table:         post.ValidColumn,
 			reaction.Table:     reaction.ValidColumn,
 			report.Table:       report.ValidColumn,

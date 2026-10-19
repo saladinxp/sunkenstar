@@ -165,7 +165,7 @@ templ videoHero(d ThreadData) {
 templ opPost(d ThreadData) {
 	if op := d.opShown(); op != nil {
 		<ol class="posts posts-op">
-			@PostItem(d.Thread, op, d.Reactions[op.ID], d.Viewer, d.Comments[op.ID])
+			@postItem(d.Thread, op, d.Reactions[op.ID], d.Viewer, d.Comments[op.ID], d.Poll, d.Revote)
 		</ol>
 	}
 }
@@ -372,6 +372,11 @@ templ ModBar(d ThreadData) {
 // PostItem 是一层楼，cm 是它下面的楼中楼。回帖成功后 HTMX 也用它渲染新楼层，追加到列表末尾。
 // 删除的楼层保留位置（楼层号连续），只显示提示；版主还能展开原文、恢复。
 templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer, cm CommentBlock) {
+	@postItem(t, post, reactions, v, cm, nil, false)
+}
+
+// postItem 是 PostItem 的内容；1 楼还可能带着投票卡（pv 不为空，revote 是点了"改投"）。
+templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer, cm CommentBlock, pv *forum.PollView, revote bool) {
 	<li class={ "post", templ.KV("post-op", post.Floor == 1), templ.KV("post-del", post.DeletedAt != nil) } id={ "f" + itoa(post.Floor) }>
 		<a class={ avatarClass(authorName(post.Edges.Author)) } href={ userURL(authorName(post.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(post.Edges.Author)) }</a>
 		<div class="post-main">
@@ -415,6 +420,9 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				<div class="post-body">
 					@templ.Raw(post.BodyHTML)
 				</div>
+				if pv != nil {
+					@PollCard(t, pv, v, revote, "")
+				}
 				<footer class="post-foot">
 					@Reactions(post.ID, reactions, v.canReact(t))
 					if v.hasActs(t, post) {

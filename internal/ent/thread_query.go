@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/thread"
@@ -30,6 +31,7 @@ type ThreadQuery struct {
 	withAuthor     *UserQuery
 	withLastPoster *UserQuery
 	withPosts      *PostQuery
+	withPoll       *PollQuery
 	modifiers      []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -148,6 +150,28 @@ func (_q *ThreadQuery) QueryPosts() *PostQuery {
 			sqlgraph.From(thread.Table, thread.FieldID, selector),
 			sqlgraph.To(post.Table, post.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, thread.PostsTable, thread.PostsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryPoll chains the current query on the "poll" edge.
+func (_q *ThreadQuery) QueryPoll() *PollQuery {
+	query := (&PollClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, selector),
+			sqlgraph.To(poll.Table, poll.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, thread.PollTable, thread.PollColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -351,6 +375,7 @@ func (_q *ThreadQuery) Clone() *ThreadQuery {
 		withAuthor:     _q.withAuthor.Clone(),
 		withLastPoster: _q.withLastPoster.Clone(),
 		withPosts:      _q.withPosts.Clone(),
+		withPoll:       _q.withPoll.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -399,6 +424,17 @@ func (_q *ThreadQuery) WithPosts(opts ...func(*PostQuery)) *ThreadQuery {
 		opt(query)
 	}
 	_q.withPosts = query
+	return _q
+}
+
+// WithPoll tells the query-builder to eager-load the nodes that are connected to
+// the "poll" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ThreadQuery) WithPoll(opts ...func(*PollQuery)) *ThreadQuery {
+	query := (&PollClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withPoll = query
 	return _q
 }
 
@@ -480,11 +516,12 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 	var (
 		nodes       = []*Thread{}
 		_spec       = _q.querySpec()
-		loadedTypes = [4]bool{
+		loadedTypes = [5]bool{
 			_q.withBoard != nil,
 			_q.withAuthor != nil,
 			_q.withLastPoster != nil,
 			_q.withPosts != nil,
+			_q.withPoll != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -530,6 +567,12 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 		if err := _q.loadPosts(ctx, query, nodes,
 			func(n *Thread) { n.Edges.Posts = []*Post{} },
 			func(n *Thread, e *Post) { n.Edges.Posts = append(n.Edges.Posts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withPoll; query != nil {
+		if err := _q.loadPoll(ctx, query, nodes, nil,
+			func(n *Thread, e *Poll) { n.Edges.Poll = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -641,6 +684,33 @@ func (_q *ThreadQuery) loadPosts(ctx context.Context, query *PostQuery, nodes []
 	}
 	query.Where(predicate.Post(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(thread.PostsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ThreadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ThreadQuery) loadPoll(ctx context.Context, query *PollQuery, nodes []*Thread, init func(*Thread), assign func(*Thread, *Poll)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Thread)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(poll.FieldThreadID)
+	}
+	query.Where(predicate.Poll(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(thread.PollColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

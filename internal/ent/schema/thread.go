@@ -38,6 +38,8 @@ func (Thread) Fields() []ent.Field {
 		// video_cover_for 是上面的封面按哪个视频地址处理过（抓到了，或者确定拿不到）。
 		// 和 video_url 不一样时说明还没抓，启动时和每小时会补抓；换了视频时封面跟着清空。
 		field.String("video_cover_for").Default("").MaxLen(2048),
+		// 有没有投票（polls 表里有这个主题的一行）。列表里标"投票"用，不用再查一次投票表。
+		field.Bool("is_poll").Default(false),
 		// 删除主题也是软删除：列表里不再出现，版主和管理员还能看到、能恢复。
 		field.Time("deleted_at").Optional().Nillable(),
 		field.Int("deleted_by").Optional().Nillable(),
@@ -50,6 +52,7 @@ func (Thread) Edges() []ent.Edge {
 		edge.From("author", User.Type).Ref("threads").Field("author_id").Unique().Required(),
 		edge.From("last_poster", User.Type).Ref("last_posted_threads").Field("last_poster_id").Unique(),
 		edge.To("posts", Post.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("poll", Poll.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

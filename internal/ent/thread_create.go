@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
@@ -267,6 +268,20 @@ func (_c *ThreadCreate) SetNillableVideoCoverFor(v *string) *ThreadCreate {
 	return _c
 }
 
+// SetIsPoll sets the "is_poll" field.
+func (_c *ThreadCreate) SetIsPoll(v bool) *ThreadCreate {
+	_c.mutation.SetIsPoll(v)
+	return _c
+}
+
+// SetNillableIsPoll sets the "is_poll" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableIsPoll(v *bool) *ThreadCreate {
+	if v != nil {
+		_c.SetIsPoll(*v)
+	}
+	return _c
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_c *ThreadCreate) SetDeletedAt(v time.Time) *ThreadCreate {
 	_c.mutation.SetDeletedAt(v)
@@ -323,6 +338,25 @@ func (_c *ThreadCreate) AddPosts(v ...*Post) *ThreadCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddPostIDs(ids...)
+}
+
+// SetPollID sets the "poll" edge to the Poll entity by ID.
+func (_c *ThreadCreate) SetPollID(id int) *ThreadCreate {
+	_c.mutation.SetPollID(id)
+	return _c
+}
+
+// SetNillablePollID sets the "poll" edge to the Poll entity by ID if the given value is not nil.
+func (_c *ThreadCreate) SetNillablePollID(id *int) *ThreadCreate {
+	if id != nil {
+		_c = _c.SetPollID(*id)
+	}
+	return _c
+}
+
+// SetPoll sets the "poll" edge to the Poll entity.
+func (_c *ThreadCreate) SetPoll(v *Poll) *ThreadCreate {
+	return _c.SetPollID(v.ID)
 }
 
 // Mutation returns the ThreadMutation object of the builder.
@@ -419,6 +453,10 @@ func (_c *ThreadCreate) defaults() {
 	if _, ok := _c.mutation.VideoCoverFor(); !ok {
 		v := thread.DefaultVideoCoverFor
 		_c.mutation.SetVideoCoverFor(v)
+	}
+	if _, ok := _c.mutation.IsPoll(); !ok {
+		v := thread.DefaultIsPoll
+		_c.mutation.SetIsPoll(v)
 	}
 }
 
@@ -528,6 +566,9 @@ func (_c *ThreadCreate) check() error {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.IsPoll(); !ok {
+		return &ValidationError{Name: "is_poll", err: errors.New(`ent: missing required field "Thread.is_poll"`)}
+	}
 	if len(_c.mutation.BoardIDs()) == 0 {
 		return &ValidationError{Name: "board", err: errors.New(`ent: missing required edge "Thread.board"`)}
 	}
@@ -625,6 +666,10 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)
 		_node.VideoCoverFor = value
 	}
+	if value, ok := _c.mutation.IsPoll(); ok {
+		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)
+		_node.IsPoll = value
+	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
 		_node.DeletedAt = &value
@@ -693,6 +738,22 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(post.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PollIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.PollTable,
+			Columns: []string{thread.PollColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(poll.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -995,6 +1056,18 @@ func (u *ThreadUpsert) SetVideoCoverFor(v string) *ThreadUpsert {
 // UpdateVideoCoverFor sets the "video_cover_for" field to the value that was provided on create.
 func (u *ThreadUpsert) UpdateVideoCoverFor() *ThreadUpsert {
 	u.SetExcluded(thread.FieldVideoCoverFor)
+	return u
+}
+
+// SetIsPoll sets the "is_poll" field.
+func (u *ThreadUpsert) SetIsPoll(v bool) *ThreadUpsert {
+	u.Set(thread.FieldIsPoll, v)
+	return u
+}
+
+// UpdateIsPoll sets the "is_poll" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateIsPoll() *ThreadUpsert {
+	u.SetExcluded(thread.FieldIsPoll)
 	return u
 }
 
@@ -1369,6 +1442,20 @@ func (u *ThreadUpsertOne) SetVideoCoverFor(v string) *ThreadUpsertOne {
 func (u *ThreadUpsertOne) UpdateVideoCoverFor() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateVideoCoverFor()
+	})
+}
+
+// SetIsPoll sets the "is_poll" field.
+func (u *ThreadUpsertOne) SetIsPoll(v bool) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetIsPoll(v)
+	})
+}
+
+// UpdateIsPoll sets the "is_poll" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateIsPoll() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateIsPoll()
 	})
 }
 
@@ -1916,6 +2003,20 @@ func (u *ThreadUpsertBulk) SetVideoCoverFor(v string) *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) UpdateVideoCoverFor() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateVideoCoverFor()
+	})
+}
+
+// SetIsPoll sets the "is_poll" field.
+func (u *ThreadUpsertBulk) SetIsPoll(v bool) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetIsPoll(v)
+	})
+}
+
+// UpdateIsPoll sets the "is_poll" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateIsPoll() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateIsPoll()
 	})
 }
 

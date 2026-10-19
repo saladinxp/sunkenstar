@@ -34,6 +34,17 @@ type thread struct {
 	replies                 []reply
 	comments                []comment
 	reactions               map[string][]string // 用户名 → 给 1 楼点的表情
+	poll                    *poll
+}
+
+// poll 是演示用的投票。votes 是用户名 → 选了第几个选项（从 0 数）。
+type poll struct {
+	question string
+	options  []string
+	max      int
+	days     int
+	show     bool
+	votes    map[string][]int
 }
 
 // Run 写入演示数据。数据库里已经有主题时什么都不做。
@@ -92,7 +103,11 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		at := func(d time.Duration) func() time.Time { return func() time.Time { return start.Add(d) } }
 
 		svc.Now = at(0)
-		th, err := svc.CreateThread(ctx, accounts[t.who], boardID[t.board], t.title, t.body)
+		var in *forum.PollInput
+		if t.poll != nil {
+			in = &forum.PollInput{Question: t.poll.question, Options: t.poll.options, MaxChoices: t.poll.max, Days: t.poll.days, ShowResults: t.poll.show}
+		}
+		th, err := svc.CreatePollThread(ctx, accounts[t.who], boardID[t.board], t.title, t.body, in)
 		if err != nil {
 			return fmt.Errorf("发帖 %q：%w", t.title, err)
 		}
@@ -113,6 +128,22 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 				svc.Now = at(span / 2)
 				if _, err := svc.ToggleReaction(ctx, accounts[who], posts[0].ID, e); err != nil {
 					return err
+				}
+			}
+		}
+		if t.poll != nil {
+			pv, err := svc.Poll(ctx, th, nil)
+			if err != nil {
+				return err
+			}
+			svc.Now = at(span / 3)
+			for who, picks := range t.poll.votes {
+				ids := make([]int, len(picks))
+				for i, k := range picks {
+					ids[i] = pv.Options[k].ID
+				}
+				if err := svc.Vote(ctx, accounts[who], th.ID, ids); err != nil {
+					return fmt.Errorf("投票 %q：%w", t.title, err)
 				}
 			}
 		}
@@ -309,6 +340,22 @@ var zhThreads = []thread{
 		},
 		reactions: map[string][]string{"吃瓜群众": {"😂"}, "小狗子": {"😂"}},
 	},
+	{
+		board: "chat", who: "夜猫子", hoursAgo: 9,
+		title: "周六聚餐吃什么？投一票",
+		body:  "人均一百以内，周六晚上，地铁能到的地方。\n\n最多选两个，投完在下面说说理由，周四晚上定。",
+		poll: &poll{
+			question: "周六晚上吃什么？",
+			options:  []string{"火锅", "烧烤", "日料", "楼下那家沙县"},
+			max:      2, days: 3,
+			votes: map[string][]int{"阿猫": {0, 1}, "小狗子": {0}, "吃瓜群众": {3}, "路人甲": {0, 3}, "Mochi": {2}},
+		},
+		replies: []reply{
+			{"小狗子", "火锅，冬天不吃火锅吃什么", 0},
+			{"吃瓜群众", "沙县怎么了，沙县yyds", 0},
+		},
+		reactions: map[string][]string{"阿猫": {"👍"}},
+	},
 }
 
 var enUsers = []string{"mochi", "nightowl", "pixel", "juniper", "sam"}
@@ -354,5 +401,17 @@ var enThreads = []thread{
 			{"nightowl", "That squirrel had it coming", 0},
 		},
 		reactions: map[string][]string{"nightowl": {"👍"}},
+	}, {
+		board: "games", who: "sam", hoursAgo: 7,
+		title: "When should we do game night?",
+		body:  "Thinking of a weekly session. Pick the slot that works for you.",
+		poll: &poll{
+			options: []string{"Friday 8pm", "Saturday afternoon", "Sunday evening"},
+			max:     1, days: 7, show: true,
+			votes: map[string][]int{"mochi": {0}, "nightowl": {0}, "pixel": {2}, "juniper": {1}},
+		},
+		replies: []reply{
+			{"nightowl", "Friday, obviously. Nobody sleeps anyway.", 0},
+		},
 	},
 }

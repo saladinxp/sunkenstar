@@ -13,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -401,6 +402,21 @@ func (_c *UserCreate) AddReactions(v ...*Reaction) *UserCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddReactionIDs(ids...)
+}
+
+// AddPollVoteIDs adds the "poll_votes" edge to the PollVote entity by IDs.
+func (_c *UserCreate) AddPollVoteIDs(ids ...int) *UserCreate {
+	_c.mutation.AddPollVoteIDs(ids...)
+	return _c
+}
+
+// AddPollVotes adds the "poll_votes" edges to the PollVote entity.
+func (_c *UserCreate) AddPollVotes(v ...*PollVote) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPollVoteIDs(ids...)
 }
 
 // AddModLogIDs adds the "mod_logs" edge to the ModLog entity by IDs.
@@ -947,6 +963,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(reaction.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PollVotesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PollVotesTable,
+			Columns: []string{user.PollVotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pollvote.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

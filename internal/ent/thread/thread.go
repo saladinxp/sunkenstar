@@ -52,6 +52,8 @@ const (
 	FieldVideoAuthor = "video_author"
 	// FieldVideoCoverFor holds the string denoting the video_cover_for field in the database.
 	FieldVideoCoverFor = "video_cover_for"
+	// FieldIsPoll holds the string denoting the is_poll field in the database.
+	FieldIsPoll = "is_poll"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
 	FieldDeletedAt = "deleted_at"
 	// FieldDeletedBy holds the string denoting the deleted_by field in the database.
@@ -64,6 +66,8 @@ const (
 	EdgeLastPoster = "last_poster"
 	// EdgePosts holds the string denoting the posts edge name in mutations.
 	EdgePosts = "posts"
+	// EdgePoll holds the string denoting the poll edge name in mutations.
+	EdgePoll = "poll"
 	// Table holds the table name of the thread in the database.
 	Table = "threads"
 	// BoardTable is the table that holds the board relation/edge.
@@ -94,6 +98,13 @@ const (
 	PostsInverseTable = "posts"
 	// PostsColumn is the table column denoting the posts relation/edge.
 	PostsColumn = "thread_id"
+	// PollTable is the table that holds the poll relation/edge.
+	PollTable = "polls"
+	// PollInverseTable is the table name for the Poll entity.
+	// It exists in this package in order to avoid circular dependency with the "poll" package.
+	PollInverseTable = "polls"
+	// PollColumn is the table column denoting the poll relation/edge.
+	PollColumn = "thread_id"
 )
 
 // Columns holds all SQL columns for thread fields.
@@ -118,6 +129,7 @@ var Columns = []string{
 	FieldVideoTitle,
 	FieldVideoAuthor,
 	FieldVideoCoverFor,
+	FieldIsPoll,
 	FieldDeletedAt,
 	FieldDeletedBy,
 }
@@ -185,6 +197,8 @@ var (
 	DefaultVideoCoverFor string
 	// VideoCoverForValidator is a validator for the "video_cover_for" field. It is called by the builders before save.
 	VideoCoverForValidator func(string) error
+	// DefaultIsPoll holds the default value on creation for the "is_poll" field.
+	DefaultIsPoll bool
 )
 
 // OrderOption defines the ordering options for the Thread queries.
@@ -290,6 +304,11 @@ func ByVideoCoverFor(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVideoCoverFor, opts...).ToFunc()
 }
 
+// ByIsPoll orders the results by the is_poll field.
+func ByIsPoll(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldIsPoll, opts...).ToFunc()
+}
+
 // ByDeletedAt orders the results by the deleted_at field.
 func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
@@ -334,6 +353,13 @@ func ByPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByPollField orders the results by poll field.
+func ByPollField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPollStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newBoardStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -360,5 +386,12 @@ func newPostsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(PostsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, PostsTable, PostsColumn),
+	)
+}
+func newPollStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PollInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, PollTable, PollColumn),
 	)
 }

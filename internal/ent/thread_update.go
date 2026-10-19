@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/thread"
@@ -310,6 +311,20 @@ func (_u *ThreadUpdate) SetNillableVideoCoverFor(v *string) *ThreadUpdate {
 	return _u
 }
 
+// SetIsPoll sets the "is_poll" field.
+func (_u *ThreadUpdate) SetIsPoll(v bool) *ThreadUpdate {
+	_u.mutation.SetIsPoll(v)
+	return _u
+}
+
+// SetNillableIsPoll sets the "is_poll" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableIsPoll(v *bool) *ThreadUpdate {
+	if v != nil {
+		_u.SetIsPoll(*v)
+	}
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *ThreadUpdate) SetDeletedAt(v time.Time) *ThreadUpdate {
 	_u.mutation.SetDeletedAt(v)
@@ -387,6 +402,25 @@ func (_u *ThreadUpdate) AddPosts(v ...*Post) *ThreadUpdate {
 	return _u.AddPostIDs(ids...)
 }
 
+// SetPollID sets the "poll" edge to the Poll entity by ID.
+func (_u *ThreadUpdate) SetPollID(id int) *ThreadUpdate {
+	_u.mutation.SetPollID(id)
+	return _u
+}
+
+// SetNillablePollID sets the "poll" edge to the Poll entity by ID if the given value is not nil.
+func (_u *ThreadUpdate) SetNillablePollID(id *int) *ThreadUpdate {
+	if id != nil {
+		_u = _u.SetPollID(*id)
+	}
+	return _u
+}
+
+// SetPoll sets the "poll" edge to the Poll entity.
+func (_u *ThreadUpdate) SetPoll(v *Poll) *ThreadUpdate {
+	return _u.SetPollID(v.ID)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdate) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -429,6 +463,12 @@ func (_u *ThreadUpdate) RemovePosts(v ...*Post) *ThreadUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemovePostIDs(ids...)
+}
+
+// ClearPoll clears the "poll" edge to the Poll entity.
+func (_u *ThreadUpdate) ClearPoll() *ThreadUpdate {
+	_u.mutation.ClearPoll()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -603,6 +643,9 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.VideoCoverFor(); ok {
 		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.IsPoll(); ok {
+		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
 	}
@@ -743,6 +786,35 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(post.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PollCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.PollTable,
+			Columns: []string{thread.PollColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(poll.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PollIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.PollTable,
+			Columns: []string{thread.PollColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(poll.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1050,6 +1122,20 @@ func (_u *ThreadUpdateOne) SetNillableVideoCoverFor(v *string) *ThreadUpdateOne 
 	return _u
 }
 
+// SetIsPoll sets the "is_poll" field.
+func (_u *ThreadUpdateOne) SetIsPoll(v bool) *ThreadUpdateOne {
+	_u.mutation.SetIsPoll(v)
+	return _u
+}
+
+// SetNillableIsPoll sets the "is_poll" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableIsPoll(v *bool) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetIsPoll(*v)
+	}
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *ThreadUpdateOne) SetDeletedAt(v time.Time) *ThreadUpdateOne {
 	_u.mutation.SetDeletedAt(v)
@@ -1127,6 +1213,25 @@ func (_u *ThreadUpdateOne) AddPosts(v ...*Post) *ThreadUpdateOne {
 	return _u.AddPostIDs(ids...)
 }
 
+// SetPollID sets the "poll" edge to the Poll entity by ID.
+func (_u *ThreadUpdateOne) SetPollID(id int) *ThreadUpdateOne {
+	_u.mutation.SetPollID(id)
+	return _u
+}
+
+// SetNillablePollID sets the "poll" edge to the Poll entity by ID if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillablePollID(id *int) *ThreadUpdateOne {
+	if id != nil {
+		_u = _u.SetPollID(*id)
+	}
+	return _u
+}
+
+// SetPoll sets the "poll" edge to the Poll entity.
+func (_u *ThreadUpdateOne) SetPoll(v *Poll) *ThreadUpdateOne {
+	return _u.SetPollID(v.ID)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdateOne) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -1169,6 +1274,12 @@ func (_u *ThreadUpdateOne) RemovePosts(v ...*Post) *ThreadUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemovePostIDs(ids...)
+}
+
+// ClearPoll clears the "poll" edge to the Poll entity.
+func (_u *ThreadUpdateOne) ClearPoll() *ThreadUpdateOne {
+	_u.mutation.ClearPoll()
+	return _u
 }
 
 // Where appends a list predicates to the ThreadUpdate builder.
@@ -1373,6 +1484,9 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	if value, ok := _u.mutation.VideoCoverFor(); ok {
 		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.IsPoll(); ok {
+		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
 	}
@@ -1513,6 +1627,35 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(post.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PollCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.PollTable,
+			Columns: []string{thread.PollColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(poll.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PollIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.PollTable,
+			Columns: []string{thread.PollColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(poll.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

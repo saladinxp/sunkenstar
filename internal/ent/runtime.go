@@ -12,6 +12,9 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/poll"
+	"sunkenstar/internal/ent/polloption"
+	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
@@ -310,6 +313,70 @@ func init() {
 	passkeyDescCreatedAt := passkeyFields[4].Descriptor()
 	// passkey.DefaultCreatedAt holds the default value on creation for the created_at field.
 	passkey.DefaultCreatedAt = passkeyDescCreatedAt.Default.(func() time.Time)
+	pollFields := schema.Poll{}.Fields()
+	_ = pollFields
+	// pollDescQuestion is the schema descriptor for question field.
+	pollDescQuestion := pollFields[1].Descriptor()
+	// poll.DefaultQuestion holds the default value on creation for the question field.
+	poll.DefaultQuestion = pollDescQuestion.Default.(string)
+	// poll.QuestionValidator is a validator for the "question" field. It is called by the builders before save.
+	poll.QuestionValidator = pollDescQuestion.Validators[0].(func(string) error)
+	// pollDescMaxChoices is the schema descriptor for max_choices field.
+	pollDescMaxChoices := pollFields[2].Descriptor()
+	// poll.DefaultMaxChoices holds the default value on creation for the max_choices field.
+	poll.DefaultMaxChoices = pollDescMaxChoices.Default.(int)
+	// poll.MaxChoicesValidator is a validator for the "max_choices" field. It is called by the builders before save.
+	poll.MaxChoicesValidator = pollDescMaxChoices.Validators[0].(func(int) error)
+	// pollDescHideResults is the schema descriptor for hide_results field.
+	pollDescHideResults := pollFields[3].Descriptor()
+	// poll.DefaultHideResults holds the default value on creation for the hide_results field.
+	poll.DefaultHideResults = pollDescHideResults.Default.(bool)
+	// pollDescVoters is the schema descriptor for voters field.
+	pollDescVoters := pollFields[6].Descriptor()
+	// poll.DefaultVoters holds the default value on creation for the voters field.
+	poll.DefaultVoters = pollDescVoters.Default.(int)
+	// poll.VotersValidator is a validator for the "voters" field. It is called by the builders before save.
+	poll.VotersValidator = pollDescVoters.Validators[0].(func(int) error)
+	// pollDescCreatedAt is the schema descriptor for created_at field.
+	pollDescCreatedAt := pollFields[7].Descriptor()
+	// poll.DefaultCreatedAt holds the default value on creation for the created_at field.
+	poll.DefaultCreatedAt = pollDescCreatedAt.Default.(func() time.Time)
+	polloptionFields := schema.PollOption{}.Fields()
+	_ = polloptionFields
+	// polloptionDescPosition is the schema descriptor for position field.
+	polloptionDescPosition := polloptionFields[1].Descriptor()
+	// polloption.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	polloption.PositionValidator = polloptionDescPosition.Validators[0].(func(int) error)
+	// polloptionDescText is the schema descriptor for text field.
+	polloptionDescText := polloptionFields[2].Descriptor()
+	// polloption.TextValidator is a validator for the "text" field. It is called by the builders before save.
+	polloption.TextValidator = func() func(string) error {
+		validators := polloptionDescText.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(text string) error {
+			for _, fn := range fns {
+				if err := fn(text); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// polloptionDescVotes is the schema descriptor for votes field.
+	polloptionDescVotes := polloptionFields[3].Descriptor()
+	// polloption.DefaultVotes holds the default value on creation for the votes field.
+	polloption.DefaultVotes = polloptionDescVotes.Default.(int)
+	// polloption.VotesValidator is a validator for the "votes" field. It is called by the builders before save.
+	polloption.VotesValidator = polloptionDescVotes.Validators[0].(func(int) error)
+	pollvoteFields := schema.PollVote{}.Fields()
+	_ = pollvoteFields
+	// pollvoteDescCreatedAt is the schema descriptor for created_at field.
+	pollvoteDescCreatedAt := pollvoteFields[3].Descriptor()
+	// pollvote.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pollvote.DefaultCreatedAt = pollvoteDescCreatedAt.Default.(func() time.Time)
 	postMixin := schema.Post{}.Mixin()
 	postMixinFields0 := postMixin[0].Fields()
 	_ = postMixinFields0
@@ -526,6 +593,10 @@ func init() {
 	thread.DefaultVideoCoverFor = threadDescVideoCoverFor.Default.(string)
 	// thread.VideoCoverForValidator is a validator for the "video_cover_for" field. It is called by the builders before save.
 	thread.VideoCoverForValidator = threadDescVideoCoverFor.Validators[0].(func(string) error)
+	// threadDescIsPoll is the schema descriptor for is_poll field.
+	threadDescIsPoll := threadFields[17].Descriptor()
+	// thread.DefaultIsPoll holds the default value on creation for the is_poll field.
+	thread.DefaultIsPoll = threadDescIsPoll.Default.(bool)
 	uploadFields := schema.Upload{}.Fields()
 	_ = uploadFields
 	// uploadDescKey is the schema descriptor for key field.

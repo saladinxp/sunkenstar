@@ -370,6 +370,7 @@ templ threadCard(t *ent.Thread, d ListData) {
 				<a href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
 			}
 			@videoTag(t)
+			@pollTag(t)
 			if stateName(t) != "active" {
 				<span class="n-box" title={ i18n.T(ctx, "state."+stateName(t)) }>{ stateBox(t) }</span>
 			}
@@ -633,6 +634,7 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 					<span class="tag tag-lock">{ i18n.T(ctx, "thread.locked") }</span>
 				}
 				@videoTag(t)
+				@pollTag(t)
 				if showBoard && boardOf(t) != nil {
 					<a class={ "board-tag", boardVar(boardOf(t).Color) } href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
 				}
@@ -762,6 +764,7 @@ templ ThreadRow(t *ent.Thread, showBoard bool) {
 					<span class="tag tag-lock">{ i18n.T(ctx, "thread.locked") }</span>
 				}
 				@videoTag(t)
+				@pollTag(t)
 				if showBoard && boardOf(t) != nil {
 					<a class={ "board-tag", boardVar(boardOf(t).Color) } href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
 				}

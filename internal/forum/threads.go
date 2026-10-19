@@ -166,6 +166,11 @@ func (s *Service) HotThreads(ctx context.Context) ([]*ent.Thread, error) {
 
 // CreateThread 发新帖：在一个事务里创建主题和 1 楼，并更新版块的帖子数。
 func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID int, title, body string) (*ent.Thread, error) {
+	return s.CreatePollThread(ctx, author, boardID, title, body, nil)
+}
+
+// CreatePollThread 发帖，poll 不为空时附带一个投票（投票帖）。投票填得不对时和标题、正文的错误一起返回。
+func (s *Service) CreatePollThread(ctx context.Context, author *ent.User, boardID int, title, body string, poll *PollInput) (*ent.Thread, error) {
 	if err := s.CheckWrite(author); err != nil {
 		return nil, err
 	}
@@ -178,6 +183,9 @@ func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID in
 	checkBody(fe, "body", body)
 	if boardID == 0 {
 		fe["board"] = "err.board_missing"
+	}
+	if poll != nil {
+		poll.check(fe)
 	}
 	if len(fe) > 0 {
 		return nil, fe
@@ -202,10 +210,16 @@ func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID in
 			SetLastPostAt(now).SetLastPosterID(author.ID).
 			SetHotScore(HotScore(0, 0, now, now)).
 			SetVideoURL(markdown.FirstVideo(body)).
+			SetIsPoll(poll != nil).
 			SetCreatedAt(now).SetUpdatedAt(now).
 			Save(ctx)
 		if err != nil {
 			return err
+		}
+		if poll != nil {
+			if err := s.createPoll(ctx, tx, t.ID, poll, now); err != nil {
+				return err
+			}
 		}
 		if t.VideoURL != "" {
 			s.emit(tx, Event{Kind: EventVideo, ThreadID: t.ID})

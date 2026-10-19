@@ -13,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/reaction"
@@ -484,6 +485,21 @@ func (_u *UserUpdate) AddReactions(v ...*Reaction) *UserUpdate {
 	return _u.AddReactionIDs(ids...)
 }
 
+// AddPollVoteIDs adds the "poll_votes" edge to the PollVote entity by IDs.
+func (_u *UserUpdate) AddPollVoteIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddPollVoteIDs(ids...)
+	return _u
+}
+
+// AddPollVotes adds the "poll_votes" edges to the PollVote entity.
+func (_u *UserUpdate) AddPollVotes(v ...*PollVote) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPollVoteIDs(ids...)
+}
+
 // AddModLogIDs adds the "mod_logs" edge to the ModLog entity by IDs.
 func (_u *UserUpdate) AddModLogIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddModLogIDs(ids...)
@@ -784,6 +800,27 @@ func (_u *UserUpdate) RemoveReactions(v ...*Reaction) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveReactionIDs(ids...)
+}
+
+// ClearPollVotes clears all "poll_votes" edges to the PollVote entity.
+func (_u *UserUpdate) ClearPollVotes() *UserUpdate {
+	_u.mutation.ClearPollVotes()
+	return _u
+}
+
+// RemovePollVoteIDs removes the "poll_votes" edge to PollVote entities by IDs.
+func (_u *UserUpdate) RemovePollVoteIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemovePollVoteIDs(ids...)
+	return _u
+}
+
+// RemovePollVotes removes "poll_votes" edges to PollVote entities.
+func (_u *UserUpdate) RemovePollVotes(v ...*PollVote) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePollVoteIDs(ids...)
 }
 
 // ClearModLogs clears all "mod_logs" edges to the ModLog entity.
@@ -1503,6 +1540,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(reaction.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PollVotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PollVotesTable,
+			Columns: []string{user.PollVotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pollvote.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPollVotesIDs(); len(nodes) > 0 && !_u.mutation.PollVotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PollVotesTable,
+			Columns: []string{user.PollVotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pollvote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PollVotesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PollVotesTable,
+			Columns: []string{user.PollVotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pollvote.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -2423,6 +2505,21 @@ func (_u *UserUpdateOne) AddReactions(v ...*Reaction) *UserUpdateOne {
 	return _u.AddReactionIDs(ids...)
 }
 
+// AddPollVoteIDs adds the "poll_votes" edge to the PollVote entity by IDs.
+func (_u *UserUpdateOne) AddPollVoteIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddPollVoteIDs(ids...)
+	return _u
+}
+
+// AddPollVotes adds the "poll_votes" edges to the PollVote entity.
+func (_u *UserUpdateOne) AddPollVotes(v ...*PollVote) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPollVoteIDs(ids...)
+}
+
 // AddModLogIDs adds the "mod_logs" edge to the ModLog entity by IDs.
 func (_u *UserUpdateOne) AddModLogIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddModLogIDs(ids...)
@@ -2723,6 +2820,27 @@ func (_u *UserUpdateOne) RemoveReactions(v ...*Reaction) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveReactionIDs(ids...)
+}
+
+// ClearPollVotes clears all "poll_votes" edges to the PollVote entity.
+func (_u *UserUpdateOne) ClearPollVotes() *UserUpdateOne {
+	_u.mutation.ClearPollVotes()
+	return _u
+}
+
+// RemovePollVoteIDs removes the "poll_votes" edge to PollVote entities by IDs.
+func (_u *UserUpdateOne) RemovePollVoteIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemovePollVoteIDs(ids...)
+	return _u
+}
+
+// RemovePollVotes removes "poll_votes" edges to PollVote entities.
+func (_u *UserUpdateOne) RemovePollVotes(v ...*PollVote) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePollVoteIDs(ids...)
 }
 
 // ClearModLogs clears all "mod_logs" edges to the ModLog entity.
@@ -3472,6 +3590,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(reaction.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PollVotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PollVotesTable,
+			Columns: []string{user.PollVotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pollvote.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPollVotesIDs(); len(nodes) > 0 && !_u.mutation.PollVotesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PollVotesTable,
+			Columns: []string{user.PollVotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pollvote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PollVotesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PollVotesTable,
+			Columns: []string{user.PollVotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pollvote.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

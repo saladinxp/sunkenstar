@@ -40,6 +40,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /t/{id}", s.thread)
 	mux.HandleFunc("POST /t/{id}/reply", s.requireUser(s.reply))
 	mux.HandleFunc("GET /t/{id}/new", s.newPosts)
+	mux.HandleFunc("GET /t/{id}/poll", s.pollCard)
+	mux.HandleFunc("POST /t/{id}/poll", s.requireUser(s.vote))
+	mux.HandleFunc("POST /t/{id}/poll/close", s.requireUser(s.closePoll))
 	mux.HandleFunc("GET /live", s.liveStream)
 	mux.HandleFunc("POST /p/{id}/react", s.requireUser(s.react))
 	mux.HandleFunc("GET /p/{id}/edit", s.requireUser(s.editForm))
@@ -316,6 +319,13 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		s.serverError(w, r, err)
 		return
 	}
+	if page == 1 && t.IsPoll {
+		if d.Poll, err = s.svc.Poll(ctx, t, v.User); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		d.Revote = r.URL.Query().Get("revote") == "1"
+	}
 	if s.skinOf(r) == "tide" && t.ReplyCount > 0 {
 		// 潮汐风格侧栏的楼层深度尺要标出楼主说话的楼层，别的风格用不上，不查。
 		if d.OPFloors, err = s.svc.OPFloors(ctx, t, views.RulerMarks); err != nil {
@@ -488,6 +498,21 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 		BoardID: atoi(r.PostFormValue("board"), 0),
 		Title:   r.PostFormValue("title"),
 		Body:    r.PostFormValue("body"),
+
+		PollQuestion: r.PostFormValue("poll_question"),
+		PollOptions:  r.PostFormValue("poll_options"),
+		PollMax:      atoi(r.PostFormValue("poll_max"), 1),
+		PollDays:     atoi(r.PostFormValue("poll_days"), 0),
+		PollShow:     r.PostFormValue("poll_show") == "1",
+	}
+	// 填了选项或者问题就是投票帖（"加个投票"折起来时填过的内容也算）。
+	var poll *forum.PollInput
+	if strings.TrimSpace(d.PollOptions) != "" || strings.TrimSpace(d.PollQuestion) != "" {
+		d.PollOpen = true
+		poll = &forum.PollInput{
+			Question: d.PollQuestion, Options: forum.PollLines(d.PollOptions),
+			MaxChoices: d.PollMax, Days: d.PollDays, ShowResults: d.PollShow,
+		}
 	}
 	status := http.StatusUnprocessableEntity
 	var err error
@@ -495,7 +520,7 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 	if !s.allow(s.postLimit, r) {
 		err, status = forum.FormError{"body": "err.rate_limited"}, http.StatusTooManyRequests
 	} else {
-		t, err = s.svc.CreateThread(ctx, currentUser(ctx), d.BoardID, d.Title, d.Body)
+		t, err = s.svc.CreatePollThread(ctx, currentUser(ctx), d.BoardID, d.Title, d.Body, poll)
 	}
 	var fe forum.FormError
 	if errors.As(err, &fe) {

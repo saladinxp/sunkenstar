@@ -46,6 +46,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 						<textarea id="body" name="body" rows="10" maxlength="20000" required placeholder={ i18n.T(ctx, "new.body_placeholder") }>{ d.Body }</textarea>
 					}
 					@uploadMsg(p)
+					@pollCompose(d)
 					<div class="form-actions">
 						<span class="compose-tools">
 							@uploadButton(p, "#body")

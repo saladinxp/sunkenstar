@@ -1,0 +1,184 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// PollCard 是 1 楼正文下面的投票卡。id="poll"，投票、改投、结束都由 HTMX 换掉整张卡；没开 JS 时普通提交，回到这里。
+// 能投并且还没投（或者点了"改投"）时是选项表单；能看结果时是结果条；都不行时只列出选项，说明怎样才能投、才能看。
+// revote 是点了"改投"，errMsg 是投票出错的提示（比如多选超过上限）。
+templ PollCard(t *ent.Thread, pv *forum.PollView, v Viewer, revote bool, errMsg string) {
+	<section class={ "poll", templ.KV("poll-closed", !pv.Open) } id="poll" aria-labelledby="poll-q">
+		<header class="poll-head">
+			<span class="poll-icon" aria-hidden="true">
+				<svg viewBox="0 0 24 24" width="18" height="18" focusable="false"><path d="M5 20V11m7 9V5m7 15v-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>
+			</span>
+			<div class="poll-titles">
+				<h2 class="poll-q" id="poll-q">{ pollQuestion(t, pv) }</h2>
+				<p class="poll-meta">
+					<span>{ pollKind(ctx, pv) }</span>
+					<span>{ i18n.T(ctx, "poll.voters", pv.Poll.Voters) }</span>
+					if pv.Open && pv.Poll.ClosesAt != nil {
+						<span><time datetime={ isoTime(*pv.Poll.ClosesAt) } title={ fullTime(*pv.Poll.ClosesAt) }>{ pollLeft(ctx, *pv.Poll.ClosesAt) }</time></span>
+					} else if !pv.Open {
+						<span class="poll-ended">{ i18n.T(ctx, "poll.ended") }</span>
+					}
+				</p>
+			</div>
+		</header>
+		if pv.CanVote && (!pv.Voted || revote) {
+			<form class="poll-form" method="post" action={ templ.SafeURL(pollURL(t.ID)) } hx-post={ pollURL(t.ID) } hx-target="#poll" hx-swap="outerHTML">
+				<fieldset>
+					<legend class="sr-only">{ pollQuestion(t, pv) }</legend>
+					<ul class="poll-opts">
+						for _, o := range pv.Options {
+							<li>
+								<label class={ "poll-opt", templ.KV("poll-opt-multi", !pv.Single()) }>
+									if pv.Single() {
+										<input type="radio" name="o" value={ itoa(o.ID) } checked?={ pv.Mine[o.ID] } required/>
+									} else {
+										<input type="checkbox" name="o" value={ itoa(o.ID) } checked?={ pv.Mine[o.ID] }/>
+									}
+									<span class="po-text">{ o.Text }</span>
+									if pv.Results {
+										<span class="po-num">{ pollPct(o.Votes, pv.Poll.Voters) } · { pollVotes(ctx, o.Votes) }</span>
+									}
+								</label>
+							</li>
+						}
+					</ul>
+				</fieldset>
+				if errMsg != "" {
+					<p class="field-err" role="alert">{ errMsg }</p>
+				}
+				<div class="poll-submit">
+					<button class="btn btn-primary btn-sm" type="submit">
+						if pv.Voted {
+							{ i18n.T(ctx, "poll.revote_submit") }
+						} else {
+							{ i18n.T(ctx, "poll.submit") }
+						}
+					</button>
+					if pv.Voted {
+						<a class="act" href={ templ.SafeURL(threadURL(t.ID) + "#poll") } hx-get={ pollURL(t.ID) } hx-target="#poll" hx-swap="outerHTML">{ i18n.T(ctx, "poll.cancel") }</a>
+					}
+					if !pv.Single() {
+						<span class="hint">{ i18n.T(ctx, "poll.pick_up_to", pv.Poll.MaxChoices) }</span>
+					}
+				</div>
+			</form>
+		} else if pv.Results {
+			<ol class="poll-results">
+				for _, o := range pv.Options {
+					<li class={ "pr", templ.KV("pr-mine", pv.Mine[o.ID]), templ.KV("pr-top", pv.Top > 0 && o.Votes == pv.Top) }>
+						<div class="pr-row">
+							<span class="pr-text">
+								{ o.Text }
+								if pv.Mine[o.ID] {
+									<span class="pr-me">
+										<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" focusable="false"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+										{ i18n.T(ctx, "poll.mine") }
+									</span>
+								}
+							</span>
+							<span class="pr-num"><b>{ pollPct(o.Votes, pv.Poll.Voters) }</b><span>{ pollVotes(ctx, o.Votes) }</span></span>
+						</div>
+						<progress class="pr-bar" value={ itoa(o.Votes) } max={ itoa(max(pv.Poll.Voters, 1)) } aria-hidden="true"></progress>
+					</li>
+				}
+			</ol>
+		} else {
+			<ul class="poll-opts poll-opts-plain">
+				for _, o := range pv.Options {
+					<li class="poll-opt">
+						<span class="po-text">{ o.Text }</span>
+					</li>
+				}
+			</ul>
+		}
+		@pollFoot(t, pv, v, revote)
+	</section>
+}
+
+// pollFoot 是投票卡最下面一行：左边一句说明，右边"改投""结束投票"。没有要说、要点的就不显示。
+templ pollFoot(t *ent.Thread, pv *forum.PollView, v Viewer, revote bool) {
+	if note, again := pollNote(ctx, pv, v, revote), pv.CanVote && pv.Voted && !revote; note != "" || again || pv.CanClose {
+		<footer class="poll-foot">
+			<p class="poll-note">
+				if v.User == nil && pv.Open {
+					<a href={ templ.SafeURL(loginURL(threadURL(t.ID) + "#poll")) }>{ note }</a>
+				} else {
+					{ note }
+				}
+			</p>
+			if again || pv.CanClose {
+				<span class="poll-acts">
+					if again {
+						<a class="act" href={ templ.SafeURL(threadURL(t.ID) + "?revote=1#poll") } hx-get={ pollURL(t.ID) + "?revote=1" } hx-target="#poll" hx-swap="outerHTML" rel="nofollow">{ i18n.T(ctx, "poll.revote") }</a>
+					}
+					if pv.CanClose {
+						<details class="act-menu">
+							<summary class="act">{ i18n.T(ctx, "poll.close") }</summary>
+							<form method="post" action={ templ.SafeURL(pollURL(t.ID) + "/close") } hx-post={ pollURL(t.ID) + "/close" } hx-target="#poll" hx-swap="outerHTML" class="act-pop">
+								<p>{ i18n.T(ctx, "poll.close_confirm") }</p>
+								<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "poll.close_do") }</button>
+							</form>
+						</details>
+					}
+				</span>
+			}
+		</footer>
+	}
+}
+
+// pollCompose 是发帖页里折起来的"加个投票"。选项一行一个，不用脚本加减输入框；填了选项（或问题）就是投票帖。
+// 投票有错时展开。
+templ pollCompose(d NewThreadData) {
+	<details class="poll-compose" open?={ d.PollOpen || pollErr(d.Errors) }>
+		<summary>
+			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 20V11m7 9V5m7 15v-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>
+			{ i18n.T(ctx, "poll.add") }
+			<span class="hint">{ i18n.T(ctx, "poll.add_hint") }</span>
+		</summary>
+		<div class="poll-compose-in">
+			@field("poll_question", i18n.T(ctx, "poll.question"), "", errText(ctx, d.Errors, "poll_question")) {
+				<input id="poll_question" name="poll_question" type="text" value={ d.PollQuestion } maxlength="120" autocomplete="off" placeholder={ i18n.T(ctx, "poll.question_placeholder") }/>
+			}
+			@field("poll_options", i18n.T(ctx, "poll.options"), i18n.T(ctx, "poll.options_hint"), errText(ctx, d.Errors, "poll_options")) {
+				<textarea id="poll_options" name="poll_options" rows="5" maxlength="2000" placeholder={ i18n.T(ctx, "poll.options_placeholder") }>{ d.PollOptions }</textarea>
+			}
+			<div class="field-pair poll-pair">
+				@field("poll_max", i18n.T(ctx, "poll.max"), "", errText(ctx, d.Errors, "poll_max")) {
+					<select id="poll_max" name="poll_max">
+						for n := 1; n <= forum.MaxPollOptions; n++ {
+							<option value={ itoa(n) } selected?={ n == max(d.PollMax, 1) }>{ pollMaxLabel(ctx, n) }</option>
+						}
+					</select>
+				}
+				@field("poll_days", i18n.T(ctx, "poll.days"), "", errText(ctx, d.Errors, "poll_days")) {
+					<select id="poll_days" name="poll_days">
+						for _, n := range forum.PollDays {
+							<option value={ itoa(n) } selected?={ n == d.PollDays }>{ pollDaysLabel(ctx, n) }</option>
+						}
+					</select>
+				}
+			</div>
+			<label class="check">
+				<input type="checkbox" name="poll_show" value="1" checked?={ d.PollShow }/>
+				<span>{ i18n.T(ctx, "poll.show") }</span>
+			</label>
+		</div>
+	</details>
+}
+
+// pollTag 是列表里投票帖的标记。
+templ pollTag(t *ent.Thread) {
+	if t.IsPoll {
+		<span class="tag tag-poll" title={ i18n.T(ctx, "poll.tag_title") }>
+			<svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true" focusable="false"><path d="M5 20V11m7 9V5m7 15v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg>
+			{ i18n.T(ctx, "poll.tag") }
+		</span>
+	}
+}

@@ -150,6 +150,11 @@ func VideoCoverFor(v string) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldVideoCoverFor, v))
 }
 
+// IsPoll applies equality check predicate on the "is_poll" field. It's identical to IsPollEQ.
+func IsPoll(v bool) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldIsPoll, v))
+}
+
 // DeletedAt applies equality check predicate on the "deleted_at" field. It's identical to DeletedAtEQ.
 func DeletedAt(v time.Time) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldDeletedAt, v))
@@ -985,6 +990,16 @@ func VideoCoverForContainsFold(v string) predicate.Thread {
 	return predicate.Thread(sql.FieldContainsFold(FieldVideoCoverFor, v))
 }
 
+// IsPollEQ applies the EQ predicate on the "is_poll" field.
+func IsPollEQ(v bool) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldIsPoll, v))
+}
+
+// IsPollNEQ applies the NEQ predicate on the "is_poll" field.
+func IsPollNEQ(v bool) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldIsPoll, v))
+}
+
 // DeletedAtEQ applies the EQ predicate on the "deleted_at" field.
 func DeletedAtEQ(v time.Time) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldDeletedAt, v))
@@ -1169,6 +1184,29 @@ func HasPosts() predicate.Thread {
 func HasPostsWith(preds ...predicate.Post) predicate.Thread {
 	return predicate.Thread(func(s *sql.Selector) {
 		step := newPostsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasPoll applies the HasEdge predicate on the "poll" edge.
+func HasPoll() predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, PollTable, PollColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasPollWith applies the HasEdge predicate on the "poll" edge with a given conditions (other predicates).
+func HasPollWith(preds ...predicate.Poll) predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := newPollStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

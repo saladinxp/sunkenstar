@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/reaction"
@@ -44,6 +45,7 @@ type UserQuery struct {
 	withComments          *CommentQuery
 	withCommentReplies    *CommentQuery
 	withReactions         *ReactionQuery
+	withPollVotes         *PollVoteQuery
 	withModLogs           *ModLogQuery
 	withReports           *ReportQuery
 	withNotifications     *NotificationQuery
@@ -238,6 +240,28 @@ func (_q *UserQuery) QueryReactions() *ReactionQuery {
 			sqlgraph.From(user.Table, user.FieldID, selector),
 			sqlgraph.To(reaction.Table, reaction.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, user.ReactionsTable, user.ReactionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryPollVotes chains the current query on the "poll_votes" edge.
+func (_q *UserQuery) QueryPollVotes() *PollVoteQuery {
+	query := (&PollVoteClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(pollvote.Table, pollvote.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.PollVotesTable, user.PollVotesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -664,6 +688,7 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withComments:          _q.withComments.Clone(),
 		withCommentReplies:    _q.withCommentReplies.Clone(),
 		withReactions:         _q.withReactions.Clone(),
+		withPollVotes:         _q.withPollVotes.Clone(),
 		withModLogs:           _q.withModLogs.Clone(),
 		withReports:           _q.withReports.Clone(),
 		withNotifications:     _q.withNotifications.Clone(),
@@ -755,6 +780,17 @@ func (_q *UserQuery) WithReactions(opts ...func(*ReactionQuery)) *UserQuery {
 		opt(query)
 	}
 	_q.withReactions = query
+	return _q
+}
+
+// WithPollVotes tells the query-builder to eager-load the nodes that are connected to
+// the "poll_votes" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithPollVotes(opts ...func(*PollVoteQuery)) *UserQuery {
+	query := (&PollVoteClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withPollVotes = query
 	return _q
 }
 
@@ -946,7 +982,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [17]bool{
+		loadedTypes = [18]bool{
 			_q.withSessions != nil,
 			_q.withThreads != nil,
 			_q.withLastPostedThreads != nil,
@@ -954,6 +990,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withComments != nil,
 			_q.withCommentReplies != nil,
 			_q.withReactions != nil,
+			_q.withPollVotes != nil,
 			_q.withModLogs != nil,
 			_q.withReports != nil,
 			_q.withNotifications != nil,
@@ -1033,6 +1070,13 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadReactions(ctx, query, nodes,
 			func(n *User) { n.Edges.Reactions = []*Reaction{} },
 			func(n *User, e *Reaction) { n.Edges.Reactions = append(n.Edges.Reactions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withPollVotes; query != nil {
+		if err := _q.loadPollVotes(ctx, query, nodes,
+			func(n *User) { n.Edges.PollVotes = []*PollVote{} },
+			func(n *User, e *PollVote) { n.Edges.PollVotes = append(n.Edges.PollVotes, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1310,6 +1354,36 @@ func (_q *UserQuery) loadReactions(ctx context.Context, query *ReactionQuery, no
 	}
 	query.Where(predicate.Reaction(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.ReactionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadPollVotes(ctx context.Context, query *PollVoteQuery, nodes []*User, init func(*User), assign func(*User, *PollVote)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(pollvote.FieldUserID)
+	}
+	query.Where(predicate.PollVote(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.PollVotesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

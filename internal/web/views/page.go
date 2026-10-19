@@ -201,6 +201,8 @@ type ThreadData struct {
 	ReplyTo    *ent.Post            // 回复框正在回复的楼层（没开 JS 时点"回复""引用"，或者回帖出错重新显示时）
 	Comments   map[int]CommentBlock // 楼层 ID → 楼中楼
 	OPFloors   []int                // 楼主发过言的楼层，只有潮汐风格查（侧栏的楼层深度尺用）
+	Poll       *forum.PollView      // 投票帖的投票，显示在 1 楼正文下面
+	Revote     bool                 // 没开 JS 时点了"改投"（?revote=1），投票卡显示成表单
 }
 
 // SearchData 是搜索页。
@@ -417,6 +419,99 @@ func videoOpenLabel(ctx context.Context, v video.Video) string {
 		return i18n.T(ctx, "video.open_file")
 	}
 	return i18n.T(ctx, "video.open", i18n.T(ctx, "video.site."+string(v.Site)))
+}
+
+// pollURL 是投票卡提交、取卡片的地址。
+func pollURL(threadID int) string { return "/t/" + strconv.Itoa(threadID) + "/poll" }
+
+// pollQuestion 是投票卡的标题：写了问题用问题，没写用主题标题。
+func pollQuestion(t *ent.Thread, pv *forum.PollView) string {
+	if pv.Poll.Question != "" {
+		return pv.Poll.Question
+	}
+	return t.Title
+}
+
+// pollKind 是"单选"或"多选，最多 N 项"。
+func pollKind(ctx context.Context, pv *forum.PollView) string {
+	if pv.Single() {
+		return i18n.T(ctx, "poll.single")
+	}
+	return i18n.T(ctx, "poll.multi", pv.Poll.MaxChoices)
+}
+
+// pollMaxLabel 是发帖页"最多选几项"的选项文字。
+func pollMaxLabel(ctx context.Context, n int) string {
+	if n <= 1 {
+		return i18n.T(ctx, "poll.single")
+	}
+	return i18n.T(ctx, "poll.pick_up_to", n)
+}
+
+// pollDaysLabel 是发帖页"多久结束"的选项文字。
+func pollDaysLabel(ctx context.Context, n int) string {
+	switch n {
+	case 0:
+		return i18n.T(ctx, "poll.days_none")
+	case 1:
+		return i18n.T(ctx, "poll.days_1")
+	}
+	return i18n.T(ctx, "poll.days_n", n)
+}
+
+// pollVotes 是"N 票"。
+func pollVotes(ctx context.Context, n int) string {
+	if n == 1 {
+		return i18n.T(ctx, "poll.votes_1")
+	}
+	return i18n.T(ctx, "poll.votes", n)
+}
+
+// pollLeft 是离截止还有多久："还剩 3 天""还剩 5 小时""不到 1 小时"。
+func pollLeft(ctx context.Context, until time.Time) string {
+	d := time.Until(until)
+	switch {
+	case d >= 24*time.Hour:
+		return i18n.T(ctx, "poll.left_days", int(math.Round(d.Hours()/24)))
+	case d >= time.Hour:
+		return i18n.T(ctx, "poll.left_hours", int(math.Ceil(d.Hours())))
+	}
+	return i18n.T(ctx, "poll.left_soon")
+}
+
+// pollPct 是一个选项占参与人数的百分比（多选时加起来超过 100%）。
+func pollPct(votes, voters int) string {
+	if voters <= 0 {
+		return "0%"
+	}
+	return strconv.Itoa(int(math.Round(float64(votes)*100/float64(voters)))) + "%"
+}
+
+// pollNote 是投票卡底下的一句说明：没登录、不能投、投了才能看结果、结束了谁都能看……
+func pollNote(ctx context.Context, pv *forum.PollView, v Viewer, revote bool) string {
+	switch {
+	case !pv.Open:
+		return ""
+	case v.User == nil:
+		return i18n.T(ctx, "poll.need_login")
+	case !pv.CanVote:
+		return i18n.T(ctx, "poll.cant_vote")
+	case pv.Voted && !revote:
+		return i18n.T(ctx, "poll.voted")
+	case pv.Poll.HideResults && !pv.Results:
+		return i18n.T(ctx, "poll.hidden")
+	}
+	return ""
+}
+
+// pollErr 表示发帖表单里投票部分有错（展开"加个投票"）。
+func pollErr(errs map[string]string) bool {
+	for k := range errs {
+		if strings.HasPrefix(k, "poll") {
+			return true
+		}
+	}
+	return false
 }
 
 // hasCover 表示列表里要不要给这个主题显示视频封面：是视频帖，也抓到了封面。
@@ -854,6 +949,13 @@ type NewThreadData struct {
 	Title   string
 	Body    string
 	Errors  map[string]string
+	// 投票（发帖页折起来的"加个投票"）：出错重新显示时把填过的带回来
+	PollOpen     bool
+	PollQuestion string
+	PollOptions  string // 一行一个
+	PollMax      int
+	PollDays     int
+	PollShow     bool
 }
 
 // AuthData 是登录和注册页。

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 	"time"
@@ -57,6 +58,8 @@ type Thread struct {
 	VideoAuthor string `json:"video_author,omitempty"`
 	// VideoCoverFor holds the value of the "video_cover_for" field.
 	VideoCoverFor string `json:"video_cover_for,omitempty"`
+	// IsPoll holds the value of the "is_poll" field.
+	IsPoll bool `json:"is_poll,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// DeletedBy holds the value of the "deleted_by" field.
@@ -77,9 +80,11 @@ type ThreadEdges struct {
 	LastPoster *User `json:"last_poster,omitempty"`
 	// Posts holds the value of the posts edge.
 	Posts []*Post `json:"posts,omitempty"`
+	// Poll holds the value of the poll edge.
+	Poll *Poll `json:"poll,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes [5]bool
 }
 
 // BoardOrErr returns the Board value or an error if the edge
@@ -124,12 +129,23 @@ func (e ThreadEdges) PostsOrErr() ([]*Post, error) {
 	return nil, &NotLoadedError{edge: "posts"}
 }
 
+// PollOrErr returns the Poll value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ThreadEdges) PollOrErr() (*Poll, error) {
+	if e.Poll != nil {
+		return e.Poll, nil
+	} else if e.loadedTypes[4] {
+		return nil, &NotFoundError{label: poll.Label}
+	}
+	return nil, &NotLoadedError{edge: "poll"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Thread) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case thread.FieldPinned, thread.FieldLocked:
+		case thread.FieldPinned, thread.FieldLocked, thread.FieldIsPoll:
 			values[i] = new(sql.NullBool)
 		case thread.FieldHotScore:
 			values[i] = new(sql.NullFloat64)
@@ -275,6 +291,12 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.VideoCoverFor = value.String
 			}
+		case thread.FieldIsPoll:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field is_poll", values[i])
+			} else if value.Valid {
+				_m.IsPoll = value.Bool
+			}
 		case thread.FieldDeletedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
@@ -320,6 +342,11 @@ func (_m *Thread) QueryLastPoster() *UserQuery {
 // QueryPosts queries the "posts" edge of the Thread entity.
 func (_m *Thread) QueryPosts() *PostQuery {
 	return NewThreadClient(_m.config).QueryPosts(_m)
+}
+
+// QueryPoll queries the "poll" edge of the Thread entity.
+func (_m *Thread) QueryPoll() *PollQuery {
+	return NewThreadClient(_m.config).QueryPoll(_m)
 }
 
 // Update returns a builder for updating this Thread.
@@ -403,6 +430,9 @@ func (_m *Thread) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("video_cover_for=")
 	builder.WriteString(_m.VideoCoverFor)
+	builder.WriteString(", ")
+	builder.WriteString("is_poll=")
+	builder.WriteString(fmt.Sprintf("%v", _m.IsPoll))
 	builder.WriteString(", ")
 	if v := _m.DeletedAt; v != nil {
 		builder.WriteString("deleted_at=")
