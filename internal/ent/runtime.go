@@ -7,6 +7,9 @@ import (
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/diceroll"
+	"sunkenstar/internal/ent/draw"
+	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
@@ -171,6 +174,88 @@ func init() {
 	commentDescCreatedAt := commentFields[5].Descriptor()
 	// comment.DefaultCreatedAt holds the default value on creation for the created_at field.
 	comment.DefaultCreatedAt = commentDescCreatedAt.Default.(func() time.Time)
+	dicerollFields := schema.DiceRoll{}.Fields()
+	_ = dicerollFields
+	// dicerollDescSeq is the schema descriptor for seq field.
+	dicerollDescSeq := dicerollFields[1].Descriptor()
+	// diceroll.SeqValidator is a validator for the "seq" field. It is called by the builders before save.
+	diceroll.SeqValidator = dicerollDescSeq.Validators[0].(func(int) error)
+	// dicerollDescExpr is the schema descriptor for expr field.
+	dicerollDescExpr := dicerollFields[2].Descriptor()
+	// diceroll.ExprValidator is a validator for the "expr" field. It is called by the builders before save.
+	diceroll.ExprValidator = func() func(string) error {
+		validators := dicerollDescExpr.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(expr string) error {
+			for _, fn := range fns {
+				if err := fn(expr); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// dicerollDescFaces is the schema descriptor for faces field.
+	dicerollDescFaces := dicerollFields[3].Descriptor()
+	// diceroll.FacesValidator is a validator for the "faces" field. It is called by the builders before save.
+	diceroll.FacesValidator = func() func(string) error {
+		validators := dicerollDescFaces.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(faces string) error {
+			for _, fn := range fns {
+				if err := fn(faces); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// dicerollDescCreatedAt is the schema descriptor for created_at field.
+	dicerollDescCreatedAt := dicerollFields[4].Descriptor()
+	// diceroll.DefaultCreatedAt holds the default value on creation for the created_at field.
+	diceroll.DefaultCreatedAt = dicerollDescCreatedAt.Default.(func() time.Time)
+	drawFields := schema.Draw{}.Fields()
+	_ = drawFields
+	// drawDescCount is the schema descriptor for count field.
+	drawDescCount := drawFields[2].Descriptor()
+	// draw.CountValidator is a validator for the "count" field. It is called by the builders before save.
+	draw.CountValidator = drawDescCount.Validators[0].(func(int) error)
+	// drawDescMaxFloor is the schema descriptor for max_floor field.
+	drawDescMaxFloor := drawFields[3].Descriptor()
+	// draw.MaxFloorValidator is a validator for the "max_floor" field. It is called by the builders before save.
+	draw.MaxFloorValidator = drawDescMaxFloor.Validators[0].(func(int) error)
+	// drawDescOnePerUser is the schema descriptor for one_per_user field.
+	drawDescOnePerUser := drawFields[4].Descriptor()
+	// draw.DefaultOnePerUser holds the default value on creation for the one_per_user field.
+	draw.DefaultOnePerUser = drawDescOnePerUser.Default.(bool)
+	// drawDescSkipAuthor is the schema descriptor for skip_author field.
+	drawDescSkipAuthor := drawFields[5].Descriptor()
+	// draw.DefaultSkipAuthor holds the default value on creation for the skip_author field.
+	draw.DefaultSkipAuthor = drawDescSkipAuthor.Default.(bool)
+	// drawDescCandidates is the schema descriptor for candidates field.
+	drawDescCandidates := drawFields[6].Descriptor()
+	// draw.CandidatesValidator is a validator for the "candidates" field. It is called by the builders before save.
+	draw.CandidatesValidator = drawDescCandidates.Validators[0].(func(int) error)
+	// drawDescCreatedAt is the schema descriptor for created_at field.
+	drawDescCreatedAt := drawFields[7].Descriptor()
+	// draw.DefaultCreatedAt holds the default value on creation for the created_at field.
+	draw.DefaultCreatedAt = drawDescCreatedAt.Default.(func() time.Time)
+	drawwinnerFields := schema.DrawWinner{}.Fields()
+	_ = drawwinnerFields
+	// drawwinnerDescFloor is the schema descriptor for floor field.
+	drawwinnerDescFloor := drawwinnerFields[3].Descriptor()
+	// drawwinner.FloorValidator is a validator for the "floor" field. It is called by the builders before save.
+	drawwinner.FloorValidator = drawwinnerDescFloor.Validators[0].(func(int) error)
+	// drawwinnerDescPosition is the schema descriptor for position field.
+	drawwinnerDescPosition := drawwinnerFields[4].Descriptor()
+	// drawwinner.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	drawwinner.PositionValidator = drawwinnerDescPosition.Validators[0].(func(int) error)
 	explogFields := schema.ExpLog{}.Fields()
 	_ = explogFields
 	// explogDescDay is the schema descriptor for day field.

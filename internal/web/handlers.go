@@ -43,6 +43,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /t/{id}/poll", s.pollCard)
 	mux.HandleFunc("POST /t/{id}/poll", s.requireUser(s.vote))
 	mux.HandleFunc("POST /t/{id}/poll/close", s.requireUser(s.closePoll))
+	mux.HandleFunc("GET /t/{id}/draw", s.requireUser(s.drawPage))
+	mux.HandleFunc("POST /t/{id}/draw", s.requireUser(s.draw))
 	mux.HandleFunc("GET /live", s.liveStream)
 	mux.HandleFunc("POST /p/{id}/react", s.requireUser(s.react))
 	mux.HandleFunc("GET /p/{id}/edit", s.requireUser(s.editForm))
@@ -295,11 +297,23 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		s.serverError(w, r, err)
 		return
 	}
+	// 被抽中过的楼层标上"抽中"；抽过楼的话第一页 1 楼下面放抽楼结果。
+	if v.Drawn, err = s.svc.DrawnPosts(ctx, t.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	var draws []*ent.Draw
+	if page == 1 && len(v.Drawn) > 0 {
+		if draws, err = s.svc.Draws(ctx, t.ID); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	d := views.ThreadData{
 		Thread: t, Posts: posts, Reactions: rx,
 		Page: page, Pages: pages,
 		ReplyBody: draft.body, ReplyError: draft.err,
-		Viewer: v,
+		Viewer: v, Draws: draws,
 	}
 	if draft.to > 0 && v.User != nil && !v.Muted {
 		// 楼层不存在或者已经删除时当作没有回复对象。

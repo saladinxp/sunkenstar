@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/thread"
@@ -357,6 +358,21 @@ func (_c *ThreadCreate) SetNillablePollID(id *int) *ThreadCreate {
 // SetPoll sets the "poll" edge to the Poll entity.
 func (_c *ThreadCreate) SetPoll(v *Poll) *ThreadCreate {
 	return _c.SetPollID(v.ID)
+}
+
+// AddDrawIDs adds the "draws" edge to the Draw entity by IDs.
+func (_c *ThreadCreate) AddDrawIDs(ids ...int) *ThreadCreate {
+	_c.mutation.AddDrawIDs(ids...)
+	return _c
+}
+
+// AddDraws adds the "draws" edges to the Draw entity.
+func (_c *ThreadCreate) AddDraws(v ...*Draw) *ThreadCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDrawIDs(ids...)
 }
 
 // Mutation returns the ThreadMutation object of the builder.
@@ -754,6 +770,22 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(poll.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DrawsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.DrawsTable,
+			Columns: []string{thread.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

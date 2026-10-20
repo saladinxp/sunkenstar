@@ -62,6 +62,8 @@ func (User) Edges() []ent.Edge {
 		edge.To("comment_replies", Comment.Type),
 		edge.To("reactions", Reaction.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("poll_votes", PollVote.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("draws", Draw.Type),
+		edge.To("draw_wins", DrawWinner.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("mod_logs", ModLog.Type),
 		edge.To("reports", Report.Type),
 		edge.To("notifications", Notification.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

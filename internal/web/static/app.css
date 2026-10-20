@@ -775,6 +775,68 @@ a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--acc
 /* 列表里投票帖的标记 */
 .tag-poll { border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: var(--accent-soft); color: var(--accent); }
 .tag-poll svg { margin: 0 3px 0 -1px; vertical-align: -.5px; }
+
+/* 骰子：正文里一条小票似的条。左边骰子图标和写法，中间一个个点数（像键帽的小方块），右边总和。
+   只掷一个、不加减时没有总和，那个点数就是结果，用强调色。点数是服务器掷的，等宽数字对齐 */
+.post-body .dice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; width: fit-content; max-width: 100%; margin: 10px 0; padding: 6px 12px 6px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font: 13px/1.6 var(--mono); font-variant-numeric: tabular-nums; }
+.dice-icon { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 1.6; }
+.dice-icon circle { fill: var(--accent); stroke: none; }
+.dice-expr { color: var(--ink-3); }
+.dice-faces { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.die { min-width: 24px; padding: 0 5px; border: 1px solid var(--line-2); border-radius: 5px; background: var(--card); box-shadow: 0 1.5px 0 var(--line-2); color: var(--ink); font-weight: 600; text-align: center; }
+.dice-mod { color: var(--ink-2); }
+.dice-eq { color: var(--ink-3); }
+.dice-total { color: var(--accent); font-size: 15px; }
+.dice:not(:has(.dice-total)) .die { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 1.5px 0 color-mix(in srgb, var(--accent) 35%, var(--line-2)); color: var(--accent); }
+.dice-pending .die, .dice-pending .dice-total { color: var(--ink-3); }
+
+/* 发帖框下面的"骰子"：点开选一种，插入一行 /roll */
+.dice-menu > summary { gap: 6px; padding: 5px 10px; color: var(--ink-2); }
+.dice-menu > summary:hover, .dice-menu[open] > summary { color: var(--accent); }
+.dice-menu > summary svg { flex: none; }
+/* 弹出框对齐输入框下面这一排的左边（不是骰子按钮），窄屏上也不会伸出屏幕 */
+.compose-tools { position: relative; }
+.dice-menu.act-menu { position: static; }
+.dice-pop { right: auto; left: 0; width: min(260px, 80vw); }
+.dice-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.dice-picks .btn { justify-self: auto; font: 12.5px var(--mono); }
+.act-pop .dice-custom { color: var(--ink-3); font-size: 12px; }
+.dice-pop code { padding: 0 .35em; border: 1px solid var(--line); border-radius: 4px; background: var(--soft); font-size: 12px; }
+
+/* 抽楼结果：1 楼下面，和投票卡一个样子，用金色（抽奖） */
+.draws { margin: 16px 0 4px; border: 1px solid var(--line); border-radius: var(--r); background: var(--soft); }
+.draws-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px 4px; }
+.draws-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--p-gold) 15%, transparent); color: var(--p-gold); }
+.draws-title { margin: 0; font-size: 15px; font-weight: 600; }
+.draws-again { margin-left: auto; color: var(--ink-3); font-size: 12.5px; }
+.draws-again:hover { color: var(--accent); }
+.draw-list { margin: 0; padding: 0 16px 6px; list-style: none; }
+.draw { padding: 10px 0 12px; }
+.draw + .draw { border-top: 1px dashed var(--line); }
+.draw-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 8px; color: var(--ink-3); font-size: 12.5px; line-height: 1.6; }
+.draw-by { color: var(--ink); font-weight: 600; }
+.draw-nth { padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink-2); font: 11px/1.7 var(--mono); }
+/* 不用"·"隔开：手机上折行时行首会剩一个点。条件是个小标签，时间靠右 */
+.draw-flag { padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-2); font-size: 11px; line-height: 1.6; }
+.draw-meta time { margin-left: auto; }
+.draw-wins { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.dw { display: inline-flex; align-items: baseline; gap: 7px; padding: 4px 10px 4px 9px; border: 1px solid color-mix(in srgb, var(--p-gold) 35%, var(--line)); border-radius: 999px; background: var(--card); color: var(--ink); font-size: 13px; line-height: 1.5; }
+.dw:hover { border-color: var(--p-gold); }
+.dw-floor { color: color-mix(in srgb, var(--p-gold) 80%, var(--ink)); font: 600 12px/1.5 var(--mono); }
+.dw-name { font-weight: 600; overflow-wrap: anywhere; }
+.dw-me { background: color-mix(in srgb, var(--p-gold) 12%, var(--card)); }
+.dw-you { padding: 0 6px; border-radius: 999px; background: var(--p-gold); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 1.7; }
+.badge-win { display: inline-flex; align-items: center; gap: 3px; border-color: color-mix(in srgb, var(--p-gold) 45%, transparent); background: color-mix(in srgb, var(--p-gold) 12%, transparent); color: color-mix(in srgb, var(--p-gold) 80%, var(--ink)); }
+.badge-win:hover { border-color: var(--p-gold); }
+
+/* 抽楼的页面 */
+.draw-thread { margin: -4px 0 6px; font-weight: 600; overflow-wrap: anywhere; }
+.draw-intro { margin: 0 0 18px; color: var(--ink-2); font-size: 13.5px; line-height: 1.7; }
+.draw-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.draw-form .check .hint { margin-left: 4px; }
+.draw-form .form-actions .hint { margin: 0; }
+.draw-past { margin: 26px 0 0; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; }
+.draw-page .draw-list { padding: 0; }
 /* 列表里视频帖的封面小图：放在标题右边，有封面和没封面的行标题照样对齐。16:9，竖屏视频裁中间；右下角是时长 */
 .v-thumb { position: relative; display: block; flex: none; width: 96px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-sm); background: #0c0e13; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
 .v-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
@@ -1060,7 +1122,7 @@ button.rx:hover { border-color: var(--accent-line); }
 .hint { margin: 5px 0 0; color: var(--ink-3); font-size: 12px; }
 .reply-bar .hint, .form-actions .hint { margin: 0; font-family: var(--mono); font-size: 11px; }
 /* 上传图片：输入框下面的"图片"按钮、出错提示、拖着图片经过输入框时的样子 */
-.compose-tools { display: inline-flex; align-items: center; gap: 12px; min-width: 0; margin-right: auto; }
+.compose-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; margin-right: auto; }
 .upload-btn { gap: 6px; padding: 5px 10px; color: var(--ink-2); }
 .upload-btn[hidden] { display: none; }
 .upload-btn:hover { color: var(--accent); }

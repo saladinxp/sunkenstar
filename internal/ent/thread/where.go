@@ -1215,6 +1215,29 @@ func HasPollWith(preds ...predicate.Poll) predicate.Thread {
 	})
 }
 
+// HasDraws applies the HasEdge predicate on the "draws" edge.
+func HasDraws() predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DrawsTable, DrawsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDrawsWith applies the HasEdge predicate on the "draws" edge with a given conditions (other predicates).
+func HasDrawsWith(preds ...predicate.Draw) predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := newDrawsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.Thread) predicate.Thread {
 	return predicate.Thread(sql.AndPredicates(predicates...))

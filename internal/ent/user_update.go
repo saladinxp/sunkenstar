@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/draw"
+	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
@@ -500,6 +502,36 @@ func (_u *UserUpdate) AddPollVotes(v ...*PollVote) *UserUpdate {
 	return _u.AddPollVoteIDs(ids...)
 }
 
+// AddDrawIDs adds the "draws" edge to the Draw entity by IDs.
+func (_u *UserUpdate) AddDrawIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddDrawIDs(ids...)
+	return _u
+}
+
+// AddDraws adds the "draws" edges to the Draw entity.
+func (_u *UserUpdate) AddDraws(v ...*Draw) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDrawIDs(ids...)
+}
+
+// AddDrawWinIDs adds the "draw_wins" edge to the DrawWinner entity by IDs.
+func (_u *UserUpdate) AddDrawWinIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddDrawWinIDs(ids...)
+	return _u
+}
+
+// AddDrawWins adds the "draw_wins" edges to the DrawWinner entity.
+func (_u *UserUpdate) AddDrawWins(v ...*DrawWinner) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDrawWinIDs(ids...)
+}
+
 // AddModLogIDs adds the "mod_logs" edge to the ModLog entity by IDs.
 func (_u *UserUpdate) AddModLogIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddModLogIDs(ids...)
@@ -821,6 +853,48 @@ func (_u *UserUpdate) RemovePollVotes(v ...*PollVote) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemovePollVoteIDs(ids...)
+}
+
+// ClearDraws clears all "draws" edges to the Draw entity.
+func (_u *UserUpdate) ClearDraws() *UserUpdate {
+	_u.mutation.ClearDraws()
+	return _u
+}
+
+// RemoveDrawIDs removes the "draws" edge to Draw entities by IDs.
+func (_u *UserUpdate) RemoveDrawIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveDrawIDs(ids...)
+	return _u
+}
+
+// RemoveDraws removes "draws" edges to Draw entities.
+func (_u *UserUpdate) RemoveDraws(v ...*Draw) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDrawIDs(ids...)
+}
+
+// ClearDrawWins clears all "draw_wins" edges to the DrawWinner entity.
+func (_u *UserUpdate) ClearDrawWins() *UserUpdate {
+	_u.mutation.ClearDrawWins()
+	return _u
+}
+
+// RemoveDrawWinIDs removes the "draw_wins" edge to DrawWinner entities by IDs.
+func (_u *UserUpdate) RemoveDrawWinIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveDrawWinIDs(ids...)
+	return _u
+}
+
+// RemoveDrawWins removes "draw_wins" edges to DrawWinner entities.
+func (_u *UserUpdate) RemoveDrawWins(v ...*DrawWinner) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDrawWinIDs(ids...)
 }
 
 // ClearModLogs clears all "mod_logs" edges to the ModLog entity.
@@ -1585,6 +1659,96 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(pollvote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DrawsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawsTable,
+			Columns: []string{user.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDrawsIDs(); len(nodes) > 0 && !_u.mutation.DrawsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawsTable,
+			Columns: []string{user.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DrawsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawsTable,
+			Columns: []string{user.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DrawWinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawWinsTable,
+			Columns: []string{user.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDrawWinsIDs(); len(nodes) > 0 && !_u.mutation.DrawWinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawWinsTable,
+			Columns: []string{user.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DrawWinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawWinsTable,
+			Columns: []string{user.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -2520,6 +2684,36 @@ func (_u *UserUpdateOne) AddPollVotes(v ...*PollVote) *UserUpdateOne {
 	return _u.AddPollVoteIDs(ids...)
 }
 
+// AddDrawIDs adds the "draws" edge to the Draw entity by IDs.
+func (_u *UserUpdateOne) AddDrawIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddDrawIDs(ids...)
+	return _u
+}
+
+// AddDraws adds the "draws" edges to the Draw entity.
+func (_u *UserUpdateOne) AddDraws(v ...*Draw) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDrawIDs(ids...)
+}
+
+// AddDrawWinIDs adds the "draw_wins" edge to the DrawWinner entity by IDs.
+func (_u *UserUpdateOne) AddDrawWinIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddDrawWinIDs(ids...)
+	return _u
+}
+
+// AddDrawWins adds the "draw_wins" edges to the DrawWinner entity.
+func (_u *UserUpdateOne) AddDrawWins(v ...*DrawWinner) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDrawWinIDs(ids...)
+}
+
 // AddModLogIDs adds the "mod_logs" edge to the ModLog entity by IDs.
 func (_u *UserUpdateOne) AddModLogIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddModLogIDs(ids...)
@@ -2841,6 +3035,48 @@ func (_u *UserUpdateOne) RemovePollVotes(v ...*PollVote) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemovePollVoteIDs(ids...)
+}
+
+// ClearDraws clears all "draws" edges to the Draw entity.
+func (_u *UserUpdateOne) ClearDraws() *UserUpdateOne {
+	_u.mutation.ClearDraws()
+	return _u
+}
+
+// RemoveDrawIDs removes the "draws" edge to Draw entities by IDs.
+func (_u *UserUpdateOne) RemoveDrawIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveDrawIDs(ids...)
+	return _u
+}
+
+// RemoveDraws removes "draws" edges to Draw entities.
+func (_u *UserUpdateOne) RemoveDraws(v ...*Draw) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDrawIDs(ids...)
+}
+
+// ClearDrawWins clears all "draw_wins" edges to the DrawWinner entity.
+func (_u *UserUpdateOne) ClearDrawWins() *UserUpdateOne {
+	_u.mutation.ClearDrawWins()
+	return _u
+}
+
+// RemoveDrawWinIDs removes the "draw_wins" edge to DrawWinner entities by IDs.
+func (_u *UserUpdateOne) RemoveDrawWinIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveDrawWinIDs(ids...)
+	return _u
+}
+
+// RemoveDrawWins removes "draw_wins" edges to DrawWinner entities.
+func (_u *UserUpdateOne) RemoveDrawWins(v ...*DrawWinner) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDrawWinIDs(ids...)
 }
 
 // ClearModLogs clears all "mod_logs" edges to the ModLog entity.
@@ -3635,6 +3871,96 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(pollvote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DrawsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawsTable,
+			Columns: []string{user.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDrawsIDs(); len(nodes) > 0 && !_u.mutation.DrawsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawsTable,
+			Columns: []string{user.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DrawsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawsTable,
+			Columns: []string{user.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DrawWinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawWinsTable,
+			Columns: []string{user.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDrawWinsIDs(); len(nodes) > 0 && !_u.mutation.DrawWinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawWinsTable,
+			Columns: []string{user.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DrawWinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawWinsTable,
+			Columns: []string{user.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

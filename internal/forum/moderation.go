@@ -177,7 +177,20 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 			}
 		}
 		if bodyChanged {
-			r, err := render(ctx, tx.Client(), body)
+			// 骰子掷出来就定了：骰子行要和发帖时一模一样（写法不对的 /roll 也不让加）。
+			dfe := FormError{}
+			dice := checkDice(dfe, "body", body)
+			if len(dfe) > 0 {
+				return dfe
+			}
+			rolls, err := postRolls(ctx, tx.Client(), p.ID)
+			if err != nil {
+				return err
+			}
+			if !sameDice(dice, rolls) {
+				return FormError{"body": "err.dice_edit"}
+			}
+			r, err := render(ctx, tx.Client(), body, rolls)
 			if err != nil {
 				return err
 			}

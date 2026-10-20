@@ -10,6 +10,9 @@ import (
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/diceroll"
+	"sunkenstar/internal/ent/draw"
+	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
@@ -48,6 +51,9 @@ const (
 	TypeChangeLog    = "ChangeLog"
 	TypeCheckin      = "Checkin"
 	TypeComment      = "Comment"
+	TypeDiceRoll     = "DiceRoll"
+	TypeDraw         = "Draw"
+	TypeDrawWinner   = "DrawWinner"
 	TypeExpLog       = "ExpLog"
 	TypeIdentity     = "Identity"
 	TypeModLog       = "ModLog"
@@ -3152,6 +3158,2386 @@ func (m *CommentMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Comment edge %s", name)
+}
+
+// DiceRollMutation represents an operation that mutates the DiceRoll nodes in the graph.
+type DiceRollMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	seq           *int
+	addseq        *int
+	expr          *string
+	faces         *string
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	post          *int
+	clearedpost   bool
+	done          bool
+	oldValue      func(context.Context) (*DiceRoll, error)
+	predicates    []predicate.DiceRoll
+}
+
+var _ ent.Mutation = (*DiceRollMutation)(nil)
+
+// dicerollOption allows management of the mutation configuration using functional options.
+type dicerollOption func(*DiceRollMutation)
+
+// newDiceRollMutation creates new mutation for the DiceRoll entity.
+func newDiceRollMutation(c config, op Op, opts ...dicerollOption) *DiceRollMutation {
+	m := &DiceRollMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDiceRoll,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDiceRollID sets the ID field of the mutation.
+func withDiceRollID(id int) dicerollOption {
+	return func(m *DiceRollMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DiceRoll
+		)
+		m.oldValue = func(ctx context.Context) (*DiceRoll, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DiceRoll.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDiceRoll sets the old DiceRoll of the mutation.
+func withDiceRoll(node *DiceRoll) dicerollOption {
+	return func(m *DiceRollMutation) {
+		m.oldValue = func(context.Context) (*DiceRoll, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DiceRollMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DiceRollMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DiceRollMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DiceRollMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DiceRoll.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPostID sets the "post_id" field.
+func (m *DiceRollMutation) SetPostID(i int) {
+	m.post = &i
+}
+
+// PostID returns the value of the "post_id" field in the mutation.
+func (m *DiceRollMutation) PostID() (r int, exists bool) {
+	v := m.post
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPostID returns the old "post_id" field's value of the DiceRoll entity.
+// If the DiceRoll object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiceRollMutation) OldPostID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPostID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPostID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPostID: %w", err)
+	}
+	return oldValue.PostID, nil
+}
+
+// ResetPostID resets all changes to the "post_id" field.
+func (m *DiceRollMutation) ResetPostID() {
+	m.post = nil
+}
+
+// SetSeq sets the "seq" field.
+func (m *DiceRollMutation) SetSeq(i int) {
+	m.seq = &i
+	m.addseq = nil
+}
+
+// Seq returns the value of the "seq" field in the mutation.
+func (m *DiceRollMutation) Seq() (r int, exists bool) {
+	v := m.seq
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeq returns the old "seq" field's value of the DiceRoll entity.
+// If the DiceRoll object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiceRollMutation) OldSeq(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeq is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeq requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeq: %w", err)
+	}
+	return oldValue.Seq, nil
+}
+
+// AddSeq adds i to the "seq" field.
+func (m *DiceRollMutation) AddSeq(i int) {
+	if m.addseq != nil {
+		*m.addseq += i
+	} else {
+		m.addseq = &i
+	}
+}
+
+// AddedSeq returns the value that was added to the "seq" field in this mutation.
+func (m *DiceRollMutation) AddedSeq() (r int, exists bool) {
+	v := m.addseq
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSeq resets all changes to the "seq" field.
+func (m *DiceRollMutation) ResetSeq() {
+	m.seq = nil
+	m.addseq = nil
+}
+
+// SetExpr sets the "expr" field.
+func (m *DiceRollMutation) SetExpr(s string) {
+	m.expr = &s
+}
+
+// Expr returns the value of the "expr" field in the mutation.
+func (m *DiceRollMutation) Expr() (r string, exists bool) {
+	v := m.expr
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpr returns the old "expr" field's value of the DiceRoll entity.
+// If the DiceRoll object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiceRollMutation) OldExpr(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpr is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpr requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpr: %w", err)
+	}
+	return oldValue.Expr, nil
+}
+
+// ResetExpr resets all changes to the "expr" field.
+func (m *DiceRollMutation) ResetExpr() {
+	m.expr = nil
+}
+
+// SetFaces sets the "faces" field.
+func (m *DiceRollMutation) SetFaces(s string) {
+	m.faces = &s
+}
+
+// Faces returns the value of the "faces" field in the mutation.
+func (m *DiceRollMutation) Faces() (r string, exists bool) {
+	v := m.faces
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFaces returns the old "faces" field's value of the DiceRoll entity.
+// If the DiceRoll object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiceRollMutation) OldFaces(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFaces is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFaces requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFaces: %w", err)
+	}
+	return oldValue.Faces, nil
+}
+
+// ResetFaces resets all changes to the "faces" field.
+func (m *DiceRollMutation) ResetFaces() {
+	m.faces = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *DiceRollMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *DiceRollMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the DiceRoll entity.
+// If the DiceRoll object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DiceRollMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *DiceRollMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearPost clears the "post" edge to the Post entity.
+func (m *DiceRollMutation) ClearPost() {
+	m.clearedpost = true
+	m.clearedFields[diceroll.FieldPostID] = struct{}{}
+}
+
+// PostCleared reports if the "post" edge to the Post entity was cleared.
+func (m *DiceRollMutation) PostCleared() bool {
+	return m.clearedpost
+}
+
+// PostIDs returns the "post" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PostID instead. It exists only for internal usage by the builders.
+func (m *DiceRollMutation) PostIDs() (ids []int) {
+	if id := m.post; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPost resets all changes to the "post" edge.
+func (m *DiceRollMutation) ResetPost() {
+	m.post = nil
+	m.clearedpost = false
+}
+
+// Where appends a list predicates to the DiceRollMutation builder.
+func (m *DiceRollMutation) Where(ps ...predicate.DiceRoll) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DiceRollMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DiceRollMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DiceRoll, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DiceRollMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DiceRollMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DiceRoll).
+func (m *DiceRollMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DiceRollMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.post != nil {
+		fields = append(fields, diceroll.FieldPostID)
+	}
+	if m.seq != nil {
+		fields = append(fields, diceroll.FieldSeq)
+	}
+	if m.expr != nil {
+		fields = append(fields, diceroll.FieldExpr)
+	}
+	if m.faces != nil {
+		fields = append(fields, diceroll.FieldFaces)
+	}
+	if m.created_at != nil {
+		fields = append(fields, diceroll.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DiceRollMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case diceroll.FieldPostID:
+		return m.PostID()
+	case diceroll.FieldSeq:
+		return m.Seq()
+	case diceroll.FieldExpr:
+		return m.Expr()
+	case diceroll.FieldFaces:
+		return m.Faces()
+	case diceroll.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DiceRollMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case diceroll.FieldPostID:
+		return m.OldPostID(ctx)
+	case diceroll.FieldSeq:
+		return m.OldSeq(ctx)
+	case diceroll.FieldExpr:
+		return m.OldExpr(ctx)
+	case diceroll.FieldFaces:
+		return m.OldFaces(ctx)
+	case diceroll.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown DiceRoll field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DiceRollMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case diceroll.FieldPostID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPostID(v)
+		return nil
+	case diceroll.FieldSeq:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeq(v)
+		return nil
+	case diceroll.FieldExpr:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpr(v)
+		return nil
+	case diceroll.FieldFaces:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFaces(v)
+		return nil
+	case diceroll.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DiceRoll field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DiceRollMutation) AddedFields() []string {
+	var fields []string
+	if m.addseq != nil {
+		fields = append(fields, diceroll.FieldSeq)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DiceRollMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case diceroll.FieldSeq:
+		return m.AddedSeq()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DiceRollMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case diceroll.FieldSeq:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSeq(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DiceRoll numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DiceRollMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DiceRollMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DiceRollMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown DiceRoll nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DiceRollMutation) ResetField(name string) error {
+	switch name {
+	case diceroll.FieldPostID:
+		m.ResetPostID()
+		return nil
+	case diceroll.FieldSeq:
+		m.ResetSeq()
+		return nil
+	case diceroll.FieldExpr:
+		m.ResetExpr()
+		return nil
+	case diceroll.FieldFaces:
+		m.ResetFaces()
+		return nil
+	case diceroll.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown DiceRoll field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DiceRollMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.post != nil {
+		edges = append(edges, diceroll.EdgePost)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DiceRollMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case diceroll.EdgePost:
+		if id := m.post; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DiceRollMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DiceRollMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DiceRollMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedpost {
+		edges = append(edges, diceroll.EdgePost)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DiceRollMutation) EdgeCleared(name string) bool {
+	switch name {
+	case diceroll.EdgePost:
+		return m.clearedpost
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DiceRollMutation) ClearEdge(name string) error {
+	switch name {
+	case diceroll.EdgePost:
+		m.ClearPost()
+		return nil
+	}
+	return fmt.Errorf("unknown DiceRoll unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DiceRollMutation) ResetEdge(name string) error {
+	switch name {
+	case diceroll.EdgePost:
+		m.ResetPost()
+		return nil
+	}
+	return fmt.Errorf("unknown DiceRoll edge %s", name)
+}
+
+// DrawMutation represents an operation that mutates the Draw nodes in the graph.
+type DrawMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *int
+	count          *int
+	addcount       *int
+	max_floor      *int
+	addmax_floor   *int
+	one_per_user   *bool
+	skip_author    *bool
+	candidates     *int
+	addcandidates  *int
+	created_at     *time.Time
+	clearedFields  map[string]struct{}
+	thread         *int
+	clearedthread  bool
+	user           *int
+	cleareduser    bool
+	winners        map[int]struct{}
+	removedwinners map[int]struct{}
+	clearedwinners bool
+	done           bool
+	oldValue       func(context.Context) (*Draw, error)
+	predicates     []predicate.Draw
+}
+
+var _ ent.Mutation = (*DrawMutation)(nil)
+
+// drawOption allows management of the mutation configuration using functional options.
+type drawOption func(*DrawMutation)
+
+// newDrawMutation creates new mutation for the Draw entity.
+func newDrawMutation(c config, op Op, opts ...drawOption) *DrawMutation {
+	m := &DrawMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDraw,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDrawID sets the ID field of the mutation.
+func withDrawID(id int) drawOption {
+	return func(m *DrawMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Draw
+		)
+		m.oldValue = func(ctx context.Context) (*Draw, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Draw.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDraw sets the old Draw of the mutation.
+func withDraw(node *Draw) drawOption {
+	return func(m *DrawMutation) {
+		m.oldValue = func(context.Context) (*Draw, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DrawMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DrawMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DrawMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DrawMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Draw.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetThreadID sets the "thread_id" field.
+func (m *DrawMutation) SetThreadID(i int) {
+	m.thread = &i
+}
+
+// ThreadID returns the value of the "thread_id" field in the mutation.
+func (m *DrawMutation) ThreadID() (r int, exists bool) {
+	v := m.thread
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThreadID returns the old "thread_id" field's value of the Draw entity.
+// If the Draw object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawMutation) OldThreadID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThreadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThreadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThreadID: %w", err)
+	}
+	return oldValue.ThreadID, nil
+}
+
+// ResetThreadID resets all changes to the "thread_id" field.
+func (m *DrawMutation) ResetThreadID() {
+	m.thread = nil
+}
+
+// SetUserID sets the "user_id" field.
+func (m *DrawMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *DrawMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the Draw entity.
+// If the Draw object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *DrawMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetCount sets the "count" field.
+func (m *DrawMutation) SetCount(i int) {
+	m.count = &i
+	m.addcount = nil
+}
+
+// Count returns the value of the "count" field in the mutation.
+func (m *DrawMutation) Count() (r int, exists bool) {
+	v := m.count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCount returns the old "count" field's value of the Draw entity.
+// If the Draw object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawMutation) OldCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCount: %w", err)
+	}
+	return oldValue.Count, nil
+}
+
+// AddCount adds i to the "count" field.
+func (m *DrawMutation) AddCount(i int) {
+	if m.addcount != nil {
+		*m.addcount += i
+	} else {
+		m.addcount = &i
+	}
+}
+
+// AddedCount returns the value that was added to the "count" field in this mutation.
+func (m *DrawMutation) AddedCount() (r int, exists bool) {
+	v := m.addcount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCount resets all changes to the "count" field.
+func (m *DrawMutation) ResetCount() {
+	m.count = nil
+	m.addcount = nil
+}
+
+// SetMaxFloor sets the "max_floor" field.
+func (m *DrawMutation) SetMaxFloor(i int) {
+	m.max_floor = &i
+	m.addmax_floor = nil
+}
+
+// MaxFloor returns the value of the "max_floor" field in the mutation.
+func (m *DrawMutation) MaxFloor() (r int, exists bool) {
+	v := m.max_floor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxFloor returns the old "max_floor" field's value of the Draw entity.
+// If the Draw object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawMutation) OldMaxFloor(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxFloor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxFloor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxFloor: %w", err)
+	}
+	return oldValue.MaxFloor, nil
+}
+
+// AddMaxFloor adds i to the "max_floor" field.
+func (m *DrawMutation) AddMaxFloor(i int) {
+	if m.addmax_floor != nil {
+		*m.addmax_floor += i
+	} else {
+		m.addmax_floor = &i
+	}
+}
+
+// AddedMaxFloor returns the value that was added to the "max_floor" field in this mutation.
+func (m *DrawMutation) AddedMaxFloor() (r int, exists bool) {
+	v := m.addmax_floor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMaxFloor resets all changes to the "max_floor" field.
+func (m *DrawMutation) ResetMaxFloor() {
+	m.max_floor = nil
+	m.addmax_floor = nil
+}
+
+// SetOnePerUser sets the "one_per_user" field.
+func (m *DrawMutation) SetOnePerUser(b bool) {
+	m.one_per_user = &b
+}
+
+// OnePerUser returns the value of the "one_per_user" field in the mutation.
+func (m *DrawMutation) OnePerUser() (r bool, exists bool) {
+	v := m.one_per_user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOnePerUser returns the old "one_per_user" field's value of the Draw entity.
+// If the Draw object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawMutation) OldOnePerUser(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOnePerUser is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOnePerUser requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOnePerUser: %w", err)
+	}
+	return oldValue.OnePerUser, nil
+}
+
+// ResetOnePerUser resets all changes to the "one_per_user" field.
+func (m *DrawMutation) ResetOnePerUser() {
+	m.one_per_user = nil
+}
+
+// SetSkipAuthor sets the "skip_author" field.
+func (m *DrawMutation) SetSkipAuthor(b bool) {
+	m.skip_author = &b
+}
+
+// SkipAuthor returns the value of the "skip_author" field in the mutation.
+func (m *DrawMutation) SkipAuthor() (r bool, exists bool) {
+	v := m.skip_author
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSkipAuthor returns the old "skip_author" field's value of the Draw entity.
+// If the Draw object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawMutation) OldSkipAuthor(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSkipAuthor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSkipAuthor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSkipAuthor: %w", err)
+	}
+	return oldValue.SkipAuthor, nil
+}
+
+// ResetSkipAuthor resets all changes to the "skip_author" field.
+func (m *DrawMutation) ResetSkipAuthor() {
+	m.skip_author = nil
+}
+
+// SetCandidates sets the "candidates" field.
+func (m *DrawMutation) SetCandidates(i int) {
+	m.candidates = &i
+	m.addcandidates = nil
+}
+
+// Candidates returns the value of the "candidates" field in the mutation.
+func (m *DrawMutation) Candidates() (r int, exists bool) {
+	v := m.candidates
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCandidates returns the old "candidates" field's value of the Draw entity.
+// If the Draw object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawMutation) OldCandidates(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCandidates is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCandidates requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCandidates: %w", err)
+	}
+	return oldValue.Candidates, nil
+}
+
+// AddCandidates adds i to the "candidates" field.
+func (m *DrawMutation) AddCandidates(i int) {
+	if m.addcandidates != nil {
+		*m.addcandidates += i
+	} else {
+		m.addcandidates = &i
+	}
+}
+
+// AddedCandidates returns the value that was added to the "candidates" field in this mutation.
+func (m *DrawMutation) AddedCandidates() (r int, exists bool) {
+	v := m.addcandidates
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCandidates resets all changes to the "candidates" field.
+func (m *DrawMutation) ResetCandidates() {
+	m.candidates = nil
+	m.addcandidates = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *DrawMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *DrawMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Draw entity.
+// If the Draw object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *DrawMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearThread clears the "thread" edge to the Thread entity.
+func (m *DrawMutation) ClearThread() {
+	m.clearedthread = true
+	m.clearedFields[draw.FieldThreadID] = struct{}{}
+}
+
+// ThreadCleared reports if the "thread" edge to the Thread entity was cleared.
+func (m *DrawMutation) ThreadCleared() bool {
+	return m.clearedthread
+}
+
+// ThreadIDs returns the "thread" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ThreadID instead. It exists only for internal usage by the builders.
+func (m *DrawMutation) ThreadIDs() (ids []int) {
+	if id := m.thread; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetThread resets all changes to the "thread" edge.
+func (m *DrawMutation) ResetThread() {
+	m.thread = nil
+	m.clearedthread = false
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *DrawMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[draw.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *DrawMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *DrawMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *DrawMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// AddWinnerIDs adds the "winners" edge to the DrawWinner entity by ids.
+func (m *DrawMutation) AddWinnerIDs(ids ...int) {
+	if m.winners == nil {
+		m.winners = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.winners[ids[i]] = struct{}{}
+	}
+}
+
+// ClearWinners clears the "winners" edge to the DrawWinner entity.
+func (m *DrawMutation) ClearWinners() {
+	m.clearedwinners = true
+}
+
+// WinnersCleared reports if the "winners" edge to the DrawWinner entity was cleared.
+func (m *DrawMutation) WinnersCleared() bool {
+	return m.clearedwinners
+}
+
+// RemoveWinnerIDs removes the "winners" edge to the DrawWinner entity by IDs.
+func (m *DrawMutation) RemoveWinnerIDs(ids ...int) {
+	if m.removedwinners == nil {
+		m.removedwinners = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.winners, ids[i])
+		m.removedwinners[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedWinners returns the removed IDs of the "winners" edge to the DrawWinner entity.
+func (m *DrawMutation) RemovedWinnersIDs() (ids []int) {
+	for id := range m.removedwinners {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// WinnersIDs returns the "winners" edge IDs in the mutation.
+func (m *DrawMutation) WinnersIDs() (ids []int) {
+	for id := range m.winners {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetWinners resets all changes to the "winners" edge.
+func (m *DrawMutation) ResetWinners() {
+	m.winners = nil
+	m.clearedwinners = false
+	m.removedwinners = nil
+}
+
+// Where appends a list predicates to the DrawMutation builder.
+func (m *DrawMutation) Where(ps ...predicate.Draw) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DrawMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DrawMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Draw, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DrawMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DrawMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Draw).
+func (m *DrawMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DrawMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.thread != nil {
+		fields = append(fields, draw.FieldThreadID)
+	}
+	if m.user != nil {
+		fields = append(fields, draw.FieldUserID)
+	}
+	if m.count != nil {
+		fields = append(fields, draw.FieldCount)
+	}
+	if m.max_floor != nil {
+		fields = append(fields, draw.FieldMaxFloor)
+	}
+	if m.one_per_user != nil {
+		fields = append(fields, draw.FieldOnePerUser)
+	}
+	if m.skip_author != nil {
+		fields = append(fields, draw.FieldSkipAuthor)
+	}
+	if m.candidates != nil {
+		fields = append(fields, draw.FieldCandidates)
+	}
+	if m.created_at != nil {
+		fields = append(fields, draw.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DrawMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case draw.FieldThreadID:
+		return m.ThreadID()
+	case draw.FieldUserID:
+		return m.UserID()
+	case draw.FieldCount:
+		return m.Count()
+	case draw.FieldMaxFloor:
+		return m.MaxFloor()
+	case draw.FieldOnePerUser:
+		return m.OnePerUser()
+	case draw.FieldSkipAuthor:
+		return m.SkipAuthor()
+	case draw.FieldCandidates:
+		return m.Candidates()
+	case draw.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DrawMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case draw.FieldThreadID:
+		return m.OldThreadID(ctx)
+	case draw.FieldUserID:
+		return m.OldUserID(ctx)
+	case draw.FieldCount:
+		return m.OldCount(ctx)
+	case draw.FieldMaxFloor:
+		return m.OldMaxFloor(ctx)
+	case draw.FieldOnePerUser:
+		return m.OldOnePerUser(ctx)
+	case draw.FieldSkipAuthor:
+		return m.OldSkipAuthor(ctx)
+	case draw.FieldCandidates:
+		return m.OldCandidates(ctx)
+	case draw.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Draw field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DrawMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case draw.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThreadID(v)
+		return nil
+	case draw.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case draw.FieldCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCount(v)
+		return nil
+	case draw.FieldMaxFloor:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxFloor(v)
+		return nil
+	case draw.FieldOnePerUser:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOnePerUser(v)
+		return nil
+	case draw.FieldSkipAuthor:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSkipAuthor(v)
+		return nil
+	case draw.FieldCandidates:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCandidates(v)
+		return nil
+	case draw.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Draw field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DrawMutation) AddedFields() []string {
+	var fields []string
+	if m.addcount != nil {
+		fields = append(fields, draw.FieldCount)
+	}
+	if m.addmax_floor != nil {
+		fields = append(fields, draw.FieldMaxFloor)
+	}
+	if m.addcandidates != nil {
+		fields = append(fields, draw.FieldCandidates)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DrawMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case draw.FieldCount:
+		return m.AddedCount()
+	case draw.FieldMaxFloor:
+		return m.AddedMaxFloor()
+	case draw.FieldCandidates:
+		return m.AddedCandidates()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DrawMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case draw.FieldCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCount(v)
+		return nil
+	case draw.FieldMaxFloor:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxFloor(v)
+		return nil
+	case draw.FieldCandidates:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCandidates(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Draw numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DrawMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DrawMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DrawMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown Draw nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DrawMutation) ResetField(name string) error {
+	switch name {
+	case draw.FieldThreadID:
+		m.ResetThreadID()
+		return nil
+	case draw.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case draw.FieldCount:
+		m.ResetCount()
+		return nil
+	case draw.FieldMaxFloor:
+		m.ResetMaxFloor()
+		return nil
+	case draw.FieldOnePerUser:
+		m.ResetOnePerUser()
+		return nil
+	case draw.FieldSkipAuthor:
+		m.ResetSkipAuthor()
+		return nil
+	case draw.FieldCandidates:
+		m.ResetCandidates()
+		return nil
+	case draw.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Draw field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DrawMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.thread != nil {
+		edges = append(edges, draw.EdgeThread)
+	}
+	if m.user != nil {
+		edges = append(edges, draw.EdgeUser)
+	}
+	if m.winners != nil {
+		edges = append(edges, draw.EdgeWinners)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DrawMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case draw.EdgeThread:
+		if id := m.thread; id != nil {
+			return []ent.Value{*id}
+		}
+	case draw.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	case draw.EdgeWinners:
+		ids := make([]ent.Value, 0, len(m.winners))
+		for id := range m.winners {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DrawMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.removedwinners != nil {
+		edges = append(edges, draw.EdgeWinners)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DrawMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case draw.EdgeWinners:
+		ids := make([]ent.Value, 0, len(m.removedwinners))
+		for id := range m.removedwinners {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DrawMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.clearedthread {
+		edges = append(edges, draw.EdgeThread)
+	}
+	if m.cleareduser {
+		edges = append(edges, draw.EdgeUser)
+	}
+	if m.clearedwinners {
+		edges = append(edges, draw.EdgeWinners)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DrawMutation) EdgeCleared(name string) bool {
+	switch name {
+	case draw.EdgeThread:
+		return m.clearedthread
+	case draw.EdgeUser:
+		return m.cleareduser
+	case draw.EdgeWinners:
+		return m.clearedwinners
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DrawMutation) ClearEdge(name string) error {
+	switch name {
+	case draw.EdgeThread:
+		m.ClearThread()
+		return nil
+	case draw.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown Draw unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DrawMutation) ResetEdge(name string) error {
+	switch name {
+	case draw.EdgeThread:
+		m.ResetThread()
+		return nil
+	case draw.EdgeUser:
+		m.ResetUser()
+		return nil
+	case draw.EdgeWinners:
+		m.ResetWinners()
+		return nil
+	}
+	return fmt.Errorf("unknown Draw edge %s", name)
+}
+
+// DrawWinnerMutation represents an operation that mutates the DrawWinner nodes in the graph.
+type DrawWinnerMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	floor         *int
+	addfloor      *int
+	position      *int
+	addposition   *int
+	clearedFields map[string]struct{}
+	draw          *int
+	cleareddraw   bool
+	post          *int
+	clearedpost   bool
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*DrawWinner, error)
+	predicates    []predicate.DrawWinner
+}
+
+var _ ent.Mutation = (*DrawWinnerMutation)(nil)
+
+// drawwinnerOption allows management of the mutation configuration using functional options.
+type drawwinnerOption func(*DrawWinnerMutation)
+
+// newDrawWinnerMutation creates new mutation for the DrawWinner entity.
+func newDrawWinnerMutation(c config, op Op, opts ...drawwinnerOption) *DrawWinnerMutation {
+	m := &DrawWinnerMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDrawWinner,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDrawWinnerID sets the ID field of the mutation.
+func withDrawWinnerID(id int) drawwinnerOption {
+	return func(m *DrawWinnerMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DrawWinner
+		)
+		m.oldValue = func(ctx context.Context) (*DrawWinner, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DrawWinner.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDrawWinner sets the old DrawWinner of the mutation.
+func withDrawWinner(node *DrawWinner) drawwinnerOption {
+	return func(m *DrawWinnerMutation) {
+		m.oldValue = func(context.Context) (*DrawWinner, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DrawWinnerMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DrawWinnerMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DrawWinnerMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DrawWinnerMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DrawWinner.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetDrawID sets the "draw_id" field.
+func (m *DrawWinnerMutation) SetDrawID(i int) {
+	m.draw = &i
+}
+
+// DrawID returns the value of the "draw_id" field in the mutation.
+func (m *DrawWinnerMutation) DrawID() (r int, exists bool) {
+	v := m.draw
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDrawID returns the old "draw_id" field's value of the DrawWinner entity.
+// If the DrawWinner object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawWinnerMutation) OldDrawID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDrawID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDrawID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDrawID: %w", err)
+	}
+	return oldValue.DrawID, nil
+}
+
+// ResetDrawID resets all changes to the "draw_id" field.
+func (m *DrawWinnerMutation) ResetDrawID() {
+	m.draw = nil
+}
+
+// SetPostID sets the "post_id" field.
+func (m *DrawWinnerMutation) SetPostID(i int) {
+	m.post = &i
+}
+
+// PostID returns the value of the "post_id" field in the mutation.
+func (m *DrawWinnerMutation) PostID() (r int, exists bool) {
+	v := m.post
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPostID returns the old "post_id" field's value of the DrawWinner entity.
+// If the DrawWinner object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawWinnerMutation) OldPostID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPostID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPostID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPostID: %w", err)
+	}
+	return oldValue.PostID, nil
+}
+
+// ResetPostID resets all changes to the "post_id" field.
+func (m *DrawWinnerMutation) ResetPostID() {
+	m.post = nil
+}
+
+// SetUserID sets the "user_id" field.
+func (m *DrawWinnerMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *DrawWinnerMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the DrawWinner entity.
+// If the DrawWinner object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawWinnerMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *DrawWinnerMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetFloor sets the "floor" field.
+func (m *DrawWinnerMutation) SetFloor(i int) {
+	m.floor = &i
+	m.addfloor = nil
+}
+
+// Floor returns the value of the "floor" field in the mutation.
+func (m *DrawWinnerMutation) Floor() (r int, exists bool) {
+	v := m.floor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFloor returns the old "floor" field's value of the DrawWinner entity.
+// If the DrawWinner object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawWinnerMutation) OldFloor(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFloor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFloor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFloor: %w", err)
+	}
+	return oldValue.Floor, nil
+}
+
+// AddFloor adds i to the "floor" field.
+func (m *DrawWinnerMutation) AddFloor(i int) {
+	if m.addfloor != nil {
+		*m.addfloor += i
+	} else {
+		m.addfloor = &i
+	}
+}
+
+// AddedFloor returns the value that was added to the "floor" field in this mutation.
+func (m *DrawWinnerMutation) AddedFloor() (r int, exists bool) {
+	v := m.addfloor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFloor resets all changes to the "floor" field.
+func (m *DrawWinnerMutation) ResetFloor() {
+	m.floor = nil
+	m.addfloor = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *DrawWinnerMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *DrawWinnerMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the DrawWinner entity.
+// If the DrawWinner object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DrawWinnerMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *DrawWinnerMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *DrawWinnerMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *DrawWinnerMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// ClearDraw clears the "draw" edge to the Draw entity.
+func (m *DrawWinnerMutation) ClearDraw() {
+	m.cleareddraw = true
+	m.clearedFields[drawwinner.FieldDrawID] = struct{}{}
+}
+
+// DrawCleared reports if the "draw" edge to the Draw entity was cleared.
+func (m *DrawWinnerMutation) DrawCleared() bool {
+	return m.cleareddraw
+}
+
+// DrawIDs returns the "draw" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DrawID instead. It exists only for internal usage by the builders.
+func (m *DrawWinnerMutation) DrawIDs() (ids []int) {
+	if id := m.draw; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDraw resets all changes to the "draw" edge.
+func (m *DrawWinnerMutation) ResetDraw() {
+	m.draw = nil
+	m.cleareddraw = false
+}
+
+// ClearPost clears the "post" edge to the Post entity.
+func (m *DrawWinnerMutation) ClearPost() {
+	m.clearedpost = true
+	m.clearedFields[drawwinner.FieldPostID] = struct{}{}
+}
+
+// PostCleared reports if the "post" edge to the Post entity was cleared.
+func (m *DrawWinnerMutation) PostCleared() bool {
+	return m.clearedpost
+}
+
+// PostIDs returns the "post" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PostID instead. It exists only for internal usage by the builders.
+func (m *DrawWinnerMutation) PostIDs() (ids []int) {
+	if id := m.post; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPost resets all changes to the "post" edge.
+func (m *DrawWinnerMutation) ResetPost() {
+	m.post = nil
+	m.clearedpost = false
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *DrawWinnerMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[drawwinner.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *DrawWinnerMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *DrawWinnerMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *DrawWinnerMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the DrawWinnerMutation builder.
+func (m *DrawWinnerMutation) Where(ps ...predicate.DrawWinner) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DrawWinnerMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DrawWinnerMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DrawWinner, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DrawWinnerMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DrawWinnerMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DrawWinner).
+func (m *DrawWinnerMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DrawWinnerMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.draw != nil {
+		fields = append(fields, drawwinner.FieldDrawID)
+	}
+	if m.post != nil {
+		fields = append(fields, drawwinner.FieldPostID)
+	}
+	if m.user != nil {
+		fields = append(fields, drawwinner.FieldUserID)
+	}
+	if m.floor != nil {
+		fields = append(fields, drawwinner.FieldFloor)
+	}
+	if m.position != nil {
+		fields = append(fields, drawwinner.FieldPosition)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DrawWinnerMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case drawwinner.FieldDrawID:
+		return m.DrawID()
+	case drawwinner.FieldPostID:
+		return m.PostID()
+	case drawwinner.FieldUserID:
+		return m.UserID()
+	case drawwinner.FieldFloor:
+		return m.Floor()
+	case drawwinner.FieldPosition:
+		return m.Position()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DrawWinnerMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case drawwinner.FieldDrawID:
+		return m.OldDrawID(ctx)
+	case drawwinner.FieldPostID:
+		return m.OldPostID(ctx)
+	case drawwinner.FieldUserID:
+		return m.OldUserID(ctx)
+	case drawwinner.FieldFloor:
+		return m.OldFloor(ctx)
+	case drawwinner.FieldPosition:
+		return m.OldPosition(ctx)
+	}
+	return nil, fmt.Errorf("unknown DrawWinner field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DrawWinnerMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case drawwinner.FieldDrawID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDrawID(v)
+		return nil
+	case drawwinner.FieldPostID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPostID(v)
+		return nil
+	case drawwinner.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case drawwinner.FieldFloor:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFloor(v)
+		return nil
+	case drawwinner.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DrawWinner field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DrawWinnerMutation) AddedFields() []string {
+	var fields []string
+	if m.addfloor != nil {
+		fields = append(fields, drawwinner.FieldFloor)
+	}
+	if m.addposition != nil {
+		fields = append(fields, drawwinner.FieldPosition)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DrawWinnerMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case drawwinner.FieldFloor:
+		return m.AddedFloor()
+	case drawwinner.FieldPosition:
+		return m.AddedPosition()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DrawWinnerMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case drawwinner.FieldFloor:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFloor(v)
+		return nil
+	case drawwinner.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DrawWinner numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DrawWinnerMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DrawWinnerMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DrawWinnerMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown DrawWinner nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DrawWinnerMutation) ResetField(name string) error {
+	switch name {
+	case drawwinner.FieldDrawID:
+		m.ResetDrawID()
+		return nil
+	case drawwinner.FieldPostID:
+		m.ResetPostID()
+		return nil
+	case drawwinner.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case drawwinner.FieldFloor:
+		m.ResetFloor()
+		return nil
+	case drawwinner.FieldPosition:
+		m.ResetPosition()
+		return nil
+	}
+	return fmt.Errorf("unknown DrawWinner field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DrawWinnerMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.draw != nil {
+		edges = append(edges, drawwinner.EdgeDraw)
+	}
+	if m.post != nil {
+		edges = append(edges, drawwinner.EdgePost)
+	}
+	if m.user != nil {
+		edges = append(edges, drawwinner.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DrawWinnerMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case drawwinner.EdgeDraw:
+		if id := m.draw; id != nil {
+			return []ent.Value{*id}
+		}
+	case drawwinner.EdgePost:
+		if id := m.post; id != nil {
+			return []ent.Value{*id}
+		}
+	case drawwinner.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DrawWinnerMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DrawWinnerMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DrawWinnerMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.cleareddraw {
+		edges = append(edges, drawwinner.EdgeDraw)
+	}
+	if m.clearedpost {
+		edges = append(edges, drawwinner.EdgePost)
+	}
+	if m.cleareduser {
+		edges = append(edges, drawwinner.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DrawWinnerMutation) EdgeCleared(name string) bool {
+	switch name {
+	case drawwinner.EdgeDraw:
+		return m.cleareddraw
+	case drawwinner.EdgePost:
+		return m.clearedpost
+	case drawwinner.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DrawWinnerMutation) ClearEdge(name string) error {
+	switch name {
+	case drawwinner.EdgeDraw:
+		m.ClearDraw()
+		return nil
+	case drawwinner.EdgePost:
+		m.ClearPost()
+		return nil
+	case drawwinner.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown DrawWinner unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DrawWinnerMutation) ResetEdge(name string) error {
+	switch name {
+	case drawwinner.EdgeDraw:
+		m.ResetDraw()
+		return nil
+	case drawwinner.EdgePost:
+		m.ResetPost()
+		return nil
+	case drawwinner.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown DrawWinner edge %s", name)
 }
 
 // ExpLogMutation represents an operation that mutates the ExpLog nodes in the graph.
@@ -9566,6 +11952,12 @@ type PostMutation struct {
 	comments             map[int]struct{}
 	removedcomments      map[int]struct{}
 	clearedcomments      bool
+	dice_rolls           map[int]struct{}
+	removeddice_rolls    map[int]struct{}
+	cleareddice_rolls    bool
+	draw_wins            map[int]struct{}
+	removeddraw_wins     map[int]struct{}
+	cleareddraw_wins     bool
 	done                 bool
 	oldValue             func(context.Context) (*Post, error)
 	predicates           []predicate.Post
@@ -10449,6 +12841,114 @@ func (m *PostMutation) ResetComments() {
 	m.removedcomments = nil
 }
 
+// AddDiceRollIDs adds the "dice_rolls" edge to the DiceRoll entity by ids.
+func (m *PostMutation) AddDiceRollIDs(ids ...int) {
+	if m.dice_rolls == nil {
+		m.dice_rolls = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.dice_rolls[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDiceRolls clears the "dice_rolls" edge to the DiceRoll entity.
+func (m *PostMutation) ClearDiceRolls() {
+	m.cleareddice_rolls = true
+}
+
+// DiceRollsCleared reports if the "dice_rolls" edge to the DiceRoll entity was cleared.
+func (m *PostMutation) DiceRollsCleared() bool {
+	return m.cleareddice_rolls
+}
+
+// RemoveDiceRollIDs removes the "dice_rolls" edge to the DiceRoll entity by IDs.
+func (m *PostMutation) RemoveDiceRollIDs(ids ...int) {
+	if m.removeddice_rolls == nil {
+		m.removeddice_rolls = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.dice_rolls, ids[i])
+		m.removeddice_rolls[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDiceRolls returns the removed IDs of the "dice_rolls" edge to the DiceRoll entity.
+func (m *PostMutation) RemovedDiceRollsIDs() (ids []int) {
+	for id := range m.removeddice_rolls {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DiceRollsIDs returns the "dice_rolls" edge IDs in the mutation.
+func (m *PostMutation) DiceRollsIDs() (ids []int) {
+	for id := range m.dice_rolls {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDiceRolls resets all changes to the "dice_rolls" edge.
+func (m *PostMutation) ResetDiceRolls() {
+	m.dice_rolls = nil
+	m.cleareddice_rolls = false
+	m.removeddice_rolls = nil
+}
+
+// AddDrawWinIDs adds the "draw_wins" edge to the DrawWinner entity by ids.
+func (m *PostMutation) AddDrawWinIDs(ids ...int) {
+	if m.draw_wins == nil {
+		m.draw_wins = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.draw_wins[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDrawWins clears the "draw_wins" edge to the DrawWinner entity.
+func (m *PostMutation) ClearDrawWins() {
+	m.cleareddraw_wins = true
+}
+
+// DrawWinsCleared reports if the "draw_wins" edge to the DrawWinner entity was cleared.
+func (m *PostMutation) DrawWinsCleared() bool {
+	return m.cleareddraw_wins
+}
+
+// RemoveDrawWinIDs removes the "draw_wins" edge to the DrawWinner entity by IDs.
+func (m *PostMutation) RemoveDrawWinIDs(ids ...int) {
+	if m.removeddraw_wins == nil {
+		m.removeddraw_wins = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.draw_wins, ids[i])
+		m.removeddraw_wins[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDrawWins returns the removed IDs of the "draw_wins" edge to the DrawWinner entity.
+func (m *PostMutation) RemovedDrawWinsIDs() (ids []int) {
+	for id := range m.removeddraw_wins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DrawWinsIDs returns the "draw_wins" edge IDs in the mutation.
+func (m *PostMutation) DrawWinsIDs() (ids []int) {
+	for id := range m.draw_wins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDrawWins resets all changes to the "draw_wins" edge.
+func (m *PostMutation) ResetDrawWins() {
+	m.draw_wins = nil
+	m.cleareddraw_wins = false
+	m.removeddraw_wins = nil
+}
+
 // Where appends a list predicates to the PostMutation builder.
 func (m *PostMutation) Where(ps ...predicate.Post) {
 	m.predicates = append(m.predicates, ps...)
@@ -10818,7 +13318,7 @@ func (m *PostMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *PostMutation) AddedEdges() []string {
-	edges := make([]string, 0, 6)
+	edges := make([]string, 0, 8)
 	if m.thread != nil {
 		edges = append(edges, post.EdgeThread)
 	}
@@ -10836,6 +13336,12 @@ func (m *PostMutation) AddedEdges() []string {
 	}
 	if m.comments != nil {
 		edges = append(edges, post.EdgeComments)
+	}
+	if m.dice_rolls != nil {
+		edges = append(edges, post.EdgeDiceRolls)
+	}
+	if m.draw_wins != nil {
+		edges = append(edges, post.EdgeDrawWins)
 	}
 	return edges
 }
@@ -10876,13 +13382,25 @@ func (m *PostMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case post.EdgeDiceRolls:
+		ids := make([]ent.Value, 0, len(m.dice_rolls))
+		for id := range m.dice_rolls {
+			ids = append(ids, id)
+		}
+		return ids
+	case post.EdgeDrawWins:
+		ids := make([]ent.Value, 0, len(m.draw_wins))
+		for id := range m.draw_wins {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *PostMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 6)
+	edges := make([]string, 0, 8)
 	if m.removedreactions != nil {
 		edges = append(edges, post.EdgeReactions)
 	}
@@ -10894,6 +13412,12 @@ func (m *PostMutation) RemovedEdges() []string {
 	}
 	if m.removedcomments != nil {
 		edges = append(edges, post.EdgeComments)
+	}
+	if m.removeddice_rolls != nil {
+		edges = append(edges, post.EdgeDiceRolls)
+	}
+	if m.removeddraw_wins != nil {
+		edges = append(edges, post.EdgeDrawWins)
 	}
 	return edges
 }
@@ -10926,13 +13450,25 @@ func (m *PostMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case post.EdgeDiceRolls:
+		ids := make([]ent.Value, 0, len(m.removeddice_rolls))
+		for id := range m.removeddice_rolls {
+			ids = append(ids, id)
+		}
+		return ids
+	case post.EdgeDrawWins:
+		ids := make([]ent.Value, 0, len(m.removeddraw_wins))
+		for id := range m.removeddraw_wins {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *PostMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 6)
+	edges := make([]string, 0, 8)
 	if m.clearedthread {
 		edges = append(edges, post.EdgeThread)
 	}
@@ -10950,6 +13486,12 @@ func (m *PostMutation) ClearedEdges() []string {
 	}
 	if m.clearedcomments {
 		edges = append(edges, post.EdgeComments)
+	}
+	if m.cleareddice_rolls {
+		edges = append(edges, post.EdgeDiceRolls)
+	}
+	if m.cleareddraw_wins {
+		edges = append(edges, post.EdgeDrawWins)
 	}
 	return edges
 }
@@ -10970,6 +13512,10 @@ func (m *PostMutation) EdgeCleared(name string) bool {
 		return m.clearednotifications
 	case post.EdgeComments:
 		return m.clearedcomments
+	case post.EdgeDiceRolls:
+		return m.cleareddice_rolls
+	case post.EdgeDrawWins:
+		return m.cleareddraw_wins
 	}
 	return false
 }
@@ -11009,6 +13555,12 @@ func (m *PostMutation) ResetEdge(name string) error {
 		return nil
 	case post.EdgeComments:
 		m.ResetComments()
+		return nil
+	case post.EdgeDiceRolls:
+		m.ResetDiceRolls()
+		return nil
+	case post.EdgeDrawWins:
+		m.ResetDrawWins()
 		return nil
 	}
 	return fmt.Errorf("unknown Post edge %s", name)
@@ -13616,6 +16168,9 @@ type ThreadMutation struct {
 	clearedposts       bool
 	poll               *int
 	clearedpoll        bool
+	draws              map[int]struct{}
+	removeddraws       map[int]struct{}
+	cleareddraws       bool
 	done               bool
 	oldValue           func(context.Context) (*Thread, error)
 	predicates         []predicate.Thread
@@ -14825,6 +17380,60 @@ func (m *ThreadMutation) ResetPoll() {
 	m.clearedpoll = false
 }
 
+// AddDrawIDs adds the "draws" edge to the Draw entity by ids.
+func (m *ThreadMutation) AddDrawIDs(ids ...int) {
+	if m.draws == nil {
+		m.draws = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.draws[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDraws clears the "draws" edge to the Draw entity.
+func (m *ThreadMutation) ClearDraws() {
+	m.cleareddraws = true
+}
+
+// DrawsCleared reports if the "draws" edge to the Draw entity was cleared.
+func (m *ThreadMutation) DrawsCleared() bool {
+	return m.cleareddraws
+}
+
+// RemoveDrawIDs removes the "draws" edge to the Draw entity by IDs.
+func (m *ThreadMutation) RemoveDrawIDs(ids ...int) {
+	if m.removeddraws == nil {
+		m.removeddraws = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.draws, ids[i])
+		m.removeddraws[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDraws returns the removed IDs of the "draws" edge to the Draw entity.
+func (m *ThreadMutation) RemovedDrawsIDs() (ids []int) {
+	for id := range m.removeddraws {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DrawsIDs returns the "draws" edge IDs in the mutation.
+func (m *ThreadMutation) DrawsIDs() (ids []int) {
+	for id := range m.draws {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDraws resets all changes to the "draws" edge.
+func (m *ThreadMutation) ResetDraws() {
+	m.draws = nil
+	m.cleareddraws = false
+	m.removeddraws = nil
+}
+
 // Where appends a list predicates to the ThreadMutation builder.
 func (m *ThreadMutation) Where(ps ...predicate.Thread) {
 	m.predicates = append(m.predicates, ps...)
@@ -15399,7 +18008,7 @@ func (m *ThreadMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ThreadMutation) AddedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.board != nil {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -15414,6 +18023,9 @@ func (m *ThreadMutation) AddedEdges() []string {
 	}
 	if m.poll != nil {
 		edges = append(edges, thread.EdgePoll)
+	}
+	if m.draws != nil {
+		edges = append(edges, thread.EdgeDraws)
 	}
 	return edges
 }
@@ -15444,15 +18056,24 @@ func (m *ThreadMutation) AddedIDs(name string) []ent.Value {
 		if id := m.poll; id != nil {
 			return []ent.Value{*id}
 		}
+	case thread.EdgeDraws:
+		ids := make([]ent.Value, 0, len(m.draws))
+		for id := range m.draws {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ThreadMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.removedposts != nil {
 		edges = append(edges, thread.EdgePosts)
+	}
+	if m.removeddraws != nil {
+		edges = append(edges, thread.EdgeDraws)
 	}
 	return edges
 }
@@ -15467,13 +18088,19 @@ func (m *ThreadMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case thread.EdgeDraws:
+		ids := make([]ent.Value, 0, len(m.removeddraws))
+		for id := range m.removeddraws {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ThreadMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.clearedboard {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -15488,6 +18115,9 @@ func (m *ThreadMutation) ClearedEdges() []string {
 	}
 	if m.clearedpoll {
 		edges = append(edges, thread.EdgePoll)
+	}
+	if m.cleareddraws {
+		edges = append(edges, thread.EdgeDraws)
 	}
 	return edges
 }
@@ -15506,6 +18136,8 @@ func (m *ThreadMutation) EdgeCleared(name string) bool {
 		return m.clearedposts
 	case thread.EdgePoll:
 		return m.clearedpoll
+	case thread.EdgeDraws:
+		return m.cleareddraws
 	}
 	return false
 }
@@ -15548,6 +18180,9 @@ func (m *ThreadMutation) ResetEdge(name string) error {
 		return nil
 	case thread.EdgePoll:
 		m.ResetPoll()
+		return nil
+	case thread.EdgeDraws:
+		m.ResetDraws()
 		return nil
 	}
 	return fmt.Errorf("unknown Thread edge %s", name)
@@ -16469,6 +19104,12 @@ type UserMutation struct {
 	poll_votes                 map[int]struct{}
 	removedpoll_votes          map[int]struct{}
 	clearedpoll_votes          bool
+	draws                      map[int]struct{}
+	removeddraws               map[int]struct{}
+	cleareddraws               bool
+	draw_wins                  map[int]struct{}
+	removeddraw_wins           map[int]struct{}
+	cleareddraw_wins           bool
 	mod_logs                   map[int]struct{}
 	removedmod_logs            map[int]struct{}
 	clearedmod_logs            bool
@@ -17949,6 +20590,114 @@ func (m *UserMutation) ResetPollVotes() {
 	m.removedpoll_votes = nil
 }
 
+// AddDrawIDs adds the "draws" edge to the Draw entity by ids.
+func (m *UserMutation) AddDrawIDs(ids ...int) {
+	if m.draws == nil {
+		m.draws = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.draws[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDraws clears the "draws" edge to the Draw entity.
+func (m *UserMutation) ClearDraws() {
+	m.cleareddraws = true
+}
+
+// DrawsCleared reports if the "draws" edge to the Draw entity was cleared.
+func (m *UserMutation) DrawsCleared() bool {
+	return m.cleareddraws
+}
+
+// RemoveDrawIDs removes the "draws" edge to the Draw entity by IDs.
+func (m *UserMutation) RemoveDrawIDs(ids ...int) {
+	if m.removeddraws == nil {
+		m.removeddraws = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.draws, ids[i])
+		m.removeddraws[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDraws returns the removed IDs of the "draws" edge to the Draw entity.
+func (m *UserMutation) RemovedDrawsIDs() (ids []int) {
+	for id := range m.removeddraws {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DrawsIDs returns the "draws" edge IDs in the mutation.
+func (m *UserMutation) DrawsIDs() (ids []int) {
+	for id := range m.draws {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDraws resets all changes to the "draws" edge.
+func (m *UserMutation) ResetDraws() {
+	m.draws = nil
+	m.cleareddraws = false
+	m.removeddraws = nil
+}
+
+// AddDrawWinIDs adds the "draw_wins" edge to the DrawWinner entity by ids.
+func (m *UserMutation) AddDrawWinIDs(ids ...int) {
+	if m.draw_wins == nil {
+		m.draw_wins = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.draw_wins[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDrawWins clears the "draw_wins" edge to the DrawWinner entity.
+func (m *UserMutation) ClearDrawWins() {
+	m.cleareddraw_wins = true
+}
+
+// DrawWinsCleared reports if the "draw_wins" edge to the DrawWinner entity was cleared.
+func (m *UserMutation) DrawWinsCleared() bool {
+	return m.cleareddraw_wins
+}
+
+// RemoveDrawWinIDs removes the "draw_wins" edge to the DrawWinner entity by IDs.
+func (m *UserMutation) RemoveDrawWinIDs(ids ...int) {
+	if m.removeddraw_wins == nil {
+		m.removeddraw_wins = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.draw_wins, ids[i])
+		m.removeddraw_wins[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDrawWins returns the removed IDs of the "draw_wins" edge to the DrawWinner entity.
+func (m *UserMutation) RemovedDrawWinsIDs() (ids []int) {
+	for id := range m.removeddraw_wins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DrawWinsIDs returns the "draw_wins" edge IDs in the mutation.
+func (m *UserMutation) DrawWinsIDs() (ids []int) {
+	for id := range m.draw_wins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDrawWins resets all changes to the "draw_wins" edge.
+func (m *UserMutation) ResetDrawWins() {
+	m.draw_wins = nil
+	m.cleareddraw_wins = false
+	m.removeddraw_wins = nil
+}
+
 // AddModLogIDs adds the "mod_logs" edge to the ModLog entity by ids.
 func (m *UserMutation) AddModLogIDs(ids ...int) {
 	if m.mod_logs == nil {
@@ -19052,7 +21801,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 18)
+	edges := make([]string, 0, 20)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -19076,6 +21825,12 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.poll_votes != nil {
 		edges = append(edges, user.EdgePollVotes)
+	}
+	if m.draws != nil {
+		edges = append(edges, user.EdgeDraws)
+	}
+	if m.draw_wins != nil {
+		edges = append(edges, user.EdgeDrawWins)
 	}
 	if m.mod_logs != nil {
 		edges = append(edges, user.EdgeModLogs)
@@ -19162,6 +21917,18 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeDraws:
+		ids := make([]ent.Value, 0, len(m.draws))
+		for id := range m.draws {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeDrawWins:
+		ids := make([]ent.Value, 0, len(m.draw_wins))
+		for id := range m.draw_wins {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeModLogs:
 		ids := make([]ent.Value, 0, len(m.mod_logs))
 		for id := range m.mod_logs {
@@ -19228,7 +21995,7 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 18)
+	edges := make([]string, 0, 20)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -19252,6 +22019,12 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedpoll_votes != nil {
 		edges = append(edges, user.EdgePollVotes)
+	}
+	if m.removeddraws != nil {
+		edges = append(edges, user.EdgeDraws)
+	}
+	if m.removeddraw_wins != nil {
+		edges = append(edges, user.EdgeDrawWins)
 	}
 	if m.removedmod_logs != nil {
 		edges = append(edges, user.EdgeModLogs)
@@ -19338,6 +22111,18 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeDraws:
+		ids := make([]ent.Value, 0, len(m.removeddraws))
+		for id := range m.removeddraws {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeDrawWins:
+		ids := make([]ent.Value, 0, len(m.removeddraw_wins))
+		for id := range m.removeddraw_wins {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeModLogs:
 		ids := make([]ent.Value, 0, len(m.removedmod_logs))
 		for id := range m.removedmod_logs {
@@ -19404,7 +22189,7 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 18)
+	edges := make([]string, 0, 20)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -19428,6 +22213,12 @@ func (m *UserMutation) ClearedEdges() []string {
 	}
 	if m.clearedpoll_votes {
 		edges = append(edges, user.EdgePollVotes)
+	}
+	if m.cleareddraws {
+		edges = append(edges, user.EdgeDraws)
+	}
+	if m.cleareddraw_wins {
+		edges = append(edges, user.EdgeDrawWins)
 	}
 	if m.clearedmod_logs {
 		edges = append(edges, user.EdgeModLogs)
@@ -19482,6 +22273,10 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedreactions
 	case user.EdgePollVotes:
 		return m.clearedpoll_votes
+	case user.EdgeDraws:
+		return m.cleareddraws
+	case user.EdgeDrawWins:
+		return m.cleareddraw_wins
 	case user.EdgeModLogs:
 		return m.clearedmod_logs
 	case user.EdgeReports:
@@ -19541,6 +22336,12 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgePollVotes:
 		m.ResetPollVotes()
+		return nil
+	case user.EdgeDraws:
+		m.ResetDraws()
+		return nil
+	case user.EdgeDrawWins:
+		m.ResetDrawWins()
 		return nil
 	case user.EdgeModLogs:
 		m.ResetModLogs()

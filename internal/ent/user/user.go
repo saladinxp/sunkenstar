@@ -73,6 +73,10 @@ const (
 	EdgeReactions = "reactions"
 	// EdgePollVotes holds the string denoting the poll_votes edge name in mutations.
 	EdgePollVotes = "poll_votes"
+	// EdgeDraws holds the string denoting the draws edge name in mutations.
+	EdgeDraws = "draws"
+	// EdgeDrawWins holds the string denoting the draw_wins edge name in mutations.
+	EdgeDrawWins = "draw_wins"
 	// EdgeModLogs holds the string denoting the mod_logs edge name in mutations.
 	EdgeModLogs = "mod_logs"
 	// EdgeReports holds the string denoting the reports edge name in mutations.
@@ -151,6 +155,20 @@ const (
 	PollVotesInverseTable = "poll_votes"
 	// PollVotesColumn is the table column denoting the poll_votes relation/edge.
 	PollVotesColumn = "user_id"
+	// DrawsTable is the table that holds the draws relation/edge.
+	DrawsTable = "draws"
+	// DrawsInverseTable is the table name for the Draw entity.
+	// It exists in this package in order to avoid circular dependency with the "draw" package.
+	DrawsInverseTable = "draws"
+	// DrawsColumn is the table column denoting the draws relation/edge.
+	DrawsColumn = "user_id"
+	// DrawWinsTable is the table that holds the draw_wins relation/edge.
+	DrawWinsTable = "draw_winners"
+	// DrawWinsInverseTable is the table name for the DrawWinner entity.
+	// It exists in this package in order to avoid circular dependency with the "drawwinner" package.
+	DrawWinsInverseTable = "draw_winners"
+	// DrawWinsColumn is the table column denoting the draw_wins relation/edge.
+	DrawWinsColumn = "user_id"
 	// ModLogsTable is the table that holds the mod_logs relation/edge.
 	ModLogsTable = "mod_logs"
 	// ModLogsInverseTable is the table name for the ModLog entity.
@@ -575,6 +593,34 @@ func ByPollVotes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByDrawsCount orders the results by draws count.
+func ByDrawsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDrawsStep(), opts...)
+	}
+}
+
+// ByDraws orders the results by draws terms.
+func ByDraws(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDrawsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByDrawWinsCount orders the results by draw_wins count.
+func ByDrawWinsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDrawWinsStep(), opts...)
+	}
+}
+
+// ByDrawWins orders the results by draw_wins terms.
+func ByDrawWins(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDrawWinsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByModLogsCount orders the results by mod_logs count.
 func ByModLogsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -768,6 +814,20 @@ func newPollVotesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(PollVotesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, PollVotesTable, PollVotesColumn),
+	)
+}
+func newDrawsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DrawsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DrawsTable, DrawsColumn),
+	)
+}
+func newDrawWinsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DrawWinsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DrawWinsTable, DrawWinsColumn),
 	)
 }
 func newModLogsStep() *sqlgraph.Step {

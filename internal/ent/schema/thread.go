@@ -53,6 +53,7 @@ func (Thread) Edges() []ent.Edge {
 		edge.From("last_poster", User.Type).Ref("last_posted_threads").Field("last_poster_id").Unique(),
 		edge.To("posts", Post.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("poll", Poll.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("draws", Draw.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

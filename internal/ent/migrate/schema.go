@@ -128,6 +128,122 @@ var (
 			},
 		},
 	}
+	// DiceRollsColumns holds the columns for the "dice_rolls" table.
+	DiceRollsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "seq", Type: field.TypeInt},
+		{Name: "expr", Type: field.TypeString, Size: 40},
+		{Name: "faces", Type: field.TypeString, Size: 200},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "post_id", Type: field.TypeInt},
+	}
+	// DiceRollsTable holds the schema information for the "dice_rolls" table.
+	DiceRollsTable = &schema.Table{
+		Name:       "dice_rolls",
+		Columns:    DiceRollsColumns,
+		PrimaryKey: []*schema.Column{DiceRollsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "dice_rolls_posts_dice_rolls",
+				Columns:    []*schema.Column{DiceRollsColumns[5]},
+				RefColumns: []*schema.Column{PostsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "diceroll_post_id_seq",
+				Unique:  true,
+				Columns: []*schema.Column{DiceRollsColumns[5], DiceRollsColumns[1]},
+			},
+		},
+	}
+	// DrawsColumns holds the columns for the "draws" table.
+	DrawsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "count", Type: field.TypeInt},
+		{Name: "max_floor", Type: field.TypeInt},
+		{Name: "one_per_user", Type: field.TypeBool, Default: true},
+		{Name: "skip_author", Type: field.TypeBool, Default: true},
+		{Name: "candidates", Type: field.TypeInt},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "thread_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// DrawsTable holds the schema information for the "draws" table.
+	DrawsTable = &schema.Table{
+		Name:       "draws",
+		Columns:    DrawsColumns,
+		PrimaryKey: []*schema.Column{DrawsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "draws_threads_draws",
+				Columns:    []*schema.Column{DrawsColumns[7]},
+				RefColumns: []*schema.Column{ThreadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "draws_users_draws",
+				Columns:    []*schema.Column{DrawsColumns[8]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "draw_thread_id",
+				Unique:  false,
+				Columns: []*schema.Column{DrawsColumns[7]},
+			},
+		},
+	}
+	// DrawWinnersColumns holds the columns for the "draw_winners" table.
+	DrawWinnersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "floor", Type: field.TypeInt},
+		{Name: "position", Type: field.TypeInt},
+		{Name: "draw_id", Type: field.TypeInt},
+		{Name: "post_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// DrawWinnersTable holds the schema information for the "draw_winners" table.
+	DrawWinnersTable = &schema.Table{
+		Name:       "draw_winners",
+		Columns:    DrawWinnersColumns,
+		PrimaryKey: []*schema.Column{DrawWinnersColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "draw_winners_draws_winners",
+				Columns:    []*schema.Column{DrawWinnersColumns[3]},
+				RefColumns: []*schema.Column{DrawsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "draw_winners_posts_draw_wins",
+				Columns:    []*schema.Column{DrawWinnersColumns[4]},
+				RefColumns: []*schema.Column{PostsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "draw_winners_users_draw_wins",
+				Columns:    []*schema.Column{DrawWinnersColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "drawwinner_draw_id_post_id",
+				Unique:  true,
+				Columns: []*schema.Column{DrawWinnersColumns[3], DrawWinnersColumns[4]},
+			},
+			{
+				Name:    "drawwinner_post_id",
+				Unique:  false,
+				Columns: []*schema.Column{DrawWinnersColumns[4]},
+			},
+		},
+	}
 	// ExpLogsColumns holds the columns for the "exp_logs" table.
 	ExpLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -247,7 +363,7 @@ var (
 	// NotificationsColumns holds the columns for the "notifications" table.
 	NotificationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw"}},
 		{Name: "read_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "comment_id", Type: field.TypeInt, Nullable: true},
@@ -799,6 +915,9 @@ var (
 		ChangeLogsTable,
 		CheckinsTable,
 		CommentsTable,
+		DiceRollsTable,
+		DrawsTable,
+		DrawWinnersTable,
 		ExpLogsTable,
 		IdentitiesTable,
 		ModLogsTable,
@@ -827,6 +946,12 @@ func init() {
 	CommentsTable.ForeignKeys[0].RefTable = PostsTable
 	CommentsTable.ForeignKeys[1].RefTable = UsersTable
 	CommentsTable.ForeignKeys[2].RefTable = UsersTable
+	DiceRollsTable.ForeignKeys[0].RefTable = PostsTable
+	DrawsTable.ForeignKeys[0].RefTable = ThreadsTable
+	DrawsTable.ForeignKeys[1].RefTable = UsersTable
+	DrawWinnersTable.ForeignKeys[0].RefTable = DrawsTable
+	DrawWinnersTable.ForeignKeys[1].RefTable = PostsTable
+	DrawWinnersTable.ForeignKeys[2].RefTable = UsersTable
 	ExpLogsTable.ForeignKeys[0].RefTable = UsersTable
 	IdentitiesTable.ForeignKeys[0].RefTable = UsersTable
 	ModLogsTable.ForeignKeys[0].RefTable = UsersTable

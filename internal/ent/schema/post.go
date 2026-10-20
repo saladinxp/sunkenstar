@@ -38,6 +38,8 @@ func (Post) Edges() []ent.Edge {
 		edge.To("reports", Report.Type),
 		edge.To("notifications", Notification.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("comments", Comment.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("dice_rolls", DiceRoll.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("draw_wins", DrawWinner.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

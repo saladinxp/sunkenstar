@@ -82,9 +82,11 @@ type ThreadEdges struct {
 	Posts []*Post `json:"posts,omitempty"`
 	// Poll holds the value of the poll edge.
 	Poll *Poll `json:"poll,omitempty"`
+	// Draws holds the value of the draws edge.
+	Draws []*Draw `json:"draws,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [5]bool
+	loadedTypes [6]bool
 }
 
 // BoardOrErr returns the Board value or an error if the edge
@@ -138,6 +140,15 @@ func (e ThreadEdges) PollOrErr() (*Poll, error) {
 		return nil, &NotFoundError{label: poll.Label}
 	}
 	return nil, &NotLoadedError{edge: "poll"}
+}
+
+// DrawsOrErr returns the Draws value or an error if the edge
+// was not loaded in eager-loading.
+func (e ThreadEdges) DrawsOrErr() ([]*Draw, error) {
+	if e.loadedTypes[5] {
+		return e.Draws, nil
+	}
+	return nil, &NotLoadedError{edge: "draws"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -347,6 +358,11 @@ func (_m *Thread) QueryPosts() *PostQuery {
 // QueryPoll queries the "poll" edge of the Thread entity.
 func (_m *Thread) QueryPoll() *PollQuery {
 	return NewThreadClient(_m.config).QueryPoll(_m)
+}
+
+// QueryDraws queries the "draws" edge of the Thread entity.
+func (_m *Thread) QueryDraws() *DrawQuery {
+	return NewThreadClient(_m.config).QueryDraws(_m)
 }
 
 // Update returns a builder for updating this Thread.

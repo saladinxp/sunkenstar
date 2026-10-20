@@ -11,6 +11,9 @@ import (
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/diceroll"
+	"sunkenstar/internal/ent/draw"
+	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
@@ -97,6 +100,9 @@ func checkColumn(t, c string) error {
 			changelog.Table:    changelog.ValidColumn,
 			checkin.Table:      checkin.ValidColumn,
 			comment.Table:      comment.ValidColumn,
+			diceroll.Table:     diceroll.ValidColumn,
+			draw.Table:         draw.ValidColumn,
+			drawwinner.Table:   drawwinner.ValidColumn,
 			explog.Table:       explog.ValidColumn,
 			identity.Table:     identity.ValidColumn,
 			modlog.Table:       modlog.ValidColumn,

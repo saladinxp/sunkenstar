@@ -65,8 +65,11 @@ type rendered struct {
 
 // render 渲染正文：先找出 @ 候选，去数据库查哪些是真的用户名，再渲染成 HTML。
 // c 是要用的客户端：在事务里调用时传事务的客户端，SQLite 下不会和事务抢连接。
-func render(ctx context.Context, c *ent.Client, body string) (rendered, error) {
-	return renderWith(ctx, c, body, markdown.RenderMentions)
+// rolls 是这层楼的骰子结果，按顺序填进 /roll 那几行。
+func render(ctx context.Context, c *ent.Client, body string, rolls []markdown.Roll) (rendered, error) {
+	return renderWith(ctx, c, body, func(src string, names map[string]string) (string, []string, error) {
+		return markdown.RenderPost(src, names, rolls)
+	})
 }
 
 // renderWith 是 render 和 renderInline 共用的部分：查出 @ 候选里真实存在的用户，交给 fn 渲染。

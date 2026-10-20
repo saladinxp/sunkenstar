@@ -15,6 +15,9 @@ import (
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/diceroll"
+	"sunkenstar/internal/ent/draw"
+	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
@@ -54,6 +57,12 @@ type Client struct {
 	Checkin *CheckinClient
 	// Comment is the client for interacting with the Comment builders.
 	Comment *CommentClient
+	// DiceRoll is the client for interacting with the DiceRoll builders.
+	DiceRoll *DiceRollClient
+	// Draw is the client for interacting with the Draw builders.
+	Draw *DrawClient
+	// DrawWinner is the client for interacting with the DrawWinner builders.
+	DrawWinner *DrawWinnerClient
 	// ExpLog is the client for interacting with the ExpLog builders.
 	ExpLog *ExpLogClient
 	// Identity is the client for interacting with the Identity builders.
@@ -103,6 +112,9 @@ func (c *Client) init() {
 	c.ChangeLog = NewChangeLogClient(c.config)
 	c.Checkin = NewCheckinClient(c.config)
 	c.Comment = NewCommentClient(c.config)
+	c.DiceRoll = NewDiceRollClient(c.config)
+	c.Draw = NewDrawClient(c.config)
+	c.DrawWinner = NewDrawWinnerClient(c.config)
 	c.ExpLog = NewExpLogClient(c.config)
 	c.Identity = NewIdentityClient(c.config)
 	c.ModLog = NewModLogClient(c.config)
@@ -216,6 +228,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ChangeLog:    NewChangeLogClient(cfg),
 		Checkin:      NewCheckinClient(cfg),
 		Comment:      NewCommentClient(cfg),
+		DiceRoll:     NewDiceRollClient(cfg),
+		Draw:         NewDrawClient(cfg),
+		DrawWinner:   NewDrawWinnerClient(cfg),
 		ExpLog:       NewExpLogClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		ModLog:       NewModLogClient(cfg),
@@ -256,6 +271,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ChangeLog:    NewChangeLogClient(cfg),
 		Checkin:      NewCheckinClient(cfg),
 		Comment:      NewCommentClient(cfg),
+		DiceRoll:     NewDiceRollClient(cfg),
+		Draw:         NewDrawClient(cfg),
+		DrawWinner:   NewDrawWinnerClient(cfg),
 		ExpLog:       NewExpLogClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		ModLog:       NewModLogClient(cfg),
@@ -302,10 +320,10 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Board, c.ChangeLog, c.Checkin, c.Comment, c.ExpLog, c.Identity, c.ModLog,
-		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.Reaction, c.Report, c.Session, c.Setting, c.Thread, c.Upload, c.User,
-		c.UserToken,
+		c.Board, c.ChangeLog, c.Checkin, c.Comment, c.DiceRoll, c.Draw, c.DrawWinner,
+		c.ExpLog, c.Identity, c.ModLog, c.Notification, c.Passkey, c.Poll,
+		c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Session, c.Setting,
+		c.Thread, c.Upload, c.User, c.UserToken,
 	} {
 		n.Use(hooks...)
 	}
@@ -315,10 +333,10 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Board, c.ChangeLog, c.Checkin, c.Comment, c.ExpLog, c.Identity, c.ModLog,
-		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.Reaction, c.Report, c.Session, c.Setting, c.Thread, c.Upload, c.User,
-		c.UserToken,
+		c.Board, c.ChangeLog, c.Checkin, c.Comment, c.DiceRoll, c.Draw, c.DrawWinner,
+		c.ExpLog, c.Identity, c.ModLog, c.Notification, c.Passkey, c.Poll,
+		c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Session, c.Setting,
+		c.Thread, c.Upload, c.User, c.UserToken,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -335,6 +353,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Checkin.mutate(ctx, m)
 	case *CommentMutation:
 		return c.Comment.mutate(ctx, m)
+	case *DiceRollMutation:
+		return c.DiceRoll.mutate(ctx, m)
+	case *DrawMutation:
+		return c.Draw.mutate(ctx, m)
+	case *DrawWinnerMutation:
+		return c.DrawWinner.mutate(ctx, m)
 	case *ExpLogMutation:
 		return c.ExpLog.mutate(ctx, m)
 	case *IdentityMutation:
@@ -999,6 +1023,517 @@ func (c *CommentClient) mutate(ctx context.Context, m *CommentMutation) (Value, 
 		return (&CommentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Comment mutation op: %q", m.Op())
+	}
+}
+
+// DiceRollClient is a client for the DiceRoll schema.
+type DiceRollClient struct {
+	config
+}
+
+// NewDiceRollClient returns a client for the DiceRoll from the given config.
+func NewDiceRollClient(c config) *DiceRollClient {
+	return &DiceRollClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `diceroll.Hooks(f(g(h())))`.
+func (c *DiceRollClient) Use(hooks ...Hook) {
+	c.hooks.DiceRoll = append(c.hooks.DiceRoll, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `diceroll.Intercept(f(g(h())))`.
+func (c *DiceRollClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DiceRoll = append(c.inters.DiceRoll, interceptors...)
+}
+
+// Create returns a builder for creating a DiceRoll entity.
+func (c *DiceRollClient) Create() *DiceRollCreate {
+	mutation := newDiceRollMutation(c.config, OpCreate)
+	return &DiceRollCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DiceRoll entities.
+func (c *DiceRollClient) CreateBulk(builders ...*DiceRollCreate) *DiceRollCreateBulk {
+	return &DiceRollCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DiceRollClient) MapCreateBulk(slice any, setFunc func(*DiceRollCreate, int)) *DiceRollCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DiceRollCreateBulk{err: fmt.Errorf("calling to DiceRollClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DiceRollCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DiceRollCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DiceRoll.
+func (c *DiceRollClient) Update() *DiceRollUpdate {
+	mutation := newDiceRollMutation(c.config, OpUpdate)
+	return &DiceRollUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DiceRollClient) UpdateOne(_m *DiceRoll) *DiceRollUpdateOne {
+	mutation := newDiceRollMutation(c.config, OpUpdateOne, withDiceRoll(_m))
+	return &DiceRollUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DiceRollClient) UpdateOneID(id int) *DiceRollUpdateOne {
+	mutation := newDiceRollMutation(c.config, OpUpdateOne, withDiceRollID(id))
+	return &DiceRollUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DiceRoll.
+func (c *DiceRollClient) Delete() *DiceRollDelete {
+	mutation := newDiceRollMutation(c.config, OpDelete)
+	return &DiceRollDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DiceRollClient) DeleteOne(_m *DiceRoll) *DiceRollDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DiceRollClient) DeleteOneID(id int) *DiceRollDeleteOne {
+	builder := c.Delete().Where(diceroll.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DiceRollDeleteOne{builder}
+}
+
+// Query returns a query builder for DiceRoll.
+func (c *DiceRollClient) Query() *DiceRollQuery {
+	return &DiceRollQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDiceRoll},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DiceRoll entity by its id.
+func (c *DiceRollClient) Get(ctx context.Context, id int) (*DiceRoll, error) {
+	return c.Query().Where(diceroll.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DiceRollClient) GetX(ctx context.Context, id int) *DiceRoll {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryPost queries the post edge of a DiceRoll.
+func (c *DiceRollClient) QueryPost(_m *DiceRoll) *PostQuery {
+	query := (&PostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(diceroll.Table, diceroll.FieldID, id),
+			sqlgraph.To(post.Table, post.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, diceroll.PostTable, diceroll.PostColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DiceRollClient) Hooks() []Hook {
+	return c.hooks.DiceRoll
+}
+
+// Interceptors returns the client interceptors.
+func (c *DiceRollClient) Interceptors() []Interceptor {
+	return c.inters.DiceRoll
+}
+
+func (c *DiceRollClient) mutate(ctx context.Context, m *DiceRollMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DiceRollCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DiceRollUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DiceRollUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DiceRollDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DiceRoll mutation op: %q", m.Op())
+	}
+}
+
+// DrawClient is a client for the Draw schema.
+type DrawClient struct {
+	config
+}
+
+// NewDrawClient returns a client for the Draw from the given config.
+func NewDrawClient(c config) *DrawClient {
+	return &DrawClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `draw.Hooks(f(g(h())))`.
+func (c *DrawClient) Use(hooks ...Hook) {
+	c.hooks.Draw = append(c.hooks.Draw, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `draw.Intercept(f(g(h())))`.
+func (c *DrawClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Draw = append(c.inters.Draw, interceptors...)
+}
+
+// Create returns a builder for creating a Draw entity.
+func (c *DrawClient) Create() *DrawCreate {
+	mutation := newDrawMutation(c.config, OpCreate)
+	return &DrawCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Draw entities.
+func (c *DrawClient) CreateBulk(builders ...*DrawCreate) *DrawCreateBulk {
+	return &DrawCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DrawClient) MapCreateBulk(slice any, setFunc func(*DrawCreate, int)) *DrawCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DrawCreateBulk{err: fmt.Errorf("calling to DrawClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DrawCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DrawCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Draw.
+func (c *DrawClient) Update() *DrawUpdate {
+	mutation := newDrawMutation(c.config, OpUpdate)
+	return &DrawUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DrawClient) UpdateOne(_m *Draw) *DrawUpdateOne {
+	mutation := newDrawMutation(c.config, OpUpdateOne, withDraw(_m))
+	return &DrawUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DrawClient) UpdateOneID(id int) *DrawUpdateOne {
+	mutation := newDrawMutation(c.config, OpUpdateOne, withDrawID(id))
+	return &DrawUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Draw.
+func (c *DrawClient) Delete() *DrawDelete {
+	mutation := newDrawMutation(c.config, OpDelete)
+	return &DrawDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DrawClient) DeleteOne(_m *Draw) *DrawDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DrawClient) DeleteOneID(id int) *DrawDeleteOne {
+	builder := c.Delete().Where(draw.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DrawDeleteOne{builder}
+}
+
+// Query returns a query builder for Draw.
+func (c *DrawClient) Query() *DrawQuery {
+	return &DrawQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDraw},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Draw entity by its id.
+func (c *DrawClient) Get(ctx context.Context, id int) (*Draw, error) {
+	return c.Query().Where(draw.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DrawClient) GetX(ctx context.Context, id int) *Draw {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryThread queries the thread edge of a Draw.
+func (c *DrawClient) QueryThread(_m *Draw) *ThreadQuery {
+	query := (&ThreadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(draw.Table, draw.FieldID, id),
+			sqlgraph.To(thread.Table, thread.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, draw.ThreadTable, draw.ThreadColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryUser queries the user edge of a Draw.
+func (c *DrawClient) QueryUser(_m *Draw) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(draw.Table, draw.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, draw.UserTable, draw.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryWinners queries the winners edge of a Draw.
+func (c *DrawClient) QueryWinners(_m *Draw) *DrawWinnerQuery {
+	query := (&DrawWinnerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(draw.Table, draw.FieldID, id),
+			sqlgraph.To(drawwinner.Table, drawwinner.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, draw.WinnersTable, draw.WinnersColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DrawClient) Hooks() []Hook {
+	return c.hooks.Draw
+}
+
+// Interceptors returns the client interceptors.
+func (c *DrawClient) Interceptors() []Interceptor {
+	return c.inters.Draw
+}
+
+func (c *DrawClient) mutate(ctx context.Context, m *DrawMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DrawCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DrawUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DrawUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DrawDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Draw mutation op: %q", m.Op())
+	}
+}
+
+// DrawWinnerClient is a client for the DrawWinner schema.
+type DrawWinnerClient struct {
+	config
+}
+
+// NewDrawWinnerClient returns a client for the DrawWinner from the given config.
+func NewDrawWinnerClient(c config) *DrawWinnerClient {
+	return &DrawWinnerClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `drawwinner.Hooks(f(g(h())))`.
+func (c *DrawWinnerClient) Use(hooks ...Hook) {
+	c.hooks.DrawWinner = append(c.hooks.DrawWinner, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `drawwinner.Intercept(f(g(h())))`.
+func (c *DrawWinnerClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DrawWinner = append(c.inters.DrawWinner, interceptors...)
+}
+
+// Create returns a builder for creating a DrawWinner entity.
+func (c *DrawWinnerClient) Create() *DrawWinnerCreate {
+	mutation := newDrawWinnerMutation(c.config, OpCreate)
+	return &DrawWinnerCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DrawWinner entities.
+func (c *DrawWinnerClient) CreateBulk(builders ...*DrawWinnerCreate) *DrawWinnerCreateBulk {
+	return &DrawWinnerCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DrawWinnerClient) MapCreateBulk(slice any, setFunc func(*DrawWinnerCreate, int)) *DrawWinnerCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DrawWinnerCreateBulk{err: fmt.Errorf("calling to DrawWinnerClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DrawWinnerCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DrawWinnerCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DrawWinner.
+func (c *DrawWinnerClient) Update() *DrawWinnerUpdate {
+	mutation := newDrawWinnerMutation(c.config, OpUpdate)
+	return &DrawWinnerUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DrawWinnerClient) UpdateOne(_m *DrawWinner) *DrawWinnerUpdateOne {
+	mutation := newDrawWinnerMutation(c.config, OpUpdateOne, withDrawWinner(_m))
+	return &DrawWinnerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DrawWinnerClient) UpdateOneID(id int) *DrawWinnerUpdateOne {
+	mutation := newDrawWinnerMutation(c.config, OpUpdateOne, withDrawWinnerID(id))
+	return &DrawWinnerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DrawWinner.
+func (c *DrawWinnerClient) Delete() *DrawWinnerDelete {
+	mutation := newDrawWinnerMutation(c.config, OpDelete)
+	return &DrawWinnerDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DrawWinnerClient) DeleteOne(_m *DrawWinner) *DrawWinnerDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DrawWinnerClient) DeleteOneID(id int) *DrawWinnerDeleteOne {
+	builder := c.Delete().Where(drawwinner.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DrawWinnerDeleteOne{builder}
+}
+
+// Query returns a query builder for DrawWinner.
+func (c *DrawWinnerClient) Query() *DrawWinnerQuery {
+	return &DrawWinnerQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDrawWinner},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DrawWinner entity by its id.
+func (c *DrawWinnerClient) Get(ctx context.Context, id int) (*DrawWinner, error) {
+	return c.Query().Where(drawwinner.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DrawWinnerClient) GetX(ctx context.Context, id int) *DrawWinner {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDraw queries the draw edge of a DrawWinner.
+func (c *DrawWinnerClient) QueryDraw(_m *DrawWinner) *DrawQuery {
+	query := (&DrawClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(drawwinner.Table, drawwinner.FieldID, id),
+			sqlgraph.To(draw.Table, draw.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, drawwinner.DrawTable, drawwinner.DrawColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryPost queries the post edge of a DrawWinner.
+func (c *DrawWinnerClient) QueryPost(_m *DrawWinner) *PostQuery {
+	query := (&PostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(drawwinner.Table, drawwinner.FieldID, id),
+			sqlgraph.To(post.Table, post.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, drawwinner.PostTable, drawwinner.PostColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryUser queries the user edge of a DrawWinner.
+func (c *DrawWinnerClient) QueryUser(_m *DrawWinner) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(drawwinner.Table, drawwinner.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, drawwinner.UserTable, drawwinner.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DrawWinnerClient) Hooks() []Hook {
+	return c.hooks.DrawWinner
+}
+
+// Interceptors returns the client interceptors.
+func (c *DrawWinnerClient) Interceptors() []Interceptor {
+	return c.inters.DrawWinner
+}
+
+func (c *DrawWinnerClient) mutate(ctx context.Context, m *DrawWinnerMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DrawWinnerCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DrawWinnerUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DrawWinnerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DrawWinnerDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DrawWinner mutation op: %q", m.Op())
 	}
 }
 
@@ -2526,6 +3061,38 @@ func (c *PostClient) QueryComments(_m *Post) *CommentQuery {
 	return query
 }
 
+// QueryDiceRolls queries the dice_rolls edge of a Post.
+func (c *PostClient) QueryDiceRolls(_m *Post) *DiceRollQuery {
+	query := (&DiceRollClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, id),
+			sqlgraph.To(diceroll.Table, diceroll.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.DiceRollsTable, post.DiceRollsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryDrawWins queries the draw_wins edge of a Post.
+func (c *PostClient) QueryDrawWins(_m *Post) *DrawWinnerQuery {
+	query := (&DrawWinnerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, id),
+			sqlgraph.To(drawwinner.Table, drawwinner.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.DrawWinsTable, post.DrawWinsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *PostClient) Hooks() []Hook {
 	return c.hooks.Post
@@ -3351,6 +3918,22 @@ func (c *ThreadClient) QueryPoll(_m *Thread) *PollQuery {
 	return query
 }
 
+// QueryDraws queries the draws edge of a Thread.
+func (c *ThreadClient) QueryDraws(_m *Thread) *DrawQuery {
+	query := (&DrawClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, id),
+			sqlgraph.To(draw.Table, draw.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.DrawsTable, thread.DrawsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ThreadClient) Hooks() []Hook {
 	return c.hooks.Thread
@@ -3761,6 +4344,38 @@ func (c *UserClient) QueryPollVotes(_m *User) *PollVoteQuery {
 	return query
 }
 
+// QueryDraws queries the draws edge of a User.
+func (c *UserClient) QueryDraws(_m *User) *DrawQuery {
+	query := (&DrawClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(draw.Table, draw.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.DrawsTable, user.DrawsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryDrawWins queries the draw_wins edge of a User.
+func (c *UserClient) QueryDrawWins(_m *User) *DrawWinnerQuery {
+	query := (&DrawWinnerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(drawwinner.Table, drawwinner.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.DrawWinsTable, user.DrawWinsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryModLogs queries the mod_logs edge of a User.
 func (c *UserClient) QueryModLogs(_m *User) *ModLogQuery {
 	query := (&ModLogClient{config: c.config}).Query()
@@ -4098,14 +4713,15 @@ func (c *UserTokenClient) mutate(ctx context.Context, m *UserTokenMutation) (Val
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Board, ChangeLog, Checkin, Comment, ExpLog, Identity, ModLog, Notification,
-		Passkey, Poll, PollOption, PollVote, Post, Reaction, Report, Session, Setting,
-		Thread, Upload, User, UserToken []ent.Hook
+		Board, ChangeLog, Checkin, Comment, DiceRoll, Draw, DrawWinner, ExpLog,
+		Identity, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
+		Reaction, Report, Session, Setting, Thread, Upload, User, UserToken []ent.Hook
 	}
 	inters struct {
-		Board, ChangeLog, Checkin, Comment, ExpLog, Identity, ModLog, Notification,
-		Passkey, Poll, PollOption, PollVote, Post, Reaction, Report, Session, Setting,
-		Thread, Upload, User, UserToken []ent.Interceptor
+		Board, ChangeLog, Checkin, Comment, DiceRoll, Draw, DrawWinner, ExpLog,
+		Identity, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
+		Reaction, Report, Session, Setting, Thread, Upload, User,
+		UserToken []ent.Interceptor
 	}
 )
 

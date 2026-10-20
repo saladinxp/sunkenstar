@@ -35,6 +35,14 @@ type thread struct {
 	comments                []comment
 	reactions               map[string][]string // 用户名 → 给 1 楼点的表情
 	poll                    *poll
+	draw                    *draw // 最后由楼主抽一次楼
+}
+
+// draw 是演示用的抽楼层：楼主在最后一条回复之后抽。
+type draw struct {
+	count      int
+	onePerUser bool
+	skipAuthor bool
 }
 
 // poll 是演示用的投票。votes 是用户名 → 选了第几个选项（从 0 数）。
@@ -169,6 +177,13 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 				return fmt.Errorf("楼中楼 %q：%w", t.title, err)
 			}
 			made = append(made, cm)
+		}
+		if t.draw != nil {
+			svc.Now = at(span * 19 / 20)
+			in := forum.DrawInput{Count: t.draw.count, OnePerUser: t.draw.onePerUser, SkipAuthor: t.draw.skipAuthor}
+			if _, err := svc.Draw(ctx, accounts[t.who], th.ID, in); err != nil {
+				return fmt.Errorf("抽楼 %q：%w", t.title, err)
+			}
 		}
 		if t.pinned {
 			if err := svc.DB().Thread.UpdateOneID(th.ID).SetPinned(true).Exec(ctx); err != nil {
@@ -356,6 +371,35 @@ var zhThreads = []thread{
 		},
 		reactions: map[string][]string{"阿猫": {"👍"}},
 	},
+	{
+		board: "games", who: "小狗子", hoursAgo: 4,
+		title: "谁点数最小谁请奶茶",
+		body:  "规矩很简单：每人回帖掷一次 1 到 100，点数最小的周五请全组喝奶茶。骰子是服务器掷的，编辑也改不了，别想赖。\n\n我先来：\n/roll",
+		replies: []reply{
+			{"夜猫子", "来了\n/roll", 0},
+			{"吃瓜群众", "求求了别是我\n/roll", 0},
+			{"路人甲", "路过也要掷吗？行吧\n/roll", 0},
+			{"Mochi", "がんばれ自分\n/roll", 0},
+			{"阿猫", "我不参加，顺便测一下跑团的先攻\n/roll 1d20+3", 0},
+		},
+		reactions: map[string][]string{"夜猫子": {"😂"}, "吃瓜群众": {"😂"}},
+	},
+	{
+		board: "meta", who: "阿猫", hoursAgo: 30,
+		title: "回复本帖，抽三位送沉星贴纸",
+		body:  "做了一批沉星的贴纸，防水的那种，送三位。\n\n回复就算参加，一人只算一次，周五晚上抽，结果会贴在这一楼下面。",
+		replies: []reply{
+			{"小狗子", "我要我要", 0},
+			{"吃瓜群众", "贴笔记本上正好", 0},
+			{"夜猫子", "参加", 0},
+			{"路人甲", "分母加一", 0},
+			{"Mochi", "日本能寄吗？", 0},
+			{"小狗子", "再顶一下（知道一人只算一次）", 0},
+			{"阿猫", "@Mochi 能寄，抽到了私信我地址", 6},
+		},
+		draw:      &draw{count: 3, onePerUser: true, skipAuthor: true},
+		reactions: map[string][]string{"小狗子": {"🔥"}, "Mochi": {"👍"}, "路人甲": {"👍"}},
+	},
 }
 
 var enUsers = []string{"mochi", "nightowl", "pixel", "juniper", "sam"}
@@ -412,6 +456,19 @@ var enThreads = []thread{
 		},
 		replies: []reply{
 			{"nightowl", "Friday, obviously. Nobody sleeps anyway.", 0},
+			{"pixel", "If Saturday and Sunday tie, let the dice decide:\n/roll 1d2", 0},
 		},
+	},
+	{
+		board: "meta", who: "mochi", hoursAgo: 26,
+		title: "Sticker giveaway: reply to enter",
+		body:  "We printed a batch of SunkenStar stickers. Reply to enter, one entry per person. I'll draw two winners tonight and the result shows up right under this post.",
+		replies: []reply{
+			{"nightowl", "In!", 0},
+			{"pixel", "Going on my laptop lid.", 0},
+			{"juniper", "Count me in", 0},
+			{"sam", "Entering, and bumping for visibility", 0},
+		},
+		draw: &draw{count: 2, onePerUser: true, skipAuthor: true},
 	},
 }

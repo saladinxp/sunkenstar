@@ -56,6 +56,42 @@ func (f CommentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CommentMutation", m)
 }
 
+// The DiceRollFunc type is an adapter to allow the use of ordinary
+// function as DiceRoll mutator.
+type DiceRollFunc func(context.Context, *ent.DiceRollMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DiceRollFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DiceRollMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DiceRollMutation", m)
+}
+
+// The DrawFunc type is an adapter to allow the use of ordinary
+// function as Draw mutator.
+type DrawFunc func(context.Context, *ent.DrawMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DrawFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DrawMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DrawMutation", m)
+}
+
+// The DrawWinnerFunc type is an adapter to allow the use of ordinary
+// function as DrawWinner mutator.
+type DrawWinnerFunc func(context.Context, *ent.DrawWinnerMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DrawWinnerFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DrawWinnerMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DrawWinnerMutation", m)
+}
+
 // The ExpLogFunc type is an adapter to allow the use of ordinary
 // function as ExpLog mutator.
 type ExpLogFunc func(context.Context, *ent.ExpLogMutation) (ent.Value, error)

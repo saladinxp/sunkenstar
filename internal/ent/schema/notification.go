@@ -8,7 +8,7 @@ import (
 )
 
 // Notification 是发给一个用户的通知：有人回复了他的主题、回复了他的楼层、在帖子里 @ 了他，
-// 或者在楼中楼里评论了他的楼层、回复了他的评论、@ 了他（comment_id 是那条评论）。
+// 或者在楼中楼里评论了他的楼层、回复了他的评论、@ 了他（comment_id 是那条评论），或者抽楼时抽中了他的楼层（draw）。
 // 一层楼对同一个人最多一条通知（几种情况同时满足时只留最重要的一种）；楼中楼的通知会更新成最新的一条、重新算未读。
 // 楼层、主题或评论被删掉后通知不显示，所以这里不存标题和摘要，显示时现查。
 type Notification struct{ ent.Schema }
@@ -19,7 +19,7 @@ func (Notification) Fields() []ent.Field {
 		field.Int("actor_id"),            // 触发通知的人（回帖、评论、@ 人的作者）
 		field.Int("post_id").Immutable(),
 		field.Int("comment_id").Optional().Nillable(),
-		field.Enum("kind").Values("reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention"),
+		field.Enum("kind").Values("reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw"),
 		field.Time("read_at").Optional().Nillable(),
 		field.Time("created_at").Default(now),
 	}

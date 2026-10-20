@@ -50,6 +50,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 					<div class="form-actions">
 						<span class="compose-tools">
 							@uploadButton(p, "#body")
+							@diceButton("#body")
 							<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
 						</span>
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "new.submit") }</button>

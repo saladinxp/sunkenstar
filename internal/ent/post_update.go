@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/diceroll"
+	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
@@ -282,6 +284,36 @@ func (_u *PostUpdate) AddComments(v ...*Comment) *PostUpdate {
 	return _u.AddCommentIDs(ids...)
 }
 
+// AddDiceRollIDs adds the "dice_rolls" edge to the DiceRoll entity by IDs.
+func (_u *PostUpdate) AddDiceRollIDs(ids ...int) *PostUpdate {
+	_u.mutation.AddDiceRollIDs(ids...)
+	return _u
+}
+
+// AddDiceRolls adds the "dice_rolls" edges to the DiceRoll entity.
+func (_u *PostUpdate) AddDiceRolls(v ...*DiceRoll) *PostUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDiceRollIDs(ids...)
+}
+
+// AddDrawWinIDs adds the "draw_wins" edge to the DrawWinner entity by IDs.
+func (_u *PostUpdate) AddDrawWinIDs(ids ...int) *PostUpdate {
+	_u.mutation.AddDrawWinIDs(ids...)
+	return _u
+}
+
+// AddDrawWins adds the "draw_wins" edges to the DrawWinner entity.
+func (_u *PostUpdate) AddDrawWins(v ...*DrawWinner) *PostUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDrawWinIDs(ids...)
+}
+
 // Mutation returns the PostMutation object of the builder.
 func (_u *PostUpdate) Mutation() *PostMutation {
 	return _u.mutation
@@ -381,6 +413,48 @@ func (_u *PostUpdate) RemoveComments(v ...*Comment) *PostUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveCommentIDs(ids...)
+}
+
+// ClearDiceRolls clears all "dice_rolls" edges to the DiceRoll entity.
+func (_u *PostUpdate) ClearDiceRolls() *PostUpdate {
+	_u.mutation.ClearDiceRolls()
+	return _u
+}
+
+// RemoveDiceRollIDs removes the "dice_rolls" edge to DiceRoll entities by IDs.
+func (_u *PostUpdate) RemoveDiceRollIDs(ids ...int) *PostUpdate {
+	_u.mutation.RemoveDiceRollIDs(ids...)
+	return _u
+}
+
+// RemoveDiceRolls removes "dice_rolls" edges to DiceRoll entities.
+func (_u *PostUpdate) RemoveDiceRolls(v ...*DiceRoll) *PostUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDiceRollIDs(ids...)
+}
+
+// ClearDrawWins clears all "draw_wins" edges to the DrawWinner entity.
+func (_u *PostUpdate) ClearDrawWins() *PostUpdate {
+	_u.mutation.ClearDrawWins()
+	return _u
+}
+
+// RemoveDrawWinIDs removes the "draw_wins" edge to DrawWinner entities by IDs.
+func (_u *PostUpdate) RemoveDrawWinIDs(ids ...int) *PostUpdate {
+	_u.mutation.RemoveDrawWinIDs(ids...)
+	return _u
+}
+
+// RemoveDrawWins removes "draw_wins" edges to DrawWinner entities.
+func (_u *PostUpdate) RemoveDrawWins(v ...*DrawWinner) *PostUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDrawWinIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -741,6 +815,96 @@ func (_u *PostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.DiceRollsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DiceRollsTable,
+			Columns: []string{post.DiceRollsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(diceroll.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDiceRollsIDs(); len(nodes) > 0 && !_u.mutation.DiceRollsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DiceRollsTable,
+			Columns: []string{post.DiceRollsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(diceroll.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DiceRollsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DiceRollsTable,
+			Columns: []string{post.DiceRollsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(diceroll.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DrawWinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DrawWinsTable,
+			Columns: []string{post.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDrawWinsIDs(); len(nodes) > 0 && !_u.mutation.DrawWinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DrawWinsTable,
+			Columns: []string{post.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DrawWinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DrawWinsTable,
+			Columns: []string{post.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -1010,6 +1174,36 @@ func (_u *PostUpdateOne) AddComments(v ...*Comment) *PostUpdateOne {
 	return _u.AddCommentIDs(ids...)
 }
 
+// AddDiceRollIDs adds the "dice_rolls" edge to the DiceRoll entity by IDs.
+func (_u *PostUpdateOne) AddDiceRollIDs(ids ...int) *PostUpdateOne {
+	_u.mutation.AddDiceRollIDs(ids...)
+	return _u
+}
+
+// AddDiceRolls adds the "dice_rolls" edges to the DiceRoll entity.
+func (_u *PostUpdateOne) AddDiceRolls(v ...*DiceRoll) *PostUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDiceRollIDs(ids...)
+}
+
+// AddDrawWinIDs adds the "draw_wins" edge to the DrawWinner entity by IDs.
+func (_u *PostUpdateOne) AddDrawWinIDs(ids ...int) *PostUpdateOne {
+	_u.mutation.AddDrawWinIDs(ids...)
+	return _u
+}
+
+// AddDrawWins adds the "draw_wins" edges to the DrawWinner entity.
+func (_u *PostUpdateOne) AddDrawWins(v ...*DrawWinner) *PostUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDrawWinIDs(ids...)
+}
+
 // Mutation returns the PostMutation object of the builder.
 func (_u *PostUpdateOne) Mutation() *PostMutation {
 	return _u.mutation
@@ -1109,6 +1303,48 @@ func (_u *PostUpdateOne) RemoveComments(v ...*Comment) *PostUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveCommentIDs(ids...)
+}
+
+// ClearDiceRolls clears all "dice_rolls" edges to the DiceRoll entity.
+func (_u *PostUpdateOne) ClearDiceRolls() *PostUpdateOne {
+	_u.mutation.ClearDiceRolls()
+	return _u
+}
+
+// RemoveDiceRollIDs removes the "dice_rolls" edge to DiceRoll entities by IDs.
+func (_u *PostUpdateOne) RemoveDiceRollIDs(ids ...int) *PostUpdateOne {
+	_u.mutation.RemoveDiceRollIDs(ids...)
+	return _u
+}
+
+// RemoveDiceRolls removes "dice_rolls" edges to DiceRoll entities.
+func (_u *PostUpdateOne) RemoveDiceRolls(v ...*DiceRoll) *PostUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDiceRollIDs(ids...)
+}
+
+// ClearDrawWins clears all "draw_wins" edges to the DrawWinner entity.
+func (_u *PostUpdateOne) ClearDrawWins() *PostUpdateOne {
+	_u.mutation.ClearDrawWins()
+	return _u
+}
+
+// RemoveDrawWinIDs removes the "draw_wins" edge to DrawWinner entities by IDs.
+func (_u *PostUpdateOne) RemoveDrawWinIDs(ids ...int) *PostUpdateOne {
+	_u.mutation.RemoveDrawWinIDs(ids...)
+	return _u
+}
+
+// RemoveDrawWins removes "draw_wins" edges to DrawWinner entities.
+func (_u *PostUpdateOne) RemoveDrawWins(v ...*DrawWinner) *PostUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDrawWinIDs(ids...)
 }
 
 // Where appends a list predicates to the PostUpdate builder.
@@ -1492,6 +1728,96 @@ func (_u *PostUpdateOne) sqlSave(ctx context.Context) (_node *Post, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(comment.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DiceRollsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DiceRollsTable,
+			Columns: []string{post.DiceRollsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(diceroll.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDiceRollsIDs(); len(nodes) > 0 && !_u.mutation.DiceRollsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DiceRollsTable,
+			Columns: []string{post.DiceRollsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(diceroll.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DiceRollsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DiceRollsTable,
+			Columns: []string{post.DiceRollsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(diceroll.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DrawWinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DrawWinsTable,
+			Columns: []string{post.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDrawWinsIDs(); len(nodes) > 0 && !_u.mutation.DrawWinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DrawWinsTable,
+			Columns: []string{post.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DrawWinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.DrawWinsTable,
+			Columns: []string{post.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

@@ -22,6 +22,12 @@ type Tx struct {
 	Checkin *CheckinClient
 	// Comment is the client for interacting with the Comment builders.
 	Comment *CommentClient
+	// DiceRoll is the client for interacting with the DiceRoll builders.
+	DiceRoll *DiceRollClient
+	// Draw is the client for interacting with the Draw builders.
+	Draw *DrawClient
+	// DrawWinner is the client for interacting with the DrawWinner builders.
+	DrawWinner *DrawWinnerClient
 	// ExpLog is the client for interacting with the ExpLog builders.
 	ExpLog *ExpLogClient
 	// Identity is the client for interacting with the Identity builders.
@@ -191,6 +197,9 @@ func (tx *Tx) init() {
 	tx.ChangeLog = NewChangeLogClient(tx.config)
 	tx.Checkin = NewCheckinClient(tx.config)
 	tx.Comment = NewCommentClient(tx.config)
+	tx.DiceRoll = NewDiceRollClient(tx.config)
+	tx.Draw = NewDrawClient(tx.config)
+	tx.DrawWinner = NewDrawWinnerClient(tx.config)
 	tx.ExpLog = NewExpLogClient(tx.config)
 	tx.Identity = NewIdentityClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)

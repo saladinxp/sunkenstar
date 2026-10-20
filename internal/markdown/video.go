@@ -41,24 +41,36 @@ type videoLines struct{}
 
 func (videoLines) Transform(doc *ast.Document, reader text.Reader, _ parser.Context) {
 	src := reader.Source()
+	for _, p := range topParagraphs(doc) {
+		splitLines(doc, p, src, func(nodes []ast.Node) ast.Node {
+			if v, ok := lineVideo(nodes, src); ok {
+				return &VideoBlock{Video: v}
+			}
+			return nil
+		})
+	}
+}
+
+// topParagraphs 是正文最外层的段落（引用、列表里的不算）。
+func topParagraphs(doc *ast.Document) []*ast.Paragraph {
 	var paras []*ast.Paragraph
 	for c := doc.FirstChild(); c != nil; c = c.NextSibling() {
 		if p, ok := c.(*ast.Paragraph); ok {
 			paras = append(paras, p)
 		}
 	}
-	for _, p := range paras {
-		splitVideos(doc, p, src)
-	}
+	return paras
 }
 
 // line 是段落里的一行：几个行内节点，最后一个是带换行标记的文字（最后一行没有）。
 type line struct {
 	nodes []ast.Node
-	video *video.Video
+	block ast.Node
 }
 
-func splitVideos(doc *ast.Document, p *ast.Paragraph, src []byte) {
+// splitLines 把段落按行过一遍，conv 把某一行换成一个块（不换时返回 nil）。
+// 有行被换掉时，这些块前后的文字各成一段，按原来的顺序放回去。视频和骰子都这么拆。
+func splitLines(doc *ast.Document, p *ast.Paragraph, src []byte, conv func(nodes []ast.Node) ast.Node) {
 	var lines []line
 	var cur line
 	found := false
@@ -73,8 +85,8 @@ func splitVideos(doc *ast.Document, p *ast.Paragraph, src []byte) {
 		lines = append(lines, cur)
 	}
 	for i := range lines {
-		if v, ok := lineVideo(lines[i].nodes, src); ok {
-			lines[i].video = &v
+		if b := conv(lines[i].nodes); b != nil {
+			lines[i].block = b
 			found = true
 		}
 	}
@@ -82,7 +94,6 @@ func splitVideos(doc *ast.Document, p *ast.Paragraph, src []byte) {
 		return
 	}
 
-	// 按顺序排出新的块：视频行前后的文字各成一段，视频行换成视频块。
 	var blocks []ast.Node
 	var para *ast.Paragraph
 	flush := func() {
@@ -100,9 +111,9 @@ func splitVideos(doc *ast.Document, p *ast.Paragraph, src []byte) {
 		para = nil
 	}
 	for _, l := range lines {
-		if l.video != nil {
+		if l.block != nil {
 			flush()
-			blocks = append(blocks, &VideoBlock{Video: *l.video})
+			blocks = append(blocks, l.block)
 			continue
 		}
 		if para == nil {

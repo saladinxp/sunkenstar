@@ -45,6 +45,8 @@ type Service struct {
 	VerifyEmail bool
 	// Loc 是站点时区，签到和"每天的经验上限"按它换日。为空时用服务器的时区。
 	Loc *time.Location
+	// Rand 返回 [0, n) 里的一个随机数（掷骰子、抽楼层用）。为空时用 crypto/rand；测试可以换成固定的。
+	Rand func(n int) int
 	// Events 收实时事件（新回复、有新通知），网页层用它推给打开着页面的人。在事务提交以后调用，不能阻塞。
 	Events func(Event)
 

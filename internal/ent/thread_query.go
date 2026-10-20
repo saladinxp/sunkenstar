@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
@@ -32,6 +33,7 @@ type ThreadQuery struct {
 	withLastPoster *UserQuery
 	withPosts      *PostQuery
 	withPoll       *PollQuery
+	withDraws      *DrawQuery
 	modifiers      []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -172,6 +174,28 @@ func (_q *ThreadQuery) QueryPoll() *PollQuery {
 			sqlgraph.From(thread.Table, thread.FieldID, selector),
 			sqlgraph.To(poll.Table, poll.FieldID),
 			sqlgraph.Edge(sqlgraph.O2O, false, thread.PollTable, thread.PollColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDraws chains the current query on the "draws" edge.
+func (_q *ThreadQuery) QueryDraws() *DrawQuery {
+	query := (&DrawClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, selector),
+			sqlgraph.To(draw.Table, draw.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.DrawsTable, thread.DrawsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -376,6 +400,7 @@ func (_q *ThreadQuery) Clone() *ThreadQuery {
 		withLastPoster: _q.withLastPoster.Clone(),
 		withPosts:      _q.withPosts.Clone(),
 		withPoll:       _q.withPoll.Clone(),
+		withDraws:      _q.withDraws.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -435,6 +460,17 @@ func (_q *ThreadQuery) WithPoll(opts ...func(*PollQuery)) *ThreadQuery {
 		opt(query)
 	}
 	_q.withPoll = query
+	return _q
+}
+
+// WithDraws tells the query-builder to eager-load the nodes that are connected to
+// the "draws" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ThreadQuery) WithDraws(opts ...func(*DrawQuery)) *ThreadQuery {
+	query := (&DrawClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDraws = query
 	return _q
 }
 
@@ -516,12 +552,13 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 	var (
 		nodes       = []*Thread{}
 		_spec       = _q.querySpec()
-		loadedTypes = [5]bool{
+		loadedTypes = [6]bool{
 			_q.withBoard != nil,
 			_q.withAuthor != nil,
 			_q.withLastPoster != nil,
 			_q.withPosts != nil,
 			_q.withPoll != nil,
+			_q.withDraws != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -573,6 +610,13 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 	if query := _q.withPoll; query != nil {
 		if err := _q.loadPoll(ctx, query, nodes, nil,
 			func(n *Thread, e *Poll) { n.Edges.Poll = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDraws; query != nil {
+		if err := _q.loadDraws(ctx, query, nodes,
+			func(n *Thread) { n.Edges.Draws = []*Draw{} },
+			func(n *Thread, e *Draw) { n.Edges.Draws = append(n.Edges.Draws, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -711,6 +755,36 @@ func (_q *ThreadQuery) loadPoll(ctx context.Context, query *PollQuery, nodes []*
 	}
 	query.Where(predicate.Poll(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(thread.PollColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ThreadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ThreadQuery) loadDraws(ctx context.Context, query *DrawQuery, nodes []*Thread, init func(*Thread), assign func(*Thread, *Draw)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Thread)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(draw.FieldThreadID)
+	}
+	query.Where(predicate.Draw(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(thread.DrawsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

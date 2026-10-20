@@ -48,6 +48,10 @@ const (
 	EdgeNotifications = "notifications"
 	// EdgeComments holds the string denoting the comments edge name in mutations.
 	EdgeComments = "comments"
+	// EdgeDiceRolls holds the string denoting the dice_rolls edge name in mutations.
+	EdgeDiceRolls = "dice_rolls"
+	// EdgeDrawWins holds the string denoting the draw_wins edge name in mutations.
+	EdgeDrawWins = "draw_wins"
 	// Table holds the table name of the post in the database.
 	Table = "posts"
 	// ThreadTable is the table that holds the thread relation/edge.
@@ -92,6 +96,20 @@ const (
 	CommentsInverseTable = "comments"
 	// CommentsColumn is the table column denoting the comments relation/edge.
 	CommentsColumn = "post_id"
+	// DiceRollsTable is the table that holds the dice_rolls relation/edge.
+	DiceRollsTable = "dice_rolls"
+	// DiceRollsInverseTable is the table name for the DiceRoll entity.
+	// It exists in this package in order to avoid circular dependency with the "diceroll" package.
+	DiceRollsInverseTable = "dice_rolls"
+	// DiceRollsColumn is the table column denoting the dice_rolls relation/edge.
+	DiceRollsColumn = "post_id"
+	// DrawWinsTable is the table that holds the draw_wins relation/edge.
+	DrawWinsTable = "draw_winners"
+	// DrawWinsInverseTable is the table name for the DrawWinner entity.
+	// It exists in this package in order to avoid circular dependency with the "drawwinner" package.
+	DrawWinsInverseTable = "draw_winners"
+	// DrawWinsColumn is the table column denoting the draw_wins relation/edge.
+	DrawWinsColumn = "post_id"
 )
 
 // Columns holds all SQL columns for post fields.
@@ -265,6 +283,34 @@ func ByComments(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newCommentsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByDiceRollsCount orders the results by dice_rolls count.
+func ByDiceRollsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDiceRollsStep(), opts...)
+	}
+}
+
+// ByDiceRolls orders the results by dice_rolls terms.
+func ByDiceRolls(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDiceRollsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByDrawWinsCount orders the results by draw_wins count.
+func ByDrawWinsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDrawWinsStep(), opts...)
+	}
+}
+
+// ByDrawWins orders the results by draw_wins terms.
+func ByDrawWins(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDrawWinsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newThreadStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -305,5 +351,19 @@ func newCommentsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(CommentsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, CommentsTable, CommentsColumn),
+	)
+}
+func newDiceRollsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DiceRollsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DiceRollsTable, DiceRollsColumn),
+	)
+}
+func newDrawWinsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DrawWinsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DrawWinsTable, DrawWinsColumn),
 	)
 }

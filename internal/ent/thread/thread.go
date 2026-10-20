@@ -68,6 +68,8 @@ const (
 	EdgePosts = "posts"
 	// EdgePoll holds the string denoting the poll edge name in mutations.
 	EdgePoll = "poll"
+	// EdgeDraws holds the string denoting the draws edge name in mutations.
+	EdgeDraws = "draws"
 	// Table holds the table name of the thread in the database.
 	Table = "threads"
 	// BoardTable is the table that holds the board relation/edge.
@@ -105,6 +107,13 @@ const (
 	PollInverseTable = "polls"
 	// PollColumn is the table column denoting the poll relation/edge.
 	PollColumn = "thread_id"
+	// DrawsTable is the table that holds the draws relation/edge.
+	DrawsTable = "draws"
+	// DrawsInverseTable is the table name for the Draw entity.
+	// It exists in this package in order to avoid circular dependency with the "draw" package.
+	DrawsInverseTable = "draws"
+	// DrawsColumn is the table column denoting the draws relation/edge.
+	DrawsColumn = "thread_id"
 )
 
 // Columns holds all SQL columns for thread fields.
@@ -360,6 +369,20 @@ func ByPollField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newPollStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByDrawsCount orders the results by draws count.
+func ByDrawsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDrawsStep(), opts...)
+	}
+}
+
+// ByDraws orders the results by draws terms.
+func ByDraws(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDrawsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newBoardStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -393,5 +416,12 @@ func newPollStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(PollInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2O, false, PollTable, PollColumn),
+	)
+}
+func newDrawsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DrawsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DrawsTable, DrawsColumn),
 	)
 }

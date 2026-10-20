@@ -18,6 +18,15 @@ type Checkin func(*sql.Selector)
 // Comment is the predicate function for comment builders.
 type Comment func(*sql.Selector)
 
+// DiceRoll is the predicate function for diceroll builders.
+type DiceRoll func(*sql.Selector)
+
+// Draw is the predicate function for draw builders.
+type Draw func(*sql.Selector)
+
+// DrawWinner is the predicate function for drawwinner builders.
+type DrawWinner func(*sql.Selector)
+
 // ExpLog is the predicate function for explog builders.
 type ExpLog func(*sql.Selector)
 

@@ -9,6 +9,8 @@ import (
 	"math"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/draw"
+	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
@@ -46,6 +48,8 @@ type UserQuery struct {
 	withCommentReplies    *CommentQuery
 	withReactions         *ReactionQuery
 	withPollVotes         *PollVoteQuery
+	withDraws             *DrawQuery
+	withDrawWins          *DrawWinnerQuery
 	withModLogs           *ModLogQuery
 	withReports           *ReportQuery
 	withNotifications     *NotificationQuery
@@ -262,6 +266,50 @@ func (_q *UserQuery) QueryPollVotes() *PollVoteQuery {
 			sqlgraph.From(user.Table, user.FieldID, selector),
 			sqlgraph.To(pollvote.Table, pollvote.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, user.PollVotesTable, user.PollVotesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDraws chains the current query on the "draws" edge.
+func (_q *UserQuery) QueryDraws() *DrawQuery {
+	query := (&DrawClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(draw.Table, draw.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.DrawsTable, user.DrawsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDrawWins chains the current query on the "draw_wins" edge.
+func (_q *UserQuery) QueryDrawWins() *DrawWinnerQuery {
+	query := (&DrawWinnerClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(drawwinner.Table, drawwinner.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.DrawWinsTable, user.DrawWinsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -689,6 +737,8 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withCommentReplies:    _q.withCommentReplies.Clone(),
 		withReactions:         _q.withReactions.Clone(),
 		withPollVotes:         _q.withPollVotes.Clone(),
+		withDraws:             _q.withDraws.Clone(),
+		withDrawWins:          _q.withDrawWins.Clone(),
 		withModLogs:           _q.withModLogs.Clone(),
 		withReports:           _q.withReports.Clone(),
 		withNotifications:     _q.withNotifications.Clone(),
@@ -791,6 +841,28 @@ func (_q *UserQuery) WithPollVotes(opts ...func(*PollVoteQuery)) *UserQuery {
 		opt(query)
 	}
 	_q.withPollVotes = query
+	return _q
+}
+
+// WithDraws tells the query-builder to eager-load the nodes that are connected to
+// the "draws" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithDraws(opts ...func(*DrawQuery)) *UserQuery {
+	query := (&DrawClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDraws = query
+	return _q
+}
+
+// WithDrawWins tells the query-builder to eager-load the nodes that are connected to
+// the "draw_wins" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithDrawWins(opts ...func(*DrawWinnerQuery)) *UserQuery {
+	query := (&DrawWinnerClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDrawWins = query
 	return _q
 }
 
@@ -982,7 +1054,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [18]bool{
+		loadedTypes = [20]bool{
 			_q.withSessions != nil,
 			_q.withThreads != nil,
 			_q.withLastPostedThreads != nil,
@@ -991,6 +1063,8 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withCommentReplies != nil,
 			_q.withReactions != nil,
 			_q.withPollVotes != nil,
+			_q.withDraws != nil,
+			_q.withDrawWins != nil,
 			_q.withModLogs != nil,
 			_q.withReports != nil,
 			_q.withNotifications != nil,
@@ -1077,6 +1151,20 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadPollVotes(ctx, query, nodes,
 			func(n *User) { n.Edges.PollVotes = []*PollVote{} },
 			func(n *User, e *PollVote) { n.Edges.PollVotes = append(n.Edges.PollVotes, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDraws; query != nil {
+		if err := _q.loadDraws(ctx, query, nodes,
+			func(n *User) { n.Edges.Draws = []*Draw{} },
+			func(n *User, e *Draw) { n.Edges.Draws = append(n.Edges.Draws, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDrawWins; query != nil {
+		if err := _q.loadDrawWins(ctx, query, nodes,
+			func(n *User) { n.Edges.DrawWins = []*DrawWinner{} },
+			func(n *User, e *DrawWinner) { n.Edges.DrawWins = append(n.Edges.DrawWins, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1384,6 +1472,66 @@ func (_q *UserQuery) loadPollVotes(ctx context.Context, query *PollVoteQuery, no
 	}
 	query.Where(predicate.PollVote(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.PollVotesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadDraws(ctx context.Context, query *DrawQuery, nodes []*User, init func(*User), assign func(*User, *Draw)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(draw.FieldUserID)
+	}
+	query.Where(predicate.Draw(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.DrawsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadDrawWins(ctx context.Context, query *DrawWinnerQuery, nodes []*User, init func(*User), assign func(*User, *DrawWinner)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(drawwinner.FieldUserID)
+	}
+	query.Where(predicate.DrawWinner(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.DrawWinsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

@@ -181,6 +181,7 @@ func (s *Service) CreatePollThread(ctx context.Context, author *ent.User, boardI
 		fe["title"] = "err.title_length"
 	}
 	checkBody(fe, "body", body)
+	dice := checkDice(fe, "body", body)
 	if boardID == 0 {
 		fe["board"] = "err.board_missing"
 	}
@@ -190,7 +191,8 @@ func (s *Service) CreatePollThread(ctx context.Context, author *ent.User, boardI
 	if len(fe) > 0 {
 		return nil, fe
 	}
-	r, err := render(ctx, s.db, body)
+	rolls := s.rollDice(dice)
+	r, err := render(ctx, s.db, body, rolls)
 	if err != nil {
 		return nil, err
 	}
@@ -232,6 +234,9 @@ func (s *Service) CreatePollThread(ctx context.Context, author *ent.User, boardI
 		if err != nil {
 			return err
 		}
+		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
+			return err
+		}
 		to := recipients{}
 		for _, id := range r.mentions {
 			to.add(id, notification.KindMention)
@@ -256,10 +261,12 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 	body = normalizeBody(body)
 	fe := FormError{}
 	checkBody(fe, "body", body)
+	dice := checkDice(fe, "body", body)
 	if len(fe) > 0 {
 		return nil, fe
 	}
-	r, err := render(ctx, s.db, body)
+	rolls := s.rollDice(dice)
+	r, err := render(ctx, s.db, body, rolls)
 	if err != nil {
 		return nil, err
 	}
@@ -314,6 +321,9 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 			to.add(id, notification.KindMention)
 		}
 		if p, err = c.Save(ctx); err != nil {
+			return err
+		}
+		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
 			return err
 		}
 		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonReply, ExpReply, p.ID, 0, now); err != nil {

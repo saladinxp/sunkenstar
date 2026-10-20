@@ -83,6 +83,10 @@ type UserEdges struct {
 	Reactions []*Reaction `json:"reactions,omitempty"`
 	// PollVotes holds the value of the poll_votes edge.
 	PollVotes []*PollVote `json:"poll_votes,omitempty"`
+	// Draws holds the value of the draws edge.
+	Draws []*Draw `json:"draws,omitempty"`
+	// DrawWins holds the value of the draw_wins edge.
+	DrawWins []*DrawWinner `json:"draw_wins,omitempty"`
 	// ModLogs holds the value of the mod_logs edge.
 	ModLogs []*ModLog `json:"mod_logs,omitempty"`
 	// Reports holds the value of the reports edge.
@@ -105,7 +109,7 @@ type UserEdges struct {
 	Identities []*Identity `json:"identities,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [18]bool
+	loadedTypes [20]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -180,10 +184,28 @@ func (e UserEdges) PollVotesOrErr() ([]*PollVote, error) {
 	return nil, &NotLoadedError{edge: "poll_votes"}
 }
 
+// DrawsOrErr returns the Draws value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) DrawsOrErr() ([]*Draw, error) {
+	if e.loadedTypes[8] {
+		return e.Draws, nil
+	}
+	return nil, &NotLoadedError{edge: "draws"}
+}
+
+// DrawWinsOrErr returns the DrawWins value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) DrawWinsOrErr() ([]*DrawWinner, error) {
+	if e.loadedTypes[9] {
+		return e.DrawWins, nil
+	}
+	return nil, &NotLoadedError{edge: "draw_wins"}
+}
+
 // ModLogsOrErr returns the ModLogs value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ModLogsOrErr() ([]*ModLog, error) {
-	if e.loadedTypes[8] {
+	if e.loadedTypes[10] {
 		return e.ModLogs, nil
 	}
 	return nil, &NotLoadedError{edge: "mod_logs"}
@@ -192,7 +214,7 @@ func (e UserEdges) ModLogsOrErr() ([]*ModLog, error) {
 // ReportsOrErr returns the Reports value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ReportsOrErr() ([]*Report, error) {
-	if e.loadedTypes[9] {
+	if e.loadedTypes[11] {
 		return e.Reports, nil
 	}
 	return nil, &NotLoadedError{edge: "reports"}
@@ -201,7 +223,7 @@ func (e UserEdges) ReportsOrErr() ([]*Report, error) {
 // NotificationsOrErr returns the Notifications value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) NotificationsOrErr() ([]*Notification, error) {
-	if e.loadedTypes[10] {
+	if e.loadedTypes[12] {
 		return e.Notifications, nil
 	}
 	return nil, &NotLoadedError{edge: "notifications"}
@@ -210,7 +232,7 @@ func (e UserEdges) NotificationsOrErr() ([]*Notification, error) {
 // NotificationsSentOrErr returns the NotificationsSent value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) NotificationsSentOrErr() ([]*Notification, error) {
-	if e.loadedTypes[11] {
+	if e.loadedTypes[13] {
 		return e.NotificationsSent, nil
 	}
 	return nil, &NotLoadedError{edge: "notifications_sent"}
@@ -219,7 +241,7 @@ func (e UserEdges) NotificationsSentOrErr() ([]*Notification, error) {
 // UploadsOrErr returns the Uploads value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) UploadsOrErr() ([]*Upload, error) {
-	if e.loadedTypes[12] {
+	if e.loadedTypes[14] {
 		return e.Uploads, nil
 	}
 	return nil, &NotLoadedError{edge: "uploads"}
@@ -228,7 +250,7 @@ func (e UserEdges) UploadsOrErr() ([]*Upload, error) {
 // TokensOrErr returns the Tokens value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) TokensOrErr() ([]*UserToken, error) {
-	if e.loadedTypes[13] {
+	if e.loadedTypes[15] {
 		return e.Tokens, nil
 	}
 	return nil, &NotLoadedError{edge: "tokens"}
@@ -237,7 +259,7 @@ func (e UserEdges) TokensOrErr() ([]*UserToken, error) {
 // CheckinsOrErr returns the Checkins value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) CheckinsOrErr() ([]*Checkin, error) {
-	if e.loadedTypes[14] {
+	if e.loadedTypes[16] {
 		return e.Checkins, nil
 	}
 	return nil, &NotLoadedError{edge: "checkins"}
@@ -246,7 +268,7 @@ func (e UserEdges) CheckinsOrErr() ([]*Checkin, error) {
 // ExpLogsOrErr returns the ExpLogs value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ExpLogsOrErr() ([]*ExpLog, error) {
-	if e.loadedTypes[15] {
+	if e.loadedTypes[17] {
 		return e.ExpLogs, nil
 	}
 	return nil, &NotLoadedError{edge: "exp_logs"}
@@ -255,7 +277,7 @@ func (e UserEdges) ExpLogsOrErr() ([]*ExpLog, error) {
 // PasskeysOrErr returns the Passkeys value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) PasskeysOrErr() ([]*Passkey, error) {
-	if e.loadedTypes[16] {
+	if e.loadedTypes[18] {
 		return e.Passkeys, nil
 	}
 	return nil, &NotLoadedError{edge: "passkeys"}
@@ -264,7 +286,7 @@ func (e UserEdges) PasskeysOrErr() ([]*Passkey, error) {
 // IdentitiesOrErr returns the Identities value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) IdentitiesOrErr() ([]*Identity, error) {
-	if e.loadedTypes[17] {
+	if e.loadedTypes[19] {
 		return e.Identities, nil
 	}
 	return nil, &NotLoadedError{edge: "identities"}
@@ -487,6 +509,16 @@ func (_m *User) QueryReactions() *ReactionQuery {
 // QueryPollVotes queries the "poll_votes" edge of the User entity.
 func (_m *User) QueryPollVotes() *PollVoteQuery {
 	return NewUserClient(_m.config).QueryPollVotes(_m)
+}
+
+// QueryDraws queries the "draws" edge of the User entity.
+func (_m *User) QueryDraws() *DrawQuery {
+	return NewUserClient(_m.config).QueryDraws(_m)
+}
+
+// QueryDrawWins queries the "draw_wins" edge of the User entity.
+func (_m *User) QueryDrawWins() *DrawWinnerQuery {
+	return NewUserClient(_m.config).QueryDrawWins(_m)
 }
 
 // QueryModLogs queries the "mod_logs" edge of the User entity.

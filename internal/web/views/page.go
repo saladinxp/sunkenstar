@@ -203,6 +203,7 @@ type ThreadData struct {
 	OPFloors   []int                // 楼主发过言的楼层，只有潮汐风格查（侧栏的楼层深度尺用）
 	Poll       *forum.PollView      // 投票帖的投票，显示在 1 楼正文下面
 	Revote     bool                 // 没开 JS 时点了"改投"（?revote=1），投票卡显示成表单
+	Draws      []*ent.Draw          // 抽过的楼（第一页才查），显示在 1 楼正文下面
 }
 
 // SearchData 是搜索页。
@@ -570,6 +571,7 @@ type Viewer struct {
 	Names    map[int]string // 用户 ID → 用户名，只装删除了楼层或主题的人
 	Muted    bool           // 被禁言了，或者还没验证邮箱：不显示回复、编辑、回应、举报
 	Reported map[int]bool   // 自己举报过、还没处理的楼层
+	Drawn    map[int]bool   // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
 }
 
 func (v Viewer) LoggedIn() bool { return v.User != nil }
@@ -612,13 +614,21 @@ func (v Viewer) canReport(t *ent.Thread, p *ent.Post) bool {
 
 // hasActs 表示楼层底部要不要显示操作区。
 func (v Viewer) hasActs(t *ent.Thread, p *ent.Post) bool {
-	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p)
+	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p) || v.canDrawAt(t, p)
+}
+
+// canDraw 表示能在这个主题里抽楼（楼主或版主；被禁言了不行）。
+func (v Viewer) canDraw(t *ent.Thread) bool { return !v.Muted && forum.CanDraw(v.User, t) }
+
+// canDrawAt 表示这层楼的操作里放"抽楼"：只放在 1 楼，有回复才放。
+func (v Viewer) canDrawAt(t *ent.Thread, p *ent.Post) bool {
+	return p.Floor == 1 && t.ReplyCount > 0 && v.canDraw(t)
 }
 
 // hasMoreActs 表示这层楼有没有平时收起来的操作（编辑、删除、举报、引用）。
 // 触屏上它们收在"⋯"后面，有才显示"⋯"。
 func (v Viewer) hasMoreActs(t *ent.Thread, p *ent.Post) bool {
-	return v.canEdit(t, p) || v.canDelete(t, p) || v.canReply(t) || (!v.Reported[p.ID] && v.canReport(t, p))
+	return v.canEdit(t, p) || v.canDelete(t, p) || v.canReply(t) || (!v.Reported[p.ID] && v.canReport(t, p)) || v.canDrawAt(t, p)
 }
 
 // deleteNeedsReason 表示删除时要不要填原因：版主删别人的帖子会写管理日志。
@@ -956,6 +966,44 @@ type NewThreadData struct {
 	PollMax      int
 	PollDays     int
 	PollShow     bool
+}
+
+// DrawData 是抽楼层的页面。出错重新显示时把填过的带回来。
+type DrawData struct {
+	Thread     *ent.Thread
+	Draws      []*ent.Draw
+	Viewer     Viewer
+	Count      string
+	MaxFloor   string
+	OnePerUser bool
+	SkipAuthor bool
+	Errors     map[string]string
+}
+
+func drawURL(threadID int) string { return "/t/" + strconv.Itoa(threadID) + "/draw" }
+
+// drawBy 是抽楼的人的名字。
+func drawBy(d *ent.Draw) string {
+	if u := d.Edges.User; u != nil {
+		return u.Username
+	}
+	return ""
+}
+
+func drawWinnerName(w *ent.DrawWinner) string {
+	if u := w.Edges.User; u != nil {
+		return u.Username
+	}
+	return ""
+}
+
+// drawSummary 是"从 2–58 楼的 41 人里抽了 3 位"这一句。
+func drawSummary(ctx context.Context, d *ent.Draw) string {
+	n := len(d.Edges.Winners)
+	if d.OnePerUser {
+		return i18n.T(ctx, "draw.summary_people", d.MaxFloor, d.Candidates, n)
+	}
+	return i18n.T(ctx, "draw.summary_floors", d.MaxFloor, d.Candidates, n)
 }
 
 // AuthData 是登录和注册页。

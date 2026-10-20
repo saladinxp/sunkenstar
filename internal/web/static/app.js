@@ -130,6 +130,19 @@
       return;
     }
 
+    // 点骰子菜单里的一种：在光标处插入一行 /roll，菜单收起来。
+    var dice = t.closest && t.closest("[data-dice-insert]");
+    if (dice) {
+      var dta = $(dice.getAttribute("data-dice-insert"));
+      if (dta) {
+        insertLine(dta, dice.getAttribute("data-dice"));
+        dta.focus();
+      }
+      var dm = dice.closest("details");
+      if (dm) dm.open = false;
+      return;
+    }
+
     // 点「图片」：选图上传。
     var up = t.closest && t.closest("[data-upload]");
     if (up) {
@@ -260,8 +273,14 @@
     next();
   }
 
+  // 骰子菜单要 JS 才能插入，没开 JS 时不显示。
+  function showDiceMenus(root) {
+    (root || document).querySelectorAll("[data-dice-menu]").forEach(function (m) { m.hidden = false; });
+  }
+
   showUploadButtons();
-  document.addEventListener("htmx:load", function (e) { showUploadButtons(e.detail.elt); labelVideos(e.detail.elt); });
+  showDiceMenus();
+  document.addEventListener("htmx:load", function (e) { showUploadButtons(e.detail.elt); showDiceMenus(e.detail.elt); labelVideos(e.detail.elt); });
 
   // 视频封面的读屏文字（"播放视频（会连接到 bilibili.com）"）。存进数据库的正文里没有要翻译的字，这里按界面语言补上。
   function labelVideos(root) {

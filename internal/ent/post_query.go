@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"math"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/diceroll"
+	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
@@ -35,6 +37,8 @@ type PostQuery struct {
 	withReports       *ReportQuery
 	withNotifications *NotificationQuery
 	withComments      *CommentQuery
+	withDiceRolls     *DiceRollQuery
+	withDrawWins      *DrawWinnerQuery
 	modifiers         []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -197,6 +201,50 @@ func (_q *PostQuery) QueryComments() *CommentQuery {
 			sqlgraph.From(post.Table, post.FieldID, selector),
 			sqlgraph.To(comment.Table, comment.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, post.CommentsTable, post.CommentsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDiceRolls chains the current query on the "dice_rolls" edge.
+func (_q *PostQuery) QueryDiceRolls() *DiceRollQuery {
+	query := (&DiceRollClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, selector),
+			sqlgraph.To(diceroll.Table, diceroll.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.DiceRollsTable, post.DiceRollsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDrawWins chains the current query on the "draw_wins" edge.
+func (_q *PostQuery) QueryDrawWins() *DrawWinnerQuery {
+	query := (&DrawWinnerClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, selector),
+			sqlgraph.To(drawwinner.Table, drawwinner.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.DrawWinsTable, post.DrawWinsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -402,6 +450,8 @@ func (_q *PostQuery) Clone() *PostQuery {
 		withReports:       _q.withReports.Clone(),
 		withNotifications: _q.withNotifications.Clone(),
 		withComments:      _q.withComments.Clone(),
+		withDiceRolls:     _q.withDiceRolls.Clone(),
+		withDrawWins:      _q.withDrawWins.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -472,6 +522,28 @@ func (_q *PostQuery) WithComments(opts ...func(*CommentQuery)) *PostQuery {
 		opt(query)
 	}
 	_q.withComments = query
+	return _q
+}
+
+// WithDiceRolls tells the query-builder to eager-load the nodes that are connected to
+// the "dice_rolls" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *PostQuery) WithDiceRolls(opts ...func(*DiceRollQuery)) *PostQuery {
+	query := (&DiceRollClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDiceRolls = query
+	return _q
+}
+
+// WithDrawWins tells the query-builder to eager-load the nodes that are connected to
+// the "draw_wins" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *PostQuery) WithDrawWins(opts ...func(*DrawWinnerQuery)) *PostQuery {
+	query := (&DrawWinnerClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDrawWins = query
 	return _q
 }
 
@@ -553,13 +625,15 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 	var (
 		nodes       = []*Post{}
 		_spec       = _q.querySpec()
-		loadedTypes = [6]bool{
+		loadedTypes = [8]bool{
 			_q.withThread != nil,
 			_q.withAuthor != nil,
 			_q.withReactions != nil,
 			_q.withReports != nil,
 			_q.withNotifications != nil,
 			_q.withComments != nil,
+			_q.withDiceRolls != nil,
+			_q.withDrawWins != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -620,6 +694,20 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 		if err := _q.loadComments(ctx, query, nodes,
 			func(n *Post) { n.Edges.Comments = []*Comment{} },
 			func(n *Post, e *Comment) { n.Edges.Comments = append(n.Edges.Comments, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDiceRolls; query != nil {
+		if err := _q.loadDiceRolls(ctx, query, nodes,
+			func(n *Post) { n.Edges.DiceRolls = []*DiceRoll{} },
+			func(n *Post, e *DiceRoll) { n.Edges.DiceRolls = append(n.Edges.DiceRolls, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDrawWins; query != nil {
+		if err := _q.loadDrawWins(ctx, query, nodes,
+			func(n *Post) { n.Edges.DrawWins = []*DrawWinner{} },
+			func(n *Post, e *DrawWinner) { n.Edges.DrawWins = append(n.Edges.DrawWins, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -789,6 +877,66 @@ func (_q *PostQuery) loadComments(ctx context.Context, query *CommentQuery, node
 	}
 	query.Where(predicate.Comment(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(post.CommentsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.PostID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "post_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *PostQuery) loadDiceRolls(ctx context.Context, query *DiceRollQuery, nodes []*Post, init func(*Post), assign func(*Post, *DiceRoll)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Post)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(diceroll.FieldPostID)
+	}
+	query.Where(predicate.DiceRoll(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(post.DiceRollsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.PostID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "post_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *PostQuery) loadDrawWins(ctx context.Context, query *DrawWinnerQuery, nodes []*Post, init func(*Post), assign func(*Post, *DrawWinner)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Post)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(drawwinner.FieldPostID)
+	}
+	query.Where(predicate.DrawWinner(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(post.DrawWinsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

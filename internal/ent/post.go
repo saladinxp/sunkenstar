@@ -61,9 +61,13 @@ type PostEdges struct {
 	Notifications []*Notification `json:"notifications,omitempty"`
 	// Comments holds the value of the comments edge.
 	Comments []*Comment `json:"comments,omitempty"`
+	// DiceRolls holds the value of the dice_rolls edge.
+	DiceRolls []*DiceRoll `json:"dice_rolls,omitempty"`
+	// DrawWins holds the value of the draw_wins edge.
+	DrawWins []*DrawWinner `json:"draw_wins,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [6]bool
+	loadedTypes [8]bool
 }
 
 // ThreadOrErr returns the Thread value or an error if the edge
@@ -122,6 +126,24 @@ func (e PostEdges) CommentsOrErr() ([]*Comment, error) {
 		return e.Comments, nil
 	}
 	return nil, &NotLoadedError{edge: "comments"}
+}
+
+// DiceRollsOrErr returns the DiceRolls value or an error if the edge
+// was not loaded in eager-loading.
+func (e PostEdges) DiceRollsOrErr() ([]*DiceRoll, error) {
+	if e.loadedTypes[6] {
+		return e.DiceRolls, nil
+	}
+	return nil, &NotLoadedError{edge: "dice_rolls"}
+}
+
+// DrawWinsOrErr returns the DrawWins value or an error if the edge
+// was not loaded in eager-loading.
+func (e PostEdges) DrawWinsOrErr() ([]*DrawWinner, error) {
+	if e.loadedTypes[7] {
+		return e.DrawWins, nil
+	}
+	return nil, &NotLoadedError{edge: "draw_wins"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -267,6 +289,16 @@ func (_m *Post) QueryNotifications() *NotificationQuery {
 // QueryComments queries the "comments" edge of the Post entity.
 func (_m *Post) QueryComments() *CommentQuery {
 	return NewPostClient(_m.config).QueryComments(_m)
+}
+
+// QueryDiceRolls queries the "dice_rolls" edge of the Post entity.
+func (_m *Post) QueryDiceRolls() *DiceRollQuery {
+	return NewPostClient(_m.config).QueryDiceRolls(_m)
+}
+
+// QueryDrawWins queries the "draw_wins" edge of the Post entity.
+func (_m *Post) QueryDrawWins() *DrawWinnerQuery {
+	return NewPostClient(_m.config).QueryDrawWins(_m)
 }
 
 // Update returns a builder for updating this Post.

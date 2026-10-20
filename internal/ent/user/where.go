@@ -1359,6 +1359,52 @@ func HasPollVotesWith(preds ...predicate.PollVote) predicate.User {
 	})
 }
 
+// HasDraws applies the HasEdge predicate on the "draws" edge.
+func HasDraws() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DrawsTable, DrawsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDrawsWith applies the HasEdge predicate on the "draws" edge with a given conditions (other predicates).
+func HasDrawsWith(preds ...predicate.Draw) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newDrawsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasDrawWins applies the HasEdge predicate on the "draw_wins" edge.
+func HasDrawWins() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DrawWinsTable, DrawWinsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDrawWinsWith applies the HasEdge predicate on the "draw_wins" edge with a given conditions (other predicates).
+func HasDrawWinsWith(preds ...predicate.DrawWinner) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newDrawWinsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasModLogs applies the HasEdge predicate on the "mod_logs" edge.
 func HasModLogs() predicate.User {
 	return predicate.User(func(s *sql.Selector) {

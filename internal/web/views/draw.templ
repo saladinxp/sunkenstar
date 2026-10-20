@@ -1,0 +1,140 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// DrawPage 是抽楼层的页面：填条件，下面是这个主题抽过的楼。
+templ DrawPage(p Page, d DrawData) {
+	@Layout(p) {
+		if p.Skin == "tide" {
+			@tideCrumbBar(d.Thread.Edges.Board, d.Thread.Title)
+		}
+		<div class="form-page card hud draw-page">
+			<p class="chip-mono">DRAW · #{ itoa(d.Thread.ID) }</p>
+			<h1 class="form-title">{ i18n.T(ctx, "draw.heading") }</h1>
+			<p class="draw-thread"><a href={ threadURL(d.Thread.ID) }>{ d.Thread.Title }</a></p>
+			<p class="draw-intro">{ i18n.T(ctx, "draw.intro") }</p>
+			if msg := errText(ctx, d.Errors, "draw"); msg != "" {
+				<p class="callout callout-danger" role="alert">{ msg }</p>
+			}
+			<form method="post" action={ drawURL(d.Thread.ID) } class="draw-form">
+				<div class="field-pair draw-pair">
+					@field("count", i18n.T(ctx, "draw.count"), i18n.T(ctx, "draw.count_hint", forum.MaxDrawCount), errText(ctx, d.Errors, "count")) {
+						<input id="count" name="count" type="number" inputmode="numeric" min="1" max={ itoa(forum.MaxDrawCount) } value={ d.Count } required/>
+					}
+					@field("max_floor", i18n.T(ctx, "draw.max_floor"), i18n.T(ctx, "draw.max_floor_hint", d.Thread.ReplyCount+1), errText(ctx, d.Errors, "max_floor")) {
+						<input id="max_floor" name="max_floor" type="number" inputmode="numeric" min="2" max={ itoa(d.Thread.ReplyCount + 1) } value={ d.MaxFloor } placeholder={ itoa(d.Thread.ReplyCount + 1) }/>
+					}
+				</div>
+				<label class="check">
+					<input type="checkbox" name="one_per_user" value="1" checked?={ d.OnePerUser }/>
+					<span>{ i18n.T(ctx, "draw.one_per_user") } <span class="hint">{ i18n.T(ctx, "draw.one_per_user_hint") }</span></span>
+				</label>
+				<label class="check">
+					<input type="checkbox" name="skip_author" value="1" checked?={ d.SkipAuthor }/>
+					<span>{ i18n.T(ctx, "draw.skip_author") }</span>
+				</label>
+				<div class="form-actions">
+					<span class="hint">{ i18n.T(ctx, "draw.final") }</span>
+					<span class="form-btns">
+						<a class="btn btn-ghost" href={ threadURL(d.Thread.ID) }>{ i18n.T(ctx, "draw.back") }</a>
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "draw.submit") }</button>
+					</span>
+				</div>
+			</form>
+			if len(d.Draws) > 0 {
+				<h2 class="draw-past">{ i18n.T(ctx, "draw.past") }</h2>
+				@drawList(d.Thread, d.Draws, d.Viewer)
+			}
+		</div>
+	}
+}
+
+// drawsCard 是 1 楼下面的抽楼结果。
+templ drawsCard(t *ent.Thread, draws []*ent.Draw, v Viewer) {
+	if len(draws) > 0 {
+		<section class="draws" id="draws" aria-labelledby="draws-h">
+			<header class="draws-head">
+				<span class="draws-icon" aria-hidden="true">
+					@giftIcon(18)
+				</span>
+				<h2 class="draws-title" id="draws-h">{ i18n.T(ctx, "draw.results") }</h2>
+				if v.canDraw(t) {
+					<a class="draws-again" href={ drawURL(t.ID) }>{ i18n.T(ctx, "draw.again") }</a>
+				}
+			</header>
+			@drawList(t, draws, v)
+		</section>
+	}
+}
+
+// drawList 是抽过的楼，最近的在前；抽过不止一次时标出第几次。
+templ drawList(t *ent.Thread, draws []*ent.Draw, v Viewer) {
+	<ol class="draw-list">
+		for i := len(draws) - 1; i >= 0; i-- {
+			<li class="draw">
+				<p class="draw-meta">
+					if len(draws) > 1 {
+						<span class="draw-nth">{ i18n.T(ctx, "draw.nth", i+1) }</span>
+					}
+					<b class="draw-by">{ drawBy(draws[i]) }</b>
+					<span>{ drawSummary(ctx, draws[i]) }</span>
+					if draws[i].SkipAuthor {
+						<span class="draw-flag">{ i18n.T(ctx, "draw.skip_author_short") }</span>
+					}
+					<time datetime={ isoTime(draws[i].CreatedAt) } title={ fullTime(draws[i].CreatedAt) }>{ i18n.RelTime(ctx, draws[i].CreatedAt) }</time>
+				</p>
+				<ul class="draw-wins">
+					for _, w := range draws[i].Edges.Winners {
+						<li>
+							<a class={ "dw", templ.KV("dw-me", v.User != nil && v.User.ID == w.UserID) } href={ floorURL(t.ID, w.Floor) }>
+								<span class="dw-floor">{ floorLabel(ctx, w.Floor) }</span>
+								<span class="dw-name">{ drawWinnerName(w) }</span>
+								if v.User != nil && v.User.ID == w.UserID {
+									<span class="dw-you">{ i18n.T(ctx, "draw.you") }</span>
+								}
+							</a>
+						</li>
+					}
+				</ul>
+			</li>
+		}
+	</ol>
+}
+
+// drawnBadge 是被抽中过的楼层头部的标记。
+templ drawnBadge(t *ent.Thread, post *ent.Post, v Viewer) {
+	if v.Drawn[post.ID] {
+		<a class="badge badge-win" href={ threadURL(t.ID) + "#draws" } title={ i18n.T(ctx, "draw.won_title") }>
+			@giftIcon(11)
+			{ i18n.T(ctx, "draw.won") }
+		</a>
+	}
+}
+
+templ giftIcon(size int) {
+	<svg viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false"><path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7.5c-1.5-3.5-5.5-4-5.5-1.5 0 1.5 2.5 1.5 5.5 1.5Zm0 0c1.5-3.5 5.5-4 5.5-1.5 0 1.5-2.5 1.5-5.5 1.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
+}
+
+// diceButton 是输入框下面的"骰子"：点开选一种，在光标处插入一行 /roll。要 JS，没开时不显示。
+templ diceButton(target string) {
+	<details class="dice-menu act-menu" data-dice-menu hidden>
+		<summary class="btn btn-ghost btn-sm" title={ i18n.T(ctx, "dice.title") }>
+			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><rect x="4" y="4" width="16" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.7"></rect><circle cx="9" cy="9" r="1.4" fill="currentColor"></circle><circle cx="15" cy="15" r="1.4" fill="currentColor"></circle><circle cx="12" cy="12" r="1.4" fill="currentColor"></circle><circle cx="15" cy="9" r="1.4" fill="currentColor"></circle><circle cx="9" cy="15" r="1.4" fill="currentColor"></circle></svg>
+			<span>{ i18n.T(ctx, "dice.button") }</span>
+		</summary>
+		<div class="act-pop dice-pop">
+			<p class="act-pop-title">{ i18n.T(ctx, "dice.pop_title") }</p>
+			<p>{ i18n.T(ctx, "dice.pop_note") }</p>
+			<div class="dice-picks">
+				for _, e := range []string{"1d6", "2d6", "1d20", "1d100"} {
+					<button type="button" class="btn btn-sm" data-dice-insert={ target } data-dice={ "/roll " + e }>{ e }</button>
+				}
+			</div>
+			<p class="dice-custom">{ i18n.T(ctx, "dice.pop_custom") } <code>/roll 3d6+2</code></p>
+		</div>
+	</details>
+}

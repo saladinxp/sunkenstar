@@ -20,12 +20,12 @@ var md = goldmark.New(
 	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify, extension.Table),
 	goldmark.WithParserOptions(
 		parser.WithInlineParsers(util.Prioritized(mentionParser{}, 500)),
-		parser.WithASTTransformers(util.Prioritized(videoLines{}, 80), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200)),
+		parser.WithASTTransformers(util.Prioritized(videoLines{}, 80), util.Prioritized(diceLines{}, 90), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200)),
 	),
 	// 论坛用户习惯回车就换行。
 	goldmark.WithRendererOptions(
 		html.WithHardWraps(),
-		renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500), util.Prioritized(videoRenderer{}, 500)),
+		renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500), util.Prioritized(videoRenderer{}, 500), util.Prioritized(diceRenderer{}, 500)),
 	),
 )
 
@@ -100,11 +100,18 @@ func Render(src string) (string, error) {
 // names 是存在的用户名（小写 → 用户名），一般由 Mentions 和 Prefixes 查出来。
 // 返回的第二个值是真正变成链接的用户名，按出现顺序去重。
 func RenderMentions(src string, names map[string]string) (string, []string, error) {
+	return RenderPost(src, names, nil)
+}
+
+// RenderPost 和 RenderMentions 一样，再把骰子行按顺序换成 rolls 里掷好的结果（DiceLines 找出来的那些）。
+// 对不上的骰子（没给结果、写法变了）点数显示成问号。
+func RenderPost(src string, names map[string]string, rolls []Roll) (string, []string, error) {
 	st := &mentionState{names: names}
 	pc := parser.NewContext()
 	if len(names) > 0 {
 		pc.Set(mentionKey, st)
 	}
+	pc.Set(diceKey, &diceState{rolls: rolls})
 	var buf bytes.Buffer
 	if err := md.Convert([]byte(src), &buf, parser.WithContext(pc)); err != nil {
 		return "", nil, err

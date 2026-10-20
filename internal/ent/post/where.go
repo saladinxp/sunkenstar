@@ -738,6 +738,52 @@ func HasCommentsWith(preds ...predicate.Comment) predicate.Post {
 	})
 }
 
+// HasDiceRolls applies the HasEdge predicate on the "dice_rolls" edge.
+func HasDiceRolls() predicate.Post {
+	return predicate.Post(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DiceRollsTable, DiceRollsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDiceRollsWith applies the HasEdge predicate on the "dice_rolls" edge with a given conditions (other predicates).
+func HasDiceRollsWith(preds ...predicate.DiceRoll) predicate.Post {
+	return predicate.Post(func(s *sql.Selector) {
+		step := newDiceRollsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasDrawWins applies the HasEdge predicate on the "draw_wins" edge.
+func HasDrawWins() predicate.Post {
+	return predicate.Post(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DrawWinsTable, DrawWinsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDrawWinsWith applies the HasEdge predicate on the "draw_wins" edge with a given conditions (other predicates).
+func HasDrawWinsWith(preds ...predicate.DrawWinner) predicate.Post {
+	return predicate.Post(func(s *sql.Selector) {
+		step := newDrawWinsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.Post) predicate.Post {
 	return predicate.Post(sql.AndPredicates(predicates...))

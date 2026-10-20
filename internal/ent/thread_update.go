@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
@@ -421,6 +422,21 @@ func (_u *ThreadUpdate) SetPoll(v *Poll) *ThreadUpdate {
 	return _u.SetPollID(v.ID)
 }
 
+// AddDrawIDs adds the "draws" edge to the Draw entity by IDs.
+func (_u *ThreadUpdate) AddDrawIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.AddDrawIDs(ids...)
+	return _u
+}
+
+// AddDraws adds the "draws" edges to the Draw entity.
+func (_u *ThreadUpdate) AddDraws(v ...*Draw) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDrawIDs(ids...)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdate) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -469,6 +485,27 @@ func (_u *ThreadUpdate) RemovePosts(v ...*Post) *ThreadUpdate {
 func (_u *ThreadUpdate) ClearPoll() *ThreadUpdate {
 	_u.mutation.ClearPoll()
 	return _u
+}
+
+// ClearDraws clears all "draws" edges to the Draw entity.
+func (_u *ThreadUpdate) ClearDraws() *ThreadUpdate {
+	_u.mutation.ClearDraws()
+	return _u
+}
+
+// RemoveDrawIDs removes the "draws" edge to Draw entities by IDs.
+func (_u *ThreadUpdate) RemoveDrawIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.RemoveDrawIDs(ids...)
+	return _u
+}
+
+// RemoveDraws removes "draws" edges to Draw entities.
+func (_u *ThreadUpdate) RemoveDraws(v ...*Draw) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDrawIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -815,6 +852,51 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(poll.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DrawsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.DrawsTable,
+			Columns: []string{thread.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDrawsIDs(); len(nodes) > 0 && !_u.mutation.DrawsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.DrawsTable,
+			Columns: []string{thread.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DrawsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.DrawsTable,
+			Columns: []string{thread.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1232,6 +1314,21 @@ func (_u *ThreadUpdateOne) SetPoll(v *Poll) *ThreadUpdateOne {
 	return _u.SetPollID(v.ID)
 }
 
+// AddDrawIDs adds the "draws" edge to the Draw entity by IDs.
+func (_u *ThreadUpdateOne) AddDrawIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.AddDrawIDs(ids...)
+	return _u
+}
+
+// AddDraws adds the "draws" edges to the Draw entity.
+func (_u *ThreadUpdateOne) AddDraws(v ...*Draw) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDrawIDs(ids...)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdateOne) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -1280,6 +1377,27 @@ func (_u *ThreadUpdateOne) RemovePosts(v ...*Post) *ThreadUpdateOne {
 func (_u *ThreadUpdateOne) ClearPoll() *ThreadUpdateOne {
 	_u.mutation.ClearPoll()
 	return _u
+}
+
+// ClearDraws clears all "draws" edges to the Draw entity.
+func (_u *ThreadUpdateOne) ClearDraws() *ThreadUpdateOne {
+	_u.mutation.ClearDraws()
+	return _u
+}
+
+// RemoveDrawIDs removes the "draws" edge to Draw entities by IDs.
+func (_u *ThreadUpdateOne) RemoveDrawIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.RemoveDrawIDs(ids...)
+	return _u
+}
+
+// RemoveDraws removes "draws" edges to Draw entities.
+func (_u *ThreadUpdateOne) RemoveDraws(v ...*Draw) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDrawIDs(ids...)
 }
 
 // Where appends a list predicates to the ThreadUpdate builder.
@@ -1656,6 +1774,51 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(poll.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DrawsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.DrawsTable,
+			Columns: []string{thread.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDrawsIDs(); len(nodes) > 0 && !_u.mutation.DrawsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.DrawsTable,
+			Columns: []string{thread.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DrawsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.DrawsTable,
+			Columns: []string{thread.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

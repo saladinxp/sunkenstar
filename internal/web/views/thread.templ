@@ -165,7 +165,7 @@ templ videoHero(d ThreadData) {
 templ opPost(d ThreadData) {
 	if op := d.opShown(); op != nil {
 		<ol class="posts posts-op">
-			@postItem(d.Thread, op, d.Reactions[op.ID], d.Viewer, d.Comments[op.ID], d.Poll, d.Revote)
+			@postItem(d.Thread, op, d.Reactions[op.ID], d.Viewer, d.Comments[op.ID], d.Poll, d.Revote, d.Draws)
 		</ol>
 	}
 }
@@ -372,11 +372,11 @@ templ ModBar(d ThreadData) {
 // PostItem 是一层楼，cm 是它下面的楼中楼。回帖成功后 HTMX 也用它渲染新楼层，追加到列表末尾。
 // 删除的楼层保留位置（楼层号连续），只显示提示；版主还能展开原文、恢复。
 templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer, cm CommentBlock) {
-	@postItem(t, post, reactions, v, cm, nil, false)
+	@postItem(t, post, reactions, v, cm, nil, false, nil)
 }
 
-// postItem 是 PostItem 的内容；1 楼还可能带着投票卡（pv 不为空，revote 是点了"改投"）。
-templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer, cm CommentBlock, pv *forum.PollView, revote bool) {
+// postItem 是 PostItem 的内容；1 楼还可能带着投票卡（pv 不为空，revote 是点了"改投"）和抽楼结果（draws）。
+templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer, cm CommentBlock, pv *forum.PollView, revote bool, draws []*ent.Draw) {
 	<li class={ "post", templ.KV("post-op", post.Floor == 1), templ.KV("post-del", post.DeletedAt != nil) } id={ "f" + itoa(post.Floor) }>
 		<a class={ avatarClass(authorName(post.Edges.Author)) } href={ userURL(authorName(post.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(post.Edges.Author)) }</a>
 		<div class="post-main">
@@ -389,6 +389,7 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				if a := post.Edges.Author; a != nil && roleKey(a) != "" {
 					<span class="badge">{ i18n.T(ctx, roleKey(a)) }</span>
 				}
+				@drawnBadge(t, post, v)
 				<time class="post-time" datetime={ isoTime(post.CreatedAt) } title={ fullTime(post.CreatedAt) }>{ i18n.RelTime(ctx, post.CreatedAt) }</time>
 				if post.EditedAt != nil && post.DeletedAt == nil {
 					<span class="post-edited" title={ fullTime(*post.EditedAt) }>{ i18n.T(ctx, "post.edited") }</span>
@@ -423,10 +424,14 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				if pv != nil {
 					@PollCard(t, pv, v, revote, "")
 				}
+				@drawsCard(t, draws, v)
 				<footer class="post-foot">
 					@Reactions(post.ID, reactions, v.canReact(t))
 					if v.hasActs(t, post) {
 						<span class="post-acts">
+							if v.canDrawAt(t, post) {
+								<a href={ drawURL(t.ID) } class="act act-draw">{ i18n.T(ctx, "draw.act") }</a>
+							}
 							if v.canEdit(t, post) {
 								<a href={ editURL(post.ID) } class="act">{ i18n.T(ctx, "post.edit") }</a>
 							}
@@ -668,6 +673,7 @@ templ ReplyBox(p Page, d ThreadData) {
 						<div class="reply-bar">
 							<span class="compose-tools">
 								@uploadButton(p, "#reply-body")
+								@diceButton("#reply-body")
 								<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
 							</span>
 							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "reply.submit") }</button>

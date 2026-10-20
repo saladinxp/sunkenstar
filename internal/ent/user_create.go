@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/draw"
+	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
@@ -417,6 +419,36 @@ func (_c *UserCreate) AddPollVotes(v ...*PollVote) *UserCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddPollVoteIDs(ids...)
+}
+
+// AddDrawIDs adds the "draws" edge to the Draw entity by IDs.
+func (_c *UserCreate) AddDrawIDs(ids ...int) *UserCreate {
+	_c.mutation.AddDrawIDs(ids...)
+	return _c
+}
+
+// AddDraws adds the "draws" edges to the Draw entity.
+func (_c *UserCreate) AddDraws(v ...*Draw) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDrawIDs(ids...)
+}
+
+// AddDrawWinIDs adds the "draw_wins" edge to the DrawWinner entity by IDs.
+func (_c *UserCreate) AddDrawWinIDs(ids ...int) *UserCreate {
+	_c.mutation.AddDrawWinIDs(ids...)
+	return _c
+}
+
+// AddDrawWins adds the "draw_wins" edges to the DrawWinner entity.
+func (_c *UserCreate) AddDrawWins(v ...*DrawWinner) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDrawWinIDs(ids...)
 }
 
 // AddModLogIDs adds the "mod_logs" edge to the ModLog entity by IDs.
@@ -979,6 +1011,38 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(pollvote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DrawsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawsTable,
+			Columns: []string{user.DrawsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DrawWinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DrawWinsTable,
+			Columns: []string{user.DrawWinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
