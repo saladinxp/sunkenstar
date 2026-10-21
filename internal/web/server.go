@@ -284,13 +284,13 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	return p
 }
 
-// unread 是当前用户的未读通知数，没登录时是 0。
+// unread 是铃铛上的数字：当前用户的未读通知数加上没看过的新勋章，没登录时是 0。
 func (s *Server) unread(r *http.Request) int {
 	u := currentUser(r.Context())
 	if u == nil {
 		return 0
 	}
-	n, err := s.svc.UnreadCount(r.Context(), u.ID)
+	n, err := s.svc.BellCount(r.Context(), u.ID)
 	if err != nil {
 		s.log.Warn("统计未读通知失败", "err", err)
 	}

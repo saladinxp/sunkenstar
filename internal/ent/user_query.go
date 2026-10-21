@@ -25,6 +25,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/usertoken"
 
 	"entgo.io/ent"
@@ -60,6 +61,7 @@ type UserQuery struct {
 	withExpLogs           *ExpLogQuery
 	withPasskeys          *PasskeyQuery
 	withIdentities        *IdentityQuery
+	withBadges            *UserBadgeQuery
 	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -537,6 +539,28 @@ func (_q *UserQuery) QueryIdentities() *IdentityQuery {
 	return query
 }
 
+// QueryBadges chains the current query on the "badges" edge.
+func (_q *UserQuery) QueryBadges() *UserBadgeQuery {
+	query := (&UserBadgeClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(userbadge.Table, userbadge.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.BadgesTable, user.BadgesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // First returns the first User entity from the query.
 // Returns a *NotFoundError when no User was found.
 func (_q *UserQuery) First(ctx context.Context) (*User, error) {
@@ -749,6 +773,7 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withExpLogs:           _q.withExpLogs.Clone(),
 		withPasskeys:          _q.withPasskeys.Clone(),
 		withIdentities:        _q.withIdentities.Clone(),
+		withBadges:            _q.withBadges.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -976,6 +1001,17 @@ func (_q *UserQuery) WithIdentities(opts ...func(*IdentityQuery)) *UserQuery {
 	return _q
 }
 
+// WithBadges tells the query-builder to eager-load the nodes that are connected to
+// the "badges" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithBadges(opts ...func(*UserBadgeQuery)) *UserQuery {
+	query := (&UserBadgeClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withBadges = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -1054,7 +1090,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [20]bool{
+		loadedTypes = [21]bool{
 			_q.withSessions != nil,
 			_q.withThreads != nil,
 			_q.withLastPostedThreads != nil,
@@ -1075,6 +1111,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withExpLogs != nil,
 			_q.withPasskeys != nil,
 			_q.withIdentities != nil,
+			_q.withBadges != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -1235,6 +1272,13 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadIdentities(ctx, query, nodes,
 			func(n *User) { n.Edges.Identities = []*Identity{} },
 			func(n *User, e *Identity) { n.Edges.Identities = append(n.Edges.Identities, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withBadges; query != nil {
+		if err := _q.loadBadges(ctx, query, nodes,
+			func(n *User) { n.Edges.Badges = []*UserBadge{} },
+			func(n *User, e *UserBadge) { n.Edges.Badges = append(n.Edges.Badges, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1832,6 +1876,36 @@ func (_q *UserQuery) loadIdentities(ctx context.Context, query *IdentityQuery, n
 	}
 	query.Where(predicate.Identity(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.IdentitiesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadBadges(ctx context.Context, query *UserBadgeQuery, nodes []*User, init func(*User), assign func(*User, *UserBadge)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(userbadge.FieldUserID)
+	}
+	query.Where(predicate.UserBadge(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.BadgesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

@@ -74,5 +74,6 @@ func (User) Edges() []ent.Edge {
 		edge.To("exp_logs", ExpLog.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("passkeys", Passkey.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("identities", Identity.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("badges", UserBadge.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

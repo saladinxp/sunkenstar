@@ -81,6 +81,8 @@ func newEnvOpts(t *testing.T, mkUpd func(*config.Config) *update.Updater, args [
 		t.Fatal(err)
 	}
 	svc := forum.New(client, cfg.DBDriver)
+	// 站点时区挑一个"现在是中午"的：凌晨跑测试时发帖不会多拿一枚夜猫子勋章，铃铛上的数字不变。
+	svc.Loc = time.FixedZone("test-noon", (12-time.Now().UTC().Hour())*3600)
 	if err := svc.EnsureDefaultBoards(ctx, cfg.Lang); err != nil {
 		t.Fatal(err)
 	}

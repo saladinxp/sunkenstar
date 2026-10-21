@@ -8,11 +8,12 @@ import (
 )
 
 // notifications 是"我的通知"页。打开这一页不会把通知标为已读：点进楼层、或者点"全部标为已读"才算。
+// 新勋章不一样：第一页顶上列出来，打开就算看过了（铃铛上的数字随之减掉）。
 func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(ctx)
 	q := r.URL.Query()
-	d := views.NotificationsData{Page: min(max(atoi(q.Get("page"), 1), 1), 10000), Unread: q.Get("filter") == "unread"}
+	d := views.NotificationsData{Page: min(max(atoi(q.Get("page"), 1), 1), 10000), Unread: q.Get("filter") == "unread", Me: u.Username}
 	list := s.svc.Notifications
 	if d.Unread {
 		list = s.svc.UnreadNotifications
@@ -22,8 +23,27 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	if d.Page == 1 {
+		bs, err := s.svc.RecentBadges(ctx, u.ID, newBadgesMax)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		for _, b := range bs {
+			if !d.Unread || !b.Seen {
+				d.Badges = append(d.Badges, b)
+			}
+		}
+		if _, err := s.svc.MarkBadgesSeen(ctx, u.ID); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	s.render(w, r, http.StatusOK, views.NotificationsPage(s.page(r, i18n.T(ctx, "notif.heading")), d))
 }
+
+// newBadgesMax 是通知页顶上最多列几枚新勋章。
+const newBadgesMax = 6
 
 // readAllNotifications 把通知全部标为已读。
 func (s *Server) readAllNotifications(w http.ResponseWriter, r *http.Request) {
@@ -43,7 +63,7 @@ func (s *Server) bell(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	n, err := s.svc.UnreadCount(ctx, u.ID)
+	n, err := s.svc.BellCount(ctx, u.ID)
 	if err != nil {
 		s.serverError(w, r, err)
 		return

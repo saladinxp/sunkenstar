@@ -90,7 +90,7 @@
   --accent: var(--l-accent); --accent-2: var(--l-accent-2); --on-accent: var(--l-on-accent);
   --dark: 0;
 
-  --p-ink: #4a5060; --p-red: #d14b4b; --p-orange: #d9742b; --p-gold: #b38a12;
+  --p-ink: #4a5060; --p-red: #d14b4b; --p-orange: #d9742b; --p-gold: #b38a12; --p-bronze: #a5642e; --p-silver: #74829a;
   --p-green: #3f9a5a; --p-teal: #1f9a92; --p-blue: #3f6fe0; --p-plum: #9b55b5;
 }
 
@@ -103,7 +103,7 @@
   --accent: var(--d-accent); --accent-2: var(--d-accent-2); --on-accent: var(--d-on-accent);
   --dark: 1;
 
-  --p-ink: #b9bfcc; --p-red: #ff7a7a; --p-orange: #ffa05c; --p-gold: #e8c252;
+  --p-ink: #b9bfcc; --p-red: #ff7a7a; --p-orange: #ffa05c; --p-gold: #e8c252; --p-bronze: #dd9c62; --p-silver: #b3c0d6;
   --p-green: #6fd08f; --p-teal: #4fd1c5; --p-blue: #7ea2ff; --p-plum: #d08cf0;
 }
 
@@ -117,7 +117,7 @@
     --accent: var(--d-accent); --accent-2: var(--d-accent-2); --on-accent: var(--d-on-accent);
     --dark: 1;
 
-    --p-ink: #b9bfcc; --p-red: #ff7a7a; --p-orange: #ffa05c; --p-gold: #e8c252;
+    --p-ink: #b9bfcc; --p-red: #ff7a7a; --p-orange: #ffa05c; --p-gold: #e8c252; --p-bronze: #dd9c62; --p-silver: #b3c0d6;
     --p-green: #6fd08f; --p-teal: #4fd1c5; --p-blue: #7ea2ff; --p-plum: #d08cf0;
   }
 }
@@ -837,6 +837,84 @@ a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--acc
 .draw-form .form-actions .hint { margin: 0; }
 .draw-past { margin: 26px 0 0; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; }
 .draw-page .draw-list { padding: 0; }
+
+/* 勋章：六边形的珐琅章。--mc 是成色（铜、银、金），左半边一道高光像切面；没拿到的是灰色虚线框 */
+.md { flex: none; display: block; overflow: visible; --mc: var(--p-bronze); }
+.md-silver { --mc: var(--p-silver); }
+.md-gold { --mc: var(--p-gold); }
+.md-plate { fill: color-mix(in srgb, var(--mc) 20%, var(--card)); stroke: var(--mc); stroke-width: 1.6; stroke-linejoin: round; }
+.md-gold .md-plate { fill: color-mix(in srgb, var(--mc) 30%, var(--card)); }
+.md-shine { fill: #fff; opacity: calc(.26 - var(--dark) * .19); }
+.md-ring { fill: none; stroke: var(--mc); stroke-width: .8; stroke-opacity: .5; stroke-linejoin: round; }
+.md-glyph { fill: none; stroke: color-mix(in srgb, var(--mc) 72%, var(--ink)); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.md-num { fill: color-mix(in srgb, var(--mc) 72%, var(--ink)); stroke: none; font-family: var(--mono); font-weight: 700; }
+.md-off { --mc: var(--ink-3); }
+.md-off .md-plate { fill: none; stroke-width: 1.2; stroke-dasharray: 3.2 2.6; opacity: .75; }
+.md-off .md-shine, .md-off .md-ring { display: none; }
+.md-off .md-glyph, .md-off .md-num { opacity: .5; }
+.md-sm .md-ring, .md-sm .md-num { display: none; }
+.md-sm .md-glyph { stroke-width: 2.5; }
+
+/* 楼层头部名字后面的小勋章（银和金）。手机上地方小，不显示 */
+.post-badges { display: inline-flex; align-items: center; gap: 1px; margin: 0 -2px; padding: 1px 2px; border-radius: var(--r-sm); }
+.post-badges:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+@media (max-width: 600px) { .post-badges { display: none; } }
+
+/* 资料卡底下的一排勋章 */
+.profile-badges { display: flex; align-items: center; gap: 12px; padding: 11px 18px 13px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 12px; }
+.profile-badges-label { flex: none; }
+.profile-badges-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 3px; margin-left: auto; }
+.pb-one { display: block; }
+.pb-more { margin-left: 3px; font: 600 11.5px/1 var(--mono); }
+.profile-badges:hover .profile-badges-label { color: var(--accent); }
+
+/* 个人主页的勋章墙 */
+.bw-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 2px 2px 14px; font-size: 14px; }
+.bw-sum > b { font-weight: 600; }
+.bw-tiers { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.bw-tc { padding: 1px 9px; border: 1px solid color-mix(in srgb, var(--tc) 40%, var(--line)); border-radius: 999px; background: color-mix(in srgb, var(--tc) 9%, transparent); color: color-mix(in srgb, var(--tc) 80%, var(--ink)); font-size: 12px; line-height: 1.6; }
+.bw-tc b { margin-left: 2px; font: 600 12px var(--mono); }
+.bw-tc-gold, .bw-tier-gold { --tc: var(--p-gold); }
+.bw-tc-silver, .bw-tier-silver { --tc: var(--p-silver); }
+.bw-tc-bronze, .bw-tier-bronze { --tc: var(--p-bronze); }
+.bw-group { margin: 0 0 14px; padding: 14px 18px 4px; }
+.bw-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.bw-head .num { color: var(--ink-3); font: 12px var(--mono); }
+.bw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 20px; margin: 0; padding: 0; list-style: none; }
+.bw-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px dashed var(--line); }
+.bw-text { flex: 1; min-width: 0; }
+.bw-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; margin: 3px 0 2px; font-size: 14px; font-weight: 600; }
+.bw-tier { padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--tc) 15%, transparent); color: color-mix(in srgb, var(--tc) 85%, var(--ink)); font-size: 10.5px; font-weight: 600; line-height: 1.6; }
+.bw-desc { margin: 0; color: var(--ink-2); font-size: 12.5px; line-height: 1.55; }
+.bw-goal { display: flex; align-items: center; gap: 8px; margin: 7px 0 0; }
+.bw-goal progress { flex: 1; max-width: 150px; height: 5px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; appearance: none; }
+.bw-goal progress::-webkit-progress-bar { background: transparent; }
+.bw-goal progress::-webkit-progress-value { border-radius: 999px; background: var(--accent); }
+.bw-goal progress::-moz-progress-bar { border-radius: 999px; background: var(--accent); }
+.bw-goal .num { color: var(--ink-3); font: 11px var(--mono); font-variant-numeric: tabular-nums; }
+.bw-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 6px 0 0; color: var(--ink-3); font-size: 11.5px; line-height: 1.6; }
+.bw-meta a { color: var(--accent); }
+.bw-off .bw-name { color: var(--ink-2); }
+.bw-off .bw-tier { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink-3); }
+
+/* 通知页顶上的新勋章：淡淡的金色，新拿到的章转一下出来 */
+.nb { margin: 0 0 16px; padding: 12px 16px 2px; border-color: color-mix(in srgb, var(--p-gold) 35%, var(--line)); background: linear-gradient(135deg, color-mix(in srgb, var(--p-gold) 9%, var(--card)), var(--card) 65%); }
+.nb-head { display: flex; align-items: baseline; gap: 10px; }
+.nb-title { margin: 0; font-size: 14px; font-weight: 600; }
+.nb-all { margin-left: auto; color: var(--ink-3); font-size: 12.5px; }
+.nb-all:hover { color: var(--accent); }
+.nb-list { margin: 4px 0 0; padding: 0; list-style: none; }
+.nb-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.nb-item + .nb-item { border-top: 1px dashed var(--line); }
+.nb-text { flex: 1; min-width: 0; }
+.nb-name { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 600; }
+.nb-tag { padding: 0 6px; border-radius: 999px; background: var(--p-gold); color: var(--card); font-size: 10.5px; font-weight: 700; line-height: 1.7; }
+.nb-desc { margin: 1px 0 0; color: var(--ink-2); font-size: 12.5px; line-height: 1.5; }
+.nb-time { flex: none; align-self: flex-start; margin-top: 3px; color: var(--ink-3); font-size: 12px; }
+.nb-new .md { animation: nb-pop .7s cubic-bezier(.2, .9, .3, 1.3) both; }
+.nb-new + .nb-new .md { animation-delay: .12s; }
+@keyframes nb-pop { from { opacity: 0; transform: scale(.5) rotate(-30deg); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nb-new .md { animation: none; } }
 /* 列表里视频帖的封面小图：放在标题右边，有封面和没封面的行标题照样对齐。16:9，竖屏视频裁中间；右下角是时长 */
 .v-thumb { position: relative; display: block; flex: none; width: 96px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-sm); background: #0c0e13; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
 .v-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
@@ -1866,7 +1944,9 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .settings-av { width: 46px; height: 46px; font-size: 19px; }
   .settings-prof { flex: 1 0 100%; }
   .profile-tabs { display: flex; }
-  .profile-tabs a { flex: 1; text-align: center; }
+  /* 四个标签挤一行：数字放到名字下面 */
+  .profile-tabs a { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 0; padding: 4px 2px 3px; line-height: 1.35; }
+  .profile-tabs .num { margin: 0; font-size: 11px; }
   .lv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .lv-cell { padding: 11px 12px 10px; }
   .lv-how { padding: 14px 16px 12px; }

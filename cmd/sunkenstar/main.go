@@ -117,6 +117,11 @@ func open(ctx context.Context, cfg *config.Config) (*forum.Service, func(), erro
 		client.Close()
 		return nil, nil, fmt.Errorf("补经验值失败：%w", err)
 	}
+	// 升级到有勋章的版本后第一次打开：按以前的帖子、签到、抽楼和骰子补发勋章（只做一次）。
+	if _, err := svc.BackfillBadges(ctx); err != nil {
+		client.Close()
+		return nil, nil, fmt.Errorf("补发勋章失败：%w", err)
+	}
 	return svc, func() { client.Close() }, nil
 }
 

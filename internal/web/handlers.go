@@ -417,7 +417,12 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 			s.handleErr(w, r, err)
 			return
 		}
-		s.render(w, r, http.StatusOK, views.PostItem(t, p, nil, views.Viewer{User: currentUser(ctx)}, views.CommentBlock{}))
+		v, err := s.viewerFor(r, t, []*ent.Post{p})
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		s.render(w, r, http.StatusOK, views.PostItem(t, p, nil, v, views.CommentBlock{}))
 		return
 	}
 	redirect(w, r, views.FloorURL(id, p.Floor))
@@ -584,12 +589,23 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 	case "levels":
 		// 等级表只有一页，不用查帖子。
 		d.Tab, d.Page = "levels", 1
+	case "badges":
+		d.Tab, d.Page = "badges", 1
+		if d.Holders, err = s.svc.BadgeHolders(ctx); err != nil {
+			return d, err
+		}
+		if d.Progress, err = s.svc.BadgeProgress(ctx, u.ID); err != nil {
+			return d, err
+		}
 	default:
 		if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page}); err != nil {
 			return d, err
 		}
 	}
 	if d.Stats, err = s.svc.UserStatsOf(ctx, u.ID); err != nil {
+		return d, err
+	}
+	if d.Badges, err = s.svc.UserBadges(ctx, u.ID); err != nil {
 		return d, err
 	}
 	d.Checkin = s.svc.CheckinStateOf(u)

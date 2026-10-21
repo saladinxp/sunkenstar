@@ -107,9 +107,11 @@ type UserEdges struct {
 	Passkeys []*Passkey `json:"passkeys,omitempty"`
 	// Identities holds the value of the identities edge.
 	Identities []*Identity `json:"identities,omitempty"`
+	// Badges holds the value of the badges edge.
+	Badges []*UserBadge `json:"badges,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [20]bool
+	loadedTypes [21]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -290,6 +292,15 @@ func (e UserEdges) IdentitiesOrErr() ([]*Identity, error) {
 		return e.Identities, nil
 	}
 	return nil, &NotLoadedError{edge: "identities"}
+}
+
+// BadgesOrErr returns the Badges value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) BadgesOrErr() ([]*UserBadge, error) {
+	if e.loadedTypes[20] {
+		return e.Badges, nil
+	}
+	return nil, &NotLoadedError{edge: "badges"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -569,6 +580,11 @@ func (_m *User) QueryPasskeys() *PasskeyQuery {
 // QueryIdentities queries the "identities" edge of the User entity.
 func (_m *User) QueryIdentities() *IdentityQuery {
 	return NewUserClient(_m.config).QueryIdentities(_m)
+}
+
+// QueryBadges queries the "badges" edge of the User entity.
+func (_m *User) QueryBadges() *UserBadgeQuery {
+	return NewUserClient(_m.config).QueryBadges(_m)
 }
 
 // Update returns a builder for updating this User.

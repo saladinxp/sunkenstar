@@ -97,6 +97,8 @@ const (
 	EdgePasskeys = "passkeys"
 	// EdgeIdentities holds the string denoting the identities edge name in mutations.
 	EdgeIdentities = "identities"
+	// EdgeBadges holds the string denoting the badges edge name in mutations.
+	EdgeBadges = "badges"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -239,6 +241,13 @@ const (
 	IdentitiesInverseTable = "identities"
 	// IdentitiesColumn is the table column denoting the identities relation/edge.
 	IdentitiesColumn = "user_id"
+	// BadgesTable is the table that holds the badges relation/edge.
+	BadgesTable = "user_badges"
+	// BadgesInverseTable is the table name for the UserBadge entity.
+	// It exists in this package in order to avoid circular dependency with the "userbadge" package.
+	BadgesInverseTable = "user_badges"
+	// BadgesColumn is the table column denoting the badges relation/edge.
+	BadgesColumn = "user_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -760,6 +769,20 @@ func ByIdentities(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newIdentitiesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByBadgesCount orders the results by badges count.
+func ByBadgesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newBadgesStep(), opts...)
+	}
+}
+
+// ByBadges orders the results by badges terms.
+func ByBadges(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newBadgesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -898,5 +921,12 @@ func newIdentitiesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(IdentitiesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, IdentitiesTable, IdentitiesColumn),
+	)
+}
+func newBadgesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(BadgesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, BadgesTable, BadgesColumn),
 	)
 }

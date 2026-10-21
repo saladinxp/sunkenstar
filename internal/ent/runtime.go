@@ -27,6 +27,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/usertoken"
 	"time"
 )
@@ -867,6 +868,30 @@ func init() {
 	userDescWebauthnID := userFields[18].Descriptor()
 	// user.WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	user.WebauthnIDValidator = userDescWebauthnID.Validators[0].(func(string) error)
+	userbadgeFields := schema.UserBadge{}.Fields()
+	_ = userbadgeFields
+	// userbadgeDescBadge is the schema descriptor for badge field.
+	userbadgeDescBadge := userbadgeFields[1].Descriptor()
+	// userbadge.BadgeValidator is a validator for the "badge" field. It is called by the builders before save.
+	userbadge.BadgeValidator = func() func(string) error {
+		validators := userbadgeDescBadge.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(badge string) error {
+			for _, fn := range fns {
+				if err := fn(badge); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// userbadgeDescCreatedAt is the schema descriptor for created_at field.
+	userbadgeDescCreatedAt := userbadgeFields[3].Descriptor()
+	// userbadge.DefaultCreatedAt holds the default value on creation for the created_at field.
+	userbadge.DefaultCreatedAt = userbadgeDescCreatedAt.Default.(func() time.Time)
 	usertokenFields := schema.UserToken{}.Fields()
 	_ = usertokenFields
 	// usertokenDescTokenHash is the schema descriptor for token_hash field.

@@ -284,6 +284,18 @@ func (f UserFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error)
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserMutation", m)
 }
 
+// The UserBadgeFunc type is an adapter to allow the use of ordinary
+// function as UserBadge mutator.
+type UserBadgeFunc func(context.Context, *ent.UserBadgeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f UserBadgeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.UserBadgeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserBadgeMutation", m)
+}
+
 // The UserTokenFunc type is an adapter to allow the use of ordinary
 // function as UserToken mutator.
 type UserTokenFunc func(context.Context, *ent.UserTokenMutation) (ent.Value, error)

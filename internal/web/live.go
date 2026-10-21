@@ -118,7 +118,7 @@ func (s *Server) onEvent(e forum.Event) {
 	case forum.EventReply:
 		data, _ := json.Marshal(map[string]int{"floor": e.Floor, "author": e.ActorID})
 		s.live.publish(threadTopic(e.ThreadID), liveMsg{"reply", string(data)})
-	case forum.EventNotify:
+	case forum.EventNotify, forum.EventBadge:
 		for _, id := range e.Users {
 			s.live.publish(userTopic(id), liveMsg{"bell", "{}"})
 		}

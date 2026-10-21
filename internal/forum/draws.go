@@ -130,6 +130,11 @@ func (s *Service) Draw(ctx context.Context, actor *ent.User, threadID int, in Dr
 		if err := tx.DrawWinner.CreateBulk(bulk...).Exec(ctx); err != nil {
 			return err
 		}
+		for _, w := range won {
+			if err := s.award(ctx, tx, w.userID, BadgeLucky, w.postID, now); err != nil {
+				return err
+			}
+		}
 
 		// 通知被抽中的人（抽的人自己除外）。通知挂在他被抽中的那层楼上；那层楼原来有通知（比如有人评论）时换成这条。
 		var nb []*ent.NotificationCreate

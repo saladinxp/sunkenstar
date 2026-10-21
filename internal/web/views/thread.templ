@@ -383,6 +383,9 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 			<header class="post-head">
 				<a class="post-author" href={ userURL(authorName(post.Edges.Author)) }>{ authorName(post.Edges.Author) }</a>
 				@LevelTag(post.Edges.Author)
+				if post.DeletedAt == nil {
+					@postBadges(authorName(post.Edges.Author), v.Badges[post.AuthorID])
+				}
 				if post.AuthorID == t.AuthorID && post.Floor != 1 {
 					<span class="badge badge-op">{ i18n.T(ctx, "post.op") }</span>
 				}

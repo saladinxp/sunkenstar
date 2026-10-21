@@ -34,6 +34,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/usertoken"
 
 	"entgo.io/ent"
@@ -95,6 +96,8 @@ type Client struct {
 	Upload *UploadClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// UserBadge is the client for interacting with the UserBadge builders.
+	UserBadge *UserBadgeClient
 	// UserToken is the client for interacting with the UserToken builders.
 	UserToken *UserTokenClient
 }
@@ -131,6 +134,7 @@ func (c *Client) init() {
 	c.Thread = NewThreadClient(c.config)
 	c.Upload = NewUploadClient(c.config)
 	c.User = NewUserClient(c.config)
+	c.UserBadge = NewUserBadgeClient(c.config)
 	c.UserToken = NewUserTokenClient(c.config)
 }
 
@@ -247,6 +251,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Thread:       NewThreadClient(cfg),
 		Upload:       NewUploadClient(cfg),
 		User:         NewUserClient(cfg),
+		UserBadge:    NewUserBadgeClient(cfg),
 		UserToken:    NewUserTokenClient(cfg),
 	}, nil
 }
@@ -290,6 +295,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Thread:       NewThreadClient(cfg),
 		Upload:       NewUploadClient(cfg),
 		User:         NewUserClient(cfg),
+		UserBadge:    NewUserBadgeClient(cfg),
 		UserToken:    NewUserTokenClient(cfg),
 	}, nil
 }
@@ -323,7 +329,7 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Board, c.ChangeLog, c.Checkin, c.Comment, c.DiceRoll, c.Draw, c.DrawWinner,
 		c.ExpLog, c.Identity, c.ModLog, c.Notification, c.Passkey, c.Poll,
 		c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Session, c.Setting,
-		c.Thread, c.Upload, c.User, c.UserToken,
+		c.Thread, c.Upload, c.User, c.UserBadge, c.UserToken,
 	} {
 		n.Use(hooks...)
 	}
@@ -336,7 +342,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Board, c.ChangeLog, c.Checkin, c.Comment, c.DiceRoll, c.Draw, c.DrawWinner,
 		c.ExpLog, c.Identity, c.ModLog, c.Notification, c.Passkey, c.Poll,
 		c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Session, c.Setting,
-		c.Thread, c.Upload, c.User, c.UserToken,
+		c.Thread, c.Upload, c.User, c.UserBadge, c.UserToken,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -391,6 +397,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Upload.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
+	case *UserBadgeMutation:
+		return c.UserBadge.mutate(ctx, m)
 	case *UserTokenMutation:
 		return c.UserToken.mutate(ctx, m)
 	default:
@@ -4536,6 +4544,22 @@ func (c *UserClient) QueryIdentities(_m *User) *IdentityQuery {
 	return query
 }
 
+// QueryBadges queries the badges edge of a User.
+func (c *UserClient) QueryBadges(_m *User) *UserBadgeQuery {
+	query := (&UserBadgeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(userbadge.Table, userbadge.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.BadgesTable, user.BadgesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -4558,6 +4582,155 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 		return (&UserDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown User mutation op: %q", m.Op())
+	}
+}
+
+// UserBadgeClient is a client for the UserBadge schema.
+type UserBadgeClient struct {
+	config
+}
+
+// NewUserBadgeClient returns a client for the UserBadge from the given config.
+func NewUserBadgeClient(c config) *UserBadgeClient {
+	return &UserBadgeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `userbadge.Hooks(f(g(h())))`.
+func (c *UserBadgeClient) Use(hooks ...Hook) {
+	c.hooks.UserBadge = append(c.hooks.UserBadge, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `userbadge.Intercept(f(g(h())))`.
+func (c *UserBadgeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.UserBadge = append(c.inters.UserBadge, interceptors...)
+}
+
+// Create returns a builder for creating a UserBadge entity.
+func (c *UserBadgeClient) Create() *UserBadgeCreate {
+	mutation := newUserBadgeMutation(c.config, OpCreate)
+	return &UserBadgeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of UserBadge entities.
+func (c *UserBadgeClient) CreateBulk(builders ...*UserBadgeCreate) *UserBadgeCreateBulk {
+	return &UserBadgeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *UserBadgeClient) MapCreateBulk(slice any, setFunc func(*UserBadgeCreate, int)) *UserBadgeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &UserBadgeCreateBulk{err: fmt.Errorf("calling to UserBadgeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*UserBadgeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &UserBadgeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for UserBadge.
+func (c *UserBadgeClient) Update() *UserBadgeUpdate {
+	mutation := newUserBadgeMutation(c.config, OpUpdate)
+	return &UserBadgeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *UserBadgeClient) UpdateOne(_m *UserBadge) *UserBadgeUpdateOne {
+	mutation := newUserBadgeMutation(c.config, OpUpdateOne, withUserBadge(_m))
+	return &UserBadgeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *UserBadgeClient) UpdateOneID(id int) *UserBadgeUpdateOne {
+	mutation := newUserBadgeMutation(c.config, OpUpdateOne, withUserBadgeID(id))
+	return &UserBadgeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for UserBadge.
+func (c *UserBadgeClient) Delete() *UserBadgeDelete {
+	mutation := newUserBadgeMutation(c.config, OpDelete)
+	return &UserBadgeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *UserBadgeClient) DeleteOne(_m *UserBadge) *UserBadgeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *UserBadgeClient) DeleteOneID(id int) *UserBadgeDeleteOne {
+	builder := c.Delete().Where(userbadge.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &UserBadgeDeleteOne{builder}
+}
+
+// Query returns a query builder for UserBadge.
+func (c *UserBadgeClient) Query() *UserBadgeQuery {
+	return &UserBadgeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeUserBadge},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a UserBadge entity by its id.
+func (c *UserBadgeClient) Get(ctx context.Context, id int) (*UserBadge, error) {
+	return c.Query().Where(userbadge.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *UserBadgeClient) GetX(ctx context.Context, id int) *UserBadge {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a UserBadge.
+func (c *UserBadgeClient) QueryUser(_m *UserBadge) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(userbadge.Table, userbadge.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, userbadge.UserTable, userbadge.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *UserBadgeClient) Hooks() []Hook {
+	return c.hooks.UserBadge
+}
+
+// Interceptors returns the client interceptors.
+func (c *UserBadgeClient) Interceptors() []Interceptor {
+	return c.inters.UserBadge
+}
+
+func (c *UserBadgeClient) mutate(ctx context.Context, m *UserBadgeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&UserBadgeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&UserBadgeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&UserBadgeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&UserBadgeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown UserBadge mutation op: %q", m.Op())
 	}
 }
 
@@ -4715,12 +4888,13 @@ type (
 	hooks struct {
 		Board, ChangeLog, Checkin, Comment, DiceRoll, Draw, DrawWinner, ExpLog,
 		Identity, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
-		Reaction, Report, Session, Setting, Thread, Upload, User, UserToken []ent.Hook
+		Reaction, Report, Session, Setting, Thread, Upload, User, UserBadge,
+		UserToken []ent.Hook
 	}
 	inters struct {
 		Board, ChangeLog, Checkin, Comment, DiceRoll, Draw, DrawWinner, ExpLog,
 		Identity, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
-		Reaction, Report, Session, Setting, Thread, Upload, User,
+		Reaction, Report, Session, Setting, Thread, Upload, User, UserBadge,
 		UserToken []ent.Interceptor
 	}
 )

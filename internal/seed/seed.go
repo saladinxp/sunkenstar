@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/forum"
 )
 
@@ -36,6 +37,8 @@ type thread struct {
 	reactions               map[string][]string // 用户名 → 给 1 楼点的表情
 	poll                    *poll
 	draw                    *draw // 最后由楼主抽一次楼
+	// critReply 是第几条回复（从 1 数）的骰子全掷出最大点，演示"大成功"勋章；0 表示都随机掷。
+	critReply int
 }
 
 // draw 是演示用的抽楼层：楼主在最后一条回复之后抽。
@@ -123,7 +126,12 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		span := now.Sub(start)
 		for i, r := range t.replies {
 			svc.Now = at(span * time.Duration(i+1) / time.Duration(len(t.replies)+1))
-			if _, err := svc.Reply(ctx, accounts[r.who], th.ID, r.body, r.to); err != nil {
+			if i+1 == t.critReply {
+				svc.Rand = func(n int) int { return n - 1 }
+			}
+			_, err := svc.Reply(ctx, accounts[r.who], th.ID, r.body, r.to)
+			svc.Rand = nil
+			if err != nil {
 				return fmt.Errorf("回帖 %q：%w", t.title, err)
 			}
 		}
@@ -192,6 +200,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		}
 	}
 	svc.Now = realNow
+	if err := tidyNightOwl(ctx, svc, accounts, lang); err != nil {
+		return err
+	}
 	// 头衔：一个是站长给的（锁定），一个是最后那个人自己设的（到了 6 级）。
 	titles := zhTitles
 	if lang == "en" {
@@ -381,7 +392,9 @@ var zhThreads = []thread{
 			{"路人甲", "路过也要掷吗？行吧\n/roll", 0},
 			{"Mochi", "がんばれ自分\n/roll", 0},
 			{"阿猫", "我不参加，顺便测一下跑团的先攻\n/roll 1d20+3", 0},
+			{"小狗子", "天然 20？？这运气留着打 boss 啊，浪费在这儿", 6},
 		},
+		critReply: 5,
 		reactions: map[string][]string{"夜猫子": {"😂"}, "吃瓜群众": {"😂"}},
 	},
 	{
@@ -403,6 +416,12 @@ var zhThreads = []thread{
 }
 
 var enUsers = []string{"mochi", "nightowl", "pixel", "juniper", "sam"}
+
+// 夜猫子勋章看发帖时间，演示数据的时间跟着运行的时刻走，谁拿到说不准：写完以后只留给这个名字的人。
+const (
+	zhNightOwl = "夜猫子"
+	enNightOwl = "nightowl"
+)
 
 var enThreads = []thread{
 	{
@@ -457,7 +476,9 @@ var enThreads = []thread{
 		replies: []reply{
 			{"nightowl", "Friday, obviously. Nobody sleeps anyway.", 0},
 			{"pixel", "If Saturday and Sunday tie, let the dice decide:\n/roll 1d2", 0},
+			{"sam", "Practising my initiative roll for Friday\n/roll 1d20", 0},
 		},
+		critReply: 3,
 	},
 	{
 		board: "meta", who: "mochi", hoursAgo: 26,
@@ -471,4 +492,25 @@ var enThreads = []thread{
 		},
 		draw: &draw{count: 2, onePerUser: true, skipAuthor: true},
 	},
+}
+
+// tidyNightOwl 让夜猫子勋章只留给叫"夜猫子"的那个人（见 zhNightOwl），没有的话补给他一枚。
+func tidyNightOwl(ctx context.Context, svc *forum.Service, accounts map[string]*ent.User, lang string) error {
+	name := zhNightOwl
+	if lang == "en" {
+		name = enNightOwl
+	}
+	owl := accounts[name]
+	if owl == nil {
+		return nil
+	}
+	if _, err := svc.DB().UserBadge.Delete().
+		Where(userbadge.Badge(forum.BadgeNightOwl), userbadge.UserIDNEQ(owl.ID)).
+		Exec(ctx); err != nil {
+		return err
+	}
+	return svc.DB().UserBadge.Create().
+		SetUserID(owl.ID).SetBadge(forum.BadgeNightOwl).SetCreatedAt(svc.Now().Add(-20*time.Hour)).
+		OnConflictColumns(userbadge.FieldUserID, userbadge.FieldBadge).Ignore().
+		Exec(ctx)
 }

@@ -218,6 +218,9 @@ func (s *Service) Checkin(ctx context.Context, u *ent.User) (CheckinResult, erro
 		if err != nil {
 			return err
 		}
+		if err := s.checkinBadges(ctx, tx, u.ID, streak, now); err != nil {
+			return err
+		}
 		res = CheckinResult{Exp: exp, Streak: streak, Total: after.CheckinTotal, Level: LevelOf(after.Exp)}
 		res.LevelUp = res.Level.N > LevelOf(cur.Exp).N
 		u.Exp, u.CheckinDay, u.CheckinStreak, u.CheckinTotal = after.Exp, after.CheckinDay, after.CheckinStreak, after.CheckinTotal

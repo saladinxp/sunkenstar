@@ -30,6 +30,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/usertoken"
 	"sync"
 
@@ -119,6 +120,7 @@ func checkColumn(t, c string) error {
 			thread.Table:       thread.ValidColumn,
 			upload.Table:       upload.ValidColumn,
 			user.Table:         user.ValidColumn,
+			userbadge.Table:    userbadge.ValidColumn,
 			usertoken.Table:    usertoken.ValidColumn,
 		})
 	})

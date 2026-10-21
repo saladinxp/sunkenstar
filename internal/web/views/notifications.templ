@@ -51,6 +51,7 @@ templ NotificationsPage(p Page, d NotificationsData) {
 					}
 				</a>
 			</nav>
+			@newBadges(d.Me, d.Badges)
 			if len(d.Items) == 0 && d.Unread {
 				<p class="empty">{ i18n.T(ctx, "notif.empty_unread") }</p>
 			} else if len(d.Items) == 0 {

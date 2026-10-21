@@ -237,6 +237,9 @@ func (s *Service) CreatePollThread(ctx context.Context, author *ent.User, boardI
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
 			return err
 		}
+		if err := s.postBadges(ctx, tx, t, p, rolls, now); err != nil {
+			return err
+		}
 		to := recipients{}
 		for _, id := range r.mentions {
 			to.add(id, notification.KindMention)
@@ -324,6 +327,9 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 			return err
 		}
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
+			return err
+		}
+		if err := s.postBadges(ctx, tx, t, p, rolls, now); err != nil {
 			return err
 		}
 		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonReply, ExpReply, p.ID, 0, now); err != nil {

@@ -36,6 +36,16 @@ func TestNotificationsFlow(t *testing.T) {
 		}
 	}
 
+	// 刚注册就拿到"元老"勋章：铃铛上算 1，打开通知页看过以后就没了。
+	for _, c := range []*http.Client{alice, bob} {
+		bell(c, "1")
+		_, html := e.do(c, "GET", "/notifications", nil, nil)
+		if !strings.Contains(html, "新勋章") || !strings.Contains(html, "元老") || !strings.Contains(html, `class="nb-item nb-new"`) {
+			t.Fatal("通知页顶上应该列出新勋章")
+		}
+		bell(c, "")
+	}
+
 	// 没登录：铃铛片段返回 204，通知页跳去登录。
 	res, _ := e.do(guest, "GET", "/notifications/bell", nil, nil)
 	expect(t, res, http.StatusNoContent)
@@ -52,9 +62,15 @@ func TestNotificationsFlow(t *testing.T) {
 	if !strings.Contains(html, `<a class="mention" href="/u/bob">@bob</a> 快来看`) {
 		t.Fatal("@bob 应该变成个人主页链接")
 	}
-	if !strings.Contains(html, `id="bell"`) || strings.Contains(html, "bell-count") {
-		t.Fatal("alice 应该有铃铛、没有未读数")
+	// alice 发了第一个主题，拿到"开荒"：铃铛上的 1 是新勋章。
+	if !strings.Contains(html, `id="bell"`) || !strings.Contains(html, `<span class="bell-count" aria-hidden="true">1</span>`) {
+		t.Fatal("alice 的铃铛上应该是新勋章的 1")
 	}
+	_, html = e.do(alice, "GET", "/notifications", nil, nil)
+	if !strings.Contains(html, "开荒") || strings.Contains(html, "全部标为已读") {
+		t.Fatal("alice 的通知页只有新勋章，没有未读通知")
+	}
+	bell(alice, "")
 	bell(bob, "1")
 	_, html = e.do(bob, "GET", "/", nil, nil)
 	if !strings.Contains(html, "<title>(1) ") || !strings.Contains(html, `hx-get="/notifications/bell"`) {

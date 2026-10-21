@@ -1,0 +1,134 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// medal 是一枚勋章：六边形章面、内圈、左半边一道高光、中间的小图。on 为 false 时是没拿到的灰章。
+templ medal(b forum.Badge, size int, on bool) {
+	<svg class={ medalClass(b, size, on) } width={ itoa(size) } height={ itoa(size) } viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+		<path class="md-plate" d="M20 2.5 35.16 11.25v17.5L20 37.5 4.84 28.75v-17.5z"></path>
+		<path class="md-shine" d="M20 2.5 4.84 11.25v17.5L20 20z"></path>
+		<path class="md-ring" d="M20 6.2 31.95 13.1v13.8L20 33.8 8.05 26.9V13.1z"></path>
+		<g class="md-glyph" transform="translate(10.4 10.4) scale(.8)">
+			for _, d := range medalOf(b, on).paths {
+				<path d={ d }></path>
+			}
+			if g := medalOf(b, on); g.text != "" {
+				<text class="md-num" x="12" y={ medalTextY(g) } font-size={ medalTextSize(g) } text-anchor="middle">{ g.text }</text>
+			}
+		</g>
+	</svg>
+}
+
+// postBadges 是楼层头部作者名字后面的小勋章（只有银和金），点了去他的勋章墙。手机上不显示。
+templ postBadges(name string, bs []forum.Badge) {
+	if len(bs) > 0 {
+		<a class="post-badges" href={ templ.SafeURL(badgesURL(name)) } title={ badgeTitles(ctx, bs) } aria-label={ i18n.T(ctx, "badge.heading") + "：" + badgeTitles(ctx, bs) }>
+			for _, b := range bs {
+				@medal(b, 18, true)
+			}
+		</a>
+	}
+}
+
+// badgeStrip 是资料卡底下的一排勋章，点了去勋章墙。一枚都没有时不显示。
+templ badgeStrip(d UserData) {
+	if len(d.Badges) > 0 {
+		<a class="profile-badges" href={ templ.SafeURL(badgesURL(d.Profile.Username)) }>
+			<span class="profile-badges-label">{ i18n.T(ctx, "badge.heading") }</span>
+			<span class="profile-badges-row">
+				for _, e := range d.stripBadges(StripMax) {
+					<span class="pb-one" title={ badgeName(ctx, e.Badge, true) }>
+						@medal(e.Badge, 28, true)
+					</span>
+				}
+				if n := len(d.Badges) - StripMax; n > 0 {
+					<span class="pb-more">{ "+" + itoa(n) }</span>
+				}
+			</span>
+		</a>
+	}
+}
+
+// badgeWall 是个人主页的"勋章"标签：上面一行总数，下面按组排开。拿到的是彩色的，写着哪天拿到、在哪层楼；
+// 没拿到的是灰的，写着条件和进度。每枚都写着有几个人拿到了。
+templ badgeWall(d UserData) {
+	<div class="bw">
+		<p class="bw-sum">
+			<b>{ i18n.T(ctx, "badge.summary", len(d.Badges), len(forum.Badges)) }</b>
+			<span class="bw-tiers">
+				<span class="bw-tc bw-tc-gold">{ tierName(ctx, forum.TierGold) } <b>{ itoa(d.tierCount(forum.TierGold)) }</b></span>
+				<span class="bw-tc bw-tc-silver">{ tierName(ctx, forum.TierSilver) } <b>{ itoa(d.tierCount(forum.TierSilver)) }</b></span>
+				<span class="bw-tc bw-tc-bronze">{ tierName(ctx, forum.TierBronze) } <b>{ itoa(d.tierCount(forum.TierBronze)) }</b></span>
+			</span>
+		</p>
+		for _, g := range d.badgeGroups() {
+			<section class="bw-group card">
+				<h2 class="bw-head">
+					{ i18n.T(ctx, "badge.group."+g.Key) }
+					<span class="num">{ itoa(g.On) + " / " + itoa(len(g.Cells)) }</span>
+				</h2>
+				<ul class="bw-grid">
+					for _, c := range g.Cells {
+						<li class={ "bw-item", templ.KV("bw-off", !c.On) }>
+							@medal(c.Badge, 52, c.On)
+							<div class="bw-text">
+								<p class="bw-name">
+									{ badgeName(ctx, c.Badge, c.On) }
+									<span class={ "bw-tier", "bw-tier-" + c.Tier.String() }>{ tierName(ctx, c.Tier) }</span>
+								</p>
+								<p class="bw-desc">{ badgeDesc(ctx, c.Badge, c.On) }</p>
+								if cur, goal, ok := d.badgeGoal(c); ok {
+									<p class="bw-goal">
+										<progress value={ itoa(cur) } max={ itoa(goal) }>{ progressText(cur, goal) }</progress>
+										<span class="num">{ progressText(cur, goal) }</span>
+									</p>
+								}
+								<p class="bw-meta">
+									if c.On {
+										<time datetime={ isoTime(c.Earned.At) } title={ fullTime(c.Earned.At) }>{ badgeAt(ctx, c.Earned) }</time>
+										if c.Earned.ThreadID > 0 {
+											<a href={ floorURL(c.Earned.ThreadID, c.Earned.Floor) }>{ i18n.T(ctx, "badge.see_post") }</a>
+										}
+									}
+									<span class="bw-holders">{ holdersText(ctx, d.Holders[c.Key]) }</span>
+								</p>
+							</div>
+						</li>
+					}
+				</ul>
+			</section>
+		}
+	</div>
+}
+
+// newBadges 是通知页顶上的"新勋章"：没看过的标"新"，看过的在通知页上留一周。
+templ newBadges(name string, bs []forum.EarnedBadge) {
+	if len(bs) > 0 {
+		<section class="nb card" aria-labelledby="nb-title">
+			<header class="nb-head">
+				<h2 class="nb-title" id="nb-title">{ i18n.T(ctx, "badge.new_heading") }</h2>
+				<a class="nb-all" href={ templ.SafeURL(badgesURL(name)) }>{ i18n.T(ctx, "badge.all") } →</a>
+			</header>
+			<ul class="nb-list">
+				for _, e := range bs {
+					<li class={ "nb-item", templ.KV("nb-new", !e.Seen) }>
+						@medal(e.Badge, 44, true)
+						<div class="nb-text">
+							<p class="nb-name">
+								{ badgeName(ctx, e.Badge, true) }
+								if !e.Seen {
+									<span class="nb-tag">{ i18n.T(ctx, "badge.new") }</span>
+								}
+							</p>
+							<p class="nb-desc">{ badgeDesc(ctx, e.Badge, true) }</p>
+						</div>
+						<time class="nb-time" datetime={ isoTime(e.At) } title={ fullTime(e.At) }>{ i18n.RelTime(ctx, e.At) }</time>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}

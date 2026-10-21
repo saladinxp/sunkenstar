@@ -568,11 +568,15 @@ func (d ThreadData) participants() []string {
 // Viewer 是渲染楼层时"谁在看"：决定显示哪些按钮，以及删除楼层的人叫什么。
 type Viewer struct {
 	User     *ent.User
-	Names    map[int]string // 用户 ID → 用户名，只装删除了楼层或主题的人
-	Muted    bool           // 被禁言了，或者还没验证邮箱：不显示回复、编辑、回应、举报
-	Reported map[int]bool   // 自己举报过、还没处理的楼层
-	Drawn    map[int]bool   // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
+	Names    map[int]string        // 用户 ID → 用户名，只装删除了楼层或主题的人
+	Muted    bool                  // 被禁言了，或者还没验证邮箱：不显示回复、编辑、回应、举报
+	Reported map[int]bool          // 自己举报过、还没处理的楼层
+	Drawn    map[int]bool          // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
+	Badges   map[int][]forum.Badge // 楼层作者 ID → 楼层头部显示的小勋章（银和金，最多 PostBadges 枚）
 }
+
+// PostBadges 是楼层头部最多显示几枚小勋章。
+const PostBadges = 3
 
 func (v Viewer) LoggedIn() bool { return v.User != nil }
 
@@ -811,7 +815,9 @@ type NotificationsData struct {
 	Items   []*ent.Notification // 带着触发的人、楼层和主题
 	Page    int
 	HasMore bool
-	Unread  bool // 只看未读（?filter=unread）
+	Unread  bool                // 只看未读（?filter=unread）
+	Me      string              // 看的人的用户名（"全部勋章"的链接）
+	Badges  []forum.EarnedBadge // 顶上的新勋章（只在第一页）
 }
 
 func notifPrev(d NotificationsData) string {
@@ -1281,7 +1287,7 @@ type SetupSite struct {
 // UserData 是个人主页。
 type UserData struct {
 	Profile  *ent.User
-	Tab      string // "replies" 是回复标签，"levels" 是等级标签，空着是主题标签
+	Tab      string // "replies" 是回复标签，"levels" 是等级标签，"badges" 是勋章标签，空着是主题标签
 	Threads  []*ent.Thread
 	Replies  []*ent.Post // 回复标签里的楼层（带主题和版块）
 	Page     int
@@ -1301,6 +1307,10 @@ type UserData struct {
 	TitleForm  bool               // 看自己的主页，能自己改头衔（到了等级，或者是管理员）
 	TitleValue string             // 头衔输入框里的值
 	TitleErr   string             // 改头衔出错时的文案键
+
+	Badges   []forum.EarnedBadge // 拿到的勋章（资料卡上那一排和勋章标签）
+	Holders  map[string]int      // 勋章标签：每枚勋章有几个人拿到了
+	Progress map[string]int      // 勋章标签：要攒数量的勋章攒到了多少
 }
 
 // showMod 表示显示版务卡：管理员能改身份，或者版主、管理员能看处罚。

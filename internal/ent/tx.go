@@ -60,6 +60,8 @@ type Tx struct {
 	Upload *UploadClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
+	// UserBadge is the client for interacting with the UserBadge builders.
+	UserBadge *UserBadgeClient
 	// UserToken is the client for interacting with the UserToken builders.
 	UserToken *UserTokenClient
 
@@ -216,6 +218,7 @@ func (tx *Tx) init() {
 	tx.Thread = NewThreadClient(tx.config)
 	tx.Upload = NewUploadClient(tx.config)
 	tx.User = NewUserClient(tx.config)
+	tx.UserBadge = NewUserBadgeClient(tx.config)
 	tx.UserToken = NewUserTokenClient(tx.config)
 }
 

@@ -873,6 +873,36 @@ var (
 		Columns:    UsersColumns,
 		PrimaryKey: []*schema.Column{UsersColumns[0]},
 	}
+	// UserBadgesColumns holds the columns for the "user_badges" table.
+	UserBadgesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "badge", Type: field.TypeString, Size: 40},
+		{Name: "post_id", Type: field.TypeInt, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "seen_at", Type: field.TypeTime, Nullable: true},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// UserBadgesTable holds the schema information for the "user_badges" table.
+	UserBadgesTable = &schema.Table{
+		Name:       "user_badges",
+		Columns:    UserBadgesColumns,
+		PrimaryKey: []*schema.Column{UserBadgesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "user_badges_users_badges",
+				Columns:    []*schema.Column{UserBadgesColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "userbadge_user_id_badge",
+				Unique:  true,
+				Columns: []*schema.Column{UserBadgesColumns[5], UserBadgesColumns[1]},
+			},
+		},
+	}
 	// UserTokensColumns holds the columns for the "user_tokens" table.
 	UserTokensColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -934,6 +964,7 @@ var (
 		ThreadsTable,
 		UploadsTable,
 		UsersTable,
+		UserBadgesTable,
 		UserTokensTable,
 	}
 )
@@ -979,5 +1010,6 @@ func init() {
 	ThreadsTable.ForeignKeys[1].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[2].RefTable = UsersTable
 	UploadsTable.ForeignKeys[0].RefTable = UsersTable
+	UserBadgesTable.ForeignKeys[0].RefTable = UsersTable
 	UserTokensTable.ForeignKeys[0].RefTable = UsersTable
 }

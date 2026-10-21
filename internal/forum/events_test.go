@@ -2,9 +2,11 @@ package forum_test
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"sunkenstar/internal/forum"
 )
@@ -13,12 +15,23 @@ import (
 func TestEvents(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()
+		// 固定在中午，免得凌晨跑测试时多发一枚夜猫子。
+		noon := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
+		s.Now = func() time.Time { return noon }
+		s.Loc = time.UTC
 		var mu sync.Mutex
 		var got []forum.Event
+		badges := map[int]int{} // 勋章事件单独数：谁的铃铛因为新勋章刷新了几次
 		s.Events = func(e forum.Event) {
 			mu.Lock()
+			defer mu.Unlock()
+			if e.Kind == forum.EventBadge {
+				for _, id := range e.Users {
+					badges[id]++
+				}
+				return
+			}
 			got = append(got, e)
-			mu.Unlock()
 		}
 		take := func() []forum.Event {
 			mu.Lock()
@@ -83,6 +96,13 @@ func TestEvents(t *testing.T) {
 		}
 		if ev := take(); len(ev) != 0 {
 			t.Fatalf("失败的回帖不应该发事件：%+v", ev)
+		}
+
+		// 勋章：三个人都是元老；楼主开荒；小狗子抢到沙发。
+		mu.Lock()
+		defer mu.Unlock()
+		if want := map[int]int{op.ID: 2, dog.ID: 2, mochi.ID: 1}; !maps.Equal(badges, want) {
+			t.Fatalf("勋章事件不对：%v，应该是 %v", badges, want)
 		}
 	})
 }

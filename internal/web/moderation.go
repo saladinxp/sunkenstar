@@ -212,10 +212,20 @@ func (s *Server) modLog(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, views.ModLogPage(s.page(r, i18n.T(ctx, "log.heading")), d))
 }
 
-// viewerFor 准备帖子页的 Viewer：普通成员要知道自己举报过哪些楼层，版主要知道删除楼层的人叫什么。
+// viewerFor 准备帖子页的 Viewer：楼层作者的小勋章；普通成员要知道自己举报过哪些楼层，版主要知道删除楼层的人叫什么。
 func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (views.Viewer, error) {
 	ctx := r.Context()
 	v := views.Viewer{User: currentUser(ctx)}
+	authors := make([]int, 0, len(posts))
+	for _, p := range posts {
+		if p.DeletedAt == nil {
+			authors = append(authors, p.AuthorID)
+		}
+	}
+	var err error
+	if v.Badges, err = s.svc.BadgeIcons(ctx, authors, views.PostBadges); err != nil {
+		return v, err
+	}
 	if v.User == nil {
 		return v, nil
 	}
@@ -225,7 +235,6 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 		for i, p := range posts {
 			ids[i] = p.ID
 		}
-		var err error
 		v.Reported, err = s.svc.ReportedBy(ctx, v.User.ID, ids)
 		return v, err
 	}
@@ -238,7 +247,6 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 			ids = append(ids, *p.DeletedBy)
 		}
 	}
-	var err error
 	v.Names, err = s.svc.UserNames(ctx, ids)
 	return v, err
 }

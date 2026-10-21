@@ -88,6 +88,11 @@ func (s *Service) ToggleReaction(ctx context.Context, u *ent.User, postID int, e
 		if t.DeletedAt != nil {
 			return ErrNotFound
 		}
+		if delta > 0 {
+			if err := s.reactionBadges(ctx, tx, p, userID); err != nil {
+				return err
+			}
+		}
 		return tx.Thread.UpdateOneID(t.ID).
 			AddReactionCount(delta).
 			SetHotScore(HotScore(t.ReplyCount, max(0, t.ReactionCount+delta), t.CreatedAt, s.Now())).

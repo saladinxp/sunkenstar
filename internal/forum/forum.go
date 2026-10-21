@@ -74,6 +74,7 @@ const (
 	EventReply  EventKind = iota + 1 // 有人回帖：ThreadID、Floor、ActorID
 	EventNotify                      // 有人收到了新通知（或者通知更新成了未读）：Users
 	EventVideo                       // 主题成了视频帖或者换了视频，要去抓封面：ThreadID
+	EventBadge                       // 有人拿到了新勋章（铃铛上的数字变了）：Users
 )
 
 // Event 是推给网页层的实时事件。

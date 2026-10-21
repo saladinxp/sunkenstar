@@ -95,7 +95,15 @@ func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash
 		// 两个人同时注册同一个名字时，唯一索引兜底。
 		return nil, FormError{"username": "err.username_taken"}
 	}
-	return u, err
+	if err != nil {
+		return nil, err
+	}
+	if n < PioneerCount {
+		if err := s.award(ctx, tx, u.ID, BadgePioneer, 0, now); err != nil {
+			return nil, err
+		}
+	}
+	return u, nil
 }
 
 // checkPassword 检查密码长度：至少 8 个字，最多 256 字节。

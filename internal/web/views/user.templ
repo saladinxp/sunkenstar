@@ -50,6 +50,7 @@ templ UserPage(p Page, d UserData) {
 							<dd>{ fmtNum(ctx, d.Stats.Reactions) }</dd>
 						</div>
 					</dl>
+					@badgeStrip(d)
 				</header>
 			</aside>
 			<section class="profile-content">
@@ -69,9 +70,15 @@ templ UserPage(p Page, d UserData) {
 						{ i18n.T(ctx, "user.tab_levels") }
 						<span class="num">{ "Lv" + itoa(d.level().N) }</span>
 					</a>
+					<a href={ templ.SafeURL(badgesURL(d.Profile.Username)) } class={ templ.KV("on", d.badgesTab()) } { currentAttr(d.badgesTab())... }>
+						{ i18n.T(ctx, "badge.heading") }
+						<span class="num">{ itoa(len(d.Badges)) }</span>
+					</a>
 				</nav>
 				if d.levelsTab() {
 					@levelTable(d)
+				} else if d.badgesTab() {
+					@badgeWall(d)
 				} else if d.repliesTab() {
 					if len(d.Replies) == 0 {
 						<p class="empty">{ i18n.T(ctx, "user.no_replies") }</p>
