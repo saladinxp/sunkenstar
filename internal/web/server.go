@@ -66,6 +66,12 @@ type Server struct {
 	hot   []*ent.Thread // 潮汐风格侧栏的本周热议
 	hotAt time.Time
 
+	rankMu sync.Mutex
+	ranks  map[forum.Period]rankCache // 排行榜页，各时间段一分钟算一次
+
+	todayMu sync.Mutex
+	today   todayCache // 首页的"今日看点"
+
 	live *liveHub // 实时推送的连接
 
 	cer     ceremonies // 没完成的 Passkey 操作

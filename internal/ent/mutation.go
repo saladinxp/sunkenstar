@@ -16155,6 +16155,8 @@ type ThreadMutation struct {
 	video_author       *string
 	video_cover_for    *string
 	is_poll            *bool
+	topic_day          *string
+	topic              *string
 	deleted_at         *time.Time
 	deleted_by         *int
 	adddeleted_by      *int
@@ -17089,6 +17091,78 @@ func (m *ThreadMutation) ResetIsPoll() {
 	m.is_poll = nil
 }
 
+// SetTopicDay sets the "topic_day" field.
+func (m *ThreadMutation) SetTopicDay(s string) {
+	m.topic_day = &s
+}
+
+// TopicDay returns the value of the "topic_day" field in the mutation.
+func (m *ThreadMutation) TopicDay() (r string, exists bool) {
+	v := m.topic_day
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTopicDay returns the old "topic_day" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldTopicDay(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTopicDay is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTopicDay requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTopicDay: %w", err)
+	}
+	return oldValue.TopicDay, nil
+}
+
+// ResetTopicDay resets all changes to the "topic_day" field.
+func (m *ThreadMutation) ResetTopicDay() {
+	m.topic_day = nil
+}
+
+// SetTopic sets the "topic" field.
+func (m *ThreadMutation) SetTopic(s string) {
+	m.topic = &s
+}
+
+// Topic returns the value of the "topic" field in the mutation.
+func (m *ThreadMutation) Topic() (r string, exists bool) {
+	v := m.topic
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTopic returns the old "topic" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldTopic(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTopic is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTopic requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTopic: %w", err)
+	}
+	return oldValue.Topic, nil
+}
+
+// ResetTopic resets all changes to the "topic" field.
+func (m *ThreadMutation) ResetTopic() {
+	m.topic = nil
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (m *ThreadMutation) SetDeletedAt(t time.Time) {
 	m.deleted_at = &t
@@ -17470,7 +17544,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 22)
+	fields := make([]string, 0, 24)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -17531,6 +17605,12 @@ func (m *ThreadMutation) Fields() []string {
 	if m.is_poll != nil {
 		fields = append(fields, thread.FieldIsPoll)
 	}
+	if m.topic_day != nil {
+		fields = append(fields, thread.FieldTopicDay)
+	}
+	if m.topic != nil {
+		fields = append(fields, thread.FieldTopic)
+	}
 	if m.deleted_at != nil {
 		fields = append(fields, thread.FieldDeletedAt)
 	}
@@ -17585,6 +17665,10 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.VideoCoverFor()
 	case thread.FieldIsPoll:
 		return m.IsPoll()
+	case thread.FieldTopicDay:
+		return m.TopicDay()
+	case thread.FieldTopic:
+		return m.Topic()
 	case thread.FieldDeletedAt:
 		return m.DeletedAt()
 	case thread.FieldDeletedBy:
@@ -17638,6 +17722,10 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldVideoCoverFor(ctx)
 	case thread.FieldIsPoll:
 		return m.OldIsPoll(ctx)
+	case thread.FieldTopicDay:
+		return m.OldTopicDay(ctx)
+	case thread.FieldTopic:
+		return m.OldTopic(ctx)
 	case thread.FieldDeletedAt:
 		return m.OldDeletedAt(ctx)
 	case thread.FieldDeletedBy:
@@ -17790,6 +17878,20 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetIsPoll(v)
+		return nil
+	case thread.FieldTopicDay:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTopicDay(v)
+		return nil
+	case thread.FieldTopic:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTopic(v)
 		return nil
 	case thread.FieldDeletedAt:
 		v, ok := value.(time.Time)
@@ -17997,6 +18099,12 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldIsPoll:
 		m.ResetIsPoll()
+		return nil
+	case thread.FieldTopicDay:
+		m.ResetTopicDay()
+		return nil
+	case thread.FieldTopic:
+		m.ResetTopic()
 		return nil
 	case thread.FieldDeletedAt:
 		m.ResetDeletedAt()

@@ -171,6 +171,21 @@ func (s *Service) CreateThread(ctx context.Context, author *ent.User, boardID in
 
 // CreatePollThread 发帖，poll 不为空时附带一个投票（投票帖）。投票填得不对时和标题、正文的错误一起返回。
 func (s *Service) CreatePollThread(ctx context.Context, author *ent.User, boardID int, title, body string, poll *PollInput) (*ent.Thread, error) {
+	return s.CreateThreadIn(ctx, author, ThreadInput{BoardID: boardID, Title: title, Body: body, Poll: poll})
+}
+
+// ThreadInput 是发帖时填的东西。
+type ThreadInput struct {
+	BoardID     int
+	Title, Body string
+	Poll        *PollInput // 不为空时是投票帖
+	// TopicDay 是从首页"今日话题"点进来发帖时带着的日期；是今天的话题时主题记下这个话题，否则不管它。
+	TopicDay string
+}
+
+// CreateThreadIn 发帖。投票填得不对时和标题、正文的错误一起返回。
+func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in ThreadInput) (*ent.Thread, error) {
+	boardID, title, body, poll := in.BoardID, in.Title, in.Body, in.Poll
 	if err := s.CheckWrite(author); err != nil {
 		return nil, err
 	}
@@ -196,6 +211,7 @@ func (s *Service) CreatePollThread(ctx context.Context, author *ent.User, boardI
 	if err != nil {
 		return nil, err
 	}
+	topic, _ := s.topicFor(ctx, in.TopicDay)
 
 	var t *ent.Thread
 	err = s.tx(ctx, func(tx *ent.Tx) error {
@@ -213,6 +229,7 @@ func (s *Service) CreatePollThread(ctx context.Context, author *ent.User, boardI
 			SetHotScore(HotScore(0, 0, now, now)).
 			SetVideoURL(markdown.FirstVideo(body)).
 			SetIsPoll(poll != nil).
+			SetTopicDay(topic.Day).SetTopic(topic.Text).
 			SetCreatedAt(now).SetUpdatedAt(now).
 			Save(ctx)
 		if err != nil {

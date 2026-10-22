@@ -421,3 +421,15 @@ body::after {
   .thread { padding: 12px 14px; }
   .thread::after { display: none; }
 }
+
+/* 今日看点和排行榜：和右边挂件一样，毛玻璃底、左上右下两个角标；小标签用 Orbitron */
+.today-card, .rk-card { position: relative; background: var(--glass); }
+.today-card::before, .today-card::after, .rk-card::before, .rk-card::after { content: ""; position: absolute; width: 10px; height: 10px; pointer-events: none; }
+.today-card::before, .rk-card::before { top: -1px; left: -1px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); }
+.today-card::after, .rk-card::after { right: -1px; bottom: -1px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); }
+.today-ico, .rk-ico { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 50%, var(--accent-2))); color: var(--on-accent); }
+.today-best .today-ico, .rk-hot .rk-ico, .rk-best .rk-ico { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 50%, var(--accent-2))); color: var(--on-accent); }
+.today-date { font-family: var(--orb); letter-spacing: .08em; }
+.rk-card-head .en { margin-left: auto; color: var(--ink-3); font: 500 10px var(--orb); letter-spacing: .16em; }
+.rk-card-head h2 { letter-spacing: .1em; }
+.rk-row:hover { background: var(--hover); }

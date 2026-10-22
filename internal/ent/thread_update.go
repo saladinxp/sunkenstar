@@ -326,6 +326,34 @@ func (_u *ThreadUpdate) SetNillableIsPoll(v *bool) *ThreadUpdate {
 	return _u
 }
 
+// SetTopicDay sets the "topic_day" field.
+func (_u *ThreadUpdate) SetTopicDay(v string) *ThreadUpdate {
+	_u.mutation.SetTopicDay(v)
+	return _u
+}
+
+// SetNillableTopicDay sets the "topic_day" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableTopicDay(v *string) *ThreadUpdate {
+	if v != nil {
+		_u.SetTopicDay(*v)
+	}
+	return _u
+}
+
+// SetTopic sets the "topic" field.
+func (_u *ThreadUpdate) SetTopic(v string) *ThreadUpdate {
+	_u.mutation.SetTopic(v)
+	return _u
+}
+
+// SetNillableTopic sets the "topic" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableTopic(v *string) *ThreadUpdate {
+	if v != nil {
+		_u.SetTopic(*v)
+	}
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *ThreadUpdate) SetDeletedAt(v time.Time) *ThreadUpdate {
 	_u.mutation.SetDeletedAt(v)
@@ -596,6 +624,16 @@ func (_u *ThreadUpdate) check() error {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.TopicDay(); ok {
+		if err := thread.TopicDayValidator(v); err != nil {
+			return &ValidationError{Name: "topic_day", err: fmt.Errorf(`ent: validator failed for field "Thread.topic_day": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Topic(); ok {
+		if err := thread.TopicValidator(v); err != nil {
+			return &ValidationError{Name: "topic", err: fmt.Errorf(`ent: validator failed for field "Thread.topic": %w`, err)}
+		}
+	}
 	if _u.mutation.BoardCleared() && len(_u.mutation.BoardIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Thread.board"`)
 	}
@@ -682,6 +720,12 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.IsPoll(); ok {
 		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.TopicDay(); ok {
+		_spec.SetField(thread.FieldTopicDay, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Topic(); ok {
+		_spec.SetField(thread.FieldTopic, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
@@ -1218,6 +1262,34 @@ func (_u *ThreadUpdateOne) SetNillableIsPoll(v *bool) *ThreadUpdateOne {
 	return _u
 }
 
+// SetTopicDay sets the "topic_day" field.
+func (_u *ThreadUpdateOne) SetTopicDay(v string) *ThreadUpdateOne {
+	_u.mutation.SetTopicDay(v)
+	return _u
+}
+
+// SetNillableTopicDay sets the "topic_day" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableTopicDay(v *string) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetTopicDay(*v)
+	}
+	return _u
+}
+
+// SetTopic sets the "topic" field.
+func (_u *ThreadUpdateOne) SetTopic(v string) *ThreadUpdateOne {
+	_u.mutation.SetTopic(v)
+	return _u
+}
+
+// SetNillableTopic sets the "topic" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableTopic(v *string) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetTopic(*v)
+	}
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *ThreadUpdateOne) SetDeletedAt(v time.Time) *ThreadUpdateOne {
 	_u.mutation.SetDeletedAt(v)
@@ -1501,6 +1573,16 @@ func (_u *ThreadUpdateOne) check() error {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.TopicDay(); ok {
+		if err := thread.TopicDayValidator(v); err != nil {
+			return &ValidationError{Name: "topic_day", err: fmt.Errorf(`ent: validator failed for field "Thread.topic_day": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Topic(); ok {
+		if err := thread.TopicValidator(v); err != nil {
+			return &ValidationError{Name: "topic", err: fmt.Errorf(`ent: validator failed for field "Thread.topic": %w`, err)}
+		}
+	}
 	if _u.mutation.BoardCleared() && len(_u.mutation.BoardIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Thread.board"`)
 	}
@@ -1604,6 +1686,12 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.IsPoll(); ok {
 		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.TopicDay(); ok {
+		_spec.SetField(thread.FieldTopicDay, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Topic(); ok {
+		_spec.SetField(thread.FieldTopic, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)

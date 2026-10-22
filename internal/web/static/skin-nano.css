@@ -225,3 +225,13 @@ body::after {
   .n-dir { gap: 10px; }
   .n-dir .seg { max-width: 100%; }
 }
+
+/* 今日看点和排行榜：细线方框，话题用细体大字，涨了多少用 Sora 细体数字，像探针的读数 */
+.n-top + .today { margin-top: -18px; margin-bottom: 30px; }
+.today-q { font-family: var(--display); font-size: 21px; font-weight: 400; }
+.today-kicker { font-weight: 500; }
+.rk-card-head h2 { font-weight: 500; }
+.rk-card-head .en { margin-left: auto; color: var(--ink-3); font: 500 10px var(--mono); letter-spacing: .16em; }
+.rk-val b { font: 300 19px var(--num); }
+.best-item { background: transparent; }
+@media (max-width: 600px) { .n-top + .today { margin-top: -12px; margin-bottom: 22px; } .today-q { font-size: 18px; } }

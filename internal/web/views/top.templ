@@ -1,0 +1,188 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// TopPage 是排行榜：今日、本周、本月三个标签，每个时间段三张榜（热帖、达人、最佳楼层）。
+templ TopPage(p Page, d TopData) {
+	@Layout(p) {
+		if p.Skin == "tide" {
+			@tideCrumbBar(nil, i18n.T(ctx, "top.title"))
+		}
+		<div class="rk-page">
+			<header class="rk-head">
+				<div class="rk-head-text">
+					<p class="chip-mono">LEADERBOARD</p>
+					<h1 class="form-title">{ i18n.T(ctx, "top.title") }</h1>
+					<p class="rk-lead">{ sinceText(ctx, d.R) }<span class="sep" aria-hidden="true">·</span>{ i18n.T(ctx, "top.refresh") }</p>
+				</div>
+				<nav class="seg rk-tabs" aria-label={ i18n.T(ctx, "top.periods") }>
+					for _, per := range forum.Periods {
+						<a href={ topURL(per) } class={ templ.KV("on", per == d.R.Period) } { currentAttr(per == d.R.Period)... }>{ i18n.T(ctx, "top.period."+string(per)) }</a>
+					}
+				</nav>
+			</header>
+			<div class="rk-grid">
+				<section class="card rk-card rk-hot" aria-labelledby="top-hot">
+					@topCardHead("top-hot", "top.hot", "HOT THREADS", "M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.7 2.2-4.8.2 1.8 1 2.8 2 3.3C11 9 11 6 12 3z")
+					if len(d.R.Hot) == 0 {
+						<p class="rk-empty">{ i18n.T(ctx, "top.hot_empty") }</p>
+					} else {
+						<ol class="rk-list">
+							for i, e := range d.R.Hot {
+								<li class="rk-row">
+									<span class={ rankClass(i) } aria-hidden="true">{ itoa(i + 1) }</span>
+									<div class="rk-main">
+										<a class="rk-title" href={ threadURL(e.Thread.ID) }>{ e.Thread.Title }</a>
+										<p class="rk-meta">
+											if b := boardOf(e.Thread); b != nil {
+												<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+											}
+											<span>{ authorName(e.Thread.Edges.Author) }</span>
+										</p>
+									</div>
+									<span class="rk-val" title={ i18n.T(ctx, "top.hot_n", e.Replies) }>
+										<b>{ "+" + itoa(e.Replies) }</b>
+										<small>{ i18n.T(ctx, "top.hot_unit") }</small>
+									</span>
+								</li>
+							}
+						</ol>
+					}
+				</section>
+				<section class="card rk-card rk-experts" aria-labelledby="top-experts">
+					@topCardHead("top-experts", "top.experts", "RISING", "M4 18l5-6 4 3 7-9M15 6h5v5")
+					if len(d.R.Experts) == 0 {
+						<p class="rk-empty">{ i18n.T(ctx, "top.experts_empty") }</p>
+					} else {
+						<ol class="rk-list">
+							for i, e := range d.R.Experts {
+								<li class="rk-row">
+									<span class={ rankClass(i) } aria-hidden="true">{ itoa(i + 1) }</span>
+									<div class="rk-main rk-person">
+										<a class="rk-user" href={ userURL(e.User.Username) }>
+											<span class={ avatarClass(e.User.Username) + " av-sm" } aria-hidden="true">{ initial(e.User.Username) }</span>
+											<span class="rk-name">{ e.User.Username }</span>
+										</a>
+										@LevelTag(e.User)
+									</div>
+									<span class="rk-val" title={ i18n.T(ctx, "top.exp_n", e.Exp) }>
+										<b>{ "+" + itoa(e.Exp) }</b>
+										<small>{ i18n.T(ctx, "top.exp_unit") }</small>
+									</span>
+								</li>
+							}
+						</ol>
+					}
+				</section>
+				<section class="card rk-card rk-best" aria-labelledby="top-best">
+					@topCardHead("top-best", "top.best", "BEST POSTS", "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z")
+					if len(d.R.Best) == 0 {
+						<p class="rk-empty">{ i18n.T(ctx, "top.best_empty") }</p>
+					} else {
+						<ol class="best-list">
+							for i, b := range d.R.Best {
+								<li class="best-item">
+									<span class={ rankClass(i) } aria-hidden="true">{ itoa(i + 1) }</span>
+									<a class="best-quote" href={ floorURL(b.Post.ThreadID, b.Post.Floor) }>{ bestExcerpt(ctx, b.Post) }</a>
+									<p class="best-meta">
+										<a class="best-by" href={ userURL(authorName(b.Post.Edges.Author)) }>
+											<span class={ avatarClass(authorName(b.Post.Edges.Author)) + " av-xs" } aria-hidden="true">{ initial(authorName(b.Post.Edges.Author)) }</span>
+											{ authorName(b.Post.Edges.Author) }
+										</a>
+										<a class="best-at" href={ floorURL(b.Post.ThreadID, b.Post.Floor) }>{ bestFloor(ctx, b) }</a>
+										<span class="best-rx">{ i18n.T(ctx, "top.best_n", b.Reactions) }</span>
+									</p>
+								</li>
+							}
+						</ol>
+					}
+				</section>
+			</div>
+		</div>
+	}
+}
+
+// topCardHead 是榜单卡片的标题：小图标、中文名、英文小字。
+templ topCardHead(id, key, en, icon string) {
+	<header class="rk-card-head">
+		<span class="rk-ico" aria-hidden="true">
+			<svg viewBox="0 0 24 24" width="15" height="15" focusable="false"><path d={ icon } fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+		</span>
+		<h2 id={ id }>{ i18n.T(ctx, key) }</h2>
+		if !isEN(ctx) {
+			<span class="en">{ en }</span>
+		}
+	</header>
+}
+
+// todayStrip 是首页第一页顶上的"今日看点"：左边今日话题（"聊两句"去发帖，下面列今天的几个话题帖），
+// 右边最近 24 小时的最佳楼层。只有一样时占满一行。
+templ todayStrip(p Page, d *TodayData) {
+	if d != nil {
+		<section class={ "today", templ.KV("today-both", d.HasTopic && d.Best != nil) } aria-label={ i18n.T(ctx, "today.heading") }>
+			if d.HasTopic {
+				<article class="today-card today-topic">
+					<p class="today-kicker">
+						<span class="today-ico" aria-hidden="true">#</span>
+						<span>{ i18n.T(ctx, "topic.today") }</span>
+						<span class="today-date">{ topicDay(ctx, d.Topic.Day) }</span>
+					</p>
+					<p class="today-q">{ d.Topic.Text }</p>
+					<div class="today-foot">
+						<div class="today-who">
+							<p class="today-count">{ topicCountText(ctx, d) }</p>
+							if len(d.Threads) > 0 {
+								<ul class="today-threads">
+									for _, t := range d.Threads {
+										<li>
+											<a href={ threadURL(t.ID) }>
+												<span class={ avatarClass(authorName(t.Edges.Author)) + " av-xs" } aria-hidden="true">{ initial(authorName(t.Edges.Author)) }</span>
+												<span class="today-t">{ t.Title }</span>
+											</a>
+										</li>
+									}
+								</ul>
+							}
+						</div>
+						if p.canPost() {
+							<a class="btn btn-primary btn-sm today-go" href={ topicNewURL(d.Topic.Day) }>{ i18n.T(ctx, "topic.go") }</a>
+						} else if p.User == nil {
+							<a class="btn btn-sm today-go" href={ loginURL(topicNewURL(d.Topic.Day)) }>{ i18n.T(ctx, "topic.go") }</a>
+						}
+					</div>
+				</article>
+			}
+			if b := d.Best; b != nil {
+				<article class="today-card today-best">
+					<p class="today-kicker">
+						<span class="today-ico" aria-hidden="true">
+							<svg viewBox="0 0 24 24" width="12" height="12" focusable="false"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill="currentColor"></path></svg>
+						</span>
+						<span>{ i18n.T(ctx, "today.best") }</span>
+						<a class="today-more" href="/top?period=day">{ i18n.T(ctx, "today.more") } →</a>
+					</p>
+					<a class="today-quote" href={ floorURL(b.Post.ThreadID, b.Post.Floor) }>{ bestExcerpt(ctx, b.Post) }</a>
+					<p class="today-by">
+						<span class={ avatarClass(authorName(b.Post.Edges.Author)) + " av-xs" } aria-hidden="true">{ initial(authorName(b.Post.Edges.Author)) }</span>
+						<span class="today-name">{ authorName(b.Post.Edges.Author) }</span>
+						<span class="today-at">{ bestFloor(ctx, *b) }</span>
+						<span class="today-rx">{ i18n.T(ctx, "top.best_n", b.Reactions) }</span>
+					</p>
+				</article>
+			}
+		</section>
+	}
+}
+
+// topicChip 是帖子页标题旁边的"今日话题"小标：哪天的话题。
+templ topicChip(day, text string) {
+	if day != "" {
+		<span class="topic-chip" title={ text }>
+			<span aria-hidden="true">#</span>
+			{ i18n.T(ctx, "topic.chip", topicDay(ctx, day)) }
+		</span>
+	}
+}

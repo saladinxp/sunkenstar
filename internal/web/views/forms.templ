@@ -29,6 +29,14 @@ templ NewThreadPage(p Page, d NewThreadData) {
 				<p class="chip-mono">NEW THREAD</p>
 				<h1 class="form-title">{ i18n.T(ctx, "new.heading") }</h1>
 				<form method="post" action="/new">
+					if d.Topic != nil {
+						<input type="hidden" name="topic" value={ d.Topic.Day }/>
+						<p class="compose-topic">
+							<span class="topic-chip"><span aria-hidden="true">#</span>{ i18n.T(ctx, "topic.today") }</span>
+							<span class="compose-topic-text">{ d.Topic.Text }</span>
+							<a class="compose-topic-off" href={ newThreadNoTopic(d) }>{ i18n.T(ctx, "topic.off") }</a>
+						</p>
+					}
 					// 潮汐风格里版块和标题排成一行（其他风格里这层不占地方）
 					<div class="field-pair">
 						@field("board", i18n.T(ctx, "new.board"), "", errText(ctx, d.Errors, "board")) {

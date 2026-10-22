@@ -683,6 +683,18 @@ func init() {
 	threadDescIsPoll := threadFields[17].Descriptor()
 	// thread.DefaultIsPoll holds the default value on creation for the is_poll field.
 	thread.DefaultIsPoll = threadDescIsPoll.Default.(bool)
+	// threadDescTopicDay is the schema descriptor for topic_day field.
+	threadDescTopicDay := threadFields[18].Descriptor()
+	// thread.DefaultTopicDay holds the default value on creation for the topic_day field.
+	thread.DefaultTopicDay = threadDescTopicDay.Default.(string)
+	// thread.TopicDayValidator is a validator for the "topic_day" field. It is called by the builders before save.
+	thread.TopicDayValidator = threadDescTopicDay.Validators[0].(func(string) error)
+	// threadDescTopic is the schema descriptor for topic field.
+	threadDescTopic := threadFields[19].Descriptor()
+	// thread.DefaultTopic holds the default value on creation for the topic field.
+	thread.DefaultTopic = threadDescTopic.Default.(string)
+	// thread.TopicValidator is a validator for the "topic" field. It is called by the builders before save.
+	thread.TopicValidator = threadDescTopic.Validators[0].(func(string) error)
 	uploadFields := schema.Upload{}.Fields()
 	_ = uploadFields
 	// uploadDescKey is the schema descriptor for key field.

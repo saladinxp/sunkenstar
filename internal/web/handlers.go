@@ -59,6 +59,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /new", s.requireUser(s.newThreadForm))
 	mux.HandleFunc("POST /new", s.requireUser(s.createThread))
 	mux.HandleFunc("GET /search", s.search)
+	mux.HandleFunc("GET /top", s.top)
 	mux.HandleFunc("GET /u/{name}", s.userPage)
 	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.setRole))
 	mux.HandleFunc("POST /u/{name}/title", s.requireUser(s.setTitle))
@@ -119,6 +120,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/mail/test", s.requireAdmin(s.mailTest))
 	mux.HandleFunc("POST /admin/hero", s.requireAdmin(s.heroSave))
 	mux.HandleFunc("POST /admin/hero/remove", s.requireAdmin(s.heroRemove))
+	mux.HandleFunc("POST /admin/topics", s.requireAdmin(s.topicsSave))
 	mux.HandleFunc("GET /admin/reports", s.requireMod(s.reports))
 	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireMod(s.dismissReports))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
@@ -216,6 +218,10 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 		// 插画设置读不出来时首页照常显示，只是没有插画。
 		if d.Art, err = s.svc.HeroArt(ctx); err != nil {
 			s.log.Error("读首屏插画设置失败", "err", err)
+		}
+		// "今日看点"也一样，读不出来就不显示。
+		if d.Today, err = s.cachedToday(ctx); err != nil {
+			s.log.Warn("读今日看点失败", "err", err)
 		}
 	}
 	s.render(w, r, http.StatusOK, views.ListPage(s.page(r, title), d))
@@ -505,6 +511,10 @@ func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
 			d.BoardID = b.ID
 		}
 	}
+	// 从首页的今日话题点进来：标题先填上话题，发出去算今天的话题帖。
+	if t, ok := s.topicForForm(r.Context(), r.URL.Query().Get("topic")); ok {
+		d.Topic, d.Title = &t, t.Text
+	}
 	s.render(w, r, http.StatusOK, views.NewThreadPage(s.page(r, i18n.T(r.Context(), "new.heading")), d))
 }
 
@@ -524,6 +534,9 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 		PollDays:     atoi(r.PostFormValue("poll_days"), 0),
 		PollShow:     r.PostFormValue("poll_show") == "1",
 	}
+	if t, ok := s.topicForForm(ctx, r.PostFormValue("topic")); ok {
+		d.Topic = &t
+	}
 	// 填了选项或者问题就是投票帖（"加个投票"折起来时填过的内容也算）。
 	var poll *forum.PollInput
 	if strings.TrimSpace(d.PollOptions) != "" || strings.TrimSpace(d.PollQuestion) != "" {
@@ -539,7 +552,11 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 	if !s.allow(s.postLimit, r) {
 		err, status = forum.FormError{"body": "err.rate_limited"}, http.StatusTooManyRequests
 	} else {
-		t, err = s.svc.CreatePollThread(ctx, currentUser(ctx), d.BoardID, d.Title, d.Body, poll)
+		in := forum.ThreadInput{BoardID: d.BoardID, Title: d.Title, Body: d.Body, Poll: poll}
+		if d.Topic != nil {
+			in.TopicDay = d.Topic.Day
+		}
+		t, err = s.svc.CreateThreadIn(ctx, currentUser(ctx), in)
 	}
 	var fe forum.FormError
 	if errors.As(err, &fe) {
@@ -554,6 +571,9 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
+	}
+	if t.TopicDay != "" {
+		s.forgetToday()
 	}
 	redirect(w, r, views.FloorURL(t.ID, 1))
 }
@@ -854,6 +874,7 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 		OAuth:  s.oauthStatus(),
 		Logs:   logs,
 		Hero:   views.HeroForm{Form: art, Saved: art, Upload: s.uploadEnabled(), MaxMB: s.cfg.UploadMaxMB},
+		Topics: s.topicsForm(ctx),
 
 		Welcome:    r.Method == http.MethodGet && r.URL.Query().Get("welcome") == "1",
 		ConfigFile: s.configFile(),

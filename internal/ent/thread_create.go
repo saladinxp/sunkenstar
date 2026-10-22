@@ -283,6 +283,34 @@ func (_c *ThreadCreate) SetNillableIsPoll(v *bool) *ThreadCreate {
 	return _c
 }
 
+// SetTopicDay sets the "topic_day" field.
+func (_c *ThreadCreate) SetTopicDay(v string) *ThreadCreate {
+	_c.mutation.SetTopicDay(v)
+	return _c
+}
+
+// SetNillableTopicDay sets the "topic_day" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableTopicDay(v *string) *ThreadCreate {
+	if v != nil {
+		_c.SetTopicDay(*v)
+	}
+	return _c
+}
+
+// SetTopic sets the "topic" field.
+func (_c *ThreadCreate) SetTopic(v string) *ThreadCreate {
+	_c.mutation.SetTopic(v)
+	return _c
+}
+
+// SetNillableTopic sets the "topic" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableTopic(v *string) *ThreadCreate {
+	if v != nil {
+		_c.SetTopic(*v)
+	}
+	return _c
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_c *ThreadCreate) SetDeletedAt(v time.Time) *ThreadCreate {
 	_c.mutation.SetDeletedAt(v)
@@ -474,6 +502,14 @@ func (_c *ThreadCreate) defaults() {
 		v := thread.DefaultIsPoll
 		_c.mutation.SetIsPoll(v)
 	}
+	if _, ok := _c.mutation.TopicDay(); !ok {
+		v := thread.DefaultTopicDay
+		_c.mutation.SetTopicDay(v)
+	}
+	if _, ok := _c.mutation.Topic(); !ok {
+		v := thread.DefaultTopic
+		_c.mutation.SetTopic(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -585,6 +621,22 @@ func (_c *ThreadCreate) check() error {
 	if _, ok := _c.mutation.IsPoll(); !ok {
 		return &ValidationError{Name: "is_poll", err: errors.New(`ent: missing required field "Thread.is_poll"`)}
 	}
+	if _, ok := _c.mutation.TopicDay(); !ok {
+		return &ValidationError{Name: "topic_day", err: errors.New(`ent: missing required field "Thread.topic_day"`)}
+	}
+	if v, ok := _c.mutation.TopicDay(); ok {
+		if err := thread.TopicDayValidator(v); err != nil {
+			return &ValidationError{Name: "topic_day", err: fmt.Errorf(`ent: validator failed for field "Thread.topic_day": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Topic(); !ok {
+		return &ValidationError{Name: "topic", err: errors.New(`ent: missing required field "Thread.topic"`)}
+	}
+	if v, ok := _c.mutation.Topic(); ok {
+		if err := thread.TopicValidator(v); err != nil {
+			return &ValidationError{Name: "topic", err: fmt.Errorf(`ent: validator failed for field "Thread.topic": %w`, err)}
+		}
+	}
 	if len(_c.mutation.BoardIDs()) == 0 {
 		return &ValidationError{Name: "board", err: errors.New(`ent: missing required edge "Thread.board"`)}
 	}
@@ -685,6 +737,14 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.IsPoll(); ok {
 		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)
 		_node.IsPoll = value
+	}
+	if value, ok := _c.mutation.TopicDay(); ok {
+		_spec.SetField(thread.FieldTopicDay, field.TypeString, value)
+		_node.TopicDay = value
+	}
+	if value, ok := _c.mutation.Topic(); ok {
+		_spec.SetField(thread.FieldTopic, field.TypeString, value)
+		_node.Topic = value
 	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(thread.FieldDeletedAt, field.TypeTime, value)
@@ -1103,6 +1163,30 @@ func (u *ThreadUpsert) UpdateIsPoll() *ThreadUpsert {
 	return u
 }
 
+// SetTopicDay sets the "topic_day" field.
+func (u *ThreadUpsert) SetTopicDay(v string) *ThreadUpsert {
+	u.Set(thread.FieldTopicDay, v)
+	return u
+}
+
+// UpdateTopicDay sets the "topic_day" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateTopicDay() *ThreadUpsert {
+	u.SetExcluded(thread.FieldTopicDay)
+	return u
+}
+
+// SetTopic sets the "topic" field.
+func (u *ThreadUpsert) SetTopic(v string) *ThreadUpsert {
+	u.Set(thread.FieldTopic, v)
+	return u
+}
+
+// UpdateTopic sets the "topic" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateTopic() *ThreadUpsert {
+	u.SetExcluded(thread.FieldTopic)
+	return u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (u *ThreadUpsert) SetDeletedAt(v time.Time) *ThreadUpsert {
 	u.Set(thread.FieldDeletedAt, v)
@@ -1488,6 +1572,34 @@ func (u *ThreadUpsertOne) SetIsPoll(v bool) *ThreadUpsertOne {
 func (u *ThreadUpsertOne) UpdateIsPoll() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateIsPoll()
+	})
+}
+
+// SetTopicDay sets the "topic_day" field.
+func (u *ThreadUpsertOne) SetTopicDay(v string) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTopicDay(v)
+	})
+}
+
+// UpdateTopicDay sets the "topic_day" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateTopicDay() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTopicDay()
+	})
+}
+
+// SetTopic sets the "topic" field.
+func (u *ThreadUpsertOne) SetTopic(v string) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTopic(v)
+	})
+}
+
+// UpdateTopic sets the "topic" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateTopic() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTopic()
 	})
 }
 
@@ -2049,6 +2161,34 @@ func (u *ThreadUpsertBulk) SetIsPoll(v bool) *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) UpdateIsPoll() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateIsPoll()
+	})
+}
+
+// SetTopicDay sets the "topic_day" field.
+func (u *ThreadUpsertBulk) SetTopicDay(v string) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTopicDay(v)
+	})
+}
+
+// UpdateTopicDay sets the "topic_day" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateTopicDay() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTopicDay()
+	})
+}
+
+// SetTopic sets the "topic" field.
+func (u *ThreadUpsertBulk) SetTopic(v string) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTopic(v)
+	})
+}
+
+// UpdateTopic sets the "topic" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateTopic() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTopic()
 	})
 }
 

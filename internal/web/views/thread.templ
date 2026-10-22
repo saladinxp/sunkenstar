@@ -99,6 +99,7 @@ templ topicHero(d ThreadData) {
 			if b := d.Thread.Edges.Board; b != nil {
 				<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
 			}
+			@topicChip(d.Thread.TopicDay, d.Thread.Topic)
 			<span class="topic-id">THREAD · #{ itoa(d.Thread.ID) }</span>
 		</p>
 		<h1 class="topic-title">

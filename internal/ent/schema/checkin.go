@@ -64,5 +64,6 @@ func (ExpLog) Indexes() []ent.Index {
 		index.Fields("user_id", "day"),
 		index.Fields("post_id"),
 		index.Fields("comment_id"),
+		index.Fields("day"), // 排行榜：一段时间里涨的经验
 	}
 }

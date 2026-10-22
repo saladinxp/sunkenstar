@@ -284,6 +284,11 @@ var (
 				Unique:  false,
 				Columns: []*schema.Column{ExpLogsColumns[4]},
 			},
+			{
+				Name:    "explog_day",
+				Unique:  false,
+				Columns: []*schema.Column{ExpLogsColumns[5]},
+			},
 		},
 	}
 	// IdentitiesColumns holds the columns for the "identities" table.
@@ -595,6 +600,11 @@ var (
 				Unique:  false,
 				Columns: []*schema.Column{PostsColumns[11]},
 			},
+			{
+				Name:    "post_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{PostsColumns[1]},
+			},
 		},
 	}
 	// ReactionsColumns holds the columns for the "reactions" table.
@@ -629,6 +639,11 @@ var (
 				Name:    "reaction_post_id_user_id_emoji",
 				Unique:  true,
 				Columns: []*schema.Column{ReactionsColumns[3], ReactionsColumns[4], ReactionsColumns[1]},
+			},
+			{
+				Name:    "reaction_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{ReactionsColumns[2]},
 			},
 		},
 	}
@@ -745,6 +760,8 @@ var (
 		{Name: "video_author", Type: field.TypeString, Size: 200, Default: ""},
 		{Name: "video_cover_for", Type: field.TypeString, Size: 2048, Default: ""},
 		{Name: "is_poll", Type: field.TypeBool, Default: false},
+		{Name: "topic_day", Type: field.TypeString, Size: 10, Default: ""},
+		{Name: "topic", Type: field.TypeString, Size: 240, Default: ""},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "deleted_by", Type: field.TypeInt, Nullable: true},
 		{Name: "board_id", Type: field.TypeInt},
@@ -759,19 +776,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "threads_boards_threads",
-				Columns:    []*schema.Column{ThreadsColumns[20]},
+				Columns:    []*schema.Column{ThreadsColumns[22]},
 				RefColumns: []*schema.Column{BoardsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_threads",
-				Columns:    []*schema.Column{ThreadsColumns[21]},
+				Columns:    []*schema.Column{ThreadsColumns[23]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_last_posted_threads",
-				Columns:    []*schema.Column{ThreadsColumns[22]},
+				Columns:    []*schema.Column{ThreadsColumns[24]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -780,7 +797,7 @@ var (
 			{
 				Name:    "thread_board_id_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[20], ThreadsColumns[9]},
+				Columns: []*schema.Column{ThreadsColumns[22], ThreadsColumns[9]},
 			},
 			{
 				Name:    "thread_hot_score",
@@ -800,7 +817,12 @@ var (
 			{
 				Name:    "thread_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[21]},
+				Columns: []*schema.Column{ThreadsColumns[23]},
+			},
+			{
+				Name:    "thread_topic_day",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[18]},
 			},
 		},
 	}

@@ -162,6 +162,8 @@ type ListData struct {
 
 	Hot     []*ent.Thread      // 潮汐风格侧栏的本周热议（一分钟缓存），别的风格是空
 	Checkin forum.CheckinState // 潮汐风格侧栏签到卡用的签到情况，没登录时是零值
+
+	Today *TodayData // 首页第一页顶上的"今日看点"（一分钟缓存），没有话题也没有最佳楼层时为 nil
 }
 
 // CheckinNote 是侧栏签到卡上刚签完到的提示：Done 表示刚签到成功，ErrKey 不为空时是没签上的原因。
@@ -972,6 +974,8 @@ type NewThreadData struct {
 	PollMax      int
 	PollDays     int
 	PollShow     bool
+	// 从今日话题点进来时是今天的话题，发出去算话题帖
+	Topic *forum.Topic
 }
 
 // DrawData 是抽楼层的页面。出错重新显示时把填过的带回来。
@@ -1350,7 +1354,8 @@ type AdminData struct {
 	Mail    MailData
 	OAuth   []OAuthStatus
 
-	Hero HeroForm
+	Hero   HeroForm
+	Topics TopicsForm
 
 	Welcome    bool   // 刚装好：顶部显示接下来可以做什么
 	ConfigFile string // 配置文件的位置
@@ -1848,6 +1853,8 @@ func navKey(p Page) string {
 		return "active"
 	case strings.HasPrefix(p.Path, "/?") && strings.Contains(p.Path, "sort=new"):
 		return "new"
+	case p.Path == "/top" || strings.HasPrefix(p.Path, "/top?"):
+		return "top"
 	case strings.HasPrefix(p.Path, "/admin/reports"), strings.HasPrefix(p.Path, "/admin/bans"), strings.HasPrefix(p.Path, "/admin/log"):
 		return "mod"
 	case strings.HasPrefix(p.Path, "/admin"):

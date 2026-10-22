@@ -915,6 +915,115 @@ a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--acc
 .nb-new + .nb-new .md { animation-delay: .12s; }
 @keyframes nb-pop { from { opacity: 0; transform: scale(.5) rotate(-30deg); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .nb-new .md { animation: none; } }
+/* ---------- 排行榜和今日看点 ---------- */
+/* 首页顶上的"今日看点"：今日话题和今日最佳两张卡，放得下就并排，窄了就上下排；只有一张时占满一行。 */
+.today { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; margin: 0 0 20px; }
+.today-card { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 15px 18px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.today-kicker { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.today-ico { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: min(var(--r), 6px); background: var(--accent-soft); color: var(--accent); font: 700 12px/1 var(--mono); }
+.today-best .today-ico { background: color-mix(in srgb, var(--p-gold) 16%, transparent); color: color-mix(in srgb, var(--p-gold) 85%, var(--ink)); }
+.today-date { color: var(--ink-3); font: 500 11.5px var(--mono); }
+.today-more { margin-left: auto; color: var(--ink-3); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.today-more:hover { color: var(--accent); }
+.today-q { margin: 0; color: var(--ink); font-size: 19px; font-weight: 700; line-height: 1.4; text-wrap: balance; overflow-wrap: anywhere; }
+.today-foot { display: flex; align-items: flex-end; gap: 14px; margin-top: auto; }
+.today-who { flex: 1; min-width: 0; }
+.today-count { margin: 0; color: var(--ink-3); font-size: 12.5px; }
+.today-threads { display: flex; flex-direction: column; gap: 3px; margin: 7px 0 0; padding: 0; list-style: none; }
+.today-threads a { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--ink-2); font-size: 13px; line-height: 1.5; }
+.today-threads a:hover { color: var(--accent); }
+.today-threads .av { flex: none; }
+.today-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-go { flex: none; }
+.today-quote { display: -webkit-box; overflow: hidden; color: var(--ink); font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.today-quote:hover { color: var(--accent); }
+/* 最佳楼层底下：头像、名字、表态数一行，出处（哪个帖子几楼）单独一行 */
+.today-by { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "av name rx" "at at at"; align-items: center; gap: 3px 7px; margin: auto 0 0; color: var(--ink-3); font-size: 12.5px; }
+.today-by > .av { grid-area: av; }
+.today-name { grid-area: name; overflow: hidden; color: var(--ink-2); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.today-at { grid-area: at; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-rx { grid-area: rx; color: color-mix(in srgb, var(--p-gold) 85%, var(--ink)); font: 600 12px var(--mono); white-space: nowrap; }
+
+/* 排行榜页：标题和时间段标签一行，下面热帖榜和达人榜并排，最佳楼层占满一行 */
+.rk-page { display: flex; flex-direction: column; gap: 18px; }
+.rk-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; }
+.rk-head .form-title { margin: 2px 0 4px; }
+.rk-lead { margin: 0; color: var(--ink-3); font-size: 13px; }
+.rk-lead .sep { margin: 0 8px; }
+.rk-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.rk-best { grid-column: 1 / -1; }
+.rk-card { padding-bottom: 6px; }
+.rk-card-head { display: flex; align-items: center; gap: 9px; padding: 13px 18px 11px; border-bottom: 1px solid var(--line); }
+.rk-card-head h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.rk-ico { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: min(var(--r), 8px); background: var(--accent-soft); color: var(--accent); }
+.rk-hot .rk-ico { background: color-mix(in srgb, var(--p-orange) 15%, transparent); color: var(--p-orange); }
+.rk-best .rk-ico { background: color-mix(in srgb, var(--p-gold) 16%, transparent); color: color-mix(in srgb, var(--p-gold) 85%, var(--ink)); }
+.rk-empty { margin: 0; padding: 30px 18px 26px; color: var(--ink-3); font-size: 13.5px; text-align: center; }
+.rk-list { margin: 0; padding: 2px 0; list-style: none; }
+.rk-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 58px; padding: 8px 18px; }
+.rk-row + .rk-row { border-top: 1px dashed var(--line); }
+.rk-n { --mc: var(--ink-3); display: grid; place-items: center; height: 24px; border-radius: min(var(--r), 6px); color: var(--ink-3); font: 700 12.5px var(--mono); font-variant-numeric: tabular-nums; }
+.rk-1, .rk-2, .rk-3 { border: 1px solid color-mix(in srgb, var(--mc) 40%, transparent); background: color-mix(in srgb, var(--mc) 15%, transparent); color: color-mix(in srgb, var(--mc) 85%, var(--ink)); }
+.rk-1 { --mc: var(--p-gold); }
+.rk-2 { --mc: var(--p-silver); }
+.rk-3 { --mc: var(--p-bronze); }
+.rk-main { min-width: 0; }
+.rk-title { display: block; overflow: hidden; color: var(--ink); font-size: 14.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.rk-title:hover { color: var(--accent); }
+.rk-meta { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 3px 0 0; color: var(--ink-3); font-size: 12px; }
+.rk-meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-person { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.rk-user { display: inline-flex; align-items: center; gap: 9px; min-width: 0; color: var(--ink); font-size: 14.5px; font-weight: 600; }
+.rk-user:hover { color: var(--accent); }
+.rk-user .av { flex: none; }
+.rk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-val { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+.rk-val b { color: var(--accent); font: 600 15px var(--mono); font-variant-numeric: tabular-nums; }
+.rk-val small { color: var(--ink-3); font-size: 11px; }
+.best-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; margin: 0; padding: 14px 18px 12px; list-style: none; }
+.best-item { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px 12px; border: 1px solid var(--line); border-radius: min(var(--r), 10px); background: var(--soft); }
+.best-item .rk-n { position: absolute; top: 12px; right: 12px; width: 24px; }
+.best-quote { display: -webkit-box; overflow: hidden; padding-right: 30px; color: var(--ink); font-size: 14.5px; line-height: 1.65; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.best-quote:hover { color: var(--accent); }
+.best-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "by rx" "at at"; align-items: center; gap: 3px 10px; margin: auto 0 0; color: var(--ink-3); font-size: 12.5px; }
+.best-by { display: inline-flex; grid-area: by; align-items: center; gap: 6px; min-width: 0; color: var(--ink-2); font-weight: 600; }
+.best-by:hover { color: var(--accent); }
+.best-at { grid-area: at; min-width: 0; overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
+.best-at:hover { color: var(--accent); }
+.best-rx { grid-area: rx; color: color-mix(in srgb, var(--p-gold) 85%, var(--ink)); font: 600 12px var(--mono); white-space: nowrap; }
+
+/* 话题帖的小标（帖子页标题上面）、发帖页上"在聊今天的话题"一条 */
+.topic-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; line-height: 1.6; white-space: nowrap; }
+.compose-topic { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 16px; padding: 10px 12px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.compose-topic-text { flex: 1; min-width: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.compose-topic-off { color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
+.compose-topic-off:hover { color: var(--accent); }
+
+/* 后台"每日话题"：左边文本框，右边今天轮到的话题 */
+.topics-card { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 4px 22px; padding: 18px 20px; }
+.topics-card .form-actions { grid-column: 1 / -1; }
+.topics-card textarea { min-height: 180px; font-size: 14px; line-height: 1.7; }
+.topics-now { align-self: start; margin-top: 26px; padding: 14px 16px; border-radius: var(--r-sm); background: var(--soft); }
+.topics-now-label { margin: 0 0 4px; color: var(--ink-3); font-size: 12px; }
+.topics-now-q { margin: 0 0 8px; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.topics-now .hint { margin: 0; }
+
+@media (max-width: 860px) {
+  .rk-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .today { gap: 10px; margin-bottom: 14px; }
+  .today-card { padding: 13px 14px 14px; }
+  .today-q { font-size: 17px; }
+  .rk-head { align-items: flex-start; flex-direction: column; }
+  .rk-tabs { align-self: stretch; }
+  .rk-tabs a { flex: 1; text-align: center; }
+  .rk-row { gap: 10px; padding: 8px 14px; }
+  .rk-card-head { padding: 12px 14px 10px; }
+  .best-list { padding: 12px 14px 10px; }
+  .topics-card { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .topics-now { margin-top: 0; }
+}
 /* 列表里视频帖的封面小图：放在标题右边，有封面和没封面的行标题照样对齐。16:9，竖屏视频裁中间；右下角是时长 */
 .v-thumb { position: relative; display: block; flex: none; width: 96px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-sm); background: #0c0e13; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
 .v-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }

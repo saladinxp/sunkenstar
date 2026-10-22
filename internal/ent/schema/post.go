@@ -47,5 +47,6 @@ func (Post) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("thread_id", "floor").Unique(),
 		index.Fields("author_id"),
+		index.Fields("created_at"), // 排行榜：一段时间里的新回复
 	}
 }

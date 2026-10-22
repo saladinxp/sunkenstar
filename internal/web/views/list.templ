@@ -43,6 +43,7 @@ templ museList(p Page, d ListData) {
 			if d.Board != nil {
 				@BoardHero(d.Board, true)
 			} else {
+				@todayStrip(p, d.Today)
 				@museSecHead(d)
 			}
 			<div class="m-filterbar">
@@ -324,6 +325,7 @@ templ nanoList(p Page, d ListData) {
 			</div>
 		</section>
 	}
+	@todayStrip(p, d.Today)
 	if d.Board != nil {
 		@BoardHero(d.Board, true)
 	}
@@ -443,6 +445,7 @@ templ cleanList(p Page, d ListData) {
 			if d.Hero && d.Stats != nil {
 				@cleanHero(p, *d.Stats)
 			}
+			@todayStrip(p, d.Today)
 			if d.Board != nil {
 				@BoardHero(d.Board, false)
 			}
@@ -523,6 +526,7 @@ templ tideList(p Page, d ListData) {
 					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>{ b.Name }</a>
 				}
 			</nav>
+			@todayStrip(p, d.Today)
 			<section class="tide-panel">
 				if b := d.Board; b != nil {
 					<header class={ "tide-board", boardVar(b.Color) }>
@@ -583,7 +587,10 @@ templ tideList(p Page, d ListData) {
 			</section>
 			if len(d.Hot) > 0 {
 				<section class="tide-panel tide-side-sec tide-side-hot">
-					<h2>{ i18n.T(ctx, "tide.hot") }</h2>
+					<h2>
+						{ i18n.T(ctx, "tide.hot") }
+						<a class="tide-side-more" href="/top">{ i18n.T(ctx, "today.more") } →</a>
+					</h2>
 					<ol class="tide-hot">
 						for i, t := range d.Hot {
 							<li>

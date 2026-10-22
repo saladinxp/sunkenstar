@@ -54,6 +54,10 @@ const (
 	FieldVideoCoverFor = "video_cover_for"
 	// FieldIsPoll holds the string denoting the is_poll field in the database.
 	FieldIsPoll = "is_poll"
+	// FieldTopicDay holds the string denoting the topic_day field in the database.
+	FieldTopicDay = "topic_day"
+	// FieldTopic holds the string denoting the topic field in the database.
+	FieldTopic = "topic"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
 	FieldDeletedAt = "deleted_at"
 	// FieldDeletedBy holds the string denoting the deleted_by field in the database.
@@ -139,6 +143,8 @@ var Columns = []string{
 	FieldVideoAuthor,
 	FieldVideoCoverFor,
 	FieldIsPoll,
+	FieldTopicDay,
+	FieldTopic,
 	FieldDeletedAt,
 	FieldDeletedBy,
 }
@@ -208,6 +214,14 @@ var (
 	VideoCoverForValidator func(string) error
 	// DefaultIsPoll holds the default value on creation for the "is_poll" field.
 	DefaultIsPoll bool
+	// DefaultTopicDay holds the default value on creation for the "topic_day" field.
+	DefaultTopicDay string
+	// TopicDayValidator is a validator for the "topic_day" field. It is called by the builders before save.
+	TopicDayValidator func(string) error
+	// DefaultTopic holds the default value on creation for the "topic" field.
+	DefaultTopic string
+	// TopicValidator is a validator for the "topic" field. It is called by the builders before save.
+	TopicValidator func(string) error
 )
 
 // OrderOption defines the ordering options for the Thread queries.
@@ -316,6 +330,16 @@ func ByVideoCoverFor(opts ...sql.OrderTermOption) OrderOption {
 // ByIsPoll orders the results by the is_poll field.
 func ByIsPoll(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldIsPoll, opts...).ToFunc()
+}
+
+// ByTopicDay orders the results by the topic_day field.
+func ByTopicDay(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTopicDay, opts...).ToFunc()
+}
+
+// ByTopic orders the results by the topic field.
+func ByTopic(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTopic, opts...).ToFunc()
 }
 
 // ByDeletedAt orders the results by the deleted_at field.

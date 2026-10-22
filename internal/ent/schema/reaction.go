@@ -29,5 +29,6 @@ func (Reaction) Edges() []ent.Edge {
 func (Reaction) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("post_id", "user_id", "emoji").Unique(),
+		index.Fields("created_at"), // 排行榜：一段时间里的表态
 	}
 }

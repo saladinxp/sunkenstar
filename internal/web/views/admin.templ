@@ -59,6 +59,7 @@ templ AdminPage(p Page, d AdminData) {
 				</div>
 				@modLogTable(d.Logs)
 				@heroPanel(d.Hero)
+				@topicsPanel(d.Topics)
 				<div class="section-title" id="boards">
 					@label("admin.boards", "BOARDS")
 				</div>
@@ -127,6 +128,7 @@ templ adminNav(p Page) {
 		<a href="#backup">{ i18n.T(ctx, "admin.backup") }</a>
 		<a href="#modlog">{ i18n.T(ctx, "admin.modlog") }</a>
 		<a href="#hero">{ i18n.T(ctx, "admin.hero") }</a>
+		<a href="#topics">{ i18n.T(ctx, "admin.topics") }</a>
 		<a href="#boards">{ i18n.T(ctx, "admin.boards") }</a>
 		<a href="#new-board">{ i18n.T(ctx, "admin.new_board") }</a>
 		<span class="admin-nav-sep" aria-hidden="true"></span>
@@ -211,6 +213,35 @@ templ heroPanel(d HeroForm) {
 				</div>
 			</form>
 		</div>
+	</section>
+}
+
+// topicsPanel 是"每日话题"区块：一行一个话题，每天按顺序轮到一个，显示在首页顶上。
+templ topicsPanel(d TopicsForm) {
+	<section id="topics">
+		<div class="section-title">
+			@label("admin.topics", "DAILY TOPICS")
+		</div>
+		<form method="post" action="/admin/topics" class="card topics-card">
+			<div class="topics-edit">
+				@field("topics", i18n.T(ctx, "topics.label"), i18n.T(ctx, "topics.hint", forum.MaxTopics, forum.MaxTopicRunes), errText(ctx, d.Errors, "topics")) {
+					<textarea id="topics" name="topics" rows="8" maxlength="12000" spellcheck="false" placeholder={ i18n.T(ctx, "topics.placeholder") }>{ d.Text }</textarea>
+				}
+			</div>
+			<div class="topics-now">
+				if d.HasToday {
+					<p class="topics-now-label">{ i18n.T(ctx, "topics.today") }</p>
+					<p class="topics-now-q">{ d.Today.Text }</p>
+					<p class="hint">{ i18n.T(ctx, "topics.count", d.Count) }</p>
+				} else {
+					<p class="hint">{ i18n.T(ctx, "topics.off") }</p>
+				}
+			</div>
+			<div class="form-actions">
+				<p class="hint">{ i18n.T(ctx, "topics.where") }</p>
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "topics.save") }</button>
+			</div>
+		</form>
 	</section>
 }
 

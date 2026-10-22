@@ -88,3 +88,6 @@ body::before {
   .hero-stats dt { white-space: nowrap; }
   .hero-stats .en { display: none; }
 }
+
+/* 今日看点和排行榜 */
+.rk-card-head .en { margin-left: auto; color: var(--ink-3); font: 500 10px var(--mono); letter-spacing: .14em; }

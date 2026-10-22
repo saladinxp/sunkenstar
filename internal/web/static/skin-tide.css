@@ -400,3 +400,18 @@ a.av:hover { color: var(--accent); }
   .top .brand > .mark { padding: 3px; }
   .brand-name { font-size: 16px; letter-spacing: .03em; }
 }
+
+/* 今日看点和排行榜：和列表一样的白卡片、浅阴影；今日话题卡顶上一道主题色 */
+.today { margin-bottom: 16px; }
+.today-card { box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent); }
+.today-topic { overflow: hidden; }
+.today-topic::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 30%, transparent)); }
+.rk-card-head .en { margin-left: auto; color: var(--ink-3); font: 500 10px var(--mono); letter-spacing: .14em; }
+.rk-row:hover { background: var(--hover); }
+.rk-card { overflow: hidden; }
+.tide-side-sec h2:has(.tide-side-more) { display: flex; align-items: baseline; gap: 8px; }
+.tide-side-more { margin-left: auto; padding-right: 8px; color: var(--ink-3); font-size: 12px; font-weight: 500; }
+.tide-side-more:hover { color: var(--accent); }
+/* 话题帖：标题上面那行（版块和编号在面包屑里有了）只留"今日话题"小标 */
+.tide-op .topic-kicker:has(.topic-chip) { display: flex; justify-content: flex-start; margin: 0 0 8px; }
+.tide-op .topic-kicker:has(.topic-chip) > :not(.topic-chip) { display: none; }

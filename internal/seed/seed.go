@@ -39,6 +39,8 @@ type thread struct {
 	draw                    *draw // 最后由楼主抽一次楼
 	// critReply 是第几条回复（从 1 数）的骰子全掷出最大点，演示"大成功"勋章；0 表示都随机掷。
 	critReply int
+	// topic 表示这是今天的话题帖（聊 zhTopics / enTopics 的第一个）。发帖时间放到今天零点以后。
+	topic bool
 }
 
 // draw 是演示用的抽楼层：楼主在最后一条回复之后抽。
@@ -109,16 +111,36 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	}
 	svc.Now = realNow
 
+	admin := accounts[users[0]]
+	if err := seedTopics(ctx, svc, admin, lang); err != nil {
+		return err
+	}
+	midnight := svc.PeriodStart(forum.PeriodDay)
+
 	for _, t := range threads {
 		start := now.Add(-time.Duration(t.hoursAgo * float64(time.Hour)))
+		if t.topic && start.Before(midnight) {
+			// 刚过零点时跑演示数据：话题帖按原来的先后挤在零点到现在这一小段里。
+			f := 1 - min(t.hoursAgo, 3.6)/4
+			start = midnight.Add(time.Duration(float64(now.Sub(midnight)) * f))
+		}
 		at := func(d time.Duration) func() time.Time { return func() time.Time { return start.Add(d) } }
 
 		svc.Now = at(0)
-		var in *forum.PollInput
+		in := forum.ThreadInput{BoardID: boardID[t.board], Title: t.title, Body: t.body}
 		if t.poll != nil {
-			in = &forum.PollInput{Question: t.poll.question, Options: t.poll.options, MaxChoices: t.poll.max, Days: t.poll.days, ShowResults: t.poll.show}
+			in.Poll = &forum.PollInput{Question: t.poll.question, Options: t.poll.options, MaxChoices: t.poll.max, Days: t.poll.days, ShowResults: t.poll.show}
 		}
-		th, err := svc.CreatePollThread(ctx, accounts[t.who], boardID[t.board], t.title, t.body, in)
+		if t.topic {
+			tp, ok, err := svc.TodayTopic(ctx)
+			if err != nil {
+				return err
+			}
+			if ok {
+				in.TopicDay = tp.Day
+			}
+		}
+		th, err := svc.CreateThreadIn(ctx, accounts[t.who], in)
 		if err != nil {
 			return fmt.Errorf("发帖 %q：%w", t.title, err)
 		}
@@ -208,7 +230,6 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	if lang == "en" {
 		titles = enTitles
 	}
-	admin := accounts[users[0]]
 	if _, err := svc.SetTitle(ctx, admin, accounts[users[2]].ID, titles[0]); err != nil {
 		return fmt.Errorf("设置头衔：%w", err)
 	}
@@ -219,6 +240,51 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	}
 	_, err = svc.RecomputeHot(ctx)
 	return err
+}
+
+// seedTopics 写入每日话题，排好顺序让今天正好轮到第一个：演示的话题帖都是聊它的。
+func seedTopics(ctx context.Context, svc *forum.Service, admin *ent.User, lang string) error {
+	base := zhTopics
+	if lang == "en" {
+		base = enTopics
+	}
+	d := svc.PeriodStart(forum.PeriodDay)
+	n := int(time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.UTC).Unix() / 86400)
+	l := len(base)
+	out := make([]string, l)
+	for i := range out {
+		out[i] = base[((i-n)%l+l)%l]
+	}
+	if err := svc.SetDailyTopics(ctx, admin, out); err != nil {
+		return fmt.Errorf("写每日话题：%w", err)
+	}
+	return nil
+}
+
+var zhTopics = []string{
+	"最近单曲循环的一首歌是什么？",
+	"第一次上网是在哪儿？",
+	"你房间里最没用但舍不得扔的东西",
+	"小时候以为是真的，长大才知道是假的事",
+	"一道你能做到闭着眼睛都不失手的菜",
+	"最近一次被陌生人暖到是什么时候？",
+	"如果明天放假一周，你会去哪儿？",
+	"你玩得最久的一款游戏",
+	"说一个你坚持了一年以上的小习惯",
+	"推荐一部看了三遍以上的电影或剧",
+}
+
+var enTopics = []string{
+	"What song have you had on repeat lately?",
+	"Where did you first go online?",
+	"The most useless thing in your room you can't throw away",
+	"Something you believed as a kid that turned out to be false",
+	"A dish you could cook with your eyes closed",
+	"When did a stranger last make your day?",
+	"If you got a week off tomorrow, where would you go?",
+	"The game you've played the longest",
+	"A small habit you've kept for over a year",
+	"A movie or show you've watched three times or more",
 }
 
 // checkinDays 是每个演示账号连续签到的天数（按 users 的顺序；最后一个人签得最多，能自己设头衔）。
@@ -413,6 +479,34 @@ var zhThreads = []thread{
 		draw:      &draw{count: 3, onePerUser: true, skipAuthor: true},
 		reactions: map[string][]string{"小狗子": {"🔥"}, "Mochi": {"👍"}, "路人甲": {"👍"}},
 	},
+	{
+		board: "chat", who: "夜猫子", hoursAgo: 3.2, topic: true,
+		title: "最近单曲循环的一首歌是什么？",
+		body:  "今日话题，我先来。\n\n最近在循环一首很老的粤语歌，凌晨三点写代码的时候听，整个人都安静下来。歌名先不说，猜对的送一个赞。",
+		replies: []reply{
+			{"吃瓜群众", "是不是《富士山下》", 0},
+			{"夜猫子", "@吃瓜群众 不是，再猜", 1},
+			{"阿猫", "凌晨三点听粤语歌，你这是要出事", 0},
+		},
+		reactions: map[string][]string{"阿猫": {"😂"}, "吃瓜群众": {"👍"}},
+	},
+	{
+		board: "chat", who: "Mochi", hoursAgo: 1.4, topic: true,
+		title: "单曲循环：一首 city pop",
+		body:  "最近每天通勤都在听八十年代的 city pop，电车上听特别有感觉。\n\n有没有人也喜欢这种？求推荐类似的。",
+		replies: []reply{
+			{"路人甲", "推荐你去翻翻那几年的动画片尾曲，好多都是这个味儿", 0},
+			{"小狗子", "电车 + city pop，画面感有了", 0},
+		},
+	},
+	{
+		board: "games", who: "小狗子", hoursAgo: 0.4, topic: true,
+		title: "游戏原声算吗？我循环的是一首 BOSS 战音乐",
+		body:  "打完那个 BOSS 已经一个月了，音乐还在脑子里。上班听，打字速度都快了。",
+		replies: []reply{
+			{"夜猫子", "算！BOSS 战音乐是提神神器", 0},
+		},
+	},
 }
 
 var enUsers = []string{"mochi", "nightowl", "pixel", "juniper", "sam"}
@@ -491,6 +585,33 @@ var enThreads = []thread{
 			{"sam", "Entering, and bumping for visibility", 0},
 		},
 		draw: &draw{count: 2, onePerUser: true, skipAuthor: true},
+	},
+	{
+		board: "chat", who: "nightowl", hoursAgo: 3.2, topic: true,
+		title: "What song have you had on repeat lately?",
+		body:  "Today's topic, so I'll go first.\n\nAn old synth track I found at 3am while debugging. It's the only thing that keeps me calm when the tests are red. First person to guess the decade gets a like.",
+		replies: []reply{
+			{"pixel", "80s, has to be", 0},
+			{"nightowl", "@pixel close, but no", 1},
+			{"mochi", "3am debugging soundtrack, a genre of its own", 0},
+		},
+		reactions: map[string][]string{"mochi": {"😂"}, "pixel": {"👍"}},
+	},
+	{
+		board: "chat", who: "juniper", hoursAgo: 1.4, topic: true,
+		title: "On repeat: a lo-fi playlist that never ends",
+		body:  "Not one song, but the same lo-fi stream has been running in my kitchen for a week. Does that count?",
+		replies: []reply{
+			{"sam", "Counts. Mine is rain sounds, no shame", 0},
+		},
+	},
+	{
+		board: "games", who: "sam", hoursAgo: 0.4, topic: true,
+		title: "Does a boss fight theme count?",
+		body:  "Beat that boss a month ago and the music is still stuck in my head. My typing speed went up, honestly.",
+		replies: []reply{
+			{"nightowl", "Boss music is the best productivity tool", 0},
+		},
 	},
 }
 

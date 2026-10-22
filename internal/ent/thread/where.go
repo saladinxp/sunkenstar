@@ -155,6 +155,16 @@ func IsPoll(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldIsPoll, v))
 }
 
+// TopicDay applies equality check predicate on the "topic_day" field. It's identical to TopicDayEQ.
+func TopicDay(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTopicDay, v))
+}
+
+// Topic applies equality check predicate on the "topic" field. It's identical to TopicEQ.
+func Topic(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTopic, v))
+}
+
 // DeletedAt applies equality check predicate on the "deleted_at" field. It's identical to DeletedAtEQ.
 func DeletedAt(v time.Time) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldDeletedAt, v))
@@ -998,6 +1008,136 @@ func IsPollEQ(v bool) predicate.Thread {
 // IsPollNEQ applies the NEQ predicate on the "is_poll" field.
 func IsPollNEQ(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldNEQ(FieldIsPoll, v))
+}
+
+// TopicDayEQ applies the EQ predicate on the "topic_day" field.
+func TopicDayEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTopicDay, v))
+}
+
+// TopicDayNEQ applies the NEQ predicate on the "topic_day" field.
+func TopicDayNEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldTopicDay, v))
+}
+
+// TopicDayIn applies the In predicate on the "topic_day" field.
+func TopicDayIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldTopicDay, vs...))
+}
+
+// TopicDayNotIn applies the NotIn predicate on the "topic_day" field.
+func TopicDayNotIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldTopicDay, vs...))
+}
+
+// TopicDayGT applies the GT predicate on the "topic_day" field.
+func TopicDayGT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldTopicDay, v))
+}
+
+// TopicDayGTE applies the GTE predicate on the "topic_day" field.
+func TopicDayGTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldTopicDay, v))
+}
+
+// TopicDayLT applies the LT predicate on the "topic_day" field.
+func TopicDayLT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldTopicDay, v))
+}
+
+// TopicDayLTE applies the LTE predicate on the "topic_day" field.
+func TopicDayLTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldTopicDay, v))
+}
+
+// TopicDayContains applies the Contains predicate on the "topic_day" field.
+func TopicDayContains(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContains(FieldTopicDay, v))
+}
+
+// TopicDayHasPrefix applies the HasPrefix predicate on the "topic_day" field.
+func TopicDayHasPrefix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasPrefix(FieldTopicDay, v))
+}
+
+// TopicDayHasSuffix applies the HasSuffix predicate on the "topic_day" field.
+func TopicDayHasSuffix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasSuffix(FieldTopicDay, v))
+}
+
+// TopicDayEqualFold applies the EqualFold predicate on the "topic_day" field.
+func TopicDayEqualFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEqualFold(FieldTopicDay, v))
+}
+
+// TopicDayContainsFold applies the ContainsFold predicate on the "topic_day" field.
+func TopicDayContainsFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContainsFold(FieldTopicDay, v))
+}
+
+// TopicEQ applies the EQ predicate on the "topic" field.
+func TopicEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTopic, v))
+}
+
+// TopicNEQ applies the NEQ predicate on the "topic" field.
+func TopicNEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldTopic, v))
+}
+
+// TopicIn applies the In predicate on the "topic" field.
+func TopicIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldTopic, vs...))
+}
+
+// TopicNotIn applies the NotIn predicate on the "topic" field.
+func TopicNotIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldTopic, vs...))
+}
+
+// TopicGT applies the GT predicate on the "topic" field.
+func TopicGT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldTopic, v))
+}
+
+// TopicGTE applies the GTE predicate on the "topic" field.
+func TopicGTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldTopic, v))
+}
+
+// TopicLT applies the LT predicate on the "topic" field.
+func TopicLT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldTopic, v))
+}
+
+// TopicLTE applies the LTE predicate on the "topic" field.
+func TopicLTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldTopic, v))
+}
+
+// TopicContains applies the Contains predicate on the "topic" field.
+func TopicContains(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContains(FieldTopic, v))
+}
+
+// TopicHasPrefix applies the HasPrefix predicate on the "topic" field.
+func TopicHasPrefix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasPrefix(FieldTopic, v))
+}
+
+// TopicHasSuffix applies the HasSuffix predicate on the "topic" field.
+func TopicHasSuffix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasSuffix(FieldTopic, v))
+}
+
+// TopicEqualFold applies the EqualFold predicate on the "topic" field.
+func TopicEqualFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEqualFold(FieldTopic, v))
+}
+
+// TopicContainsFold applies the ContainsFold predicate on the "topic" field.
+func TopicContainsFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContainsFold(FieldTopic, v))
 }
 
 // DeletedAtEQ applies the EQ predicate on the "deleted_at" field.

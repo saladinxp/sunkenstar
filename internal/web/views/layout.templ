@@ -52,6 +52,7 @@ templ Layout(p Page) {
 							<a href="/" class={ templ.KV("on", navKey(p) == "home") }>{ i18n.T(ctx, "nav.home") }</a>
 							<a href={ listURL("/", forum.SortActive, 1) } class={ templ.KV("on", navKey(p) == "active") }>{ i18n.T(ctx, "sort.active") }</a>
 							<a href={ listURL("/", forum.SortNew, 1) } class={ templ.KV("on", navKey(p) == "new") }>{ i18n.T(ctx, "sort.new") }</a>
+							<a href="/top" class={ templ.KV("on", navKey(p) == "top") }>{ i18n.T(ctx, "nav.top") }</a>
 							if p.CanMod() {
 								<a href="/admin/reports" class={ templ.KV("on", navKey(p) == "mod") }>
 									{ i18n.T(ctx, "nav.mod") }

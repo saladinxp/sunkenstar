@@ -40,6 +40,9 @@ func (Thread) Fields() []ent.Field {
 		field.String("video_cover_for").Default("").MaxLen(2048),
 		// 有没有投票（polls 表里有这个主题的一行）。列表里标"投票"用，不用再查一次投票表。
 		field.Bool("is_poll").Default(false),
+		// 从首页"今日话题"发的帖：哪一天（站点时区，2006-01-02）的哪个话题。不是话题帖时都是空的。
+		field.String("topic_day").Default("").MaxLen(10),
+		field.String("topic").Default("").MaxLen(240), // 字节上限；业务层限制 60 个字
 		// 删除主题也是软删除：列表里不再出现，版主和管理员还能看到、能恢复。
 		field.Time("deleted_at").Optional().Nillable(),
 		field.Int("deleted_by").Optional().Nillable(),
@@ -64,5 +67,6 @@ func (Thread) Indexes() []ent.Index {
 		index.Fields("last_post_at"),
 		index.Fields("created_at"),
 		index.Fields("author_id"),
+		index.Fields("topic_day"),
 	}
 }

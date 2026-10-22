@@ -60,6 +60,10 @@ type Thread struct {
 	VideoCoverFor string `json:"video_cover_for,omitempty"`
 	// IsPoll holds the value of the "is_poll" field.
 	IsPoll bool `json:"is_poll,omitempty"`
+	// TopicDay holds the value of the "topic_day" field.
+	TopicDay string `json:"topic_day,omitempty"`
+	// Topic holds the value of the "topic" field.
+	Topic string `json:"topic,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// DeletedBy holds the value of the "deleted_by" field.
@@ -162,7 +166,7 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldDeletedBy:
 			values[i] = new(sql.NullInt64)
-		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor:
+		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor, thread.FieldTopicDay, thread.FieldTopic:
 			values[i] = new(sql.NullString)
 		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldLastPostAt, thread.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -308,6 +312,18 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.IsPoll = value.Bool
 			}
+		case thread.FieldTopicDay:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field topic_day", values[i])
+			} else if value.Valid {
+				_m.TopicDay = value.String
+			}
+		case thread.FieldTopic:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field topic", values[i])
+			} else if value.Valid {
+				_m.Topic = value.String
+			}
 		case thread.FieldDeletedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
@@ -449,6 +465,12 @@ func (_m *Thread) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("is_poll=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsPoll))
+	builder.WriteString(", ")
+	builder.WriteString("topic_day=")
+	builder.WriteString(_m.TopicDay)
+	builder.WriteString(", ")
+	builder.WriteString("topic=")
+	builder.WriteString(_m.Topic)
 	builder.WriteString(", ")
 	if v := _m.DeletedAt; v != nil {
 		builder.WriteString("deleted_at=")
