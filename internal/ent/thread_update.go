@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
+	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 	"time"
@@ -121,6 +123,27 @@ func (_u *ThreadUpdate) SetNillableReactionCount(v *int) *ThreadUpdate {
 // AddReactionCount adds value to the "reaction_count" field.
 func (_u *ThreadUpdate) AddReactionCount(v int) *ThreadUpdate {
 	_u.mutation.AddReactionCount(v)
+	return _u
+}
+
+// SetBookmarkCount sets the "bookmark_count" field.
+func (_u *ThreadUpdate) SetBookmarkCount(v int) *ThreadUpdate {
+	_u.mutation.ResetBookmarkCount()
+	_u.mutation.SetBookmarkCount(v)
+	return _u
+}
+
+// SetNillableBookmarkCount sets the "bookmark_count" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableBookmarkCount(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetBookmarkCount(*v)
+	}
+	return _u
+}
+
+// AddBookmarkCount adds value to the "bookmark_count" field.
+func (_u *ThreadUpdate) AddBookmarkCount(v int) *ThreadUpdate {
+	_u.mutation.AddBookmarkCount(v)
 	return _u
 }
 
@@ -465,6 +488,36 @@ func (_u *ThreadUpdate) AddDraws(v ...*Draw) *ThreadUpdate {
 	return _u.AddDrawIDs(ids...)
 }
 
+// AddBookmarkIDs adds the "bookmarks" edge to the Bookmark entity by IDs.
+func (_u *ThreadUpdate) AddBookmarkIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.AddBookmarkIDs(ids...)
+	return _u
+}
+
+// AddBookmarks adds the "bookmarks" edges to the Bookmark entity.
+func (_u *ThreadUpdate) AddBookmarks(v ...*Bookmark) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBookmarkIDs(ids...)
+}
+
+// AddSalvageIDs adds the "salvages" edge to the Salvage entity by IDs.
+func (_u *ThreadUpdate) AddSalvageIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.AddSalvageIDs(ids...)
+	return _u
+}
+
+// AddSalvages adds the "salvages" edges to the Salvage entity.
+func (_u *ThreadUpdate) AddSalvages(v ...*Salvage) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSalvageIDs(ids...)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdate) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -536,6 +589,48 @@ func (_u *ThreadUpdate) RemoveDraws(v ...*Draw) *ThreadUpdate {
 	return _u.RemoveDrawIDs(ids...)
 }
 
+// ClearBookmarks clears all "bookmarks" edges to the Bookmark entity.
+func (_u *ThreadUpdate) ClearBookmarks() *ThreadUpdate {
+	_u.mutation.ClearBookmarks()
+	return _u
+}
+
+// RemoveBookmarkIDs removes the "bookmarks" edge to Bookmark entities by IDs.
+func (_u *ThreadUpdate) RemoveBookmarkIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.RemoveBookmarkIDs(ids...)
+	return _u
+}
+
+// RemoveBookmarks removes "bookmarks" edges to Bookmark entities.
+func (_u *ThreadUpdate) RemoveBookmarks(v ...*Bookmark) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBookmarkIDs(ids...)
+}
+
+// ClearSalvages clears all "salvages" edges to the Salvage entity.
+func (_u *ThreadUpdate) ClearSalvages() *ThreadUpdate {
+	_u.mutation.ClearSalvages()
+	return _u
+}
+
+// RemoveSalvageIDs removes the "salvages" edge to Salvage entities by IDs.
+func (_u *ThreadUpdate) RemoveSalvageIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.RemoveSalvageIDs(ids...)
+	return _u
+}
+
+// RemoveSalvages removes "salvages" edges to Salvage entities.
+func (_u *ThreadUpdate) RemoveSalvages(v ...*Salvage) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSalvageIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ThreadUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -587,6 +682,11 @@ func (_u *ThreadUpdate) check() error {
 	if v, ok := _u.mutation.ReactionCount(); ok {
 		if err := thread.ReactionCountValidator(v); err != nil {
 			return &ValidationError{Name: "reaction_count", err: fmt.Errorf(`ent: validator failed for field "Thread.reaction_count": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.BookmarkCount(); ok {
+		if err := thread.BookmarkCountValidator(v); err != nil {
+			return &ValidationError{Name: "bookmark_count", err: fmt.Errorf(`ent: validator failed for field "Thread.bookmark_count": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.VideoURL(); ok {
@@ -678,6 +778,12 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedReactionCount(); ok {
 		_spec.AddField(thread.FieldReactionCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.BookmarkCount(); ok {
+		_spec.SetField(thread.FieldBookmarkCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBookmarkCount(); ok {
+		_spec.AddField(thread.FieldBookmarkCount, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.HotScore(); ok {
 		_spec.SetField(thread.FieldHotScore, field.TypeFloat64, value)
@@ -948,6 +1054,96 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.BookmarksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.BookmarksTable,
+			Columns: []string{thread.BookmarksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(bookmark.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBookmarksIDs(); len(nodes) > 0 && !_u.mutation.BookmarksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.BookmarksTable,
+			Columns: []string{thread.BookmarksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(bookmark.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BookmarksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.BookmarksTable,
+			Columns: []string{thread.BookmarksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(bookmark.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SalvagesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.SalvagesTable,
+			Columns: []string{thread.SalvagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(salvage.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSalvagesIDs(); len(nodes) > 0 && !_u.mutation.SalvagesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.SalvagesTable,
+			Columns: []string{thread.SalvagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(salvage.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SalvagesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.SalvagesTable,
+			Columns: []string{thread.SalvagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(salvage.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -1057,6 +1253,27 @@ func (_u *ThreadUpdateOne) SetNillableReactionCount(v *int) *ThreadUpdateOne {
 // AddReactionCount adds value to the "reaction_count" field.
 func (_u *ThreadUpdateOne) AddReactionCount(v int) *ThreadUpdateOne {
 	_u.mutation.AddReactionCount(v)
+	return _u
+}
+
+// SetBookmarkCount sets the "bookmark_count" field.
+func (_u *ThreadUpdateOne) SetBookmarkCount(v int) *ThreadUpdateOne {
+	_u.mutation.ResetBookmarkCount()
+	_u.mutation.SetBookmarkCount(v)
+	return _u
+}
+
+// SetNillableBookmarkCount sets the "bookmark_count" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableBookmarkCount(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetBookmarkCount(*v)
+	}
+	return _u
+}
+
+// AddBookmarkCount adds value to the "bookmark_count" field.
+func (_u *ThreadUpdateOne) AddBookmarkCount(v int) *ThreadUpdateOne {
+	_u.mutation.AddBookmarkCount(v)
 	return _u
 }
 
@@ -1401,6 +1618,36 @@ func (_u *ThreadUpdateOne) AddDraws(v ...*Draw) *ThreadUpdateOne {
 	return _u.AddDrawIDs(ids...)
 }
 
+// AddBookmarkIDs adds the "bookmarks" edge to the Bookmark entity by IDs.
+func (_u *ThreadUpdateOne) AddBookmarkIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.AddBookmarkIDs(ids...)
+	return _u
+}
+
+// AddBookmarks adds the "bookmarks" edges to the Bookmark entity.
+func (_u *ThreadUpdateOne) AddBookmarks(v ...*Bookmark) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddBookmarkIDs(ids...)
+}
+
+// AddSalvageIDs adds the "salvages" edge to the Salvage entity by IDs.
+func (_u *ThreadUpdateOne) AddSalvageIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.AddSalvageIDs(ids...)
+	return _u
+}
+
+// AddSalvages adds the "salvages" edges to the Salvage entity.
+func (_u *ThreadUpdateOne) AddSalvages(v ...*Salvage) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSalvageIDs(ids...)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdateOne) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -1472,6 +1719,48 @@ func (_u *ThreadUpdateOne) RemoveDraws(v ...*Draw) *ThreadUpdateOne {
 	return _u.RemoveDrawIDs(ids...)
 }
 
+// ClearBookmarks clears all "bookmarks" edges to the Bookmark entity.
+func (_u *ThreadUpdateOne) ClearBookmarks() *ThreadUpdateOne {
+	_u.mutation.ClearBookmarks()
+	return _u
+}
+
+// RemoveBookmarkIDs removes the "bookmarks" edge to Bookmark entities by IDs.
+func (_u *ThreadUpdateOne) RemoveBookmarkIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.RemoveBookmarkIDs(ids...)
+	return _u
+}
+
+// RemoveBookmarks removes "bookmarks" edges to Bookmark entities.
+func (_u *ThreadUpdateOne) RemoveBookmarks(v ...*Bookmark) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveBookmarkIDs(ids...)
+}
+
+// ClearSalvages clears all "salvages" edges to the Salvage entity.
+func (_u *ThreadUpdateOne) ClearSalvages() *ThreadUpdateOne {
+	_u.mutation.ClearSalvages()
+	return _u
+}
+
+// RemoveSalvageIDs removes the "salvages" edge to Salvage entities by IDs.
+func (_u *ThreadUpdateOne) RemoveSalvageIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.RemoveSalvageIDs(ids...)
+	return _u
+}
+
+// RemoveSalvages removes "salvages" edges to Salvage entities.
+func (_u *ThreadUpdateOne) RemoveSalvages(v ...*Salvage) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSalvageIDs(ids...)
+}
+
 // Where appends a list predicates to the ThreadUpdate builder.
 func (_u *ThreadUpdateOne) Where(ps ...predicate.Thread) *ThreadUpdateOne {
 	_u.mutation.Where(ps...)
@@ -1536,6 +1825,11 @@ func (_u *ThreadUpdateOne) check() error {
 	if v, ok := _u.mutation.ReactionCount(); ok {
 		if err := thread.ReactionCountValidator(v); err != nil {
 			return &ValidationError{Name: "reaction_count", err: fmt.Errorf(`ent: validator failed for field "Thread.reaction_count": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.BookmarkCount(); ok {
+		if err := thread.BookmarkCountValidator(v); err != nil {
+			return &ValidationError{Name: "bookmark_count", err: fmt.Errorf(`ent: validator failed for field "Thread.bookmark_count": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.VideoURL(); ok {
@@ -1644,6 +1938,12 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.AddedReactionCount(); ok {
 		_spec.AddField(thread.FieldReactionCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.BookmarkCount(); ok {
+		_spec.SetField(thread.FieldBookmarkCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBookmarkCount(); ok {
+		_spec.AddField(thread.FieldBookmarkCount, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.HotScore(); ok {
 		_spec.SetField(thread.FieldHotScore, field.TypeFloat64, value)
@@ -1907,6 +2207,96 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(draw.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.BookmarksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.BookmarksTable,
+			Columns: []string{thread.BookmarksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(bookmark.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedBookmarksIDs(); len(nodes) > 0 && !_u.mutation.BookmarksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.BookmarksTable,
+			Columns: []string{thread.BookmarksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(bookmark.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.BookmarksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.BookmarksTable,
+			Columns: []string{thread.BookmarksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(bookmark.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SalvagesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.SalvagesTable,
+			Columns: []string{thread.SalvagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(salvage.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSalvagesIDs(); len(nodes) > 0 && !_u.mutation.SalvagesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.SalvagesTable,
+			Columns: []string{thread.SalvagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(salvage.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SalvagesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.SalvagesTable,
+			Columns: []string{thread.SalvagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(salvage.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

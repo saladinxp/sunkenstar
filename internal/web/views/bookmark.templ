@@ -1,0 +1,64 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/i18n"
+)
+
+// BookmarkButton 是帖子页的收藏按钮：一颗星、"收藏"或"已收藏"，有人收藏时后面跟着收藏数。
+// 第一页放在 1 楼底部表态旁边，后面几页放在标题下面那行。
+// 登录了是一个表单（提交想要的状态，连点两下不会来回翻），开了 JS 时只换掉按钮自己；
+// 游客点了去登录，登录完回到这个帖子。已删除的主题只给已经收藏的人留着"取消收藏"。
+templ BookmarkButton(t *ent.Thread, on bool, loggedIn bool, page int) {
+	if t.DeletedAt == nil || on {
+		if loggedIn {
+			<form method="post" action={ bookmarkURL(t.ID) } hx-post={ bookmarkURL(t.ID) } hx-target="this" hx-swap="outerHTML" class="inline bm-form">
+				<input type="hidden" name="on" value={ bookmarkNext(on) }/>
+				if page > 1 {
+					<input type="hidden" name="page" value={ itoa(page) }/>
+				}
+				<button type="submit" class={ "bm", templ.KV("on", on) } aria-pressed={ boolAttr(on) } title={ bookmarkTitle(ctx, on) }>
+					@bookmarkStar()
+					<span class="bm-label">{ bookmarkLabel(ctx, on) }</span>
+					if t.BookmarkCount > 0 {
+						<span class="bm-n">{ fmtNum(ctx, t.BookmarkCount) }</span>
+					}
+				</button>
+			</form>
+		} else {
+			<a class="bm" href={ templ.SafeURL(loginURL(threadPageURL(t.ID, page))) } rel="nofollow" title={ i18n.T(ctx, "bookmark.login") }>
+				@bookmarkStar()
+				<span class="bm-label">{ i18n.T(ctx, "bookmark.add") }</span>
+				if t.BookmarkCount > 0 {
+					<span class="bm-n">{ fmtNum(ctx, t.BookmarkCount) }</span>
+				}
+			</a>
+		}
+	}
+}
+
+templ bookmarkStar() {
+	<svg class="bm-ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+}
+
+// bookmarkList 是个人主页"收藏"标签（只有本人看得到）：收藏的主题，最近收藏的在前。
+templ bookmarkList(d UserData) {
+	if len(d.Bookmarks) == 0 {
+		<div class="empty bm-empty">
+			<p>{ i18n.T(ctx, "bookmark.empty") }</p>
+			<p class="muted">{ i18n.T(ctx, "bookmark.empty_hint") }</p>
+		</div>
+	} else {
+		<p class="bm-note">
+			@bookmarkStar()
+			{ i18n.T(ctx, "bookmark.private") }
+		</p>
+		<ol class="threads card">
+			for _, b := range d.Bookmarks {
+				if b.Edges.Thread != nil {
+					@ThreadRow(b.Edges.Thread, true)
+				}
+			}
+		</ol>
+	}
+}

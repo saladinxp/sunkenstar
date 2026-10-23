@@ -206,6 +206,7 @@ type ThreadData struct {
 	Poll       *forum.PollView      // 投票帖的投票，显示在 1 楼正文下面
 	Revote     bool                 // 没开 JS 时点了"改投"（?revote=1），投票卡显示成表单
 	Draws      []*ent.Draw          // 抽过的楼（第一页才查），显示在 1 楼正文下面
+	SunkDay    string               // 最近一次被"今日沉星"捞起来是哪天，没捞过为空
 }
 
 // SearchData 是搜索页。
@@ -569,12 +570,14 @@ func (d ThreadData) participants() []string {
 
 // Viewer 是渲染楼层时"谁在看"：决定显示哪些按钮，以及删除楼层的人叫什么。
 type Viewer struct {
-	User     *ent.User
-	Names    map[int]string        // 用户 ID → 用户名，只装删除了楼层或主题的人
-	Muted    bool                  // 被禁言了，或者还没验证邮箱：不显示回复、编辑、回应、举报
-	Reported map[int]bool          // 自己举报过、还没处理的楼层
-	Drawn    map[int]bool          // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
-	Badges   map[int][]forum.Badge // 楼层作者 ID → 楼层头部显示的小勋章（银和金，最多 PostBadges 枚）
+	User       *ent.User
+	Names      map[int]string        // 用户 ID → 用户名，只装删除了楼层或主题的人
+	Muted      bool                  // 被禁言了，或者还没验证邮箱：不显示回复、编辑、回应、举报
+	Reported   map[int]bool          // 自己举报过、还没处理的楼层
+	Drawn      map[int]bool          // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
+	Badges     map[int][]forum.Badge // 楼层作者 ID → 楼层头部显示的小勋章（银和金，最多 PostBadges 枚）
+	Bookmarked bool                  // 看的人收藏了这个主题
+	Page       int                   // 正在看第几页（收藏按钮没开 JS 时提交完回到这一页）
 }
 
 // PostBadges 是楼层头部最多显示几枚小勋章。
@@ -1290,19 +1293,22 @@ type SetupSite struct {
 
 // UserData 是个人主页。
 type UserData struct {
-	Profile  *ent.User
-	Tab      string // "replies" 是回复标签，"levels" 是等级标签，"badges" 是勋章标签，空着是主题标签
-	Threads  []*ent.Thread
-	Replies  []*ent.Post // 回复标签里的楼层（带主题和版块）
-	Page     int
-	HasMore  bool
-	IsSelf   bool
-	CanRoles bool // 管理员看别人的主页：可以修改身份
-	CanBan   bool // 版主看普通成员（管理员还能看版主）：可以禁言、封禁
-	ShowBan  bool // 显示处罚状态：版主和管理员看别人的主页
-	Ban      *forum.Restriction
-	BanBy    string // 处理人的用户名
-	Stats    forum.UserStats
+	Profile *ent.User
+	Tab     string // "replies" 是回复标签，"bookmarks" 是收藏标签（只有本人），"levels" 是等级标签，"badges" 是勋章标签，空着是主题标签
+	Threads []*ent.Thread
+	Replies []*ent.Post // 回复标签里的楼层（带主题和版块）
+
+	Bookmarks     []*ent.Bookmark // 收藏标签里的收藏（带主题），只有看自己的主页时有
+	BookmarkCount int             // 收藏标签上的数字，只有看自己的主页时有
+	Page          int
+	HasMore       bool
+	IsSelf        bool
+	CanRoles      bool // 管理员看别人的主页：可以修改身份
+	CanBan        bool // 版主看普通成员（管理员还能看版主）：可以禁言、封禁
+	ShowBan       bool // 显示处罚状态：版主和管理员看别人的主页
+	Ban           *forum.Restriction
+	BanBy         string // 处理人的用户名
+	Stats         forum.UserStats
 
 	Unverified bool // 这个人还没验证邮箱（只对版主和管理员有值）
 
@@ -2050,8 +2056,8 @@ func userNext(d UserData) string {
 
 // userPageURL 是个人主页某个标签的第几页。
 func userPageURL(d UserData, page int) string {
-	if d.repliesTab() {
-		return fmt.Sprintf("%s?tab=replies&page=%d", userURL(d.Profile.Username), page)
+	if d.repliesTab() || d.bookmarksTab() {
+		return fmt.Sprintf("%s?tab=%s&page=%d", userURL(d.Profile.Username), d.Tab, page)
 	}
 	return fmt.Sprintf("%s?page=%d", userURL(d.Profile.Username), page)
 }
@@ -2113,6 +2119,9 @@ func replyExcerpt(ctx context.Context, p *ent.Post) string {
 
 // FloorURL 返回某层楼的地址（带页码和锚点），给 web 包跳转用。
 func FloorURL(threadID, floor int) string { return floorURL(threadID, floor) }
+
+// ThreadPageURL 是主题第 page 页的地址（给 web 包重定向用）。
+func ThreadPageURL(threadID, page int) string { return threadPageURL(threadID, page) }
 
 // setupLockHint 说明这一项由哪个环境变量设置、网页上改不了；没锁定时返回空字符串。
 func setupLockHint(ctx context.Context, d SetupData, name string) string {

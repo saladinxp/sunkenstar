@@ -36,7 +36,12 @@ func (s *Server) top(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.TopPage(s.page(r, i18n.T(ctx, "top.title")), views.TopData{R: rk}))
+	sunk, err := s.svc.RecentSalvaged(ctx, forum.RecentSalvages)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, views.TopPage(s.page(r, i18n.T(ctx, "top.title")), views.TopData{R: rk, Sunk: sunk}))
 }
 
 // cachedRankings 是某个时间段的排行榜。过了零点（或者周一、一号）时间段换了，缓存跟着作废。
@@ -57,8 +62,8 @@ func (s *Server) cachedRankings(ctx context.Context, p forum.Period) (*forum.Ran
 	return rk, nil
 }
 
-// cachedToday 是首页顶上的"今日看点"：今天的话题（带今天的几个话题帖）和最近 24 小时的最佳楼层。
-// 两样都没有时返回 nil，首页不显示这一块。
+// cachedToday 是首页顶上的"今日看点"：今天的话题（带今天的几个话题帖）、最近 24 小时的最佳楼层和今日沉星。
+// 三样都没有时返回 nil，首页不显示这一块。
 func (s *Server) cachedToday(ctx context.Context) (*views.TodayData, error) {
 	s.todayMu.Lock()
 	defer s.todayMu.Unlock()
@@ -79,7 +84,12 @@ func (s *Server) cachedToday(ctx context.Context) (*views.TodayData, error) {
 	if d.Best, err = s.svc.TodayBest(ctx); err != nil {
 		return nil, err
 	}
-	if !d.HasTopic && d.Best == nil {
+	// 今日沉星当天第一次打开首页时才挑（要写数据库）；出错时只是不显示这一张，话题和最佳楼层照常。
+	if d.Sunk, err = s.svc.TodaySalvage(ctx); err != nil {
+		s.log.Warn("挑今日沉星失败", "err", err)
+		d.Sunk = nil
+	}
+	if !d.HasTopic && d.Best == nil && d.Sunk == nil {
 		d = nil
 	}
 	s.today = todayCache{d: d, at: time.Now(), start: start}

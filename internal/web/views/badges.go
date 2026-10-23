@@ -49,6 +49,11 @@ var medalGlyphs = map[string]medalGlyph{
 	forum.BadgeCrit:     dieGlyph("20"),
 	forum.BadgeFumble:   dieGlyph("1"),
 	forum.BadgeNightOwl: {paths: []string{"M19.5 14.5A7.8 7.8 0 0 1 9.5 4.5a7.8 7.8 0 1 0 10 10z", "M16.5 3.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"}},
+	forum.BadgeSalvaged: {paths: []string{
+		"M12 3l1.7 3.5 3.8.5-2.8 2.7.7 3.8L12 11.7l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z",
+		"M3 16.5c1.5 0 1.5-1.2 3-1.2s1.5 1.2 3 1.2 1.5-1.2 3-1.2 1.5 1.2 3 1.2 1.5-1.2 3-1.2 1.5 1.2 3 1.2",
+		"M5 20.5c1.5 0 1.5-1.2 3-1.2s1.5 1.2 3 1.2 1.5-1.2 3-1.2 1.5 1.2 3 1.2 1.5-1.2 3-1.2",
+	}},
 }
 
 func calendarGlyph(n string) medalGlyph {

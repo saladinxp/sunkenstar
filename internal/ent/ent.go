@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
@@ -25,6 +26,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
@@ -98,6 +100,7 @@ func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			board.Table:        board.ValidColumn,
+			bookmark.Table:     bookmark.ValidColumn,
 			changelog.Table:    changelog.ValidColumn,
 			checkin.Table:      checkin.ValidColumn,
 			comment.Table:      comment.ValidColumn,
@@ -115,6 +118,7 @@ func checkColumn(t, c string) error {
 			post.Table:         post.ValidColumn,
 			reaction.Table:     reaction.ValidColumn,
 			report.Table:       report.ValidColumn,
+			salvage.Table:      salvage.ValidColumn,
 			session.Table:      session.ValidColumn,
 			setting.Table:      setting.ValidColumn,
 			thread.Table:       thread.ValidColumn,

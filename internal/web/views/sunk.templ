@@ -1,0 +1,110 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// sunkGlyph 是"沉星"的小图：一颗星浮在两道水波上面。
+templ sunkGlyph(size string) {
+	<svg class="sunk-glyph" viewBox="0 0 24 24" width={ size } height={ size } aria-hidden="true" focusable="false">
+		<path d="M12 2.8l1.7 3.5 3.8.5-2.8 2.7.7 3.8L12 11.5l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5z" fill="currentColor"></path>
+		<path d="M2.5 16.5c1.6 0 1.6-1.3 3.2-1.3s1.6 1.3 3.2 1.3 1.6-1.3 3.1-1.3 1.6 1.3 3.2 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.1 1.3M4.5 20.5c1.6 0 1.6-1.3 3.2-1.3s1.6 1.3 3.1 1.3 1.6-1.3 3.2-1.3 1.6 1.3 3.2 1.3 1.5-1.3 3.1-1.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+	</svg>
+}
+
+// sunkCard 是"今日看点"里的今日沉星，占满一行：左边是沉了几天，中间是标题、版块、楼主和几个数字，
+// 右边"捞起来看看"。
+templ sunkCard(sv *forum.Salvaged) {
+	<article class="today-card today-sunk">
+		<p class="today-kicker">
+			<span class="today-ico" aria-hidden="true">
+				@sunkGlyph("13")
+			</span>
+			<span>{ i18n.T(ctx, "sunk.today") }</span>
+			<a class="today-more" href="/top#sunk">{ i18n.T(ctx, "sunk.more") } →</a>
+		</p>
+		<div class="sunk-body">
+			<p class="sunk-depth" title={ i18n.T(ctx, "sunk.under_n", sv.SunkDays) }>
+				<span class="sunk-depth-n"><b>{ itoa(sv.SunkDays) }</b>{ i18n.T(ctx, "sunk.days") }</span>
+				<span class="sunk-depth-u">{ i18n.T(ctx, "sunk.under") }</span>
+			</p>
+			<div class="sunk-main">
+				<a class="sunk-title" href={ threadURL(sv.Thread.ID) }>{ sv.Thread.Title }</a>
+				<p class="sunk-meta">
+					if b := boardOf(sv.Thread); b != nil {
+						<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+					}
+					<a class="sunk-by" href={ userURL(authorName(sv.Thread.Edges.Author)) }>
+						<span class={ avatarClass(authorName(sv.Thread.Edges.Author)) + " av-xs" } aria-hidden="true">{ initial(authorName(sv.Thread.Edges.Author)) }</span>
+						{ authorName(sv.Thread.Edges.Author) }
+					</a>
+					<time datetime={ isoTime(sv.Thread.CreatedAt) } title={ fullTime(sv.Thread.CreatedAt) }>{ i18n.T(ctx, "sunk.posted", i18n.RelTime(ctx, sv.Thread.CreatedAt)) }</time>
+				</p>
+				@sunkStats(sv.Thread)
+			</div>
+			<a class="btn btn-sm sunk-go" href={ threadURL(sv.Thread.ID) }>{ i18n.T(ctx, "sunk.go") }</a>
+		</div>
+	</article>
+}
+
+// sunkStats 是捞起来的帖子的几个数字：回复、收藏、表态（是 0 的不显示）。
+templ sunkStats(t *ent.Thread) {
+	<p class="sunk-stats">
+		<span class="sunk-stat">{ i18n.T(ctx, "sunk.replies") }<b>{ fmtNum(ctx, t.ReplyCount) }</b></span>
+		if t.BookmarkCount > 0 {
+			<span class="sunk-stat">{ i18n.T(ctx, "sunk.bookmarks") }<b>{ fmtNum(ctx, t.BookmarkCount) }</b></span>
+		}
+		if t.ReactionCount > 0 {
+			<span class="sunk-stat">{ i18n.T(ctx, "sunk.reactions") }<b>{ fmtNum(ctx, t.ReactionCount) }</b></span>
+		}
+	</p>
+}
+
+// sunkChip 是帖子页标题旁边的"沉星"小标：哪天被捞起来的。
+templ sunkChip(day string) {
+	if day != "" {
+		<span class="topic-chip sunk-chip" title={ i18n.T(ctx, "sunk.chip_title") }>
+			@sunkGlyph("12")
+			{ i18n.T(ctx, "sunk.chip", topicDay(ctx, day)) }
+		</span>
+	}
+}
+
+// sunkRecent 是排行榜页下面的"往日沉星"：怎么挑的，最近几天捞起来的帖子。
+templ sunkRecent(list []forum.Salvaged) {
+	<section class="card rk-card rk-sunk" id="sunk" aria-labelledby="top-sunk">
+		<header class="rk-card-head">
+			<span class="rk-ico" aria-hidden="true">
+				@sunkGlyph("15")
+			</span>
+			<h2 id="top-sunk">{ i18n.T(ctx, "sunk.recent") }</h2>
+			if !isEN(ctx) {
+				<span class="en">SUNKEN STARS</span>
+			}
+		</header>
+		<p class="sunk-lead">{ i18n.T(ctx, "sunk.lead", forum.SalvageSunkDays) }</p>
+		if len(list) == 0 {
+			<p class="rk-empty">{ i18n.T(ctx, "sunk.empty") }</p>
+		} else {
+			<ol class="sunk-list">
+				for _, sv := range list {
+					<li class="sunk-item">
+						<span class="sunk-day">{ topicDay(ctx, sv.Day) }</span>
+						<div class="sunk-item-main">
+							<a class="sunk-item-title" href={ threadURL(sv.Thread.ID) }>{ sv.Thread.Title }</a>
+							<p class="sunk-item-meta">
+								if b := boardOf(sv.Thread); b != nil {
+									<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+								}
+								<span>{ authorName(sv.Thread.Edges.Author) }</span>
+							</p>
+						</div>
+						<span class="sunk-item-depth">{ i18n.T(ctx, "sunk.under_n", sv.SunkDays) }</span>
+					</li>
+				}
+			</ol>
+		}
+	</section>
+}

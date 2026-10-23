@@ -34,6 +34,8 @@ type Thread struct {
 	ReplyCount int `json:"reply_count,omitempty"`
 	// ReactionCount holds the value of the "reaction_count" field.
 	ReactionCount int `json:"reaction_count,omitempty"`
+	// BookmarkCount holds the value of the "bookmark_count" field.
+	BookmarkCount int `json:"bookmark_count,omitempty"`
 	// HotScore holds the value of the "hot_score" field.
 	HotScore float64 `json:"hot_score,omitempty"`
 	// Pinned holds the value of the "pinned" field.
@@ -88,9 +90,13 @@ type ThreadEdges struct {
 	Poll *Poll `json:"poll,omitempty"`
 	// Draws holds the value of the draws edge.
 	Draws []*Draw `json:"draws,omitempty"`
+	// Bookmarks holds the value of the bookmarks edge.
+	Bookmarks []*Bookmark `json:"bookmarks,omitempty"`
+	// Salvages holds the value of the salvages edge.
+	Salvages []*Salvage `json:"salvages,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [6]bool
+	loadedTypes [8]bool
 }
 
 // BoardOrErr returns the Board value or an error if the edge
@@ -155,6 +161,24 @@ func (e ThreadEdges) DrawsOrErr() ([]*Draw, error) {
 	return nil, &NotLoadedError{edge: "draws"}
 }
 
+// BookmarksOrErr returns the Bookmarks value or an error if the edge
+// was not loaded in eager-loading.
+func (e ThreadEdges) BookmarksOrErr() ([]*Bookmark, error) {
+	if e.loadedTypes[6] {
+		return e.Bookmarks, nil
+	}
+	return nil, &NotLoadedError{edge: "bookmarks"}
+}
+
+// SalvagesOrErr returns the Salvages value or an error if the edge
+// was not loaded in eager-loading.
+func (e ThreadEdges) SalvagesOrErr() ([]*Salvage, error) {
+	if e.loadedTypes[7] {
+		return e.Salvages, nil
+	}
+	return nil, &NotLoadedError{edge: "salvages"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Thread) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -164,7 +188,7 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case thread.FieldHotScore:
 			values[i] = new(sql.NullFloat64)
-		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldDeletedBy:
+		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldDeletedBy:
 			values[i] = new(sql.NullInt64)
 		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor, thread.FieldTopicDay, thread.FieldTopic:
 			values[i] = new(sql.NullString)
@@ -232,6 +256,12 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field reaction_count", values[i])
 			} else if value.Valid {
 				_m.ReactionCount = int(value.Int64)
+			}
+		case thread.FieldBookmarkCount:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field bookmark_count", values[i])
+			} else if value.Valid {
+				_m.BookmarkCount = int(value.Int64)
 			}
 		case thread.FieldHotScore:
 			if value, ok := values[i].(*sql.NullFloat64); !ok {
@@ -381,6 +411,16 @@ func (_m *Thread) QueryDraws() *DrawQuery {
 	return NewThreadClient(_m.config).QueryDraws(_m)
 }
 
+// QueryBookmarks queries the "bookmarks" edge of the Thread entity.
+func (_m *Thread) QueryBookmarks() *BookmarkQuery {
+	return NewThreadClient(_m.config).QueryBookmarks(_m)
+}
+
+// QuerySalvages queries the "salvages" edge of the Thread entity.
+func (_m *Thread) QuerySalvages() *SalvageQuery {
+	return NewThreadClient(_m.config).QuerySalvages(_m)
+}
+
 // Update returns a builder for updating this Thread.
 // Note that you need to call Thread.Unwrap() before calling this method if this Thread
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -424,6 +464,9 @@ func (_m *Thread) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("reaction_count=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ReactionCount))
+	builder.WriteString(", ")
+	builder.WriteString("bookmark_count=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BookmarkCount))
 	builder.WriteString(", ")
 	builder.WriteString("hot_score=")
 	builder.WriteString(fmt.Sprintf("%v", _m.HotScore))

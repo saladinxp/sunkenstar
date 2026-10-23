@@ -27,6 +27,50 @@ var (
 		Columns:    BoardsColumns,
 		PrimaryKey: []*schema.Column{BoardsColumns[0]},
 	}
+	// BookmarksColumns holds the columns for the "bookmarks" table.
+	BookmarksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "thread_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// BookmarksTable holds the schema information for the "bookmarks" table.
+	BookmarksTable = &schema.Table{
+		Name:       "bookmarks",
+		Columns:    BookmarksColumns,
+		PrimaryKey: []*schema.Column{BookmarksColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "bookmarks_threads_bookmarks",
+				Columns:    []*schema.Column{BookmarksColumns[2]},
+				RefColumns: []*schema.Column{ThreadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "bookmarks_users_bookmarks",
+				Columns:    []*schema.Column{BookmarksColumns[3]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "bookmark_user_id_thread_id",
+				Unique:  true,
+				Columns: []*schema.Column{BookmarksColumns[3], BookmarksColumns[2]},
+			},
+			{
+				Name:    "bookmark_user_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{BookmarksColumns[3], BookmarksColumns[1]},
+			},
+			{
+				Name:    "bookmark_thread_id",
+				Unique:  false,
+				Columns: []*schema.Column{BookmarksColumns[2]},
+			},
+		},
+	}
 	// ChangeLogsColumns holds the columns for the "change_logs" table.
 	ChangeLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -368,7 +412,7 @@ var (
 	// NotificationsColumns holds the columns for the "notifications" table.
 	NotificationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage"}},
 		{Name: "read_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "comment_id", Type: field.TypeInt, Nullable: true},
@@ -696,6 +740,36 @@ var (
 			},
 		},
 	}
+	// SalvagesColumns holds the columns for the "salvages" table.
+	SalvagesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "day", Type: field.TypeString, Unique: true, Size: 10},
+		{Name: "score", Type: field.TypeInt, Default: 0},
+		{Name: "sunk_days", Type: field.TypeInt, Default: 0},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "thread_id", Type: field.TypeInt},
+	}
+	// SalvagesTable holds the schema information for the "salvages" table.
+	SalvagesTable = &schema.Table{
+		Name:       "salvages",
+		Columns:    SalvagesColumns,
+		PrimaryKey: []*schema.Column{SalvagesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "salvages_threads_salvages",
+				Columns:    []*schema.Column{SalvagesColumns[5]},
+				RefColumns: []*schema.Column{ThreadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "salvage_thread_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{SalvagesColumns[5], SalvagesColumns[4]},
+			},
+		},
+	}
 	// SessionsColumns holds the columns for the "sessions" table.
 	SessionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -748,6 +822,7 @@ var (
 		{Name: "title", Type: field.TypeString, Size: 480},
 		{Name: "reply_count", Type: field.TypeInt, Default: 0},
 		{Name: "reaction_count", Type: field.TypeInt, Default: 0},
+		{Name: "bookmark_count", Type: field.TypeInt, Default: 0},
 		{Name: "hot_score", Type: field.TypeFloat64, Default: 0},
 		{Name: "pinned", Type: field.TypeBool, Default: false},
 		{Name: "locked", Type: field.TypeBool, Default: false},
@@ -776,19 +851,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "threads_boards_threads",
-				Columns:    []*schema.Column{ThreadsColumns[22]},
+				Columns:    []*schema.Column{ThreadsColumns[23]},
 				RefColumns: []*schema.Column{BoardsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_threads",
-				Columns:    []*schema.Column{ThreadsColumns[23]},
+				Columns:    []*schema.Column{ThreadsColumns[24]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_last_posted_threads",
-				Columns:    []*schema.Column{ThreadsColumns[24]},
+				Columns:    []*schema.Column{ThreadsColumns[25]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -797,17 +872,17 @@ var (
 			{
 				Name:    "thread_board_id_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[22], ThreadsColumns[9]},
+				Columns: []*schema.Column{ThreadsColumns[23], ThreadsColumns[10]},
 			},
 			{
 				Name:    "thread_hot_score",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[6]},
+				Columns: []*schema.Column{ThreadsColumns[7]},
 			},
 			{
 				Name:    "thread_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[9]},
+				Columns: []*schema.Column{ThreadsColumns[10]},
 			},
 			{
 				Name:    "thread_created_at",
@@ -817,12 +892,12 @@ var (
 			{
 				Name:    "thread_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[23]},
+				Columns: []*schema.Column{ThreadsColumns[24]},
 			},
 			{
 				Name:    "thread_topic_day",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[18]},
+				Columns: []*schema.Column{ThreadsColumns[19]},
 			},
 		},
 	}
@@ -964,6 +1039,7 @@ var (
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		BoardsTable,
+		BookmarksTable,
 		ChangeLogsTable,
 		CheckinsTable,
 		CommentsTable,
@@ -981,6 +1057,7 @@ var (
 		PostsTable,
 		ReactionsTable,
 		ReportsTable,
+		SalvagesTable,
 		SessionsTable,
 		SettingsTable,
 		ThreadsTable,
@@ -992,6 +1069,8 @@ var (
 )
 
 func init() {
+	BookmarksTable.ForeignKeys[0].RefTable = ThreadsTable
+	BookmarksTable.ForeignKeys[1].RefTable = UsersTable
 	ChangeLogsTable.Annotation = &entsql.Annotation{
 		Table: "change_logs",
 	}
@@ -1027,6 +1106,7 @@ func init() {
 	ReactionsTable.ForeignKeys[1].RefTable = UsersTable
 	ReportsTable.ForeignKeys[0].RefTable = PostsTable
 	ReportsTable.ForeignKeys[1].RefTable = UsersTable
+	SalvagesTable.ForeignKeys[0].RefTable = ThreadsTable
 	SessionsTable.ForeignKeys[0].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[0].RefTable = BoardsTable
 	ThreadsTable.ForeignKeys[1].RefTable = UsersTable

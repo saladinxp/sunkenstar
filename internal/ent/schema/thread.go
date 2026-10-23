@@ -20,6 +20,8 @@ func (Thread) Fields() []ent.Field {
 		field.Int("author_id"),
 		field.Int("reply_count").Default(0).NonNegative(),
 		field.Int("reaction_count").Default(0).NonNegative(),
+		// 被收藏了多少次（bookmarks 表里这个主题的行数），帖子页的收藏按钮和"沉星"打分用。
+		field.Int("bookmark_count").Default(0).NonNegative(),
 		field.Float("hot_score").Default(0),
 		field.Bool("pinned").Default(false),
 		field.Bool("locked").Default(false),
@@ -57,6 +59,8 @@ func (Thread) Edges() []ent.Edge {
 		edge.To("posts", Post.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("poll", Poll.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("draws", Draw.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("bookmarks", Bookmark.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("salvages", Salvage.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

@@ -66,6 +66,12 @@ templ UserPage(p Page, d UserData) {
 						{ i18n.T(ctx, "user.stat_replies") }
 						<span class="num">{ fmtNum(ctx, d.Stats.Replies) }</span>
 					</a>
+					if d.IsSelf {
+						<a href={ templ.SafeURL(userURL(d.Profile.Username) + "?tab=bookmarks") } class={ templ.KV("on", d.bookmarksTab()) } { currentAttr(d.bookmarksTab())... }>
+							{ i18n.T(ctx, "bookmark.tab") }
+							<span class="num">{ fmtNum(ctx, d.BookmarkCount) }</span>
+						</a>
+					}
 					<a href={ templ.SafeURL(userURL(d.Profile.Username) + "?tab=levels") } class={ templ.KV("on", d.levelsTab()) } { currentAttr(d.levelsTab())... }>
 						{ i18n.T(ctx, "user.tab_levels") }
 						<span class="num">{ "Lv" + itoa(d.level().N) }</span>
@@ -79,6 +85,8 @@ templ UserPage(p Page, d UserData) {
 					@levelTable(d)
 				} else if d.badgesTab() {
 					@badgeWall(d)
+				} else if d.bookmarksTab() {
+					@bookmarkList(d)
 				} else if d.repliesTab() {
 					if len(d.Replies) == 0 {
 						<p class="empty">{ i18n.T(ctx, "user.no_replies") }</p>

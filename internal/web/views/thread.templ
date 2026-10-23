@@ -100,6 +100,7 @@ templ topicHero(d ThreadData) {
 				<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
 			}
 			@topicChip(d.Thread.TopicDay, d.Thread.Topic)
+			@sunkChip(d.SunkDay)
 			<span class="topic-id">THREAD · #{ itoa(d.Thread.ID) }</span>
 		</p>
 		<h1 class="topic-title">
@@ -114,11 +115,16 @@ templ topicHero(d ThreadData) {
 			}
 			{ d.Thread.Title }
 		</h1>
-		<p class="topic-meta">
-			<span>{ fmtNum(ctx, d.Thread.ReplyCount) } { i18n.T(ctx, "thread.replies") }</span>
-			<span class="sep">·</span>
-			<time datetime={ isoTime(d.Thread.CreatedAt) } title={ fullTime(d.Thread.CreatedAt) }>{ i18n.RelTime(ctx, d.Thread.CreatedAt) }</time>
-		</p>
+		<div class="topic-meta-row">
+			<p class="topic-meta">
+				<span>{ fmtNum(ctx, d.Thread.ReplyCount) } { i18n.T(ctx, "thread.replies") }</span>
+				<span class="sep">·</span>
+				<time datetime={ isoTime(d.Thread.CreatedAt) } title={ fullTime(d.Thread.CreatedAt) }>{ i18n.RelTime(ctx, d.Thread.CreatedAt) }</time>
+			</p>
+			if d.bookmarkInHero() {
+				@BookmarkButton(d.Thread, d.Viewer.Bookmarked, d.Viewer.LoggedIn(), d.Page)
+			}
+		</div>
 		if d.Viewer.Mod() && d.Thread.DeletedAt == nil {
 			@ModBar(d)
 		}
@@ -430,6 +436,9 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				}
 				@drawsCard(t, draws, v)
 				<footer class="post-foot">
+					if post.Floor == 1 {
+						@BookmarkButton(t, v.Bookmarked, v.LoggedIn(), v.Page)
+					}
 					@Reactions(post.ID, reactions, v.canReact(t))
 					if v.hasActs(t, post) {
 						<span class="post-acts">

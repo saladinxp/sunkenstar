@@ -4,6 +4,7 @@ package ent
 
 import (
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
@@ -21,6 +22,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/schema"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
@@ -109,6 +111,12 @@ func init() {
 	board.DefaultThreadCount = boardDescThreadCount.Default.(int)
 	// board.ThreadCountValidator is a validator for the "thread_count" field. It is called by the builders before save.
 	board.ThreadCountValidator = boardDescThreadCount.Validators[0].(func(int) error)
+	bookmarkFields := schema.Bookmark{}.Fields()
+	_ = bookmarkFields
+	// bookmarkDescCreatedAt is the schema descriptor for created_at field.
+	bookmarkDescCreatedAt := bookmarkFields[2].Descriptor()
+	// bookmark.DefaultCreatedAt holds the default value on creation for the created_at field.
+	bookmark.DefaultCreatedAt = bookmarkDescCreatedAt.Default.(func() time.Time)
 	changelogFields := schema.ChangeLog{}.Fields()
 	_ = changelogFields
 	// changelogDescEntity is the schema descriptor for entity field.
@@ -522,6 +530,38 @@ func init() {
 	reportDescCreatedAt := reportFields[7].Descriptor()
 	// report.DefaultCreatedAt holds the default value on creation for the created_at field.
 	report.DefaultCreatedAt = reportDescCreatedAt.Default.(func() time.Time)
+	salvageFields := schema.Salvage{}.Fields()
+	_ = salvageFields
+	// salvageDescDay is the schema descriptor for day field.
+	salvageDescDay := salvageFields[0].Descriptor()
+	// salvage.DayValidator is a validator for the "day" field. It is called by the builders before save.
+	salvage.DayValidator = func() func(string) error {
+		validators := salvageDescDay.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(day string) error {
+			for _, fn := range fns {
+				if err := fn(day); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// salvageDescScore is the schema descriptor for score field.
+	salvageDescScore := salvageFields[2].Descriptor()
+	// salvage.DefaultScore holds the default value on creation for the score field.
+	salvage.DefaultScore = salvageDescScore.Default.(int)
+	// salvageDescSunkDays is the schema descriptor for sunk_days field.
+	salvageDescSunkDays := salvageFields[3].Descriptor()
+	// salvage.DefaultSunkDays holds the default value on creation for the sunk_days field.
+	salvage.DefaultSunkDays = salvageDescSunkDays.Default.(int)
+	// salvageDescCreatedAt is the schema descriptor for created_at field.
+	salvageDescCreatedAt := salvageFields[4].Descriptor()
+	// salvage.DefaultCreatedAt holds the default value on creation for the created_at field.
+	salvage.DefaultCreatedAt = salvageDescCreatedAt.Default.(func() time.Time)
 	sessionFields := schema.Session{}.Fields()
 	_ = sessionFields
 	// sessionDescTokenHash is the schema descriptor for token_hash field.
@@ -621,76 +661,82 @@ func init() {
 	thread.DefaultReactionCount = threadDescReactionCount.Default.(int)
 	// thread.ReactionCountValidator is a validator for the "reaction_count" field. It is called by the builders before save.
 	thread.ReactionCountValidator = threadDescReactionCount.Validators[0].(func(int) error)
+	// threadDescBookmarkCount is the schema descriptor for bookmark_count field.
+	threadDescBookmarkCount := threadFields[5].Descriptor()
+	// thread.DefaultBookmarkCount holds the default value on creation for the bookmark_count field.
+	thread.DefaultBookmarkCount = threadDescBookmarkCount.Default.(int)
+	// thread.BookmarkCountValidator is a validator for the "bookmark_count" field. It is called by the builders before save.
+	thread.BookmarkCountValidator = threadDescBookmarkCount.Validators[0].(func(int) error)
 	// threadDescHotScore is the schema descriptor for hot_score field.
-	threadDescHotScore := threadFields[5].Descriptor()
+	threadDescHotScore := threadFields[6].Descriptor()
 	// thread.DefaultHotScore holds the default value on creation for the hot_score field.
 	thread.DefaultHotScore = threadDescHotScore.Default.(float64)
 	// threadDescPinned is the schema descriptor for pinned field.
-	threadDescPinned := threadFields[6].Descriptor()
+	threadDescPinned := threadFields[7].Descriptor()
 	// thread.DefaultPinned holds the default value on creation for the pinned field.
 	thread.DefaultPinned = threadDescPinned.Default.(bool)
 	// threadDescLocked is the schema descriptor for locked field.
-	threadDescLocked := threadFields[7].Descriptor()
+	threadDescLocked := threadFields[8].Descriptor()
 	// thread.DefaultLocked holds the default value on creation for the locked field.
 	thread.DefaultLocked = threadDescLocked.Default.(bool)
 	// threadDescLastPostAt is the schema descriptor for last_post_at field.
-	threadDescLastPostAt := threadFields[8].Descriptor()
+	threadDescLastPostAt := threadFields[9].Descriptor()
 	// thread.DefaultLastPostAt holds the default value on creation for the last_post_at field.
 	thread.DefaultLastPostAt = threadDescLastPostAt.Default.(func() time.Time)
 	// threadDescVideoURL is the schema descriptor for video_url field.
-	threadDescVideoURL := threadFields[10].Descriptor()
+	threadDescVideoURL := threadFields[11].Descriptor()
 	// thread.DefaultVideoURL holds the default value on creation for the video_url field.
 	thread.DefaultVideoURL = threadDescVideoURL.Default.(string)
 	// thread.VideoURLValidator is a validator for the "video_url" field. It is called by the builders before save.
 	thread.VideoURLValidator = threadDescVideoURL.Validators[0].(func(string) error)
 	// threadDescVideoCover is the schema descriptor for video_cover field.
-	threadDescVideoCover := threadFields[11].Descriptor()
+	threadDescVideoCover := threadFields[12].Descriptor()
 	// thread.DefaultVideoCover holds the default value on creation for the video_cover field.
 	thread.DefaultVideoCover = threadDescVideoCover.Default.(string)
 	// thread.VideoCoverValidator is a validator for the "video_cover" field. It is called by the builders before save.
 	thread.VideoCoverValidator = threadDescVideoCover.Validators[0].(func(string) error)
 	// threadDescVideoThumb is the schema descriptor for video_thumb field.
-	threadDescVideoThumb := threadFields[12].Descriptor()
+	threadDescVideoThumb := threadFields[13].Descriptor()
 	// thread.DefaultVideoThumb holds the default value on creation for the video_thumb field.
 	thread.DefaultVideoThumb = threadDescVideoThumb.Default.(string)
 	// thread.VideoThumbValidator is a validator for the "video_thumb" field. It is called by the builders before save.
 	thread.VideoThumbValidator = threadDescVideoThumb.Validators[0].(func(string) error)
 	// threadDescVideoDuration is the schema descriptor for video_duration field.
-	threadDescVideoDuration := threadFields[13].Descriptor()
+	threadDescVideoDuration := threadFields[14].Descriptor()
 	// thread.DefaultVideoDuration holds the default value on creation for the video_duration field.
 	thread.DefaultVideoDuration = threadDescVideoDuration.Default.(int)
 	// thread.VideoDurationValidator is a validator for the "video_duration" field. It is called by the builders before save.
 	thread.VideoDurationValidator = threadDescVideoDuration.Validators[0].(func(int) error)
 	// threadDescVideoTitle is the schema descriptor for video_title field.
-	threadDescVideoTitle := threadFields[14].Descriptor()
+	threadDescVideoTitle := threadFields[15].Descriptor()
 	// thread.DefaultVideoTitle holds the default value on creation for the video_title field.
 	thread.DefaultVideoTitle = threadDescVideoTitle.Default.(string)
 	// thread.VideoTitleValidator is a validator for the "video_title" field. It is called by the builders before save.
 	thread.VideoTitleValidator = threadDescVideoTitle.Validators[0].(func(string) error)
 	// threadDescVideoAuthor is the schema descriptor for video_author field.
-	threadDescVideoAuthor := threadFields[15].Descriptor()
+	threadDescVideoAuthor := threadFields[16].Descriptor()
 	// thread.DefaultVideoAuthor holds the default value on creation for the video_author field.
 	thread.DefaultVideoAuthor = threadDescVideoAuthor.Default.(string)
 	// thread.VideoAuthorValidator is a validator for the "video_author" field. It is called by the builders before save.
 	thread.VideoAuthorValidator = threadDescVideoAuthor.Validators[0].(func(string) error)
 	// threadDescVideoCoverFor is the schema descriptor for video_cover_for field.
-	threadDescVideoCoverFor := threadFields[16].Descriptor()
+	threadDescVideoCoverFor := threadFields[17].Descriptor()
 	// thread.DefaultVideoCoverFor holds the default value on creation for the video_cover_for field.
 	thread.DefaultVideoCoverFor = threadDescVideoCoverFor.Default.(string)
 	// thread.VideoCoverForValidator is a validator for the "video_cover_for" field. It is called by the builders before save.
 	thread.VideoCoverForValidator = threadDescVideoCoverFor.Validators[0].(func(string) error)
 	// threadDescIsPoll is the schema descriptor for is_poll field.
-	threadDescIsPoll := threadFields[17].Descriptor()
+	threadDescIsPoll := threadFields[18].Descriptor()
 	// thread.DefaultIsPoll holds the default value on creation for the is_poll field.
 	thread.DefaultIsPoll = threadDescIsPoll.Default.(bool)
 	// threadDescTopicDay is the schema descriptor for topic_day field.
-	threadDescTopicDay := threadFields[18].Descriptor()
+	threadDescTopicDay := threadFields[19].Descriptor()
 	// thread.DefaultTopicDay holds the default value on creation for the topic_day field.
 	thread.DefaultTopicDay = threadDescTopicDay.Default.(string)
 	// thread.TopicDayValidator is a validator for the "topic_day" field. It is called by the builders before save.
 	thread.TopicDayValidator = threadDescTopicDay.Validators[0].(func(string) error)
 	// threadDescTopic is the schema descriptor for topic field.
-	threadDescTopic := threadFields[19].Descriptor()
+	threadDescTopic := threadFields[20].Descriptor()
 	// thread.DefaultTopic holds the default value on creation for the topic field.
 	thread.DefaultTopic = threadDescTopic.Default.(string)
 	// thread.TopicValidator is a validator for the "topic" field. It is called by the builders before save.

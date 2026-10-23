@@ -78,7 +78,7 @@ body::after {
 .board-hero h1, .form-title, .profile h1 { font-weight: 700; letter-spacing: .14em; }
 .topic-hero { padding: 26px 34px 22px; border-top-width: 1px; background: var(--glass); text-align: left; }
 .topic-hero::before { content: ""; position: absolute; top: -1px; left: 34px; width: 120px; height: 2px; background: var(--bc); box-shadow: 0 0 10px var(--bc); }
-.topic-kicker { justify-content: flex-start; }
+.topic-kicker, .topic-meta-row { justify-content: flex-start; }
 .topic-id { font-family: var(--orb); font-size: 9.5px; letter-spacing: .24em; }
 .topic-title { margin: 12px 0 8px; max-width: none; font-size: 30px; font-weight: 700; letter-spacing: .04em; }
 .topic-meta::before { content: "// "; color: var(--accent); }
@@ -428,7 +428,7 @@ body::after {
 .today-card::before, .rk-card::before { top: -1px; left: -1px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); }
 .today-card::after, .rk-card::after { right: -1px; bottom: -1px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); }
 .today-ico, .rk-ico { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 50%, var(--accent-2))); color: var(--on-accent); }
-.today-best .today-ico, .rk-hot .rk-ico, .rk-best .rk-ico { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 50%, var(--accent-2))); color: var(--on-accent); }
+.today-best .today-ico, .today-sunk .today-ico, .rk-hot .rk-ico, .rk-best .rk-ico, .rk-sunk .rk-ico { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 50%, var(--accent-2))); color: var(--on-accent); }
 .today-date { font-family: var(--orb); letter-spacing: .08em; }
 .rk-card-head .en { margin-left: auto; color: var(--ink-3); font: 500 10px var(--orb); letter-spacing: .16em; }
 .rk-card-head h2 { letter-spacing: .1em; }

@@ -16,6 +16,8 @@ type Tx struct {
 	config
 	// Board is the client for interacting with the Board builders.
 	Board *BoardClient
+	// Bookmark is the client for interacting with the Bookmark builders.
+	Bookmark *BookmarkClient
 	// ChangeLog is the client for interacting with the ChangeLog builders.
 	ChangeLog *ChangeLogClient
 	// Checkin is the client for interacting with the Checkin builders.
@@ -50,6 +52,8 @@ type Tx struct {
 	Reaction *ReactionClient
 	// Report is the client for interacting with the Report builders.
 	Report *ReportClient
+	// Salvage is the client for interacting with the Salvage builders.
+	Salvage *SalvageClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// Setting is the client for interacting with the Setting builders.
@@ -196,6 +200,7 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.Board = NewBoardClient(tx.config)
+	tx.Bookmark = NewBookmarkClient(tx.config)
 	tx.ChangeLog = NewChangeLogClient(tx.config)
 	tx.Checkin = NewCheckinClient(tx.config)
 	tx.Comment = NewCommentClient(tx.config)
@@ -213,6 +218,7 @@ func (tx *Tx) init() {
 	tx.Post = NewPostClient(tx.config)
 	tx.Reaction = NewReactionClient(tx.config)
 	tx.Report = NewReportClient(tx.config)
+	tx.Salvage = NewSalvageClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.Setting = NewSettingClient(tx.config)
 	tx.Thread = NewThreadClient(tx.config)

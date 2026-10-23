@@ -109,9 +109,11 @@ type UserEdges struct {
 	Identities []*Identity `json:"identities,omitempty"`
 	// Badges holds the value of the badges edge.
 	Badges []*UserBadge `json:"badges,omitempty"`
+	// Bookmarks holds the value of the bookmarks edge.
+	Bookmarks []*Bookmark `json:"bookmarks,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [21]bool
+	loadedTypes [22]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -301,6 +303,15 @@ func (e UserEdges) BadgesOrErr() ([]*UserBadge, error) {
 		return e.Badges, nil
 	}
 	return nil, &NotLoadedError{edge: "badges"}
+}
+
+// BookmarksOrErr returns the Bookmarks value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) BookmarksOrErr() ([]*Bookmark, error) {
+	if e.loadedTypes[21] {
+		return e.Bookmarks, nil
+	}
+	return nil, &NotLoadedError{edge: "bookmarks"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -585,6 +596,11 @@ func (_m *User) QueryIdentities() *IdentityQuery {
 // QueryBadges queries the "badges" edge of the User entity.
 func (_m *User) QueryBadges() *UserBadgeQuery {
 	return NewUserClient(_m.config).QueryBadges(_m)
+}
+
+// QueryBookmarks queries the "bookmarks" edge of the User entity.
+func (_m *User) QueryBookmarks() *BookmarkQuery {
+	return NewUserClient(_m.config).QueryBookmarks(_m)
 }
 
 // Update returns a builder for updating this User.

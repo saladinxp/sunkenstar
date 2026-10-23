@@ -259,7 +259,6 @@ type UserStats struct {
 	Reactions int // 自己的楼层收到的表情回应
 }
 
-// UserStatsOf 统计一个人的主题数、回帖数和收到的回应数。
 // UserRepliesPerPage 是个人主页"回复"标签每页的条数。
 const UserRepliesPerPage = 20
 
@@ -284,6 +283,7 @@ func (s *Service) UserReplies(ctx context.Context, userID, page int) ([]*ent.Pos
 	return ps, more, nil
 }
 
+// UserStatsOf 统计一个人的主题数、回帖数和收到的回应数。
 func (s *Service) UserStatsOf(ctx context.Context, userID int) (UserStats, error) {
 	var st UserStats
 	var err error

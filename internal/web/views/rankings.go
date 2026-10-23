@@ -14,17 +14,19 @@ import (
 
 // TopData 是排行榜页。
 type TopData struct {
-	R *forum.Rankings
+	R    *forum.Rankings
+	Sunk []forum.Salvaged // 往日沉星：最近几天捞起来的帖子（不含今天）
 }
 
-// TodayData 是首页第一页顶上的"今日看点"：今天的话题和最近 24 小时的最佳楼层，
-// 两样至少有一样（都没有时 ListData.Today 为 nil）。
+// TodayData 是首页第一页顶上的"今日看点"：今天的话题、最近 24 小时的最佳楼层和今日沉星，
+// 至少有一样（都没有时 ListData.Today 为 nil）。
 type TodayData struct {
 	Topic    forum.Topic
 	HasTopic bool
 	Threads  []*ent.Thread // 今天最新的几个话题帖（带作者）
 	Count    int           // 今天一共几个话题帖
 	Best     *forum.BestPost
+	Sunk     *forum.Salvaged // 今日沉星，今天没有够格的帖子时为 nil
 }
 
 // TopicsForm 是后台"每日话题"区块：文本框里的内容（一行一个），已经保存了几个，今天轮到哪个。

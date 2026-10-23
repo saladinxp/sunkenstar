@@ -28,6 +28,8 @@ const (
 	FieldReplyCount = "reply_count"
 	// FieldReactionCount holds the string denoting the reaction_count field in the database.
 	FieldReactionCount = "reaction_count"
+	// FieldBookmarkCount holds the string denoting the bookmark_count field in the database.
+	FieldBookmarkCount = "bookmark_count"
 	// FieldHotScore holds the string denoting the hot_score field in the database.
 	FieldHotScore = "hot_score"
 	// FieldPinned holds the string denoting the pinned field in the database.
@@ -74,6 +76,10 @@ const (
 	EdgePoll = "poll"
 	// EdgeDraws holds the string denoting the draws edge name in mutations.
 	EdgeDraws = "draws"
+	// EdgeBookmarks holds the string denoting the bookmarks edge name in mutations.
+	EdgeBookmarks = "bookmarks"
+	// EdgeSalvages holds the string denoting the salvages edge name in mutations.
+	EdgeSalvages = "salvages"
 	// Table holds the table name of the thread in the database.
 	Table = "threads"
 	// BoardTable is the table that holds the board relation/edge.
@@ -118,6 +124,20 @@ const (
 	DrawsInverseTable = "draws"
 	// DrawsColumn is the table column denoting the draws relation/edge.
 	DrawsColumn = "thread_id"
+	// BookmarksTable is the table that holds the bookmarks relation/edge.
+	BookmarksTable = "bookmarks"
+	// BookmarksInverseTable is the table name for the Bookmark entity.
+	// It exists in this package in order to avoid circular dependency with the "bookmark" package.
+	BookmarksInverseTable = "bookmarks"
+	// BookmarksColumn is the table column denoting the bookmarks relation/edge.
+	BookmarksColumn = "thread_id"
+	// SalvagesTable is the table that holds the salvages relation/edge.
+	SalvagesTable = "salvages"
+	// SalvagesInverseTable is the table name for the Salvage entity.
+	// It exists in this package in order to avoid circular dependency with the "salvage" package.
+	SalvagesInverseTable = "salvages"
+	// SalvagesColumn is the table column denoting the salvages relation/edge.
+	SalvagesColumn = "thread_id"
 )
 
 // Columns holds all SQL columns for thread fields.
@@ -130,6 +150,7 @@ var Columns = []string{
 	FieldAuthorID,
 	FieldReplyCount,
 	FieldReactionCount,
+	FieldBookmarkCount,
 	FieldHotScore,
 	FieldPinned,
 	FieldLocked,
@@ -176,6 +197,10 @@ var (
 	DefaultReactionCount int
 	// ReactionCountValidator is a validator for the "reaction_count" field. It is called by the builders before save.
 	ReactionCountValidator func(int) error
+	// DefaultBookmarkCount holds the default value on creation for the "bookmark_count" field.
+	DefaultBookmarkCount int
+	// BookmarkCountValidator is a validator for the "bookmark_count" field. It is called by the builders before save.
+	BookmarkCountValidator func(int) error
 	// DefaultHotScore holds the default value on creation for the "hot_score" field.
 	DefaultHotScore float64
 	// DefaultPinned holds the default value on creation for the "pinned" field.
@@ -265,6 +290,11 @@ func ByReplyCount(opts ...sql.OrderTermOption) OrderOption {
 // ByReactionCount orders the results by the reaction_count field.
 func ByReactionCount(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldReactionCount, opts...).ToFunc()
+}
+
+// ByBookmarkCount orders the results by the bookmark_count field.
+func ByBookmarkCount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBookmarkCount, opts...).ToFunc()
 }
 
 // ByHotScore orders the results by the hot_score field.
@@ -407,6 +437,34 @@ func ByDraws(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newDrawsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByBookmarksCount orders the results by bookmarks count.
+func ByBookmarksCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newBookmarksStep(), opts...)
+	}
+}
+
+// ByBookmarks orders the results by bookmarks terms.
+func ByBookmarks(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newBookmarksStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// BySalvagesCount orders the results by salvages count.
+func BySalvagesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newSalvagesStep(), opts...)
+	}
+}
+
+// BySalvages orders the results by salvages terms.
+func BySalvages(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSalvagesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newBoardStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -447,5 +505,19 @@ func newDrawsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(DrawsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, DrawsTable, DrawsColumn),
+	)
+}
+func newBookmarksStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(BookmarksInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, BookmarksTable, BookmarksColumn),
+	)
+}
+func newSalvagesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SalvagesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SalvagesTable, SalvagesColumn),
 	)
 }

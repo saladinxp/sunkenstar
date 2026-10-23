@@ -11,3 +11,6 @@ func (s *Server) SetOAuthBase(base string) {
 		}
 	}
 }
+
+// ForgetCaches 清掉"今日看点"的缓存（测试里直接改了数据库以后用）。
+func (s *Server) ForgetCaches() { s.forgetToday() }

@@ -9,6 +9,9 @@ import (
 // Board is the predicate function for board builders.
 type Board func(*sql.Selector)
 
+// Bookmark is the predicate function for bookmark builders.
+type Bookmark func(*sql.Selector)
+
 // ChangeLog is the predicate function for changelog builders.
 type ChangeLog func(*sql.Selector)
 
@@ -59,6 +62,9 @@ type Reaction func(*sql.Selector)
 
 // Report is the predicate function for report builders.
 type Report func(*sql.Selector)
+
+// Salvage is the predicate function for salvage builders.
+type Salvage func(*sql.Selector)
 
 // Session is the predicate function for session builders.
 type Session func(*sql.Selector)

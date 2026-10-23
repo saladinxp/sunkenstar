@@ -41,6 +41,10 @@ type thread struct {
 	critReply int
 	// topic 表示这是今天的话题帖（聊 zhTopics / enTopics 的第一个）。发帖时间放到今天零点以后。
 	topic bool
+	// bookmarks 是收藏了这个主题的人。
+	bookmarks []string
+	// quietDays 是最后一条回复之后安静了几天（沉下去的老帖子）；0 表示回复一直排到现在。
+	quietDays float64
 }
 
 // draw 是演示用的抽楼层：楼主在最后一条回复之后抽。
@@ -78,8 +82,8 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 
 	accounts := map[string]*ent.User{}
 	for i, name := range users {
-		// 注册时间放在第一次签到之前。
-		svc.Now = func() time.Time { return now.AddDate(0, 0, -checkinDaysOf(i, len(users))-7-i) }
+		// 注册时间放在第一次签到之前，也早于最老的演示帖子（沉下去的那几个）。
+		svc.Now = func() time.Time { return now.AddDate(0, 0, -checkinDaysOf(i, len(users))-7-i-240) }
 		u, err := svc.Register(ctx, name, fmt.Sprintf("demo%d@example.com", i+1), Password)
 		if err != nil {
 			return fmt.Errorf("创建用户 %s：%w", name, err)
@@ -144,8 +148,8 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		if err != nil {
 			return fmt.Errorf("发帖 %q：%w", t.title, err)
 		}
-		// 回复均匀分布在发帖之后、现在之前的这段时间里。
-		span := now.Sub(start)
+		// 回复均匀分布在发帖之后、现在之前的这段时间里；沉下去的老帖子排到安静下来之前。
+		span := now.Sub(start) - time.Duration(t.quietDays*24*float64(time.Hour))
 		for i, r := range t.replies {
 			svc.Now = at(span * time.Duration(i+1) / time.Duration(len(t.replies)+1))
 			if i+1 == t.critReply {
@@ -167,6 +171,12 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 				if _, err := svc.ToggleReaction(ctx, accounts[who], posts[0].ID, e); err != nil {
 					return err
 				}
+			}
+		}
+		for _, who := range t.bookmarks {
+			svc.Now = at(span / 2)
+			if _, err := svc.SetBookmark(ctx, accounts[who], th.ID, true); err != nil {
+				return fmt.Errorf("收藏 %q：%w", t.title, err)
 			}
 		}
 		if t.poll != nil {
@@ -219,6 +229,13 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 			if err := svc.DB().Thread.UpdateOneID(th.ID).SetPinned(true).Exec(ctx); err != nil {
 				return err
 			}
+		}
+	}
+	// 今日沉星：前三天每天捞起一个（排行榜页的往日沉星），今天再捞一个（首页的今日看点）。
+	for k := 3; k >= 0; k-- {
+		svc.Now = func() time.Time { return now.AddDate(0, 0, -k) }
+		if _, err := svc.TodaySalvage(ctx); err != nil {
+			return fmt.Errorf("今日沉星：%w", err)
 		}
 	}
 	svc.Now = realNow
@@ -307,8 +324,9 @@ var zhUsers = []string{"阿猫", "小狗子", "吃瓜群众", "夜猫子", "路�
 var zhThreads = []thread{
 	{
 		board: "meta", who: "阿猫", hoursAgo: 96, pinned: true,
-		title: "欢迎来到沉星，先来报个到吧",
-		body:  "这里是**沉星**。\n\n名字的意思是：沉在海底的星星，蛰伏着，等哪天一鸣惊人。每个人都可能是那颗星。\n\n几条简单的规矩：\n\n1. 友善一点，吵架可以，别人身攻击\n2. 吃瓜请注明来源\n3. 盖楼欢迎，水贴适度\n\n回复报个到，说说你从哪儿来、平时喜欢玩什么。",
+		title:     "欢迎来到沉星，先来报个到吧",
+		body:      "这里是**沉星**。\n\n名字的意思是：沉在海底的星星，蛰伏着，等哪天一鸣惊人。每个人都可能是那颗星。\n\n几条简单的规矩：\n\n1. 友善一点，吵架可以，别人身攻击\n2. 吃瓜请注明来源\n3. 盖楼欢迎，水贴适度\n\n回复报个到，说说你从哪儿来、平时喜欢玩什么。",
+		bookmarks: []string{"小狗子", "路人甲"},
 		replies: []reply{
 			{"小狗子", "报到！温哥华，平时打打游戏。", 0},
 			{"吃瓜群众", "报到，主要是来吃瓜的 🍉", 0},
@@ -350,8 +368,9 @@ var zhThreads = []thread{
 	},
 	{
 		board: "chat", who: "夜猫子", hoursAgo: 11,
-		title: "番茄炒蛋到底先放番茄还是先放蛋？",
-		body:  "和室友吵了一晚上，谁也说服不了谁。\n\n- 先炒蛋派：蛋嫩，最后再回锅\n- 先番茄派：汁多，蛋直接裹上汁\n\n求各位评评理。",
+		title:     "番茄炒蛋到底先放番茄还是先放蛋？",
+		body:      "和室友吵了一晚上，谁也说服不了谁。\n\n- 先炒蛋派：蛋嫩，最后再回锅\n- 先番茄派：汁多，蛋直接裹上汁\n\n求各位评评理。",
+		bookmarks: []string{"阿猫", "Mochi", "吃瓜群众"},
 		replies: []reply{
 			{"小狗子", "先蛋，没有讨论空间", 0},
 			{"路人甲", "先番茄，汁才够", 0},
@@ -366,8 +385,9 @@ var zhThreads = []thread{
 	},
 	{
 		board: "screen", who: "路人甲", hoursAgo: 28,
-		title: "有没有那种看完会想很久的电影？求推荐",
-		body:  "最近剧荒。想找那种看完不会马上忘、会在脑子里转好几天的。\n\n类型不限，别太吓人就行。",
+		title:     "有没有那种看完会想很久的电影？求推荐",
+		body:      "最近剧荒。想找那种看完不会马上忘、会在脑子里转好几天的。\n\n类型不限，别太吓人就行。",
+		bookmarks: []string{"阿猫", "夜猫子"},
 		replies: []reply{
 			{"夜猫子", "《星际穿越》，每次看都想给家里打电话", 0},
 			{"Mochi", "《千与千寻》，小时候看和长大看完全不一样", 0},
@@ -414,8 +434,9 @@ var zhThreads = []thread{
 	},
 	{
 		board: "screen", who: "Mochi", hoursAgo: 20,
-		title: "Blender 的开源短片《大雄兔》，十几年了还是好看",
-		body:  "Blender 基金会做的动画短片，从建模到渲染全用开源软件，素材也都公开了。\n\nhttps://www.youtube.com/watch?v=aqz-KE-bpKQ\n\n第一次看是在电脑城的演示机上，最近又翻出来看了一遍。十分钟，适合摸鱼。",
+		title:     "Blender 的开源短片《大雄兔》，十几年了还是好看",
+		body:      "Blender 基金会做的动画短片，从建模到渲染全用开源软件，素材也都公开了。\n\nhttps://www.youtube.com/watch?v=aqz-KE-bpKQ\n\n第一次看是在电脑城的演示机上，最近又翻出来看了一遍。十分钟，适合摸鱼。",
+		bookmarks: []string{"阿猫"},
 		replies: []reply{
 			{"阿猫", "那只松鼠太欠揍了", 0},
 			{"夜猫子", "当年拿来测显卡的片子", 0},
@@ -507,6 +528,60 @@ var zhThreads = []thread{
 			{"夜猫子", "算！BOSS 战音乐是提神神器", 0},
 		},
 	},
+	// 沉下去的老帖子：几十上百天没人回了，演示"今日沉星"。前三天各捞一个，今天捞分数最低的那个。
+	{
+		board: "chat", who: "夜猫子", hoursAgo: 24 * 98, quietDays: 72,
+		title: "自己搭的 RSS 阅读器用了五年，说说我的订阅怎么分组",
+		body:  "一直有人问我每天从哪看新闻，其实就是 RSS。说说我的分组：\n\n- **每天必看**：十几个博客，更新慢但质量高\n- **新闻**：只订摘要，标题扫一眼就过\n- **稍后读**：长文，周末集中看\n- **安静区**：一年才更新一两次的老博客，有更新就是惊喜\n\n最后这组是我最喜欢的。",
+		replies: []reply{
+			{"Mochi", "安静区这个分组好，我要抄", 0},
+			{"吃瓜群众", "求推荐几个安静区的博客", 0},
+			{"夜猫子", "回楼上，我整理一下下次发", 3},
+			{"路人甲", "用的哪个阅读器？", 0},
+			{"夜猫子", "自己搭的 Miniflux，跑在家里的小主机上", 5},
+		},
+		reactions: map[string][]string{"阿猫": {"👍"}, "Mochi": {"🔥"}, "路人甲": {"👍"}},
+		bookmarks: []string{"阿猫", "Mochi", "吃瓜群众", "路人甲"},
+	},
+	{
+		board: "games", who: "小狗子", hoursAgo: 24 * 64, quietDays: 45,
+		title: "冷门独立游戏清单，都是自己通关过的",
+		body:  "写名字容易被说打广告，就写类型和我玩了多久吧，想要名字的楼下问：\n\n1. 一个只有灯塔的解谜游戏，三小时，结尾哭了\n2. 开卡车送货的模拟游戏，四十小时，非常解压\n3. 种地加打铁，一百小时了还没腻\n4. 像素风钓鱼，每条鱼都有图鉴",
+		replies: []reply{
+			{"夜猫子", "第一个是不是那个……算了不剧透", 0},
+			{"吃瓜群众", "卡车那个我也玩过，半夜开着开着就睡着了", 0},
+			{"Mochi", "求钓鱼游戏的名字！", 0},
+			{"小狗子", "@Mochi 私信你了", 4},
+		},
+		reactions: map[string][]string{"阿猫": {"🔥"}, "夜猫子": {"👍"}, "Mochi": {"👍"}},
+		bookmarks: []string{"阿猫", "吃瓜群众", "Mochi"},
+	},
+	{
+		board: "screen", who: "Mochi", hoursAgo: 24 * 40, quietDays: 21,
+		title: "推荐几部适合下雨天看的电影，不要求新",
+		body:  "最近一直下雨，整理了一下自己下雨天会重看的片子：节奏慢、对白少、看完心里很平静的那种。\n\n不写片名了，说几个关键词你们猜：便利店夜班、海边小镇、一只猫和一个老人、火车上的十二小时。",
+		replies: []reply{
+			{"路人甲", "火车上的十二小时，我猜到了", 0},
+			{"吃瓜群众", "一只猫和一个老人，这个我知道！", 0},
+			{"夜猫子", "收藏了，周末下雨就看", 0},
+			{"阿猫", "便利店夜班那部我也很喜欢", 0},
+		},
+		reactions: map[string][]string{"夜猫子": {"👍"}, "路人甲": {"😮"}},
+		bookmarks: []string{"阿猫", "夜猫子", "路人甲"},
+	},
+	{
+		board: "screen", who: "路人甲", hoursAgo: 24 * 190, quietDays: 150,
+		title: "翻到一张 2019 年的追番表，那时候一季能追二十部",
+		body:  "整理旧电脑翻出来的，当年用表格记每部周几更新、看到第几集。\n\n周一三部，周三五部，周末八部。那时候放学回家第一件事就是看更新。\n\n现在一季能追完三部就不错了。是番变少了，还是人老了？",
+		replies: []reply{
+			{"吃瓜群众", "二十部是真的猛，我那时候顶多十部", 0},
+			{"夜猫子", "人老了 +1，现在看到 24 集就开始犹豫", 0},
+			{"Mochi", "表格党握手，我还给每集打过分", 0},
+			{"小狗子", "那时候每周等字幕组的感觉，现在没有了", 0},
+		},
+		reactions: map[string][]string{"吃瓜群众": {"👍"}, "夜猫子": {"😂"}},
+		bookmarks: []string{"阿猫", "Mochi"},
+	},
 }
 
 var enUsers = []string{"mochi", "nightowl", "pixel", "juniper", "sam"}
@@ -520,8 +595,9 @@ const (
 var enThreads = []thread{
 	{
 		board: "meta", who: "mochi", hoursAgo: 96, pinned: true,
-		title: "Welcome to SunkenStar, say hi",
-		body:  "This is **SunkenStar**. Sunken, not lost: every hidden star gets its moment.\n\nA few ground rules:\n\n1. Be kind\n2. Cite your gossip\n3. Long threads welcome\n\nReply and tell us where you're from.",
+		title:     "Welcome to SunkenStar, say hi",
+		body:      "This is **SunkenStar**. Sunken, not lost: every hidden star gets its moment.\n\nA few ground rules:\n\n1. Be kind\n2. Cite your gossip\n3. Long threads welcome\n\nReply and tell us where you're from.",
+		bookmarks: []string{"nightowl"},
 		replies: []reply{
 			{"nightowl", "Hi from Vancouver, 3am as usual.", 0},
 			{"pixel", "Here for the games board.", 0},
@@ -531,8 +607,9 @@ var enThreads = []thread{
 	},
 	{
 		board: "chat", who: "nightowl", hoursAgo: 5,
-		title: "Pineapple on pizza: final answer?",
-		body:  "Settle it once and for all.",
+		title:     "Pineapple on pizza: final answer?",
+		body:      "Settle it once and for all.",
+		bookmarks: []string{"mochi", "sam"},
 		replies: []reply{
 			{"pixel", "Yes. Next question.", 0},
 			{"sam", "Absolutely not.", 0},
@@ -552,8 +629,9 @@ var enThreads = []thread{
 	},
 	{
 		board: "screen", who: "juniper", hoursAgo: 20,
-		title: "Big Buck Bunny still holds up",
-		body:  "The Blender Foundation's open movie, made entirely with open source tools.\n\nhttps://www.youtube.com/watch?v=aqz-KE-bpKQ\n\nTen minutes, perfect for a coffee break.",
+		title:     "Big Buck Bunny still holds up",
+		body:      "The Blender Foundation's open movie, made entirely with open source tools.\n\nhttps://www.youtube.com/watch?v=aqz-KE-bpKQ\n\nTen minutes, perfect for a coffee break.",
+		bookmarks: []string{"mochi", "juniper"},
 		replies: []reply{
 			{"nightowl", "That squirrel had it coming", 0},
 		},
@@ -612,6 +690,60 @@ var enThreads = []thread{
 		replies: []reply{
 			{"nightowl", "Boss music is the best productivity tool", 0},
 		},
+	},
+	// Old threads that sank weeks or months ago, for the Sunken star demo.
+	{
+		board: "chat", who: "nightowl", hoursAgo: 24 * 98, quietDays: 72,
+		title: "Five years on my self-hosted RSS reader: how I group feeds",
+		body:  "People keep asking where I read news. It's just RSS. Here's how I group things:\n\n- **Daily**: a dozen blogs, slow but good\n- **News**: headlines only, skim and move on\n- **Later**: long reads for the weekend\n- **Quiet**: old blogs that post once or twice a year. An update there feels like a gift\n\nThe last group is my favorite.",
+		replies: []reply{
+			{"juniper", "Stealing the Quiet group idea", 0},
+			{"pixel", "Any quiet blogs to recommend?", 0},
+			{"nightowl", "Putting a list together, will post it", 3},
+			{"sam", "Which reader do you use?", 0},
+			{"nightowl", "Miniflux on a little box at home", 5},
+		},
+		reactions: map[string][]string{"mochi": {"👍"}, "juniper": {"🔥"}, "sam": {"👍"}},
+		bookmarks: []string{"mochi", "juniper", "pixel", "sam"},
+	},
+	{
+		board: "games", who: "pixel", hoursAgo: 24 * 64, quietDays: 45,
+		title: "Obscure indie games I've actually finished",
+		body:  "Skipping names so nobody calls it an ad. Genre and hours instead, ask below if you want a name:\n\n1. A puzzle game with just a lighthouse. Three hours, cried at the end\n2. A trucking sim. Forty hours, very calming\n3. Farming plus blacksmithing. A hundred hours and not bored yet\n4. A pixel-art fishing game where every fish gets a journal entry",
+		replies: []reply{
+			{"nightowl", "Is the first one the... no, no spoilers", 0},
+			{"sam", "The trucking one put me to sleep at 2am, in a good way", 0},
+			{"juniper", "Name of the fishing game, please!", 0},
+			{"pixel", "@juniper sent you a message", 4},
+		},
+		reactions: map[string][]string{"mochi": {"🔥"}, "nightowl": {"👍"}, "juniper": {"👍"}},
+		bookmarks: []string{"mochi", "sam", "juniper"},
+	},
+	{
+		board: "screen", who: "sam", hoursAgo: 24 * 40, quietDays: 21,
+		title: "Movies for a rainy day, old ones welcome",
+		body:  "It's been raining all week, so here's what I rewatch on days like this: slow, quiet, and calm by the end.\n\nNo titles, just hints. Guess away: a convenience store night shift, a small seaside town, a cat and an old man, twelve hours on a train.",
+		replies: []reply{
+			{"juniper", "Got the train one", 0},
+			{"pixel", "A cat and an old man, I know this one!", 0},
+			{"nightowl", "Saved for the next rainy weekend", 0},
+			{"mochi", "The night shift one is a favorite of mine too", 0},
+		},
+		reactions: map[string][]string{"nightowl": {"👍"}, "juniper": {"😮"}},
+		bookmarks: []string{"mochi", "nightowl", "juniper"},
+	},
+	{
+		board: "screen", who: "juniper", hoursAgo: 24 * 190, quietDays: 150,
+		title: "Found my 2019 anime spreadsheet. I followed twenty shows a season",
+		body:  "Cleaning up an old laptop and there it was: a spreadsheet with air days and the episode I was on.\n\nThree on Monday, five on Wednesday, eight over the weekend. Checking for new episodes was the first thing I did after school.\n\nThese days I'm happy if I finish three shows a season. Did shows get worse, or did I get old?",
+		replies: []reply{
+			{"pixel", "Twenty is wild. Ten was my max", 0},
+			{"nightowl", "Getting old +1. I see 24 episodes and hesitate", 0},
+			{"sam", "Fellow spreadsheet person. I rated every episode", 0},
+			{"mochi", "Waiting for subs every week was a whole ritual", 0},
+		},
+		reactions: map[string][]string{"pixel": {"👍"}, "nightowl": {"😂"}},
+		bookmarks: []string{"mochi", "sam"},
 	},
 }
 

@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent/migrate"
 
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/comment"
@@ -29,6 +30,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
@@ -52,6 +54,8 @@ type Client struct {
 	Schema *migrate.Schema
 	// Board is the client for interacting with the Board builders.
 	Board *BoardClient
+	// Bookmark is the client for interacting with the Bookmark builders.
+	Bookmark *BookmarkClient
 	// ChangeLog is the client for interacting with the ChangeLog builders.
 	ChangeLog *ChangeLogClient
 	// Checkin is the client for interacting with the Checkin builders.
@@ -86,6 +90,8 @@ type Client struct {
 	Reaction *ReactionClient
 	// Report is the client for interacting with the Report builders.
 	Report *ReportClient
+	// Salvage is the client for interacting with the Salvage builders.
+	Salvage *SalvageClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// Setting is the client for interacting with the Setting builders.
@@ -112,6 +118,7 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.Board = NewBoardClient(c.config)
+	c.Bookmark = NewBookmarkClient(c.config)
 	c.ChangeLog = NewChangeLogClient(c.config)
 	c.Checkin = NewCheckinClient(c.config)
 	c.Comment = NewCommentClient(c.config)
@@ -129,6 +136,7 @@ func (c *Client) init() {
 	c.Post = NewPostClient(c.config)
 	c.Reaction = NewReactionClient(c.config)
 	c.Report = NewReportClient(c.config)
+	c.Salvage = NewSalvageClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.Setting = NewSettingClient(c.config)
 	c.Thread = NewThreadClient(c.config)
@@ -229,6 +237,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ctx:          ctx,
 		config:       cfg,
 		Board:        NewBoardClient(cfg),
+		Bookmark:     NewBookmarkClient(cfg),
 		ChangeLog:    NewChangeLogClient(cfg),
 		Checkin:      NewCheckinClient(cfg),
 		Comment:      NewCommentClient(cfg),
@@ -246,6 +255,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Post:         NewPostClient(cfg),
 		Reaction:     NewReactionClient(cfg),
 		Report:       NewReportClient(cfg),
+		Salvage:      NewSalvageClient(cfg),
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
 		Thread:       NewThreadClient(cfg),
@@ -273,6 +283,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ctx:          ctx,
 		config:       cfg,
 		Board:        NewBoardClient(cfg),
+		Bookmark:     NewBookmarkClient(cfg),
 		ChangeLog:    NewChangeLogClient(cfg),
 		Checkin:      NewCheckinClient(cfg),
 		Comment:      NewCommentClient(cfg),
@@ -290,6 +301,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Post:         NewPostClient(cfg),
 		Reaction:     NewReactionClient(cfg),
 		Report:       NewReportClient(cfg),
+		Salvage:      NewSalvageClient(cfg),
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
 		Thread:       NewThreadClient(cfg),
@@ -326,10 +338,10 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Board, c.ChangeLog, c.Checkin, c.Comment, c.DiceRoll, c.Draw, c.DrawWinner,
-		c.ExpLog, c.Identity, c.ModLog, c.Notification, c.Passkey, c.Poll,
-		c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Session, c.Setting,
-		c.Thread, c.Upload, c.User, c.UserBadge, c.UserToken,
+		c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.Comment, c.DiceRoll, c.Draw,
+		c.DrawWinner, c.ExpLog, c.Identity, c.ModLog, c.Notification, c.Passkey,
+		c.Poll, c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Salvage,
+		c.Session, c.Setting, c.Thread, c.Upload, c.User, c.UserBadge, c.UserToken,
 	} {
 		n.Use(hooks...)
 	}
@@ -339,10 +351,10 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Board, c.ChangeLog, c.Checkin, c.Comment, c.DiceRoll, c.Draw, c.DrawWinner,
-		c.ExpLog, c.Identity, c.ModLog, c.Notification, c.Passkey, c.Poll,
-		c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Session, c.Setting,
-		c.Thread, c.Upload, c.User, c.UserBadge, c.UserToken,
+		c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.Comment, c.DiceRoll, c.Draw,
+		c.DrawWinner, c.ExpLog, c.Identity, c.ModLog, c.Notification, c.Passkey,
+		c.Poll, c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Salvage,
+		c.Session, c.Setting, c.Thread, c.Upload, c.User, c.UserBadge, c.UserToken,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -353,6 +365,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *BoardMutation:
 		return c.Board.mutate(ctx, m)
+	case *BookmarkMutation:
+		return c.Bookmark.mutate(ctx, m)
 	case *ChangeLogMutation:
 		return c.ChangeLog.mutate(ctx, m)
 	case *CheckinMutation:
@@ -387,6 +401,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Reaction.mutate(ctx, m)
 	case *ReportMutation:
 		return c.Report.mutate(ctx, m)
+	case *SalvageMutation:
+		return c.Salvage.mutate(ctx, m)
 	case *SessionMutation:
 		return c.Session.mutate(ctx, m)
 	case *SettingMutation:
@@ -552,6 +568,171 @@ func (c *BoardClient) mutate(ctx context.Context, m *BoardMutation) (Value, erro
 		return (&BoardDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Board mutation op: %q", m.Op())
+	}
+}
+
+// BookmarkClient is a client for the Bookmark schema.
+type BookmarkClient struct {
+	config
+}
+
+// NewBookmarkClient returns a client for the Bookmark from the given config.
+func NewBookmarkClient(c config) *BookmarkClient {
+	return &BookmarkClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `bookmark.Hooks(f(g(h())))`.
+func (c *BookmarkClient) Use(hooks ...Hook) {
+	c.hooks.Bookmark = append(c.hooks.Bookmark, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `bookmark.Intercept(f(g(h())))`.
+func (c *BookmarkClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Bookmark = append(c.inters.Bookmark, interceptors...)
+}
+
+// Create returns a builder for creating a Bookmark entity.
+func (c *BookmarkClient) Create() *BookmarkCreate {
+	mutation := newBookmarkMutation(c.config, OpCreate)
+	return &BookmarkCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Bookmark entities.
+func (c *BookmarkClient) CreateBulk(builders ...*BookmarkCreate) *BookmarkCreateBulk {
+	return &BookmarkCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *BookmarkClient) MapCreateBulk(slice any, setFunc func(*BookmarkCreate, int)) *BookmarkCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &BookmarkCreateBulk{err: fmt.Errorf("calling to BookmarkClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*BookmarkCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &BookmarkCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Bookmark.
+func (c *BookmarkClient) Update() *BookmarkUpdate {
+	mutation := newBookmarkMutation(c.config, OpUpdate)
+	return &BookmarkUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *BookmarkClient) UpdateOne(_m *Bookmark) *BookmarkUpdateOne {
+	mutation := newBookmarkMutation(c.config, OpUpdateOne, withBookmark(_m))
+	return &BookmarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *BookmarkClient) UpdateOneID(id int) *BookmarkUpdateOne {
+	mutation := newBookmarkMutation(c.config, OpUpdateOne, withBookmarkID(id))
+	return &BookmarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Bookmark.
+func (c *BookmarkClient) Delete() *BookmarkDelete {
+	mutation := newBookmarkMutation(c.config, OpDelete)
+	return &BookmarkDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *BookmarkClient) DeleteOne(_m *Bookmark) *BookmarkDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *BookmarkClient) DeleteOneID(id int) *BookmarkDeleteOne {
+	builder := c.Delete().Where(bookmark.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &BookmarkDeleteOne{builder}
+}
+
+// Query returns a query builder for Bookmark.
+func (c *BookmarkClient) Query() *BookmarkQuery {
+	return &BookmarkQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeBookmark},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Bookmark entity by its id.
+func (c *BookmarkClient) Get(ctx context.Context, id int) (*Bookmark, error) {
+	return c.Query().Where(bookmark.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *BookmarkClient) GetX(ctx context.Context, id int) *Bookmark {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a Bookmark.
+func (c *BookmarkClient) QueryUser(_m *Bookmark) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(bookmark.Table, bookmark.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, bookmark.UserTable, bookmark.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryThread queries the thread edge of a Bookmark.
+func (c *BookmarkClient) QueryThread(_m *Bookmark) *ThreadQuery {
+	query := (&ThreadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(bookmark.Table, bookmark.FieldID, id),
+			sqlgraph.To(thread.Table, thread.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, bookmark.ThreadTable, bookmark.ThreadColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *BookmarkClient) Hooks() []Hook {
+	return c.hooks.Bookmark
+}
+
+// Interceptors returns the client interceptors.
+func (c *BookmarkClient) Interceptors() []Interceptor {
+	return c.inters.Bookmark
+}
+
+func (c *BookmarkClient) mutate(ctx context.Context, m *BookmarkMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&BookmarkCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&BookmarkUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&BookmarkUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&BookmarkDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Bookmark mutation op: %q", m.Op())
 	}
 }
 
@@ -3456,6 +3637,155 @@ func (c *ReportClient) mutate(ctx context.Context, m *ReportMutation) (Value, er
 	}
 }
 
+// SalvageClient is a client for the Salvage schema.
+type SalvageClient struct {
+	config
+}
+
+// NewSalvageClient returns a client for the Salvage from the given config.
+func NewSalvageClient(c config) *SalvageClient {
+	return &SalvageClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `salvage.Hooks(f(g(h())))`.
+func (c *SalvageClient) Use(hooks ...Hook) {
+	c.hooks.Salvage = append(c.hooks.Salvage, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `salvage.Intercept(f(g(h())))`.
+func (c *SalvageClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Salvage = append(c.inters.Salvage, interceptors...)
+}
+
+// Create returns a builder for creating a Salvage entity.
+func (c *SalvageClient) Create() *SalvageCreate {
+	mutation := newSalvageMutation(c.config, OpCreate)
+	return &SalvageCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Salvage entities.
+func (c *SalvageClient) CreateBulk(builders ...*SalvageCreate) *SalvageCreateBulk {
+	return &SalvageCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SalvageClient) MapCreateBulk(slice any, setFunc func(*SalvageCreate, int)) *SalvageCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SalvageCreateBulk{err: fmt.Errorf("calling to SalvageClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SalvageCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SalvageCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Salvage.
+func (c *SalvageClient) Update() *SalvageUpdate {
+	mutation := newSalvageMutation(c.config, OpUpdate)
+	return &SalvageUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SalvageClient) UpdateOne(_m *Salvage) *SalvageUpdateOne {
+	mutation := newSalvageMutation(c.config, OpUpdateOne, withSalvage(_m))
+	return &SalvageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SalvageClient) UpdateOneID(id int) *SalvageUpdateOne {
+	mutation := newSalvageMutation(c.config, OpUpdateOne, withSalvageID(id))
+	return &SalvageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Salvage.
+func (c *SalvageClient) Delete() *SalvageDelete {
+	mutation := newSalvageMutation(c.config, OpDelete)
+	return &SalvageDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SalvageClient) DeleteOne(_m *Salvage) *SalvageDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SalvageClient) DeleteOneID(id int) *SalvageDeleteOne {
+	builder := c.Delete().Where(salvage.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SalvageDeleteOne{builder}
+}
+
+// Query returns a query builder for Salvage.
+func (c *SalvageClient) Query() *SalvageQuery {
+	return &SalvageQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSalvage},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Salvage entity by its id.
+func (c *SalvageClient) Get(ctx context.Context, id int) (*Salvage, error) {
+	return c.Query().Where(salvage.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SalvageClient) GetX(ctx context.Context, id int) *Salvage {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryThread queries the thread edge of a Salvage.
+func (c *SalvageClient) QueryThread(_m *Salvage) *ThreadQuery {
+	query := (&ThreadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(salvage.Table, salvage.FieldID, id),
+			sqlgraph.To(thread.Table, thread.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, salvage.ThreadTable, salvage.ThreadColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SalvageClient) Hooks() []Hook {
+	return c.hooks.Salvage
+}
+
+// Interceptors returns the client interceptors.
+func (c *SalvageClient) Interceptors() []Interceptor {
+	return c.inters.Salvage
+}
+
+func (c *SalvageClient) mutate(ctx context.Context, m *SalvageMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SalvageCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SalvageUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SalvageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SalvageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Salvage mutation op: %q", m.Op())
+	}
+}
+
 // SessionClient is a client for the Session schema.
 type SessionClient struct {
 	config
@@ -3935,6 +4265,38 @@ func (c *ThreadClient) QueryDraws(_m *Thread) *DrawQuery {
 			sqlgraph.From(thread.Table, thread.FieldID, id),
 			sqlgraph.To(draw.Table, draw.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, thread.DrawsTable, thread.DrawsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryBookmarks queries the bookmarks edge of a Thread.
+func (c *ThreadClient) QueryBookmarks(_m *Thread) *BookmarkQuery {
+	query := (&BookmarkClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, id),
+			sqlgraph.To(bookmark.Table, bookmark.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.BookmarksTable, thread.BookmarksColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySalvages queries the salvages edge of a Thread.
+func (c *ThreadClient) QuerySalvages(_m *Thread) *SalvageQuery {
+	query := (&SalvageClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, id),
+			sqlgraph.To(salvage.Table, salvage.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.SalvagesTable, thread.SalvagesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -4560,6 +4922,22 @@ func (c *UserClient) QueryBadges(_m *User) *UserBadgeQuery {
 	return query
 }
 
+// QueryBookmarks queries the bookmarks edge of a User.
+func (c *UserClient) QueryBookmarks(_m *User) *BookmarkQuery {
+	query := (&BookmarkClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(bookmark.Table, bookmark.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.BookmarksTable, user.BookmarksColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -4886,16 +5264,16 @@ func (c *UserTokenClient) mutate(ctx context.Context, m *UserTokenMutation) (Val
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Board, ChangeLog, Checkin, Comment, DiceRoll, Draw, DrawWinner, ExpLog,
-		Identity, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
-		Reaction, Report, Session, Setting, Thread, Upload, User, UserBadge,
-		UserToken []ent.Hook
+		Board, Bookmark, ChangeLog, Checkin, Comment, DiceRoll, Draw, DrawWinner,
+		ExpLog, Identity, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
+		Post, Reaction, Report, Salvage, Session, Setting, Thread, Upload, User,
+		UserBadge, UserToken []ent.Hook
 	}
 	inters struct {
-		Board, ChangeLog, Checkin, Comment, DiceRoll, Draw, DrawWinner, ExpLog,
-		Identity, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
-		Reaction, Report, Session, Setting, Thread, Upload, User, UserBadge,
-		UserToken []ent.Interceptor
+		Board, Bookmark, ChangeLog, Checkin, Comment, DiceRoll, Draw, DrawWinner,
+		ExpLog, Identity, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
+		Post, Reaction, Report, Salvage, Session, Setting, Thread, Upload, User,
+		UserBadge, UserToken []ent.Interceptor
 	}
 )
 

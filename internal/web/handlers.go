@@ -47,6 +47,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /t/{id}/draw", s.requireUser(s.draw))
 	mux.HandleFunc("GET /live", s.liveStream)
 	mux.HandleFunc("POST /p/{id}/react", s.requireUser(s.react))
+	mux.HandleFunc("POST /t/{id}/bookmark", s.requireUser(s.bookmark))
 	mux.HandleFunc("GET /p/{id}/edit", s.requireUser(s.editForm))
 	mux.HandleFunc("POST /p/{id}/edit", s.requireUser(s.editPost))
 	mux.HandleFunc("POST /p/{id}/delete", s.requireUser(s.deletePost))
@@ -303,6 +304,11 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		s.serverError(w, r, err)
 		return
 	}
+	v.Page = page
+	if v.Bookmarked, err = s.svc.Bookmarked(ctx, viewer, t.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	// 被抽中过的楼层标上"抽中"；抽过楼的话第一页 1 楼下面放抽楼结果。
 	if v.Drawn, err = s.svc.DrawnPosts(ctx, t.ID); err != nil {
 		s.serverError(w, r, err)
@@ -336,6 +342,10 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		return
 	}
 	if d.People, err = s.svc.ThreadPeople(ctx, t.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.SunkDay, err = s.svc.ThreadSalvage(ctx, t.ID); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -489,6 +499,42 @@ func (s *Server) react(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, views.FloorURL(p.ThreadID, p.Floor))
 }
 
+// bookmark 收藏或取消收藏一个主题（on=1 收藏，on=0 取消）。开了 JS 时只换掉按钮，
+// 没开 JS 时回到原来那一页。
+func (s *Server) bookmark(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	if !s.allow(s.reactLimit, r) {
+		s.errorPage(w, r, http.StatusTooManyRequests)
+		return
+	}
+	ctx := r.Context()
+	on := r.PostFormValue("on") == "1"
+	n, err := s.svc.SetBookmark(ctx, currentUser(ctx), id, on)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	page := min(max(atoi(r.PostFormValue("page"), 1), 1), 1000)
+	if isHTMX(r) {
+		t, err := s.svc.Thread(ctx, id)
+		if err != nil {
+			s.handleErr(w, r, err)
+			return
+		}
+		t.BookmarkCount = n
+		s.render(w, r, http.StatusOK, views.BookmarkButton(t, on, true, page))
+		return
+	}
+	redirect(w, r, views.ThreadPageURL(id, page))
+}
+
 // ---- 发帖 ----
 
 func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
@@ -599,8 +645,19 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) {
 	ctx := r.Context()
 	d := views.UserData{Profile: u, Page: min(max(atoi(r.URL.Query().Get("page"), 1), 1), 1000), TitleValue: u.Title}
+	me := currentUser(ctx)
+	self := me != nil && me.ID == u.ID
+	tab := r.URL.Query().Get("tab")
+	if tab == "bookmarks" && !self {
+		tab = "" // 收藏只有本人看得到，别人打开这个地址看到的是主题标签
+	}
 	var err error
-	switch r.URL.Query().Get("tab") {
+	switch tab {
+	case "bookmarks":
+		d.Tab = "bookmarks"
+		if d.Bookmarks, d.HasMore, err = s.svc.UserBookmarks(ctx, u.ID, d.Page); err != nil {
+			return d, err
+		}
 	case "replies":
 		d.Tab = "replies"
 		if d.Replies, d.HasMore, err = s.svc.UserReplies(ctx, u.ID, d.Page); err != nil {
@@ -629,9 +686,11 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		return d, err
 	}
 	d.Checkin = s.svc.CheckinStateOf(u)
-	me := currentUser(ctx)
-	if me != nil && me.ID == u.ID {
+	if self {
 		d.IsSelf = true
+		if d.BookmarkCount, err = s.svc.BookmarkCountOf(ctx, u.ID); err != nil {
+			return d, err
+		}
 		d.CanCheckin = s.svc.CanCheckin(me)
 		d.TitleForm = me.Role == user.RoleAdmin || s.svc.CanSetOwnTitle(me)
 	} else if forum.CanModerate(me) {

@@ -72,6 +72,7 @@ const (
 	BadgeCrit        = "crit"         // 大成功：20 面以上的骰子全掷出最大点
 	BadgeFumble      = "fumble"       // 大失败：20 面以上的骰子全掷出 1
 	BadgeNightOwl    = "night_owl"    // 夜猫子：站点时间凌晨 2 点到 5 点发帖
+	BadgeSalvaged    = "salvaged"     // 重见天日：沉下去的主题被"今日沉星"捞起来
 )
 
 // 拿勋章的门槛。
@@ -101,6 +102,7 @@ var Badges = []Badge{
 	{Key: BadgeChatterbox, Group: BadgeGroupCommunity, Tier: TierSilver, Goal: ChatterboxReplies},
 	{Key: BadgePopular, Group: BadgeGroupCommunity, Tier: TierSilver, Goal: PopularReactions},
 	{Key: BadgeHotMaker, Group: BadgeGroupCommunity, Tier: TierGold, Goal: HotMakerReplies},
+	{Key: BadgeSalvaged, Group: BadgeGroupCommunity, Tier: TierSilver},
 	{Key: BadgeSofa, Group: BadgeGroupFloors, Tier: TierBronze},
 	{Key: BadgeRoundFloor, Group: BadgeGroupFloors, Tier: TierSilver},
 	{Key: BadgeStreak7, Group: BadgeGroupCheckin, Tier: TierBronze, Goal: 7},

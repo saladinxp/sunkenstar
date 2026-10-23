@@ -90,6 +90,11 @@ func ReactionCount(v int) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldReactionCount, v))
 }
 
+// BookmarkCount applies equality check predicate on the "bookmark_count" field. It's identical to BookmarkCountEQ.
+func BookmarkCount(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldBookmarkCount, v))
+}
+
 // HotScore applies equality check predicate on the "hot_score" field. It's identical to HotScoreEQ.
 func HotScore(v float64) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldHotScore, v))
@@ -438,6 +443,46 @@ func ReactionCountLT(v int) predicate.Thread {
 // ReactionCountLTE applies the LTE predicate on the "reaction_count" field.
 func ReactionCountLTE(v int) predicate.Thread {
 	return predicate.Thread(sql.FieldLTE(FieldReactionCount, v))
+}
+
+// BookmarkCountEQ applies the EQ predicate on the "bookmark_count" field.
+func BookmarkCountEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldBookmarkCount, v))
+}
+
+// BookmarkCountNEQ applies the NEQ predicate on the "bookmark_count" field.
+func BookmarkCountNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldBookmarkCount, v))
+}
+
+// BookmarkCountIn applies the In predicate on the "bookmark_count" field.
+func BookmarkCountIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldBookmarkCount, vs...))
+}
+
+// BookmarkCountNotIn applies the NotIn predicate on the "bookmark_count" field.
+func BookmarkCountNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldBookmarkCount, vs...))
+}
+
+// BookmarkCountGT applies the GT predicate on the "bookmark_count" field.
+func BookmarkCountGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldBookmarkCount, v))
+}
+
+// BookmarkCountGTE applies the GTE predicate on the "bookmark_count" field.
+func BookmarkCountGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldBookmarkCount, v))
+}
+
+// BookmarkCountLT applies the LT predicate on the "bookmark_count" field.
+func BookmarkCountLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldBookmarkCount, v))
+}
+
+// BookmarkCountLTE applies the LTE predicate on the "bookmark_count" field.
+func BookmarkCountLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldBookmarkCount, v))
 }
 
 // HotScoreEQ applies the EQ predicate on the "hot_score" field.
@@ -1370,6 +1415,52 @@ func HasDraws() predicate.Thread {
 func HasDrawsWith(preds ...predicate.Draw) predicate.Thread {
 	return predicate.Thread(func(s *sql.Selector) {
 		step := newDrawsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasBookmarks applies the HasEdge predicate on the "bookmarks" edge.
+func HasBookmarks() predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, BookmarksTable, BookmarksColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasBookmarksWith applies the HasEdge predicate on the "bookmarks" edge with a given conditions (other predicates).
+func HasBookmarksWith(preds ...predicate.Bookmark) predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := newBookmarksStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasSalvages applies the HasEdge predicate on the "salvages" edge.
+func HasSalvages() predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, SalvagesTable, SalvagesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSalvagesWith applies the HasEdge predicate on the "salvages" edge with a given conditions (other predicates).
+func HasSalvagesWith(preds ...predicate.Salvage) predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := newSalvagesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

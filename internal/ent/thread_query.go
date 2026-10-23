@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"math"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
+	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 
@@ -34,6 +36,8 @@ type ThreadQuery struct {
 	withPosts      *PostQuery
 	withPoll       *PollQuery
 	withDraws      *DrawQuery
+	withBookmarks  *BookmarkQuery
+	withSalvages   *SalvageQuery
 	modifiers      []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -196,6 +200,50 @@ func (_q *ThreadQuery) QueryDraws() *DrawQuery {
 			sqlgraph.From(thread.Table, thread.FieldID, selector),
 			sqlgraph.To(draw.Table, draw.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, thread.DrawsTable, thread.DrawsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryBookmarks chains the current query on the "bookmarks" edge.
+func (_q *ThreadQuery) QueryBookmarks() *BookmarkQuery {
+	query := (&BookmarkClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, selector),
+			sqlgraph.To(bookmark.Table, bookmark.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.BookmarksTable, thread.BookmarksColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySalvages chains the current query on the "salvages" edge.
+func (_q *ThreadQuery) QuerySalvages() *SalvageQuery {
+	query := (&SalvageClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, selector),
+			sqlgraph.To(salvage.Table, salvage.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.SalvagesTable, thread.SalvagesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -401,6 +449,8 @@ func (_q *ThreadQuery) Clone() *ThreadQuery {
 		withPosts:      _q.withPosts.Clone(),
 		withPoll:       _q.withPoll.Clone(),
 		withDraws:      _q.withDraws.Clone(),
+		withBookmarks:  _q.withBookmarks.Clone(),
+		withSalvages:   _q.withSalvages.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -471,6 +521,28 @@ func (_q *ThreadQuery) WithDraws(opts ...func(*DrawQuery)) *ThreadQuery {
 		opt(query)
 	}
 	_q.withDraws = query
+	return _q
+}
+
+// WithBookmarks tells the query-builder to eager-load the nodes that are connected to
+// the "bookmarks" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ThreadQuery) WithBookmarks(opts ...func(*BookmarkQuery)) *ThreadQuery {
+	query := (&BookmarkClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withBookmarks = query
+	return _q
+}
+
+// WithSalvages tells the query-builder to eager-load the nodes that are connected to
+// the "salvages" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ThreadQuery) WithSalvages(opts ...func(*SalvageQuery)) *ThreadQuery {
+	query := (&SalvageClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSalvages = query
 	return _q
 }
 
@@ -552,13 +624,15 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 	var (
 		nodes       = []*Thread{}
 		_spec       = _q.querySpec()
-		loadedTypes = [6]bool{
+		loadedTypes = [8]bool{
 			_q.withBoard != nil,
 			_q.withAuthor != nil,
 			_q.withLastPoster != nil,
 			_q.withPosts != nil,
 			_q.withPoll != nil,
 			_q.withDraws != nil,
+			_q.withBookmarks != nil,
+			_q.withSalvages != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -617,6 +691,20 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 		if err := _q.loadDraws(ctx, query, nodes,
 			func(n *Thread) { n.Edges.Draws = []*Draw{} },
 			func(n *Thread, e *Draw) { n.Edges.Draws = append(n.Edges.Draws, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withBookmarks; query != nil {
+		if err := _q.loadBookmarks(ctx, query, nodes,
+			func(n *Thread) { n.Edges.Bookmarks = []*Bookmark{} },
+			func(n *Thread, e *Bookmark) { n.Edges.Bookmarks = append(n.Edges.Bookmarks, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSalvages; query != nil {
+		if err := _q.loadSalvages(ctx, query, nodes,
+			func(n *Thread) { n.Edges.Salvages = []*Salvage{} },
+			func(n *Thread, e *Salvage) { n.Edges.Salvages = append(n.Edges.Salvages, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -785,6 +873,66 @@ func (_q *ThreadQuery) loadDraws(ctx context.Context, query *DrawQuery, nodes []
 	}
 	query.Where(predicate.Draw(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(thread.DrawsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ThreadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ThreadQuery) loadBookmarks(ctx context.Context, query *BookmarkQuery, nodes []*Thread, init func(*Thread), assign func(*Thread, *Bookmark)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Thread)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(bookmark.FieldThreadID)
+	}
+	query.Where(predicate.Bookmark(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(thread.BookmarksColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ThreadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ThreadQuery) loadSalvages(ctx context.Context, query *SalvageQuery, nodes []*Thread, init func(*Thread), assign func(*Thread, *Salvage)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Thread)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(salvage.FieldThreadID)
+	}
+	query.Where(predicate.Salvage(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(thread.SalvagesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

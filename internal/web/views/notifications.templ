@@ -2,6 +2,7 @@ package views
 
 import (
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/i18n"
 )
 
@@ -71,11 +72,22 @@ templ NotificationsPage(p Page, d NotificationsData) {
 templ notifItem(n *ent.Notification) {
 	<li class={ "notif", templ.KV("notif-new", n.ReadAt == nil) }>
 		<a class="notif-link" href={ templ.SafeURL(notifURL(n)) }>
-			<span class={ avatarClass(n.Edges.Actor.Username) } aria-hidden="true">{ initial(n.Edges.Actor.Username) }</span>
+			if n.Kind == notification.KindSalvage {
+				// 沉星通知不是谁做的，头像换成沉星的小图
+				<span class="av notif-sunk" aria-hidden="true">
+					@sunkGlyph("18")
+				</span>
+			} else {
+				<span class={ avatarClass(n.Edges.Actor.Username) } aria-hidden="true">{ initial(n.Edges.Actor.Username) }</span>
+			}
 			<span class="notif-main">
 				// 三行：谁做了什么（时间靠右）、哪个帖子哪层楼、说了什么
 				<span class="notif-line">
-					<b>{ n.Edges.Actor.Username }</b>
+					if n.Kind == notification.KindSalvage {
+						<b>{ i18n.T(ctx, "sunk.today") }</b>
+					} else {
+						<b>{ n.Edges.Actor.Username }</b>
+					}
 					<span class={ "notif-kind", "notif-" + string(n.Kind) }>{ i18n.T(ctx, "notif." + string(n.Kind)) }</span>
 					<time class="notif-time" datetime={ isoTime(n.CreatedAt) } title={ fullTime(n.CreatedAt) }>{ i18n.RelTime(ctx, n.CreatedAt) }</time>
 				</span>

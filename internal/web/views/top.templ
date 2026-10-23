@@ -101,6 +101,7 @@ templ TopPage(p Page, d TopData) {
 					}
 				</section>
 			</div>
+			@sunkRecent(d.Sunk)
 		</div>
 	}
 }
@@ -119,10 +120,10 @@ templ topCardHead(id, key, en, icon string) {
 }
 
 // todayStrip 是首页第一页顶上的"今日看点"：左边今日话题（"聊两句"去发帖，下面列今天的几个话题帖），
-// 右边最近 24 小时的最佳楼层。只有一样时占满一行。
+// 右边最近 24 小时的最佳楼层，只有一样时占满一行；下面一整行是今日沉星。
 templ todayStrip(p Page, d *TodayData) {
 	if d != nil {
-		<section class={ "today", templ.KV("today-both", d.HasTopic && d.Best != nil) } aria-label={ i18n.T(ctx, "today.heading") }>
+		<section class={ "today", templ.KV("today-both", d.HasTopic && d.Best != nil), templ.KV("today-has-sunk", d.Sunk != nil) } aria-label={ i18n.T(ctx, "today.heading") }>
 			if d.HasTopic {
 				<article class="today-card today-topic">
 					<p class="today-kicker">
@@ -172,6 +173,9 @@ templ todayStrip(p Page, d *TodayData) {
 						<span class="today-rx">{ i18n.T(ctx, "top.best_n", b.Reactions) }</span>
 					</p>
 				</article>
+			}
+			if d.Sunk != nil {
+				@sunkCard(d.Sunk)
 			}
 		</section>
 	}

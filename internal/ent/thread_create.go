@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 	"time"
@@ -97,6 +99,20 @@ func (_c *ThreadCreate) SetReactionCount(v int) *ThreadCreate {
 func (_c *ThreadCreate) SetNillableReactionCount(v *int) *ThreadCreate {
 	if v != nil {
 		_c.SetReactionCount(*v)
+	}
+	return _c
+}
+
+// SetBookmarkCount sets the "bookmark_count" field.
+func (_c *ThreadCreate) SetBookmarkCount(v int) *ThreadCreate {
+	_c.mutation.SetBookmarkCount(v)
+	return _c
+}
+
+// SetNillableBookmarkCount sets the "bookmark_count" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableBookmarkCount(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetBookmarkCount(*v)
 	}
 	return _c
 }
@@ -403,6 +419,36 @@ func (_c *ThreadCreate) AddDraws(v ...*Draw) *ThreadCreate {
 	return _c.AddDrawIDs(ids...)
 }
 
+// AddBookmarkIDs adds the "bookmarks" edge to the Bookmark entity by IDs.
+func (_c *ThreadCreate) AddBookmarkIDs(ids ...int) *ThreadCreate {
+	_c.mutation.AddBookmarkIDs(ids...)
+	return _c
+}
+
+// AddBookmarks adds the "bookmarks" edges to the Bookmark entity.
+func (_c *ThreadCreate) AddBookmarks(v ...*Bookmark) *ThreadCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddBookmarkIDs(ids...)
+}
+
+// AddSalvageIDs adds the "salvages" edge to the Salvage entity by IDs.
+func (_c *ThreadCreate) AddSalvageIDs(ids ...int) *ThreadCreate {
+	_c.mutation.AddSalvageIDs(ids...)
+	return _c
+}
+
+// AddSalvages adds the "salvages" edges to the Salvage entity.
+func (_c *ThreadCreate) AddSalvages(v ...*Salvage) *ThreadCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddSalvageIDs(ids...)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_c *ThreadCreate) Mutation() *ThreadMutation {
 	return _c.mutation
@@ -453,6 +499,10 @@ func (_c *ThreadCreate) defaults() {
 	if _, ok := _c.mutation.ReactionCount(); !ok {
 		v := thread.DefaultReactionCount
 		_c.mutation.SetReactionCount(v)
+	}
+	if _, ok := _c.mutation.BookmarkCount(); !ok {
+		v := thread.DefaultBookmarkCount
+		_c.mutation.SetBookmarkCount(v)
 	}
 	if _, ok := _c.mutation.HotScore(); !ok {
 		v := thread.DefaultHotScore
@@ -548,6 +598,14 @@ func (_c *ThreadCreate) check() error {
 	if v, ok := _c.mutation.ReactionCount(); ok {
 		if err := thread.ReactionCountValidator(v); err != nil {
 			return &ValidationError{Name: "reaction_count", err: fmt.Errorf(`ent: validator failed for field "Thread.reaction_count": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.BookmarkCount(); !ok {
+		return &ValidationError{Name: "bookmark_count", err: errors.New(`ent: missing required field "Thread.bookmark_count"`)}
+	}
+	if v, ok := _c.mutation.BookmarkCount(); ok {
+		if err := thread.BookmarkCountValidator(v); err != nil {
+			return &ValidationError{Name: "bookmark_count", err: fmt.Errorf(`ent: validator failed for field "Thread.bookmark_count": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.HotScore(); !ok {
@@ -689,6 +747,10 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ReactionCount(); ok {
 		_spec.SetField(thread.FieldReactionCount, field.TypeInt, value)
 		_node.ReactionCount = value
+	}
+	if value, ok := _c.mutation.BookmarkCount(); ok {
+		_spec.SetField(thread.FieldBookmarkCount, field.TypeInt, value)
+		_node.BookmarkCount = value
 	}
 	if value, ok := _c.mutation.HotScore(); ok {
 		_spec.SetField(thread.FieldHotScore, field.TypeFloat64, value)
@@ -853,6 +915,38 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.BookmarksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.BookmarksTable,
+			Columns: []string{thread.BookmarksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(bookmark.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SalvagesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.SalvagesTable,
+			Columns: []string{thread.SalvagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(salvage.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
 }
 
@@ -986,6 +1080,24 @@ func (u *ThreadUpsert) UpdateReactionCount() *ThreadUpsert {
 // AddReactionCount adds v to the "reaction_count" field.
 func (u *ThreadUpsert) AddReactionCount(v int) *ThreadUpsert {
 	u.Add(thread.FieldReactionCount, v)
+	return u
+}
+
+// SetBookmarkCount sets the "bookmark_count" field.
+func (u *ThreadUpsert) SetBookmarkCount(v int) *ThreadUpsert {
+	u.Set(thread.FieldBookmarkCount, v)
+	return u
+}
+
+// UpdateBookmarkCount sets the "bookmark_count" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateBookmarkCount() *ThreadUpsert {
+	u.SetExcluded(thread.FieldBookmarkCount)
+	return u
+}
+
+// AddBookmarkCount adds v to the "bookmark_count" field.
+func (u *ThreadUpsert) AddBookmarkCount(v int) *ThreadUpsert {
+	u.Add(thread.FieldBookmarkCount, v)
 	return u
 }
 
@@ -1369,6 +1481,27 @@ func (u *ThreadUpsertOne) AddReactionCount(v int) *ThreadUpsertOne {
 func (u *ThreadUpsertOne) UpdateReactionCount() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateReactionCount()
+	})
+}
+
+// SetBookmarkCount sets the "bookmark_count" field.
+func (u *ThreadUpsertOne) SetBookmarkCount(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetBookmarkCount(v)
+	})
+}
+
+// AddBookmarkCount adds v to the "bookmark_count" field.
+func (u *ThreadUpsertOne) AddBookmarkCount(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddBookmarkCount(v)
+	})
+}
+
+// UpdateBookmarkCount sets the "bookmark_count" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateBookmarkCount() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateBookmarkCount()
 	})
 }
 
@@ -1958,6 +2091,27 @@ func (u *ThreadUpsertBulk) AddReactionCount(v int) *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) UpdateReactionCount() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateReactionCount()
+	})
+}
+
+// SetBookmarkCount sets the "bookmark_count" field.
+func (u *ThreadUpsertBulk) SetBookmarkCount(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetBookmarkCount(v)
+	})
+}
+
+// AddBookmarkCount adds v to the "bookmark_count" field.
+func (u *ThreadUpsertBulk) AddBookmarkCount(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddBookmarkCount(v)
+	})
+}
+
+// UpdateBookmarkCount sets the "bookmark_count" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateBookmarkCount() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateBookmarkCount()
 	})
 }
 

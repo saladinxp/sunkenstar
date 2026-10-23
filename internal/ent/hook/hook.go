@@ -20,6 +20,18 @@ func (f BoardFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BoardMutation", m)
 }
 
+// The BookmarkFunc type is an adapter to allow the use of ordinary
+// function as Bookmark mutator.
+type BookmarkFunc func(context.Context, *ent.BookmarkMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f BookmarkFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.BookmarkMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.BookmarkMutation", m)
+}
+
 // The ChangeLogFunc type is an adapter to allow the use of ordinary
 // function as ChangeLog mutator.
 type ChangeLogFunc func(context.Context, *ent.ChangeLogMutation) (ent.Value, error)
@@ -222,6 +234,18 @@ func (f ReportFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ReportMutation", m)
+}
+
+// The SalvageFunc type is an adapter to allow the use of ordinary
+// function as Salvage mutator.
+type SalvageFunc func(context.Context, *ent.SalvageMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SalvageFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SalvageMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SalvageMutation", m)
 }
 
 // The SessionFunc type is an adapter to allow the use of ordinary
