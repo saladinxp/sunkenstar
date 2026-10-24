@@ -18,6 +18,9 @@ type ChangeLog func(*sql.Selector)
 // Checkin is the predicate function for checkin builders.
 type Checkin func(*sql.Selector)
 
+// CoinLog is the predicate function for coinlog builders.
+type CoinLog func(*sql.Selector)
+
 // Comment is the predicate function for comment builders.
 type Comment func(*sql.Selector)
 
@@ -75,6 +78,9 @@ type Setting func(*sql.Selector)
 // Thread is the predicate function for thread builders.
 type Thread func(*sql.Selector)
 
+// Tip is the predicate function for tip builders.
+type Tip func(*sql.Selector)
+
 // Upload is the predicate function for upload builders.
 type Upload func(*sql.Selector)
 
@@ -83,6 +89,9 @@ type User func(*sql.Selector)
 
 // UserBadge is the predicate function for userbadge builders.
 type UserBadge func(*sql.Selector)
+
+// UserFrame is the predicate function for userframe builders.
+type UserFrame func(*sql.Selector)
 
 // UserToken is the predicate function for usertoken builders.
 type UserToken func(*sql.Selector)

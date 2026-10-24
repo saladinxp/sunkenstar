@@ -571,13 +571,15 @@ func (d ThreadData) participants() []string {
 // Viewer 是渲染楼层时"谁在看"：决定显示哪些按钮，以及删除楼层的人叫什么。
 type Viewer struct {
 	User       *ent.User
-	Names      map[int]string        // 用户 ID → 用户名，只装删除了楼层或主题的人
-	Muted      bool                  // 被禁言了，或者还没验证邮箱：不显示回复、编辑、回应、举报
-	Reported   map[int]bool          // 自己举报过、还没处理的楼层
-	Drawn      map[int]bool          // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
-	Badges     map[int][]forum.Badge // 楼层作者 ID → 楼层头部显示的小勋章（银和金，最多 PostBadges 枚）
-	Bookmarked bool                  // 看的人收藏了这个主题
-	Page       int                   // 正在看第几页（收藏按钮没开 JS 时提交完回到这一页）
+	Names      map[int]string         // 用户 ID → 用户名，只装删除了楼层或主题的人
+	Muted      bool                   // 被禁言了，或者还没验证邮箱：不显示回复、编辑、回应、举报
+	Reported   map[int]bool           // 自己举报过、还没处理的楼层
+	Drawn      map[int]bool           // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
+	Badges     map[int][]forum.Badge  // 楼层作者 ID → 楼层头部显示的小勋章（银和金，最多 PostBadges 枚）
+	Bookmarked bool                   // 看的人收藏了这个主题
+	Page       int                    // 正在看第几页（收藏按钮没开 JS 时提交完回到这一页）
+	Tippers    map[int][]forum.Tipper // 楼层 ID → 给这层楼打赏过的人（打赏多的在前）
+	TipLeft    int                    // 看的人今天还能打赏多少星砂
 }
 
 // PostBadges 是楼层头部最多显示几枚小勋章。
@@ -623,7 +625,7 @@ func (v Viewer) canReport(t *ent.Thread, p *ent.Post) bool {
 
 // hasActs 表示楼层底部要不要显示操作区。
 func (v Viewer) hasActs(t *ent.Thread, p *ent.Post) bool {
-	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p) || v.canDrawAt(t, p)
+	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p) || v.canDrawAt(t, p) || v.canTip(t, p)
 }
 
 // canDraw 表示能在这个主题里抽楼（楼主或版主；被禁言了不行）。
@@ -1312,11 +1314,14 @@ type UserData struct {
 
 	Unverified bool // 这个人还没验证邮箱（只对版主和管理员有值）
 
-	Checkin    forum.CheckinState // 签到情况
-	CanCheckin bool               // 看自己的主页，今天还能签到
-	TitleForm  bool               // 看自己的主页，能自己改头衔（到了等级，或者是管理员）
-	TitleValue string             // 头衔输入框里的值
-	TitleErr   string             // 改头衔出错时的文案键
+	Checkin     forum.CheckinState // 签到情况
+	CanCheckin  bool               // 看自己的主页，今天还能签到
+	TitleForm   bool               // 看自己的主页，能自己改头衔（到了等级，或者是管理员）
+	TitleValue  string             // 头衔输入框里的值
+	TitleErr    string             // 改头衔出错时的文案键
+	CoinsErr    string             // 管理员调星砂出错时的文案键
+	CoinsAmount string             // 出错时数额框里的值
+	CoinsNote   string             // 出错时原因框里的值
 
 	Badges   []forum.EarnedBadge // 拿到的勋章（资料卡上那一排和勋章标签）
 	Holders  map[string]int      // 勋章标签：每枚勋章有几个人拿到了

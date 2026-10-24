@@ -7,6 +7,7 @@ import (
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/checkin"
+	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
@@ -27,9 +28,11 @@ import (
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
+	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
 	"time"
 )
@@ -173,6 +176,36 @@ func init() {
 	checkinDescCreatedAt := checkinFields[4].Descriptor()
 	// checkin.DefaultCreatedAt holds the default value on creation for the created_at field.
 	checkin.DefaultCreatedAt = checkinDescCreatedAt.Default.(func() time.Time)
+	coinlogFields := schema.CoinLog{}.Fields()
+	_ = coinlogFields
+	// coinlogDescNote is the schema descriptor for note field.
+	coinlogDescNote := coinlogFields[6].Descriptor()
+	// coinlog.DefaultNote holds the default value on creation for the note field.
+	coinlog.DefaultNote = coinlogDescNote.Default.(string)
+	// coinlog.NoteValidator is a validator for the "note" field. It is called by the builders before save.
+	coinlog.NoteValidator = coinlogDescNote.Validators[0].(func(string) error)
+	// coinlogDescDay is the schema descriptor for day field.
+	coinlogDescDay := coinlogFields[7].Descriptor()
+	// coinlog.DayValidator is a validator for the "day" field. It is called by the builders before save.
+	coinlog.DayValidator = func() func(string) error {
+		validators := coinlogDescDay.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(day string) error {
+			for _, fn := range fns {
+				if err := fn(day); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// coinlogDescCreatedAt is the schema descriptor for created_at field.
+	coinlogDescCreatedAt := coinlogFields[8].Descriptor()
+	// coinlog.DefaultCreatedAt holds the default value on creation for the created_at field.
+	coinlog.DefaultCreatedAt = coinlogDescCreatedAt.Default.(func() time.Time)
 	commentFields := schema.Comment{}.Fields()
 	_ = commentFields
 	// commentDescBody is the schema descriptor for body field.
@@ -494,6 +527,14 @@ func init() {
 	postDescBody := postFields[3].Descriptor()
 	// post.BodyValidator is a validator for the "body" field. It is called by the builders before save.
 	post.BodyValidator = postDescBody.Validators[0].(func(string) error)
+	// postDescTipTotal is the schema descriptor for tip_total field.
+	postDescTipTotal := postFields[9].Descriptor()
+	// post.DefaultTipTotal holds the default value on creation for the tip_total field.
+	post.DefaultTipTotal = postDescTipTotal.Default.(int)
+	// postDescTipCount is the schema descriptor for tip_count field.
+	postDescTipCount := postFields[10].Descriptor()
+	// post.DefaultTipCount holds the default value on creation for the tip_count field.
+	post.DefaultTipCount = postDescTipCount.Default.(int)
 	reactionFields := schema.Reaction{}.Fields()
 	_ = reactionFields
 	// reactionDescEmoji is the schema descriptor for emoji field.
@@ -741,6 +782,34 @@ func init() {
 	thread.DefaultTopic = threadDescTopic.Default.(string)
 	// thread.TopicValidator is a validator for the "topic" field. It is called by the builders before save.
 	thread.TopicValidator = threadDescTopic.Validators[0].(func(string) error)
+	tipFields := schema.Tip{}.Fields()
+	_ = tipFields
+	// tipDescAmount is the schema descriptor for amount field.
+	tipDescAmount := tipFields[3].Descriptor()
+	// tip.AmountValidator is a validator for the "amount" field. It is called by the builders before save.
+	tip.AmountValidator = tipDescAmount.Validators[0].(func(int) error)
+	// tipDescDay is the schema descriptor for day field.
+	tipDescDay := tipFields[4].Descriptor()
+	// tip.DayValidator is a validator for the "day" field. It is called by the builders before save.
+	tip.DayValidator = func() func(string) error {
+		validators := tipDescDay.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(day string) error {
+			for _, fn := range fns {
+				if err := fn(day); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// tipDescCreatedAt is the schema descriptor for created_at field.
+	tipDescCreatedAt := tipFields[5].Descriptor()
+	// tip.DefaultCreatedAt holds the default value on creation for the created_at field.
+	tip.DefaultCreatedAt = tipDescCreatedAt.Default.(func() time.Time)
 	uploadFields := schema.Upload{}.Fields()
 	_ = uploadFields
 	// uploadDescKey is the schema descriptor for key field.
@@ -922,8 +991,22 @@ func init() {
 	userDescCheckinTotal := userFields[17].Descriptor()
 	// user.DefaultCheckinTotal holds the default value on creation for the checkin_total field.
 	user.DefaultCheckinTotal = userDescCheckinTotal.Default.(int)
+	// userDescCoins is the schema descriptor for coins field.
+	userDescCoins := userFields[18].Descriptor()
+	// user.DefaultCoins holds the default value on creation for the coins field.
+	user.DefaultCoins = userDescCoins.Default.(int)
+	// userDescCoinLevel is the schema descriptor for coin_level field.
+	userDescCoinLevel := userFields[19].Descriptor()
+	// user.DefaultCoinLevel holds the default value on creation for the coin_level field.
+	user.DefaultCoinLevel = userDescCoinLevel.Default.(int)
+	// userDescFrame is the schema descriptor for frame field.
+	userDescFrame := userFields[20].Descriptor()
+	// user.DefaultFrame holds the default value on creation for the frame field.
+	user.DefaultFrame = userDescFrame.Default.(string)
+	// user.FrameValidator is a validator for the "frame" field. It is called by the builders before save.
+	user.FrameValidator = userDescFrame.Validators[0].(func(string) error)
 	// userDescWebauthnID is the schema descriptor for webauthn_id field.
-	userDescWebauthnID := userFields[18].Descriptor()
+	userDescWebauthnID := userFields[21].Descriptor()
 	// user.WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	user.WebauthnIDValidator = userDescWebauthnID.Validators[0].(func(string) error)
 	userbadgeFields := schema.UserBadge{}.Fields()
@@ -950,6 +1033,34 @@ func init() {
 	userbadgeDescCreatedAt := userbadgeFields[3].Descriptor()
 	// userbadge.DefaultCreatedAt holds the default value on creation for the created_at field.
 	userbadge.DefaultCreatedAt = userbadgeDescCreatedAt.Default.(func() time.Time)
+	userframeFields := schema.UserFrame{}.Fields()
+	_ = userframeFields
+	// userframeDescFrame is the schema descriptor for frame field.
+	userframeDescFrame := userframeFields[1].Descriptor()
+	// userframe.FrameValidator is a validator for the "frame" field. It is called by the builders before save.
+	userframe.FrameValidator = func() func(string) error {
+		validators := userframeDescFrame.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(frame string) error {
+			for _, fn := range fns {
+				if err := fn(frame); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// userframeDescPrice is the schema descriptor for price field.
+	userframeDescPrice := userframeFields[2].Descriptor()
+	// userframe.DefaultPrice holds the default value on creation for the price field.
+	userframe.DefaultPrice = userframeDescPrice.Default.(int)
+	// userframeDescCreatedAt is the schema descriptor for created_at field.
+	userframeDescCreatedAt := userframeFields[3].Descriptor()
+	// userframe.DefaultCreatedAt holds the default value on creation for the created_at field.
+	userframe.DefaultCreatedAt = userframeDescCreatedAt.Default.(func() time.Time)
 	usertokenFields := schema.UserToken{}.Fields()
 	_ = usertokenFields
 	// usertokenDescTokenHash is the schema descriptor for token_hash field.

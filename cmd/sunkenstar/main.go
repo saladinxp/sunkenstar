@@ -122,6 +122,11 @@ func open(ctx context.Context, cfg *config.Config) (*forum.Service, func(), erro
 		client.Close()
 		return nil, nil, fmt.Errorf("补发勋章失败：%w", err)
 	}
+	// 升级到有星砂的版本后第一次打开：按现在的等级补发升级奖励（只做一次）。
+	if _, err := svc.BackfillCoins(ctx); err != nil {
+		client.Close()
+		return nil, nil, fmt.Errorf("补发星砂失败：%w", err)
+	}
 	return svc, func() { client.Close() }, nil
 }
 

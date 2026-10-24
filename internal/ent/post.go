@@ -41,6 +41,10 @@ type Post struct {
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// DeletedBy holds the value of the "deleted_by" field.
 	DeletedBy *int `json:"deleted_by,omitempty"`
+	// TipTotal holds the value of the "tip_total" field.
+	TipTotal int `json:"tip_total,omitempty"`
+	// TipCount holds the value of the "tip_count" field.
+	TipCount int `json:"tip_count,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the PostQuery when eager-loading is set.
 	Edges        PostEdges `json:"edges"`
@@ -65,9 +69,11 @@ type PostEdges struct {
 	DiceRolls []*DiceRoll `json:"dice_rolls,omitempty"`
 	// DrawWins holds the value of the draw_wins edge.
 	DrawWins []*DrawWinner `json:"draw_wins,omitempty"`
+	// Tips holds the value of the tips edge.
+	Tips []*Tip `json:"tips,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [8]bool
+	loadedTypes [9]bool
 }
 
 // ThreadOrErr returns the Thread value or an error if the edge
@@ -146,12 +152,21 @@ func (e PostEdges) DrawWinsOrErr() ([]*DrawWinner, error) {
 	return nil, &NotLoadedError{edge: "draw_wins"}
 }
 
+// TipsOrErr returns the Tips value or an error if the edge
+// was not loaded in eager-loading.
+func (e PostEdges) TipsOrErr() ([]*Tip, error) {
+	if e.loadedTypes[8] {
+		return e.Tips, nil
+	}
+	return nil, &NotLoadedError{edge: "tips"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Post) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case post.FieldID, post.FieldThreadID, post.FieldAuthorID, post.FieldFloor, post.FieldReplyToFloor, post.FieldDeletedBy:
+		case post.FieldID, post.FieldThreadID, post.FieldAuthorID, post.FieldFloor, post.FieldReplyToFloor, post.FieldDeletedBy, post.FieldTipTotal, post.FieldTipCount:
 			values[i] = new(sql.NullInt64)
 		case post.FieldBody, post.FieldBodyHTML:
 			values[i] = new(sql.NullString)
@@ -248,6 +263,18 @@ func (_m *Post) assignValues(columns []string, values []any) error {
 				_m.DeletedBy = new(int)
 				*_m.DeletedBy = int(value.Int64)
 			}
+		case post.FieldTipTotal:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field tip_total", values[i])
+			} else if value.Valid {
+				_m.TipTotal = int(value.Int64)
+			}
+		case post.FieldTipCount:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field tip_count", values[i])
+			} else if value.Valid {
+				_m.TipCount = int(value.Int64)
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -299,6 +326,11 @@ func (_m *Post) QueryDiceRolls() *DiceRollQuery {
 // QueryDrawWins queries the "draw_wins" edge of the Post entity.
 func (_m *Post) QueryDrawWins() *DrawWinnerQuery {
 	return NewPostClient(_m.config).QueryDrawWins(_m)
+}
+
+// QueryTips queries the "tips" edge of the Post entity.
+func (_m *Post) QueryTips() *TipQuery {
+	return NewPostClient(_m.config).QueryTips(_m)
 }
 
 // Update returns a builder for updating this Post.
@@ -364,6 +396,12 @@ func (_m *Post) String() string {
 		builder.WriteString("deleted_by=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("tip_total=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TipTotal))
+	builder.WriteString(", ")
+	builder.WriteString("tip_count=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TipCount))
 	builder.WriteByte(')')
 	return builder.String()
 }

@@ -122,6 +122,40 @@ var (
 			},
 		},
 	}
+	// CoinLogsColumns holds the columns for the "coin_logs" table.
+	CoinLogsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "amount", Type: field.TypeInt},
+		{Name: "balance", Type: field.TypeInt},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin"}},
+		{Name: "post_id", Type: field.TypeInt, Nullable: true},
+		{Name: "other_id", Type: field.TypeInt, Nullable: true},
+		{Name: "note", Type: field.TypeString, Size: 600, Default: ""},
+		{Name: "day", Type: field.TypeString, Size: 10},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// CoinLogsTable holds the schema information for the "coin_logs" table.
+	CoinLogsTable = &schema.Table{
+		Name:       "coin_logs",
+		Columns:    CoinLogsColumns,
+		PrimaryKey: []*schema.Column{CoinLogsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "coin_logs_users_coin_logs",
+				Columns:    []*schema.Column{CoinLogsColumns[9]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "coinlog_user_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{CoinLogsColumns[9], CoinLogsColumns[8]},
+			},
+		},
+	}
 	// CommentsColumns holds the columns for the "comments" table.
 	CommentsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -374,7 +408,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -412,7 +446,7 @@ var (
 	// NotificationsColumns holds the columns for the "notifications" table.
 	NotificationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip"}},
 		{Name: "read_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "comment_id", Type: field.TypeInt, Nullable: true},
@@ -611,6 +645,8 @@ var (
 		{Name: "edited_at", Type: field.TypeTime, Nullable: true},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 		{Name: "deleted_by", Type: field.TypeInt, Nullable: true},
+		{Name: "tip_total", Type: field.TypeInt, Default: 0},
+		{Name: "tip_count", Type: field.TypeInt, Default: 0},
 		{Name: "thread_id", Type: field.TypeInt},
 		{Name: "author_id", Type: field.TypeInt},
 	}
@@ -622,13 +658,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "posts_threads_posts",
-				Columns:    []*schema.Column{PostsColumns[10]},
+				Columns:    []*schema.Column{PostsColumns[12]},
 				RefColumns: []*schema.Column{ThreadsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "posts_users_posts",
-				Columns:    []*schema.Column{PostsColumns[11]},
+				Columns:    []*schema.Column{PostsColumns[13]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -637,12 +673,12 @@ var (
 			{
 				Name:    "post_thread_id_floor",
 				Unique:  true,
-				Columns: []*schema.Column{PostsColumns[10], PostsColumns[3]},
+				Columns: []*schema.Column{PostsColumns[12], PostsColumns[3]},
 			},
 			{
 				Name:    "post_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{PostsColumns[11]},
+				Columns: []*schema.Column{PostsColumns[13]},
 			},
 			{
 				Name:    "post_created_at",
@@ -901,6 +937,59 @@ var (
 			},
 		},
 	}
+	// TipsColumns holds the columns for the "tips" table.
+	TipsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "amount", Type: field.TypeInt},
+		{Name: "day", Type: field.TypeString, Size: 10},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "post_id", Type: field.TypeInt},
+		{Name: "from_id", Type: field.TypeInt},
+		{Name: "to_id", Type: field.TypeInt},
+	}
+	// TipsTable holds the schema information for the "tips" table.
+	TipsTable = &schema.Table{
+		Name:       "tips",
+		Columns:    TipsColumns,
+		PrimaryKey: []*schema.Column{TipsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "tips_posts_tips",
+				Columns:    []*schema.Column{TipsColumns[4]},
+				RefColumns: []*schema.Column{PostsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "tips_users_tips_sent",
+				Columns:    []*schema.Column{TipsColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "tips_users_tips_received",
+				Columns:    []*schema.Column{TipsColumns[6]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "tip_post_id",
+				Unique:  false,
+				Columns: []*schema.Column{TipsColumns[4]},
+			},
+			{
+				Name:    "tip_from_id_day",
+				Unique:  false,
+				Columns: []*schema.Column{TipsColumns[5], TipsColumns[2]},
+			},
+			{
+				Name:    "tip_to_id",
+				Unique:  false,
+				Columns: []*schema.Column{TipsColumns[6]},
+			},
+		},
+	}
 	// UploadsColumns holds the columns for the "uploads" table.
 	UploadsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -962,6 +1051,9 @@ var (
 		{Name: "checkin_day", Type: field.TypeString, Size: 10, Default: ""},
 		{Name: "checkin_streak", Type: field.TypeInt, Default: 0},
 		{Name: "checkin_total", Type: field.TypeInt, Default: 0},
+		{Name: "coins", Type: field.TypeInt, Default: 0},
+		{Name: "coin_level", Type: field.TypeInt, Default: 1},
+		{Name: "frame", Type: field.TypeString, Size: 40, Default: ""},
 		{Name: "webauthn_id", Type: field.TypeString, Unique: true, Nullable: true, Size: 64},
 	}
 	// UsersTable holds the schema information for the "users" table.
@@ -997,6 +1089,35 @@ var (
 				Name:    "userbadge_user_id_badge",
 				Unique:  true,
 				Columns: []*schema.Column{UserBadgesColumns[5], UserBadgesColumns[1]},
+			},
+		},
+	}
+	// UserFramesColumns holds the columns for the "user_frames" table.
+	UserFramesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "frame", Type: field.TypeString, Size: 40},
+		{Name: "price", Type: field.TypeInt, Default: 0},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// UserFramesTable holds the schema information for the "user_frames" table.
+	UserFramesTable = &schema.Table{
+		Name:       "user_frames",
+		Columns:    UserFramesColumns,
+		PrimaryKey: []*schema.Column{UserFramesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "user_frames_users_frames",
+				Columns:    []*schema.Column{UserFramesColumns[4]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "userframe_user_id_frame",
+				Unique:  true,
+				Columns: []*schema.Column{UserFramesColumns[4], UserFramesColumns[1]},
 			},
 		},
 	}
@@ -1042,6 +1163,7 @@ var (
 		BookmarksTable,
 		ChangeLogsTable,
 		CheckinsTable,
+		CoinLogsTable,
 		CommentsTable,
 		DiceRollsTable,
 		DrawsTable,
@@ -1061,9 +1183,11 @@ var (
 		SessionsTable,
 		SettingsTable,
 		ThreadsTable,
+		TipsTable,
 		UploadsTable,
 		UsersTable,
 		UserBadgesTable,
+		UserFramesTable,
 		UserTokensTable,
 	}
 )
@@ -1075,6 +1199,7 @@ func init() {
 		Table: "change_logs",
 	}
 	CheckinsTable.ForeignKeys[0].RefTable = UsersTable
+	CoinLogsTable.ForeignKeys[0].RefTable = UsersTable
 	CommentsTable.ForeignKeys[0].RefTable = PostsTable
 	CommentsTable.ForeignKeys[1].RefTable = UsersTable
 	CommentsTable.ForeignKeys[2].RefTable = UsersTable
@@ -1111,7 +1236,11 @@ func init() {
 	ThreadsTable.ForeignKeys[0].RefTable = BoardsTable
 	ThreadsTable.ForeignKeys[1].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[2].RefTable = UsersTable
+	TipsTable.ForeignKeys[0].RefTable = PostsTable
+	TipsTable.ForeignKeys[1].RefTable = UsersTable
+	TipsTable.ForeignKeys[2].RefTable = UsersTable
 	UploadsTable.ForeignKeys[0].RefTable = UsersTable
 	UserBadgesTable.ForeignKeys[0].RefTable = UsersTable
+	UserFramesTable.ForeignKeys[0].RefTable = UsersTable
 	UserTokensTable.ForeignKeys[0].RefTable = UsersTable
 }

@@ -282,7 +282,7 @@ templ topicSide(d ThreadData) {
 	<section class="side-card">
 		if a := d.Thread.Edges.Author; a != nil {
 			<a class="side-op" href={ userURL(a.Username) }>
-				<span class={ avatarClass(a.Username) } aria-hidden="true">{ initial(a.Username) }</span>
+				<span class={ avatarClass(a.Username) + frameClass(a) } aria-hidden="true">{ initial(a.Username) }</span>
 				<span class="side-op-text">
 					<b>{ a.Username }</b>
 					<span>
@@ -385,7 +385,7 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 // postItem 是 PostItem 的内容；1 楼还可能带着投票卡（pv 不为空，revote 是点了"改投"）和抽楼结果（draws）。
 templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer, cm CommentBlock, pv *forum.PollView, revote bool, draws []*ent.Draw) {
 	<li class={ "post", templ.KV("post-op", post.Floor == 1), templ.KV("post-del", post.DeletedAt != nil) } id={ "f" + itoa(post.Floor) }>
-		<a class={ avatarClass(authorName(post.Edges.Author)) } href={ userURL(authorName(post.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(post.Edges.Author)) }</a>
+		<a class={ avatarClass(authorName(post.Edges.Author)) + frameClass(post.Edges.Author) } href={ userURL(authorName(post.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(post.Edges.Author)) }</a>
 		<div class="post-main">
 			<header class="post-head">
 				<a class="post-author" href={ userURL(authorName(post.Edges.Author)) }>{ authorName(post.Edges.Author) }</a>
@@ -439,9 +439,12 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 					if post.Floor == 1 {
 						@BookmarkButton(t, v.Bookmarked, v.LoggedIn(), v.Page)
 					}
-					@Reactions(post.ID, reactions, v.canReact(t))
+					@Reactions(post.ID, reactions, v.canReact(t), v.tipShown(t, post))
 					if v.hasActs(t, post) {
 						<span class="post-acts">
+							if v.canTip(t, post) {
+								@TipBox(post, v.tipState(post))
+							}
 							if v.canDrawAt(t, post) {
 								<a href={ drawURL(t.ID) } class="act act-draw">{ i18n.T(ctx, "draw.act") }</a>
 							}
@@ -619,8 +622,9 @@ templ ReportDone() {
 }
 
 // Reactions 是一层楼的表情回应条。点击后 HTMX 只替换这一条。
-templ Reactions(postID int, rs []forum.ReactionCount, canReact bool) {
+templ Reactions(postID int, rs []forum.ReactionCount, canReact bool, tips int) {
 	<div class="reactions" id={ "r" + itoa(postID) }>
+		@tipChip(tips)
 		for _, r := range rs {
 			if canReact {
 				<form method="post" action={ reactURL(postID) } hx-post={ reactURL(postID) } hx-target={ "#r" + itoa(postID) } hx-swap="outerHTML" class="inline">

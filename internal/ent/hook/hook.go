@@ -56,6 +56,18 @@ func (f CheckinFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CheckinMutation", m)
 }
 
+// The CoinLogFunc type is an adapter to allow the use of ordinary
+// function as CoinLog mutator.
+type CoinLogFunc func(context.Context, *ent.CoinLogMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f CoinLogFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.CoinLogMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CoinLogMutation", m)
+}
+
 // The CommentFunc type is an adapter to allow the use of ordinary
 // function as Comment mutator.
 type CommentFunc func(context.Context, *ent.CommentMutation) (ent.Value, error)
@@ -284,6 +296,18 @@ func (f ThreadFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ThreadMutation", m)
 }
 
+// The TipFunc type is an adapter to allow the use of ordinary
+// function as Tip mutator.
+type TipFunc func(context.Context, *ent.TipMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TipFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TipMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TipMutation", m)
+}
+
 // The UploadFunc type is an adapter to allow the use of ordinary
 // function as Upload mutator.
 type UploadFunc func(context.Context, *ent.UploadMutation) (ent.Value, error)
@@ -318,6 +342,18 @@ func (f UserBadgeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserBadgeMutation", m)
+}
+
+// The UserFrameFunc type is an adapter to allow the use of ordinary
+// function as UserFrame mutator.
+type UserFrameFunc func(context.Context, *ent.UserFrameMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f UserFrameFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.UserFrameMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserFrameMutation", m)
 }
 
 // The UserTokenFunc type is an adapter to allow the use of ordinary

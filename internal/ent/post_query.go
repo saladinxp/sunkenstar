@@ -16,6 +16,7 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/user"
 
 	"entgo.io/ent"
@@ -39,6 +40,7 @@ type PostQuery struct {
 	withComments      *CommentQuery
 	withDiceRolls     *DiceRollQuery
 	withDrawWins      *DrawWinnerQuery
+	withTips          *TipQuery
 	modifiers         []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -252,6 +254,28 @@ func (_q *PostQuery) QueryDrawWins() *DrawWinnerQuery {
 	return query
 }
 
+// QueryTips chains the current query on the "tips" edge.
+func (_q *PostQuery) QueryTips() *TipQuery {
+	query := (&TipClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, selector),
+			sqlgraph.To(tip.Table, tip.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.TipsTable, post.TipsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // First returns the first Post entity from the query.
 // Returns a *NotFoundError when no Post was found.
 func (_q *PostQuery) First(ctx context.Context) (*Post, error) {
@@ -452,6 +476,7 @@ func (_q *PostQuery) Clone() *PostQuery {
 		withComments:      _q.withComments.Clone(),
 		withDiceRolls:     _q.withDiceRolls.Clone(),
 		withDrawWins:      _q.withDrawWins.Clone(),
+		withTips:          _q.withTips.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -547,6 +572,17 @@ func (_q *PostQuery) WithDrawWins(opts ...func(*DrawWinnerQuery)) *PostQuery {
 	return _q
 }
 
+// WithTips tells the query-builder to eager-load the nodes that are connected to
+// the "tips" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *PostQuery) WithTips(opts ...func(*TipQuery)) *PostQuery {
+	query := (&TipClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withTips = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -625,7 +661,7 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 	var (
 		nodes       = []*Post{}
 		_spec       = _q.querySpec()
-		loadedTypes = [8]bool{
+		loadedTypes = [9]bool{
 			_q.withThread != nil,
 			_q.withAuthor != nil,
 			_q.withReactions != nil,
@@ -634,6 +670,7 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 			_q.withComments != nil,
 			_q.withDiceRolls != nil,
 			_q.withDrawWins != nil,
+			_q.withTips != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -708,6 +745,13 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 		if err := _q.loadDrawWins(ctx, query, nodes,
 			func(n *Post) { n.Edges.DrawWins = []*DrawWinner{} },
 			func(n *Post, e *DrawWinner) { n.Edges.DrawWins = append(n.Edges.DrawWins, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withTips; query != nil {
+		if err := _q.loadTips(ctx, query, nodes,
+			func(n *Post) { n.Edges.Tips = []*Tip{} },
+			func(n *Post, e *Tip) { n.Edges.Tips = append(n.Edges.Tips, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -937,6 +981,36 @@ func (_q *PostQuery) loadDrawWins(ctx context.Context, query *DrawWinnerQuery, n
 	}
 	query.Where(predicate.DrawWinner(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(post.DrawWinsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.PostID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "post_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *PostQuery) loadTips(ctx context.Context, query *TipQuery, nodes []*Post, init func(*Post), assign func(*Post, *Tip)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Post)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(tip.FieldPostID)
+	}
+	query.Where(predicate.Tip(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(post.TipsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

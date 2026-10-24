@@ -9,6 +9,7 @@ import (
 	"math"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/checkin"
+	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -24,9 +25,11 @@ import (
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
+	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
 
 	"entgo.io/ent"
@@ -64,6 +67,10 @@ type UserQuery struct {
 	withIdentities        *IdentityQuery
 	withBadges            *UserBadgeQuery
 	withBookmarks         *BookmarkQuery
+	withCoinLogs          *CoinLogQuery
+	withTipsSent          *TipQuery
+	withTipsReceived      *TipQuery
+	withFrames            *UserFrameQuery
 	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -585,6 +592,94 @@ func (_q *UserQuery) QueryBookmarks() *BookmarkQuery {
 	return query
 }
 
+// QueryCoinLogs chains the current query on the "coin_logs" edge.
+func (_q *UserQuery) QueryCoinLogs() *CoinLogQuery {
+	query := (&CoinLogClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(coinlog.Table, coinlog.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.CoinLogsTable, user.CoinLogsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryTipsSent chains the current query on the "tips_sent" edge.
+func (_q *UserQuery) QueryTipsSent() *TipQuery {
+	query := (&TipClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(tip.Table, tip.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.TipsSentTable, user.TipsSentColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryTipsReceived chains the current query on the "tips_received" edge.
+func (_q *UserQuery) QueryTipsReceived() *TipQuery {
+	query := (&TipClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(tip.Table, tip.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.TipsReceivedTable, user.TipsReceivedColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryFrames chains the current query on the "frames" edge.
+func (_q *UserQuery) QueryFrames() *UserFrameQuery {
+	query := (&UserFrameClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(userframe.Table, userframe.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.FramesTable, user.FramesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // First returns the first User entity from the query.
 // Returns a *NotFoundError when no User was found.
 func (_q *UserQuery) First(ctx context.Context) (*User, error) {
@@ -799,6 +894,10 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withIdentities:        _q.withIdentities.Clone(),
 		withBadges:            _q.withBadges.Clone(),
 		withBookmarks:         _q.withBookmarks.Clone(),
+		withCoinLogs:          _q.withCoinLogs.Clone(),
+		withTipsSent:          _q.withTipsSent.Clone(),
+		withTipsReceived:      _q.withTipsReceived.Clone(),
+		withFrames:            _q.withFrames.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -1048,6 +1147,50 @@ func (_q *UserQuery) WithBookmarks(opts ...func(*BookmarkQuery)) *UserQuery {
 	return _q
 }
 
+// WithCoinLogs tells the query-builder to eager-load the nodes that are connected to
+// the "coin_logs" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithCoinLogs(opts ...func(*CoinLogQuery)) *UserQuery {
+	query := (&CoinLogClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCoinLogs = query
+	return _q
+}
+
+// WithTipsSent tells the query-builder to eager-load the nodes that are connected to
+// the "tips_sent" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithTipsSent(opts ...func(*TipQuery)) *UserQuery {
+	query := (&TipClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withTipsSent = query
+	return _q
+}
+
+// WithTipsReceived tells the query-builder to eager-load the nodes that are connected to
+// the "tips_received" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithTipsReceived(opts ...func(*TipQuery)) *UserQuery {
+	query := (&TipClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withTipsReceived = query
+	return _q
+}
+
+// WithFrames tells the query-builder to eager-load the nodes that are connected to
+// the "frames" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithFrames(opts ...func(*UserFrameQuery)) *UserQuery {
+	query := (&UserFrameClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withFrames = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -1126,7 +1269,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [22]bool{
+		loadedTypes = [26]bool{
 			_q.withSessions != nil,
 			_q.withThreads != nil,
 			_q.withLastPostedThreads != nil,
@@ -1149,6 +1292,10 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withIdentities != nil,
 			_q.withBadges != nil,
 			_q.withBookmarks != nil,
+			_q.withCoinLogs != nil,
+			_q.withTipsSent != nil,
+			_q.withTipsReceived != nil,
+			_q.withFrames != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -1323,6 +1470,34 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadBookmarks(ctx, query, nodes,
 			func(n *User) { n.Edges.Bookmarks = []*Bookmark{} },
 			func(n *User, e *Bookmark) { n.Edges.Bookmarks = append(n.Edges.Bookmarks, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCoinLogs; query != nil {
+		if err := _q.loadCoinLogs(ctx, query, nodes,
+			func(n *User) { n.Edges.CoinLogs = []*CoinLog{} },
+			func(n *User, e *CoinLog) { n.Edges.CoinLogs = append(n.Edges.CoinLogs, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withTipsSent; query != nil {
+		if err := _q.loadTipsSent(ctx, query, nodes,
+			func(n *User) { n.Edges.TipsSent = []*Tip{} },
+			func(n *User, e *Tip) { n.Edges.TipsSent = append(n.Edges.TipsSent, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withTipsReceived; query != nil {
+		if err := _q.loadTipsReceived(ctx, query, nodes,
+			func(n *User) { n.Edges.TipsReceived = []*Tip{} },
+			func(n *User, e *Tip) { n.Edges.TipsReceived = append(n.Edges.TipsReceived, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withFrames; query != nil {
+		if err := _q.loadFrames(ctx, query, nodes,
+			func(n *User) { n.Edges.Frames = []*UserFrame{} },
+			func(n *User, e *UserFrame) { n.Edges.Frames = append(n.Edges.Frames, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1980,6 +2155,126 @@ func (_q *UserQuery) loadBookmarks(ctx context.Context, query *BookmarkQuery, no
 	}
 	query.Where(predicate.Bookmark(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.BookmarksColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadCoinLogs(ctx context.Context, query *CoinLogQuery, nodes []*User, init func(*User), assign func(*User, *CoinLog)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(coinlog.FieldUserID)
+	}
+	query.Where(predicate.CoinLog(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.CoinLogsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadTipsSent(ctx context.Context, query *TipQuery, nodes []*User, init func(*User), assign func(*User, *Tip)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(tip.FieldFromID)
+	}
+	query.Where(predicate.Tip(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.TipsSentColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.FromID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "from_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadTipsReceived(ctx context.Context, query *TipQuery, nodes []*User, init func(*User), assign func(*User, *Tip)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(tip.FieldToID)
+	}
+	query.Where(predicate.Tip(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.TipsReceivedColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ToID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "to_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadFrames(ctx context.Context, query *UserFrameQuery, nodes []*User, init func(*User), assign func(*User, *UserFrame)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(userframe.FieldUserID)
+	}
+	query.Where(predicate.UserFrame(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.FramesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/salvage"
@@ -122,7 +123,10 @@ func (s *Service) salvageCandidate(ctx context.Context, now time.Time) (*ent.Thr
 			thread.HasPostsWith(post.Floor(1), post.DeletedAtIsNil()),
 			// 被封禁的人的帖子不捞（禁言的可以）
 			thread.Not(thread.HasAuthorWith(user.BanKindEQ(user.BanKindBan), user.Or(user.BanUntilIsNil(), user.BanUntilGT(now)))),
-			func(sel *entsql.Selector) { sel.Where(entsql.ExprP(salvageScoreSQL(sel)+" >= ?", SalvageMinScore)) },
+			func(sel *entsql.Selector) {
+				// 参数要交给构造器写：PostgreSQL 的占位符是 $1，原样的 ? 在那边是个运算符。
+				sel.Where(entsql.P(func(b *entsql.Builder) { b.WriteString(salvageScoreSQL(sel) + " >= ").Arg(SalvageMinScore) }))
+			},
 		).
 		Order(
 			func(sel *entsql.Selector) { sel.OrderExpr(entsql.Expr(salvageScoreSQL(sel) + " DESC")) },
@@ -146,6 +150,9 @@ func (s *Service) salvageNotify(ctx context.Context, tx *ent.Tx, t *ent.Thread, 
 		return err
 	}
 	if err := s.award(ctx, tx, t.AuthorID, BadgeSalvaged, op.ID, now); err != nil {
+		return err
+	}
+	if _, err := s.changeCoins(ctx, tx, t.AuthorID, CoinSalvage, coinlog.ReasonSalvage, coinEntry{postID: op.ID}, now); err != nil {
 		return err
 	}
 	err = tx.Notification.Create().

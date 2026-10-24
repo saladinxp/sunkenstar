@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/checkin"
+	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
@@ -34,9 +35,11 @@ import (
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
+	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
 
 	"entgo.io/ent"
@@ -60,6 +63,8 @@ type Client struct {
 	ChangeLog *ChangeLogClient
 	// Checkin is the client for interacting with the Checkin builders.
 	Checkin *CheckinClient
+	// CoinLog is the client for interacting with the CoinLog builders.
+	CoinLog *CoinLogClient
 	// Comment is the client for interacting with the Comment builders.
 	Comment *CommentClient
 	// DiceRoll is the client for interacting with the DiceRoll builders.
@@ -98,12 +103,16 @@ type Client struct {
 	Setting *SettingClient
 	// Thread is the client for interacting with the Thread builders.
 	Thread *ThreadClient
+	// Tip is the client for interacting with the Tip builders.
+	Tip *TipClient
 	// Upload is the client for interacting with the Upload builders.
 	Upload *UploadClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// UserBadge is the client for interacting with the UserBadge builders.
 	UserBadge *UserBadgeClient
+	// UserFrame is the client for interacting with the UserFrame builders.
+	UserFrame *UserFrameClient
 	// UserToken is the client for interacting with the UserToken builders.
 	UserToken *UserTokenClient
 }
@@ -121,6 +130,7 @@ func (c *Client) init() {
 	c.Bookmark = NewBookmarkClient(c.config)
 	c.ChangeLog = NewChangeLogClient(c.config)
 	c.Checkin = NewCheckinClient(c.config)
+	c.CoinLog = NewCoinLogClient(c.config)
 	c.Comment = NewCommentClient(c.config)
 	c.DiceRoll = NewDiceRollClient(c.config)
 	c.Draw = NewDrawClient(c.config)
@@ -140,9 +150,11 @@ func (c *Client) init() {
 	c.Session = NewSessionClient(c.config)
 	c.Setting = NewSettingClient(c.config)
 	c.Thread = NewThreadClient(c.config)
+	c.Tip = NewTipClient(c.config)
 	c.Upload = NewUploadClient(c.config)
 	c.User = NewUserClient(c.config)
 	c.UserBadge = NewUserBadgeClient(c.config)
+	c.UserFrame = NewUserFrameClient(c.config)
 	c.UserToken = NewUserTokenClient(c.config)
 }
 
@@ -240,6 +252,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Bookmark:     NewBookmarkClient(cfg),
 		ChangeLog:    NewChangeLogClient(cfg),
 		Checkin:      NewCheckinClient(cfg),
+		CoinLog:      NewCoinLogClient(cfg),
 		Comment:      NewCommentClient(cfg),
 		DiceRoll:     NewDiceRollClient(cfg),
 		Draw:         NewDrawClient(cfg),
@@ -259,9 +272,11 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
 		Thread:       NewThreadClient(cfg),
+		Tip:          NewTipClient(cfg),
 		Upload:       NewUploadClient(cfg),
 		User:         NewUserClient(cfg),
 		UserBadge:    NewUserBadgeClient(cfg),
+		UserFrame:    NewUserFrameClient(cfg),
 		UserToken:    NewUserTokenClient(cfg),
 	}, nil
 }
@@ -286,6 +301,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Bookmark:     NewBookmarkClient(cfg),
 		ChangeLog:    NewChangeLogClient(cfg),
 		Checkin:      NewCheckinClient(cfg),
+		CoinLog:      NewCoinLogClient(cfg),
 		Comment:      NewCommentClient(cfg),
 		DiceRoll:     NewDiceRollClient(cfg),
 		Draw:         NewDrawClient(cfg),
@@ -305,9 +321,11 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
 		Thread:       NewThreadClient(cfg),
+		Tip:          NewTipClient(cfg),
 		Upload:       NewUploadClient(cfg),
 		User:         NewUserClient(cfg),
 		UserBadge:    NewUserBadgeClient(cfg),
+		UserFrame:    NewUserFrameClient(cfg),
 		UserToken:    NewUserTokenClient(cfg),
 	}, nil
 }
@@ -338,10 +356,11 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.Comment, c.DiceRoll, c.Draw,
-		c.DrawWinner, c.ExpLog, c.Identity, c.ModLog, c.Notification, c.Passkey,
-		c.Poll, c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Salvage,
-		c.Session, c.Setting, c.Thread, c.Upload, c.User, c.UserBadge, c.UserToken,
+		c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.DiceRoll,
+		c.Draw, c.DrawWinner, c.ExpLog, c.Identity, c.ModLog, c.Notification,
+		c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report,
+		c.Salvage, c.Session, c.Setting, c.Thread, c.Tip, c.Upload, c.User,
+		c.UserBadge, c.UserFrame, c.UserToken,
 	} {
 		n.Use(hooks...)
 	}
@@ -351,10 +370,11 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.Comment, c.DiceRoll, c.Draw,
-		c.DrawWinner, c.ExpLog, c.Identity, c.ModLog, c.Notification, c.Passkey,
-		c.Poll, c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Salvage,
-		c.Session, c.Setting, c.Thread, c.Upload, c.User, c.UserBadge, c.UserToken,
+		c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.DiceRoll,
+		c.Draw, c.DrawWinner, c.ExpLog, c.Identity, c.ModLog, c.Notification,
+		c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report,
+		c.Salvage, c.Session, c.Setting, c.Thread, c.Tip, c.Upload, c.User,
+		c.UserBadge, c.UserFrame, c.UserToken,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -371,6 +391,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ChangeLog.mutate(ctx, m)
 	case *CheckinMutation:
 		return c.Checkin.mutate(ctx, m)
+	case *CoinLogMutation:
+		return c.CoinLog.mutate(ctx, m)
 	case *CommentMutation:
 		return c.Comment.mutate(ctx, m)
 	case *DiceRollMutation:
@@ -409,12 +431,16 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Setting.mutate(ctx, m)
 	case *ThreadMutation:
 		return c.Thread.mutate(ctx, m)
+	case *TipMutation:
+		return c.Tip.mutate(ctx, m)
 	case *UploadMutation:
 		return c.Upload.mutate(ctx, m)
 	case *UserMutation:
 		return c.User.mutate(ctx, m)
 	case *UserBadgeMutation:
 		return c.UserBadge.mutate(ctx, m)
+	case *UserFrameMutation:
+		return c.UserFrame.mutate(ctx, m)
 	case *UserTokenMutation:
 		return c.UserToken.mutate(ctx, m)
 	default:
@@ -1015,6 +1041,155 @@ func (c *CheckinClient) mutate(ctx context.Context, m *CheckinMutation) (Value, 
 		return (&CheckinDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Checkin mutation op: %q", m.Op())
+	}
+}
+
+// CoinLogClient is a client for the CoinLog schema.
+type CoinLogClient struct {
+	config
+}
+
+// NewCoinLogClient returns a client for the CoinLog from the given config.
+func NewCoinLogClient(c config) *CoinLogClient {
+	return &CoinLogClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `coinlog.Hooks(f(g(h())))`.
+func (c *CoinLogClient) Use(hooks ...Hook) {
+	c.hooks.CoinLog = append(c.hooks.CoinLog, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `coinlog.Intercept(f(g(h())))`.
+func (c *CoinLogClient) Intercept(interceptors ...Interceptor) {
+	c.inters.CoinLog = append(c.inters.CoinLog, interceptors...)
+}
+
+// Create returns a builder for creating a CoinLog entity.
+func (c *CoinLogClient) Create() *CoinLogCreate {
+	mutation := newCoinLogMutation(c.config, OpCreate)
+	return &CoinLogCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of CoinLog entities.
+func (c *CoinLogClient) CreateBulk(builders ...*CoinLogCreate) *CoinLogCreateBulk {
+	return &CoinLogCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *CoinLogClient) MapCreateBulk(slice any, setFunc func(*CoinLogCreate, int)) *CoinLogCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &CoinLogCreateBulk{err: fmt.Errorf("calling to CoinLogClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*CoinLogCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &CoinLogCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for CoinLog.
+func (c *CoinLogClient) Update() *CoinLogUpdate {
+	mutation := newCoinLogMutation(c.config, OpUpdate)
+	return &CoinLogUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *CoinLogClient) UpdateOne(_m *CoinLog) *CoinLogUpdateOne {
+	mutation := newCoinLogMutation(c.config, OpUpdateOne, withCoinLog(_m))
+	return &CoinLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *CoinLogClient) UpdateOneID(id int) *CoinLogUpdateOne {
+	mutation := newCoinLogMutation(c.config, OpUpdateOne, withCoinLogID(id))
+	return &CoinLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for CoinLog.
+func (c *CoinLogClient) Delete() *CoinLogDelete {
+	mutation := newCoinLogMutation(c.config, OpDelete)
+	return &CoinLogDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *CoinLogClient) DeleteOne(_m *CoinLog) *CoinLogDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *CoinLogClient) DeleteOneID(id int) *CoinLogDeleteOne {
+	builder := c.Delete().Where(coinlog.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &CoinLogDeleteOne{builder}
+}
+
+// Query returns a query builder for CoinLog.
+func (c *CoinLogClient) Query() *CoinLogQuery {
+	return &CoinLogQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeCoinLog},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a CoinLog entity by its id.
+func (c *CoinLogClient) Get(ctx context.Context, id int) (*CoinLog, error) {
+	return c.Query().Where(coinlog.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *CoinLogClient) GetX(ctx context.Context, id int) *CoinLog {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a CoinLog.
+func (c *CoinLogClient) QueryUser(_m *CoinLog) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(coinlog.Table, coinlog.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, coinlog.UserTable, coinlog.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *CoinLogClient) Hooks() []Hook {
+	return c.hooks.CoinLog
+}
+
+// Interceptors returns the client interceptors.
+func (c *CoinLogClient) Interceptors() []Interceptor {
+	return c.inters.CoinLog
+}
+
+func (c *CoinLogClient) mutate(ctx context.Context, m *CoinLogMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&CoinLogCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&CoinLogUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&CoinLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&CoinLogDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown CoinLog mutation op: %q", m.Op())
 	}
 }
 
@@ -3282,6 +3457,22 @@ func (c *PostClient) QueryDrawWins(_m *Post) *DrawWinnerQuery {
 	return query
 }
 
+// QueryTips queries the tips edge of a Post.
+func (c *PostClient) QueryTips(_m *Post) *TipQuery {
+	query := (&TipClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, id),
+			sqlgraph.To(tip.Table, tip.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.TipsTable, post.TipsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *PostClient) Hooks() []Hook {
 	return c.hooks.Post
@@ -4329,6 +4520,187 @@ func (c *ThreadClient) mutate(ctx context.Context, m *ThreadMutation) (Value, er
 	}
 }
 
+// TipClient is a client for the Tip schema.
+type TipClient struct {
+	config
+}
+
+// NewTipClient returns a client for the Tip from the given config.
+func NewTipClient(c config) *TipClient {
+	return &TipClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `tip.Hooks(f(g(h())))`.
+func (c *TipClient) Use(hooks ...Hook) {
+	c.hooks.Tip = append(c.hooks.Tip, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `tip.Intercept(f(g(h())))`.
+func (c *TipClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Tip = append(c.inters.Tip, interceptors...)
+}
+
+// Create returns a builder for creating a Tip entity.
+func (c *TipClient) Create() *TipCreate {
+	mutation := newTipMutation(c.config, OpCreate)
+	return &TipCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Tip entities.
+func (c *TipClient) CreateBulk(builders ...*TipCreate) *TipCreateBulk {
+	return &TipCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TipClient) MapCreateBulk(slice any, setFunc func(*TipCreate, int)) *TipCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TipCreateBulk{err: fmt.Errorf("calling to TipClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TipCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TipCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Tip.
+func (c *TipClient) Update() *TipUpdate {
+	mutation := newTipMutation(c.config, OpUpdate)
+	return &TipUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TipClient) UpdateOne(_m *Tip) *TipUpdateOne {
+	mutation := newTipMutation(c.config, OpUpdateOne, withTip(_m))
+	return &TipUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TipClient) UpdateOneID(id int) *TipUpdateOne {
+	mutation := newTipMutation(c.config, OpUpdateOne, withTipID(id))
+	return &TipUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Tip.
+func (c *TipClient) Delete() *TipDelete {
+	mutation := newTipMutation(c.config, OpDelete)
+	return &TipDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TipClient) DeleteOne(_m *Tip) *TipDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TipClient) DeleteOneID(id int) *TipDeleteOne {
+	builder := c.Delete().Where(tip.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TipDeleteOne{builder}
+}
+
+// Query returns a query builder for Tip.
+func (c *TipClient) Query() *TipQuery {
+	return &TipQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTip},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Tip entity by its id.
+func (c *TipClient) Get(ctx context.Context, id int) (*Tip, error) {
+	return c.Query().Where(tip.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TipClient) GetX(ctx context.Context, id int) *Tip {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryPost queries the post edge of a Tip.
+func (c *TipClient) QueryPost(_m *Tip) *PostQuery {
+	query := (&PostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tip.Table, tip.FieldID, id),
+			sqlgraph.To(post.Table, post.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, tip.PostTable, tip.PostColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFrom queries the from edge of a Tip.
+func (c *TipClient) QueryFrom(_m *Tip) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tip.Table, tip.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, tip.FromTable, tip.FromColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTo queries the to edge of a Tip.
+func (c *TipClient) QueryTo(_m *Tip) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(tip.Table, tip.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, tip.ToTable, tip.ToColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TipClient) Hooks() []Hook {
+	return c.hooks.Tip
+}
+
+// Interceptors returns the client interceptors.
+func (c *TipClient) Interceptors() []Interceptor {
+	return c.inters.Tip
+}
+
+func (c *TipClient) mutate(ctx context.Context, m *TipMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TipCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TipUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TipUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TipDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Tip mutation op: %q", m.Op())
+	}
+}
+
 // UploadClient is a client for the Upload schema.
 type UploadClient struct {
 	config
@@ -4938,6 +5310,70 @@ func (c *UserClient) QueryBookmarks(_m *User) *BookmarkQuery {
 	return query
 }
 
+// QueryCoinLogs queries the coin_logs edge of a User.
+func (c *UserClient) QueryCoinLogs(_m *User) *CoinLogQuery {
+	query := (&CoinLogClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(coinlog.Table, coinlog.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.CoinLogsTable, user.CoinLogsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTipsSent queries the tips_sent edge of a User.
+func (c *UserClient) QueryTipsSent(_m *User) *TipQuery {
+	query := (&TipClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(tip.Table, tip.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.TipsSentTable, user.TipsSentColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryTipsReceived queries the tips_received edge of a User.
+func (c *UserClient) QueryTipsReceived(_m *User) *TipQuery {
+	query := (&TipClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(tip.Table, tip.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.TipsReceivedTable, user.TipsReceivedColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFrames queries the frames edge of a User.
+func (c *UserClient) QueryFrames(_m *User) *UserFrameQuery {
+	query := (&UserFrameClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(userframe.Table, userframe.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.FramesTable, user.FramesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -5112,6 +5548,155 @@ func (c *UserBadgeClient) mutate(ctx context.Context, m *UserBadgeMutation) (Val
 	}
 }
 
+// UserFrameClient is a client for the UserFrame schema.
+type UserFrameClient struct {
+	config
+}
+
+// NewUserFrameClient returns a client for the UserFrame from the given config.
+func NewUserFrameClient(c config) *UserFrameClient {
+	return &UserFrameClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `userframe.Hooks(f(g(h())))`.
+func (c *UserFrameClient) Use(hooks ...Hook) {
+	c.hooks.UserFrame = append(c.hooks.UserFrame, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `userframe.Intercept(f(g(h())))`.
+func (c *UserFrameClient) Intercept(interceptors ...Interceptor) {
+	c.inters.UserFrame = append(c.inters.UserFrame, interceptors...)
+}
+
+// Create returns a builder for creating a UserFrame entity.
+func (c *UserFrameClient) Create() *UserFrameCreate {
+	mutation := newUserFrameMutation(c.config, OpCreate)
+	return &UserFrameCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of UserFrame entities.
+func (c *UserFrameClient) CreateBulk(builders ...*UserFrameCreate) *UserFrameCreateBulk {
+	return &UserFrameCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *UserFrameClient) MapCreateBulk(slice any, setFunc func(*UserFrameCreate, int)) *UserFrameCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &UserFrameCreateBulk{err: fmt.Errorf("calling to UserFrameClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*UserFrameCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &UserFrameCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for UserFrame.
+func (c *UserFrameClient) Update() *UserFrameUpdate {
+	mutation := newUserFrameMutation(c.config, OpUpdate)
+	return &UserFrameUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *UserFrameClient) UpdateOne(_m *UserFrame) *UserFrameUpdateOne {
+	mutation := newUserFrameMutation(c.config, OpUpdateOne, withUserFrame(_m))
+	return &UserFrameUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *UserFrameClient) UpdateOneID(id int) *UserFrameUpdateOne {
+	mutation := newUserFrameMutation(c.config, OpUpdateOne, withUserFrameID(id))
+	return &UserFrameUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for UserFrame.
+func (c *UserFrameClient) Delete() *UserFrameDelete {
+	mutation := newUserFrameMutation(c.config, OpDelete)
+	return &UserFrameDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *UserFrameClient) DeleteOne(_m *UserFrame) *UserFrameDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *UserFrameClient) DeleteOneID(id int) *UserFrameDeleteOne {
+	builder := c.Delete().Where(userframe.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &UserFrameDeleteOne{builder}
+}
+
+// Query returns a query builder for UserFrame.
+func (c *UserFrameClient) Query() *UserFrameQuery {
+	return &UserFrameQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeUserFrame},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a UserFrame entity by its id.
+func (c *UserFrameClient) Get(ctx context.Context, id int) (*UserFrame, error) {
+	return c.Query().Where(userframe.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *UserFrameClient) GetX(ctx context.Context, id int) *UserFrame {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a UserFrame.
+func (c *UserFrameClient) QueryUser(_m *UserFrame) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(userframe.Table, userframe.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, userframe.UserTable, userframe.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *UserFrameClient) Hooks() []Hook {
+	return c.hooks.UserFrame
+}
+
+// Interceptors returns the client interceptors.
+func (c *UserFrameClient) Interceptors() []Interceptor {
+	return c.inters.UserFrame
+}
+
+func (c *UserFrameClient) mutate(ctx context.Context, m *UserFrameMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&UserFrameCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&UserFrameUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&UserFrameUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&UserFrameDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown UserFrame mutation op: %q", m.Op())
+	}
+}
+
 // UserTokenClient is a client for the UserToken schema.
 type UserTokenClient struct {
 	config
@@ -5264,16 +5849,16 @@ func (c *UserTokenClient) mutate(ctx context.Context, m *UserTokenMutation) (Val
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Board, Bookmark, ChangeLog, Checkin, Comment, DiceRoll, Draw, DrawWinner,
-		ExpLog, Identity, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
-		Post, Reaction, Report, Salvage, Session, Setting, Thread, Upload, User,
-		UserBadge, UserToken []ent.Hook
+		Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, DiceRoll, Draw,
+		DrawWinner, ExpLog, Identity, ModLog, Notification, Passkey, Poll, PollOption,
+		PollVote, Post, Reaction, Report, Salvage, Session, Setting, Thread, Tip,
+		Upload, User, UserBadge, UserFrame, UserToken []ent.Hook
 	}
 	inters struct {
-		Board, Bookmark, ChangeLog, Checkin, Comment, DiceRoll, Draw, DrawWinner,
-		ExpLog, Identity, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
-		Post, Reaction, Report, Salvage, Session, Setting, Thread, Upload, User,
-		UserBadge, UserToken []ent.Interceptor
+		Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, DiceRoll, Draw,
+		DrawWinner, ExpLog, Identity, ModLog, Notification, Passkey, Poll, PollOption,
+		PollVote, Post, Reaction, Report, Salvage, Session, Setting, Thread, Tip,
+		Upload, User, UserBadge, UserFrame, UserToken []ent.Interceptor
 	}
 )
 

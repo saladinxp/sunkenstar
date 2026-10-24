@@ -46,6 +46,13 @@ func (User) Fields() []ent.Field {
 		field.String("checkin_day").MaxLen(10).Default(""),
 		field.Int("checkin_streak").Default(0),
 		field.Int("checkin_total").Default(0),
+		// 星砂：站内虚拟币，星砂流水（coin_logs）的和。只能在站里挣、在站里花，不能充值也不能提现。
+		// 扣的时候用"余额够才扣"的条件更新，不会扣成负数。
+		field.Int("coins").Default(0),
+		// 升级奖励发到第几级了（Lv1 没有奖励，所以从 1 开始）。只往上走：删帖掉了级再升回来不重复发。
+		field.Int("coin_level").Default(1),
+		// 戴着的头像框（forum 包 Frames 里的代号），空表示不戴。
+		field.String("frame").MaxLen(40).Default(""),
 		// webauthn_id 是 Passkey 用的用户句柄：随机 32 字节的 base64url，第一次添加 Passkey 时生成。
 		// 不用数据库 ID，免得通过 Passkey 泄露注册顺序。
 		field.String("webauthn_id").MaxLen(64).Optional().Nillable().Unique(),
@@ -76,5 +83,9 @@ func (User) Edges() []ent.Edge {
 		edge.To("identities", Identity.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("badges", UserBadge.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("bookmarks", Bookmark.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("coin_logs", CoinLog.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("tips_sent", Tip.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("tips_received", Tip.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("frames", UserFrame.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

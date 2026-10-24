@@ -27,6 +27,9 @@ func (Post) Fields() []ent.Field {
 		// deleted_by 是删除的人（作者自己或版主），不建外键，用户本来就不会被删除。
 		field.Time("deleted_at").Optional().Nillable(),
 		field.Int("deleted_by").Optional().Nillable(),
+		// 收到的打赏：一共多少星砂、打赏了几次（tips 表的和，楼层底部直接显示）。
+		field.Int("tip_total").Default(0),
+		field.Int("tip_count").Default(0),
 	}
 }
 
@@ -40,6 +43,7 @@ func (Post) Edges() []ent.Edge {
 		edge.To("comments", Comment.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("dice_rolls", DiceRoll.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("draw_wins", DrawWinner.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("tips", Tip.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

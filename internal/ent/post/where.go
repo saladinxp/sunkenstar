@@ -110,6 +110,16 @@ func DeletedBy(v int) predicate.Post {
 	return predicate.Post(sql.FieldEQ(FieldDeletedBy, v))
 }
 
+// TipTotal applies equality check predicate on the "tip_total" field. It's identical to TipTotalEQ.
+func TipTotal(v int) predicate.Post {
+	return predicate.Post(sql.FieldEQ(FieldTipTotal, v))
+}
+
+// TipCount applies equality check predicate on the "tip_count" field. It's identical to TipCountEQ.
+func TipCount(v int) predicate.Post {
+	return predicate.Post(sql.FieldEQ(FieldTipCount, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Post {
 	return predicate.Post(sql.FieldEQ(FieldCreatedAt, v))
@@ -600,6 +610,86 @@ func DeletedByNotNil() predicate.Post {
 	return predicate.Post(sql.FieldNotNull(FieldDeletedBy))
 }
 
+// TipTotalEQ applies the EQ predicate on the "tip_total" field.
+func TipTotalEQ(v int) predicate.Post {
+	return predicate.Post(sql.FieldEQ(FieldTipTotal, v))
+}
+
+// TipTotalNEQ applies the NEQ predicate on the "tip_total" field.
+func TipTotalNEQ(v int) predicate.Post {
+	return predicate.Post(sql.FieldNEQ(FieldTipTotal, v))
+}
+
+// TipTotalIn applies the In predicate on the "tip_total" field.
+func TipTotalIn(vs ...int) predicate.Post {
+	return predicate.Post(sql.FieldIn(FieldTipTotal, vs...))
+}
+
+// TipTotalNotIn applies the NotIn predicate on the "tip_total" field.
+func TipTotalNotIn(vs ...int) predicate.Post {
+	return predicate.Post(sql.FieldNotIn(FieldTipTotal, vs...))
+}
+
+// TipTotalGT applies the GT predicate on the "tip_total" field.
+func TipTotalGT(v int) predicate.Post {
+	return predicate.Post(sql.FieldGT(FieldTipTotal, v))
+}
+
+// TipTotalGTE applies the GTE predicate on the "tip_total" field.
+func TipTotalGTE(v int) predicate.Post {
+	return predicate.Post(sql.FieldGTE(FieldTipTotal, v))
+}
+
+// TipTotalLT applies the LT predicate on the "tip_total" field.
+func TipTotalLT(v int) predicate.Post {
+	return predicate.Post(sql.FieldLT(FieldTipTotal, v))
+}
+
+// TipTotalLTE applies the LTE predicate on the "tip_total" field.
+func TipTotalLTE(v int) predicate.Post {
+	return predicate.Post(sql.FieldLTE(FieldTipTotal, v))
+}
+
+// TipCountEQ applies the EQ predicate on the "tip_count" field.
+func TipCountEQ(v int) predicate.Post {
+	return predicate.Post(sql.FieldEQ(FieldTipCount, v))
+}
+
+// TipCountNEQ applies the NEQ predicate on the "tip_count" field.
+func TipCountNEQ(v int) predicate.Post {
+	return predicate.Post(sql.FieldNEQ(FieldTipCount, v))
+}
+
+// TipCountIn applies the In predicate on the "tip_count" field.
+func TipCountIn(vs ...int) predicate.Post {
+	return predicate.Post(sql.FieldIn(FieldTipCount, vs...))
+}
+
+// TipCountNotIn applies the NotIn predicate on the "tip_count" field.
+func TipCountNotIn(vs ...int) predicate.Post {
+	return predicate.Post(sql.FieldNotIn(FieldTipCount, vs...))
+}
+
+// TipCountGT applies the GT predicate on the "tip_count" field.
+func TipCountGT(v int) predicate.Post {
+	return predicate.Post(sql.FieldGT(FieldTipCount, v))
+}
+
+// TipCountGTE applies the GTE predicate on the "tip_count" field.
+func TipCountGTE(v int) predicate.Post {
+	return predicate.Post(sql.FieldGTE(FieldTipCount, v))
+}
+
+// TipCountLT applies the LT predicate on the "tip_count" field.
+func TipCountLT(v int) predicate.Post {
+	return predicate.Post(sql.FieldLT(FieldTipCount, v))
+}
+
+// TipCountLTE applies the LTE predicate on the "tip_count" field.
+func TipCountLTE(v int) predicate.Post {
+	return predicate.Post(sql.FieldLTE(FieldTipCount, v))
+}
+
 // HasThread applies the HasEdge predicate on the "thread" edge.
 func HasThread() predicate.Post {
 	return predicate.Post(func(s *sql.Selector) {
@@ -776,6 +866,29 @@ func HasDrawWins() predicate.Post {
 func HasDrawWinsWith(preds ...predicate.DrawWinner) predicate.Post {
 	return predicate.Post(func(s *sql.Selector) {
 		step := newDrawWinsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasTips applies the HasEdge predicate on the "tips" edge.
+func HasTips() predicate.Post {
+	return predicate.Post(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, TipsTable, TipsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasTipsWith applies the HasEdge predicate on the "tips" edge with a given conditions (other predicates).
+func HasTipsWith(preds ...predicate.Tip) predicate.Post {
+	return predicate.Post(func(s *sql.Selector) {
+		step := newTipsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

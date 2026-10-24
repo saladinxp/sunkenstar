@@ -89,6 +89,12 @@ templ notifItem(n *ent.Notification) {
 						<b>{ n.Edges.Actor.Username }</b>
 					}
 					<span class={ "notif-kind", "notif-" + string(n.Kind) }>{ i18n.T(ctx, "notif." + string(n.Kind)) }</span>
+					if n.Kind == notification.KindTip && n.Edges.Post.TipTotal > 0 {
+						<span class="notif-coins" title={ i18n.T(ctx, "notif.tip_total", n.Edges.Post.TipTotal) }>
+							@coinGlyph("12")
+							{ itoa(n.Edges.Post.TipTotal) }
+						</span>
+					}
 					<time class="notif-time" datetime={ isoTime(n.CreatedAt) } title={ fullTime(n.CreatedAt) }>{ i18n.RelTime(ctx, n.CreatedAt) }</time>
 				</span>
 				<span class="notif-title">

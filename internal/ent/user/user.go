@@ -55,6 +55,12 @@ const (
 	FieldCheckinStreak = "checkin_streak"
 	// FieldCheckinTotal holds the string denoting the checkin_total field in the database.
 	FieldCheckinTotal = "checkin_total"
+	// FieldCoins holds the string denoting the coins field in the database.
+	FieldCoins = "coins"
+	// FieldCoinLevel holds the string denoting the coin_level field in the database.
+	FieldCoinLevel = "coin_level"
+	// FieldFrame holds the string denoting the frame field in the database.
+	FieldFrame = "frame"
 	// FieldWebauthnID holds the string denoting the webauthn_id field in the database.
 	FieldWebauthnID = "webauthn_id"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
@@ -101,6 +107,14 @@ const (
 	EdgeBadges = "badges"
 	// EdgeBookmarks holds the string denoting the bookmarks edge name in mutations.
 	EdgeBookmarks = "bookmarks"
+	// EdgeCoinLogs holds the string denoting the coin_logs edge name in mutations.
+	EdgeCoinLogs = "coin_logs"
+	// EdgeTipsSent holds the string denoting the tips_sent edge name in mutations.
+	EdgeTipsSent = "tips_sent"
+	// EdgeTipsReceived holds the string denoting the tips_received edge name in mutations.
+	EdgeTipsReceived = "tips_received"
+	// EdgeFrames holds the string denoting the frames edge name in mutations.
+	EdgeFrames = "frames"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -257,6 +271,34 @@ const (
 	BookmarksInverseTable = "bookmarks"
 	// BookmarksColumn is the table column denoting the bookmarks relation/edge.
 	BookmarksColumn = "user_id"
+	// CoinLogsTable is the table that holds the coin_logs relation/edge.
+	CoinLogsTable = "coin_logs"
+	// CoinLogsInverseTable is the table name for the CoinLog entity.
+	// It exists in this package in order to avoid circular dependency with the "coinlog" package.
+	CoinLogsInverseTable = "coin_logs"
+	// CoinLogsColumn is the table column denoting the coin_logs relation/edge.
+	CoinLogsColumn = "user_id"
+	// TipsSentTable is the table that holds the tips_sent relation/edge.
+	TipsSentTable = "tips"
+	// TipsSentInverseTable is the table name for the Tip entity.
+	// It exists in this package in order to avoid circular dependency with the "tip" package.
+	TipsSentInverseTable = "tips"
+	// TipsSentColumn is the table column denoting the tips_sent relation/edge.
+	TipsSentColumn = "from_id"
+	// TipsReceivedTable is the table that holds the tips_received relation/edge.
+	TipsReceivedTable = "tips"
+	// TipsReceivedInverseTable is the table name for the Tip entity.
+	// It exists in this package in order to avoid circular dependency with the "tip" package.
+	TipsReceivedInverseTable = "tips"
+	// TipsReceivedColumn is the table column denoting the tips_received relation/edge.
+	TipsReceivedColumn = "to_id"
+	// FramesTable is the table that holds the frames relation/edge.
+	FramesTable = "user_frames"
+	// FramesInverseTable is the table name for the UserFrame entity.
+	// It exists in this package in order to avoid circular dependency with the "userframe" package.
+	FramesInverseTable = "user_frames"
+	// FramesColumn is the table column denoting the frames relation/edge.
+	FramesColumn = "user_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -282,6 +324,9 @@ var Columns = []string{
 	FieldCheckinDay,
 	FieldCheckinStreak,
 	FieldCheckinTotal,
+	FieldCoins,
+	FieldCoinLevel,
+	FieldFrame,
 	FieldWebauthnID,
 }
 
@@ -332,6 +377,14 @@ var (
 	DefaultCheckinStreak int
 	// DefaultCheckinTotal holds the default value on creation for the "checkin_total" field.
 	DefaultCheckinTotal int
+	// DefaultCoins holds the default value on creation for the "coins" field.
+	DefaultCoins int
+	// DefaultCoinLevel holds the default value on creation for the "coin_level" field.
+	DefaultCoinLevel int
+	// DefaultFrame holds the default value on creation for the "frame" field.
+	DefaultFrame string
+	// FrameValidator is a validator for the "frame" field. It is called by the builders before save.
+	FrameValidator func(string) error
 	// WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	WebauthnIDValidator func(string) error
 )
@@ -492,6 +545,21 @@ func ByCheckinStreak(opts ...sql.OrderTermOption) OrderOption {
 // ByCheckinTotal orders the results by the checkin_total field.
 func ByCheckinTotal(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCheckinTotal, opts...).ToFunc()
+}
+
+// ByCoins orders the results by the coins field.
+func ByCoins(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCoins, opts...).ToFunc()
+}
+
+// ByCoinLevel orders the results by the coin_level field.
+func ByCoinLevel(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCoinLevel, opts...).ToFunc()
+}
+
+// ByFrame orders the results by the frame field.
+func ByFrame(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFrame, opts...).ToFunc()
 }
 
 // ByWebauthnID orders the results by the webauthn_id field.
@@ -806,6 +874,62 @@ func ByBookmarks(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newBookmarksStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByCoinLogsCount orders the results by coin_logs count.
+func ByCoinLogsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCoinLogsStep(), opts...)
+	}
+}
+
+// ByCoinLogs orders the results by coin_logs terms.
+func ByCoinLogs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCoinLogsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByTipsSentCount orders the results by tips_sent count.
+func ByTipsSentCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newTipsSentStep(), opts...)
+	}
+}
+
+// ByTipsSent orders the results by tips_sent terms.
+func ByTipsSent(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTipsSentStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByTipsReceivedCount orders the results by tips_received count.
+func ByTipsReceivedCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newTipsReceivedStep(), opts...)
+	}
+}
+
+// ByTipsReceived orders the results by tips_received terms.
+func ByTipsReceived(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTipsReceivedStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByFramesCount orders the results by frames count.
+func ByFramesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newFramesStep(), opts...)
+	}
+}
+
+// ByFrames orders the results by frames terms.
+func ByFrames(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newFramesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -958,5 +1082,33 @@ func newBookmarksStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(BookmarksInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, BookmarksTable, BookmarksColumn),
+	)
+}
+func newCoinLogsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CoinLogsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CoinLogsTable, CoinLogsColumn),
+	)
+}
+func newTipsSentStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TipsSentInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, TipsSentTable, TipsSentColumn),
+	)
+}
+func newTipsReceivedStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TipsReceivedInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, TipsReceivedTable, TipsReceivedColumn),
+	)
+}
+func newFramesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(FramesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, FramesTable, FramesColumn),
 	)
 }

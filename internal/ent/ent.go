@@ -11,6 +11,7 @@ import (
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/checkin"
+	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
@@ -30,9 +31,11 @@ import (
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
+	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
 	"sync"
 
@@ -103,6 +106,7 @@ func checkColumn(t, c string) error {
 			bookmark.Table:     bookmark.ValidColumn,
 			changelog.Table:    changelog.ValidColumn,
 			checkin.Table:      checkin.ValidColumn,
+			coinlog.Table:      coinlog.ValidColumn,
 			comment.Table:      comment.ValidColumn,
 			diceroll.Table:     diceroll.ValidColumn,
 			draw.Table:         draw.ValidColumn,
@@ -122,9 +126,11 @@ func checkColumn(t, c string) error {
 			session.Table:      session.ValidColumn,
 			setting.Table:      setting.ValidColumn,
 			thread.Table:       thread.ValidColumn,
+			tip.Table:          tip.ValidColumn,
 			upload.Table:       upload.ValidColumn,
 			user.Table:         user.ValidColumn,
 			userbadge.Table:    userbadge.ValidColumn,
+			userframe.Table:    userframe.ValidColumn,
 			usertoken.Table:    usertoken.ValidColumn,
 		})
 	})

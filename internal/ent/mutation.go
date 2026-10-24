@@ -10,6 +10,7 @@ import (
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/checkin"
+	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
@@ -30,9 +31,11 @@ import (
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
+	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
 	"sync"
 	"time"
@@ -54,6 +57,7 @@ const (
 	TypeBookmark     = "Bookmark"
 	TypeChangeLog    = "ChangeLog"
 	TypeCheckin      = "Checkin"
+	TypeCoinLog      = "CoinLog"
 	TypeComment      = "Comment"
 	TypeDiceRoll     = "DiceRoll"
 	TypeDraw         = "Draw"
@@ -73,9 +77,11 @@ const (
 	TypeSession      = "Session"
 	TypeSetting      = "Setting"
 	TypeThread       = "Thread"
+	TypeTip          = "Tip"
 	TypeUpload       = "Upload"
 	TypeUser         = "User"
 	TypeUserBadge    = "UserBadge"
+	TypeUserFrame    = "UserFrame"
 	TypeUserToken    = "UserToken"
 )
 
@@ -2669,6 +2675,996 @@ func (m *CheckinMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Checkin edge %s", name)
+}
+
+// CoinLogMutation represents an operation that mutates the CoinLog nodes in the graph.
+type CoinLogMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	amount        *int
+	addamount     *int
+	balance       *int
+	addbalance    *int
+	reason        *coinlog.Reason
+	post_id       *int
+	addpost_id    *int
+	other_id      *int
+	addother_id   *int
+	note          *string
+	day           *string
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*CoinLog, error)
+	predicates    []predicate.CoinLog
+}
+
+var _ ent.Mutation = (*CoinLogMutation)(nil)
+
+// coinlogOption allows management of the mutation configuration using functional options.
+type coinlogOption func(*CoinLogMutation)
+
+// newCoinLogMutation creates new mutation for the CoinLog entity.
+func newCoinLogMutation(c config, op Op, opts ...coinlogOption) *CoinLogMutation {
+	m := &CoinLogMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeCoinLog,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCoinLogID sets the ID field of the mutation.
+func withCoinLogID(id int) coinlogOption {
+	return func(m *CoinLogMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *CoinLog
+		)
+		m.oldValue = func(ctx context.Context) (*CoinLog, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().CoinLog.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withCoinLog sets the old CoinLog of the mutation.
+func withCoinLog(node *CoinLog) coinlogOption {
+	return func(m *CoinLogMutation) {
+		m.oldValue = func(context.Context) (*CoinLog, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CoinLogMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CoinLogMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CoinLogMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CoinLogMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().CoinLog.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *CoinLogMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *CoinLogMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the CoinLog entity.
+// If the CoinLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CoinLogMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *CoinLogMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetAmount sets the "amount" field.
+func (m *CoinLogMutation) SetAmount(i int) {
+	m.amount = &i
+	m.addamount = nil
+}
+
+// Amount returns the value of the "amount" field in the mutation.
+func (m *CoinLogMutation) Amount() (r int, exists bool) {
+	v := m.amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmount returns the old "amount" field's value of the CoinLog entity.
+// If the CoinLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CoinLogMutation) OldAmount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmount: %w", err)
+	}
+	return oldValue.Amount, nil
+}
+
+// AddAmount adds i to the "amount" field.
+func (m *CoinLogMutation) AddAmount(i int) {
+	if m.addamount != nil {
+		*m.addamount += i
+	} else {
+		m.addamount = &i
+	}
+}
+
+// AddedAmount returns the value that was added to the "amount" field in this mutation.
+func (m *CoinLogMutation) AddedAmount() (r int, exists bool) {
+	v := m.addamount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmount resets all changes to the "amount" field.
+func (m *CoinLogMutation) ResetAmount() {
+	m.amount = nil
+	m.addamount = nil
+}
+
+// SetBalance sets the "balance" field.
+func (m *CoinLogMutation) SetBalance(i int) {
+	m.balance = &i
+	m.addbalance = nil
+}
+
+// Balance returns the value of the "balance" field in the mutation.
+func (m *CoinLogMutation) Balance() (r int, exists bool) {
+	v := m.balance
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBalance returns the old "balance" field's value of the CoinLog entity.
+// If the CoinLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CoinLogMutation) OldBalance(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBalance is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBalance requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBalance: %w", err)
+	}
+	return oldValue.Balance, nil
+}
+
+// AddBalance adds i to the "balance" field.
+func (m *CoinLogMutation) AddBalance(i int) {
+	if m.addbalance != nil {
+		*m.addbalance += i
+	} else {
+		m.addbalance = &i
+	}
+}
+
+// AddedBalance returns the value that was added to the "balance" field in this mutation.
+func (m *CoinLogMutation) AddedBalance() (r int, exists bool) {
+	v := m.addbalance
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBalance resets all changes to the "balance" field.
+func (m *CoinLogMutation) ResetBalance() {
+	m.balance = nil
+	m.addbalance = nil
+}
+
+// SetReason sets the "reason" field.
+func (m *CoinLogMutation) SetReason(c coinlog.Reason) {
+	m.reason = &c
+}
+
+// Reason returns the value of the "reason" field in the mutation.
+func (m *CoinLogMutation) Reason() (r coinlog.Reason, exists bool) {
+	v := m.reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReason returns the old "reason" field's value of the CoinLog entity.
+// If the CoinLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CoinLogMutation) OldReason(ctx context.Context) (v coinlog.Reason, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReason: %w", err)
+	}
+	return oldValue.Reason, nil
+}
+
+// ResetReason resets all changes to the "reason" field.
+func (m *CoinLogMutation) ResetReason() {
+	m.reason = nil
+}
+
+// SetPostID sets the "post_id" field.
+func (m *CoinLogMutation) SetPostID(i int) {
+	m.post_id = &i
+	m.addpost_id = nil
+}
+
+// PostID returns the value of the "post_id" field in the mutation.
+func (m *CoinLogMutation) PostID() (r int, exists bool) {
+	v := m.post_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPostID returns the old "post_id" field's value of the CoinLog entity.
+// If the CoinLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CoinLogMutation) OldPostID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPostID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPostID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPostID: %w", err)
+	}
+	return oldValue.PostID, nil
+}
+
+// AddPostID adds i to the "post_id" field.
+func (m *CoinLogMutation) AddPostID(i int) {
+	if m.addpost_id != nil {
+		*m.addpost_id += i
+	} else {
+		m.addpost_id = &i
+	}
+}
+
+// AddedPostID returns the value that was added to the "post_id" field in this mutation.
+func (m *CoinLogMutation) AddedPostID() (r int, exists bool) {
+	v := m.addpost_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearPostID clears the value of the "post_id" field.
+func (m *CoinLogMutation) ClearPostID() {
+	m.post_id = nil
+	m.addpost_id = nil
+	m.clearedFields[coinlog.FieldPostID] = struct{}{}
+}
+
+// PostIDCleared returns if the "post_id" field was cleared in this mutation.
+func (m *CoinLogMutation) PostIDCleared() bool {
+	_, ok := m.clearedFields[coinlog.FieldPostID]
+	return ok
+}
+
+// ResetPostID resets all changes to the "post_id" field.
+func (m *CoinLogMutation) ResetPostID() {
+	m.post_id = nil
+	m.addpost_id = nil
+	delete(m.clearedFields, coinlog.FieldPostID)
+}
+
+// SetOtherID sets the "other_id" field.
+func (m *CoinLogMutation) SetOtherID(i int) {
+	m.other_id = &i
+	m.addother_id = nil
+}
+
+// OtherID returns the value of the "other_id" field in the mutation.
+func (m *CoinLogMutation) OtherID() (r int, exists bool) {
+	v := m.other_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOtherID returns the old "other_id" field's value of the CoinLog entity.
+// If the CoinLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CoinLogMutation) OldOtherID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOtherID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOtherID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOtherID: %w", err)
+	}
+	return oldValue.OtherID, nil
+}
+
+// AddOtherID adds i to the "other_id" field.
+func (m *CoinLogMutation) AddOtherID(i int) {
+	if m.addother_id != nil {
+		*m.addother_id += i
+	} else {
+		m.addother_id = &i
+	}
+}
+
+// AddedOtherID returns the value that was added to the "other_id" field in this mutation.
+func (m *CoinLogMutation) AddedOtherID() (r int, exists bool) {
+	v := m.addother_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearOtherID clears the value of the "other_id" field.
+func (m *CoinLogMutation) ClearOtherID() {
+	m.other_id = nil
+	m.addother_id = nil
+	m.clearedFields[coinlog.FieldOtherID] = struct{}{}
+}
+
+// OtherIDCleared returns if the "other_id" field was cleared in this mutation.
+func (m *CoinLogMutation) OtherIDCleared() bool {
+	_, ok := m.clearedFields[coinlog.FieldOtherID]
+	return ok
+}
+
+// ResetOtherID resets all changes to the "other_id" field.
+func (m *CoinLogMutation) ResetOtherID() {
+	m.other_id = nil
+	m.addother_id = nil
+	delete(m.clearedFields, coinlog.FieldOtherID)
+}
+
+// SetNote sets the "note" field.
+func (m *CoinLogMutation) SetNote(s string) {
+	m.note = &s
+}
+
+// Note returns the value of the "note" field in the mutation.
+func (m *CoinLogMutation) Note() (r string, exists bool) {
+	v := m.note
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNote returns the old "note" field's value of the CoinLog entity.
+// If the CoinLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CoinLogMutation) OldNote(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNote is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNote requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNote: %w", err)
+	}
+	return oldValue.Note, nil
+}
+
+// ResetNote resets all changes to the "note" field.
+func (m *CoinLogMutation) ResetNote() {
+	m.note = nil
+}
+
+// SetDay sets the "day" field.
+func (m *CoinLogMutation) SetDay(s string) {
+	m.day = &s
+}
+
+// Day returns the value of the "day" field in the mutation.
+func (m *CoinLogMutation) Day() (r string, exists bool) {
+	v := m.day
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDay returns the old "day" field's value of the CoinLog entity.
+// If the CoinLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CoinLogMutation) OldDay(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDay is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDay requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDay: %w", err)
+	}
+	return oldValue.Day, nil
+}
+
+// ResetDay resets all changes to the "day" field.
+func (m *CoinLogMutation) ResetDay() {
+	m.day = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *CoinLogMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *CoinLogMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the CoinLog entity.
+// If the CoinLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CoinLogMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *CoinLogMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *CoinLogMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[coinlog.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *CoinLogMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *CoinLogMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *CoinLogMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the CoinLogMutation builder.
+func (m *CoinLogMutation) Where(ps ...predicate.CoinLog) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CoinLogMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CoinLogMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.CoinLog, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CoinLogMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CoinLogMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (CoinLog).
+func (m *CoinLogMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CoinLogMutation) Fields() []string {
+	fields := make([]string, 0, 9)
+	if m.user != nil {
+		fields = append(fields, coinlog.FieldUserID)
+	}
+	if m.amount != nil {
+		fields = append(fields, coinlog.FieldAmount)
+	}
+	if m.balance != nil {
+		fields = append(fields, coinlog.FieldBalance)
+	}
+	if m.reason != nil {
+		fields = append(fields, coinlog.FieldReason)
+	}
+	if m.post_id != nil {
+		fields = append(fields, coinlog.FieldPostID)
+	}
+	if m.other_id != nil {
+		fields = append(fields, coinlog.FieldOtherID)
+	}
+	if m.note != nil {
+		fields = append(fields, coinlog.FieldNote)
+	}
+	if m.day != nil {
+		fields = append(fields, coinlog.FieldDay)
+	}
+	if m.created_at != nil {
+		fields = append(fields, coinlog.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CoinLogMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case coinlog.FieldUserID:
+		return m.UserID()
+	case coinlog.FieldAmount:
+		return m.Amount()
+	case coinlog.FieldBalance:
+		return m.Balance()
+	case coinlog.FieldReason:
+		return m.Reason()
+	case coinlog.FieldPostID:
+		return m.PostID()
+	case coinlog.FieldOtherID:
+		return m.OtherID()
+	case coinlog.FieldNote:
+		return m.Note()
+	case coinlog.FieldDay:
+		return m.Day()
+	case coinlog.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CoinLogMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case coinlog.FieldUserID:
+		return m.OldUserID(ctx)
+	case coinlog.FieldAmount:
+		return m.OldAmount(ctx)
+	case coinlog.FieldBalance:
+		return m.OldBalance(ctx)
+	case coinlog.FieldReason:
+		return m.OldReason(ctx)
+	case coinlog.FieldPostID:
+		return m.OldPostID(ctx)
+	case coinlog.FieldOtherID:
+		return m.OldOtherID(ctx)
+	case coinlog.FieldNote:
+		return m.OldNote(ctx)
+	case coinlog.FieldDay:
+		return m.OldDay(ctx)
+	case coinlog.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown CoinLog field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CoinLogMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case coinlog.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case coinlog.FieldAmount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmount(v)
+		return nil
+	case coinlog.FieldBalance:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBalance(v)
+		return nil
+	case coinlog.FieldReason:
+		v, ok := value.(coinlog.Reason)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReason(v)
+		return nil
+	case coinlog.FieldPostID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPostID(v)
+		return nil
+	case coinlog.FieldOtherID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOtherID(v)
+		return nil
+	case coinlog.FieldNote:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNote(v)
+		return nil
+	case coinlog.FieldDay:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDay(v)
+		return nil
+	case coinlog.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CoinLog field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CoinLogMutation) AddedFields() []string {
+	var fields []string
+	if m.addamount != nil {
+		fields = append(fields, coinlog.FieldAmount)
+	}
+	if m.addbalance != nil {
+		fields = append(fields, coinlog.FieldBalance)
+	}
+	if m.addpost_id != nil {
+		fields = append(fields, coinlog.FieldPostID)
+	}
+	if m.addother_id != nil {
+		fields = append(fields, coinlog.FieldOtherID)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CoinLogMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case coinlog.FieldAmount:
+		return m.AddedAmount()
+	case coinlog.FieldBalance:
+		return m.AddedBalance()
+	case coinlog.FieldPostID:
+		return m.AddedPostID()
+	case coinlog.FieldOtherID:
+		return m.AddedOtherID()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CoinLogMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case coinlog.FieldAmount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmount(v)
+		return nil
+	case coinlog.FieldBalance:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBalance(v)
+		return nil
+	case coinlog.FieldPostID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPostID(v)
+		return nil
+	case coinlog.FieldOtherID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddOtherID(v)
+		return nil
+	}
+	return fmt.Errorf("unknown CoinLog numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CoinLogMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(coinlog.FieldPostID) {
+		fields = append(fields, coinlog.FieldPostID)
+	}
+	if m.FieldCleared(coinlog.FieldOtherID) {
+		fields = append(fields, coinlog.FieldOtherID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CoinLogMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CoinLogMutation) ClearField(name string) error {
+	switch name {
+	case coinlog.FieldPostID:
+		m.ClearPostID()
+		return nil
+	case coinlog.FieldOtherID:
+		m.ClearOtherID()
+		return nil
+	}
+	return fmt.Errorf("unknown CoinLog nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CoinLogMutation) ResetField(name string) error {
+	switch name {
+	case coinlog.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case coinlog.FieldAmount:
+		m.ResetAmount()
+		return nil
+	case coinlog.FieldBalance:
+		m.ResetBalance()
+		return nil
+	case coinlog.FieldReason:
+		m.ResetReason()
+		return nil
+	case coinlog.FieldPostID:
+		m.ResetPostID()
+		return nil
+	case coinlog.FieldOtherID:
+		m.ResetOtherID()
+		return nil
+	case coinlog.FieldNote:
+		m.ResetNote()
+		return nil
+	case coinlog.FieldDay:
+		m.ResetDay()
+		return nil
+	case coinlog.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown CoinLog field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CoinLogMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.user != nil {
+		edges = append(edges, coinlog.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CoinLogMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case coinlog.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CoinLogMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CoinLogMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CoinLogMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareduser {
+		edges = append(edges, coinlog.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CoinLogMutation) EdgeCleared(name string) bool {
+	switch name {
+	case coinlog.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CoinLogMutation) ClearEdge(name string) error {
+	switch name {
+	case coinlog.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown CoinLog unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CoinLogMutation) ResetEdge(name string) error {
+	switch name {
+	case coinlog.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown CoinLog edge %s", name)
 }
 
 // CommentMutation represents an operation that mutates the Comment nodes in the graph.
@@ -12478,6 +13474,10 @@ type PostMutation struct {
 	deleted_at           *time.Time
 	deleted_by           *int
 	adddeleted_by        *int
+	tip_total            *int
+	addtip_total         *int
+	tip_count            *int
+	addtip_count         *int
 	clearedFields        map[string]struct{}
 	thread               *int
 	clearedthread        bool
@@ -12501,6 +13501,9 @@ type PostMutation struct {
 	draw_wins            map[int]struct{}
 	removeddraw_wins     map[int]struct{}
 	cleareddraw_wins     bool
+	tips                 map[int]struct{}
+	removedtips          map[int]struct{}
+	clearedtips          bool
 	done                 bool
 	oldValue             func(context.Context) (*Post, error)
 	predicates           []predicate.Post
@@ -13114,6 +14117,118 @@ func (m *PostMutation) ResetDeletedBy() {
 	delete(m.clearedFields, post.FieldDeletedBy)
 }
 
+// SetTipTotal sets the "tip_total" field.
+func (m *PostMutation) SetTipTotal(i int) {
+	m.tip_total = &i
+	m.addtip_total = nil
+}
+
+// TipTotal returns the value of the "tip_total" field in the mutation.
+func (m *PostMutation) TipTotal() (r int, exists bool) {
+	v := m.tip_total
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTipTotal returns the old "tip_total" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldTipTotal(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTipTotal is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTipTotal requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTipTotal: %w", err)
+	}
+	return oldValue.TipTotal, nil
+}
+
+// AddTipTotal adds i to the "tip_total" field.
+func (m *PostMutation) AddTipTotal(i int) {
+	if m.addtip_total != nil {
+		*m.addtip_total += i
+	} else {
+		m.addtip_total = &i
+	}
+}
+
+// AddedTipTotal returns the value that was added to the "tip_total" field in this mutation.
+func (m *PostMutation) AddedTipTotal() (r int, exists bool) {
+	v := m.addtip_total
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTipTotal resets all changes to the "tip_total" field.
+func (m *PostMutation) ResetTipTotal() {
+	m.tip_total = nil
+	m.addtip_total = nil
+}
+
+// SetTipCount sets the "tip_count" field.
+func (m *PostMutation) SetTipCount(i int) {
+	m.tip_count = &i
+	m.addtip_count = nil
+}
+
+// TipCount returns the value of the "tip_count" field in the mutation.
+func (m *PostMutation) TipCount() (r int, exists bool) {
+	v := m.tip_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTipCount returns the old "tip_count" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldTipCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTipCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTipCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTipCount: %w", err)
+	}
+	return oldValue.TipCount, nil
+}
+
+// AddTipCount adds i to the "tip_count" field.
+func (m *PostMutation) AddTipCount(i int) {
+	if m.addtip_count != nil {
+		*m.addtip_count += i
+	} else {
+		m.addtip_count = &i
+	}
+}
+
+// AddedTipCount returns the value that was added to the "tip_count" field in this mutation.
+func (m *PostMutation) AddedTipCount() (r int, exists bool) {
+	v := m.addtip_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTipCount resets all changes to the "tip_count" field.
+func (m *PostMutation) ResetTipCount() {
+	m.tip_count = nil
+	m.addtip_count = nil
+}
+
 // ClearThread clears the "thread" edge to the Thread entity.
 func (m *PostMutation) ClearThread() {
 	m.clearedthread = true
@@ -13492,6 +14607,60 @@ func (m *PostMutation) ResetDrawWins() {
 	m.removeddraw_wins = nil
 }
 
+// AddTipIDs adds the "tips" edge to the Tip entity by ids.
+func (m *PostMutation) AddTipIDs(ids ...int) {
+	if m.tips == nil {
+		m.tips = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.tips[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTips clears the "tips" edge to the Tip entity.
+func (m *PostMutation) ClearTips() {
+	m.clearedtips = true
+}
+
+// TipsCleared reports if the "tips" edge to the Tip entity was cleared.
+func (m *PostMutation) TipsCleared() bool {
+	return m.clearedtips
+}
+
+// RemoveTipIDs removes the "tips" edge to the Tip entity by IDs.
+func (m *PostMutation) RemoveTipIDs(ids ...int) {
+	if m.removedtips == nil {
+		m.removedtips = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.tips, ids[i])
+		m.removedtips[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTips returns the removed IDs of the "tips" edge to the Tip entity.
+func (m *PostMutation) RemovedTipsIDs() (ids []int) {
+	for id := range m.removedtips {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TipsIDs returns the "tips" edge IDs in the mutation.
+func (m *PostMutation) TipsIDs() (ids []int) {
+	for id := range m.tips {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTips resets all changes to the "tips" edge.
+func (m *PostMutation) ResetTips() {
+	m.tips = nil
+	m.clearedtips = false
+	m.removedtips = nil
+}
+
 // Where appends a list predicates to the PostMutation builder.
 func (m *PostMutation) Where(ps ...predicate.Post) {
 	m.predicates = append(m.predicates, ps...)
@@ -13526,7 +14695,7 @@ func (m *PostMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PostMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 13)
 	if m.created_at != nil {
 		fields = append(fields, post.FieldCreatedAt)
 	}
@@ -13560,6 +14729,12 @@ func (m *PostMutation) Fields() []string {
 	if m.deleted_by != nil {
 		fields = append(fields, post.FieldDeletedBy)
 	}
+	if m.tip_total != nil {
+		fields = append(fields, post.FieldTipTotal)
+	}
+	if m.tip_count != nil {
+		fields = append(fields, post.FieldTipCount)
+	}
 	return fields
 }
 
@@ -13590,6 +14765,10 @@ func (m *PostMutation) Field(name string) (ent.Value, bool) {
 		return m.DeletedAt()
 	case post.FieldDeletedBy:
 		return m.DeletedBy()
+	case post.FieldTipTotal:
+		return m.TipTotal()
+	case post.FieldTipCount:
+		return m.TipCount()
 	}
 	return nil, false
 }
@@ -13621,6 +14800,10 @@ func (m *PostMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldDeletedAt(ctx)
 	case post.FieldDeletedBy:
 		return m.OldDeletedBy(ctx)
+	case post.FieldTipTotal:
+		return m.OldTipTotal(ctx)
+	case post.FieldTipCount:
+		return m.OldTipCount(ctx)
 	}
 	return nil, fmt.Errorf("unknown Post field %s", name)
 }
@@ -13707,6 +14890,20 @@ func (m *PostMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDeletedBy(v)
 		return nil
+	case post.FieldTipTotal:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTipTotal(v)
+		return nil
+	case post.FieldTipCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTipCount(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Post field %s", name)
 }
@@ -13724,6 +14921,12 @@ func (m *PostMutation) AddedFields() []string {
 	if m.adddeleted_by != nil {
 		fields = append(fields, post.FieldDeletedBy)
 	}
+	if m.addtip_total != nil {
+		fields = append(fields, post.FieldTipTotal)
+	}
+	if m.addtip_count != nil {
+		fields = append(fields, post.FieldTipCount)
+	}
 	return fields
 }
 
@@ -13738,6 +14941,10 @@ func (m *PostMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedReplyToFloor()
 	case post.FieldDeletedBy:
 		return m.AddedDeletedBy()
+	case post.FieldTipTotal:
+		return m.AddedTipTotal()
+	case post.FieldTipCount:
+		return m.AddedTipCount()
 	}
 	return nil, false
 }
@@ -13767,6 +14974,20 @@ func (m *PostMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddDeletedBy(v)
+		return nil
+	case post.FieldTipTotal:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTipTotal(v)
+		return nil
+	case post.FieldTipCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTipCount(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Post numeric field %s", name)
@@ -13855,13 +15076,19 @@ func (m *PostMutation) ResetField(name string) error {
 	case post.FieldDeletedBy:
 		m.ResetDeletedBy()
 		return nil
+	case post.FieldTipTotal:
+		m.ResetTipTotal()
+		return nil
+	case post.FieldTipCount:
+		m.ResetTipCount()
+		return nil
 	}
 	return fmt.Errorf("unknown Post field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *PostMutation) AddedEdges() []string {
-	edges := make([]string, 0, 8)
+	edges := make([]string, 0, 9)
 	if m.thread != nil {
 		edges = append(edges, post.EdgeThread)
 	}
@@ -13885,6 +15112,9 @@ func (m *PostMutation) AddedEdges() []string {
 	}
 	if m.draw_wins != nil {
 		edges = append(edges, post.EdgeDrawWins)
+	}
+	if m.tips != nil {
+		edges = append(edges, post.EdgeTips)
 	}
 	return edges
 }
@@ -13937,13 +15167,19 @@ func (m *PostMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case post.EdgeTips:
+		ids := make([]ent.Value, 0, len(m.tips))
+		for id := range m.tips {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *PostMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 8)
+	edges := make([]string, 0, 9)
 	if m.removedreactions != nil {
 		edges = append(edges, post.EdgeReactions)
 	}
@@ -13961,6 +15197,9 @@ func (m *PostMutation) RemovedEdges() []string {
 	}
 	if m.removeddraw_wins != nil {
 		edges = append(edges, post.EdgeDrawWins)
+	}
+	if m.removedtips != nil {
+		edges = append(edges, post.EdgeTips)
 	}
 	return edges
 }
@@ -14005,13 +15244,19 @@ func (m *PostMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case post.EdgeTips:
+		ids := make([]ent.Value, 0, len(m.removedtips))
+		for id := range m.removedtips {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *PostMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 8)
+	edges := make([]string, 0, 9)
 	if m.clearedthread {
 		edges = append(edges, post.EdgeThread)
 	}
@@ -14036,6 +15281,9 @@ func (m *PostMutation) ClearedEdges() []string {
 	if m.cleareddraw_wins {
 		edges = append(edges, post.EdgeDrawWins)
 	}
+	if m.clearedtips {
+		edges = append(edges, post.EdgeTips)
+	}
 	return edges
 }
 
@@ -14059,6 +15307,8 @@ func (m *PostMutation) EdgeCleared(name string) bool {
 		return m.cleareddice_rolls
 	case post.EdgeDrawWins:
 		return m.cleareddraw_wins
+	case post.EdgeTips:
+		return m.clearedtips
 	}
 	return false
 }
@@ -14104,6 +15354,9 @@ func (m *PostMutation) ResetEdge(name string) error {
 		return nil
 	case post.EdgeDrawWins:
 		m.ResetDrawWins()
+		return nil
+	case post.EdgeTips:
+		m.ResetTips()
 		return nil
 	}
 	return fmt.Errorf("unknown Post edge %s", name)
@@ -19757,6 +21010,784 @@ func (m *ThreadMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Thread edge %s", name)
 }
 
+// TipMutation represents an operation that mutates the Tip nodes in the graph.
+type TipMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	amount        *int
+	addamount     *int
+	day           *string
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	post          *int
+	clearedpost   bool
+	from          *int
+	clearedfrom   bool
+	to            *int
+	clearedto     bool
+	done          bool
+	oldValue      func(context.Context) (*Tip, error)
+	predicates    []predicate.Tip
+}
+
+var _ ent.Mutation = (*TipMutation)(nil)
+
+// tipOption allows management of the mutation configuration using functional options.
+type tipOption func(*TipMutation)
+
+// newTipMutation creates new mutation for the Tip entity.
+func newTipMutation(c config, op Op, opts ...tipOption) *TipMutation {
+	m := &TipMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeTip,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withTipID sets the ID field of the mutation.
+func withTipID(id int) tipOption {
+	return func(m *TipMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Tip
+		)
+		m.oldValue = func(ctx context.Context) (*Tip, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Tip.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withTip sets the old Tip of the mutation.
+func withTip(node *Tip) tipOption {
+	return func(m *TipMutation) {
+		m.oldValue = func(context.Context) (*Tip, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m TipMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m TipMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *TipMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *TipMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Tip.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPostID sets the "post_id" field.
+func (m *TipMutation) SetPostID(i int) {
+	m.post = &i
+}
+
+// PostID returns the value of the "post_id" field in the mutation.
+func (m *TipMutation) PostID() (r int, exists bool) {
+	v := m.post
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPostID returns the old "post_id" field's value of the Tip entity.
+// If the Tip object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TipMutation) OldPostID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPostID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPostID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPostID: %w", err)
+	}
+	return oldValue.PostID, nil
+}
+
+// ResetPostID resets all changes to the "post_id" field.
+func (m *TipMutation) ResetPostID() {
+	m.post = nil
+}
+
+// SetFromID sets the "from_id" field.
+func (m *TipMutation) SetFromID(i int) {
+	m.from = &i
+}
+
+// FromID returns the value of the "from_id" field in the mutation.
+func (m *TipMutation) FromID() (r int, exists bool) {
+	v := m.from
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFromID returns the old "from_id" field's value of the Tip entity.
+// If the Tip object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TipMutation) OldFromID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFromID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFromID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFromID: %w", err)
+	}
+	return oldValue.FromID, nil
+}
+
+// ResetFromID resets all changes to the "from_id" field.
+func (m *TipMutation) ResetFromID() {
+	m.from = nil
+}
+
+// SetToID sets the "to_id" field.
+func (m *TipMutation) SetToID(i int) {
+	m.to = &i
+}
+
+// ToID returns the value of the "to_id" field in the mutation.
+func (m *TipMutation) ToID() (r int, exists bool) {
+	v := m.to
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldToID returns the old "to_id" field's value of the Tip entity.
+// If the Tip object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TipMutation) OldToID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldToID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldToID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldToID: %w", err)
+	}
+	return oldValue.ToID, nil
+}
+
+// ResetToID resets all changes to the "to_id" field.
+func (m *TipMutation) ResetToID() {
+	m.to = nil
+}
+
+// SetAmount sets the "amount" field.
+func (m *TipMutation) SetAmount(i int) {
+	m.amount = &i
+	m.addamount = nil
+}
+
+// Amount returns the value of the "amount" field in the mutation.
+func (m *TipMutation) Amount() (r int, exists bool) {
+	v := m.amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmount returns the old "amount" field's value of the Tip entity.
+// If the Tip object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TipMutation) OldAmount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmount: %w", err)
+	}
+	return oldValue.Amount, nil
+}
+
+// AddAmount adds i to the "amount" field.
+func (m *TipMutation) AddAmount(i int) {
+	if m.addamount != nil {
+		*m.addamount += i
+	} else {
+		m.addamount = &i
+	}
+}
+
+// AddedAmount returns the value that was added to the "amount" field in this mutation.
+func (m *TipMutation) AddedAmount() (r int, exists bool) {
+	v := m.addamount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmount resets all changes to the "amount" field.
+func (m *TipMutation) ResetAmount() {
+	m.amount = nil
+	m.addamount = nil
+}
+
+// SetDay sets the "day" field.
+func (m *TipMutation) SetDay(s string) {
+	m.day = &s
+}
+
+// Day returns the value of the "day" field in the mutation.
+func (m *TipMutation) Day() (r string, exists bool) {
+	v := m.day
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDay returns the old "day" field's value of the Tip entity.
+// If the Tip object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TipMutation) OldDay(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDay is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDay requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDay: %w", err)
+	}
+	return oldValue.Day, nil
+}
+
+// ResetDay resets all changes to the "day" field.
+func (m *TipMutation) ResetDay() {
+	m.day = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *TipMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *TipMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Tip entity.
+// If the Tip object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TipMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *TipMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearPost clears the "post" edge to the Post entity.
+func (m *TipMutation) ClearPost() {
+	m.clearedpost = true
+	m.clearedFields[tip.FieldPostID] = struct{}{}
+}
+
+// PostCleared reports if the "post" edge to the Post entity was cleared.
+func (m *TipMutation) PostCleared() bool {
+	return m.clearedpost
+}
+
+// PostIDs returns the "post" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PostID instead. It exists only for internal usage by the builders.
+func (m *TipMutation) PostIDs() (ids []int) {
+	if id := m.post; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPost resets all changes to the "post" edge.
+func (m *TipMutation) ResetPost() {
+	m.post = nil
+	m.clearedpost = false
+}
+
+// ClearFrom clears the "from" edge to the User entity.
+func (m *TipMutation) ClearFrom() {
+	m.clearedfrom = true
+	m.clearedFields[tip.FieldFromID] = struct{}{}
+}
+
+// FromCleared reports if the "from" edge to the User entity was cleared.
+func (m *TipMutation) FromCleared() bool {
+	return m.clearedfrom
+}
+
+// FromIDs returns the "from" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// FromID instead. It exists only for internal usage by the builders.
+func (m *TipMutation) FromIDs() (ids []int) {
+	if id := m.from; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetFrom resets all changes to the "from" edge.
+func (m *TipMutation) ResetFrom() {
+	m.from = nil
+	m.clearedfrom = false
+}
+
+// ClearTo clears the "to" edge to the User entity.
+func (m *TipMutation) ClearTo() {
+	m.clearedto = true
+	m.clearedFields[tip.FieldToID] = struct{}{}
+}
+
+// ToCleared reports if the "to" edge to the User entity was cleared.
+func (m *TipMutation) ToCleared() bool {
+	return m.clearedto
+}
+
+// ToIDs returns the "to" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ToID instead. It exists only for internal usage by the builders.
+func (m *TipMutation) ToIDs() (ids []int) {
+	if id := m.to; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetTo resets all changes to the "to" edge.
+func (m *TipMutation) ResetTo() {
+	m.to = nil
+	m.clearedto = false
+}
+
+// Where appends a list predicates to the TipMutation builder.
+func (m *TipMutation) Where(ps ...predicate.Tip) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the TipMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *TipMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Tip, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *TipMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *TipMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Tip).
+func (m *TipMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *TipMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.post != nil {
+		fields = append(fields, tip.FieldPostID)
+	}
+	if m.from != nil {
+		fields = append(fields, tip.FieldFromID)
+	}
+	if m.to != nil {
+		fields = append(fields, tip.FieldToID)
+	}
+	if m.amount != nil {
+		fields = append(fields, tip.FieldAmount)
+	}
+	if m.day != nil {
+		fields = append(fields, tip.FieldDay)
+	}
+	if m.created_at != nil {
+		fields = append(fields, tip.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *TipMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case tip.FieldPostID:
+		return m.PostID()
+	case tip.FieldFromID:
+		return m.FromID()
+	case tip.FieldToID:
+		return m.ToID()
+	case tip.FieldAmount:
+		return m.Amount()
+	case tip.FieldDay:
+		return m.Day()
+	case tip.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *TipMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case tip.FieldPostID:
+		return m.OldPostID(ctx)
+	case tip.FieldFromID:
+		return m.OldFromID(ctx)
+	case tip.FieldToID:
+		return m.OldToID(ctx)
+	case tip.FieldAmount:
+		return m.OldAmount(ctx)
+	case tip.FieldDay:
+		return m.OldDay(ctx)
+	case tip.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Tip field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TipMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case tip.FieldPostID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPostID(v)
+		return nil
+	case tip.FieldFromID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFromID(v)
+		return nil
+	case tip.FieldToID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetToID(v)
+		return nil
+	case tip.FieldAmount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmount(v)
+		return nil
+	case tip.FieldDay:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDay(v)
+		return nil
+	case tip.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Tip field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *TipMutation) AddedFields() []string {
+	var fields []string
+	if m.addamount != nil {
+		fields = append(fields, tip.FieldAmount)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *TipMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case tip.FieldAmount:
+		return m.AddedAmount()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *TipMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case tip.FieldAmount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmount(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Tip numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *TipMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *TipMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *TipMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown Tip nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *TipMutation) ResetField(name string) error {
+	switch name {
+	case tip.FieldPostID:
+		m.ResetPostID()
+		return nil
+	case tip.FieldFromID:
+		m.ResetFromID()
+		return nil
+	case tip.FieldToID:
+		m.ResetToID()
+		return nil
+	case tip.FieldAmount:
+		m.ResetAmount()
+		return nil
+	case tip.FieldDay:
+		m.ResetDay()
+		return nil
+	case tip.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Tip field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *TipMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.post != nil {
+		edges = append(edges, tip.EdgePost)
+	}
+	if m.from != nil {
+		edges = append(edges, tip.EdgeFrom)
+	}
+	if m.to != nil {
+		edges = append(edges, tip.EdgeTo)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *TipMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case tip.EdgePost:
+		if id := m.post; id != nil {
+			return []ent.Value{*id}
+		}
+	case tip.EdgeFrom:
+		if id := m.from; id != nil {
+			return []ent.Value{*id}
+		}
+	case tip.EdgeTo:
+		if id := m.to; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *TipMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *TipMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *TipMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.clearedpost {
+		edges = append(edges, tip.EdgePost)
+	}
+	if m.clearedfrom {
+		edges = append(edges, tip.EdgeFrom)
+	}
+	if m.clearedto {
+		edges = append(edges, tip.EdgeTo)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *TipMutation) EdgeCleared(name string) bool {
+	switch name {
+	case tip.EdgePost:
+		return m.clearedpost
+	case tip.EdgeFrom:
+		return m.clearedfrom
+	case tip.EdgeTo:
+		return m.clearedto
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *TipMutation) ClearEdge(name string) error {
+	switch name {
+	case tip.EdgePost:
+		m.ClearPost()
+		return nil
+	case tip.EdgeFrom:
+		m.ClearFrom()
+		return nil
+	case tip.EdgeTo:
+		m.ClearTo()
+		return nil
+	}
+	return fmt.Errorf("unknown Tip unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *TipMutation) ResetEdge(name string) error {
+	switch name {
+	case tip.EdgePost:
+		m.ResetPost()
+		return nil
+	case tip.EdgeFrom:
+		m.ResetFrom()
+		return nil
+	case tip.EdgeTo:
+		m.ResetTo()
+		return nil
+	}
+	return fmt.Errorf("unknown Tip edge %s", name)
+}
+
 // UploadMutation represents an operation that mutates the Upload nodes in the graph.
 type UploadMutation struct {
 	config
@@ -20647,6 +22678,11 @@ type UserMutation struct {
 	addcheckin_streak          *int
 	checkin_total              *int
 	addcheckin_total           *int
+	coins                      *int
+	addcoins                   *int
+	coin_level                 *int
+	addcoin_level              *int
+	frame                      *string
 	webauthn_id                *string
 	clearedFields              map[string]struct{}
 	sessions                   map[int]struct{}
@@ -20715,6 +22751,18 @@ type UserMutation struct {
 	bookmarks                  map[int]struct{}
 	removedbookmarks           map[int]struct{}
 	clearedbookmarks           bool
+	coin_logs                  map[int]struct{}
+	removedcoin_logs           map[int]struct{}
+	clearedcoin_logs           bool
+	tips_sent                  map[int]struct{}
+	removedtips_sent           map[int]struct{}
+	clearedtips_sent           bool
+	tips_received              map[int]struct{}
+	removedtips_received       map[int]struct{}
+	clearedtips_received       bool
+	frames                     map[int]struct{}
+	removedframes              map[int]struct{}
+	clearedframes              bool
 	done                       bool
 	oldValue                   func(context.Context) (*User, error)
 	predicates                 []predicate.User
@@ -21682,6 +23730,154 @@ func (m *UserMutation) AddedCheckinTotal() (r int, exists bool) {
 func (m *UserMutation) ResetCheckinTotal() {
 	m.checkin_total = nil
 	m.addcheckin_total = nil
+}
+
+// SetCoins sets the "coins" field.
+func (m *UserMutation) SetCoins(i int) {
+	m.coins = &i
+	m.addcoins = nil
+}
+
+// Coins returns the value of the "coins" field in the mutation.
+func (m *UserMutation) Coins() (r int, exists bool) {
+	v := m.coins
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCoins returns the old "coins" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldCoins(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCoins is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCoins requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCoins: %w", err)
+	}
+	return oldValue.Coins, nil
+}
+
+// AddCoins adds i to the "coins" field.
+func (m *UserMutation) AddCoins(i int) {
+	if m.addcoins != nil {
+		*m.addcoins += i
+	} else {
+		m.addcoins = &i
+	}
+}
+
+// AddedCoins returns the value that was added to the "coins" field in this mutation.
+func (m *UserMutation) AddedCoins() (r int, exists bool) {
+	v := m.addcoins
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCoins resets all changes to the "coins" field.
+func (m *UserMutation) ResetCoins() {
+	m.coins = nil
+	m.addcoins = nil
+}
+
+// SetCoinLevel sets the "coin_level" field.
+func (m *UserMutation) SetCoinLevel(i int) {
+	m.coin_level = &i
+	m.addcoin_level = nil
+}
+
+// CoinLevel returns the value of the "coin_level" field in the mutation.
+func (m *UserMutation) CoinLevel() (r int, exists bool) {
+	v := m.coin_level
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCoinLevel returns the old "coin_level" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldCoinLevel(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCoinLevel is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCoinLevel requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCoinLevel: %w", err)
+	}
+	return oldValue.CoinLevel, nil
+}
+
+// AddCoinLevel adds i to the "coin_level" field.
+func (m *UserMutation) AddCoinLevel(i int) {
+	if m.addcoin_level != nil {
+		*m.addcoin_level += i
+	} else {
+		m.addcoin_level = &i
+	}
+}
+
+// AddedCoinLevel returns the value that was added to the "coin_level" field in this mutation.
+func (m *UserMutation) AddedCoinLevel() (r int, exists bool) {
+	v := m.addcoin_level
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCoinLevel resets all changes to the "coin_level" field.
+func (m *UserMutation) ResetCoinLevel() {
+	m.coin_level = nil
+	m.addcoin_level = nil
+}
+
+// SetFrame sets the "frame" field.
+func (m *UserMutation) SetFrame(s string) {
+	m.frame = &s
+}
+
+// Frame returns the value of the "frame" field in the mutation.
+func (m *UserMutation) Frame() (r string, exists bool) {
+	v := m.frame
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFrame returns the old "frame" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldFrame(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFrame is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFrame requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFrame: %w", err)
+	}
+	return oldValue.Frame, nil
+}
+
+// ResetFrame resets all changes to the "frame" field.
+func (m *UserMutation) ResetFrame() {
+	m.frame = nil
 }
 
 // SetWebauthnID sets the "webauthn_id" field.
@@ -22921,6 +25117,222 @@ func (m *UserMutation) ResetBookmarks() {
 	m.removedbookmarks = nil
 }
 
+// AddCoinLogIDs adds the "coin_logs" edge to the CoinLog entity by ids.
+func (m *UserMutation) AddCoinLogIDs(ids ...int) {
+	if m.coin_logs == nil {
+		m.coin_logs = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.coin_logs[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCoinLogs clears the "coin_logs" edge to the CoinLog entity.
+func (m *UserMutation) ClearCoinLogs() {
+	m.clearedcoin_logs = true
+}
+
+// CoinLogsCleared reports if the "coin_logs" edge to the CoinLog entity was cleared.
+func (m *UserMutation) CoinLogsCleared() bool {
+	return m.clearedcoin_logs
+}
+
+// RemoveCoinLogIDs removes the "coin_logs" edge to the CoinLog entity by IDs.
+func (m *UserMutation) RemoveCoinLogIDs(ids ...int) {
+	if m.removedcoin_logs == nil {
+		m.removedcoin_logs = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.coin_logs, ids[i])
+		m.removedcoin_logs[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCoinLogs returns the removed IDs of the "coin_logs" edge to the CoinLog entity.
+func (m *UserMutation) RemovedCoinLogsIDs() (ids []int) {
+	for id := range m.removedcoin_logs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CoinLogsIDs returns the "coin_logs" edge IDs in the mutation.
+func (m *UserMutation) CoinLogsIDs() (ids []int) {
+	for id := range m.coin_logs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCoinLogs resets all changes to the "coin_logs" edge.
+func (m *UserMutation) ResetCoinLogs() {
+	m.coin_logs = nil
+	m.clearedcoin_logs = false
+	m.removedcoin_logs = nil
+}
+
+// AddTipsSentIDs adds the "tips_sent" edge to the Tip entity by ids.
+func (m *UserMutation) AddTipsSentIDs(ids ...int) {
+	if m.tips_sent == nil {
+		m.tips_sent = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.tips_sent[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTipsSent clears the "tips_sent" edge to the Tip entity.
+func (m *UserMutation) ClearTipsSent() {
+	m.clearedtips_sent = true
+}
+
+// TipsSentCleared reports if the "tips_sent" edge to the Tip entity was cleared.
+func (m *UserMutation) TipsSentCleared() bool {
+	return m.clearedtips_sent
+}
+
+// RemoveTipsSentIDs removes the "tips_sent" edge to the Tip entity by IDs.
+func (m *UserMutation) RemoveTipsSentIDs(ids ...int) {
+	if m.removedtips_sent == nil {
+		m.removedtips_sent = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.tips_sent, ids[i])
+		m.removedtips_sent[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTipsSent returns the removed IDs of the "tips_sent" edge to the Tip entity.
+func (m *UserMutation) RemovedTipsSentIDs() (ids []int) {
+	for id := range m.removedtips_sent {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TipsSentIDs returns the "tips_sent" edge IDs in the mutation.
+func (m *UserMutation) TipsSentIDs() (ids []int) {
+	for id := range m.tips_sent {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTipsSent resets all changes to the "tips_sent" edge.
+func (m *UserMutation) ResetTipsSent() {
+	m.tips_sent = nil
+	m.clearedtips_sent = false
+	m.removedtips_sent = nil
+}
+
+// AddTipsReceivedIDs adds the "tips_received" edge to the Tip entity by ids.
+func (m *UserMutation) AddTipsReceivedIDs(ids ...int) {
+	if m.tips_received == nil {
+		m.tips_received = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.tips_received[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTipsReceived clears the "tips_received" edge to the Tip entity.
+func (m *UserMutation) ClearTipsReceived() {
+	m.clearedtips_received = true
+}
+
+// TipsReceivedCleared reports if the "tips_received" edge to the Tip entity was cleared.
+func (m *UserMutation) TipsReceivedCleared() bool {
+	return m.clearedtips_received
+}
+
+// RemoveTipsReceivedIDs removes the "tips_received" edge to the Tip entity by IDs.
+func (m *UserMutation) RemoveTipsReceivedIDs(ids ...int) {
+	if m.removedtips_received == nil {
+		m.removedtips_received = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.tips_received, ids[i])
+		m.removedtips_received[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTipsReceived returns the removed IDs of the "tips_received" edge to the Tip entity.
+func (m *UserMutation) RemovedTipsReceivedIDs() (ids []int) {
+	for id := range m.removedtips_received {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TipsReceivedIDs returns the "tips_received" edge IDs in the mutation.
+func (m *UserMutation) TipsReceivedIDs() (ids []int) {
+	for id := range m.tips_received {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTipsReceived resets all changes to the "tips_received" edge.
+func (m *UserMutation) ResetTipsReceived() {
+	m.tips_received = nil
+	m.clearedtips_received = false
+	m.removedtips_received = nil
+}
+
+// AddFrameIDs adds the "frames" edge to the UserFrame entity by ids.
+func (m *UserMutation) AddFrameIDs(ids ...int) {
+	if m.frames == nil {
+		m.frames = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.frames[ids[i]] = struct{}{}
+	}
+}
+
+// ClearFrames clears the "frames" edge to the UserFrame entity.
+func (m *UserMutation) ClearFrames() {
+	m.clearedframes = true
+}
+
+// FramesCleared reports if the "frames" edge to the UserFrame entity was cleared.
+func (m *UserMutation) FramesCleared() bool {
+	return m.clearedframes
+}
+
+// RemoveFrameIDs removes the "frames" edge to the UserFrame entity by IDs.
+func (m *UserMutation) RemoveFrameIDs(ids ...int) {
+	if m.removedframes == nil {
+		m.removedframes = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.frames, ids[i])
+		m.removedframes[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedFrames returns the removed IDs of the "frames" edge to the UserFrame entity.
+func (m *UserMutation) RemovedFramesIDs() (ids []int) {
+	for id := range m.removedframes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// FramesIDs returns the "frames" edge IDs in the mutation.
+func (m *UserMutation) FramesIDs() (ids []int) {
+	for id := range m.frames {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetFrames resets all changes to the "frames" edge.
+func (m *UserMutation) ResetFrames() {
+	m.frames = nil
+	m.clearedframes = false
+	m.removedframes = nil
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -22955,7 +25367,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 21)
+	fields := make([]string, 0, 24)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -23016,6 +25428,15 @@ func (m *UserMutation) Fields() []string {
 	if m.checkin_total != nil {
 		fields = append(fields, user.FieldCheckinTotal)
 	}
+	if m.coins != nil {
+		fields = append(fields, user.FieldCoins)
+	}
+	if m.coin_level != nil {
+		fields = append(fields, user.FieldCoinLevel)
+	}
+	if m.frame != nil {
+		fields = append(fields, user.FieldFrame)
+	}
 	if m.webauthn_id != nil {
 		fields = append(fields, user.FieldWebauthnID)
 	}
@@ -23067,6 +25488,12 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.CheckinStreak()
 	case user.FieldCheckinTotal:
 		return m.CheckinTotal()
+	case user.FieldCoins:
+		return m.Coins()
+	case user.FieldCoinLevel:
+		return m.CoinLevel()
+	case user.FieldFrame:
+		return m.Frame()
 	case user.FieldWebauthnID:
 		return m.WebauthnID()
 	}
@@ -23118,6 +25545,12 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldCheckinStreak(ctx)
 	case user.FieldCheckinTotal:
 		return m.OldCheckinTotal(ctx)
+	case user.FieldCoins:
+		return m.OldCoins(ctx)
+	case user.FieldCoinLevel:
+		return m.OldCoinLevel(ctx)
+	case user.FieldFrame:
+		return m.OldFrame(ctx)
 	case user.FieldWebauthnID:
 		return m.OldWebauthnID(ctx)
 	}
@@ -23269,6 +25702,27 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCheckinTotal(v)
 		return nil
+	case user.FieldCoins:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCoins(v)
+		return nil
+	case user.FieldCoinLevel:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCoinLevel(v)
+		return nil
+	case user.FieldFrame:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFrame(v)
+		return nil
 	case user.FieldWebauthnID:
 		v, ok := value.(string)
 		if !ok {
@@ -23296,6 +25750,12 @@ func (m *UserMutation) AddedFields() []string {
 	if m.addcheckin_total != nil {
 		fields = append(fields, user.FieldCheckinTotal)
 	}
+	if m.addcoins != nil {
+		fields = append(fields, user.FieldCoins)
+	}
+	if m.addcoin_level != nil {
+		fields = append(fields, user.FieldCoinLevel)
+	}
 	return fields
 }
 
@@ -23312,6 +25772,10 @@ func (m *UserMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedCheckinStreak()
 	case user.FieldCheckinTotal:
 		return m.AddedCheckinTotal()
+	case user.FieldCoins:
+		return m.AddedCoins()
+	case user.FieldCoinLevel:
+		return m.AddedCoinLevel()
 	}
 	return nil, false
 }
@@ -23348,6 +25812,20 @@ func (m *UserMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddCheckinTotal(v)
+		return nil
+	case user.FieldCoins:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCoins(v)
+		return nil
+	case user.FieldCoinLevel:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCoinLevel(v)
 		return nil
 	}
 	return fmt.Errorf("unknown User numeric field %s", name)
@@ -23475,6 +25953,15 @@ func (m *UserMutation) ResetField(name string) error {
 	case user.FieldCheckinTotal:
 		m.ResetCheckinTotal()
 		return nil
+	case user.FieldCoins:
+		m.ResetCoins()
+		return nil
+	case user.FieldCoinLevel:
+		m.ResetCoinLevel()
+		return nil
+	case user.FieldFrame:
+		m.ResetFrame()
+		return nil
 	case user.FieldWebauthnID:
 		m.ResetWebauthnID()
 		return nil
@@ -23484,7 +25971,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 22)
+	edges := make([]string, 0, 26)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -23550,6 +26037,18 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.bookmarks != nil {
 		edges = append(edges, user.EdgeBookmarks)
+	}
+	if m.coin_logs != nil {
+		edges = append(edges, user.EdgeCoinLogs)
+	}
+	if m.tips_sent != nil {
+		edges = append(edges, user.EdgeTipsSent)
+	}
+	if m.tips_received != nil {
+		edges = append(edges, user.EdgeTipsReceived)
+	}
+	if m.frames != nil {
+		edges = append(edges, user.EdgeFrames)
 	}
 	return edges
 }
@@ -23690,13 +26189,37 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeCoinLogs:
+		ids := make([]ent.Value, 0, len(m.coin_logs))
+		for id := range m.coin_logs {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeTipsSent:
+		ids := make([]ent.Value, 0, len(m.tips_sent))
+		for id := range m.tips_sent {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeTipsReceived:
+		ids := make([]ent.Value, 0, len(m.tips_received))
+		for id := range m.tips_received {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeFrames:
+		ids := make([]ent.Value, 0, len(m.frames))
+		for id := range m.frames {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 22)
+	edges := make([]string, 0, 26)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -23762,6 +26285,18 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedbookmarks != nil {
 		edges = append(edges, user.EdgeBookmarks)
+	}
+	if m.removedcoin_logs != nil {
+		edges = append(edges, user.EdgeCoinLogs)
+	}
+	if m.removedtips_sent != nil {
+		edges = append(edges, user.EdgeTipsSent)
+	}
+	if m.removedtips_received != nil {
+		edges = append(edges, user.EdgeTipsReceived)
+	}
+	if m.removedframes != nil {
+		edges = append(edges, user.EdgeFrames)
 	}
 	return edges
 }
@@ -23902,13 +26437,37 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeCoinLogs:
+		ids := make([]ent.Value, 0, len(m.removedcoin_logs))
+		for id := range m.removedcoin_logs {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeTipsSent:
+		ids := make([]ent.Value, 0, len(m.removedtips_sent))
+		for id := range m.removedtips_sent {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeTipsReceived:
+		ids := make([]ent.Value, 0, len(m.removedtips_received))
+		for id := range m.removedtips_received {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeFrames:
+		ids := make([]ent.Value, 0, len(m.removedframes))
+		for id := range m.removedframes {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 22)
+	edges := make([]string, 0, 26)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -23975,6 +26534,18 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.clearedbookmarks {
 		edges = append(edges, user.EdgeBookmarks)
 	}
+	if m.clearedcoin_logs {
+		edges = append(edges, user.EdgeCoinLogs)
+	}
+	if m.clearedtips_sent {
+		edges = append(edges, user.EdgeTipsSent)
+	}
+	if m.clearedtips_received {
+		edges = append(edges, user.EdgeTipsReceived)
+	}
+	if m.clearedframes {
+		edges = append(edges, user.EdgeFrames)
+	}
 	return edges
 }
 
@@ -24026,6 +26597,14 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedbadges
 	case user.EdgeBookmarks:
 		return m.clearedbookmarks
+	case user.EdgeCoinLogs:
+		return m.clearedcoin_logs
+	case user.EdgeTipsSent:
+		return m.clearedtips_sent
+	case user.EdgeTipsReceived:
+		return m.clearedtips_received
+	case user.EdgeFrames:
+		return m.clearedframes
 	}
 	return false
 }
@@ -24107,6 +26686,18 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeBookmarks:
 		m.ResetBookmarks()
+		return nil
+	case user.EdgeCoinLogs:
+		m.ResetCoinLogs()
+		return nil
+	case user.EdgeTipsSent:
+		m.ResetTipsSent()
+		return nil
+	case user.EdgeTipsReceived:
+		m.ResetTipsReceived()
+		return nil
+	case user.EdgeFrames:
+		m.ResetFrames()
 		return nil
 	}
 	return fmt.Errorf("unknown User edge %s", name)
@@ -24784,6 +27375,584 @@ func (m *UserBadgeMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown UserBadge edge %s", name)
+}
+
+// UserFrameMutation represents an operation that mutates the UserFrame nodes in the graph.
+type UserFrameMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	frame         *string
+	price         *int
+	addprice      *int
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*UserFrame, error)
+	predicates    []predicate.UserFrame
+}
+
+var _ ent.Mutation = (*UserFrameMutation)(nil)
+
+// userframeOption allows management of the mutation configuration using functional options.
+type userframeOption func(*UserFrameMutation)
+
+// newUserFrameMutation creates new mutation for the UserFrame entity.
+func newUserFrameMutation(c config, op Op, opts ...userframeOption) *UserFrameMutation {
+	m := &UserFrameMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeUserFrame,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withUserFrameID sets the ID field of the mutation.
+func withUserFrameID(id int) userframeOption {
+	return func(m *UserFrameMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *UserFrame
+		)
+		m.oldValue = func(ctx context.Context) (*UserFrame, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().UserFrame.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withUserFrame sets the old UserFrame of the mutation.
+func withUserFrame(node *UserFrame) userframeOption {
+	return func(m *UserFrameMutation) {
+		m.oldValue = func(context.Context) (*UserFrame, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m UserFrameMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m UserFrameMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *UserFrameMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *UserFrameMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().UserFrame.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *UserFrameMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *UserFrameMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the UserFrame entity.
+// If the UserFrame object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserFrameMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *UserFrameMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetFrame sets the "frame" field.
+func (m *UserFrameMutation) SetFrame(s string) {
+	m.frame = &s
+}
+
+// Frame returns the value of the "frame" field in the mutation.
+func (m *UserFrameMutation) Frame() (r string, exists bool) {
+	v := m.frame
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFrame returns the old "frame" field's value of the UserFrame entity.
+// If the UserFrame object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserFrameMutation) OldFrame(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFrame is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFrame requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFrame: %w", err)
+	}
+	return oldValue.Frame, nil
+}
+
+// ResetFrame resets all changes to the "frame" field.
+func (m *UserFrameMutation) ResetFrame() {
+	m.frame = nil
+}
+
+// SetPrice sets the "price" field.
+func (m *UserFrameMutation) SetPrice(i int) {
+	m.price = &i
+	m.addprice = nil
+}
+
+// Price returns the value of the "price" field in the mutation.
+func (m *UserFrameMutation) Price() (r int, exists bool) {
+	v := m.price
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPrice returns the old "price" field's value of the UserFrame entity.
+// If the UserFrame object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserFrameMutation) OldPrice(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPrice is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPrice requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPrice: %w", err)
+	}
+	return oldValue.Price, nil
+}
+
+// AddPrice adds i to the "price" field.
+func (m *UserFrameMutation) AddPrice(i int) {
+	if m.addprice != nil {
+		*m.addprice += i
+	} else {
+		m.addprice = &i
+	}
+}
+
+// AddedPrice returns the value that was added to the "price" field in this mutation.
+func (m *UserFrameMutation) AddedPrice() (r int, exists bool) {
+	v := m.addprice
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPrice resets all changes to the "price" field.
+func (m *UserFrameMutation) ResetPrice() {
+	m.price = nil
+	m.addprice = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *UserFrameMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *UserFrameMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the UserFrame entity.
+// If the UserFrame object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserFrameMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *UserFrameMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *UserFrameMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[userframe.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *UserFrameMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *UserFrameMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *UserFrameMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the UserFrameMutation builder.
+func (m *UserFrameMutation) Where(ps ...predicate.UserFrame) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the UserFrameMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *UserFrameMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.UserFrame, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *UserFrameMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *UserFrameMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (UserFrame).
+func (m *UserFrameMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *UserFrameMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.user != nil {
+		fields = append(fields, userframe.FieldUserID)
+	}
+	if m.frame != nil {
+		fields = append(fields, userframe.FieldFrame)
+	}
+	if m.price != nil {
+		fields = append(fields, userframe.FieldPrice)
+	}
+	if m.created_at != nil {
+		fields = append(fields, userframe.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *UserFrameMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case userframe.FieldUserID:
+		return m.UserID()
+	case userframe.FieldFrame:
+		return m.Frame()
+	case userframe.FieldPrice:
+		return m.Price()
+	case userframe.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *UserFrameMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case userframe.FieldUserID:
+		return m.OldUserID(ctx)
+	case userframe.FieldFrame:
+		return m.OldFrame(ctx)
+	case userframe.FieldPrice:
+		return m.OldPrice(ctx)
+	case userframe.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown UserFrame field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *UserFrameMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case userframe.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case userframe.FieldFrame:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFrame(v)
+		return nil
+	case userframe.FieldPrice:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPrice(v)
+		return nil
+	case userframe.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown UserFrame field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *UserFrameMutation) AddedFields() []string {
+	var fields []string
+	if m.addprice != nil {
+		fields = append(fields, userframe.FieldPrice)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *UserFrameMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case userframe.FieldPrice:
+		return m.AddedPrice()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *UserFrameMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case userframe.FieldPrice:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPrice(v)
+		return nil
+	}
+	return fmt.Errorf("unknown UserFrame numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *UserFrameMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *UserFrameMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *UserFrameMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown UserFrame nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *UserFrameMutation) ResetField(name string) error {
+	switch name {
+	case userframe.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case userframe.FieldFrame:
+		m.ResetFrame()
+		return nil
+	case userframe.FieldPrice:
+		m.ResetPrice()
+		return nil
+	case userframe.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown UserFrame field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *UserFrameMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.user != nil {
+		edges = append(edges, userframe.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *UserFrameMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case userframe.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *UserFrameMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *UserFrameMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *UserFrameMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareduser {
+		edges = append(edges, userframe.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *UserFrameMutation) EdgeCleared(name string) bool {
+	switch name {
+	case userframe.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *UserFrameMutation) ClearEdge(name string) error {
+	switch name {
+	case userframe.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown UserFrame unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *UserFrameMutation) ResetEdge(name string) error {
+	switch name {
+	case userframe.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown UserFrame edge %s", name)
 }
 
 // UserTokenMutation represents an operation that mutates the UserToken nodes in the graph.

@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/user"
 	"time"
 
@@ -144,6 +145,34 @@ func (_c *PostCreate) SetNillableDeletedBy(v *int) *PostCreate {
 	return _c
 }
 
+// SetTipTotal sets the "tip_total" field.
+func (_c *PostCreate) SetTipTotal(v int) *PostCreate {
+	_c.mutation.SetTipTotal(v)
+	return _c
+}
+
+// SetNillableTipTotal sets the "tip_total" field if the given value is not nil.
+func (_c *PostCreate) SetNillableTipTotal(v *int) *PostCreate {
+	if v != nil {
+		_c.SetTipTotal(*v)
+	}
+	return _c
+}
+
+// SetTipCount sets the "tip_count" field.
+func (_c *PostCreate) SetTipCount(v int) *PostCreate {
+	_c.mutation.SetTipCount(v)
+	return _c
+}
+
+// SetNillableTipCount sets the "tip_count" field if the given value is not nil.
+func (_c *PostCreate) SetNillableTipCount(v *int) *PostCreate {
+	if v != nil {
+		_c.SetTipCount(*v)
+	}
+	return _c
+}
+
 // SetThread sets the "thread" edge to the Thread entity.
 func (_c *PostCreate) SetThread(v *Thread) *PostCreate {
 	return _c.SetThreadID(v.ID)
@@ -244,6 +273,21 @@ func (_c *PostCreate) AddDrawWins(v ...*DrawWinner) *PostCreate {
 	return _c.AddDrawWinIDs(ids...)
 }
 
+// AddTipIDs adds the "tips" edge to the Tip entity by IDs.
+func (_c *PostCreate) AddTipIDs(ids ...int) *PostCreate {
+	_c.mutation.AddTipIDs(ids...)
+	return _c
+}
+
+// AddTips adds the "tips" edges to the Tip entity.
+func (_c *PostCreate) AddTips(v ...*Tip) *PostCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddTipIDs(ids...)
+}
+
 // Mutation returns the PostMutation object of the builder.
 func (_c *PostCreate) Mutation() *PostMutation {
 	return _c.mutation
@@ -287,6 +331,14 @@ func (_c *PostCreate) defaults() {
 		v := post.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.TipTotal(); !ok {
+		v := post.DefaultTipTotal
+		_c.mutation.SetTipTotal(v)
+	}
+	if _, ok := _c.mutation.TipCount(); !ok {
+		v := post.DefaultTipCount
+		_c.mutation.SetTipCount(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -321,6 +373,12 @@ func (_c *PostCreate) check() error {
 	}
 	if _, ok := _c.mutation.BodyHTML(); !ok {
 		return &ValidationError{Name: "body_html", err: errors.New(`ent: missing required field "Post.body_html"`)}
+	}
+	if _, ok := _c.mutation.TipTotal(); !ok {
+		return &ValidationError{Name: "tip_total", err: errors.New(`ent: missing required field "Post.tip_total"`)}
+	}
+	if _, ok := _c.mutation.TipCount(); !ok {
+		return &ValidationError{Name: "tip_count", err: errors.New(`ent: missing required field "Post.tip_count"`)}
 	}
 	if len(_c.mutation.ThreadIDs()) == 0 {
 		return &ValidationError{Name: "thread", err: errors.New(`ent: missing required edge "Post.thread"`)}
@@ -390,6 +448,14 @@ func (_c *PostCreate) createSpec() (*Post, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DeletedBy(); ok {
 		_spec.SetField(post.FieldDeletedBy, field.TypeInt, value)
 		_node.DeletedBy = &value
+	}
+	if value, ok := _c.mutation.TipTotal(); ok {
+		_spec.SetField(post.FieldTipTotal, field.TypeInt, value)
+		_node.TipTotal = value
+	}
+	if value, ok := _c.mutation.TipCount(); ok {
+		_spec.SetField(post.FieldTipCount, field.TypeInt, value)
+		_node.TipCount = value
 	}
 	if nodes := _c.mutation.ThreadIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -514,6 +580,22 @@ func (_c *PostCreate) createSpec() (*Post, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TipsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.TipsTable,
+			Columns: []string{post.TipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -732,6 +814,42 @@ func (u *PostUpsert) AddDeletedBy(v int) *PostUpsert {
 // ClearDeletedBy clears the value of the "deleted_by" field.
 func (u *PostUpsert) ClearDeletedBy() *PostUpsert {
 	u.SetNull(post.FieldDeletedBy)
+	return u
+}
+
+// SetTipTotal sets the "tip_total" field.
+func (u *PostUpsert) SetTipTotal(v int) *PostUpsert {
+	u.Set(post.FieldTipTotal, v)
+	return u
+}
+
+// UpdateTipTotal sets the "tip_total" field to the value that was provided on create.
+func (u *PostUpsert) UpdateTipTotal() *PostUpsert {
+	u.SetExcluded(post.FieldTipTotal)
+	return u
+}
+
+// AddTipTotal adds v to the "tip_total" field.
+func (u *PostUpsert) AddTipTotal(v int) *PostUpsert {
+	u.Add(post.FieldTipTotal, v)
+	return u
+}
+
+// SetTipCount sets the "tip_count" field.
+func (u *PostUpsert) SetTipCount(v int) *PostUpsert {
+	u.Set(post.FieldTipCount, v)
+	return u
+}
+
+// UpdateTipCount sets the "tip_count" field to the value that was provided on create.
+func (u *PostUpsert) UpdateTipCount() *PostUpsert {
+	u.SetExcluded(post.FieldTipCount)
+	return u
+}
+
+// AddTipCount adds v to the "tip_count" field.
+func (u *PostUpsert) AddTipCount(v int) *PostUpsert {
+	u.Add(post.FieldTipCount, v)
 	return u
 }
 
@@ -966,6 +1084,48 @@ func (u *PostUpsertOne) UpdateDeletedBy() *PostUpsertOne {
 func (u *PostUpsertOne) ClearDeletedBy() *PostUpsertOne {
 	return u.Update(func(s *PostUpsert) {
 		s.ClearDeletedBy()
+	})
+}
+
+// SetTipTotal sets the "tip_total" field.
+func (u *PostUpsertOne) SetTipTotal(v int) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.SetTipTotal(v)
+	})
+}
+
+// AddTipTotal adds v to the "tip_total" field.
+func (u *PostUpsertOne) AddTipTotal(v int) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.AddTipTotal(v)
+	})
+}
+
+// UpdateTipTotal sets the "tip_total" field to the value that was provided on create.
+func (u *PostUpsertOne) UpdateTipTotal() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateTipTotal()
+	})
+}
+
+// SetTipCount sets the "tip_count" field.
+func (u *PostUpsertOne) SetTipCount(v int) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.SetTipCount(v)
+	})
+}
+
+// AddTipCount adds v to the "tip_count" field.
+func (u *PostUpsertOne) AddTipCount(v int) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.AddTipCount(v)
+	})
+}
+
+// UpdateTipCount sets the "tip_count" field to the value that was provided on create.
+func (u *PostUpsertOne) UpdateTipCount() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateTipCount()
 	})
 }
 
@@ -1366,6 +1526,48 @@ func (u *PostUpsertBulk) UpdateDeletedBy() *PostUpsertBulk {
 func (u *PostUpsertBulk) ClearDeletedBy() *PostUpsertBulk {
 	return u.Update(func(s *PostUpsert) {
 		s.ClearDeletedBy()
+	})
+}
+
+// SetTipTotal sets the "tip_total" field.
+func (u *PostUpsertBulk) SetTipTotal(v int) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.SetTipTotal(v)
+	})
+}
+
+// AddTipTotal adds v to the "tip_total" field.
+func (u *PostUpsertBulk) AddTipTotal(v int) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.AddTipTotal(v)
+	})
+}
+
+// UpdateTipTotal sets the "tip_total" field to the value that was provided on create.
+func (u *PostUpsertBulk) UpdateTipTotal() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateTipTotal()
+	})
+}
+
+// SetTipCount sets the "tip_count" field.
+func (u *PostUpsertBulk) SetTipCount(v int) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.SetTipCount(v)
+	})
+}
+
+// AddTipCount adds v to the "tip_count" field.
+func (u *PostUpsertBulk) AddTipCount(v int) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.AddTipCount(v)
+	})
+}
+
+// UpdateTipCount sets the "tip_count" field to the value that was provided on create.
+func (u *PostUpsertBulk) UpdateTipCount() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateTipCount()
 	})
 }
 

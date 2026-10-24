@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -12,6 +13,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/checkin"
+	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/modlog"
@@ -169,6 +171,8 @@ type CheckinResult struct {
 	Total   int   // 累计第几天
 	Level   Level // 签到以后的等级
 	LevelUp bool  // 这次签到升级了
+	Coins   int   // 这次得了多少星砂（签到的，加上升级奖励）
+	Balance int   // 签到以后的星砂余额
 }
 
 // CheckinExp 是连续签到第 streak 天得的经验。
@@ -221,9 +225,27 @@ func (s *Service) Checkin(ctx context.Context, u *ent.User) (CheckinResult, erro
 		if err := s.checkinBadges(ctx, tx, u.ID, streak, now); err != nil {
 			return err
 		}
-		res = CheckinResult{Exp: exp, Streak: streak, Total: after.CheckinTotal, Level: LevelOf(after.Exp)}
+		coins := CheckinCoins(streak)
+		if _, err := s.changeCoins(ctx, tx, u.ID, CoinCheckin, coinlog.ReasonCheckin, coinEntry{}, now); err != nil {
+			return err
+		}
+		if bonus := coins - CoinCheckin; bonus > 0 {
+			if _, err := s.changeCoins(ctx, tx, u.ID, bonus, coinlog.ReasonStreak, coinEntry{note: strconv.Itoa(streak)}, now); err != nil {
+				return err
+			}
+		}
+		lv, err := s.levelCoins(ctx, tx, u.ID, after.Exp, now)
+		if err != nil {
+			return err
+		}
+		bal, err := tx.User.Query().Where(user.ID(u.ID)).Select(user.FieldCoins).Int(ctx)
+		if err != nil {
+			return err
+		}
+		res = CheckinResult{Exp: exp, Streak: streak, Total: after.CheckinTotal, Level: LevelOf(after.Exp), Coins: coins + lv, Balance: bal}
 		res.LevelUp = res.Level.N > LevelOf(cur.Exp).N
 		u.Exp, u.CheckinDay, u.CheckinStreak, u.CheckinTotal = after.Exp, after.CheckinDay, after.CheckinStreak, after.CheckinTotal
+		u.Coins = bal
 		return nil
 	})
 	return res, err
@@ -266,7 +288,12 @@ func (s *Service) addExp(ctx context.Context, tx *ent.Tx, userID int, reason exp
 	if err := c.Exec(ctx); err != nil {
 		return err
 	}
-	return tx.User.UpdateOneID(userID).AddExp(amount).Exec(ctx)
+	after, err := tx.User.UpdateOneID(userID).AddExp(amount).Save(ctx)
+	if err != nil || amount <= 0 {
+		return err
+	}
+	_, err = s.levelCoins(ctx, tx, userID, after.Exp, now) // 升级了就发星砂
+	return err
 }
 
 // expEntries 是一层楼（或一条评论）相关的流水，按先后排。

@@ -36,6 +36,10 @@ const (
 	FieldDeletedAt = "deleted_at"
 	// FieldDeletedBy holds the string denoting the deleted_by field in the database.
 	FieldDeletedBy = "deleted_by"
+	// FieldTipTotal holds the string denoting the tip_total field in the database.
+	FieldTipTotal = "tip_total"
+	// FieldTipCount holds the string denoting the tip_count field in the database.
+	FieldTipCount = "tip_count"
 	// EdgeThread holds the string denoting the thread edge name in mutations.
 	EdgeThread = "thread"
 	// EdgeAuthor holds the string denoting the author edge name in mutations.
@@ -52,6 +56,8 @@ const (
 	EdgeDiceRolls = "dice_rolls"
 	// EdgeDrawWins holds the string denoting the draw_wins edge name in mutations.
 	EdgeDrawWins = "draw_wins"
+	// EdgeTips holds the string denoting the tips edge name in mutations.
+	EdgeTips = "tips"
 	// Table holds the table name of the post in the database.
 	Table = "posts"
 	// ThreadTable is the table that holds the thread relation/edge.
@@ -110,6 +116,13 @@ const (
 	DrawWinsInverseTable = "draw_winners"
 	// DrawWinsColumn is the table column denoting the draw_wins relation/edge.
 	DrawWinsColumn = "post_id"
+	// TipsTable is the table that holds the tips relation/edge.
+	TipsTable = "tips"
+	// TipsInverseTable is the table name for the Tip entity.
+	// It exists in this package in order to avoid circular dependency with the "tip" package.
+	TipsInverseTable = "tips"
+	// TipsColumn is the table column denoting the tips relation/edge.
+	TipsColumn = "post_id"
 )
 
 // Columns holds all SQL columns for post fields.
@@ -126,6 +139,8 @@ var Columns = []string{
 	FieldEditedAt,
 	FieldDeletedAt,
 	FieldDeletedBy,
+	FieldTipTotal,
+	FieldTipCount,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -149,6 +164,10 @@ var (
 	FloorValidator func(int) error
 	// BodyValidator is a validator for the "body" field. It is called by the builders before save.
 	BodyValidator func(string) error
+	// DefaultTipTotal holds the default value on creation for the "tip_total" field.
+	DefaultTipTotal int
+	// DefaultTipCount holds the default value on creation for the "tip_count" field.
+	DefaultTipCount int
 )
 
 // OrderOption defines the ordering options for the Post queries.
@@ -212,6 +231,16 @@ func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByDeletedBy orders the results by the deleted_by field.
 func ByDeletedBy(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeletedBy, opts...).ToFunc()
+}
+
+// ByTipTotal orders the results by the tip_total field.
+func ByTipTotal(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTipTotal, opts...).ToFunc()
+}
+
+// ByTipCount orders the results by the tip_count field.
+func ByTipCount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTipCount, opts...).ToFunc()
 }
 
 // ByThreadField orders the results by thread field.
@@ -311,6 +340,20 @@ func ByDrawWins(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newDrawWinsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByTipsCount orders the results by tips count.
+func ByTipsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newTipsStep(), opts...)
+	}
+}
+
+// ByTips orders the results by tips terms.
+func ByTips(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTipsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newThreadStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -365,5 +408,12 @@ func newDrawWinsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(DrawWinsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, DrawWinsTable, DrawWinsColumn),
+	)
+}
+func newTipsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TipsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, TipsTable, TipsColumn),
 	)
 }

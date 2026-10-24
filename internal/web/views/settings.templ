@@ -25,7 +25,7 @@ templ SettingsPage(p Page, d SettingsData) {
 templ settingsAccount(p Page) {
 	if u := p.User; u != nil {
 		<section class="card settings-account">
-			<span class={ avatarClass(u.Username) + " settings-av" } aria-hidden="true">{ initial(u.Username) }</span>
+			<span class={ avatarClass(u.Username) + " settings-av" + frameClass(u) } aria-hidden="true">{ initial(u.Username) }</span>
 			<div class="settings-who">
 				<p class="settings-name">
 					<b>{ u.Username }</b>

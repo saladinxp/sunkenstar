@@ -39,6 +39,10 @@ templ CheckinToast(r forum.CheckinResult, errKey string) {
 			{ i18n.T(ctx, errKey) }
 		} else {
 			<b>{ i18n.T(ctx, "checkin.ok", r.Exp) }</b>
+			<span class="checkin-coins">
+				@coinGlyph("12")
+				{ i18n.T(ctx, "coin.plus", r.Coins) }
+			</span>
 			<span>{ i18n.T(ctx, "checkin.streak", r.Streak) }</span>
 			if r.LevelUp {
 				<span class="checkin-up">{ i18n.T(ctx, "checkin.levelup", r.Level.N, levelName(ctx, r.Level.N)) }</span>
@@ -92,6 +96,10 @@ templ tideCheckinCard(lvl forum.Level, st forum.CheckinState, can bool, note Che
 		} else if note.Done {
 			<p class="tc-note" role="status">
 				{ i18n.T(ctx, "checkin.ok", note.Result.Exp) }
+				<span class="checkin-coins">
+					@coinGlyph("12")
+					{ i18n.T(ctx, "coin.plus", note.Result.Coins) }
+				</span>
 				if note.Result.LevelUp {
 					<b>{ i18n.T(ctx, "checkin.levelup", note.Result.Level.N, levelName(ctx, note.Result.Level.N)) }</b>
 				}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/checkin"
+	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -22,9 +23,11 @@ import (
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
+	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
 	"time"
 
@@ -285,6 +288,48 @@ func (_c *UserCreate) SetCheckinTotal(v int) *UserCreate {
 func (_c *UserCreate) SetNillableCheckinTotal(v *int) *UserCreate {
 	if v != nil {
 		_c.SetCheckinTotal(*v)
+	}
+	return _c
+}
+
+// SetCoins sets the "coins" field.
+func (_c *UserCreate) SetCoins(v int) *UserCreate {
+	_c.mutation.SetCoins(v)
+	return _c
+}
+
+// SetNillableCoins sets the "coins" field if the given value is not nil.
+func (_c *UserCreate) SetNillableCoins(v *int) *UserCreate {
+	if v != nil {
+		_c.SetCoins(*v)
+	}
+	return _c
+}
+
+// SetCoinLevel sets the "coin_level" field.
+func (_c *UserCreate) SetCoinLevel(v int) *UserCreate {
+	_c.mutation.SetCoinLevel(v)
+	return _c
+}
+
+// SetNillableCoinLevel sets the "coin_level" field if the given value is not nil.
+func (_c *UserCreate) SetNillableCoinLevel(v *int) *UserCreate {
+	if v != nil {
+		_c.SetCoinLevel(*v)
+	}
+	return _c
+}
+
+// SetFrame sets the "frame" field.
+func (_c *UserCreate) SetFrame(v string) *UserCreate {
+	_c.mutation.SetFrame(v)
+	return _c
+}
+
+// SetNillableFrame sets the "frame" field if the given value is not nil.
+func (_c *UserCreate) SetNillableFrame(v *string) *UserCreate {
+	if v != nil {
+		_c.SetFrame(*v)
 	}
 	return _c
 }
@@ -633,6 +678,66 @@ func (_c *UserCreate) AddBookmarks(v ...*Bookmark) *UserCreate {
 	return _c.AddBookmarkIDs(ids...)
 }
 
+// AddCoinLogIDs adds the "coin_logs" edge to the CoinLog entity by IDs.
+func (_c *UserCreate) AddCoinLogIDs(ids ...int) *UserCreate {
+	_c.mutation.AddCoinLogIDs(ids...)
+	return _c
+}
+
+// AddCoinLogs adds the "coin_logs" edges to the CoinLog entity.
+func (_c *UserCreate) AddCoinLogs(v ...*CoinLog) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCoinLogIDs(ids...)
+}
+
+// AddTipsSentIDs adds the "tips_sent" edge to the Tip entity by IDs.
+func (_c *UserCreate) AddTipsSentIDs(ids ...int) *UserCreate {
+	_c.mutation.AddTipsSentIDs(ids...)
+	return _c
+}
+
+// AddTipsSent adds the "tips_sent" edges to the Tip entity.
+func (_c *UserCreate) AddTipsSent(v ...*Tip) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddTipsSentIDs(ids...)
+}
+
+// AddTipsReceivedIDs adds the "tips_received" edge to the Tip entity by IDs.
+func (_c *UserCreate) AddTipsReceivedIDs(ids ...int) *UserCreate {
+	_c.mutation.AddTipsReceivedIDs(ids...)
+	return _c
+}
+
+// AddTipsReceived adds the "tips_received" edges to the Tip entity.
+func (_c *UserCreate) AddTipsReceived(v ...*Tip) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddTipsReceivedIDs(ids...)
+}
+
+// AddFrameIDs adds the "frames" edge to the UserFrame entity by IDs.
+func (_c *UserCreate) AddFrameIDs(ids ...int) *UserCreate {
+	_c.mutation.AddFrameIDs(ids...)
+	return _c
+}
+
+// AddFrames adds the "frames" edges to the UserFrame entity.
+func (_c *UserCreate) AddFrames(v ...*UserFrame) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddFrameIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_c *UserCreate) Mutation() *UserMutation {
 	return _c.mutation
@@ -711,6 +816,18 @@ func (_c *UserCreate) defaults() {
 	if _, ok := _c.mutation.CheckinTotal(); !ok {
 		v := user.DefaultCheckinTotal
 		_c.mutation.SetCheckinTotal(v)
+	}
+	if _, ok := _c.mutation.Coins(); !ok {
+		v := user.DefaultCoins
+		_c.mutation.SetCoins(v)
+	}
+	if _, ok := _c.mutation.CoinLevel(); !ok {
+		v := user.DefaultCoinLevel
+		_c.mutation.SetCoinLevel(v)
+	}
+	if _, ok := _c.mutation.Frame(); !ok {
+		v := user.DefaultFrame
+		_c.mutation.SetFrame(v)
 	}
 }
 
@@ -805,6 +922,20 @@ func (_c *UserCreate) check() error {
 	}
 	if _, ok := _c.mutation.CheckinTotal(); !ok {
 		return &ValidationError{Name: "checkin_total", err: errors.New(`ent: missing required field "User.checkin_total"`)}
+	}
+	if _, ok := _c.mutation.Coins(); !ok {
+		return &ValidationError{Name: "coins", err: errors.New(`ent: missing required field "User.coins"`)}
+	}
+	if _, ok := _c.mutation.CoinLevel(); !ok {
+		return &ValidationError{Name: "coin_level", err: errors.New(`ent: missing required field "User.coin_level"`)}
+	}
+	if _, ok := _c.mutation.Frame(); !ok {
+		return &ValidationError{Name: "frame", err: errors.New(`ent: missing required field "User.frame"`)}
+	}
+	if v, ok := _c.mutation.Frame(); ok {
+		if err := user.FrameValidator(v); err != nil {
+			return &ValidationError{Name: "frame", err: fmt.Errorf(`ent: validator failed for field "User.frame": %w`, err)}
+		}
 	}
 	if v, ok := _c.mutation.WebauthnID(); ok {
 		if err := user.WebauthnIDValidator(v); err != nil {
@@ -917,6 +1048,18 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CheckinTotal(); ok {
 		_spec.SetField(user.FieldCheckinTotal, field.TypeInt, value)
 		_node.CheckinTotal = value
+	}
+	if value, ok := _c.mutation.Coins(); ok {
+		_spec.SetField(user.FieldCoins, field.TypeInt, value)
+		_node.Coins = value
+	}
+	if value, ok := _c.mutation.CoinLevel(); ok {
+		_spec.SetField(user.FieldCoinLevel, field.TypeInt, value)
+		_node.CoinLevel = value
+	}
+	if value, ok := _c.mutation.Frame(); ok {
+		_spec.SetField(user.FieldFrame, field.TypeString, value)
+		_node.Frame = value
 	}
 	if value, ok := _c.mutation.WebauthnID(); ok {
 		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
@@ -1274,6 +1417,70 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.CoinLogsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CoinLogsTable,
+			Columns: []string{user.CoinLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(coinlog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TipsSentIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsSentTable,
+			Columns: []string{user.TipsSentColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.TipsReceivedIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsReceivedTable,
+			Columns: []string{user.TipsReceivedColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.FramesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FramesTable,
+			Columns: []string{user.FramesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(userframe.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
 }
 
@@ -1605,6 +1812,54 @@ func (u *UserUpsert) UpdateCheckinTotal() *UserUpsert {
 // AddCheckinTotal adds v to the "checkin_total" field.
 func (u *UserUpsert) AddCheckinTotal(v int) *UserUpsert {
 	u.Add(user.FieldCheckinTotal, v)
+	return u
+}
+
+// SetCoins sets the "coins" field.
+func (u *UserUpsert) SetCoins(v int) *UserUpsert {
+	u.Set(user.FieldCoins, v)
+	return u
+}
+
+// UpdateCoins sets the "coins" field to the value that was provided on create.
+func (u *UserUpsert) UpdateCoins() *UserUpsert {
+	u.SetExcluded(user.FieldCoins)
+	return u
+}
+
+// AddCoins adds v to the "coins" field.
+func (u *UserUpsert) AddCoins(v int) *UserUpsert {
+	u.Add(user.FieldCoins, v)
+	return u
+}
+
+// SetCoinLevel sets the "coin_level" field.
+func (u *UserUpsert) SetCoinLevel(v int) *UserUpsert {
+	u.Set(user.FieldCoinLevel, v)
+	return u
+}
+
+// UpdateCoinLevel sets the "coin_level" field to the value that was provided on create.
+func (u *UserUpsert) UpdateCoinLevel() *UserUpsert {
+	u.SetExcluded(user.FieldCoinLevel)
+	return u
+}
+
+// AddCoinLevel adds v to the "coin_level" field.
+func (u *UserUpsert) AddCoinLevel(v int) *UserUpsert {
+	u.Add(user.FieldCoinLevel, v)
+	return u
+}
+
+// SetFrame sets the "frame" field.
+func (u *UserUpsert) SetFrame(v string) *UserUpsert {
+	u.Set(user.FieldFrame, v)
+	return u
+}
+
+// UpdateFrame sets the "frame" field to the value that was provided on create.
+func (u *UserUpsert) UpdateFrame() *UserUpsert {
+	u.SetExcluded(user.FieldFrame)
 	return u
 }
 
@@ -1997,6 +2252,62 @@ func (u *UserUpsertOne) AddCheckinTotal(v int) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateCheckinTotal() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateCheckinTotal()
+	})
+}
+
+// SetCoins sets the "coins" field.
+func (u *UserUpsertOne) SetCoins(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCoins(v)
+	})
+}
+
+// AddCoins adds v to the "coins" field.
+func (u *UserUpsertOne) AddCoins(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddCoins(v)
+	})
+}
+
+// UpdateCoins sets the "coins" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateCoins() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCoins()
+	})
+}
+
+// SetCoinLevel sets the "coin_level" field.
+func (u *UserUpsertOne) SetCoinLevel(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCoinLevel(v)
+	})
+}
+
+// AddCoinLevel adds v to the "coin_level" field.
+func (u *UserUpsertOne) AddCoinLevel(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddCoinLevel(v)
+	})
+}
+
+// UpdateCoinLevel sets the "coin_level" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateCoinLevel() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCoinLevel()
+	})
+}
+
+// SetFrame sets the "frame" field.
+func (u *UserUpsertOne) SetFrame(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetFrame(v)
+	})
+}
+
+// UpdateFrame sets the "frame" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateFrame() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateFrame()
 	})
 }
 
@@ -2558,6 +2869,62 @@ func (u *UserUpsertBulk) AddCheckinTotal(v int) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateCheckinTotal() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateCheckinTotal()
+	})
+}
+
+// SetCoins sets the "coins" field.
+func (u *UserUpsertBulk) SetCoins(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCoins(v)
+	})
+}
+
+// AddCoins adds v to the "coins" field.
+func (u *UserUpsertBulk) AddCoins(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddCoins(v)
+	})
+}
+
+// UpdateCoins sets the "coins" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateCoins() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCoins()
+	})
+}
+
+// SetCoinLevel sets the "coin_level" field.
+func (u *UserUpsertBulk) SetCoinLevel(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetCoinLevel(v)
+	})
+}
+
+// AddCoinLevel adds v to the "coin_level" field.
+func (u *UserUpsertBulk) AddCoinLevel(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddCoinLevel(v)
+	})
+}
+
+// UpdateCoinLevel sets the "coin_level" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateCoinLevel() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateCoinLevel()
+	})
+}
+
+// SetFrame sets the "frame" field.
+func (u *UserUpsertBulk) SetFrame(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetFrame(v)
+	})
+}
+
+// UpdateFrame sets the "frame" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateFrame() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateFrame()
 	})
 }
 

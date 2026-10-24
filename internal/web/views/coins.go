@@ -1,0 +1,147 @@
+package views
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/coinlog"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// ---- 星砂、打赏、头像框 ----
+
+// frameClass 是头像上戴的框：没戴时为空，戴了是 " fr fr-<代号>"，接在 avatarClass 后面。
+func frameClass(u *ent.User) string {
+	if k := forum.WornFrame(u); k != "" {
+		return " fr fr-" + k
+	}
+	return ""
+}
+
+func frameName(ctx context.Context, key string) string { return i18n.T(ctx, "frame."+key+".name") }
+
+// coinDelta 是流水里的数：得到的带 +，花掉的用真正的减号。
+func coinDelta(n int) string {
+	if n > 0 {
+		return "+" + strconv.Itoa(n)
+	}
+	return "−" + strconv.Itoa(-n)
+}
+
+func tipURL(postID int) string    { return fmt.Sprintf("/p/%d/tip", postID) }
+func coinsURL(name string) string { return userURL(name) + "/coins" }
+
+// TipState 是楼层上打赏按钮要知道的事：看的人的余额、今天还能打赏多少、谁打赏过，以及刚打赏完的提示。
+type TipState struct {
+	Balance int
+	Left    int
+	Tippers []forum.Tipper
+	Note    string // 刚做完的事或者出错的原因（i18n 已经翻好的文字）
+	Err     bool
+}
+
+// tipOff 表示这个数额现在点不了：余额不够或者超过了今天剩下的额度。
+func (st TipState) tipOff(amount int) bool { return amount > st.Balance || amount > st.Left }
+
+// canTip 表示能给这层楼打赏：登录了、没被禁言、不是自己的楼层、楼层和主题都没删。
+func (v Viewer) canTip(t *ent.Thread, p *ent.Post) bool {
+	return v.User != nil && !v.Muted && t.DeletedAt == nil && p.DeletedAt == nil && p.AuthorID != v.User.ID
+}
+
+func (v Viewer) tipState(p *ent.Post) TipState {
+	st := TipState{Left: v.TipLeft, Tippers: v.Tippers[p.ID]}
+	if v.User != nil {
+		st.Balance = v.User.Coins
+	}
+	return st
+}
+
+// tipShown 是表态那一排里显示的打赏总数：能打赏的人看操作栏里的按钮（上面有数），其他人（游客、楼主自己）看这里。
+func (v Viewer) tipShown(t *ent.Thread, p *ent.Post) int {
+	if v.canTip(t, p) {
+		return 0
+	}
+	return p.TipTotal
+}
+
+// WalletData 是钱包页。
+type WalletData struct {
+	User   *ent.User
+	Owned  map[string]bool
+	Badges map[string]bool // 有的勋章（看能不能领靠勋章的头像框）
+	Logs   []*ent.CoinLog
+	Names  map[int]string    // 流水里提到的人
+	Posts  map[int]*ent.Post // 流水里提到的楼层（带主题），删掉的不在
+	More   bool
+	Page   int
+	Tipped int    // 今天打赏出去多少
+	Notice string // 刚做完的事（翻好的文字）
+	Err    string // 出错的原因（翻好的文字）
+	ErrAt  string // 出错的是哪个头像框
+}
+
+func (d WalletData) tipLeft() int { return max(forum.TipDailyCap-d.Tipped, 0) }
+
+// frameLock 是这个头像框还不能买的原因（翻好的文字），能买时为空。
+func (d WalletData) frameLock(ctx context.Context, f forum.Frame) string {
+	if f.MinLevel > 0 && forum.UserLevel(d.User).N < f.MinLevel {
+		return i18n.T(ctx, "frame.need_level", f.MinLevel)
+	}
+	if f.Badge != "" && !d.Badges[f.Badge] {
+		return i18n.T(ctx, "frame.need_badge", i18n.T(ctx, "badge."+f.Badge+".name"))
+	}
+	return ""
+}
+
+func (d WalletData) worn(f forum.Frame) bool { return forum.WornFrame(d.User) == f.Key }
+
+// previewClass 是钱包页上试戴的头像：自己的头像戴上这个框。
+func (d WalletData) previewClass(f forum.Frame) string {
+	return avatarClass(d.User.Username) + " av-lg fr fr-" + f.Key
+}
+
+// coinLogText 是一条流水说的是什么。
+func coinLogText(ctx context.Context, l *ent.CoinLog, names map[int]string) string {
+	other := func() string {
+		if l.OtherID != nil {
+			if n, ok := names[*l.OtherID]; ok {
+				return n
+			}
+		}
+		return i18n.T(ctx, "coinlog.someone")
+	}
+	switch l.Reason {
+	case coinlog.ReasonStreak, coinlog.ReasonLevel:
+		return i18n.T(ctx, "coinlog."+string(l.Reason), l.Note)
+	case coinlog.ReasonTipIn, coinlog.ReasonTipOut:
+		return i18n.T(ctx, "coinlog."+string(l.Reason), other())
+	case coinlog.ReasonFrame:
+		return i18n.T(ctx, "coinlog.frame", frameName(ctx, l.Note))
+	}
+	return i18n.T(ctx, "coinlog."+string(l.Reason))
+}
+
+// coinLogPost 是流水提到的楼层（还在的话）。
+func (d WalletData) coinLogPost(l *ent.CoinLog) *ent.Post {
+	if l.PostID == nil {
+		return nil
+	}
+	return d.Posts[*l.PostID]
+}
+
+func walletPrev(d WalletData) string {
+	if d.Page <= 1 {
+		return ""
+	}
+	return fmt.Sprintf("/wallet?page=%d#logs", d.Page-1)
+}
+
+func walletNext(d WalletData) string {
+	if !d.More {
+		return ""
+	}
+	return fmt.Sprintf("/wallet?page=%d#logs", d.Page+1)
+}

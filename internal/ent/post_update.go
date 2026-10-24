@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/user"
 	"time"
 
@@ -214,6 +215,48 @@ func (_u *PostUpdate) ClearDeletedBy() *PostUpdate {
 	return _u
 }
 
+// SetTipTotal sets the "tip_total" field.
+func (_u *PostUpdate) SetTipTotal(v int) *PostUpdate {
+	_u.mutation.ResetTipTotal()
+	_u.mutation.SetTipTotal(v)
+	return _u
+}
+
+// SetNillableTipTotal sets the "tip_total" field if the given value is not nil.
+func (_u *PostUpdate) SetNillableTipTotal(v *int) *PostUpdate {
+	if v != nil {
+		_u.SetTipTotal(*v)
+	}
+	return _u
+}
+
+// AddTipTotal adds value to the "tip_total" field.
+func (_u *PostUpdate) AddTipTotal(v int) *PostUpdate {
+	_u.mutation.AddTipTotal(v)
+	return _u
+}
+
+// SetTipCount sets the "tip_count" field.
+func (_u *PostUpdate) SetTipCount(v int) *PostUpdate {
+	_u.mutation.ResetTipCount()
+	_u.mutation.SetTipCount(v)
+	return _u
+}
+
+// SetNillableTipCount sets the "tip_count" field if the given value is not nil.
+func (_u *PostUpdate) SetNillableTipCount(v *int) *PostUpdate {
+	if v != nil {
+		_u.SetTipCount(*v)
+	}
+	return _u
+}
+
+// AddTipCount adds value to the "tip_count" field.
+func (_u *PostUpdate) AddTipCount(v int) *PostUpdate {
+	_u.mutation.AddTipCount(v)
+	return _u
+}
+
 // SetThread sets the "thread" edge to the Thread entity.
 func (_u *PostUpdate) SetThread(v *Thread) *PostUpdate {
 	return _u.SetThreadID(v.ID)
@@ -312,6 +355,21 @@ func (_u *PostUpdate) AddDrawWins(v ...*DrawWinner) *PostUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddDrawWinIDs(ids...)
+}
+
+// AddTipIDs adds the "tips" edge to the Tip entity by IDs.
+func (_u *PostUpdate) AddTipIDs(ids ...int) *PostUpdate {
+	_u.mutation.AddTipIDs(ids...)
+	return _u
+}
+
+// AddTips adds the "tips" edges to the Tip entity.
+func (_u *PostUpdate) AddTips(v ...*Tip) *PostUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTipIDs(ids...)
 }
 
 // Mutation returns the PostMutation object of the builder.
@@ -457,6 +515,27 @@ func (_u *PostUpdate) RemoveDrawWins(v ...*DrawWinner) *PostUpdate {
 	return _u.RemoveDrawWinIDs(ids...)
 }
 
+// ClearTips clears all "tips" edges to the Tip entity.
+func (_u *PostUpdate) ClearTips() *PostUpdate {
+	_u.mutation.ClearTips()
+	return _u
+}
+
+// RemoveTipIDs removes the "tips" edge to Tip entities by IDs.
+func (_u *PostUpdate) RemoveTipIDs(ids ...int) *PostUpdate {
+	_u.mutation.RemoveTipIDs(ids...)
+	return _u
+}
+
+// RemoveTips removes "tips" edges to Tip entities.
+func (_u *PostUpdate) RemoveTips(v ...*Tip) *PostUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTipIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PostUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -576,6 +655,18 @@ func (_u *PostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.DeletedByCleared() {
 		_spec.ClearField(post.FieldDeletedBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.TipTotal(); ok {
+		_spec.SetField(post.FieldTipTotal, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTipTotal(); ok {
+		_spec.AddField(post.FieldTipTotal, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TipCount(); ok {
+		_spec.SetField(post.FieldTipCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTipCount(); ok {
+		_spec.AddField(post.FieldTipCount, field.TypeInt, value)
 	}
 	if _u.mutation.ThreadCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -898,6 +989,51 @@ func (_u *PostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TipsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.TipsTable,
+			Columns: []string{post.TipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTipsIDs(); len(nodes) > 0 && !_u.mutation.TipsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.TipsTable,
+			Columns: []string{post.TipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TipsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.TipsTable,
+			Columns: []string{post.TipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1104,6 +1240,48 @@ func (_u *PostUpdateOne) ClearDeletedBy() *PostUpdateOne {
 	return _u
 }
 
+// SetTipTotal sets the "tip_total" field.
+func (_u *PostUpdateOne) SetTipTotal(v int) *PostUpdateOne {
+	_u.mutation.ResetTipTotal()
+	_u.mutation.SetTipTotal(v)
+	return _u
+}
+
+// SetNillableTipTotal sets the "tip_total" field if the given value is not nil.
+func (_u *PostUpdateOne) SetNillableTipTotal(v *int) *PostUpdateOne {
+	if v != nil {
+		_u.SetTipTotal(*v)
+	}
+	return _u
+}
+
+// AddTipTotal adds value to the "tip_total" field.
+func (_u *PostUpdateOne) AddTipTotal(v int) *PostUpdateOne {
+	_u.mutation.AddTipTotal(v)
+	return _u
+}
+
+// SetTipCount sets the "tip_count" field.
+func (_u *PostUpdateOne) SetTipCount(v int) *PostUpdateOne {
+	_u.mutation.ResetTipCount()
+	_u.mutation.SetTipCount(v)
+	return _u
+}
+
+// SetNillableTipCount sets the "tip_count" field if the given value is not nil.
+func (_u *PostUpdateOne) SetNillableTipCount(v *int) *PostUpdateOne {
+	if v != nil {
+		_u.SetTipCount(*v)
+	}
+	return _u
+}
+
+// AddTipCount adds value to the "tip_count" field.
+func (_u *PostUpdateOne) AddTipCount(v int) *PostUpdateOne {
+	_u.mutation.AddTipCount(v)
+	return _u
+}
+
 // SetThread sets the "thread" edge to the Thread entity.
 func (_u *PostUpdateOne) SetThread(v *Thread) *PostUpdateOne {
 	return _u.SetThreadID(v.ID)
@@ -1202,6 +1380,21 @@ func (_u *PostUpdateOne) AddDrawWins(v ...*DrawWinner) *PostUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddDrawWinIDs(ids...)
+}
+
+// AddTipIDs adds the "tips" edge to the Tip entity by IDs.
+func (_u *PostUpdateOne) AddTipIDs(ids ...int) *PostUpdateOne {
+	_u.mutation.AddTipIDs(ids...)
+	return _u
+}
+
+// AddTips adds the "tips" edges to the Tip entity.
+func (_u *PostUpdateOne) AddTips(v ...*Tip) *PostUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTipIDs(ids...)
 }
 
 // Mutation returns the PostMutation object of the builder.
@@ -1345,6 +1538,27 @@ func (_u *PostUpdateOne) RemoveDrawWins(v ...*DrawWinner) *PostUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveDrawWinIDs(ids...)
+}
+
+// ClearTips clears all "tips" edges to the Tip entity.
+func (_u *PostUpdateOne) ClearTips() *PostUpdateOne {
+	_u.mutation.ClearTips()
+	return _u
+}
+
+// RemoveTipIDs removes the "tips" edge to Tip entities by IDs.
+func (_u *PostUpdateOne) RemoveTipIDs(ids ...int) *PostUpdateOne {
+	_u.mutation.RemoveTipIDs(ids...)
+	return _u
+}
+
+// RemoveTips removes "tips" edges to Tip entities.
+func (_u *PostUpdateOne) RemoveTips(v ...*Tip) *PostUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTipIDs(ids...)
 }
 
 // Where appends a list predicates to the PostUpdate builder.
@@ -1496,6 +1710,18 @@ func (_u *PostUpdateOne) sqlSave(ctx context.Context) (_node *Post, err error) {
 	}
 	if _u.mutation.DeletedByCleared() {
 		_spec.ClearField(post.FieldDeletedBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.TipTotal(); ok {
+		_spec.SetField(post.FieldTipTotal, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTipTotal(); ok {
+		_spec.AddField(post.FieldTipTotal, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.TipCount(); ok {
+		_spec.SetField(post.FieldTipCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTipCount(); ok {
+		_spec.AddField(post.FieldTipCount, field.TypeInt, value)
 	}
 	if _u.mutation.ThreadCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1818,6 +2044,51 @@ func (_u *PostUpdateOne) sqlSave(ctx context.Context) (_node *Post, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(drawwinner.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TipsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.TipsTable,
+			Columns: []string{post.TipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTipsIDs(); len(nodes) > 0 && !_u.mutation.TipsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.TipsTable,
+			Columns: []string{post.TipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TipsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.TipsTable,
+			Columns: []string{post.TipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

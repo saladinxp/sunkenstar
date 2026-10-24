@@ -48,6 +48,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /live", s.liveStream)
 	mux.HandleFunc("POST /p/{id}/react", s.requireUser(s.react))
 	mux.HandleFunc("POST /t/{id}/bookmark", s.requireUser(s.bookmark))
+	mux.HandleFunc("POST /p/{id}/tip", s.requireUser(s.tip))
+	mux.HandleFunc("GET /wallet", s.requireUser(s.wallet))
+	mux.HandleFunc("POST /wallet/frame", s.requireUser(s.walletFrame))
 	mux.HandleFunc("GET /p/{id}/edit", s.requireUser(s.editForm))
 	mux.HandleFunc("POST /p/{id}/edit", s.requireUser(s.editPost))
 	mux.HandleFunc("POST /p/{id}/delete", s.requireUser(s.deletePost))
@@ -64,6 +67,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /u/{name}", s.userPage)
 	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.setRole))
 	mux.HandleFunc("POST /u/{name}/title", s.requireUser(s.setTitle))
+	mux.HandleFunc("POST /u/{name}/coins", s.requireAdmin(s.adjustCoins))
 	mux.HandleFunc("POST /checkin", s.requireUser(s.checkin))
 	mux.HandleFunc("POST /u/{name}/restrict", s.requireMod(s.restrictUser))
 	mux.HandleFunc("POST /u/{name}/unrestrict", s.requireMod(s.liftUser))
@@ -493,7 +497,11 @@ func (s *Server) react(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		s.render(w, r, http.StatusOK, views.Reactions(id, rx[id], true))
+		tips := 0
+		if p.AuthorID == u.ID {
+			tips = p.TipTotal // 自己的楼层：打赏总数显示在表态这一排
+		}
+		s.render(w, r, http.StatusOK, views.Reactions(id, rx[id], true, tips))
 		return
 	}
 	redirect(w, r, views.FloorURL(p.ThreadID, p.Floor))

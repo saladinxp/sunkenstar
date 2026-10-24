@@ -1,0 +1,227 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// coinGlyph 是星砂的小图：一粒四角的星砂。
+templ coinGlyph(size string) {
+	<svg class="coin-ico" width={ size } height={ size } viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2c.5 3.3 1.5 4.3 4.8 4.8-3.3.5-4.3 1.5-4.8 4.8C7.5 7.5 6.5 6.5 3.2 6 6.5 5.5 7.5 4.5 8 1.2Z"></path><circle cx="12.6" cy="12.2" r="1.5"></circle><circle cx="4.2" cy="12.8" r="1"></circle></svg>
+}
+
+// TipBox 是楼层操作栏里的"打赏"：点开选数额，下面列出打赏过的人。用 HTMX 提交，换掉整个按钮
+// （打开着，带上"打赏了 N 星砂"或者出错的原因）；没开 JS 时提交以后回到这层楼。
+templ TipBox(p *ent.Post, st TipState) {
+	<details class="act-menu act-tip" id={ "tip" + itoa(p.ID) } open?={ st.Note != "" }>
+		<summary class={ "act", "tip-sum", templ.KV("on", p.TipTotal > 0) } title={ i18n.T(ctx, "tip.title") }>
+			@coinGlyph("13")
+			{ i18n.T(ctx, "tip.act") }
+			if p.TipTotal > 0 {
+				<span class="tip-n">{ itoa(p.TipTotal) }</span>
+			}
+		</summary>
+		<div class="act-pop tip-pop">
+			<p class="tip-head">
+				<b>{ i18n.T(ctx, "tip.pick") }</b>
+				<a href="/wallet" class="tip-bal">
+					@coinGlyph("12")
+					{ i18n.T(ctx, "tip.balance", st.Balance) }
+				</a>
+			</p>
+			<form method="post" action={ templ.SafeURL(tipURL(p.ID)) } hx-post={ tipURL(p.ID) } hx-target={ "#tip" + itoa(p.ID) } hx-swap="outerHTML" class="tip-amts">
+				for _, a := range forum.TipAmounts {
+					<button class="tip-amt" type="submit" name="amount" value={ itoa(a) } disabled?={ st.tipOff(a) }>{ itoa(a) }</button>
+				}
+			</form>
+			<p class="tip-left">{ i18n.T(ctx, "tip.left", st.Left) }</p>
+			if st.Note != "" {
+				<p class={ "tip-note", templ.KV("tip-note-err", st.Err) } role="status">{ st.Note }</p>
+			}
+			if len(st.Tippers) > 0 {
+				@tipPeople(p, st.Tippers)
+			}
+		</div>
+	</details>
+}
+
+// tipPeople 是打赏过这层楼的人，打赏多的在前。
+templ tipPeople(p *ent.Post, ts []forum.Tipper) {
+	<div class="tip-who">
+		<p class="tip-who-h">
+			{ i18n.T(ctx, "tip.list") }
+			<span>{ i18n.T(ctx, "tip.people", len(ts)) }</span>
+		</p>
+		<ul class="tip-people">
+			for _, tp := range ts {
+				<li>
+					<a href={ userURL(tp.User.Username) } title={ tp.User.Username }>
+						<span class={ avatarClass(tp.User.Username) + " av-xs" } aria-hidden="true">{ initial(tp.User.Username) }</span>
+						<span class="tip-name">{ tp.User.Username }</span>
+					</a>
+					<span class="tip-amt-n">{ itoa(tp.Amount) }</span>
+				</li>
+			}
+		</ul>
+	</div>
+}
+
+// tipChip 是表态那一排里的打赏总数（游客和楼主自己看的，能打赏的人看操作栏里的按钮）。
+templ tipChip(total int) {
+	if total > 0 {
+		<span class="rx tip-rx" title={ i18n.T(ctx, "tip.total", total) }>
+			@coinGlyph("13")
+			<span>{ itoa(total) }</span>
+		</span>
+	}
+}
+
+// WalletPage 是钱包：余额和怎么得星砂、头像框、流水。
+templ WalletPage(p Page, d WalletData) {
+	@Layout(p) {
+		<div class="wallet-page">
+			<section class="card wallet-hero">
+				<div class="wallet-bal">
+					<span class="wallet-glyph" aria-hidden="true">
+						@coinGlyph("30")
+					</span>
+					<div>
+						<p class="wallet-label">{ i18n.T(ctx, "wallet.balance") }</p>
+						<p class="wallet-num">{ fmtNum(ctx, d.User.Coins) }</p>
+						<p class="wallet-today">{ i18n.T(ctx, "wallet.tip_today", d.Tipped, d.tipLeft()) }</p>
+					</div>
+				</div>
+				<p class="wallet-lead">{ i18n.T(ctx, "wallet.lead") }</p>
+				<div class="wallet-earn">
+					<h2>{ i18n.T(ctx, "wallet.earn") }</h2>
+					<dl>
+						<div>
+							<dt>{ i18n.T(ctx, "wallet.earn_checkin") }</dt>
+							<dd>+{ itoa(forum.CoinCheckin) }</dd>
+						</div>
+						<div>
+							<dt>{ i18n.T(ctx, "wallet.earn_streak", forum.CoinStreakEvery) }</dt>
+							<dd>+{ itoa(forum.CoinStreakBonus) }</dd>
+						</div>
+						<div>
+							<dt>{ i18n.T(ctx, "wallet.earn_level") }</dt>
+							<dd>+{ i18n.T(ctx, "wallet.earn_level_n", forum.CoinLevelEach) }</dd>
+						</div>
+						<div>
+							<dt>{ i18n.T(ctx, "wallet.earn_salvage") }</dt>
+							<dd>+{ itoa(forum.CoinSalvage) }</dd>
+						</div>
+						<div>
+							<dt>{ i18n.T(ctx, "wallet.earn_tip") }</dt>
+							<dd>{ i18n.T(ctx, "wallet.earn_tip_n") }</dd>
+						</div>
+					</dl>
+				</div>
+			</section>
+			<section class="wallet-frames" id="frames">
+				<header class="sec-head">
+					<h2>{ i18n.T(ctx, "wallet.frames") }</h2>
+					<p class="muted">{ i18n.T(ctx, "wallet.frames_lead") }</p>
+				</header>
+				if d.Notice != "" {
+					<p class="wallet-flash" role="status">{ d.Notice }</p>
+				}
+				<ul class="fr-grid">
+					for _, f := range forum.Frames {
+						@frameCard(d, f)
+					}
+				</ul>
+			</section>
+			<section class="card wallet-logs" id="logs">
+				<h2>{ i18n.T(ctx, "wallet.logs") }</h2>
+				if len(d.Logs) == 0 {
+					<p class="empty">{ i18n.T(ctx, "wallet.logs_empty") }</p>
+				} else {
+					<ol class="cl-list">
+						for _, l := range d.Logs {
+							@coinLogRow(d, l)
+						}
+					</ol>
+				}
+				@Pager(walletPrev(d), walletNext(d), "")
+			</section>
+		</div>
+	}
+}
+
+// frameCard 是钱包页上的一个头像框：自己的头像戴上它的样子、名字和介绍，以及买、戴上、摘下。
+templ frameCard(d WalletData, f forum.Frame) {
+	<li class={ "fr-card", templ.KV("on", d.worn(f)) } id={ "fr-" + f.Key }>
+		<span class={ d.previewClass(f) } aria-hidden="true">{ initial(d.User.Username) }</span>
+		<div class="fr-text">
+			<p class="fr-name">
+				<b>{ frameName(ctx, f.Key) }</b>
+				if d.worn(f) {
+					<span class="tag tag-on">{ i18n.T(ctx, "frame.worn") }</span>
+				} else if d.Owned[f.Key] {
+					<span class="tag">{ i18n.T(ctx, "frame.owned") }</span>
+				}
+			</p>
+			<p class="fr-desc">{ i18n.T(ctx, "frame."+f.Key+".desc") }</p>
+		</div>
+		<form method="post" action="/wallet/frame" class="fr-act">
+			<input type="hidden" name="frame" value={ f.Key }/>
+			if d.worn(f) {
+				<input type="hidden" name="do" value="off"/>
+				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "frame.off") }</button>
+			} else if d.Owned[f.Key] {
+				<input type="hidden" name="do" value="wear"/>
+				<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "frame.wear") }</button>
+			} else if lock := d.frameLock(ctx, f); lock != "" {
+				<span class="fr-lock">{ lock }</span>
+			} else {
+				<input type="hidden" name="do" value="buy"/>
+				if f.Price == 0 {
+					<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "frame.claim") }</button>
+				} else {
+					<button class="btn btn-primary btn-sm fr-buy" type="submit" disabled?={ f.Price > d.User.Coins }>
+						@coinGlyph("12")
+						{ i18n.T(ctx, "frame.buy", f.Price) }
+					</button>
+				}
+			}
+		</form>
+		if d.ErrAt == f.Key && d.Err != "" {
+			<p class="form-error fr-err" role="alert">{ d.Err }</p>
+		}
+	</li>
+}
+
+// coinLogRow 是一条流水：做了什么（打赏、沉星带着楼层链接）、什么时候、多少、之后的余额。
+templ coinLogRow(d WalletData, l *ent.CoinLog) {
+	<li class="cl-row">
+		<p class="cl-what">
+			<span>{ coinLogText(ctx, l, d.Names) }</span>
+			if p := d.coinLogPost(l); p != nil {
+				<a class="cl-post" href={ floorURL(p.ThreadID, p.Floor) }>{ p.Edges.Thread.Title } · { floorLabel(ctx, p.Floor) }</a>
+			} else if l.Reason == "admin" && l.Note != "" {
+				<span class="cl-post">{ l.Note }</span>
+			}
+		</p>
+		<time class="cl-time" datetime={ isoTime(l.CreatedAt) } title={ fullTime(l.CreatedAt) }>{ i18n.RelTime(ctx, l.CreatedAt) }</time>
+		<b class={ "cl-amt", templ.KV("cl-plus", l.Amount > 0) }>{ coinDelta(l.Amount) }</b>
+		<span class="cl-bal">{ itoa(l.Balance) }</span>
+	</li>
+}
+
+// coinsSection 是版务卡里管理员调整星砂的表单。
+templ coinsSection(d UserData) {
+	<div class="ban-sec" id="coins">
+		<p class="ban-sec-title">{ i18n.T(ctx, "coins.admin_title") }</p>
+		<p class="hint">{ i18n.T(ctx, "coins.admin_hint", d.Profile.Coins) }</p>
+		<form method="post" action={ templ.SafeURL(coinsURL(d.Profile.Username)) } class="title-form coins-form">
+			<input type="number" name="amount" step="1" min={ itoa(-forum.AdminCoinsMax) } max={ itoa(forum.AdminCoinsMax) } required value={ d.CoinsAmount } aria-label={ i18n.T(ctx, "coins.amount") } placeholder={ i18n.T(ctx, "coins.amount") }/>
+			<input type="text" name="note" maxlength="100" value={ d.CoinsNote } aria-label={ i18n.T(ctx, "coins.note") } placeholder={ i18n.T(ctx, "coins.note") }/>
+			<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "coins.save") }</button>
+		</form>
+		if d.CoinsErr != "" {
+			<p class="form-error" role="alert">{ i18n.T(ctx, d.CoinsErr) }</p>
+		}
+	</div>
+}

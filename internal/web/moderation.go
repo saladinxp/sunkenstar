@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -230,6 +231,11 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 		return v, nil
 	}
 	v.Muted = s.svc.CheckWrite(v.User) != nil
+	if !v.Muted {
+		if err := s.tipView(ctx, &v, posts); err != nil {
+			return v, err
+		}
+	}
 	if !v.Mod() {
 		ids := make([]int, len(posts))
 		for i, p := range posts {
@@ -249,6 +255,26 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 	}
 	v.Names, err = s.svc.UserNames(ctx, ids)
 	return v, err
+}
+
+// tipShowTippers 是打赏菜单里最多列出几个打赏的人。
+const tipShowTippers = 8
+
+// tipView 给能打赏的人装上打赏菜单要用的：今天还能打赏多少、这一页每层楼谁打赏过。
+func (s *Server) tipView(ctx context.Context, v *views.Viewer, posts []*ent.Post) error {
+	tipped, err := s.svc.TippedToday(ctx, v.User.ID)
+	if err != nil {
+		return err
+	}
+	v.TipLeft = max(forum.TipDailyCap-tipped, 0)
+	var ids []int
+	for _, p := range posts {
+		if p.TipTotal > 0 && p.DeletedAt == nil {
+			ids = append(ids, p.ID)
+		}
+	}
+	v.Tippers, err = s.svc.PostTippers(ctx, ids, tipShowTippers)
+	return err
 }
 
 // ---- 举报和处罚 ----

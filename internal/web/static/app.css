@@ -1135,9 +1135,9 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .post-acts { display: inline-flex; align-items: center; gap: 14px; margin-left: auto; }
 /* 一直显示的"已举报""评论""回复"排在最后；鼠标移上来才出现的编辑、删除、举报、引用排在它们左边，
    不然看不见的按钮夹在"评论"和"回复"中间，两个字之间空出一大块 */
-.post-acts > .act-done, .post-acts > .act-cm, .post-acts > .act-reply { order: 1; }
+.post-acts > .act-tip, .post-acts > .act-done, .post-acts > .act-cm, .post-acts > .act-reply { order: 1; }
 @media (hover: hover) {
-  .post-acts > :not(.act-reply, .act-cm, .act-done) { opacity: 0; transition: opacity .15s; }
+  .post-acts > :not(.act-reply, .act-cm, .act-done, .act-tip) { opacity: 0; transition: opacity .15s; }
   .post:hover .post-acts > *, .post:focus-within .post-acts > *, .post-acts > [open] { opacity: 1; }
   .act-more { display: none; }
 }
@@ -1148,7 +1148,7 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .act-more[open] > summary { color: var(--accent); }
 @media (hover: none) {
   .post-acts { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
-  .post-acts:not(:has(> .act-more[open])) > :not(.act-reply, .act-cm, .act-done, .act-more, [open]) { display: none; }
+  .post-acts:not(:has(> .act-more[open])) > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-more, [open]) { display: none; }
 }
 /* 很窄的电脑窗口（不是触屏，按钮都排出来）：英文的按钮多，排不下时折行，不撑出横向滚动 */
 @media (max-width: 600px) {
@@ -2173,4 +2173,197 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .top .nav { gap: 4px; }
   .top .icon-btn { width: 30px; height: 30px; }
   .top .nav .btn-sm { padding-left: 8px; padding-right: 8px; }
+}
+
+/* ---- 星砂：小图、打赏、钱包页 ---- */
+.coin-ico { flex: none; fill: currentColor; }
+.act-tip > .tip-sum { display: inline-flex; align-items: center; gap: 4px; }
+.tip-sum .coin-ico { color: color-mix(in srgb, var(--p-gold) 70%, currentColor); }
+.tip-sum.on { color: var(--ink-2); }
+.tip-sum.on .coin-ico { color: var(--p-gold); }
+.tip-n { color: var(--ink-3); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+.act-menu[open] > .tip-sum .tip-n { color: inherit; }
+.tip-pop { gap: 10px; width: 252px; padding: 14px; }
+.tip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.act-pop .tip-head { color: var(--ink); }
+.tip-bal { display: inline-flex; align-items: center; gap: 3px; color: var(--ink-3); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+.tip-bal .coin-ico { color: var(--p-gold); }
+.tip-bal:hover { color: var(--accent); }
+.tip-amts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.tip-amt {
+  padding: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--p-gold) 5%, var(--card));
+  color: var(--ink);
+  font: 600 14px/1 var(--num, var(--mono));
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color .15s, background-color .15s, transform .1s;
+}
+.tip-amt:hover:not(:disabled) { border-color: color-mix(in srgb, var(--p-gold) 60%, var(--line)); background: color-mix(in srgb, var(--p-gold) 14%, var(--card)); }
+.tip-amt:active:not(:disabled) { transform: translateY(1px); }
+.tip-amt:disabled { opacity: .38; cursor: not-allowed; }
+.act-pop .tip-left { margin-top: -4px; color: var(--ink-3); font-size: 12px; }
+.act-pop .tip-note { padding: 7px 9px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--p-gold) 13%, transparent); color: var(--ink); }
+.act-pop .tip-note-err { background: color-mix(in srgb, var(--p-red) 11%, transparent); color: color-mix(in srgb, var(--p-red) 80%, var(--ink)); }
+.tip-who { padding-top: 10px; border-top: 1px solid var(--line); }
+.act-pop .tip-who-h { display: flex; justify-content: space-between; margin-bottom: 6px; color: var(--ink-3); font-size: 12px; }
+.tip-people { display: grid; gap: 5px; max-height: 172px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.tip-people li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tip-people a { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--ink-2); }
+.tip-people a:hover { color: var(--accent); }
+.tip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tip-amt-n { color: var(--ink-3); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+.tip-rx { gap: 4px; cursor: default; }
+.tip-rx .coin-ico { color: var(--p-gold); }
+.checkin-coins { display: inline-flex; align-items: center; gap: 3px; }
+.checkin-coins .coin-ico { color: var(--p-gold); }
+.notif-coins { display: inline-flex; align-items: center; gap: 3px; color: color-mix(in srgb, var(--p-gold) 80%, var(--ink)); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+.wallet-btn { display: inline-flex; align-items: center; gap: 5px; }
+.wallet-btn .coin-ico { color: var(--p-gold); }
+.coins-form input[type="number"] { width: 110px; }
+.coins-form input[type="text"] { flex: 1 1 160px; min-width: 0; }
+
+.wallet-page { display: grid; gap: 20px; max-width: 960px; margin: 0 auto; }
+.wallet-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 32px; padding: 24px 26px; overflow: hidden; }
+.wallet-hero::before {
+  content: "";
+  position: absolute;
+  inset: -40% auto auto -10%;
+  width: 360px;
+  height: 260px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--p-gold) 16%, transparent), transparent);
+  pointer-events: none;
+}
+.wallet-hero > * { position: relative; }
+.wallet-bal { display: flex; align-items: center; gap: 16px; }
+.wallet-glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--p-gold) 45%, #fff), var(--p-gold) 70%);
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--p-gold) 70%, transparent), inset 0 1px 0 rgb(255 255 255 / .45);
+  color: #fff;
+}
+.wallet-label { margin: 0; color: var(--ink-3); font-size: 13px; }
+.wallet-num { margin: 2px 0 4px; color: var(--ink); font: 650 36px/1.05 var(--num, var(--mono)); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.wallet-today { margin: 0; color: var(--ink-3); font-size: 12.5px; }
+.wallet-lead { grid-column: 1; margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.75; }
+.wallet-earn { grid-row: 1 / span 2; grid-column: 2; padding-left: 28px; border-left: 1px solid var(--line); }
+.wallet-earn h2 { margin: 0 0 6px; font-size: 14px; }
+.wallet-earn dl { display: grid; margin: 0; }
+.wallet-earn dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; }
+.wallet-earn dl > div:last-child { border-bottom: 0; }
+.wallet-earn dt { color: var(--ink-2); }
+.wallet-earn dd { margin: 0; color: color-mix(in srgb, var(--p-gold) 82%, var(--ink)); font: 600 13px var(--mono); white-space: nowrap; }
+.wallet-frames > header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; }
+.wallet-frames > header h2 { margin: 0; font-size: 17px; }
+.wallet-frames > header p { margin: 0; font-size: 13px; }
+.wallet-flash { margin: 0 0 12px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--p-gold) 40%, var(--line)); border-radius: var(--r-sm); background: color-mix(in srgb, var(--p-gold) 9%, var(--card)); color: var(--ink); font-size: 13.5px; }
+.fr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.fr-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 16px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); text-align: center; transition: border-color .15s; }
+.fr-card:hover { border-color: var(--line-2); }
+.fr-card.on { border-color: color-mix(in srgb, var(--p-gold) 55%, var(--line)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-gold) 25%, transparent); }
+.fr-card > .av-lg { width: 64px; height: 64px; margin: 4px 0; font-size: 26px; }
+.fr-text { display: grid; gap: 4px; }
+.fr-name { display: flex; align-items: center; justify-content: center; gap: 2px; margin: 0; font-size: 15px; }
+.fr-name .tag { margin: 0 0 0 6px; }
+.tag-on { border-color: color-mix(in srgb, var(--p-gold) 55%, transparent); background: color-mix(in srgb, var(--p-gold) 14%, transparent); color: color-mix(in srgb, var(--p-gold) 75%, var(--ink)); }
+.fr-desc { margin: 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.6; }
+.fr-act { margin-top: auto; }
+.fr-buy { display: inline-flex; align-items: center; gap: 5px; }
+.fr-buy:disabled { opacity: .42; cursor: not-allowed; filter: saturate(.6); }
+.fr-lock { display: inline-block; padding: 4px 11px; border: 1px dashed var(--line-2); border-radius: 99px; color: var(--ink-3); font-size: 12px; }
+.fr-err { margin: -4px 0 0; }
+.wallet-logs { padding: 18px 22px 8px; }
+.wallet-logs h2 { margin: 0 0 4px; font-size: 15px; }
+.wallet-logs .empty { margin: 10px 0 14px; padding: 32px 16px; }
+.cl-list { margin: 0; padding: 0; list-style: none; }
+.cl-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 5.5em 5em; align-items: baseline; gap: 2px 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.cl-row:last-child { border-bottom: 0; }
+.cl-what { min-width: 0; margin: 0; color: var(--ink); font-size: 14px; }
+.cl-post { display: block; overflow: hidden; margin-top: 2px; color: var(--ink-3); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+a.cl-post:hover { color: var(--accent); }
+.cl-time { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.cl-amt { color: var(--ink-2); font: 600 14px var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.cl-amt.cl-plus { color: color-mix(in srgb, var(--p-gold) 85%, var(--ink)); }
+.cl-bal { color: var(--ink-3); font: 12px var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-width: 700px) {
+  .wallet-hero { grid-template-columns: minmax(0, 1fr); padding: 20px; }
+  .wallet-earn { grid-row: auto; grid-column: 1; padding: 12px 0 0; border-top: 1px solid var(--line); border-left: 0; }
+  .wallet-num { font-size: 32px; }
+  .fr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .fr-card { padding: 18px 10px 14px; }
+  .wallet-logs { padding: 14px 16px 6px; }
+  .cl-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .cl-time, .cl-bal { grid-row: 2; }
+  .cl-time { grid-column: 1; }
+}
+
+/* ---- 头像框：在头像外面再画一圈（::before），中间留一道缝。圈用 mask 挖空，只剩一条环；
+   会动的框在"减少动态效果"时停下来。小头像（20px）不戴框，太挤 ---- */
+.av.fr { position: relative; --fw: 2.5px; --fg: 2px; }
+.av-lg.fr, .fr-card > .av.fr { --fw: 4px; --fg: 3px; }
+.av-sm.fr { --fw: 2px; --fg: 1.5px; }
+.av.fr::before, .av.fr::after { content: ""; position: absolute; pointer-events: none; }
+.av.fr::before {
+  inset: calc(-1 * (var(--fw) + var(--fg)));
+  border-radius: 50%;
+  --ring: radial-gradient(farthest-side, transparent calc(100% - var(--fw) - .5px), #000 calc(100% - var(--fw)));
+  -webkit-mask: var(--ring);
+  mask: var(--ring);
+}
+.av-xs.fr::before, .av-xs.fr::after { display: none; }
+@keyframes fr-spin { to { transform: rotate(1turn); } }
+@keyframes fr-blink { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@keyframes fr-glow { 0%, 100% { box-shadow: 0 0 6px 0 rgb(45 212 191 / .25); } 50% { box-shadow: 0 0 14px 2px rgb(45 212 191 / .5); } }
+
+/* 浪花：一圈细碎的白浪 */
+.fr-foam::before { background: repeating-conic-gradient(#bcd6e6 0 9deg, transparent 9deg 15deg); }
+:root[data-mode="dark"] .fr-foam::before { background: repeating-conic-gradient(#e8f4fb 0 9deg, transparent 9deg 15deg); }
+/* 珊瑚：两道暖粉色的环 */
+.fr-coral::before {
+  background: conic-gradient(from 30deg, #ff7a6b, #ffb08f, #ff6f91, #ff7a6b);
+  --ring: radial-gradient(farthest-side, transparent calc(100% - var(--fw) * 1.6 - 2px), #000 calc(100% - var(--fw) * 1.6 - 1.5px), #000 calc(100% - var(--fw) * .9 - 1.5px), transparent calc(100% - var(--fw) * .9 - 1px), transparent calc(100% - var(--fw) * .7), #000 calc(100% - var(--fw) * .7 + .5px));
+}
+/* 潮汐：蓝色的潮水慢慢转 */
+.fr-tide::before { background: conic-gradient(from 0deg, #1d6fd8, #39b8e6 30%, #8fe3f5 45%, transparent 62%, #1d6fd8 100%); animation: fr-spin 7s linear infinite; }
+/* 萤火：暗暗的一圈，上面停着几点萤火，一闪一闪 */
+.fr-firefly::before {
+  background:
+    radial-gradient(circle at 50% 2%, #ffe873 0 9%, transparent 14%),
+    radial-gradient(circle at 92% 70%, #fff2a8 0 8%, transparent 13%),
+    radial-gradient(circle at 12% 76%, #ffe873 0 7%, transparent 12%),
+    radial-gradient(circle at 80% 14%, #fff5c2 0 5%, transparent 9%),
+    color-mix(in srgb, #8a9a3a 40%, transparent);
+  animation: fr-blink 2.6s ease-in-out infinite;
+}
+/* 灯塔：暗色的环上一束光扫过去 */
+.fr-lighthouse::before { background: conic-gradient(from 0deg, #33425f 0 70%, #ffe7a0 88%, #fffbe8 96%, #33425f 100%); animation: fr-spin 4s linear infinite; }
+/* 深海：深色的环，边上泛着荧光 */
+.fr-abyss::before { background: conic-gradient(from 200deg, #04223a, #0d4f63, #0a7a7a, #04223a 70%, #04223a); }
+.av.fr-abyss { animation: fr-glow 3.2s ease-in-out infinite; }
+/* 彗星：淡淡的轨道上一颗彗星拖着尾巴绕圈 */
+.fr-comet::before { --c: #5b93e6; --head: #2f6fd6; background: conic-gradient(from 0deg, color-mix(in srgb, var(--c) 22%, transparent) 0 58%, color-mix(in srgb, var(--c) 70%, transparent) 84%, var(--head) 97%, color-mix(in srgb, var(--c) 22%, transparent) 100%); animation: fr-spin 3.4s linear infinite; }
+:root[data-mode="dark"] .fr-comet::before { --c: #9cc7ff; --head: #f4f9ff; }
+/* 星云：紫色、青色、粉色慢慢流动 */
+.fr-nebula::before { background: conic-gradient(#8b5cf6, #22d3ee, #f472b6, #a78bfa, #8b5cf6); animation: fr-spin 12s linear infinite; filter: saturate(1.15); }
+/* 沉星：金色的环，底下沉着一颗星 */
+.fr-sunken::before { background: conic-gradient(from 180deg, var(--p-gold), color-mix(in srgb, var(--p-gold) 45%, #fff), var(--p-gold) 50%, color-mix(in srgb, var(--p-gold) 60%, #000) 75%, var(--p-gold)); }
+.fr-sunken::after {
+  left: 50%;
+  bottom: calc(-1 * (var(--fw) + var(--fg)) - var(--fw) * 1.6);
+  width: calc(var(--fw) * 4.4);
+  height: calc(var(--fw) * 4.4);
+  transform: translateX(-50%);
+  background: var(--p-gold);
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--p-gold) 60%, transparent));
+}
+@media (prefers-reduced-motion: reduce) {
+  .av.fr::before, .av.fr-abyss { animation: none; }
 }

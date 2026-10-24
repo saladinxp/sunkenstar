@@ -145,6 +145,21 @@ func CheckinTotal(v int) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCheckinTotal, v))
 }
 
+// Coins applies equality check predicate on the "coins" field. It's identical to CoinsEQ.
+func Coins(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCoins, v))
+}
+
+// CoinLevel applies equality check predicate on the "coin_level" field. It's identical to CoinLevelEQ.
+func CoinLevel(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCoinLevel, v))
+}
+
+// Frame applies equality check predicate on the "frame" field. It's identical to FrameEQ.
+func Frame(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldFrame, v))
+}
+
 // WebauthnID applies equality check predicate on the "webauthn_id" field. It's identical to WebauthnIDEQ.
 func WebauthnID(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldWebauthnID, v))
@@ -1100,6 +1115,151 @@ func CheckinTotalLTE(v int) predicate.User {
 	return predicate.User(sql.FieldLTE(FieldCheckinTotal, v))
 }
 
+// CoinsEQ applies the EQ predicate on the "coins" field.
+func CoinsEQ(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCoins, v))
+}
+
+// CoinsNEQ applies the NEQ predicate on the "coins" field.
+func CoinsNEQ(v int) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldCoins, v))
+}
+
+// CoinsIn applies the In predicate on the "coins" field.
+func CoinsIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldIn(FieldCoins, vs...))
+}
+
+// CoinsNotIn applies the NotIn predicate on the "coins" field.
+func CoinsNotIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldCoins, vs...))
+}
+
+// CoinsGT applies the GT predicate on the "coins" field.
+func CoinsGT(v int) predicate.User {
+	return predicate.User(sql.FieldGT(FieldCoins, v))
+}
+
+// CoinsGTE applies the GTE predicate on the "coins" field.
+func CoinsGTE(v int) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldCoins, v))
+}
+
+// CoinsLT applies the LT predicate on the "coins" field.
+func CoinsLT(v int) predicate.User {
+	return predicate.User(sql.FieldLT(FieldCoins, v))
+}
+
+// CoinsLTE applies the LTE predicate on the "coins" field.
+func CoinsLTE(v int) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldCoins, v))
+}
+
+// CoinLevelEQ applies the EQ predicate on the "coin_level" field.
+func CoinLevelEQ(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldCoinLevel, v))
+}
+
+// CoinLevelNEQ applies the NEQ predicate on the "coin_level" field.
+func CoinLevelNEQ(v int) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldCoinLevel, v))
+}
+
+// CoinLevelIn applies the In predicate on the "coin_level" field.
+func CoinLevelIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldIn(FieldCoinLevel, vs...))
+}
+
+// CoinLevelNotIn applies the NotIn predicate on the "coin_level" field.
+func CoinLevelNotIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldCoinLevel, vs...))
+}
+
+// CoinLevelGT applies the GT predicate on the "coin_level" field.
+func CoinLevelGT(v int) predicate.User {
+	return predicate.User(sql.FieldGT(FieldCoinLevel, v))
+}
+
+// CoinLevelGTE applies the GTE predicate on the "coin_level" field.
+func CoinLevelGTE(v int) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldCoinLevel, v))
+}
+
+// CoinLevelLT applies the LT predicate on the "coin_level" field.
+func CoinLevelLT(v int) predicate.User {
+	return predicate.User(sql.FieldLT(FieldCoinLevel, v))
+}
+
+// CoinLevelLTE applies the LTE predicate on the "coin_level" field.
+func CoinLevelLTE(v int) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldCoinLevel, v))
+}
+
+// FrameEQ applies the EQ predicate on the "frame" field.
+func FrameEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldFrame, v))
+}
+
+// FrameNEQ applies the NEQ predicate on the "frame" field.
+func FrameNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldFrame, v))
+}
+
+// FrameIn applies the In predicate on the "frame" field.
+func FrameIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldFrame, vs...))
+}
+
+// FrameNotIn applies the NotIn predicate on the "frame" field.
+func FrameNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldFrame, vs...))
+}
+
+// FrameGT applies the GT predicate on the "frame" field.
+func FrameGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldFrame, v))
+}
+
+// FrameGTE applies the GTE predicate on the "frame" field.
+func FrameGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldFrame, v))
+}
+
+// FrameLT applies the LT predicate on the "frame" field.
+func FrameLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldFrame, v))
+}
+
+// FrameLTE applies the LTE predicate on the "frame" field.
+func FrameLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldFrame, v))
+}
+
+// FrameContains applies the Contains predicate on the "frame" field.
+func FrameContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldFrame, v))
+}
+
+// FrameHasPrefix applies the HasPrefix predicate on the "frame" field.
+func FrameHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldFrame, v))
+}
+
+// FrameHasSuffix applies the HasSuffix predicate on the "frame" field.
+func FrameHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldFrame, v))
+}
+
+// FrameEqualFold applies the EqualFold predicate on the "frame" field.
+func FrameEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldFrame, v))
+}
+
+// FrameContainsFold applies the ContainsFold predicate on the "frame" field.
+func FrameContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldFrame, v))
+}
+
 // WebauthnIDEQ applies the EQ predicate on the "webauthn_id" field.
 func WebauthnIDEQ(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldWebauthnID, v))
@@ -1673,6 +1833,98 @@ func HasBookmarks() predicate.User {
 func HasBookmarksWith(preds ...predicate.Bookmark) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newBookmarksStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasCoinLogs applies the HasEdge predicate on the "coin_logs" edge.
+func HasCoinLogs() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, CoinLogsTable, CoinLogsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCoinLogsWith applies the HasEdge predicate on the "coin_logs" edge with a given conditions (other predicates).
+func HasCoinLogsWith(preds ...predicate.CoinLog) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newCoinLogsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasTipsSent applies the HasEdge predicate on the "tips_sent" edge.
+func HasTipsSent() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, TipsSentTable, TipsSentColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasTipsSentWith applies the HasEdge predicate on the "tips_sent" edge with a given conditions (other predicates).
+func HasTipsSentWith(preds ...predicate.Tip) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newTipsSentStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasTipsReceived applies the HasEdge predicate on the "tips_received" edge.
+func HasTipsReceived() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, TipsReceivedTable, TipsReceivedColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasTipsReceivedWith applies the HasEdge predicate on the "tips_received" edge with a given conditions (other predicates).
+func HasTipsReceivedWith(preds ...predicate.Tip) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newTipsReceivedStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasFrames applies the HasEdge predicate on the "frames" edge.
+func HasFrames() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, FramesTable, FramesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasFramesWith applies the HasEdge predicate on the "frames" edge with a given conditions (other predicates).
+func HasFramesWith(preds ...predicate.UserFrame) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newFramesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

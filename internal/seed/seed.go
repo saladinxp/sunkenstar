@@ -45,6 +45,8 @@ type thread struct {
 	bookmarks []string
 	// quietDays 是最后一条回复之后安静了几天（沉下去的老帖子）；0 表示回复一直排到现在。
 	quietDays float64
+	// tips 是给 1 楼打赏的人和数额（星砂不够、或者是楼主自己时跳过）。
+	tips map[string]int
 }
 
 // draw 是演示用的抽楼层：楼主在最后一条回复之后抽。
@@ -173,6 +175,12 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 				}
 			}
 		}
+		for who, n := range t.tips {
+			svc.Now = at(span / 2)
+			if err := tryTip(ctx, svc, accounts[who], posts[0].ID, n); err != nil {
+				return fmt.Errorf("打赏 %q：%w", t.title, err)
+			}
+		}
 		for _, who := range t.bookmarks {
 			svc.Now = at(span / 2)
 			if _, err := svc.SetBookmark(ctx, accounts[who], th.ID, true); err != nil {
@@ -195,12 +203,18 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 				}
 			}
 		}
-		// 给回复也点一些表情，让页面看起来像真的有人在玩。
+		// 给回复也点一些表情、打赏一点，让页面看起来像真的有人在玩。
 		for i, p := range posts[1:] {
 			if i%3 == 0 {
 				who := users[(i+1)%len(users)]
 				if _, err := svc.ToggleReaction(ctx, accounts[who], p.ID, forum.ReactionKinds[i%len(forum.ReactionKinds)].Emoji); err != nil {
 					return err
+				}
+			}
+			if i%4 == 1 {
+				svc.Now = at(span * time.Duration(i+2) / time.Duration(len(t.replies)+1))
+				if err := tryTip(ctx, svc, accounts[users[(i+2)%len(users)]], p.ID, forum.TipAmounts[i%2+1]); err != nil {
+					return fmt.Errorf("打赏 %q：%w", t.title, err)
 				}
 			}
 		}
@@ -239,6 +253,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		}
 	}
 	svc.Now = realNow
+	if err := seedFrames(ctx, svc, admin, accounts, users, lang); err != nil {
+		return err
+	}
 	if err := tidyNightOwl(ctx, svc, accounts, lang); err != nil {
 		return err
 	}
@@ -257,6 +274,70 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	}
 	_, err = svc.RecomputeHot(ctx)
 	return err
+}
+
+// tryTip 演示用的打赏：星砂不够、给自己打赏、今天打赏到上限了都跳过。
+func tryTip(ctx context.Context, svc *forum.Service, u *ent.User, postID, amount int) error {
+	fresh, err := svc.DB().User.Get(ctx, u.ID) // 余额在别的地方变过，按库里的算
+	if err != nil {
+		return err
+	}
+	_, err = svc.Tip(ctx, fresh, postID, amount)
+	if errors.Is(err, forum.ErrCoins) || errors.Is(err, forum.ErrTipSelf) || errors.Is(err, forum.ErrTipCap) {
+		return nil
+	}
+	return err
+}
+
+// seedFrames 让几个人戴上头像框：钱不够的由站长送一点（流水里是"管理员调整"）；
+// 被捞成沉星的楼主领一个沉星框。
+func seedFrames(ctx context.Context, svc *forum.Service, admin *ent.User, accounts map[string]*ent.User, users []string, lang string) error {
+	note := "开站纪念，送你买个头像框"
+	if lang == "en" {
+		note = "Launch gift for an avatar frame"
+	}
+	picks := []string{"lighthouse", "tide", "coral", "", "foam", "nebula"}
+	for i, name := range users {
+		key := picks[i%len(picks)]
+		if key == "" {
+			continue
+		}
+		f, _ := forum.FrameOf(key)
+		u, err := svc.DB().User.Get(ctx, accounts[name].ID)
+		if err != nil {
+			return err
+		}
+		if f.MinLevel > 0 && forum.UserLevel(u).N < f.MinLevel {
+			f, _ = forum.FrameOf("tide")
+		}
+		if u.Coins < f.Price {
+			if u, err = svc.AdjustCoins(ctx, admin, u.ID, f.Price-u.Coins+20, note); err != nil {
+				return fmt.Errorf("送星砂：%w", err)
+			}
+		}
+		if err := svc.BuyFrame(ctx, u, f.Key); err != nil && !errors.Is(err, forum.ErrFrameOwned) {
+			return fmt.Errorf("买头像框 %s：%w", f.Key, err)
+		}
+	}
+	// 沉星框：拿到"重见天日"勋章的人里挑第一个没戴框的。
+	for _, name := range users {
+		u, err := svc.DB().User.Get(ctx, accounts[name].ID)
+		if err != nil {
+			return err
+		}
+		if u.Frame != "" {
+			continue
+		}
+		err = svc.BuyFrame(ctx, u, "sunken")
+		if errors.Is(err, forum.ErrFrameLocked) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("领沉星框：%w", err)
+		}
+		break
+	}
+	return nil
 }
 
 // seedTopics 写入每日话题，排好顺序让今天正好轮到第一个：演示的话题帖都是聊它的。
@@ -336,6 +417,7 @@ var zhThreads = []thread{
 			{"阿猫", "欢迎欢迎，@Mochi 中文已经很好了", 4},
 		},
 		reactions: map[string][]string{"小狗子": {"👍"}, "吃瓜群众": {"👍", "🔥"}, "夜猫子": {"👍"}, "Mochi": {"👍"}},
+		tips:      map[string]int{"小狗子": 10, "Mochi": 5, "吃瓜群众": 5},
 	},
 	{
 		board: "melon", who: "吃瓜群众", hoursAgo: 6,
@@ -365,6 +447,7 @@ var zhThreads = []thread{
 			{12, "吃瓜群众", "@夜猫子 明天一起补", 6},
 		},
 		reactions: map[string][]string{"阿猫": {"😂", "🍉"}, "小狗子": {"😂"}, "夜猫子": {"🍉"}, "路人甲": {"🍉"}, "Mochi": {"😂", "🍉"}},
+		tips:      map[string]int{"阿猫": 50, "夜猫子": 10, "Mochi": 5, "路人甲": 1},
 	},
 	{
 		board: "chat", who: "夜猫子", hoursAgo: 11,
@@ -382,6 +465,7 @@ var zhThreads = []thread{
 			{"路人甲", "其实都可以，好吃就行（被两派一起骂）", 0},
 		},
 		reactions: map[string][]string{"小狗子": {"🔥"}, "路人甲": {"🔥"}, "吃瓜群众": {"🍉", "😂"}},
+		tips:      map[string]int{"路人甲": 5},
 	},
 	{
 		board: "screen", who: "路人甲", hoursAgo: 28,
@@ -541,6 +625,7 @@ var zhThreads = []thread{
 			{"夜猫子", "自己搭的 Miniflux，跑在家里的小主机上", 5},
 		},
 		reactions: map[string][]string{"阿猫": {"👍"}, "Mochi": {"🔥"}, "路人甲": {"👍"}},
+		tips:      map[string]int{"阿猫": 10, "Mochi": 10},
 		bookmarks: []string{"阿猫", "Mochi", "吃瓜群众", "路人甲"},
 	},
 	{
@@ -604,6 +689,7 @@ var enThreads = []thread{
 			{"juniper", "Hello! Lurker turned poster. Thanks for the invite @mochi", 0},
 		},
 		reactions: map[string][]string{"nightowl": {"👍"}, "pixel": {"👍"}},
+		tips:      map[string]int{"nightowl": 10, "pixel": 5},
 	},
 	{
 		board: "chat", who: "nightowl", hoursAgo: 5,
@@ -621,6 +707,7 @@ var enThreads = []thread{
 			{3, "juniper", "exactly my point", 1},
 		},
 		reactions: map[string][]string{"mochi": {"🍉", "😂"}, "sam": {"🔥"}},
+		tips:      map[string]int{"mochi": 50, "sam": 5, "juniper": 1},
 	},
 	{
 		board: "games", who: "pixel", hoursAgo: 0.3,

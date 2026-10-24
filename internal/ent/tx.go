@@ -22,6 +22,8 @@ type Tx struct {
 	ChangeLog *ChangeLogClient
 	// Checkin is the client for interacting with the Checkin builders.
 	Checkin *CheckinClient
+	// CoinLog is the client for interacting with the CoinLog builders.
+	CoinLog *CoinLogClient
 	// Comment is the client for interacting with the Comment builders.
 	Comment *CommentClient
 	// DiceRoll is the client for interacting with the DiceRoll builders.
@@ -60,12 +62,16 @@ type Tx struct {
 	Setting *SettingClient
 	// Thread is the client for interacting with the Thread builders.
 	Thread *ThreadClient
+	// Tip is the client for interacting with the Tip builders.
+	Tip *TipClient
 	// Upload is the client for interacting with the Upload builders.
 	Upload *UploadClient
 	// User is the client for interacting with the User builders.
 	User *UserClient
 	// UserBadge is the client for interacting with the UserBadge builders.
 	UserBadge *UserBadgeClient
+	// UserFrame is the client for interacting with the UserFrame builders.
+	UserFrame *UserFrameClient
 	// UserToken is the client for interacting with the UserToken builders.
 	UserToken *UserTokenClient
 
@@ -203,6 +209,7 @@ func (tx *Tx) init() {
 	tx.Bookmark = NewBookmarkClient(tx.config)
 	tx.ChangeLog = NewChangeLogClient(tx.config)
 	tx.Checkin = NewCheckinClient(tx.config)
+	tx.CoinLog = NewCoinLogClient(tx.config)
 	tx.Comment = NewCommentClient(tx.config)
 	tx.DiceRoll = NewDiceRollClient(tx.config)
 	tx.Draw = NewDrawClient(tx.config)
@@ -222,9 +229,11 @@ func (tx *Tx) init() {
 	tx.Session = NewSessionClient(tx.config)
 	tx.Setting = NewSettingClient(tx.config)
 	tx.Thread = NewThreadClient(tx.config)
+	tx.Tip = NewTipClient(tx.config)
 	tx.Upload = NewUploadClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.UserBadge = NewUserBadgeClient(tx.config)
+	tx.UserFrame = NewUserFrameClient(tx.config)
 	tx.UserToken = NewUserTokenClient(tx.config)
 }
 

@@ -57,6 +57,12 @@ type User struct {
 	CheckinStreak int `json:"checkin_streak,omitempty"`
 	// CheckinTotal holds the value of the "checkin_total" field.
 	CheckinTotal int `json:"checkin_total,omitempty"`
+	// Coins holds the value of the "coins" field.
+	Coins int `json:"coins,omitempty"`
+	// CoinLevel holds the value of the "coin_level" field.
+	CoinLevel int `json:"coin_level,omitempty"`
+	// Frame holds the value of the "frame" field.
+	Frame string `json:"frame,omitempty"`
 	// WebauthnID holds the value of the "webauthn_id" field.
 	WebauthnID *string `json:"webauthn_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -111,9 +117,17 @@ type UserEdges struct {
 	Badges []*UserBadge `json:"badges,omitempty"`
 	// Bookmarks holds the value of the bookmarks edge.
 	Bookmarks []*Bookmark `json:"bookmarks,omitempty"`
+	// CoinLogs holds the value of the coin_logs edge.
+	CoinLogs []*CoinLog `json:"coin_logs,omitempty"`
+	// TipsSent holds the value of the tips_sent edge.
+	TipsSent []*Tip `json:"tips_sent,omitempty"`
+	// TipsReceived holds the value of the tips_received edge.
+	TipsReceived []*Tip `json:"tips_received,omitempty"`
+	// Frames holds the value of the frames edge.
+	Frames []*UserFrame `json:"frames,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [22]bool
+	loadedTypes [26]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -314,6 +328,42 @@ func (e UserEdges) BookmarksOrErr() ([]*Bookmark, error) {
 	return nil, &NotLoadedError{edge: "bookmarks"}
 }
 
+// CoinLogsOrErr returns the CoinLogs value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) CoinLogsOrErr() ([]*CoinLog, error) {
+	if e.loadedTypes[22] {
+		return e.CoinLogs, nil
+	}
+	return nil, &NotLoadedError{edge: "coin_logs"}
+}
+
+// TipsSentOrErr returns the TipsSent value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) TipsSentOrErr() ([]*Tip, error) {
+	if e.loadedTypes[23] {
+		return e.TipsSent, nil
+	}
+	return nil, &NotLoadedError{edge: "tips_sent"}
+}
+
+// TipsReceivedOrErr returns the TipsReceived value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) TipsReceivedOrErr() ([]*Tip, error) {
+	if e.loadedTypes[24] {
+		return e.TipsReceived, nil
+	}
+	return nil, &NotLoadedError{edge: "tips_received"}
+}
+
+// FramesOrErr returns the Frames value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) FramesOrErr() ([]*UserFrame, error) {
+	if e.loadedTypes[25] {
+		return e.Frames, nil
+	}
+	return nil, &NotLoadedError{edge: "frames"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -321,9 +371,9 @@ func (*User) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case user.FieldEmailVerified, user.FieldTitleLocked:
 			values[i] = new(sql.NullBool)
-		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal:
+		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel:
 			values[i] = new(sql.NullInt64)
-		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldWebauthnID:
+		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldFrame, user.FieldWebauthnID:
 			values[i] = new(sql.NullString)
 		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldBanUntil, user.FieldBanAt:
 			values[i] = new(sql.NullTime)
@@ -473,6 +523,24 @@ func (_m *User) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CheckinTotal = int(value.Int64)
 			}
+		case user.FieldCoins:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field coins", values[i])
+			} else if value.Valid {
+				_m.Coins = int(value.Int64)
+			}
+		case user.FieldCoinLevel:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field coin_level", values[i])
+			} else if value.Valid {
+				_m.CoinLevel = int(value.Int64)
+			}
+		case user.FieldFrame:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field frame", values[i])
+			} else if value.Valid {
+				_m.Frame = value.String
+			}
 		case user.FieldWebauthnID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field webauthn_id", values[i])
@@ -603,6 +671,26 @@ func (_m *User) QueryBookmarks() *BookmarkQuery {
 	return NewUserClient(_m.config).QueryBookmarks(_m)
 }
 
+// QueryCoinLogs queries the "coin_logs" edge of the User entity.
+func (_m *User) QueryCoinLogs() *CoinLogQuery {
+	return NewUserClient(_m.config).QueryCoinLogs(_m)
+}
+
+// QueryTipsSent queries the "tips_sent" edge of the User entity.
+func (_m *User) QueryTipsSent() *TipQuery {
+	return NewUserClient(_m.config).QueryTipsSent(_m)
+}
+
+// QueryTipsReceived queries the "tips_received" edge of the User entity.
+func (_m *User) QueryTipsReceived() *TipQuery {
+	return NewUserClient(_m.config).QueryTipsReceived(_m)
+}
+
+// QueryFrames queries the "frames" edge of the User entity.
+func (_m *User) QueryFrames() *UserFrameQuery {
+	return NewUserClient(_m.config).QueryFrames(_m)
+}
+
 // Update returns a builder for updating this User.
 // Note that you need to call User.Unwrap() before calling this method if this User
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -694,6 +782,15 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("checkin_total=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CheckinTotal))
+	builder.WriteString(", ")
+	builder.WriteString("coins=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Coins))
+	builder.WriteString(", ")
+	builder.WriteString("coin_level=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CoinLevel))
+	builder.WriteString(", ")
+	builder.WriteString("frame=")
+	builder.WriteString(_m.Frame)
 	builder.WriteString(", ")
 	if v := _m.WebauthnID; v != nil {
 		builder.WriteString("webauthn_id=")

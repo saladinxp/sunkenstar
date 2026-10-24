@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/checkin"
+	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -23,9 +24,11 @@ import (
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
+	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
 	"time"
 
@@ -361,6 +364,62 @@ func (_u *UserUpdate) SetNillableCheckinTotal(v *int) *UserUpdate {
 // AddCheckinTotal adds value to the "checkin_total" field.
 func (_u *UserUpdate) AddCheckinTotal(v int) *UserUpdate {
 	_u.mutation.AddCheckinTotal(v)
+	return _u
+}
+
+// SetCoins sets the "coins" field.
+func (_u *UserUpdate) SetCoins(v int) *UserUpdate {
+	_u.mutation.ResetCoins()
+	_u.mutation.SetCoins(v)
+	return _u
+}
+
+// SetNillableCoins sets the "coins" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableCoins(v *int) *UserUpdate {
+	if v != nil {
+		_u.SetCoins(*v)
+	}
+	return _u
+}
+
+// AddCoins adds value to the "coins" field.
+func (_u *UserUpdate) AddCoins(v int) *UserUpdate {
+	_u.mutation.AddCoins(v)
+	return _u
+}
+
+// SetCoinLevel sets the "coin_level" field.
+func (_u *UserUpdate) SetCoinLevel(v int) *UserUpdate {
+	_u.mutation.ResetCoinLevel()
+	_u.mutation.SetCoinLevel(v)
+	return _u
+}
+
+// SetNillableCoinLevel sets the "coin_level" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableCoinLevel(v *int) *UserUpdate {
+	if v != nil {
+		_u.SetCoinLevel(*v)
+	}
+	return _u
+}
+
+// AddCoinLevel adds value to the "coin_level" field.
+func (_u *UserUpdate) AddCoinLevel(v int) *UserUpdate {
+	_u.mutation.AddCoinLevel(v)
+	return _u
+}
+
+// SetFrame sets the "frame" field.
+func (_u *UserUpdate) SetFrame(v string) *UserUpdate {
+	_u.mutation.SetFrame(v)
+	return _u
+}
+
+// SetNillableFrame sets the "frame" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableFrame(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetFrame(*v)
+	}
 	return _u
 }
 
@@ -712,6 +771,66 @@ func (_u *UserUpdate) AddBookmarks(v ...*Bookmark) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddBookmarkIDs(ids...)
+}
+
+// AddCoinLogIDs adds the "coin_logs" edge to the CoinLog entity by IDs.
+func (_u *UserUpdate) AddCoinLogIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddCoinLogIDs(ids...)
+	return _u
+}
+
+// AddCoinLogs adds the "coin_logs" edges to the CoinLog entity.
+func (_u *UserUpdate) AddCoinLogs(v ...*CoinLog) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCoinLogIDs(ids...)
+}
+
+// AddTipsSentIDs adds the "tips_sent" edge to the Tip entity by IDs.
+func (_u *UserUpdate) AddTipsSentIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddTipsSentIDs(ids...)
+	return _u
+}
+
+// AddTipsSent adds the "tips_sent" edges to the Tip entity.
+func (_u *UserUpdate) AddTipsSent(v ...*Tip) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTipsSentIDs(ids...)
+}
+
+// AddTipsReceivedIDs adds the "tips_received" edge to the Tip entity by IDs.
+func (_u *UserUpdate) AddTipsReceivedIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddTipsReceivedIDs(ids...)
+	return _u
+}
+
+// AddTipsReceived adds the "tips_received" edges to the Tip entity.
+func (_u *UserUpdate) AddTipsReceived(v ...*Tip) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTipsReceivedIDs(ids...)
+}
+
+// AddFrameIDs adds the "frames" edge to the UserFrame entity by IDs.
+func (_u *UserUpdate) AddFrameIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddFrameIDs(ids...)
+	return _u
+}
+
+// AddFrames adds the "frames" edges to the UserFrame entity.
+func (_u *UserUpdate) AddFrames(v ...*UserFrame) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddFrameIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -1181,6 +1300,90 @@ func (_u *UserUpdate) RemoveBookmarks(v ...*Bookmark) *UserUpdate {
 	return _u.RemoveBookmarkIDs(ids...)
 }
 
+// ClearCoinLogs clears all "coin_logs" edges to the CoinLog entity.
+func (_u *UserUpdate) ClearCoinLogs() *UserUpdate {
+	_u.mutation.ClearCoinLogs()
+	return _u
+}
+
+// RemoveCoinLogIDs removes the "coin_logs" edge to CoinLog entities by IDs.
+func (_u *UserUpdate) RemoveCoinLogIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveCoinLogIDs(ids...)
+	return _u
+}
+
+// RemoveCoinLogs removes "coin_logs" edges to CoinLog entities.
+func (_u *UserUpdate) RemoveCoinLogs(v ...*CoinLog) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCoinLogIDs(ids...)
+}
+
+// ClearTipsSent clears all "tips_sent" edges to the Tip entity.
+func (_u *UserUpdate) ClearTipsSent() *UserUpdate {
+	_u.mutation.ClearTipsSent()
+	return _u
+}
+
+// RemoveTipsSentIDs removes the "tips_sent" edge to Tip entities by IDs.
+func (_u *UserUpdate) RemoveTipsSentIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveTipsSentIDs(ids...)
+	return _u
+}
+
+// RemoveTipsSent removes "tips_sent" edges to Tip entities.
+func (_u *UserUpdate) RemoveTipsSent(v ...*Tip) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTipsSentIDs(ids...)
+}
+
+// ClearTipsReceived clears all "tips_received" edges to the Tip entity.
+func (_u *UserUpdate) ClearTipsReceived() *UserUpdate {
+	_u.mutation.ClearTipsReceived()
+	return _u
+}
+
+// RemoveTipsReceivedIDs removes the "tips_received" edge to Tip entities by IDs.
+func (_u *UserUpdate) RemoveTipsReceivedIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveTipsReceivedIDs(ids...)
+	return _u
+}
+
+// RemoveTipsReceived removes "tips_received" edges to Tip entities.
+func (_u *UserUpdate) RemoveTipsReceived(v ...*Tip) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTipsReceivedIDs(ids...)
+}
+
+// ClearFrames clears all "frames" edges to the UserFrame entity.
+func (_u *UserUpdate) ClearFrames() *UserUpdate {
+	_u.mutation.ClearFrames()
+	return _u
+}
+
+// RemoveFrameIDs removes the "frames" edge to UserFrame entities by IDs.
+func (_u *UserUpdate) RemoveFrameIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveFrameIDs(ids...)
+	return _u
+}
+
+// RemoveFrames removes "frames" edges to UserFrame entities.
+func (_u *UserUpdate) RemoveFrames(v ...*UserFrame) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveFrameIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UserUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -1262,6 +1465,11 @@ func (_u *UserUpdate) check() error {
 	if v, ok := _u.mutation.CheckinDay(); ok {
 		if err := user.CheckinDayValidator(v); err != nil {
 			return &ValidationError{Name: "checkin_day", err: fmt.Errorf(`ent: validator failed for field "User.checkin_day": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Frame(); ok {
+		if err := user.FrameValidator(v); err != nil {
+			return &ValidationError{Name: "frame", err: fmt.Errorf(`ent: validator failed for field "User.frame": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.WebauthnID(); ok {
@@ -1373,6 +1581,21 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedCheckinTotal(); ok {
 		_spec.AddField(user.FieldCheckinTotal, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Coins(); ok {
+		_spec.SetField(user.FieldCoins, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCoins(); ok {
+		_spec.AddField(user.FieldCoins, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.CoinLevel(); ok {
+		_spec.SetField(user.FieldCoinLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCoinLevel(); ok {
+		_spec.AddField(user.FieldCoinLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Frame(); ok {
+		_spec.SetField(user.FieldFrame, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.WebauthnID(); ok {
 		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
@@ -2370,6 +2593,186 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.CoinLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CoinLogsTable,
+			Columns: []string{user.CoinLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(coinlog.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCoinLogsIDs(); len(nodes) > 0 && !_u.mutation.CoinLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CoinLogsTable,
+			Columns: []string{user.CoinLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(coinlog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CoinLogsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CoinLogsTable,
+			Columns: []string{user.CoinLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(coinlog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TipsSentCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsSentTable,
+			Columns: []string{user.TipsSentColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTipsSentIDs(); len(nodes) > 0 && !_u.mutation.TipsSentCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsSentTable,
+			Columns: []string{user.TipsSentColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TipsSentIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsSentTable,
+			Columns: []string{user.TipsSentColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TipsReceivedCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsReceivedTable,
+			Columns: []string{user.TipsReceivedColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTipsReceivedIDs(); len(nodes) > 0 && !_u.mutation.TipsReceivedCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsReceivedTable,
+			Columns: []string{user.TipsReceivedColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TipsReceivedIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsReceivedTable,
+			Columns: []string{user.TipsReceivedColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.FramesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FramesTable,
+			Columns: []string{user.FramesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(userframe.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedFramesIDs(); len(nodes) > 0 && !_u.mutation.FramesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FramesTable,
+			Columns: []string{user.FramesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(userframe.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.FramesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FramesTable,
+			Columns: []string{user.FramesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(userframe.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -2705,6 +3108,62 @@ func (_u *UserUpdateOne) SetNillableCheckinTotal(v *int) *UserUpdateOne {
 // AddCheckinTotal adds value to the "checkin_total" field.
 func (_u *UserUpdateOne) AddCheckinTotal(v int) *UserUpdateOne {
 	_u.mutation.AddCheckinTotal(v)
+	return _u
+}
+
+// SetCoins sets the "coins" field.
+func (_u *UserUpdateOne) SetCoins(v int) *UserUpdateOne {
+	_u.mutation.ResetCoins()
+	_u.mutation.SetCoins(v)
+	return _u
+}
+
+// SetNillableCoins sets the "coins" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableCoins(v *int) *UserUpdateOne {
+	if v != nil {
+		_u.SetCoins(*v)
+	}
+	return _u
+}
+
+// AddCoins adds value to the "coins" field.
+func (_u *UserUpdateOne) AddCoins(v int) *UserUpdateOne {
+	_u.mutation.AddCoins(v)
+	return _u
+}
+
+// SetCoinLevel sets the "coin_level" field.
+func (_u *UserUpdateOne) SetCoinLevel(v int) *UserUpdateOne {
+	_u.mutation.ResetCoinLevel()
+	_u.mutation.SetCoinLevel(v)
+	return _u
+}
+
+// SetNillableCoinLevel sets the "coin_level" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableCoinLevel(v *int) *UserUpdateOne {
+	if v != nil {
+		_u.SetCoinLevel(*v)
+	}
+	return _u
+}
+
+// AddCoinLevel adds value to the "coin_level" field.
+func (_u *UserUpdateOne) AddCoinLevel(v int) *UserUpdateOne {
+	_u.mutation.AddCoinLevel(v)
+	return _u
+}
+
+// SetFrame sets the "frame" field.
+func (_u *UserUpdateOne) SetFrame(v string) *UserUpdateOne {
+	_u.mutation.SetFrame(v)
+	return _u
+}
+
+// SetNillableFrame sets the "frame" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableFrame(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetFrame(*v)
+	}
 	return _u
 }
 
@@ -3056,6 +3515,66 @@ func (_u *UserUpdateOne) AddBookmarks(v ...*Bookmark) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddBookmarkIDs(ids...)
+}
+
+// AddCoinLogIDs adds the "coin_logs" edge to the CoinLog entity by IDs.
+func (_u *UserUpdateOne) AddCoinLogIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddCoinLogIDs(ids...)
+	return _u
+}
+
+// AddCoinLogs adds the "coin_logs" edges to the CoinLog entity.
+func (_u *UserUpdateOne) AddCoinLogs(v ...*CoinLog) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCoinLogIDs(ids...)
+}
+
+// AddTipsSentIDs adds the "tips_sent" edge to the Tip entity by IDs.
+func (_u *UserUpdateOne) AddTipsSentIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddTipsSentIDs(ids...)
+	return _u
+}
+
+// AddTipsSent adds the "tips_sent" edges to the Tip entity.
+func (_u *UserUpdateOne) AddTipsSent(v ...*Tip) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTipsSentIDs(ids...)
+}
+
+// AddTipsReceivedIDs adds the "tips_received" edge to the Tip entity by IDs.
+func (_u *UserUpdateOne) AddTipsReceivedIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddTipsReceivedIDs(ids...)
+	return _u
+}
+
+// AddTipsReceived adds the "tips_received" edges to the Tip entity.
+func (_u *UserUpdateOne) AddTipsReceived(v ...*Tip) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTipsReceivedIDs(ids...)
+}
+
+// AddFrameIDs adds the "frames" edge to the UserFrame entity by IDs.
+func (_u *UserUpdateOne) AddFrameIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddFrameIDs(ids...)
+	return _u
+}
+
+// AddFrames adds the "frames" edges to the UserFrame entity.
+func (_u *UserUpdateOne) AddFrames(v ...*UserFrame) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddFrameIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -3525,6 +4044,90 @@ func (_u *UserUpdateOne) RemoveBookmarks(v ...*Bookmark) *UserUpdateOne {
 	return _u.RemoveBookmarkIDs(ids...)
 }
 
+// ClearCoinLogs clears all "coin_logs" edges to the CoinLog entity.
+func (_u *UserUpdateOne) ClearCoinLogs() *UserUpdateOne {
+	_u.mutation.ClearCoinLogs()
+	return _u
+}
+
+// RemoveCoinLogIDs removes the "coin_logs" edge to CoinLog entities by IDs.
+func (_u *UserUpdateOne) RemoveCoinLogIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveCoinLogIDs(ids...)
+	return _u
+}
+
+// RemoveCoinLogs removes "coin_logs" edges to CoinLog entities.
+func (_u *UserUpdateOne) RemoveCoinLogs(v ...*CoinLog) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCoinLogIDs(ids...)
+}
+
+// ClearTipsSent clears all "tips_sent" edges to the Tip entity.
+func (_u *UserUpdateOne) ClearTipsSent() *UserUpdateOne {
+	_u.mutation.ClearTipsSent()
+	return _u
+}
+
+// RemoveTipsSentIDs removes the "tips_sent" edge to Tip entities by IDs.
+func (_u *UserUpdateOne) RemoveTipsSentIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveTipsSentIDs(ids...)
+	return _u
+}
+
+// RemoveTipsSent removes "tips_sent" edges to Tip entities.
+func (_u *UserUpdateOne) RemoveTipsSent(v ...*Tip) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTipsSentIDs(ids...)
+}
+
+// ClearTipsReceived clears all "tips_received" edges to the Tip entity.
+func (_u *UserUpdateOne) ClearTipsReceived() *UserUpdateOne {
+	_u.mutation.ClearTipsReceived()
+	return _u
+}
+
+// RemoveTipsReceivedIDs removes the "tips_received" edge to Tip entities by IDs.
+func (_u *UserUpdateOne) RemoveTipsReceivedIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveTipsReceivedIDs(ids...)
+	return _u
+}
+
+// RemoveTipsReceived removes "tips_received" edges to Tip entities.
+func (_u *UserUpdateOne) RemoveTipsReceived(v ...*Tip) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTipsReceivedIDs(ids...)
+}
+
+// ClearFrames clears all "frames" edges to the UserFrame entity.
+func (_u *UserUpdateOne) ClearFrames() *UserUpdateOne {
+	_u.mutation.ClearFrames()
+	return _u
+}
+
+// RemoveFrameIDs removes the "frames" edge to UserFrame entities by IDs.
+func (_u *UserUpdateOne) RemoveFrameIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveFrameIDs(ids...)
+	return _u
+}
+
+// RemoveFrames removes "frames" edges to UserFrame entities.
+func (_u *UserUpdateOne) RemoveFrames(v ...*UserFrame) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveFrameIDs(ids...)
+}
+
 // Where appends a list predicates to the UserUpdate builder.
 func (_u *UserUpdateOne) Where(ps ...predicate.User) *UserUpdateOne {
 	_u.mutation.Where(ps...)
@@ -3619,6 +4222,11 @@ func (_u *UserUpdateOne) check() error {
 	if v, ok := _u.mutation.CheckinDay(); ok {
 		if err := user.CheckinDayValidator(v); err != nil {
 			return &ValidationError{Name: "checkin_day", err: fmt.Errorf(`ent: validator failed for field "User.checkin_day": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Frame(); ok {
+		if err := user.FrameValidator(v); err != nil {
+			return &ValidationError{Name: "frame", err: fmt.Errorf(`ent: validator failed for field "User.frame": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.WebauthnID(); ok {
@@ -3747,6 +4355,21 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.AddedCheckinTotal(); ok {
 		_spec.AddField(user.FieldCheckinTotal, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Coins(); ok {
+		_spec.SetField(user.FieldCoins, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCoins(); ok {
+		_spec.AddField(user.FieldCoins, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.CoinLevel(); ok {
+		_spec.SetField(user.FieldCoinLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedCoinLevel(); ok {
+		_spec.AddField(user.FieldCoinLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Frame(); ok {
+		_spec.SetField(user.FieldFrame, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.WebauthnID(); ok {
 		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
@@ -4737,6 +5360,186 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(bookmark.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CoinLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CoinLogsTable,
+			Columns: []string{user.CoinLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(coinlog.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCoinLogsIDs(); len(nodes) > 0 && !_u.mutation.CoinLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CoinLogsTable,
+			Columns: []string{user.CoinLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(coinlog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CoinLogsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CoinLogsTable,
+			Columns: []string{user.CoinLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(coinlog.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TipsSentCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsSentTable,
+			Columns: []string{user.TipsSentColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTipsSentIDs(); len(nodes) > 0 && !_u.mutation.TipsSentCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsSentTable,
+			Columns: []string{user.TipsSentColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TipsSentIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsSentTable,
+			Columns: []string{user.TipsSentColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TipsReceivedCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsReceivedTable,
+			Columns: []string{user.TipsReceivedColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTipsReceivedIDs(); len(nodes) > 0 && !_u.mutation.TipsReceivedCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsReceivedTable,
+			Columns: []string{user.TipsReceivedColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TipsReceivedIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.TipsReceivedTable,
+			Columns: []string{user.TipsReceivedColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(tip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.FramesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FramesTable,
+			Columns: []string{user.FramesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(userframe.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedFramesIDs(); len(nodes) > 0 && !_u.mutation.FramesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FramesTable,
+			Columns: []string{user.FramesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(userframe.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.FramesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.FramesTable,
+			Columns: []string{user.FramesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(userframe.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
