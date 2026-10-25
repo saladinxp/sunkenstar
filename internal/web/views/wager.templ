@@ -1,0 +1,228 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/wager"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// wagerGlyph 是竞猜的小图：一张撕开一角的票。
+templ wagerGlyph(size string) {
+	<svg class="wager-ico" viewBox="0 0 24 24" width={ size } height={ size } aria-hidden="true" focusable="false"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path><path d="M14.5 6.5v11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1.6 2.2"></path></svg>
+}
+
+// WagerCard 是竞猜帖 1 楼下面的竞猜卡，像一张投注单：上面是问题、状态和彩池，中间每个选项一行（赔率、押了多少、
+// 占彩池多少），下面是下注（撕开线下面）和楼主、版主的封盘、开奖、作废。用 HTMX 提交，换掉整张卡；
+// msg 是刚做完的事或者出错的原因（isErr）。
+templ WagerCard(t *ent.Thread, wv *forum.WagerView, v Viewer, msg string, isErr bool) {
+	<section class={ "wager", templ.KV("wager-closed", !wv.Taking), templ.KV("wager-done", wv.Wager.Status != wager.StatusOpen) } id="wager" aria-labelledby="wager-q">
+		<header class="wager-head">
+			<span class="wager-icon">
+				@wagerGlyph("18")
+			</span>
+			<div class="wager-titles">
+				<h2 class="wager-q" id="wager-q">{ wagerQuestion(t, wv) }</h2>
+				<p class="wager-meta">
+					<span class="wager-state">{ wagerStatus(ctx, wv) }</span>
+					<span>{ i18n.T(ctx, "wager.bettors", wv.Wager.Bettors) }</span>
+				</p>
+			</div>
+			<p class="wager-pool" title={ i18n.T(ctx, "wager.pool", wv.Wager.Pool) }>
+				<b>
+					@coinGlyph("15")
+					{ itoa(wv.Wager.Pool) }
+				</b>
+				<span>{ i18n.T(ctx, "wager.pool_label") }</span>
+			</p>
+		</header>
+		if wv.CanBet {
+			<form class="wager-form" method="post" action={ templ.SafeURL(wagerURL(t.ID)) } hx-post={ wagerURL(t.ID) } hx-target="#wager" hx-swap="outerHTML">
+				<fieldset>
+					<legend class="sr-only">{ i18n.T(ctx, "wager.pick") }</legend>
+					@wagerOptions(wv, true)
+				</fieldset>
+				<div class="wager-slip">
+					<label class="wager-amt">
+						<span>{ i18n.T(ctx, "wager.amount") }</span>
+						<input type="number" name="amount" min="1" max={ itoa(wv.MaxBet) } step="1" value={ itoa(wagerDefault(wv)) } required inputmode="numeric"/>
+					</label>
+					<button class="btn btn-primary btn-sm wager-go" type="submit">
+						@coinGlyph("12")
+						if wv.Mine != nil {
+							{ i18n.T(ctx, "wager.bet_more") }
+						} else {
+							{ i18n.T(ctx, "wager.bet") }
+						}
+					</button>
+					<span class="hint">{ i18n.T(ctx, "wager.amount_hint", wv.MaxBet, v.User.Coins) }</span>
+				</div>
+				@wagerMsg(msg, isErr)
+			</form>
+		} else {
+			@wagerOptions(wv, false)
+			@wagerMsg(msg, isErr)
+		}
+		@wagerFoot(t, wv, v)
+	</section>
+}
+
+// wagerMsg 是下注、开奖以后卡片上的一句话。
+templ wagerMsg(msg string, isErr bool) {
+	if msg != "" {
+		if isErr {
+			<p class="wager-msg wager-msg-err" role="alert">{ msg }</p>
+		} else {
+			<p class="wager-msg" role="status">{ msg }</p>
+		}
+	}
+}
+
+// wagerOptions 是竞猜的选项：pick 时每行是一个单选（押过以后只能选押过的那个）。
+templ wagerOptions(wv *forum.WagerView, pick bool) {
+	<ol class="wager-opts">
+		for _, o := range wv.Options {
+			<li class={ "wo", templ.KV("wo-win", wagerWin(wv, o)), templ.KV("wo-mine", wagerMine(wv, o)), templ.KV("wo-off", pick && !wagerPickable(wv, o)) }>
+				if pick {
+					<label class="wo-row">
+						<input type="radio" name="o" value={ itoa(o.ID) } required checked?={ wagerMine(wv, o) } disabled?={ !wagerPickable(wv, o) }/>
+						@wagerOptBody(wv, o)
+					</label>
+				} else {
+					<div class="wo-row">
+						@wagerOptBody(wv, o)
+					</div>
+				}
+				<progress class="wo-bar" value={ itoa(o.Pool) } max={ itoa(max(wv.Wager.Pool, 1)) } aria-hidden="true"></progress>
+			</li>
+		}
+	</ol>
+}
+
+templ wagerOptBody(wv *forum.WagerView, o *ent.WagerOption) {
+	<span class="wo-text">
+		{ o.Text }
+		if wagerWin(wv, o) {
+			<span class="wo-tag wo-tag-win">
+				<svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true" focusable="false"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+				{ i18n.T(ctx, "wager.win") }
+			</span>
+		}
+		if wagerMine(wv, o) {
+			<span class="wo-tag">{ i18n.T(ctx, "wager.mine") }</span>
+		}
+	</span>
+	<span class="wo-num">
+		if o.Bettors > 0 {
+			<span class="wo-pool">{ itoa(o.Pool) } · { i18n.T(ctx, "wager.opt_people", o.Bettors) }</span>
+		}
+		if odds := wagerOdds(wv, o); odds != "" {
+			<b class="wo-odds" title={ i18n.T(ctx, "wager.odds_title", odds) }>{ i18n.T(ctx, "wager.odds", odds) }</b>
+		} else {
+			<b class="wo-odds wo-odds-none">{ i18n.T(ctx, "wager.odds_none") }</b>
+		}
+	</span>
+}
+
+// wagerFoot 是竞猜卡最下面：看的人押了什么、结果、为什么不能押，玩法一句话，楼主和版主的按钮。
+templ wagerFoot(t *ent.Thread, wv *forum.WagerView, v Viewer) {
+	<footer class="wager-foot">
+		<div class="wager-notes">
+			if r := wagerResult(ctx, wv); r != "" {
+				<p class="wager-you">
+					@coinGlyph("12")
+					{ r }
+				</p>
+			}
+			if n := wagerNote(ctx, wv, v, t); n != "" {
+				<p class="wager-note">
+					if v.User == nil && wv.Taking {
+						<a href={ templ.SafeURL(loginURL(threadURL(t.ID) + "#wager")) }>{ n }</a>
+					} else {
+						{ n }
+					}
+				</p>
+			}
+			if wv.Owner && wv.Mine != nil && wv.Wager.Status == wager.StatusOpen {
+				<p class="wager-note">{ i18n.T(ctx, "wager.bettor_note") }</p>
+			}
+			if wv.Wager.Status == wager.StatusOpen {
+				<p class="wager-how">{ i18n.T(ctx, "wager.how", forum.WagerMaxBet) }</p>
+			}
+		</div>
+		if wv.CanClose || wv.CanSettle || wv.CanVoid {
+			<div class="wager-acts">
+				<span class="wager-auto" title={ fullTime(wv.VoidAt) }>{ i18n.T(ctx, "wager.auto_void", wagerTime(ctx, wv.VoidAt)) }</span>
+				if wv.CanClose {
+					<details class="act-menu">
+						<summary class="act">{ i18n.T(ctx, "wager.close") }</summary>
+						<form method="post" action={ templ.SafeURL(wagerURL(t.ID) + "/close") } hx-post={ wagerURL(t.ID) + "/close" } hx-target="#wager" hx-swap="outerHTML" class="act-pop">
+							<p>{ i18n.T(ctx, "wager.close_confirm") }</p>
+							<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "wager.close_do") }</button>
+						</form>
+					</details>
+				}
+				if wv.CanVoid {
+					<details class="act-menu">
+						<summary class="act">{ i18n.T(ctx, "wager.void_act") }</summary>
+						<form method="post" action={ templ.SafeURL(wagerURL(t.ID) + "/void") } hx-post={ wagerURL(t.ID) + "/void" } hx-target="#wager" hx-swap="outerHTML" class="act-pop">
+							<p>{ i18n.T(ctx, "wager.void_confirm") }</p>
+							<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "wager.void_do") }</button>
+						</form>
+					</details>
+				}
+				if wv.CanSettle {
+					<details class="act-menu wager-settle">
+						<summary class="btn btn-primary btn-sm">{ i18n.T(ctx, "wager.settle") }</summary>
+						<form method="post" action={ templ.SafeURL(wagerURL(t.ID) + "/settle") } hx-post={ wagerURL(t.ID) + "/settle" } hx-target="#wager" hx-swap="outerHTML" class="act-pop wager-settle-pop">
+							<p><b>{ i18n.T(ctx, "wager.settle_pick") }</b></p>
+							<fieldset>
+								<legend class="sr-only">{ i18n.T(ctx, "wager.settle_pick") }</legend>
+								for _, o := range wv.Options {
+									<label class="check">
+										<input type="radio" name="o" value={ itoa(o.ID) } required/>
+										<span>{ o.Text }</span>
+									</label>
+								}
+							</fieldset>
+							<p class="hint">{ i18n.T(ctx, "wager.settle_confirm") }</p>
+							<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "wager.settle_do") }</button>
+						</form>
+					</details>
+				}
+			</div>
+		}
+	</footer>
+}
+
+// wagerCompose 是发帖页里折起来的"加个竞猜"。填了选项（或问题）就是竞猜帖；有错时展开。
+templ wagerCompose(d NewThreadData) {
+	<details class="poll-compose wager-compose" open?={ d.WagerOpen || wagerErr(d.Errors) }>
+		<summary>
+			@wagerGlyph("15")
+			{ i18n.T(ctx, "wager.add") }
+			<span class="hint">{ i18n.T(ctx, "wager.add_hint") }</span>
+		</summary>
+		<div class="poll-compose-in">
+			@field("wager_question", i18n.T(ctx, "wager.question"), "", errText(ctx, d.Errors, "wager_question")) {
+				<input id="wager_question" name="wager_question" type="text" value={ d.WagerQuestion } maxlength="120" autocomplete="off" placeholder={ i18n.T(ctx, "wager.question_placeholder") }/>
+			}
+			@field("wager_options", i18n.T(ctx, "wager.options"), i18n.T(ctx, "wager.options_hint"), errText(ctx, d.Errors, "wager_options")) {
+				<textarea id="wager_options" name="wager_options" rows="4" maxlength="1000" placeholder={ i18n.T(ctx, "wager.options_placeholder") }>{ d.WagerOptions }</textarea>
+			}
+			@field("wager_closes", i18n.T(ctx, "wager.closes"), i18n.T(ctx, "wager.closes_hint"), errText(ctx, d.Errors, "wager_closes")) {
+				<input id="wager_closes" name="wager_closes" type="datetime-local" value={ d.WagerCloses }/>
+			}
+		</div>
+	</details>
+}
+
+// wagerTag 是列表里竞猜帖的标记。
+templ wagerTag(t *ent.Thread) {
+	if t.IsWager {
+		<span class="tag tag-wager" title={ i18n.T(ctx, "wager.tag_title") }>
+			@wagerGlyph("10")
+			{ i18n.T(ctx, "wager.tag") }
+		</span>
+	}
+}

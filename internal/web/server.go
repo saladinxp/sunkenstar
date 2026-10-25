@@ -213,6 +213,11 @@ func (s *Server) StartBackground(ctx context.Context) {
 				if _, err := s.svc.CleanupTokens(ctx); err != nil {
 					s.log.Error("清理过期的邮件令牌失败", "err", err)
 				}
+				if n, err := s.svc.VoidStaleWagers(ctx); err != nil {
+					s.log.Error("作废没开奖的竞猜失败", "err", err)
+				} else if n > 0 {
+					s.log.Info("作废封盘太久没开奖的竞猜", "count", n)
+				}
 				if n, err := s.svc.CleanupNotifications(ctx); err != nil {
 					s.log.Error("清理旧通知失败", "err", err)
 				} else if n > 0 {

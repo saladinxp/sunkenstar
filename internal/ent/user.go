@@ -125,9 +125,11 @@ type UserEdges struct {
 	TipsReceived []*Tip `json:"tips_received,omitempty"`
 	// Frames holds the value of the frames edge.
 	Frames []*UserFrame `json:"frames,omitempty"`
+	// WagerBets holds the value of the wager_bets edge.
+	WagerBets []*WagerBet `json:"wager_bets,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [26]bool
+	loadedTypes [27]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -362,6 +364,15 @@ func (e UserEdges) FramesOrErr() ([]*UserFrame, error) {
 		return e.Frames, nil
 	}
 	return nil, &NotLoadedError{edge: "frames"}
+}
+
+// WagerBetsOrErr returns the WagerBets value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) WagerBetsOrErr() ([]*WagerBet, error) {
+	if e.loadedTypes[26] {
+		return e.WagerBets, nil
+	}
+	return nil, &NotLoadedError{edge: "wager_bets"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -689,6 +700,11 @@ func (_m *User) QueryTipsReceived() *TipQuery {
 // QueryFrames queries the "frames" edge of the User entity.
 func (_m *User) QueryFrames() *UserFrameQuery {
 	return NewUserClient(_m.config).QueryFrames(_m)
+}
+
+// QueryWagerBets queries the "wager_bets" edge of the User entity.
+func (_m *User) QueryWagerBets() *WagerBetQuery {
+	return NewUserClient(_m.config).QueryWagerBets(_m)
 }
 
 // Update returns a builder for updating this User.

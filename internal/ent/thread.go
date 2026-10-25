@@ -9,6 +9,7 @@ import (
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/wager"
 	"time"
 
 	"entgo.io/ent"
@@ -62,6 +63,8 @@ type Thread struct {
 	VideoCoverFor string `json:"video_cover_for,omitempty"`
 	// IsPoll holds the value of the "is_poll" field.
 	IsPoll bool `json:"is_poll,omitempty"`
+	// IsWager holds the value of the "is_wager" field.
+	IsWager bool `json:"is_wager,omitempty"`
 	// TopicDay holds the value of the "topic_day" field.
 	TopicDay string `json:"topic_day,omitempty"`
 	// Topic holds the value of the "topic" field.
@@ -88,6 +91,8 @@ type ThreadEdges struct {
 	Posts []*Post `json:"posts,omitempty"`
 	// Poll holds the value of the poll edge.
 	Poll *Poll `json:"poll,omitempty"`
+	// Wager holds the value of the wager edge.
+	Wager *Wager `json:"wager,omitempty"`
 	// Draws holds the value of the draws edge.
 	Draws []*Draw `json:"draws,omitempty"`
 	// Bookmarks holds the value of the bookmarks edge.
@@ -96,7 +101,7 @@ type ThreadEdges struct {
 	Salvages []*Salvage `json:"salvages,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [8]bool
+	loadedTypes [9]bool
 }
 
 // BoardOrErr returns the Board value or an error if the edge
@@ -152,10 +157,21 @@ func (e ThreadEdges) PollOrErr() (*Poll, error) {
 	return nil, &NotLoadedError{edge: "poll"}
 }
 
+// WagerOrErr returns the Wager value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ThreadEdges) WagerOrErr() (*Wager, error) {
+	if e.Wager != nil {
+		return e.Wager, nil
+	} else if e.loadedTypes[5] {
+		return nil, &NotFoundError{label: wager.Label}
+	}
+	return nil, &NotLoadedError{edge: "wager"}
+}
+
 // DrawsOrErr returns the Draws value or an error if the edge
 // was not loaded in eager-loading.
 func (e ThreadEdges) DrawsOrErr() ([]*Draw, error) {
-	if e.loadedTypes[5] {
+	if e.loadedTypes[6] {
 		return e.Draws, nil
 	}
 	return nil, &NotLoadedError{edge: "draws"}
@@ -164,7 +180,7 @@ func (e ThreadEdges) DrawsOrErr() ([]*Draw, error) {
 // BookmarksOrErr returns the Bookmarks value or an error if the edge
 // was not loaded in eager-loading.
 func (e ThreadEdges) BookmarksOrErr() ([]*Bookmark, error) {
-	if e.loadedTypes[6] {
+	if e.loadedTypes[7] {
 		return e.Bookmarks, nil
 	}
 	return nil, &NotLoadedError{edge: "bookmarks"}
@@ -173,7 +189,7 @@ func (e ThreadEdges) BookmarksOrErr() ([]*Bookmark, error) {
 // SalvagesOrErr returns the Salvages value or an error if the edge
 // was not loaded in eager-loading.
 func (e ThreadEdges) SalvagesOrErr() ([]*Salvage, error) {
-	if e.loadedTypes[7] {
+	if e.loadedTypes[8] {
 		return e.Salvages, nil
 	}
 	return nil, &NotLoadedError{edge: "salvages"}
@@ -184,7 +200,7 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case thread.FieldPinned, thread.FieldLocked, thread.FieldIsPoll:
+		case thread.FieldPinned, thread.FieldLocked, thread.FieldIsPoll, thread.FieldIsWager:
 			values[i] = new(sql.NullBool)
 		case thread.FieldHotScore:
 			values[i] = new(sql.NullFloat64)
@@ -342,6 +358,12 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.IsPoll = value.Bool
 			}
+		case thread.FieldIsWager:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field is_wager", values[i])
+			} else if value.Valid {
+				_m.IsWager = value.Bool
+			}
 		case thread.FieldTopicDay:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field topic_day", values[i])
@@ -404,6 +426,11 @@ func (_m *Thread) QueryPosts() *PostQuery {
 // QueryPoll queries the "poll" edge of the Thread entity.
 func (_m *Thread) QueryPoll() *PollQuery {
 	return NewThreadClient(_m.config).QueryPoll(_m)
+}
+
+// QueryWager queries the "wager" edge of the Thread entity.
+func (_m *Thread) QueryWager() *WagerQuery {
+	return NewThreadClient(_m.config).QueryWager(_m)
 }
 
 // QueryDraws queries the "draws" edge of the Thread entity.
@@ -508,6 +535,9 @@ func (_m *Thread) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("is_poll=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsPoll))
+	builder.WriteString(", ")
+	builder.WriteString("is_wager=")
+	builder.WriteString(fmt.Sprintf("%v", _m.IsWager))
 	builder.WriteString(", ")
 	builder.WriteString("topic_day=")
 	builder.WriteString(_m.TopicDay)

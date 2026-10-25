@@ -16,6 +16,7 @@ import (
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/wager"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
@@ -35,6 +36,7 @@ type ThreadQuery struct {
 	withLastPoster *UserQuery
 	withPosts      *PostQuery
 	withPoll       *PollQuery
+	withWager      *WagerQuery
 	withDraws      *DrawQuery
 	withBookmarks  *BookmarkQuery
 	withSalvages   *SalvageQuery
@@ -178,6 +180,28 @@ func (_q *ThreadQuery) QueryPoll() *PollQuery {
 			sqlgraph.From(thread.Table, thread.FieldID, selector),
 			sqlgraph.To(poll.Table, poll.FieldID),
 			sqlgraph.Edge(sqlgraph.O2O, false, thread.PollTable, thread.PollColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryWager chains the current query on the "wager" edge.
+func (_q *ThreadQuery) QueryWager() *WagerQuery {
+	query := (&WagerClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, selector),
+			sqlgraph.To(wager.Table, wager.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, thread.WagerTable, thread.WagerColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -448,6 +472,7 @@ func (_q *ThreadQuery) Clone() *ThreadQuery {
 		withLastPoster: _q.withLastPoster.Clone(),
 		withPosts:      _q.withPosts.Clone(),
 		withPoll:       _q.withPoll.Clone(),
+		withWager:      _q.withWager.Clone(),
 		withDraws:      _q.withDraws.Clone(),
 		withBookmarks:  _q.withBookmarks.Clone(),
 		withSalvages:   _q.withSalvages.Clone(),
@@ -510,6 +535,17 @@ func (_q *ThreadQuery) WithPoll(opts ...func(*PollQuery)) *ThreadQuery {
 		opt(query)
 	}
 	_q.withPoll = query
+	return _q
+}
+
+// WithWager tells the query-builder to eager-load the nodes that are connected to
+// the "wager" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ThreadQuery) WithWager(opts ...func(*WagerQuery)) *ThreadQuery {
+	query := (&WagerClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withWager = query
 	return _q
 }
 
@@ -624,12 +660,13 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 	var (
 		nodes       = []*Thread{}
 		_spec       = _q.querySpec()
-		loadedTypes = [8]bool{
+		loadedTypes = [9]bool{
 			_q.withBoard != nil,
 			_q.withAuthor != nil,
 			_q.withLastPoster != nil,
 			_q.withPosts != nil,
 			_q.withPoll != nil,
+			_q.withWager != nil,
 			_q.withDraws != nil,
 			_q.withBookmarks != nil,
 			_q.withSalvages != nil,
@@ -684,6 +721,12 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 	if query := _q.withPoll; query != nil {
 		if err := _q.loadPoll(ctx, query, nodes, nil,
 			func(n *Thread, e *Poll) { n.Edges.Poll = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withWager; query != nil {
+		if err := _q.loadWager(ctx, query, nodes, nil,
+			func(n *Thread, e *Wager) { n.Edges.Wager = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -843,6 +886,33 @@ func (_q *ThreadQuery) loadPoll(ctx context.Context, query *PollQuery, nodes []*
 	}
 	query.Where(predicate.Poll(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(thread.PollColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ThreadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ThreadQuery) loadWager(ctx context.Context, query *WagerQuery, nodes []*Thread, init func(*Thread), assign func(*Thread, *Wager)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Thread)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(wager.FieldThreadID)
+	}
+	query.Where(predicate.Wager(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(thread.WagerColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

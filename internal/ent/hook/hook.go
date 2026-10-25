@@ -368,6 +368,42 @@ func (f UserTokenFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.UserTokenMutation", m)
 }
 
+// The WagerFunc type is an adapter to allow the use of ordinary
+// function as Wager mutator.
+type WagerFunc func(context.Context, *ent.WagerMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WagerFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WagerMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WagerMutation", m)
+}
+
+// The WagerBetFunc type is an adapter to allow the use of ordinary
+// function as WagerBet mutator.
+type WagerBetFunc func(context.Context, *ent.WagerBetMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WagerBetFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WagerBetMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WagerBetMutation", m)
+}
+
+// The WagerOptionFunc type is an adapter to allow the use of ordinary
+// function as WagerOption mutator.
+type WagerOptionFunc func(context.Context, *ent.WagerOptionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f WagerOptionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.WagerOptionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.WagerOptionMutation", m)
+}
+
 // Condition is a hook condition function.
 type Condition func(context.Context, ent.Mutation) bool
 

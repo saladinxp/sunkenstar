@@ -120,6 +120,8 @@ func coinLogText(ctx context.Context, l *ent.CoinLog, names map[int]string) stri
 		return i18n.T(ctx, "coinlog."+string(l.Reason), other())
 	case coinlog.ReasonFrame:
 		return i18n.T(ctx, "coinlog.frame", frameName(ctx, l.Note))
+	case coinlog.ReasonBet, coinlog.ReasonBetWin:
+		return i18n.T(ctx, "coinlog."+string(l.Reason), l.Note)
 	}
 	return i18n.T(ctx, "coinlog."+string(l.Reason))
 }

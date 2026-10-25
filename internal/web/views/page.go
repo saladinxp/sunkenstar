@@ -204,6 +204,7 @@ type ThreadData struct {
 	Comments   map[int]CommentBlock // 楼层 ID → 楼中楼
 	OPFloors   []int                // 楼主发过言的楼层，只有潮汐风格查（侧栏的楼层深度尺用）
 	Poll       *forum.PollView      // 投票帖的投票，显示在 1 楼正文下面
+	Wager      *forum.WagerView     // 竞猜帖的竞猜，也在 1 楼正文下面
 	Revote     bool                 // 没开 JS 时点了"改投"（?revote=1），投票卡显示成表单
 	Draws      []*ent.Draw          // 抽过的楼（第一页才查），显示在 1 楼正文下面
 	SunkDay    string               // 最近一次被"今日沉星"捞起来是哪天，没捞过为空
@@ -979,6 +980,11 @@ type NewThreadData struct {
 	PollMax      int
 	PollDays     int
 	PollShow     bool
+	// 竞猜（"加个竞猜"）：同上；WagerCloses 是封盘时间输入框的值（站点时区）
+	WagerOpen     bool
+	WagerQuestion string
+	WagerOptions  string
+	WagerCloses   string
 	// 从今日话题点进来时是今天的话题，发出去算话题帖
 	Topic *forum.Topic
 }

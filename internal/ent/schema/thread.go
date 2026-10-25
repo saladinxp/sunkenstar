@@ -42,6 +42,8 @@ func (Thread) Fields() []ent.Field {
 		field.String("video_cover_for").Default("").MaxLen(2048),
 		// 有没有投票（polls 表里有这个主题的一行）。列表里标"投票"用，不用再查一次投票表。
 		field.Bool("is_poll").Default(false),
+		// 有没有竞猜（wagers 表里有这个主题的一行），列表里标"竞猜"用。
+		field.Bool("is_wager").Default(false),
 		// 从首页"今日话题"发的帖：哪一天（站点时区，2006-01-02）的哪个话题。不是话题帖时都是空的。
 		field.String("topic_day").Default("").MaxLen(10),
 		field.String("topic").Default("").MaxLen(240), // 字节上限；业务层限制 60 个字
@@ -58,6 +60,7 @@ func (Thread) Edges() []ent.Edge {
 		edge.From("last_poster", User.Type).Ref("last_posted_threads").Field("last_poster_id").Unique(),
 		edge.To("posts", Post.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("poll", Poll.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("wager", Wager.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("draws", Draw.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("bookmarks", Bookmark.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("salvages", Salvage.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

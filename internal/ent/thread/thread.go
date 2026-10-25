@@ -56,6 +56,8 @@ const (
 	FieldVideoCoverFor = "video_cover_for"
 	// FieldIsPoll holds the string denoting the is_poll field in the database.
 	FieldIsPoll = "is_poll"
+	// FieldIsWager holds the string denoting the is_wager field in the database.
+	FieldIsWager = "is_wager"
 	// FieldTopicDay holds the string denoting the topic_day field in the database.
 	FieldTopicDay = "topic_day"
 	// FieldTopic holds the string denoting the topic field in the database.
@@ -74,6 +76,8 @@ const (
 	EdgePosts = "posts"
 	// EdgePoll holds the string denoting the poll edge name in mutations.
 	EdgePoll = "poll"
+	// EdgeWager holds the string denoting the wager edge name in mutations.
+	EdgeWager = "wager"
 	// EdgeDraws holds the string denoting the draws edge name in mutations.
 	EdgeDraws = "draws"
 	// EdgeBookmarks holds the string denoting the bookmarks edge name in mutations.
@@ -117,6 +121,13 @@ const (
 	PollInverseTable = "polls"
 	// PollColumn is the table column denoting the poll relation/edge.
 	PollColumn = "thread_id"
+	// WagerTable is the table that holds the wager relation/edge.
+	WagerTable = "wagers"
+	// WagerInverseTable is the table name for the Wager entity.
+	// It exists in this package in order to avoid circular dependency with the "wager" package.
+	WagerInverseTable = "wagers"
+	// WagerColumn is the table column denoting the wager relation/edge.
+	WagerColumn = "thread_id"
 	// DrawsTable is the table that holds the draws relation/edge.
 	DrawsTable = "draws"
 	// DrawsInverseTable is the table name for the Draw entity.
@@ -164,6 +175,7 @@ var Columns = []string{
 	FieldVideoAuthor,
 	FieldVideoCoverFor,
 	FieldIsPoll,
+	FieldIsWager,
 	FieldTopicDay,
 	FieldTopic,
 	FieldDeletedAt,
@@ -239,6 +251,8 @@ var (
 	VideoCoverForValidator func(string) error
 	// DefaultIsPoll holds the default value on creation for the "is_poll" field.
 	DefaultIsPoll bool
+	// DefaultIsWager holds the default value on creation for the "is_wager" field.
+	DefaultIsWager bool
 	// DefaultTopicDay holds the default value on creation for the "topic_day" field.
 	DefaultTopicDay string
 	// TopicDayValidator is a validator for the "topic_day" field. It is called by the builders before save.
@@ -362,6 +376,11 @@ func ByIsPoll(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldIsPoll, opts...).ToFunc()
 }
 
+// ByIsWager orders the results by the is_wager field.
+func ByIsWager(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldIsWager, opts...).ToFunc()
+}
+
 // ByTopicDay orders the results by the topic_day field.
 func ByTopicDay(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTopicDay, opts...).ToFunc()
@@ -421,6 +440,13 @@ func ByPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 func ByPollField(field string, opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newPollStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByWagerField orders the results by wager field.
+func ByWagerField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newWagerStep(), sql.OrderByField(field, opts...))
 	}
 }
 
@@ -498,6 +524,13 @@ func newPollStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(PollInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2O, false, PollTable, PollColumn),
+	)
+}
+func newWagerStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(WagerInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, WagerTable, WagerColumn),
 	)
 }
 func newDrawsStep() *sqlgraph.Step {

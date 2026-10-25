@@ -127,7 +127,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "amount", Type: field.TypeInt},
 		{Name: "balance", Type: field.TypeInt},
-		{Name: "reason", Type: field.TypeEnum, Enums: []string{"checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin", "bet", "bet_win", "bet_refund"}},
 		{Name: "post_id", Type: field.TypeInt, Nullable: true},
 		{Name: "other_id", Type: field.TypeInt, Nullable: true},
 		{Name: "note", Type: field.TypeString, Size: 600, Default: ""},
@@ -408,7 +408,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "wager_close", "wager_settle", "wager_void"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -446,7 +446,7 @@ var (
 	// NotificationsColumns holds the columns for the "notifications" table.
 	NotificationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund"}},
 		{Name: "read_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "comment_id", Type: field.TypeInt, Nullable: true},
@@ -871,6 +871,7 @@ var (
 		{Name: "video_author", Type: field.TypeString, Size: 200, Default: ""},
 		{Name: "video_cover_for", Type: field.TypeString, Size: 2048, Default: ""},
 		{Name: "is_poll", Type: field.TypeBool, Default: false},
+		{Name: "is_wager", Type: field.TypeBool, Default: false},
 		{Name: "topic_day", Type: field.TypeString, Size: 10, Default: ""},
 		{Name: "topic", Type: field.TypeString, Size: 240, Default: ""},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
@@ -887,19 +888,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "threads_boards_threads",
-				Columns:    []*schema.Column{ThreadsColumns[23]},
+				Columns:    []*schema.Column{ThreadsColumns[24]},
 				RefColumns: []*schema.Column{BoardsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_threads",
-				Columns:    []*schema.Column{ThreadsColumns[24]},
+				Columns:    []*schema.Column{ThreadsColumns[25]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_last_posted_threads",
-				Columns:    []*schema.Column{ThreadsColumns[25]},
+				Columns:    []*schema.Column{ThreadsColumns[26]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -908,7 +909,7 @@ var (
 			{
 				Name:    "thread_board_id_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[23], ThreadsColumns[10]},
+				Columns: []*schema.Column{ThreadsColumns[24], ThreadsColumns[10]},
 			},
 			{
 				Name:    "thread_hot_score",
@@ -928,12 +929,12 @@ var (
 			{
 				Name:    "thread_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[24]},
+				Columns: []*schema.Column{ThreadsColumns[25]},
 			},
 			{
 				Name:    "thread_topic_day",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[19]},
+				Columns: []*schema.Column{ThreadsColumns[20]},
 			},
 		},
 	}
@@ -1157,6 +1158,120 @@ var (
 			},
 		},
 	}
+	// WagersColumns holds the columns for the "wagers" table.
+	WagersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "question", Type: field.TypeString, Size: 600, Default: ""},
+		{Name: "closes_at", Type: field.TypeTime},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"open", "settled", "void"}, Default: "open"},
+		{Name: "winner_id", Type: field.TypeInt, Nullable: true},
+		{Name: "settled_by", Type: field.TypeInt, Nullable: true},
+		{Name: "settled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "pool", Type: field.TypeInt, Default: 0},
+		{Name: "bettors", Type: field.TypeInt, Default: 0},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "thread_id", Type: field.TypeInt, Unique: true},
+	}
+	// WagersTable holds the schema information for the "wagers" table.
+	WagersTable = &schema.Table{
+		Name:       "wagers",
+		Columns:    WagersColumns,
+		PrimaryKey: []*schema.Column{WagersColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "wagers_threads_wager",
+				Columns:    []*schema.Column{WagersColumns[10]},
+				RefColumns: []*schema.Column{ThreadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "wager_status_closes_at",
+				Unique:  false,
+				Columns: []*schema.Column{WagersColumns[3], WagersColumns[2]},
+			},
+		},
+	}
+	// WagerBetsColumns holds the columns for the "wager_bets" table.
+	WagerBetsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "amount", Type: field.TypeInt},
+		{Name: "payout", Type: field.TypeInt, Default: 0},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "wager_id", Type: field.TypeInt},
+		{Name: "option_id", Type: field.TypeInt},
+	}
+	// WagerBetsTable holds the schema information for the "wager_bets" table.
+	WagerBetsTable = &schema.Table{
+		Name:       "wager_bets",
+		Columns:    WagerBetsColumns,
+		PrimaryKey: []*schema.Column{WagerBetsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "wager_bets_users_wager_bets",
+				Columns:    []*schema.Column{WagerBetsColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "wager_bets_wagers_bets",
+				Columns:    []*schema.Column{WagerBetsColumns[6]},
+				RefColumns: []*schema.Column{WagersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "wager_bets_wager_options_bets",
+				Columns:    []*schema.Column{WagerBetsColumns[7]},
+				RefColumns: []*schema.Column{WagerOptionsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "wagerbet_wager_id_user_id",
+				Unique:  true,
+				Columns: []*schema.Column{WagerBetsColumns[6], WagerBetsColumns[5]},
+			},
+			{
+				Name:    "wagerbet_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{WagerBetsColumns[5]},
+			},
+		},
+	}
+	// WagerOptionsColumns holds the columns for the "wager_options" table.
+	WagerOptionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "position", Type: field.TypeInt},
+		{Name: "text", Type: field.TypeString, Size: 240},
+		{Name: "pool", Type: field.TypeInt, Default: 0},
+		{Name: "bettors", Type: field.TypeInt, Default: 0},
+		{Name: "wager_id", Type: field.TypeInt},
+	}
+	// WagerOptionsTable holds the schema information for the "wager_options" table.
+	WagerOptionsTable = &schema.Table{
+		Name:       "wager_options",
+		Columns:    WagerOptionsColumns,
+		PrimaryKey: []*schema.Column{WagerOptionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "wager_options_wagers_options",
+				Columns:    []*schema.Column{WagerOptionsColumns[5]},
+				RefColumns: []*schema.Column{WagersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "wageroption_wager_id_position",
+				Unique:  true,
+				Columns: []*schema.Column{WagerOptionsColumns[5], WagerOptionsColumns[1]},
+			},
+		},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		BoardsTable,
@@ -1189,6 +1304,9 @@ var (
 		UserBadgesTable,
 		UserFramesTable,
 		UserTokensTable,
+		WagersTable,
+		WagerBetsTable,
+		WagerOptionsTable,
 	}
 )
 
@@ -1243,4 +1361,9 @@ func init() {
 	UserBadgesTable.ForeignKeys[0].RefTable = UsersTable
 	UserFramesTable.ForeignKeys[0].RefTable = UsersTable
 	UserTokensTable.ForeignKeys[0].RefTable = UsersTable
+	WagersTable.ForeignKeys[0].RefTable = ThreadsTable
+	WagerBetsTable.ForeignKeys[0].RefTable = UsersTable
+	WagerBetsTable.ForeignKeys[1].RefTable = WagersTable
+	WagerBetsTable.ForeignKeys[2].RefTable = WagerOptionsTable
+	WagerOptionsTable.ForeignKeys[0].RefTable = WagersTable
 }

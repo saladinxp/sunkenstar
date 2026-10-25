@@ -1933,6 +1933,29 @@ func HasFramesWith(preds ...predicate.UserFrame) predicate.User {
 	})
 }
 
+// HasWagerBets applies the HasEdge predicate on the "wager_bets" edge.
+func HasWagerBets() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, WagerBetsTable, WagerBetsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasWagerBetsWith applies the HasEdge predicate on the "wager_bets" edge with a given conditions (other predicates).
+func HasWagerBetsWith(preds ...predicate.WagerBet) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newWagerBetsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.User) predicate.User {
 	return predicate.User(sql.AndPredicates(predicates...))

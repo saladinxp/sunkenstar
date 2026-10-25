@@ -31,6 +31,7 @@ import (
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
+	"sunkenstar/internal/ent/wagerbet"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
@@ -71,6 +72,7 @@ type UserQuery struct {
 	withTipsSent          *TipQuery
 	withTipsReceived      *TipQuery
 	withFrames            *UserFrameQuery
+	withWagerBets         *WagerBetQuery
 	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -680,6 +682,28 @@ func (_q *UserQuery) QueryFrames() *UserFrameQuery {
 	return query
 }
 
+// QueryWagerBets chains the current query on the "wager_bets" edge.
+func (_q *UserQuery) QueryWagerBets() *WagerBetQuery {
+	query := (&WagerBetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(wagerbet.Table, wagerbet.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.WagerBetsTable, user.WagerBetsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // First returns the first User entity from the query.
 // Returns a *NotFoundError when no User was found.
 func (_q *UserQuery) First(ctx context.Context) (*User, error) {
@@ -898,6 +922,7 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withTipsSent:          _q.withTipsSent.Clone(),
 		withTipsReceived:      _q.withTipsReceived.Clone(),
 		withFrames:            _q.withFrames.Clone(),
+		withWagerBets:         _q.withWagerBets.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -1191,6 +1216,17 @@ func (_q *UserQuery) WithFrames(opts ...func(*UserFrameQuery)) *UserQuery {
 	return _q
 }
 
+// WithWagerBets tells the query-builder to eager-load the nodes that are connected to
+// the "wager_bets" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithWagerBets(opts ...func(*WagerBetQuery)) *UserQuery {
+	query := (&WagerBetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withWagerBets = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -1269,7 +1305,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [26]bool{
+		loadedTypes = [27]bool{
 			_q.withSessions != nil,
 			_q.withThreads != nil,
 			_q.withLastPostedThreads != nil,
@@ -1296,6 +1332,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withTipsSent != nil,
 			_q.withTipsReceived != nil,
 			_q.withFrames != nil,
+			_q.withWagerBets != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -1498,6 +1535,13 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadFrames(ctx, query, nodes,
 			func(n *User) { n.Edges.Frames = []*UserFrame{} },
 			func(n *User, e *UserFrame) { n.Edges.Frames = append(n.Edges.Frames, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withWagerBets; query != nil {
+		if err := _q.loadWagerBets(ctx, query, nodes,
+			func(n *User) { n.Edges.WagerBets = []*WagerBet{} },
+			func(n *User, e *WagerBet) { n.Edges.WagerBets = append(n.Edges.WagerBets, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -2275,6 +2319,36 @@ func (_q *UserQuery) loadFrames(ctx context.Context, query *UserFrameQuery, node
 	}
 	query.Where(predicate.UserFrame(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.FramesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadWagerBets(ctx context.Context, query *WagerBetQuery, nodes []*User, init func(*User), assign func(*User, *WagerBet)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(wagerbet.FieldUserID)
+	}
+	query.Where(predicate.WagerBet(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.WagerBetsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

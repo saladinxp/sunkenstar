@@ -178,12 +178,13 @@ func (s *Service) CreatePollThread(ctx context.Context, author *ent.User, boardI
 type ThreadInput struct {
 	BoardID     int
 	Title, Body string
-	Poll        *PollInput // 不为空时是投票帖
+	Poll        *PollInput  // 不为空时是投票帖
+	Wager       *WagerInput // 不为空时是竞猜帖（和投票二选一）
 	// TopicDay 是从首页"今日话题"点进来发帖时带着的日期；是今天的话题时主题记下这个话题，否则不管它。
 	TopicDay string
 }
 
-// CreateThreadIn 发帖。投票填得不对时和标题、正文的错误一起返回。
+// CreateThreadIn 发帖。投票或竞猜填得不对时和标题、正文的错误一起返回。
 func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in ThreadInput) (*ent.Thread, error) {
 	boardID, title, body, poll := in.BoardID, in.Title, in.Body, in.Poll
 	if err := s.CheckWrite(author); err != nil {
@@ -202,6 +203,13 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 	}
 	if poll != nil {
 		poll.check(fe)
+	}
+	if in.Wager != nil {
+		if poll != nil {
+			fe["wager_options"] = "err.wager_and_poll"
+		} else {
+			in.Wager.check(fe, s.Now(), s.loc())
+		}
 	}
 	if len(fe) > 0 {
 		return nil, fe
@@ -229,6 +237,7 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 			SetHotScore(HotScore(0, 0, now, now)).
 			SetVideoURL(markdown.FirstVideo(body)).
 			SetIsPoll(poll != nil).
+			SetIsWager(in.Wager != nil).
 			SetTopicDay(topic.Day).SetTopic(topic.Text).
 			SetCreatedAt(now).SetUpdatedAt(now).
 			Save(ctx)
@@ -237,6 +246,11 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 		}
 		if poll != nil {
 			if err := s.createPoll(ctx, tx, t.ID, poll, now); err != nil {
+				return err
+			}
+		}
+		if in.Wager != nil {
+			if err := s.createWager(ctx, tx, t.ID, in.Wager, now); err != nil {
 				return err
 			}
 		}

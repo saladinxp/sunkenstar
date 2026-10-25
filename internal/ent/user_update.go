@@ -30,6 +30,7 @@ import (
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
+	"sunkenstar/internal/ent/wagerbet"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -833,6 +834,21 @@ func (_u *UserUpdate) AddFrames(v ...*UserFrame) *UserUpdate {
 	return _u.AddFrameIDs(ids...)
 }
 
+// AddWagerBetIDs adds the "wager_bets" edge to the WagerBet entity by IDs.
+func (_u *UserUpdate) AddWagerBetIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddWagerBetIDs(ids...)
+	return _u
+}
+
+// AddWagerBets adds the "wager_bets" edges to the WagerBet entity.
+func (_u *UserUpdate) AddWagerBets(v ...*WagerBet) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddWagerBetIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdate) Mutation() *UserMutation {
 	return _u.mutation
@@ -1382,6 +1398,27 @@ func (_u *UserUpdate) RemoveFrames(v ...*UserFrame) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveFrameIDs(ids...)
+}
+
+// ClearWagerBets clears all "wager_bets" edges to the WagerBet entity.
+func (_u *UserUpdate) ClearWagerBets() *UserUpdate {
+	_u.mutation.ClearWagerBets()
+	return _u
+}
+
+// RemoveWagerBetIDs removes the "wager_bets" edge to WagerBet entities by IDs.
+func (_u *UserUpdate) RemoveWagerBetIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveWagerBetIDs(ids...)
+	return _u
+}
+
+// RemoveWagerBets removes "wager_bets" edges to WagerBet entities.
+func (_u *UserUpdate) RemoveWagerBets(v ...*WagerBet) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveWagerBetIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -2773,6 +2810,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.WagerBetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.WagerBetsTable,
+			Columns: []string{user.WagerBetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wagerbet.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedWagerBetsIDs(); len(nodes) > 0 && !_u.mutation.WagerBetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.WagerBetsTable,
+			Columns: []string{user.WagerBetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wagerbet.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.WagerBetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.WagerBetsTable,
+			Columns: []string{user.WagerBetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wagerbet.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -3577,6 +3659,21 @@ func (_u *UserUpdateOne) AddFrames(v ...*UserFrame) *UserUpdateOne {
 	return _u.AddFrameIDs(ids...)
 }
 
+// AddWagerBetIDs adds the "wager_bets" edge to the WagerBet entity by IDs.
+func (_u *UserUpdateOne) AddWagerBetIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddWagerBetIDs(ids...)
+	return _u
+}
+
+// AddWagerBets adds the "wager_bets" edges to the WagerBet entity.
+func (_u *UserUpdateOne) AddWagerBets(v ...*WagerBet) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddWagerBetIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdateOne) Mutation() *UserMutation {
 	return _u.mutation
@@ -4126,6 +4223,27 @@ func (_u *UserUpdateOne) RemoveFrames(v ...*UserFrame) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveFrameIDs(ids...)
+}
+
+// ClearWagerBets clears all "wager_bets" edges to the WagerBet entity.
+func (_u *UserUpdateOne) ClearWagerBets() *UserUpdateOne {
+	_u.mutation.ClearWagerBets()
+	return _u
+}
+
+// RemoveWagerBetIDs removes the "wager_bets" edge to WagerBet entities by IDs.
+func (_u *UserUpdateOne) RemoveWagerBetIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveWagerBetIDs(ids...)
+	return _u
+}
+
+// RemoveWagerBets removes "wager_bets" edges to WagerBet entities.
+func (_u *UserUpdateOne) RemoveWagerBets(v ...*WagerBet) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveWagerBetIDs(ids...)
 }
 
 // Where appends a list predicates to the UserUpdate builder.
@@ -5540,6 +5658,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(userframe.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.WagerBetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.WagerBetsTable,
+			Columns: []string{user.WagerBetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wagerbet.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedWagerBetsIDs(); len(nodes) > 0 && !_u.mutation.WagerBetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.WagerBetsTable,
+			Columns: []string{user.WagerBetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wagerbet.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.WagerBetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.WagerBetsTable,
+			Columns: []string{user.WagerBetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wagerbet.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"sunkenstar/internal/ent"
@@ -47,6 +48,18 @@ type thread struct {
 	quietDays float64
 	// tips 是给 1 楼打赏的人和数额（星砂不够、或者是楼主自己时跳过）。
 	tips map[string]int
+	// wager 是竞猜（和 poll 二选一）。
+	wager *wagerSeed
+}
+
+// wagerSeed 是演示用的竞猜：发帖以后 closes 小时封盘，下注的人在封盘以前押（用户名 → 选项和数额），
+// settle 不小于 0 时楼主在封盘以后两小时开奖，押中的是第几个选项（从 0 数）。
+type wagerSeed struct {
+	question string
+	options  []string
+	closes   float64
+	bets     map[string][2]int
+	settle   int
 }
 
 // draw 是演示用的抽楼层：楼主在最后一条回复之后抽。
@@ -137,6 +150,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		if t.poll != nil {
 			in.Poll = &forum.PollInput{Question: t.poll.question, Options: t.poll.options, MaxChoices: t.poll.max, Days: t.poll.days, ShowResults: t.poll.show}
 		}
+		if w := t.wager; w != nil {
+			in.Wager = &forum.WagerInput{Question: w.question, Options: w.options, Closes: svc.WagerTimeValue(start.Add(time.Duration(w.closes * float64(time.Hour))))}
+		}
 		if t.topic {
 			tp, ok, err := svc.TodayTopic(ctx)
 			if err != nil {
@@ -201,6 +217,11 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 				if err := svc.Vote(ctx, accounts[who], th.ID, ids); err != nil {
 					return fmt.Errorf("投票 %q：%w", t.title, err)
 				}
+			}
+		}
+		if w := t.wager; w != nil {
+			if err := seedWager(ctx, svc, accounts, accounts[t.who], th, w, start); err != nil {
+				return fmt.Errorf("竞猜 %q：%w", t.title, err)
 			}
 		}
 		// 给回复也点一些表情、打赏一点，让页面看起来像真的有人在玩。
@@ -274,6 +295,37 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	}
 	_, err = svc.RecomputeHot(ctx)
 	return err
+}
+
+// seedWager 在封盘以前一半的时候下注（星砂不够的跳过），要开奖的在封盘两小时以后由楼主开奖。
+func seedWager(ctx context.Context, svc *forum.Service, accounts map[string]*ent.User, author *ent.User, th *ent.Thread, w *wagerSeed, start time.Time) error {
+	wv, err := svc.Wager(ctx, th, nil)
+	if err != nil {
+		return err
+	}
+	closes := time.Duration(w.closes * float64(time.Hour))
+	svc.Now = func() time.Time { return start.Add(closes / 2) }
+	names := make([]string, 0, len(w.bets))
+	for who := range w.bets {
+		names = append(names, who)
+	}
+	slices.Sort(names) // 下注的先后固定下来，每次生成的数据一样
+	for i, who := range names {
+		b := w.bets[who]
+		svc.Now = func() time.Time { return start.Add(closes/2 + time.Duration(i)*time.Minute) }
+		u, err := svc.DB().User.Get(ctx, accounts[who].ID) // 余额在别的地方变过，按库里的算
+		if err != nil {
+			return err
+		}
+		if _, err := svc.Bet(ctx, u, th.ID, wv.Options[b[0]].ID, b[1]); err != nil && !errors.Is(err, forum.ErrCoins) {
+			return err
+		}
+	}
+	if w.settle >= 0 {
+		svc.Now = func() time.Time { return start.Add(closes + 2*time.Hour) }
+		return svc.SettleWager(ctx, author, th.ID, wv.Options[w.settle].ID)
+	}
+	return nil
 }
 
 // tryTip 演示用的打赏：星砂不够、给自己打赏、今天打赏到上限了都跳过。
@@ -554,6 +606,40 @@ var zhThreads = []thread{
 		reactions: map[string][]string{"阿猫": {"👍"}},
 	},
 	{
+		board: "games", who: "Mochi", hoursAgo: 20,
+		title: "周日的决赛谁能赢？押星砂",
+		body:  "周日晚上八点，红队对蓝队，五局三胜。\n\n比赛开打以前封盘，打完我来开奖。押中的人按押的多少分彩池，押的人越少的那边赔得越多。",
+		wager: &wagerSeed{
+			question: "决赛谁赢？",
+			options:  []string{"红队 3:0 横扫", "红队赢，但要打满五局", "蓝队爆冷"},
+			closes:   68, settle: -1,
+			bets: map[string][2]int{"阿猫": {1, 50}, "小狗子": {0, 20}, "吃瓜群众": {2, 10}, "夜猫子": {1, 30}, "路人甲": {2, 5}},
+		},
+		replies: []reply{
+			{"小狗子", "红队今年状态这么好，横扫没悬念", 0},
+			{"吃瓜群众", "我就喜欢押冷门，赔率高", 0},
+			{"夜猫子", "打满五局才好看，押了", 0},
+		},
+		reactions: map[string][]string{"阿猫": {"😂"}},
+	},
+	{
+		board: "chat", who: "夜猫子", hoursAgo: 70,
+		title: "明天会不会下雪？押一把",
+		body:  "天气预报说五成可能。今晚十二点封盘，明天早上我拉开窗帘开奖。",
+		wager: &wagerSeed{
+			options: []string{"下", "不下"},
+			closes:  20, settle: 0,
+			bets: map[string][2]int{"阿猫": {0, 20}, "小狗子": {1, 40}, "Mochi": {0, 30}, "吃瓜群众": {1, 10}},
+		},
+		replies: []reply{
+			{"小狗子", "五成就是不下，稳了", 0},
+			{"Mochi", "雪が見たい！押下", 0},
+			{"夜猫子", "开奖：窗外白了一片，下了！押“下”的分彩池", 0},
+			{"小狗子", "我的 40 星砂……", 0},
+		},
+		reactions: map[string][]string{"Mochi": {"😂"}, "阿猫": {"👍"}},
+	},
+	{
 		board: "games", who: "小狗子", hoursAgo: 4,
 		title: "谁点数最小谁请奶茶",
 		body:  "规矩很简单：每人回帖掷一次 1 到 100，点数最小的周五请全组喝奶茶。骰子是服务器掷的，编辑也改不了，别想赖。\n\n我先来：\n/roll",
@@ -738,6 +824,36 @@ var enThreads = []thread{
 			{"sam", "Practising my initiative roll for Friday\n/roll 1d20", 0},
 		},
 		critReply: 3,
+	},
+	{
+		board: "games", who: "pixel", hoursAgo: 14,
+		title: "Will the speedrun record fall this weekend?",
+		body:  "Juniper says the new route saves eleven seconds. Betting closes Saturday noon, and I'll settle it after the stream.\n\nWinners split the pool by stake, so the long shots pay more.",
+		wager: &wagerSeed{
+			question: "Who holds the record on Sunday night?",
+			options:  []string{"Juniper's new route", "The old record survives", "Someone else entirely"},
+			closes:   60, settle: -1,
+			bets: map[string][2]int{"mochi": {0, 30}, "nightowl": {1, 20}, "sam": {0, 10}, "juniper": {2, 5}},
+		},
+		replies: []reply{
+			{"juniper", "Betting on someone else so I win either way", 0},
+			{"nightowl", "Eleven seconds is a lot. The old record holds.", 0},
+		},
+	},
+	{
+		board: "chat", who: "sam", hoursAgo: 56,
+		title: "Will the coffee machine be fixed by Friday?",
+		body:  "Facilities said this week. Betting closes tonight; I'll settle on Friday at five.",
+		wager: &wagerSeed{
+			options: []string{"Yes, by Friday", "No chance"},
+			closes:  10, settle: 1,
+			bets: map[string][2]int{"mochi": {0, 20}, "nightowl": {1, 30}, "pixel": {1, 10}, "juniper": {0, 15}},
+		},
+		replies: []reply{
+			{"nightowl", "Bringing my own kettle just in case", 0},
+			{"sam", "Settled: still broken. No chance wins.", 0},
+		},
+		reactions: map[string][]string{"pixel": {"😂"}},
 	},
 	{
 		board: "meta", who: "mochi", hoursAgo: 26,

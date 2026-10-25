@@ -95,3 +95,12 @@ type UserFrame func(*sql.Selector)
 
 // UserToken is the predicate function for usertoken builders.
 type UserToken func(*sql.Selector)
+
+// Wager is the predicate function for wager builders.
+type Wager func(*sql.Selector)
+
+// WagerBet is the predicate function for wagerbet builders.
+type WagerBet func(*sql.Selector)
+
+// WagerOption is the predicate function for wageroption builders.
+type WagerOption func(*sql.Selector)

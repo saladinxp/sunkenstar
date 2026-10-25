@@ -110,6 +110,9 @@ const (
 	KindDraw           Kind = "draw"
 	KindSalvage        Kind = "salvage"
 	KindTip            Kind = "tip"
+	KindWagerWin       Kind = "wager_win"
+	KindWagerLose      Kind = "wager_lose"
+	KindWagerRefund    Kind = "wager_refund"
 )
 
 func (k Kind) String() string {
@@ -119,7 +122,7 @@ func (k Kind) String() string {
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
 func KindValidator(k Kind) error {
 	switch k {
-	case KindReply, KindThreadReply, KindMention, KindComment, KindCommentReply, KindCommentMention, KindDraw, KindSalvage, KindTip:
+	case KindReply, KindThreadReply, KindMention, KindComment, KindCommentReply, KindCommentMention, KindDraw, KindSalvage, KindTip, KindWagerWin, KindWagerLose, KindWagerRefund:
 		return nil
 	default:
 		return fmt.Errorf("notification: invalid enum value for kind field: %q", k)

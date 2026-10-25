@@ -160,6 +160,11 @@ func IsPoll(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldIsPoll, v))
 }
 
+// IsWager applies equality check predicate on the "is_wager" field. It's identical to IsWagerEQ.
+func IsWager(v bool) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldIsWager, v))
+}
+
 // TopicDay applies equality check predicate on the "topic_day" field. It's identical to TopicDayEQ.
 func TopicDay(v string) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldTopicDay, v))
@@ -1055,6 +1060,16 @@ func IsPollNEQ(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldNEQ(FieldIsPoll, v))
 }
 
+// IsWagerEQ applies the EQ predicate on the "is_wager" field.
+func IsWagerEQ(v bool) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldIsWager, v))
+}
+
+// IsWagerNEQ applies the NEQ predicate on the "is_wager" field.
+func IsWagerNEQ(v bool) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldIsWager, v))
+}
+
 // TopicDayEQ applies the EQ predicate on the "topic_day" field.
 func TopicDayEQ(v string) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldTopicDay, v))
@@ -1392,6 +1407,29 @@ func HasPoll() predicate.Thread {
 func HasPollWith(preds ...predicate.Poll) predicate.Thread {
 	return predicate.Thread(func(s *sql.Selector) {
 		step := newPollStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasWager applies the HasEdge predicate on the "wager" edge.
+func HasWager() predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, WagerTable, WagerColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasWagerWith applies the HasEdge predicate on the "wager" edge with a given conditions (other predicates).
+func HasWagerWith(preds ...predicate.Wager) predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := newWagerStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

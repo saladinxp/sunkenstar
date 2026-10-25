@@ -274,7 +274,7 @@ form.inline { display: inline; margin: 0; }
 .btn-arrow:hover span { transform: translateX(3px); }
 .btn-arrow span { transition: transform .15s; }
 
-input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], input[type="number"], select, textarea {
+input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], input[type="number"], input[type="datetime-local"], select, textarea {
   display: block;
   width: 100%;
   padding: 9px 12px;
@@ -2366,4 +2366,89 @@ a.cl-post:hover { color: var(--accent); }
 }
 @media (prefers-reduced-motion: reduce) {
   .av.fr::before, .av.fr-abyss { animation: none; }
+}
+
+/* ---- 竞猜帖 ----
+   竞猜卡像一张投注单：左上一张票的小图，右上金色的彩池数字；每个选项一行，右边是赔率（押 1 拿回多少），
+   下面一根细条是它占彩池多少；下注区在一条撕开线下面，线两头各缺一个半圆，像票根。开过奖的押中项描金边，
+   其他选项变淡。和投票卡用同一套底色和圆角，颜色换成星砂的金色。 */
+.wager { position: relative; margin: 16px 0 4px; border: 1px solid var(--line); border-radius: var(--r); background: var(--soft); }
+.wager-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 14px 16px 12px; }
+.wager-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--p-gold) 15%, transparent); color: var(--p-gold); }
+.wager-closed .wager-icon { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink-3); }
+.wager-titles { min-width: 0; }
+.wager-q { margin: 1px 0 2px; font-size: 15.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.wager-meta { display: flex; flex-wrap: wrap; margin: 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.6; }
+.wager-meta > span + span::before { content: "·"; margin: 0 .5em; }
+.wager-closed .wager-state { color: var(--ink-2); font-weight: 600; }
+.wager-pool { display: grid; justify-items: end; margin: 0; line-height: 1.2; }
+.wager-pool b { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font: 600 22px/1.1 var(--num); font-variant-numeric: tabular-nums; }
+.wager-pool .coin-ico { color: var(--p-gold); }
+.wager-pool span { margin-top: 3px; color: var(--ink-3); font-size: 11.5px; letter-spacing: .04em; }
+.wager-form { padding: 0 16px; }
+.wager-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.wager > .wager-opts { padding: 0 16px; }
+.wager-opts { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.wo { overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); transition: border-color .15s ease, background .15s ease, opacity .15s ease; }
+.wo-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 7px 12px 6px; color: var(--ink); font-size: 14px; line-height: 1.5; }
+label.wo-row { cursor: pointer; }
+.wo-row input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--p-gold); }
+.wo:hover:not(.wo-off) { border-color: var(--line-2); }
+.wo:has(input:checked) { border-color: color-mix(in srgb, var(--p-gold) 60%, var(--line)); background: color-mix(in srgb, var(--p-gold) 7%, var(--card)); }
+.wo-off { opacity: .45; }
+.wo-off label.wo-row { cursor: not-allowed; }
+.wo-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.wo-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600; line-height: 1.7; vertical-align: 1px; white-space: nowrap; }
+.wo-tag-win { background: var(--p-gold); color: #fff; }
+.wo-num { flex: none; display: inline-flex; align-items: center; gap: 10px; margin-left: auto; white-space: nowrap; }
+.wo-pool { color: var(--ink-3); font: 12px/1.5 var(--mono); font-variant-numeric: tabular-nums; }
+.wo-odds { min-width: 4.4em; padding: 1px 7px; border-radius: 6px; background: color-mix(in srgb, var(--p-gold) 13%, transparent); color: color-mix(in srgb, var(--p-gold) 75%, var(--ink)); font: 700 13px/1.6 var(--mono); font-variant-numeric: tabular-nums; text-align: center; }
+.wo-odds-none { background: none; color: var(--ink-3); font-weight: 400; font-size: 12px; }
+.wo-bar { display: block; width: 100%; height: 3px; border: 0; background: transparent; -webkit-appearance: none; appearance: none; }
+.wo-bar::-webkit-progress-bar { background: transparent; }
+.wo-bar::-webkit-progress-value { background: color-mix(in srgb, var(--p-gold) 55%, transparent); }
+.wo-bar::-moz-progress-bar { background: color-mix(in srgb, var(--p-gold) 55%, transparent); }
+.wo-win { border-color: var(--p-gold); background: color-mix(in srgb, var(--p-gold) 8%, var(--card)); }
+.wo-win .wo-odds { background: var(--p-gold); color: #fff; }
+.wager-done .wo:not(.wo-win) { opacity: .6; }
+.wager-done .wo-mine:not(.wo-win) { opacity: .8; }
+/* 下注区：撕开线和两头的半圆缺口（缺口的颜色是楼层的底色，盖住卡片的边框） */
+.wager-slip { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px -16px 0; padding: 14px 16px 0; border-top: 1.5px dashed var(--line-2); }
+.wager-slip::before, .wager-slip::after { content: ""; position: absolute; top: -10px; width: 10px; height: 18px; border: 1px solid var(--line); background: var(--card); }
+.wager-slip::before { left: -1px; border-left: 0; border-radius: 0 10px 10px 0; }
+.wager-slip::after { right: -1px; border-right: 0; border-radius: 10px 0 0 10px; }
+.wager-amt { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; }
+.wager-amt input { width: 96px; padding: 6px 10px; font: 600 15px/1.4 var(--num); font-variant-numeric: tabular-nums; }
+.wager-go { display: inline-flex; align-items: center; gap: 5px; }
+.wager-go .coin-ico { color: color-mix(in srgb, var(--p-gold) 40%, currentColor); }
+.wager-slip .hint { margin: 0; }
+.wager-msg { margin: 10px 0 0; color: var(--ink-2); font-size: 13px; }
+.wager > .wager-msg { padding: 0 16px; }
+.wager-msg-err { color: var(--p-red); }
+.wager-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 14px; margin-top: 14px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.wager-notes { display: grid; gap: 3px; min-width: 0; }
+.wager-notes p { margin: 0; }
+.wager-you { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 600; }
+.wager-you .coin-ico { color: var(--p-gold); }
+.wager-note { color: var(--ink-2); }
+.wager-note a { color: var(--accent); font-weight: 600; }
+.wager-how { color: var(--ink-3); }
+.wager-acts { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 6px; margin-left: auto; }
+.wager-auto { margin-right: 4px; color: var(--ink-3); font-size: 11.5px; }
+.wager-settle > summary.btn { list-style: none; }
+.wager-settle > summary.btn::-webkit-details-marker { display: none; }
+.wager-settle-pop { min-width: 230px; }
+.wager-settle-pop fieldset { display: grid; gap: 4px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.wager-settle-pop .check { font-size: 13.5px; }
+.wager-settle-pop .hint { margin: 0; }
+/* 列表里竞猜帖的标记 */
+.tag-wager { border-color: color-mix(in srgb, var(--p-gold) 45%, transparent); background: color-mix(in srgb, var(--p-gold) 12%, transparent); color: color-mix(in srgb, var(--p-gold) 80%, var(--ink)); }
+.tag-wager svg { margin: 0 3px 0 -1px; vertical-align: -1.5px; }
+@media (max-width: 560px) {
+  .wager-head { grid-template-columns: auto minmax(0, 1fr); }
+  .wager-pool { grid-column: 2; display: flex; align-items: baseline; gap: 6px; margin-top: -4px; }
+  .wager-pool b { font-size: 19px; }
+  .wager-pool span { order: -1; margin: 0; }
+  .wo-pool { display: none; }
+  .wager-acts { margin-left: 0; justify-content: flex-start; }
 }

@@ -29,6 +29,7 @@ import (
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
+	"sunkenstar/internal/ent/wagerbet"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -736,6 +737,21 @@ func (_c *UserCreate) AddFrames(v ...*UserFrame) *UserCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddFrameIDs(ids...)
+}
+
+// AddWagerBetIDs adds the "wager_bets" edge to the WagerBet entity by IDs.
+func (_c *UserCreate) AddWagerBetIDs(ids ...int) *UserCreate {
+	_c.mutation.AddWagerBetIDs(ids...)
+	return _c
+}
+
+// AddWagerBets adds the "wager_bets" edges to the WagerBet entity.
+func (_c *UserCreate) AddWagerBets(v ...*WagerBet) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddWagerBetIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -1474,6 +1490,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(userframe.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.WagerBetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.WagerBetsTable,
+			Columns: []string{user.WagerBetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wagerbet.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

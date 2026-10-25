@@ -43,6 +43,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /t/{id}/poll", s.pollCard)
 	mux.HandleFunc("POST /t/{id}/poll", s.requireUser(s.vote))
 	mux.HandleFunc("POST /t/{id}/poll/close", s.requireUser(s.closePoll))
+	mux.HandleFunc("POST /t/{id}/wager", s.requireUser(s.bet))
+	mux.HandleFunc("POST /t/{id}/wager/close", s.requireUser(s.closeWager))
+	mux.HandleFunc("POST /t/{id}/wager/settle", s.requireUser(s.settleWager))
+	mux.HandleFunc("POST /t/{id}/wager/void", s.requireUser(s.voidWager))
 	mux.HandleFunc("GET /t/{id}/draw", s.requireUser(s.drawPage))
 	mux.HandleFunc("POST /t/{id}/draw", s.requireUser(s.draw))
 	mux.HandleFunc("GET /live", s.liveStream)
@@ -360,6 +364,12 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		}
 		d.Revote = r.URL.Query().Get("revote") == "1"
 	}
+	if page == 1 && t.IsWager {
+		if d.Wager, err = s.svc.Wager(ctx, t, v.User); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	if s.skinOf(r) == "tide" && t.ReplyCount > 0 {
 		// 潮汐风格侧栏的楼层深度尺要标出楼主说话的楼层，别的风格用不上，不查。
 		if d.OPFloors, err = s.svc.OPFloors(ctx, t, views.RulerMarks); err != nil {
@@ -558,7 +568,7 @@ func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	d := views.NewThreadData{Boards: boards}
+	d := views.NewThreadData{Boards: boards, WagerCloses: s.svc.WagerCloseDefault()}
 	slug := r.URL.Query().Get("board")
 	for _, b := range boards {
 		if b.Slug == slug {
@@ -587,6 +597,10 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 		PollMax:      atoi(r.PostFormValue("poll_max"), 1),
 		PollDays:     atoi(r.PostFormValue("poll_days"), 0),
 		PollShow:     r.PostFormValue("poll_show") == "1",
+
+		WagerQuestion: r.PostFormValue("wager_question"),
+		WagerOptions:  r.PostFormValue("wager_options"),
+		WagerCloses:   r.PostFormValue("wager_closes"),
 	}
 	if t, ok := s.topicForForm(ctx, r.PostFormValue("topic")); ok {
 		d.Topic = &t
@@ -600,13 +614,22 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 			MaxChoices: d.PollMax, Days: d.PollDays, ShowResults: d.PollShow,
 		}
 	}
+	// 竞猜也一样：填了选项或者问题就是竞猜帖（封盘时间有默认值，不算）。
+	var wager *forum.WagerInput
+	if strings.TrimSpace(d.WagerOptions) != "" || strings.TrimSpace(d.WagerQuestion) != "" {
+		d.WagerOpen = true
+		wager = &forum.WagerInput{Question: d.WagerQuestion, Options: forum.PollLines(d.WagerOptions), Closes: d.WagerCloses}
+	}
+	if d.WagerCloses == "" {
+		d.WagerCloses = s.svc.WagerCloseDefault()
+	}
 	status := http.StatusUnprocessableEntity
 	var err error
 	var t *ent.Thread
 	if !s.allow(s.postLimit, r) {
 		err, status = forum.FormError{"body": "err.rate_limited"}, http.StatusTooManyRequests
 	} else {
-		in := forum.ThreadInput{BoardID: d.BoardID, Title: d.Title, Body: d.Body, Poll: poll}
+		in := forum.ThreadInput{BoardID: d.BoardID, Title: d.Title, Body: d.Body, Poll: poll, Wager: wager}
 		if d.Topic != nil {
 			in.TopicDay = d.Topic.Day
 		}

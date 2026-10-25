@@ -74,6 +74,12 @@ type Tx struct {
 	UserFrame *UserFrameClient
 	// UserToken is the client for interacting with the UserToken builders.
 	UserToken *UserTokenClient
+	// Wager is the client for interacting with the Wager builders.
+	Wager *WagerClient
+	// WagerBet is the client for interacting with the WagerBet builders.
+	WagerBet *WagerBetClient
+	// WagerOption is the client for interacting with the WagerOption builders.
+	WagerOption *WagerOptionClient
 
 	// lazily loaded.
 	client     *Client
@@ -235,6 +241,9 @@ func (tx *Tx) init() {
 	tx.UserBadge = NewUserBadgeClient(tx.config)
 	tx.UserFrame = NewUserFrameClient(tx.config)
 	tx.UserToken = NewUserTokenClient(tx.config)
+	tx.Wager = NewWagerClient(tx.config)
+	tx.WagerBet = NewWagerBetClient(tx.config)
+	tx.WagerOption = NewWagerOptionClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.

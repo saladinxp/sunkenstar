@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/wager"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -349,6 +350,20 @@ func (_u *ThreadUpdate) SetNillableIsPoll(v *bool) *ThreadUpdate {
 	return _u
 }
 
+// SetIsWager sets the "is_wager" field.
+func (_u *ThreadUpdate) SetIsWager(v bool) *ThreadUpdate {
+	_u.mutation.SetIsWager(v)
+	return _u
+}
+
+// SetNillableIsWager sets the "is_wager" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableIsWager(v *bool) *ThreadUpdate {
+	if v != nil {
+		_u.SetIsWager(*v)
+	}
+	return _u
+}
+
 // SetTopicDay sets the "topic_day" field.
 func (_u *ThreadUpdate) SetTopicDay(v string) *ThreadUpdate {
 	_u.mutation.SetTopicDay(v)
@@ -473,6 +488,25 @@ func (_u *ThreadUpdate) SetPoll(v *Poll) *ThreadUpdate {
 	return _u.SetPollID(v.ID)
 }
 
+// SetWagerID sets the "wager" edge to the Wager entity by ID.
+func (_u *ThreadUpdate) SetWagerID(id int) *ThreadUpdate {
+	_u.mutation.SetWagerID(id)
+	return _u
+}
+
+// SetNillableWagerID sets the "wager" edge to the Wager entity by ID if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableWagerID(id *int) *ThreadUpdate {
+	if id != nil {
+		_u = _u.SetWagerID(*id)
+	}
+	return _u
+}
+
+// SetWager sets the "wager" edge to the Wager entity.
+func (_u *ThreadUpdate) SetWager(v *Wager) *ThreadUpdate {
+	return _u.SetWagerID(v.ID)
+}
+
 // AddDrawIDs adds the "draws" edge to the Draw entity by IDs.
 func (_u *ThreadUpdate) AddDrawIDs(ids ...int) *ThreadUpdate {
 	_u.mutation.AddDrawIDs(ids...)
@@ -565,6 +599,12 @@ func (_u *ThreadUpdate) RemovePosts(v ...*Post) *ThreadUpdate {
 // ClearPoll clears the "poll" edge to the Poll entity.
 func (_u *ThreadUpdate) ClearPoll() *ThreadUpdate {
 	_u.mutation.ClearPoll()
+	return _u
+}
+
+// ClearWager clears the "wager" edge to the Wager entity.
+func (_u *ThreadUpdate) ClearWager() *ThreadUpdate {
+	_u.mutation.ClearWager()
 	return _u
 }
 
@@ -827,6 +867,9 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.IsPoll(); ok {
 		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.IsWager(); ok {
+		_spec.SetField(thread.FieldIsWager, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.TopicDay(); ok {
 		_spec.SetField(thread.FieldTopicDay, field.TypeString, value)
 	}
@@ -1002,6 +1045,35 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(poll.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.WagerCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.WagerTable,
+			Columns: []string{thread.WagerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wager.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.WagerIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.WagerTable,
+			Columns: []string{thread.WagerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wager.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1479,6 +1551,20 @@ func (_u *ThreadUpdateOne) SetNillableIsPoll(v *bool) *ThreadUpdateOne {
 	return _u
 }
 
+// SetIsWager sets the "is_wager" field.
+func (_u *ThreadUpdateOne) SetIsWager(v bool) *ThreadUpdateOne {
+	_u.mutation.SetIsWager(v)
+	return _u
+}
+
+// SetNillableIsWager sets the "is_wager" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableIsWager(v *bool) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetIsWager(*v)
+	}
+	return _u
+}
+
 // SetTopicDay sets the "topic_day" field.
 func (_u *ThreadUpdateOne) SetTopicDay(v string) *ThreadUpdateOne {
 	_u.mutation.SetTopicDay(v)
@@ -1603,6 +1689,25 @@ func (_u *ThreadUpdateOne) SetPoll(v *Poll) *ThreadUpdateOne {
 	return _u.SetPollID(v.ID)
 }
 
+// SetWagerID sets the "wager" edge to the Wager entity by ID.
+func (_u *ThreadUpdateOne) SetWagerID(id int) *ThreadUpdateOne {
+	_u.mutation.SetWagerID(id)
+	return _u
+}
+
+// SetNillableWagerID sets the "wager" edge to the Wager entity by ID if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableWagerID(id *int) *ThreadUpdateOne {
+	if id != nil {
+		_u = _u.SetWagerID(*id)
+	}
+	return _u
+}
+
+// SetWager sets the "wager" edge to the Wager entity.
+func (_u *ThreadUpdateOne) SetWager(v *Wager) *ThreadUpdateOne {
+	return _u.SetWagerID(v.ID)
+}
+
 // AddDrawIDs adds the "draws" edge to the Draw entity by IDs.
 func (_u *ThreadUpdateOne) AddDrawIDs(ids ...int) *ThreadUpdateOne {
 	_u.mutation.AddDrawIDs(ids...)
@@ -1695,6 +1800,12 @@ func (_u *ThreadUpdateOne) RemovePosts(v ...*Post) *ThreadUpdateOne {
 // ClearPoll clears the "poll" edge to the Poll entity.
 func (_u *ThreadUpdateOne) ClearPoll() *ThreadUpdateOne {
 	_u.mutation.ClearPoll()
+	return _u
+}
+
+// ClearWager clears the "wager" edge to the Wager entity.
+func (_u *ThreadUpdateOne) ClearWager() *ThreadUpdateOne {
+	_u.mutation.ClearWager()
 	return _u
 }
 
@@ -1987,6 +2098,9 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	if value, ok := _u.mutation.IsPoll(); ok {
 		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.IsWager(); ok {
+		_spec.SetField(thread.FieldIsWager, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.TopicDay(); ok {
 		_spec.SetField(thread.FieldTopicDay, field.TypeString, value)
 	}
@@ -2162,6 +2276,35 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(poll.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.WagerCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.WagerTable,
+			Columns: []string{thread.WagerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wager.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.WagerIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.WagerTable,
+			Columns: []string{thread.WagerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wager.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

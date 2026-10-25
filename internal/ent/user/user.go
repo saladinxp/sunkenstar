@@ -115,6 +115,8 @@ const (
 	EdgeTipsReceived = "tips_received"
 	// EdgeFrames holds the string denoting the frames edge name in mutations.
 	EdgeFrames = "frames"
+	// EdgeWagerBets holds the string denoting the wager_bets edge name in mutations.
+	EdgeWagerBets = "wager_bets"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -299,6 +301,13 @@ const (
 	FramesInverseTable = "user_frames"
 	// FramesColumn is the table column denoting the frames relation/edge.
 	FramesColumn = "user_id"
+	// WagerBetsTable is the table that holds the wager_bets relation/edge.
+	WagerBetsTable = "wager_bets"
+	// WagerBetsInverseTable is the table name for the WagerBet entity.
+	// It exists in this package in order to avoid circular dependency with the "wagerbet" package.
+	WagerBetsInverseTable = "wager_bets"
+	// WagerBetsColumn is the table column denoting the wager_bets relation/edge.
+	WagerBetsColumn = "user_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -930,6 +939,20 @@ func ByFrames(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newFramesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByWagerBetsCount orders the results by wager_bets count.
+func ByWagerBetsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newWagerBetsStep(), opts...)
+	}
+}
+
+// ByWagerBets orders the results by wager_bets terms.
+func ByWagerBets(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newWagerBetsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -1110,5 +1133,12 @@ func newFramesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(FramesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, FramesTable, FramesColumn),
+	)
+}
+func newWagerBetsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(WagerBetsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, WagerBetsTable, WagerBetsColumn),
 	)
 }

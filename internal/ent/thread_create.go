@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/wager"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -299,6 +300,20 @@ func (_c *ThreadCreate) SetNillableIsPoll(v *bool) *ThreadCreate {
 	return _c
 }
 
+// SetIsWager sets the "is_wager" field.
+func (_c *ThreadCreate) SetIsWager(v bool) *ThreadCreate {
+	_c.mutation.SetIsWager(v)
+	return _c
+}
+
+// SetNillableIsWager sets the "is_wager" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableIsWager(v *bool) *ThreadCreate {
+	if v != nil {
+		_c.SetIsWager(*v)
+	}
+	return _c
+}
+
 // SetTopicDay sets the "topic_day" field.
 func (_c *ThreadCreate) SetTopicDay(v string) *ThreadCreate {
 	_c.mutation.SetTopicDay(v)
@@ -402,6 +417,25 @@ func (_c *ThreadCreate) SetNillablePollID(id *int) *ThreadCreate {
 // SetPoll sets the "poll" edge to the Poll entity.
 func (_c *ThreadCreate) SetPoll(v *Poll) *ThreadCreate {
 	return _c.SetPollID(v.ID)
+}
+
+// SetWagerID sets the "wager" edge to the Wager entity by ID.
+func (_c *ThreadCreate) SetWagerID(id int) *ThreadCreate {
+	_c.mutation.SetWagerID(id)
+	return _c
+}
+
+// SetNillableWagerID sets the "wager" edge to the Wager entity by ID if the given value is not nil.
+func (_c *ThreadCreate) SetNillableWagerID(id *int) *ThreadCreate {
+	if id != nil {
+		_c = _c.SetWagerID(*id)
+	}
+	return _c
+}
+
+// SetWager sets the "wager" edge to the Wager entity.
+func (_c *ThreadCreate) SetWager(v *Wager) *ThreadCreate {
+	return _c.SetWagerID(v.ID)
 }
 
 // AddDrawIDs adds the "draws" edge to the Draw entity by IDs.
@@ -552,6 +586,10 @@ func (_c *ThreadCreate) defaults() {
 		v := thread.DefaultIsPoll
 		_c.mutation.SetIsPoll(v)
 	}
+	if _, ok := _c.mutation.IsWager(); !ok {
+		v := thread.DefaultIsWager
+		_c.mutation.SetIsWager(v)
+	}
 	if _, ok := _c.mutation.TopicDay(); !ok {
 		v := thread.DefaultTopicDay
 		_c.mutation.SetTopicDay(v)
@@ -679,6 +717,9 @@ func (_c *ThreadCreate) check() error {
 	if _, ok := _c.mutation.IsPoll(); !ok {
 		return &ValidationError{Name: "is_poll", err: errors.New(`ent: missing required field "Thread.is_poll"`)}
 	}
+	if _, ok := _c.mutation.IsWager(); !ok {
+		return &ValidationError{Name: "is_wager", err: errors.New(`ent: missing required field "Thread.is_wager"`)}
+	}
 	if _, ok := _c.mutation.TopicDay(); !ok {
 		return &ValidationError{Name: "topic_day", err: errors.New(`ent: missing required field "Thread.topic_day"`)}
 	}
@@ -800,6 +841,10 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)
 		_node.IsPoll = value
 	}
+	if value, ok := _c.mutation.IsWager(); ok {
+		_spec.SetField(thread.FieldIsWager, field.TypeBool, value)
+		_node.IsWager = value
+	}
 	if value, ok := _c.mutation.TopicDay(); ok {
 		_spec.SetField(thread.FieldTopicDay, field.TypeString, value)
 		_node.TopicDay = value
@@ -892,6 +937,22 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(poll.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.WagerIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.WagerTable,
+			Columns: []string{thread.WagerColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(wager.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1272,6 +1333,18 @@ func (u *ThreadUpsert) SetIsPoll(v bool) *ThreadUpsert {
 // UpdateIsPoll sets the "is_poll" field to the value that was provided on create.
 func (u *ThreadUpsert) UpdateIsPoll() *ThreadUpsert {
 	u.SetExcluded(thread.FieldIsPoll)
+	return u
+}
+
+// SetIsWager sets the "is_wager" field.
+func (u *ThreadUpsert) SetIsWager(v bool) *ThreadUpsert {
+	u.Set(thread.FieldIsWager, v)
+	return u
+}
+
+// UpdateIsWager sets the "is_wager" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateIsWager() *ThreadUpsert {
+	u.SetExcluded(thread.FieldIsWager)
 	return u
 }
 
@@ -1705,6 +1778,20 @@ func (u *ThreadUpsertOne) SetIsPoll(v bool) *ThreadUpsertOne {
 func (u *ThreadUpsertOne) UpdateIsPoll() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateIsPoll()
+	})
+}
+
+// SetIsWager sets the "is_wager" field.
+func (u *ThreadUpsertOne) SetIsWager(v bool) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetIsWager(v)
+	})
+}
+
+// UpdateIsWager sets the "is_wager" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateIsWager() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateIsWager()
 	})
 }
 
@@ -2315,6 +2402,20 @@ func (u *ThreadUpsertBulk) SetIsPoll(v bool) *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) UpdateIsPoll() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateIsPoll()
+	})
+}
+
+// SetIsWager sets the "is_wager" field.
+func (u *ThreadUpsertBulk) SetIsWager(v bool) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetIsWager(v)
+	})
+}
+
+// UpdateIsWager sets the "is_wager" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateIsWager() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateIsWager()
 	})
 }
 

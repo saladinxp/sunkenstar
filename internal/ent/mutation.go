@@ -37,6 +37,9 @@ import (
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
+	"sunkenstar/internal/ent/wager"
+	"sunkenstar/internal/ent/wagerbet"
+	"sunkenstar/internal/ent/wageroption"
 	"sync"
 	"time"
 
@@ -83,6 +86,9 @@ const (
 	TypeUserBadge    = "UserBadge"
 	TypeUserFrame    = "UserFrame"
 	TypeUserToken    = "UserToken"
+	TypeWager        = "Wager"
+	TypeWagerBet     = "WagerBet"
+	TypeWagerOption  = "WagerOption"
 )
 
 // BoardMutation represents an operation that mutates the Board nodes in the graph.
@@ -18616,6 +18622,7 @@ type ThreadMutation struct {
 	video_author       *string
 	video_cover_for    *string
 	is_poll            *bool
+	is_wager           *bool
 	topic_day          *string
 	topic              *string
 	deleted_at         *time.Time
@@ -18633,6 +18640,8 @@ type ThreadMutation struct {
 	clearedposts       bool
 	poll               *int
 	clearedpoll        bool
+	wager              *int
+	clearedwager       bool
 	draws              map[int]struct{}
 	removeddraws       map[int]struct{}
 	cleareddraws       bool
@@ -19614,6 +19623,42 @@ func (m *ThreadMutation) ResetIsPoll() {
 	m.is_poll = nil
 }
 
+// SetIsWager sets the "is_wager" field.
+func (m *ThreadMutation) SetIsWager(b bool) {
+	m.is_wager = &b
+}
+
+// IsWager returns the value of the "is_wager" field in the mutation.
+func (m *ThreadMutation) IsWager() (r bool, exists bool) {
+	v := m.is_wager
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIsWager returns the old "is_wager" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldIsWager(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIsWager is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIsWager requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIsWager: %w", err)
+	}
+	return oldValue.IsWager, nil
+}
+
+// ResetIsWager resets all changes to the "is_wager" field.
+func (m *ThreadMutation) ResetIsWager() {
+	m.is_wager = nil
+}
+
 // SetTopicDay sets the "topic_day" field.
 func (m *ThreadMutation) SetTopicDay(s string) {
 	m.topic_day = &s
@@ -19979,6 +20024,45 @@ func (m *ThreadMutation) ResetPoll() {
 	m.clearedpoll = false
 }
 
+// SetWagerID sets the "wager" edge to the Wager entity by id.
+func (m *ThreadMutation) SetWagerID(id int) {
+	m.wager = &id
+}
+
+// ClearWager clears the "wager" edge to the Wager entity.
+func (m *ThreadMutation) ClearWager() {
+	m.clearedwager = true
+}
+
+// WagerCleared reports if the "wager" edge to the Wager entity was cleared.
+func (m *ThreadMutation) WagerCleared() bool {
+	return m.clearedwager
+}
+
+// WagerID returns the "wager" edge ID in the mutation.
+func (m *ThreadMutation) WagerID() (id int, exists bool) {
+	if m.wager != nil {
+		return *m.wager, true
+	}
+	return
+}
+
+// WagerIDs returns the "wager" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// WagerID instead. It exists only for internal usage by the builders.
+func (m *ThreadMutation) WagerIDs() (ids []int) {
+	if id := m.wager; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetWager resets all changes to the "wager" edge.
+func (m *ThreadMutation) ResetWager() {
+	m.wager = nil
+	m.clearedwager = false
+}
+
 // AddDrawIDs adds the "draws" edge to the Draw entity by ids.
 func (m *ThreadMutation) AddDrawIDs(ids ...int) {
 	if m.draws == nil {
@@ -20175,7 +20259,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 26)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -20239,6 +20323,9 @@ func (m *ThreadMutation) Fields() []string {
 	if m.is_poll != nil {
 		fields = append(fields, thread.FieldIsPoll)
 	}
+	if m.is_wager != nil {
+		fields = append(fields, thread.FieldIsWager)
+	}
 	if m.topic_day != nil {
 		fields = append(fields, thread.FieldTopicDay)
 	}
@@ -20301,6 +20388,8 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.VideoCoverFor()
 	case thread.FieldIsPoll:
 		return m.IsPoll()
+	case thread.FieldIsWager:
+		return m.IsWager()
 	case thread.FieldTopicDay:
 		return m.TopicDay()
 	case thread.FieldTopic:
@@ -20360,6 +20449,8 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldVideoCoverFor(ctx)
 	case thread.FieldIsPoll:
 		return m.OldIsPoll(ctx)
+	case thread.FieldIsWager:
+		return m.OldIsWager(ctx)
 	case thread.FieldTopicDay:
 		return m.OldTopicDay(ctx)
 	case thread.FieldTopic:
@@ -20523,6 +20614,13 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetIsPoll(v)
+		return nil
+	case thread.FieldIsWager:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIsWager(v)
 		return nil
 	case thread.FieldTopicDay:
 		v, ok := value.(string)
@@ -20760,6 +20858,9 @@ func (m *ThreadMutation) ResetField(name string) error {
 	case thread.FieldIsPoll:
 		m.ResetIsPoll()
 		return nil
+	case thread.FieldIsWager:
+		m.ResetIsWager()
+		return nil
 	case thread.FieldTopicDay:
 		m.ResetTopicDay()
 		return nil
@@ -20778,7 +20879,7 @@ func (m *ThreadMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ThreadMutation) AddedEdges() []string {
-	edges := make([]string, 0, 8)
+	edges := make([]string, 0, 9)
 	if m.board != nil {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -20793,6 +20894,9 @@ func (m *ThreadMutation) AddedEdges() []string {
 	}
 	if m.poll != nil {
 		edges = append(edges, thread.EdgePoll)
+	}
+	if m.wager != nil {
+		edges = append(edges, thread.EdgeWager)
 	}
 	if m.draws != nil {
 		edges = append(edges, thread.EdgeDraws)
@@ -20832,6 +20936,10 @@ func (m *ThreadMutation) AddedIDs(name string) []ent.Value {
 		if id := m.poll; id != nil {
 			return []ent.Value{*id}
 		}
+	case thread.EdgeWager:
+		if id := m.wager; id != nil {
+			return []ent.Value{*id}
+		}
 	case thread.EdgeDraws:
 		ids := make([]ent.Value, 0, len(m.draws))
 		for id := range m.draws {
@@ -20856,7 +20964,7 @@ func (m *ThreadMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ThreadMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 8)
+	edges := make([]string, 0, 9)
 	if m.removedposts != nil {
 		edges = append(edges, thread.EdgePosts)
 	}
@@ -20906,7 +21014,7 @@ func (m *ThreadMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ThreadMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 8)
+	edges := make([]string, 0, 9)
 	if m.clearedboard {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -20921,6 +21029,9 @@ func (m *ThreadMutation) ClearedEdges() []string {
 	}
 	if m.clearedpoll {
 		edges = append(edges, thread.EdgePoll)
+	}
+	if m.clearedwager {
+		edges = append(edges, thread.EdgeWager)
 	}
 	if m.cleareddraws {
 		edges = append(edges, thread.EdgeDraws)
@@ -20948,6 +21059,8 @@ func (m *ThreadMutation) EdgeCleared(name string) bool {
 		return m.clearedposts
 	case thread.EdgePoll:
 		return m.clearedpoll
+	case thread.EdgeWager:
+		return m.clearedwager
 	case thread.EdgeDraws:
 		return m.cleareddraws
 	case thread.EdgeBookmarks:
@@ -20974,6 +21087,9 @@ func (m *ThreadMutation) ClearEdge(name string) error {
 	case thread.EdgePoll:
 		m.ClearPoll()
 		return nil
+	case thread.EdgeWager:
+		m.ClearWager()
+		return nil
 	}
 	return fmt.Errorf("unknown Thread unique edge %s", name)
 }
@@ -20996,6 +21112,9 @@ func (m *ThreadMutation) ResetEdge(name string) error {
 		return nil
 	case thread.EdgePoll:
 		m.ResetPoll()
+		return nil
+	case thread.EdgeWager:
+		m.ResetWager()
 		return nil
 	case thread.EdgeDraws:
 		m.ResetDraws()
@@ -22763,6 +22882,9 @@ type UserMutation struct {
 	frames                     map[int]struct{}
 	removedframes              map[int]struct{}
 	clearedframes              bool
+	wager_bets                 map[int]struct{}
+	removedwager_bets          map[int]struct{}
+	clearedwager_bets          bool
 	done                       bool
 	oldValue                   func(context.Context) (*User, error)
 	predicates                 []predicate.User
@@ -25333,6 +25455,60 @@ func (m *UserMutation) ResetFrames() {
 	m.removedframes = nil
 }
 
+// AddWagerBetIDs adds the "wager_bets" edge to the WagerBet entity by ids.
+func (m *UserMutation) AddWagerBetIDs(ids ...int) {
+	if m.wager_bets == nil {
+		m.wager_bets = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.wager_bets[ids[i]] = struct{}{}
+	}
+}
+
+// ClearWagerBets clears the "wager_bets" edge to the WagerBet entity.
+func (m *UserMutation) ClearWagerBets() {
+	m.clearedwager_bets = true
+}
+
+// WagerBetsCleared reports if the "wager_bets" edge to the WagerBet entity was cleared.
+func (m *UserMutation) WagerBetsCleared() bool {
+	return m.clearedwager_bets
+}
+
+// RemoveWagerBetIDs removes the "wager_bets" edge to the WagerBet entity by IDs.
+func (m *UserMutation) RemoveWagerBetIDs(ids ...int) {
+	if m.removedwager_bets == nil {
+		m.removedwager_bets = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.wager_bets, ids[i])
+		m.removedwager_bets[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedWagerBets returns the removed IDs of the "wager_bets" edge to the WagerBet entity.
+func (m *UserMutation) RemovedWagerBetsIDs() (ids []int) {
+	for id := range m.removedwager_bets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// WagerBetsIDs returns the "wager_bets" edge IDs in the mutation.
+func (m *UserMutation) WagerBetsIDs() (ids []int) {
+	for id := range m.wager_bets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetWagerBets resets all changes to the "wager_bets" edge.
+func (m *UserMutation) ResetWagerBets() {
+	m.wager_bets = nil
+	m.clearedwager_bets = false
+	m.removedwager_bets = nil
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -25971,7 +26147,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 26)
+	edges := make([]string, 0, 27)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -26049,6 +26225,9 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.frames != nil {
 		edges = append(edges, user.EdgeFrames)
+	}
+	if m.wager_bets != nil {
+		edges = append(edges, user.EdgeWagerBets)
 	}
 	return edges
 }
@@ -26213,13 +26392,19 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeWagerBets:
+		ids := make([]ent.Value, 0, len(m.wager_bets))
+		for id := range m.wager_bets {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 26)
+	edges := make([]string, 0, 27)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -26297,6 +26482,9 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedframes != nil {
 		edges = append(edges, user.EdgeFrames)
+	}
+	if m.removedwager_bets != nil {
+		edges = append(edges, user.EdgeWagerBets)
 	}
 	return edges
 }
@@ -26461,13 +26649,19 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeWagerBets:
+		ids := make([]ent.Value, 0, len(m.removedwager_bets))
+		for id := range m.removedwager_bets {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 26)
+	edges := make([]string, 0, 27)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -26546,6 +26740,9 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.clearedframes {
 		edges = append(edges, user.EdgeFrames)
 	}
+	if m.clearedwager_bets {
+		edges = append(edges, user.EdgeWagerBets)
+	}
 	return edges
 }
 
@@ -26605,6 +26802,8 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedtips_received
 	case user.EdgeFrames:
 		return m.clearedframes
+	case user.EdgeWagerBets:
+		return m.clearedwager_bets
 	}
 	return false
 }
@@ -26698,6 +26897,9 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeFrames:
 		m.ResetFrames()
+		return nil
+	case user.EdgeWagerBets:
+		m.ResetWagerBets()
 		return nil
 	}
 	return fmt.Errorf("unknown User edge %s", name)
@@ -28606,4 +28808,2883 @@ func (m *UserTokenMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown UserToken edge %s", name)
+}
+
+// WagerMutation represents an operation that mutates the Wager nodes in the graph.
+type WagerMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *int
+	question       *string
+	closes_at      *time.Time
+	status         *wager.Status
+	winner_id      *int
+	addwinner_id   *int
+	settled_by     *int
+	addsettled_by  *int
+	settled_at     *time.Time
+	pool           *int
+	addpool        *int
+	bettors        *int
+	addbettors     *int
+	created_at     *time.Time
+	clearedFields  map[string]struct{}
+	thread         *int
+	clearedthread  bool
+	options        map[int]struct{}
+	removedoptions map[int]struct{}
+	clearedoptions bool
+	bets           map[int]struct{}
+	removedbets    map[int]struct{}
+	clearedbets    bool
+	done           bool
+	oldValue       func(context.Context) (*Wager, error)
+	predicates     []predicate.Wager
+}
+
+var _ ent.Mutation = (*WagerMutation)(nil)
+
+// wagerOption allows management of the mutation configuration using functional options.
+type wagerOption func(*WagerMutation)
+
+// newWagerMutation creates new mutation for the Wager entity.
+func newWagerMutation(c config, op Op, opts ...wagerOption) *WagerMutation {
+	m := &WagerMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWager,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWagerID sets the ID field of the mutation.
+func withWagerID(id int) wagerOption {
+	return func(m *WagerMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Wager
+		)
+		m.oldValue = func(ctx context.Context) (*Wager, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Wager.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWager sets the old Wager of the mutation.
+func withWager(node *Wager) wagerOption {
+	return func(m *WagerMutation) {
+		m.oldValue = func(context.Context) (*Wager, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WagerMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WagerMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WagerMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WagerMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Wager.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetThreadID sets the "thread_id" field.
+func (m *WagerMutation) SetThreadID(i int) {
+	m.thread = &i
+}
+
+// ThreadID returns the value of the "thread_id" field in the mutation.
+func (m *WagerMutation) ThreadID() (r int, exists bool) {
+	v := m.thread
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThreadID returns the old "thread_id" field's value of the Wager entity.
+// If the Wager object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerMutation) OldThreadID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThreadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThreadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThreadID: %w", err)
+	}
+	return oldValue.ThreadID, nil
+}
+
+// ResetThreadID resets all changes to the "thread_id" field.
+func (m *WagerMutation) ResetThreadID() {
+	m.thread = nil
+}
+
+// SetQuestion sets the "question" field.
+func (m *WagerMutation) SetQuestion(s string) {
+	m.question = &s
+}
+
+// Question returns the value of the "question" field in the mutation.
+func (m *WagerMutation) Question() (r string, exists bool) {
+	v := m.question
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQuestion returns the old "question" field's value of the Wager entity.
+// If the Wager object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerMutation) OldQuestion(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQuestion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQuestion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQuestion: %w", err)
+	}
+	return oldValue.Question, nil
+}
+
+// ResetQuestion resets all changes to the "question" field.
+func (m *WagerMutation) ResetQuestion() {
+	m.question = nil
+}
+
+// SetClosesAt sets the "closes_at" field.
+func (m *WagerMutation) SetClosesAt(t time.Time) {
+	m.closes_at = &t
+}
+
+// ClosesAt returns the value of the "closes_at" field in the mutation.
+func (m *WagerMutation) ClosesAt() (r time.Time, exists bool) {
+	v := m.closes_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClosesAt returns the old "closes_at" field's value of the Wager entity.
+// If the Wager object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerMutation) OldClosesAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClosesAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClosesAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClosesAt: %w", err)
+	}
+	return oldValue.ClosesAt, nil
+}
+
+// ResetClosesAt resets all changes to the "closes_at" field.
+func (m *WagerMutation) ResetClosesAt() {
+	m.closes_at = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *WagerMutation) SetStatus(w wager.Status) {
+	m.status = &w
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *WagerMutation) Status() (r wager.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the Wager entity.
+// If the Wager object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerMutation) OldStatus(ctx context.Context) (v wager.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *WagerMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetWinnerID sets the "winner_id" field.
+func (m *WagerMutation) SetWinnerID(i int) {
+	m.winner_id = &i
+	m.addwinner_id = nil
+}
+
+// WinnerID returns the value of the "winner_id" field in the mutation.
+func (m *WagerMutation) WinnerID() (r int, exists bool) {
+	v := m.winner_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWinnerID returns the old "winner_id" field's value of the Wager entity.
+// If the Wager object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerMutation) OldWinnerID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWinnerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWinnerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWinnerID: %w", err)
+	}
+	return oldValue.WinnerID, nil
+}
+
+// AddWinnerID adds i to the "winner_id" field.
+func (m *WagerMutation) AddWinnerID(i int) {
+	if m.addwinner_id != nil {
+		*m.addwinner_id += i
+	} else {
+		m.addwinner_id = &i
+	}
+}
+
+// AddedWinnerID returns the value that was added to the "winner_id" field in this mutation.
+func (m *WagerMutation) AddedWinnerID() (r int, exists bool) {
+	v := m.addwinner_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearWinnerID clears the value of the "winner_id" field.
+func (m *WagerMutation) ClearWinnerID() {
+	m.winner_id = nil
+	m.addwinner_id = nil
+	m.clearedFields[wager.FieldWinnerID] = struct{}{}
+}
+
+// WinnerIDCleared returns if the "winner_id" field was cleared in this mutation.
+func (m *WagerMutation) WinnerIDCleared() bool {
+	_, ok := m.clearedFields[wager.FieldWinnerID]
+	return ok
+}
+
+// ResetWinnerID resets all changes to the "winner_id" field.
+func (m *WagerMutation) ResetWinnerID() {
+	m.winner_id = nil
+	m.addwinner_id = nil
+	delete(m.clearedFields, wager.FieldWinnerID)
+}
+
+// SetSettledBy sets the "settled_by" field.
+func (m *WagerMutation) SetSettledBy(i int) {
+	m.settled_by = &i
+	m.addsettled_by = nil
+}
+
+// SettledBy returns the value of the "settled_by" field in the mutation.
+func (m *WagerMutation) SettledBy() (r int, exists bool) {
+	v := m.settled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSettledBy returns the old "settled_by" field's value of the Wager entity.
+// If the Wager object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerMutation) OldSettledBy(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSettledBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSettledBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSettledBy: %w", err)
+	}
+	return oldValue.SettledBy, nil
+}
+
+// AddSettledBy adds i to the "settled_by" field.
+func (m *WagerMutation) AddSettledBy(i int) {
+	if m.addsettled_by != nil {
+		*m.addsettled_by += i
+	} else {
+		m.addsettled_by = &i
+	}
+}
+
+// AddedSettledBy returns the value that was added to the "settled_by" field in this mutation.
+func (m *WagerMutation) AddedSettledBy() (r int, exists bool) {
+	v := m.addsettled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearSettledBy clears the value of the "settled_by" field.
+func (m *WagerMutation) ClearSettledBy() {
+	m.settled_by = nil
+	m.addsettled_by = nil
+	m.clearedFields[wager.FieldSettledBy] = struct{}{}
+}
+
+// SettledByCleared returns if the "settled_by" field was cleared in this mutation.
+func (m *WagerMutation) SettledByCleared() bool {
+	_, ok := m.clearedFields[wager.FieldSettledBy]
+	return ok
+}
+
+// ResetSettledBy resets all changes to the "settled_by" field.
+func (m *WagerMutation) ResetSettledBy() {
+	m.settled_by = nil
+	m.addsettled_by = nil
+	delete(m.clearedFields, wager.FieldSettledBy)
+}
+
+// SetSettledAt sets the "settled_at" field.
+func (m *WagerMutation) SetSettledAt(t time.Time) {
+	m.settled_at = &t
+}
+
+// SettledAt returns the value of the "settled_at" field in the mutation.
+func (m *WagerMutation) SettledAt() (r time.Time, exists bool) {
+	v := m.settled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSettledAt returns the old "settled_at" field's value of the Wager entity.
+// If the Wager object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerMutation) OldSettledAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSettledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSettledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSettledAt: %w", err)
+	}
+	return oldValue.SettledAt, nil
+}
+
+// ClearSettledAt clears the value of the "settled_at" field.
+func (m *WagerMutation) ClearSettledAt() {
+	m.settled_at = nil
+	m.clearedFields[wager.FieldSettledAt] = struct{}{}
+}
+
+// SettledAtCleared returns if the "settled_at" field was cleared in this mutation.
+func (m *WagerMutation) SettledAtCleared() bool {
+	_, ok := m.clearedFields[wager.FieldSettledAt]
+	return ok
+}
+
+// ResetSettledAt resets all changes to the "settled_at" field.
+func (m *WagerMutation) ResetSettledAt() {
+	m.settled_at = nil
+	delete(m.clearedFields, wager.FieldSettledAt)
+}
+
+// SetPool sets the "pool" field.
+func (m *WagerMutation) SetPool(i int) {
+	m.pool = &i
+	m.addpool = nil
+}
+
+// Pool returns the value of the "pool" field in the mutation.
+func (m *WagerMutation) Pool() (r int, exists bool) {
+	v := m.pool
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPool returns the old "pool" field's value of the Wager entity.
+// If the Wager object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerMutation) OldPool(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPool is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPool requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPool: %w", err)
+	}
+	return oldValue.Pool, nil
+}
+
+// AddPool adds i to the "pool" field.
+func (m *WagerMutation) AddPool(i int) {
+	if m.addpool != nil {
+		*m.addpool += i
+	} else {
+		m.addpool = &i
+	}
+}
+
+// AddedPool returns the value that was added to the "pool" field in this mutation.
+func (m *WagerMutation) AddedPool() (r int, exists bool) {
+	v := m.addpool
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPool resets all changes to the "pool" field.
+func (m *WagerMutation) ResetPool() {
+	m.pool = nil
+	m.addpool = nil
+}
+
+// SetBettors sets the "bettors" field.
+func (m *WagerMutation) SetBettors(i int) {
+	m.bettors = &i
+	m.addbettors = nil
+}
+
+// Bettors returns the value of the "bettors" field in the mutation.
+func (m *WagerMutation) Bettors() (r int, exists bool) {
+	v := m.bettors
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBettors returns the old "bettors" field's value of the Wager entity.
+// If the Wager object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerMutation) OldBettors(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBettors is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBettors requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBettors: %w", err)
+	}
+	return oldValue.Bettors, nil
+}
+
+// AddBettors adds i to the "bettors" field.
+func (m *WagerMutation) AddBettors(i int) {
+	if m.addbettors != nil {
+		*m.addbettors += i
+	} else {
+		m.addbettors = &i
+	}
+}
+
+// AddedBettors returns the value that was added to the "bettors" field in this mutation.
+func (m *WagerMutation) AddedBettors() (r int, exists bool) {
+	v := m.addbettors
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBettors resets all changes to the "bettors" field.
+func (m *WagerMutation) ResetBettors() {
+	m.bettors = nil
+	m.addbettors = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *WagerMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *WagerMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Wager entity.
+// If the Wager object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *WagerMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearThread clears the "thread" edge to the Thread entity.
+func (m *WagerMutation) ClearThread() {
+	m.clearedthread = true
+	m.clearedFields[wager.FieldThreadID] = struct{}{}
+}
+
+// ThreadCleared reports if the "thread" edge to the Thread entity was cleared.
+func (m *WagerMutation) ThreadCleared() bool {
+	return m.clearedthread
+}
+
+// ThreadIDs returns the "thread" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ThreadID instead. It exists only for internal usage by the builders.
+func (m *WagerMutation) ThreadIDs() (ids []int) {
+	if id := m.thread; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetThread resets all changes to the "thread" edge.
+func (m *WagerMutation) ResetThread() {
+	m.thread = nil
+	m.clearedthread = false
+}
+
+// AddOptionIDs adds the "options" edge to the WagerOption entity by ids.
+func (m *WagerMutation) AddOptionIDs(ids ...int) {
+	if m.options == nil {
+		m.options = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.options[ids[i]] = struct{}{}
+	}
+}
+
+// ClearOptions clears the "options" edge to the WagerOption entity.
+func (m *WagerMutation) ClearOptions() {
+	m.clearedoptions = true
+}
+
+// OptionsCleared reports if the "options" edge to the WagerOption entity was cleared.
+func (m *WagerMutation) OptionsCleared() bool {
+	return m.clearedoptions
+}
+
+// RemoveOptionIDs removes the "options" edge to the WagerOption entity by IDs.
+func (m *WagerMutation) RemoveOptionIDs(ids ...int) {
+	if m.removedoptions == nil {
+		m.removedoptions = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.options, ids[i])
+		m.removedoptions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedOptions returns the removed IDs of the "options" edge to the WagerOption entity.
+func (m *WagerMutation) RemovedOptionsIDs() (ids []int) {
+	for id := range m.removedoptions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// OptionsIDs returns the "options" edge IDs in the mutation.
+func (m *WagerMutation) OptionsIDs() (ids []int) {
+	for id := range m.options {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetOptions resets all changes to the "options" edge.
+func (m *WagerMutation) ResetOptions() {
+	m.options = nil
+	m.clearedoptions = false
+	m.removedoptions = nil
+}
+
+// AddBetIDs adds the "bets" edge to the WagerBet entity by ids.
+func (m *WagerMutation) AddBetIDs(ids ...int) {
+	if m.bets == nil {
+		m.bets = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.bets[ids[i]] = struct{}{}
+	}
+}
+
+// ClearBets clears the "bets" edge to the WagerBet entity.
+func (m *WagerMutation) ClearBets() {
+	m.clearedbets = true
+}
+
+// BetsCleared reports if the "bets" edge to the WagerBet entity was cleared.
+func (m *WagerMutation) BetsCleared() bool {
+	return m.clearedbets
+}
+
+// RemoveBetIDs removes the "bets" edge to the WagerBet entity by IDs.
+func (m *WagerMutation) RemoveBetIDs(ids ...int) {
+	if m.removedbets == nil {
+		m.removedbets = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.bets, ids[i])
+		m.removedbets[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedBets returns the removed IDs of the "bets" edge to the WagerBet entity.
+func (m *WagerMutation) RemovedBetsIDs() (ids []int) {
+	for id := range m.removedbets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// BetsIDs returns the "bets" edge IDs in the mutation.
+func (m *WagerMutation) BetsIDs() (ids []int) {
+	for id := range m.bets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetBets resets all changes to the "bets" edge.
+func (m *WagerMutation) ResetBets() {
+	m.bets = nil
+	m.clearedbets = false
+	m.removedbets = nil
+}
+
+// Where appends a list predicates to the WagerMutation builder.
+func (m *WagerMutation) Where(ps ...predicate.Wager) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WagerMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WagerMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Wager, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WagerMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WagerMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Wager).
+func (m *WagerMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WagerMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.thread != nil {
+		fields = append(fields, wager.FieldThreadID)
+	}
+	if m.question != nil {
+		fields = append(fields, wager.FieldQuestion)
+	}
+	if m.closes_at != nil {
+		fields = append(fields, wager.FieldClosesAt)
+	}
+	if m.status != nil {
+		fields = append(fields, wager.FieldStatus)
+	}
+	if m.winner_id != nil {
+		fields = append(fields, wager.FieldWinnerID)
+	}
+	if m.settled_by != nil {
+		fields = append(fields, wager.FieldSettledBy)
+	}
+	if m.settled_at != nil {
+		fields = append(fields, wager.FieldSettledAt)
+	}
+	if m.pool != nil {
+		fields = append(fields, wager.FieldPool)
+	}
+	if m.bettors != nil {
+		fields = append(fields, wager.FieldBettors)
+	}
+	if m.created_at != nil {
+		fields = append(fields, wager.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WagerMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case wager.FieldThreadID:
+		return m.ThreadID()
+	case wager.FieldQuestion:
+		return m.Question()
+	case wager.FieldClosesAt:
+		return m.ClosesAt()
+	case wager.FieldStatus:
+		return m.Status()
+	case wager.FieldWinnerID:
+		return m.WinnerID()
+	case wager.FieldSettledBy:
+		return m.SettledBy()
+	case wager.FieldSettledAt:
+		return m.SettledAt()
+	case wager.FieldPool:
+		return m.Pool()
+	case wager.FieldBettors:
+		return m.Bettors()
+	case wager.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WagerMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case wager.FieldThreadID:
+		return m.OldThreadID(ctx)
+	case wager.FieldQuestion:
+		return m.OldQuestion(ctx)
+	case wager.FieldClosesAt:
+		return m.OldClosesAt(ctx)
+	case wager.FieldStatus:
+		return m.OldStatus(ctx)
+	case wager.FieldWinnerID:
+		return m.OldWinnerID(ctx)
+	case wager.FieldSettledBy:
+		return m.OldSettledBy(ctx)
+	case wager.FieldSettledAt:
+		return m.OldSettledAt(ctx)
+	case wager.FieldPool:
+		return m.OldPool(ctx)
+	case wager.FieldBettors:
+		return m.OldBettors(ctx)
+	case wager.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Wager field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WagerMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case wager.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThreadID(v)
+		return nil
+	case wager.FieldQuestion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQuestion(v)
+		return nil
+	case wager.FieldClosesAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClosesAt(v)
+		return nil
+	case wager.FieldStatus:
+		v, ok := value.(wager.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case wager.FieldWinnerID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWinnerID(v)
+		return nil
+	case wager.FieldSettledBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSettledBy(v)
+		return nil
+	case wager.FieldSettledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSettledAt(v)
+		return nil
+	case wager.FieldPool:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPool(v)
+		return nil
+	case wager.FieldBettors:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBettors(v)
+		return nil
+	case wager.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Wager field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WagerMutation) AddedFields() []string {
+	var fields []string
+	if m.addwinner_id != nil {
+		fields = append(fields, wager.FieldWinnerID)
+	}
+	if m.addsettled_by != nil {
+		fields = append(fields, wager.FieldSettledBy)
+	}
+	if m.addpool != nil {
+		fields = append(fields, wager.FieldPool)
+	}
+	if m.addbettors != nil {
+		fields = append(fields, wager.FieldBettors)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WagerMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case wager.FieldWinnerID:
+		return m.AddedWinnerID()
+	case wager.FieldSettledBy:
+		return m.AddedSettledBy()
+	case wager.FieldPool:
+		return m.AddedPool()
+	case wager.FieldBettors:
+		return m.AddedBettors()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WagerMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case wager.FieldWinnerID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddWinnerID(v)
+		return nil
+	case wager.FieldSettledBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSettledBy(v)
+		return nil
+	case wager.FieldPool:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPool(v)
+		return nil
+	case wager.FieldBettors:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBettors(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Wager numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WagerMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(wager.FieldWinnerID) {
+		fields = append(fields, wager.FieldWinnerID)
+	}
+	if m.FieldCleared(wager.FieldSettledBy) {
+		fields = append(fields, wager.FieldSettledBy)
+	}
+	if m.FieldCleared(wager.FieldSettledAt) {
+		fields = append(fields, wager.FieldSettledAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WagerMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WagerMutation) ClearField(name string) error {
+	switch name {
+	case wager.FieldWinnerID:
+		m.ClearWinnerID()
+		return nil
+	case wager.FieldSettledBy:
+		m.ClearSettledBy()
+		return nil
+	case wager.FieldSettledAt:
+		m.ClearSettledAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Wager nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WagerMutation) ResetField(name string) error {
+	switch name {
+	case wager.FieldThreadID:
+		m.ResetThreadID()
+		return nil
+	case wager.FieldQuestion:
+		m.ResetQuestion()
+		return nil
+	case wager.FieldClosesAt:
+		m.ResetClosesAt()
+		return nil
+	case wager.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case wager.FieldWinnerID:
+		m.ResetWinnerID()
+		return nil
+	case wager.FieldSettledBy:
+		m.ResetSettledBy()
+		return nil
+	case wager.FieldSettledAt:
+		m.ResetSettledAt()
+		return nil
+	case wager.FieldPool:
+		m.ResetPool()
+		return nil
+	case wager.FieldBettors:
+		m.ResetBettors()
+		return nil
+	case wager.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Wager field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WagerMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.thread != nil {
+		edges = append(edges, wager.EdgeThread)
+	}
+	if m.options != nil {
+		edges = append(edges, wager.EdgeOptions)
+	}
+	if m.bets != nil {
+		edges = append(edges, wager.EdgeBets)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WagerMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case wager.EdgeThread:
+		if id := m.thread; id != nil {
+			return []ent.Value{*id}
+		}
+	case wager.EdgeOptions:
+		ids := make([]ent.Value, 0, len(m.options))
+		for id := range m.options {
+			ids = append(ids, id)
+		}
+		return ids
+	case wager.EdgeBets:
+		ids := make([]ent.Value, 0, len(m.bets))
+		for id := range m.bets {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WagerMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.removedoptions != nil {
+		edges = append(edges, wager.EdgeOptions)
+	}
+	if m.removedbets != nil {
+		edges = append(edges, wager.EdgeBets)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WagerMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case wager.EdgeOptions:
+		ids := make([]ent.Value, 0, len(m.removedoptions))
+		for id := range m.removedoptions {
+			ids = append(ids, id)
+		}
+		return ids
+	case wager.EdgeBets:
+		ids := make([]ent.Value, 0, len(m.removedbets))
+		for id := range m.removedbets {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WagerMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.clearedthread {
+		edges = append(edges, wager.EdgeThread)
+	}
+	if m.clearedoptions {
+		edges = append(edges, wager.EdgeOptions)
+	}
+	if m.clearedbets {
+		edges = append(edges, wager.EdgeBets)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WagerMutation) EdgeCleared(name string) bool {
+	switch name {
+	case wager.EdgeThread:
+		return m.clearedthread
+	case wager.EdgeOptions:
+		return m.clearedoptions
+	case wager.EdgeBets:
+		return m.clearedbets
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WagerMutation) ClearEdge(name string) error {
+	switch name {
+	case wager.EdgeThread:
+		m.ClearThread()
+		return nil
+	}
+	return fmt.Errorf("unknown Wager unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WagerMutation) ResetEdge(name string) error {
+	switch name {
+	case wager.EdgeThread:
+		m.ResetThread()
+		return nil
+	case wager.EdgeOptions:
+		m.ResetOptions()
+		return nil
+	case wager.EdgeBets:
+		m.ResetBets()
+		return nil
+	}
+	return fmt.Errorf("unknown Wager edge %s", name)
+}
+
+// WagerBetMutation represents an operation that mutates the WagerBet nodes in the graph.
+type WagerBetMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	amount        *int
+	addamount     *int
+	payout        *int
+	addpayout     *int
+	created_at    *time.Time
+	updated_at    *time.Time
+	clearedFields map[string]struct{}
+	wager         *int
+	clearedwager  bool
+	option        *int
+	clearedoption bool
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*WagerBet, error)
+	predicates    []predicate.WagerBet
+}
+
+var _ ent.Mutation = (*WagerBetMutation)(nil)
+
+// wagerbetOption allows management of the mutation configuration using functional options.
+type wagerbetOption func(*WagerBetMutation)
+
+// newWagerBetMutation creates new mutation for the WagerBet entity.
+func newWagerBetMutation(c config, op Op, opts ...wagerbetOption) *WagerBetMutation {
+	m := &WagerBetMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWagerBet,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWagerBetID sets the ID field of the mutation.
+func withWagerBetID(id int) wagerbetOption {
+	return func(m *WagerBetMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WagerBet
+		)
+		m.oldValue = func(ctx context.Context) (*WagerBet, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WagerBet.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWagerBet sets the old WagerBet of the mutation.
+func withWagerBet(node *WagerBet) wagerbetOption {
+	return func(m *WagerBetMutation) {
+		m.oldValue = func(context.Context) (*WagerBet, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WagerBetMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WagerBetMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WagerBetMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WagerBetMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WagerBet.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWagerID sets the "wager_id" field.
+func (m *WagerBetMutation) SetWagerID(i int) {
+	m.wager = &i
+}
+
+// WagerID returns the value of the "wager_id" field in the mutation.
+func (m *WagerBetMutation) WagerID() (r int, exists bool) {
+	v := m.wager
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWagerID returns the old "wager_id" field's value of the WagerBet entity.
+// If the WagerBet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerBetMutation) OldWagerID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWagerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWagerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWagerID: %w", err)
+	}
+	return oldValue.WagerID, nil
+}
+
+// ResetWagerID resets all changes to the "wager_id" field.
+func (m *WagerBetMutation) ResetWagerID() {
+	m.wager = nil
+}
+
+// SetOptionID sets the "option_id" field.
+func (m *WagerBetMutation) SetOptionID(i int) {
+	m.option = &i
+}
+
+// OptionID returns the value of the "option_id" field in the mutation.
+func (m *WagerBetMutation) OptionID() (r int, exists bool) {
+	v := m.option
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOptionID returns the old "option_id" field's value of the WagerBet entity.
+// If the WagerBet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerBetMutation) OldOptionID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOptionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOptionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOptionID: %w", err)
+	}
+	return oldValue.OptionID, nil
+}
+
+// ResetOptionID resets all changes to the "option_id" field.
+func (m *WagerBetMutation) ResetOptionID() {
+	m.option = nil
+}
+
+// SetUserID sets the "user_id" field.
+func (m *WagerBetMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *WagerBetMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the WagerBet entity.
+// If the WagerBet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerBetMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *WagerBetMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetAmount sets the "amount" field.
+func (m *WagerBetMutation) SetAmount(i int) {
+	m.amount = &i
+	m.addamount = nil
+}
+
+// Amount returns the value of the "amount" field in the mutation.
+func (m *WagerBetMutation) Amount() (r int, exists bool) {
+	v := m.amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmount returns the old "amount" field's value of the WagerBet entity.
+// If the WagerBet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerBetMutation) OldAmount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmount: %w", err)
+	}
+	return oldValue.Amount, nil
+}
+
+// AddAmount adds i to the "amount" field.
+func (m *WagerBetMutation) AddAmount(i int) {
+	if m.addamount != nil {
+		*m.addamount += i
+	} else {
+		m.addamount = &i
+	}
+}
+
+// AddedAmount returns the value that was added to the "amount" field in this mutation.
+func (m *WagerBetMutation) AddedAmount() (r int, exists bool) {
+	v := m.addamount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmount resets all changes to the "amount" field.
+func (m *WagerBetMutation) ResetAmount() {
+	m.amount = nil
+	m.addamount = nil
+}
+
+// SetPayout sets the "payout" field.
+func (m *WagerBetMutation) SetPayout(i int) {
+	m.payout = &i
+	m.addpayout = nil
+}
+
+// Payout returns the value of the "payout" field in the mutation.
+func (m *WagerBetMutation) Payout() (r int, exists bool) {
+	v := m.payout
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPayout returns the old "payout" field's value of the WagerBet entity.
+// If the WagerBet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerBetMutation) OldPayout(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPayout is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPayout requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPayout: %w", err)
+	}
+	return oldValue.Payout, nil
+}
+
+// AddPayout adds i to the "payout" field.
+func (m *WagerBetMutation) AddPayout(i int) {
+	if m.addpayout != nil {
+		*m.addpayout += i
+	} else {
+		m.addpayout = &i
+	}
+}
+
+// AddedPayout returns the value that was added to the "payout" field in this mutation.
+func (m *WagerBetMutation) AddedPayout() (r int, exists bool) {
+	v := m.addpayout
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPayout resets all changes to the "payout" field.
+func (m *WagerBetMutation) ResetPayout() {
+	m.payout = nil
+	m.addpayout = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *WagerBetMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *WagerBetMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the WagerBet entity.
+// If the WagerBet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerBetMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *WagerBetMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *WagerBetMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *WagerBetMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the WagerBet entity.
+// If the WagerBet object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerBetMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *WagerBetMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// ClearWager clears the "wager" edge to the Wager entity.
+func (m *WagerBetMutation) ClearWager() {
+	m.clearedwager = true
+	m.clearedFields[wagerbet.FieldWagerID] = struct{}{}
+}
+
+// WagerCleared reports if the "wager" edge to the Wager entity was cleared.
+func (m *WagerBetMutation) WagerCleared() bool {
+	return m.clearedwager
+}
+
+// WagerIDs returns the "wager" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// WagerID instead. It exists only for internal usage by the builders.
+func (m *WagerBetMutation) WagerIDs() (ids []int) {
+	if id := m.wager; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetWager resets all changes to the "wager" edge.
+func (m *WagerBetMutation) ResetWager() {
+	m.wager = nil
+	m.clearedwager = false
+}
+
+// ClearOption clears the "option" edge to the WagerOption entity.
+func (m *WagerBetMutation) ClearOption() {
+	m.clearedoption = true
+	m.clearedFields[wagerbet.FieldOptionID] = struct{}{}
+}
+
+// OptionCleared reports if the "option" edge to the WagerOption entity was cleared.
+func (m *WagerBetMutation) OptionCleared() bool {
+	return m.clearedoption
+}
+
+// OptionIDs returns the "option" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// OptionID instead. It exists only for internal usage by the builders.
+func (m *WagerBetMutation) OptionIDs() (ids []int) {
+	if id := m.option; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetOption resets all changes to the "option" edge.
+func (m *WagerBetMutation) ResetOption() {
+	m.option = nil
+	m.clearedoption = false
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *WagerBetMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[wagerbet.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *WagerBetMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *WagerBetMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *WagerBetMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the WagerBetMutation builder.
+func (m *WagerBetMutation) Where(ps ...predicate.WagerBet) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WagerBetMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WagerBetMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WagerBet, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WagerBetMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WagerBetMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WagerBet).
+func (m *WagerBetMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WagerBetMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.wager != nil {
+		fields = append(fields, wagerbet.FieldWagerID)
+	}
+	if m.option != nil {
+		fields = append(fields, wagerbet.FieldOptionID)
+	}
+	if m.user != nil {
+		fields = append(fields, wagerbet.FieldUserID)
+	}
+	if m.amount != nil {
+		fields = append(fields, wagerbet.FieldAmount)
+	}
+	if m.payout != nil {
+		fields = append(fields, wagerbet.FieldPayout)
+	}
+	if m.created_at != nil {
+		fields = append(fields, wagerbet.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, wagerbet.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WagerBetMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case wagerbet.FieldWagerID:
+		return m.WagerID()
+	case wagerbet.FieldOptionID:
+		return m.OptionID()
+	case wagerbet.FieldUserID:
+		return m.UserID()
+	case wagerbet.FieldAmount:
+		return m.Amount()
+	case wagerbet.FieldPayout:
+		return m.Payout()
+	case wagerbet.FieldCreatedAt:
+		return m.CreatedAt()
+	case wagerbet.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WagerBetMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case wagerbet.FieldWagerID:
+		return m.OldWagerID(ctx)
+	case wagerbet.FieldOptionID:
+		return m.OldOptionID(ctx)
+	case wagerbet.FieldUserID:
+		return m.OldUserID(ctx)
+	case wagerbet.FieldAmount:
+		return m.OldAmount(ctx)
+	case wagerbet.FieldPayout:
+		return m.OldPayout(ctx)
+	case wagerbet.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case wagerbet.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown WagerBet field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WagerBetMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case wagerbet.FieldWagerID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWagerID(v)
+		return nil
+	case wagerbet.FieldOptionID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOptionID(v)
+		return nil
+	case wagerbet.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case wagerbet.FieldAmount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmount(v)
+		return nil
+	case wagerbet.FieldPayout:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPayout(v)
+		return nil
+	case wagerbet.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case wagerbet.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WagerBet field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WagerBetMutation) AddedFields() []string {
+	var fields []string
+	if m.addamount != nil {
+		fields = append(fields, wagerbet.FieldAmount)
+	}
+	if m.addpayout != nil {
+		fields = append(fields, wagerbet.FieldPayout)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WagerBetMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case wagerbet.FieldAmount:
+		return m.AddedAmount()
+	case wagerbet.FieldPayout:
+		return m.AddedPayout()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WagerBetMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case wagerbet.FieldAmount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmount(v)
+		return nil
+	case wagerbet.FieldPayout:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPayout(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WagerBet numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WagerBetMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WagerBetMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WagerBetMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WagerBet nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WagerBetMutation) ResetField(name string) error {
+	switch name {
+	case wagerbet.FieldWagerID:
+		m.ResetWagerID()
+		return nil
+	case wagerbet.FieldOptionID:
+		m.ResetOptionID()
+		return nil
+	case wagerbet.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case wagerbet.FieldAmount:
+		m.ResetAmount()
+		return nil
+	case wagerbet.FieldPayout:
+		m.ResetPayout()
+		return nil
+	case wagerbet.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case wagerbet.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown WagerBet field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WagerBetMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.wager != nil {
+		edges = append(edges, wagerbet.EdgeWager)
+	}
+	if m.option != nil {
+		edges = append(edges, wagerbet.EdgeOption)
+	}
+	if m.user != nil {
+		edges = append(edges, wagerbet.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WagerBetMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case wagerbet.EdgeWager:
+		if id := m.wager; id != nil {
+			return []ent.Value{*id}
+		}
+	case wagerbet.EdgeOption:
+		if id := m.option; id != nil {
+			return []ent.Value{*id}
+		}
+	case wagerbet.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WagerBetMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WagerBetMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WagerBetMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.clearedwager {
+		edges = append(edges, wagerbet.EdgeWager)
+	}
+	if m.clearedoption {
+		edges = append(edges, wagerbet.EdgeOption)
+	}
+	if m.cleareduser {
+		edges = append(edges, wagerbet.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WagerBetMutation) EdgeCleared(name string) bool {
+	switch name {
+	case wagerbet.EdgeWager:
+		return m.clearedwager
+	case wagerbet.EdgeOption:
+		return m.clearedoption
+	case wagerbet.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WagerBetMutation) ClearEdge(name string) error {
+	switch name {
+	case wagerbet.EdgeWager:
+		m.ClearWager()
+		return nil
+	case wagerbet.EdgeOption:
+		m.ClearOption()
+		return nil
+	case wagerbet.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown WagerBet unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WagerBetMutation) ResetEdge(name string) error {
+	switch name {
+	case wagerbet.EdgeWager:
+		m.ResetWager()
+		return nil
+	case wagerbet.EdgeOption:
+		m.ResetOption()
+		return nil
+	case wagerbet.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown WagerBet edge %s", name)
+}
+
+// WagerOptionMutation represents an operation that mutates the WagerOption nodes in the graph.
+type WagerOptionMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	position      *int
+	addposition   *int
+	text          *string
+	pool          *int
+	addpool       *int
+	bettors       *int
+	addbettors    *int
+	clearedFields map[string]struct{}
+	wager         *int
+	clearedwager  bool
+	bets          map[int]struct{}
+	removedbets   map[int]struct{}
+	clearedbets   bool
+	done          bool
+	oldValue      func(context.Context) (*WagerOption, error)
+	predicates    []predicate.WagerOption
+}
+
+var _ ent.Mutation = (*WagerOptionMutation)(nil)
+
+// wageroptionOption allows management of the mutation configuration using functional options.
+type wageroptionOption func(*WagerOptionMutation)
+
+// newWagerOptionMutation creates new mutation for the WagerOption entity.
+func newWagerOptionMutation(c config, op Op, opts ...wageroptionOption) *WagerOptionMutation {
+	m := &WagerOptionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeWagerOption,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withWagerOptionID sets the ID field of the mutation.
+func withWagerOptionID(id int) wageroptionOption {
+	return func(m *WagerOptionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *WagerOption
+		)
+		m.oldValue = func(ctx context.Context) (*WagerOption, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().WagerOption.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withWagerOption sets the old WagerOption of the mutation.
+func withWagerOption(node *WagerOption) wageroptionOption {
+	return func(m *WagerOptionMutation) {
+		m.oldValue = func(context.Context) (*WagerOption, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m WagerOptionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m WagerOptionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *WagerOptionMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *WagerOptionMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().WagerOption.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetWagerID sets the "wager_id" field.
+func (m *WagerOptionMutation) SetWagerID(i int) {
+	m.wager = &i
+}
+
+// WagerID returns the value of the "wager_id" field in the mutation.
+func (m *WagerOptionMutation) WagerID() (r int, exists bool) {
+	v := m.wager
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWagerID returns the old "wager_id" field's value of the WagerOption entity.
+// If the WagerOption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerOptionMutation) OldWagerID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWagerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWagerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWagerID: %w", err)
+	}
+	return oldValue.WagerID, nil
+}
+
+// ResetWagerID resets all changes to the "wager_id" field.
+func (m *WagerOptionMutation) ResetWagerID() {
+	m.wager = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *WagerOptionMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *WagerOptionMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the WagerOption entity.
+// If the WagerOption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerOptionMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *WagerOptionMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *WagerOptionMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *WagerOptionMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// SetText sets the "text" field.
+func (m *WagerOptionMutation) SetText(s string) {
+	m.text = &s
+}
+
+// Text returns the value of the "text" field in the mutation.
+func (m *WagerOptionMutation) Text() (r string, exists bool) {
+	v := m.text
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldText returns the old "text" field's value of the WagerOption entity.
+// If the WagerOption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerOptionMutation) OldText(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldText is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldText requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldText: %w", err)
+	}
+	return oldValue.Text, nil
+}
+
+// ResetText resets all changes to the "text" field.
+func (m *WagerOptionMutation) ResetText() {
+	m.text = nil
+}
+
+// SetPool sets the "pool" field.
+func (m *WagerOptionMutation) SetPool(i int) {
+	m.pool = &i
+	m.addpool = nil
+}
+
+// Pool returns the value of the "pool" field in the mutation.
+func (m *WagerOptionMutation) Pool() (r int, exists bool) {
+	v := m.pool
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPool returns the old "pool" field's value of the WagerOption entity.
+// If the WagerOption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerOptionMutation) OldPool(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPool is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPool requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPool: %w", err)
+	}
+	return oldValue.Pool, nil
+}
+
+// AddPool adds i to the "pool" field.
+func (m *WagerOptionMutation) AddPool(i int) {
+	if m.addpool != nil {
+		*m.addpool += i
+	} else {
+		m.addpool = &i
+	}
+}
+
+// AddedPool returns the value that was added to the "pool" field in this mutation.
+func (m *WagerOptionMutation) AddedPool() (r int, exists bool) {
+	v := m.addpool
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPool resets all changes to the "pool" field.
+func (m *WagerOptionMutation) ResetPool() {
+	m.pool = nil
+	m.addpool = nil
+}
+
+// SetBettors sets the "bettors" field.
+func (m *WagerOptionMutation) SetBettors(i int) {
+	m.bettors = &i
+	m.addbettors = nil
+}
+
+// Bettors returns the value of the "bettors" field in the mutation.
+func (m *WagerOptionMutation) Bettors() (r int, exists bool) {
+	v := m.bettors
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBettors returns the old "bettors" field's value of the WagerOption entity.
+// If the WagerOption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WagerOptionMutation) OldBettors(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBettors is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBettors requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBettors: %w", err)
+	}
+	return oldValue.Bettors, nil
+}
+
+// AddBettors adds i to the "bettors" field.
+func (m *WagerOptionMutation) AddBettors(i int) {
+	if m.addbettors != nil {
+		*m.addbettors += i
+	} else {
+		m.addbettors = &i
+	}
+}
+
+// AddedBettors returns the value that was added to the "bettors" field in this mutation.
+func (m *WagerOptionMutation) AddedBettors() (r int, exists bool) {
+	v := m.addbettors
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBettors resets all changes to the "bettors" field.
+func (m *WagerOptionMutation) ResetBettors() {
+	m.bettors = nil
+	m.addbettors = nil
+}
+
+// ClearWager clears the "wager" edge to the Wager entity.
+func (m *WagerOptionMutation) ClearWager() {
+	m.clearedwager = true
+	m.clearedFields[wageroption.FieldWagerID] = struct{}{}
+}
+
+// WagerCleared reports if the "wager" edge to the Wager entity was cleared.
+func (m *WagerOptionMutation) WagerCleared() bool {
+	return m.clearedwager
+}
+
+// WagerIDs returns the "wager" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// WagerID instead. It exists only for internal usage by the builders.
+func (m *WagerOptionMutation) WagerIDs() (ids []int) {
+	if id := m.wager; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetWager resets all changes to the "wager" edge.
+func (m *WagerOptionMutation) ResetWager() {
+	m.wager = nil
+	m.clearedwager = false
+}
+
+// AddBetIDs adds the "bets" edge to the WagerBet entity by ids.
+func (m *WagerOptionMutation) AddBetIDs(ids ...int) {
+	if m.bets == nil {
+		m.bets = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.bets[ids[i]] = struct{}{}
+	}
+}
+
+// ClearBets clears the "bets" edge to the WagerBet entity.
+func (m *WagerOptionMutation) ClearBets() {
+	m.clearedbets = true
+}
+
+// BetsCleared reports if the "bets" edge to the WagerBet entity was cleared.
+func (m *WagerOptionMutation) BetsCleared() bool {
+	return m.clearedbets
+}
+
+// RemoveBetIDs removes the "bets" edge to the WagerBet entity by IDs.
+func (m *WagerOptionMutation) RemoveBetIDs(ids ...int) {
+	if m.removedbets == nil {
+		m.removedbets = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.bets, ids[i])
+		m.removedbets[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedBets returns the removed IDs of the "bets" edge to the WagerBet entity.
+func (m *WagerOptionMutation) RemovedBetsIDs() (ids []int) {
+	for id := range m.removedbets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// BetsIDs returns the "bets" edge IDs in the mutation.
+func (m *WagerOptionMutation) BetsIDs() (ids []int) {
+	for id := range m.bets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetBets resets all changes to the "bets" edge.
+func (m *WagerOptionMutation) ResetBets() {
+	m.bets = nil
+	m.clearedbets = false
+	m.removedbets = nil
+}
+
+// Where appends a list predicates to the WagerOptionMutation builder.
+func (m *WagerOptionMutation) Where(ps ...predicate.WagerOption) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the WagerOptionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *WagerOptionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.WagerOption, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *WagerOptionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *WagerOptionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (WagerOption).
+func (m *WagerOptionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *WagerOptionMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.wager != nil {
+		fields = append(fields, wageroption.FieldWagerID)
+	}
+	if m.position != nil {
+		fields = append(fields, wageroption.FieldPosition)
+	}
+	if m.text != nil {
+		fields = append(fields, wageroption.FieldText)
+	}
+	if m.pool != nil {
+		fields = append(fields, wageroption.FieldPool)
+	}
+	if m.bettors != nil {
+		fields = append(fields, wageroption.FieldBettors)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *WagerOptionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case wageroption.FieldWagerID:
+		return m.WagerID()
+	case wageroption.FieldPosition:
+		return m.Position()
+	case wageroption.FieldText:
+		return m.Text()
+	case wageroption.FieldPool:
+		return m.Pool()
+	case wageroption.FieldBettors:
+		return m.Bettors()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *WagerOptionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case wageroption.FieldWagerID:
+		return m.OldWagerID(ctx)
+	case wageroption.FieldPosition:
+		return m.OldPosition(ctx)
+	case wageroption.FieldText:
+		return m.OldText(ctx)
+	case wageroption.FieldPool:
+		return m.OldPool(ctx)
+	case wageroption.FieldBettors:
+		return m.OldBettors(ctx)
+	}
+	return nil, fmt.Errorf("unknown WagerOption field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WagerOptionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case wageroption.FieldWagerID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWagerID(v)
+		return nil
+	case wageroption.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	case wageroption.FieldText:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetText(v)
+		return nil
+	case wageroption.FieldPool:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPool(v)
+		return nil
+	case wageroption.FieldBettors:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBettors(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WagerOption field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *WagerOptionMutation) AddedFields() []string {
+	var fields []string
+	if m.addposition != nil {
+		fields = append(fields, wageroption.FieldPosition)
+	}
+	if m.addpool != nil {
+		fields = append(fields, wageroption.FieldPool)
+	}
+	if m.addbettors != nil {
+		fields = append(fields, wageroption.FieldBettors)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *WagerOptionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case wageroption.FieldPosition:
+		return m.AddedPosition()
+	case wageroption.FieldPool:
+		return m.AddedPool()
+	case wageroption.FieldBettors:
+		return m.AddedBettors()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *WagerOptionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case wageroption.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	case wageroption.FieldPool:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPool(v)
+		return nil
+	case wageroption.FieldBettors:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBettors(v)
+		return nil
+	}
+	return fmt.Errorf("unknown WagerOption numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *WagerOptionMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *WagerOptionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *WagerOptionMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown WagerOption nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *WagerOptionMutation) ResetField(name string) error {
+	switch name {
+	case wageroption.FieldWagerID:
+		m.ResetWagerID()
+		return nil
+	case wageroption.FieldPosition:
+		m.ResetPosition()
+		return nil
+	case wageroption.FieldText:
+		m.ResetText()
+		return nil
+	case wageroption.FieldPool:
+		m.ResetPool()
+		return nil
+	case wageroption.FieldBettors:
+		m.ResetBettors()
+		return nil
+	}
+	return fmt.Errorf("unknown WagerOption field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *WagerOptionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.wager != nil {
+		edges = append(edges, wageroption.EdgeWager)
+	}
+	if m.bets != nil {
+		edges = append(edges, wageroption.EdgeBets)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *WagerOptionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case wageroption.EdgeWager:
+		if id := m.wager; id != nil {
+			return []ent.Value{*id}
+		}
+	case wageroption.EdgeBets:
+		ids := make([]ent.Value, 0, len(m.bets))
+		for id := range m.bets {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *WagerOptionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.removedbets != nil {
+		edges = append(edges, wageroption.EdgeBets)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *WagerOptionMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case wageroption.EdgeBets:
+		ids := make([]ent.Value, 0, len(m.removedbets))
+		for id := range m.removedbets {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *WagerOptionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedwager {
+		edges = append(edges, wageroption.EdgeWager)
+	}
+	if m.clearedbets {
+		edges = append(edges, wageroption.EdgeBets)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *WagerOptionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case wageroption.EdgeWager:
+		return m.clearedwager
+	case wageroption.EdgeBets:
+		return m.clearedbets
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *WagerOptionMutation) ClearEdge(name string) error {
+	switch name {
+	case wageroption.EdgeWager:
+		m.ClearWager()
+		return nil
+	}
+	return fmt.Errorf("unknown WagerOption unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *WagerOptionMutation) ResetEdge(name string) error {
+	switch name {
+	case wageroption.EdgeWager:
+		m.ResetWager()
+		return nil
+	case wageroption.EdgeBets:
+		m.ResetBets()
+		return nil
+	}
+	return fmt.Errorf("unknown WagerOption edge %s", name)
 }

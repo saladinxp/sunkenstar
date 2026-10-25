@@ -37,6 +37,9 @@ import (
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
+	"sunkenstar/internal/ent/wager"
+	"sunkenstar/internal/ent/wagerbet"
+	"sunkenstar/internal/ent/wageroption"
 	"sync"
 
 	"entgo.io/ent"
@@ -132,6 +135,9 @@ func checkColumn(t, c string) error {
 			userbadge.Table:    userbadge.ValidColumn,
 			userframe.Table:    userframe.ValidColumn,
 			usertoken.Table:    usertoken.ValidColumn,
+			wager.Table:        wager.ValidColumn,
+			wagerbet.Table:     wagerbet.ValidColumn,
+			wageroption.Table:  wageroption.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

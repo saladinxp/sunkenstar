@@ -34,6 +34,9 @@ import (
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
+	"sunkenstar/internal/ent/wager"
+	"sunkenstar/internal/ent/wagerbet"
+	"sunkenstar/internal/ent/wageroption"
 	"time"
 )
 
@@ -770,14 +773,18 @@ func init() {
 	threadDescIsPoll := threadFields[18].Descriptor()
 	// thread.DefaultIsPoll holds the default value on creation for the is_poll field.
 	thread.DefaultIsPoll = threadDescIsPoll.Default.(bool)
+	// threadDescIsWager is the schema descriptor for is_wager field.
+	threadDescIsWager := threadFields[19].Descriptor()
+	// thread.DefaultIsWager holds the default value on creation for the is_wager field.
+	thread.DefaultIsWager = threadDescIsWager.Default.(bool)
 	// threadDescTopicDay is the schema descriptor for topic_day field.
-	threadDescTopicDay := threadFields[19].Descriptor()
+	threadDescTopicDay := threadFields[20].Descriptor()
 	// thread.DefaultTopicDay holds the default value on creation for the topic_day field.
 	thread.DefaultTopicDay = threadDescTopicDay.Default.(string)
 	// thread.TopicDayValidator is a validator for the "topic_day" field. It is called by the builders before save.
 	thread.TopicDayValidator = threadDescTopicDay.Validators[0].(func(string) error)
 	// threadDescTopic is the schema descriptor for topic field.
-	threadDescTopic := threadFields[20].Descriptor()
+	threadDescTopic := threadFields[21].Descriptor()
 	// thread.DefaultTopic holds the default value on creation for the topic field.
 	thread.DefaultTopic = threadDescTopic.Default.(string)
 	// thread.TopicValidator is a validator for the "topic" field. It is called by the builders before save.
@@ -1075,4 +1082,84 @@ func init() {
 	usertokenDescCreatedAt := usertokenFields[5].Descriptor()
 	// usertoken.DefaultCreatedAt holds the default value on creation for the created_at field.
 	usertoken.DefaultCreatedAt = usertokenDescCreatedAt.Default.(func() time.Time)
+	wagerFields := schema.Wager{}.Fields()
+	_ = wagerFields
+	// wagerDescQuestion is the schema descriptor for question field.
+	wagerDescQuestion := wagerFields[1].Descriptor()
+	// wager.DefaultQuestion holds the default value on creation for the question field.
+	wager.DefaultQuestion = wagerDescQuestion.Default.(string)
+	// wager.QuestionValidator is a validator for the "question" field. It is called by the builders before save.
+	wager.QuestionValidator = wagerDescQuestion.Validators[0].(func(string) error)
+	// wagerDescPool is the schema descriptor for pool field.
+	wagerDescPool := wagerFields[7].Descriptor()
+	// wager.DefaultPool holds the default value on creation for the pool field.
+	wager.DefaultPool = wagerDescPool.Default.(int)
+	// wager.PoolValidator is a validator for the "pool" field. It is called by the builders before save.
+	wager.PoolValidator = wagerDescPool.Validators[0].(func(int) error)
+	// wagerDescBettors is the schema descriptor for bettors field.
+	wagerDescBettors := wagerFields[8].Descriptor()
+	// wager.DefaultBettors holds the default value on creation for the bettors field.
+	wager.DefaultBettors = wagerDescBettors.Default.(int)
+	// wager.BettorsValidator is a validator for the "bettors" field. It is called by the builders before save.
+	wager.BettorsValidator = wagerDescBettors.Validators[0].(func(int) error)
+	// wagerDescCreatedAt is the schema descriptor for created_at field.
+	wagerDescCreatedAt := wagerFields[9].Descriptor()
+	// wager.DefaultCreatedAt holds the default value on creation for the created_at field.
+	wager.DefaultCreatedAt = wagerDescCreatedAt.Default.(func() time.Time)
+	wagerbetFields := schema.WagerBet{}.Fields()
+	_ = wagerbetFields
+	// wagerbetDescAmount is the schema descriptor for amount field.
+	wagerbetDescAmount := wagerbetFields[3].Descriptor()
+	// wagerbet.AmountValidator is a validator for the "amount" field. It is called by the builders before save.
+	wagerbet.AmountValidator = wagerbetDescAmount.Validators[0].(func(int) error)
+	// wagerbetDescPayout is the schema descriptor for payout field.
+	wagerbetDescPayout := wagerbetFields[4].Descriptor()
+	// wagerbet.DefaultPayout holds the default value on creation for the payout field.
+	wagerbet.DefaultPayout = wagerbetDescPayout.Default.(int)
+	// wagerbet.PayoutValidator is a validator for the "payout" field. It is called by the builders before save.
+	wagerbet.PayoutValidator = wagerbetDescPayout.Validators[0].(func(int) error)
+	// wagerbetDescCreatedAt is the schema descriptor for created_at field.
+	wagerbetDescCreatedAt := wagerbetFields[5].Descriptor()
+	// wagerbet.DefaultCreatedAt holds the default value on creation for the created_at field.
+	wagerbet.DefaultCreatedAt = wagerbetDescCreatedAt.Default.(func() time.Time)
+	// wagerbetDescUpdatedAt is the schema descriptor for updated_at field.
+	wagerbetDescUpdatedAt := wagerbetFields[6].Descriptor()
+	// wagerbet.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	wagerbet.DefaultUpdatedAt = wagerbetDescUpdatedAt.Default.(func() time.Time)
+	wageroptionFields := schema.WagerOption{}.Fields()
+	_ = wageroptionFields
+	// wageroptionDescPosition is the schema descriptor for position field.
+	wageroptionDescPosition := wageroptionFields[1].Descriptor()
+	// wageroption.PositionValidator is a validator for the "position" field. It is called by the builders before save.
+	wageroption.PositionValidator = wageroptionDescPosition.Validators[0].(func(int) error)
+	// wageroptionDescText is the schema descriptor for text field.
+	wageroptionDescText := wageroptionFields[2].Descriptor()
+	// wageroption.TextValidator is a validator for the "text" field. It is called by the builders before save.
+	wageroption.TextValidator = func() func(string) error {
+		validators := wageroptionDescText.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(text string) error {
+			for _, fn := range fns {
+				if err := fn(text); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// wageroptionDescPool is the schema descriptor for pool field.
+	wageroptionDescPool := wageroptionFields[3].Descriptor()
+	// wageroption.DefaultPool holds the default value on creation for the pool field.
+	wageroption.DefaultPool = wageroptionDescPool.Default.(int)
+	// wageroption.PoolValidator is a validator for the "pool" field. It is called by the builders before save.
+	wageroption.PoolValidator = wageroptionDescPool.Validators[0].(func(int) error)
+	// wageroptionDescBettors is the schema descriptor for bettors field.
+	wageroptionDescBettors := wageroptionFields[4].Descriptor()
+	// wageroption.DefaultBettors holds the default value on creation for the bettors field.
+	wageroption.DefaultBettors = wageroptionDescBettors.Default.(int)
+	// wageroption.BettorsValidator is a validator for the "bettors" field. It is called by the builders before save.
+	wageroption.BettorsValidator = wageroptionDescBettors.Validators[0].(func(int) error)
 }

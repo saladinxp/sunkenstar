@@ -11,6 +11,8 @@ import (
 // 或者在楼中楼里评论了他的楼层、回复了他的评论、@ 了他（comment_id 是那条评论），或者抽楼时抽中了他的楼层（draw），
 // 或者他沉下去的主题被"今日沉星"捞了起来（salvage，挂在 1 楼上，触发的人记成他自己），
 // 或者有人给他的楼层打赏了星砂（tip，触发的人是最近打赏的那个，同一层楼的打赏合成一条）。
+// 或者他押过的竞猜开奖了（wager_win 押中、wager_lose 没押中）或者退回了星砂（wager_refund：作废、没人押中），
+// 这三种挂在竞猜帖的 1 楼上，触发的人是开奖或作废的人（自动作废时是楼主）。
 // 一层楼对同一个人最多一条通知（几种情况同时满足时只留最重要的一种）；楼中楼的通知会更新成最新的一条、重新算未读。
 // 楼层、主题或评论被删掉后通知不显示，所以这里不存标题和摘要，显示时现查。
 type Notification struct{ ent.Schema }
@@ -21,7 +23,7 @@ func (Notification) Fields() []ent.Field {
 		field.Int("actor_id"),            // 触发通知的人（回帖、评论、@ 人的作者）
 		field.Int("post_id").Immutable(),
 		field.Int("comment_id").Optional().Nillable(),
-		field.Enum("kind").Values("reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip"),
+		field.Enum("kind").Values("reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund"),
 		field.Time("read_at").Optional().Nillable(),
 		field.Time("created_at").Default(now),
 	}

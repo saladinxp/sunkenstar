@@ -41,6 +41,9 @@ import (
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/userframe"
 	"sunkenstar/internal/ent/usertoken"
+	"sunkenstar/internal/ent/wager"
+	"sunkenstar/internal/ent/wagerbet"
+	"sunkenstar/internal/ent/wageroption"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
@@ -115,6 +118,12 @@ type Client struct {
 	UserFrame *UserFrameClient
 	// UserToken is the client for interacting with the UserToken builders.
 	UserToken *UserTokenClient
+	// Wager is the client for interacting with the Wager builders.
+	Wager *WagerClient
+	// WagerBet is the client for interacting with the WagerBet builders.
+	WagerBet *WagerBetClient
+	// WagerOption is the client for interacting with the WagerOption builders.
+	WagerOption *WagerOptionClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -156,6 +165,9 @@ func (c *Client) init() {
 	c.UserBadge = NewUserBadgeClient(c.config)
 	c.UserFrame = NewUserFrameClient(c.config)
 	c.UserToken = NewUserTokenClient(c.config)
+	c.Wager = NewWagerClient(c.config)
+	c.WagerBet = NewWagerBetClient(c.config)
+	c.WagerOption = NewWagerOptionClient(c.config)
 }
 
 type (
@@ -278,6 +290,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		UserBadge:    NewUserBadgeClient(cfg),
 		UserFrame:    NewUserFrameClient(cfg),
 		UserToken:    NewUserTokenClient(cfg),
+		Wager:        NewWagerClient(cfg),
+		WagerBet:     NewWagerBetClient(cfg),
+		WagerOption:  NewWagerOptionClient(cfg),
 	}, nil
 }
 
@@ -327,6 +342,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		UserBadge:    NewUserBadgeClient(cfg),
 		UserFrame:    NewUserFrameClient(cfg),
 		UserToken:    NewUserTokenClient(cfg),
+		Wager:        NewWagerClient(cfg),
+		WagerBet:     NewWagerBetClient(cfg),
+		WagerOption:  NewWagerOptionClient(cfg),
 	}, nil
 }
 
@@ -360,7 +378,7 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Draw, c.DrawWinner, c.ExpLog, c.Identity, c.ModLog, c.Notification,
 		c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report,
 		c.Salvage, c.Session, c.Setting, c.Thread, c.Tip, c.Upload, c.User,
-		c.UserBadge, c.UserFrame, c.UserToken,
+		c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -374,7 +392,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Draw, c.DrawWinner, c.ExpLog, c.Identity, c.ModLog, c.Notification,
 		c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report,
 		c.Salvage, c.Session, c.Setting, c.Thread, c.Tip, c.Upload, c.User,
-		c.UserBadge, c.UserFrame, c.UserToken,
+		c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -443,6 +461,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.UserFrame.mutate(ctx, m)
 	case *UserTokenMutation:
 		return c.UserToken.mutate(ctx, m)
+	case *WagerMutation:
+		return c.Wager.mutate(ctx, m)
+	case *WagerBetMutation:
+		return c.WagerBet.mutate(ctx, m)
+	case *WagerOptionMutation:
+		return c.WagerOption.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
 	}
@@ -4447,6 +4471,22 @@ func (c *ThreadClient) QueryPoll(_m *Thread) *PollQuery {
 	return query
 }
 
+// QueryWager queries the wager edge of a Thread.
+func (c *ThreadClient) QueryWager(_m *Thread) *WagerQuery {
+	query := (&WagerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, id),
+			sqlgraph.To(wager.Table, wager.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, thread.WagerTable, thread.WagerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryDraws queries the draws edge of a Thread.
 func (c *ThreadClient) QueryDraws(_m *Thread) *DrawQuery {
 	query := (&DrawClient{config: c.config}).Query()
@@ -5374,6 +5414,22 @@ func (c *UserClient) QueryFrames(_m *User) *UserFrameQuery {
 	return query
 }
 
+// QueryWagerBets queries the wager_bets edge of a User.
+func (c *UserClient) QueryWagerBets(_m *User) *WagerBetQuery {
+	query := (&WagerBetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(wagerbet.Table, wagerbet.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.WagerBetsTable, user.WagerBetsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -5846,19 +5902,548 @@ func (c *UserTokenClient) mutate(ctx context.Context, m *UserTokenMutation) (Val
 	}
 }
 
+// WagerClient is a client for the Wager schema.
+type WagerClient struct {
+	config
+}
+
+// NewWagerClient returns a client for the Wager from the given config.
+func NewWagerClient(c config) *WagerClient {
+	return &WagerClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `wager.Hooks(f(g(h())))`.
+func (c *WagerClient) Use(hooks ...Hook) {
+	c.hooks.Wager = append(c.hooks.Wager, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `wager.Intercept(f(g(h())))`.
+func (c *WagerClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Wager = append(c.inters.Wager, interceptors...)
+}
+
+// Create returns a builder for creating a Wager entity.
+func (c *WagerClient) Create() *WagerCreate {
+	mutation := newWagerMutation(c.config, OpCreate)
+	return &WagerCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Wager entities.
+func (c *WagerClient) CreateBulk(builders ...*WagerCreate) *WagerCreateBulk {
+	return &WagerCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WagerClient) MapCreateBulk(slice any, setFunc func(*WagerCreate, int)) *WagerCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WagerCreateBulk{err: fmt.Errorf("calling to WagerClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WagerCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WagerCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Wager.
+func (c *WagerClient) Update() *WagerUpdate {
+	mutation := newWagerMutation(c.config, OpUpdate)
+	return &WagerUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WagerClient) UpdateOne(_m *Wager) *WagerUpdateOne {
+	mutation := newWagerMutation(c.config, OpUpdateOne, withWager(_m))
+	return &WagerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WagerClient) UpdateOneID(id int) *WagerUpdateOne {
+	mutation := newWagerMutation(c.config, OpUpdateOne, withWagerID(id))
+	return &WagerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Wager.
+func (c *WagerClient) Delete() *WagerDelete {
+	mutation := newWagerMutation(c.config, OpDelete)
+	return &WagerDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WagerClient) DeleteOne(_m *Wager) *WagerDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WagerClient) DeleteOneID(id int) *WagerDeleteOne {
+	builder := c.Delete().Where(wager.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WagerDeleteOne{builder}
+}
+
+// Query returns a query builder for Wager.
+func (c *WagerClient) Query() *WagerQuery {
+	return &WagerQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWager},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Wager entity by its id.
+func (c *WagerClient) Get(ctx context.Context, id int) (*Wager, error) {
+	return c.Query().Where(wager.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WagerClient) GetX(ctx context.Context, id int) *Wager {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryThread queries the thread edge of a Wager.
+func (c *WagerClient) QueryThread(_m *Wager) *ThreadQuery {
+	query := (&ThreadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(wager.Table, wager.FieldID, id),
+			sqlgraph.To(thread.Table, thread.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, wager.ThreadTable, wager.ThreadColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryOptions queries the options edge of a Wager.
+func (c *WagerClient) QueryOptions(_m *Wager) *WagerOptionQuery {
+	query := (&WagerOptionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(wager.Table, wager.FieldID, id),
+			sqlgraph.To(wageroption.Table, wageroption.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, wager.OptionsTable, wager.OptionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryBets queries the bets edge of a Wager.
+func (c *WagerClient) QueryBets(_m *Wager) *WagerBetQuery {
+	query := (&WagerBetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(wager.Table, wager.FieldID, id),
+			sqlgraph.To(wagerbet.Table, wagerbet.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, wager.BetsTable, wager.BetsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *WagerClient) Hooks() []Hook {
+	return c.hooks.Wager
+}
+
+// Interceptors returns the client interceptors.
+func (c *WagerClient) Interceptors() []Interceptor {
+	return c.inters.Wager
+}
+
+func (c *WagerClient) mutate(ctx context.Context, m *WagerMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WagerCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WagerUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WagerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WagerDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Wager mutation op: %q", m.Op())
+	}
+}
+
+// WagerBetClient is a client for the WagerBet schema.
+type WagerBetClient struct {
+	config
+}
+
+// NewWagerBetClient returns a client for the WagerBet from the given config.
+func NewWagerBetClient(c config) *WagerBetClient {
+	return &WagerBetClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `wagerbet.Hooks(f(g(h())))`.
+func (c *WagerBetClient) Use(hooks ...Hook) {
+	c.hooks.WagerBet = append(c.hooks.WagerBet, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `wagerbet.Intercept(f(g(h())))`.
+func (c *WagerBetClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WagerBet = append(c.inters.WagerBet, interceptors...)
+}
+
+// Create returns a builder for creating a WagerBet entity.
+func (c *WagerBetClient) Create() *WagerBetCreate {
+	mutation := newWagerBetMutation(c.config, OpCreate)
+	return &WagerBetCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WagerBet entities.
+func (c *WagerBetClient) CreateBulk(builders ...*WagerBetCreate) *WagerBetCreateBulk {
+	return &WagerBetCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WagerBetClient) MapCreateBulk(slice any, setFunc func(*WagerBetCreate, int)) *WagerBetCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WagerBetCreateBulk{err: fmt.Errorf("calling to WagerBetClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WagerBetCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WagerBetCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WagerBet.
+func (c *WagerBetClient) Update() *WagerBetUpdate {
+	mutation := newWagerBetMutation(c.config, OpUpdate)
+	return &WagerBetUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WagerBetClient) UpdateOne(_m *WagerBet) *WagerBetUpdateOne {
+	mutation := newWagerBetMutation(c.config, OpUpdateOne, withWagerBet(_m))
+	return &WagerBetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WagerBetClient) UpdateOneID(id int) *WagerBetUpdateOne {
+	mutation := newWagerBetMutation(c.config, OpUpdateOne, withWagerBetID(id))
+	return &WagerBetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WagerBet.
+func (c *WagerBetClient) Delete() *WagerBetDelete {
+	mutation := newWagerBetMutation(c.config, OpDelete)
+	return &WagerBetDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WagerBetClient) DeleteOne(_m *WagerBet) *WagerBetDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WagerBetClient) DeleteOneID(id int) *WagerBetDeleteOne {
+	builder := c.Delete().Where(wagerbet.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WagerBetDeleteOne{builder}
+}
+
+// Query returns a query builder for WagerBet.
+func (c *WagerBetClient) Query() *WagerBetQuery {
+	return &WagerBetQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWagerBet},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WagerBet entity by its id.
+func (c *WagerBetClient) Get(ctx context.Context, id int) (*WagerBet, error) {
+	return c.Query().Where(wagerbet.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WagerBetClient) GetX(ctx context.Context, id int) *WagerBet {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryWager queries the wager edge of a WagerBet.
+func (c *WagerBetClient) QueryWager(_m *WagerBet) *WagerQuery {
+	query := (&WagerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(wagerbet.Table, wagerbet.FieldID, id),
+			sqlgraph.To(wager.Table, wager.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, wagerbet.WagerTable, wagerbet.WagerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryOption queries the option edge of a WagerBet.
+func (c *WagerBetClient) QueryOption(_m *WagerBet) *WagerOptionQuery {
+	query := (&WagerOptionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(wagerbet.Table, wagerbet.FieldID, id),
+			sqlgraph.To(wageroption.Table, wageroption.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, wagerbet.OptionTable, wagerbet.OptionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryUser queries the user edge of a WagerBet.
+func (c *WagerBetClient) QueryUser(_m *WagerBet) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(wagerbet.Table, wagerbet.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, wagerbet.UserTable, wagerbet.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *WagerBetClient) Hooks() []Hook {
+	return c.hooks.WagerBet
+}
+
+// Interceptors returns the client interceptors.
+func (c *WagerBetClient) Interceptors() []Interceptor {
+	return c.inters.WagerBet
+}
+
+func (c *WagerBetClient) mutate(ctx context.Context, m *WagerBetMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WagerBetCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WagerBetUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WagerBetUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WagerBetDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WagerBet mutation op: %q", m.Op())
+	}
+}
+
+// WagerOptionClient is a client for the WagerOption schema.
+type WagerOptionClient struct {
+	config
+}
+
+// NewWagerOptionClient returns a client for the WagerOption from the given config.
+func NewWagerOptionClient(c config) *WagerOptionClient {
+	return &WagerOptionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `wageroption.Hooks(f(g(h())))`.
+func (c *WagerOptionClient) Use(hooks ...Hook) {
+	c.hooks.WagerOption = append(c.hooks.WagerOption, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `wageroption.Intercept(f(g(h())))`.
+func (c *WagerOptionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.WagerOption = append(c.inters.WagerOption, interceptors...)
+}
+
+// Create returns a builder for creating a WagerOption entity.
+func (c *WagerOptionClient) Create() *WagerOptionCreate {
+	mutation := newWagerOptionMutation(c.config, OpCreate)
+	return &WagerOptionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of WagerOption entities.
+func (c *WagerOptionClient) CreateBulk(builders ...*WagerOptionCreate) *WagerOptionCreateBulk {
+	return &WagerOptionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *WagerOptionClient) MapCreateBulk(slice any, setFunc func(*WagerOptionCreate, int)) *WagerOptionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &WagerOptionCreateBulk{err: fmt.Errorf("calling to WagerOptionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*WagerOptionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &WagerOptionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for WagerOption.
+func (c *WagerOptionClient) Update() *WagerOptionUpdate {
+	mutation := newWagerOptionMutation(c.config, OpUpdate)
+	return &WagerOptionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *WagerOptionClient) UpdateOne(_m *WagerOption) *WagerOptionUpdateOne {
+	mutation := newWagerOptionMutation(c.config, OpUpdateOne, withWagerOption(_m))
+	return &WagerOptionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *WagerOptionClient) UpdateOneID(id int) *WagerOptionUpdateOne {
+	mutation := newWagerOptionMutation(c.config, OpUpdateOne, withWagerOptionID(id))
+	return &WagerOptionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for WagerOption.
+func (c *WagerOptionClient) Delete() *WagerOptionDelete {
+	mutation := newWagerOptionMutation(c.config, OpDelete)
+	return &WagerOptionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *WagerOptionClient) DeleteOne(_m *WagerOption) *WagerOptionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *WagerOptionClient) DeleteOneID(id int) *WagerOptionDeleteOne {
+	builder := c.Delete().Where(wageroption.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &WagerOptionDeleteOne{builder}
+}
+
+// Query returns a query builder for WagerOption.
+func (c *WagerOptionClient) Query() *WagerOptionQuery {
+	return &WagerOptionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeWagerOption},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a WagerOption entity by its id.
+func (c *WagerOptionClient) Get(ctx context.Context, id int) (*WagerOption, error) {
+	return c.Query().Where(wageroption.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *WagerOptionClient) GetX(ctx context.Context, id int) *WagerOption {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryWager queries the wager edge of a WagerOption.
+func (c *WagerOptionClient) QueryWager(_m *WagerOption) *WagerQuery {
+	query := (&WagerClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(wageroption.Table, wageroption.FieldID, id),
+			sqlgraph.To(wager.Table, wager.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, wageroption.WagerTable, wageroption.WagerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryBets queries the bets edge of a WagerOption.
+func (c *WagerOptionClient) QueryBets(_m *WagerOption) *WagerBetQuery {
+	query := (&WagerBetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(wageroption.Table, wageroption.FieldID, id),
+			sqlgraph.To(wagerbet.Table, wagerbet.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, wageroption.BetsTable, wageroption.BetsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *WagerOptionClient) Hooks() []Hook {
+	return c.hooks.WagerOption
+}
+
+// Interceptors returns the client interceptors.
+func (c *WagerOptionClient) Interceptors() []Interceptor {
+	return c.inters.WagerOption
+}
+
+func (c *WagerOptionClient) mutate(ctx context.Context, m *WagerOptionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&WagerOptionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&WagerOptionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&WagerOptionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&WagerOptionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown WagerOption mutation op: %q", m.Op())
+	}
+}
+
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
 		Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, DiceRoll, Draw,
 		DrawWinner, ExpLog, Identity, ModLog, Notification, Passkey, Poll, PollOption,
 		PollVote, Post, Reaction, Report, Salvage, Session, Setting, Thread, Tip,
-		Upload, User, UserBadge, UserFrame, UserToken []ent.Hook
+		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		WagerOption []ent.Hook
 	}
 	inters struct {
 		Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, DiceRoll, Draw,
 		DrawWinner, ExpLog, Identity, ModLog, Notification, Passkey, Poll, PollOption,
 		PollVote, Post, Reaction, Report, Salvage, Session, Setting, Thread, Tip,
-		Upload, User, UserBadge, UserFrame, UserToken []ent.Interceptor
+		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		WagerOption []ent.Interceptor
 	}
 )
 

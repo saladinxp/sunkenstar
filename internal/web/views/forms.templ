@@ -55,6 +55,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 					}
 					@uploadMsg(p)
 					@pollCompose(d)
+					@wagerCompose(d)
 					<div class="form-actions">
 						<span class="compose-tools">
 							@uploadButton(p, "#body")

@@ -27,6 +27,7 @@ func (ModLog) Fields() []ent.Field {
 			"post_delete", "post_restore", "post_edit",
 			"user_role", "user_mute", "user_ban", "user_unban", "user_purge",
 			"report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins",
+			"wager_close", "wager_settle", "wager_void",
 		).Immutable(),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.Int("floor").Optional().Nillable().Immutable(),

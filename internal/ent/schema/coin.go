@@ -17,13 +17,14 @@ func (CoinLog) Fields() []ent.Field {
 		field.Int("amount").Immutable(),  // 正的是得到，负的是花掉
 		field.Int("balance").Immutable(), // 这一笔之后的余额（流水页直接显示，不用往回加）
 		// checkin 签到；streak 连续签到满 7 天的倍数那天另给的；level 升级；salvage 主题被捞成今日沉星；
-		// tip_in 收到打赏；tip_out 打赏别人；frame 买头像框；admin 管理员调整。
-		field.Enum("reason").Values("checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin").Immutable(),
+		// tip_in 收到打赏；tip_out 打赏别人；frame 买头像框；admin 管理员调整；
+		// bet 竞猜下注；bet_win 竞猜押中分到的；bet_refund 竞猜作废或没人押中退回的。
+		field.Enum("reason").Values("checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin", "bet", "bet_win", "bet_refund").Immutable(),
 		// 打赏、沉星记着哪层楼；不建外键，楼层只做软删除。
 		field.Int("post_id").Optional().Nillable().Immutable(),
 		// 打赏的另一方，管理员调整时是哪个管理员。不建外键：注销的人留着流水。
 		field.Int("other_id").Optional().Nillable().Immutable(),
-		// 补充说明：升到几级、买的哪个头像框、管理员写的原因。
+		// 补充说明：升到几级、买的哪个头像框、管理员写的原因、押的哪个选项。
 		field.String("note").MaxLen(600).Default("").Immutable(),
 		field.String("day").MaxLen(10).NotEmpty().Immutable(),
 		field.Time("created_at").Default(now).Immutable(),
