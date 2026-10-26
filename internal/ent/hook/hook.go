@@ -116,6 +116,30 @@ func (f DrawWinnerFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DrawWinnerMutation", m)
 }
 
+// The EmojiFunc type is an adapter to allow the use of ordinary
+// function as Emoji mutator.
+type EmojiFunc func(context.Context, *ent.EmojiMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EmojiFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EmojiMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EmojiMutation", m)
+}
+
+// The EmojiPackFunc type is an adapter to allow the use of ordinary
+// function as EmojiPack mutator.
+type EmojiPackFunc func(context.Context, *ent.EmojiPackMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f EmojiPackFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.EmojiPackMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.EmojiPackMutation", m)
+}
+
 // The ExpLogFunc type is an adapter to allow the use of ordinary
 // function as ExpLog mutator.
 type ExpLogFunc func(context.Context, *ent.ExpLogMutation) (ent.Value, error)

@@ -127,6 +127,11 @@ func open(ctx context.Context, cfg *config.Config) (*forum.Service, func(), erro
 		client.Close()
 		return nil, nil, fmt.Errorf("补发星砂失败：%w", err)
 	}
+	// 内置的"小星"表情包：没有就写进去，新版本多了表情就补上。
+	if err := svc.EnsureBuiltinEmoji(ctx); err != nil {
+		client.Close()
+		return nil, nil, fmt.Errorf("写入内置表情失败：%w", err)
+	}
 	return svc, func() { client.Close() }, nil
 }
 

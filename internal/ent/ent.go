@@ -16,6 +16,8 @@ import (
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
+	"sunkenstar/internal/ent/emoji"
+	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
@@ -114,6 +116,8 @@ func checkColumn(t, c string) error {
 			diceroll.Table:     diceroll.ValidColumn,
 			draw.Table:         draw.ValidColumn,
 			drawwinner.Table:   drawwinner.ValidColumn,
+			emoji.Table:        emoji.ValidColumn,
+			emojipack.Table:    emojipack.ValidColumn,
 			explog.Table:       explog.ValidColumn,
 			identity.Table:     identity.ValidColumn,
 			modlog.Table:       modlog.ValidColumn,

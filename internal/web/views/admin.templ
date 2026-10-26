@@ -13,7 +13,7 @@ import (
 templ AdminPage(p Page, d AdminData) {
 	@Layout(p) {
 		<div class="admin-wrap">
-			@adminNav(p)
+			@adminNav(p, "")
 			<div class="admin-main">
 				<p class="chip-mono">CONSOLE</p>
 				<h1 class="form-title" id="overview">{ i18n.T(ctx, "admin.heading") }</h1>
@@ -118,20 +118,22 @@ templ AdminPage(p Page, d AdminData) {
 }
 
 // adminNav 是后台页的目录：宽屏上在左边，跟着页面滚动停在页头下面；窄屏上是页面顶上一排可以横着滑的标签。
-// 下面三个是版务的几个页面。滚到哪一节，app.js 就把哪一项标成当前。
-templ adminNav(p Page) {
+// 下面几个是单独的页面（版务和表情包）。在管理页上滚到哪一节，app.js 就把哪一项标成当前；
+// here 是现在在哪个单独的页面（"" 是管理页），在别的页面上目录里的各节链回管理页。
+templ adminNav(p Page, here string) {
 	<nav class="admin-nav" aria-label={ i18n.T(ctx, "admin.toc") }>
-		<a href="#overview">{ i18n.T(ctx, "admin.overview") }</a>
-		<a href="#update">{ i18n.T(ctx, "admin.system") }</a>
-		<a href="#mail">{ i18n.T(ctx, "admin.mail") }</a>
-		<a href="#oauth">{ i18n.T(ctx, "admin.oauth") }</a>
-		<a href="#backup">{ i18n.T(ctx, "admin.backup") }</a>
-		<a href="#modlog">{ i18n.T(ctx, "admin.modlog") }</a>
-		<a href="#hero">{ i18n.T(ctx, "admin.hero") }</a>
-		<a href="#topics">{ i18n.T(ctx, "admin.topics") }</a>
-		<a href="#boards">{ i18n.T(ctx, "admin.boards") }</a>
-		<a href="#new-board">{ i18n.T(ctx, "admin.new_board") }</a>
+		<a href={ adminAnchor(here, "overview") }>{ i18n.T(ctx, "admin.overview") }</a>
+		<a href={ adminAnchor(here, "update") }>{ i18n.T(ctx, "admin.system") }</a>
+		<a href={ adminAnchor(here, "mail") }>{ i18n.T(ctx, "admin.mail") }</a>
+		<a href={ adminAnchor(here, "oauth") }>{ i18n.T(ctx, "admin.oauth") }</a>
+		<a href={ adminAnchor(here, "backup") }>{ i18n.T(ctx, "admin.backup") }</a>
+		<a href={ adminAnchor(here, "modlog") }>{ i18n.T(ctx, "admin.modlog") }</a>
+		<a href={ adminAnchor(here, "hero") }>{ i18n.T(ctx, "admin.hero") }</a>
+		<a href={ adminAnchor(here, "topics") }>{ i18n.T(ctx, "admin.topics") }</a>
+		<a href={ adminAnchor(here, "boards") }>{ i18n.T(ctx, "admin.boards") }</a>
+		<a href={ adminAnchor(here, "new-board") }>{ i18n.T(ctx, "admin.new_board") }</a>
 		<span class="admin-nav-sep" aria-hidden="true"></span>
+		<a href="/admin/emoji" class={ "admin-nav-out", templ.KV("on", here == "emoji") } aria-current?={ here == "emoji" }>{ i18n.T(ctx, "emoji.admin.heading") }</a>
 		<a href="/admin/reports" class="admin-nav-out">
 			{ i18n.T(ctx, "mod.tab.reports") }
 			@reportCount(p)

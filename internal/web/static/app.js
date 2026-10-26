@@ -143,6 +143,47 @@
       return;
     }
 
+    // 表情面板：点上面的表情包换一页；点表情插到光标处，面板留着可以接着点；贴纸单独插一行，插完收起来。
+    var etab = t.closest && t.closest("[data-emo-tab]");
+    if (etab) {
+      emoTab(etab.closest("[data-emoji-picker]"), etab.getAttribute("data-emo-tab"));
+      return;
+    }
+    var emo = t.closest && t.closest("[data-emoji]");
+    if (emo) {
+      var em = emo.closest("[data-emoji-target]"), eta = em && $(em.getAttribute("data-emoji-target"));
+      if (eta) {
+        var code = emo.getAttribute("data-emoji");
+        if (emo.hasAttribute("data-sticker")) {
+          insertLine(eta, code);
+          em.open = false;
+          eta.focus();
+        } else {
+          insertInline(eta, code);
+          // 手机上不聚焦：一聚焦就弹出键盘，把面板挤走了。
+          if (finePointer) eta.focus({ preventScroll: true });
+        }
+        rememberEmoji(code);
+      }
+      return;
+    }
+
+    // 要点两次的按钮（后台删表情）：第一次点只是变红，3 秒内再点一次才提交。
+    var arm = t.closest && t.closest("[data-arm]");
+    if (arm && !arm.classList.contains("armed")) {
+      e.preventDefault();
+      var was = arm.getAttribute("aria-label");
+      arm.classList.add("armed");
+      arm.setAttribute("aria-label", arm.getAttribute("data-arm"));
+      arm.title = arm.getAttribute("data-arm");
+      setTimeout(function () {
+        arm.classList.remove("armed");
+        arm.setAttribute("aria-label", was);
+        arm.title = was;
+      }, 3000);
+      return;
+    }
+
     // 点「图片」：选图上传。
     var up = t.closest && t.closest("[data-upload]");
     if (up) {
@@ -273,10 +314,78 @@
     next();
   }
 
-  // 骰子菜单要 JS 才能插入，没开 JS 时不显示。
+  // 骰子和表情菜单要 JS 才能插入，没开 JS 时不显示。表情面板取回来以后填上"最近用过"。
   function showDiceMenus(root) {
-    (root || document).querySelectorAll("[data-dice-menu]").forEach(function (m) { m.hidden = false; });
+    (root || document).querySelectorAll("[data-dice-menu], [data-emoji-menu]").forEach(function (m) { m.hidden = false; });
+    if (root && root.matches && root.matches("[data-emoji-picker]")) fillRecent(root);
+    else (root || document).querySelectorAll("[data-emoji-picker]").forEach(fillRecent);
   }
+
+  // ---- 表情面板 ----
+
+  var finePointer = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches);
+  var recentKey = "emoji-recent", recentMax = 16;
+
+  // 在光标处插入一段文字（表情的代码）；输入框还没点过时加在最后。
+  function insertInline(ta, text) {
+    var v = ta.value, start = v.length, end = v.length;
+    if (ta.hasAttribute("data-touched")) { start = ta.selectionStart; end = ta.selectionEnd; }
+    ta.value = v.slice(0, start) + text + v.slice(end);
+    var pos = start + text.length;
+    ta.setSelectionRange(pos, pos);
+    ta.setAttribute("data-touched", "");
+    grow(ta);
+  }
+
+  function emoTab(picker, id) {
+    if (!picker) return;
+    picker.querySelectorAll("[data-emo-tab]").forEach(function (b) {
+      var on = b.getAttribute("data-emo-tab") === id;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    picker.querySelectorAll("[data-emo-pane]").forEach(function (p) { p.hidden = p.getAttribute("data-emo-pane") !== id; });
+  }
+
+  // "最近用过"只记在这台设备上（localStorage），存的是代码。
+  function recentCodes() {
+    try {
+      var a = JSON.parse(localStorage.getItem(recentKey) || "[]");
+      return Array.isArray(a) ? a.filter(function (c) { return typeof c === "string"; }) : [];
+    } catch (err) { return []; }
+  }
+
+  function rememberEmoji(code) {
+    var a = recentCodes().filter(function (c) { return c !== code; });
+    a.unshift(code);
+    try { localStorage.setItem(recentKey, JSON.stringify(a.slice(0, recentMax))); } catch (err) { /* 存不了就不记 */ }
+  }
+
+  // 把最近用过的表情从面板里各页复制一份过来：已经删掉、停用的表情面板里没有，自然就不显示了。
+  function fillRecent(picker) {
+    var pane = picker.querySelector('[data-emo-pane="recent"]'), tab = picker.querySelector('[data-emo-tab="recent"]');
+    if (!pane || !tab) return;
+    var grid = pane.querySelector(".emo-grid"), all = {};
+    picker.querySelectorAll('[data-emo-pane]:not([data-emo-pane="recent"]) [data-emoji]').forEach(function (b) {
+      var c = b.getAttribute("data-emoji");
+      if (!all[c]) all[c] = b;
+    });
+    grid.textContent = "";
+    recentCodes().forEach(function (c) { if (all[c]) grid.appendChild(all[c].cloneNode(true)); });
+    tab.hidden = !grid.children.length;
+    if (grid.children.length) emoTab(picker, "recent");
+    var menu = picker.closest("[data-emoji-menu]");
+    if (menu) revealPop(menu);
+  }
+
+  // 面板在输入框下面弹出，打开时（和取回来变高以后）把它滚进屏幕里。
+  function revealPop(menu) {
+    var pop = menu.querySelector(".emo-pop");
+    if (pop && menu.open) pop.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  document.addEventListener("toggle", function (e) {
+    if (e.target.matches && e.target.matches("[data-emoji-menu]") && e.target.open) revealPop(e.target);
+  }, true);
 
   showUploadButtons();
   showDiceMenus();

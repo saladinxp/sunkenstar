@@ -19,17 +19,17 @@ import (
 var md = goldmark.New(
 	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify, extension.Table),
 	goldmark.WithParserOptions(
-		parser.WithInlineParsers(util.Prioritized(mentionParser{}, 500)),
-		parser.WithASTTransformers(util.Prioritized(videoLines{}, 80), util.Prioritized(diceLines{}, 90), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200)),
+		parser.WithInlineParsers(util.Prioritized(mentionParser{}, 500), util.Prioritized(emojiParser{}, 600)),
+		parser.WithASTTransformers(util.Prioritized(videoLines{}, 80), util.Prioritized(diceLines{}, 90), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200), util.Prioritized(bigEmoji{}, 300)),
 	),
 	// 论坛用户习惯回车就换行。
 	goldmark.WithRendererOptions(
 		html.WithHardWraps(),
-		renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500), util.Prioritized(videoRenderer{}, 500), util.Prioritized(diceRenderer{}, 500)),
+		renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500), util.Prioritized(videoRenderer{}, 500), util.Prioritized(diceRenderer{}, 500), util.Prioritized(emojiRenderer{}, 500)),
 	),
 )
 
-// inline 是楼中楼用的：只有一行，只认行内格式（粗体、斜体、删除线、行内代码、链接）和 @，
+// inline 是楼中楼用的：只有一行，只认行内格式（粗体、斜体、删除线、行内代码、链接）、@ 和表情，
 // 标题、列表、引用这些块级写法按原样显示成文字，图片显示成链接（楼中楼里放不下图）。
 var inline = goldmark.New(
 	goldmark.WithParser(parser.NewParser(
@@ -39,19 +39,37 @@ var inline = goldmark.New(
 	)),
 	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify),
 	goldmark.WithParserOptions(
-		parser.WithInlineParsers(util.Prioritized(mentionParser{}, 500)),
+		parser.WithInlineParsers(util.Prioritized(mentionParser{}, 500), util.Prioritized(emojiParser{}, 600)),
 		parser.WithASTTransformers(util.Prioritized(noImages{}, 50), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200)),
 	),
-	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500))),
+	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500), util.Prioritized(emojiRenderer{}, 500))),
 )
+
+// Options 是渲染时要用到的、得先去数据库查的东西。
+type Options struct {
+	// Names 是存在的用户名（小写 → 用户名），@ 到它们时变成链接。一般由 Mentions 和 Prefixes 查出来。
+	Names map[string]string
+	// Rolls 是这层楼掷好的骰子，按顺序填进 /roll 那几行（DiceLines 找出来的那些）。
+	Rolls []Roll
+	// Emoji 是能用的表情（小写的代码 → 表情），一般由 EmojiCodes 查出来。
+	Emoji map[string]Emoji
+}
 
 // RenderInline 把一行文字渲染成行内 HTML（不带 <p>），换行当成空格。names 和返回的提及同 RenderMentions。
 func RenderInline(src string, names map[string]string) (string, []string, error) {
+	return RenderInlineWith(src, Options{Names: names})
+}
+
+// RenderInlineWith 和 RenderInline 一样，再把表情换成图片（贴纸也按表情的大小）。
+func RenderInlineWith(src string, o Options) (string, []string, error) {
 	src = strings.Join(strings.Fields(strings.ReplaceAll(src, "\n", " ")), " ")
-	st := &mentionState{names: names}
+	st := &mentionState{names: o.Names}
 	pc := parser.NewContext()
-	if len(names) > 0 {
+	if len(o.Names) > 0 {
 		pc.Set(mentionKey, st)
+	}
+	if len(o.Emoji) > 0 {
+		pc.Set(emojiKey, &emojiState{emoji: o.Emoji, small: true})
 	}
 	var buf bytes.Buffer
 	if err := inline.Convert([]byte(src), &buf, parser.WithContext(pc)); err != nil {
@@ -106,12 +124,20 @@ func RenderMentions(src string, names map[string]string) (string, []string, erro
 // RenderPost 和 RenderMentions 一样，再把骰子行按顺序换成 rolls 里掷好的结果（DiceLines 找出来的那些）。
 // 对不上的骰子（没给结果、写法变了）点数显示成问号。
 func RenderPost(src string, names map[string]string, rolls []Roll) (string, []string, error) {
-	st := &mentionState{names: names}
+	return RenderWith(src, Options{Names: names, Rolls: rolls})
+}
+
+// RenderWith 渲染一层楼的正文：@ 提及、骰子和表情按 o 里给的来。返回的第二个值同 RenderMentions。
+func RenderWith(src string, o Options) (string, []string, error) {
+	st := &mentionState{names: o.Names}
 	pc := parser.NewContext()
-	if len(names) > 0 {
+	if len(o.Names) > 0 {
 		pc.Set(mentionKey, st)
 	}
-	pc.Set(diceKey, &diceState{rolls: rolls})
+	pc.Set(diceKey, &diceState{rolls: o.Rolls})
+	if len(o.Emoji) > 0 {
+		pc.Set(emojiKey, &emojiState{emoji: o.Emoji})
+	}
 	var buf bytes.Buffer
 	if err := md.Convert([]byte(src), &buf, parser.WithContext(pc)); err != nil {
 		return "", nil, err

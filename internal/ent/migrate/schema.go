@@ -322,6 +322,54 @@ var (
 			},
 		},
 	}
+	// EmojisColumns holds the columns for the "emojis" table.
+	EmojisColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "code", Type: field.TypeString, Unique: true, Size: 100},
+		{Name: "image", Type: field.TypeString, Size: 1000},
+		{Name: "width", Type: field.TypeInt, Default: 0},
+		{Name: "height", Type: field.TypeInt, Default: 0},
+		{Name: "position", Type: field.TypeInt, Default: 0},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "pack_id", Type: field.TypeInt},
+	}
+	// EmojisTable holds the schema information for the "emojis" table.
+	EmojisTable = &schema.Table{
+		Name:       "emojis",
+		Columns:    EmojisColumns,
+		PrimaryKey: []*schema.Column{EmojisColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "emojis_emoji_packs_emojis",
+				Columns:    []*schema.Column{EmojisColumns[7]},
+				RefColumns: []*schema.Column{EmojiPacksColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "emoji_pack_id_position",
+				Unique:  false,
+				Columns: []*schema.Column{EmojisColumns[7], EmojisColumns[5]},
+			},
+		},
+	}
+	// EmojiPacksColumns holds the columns for the "emoji_packs" table.
+	EmojiPacksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "name", Type: field.TypeString, Size: 120},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"emoji", "sticker"}, Default: "emoji"},
+		{Name: "builtin", Type: field.TypeString, Size: 20, Default: ""},
+		{Name: "position", Type: field.TypeInt, Default: 0},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// EmojiPacksTable holds the schema information for the "emoji_packs" table.
+	EmojiPacksTable = &schema.Table{
+		Name:       "emoji_packs",
+		Columns:    EmojiPacksColumns,
+		PrimaryKey: []*schema.Column{EmojiPacksColumns[0]},
+	}
 	// ExpLogsColumns holds the columns for the "exp_logs" table.
 	ExpLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1283,6 +1331,8 @@ var (
 		DiceRollsTable,
 		DrawsTable,
 		DrawWinnersTable,
+		EmojisTable,
+		EmojiPacksTable,
 		ExpLogsTable,
 		IdentitiesTable,
 		ModLogsTable,
@@ -1327,6 +1377,7 @@ func init() {
 	DrawWinnersTable.ForeignKeys[0].RefTable = DrawsTable
 	DrawWinnersTable.ForeignKeys[1].RefTable = PostsTable
 	DrawWinnersTable.ForeignKeys[2].RefTable = UsersTable
+	EmojisTable.ForeignKeys[0].RefTable = EmojiPacksTable
 	ExpLogsTable.ForeignKeys[0].RefTable = UsersTable
 	IdentitiesTable.ForeignKeys[0].RefTable = UsersTable
 	ModLogsTable.ForeignKeys[0].RefTable = UsersTable

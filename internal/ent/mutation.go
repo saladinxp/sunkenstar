@@ -15,6 +15,8 @@ import (
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
+	"sunkenstar/internal/ent/emoji"
+	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
@@ -65,6 +67,8 @@ const (
 	TypeDiceRoll     = "DiceRoll"
 	TypeDraw         = "Draw"
 	TypeDrawWinner   = "DrawWinner"
+	TypeEmoji        = "Emoji"
+	TypeEmojiPack    = "EmojiPack"
 	TypeExpLog       = "ExpLog"
 	TypeIdentity     = "Identity"
 	TypeModLog       = "ModLog"
@@ -7083,6 +7087,1537 @@ func (m *DrawWinnerMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown DrawWinner edge %s", name)
+}
+
+// EmojiMutation represents an operation that mutates the Emoji nodes in the graph.
+type EmojiMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	code          *string
+	image         *string
+	width         *int
+	addwidth      *int
+	height        *int
+	addheight     *int
+	position      *int
+	addposition   *int
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	pack          *int
+	clearedpack   bool
+	done          bool
+	oldValue      func(context.Context) (*Emoji, error)
+	predicates    []predicate.Emoji
+}
+
+var _ ent.Mutation = (*EmojiMutation)(nil)
+
+// emojiOption allows management of the mutation configuration using functional options.
+type emojiOption func(*EmojiMutation)
+
+// newEmojiMutation creates new mutation for the Emoji entity.
+func newEmojiMutation(c config, op Op, opts ...emojiOption) *EmojiMutation {
+	m := &EmojiMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeEmoji,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withEmojiID sets the ID field of the mutation.
+func withEmojiID(id int) emojiOption {
+	return func(m *EmojiMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Emoji
+		)
+		m.oldValue = func(ctx context.Context) (*Emoji, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Emoji.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withEmoji sets the old Emoji of the mutation.
+func withEmoji(node *Emoji) emojiOption {
+	return func(m *EmojiMutation) {
+		m.oldValue = func(context.Context) (*Emoji, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m EmojiMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m EmojiMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *EmojiMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *EmojiMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Emoji.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPackID sets the "pack_id" field.
+func (m *EmojiMutation) SetPackID(i int) {
+	m.pack = &i
+}
+
+// PackID returns the value of the "pack_id" field in the mutation.
+func (m *EmojiMutation) PackID() (r int, exists bool) {
+	v := m.pack
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPackID returns the old "pack_id" field's value of the Emoji entity.
+// If the Emoji object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiMutation) OldPackID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPackID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPackID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPackID: %w", err)
+	}
+	return oldValue.PackID, nil
+}
+
+// ResetPackID resets all changes to the "pack_id" field.
+func (m *EmojiMutation) ResetPackID() {
+	m.pack = nil
+}
+
+// SetCode sets the "code" field.
+func (m *EmojiMutation) SetCode(s string) {
+	m.code = &s
+}
+
+// Code returns the value of the "code" field in the mutation.
+func (m *EmojiMutation) Code() (r string, exists bool) {
+	v := m.code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCode returns the old "code" field's value of the Emoji entity.
+// If the Emoji object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiMutation) OldCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCode: %w", err)
+	}
+	return oldValue.Code, nil
+}
+
+// ResetCode resets all changes to the "code" field.
+func (m *EmojiMutation) ResetCode() {
+	m.code = nil
+}
+
+// SetImage sets the "image" field.
+func (m *EmojiMutation) SetImage(s string) {
+	m.image = &s
+}
+
+// Image returns the value of the "image" field in the mutation.
+func (m *EmojiMutation) Image() (r string, exists bool) {
+	v := m.image
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImage returns the old "image" field's value of the Emoji entity.
+// If the Emoji object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiMutation) OldImage(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImage: %w", err)
+	}
+	return oldValue.Image, nil
+}
+
+// ResetImage resets all changes to the "image" field.
+func (m *EmojiMutation) ResetImage() {
+	m.image = nil
+}
+
+// SetWidth sets the "width" field.
+func (m *EmojiMutation) SetWidth(i int) {
+	m.width = &i
+	m.addwidth = nil
+}
+
+// Width returns the value of the "width" field in the mutation.
+func (m *EmojiMutation) Width() (r int, exists bool) {
+	v := m.width
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWidth returns the old "width" field's value of the Emoji entity.
+// If the Emoji object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiMutation) OldWidth(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWidth is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWidth requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWidth: %w", err)
+	}
+	return oldValue.Width, nil
+}
+
+// AddWidth adds i to the "width" field.
+func (m *EmojiMutation) AddWidth(i int) {
+	if m.addwidth != nil {
+		*m.addwidth += i
+	} else {
+		m.addwidth = &i
+	}
+}
+
+// AddedWidth returns the value that was added to the "width" field in this mutation.
+func (m *EmojiMutation) AddedWidth() (r int, exists bool) {
+	v := m.addwidth
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetWidth resets all changes to the "width" field.
+func (m *EmojiMutation) ResetWidth() {
+	m.width = nil
+	m.addwidth = nil
+}
+
+// SetHeight sets the "height" field.
+func (m *EmojiMutation) SetHeight(i int) {
+	m.height = &i
+	m.addheight = nil
+}
+
+// Height returns the value of the "height" field in the mutation.
+func (m *EmojiMutation) Height() (r int, exists bool) {
+	v := m.height
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHeight returns the old "height" field's value of the Emoji entity.
+// If the Emoji object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiMutation) OldHeight(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHeight is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHeight requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHeight: %w", err)
+	}
+	return oldValue.Height, nil
+}
+
+// AddHeight adds i to the "height" field.
+func (m *EmojiMutation) AddHeight(i int) {
+	if m.addheight != nil {
+		*m.addheight += i
+	} else {
+		m.addheight = &i
+	}
+}
+
+// AddedHeight returns the value that was added to the "height" field in this mutation.
+func (m *EmojiMutation) AddedHeight() (r int, exists bool) {
+	v := m.addheight
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetHeight resets all changes to the "height" field.
+func (m *EmojiMutation) ResetHeight() {
+	m.height = nil
+	m.addheight = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *EmojiMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *EmojiMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the Emoji entity.
+// If the Emoji object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *EmojiMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *EmojiMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *EmojiMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *EmojiMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *EmojiMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Emoji entity.
+// If the Emoji object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *EmojiMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearPack clears the "pack" edge to the EmojiPack entity.
+func (m *EmojiMutation) ClearPack() {
+	m.clearedpack = true
+	m.clearedFields[emoji.FieldPackID] = struct{}{}
+}
+
+// PackCleared reports if the "pack" edge to the EmojiPack entity was cleared.
+func (m *EmojiMutation) PackCleared() bool {
+	return m.clearedpack
+}
+
+// PackIDs returns the "pack" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PackID instead. It exists only for internal usage by the builders.
+func (m *EmojiMutation) PackIDs() (ids []int) {
+	if id := m.pack; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPack resets all changes to the "pack" edge.
+func (m *EmojiMutation) ResetPack() {
+	m.pack = nil
+	m.clearedpack = false
+}
+
+// Where appends a list predicates to the EmojiMutation builder.
+func (m *EmojiMutation) Where(ps ...predicate.Emoji) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the EmojiMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *EmojiMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Emoji, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *EmojiMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *EmojiMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Emoji).
+func (m *EmojiMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *EmojiMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.pack != nil {
+		fields = append(fields, emoji.FieldPackID)
+	}
+	if m.code != nil {
+		fields = append(fields, emoji.FieldCode)
+	}
+	if m.image != nil {
+		fields = append(fields, emoji.FieldImage)
+	}
+	if m.width != nil {
+		fields = append(fields, emoji.FieldWidth)
+	}
+	if m.height != nil {
+		fields = append(fields, emoji.FieldHeight)
+	}
+	if m.position != nil {
+		fields = append(fields, emoji.FieldPosition)
+	}
+	if m.created_at != nil {
+		fields = append(fields, emoji.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *EmojiMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case emoji.FieldPackID:
+		return m.PackID()
+	case emoji.FieldCode:
+		return m.Code()
+	case emoji.FieldImage:
+		return m.Image()
+	case emoji.FieldWidth:
+		return m.Width()
+	case emoji.FieldHeight:
+		return m.Height()
+	case emoji.FieldPosition:
+		return m.Position()
+	case emoji.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *EmojiMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case emoji.FieldPackID:
+		return m.OldPackID(ctx)
+	case emoji.FieldCode:
+		return m.OldCode(ctx)
+	case emoji.FieldImage:
+		return m.OldImage(ctx)
+	case emoji.FieldWidth:
+		return m.OldWidth(ctx)
+	case emoji.FieldHeight:
+		return m.OldHeight(ctx)
+	case emoji.FieldPosition:
+		return m.OldPosition(ctx)
+	case emoji.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Emoji field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *EmojiMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case emoji.FieldPackID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPackID(v)
+		return nil
+	case emoji.FieldCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCode(v)
+		return nil
+	case emoji.FieldImage:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImage(v)
+		return nil
+	case emoji.FieldWidth:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWidth(v)
+		return nil
+	case emoji.FieldHeight:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHeight(v)
+		return nil
+	case emoji.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	case emoji.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Emoji field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *EmojiMutation) AddedFields() []string {
+	var fields []string
+	if m.addwidth != nil {
+		fields = append(fields, emoji.FieldWidth)
+	}
+	if m.addheight != nil {
+		fields = append(fields, emoji.FieldHeight)
+	}
+	if m.addposition != nil {
+		fields = append(fields, emoji.FieldPosition)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *EmojiMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case emoji.FieldWidth:
+		return m.AddedWidth()
+	case emoji.FieldHeight:
+		return m.AddedHeight()
+	case emoji.FieldPosition:
+		return m.AddedPosition()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *EmojiMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case emoji.FieldWidth:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddWidth(v)
+		return nil
+	case emoji.FieldHeight:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHeight(v)
+		return nil
+	case emoji.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Emoji numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *EmojiMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *EmojiMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *EmojiMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown Emoji nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *EmojiMutation) ResetField(name string) error {
+	switch name {
+	case emoji.FieldPackID:
+		m.ResetPackID()
+		return nil
+	case emoji.FieldCode:
+		m.ResetCode()
+		return nil
+	case emoji.FieldImage:
+		m.ResetImage()
+		return nil
+	case emoji.FieldWidth:
+		m.ResetWidth()
+		return nil
+	case emoji.FieldHeight:
+		m.ResetHeight()
+		return nil
+	case emoji.FieldPosition:
+		m.ResetPosition()
+		return nil
+	case emoji.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Emoji field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *EmojiMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.pack != nil {
+		edges = append(edges, emoji.EdgePack)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *EmojiMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case emoji.EdgePack:
+		if id := m.pack; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *EmojiMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *EmojiMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *EmojiMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedpack {
+		edges = append(edges, emoji.EdgePack)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *EmojiMutation) EdgeCleared(name string) bool {
+	switch name {
+	case emoji.EdgePack:
+		return m.clearedpack
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *EmojiMutation) ClearEdge(name string) error {
+	switch name {
+	case emoji.EdgePack:
+		m.ClearPack()
+		return nil
+	}
+	return fmt.Errorf("unknown Emoji unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *EmojiMutation) ResetEdge(name string) error {
+	switch name {
+	case emoji.EdgePack:
+		m.ResetPack()
+		return nil
+	}
+	return fmt.Errorf("unknown Emoji edge %s", name)
+}
+
+// EmojiPackMutation represents an operation that mutates the EmojiPack nodes in the graph.
+type EmojiPackMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	name          *string
+	kind          *emojipack.Kind
+	builtin       *string
+	position      *int
+	addposition   *int
+	enabled       *bool
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	emojis        map[int]struct{}
+	removedemojis map[int]struct{}
+	clearedemojis bool
+	done          bool
+	oldValue      func(context.Context) (*EmojiPack, error)
+	predicates    []predicate.EmojiPack
+}
+
+var _ ent.Mutation = (*EmojiPackMutation)(nil)
+
+// emojipackOption allows management of the mutation configuration using functional options.
+type emojipackOption func(*EmojiPackMutation)
+
+// newEmojiPackMutation creates new mutation for the EmojiPack entity.
+func newEmojiPackMutation(c config, op Op, opts ...emojipackOption) *EmojiPackMutation {
+	m := &EmojiPackMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeEmojiPack,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withEmojiPackID sets the ID field of the mutation.
+func withEmojiPackID(id int) emojipackOption {
+	return func(m *EmojiPackMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *EmojiPack
+		)
+		m.oldValue = func(ctx context.Context) (*EmojiPack, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().EmojiPack.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withEmojiPack sets the old EmojiPack of the mutation.
+func withEmojiPack(node *EmojiPack) emojipackOption {
+	return func(m *EmojiPackMutation) {
+		m.oldValue = func(context.Context) (*EmojiPack, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m EmojiPackMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m EmojiPackMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *EmojiPackMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *EmojiPackMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().EmojiPack.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetName sets the "name" field.
+func (m *EmojiPackMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *EmojiPackMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the EmojiPack entity.
+// If the EmojiPack object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiPackMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *EmojiPackMutation) ResetName() {
+	m.name = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *EmojiPackMutation) SetKind(e emojipack.Kind) {
+	m.kind = &e
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *EmojiPackMutation) Kind() (r emojipack.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the EmojiPack entity.
+// If the EmojiPack object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiPackMutation) OldKind(ctx context.Context) (v emojipack.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *EmojiPackMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetBuiltin sets the "builtin" field.
+func (m *EmojiPackMutation) SetBuiltin(s string) {
+	m.builtin = &s
+}
+
+// Builtin returns the value of the "builtin" field in the mutation.
+func (m *EmojiPackMutation) Builtin() (r string, exists bool) {
+	v := m.builtin
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBuiltin returns the old "builtin" field's value of the EmojiPack entity.
+// If the EmojiPack object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiPackMutation) OldBuiltin(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBuiltin is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBuiltin requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBuiltin: %w", err)
+	}
+	return oldValue.Builtin, nil
+}
+
+// ResetBuiltin resets all changes to the "builtin" field.
+func (m *EmojiPackMutation) ResetBuiltin() {
+	m.builtin = nil
+}
+
+// SetPosition sets the "position" field.
+func (m *EmojiPackMutation) SetPosition(i int) {
+	m.position = &i
+	m.addposition = nil
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *EmojiPackMutation) Position() (r int, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the EmojiPack entity.
+// If the EmojiPack object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiPackMutation) OldPosition(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// AddPosition adds i to the "position" field.
+func (m *EmojiPackMutation) AddPosition(i int) {
+	if m.addposition != nil {
+		*m.addposition += i
+	} else {
+		m.addposition = &i
+	}
+}
+
+// AddedPosition returns the value that was added to the "position" field in this mutation.
+func (m *EmojiPackMutation) AddedPosition() (r int, exists bool) {
+	v := m.addposition
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *EmojiPackMutation) ResetPosition() {
+	m.position = nil
+	m.addposition = nil
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *EmojiPackMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *EmojiPackMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the EmojiPack entity.
+// If the EmojiPack object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiPackMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *EmojiPackMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *EmojiPackMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *EmojiPackMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the EmojiPack entity.
+// If the EmojiPack object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *EmojiPackMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *EmojiPackMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// AddEmojiIDs adds the "emojis" edge to the Emoji entity by ids.
+func (m *EmojiPackMutation) AddEmojiIDs(ids ...int) {
+	if m.emojis == nil {
+		m.emojis = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.emojis[ids[i]] = struct{}{}
+	}
+}
+
+// ClearEmojis clears the "emojis" edge to the Emoji entity.
+func (m *EmojiPackMutation) ClearEmojis() {
+	m.clearedemojis = true
+}
+
+// EmojisCleared reports if the "emojis" edge to the Emoji entity was cleared.
+func (m *EmojiPackMutation) EmojisCleared() bool {
+	return m.clearedemojis
+}
+
+// RemoveEmojiIDs removes the "emojis" edge to the Emoji entity by IDs.
+func (m *EmojiPackMutation) RemoveEmojiIDs(ids ...int) {
+	if m.removedemojis == nil {
+		m.removedemojis = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.emojis, ids[i])
+		m.removedemojis[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedEmojis returns the removed IDs of the "emojis" edge to the Emoji entity.
+func (m *EmojiPackMutation) RemovedEmojisIDs() (ids []int) {
+	for id := range m.removedemojis {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// EmojisIDs returns the "emojis" edge IDs in the mutation.
+func (m *EmojiPackMutation) EmojisIDs() (ids []int) {
+	for id := range m.emojis {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetEmojis resets all changes to the "emojis" edge.
+func (m *EmojiPackMutation) ResetEmojis() {
+	m.emojis = nil
+	m.clearedemojis = false
+	m.removedemojis = nil
+}
+
+// Where appends a list predicates to the EmojiPackMutation builder.
+func (m *EmojiPackMutation) Where(ps ...predicate.EmojiPack) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the EmojiPackMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *EmojiPackMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.EmojiPack, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *EmojiPackMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *EmojiPackMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (EmojiPack).
+func (m *EmojiPackMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *EmojiPackMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.name != nil {
+		fields = append(fields, emojipack.FieldName)
+	}
+	if m.kind != nil {
+		fields = append(fields, emojipack.FieldKind)
+	}
+	if m.builtin != nil {
+		fields = append(fields, emojipack.FieldBuiltin)
+	}
+	if m.position != nil {
+		fields = append(fields, emojipack.FieldPosition)
+	}
+	if m.enabled != nil {
+		fields = append(fields, emojipack.FieldEnabled)
+	}
+	if m.created_at != nil {
+		fields = append(fields, emojipack.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *EmojiPackMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case emojipack.FieldName:
+		return m.Name()
+	case emojipack.FieldKind:
+		return m.Kind()
+	case emojipack.FieldBuiltin:
+		return m.Builtin()
+	case emojipack.FieldPosition:
+		return m.Position()
+	case emojipack.FieldEnabled:
+		return m.Enabled()
+	case emojipack.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *EmojiPackMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case emojipack.FieldName:
+		return m.OldName(ctx)
+	case emojipack.FieldKind:
+		return m.OldKind(ctx)
+	case emojipack.FieldBuiltin:
+		return m.OldBuiltin(ctx)
+	case emojipack.FieldPosition:
+		return m.OldPosition(ctx)
+	case emojipack.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case emojipack.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown EmojiPack field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *EmojiPackMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case emojipack.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case emojipack.FieldKind:
+		v, ok := value.(emojipack.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case emojipack.FieldBuiltin:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBuiltin(v)
+		return nil
+	case emojipack.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
+	case emojipack.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case emojipack.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown EmojiPack field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *EmojiPackMutation) AddedFields() []string {
+	var fields []string
+	if m.addposition != nil {
+		fields = append(fields, emojipack.FieldPosition)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *EmojiPackMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case emojipack.FieldPosition:
+		return m.AddedPosition()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *EmojiPackMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case emojipack.FieldPosition:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPosition(v)
+		return nil
+	}
+	return fmt.Errorf("unknown EmojiPack numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *EmojiPackMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *EmojiPackMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *EmojiPackMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown EmojiPack nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *EmojiPackMutation) ResetField(name string) error {
+	switch name {
+	case emojipack.FieldName:
+		m.ResetName()
+		return nil
+	case emojipack.FieldKind:
+		m.ResetKind()
+		return nil
+	case emojipack.FieldBuiltin:
+		m.ResetBuiltin()
+		return nil
+	case emojipack.FieldPosition:
+		m.ResetPosition()
+		return nil
+	case emojipack.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case emojipack.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown EmojiPack field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *EmojiPackMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.emojis != nil {
+		edges = append(edges, emojipack.EdgeEmojis)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *EmojiPackMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case emojipack.EdgeEmojis:
+		ids := make([]ent.Value, 0, len(m.emojis))
+		for id := range m.emojis {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *EmojiPackMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.removedemojis != nil {
+		edges = append(edges, emojipack.EdgeEmojis)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *EmojiPackMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case emojipack.EdgeEmojis:
+		ids := make([]ent.Value, 0, len(m.removedemojis))
+		for id := range m.removedemojis {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *EmojiPackMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedemojis {
+		edges = append(edges, emojipack.EdgeEmojis)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *EmojiPackMutation) EdgeCleared(name string) bool {
+	switch name {
+	case emojipack.EdgeEmojis:
+		return m.clearedemojis
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *EmojiPackMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown EmojiPack unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *EmojiPackMutation) ResetEdge(name string) error {
+	switch name {
+	case emojipack.EdgeEmojis:
+		m.ResetEmojis()
+		return nil
+	}
+	return fmt.Errorf("unknown EmojiPack edge %s", name)
 }
 
 // ExpLogMutation represents an operation that mutates the ExpLog nodes in the graph.

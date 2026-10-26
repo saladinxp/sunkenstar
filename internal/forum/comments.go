@@ -290,5 +290,5 @@ func (s *Service) purgeComments(ctx context.Context, tx *ent.Tx, actor, u *ent.U
 
 // renderInline 渲染评论：和 render 一样查出 @ 的人，用单行渲染。
 func renderInline(ctx context.Context, c *ent.Client, body string) (rendered, error) {
-	return renderWith(ctx, c, body, markdown.RenderInline)
+	return renderWith(ctx, c, body, markdown.RenderInlineWith)
 }

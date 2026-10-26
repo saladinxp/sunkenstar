@@ -67,13 +67,14 @@ type rendered struct {
 // c 是要用的客户端：在事务里调用时传事务的客户端，SQLite 下不会和事务抢连接。
 // rolls 是这层楼的骰子结果，按顺序填进 /roll 那几行。
 func render(ctx context.Context, c *ent.Client, body string, rolls []markdown.Roll) (rendered, error) {
-	return renderWith(ctx, c, body, func(src string, names map[string]string) (string, []string, error) {
-		return markdown.RenderPost(src, names, rolls)
+	return renderWith(ctx, c, body, func(src string, o markdown.Options) (string, []string, error) {
+		o.Rolls = rolls
+		return markdown.RenderWith(src, o)
 	})
 }
 
-// renderWith 是 render 和 renderInline 共用的部分：查出 @ 候选里真实存在的用户，交给 fn 渲染。
-func renderWith(ctx context.Context, c *ent.Client, body string, fn func(string, map[string]string) (string, []string, error)) (rendered, error) {
+// renderWith 是 render 和 renderInline 共用的部分：查出 @ 候选里真实存在的用户和写到的表情，交给 fn 渲染。
+func renderWith(ctx context.Context, c *ent.Client, body string, fn func(string, markdown.Options) (string, []string, error)) (rendered, error) {
 	var names map[string]string
 	ids := map[string]int{}
 	if cands := markdown.Mentions(body); len(cands) > 0 {
@@ -90,7 +91,11 @@ func renderWith(ctx context.Context, c *ent.Client, body string, fn func(string,
 			ids[u.UsernameKey] = u.ID
 		}
 	}
-	html, found, err := fn(body, names)
+	em, err := emojiFor(ctx, c, body)
+	if err != nil {
+		return rendered{}, err
+	}
+	html, found, err := fn(body, markdown.Options{Names: names, Emoji: em})
 	if err != nil {
 		return rendered{}, err
 	}

@@ -20,6 +20,8 @@ import (
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
+	"sunkenstar/internal/ent/emoji"
+	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
@@ -76,6 +78,10 @@ type Client struct {
 	Draw *DrawClient
 	// DrawWinner is the client for interacting with the DrawWinner builders.
 	DrawWinner *DrawWinnerClient
+	// Emoji is the client for interacting with the Emoji builders.
+	Emoji *EmojiClient
+	// EmojiPack is the client for interacting with the EmojiPack builders.
+	EmojiPack *EmojiPackClient
 	// ExpLog is the client for interacting with the ExpLog builders.
 	ExpLog *ExpLogClient
 	// Identity is the client for interacting with the Identity builders.
@@ -144,6 +150,8 @@ func (c *Client) init() {
 	c.DiceRoll = NewDiceRollClient(c.config)
 	c.Draw = NewDrawClient(c.config)
 	c.DrawWinner = NewDrawWinnerClient(c.config)
+	c.Emoji = NewEmojiClient(c.config)
+	c.EmojiPack = NewEmojiPackClient(c.config)
 	c.ExpLog = NewExpLogClient(c.config)
 	c.Identity = NewIdentityClient(c.config)
 	c.ModLog = NewModLogClient(c.config)
@@ -269,6 +277,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		DiceRoll:     NewDiceRollClient(cfg),
 		Draw:         NewDrawClient(cfg),
 		DrawWinner:   NewDrawWinnerClient(cfg),
+		Emoji:        NewEmojiClient(cfg),
+		EmojiPack:    NewEmojiPackClient(cfg),
 		ExpLog:       NewExpLogClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		ModLog:       NewModLogClient(cfg),
@@ -321,6 +331,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		DiceRoll:     NewDiceRollClient(cfg),
 		Draw:         NewDrawClient(cfg),
 		DrawWinner:   NewDrawWinnerClient(cfg),
+		Emoji:        NewEmojiClient(cfg),
+		EmojiPack:    NewEmojiPackClient(cfg),
 		ExpLog:       NewExpLogClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		ModLog:       NewModLogClient(cfg),
@@ -375,10 +387,11 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.DiceRoll,
-		c.Draw, c.DrawWinner, c.ExpLog, c.Identity, c.ModLog, c.Notification,
-		c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report,
-		c.Salvage, c.Session, c.Setting, c.Thread, c.Tip, c.Upload, c.User,
-		c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Identity, c.ModLog,
+		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.Reaction, c.Report, c.Salvage, c.Session, c.Setting, c.Thread, c.Tip,
+		c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
+		c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -389,10 +402,11 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.DiceRoll,
-		c.Draw, c.DrawWinner, c.ExpLog, c.Identity, c.ModLog, c.Notification,
-		c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report,
-		c.Salvage, c.Session, c.Setting, c.Thread, c.Tip, c.Upload, c.User,
-		c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Identity, c.ModLog,
+		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.Reaction, c.Report, c.Salvage, c.Session, c.Setting, c.Thread, c.Tip,
+		c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
+		c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -419,6 +433,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Draw.mutate(ctx, m)
 	case *DrawWinnerMutation:
 		return c.DrawWinner.mutate(ctx, m)
+	case *EmojiMutation:
+		return c.Emoji.mutate(ctx, m)
+	case *EmojiPackMutation:
+		return c.EmojiPack.mutate(ctx, m)
 	case *ExpLogMutation:
 		return c.ExpLog.mutate(ctx, m)
 	case *IdentityMutation:
@@ -1922,6 +1940,304 @@ func (c *DrawWinnerClient) mutate(ctx context.Context, m *DrawWinnerMutation) (V
 		return (&DrawWinnerDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown DrawWinner mutation op: %q", m.Op())
+	}
+}
+
+// EmojiClient is a client for the Emoji schema.
+type EmojiClient struct {
+	config
+}
+
+// NewEmojiClient returns a client for the Emoji from the given config.
+func NewEmojiClient(c config) *EmojiClient {
+	return &EmojiClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `emoji.Hooks(f(g(h())))`.
+func (c *EmojiClient) Use(hooks ...Hook) {
+	c.hooks.Emoji = append(c.hooks.Emoji, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `emoji.Intercept(f(g(h())))`.
+func (c *EmojiClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Emoji = append(c.inters.Emoji, interceptors...)
+}
+
+// Create returns a builder for creating a Emoji entity.
+func (c *EmojiClient) Create() *EmojiCreate {
+	mutation := newEmojiMutation(c.config, OpCreate)
+	return &EmojiCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Emoji entities.
+func (c *EmojiClient) CreateBulk(builders ...*EmojiCreate) *EmojiCreateBulk {
+	return &EmojiCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EmojiClient) MapCreateBulk(slice any, setFunc func(*EmojiCreate, int)) *EmojiCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EmojiCreateBulk{err: fmt.Errorf("calling to EmojiClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EmojiCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EmojiCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Emoji.
+func (c *EmojiClient) Update() *EmojiUpdate {
+	mutation := newEmojiMutation(c.config, OpUpdate)
+	return &EmojiUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EmojiClient) UpdateOne(_m *Emoji) *EmojiUpdateOne {
+	mutation := newEmojiMutation(c.config, OpUpdateOne, withEmoji(_m))
+	return &EmojiUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EmojiClient) UpdateOneID(id int) *EmojiUpdateOne {
+	mutation := newEmojiMutation(c.config, OpUpdateOne, withEmojiID(id))
+	return &EmojiUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Emoji.
+func (c *EmojiClient) Delete() *EmojiDelete {
+	mutation := newEmojiMutation(c.config, OpDelete)
+	return &EmojiDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EmojiClient) DeleteOne(_m *Emoji) *EmojiDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EmojiClient) DeleteOneID(id int) *EmojiDeleteOne {
+	builder := c.Delete().Where(emoji.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EmojiDeleteOne{builder}
+}
+
+// Query returns a query builder for Emoji.
+func (c *EmojiClient) Query() *EmojiQuery {
+	return &EmojiQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEmoji},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Emoji entity by its id.
+func (c *EmojiClient) Get(ctx context.Context, id int) (*Emoji, error) {
+	return c.Query().Where(emoji.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EmojiClient) GetX(ctx context.Context, id int) *Emoji {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryPack queries the pack edge of a Emoji.
+func (c *EmojiClient) QueryPack(_m *Emoji) *EmojiPackQuery {
+	query := (&EmojiPackClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(emoji.Table, emoji.FieldID, id),
+			sqlgraph.To(emojipack.Table, emojipack.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, emoji.PackTable, emoji.PackColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *EmojiClient) Hooks() []Hook {
+	return c.hooks.Emoji
+}
+
+// Interceptors returns the client interceptors.
+func (c *EmojiClient) Interceptors() []Interceptor {
+	return c.inters.Emoji
+}
+
+func (c *EmojiClient) mutate(ctx context.Context, m *EmojiMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EmojiCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EmojiUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EmojiUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EmojiDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Emoji mutation op: %q", m.Op())
+	}
+}
+
+// EmojiPackClient is a client for the EmojiPack schema.
+type EmojiPackClient struct {
+	config
+}
+
+// NewEmojiPackClient returns a client for the EmojiPack from the given config.
+func NewEmojiPackClient(c config) *EmojiPackClient {
+	return &EmojiPackClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `emojipack.Hooks(f(g(h())))`.
+func (c *EmojiPackClient) Use(hooks ...Hook) {
+	c.hooks.EmojiPack = append(c.hooks.EmojiPack, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `emojipack.Intercept(f(g(h())))`.
+func (c *EmojiPackClient) Intercept(interceptors ...Interceptor) {
+	c.inters.EmojiPack = append(c.inters.EmojiPack, interceptors...)
+}
+
+// Create returns a builder for creating a EmojiPack entity.
+func (c *EmojiPackClient) Create() *EmojiPackCreate {
+	mutation := newEmojiPackMutation(c.config, OpCreate)
+	return &EmojiPackCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of EmojiPack entities.
+func (c *EmojiPackClient) CreateBulk(builders ...*EmojiPackCreate) *EmojiPackCreateBulk {
+	return &EmojiPackCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *EmojiPackClient) MapCreateBulk(slice any, setFunc func(*EmojiPackCreate, int)) *EmojiPackCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &EmojiPackCreateBulk{err: fmt.Errorf("calling to EmojiPackClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*EmojiPackCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &EmojiPackCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for EmojiPack.
+func (c *EmojiPackClient) Update() *EmojiPackUpdate {
+	mutation := newEmojiPackMutation(c.config, OpUpdate)
+	return &EmojiPackUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *EmojiPackClient) UpdateOne(_m *EmojiPack) *EmojiPackUpdateOne {
+	mutation := newEmojiPackMutation(c.config, OpUpdateOne, withEmojiPack(_m))
+	return &EmojiPackUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *EmojiPackClient) UpdateOneID(id int) *EmojiPackUpdateOne {
+	mutation := newEmojiPackMutation(c.config, OpUpdateOne, withEmojiPackID(id))
+	return &EmojiPackUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for EmojiPack.
+func (c *EmojiPackClient) Delete() *EmojiPackDelete {
+	mutation := newEmojiPackMutation(c.config, OpDelete)
+	return &EmojiPackDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *EmojiPackClient) DeleteOne(_m *EmojiPack) *EmojiPackDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *EmojiPackClient) DeleteOneID(id int) *EmojiPackDeleteOne {
+	builder := c.Delete().Where(emojipack.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &EmojiPackDeleteOne{builder}
+}
+
+// Query returns a query builder for EmojiPack.
+func (c *EmojiPackClient) Query() *EmojiPackQuery {
+	return &EmojiPackQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeEmojiPack},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a EmojiPack entity by its id.
+func (c *EmojiPackClient) Get(ctx context.Context, id int) (*EmojiPack, error) {
+	return c.Query().Where(emojipack.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *EmojiPackClient) GetX(ctx context.Context, id int) *EmojiPack {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryEmojis queries the emojis edge of a EmojiPack.
+func (c *EmojiPackClient) QueryEmojis(_m *EmojiPack) *EmojiQuery {
+	query := (&EmojiClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(emojipack.Table, emojipack.FieldID, id),
+			sqlgraph.To(emoji.Table, emoji.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, emojipack.EmojisTable, emojipack.EmojisColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *EmojiPackClient) Hooks() []Hook {
+	return c.hooks.EmojiPack
+}
+
+// Interceptors returns the client interceptors.
+func (c *EmojiPackClient) Interceptors() []Interceptor {
+	return c.inters.EmojiPack
+}
+
+func (c *EmojiPackClient) mutate(ctx context.Context, m *EmojiPackMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&EmojiPackCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&EmojiPackUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&EmojiPackUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&EmojiPackDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown EmojiPack mutation op: %q", m.Op())
 	}
 }
 
@@ -6433,16 +6749,16 @@ func (c *WagerOptionClient) mutate(ctx context.Context, m *WagerOptionMutation) 
 type (
 	hooks struct {
 		Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, DiceRoll, Draw,
-		DrawWinner, ExpLog, Identity, ModLog, Notification, Passkey, Poll, PollOption,
-		PollVote, Post, Reaction, Report, Salvage, Session, Setting, Thread, Tip,
-		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		DrawWinner, Emoji, EmojiPack, ExpLog, Identity, ModLog, Notification, Passkey,
+		Poll, PollOption, PollVote, Post, Reaction, Report, Salvage, Session, Setting,
+		Thread, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
 		WagerOption []ent.Hook
 	}
 	inters struct {
 		Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, DiceRoll, Draw,
-		DrawWinner, ExpLog, Identity, ModLog, Notification, Passkey, Poll, PollOption,
-		PollVote, Post, Reaction, Report, Salvage, Session, Setting, Thread, Tip,
-		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		DrawWinner, Emoji, EmojiPack, ExpLog, Identity, ModLog, Notification, Passkey,
+		Poll, PollOption, PollVote, Post, Reaction, Report, Salvage, Session, Setting,
+		Thread, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
 		WagerOption []ent.Interceptor
 	}
 )

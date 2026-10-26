@@ -58,6 +58,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 					@wagerCompose(d)
 					<div class="form-actions">
 						<span class="compose-tools">
+							@emojiButton("#body")
 							@uploadButton(p, "#body")
 							@diceButton("#body")
 							<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
@@ -461,6 +462,7 @@ templ EditPostPage(p Page, d EditData) {
 				@uploadMsg(p)
 				<div class="form-actions">
 					<span class="compose-tools">
+						@emojiButton("#body")
 						@uploadButton(p, "#body")
 						<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
 					</span>

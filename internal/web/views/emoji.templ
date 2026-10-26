@@ -1,0 +1,225 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// emojiButton 是发帖框下面的"表情"：点开时才去取表情面板（/emoji/picker），选一个插到光标处。
+// 插入要 JS，没开 JS 时不显示（app.js 把 hidden 去掉）；不点开就不取，不拖慢发帖页。
+// hx-target 要写明：回帖表单上的 hx-target 会被继承，不写的话面板会被加到楼层列表后面。
+templ emojiButton(target string) {
+	<details class="emo-menu act-menu" data-emoji-menu data-emoji-target={ target } hidden>
+		<summary class="btn btn-ghost btn-sm" title={ i18n.T(ctx, "emoji.title") }>
+			@smileIcon(15)
+			<span>{ i18n.T(ctx, "emoji.button") }</span>
+		</summary>
+		<div class="act-pop emo-pop" hx-get="/emoji/picker" hx-trigger="toggle from:closest details once" hx-target="this" hx-swap="innerHTML">
+			<p class="emo-loading">{ i18n.T(ctx, "emoji.loading") }</p>
+		</div>
+	</details>
+}
+
+templ smileIcon(size int) {
+	<svg viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><circle cx="9.1" cy="10.2" r="1.25" fill="currentColor"></circle><circle cx="14.9" cy="10.2" r="1.25" fill="currentColor"></circle><path d="M8.3 14.1c.9 1.5 2.2 2.3 3.7 2.3s2.8-.8 3.7-2.3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>
+}
+
+// EmojiPicker 是表情面板：上面一排是表情包（"最近用过"由 app.js 按这台设备记下的填上），下面是当前表情包里的表情。
+// 表情是小图，插在光标处；贴纸是大图，单独插一行。
+templ EmojiPicker(packs []forum.EmojiPackView) {
+	<div class="emo-picker" data-emoji-picker>
+		if len(packs) == 0 {
+			<p class="emo-none">{ i18n.T(ctx, "emoji.none") }</p>
+		} else {
+			<div class="emo-tabs" role="tablist" aria-label={ i18n.T(ctx, "emoji.title") }>
+				<button type="button" class="emo-tab" role="tab" aria-selected="false" data-emo-tab="recent" title={ i18n.T(ctx, "emoji.recent") } aria-label={ i18n.T(ctx, "emoji.recent") } hidden>
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.4" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M12 7.6V12l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+				</button>
+				for i, v := range packs {
+					<button type="button" class={ "emo-tab", templ.KV("on", i == 0) } role="tab" aria-selected={ boolStr(i == 0) } data-emo-tab={ itoa(v.Pack.ID) } title={ emojiPackName(ctx, v.Pack) } aria-label={ emojiPackName(ctx, v.Pack) }>
+						<img src={ emojiPackIcon(v) } alt="" decoding="async"/>
+					</button>
+				}
+			</div>
+			<div class="emo-pane" role="tabpanel" data-emo-pane="recent" hidden>
+				<p class="emo-pane-name">{ i18n.T(ctx, "emoji.recent") }</p>
+				<div class="emo-grid"></div>
+			</div>
+			for i, v := range packs {
+				<div class={ "emo-pane", templ.KV("emo-pane-sticker", v.Sticker()) } role="tabpanel" data-emo-pane={ itoa(v.Pack.ID) } hidden?={ i > 0 }>
+					<p class="emo-pane-name">{ emojiPackName(ctx, v.Pack) }</p>
+					<div class="emo-grid">
+						for _, e := range v.Emojis {
+							<button type="button" class="emo" data-emoji={ ":" + e.Code + ":" } data-sticker?={ v.Sticker() } title={ emojiName(ctx, v, e) }>
+								<img src={ e.Image } alt={ ":" + e.Code + ":" } loading="lazy" decoding="async"/>
+							</button>
+						}
+					</div>
+				</div>
+			}
+			<p class="emo-foot">{ i18n.T(ctx, "emoji.foot") } <code>:happy:</code></p>
+		}
+	</div>
+}
+
+// EmojiAdminPage 是后台的"表情包"页：每个表情包一张卡，自己建的可以传图、改代码、删；最下面新建表情包。
+templ EmojiAdminPage(p Page, d EmojiAdminData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "emoji")
+			<div class="admin-main emo-admin">
+				<p class="chip-mono">EMOJI</p>
+				<h1 class="form-title">{ i18n.T(ctx, "emoji.admin.heading") }</h1>
+				<p class="emo-admin-intro">{ i18n.T(ctx, "emoji.admin.intro") }</p>
+				if !d.Upload {
+					<p class="callout">{ i18n.T(ctx, "emoji.admin.no_upload") }</p>
+				}
+				for _, v := range d.Packs {
+					@emojiPackCard(d, v)
+				}
+				<div class="section-title" id="new-pack">
+					@label("emoji.admin.new", "NEW PACK")
+				</div>
+				<form method="post" action="/admin/emoji/packs" class="card emo-new">
+					@field("pack-name-new", i18n.T(ctx, "emoji.admin.name"), i18n.T(ctx, "emoji.admin.name_hint", forum.MaxEmojiPackName), d.errAt(ctx, 0, "pack_name")) {
+						<input id="pack-name-new" name="name" type="text" value={ d.New.Name } required maxlength={ itoa(forum.MaxEmojiPackName) } autocomplete="off"/>
+					}
+					@emojiKindField(d.New.Sticker)
+					<div class="form-actions">
+						<span class="hint">{ i18n.T(ctx, "emoji.admin.new_hint", forum.MaxEmojiPerPack) }</span>
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "emoji.admin.create") }</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+// emojiKindField 是"表情 / 贴纸"两个选项。
+templ emojiKindField(sticker bool) {
+	<fieldset class="field emo-kinds">
+		<legend>{ i18n.T(ctx, "emoji.admin.kind") }</legend>
+		<div class="seg-radio">
+			<label>
+				<input type="radio" name="kind" value="emoji" checked?={ !sticker }/>
+				<span>{ i18n.T(ctx, "emoji.kind.emoji") }</span>
+			</label>
+			<label>
+				<input type="radio" name="kind" value="sticker" checked?={ sticker }/>
+				<span>{ i18n.T(ctx, "emoji.kind.sticker") }</span>
+			</label>
+		</div>
+		<p class="hint">{ i18n.T(ctx, "emoji.admin.kind_hint") }</p>
+	</fieldset>
+}
+
+templ emojiPackCard(d EmojiAdminData, v forum.EmojiPackView) {
+	<section class={ "card emo-pack", templ.KV("emo-pack-off", !v.Pack.Enabled) } id={ emojiPackID(v) } aria-labelledby={ emojiPackID(v) + "-h" }>
+		<header class="emo-pack-head">
+			if icon := emojiPackIcon(v); icon != "" {
+				<img class="emo-pack-icon" src={ icon } alt="" decoding="async"/>
+			} else {
+				<span class="emo-pack-icon emo-pack-icon-empty" aria-hidden="true">
+					@smileIcon(20)
+				</span>
+			}
+			<div class="emo-pack-title">
+				<h2 id={ emojiPackID(v) + "-h" }>{ emojiPackName(ctx, v.Pack) }</h2>
+				<p class="emo-pack-meta">
+					<span class={ "tag", templ.KV("tag-sticker", v.Sticker()) }>{ emojiKind(ctx, v) }</span>
+					if v.Builtin() {
+						<span class="tag">{ i18n.T(ctx, "emoji.admin.builtin") }</span>
+					}
+					if !v.Pack.Enabled {
+						<span class="tag tag-warn">{ i18n.T(ctx, "emoji.admin.off") }</span>
+					}
+					<span class="emo-pack-count">{ i18n.T(ctx, "emoji.admin.count", len(v.Emojis)) }</span>
+				</p>
+			</div>
+			<div class="emo-pack-acts">
+				<form method="post" action={ templ.SafeURL(emojiPackURL(v.Pack.ID, "toggle")) }>
+					if v.Pack.Enabled {
+						<input type="hidden" name="enabled" value="0"/>
+						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "emoji.admin.disable") }</button>
+					} else {
+						<input type="hidden" name="enabled" value="1"/>
+						<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "emoji.admin.enable") }</button>
+					}
+				</form>
+				if !v.Builtin() {
+					<details class="act-menu emo-del-menu">
+						<summary class="btn btn-ghost btn-sm emo-del-btn">{ i18n.T(ctx, "emoji.admin.delete") }</summary>
+						<div class="act-pop">
+							<p class="act-pop-title">{ i18n.T(ctx, "emoji.admin.delete_q", emojiPackName(ctx, v.Pack)) }</p>
+							<p>{ i18n.T(ctx, "emoji.admin.delete_note", len(v.Emojis)) }</p>
+							<form method="post" action={ templ.SafeURL(emojiPackURL(v.Pack.ID, "delete")) }>
+								<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "emoji.admin.delete_yes") }</button>
+							</form>
+						</div>
+					</details>
+				}
+			</div>
+		</header>
+		if d.At == v.Pack.ID && d.Msg != "" {
+			<p class="emo-note" role="status">{ d.Msg }</p>
+		}
+		if d.At == v.Pack.ID && d.Fail != "" {
+			<p class="emo-note emo-note-err" role="alert">{ d.Fail }</p>
+		}
+		<details class="emo-set" open?={ d.errAt(ctx, v.Pack.ID, "pack_name") != "" }>
+			<summary>{ i18n.T(ctx, "emoji.admin.settings") }</summary>
+			<form method="post" action={ templ.SafeURL(emojiPackURL(v.Pack.ID, "")) } class="emo-set-form">
+				if !v.Builtin() {
+					@field("pack-name-"+itoa(v.Pack.ID), i18n.T(ctx, "emoji.admin.name"), "", d.errAt(ctx, v.Pack.ID, "pack_name")) {
+						<input id={ "pack-name-" + itoa(v.Pack.ID) } name="name" type="text" value={ v.Pack.Name } required maxlength={ itoa(forum.MaxEmojiPackName) } autocomplete="off"/>
+					}
+					@emojiKindField(v.Sticker())
+				}
+				@field("pack-pos-"+itoa(v.Pack.ID), i18n.T(ctx, "emoji.admin.position"), i18n.T(ctx, "emoji.admin.position_hint"), "") {
+					<input id={ "pack-pos-" + itoa(v.Pack.ID) } name="position" type="number" value={ itoa(v.Pack.Position) } min="-999" max="999"/>
+				}
+				<div class="form-actions">
+					<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "emoji.admin.save") }</button>
+				</div>
+			</form>
+		</details>
+		if len(v.Emojis) == 0 {
+			<p class="emo-empty">{ i18n.T(ctx, "emoji.admin.empty") }</p>
+		} else {
+			<ul class={ "emo-tiles", templ.KV("emo-tiles-sticker", v.Sticker()) }>
+				for _, e := range v.Emojis {
+					<li class="emo-tile" id={ "emoji-" + itoa(e.ID) }>
+						<span class="emo-tile-img">
+							<img src={ e.Image } alt={ ":" + e.Code + ":" } { emojiSize(e)... } loading="lazy" decoding="async"/>
+						</span>
+						if v.Builtin() {
+							<code class="emo-tile-code">:{ e.Code }:</code>
+							<span class="emo-tile-name">{ i18n.T(ctx, "emoji."+v.Pack.Builtin+"."+e.Code) }</span>
+						} else {
+							<form method="post" action={ templ.SafeURL(emojiURL(e.ID, "rename")) } class="emo-tile-form">
+								<label class="emo-code">
+									<span aria-hidden="true">:</span>
+									<input name="code" type="text" value={ e.Code } required maxlength="26" autocomplete="off" spellcheck="false" aria-label={ i18n.T(ctx, "emoji.admin.code") }/>
+									<span aria-hidden="true">:</span>
+								</label>
+								<button class="emo-tile-save" type="submit" title={ i18n.T(ctx, "emoji.admin.rename") } aria-label={ i18n.T(ctx, "emoji.admin.rename") }>
+									<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+								</button>
+								<button class="emo-tile-del" type="submit" formaction={ templ.SafeURL(emojiURL(e.ID, "delete")) } formnovalidate data-arm={ i18n.T(ctx, "emoji.admin.delete_again") } title={ i18n.T(ctx, "emoji.admin.delete_one") } aria-label={ i18n.T(ctx, "emoji.admin.delete_one") }>
+									<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11m0-11-11 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+								</button>
+							</form>
+						}
+					</li>
+				}
+			</ul>
+		}
+		if !v.Builtin() && d.Upload {
+			<form method="post" action={ templ.SafeURL(emojiPackURL(v.Pack.ID, "upload")) } enctype="multipart/form-data" class="emo-upload">
+				<input id={ "emo-files-" + itoa(v.Pack.ID) } name="files" type="file" multiple accept="image/png,image/gif,image/webp,image/jpeg" required aria-label={ i18n.T(ctx, "emoji.admin.files") }/>
+				<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "emoji.admin.upload") }</button>
+				<p class="hint">{ i18n.T(ctx, "emoji.admin.upload_hint", forum.MaxEmojiUpload, d.MaxMB) }</p>
+			</form>
+		}
+	</section>
+}

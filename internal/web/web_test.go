@@ -86,6 +86,9 @@ func newEnvOpts(t *testing.T, mkUpd func(*config.Config) *update.Updater, args [
 	if err := svc.EnsureDefaultBoards(ctx, cfg.Lang); err != nil {
 		t.Fatal(err)
 	}
+	if err := svc.EnsureBuiltinEmoji(ctx); err != nil {
+		t.Fatal(err)
+	}
 	var upd *update.Updater
 	if mkUpd != nil {
 		upd = mkUpd(cfg)

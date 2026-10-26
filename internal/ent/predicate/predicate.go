@@ -33,6 +33,12 @@ type Draw func(*sql.Selector)
 // DrawWinner is the predicate function for drawwinner builders.
 type DrawWinner func(*sql.Selector)
 
+// Emoji is the predicate function for emoji builders.
+type Emoji func(*sql.Selector)
+
+// EmojiPack is the predicate function for emojipack builders.
+type EmojiPack func(*sql.Selector)
+
 // ExpLog is the predicate function for explog builders.
 type ExpLog func(*sql.Selector)
 

@@ -12,6 +12,8 @@ import (
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
+	"sunkenstar/internal/ent/emoji"
+	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/modlog"
@@ -301,6 +303,88 @@ func init() {
 	drawwinnerDescPosition := drawwinnerFields[4].Descriptor()
 	// drawwinner.PositionValidator is a validator for the "position" field. It is called by the builders before save.
 	drawwinner.PositionValidator = drawwinnerDescPosition.Validators[0].(func(int) error)
+	emojiFields := schema.Emoji{}.Fields()
+	_ = emojiFields
+	// emojiDescCode is the schema descriptor for code field.
+	emojiDescCode := emojiFields[1].Descriptor()
+	// emoji.CodeValidator is a validator for the "code" field. It is called by the builders before save.
+	emoji.CodeValidator = func() func(string) error {
+		validators := emojiDescCode.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(code string) error {
+			for _, fn := range fns {
+				if err := fn(code); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// emojiDescImage is the schema descriptor for image field.
+	emojiDescImage := emojiFields[2].Descriptor()
+	// emoji.ImageValidator is a validator for the "image" field. It is called by the builders before save.
+	emoji.ImageValidator = func() func(string) error {
+		validators := emojiDescImage.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(image string) error {
+			for _, fn := range fns {
+				if err := fn(image); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// emojiDescWidth is the schema descriptor for width field.
+	emojiDescWidth := emojiFields[3].Descriptor()
+	// emoji.DefaultWidth holds the default value on creation for the width field.
+	emoji.DefaultWidth = emojiDescWidth.Default.(int)
+	// emoji.WidthValidator is a validator for the "width" field. It is called by the builders before save.
+	emoji.WidthValidator = emojiDescWidth.Validators[0].(func(int) error)
+	// emojiDescHeight is the schema descriptor for height field.
+	emojiDescHeight := emojiFields[4].Descriptor()
+	// emoji.DefaultHeight holds the default value on creation for the height field.
+	emoji.DefaultHeight = emojiDescHeight.Default.(int)
+	// emoji.HeightValidator is a validator for the "height" field. It is called by the builders before save.
+	emoji.HeightValidator = emojiDescHeight.Validators[0].(func(int) error)
+	// emojiDescPosition is the schema descriptor for position field.
+	emojiDescPosition := emojiFields[5].Descriptor()
+	// emoji.DefaultPosition holds the default value on creation for the position field.
+	emoji.DefaultPosition = emojiDescPosition.Default.(int)
+	// emojiDescCreatedAt is the schema descriptor for created_at field.
+	emojiDescCreatedAt := emojiFields[6].Descriptor()
+	// emoji.DefaultCreatedAt holds the default value on creation for the created_at field.
+	emoji.DefaultCreatedAt = emojiDescCreatedAt.Default.(func() time.Time)
+	emojipackFields := schema.EmojiPack{}.Fields()
+	_ = emojipackFields
+	// emojipackDescName is the schema descriptor for name field.
+	emojipackDescName := emojipackFields[0].Descriptor()
+	// emojipack.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	emojipack.NameValidator = emojipackDescName.Validators[0].(func(string) error)
+	// emojipackDescBuiltin is the schema descriptor for builtin field.
+	emojipackDescBuiltin := emojipackFields[2].Descriptor()
+	// emojipack.DefaultBuiltin holds the default value on creation for the builtin field.
+	emojipack.DefaultBuiltin = emojipackDescBuiltin.Default.(string)
+	// emojipack.BuiltinValidator is a validator for the "builtin" field. It is called by the builders before save.
+	emojipack.BuiltinValidator = emojipackDescBuiltin.Validators[0].(func(string) error)
+	// emojipackDescPosition is the schema descriptor for position field.
+	emojipackDescPosition := emojipackFields[3].Descriptor()
+	// emojipack.DefaultPosition holds the default value on creation for the position field.
+	emojipack.DefaultPosition = emojipackDescPosition.Default.(int)
+	// emojipackDescEnabled is the schema descriptor for enabled field.
+	emojipackDescEnabled := emojipackFields[4].Descriptor()
+	// emojipack.DefaultEnabled holds the default value on creation for the enabled field.
+	emojipack.DefaultEnabled = emojipackDescEnabled.Default.(bool)
+	// emojipackDescCreatedAt is the schema descriptor for created_at field.
+	emojipackDescCreatedAt := emojipackFields[5].Descriptor()
+	// emojipack.DefaultCreatedAt holds the default value on creation for the created_at field.
+	emojipack.DefaultCreatedAt = emojipackDescCreatedAt.Default.(func() time.Time)
 	explogFields := schema.ExpLog{}.Fields()
 	_ = explogFields
 	// explogDescDay is the schema descriptor for day field.

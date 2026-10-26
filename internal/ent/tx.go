@@ -32,6 +32,10 @@ type Tx struct {
 	Draw *DrawClient
 	// DrawWinner is the client for interacting with the DrawWinner builders.
 	DrawWinner *DrawWinnerClient
+	// Emoji is the client for interacting with the Emoji builders.
+	Emoji *EmojiClient
+	// EmojiPack is the client for interacting with the EmojiPack builders.
+	EmojiPack *EmojiPackClient
 	// ExpLog is the client for interacting with the ExpLog builders.
 	ExpLog *ExpLogClient
 	// Identity is the client for interacting with the Identity builders.
@@ -220,6 +224,8 @@ func (tx *Tx) init() {
 	tx.DiceRoll = NewDiceRollClient(tx.config)
 	tx.Draw = NewDrawClient(tx.config)
 	tx.DrawWinner = NewDrawWinnerClient(tx.config)
+	tx.Emoji = NewEmojiClient(tx.config)
+	tx.EmojiPack = NewEmojiPackClient(tx.config)
 	tx.ExpLog = NewExpLogClient(tx.config)
 	tx.Identity = NewIdentityClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)
