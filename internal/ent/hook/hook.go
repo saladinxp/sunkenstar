@@ -8,6 +8,18 @@ import (
 	"sunkenstar/internal/ent"
 )
 
+// The AnonAliasFunc type is an adapter to allow the use of ordinary
+// function as AnonAlias mutator.
+type AnonAliasFunc func(context.Context, *ent.AnonAliasMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AnonAliasFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AnonAliasMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AnonAliasMutation", m)
+}
+
 // The BoardFunc type is an adapter to allow the use of ordinary
 // function as Board mutator.
 type BoardFunc func(context.Context, *ent.BoardMutation) (ent.Value, error)

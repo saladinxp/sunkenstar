@@ -2574,3 +2574,30 @@ label.wo-row { cursor: pointer; }
   .wo-pool { display: none; }
   .wager-acts { margin-left: 0; justify-content: flex-start; }
 }
+
+/* 匿名版块。代号头像还是按名字配色，但里面多一圈虚线，像面具上的缝线，一眼和真头像分开；不戴头像框。
+   代号本身不是链接，名字下面一道很淡的点线。本人看到"我"，版主和管理员看到虚线框的"实为 xx" */
+.av-anon { outline: 1.5px dashed rgb(255 255 255 / .72); outline-offset: -4px; }
+.av-anon.av-xs { outline-width: 1px; outline-offset: -2.5px; }
+.av-anon.av-sm { outline-offset: -3px; }
+.anon-name { text-decoration: underline dotted color-mix(in srgb, currentColor 40%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; cursor: default; }
+.badge-me { border-color: var(--accent-line); background: transparent; color: var(--accent); }
+.badge-real { border-style: dashed; background: transparent; color: var(--ink-3); font-weight: 500; }
+a.badge-real:hover { border-color: var(--accent-line); color: var(--accent); }
+.tag-anon { border-color: var(--ink-2); background: var(--ink); color: var(--card); }
+.tag-anon svg { margin: 0 3px 0 -1px; vertical-align: -1.5px; }
+.anon-note { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 8px 11px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); color: var(--ink-2); font-size: 13px; line-height: 1.55; }
+.anon-note[hidden] { display: none; }
+.anon-note svg { flex: none; margin-top: 2px; color: var(--ink); }
+.board-anon { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0 0; color: var(--ink-2); font-size: 13px; }
+.board-anon b { display: inline-flex; align-items: center; padding: 0 7px; border-radius: var(--r-sm); background: var(--ink); color: var(--card); font-size: 11.5px; font-weight: 600; line-height: 1.75; }
+.board-anon svg { flex: none; color: var(--ink); }
+.w-board-anon { display: inline-flex; margin-left: 4px; color: var(--ink-3); vertical-align: -1px; }
+.tip-anon { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--ink-2); }
+.board-anon-field .check { display: inline-flex; gap: 7px; width: fit-content; margin: 0; color: var(--ink); font-weight: 600; }
+.board-anon-field .check svg { color: var(--ink-2); }
+.board-anon-field .hint { margin: 4px 0 0 20px; }
+/* 匿名帖里的引用：第一行是加粗的代号和楼层链接（没有 @），和点名引用的头一样小一号 */
+.post-body blockquote > p:first-child:has(> strong:first-child + a[href^="/t/"][href*="#f"]:last-child) { margin-bottom: 4px; color: var(--ink-3); font: 12px var(--mono); }
+.post-body blockquote > p:first-child:has(> strong:first-child + a[href^="/t/"][href*="#f"]:last-child) a { padding: 0; background: none; color: inherit; text-decoration: none; }
+.post-body blockquote > p:first-child:has(> strong:first-child + a[href^="/t/"][href*="#f"]:last-child) a:hover { color: var(--accent); }

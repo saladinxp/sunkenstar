@@ -530,11 +530,11 @@ func TestOlderBackup(t *testing.T) {
 	es := unpack(t, dumpSample(t))
 	var m Manifest
 	_ = json.Unmarshal(es[0].data, &m)
+	var cols []string // 去掉两列以后 boards 剩下的列，数据行也只写这些
 	for i, x := range m.Tables {
 		if x.Name != "boards" {
 			continue
 		}
-		var cols []string
 		for _, c := range x.Columns {
 			if c != "color" && c != "description" {
 				cols = append(cols, c)
@@ -557,7 +557,7 @@ func TestOlderBackup(t *testing.T) {
 			_ = json.Unmarshal(line, &rec)
 			out = append(out, '{')
 			first := true
-			for _, c := range []string{"id", "created_at", "updated_at", "slug", "name", "position", "thread_count"} {
+			for _, c := range cols {
 				if !first {
 					out = append(out, ',')
 				}

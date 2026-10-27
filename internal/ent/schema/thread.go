@@ -45,6 +45,11 @@ func (Thread) Fields() []ent.Field {
 		// 有没有竞猜（wagers 表里有这个主题的一行），列表里标"竞猜"用。
 		field.Bool("is_wager").Default(false),
 		// 从首页"今日话题"发的帖：哪一天（站点时区，2006-01-02）的哪个话题。不是话题帖时都是空的。
+		// anonymous 是匿名主题：在匿名版块发的帖子，主题里所有楼层和楼中楼都用代号显示（见 AnonAlias）。
+		// 发帖时定下来，以后改版块设置、移动主题都不变，免得已经匿名发的东西露出名字。
+		field.Bool("anonymous").Default(false).Immutable(),
+		// anon_seq 是匿名主题里最后分出去的代号编号，新来一个人就原子地加一（楼主是 0）。
+		field.Int("anon_seq").Default(0).NonNegative(),
 		field.String("topic_day").Default("").MaxLen(10),
 		field.String("topic").Default("").MaxLen(240), // 字节上限；业务层限制 60 个字
 		// 删除主题也是软删除：列表里不再出现，版主和管理员还能看到、能恢复。
@@ -64,6 +69,7 @@ func (Thread) Edges() []ent.Edge {
 		edge.To("draws", Draw.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("bookmarks", Bookmark.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("salvages", Salvage.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("anon_aliases", AnonAlias.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

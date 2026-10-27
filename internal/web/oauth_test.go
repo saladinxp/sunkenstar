@@ -206,7 +206,7 @@ func TestOAuth(t *testing.T) {
 	if err != nil || ou.PasswordHash != "" || ou.Email != "octo@example.com" || ou.EmailVerified == nil || !*ou.EmailVerified {
 		t.Fatalf("新账号：%v %+v", err, ou)
 	}
-	if _, page = e.do(octo, "GET", "/", nil, nil); !strings.Contains(page, "data-me=") {
+	if _, page = e.do(octo, "GET", "/", nil, nil); !strings.Contains(page, `data-live="/live"`) {
 		t.Fatal("注册完已经登录")
 	}
 	if res, _ := e.do(e.client(false), "GET", "/oauth/signup", nil, nil); !strings.Contains(where(res), "e=expired") {
@@ -243,7 +243,7 @@ func TestOAuth(t *testing.T) {
 	if where(res) != "/settings?password=set#password" {
 		t.Fatalf("设密码：%d %s", res.StatusCode, where(res))
 	}
-	if _, page = e.do(octo, "GET", "/", nil, nil); strings.Contains(page, "data-me=") {
+	if _, page = e.do(octo, "GET", "/", nil, nil); strings.Contains(page, `data-live="/live"`) {
 		t.Fatal("改了密码，别的设备上退出")
 	}
 	_, page = e.do(octo2, "GET", "/settings?password=set", nil, nil)

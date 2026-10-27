@@ -21,6 +21,8 @@ func (Board) Fields() []ent.Field {
 		// color 是固定色板里的名字（见 static/app.css 的 .c-*），不存任意颜色值，这样不需要内联样式。
 		field.String("color").MaxLen(16).Default("ink"),
 		field.Int("position").Default(0),
+		// anonymous 是匿名版块：在这里发的新主题是匿名主题（见 Thread 的 anonymous）。
+		field.Bool("anonymous").Default(false),
 		field.Int("thread_count").Default(0).NonNegative(),
 	}
 }

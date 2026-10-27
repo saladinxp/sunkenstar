@@ -71,15 +71,25 @@ templ AdminPage(p Page, d AdminData) {
 								<th>{ i18n.T(ctx, "admin.slug") }</th>
 								<th class="num">{ i18n.T(ctx, "admin.threads") }</th>
 								<th class="num">{ i18n.T(ctx, "admin.position") }</th>
+								<th><span class="sr-only">{ i18n.T(ctx, "admin.edit") }</span></th>
 							</tr>
 						</thead>
 						<tbody>
 							for _, b := range d.Boards {
 								<tr>
-									<td><a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a></td>
+									<td>
+										<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+										if b.Anonymous {
+											<span class="tag tag-anon">
+												@anonMask(12)
+												{ i18n.T(ctx, "anon.tag") }
+											</span>
+										}
+									</td>
 									<td class="muted"><code>{ b.Slug }</code></td>
 									<td class="num">{ itoa(b.ThreadCount) }</td>
 									<td class="num muted">{ itoa(b.Position) }</td>
+									<td class="num"><a class="btn btn-ghost btn-sm" href={ templ.SafeURL(boardEditURL(b.ID)) }>{ i18n.T(ctx, "admin.edit") }</a></td>
 								</tr>
 							}
 						</tbody>
@@ -108,6 +118,7 @@ templ AdminPage(p Page, d AdminData) {
 					@field("position", i18n.T(ctx, "admin.position"), "", "") {
 						<input id="position" name="position" type="number" value={ strconv.Itoa(d.Form.Position) }/>
 					}
+					@boardAnonField(d.Form.Anonymous, false)
 					<div class="form-actions span-2">
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.create") }</button>
 					</div>

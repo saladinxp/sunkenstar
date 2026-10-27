@@ -173,8 +173,13 @@ func (s *Service) award(ctx context.Context, tx *ent.Tx, userID int, key string,
 // postBadges 在发帖、回帖的事务里看看能拿哪些勋章。t 是更新过回复数的主题，p 是刚发的楼层。
 func (s *Service) postBadges(ctx context.Context, tx *ent.Tx, t *ent.Thread, p *ent.Post, rolls []markdown.Roll, now time.Time) error {
 	uid := p.AuthorID
+	// 匿名主题里不发和某一层楼挂钩的勋章：勋章墙上写着哪天拿到的，沙发、整百楼、大成功这些一对日期就知道是哪层楼，
+	// 匿名就白匿了。回帖数照算（话痨不挂在楼层上）。
+	anon := t.Anonymous
 	var give []string
-	if p.Floor == 1 {
+	if anon {
+		// 什么都不发
+	} else if p.Floor == 1 {
 		give = append(give, BadgeFirstThread)
 		if t.IsPoll {
 			give = append(give, BadgePollster)
@@ -188,7 +193,7 @@ func (s *Service) postBadges(ctx context.Context, tx *ent.Tx, t *ent.Thread, p *
 		}
 	}
 	for _, r := range rolls {
-		if r.Dice.Sides < CritMinSides || len(r.Faces) == 0 {
+		if anon || r.Dice.Sides < CritMinSides || len(r.Faces) == 0 {
 			continue
 		}
 		if all(r.Faces, r.Dice.Sides) {
@@ -198,7 +203,7 @@ func (s *Service) postBadges(ctx context.Context, tx *ent.Tx, t *ent.Thread, p *
 			give = append(give, BadgeFumble)
 		}
 	}
-	if h := now.In(s.loc()).Hour(); h >= 2 && h < 5 {
+	if h := now.In(s.loc()).Hour(); h >= 2 && h < 5 && !anon {
 		give = append(give, BadgeNightOwl)
 	}
 	for _, key := range give {
@@ -219,13 +224,17 @@ func (s *Service) postBadges(ctx context.Context, tx *ent.Tx, t *ent.Thread, p *
 			return err
 		}
 		if n >= ChatterboxReplies {
-			if err := s.award(ctx, tx, uid, BadgeChatterbox, p.ID, now); err != nil {
+			link := p.ID
+			if anon {
+				link = 0
+			}
+			if err := s.award(ctx, tx, uid, BadgeChatterbox, link, now); err != nil {
 				return err
 			}
 		}
 	}
 	// 热帖制造机发给楼主，挂在 1 楼上。
-	if t.ReplyCount >= HotMakerReplies {
+	if t.ReplyCount >= HotMakerReplies && !anon {
 		if has, err := hasBadge(ctx, tx, t.AuthorID, BadgeHotMaker); err != nil || has {
 			return err
 		}
@@ -293,7 +302,8 @@ func (s *Service) UserBadges(ctx context.Context, userID int) ([]EarnedBadge, er
 	where := map[int]*ent.Post{}
 	if len(postIDs) > 0 {
 		ps, err := s.db.Post.Query().
-			Where(post.IDIn(postIDs...), post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil())).
+			// 匿名主题里的楼层不给链接（比如"人缘好"正好在匿名楼层上凑满）：勋章墙上链过去就知道那层是谁的了。
+			Where(post.IDIn(postIDs...), post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil(), thread.Anonymous(false))).
 			Select(post.FieldThreadID, post.FieldFloor).
 			All(ctx)
 		if err != nil {
@@ -488,7 +498,8 @@ func (s *Service) BackfillBadges(ctx context.Context) (int, error) {
 		seen[k] = true
 		gs = append(gs, grant{uid, key, postID, at})
 	}
-	live := post.And(post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil()))
+	// 匿名主题里的楼层不补（和发帖时一样，见 postBadges）。
+	live := post.And(post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil(), thread.Anonymous(false)))
 
 	// 元老
 	us, err := s.db.User.Query().Order(user.ByID()).Limit(PioneerCount).Select(user.FieldCreatedAt).All(ctx)
@@ -602,7 +613,7 @@ func (s *Service) BackfillBadges(ctx context.Context) (int, error) {
 	}
 
 	// 欧皇
-	wins, err := s.db.DrawWinner.Query().Order(drawwinner.ByID()).
+	wins, err := s.db.DrawWinner.Query().Where(drawwinner.HasPostWith(post.HasThreadWith(thread.Anonymous(false)))).Order(drawwinner.ByID()).
 		Select(drawwinner.FieldUserID, drawwinner.FieldPostID).All(ctx)
 	if err != nil {
 		return 0, err
@@ -612,7 +623,7 @@ func (s *Service) BackfillBadges(ctx context.Context) (int, error) {
 	}
 
 	// 大成功、大失败
-	rolled, err := s.db.Post.Query().Where(post.DeletedAtIsNil(), post.HasDiceRolls()).
+	rolled, err := s.db.Post.Query().Where(post.DeletedAtIsNil(), post.HasDiceRolls(), post.HasThreadWith(thread.Anonymous(false))).
 		Select(post.FieldAuthorID, post.FieldCreatedAt).All(ctx)
 	if err != nil {
 		return 0, err

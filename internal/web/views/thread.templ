@@ -210,10 +210,10 @@ templ tideSide(d ThreadData) {
 		</h2>
 		<div class="av-stack">
 			if a := d.Thread.Edges.Author; a != nil {
-				<a class={ avatarClass(a.Username) + " av-sm" } href={ userURL(a.Username) } title={ a.Username }>{ initial(a.Username) }</a>
+				@stackAvatar(who(ctx, d.Thread, a))
 			}
-			for _, name := range d.participants() {
-				<a class={ avatarClass(name) + " av-sm" } href={ userURL(name) } title={ name }>{ initial(name) }</a>
+			for _, u := range d.participants() {
+				@stackAvatar(who(ctx, d.Thread, u))
 			}
 		</div>
 		if d.canShowReply() {
@@ -281,19 +281,29 @@ templ NewPosts(d ThreadData) {
 templ topicSide(d ThreadData) {
 	<section class="side-card">
 		if a := d.Thread.Edges.Author; a != nil {
-			<a class="side-op" href={ userURL(a.Username) }>
-				<span class={ avatarClass(a.Username) + frameClass(a) } aria-hidden="true">{ initial(a.Username) }</span>
-				<span class="side-op-text">
-					<b>{ a.Username }</b>
-					<span>
-						{ i18n.T(ctx, "post.op") }
-						if roleKey(a) != "" {
-							· { i18n.T(ctx, roleKey(a)) }
-						}
-						· { "Lv" + itoa(forum.UserLevel(a).N) } { levelName(ctx, forum.UserLevel(a).N) }
+			if w := who(ctx, d.Thread, a); w.Anon {
+				<div class="side-op">
+					<span class={ w.avClass("") } aria-hidden="true">{ w.glyph() }</span>
+					<span class="side-op-text">
+						<b class="anon-name">{ w.Name }</b>
+						<span>{ i18n.T(ctx, "post.op") } · { i18n.T(ctx, "anon.thread") }</span>
 					</span>
-				</span>
-			</a>
+				</div>
+			} else {
+				<a class="side-op" href={ userURL(a.Username) }>
+					<span class={ avatarClass(a.Username) + frameClass(a) } aria-hidden="true">{ initial(a.Username) }</span>
+					<span class="side-op-text">
+						<b>{ a.Username }</b>
+						<span>
+							{ i18n.T(ctx, "post.op") }
+							if roleKey(a) != "" {
+								· { i18n.T(ctx, roleKey(a)) }
+							}
+							· { "Lv" + itoa(forum.UserLevel(a).N) } { levelName(ctx, forum.UserLevel(a).N) }
+						</span>
+					</span>
+				</a>
+			}
 		}
 		<dl class="side-stats">
 			<div>
@@ -317,8 +327,8 @@ templ topicSide(d ThreadData) {
 		<section class="side-sec">
 			@label("thread.participants", "PEOPLE")
 			<div class="av-stack">
-				for _, name := range ps {
-					<a class={ avatarClass(name) + " av-sm" } href={ userURL(name) } title={ name }>{ initial(name) }</a>
+				for _, u := range ps {
+					@stackAvatar(who(ctx, d.Thread, u))
 				}
 			</div>
 		</section>
@@ -384,21 +394,25 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 
 // postItem 是 PostItem 的内容；1 楼还可能带着投票卡（pv 不为空，revote 是点了"改投"）、竞猜卡（wv）和抽楼结果（draws）。
 templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer, cm CommentBlock, pv *forum.PollView, revote bool, draws []*ent.Draw, wv *forum.WagerView) {
+	{{ w := who(ctx, t, post.Edges.Author) }}
 	<li class={ "post", templ.KV("post-op", post.Floor == 1), templ.KV("post-del", post.DeletedAt != nil) } id={ "f" + itoa(post.Floor) }>
-		<a class={ avatarClass(authorName(post.Edges.Author)) + frameClass(post.Edges.Author) } href={ userURL(authorName(post.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(post.Edges.Author)) }</a>
+		@whoAvatar(w, "")
 		<div class="post-main">
 			<header class="post-head">
-				<a class="post-author" href={ userURL(authorName(post.Edges.Author)) }>{ authorName(post.Edges.Author) }</a>
-				@LevelTag(post.Edges.Author)
-				if post.DeletedAt == nil {
-					@postBadges(authorName(post.Edges.Author), v.Badges[post.AuthorID])
+				@whoName(w, "post-author")
+				if !w.Anon {
+					@LevelTag(post.Edges.Author)
+					if post.DeletedAt == nil {
+						@postBadges(authorName(post.Edges.Author), v.Badges[post.AuthorID])
+					}
 				}
 				if post.AuthorID == t.AuthorID && post.Floor != 1 {
 					<span class="badge badge-op">{ i18n.T(ctx, "post.op") }</span>
 				}
-				if a := post.Edges.Author; a != nil && roleKey(a) != "" {
+				if a := post.Edges.Author; a != nil && roleKey(a) != "" && !w.Anon {
 					<span class="badge">{ i18n.T(ctx, roleKey(a)) }</span>
 				}
+				@whoReal(w)
 				@drawnBadge(t, post, v)
 				<time class="post-time" datetime={ isoTime(post.CreatedAt) } title={ fullTime(post.CreatedAt) }>{ i18n.RelTime(ctx, post.CreatedAt) }</time>
 				if post.EditedAt != nil && post.DeletedAt == nil {
@@ -446,7 +460,7 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 					if v.hasActs(t, post) {
 						<span class="post-acts">
 							if v.canTip(t, post) {
-								@TipBox(post, v.tipState(post))
+								@TipBox(t, post, v.tipState(post))
 							}
 							if v.canDrawAt(t, post) {
 								<a href={ drawURL(t.ID) } class="act act-draw">{ i18n.T(ctx, "draw.act") }</a>
@@ -466,8 +480,8 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 								<a href={ commentFormURL(t.ID, post, 0) } rel="nofollow" class="act act-cm" data-cm-open={ itoa(post.ID) }>{ i18n.T(ctx, "post.comment") }</a>
 							}
 							if v.canReply(t) {
-								<a href={ replyActURL(t.ID, post.Floor, "quote") } rel="nofollow" class="act act-quote" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) } data-quote={ Quote(ctx, t, post) }>{ i18n.T(ctx, "post.quote") }</a>
-								<a href={ replyActURL(t.ID, post.Floor, "reply") } rel="nofollow" class="act act-reply" data-reply-floor={ itoa(post.Floor) } data-reply-name={ authorName(post.Edges.Author) } data-reply-label={ floorLabel(ctx, post.Floor) }>{ i18n.T(ctx, "post.reply") }</a>
+								<a href={ replyActURL(t.ID, post.Floor, "quote") } rel="nofollow" class="act act-quote" data-reply-floor={ itoa(post.Floor) } data-reply-name={ w.Name } data-reply-label={ floorLabel(ctx, post.Floor) } data-quote={ Quote(ctx, t, post) }>{ i18n.T(ctx, "post.quote") }</a>
+								<a href={ replyActURL(t.ID, post.Floor, "reply") } rel="nofollow" class="act act-reply" data-reply-floor={ itoa(post.Floor) } data-reply-name={ w.Name } data-reply-label={ floorLabel(ctx, post.Floor) }>{ i18n.T(ctx, "post.reply") }</a>
 							}
 							if v.hasMoreActs(t, post) {
 								// 触屏上没有"鼠标移上来"，编辑、删除、举报、引用收在这个"⋯"后面，点开才排出来
@@ -529,7 +543,7 @@ templ CommentBox(t *ent.Thread, post *ent.Post, b CommentBlock, v Viewer) {
 				hidden?={ !b.FormOpen }
 			>
 				<input type="hidden" name="reply_to" value={ b.replyToValue() } class="cm-reply-to"/>
-				<input type="text" name="body" value={ b.Body } maxlength="500" required autocomplete="off" class="cm-input" placeholder={ commentPlaceholder(ctx, b) } aria-label={ i18n.T(ctx, "post.comment") }/>
+				<input type="text" name="body" value={ b.Body } maxlength="500" required autocomplete="off" class="cm-input" placeholder={ commentPlaceholder(ctx, t, b) } aria-label={ i18n.T(ctx, "post.comment") }/>
 				<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "cm.submit") }</button>
 				<p class="form-error cm-err" id={ "cerr" + itoa(post.ID) } role="alert">{ b.Err }</p>
 			</form>
@@ -540,12 +554,14 @@ templ CommentBox(t *ent.Thread, post *ent.Post, b CommentBlock, v Viewer) {
 // commentItem 是一条楼中楼："作者 回复 某某：内容"，后面是时间和操作。
 // 冒号前后不要空格：几个 span 之间的空格由 CSS 去掉（.cm-item 的字号为 0）。
 templ commentItem(t *ent.Thread, post *ent.Post, b CommentBlock, c *ent.Comment, v Viewer) {
+	{{ w := who(ctx, t, c.Edges.Author) }}
 	<li class={ "cm-item", templ.KV("cm-new", c.ID == b.NewID) } id={ "c" + itoa(c.ID) }>
 		<span class="cm-who">
-			<a class="cm-author" href={ userURL(authorName(c.Edges.Author)) }>{ authorName(c.Edges.Author) }</a>
+			@whoName(w, "cm-author")
+			@whoReal(w)
 			if to := c.Edges.ReplyToUser; to != nil {
 				<span class="cm-to">{ i18n.T(ctx, "cm.reply_to") }</span>
-				<a class="cm-author" href={ userURL(to.Username) }>{ to.Username }</a>
+				@whoName(who(ctx, t, to), "cm-author")
 			}
 		</span><span class="cm-colon">{ i18n.T(ctx, "cm.colon") }</span>
 		<span class="cm-body">
@@ -554,7 +570,7 @@ templ commentItem(t *ent.Thread, post *ent.Post, b CommentBlock, c *ent.Comment,
 		<span class="cm-meta">
 			<time datetime={ isoTime(c.CreatedAt) } title={ fullTime(c.CreatedAt) }>{ i18n.RelTime(ctx, c.CreatedAt) }</time>
 			if v.canReplyComment(t, post, c) {
-				<a href={ commentFormURL(t.ID, post, c.ID) } rel="nofollow" class="cm-act" data-cm-open={ itoa(post.ID) } data-cm-to={ itoa(c.ID) } data-cm-name={ authorName(c.Edges.Author) }>{ i18n.T(ctx, "post.reply") }</a>
+				<a href={ commentFormURL(t.ID, post, c.ID) } rel="nofollow" class="cm-act" data-cm-open={ itoa(post.ID) } data-cm-to={ itoa(c.ID) } data-cm-name={ w.Name }>{ i18n.T(ctx, "post.reply") }</a>
 			}
 			if v.canDeleteComment(c) {
 				<details class="act-menu cm-del">
@@ -677,14 +693,21 @@ templ ReplyBox(p Page, d ThreadData) {
 			</p>
 		} else {
 			<div class="reply-in">
-				<span class={ avatarClass(p.User.Username) + " reply-av" } aria-hidden="true">{ initial(p.User.Username) }</span>
+				if me := who(ctx, d.Thread, p.User); me.Anon {
+					<span class={ me.avClass("reply-av") } aria-hidden="true">{ me.glyph() }</span>
+				} else {
+					<span class={ avatarClass(p.User.Username) + " reply-av" } aria-hidden="true">{ initial(p.User.Username) }</span>
+				}
 				<div class="reply-main">
 					<h2 class="reply-title">{ i18n.T(ctx, "reply.heading") }</h2>
+					if d.Thread.Anonymous {
+						@anonReplyNote(d)
+					}
 					<form method="post" action={ replyURL(d.Thread.ID) } hx-post={ replyURL(d.Thread.ID) } hx-target="#posts" hx-swap="beforeend" data-reset-on-success class="reply-form">
 						<input type="hidden" name="page" value={ itoa(d.Page) }/>
 						<input type="hidden" name="reply_to" value={ d.replyToValue() } id="reply-to"/>
 						<p class="reply-chip" id="reply-chip" data-tpl={ i18n.T(ctx, "reply.to") } hidden?={ d.ReplyTo == nil }>
-							<span id="reply-chip-text">{ replyChip(ctx, d.ReplyTo) }</span>
+							<span id="reply-chip-text">{ replyChip(ctx, d.Thread, d.ReplyTo) }</span>
 							<a href={ threadPageURL(d.Thread.ID, d.Page) + "#reply" } class="linkish" id="reply-cancel" role="button">{ i18n.T(ctx, "reply.cancel") }</a>
 						</p>
 						<textarea id="reply-body" name="body" rows="4" maxlength="20000" required placeholder={ i18n.T(ctx, "reply.placeholder") } aria-label={ i18n.T(ctx, "reply.heading") }>{ d.ReplyBody }</textarea>
@@ -704,4 +727,25 @@ templ ReplyBox(p Page, d ThreadData) {
 			</div>
 		}
 	</section>
+}
+
+// stackAvatar 是"参与讨论的人"那一排小头像里的一个：平时链到个人主页，匿名时是代号，不链。
+templ stackAvatar(w Who) {
+	if u := w.URL(); u != "" {
+		<a class={ w.avClass("av-sm") } href={ templ.SafeURL(u) } title={ w.Name }>{ w.glyph() }</a>
+	} else {
+		<span class={ w.avClass("av-sm") } title={ w.Name }>{ w.glyph() }</span>
+	}
+}
+
+// anonReplyNote 是匿名主题回复框上面的一句话：你在这个帖子里叫什么（还没说过话时说会分到一个代号），谁看得到是你。
+templ anonReplyNote(d ThreadData) {
+	<p class="anon-note">
+		@anonMask(14)
+		if aliasKnown(ctx, d.Thread, d.Viewer.User) {
+			{ i18n.T(ctx, "anon.reply_as", who(ctx, d.Thread, d.Viewer.User).Name) }
+		} else {
+			{ i18n.T(ctx, "anon.reply_new") }
+		}
+	</p>
 }

@@ -42,7 +42,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 						@field("board", i18n.T(ctx, "new.board"), "", errText(ctx, d.Errors, "board")) {
 							<select id="board" name="board" required>
 								for _, b := range d.Boards {
-									<option value={ strconv.Itoa(b.ID) } selected?={ b.ID == d.BoardID }>{ b.Name }</option>
+									<option value={ strconv.Itoa(b.ID) } selected?={ b.ID == d.BoardID } data-anon?={ b.Anonymous }>{ boardOption(ctx, b) }</option>
 								}
 							</select>
 						}
@@ -50,6 +50,13 @@ templ NewThreadPage(p Page, d NewThreadData) {
 							<input id="title" name="title" type="text" value={ d.Title } required maxlength="120" autocomplete="off"/>
 						}
 					</div>
+					if d.anyAnon() {
+						// 选的是匿名版块时显示（app.js 跟着下拉框切换）
+						<p class="anon-note" data-anon-note hidden?={ !d.anonSelected() }>
+							@anonMask(14)
+							{ i18n.T(ctx, "anon.compose") }
+						</p>
+					}
 					@field("body", i18n.T(ctx, "new.body"), "", errText(ctx, d.Errors, "body")) {
 						<textarea id="body" name="body" rows="10" maxlength="20000" required placeholder={ i18n.T(ctx, "new.body_placeholder") }>{ d.Body }</textarea>
 					}

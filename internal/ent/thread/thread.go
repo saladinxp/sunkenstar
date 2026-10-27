@@ -58,6 +58,10 @@ const (
 	FieldIsPoll = "is_poll"
 	// FieldIsWager holds the string denoting the is_wager field in the database.
 	FieldIsWager = "is_wager"
+	// FieldAnonymous holds the string denoting the anonymous field in the database.
+	FieldAnonymous = "anonymous"
+	// FieldAnonSeq holds the string denoting the anon_seq field in the database.
+	FieldAnonSeq = "anon_seq"
 	// FieldTopicDay holds the string denoting the topic_day field in the database.
 	FieldTopicDay = "topic_day"
 	// FieldTopic holds the string denoting the topic field in the database.
@@ -84,6 +88,8 @@ const (
 	EdgeBookmarks = "bookmarks"
 	// EdgeSalvages holds the string denoting the salvages edge name in mutations.
 	EdgeSalvages = "salvages"
+	// EdgeAnonAliases holds the string denoting the anon_aliases edge name in mutations.
+	EdgeAnonAliases = "anon_aliases"
 	// Table holds the table name of the thread in the database.
 	Table = "threads"
 	// BoardTable is the table that holds the board relation/edge.
@@ -149,6 +155,13 @@ const (
 	SalvagesInverseTable = "salvages"
 	// SalvagesColumn is the table column denoting the salvages relation/edge.
 	SalvagesColumn = "thread_id"
+	// AnonAliasesTable is the table that holds the anon_aliases relation/edge.
+	AnonAliasesTable = "anon_alias"
+	// AnonAliasesInverseTable is the table name for the AnonAlias entity.
+	// It exists in this package in order to avoid circular dependency with the "anonalias" package.
+	AnonAliasesInverseTable = "anon_alias"
+	// AnonAliasesColumn is the table column denoting the anon_aliases relation/edge.
+	AnonAliasesColumn = "thread_id"
 )
 
 // Columns holds all SQL columns for thread fields.
@@ -176,6 +189,8 @@ var Columns = []string{
 	FieldVideoCoverFor,
 	FieldIsPoll,
 	FieldIsWager,
+	FieldAnonymous,
+	FieldAnonSeq,
 	FieldTopicDay,
 	FieldTopic,
 	FieldDeletedAt,
@@ -253,6 +268,12 @@ var (
 	DefaultIsPoll bool
 	// DefaultIsWager holds the default value on creation for the "is_wager" field.
 	DefaultIsWager bool
+	// DefaultAnonymous holds the default value on creation for the "anonymous" field.
+	DefaultAnonymous bool
+	// DefaultAnonSeq holds the default value on creation for the "anon_seq" field.
+	DefaultAnonSeq int
+	// AnonSeqValidator is a validator for the "anon_seq" field. It is called by the builders before save.
+	AnonSeqValidator func(int) error
 	// DefaultTopicDay holds the default value on creation for the "topic_day" field.
 	DefaultTopicDay string
 	// TopicDayValidator is a validator for the "topic_day" field. It is called by the builders before save.
@@ -381,6 +402,16 @@ func ByIsWager(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldIsWager, opts...).ToFunc()
 }
 
+// ByAnonymous orders the results by the anonymous field.
+func ByAnonymous(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAnonymous, opts...).ToFunc()
+}
+
+// ByAnonSeq orders the results by the anon_seq field.
+func ByAnonSeq(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAnonSeq, opts...).ToFunc()
+}
+
 // ByTopicDay orders the results by the topic_day field.
 func ByTopicDay(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTopicDay, opts...).ToFunc()
@@ -491,6 +522,20 @@ func BySalvages(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newSalvagesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByAnonAliasesCount orders the results by anon_aliases count.
+func ByAnonAliasesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAnonAliasesStep(), opts...)
+	}
+}
+
+// ByAnonAliases orders the results by anon_aliases terms.
+func ByAnonAliases(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAnonAliasesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newBoardStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -552,5 +597,12 @@ func newSalvagesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(SalvagesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, SalvagesTable, SalvagesColumn),
+	)
+}
+func newAnonAliasesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AnonAliasesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AnonAliasesTable, AnonAliasesColumn),
 	)
 }

@@ -28,6 +28,8 @@ const (
 	FieldColor = "color"
 	// FieldPosition holds the string denoting the position field in the database.
 	FieldPosition = "position"
+	// FieldAnonymous holds the string denoting the anonymous field in the database.
+	FieldAnonymous = "anonymous"
 	// FieldThreadCount holds the string denoting the thread_count field in the database.
 	FieldThreadCount = "thread_count"
 	// EdgeThreads holds the string denoting the threads edge name in mutations.
@@ -53,6 +55,7 @@ var Columns = []string{
 	FieldDescription,
 	FieldColor,
 	FieldPosition,
+	FieldAnonymous,
 	FieldThreadCount,
 }
 
@@ -87,6 +90,8 @@ var (
 	ColorValidator func(string) error
 	// DefaultPosition holds the default value on creation for the "position" field.
 	DefaultPosition int
+	// DefaultAnonymous holds the default value on creation for the "anonymous" field.
+	DefaultAnonymous bool
 	// DefaultThreadCount holds the default value on creation for the "thread_count" field.
 	DefaultThreadCount int
 	// ThreadCountValidator is a validator for the "thread_count" field. It is called by the builders before save.
@@ -134,6 +139,11 @@ func ByColor(opts ...sql.OrderTermOption) OrderOption {
 // ByPosition orders the results by the position field.
 func ByPosition(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPosition, opts...).ToFunc()
+}
+
+// ByAnonymous orders the results by the anonymous field.
+func ByAnonymous(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAnonymous, opts...).ToFunc()
 }
 
 // ByThreadCount orders the results by the thread_count field.

@@ -255,7 +255,7 @@ func TestPasskeys(t *testing.T) {
 		t.Fatalf("Passkey 登录：%d %s", res.StatusCode, b)
 	}
 	au, _ := e.svc.UserByName(t.Context(), "alice")
-	if _, page = e.do(guest, "GET", "/", nil, local); !strings.Contains(page, `data-me="`+strconv.Itoa(au.ID)+`"`) {
+	if _, page = e.do(guest, "GET", "/", nil, local); !strings.Contains(page, `class="nav-user" href="/u/`+au.Username+`"`) {
 		t.Fatal("Passkey 登录以后应该是 alice")
 	}
 	if _, page = e.do(guest, "GET", "/settings", nil, local); !strings.Contains(page, "上次使用") {

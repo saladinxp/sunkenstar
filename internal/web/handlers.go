@@ -127,6 +127,8 @@ func (s *Server) routes() *http.ServeMux {
 
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.admin))
 	mux.HandleFunc("POST /admin/boards", s.requireAdmin(s.createBoard))
+	mux.HandleFunc("GET /admin/boards/{id}", s.requireAdmin(s.boardEdit))
+	mux.HandleFunc("POST /admin/boards/{id}", s.requireAdmin(s.boardUpdate))
 	mux.HandleFunc("POST /admin/mail/test", s.requireAdmin(s.mailTest))
 	mux.HandleFunc("POST /admin/hero", s.requireAdmin(s.heroSave))
 	mux.HandleFunc("POST /admin/hero/remove", s.requireAdmin(s.heroRemove))
@@ -395,6 +397,9 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 	p := s.page(r, t.Title)
 	if t.DeletedAt == nil {
 		p.LiveThread = t.ID
+		if p.User != nil {
+			p.LiveMe = s.liveAuthor(t.ID, p.User.ID)
+		}
 	}
 	if p.Unread > 0 {
 		// 这一页上的楼层算读过了：把对应的通知标为已读，铃铛上的数字跟着变。
@@ -700,7 +705,7 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		}
 	case "replies":
 		d.Tab = "replies"
-		if d.Replies, d.HasMore, err = s.svc.UserReplies(ctx, u.ID, d.Page); err != nil {
+		if d.Replies, d.HasMore, err = s.svc.UserReplies(ctx, u.ID, d.Page, self); err != nil {
 			return d, err
 		}
 	case "levels":
@@ -715,11 +720,11 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 			return d, err
 		}
 	default:
-		if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page}); err != nil {
+		if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page, HideAnon: !self}); err != nil {
 			return d, err
 		}
 	}
-	if d.Stats, err = s.svc.UserStatsOf(ctx, u.ID); err != nil {
+	if d.Stats, err = s.svc.UserStatsOf(ctx, u.ID, self); err != nil {
 		return d, err
 	}
 	if d.Badges, err = s.svc.UserBadges(ctx, u.ID); err != nil {
@@ -1005,8 +1010,12 @@ func (s *Server) createBoard(w http.ResponseWriter, r *http.Request) {
 		Description: r.PostFormValue("description"),
 		Color:       r.PostFormValue("color"),
 		Position:    atoi(r.PostFormValue("position"), 0),
+		Anonymous:   r.PostFormValue("anonymous") == "1",
 	}
-	_, err := s.svc.CreateBoard(r.Context(), form.Slug, form.Name, form.Description, form.Color, form.Position)
+	_, err := s.svc.CreateBoardIn(r.Context(), forum.BoardInput{
+		Slug: form.Slug, Name: form.Name, Description: form.Description, Color: form.Color,
+		Position: form.Position, Anonymous: form.Anonymous,
+	})
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		s.renderAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.AdminData) { d.Form, d.Errors = form, fe })
@@ -1017,6 +1026,66 @@ func (s *Server) createBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+}
+
+// boardEdit 是修改版块的页面。
+func (s *Server) boardEdit(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	b, err := s.svc.Board(r.Context(), id)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	f := views.BoardForm{Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Anonymous: b.Anonymous}
+	s.renderBoardEdit(w, r, http.StatusOK, b, f, nil)
+}
+
+func (s *Server) renderBoardEdit(w http.ResponseWriter, r *http.Request, status int, b *ent.Board, f views.BoardForm, errs map[string]string) {
+	d := views.BoardEditData{Board: b, Form: f, Errors: errs, Palette: forum.Palette}
+	s.render(w, r, status, views.BoardEditPage(s.page(r, i18n.T(r.Context(), "admin.board_edit", b.Name)), d))
+}
+
+// boardUpdate 保存版块的修改，回到管理页的版块列表。
+func (s *Server) boardUpdate(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	b, err := s.svc.Board(ctx, id)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	f := views.BoardForm{
+		Slug:        b.Slug,
+		Name:        r.PostFormValue("name"),
+		Description: r.PostFormValue("description"),
+		Color:       r.PostFormValue("color"),
+		Position:    atoi(r.PostFormValue("position"), 0),
+		Anonymous:   r.PostFormValue("anonymous") == "1",
+	}
+	_, err = s.svc.UpdateBoard(ctx, b.ID, forum.BoardInput{
+		Name: f.Name, Description: f.Description, Color: f.Color, Position: f.Position, Anonymous: f.Anonymous,
+	})
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		s.renderBoardEdit(w, r, http.StatusUnprocessableEntity, b, f, fe)
+		return
+	}
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/admin#boards", http.StatusSeeOther)
 }
 
 // ---- 在线升级 ----

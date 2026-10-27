@@ -1,6 +1,9 @@
 package web
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -109,6 +112,14 @@ func (h *liveHub) close() {
 	}
 }
 
+// liveAuthor 是推送里"这条回帖是谁发的"：不直接发用户 ID（匿名主题里会露出是谁），发一个只在这个主题里有效的记号，
+// 页面上的 data-me 是看的人在这个主题里的记号，对上了就是自己发的、不提示。
+func (s *Server) liveAuthor(threadID, userID int) string {
+	m := hmac.New(sha256.New, s.liveKey)
+	m.Write([]byte(strconv.Itoa(threadID) + ":" + strconv.Itoa(userID)))
+	return hex.EncodeToString(m.Sum(nil)[:9])
+}
+
 func threadTopic(id int) string { return "t:" + strconv.Itoa(id) }
 func userTopic(id int) string   { return "u:" + strconv.Itoa(id) }
 
@@ -116,7 +127,7 @@ func userTopic(id int) string   { return "u:" + strconv.Itoa(id) }
 func (s *Server) onEvent(e forum.Event) {
 	switch e.Kind {
 	case forum.EventReply:
-		data, _ := json.Marshal(map[string]int{"floor": e.Floor, "author": e.ActorID})
+		data, _ := json.Marshal(map[string]any{"floor": e.Floor, "author": s.liveAuthor(e.ThreadID, e.ActorID)})
 		s.live.publish(threadTopic(e.ThreadID), liveMsg{"reply", string(data)})
 	case forum.EventNotify, forum.EventBadge:
 		for _, id := range e.Users {

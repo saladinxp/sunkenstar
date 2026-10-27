@@ -4,6 +4,7 @@ package web
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -72,7 +73,8 @@ type Server struct {
 	todayMu sync.Mutex
 	today   todayCache // 首页的"今日看点"
 
-	live *liveHub // 实时推送的连接
+	live    *liveHub // 实时推送的连接
+	liveKey []byte   // 推送里"谁发的回帖"用的密钥（每次启动随机生成），见 liveAuthor
 
 	cer     ceremonies // 没完成的 Passkey 操作
 	waCache sync.Map   // 对外地址 → WebAuthn 配置
@@ -115,7 +117,12 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		return nil, err
 	}
 
+	liveKey := make([]byte, 32)
+	if _, err := rand.Read(liveKey); err != nil {
+		return nil, err
+	}
 	s := &Server{
+		liveKey:      liveKey,
 		cfg:          cfg,
 		svc:          svc,
 		upd:          upd,
@@ -246,7 +253,9 @@ func (s *Server) recomputeHot(ctx context.Context) {
 // render 先渲染到缓冲区再写出，模板出错时不会输出半个页面。
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c templ.Component) {
 	var buf bytes.Buffer
-	if err := c.Render(r.Context(), &buf); err != nil {
+	// 匿名主题里的人在渲染时按需查代号（见 views/anon.go），这里把看的人和查代号的办法放进去。
+	ctx := views.WithAnon(r.Context(), currentUser(r.Context()), s.svc.ThreadAliases)
+	if err := c.Render(ctx, &buf); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

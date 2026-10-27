@@ -7,6 +7,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"math"
+	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/draw"
@@ -27,20 +28,21 @@ import (
 // ThreadQuery is the builder for querying Thread entities.
 type ThreadQuery struct {
 	config
-	ctx            *QueryContext
-	order          []thread.OrderOption
-	inters         []Interceptor
-	predicates     []predicate.Thread
-	withBoard      *BoardQuery
-	withAuthor     *UserQuery
-	withLastPoster *UserQuery
-	withPosts      *PostQuery
-	withPoll       *PollQuery
-	withWager      *WagerQuery
-	withDraws      *DrawQuery
-	withBookmarks  *BookmarkQuery
-	withSalvages   *SalvageQuery
-	modifiers      []func(*sql.Selector)
+	ctx             *QueryContext
+	order           []thread.OrderOption
+	inters          []Interceptor
+	predicates      []predicate.Thread
+	withBoard       *BoardQuery
+	withAuthor      *UserQuery
+	withLastPoster  *UserQuery
+	withPosts       *PostQuery
+	withPoll        *PollQuery
+	withWager       *WagerQuery
+	withDraws       *DrawQuery
+	withBookmarks   *BookmarkQuery
+	withSalvages    *SalvageQuery
+	withAnonAliases *AnonAliasQuery
+	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -275,6 +277,28 @@ func (_q *ThreadQuery) QuerySalvages() *SalvageQuery {
 	return query
 }
 
+// QueryAnonAliases chains the current query on the "anon_aliases" edge.
+func (_q *ThreadQuery) QueryAnonAliases() *AnonAliasQuery {
+	query := (&AnonAliasClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, selector),
+			sqlgraph.To(anonalias.Table, anonalias.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.AnonAliasesTable, thread.AnonAliasesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // First returns the first Thread entity from the query.
 // Returns a *NotFoundError when no Thread was found.
 func (_q *ThreadQuery) First(ctx context.Context) (*Thread, error) {
@@ -462,20 +486,21 @@ func (_q *ThreadQuery) Clone() *ThreadQuery {
 		return nil
 	}
 	return &ThreadQuery{
-		config:         _q.config,
-		ctx:            _q.ctx.Clone(),
-		order:          append([]thread.OrderOption{}, _q.order...),
-		inters:         append([]Interceptor{}, _q.inters...),
-		predicates:     append([]predicate.Thread{}, _q.predicates...),
-		withBoard:      _q.withBoard.Clone(),
-		withAuthor:     _q.withAuthor.Clone(),
-		withLastPoster: _q.withLastPoster.Clone(),
-		withPosts:      _q.withPosts.Clone(),
-		withPoll:       _q.withPoll.Clone(),
-		withWager:      _q.withWager.Clone(),
-		withDraws:      _q.withDraws.Clone(),
-		withBookmarks:  _q.withBookmarks.Clone(),
-		withSalvages:   _q.withSalvages.Clone(),
+		config:          _q.config,
+		ctx:             _q.ctx.Clone(),
+		order:           append([]thread.OrderOption{}, _q.order...),
+		inters:          append([]Interceptor{}, _q.inters...),
+		predicates:      append([]predicate.Thread{}, _q.predicates...),
+		withBoard:       _q.withBoard.Clone(),
+		withAuthor:      _q.withAuthor.Clone(),
+		withLastPoster:  _q.withLastPoster.Clone(),
+		withPosts:       _q.withPosts.Clone(),
+		withPoll:        _q.withPoll.Clone(),
+		withWager:       _q.withWager.Clone(),
+		withDraws:       _q.withDraws.Clone(),
+		withBookmarks:   _q.withBookmarks.Clone(),
+		withSalvages:    _q.withSalvages.Clone(),
+		withAnonAliases: _q.withAnonAliases.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -582,6 +607,17 @@ func (_q *ThreadQuery) WithSalvages(opts ...func(*SalvageQuery)) *ThreadQuery {
 	return _q
 }
 
+// WithAnonAliases tells the query-builder to eager-load the nodes that are connected to
+// the "anon_aliases" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ThreadQuery) WithAnonAliases(opts ...func(*AnonAliasQuery)) *ThreadQuery {
+	query := (&AnonAliasClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAnonAliases = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -660,7 +696,7 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 	var (
 		nodes       = []*Thread{}
 		_spec       = _q.querySpec()
-		loadedTypes = [9]bool{
+		loadedTypes = [10]bool{
 			_q.withBoard != nil,
 			_q.withAuthor != nil,
 			_q.withLastPoster != nil,
@@ -670,6 +706,7 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 			_q.withDraws != nil,
 			_q.withBookmarks != nil,
 			_q.withSalvages != nil,
+			_q.withAnonAliases != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -748,6 +785,13 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 		if err := _q.loadSalvages(ctx, query, nodes,
 			func(n *Thread) { n.Edges.Salvages = []*Salvage{} },
 			func(n *Thread, e *Salvage) { n.Edges.Salvages = append(n.Edges.Salvages, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAnonAliases; query != nil {
+		if err := _q.loadAnonAliases(ctx, query, nodes,
+			func(n *Thread) { n.Edges.AnonAliases = []*AnonAlias{} },
+			func(n *Thread, e *AnonAlias) { n.Edges.AnonAliases = append(n.Edges.AnonAliases, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1003,6 +1047,36 @@ func (_q *ThreadQuery) loadSalvages(ctx context.Context, query *SalvageQuery, no
 	}
 	query.Where(predicate.Salvage(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(thread.SalvagesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ThreadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ThreadQuery) loadAnonAliases(ctx context.Context, query *AnonAliasQuery, nodes []*Thread, init func(*Thread), assign func(*Thread, *AnonAlias)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Thread)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(anonalias.FieldThreadID)
+	}
+	query.Where(predicate.AnonAlias(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(thread.AnonAliasesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

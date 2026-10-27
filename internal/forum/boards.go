@@ -30,30 +30,47 @@ func (s *Service) BoardBySlug(ctx context.Context, slug string) (*ent.Board, err
 	return b, err
 }
 
-// CreateBoard 新建版块（管理员）。
-func (s *Service) CreateBoard(ctx context.Context, slug, name, desc, color string, position int) (*ent.Board, error) {
-	slug = strings.ToLower(strings.TrimSpace(slug))
-	name = strings.TrimSpace(name)
-	desc = strings.TrimSpace(desc)
-	fe := FormError{}
-	if !slugRe.MatchString(slug) {
-		fe["slug"] = "err.slug_invalid"
-	}
-	if n := utf8.RuneCountInString(name); n == 0 || n > 30 {
+// BoardInput 是新建、修改版块时填的东西。修改时不能改 Slug（地址会变，外面的链接就断了）。
+type BoardInput struct {
+	Slug, Name, Description, Color string
+	Position                       int
+	Anonymous                      bool // 匿名版块：之后在这里发的新主题是匿名主题
+}
+
+// check 整理并检查名称、简介、颜色，出错的写进 fe。
+func (in *BoardInput) check(fe FormError) {
+	in.Name = strings.TrimSpace(in.Name)
+	in.Description = strings.TrimSpace(in.Description)
+	if n := utf8.RuneCountInString(in.Name); n == 0 || n > 30 {
 		fe["name"] = "err.name_empty"
 	}
-	if utf8.RuneCountInString(desc) > 200 {
-		desc = string([]rune(desc)[:200])
+	if utf8.RuneCountInString(in.Description) > 200 {
+		in.Description = string([]rune(in.Description)[:200])
 	}
-	if !slices.Contains(Palette, color) {
-		color = "ink"
+	if !slices.Contains(Palette, in.Color) {
+		in.Color = "ink"
 	}
+}
+
+// CreateBoard 新建版块（管理员）。
+func (s *Service) CreateBoard(ctx context.Context, slug, name, desc, color string, position int) (*ent.Board, error) {
+	return s.CreateBoardIn(ctx, BoardInput{Slug: slug, Name: name, Description: desc, Color: color, Position: position})
+}
+
+// CreateBoardIn 新建版块（管理员），可以直接建成匿名版块。
+func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board, error) {
+	in.Slug = strings.ToLower(strings.TrimSpace(in.Slug))
+	fe := FormError{}
+	if !slugRe.MatchString(in.Slug) {
+		fe["slug"] = "err.slug_invalid"
+	}
+	in.check(fe)
 	if len(fe) > 0 {
 		return nil, fe
 	}
 	var b *ent.Board
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		if taken, err := tx.Board.Query().Where(board.Slug(slug)).Exist(ctx); err != nil {
+		if taken, err := tx.Board.Query().Where(board.Slug(in.Slug)).Exist(ctx); err != nil {
 			return err
 		} else if taken {
 			return FormError{"slug": "err.slug_taken"}
@@ -61,11 +78,40 @@ func (s *Service) CreateBoard(ctx context.Context, slug, name, desc, color strin
 		now := s.Now()
 		var err error
 		b, err = tx.Board.Create().
-			SetSlug(slug).SetName(name).SetDescription(desc).SetColor(color).SetPosition(position).
+			SetSlug(in.Slug).SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
+			SetAnonymous(in.Anonymous).
 			SetCreatedAt(now).SetUpdatedAt(now).
 			Save(ctx)
 		return err
 	})
+	return b, err
+}
+
+// UpdateBoard 修改版块的名称、简介、颜色、排序和是不是匿名（管理员）。地址（slug）不能改。
+// 改成匿名或者取消匿名只影响以后发的主题：已经发出去的主题是不是匿名，发帖时就定下来了，不会跟着变。
+func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.Board, error) {
+	fe := FormError{}
+	in.check(fe)
+	if len(fe) > 0 {
+		return nil, fe
+	}
+	b, err := s.db.Board.UpdateOneID(id).
+		SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
+		SetAnonymous(in.Anonymous).
+		SetUpdatedAt(s.Now()).
+		Save(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrNotFound
+	}
+	return b, err
+}
+
+// Board 按 ID 查版块。
+func (s *Service) Board(ctx context.Context, id int) (*ent.Board, error) {
+	b, err := s.db.Board.Get(ctx, id)
+	if ent.IsNotFound(err) {
+		return nil, ErrNotFound
+	}
 	return b, err
 }
 

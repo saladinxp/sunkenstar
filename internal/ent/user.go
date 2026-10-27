@@ -127,9 +127,11 @@ type UserEdges struct {
 	Frames []*UserFrame `json:"frames,omitempty"`
 	// WagerBets holds the value of the wager_bets edge.
 	WagerBets []*WagerBet `json:"wager_bets,omitempty"`
+	// AnonAliases holds the value of the anon_aliases edge.
+	AnonAliases []*AnonAlias `json:"anon_aliases,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [27]bool
+	loadedTypes [28]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -373,6 +375,15 @@ func (e UserEdges) WagerBetsOrErr() ([]*WagerBet, error) {
 		return e.WagerBets, nil
 	}
 	return nil, &NotLoadedError{edge: "wager_bets"}
+}
+
+// AnonAliasesOrErr returns the AnonAliases value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) AnonAliasesOrErr() ([]*AnonAlias, error) {
+	if e.loadedTypes[27] {
+		return e.AnonAliases, nil
+	}
+	return nil, &NotLoadedError{edge: "anon_aliases"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -705,6 +716,11 @@ func (_m *User) QueryFrames() *UserFrameQuery {
 // QueryWagerBets queries the "wager_bets" edge of the User entity.
 func (_m *User) QueryWagerBets() *WagerBetQuery {
 	return NewUserClient(_m.config).QueryWagerBets(_m)
+}
+
+// QueryAnonAliases queries the "anon_aliases" edge of the User entity.
+func (_m *User) QueryAnonAliases() *AnonAliasQuery {
+	return NewUserClient(_m.config).QueryAnonAliases(_m)
 }
 
 // Update returns a builder for updating this User.

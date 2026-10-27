@@ -124,6 +124,9 @@ templ userReplyRow(r *ent.Post) {
 				<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
 			}
 			<a class="u-reply-thread" href={ threadURL(r.ThreadID) }>{ replyThreadTitle(r) }</a>
+			if r.Edges.Thread != nil {
+				@anonTag(r.Edges.Thread)
+			}
 		</p>
 		<a class="u-reply-body" href={ floorURL(r.ThreadID, r.Floor) }>{ replyExcerpt(ctx, r) }</a>
 		<p class="u-reply-meta">

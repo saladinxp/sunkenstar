@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/draw"
@@ -364,6 +365,27 @@ func (_u *ThreadUpdate) SetNillableIsWager(v *bool) *ThreadUpdate {
 	return _u
 }
 
+// SetAnonSeq sets the "anon_seq" field.
+func (_u *ThreadUpdate) SetAnonSeq(v int) *ThreadUpdate {
+	_u.mutation.ResetAnonSeq()
+	_u.mutation.SetAnonSeq(v)
+	return _u
+}
+
+// SetNillableAnonSeq sets the "anon_seq" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableAnonSeq(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetAnonSeq(*v)
+	}
+	return _u
+}
+
+// AddAnonSeq adds value to the "anon_seq" field.
+func (_u *ThreadUpdate) AddAnonSeq(v int) *ThreadUpdate {
+	_u.mutation.AddAnonSeq(v)
+	return _u
+}
+
 // SetTopicDay sets the "topic_day" field.
 func (_u *ThreadUpdate) SetTopicDay(v string) *ThreadUpdate {
 	_u.mutation.SetTopicDay(v)
@@ -552,6 +574,21 @@ func (_u *ThreadUpdate) AddSalvages(v ...*Salvage) *ThreadUpdate {
 	return _u.AddSalvageIDs(ids...)
 }
 
+// AddAnonAliasIDs adds the "anon_aliases" edge to the AnonAlias entity by IDs.
+func (_u *ThreadUpdate) AddAnonAliasIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.AddAnonAliasIDs(ids...)
+	return _u
+}
+
+// AddAnonAliases adds the "anon_aliases" edges to the AnonAlias entity.
+func (_u *ThreadUpdate) AddAnonAliases(v ...*AnonAlias) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAnonAliasIDs(ids...)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdate) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -671,6 +708,27 @@ func (_u *ThreadUpdate) RemoveSalvages(v ...*Salvage) *ThreadUpdate {
 	return _u.RemoveSalvageIDs(ids...)
 }
 
+// ClearAnonAliases clears all "anon_aliases" edges to the AnonAlias entity.
+func (_u *ThreadUpdate) ClearAnonAliases() *ThreadUpdate {
+	_u.mutation.ClearAnonAliases()
+	return _u
+}
+
+// RemoveAnonAliasIDs removes the "anon_aliases" edge to AnonAlias entities by IDs.
+func (_u *ThreadUpdate) RemoveAnonAliasIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.RemoveAnonAliasIDs(ids...)
+	return _u
+}
+
+// RemoveAnonAliases removes "anon_aliases" edges to AnonAlias entities.
+func (_u *ThreadUpdate) RemoveAnonAliases(v ...*AnonAlias) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAnonAliasIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ThreadUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -762,6 +820,11 @@ func (_u *ThreadUpdate) check() error {
 	if v, ok := _u.mutation.VideoCoverFor(); ok {
 		if err := thread.VideoCoverForValidator(v); err != nil {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.AnonSeq(); ok {
+		if err := thread.AnonSeqValidator(v); err != nil {
+			return &ValidationError{Name: "anon_seq", err: fmt.Errorf(`ent: validator failed for field "Thread.anon_seq": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.TopicDay(); ok {
@@ -869,6 +932,12 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.IsWager(); ok {
 		_spec.SetField(thread.FieldIsWager, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.AnonSeq(); ok {
+		_spec.SetField(thread.FieldAnonSeq, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedAnonSeq(); ok {
+		_spec.AddField(thread.FieldAnonSeq, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.TopicDay(); ok {
 		_spec.SetField(thread.FieldTopicDay, field.TypeString, value)
@@ -1209,6 +1278,51 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(salvage.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AnonAliasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AnonAliasesTable,
+			Columns: []string{thread.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAnonAliasesIDs(); len(nodes) > 0 && !_u.mutation.AnonAliasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AnonAliasesTable,
+			Columns: []string{thread.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AnonAliasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AnonAliasesTable,
+			Columns: []string{thread.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1565,6 +1679,27 @@ func (_u *ThreadUpdateOne) SetNillableIsWager(v *bool) *ThreadUpdateOne {
 	return _u
 }
 
+// SetAnonSeq sets the "anon_seq" field.
+func (_u *ThreadUpdateOne) SetAnonSeq(v int) *ThreadUpdateOne {
+	_u.mutation.ResetAnonSeq()
+	_u.mutation.SetAnonSeq(v)
+	return _u
+}
+
+// SetNillableAnonSeq sets the "anon_seq" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableAnonSeq(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetAnonSeq(*v)
+	}
+	return _u
+}
+
+// AddAnonSeq adds value to the "anon_seq" field.
+func (_u *ThreadUpdateOne) AddAnonSeq(v int) *ThreadUpdateOne {
+	_u.mutation.AddAnonSeq(v)
+	return _u
+}
+
 // SetTopicDay sets the "topic_day" field.
 func (_u *ThreadUpdateOne) SetTopicDay(v string) *ThreadUpdateOne {
 	_u.mutation.SetTopicDay(v)
@@ -1753,6 +1888,21 @@ func (_u *ThreadUpdateOne) AddSalvages(v ...*Salvage) *ThreadUpdateOne {
 	return _u.AddSalvageIDs(ids...)
 }
 
+// AddAnonAliasIDs adds the "anon_aliases" edge to the AnonAlias entity by IDs.
+func (_u *ThreadUpdateOne) AddAnonAliasIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.AddAnonAliasIDs(ids...)
+	return _u
+}
+
+// AddAnonAliases adds the "anon_aliases" edges to the AnonAlias entity.
+func (_u *ThreadUpdateOne) AddAnonAliases(v ...*AnonAlias) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAnonAliasIDs(ids...)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdateOne) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -1872,6 +2022,27 @@ func (_u *ThreadUpdateOne) RemoveSalvages(v ...*Salvage) *ThreadUpdateOne {
 	return _u.RemoveSalvageIDs(ids...)
 }
 
+// ClearAnonAliases clears all "anon_aliases" edges to the AnonAlias entity.
+func (_u *ThreadUpdateOne) ClearAnonAliases() *ThreadUpdateOne {
+	_u.mutation.ClearAnonAliases()
+	return _u
+}
+
+// RemoveAnonAliasIDs removes the "anon_aliases" edge to AnonAlias entities by IDs.
+func (_u *ThreadUpdateOne) RemoveAnonAliasIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.RemoveAnonAliasIDs(ids...)
+	return _u
+}
+
+// RemoveAnonAliases removes "anon_aliases" edges to AnonAlias entities.
+func (_u *ThreadUpdateOne) RemoveAnonAliases(v ...*AnonAlias) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAnonAliasIDs(ids...)
+}
+
 // Where appends a list predicates to the ThreadUpdate builder.
 func (_u *ThreadUpdateOne) Where(ps ...predicate.Thread) *ThreadUpdateOne {
 	_u.mutation.Where(ps...)
@@ -1976,6 +2147,11 @@ func (_u *ThreadUpdateOne) check() error {
 	if v, ok := _u.mutation.VideoCoverFor(); ok {
 		if err := thread.VideoCoverForValidator(v); err != nil {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.AnonSeq(); ok {
+		if err := thread.AnonSeqValidator(v); err != nil {
+			return &ValidationError{Name: "anon_seq", err: fmt.Errorf(`ent: validator failed for field "Thread.anon_seq": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.TopicDay(); ok {
@@ -2100,6 +2276,12 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.IsWager(); ok {
 		_spec.SetField(thread.FieldIsWager, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.AnonSeq(); ok {
+		_spec.SetField(thread.FieldAnonSeq, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedAnonSeq(); ok {
+		_spec.AddField(thread.FieldAnonSeq, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.TopicDay(); ok {
 		_spec.SetField(thread.FieldTopicDay, field.TypeString, value)
@@ -2440,6 +2622,51 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(salvage.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AnonAliasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AnonAliasesTable,
+			Columns: []string{thread.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAnonAliasesIDs(); len(nodes) > 0 && !_u.mutation.AnonAliasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AnonAliasesTable,
+			Columns: []string{thread.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AnonAliasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AnonAliasesTable,
+			Columns: []string{thread.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

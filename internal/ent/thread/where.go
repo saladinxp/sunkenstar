@@ -165,6 +165,16 @@ func IsWager(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldIsWager, v))
 }
 
+// Anonymous applies equality check predicate on the "anonymous" field. It's identical to AnonymousEQ.
+func Anonymous(v bool) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldAnonymous, v))
+}
+
+// AnonSeq applies equality check predicate on the "anon_seq" field. It's identical to AnonSeqEQ.
+func AnonSeq(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldAnonSeq, v))
+}
+
 // TopicDay applies equality check predicate on the "topic_day" field. It's identical to TopicDayEQ.
 func TopicDay(v string) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldTopicDay, v))
@@ -1070,6 +1080,56 @@ func IsWagerNEQ(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldNEQ(FieldIsWager, v))
 }
 
+// AnonymousEQ applies the EQ predicate on the "anonymous" field.
+func AnonymousEQ(v bool) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldAnonymous, v))
+}
+
+// AnonymousNEQ applies the NEQ predicate on the "anonymous" field.
+func AnonymousNEQ(v bool) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldAnonymous, v))
+}
+
+// AnonSeqEQ applies the EQ predicate on the "anon_seq" field.
+func AnonSeqEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldAnonSeq, v))
+}
+
+// AnonSeqNEQ applies the NEQ predicate on the "anon_seq" field.
+func AnonSeqNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldAnonSeq, v))
+}
+
+// AnonSeqIn applies the In predicate on the "anon_seq" field.
+func AnonSeqIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldAnonSeq, vs...))
+}
+
+// AnonSeqNotIn applies the NotIn predicate on the "anon_seq" field.
+func AnonSeqNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldAnonSeq, vs...))
+}
+
+// AnonSeqGT applies the GT predicate on the "anon_seq" field.
+func AnonSeqGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldAnonSeq, v))
+}
+
+// AnonSeqGTE applies the GTE predicate on the "anon_seq" field.
+func AnonSeqGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldAnonSeq, v))
+}
+
+// AnonSeqLT applies the LT predicate on the "anon_seq" field.
+func AnonSeqLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldAnonSeq, v))
+}
+
+// AnonSeqLTE applies the LTE predicate on the "anon_seq" field.
+func AnonSeqLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldAnonSeq, v))
+}
+
 // TopicDayEQ applies the EQ predicate on the "topic_day" field.
 func TopicDayEQ(v string) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldTopicDay, v))
@@ -1499,6 +1559,29 @@ func HasSalvages() predicate.Thread {
 func HasSalvagesWith(preds ...predicate.Salvage) predicate.Thread {
 	return predicate.Thread(func(s *sql.Selector) {
 		step := newSalvagesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasAnonAliases applies the HasEdge predicate on the "anon_aliases" edge.
+func HasAnonAliases() predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, AnonAliasesTable, AnonAliasesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAnonAliasesWith applies the HasEdge predicate on the "anon_aliases" edge with a given conditions (other predicates).
+func HasAnonAliasesWith(preds ...predicate.AnonAlias) predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := newAnonAliasesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

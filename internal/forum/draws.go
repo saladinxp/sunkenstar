@@ -131,6 +131,9 @@ func (s *Service) Draw(ctx context.Context, actor *ent.User, threadID int, in Dr
 			return err
 		}
 		for _, w := range won {
+			if t.Anonymous {
+				break // 匿名主题里不发欧皇（见 postBadges）
+			}
 			if err := s.award(ctx, tx, w.userID, BadgeLucky, w.postID, now); err != nil {
 				return err
 			}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -90,7 +91,6 @@ func TestLive(t *testing.T) {
 	}
 	alice, bob, guest := login("alice"), login("bob"), e.client(false)
 	au, _ := e.svc.UserByName(ctx, "alice")
-	bu, _ := e.svc.UserByName(ctx, "bob")
 	boards, _ := e.svc.Boards(ctx)
 	th, err := e.svc.CreateThread(ctx, au, boards[0].ID, "实时推送", "一楼")
 	if err != nil {
@@ -111,8 +111,8 @@ func TestLive(t *testing.T) {
 	if _, page = e.do(guest, "GET", "/", nil, nil); strings.Contains(page, "data-live") || strings.Contains(page, "live-pill") {
 		t.Fatal("游客在首页不连推送")
 	}
-	if _, page = e.do(alice, "GET", "/", nil, nil); !strings.Contains(page, `data-live="/live" data-me="`+strconv.Itoa(au.ID)+`"`) {
-		t.Fatal("登录以后首页订阅自己的通知")
+	if _, page = e.do(alice, "GET", "/", nil, nil); !strings.Contains(page, `data-live="/live"`) || strings.Contains(page, "data-me=") {
+		t.Fatal("登录以后首页订阅自己的通知（不在帖子页，没有 data-me）")
 	}
 	if _, page = e.do(alice, "GET", "/", nil, nil); !strings.Contains(page, `hx-trigger="every 120s, bell from:body"`) {
 		t.Fatal("铃铛要听 bell 事件")
@@ -142,7 +142,13 @@ func TestLive(t *testing.T) {
 	// bob 回帖：看着帖子的游客收到新楼层，楼主 alice 的铃铛要刷新。
 	res, _ := e.do(bob, "POST", tp+"/reply", url.Values{"body": {"沙发"}}, nil)
 	expect(t, res, http.StatusSeeOther)
-	if m := gl.next(t); m != "event: reply\ndata: {\"author\":"+strconv.Itoa(bu.ID)+",\"floor\":2}" {
+	// 推送里不是 bob 的用户 ID（匿名主题里会露出是谁），是 bob 在这个主题里的记号，和他打开帖子页时 data-me 的值一样。
+	_, bobPage := e.do(bob, "GET", tp, nil, nil)
+	me := regexp.MustCompile(`data-me="([0-9a-f]{18})"`).FindStringSubmatch(bobPage)
+	if me == nil {
+		t.Fatal("帖子页上要有看的人的推送记号")
+	}
+	if m := gl.next(t); m != "event: reply\ndata: {\"author\":\""+me[1]+"\",\"floor\":2}" {
 		t.Fatalf("新回复的推送不对：%q", m)
 	}
 	if m := al.next(t); m != "event: bell\ndata: {}" {

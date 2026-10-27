@@ -58,6 +58,7 @@ type Page struct {
 	UploadMax   int64              // 能上传图片时是单张图片的大小上限（字节），不能上传（没登录、上传关闭）时是 0
 	CanCheckin  bool               // 当前用户今天还没签到：页头显示签到按钮
 	LiveThread  int                // 帖子页的主题 ID：订阅这个主题的新回复
+	LiveMe      string             // 看的人在这个主题里的推送记号（认出自己发的回帖），见 web 包的 liveAuthor
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 
@@ -73,7 +74,7 @@ func (p Page) density() string {
 }
 
 // bodyAttrs 是 <body> 上给 app.js 用的属性：data-live 是实时推送的地址（帖子页订阅这个主题，
-// 登录了还订阅自己的通知；游客在别的页面上不连），data-me 是当前用户 ID（自己发的回帖不提示）。
+// 登录了还订阅自己的通知；游客在别的页面上不连），data-me 是看的人在这个主题里的推送记号（自己发的回帖不提示）。
 func (p Page) bodyAttrs() templ.Attributes {
 	a := templ.Attributes{}
 	if p.Bare {
@@ -85,8 +86,8 @@ func (p Page) bodyAttrs() templ.Attributes {
 	case p.User != nil:
 		a["data-live"] = "/live"
 	}
-	if p.User != nil {
-		a["data-me"] = strconv.Itoa(p.User.ID)
+	if p.LiveMe != "" {
+		a["data-me"] = p.LiveMe
 	}
 	return a
 }
@@ -327,9 +328,9 @@ func (b CommentBlock) replyToValue() string {
 }
 
 // commentPlaceholder 是评论框的提示文字：回复某人时是"回复 某某："。
-func commentPlaceholder(ctx context.Context, b CommentBlock) string {
+func commentPlaceholder(ctx context.Context, t *ent.Thread, b CommentBlock) string {
 	if b.ReplyTo != nil {
-		return strings.ReplaceAll(i18n.T(ctx, "cm.reply_placeholder"), "{name}", authorName(b.ReplyTo.Edges.Author))
+		return strings.ReplaceAll(i18n.T(ctx, "cm.reply_placeholder"), "{name}", who(ctx, t, b.ReplyTo.Edges.Author).Name)
 	}
 	return i18n.T(ctx, "cm.placeholder")
 }
@@ -374,18 +375,22 @@ func (d ThreadData) replyToValue() string {
 }
 
 // replyChip 是回复框上面"回复 谁 · 几楼"的提示，和脚本里用的是同一个模板。
-func replyChip(ctx context.Context, p *ent.Post) string {
+func replyChip(ctx context.Context, t *ent.Thread, p *ent.Post) string {
 	if p == nil {
 		return ""
 	}
-	return strings.NewReplacer("{name}", authorName(p.Edges.Author), "{floor}", floorLabel(ctx, p.Floor)).
+	return strings.NewReplacer("{name}", who(ctx, t, p.Edges.Author).Name, "{floor}", floorLabel(ctx, p.Floor)).
 		Replace(i18n.T(ctx, "reply.to"))
 }
 
 // Quote 是点"引用"时放进回复框的 Markdown：作者、楼层号（链接到那一楼）和原文摘要。
+// 匿名主题里写的是代号（加粗，不带 @，免得变成提到某个真实的用户）。
 func Quote(ctx context.Context, t *ent.Thread, p *ent.Post) string {
-	return forum.QuoteText(authorName(p.Edges.Author), p.Floor, floorURL(t.ID, p.Floor), p.Body,
-		forum.QuoteLabels{Image: i18n.T(ctx, "quote.image"), Code: i18n.T(ctx, "quote.code")})
+	l := forum.QuoteLabels{Image: i18n.T(ctx, "quote.image"), Code: i18n.T(ctx, "quote.code")}
+	if w := who(ctx, t, p.Edges.Author); w.Anon {
+		return forum.QuoteTextAnon(w.Name, p.Floor, floorURL(t.ID, p.Floor), p.Body, l)
+	}
+	return forum.QuoteText(authorName(p.Edges.Author), p.Floor, floorURL(t.ID, p.Floor), p.Body, l)
 }
 
 // replyActURL 是楼层上"回复""引用"的链接，给没开 JS 的浏览器用：打开这一楼所在的页，
@@ -553,20 +558,20 @@ func (d ThreadData) replies() []*ent.Post {
 const maxParticipants = 12
 
 // participants 是这一页回过帖的人（去重，楼主和已删除的楼层不算），侧栏显示成一排头像。
-func (d ThreadData) participants() []string {
+func (d ThreadData) participants() []*ent.User {
 	seen := map[int]bool{d.Thread.AuthorID: true}
-	var names []string
+	var us []*ent.User
 	for _, p := range d.Posts {
 		if p.DeletedAt != nil || seen[p.AuthorID] || p.Edges.Author == nil {
 			continue
 		}
 		seen[p.AuthorID] = true
-		names = append(names, p.Edges.Author.Username)
-		if len(names) == maxParticipants {
+		us = append(us, p.Edges.Author)
+		if len(us) == maxParticipants {
 			break
 		}
 	}
-	return names
+	return us
 }
 
 // Viewer 是渲染楼层时"谁在看"：决定显示哪些按钮，以及删除楼层的人叫什么。
@@ -1004,16 +1009,17 @@ type DrawData struct {
 func drawURL(threadID int) string { return "/t/" + strconv.Itoa(threadID) + "/draw" }
 
 // drawBy 是抽楼的人的名字。
-func drawBy(d *ent.Draw) string {
+// drawBy 是抽楼的人，drawWinnerName 是被抽中的人（匿名主题里是代号）。
+func drawBy(ctx context.Context, t *ent.Thread, d *ent.Draw) string {
 	if u := d.Edges.User; u != nil {
-		return u.Username
+		return who(ctx, t, u).Name
 	}
 	return ""
 }
 
-func drawWinnerName(w *ent.DrawWinner) string {
+func drawWinnerName(ctx context.Context, t *ent.Thread, w *ent.DrawWinner) string {
 	if u := w.Edges.User; u != nil {
-		return u.Username
+		return who(ctx, t, u).Name
 	}
 	return ""
 }
@@ -1574,6 +1580,7 @@ func notesHTML(src string) string {
 type BoardForm struct {
 	Slug, Name, Description, Color string
 	Position                       int
+	Anonymous                      bool
 }
 
 // ---- 链接 ----

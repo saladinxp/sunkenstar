@@ -90,6 +90,11 @@ func Position(v int) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldPosition, v))
 }
 
+// Anonymous applies equality check predicate on the "anonymous" field. It's identical to AnonymousEQ.
+func Anonymous(v bool) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldAnonymous, v))
+}
+
 // ThreadCount applies equality check predicate on the "thread_count" field. It's identical to ThreadCountEQ.
 func ThreadCount(v int) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldThreadCount, v))
@@ -473,6 +478,16 @@ func PositionLT(v int) predicate.Board {
 // PositionLTE applies the LTE predicate on the "position" field.
 func PositionLTE(v int) predicate.Board {
 	return predicate.Board(sql.FieldLTE(FieldPosition, v))
+}
+
+// AnonymousEQ applies the EQ predicate on the "anonymous" field.
+func AnonymousEQ(v bool) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldAnonymous, v))
+}
+
+// AnonymousNEQ applies the NEQ predicate on the "anonymous" field.
+func AnonymousNEQ(v bool) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldAnonymous, v))
 }
 
 // ThreadCountEQ applies the EQ predicate on the "thread_count" field.

@@ -80,7 +80,14 @@ templ museList(p Page, d ListData) {
 						<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
 							<span class="w-board-bar" aria-hidden="true"></span>
 							<span class="w-board-text">
-								<b>{ b.Name }</b>
+								<b>
+									{ b.Name }
+									if b.Anonymous {
+										<span class="w-board-anon" title={ i18n.T(ctx, "anon.board") }>
+											@anonMask(12)
+										</span>
+									}
+								</b>
 								if b.Description != "" {
 									<span>{ b.Description }</span>
 								}
@@ -374,6 +381,7 @@ templ threadCard(t *ent.Thread, d ListData) {
 			@videoTag(t)
 			@pollTag(t)
 			@wagerTag(t)
+			@anonTag(t)
 			if stateName(t) != "active" {
 				<span class="n-box" title={ i18n.T(ctx, "state."+stateName(t)) }>{ stateBox(t) }</span>
 			}
@@ -382,8 +390,8 @@ templ threadCard(t *ent.Thread, d ListData) {
 			<a href={ threadURL(t.ID) }>{ t.Title }</a>
 		</h3>
 		<p class="n-card-sub">
-			<a class={ avatarClass(authorName(t.Edges.Author)) + " av-xs" } href={ userURL(authorName(t.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(t.Edges.Author)) }</a>
-			<a href={ userURL(authorName(t.Edges.Author)) }>{ authorName(t.Edges.Author) }</a>
+			@whoAvatar(who(ctx, t, t.Edges.Author), "av-xs")
+			@whoName(who(ctx, t, t.Edges.Author), "")
 			<span class="sep">·</span>
 			<time datetime={ isoTime(t.CreatedAt) } title={ fullTime(t.CreatedAt) }>{ i18n.RelTime(ctx, t.CreatedAt) }</time>
 			<span class="n-mini" title={ i18n.T(ctx, "thread.replies") }>
@@ -407,7 +415,7 @@ templ threadCard(t *ent.Thread, d ListData) {
 		</div>
 		<p class="n-card-foot">
 			if t.ReplyCount > 0 && t.Edges.LastPoster != nil {
-				<span>{ i18n.T(ctx, "thread.last_reply") } { t.Edges.LastPoster.Username }</span>
+				<span>{ i18n.T(ctx, "thread.last_reply") } { who(ctx, t, t.Edges.LastPoster).Name }</span>
 				<time datetime={ isoTime(t.LastPostAt) } title={ fullTime(t.LastPostAt) }>{ i18n.RelTime(ctx, t.LastPostAt) }</time>
 			} else {
 				<span>{ i18n.T(ctx, "state.new") }</span>
@@ -537,6 +545,7 @@ templ tideList(p Page, d ListData) {
 							if b.Description != "" {
 								<p>{ b.Description }</p>
 							}
+							@boardAnonNote(b)
 						</div>
 					</header>
 				}
@@ -631,7 +640,7 @@ templ tideList(p Page, d ListData) {
 templ tideRow(t *ent.Thread, showBoard bool) {
 	<li class={ "tide-row", "st-" + stateName(t), depthClass(t), templ.KV("has-cover", hasCover(t)) }>
 		<span class="depth" title={ depthTip(ctx, t) }><i></i><span class="sr-only">{ depthTip(ctx, t) }</span></span>
-		<a class={ avatarClass(authorName(t.Edges.Author)) } href={ userURL(authorName(t.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(t.Edges.Author)) }</a>
+		@whoAvatar(who(ctx, t, t.Edges.Author), "")
 		<div class="tr-main">
 			<h3 class="t-title"><a href={ threadURL(t.ID) }>{ t.Title }</a></h3>
 			<p class="t-meta">
@@ -644,10 +653,11 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 				@videoTag(t)
 				@pollTag(t)
 				@wagerTag(t)
+				@anonTag(t)
 				if showBoard && boardOf(t) != nil {
 					<a class={ "board-tag", boardVar(boardOf(t).Color) } href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
 				}
-				<a class="t-author" href={ userURL(authorName(t.Edges.Author)) }>{ authorName(t.Edges.Author) }</a>
+				@whoName(who(ctx, t, t.Edges.Author), "t-author")
 				<span class="sep">·</span>
 				<time datetime={ isoTime(t.CreatedAt) } title={ fullTime(t.CreatedAt) }>{ i18n.RelTime(ctx, t.CreatedAt) }</time>
 			</p>
@@ -659,7 +669,7 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 		</a>
 		<p class="tr-last">
 			if t.ReplyCount > 0 && t.Edges.LastPoster != nil {
-				<a href={ userURL(t.Edges.LastPoster.Username) }>{ t.Edges.LastPoster.Username }</a>
+				@whoName(who(ctx, t, t.Edges.LastPoster), "")
 				<time datetime={ isoTime(t.LastPostAt) } title={ fullTime(t.LastPostAt) }>{ i18n.RelTime(ctx, t.LastPostAt) }</time>
 			} else {
 				<span>{ i18n.T(ctx, "tide.no_reply") }</span>
@@ -743,6 +753,7 @@ templ BoardHero(b *ent.Board, post bool) {
 			if b.Description != "" {
 				<p class="board-hero-desc">{ b.Description }</p>
 			}
+			@boardAnonNote(b)
 		</div>
 		<div class="board-hero-side">
 			<p class="board-hero-num"><b>{ fmtNum(ctx, b.ThreadCount) }</b><span>{ i18n.T(ctx, "hero.threads") }</span></p>
@@ -759,7 +770,7 @@ templ BoardHero(b *ent.Board, post bool) {
 // ThreadRow 是列表里的一行主题：头像、标题、版块标签和时间，右边是回复数。
 templ ThreadRow(t *ent.Thread, showBoard bool) {
 	<li class={ "thread", "st-" + stateName(t), boardVar(boardColor(t)), templ.KV("has-cover", hasCover(t)) }>
-		<a class={ avatarClass(authorName(t.Edges.Author)) } href={ userURL(authorName(t.Edges.Author)) } aria-hidden="true" tabindex="-1">{ initial(authorName(t.Edges.Author)) }</a>
+		@whoAvatar(who(ctx, t, t.Edges.Author), "")
 		<div class="t-main">
 			<h3 class="t-title">
 				<a href={ threadURL(t.ID) }>{ t.Title }</a>
@@ -775,16 +786,17 @@ templ ThreadRow(t *ent.Thread, showBoard bool) {
 				@videoTag(t)
 				@pollTag(t)
 				@wagerTag(t)
+				@anonTag(t)
 				if showBoard && boardOf(t) != nil {
 					<a class={ "board-tag", boardVar(boardOf(t).Color) } href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
 				}
-				<a class="t-author" href={ userURL(authorName(t.Edges.Author)) }>{ authorName(t.Edges.Author) }</a>
+				@whoName(who(ctx, t, t.Edges.Author), "t-author")
 				<time datetime={ isoTime(t.CreatedAt) } title={ fullTime(t.CreatedAt) }>{ i18n.RelTime(ctx, t.CreatedAt) }</time>
 				if t.ReplyCount > 0 && t.Edges.LastPoster != nil {
 					<span class="t-last">
 						<span class="sep">·</span>
 						{ i18n.T(ctx, "thread.last_reply") }
-						<a href={ userURL(t.Edges.LastPoster.Username) }>{ t.Edges.LastPoster.Username }</a>
+						@whoName(who(ctx, t, t.Edges.LastPoster), "")
 						<time datetime={ isoTime(t.LastPostAt) } title={ fullTime(t.LastPostAt) }>{ i18n.RelTime(ctx, t.LastPostAt) }</time>
 					</span>
 				}

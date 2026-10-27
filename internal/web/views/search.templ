@@ -73,6 +73,7 @@ templ searchGroupItem(g searchGroup, terms []string) {
 				if b := g.Thread.Edges.Board; b != nil {
 					<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
 				}
+				@anonTag(g.Thread)
 				<span class="sg-replies" title={ i18n.T(ctx, "thread.replies") }>
 					<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
 					<span class="sr-only">{ i18n.T(ctx, "thread.replies") }</span>
@@ -107,7 +108,7 @@ templ searchHit(r *ent.Post, terms []string) {
 				@templ.Raw(segHTML(forum.SearchExcerpt(r.BodyHTML, terms)))
 			</a>
 			<p class="search-meta">
-				<a href={ userURL(authorName(r.Edges.Author)) }>{ authorName(r.Edges.Author) }</a>
+				@whoName(who(ctx, r.Edges.Thread, r.Edges.Author), "")
 				<span class="sep">·</span>
 				<time datetime={ isoTime(r.CreatedAt) } title={ fullTime(r.CreatedAt) }>{ i18n.RelTime(ctx, r.CreatedAt) }</time>
 			</p>

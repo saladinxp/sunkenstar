@@ -113,6 +113,20 @@ func (_u *BoardUpdate) AddPosition(v int) *BoardUpdate {
 	return _u
 }
 
+// SetAnonymous sets the "anonymous" field.
+func (_u *BoardUpdate) SetAnonymous(v bool) *BoardUpdate {
+	_u.mutation.SetAnonymous(v)
+	return _u
+}
+
+// SetNillableAnonymous sets the "anonymous" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableAnonymous(v *bool) *BoardUpdate {
+	if v != nil {
+		_u.SetAnonymous(*v)
+	}
+	return _u
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (_u *BoardUpdate) SetThreadCount(v int) *BoardUpdate {
 	_u.mutation.ResetThreadCount()
@@ -280,6 +294,9 @@ func (_u *BoardUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedPosition(); ok {
 		_spec.AddField(board.FieldPosition, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.Anonymous(); ok {
+		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.ThreadCount(); ok {
 		_spec.SetField(board.FieldThreadCount, field.TypeInt, value)
 	}
@@ -433,6 +450,20 @@ func (_u *BoardUpdateOne) SetNillablePosition(v *int) *BoardUpdateOne {
 // AddPosition adds value to the "position" field.
 func (_u *BoardUpdateOne) AddPosition(v int) *BoardUpdateOne {
 	_u.mutation.AddPosition(v)
+	return _u
+}
+
+// SetAnonymous sets the "anonymous" field.
+func (_u *BoardUpdateOne) SetAnonymous(v bool) *BoardUpdateOne {
+	_u.mutation.SetAnonymous(v)
+	return _u
+}
+
+// SetNillableAnonymous sets the "anonymous" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableAnonymous(v *bool) *BoardUpdateOne {
+	if v != nil {
+		_u.SetAnonymous(*v)
+	}
 	return _u
 }
 
@@ -632,6 +663,9 @@ func (_u *BoardUpdateOne) sqlSave(ctx context.Context) (_node *Board, err error)
 	}
 	if value, ok := _u.mutation.AddedPosition(); ok {
 		_spec.AddField(board.FieldPosition, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Anonymous(); ok {
+		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.ThreadCount(); ok {
 		_spec.SetField(board.FieldThreadCount, field.TypeInt, value)

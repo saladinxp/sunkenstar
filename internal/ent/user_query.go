@@ -7,6 +7,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"math"
+	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/coinlog"
@@ -73,6 +74,7 @@ type UserQuery struct {
 	withTipsReceived      *TipQuery
 	withFrames            *UserFrameQuery
 	withWagerBets         *WagerBetQuery
+	withAnonAliases       *AnonAliasQuery
 	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -704,6 +706,28 @@ func (_q *UserQuery) QueryWagerBets() *WagerBetQuery {
 	return query
 }
 
+// QueryAnonAliases chains the current query on the "anon_aliases" edge.
+func (_q *UserQuery) QueryAnonAliases() *AnonAliasQuery {
+	query := (&AnonAliasClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(anonalias.Table, anonalias.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.AnonAliasesTable, user.AnonAliasesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // First returns the first User entity from the query.
 // Returns a *NotFoundError when no User was found.
 func (_q *UserQuery) First(ctx context.Context) (*User, error) {
@@ -923,6 +947,7 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withTipsReceived:      _q.withTipsReceived.Clone(),
 		withFrames:            _q.withFrames.Clone(),
 		withWagerBets:         _q.withWagerBets.Clone(),
+		withAnonAliases:       _q.withAnonAliases.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -1227,6 +1252,17 @@ func (_q *UserQuery) WithWagerBets(opts ...func(*WagerBetQuery)) *UserQuery {
 	return _q
 }
 
+// WithAnonAliases tells the query-builder to eager-load the nodes that are connected to
+// the "anon_aliases" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithAnonAliases(opts ...func(*AnonAliasQuery)) *UserQuery {
+	query := (&AnonAliasClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAnonAliases = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -1305,7 +1341,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [27]bool{
+		loadedTypes = [28]bool{
 			_q.withSessions != nil,
 			_q.withThreads != nil,
 			_q.withLastPostedThreads != nil,
@@ -1333,6 +1369,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withTipsReceived != nil,
 			_q.withFrames != nil,
 			_q.withWagerBets != nil,
+			_q.withAnonAliases != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -1542,6 +1579,13 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadWagerBets(ctx, query, nodes,
 			func(n *User) { n.Edges.WagerBets = []*WagerBet{} },
 			func(n *User, e *WagerBet) { n.Edges.WagerBets = append(n.Edges.WagerBets, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAnonAliases; query != nil {
+		if err := _q.loadAnonAliases(ctx, query, nodes,
+			func(n *User) { n.Edges.AnonAliases = []*AnonAlias{} },
+			func(n *User, e *AnonAlias) { n.Edges.AnonAliases = append(n.Edges.AnonAliases, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -2349,6 +2393,36 @@ func (_q *UserQuery) loadWagerBets(ctx context.Context, query *WagerBetQuery, no
 	}
 	query.Where(predicate.WagerBet(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.WagerBetsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadAnonAliases(ctx context.Context, query *AnonAliasQuery, nodes []*User, init func(*User), assign func(*User, *AnonAlias)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(anonalias.FieldUserID)
+	}
+	query.Where(predicate.AnonAlias(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.AnonAliasesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

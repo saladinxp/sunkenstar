@@ -1,0 +1,66 @@
+package views
+
+import (
+	"strconv"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/i18n"
+)
+
+// BoardEditData 是后台修改版块的页面。
+type BoardEditData struct {
+	Board   *ent.Board
+	Form    BoardForm
+	Errors  map[string]string
+	Palette []string
+}
+
+func boardEditURL(id int) string { return "/admin/boards/" + strconv.Itoa(id) }
+
+// boardAnonField 是"匿名版块"的勾选框和说明（新建、修改版块共用）。
+templ boardAnonField(on bool, editing bool) {
+	<div class="field span-2 board-anon-field">
+		<label class="check">
+			<input type="checkbox" name="anonymous" value="1" checked?={ on }/>
+			@anonMask(15)
+			{ i18n.T(ctx, "anon.board_check") }
+		</label>
+		<p class="hint">{ boardAnonHint(ctx, editing) }</p>
+	</div>
+}
+
+// BoardEditPage 是修改版块：名称、简介、颜色、排序、是不是匿名版块。地址（slug）不能改。
+templ BoardEditPage(p Page, d BoardEditData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "board")
+			<div class="admin-main">
+				<p class="chip-mono">BOARD / { d.Board.Slug }</p>
+				<h1 class="form-title">{ i18n.T(ctx, "admin.board_edit", d.Board.Name) }</h1>
+				<form method="post" action={ templ.SafeURL(boardEditURL(d.Board.ID)) } class="form-grid card">
+					@field("name", i18n.T(ctx, "admin.name"), "", errText(ctx, d.Errors, "name")) {
+						<input id="name" name="name" type="text" value={ d.Form.Name } required maxlength="30" autocomplete="off"/>
+					}
+					@field("position", i18n.T(ctx, "admin.position"), "", "") {
+						<input id="position" name="position" type="number" value={ strconv.Itoa(d.Form.Position) }/>
+					}
+					@field("description", i18n.T(ctx, "admin.desc"), "", "") {
+						<input id="description" name="description" type="text" value={ d.Form.Description } maxlength="200" autocomplete="off"/>
+					}
+					@field("color", i18n.T(ctx, "admin.color"), "", "") {
+						<select id="color" name="color">
+							for _, c := range d.Palette {
+								<option value={ c } selected?={ c == d.Form.Color }>{ c }</option>
+							}
+						</select>
+					}
+					@boardAnonField(d.Form.Anonymous, true)
+					<div class="form-actions span-2">
+						<a class="btn btn-ghost" href="/admin#boards">{ i18n.T(ctx, "admin.cancel") }</a>
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.save") }</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}

@@ -1956,6 +1956,29 @@ func HasWagerBetsWith(preds ...predicate.WagerBet) predicate.User {
 	})
 }
 
+// HasAnonAliases applies the HasEdge predicate on the "anon_aliases" edge.
+func HasAnonAliases() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, AnonAliasesTable, AnonAliasesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAnonAliasesWith applies the HasEdge predicate on the "anon_aliases" edge with a given conditions (other predicates).
+func HasAnonAliasesWith(preds ...predicate.AnonAlias) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newAnonAliasesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.User) predicate.User {
 	return predicate.User(sql.AndPredicates(predicates...))

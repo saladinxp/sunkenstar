@@ -48,6 +48,8 @@ type ListOptions struct {
 	AuthorID int
 	Sort     Sort
 	Page     int
+	// HideAnon 不要匿名主题：别人看一个人的个人主页时用，免得匿名发的主题挂在他名下。
+	HideAnon bool
 }
 
 // ListThreads 返回一页主题，以及是否还有下一页。置顶帖排在前面（个人主页除外）。
@@ -58,6 +60,9 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 	q := s.db.Thread.Query().Where(thread.DeletedAtIsNil()).WithBoard().WithAuthor().WithLastPoster()
 	if o.BoardID != 0 {
 		q = q.Where(thread.BoardID(o.BoardID))
+	}
+	if o.HideAnon {
+		q = q.Where(thread.Anonymous(false))
 	}
 	if o.AuthorID != 0 {
 		q = q.Where(thread.AuthorID(o.AuthorID))
@@ -239,10 +244,16 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 			SetIsPoll(poll != nil).
 			SetIsWager(in.Wager != nil).
 			SetTopicDay(topic.Day).SetTopic(topic.Text).
+			SetAnonymous(b.Anonymous).
 			SetCreatedAt(now).SetUpdatedAt(now).
 			Save(ctx)
 		if err != nil {
 			return err
+		}
+		if t.Anonymous {
+			if err := tx.AnonAlias.Create().SetThreadID(t.ID).SetUserID(author.ID).SetNumber(0).Exec(ctx); err != nil {
+				return err
+			}
 		}
 		if poll != nil {
 			if err := s.createPoll(ctx, tx, t.ID, poll, now); err != nil {
@@ -332,6 +343,10 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 			return err
 		}
 		floor := t.ReplyCount + 1
+		// 上面那一步已经锁住了主题，这里分代号不会和别人撞上。
+		if _, err := ensureAlias(ctx, tx, t, author.ID); err != nil {
+			return err
+		}
 		c := tx.Post.Create().
 			SetThreadID(threadID).SetAuthorID(author.ID).SetFloor(floor).
 			SetBody(body).SetBodyHTML(r.html).

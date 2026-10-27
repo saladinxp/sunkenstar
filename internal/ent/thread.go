@@ -65,6 +65,10 @@ type Thread struct {
 	IsPoll bool `json:"is_poll,omitempty"`
 	// IsWager holds the value of the "is_wager" field.
 	IsWager bool `json:"is_wager,omitempty"`
+	// Anonymous holds the value of the "anonymous" field.
+	Anonymous bool `json:"anonymous,omitempty"`
+	// AnonSeq holds the value of the "anon_seq" field.
+	AnonSeq int `json:"anon_seq,omitempty"`
 	// TopicDay holds the value of the "topic_day" field.
 	TopicDay string `json:"topic_day,omitempty"`
 	// Topic holds the value of the "topic" field.
@@ -99,9 +103,11 @@ type ThreadEdges struct {
 	Bookmarks []*Bookmark `json:"bookmarks,omitempty"`
 	// Salvages holds the value of the salvages edge.
 	Salvages []*Salvage `json:"salvages,omitempty"`
+	// AnonAliases holds the value of the anon_aliases edge.
+	AnonAliases []*AnonAlias `json:"anon_aliases,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [9]bool
+	loadedTypes [10]bool
 }
 
 // BoardOrErr returns the Board value or an error if the edge
@@ -195,16 +201,25 @@ func (e ThreadEdges) SalvagesOrErr() ([]*Salvage, error) {
 	return nil, &NotLoadedError{edge: "salvages"}
 }
 
+// AnonAliasesOrErr returns the AnonAliases value or an error if the edge
+// was not loaded in eager-loading.
+func (e ThreadEdges) AnonAliasesOrErr() ([]*AnonAlias, error) {
+	if e.loadedTypes[9] {
+		return e.AnonAliases, nil
+	}
+	return nil, &NotLoadedError{edge: "anon_aliases"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Thread) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case thread.FieldPinned, thread.FieldLocked, thread.FieldIsPoll, thread.FieldIsWager:
+		case thread.FieldPinned, thread.FieldLocked, thread.FieldIsPoll, thread.FieldIsWager, thread.FieldAnonymous:
 			values[i] = new(sql.NullBool)
 		case thread.FieldHotScore:
 			values[i] = new(sql.NullFloat64)
-		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldDeletedBy:
+		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldAnonSeq, thread.FieldDeletedBy:
 			values[i] = new(sql.NullInt64)
 		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor, thread.FieldTopicDay, thread.FieldTopic:
 			values[i] = new(sql.NullString)
@@ -364,6 +379,18 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.IsWager = value.Bool
 			}
+		case thread.FieldAnonymous:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field anonymous", values[i])
+			} else if value.Valid {
+				_m.Anonymous = value.Bool
+			}
+		case thread.FieldAnonSeq:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field anon_seq", values[i])
+			} else if value.Valid {
+				_m.AnonSeq = int(value.Int64)
+			}
 		case thread.FieldTopicDay:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field topic_day", values[i])
@@ -446,6 +473,11 @@ func (_m *Thread) QueryBookmarks() *BookmarkQuery {
 // QuerySalvages queries the "salvages" edge of the Thread entity.
 func (_m *Thread) QuerySalvages() *SalvageQuery {
 	return NewThreadClient(_m.config).QuerySalvages(_m)
+}
+
+// QueryAnonAliases queries the "anon_aliases" edge of the Thread entity.
+func (_m *Thread) QueryAnonAliases() *AnonAliasQuery {
+	return NewThreadClient(_m.config).QueryAnonAliases(_m)
 }
 
 // Update returns a builder for updating this Thread.
@@ -538,6 +570,12 @@ func (_m *Thread) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("is_wager=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsWager))
+	builder.WriteString(", ")
+	builder.WriteString("anonymous=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Anonymous))
+	builder.WriteString(", ")
+	builder.WriteString("anon_seq=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AnonSeq))
 	builder.WriteString(", ")
 	builder.WriteString("topic_day=")
 	builder.WriteString(_m.TopicDay)

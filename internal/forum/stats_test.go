@@ -43,7 +43,7 @@ func TestUserStatsAndPeople(t *testing.T) {
 
 		want := func(name string, id int, w forum.UserStats) {
 			t.Helper()
-			got, err := s.UserStatsOf(ctx, id)
+			got, err := s.UserStatsOf(ctx, id, true)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -56,7 +56,7 @@ func TestUserStatsAndPeople(t *testing.T) {
 		// 个人主页"回复"标签：最新的在前，不含自己开的 1 楼，带着主题。
 		replies := func(id int) []string {
 			t.Helper()
-			ps, more, err := s.UserReplies(ctx, id, 1)
+			ps, more, err := s.UserReplies(ctx, id, 1, true)
 			if err != nil || more {
 				t.Fatalf("UserReplies: more=%v err=%v", more, err)
 			}

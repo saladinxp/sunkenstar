@@ -60,6 +60,15 @@
     });
   }
 
+  // 发帖页换版块：选的是匿名版块时显示"这是匿名版块"的提示。
+  document.addEventListener("change", function (e) {
+    var sel = e.target;
+    if (sel.id !== "board" || !sel.form) return;
+    var note = sel.form.querySelector("[data-anon-note]");
+    var opt = sel.options[sel.selectedIndex];
+    if (note) note.hidden = !(opt && opt.hasAttribute("data-anon"));
+  });
+
   document.addEventListener("click", function (e) {
     var t = e.target;
 

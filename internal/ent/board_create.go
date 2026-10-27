@@ -105,6 +105,20 @@ func (_c *BoardCreate) SetNillablePosition(v *int) *BoardCreate {
 	return _c
 }
 
+// SetAnonymous sets the "anonymous" field.
+func (_c *BoardCreate) SetAnonymous(v bool) *BoardCreate {
+	_c.mutation.SetAnonymous(v)
+	return _c
+}
+
+// SetNillableAnonymous sets the "anonymous" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableAnonymous(v *bool) *BoardCreate {
+	if v != nil {
+		_c.SetAnonymous(*v)
+	}
+	return _c
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (_c *BoardCreate) SetThreadCount(v int) *BoardCreate {
 	_c.mutation.SetThreadCount(v)
@@ -189,6 +203,10 @@ func (_c *BoardCreate) defaults() {
 		v := board.DefaultPosition
 		_c.mutation.SetPosition(v)
 	}
+	if _, ok := _c.mutation.Anonymous(); !ok {
+		v := board.DefaultAnonymous
+		_c.mutation.SetAnonymous(v)
+	}
 	if _, ok := _c.mutation.ThreadCount(); !ok {
 		v := board.DefaultThreadCount
 		_c.mutation.SetThreadCount(v)
@@ -237,6 +255,9 @@ func (_c *BoardCreate) check() error {
 	}
 	if _, ok := _c.mutation.Position(); !ok {
 		return &ValidationError{Name: "position", err: errors.New(`ent: missing required field "Board.position"`)}
+	}
+	if _, ok := _c.mutation.Anonymous(); !ok {
+		return &ValidationError{Name: "anonymous", err: errors.New(`ent: missing required field "Board.anonymous"`)}
 	}
 	if _, ok := _c.mutation.ThreadCount(); !ok {
 		return &ValidationError{Name: "thread_count", err: errors.New(`ent: missing required field "Board.thread_count"`)}
@@ -300,6 +321,10 @@ func (_c *BoardCreate) createSpec() (*Board, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Position(); ok {
 		_spec.SetField(board.FieldPosition, field.TypeInt, value)
 		_node.Position = value
+	}
+	if value, ok := _c.mutation.Anonymous(); ok {
+		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)
+		_node.Anonymous = value
 	}
 	if value, ok := _c.mutation.ThreadCount(); ok {
 		_spec.SetField(board.FieldThreadCount, field.TypeInt, value)
@@ -448,6 +473,18 @@ func (u *BoardUpsert) UpdatePosition() *BoardUpsert {
 // AddPosition adds v to the "position" field.
 func (u *BoardUpsert) AddPosition(v int) *BoardUpsert {
 	u.Add(board.FieldPosition, v)
+	return u
+}
+
+// SetAnonymous sets the "anonymous" field.
+func (u *BoardUpsert) SetAnonymous(v bool) *BoardUpsert {
+	u.Set(board.FieldAnonymous, v)
+	return u
+}
+
+// UpdateAnonymous sets the "anonymous" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateAnonymous() *BoardUpsert {
+	u.SetExcluded(board.FieldAnonymous)
 	return u
 }
 
@@ -602,6 +639,20 @@ func (u *BoardUpsertOne) AddPosition(v int) *BoardUpsertOne {
 func (u *BoardUpsertOne) UpdatePosition() *BoardUpsertOne {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdatePosition()
+	})
+}
+
+// SetAnonymous sets the "anonymous" field.
+func (u *BoardUpsertOne) SetAnonymous(v bool) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetAnonymous(v)
+	})
+}
+
+// UpdateAnonymous sets the "anonymous" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateAnonymous() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateAnonymous()
 	})
 }
 
@@ -925,6 +976,20 @@ func (u *BoardUpsertBulk) AddPosition(v int) *BoardUpsertBulk {
 func (u *BoardUpsertBulk) UpdatePosition() *BoardUpsertBulk {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdatePosition()
+	})
+}
+
+// SetAnonymous sets the "anonymous" field.
+func (u *BoardUpsertBulk) SetAnonymous(v bool) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetAnonymous(v)
+	})
+}
+
+// UpdateAnonymous sets the "anonymous" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateAnonymous() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateAnonymous()
 	})
 }
 

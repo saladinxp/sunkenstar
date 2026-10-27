@@ -186,6 +186,9 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 		if t.Locked && !CanModerate(author) {
 			return ErrLocked
 		}
+		if _, err := ensureAlias(ctx, tx, t, author.ID); err != nil {
+			return err
+		}
 		now := s.Now()
 		create := tx.Comment.Create().
 			SetPostID(p.ID).SetAuthorID(author.ID).

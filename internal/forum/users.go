@@ -113,7 +113,7 @@ func ValidateRegister(username, email, password string) FormError {
 	username = strings.TrimSpace(username)
 	email = strings.ToLower(strings.TrimSpace(email))
 	fe := FormError{}
-	if !usernameRe.MatchString(username) || reservedNames[strings.ToLower(username)] {
+	if !usernameRe.MatchString(username) || reservedName(username) {
 		fe["username"] = "err.username_invalid"
 	}
 	if !validEmail(email) {
@@ -252,6 +252,15 @@ func (s *Service) UserByName(ctx context.Context, name string) (*ent.User, error
 	return u, err
 }
 
+// liveThread 是"没删的主题"，withAnon 为 false 时再去掉匿名主题。
+func liveThread(withAnon bool) []predicate.Thread {
+	ps := []predicate.Thread{thread.DeletedAtIsNil()}
+	if !withAnon {
+		ps = append(ps, thread.Anonymous(false))
+	}
+	return ps
+}
+
 // UserStats 是个人主页上的几个数字。已删除的主题和楼层不算。
 type UserStats struct {
 	Threads   int // 发过的主题
@@ -264,10 +273,11 @@ const UserRepliesPerPage = 20
 
 // UserReplies 返回一个人回过的楼层（不含自己开的 1 楼），最新的在前，带主题和版块。
 // 已删除的楼层和已删除主题里的楼层不算，和 UserStatsOf 里的回复数对得上。第二个值表示后面还有没有。
-func (s *Service) UserReplies(ctx context.Context, userID, page int) ([]*ent.Post, bool, error) {
+// withAnon 为 false 时不要匿名主题里的楼层（别人看的时候）。
+func (s *Service) UserReplies(ctx context.Context, userID, page int, withAnon bool) ([]*ent.Post, bool, error) {
 	page = max(page, 1)
 	ps, err := s.db.Post.Query().
-		Where(post.AuthorID(userID), post.DeletedAtIsNil(), post.FloorGT(1), post.HasThreadWith(thread.DeletedAtIsNil())).
+		Where(post.AuthorID(userID), post.DeletedAtIsNil(), post.FloorGT(1), post.HasThreadWith(liveThread(withAnon)...)).
 		WithThread(func(q *ent.ThreadQuery) { q.WithBoard() }).
 		Order(post.ByCreatedAt(entsql.OrderDesc()), post.ByID(entsql.OrderDesc())).
 		Offset((page - 1) * UserRepliesPerPage).
@@ -283,16 +293,17 @@ func (s *Service) UserReplies(ctx context.Context, userID, page int) ([]*ent.Pos
 	return ps, more, nil
 }
 
-// UserStatsOf 统计一个人的主题数、回帖数和收到的回应数。
-func (s *Service) UserStatsOf(ctx context.Context, userID int) (UserStats, error) {
+// UserStatsOf 统计一个人的主题数、回帖数和收到的回应数。withAnon 为 false 时匿名主题里的不算（别人看的时候），
+// 免得数字和列表对不上、露出他在匿名版块发过多少。
+func (s *Service) UserStatsOf(ctx context.Context, userID int, withAnon bool) (UserStats, error) {
 	var st UserStats
 	var err error
 	if st.Threads, err = s.db.Thread.Query().
-		Where(thread.AuthorID(userID), thread.DeletedAtIsNil()).
+		Where(append(liveThread(withAnon), thread.AuthorID(userID))...).
 		Count(ctx); err != nil {
 		return st, err
 	}
-	live := []predicate.Post{post.AuthorID(userID), post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil())}
+	live := []predicate.Post{post.AuthorID(userID), post.DeletedAtIsNil(), post.HasThreadWith(liveThread(withAnon)...)}
 	if st.Replies, err = s.db.Post.Query().
 		Where(append(live, post.FloorGT(1))...).
 		Count(ctx); err != nil {

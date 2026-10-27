@@ -70,6 +70,7 @@ templ NotificationsPage(p Page, d NotificationsData) {
 }
 
 templ notifItem(n *ent.Notification) {
+	{{ w := who(ctx, n.Edges.Post.Edges.Thread, n.Edges.Actor) }}
 	<li class={ "notif", templ.KV("notif-new", n.ReadAt == nil) }>
 		<a class="notif-link" href={ templ.SafeURL(notifURL(n)) }>
 			if n.Kind == notification.KindSalvage {
@@ -78,7 +79,7 @@ templ notifItem(n *ent.Notification) {
 					@sunkGlyph("18")
 				</span>
 			} else {
-				<span class={ avatarClass(n.Edges.Actor.Username) } aria-hidden="true">{ initial(n.Edges.Actor.Username) }</span>
+				<span class={ w.avClass("") } aria-hidden="true">{ w.glyph() }</span>
 			}
 			<span class="notif-main">
 				// 三行：谁做了什么（时间靠右）、哪个帖子哪层楼、说了什么
@@ -86,7 +87,11 @@ templ notifItem(n *ent.Notification) {
 					if n.Kind == notification.KindSalvage {
 						<b>{ i18n.T(ctx, "sunk.today") }</b>
 					} else {
-						<b>{ n.Edges.Actor.Username }</b>
+						if w.Anon {
+							<b class="anon-name">{ w.Name }</b>
+						} else {
+							<b>{ w.Name }</b>
+						}
 					}
 					<span class={ "notif-kind", "notif-" + string(n.Kind) }>{ i18n.T(ctx, "notif." + string(n.Kind)) }</span>
 					if n.Kind == notification.KindTip && n.Edges.Post.TipTotal > 0 {

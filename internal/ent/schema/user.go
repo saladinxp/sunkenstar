@@ -88,5 +88,6 @@ func (User) Edges() []ent.Edge {
 		edge.To("tips_received", Tip.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("frames", UserFrame.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("wager_bets", WagerBet.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("anon_aliases", AnonAlias.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

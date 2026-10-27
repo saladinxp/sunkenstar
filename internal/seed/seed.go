@@ -113,6 +113,16 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	for _, b := range boards {
 		boardID[b.Slug] = b.ID
 	}
+	// 匿名版块"树洞"：在里面发的帖子、回帖都用代号。
+	hole := zhHole
+	if lang == "en" {
+		hole = enHole
+	}
+	hb, err := svc.CreateBoardIn(ctx, forum.BoardInput{Slug: "treehole", Name: hole[0], Description: hole[1], Color: "teal", Position: (len(boards) + 1) * 10, Anonymous: true})
+	if err != nil {
+		return fmt.Errorf("创建匿名版块：%w", err)
+	}
+	boardID[hb.Slug] = hb.ID
 
 	// 签到：每个人签了不同的天数，等级有高有低。第一个人（站长）今天也签过了，其他人签到昨天。
 	for i, name := range users {
@@ -452,9 +462,49 @@ var (
 	enTitles = []string{"Gossip Warden", "Cat Overlord"}
 )
 
+// zhHole 和 enHole 是演示用的匿名版块的名字和简介。
+var (
+	zhHole = [2]string{"树洞", "说点不方便署名的话"}
+	enHole = [2]string{"Confessions", "Say it without your name on it"}
+)
+
 var zhUsers = []string{"阿猫", "小狗子", "吃瓜群众", "夜猫子", "路人甲", "Mochi"}
 
 var zhThreads = []thread{
+	{
+		board: "treehole", who: "夜猫子", hoursAgo: 5,
+		title:     "工作第三年，突然一点都不想干了",
+		body:      "没什么具体的事，同事人都不错，工资也还行。\n\n就是每天早上醒来第一个念头是“又要上班了”，周日晚上开始胃疼。想过辞职歇半年，又怕歇完更不想回去。\n\n在这儿说说，不想让认识的人知道。",
+		bookmarks: []string{"路人甲"},
+		replies: []reply{
+			{"路人甲", "周日晚上胃疼太真实了，我是周日下午就开始", 0},
+			{"Mochi", "我辞过一次，歇了四个月。回去以后反而轻松了，因为知道自己随时可以走", 0},
+			{"夜猫子", "这句“随时可以走”有被安慰到", 3},
+			{"小狗子", "先请一周年假试试？不用一步到位", 0},
+			{"吃瓜群众", "存够半年的钱再说，有底气心态完全不一样", 0},
+			{"夜猫子", "谢谢大家，先把年假请了，回来再更新", 0},
+		},
+		comments: []comment{
+			{3, "阿猫", "同意，知道有退路就不慌了", 0},
+			{3, "Mochi", "对，就是这个感觉", 1},
+		},
+		reactions: map[string][]string{"路人甲": {"👍"}, "Mochi": {"👍"}, "小狗子": {"😮"}},
+		tips:      map[string]int{"阿猫": 10},
+	},
+	{
+		board: "treehole", who: "小狗子", hoursAgo: 30,
+		title: "说一个从来没跟别人讲过的小秘密",
+		body:  "我到现在都分不清左右。\n\n每次别人说“左转”，我得先想一下哪只手拿筷子。考驾照的时候教练喊左，我打了右，差点撞上花坛。\n\n你们呢？",
+		replies: []reply{
+			{"吃瓜群众", "我不会骑自行车，一直说是懒得骑", 0},
+			{"阿猫", "我看恐怖片会把声音关掉", 0},
+			{"路人甲", "分不清左右 +1，我是看手表戴在哪只手", 0},
+			{"Mochi", "我其实不喜欢吃寿司", 0},
+			{"小狗子", "楼上这个有点严重了", 5},
+			{"夜猫子", "我到现在不敢一个人去理发店", 0},
+		},
+		reactions: map[string][]string{"吃瓜群众": {"😂"}, "阿猫": {"😂"}, "夜猫子": {"😂", "👍"}},
+	},
 	{
 		board: "meta", who: "阿猫", hoursAgo: 96, pinned: true,
 		title:     "欢迎来到沉星，先来报个到吧",
@@ -764,6 +814,40 @@ const (
 )
 
 var enThreads = []thread{
+	{
+		board: "treehole", who: "sam", hoursAgo: 5,
+		title:     "Three years into my job and I suddenly don't want to do it at all",
+		body:      "Nothing specific. Coworkers are nice, pay is fine.\n\nBut my first thought every morning is \"ugh, work\", and my stomach starts hurting on Sunday evening. I've thought about quitting for six months, but I'm scared I'd never want to go back.\n\nSaying it here because I don't want people I know to find out.",
+		bookmarks: []string{"juniper"},
+		replies: []reply{
+			{"juniper", "Sunday stomach ache is so real. Mine starts Sunday afternoon", 0},
+			{"mochi", "I quit once and took four months off. Going back was easier, because I knew I could leave anytime", 0},
+			{"sam", "\"Could leave anytime\" actually helps a lot", 3},
+			{"pixel", "Try a week of PTO first? No need to go all in", 0},
+			{"nightowl", "Save six months of expenses first. It changes how everything feels", 0},
+			{"sam", "Thanks all. Booking the week off, will update after", 0},
+		},
+		comments: []comment{
+			{3, "nightowl", "Agreed, having a way out makes it less scary", 0},
+			{3, "mochi", "Exactly that", 1},
+		},
+		reactions: map[string][]string{"juniper": {"👍"}, "mochi": {"👍"}, "pixel": {"😮"}},
+		tips:      map[string]int{"mochi": 10},
+	},
+	{
+		board: "treehole", who: "pixel", hoursAgo: 30,
+		title: "Tell a tiny secret you've never told anyone",
+		body:  "I still can't tell left from right.\n\nWhenever someone says \"turn left\" I have to think about which hand I write with. In my driving test the instructor said left, I went right and nearly hit a flower bed.\n\nYou?",
+		replies: []reply{
+			{"nightowl", "I can't ride a bike. I always say I just don't feel like it", 0},
+			{"mochi", "I watch horror movies on mute", 0},
+			{"juniper", "Left/right +1. I check which wrist my watch is on", 0},
+			{"sam", "I don't actually like sushi", 0},
+			{"pixel", "Okay, that one is serious", 5},
+			{"nightowl", "I still can't go to a barber alone", 0},
+		},
+		reactions: map[string][]string{"nightowl": {"😂"}, "mochi": {"😂"}, "sam": {"😂", "👍"}},
+	},
 	{
 		board: "meta", who: "mochi", hoursAgo: 96, pinned: true,
 		title:     "Welcome to SunkenStar, say hi",

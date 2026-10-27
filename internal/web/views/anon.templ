@@ -1,0 +1,76 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/i18n"
+)
+
+// whoAvatar 是一个人的头像：平时链到个人主页（读屏跳过，名字旁边另有链接）；匿名时是代号的头像，不链。
+templ whoAvatar(w Who, size string) {
+	if u := w.URL(); u != "" {
+		<a class={ w.avClass(size) } href={ templ.SafeURL(u) } aria-hidden="true" tabindex="-1">{ w.glyph() }</a>
+	} else {
+		<span class={ w.avClass(size) } aria-hidden="true">{ w.glyph() }</span>
+	}
+}
+
+// whoName 是名字：平时是个人主页的链接；匿名时是代号，不链。
+templ whoName(w Who, class string) {
+	if u := w.URL(); u == "" {
+		<span class={ templ.KV(class, class != ""), templ.KV("anon-name", w.Anon) }>{ w.Name }</span>
+	} else if class != "" {
+		<a class={ class } href={ templ.SafeURL(u) }>{ w.Name }</a>
+	} else {
+		<a href={ templ.SafeURL(u) }>{ w.Name }</a>
+	}
+}
+
+// whoReal 是代号旁边的小标：本人看到"我"，版主和管理员看到代号后面是谁（链到个人主页），别人什么也看不到。
+templ whoReal(w Who) {
+	if w.Self {
+		<span class="badge badge-me" title={ i18n.T(ctx, "anon.me_tip") }>{ i18n.T(ctx, "anon.me") }</span>
+	} else if w.Real != nil {
+		<a class="badge badge-real" href={ templ.SafeURL(userURL(w.Real.Username)) } title={ i18n.T(ctx, "anon.real_tip") }>{ i18n.T(ctx, "anon.real", w.Real.Username) }</a>
+	}
+}
+
+// whoChip 是小头像加名字，整个是一个链接（匿名时是不链的 span）。
+templ whoChip(w Who, class, size string) {
+	if u := w.URL(); u != "" {
+		<a class={ class } href={ templ.SafeURL(u) }>
+			<span class={ w.avClass(size) } aria-hidden="true">{ w.glyph() }</span>
+			{ w.Name }
+		</a>
+	} else {
+		<span class={ class, "anon-name" }>
+			<span class={ w.avClass(size) } aria-hidden="true">{ w.glyph() }</span>
+			{ w.Name }
+		</span>
+	}
+}
+
+// anonMask 是"匿名"的小图标（一个面具），列表和版块上用。
+templ anonMask(size int) {
+	<svg viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false"><path d="M3.5 7.5c2.6-1.4 5.4-2 8.5-2s5.9.6 8.5 2c.2 4.6-1.6 9-5 9.8-1.5.3-2.4-1.3-3.5-1.3s-2 1.6-3.5 1.3c-3.4-.8-5.2-5.2-5-9.8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path><path d="M7.2 10.6c.9-.6 2-.6 2.9 0M13.9 10.6c.9-.6 2-.6 2.9 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>
+}
+
+// anonTag 是列表里匿名主题的小标。
+templ anonTag(t *ent.Thread) {
+	if t.Anonymous {
+		<span class="tag tag-anon" title={ i18n.T(ctx, "anon.tag_tip") }>
+			@anonMask(12)
+			{ i18n.T(ctx, "anon.tag") }
+		</span>
+	}
+}
+
+// boardAnonNote 是匿名版块页顶上的一句说明。
+templ boardAnonNote(b *ent.Board) {
+	if b.Anonymous {
+		<p class="board-anon">
+			@anonMask(14)
+			<b>{ i18n.T(ctx, "anon.board") }</b>
+			<span>{ i18n.T(ctx, "anon.board_note") }</span>
+		</p>
+	}
+}

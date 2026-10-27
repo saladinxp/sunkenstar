@@ -36,10 +36,7 @@ templ sunkCard(sv *forum.Salvaged) {
 					if b := boardOf(sv.Thread); b != nil {
 						<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
 					}
-					<a class="sunk-by" href={ userURL(authorName(sv.Thread.Edges.Author)) }>
-						<span class={ avatarClass(authorName(sv.Thread.Edges.Author)) + " av-xs" } aria-hidden="true">{ initial(authorName(sv.Thread.Edges.Author)) }</span>
-						{ authorName(sv.Thread.Edges.Author) }
-					</a>
+					@whoChip(who(ctx, sv.Thread, sv.Thread.Edges.Author), "sunk-by", "av-xs")
 					<time datetime={ isoTime(sv.Thread.CreatedAt) } title={ fullTime(sv.Thread.CreatedAt) }>{ i18n.T(ctx, "sunk.posted", i18n.RelTime(ctx, sv.Thread.CreatedAt)) }</time>
 				</p>
 				@sunkStats(sv.Thread)
@@ -98,7 +95,7 @@ templ sunkRecent(list []forum.Salvaged) {
 								if b := boardOf(sv.Thread); b != nil {
 									<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
 								}
-								<span>{ authorName(sv.Thread.Edges.Author) }</span>
+								<span class={ templ.KV("anon-name", sv.Thread.Anonymous) }>{ who(ctx, sv.Thread, sv.Thread.Edges.Author).Name }</span>
 							</p>
 						</div>
 						<span class="sunk-item-depth">{ i18n.T(ctx, "sunk.under_n", sv.SunkDays) }</span>

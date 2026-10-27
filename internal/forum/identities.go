@@ -185,7 +185,7 @@ func (s *Service) RegisterIdentity(ctx context.Context, in Identity, username, e
 		email = strings.ToLower(strings.TrimSpace(email))
 	}
 	fe := FormError{}
-	if !usernameRe.MatchString(username) || reservedNames[strings.ToLower(username)] {
+	if !usernameRe.MatchString(username) || reservedName(username) {
 		fe["username"] = "err.username_invalid"
 	}
 	if !validEmail(email) {
@@ -235,7 +235,7 @@ func (s *Service) SuggestUsername(ctx context.Context, login string) (string, er
 		}
 	}
 	base := b.String()
-	if n < 2 || reservedNames[strings.ToLower(base)] {
+	if n < 2 || reservedName(base) {
 		return "", nil
 	}
 	for i := 1; i < 20; i++ {

@@ -117,6 +117,8 @@ const (
 	EdgeFrames = "frames"
 	// EdgeWagerBets holds the string denoting the wager_bets edge name in mutations.
 	EdgeWagerBets = "wager_bets"
+	// EdgeAnonAliases holds the string denoting the anon_aliases edge name in mutations.
+	EdgeAnonAliases = "anon_aliases"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -308,6 +310,13 @@ const (
 	WagerBetsInverseTable = "wager_bets"
 	// WagerBetsColumn is the table column denoting the wager_bets relation/edge.
 	WagerBetsColumn = "user_id"
+	// AnonAliasesTable is the table that holds the anon_aliases relation/edge.
+	AnonAliasesTable = "anon_alias"
+	// AnonAliasesInverseTable is the table name for the AnonAlias entity.
+	// It exists in this package in order to avoid circular dependency with the "anonalias" package.
+	AnonAliasesInverseTable = "anon_alias"
+	// AnonAliasesColumn is the table column denoting the anon_aliases relation/edge.
+	AnonAliasesColumn = "user_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -953,6 +962,20 @@ func ByWagerBets(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newWagerBetsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByAnonAliasesCount orders the results by anon_aliases count.
+func ByAnonAliasesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAnonAliasesStep(), opts...)
+	}
+}
+
+// ByAnonAliases orders the results by anon_aliases terms.
+func ByAnonAliases(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAnonAliasesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -1140,5 +1163,12 @@ func newWagerBetsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(WagerBetsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, WagerBetsTable, WagerBetsColumn),
+	)
+}
+func newAnonAliasesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AnonAliasesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AnonAliasesTable, AnonAliasesColumn),
 	)
 }

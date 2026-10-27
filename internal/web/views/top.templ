@@ -40,7 +40,7 @@ templ TopPage(p Page, d TopData) {
 											if b := boardOf(e.Thread); b != nil {
 												<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
 											}
-											<span>{ authorName(e.Thread.Edges.Author) }</span>
+											<span class={ templ.KV("anon-name", e.Thread.Anonymous) }>{ who(ctx, e.Thread, e.Thread.Edges.Author).Name }</span>
 										</p>
 									</div>
 									<span class="rk-val" title={ i18n.T(ctx, "top.hot_n", e.Replies) }>
@@ -88,10 +88,7 @@ templ TopPage(p Page, d TopData) {
 									<span class={ rankClass(i) } aria-hidden="true">{ itoa(i + 1) }</span>
 									<a class="best-quote" href={ floorURL(b.Post.ThreadID, b.Post.Floor) }>{ bestExcerpt(ctx, b.Post) }</a>
 									<p class="best-meta">
-										<a class="best-by" href={ userURL(authorName(b.Post.Edges.Author)) }>
-											<span class={ avatarClass(authorName(b.Post.Edges.Author)) + " av-xs" } aria-hidden="true">{ initial(authorName(b.Post.Edges.Author)) }</span>
-											{ authorName(b.Post.Edges.Author) }
-										</a>
+										@whoChip(who(ctx, b.Post.Edges.Thread, b.Post.Edges.Author), "best-by", "av-xs")
 										<a class="best-at" href={ floorURL(b.Post.ThreadID, b.Post.Floor) }>{ bestFloor(ctx, b) }</a>
 										<span class="best-rx">{ i18n.T(ctx, "top.best_n", b.Reactions) }</span>
 									</p>
@@ -140,7 +137,9 @@ templ todayStrip(p Page, d *TodayData) {
 									for _, t := range d.Threads {
 										<li>
 											<a href={ threadURL(t.ID) }>
-												<span class={ avatarClass(authorName(t.Edges.Author)) + " av-xs" } aria-hidden="true">{ initial(authorName(t.Edges.Author)) }</span>
+												if w := who(ctx, t, t.Edges.Author); true {
+													<span class={ w.avClass("av-xs") } aria-hidden="true">{ w.glyph() }</span>
+												}
 												<span class="today-t">{ t.Title }</span>
 											</a>
 										</li>
@@ -167,8 +166,10 @@ templ todayStrip(p Page, d *TodayData) {
 					</p>
 					<a class="today-quote" href={ floorURL(b.Post.ThreadID, b.Post.Floor) }>{ bestExcerpt(ctx, b.Post) }</a>
 					<p class="today-by">
-						<span class={ avatarClass(authorName(b.Post.Edges.Author)) + " av-xs" } aria-hidden="true">{ initial(authorName(b.Post.Edges.Author)) }</span>
-						<span class="today-name">{ authorName(b.Post.Edges.Author) }</span>
+						if w := who(ctx, b.Post.Edges.Thread, b.Post.Edges.Author); true {
+							<span class={ w.avClass("av-xs") } aria-hidden="true">{ w.glyph() }</span>
+							<span class={ "today-name", templ.KV("anon-name", w.Anon) }>{ w.Name }</span>
+						}
 						<span class="today-at">{ bestFloor(ctx, *b) }</span>
 						<span class="today-rx">{ i18n.T(ctx, "top.best_n", b.Reactions) }</span>
 					</p>

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/coinlog"
@@ -849,6 +850,21 @@ func (_u *UserUpdate) AddWagerBets(v ...*WagerBet) *UserUpdate {
 	return _u.AddWagerBetIDs(ids...)
 }
 
+// AddAnonAliasIDs adds the "anon_aliases" edge to the AnonAlias entity by IDs.
+func (_u *UserUpdate) AddAnonAliasIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddAnonAliasIDs(ids...)
+	return _u
+}
+
+// AddAnonAliases adds the "anon_aliases" edges to the AnonAlias entity.
+func (_u *UserUpdate) AddAnonAliases(v ...*AnonAlias) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAnonAliasIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdate) Mutation() *UserMutation {
 	return _u.mutation
@@ -1419,6 +1435,27 @@ func (_u *UserUpdate) RemoveWagerBets(v ...*WagerBet) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveWagerBetIDs(ids...)
+}
+
+// ClearAnonAliases clears all "anon_aliases" edges to the AnonAlias entity.
+func (_u *UserUpdate) ClearAnonAliases() *UserUpdate {
+	_u.mutation.ClearAnonAliases()
+	return _u
+}
+
+// RemoveAnonAliasIDs removes the "anon_aliases" edge to AnonAlias entities by IDs.
+func (_u *UserUpdate) RemoveAnonAliasIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveAnonAliasIDs(ids...)
+	return _u
+}
+
+// RemoveAnonAliases removes "anon_aliases" edges to AnonAlias entities.
+func (_u *UserUpdate) RemoveAnonAliases(v ...*AnonAlias) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAnonAliasIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -2855,6 +2892,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.AnonAliasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AnonAliasesTable,
+			Columns: []string{user.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAnonAliasesIDs(); len(nodes) > 0 && !_u.mutation.AnonAliasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AnonAliasesTable,
+			Columns: []string{user.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AnonAliasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AnonAliasesTable,
+			Columns: []string{user.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -3674,6 +3756,21 @@ func (_u *UserUpdateOne) AddWagerBets(v ...*WagerBet) *UserUpdateOne {
 	return _u.AddWagerBetIDs(ids...)
 }
 
+// AddAnonAliasIDs adds the "anon_aliases" edge to the AnonAlias entity by IDs.
+func (_u *UserUpdateOne) AddAnonAliasIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddAnonAliasIDs(ids...)
+	return _u
+}
+
+// AddAnonAliases adds the "anon_aliases" edges to the AnonAlias entity.
+func (_u *UserUpdateOne) AddAnonAliases(v ...*AnonAlias) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAnonAliasIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdateOne) Mutation() *UserMutation {
 	return _u.mutation
@@ -4244,6 +4341,27 @@ func (_u *UserUpdateOne) RemoveWagerBets(v ...*WagerBet) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveWagerBetIDs(ids...)
+}
+
+// ClearAnonAliases clears all "anon_aliases" edges to the AnonAlias entity.
+func (_u *UserUpdateOne) ClearAnonAliases() *UserUpdateOne {
+	_u.mutation.ClearAnonAliases()
+	return _u
+}
+
+// RemoveAnonAliasIDs removes the "anon_aliases" edge to AnonAlias entities by IDs.
+func (_u *UserUpdateOne) RemoveAnonAliasIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveAnonAliasIDs(ids...)
+	return _u
+}
+
+// RemoveAnonAliases removes "anon_aliases" edges to AnonAlias entities.
+func (_u *UserUpdateOne) RemoveAnonAliases(v ...*AnonAlias) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAnonAliasIDs(ids...)
 }
 
 // Where appends a list predicates to the UserUpdate builder.
@@ -5703,6 +5821,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(wagerbet.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AnonAliasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AnonAliasesTable,
+			Columns: []string{user.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAnonAliasesIDs(); len(nodes) > 0 && !_u.mutation.AnonAliasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AnonAliasesTable,
+			Columns: []string{user.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AnonAliasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AnonAliasesTable,
+			Columns: []string{user.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

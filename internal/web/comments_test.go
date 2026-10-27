@@ -83,7 +83,7 @@ func TestCommentsFlow(t *testing.T) {
 	res, page = e.do(bob, "POST", "/p/"+pid+"/comments", url.Values{"body": {"谢谢"}, "reply_to": {cid}}, hx)
 	expect(t, res, http.StatusOK)
 	if !strings.HasPrefix(page, `<div class="cm" id="cm`+pid+`">`) || !strings.Contains(page, `class="cm-item cm-new"`) ||
-		!strings.Contains(page, `<span class="cm-to">回复</span> <a class="cm-author" href="/u/alice">alice</a>`) {
+		!strings.Contains(page, `<span class="cm-to">回复</span><a class="cm-author" href="/u/alice">alice</a>`) {
 		t.Fatalf("HTMX 应该返回整块楼中楼：%s", page)
 	}
 	_, page = e.do(alice, "GET", "/notifications", nil, nil)

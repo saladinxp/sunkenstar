@@ -14,6 +14,8 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// AnonAlias is the client for interacting with the AnonAlias builders.
+	AnonAlias *AnonAliasClient
 	// Board is the client for interacting with the Board builders.
 	Board *BoardClient
 	// Bookmark is the client for interacting with the Bookmark builders.
@@ -215,6 +217,7 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.AnonAlias = NewAnonAliasClient(tx.config)
 	tx.Board = NewBoardClient(tx.config)
 	tx.Bookmark = NewBookmarkClient(tx.config)
 	tx.ChangeLog = NewChangeLogClient(tx.config)
@@ -259,7 +262,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: Board.QueryXXX(), the query will be executed
+// applies a query, for example: AnonAlias.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

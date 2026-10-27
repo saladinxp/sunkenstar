@@ -71,7 +71,7 @@ func (s *Server) tip(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, views.FloorURL(p.ThreadID, p.Floor))
 		return
 	}
-	p, _, err := s.svc.PostWithThread(ctx, id)
+	p, t, err := s.svc.PostWithThread(ctx, id)
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
@@ -92,7 +92,7 @@ func (s *Server) tip(w http.ResponseWriter, r *http.Request) {
 	} else {
 		st.Note = i18n.T(ctx, "tip.done", amount)
 	}
-	s.render(w, r, http.StatusOK, views.TipBox(p, st))
+	s.render(w, r, http.StatusOK, views.TipBox(t, p, st))
 }
 
 // walletData 装好钱包页要的东西：第 page 页流水、有的头像框和勋章、今天打赏了多少。
@@ -105,6 +105,15 @@ func (s *Server) walletData(r *http.Request, page int) (views.WalletData, error)
 		return d, err
 	}
 	if d.Names, err = s.svc.CoinNames(ctx, d.Logs); err != nil {
+		return d, err
+	}
+	var postIDs []int
+	for _, l := range d.Logs {
+		if l.PostID != nil {
+			postIDs = append(postIDs, *l.PostID)
+		}
+	}
+	if d.Anon, err = s.svc.AnonPostThreads(ctx, postIDs); err != nil {
 		return d, err
 	}
 	if d.Posts, err = s.svc.CoinPosts(ctx, d.Logs); err != nil {

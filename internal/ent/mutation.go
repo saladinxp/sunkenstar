@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
@@ -58,6 +59,7 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
+	TypeAnonAlias    = "AnonAlias"
 	TypeBoard        = "Board"
 	TypeBookmark     = "Bookmark"
 	TypeChangeLog    = "ChangeLog"
@@ -95,6 +97,630 @@ const (
 	TypeWagerOption  = "WagerOption"
 )
 
+// AnonAliasMutation represents an operation that mutates the AnonAlias nodes in the graph.
+type AnonAliasMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	number        *int
+	addnumber     *int
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	thread        *int
+	clearedthread bool
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*AnonAlias, error)
+	predicates    []predicate.AnonAlias
+}
+
+var _ ent.Mutation = (*AnonAliasMutation)(nil)
+
+// anonaliasOption allows management of the mutation configuration using functional options.
+type anonaliasOption func(*AnonAliasMutation)
+
+// newAnonAliasMutation creates new mutation for the AnonAlias entity.
+func newAnonAliasMutation(c config, op Op, opts ...anonaliasOption) *AnonAliasMutation {
+	m := &AnonAliasMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAnonAlias,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAnonAliasID sets the ID field of the mutation.
+func withAnonAliasID(id int) anonaliasOption {
+	return func(m *AnonAliasMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AnonAlias
+		)
+		m.oldValue = func(ctx context.Context) (*AnonAlias, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AnonAlias.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAnonAlias sets the old AnonAlias of the mutation.
+func withAnonAlias(node *AnonAlias) anonaliasOption {
+	return func(m *AnonAliasMutation) {
+		m.oldValue = func(context.Context) (*AnonAlias, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AnonAliasMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AnonAliasMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AnonAliasMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AnonAliasMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AnonAlias.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetThreadID sets the "thread_id" field.
+func (m *AnonAliasMutation) SetThreadID(i int) {
+	m.thread = &i
+}
+
+// ThreadID returns the value of the "thread_id" field in the mutation.
+func (m *AnonAliasMutation) ThreadID() (r int, exists bool) {
+	v := m.thread
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThreadID returns the old "thread_id" field's value of the AnonAlias entity.
+// If the AnonAlias object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnonAliasMutation) OldThreadID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThreadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThreadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThreadID: %w", err)
+	}
+	return oldValue.ThreadID, nil
+}
+
+// ResetThreadID resets all changes to the "thread_id" field.
+func (m *AnonAliasMutation) ResetThreadID() {
+	m.thread = nil
+}
+
+// SetUserID sets the "user_id" field.
+func (m *AnonAliasMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *AnonAliasMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the AnonAlias entity.
+// If the AnonAlias object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnonAliasMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *AnonAliasMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetNumber sets the "number" field.
+func (m *AnonAliasMutation) SetNumber(i int) {
+	m.number = &i
+	m.addnumber = nil
+}
+
+// Number returns the value of the "number" field in the mutation.
+func (m *AnonAliasMutation) Number() (r int, exists bool) {
+	v := m.number
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNumber returns the old "number" field's value of the AnonAlias entity.
+// If the AnonAlias object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnonAliasMutation) OldNumber(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNumber is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNumber requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNumber: %w", err)
+	}
+	return oldValue.Number, nil
+}
+
+// AddNumber adds i to the "number" field.
+func (m *AnonAliasMutation) AddNumber(i int) {
+	if m.addnumber != nil {
+		*m.addnumber += i
+	} else {
+		m.addnumber = &i
+	}
+}
+
+// AddedNumber returns the value that was added to the "number" field in this mutation.
+func (m *AnonAliasMutation) AddedNumber() (r int, exists bool) {
+	v := m.addnumber
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetNumber resets all changes to the "number" field.
+func (m *AnonAliasMutation) ResetNumber() {
+	m.number = nil
+	m.addnumber = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AnonAliasMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AnonAliasMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AnonAlias entity.
+// If the AnonAlias object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AnonAliasMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AnonAliasMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearThread clears the "thread" edge to the Thread entity.
+func (m *AnonAliasMutation) ClearThread() {
+	m.clearedthread = true
+	m.clearedFields[anonalias.FieldThreadID] = struct{}{}
+}
+
+// ThreadCleared reports if the "thread" edge to the Thread entity was cleared.
+func (m *AnonAliasMutation) ThreadCleared() bool {
+	return m.clearedthread
+}
+
+// ThreadIDs returns the "thread" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ThreadID instead. It exists only for internal usage by the builders.
+func (m *AnonAliasMutation) ThreadIDs() (ids []int) {
+	if id := m.thread; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetThread resets all changes to the "thread" edge.
+func (m *AnonAliasMutation) ResetThread() {
+	m.thread = nil
+	m.clearedthread = false
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *AnonAliasMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[anonalias.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *AnonAliasMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *AnonAliasMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *AnonAliasMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the AnonAliasMutation builder.
+func (m *AnonAliasMutation) Where(ps ...predicate.AnonAlias) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AnonAliasMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AnonAliasMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AnonAlias, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AnonAliasMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AnonAliasMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AnonAlias).
+func (m *AnonAliasMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AnonAliasMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.thread != nil {
+		fields = append(fields, anonalias.FieldThreadID)
+	}
+	if m.user != nil {
+		fields = append(fields, anonalias.FieldUserID)
+	}
+	if m.number != nil {
+		fields = append(fields, anonalias.FieldNumber)
+	}
+	if m.created_at != nil {
+		fields = append(fields, anonalias.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AnonAliasMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case anonalias.FieldThreadID:
+		return m.ThreadID()
+	case anonalias.FieldUserID:
+		return m.UserID()
+	case anonalias.FieldNumber:
+		return m.Number()
+	case anonalias.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AnonAliasMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case anonalias.FieldThreadID:
+		return m.OldThreadID(ctx)
+	case anonalias.FieldUserID:
+		return m.OldUserID(ctx)
+	case anonalias.FieldNumber:
+		return m.OldNumber(ctx)
+	case anonalias.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown AnonAlias field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AnonAliasMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case anonalias.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThreadID(v)
+		return nil
+	case anonalias.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case anonalias.FieldNumber:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNumber(v)
+		return nil
+	case anonalias.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AnonAlias field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AnonAliasMutation) AddedFields() []string {
+	var fields []string
+	if m.addnumber != nil {
+		fields = append(fields, anonalias.FieldNumber)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AnonAliasMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case anonalias.FieldNumber:
+		return m.AddedNumber()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AnonAliasMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case anonalias.FieldNumber:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddNumber(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AnonAlias numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AnonAliasMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AnonAliasMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AnonAliasMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown AnonAlias nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AnonAliasMutation) ResetField(name string) error {
+	switch name {
+	case anonalias.FieldThreadID:
+		m.ResetThreadID()
+		return nil
+	case anonalias.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case anonalias.FieldNumber:
+		m.ResetNumber()
+		return nil
+	case anonalias.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AnonAlias field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AnonAliasMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.thread != nil {
+		edges = append(edges, anonalias.EdgeThread)
+	}
+	if m.user != nil {
+		edges = append(edges, anonalias.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AnonAliasMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case anonalias.EdgeThread:
+		if id := m.thread; id != nil {
+			return []ent.Value{*id}
+		}
+	case anonalias.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AnonAliasMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AnonAliasMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AnonAliasMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedthread {
+		edges = append(edges, anonalias.EdgeThread)
+	}
+	if m.cleareduser {
+		edges = append(edges, anonalias.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AnonAliasMutation) EdgeCleared(name string) bool {
+	switch name {
+	case anonalias.EdgeThread:
+		return m.clearedthread
+	case anonalias.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AnonAliasMutation) ClearEdge(name string) error {
+	switch name {
+	case anonalias.EdgeThread:
+		m.ClearThread()
+		return nil
+	case anonalias.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown AnonAlias unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AnonAliasMutation) ResetEdge(name string) error {
+	switch name {
+	case anonalias.EdgeThread:
+		m.ResetThread()
+		return nil
+	case anonalias.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown AnonAlias edge %s", name)
+}
+
 // BoardMutation represents an operation that mutates the Board nodes in the graph.
 type BoardMutation struct {
 	config
@@ -109,6 +735,7 @@ type BoardMutation struct {
 	color           *string
 	position        *int
 	addposition     *int
+	anonymous       *bool
 	thread_count    *int
 	addthread_count *int
 	clearedFields   map[string]struct{}
@@ -490,6 +1117,42 @@ func (m *BoardMutation) ResetPosition() {
 	m.addposition = nil
 }
 
+// SetAnonymous sets the "anonymous" field.
+func (m *BoardMutation) SetAnonymous(b bool) {
+	m.anonymous = &b
+}
+
+// Anonymous returns the value of the "anonymous" field in the mutation.
+func (m *BoardMutation) Anonymous() (r bool, exists bool) {
+	v := m.anonymous
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnonymous returns the old "anonymous" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldAnonymous(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnonymous is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnonymous requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnonymous: %w", err)
+	}
+	return oldValue.Anonymous, nil
+}
+
+// ResetAnonymous resets all changes to the "anonymous" field.
+func (m *BoardMutation) ResetAnonymous() {
+	m.anonymous = nil
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (m *BoardMutation) SetThreadCount(i int) {
 	m.thread_count = &i
@@ -634,7 +1297,7 @@ func (m *BoardMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BoardMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.created_at != nil {
 		fields = append(fields, board.FieldCreatedAt)
 	}
@@ -655,6 +1318,9 @@ func (m *BoardMutation) Fields() []string {
 	}
 	if m.position != nil {
 		fields = append(fields, board.FieldPosition)
+	}
+	if m.anonymous != nil {
+		fields = append(fields, board.FieldAnonymous)
 	}
 	if m.thread_count != nil {
 		fields = append(fields, board.FieldThreadCount)
@@ -681,6 +1347,8 @@ func (m *BoardMutation) Field(name string) (ent.Value, bool) {
 		return m.Color()
 	case board.FieldPosition:
 		return m.Position()
+	case board.FieldAnonymous:
+		return m.Anonymous()
 	case board.FieldThreadCount:
 		return m.ThreadCount()
 	}
@@ -706,6 +1374,8 @@ func (m *BoardMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldColor(ctx)
 	case board.FieldPosition:
 		return m.OldPosition(ctx)
+	case board.FieldAnonymous:
+		return m.OldAnonymous(ctx)
 	case board.FieldThreadCount:
 		return m.OldThreadCount(ctx)
 	}
@@ -765,6 +1435,13 @@ func (m *BoardMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPosition(v)
+		return nil
+	case board.FieldAnonymous:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnonymous(v)
 		return nil
 	case board.FieldThreadCount:
 		v, ok := value.(int)
@@ -869,6 +1546,9 @@ func (m *BoardMutation) ResetField(name string) error {
 		return nil
 	case board.FieldPosition:
 		m.ResetPosition()
+		return nil
+	case board.FieldAnonymous:
+		m.ResetAnonymous()
 		return nil
 	case board.FieldThreadCount:
 		m.ResetThreadCount()
@@ -20131,64 +20811,70 @@ func (m *SettingMutation) ResetEdge(name string) error {
 // ThreadMutation represents an operation that mutates the Thread nodes in the graph.
 type ThreadMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *int
-	created_at         *time.Time
-	updated_at         *time.Time
-	title              *string
-	reply_count        *int
-	addreply_count     *int
-	reaction_count     *int
-	addreaction_count  *int
-	bookmark_count     *int
-	addbookmark_count  *int
-	hot_score          *float64
-	addhot_score       *float64
-	pinned             *bool
-	locked             *bool
-	last_post_at       *time.Time
-	video_url          *string
-	video_cover        *string
-	video_thumb        *string
-	video_duration     *int
-	addvideo_duration  *int
-	video_title        *string
-	video_author       *string
-	video_cover_for    *string
-	is_poll            *bool
-	is_wager           *bool
-	topic_day          *string
-	topic              *string
-	deleted_at         *time.Time
-	deleted_by         *int
-	adddeleted_by      *int
-	clearedFields      map[string]struct{}
-	board              *int
-	clearedboard       bool
-	author             *int
-	clearedauthor      bool
-	last_poster        *int
-	clearedlast_poster bool
-	posts              map[int]struct{}
-	removedposts       map[int]struct{}
-	clearedposts       bool
-	poll               *int
-	clearedpoll        bool
-	wager              *int
-	clearedwager       bool
-	draws              map[int]struct{}
-	removeddraws       map[int]struct{}
-	cleareddraws       bool
-	bookmarks          map[int]struct{}
-	removedbookmarks   map[int]struct{}
-	clearedbookmarks   bool
-	salvages           map[int]struct{}
-	removedsalvages    map[int]struct{}
-	clearedsalvages    bool
-	done               bool
-	oldValue           func(context.Context) (*Thread, error)
-	predicates         []predicate.Thread
+	op                  Op
+	typ                 string
+	id                  *int
+	created_at          *time.Time
+	updated_at          *time.Time
+	title               *string
+	reply_count         *int
+	addreply_count      *int
+	reaction_count      *int
+	addreaction_count   *int
+	bookmark_count      *int
+	addbookmark_count   *int
+	hot_score           *float64
+	addhot_score        *float64
+	pinned              *bool
+	locked              *bool
+	last_post_at        *time.Time
+	video_url           *string
+	video_cover         *string
+	video_thumb         *string
+	video_duration      *int
+	addvideo_duration   *int
+	video_title         *string
+	video_author        *string
+	video_cover_for     *string
+	is_poll             *bool
+	is_wager            *bool
+	anonymous           *bool
+	anon_seq            *int
+	addanon_seq         *int
+	topic_day           *string
+	topic               *string
+	deleted_at          *time.Time
+	deleted_by          *int
+	adddeleted_by       *int
+	clearedFields       map[string]struct{}
+	board               *int
+	clearedboard        bool
+	author              *int
+	clearedauthor       bool
+	last_poster         *int
+	clearedlast_poster  bool
+	posts               map[int]struct{}
+	removedposts        map[int]struct{}
+	clearedposts        bool
+	poll                *int
+	clearedpoll         bool
+	wager               *int
+	clearedwager        bool
+	draws               map[int]struct{}
+	removeddraws        map[int]struct{}
+	cleareddraws        bool
+	bookmarks           map[int]struct{}
+	removedbookmarks    map[int]struct{}
+	clearedbookmarks    bool
+	salvages            map[int]struct{}
+	removedsalvages     map[int]struct{}
+	clearedsalvages     bool
+	anon_aliases        map[int]struct{}
+	removedanon_aliases map[int]struct{}
+	clearedanon_aliases bool
+	done                bool
+	oldValue            func(context.Context) (*Thread, error)
+	predicates          []predicate.Thread
 }
 
 var _ ent.Mutation = (*ThreadMutation)(nil)
@@ -21194,6 +21880,98 @@ func (m *ThreadMutation) ResetIsWager() {
 	m.is_wager = nil
 }
 
+// SetAnonymous sets the "anonymous" field.
+func (m *ThreadMutation) SetAnonymous(b bool) {
+	m.anonymous = &b
+}
+
+// Anonymous returns the value of the "anonymous" field in the mutation.
+func (m *ThreadMutation) Anonymous() (r bool, exists bool) {
+	v := m.anonymous
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnonymous returns the old "anonymous" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldAnonymous(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnonymous is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnonymous requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnonymous: %w", err)
+	}
+	return oldValue.Anonymous, nil
+}
+
+// ResetAnonymous resets all changes to the "anonymous" field.
+func (m *ThreadMutation) ResetAnonymous() {
+	m.anonymous = nil
+}
+
+// SetAnonSeq sets the "anon_seq" field.
+func (m *ThreadMutation) SetAnonSeq(i int) {
+	m.anon_seq = &i
+	m.addanon_seq = nil
+}
+
+// AnonSeq returns the value of the "anon_seq" field in the mutation.
+func (m *ThreadMutation) AnonSeq() (r int, exists bool) {
+	v := m.anon_seq
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnonSeq returns the old "anon_seq" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldAnonSeq(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnonSeq is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnonSeq requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnonSeq: %w", err)
+	}
+	return oldValue.AnonSeq, nil
+}
+
+// AddAnonSeq adds i to the "anon_seq" field.
+func (m *ThreadMutation) AddAnonSeq(i int) {
+	if m.addanon_seq != nil {
+		*m.addanon_seq += i
+	} else {
+		m.addanon_seq = &i
+	}
+}
+
+// AddedAnonSeq returns the value that was added to the "anon_seq" field in this mutation.
+func (m *ThreadMutation) AddedAnonSeq() (r int, exists bool) {
+	v := m.addanon_seq
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAnonSeq resets all changes to the "anon_seq" field.
+func (m *ThreadMutation) ResetAnonSeq() {
+	m.anon_seq = nil
+	m.addanon_seq = nil
+}
+
 // SetTopicDay sets the "topic_day" field.
 func (m *ThreadMutation) SetTopicDay(s string) {
 	m.topic_day = &s
@@ -21760,6 +22538,60 @@ func (m *ThreadMutation) ResetSalvages() {
 	m.removedsalvages = nil
 }
 
+// AddAnonAliasIDs adds the "anon_aliases" edge to the AnonAlias entity by ids.
+func (m *ThreadMutation) AddAnonAliasIDs(ids ...int) {
+	if m.anon_aliases == nil {
+		m.anon_aliases = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.anon_aliases[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAnonAliases clears the "anon_aliases" edge to the AnonAlias entity.
+func (m *ThreadMutation) ClearAnonAliases() {
+	m.clearedanon_aliases = true
+}
+
+// AnonAliasesCleared reports if the "anon_aliases" edge to the AnonAlias entity was cleared.
+func (m *ThreadMutation) AnonAliasesCleared() bool {
+	return m.clearedanon_aliases
+}
+
+// RemoveAnonAliasIDs removes the "anon_aliases" edge to the AnonAlias entity by IDs.
+func (m *ThreadMutation) RemoveAnonAliasIDs(ids ...int) {
+	if m.removedanon_aliases == nil {
+		m.removedanon_aliases = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.anon_aliases, ids[i])
+		m.removedanon_aliases[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAnonAliases returns the removed IDs of the "anon_aliases" edge to the AnonAlias entity.
+func (m *ThreadMutation) RemovedAnonAliasesIDs() (ids []int) {
+	for id := range m.removedanon_aliases {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AnonAliasesIDs returns the "anon_aliases" edge IDs in the mutation.
+func (m *ThreadMutation) AnonAliasesIDs() (ids []int) {
+	for id := range m.anon_aliases {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAnonAliases resets all changes to the "anon_aliases" edge.
+func (m *ThreadMutation) ResetAnonAliases() {
+	m.anon_aliases = nil
+	m.clearedanon_aliases = false
+	m.removedanon_aliases = nil
+}
+
 // Where appends a list predicates to the ThreadMutation builder.
 func (m *ThreadMutation) Where(ps ...predicate.Thread) {
 	m.predicates = append(m.predicates, ps...)
@@ -21794,7 +22626,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 26)
+	fields := make([]string, 0, 28)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -21861,6 +22693,12 @@ func (m *ThreadMutation) Fields() []string {
 	if m.is_wager != nil {
 		fields = append(fields, thread.FieldIsWager)
 	}
+	if m.anonymous != nil {
+		fields = append(fields, thread.FieldAnonymous)
+	}
+	if m.anon_seq != nil {
+		fields = append(fields, thread.FieldAnonSeq)
+	}
 	if m.topic_day != nil {
 		fields = append(fields, thread.FieldTopicDay)
 	}
@@ -21925,6 +22763,10 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.IsPoll()
 	case thread.FieldIsWager:
 		return m.IsWager()
+	case thread.FieldAnonymous:
+		return m.Anonymous()
+	case thread.FieldAnonSeq:
+		return m.AnonSeq()
 	case thread.FieldTopicDay:
 		return m.TopicDay()
 	case thread.FieldTopic:
@@ -21986,6 +22828,10 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldIsPoll(ctx)
 	case thread.FieldIsWager:
 		return m.OldIsWager(ctx)
+	case thread.FieldAnonymous:
+		return m.OldAnonymous(ctx)
+	case thread.FieldAnonSeq:
+		return m.OldAnonSeq(ctx)
 	case thread.FieldTopicDay:
 		return m.OldTopicDay(ctx)
 	case thread.FieldTopic:
@@ -22157,6 +23003,20 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetIsWager(v)
 		return nil
+	case thread.FieldAnonymous:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnonymous(v)
+		return nil
+	case thread.FieldAnonSeq:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnonSeq(v)
+		return nil
 	case thread.FieldTopicDay:
 		v, ok := value.(string)
 		if !ok {
@@ -22208,6 +23068,9 @@ func (m *ThreadMutation) AddedFields() []string {
 	if m.addvideo_duration != nil {
 		fields = append(fields, thread.FieldVideoDuration)
 	}
+	if m.addanon_seq != nil {
+		fields = append(fields, thread.FieldAnonSeq)
+	}
 	if m.adddeleted_by != nil {
 		fields = append(fields, thread.FieldDeletedBy)
 	}
@@ -22229,6 +23092,8 @@ func (m *ThreadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedHotScore()
 	case thread.FieldVideoDuration:
 		return m.AddedVideoDuration()
+	case thread.FieldAnonSeq:
+		return m.AddedAnonSeq()
 	case thread.FieldDeletedBy:
 		return m.AddedDeletedBy()
 	}
@@ -22274,6 +23139,13 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddVideoDuration(v)
+		return nil
+	case thread.FieldAnonSeq:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAnonSeq(v)
 		return nil
 	case thread.FieldDeletedBy:
 		v, ok := value.(int)
@@ -22396,6 +23268,12 @@ func (m *ThreadMutation) ResetField(name string) error {
 	case thread.FieldIsWager:
 		m.ResetIsWager()
 		return nil
+	case thread.FieldAnonymous:
+		m.ResetAnonymous()
+		return nil
+	case thread.FieldAnonSeq:
+		m.ResetAnonSeq()
+		return nil
 	case thread.FieldTopicDay:
 		m.ResetTopicDay()
 		return nil
@@ -22414,7 +23292,7 @@ func (m *ThreadMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ThreadMutation) AddedEdges() []string {
-	edges := make([]string, 0, 9)
+	edges := make([]string, 0, 10)
 	if m.board != nil {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -22441,6 +23319,9 @@ func (m *ThreadMutation) AddedEdges() []string {
 	}
 	if m.salvages != nil {
 		edges = append(edges, thread.EdgeSalvages)
+	}
+	if m.anon_aliases != nil {
+		edges = append(edges, thread.EdgeAnonAliases)
 	}
 	return edges
 }
@@ -22493,13 +23374,19 @@ func (m *ThreadMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case thread.EdgeAnonAliases:
+		ids := make([]ent.Value, 0, len(m.anon_aliases))
+		for id := range m.anon_aliases {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ThreadMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 9)
+	edges := make([]string, 0, 10)
 	if m.removedposts != nil {
 		edges = append(edges, thread.EdgePosts)
 	}
@@ -22511,6 +23398,9 @@ func (m *ThreadMutation) RemovedEdges() []string {
 	}
 	if m.removedsalvages != nil {
 		edges = append(edges, thread.EdgeSalvages)
+	}
+	if m.removedanon_aliases != nil {
+		edges = append(edges, thread.EdgeAnonAliases)
 	}
 	return edges
 }
@@ -22543,13 +23433,19 @@ func (m *ThreadMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case thread.EdgeAnonAliases:
+		ids := make([]ent.Value, 0, len(m.removedanon_aliases))
+		for id := range m.removedanon_aliases {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ThreadMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 9)
+	edges := make([]string, 0, 10)
 	if m.clearedboard {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -22577,6 +23473,9 @@ func (m *ThreadMutation) ClearedEdges() []string {
 	if m.clearedsalvages {
 		edges = append(edges, thread.EdgeSalvages)
 	}
+	if m.clearedanon_aliases {
+		edges = append(edges, thread.EdgeAnonAliases)
+	}
 	return edges
 }
 
@@ -22602,6 +23501,8 @@ func (m *ThreadMutation) EdgeCleared(name string) bool {
 		return m.clearedbookmarks
 	case thread.EdgeSalvages:
 		return m.clearedsalvages
+	case thread.EdgeAnonAliases:
+		return m.clearedanon_aliases
 	}
 	return false
 }
@@ -22659,6 +23560,9 @@ func (m *ThreadMutation) ResetEdge(name string) error {
 		return nil
 	case thread.EdgeSalvages:
 		m.ResetSalvages()
+		return nil
+	case thread.EdgeAnonAliases:
+		m.ResetAnonAliases()
 		return nil
 	}
 	return fmt.Errorf("unknown Thread edge %s", name)
@@ -24420,6 +25324,9 @@ type UserMutation struct {
 	wager_bets                 map[int]struct{}
 	removedwager_bets          map[int]struct{}
 	clearedwager_bets          bool
+	anon_aliases               map[int]struct{}
+	removedanon_aliases        map[int]struct{}
+	clearedanon_aliases        bool
 	done                       bool
 	oldValue                   func(context.Context) (*User, error)
 	predicates                 []predicate.User
@@ -27044,6 +27951,60 @@ func (m *UserMutation) ResetWagerBets() {
 	m.removedwager_bets = nil
 }
 
+// AddAnonAliasIDs adds the "anon_aliases" edge to the AnonAlias entity by ids.
+func (m *UserMutation) AddAnonAliasIDs(ids ...int) {
+	if m.anon_aliases == nil {
+		m.anon_aliases = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.anon_aliases[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAnonAliases clears the "anon_aliases" edge to the AnonAlias entity.
+func (m *UserMutation) ClearAnonAliases() {
+	m.clearedanon_aliases = true
+}
+
+// AnonAliasesCleared reports if the "anon_aliases" edge to the AnonAlias entity was cleared.
+func (m *UserMutation) AnonAliasesCleared() bool {
+	return m.clearedanon_aliases
+}
+
+// RemoveAnonAliasIDs removes the "anon_aliases" edge to the AnonAlias entity by IDs.
+func (m *UserMutation) RemoveAnonAliasIDs(ids ...int) {
+	if m.removedanon_aliases == nil {
+		m.removedanon_aliases = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.anon_aliases, ids[i])
+		m.removedanon_aliases[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAnonAliases returns the removed IDs of the "anon_aliases" edge to the AnonAlias entity.
+func (m *UserMutation) RemovedAnonAliasesIDs() (ids []int) {
+	for id := range m.removedanon_aliases {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AnonAliasesIDs returns the "anon_aliases" edge IDs in the mutation.
+func (m *UserMutation) AnonAliasesIDs() (ids []int) {
+	for id := range m.anon_aliases {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAnonAliases resets all changes to the "anon_aliases" edge.
+func (m *UserMutation) ResetAnonAliases() {
+	m.anon_aliases = nil
+	m.clearedanon_aliases = false
+	m.removedanon_aliases = nil
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -27682,7 +28643,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 27)
+	edges := make([]string, 0, 28)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -27763,6 +28724,9 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.wager_bets != nil {
 		edges = append(edges, user.EdgeWagerBets)
+	}
+	if m.anon_aliases != nil {
+		edges = append(edges, user.EdgeAnonAliases)
 	}
 	return edges
 }
@@ -27933,13 +28897,19 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeAnonAliases:
+		ids := make([]ent.Value, 0, len(m.anon_aliases))
+		for id := range m.anon_aliases {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 27)
+	edges := make([]string, 0, 28)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -28020,6 +28990,9 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedwager_bets != nil {
 		edges = append(edges, user.EdgeWagerBets)
+	}
+	if m.removedanon_aliases != nil {
+		edges = append(edges, user.EdgeAnonAliases)
 	}
 	return edges
 }
@@ -28190,13 +29163,19 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeAnonAliases:
+		ids := make([]ent.Value, 0, len(m.removedanon_aliases))
+		for id := range m.removedanon_aliases {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 27)
+	edges := make([]string, 0, 28)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -28278,6 +29257,9 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.clearedwager_bets {
 		edges = append(edges, user.EdgeWagerBets)
 	}
+	if m.clearedanon_aliases {
+		edges = append(edges, user.EdgeAnonAliases)
+	}
 	return edges
 }
 
@@ -28339,6 +29321,8 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedframes
 	case user.EdgeWagerBets:
 		return m.clearedwager_bets
+	case user.EdgeAnonAliases:
+		return m.clearedanon_aliases
 	}
 	return false
 }
@@ -28435,6 +29419,9 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeWagerBets:
 		m.ResetWagerBets()
+		return nil
+	case user.EdgeAnonAliases:
+		m.ResetAnonAliases()
 		return nil
 	}
 	return fmt.Errorf("unknown User edge %s", name)

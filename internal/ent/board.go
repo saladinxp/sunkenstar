@@ -31,6 +31,8 @@ type Board struct {
 	Color string `json:"color,omitempty"`
 	// Position holds the value of the "position" field.
 	Position int `json:"position,omitempty"`
+	// Anonymous holds the value of the "anonymous" field.
+	Anonymous bool `json:"anonymous,omitempty"`
 	// ThreadCount holds the value of the "thread_count" field.
 	ThreadCount int `json:"thread_count,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -62,6 +64,8 @@ func (*Board) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case board.FieldAnonymous:
+			values[i] = new(sql.NullBool)
 		case board.FieldID, board.FieldPosition, board.FieldThreadCount:
 			values[i] = new(sql.NullInt64)
 		case board.FieldSlug, board.FieldName, board.FieldDescription, board.FieldColor:
@@ -131,6 +135,12 @@ func (_m *Board) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Position = int(value.Int64)
 			}
+		case board.FieldAnonymous:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field anonymous", values[i])
+			} else if value.Valid {
+				_m.Anonymous = value.Bool
+			}
 		case board.FieldThreadCount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field thread_count", values[i])
@@ -198,6 +208,9 @@ func (_m *Board) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("position=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Position))
+	builder.WriteString(", ")
+	builder.WriteString("anonymous=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Anonymous))
 	builder.WriteString(", ")
 	builder.WriteString("thread_count=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ThreadCount))

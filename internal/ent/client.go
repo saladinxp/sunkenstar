@@ -11,6 +11,7 @@ import (
 
 	"sunkenstar/internal/ent/migrate"
 
+	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
@@ -60,6 +61,8 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// AnonAlias is the client for interacting with the AnonAlias builders.
+	AnonAlias *AnonAliasClient
 	// Board is the client for interacting with the Board builders.
 	Board *BoardClient
 	// Bookmark is the client for interacting with the Bookmark builders.
@@ -141,6 +144,7 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.AnonAlias = NewAnonAliasClient(c.config)
 	c.Board = NewBoardClient(c.config)
 	c.Bookmark = NewBookmarkClient(c.config)
 	c.ChangeLog = NewChangeLogClient(c.config)
@@ -268,6 +272,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	return &Tx{
 		ctx:          ctx,
 		config:       cfg,
+		AnonAlias:    NewAnonAliasClient(cfg),
 		Board:        NewBoardClient(cfg),
 		Bookmark:     NewBookmarkClient(cfg),
 		ChangeLog:    NewChangeLogClient(cfg),
@@ -322,6 +327,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	return &Tx{
 		ctx:          ctx,
 		config:       cfg,
+		AnonAlias:    NewAnonAliasClient(cfg),
 		Board:        NewBoardClient(cfg),
 		Bookmark:     NewBookmarkClient(cfg),
 		ChangeLog:    NewChangeLogClient(cfg),
@@ -363,7 +369,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		Board.
+//		AnonAlias.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -386,9 +392,9 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.DiceRoll,
-		c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Identity, c.ModLog,
-		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.AnonAlias, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog, c.Comment,
+		c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Identity,
+		c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.Reaction, c.Report, c.Salvage, c.Session, c.Setting, c.Thread, c.Tip,
 		c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
 		c.WagerOption,
@@ -401,9 +407,9 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.DiceRoll,
-		c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Identity, c.ModLog,
-		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.AnonAlias, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog, c.Comment,
+		c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Identity,
+		c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.Reaction, c.Report, c.Salvage, c.Session, c.Setting, c.Thread, c.Tip,
 		c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
 		c.WagerOption,
@@ -415,6 +421,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *AnonAliasMutation:
+		return c.AnonAlias.mutate(ctx, m)
 	case *BoardMutation:
 		return c.Board.mutate(ctx, m)
 	case *BookmarkMutation:
@@ -487,6 +495,171 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.WagerOption.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// AnonAliasClient is a client for the AnonAlias schema.
+type AnonAliasClient struct {
+	config
+}
+
+// NewAnonAliasClient returns a client for the AnonAlias from the given config.
+func NewAnonAliasClient(c config) *AnonAliasClient {
+	return &AnonAliasClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `anonalias.Hooks(f(g(h())))`.
+func (c *AnonAliasClient) Use(hooks ...Hook) {
+	c.hooks.AnonAlias = append(c.hooks.AnonAlias, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `anonalias.Intercept(f(g(h())))`.
+func (c *AnonAliasClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AnonAlias = append(c.inters.AnonAlias, interceptors...)
+}
+
+// Create returns a builder for creating a AnonAlias entity.
+func (c *AnonAliasClient) Create() *AnonAliasCreate {
+	mutation := newAnonAliasMutation(c.config, OpCreate)
+	return &AnonAliasCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AnonAlias entities.
+func (c *AnonAliasClient) CreateBulk(builders ...*AnonAliasCreate) *AnonAliasCreateBulk {
+	return &AnonAliasCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AnonAliasClient) MapCreateBulk(slice any, setFunc func(*AnonAliasCreate, int)) *AnonAliasCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AnonAliasCreateBulk{err: fmt.Errorf("calling to AnonAliasClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AnonAliasCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AnonAliasCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AnonAlias.
+func (c *AnonAliasClient) Update() *AnonAliasUpdate {
+	mutation := newAnonAliasMutation(c.config, OpUpdate)
+	return &AnonAliasUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AnonAliasClient) UpdateOne(_m *AnonAlias) *AnonAliasUpdateOne {
+	mutation := newAnonAliasMutation(c.config, OpUpdateOne, withAnonAlias(_m))
+	return &AnonAliasUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AnonAliasClient) UpdateOneID(id int) *AnonAliasUpdateOne {
+	mutation := newAnonAliasMutation(c.config, OpUpdateOne, withAnonAliasID(id))
+	return &AnonAliasUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AnonAlias.
+func (c *AnonAliasClient) Delete() *AnonAliasDelete {
+	mutation := newAnonAliasMutation(c.config, OpDelete)
+	return &AnonAliasDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AnonAliasClient) DeleteOne(_m *AnonAlias) *AnonAliasDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AnonAliasClient) DeleteOneID(id int) *AnonAliasDeleteOne {
+	builder := c.Delete().Where(anonalias.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AnonAliasDeleteOne{builder}
+}
+
+// Query returns a query builder for AnonAlias.
+func (c *AnonAliasClient) Query() *AnonAliasQuery {
+	return &AnonAliasQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAnonAlias},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AnonAlias entity by its id.
+func (c *AnonAliasClient) Get(ctx context.Context, id int) (*AnonAlias, error) {
+	return c.Query().Where(anonalias.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AnonAliasClient) GetX(ctx context.Context, id int) *AnonAlias {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryThread queries the thread edge of a AnonAlias.
+func (c *AnonAliasClient) QueryThread(_m *AnonAlias) *ThreadQuery {
+	query := (&ThreadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(anonalias.Table, anonalias.FieldID, id),
+			sqlgraph.To(thread.Table, thread.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, anonalias.ThreadTable, anonalias.ThreadColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryUser queries the user edge of a AnonAlias.
+func (c *AnonAliasClient) QueryUser(_m *AnonAlias) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(anonalias.Table, anonalias.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, anonalias.UserTable, anonalias.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AnonAliasClient) Hooks() []Hook {
+	return c.hooks.AnonAlias
+}
+
+// Interceptors returns the client interceptors.
+func (c *AnonAliasClient) Interceptors() []Interceptor {
+	return c.inters.AnonAlias
+}
+
+func (c *AnonAliasClient) mutate(ctx context.Context, m *AnonAliasMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AnonAliasCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AnonAliasUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AnonAliasUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AnonAliasDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AnonAlias mutation op: %q", m.Op())
 	}
 }
 
@@ -4851,6 +5024,22 @@ func (c *ThreadClient) QuerySalvages(_m *Thread) *SalvageQuery {
 	return query
 }
 
+// QueryAnonAliases queries the anon_aliases edge of a Thread.
+func (c *ThreadClient) QueryAnonAliases(_m *Thread) *AnonAliasQuery {
+	query := (&AnonAliasClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, id),
+			sqlgraph.To(anonalias.Table, anonalias.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.AnonAliasesTable, thread.AnonAliasesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ThreadClient) Hooks() []Hook {
 	return c.hooks.Thread
@@ -5739,6 +5928,22 @@ func (c *UserClient) QueryWagerBets(_m *User) *WagerBetQuery {
 			sqlgraph.From(user.Table, user.FieldID, id),
 			sqlgraph.To(wagerbet.Table, wagerbet.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, user.WagerBetsTable, user.WagerBetsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAnonAliases queries the anon_aliases edge of a User.
+func (c *UserClient) QueryAnonAliases(_m *User) *AnonAliasQuery {
+	query := (&AnonAliasClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(anonalias.Table, anonalias.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.AnonAliasesTable, user.AnonAliasesColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -6748,18 +6953,18 @@ func (c *WagerOptionClient) mutate(ctx context.Context, m *WagerOptionMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, DiceRoll, Draw,
-		DrawWinner, Emoji, EmojiPack, ExpLog, Identity, ModLog, Notification, Passkey,
-		Poll, PollOption, PollVote, Post, Reaction, Report, Salvage, Session, Setting,
-		Thread, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
-		WagerOption []ent.Hook
+		AnonAlias, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, DiceRoll,
+		Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Identity, ModLog, Notification,
+		Passkey, Poll, PollOption, PollVote, Post, Reaction, Report, Salvage, Session,
+		Setting, Thread, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager,
+		WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
-		Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, DiceRoll, Draw,
-		DrawWinner, Emoji, EmojiPack, ExpLog, Identity, ModLog, Notification, Passkey,
-		Poll, PollOption, PollVote, Post, Reaction, Report, Salvage, Session, Setting,
-		Thread, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
-		WagerOption []ent.Interceptor
+		AnonAlias, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, DiceRoll,
+		Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Identity, ModLog, Notification,
+		Passkey, Poll, PollOption, PollVote, Post, Reaction, Report, Salvage, Session,
+		Setting, Thread, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager,
+		WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

@@ -33,12 +33,22 @@ var (
 // QuoteText 生成引用某一楼的 Markdown，结尾空一行，接着就能写回复。
 // link 是楼层的地址，为空时楼层号不加链接。
 func QuoteText(name string, floor int, link, body string, l QuoteLabels) string {
+	return quoteText("@"+name, floor, link, body, l)
+}
+
+// QuoteTextAnon 和 QuoteText 一样，只是第一行写的是匿名代号（"**匿名海獭** #3"）：不带 @，
+// 免得代号碰巧和某个用户名一样时变成提到他。
+func QuoteTextAnon(alias string, floor int, link, body string, l QuoteLabels) string {
+	return quoteText("**"+strings.NewReplacer("*", "", "_", "", "[", "", "]", "").Replace(alias)+"**", floor, link, body, l)
+}
+
+func quoteText(who string, floor int, link, body string, l QuoteLabels) string {
 	head := "#" + strconv.Itoa(floor)
 	if link != "" {
 		head = "[" + head + "](" + link + ")"
 	}
 	var b strings.Builder
-	b.WriteString("> @" + name + " " + head + "\n")
+	b.WriteString("> " + who + " " + head + "\n")
 	// 作者和楼层单独一段，页面上显示成引用块的小标题。
 	lines := quoteExcerpt(body, l)
 	if len(lines) > 0 {

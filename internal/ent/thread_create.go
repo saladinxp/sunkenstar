@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/draw"
@@ -314,6 +315,34 @@ func (_c *ThreadCreate) SetNillableIsWager(v *bool) *ThreadCreate {
 	return _c
 }
 
+// SetAnonymous sets the "anonymous" field.
+func (_c *ThreadCreate) SetAnonymous(v bool) *ThreadCreate {
+	_c.mutation.SetAnonymous(v)
+	return _c
+}
+
+// SetNillableAnonymous sets the "anonymous" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableAnonymous(v *bool) *ThreadCreate {
+	if v != nil {
+		_c.SetAnonymous(*v)
+	}
+	return _c
+}
+
+// SetAnonSeq sets the "anon_seq" field.
+func (_c *ThreadCreate) SetAnonSeq(v int) *ThreadCreate {
+	_c.mutation.SetAnonSeq(v)
+	return _c
+}
+
+// SetNillableAnonSeq sets the "anon_seq" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableAnonSeq(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetAnonSeq(*v)
+	}
+	return _c
+}
+
 // SetTopicDay sets the "topic_day" field.
 func (_c *ThreadCreate) SetTopicDay(v string) *ThreadCreate {
 	_c.mutation.SetTopicDay(v)
@@ -483,6 +512,21 @@ func (_c *ThreadCreate) AddSalvages(v ...*Salvage) *ThreadCreate {
 	return _c.AddSalvageIDs(ids...)
 }
 
+// AddAnonAliasIDs adds the "anon_aliases" edge to the AnonAlias entity by IDs.
+func (_c *ThreadCreate) AddAnonAliasIDs(ids ...int) *ThreadCreate {
+	_c.mutation.AddAnonAliasIDs(ids...)
+	return _c
+}
+
+// AddAnonAliases adds the "anon_aliases" edges to the AnonAlias entity.
+func (_c *ThreadCreate) AddAnonAliases(v ...*AnonAlias) *ThreadCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAnonAliasIDs(ids...)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_c *ThreadCreate) Mutation() *ThreadMutation {
 	return _c.mutation
@@ -589,6 +633,14 @@ func (_c *ThreadCreate) defaults() {
 	if _, ok := _c.mutation.IsWager(); !ok {
 		v := thread.DefaultIsWager
 		_c.mutation.SetIsWager(v)
+	}
+	if _, ok := _c.mutation.Anonymous(); !ok {
+		v := thread.DefaultAnonymous
+		_c.mutation.SetAnonymous(v)
+	}
+	if _, ok := _c.mutation.AnonSeq(); !ok {
+		v := thread.DefaultAnonSeq
+		_c.mutation.SetAnonSeq(v)
 	}
 	if _, ok := _c.mutation.TopicDay(); !ok {
 		v := thread.DefaultTopicDay
@@ -720,6 +772,17 @@ func (_c *ThreadCreate) check() error {
 	if _, ok := _c.mutation.IsWager(); !ok {
 		return &ValidationError{Name: "is_wager", err: errors.New(`ent: missing required field "Thread.is_wager"`)}
 	}
+	if _, ok := _c.mutation.Anonymous(); !ok {
+		return &ValidationError{Name: "anonymous", err: errors.New(`ent: missing required field "Thread.anonymous"`)}
+	}
+	if _, ok := _c.mutation.AnonSeq(); !ok {
+		return &ValidationError{Name: "anon_seq", err: errors.New(`ent: missing required field "Thread.anon_seq"`)}
+	}
+	if v, ok := _c.mutation.AnonSeq(); ok {
+		if err := thread.AnonSeqValidator(v); err != nil {
+			return &ValidationError{Name: "anon_seq", err: fmt.Errorf(`ent: validator failed for field "Thread.anon_seq": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.TopicDay(); !ok {
 		return &ValidationError{Name: "topic_day", err: errors.New(`ent: missing required field "Thread.topic_day"`)}
 	}
@@ -844,6 +907,14 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.IsWager(); ok {
 		_spec.SetField(thread.FieldIsWager, field.TypeBool, value)
 		_node.IsWager = value
+	}
+	if value, ok := _c.mutation.Anonymous(); ok {
+		_spec.SetField(thread.FieldAnonymous, field.TypeBool, value)
+		_node.Anonymous = value
+	}
+	if value, ok := _c.mutation.AnonSeq(); ok {
+		_spec.SetField(thread.FieldAnonSeq, field.TypeInt, value)
+		_node.AnonSeq = value
 	}
 	if value, ok := _c.mutation.TopicDay(); ok {
 		_spec.SetField(thread.FieldTopicDay, field.TypeString, value)
@@ -1001,6 +1072,22 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(salvage.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AnonAliasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.AnonAliasesTable,
+			Columns: []string{thread.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1348,6 +1435,24 @@ func (u *ThreadUpsert) UpdateIsWager() *ThreadUpsert {
 	return u
 }
 
+// SetAnonSeq sets the "anon_seq" field.
+func (u *ThreadUpsert) SetAnonSeq(v int) *ThreadUpsert {
+	u.Set(thread.FieldAnonSeq, v)
+	return u
+}
+
+// UpdateAnonSeq sets the "anon_seq" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateAnonSeq() *ThreadUpsert {
+	u.SetExcluded(thread.FieldAnonSeq)
+	return u
+}
+
+// AddAnonSeq adds v to the "anon_seq" field.
+func (u *ThreadUpsert) AddAnonSeq(v int) *ThreadUpsert {
+	u.Add(thread.FieldAnonSeq, v)
+	return u
+}
+
 // SetTopicDay sets the "topic_day" field.
 func (u *ThreadUpsert) SetTopicDay(v string) *ThreadUpsert {
 	u.Set(thread.FieldTopicDay, v)
@@ -1427,6 +1532,9 @@ func (u *ThreadUpsertOne) UpdateNewValues() *ThreadUpsertOne {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
 		if _, exists := u.create.mutation.CreatedAt(); exists {
 			s.SetIgnore(thread.FieldCreatedAt)
+		}
+		if _, exists := u.create.mutation.Anonymous(); exists {
+			s.SetIgnore(thread.FieldAnonymous)
 		}
 	}))
 	return u
@@ -1795,6 +1903,27 @@ func (u *ThreadUpsertOne) UpdateIsWager() *ThreadUpsertOne {
 	})
 }
 
+// SetAnonSeq sets the "anon_seq" field.
+func (u *ThreadUpsertOne) SetAnonSeq(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetAnonSeq(v)
+	})
+}
+
+// AddAnonSeq adds v to the "anon_seq" field.
+func (u *ThreadUpsertOne) AddAnonSeq(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddAnonSeq(v)
+	})
+}
+
+// UpdateAnonSeq sets the "anon_seq" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateAnonSeq() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateAnonSeq()
+	})
+}
+
 // SetTopicDay sets the "topic_day" field.
 func (u *ThreadUpsertOne) SetTopicDay(v string) *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
@@ -2050,6 +2179,9 @@ func (u *ThreadUpsertBulk) UpdateNewValues() *ThreadUpsertBulk {
 		for _, b := range u.create.builders {
 			if _, exists := b.mutation.CreatedAt(); exists {
 				s.SetIgnore(thread.FieldCreatedAt)
+			}
+			if _, exists := b.mutation.Anonymous(); exists {
+				s.SetIgnore(thread.FieldAnonymous)
 			}
 		}
 	}))
@@ -2416,6 +2548,27 @@ func (u *ThreadUpsertBulk) SetIsWager(v bool) *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) UpdateIsWager() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateIsWager()
+	})
+}
+
+// SetAnonSeq sets the "anon_seq" field.
+func (u *ThreadUpsertBulk) SetAnonSeq(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetAnonSeq(v)
+	})
+}
+
+// AddAnonSeq adds v to the "anon_seq" field.
+func (u *ThreadUpsertBulk) AddAnonSeq(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddAnonSeq(v)
+	})
+}
+
+// UpdateAnonSeq sets the "anon_seq" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateAnonSeq() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateAnonSeq()
 	})
 }
 

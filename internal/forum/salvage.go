@@ -140,7 +140,7 @@ func (s *Service) salvageCandidate(ctx context.Context, now time.Time) (*ent.Thr
 }
 
 // salvageNotify 在捞起来的事务里通知楼主（通知挂在 1 楼上，1 楼原来有通知时换成这条），
-// 第一次被捞时发"重见天日"勋章。
+// 第一次被捞时发"重见天日"勋章（匿名主题不发）。
 func (s *Service) salvageNotify(ctx context.Context, tx *ent.Tx, t *ent.Thread, now time.Time) error {
 	op, err := tx.Post.Query().Where(post.ThreadID(t.ID), post.Floor(1)).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -149,8 +149,11 @@ func (s *Service) salvageNotify(ctx context.Context, tx *ent.Tx, t *ent.Thread, 
 	if err != nil {
 		return err
 	}
-	if err := s.award(ctx, tx, t.AuthorID, BadgeSalvaged, op.ID, now); err != nil {
-		return err
+	// 匿名主题不发"重见天日"：往日沉星一天一个，勋章的日期一对就知道楼主是谁。星砂照发（流水只有自己看得到）。
+	if !t.Anonymous {
+		if err := s.award(ctx, tx, t.AuthorID, BadgeSalvaged, op.ID, now); err != nil {
+			return err
+		}
 	}
 	if _, err := s.changeCoins(ctx, tx, t.AuthorID, CoinSalvage, coinlog.ReasonSalvage, coinEntry{postID: op.ID}, now); err != nil {
 		return err

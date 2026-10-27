@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/coinlog"
@@ -752,6 +753,21 @@ func (_c *UserCreate) AddWagerBets(v ...*WagerBet) *UserCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddWagerBetIDs(ids...)
+}
+
+// AddAnonAliasIDs adds the "anon_aliases" edge to the AnonAlias entity by IDs.
+func (_c *UserCreate) AddAnonAliasIDs(ids ...int) *UserCreate {
+	_c.mutation.AddAnonAliasIDs(ids...)
+	return _c
+}
+
+// AddAnonAliases adds the "anon_aliases" edges to the AnonAlias entity.
+func (_c *UserCreate) AddAnonAliases(v ...*AnonAlias) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAnonAliasIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -1506,6 +1522,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(wagerbet.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AnonAliasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AnonAliasesTable,
+			Columns: []string{user.AnonAliasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

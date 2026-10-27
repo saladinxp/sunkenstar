@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
@@ -107,6 +108,7 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
+			anonalias.Table:    anonalias.ValidColumn,
 			board.Table:        board.ValidColumn,
 			bookmark.Table:     bookmark.ValidColumn,
 			changelog.Table:    changelog.ValidColumn,

@@ -80,7 +80,7 @@ templ drawList(t *ent.Thread, draws []*ent.Draw, v Viewer) {
 					if len(draws) > 1 {
 						<span class="draw-nth">{ i18n.T(ctx, "draw.nth", i+1) }</span>
 					}
-					<b class="draw-by">{ drawBy(draws[i]) }</b>
+					<b class="draw-by">{ drawBy(ctx, t, draws[i]) }</b>
 					<span>{ drawSummary(ctx, draws[i]) }</span>
 					if draws[i].SkipAuthor {
 						<span class="draw-flag">{ i18n.T(ctx, "draw.skip_author_short") }</span>
@@ -92,7 +92,7 @@ templ drawList(t *ent.Thread, draws []*ent.Draw, v Viewer) {
 						<li>
 							<a class={ "dw", templ.KV("dw-me", v.User != nil && v.User.ID == w.UserID) } href={ floorURL(t.ID, w.Floor) }>
 								<span class="dw-floor">{ floorLabel(ctx, w.Floor) }</span>
-								<span class="dw-name">{ drawWinnerName(w) }</span>
+								<span class="dw-name">{ drawWinnerName(ctx, t, w) }</span>
 								if v.User != nil && v.User.ID == w.UserID {
 									<span class="dw-you">{ i18n.T(ctx, "draw.you") }</span>
 								}

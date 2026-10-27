@@ -9,6 +9,51 @@ import (
 )
 
 var (
+	// AnonAliasColumns holds the columns for the "anon_alias" table.
+	AnonAliasColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "number", Type: field.TypeInt},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "thread_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// AnonAliasTable holds the schema information for the "anon_alias" table.
+	AnonAliasTable = &schema.Table{
+		Name:       "anon_alias",
+		Columns:    AnonAliasColumns,
+		PrimaryKey: []*schema.Column{AnonAliasColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "anon_alias_threads_anon_aliases",
+				Columns:    []*schema.Column{AnonAliasColumns[3]},
+				RefColumns: []*schema.Column{ThreadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "anon_alias_users_anon_aliases",
+				Columns:    []*schema.Column{AnonAliasColumns[4]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "anonalias_thread_id_user_id",
+				Unique:  true,
+				Columns: []*schema.Column{AnonAliasColumns[3], AnonAliasColumns[4]},
+			},
+			{
+				Name:    "anonalias_thread_id_number",
+				Unique:  true,
+				Columns: []*schema.Column{AnonAliasColumns[3], AnonAliasColumns[1]},
+			},
+			{
+				Name:    "anonalias_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{AnonAliasColumns[4]},
+			},
+		},
+	}
 	// BoardsColumns holds the columns for the "boards" table.
 	BoardsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -19,6 +64,7 @@ var (
 		{Name: "description", Type: field.TypeString, Size: 600, Default: ""},
 		{Name: "color", Type: field.TypeString, Size: 16, Default: "ink"},
 		{Name: "position", Type: field.TypeInt, Default: 0},
+		{Name: "anonymous", Type: field.TypeBool, Default: false},
 		{Name: "thread_count", Type: field.TypeInt, Default: 0},
 	}
 	// BoardsTable holds the schema information for the "boards" table.
@@ -920,6 +966,8 @@ var (
 		{Name: "video_cover_for", Type: field.TypeString, Size: 2048, Default: ""},
 		{Name: "is_poll", Type: field.TypeBool, Default: false},
 		{Name: "is_wager", Type: field.TypeBool, Default: false},
+		{Name: "anonymous", Type: field.TypeBool, Default: false},
+		{Name: "anon_seq", Type: field.TypeInt, Default: 0},
 		{Name: "topic_day", Type: field.TypeString, Size: 10, Default: ""},
 		{Name: "topic", Type: field.TypeString, Size: 240, Default: ""},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
@@ -936,19 +984,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "threads_boards_threads",
-				Columns:    []*schema.Column{ThreadsColumns[24]},
+				Columns:    []*schema.Column{ThreadsColumns[26]},
 				RefColumns: []*schema.Column{BoardsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_threads",
-				Columns:    []*schema.Column{ThreadsColumns[25]},
+				Columns:    []*schema.Column{ThreadsColumns[27]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_last_posted_threads",
-				Columns:    []*schema.Column{ThreadsColumns[26]},
+				Columns:    []*schema.Column{ThreadsColumns[28]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -957,7 +1005,7 @@ var (
 			{
 				Name:    "thread_board_id_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[24], ThreadsColumns[10]},
+				Columns: []*schema.Column{ThreadsColumns[26], ThreadsColumns[10]},
 			},
 			{
 				Name:    "thread_hot_score",
@@ -977,12 +1025,12 @@ var (
 			{
 				Name:    "thread_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[25]},
+				Columns: []*schema.Column{ThreadsColumns[27]},
 			},
 			{
 				Name:    "thread_topic_day",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[20]},
+				Columns: []*schema.Column{ThreadsColumns[22]},
 			},
 		},
 	}
@@ -1322,6 +1370,7 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		AnonAliasTable,
 		BoardsTable,
 		BookmarksTable,
 		ChangeLogsTable,
@@ -1361,6 +1410,8 @@ var (
 )
 
 func init() {
+	AnonAliasTable.ForeignKeys[0].RefTable = ThreadsTable
+	AnonAliasTable.ForeignKeys[1].RefTable = UsersTable
 	BookmarksTable.ForeignKeys[0].RefTable = ThreadsTable
 	BookmarksTable.ForeignKeys[1].RefTable = UsersTable
 	ChangeLogsTable.Annotation = &entsql.Annotation{
