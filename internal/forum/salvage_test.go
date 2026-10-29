@@ -68,8 +68,20 @@ func TestTodaySalvage(t *testing.T) {
 			t.Fatalf("还没沉下去就不该捞：%v %v", got, err)
 		}
 
-		// 沉够了：分数最高的 better 被捞起来，置顶的不算；楼主收到通知、拿到勋章。
+		// 正在切换服务器（写入冻结）：今天先不挑，页面照常显示；解冻以后照常挑。
 		clock = start.AddDate(0, 0, forum.SalvageSunkDays+3)
+		if s.Gate() == nil {
+			t.Fatal("db.Open 打开的库应该有写入闸门")
+		}
+		if err := s.Gate().Freeze(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.TodaySalvage(ctx); err != nil || got != nil {
+			t.Fatalf("冻结时不该捞：%v %v", got, err)
+		}
+		s.Gate().Thaw()
+
+		// 沉够了：分数最高的 better 被捞起来，置顶的不算；楼主收到通知、拿到勋章。
 		got, err := s.TodaySalvage(ctx)
 		if err != nil || got == nil || got.Thread.ID != better.ID {
 			t.Fatalf("应该捞起 better：%+v %v", got, err)

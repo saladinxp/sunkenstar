@@ -184,17 +184,38 @@ func existingColumns(ctx context.Context, q queryer, dialect, table string) (map
 // scanTable 按主键顺序读出一张表，把每一行按固定写法编码后交给 fn（fn 可以为 nil），
 // 返回行数和所有行（每行末尾加换行）的 SHA-256。导出和导入后的核对都用它，写法保证一致。
 func scanTable(ctx context.Context, q queryer, t *schema.Table, cols []string, fn func(line []byte) error) (int64, string, error) {
+	h := sha256.New()
+	n, err := scanRows(ctx, q, t, cols, "", nil, func(_ int64, line []byte) error {
+		h.Write(line)
+		if fn != nil {
+			return fn(line)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, "", err
+	}
+	return n, hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// scanRows 按主键顺序读出一张表里符合 where 的行（where 为空时是整张表），每一行按固定写法编码
+// （末尾带换行）后连同 id 列的值交给 fn。cols 里没有 id 列时 fn 拿到的 id 是 0。返回行数。
+func scanRows(ctx context.Context, q queryer, t *schema.Table, cols []string, where string, args []any, fn func(id int64, line []byte) error) (int64, error) {
 	types := make([]*schema.Column, len(cols))
 	names := make([]string, len(cols))
 	keys := make([][]byte, len(cols))
+	idCol := -1
 	for i, c := range cols {
 		col := findColumn(t, c)
 		if col == nil {
-			return 0, "", fmt.Errorf("表 %s 没有列 %s", t.Name, c)
+			return 0, fmt.Errorf("表 %s 没有列 %s", t.Name, c)
 		}
 		types[i] = col
 		names[i] = quote(c)
 		keys[i] = appendString(nil, c)
+		if c == "id" {
+			idCol = i
+		}
 	}
 	order := "1"
 	if len(t.PrimaryKey) > 0 {
@@ -204,9 +225,13 @@ func scanTable(ctx context.Context, q queryer, t *schema.Table, cols []string, f
 		}
 		order = strings.Join(pk, ", ")
 	}
-	rows, err := q.QueryContext(ctx, "SELECT "+strings.Join(names, ", ")+" FROM "+quote(t.Name)+" ORDER BY "+order)
+	query := "SELECT " + strings.Join(names, ", ") + " FROM " + quote(t.Name)
+	if where != "" {
+		query += " WHERE " + where
+	}
+	rows, err := q.QueryContext(ctx, query+" ORDER BY "+order, args...)
 	if err != nil {
-		return 0, "", fmt.Errorf("读取表 %s：%w", t.Name, err)
+		return 0, fmt.Errorf("读取表 %s：%w", t.Name, err)
 	}
 	defer rows.Close()
 
@@ -215,12 +240,11 @@ func scanTable(ctx context.Context, q queryer, t *schema.Table, cols []string, f
 	for i := range vals {
 		ptrs[i] = &vals[i]
 	}
-	h := sha256.New()
 	var n int64
 	var line []byte
 	for rows.Next() {
 		if err := rows.Scan(ptrs...); err != nil {
-			return 0, "", fmt.Errorf("读取表 %s：%w", t.Name, err)
+			return 0, fmt.Errorf("读取表 %s：%w", t.Name, err)
 		}
 		line = append(line[:0], '{')
 		for i := range cols {
@@ -230,22 +254,25 @@ func scanTable(ctx context.Context, q queryer, t *schema.Table, cols []string, f
 			line = append(line, keys[i]...)
 			line = append(line, ':')
 			if line, err = encodeValue(line, types[i].Type, vals[i]); err != nil {
-				return 0, "", fmt.Errorf("表 %s 列 %s：%w", t.Name, cols[i], err)
+				return 0, fmt.Errorf("表 %s 列 %s：%w", t.Name, cols[i], err)
 			}
 		}
 		line = append(line, '}', '\n')
-		h.Write(line)
-		n++
-		if fn != nil {
-			if err := fn(line); err != nil {
-				return 0, "", err
+		var id int64
+		if idCol >= 0 {
+			if id, err = toInt(vals[idCol]); err != nil {
+				return 0, fmt.Errorf("表 %s 的 id：%w", t.Name, err)
 			}
+		}
+		n++
+		if err := fn(id, line); err != nil {
+			return 0, err
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return 0, "", fmt.Errorf("读取表 %s：%w", t.Name, err)
+		return 0, fmt.Errorf("读取表 %s：%w", t.Name, err)
 	}
-	return n, hex.EncodeToString(h.Sum(nil)), nil
+	return n, nil
 }
 
 // export 把 q 看到的数据写成备份包。q 应该是同一时刻的快照

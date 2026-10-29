@@ -6,6 +6,7 @@
 //	sunkenstar backup       导出备份包（默认放到数据目录的 backups/，设置了对象存储就再传一份上去）
 //	sunkenstar restore      从备份包、对象存储或旧站恢复数据（换服务器、换数据库都用它）
 //	sunkenstar switch-db    把数据复制到另一个数据库（SQLite 和 PostgreSQL 互换）
+//	sunkenstar sync         不停机换服务器：在新服务器上一直跟着旧站同步，确认以后切换（旧站只读几秒钟）
 //	sunkenstar reset-password 生成某个用户设置新密码的链接（没配邮件，或者管理员自己忘了密码时用）
 //	sunkenstar seed         写入演示数据（开发和截图用）
 //	sunkenstar healthcheck  检查本机的论坛是否正常（给 Docker 健康检查用）
@@ -74,6 +75,8 @@ func run(args []string) error {
 		return restoreCmd(args)
 	case "switch-db":
 		return switchDBCmd(args)
+	case "sync":
+		return syncCmd(args)
 	case "migrate":
 		return migrate(args)
 	case "reset-password":
@@ -86,7 +89,7 @@ func run(args []string) error {
 		fmt.Printf("sunkenstar %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
 		return nil
 	case "help", "-h", "--help":
-		fmt.Println("用法：sunkenstar [serve|migrate|upgrade|backup|restore|switch-db|reset-password|seed|healthcheck|version] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
+		fmt.Println("用法：sunkenstar [serve|migrate|upgrade|backup|restore|switch-db|sync|reset-password|seed|healthcheck|version] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
 		return nil
 	}
 	return fmt.Errorf("未知命令 %q，运行 sunkenstar help 查看用法", cmd)
@@ -194,6 +197,11 @@ func serve(args []string) (err error) {
 	cfg, err := config.Load(args)
 	if err != nil {
 		return err
+	}
+	// 这台服务器正在从旧站同步（sunkenstar sync 还没切换）：数据库只能由 sync 来写，论坛先别开。
+	if _, err := os.Stat(filepath.Join(cfg.DataDir, syncFile)); err == nil {
+		return fmt.Errorf("这台服务器正在从旧站同步数据（%s），切换完再启动论坛。\n"+
+			"要接着同步运行 sunkenstar sync；要放弃这次搬家，删掉这个文件", filepath.Join(cfg.DataDir, syncFile))
 	}
 
 	// 上一次在线升级换上的如果就是这个版本：启动成功要确认，启动失败要换回旧版本。

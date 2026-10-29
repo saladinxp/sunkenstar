@@ -62,8 +62,8 @@ func (s *Service) TodaySalvage(ctx context.Context) (*Salvaged, error) {
 	now := s.Now()
 	day := s.day(now)
 	got, err := s.salvageOn(ctx, day)
-	if err != nil || got != nil {
-		return liveSalvage(got), err
+	if err != nil || got != nil || s.gate.Frozen() {
+		return liveSalvage(got), err // 正在切换服务器（写入冻结）时先不挑：解冻后或者到新站再挑
 	}
 	t, err := s.salvageCandidate(ctx, now)
 	if err != nil || t == nil {

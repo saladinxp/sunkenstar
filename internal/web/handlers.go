@@ -155,8 +155,19 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/backup/token/cancel", s.requireAdmin(s.backupTokenCancel))
 	mux.HandleFunc("GET /admin/backups/{name}", s.requireAdmin(s.backupDownload))
 	mux.HandleFunc("POST /admin/backups/{name}/delete", s.requireAdmin(s.backupDelete))
+	mux.HandleFunc("POST /admin/backup/move/stop", s.requireAdmin(s.backupMoveStop))
 	// 换服务器：新服务器用旧站后台生成的迁移令牌来拉数据，不走登录。
 	mux.HandleFunc("GET /migrate/export", s.migrateExport)
+	// 同步转移（不停机换服务器）：begin 用迁移令牌换同步密钥，其余的都要同步密钥。
+	mux.HandleFunc("POST /migrate/sync/begin", s.syncBegin)
+	mux.HandleFunc("POST /migrate/sync/changes", s.syncAuth(s.syncChanges))
+	mux.HandleFunc("POST /migrate/sync/sums", s.syncAuth(s.syncSums))
+	mux.HandleFunc("POST /migrate/sync/rows", s.syncAuth(s.syncRows))
+	mux.HandleFunc("GET /migrate/sync/uploads", s.syncAuth(s.syncUploads))
+	mux.HandleFunc("GET /migrate/sync/upload", s.syncAuth(s.syncUpload))
+	mux.HandleFunc("POST /migrate/sync/freeze", s.syncAuth(s.syncFreeze))
+	mux.HandleFunc("POST /migrate/sync/thaw", s.syncAuth(s.syncThaw))
+	mux.HandleFunc("POST /migrate/sync/finish", s.syncAuth(s.syncFinish))
 
 	mux.HandleFunc("/", s.notFound)
 	return mux
@@ -1148,7 +1159,7 @@ func (s *Server) updateDone(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) backupData(r *http.Request) views.BackupData {
 	site, ok := s.siteURL(r)
-	return views.BackupData{Status: s.bak.Status(), SiteURL: site, MigrateOK: ok}
+	return views.BackupData{Status: s.bak.Status(), SiteURL: site, MigrateOK: ok, Move: s.sync.status(r.Context())}
 }
 
 // siteURL 是这个站对外的地址：设置了 SUNKENSTAR_BASE_URL 就用它，否则按当前请求推断。
@@ -1268,7 +1279,8 @@ func (s *Server) backupDownload(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, fi.Name(), fi.ModTime(), f)
 }
 
-// migrateExport 把整个数据库导出给新服务器。要带上旧站后台生成的迁移令牌（Authorization: Bearer）。
+// migrateExport 把整个数据库导出给新服务器。要带上旧站后台生成的迁移令牌（Authorization: Bearer），
+// 或者同步转移的同步密钥（新服务器先拉一份快照，再追变更；密钥不会因为导出一次就作废）。
 // 先回响应头再做快照，反向代理不会因为等太久没有响应而断开。
 func (s *Server) migrateExport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -1278,6 +1290,9 @@ func (s *Server) migrateExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	finish, err := s.bak.BeginExport(token)
+	if errors.Is(err, backup.ErrBadToken) && s.sync.check(token) {
+		finish, err = func(bool) {}, nil
+	}
 	if errors.Is(err, backup.ErrBusy) {
 		http.Error(w, "another export is running", http.StatusConflict)
 		return

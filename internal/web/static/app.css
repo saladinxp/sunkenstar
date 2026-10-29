@@ -2601,3 +2601,8 @@ a.badge-real:hover { border-color: var(--accent-line); color: var(--accent); }
 .post-body blockquote > p:first-child:has(> strong:first-child + a[href^="/t/"][href*="#f"]:last-child) { margin-bottom: 4px; color: var(--ink-3); font: 12px var(--mono); }
 .post-body blockquote > p:first-child:has(> strong:first-child + a[href^="/t/"][href*="#f"]:last-child) a { padding: 0; background: none; color: inherit; text-decoration: none; }
 .post-body blockquote > p:first-child:has(> strong:first-child + a[href^="/t/"][href*="#f"]:last-child) a:hover { color: var(--accent); }
+
+/* 同步转移：正在切换、已经搬走的提示条，后台的同步状态 */
+.move-bar { border-bottom-color: color-mix(in srgb, var(--p-teal) 32%, transparent); background: color-mix(in srgb, var(--p-teal) 9%, var(--bg)); }
+.move-status { margin: 6px 0 12px; }
+.move-status .upd-status { display: flex; align-items: center; gap: 8px; }

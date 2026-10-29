@@ -49,7 +49,8 @@ type Page struct {
 	Mode     string // auto、light、dark
 	Density  string // 列表密度：comfortable、compact，见 theme.Densities
 
-	UpdateReady bool // 有新版本（只对管理员为 true，导航栏上显示一个小点）
+	UpdateReady bool   // 有新版本（只对管理员为 true，导航栏上显示一个小点）
+	Moving      string // 同步转移："frozen" 正在切换、"moved" 已经搬走（都只读），页头下面显示一条提示
 
 	Ban         *forum.Restriction // 当前用户被禁言时不为空：页头下面显示一条提示
 	Unverified  bool               // 当前用户还没验证邮箱：页头下面显示一条提示，不能发帖
@@ -1402,6 +1403,45 @@ type BackupData struct {
 	SiteURL   string // 这个站对外的地址，拼进迁移命令里
 	MigrateOK bool   // 能不能用令牌迁移：要 HTTPS（本机地址除外）
 	Live      bool   // 是轮询拿到的区块
+	Move      MoveStatus
+}
+
+// MoveStatus 是同步转移（不停机换服务器）的状态，显示在"备份"区块里。
+type MoveStatus struct {
+	Active      bool      // 有新服务器在同步（同步密钥有效）
+	LastSeen    time.Time // 新服务器最近一次来拉数据
+	Behind      int64     // 新站落后几条变更，-1 表示还不知道
+	FrozenUntil time.Time // 冻结着写入时：没切完自动恢复的时间
+	Moved       bool      // 已经搬走了
+	MovedTo     string
+}
+
+// text 是新服务器正在同步时的一句话。
+func (m MoveStatus) text(ctx context.Context) string {
+	if !m.FrozenUntil.IsZero() {
+		return i18n.T(ctx, "bak.sync_frozen", bakClock(m.FrozenUntil))
+	}
+	seen := "—"
+	if !m.LastSeen.IsZero() {
+		seen = m.LastSeen.Local().Format("15:04:05")
+	}
+	if m.Behind < 0 {
+		return i18n.T(ctx, "bak.sync_active", seen)
+	}
+	return i18n.T(ctx, "bak.sync_behind", seen, m.Behind)
+}
+
+// movedText 是已经搬走以后的一句话。
+func (m MoveStatus) movedText(ctx context.Context) string {
+	if m.MovedTo != "" {
+		return i18n.T(ctx, "bak.sync_moved_to", m.MovedTo)
+	}
+	return i18n.T(ctx, "bak.sync_moved")
+}
+
+// syncCmd 是不停机搬家的命令。
+func (d BackupData) syncCmd() string {
+	return "sunkenstar sync " + d.SiteURL + " --token " + d.Token
 }
 
 // polling：正在备份或上传，新服务器正在拉取数据，或者正在读远端的列表，区块每秒刷新一次。

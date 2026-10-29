@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
 )
 
@@ -54,12 +55,17 @@ type Service struct {
 	evQueue map[*ent.Tx][]Event // 还没提交的事务里排着的事件
 
 	settings settingCache
+
+	gate *db.Gate // 写入闸门，同步转移切换时冻结
 }
 
 // New 创建 Service。dialect 是 "sqlite" 或 "postgres"。
-func New(db *ent.Client, dialect string) *Service {
-	return &Service{db: db, dialect: dialect, Now: func() time.Time { return time.Now().UTC() }}
+func New(client *ent.Client, dialect string) *Service {
+	return &Service{db: client, dialect: dialect, gate: db.WriteGate(client), Now: func() time.Time { return time.Now().UTC() }}
 }
+
+// Gate 返回写入闸门（同步转移切换时冻结写入）。不是 db.Open 打开的客户端返回 nil，nil 的方法也能调用。
+func (s *Service) Gate() *db.Gate { return s.gate }
 
 // DB 返回底层的 Ent 客户端（给管理页、命令行工具用）。
 func (s *Service) DB() *ent.Client { return s.db }

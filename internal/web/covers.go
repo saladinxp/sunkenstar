@@ -3,9 +3,11 @@ package web
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 
+	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/upload"
@@ -81,6 +83,9 @@ func (s *Server) WaitCovers(ctx context.Context) {
 
 // queueCover 在后台抓主题 id 的封面，不等它抓完。
 func (s *Server) queueCover(id int) {
+	if s.svc.Gate().Frozen() {
+		return // 正在切换服务器：冻结解除后补抓
+	}
 	f, base, ok := s.covers.claim(id)
 	if !ok {
 		return
@@ -112,9 +117,9 @@ func (s *Server) queueCover(id int) {
 func (s *Server) backfillCovers(ctx context.Context) {
 	q := s.covers
 	q.mu.Lock()
-	if q.fetch == nil || q.filling {
+	if q.fetch == nil || q.filling || s.svc.Gate().Frozen() {
 		q.mu.Unlock()
-		return // 不抓封面，或者上一轮补抓还没完
+		return // 不抓封面，上一轮补抓还没完，或者正在切换服务器（写入冻结）
 	}
 	q.filling = true
 	q.mu.Unlock()
@@ -149,6 +154,18 @@ func (s *Server) backfillCovers(ctx context.Context) {
 	}
 }
 
+// logCoverErr 记下"记录封面失败"。论坛正在切换服务器（写入冻结）时不算出错：
+// 冻结解除后补抓会再来，切换完成的话新站自己会抓。
+func logCoverErr(ctx context.Context, log *slog.Logger, err error) {
+	switch {
+	case ctx.Err() != nil:
+	case errors.Is(err, db.ErrFrozen):
+		log.Info("论坛正在切换服务器，封面以后再记")
+	default:
+		log.Error("记录封面失败", "err", err)
+	}
+}
+
 // coverThread 抓主题 t 的封面，存好以后记到主题上。
 // 拿不到封面（网站不支持、视频不在了、图片坏的）也记下来，以后不再抓；连不上、限流的下次再试。
 func (s *Server) coverThread(ctx context.Context, f *video.Fetcher, t *ent.Thread) {
@@ -160,8 +177,8 @@ func (s *Server) coverThread(ctx context.Context, f *video.Fetcher, t *ent.Threa
 		if c != nil {
 			vc = forum.VideoCover{Duration: c.Duration, Title: c.Title, Author: c.Author}
 		}
-		if _, err := s.svc.SetVideoCover(ctx, t.ID, t.VideoURL, vc); err != nil && ctx.Err() == nil {
-			log.Error("记录封面失败", "err", err)
+		if _, err := s.svc.SetVideoCover(ctx, t.ID, t.VideoURL, vc); err != nil {
+			logCoverErr(ctx, log, err)
 		}
 	}
 	v, ok := video.Parse(t.VideoURL)
@@ -210,9 +227,7 @@ func (s *Server) coverThread(ctx context.Context, f *video.Fetcher, t *ent.Threa
 	}
 	saved, err := s.svc.SetVideoCover(ctx, t.ID, t.VideoURL, forum.VideoCover{Cover: urls[0], Thumb: urls[1], Duration: c.Duration, Title: c.Title, Author: c.Author})
 	if err != nil {
-		if ctx.Err() == nil {
-			log.Error("记录封面失败", "err", err)
-		}
+		logCoverErr(ctx, log, err)
 		return
 	}
 	if saved {

@@ -1,8 +1,10 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 
+	"sunkenstar/internal/db"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/web/views"
 )
@@ -34,7 +36,8 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 				d.Badges = append(d.Badges, b)
 			}
 		}
-		if _, err := s.svc.MarkBadgesSeen(ctx, u.ID); err != nil {
+		// 正在切换服务器（写入冻结）时记不下"看过了"，不影响看通知。
+		if _, err := s.svc.MarkBadgesSeen(ctx, u.ID); err != nil && !errors.Is(err, db.ErrFrozen) {
 			s.serverError(w, r, err)
 			return
 		}

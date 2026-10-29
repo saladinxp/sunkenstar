@@ -602,6 +602,7 @@ templ backupInner(d BackupData) {
 			<div class="upd-new">
 				<p class="bak-sub">{ i18n.T(ctx, "bak.migrate") }</p>
 				<p class="hint">{ i18n.T(ctx, "bak.migrate_hint") }</p>
+				@moveStatus(d.Move)
 				if !d.MigrateOK {
 					<p class="upd-block">{ i18n.T(ctx, "bak.migrate_https") }</p>
 				} else if d.Token != "" {
@@ -616,6 +617,8 @@ templ backupInner(d BackupData) {
 					<pre class="upd-cmd"><code>{ d.migrateCmd(false) }</code></pre>
 					<p class="hint">{ i18n.T(ctx, "bak.token_docker") }</p>
 					<pre class="upd-cmd"><code>{ d.migrateCmd(true) }</code></pre>
+					<p class="hint">{ i18n.T(ctx, "bak.token_sync") }</p>
+					<pre class="upd-cmd"><code>{ d.syncCmd() }</code></pre>
 					@tokenCancel()
 				} else {
 					if d.Exporting {
@@ -716,6 +719,29 @@ templ backupRemote(d BackupData) {
 			<pre class="upd-cmd"><code>sunkenstar restore remote:latest <span class="cmd-flag">--force</span></code></pre>
 		}
 	</div>
+}
+
+// moveStatus 是同步转移的状态：新服务器正在同步（可以停掉），或者这个站已经搬走了。
+templ moveStatus(m MoveStatus) {
+	if m.Moved {
+		<div class="move-status">
+			<p class="upd-status">{ m.movedText(ctx) }</p>
+			<p class="hint">{ i18n.T(ctx, "bak.sync_reset") }</p>
+			<pre class="upd-cmd"><code>sunkenstar sync <span class="cmd-flag">--reset</span></code></pre>
+		</div>
+	} else if m.Active {
+		<div class="upd-row move-status">
+			<p class="upd-status" role="status">
+				if !m.FrozenUntil.IsZero() {
+					<span class="upd-spin" aria-hidden="true"></span>
+				}
+				{ m.text(ctx) }
+			</p>
+			<form method="post" action="/admin/backup/move/stop" hx-post="/admin/backup/move/stop" hx-target="#backup" hx-swap="outerHTML" hx-disabled-elt="find button">
+				<button class="btn btn-sm btn-ghost" type="submit">{ i18n.T(ctx, "bak.sync_stop") }</button>
+			</form>
+		</div>
+	}
 }
 
 templ tokenCancel() {

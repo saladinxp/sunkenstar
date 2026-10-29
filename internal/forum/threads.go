@@ -393,7 +393,11 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 
 // RecomputeHot 重算最近 14 天有动静的主题的热度（热度会随时间衰减）。
 // 热度是派生数据，这里用原始 SQL 更新，不经过 Ent 钩子，不写变更日志；迁移到新站后由新站自己重算。
+// 同步转移切换时（写入冻结）跳过。
 func (s *Service) RecomputeHot(ctx context.Context) (int, error) {
+	if s.gate.Frozen() {
+		return 0, nil // 正在切换服务器：数据库别再变了，热度由新站自己重算
+	}
 	now := s.Now()
 	threads, err := s.db.Thread.Query().
 		Where(thread.LastPostAtGT(now.Add(-14*24*time.Hour)), thread.DeletedAtIsNil()).

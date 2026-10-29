@@ -111,6 +111,11 @@ templ Layout(p Page) {
 					}
 				</div>
 			</header>
+			if p.Moving != "" {
+				<div class="ban-bar move-bar" role="status">
+					<p class="wrap">{ i18n.T(ctx, "move.bar_"+p.Moving) }</p>
+				</div>
+			}
 			if p.Ban != nil {
 				<div class="ban-bar" role="status">
 					<p class="wrap">{ banNotice(ctx, p.Ban) }</p>

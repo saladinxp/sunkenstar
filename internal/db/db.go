@@ -31,7 +31,10 @@ func Open(driver, dsn string) (*ent.Client, error) {
 		d = dialect.Postgres
 	}
 	client := ent.NewClient(ent.Driver(entsql.OpenDB(d, sdb)))
-	client.Use(changeLogHook())
+	// 闸门在外层：冻结时连变更日志都不用写。
+	g := &Gate{}
+	client.Use(g.hook(), changeLogHook())
+	gates.Store(client, g)
 	return client, nil
 }
 
@@ -64,6 +67,31 @@ func OpenSQL(driver, dsn string) (*sql.DB, error) {
 		return nil, fmt.Errorf("db: unsupported driver %q", driver)
 	}
 
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := sdb.PingContext(ctx); err != nil {
+		_ = sdb.Close()
+		return nil, fmt.Errorf("db: 连接失败：%w", err)
+	}
+	return sdb, nil
+}
+
+// OpenReader 打开一个只用来读的连接池，给同步转移时旧站读数据用。
+// PostgreSQL 和 OpenSQL 一样；SQLite 不用 _txlock=immediate（那样读事务也要拿写锁，会挡住论坛写入），
+// 在 WAL 模式下，一个读事务里看到的是开始那一刻的数据，不挡写入。
+func OpenReader(driver, dsn string) (*sql.DB, error) {
+	if driver != "sqlite" || strings.HasPrefix(dsn, "file:") && strings.Contains(dsn, "_txlock=deferred") {
+		return OpenSQL(driver, dsn)
+	}
+	q := url.Values{}
+	q.Add("_pragma", "busy_timeout(5000)")
+	q.Add("_pragma", "query_only(1)")
+	q.Set("_txlock", "deferred")
+	sdb, err := sql.Open("sqlite", "file:"+SQLitePath(dsn)+"?"+q.Encode())
+	if err != nil {
+		return nil, err
+	}
+	sdb.SetMaxOpenConns(2)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := sdb.PingContext(ctx); err != nil {

@@ -19,6 +19,7 @@ import (
 
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/config"
+	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -41,6 +42,7 @@ type Server struct {
 	log     *slog.Logger
 	assets  *assets
 	handler http.Handler
+	sync    *syncServer // 同步转移：冻结、搬走以后的跳转
 
 	postLimit    *limiter // 发帖、回帖
 	reactLimit   *limiter // 表情回应
@@ -144,6 +146,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		oauth:        newOAuthProviders(cfg),
 		oauthHTTP:    &http.Client{Timeout: 15 * time.Second},
 	}
+	s.sync = newSyncServer(cfg.DataDir, svc.Gate(), cfg.DBDriver, cfg.DBDSN, log)
 	// 新回复、新通知在事务提交以后推给打开着的页面。
 	svc.Events = s.onEvent
 	if smtp != nil {
@@ -172,10 +175,11 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		s.errorPage(w, r, http.StatusForbidden)
 	}))
 
-	// 中间件从外到内：恢复 panic → 真实 IP → 日志 → 安全响应头 → 跨站防护 → 语言 → 登录用户 → 路由。
+	// 中间件从外到内：恢复 panic → 真实 IP → 日志 → 安全响应头 → 跨站防护 → 语言 → 搬家（冻结、跳转）→ 登录用户 → 路由。
 	// 真实 IP 要放在日志外面，日志才记得到访客的 IP。
 	var h http.Handler = s.routes()
 	h = s.withUser(h)
+	h = s.migrateGuard(h)
 	h = s.withLang(h)
 	h = cop.Handler(h)
 	h = securityHeaders(h)
@@ -220,7 +224,9 @@ func (s *Server) StartBackground(ctx context.Context) {
 				if _, err := s.svc.CleanupTokens(ctx); err != nil {
 					s.log.Error("清理过期的邮件令牌失败", "err", err)
 				}
-				if n, err := s.svc.VoidStaleWagers(ctx); err != nil {
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：作废竞猜要写主题和星砂，等冻结解除（或者交给新站）
+				} else if n, err := s.svc.VoidStaleWagers(ctx); err != nil {
 					s.log.Error("作废没开奖的竞猜失败", "err", err)
 				} else if n > 0 {
 					s.log.Info("作废封盘太久没开奖的竞猜", "count", n)
@@ -287,6 +293,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 		Density:  densityOf(r),
 	}
 	p.UpdateReady = p.IsAdmin() && s.upd.Available()
+	p.Moving = movingOf(r.Context())
 	p.Ban = s.svc.Restriction(p.User)
 	p.Unverified = s.svc.NeedsVerify(p.User)
 	if p.CanMod() {
@@ -422,6 +429,15 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
 func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, context.Canceled) {
 		return // 用户关掉了页面
+	}
+	if errors.Is(err, db.ErrFrozen) {
+		// 正在切换到新服务器：看页面时顺手写一下数据库（比如每天的沉星）也会碰上，给个能看懂的说法。
+		mode, _ := s.sync.mode()
+		if mode == moveNone {
+			mode = moveFrozen
+		}
+		s.movingPage(w, r, mode)
+		return
 	}
 	s.log.Error("请求出错", "method", r.Method, "path", logPath(r), "err", err)
 	s.errorPage(w, r, http.StatusInternalServerError)

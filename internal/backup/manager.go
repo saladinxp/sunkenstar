@@ -432,6 +432,27 @@ func (m *Manager) BeginExport(token string) (finish func(ok bool), err error) {
 	}, nil
 }
 
+// UseToken 校验迁移令牌并让它当场作废（开始同步转移时用：换成一个同步密钥）。
+func (m *Manager) UseToken(token string) error {
+	sum := sha256.Sum256([]byte(token))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.tokenHash == nil || !m.opt.Now().Before(m.tokenExp) || subtle.ConstantTimeCompare(sum[:], m.tokenHash) != 1 {
+		return ErrBadToken
+	}
+	if m.exporting {
+		return ErrBusy
+	}
+	m.tokenHash = nil
+	return nil
+}
+
+// Source 返回要备份的数据库（同步转移时旧站要另外打开一个只读的连接）。
+func (m *Manager) Source() Source { return m.opt.Source }
+
+// Uploads 返回本地存图片的目录。
+func (m *Manager) Uploads() string { return m.opt.Uploads }
+
 // Dump 导出整个数据库和本地的图片写到 w（换服务器用）；SQLite 的快照放在备份目录里。
 func (m *Manager) Dump(ctx context.Context, w io.Writer) (*Manifest, error) {
 	src := m.opt.Source
