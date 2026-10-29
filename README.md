@@ -45,7 +45,7 @@
 - **备份和迁移**：每天自动备份，后台可以立即备份和下载；设置好对象存储，每份备份再自动传一份到 R2、S3 这类地方，服务器整个没了也能恢复。备份包和数据库无关，PostgreSQL 导出的能恢复到 SQLite，反过来也行，恢复后逐表核对。换数据库一条命令；换服务器时在旧站后台生成迁移令牌，填进新服务器的安装向导就把数据拉过去（也可以用命令）。
 - **中英文界面**，按浏览器语言自动选择，页脚可以切换。
 - **安全默认值**：argon2id 密码哈希、严格的 CSP（没有内联脚本和样式）、跨站请求防护、按 IP 限流、只信任配置里的反向代理。
-- **为同步转移做好准备**：每次数据变更都记录在变更日志表里，为以后不停机的同步转移打基础（见[技术方案](docs/design.md)）。
+- **不停机换服务器**：新服务器上运行 `sunkenstar sync`，先复制一份，再跟着旧站的新内容同步，旧站照常用；切换时旧站只读几秒、逐表核对到完全一致，之后旧站把访问跳转到新站，大家不用重新登录。见[不停机换服务器](#不停机换服务器)。
 
 ## 快速试用
 
@@ -639,10 +639,33 @@ Docker 部署在 `docker-compose.yml` 所在的目录运行 `docker compose run 
 
 - 数据通过 HTTPS 直接从旧站拉到新站，写完逐表核对。旧站必须能用 HTTPS 访问，令牌不会明文传输。
 - 令牌 30 分钟内有效，完整拉取一次就作废；中途断了可以用同一个令牌重试。
-- 拉取的是那一刻的数据，之后旧站上的新内容不会带过去，所以挑人少的时候做。
+- 拉取的是那一刻的数据，之后旧站上的新内容不会带过去，所以挑人少的时候做；不想停的话用下面的[不停机换服务器](#不停机换服务器)。
 - 旧站存在本地的图片一起拉过来，写到新站数据目录的 `uploads/`。图片存在对象存储或图床的，新站照样配好同样的设置就行。
 - 旧服务器已经打不开了：配了[异地备份](#异地备份)的话，新服务器装好以后配上同样的 `SUNKENSTAR_BACKUP_S3_*` 设置，运行 `sunkenstar restore remote:latest`。
 - 旧站不能用 HTTPS 的话，在旧站后台下载一份备份包（勾上"包括图片"），在新服务器的安装向导里选"从备份恢复"上传，或者 `scp` 到新服务器上用 `restore` 恢复，效果一样。
+
+### 不停机换服务器
+
+人多、不想停的时候，让新服务器先跟着旧站同步，准备好了再切过去，旧站只读几秒钟：
+
+1. 新服务器装好沉星，先别启动论坛（也不用注册账号）。
+2. 在旧站管理页面的"备份 → 迁移到新服务器"里生成迁移令牌，复制页面上 `sunkenstar sync` 开头的那条命令，在新服务器上运行，例如：
+
+   ```bash
+   sunkenstar sync https://旧站域名 --token 迁移令牌
+   ```
+
+   先复制一份旧站，然后一直跟着旧站的新内容同步，屏幕上显示落后多少条；旧站后台也能看到"新服务器正在同步"。Ctrl+C 可以先停下，再运行 `sunkenstar sync` 接着同步。
+3. 准备好了按回车切换：旧站停止写入，新服务器拉完最后的变化、逐表核对、补齐图片，然后告诉旧站切换完成。整个过程旧站只读几秒到几十秒，页面上提示"论坛正在切换到新服务器"，大家照样能看帖子。
+4. 马上启动新站（`systemctl start sunkenstar`、`docker compose up -d` 或者 `sunkenstar serve`），把域名解析到新服务器。旧站先别关，等解析生效、大家都到了新站再关。
+
+- 新站换了地址的话加上 `--new-url https://新地址`：切换以后旧站把所有访问永久跳转过去，链接都不会失效。不加的话旧站一直只读，提示论坛已经搬走。
+- 不在终端前面（比如用 `nohup` 跑）的话加上 `--switch`，追上旧站以后自动切换。
+- 切换时最多冻结 10 分钟（`--freeze` 可以改，最长 1 小时）：到时间还没切完，或者中途出了错，旧站自动恢复写入，再运行一次接着来。
+- 新服务器上同步还没切完时 `serve` 不会启动，免得两边同时写。要放弃这次搬家：删掉新服务器数据目录里的 `sync-from.json`，到旧站后台点"停止同步"。
+- 切换以后想让旧站重新可写（比如搬错了），在旧站运行 `sunkenstar sync --reset`，然后重启旧站。
+- 两边的数据库可以不一样（SQLite 搬到 PostgreSQL 也行），但程序版本要一样，不一样时会提示先升级。
+- systemd 部署用论坛的用户和配置运行（`--pty` 才能按回车）：`sudo systemd-run --pty -p User=sunkenstar -p EnvironmentFile=/etc/sunkenstar/sunkenstar.env /opt/sunkenstar/sunkenstar sync https://旧站域名 --token 迁移令牌`。Docker 部署在 `docker-compose.yml` 所在的目录运行 `docker compose run --rm sunkenstar sync https://旧站域名 --token 迁移令牌`。
 
 ## 开发
 
@@ -677,15 +700,15 @@ SUNKENSTAR_TEST_PG_DSN='postgres://user:pass@127.0.0.1:5432/sunkenstar_test?sslm
 目录结构：
 
 ```
-cmd/sunkenstar/      入口程序：serve、migrate、upgrade、backup、restore、switch-db、reset-password、seed、healthcheck、version
+cmd/sunkenstar/      入口程序：serve、migrate、upgrade、backup、restore、sync、switch-db、reset-password、seed、healthcheck、version
 internal/config/     配置（命令行参数、环境变量、config.env）
-internal/db/         数据库连接、迁移、变更日志
+internal/db/         数据库连接、迁移、变更日志、同步转移时的写入闸门
 internal/ent/        数据模型（schema/ 是源文件，其余是生成的代码）
 internal/forum/      论坛业务：用户、版块、主题、楼层、表情回应、热度、通知、上传记录、找回密码、验证邮箱
 internal/web/        路由、中间件、静态文件、安装向导；views/ 是 templ 模板
 internal/theme/      风格和配色的列表
 internal/update/     在线升级：检查、验签、下载、备份、替换、回滚
-internal/backup/     备份包：导出、恢复、核对，定时备份和迁移令牌
+internal/backup/     备份包：导出、恢复、核对，定时备份和迁移令牌，不停机同步转移
 internal/upload/     图片：检查格式、去掉元数据、转正和缩小，本地、对象存储和图床三种存储
 internal/mail/       用 SMTP 发邮件；mailtest/ 是测试用的假邮件服务器
 tools/release/       发版工具：生成签名密钥、生成并签名更新清单
