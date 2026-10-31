@@ -34,6 +34,7 @@
 | ORM | Ent | 一套模型定义，生成类型安全的代码，同时支持 PostgreSQL 和 SQLite |
 | 数据库 | **PostgreSQL 为主**，SQLite 为辅 | 见第 4 节 |
 | 驱动 | pgx（PostgreSQL）、modernc.org/sqlite（纯 Go，不需要 CGO） | 交叉编译方便 |
+| 导入旧论坛 | go-sql-driver/mysql（纯 Go，只在 `sunkenstar import` 时读旧库） | 不用装 MySQL 客户端 |
 | 页面 | templ + HTMX 2 | 服务端渲染，对 SEO 友好，模板有类型检查 |
 | 复杂交互 | 以后按需用 Svelte 5 组件局部挂载 | 表情面板、实时楼层、动画等 |
 | 样式 | **手写 CSS**，不用 Tailwind 和组件库 | 体积小（十几 KB），也避免千篇一律的模板化外观，见第 9 节 |
@@ -264,11 +265,28 @@ sunkenstar sync https://旧站 --token 迁移令牌 [--new-url https://新地址
 
 只做单向同步，不做双向。两边的数据库可以不一样（SQLite 和 PostgreSQL 互通），程序版本要一样：表结构对不上时直接拒绝，提示先把两边升级到同一个版本。
 
-### 7.4 从其他论坛导入
+### 7.4 从其他论坛导入（已实现，命令行）
 
-- 导入器直接读取 Discuz、Flarum、phpBB 的 MySQL 数据库。
-- 保留旧密码哈希，用户第一次登录成功后换成 argon2id。
-- 旧链接用 301 跳转到新地址，搜索引擎收录不丢。
+```
+sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/库名" [--old-url https://旧站] [--out 文件]
+```
+
+- **怎么写进去**：导入器（`internal/importer`）只读旧库（MySQL 或 MariaDB，用纯 Go 的 `go-sql-driver/mysql`），把用户、版块、主题、楼层、表态整理成 7.1 的备份包，边生成边交给恢复：一个事务、保留原来的 ID、逐表核对，PostgreSQL 把序列重置到最大 ID 之后，中途出错新库原样不动。`--out` 只生成备份包，可以拿到别的机器上 `restore`。新论坛要是空的（还没人注册），已经有用户和帖子时要加 `--force`，现有数据会被清空。导入以后数据库里有了用户，`serve` 不再开安装向导。
+- **认哪些版本**：Discuz! X3.x（论坛、用户档案表和存档表，`forum_post_N` 分表，UCenter 在同一个库或另一个库都行；测的是 UTF-8 版）；phpBB 3.0–3.3（3.2 起正文是 s9e 的 XML，之前是带 `bbcode_uid` 的 BBCode，两种都认）；Flarum 1.x（s9e 的 XML、提及、标签、赞）。表名前缀不写时按几张必有的表自己找。
+- **读旧库**：连接用 UTC 时区和 utf8mb4。老站常见的"表声明成 latin1、里面存的是 UTF-8"，用 `--db-charset latin1` 读出原始字节就不乱码。楼层读两遍：第一遍只读编号建索引（引用、提及、链接要知道楼层号和作者），第二遍读正文，每 256 层一批并行转换、渲染。内存主要是每个楼层几十字节的索引。
+- **内容转换**（`markup.go`）：BBCode 和 s9e 的 XML 转成 Markdown：粗体、斜体、下划线、删除线、链接、邮箱、图片、引用、代码（围栏比正文里最长的反引号还长）、列表、表格、标题、分隔线、视频（单独一行，在新站变成播放器）。认不出的标签原样当文字留下，没闭合的不会吃掉后面的内容。普通文字里的 Markdown 符号都转义，单独一行的 `/roll` 也不会变成骰子。引用的开头写成"@作者 [#楼层](链接)"（找得到原楼层时）。Discuz 的"本帖最后由 … 编辑"、`{:1_2:}` 表情代码去掉，开了 HTML 的帖子只留文字，关了 BBCode 的帖子 `[` 全部转义。Flarum 的用户提及和楼层提及换成导入后的名字和楼层链接。链接只留 http、https、ftp、mailto 和站内路径，`javascript:` 这类直接丢掉。渲染好的 HTML 同时写进去，和新发的帖子一样。
+- **附件**：不复制文件。给了 `--old-url` 时，图片附件写成指向旧站的图片，其他附件写成旧站的下载链接，帖子里没引用到的附件追加在末尾；没给时写成"\[附件：文件名\]"。帖子里写的旧站相对地址也按 `--old-url` 补全。
+- **用户**：用户名、邮箱、注册时间、管理员和版主、封禁和禁言（带到期时间）、邮箱验证过没有。用户名重复（大小写不同也算）的在后面加 `-旧ID`；邮箱重复或者不像邮箱的换成 `{来源}-{ID}@imported.invalid`，这些人要找管理员改邮箱。命令最后列出改了名的人和数量。
+- **密码**：旧哈希原样带过来：Discuz 的 UCenter（`md5(md5(密码) + salt)`，存成 `$dz$salt$hash`）、phpBB（bcrypt、phpass 的 `$H$`、3.3 的 argon2 和 `$CP$` 包装、更早的纯 md5）、Flarum（bcrypt）。比较都用常量时间。用户第一次登录成功后换成 argon2id（`auth.NeedsRehash`）。认不出的哈希留空：密码为空的账号不能用密码登录，用找回密码设一个。
+- **楼层和统计**：每个主题按原来的顺序（Discuz 的 position、phpBB 的发帖时间、Flarum 的 number，同样时按 ID）重新编楼层号，回复数、表态数、热度、最后回复时间和人都重新算，版块的主题数只算没删的。被删的主题和楼层导进来还是删除状态，楼层号保留。表态都算 👍：Discuz 的"推荐"和点评里的"支持"、Flarum 的赞；phpBB 没有。
+- **不导入**：私信、积分、勋章、投票、草稿、移动后留下的跳转帖、Flarum 的私密讨论，还有不公开的版块（隐藏的、有密码的、只许部分用户看的，子版块跟着父版块；加 `--all-boards` 才导）。游客、匿名和找不到作者的帖子归到一个"游客"占位用户（没有密码，不能登录）；找不到版块的主题放进新建的"旧帖"版块。
+- **旧链接 301**（`links.go`）：导入时在设置表里记下来源（`import.source`）和改过的版块地址（`import.slugs`，比如 Flarum 的中文标签 slug）。新站收到不认识的地址（GET 和 HEAD）时按来源解析：
+  - Discuz：`forum.php?mod=viewthread&tid=1&page=2`、`thread-1-2-1.html`、`forum.php?mod=redirect&goto=findpost&pid=6`、`forum-2-1.html`、`home.php?mod=space&uid=3`、`space-uid-3.html`、`archiver/?tid-1.html`，还有 X 以前的 `viewthread.php`、`forumdisplay.php`；
+  - phpBB：`viewtopic.php?t=1&start=20`、`viewtopic.php?p=6`、`viewforum.php?f=2`、`memberlist.php?mode=viewprofile&u=3`；
+  - Flarum：`/d/12-标题`、`/d/12-标题/5`、`/t/标签`、`/u/名字`。
+
+  能对上的永久跳转到主题、楼层（带分页和锚点，超过最后一楼的跳到最后一楼）、版块或个人主页，对不上的照常 404。所以把旧域名解析到新站，旧链接和搜索引擎收录都不丢。帖子里指向旧站自己的链接导入时就改成新地址。
+- **测试**：转换规则用 s9e 官方的 PHP 库生成的 XML 对照（`testdata/s9e.json`，还原出的文字要和原文一样）；三个来源各有一份按真实表结构写的 SQL（`testdata/*.sql`），设置 `SUNKENSTAR_TEST_MYSQL_DSN` 后在真的 MySQL 或 MariaDB 里建临时库、导入、核对楼层和正文、用旧密码登录、检查哈希换成了 argon2id。跳转的测试在 `internal/web/import_redirect_test.go`。
 
 ## 8. 性能和扩展
 
@@ -851,4 +869,4 @@ sunkenstar sync https://旧站 --token 迁移令牌 [--new-url https://新地址
 - [x] "今日沉星"：每天按表态、收藏和回复从沉下去 7 天以上的帖子里捞一个上首页，通知楼主，排行榜页列往日沉星
 - [x] 匿名版块（每个帖子里每人一个海洋生物代号，楼主是第一个；版主和管理员看得到是谁，本人看到"我"；个人主页、勋章、星砂流水、实时推送都不露出匿名楼层的作者）
 - [x] 不停机同步转移（`sunkenstar sync`：全量复制后按变更日志追增量，切换时旧站只读几秒、逐表核对到完全一致，之后旧站跳转到新站；断了接着同步）
-- [ ] Discuz、Flarum、phpBB 导入器
+- [x] Discuz、Flarum、phpBB 导入器（`sunkenstar import`：直接读旧库，BBCode 和 s9e 转成 Markdown，旧密码第一次登录后换成 argon2id，旧链接 301 跳到新地址）

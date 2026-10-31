@@ -46,6 +46,7 @@
 - **中英文界面**，按浏览器语言自动选择，页脚可以切换。
 - **安全默认值**：argon2id 密码哈希、严格的 CSP（没有内联脚本和样式）、跨站请求防护、按 IP 限流、只信任配置里的反向代理。
 - **不停机换服务器**：新服务器上运行 `sunkenstar sync`，先复制一份，再跟着旧站的新内容同步，旧站照常用；切换时旧站只读几秒、逐表核对到完全一致，之后旧站把访问跳转到新站，大家不用重新登录。见[不停机换服务器](#不停机换服务器)。
+- **从 Discuz、phpBB、Flarum 搬过来**：`sunkenstar import` 直接读旧论坛的 MySQL 数据库，用户、版块、帖子、表态一起导进来。BBCode 转成 Markdown，引用、@提及、楼层链接都对得上；大家用原来的密码就能登录（第一次登录时换成更安全的哈希）；旧帖子链接、版块链接、个人主页链接都 301 跳到新地址，搜索引擎收录不丢。见[从其他论坛导入](#从其他论坛导入)。
 
 ## 快速试用
 
@@ -667,6 +668,44 @@ Docker 部署在 `docker-compose.yml` 所在的目录运行 `docker compose run 
 - 两边的数据库可以不一样（SQLite 搬到 PostgreSQL 也行），但程序版本要一样，不一样时会提示先升级。
 - systemd 部署用论坛的用户和配置运行（`--pty` 才能按回车）：`sudo systemd-run --pty -p User=sunkenstar -p EnvironmentFile=/etc/sunkenstar/sunkenstar.env /opt/sunkenstar/sunkenstar sync https://旧站域名 --token 迁移令牌`。Docker 部署在 `docker-compose.yml` 所在的目录运行 `docker compose run --rm sunkenstar sync https://旧站域名 --token 迁移令牌`。
 
+## 从其他论坛导入
+
+能从 Discuz! X3.x、phpBB 3.0–3.3 和 Flarum 1.x 搬过来。导入只读旧论坛的数据库，不会改它，可以一边让旧站照常开着一边试。
+
+1. 装好沉星（任意一种安装方式），**先别走安装向导**，也不要注册账号：导入只往空的论坛里写。导入写进配置里的数据库：没配过就是数据目录里的 SQLite，Docker Compose 是自带的 PostgreSQL；想用别的先按[配置](#配置)设好 `SUNKENSTAR_DB_DRIVER` 和 `SUNKENSTAR_DB_DSN`。
+2. 确认新服务器能连上旧论坛的 MySQL 或 MariaDB（同一台机器最简单；不在同一台时，给旧库开一个只读账号，或者先把旧库导出来在新服务器上导入一份）。
+3. 运行（Discuz 换成 `phpbb` 或 `flarum`）：
+
+   ```bash
+   sunkenstar import discuz --from "mysql://用户:密码@127.0.0.1:3306/旧库名" --old-url https://bbs.example.com
+   ```
+
+   屏幕上显示读到了多少用户、多少楼层，最后列出导进来的数量和需要注意的地方（改了名的用户、没有密码的用户等）。
+4. 启动论坛（已经启动、停在安装向导的话重启一下），用旧站管理员的账号和密码登录，在后台改站名、外观这些设置。
+5. 把旧域名解析到新服务器（或者在旧服务器的 Nginx 上把旧论坛的地址转到新站）。旧链接会自动跳到新地址。
+
+常用参数：
+
+- `--old-url`：旧站的地址。帖子里指向旧站的链接改成新地址；附件留在旧站，图片和下载链接指向那里，所以**旧站的附件目录要继续能访问**（只留个静态文件服务就行）。不给的话附件写成"[附件：文件名]"。
+- `--prefix`：表名前缀，一般不用写，会自己找（Discuz 通常是 `pre_`，phpBB 是 `phpbb_`）。
+- `--db-charset latin1`：导进来的中文变成"ç»¼åˆ"这样的乱码时加上。老站常见：表声明的是 latin1，里面存的其实是 UTF-8。
+- `--uc`、`--uc-prefix`：Discuz 的 UCenter 装在另一个库时，它的地址和表名前缀。
+- `--all-boards`：默认不导入不公开的版块（隐藏的、有密码的、只许部分用户看的），免得内部讨论被公开。确定要导就加上。
+- `--out 文件`：只生成一个备份包，不写数据库。以后用 `sunkenstar restore 文件` 导入，也可以拿到别的服务器上导。
+- `--force`：论坛里已经有用户和帖子时也导入，**现有的数据会被清空**；加 `--yes` 不用确认。
+
+Docker 部署在 `docker-compose.yml` 所在的目录运行 `docker compose run --rm sunkenstar import discuz --from "mysql://…"`（旧库在宿主机上时，主机名写宿主机在 Docker 网络里的地址，不是 `127.0.0.1`）。systemd 部署用论坛的用户和配置运行：`sudo systemd-run --pty -p User=sunkenstar -p EnvironmentFile=/etc/sunkenstar/sunkenstar.env /opt/sunkenstar/sunkenstar import discuz --from "mysql://…"`。
+
+导进来什么、怎么对应：
+
+- **用户**：用户名、邮箱、注册时间、管理员和版主、封禁和禁言。用户名重复（大小写不同也算）的在后面加 `-旧ID`；邮箱重复或者没有邮箱的换成一个占位邮箱，这些人要找管理员改邮箱才能用找回密码。
+- **密码**：原来的密码照样能用（Discuz 的 UCenter、phpBB 的 bcrypt 和 phpass、Flarum 的 bcrypt），第一次登录成功后自动换成 argon2id。少数认不出的旧密码导进来是空的，那些人用"忘记密码？"设一个。
+- **帖子**：版块、主题、每一层楼，置顶、锁定、删除的状态都保留，楼层号按原来的顺序重新排。BBCode 转成 Markdown，引用带着作者和楼层链接，单独一行的视频链接变成播放器。表态都算 👍（Discuz 的推荐和点评支持、Flarum 的赞）。
+- **不导入**：私信、积分、勋章、投票、草稿、不公开的版块。游客和匿名发的帖子归到一个叫"游客"的占位用户（不能登录）。
+- **旧链接**：`forum.php?mod=viewthread&tid=1`、`thread-1-2-1.html`、`viewtopic.php?t=1`、`/d/12-标题/5` 这类地址会 301 跳到对应的主题、楼层、版块或个人主页。
+
+整个导入在一个事务里，写完逐表核对，中途出错新论坛的数据库原样不动，改好再运行一次就行。
+
 ## 开发
 
 需要 Go 1.26 以上（`go.mod` 会自动拉取指定的工具链）。
@@ -697,10 +736,16 @@ make test
 SUNKENSTAR_TEST_PG_DSN='postgres://user:pass@127.0.0.1:5432/sunkenstar_test?sslmode=disable' make test-pg
 ```
 
+导入器的测试要一个 MySQL 或 MariaDB（账号要能建库、删库，测试建的库名以 `sstest_` 开头，跑完删掉）：
+
+```bash
+SUNKENSTAR_TEST_MYSQL_DSN='user:pass@tcp(127.0.0.1:3306)/' go test ./internal/importer/
+```
+
 目录结构：
 
 ```
-cmd/sunkenstar/      入口程序：serve、migrate、upgrade、backup、restore、sync、switch-db、reset-password、seed、healthcheck、version
+cmd/sunkenstar/      入口程序：serve、migrate、upgrade、backup、restore、sync、switch-db、import、reset-password、seed、healthcheck、version
 internal/config/     配置（命令行参数、环境变量、config.env）
 internal/db/         数据库连接、迁移、变更日志、同步转移时的写入闸门
 internal/ent/        数据模型（schema/ 是源文件，其余是生成的代码）
@@ -709,6 +754,7 @@ internal/web/        路由、中间件、静态文件、安装向导；views/ �
 internal/theme/      风格和配色的列表
 internal/update/     在线升级：检查、验签、下载、备份、替换、回滚
 internal/backup/     备份包：导出、恢复、核对，定时备份和迁移令牌，不停机同步转移
+internal/importer/   从 Discuz、phpBB、Flarum 导入：读旧库、BBCode 和 s9e 转 Markdown、旧链接跳转
 internal/upload/     图片：检查格式、去掉元数据、转正和缩小，本地、对象存储和图床三种存储
 internal/mail/       用 SMTP 发邮件；mailtest/ 是测试用的假邮件服务器
 tools/release/       发版工具：生成签名密钥、生成并签名更新清单
@@ -750,4 +796,4 @@ CI 会编译、发 Release、推 Docker 镜像，再把签好名的更新清单�
 
 ## 技术栈
 
-Go · 标准库 `net/http` · Ent · PostgreSQL / SQLite（pgx、modernc） · templ + HTMX 2 · SSE · 手写 CSS · goldmark · argon2id · WebAuthn（go-webauthn） · GoReleaser
+Go · 标准库 `net/http` · Ent · PostgreSQL / SQLite（pgx、modernc） · go-sql-driver/mysql（导入旧论坛） · templ + HTMX 2 · SSE · 手写 CSS · goldmark · argon2id · WebAuthn（go-webauthn） · GoReleaser
