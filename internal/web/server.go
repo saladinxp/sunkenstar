@@ -23,6 +23,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/importer"
 	"sunkenstar/internal/mail"
 	"sunkenstar/internal/theme"
 	"sunkenstar/internal/update"
@@ -423,6 +424,15 @@ func (s *Server) errorPageWith(w http.ResponseWriter, r *http.Request, status in
 }
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
+	// 从别的论坛导入的：旧地址（搜索引擎收录的、别处贴出去的）跳到新地址。
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		if kind, slugs := s.svc.ImportedFrom(r.Context()); kind != "" {
+			if to := importer.Resolve(r.Context(), s.svc.DB(), kind, slugs, r.URL); to != "" {
+				http.Redirect(w, r, to, http.StatusMovedPermanently)
+				return
+			}
+		}
+	}
 	s.errorPage(w, r, http.StatusNotFound)
 }
 

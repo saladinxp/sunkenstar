@@ -1,0 +1,81 @@
+{
+ "forum": [
+  {
+   "text": "[b]粗体[/b] [i]斜体[/i] [u]下划线[/u] [s]删除[/s]",
+   "xml": "<r><B><s>[b]</s>粗体<e>[/b]</e></B> <I><s>[i]</s>斜体<e>[/i]</e></I> <U><s>[u]</s>下划线<e>[/u]</e></U> <S><s>[s]</s>删除<e>[/s]</e></S></r>",
+   "unparse": "[b]粗体[/b] [i]斜体[/i] [u]下划线[/u] [s]删除[/s]"
+  },
+  {
+   "text": "看这个 [url=https://example.com/a?b=1&c=2]链接[/url] 和 [url]https://example.org[/url]，还有 http://auto.example.net/x",
+   "xml": "<r>看这个 <URL url=\"https://example.com/a?b=1&amp;c=2\"><s>[url=https://example.com/a?b=1&amp;c=2]</s>链接<e>[/url]</e></URL> 和 <URL url=\"https://example.org\"><s>[url]</s>https://example.org<e>[/url]</e></URL>，还有 <URL url=\"http://auto.example.net/x\">http://auto.example.net/x</URL></r>",
+   "unparse": "看这个 [url=https://example.com/a?b=1&c=2]链接[/url] 和 [url]https://example.org[/url]，还有 http://auto.example.net/x"
+  },
+  {
+   "text": "[img]https://example.com/a.png[/img]",
+   "xml": "<r><IMG src=\"https://example.com/a.png\"><s>[img]</s>https://example.com/a.png<e>[/img]</e></IMG></r>",
+   "unparse": "[img]https://example.com/a.png[/img]"
+  },
+  {
+   "text": "[quote=\"阿猫\"]被引用的话\n第二行[/quote]\n回复的正文 <b>不是标签</b> & 符号",
+   "xml": "<r><QUOTE author=\"阿猫\"><s>[quote=\"阿猫\"]</s>被引用的话<br/>\n第二行<e>[/quote]</e></QUOTE>\n回复的正文 &lt;b&gt;不是标签&lt;/b&gt; &amp; 符号</r>",
+   "unparse": "[quote=\"阿猫\"]被引用的话\n第二行[/quote]\n回复的正文 <b>不是标签</b> & 符号"
+  },
+  {
+   "text": "[code]if a < b && c > d {\n\treturn\n}[/code]",
+   "xml": "<r><CODE><s>[code]</s>if a &lt; b &amp;&amp; c &gt; d {\n\treturn\n}<e>[/code]</e></CODE></r>",
+   "unparse": "[code]if a < b && c > d {\n\treturn\n}[/code]"
+  },
+  {
+   "text": "[list]\n[*]第一\n[*]第二\n[/list]\n[list=1][*]一[*]二[/list]",
+   "xml": "<r><LIST><s>[list]</s>\n<LI><s>[*]</s>第一</LI>\n<LI><s>[*]</s>第二</LI>\n<e>[/list]</e></LIST>\n<LIST type=\"decimal\"><s>[list=1]</s><LI><s>[*]</s>一</LI><LI><s>[*]</s>二</LI><e>[/list]</e></LIST></r>",
+   "unparse": "[list]\n[*]第一\n[*]第二\n[/list]\n[list=1][*]一[*]二[/list]"
+  },
+  {
+   "text": "笑 :) 哭 :( [color=red]红字[/color] [size=150]大字[/size]",
+   "xml": "<r>笑 <EMOJI seq=\"1f642\" tseq=\"1f642\">:)</EMOJI> 哭 <EMOJI seq=\"2639\" tseq=\"2639\">:(</EMOJI> <COLOR color=\"red\"><s>[color=red]</s>红字<e>[/color]</e></COLOR> <SIZE size=\"36\"><s>[size=150]</s>大字<e>[/size]</e></SIZE></r>",
+   "unparse": "笑 :) 哭 :( [color=red]红字[/color] [size=150]大字[/size]"
+  },
+  {
+   "text": "第一段\n\n第二段\n第二段第二行",
+   "xml": "<t>第一段<br/>\n<br/>\n第二段<br/>\n第二段第二行</t>",
+   "unparse": "第一段\n\n第二段\n第二段第二行"
+  }
+ ],
+ "fatdown": [
+  {
+   "text": "**粗体** *斜体* ~~删除~~ `代码`",
+   "xml": "<r><p><STRONG><s>**</s>粗体<e>**</e></STRONG> <EM><s>*</s>斜体<e>*</e></EM> <DEL><s>~~</s>删除<e>~~</e></DEL> <C><s>`</s>代码<e>`</e></C></p></r>",
+   "unparse": "**粗体** *斜体* ~~删除~~ `代码`"
+  },
+  {
+   "text": "[链接](https://example.com/a?b=1&c=2) 和 https://example.org",
+   "xml": "<r><p><URL url=\"https://example.com/a?b=1&amp;c=2\"><s>[</s>链接<e>](https://example.com/a?b=1&amp;c=2)</e></URL> 和 <URL url=\"https://example.org\">https://example.org</URL></p></r>",
+   "unparse": "[链接](https://example.com/a?b=1&c=2) 和 https://example.org"
+  },
+  {
+   "text": "![图片](https://example.com/a.png)",
+   "xml": "<r><p><IMG alt=\"图片\" src=\"https://example.com/a.png\"><s>![</s>图片<e>](https://example.com/a.png)</e></IMG></p></r>",
+   "unparse": "![图片](https://example.com/a.png)"
+  },
+  {
+   "text": "> 被引用的话\n> 第二行\n\n回复的正文 <b>不是标签</b> & 符号",
+   "xml": "<r xmlns:html=\"urn:s9e:TextFormatter:html\"><QUOTE><i>&gt; </i><p>被引用的话\n<i>&gt; </i>第二行</p></QUOTE>\n\n<p>回复的正文 <html:b><s>&lt;b&gt;</s>不是标签<e>&lt;/b&gt;</e></html:b> &amp; 符号</p></r>",
+   "unparse": "> 被引用的话\n> 第二行\n\n回复的正文 <b>不是标签</b> & 符号"
+  },
+  {
+   "text": "```go\nif a < b && c > d {\n\treturn\n}\n```",
+   "xml": "<r><CODE lang=\"go\"><s>```go</s><i>\n</i>if a &lt; b &amp;&amp; c &gt; d {\n\treturn\n}<i>\n</i><e>```</e></CODE></r>",
+   "unparse": "```go\nif a < b && c > d {\n\treturn\n}\n```"
+  },
+  {
+   "text": "- 第一\n- 第二\n\n1. 一\n2. 二",
+   "xml": "<r><LIST><LI><s>- </s><p>第一</p></LI>\n<LI><s>- </s><p>第二</p></LI>\n\n<LI><s>1. </s><p>一</p></LI>\n<LI><s>2. </s><p>二</p></LI></LIST></r>",
+   "unparse": "- 第一\n- 第二\n\n1. 一\n2. 二"
+  },
+  {
+   "text": "# 标题\n\n第一段\n\n第二段\n第二段第二行",
+   "xml": "<r><H1><s># </s>标题</H1>\n\n<p>第一段</p>\n\n<p>第二段\n第二段第二行</p></r>",
+   "unparse": "# 标题\n\n第一段\n\n第二段\n第二段第二行"
+  }
+ ]
+}

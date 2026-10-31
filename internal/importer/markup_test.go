@@ -1,0 +1,176 @@
+package importer
+
+import (
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+
+	"sunkenstar/internal/markdown"
+)
+
+// s9e.json 是用 s9e/text-formatter（phpBB、Flarum 用的那个库）生成的：原文、XML、PHP 版 Unparser 的结果。
+func TestUnparse(t *testing.T) {
+	raw, err := os.ReadFile("testdata/s9e.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx map[string][]struct{ Text, XML, Unparse string }
+	if err := json.Unmarshal(raw, &fx); err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for bundle, cases := range fx {
+		for _, c := range cases {
+			n++
+			if !IsXML(c.XML) {
+				t.Errorf("%s: 认不出 XML：%q", bundle, c.XML)
+			}
+			if got := Unparse(c.XML, nil); got != c.Unparse || got != c.Text {
+				t.Errorf("%s: Unparse(%q)\n得到 %q\n应为 %q", bundle, c.XML, got, c.Text)
+			}
+		}
+	}
+	if n < 10 {
+		t.Fatalf("只有 %d 个样例", n)
+	}
+	for _, s := range []string{"", "普通文字", "<b>旧的 HTML</b>", "<r>没结束", "[b]x[/b]"} {
+		if IsXML(s) {
+			t.Errorf("%q 不是 XML", s)
+		}
+	}
+
+	// Flarum 的 @ 提到：原文里是显示名，换成用户名。
+	xml := `<r><USERMENTION displayname="猫猫 &amp; 狗" id="5">@"猫猫 &amp; 狗"#5</USERMENTION> 你好 <POSTMENTION discussionid="3" displayname="x" id="12" number="4">@"x"#p12</POSTMENTION> &lt;b&gt;</r>`
+	got := Unparse(xml, func(e Element) (string, bool) {
+		switch e.Name {
+		case "USERMENTION":
+			if e.Attrs["id"] == "5" && e.Attrs["displayname"] == "猫猫 & 狗" {
+				return "@阿猫", true
+			}
+		case "POSTMENTION":
+			return "@路人甲 #" + e.Attrs["number"], true
+		}
+		return "", false
+	}, "USERMENTION", "POSTMENTION")
+	if want := "@阿猫 你好 @路人甲 #4 <b>"; got != want {
+		t.Errorf("提到：得到 %q，应为 %q", got, want)
+	}
+	got = Unparse(xml, func(Element) (string, bool) { return "", false }, "USERMENTION")
+	if want := `@"猫猫 & 狗"#5 你好 @"x"#p12 <b>`; got != want {
+		t.Errorf("不换：得到 %q，应为 %q", got, want)
+	}
+}
+
+func TestToMarkdown(t *testing.T) {
+	c := &Converter{}
+	for _, tc := range []struct{ in, want string }{
+		{"[b]粗体[/b] [i]斜体[/i] [u]下划线[/u] [s]删除[/s]", "**粗体** *斜体* 下划线 ~~删除~~"},
+		{"[B] 前后有空格 [/B]字", " **前后有空格** 字"},
+		{"[b][/b]空的", "空的"},
+		{"[url=https://example.com/a?b=1&c=2]链接[/url] 和 [url]https://example.org[/url]", "[链接](https://example.com/a?b=1&c=2) 和 <https://example.org>"},
+		{"[url=https://example.com/a b(c)]x[/url]", "[x](https://example.com/a%20b%28c%29)"},
+		{"[url=javascript:alert(1)]点我[/url]", "点我"},
+		{"[url=www.example.com]网站[/url]", "[网站](http://www.example.com)"},
+		{"[url]不是网址[/url]", "不是网址"},
+		{"[img]https://example.com/a.png[/img]", "![](https://example.com/a.png)"},
+		{"[img=100,200]https://example.com/a.png[/img]", "![](https://example.com/a.png)"},
+		{"[img]javascript:x[/img]", ""},
+		{"[email]a@example.com[/email] [email=b@example.com]写信[/email]", "<a@example.com> [写信](mailto:b@example.com)"},
+		{"[quote=\"阿猫\"]被引用的话\n第二行[/quote]\n回复的正文 <b>不是标签</b> & 符号", "> @阿猫\n>\n> 被引用的话\n> 第二行\n\n回复的正文 \\<b\\>不是标签\\</b\\> & 符号"},
+		{"[quote]没有作者[/quote]后面", "> 没有作者\n\n后面"},
+		{"[quote=a][quote=b]里面[/quote]外面[/quote]", "> @a\n>\n> > @b\n> >\n> > 里面\n>\n> 外面"},
+		{"[code]if a < b && c > d {\n\treturn\n}[/code]", "```\nif a < b && c > d {\n\treturn\n}\n```"},
+		{"[code=Go]x := `a`\n```[/code]", "````go\nx := `a`\n```\n````"},
+		{"[code]没结束", "\\[code\\]没结束"},
+		{"[list]\n[*]第一\n[*]第二\n[/list]\n[list=1][*]一[*]二[/list]", "- 第一\n- 第二\n\n1. 一\n2. 二"},
+		{"[list][*]第一行\n续行[*][b]粗[/b][/list]", "- 第一行\n  续行\n- **粗**"},
+		{"[list][*]外[list][*]里[/list][/list]", "- 外\n\n  - 里"},
+		{"[*]不在列表里", "\\[\\*\\]不在列表里"},
+		{"笑 :) [color=red]红字[/color] [size=150]大字[/size] [font=宋体]字体[/font]", "笑 :) 红字 大字 字体"},
+		{"第一段\n\n\n\n第二段\n第二段第二行", "第一段\n\n第二段\n第二段第二行"},
+		{"[align=center]居中[/align]后面", "居中\n后面"},
+		{"[hr]下面", "---\n\n下面"},
+		{"[h2]标题[/h2]正文", "## 标题\n\n正文"},
+		{"[table][tr][td]甲[/td][td]乙[/td][/tr][tr][td]1[/td][td]2|3[/td][/tr][/table]", "| 甲 | 乙 |\n| --- | --- |\n| 1 | 2\\|3 |"},
+		{"[media]https://www.bilibili.com/video/BV1xx411c7mD[/media]", "<https://www.bilibili.com/video/BV1xx411c7mD>"},
+		{"看[media=x]https://youtu.be/abc[/media]这个", "看\n\n<https://youtu.be/abc>\n\n这个"},
+		{"[youtube]dQw4w9WgXcQ[/youtube]", "<https://www.youtube.com/watch?v=dQw4w9WgXcQ>"},
+		{"[attach]12[/attach]", "\\[附件\\]"},
+		{"[unknown]x[/unknown] [b]没结束", "\\[unknown\\]x\\[/unknown\\] **没结束**"},
+		{"[/b]多余的结束", "\\[/b\\]多余的结束"},
+		{"[b]交[i]叉[/b]的[/i]", "**交*叉***的\\[/i\\]"},
+		// 文字里的 Markdown 字符原样显示。
+		{"# 不是标题\n> 不是引用\n- 不是列表\n1. 不是编号\n2) 也不是\n    不是代码\n===\n/roll d6", "\\# 不是标题\n\\> 不是引用\n\\- 不是列表\n1\\. 不是编号\n2\\) 也不是\n不是代码\n\\===\n\\/roll d6"},
+		{"a*b*c _d_ `e` [f](g) ~h~ |i| \\j &amp; &", "a\\*b\\*c \\_d\\_ \\`e\\` \\[f\\](g) \\~h\\~ \\|i\\| \\\\j \\&amp; &"},
+		{"网址 https://example.com/a_b_c*d。后面 www.example.org/x_y, 完", "网址 <https://example.com/a_b_c*d。后面> <http://www.example.org/x_y>, 完"},
+	} {
+		if got := c.ToMarkdown(tc.in); got != tc.want {
+			t.Errorf("ToMarkdown(%q)\n得到 %q\n应为 %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestToMarkdownHooks(t *testing.T) {
+	c := &Converter{
+		Link: func(u string) string {
+			if strings.HasPrefix(u, "forum.php?mod=viewthread&tid=") {
+				return "/t/" + strings.TrimPrefix(u, "forum.php?mod=viewthread&tid=")
+			}
+			return ""
+		},
+		Attach: func(name, attr, text string) string {
+			if name == "attach" && text == "12" {
+				return "![](/uploads/a.png)"
+			}
+			return ""
+		},
+		Quote: func(a map[string]string) string {
+			if a[""] == "" {
+				return ""
+			}
+			return "@" + a[""] + " [#" + a["post_id"] + "](/p/" + a["post_id"] + ")"
+		},
+	}
+	got := c.ToMarkdown("[url=forum.php?mod=viewthread&tid=7]老帖子[/url] [url=/relative]站内[/url] [url=//cdn.example.com/x]省协议[/url]\n[attach]12[/attach][attach]13[/attach]\n[quote=\"阿猫\" post_id=34 time=1 user_id=2]引用[/quote]")
+	want := "[老帖子](/t/7) [站内](/relative) 省协议\n![](/uploads/a.png)\\[附件\\]\n\n> @阿猫 [#34](/p/34)\n>\n> 引用"
+	if got != want {
+		t.Errorf("得到 %q\n应为 %q", got, want)
+	}
+
+	// Flarum：文字本来就是 Markdown，只转 BBCode。
+	md := (&Converter{Markdown: true}).ToMarkdown("**已经是 Markdown** [b]和 BBCode[/b]\n> 引用\n[upl-image-preview url=https://example.com/a.png]\n[center]居中[/center]")
+	if want := "**已经是 Markdown** **和 BBCode**\n> 引用\n![](https://example.com/a.png)\n居中"; md != want {
+		t.Errorf("Markdown 模式：得到 %q\n应为 %q", md, want)
+	}
+}
+
+// 转出来的 Markdown 经过沉星的渲染器，得到想要的 HTML。
+func TestToMarkdownRendered(t *testing.T) {
+	c := &Converter{}
+	for _, tc := range []struct{ in, has, not string }{
+		{"[b]粗体[/b]", "<strong>粗体</strong>", ""},
+		{"[code]<script>alert(1)</script>[/code]", "&lt;script&gt;", "<script>"},
+		{"<script>alert(1)</script>", "&lt;script&gt;", "<script>"},
+		{"a*b*c", "a*b*c", "<em>"},
+		{"https://example.com/a_b_c_d", `href="https://example.com/a_b_c_d"`, "<em>"},
+		{"[quote=阿猫]引用[/quote]", "<blockquote>", ""},
+		{"[list][*]一[*]二[/list]", "<li>二</li>", ""},
+		{"[table][tr][td]甲[/td][/tr][tr][td]乙[/td][/tr][/table]", "<td>乙</td>", ""},
+		{"[url=https://example.com]链[/url]", `href="https://example.com"`, ""},
+		{"# 不是标题", "# 不是标题", "<h1>"},
+		{"/roll d6", "/roll d6", "dice"},
+		{"1. 不是列表", "1. 不是列表", "<ol>"},
+		{"&lt; 原样", "&amp;lt; 原样", ""},
+		{"[media]https://www.bilibili.com/video/BV1xx411c7mD[/media]", `data-site="bilibili"`, ""},
+	} {
+		md := c.ToMarkdown(tc.in)
+		html, err := markdown.Render(md)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(html, tc.has) || tc.not != "" && strings.Contains(html, tc.not) {
+			t.Errorf("%q → %q → %s\n应含 %q，不含 %q", tc.in, md, html, tc.has, tc.not)
+		}
+	}
+}

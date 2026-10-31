@@ -1,0 +1,523 @@
+package importer
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"fmt"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"sunkenstar/internal/backup"
+	"sunkenstar/internal/db"
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/reaction"
+	"sunkenstar/internal/ent/setting"
+	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/forum"
+)
+
+// 这些测试要一个 MySQL/MariaDB：SUNKENSTAR_TEST_MYSQL_DSN=sstest:sstest@tcp(127.0.0.1:3306)/
+// （有建库权限的账号）。每个测试建一个临时库，导入 testdata 里的表和数据，用完删掉。
+
+// loadFixture 建一个临时库，执行 testdata/name.sql，返回连到这个库的连接。
+func loadFixture(t *testing.T, name string) *sql.DB {
+	t.Helper()
+	dsn := os.Getenv("SUNKENSTAR_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("没有设置 SUNKENSTAR_TEST_MYSQL_DSN")
+	}
+	script, err := os.ReadFile(filepath.Join("testdata", name+".sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := parseMySQLDSN(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.DBName = ""
+	admin, err := sql.Open("mysql", cfg.FormatDSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { admin.Close() })
+	dbName := fmt.Sprintf("sstest_%s_%d", name, rand.IntN(1e9))
+	if _, err := admin.Exec("CREATE DATABASE " + dbName + " CHARACTER SET utf8mb4"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { admin.Exec("DROP DATABASE " + dbName) })
+	cfg.DBName = dbName
+	cfg.MultiStatements = true
+	loader, err := sql.Open("mysql", cfg.FormatDSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer loader.Close()
+	if _, err := loader.Exec(string(script)); err != nil {
+		t.Fatalf("执行 %s.sql：%v", name, err)
+	}
+	cfg.MultiStatements = false
+	src, err := OpenMySQL(cfg.FormatDSN(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { src.Close() })
+	return src
+}
+
+var testNow = time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
+
+// importInto 生成备份包，恢复到一个新的 SQLite 库，返回论坛服务。
+func importInto(t *testing.T, src Source, opt Options) (*forum.Service, *Report) {
+	t.Helper()
+	ctx := context.Background()
+	opt.Now = testNow
+	opt.Version = "test"
+	var buf bytes.Buffer
+	rep, err := Write(ctx, src, opt, &buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dsn := filepath.Join(t.TempDir(), "t.db")
+	if _, err := backup.Restore(ctx, "sqlite", dsn, &buf, backup.RestoreOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	client, err := db.Open("sqlite", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { client.Close() })
+	s := forum.New(client, "sqlite")
+	s.Now = func() time.Time { return testNow }
+	return s, rep
+}
+
+// floors 是主题里每层楼的（原 ID、作者、是否删了）。
+func floors(t *testing.T, c *ent.Client, threadID int) []string {
+	t.Helper()
+	ps, err := c.Post.Query().Where(post.ThreadID(threadID)).Order(post.ByFloor()).WithAuthor().All(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for i, p := range ps {
+		if p.Floor != i+1 {
+			t.Errorf("主题 %d 第 %d 层的楼层号是 %d", threadID, i+1, p.Floor)
+		}
+		s := fmt.Sprintf("%d:%s", p.ID, p.Edges.Author.Username)
+		if p.DeletedAt != nil {
+			s += ":删"
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func body(t *testing.T, c *ent.Client, id int) (string, string) {
+	t.Helper()
+	p, err := c.Post.Get(context.Background(), id)
+	if err != nil {
+		t.Fatalf("楼层 %d：%v", id, err)
+	}
+	return p.Body, p.BodyHTML
+}
+
+func login(t *testing.T, s *forum.Service, name string) *ent.User {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := s.Authenticate(ctx, name, "错的密码"); err == nil {
+		t.Errorf("%s：错的密码登录成功了", name)
+	}
+	u, err := s.Authenticate(ctx, name, "旧密码 pass1")
+	if err != nil {
+		t.Fatalf("%s 用原来的密码登录不了：%v", name, err)
+	}
+	if !strings.HasPrefix(u.PasswordHash, "$argon2id$") {
+		t.Errorf("%s 登录以后哈希没换：%s", name, u.PasswordHash)
+	}
+	if _, err := s.Authenticate(ctx, name, "旧密码 pass1"); err != nil {
+		t.Errorf("%s 换了哈希以后登录不了：%v", name, err)
+	}
+	return u
+}
+
+func has(t *testing.T, what, s string, subs ...string) {
+	t.Helper()
+	for _, sub := range subs {
+		if !strings.Contains(s, sub) {
+			t.Errorf("%s 里没有 %q：\n%s", what, sub, s)
+		}
+	}
+}
+
+func hasNot(t *testing.T, what, s string, subs ...string) {
+	t.Helper()
+	for _, sub := range subs {
+		if strings.Contains(s, sub) {
+			t.Errorf("%s 里不该有 %q：\n%s", what, sub, s)
+		}
+	}
+}
+
+func TestImportDiscuz(t *testing.T) {
+	ctx := context.Background()
+	mdb := loadFixture(t, "discuz")
+	src, err := NewDiscuz(ctx, mdb, "", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src.Prefix != "pre_" || len(src.posts) != 2 || !src.position {
+		t.Fatalf("前缀 %q，楼层表 %v，position %v", src.Prefix, src.posts, src.position)
+	}
+	s, rep := importInto(t, src, Options{BaseURL: "http://bbs.example.com/"})
+	c := s.DB()
+
+	// 用户
+	if rep.Users != 7 || rep.NoPassword != 1 || rep.SkippedThreads != 2 || rep.SkippedPosts != 2 || rep.PlaceholderEmail != 1 || rep.Guest != "游客" {
+		t.Errorf("报告：%+v", rep)
+	}
+	if !slices.Equal(rep.Renamed, []string{"bob → bob-6"}) {
+		t.Errorf("改名：%v", rep.Renamed)
+	}
+	admin := login(t, s, "阿猫")
+	if admin.Role != "admin" || admin.Email != "admin@example.com" || admin.EmailVerified == nil || !*admin.EmailVerified {
+		t.Errorf("管理员：%+v", admin)
+	}
+	if !admin.CreatedAt.Equal(time.Unix(1600000000, 0)) {
+		t.Errorf("注册时间：%v", admin.CreatedAt)
+	}
+	if u := login(t, s, "夜猫子"); u.Role != "moderator" {
+		t.Errorf("版主：%s", u.Role)
+	}
+	login(t, s, "沉睡者") // 归档表里的
+	login(t, s, "bob-6")
+	walker, err := c.User.Query().Where(user.Username("路人甲")).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if walker.BanKind == nil || *walker.BanKind != user.BanKindMute || walker.BanUntil != nil {
+		t.Errorf("禁言：%v %v", walker.BanKind, walker.BanUntil)
+	}
+	if ok, err := s.Authenticate(ctx, "路人甲", "旧密码 pass1"); err != nil || ok == nil {
+		t.Errorf("bcrypt 的密码（新版 UCenter）登录不了：%v", err)
+	}
+	bob, err := c.User.Query().Where(user.Username("Bob")).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bob.Email != "discuz-4@imported.invalid" || bob.PasswordHash != "" {
+		t.Errorf("邮箱重复、没有密码的：%s %q", bob.Email, bob.PasswordHash)
+	}
+
+	// 版块：分区不要，不公开的不要，顺序是公告、灌水、子版块
+	bs, err := c.Board.Query().Order(board.ByPosition()).All(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, b := range bs {
+		names = append(names, fmt.Sprintf("%d:%s:%s:%d", b.ID, b.Slug, b.Name, b.ThreadCount))
+	}
+	if want := []string{"6:f6:公告 & 通知:0", "2:f2:灌水乐园:1", "3:f3:子版块:1", "7:imported:旧帖:1"}; !slices.Equal(names, want) {
+		t.Errorf("版块：%v\n应为 %v", names, want)
+	}
+	if b, _ := c.Board.Get(ctx, 2); b == nil || b.Description != "随便聊，什么都行" {
+		t.Errorf("版块介绍：%+v", b)
+	}
+	if !slices.Equal(rep.PrivateBoards, []string{"版主办公室", "隐藏版"}) {
+		t.Errorf("不公开的版块：%v", rep.PrivateBoards)
+	}
+
+	// 主题
+	ths, err := c.Thread.Query().Order(thread.ByID()).All(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tids []int
+	for _, th := range ths {
+		tids = append(tids, th.ID)
+	}
+	if !slices.Equal(tids, []int{1, 2, 4, 7}) {
+		t.Errorf("主题：%v", tids)
+	}
+	t1, _ := c.Thread.Get(ctx, 1)
+	if t1.Title != "第一个主题 & <测试>" || !t1.Pinned || t1.Locked || t1.ReplyCount != 5 || t1.ReactionCount != 3 || t1.AuthorID != 1 {
+		t.Errorf("主题 1：%+v", t1)
+	}
+	if t1.LastPosterID == nil || *t1.LastPosterID != 5 || !t1.LastPostAt.Equal(time.Unix(1600001500, 0)) {
+		t.Errorf("主题 1 最后回复：%v %v", t1.LastPosterID, t1.LastPostAt)
+	}
+	if t2, _ := c.Thread.Get(ctx, 2); !t2.Locked || t2.BoardID != 3 {
+		t.Errorf("主题 2：%+v", t2)
+	}
+	if t4, _ := c.Thread.Get(ctx, 4); t4.DeletedAt == nil {
+		t.Error("回收站里的主题应该是删了的")
+	}
+	if t7, _ := c.Thread.Get(ctx, 7); t7.BoardID != 7 {
+		t.Errorf("版块没了的主题放进了 %d", t7.BoardID)
+	}
+
+	// 楼层：按 position 编号，匿名的算游客，回收站的删了
+	if got, want := floors(t, c, 1), []string{"1:阿猫", "2:夜猫子", "3:游客", "4:路人甲:删", "6:Bob", "5:沉睡者"}; !slices.Equal(got, want) {
+		t.Errorf("主题 1 的楼层：%v\n应为 %v", got, want)
+	}
+	if got, want := floors(t, c, 7), []string{"12:沉睡者", "13:游客"}; !slices.Equal(got, want) {
+		t.Errorf("主题 7 的楼层：%v", got)
+	}
+	md, html := body(t, c, 1)
+	has(t, "第一楼", md, "**欢迎**来到新论坛", "[子版块的主题](/t/2)", "[这个](/t/7)", "![](http://bbs.example.com/static/a.png)",
+		"![](http://bbs.example.com/data/attachment/forum/202009/13/abc.png)", "[说明 (1).zip](http://bbs.example.com/data/attachment/forum/202009/13/def.zip)", "1\\. 不是列表 \\*也不是强调\\*")
+	hasNot(t, "第一楼", md, "{:1_2:}", "本帖最后由", "[attach]")
+	has(t, "第一楼", html, "<strong>欢迎</strong>", `href="/t/2"`)
+	hasNot(t, "第一楼", html, "<ol>", "<em>")
+	md, html = body(t, c, 2)
+	has(t, "引用", md, "> @阿猫 [#1](/t/1#f1)\n>\n> 欢迎来到新论坛\n\n来了来了")
+	has(t, "引用", html, "<blockquote>", `href="/u/`)
+	md, _ = body(t, c, 6)
+	has(t, "回复某层", md, "@夜猫子 [#2](/t/1#f2)\n\n先到的楼层号小")
+	md, _ = body(t, c, 5)
+	if md != "后到的楼层号大 **没写完**" {
+		t.Errorf("没结束的标签：%q", md)
+	}
+	md, html = body(t, c, 7)
+	if md != "管理员发的 HTML\n第二段 & 符号" {
+		t.Errorf("HTML 帖子：%q", md)
+	}
+	hasNot(t, "HTML 帖子", html, "<b>")
+	_, html = body(t, c, 8)
+	has(t, "提到", html, `class="mention"`, "<li>二</li>")
+	md, _ = body(t, c, 12)
+	if md != "在分表里 \\[b\\]不解析\\[/b\\]" {
+		t.Errorf("关了 BBCode 的：%q", md)
+	}
+
+	// 表态：推荐去重，反对不算，不在的用户不算
+	rs, err := c.Reaction.Query().Order(reaction.ByPostID(), reaction.ByUserID()).All(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range rs {
+		got = append(got, fmt.Sprintf("%d:%d:%s", r.PostID, r.UserID, r.Emoji))
+	}
+	if want := []string{"1:2:👍", "1:6:👍", "2:1:👍"}; !slices.Equal(got, want) {
+		t.Errorf("表态：%v", got)
+	}
+
+	// 记下了来源
+	if v, err := c.Setting.Query().Where(setting.Key(SourceSetting)).Only(ctx); err != nil || v.Value != "discuz" {
+		t.Errorf("导入来源：%v %v", v, err)
+	}
+	// 导入以后能接着发帖：ID 接着往后排
+	th, err := s.CreateThread(ctx, admin, 2, "导入以后的新主题", "新的内容")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.ID != 8 {
+		t.Errorf("新主题的 ID 是 %d", th.ID)
+	}
+}
+
+func TestImportPhpBB(t *testing.T) {
+	ctx := context.Background()
+	mdb := loadFixture(t, "phpbb")
+	src, err := NewPhpBB(ctx, mdb, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if src.Prefix != "phpbb_" || !src.visibility {
+		t.Fatalf("前缀 %q，visibility %v", src.Prefix, src.visibility)
+	}
+	s, rep := importInto(t, src, Options{BaseURL: "http://bbs.example.com"})
+	c := s.DB()
+
+	// 用户：游客账号和机器人不要，游客发的帖子算在"游客"名下
+	if rep.Users != 5 || rep.NoPassword != 0 || rep.Guest != "游客" || rep.SkippedThreads != 1 {
+		t.Errorf("报告：%+v", rep)
+	}
+	if u := login(t, s, "Admin & Co"); u.Role != "admin" {
+		t.Errorf("创始人：%s", u.Role)
+	}
+	if u := login(t, s, "moderator"); u.Role != "moderator" || u.Username != "Moderator" {
+		t.Errorf("版主：%s %s", u.Username, u.Role)
+	}
+	u := login(t, s, "inactive") // $CP$ 转换来的 md5
+	if u.EmailVerified != nil {
+		t.Errorf("没激活的：%v", *u.EmailVerified)
+	}
+	banned, err := c.User.Query().Where(user.Username("Banned")).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if banned.BanKind == nil || *banned.BanKind != user.BanKindBan || banned.Role != "member" {
+		t.Errorf("封禁：%v %s", banned.BanKind, banned.Role)
+	}
+
+	// 版块：分类、链接、只许管理员看的、有密码的都不要
+	bs, err := c.Board.Query().Order(board.ByPosition()).All(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, b := range bs {
+		names = append(names, fmt.Sprintf("%d:%s:%s:%s:%d", b.ID, b.Slug, b.Name, b.Description, b.ThreadCount))
+	}
+	if want := []string{"2:f2:General & Chat:Talk about anything:1", "4:f4:Read only:old style desc:1"}; !slices.Equal(names, want) {
+		t.Errorf("版块：%v\n应为 %v", names, want)
+	}
+	if !slices.Equal(rep.PrivateBoards, []string{"Staff", "Locked room"}) {
+		t.Errorf("不公开的版块：%v", rep.PrivateBoards)
+	}
+
+	t1, err := c.Thread.Get(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if t1.Title != `Hello "world"` || !t1.Pinned || t1.ReplyCount != 4 {
+		t.Errorf("主题 1：%+v", t1)
+	}
+	if t3, _ := c.Thread.Get(ctx, 3); t3 == nil || !t3.Locked {
+		t.Errorf("主题 3：%+v", t3)
+	}
+	if t5, _ := c.Thread.Get(ctx, 5); t5 == nil || t5.DeletedAt == nil || t5.BoardID != 2 {
+		t.Errorf("软删除的主题：%+v", t5)
+	}
+	if n, _ := c.Thread.Query().Where(thread.ID(4)).Count(ctx); n != 0 {
+		t.Error("移动留下的影子主题不该导入")
+	}
+
+	// 楼层按发帖时间排
+	if got, want := floors(t, c, 1), []string{"1:Admin & Co", "2:游客", "4:Moderator", "3:Moderator", "5:Banned:删"}; !slices.Equal(got, want) {
+		t.Errorf("主题 1 的楼层：%v\n应为 %v", got, want)
+	}
+	p1, err := c.Post.Get(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p1.EditedAt == nil || !p1.EditedAt.Equal(time.Unix(1600001500, 0)) {
+		t.Errorf("编辑时间：%v", p1.EditedAt)
+	}
+	has(t, "3.3 的帖子", p1.Body, "**Hello** world <https://www.phpbb.com/> :)", "[topic 3](/t/3)", "[post 7](/t/3#f1)", "```\nif (a < b && c) {}\n```")
+	has(t, "3.3 的帖子", p1.BodyHTML, "if (a &lt; b &amp;&amp; c) {}")
+	md, html := body(t, c, 2)
+	has(t, "3.0 的帖子", md, "**Bold**", "> **Admin & Co**\n>\n> old quote", ":) <http://example.com/a_b_c>", "- one\n- two", "1 \\< 2 && [forum 4](/b/f4)")
+	hasNot(t, "3.0 的帖子", md, "abc12345", "<!--", "&lt;", "&#58;")
+	has(t, "3.0 的帖子", html, `href="http://example.com/a_b_c"`, "<li>two</li>")
+	md, _ = body(t, c, 3)
+	has(t, "3.3 的引用", md, "> **Admin & Co** [#1](/t/1#f1)\n>\n> Hello world\n\nLater post")
+	md, _ = body(t, c, 4)
+	if md != "Earlier post with \\*stars\\* and # hash" {
+		t.Errorf("纯文字：%q", md)
+	}
+	md, _ = body(t, c, 7)
+	if want := "Files: ![](http://bbs.example.com/download/file.php?id=1)\n\n[b & c.txt](http://bbs.example.com/download/file.php?id=2)"; md != want {
+		t.Errorf("附件：%q\n应为 %q", md, want)
+	}
+	md, _ = body(t, c, 8)
+	if md != "\\[b\\]not bbcode\\[/b\\]" {
+		t.Errorf("关了 BBCode 的：%q", md)
+	}
+}
+
+func TestImportFlarum(t *testing.T) {
+	ctx := context.Background()
+	mdb := loadFixture(t, "flarum")
+	src, err := NewFlarum(ctx, mdb, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, rep := importInto(t, src, Options{BaseURL: "https://forum.example.com"})
+	c := s.DB()
+
+	if rep.Users != 5 || rep.NoPassword != 1 || rep.PlaceholderEmail != 1 || rep.Guest != "游客" || rep.SkippedThreads != 1 || rep.Fallback != "旧帖" {
+		t.Errorf("报告：%+v", rep)
+	}
+	admin := login(t, s, "admin")
+	if admin.Role != "admin" || !admin.CreatedAt.Equal(time.Date(2020, 9, 13, 12, 26, 40, 0, time.UTC)) {
+		t.Errorf("管理员：%s %v", admin.Role, admin.CreatedAt)
+	}
+	if u := login(t, s, "cat"); u.Role != "moderator" {
+		t.Errorf("版主：%s", u.Role)
+	}
+	sus, err := c.User.Query().Where(user.Username("suspended")).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sus.BanKind == nil || *sus.BanKind != user.BanKindBan || sus.BanUntil == nil || sus.BanUntil.Year() != 2099 {
+		t.Errorf("停用：%v %v", sus.BanKind, sus.BanUntil)
+	}
+
+	// 版块：主标签、子标签跟在后面，受限的和次要标签不要，中文 slug 换成 f1
+	bs, err := c.Board.Query().Order(board.ByPosition()).All(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, b := range bs {
+		names = append(names, fmt.Sprintf("%d:%s:%s:%d", b.ID, b.Slug, b.Name, b.ThreadCount))
+	}
+	if want := []string{"1:f1:综合:1", "2:dev:Dev:0", "3:go:Go:1", "5:imported:旧帖:1"}; !slices.Equal(names, want) {
+		t.Errorf("版块：%v\n应为 %v", names, want)
+	}
+	if v, err := c.Setting.Query().Where(setting.Key(SlugsSetting)).Only(ctx); err != nil || v.Value != `{"综合":"f1"}` {
+		t.Errorf("改了的 slug：%v %v", v, err)
+	}
+
+	var tids []int
+	ths, _ := c.Thread.Query().Order(thread.ByID()).All(ctx)
+	for _, th := range ths {
+		tids = append(tids, th.ID)
+	}
+	if !slices.Equal(tids, []int{1, 2, 5, 6}) {
+		t.Errorf("主题：%v", tids)
+	}
+	t1, _ := c.Thread.Get(ctx, 1)
+	if t1.Title != "Hello <Flarum> & co" || !t1.Pinned || t1.ReplyCount != 2 || t1.ReactionCount != 3 || t1.BoardID != 1 {
+		t.Errorf("主题 1：%+v", t1)
+	}
+	if t2, _ := c.Thread.Get(ctx, 2); !t2.Locked || t2.BoardID != 3 {
+		t.Errorf("主题 2：%+v", t2)
+	}
+	if t6, _ := c.Thread.Get(ctx, 6); t6.DeletedAt == nil {
+		t.Error("藏起来的讨论应该是删了的")
+	}
+
+	if got, want := floors(t, c, 1), []string{"1:admin", "3:cat", "4:游客"}; !slices.Equal(got, want) {
+		t.Errorf("主题 1 的楼层：%v", got)
+	}
+	if got, want := floors(t, c, 2), []string{"5:cat", "6:suspended:删"}; !slices.Equal(got, want) {
+		t.Errorf("主题 2 的楼层：%v", got)
+	}
+	p1, err := c.Post.Get(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "**粗体** *斜体* `代码` 1 < 2\n\nSee [the Go question](/t/2#f1)"; p1.Body != want {
+		t.Errorf("Markdown：%q\n应为 %q", p1.Body, want)
+	}
+	if p1.EditedAt == nil || !p1.EditedAt.Equal(time.Date(2020, 9, 13, 13, 5, 0, 0, time.UTC)) {
+		t.Errorf("编辑时间：%v", p1.EditedAt)
+	}
+	has(t, "Markdown", p1.BodyHTML, "<strong>粗体</strong>", "<code>代码</code>", "1 &lt; 2", `href="/t/2#f1"`)
+	md, html := body(t, c, 3)
+	if want := "@admin [#1](/t/1#f1) 同意 @suspended @Gone\n**BBCode 也行** ![](https://forum.example.com/assets/files/a.png)"; md != want {
+		t.Errorf("提到：%q\n应为 %q", md, want)
+	}
+	has(t, "提到", html, `href="/u/admin"`, `href="/u/suspended"`, "<strong>BBCode 也行</strong>")
+	md, _ = body(t, c, 5)
+	if md != "```go\nif a < b {\n}\n```" {
+		t.Errorf("代码：%q", md)
+	}
+	md, _ = body(t, c, 9)
+	if md != "- 第一\n- 第二" {
+		t.Errorf("列表：%q", md)
+	}
+}

@@ -59,6 +59,16 @@ func (s *Service) setting(ctx context.Context, key string) (string, error) {
 	return value, nil
 }
 
+// ImportedFrom 是论坛从哪里导入的（discuz、phpbb、flarum，没导入过是空的），和改了 slug 的版块（JSON）。
+// 键和 importer.SourceSetting、importer.SlugsSetting 一样；访问旧地址的人靠它跳到新地址。
+func (s *Service) ImportedFrom(ctx context.Context) (kind, slugs string) {
+	kind, _ = s.setting(ctx, "import.source")
+	if kind != "" {
+		slugs, _ = s.setting(ctx, "import.slugs")
+	}
+	return kind, slugs
+}
+
 // putSetting 在事务里写一个设置，值为空字符串时删掉这一行。
 func (s *Service) putSetting(ctx context.Context, tx *ent.Tx, key, value string) error {
 	row, err := tx.Setting.Query().Where(setting.Key(key)).Only(ctx)

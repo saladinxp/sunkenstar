@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"sunkenstar/internal/auth"
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/changelog"
@@ -99,6 +100,24 @@ func TestUsersAndSessions(t *testing.T) {
 		formErr(t, err, "login", "err.login_failed")
 		_, err = s.Authenticate(ctx, "nobody", "password123")
 		formErr(t, err, "login", "err.login_failed")
+
+		// 导入的旧哈希（这里是 Discuz 的 md5 加盐）：密码错不动它，密码对了登录并换成 argon2id。
+		legacy := auth.DiscuzHash("4dd419ae72eaeb121cd03c4160d714bf", "a1B2c3")
+		s.DB().User.UpdateOneID(second.ID).SetPasswordHash(legacy).ExecX(ctx)
+		_, err = s.Authenticate(ctx, "dog", "旧密码 pass2")
+		formErr(t, err, "login", "err.login_failed")
+		if h := s.DB().User.GetX(ctx, second.ID).PasswordHash; h != legacy {
+			t.Fatalf("密码错了不该改哈希：%s", h)
+		}
+		if _, err := s.Authenticate(ctx, "dog", "旧密码 pass1"); err != nil {
+			t.Fatalf("旧哈希登录：%v", err)
+		}
+		if h := s.DB().User.GetX(ctx, second.ID).PasswordHash; auth.NeedsRehash(h) {
+			t.Fatalf("登录以后应该换成 argon2id：%s", h)
+		}
+		if _, err := s.Authenticate(ctx, "dog", "旧密码 pass1"); err != nil {
+			t.Fatalf("换了哈希以后再登录：%v", err)
+		}
 
 		token, _, err := s.CreateSession(ctx, second.ID, "203.0.113.9", "test")
 		if err != nil {

@@ -169,6 +169,15 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*en
 	if !ok {
 		return nil, FormError{"login": "err.login_failed"}
 	}
+	// 从别的论坛导入的旧哈希（或者以前的参数）：密码对了，顺手换成现在的 argon2id。
+	// 换不成（比如正在切换服务器、写入冻结）也不影响这次登录，下次再换。
+	if auth.NeedsRehash(u.PasswordHash) {
+		if h, err := auth.HashPassword(password); err == nil {
+			if nu, err := s.db.User.UpdateOne(u).SetPasswordHash(h).Save(ctx); err == nil {
+				u = nu
+			}
+		}
+	}
 	// 密码对了才告诉对方被封禁了，免得别人拿用户名就能试出谁被封了。
 	if r := s.Restriction(u); r.Ban() {
 		return nil, &BannedError{Until: r.Until, Reason: r.Reason}

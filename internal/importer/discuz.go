@@ -1,0 +1,485 @@
+package importer
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"html"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"sunkenstar/internal/auth"
+)
+
+// Discuz 是 Discuz! X（X2.5 到 X5，UTF-8 版）的数据库。
+// 用户在 common_member（和不活跃用户的 common_member_archive），密码在 UCenter 的 members 表里，
+// 版块在 forum_forum，主题在 forum_thread，楼层在 forum_post（帖子分表时还有 forum_post_1……）。
+type Discuz struct {
+	DB       *sql.DB
+	Prefix   string  // 表名前缀，一般是 pre_
+	UC       *sql.DB // UCenter 的库，为空时和论坛同一个库
+	UCPrefix string  // UCenter 的表名前缀，默认是前缀加 ucenter_
+
+	posts    []string // 楼层表
+	position bool     // 楼层表有 position 列（X2.5 以后）
+	attach   bool     // 有附件表
+}
+
+// NewDiscuz 检查库里的表。prefix 为空时自己找。
+func NewDiscuz(ctx context.Context, db *sql.DB, prefix string, uc *sql.DB, ucPrefix string) (*Discuz, error) {
+	if prefix == "" {
+		p, err := DetectPrefix(ctx, db, "forum_post", "common_member", "forum_thread")
+		if err != nil {
+			return nil, err
+		}
+		prefix = p
+	}
+	d := &Discuz{DB: db, Prefix: prefix, UC: uc, UCPrefix: ucPrefix}
+	if d.UC == nil {
+		d.UC = db
+	}
+	if d.UCPrefix == "" {
+		d.UCPrefix = prefix + "ucenter_"
+	}
+	all, err := tables(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range []string{"common_member", "forum_forum", "forum_thread", "forum_post"} {
+		if !all[prefix+t] {
+			return nil, fmt.Errorf("库里没有 %s%s 这张表，不像是 Discuz! X 的库", prefix, t)
+		}
+	}
+	split := regexp.MustCompile(`^` + regexp.QuoteMeta(prefix) + `forum_post_\d+$`)
+	d.posts = []string{prefix + "forum_post"}
+	for t := range all {
+		if split.MatchString(t) {
+			d.posts = append(d.posts, t)
+		}
+	}
+	slices.Sort(d.posts[1:])
+	cols, err := columns(ctx, db, prefix+"forum_post")
+	if err != nil {
+		return nil, err
+	}
+	d.position = cols["position"]
+	d.attach = all[prefix+"forum_attachment"]
+	return d, nil
+}
+
+func (d *Discuz) Kind() string         { return "discuz" }
+func (d *Discuz) t(name string) string { return quote(d.Prefix + name) }
+
+func (d *Discuz) Users(ctx context.Context, fn func(User) error) error {
+	all, err := tables(ctx, d.DB)
+	if err != nil {
+		return err
+	}
+	ucTables := all
+	if d.UC != d.DB {
+		if ucTables, err = tables(ctx, d.UC); err != nil {
+			return err
+		}
+	}
+	hasUC := ucTables[d.UCPrefix+"members"]
+	// UCenter 在同一个库里时连表查，在别的库时先把密码读进来。
+	var pw map[int][2]string
+	if hasUC && d.UC != d.DB {
+		pw = map[int][2]string{}
+		err := each(ctx, d.UC, "SELECT uid, password, salt FROM "+quote(d.UCPrefix+"members"), func(r *sql.Rows) error {
+			var uid int
+			var p, s string
+			if err := r.Scan(&uid, &p, &s); err != nil {
+				return err
+			}
+			pw[uid] = [2]string{p, s}
+			return nil
+		})
+		if err != nil {
+			return fmt.Errorf("读 UCenter 的密码：%w", err)
+		}
+	}
+	sel := func(table string) string {
+		q := "SELECT m.uid, m.username, m.email, m.regdate, m.adminid, m.groupid, m.groupexpiry, m.emailstatus, "
+		if hasUC && d.UC == d.DB {
+			q += "COALESCE(uc.password, ''), COALESCE(uc.salt, '') FROM " + d.t(table) + " m LEFT JOIN " + quote(d.UCPrefix+"members") + " uc ON uc.uid = m.uid"
+		} else {
+			q += "'', '' FROM " + d.t(table) + " m"
+		}
+		return q
+	}
+	query := sel("common_member")
+	if all[d.Prefix+"common_member_archive"] {
+		// 很久没登录的用户被 Discuz 挪到了归档表里。
+		query += " UNION ALL " + sel("common_member_archive")
+	}
+	query += " ORDER BY 1"
+	return each(ctx, d.DB, query, func(r *sql.Rows) error {
+		var u User
+		var regdate, expiry int64
+		var adminid, groupid, emailstatus int
+		var pass, salt string
+		if err := r.Scan(&u.ID, &u.Name, &u.Email, &regdate, &adminid, &groupid, &expiry, &emailstatus, &pass, &salt); err != nil {
+			return err
+		}
+		if pw != nil {
+			p := pw[u.ID]
+			pass, salt = p[0], p[1]
+		}
+		u.Name = html.UnescapeString(u.Name)
+		u.Created = unix(regdate)
+		u.Verified = emailstatus == 1
+		switch adminid {
+		case 1:
+			u.Role = "admin"
+		case 2, 3:
+			u.Role = "moderator"
+		}
+		switch groupid {
+		case 4: // 禁止发言
+			u.Ban = "mute"
+		case 5, 6: // 禁止访问、禁止 IP
+			u.Ban = "ban"
+		}
+		if u.Ban != "" {
+			u.BanUntil = unix(expiry)
+		}
+		pass = strings.TrimSpace(pass)
+		switch {
+		case len(pass) == 32 && salt != "":
+			u.Hash = auth.DiscuzHash(pass, salt)
+		case salt == "":
+			u.Hash = pass // 新版 UCenter 用 password_hash（bcrypt），盐是空的
+		}
+		return fn(u)
+	})
+}
+
+func (d *Discuz) Boards(ctx context.Context) ([]Board, error) {
+	type row struct {
+		fid, fup, order, status int
+		typ, name, desc, view   string
+		password                string
+	}
+	var rows []row
+	err := each(ctx, d.DB, "SELECT f.fid, f.fup, f.type, f.name, f.status, f.displayorder, COALESCE(ff.description, ''), COALESCE(ff.viewperm, ''), COALESCE(ff.password, '') FROM "+
+		d.t("forum_forum")+" f LEFT JOIN "+d.t("forum_forumfield")+" ff ON ff.fid = f.fid ORDER BY f.displayorder, f.fid", func(r *sql.Rows) error {
+		var x row
+		if err := r.Scan(&x.fid, &x.fup, &x.typ, &x.name, &x.status, &x.order, &x.desc, &x.view, &x.password); err != nil {
+			return err
+		}
+		rows = append(rows, x)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	byID := map[int]row{}
+	for _, x := range rows {
+		byID[x.fid] = x
+	}
+	private := func(x row) bool {
+		// 隐藏的、有访问密码的、只许部分用户组看的（游客组 7 不在里面），都算不公开。
+		if x.status != 1 || x.password != "" {
+			return true
+		}
+		if v := strings.TrimSpace(x.view); v != "" && !slices.Contains(strings.Fields(v), "7") {
+			return true
+		}
+		return false
+	}
+	board := func(x row) Board {
+		return Board{ID: x.fid, Name: html.UnescapeString(x.name), Description: stripHTML(x.desc), Private: private(x)}
+	}
+	// 按首页的顺序：分区 → 版块 → 子版块。
+	var out []Board
+	added := map[int]bool{}
+	var addForum func(x row, parentPrivate bool)
+	addForum = func(x row, parentPrivate bool) {
+		if added[x.fid] {
+			return
+		}
+		added[x.fid] = true
+		b := board(x)
+		b.Private = b.Private || parentPrivate
+		out = append(out, b)
+		for _, s := range rows {
+			if s.typ == "sub" && s.fup == x.fid {
+				addForum(s, b.Private)
+			}
+		}
+	}
+	for _, g := range rows {
+		if g.typ != "group" {
+			continue
+		}
+		for _, f := range rows {
+			if f.typ == "forum" && f.fup == g.fid {
+				addForum(f, false)
+			}
+		}
+	}
+	// 不在任何分区下的版块、找不到上级的子版块。
+	for _, f := range rows {
+		if f.typ == "forum" || f.typ == "sub" {
+			addForum(f, f.typ == "sub" && byID[f.fup].fid != 0 && private(byID[f.fup]))
+		}
+	}
+	return out, nil
+}
+
+func (d *Discuz) Threads(ctx context.Context, fn func(Thread) error) error {
+	return each(ctx, d.DB, "SELECT tid, fid, authorid, subject, dateline, displayorder, closed FROM "+d.t("forum_thread")+" ORDER BY tid", func(r *sql.Rows) error {
+		var t Thread
+		var dateline int64
+		var order, closed int
+		if err := r.Scan(&t.ID, &t.BoardID, &t.AuthorID, &t.Title, &dateline, &order, &closed); err != nil {
+			return err
+		}
+		if order == -4 || closed > 1 {
+			return nil // 草稿；移动以后留下的跳转（closed 是新主题的 ID）
+		}
+		t.Title = html.UnescapeString(t.Title)
+		t.Created = unix(dateline)
+		t.Pinned = order > 0
+		t.Locked = closed == 1
+		t.Deleted = order < 0 // 回收站、待审核、已忽略
+		return fn(t)
+	})
+}
+
+func (d *Discuz) Posts(ctx context.Context, body bool, fn func(Post) error) error {
+	order := "dateline"
+	if d.position {
+		order = "position"
+	}
+	msg := "''"
+	if body {
+		msg = "message"
+	}
+	var parts []string
+	for _, t := range d.posts {
+		parts = append(parts, "SELECT pid, tid, authorid, anonymous, "+order+", dateline, invisible, status, htmlon, bbcodeoff, attachment, "+msg+" FROM "+quote(t))
+	}
+	query := strings.Join(parts, " UNION ALL ") + " ORDER BY 1"
+	return each(ctx, d.DB, query, func(r *sql.Rows) error {
+		var p Post
+		var anonymous, invisible, status, htmlon, bbcodeoff, attachment int
+		var dateline int64
+		if err := r.Scan(&p.ID, &p.ThreadID, &p.AuthorID, &anonymous, &p.Order, &dateline, &invisible, &status, &htmlon, &bbcodeoff, &attachment, &p.Body); err != nil {
+			return err
+		}
+		if anonymous == 1 {
+			p.AuthorID = 0 // 匿名发的：不能把是谁带过来
+		}
+		p.Created = unix(dateline)
+		p.Deleted = invisible < 0 || status&1 == 1 // 回收站、待审核、被屏蔽
+		var flags []string
+		if htmlon&1 == 1 {
+			flags = append(flags, "html")
+		}
+		if bbcodeoff == 1 {
+			flags = append(flags, "nobbcode")
+		}
+		if attachment > 0 {
+			flags = append(flags, "attach")
+		}
+		p.BodyExtra = strings.Join(flags, " ")
+		return fn(p)
+	})
+}
+
+func (d *Discuz) Reactions(ctx context.Context, fn func(Reaction) error) error {
+	all, err := tables(ctx, d.DB)
+	if err != nil {
+		return err
+	}
+	// 主题的"推荐"算第一楼的赞，回帖的"支持"算那一楼的赞。
+	if all[d.Prefix+"forum_memberrecommend"] {
+		err := each(ctx, d.DB, "SELECT p.pid, r.recommenduid, r.dateline FROM "+d.t("forum_memberrecommend")+" r JOIN "+d.t("forum_post")+" p ON p.tid = r.tid AND p.first = 1", func(r *sql.Rows) error {
+			var x Reaction
+			var dateline int64
+			if err := r.Scan(&x.PostID, &x.UserID, &dateline); err != nil {
+				return err
+			}
+			x.Emoji, x.Created = "👍", unix(dateline)
+			return fn(x)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	if all[d.Prefix+"forum_hotreply_member"] {
+		return each(ctx, d.DB, "SELECT pid, uid, dateline FROM "+d.t("forum_hotreply_member")+" WHERE attitude = 1", func(r *sql.Rows) error {
+			var x Reaction
+			var dateline int64
+			if err := r.Scan(&x.PostID, &x.UserID, &dateline); err != nil {
+				return err
+			}
+			x.Emoji, x.Created = "👍", unix(dateline)
+			return fn(x)
+		})
+	}
+	return nil
+}
+
+var (
+	// [i=s] 本帖最后由 阿猫 于 2020-1-2 03:04 编辑 [/i]
+	dzEditNote = regexp.MustCompile(`(?s)\[i=s\]\s*本帖最后由.*?编辑\s*\[/i\]\s*|\[i=s\]\s*This post was last edited by.*?\[/i\]\s*`)
+	dzSmiley   = regexp.MustCompile(`\{:\d+_\d+:\}`)
+	// 回复时自动生成的引用头：[quote][size=2][url=forum.php?mod=redirect&goto=findpost&pid=12&ptid=3][color=#999999]阿猫 发表于 2020-1-2 03:04[/color][/url][/size]
+	dzQuoteHead = regexp.MustCompile(`(?s)\[quote\]\s*\[size=2\]\s*\[url=[^\]]*?pid=(\d+)[^\]]*\]\s*\[color=[^\]]*\](.+?) (?:发表于|發表於|posted on) [^\[]*\[/color\]\s*\[/url\]\s*\[/size\]\s*`)
+	// 回复某层时的提示：[b]回复 [url=…pid=12…]2#[/url] [i]阿猫[/i] [/b]
+	dzReplyHead = regexp.MustCompile(`(?s)^\s*\[b\]\s*(?:回复|回復|Reply)\s*\[url=[^\]]*?pid=(\d+)[^\]]*\][^\[]*\[/url\]\s*\[i\](.*?)\[/i\]\s*\[/b\]\s*`)
+	dzAttachRe  = regexp.MustCompile(`\[attach(?:img)?\](\d+)\[/attach(?:img)?\]`)
+)
+
+func (d *Discuz) Markdown(ctx context.Context, p Post, x *Index) (string, error) {
+	flags := strings.Fields(p.BodyExtra)
+	src := strings.ReplaceAll(p.Body, "\r\n", "\n")
+	if slices.Contains(flags, "html") {
+		src = htmlToText(src)
+	}
+	src = dzEditNote.ReplaceAllString(src, "")
+	src = dzSmiley.ReplaceAllString(src, "")
+	src = dzQuoteHead.ReplaceAllStringFunc(src, func(m string) string {
+		s := dzQuoteHead.FindStringSubmatch(m)
+		return `[quote="` + strings.ReplaceAll(strings.TrimSpace(s[2]), `"`, "") + `" post_id=` + s[1] + "]"
+	})
+	reply := ""
+	if m := dzReplyHead.FindStringSubmatch(src); m != nil {
+		pid, _ := strconv.Atoi(m[1])
+		if l := x.PostURL(pid); l != "" {
+			_, floor, _ := x.Floor(pid)
+			reply = "@" + strings.TrimSpace(m[2]) + " [#" + strconv.Itoa(floor) + "](" + l + ")\n\n"
+			src = src[len(m[0]):]
+		}
+	}
+	files, err := d.attachments(ctx, p, flags)
+	if err != nil {
+		return "", err
+	}
+	used := map[int]bool{}
+	if slices.Contains(flags, "nobbcode") {
+		md := (&Converter{}).ToMarkdown(strings.NewReplacer("[", "\x01").Replace(src))
+		return reply + strings.ReplaceAll(md, "\x01", "\\["), nil
+	}
+	c := &Converter{
+		Link: x.Rewrite,
+		Attach: func(name, attr, text string) string {
+			aid, _ := strconv.Atoi(strings.TrimSpace(text))
+			f, ok := files[aid]
+			if !ok {
+				return ""
+			}
+			used[aid] = true
+			return f.markdown(x)
+		},
+		Quote: func(a map[string]string) string { return quoteHead(x, a) },
+	}
+	md := reply + c.ToMarkdown(src)
+	// 没有插进正文的附件，Discuz 显示在楼层下面：接在最后。
+	var rest []string
+	for _, aid := range sortedKeys(files) {
+		if !used[aid] {
+			rest = append(rest, files[aid].markdown(x))
+		}
+	}
+	if len(rest) > 0 {
+		md += "\n\n" + strings.Join(rest, "\n")
+	}
+	return md, nil
+}
+
+// dzFile 是 Discuz 的一个附件。
+type dzFile struct {
+	name, path string
+	image      bool
+}
+
+func (f dzFile) markdown(x *Index) string {
+	u := x.OldURL("data/attachment/forum/" + f.path)
+	name := strings.NewReplacer("[", "", "]", "", "\n", " ").Replace(f.name)
+	switch {
+	case u == "":
+		return "\\[" + x.Attachment() + "：" + escapeText(name, false) + "\\]"
+	case f.image:
+		return "![](" + (&Converter{}).url(u) + ")"
+	default:
+		return "[" + escapeText(name, false) + "](" + (&Converter{}).url(u) + ")"
+	}
+}
+
+// attachments 查出这层楼的附件（附件分在 forum_attachment_0 到 _9 十张表里）。
+func (d *Discuz) attachments(ctx context.Context, p Post, flags []string) (map[int]dzFile, error) {
+	if !d.attach || (!slices.Contains(flags, "attach") && !dzAttachRe.MatchString(p.Body)) {
+		return nil, nil
+	}
+	var tid int
+	err := d.DB.QueryRowContext(ctx, "SELECT tableid FROM "+d.t("forum_attachment")+" WHERE pid = ? LIMIT 1", p.ID).Scan(&tid)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if tid < 0 || tid > 9 {
+		return nil, nil
+	}
+	out := map[int]dzFile{}
+	err = each(ctx, d.DB, "SELECT aid, filename, attachment, isimage FROM "+d.t("forum_attachment_"+strconv.Itoa(tid))+" WHERE pid = ?", func(r *sql.Rows) error {
+		var aid, isimage int
+		var f dzFile
+		if err := r.Scan(&aid, &f.name, &f.path, &isimage); err != nil {
+			return err
+		}
+		f.image = isimage != 0
+		out[aid] = f
+		return nil
+	}, p.ID)
+	return out, err
+}
+
+// quoteHead 是引用块的第一行：@作者，知道原楼层时再链过去。
+func quoteHead(x *Index, a map[string]string) string {
+	author := strings.TrimSpace(a[""])
+	if author == "" {
+		return ""
+	}
+	head := "@" + author
+	if strings.ContainsAny(author, " \t") {
+		head = "**" + strings.NewReplacer("*", "", "_", "").Replace(author) + "**"
+	}
+	if pid, err := strconv.Atoi(a["post_id"]); err == nil {
+		if l := x.PostURL(pid); l != "" {
+			_, floor, _ := x.Floor(pid)
+			head += " [#" + strconv.Itoa(floor) + "](" + l + ")"
+		}
+	}
+	return head
+}
+
+var (
+	htmlBreakRe = regexp.MustCompile(`(?i)<br\s*/?>|</p>|</div>|</li>|</tr>`)
+	htmlTagRe   = regexp.MustCompile(`(?s)<[^>]*>`)
+)
+
+// htmlToText 把旧帖子里的 HTML（Discuz 允许管理员发 HTML）变成纯文字，换行留着。
+func htmlToText(s string) string {
+	s = htmlBreakRe.ReplaceAllString(s, "\n")
+	return html.UnescapeString(htmlTagRe.ReplaceAllString(s, ""))
+}
+
+// stripHTML 是一行纯文字（版块介绍）。
+func stripHTML(s string) string { return cleanLine(htmlToText(s)) }
+
+func sortedKeys[V any](m map[int]V) []int {
+	keys := make([]int, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}

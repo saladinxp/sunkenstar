@@ -4,10 +4,8 @@ package auth
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -37,31 +35,17 @@ func HashPassword(password string) (string, error) {
 }
 
 // VerifyPassword 校验密码。参数从哈希串里读取，所以以后调高参数，旧哈希仍然能验证。
-func VerifyPassword(password, encoded string) (bool, error) {
-	parts := strings.Split(encoded, "$")
-	if len(parts) != 6 || parts[1] != "argon2id" {
-		return false, errors.New("auth: unsupported hash format")
+// 除了自己的 argon2id，也认从别的论坛导入的哈希（见 legacy.go），对了以后用 NeedsRehash 判断要不要换掉。
+func VerifyPassword(password, encoded string) (bool, error) { return verify(password, encoded, false) }
+
+func verify(password, encoded string, nested bool) (bool, error) {
+	if strings.HasPrefix(encoded, "$argon2id$") {
+		return verifyArgon2(password, encoded, "argon2id")
 	}
-	var version int
-	if _, err := fmt.Sscanf(parts[2], "v=%d", &version); err != nil || version != argon2.Version {
-		return false, errors.New("auth: unsupported argon2 version")
+	if nested && strings.HasPrefix(encoded, "$CP$") {
+		return false, errUnsupported // $CP$ 里面不会再套 $CP$
 	}
-	var memory, iterations uint32
-	var threads uint8
-	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &iterations, &threads); err != nil {
-		return false, errors.New("auth: bad argon2 params")
-	}
-	b64 := base64.RawStdEncoding
-	salt, err := b64.DecodeString(parts[4])
-	if err != nil {
-		return false, errors.New("auth: bad salt")
-	}
-	want, err := b64.DecodeString(parts[5])
-	if err != nil {
-		return false, errors.New("auth: bad hash")
-	}
-	got := argon2.IDKey([]byte(password), salt, iterations, memory, threads, uint32(len(want)))
-	return subtle.ConstantTimeCompare(got, want) == 1, nil
+	return verifyLegacy(password, encoded)
 }
 
 // NewToken 生成 32 字节随机令牌（base64url）。

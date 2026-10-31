@@ -77,6 +77,8 @@ func run(args []string) error {
 		return switchDBCmd(args)
 	case "sync":
 		return syncCmd(args)
+	case "import":
+		return importCmd(args)
 	case "migrate":
 		return migrate(args)
 	case "reset-password":
@@ -89,7 +91,7 @@ func run(args []string) error {
 		fmt.Printf("sunkenstar %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
 		return nil
 	case "help", "-h", "--help":
-		fmt.Println("用法：sunkenstar [serve|migrate|upgrade|backup|restore|switch-db|sync|reset-password|seed|healthcheck|version] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
+		fmt.Println("用法：sunkenstar [serve|migrate|upgrade|backup|restore|switch-db|sync|import|reset-password|seed|healthcheck|version] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
 		return nil
 	}
 	return fmt.Errorf("未知命令 %q，运行 sunkenstar help 查看用法", cmd)
