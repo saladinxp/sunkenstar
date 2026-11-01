@@ -122,8 +122,13 @@ func TestHeroArtAdmin(t *testing.T) {
 		t.Fatal("纳米风格的品牌卡里应该有插画")
 	}
 	e.do(guest, "GET", "/skin/clean?next=/", nil, nil)
-	if _, page = e.do(guest, "GET", "/", nil, nil); strings.Contains(page, art.Image) {
+	_, page = e.do(guest, "GET", "/", nil, nil)
+	if _, body, _ := strings.Cut(page, "<body"); strings.Contains(body, art.Image) {
 		t.Fatal("简洁风格不显示插画")
+	}
+	// 首页的分享卡片用插画当配图（<head> 里，哪种风格都有）。
+	if !strings.Contains(page, `<meta property="og:image" content="http://`) || !strings.Contains(page, art.Image+`">`) {
+		t.Fatal("首页的分享卡片应该用插画")
 	}
 
 	// 管理页：预览已经保存的插画，表单里是当前设置，有“去掉插画”。

@@ -41,7 +41,12 @@ func (s *Server) top(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.TopPage(s.page(r, i18n.T(ctx, "top.title")), views.TopData{R: rk, Sunk: sunk}))
+	pg := s.page(r, i18n.T(ctx, "top.title"))
+	pg.Canonical = "/top"
+	if p != forum.PeriodWeek {
+		pg.Canonical += "?period=" + string(p)
+	}
+	s.render(w, r, http.StatusOK, views.TopPage(pg, views.TopData{R: rk, Sunk: sunk}))
 }
 
 // cachedRankings 是某个时间段的排行榜。过了零点（或者周一、一号）时间段换了，缓存跟着作废。

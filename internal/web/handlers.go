@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -32,12 +33,16 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, s.assets.url("favicon.svg"), http.StatusMovedPermanently)
 	})
-	mux.HandleFunc("GET /robots.txt", robots)
+	mux.HandleFunc("GET /robots.txt", s.robots)
+	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
+	mux.HandleFunc("GET /feed.xml", s.siteFeed)
 	mux.HandleFunc("GET /healthz", s.healthz)
 
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /b/{slug}", s.board)
+	mux.HandleFunc("GET /b/{slug}/feed.xml", s.boardFeed)
 	mux.HandleFunc("GET /t/{id}", s.thread)
+	mux.HandleFunc("GET /t/{id}/feed.xml", s.threadFeed)
 	mux.HandleFunc("POST /t/{id}/reply", s.requireUser(s.reply))
 	mux.HandleFunc("GET /t/{id}/new", s.newPosts)
 	mux.HandleFunc("GET /t/{id}/poll", s.pollCard)
@@ -182,11 +187,6 @@ func (s *Server) parseForm(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func robots(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	_, _ = w.Write([]byte("User-agent: *\nDisallow: /admin\nDisallow: /new\nDisallow: /login\nDisallow: /register\nDisallow: /lang/\nDisallow: /search\n"))
-}
-
 func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
@@ -255,7 +255,25 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 			s.log.Warn("读今日看点失败", "err", err)
 		}
 	}
-	s.render(w, r, http.StatusOK, views.ListPage(s.page(r, title), d))
+	p := s.page(r, title)
+	p.Canonical = pagedURL("/", d.Page)
+	if b != nil {
+		p.Canonical = pagedURL("/b/"+b.Slug, d.Page)
+		p.Desc = b.Description
+		p.Feeds = append([]views.FeedLink{views.BoardFeed(ctx, p.SiteName, b)}, p.Feeds...)
+	}
+	if d.Hero && d.Art.On() {
+		p.Share.Image = d.Art.Image
+	}
+	s.render(w, r, http.StatusOK, views.ListPage(p, d))
+}
+
+// pagedURL 是列表的规范地址：第一页不带页码。排序、密度这些参数不算，搜索引擎只收一份。
+func pagedURL(path string, page int) string {
+	if page > 1 {
+		return path + "?page=" + strconv.Itoa(page)
+	}
+	return path
 }
 
 // ---- 帖子 ----
@@ -405,7 +423,29 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 			return
 		}
 	}
+	// 1 楼给搜索引擎和分享卡片用（描述、配图、结构化数据），第一页以外另外查一次。
+	if page == 1 && len(posts) > 0 && posts[0].Floor == 1 && posts[0].DeletedAt == nil {
+		d.OP = posts[0]
+	} else if page > 1 {
+		if d.OP, err = s.svc.PostAt(ctx, t.ID, 1); err != nil && !errors.Is(err, forum.ErrNotFound) {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	p := s.page(r, t.Title)
+	p.Canonical = pagedURL("/t/"+strconv.Itoa(t.ID), page)
+	p.Share = views.Share{Article: true, Published: t.CreatedAt, Image: t.VideoCover}
+	if d.OP != nil {
+		p.Desc = views.Excerpt(d.OP.BodyHTML, 120)
+		if p.Share.Image == "" {
+			p.Share.Image = views.FirstImage(d.OP.BodyHTML)
+		}
+	}
+	if t.DeletedAt != nil {
+		p.NoIndex = true // 删掉的主题只有版主看得到
+	} else {
+		p.Feeds = append([]views.FeedLink{views.ThreadFeed(ctx, t)}, p.Feeds...)
+	}
 	if t.DeletedAt == nil {
 		p.LiveThread = t.ID
 		if p.User != nil {
@@ -694,7 +734,21 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.UserPage(s.page(r, u.Username), d))
+	p := s.page(r, u.Username)
+	p.Canonical = "/u/" + url.PathEscape(u.Username)
+	if q := (url.Values{}); d.Tab != "" || d.Page > 1 {
+		if d.Tab != "" {
+			q.Set("tab", d.Tab)
+		}
+		if d.Page > 1 {
+			q.Set("page", strconv.Itoa(d.Page))
+		}
+		p.Canonical += "?" + q.Encode()
+	}
+	if d.Tab == "bookmarks" {
+		p.NoIndex = true // 收藏只有本人看得到
+	}
+	s.render(w, r, http.StatusOK, views.UserPage(p, d))
 }
 
 // userData 准备个人主页要显示的东西（改头衔出错时也用它重新显示）。

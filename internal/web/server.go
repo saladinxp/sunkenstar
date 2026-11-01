@@ -293,6 +293,9 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 		Mode:     modeOf(r),
 		Density:  densityOf(r),
 	}
+	site, _ := s.siteURL(r)
+	p.Origin = strings.TrimRight(site, "/")
+	p.Feeds = []views.FeedLink{views.SiteFeed(r.Context(), p.SiteName)}
 	p.UpdateReady = p.IsAdmin() && s.upd.Available()
 	p.Moving = movingOf(r.Context())
 	p.Ban = s.svc.Restriction(p.User)

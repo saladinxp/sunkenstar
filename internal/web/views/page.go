@@ -64,6 +64,14 @@ type Page struct {
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 
 	Community *forum.Stats // 登录、注册、找回密码页左边的社区数字（一分钟缓存），别的页面是 nil
+
+	// 给搜索引擎和分享用的（见 seo.go），页面上看不见。
+	Origin    string     // 站点对外的地址（结尾没有 /），拼绝对地址用
+	Canonical string     // 这一页的规范地址（站内路径和查询串），空表示不写
+	Desc      string     // 这一页的描述，空时用站点介绍
+	Feeds     []FeedLink // 这一页能订阅的 Atom，第一个放在页脚
+	Share     Share      // 分享卡片的配图和类型
+	NoIndex   bool       // 不让搜索引擎收录（删掉的主题只有版主看得到）
 }
 
 // density 是 <html> 上的列表密度，没设置时是舒适。
@@ -210,6 +218,7 @@ type ThreadData struct {
 	Revote     bool                 // 没开 JS 时点了"改投"（?revote=1），投票卡显示成表单
 	Draws      []*ent.Draw          // 抽过的楼（第一页才查），显示在 1 楼正文下面
 	SunkDay    string               // 最近一次被"今日沉星"捞起来是哪天，没捞过为空
+	OP         *ent.Post            // 1 楼（没删时），给搜索引擎的结构化数据用；第一页以外也查
 }
 
 // SearchData 是搜索页。

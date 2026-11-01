@@ -17,7 +17,28 @@ templ Layout(p Page) {
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ pageTitle(p) }</title>
-			<meta name="description" content={ p.desc(ctx) }/>
+			<meta name="description" content={ p.metaDesc(ctx) }/>
+			if p.NoIndex {
+				<meta name="robots" content="noindex"/>
+			}
+			if p.Canonical != "" && p.Origin != "" {
+				<link rel="canonical" href={ templ.SafeURL(p.Abs(p.Canonical)) }/>
+				<meta property="og:url" content={ p.Abs(p.Canonical) }/>
+			}
+			<meta property="og:site_name" content={ p.SiteName }/>
+			<meta property="og:title" content={ p.shareTitle() }/>
+			<meta property="og:description" content={ p.metaDesc(ctx) }/>
+			<meta property="og:type" content={ p.shareType() }/>
+			if img := p.Abs(p.Share.Image); img != "" {
+				<meta property="og:image" content={ img }/>
+			}
+			if p.Share.Article && !p.Share.Published.IsZero() {
+				<meta property="article:published_time" content={ ldTime(p.Share.Published) }/>
+			}
+			<meta name="twitter:card" content={ p.twitterCard() }/>
+			for _, f := range p.Feeds {
+				<link rel="alternate" type="application/atom+xml" title={ f.Title } href={ templ.SafeURL(f.URL) }/>
+			}
 			<meta name="color-scheme" content="light dark"/>
 			<meta name="htmx-config" content={ htmxConfig }/>
 			<link rel="icon" href={ AssetURL("favicon.svg") } type="image/svg+xml"/>
@@ -149,6 +170,17 @@ templ Layout(p Page) {
 								<a href={ langURL(l.Code, p.Path) } class={ templ.KV("on", l.Code == i18n.Lang(ctx)) } hreflang={ l.Code }>{ l.Name }</a>
 							}
 						</p>
+						if f := p.footFeed(); f != nil {
+							<p class="foot-feed">
+								<a href={ templ.SafeURL(f.URL) } type="application/atom+xml" title={ f.Title }>
+									<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false">
+										<circle cx="6" cy="18" r="1.9" fill="currentColor"></circle>
+										<path d="M4.5 11a8.5 8.5 0 0 1 8.5 8.5M4.5 4.5a15 15 0 0 1 15 15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"></path>
+									</svg>
+									{ f.Label }
+								</a>
+							</p>
+						}
 						<p class="foot-power">
 							<span>{ i18n.T(ctx, "footer.powered") }</span>
 							<span class="sep">·</span>

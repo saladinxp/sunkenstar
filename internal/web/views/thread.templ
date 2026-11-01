@@ -89,6 +89,9 @@ templ ThreadPage(p Page, d ThreadData) {
 				</aside>
 			</div>
 		</article>
+		if d.Thread.DeletedAt == nil {
+			@threadLD(ctx, p, d)
+		}
 	}
 }
 

@@ -960,6 +960,14 @@ var zh = map[string]string{
 
 	"footer.powered": "由 SunkenStar 驱动",
 
+	// 订阅（Atom）
+	"feed.site":         "%s · 最新主题",
+	"feed.board":        "%s · %s",
+	"feed.thread":       "%s · 最新回复",
+	"feed.label_site":   "订阅新帖",
+	"feed.label_board":  "订阅本版",
+	"feed.label_thread": "订阅回复",
+
 	"stage.dormant": "蛰伏中",
 	"stage.glimmer": "微光",
 	"stage.awake":   "闪耀",
@@ -2357,6 +2365,14 @@ var en = map[string]string{
 	"error.back":      "Back home",
 
 	"footer.powered": "Powered by SunkenStar",
+
+	// Feeds (Atom)
+	"feed.site":         "%s · Latest threads",
+	"feed.board":        "%s · %s",
+	"feed.thread":       "%s · Latest replies",
+	"feed.label_site":   "Subscribe to new threads",
+	"feed.label_board":  "Subscribe to this board",
+	"feed.label_thread": "Subscribe to replies",
 
 	"stage.dormant": "dormant",
 	"stage.glimmer": "glimmer",
