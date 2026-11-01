@@ -47,6 +47,7 @@
 - **安全默认值**：argon2id 密码哈希、严格的 CSP（没有内联脚本和样式）、跨站请求防护、按 IP 限流、只信任配置里的反向代理。
 - **不停机换服务器**：新服务器上运行 `sunkenstar sync`，先复制一份，再跟着旧站的新内容同步，旧站照常用；切换时旧站只读几秒、逐表核对到完全一致，之后旧站把访问跳转到新站，大家不用重新登录。见[不停机换服务器](#不停机换服务器)。
 - **从 Discuz、phpBB、Flarum 搬过来**：`sunkenstar import` 直接读旧论坛的 MySQL 数据库，用户、版块、帖子、表态一起导进来。BBCode 转成 Markdown，引用、@提及、楼层链接都对得上；大家用原来的密码就能登录（第一次登录时换成更安全的哈希）；旧帖子链接、版块链接、个人主页链接都 301 跳到新地址，搜索引擎收录不丢。见[从其他论坛导入](#从其他论坛导入)。
+- **搜索引擎和订阅**：自动生成站点地图和 robots.txt，每页有规范地址、描述和分享卡片（发到聊天软件里带标题、摘要和配图），帖子页带论坛帖子的结构化数据。全站、每个版块、每个主题的回复都能用 RSS 阅读器订阅（Atom），页脚有订阅链接。见[搜索引擎和订阅](#搜索引擎和订阅)。
 
 ## 快速试用
 
@@ -158,7 +159,7 @@ sudo sh deploy/install.sh ./sunkenstar
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
 | `SUNKENSTAR_ADDR` | `:8080` | 监听地址 |
-| `SUNKENSTAR_BASE_URL` | | 对外访问地址，邮件里的链接和 [Passkey](#passkey) 都按它 |
+| `SUNKENSTAR_BASE_URL` | | 对外访问地址，邮件里的链接、[Passkey](#passkey)、站点地图和订阅都按它 |
 | `SUNKENSTAR_DATA_DIR` | `./data` | 数据目录 |
 | `SUNKENSTAR_CONFIG` | 数据目录里的 `config.env` | 配置文件的位置 |
 | `SUNKENSTAR_DB_DRIVER` | `sqlite` | `sqlite` 或 `postgres` |
@@ -451,6 +452,16 @@ SUNKENSTAR_OAUTH_DISCORD_SECRET=...
 - 论坛只要读取用户 ID、名字和邮箱的权限（GitHub 是 `read:user`、`user:email`，Google 是 `openid email profile`，Discord 是 `identify email`），不会替用户发东西。授权码换令牌用了 PKCE，`state` 绑定在浏览器的 Cookie 上，别人没法把自己的授权码塞给你，让你登录成他的账号。
 - 服务器要能连上对方网站的接口（`github.com`、`api.github.com`、`oauth2.googleapis.com`、`openidconnect.googleapis.com`、`discord.com`）。连不上时用户会看到"第三方登录没有成功"，日志里有原因。服务器访问不了这些网站时，可以给程序设置 `HTTPS_PROXY` 环境变量走代理。
 - 换了域名要到对方网站上把回调地址也改掉。绑定关系存在数据库里，跟着备份走，换服务器以后照样能用。
+
+## 搜索引擎和订阅
+
+不用设置，装好就有：
+
+- **站点地图**：`https://你的域名/sitemap.xml`，列出首页、排行榜、所有版块和没删的主题。`robots.txt` 里已经写了它的地址，搜索引擎会自己找到；也可以在 Google Search Console、Bing 站长工具里手动提交。
+- **订阅**：`/feed.xml` 是全站的新帖，`/b/版块/feed.xml` 是一个版块的新帖，`/t/帖子编号/feed.xml` 是一个帖子的新回复。页脚有订阅链接，RSS 阅读器打开网页也能自己找到。匿名版块里只显示代号。
+- **分享卡片**：帖子链接发到聊天软件、社交网站时带标题、1 楼开头和配图（视频封面或 1 楼第一张图）。
+
+**记得设置 `SUNKENSTAR_BASE_URL`**（安装向导里的"对外网址"）。站点地图、订阅和分享卡片里的地址都是完整地址，没设置时按访问时的域名生成，用 IP 或者别的域名访问时就会写成那个地址。
 
 ## 升级
 
