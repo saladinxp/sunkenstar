@@ -485,7 +485,7 @@
     form.reset();
     clearReplyTo();
     form.querySelectorAll("textarea").forEach(function (ta) { ta.value = ""; });
-    var err = $("#reply-error");
+    var err = form.querySelector(".form-error");
     if (err) err.textContent = "";
     uploadMsg(form, "");
     var ta = form.querySelector("textarea");
@@ -518,13 +518,14 @@
       if (posts && f > 1 && !has(f) && pending.indexOf(f) < 0) pending.push(f);
     }
     var bell = function () { if (window.htmx) htmx.trigger(document.body, "bell"); };
+    var dm = function () { if (window.htmx) htmx.trigger(document.body, "dm"); };
 
     function connect() {
       if (!url || !window.EventSource || es) return;
       es = new EventSource(url);
       es.onopen = function () {
-        // 重连（断线、切回前台、服务器重启）以后，断开期间的通知可能漏了，刷新一次铃铛。
-        if (opened) bell();
+        // 重连（断线、切回前台、服务器重启）以后，断开期间的通知和私信可能漏了，刷新一次铃铛和信封。
+        if (opened) { bell(); dm(); }
         opened = true;
       };
       // 连上时服务器先告诉我们最新楼层，断开期间漏掉的新回复在这里补上。
@@ -544,6 +545,7 @@
         show();
       });
       es.addEventListener("bell", bell);
+      es.addEventListener("dm", dm);
     }
     function disconnect() {
       if (es) { es.close(); es = null; }
@@ -721,6 +723,93 @@
         .catch(function (err) { passkeyMsg(pkLogin, pkSt, err); pkBtn.disabled = false; });
     });
   }
+
+  // ---- 私信对话页 ----
+  // 新消息（自己发的、推送来了去取的）追加在后面，"更早的消息"插在前面。每次换完整理一遍：去掉重复的
+  // （发送和推送可能同时取到同一条），乱了序时按 ID 排好；日子分隔线和时间换成访客自己的时区；
+  // 同一个人五分钟内接着说的贴在一起。尽量不挪动已有的消息（里面可能有视频，挪动会重新加载）。
+  var dmList = $("[data-dm-list]");
+  if (dmList) (function () {
+    var box = dmList.closest("[data-dm-scroll]");
+    var pad2 = function (n) { return (n < 10 ? "0" : "") + n; };
+    var dayKey = function (d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); };
+    var lang = document.documentElement.lang || undefined;
+    var midOf = function (li) { return parseInt(li.getAttribute("data-mid"), 10) || 0; };
+    function dayLabel(d) {
+      var now = new Date(), yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      if (dayKey(d) === dayKey(now)) return dmList.getAttribute("data-today");
+      if (dayKey(d) === dayKey(yest)) return dmList.getAttribute("data-yesterday");
+      var o = { month: "long", day: "numeric", weekday: "short" };
+      if (d.getFullYear() !== now.getFullYear()) o.year = "numeric";
+      return d.toLocaleDateString(lang, o);
+    }
+    function lastMid() {
+      var n = parseInt(dmList.getAttribute("data-dm-after"), 10) || 0;
+      dmList.querySelectorAll(":scope > .dm-msg").forEach(function (li) { n = Math.max(n, midOf(li)); });
+      return n;
+    }
+    function tidy() {
+      var seen = {}, msgs = [];
+      dmList.querySelectorAll(":scope > .dm-msg").forEach(function (li) {
+        var id = midOf(li);
+        if (seen[id]) li.remove(); else { seen[id] = true; msgs.push(li); }
+      });
+      var sorted = msgs.every(function (li, i) { return i === 0 || midOf(msgs[i - 1]) < midOf(li); });
+      if (!sorted) {
+        msgs.sort(function (a, b) { return midOf(a) - midOf(b); });
+        msgs.forEach(function (li) { dmList.appendChild(li); });
+      }
+      dmList.querySelectorAll(":scope > .dm-day").forEach(function (li) { li.remove(); });
+      var prev = null, prevDay = "", prevT = 0;
+      msgs.forEach(function (li) {
+        var tm = li.querySelector(".dm-time"), d = tm ? new Date(tm.getAttribute("datetime")) : null;
+        var t = d && !isNaN(d) ? d.getTime() : 0, key = t ? dayKey(d) : prevDay;
+        if (t) tm.textContent = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+        if (t && key !== prevDay) {
+          var sep = document.createElement("li"), span = document.createElement("span");
+          sep.className = "dm-day";
+          span.textContent = dayLabel(d);
+          sep.appendChild(span);
+          dmList.insertBefore(sep, li);
+        }
+        li.classList.toggle("dm-cont", !!prev && key === prevDay && prev.getAttribute("data-from") === li.getAttribute("data-from") && t - prevT < 300000);
+        prev = li; prevDay = key; prevT = t;
+      });
+    }
+    var toBottom = function () { if (box) box.scrollTop = box.scrollHeight; };
+    var atBottom = function () { return !box || box.scrollHeight - box.scrollTop - box.clientHeight < 80; };
+
+    tidy();
+    var hashed = location.hash && document.getElementById(location.hash.slice(1));
+    if (hashed && dmList.contains(hashed)) hashed.scrollIntoView({ block: "center" }); else toBottom();
+    // 图片加载出来以后高度变了：还没往上翻过时再贴到底。
+    var touched = false;
+    if (box) box.addEventListener("scroll", function () { if (!atBottom()) touched = true; }, { passive: true });
+    window.addEventListener("load", function () { if (!touched && !hashed) toBottom(); });
+
+    // 取新消息、发消息时带上页面上最新一条的 ID。
+    document.addEventListener("htmx:configRequest", function (e) {
+      var elt = e.detail.elt;
+      if (elt === dmList || (elt.classList && elt.classList.contains("dm-compose"))) e.detail.parameters.after = lastMid();
+    });
+    var st = null;
+    document.addEventListener("htmx:beforeSwap", function (e) {
+      var t = e.detail.target;
+      if (!t || !e.detail.shouldSwap || !dmList.contains(t) && t !== dmList) return;
+      var elt = e.detail.requestConfig && e.detail.requestConfig.elt;
+      st = { older: t !== dmList, h: box ? box.scrollHeight : 0, top: box ? box.scrollTop : 0, near: atBottom(), mine: !!(elt && elt.classList && elt.classList.contains("dm-compose")) };
+    });
+    document.addEventListener("htmx:afterSwap", function () {
+      if (!st) return;
+      var s = st;
+      st = null;
+      tidy();
+      if (!box) return;
+      // 往前翻：保持原来看着的位置；收到新的：本来就在底下（或者是自己发的）时贴到底。
+      if (s.older) box.scrollTop = s.top + (box.scrollHeight - s.h);
+      else if (s.near || s.mine) toBottom();
+    });
+  })();
 
   // 时间的悬停提示换成访客自己时区的时间（服务器存的是 UTC）。
   function localTimes(root) {

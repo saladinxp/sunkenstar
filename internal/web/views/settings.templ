@@ -5,7 +5,7 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// SettingsPage 是账号设置页：登录方式（密码、Passkey、第三方账号）。
+// SettingsPage 是账号设置页：登录方式（密码、Passkey、第三方账号），还有私信。
 templ SettingsPage(p Page, d SettingsData) {
 	@Layout(p) {
 		<div class="settings">
@@ -17,6 +17,7 @@ templ SettingsPage(p Page, d SettingsData) {
 			if len(d.OAuth) > 0 {
 				@settingsOAuth(d)
 			}
+			@settingsPrivacy(p, d)
 		</div>
 	}
 }
@@ -91,6 +92,37 @@ templ settingsPassword(d SettingsData) {
 			} else {
 				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "password.set") }</button>
 			}
+		</form>
+	</section>
+}
+
+// settingsPrivacy 是"私信"一节：接不接收私信。
+templ settingsPrivacy(p Page, d SettingsData) {
+	<section class="card settings-sec" id="privacy">
+		<header class="settings-head">
+			<h2>
+				@envelopeIcon(17)
+				{ i18n.T(ctx, "settings.dm_heading") }
+			</h2>
+			<p>{ i18n.T(ctx, "settings.dm_intro") }</p>
+		</header>
+		@settingsMsgs(d, "privacy")
+		<form method="post" action="/settings/dm" class="dm-pref">
+			<label class="check dm-pref-opt">
+				<input type="radio" name="dm_open" value="1" checked?={ p.User.DmOpen }/>
+				<span>
+					<b>{ i18n.T(ctx, "settings.dm_open") }</b>
+					<small>{ i18n.T(ctx, "settings.dm_open_hint") }</small>
+				</span>
+			</label>
+			<label class="check dm-pref-opt">
+				<input type="radio" name="dm_open" value="0" checked?={ !p.User.DmOpen }/>
+				<span>
+					<b>{ i18n.T(ctx, "settings.dm_closed") }</b>
+					<small>{ i18n.T(ctx, "settings.dm_closed_hint") }</small>
+				</span>
+			</label>
+			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
 		</form>
 	</section>
 }

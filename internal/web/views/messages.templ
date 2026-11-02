@@ -1,0 +1,241 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// DMBadge 是页头的私信信封，有未读对话时右上角显示数字。和铃铛一样：
+// 实时推送收到新私信时（app.js 在 body 上触发 dm 事件）刷新，推送连不上时每两分钟刷新一次兜底。
+// 推送来了等一会儿再取：开着的对话页取到新消息会标成已读，紧跟着又来一条推送，两条并成一次，数字不会停在旧的上面。
+templ DMBadge(n int) {
+	<a
+		class={ "icon-btn", "bell", "dm-badge", templ.KV("bell-on", n > 0) }
+		id="dm-badge"
+		href="/messages"
+		title={ dmBadgeTitle(ctx, n) }
+		aria-label={ dmBadgeTitle(ctx, n) }
+		hx-get="/notifications/dm"
+		hx-trigger="every 120s, dm from:body delay:400ms"
+		hx-swap="outerHTML"
+	>
+		@envelopeIcon(18)
+		if n > 0 {
+			<span class="bell-count" aria-hidden="true">{ countText(n) }</span>
+		}
+	</a>
+}
+
+templ envelopeIcon(size int) {
+	<svg viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false">
+		<rect x="3.5" y="5.5" width="17" height="13" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.6"></rect>
+		<path d="m4.5 7.5 7.5 5.6 7.5-5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+	</svg>
+}
+
+// InboxPage 是私信列表：一个人一行，最近有消息的在前，有没看过的消息时整行带底色、右边一个点。
+templ InboxPage(p Page, d InboxData) {
+	@Layout(p) {
+		<div class="narrow dm-inbox-page">
+			<p class="chip-mono">MESSAGES</p>
+			<div class="notif-head">
+				<h1 class="form-title">{ i18n.T(ctx, "dm.heading") }</h1>
+				<form class="dm-to" method="get" action="/messages">
+					<label class="sr-only" for="dm-to">{ i18n.T(ctx, "dm.to_label") }</label>
+					<input id="dm-to" name="to" type="text" value={ d.To } maxlength="80" required autocomplete="off" placeholder={ i18n.T(ctx, "dm.to_placeholder") }/>
+					<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "dm.to_go") }</button>
+				</form>
+			</div>
+			if d.Error != "" {
+				<p class="callout callout-danger" role="alert">{ i18n.T(ctx, d.Error) }</p>
+			}
+			if len(d.Items) == 0 {
+				<div class="card dm-none">
+					<span class="dm-none-icon" aria-hidden="true">
+						@envelopeIcon(30)
+					</span>
+					<p>{ i18n.T(ctx, "dm.empty") }</p>
+					if d.Page == 1 && !d.Me.DmOpen {
+						<p class="hint">
+							{ i18n.T(ctx, "dm.empty_closed") }
+							<a href="/settings#privacy">{ i18n.T(ctx, "dm.empty_closed_go") }</a>
+						</p>
+					}
+				</div>
+			} else {
+				<ol class="card dm-convs">
+					for _, c := range d.Items {
+						@inboxRow(d, c)
+					}
+				</ol>
+			}
+			@Pager(inboxPrev(d), inboxNext(d), "")
+		</div>
+	}
+}
+
+templ inboxRow(d InboxData, c *ent.Conversation) {
+	if peer := convPeer(c, d.Me.ID); peer != nil {
+		<li class={ "dm-conv", templ.KV("dm-conv-new", forum.ConvUnread(c, d.Me.ID)) }>
+			<a class="dm-conv-link" href={ templ.SafeURL(dmURL(peer.Username)) }>
+				<span class={ avatarClass(peer.Username) + frameClass(peer) } aria-hidden="true">{ initial(peer.Username) }</span>
+				<span class="dm-conv-main">
+					<span class="dm-conv-line">
+						<b>{ peer.Username }</b>
+						if roleKey(peer) != "" {
+							<span class="badge">{ i18n.T(ctx, roleKey(peer)) }</span>
+						}
+						<time class="notif-time" datetime={ isoTime(c.LastMessageAt) } title={ fullTime(c.LastMessageAt) }>{ i18n.RelTime(ctx, c.LastMessageAt) }</time>
+					</span>
+					<span class="dm-conv-text">{ inboxExcerpt(ctx, d.Last[c.ID], d.Me.ID) }</span>
+				</span>
+				if forum.ConvUnread(c, d.Me.ID) {
+					<span class="notif-dot" aria-label={ i18n.T(ctx, "dm.unread") }></span>
+				}
+			</a>
+		</li>
+	}
+}
+
+// DMPage 是和一个人的对话：上面是对方的名片，中间是消息（自己的靠右），下面是输入框。
+// 新消息实时追加（app.js 收到 dm 推送时来取 after 之后的）；开了 JS 时日子分隔线和时间按访客自己的时区重排。
+templ DMPage(p Page, d DMData) {
+	@Layout(p) {
+		<div class="dm-room">
+			<header class="card dm-head">
+				<a class="dm-back" href="/messages" title={ i18n.T(ctx, "dm.back") }>
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M14.5 6 8.5 12l6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+					<span class="sr-only">{ i18n.T(ctx, "dm.back") }</span>
+				</a>
+				<a class="dm-peer" href={ templ.SafeURL(userURL(d.Peer.Username)) }>
+					<span class={ avatarClass(d.Peer.Username) + frameClass(d.Peer) } aria-hidden="true">{ initial(d.Peer.Username) }</span>
+					<span class="dm-peer-text">
+						<span class="dm-peer-name">
+							<b>{ d.Peer.Username }</b>
+							@LevelTag(d.Peer)
+							if roleKey(d.Peer) != "" {
+								<span class="badge">{ i18n.T(ctx, roleKey(d.Peer)) }</span>
+							}
+						</span>
+						<span class="dm-peer-meta">{ joinedText(ctx, d.Peer.CreatedAt) }</span>
+					</span>
+				</a>
+				if d.Conv != nil && len(d.Messages) > 0 {
+					<details class="act-menu dm-clear">
+						<summary class="btn btn-ghost btn-sm">{ i18n.T(ctx, "dm.clear") }</summary>
+						<form method="post" action={ templ.SafeURL(dmURL(d.Peer.Username) + "/clear") } class="act-pop dm-clear-pop">
+							<p>{ i18n.T(ctx, "dm.clear_confirm", d.Peer.Username) }</p>
+							<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "dm.clear_do") }</button>
+						</form>
+					</details>
+				}
+			</header>
+			<section class="card dm-box">
+				<div class="dm-scroll" data-dm-scroll>
+					<ol
+						class="dm-list"
+						id="dm-list"
+						data-dm-list
+						data-today={ i18n.T(ctx, "dm.today") }
+						data-yesterday={ i18n.T(ctx, "dm.yesterday") }
+						if d.Before == 0 {
+							hx-get={ dmURL(d.Peer.Username) + "/new" }
+							hx-trigger="dm from:body"
+							hx-swap="beforeend"
+							data-dm-after={ itoa(d.lastID()) }
+						}
+					>
+						if u := d.olderURL(); u != "" {
+							@dmOlder(u, d.olderFrag())
+						} else {
+							<li class="dm-start">
+								<span class="dm-start-mark" aria-hidden="true">
+									@envelopeIcon(16)
+								</span>
+								// 两句都放着，按列表里有没有消息显示一句（发出第一条以后不用刷新就换过来）
+								<span class="dm-hi">{ i18n.T(ctx, "dm.say_hi", d.Peer.Username) }</span>
+								<span class="dm-begin">{ i18n.T(ctx, "dm.start", d.Peer.Username) }</span>
+							</li>
+						}
+						@DMList(d.items())
+					</ol>
+				</div>
+				if d.Before > 0 {
+					<p class="dm-newer"><a href={ templ.SafeURL(dmURL(d.Peer.Username)) }>{ i18n.T(ctx, "dm.newest") }</a></p>
+				}
+				if d.Send == nil {
+					<form
+						class="dm-compose"
+						method="post"
+						action={ templ.SafeURL(dmURL(d.Peer.Username)) }
+						if d.Before == 0 {
+							hx-post={ dmURL(d.Peer.Username) }
+							hx-target="#dm-list"
+							hx-swap="beforeend"
+							data-reset-on-success
+						}
+					>
+						<label class="sr-only" for="dm-body">{ i18n.T(ctx, "dm.write_to", d.Peer.Username) }</label>
+						<textarea id="dm-body" name="body" rows="2" maxlength="2000" required placeholder={ i18n.T(ctx, "dm.placeholder") }>{ d.Body }</textarea>
+						<p class="form-error" id="dm-error" role="alert">{ d.Error }</p>
+						@uploadMsg(p)
+						<div class="reply-bar">
+							<span class="compose-tools">
+								@emojiButton("#dm-body")
+								@uploadButton(p, "#dm-body")
+								@diceButton("#dm-body")
+								<span class="hint">{ i18n.T(ctx, "dm.hint") }</span>
+							</span>
+							<button class="btn btn-primary" type="submit">
+								{ i18n.T(ctx, "dm.send") }
+							</button>
+						</div>
+					</form>
+				} else {
+					<p class="dm-cant">{ d.sendNote(ctx) }</p>
+				}
+			</section>
+		</div>
+	}
+}
+
+// dmOlder 是对话最上面的"更早的消息"：开了 JS 时就地加载到上面，没开时翻到前一页。
+templ dmOlder(href, frag string) {
+	<li class="dm-older">
+		<a href={ templ.SafeURL(href) } hx-get={ frag } hx-target="closest li" hx-swap="outerHTML">{ i18n.T(ctx, "dm.older") }</a>
+	</li>
+}
+
+// DMOlder 是往前翻的片段：还有更早的时候先放一个新的"更早的消息"，再放这一段消息。
+templ DMOlder(d DMItems) {
+	if d.Older != "" && len(d.Messages) > 0 {
+		@dmOlder(dmOlderURL(d.Peer.Username, d.Messages[0].ID), d.Older)
+	}
+	@DMList(d)
+}
+
+// DMList 是一段消息。日子变了先画一条分隔线；同一个人五分钟内接着说的贴在一起，只在第一条显示头像。
+templ DMList(d DMItems) {
+	for _, st := range d.steps() {
+		if st.Day {
+			<li class="dm-day" data-dm-day={ dmDay(st.M.CreatedAt, d.Loc) }><span>{ dmDayLabel(ctx, st.M.CreatedAt, d.Loc) }</span></li>
+		}
+		<li
+			class={ "dm-msg", templ.KV("dm-mine", st.Mine), templ.KV("dm-theirs", !st.Mine), templ.KV("dm-cont", st.Cont) }
+			id={ "m" + itoa(st.M.ID) }
+			data-mid={ itoa(st.M.ID) }
+			data-from={ itoa(st.M.SenderID) }
+		>
+			if u := d.sender(st.M); u != nil {
+				<span class={ avatarClass(u.Username) + " av-sm dm-av" } aria-hidden="true" title={ u.Username }>{ initial(u.Username) }</span>
+			}
+			<div class="dm-bubble">
+				<div class="post-body dm-text">
+					@templ.Raw(st.M.BodyHTML)
+				</div>
+				<time class="dm-time" datetime={ isoTime(st.M.CreatedAt) } title={ fullTime(st.M.CreatedAt) }>{ dmClock(st.M.CreatedAt, d.Loc) }</time>
+			</div>
+		</li>
+	}
+}

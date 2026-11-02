@@ -27,6 +27,9 @@ type CoinLog func(*sql.Selector)
 // Comment is the predicate function for comment builders.
 type Comment func(*sql.Selector)
 
+// Conversation is the predicate function for conversation builders.
+type Conversation func(*sql.Selector)
+
 // DiceRoll is the predicate function for diceroll builders.
 type DiceRoll func(*sql.Selector)
 
@@ -47,6 +50,9 @@ type ExpLog func(*sql.Selector)
 
 // Identity is the predicate function for identity builders.
 type Identity func(*sql.Selector)
+
+// Message is the predicate function for message builders.
+type Message func(*sql.Selector)
 
 // ModLog is the predicate function for modlog builders.
 type ModLog func(*sql.Selector)

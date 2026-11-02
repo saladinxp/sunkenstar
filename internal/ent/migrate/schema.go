@@ -252,6 +252,64 @@ var (
 			},
 		},
 	}
+	// ConversationsColumns holds the columns for the "conversations" table.
+	ConversationsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "starter_id", Type: field.TypeInt},
+		{Name: "last_message_id", Type: field.TypeInt, Default: 0},
+		{Name: "last_message_at", Type: field.TypeTime},
+		{Name: "message_count", Type: field.TypeInt, Default: 0},
+		{Name: "a_read", Type: field.TypeInt, Default: 0},
+		{Name: "b_read", Type: field.TypeInt, Default: 0},
+		{Name: "a_cleared", Type: field.TypeInt, Default: 0},
+		{Name: "b_cleared", Type: field.TypeInt, Default: 0},
+		{Name: "user_a", Type: field.TypeInt},
+		{Name: "user_b", Type: field.TypeInt},
+	}
+	// ConversationsTable holds the schema information for the "conversations" table.
+	ConversationsTable = &schema.Table{
+		Name:       "conversations",
+		Columns:    ConversationsColumns,
+		PrimaryKey: []*schema.Column{ConversationsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "conversations_users_conversations_a",
+				Columns:    []*schema.Column{ConversationsColumns[11]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "conversations_users_conversations_b",
+				Columns:    []*schema.Column{ConversationsColumns[12]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "conversation_user_a_user_b",
+				Unique:  true,
+				Columns: []*schema.Column{ConversationsColumns[11], ConversationsColumns[12]},
+			},
+			{
+				Name:    "conversation_user_a_last_message_at",
+				Unique:  false,
+				Columns: []*schema.Column{ConversationsColumns[11], ConversationsColumns[5]},
+			},
+			{
+				Name:    "conversation_user_b_last_message_at",
+				Unique:  false,
+				Columns: []*schema.Column{ConversationsColumns[12], ConversationsColumns[5]},
+			},
+			{
+				Name:    "conversation_starter_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{ConversationsColumns[3], ConversationsColumns[1]},
+			},
+		},
+	}
 	// DiceRollsColumns holds the columns for the "dice_rolls" table.
 	DiceRollsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -496,6 +554,47 @@ var (
 				Name:    "identity_user_id_provider",
 				Unique:  true,
 				Columns: []*schema.Column{IdentitiesColumns[6], IdentitiesColumns[1]},
+			},
+		},
+	}
+	// MessagesColumns holds the columns for the "messages" table.
+	MessagesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "body", Type: field.TypeString, Size: 2147483647},
+		{Name: "body_html", Type: field.TypeString, Size: 2147483647},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "conversation_id", Type: field.TypeInt},
+		{Name: "sender_id", Type: field.TypeInt},
+	}
+	// MessagesTable holds the schema information for the "messages" table.
+	MessagesTable = &schema.Table{
+		Name:       "messages",
+		Columns:    MessagesColumns,
+		PrimaryKey: []*schema.Column{MessagesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "messages_conversations_messages",
+				Columns:    []*schema.Column{MessagesColumns[4]},
+				RefColumns: []*schema.Column{ConversationsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "messages_users_messages",
+				Columns:    []*schema.Column{MessagesColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "message_conversation_id_id",
+				Unique:  false,
+				Columns: []*schema.Column{MessagesColumns[4], MessagesColumns[0]},
+			},
+			{
+				Name:    "message_sender_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{MessagesColumns[5], MessagesColumns[3]},
 			},
 		},
 	}
@@ -1151,6 +1250,7 @@ var (
 		{Name: "coins", Type: field.TypeInt, Default: 0},
 		{Name: "coin_level", Type: field.TypeInt, Default: 1},
 		{Name: "frame", Type: field.TypeString, Size: 40, Default: ""},
+		{Name: "dm_open", Type: field.TypeBool, Default: true},
 		{Name: "webauthn_id", Type: field.TypeString, Unique: true, Nullable: true, Size: 64},
 	}
 	// UsersTable holds the schema information for the "users" table.
@@ -1377,6 +1477,7 @@ var (
 		CheckinsTable,
 		CoinLogsTable,
 		CommentsTable,
+		ConversationsTable,
 		DiceRollsTable,
 		DrawsTable,
 		DrawWinnersTable,
@@ -1384,6 +1485,7 @@ var (
 		EmojiPacksTable,
 		ExpLogsTable,
 		IdentitiesTable,
+		MessagesTable,
 		ModLogsTable,
 		NotificationsTable,
 		PasskeysTable,
@@ -1422,6 +1524,8 @@ func init() {
 	CommentsTable.ForeignKeys[0].RefTable = PostsTable
 	CommentsTable.ForeignKeys[1].RefTable = UsersTable
 	CommentsTable.ForeignKeys[2].RefTable = UsersTable
+	ConversationsTable.ForeignKeys[0].RefTable = UsersTable
+	ConversationsTable.ForeignKeys[1].RefTable = UsersTable
 	DiceRollsTable.ForeignKeys[0].RefTable = PostsTable
 	DrawsTable.ForeignKeys[0].RefTable = ThreadsTable
 	DrawsTable.ForeignKeys[1].RefTable = UsersTable
@@ -1431,6 +1535,8 @@ func init() {
 	EmojisTable.ForeignKeys[0].RefTable = EmojiPacksTable
 	ExpLogsTable.ForeignKeys[0].RefTable = UsersTable
 	IdentitiesTable.ForeignKeys[0].RefTable = UsersTable
+	MessagesTable.ForeignKeys[0].RefTable = ConversationsTable
+	MessagesTable.ForeignKeys[1].RefTable = UsersTable
 	ModLogsTable.ForeignKeys[0].RefTable = UsersTable
 	ModLogsTable.Annotation = &entsql.Annotation{
 		Table: "mod_logs",

@@ -56,6 +56,7 @@ type Page struct {
 	Unverified  bool               // 当前用户还没验证邮箱：页头下面显示一条提示，不能发帖
 	OpenReports int                // 待处理的举报（按楼层算），只对版主和管理员有值
 	Unread      int                // 当前用户的未读通知数
+	DMUnread    int                // 当前用户有几个未读的私信对话
 	UploadMax   int64              // 能上传图片时是单张图片的大小上限（字节），不能上传（没登录、上传关闭）时是 0
 	CanCheckin  bool               // 当前用户今天还没签到：页头显示签到按钮
 	LiveThread  int                // 帖子页的主题 ID：订阅这个主题的新回复
@@ -151,9 +152,9 @@ func pageTitle(p Page) string {
 	if p.Title != "" {
 		t = p.Title + " · " + p.SiteName
 	}
-	if p.Unread > 0 {
-		// 有未读通知时标题前面带上数字，切到别的标签页也看得到。
-		t = "(" + countText(p.Unread) + ") " + t
+	if n := p.Unread + p.DMUnread; n > 0 {
+		// 有未读通知、私信时标题前面带上数字，切到别的标签页也看得到。
+		t = "(" + countText(n) + ") " + t
 	}
 	return t
 }

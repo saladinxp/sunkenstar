@@ -13,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -20,6 +21,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
@@ -66,6 +68,7 @@ const (
 	TypeCheckin      = "Checkin"
 	TypeCoinLog      = "CoinLog"
 	TypeComment      = "Comment"
+	TypeConversation = "Conversation"
 	TypeDiceRoll     = "DiceRoll"
 	TypeDraw         = "Draw"
 	TypeDrawWinner   = "DrawWinner"
@@ -73,6 +76,7 @@ const (
 	TypeEmojiPack    = "EmojiPack"
 	TypeExpLog       = "ExpLog"
 	TypeIdentity     = "Identity"
+	TypeMessage      = "Message"
 	TypeModLog       = "ModLog"
 	TypeNotification = "Notification"
 	TypePasskey      = "Passkey"
@@ -5387,6 +5391,1371 @@ func (m *CommentMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Comment edge %s", name)
+}
+
+// ConversationMutation represents an operation that mutates the Conversation nodes in the graph.
+type ConversationMutation struct {
+	config
+	op                 Op
+	typ                string
+	id                 *int
+	created_at         *time.Time
+	updated_at         *time.Time
+	starter_id         *int
+	addstarter_id      *int
+	last_message_id    *int
+	addlast_message_id *int
+	last_message_at    *time.Time
+	message_count      *int
+	addmessage_count   *int
+	a_read             *int
+	adda_read          *int
+	b_read             *int
+	addb_read          *int
+	a_cleared          *int
+	adda_cleared       *int
+	b_cleared          *int
+	addb_cleared       *int
+	clearedFields      map[string]struct{}
+	peer_a             *int
+	clearedpeer_a      bool
+	peer_b             *int
+	clearedpeer_b      bool
+	messages           map[int]struct{}
+	removedmessages    map[int]struct{}
+	clearedmessages    bool
+	done               bool
+	oldValue           func(context.Context) (*Conversation, error)
+	predicates         []predicate.Conversation
+}
+
+var _ ent.Mutation = (*ConversationMutation)(nil)
+
+// conversationOption allows management of the mutation configuration using functional options.
+type conversationOption func(*ConversationMutation)
+
+// newConversationMutation creates new mutation for the Conversation entity.
+func newConversationMutation(c config, op Op, opts ...conversationOption) *ConversationMutation {
+	m := &ConversationMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeConversation,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withConversationID sets the ID field of the mutation.
+func withConversationID(id int) conversationOption {
+	return func(m *ConversationMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Conversation
+		)
+		m.oldValue = func(ctx context.Context) (*Conversation, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Conversation.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withConversation sets the old Conversation of the mutation.
+func withConversation(node *Conversation) conversationOption {
+	return func(m *ConversationMutation) {
+		m.oldValue = func(context.Context) (*Conversation, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ConversationMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ConversationMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ConversationMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ConversationMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Conversation.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *ConversationMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ConversationMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ConversationMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *ConversationMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *ConversationMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *ConversationMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetUserA sets the "user_a" field.
+func (m *ConversationMutation) SetUserA(i int) {
+	m.peer_a = &i
+}
+
+// UserA returns the value of the "user_a" field in the mutation.
+func (m *ConversationMutation) UserA() (r int, exists bool) {
+	v := m.peer_a
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserA returns the old "user_a" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldUserA(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserA is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserA requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserA: %w", err)
+	}
+	return oldValue.UserA, nil
+}
+
+// ResetUserA resets all changes to the "user_a" field.
+func (m *ConversationMutation) ResetUserA() {
+	m.peer_a = nil
+}
+
+// SetUserB sets the "user_b" field.
+func (m *ConversationMutation) SetUserB(i int) {
+	m.peer_b = &i
+}
+
+// UserB returns the value of the "user_b" field in the mutation.
+func (m *ConversationMutation) UserB() (r int, exists bool) {
+	v := m.peer_b
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserB returns the old "user_b" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldUserB(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserB is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserB requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserB: %w", err)
+	}
+	return oldValue.UserB, nil
+}
+
+// ResetUserB resets all changes to the "user_b" field.
+func (m *ConversationMutation) ResetUserB() {
+	m.peer_b = nil
+}
+
+// SetStarterID sets the "starter_id" field.
+func (m *ConversationMutation) SetStarterID(i int) {
+	m.starter_id = &i
+	m.addstarter_id = nil
+}
+
+// StarterID returns the value of the "starter_id" field in the mutation.
+func (m *ConversationMutation) StarterID() (r int, exists bool) {
+	v := m.starter_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStarterID returns the old "starter_id" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldStarterID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStarterID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStarterID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStarterID: %w", err)
+	}
+	return oldValue.StarterID, nil
+}
+
+// AddStarterID adds i to the "starter_id" field.
+func (m *ConversationMutation) AddStarterID(i int) {
+	if m.addstarter_id != nil {
+		*m.addstarter_id += i
+	} else {
+		m.addstarter_id = &i
+	}
+}
+
+// AddedStarterID returns the value that was added to the "starter_id" field in this mutation.
+func (m *ConversationMutation) AddedStarterID() (r int, exists bool) {
+	v := m.addstarter_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStarterID resets all changes to the "starter_id" field.
+func (m *ConversationMutation) ResetStarterID() {
+	m.starter_id = nil
+	m.addstarter_id = nil
+}
+
+// SetLastMessageID sets the "last_message_id" field.
+func (m *ConversationMutation) SetLastMessageID(i int) {
+	m.last_message_id = &i
+	m.addlast_message_id = nil
+}
+
+// LastMessageID returns the value of the "last_message_id" field in the mutation.
+func (m *ConversationMutation) LastMessageID() (r int, exists bool) {
+	v := m.last_message_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastMessageID returns the old "last_message_id" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldLastMessageID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastMessageID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastMessageID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastMessageID: %w", err)
+	}
+	return oldValue.LastMessageID, nil
+}
+
+// AddLastMessageID adds i to the "last_message_id" field.
+func (m *ConversationMutation) AddLastMessageID(i int) {
+	if m.addlast_message_id != nil {
+		*m.addlast_message_id += i
+	} else {
+		m.addlast_message_id = &i
+	}
+}
+
+// AddedLastMessageID returns the value that was added to the "last_message_id" field in this mutation.
+func (m *ConversationMutation) AddedLastMessageID() (r int, exists bool) {
+	v := m.addlast_message_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastMessageID resets all changes to the "last_message_id" field.
+func (m *ConversationMutation) ResetLastMessageID() {
+	m.last_message_id = nil
+	m.addlast_message_id = nil
+}
+
+// SetLastMessageAt sets the "last_message_at" field.
+func (m *ConversationMutation) SetLastMessageAt(t time.Time) {
+	m.last_message_at = &t
+}
+
+// LastMessageAt returns the value of the "last_message_at" field in the mutation.
+func (m *ConversationMutation) LastMessageAt() (r time.Time, exists bool) {
+	v := m.last_message_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastMessageAt returns the old "last_message_at" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldLastMessageAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastMessageAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastMessageAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastMessageAt: %w", err)
+	}
+	return oldValue.LastMessageAt, nil
+}
+
+// ResetLastMessageAt resets all changes to the "last_message_at" field.
+func (m *ConversationMutation) ResetLastMessageAt() {
+	m.last_message_at = nil
+}
+
+// SetMessageCount sets the "message_count" field.
+func (m *ConversationMutation) SetMessageCount(i int) {
+	m.message_count = &i
+	m.addmessage_count = nil
+}
+
+// MessageCount returns the value of the "message_count" field in the mutation.
+func (m *ConversationMutation) MessageCount() (r int, exists bool) {
+	v := m.message_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMessageCount returns the old "message_count" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldMessageCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMessageCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMessageCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMessageCount: %w", err)
+	}
+	return oldValue.MessageCount, nil
+}
+
+// AddMessageCount adds i to the "message_count" field.
+func (m *ConversationMutation) AddMessageCount(i int) {
+	if m.addmessage_count != nil {
+		*m.addmessage_count += i
+	} else {
+		m.addmessage_count = &i
+	}
+}
+
+// AddedMessageCount returns the value that was added to the "message_count" field in this mutation.
+func (m *ConversationMutation) AddedMessageCount() (r int, exists bool) {
+	v := m.addmessage_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMessageCount resets all changes to the "message_count" field.
+func (m *ConversationMutation) ResetMessageCount() {
+	m.message_count = nil
+	m.addmessage_count = nil
+}
+
+// SetARead sets the "a_read" field.
+func (m *ConversationMutation) SetARead(i int) {
+	m.a_read = &i
+	m.adda_read = nil
+}
+
+// ARead returns the value of the "a_read" field in the mutation.
+func (m *ConversationMutation) ARead() (r int, exists bool) {
+	v := m.a_read
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldARead returns the old "a_read" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldARead(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldARead is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldARead requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldARead: %w", err)
+	}
+	return oldValue.ARead, nil
+}
+
+// AddARead adds i to the "a_read" field.
+func (m *ConversationMutation) AddARead(i int) {
+	if m.adda_read != nil {
+		*m.adda_read += i
+	} else {
+		m.adda_read = &i
+	}
+}
+
+// AddedARead returns the value that was added to the "a_read" field in this mutation.
+func (m *ConversationMutation) AddedARead() (r int, exists bool) {
+	v := m.adda_read
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetARead resets all changes to the "a_read" field.
+func (m *ConversationMutation) ResetARead() {
+	m.a_read = nil
+	m.adda_read = nil
+}
+
+// SetBRead sets the "b_read" field.
+func (m *ConversationMutation) SetBRead(i int) {
+	m.b_read = &i
+	m.addb_read = nil
+}
+
+// BRead returns the value of the "b_read" field in the mutation.
+func (m *ConversationMutation) BRead() (r int, exists bool) {
+	v := m.b_read
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBRead returns the old "b_read" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldBRead(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBRead is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBRead requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBRead: %w", err)
+	}
+	return oldValue.BRead, nil
+}
+
+// AddBRead adds i to the "b_read" field.
+func (m *ConversationMutation) AddBRead(i int) {
+	if m.addb_read != nil {
+		*m.addb_read += i
+	} else {
+		m.addb_read = &i
+	}
+}
+
+// AddedBRead returns the value that was added to the "b_read" field in this mutation.
+func (m *ConversationMutation) AddedBRead() (r int, exists bool) {
+	v := m.addb_read
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBRead resets all changes to the "b_read" field.
+func (m *ConversationMutation) ResetBRead() {
+	m.b_read = nil
+	m.addb_read = nil
+}
+
+// SetACleared sets the "a_cleared" field.
+func (m *ConversationMutation) SetACleared(i int) {
+	m.a_cleared = &i
+	m.adda_cleared = nil
+}
+
+// ACleared returns the value of the "a_cleared" field in the mutation.
+func (m *ConversationMutation) ACleared() (r int, exists bool) {
+	v := m.a_cleared
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldACleared returns the old "a_cleared" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldACleared(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldACleared is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldACleared requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldACleared: %w", err)
+	}
+	return oldValue.ACleared, nil
+}
+
+// AddACleared adds i to the "a_cleared" field.
+func (m *ConversationMutation) AddACleared(i int) {
+	if m.adda_cleared != nil {
+		*m.adda_cleared += i
+	} else {
+		m.adda_cleared = &i
+	}
+}
+
+// AddedACleared returns the value that was added to the "a_cleared" field in this mutation.
+func (m *ConversationMutation) AddedACleared() (r int, exists bool) {
+	v := m.adda_cleared
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetACleared resets all changes to the "a_cleared" field.
+func (m *ConversationMutation) ResetACleared() {
+	m.a_cleared = nil
+	m.adda_cleared = nil
+}
+
+// SetBCleared sets the "b_cleared" field.
+func (m *ConversationMutation) SetBCleared(i int) {
+	m.b_cleared = &i
+	m.addb_cleared = nil
+}
+
+// BCleared returns the value of the "b_cleared" field in the mutation.
+func (m *ConversationMutation) BCleared() (r int, exists bool) {
+	v := m.b_cleared
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBCleared returns the old "b_cleared" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldBCleared(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBCleared is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBCleared requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBCleared: %w", err)
+	}
+	return oldValue.BCleared, nil
+}
+
+// AddBCleared adds i to the "b_cleared" field.
+func (m *ConversationMutation) AddBCleared(i int) {
+	if m.addb_cleared != nil {
+		*m.addb_cleared += i
+	} else {
+		m.addb_cleared = &i
+	}
+}
+
+// AddedBCleared returns the value that was added to the "b_cleared" field in this mutation.
+func (m *ConversationMutation) AddedBCleared() (r int, exists bool) {
+	v := m.addb_cleared
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBCleared resets all changes to the "b_cleared" field.
+func (m *ConversationMutation) ResetBCleared() {
+	m.b_cleared = nil
+	m.addb_cleared = nil
+}
+
+// SetPeerAID sets the "peer_a" edge to the User entity by id.
+func (m *ConversationMutation) SetPeerAID(id int) {
+	m.peer_a = &id
+}
+
+// ClearPeerA clears the "peer_a" edge to the User entity.
+func (m *ConversationMutation) ClearPeerA() {
+	m.clearedpeer_a = true
+	m.clearedFields[conversation.FieldUserA] = struct{}{}
+}
+
+// PeerACleared reports if the "peer_a" edge to the User entity was cleared.
+func (m *ConversationMutation) PeerACleared() bool {
+	return m.clearedpeer_a
+}
+
+// PeerAID returns the "peer_a" edge ID in the mutation.
+func (m *ConversationMutation) PeerAID() (id int, exists bool) {
+	if m.peer_a != nil {
+		return *m.peer_a, true
+	}
+	return
+}
+
+// PeerAIDs returns the "peer_a" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PeerAID instead. It exists only for internal usage by the builders.
+func (m *ConversationMutation) PeerAIDs() (ids []int) {
+	if id := m.peer_a; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPeerA resets all changes to the "peer_a" edge.
+func (m *ConversationMutation) ResetPeerA() {
+	m.peer_a = nil
+	m.clearedpeer_a = false
+}
+
+// SetPeerBID sets the "peer_b" edge to the User entity by id.
+func (m *ConversationMutation) SetPeerBID(id int) {
+	m.peer_b = &id
+}
+
+// ClearPeerB clears the "peer_b" edge to the User entity.
+func (m *ConversationMutation) ClearPeerB() {
+	m.clearedpeer_b = true
+	m.clearedFields[conversation.FieldUserB] = struct{}{}
+}
+
+// PeerBCleared reports if the "peer_b" edge to the User entity was cleared.
+func (m *ConversationMutation) PeerBCleared() bool {
+	return m.clearedpeer_b
+}
+
+// PeerBID returns the "peer_b" edge ID in the mutation.
+func (m *ConversationMutation) PeerBID() (id int, exists bool) {
+	if m.peer_b != nil {
+		return *m.peer_b, true
+	}
+	return
+}
+
+// PeerBIDs returns the "peer_b" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PeerBID instead. It exists only for internal usage by the builders.
+func (m *ConversationMutation) PeerBIDs() (ids []int) {
+	if id := m.peer_b; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPeerB resets all changes to the "peer_b" edge.
+func (m *ConversationMutation) ResetPeerB() {
+	m.peer_b = nil
+	m.clearedpeer_b = false
+}
+
+// AddMessageIDs adds the "messages" edge to the Message entity by ids.
+func (m *ConversationMutation) AddMessageIDs(ids ...int) {
+	if m.messages == nil {
+		m.messages = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.messages[ids[i]] = struct{}{}
+	}
+}
+
+// ClearMessages clears the "messages" edge to the Message entity.
+func (m *ConversationMutation) ClearMessages() {
+	m.clearedmessages = true
+}
+
+// MessagesCleared reports if the "messages" edge to the Message entity was cleared.
+func (m *ConversationMutation) MessagesCleared() bool {
+	return m.clearedmessages
+}
+
+// RemoveMessageIDs removes the "messages" edge to the Message entity by IDs.
+func (m *ConversationMutation) RemoveMessageIDs(ids ...int) {
+	if m.removedmessages == nil {
+		m.removedmessages = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.messages, ids[i])
+		m.removedmessages[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedMessages returns the removed IDs of the "messages" edge to the Message entity.
+func (m *ConversationMutation) RemovedMessagesIDs() (ids []int) {
+	for id := range m.removedmessages {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// MessagesIDs returns the "messages" edge IDs in the mutation.
+func (m *ConversationMutation) MessagesIDs() (ids []int) {
+	for id := range m.messages {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetMessages resets all changes to the "messages" edge.
+func (m *ConversationMutation) ResetMessages() {
+	m.messages = nil
+	m.clearedmessages = false
+	m.removedmessages = nil
+}
+
+// Where appends a list predicates to the ConversationMutation builder.
+func (m *ConversationMutation) Where(ps ...predicate.Conversation) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ConversationMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ConversationMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Conversation, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ConversationMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ConversationMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Conversation).
+func (m *ConversationMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ConversationMutation) Fields() []string {
+	fields := make([]string, 0, 12)
+	if m.created_at != nil {
+		fields = append(fields, conversation.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, conversation.FieldUpdatedAt)
+	}
+	if m.peer_a != nil {
+		fields = append(fields, conversation.FieldUserA)
+	}
+	if m.peer_b != nil {
+		fields = append(fields, conversation.FieldUserB)
+	}
+	if m.starter_id != nil {
+		fields = append(fields, conversation.FieldStarterID)
+	}
+	if m.last_message_id != nil {
+		fields = append(fields, conversation.FieldLastMessageID)
+	}
+	if m.last_message_at != nil {
+		fields = append(fields, conversation.FieldLastMessageAt)
+	}
+	if m.message_count != nil {
+		fields = append(fields, conversation.FieldMessageCount)
+	}
+	if m.a_read != nil {
+		fields = append(fields, conversation.FieldARead)
+	}
+	if m.b_read != nil {
+		fields = append(fields, conversation.FieldBRead)
+	}
+	if m.a_cleared != nil {
+		fields = append(fields, conversation.FieldACleared)
+	}
+	if m.b_cleared != nil {
+		fields = append(fields, conversation.FieldBCleared)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ConversationMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case conversation.FieldCreatedAt:
+		return m.CreatedAt()
+	case conversation.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case conversation.FieldUserA:
+		return m.UserA()
+	case conversation.FieldUserB:
+		return m.UserB()
+	case conversation.FieldStarterID:
+		return m.StarterID()
+	case conversation.FieldLastMessageID:
+		return m.LastMessageID()
+	case conversation.FieldLastMessageAt:
+		return m.LastMessageAt()
+	case conversation.FieldMessageCount:
+		return m.MessageCount()
+	case conversation.FieldARead:
+		return m.ARead()
+	case conversation.FieldBRead:
+		return m.BRead()
+	case conversation.FieldACleared:
+		return m.ACleared()
+	case conversation.FieldBCleared:
+		return m.BCleared()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ConversationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case conversation.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case conversation.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case conversation.FieldUserA:
+		return m.OldUserA(ctx)
+	case conversation.FieldUserB:
+		return m.OldUserB(ctx)
+	case conversation.FieldStarterID:
+		return m.OldStarterID(ctx)
+	case conversation.FieldLastMessageID:
+		return m.OldLastMessageID(ctx)
+	case conversation.FieldLastMessageAt:
+		return m.OldLastMessageAt(ctx)
+	case conversation.FieldMessageCount:
+		return m.OldMessageCount(ctx)
+	case conversation.FieldARead:
+		return m.OldARead(ctx)
+	case conversation.FieldBRead:
+		return m.OldBRead(ctx)
+	case conversation.FieldACleared:
+		return m.OldACleared(ctx)
+	case conversation.FieldBCleared:
+		return m.OldBCleared(ctx)
+	}
+	return nil, fmt.Errorf("unknown Conversation field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ConversationMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case conversation.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case conversation.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case conversation.FieldUserA:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserA(v)
+		return nil
+	case conversation.FieldUserB:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserB(v)
+		return nil
+	case conversation.FieldStarterID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStarterID(v)
+		return nil
+	case conversation.FieldLastMessageID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastMessageID(v)
+		return nil
+	case conversation.FieldLastMessageAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastMessageAt(v)
+		return nil
+	case conversation.FieldMessageCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMessageCount(v)
+		return nil
+	case conversation.FieldARead:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetARead(v)
+		return nil
+	case conversation.FieldBRead:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBRead(v)
+		return nil
+	case conversation.FieldACleared:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetACleared(v)
+		return nil
+	case conversation.FieldBCleared:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBCleared(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Conversation field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ConversationMutation) AddedFields() []string {
+	var fields []string
+	if m.addstarter_id != nil {
+		fields = append(fields, conversation.FieldStarterID)
+	}
+	if m.addlast_message_id != nil {
+		fields = append(fields, conversation.FieldLastMessageID)
+	}
+	if m.addmessage_count != nil {
+		fields = append(fields, conversation.FieldMessageCount)
+	}
+	if m.adda_read != nil {
+		fields = append(fields, conversation.FieldARead)
+	}
+	if m.addb_read != nil {
+		fields = append(fields, conversation.FieldBRead)
+	}
+	if m.adda_cleared != nil {
+		fields = append(fields, conversation.FieldACleared)
+	}
+	if m.addb_cleared != nil {
+		fields = append(fields, conversation.FieldBCleared)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ConversationMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case conversation.FieldStarterID:
+		return m.AddedStarterID()
+	case conversation.FieldLastMessageID:
+		return m.AddedLastMessageID()
+	case conversation.FieldMessageCount:
+		return m.AddedMessageCount()
+	case conversation.FieldARead:
+		return m.AddedARead()
+	case conversation.FieldBRead:
+		return m.AddedBRead()
+	case conversation.FieldACleared:
+		return m.AddedACleared()
+	case conversation.FieldBCleared:
+		return m.AddedBCleared()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ConversationMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case conversation.FieldStarterID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStarterID(v)
+		return nil
+	case conversation.FieldLastMessageID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastMessageID(v)
+		return nil
+	case conversation.FieldMessageCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMessageCount(v)
+		return nil
+	case conversation.FieldARead:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddARead(v)
+		return nil
+	case conversation.FieldBRead:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBRead(v)
+		return nil
+	case conversation.FieldACleared:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddACleared(v)
+		return nil
+	case conversation.FieldBCleared:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBCleared(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Conversation numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ConversationMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ConversationMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ConversationMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown Conversation nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ConversationMutation) ResetField(name string) error {
+	switch name {
+	case conversation.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case conversation.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case conversation.FieldUserA:
+		m.ResetUserA()
+		return nil
+	case conversation.FieldUserB:
+		m.ResetUserB()
+		return nil
+	case conversation.FieldStarterID:
+		m.ResetStarterID()
+		return nil
+	case conversation.FieldLastMessageID:
+		m.ResetLastMessageID()
+		return nil
+	case conversation.FieldLastMessageAt:
+		m.ResetLastMessageAt()
+		return nil
+	case conversation.FieldMessageCount:
+		m.ResetMessageCount()
+		return nil
+	case conversation.FieldARead:
+		m.ResetARead()
+		return nil
+	case conversation.FieldBRead:
+		m.ResetBRead()
+		return nil
+	case conversation.FieldACleared:
+		m.ResetACleared()
+		return nil
+	case conversation.FieldBCleared:
+		m.ResetBCleared()
+		return nil
+	}
+	return fmt.Errorf("unknown Conversation field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ConversationMutation) AddedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.peer_a != nil {
+		edges = append(edges, conversation.EdgePeerA)
+	}
+	if m.peer_b != nil {
+		edges = append(edges, conversation.EdgePeerB)
+	}
+	if m.messages != nil {
+		edges = append(edges, conversation.EdgeMessages)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ConversationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case conversation.EdgePeerA:
+		if id := m.peer_a; id != nil {
+			return []ent.Value{*id}
+		}
+	case conversation.EdgePeerB:
+		if id := m.peer_b; id != nil {
+			return []ent.Value{*id}
+		}
+	case conversation.EdgeMessages:
+		ids := make([]ent.Value, 0, len(m.messages))
+		for id := range m.messages {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ConversationMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.removedmessages != nil {
+		edges = append(edges, conversation.EdgeMessages)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ConversationMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case conversation.EdgeMessages:
+		ids := make([]ent.Value, 0, len(m.removedmessages))
+		for id := range m.removedmessages {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ConversationMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 3)
+	if m.clearedpeer_a {
+		edges = append(edges, conversation.EdgePeerA)
+	}
+	if m.clearedpeer_b {
+		edges = append(edges, conversation.EdgePeerB)
+	}
+	if m.clearedmessages {
+		edges = append(edges, conversation.EdgeMessages)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ConversationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case conversation.EdgePeerA:
+		return m.clearedpeer_a
+	case conversation.EdgePeerB:
+		return m.clearedpeer_b
+	case conversation.EdgeMessages:
+		return m.clearedmessages
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ConversationMutation) ClearEdge(name string) error {
+	switch name {
+	case conversation.EdgePeerA:
+		m.ClearPeerA()
+		return nil
+	case conversation.EdgePeerB:
+		m.ClearPeerB()
+		return nil
+	}
+	return fmt.Errorf("unknown Conversation unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ConversationMutation) ResetEdge(name string) error {
+	switch name {
+	case conversation.EdgePeerA:
+		m.ResetPeerA()
+		return nil
+	case conversation.EdgePeerB:
+		m.ResetPeerB()
+		return nil
+	case conversation.EdgeMessages:
+		m.ResetMessages()
+		return nil
+	}
+	return fmt.Errorf("unknown Conversation edge %s", name)
 }
 
 // DiceRollMutation represents an operation that mutates the DiceRoll nodes in the graph.
@@ -10822,6 +12191,651 @@ func (m *IdentityMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Identity edge %s", name)
+}
+
+// MessageMutation represents an operation that mutates the Message nodes in the graph.
+type MessageMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *int
+	body                *string
+	body_html           *string
+	created_at          *time.Time
+	clearedFields       map[string]struct{}
+	conversation        *int
+	clearedconversation bool
+	sender              *int
+	clearedsender       bool
+	done                bool
+	oldValue            func(context.Context) (*Message, error)
+	predicates          []predicate.Message
+}
+
+var _ ent.Mutation = (*MessageMutation)(nil)
+
+// messageOption allows management of the mutation configuration using functional options.
+type messageOption func(*MessageMutation)
+
+// newMessageMutation creates new mutation for the Message entity.
+func newMessageMutation(c config, op Op, opts ...messageOption) *MessageMutation {
+	m := &MessageMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeMessage,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withMessageID sets the ID field of the mutation.
+func withMessageID(id int) messageOption {
+	return func(m *MessageMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Message
+		)
+		m.oldValue = func(ctx context.Context) (*Message, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Message.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withMessage sets the old Message of the mutation.
+func withMessage(node *Message) messageOption {
+	return func(m *MessageMutation) {
+		m.oldValue = func(context.Context) (*Message, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m MessageMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m MessageMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *MessageMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *MessageMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Message.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetConversationID sets the "conversation_id" field.
+func (m *MessageMutation) SetConversationID(i int) {
+	m.conversation = &i
+}
+
+// ConversationID returns the value of the "conversation_id" field in the mutation.
+func (m *MessageMutation) ConversationID() (r int, exists bool) {
+	v := m.conversation
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConversationID returns the old "conversation_id" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldConversationID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConversationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConversationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConversationID: %w", err)
+	}
+	return oldValue.ConversationID, nil
+}
+
+// ResetConversationID resets all changes to the "conversation_id" field.
+func (m *MessageMutation) ResetConversationID() {
+	m.conversation = nil
+}
+
+// SetSenderID sets the "sender_id" field.
+func (m *MessageMutation) SetSenderID(i int) {
+	m.sender = &i
+}
+
+// SenderID returns the value of the "sender_id" field in the mutation.
+func (m *MessageMutation) SenderID() (r int, exists bool) {
+	v := m.sender
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSenderID returns the old "sender_id" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldSenderID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSenderID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSenderID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSenderID: %w", err)
+	}
+	return oldValue.SenderID, nil
+}
+
+// ResetSenderID resets all changes to the "sender_id" field.
+func (m *MessageMutation) ResetSenderID() {
+	m.sender = nil
+}
+
+// SetBody sets the "body" field.
+func (m *MessageMutation) SetBody(s string) {
+	m.body = &s
+}
+
+// Body returns the value of the "body" field in the mutation.
+func (m *MessageMutation) Body() (r string, exists bool) {
+	v := m.body
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBody returns the old "body" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldBody(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBody is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBody requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBody: %w", err)
+	}
+	return oldValue.Body, nil
+}
+
+// ResetBody resets all changes to the "body" field.
+func (m *MessageMutation) ResetBody() {
+	m.body = nil
+}
+
+// SetBodyHTML sets the "body_html" field.
+func (m *MessageMutation) SetBodyHTML(s string) {
+	m.body_html = &s
+}
+
+// BodyHTML returns the value of the "body_html" field in the mutation.
+func (m *MessageMutation) BodyHTML() (r string, exists bool) {
+	v := m.body_html
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBodyHTML returns the old "body_html" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldBodyHTML(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBodyHTML is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBodyHTML requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBodyHTML: %w", err)
+	}
+	return oldValue.BodyHTML, nil
+}
+
+// ResetBodyHTML resets all changes to the "body_html" field.
+func (m *MessageMutation) ResetBodyHTML() {
+	m.body_html = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *MessageMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *MessageMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Message entity.
+// If the Message object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MessageMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *MessageMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearConversation clears the "conversation" edge to the Conversation entity.
+func (m *MessageMutation) ClearConversation() {
+	m.clearedconversation = true
+	m.clearedFields[message.FieldConversationID] = struct{}{}
+}
+
+// ConversationCleared reports if the "conversation" edge to the Conversation entity was cleared.
+func (m *MessageMutation) ConversationCleared() bool {
+	return m.clearedconversation
+}
+
+// ConversationIDs returns the "conversation" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ConversationID instead. It exists only for internal usage by the builders.
+func (m *MessageMutation) ConversationIDs() (ids []int) {
+	if id := m.conversation; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetConversation resets all changes to the "conversation" edge.
+func (m *MessageMutation) ResetConversation() {
+	m.conversation = nil
+	m.clearedconversation = false
+}
+
+// ClearSender clears the "sender" edge to the User entity.
+func (m *MessageMutation) ClearSender() {
+	m.clearedsender = true
+	m.clearedFields[message.FieldSenderID] = struct{}{}
+}
+
+// SenderCleared reports if the "sender" edge to the User entity was cleared.
+func (m *MessageMutation) SenderCleared() bool {
+	return m.clearedsender
+}
+
+// SenderIDs returns the "sender" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SenderID instead. It exists only for internal usage by the builders.
+func (m *MessageMutation) SenderIDs() (ids []int) {
+	if id := m.sender; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSender resets all changes to the "sender" edge.
+func (m *MessageMutation) ResetSender() {
+	m.sender = nil
+	m.clearedsender = false
+}
+
+// Where appends a list predicates to the MessageMutation builder.
+func (m *MessageMutation) Where(ps ...predicate.Message) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the MessageMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *MessageMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Message, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *MessageMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *MessageMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Message).
+func (m *MessageMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *MessageMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.conversation != nil {
+		fields = append(fields, message.FieldConversationID)
+	}
+	if m.sender != nil {
+		fields = append(fields, message.FieldSenderID)
+	}
+	if m.body != nil {
+		fields = append(fields, message.FieldBody)
+	}
+	if m.body_html != nil {
+		fields = append(fields, message.FieldBodyHTML)
+	}
+	if m.created_at != nil {
+		fields = append(fields, message.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *MessageMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case message.FieldConversationID:
+		return m.ConversationID()
+	case message.FieldSenderID:
+		return m.SenderID()
+	case message.FieldBody:
+		return m.Body()
+	case message.FieldBodyHTML:
+		return m.BodyHTML()
+	case message.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *MessageMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case message.FieldConversationID:
+		return m.OldConversationID(ctx)
+	case message.FieldSenderID:
+		return m.OldSenderID(ctx)
+	case message.FieldBody:
+		return m.OldBody(ctx)
+	case message.FieldBodyHTML:
+		return m.OldBodyHTML(ctx)
+	case message.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Message field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MessageMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case message.FieldConversationID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConversationID(v)
+		return nil
+	case message.FieldSenderID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSenderID(v)
+		return nil
+	case message.FieldBody:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBody(v)
+		return nil
+	case message.FieldBodyHTML:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBodyHTML(v)
+		return nil
+	case message.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Message field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *MessageMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *MessageMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *MessageMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown Message numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *MessageMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *MessageMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *MessageMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown Message nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *MessageMutation) ResetField(name string) error {
+	switch name {
+	case message.FieldConversationID:
+		m.ResetConversationID()
+		return nil
+	case message.FieldSenderID:
+		m.ResetSenderID()
+		return nil
+	case message.FieldBody:
+		m.ResetBody()
+		return nil
+	case message.FieldBodyHTML:
+		m.ResetBodyHTML()
+		return nil
+	case message.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Message field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *MessageMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.conversation != nil {
+		edges = append(edges, message.EdgeConversation)
+	}
+	if m.sender != nil {
+		edges = append(edges, message.EdgeSender)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *MessageMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case message.EdgeConversation:
+		if id := m.conversation; id != nil {
+			return []ent.Value{*id}
+		}
+	case message.EdgeSender:
+		if id := m.sender; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *MessageMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *MessageMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *MessageMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedconversation {
+		edges = append(edges, message.EdgeConversation)
+	}
+	if m.clearedsender {
+		edges = append(edges, message.EdgeSender)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *MessageMutation) EdgeCleared(name string) bool {
+	switch name {
+	case message.EdgeConversation:
+		return m.clearedconversation
+	case message.EdgeSender:
+		return m.clearedsender
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *MessageMutation) ClearEdge(name string) error {
+	switch name {
+	case message.EdgeConversation:
+		m.ClearConversation()
+		return nil
+	case message.EdgeSender:
+		m.ClearSender()
+		return nil
+	}
+	return fmt.Errorf("unknown Message unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *MessageMutation) ResetEdge(name string) error {
+	switch name {
+	case message.EdgeConversation:
+		m.ResetConversation()
+		return nil
+	case message.EdgeSender:
+		m.ResetSender()
+		return nil
+	}
+	return fmt.Errorf("unknown Message edge %s", name)
 }
 
 // ModLogMutation represents an operation that mutates the ModLog nodes in the graph.
@@ -25241,6 +27255,7 @@ type UserMutation struct {
 	coin_level                 *int
 	addcoin_level              *int
 	frame                      *string
+	dm_open                    *bool
 	webauthn_id                *string
 	clearedFields              map[string]struct{}
 	sessions                   map[int]struct{}
@@ -25327,6 +27342,15 @@ type UserMutation struct {
 	anon_aliases               map[int]struct{}
 	removedanon_aliases        map[int]struct{}
 	clearedanon_aliases        bool
+	conversations_a            map[int]struct{}
+	removedconversations_a     map[int]struct{}
+	clearedconversations_a     bool
+	conversations_b            map[int]struct{}
+	removedconversations_b     map[int]struct{}
+	clearedconversations_b     bool
+	messages                   map[int]struct{}
+	removedmessages            map[int]struct{}
+	clearedmessages            bool
 	done                       bool
 	oldValue                   func(context.Context) (*User, error)
 	predicates                 []predicate.User
@@ -26442,6 +28466,42 @@ func (m *UserMutation) OldFrame(ctx context.Context) (v string, err error) {
 // ResetFrame resets all changes to the "frame" field.
 func (m *UserMutation) ResetFrame() {
 	m.frame = nil
+}
+
+// SetDmOpen sets the "dm_open" field.
+func (m *UserMutation) SetDmOpen(b bool) {
+	m.dm_open = &b
+}
+
+// DmOpen returns the value of the "dm_open" field in the mutation.
+func (m *UserMutation) DmOpen() (r bool, exists bool) {
+	v := m.dm_open
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDmOpen returns the old "dm_open" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldDmOpen(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDmOpen is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDmOpen requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDmOpen: %w", err)
+	}
+	return oldValue.DmOpen, nil
+}
+
+// ResetDmOpen resets all changes to the "dm_open" field.
+func (m *UserMutation) ResetDmOpen() {
+	m.dm_open = nil
 }
 
 // SetWebauthnID sets the "webauthn_id" field.
@@ -28005,6 +30065,168 @@ func (m *UserMutation) ResetAnonAliases() {
 	m.removedanon_aliases = nil
 }
 
+// AddConversationsAIDs adds the "conversations_a" edge to the Conversation entity by ids.
+func (m *UserMutation) AddConversationsAIDs(ids ...int) {
+	if m.conversations_a == nil {
+		m.conversations_a = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.conversations_a[ids[i]] = struct{}{}
+	}
+}
+
+// ClearConversationsA clears the "conversations_a" edge to the Conversation entity.
+func (m *UserMutation) ClearConversationsA() {
+	m.clearedconversations_a = true
+}
+
+// ConversationsACleared reports if the "conversations_a" edge to the Conversation entity was cleared.
+func (m *UserMutation) ConversationsACleared() bool {
+	return m.clearedconversations_a
+}
+
+// RemoveConversationsAIDs removes the "conversations_a" edge to the Conversation entity by IDs.
+func (m *UserMutation) RemoveConversationsAIDs(ids ...int) {
+	if m.removedconversations_a == nil {
+		m.removedconversations_a = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.conversations_a, ids[i])
+		m.removedconversations_a[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedConversationsA returns the removed IDs of the "conversations_a" edge to the Conversation entity.
+func (m *UserMutation) RemovedConversationsAIDs() (ids []int) {
+	for id := range m.removedconversations_a {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ConversationsAIDs returns the "conversations_a" edge IDs in the mutation.
+func (m *UserMutation) ConversationsAIDs() (ids []int) {
+	for id := range m.conversations_a {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetConversationsA resets all changes to the "conversations_a" edge.
+func (m *UserMutation) ResetConversationsA() {
+	m.conversations_a = nil
+	m.clearedconversations_a = false
+	m.removedconversations_a = nil
+}
+
+// AddConversationsBIDs adds the "conversations_b" edge to the Conversation entity by ids.
+func (m *UserMutation) AddConversationsBIDs(ids ...int) {
+	if m.conversations_b == nil {
+		m.conversations_b = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.conversations_b[ids[i]] = struct{}{}
+	}
+}
+
+// ClearConversationsB clears the "conversations_b" edge to the Conversation entity.
+func (m *UserMutation) ClearConversationsB() {
+	m.clearedconversations_b = true
+}
+
+// ConversationsBCleared reports if the "conversations_b" edge to the Conversation entity was cleared.
+func (m *UserMutation) ConversationsBCleared() bool {
+	return m.clearedconversations_b
+}
+
+// RemoveConversationsBIDs removes the "conversations_b" edge to the Conversation entity by IDs.
+func (m *UserMutation) RemoveConversationsBIDs(ids ...int) {
+	if m.removedconversations_b == nil {
+		m.removedconversations_b = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.conversations_b, ids[i])
+		m.removedconversations_b[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedConversationsB returns the removed IDs of the "conversations_b" edge to the Conversation entity.
+func (m *UserMutation) RemovedConversationsBIDs() (ids []int) {
+	for id := range m.removedconversations_b {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ConversationsBIDs returns the "conversations_b" edge IDs in the mutation.
+func (m *UserMutation) ConversationsBIDs() (ids []int) {
+	for id := range m.conversations_b {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetConversationsB resets all changes to the "conversations_b" edge.
+func (m *UserMutation) ResetConversationsB() {
+	m.conversations_b = nil
+	m.clearedconversations_b = false
+	m.removedconversations_b = nil
+}
+
+// AddMessageIDs adds the "messages" edge to the Message entity by ids.
+func (m *UserMutation) AddMessageIDs(ids ...int) {
+	if m.messages == nil {
+		m.messages = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.messages[ids[i]] = struct{}{}
+	}
+}
+
+// ClearMessages clears the "messages" edge to the Message entity.
+func (m *UserMutation) ClearMessages() {
+	m.clearedmessages = true
+}
+
+// MessagesCleared reports if the "messages" edge to the Message entity was cleared.
+func (m *UserMutation) MessagesCleared() bool {
+	return m.clearedmessages
+}
+
+// RemoveMessageIDs removes the "messages" edge to the Message entity by IDs.
+func (m *UserMutation) RemoveMessageIDs(ids ...int) {
+	if m.removedmessages == nil {
+		m.removedmessages = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.messages, ids[i])
+		m.removedmessages[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedMessages returns the removed IDs of the "messages" edge to the Message entity.
+func (m *UserMutation) RemovedMessagesIDs() (ids []int) {
+	for id := range m.removedmessages {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// MessagesIDs returns the "messages" edge IDs in the mutation.
+func (m *UserMutation) MessagesIDs() (ids []int) {
+	for id := range m.messages {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetMessages resets all changes to the "messages" edge.
+func (m *UserMutation) ResetMessages() {
+	m.messages = nil
+	m.clearedmessages = false
+	m.removedmessages = nil
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -28039,7 +30261,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 24)
+	fields := make([]string, 0, 25)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -28109,6 +30331,9 @@ func (m *UserMutation) Fields() []string {
 	if m.frame != nil {
 		fields = append(fields, user.FieldFrame)
 	}
+	if m.dm_open != nil {
+		fields = append(fields, user.FieldDmOpen)
+	}
 	if m.webauthn_id != nil {
 		fields = append(fields, user.FieldWebauthnID)
 	}
@@ -28166,6 +30391,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.CoinLevel()
 	case user.FieldFrame:
 		return m.Frame()
+	case user.FieldDmOpen:
+		return m.DmOpen()
 	case user.FieldWebauthnID:
 		return m.WebauthnID()
 	}
@@ -28223,6 +30450,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldCoinLevel(ctx)
 	case user.FieldFrame:
 		return m.OldFrame(ctx)
+	case user.FieldDmOpen:
+		return m.OldDmOpen(ctx)
 	case user.FieldWebauthnID:
 		return m.OldWebauthnID(ctx)
 	}
@@ -28394,6 +30623,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetFrame(v)
+		return nil
+	case user.FieldDmOpen:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDmOpen(v)
 		return nil
 	case user.FieldWebauthnID:
 		v, ok := value.(string)
@@ -28634,6 +30870,9 @@ func (m *UserMutation) ResetField(name string) error {
 	case user.FieldFrame:
 		m.ResetFrame()
 		return nil
+	case user.FieldDmOpen:
+		m.ResetDmOpen()
+		return nil
 	case user.FieldWebauthnID:
 		m.ResetWebauthnID()
 		return nil
@@ -28643,7 +30882,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 28)
+	edges := make([]string, 0, 31)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -28727,6 +30966,15 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.anon_aliases != nil {
 		edges = append(edges, user.EdgeAnonAliases)
+	}
+	if m.conversations_a != nil {
+		edges = append(edges, user.EdgeConversationsA)
+	}
+	if m.conversations_b != nil {
+		edges = append(edges, user.EdgeConversationsB)
+	}
+	if m.messages != nil {
+		edges = append(edges, user.EdgeMessages)
 	}
 	return edges
 }
@@ -28903,13 +31151,31 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeConversationsA:
+		ids := make([]ent.Value, 0, len(m.conversations_a))
+		for id := range m.conversations_a {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeConversationsB:
+		ids := make([]ent.Value, 0, len(m.conversations_b))
+		for id := range m.conversations_b {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeMessages:
+		ids := make([]ent.Value, 0, len(m.messages))
+		for id := range m.messages {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 28)
+	edges := make([]string, 0, 31)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -28993,6 +31259,15 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedanon_aliases != nil {
 		edges = append(edges, user.EdgeAnonAliases)
+	}
+	if m.removedconversations_a != nil {
+		edges = append(edges, user.EdgeConversationsA)
+	}
+	if m.removedconversations_b != nil {
+		edges = append(edges, user.EdgeConversationsB)
+	}
+	if m.removedmessages != nil {
+		edges = append(edges, user.EdgeMessages)
 	}
 	return edges
 }
@@ -29169,13 +31444,31 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeConversationsA:
+		ids := make([]ent.Value, 0, len(m.removedconversations_a))
+		for id := range m.removedconversations_a {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeConversationsB:
+		ids := make([]ent.Value, 0, len(m.removedconversations_b))
+		for id := range m.removedconversations_b {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeMessages:
+		ids := make([]ent.Value, 0, len(m.removedmessages))
+		for id := range m.removedmessages {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 28)
+	edges := make([]string, 0, 31)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -29260,6 +31553,15 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.clearedanon_aliases {
 		edges = append(edges, user.EdgeAnonAliases)
 	}
+	if m.clearedconversations_a {
+		edges = append(edges, user.EdgeConversationsA)
+	}
+	if m.clearedconversations_b {
+		edges = append(edges, user.EdgeConversationsB)
+	}
+	if m.clearedmessages {
+		edges = append(edges, user.EdgeMessages)
+	}
 	return edges
 }
 
@@ -29323,6 +31625,12 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedwager_bets
 	case user.EdgeAnonAliases:
 		return m.clearedanon_aliases
+	case user.EdgeConversationsA:
+		return m.clearedconversations_a
+	case user.EdgeConversationsB:
+		return m.clearedconversations_b
+	case user.EdgeMessages:
+		return m.clearedmessages
 	}
 	return false
 }
@@ -29422,6 +31730,15 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeAnonAliases:
 		m.ResetAnonAliases()
+		return nil
+	case user.EdgeConversationsA:
+		m.ResetConversationsA()
+		return nil
+	case user.EdgeConversationsB:
+		m.ResetConversationsB()
+		return nil
+	case user.EdgeMessages:
+		m.ResetMessages()
 		return nil
 	}
 	return fmt.Errorf("unknown User edge %s", name)

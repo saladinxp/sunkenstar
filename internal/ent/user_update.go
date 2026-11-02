@@ -11,10 +11,12 @@ import (
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
@@ -421,6 +423,20 @@ func (_u *UserUpdate) SetFrame(v string) *UserUpdate {
 func (_u *UserUpdate) SetNillableFrame(v *string) *UserUpdate {
 	if v != nil {
 		_u.SetFrame(*v)
+	}
+	return _u
+}
+
+// SetDmOpen sets the "dm_open" field.
+func (_u *UserUpdate) SetDmOpen(v bool) *UserUpdate {
+	_u.mutation.SetDmOpen(v)
+	return _u
+}
+
+// SetNillableDmOpen sets the "dm_open" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableDmOpen(v *bool) *UserUpdate {
+	if v != nil {
+		_u.SetDmOpen(*v)
 	}
 	return _u
 }
@@ -863,6 +879,51 @@ func (_u *UserUpdate) AddAnonAliases(v ...*AnonAlias) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddAnonAliasIDs(ids...)
+}
+
+// AddConversationsAIDs adds the "conversations_a" edge to the Conversation entity by IDs.
+func (_u *UserUpdate) AddConversationsAIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddConversationsAIDs(ids...)
+	return _u
+}
+
+// AddConversationsA adds the "conversations_a" edges to the Conversation entity.
+func (_u *UserUpdate) AddConversationsA(v ...*Conversation) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddConversationsAIDs(ids...)
+}
+
+// AddConversationsBIDs adds the "conversations_b" edge to the Conversation entity by IDs.
+func (_u *UserUpdate) AddConversationsBIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddConversationsBIDs(ids...)
+	return _u
+}
+
+// AddConversationsB adds the "conversations_b" edges to the Conversation entity.
+func (_u *UserUpdate) AddConversationsB(v ...*Conversation) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddConversationsBIDs(ids...)
+}
+
+// AddMessageIDs adds the "messages" edge to the Message entity by IDs.
+func (_u *UserUpdate) AddMessageIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddMessageIDs(ids...)
+	return _u
+}
+
+// AddMessages adds the "messages" edges to the Message entity.
+func (_u *UserUpdate) AddMessages(v ...*Message) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddMessageIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -1458,6 +1519,69 @@ func (_u *UserUpdate) RemoveAnonAliases(v ...*AnonAlias) *UserUpdate {
 	return _u.RemoveAnonAliasIDs(ids...)
 }
 
+// ClearConversationsA clears all "conversations_a" edges to the Conversation entity.
+func (_u *UserUpdate) ClearConversationsA() *UserUpdate {
+	_u.mutation.ClearConversationsA()
+	return _u
+}
+
+// RemoveConversationsAIDs removes the "conversations_a" edge to Conversation entities by IDs.
+func (_u *UserUpdate) RemoveConversationsAIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveConversationsAIDs(ids...)
+	return _u
+}
+
+// RemoveConversationsA removes "conversations_a" edges to Conversation entities.
+func (_u *UserUpdate) RemoveConversationsA(v ...*Conversation) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveConversationsAIDs(ids...)
+}
+
+// ClearConversationsB clears all "conversations_b" edges to the Conversation entity.
+func (_u *UserUpdate) ClearConversationsB() *UserUpdate {
+	_u.mutation.ClearConversationsB()
+	return _u
+}
+
+// RemoveConversationsBIDs removes the "conversations_b" edge to Conversation entities by IDs.
+func (_u *UserUpdate) RemoveConversationsBIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveConversationsBIDs(ids...)
+	return _u
+}
+
+// RemoveConversationsB removes "conversations_b" edges to Conversation entities.
+func (_u *UserUpdate) RemoveConversationsB(v ...*Conversation) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveConversationsBIDs(ids...)
+}
+
+// ClearMessages clears all "messages" edges to the Message entity.
+func (_u *UserUpdate) ClearMessages() *UserUpdate {
+	_u.mutation.ClearMessages()
+	return _u
+}
+
+// RemoveMessageIDs removes the "messages" edge to Message entities by IDs.
+func (_u *UserUpdate) RemoveMessageIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveMessageIDs(ids...)
+	return _u
+}
+
+// RemoveMessages removes "messages" edges to Message entities.
+func (_u *UserUpdate) RemoveMessages(v ...*Message) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveMessageIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UserUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -1670,6 +1794,9 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Frame(); ok {
 		_spec.SetField(user.FieldFrame, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DmOpen(); ok {
+		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.WebauthnID(); ok {
 		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
@@ -2937,6 +3064,141 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.ConversationsACleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsATable,
+			Columns: []string{user.ConversationsAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedConversationsAIDs(); len(nodes) > 0 && !_u.mutation.ConversationsACleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsATable,
+			Columns: []string{user.ConversationsAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ConversationsAIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsATable,
+			Columns: []string{user.ConversationsAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ConversationsBCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsBTable,
+			Columns: []string{user.ConversationsBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedConversationsBIDs(); len(nodes) > 0 && !_u.mutation.ConversationsBCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsBTable,
+			Columns: []string{user.ConversationsBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ConversationsBIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsBTable,
+			Columns: []string{user.ConversationsBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.MessagesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.MessagesTable,
+			Columns: []string{user.MessagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedMessagesIDs(); len(nodes) > 0 && !_u.mutation.MessagesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.MessagesTable,
+			Columns: []string{user.MessagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.MessagesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.MessagesTable,
+			Columns: []string{user.MessagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -3327,6 +3589,20 @@ func (_u *UserUpdateOne) SetFrame(v string) *UserUpdateOne {
 func (_u *UserUpdateOne) SetNillableFrame(v *string) *UserUpdateOne {
 	if v != nil {
 		_u.SetFrame(*v)
+	}
+	return _u
+}
+
+// SetDmOpen sets the "dm_open" field.
+func (_u *UserUpdateOne) SetDmOpen(v bool) *UserUpdateOne {
+	_u.mutation.SetDmOpen(v)
+	return _u
+}
+
+// SetNillableDmOpen sets the "dm_open" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableDmOpen(v *bool) *UserUpdateOne {
+	if v != nil {
+		_u.SetDmOpen(*v)
 	}
 	return _u
 }
@@ -3769,6 +4045,51 @@ func (_u *UserUpdateOne) AddAnonAliases(v ...*AnonAlias) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddAnonAliasIDs(ids...)
+}
+
+// AddConversationsAIDs adds the "conversations_a" edge to the Conversation entity by IDs.
+func (_u *UserUpdateOne) AddConversationsAIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddConversationsAIDs(ids...)
+	return _u
+}
+
+// AddConversationsA adds the "conversations_a" edges to the Conversation entity.
+func (_u *UserUpdateOne) AddConversationsA(v ...*Conversation) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddConversationsAIDs(ids...)
+}
+
+// AddConversationsBIDs adds the "conversations_b" edge to the Conversation entity by IDs.
+func (_u *UserUpdateOne) AddConversationsBIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddConversationsBIDs(ids...)
+	return _u
+}
+
+// AddConversationsB adds the "conversations_b" edges to the Conversation entity.
+func (_u *UserUpdateOne) AddConversationsB(v ...*Conversation) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddConversationsBIDs(ids...)
+}
+
+// AddMessageIDs adds the "messages" edge to the Message entity by IDs.
+func (_u *UserUpdateOne) AddMessageIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddMessageIDs(ids...)
+	return _u
+}
+
+// AddMessages adds the "messages" edges to the Message entity.
+func (_u *UserUpdateOne) AddMessages(v ...*Message) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddMessageIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -4364,6 +4685,69 @@ func (_u *UserUpdateOne) RemoveAnonAliases(v ...*AnonAlias) *UserUpdateOne {
 	return _u.RemoveAnonAliasIDs(ids...)
 }
 
+// ClearConversationsA clears all "conversations_a" edges to the Conversation entity.
+func (_u *UserUpdateOne) ClearConversationsA() *UserUpdateOne {
+	_u.mutation.ClearConversationsA()
+	return _u
+}
+
+// RemoveConversationsAIDs removes the "conversations_a" edge to Conversation entities by IDs.
+func (_u *UserUpdateOne) RemoveConversationsAIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveConversationsAIDs(ids...)
+	return _u
+}
+
+// RemoveConversationsA removes "conversations_a" edges to Conversation entities.
+func (_u *UserUpdateOne) RemoveConversationsA(v ...*Conversation) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveConversationsAIDs(ids...)
+}
+
+// ClearConversationsB clears all "conversations_b" edges to the Conversation entity.
+func (_u *UserUpdateOne) ClearConversationsB() *UserUpdateOne {
+	_u.mutation.ClearConversationsB()
+	return _u
+}
+
+// RemoveConversationsBIDs removes the "conversations_b" edge to Conversation entities by IDs.
+func (_u *UserUpdateOne) RemoveConversationsBIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveConversationsBIDs(ids...)
+	return _u
+}
+
+// RemoveConversationsB removes "conversations_b" edges to Conversation entities.
+func (_u *UserUpdateOne) RemoveConversationsB(v ...*Conversation) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveConversationsBIDs(ids...)
+}
+
+// ClearMessages clears all "messages" edges to the Message entity.
+func (_u *UserUpdateOne) ClearMessages() *UserUpdateOne {
+	_u.mutation.ClearMessages()
+	return _u
+}
+
+// RemoveMessageIDs removes the "messages" edge to Message entities by IDs.
+func (_u *UserUpdateOne) RemoveMessageIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveMessageIDs(ids...)
+	return _u
+}
+
+// RemoveMessages removes "messages" edges to Message entities.
+func (_u *UserUpdateOne) RemoveMessages(v ...*Message) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveMessageIDs(ids...)
+}
+
 // Where appends a list predicates to the UserUpdate builder.
 func (_u *UserUpdateOne) Where(ps ...predicate.User) *UserUpdateOne {
 	_u.mutation.Where(ps...)
@@ -4606,6 +4990,9 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.Frame(); ok {
 		_spec.SetField(user.FieldFrame, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.DmOpen(); ok {
+		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.WebauthnID(); ok {
 		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
@@ -5866,6 +6253,141 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ConversationsACleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsATable,
+			Columns: []string{user.ConversationsAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedConversationsAIDs(); len(nodes) > 0 && !_u.mutation.ConversationsACleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsATable,
+			Columns: []string{user.ConversationsAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ConversationsAIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsATable,
+			Columns: []string{user.ConversationsAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ConversationsBCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsBTable,
+			Columns: []string{user.ConversationsBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedConversationsBIDs(); len(nodes) > 0 && !_u.mutation.ConversationsBCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsBTable,
+			Columns: []string{user.ConversationsBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ConversationsBIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsBTable,
+			Columns: []string{user.ConversationsBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.MessagesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.MessagesTable,
+			Columns: []string{user.MessagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedMessagesIDs(); len(nodes) > 0 && !_u.mutation.MessagesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.MessagesTable,
+			Columns: []string{user.MessagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.MessagesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.MessagesTable,
+			Columns: []string{user.MessagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

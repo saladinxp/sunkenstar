@@ -11,10 +11,12 @@ import (
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
@@ -332,6 +334,20 @@ func (_c *UserCreate) SetFrame(v string) *UserCreate {
 func (_c *UserCreate) SetNillableFrame(v *string) *UserCreate {
 	if v != nil {
 		_c.SetFrame(*v)
+	}
+	return _c
+}
+
+// SetDmOpen sets the "dm_open" field.
+func (_c *UserCreate) SetDmOpen(v bool) *UserCreate {
+	_c.mutation.SetDmOpen(v)
+	return _c
+}
+
+// SetNillableDmOpen sets the "dm_open" field if the given value is not nil.
+func (_c *UserCreate) SetNillableDmOpen(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetDmOpen(*v)
 	}
 	return _c
 }
@@ -770,6 +786,51 @@ func (_c *UserCreate) AddAnonAliases(v ...*AnonAlias) *UserCreate {
 	return _c.AddAnonAliasIDs(ids...)
 }
 
+// AddConversationsAIDs adds the "conversations_a" edge to the Conversation entity by IDs.
+func (_c *UserCreate) AddConversationsAIDs(ids ...int) *UserCreate {
+	_c.mutation.AddConversationsAIDs(ids...)
+	return _c
+}
+
+// AddConversationsA adds the "conversations_a" edges to the Conversation entity.
+func (_c *UserCreate) AddConversationsA(v ...*Conversation) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddConversationsAIDs(ids...)
+}
+
+// AddConversationsBIDs adds the "conversations_b" edge to the Conversation entity by IDs.
+func (_c *UserCreate) AddConversationsBIDs(ids ...int) *UserCreate {
+	_c.mutation.AddConversationsBIDs(ids...)
+	return _c
+}
+
+// AddConversationsB adds the "conversations_b" edges to the Conversation entity.
+func (_c *UserCreate) AddConversationsB(v ...*Conversation) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddConversationsBIDs(ids...)
+}
+
+// AddMessageIDs adds the "messages" edge to the Message entity by IDs.
+func (_c *UserCreate) AddMessageIDs(ids ...int) *UserCreate {
+	_c.mutation.AddMessageIDs(ids...)
+	return _c
+}
+
+// AddMessages adds the "messages" edges to the Message entity.
+func (_c *UserCreate) AddMessages(v ...*Message) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddMessageIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_c *UserCreate) Mutation() *UserMutation {
 	return _c.mutation
@@ -860,6 +921,10 @@ func (_c *UserCreate) defaults() {
 	if _, ok := _c.mutation.Frame(); !ok {
 		v := user.DefaultFrame
 		_c.mutation.SetFrame(v)
+	}
+	if _, ok := _c.mutation.DmOpen(); !ok {
+		v := user.DefaultDmOpen
+		_c.mutation.SetDmOpen(v)
 	}
 }
 
@@ -968,6 +1033,9 @@ func (_c *UserCreate) check() error {
 		if err := user.FrameValidator(v); err != nil {
 			return &ValidationError{Name: "frame", err: fmt.Errorf(`ent: validator failed for field "User.frame": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.DmOpen(); !ok {
+		return &ValidationError{Name: "dm_open", err: errors.New(`ent: missing required field "User.dm_open"`)}
 	}
 	if v, ok := _c.mutation.WebauthnID(); ok {
 		if err := user.WebauthnIDValidator(v); err != nil {
@@ -1092,6 +1160,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Frame(); ok {
 		_spec.SetField(user.FieldFrame, field.TypeString, value)
 		_node.Frame = value
+	}
+	if value, ok := _c.mutation.DmOpen(); ok {
+		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)
+		_node.DmOpen = value
 	}
 	if value, ok := _c.mutation.WebauthnID(); ok {
 		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
@@ -1545,6 +1617,54 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.ConversationsAIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsATable,
+			Columns: []string{user.ConversationsAColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ConversationsBIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ConversationsBTable,
+			Columns: []string{user.ConversationsBColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(conversation.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.MessagesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.MessagesTable,
+			Columns: []string{user.MessagesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(message.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
 }
 
@@ -1924,6 +2044,18 @@ func (u *UserUpsert) SetFrame(v string) *UserUpsert {
 // UpdateFrame sets the "frame" field to the value that was provided on create.
 func (u *UserUpsert) UpdateFrame() *UserUpsert {
 	u.SetExcluded(user.FieldFrame)
+	return u
+}
+
+// SetDmOpen sets the "dm_open" field.
+func (u *UserUpsert) SetDmOpen(v bool) *UserUpsert {
+	u.Set(user.FieldDmOpen, v)
+	return u
+}
+
+// UpdateDmOpen sets the "dm_open" field to the value that was provided on create.
+func (u *UserUpsert) UpdateDmOpen() *UserUpsert {
+	u.SetExcluded(user.FieldDmOpen)
 	return u
 }
 
@@ -2372,6 +2504,20 @@ func (u *UserUpsertOne) SetFrame(v string) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateFrame() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateFrame()
+	})
+}
+
+// SetDmOpen sets the "dm_open" field.
+func (u *UserUpsertOne) SetDmOpen(v bool) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetDmOpen(v)
+	})
+}
+
+// UpdateDmOpen sets the "dm_open" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateDmOpen() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateDmOpen()
 	})
 }
 
@@ -2989,6 +3135,20 @@ func (u *UserUpsertBulk) SetFrame(v string) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateFrame() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateFrame()
+	})
+}
+
+// SetDmOpen sets the "dm_open" field.
+func (u *UserUpsertBulk) SetDmOpen(v bool) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetDmOpen(v)
+	})
+}
+
+// UpdateDmOpen sets the "dm_open" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateDmOpen() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateDmOpen()
 	})
 }
 

@@ -308,6 +308,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 		p.OpenReports = n
 	}
 	p.Unread = s.unread(r)
+	p.DMUnread = s.dmUnread(r)
 	p.CanCheckin = s.svc.CanCheckin(p.User)
 	if p.User != nil && s.uploadEnabled() {
 		p.UploadMax = s.uploadMax()
@@ -324,6 +325,19 @@ func (s *Server) unread(r *http.Request) int {
 	n, err := s.svc.BellCount(r.Context(), u.ID)
 	if err != nil {
 		s.log.Warn("统计未读通知失败", "err", err)
+	}
+	return n
+}
+
+// dmUnread 是信封上的数字：当前用户有几个未读的私信对话，没登录时是 0。
+func (s *Server) dmUnread(r *http.Request) int {
+	u := currentUser(r.Context())
+	if u == nil {
+		return 0
+	}
+	n, err := s.svc.DMUnread(r.Context(), u.ID)
+	if err != nil {
+		s.log.Warn("统计未读私信失败", "err", err)
 	}
 	return n
 }

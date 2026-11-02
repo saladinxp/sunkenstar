@@ -28,6 +28,8 @@ type Tx struct {
 	CoinLog *CoinLogClient
 	// Comment is the client for interacting with the Comment builders.
 	Comment *CommentClient
+	// Conversation is the client for interacting with the Conversation builders.
+	Conversation *ConversationClient
 	// DiceRoll is the client for interacting with the DiceRoll builders.
 	DiceRoll *DiceRollClient
 	// Draw is the client for interacting with the Draw builders.
@@ -42,6 +44,8 @@ type Tx struct {
 	ExpLog *ExpLogClient
 	// Identity is the client for interacting with the Identity builders.
 	Identity *IdentityClient
+	// Message is the client for interacting with the Message builders.
+	Message *MessageClient
 	// ModLog is the client for interacting with the ModLog builders.
 	ModLog *ModLogClient
 	// Notification is the client for interacting with the Notification builders.
@@ -224,6 +228,7 @@ func (tx *Tx) init() {
 	tx.Checkin = NewCheckinClient(tx.config)
 	tx.CoinLog = NewCoinLogClient(tx.config)
 	tx.Comment = NewCommentClient(tx.config)
+	tx.Conversation = NewConversationClient(tx.config)
 	tx.DiceRoll = NewDiceRollClient(tx.config)
 	tx.Draw = NewDrawClient(tx.config)
 	tx.DrawWinner = NewDrawWinnerClient(tx.config)
@@ -231,6 +236,7 @@ func (tx *Tx) init() {
 	tx.EmojiPack = NewEmojiPackClient(tx.config)
 	tx.ExpLog = NewExpLogClient(tx.config)
 	tx.Identity = NewIdentityClient(tx.config)
+	tx.Message = NewMessageClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)
 	tx.Passkey = NewPasskeyClient(tx.config)

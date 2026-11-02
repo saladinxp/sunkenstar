@@ -290,6 +290,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	if err := tidyNightOwl(ctx, svc, accounts, lang); err != nil {
 		return err
 	}
+	if err := seedMessages(ctx, svc, admin, accounts, users, lang, now); err != nil {
+		return err
+	}
 	// 头衔：一个是站长给的（锁定），一个是最后那个人自己设的（到了 6 级）。
 	titles := zhTitles
 	if lang == "en" {
@@ -1053,4 +1056,105 @@ func tidyNightOwl(ctx context.Context, svc *forum.Service, accounts map[string]*
 		SetUserID(owl.ID).SetBadge(forum.BadgeNightOwl).SetCreatedAt(svc.Now().Add(-20*time.Hour)).
 		OnConflictColumns(userbadge.FieldUserID, userbadge.FieldBadge).Ignore().
 		Exec(ctx)
+}
+
+// dmSeed 是站长和一个人的私信对话。
+type dmSeed struct {
+	with  string // 对方
+	read  bool   // 站长都看过了（否则最后几条对方发的算未读）
+	lines []dmLine
+}
+
+type dmLine struct {
+	mine     bool // 站长说的
+	hoursAgo float64
+	body     string
+}
+
+var zhDMs = []dmSeed{
+	{with: "小狗子", lines: []dmLine{
+		{false, 26, "猫老大，周末的线下聚会还办吗？"},
+		{true, 25.8, "办的，还在老地方那家咖啡馆，下午两点。"},
+		{false, 25.7, "好嘞！我把上次说的那套桌游带上"},
+		{true, 25.5, "/roll 1d6\n点数小的请奶茶"},
+		{false, 1.2, "刚看了天气预报，周六有雨 😂 要不要改成室内的？"},
+		{false, 1.1, "我先去问问那家店有没有包间"},
+	}},
+	{with: "夜猫子", lines: []dmLine{
+		{false, 2.5, "站长，**树洞**里今天有人刷广告，我已经举报了，麻烦看一下 🙏"},
+	}},
+	{with: "Mochi", read: true, lines: []dmLine{
+		{false, 74, "想投一组夜景照片，帖子里贴图有尺寸要求吗？"},
+		{true, 73, "单张别超过 10 MB 就行，直接拖进输入框就能传，粘贴也可以。"},
+		{false, 72.5, "收到，谢谢～"},
+	}},
+	{with: "吃瓜群众", read: true, lines: []dmLine{
+		{true, 170, "你上次说的那个开源项目，链接发我一下？"},
+		{false, 169, "https://example.com 就是这个，README 写得挺清楚"},
+		{true, 168, "好，我周末看看"},
+	}},
+}
+
+var enDMs = []dmSeed{
+	{with: "pixel", lines: []dmLine{
+		{false, 26, "Are we still on for the meetup this weekend?"},
+		{true, 25.8, "Yes — same café as last time, 2pm."},
+		{false, 25.7, "Great, I'll bring the board games"},
+		{true, 25.5, "/roll 1d6\nLowest roll buys the bubble tea"},
+		{false, 1.2, "Forecast says rain on Saturday 😅 Indoor instead?"},
+		{false, 1.1, "I'll ask the café if they have a private room"},
+	}},
+	{with: "nightowl", lines: []dmLine{
+		{false, 2.5, "Someone's spamming ads in the **treehole** today. I've reported it — could you take a look? 🙏"},
+	}},
+	{with: "juniper", read: true, lines: []dmLine{
+		{false, 74, "I'd like to post a set of night photos. Any size limit for images?"},
+		{true, 73, "Keep each under 10 MB. Drag them into the box, or just paste."},
+		{false, 72.5, "Got it, thanks!"},
+	}},
+	{with: "sam", read: true, lines: []dmLine{
+		{true, 170, "Could you send me the link to that open-source project?"},
+		{false, 169, "https://example.com — the README explains it well"},
+		{true, 168, "Thanks, I'll read it this weekend"},
+	}},
+}
+
+// seedMessages 给站长写几段私信：有的还没看，有的看过了；最后一个人关掉了接收私信。
+func seedMessages(ctx context.Context, svc *forum.Service, admin *ent.User, accounts map[string]*ent.User, users []string, lang string, now time.Time) error {
+	dms := zhDMs
+	if lang == "en" {
+		dms = enDMs
+	}
+	realNow := svc.Now
+	defer func() { svc.Now = realNow }()
+	for _, d := range dms {
+		peer := accounts[d.with]
+		if peer == nil {
+			continue
+		}
+		var c *ent.Conversation
+		for _, l := range d.lines {
+			from, to := peer, admin
+			if l.mine {
+				from, to = admin, peer
+			}
+			svc.Now = func() time.Time { return now.Add(-time.Duration(l.hoursAgo * float64(time.Hour))) }
+			var err error
+			if _, c, err = svc.SendMessage(ctx, from, to, l.body); err != nil {
+				return fmt.Errorf("私信 %s：%w", d.with, err)
+			}
+		}
+		if d.read && c != nil {
+			if _, err := svc.MarkConversationRead(ctx, admin.ID, c, c.LastMessageID); err != nil {
+				return err
+			}
+		}
+	}
+	svc.Now = realNow
+	if u := accounts[users[len(users)-2]]; u != nil {
+		if _, err := svc.SetDMOpen(ctx, u, false); err != nil {
+			return err
+		}
+	}
+	return nil
 }

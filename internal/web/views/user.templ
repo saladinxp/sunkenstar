@@ -37,6 +37,13 @@ templ UserPage(p Page, d UserData) {
 								<a class="btn btn-ghost btn-sm" href="/settings">{ i18n.T(ctx, "settings.heading") }</a>
 								<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "nav.logout") }</button>
 							</form>
+						} else if p.User != nil {
+							<div class="profile-actions">
+								<a class="btn btn-ghost btn-sm dm-btn" href={ templ.SafeURL(dmURL(d.Profile.Username)) }>
+									@envelopeIcon(14)
+									<span>{ i18n.T(ctx, "dm.profile_btn") }</span>
+								</a>
+							</div>
 						}
 					</div>
 					@profileLevel(d)

@@ -61,6 +61,8 @@ const (
 	FieldCoinLevel = "coin_level"
 	// FieldFrame holds the string denoting the frame field in the database.
 	FieldFrame = "frame"
+	// FieldDmOpen holds the string denoting the dm_open field in the database.
+	FieldDmOpen = "dm_open"
 	// FieldWebauthnID holds the string denoting the webauthn_id field in the database.
 	FieldWebauthnID = "webauthn_id"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
@@ -119,6 +121,12 @@ const (
 	EdgeWagerBets = "wager_bets"
 	// EdgeAnonAliases holds the string denoting the anon_aliases edge name in mutations.
 	EdgeAnonAliases = "anon_aliases"
+	// EdgeConversationsA holds the string denoting the conversations_a edge name in mutations.
+	EdgeConversationsA = "conversations_a"
+	// EdgeConversationsB holds the string denoting the conversations_b edge name in mutations.
+	EdgeConversationsB = "conversations_b"
+	// EdgeMessages holds the string denoting the messages edge name in mutations.
+	EdgeMessages = "messages"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -317,6 +325,27 @@ const (
 	AnonAliasesInverseTable = "anon_alias"
 	// AnonAliasesColumn is the table column denoting the anon_aliases relation/edge.
 	AnonAliasesColumn = "user_id"
+	// ConversationsATable is the table that holds the conversations_a relation/edge.
+	ConversationsATable = "conversations"
+	// ConversationsAInverseTable is the table name for the Conversation entity.
+	// It exists in this package in order to avoid circular dependency with the "conversation" package.
+	ConversationsAInverseTable = "conversations"
+	// ConversationsAColumn is the table column denoting the conversations_a relation/edge.
+	ConversationsAColumn = "user_a"
+	// ConversationsBTable is the table that holds the conversations_b relation/edge.
+	ConversationsBTable = "conversations"
+	// ConversationsBInverseTable is the table name for the Conversation entity.
+	// It exists in this package in order to avoid circular dependency with the "conversation" package.
+	ConversationsBInverseTable = "conversations"
+	// ConversationsBColumn is the table column denoting the conversations_b relation/edge.
+	ConversationsBColumn = "user_b"
+	// MessagesTable is the table that holds the messages relation/edge.
+	MessagesTable = "messages"
+	// MessagesInverseTable is the table name for the Message entity.
+	// It exists in this package in order to avoid circular dependency with the "message" package.
+	MessagesInverseTable = "messages"
+	// MessagesColumn is the table column denoting the messages relation/edge.
+	MessagesColumn = "sender_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -345,6 +374,7 @@ var Columns = []string{
 	FieldCoins,
 	FieldCoinLevel,
 	FieldFrame,
+	FieldDmOpen,
 	FieldWebauthnID,
 }
 
@@ -403,6 +433,8 @@ var (
 	DefaultFrame string
 	// FrameValidator is a validator for the "frame" field. It is called by the builders before save.
 	FrameValidator func(string) error
+	// DefaultDmOpen holds the default value on creation for the "dm_open" field.
+	DefaultDmOpen bool
 	// WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	WebauthnIDValidator func(string) error
 )
@@ -578,6 +610,11 @@ func ByCoinLevel(opts ...sql.OrderTermOption) OrderOption {
 // ByFrame orders the results by the frame field.
 func ByFrame(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFrame, opts...).ToFunc()
+}
+
+// ByDmOpen orders the results by the dm_open field.
+func ByDmOpen(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDmOpen, opts...).ToFunc()
 }
 
 // ByWebauthnID orders the results by the webauthn_id field.
@@ -976,6 +1013,48 @@ func ByAnonAliases(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newAnonAliasesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByConversationsACount orders the results by conversations_a count.
+func ByConversationsACount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newConversationsAStep(), opts...)
+	}
+}
+
+// ByConversationsA orders the results by conversations_a terms.
+func ByConversationsA(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newConversationsAStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByConversationsBCount orders the results by conversations_b count.
+func ByConversationsBCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newConversationsBStep(), opts...)
+	}
+}
+
+// ByConversationsB orders the results by conversations_b terms.
+func ByConversationsB(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newConversationsBStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByMessagesCount orders the results by messages count.
+func ByMessagesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newMessagesStep(), opts...)
+	}
+}
+
+// ByMessages orders the results by messages terms.
+func ByMessages(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newMessagesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -1170,5 +1249,26 @@ func newAnonAliasesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AnonAliasesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, AnonAliasesTable, AnonAliasesColumn),
+	)
+}
+func newConversationsAStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ConversationsAInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ConversationsATable, ConversationsAColumn),
+	)
+}
+func newConversationsBStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ConversationsBInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ConversationsBTable, ConversationsBColumn),
+	)
+}
+func newMessagesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(MessagesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, MessagesTable, MessagesColumn),
 	)
 }

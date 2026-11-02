@@ -264,6 +264,8 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 		d.At, d.Notice = "password", "password.changed"
 	case q.Get("password") == "set":
 		d.At, d.Notice = "password", "password.set_done"
+	case q.Get("dm") == "1":
+		d.At, d.Notice = "privacy", "settings.dm_saved"
 	case slices.Contains(forum.Providers, q.Get("linked")):
 		d.At, d.Notice, d.NoticeArg = "oauth", "oauth.linked", views.ProviderLabel(q.Get("linked"))
 	case slices.Contains(forum.Providers, q.Get("unlinked")):

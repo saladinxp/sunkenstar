@@ -44,6 +44,7 @@ import (
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -51,6 +52,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/migrate"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
@@ -96,6 +98,7 @@ var entityTables = map[string]string{
 	ent.TypeCheckin:      checkin.Table,
 	ent.TypeCoinLog:      coinlog.Table,
 	ent.TypeComment:      comment.Table,
+	ent.TypeConversation: conversation.Table,
 	ent.TypeDiceRoll:     diceroll.Table,
 	ent.TypeDraw:         draw.Table,
 	ent.TypeDrawWinner:   drawwinner.Table,
@@ -103,6 +106,7 @@ var entityTables = map[string]string{
 	ent.TypeEmojiPack:    emojipack.Table,
 	ent.TypeExpLog:       explog.Table,
 	ent.TypeIdentity:     identity.Table,
+	ent.TypeMessage:      message.Table,
 	ent.TypeModLog:       modlog.Table,
 	ent.TypeNotification: notification.Table,
 	ent.TypePasskey:      passkey.Table,

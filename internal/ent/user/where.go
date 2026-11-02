@@ -160,6 +160,11 @@ func Frame(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldFrame, v))
 }
 
+// DmOpen applies equality check predicate on the "dm_open" field. It's identical to DmOpenEQ.
+func DmOpen(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldDmOpen, v))
+}
+
 // WebauthnID applies equality check predicate on the "webauthn_id" field. It's identical to WebauthnIDEQ.
 func WebauthnID(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldWebauthnID, v))
@@ -1260,6 +1265,16 @@ func FrameContainsFold(v string) predicate.User {
 	return predicate.User(sql.FieldContainsFold(FieldFrame, v))
 }
 
+// DmOpenEQ applies the EQ predicate on the "dm_open" field.
+func DmOpenEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldDmOpen, v))
+}
+
+// DmOpenNEQ applies the NEQ predicate on the "dm_open" field.
+func DmOpenNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldDmOpen, v))
+}
+
 // WebauthnIDEQ applies the EQ predicate on the "webauthn_id" field.
 func WebauthnIDEQ(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldWebauthnID, v))
@@ -1971,6 +1986,75 @@ func HasAnonAliases() predicate.User {
 func HasAnonAliasesWith(preds ...predicate.AnonAlias) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newAnonAliasesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasConversationsA applies the HasEdge predicate on the "conversations_a" edge.
+func HasConversationsA() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ConversationsATable, ConversationsAColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasConversationsAWith applies the HasEdge predicate on the "conversations_a" edge with a given conditions (other predicates).
+func HasConversationsAWith(preds ...predicate.Conversation) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newConversationsAStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasConversationsB applies the HasEdge predicate on the "conversations_b" edge.
+func HasConversationsB() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ConversationsBTable, ConversationsBColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasConversationsBWith applies the HasEdge predicate on the "conversations_b" edge with a given conditions (other predicates).
+func HasConversationsBWith(preds ...predicate.Conversation) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newConversationsBStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasMessages applies the HasEdge predicate on the "messages" edge.
+func HasMessages() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, MessagesTable, MessagesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasMessagesWith applies the HasEdge predicate on the "messages" edge with a given conditions (other predicates).
+func HasMessagesWith(preds ...predicate.Message) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newMessagesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

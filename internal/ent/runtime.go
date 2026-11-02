@@ -10,6 +10,7 @@ import (
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -17,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
@@ -236,6 +238,49 @@ func init() {
 	commentDescCreatedAt := commentFields[5].Descriptor()
 	// comment.DefaultCreatedAt holds the default value on creation for the created_at field.
 	comment.DefaultCreatedAt = commentDescCreatedAt.Default.(func() time.Time)
+	conversationMixin := schema.Conversation{}.Mixin()
+	conversationMixinFields0 := conversationMixin[0].Fields()
+	_ = conversationMixinFields0
+	conversationFields := schema.Conversation{}.Fields()
+	_ = conversationFields
+	// conversationDescCreatedAt is the schema descriptor for created_at field.
+	conversationDescCreatedAt := conversationMixinFields0[0].Descriptor()
+	// conversation.DefaultCreatedAt holds the default value on creation for the created_at field.
+	conversation.DefaultCreatedAt = conversationDescCreatedAt.Default.(func() time.Time)
+	// conversationDescUpdatedAt is the schema descriptor for updated_at field.
+	conversationDescUpdatedAt := conversationMixinFields0[1].Descriptor()
+	// conversation.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	conversation.DefaultUpdatedAt = conversationDescUpdatedAt.Default.(func() time.Time)
+	// conversation.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	conversation.UpdateDefaultUpdatedAt = conversationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// conversationDescLastMessageID is the schema descriptor for last_message_id field.
+	conversationDescLastMessageID := conversationFields[3].Descriptor()
+	// conversation.DefaultLastMessageID holds the default value on creation for the last_message_id field.
+	conversation.DefaultLastMessageID = conversationDescLastMessageID.Default.(int)
+	// conversationDescLastMessageAt is the schema descriptor for last_message_at field.
+	conversationDescLastMessageAt := conversationFields[4].Descriptor()
+	// conversation.DefaultLastMessageAt holds the default value on creation for the last_message_at field.
+	conversation.DefaultLastMessageAt = conversationDescLastMessageAt.Default.(func() time.Time)
+	// conversationDescMessageCount is the schema descriptor for message_count field.
+	conversationDescMessageCount := conversationFields[5].Descriptor()
+	// conversation.DefaultMessageCount holds the default value on creation for the message_count field.
+	conversation.DefaultMessageCount = conversationDescMessageCount.Default.(int)
+	// conversationDescARead is the schema descriptor for a_read field.
+	conversationDescARead := conversationFields[6].Descriptor()
+	// conversation.DefaultARead holds the default value on creation for the a_read field.
+	conversation.DefaultARead = conversationDescARead.Default.(int)
+	// conversationDescBRead is the schema descriptor for b_read field.
+	conversationDescBRead := conversationFields[7].Descriptor()
+	// conversation.DefaultBRead holds the default value on creation for the b_read field.
+	conversation.DefaultBRead = conversationDescBRead.Default.(int)
+	// conversationDescACleared is the schema descriptor for a_cleared field.
+	conversationDescACleared := conversationFields[8].Descriptor()
+	// conversation.DefaultACleared holds the default value on creation for the a_cleared field.
+	conversation.DefaultACleared = conversationDescACleared.Default.(int)
+	// conversationDescBCleared is the schema descriptor for b_cleared field.
+	conversationDescBCleared := conversationFields[9].Descriptor()
+	// conversation.DefaultBCleared holds the default value on creation for the b_cleared field.
+	conversation.DefaultBCleared = conversationDescBCleared.Default.(int)
 	dicerollFields := schema.DiceRoll{}.Fields()
 	_ = dicerollFields
 	// dicerollDescSeq is the schema descriptor for seq field.
@@ -472,6 +517,12 @@ func init() {
 	identityDescCreatedAt := identityFields[4].Descriptor()
 	// identity.DefaultCreatedAt holds the default value on creation for the created_at field.
 	identity.DefaultCreatedAt = identityDescCreatedAt.Default.(func() time.Time)
+	messageFields := schema.Message{}.Fields()
+	_ = messageFields
+	// messageDescCreatedAt is the schema descriptor for created_at field.
+	messageDescCreatedAt := messageFields[4].Descriptor()
+	// message.DefaultCreatedAt holds the default value on creation for the created_at field.
+	message.DefaultCreatedAt = messageDescCreatedAt.Default.(func() time.Time)
 	modlogFields := schema.ModLog{}.Fields()
 	_ = modlogFields
 	// modlogDescSubject is the schema descriptor for subject field.
@@ -1121,8 +1172,12 @@ func init() {
 	user.DefaultFrame = userDescFrame.Default.(string)
 	// user.FrameValidator is a validator for the "frame" field. It is called by the builders before save.
 	user.FrameValidator = userDescFrame.Validators[0].(func(string) error)
+	// userDescDmOpen is the schema descriptor for dm_open field.
+	userDescDmOpen := userFields[21].Descriptor()
+	// user.DefaultDmOpen holds the default value on creation for the dm_open field.
+	user.DefaultDmOpen = userDescDmOpen.Default.(bool)
 	// userDescWebauthnID is the schema descriptor for webauthn_id field.
-	userDescWebauthnID := userFields[21].Descriptor()
+	userDescWebauthnID := userFields[22].Descriptor()
 	// user.WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	user.WebauthnIDValidator = userDescWebauthnID.Validators[0].(func(string) error)
 	userbadgeFields := schema.UserBadge{}.Fields()

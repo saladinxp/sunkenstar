@@ -81,6 +81,7 @@ const (
 	EventNotify                      // 有人收到了新通知（或者通知更新成了未读）：Users
 	EventVideo                       // 主题成了视频帖或者换了视频，要去抓封面：ThreadID
 	EventBadge                       // 有人拿到了新勋章（铃铛上的数字变了）：Users
+	EventDM                          // 有人收到或发出了新私信，或者在别处读了、删了对话（对话页要刷新、信封上的数字可能变了）：Users、ActorID（发私信的人）
 )
 
 // Event 是推给网页层的实时事件。

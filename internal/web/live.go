@@ -20,7 +20,8 @@ import (
 //
 //   - 帖子页订阅这个主题（t:主题 ID）：别人回帖时推 reply，页面底部出现"有 N 条新回复"，点一下就地加载。
 //     每次连上（包括断线重连）先推一条 floor，带着现在的最新楼层号，断开期间漏掉的新回复也能补上提示。
-//   - 登录的人订阅自己（u:用户 ID）：收到新通知时推 bell，页头的铃铛马上刷新（原来的两分钟轮询留着兜底）。
+//   - 登录的人订阅自己（u:用户 ID）：收到新通知时推 bell，页头的铃铛马上刷新（原来的两分钟轮询留着兜底）；
+//     收到新私信、在别的标签页读了私信时推 dm，信封刷新，开着的对话页去取新消息。
 //
 // 事件只在本进程里转发（论坛是单个进程），不经过数据库。连接数有上限，满了返回 429，页面就当没有实时推送。
 // 标签页切到后台一会儿以后页面会主动断开（HTTP/1.1 下浏览器对一个站只开 6 条连接，不能都让推送占着），切回来再连。
@@ -132,6 +133,10 @@ func (s *Server) onEvent(e forum.Event) {
 	case forum.EventNotify, forum.EventBadge:
 		for _, id := range e.Users {
 			s.live.publish(userTopic(id), liveMsg{"bell", "{}"})
+		}
+	case forum.EventDM:
+		for _, id := range e.Users {
+			s.live.publish(userTopic(id), liveMsg{"dm", "{}"})
 		}
 	case forum.EventVideo:
 		s.queueCover(e.ThreadID)

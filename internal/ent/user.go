@@ -63,6 +63,8 @@ type User struct {
 	CoinLevel int `json:"coin_level,omitempty"`
 	// Frame holds the value of the "frame" field.
 	Frame string `json:"frame,omitempty"`
+	// DmOpen holds the value of the "dm_open" field.
+	DmOpen bool `json:"dm_open,omitempty"`
 	// WebauthnID holds the value of the "webauthn_id" field.
 	WebauthnID *string `json:"webauthn_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -129,9 +131,15 @@ type UserEdges struct {
 	WagerBets []*WagerBet `json:"wager_bets,omitempty"`
 	// AnonAliases holds the value of the anon_aliases edge.
 	AnonAliases []*AnonAlias `json:"anon_aliases,omitempty"`
+	// ConversationsA holds the value of the conversations_a edge.
+	ConversationsA []*Conversation `json:"conversations_a,omitempty"`
+	// ConversationsB holds the value of the conversations_b edge.
+	ConversationsB []*Conversation `json:"conversations_b,omitempty"`
+	// Messages holds the value of the messages edge.
+	Messages []*Message `json:"messages,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [28]bool
+	loadedTypes [31]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -386,12 +394,39 @@ func (e UserEdges) AnonAliasesOrErr() ([]*AnonAlias, error) {
 	return nil, &NotLoadedError{edge: "anon_aliases"}
 }
 
+// ConversationsAOrErr returns the ConversationsA value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) ConversationsAOrErr() ([]*Conversation, error) {
+	if e.loadedTypes[28] {
+		return e.ConversationsA, nil
+	}
+	return nil, &NotLoadedError{edge: "conversations_a"}
+}
+
+// ConversationsBOrErr returns the ConversationsB value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) ConversationsBOrErr() ([]*Conversation, error) {
+	if e.loadedTypes[29] {
+		return e.ConversationsB, nil
+	}
+	return nil, &NotLoadedError{edge: "conversations_b"}
+}
+
+// MessagesOrErr returns the Messages value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) MessagesOrErr() ([]*Message, error) {
+	if e.loadedTypes[30] {
+		return e.Messages, nil
+	}
+	return nil, &NotLoadedError{edge: "messages"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case user.FieldEmailVerified, user.FieldTitleLocked:
+		case user.FieldEmailVerified, user.FieldTitleLocked, user.FieldDmOpen:
 			values[i] = new(sql.NullBool)
 		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel:
 			values[i] = new(sql.NullInt64)
@@ -563,6 +598,12 @@ func (_m *User) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Frame = value.String
 			}
+		case user.FieldDmOpen:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field dm_open", values[i])
+			} else if value.Valid {
+				_m.DmOpen = value.Bool
+			}
 		case user.FieldWebauthnID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field webauthn_id", values[i])
@@ -723,6 +764,21 @@ func (_m *User) QueryAnonAliases() *AnonAliasQuery {
 	return NewUserClient(_m.config).QueryAnonAliases(_m)
 }
 
+// QueryConversationsA queries the "conversations_a" edge of the User entity.
+func (_m *User) QueryConversationsA() *ConversationQuery {
+	return NewUserClient(_m.config).QueryConversationsA(_m)
+}
+
+// QueryConversationsB queries the "conversations_b" edge of the User entity.
+func (_m *User) QueryConversationsB() *ConversationQuery {
+	return NewUserClient(_m.config).QueryConversationsB(_m)
+}
+
+// QueryMessages queries the "messages" edge of the User entity.
+func (_m *User) QueryMessages() *MessageQuery {
+	return NewUserClient(_m.config).QueryMessages(_m)
+}
+
 // Update returns a builder for updating this User.
 // Note that you need to call User.Unwrap() before calling this method if this User
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -823,6 +879,9 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("frame=")
 	builder.WriteString(_m.Frame)
+	builder.WriteString(", ")
+	builder.WriteString("dm_open=")
+	builder.WriteString(fmt.Sprintf("%v", _m.DmOpen))
 	builder.WriteString(", ")
 	if v := _m.WebauthnID; v != nil {
 		builder.WriteString("webauthn_id=")

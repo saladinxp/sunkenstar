@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -21,6 +22,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
@@ -115,6 +117,7 @@ func checkColumn(t, c string) error {
 			checkin.Table:      checkin.ValidColumn,
 			coinlog.Table:      coinlog.ValidColumn,
 			comment.Table:      comment.ValidColumn,
+			conversation.Table: conversation.ValidColumn,
 			diceroll.Table:     diceroll.ValidColumn,
 			draw.Table:         draw.ValidColumn,
 			drawwinner.Table:   drawwinner.ValidColumn,
@@ -122,6 +125,7 @@ func checkColumn(t, c string) error {
 			emojipack.Table:    emojipack.ValidColumn,
 			explog.Table:       explog.ValidColumn,
 			identity.Table:     identity.ValidColumn,
+			message.Table:      message.ValidColumn,
 			modlog.Table:       modlog.ValidColumn,
 			notification.Table: notification.ValidColumn,
 			passkey.Table:      passkey.ValidColumn,

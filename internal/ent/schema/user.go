@@ -53,6 +53,8 @@ func (User) Fields() []ent.Field {
 		field.Int("coin_level").Default(1),
 		// 戴着的头像框（forum 包 Frames 里的代号），空表示不戴。
 		field.String("frame").MaxLen(40).Default(""),
+		// 接不接收私信。关掉以后只有版主、管理员能开新对话；已经有的对话里，他自己说过话的那些对方还能回。
+		field.Bool("dm_open").Default(true),
 		// webauthn_id 是 Passkey 用的用户句柄：随机 32 字节的 base64url，第一次添加 Passkey 时生成。
 		// 不用数据库 ID，免得通过 Passkey 泄露注册顺序。
 		field.String("webauthn_id").MaxLen(64).Optional().Nillable().Unique(),
@@ -89,5 +91,8 @@ func (User) Edges() []ent.Edge {
 		edge.To("frames", UserFrame.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("wager_bets", WagerBet.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("anon_aliases", AnonAlias.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("conversations_a", Conversation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("conversations_b", Conversation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("messages", Message.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
