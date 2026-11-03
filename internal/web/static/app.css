@@ -2732,3 +2732,91 @@ a.badge-real:hover { border-color: var(--accent-line); color: var(--accent); }
 .move-bar { border-bottom-color: color-mix(in srgb, var(--p-teal) 32%, transparent); background: color-mix(in srgb, var(--p-teal) 9%, var(--bg)); }
 .move-status { margin: 6px 0 12px; }
 .move-status .upd-status { display: flex; align-items: center; gap: 8px; }
+
+/* 关注主题：帖子页的小铃铛和收藏星星排在一起，关注了以后铃铛填上主题色 */
+.bm-watch.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--ink); }
+.bm-watch.on .bm-ico { color: var(--accent); fill: var(--accent); }
+.topic-meta-row > .bm-form + .bm-form { margin-left: -8px; }
+
+/* 关注用户：资料卡上的关注数和粉丝数，别人主页上的关注按钮（已关注时鼠标移上去变成取消关注） */
+.profile .profile-follow { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 6px; font-size: 13px; }
+.profile-follow a { color: var(--ink-3); text-decoration: none; }
+.profile-follow a:hover { color: var(--accent); }
+.profile-follow b { margin-right: 4px; color: var(--ink); font-family: var(--num); font-weight: var(--num-weight); font-variant-numeric: tabular-nums; }
+.profile-follow a:hover b { color: inherit; }
+form.follow-form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.follow-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 6.5em; }
+.follow-btn .follow-undo { display: none; }
+.follow-btn.on:is(:hover, :focus-visible) .follow-yes { display: none; }
+.follow-btn.on:is(:hover, :focus-visible) .follow-undo { display: inline; }
+.follow-btn.on:is(:hover, :focus-visible) { border-color: color-mix(in srgb, var(--p-red) 45%, var(--line)); color: var(--p-red); }
+.follow-err { flex-basis: 100%; color: var(--p-red); font-size: 12px; }
+.profile-actions > .follow-form > .follow-btn { flex: 1; }
+@media (min-width: 901px) {
+  .profile-actions > :is(.follow-form, .dm-btn) { flex: 1 1 0; }
+}
+.profile-actions > .block-menu { flex: none; }
+.block-more { display: inline-flex; align-items: center; height: 100%; padding-inline: 9px; }
+
+/* 屏蔽：资料卡上的"···"菜单（往下弹，资料卡不再裁掉溢出的部分）、屏蔽以后的提示条 */
+.profile { overflow: visible; }
+.profile-cover { border-top-left-radius: inherit; border-top-right-radius: inherit; }
+.act-pop.block-pop { top: calc(100% + 8px); bottom: auto; width: min(290px, 84vw); max-width: none; line-height: 1.6; }
+.block-what { display: grid; gap: 2px; margin: 0; padding-left: 18px; color: var(--ink-2); }
+.block-pop .muted { font-size: 12px; }
+.link-btn { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.profile-blocked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin: 16px 20px 0; padding: 9px 12px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); color: var(--ink-3); font-size: 13px; }
+
+/* 关注、粉丝名单 */
+.people-head { margin: 2px 2px 10px; color: var(--ink-2); font-size: 14px; font-weight: 600; }
+.people { margin: 0; padding: 0; list-style: none; overflow: hidden; }
+.people li + li { border-top: 1px solid var(--line); }
+.people-link { display: flex; align-items: center; gap: 12px; padding: 12px 18px; color: inherit; text-decoration: none; transition: background-color .15s; }
+.people-link:hover { background: var(--soft); color: inherit; }
+.people-main { display: grid; gap: 2px; min-width: 0; }
+.people-name { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+.people-name b { font-weight: 600; }
+.people-bio { overflow: hidden; color: var(--ink-2); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.people-bio.muted { color: var(--ink-3); }
+
+/* 屏蔽的人的楼层、楼中楼折起来，点开能看 */
+.post-hidden > summary { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); color: var(--ink-3); font-size: 13px; list-style: none; cursor: pointer; user-select: none; }
+.post-hidden > summary::-webkit-details-marker { display: none; }
+.post-hidden > summary::before { content: ""; width: 0; height: 0; border-block: 4px solid transparent; border-left: 6px solid currentColor; transition: transform .15s; }
+.post-hidden[open] > summary { margin-bottom: 10px; }
+.post-hidden[open] > summary::before { transform: rotate(90deg); }
+.post-hidden > summary:hover { border-color: var(--accent-line); color: var(--accent); }
+.cm-hidden { display: inline; }
+.cm-hidden > summary { display: inline; color: var(--ink-3); font-style: italic; list-style: none; cursor: pointer; }
+.cm-hidden > summary::-webkit-details-marker { display: none; }
+.cm-hidden > summary:hover { color: var(--accent); }
+.cm-hidden[open] > summary { display: none; }
+
+/* 账号设置里的屏蔽名单 */
+.block-list { margin: 0; padding: 0; list-style: none; }
+.block-list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+.block-list li + li { border-top: 1px solid var(--line); }
+.block-who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: inherit; text-decoration: none; }
+.block-who:hover b { color: var(--accent); }
+.block-since { margin-left: auto; font-size: 12px; white-space: nowrap; }
+.block-none { margin: 0; font-size: 14px; }
+
+/* 通知页：关注的帖子有几条新回复 */
+.notif-more { flex: none; padding: 0 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: 11.5px/1.7 var(--mono); }
+
+@media (max-width: 900px) {
+  .profile-blocked { margin: 14px 28px 0; }
+}
+@media (max-width: 600px) {
+  /* 手机上资料卡的按钮（自己的：星砂、设置、退出；别人的：关注、私信、···）单独占一行，名字不被挤窄 */
+  .profile-body { flex-wrap: wrap; align-items: flex-start; }
+  .profile-main { flex: 1 1 0; }
+  .profile-actions { flex: 1 0 100%; align-self: auto; margin: 12px 0 0; }
+  .profile-actions > * { flex: 1 1 0; }
+  .profile-actions > .block-menu { flex: none; }
+  .profile-blocked { margin: 14px 16px 0; }
+  .people-link { padding: 11px 14px; }
+  .block-since { display: none; }
+  .block-list form { margin-left: auto; }
+}

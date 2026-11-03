@@ -4,6 +4,7 @@ package ent
 
 import (
 	"sunkenstar/internal/ent/anonalias"
+	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
@@ -17,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/emoji"
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
+	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
@@ -33,6 +35,7 @@ import (
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
@@ -59,6 +62,12 @@ func init() {
 	anonaliasDescCreatedAt := anonaliasFields[3].Descriptor()
 	// anonalias.DefaultCreatedAt holds the default value on creation for the created_at field.
 	anonalias.DefaultCreatedAt = anonaliasDescCreatedAt.Default.(func() time.Time)
+	blockFields := schema.Block{}.Fields()
+	_ = blockFields
+	// blockDescCreatedAt is the schema descriptor for created_at field.
+	blockDescCreatedAt := blockFields[2].Descriptor()
+	// block.DefaultCreatedAt holds the default value on creation for the created_at field.
+	block.DefaultCreatedAt = blockDescCreatedAt.Default.(func() time.Time)
 	boardMixin := schema.Board{}.Mixin()
 	boardMixinFields0 := boardMixin[0].Fields()
 	_ = boardMixinFields0
@@ -469,6 +478,12 @@ func init() {
 	explogDescCreatedAt := explogFields[6].Descriptor()
 	// explog.DefaultCreatedAt holds the default value on creation for the created_at field.
 	explog.DefaultCreatedAt = explogDescCreatedAt.Default.(func() time.Time)
+	followFields := schema.Follow{}.Fields()
+	_ = followFields
+	// followDescCreatedAt is the schema descriptor for created_at field.
+	followDescCreatedAt := followFields[2].Descriptor()
+	// follow.DefaultCreatedAt holds the default value on creation for the created_at field.
+	follow.DefaultCreatedAt = followDescCreatedAt.Default.(func() time.Time)
 	identityFields := schema.Identity{}.Fields()
 	_ = identityFields
 	// identityDescProvider is the schema descriptor for provider field.
@@ -949,6 +964,12 @@ func init() {
 	thread.DefaultTopic = threadDescTopic.Default.(string)
 	// thread.TopicValidator is a validator for the "topic" field. It is called by the builders before save.
 	thread.TopicValidator = threadDescTopic.Validators[0].(func(string) error)
+	threadwatchFields := schema.ThreadWatch{}.Fields()
+	_ = threadwatchFields
+	// threadwatchDescCreatedAt is the schema descriptor for created_at field.
+	threadwatchDescCreatedAt := threadwatchFields[2].Descriptor()
+	// threadwatch.DefaultCreatedAt holds the default value on creation for the created_at field.
+	threadwatch.DefaultCreatedAt = threadwatchDescCreatedAt.Default.(func() time.Time)
 	tipFields := schema.Tip{}.Fields()
 	_ = tipFields
 	// tipDescAmount is the schema descriptor for amount field.

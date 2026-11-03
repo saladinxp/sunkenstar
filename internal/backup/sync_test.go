@@ -319,9 +319,10 @@ func syncTest(t *testing.T, fromDriver, fromDSN, toDriver, toDSN string) {
 	if ups, dels := p.pull(100); ups != 0 || dels != 0 {
 		t.Fatalf("没有记日志的改动，拉变更应该拉不到：写入 %d、删除 %d", ups, dels)
 	}
+	// 通知那一项是上面同步期间阿猫发的新帖子：演示数据里有人关注了阿猫，粉丝收到"发了新主题"。
 	d := p.diff()
-	if got := tables(d); !slices.Equal(got, []string{"posts", "reactions", "sessions"}) {
-		t.Fatalf("对不上的表 %v，想要 posts、reactions、sessions", got)
+	if got := tables(d); !slices.Equal(got, []string{"notifications", "posts", "reactions", "sessions"}) {
+		t.Fatalf("对不上的表 %v，想要 notifications、posts、reactions、sessions", got)
 	}
 	res := p.repair(d)
 	if len(res.Failed) != 0 || res.Deletes != 1 {

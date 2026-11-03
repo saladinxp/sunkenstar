@@ -57,6 +57,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /live", s.liveStream)
 	mux.HandleFunc("POST /p/{id}/react", s.requireUser(s.react))
 	mux.HandleFunc("POST /t/{id}/bookmark", s.requireUser(s.bookmark))
+	mux.HandleFunc("POST /t/{id}/watch", s.requireUser(s.watch))
 	mux.HandleFunc("POST /p/{id}/tip", s.requireUser(s.tip))
 	mux.HandleFunc("GET /wallet", s.requireUser(s.wallet))
 	mux.HandleFunc("POST /wallet/frame", s.requireUser(s.walletFrame))
@@ -76,6 +77,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /u/{name}", s.userPage)
 	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.setRole))
 	mux.HandleFunc("POST /u/{name}/title", s.requireUser(s.setTitle))
+	mux.HandleFunc("POST /u/{name}/follow", s.requireUser(s.follow))
+	mux.HandleFunc("POST /u/{name}/block", s.requireUser(s.block))
 	mux.HandleFunc("POST /u/{name}/coins", s.requireAdmin(s.adjustCoins))
 	mux.HandleFunc("POST /checkin", s.requireUser(s.checkin))
 	mux.HandleFunc("POST /u/{name}/restrict", s.requireMod(s.restrictUser))
@@ -226,6 +229,11 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 	ctx := r.Context()
 	q := r.URL.Query()
 	d := views.ListData{Board: b, Sort: forum.ParseSort(q.Get("sort")), Page: min(max(atoi(q.Get("page"), 1), 1), 1000)}
+	me := currentUser(ctx)
+	if d.Sort == forum.SortFollow && me == nil {
+		redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()))
+		return
+	}
 	opts := forum.ListOptions{Sort: d.Sort, Page: d.Page}
 	title := ""
 	if b != nil {
@@ -233,6 +241,14 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 		title = b.Name
 	}
 	var err error
+	if me != nil {
+		d.LoggedIn, opts.Viewer = true, me.ID
+		// 屏蔽的人发的主题不列出来（匿名主题照常列，见 forum.ListOptions.Hide）。
+		if opts.Hide, err = s.svc.BlockedIDs(ctx, me.ID); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, opts); err != nil {
 		s.serverError(w, r, err)
 		return
@@ -362,6 +378,10 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 	}
 	v.Page = page
 	if v.Bookmarked, err = s.svc.Bookmarked(ctx, viewer, t.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if v.Watching, err = s.svc.Watching(ctx, viewer, t.ID); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -770,7 +790,24 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		tab = "" // 收藏只有本人看得到，别人打开这个地址看到的是主题标签
 	}
 	var err error
+	if d.Following, d.Followers, err = s.svc.FollowCounts(ctx, u.ID); err != nil {
+		return d, err
+	}
+	if me != nil && !self {
+		if d.Followed, err = s.svc.IsFollowing(ctx, me.ID, u.ID); err != nil {
+			return d, err
+		}
+		if d.Blocking, err = s.svc.IsBlocking(ctx, me.ID, u.ID); err != nil {
+			return d, err
+		}
+		d.CanBlock = d.Blocking || !forum.CanModerate(u)
+	}
 	switch tab {
+	case "following", "followers":
+		d.Tab = tab
+		if d.People, d.HasMore, err = s.svc.FollowList(ctx, u.ID, tab == "followers", d.Page); err != nil {
+			return d, err
+		}
 	case "bookmarks":
 		d.Tab = "bookmarks"
 		if d.Bookmarks, d.HasMore, err = s.svc.UserBookmarks(ctx, u.ID, d.Page); err != nil {

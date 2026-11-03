@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/wager"
 	"time"
@@ -589,6 +590,21 @@ func (_u *ThreadUpdate) AddAnonAliases(v ...*AnonAlias) *ThreadUpdate {
 	return _u.AddAnonAliasIDs(ids...)
 }
 
+// AddWatchIDs adds the "watches" edge to the ThreadWatch entity by IDs.
+func (_u *ThreadUpdate) AddWatchIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.AddWatchIDs(ids...)
+	return _u
+}
+
+// AddWatches adds the "watches" edges to the ThreadWatch entity.
+func (_u *ThreadUpdate) AddWatches(v ...*ThreadWatch) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddWatchIDs(ids...)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdate) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -727,6 +743,27 @@ func (_u *ThreadUpdate) RemoveAnonAliases(v ...*AnonAlias) *ThreadUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveAnonAliasIDs(ids...)
+}
+
+// ClearWatches clears all "watches" edges to the ThreadWatch entity.
+func (_u *ThreadUpdate) ClearWatches() *ThreadUpdate {
+	_u.mutation.ClearWatches()
+	return _u
+}
+
+// RemoveWatchIDs removes the "watches" edge to ThreadWatch entities by IDs.
+func (_u *ThreadUpdate) RemoveWatchIDs(ids ...int) *ThreadUpdate {
+	_u.mutation.RemoveWatchIDs(ids...)
+	return _u
+}
+
+// RemoveWatches removes "watches" edges to ThreadWatch entities.
+func (_u *ThreadUpdate) RemoveWatches(v ...*ThreadWatch) *ThreadUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveWatchIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -1330,6 +1367,51 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.WatchesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.WatchesTable,
+			Columns: []string{thread.WatchesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadwatch.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedWatchesIDs(); len(nodes) > 0 && !_u.mutation.WatchesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.WatchesTable,
+			Columns: []string{thread.WatchesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadwatch.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.WatchesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.WatchesTable,
+			Columns: []string{thread.WatchesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadwatch.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -1903,6 +1985,21 @@ func (_u *ThreadUpdateOne) AddAnonAliases(v ...*AnonAlias) *ThreadUpdateOne {
 	return _u.AddAnonAliasIDs(ids...)
 }
 
+// AddWatchIDs adds the "watches" edge to the ThreadWatch entity by IDs.
+func (_u *ThreadUpdateOne) AddWatchIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.AddWatchIDs(ids...)
+	return _u
+}
+
+// AddWatches adds the "watches" edges to the ThreadWatch entity.
+func (_u *ThreadUpdateOne) AddWatches(v ...*ThreadWatch) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddWatchIDs(ids...)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdateOne) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -2041,6 +2138,27 @@ func (_u *ThreadUpdateOne) RemoveAnonAliases(v ...*AnonAlias) *ThreadUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveAnonAliasIDs(ids...)
+}
+
+// ClearWatches clears all "watches" edges to the ThreadWatch entity.
+func (_u *ThreadUpdateOne) ClearWatches() *ThreadUpdateOne {
+	_u.mutation.ClearWatches()
+	return _u
+}
+
+// RemoveWatchIDs removes the "watches" edge to ThreadWatch entities by IDs.
+func (_u *ThreadUpdateOne) RemoveWatchIDs(ids ...int) *ThreadUpdateOne {
+	_u.mutation.RemoveWatchIDs(ids...)
+	return _u
+}
+
+// RemoveWatches removes "watches" edges to ThreadWatch entities.
+func (_u *ThreadUpdateOne) RemoveWatches(v ...*ThreadWatch) *ThreadUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveWatchIDs(ids...)
 }
 
 // Where appends a list predicates to the ThreadUpdate builder.
@@ -2667,6 +2785,51 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.WatchesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.WatchesTable,
+			Columns: []string{thread.WatchesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadwatch.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedWatchesIDs(); len(nodes) > 0 && !_u.mutation.WatchesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.WatchesTable,
+			Columns: []string{thread.WatchesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadwatch.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.WatchesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.WatchesTable,
+			Columns: []string{thread.WatchesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadwatch.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

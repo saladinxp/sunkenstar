@@ -264,7 +264,7 @@ templ museHero(p Page, d ListData) {
 // tickerItems 是跑马灯里的一组主题标题。跑马灯要首尾相接，所以同样的一组放两遍，第二遍对读屏软件隐藏。
 templ tickerItems(d ListData, dup bool) {
 	if len(d.Threads) == 0 {
-		<span>{ i18n.T(ctx, "thread.empty") }</span><i>◆</i>
+		<span>{ d.emptyText(ctx) }</span><i>◆</i>
 	}
 	for _, t := range d.tickerThreads() {
 		if dup {
@@ -361,7 +361,7 @@ templ nanoList(p Page, d ListData) {
 		}
 	</div>
 	if len(d.Threads) == 0 {
-		<p class="empty">{ i18n.T(ctx, "thread.empty") }</p>
+		<p class="empty">{ d.emptyText(ctx) }</p>
 	} else {
 		<ol class="n-cards">
 			for _, t := range d.Threads {
@@ -554,7 +554,7 @@ templ tideList(p Page, d ListData) {
 				}
 				<div class="tide-head">
 					<nav class="tide-tabs">
-						for _, so := range forum.Sorts {
+						for _, so := range d.sorts() {
 							<a href={ listURL(d.base(), so, 1) } class={ templ.KV("on", so == d.Sort) } { currentAttr(so == d.Sort)... }>
 								@sortIcon(so)
 								{ i18n.T(ctx, "sort."+string(so)) }
@@ -567,7 +567,7 @@ templ tideList(p Page, d ListData) {
 					</p>
 				</div>
 				if len(d.Threads) == 0 {
-					<p class="tide-empty">{ i18n.T(ctx, "thread.empty") }</p>
+					<p class="tide-empty">{ d.emptyText(ctx) }</p>
 				} else {
 					<ol class="tide-rows">
 						for _, t := range d.Threads {
@@ -715,6 +715,9 @@ templ sortIcon(so forum.Sort) {
 				<path d="M12 3c2.6 2.7 4.4 4.8 3.6 8.3 1.6-.7 2.6-2.3 2.6-2.3 4.4 9.4-5 13.4-9.6 9.6C5 15.6 6.4 10.5 9 7.6c0 3 1.6 4 2.6 4C10.8 7.8 13.2 6.6 12 3z"></path>
 			case forum.SortActive:
 				<path d="M4.5 5h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H11l-4.5 3.5V17h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"></path>
+			case forum.SortFollow:
+				<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z"></path>
+				<path d="M10 20.5a2.2 2.2 0 0 0 4 0"></path>
 			default:
 				<circle cx="12" cy="12" r="8.25"></circle>
 				<path d="M12 7.5V12l3 2"></path>
@@ -724,10 +727,10 @@ templ sortIcon(so forum.Sort) {
 
 // ---------- 共用 ----------
 
-// sortSeg 是热门、最新回复、新帖的切换。
+// sortSeg 是热门、最新回复、新帖（登录了还有"关注"）的切换。
 templ sortSeg(d ListData) {
 	<nav class="seg seg-sort">
-		for _, so := range forum.Sorts {
+		for _, so := range d.sorts() {
 			<a href={ listURL(d.base(), so, 1) } class={ templ.KV("on", so == d.Sort) }>{ i18n.T(ctx, "sort."+string(so)) }</a>
 		}
 	</nav>
@@ -736,7 +739,7 @@ templ sortSeg(d ListData) {
 // threadRows 是一行一个主题的列表，缪斯和简约风格用。
 templ threadRows(d ListData) {
 	if len(d.Threads) == 0 {
-		<p class="empty">{ i18n.T(ctx, "thread.empty") }</p>
+		<p class="empty">{ d.emptyText(ctx) }</p>
 	} else {
 		<ol class="threads">
 			for _, t := range d.Threads {

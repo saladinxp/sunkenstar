@@ -62,11 +62,31 @@ func (s *Server) commentBlock(ctx context.Context, postID, page int) (views.Comm
 	return views.CommentBlock{Comments: cs, Total: total, Page: page}, err
 }
 
-// commentViewer 是 HTMX 片段用的 Viewer：只需要知道是谁、能不能发言。
+// commentViewer 是 HTMX 片段用的 Viewer：只需要知道是谁、能不能发言、屏蔽了谁。
+// 屏蔽名单读不出来时照常显示（只是不折起来）。
 func (s *Server) commentViewer(ctx context.Context) views.Viewer {
 	v := views.Viewer{User: currentUser(ctx)}
-	v.Muted = v.User != nil && s.svc.CheckWrite(v.User) != nil
+	if v.User != nil {
+		v.Muted = s.svc.CheckWrite(v.User) != nil
+		var err error
+		if v.Blocked, err = s.blockedSet(ctx, v.User.ID); err != nil {
+			s.log.Warn("读屏蔽名单失败", "err", err)
+		}
+	}
 	return v
+}
+
+// blockedSet 是 userID 屏蔽的人（集合）。
+func (s *Server) blockedSet(ctx context.Context, userID int) (map[int]bool, error) {
+	ids, err := s.svc.BlockedIDs(ctx, userID)
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	set := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		set[id] = true
+	}
+	return set, nil
 }
 
 // livePost 返回没删除的楼层和它的主题。

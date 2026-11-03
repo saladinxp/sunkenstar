@@ -54,6 +54,45 @@ var (
 			},
 		},
 	}
+	// BlocksColumns holds the columns for the "blocks" table.
+	BlocksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "blocked_id", Type: field.TypeInt},
+	}
+	// BlocksTable holds the schema information for the "blocks" table.
+	BlocksTable = &schema.Table{
+		Name:       "blocks",
+		Columns:    BlocksColumns,
+		PrimaryKey: []*schema.Column{BlocksColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "blocks_users_blocking",
+				Columns:    []*schema.Column{BlocksColumns[2]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "blocks_users_blocked_by",
+				Columns:    []*schema.Column{BlocksColumns[3]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "block_user_id_blocked_id",
+				Unique:  true,
+				Columns: []*schema.Column{BlocksColumns[2], BlocksColumns[3]},
+			},
+			{
+				Name:    "block_blocked_id",
+				Unique:  false,
+				Columns: []*schema.Column{BlocksColumns[3]},
+			},
+		},
+	}
 	// BoardsColumns holds the columns for the "boards" table.
 	BoardsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -521,6 +560,50 @@ var (
 			},
 		},
 	}
+	// FollowsColumns holds the columns for the "follows" table.
+	FollowsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "follower_id", Type: field.TypeInt},
+		{Name: "followee_id", Type: field.TypeInt},
+	}
+	// FollowsTable holds the schema information for the "follows" table.
+	FollowsTable = &schema.Table{
+		Name:       "follows",
+		Columns:    FollowsColumns,
+		PrimaryKey: []*schema.Column{FollowsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "follows_users_following",
+				Columns:    []*schema.Column{FollowsColumns[2]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "follows_users_followers",
+				Columns:    []*schema.Column{FollowsColumns[3]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "follow_follower_id_followee_id",
+				Unique:  true,
+				Columns: []*schema.Column{FollowsColumns[2], FollowsColumns[3]},
+			},
+			{
+				Name:    "follow_followee_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{FollowsColumns[3], FollowsColumns[1]},
+			},
+			{
+				Name:    "follow_follower_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{FollowsColumns[2], FollowsColumns[1]},
+			},
+		},
+	}
 	// IdentitiesColumns holds the columns for the "identities" table.
 	IdentitiesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -639,7 +722,7 @@ var (
 	// NotificationsColumns holds the columns for the "notifications" table.
 	NotificationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread"}},
 		{Name: "read_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "comment_id", Type: field.TypeInt, Nullable: true},
@@ -1133,6 +1216,50 @@ var (
 			},
 		},
 	}
+	// ThreadWatchesColumns holds the columns for the "thread_watches" table.
+	ThreadWatchesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "thread_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// ThreadWatchesTable holds the schema information for the "thread_watches" table.
+	ThreadWatchesTable = &schema.Table{
+		Name:       "thread_watches",
+		Columns:    ThreadWatchesColumns,
+		PrimaryKey: []*schema.Column{ThreadWatchesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "thread_watches_threads_watches",
+				Columns:    []*schema.Column{ThreadWatchesColumns[2]},
+				RefColumns: []*schema.Column{ThreadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "thread_watches_users_watches",
+				Columns:    []*schema.Column{ThreadWatchesColumns[3]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "threadwatch_user_id_thread_id",
+				Unique:  true,
+				Columns: []*schema.Column{ThreadWatchesColumns[3], ThreadWatchesColumns[2]},
+			},
+			{
+				Name:    "threadwatch_thread_id",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadWatchesColumns[2]},
+			},
+			{
+				Name:    "threadwatch_user_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadWatchesColumns[3], ThreadWatchesColumns[1]},
+			},
+		},
+	}
 	// TipsColumns holds the columns for the "tips" table.
 	TipsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1471,6 +1598,7 @@ var (
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		AnonAliasTable,
+		BlocksTable,
 		BoardsTable,
 		BookmarksTable,
 		ChangeLogsTable,
@@ -1484,6 +1612,7 @@ var (
 		EmojisTable,
 		EmojiPacksTable,
 		ExpLogsTable,
+		FollowsTable,
 		IdentitiesTable,
 		MessagesTable,
 		ModLogsTable,
@@ -1499,6 +1628,7 @@ var (
 		SessionsTable,
 		SettingsTable,
 		ThreadsTable,
+		ThreadWatchesTable,
 		TipsTable,
 		UploadsTable,
 		UsersTable,
@@ -1514,6 +1644,8 @@ var (
 func init() {
 	AnonAliasTable.ForeignKeys[0].RefTable = ThreadsTable
 	AnonAliasTable.ForeignKeys[1].RefTable = UsersTable
+	BlocksTable.ForeignKeys[0].RefTable = UsersTable
+	BlocksTable.ForeignKeys[1].RefTable = UsersTable
 	BookmarksTable.ForeignKeys[0].RefTable = ThreadsTable
 	BookmarksTable.ForeignKeys[1].RefTable = UsersTable
 	ChangeLogsTable.Annotation = &entsql.Annotation{
@@ -1534,6 +1666,8 @@ func init() {
 	DrawWinnersTable.ForeignKeys[2].RefTable = UsersTable
 	EmojisTable.ForeignKeys[0].RefTable = EmojiPacksTable
 	ExpLogsTable.ForeignKeys[0].RefTable = UsersTable
+	FollowsTable.ForeignKeys[0].RefTable = UsersTable
+	FollowsTable.ForeignKeys[1].RefTable = UsersTable
 	IdentitiesTable.ForeignKeys[0].RefTable = UsersTable
 	MessagesTable.ForeignKeys[0].RefTable = ConversationsTable
 	MessagesTable.ForeignKeys[1].RefTable = UsersTable
@@ -1562,6 +1696,8 @@ func init() {
 	ThreadsTable.ForeignKeys[0].RefTable = BoardsTable
 	ThreadsTable.ForeignKeys[1].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[2].RefTable = UsersTable
+	ThreadWatchesTable.ForeignKeys[0].RefTable = ThreadsTable
+	ThreadWatchesTable.ForeignKeys[1].RefTable = UsersTable
 	TipsTable.ForeignKeys[0].RefTable = PostsTable
 	TipsTable.ForeignKeys[1].RefTable = UsersTable
 	TipsTable.ForeignKeys[2].RefTable = UsersTable

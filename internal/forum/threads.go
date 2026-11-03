@@ -10,9 +10,12 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/explog"
+	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadwatch"
+	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/markdown"
 )
 
@@ -23,15 +26,24 @@ const (
 	SortHot    Sort = "hot"    // 热门：按热度
 	SortActive Sort = "active" // 最新回复：按最后回复时间
 	SortNew    Sort = "new"    // 新帖：按发帖时间
+	SortFollow Sort = "follow" // 关注：关注的人发的主题和关注的主题，按最后回复时间（要登录）
 )
 
-// Sorts 是页面上标签页的顺序。
+// Sorts 是页面上标签页的顺序（游客看到的）。
 var Sorts = []Sort{SortHot, SortActive, SortNew}
+
+// SortsFor 是标签页：登录的人多一个"关注"。
+func SortsFor(loggedIn bool) []Sort {
+	if loggedIn {
+		return []Sort{SortHot, SortActive, SortNew, SortFollow}
+	}
+	return Sorts
+}
 
 // ParseSort 解析排序参数，不认识的值当作热门。
 func ParseSort(s string) Sort {
 	switch Sort(s) {
-	case SortActive, SortNew:
+	case SortActive, SortNew, SortFollow:
 		return Sort(s)
 	}
 	return SortHot
@@ -50,6 +62,10 @@ type ListOptions struct {
 	Page     int
 	// HideAnon 不要匿名主题：别人看一个人的个人主页时用，免得匿名发的主题挂在他名下。
 	HideAnon bool
+	// Viewer 是看列表的人（游客为 0）。Sort 是 SortFollow 时列出他关注的人发的主题（不算匿名的）和他关注的主题。
+	Viewer int
+	// Hide 是不想看到的作者（看的人屏蔽的人）。匿名主题不按这个藏，不然藏起来的那几个就露了身份。
+	Hide []int
 }
 
 // ListThreads 返回一页主题，以及是否还有下一页。置顶帖排在前面（个人主页除外）。
@@ -64,13 +80,22 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 	if o.HideAnon {
 		q = q.Where(thread.Anonymous(false))
 	}
+	if len(o.Hide) > 0 {
+		q = q.Where(thread.Not(thread.And(thread.Anonymous(false), thread.AuthorIDIn(o.Hide...))))
+	}
+	if o.Sort == SortFollow {
+		q = q.Where(thread.Or(
+			thread.And(thread.Anonymous(false), thread.HasAuthorWith(user.HasFollowersWith(follow.FollowerID(o.Viewer)))),
+			thread.HasWatchesWith(threadwatch.UserID(o.Viewer)),
+		))
+	}
 	if o.AuthorID != 0 {
 		q = q.Where(thread.AuthorID(o.AuthorID))
-	} else {
+	} else if o.Sort != SortFollow {
 		q = q.Order(thread.ByPinned(entsql.OrderDesc()))
 	}
 	switch o.Sort {
-	case SortActive:
+	case SortActive, SortFollow:
 		q = q.Order(thread.ByLastPostAt(entsql.OrderDesc()))
 	case SortNew:
 		q = q.Order(thread.ByCreatedAt(entsql.OrderDesc()))
@@ -286,7 +311,13 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 		for _, id := range r.mentions {
 			to.add(id, notification.KindMention)
 		}
-		if err := s.notify(ctx, tx, author.ID, p.ID, now, to); err != nil {
+		// 粉丝收到"发了新主题"。匿名主题不发，不然一发通知大家就知道是谁了。
+		if !t.Anonymous {
+			if err := addFollowers(ctx, tx, author.ID, to); err != nil {
+				return err
+			}
+		}
+		if err := s.notify(ctx, tx, author.ID, p.ID, t.Anonymous, now, to); err != nil {
 			return err
 		}
 		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonThread, ExpThread, p.ID, 0, now); err != nil {
@@ -369,6 +400,9 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 		for _, id := range r.mentions {
 			to.add(id, notification.KindMention)
 		}
+		if err := addWatchers(ctx, tx, threadID, to); err != nil {
+			return err
+		}
 		if p, err = c.Save(ctx); err != nil {
 			return err
 		}
@@ -382,7 +416,7 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 			return err
 		}
 		s.emit(tx, Event{Kind: EventReply, ThreadID: threadID, Floor: floor, ActorID: author.ID})
-		return s.notify(ctx, tx, author.ID, p.ID, now, to)
+		return s.notify(ctx, tx, author.ID, p.ID, t.Anonymous, now, to)
 	})
 	if err != nil {
 		return nil, err

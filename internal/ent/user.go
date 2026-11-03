@@ -137,9 +137,19 @@ type UserEdges struct {
 	ConversationsB []*Conversation `json:"conversations_b,omitempty"`
 	// Messages holds the value of the messages edge.
 	Messages []*Message `json:"messages,omitempty"`
+	// Watches holds the value of the watches edge.
+	Watches []*ThreadWatch `json:"watches,omitempty"`
+	// Following holds the value of the following edge.
+	Following []*Follow `json:"following,omitempty"`
+	// Followers holds the value of the followers edge.
+	Followers []*Follow `json:"followers,omitempty"`
+	// Blocking holds the value of the blocking edge.
+	Blocking []*Block `json:"blocking,omitempty"`
+	// BlockedBy holds the value of the blocked_by edge.
+	BlockedBy []*Block `json:"blocked_by,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [31]bool
+	loadedTypes [36]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -419,6 +429,51 @@ func (e UserEdges) MessagesOrErr() ([]*Message, error) {
 		return e.Messages, nil
 	}
 	return nil, &NotLoadedError{edge: "messages"}
+}
+
+// WatchesOrErr returns the Watches value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) WatchesOrErr() ([]*ThreadWatch, error) {
+	if e.loadedTypes[31] {
+		return e.Watches, nil
+	}
+	return nil, &NotLoadedError{edge: "watches"}
+}
+
+// FollowingOrErr returns the Following value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) FollowingOrErr() ([]*Follow, error) {
+	if e.loadedTypes[32] {
+		return e.Following, nil
+	}
+	return nil, &NotLoadedError{edge: "following"}
+}
+
+// FollowersOrErr returns the Followers value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) FollowersOrErr() ([]*Follow, error) {
+	if e.loadedTypes[33] {
+		return e.Followers, nil
+	}
+	return nil, &NotLoadedError{edge: "followers"}
+}
+
+// BlockingOrErr returns the Blocking value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) BlockingOrErr() ([]*Block, error) {
+	if e.loadedTypes[34] {
+		return e.Blocking, nil
+	}
+	return nil, &NotLoadedError{edge: "blocking"}
+}
+
+// BlockedByOrErr returns the BlockedBy value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) BlockedByOrErr() ([]*Block, error) {
+	if e.loadedTypes[35] {
+		return e.BlockedBy, nil
+	}
+	return nil, &NotLoadedError{edge: "blocked_by"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -777,6 +832,31 @@ func (_m *User) QueryConversationsB() *ConversationQuery {
 // QueryMessages queries the "messages" edge of the User entity.
 func (_m *User) QueryMessages() *MessageQuery {
 	return NewUserClient(_m.config).QueryMessages(_m)
+}
+
+// QueryWatches queries the "watches" edge of the User entity.
+func (_m *User) QueryWatches() *ThreadWatchQuery {
+	return NewUserClient(_m.config).QueryWatches(_m)
+}
+
+// QueryFollowing queries the "following" edge of the User entity.
+func (_m *User) QueryFollowing() *FollowQuery {
+	return NewUserClient(_m.config).QueryFollowing(_m)
+}
+
+// QueryFollowers queries the "followers" edge of the User entity.
+func (_m *User) QueryFollowers() *FollowQuery {
+	return NewUserClient(_m.config).QueryFollowers(_m)
+}
+
+// QueryBlocking queries the "blocking" edge of the User entity.
+func (_m *User) QueryBlocking() *BlockQuery {
+	return NewUserClient(_m.config).QueryBlocking(_m)
+}
+
+// QueryBlockedBy queries the "blocked_by" edge of the User entity.
+func (_m *User) QueryBlockedBy() *BlockQuery {
+	return NewUserClient(_m.config).QueryBlockedBy(_m)
 }
 
 // Update returns a builder for updating this User.

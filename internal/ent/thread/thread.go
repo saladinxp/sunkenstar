@@ -90,6 +90,8 @@ const (
 	EdgeSalvages = "salvages"
 	// EdgeAnonAliases holds the string denoting the anon_aliases edge name in mutations.
 	EdgeAnonAliases = "anon_aliases"
+	// EdgeWatches holds the string denoting the watches edge name in mutations.
+	EdgeWatches = "watches"
 	// Table holds the table name of the thread in the database.
 	Table = "threads"
 	// BoardTable is the table that holds the board relation/edge.
@@ -162,6 +164,13 @@ const (
 	AnonAliasesInverseTable = "anon_alias"
 	// AnonAliasesColumn is the table column denoting the anon_aliases relation/edge.
 	AnonAliasesColumn = "thread_id"
+	// WatchesTable is the table that holds the watches relation/edge.
+	WatchesTable = "thread_watches"
+	// WatchesInverseTable is the table name for the ThreadWatch entity.
+	// It exists in this package in order to avoid circular dependency with the "threadwatch" package.
+	WatchesInverseTable = "thread_watches"
+	// WatchesColumn is the table column denoting the watches relation/edge.
+	WatchesColumn = "thread_id"
 )
 
 // Columns holds all SQL columns for thread fields.
@@ -536,6 +545,20 @@ func ByAnonAliases(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newAnonAliasesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByWatchesCount orders the results by watches count.
+func ByWatchesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newWatchesStep(), opts...)
+	}
+}
+
+// ByWatches orders the results by watches terms.
+func ByWatches(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newWatchesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newBoardStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -604,5 +627,12 @@ func newAnonAliasesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AnonAliasesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, AnonAliasesTable, AnonAliasesColumn),
+	)
+}
+func newWatchesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(WatchesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, WatchesTable, WatchesColumn),
 	)
 }

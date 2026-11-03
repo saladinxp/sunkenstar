@@ -16,6 +16,8 @@ type Tx struct {
 	config
 	// AnonAlias is the client for interacting with the AnonAlias builders.
 	AnonAlias *AnonAliasClient
+	// Block is the client for interacting with the Block builders.
+	Block *BlockClient
 	// Board is the client for interacting with the Board builders.
 	Board *BoardClient
 	// Bookmark is the client for interacting with the Bookmark builders.
@@ -42,6 +44,8 @@ type Tx struct {
 	EmojiPack *EmojiPackClient
 	// ExpLog is the client for interacting with the ExpLog builders.
 	ExpLog *ExpLogClient
+	// Follow is the client for interacting with the Follow builders.
+	Follow *FollowClient
 	// Identity is the client for interacting with the Identity builders.
 	Identity *IdentityClient
 	// Message is the client for interacting with the Message builders.
@@ -72,6 +76,8 @@ type Tx struct {
 	Setting *SettingClient
 	// Thread is the client for interacting with the Thread builders.
 	Thread *ThreadClient
+	// ThreadWatch is the client for interacting with the ThreadWatch builders.
+	ThreadWatch *ThreadWatchClient
 	// Tip is the client for interacting with the Tip builders.
 	Tip *TipClient
 	// Upload is the client for interacting with the Upload builders.
@@ -222,6 +228,7 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.AnonAlias = NewAnonAliasClient(tx.config)
+	tx.Block = NewBlockClient(tx.config)
 	tx.Board = NewBoardClient(tx.config)
 	tx.Bookmark = NewBookmarkClient(tx.config)
 	tx.ChangeLog = NewChangeLogClient(tx.config)
@@ -235,6 +242,7 @@ func (tx *Tx) init() {
 	tx.Emoji = NewEmojiClient(tx.config)
 	tx.EmojiPack = NewEmojiPackClient(tx.config)
 	tx.ExpLog = NewExpLogClient(tx.config)
+	tx.Follow = NewFollowClient(tx.config)
 	tx.Identity = NewIdentityClient(tx.config)
 	tx.Message = NewMessageClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)
@@ -250,6 +258,7 @@ func (tx *Tx) init() {
 	tx.Session = NewSessionClient(tx.config)
 	tx.Setting = NewSettingClient(tx.config)
 	tx.Thread = NewThreadClient(tx.config)
+	tx.ThreadWatch = NewThreadWatchClient(tx.config)
 	tx.Tip = NewTipClient(tx.config)
 	tx.Upload = NewUploadClient(tx.config)
 	tx.User = NewUserClient(tx.config)

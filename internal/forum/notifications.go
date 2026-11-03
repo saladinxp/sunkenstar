@@ -18,11 +18,13 @@ import (
 	"sunkenstar/internal/markdown"
 )
 
-// 通知：有人回复你的主题、回复你的楼层、在帖子里 @ 你；楼中楼的通知见 comments.go。
+// 通知：有人回复你的主题、回复你的楼层、在帖子里 @ 你，你关注的主题有了新回复、关注的人发了新主题；
+// 楼中楼的通知见 comments.go，关注和屏蔽见 follows.go。
 //
 // 规则：
 //   - 不给自己发通知；
-//   - 一层楼对同一个人只发一条，几种情况同时满足时按"回复楼层 > @ 提及 > 回复主题"留一种；
+//   - 一层楼对同一个人只发一条，几种情况同时满足时按"回复楼层 > @ 提及 > 回复主题、关注的主题、关注的人"留一种；
+//   - 屏蔽了对方的人收不到（匿名帖除外，见 follows.go）；
 //   - 一层楼最多通知 MaxMentions 个被 @ 的人；
 //   - 作者自己编辑楼层时新加的 @ 会补发通知，已经通知过的人不再发；版主改别人的帖子不发通知；
 //   - 楼层或主题被删掉后通知不显示（也不算未读），恢复后又会出现。
@@ -112,35 +114,67 @@ func renderWith(ctx context.Context, c *ent.Client, body string, fn func(string,
 }
 
 // notify 在发帖、回帖、编辑的事务里写通知。已经有通知的人不会重复收到（唯一索引兜底）。
-func (s *Service) notify(ctx context.Context, tx *ent.Tx, actorID, postID int, now time.Time, to recipients) error {
-	delete(to, actorID)
-	if len(to) == 0 {
-		return nil
+// anon 表示是匿名主题：匿名帖里屏蔽不起作用（见 follows.go），其他时候去掉屏蔽了 actorID 的人。
+func (s *Service) notify(ctx context.Context, tx *ent.Tx, actorID, postID int, anon bool, now time.Time, to recipients) error {
+	uids, err := s.notifyList(ctx, tx, actorID, anon, to)
+	if err != nil || len(uids) == 0 {
+		return err
 	}
-	uids := make([]int, 0, len(to))
-	for id := range to {
-		uids = append(uids, id)
+	for part := range slices.Chunk(uids, notifyChunk) {
+		bulk := make([]*ent.NotificationCreate, len(part))
+		for i, id := range part {
+			bulk[i] = tx.Notification.Create().
+				SetUserID(id).SetActorID(actorID).SetPostID(postID).
+				SetKind(to[id]).SetCreatedAt(now)
+		}
+		err := tx.Notification.CreateBulk(bulk...).
+			OnConflictColumns(notification.FieldUserID, notification.FieldPostID).
+			DoNothing().
+			Exec(ctx)
+		if err != nil {
+			return err
+		}
 	}
-	slices.Sort(uids)
-	s.emit(tx, Event{Kind: EventNotify, ActorID: actorID, Users: uids})
-	bulk := make([]*ent.NotificationCreate, len(uids))
-	for i, id := range uids {
-		bulk[i] = tx.Notification.Create().
-			SetUserID(id).SetActorID(actorID).SetPostID(postID).
-			SetKind(to[id]).SetCreatedAt(now)
-	}
-	return tx.Notification.CreateBulk(bulk...).
-		OnConflictColumns(notification.FieldUserID, notification.FieldPostID).
-		DoNothing().
-		Exec(ctx)
+	return nil
 }
 
 // notifyComment 在发评论的事务里写通知。和 notify 不同，已经有通知的人会更新成这一条：
 // 一层楼对一个人只留一条，换成最新的触发人和评论，重新算未读。
-func (s *Service) notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID, commentID int, now time.Time, to recipients) error {
+func (s *Service) notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID, commentID int, anon bool, now time.Time, to recipients) error {
+	uids, err := s.notifyList(ctx, tx, actorID, anon, to)
+	if err != nil || len(uids) == 0 {
+		return err
+	}
+	for part := range slices.Chunk(uids, notifyChunk) {
+		bulk := make([]*ent.NotificationCreate, len(part))
+		for i, id := range part {
+			bulk[i] = tx.Notification.Create().
+				SetUserID(id).SetActorID(actorID).SetPostID(postID).SetCommentID(commentID).
+				SetKind(to[id]).SetCreatedAt(now)
+		}
+		err := tx.Notification.CreateBulk(bulk...).
+			OnConflictColumns(notification.FieldUserID, notification.FieldPostID).
+			Update(func(u *ent.NotificationUpsert) {
+				u.UpdateActorID().UpdateCommentID().UpdateKind().UpdateCreatedAt().ClearReadAt()
+			}).
+			Exec(ctx)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// notifyList 去掉自己和（不是匿名帖时）屏蔽了 actorID 的人，返回排好序的名单，并排好提交后的铃铛推送。
+func (s *Service) notifyList(ctx context.Context, tx *ent.Tx, actorID int, anon bool, to recipients) ([]int, error) {
 	delete(to, actorID)
+	if !anon {
+		if err := dropBlocked(ctx, tx, actorID, to); err != nil {
+			return nil, err
+		}
+	}
 	if len(to) == 0 {
-		return nil
+		return nil, nil
 	}
 	uids := make([]int, 0, len(to))
 	for id := range to {
@@ -148,18 +182,7 @@ func (s *Service) notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID
 	}
 	slices.Sort(uids)
 	s.emit(tx, Event{Kind: EventNotify, ActorID: actorID, Users: uids})
-	bulk := make([]*ent.NotificationCreate, len(uids))
-	for i, id := range uids {
-		bulk[i] = tx.Notification.Create().
-			SetUserID(id).SetActorID(actorID).SetPostID(postID).SetCommentID(commentID).
-			SetKind(to[id]).SetCreatedAt(now)
-	}
-	return tx.Notification.CreateBulk(bulk...).
-		OnConflictColumns(notification.FieldUserID, notification.FieldPostID).
-		Update(func(u *ent.NotificationUpsert) {
-			u.UpdateActorID().UpdateCommentID().UpdateKind().UpdateCreatedAt().ClearReadAt()
-		}).
-		Exec(ctx)
+	return uids, nil
 }
 
 // visible 是"楼层和主题都没被删"、楼中楼的通知还要"评论没被删"的通知。

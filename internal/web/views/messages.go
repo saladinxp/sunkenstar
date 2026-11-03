@@ -92,6 +92,10 @@ func (d DMData) sendNote(ctx context.Context) string {
 	switch {
 	case errors.Is(d.Send, forum.ErrDMClosed):
 		return i18n.T(ctx, "dm.closed", d.Peer.Username)
+	case errors.Is(d.Send, forum.ErrBlocked):
+		return i18n.T(ctx, "dm.blocked", d.Peer.Username)
+	case errors.Is(d.Send, forum.ErrBlockedBy):
+		return i18n.T(ctx, "dm.unavailable", d.Peer.Username)
 	case errors.Is(d.Send, forum.ErrMuted):
 		return i18n.T(ctx, "dm.muted")
 	case errors.Is(d.Send, forum.ErrUnverified):
@@ -108,6 +112,10 @@ func DMErrKey(err error) string {
 		return fe["body"]
 	case errors.Is(err, forum.ErrDMClosed):
 		return "dm.closed_short"
+	case errors.Is(err, forum.ErrBlocked):
+		return "dm.blocked_short"
+	case errors.Is(err, forum.ErrBlockedBy):
+		return "dm.unavailable_short"
 	case errors.Is(err, forum.ErrMuted):
 		return "dm.muted"
 	case errors.Is(err, forum.ErrUnverified):

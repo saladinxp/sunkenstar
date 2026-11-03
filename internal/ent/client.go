@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent/migrate"
 
 	"sunkenstar/internal/ent/anonalias"
+	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
@@ -25,6 +26,7 @@ import (
 	"sunkenstar/internal/ent/emoji"
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
+	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
@@ -40,6 +42,7 @@ import (
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
@@ -65,6 +68,8 @@ type Client struct {
 	Schema *migrate.Schema
 	// AnonAlias is the client for interacting with the AnonAlias builders.
 	AnonAlias *AnonAliasClient
+	// Block is the client for interacting with the Block builders.
+	Block *BlockClient
 	// Board is the client for interacting with the Board builders.
 	Board *BoardClient
 	// Bookmark is the client for interacting with the Bookmark builders.
@@ -91,6 +96,8 @@ type Client struct {
 	EmojiPack *EmojiPackClient
 	// ExpLog is the client for interacting with the ExpLog builders.
 	ExpLog *ExpLogClient
+	// Follow is the client for interacting with the Follow builders.
+	Follow *FollowClient
 	// Identity is the client for interacting with the Identity builders.
 	Identity *IdentityClient
 	// Message is the client for interacting with the Message builders.
@@ -121,6 +128,8 @@ type Client struct {
 	Setting *SettingClient
 	// Thread is the client for interacting with the Thread builders.
 	Thread *ThreadClient
+	// ThreadWatch is the client for interacting with the ThreadWatch builders.
+	ThreadWatch *ThreadWatchClient
 	// Tip is the client for interacting with the Tip builders.
 	Tip *TipClient
 	// Upload is the client for interacting with the Upload builders.
@@ -151,6 +160,7 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.AnonAlias = NewAnonAliasClient(c.config)
+	c.Block = NewBlockClient(c.config)
 	c.Board = NewBoardClient(c.config)
 	c.Bookmark = NewBookmarkClient(c.config)
 	c.ChangeLog = NewChangeLogClient(c.config)
@@ -164,6 +174,7 @@ func (c *Client) init() {
 	c.Emoji = NewEmojiClient(c.config)
 	c.EmojiPack = NewEmojiPackClient(c.config)
 	c.ExpLog = NewExpLogClient(c.config)
+	c.Follow = NewFollowClient(c.config)
 	c.Identity = NewIdentityClient(c.config)
 	c.Message = NewMessageClient(c.config)
 	c.ModLog = NewModLogClient(c.config)
@@ -179,6 +190,7 @@ func (c *Client) init() {
 	c.Session = NewSessionClient(c.config)
 	c.Setting = NewSettingClient(c.config)
 	c.Thread = NewThreadClient(c.config)
+	c.ThreadWatch = NewThreadWatchClient(c.config)
 	c.Tip = NewTipClient(c.config)
 	c.Upload = NewUploadClient(c.config)
 	c.User = NewUserClient(c.config)
@@ -281,6 +293,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ctx:          ctx,
 		config:       cfg,
 		AnonAlias:    NewAnonAliasClient(cfg),
+		Block:        NewBlockClient(cfg),
 		Board:        NewBoardClient(cfg),
 		Bookmark:     NewBookmarkClient(cfg),
 		ChangeLog:    NewChangeLogClient(cfg),
@@ -294,6 +307,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Emoji:        NewEmojiClient(cfg),
 		EmojiPack:    NewEmojiPackClient(cfg),
 		ExpLog:       NewExpLogClient(cfg),
+		Follow:       NewFollowClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
@@ -309,6 +323,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
 		Thread:       NewThreadClient(cfg),
+		ThreadWatch:  NewThreadWatchClient(cfg),
 		Tip:          NewTipClient(cfg),
 		Upload:       NewUploadClient(cfg),
 		User:         NewUserClient(cfg),
@@ -338,6 +353,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ctx:          ctx,
 		config:       cfg,
 		AnonAlias:    NewAnonAliasClient(cfg),
+		Block:        NewBlockClient(cfg),
 		Board:        NewBoardClient(cfg),
 		Bookmark:     NewBookmarkClient(cfg),
 		ChangeLog:    NewChangeLogClient(cfg),
@@ -351,6 +367,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Emoji:        NewEmojiClient(cfg),
 		EmojiPack:    NewEmojiPackClient(cfg),
 		ExpLog:       NewExpLogClient(cfg),
+		Follow:       NewFollowClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
@@ -366,6 +383,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
 		Thread:       NewThreadClient(cfg),
+		ThreadWatch:  NewThreadWatchClient(cfg),
 		Tip:          NewTipClient(cfg),
 		Upload:       NewUploadClient(cfg),
 		User:         NewUserClient(cfg),
@@ -404,12 +422,13 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.AnonAlias, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog, c.Comment,
-		c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack,
-		c.ExpLog, c.Identity, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll,
-		c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Salvage, c.Session,
-		c.Setting, c.Thread, c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame,
-		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
+		c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji,
+		c.EmojiPack, c.ExpLog, c.Follow, c.Identity, c.Message, c.ModLog,
+		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.Reaction, c.Report, c.Salvage, c.Session, c.Setting, c.Thread, c.ThreadWatch,
+		c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
+		c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -419,12 +438,13 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.AnonAlias, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog, c.Comment,
-		c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack,
-		c.ExpLog, c.Identity, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll,
-		c.PollOption, c.PollVote, c.Post, c.Reaction, c.Report, c.Salvage, c.Session,
-		c.Setting, c.Thread, c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame,
-		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
+		c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji,
+		c.EmojiPack, c.ExpLog, c.Follow, c.Identity, c.Message, c.ModLog,
+		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.Reaction, c.Report, c.Salvage, c.Session, c.Setting, c.Thread, c.ThreadWatch,
+		c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
+		c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -435,6 +455,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *AnonAliasMutation:
 		return c.AnonAlias.mutate(ctx, m)
+	case *BlockMutation:
+		return c.Block.mutate(ctx, m)
 	case *BoardMutation:
 		return c.Board.mutate(ctx, m)
 	case *BookmarkMutation:
@@ -461,6 +483,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.EmojiPack.mutate(ctx, m)
 	case *ExpLogMutation:
 		return c.ExpLog.mutate(ctx, m)
+	case *FollowMutation:
+		return c.Follow.mutate(ctx, m)
 	case *IdentityMutation:
 		return c.Identity.mutate(ctx, m)
 	case *MessageMutation:
@@ -491,6 +515,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Setting.mutate(ctx, m)
 	case *ThreadMutation:
 		return c.Thread.mutate(ctx, m)
+	case *ThreadWatchMutation:
+		return c.ThreadWatch.mutate(ctx, m)
 	case *TipMutation:
 		return c.Tip.mutate(ctx, m)
 	case *UploadMutation:
@@ -676,6 +702,171 @@ func (c *AnonAliasClient) mutate(ctx context.Context, m *AnonAliasMutation) (Val
 		return (&AnonAliasDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AnonAlias mutation op: %q", m.Op())
+	}
+}
+
+// BlockClient is a client for the Block schema.
+type BlockClient struct {
+	config
+}
+
+// NewBlockClient returns a client for the Block from the given config.
+func NewBlockClient(c config) *BlockClient {
+	return &BlockClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `block.Hooks(f(g(h())))`.
+func (c *BlockClient) Use(hooks ...Hook) {
+	c.hooks.Block = append(c.hooks.Block, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `block.Intercept(f(g(h())))`.
+func (c *BlockClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Block = append(c.inters.Block, interceptors...)
+}
+
+// Create returns a builder for creating a Block entity.
+func (c *BlockClient) Create() *BlockCreate {
+	mutation := newBlockMutation(c.config, OpCreate)
+	return &BlockCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Block entities.
+func (c *BlockClient) CreateBulk(builders ...*BlockCreate) *BlockCreateBulk {
+	return &BlockCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *BlockClient) MapCreateBulk(slice any, setFunc func(*BlockCreate, int)) *BlockCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &BlockCreateBulk{err: fmt.Errorf("calling to BlockClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*BlockCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &BlockCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Block.
+func (c *BlockClient) Update() *BlockUpdate {
+	mutation := newBlockMutation(c.config, OpUpdate)
+	return &BlockUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *BlockClient) UpdateOne(_m *Block) *BlockUpdateOne {
+	mutation := newBlockMutation(c.config, OpUpdateOne, withBlock(_m))
+	return &BlockUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *BlockClient) UpdateOneID(id int) *BlockUpdateOne {
+	mutation := newBlockMutation(c.config, OpUpdateOne, withBlockID(id))
+	return &BlockUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Block.
+func (c *BlockClient) Delete() *BlockDelete {
+	mutation := newBlockMutation(c.config, OpDelete)
+	return &BlockDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *BlockClient) DeleteOne(_m *Block) *BlockDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *BlockClient) DeleteOneID(id int) *BlockDeleteOne {
+	builder := c.Delete().Where(block.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &BlockDeleteOne{builder}
+}
+
+// Query returns a query builder for Block.
+func (c *BlockClient) Query() *BlockQuery {
+	return &BlockQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeBlock},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Block entity by its id.
+func (c *BlockClient) Get(ctx context.Context, id int) (*Block, error) {
+	return c.Query().Where(block.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *BlockClient) GetX(ctx context.Context, id int) *Block {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a Block.
+func (c *BlockClient) QueryUser(_m *Block) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(block.Table, block.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, block.UserTable, block.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryBlocked queries the blocked edge of a Block.
+func (c *BlockClient) QueryBlocked(_m *Block) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(block.Table, block.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, block.BlockedTable, block.BlockedColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *BlockClient) Hooks() []Hook {
+	return c.hooks.Block
+}
+
+// Interceptors returns the client interceptors.
+func (c *BlockClient) Interceptors() []Interceptor {
+	return c.inters.Block
+}
+
+func (c *BlockClient) mutate(ctx context.Context, m *BlockMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&BlockCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&BlockUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&BlockUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&BlockDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Block mutation op: %q", m.Op())
 	}
 }
 
@@ -2757,6 +2948,171 @@ func (c *ExpLogClient) mutate(ctx context.Context, m *ExpLogMutation) (Value, er
 		return (&ExpLogDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown ExpLog mutation op: %q", m.Op())
+	}
+}
+
+// FollowClient is a client for the Follow schema.
+type FollowClient struct {
+	config
+}
+
+// NewFollowClient returns a client for the Follow from the given config.
+func NewFollowClient(c config) *FollowClient {
+	return &FollowClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `follow.Hooks(f(g(h())))`.
+func (c *FollowClient) Use(hooks ...Hook) {
+	c.hooks.Follow = append(c.hooks.Follow, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `follow.Intercept(f(g(h())))`.
+func (c *FollowClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Follow = append(c.inters.Follow, interceptors...)
+}
+
+// Create returns a builder for creating a Follow entity.
+func (c *FollowClient) Create() *FollowCreate {
+	mutation := newFollowMutation(c.config, OpCreate)
+	return &FollowCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Follow entities.
+func (c *FollowClient) CreateBulk(builders ...*FollowCreate) *FollowCreateBulk {
+	return &FollowCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FollowClient) MapCreateBulk(slice any, setFunc func(*FollowCreate, int)) *FollowCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FollowCreateBulk{err: fmt.Errorf("calling to FollowClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FollowCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FollowCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Follow.
+func (c *FollowClient) Update() *FollowUpdate {
+	mutation := newFollowMutation(c.config, OpUpdate)
+	return &FollowUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FollowClient) UpdateOne(_m *Follow) *FollowUpdateOne {
+	mutation := newFollowMutation(c.config, OpUpdateOne, withFollow(_m))
+	return &FollowUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FollowClient) UpdateOneID(id int) *FollowUpdateOne {
+	mutation := newFollowMutation(c.config, OpUpdateOne, withFollowID(id))
+	return &FollowUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Follow.
+func (c *FollowClient) Delete() *FollowDelete {
+	mutation := newFollowMutation(c.config, OpDelete)
+	return &FollowDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FollowClient) DeleteOne(_m *Follow) *FollowDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FollowClient) DeleteOneID(id int) *FollowDeleteOne {
+	builder := c.Delete().Where(follow.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FollowDeleteOne{builder}
+}
+
+// Query returns a query builder for Follow.
+func (c *FollowClient) Query() *FollowQuery {
+	return &FollowQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFollow},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Follow entity by its id.
+func (c *FollowClient) Get(ctx context.Context, id int) (*Follow, error) {
+	return c.Query().Where(follow.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FollowClient) GetX(ctx context.Context, id int) *Follow {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryFollower queries the follower edge of a Follow.
+func (c *FollowClient) QueryFollower(_m *Follow) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(follow.Table, follow.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, follow.FollowerTable, follow.FollowerColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFollowee queries the followee edge of a Follow.
+func (c *FollowClient) QueryFollowee(_m *Follow) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(follow.Table, follow.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, follow.FolloweeTable, follow.FolloweeColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *FollowClient) Hooks() []Hook {
+	return c.hooks.Follow
+}
+
+// Interceptors returns the client interceptors.
+func (c *FollowClient) Interceptors() []Interceptor {
+	return c.inters.Follow
+}
+
+func (c *FollowClient) mutate(ctx context.Context, m *FollowMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FollowCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FollowUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FollowUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FollowDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Follow mutation op: %q", m.Op())
 	}
 }
 
@@ -5402,6 +5758,22 @@ func (c *ThreadClient) QueryAnonAliases(_m *Thread) *AnonAliasQuery {
 	return query
 }
 
+// QueryWatches queries the watches edge of a Thread.
+func (c *ThreadClient) QueryWatches(_m *Thread) *ThreadWatchQuery {
+	query := (&ThreadWatchClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, id),
+			sqlgraph.To(threadwatch.Table, threadwatch.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.WatchesTable, thread.WatchesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ThreadClient) Hooks() []Hook {
 	return c.hooks.Thread
@@ -5424,6 +5796,171 @@ func (c *ThreadClient) mutate(ctx context.Context, m *ThreadMutation) (Value, er
 		return (&ThreadDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Thread mutation op: %q", m.Op())
+	}
+}
+
+// ThreadWatchClient is a client for the ThreadWatch schema.
+type ThreadWatchClient struct {
+	config
+}
+
+// NewThreadWatchClient returns a client for the ThreadWatch from the given config.
+func NewThreadWatchClient(c config) *ThreadWatchClient {
+	return &ThreadWatchClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `threadwatch.Hooks(f(g(h())))`.
+func (c *ThreadWatchClient) Use(hooks ...Hook) {
+	c.hooks.ThreadWatch = append(c.hooks.ThreadWatch, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `threadwatch.Intercept(f(g(h())))`.
+func (c *ThreadWatchClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ThreadWatch = append(c.inters.ThreadWatch, interceptors...)
+}
+
+// Create returns a builder for creating a ThreadWatch entity.
+func (c *ThreadWatchClient) Create() *ThreadWatchCreate {
+	mutation := newThreadWatchMutation(c.config, OpCreate)
+	return &ThreadWatchCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ThreadWatch entities.
+func (c *ThreadWatchClient) CreateBulk(builders ...*ThreadWatchCreate) *ThreadWatchCreateBulk {
+	return &ThreadWatchCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ThreadWatchClient) MapCreateBulk(slice any, setFunc func(*ThreadWatchCreate, int)) *ThreadWatchCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ThreadWatchCreateBulk{err: fmt.Errorf("calling to ThreadWatchClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ThreadWatchCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ThreadWatchCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ThreadWatch.
+func (c *ThreadWatchClient) Update() *ThreadWatchUpdate {
+	mutation := newThreadWatchMutation(c.config, OpUpdate)
+	return &ThreadWatchUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ThreadWatchClient) UpdateOne(_m *ThreadWatch) *ThreadWatchUpdateOne {
+	mutation := newThreadWatchMutation(c.config, OpUpdateOne, withThreadWatch(_m))
+	return &ThreadWatchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ThreadWatchClient) UpdateOneID(id int) *ThreadWatchUpdateOne {
+	mutation := newThreadWatchMutation(c.config, OpUpdateOne, withThreadWatchID(id))
+	return &ThreadWatchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ThreadWatch.
+func (c *ThreadWatchClient) Delete() *ThreadWatchDelete {
+	mutation := newThreadWatchMutation(c.config, OpDelete)
+	return &ThreadWatchDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ThreadWatchClient) DeleteOne(_m *ThreadWatch) *ThreadWatchDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ThreadWatchClient) DeleteOneID(id int) *ThreadWatchDeleteOne {
+	builder := c.Delete().Where(threadwatch.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ThreadWatchDeleteOne{builder}
+}
+
+// Query returns a query builder for ThreadWatch.
+func (c *ThreadWatchClient) Query() *ThreadWatchQuery {
+	return &ThreadWatchQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeThreadWatch},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ThreadWatch entity by its id.
+func (c *ThreadWatchClient) Get(ctx context.Context, id int) (*ThreadWatch, error) {
+	return c.Query().Where(threadwatch.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ThreadWatchClient) GetX(ctx context.Context, id int) *ThreadWatch {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a ThreadWatch.
+func (c *ThreadWatchClient) QueryUser(_m *ThreadWatch) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(threadwatch.Table, threadwatch.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, threadwatch.UserTable, threadwatch.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryThread queries the thread edge of a ThreadWatch.
+func (c *ThreadWatchClient) QueryThread(_m *ThreadWatch) *ThreadQuery {
+	query := (&ThreadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(threadwatch.Table, threadwatch.FieldID, id),
+			sqlgraph.To(thread.Table, thread.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, threadwatch.ThreadTable, threadwatch.ThreadColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ThreadWatchClient) Hooks() []Hook {
+	return c.hooks.ThreadWatch
+}
+
+// Interceptors returns the client interceptors.
+func (c *ThreadWatchClient) Interceptors() []Interceptor {
+	return c.inters.ThreadWatch
+}
+
+func (c *ThreadWatchClient) mutate(ctx context.Context, m *ThreadWatchMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ThreadWatchCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ThreadWatchUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ThreadWatchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ThreadWatchDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ThreadWatch mutation op: %q", m.Op())
 	}
 }
 
@@ -6354,6 +6891,86 @@ func (c *UserClient) QueryMessages(_m *User) *MessageQuery {
 			sqlgraph.From(user.Table, user.FieldID, id),
 			sqlgraph.To(message.Table, message.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, user.MessagesTable, user.MessagesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryWatches queries the watches edge of a User.
+func (c *UserClient) QueryWatches(_m *User) *ThreadWatchQuery {
+	query := (&ThreadWatchClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(threadwatch.Table, threadwatch.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.WatchesTable, user.WatchesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFollowing queries the following edge of a User.
+func (c *UserClient) QueryFollowing(_m *User) *FollowQuery {
+	query := (&FollowClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(follow.Table, follow.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.FollowingTable, user.FollowingColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryFollowers queries the followers edge of a User.
+func (c *UserClient) QueryFollowers(_m *User) *FollowQuery {
+	query := (&FollowClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(follow.Table, follow.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.FollowersTable, user.FollowersColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryBlocking queries the blocking edge of a User.
+func (c *UserClient) QueryBlocking(_m *User) *BlockQuery {
+	query := (&BlockClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(block.Table, block.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.BlockingTable, user.BlockingColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryBlockedBy queries the blocked_by edge of a User.
+func (c *UserClient) QueryBlockedBy(_m *User) *BlockQuery {
+	query := (&BlockClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(block.Table, block.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.BlockedByTable, user.BlockedByColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -7363,18 +7980,20 @@ func (c *WagerOptionClient) mutate(ctx context.Context, m *WagerOptionMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		AnonAlias, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, Conversation,
-		DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Identity, Message,
-		ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post, Reaction,
-		Report, Salvage, Session, Setting, Thread, Tip, Upload, User, UserBadge,
-		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Hook
+		AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
+		Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
+		Identity, Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
+		Post, Reaction, Report, Salvage, Session, Setting, Thread, ThreadWatch, Tip,
+		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		WagerOption []ent.Hook
 	}
 	inters struct {
-		AnonAlias, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, Conversation,
-		DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Identity, Message,
-		ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post, Reaction,
-		Report, Salvage, Session, Setting, Thread, Tip, Upload, User, UserBadge,
-		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
+		AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
+		Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
+		Identity, Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
+		Post, Reaction, Report, Salvage, Session, Setting, Thread, ThreadWatch, Tip,
+		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		WagerOption []ent.Interceptor
 	}
 )
 

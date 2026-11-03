@@ -94,5 +94,10 @@ func (User) Edges() []ent.Edge {
 		edge.To("conversations_a", Conversation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("conversations_b", Conversation.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("messages", Message.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("watches", ThreadWatch.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("following", Follow.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("followers", Follow.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("blocking", Block.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("blocked_by", Block.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

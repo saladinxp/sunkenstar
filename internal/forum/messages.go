@@ -10,6 +10,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/predicate"
@@ -21,6 +22,7 @@ import (
 // 规则：
 //   - 不能给自己发；能发帖的人才能发（禁言、没验证邮箱的不行）。被禁言的人只能在已有的对话里回版主和管理员（申诉用）；
 //   - 对方关掉了"接收私信"时，只有版主和管理员能给他发；他自己在对话里说过话的，对方也还能回；
+//   - 有一方屏蔽了另一方时都不能发（屏蔽的人要先取消屏蔽；被屏蔽的人只看到"现在没法给对方发私信"）；
 //   - 每人五分钟最多发 MessagesPerWindow 条，一天最多开 NewConversationsPerDay 个新对话（版主和管理员不限）；
 //   - 发出去的私信不能改，也不能单条撤回。"删除对话"只是清掉自己这边，对方那边还在；有新消息时对话重新出现，只显示清掉以后的；
 //   - 一个对话里有对方新发的、自己还没看过的消息，就算一个未读对话（页头信封上的数字是未读对话数）。
@@ -109,14 +111,25 @@ func (s *Service) ConversationWith(ctx context.Context, me, other int) (*ent.Con
 	return c, err
 }
 
+// DMRel 是发私信的人和收的人之间的关系，CanMessage 用。
+type DMRel struct {
+	Spoke     bool // 收的人在这个对话里说过话（关掉"接收私信"的人，自己说过话的对话里对方还能回）
+	Blocking  bool // 发的人屏蔽了收的人
+	BlockedBy bool // 收的人屏蔽了发的人
+}
+
 // CanMessage 检查 from 能不能在对话 c（还没有对话时为 nil）里给 to 发私信。能发返回 nil。
-// spoke 表示 to 在这个对话里发过消息（关掉"接收私信"的人，自己说过话的对话里对方还能回）。
-func (s *Service) CanMessage(from, to *ent.User, c *ent.Conversation, spoke bool) error {
+func (s *Service) CanMessage(from, to *ent.User, c *ent.Conversation, rel DMRel) error {
 	switch {
 	case from == nil:
 		return ErrForbidden
 	case from.ID == to.ID:
 		return ErrDMSelf
+	case rel.Blocking:
+		return ErrBlocked
+	case rel.BlockedBy && !CanModerate(from):
+		// 版主和管理员不能被屏蔽；当上版主之前被屏蔽的，照样能发。
+		return ErrBlockedBy
 	}
 	if err := s.CheckWrite(from); err != nil {
 		// 被禁言的人还能在已有的对话里回版主和管理员。没验证邮箱的去验证一下就行，不开口子。
@@ -124,21 +137,41 @@ func (s *Service) CanMessage(from, to *ent.User, c *ent.Conversation, spoke bool
 			return err
 		}
 	}
-	if !to.DmOpen && !CanModerate(from) && !spoke {
+	if !to.DmOpen && !CanModerate(from) && !rel.Spoke {
 		return ErrDMClosed
 	}
 	return nil
 }
 
-// Spoke 表示 uid 在对话 c 里发过消息（包括自己已经清掉的）。
-func (s *Service) Spoke(ctx context.Context, c *ent.Conversation, uid int) (bool, error) {
-	if c == nil {
-		return false, nil
+// DMRelation 查 from 和 to 之间的关系，c 是两个人的对话（没有时为 nil）。
+func (s *Service) DMRelation(ctx context.Context, c *ent.Conversation, from, to int) (DMRel, error) {
+	return dmRelation(ctx, s.db, c, from, to)
+}
+
+func dmRelation(ctx context.Context, db *ent.Client, c *ent.Conversation, from, to int) (DMRel, error) {
+	var rel DMRel
+	bs, err := db.Block.Query().Where(block.Or(
+		block.And(block.UserID(from), block.BlockedID(to)),
+		block.And(block.UserID(to), block.BlockedID(from)),
+	)).All(ctx)
+	if err != nil {
+		return rel, err
 	}
-	if c.StarterID == uid {
-		return true, nil
+	for _, b := range bs {
+		if b.UserID == from {
+			rel.Blocking = true
+		} else {
+			rel.BlockedBy = true
+		}
 	}
-	return s.db.Message.Query().Where(message.ConversationID(c.ID), message.SenderID(uid)).Exist(ctx)
+	switch {
+	case c == nil:
+	case c.StarterID == to:
+		rel.Spoke = true
+	default:
+		rel.Spoke, err = db.Message.Query().Where(message.ConversationID(c.ID), message.SenderID(to)).Exist(ctx)
+	}
+	return rel, err
 }
 
 // SendMessage 让 from 给 to 发一条私信，没有对话时先开一个。返回发出的消息和对话。
@@ -188,15 +221,11 @@ func (s *Service) sendMessage(ctx context.Context, tx *ent.Tx, from, to *ent.Use
 	if ent.IsNotFound(err) {
 		c = nil
 	}
-	var spoke bool
-	if c != nil {
-		if c.StarterID == to.ID {
-			spoke = true
-		} else if spoke, err = tx.Message.Query().Where(message.ConversationID(c.ID), message.SenderID(to.ID)).Exist(ctx); err != nil {
-			return nil, nil, err
-		}
+	rel, err := dmRelation(ctx, tx.Client(), c, from.ID, to.ID)
+	if err != nil {
+		return nil, nil, err
 	}
-	if err := s.CanMessage(from, to, c, spoke); err != nil {
+	if err := s.CanMessage(from, to, c, rel); err != nil {
 		return nil, nil, err
 	}
 	if !CanModerate(from) {

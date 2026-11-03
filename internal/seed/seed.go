@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/forum"
 )
@@ -50,6 +51,8 @@ type thread struct {
 	tips map[string]int
 	// wager 是竞猜（和 poll 二选一）。
 	wager *wagerSeed
+	// watchers 是发帖以后马上关注了这个主题的人（后面的回复会提醒他们）。
+	watchers []string
 }
 
 // wagerSeed 是演示用的竞猜：发帖以后 closes 小时封盘，下注的人在封盘以前押（用户名 → 选项和数额），
@@ -144,6 +147,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	if err := seedTopics(ctx, svc, admin, lang); err != nil {
 		return err
 	}
+	if err := seedFollows(ctx, svc, accounts, lang, now); err != nil {
+		return err
+	}
 	midnight := svc.PeriodStart(forum.PeriodDay)
 
 	for _, t := range threads {
@@ -175,6 +181,11 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		th, err := svc.CreateThreadIn(ctx, accounts[t.who], in)
 		if err != nil {
 			return fmt.Errorf("发帖 %q：%w", t.title, err)
+		}
+		for _, who := range t.watchers {
+			if err := svc.SetWatch(ctx, accounts[who], th.ID, true); err != nil {
+				return fmt.Errorf("关注 %q：%w", t.title, err)
+			}
 		}
 		// 回复均匀分布在发帖之后、现在之前的这段时间里；沉下去的老帖子排到安静下来之前。
 		span := now.Sub(start) - time.Duration(t.quietDays*24*float64(time.Hour))
@@ -291,6 +302,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		return err
 	}
 	if err := seedMessages(ctx, svc, admin, accounts, users, lang, now); err != nil {
+		return err
+	}
+	if err := seedBlock(ctx, svc, accounts, lang, now); err != nil {
 		return err
 	}
 	// 头衔：一个是站长给的（锁定），一个是最后那个人自己设的（到了 6 级）。
@@ -526,8 +540,9 @@ var zhThreads = []thread{
 	},
 	{
 		board: "melon", who: "吃瓜群众", hoursAgo: 6,
-		title: "隔壁小区的猫又把快递站占领了",
-		body:  "今天去拿快递，发现货架最上层趴着三只猫，快递小哥说已经赶了一个星期了，赶不走。\n\n现在大家拿快递都要先跟猫打招呼。",
+		title:    "隔壁小区的猫又把快递站占领了",
+		watchers: []string{"阿猫"},
+		body:     "今天去拿快递，发现货架最上层趴着三只猫，快递小哥说已经赶了一个星期了，赶不走。\n\n现在大家拿快递都要先跟猫打招呼。",
 		replies: []reply{
 			{"阿猫", "这是我亲戚。", 0},
 			{"小狗子", "@阿猫 建议快递站改名叫猫站", 0},
@@ -575,6 +590,7 @@ var zhThreads = []thread{
 	{
 		board: "screen", who: "路人甲", hoursAgo: 28,
 		title:     "有没有那种看完会想很久的电影？求推荐",
+		watchers:  []string{"阿猫", "小狗子"},
 		body:      "最近剧荒。想找那种看完不会马上忘、会在脑子里转好几天的。\n\n类型不限，别太吓人就行。",
 		bookmarks: []string{"阿猫", "夜猫子"},
 		replies: []reply{
@@ -588,8 +604,9 @@ var zhThreads = []thread{
 	},
 	{
 		board: "games", who: "小狗子", hoursAgo: 2.5,
-		title: "周末开黑缺一个辅助，有人吗",
-		body:  "周六晚上 8 点（美西时间），三缺一，会玩辅助的来。不会也行，开心最重要。",
+		title:    "周末开黑缺一个辅助，有人吗",
+		watchers: []string{"吃瓜群众"},
+		body:     "周六晚上 8 点（美西时间），三缺一，会玩辅助的来。不会也行，开心最重要。",
 		replies: []reply{
 			{"夜猫子", "美西 8 点是我这边的中午，可以", 0},
 			{"Mochi", "我可以试试，但是我很菜", 0},
@@ -867,6 +884,7 @@ var enThreads = []thread{
 	{
 		board: "chat", who: "nightowl", hoursAgo: 5,
 		title:     "Pineapple on pizza: final answer?",
+		watchers:  []string{"mochi"},
 		body:      "Settle it once and for all.",
 		bookmarks: []string{"mochi", "sam"},
 		replies: []reply{
@@ -898,8 +916,9 @@ var enThreads = []thread{
 		reactions: map[string][]string{"nightowl": {"👍"}},
 	}, {
 		board: "games", who: "sam", hoursAgo: 7,
-		title: "When should we do game night?",
-		body:  "Thinking of a weekly session. Pick the slot that works for you.",
+		title:    "When should we do game night?",
+		watchers: []string{"mochi", "juniper"},
+		body:     "Thinking of a weekly session. Pick the slot that works for you.",
 		poll: &poll{
 			options: []string{"Friday 8pm", "Saturday afternoon", "Sunday evening"},
 			max:     1, days: 7, show: true,
@@ -1157,4 +1176,59 @@ func seedMessages(ctx context.Context, svc *forum.Service, admin *ent.User, acco
 		}
 	}
 	return nil
+}
+
+// 谁关注了谁（关注的人 → 被关注的人）。关注都在发帖以前，演示帖子发出来时粉丝会收到"发了新主题"。
+var zhFollows = [][2]string{
+	{"阿猫", "夜猫子"}, {"阿猫", "Mochi"},
+	{"小狗子", "阿猫"}, {"小狗子", "夜猫子"},
+	{"吃瓜群众", "阿猫"}, {"吃瓜群众", "小狗子"}, {"吃瓜群众", "夜猫子"},
+	{"夜猫子", "Mochi"}, {"夜猫子", "阿猫"},
+	{"路人甲", "阿猫"},
+	{"Mochi", "阿猫"}, {"Mochi", "夜猫子"},
+}
+
+var enFollows = [][2]string{
+	{"mochi", "nightowl"}, {"mochi", "pixel"},
+	{"nightowl", "mochi"}, {"nightowl", "pixel"},
+	{"pixel", "mochi"}, {"pixel", "nightowl"}, {"pixel", "sam"},
+	{"juniper", "mochi"},
+	{"sam", "mochi"}, {"sam", "nightowl"},
+}
+
+// 第二个演示账号屏蔽了一个人：用他登录能看到折起来的楼层、首页少了几个主题、设置页的屏蔽名单。
+var zhBlock, enBlock = [2]string{"小狗子", "路人甲"}, [2]string{"nightowl", "juniper"}
+
+// seedFollows 写关注关系，时间排在注册以后、最老的帖子以前，一个比一个晚一点（名单按关注时间排）。
+func seedFollows(ctx context.Context, svc *forum.Service, accounts map[string]*ent.User, lang string, now time.Time) error {
+	follows := zhFollows
+	if lang == "en" {
+		follows = enFollows
+	}
+	realNow := svc.Now
+	defer func() { svc.Now = realNow }()
+	for i, f := range follows {
+		svc.Now = func() time.Time { return now.AddDate(0, 0, -220+i) }
+		if err := svc.SetFollow(ctx, accounts[f[0]], accounts[f[1]], true); err != nil {
+			return fmt.Errorf("%s 关注 %s：%w", f[0], f[1], err)
+		}
+	}
+	return nil
+}
+
+// seedBlock 写一条屏蔽，再把两天以前的"发了新主题"标成已读（真站上早就看过了，不用堆在未读里）。
+func seedBlock(ctx context.Context, svc *forum.Service, accounts map[string]*ent.User, lang string, now time.Time) error {
+	b := zhBlock
+	if lang == "en" {
+		b = enBlock
+	}
+	realNow := svc.Now
+	defer func() { svc.Now = realNow }()
+	svc.Now = func() time.Time { return now.Add(-26 * time.Hour) }
+	if err := svc.SetBlock(ctx, accounts[b[0]], accounts[b[1]], true); err != nil {
+		return fmt.Errorf("%s 屏蔽 %s：%w", b[0], b[1], err)
+	}
+	return svc.DB().Notification.Update().
+		Where(notification.KindEQ(notification.KindFollowThread), notification.CreatedAtLT(now.Add(-48*time.Hour)), notification.ReadAtIsNil()).
+		SetReadAt(now).Exec(ctx)
 }

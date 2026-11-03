@@ -126,6 +126,9 @@ templ topicHero(d ThreadData) {
 			</p>
 			if d.bookmarkInHero() {
 				@BookmarkButton(d.Thread, d.Viewer.Bookmarked, d.Viewer.LoggedIn(), d.Page)
+				if d.Viewer.canWatch(d.Thread) {
+					@WatchButton(d.Thread, d.Viewer.Watching, d.Page)
+				}
 			}
 		</div>
 		if d.Viewer.Mod() && d.Thread.DeletedAt == nil {
@@ -442,12 +445,25 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 					</footer>
 				}
 			} else {
-				if post.ReplyToFloor != nil {
-					<a class="reply-ref" href={ floorURL(t.ID, *post.ReplyToFloor) }>{ i18n.T(ctx, "post.reply_to", *post.ReplyToFloor) }</a>
+				if v.hides(t, post.AuthorID) {
+					// 屏蔽的人的楼层折起来，点开还能看（投票、竞猜卡照常显示在下面）
+					<details class="post-hidden">
+						<summary>{ i18n.T(ctx, "block.post_hidden") }</summary>
+						if post.ReplyToFloor != nil {
+							<a class="reply-ref" href={ floorURL(t.ID, *post.ReplyToFloor) }>{ i18n.T(ctx, "post.reply_to", *post.ReplyToFloor) }</a>
+						}
+						<div class="post-body">
+							@templ.Raw(post.BodyHTML)
+						</div>
+					</details>
+				} else {
+					if post.ReplyToFloor != nil {
+						<a class="reply-ref" href={ floorURL(t.ID, *post.ReplyToFloor) }>{ i18n.T(ctx, "post.reply_to", *post.ReplyToFloor) }</a>
+					}
+					<div class="post-body">
+						@templ.Raw(post.BodyHTML)
+					</div>
 				}
-				<div class="post-body">
-					@templ.Raw(post.BodyHTML)
-				</div>
 				if pv != nil {
 					@PollCard(t, pv, v, revote, "")
 				}
@@ -458,6 +474,9 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				<footer class="post-foot">
 					if post.Floor == 1 {
 						@BookmarkButton(t, v.Bookmarked, v.LoggedIn(), v.Page)
+						if v.canWatch(t) {
+							@WatchButton(t, v.Watching, v.Page)
+						}
 					}
 					@Reactions(post.ID, reactions, v.canReact(t), v.tipShown(t, post))
 					if v.hasActs(t, post) {
@@ -568,7 +587,14 @@ templ commentItem(t *ent.Thread, post *ent.Post, b CommentBlock, c *ent.Comment,
 			}
 		</span><span class="cm-colon">{ i18n.T(ctx, "cm.colon") }</span>
 		<span class="cm-body">
-			@templ.Raw(c.BodyHTML)
+			if v.hides(t, c.AuthorID) {
+				<details class="cm-hidden">
+					<summary>{ i18n.T(ctx, "block.comment_hidden") }</summary>
+					@templ.Raw(c.BodyHTML)
+				</details>
+			} else {
+				@templ.Raw(c.BodyHTML)
+			}
 		</span>
 		<span class="cm-meta">
 			<time datetime={ isoTime(c.CreatedAt) } title={ fullTime(c.CreatedAt) }>{ i18n.RelTime(ctx, c.CreatedAt) }</time>

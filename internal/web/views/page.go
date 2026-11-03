@@ -175,6 +175,19 @@ type ListData struct {
 	Checkin forum.CheckinState // 潮汐风格侧栏签到卡用的签到情况，没登录时是零值
 
 	Today *TodayData // 首页第一页顶上的"今日看点"（一分钟缓存），没有话题也没有最佳楼层时为 nil
+
+	LoggedIn bool // 登录了：排序多一个"关注"
+}
+
+// sorts 是列表上的排序标签：登录了多一个"关注"。
+func (d ListData) sorts() []forum.Sort { return forum.SortsFor(d.LoggedIn) }
+
+// emptyText 是列表空着时的话："关注"空着时告诉人怎么关注。
+func (d ListData) emptyText(ctx context.Context) string {
+	if d.Sort == forum.SortFollow {
+		return i18n.T(ctx, "follow.feed_empty")
+	}
+	return i18n.T(ctx, "thread.empty")
 }
 
 // CheckinNote 是侧栏签到卡上刚签完到的提示：Done 表示刚签到成功，ErrKey 不为空时是没签上的原因。
@@ -594,6 +607,8 @@ type Viewer struct {
 	Drawn      map[int]bool           // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
 	Badges     map[int][]forum.Badge  // 楼层作者 ID → 楼层头部显示的小勋章（银和金，最多 PostBadges 枚）
 	Bookmarked bool                   // 看的人收藏了这个主题
+	Watching   bool                   // 看的人关注了这个主题
+	Blocked    map[int]bool           // 看的人屏蔽的人：他们的楼层、楼中楼折起来（匿名主题除外）
 	Page       int                    // 正在看第几页（收藏按钮没开 JS 时提交完回到这一页）
 	Tippers    map[int][]forum.Tipper // 楼层 ID → 给这层楼打赏过的人（打赏多的在前）
 	TipLeft    int                    // 看的人今天还能打赏多少星砂
@@ -1099,8 +1114,9 @@ func ProviderLabel(p string) string {
 // SettingsData 是账号设置页。
 type SettingsData struct {
 	Passkeys    []*ent.Passkey
-	PasskeyOK   bool // 这个地址上能用 Passkey
-	HasPassword bool // 有密码：改密码、添加 Passkey 前要输当前密码
+	Blocked     []*ent.Block // 屏蔽的人（带着被屏蔽的人）
+	PasskeyOK   bool         // 这个地址上能用 Passkey
+	HasPassword bool         // 有密码：改密码、添加 Passkey 前要输当前密码
 	MaxPasskeys int
 	OAuth       []OAuthRow
 	Name        string // 没开 JS 提交时保留填的 Passkey 名字
@@ -1319,7 +1335,7 @@ type SetupSite struct {
 // UserData 是个人主页。
 type UserData struct {
 	Profile *ent.User
-	Tab     string // "replies" 是回复标签，"bookmarks" 是收藏标签（只有本人），"levels" 是等级标签，"badges" 是勋章标签，空着是主题标签
+	Tab     string // "replies" 是回复标签，"bookmarks" 是收藏标签（只有本人），"levels" 是等级标签，"badges" 是勋章标签，"following"、"followers" 是关注的人和粉丝，空着是主题标签
 	Threads []*ent.Thread
 	Replies []*ent.Post // 回复标签里的楼层（带主题和版块）
 
@@ -1345,6 +1361,13 @@ type UserData struct {
 	CoinsErr    string             // 管理员调星砂出错时的文案键
 	CoinsAmount string             // 出错时数额框里的值
 	CoinsNote   string             // 出错时原因框里的值
+
+	Followed  bool        // 看的人关注了他
+	Following int         // 他关注了几个人
+	Followers int         // 他有几个粉丝
+	People    []*ent.User // "关注"、"粉丝"名单（Tab 是 following、followers 时）
+	Blocking  bool        // 看的人屏蔽了他
+	CanBlock  bool        // 看的人能屏蔽他（登录了、不是自己、他不是版主和管理员；已经屏蔽了的总能取消）
 
 	Badges   []forum.EarnedBadge // 拿到的勋章（资料卡上那一排和勋章标签）
 	Holders  map[string]int      // 勋章标签：每枚勋章有几个人拿到了
@@ -2124,7 +2147,7 @@ func userNext(d UserData) string {
 
 // userPageURL 是个人主页某个标签的第几页。
 func userPageURL(d UserData, page int) string {
-	if d.repliesTab() || d.bookmarksTab() {
+	if d.repliesTab() || d.bookmarksTab() || d.peopleTab() {
 		return fmt.Sprintf("%s?tab=%s&page=%d", userURL(d.Profile.Username), d.Tab, page)
 	}
 	return fmt.Sprintf("%s?page=%d", userURL(d.Profile.Username), page)
@@ -2190,6 +2213,9 @@ func FloorURL(threadID, floor int) string { return floorURL(threadID, floor) }
 
 // ThreadPageURL 是主题第 page 页的地址（给 web 包重定向用）。
 func ThreadPageURL(threadID, page int) string { return threadPageURL(threadID, page) }
+
+// UserURL 是个人主页的地址。
+func UserURL(name string) string { return userURL(name) }
 
 // setupLockHint 说明这一项由哪个环境变量设置、网页上改不了；没锁定时返回空字符串。
 func setupLockHint(ctx context.Context, d SetupData, name string) string {

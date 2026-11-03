@@ -302,7 +302,7 @@ func (s *Service) Tip(ctx context.Context, u *ent.User, postID, amount int) (*en
 		if err != nil {
 			return err
 		}
-		if err := s.tipNotify(ctx, tx, cur.AuthorID, u.ID, postID, now); err != nil {
+		if err := s.tipNotify(ctx, tx, cur.AuthorID, u.ID, postID, cur.Edges.Thread.Anonymous, now); err != nil {
 			return err
 		}
 		u.Coins = bal
@@ -315,8 +315,13 @@ func (s *Service) Tip(ctx context.Context, u *ent.User, postID, amount int) (*en
 }
 
 // tipNotify 告诉楼主有人打赏了。一层楼对一个人只有一条通知：已经有一条没看过的抽楼或沉星通知时留着它
-// （那个更要紧，打赏在楼层上看得到）；其他情况换成打赏通知，重新算未读。
-func (s *Service) tipNotify(ctx context.Context, tx *ent.Tx, to, from, postID int, now time.Time) error {
+// （那个更要紧，打赏在楼层上看得到）；其他情况换成打赏通知，重新算未读。楼主屏蔽了打赏的人时不发（匿名帖除外）。
+func (s *Service) tipNotify(ctx context.Context, tx *ent.Tx, to, from, postID int, anon bool, now time.Time) error {
+	if !anon {
+		if blocked, err := hasBlocked(ctx, tx, to, from); err != nil || blocked {
+			return err
+		}
+	}
 	old, err := tx.Notification.Query().
 		Where(notification.UserID(to), notification.PostID(postID)).
 		Only(ctx)

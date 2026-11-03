@@ -1,0 +1,173 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/i18n"
+)
+
+// WatchButton 是帖子页的"关注"按钮：一只小铃铛，关注了以后有新回复时提醒。和收藏按钮放在一起、长得一样，
+// 关注了以后铃铛填上主题色。提交想要的状态，开了 JS 时只换掉按钮自己。
+templ WatchButton(t *ent.Thread, on bool, page int) {
+	<form method="post" action={ watchURL(t.ID) } hx-post={ watchURL(t.ID) } hx-target="this" hx-swap="outerHTML" class="inline bm-form">
+		<input type="hidden" name="on" value={ bookmarkNext(on) }/>
+		if page > 1 {
+			<input type="hidden" name="page" value={ itoa(page) }/>
+		}
+		<button type="submit" class={ "bm", "bm-watch", templ.KV("on", on) } aria-pressed={ boolAttr(on) } title={ watchTitle(ctx, on) }>
+			@watchBell()
+			<span class="bm-label">{ watchLabel(ctx, on) }</span>
+		</button>
+	</form>
+}
+
+templ watchBell() {
+	<svg class="bm-ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
+		<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path>
+		<path d="M10 20.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+	</svg>
+}
+
+// FollowBox 是个人主页资料卡上的关注人数和粉丝人数，点进去是名单。
+// 关注、取消关注以后跟着按钮一起换（hx-swap-oob），粉丝数马上变。
+templ FollowBox(d FollowData, oob bool) {
+	<p
+		class="profile-follow"
+		id="profile-follow"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		<a href={ templ.SafeURL(userURL(d.Profile.Username) + "?tab=following") }>
+			<b>{ fmtNum(ctx, d.Following) }</b>
+			{ i18n.T(ctx, "follow.following") }
+		</a>
+		<a href={ templ.SafeURL(userURL(d.Profile.Username) + "?tab=followers") }>
+			<b>{ fmtNum(ctx, d.Followers) }</b>
+			{ i18n.T(ctx, "follow.followers") }
+		</a>
+	</p>
+}
+
+// FollowButton 是别人主页上的"关注"按钮。关注了以后是"已关注"，鼠标移上去变成"取消关注"。
+templ FollowButton(d FollowData) {
+	<form method="post" action={ templ.SafeURL(followURL(d.Profile.Username)) } hx-post={ followURL(d.Profile.Username) } hx-target="this" hx-swap="outerHTML" class="inline follow-form">
+		<input type="hidden" name="on" value={ bookmarkNext(d.Followed) }/>
+		if d.Followed {
+			<button type="submit" class="btn btn-ghost btn-sm follow-btn on" aria-pressed="true">
+				<span class="follow-yes">{ i18n.T(ctx, "follow.on") }</span>
+				<span class="follow-undo">{ i18n.T(ctx, "follow.remove") }</span>
+			</button>
+		} else {
+			<button type="submit" class="btn btn-primary btn-sm follow-btn" aria-pressed="false">
+				<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+				{ i18n.T(ctx, "follow.add") }
+			</button>
+		}
+		if d.Err != "" {
+			<span class="follow-err" role="alert">{ i18n.T(ctx, d.Err) }</span>
+		}
+	</form>
+}
+
+// FollowResult 是关注、取消关注以后 HTMX 换回去的东西：按钮，加上顺带换掉的人数。
+templ FollowResult(d FollowData) {
+	@FollowButton(d)
+	@FollowBox(d, true)
+}
+
+// blockMenu 是别人主页上"···"里的屏蔽，点开先说清楚屏蔽了会怎样。已经屏蔽的人主页上换成 blockedNote。
+templ blockMenu(d UserData) {
+	<details class="act-menu block-menu">
+		<summary class="btn btn-ghost btn-sm block-more" title={ i18n.T(ctx, "block.more") } aria-label={ i18n.T(ctx, "block.more") }>
+			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><circle cx="6" cy="12" r="1.6" fill="currentColor"></circle><circle cx="12" cy="12" r="1.6" fill="currentColor"></circle><circle cx="18" cy="12" r="1.6" fill="currentColor"></circle></svg>
+		</summary>
+		<form method="post" action={ templ.SafeURL(blockURL(d.Profile.Username)) } class="act-pop block-pop">
+			<input type="hidden" name="on" value="1"/>
+			<p><b>{ i18n.T(ctx, "block.confirm_title", d.Profile.Username) }</b></p>
+			<ul class="block-what">
+				<li>{ i18n.T(ctx, "block.what_dm") }</li>
+				<li>{ i18n.T(ctx, "block.what_notif") }</li>
+				<li>{ i18n.T(ctx, "block.what_posts") }</li>
+			</ul>
+			<p class="muted">{ i18n.T(ctx, "block.what_private") }</p>
+			<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "block.do") }</button>
+		</form>
+	</details>
+}
+
+// blockedNote 是屏蔽了对方以后，他的主页上给自己看的一行字。
+templ blockedNote(d UserData) {
+	<form method="post" action={ templ.SafeURL(blockURL(d.Profile.Username)) } class="profile-blocked">
+		<input type="hidden" name="on" value="0"/>
+		<span>{ i18n.T(ctx, "block.note") }</span>
+		<button class="link-btn" type="submit">{ i18n.T(ctx, "block.undo") }</button>
+	</form>
+}
+
+// peopleList 是个人主页"关注"、"粉丝"名单。
+templ peopleList(d UserData) {
+	<h2 class="people-head">{ d.peopleHeading(ctx) }</h2>
+	if len(d.People) == 0 {
+		<p class="empty">{ d.peopleEmpty(ctx) }</p>
+	} else {
+		<ul class="card people">
+			for _, u := range d.People {
+				<li>
+					<a class="people-link" href={ templ.SafeURL(userURL(u.Username)) }>
+						<span class={ avatarClass(u.Username) + frameClass(u) } aria-hidden="true">{ initial(u.Username) }</span>
+						<span class="people-main">
+							<span class="people-name">
+								<b>{ u.Username }</b>
+								@LevelTag(u)
+								if roleKey(u) != "" {
+									<span class="badge">{ i18n.T(ctx, roleKey(u)) }</span>
+								}
+							</span>
+							if u.Bio != "" {
+								<span class="people-bio">{ u.Bio }</span>
+							} else {
+								<span class="people-bio muted">{ joinedText(ctx, u.CreatedAt) }</span>
+							}
+						</span>
+					</a>
+				</li>
+			}
+		</ul>
+	}
+}
+
+// settingsBlocked 是账号设置里的"屏蔽"一节：屏蔽了谁，每个人后面一个"取消屏蔽"。
+templ settingsBlocked(d SettingsData) {
+	<section class="card settings-sec" id="blocked">
+		<header class="settings-head">
+			<h2>
+				<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"></circle><path d="m6.6 6.6 10.8 10.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+				{ i18n.T(ctx, "block.heading") }
+			</h2>
+			<p>{ i18n.T(ctx, "block.intro") }</p>
+		</header>
+		@settingsMsgs(d, "blocked")
+		if len(d.Blocked) == 0 {
+			<p class="muted block-none">{ i18n.T(ctx, "block.none") }</p>
+		} else {
+			<ul class="block-list">
+				for _, b := range d.Blocked {
+					if u := b.Edges.Blocked; u != nil {
+						<li>
+							<a href={ templ.SafeURL(userURL(u.Username)) } class="block-who">
+								<span class={ avatarClass(u.Username) + " av-sm" } aria-hidden="true">{ initial(u.Username) }</span>
+								<b>{ u.Username }</b>
+							</a>
+							<span class="muted block-since">{ i18n.T(ctx, "block.since", i18n.RelTime(ctx, b.CreatedAt)) }</span>
+							<form method="post" action={ templ.SafeURL(blockURL(u.Username)) } class="inline">
+								<input type="hidden" name="on" value="0"/>
+								<input type="hidden" name="next" value="settings"/>
+								<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "block.undo") }</button>
+							</form>
+						</li>
+					}
+				}
+			</ul>
+		}
+	</section>
+}

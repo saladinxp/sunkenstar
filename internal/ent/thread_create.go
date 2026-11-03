@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/wager"
 	"time"
@@ -525,6 +526,21 @@ func (_c *ThreadCreate) AddAnonAliases(v ...*AnonAlias) *ThreadCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddAnonAliasIDs(ids...)
+}
+
+// AddWatchIDs adds the "watches" edge to the ThreadWatch entity by IDs.
+func (_c *ThreadCreate) AddWatchIDs(ids ...int) *ThreadCreate {
+	_c.mutation.AddWatchIDs(ids...)
+	return _c
+}
+
+// AddWatches adds the "watches" edges to the ThreadWatch entity.
+func (_c *ThreadCreate) AddWatches(v ...*ThreadWatch) *ThreadCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddWatchIDs(ids...)
 }
 
 // Mutation returns the ThreadMutation object of the builder.
@@ -1088,6 +1104,22 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(anonalias.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.WatchesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.WatchesTable,
+			Columns: []string{thread.WatchesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadwatch.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

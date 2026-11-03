@@ -231,6 +231,11 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 		return v, nil
 	}
 	v.Muted = s.svc.CheckWrite(v.User) != nil
+	if !t.Anonymous {
+		if v.Blocked, err = s.blockedSet(ctx, v.User.ID); err != nil {
+			return v, err
+		}
+	}
 	if !v.Muted {
 		if err := s.tipView(ctx, &v, posts); err != nil {
 			return v, err

@@ -38,6 +38,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/anonalias"
+	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
@@ -51,6 +52,7 @@ import (
 	"sunkenstar/internal/ent/emoji"
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
+	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/migrate"
@@ -67,6 +69,7 @@ import (
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
@@ -99,6 +102,9 @@ var entityTables = map[string]string{
 	ent.TypeCoinLog:      coinlog.Table,
 	ent.TypeComment:      comment.Table,
 	ent.TypeConversation: conversation.Table,
+	ent.TypeThreadWatch:  threadwatch.Table,
+	ent.TypeFollow:       follow.Table,
+	ent.TypeBlock:        block.Table,
 	ent.TypeDiceRoll:     diceroll.Table,
 	ent.TypeDraw:         draw.Table,
 	ent.TypeDrawWinner:   drawwinner.Table,

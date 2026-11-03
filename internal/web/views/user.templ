@@ -24,6 +24,7 @@ templ UserPage(p Page, d UserData) {
 								}
 							</h1>
 							<p class="muted">{ joinedText(ctx, d.Profile.CreatedAt) }</p>
+							@FollowBox(d.followData(), false)
 							if d.Profile.Bio != "" {
 								<p class="profile-bio">{ d.Profile.Bio }</p>
 							}
@@ -39,13 +40,22 @@ templ UserPage(p Page, d UserData) {
 							</form>
 						} else if p.User != nil {
 							<div class="profile-actions">
+								if !d.Blocking {
+									@FollowButton(d.followData())
+								}
 								<a class="btn btn-ghost btn-sm dm-btn" href={ templ.SafeURL(dmURL(d.Profile.Username)) }>
 									@envelopeIcon(14)
 									<span>{ i18n.T(ctx, "dm.profile_btn") }</span>
 								</a>
+								if d.CanBlock && !d.Blocking {
+									@blockMenu(d)
+								}
 							</div>
 						}
 					</div>
+					if d.Blocking {
+						@blockedNote(d)
+					}
 					@profileLevel(d)
 					<dl class="profile-stats">
 						<div>
@@ -92,7 +102,9 @@ templ UserPage(p Page, d UserData) {
 						<span class="num">{ itoa(len(d.Badges)) }</span>
 					</a>
 				</nav>
-				if d.levelsTab() {
+				if d.peopleTab() {
+					@peopleList(d)
+				} else if d.levelsTab() {
 					@levelTable(d)
 				} else if d.badgesTab() {
 					@badgeWall(d)

@@ -105,12 +105,12 @@ func (s *Server) renderDM(w http.ResponseWriter, r *http.Request, peer *ent.User
 			}
 		}
 	}
-	spoke, err := s.svc.Spoke(ctx, c, peer.ID)
+	rel, err := s.svc.DMRelation(ctx, c, me.ID, peer.ID)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	d.Send = s.svc.CanMessage(me, peer, c, spoke)
+	d.Send = s.svc.CanMessage(me, peer, c, rel)
 	p := s.page(r, i18n.T(ctx, "dm.title", peer.Username))
 	p.NoIndex = true
 	w.Header().Set("Cache-Control", "no-store")

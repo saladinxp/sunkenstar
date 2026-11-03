@@ -266,6 +266,8 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 		d.At, d.Notice = "password", "password.set_done"
 	case q.Get("dm") == "1":
 		d.At, d.Notice = "privacy", "settings.dm_saved"
+	case q.Get("unblocked") == "1":
+		d.At, d.Notice = "blocked", "block.undone"
 	case slices.Contains(forum.Providers, q.Get("linked")):
 		d.At, d.Notice, d.NoticeArg = "oauth", "oauth.linked", views.ProviderLabel(q.Get("linked"))
 	case slices.Contains(forum.Providers, q.Get("unlinked")):
@@ -280,6 +282,10 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	ctx := r.Context()
 	u := currentUser(ctx)
 	var err error
+	if d.Blocked, err = s.svc.BlockList(ctx, u.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	if d.Passkeys, err = s.svc.Passkeys(ctx, u.ID); err != nil {
 		s.serverError(w, r, err)
 		return

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"sunkenstar/internal/ent/anonalias"
+	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/changelog"
@@ -21,6 +22,7 @@ import (
 	"sunkenstar/internal/ent/emoji"
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
+	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
@@ -36,6 +38,7 @@ import (
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
@@ -111,6 +114,7 @@ func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			anonalias.Table:    anonalias.ValidColumn,
+			block.Table:        block.ValidColumn,
 			board.Table:        board.ValidColumn,
 			bookmark.Table:     bookmark.ValidColumn,
 			changelog.Table:    changelog.ValidColumn,
@@ -124,6 +128,7 @@ func checkColumn(t, c string) error {
 			emoji.Table:        emoji.ValidColumn,
 			emojipack.Table:    emojipack.ValidColumn,
 			explog.Table:       explog.ValidColumn,
+			follow.Table:       follow.ValidColumn,
 			identity.Table:     identity.ValidColumn,
 			message.Table:      message.ValidColumn,
 			modlog.Table:       modlog.ValidColumn,
@@ -139,6 +144,7 @@ func checkColumn(t, c string) error {
 			session.Table:      session.ValidColumn,
 			setting.Table:      setting.ValidColumn,
 			thread.Table:       thread.ValidColumn,
+			threadwatch.Table:  threadwatch.ValidColumn,
 			tip.Table:          tip.ValidColumn,
 			upload.Table:       upload.ValidColumn,
 			user.Table:         user.ValidColumn,

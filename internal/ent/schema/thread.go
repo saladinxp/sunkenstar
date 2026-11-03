@@ -70,6 +70,7 @@ func (Thread) Edges() []ent.Edge {
 		edge.To("bookmarks", Bookmark.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("salvages", Salvage.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("anon_aliases", AnonAlias.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("watches", ThreadWatch.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

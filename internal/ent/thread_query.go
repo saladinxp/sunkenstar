@@ -16,6 +16,7 @@ import (
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/wager"
 
@@ -42,6 +43,7 @@ type ThreadQuery struct {
 	withBookmarks   *BookmarkQuery
 	withSalvages    *SalvageQuery
 	withAnonAliases *AnonAliasQuery
+	withWatches     *ThreadWatchQuery
 	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -299,6 +301,28 @@ func (_q *ThreadQuery) QueryAnonAliases() *AnonAliasQuery {
 	return query
 }
 
+// QueryWatches chains the current query on the "watches" edge.
+func (_q *ThreadQuery) QueryWatches() *ThreadWatchQuery {
+	query := (&ThreadWatchClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, selector),
+			sqlgraph.To(threadwatch.Table, threadwatch.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.WatchesTable, thread.WatchesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // First returns the first Thread entity from the query.
 // Returns a *NotFoundError when no Thread was found.
 func (_q *ThreadQuery) First(ctx context.Context) (*Thread, error) {
@@ -501,6 +525,7 @@ func (_q *ThreadQuery) Clone() *ThreadQuery {
 		withBookmarks:   _q.withBookmarks.Clone(),
 		withSalvages:    _q.withSalvages.Clone(),
 		withAnonAliases: _q.withAnonAliases.Clone(),
+		withWatches:     _q.withWatches.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -618,6 +643,17 @@ func (_q *ThreadQuery) WithAnonAliases(opts ...func(*AnonAliasQuery)) *ThreadQue
 	return _q
 }
 
+// WithWatches tells the query-builder to eager-load the nodes that are connected to
+// the "watches" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ThreadQuery) WithWatches(opts ...func(*ThreadWatchQuery)) *ThreadQuery {
+	query := (&ThreadWatchClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withWatches = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -696,7 +732,7 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 	var (
 		nodes       = []*Thread{}
 		_spec       = _q.querySpec()
-		loadedTypes = [10]bool{
+		loadedTypes = [11]bool{
 			_q.withBoard != nil,
 			_q.withAuthor != nil,
 			_q.withLastPoster != nil,
@@ -707,6 +743,7 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 			_q.withBookmarks != nil,
 			_q.withSalvages != nil,
 			_q.withAnonAliases != nil,
+			_q.withWatches != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -792,6 +829,13 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 		if err := _q.loadAnonAliases(ctx, query, nodes,
 			func(n *Thread) { n.Edges.AnonAliases = []*AnonAlias{} },
 			func(n *Thread, e *AnonAlias) { n.Edges.AnonAliases = append(n.Edges.AnonAliases, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withWatches; query != nil {
+		if err := _q.loadWatches(ctx, query, nodes,
+			func(n *Thread) { n.Edges.Watches = []*ThreadWatch{} },
+			func(n *Thread, e *ThreadWatch) { n.Edges.Watches = append(n.Edges.Watches, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1077,6 +1121,36 @@ func (_q *ThreadQuery) loadAnonAliases(ctx context.Context, query *AnonAliasQuer
 	}
 	query.Where(predicate.AnonAlias(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(thread.AnonAliasesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ThreadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ThreadQuery) loadWatches(ctx context.Context, query *ThreadWatchQuery, nodes []*Thread, init func(*Thread), assign func(*Thread, *ThreadWatch)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Thread)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(threadwatch.FieldThreadID)
+	}
+	query.Where(predicate.ThreadWatch(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(thread.WatchesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

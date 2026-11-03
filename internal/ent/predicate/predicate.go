@@ -9,6 +9,9 @@ import (
 // AnonAlias is the predicate function for anonalias builders.
 type AnonAlias func(*sql.Selector)
 
+// Block is the predicate function for block builders.
+type Block func(*sql.Selector)
+
 // Board is the predicate function for board builders.
 type Board func(*sql.Selector)
 
@@ -47,6 +50,9 @@ type EmojiPack func(*sql.Selector)
 
 // ExpLog is the predicate function for explog builders.
 type ExpLog func(*sql.Selector)
+
+// Follow is the predicate function for follow builders.
+type Follow func(*sql.Selector)
 
 // Identity is the predicate function for identity builders.
 type Identity func(*sql.Selector)
@@ -92,6 +98,9 @@ type Setting func(*sql.Selector)
 
 // Thread is the predicate function for thread builders.
 type Thread func(*sql.Selector)
+
+// ThreadWatch is the predicate function for threadwatch builders.
+type ThreadWatch func(*sql.Selector)
 
 // Tip is the predicate function for tip builders.
 type Tip func(*sql.Selector)
