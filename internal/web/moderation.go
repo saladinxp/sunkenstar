@@ -78,6 +78,7 @@ func (s *Server) editPost(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	draftDone(w, r, views.DraftEdit(p.ID))
 	redirect(w, r, views.FloorURL(t.ID, p.Floor))
 }
 

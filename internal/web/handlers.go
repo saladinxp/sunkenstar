@@ -538,6 +538,7 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	draftDone(w, r, views.DraftReply(id))
 	// HTMX 请求且新楼层就在当前页：只返回这一层楼，追加到列表末尾。否则整页跳到新楼层。
 	if isHTMX(r) && forum.PageOfFloor(p.Floor) == atoi(r.PostFormValue("page"), 0) {
 		t, err := s.svc.Thread(ctx, id)
@@ -750,6 +751,7 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 	if t.TopicDay != "" {
 		s.forgetToday()
 	}
+	draftDone(w, r, views.DraftNew())
 	redirect(w, r, views.FloorURL(t.ID, 1))
 }
 

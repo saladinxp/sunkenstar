@@ -29,6 +29,7 @@
     ta.setSelectionRange(head.length, head.length);
     ta.setAttribute("data-touched", "");
     grow(ta);
+    draftSoon(ta.form);
   }
 
   document.addEventListener("input", function (e) { grow(e.target); });
@@ -268,6 +269,7 @@
     ta.setSelectionRange(pos, pos);
     ta.setAttribute("data-touched", "");
     grow(ta);
+    draftSoon(ta.form);
   }
 
   // 把占位换成 md；md 为空时连同它那一行的换行一起去掉。用户已经删掉了占位就什么都不做。
@@ -282,6 +284,7 @@
     if (caret >= j) caret += shift; else if (caret > i) caret = i + md.length;
     ta.setSelectionRange(caret, caret);
     grow(ta);
+    draftSoon(ta.form);
   }
 
   function uploadFiles(ta, btn, files) {
@@ -344,6 +347,7 @@
     ta.setSelectionRange(pos, pos);
     ta.setAttribute("data-touched", "");
     grow(ta);
+    draftSoon(ta.form);
   }
 
   function emoTab(picker, id) {
@@ -491,6 +495,184 @@
     var ta = form.querySelector("textarea");
     if (ta) ta.style.height = "";
   });
+
+  // ---- 草稿：发帖、回帖、编辑、私信时写到一半的东西，随手存在这台设备上（localStorage）----
+  // 关了页面、断了网、登录过期了都不怕：下次打开同一个输入框时自动填回去，说一声"已恢复"，可以丢弃。
+  // 表单上的 data-draft 是草稿的名字，存的时候前面加上登录的人（<body data-uid>），换个账号看不到。
+  // 发出去以后删掉：HTMX 发的看响应成功没有；整页提交的，服务器在成功时发一个一分钟的 draft_done Cookie，
+  // 值是草稿的名字，下一页打开时删掉那份草稿。出错重新显示表单时没有这个 Cookie，草稿留着。
+  // 退出登录时清掉这个人的所有草稿；七天没动过的也删掉。
+  var draftUID = document.body.getAttribute("data-uid"), draftTTL = 7 * 24 * 3600 * 1000;
+
+  function draftStore(key, value) {
+    try {
+      if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value);
+    } catch (e) { /* 隐私模式、存满了：不存就是了 */ }
+  }
+  function draftKey(form) { return "draft:" + draftUID + ":" + form.getAttribute("data-draft"); }
+
+  // 要存的输入框：有名字的文字框、多行框、下拉框、勾选框；隐藏字段、文件、密码不存。
+  function draftFields(form) {
+    return Array.prototype.filter.call(form.elements, function (el) {
+      if (!el.name || el.disabled) return false;
+      return !/^(hidden|file|password|submit|button|reset|image)$/.test(el.type);
+    });
+  }
+  function isCheck(el) { return el.type === "checkbox" || el.type === "radio"; }
+  function fieldValue(el) { return isCheck(el) ? el.checked : el.value; }
+  // 页面打开时的值（下拉框是打开时选中的那项）。
+  function fieldDefault(el) {
+    if (isCheck(el)) return el.defaultChecked;
+    if (el.tagName === "SELECT") {
+      for (var i = 0; i < el.options.length; i++) if (el.options[i].defaultSelected) return el.options[i].value;
+      return el.options.length ? el.options[0].value : "";
+    }
+    return el.defaultValue;
+  }
+  function isText(el) { return el.tagName === "TEXTAREA" || /^(text|search|url|email|number|datetime-local|date|time)$/.test(el.type); }
+
+  // 写了东西才算草稿：有一个文字框不空、而且和页面打开时不一样。只换了版块、只勾了一下不算。
+  function draftWorth(form) {
+    return draftFields(form).some(function (el) {
+      return isText(el) && el.value.trim() !== "" && el.value !== el.defaultValue;
+    });
+  }
+
+  function draftNote(form, state) {
+    var n = form.querySelector("[data-draft-note]");
+    if (!n) return;
+    n.hidden = !state;
+    n.setAttribute("data-state", state || "");
+  }
+
+  function draftSave(form) {
+    if (!draftUID || !form.isConnected) return;
+    clearTimeout(form._draftTimer);
+    form._draftTimer = 0;
+    if (!draftWorth(form)) {
+      draftStore(draftKey(form), null);
+      draftNote(form, "");
+      return;
+    }
+    // 只存改过的输入框（第几个、名字、值）：没动过的下次照样用页面给的，比如从版块页点进来预选的版块、竞猜默认的截止时间。
+    var f = [];
+    draftFields(form).forEach(function (el, i) {
+      var v = fieldValue(el);
+      if (v !== fieldDefault(el)) f.push([i, el.name, v]);
+    });
+    draftStore(draftKey(form), JSON.stringify({ t: Date.now(), f: f }));
+    // 刚恢复的提示留着（上面有"丢弃草稿"），直到发出去或者丢弃。
+    var n = form.querySelector("[data-draft-note]");
+    if (!n || n.getAttribute("data-state") !== "restored") draftNote(form, "saved");
+  }
+
+  // 输入以后停半秒再存，免得每个字都写一次。
+  function draftSoon(form) {
+    if (!draftUID || !form || !form.hasAttribute || !form.hasAttribute("data-draft")) return;
+    clearTimeout(form._draftTimer);
+    form._draftTimer = setTimeout(function () { draftSave(form); }, 500);
+  }
+  document.addEventListener("input", function (e) { draftSoon(e.target.form); });
+  document.addEventListener("change", function (e) { draftSoon(e.target.form); });
+
+  // 离开页面、切到后台、提交时把还没存的马上存下（提交失败、断网时还在）。
+  function draftFlush() {
+    document.querySelectorAll("form[data-draft]").forEach(function (f) { if (f._draftTimer) draftSave(f); });
+  }
+  window.addEventListener("pagehide", draftFlush);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") draftFlush(); });
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (f.hasAttribute && f.hasAttribute("data-draft") && f._draftTimer) draftSave(f);
+    // 退出登录：这个人的草稿都清掉，下一个用这台电脑的人看不到。
+    if (draftUID && f.getAttribute && f.getAttribute("action") === "/logout") {
+      draftEach(function (k) { return k.indexOf("draft:" + draftUID + ":") === 0; });
+    }
+  });
+
+  // 删掉 localStorage 里 drop(名字, 内容) 为真的草稿。
+  function draftEach(drop) {
+    try {
+      var keys = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf("draft:") === 0 && drop(k, localStorage.getItem(k))) keys.push(k);
+      }
+      keys.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) { /* 读不了 localStorage 就算了 */ }
+  }
+
+  // 服务器说发出去了的那份草稿：删掉，Cookie 也删掉。
+  function draftDone() {
+    var m = document.cookie.match(/(?:^|;\s*)draft_done=([a-z0-9-]{1,40})/);
+    if (!m) return;
+    document.cookie = "draft_done=; path=/; max-age=0; samesite=lax" + (location.protocol === "https:" ? "; secure" : "");
+    if (draftUID) draftStore("draft:" + draftUID + ":" + m[1], null);
+  }
+
+  // 打开页面时把草稿填回去。和输入框里现在的内容一样（比如出错以后服务器原样带回来了）就什么都不说。
+  function draftRestore(form) {
+    if (!draftUID) return;
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(draftKey(form)) || "null"); } catch (e) { d = null; }
+    if (!d || !Array.isArray(d.f) || !(Date.now() - d.t < draftTTL)) return;
+    var fs = draftFields(form), hit = [];
+    d.f.forEach(function (p) {
+      var el = fs[p[0]];
+      // 表单换了样子（比如投票的输入框多了一个），名字对不上的不填。
+      if (el && el.name === p[1] && fieldValue(el) !== p[2]) hit.push([el, p[2]]);
+    });
+    if (!hit.length) return;
+    hit.forEach(function (h) {
+      var el = h[0];
+      if (isCheck(el)) el.checked = !!h[1]; else el.value = String(h[1]);
+      grow(el);
+      // 投票、竞猜的输入框收在折叠块里，填回了内容时展开。
+      var det = el.closest("details");
+      if (det && isText(el) && el.value.trim()) det.open = true;
+      if (el.tagName === "SELECT") el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    draftNote(form, "restored");
+  }
+
+  // "丢弃草稿"：输入框回到页面打开时的样子。
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-draft-discard]");
+    var form = b && b.closest("form[data-draft]");
+    if (!form) return;
+    clearTimeout(form._draftTimer);
+    form._draftTimer = 0;
+    form.reset();
+    draftFields(form).forEach(function (el) {
+      grow(el);
+      if (el.tagName === "SELECT") el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    clearTimeout(form._draftTimer); // 上面的 change 会排一次保存，这里不需要
+    form._draftTimer = 0;
+    draftStore(draftKey(form), null);
+    draftNote(form, "");
+    var ta = form.querySelector("textarea");
+    if (ta) ta.focus();
+  });
+
+  // HTMX 发的（回帖、私信）：成功了删掉草稿。服务器返回 HX-Retarget 表示出错了，草稿留着。
+  document.addEventListener("htmx:afterRequest", function (e) {
+    var form = e.detail.elt;
+    if (!form || !form.hasAttribute || !form.hasAttribute("data-draft")) return;
+    var xhr = e.detail.xhr;
+    if (!e.detail.successful || (xhr && xhr.getResponseHeader("HX-Retarget"))) return;
+    clearTimeout(form._draftTimer);
+    form._draftTimer = 0;
+    draftDone();
+    if (draftUID) draftStore(draftKey(form), null);
+    draftNote(form, "");
+  });
+
+  draftDone();
+  draftEach(function (k, v) {
+    try { return !(Date.now() - JSON.parse(v).t < draftTTL); } catch (e) { return true; }
+  });
+  document.querySelectorAll("form[data-draft]").forEach(draftRestore);
 
   // ---- 实时推送：别人回帖时提示"有 N 条新回复"，有新通知时马上刷新铃铛 ----
   // <body data-live> 是推送地址（帖子页订阅这个主题，登录了还订阅自己的通知）。浏览器不支持、

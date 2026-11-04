@@ -1094,6 +1094,10 @@ var zh = map[string]string{
 	"log.board_mod_add":     "任命版块版主",
 	"log.board_mod_remove":  "撤销版块版主",
 
+	"draft.restored": "已恢复上次没发出去的内容",
+	"draft.saved":    "草稿已存在这台设备上",
+	"draft.discard":  "丢弃草稿",
+
 	"boardmod.label":      "版主",
 	"boardmod.profile":    "管理",
 	"boardmod.more":       "共 %d 人",
@@ -2614,6 +2618,10 @@ var en = map[string]string{
 	"log.user_role":         "Changed role",
 	"log.board_mod_add":     "Added board mod",
 	"log.board_mod_remove":  "Removed board mod",
+
+	"draft.restored": "Restored what you hadn't sent",
+	"draft.saved":    "Draft saved on this device",
+	"draft.discard":  "Discard draft",
 
 	"boardmod.label":      "Mods",
 	"boardmod.profile":    "Moderates",

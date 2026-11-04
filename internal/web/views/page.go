@@ -99,6 +99,10 @@ func (p Page) bodyAttrs() templ.Attributes {
 	if p.LiveMe != "" {
 		a["data-me"] = p.LiveMe
 	}
+	if p.User != nil {
+		// 草稿按登录的人分开存（app.js），退出登录时清掉这个人的。
+		a["data-uid"] = strconv.Itoa(p.User.ID)
+	}
 	return a
 }
 

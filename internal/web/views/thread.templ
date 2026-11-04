@@ -732,7 +732,7 @@ templ ReplyBox(p Page, d ThreadData) {
 					if d.Thread.Anonymous {
 						@anonReplyNote(d)
 					}
-					<form method="post" action={ replyURL(d.Thread.ID) } hx-post={ replyURL(d.Thread.ID) } hx-target="#posts" hx-swap="beforeend" data-reset-on-success class="reply-form">
+					<form method="post" action={ replyURL(d.Thread.ID) } hx-post={ replyURL(d.Thread.ID) } hx-target="#posts" hx-swap="beforeend" data-reset-on-success data-draft={ DraftReply(d.Thread.ID) } class="reply-form">
 						<input type="hidden" name="page" value={ itoa(d.Page) }/>
 						<input type="hidden" name="reply_to" value={ d.replyToValue() } id="reply-to"/>
 						<p class="reply-chip" id="reply-chip" data-tpl={ i18n.T(ctx, "reply.to") } hidden?={ d.ReplyTo == nil }>
@@ -748,6 +748,7 @@ templ ReplyBox(p Page, d ThreadData) {
 								@uploadButton(p, "#reply-body")
 								@diceButton("#reply-body")
 								<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
+								@draftNote()
 							</span>
 							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "reply.submit") }</button>
 						</div>

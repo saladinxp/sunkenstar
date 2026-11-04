@@ -163,6 +163,7 @@ func (s *Server) dmSend(w http.ResponseWriter, r *http.Request) {
 		s.dmFailed(w, r, peer, body, key, status)
 		return
 	}
+	draftDone(w, r, views.DraftDM(peer.ID))
 	if !isHTMX(r) {
 		redirect(w, r, views.DMURL(peer.Username)+"#m"+strconv.Itoa(m.ID))
 		return

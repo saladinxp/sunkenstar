@@ -167,6 +167,7 @@ templ DMPage(p Page, d DMData) {
 				if d.Send == nil {
 					<form
 						class="dm-compose"
+						data-draft={ DraftDM(d.Peer.ID) }
 						method="post"
 						action={ templ.SafeURL(dmURL(d.Peer.Username)) }
 						if d.Before == 0 {
@@ -186,6 +187,7 @@ templ DMPage(p Page, d DMData) {
 								@uploadButton(p, "#dm-body")
 								@diceButton("#dm-body")
 								<span class="hint">{ i18n.T(ctx, "dm.hint") }</span>
+								@draftNote()
 							</span>
 							<button class="btn btn-primary" type="submit">
 								{ i18n.T(ctx, "dm.send") }
