@@ -307,6 +307,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	if err := seedBlock(ctx, svc, accounts, lang, now); err != nil {
 		return err
 	}
+	if err := seedBoardMods(ctx, svc, admin, accounts, users, boardID, now); err != nil {
+		return err
+	}
 	// 头衔：一个是站长给的（锁定），一个是最后那个人自己设的（到了 6 级）。
 	titles := zhTitles
 	if lang == "en" {
@@ -1211,6 +1214,23 @@ func seedFollows(ctx context.Context, svc *forum.Service, accounts map[string]*e
 		svc.Now = func() time.Time { return now.AddDate(0, 0, -220+i) }
 		if err := svc.SetFollow(ctx, accounts[f[0]], accounts[f[1]], true); err != nil {
 			return fmt.Errorf("%s 关注 %s：%w", f[0], f[1], err)
+		}
+	}
+	return nil
+}
+
+// seedBoardMods 分两个版块版主：第三个演示账号管吃瓜和影视两个版块，第四个管匿名的树洞（能看到代号背后是谁）。
+// 用第三个演示账号登录就能看到版块版主的样子：自己的版块里有版务菜单，举报队列里只有这两个版块的举报。
+func seedBoardMods(ctx context.Context, svc *forum.Service, admin *ent.User, accounts map[string]*ent.User, users []string, boardID map[string]int, now time.Time) error {
+	realNow := svc.Now
+	defer func() { svc.Now = realNow }()
+	svc.Now = func() time.Time { return now.AddDate(0, 0, -30) }
+	for _, m := range []struct {
+		who   string
+		board string
+	}{{users[2], "melon"}, {users[2], "screen"}, {users[3], "treehole"}} {
+		if _, err := svc.SetBoardMod(ctx, admin, boardID[m.board], accounts[m.who], true); err != nil {
+			return fmt.Errorf("%s 当 %s 的版主：%w", m.who, m.board, err)
 		}
 	}
 	return nil

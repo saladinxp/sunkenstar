@@ -170,6 +170,11 @@ func WebauthnID(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldWebauthnID, v))
 }
 
+// ModBoards applies equality check predicate on the "mod_boards" field. It's identical to ModBoardsEQ.
+func ModBoards(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldModBoards, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCreatedAt, v))
@@ -1348,6 +1353,71 @@ func WebauthnIDEqualFold(v string) predicate.User {
 // WebauthnIDContainsFold applies the ContainsFold predicate on the "webauthn_id" field.
 func WebauthnIDContainsFold(v string) predicate.User {
 	return predicate.User(sql.FieldContainsFold(FieldWebauthnID, v))
+}
+
+// ModBoardsEQ applies the EQ predicate on the "mod_boards" field.
+func ModBoardsEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldModBoards, v))
+}
+
+// ModBoardsNEQ applies the NEQ predicate on the "mod_boards" field.
+func ModBoardsNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldModBoards, v))
+}
+
+// ModBoardsIn applies the In predicate on the "mod_boards" field.
+func ModBoardsIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldModBoards, vs...))
+}
+
+// ModBoardsNotIn applies the NotIn predicate on the "mod_boards" field.
+func ModBoardsNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldModBoards, vs...))
+}
+
+// ModBoardsGT applies the GT predicate on the "mod_boards" field.
+func ModBoardsGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldModBoards, v))
+}
+
+// ModBoardsGTE applies the GTE predicate on the "mod_boards" field.
+func ModBoardsGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldModBoards, v))
+}
+
+// ModBoardsLT applies the LT predicate on the "mod_boards" field.
+func ModBoardsLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldModBoards, v))
+}
+
+// ModBoardsLTE applies the LTE predicate on the "mod_boards" field.
+func ModBoardsLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldModBoards, v))
+}
+
+// ModBoardsContains applies the Contains predicate on the "mod_boards" field.
+func ModBoardsContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldModBoards, v))
+}
+
+// ModBoardsHasPrefix applies the HasPrefix predicate on the "mod_boards" field.
+func ModBoardsHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldModBoards, v))
+}
+
+// ModBoardsHasSuffix applies the HasSuffix predicate on the "mod_boards" field.
+func ModBoardsHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldModBoards, v))
+}
+
+// ModBoardsEqualFold applies the EqualFold predicate on the "mod_boards" field.
+func ModBoardsEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldModBoards, v))
+}
+
+// ModBoardsContainsFold applies the ContainsFold predicate on the "mod_boards" field.
+func ModBoardsContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldModBoards, v))
 }
 
 // HasSessions applies the HasEdge predicate on the "sessions" edge.

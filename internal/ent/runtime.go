@@ -1201,6 +1201,12 @@ func init() {
 	userDescWebauthnID := userFields[22].Descriptor()
 	// user.WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	user.WebauthnIDValidator = userDescWebauthnID.Validators[0].(func(string) error)
+	// userDescModBoards is the schema descriptor for mod_boards field.
+	userDescModBoards := userFields[23].Descriptor()
+	// user.DefaultModBoards holds the default value on creation for the mod_boards field.
+	user.DefaultModBoards = userDescModBoards.Default.(string)
+	// user.ModBoardsValidator is a validator for the "mod_boards" field. It is called by the builders before save.
+	user.ModBoardsValidator = userDescModBoards.Validators[0].(func(string) error)
 	userbadgeFields := schema.UserBadge{}.Fields()
 	_ = userbadgeFields
 	// userbadgeDescBadge is the schema descriptor for badge field.

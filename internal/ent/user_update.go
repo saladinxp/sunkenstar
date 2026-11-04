@@ -464,6 +464,20 @@ func (_u *UserUpdate) ClearWebauthnID() *UserUpdate {
 	return _u
 }
 
+// SetModBoards sets the "mod_boards" field.
+func (_u *UserUpdate) SetModBoards(v string) *UserUpdate {
+	_u.mutation.SetModBoards(v)
+	return _u
+}
+
+// SetNillableModBoards sets the "mod_boards" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableModBoards(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetModBoards(*v)
+	}
+	return _u
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
 func (_u *UserUpdate) AddSessionIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddSessionIDs(ids...)
@@ -1858,6 +1872,11 @@ func (_u *UserUpdate) check() error {
 			return &ValidationError{Name: "webauthn_id", err: fmt.Errorf(`ent: validator failed for field "User.webauthn_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ModBoards(); ok {
+		if err := user.ModBoardsValidator(v); err != nil {
+			return &ValidationError{Name: "mod_boards", err: fmt.Errorf(`ent: validator failed for field "User.mod_boards": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -1986,6 +2005,9 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.WebauthnIDCleared() {
 		_spec.ClearField(user.FieldWebauthnID, field.TypeString)
+	}
+	if value, ok := _u.mutation.ModBoards(); ok {
+		_spec.SetField(user.FieldModBoards, field.TypeString, value)
 	}
 	if _u.mutation.SessionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -4035,6 +4057,20 @@ func (_u *UserUpdateOne) ClearWebauthnID() *UserUpdateOne {
 	return _u
 }
 
+// SetModBoards sets the "mod_boards" field.
+func (_u *UserUpdateOne) SetModBoards(v string) *UserUpdateOne {
+	_u.mutation.SetModBoards(v)
+	return _u
+}
+
+// SetNillableModBoards sets the "mod_boards" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableModBoards(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetModBoards(*v)
+	}
+	return _u
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
 func (_u *UserUpdateOne) AddSessionIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddSessionIDs(ids...)
@@ -5442,6 +5478,11 @@ func (_u *UserUpdateOne) check() error {
 			return &ValidationError{Name: "webauthn_id", err: fmt.Errorf(`ent: validator failed for field "User.webauthn_id": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ModBoards(); ok {
+		if err := user.ModBoardsValidator(v); err != nil {
+			return &ValidationError{Name: "mod_boards", err: fmt.Errorf(`ent: validator failed for field "User.mod_boards": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -5587,6 +5628,9 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if _u.mutation.WebauthnIDCleared() {
 		_spec.ClearField(user.FieldWebauthnID, field.TypeString)
+	}
+	if value, ok := _u.mutation.ModBoards(); ok {
+		_spec.SetField(user.FieldModBoards, field.TypeString, value)
 	}
 	if _u.mutation.SessionsCleared() {
 		edge := &sqlgraph.EdgeSpec{

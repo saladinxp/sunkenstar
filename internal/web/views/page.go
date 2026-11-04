@@ -128,11 +128,16 @@ func (p Page) stage() Stage { return StageOf(p.Version) }
 
 func (p Page) IsAdmin() bool { return p.User != nil && p.User.Role == user.RoleAdmin }
 
-// IsMod 表示版主（不是管理员）。
-func (p Page) IsMod() bool { return p.User != nil && p.User.Role == user.RoleModerator }
+// IsMod 表示版主（全站的或者哪个版块的，不是管理员）。
+func (p Page) IsMod() bool {
+	return p.User != nil && p.User.Role != user.RoleAdmin && forum.IsModerator(p.User)
+}
 
-// CanMod 表示版主或管理员：导航栏上显示"版务"入口。
-func (p Page) CanMod() bool { return forum.CanModerate(p.User) }
+// CanMod 表示版主（包括版块版主）或管理员：导航栏上显示"版务"入口。
+func (p Page) CanMod() bool { return forum.IsModerator(p.User) }
+
+// SiteMod 表示全站版主或管理员：版务页里还有处罚名单和管理日志。
+func (p Page) SiteMod() bool { return forum.CanModerate(p.User) }
 
 // canPost 表示导航栏上显示"发新帖"：登录了、没被禁言，邮箱也验证过了（或者不用验证）。
 func (p Page) canPost() bool { return p.User != nil && p.Ban == nil && !p.Unverified }
@@ -161,7 +166,8 @@ func pageTitle(p Page) string {
 
 // ListData 是首页和版块页的主题列表。
 type ListData struct {
-	Board   *ent.Board // 首页为 nil
+	Board   *ent.Board  // 首页为 nil
+	Mods    []*ent.User // 版块页：这个版块的版块版主
 	Boards  []*ent.Board
 	Threads []*ent.Thread
 	Sort    forum.Sort
@@ -619,8 +625,8 @@ const PostBadges = 3
 
 func (v Viewer) LoggedIn() bool { return v.User != nil }
 
-// Mod 表示能管理帖子（版主和管理员）。
-func (v Viewer) Mod() bool { return forum.CanModerate(v.User) }
+// modIn 表示能管理主题 t 里的帖子：管得了这个版块的版主（包括版块版主）和管理员。
+func (v Viewer) modIn(t *ent.Thread) bool { return forum.CanModerateThread(v.User, t) }
 
 // canDelete 表示能删除这层楼（被禁言也能删自己的）。
 func (v Viewer) canDelete(t *ent.Thread, p *ent.Post) bool { return forum.CanEdit(v.User, t, p) }
@@ -637,8 +643,10 @@ func (v Viewer) canComment(t *ent.Thread, p *ent.Post) bool {
 	return v.canReply(t) && p.DeletedAt == nil
 }
 
-// canDeleteComment 表示能删这条评论：作者本人或者版主。
-func (v Viewer) canDeleteComment(c *ent.Comment) bool { return forum.CanDeleteComment(v.User, c) }
+// canDeleteComment 表示能删这条评论：作者本人或者管得了这个版块的版主。
+func (v Viewer) canDeleteComment(t *ent.Thread, c *ent.Comment) bool {
+	return forum.CanDeleteComment(v.User, t, c)
+}
 
 // canReplyComment 表示评论后面显示"回复"：能评论，而且不是自己的评论。
 func (v Viewer) canReplyComment(t *ent.Thread, p *ent.Post, c *ent.Comment) bool {
@@ -647,12 +655,12 @@ func (v Viewer) canReplyComment(t *ent.Thread, p *ent.Post, c *ent.Comment) bool
 
 // canReply 表示能回复：登录了、没被禁言、主题没删除，而且没锁定或者自己是版主。
 func (v Viewer) canReply(t *ent.Thread) bool {
-	return v.User != nil && !v.Muted && t.DeletedAt == nil && (!t.Locked || v.Mod())
+	return v.User != nil && !v.Muted && t.DeletedAt == nil && (!t.Locked || v.modIn(t))
 }
 
 // canReport 表示显示"举报"：登录的普通成员看别人还在的楼层。版主直接处理，不用举报。
 func (v Viewer) canReport(t *ent.Thread, p *ent.Post) bool {
-	return v.User != nil && !v.Muted && !v.Mod() && p.AuthorID != v.User.ID && p.DeletedAt == nil && t.DeletedAt == nil
+	return v.User != nil && !v.Muted && !v.modIn(t) && p.AuthorID != v.User.ID && p.DeletedAt == nil && t.DeletedAt == nil
 }
 
 // hasActs 表示楼层底部要不要显示操作区。
@@ -675,7 +683,9 @@ func (v Viewer) hasMoreActs(t *ent.Thread, p *ent.Post) bool {
 }
 
 // deleteNeedsReason 表示删除时要不要填原因：版主删别人的帖子会写管理日志。
-func (v Viewer) deleteNeedsReason(p *ent.Post) bool { return v.Mod() && v.User.ID != p.AuthorID }
+func (v Viewer) deleteNeedsReason(t *ent.Thread, p *ent.Post) bool {
+	return v.modIn(t) && v.User.ID != p.AuthorID
+}
 
 func (v Viewer) name(id *int) string {
 	if id == nil {
@@ -697,7 +707,7 @@ func deletedKey(p *ent.Post) string {
 
 // canShowReply 表示侧栏和底部要不要显示回复入口（游客也显示，点了去登录）。
 func (d ThreadData) canShowReply() bool {
-	return d.Thread.DeletedAt == nil && (!d.Thread.Locked || d.Viewer.Mod())
+	return d.Thread.DeletedAt == nil && (!d.Thread.Locked || d.Viewer.modIn(d.Thread))
 }
 
 // EditData 是编辑帖子页。
@@ -1369,6 +1379,8 @@ type UserData struct {
 	Blocking  bool        // 看的人屏蔽了他
 	CanBlock  bool        // 看的人能屏蔽他（登录了、不是自己、他不是版主和管理员；已经屏蔽了的总能取消）
 
+	ModOf []*ent.Board // 他当版块版主的版块
+
 	Badges   []forum.EarnedBadge // 拿到的勋章（资料卡上那一排和勋章标签）
 	Holders  map[string]int      // 勋章标签：每枚勋章有几个人拿到了
 	Progress map[string]int      // 勋章标签：要攒数量的勋章攒到了多少
@@ -1399,17 +1411,18 @@ func roleLabel(r user.Role) string { return "role." + string(r) }
 
 // AdminData 是管理页。
 type AdminData struct {
-	Logs    []*ent.ModLog // 最近的管理日志
-	Stats   forum.Stats
-	Boards  []*ent.Board
-	DB      string
-	Form    BoardForm
-	Errors  map[string]string
-	Palette []string
-	Update  UpdateData
-	Backup  BackupData
-	Mail    MailData
-	OAuth   []OAuthStatus
+	Logs      []*ent.ModLog // 最近的管理日志
+	Stats     forum.Stats
+	Boards    []*ent.Board
+	BoardMods map[int][]*ent.User // 每个版块的版块版主
+	DB        string
+	Form      BoardForm
+	Errors    map[string]string
+	Palette   []string
+	Update    UpdateData
+	Backup    BackupData
+	Mail      MailData
+	OAuth     []OAuthStatus
 
 	Hero   HeroForm
 	Topics TopicsForm
@@ -1801,11 +1814,41 @@ func dotClass(c string) string {
 }
 
 func roleKey(u *ent.User) string {
-	switch u.Role {
-	case user.RoleAdmin:
+	switch {
+	case u.Role == user.RoleAdmin:
 		return "role.admin"
-	case user.RoleModerator:
+	case u.Role == user.RoleModerator:
 		return "role.moderator"
+	case u.ModBoards != "":
+		return "role.board_mod"
+	}
+	return ""
+}
+
+// boardModAlso 是后台版主名单里名字后面的小字：他还管几个别的版块。
+func boardModAlso(ctx context.Context, u *ent.User, boardID int) string {
+	n := 0
+	for _, id := range forum.ModBoardIDs(u) {
+		if id != boardID {
+			n++
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	return i18n.T(ctx, "boardmod.also", n)
+}
+
+// boardModOnly 表示只是版块版主（不是全站版主、管理员）：身份标记换一种颜色。
+func boardModOnly(u *ent.User) bool { return u.Role == user.RoleMember && u.ModBoards != "" }
+
+// boardRoleKey 是帖子页上楼层作者的身份标记：版块版主只在自己管的版块里标"本版版主"，在别的版块里和普通成员一样。
+func boardRoleKey(u *ent.User, boardID int) string {
+	if !boardModOnly(u) {
+		return roleKey(u)
+	}
+	if forum.CanModerateBoard(u, boardID) {
+		return "role.board_mod_here"
 	}
 	return ""
 }

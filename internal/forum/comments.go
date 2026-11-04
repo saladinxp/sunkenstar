@@ -34,9 +34,9 @@ const (
 // CommentPages 返回 total 条评论分几页。
 func CommentPages(total int) int { return max(1, (total+CommentsPerPage-1)/CommentsPerPage) }
 
-// CanDeleteComment 表示 u 能删这条评论：作者本人或者版主。
-func CanDeleteComment(u *ent.User, c *ent.Comment) bool {
-	return u != nil && c.DeletedAt == nil && (c.AuthorID == u.ID || CanModerate(u))
+// CanDeleteComment 表示 u 能删主题 t 里的这条评论：作者本人或者管得了这个版块的版主。
+func CanDeleteComment(u *ent.User, t *ent.Thread, c *ent.Comment) bool {
+	return u != nil && c.DeletedAt == nil && (c.AuthorID == u.ID || CanModerateThread(u, t))
 }
 
 // CommentPreviews 返回这些楼层各自最早的 CommentsPreview 条评论（带作者和被回复的人），以及每层的评论总数。
@@ -183,7 +183,7 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 		if p.DeletedAt != nil || t.DeletedAt != nil {
 			return ErrNotFound
 		}
-		if t.Locked && !CanModerate(author) {
+		if t.Locked && !CanModerateThread(author, t) {
 			return ErrLocked
 		}
 		if _, err := ensureAlias(ctx, tx, t, author.ID); err != nil {
@@ -244,7 +244,7 @@ func (s *Service) DeleteComment(ctx context.Context, actor *ent.User, id int) (*
 		if p.DeletedAt != nil || p.Edges.Thread.DeletedAt != nil {
 			return ErrNotFound
 		}
-		if !CanDeleteComment(actor, c) {
+		if !CanDeleteComment(actor, p.Edges.Thread, c) {
 			return ErrForbidden
 		}
 		now := s.Now()

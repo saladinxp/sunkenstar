@@ -188,7 +188,7 @@ func (s *Service) Wager(ctx context.Context, t *ent.Thread, viewer *ent.User) (*
 	}
 	v.MaxBet = max(min(WagerMaxBet-mine, viewer.Coins), 0)
 	v.CanBet = v.Taking && viewer.ID != t.AuthorID && s.CheckWrite(viewer) == nil && v.MaxBet > 0
-	v.Owner = viewer.ID == t.AuthorID || CanModerate(viewer)
+	v.Owner = viewer.ID == t.AuthorID || CanModerateThread(viewer, t)
 	open := w.Status == wager.StatusOpen && v.Owner
 	before := s.Now().Before(w.ClosesAt)
 	v.CanClose = open && before && t.DeletedAt == nil && v.Mine == nil
@@ -317,9 +317,9 @@ func wagerJudge(ctx context.Context, tx *ent.Tx, actor *ent.User, w *ent.Wager) 
 	return asMod, nil
 }
 
-// wagerOwner 检查 actor 能不能管这个竞猜（楼主或版主；主题删了只有版主），返回是不是以版主身份管别人的。
+// wagerOwner 检查 actor 能不能管这个竞猜（楼主或管得了这个版块的版主；主题删了只有版主），返回是不是以版主身份管别人的。
 func wagerOwner(actor *ent.User, t *ent.Thread) (asMod bool, err error) {
-	mod := CanModerate(actor)
+	mod := CanModerateThread(actor, t)
 	if t.DeletedAt != nil && !mod {
 		return false, ErrNotFound
 	}

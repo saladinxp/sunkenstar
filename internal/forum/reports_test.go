@@ -62,10 +62,10 @@ func TestReports(t *testing.T) {
 		}
 
 		// 队列按楼层分组，最近被举报的在前。
-		if n, err := s.OpenReportCount(ctx); err != nil || n != 2 {
+		if n, err := s.OpenReportCount(ctx, admin); err != nil || n != 2 {
 			t.Fatalf("open count = %d, %v", n, err)
 		}
-		groups, err := s.OpenReports(ctx, 50)
+		groups, err := s.OpenReports(ctx, admin, 50)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -99,7 +99,7 @@ func TestReports(t *testing.T) {
 		if _, _, err := s.DeletePost(ctx, admin, r1.ID, "广告"); err != nil {
 			t.Fatal(err)
 		}
-		if n, _ := s.OpenReportCount(ctx); n != 0 {
+		if n, _ := s.OpenReportCount(ctx, admin); n != 0 {
 			t.Fatalf("open count after delete = %d", n)
 		}
 		done, err := s.DB().Report.Query().Where(report.PostID(r1.ID)).All(ctx)
@@ -132,7 +132,7 @@ func TestReports(t *testing.T) {
 		if _, err := s.DeleteThread(ctx, admin, th2.ID, ""); err != nil {
 			t.Fatal(err)
 		}
-		if n, _ := s.OpenReportCount(ctx); n != 0 {
+		if n, _ := s.OpenReportCount(ctx, admin); n != 0 {
 			t.Fatalf("open count after thread delete = %d", n)
 		}
 	})
@@ -264,7 +264,7 @@ func TestRestrict(t *testing.T) {
 		if p, _, _ := s.PostWithThread(ctx, old.ID); p.DeletedAt != nil {
 			t.Fatal("old post should stay")
 		}
-		if c, _ := s.OpenReportCount(ctx); c != 0 {
+		if c, _ := s.OpenReportCount(ctx, admin); c != 0 {
 			t.Fatalf("reports on purged post should be resolved, open = %d", c)
 		}
 		l := logs(t, s)

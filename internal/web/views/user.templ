@@ -19,11 +19,13 @@ templ UserPage(p Page, d UserData) {
 							<h1>
 								{ d.Profile.Username }
 								@LevelTag(d.Profile)
-								if roleKey(d.Profile) != "" {
+								// 版块版主不在名字旁边标，下面"管理"那一行已经列出了管哪些版块。
+								if roleKey(d.Profile) != "" && len(d.ModOf) == 0 {
 									<span class="badge">{ i18n.T(ctx, roleKey(d.Profile)) }</span>
 								}
 							</h1>
 							<p class="muted">{ joinedText(ctx, d.Profile.CreatedAt) }</p>
+							@profileModOf(d.ModOf)
 							@FollowBox(d.followData(), false)
 							if d.Profile.Bio != "" {
 								<p class="profile-bio">{ d.Profile.Bio }</p>

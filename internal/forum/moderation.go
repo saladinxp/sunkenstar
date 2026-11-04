@@ -19,29 +19,29 @@ import (
 // ErrHasReplies 表示主题里已经有别人的回复，作者不能自己删掉整个主题（会连带删掉别人的内容）。
 var ErrHasReplies = errors.New("forum: thread has replies from others")
 
-// CanModerate 表示能管理所有版块的帖子：版主和管理员。
+// CanModerate 表示能管理所有版块的帖子：全站版主和管理员。只管某几个版块的版块版主见 CanModerateBoard。
 func CanModerate(u *ent.User) bool {
 	return u != nil && (u.Role == user.RoleModerator || u.Role == user.RoleAdmin)
 }
 
-// CanEdit 表示 u 能编辑或删除这层楼：作者本人（主题没锁），或者版主。已删除的楼层不能编辑。
+// CanEdit 表示 u 能编辑或删除这层楼：作者本人（主题没锁），或者管得了这个版块的版主。已删除的楼层不能编辑。
 func CanEdit(u *ent.User, t *ent.Thread, p *ent.Post) bool {
 	switch {
 	case u == nil || p.DeletedAt != nil || t.DeletedAt != nil:
 		return false
-	case CanModerate(u):
+	case CanModerateThread(u, t):
 		return true
 	}
 	return p.AuthorID == u.ID && !t.Locked
 }
 
-// ThreadFor 按 ID 取主题。已删除的主题只有版主和管理员能看到，其他人当作不存在。
+// ThreadFor 按 ID 取主题。已删除的主题只有管得了这个版块的版主和管理员能看到，其他人当作不存在。
 func (s *Service) ThreadFor(ctx context.Context, id int, viewer *ent.User) (*ent.Thread, error) {
 	t, err := s.Thread(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if t.DeletedAt != nil && !CanModerate(viewer) {
+	if t.DeletedAt != nil && !CanModerateThread(viewer, t) {
 		return nil, ErrNotFound
 	}
 	return t, nil
@@ -141,7 +141,7 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 		if p.DeletedAt != nil || t.DeletedAt != nil {
 			return ErrNotFound
 		}
-		if !CanModerate(actor) {
+		if !CanModerateThread(actor, t) {
 			if p.AuthorID != actor.ID {
 				return ErrForbidden
 			}
@@ -252,7 +252,7 @@ func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, r
 		if p, t, err = postAndThread(ctx, tx, postID); err != nil {
 			return err
 		}
-		mod := CanModerate(actor)
+		mod := CanModerateThread(actor, t)
 		if t.DeletedAt != nil && !mod {
 			return ErrNotFound
 		}
@@ -280,12 +280,15 @@ func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, r
 
 // RestorePost 恢复被删除的楼层（版主）。1 楼转给 RestoreThread。
 func (s *Service) RestorePost(ctx context.Context, actor *ent.User, postID int) (*ent.Post, *ent.Thread, error) {
-	if !CanModerate(actor) {
+	if !IsModerator(actor) {
 		return nil, nil, ErrForbidden
 	}
 	p, t, err := s.PostWithThread(ctx, postID)
 	if err != nil {
 		return nil, nil, err
+	}
+	if !CanModerateThread(actor, t) {
+		return nil, nil, ErrForbidden
 	}
 	if p.Floor == 1 {
 		t, err = s.RestoreThread(ctx, actor, t.ID)
@@ -318,7 +321,7 @@ func (s *Service) DeleteThread(ctx context.Context, actor *ent.User, threadID in
 		if t, err = threadTx(ctx, tx, threadID); err != nil {
 			return err
 		}
-		mod := CanModerate(actor)
+		mod := CanModerateThread(actor, t)
 		if t.DeletedAt != nil {
 			if !mod {
 				return ErrNotFound
@@ -355,7 +358,7 @@ func (s *Service) DeleteThread(ctx context.Context, actor *ent.User, threadID in
 
 // RestoreThread 恢复被删除的主题（版主），版块的主题数加回来。
 func (s *Service) RestoreThread(ctx context.Context, actor *ent.User, threadID int) (*ent.Thread, error) {
-	if !CanModerate(actor) {
+	if !IsModerator(actor) {
 		return nil, ErrForbidden
 	}
 	var t *ent.Thread
@@ -363,6 +366,9 @@ func (s *Service) RestoreThread(ctx context.Context, actor *ent.User, threadID i
 		var err error
 		if t, err = threadTx(ctx, tx, threadID); err != nil {
 			return err
+		}
+		if !CanModerateThread(actor, t) {
+			return ErrForbidden
 		}
 		if t.DeletedAt == nil {
 			return nil
@@ -404,7 +410,7 @@ func (s *Service) SetLocked(ctx context.Context, actor *ent.User, threadID int, 
 }
 
 func (s *Service) setFlag(ctx context.Context, actor *ent.User, threadID int, action modlog.Action, same func(*ent.Thread) bool, set func(*ent.ThreadUpdateOne) *ent.ThreadUpdateOne) (*ent.Thread, error) {
-	if !CanModerate(actor) {
+	if !IsModerator(actor) {
 		return nil, ErrForbidden
 	}
 	var t *ent.Thread
@@ -412,6 +418,9 @@ func (s *Service) setFlag(ctx context.Context, actor *ent.User, threadID int, ac
 		var err error
 		if t, err = threadTx(ctx, tx, threadID); err != nil {
 			return err
+		}
+		if !CanModerateThread(actor, t) {
+			return ErrForbidden
 		}
 		if same(t) {
 			return nil
@@ -426,8 +435,9 @@ func (s *Service) setFlag(ctx context.Context, actor *ent.User, threadID int, ac
 }
 
 // MoveThread 把主题移到另一个版块（版主），两个版块的主题数跟着变。
+// 版块版主能把自己版块的主题移到任何版块（移走以后就不归他管了），别的版块的主题移不过来。
 func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boardID int) (*ent.Thread, error) {
-	if !CanModerate(actor) {
+	if !IsModerator(actor) {
 		return nil, ErrForbidden
 	}
 	var t *ent.Thread
@@ -435,6 +445,9 @@ func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boa
 		var err error
 		if t, err = threadTx(ctx, tx, threadID); err != nil {
 			return err
+		}
+		if !CanModerateThread(actor, t) {
+			return ErrForbidden
 		}
 		if t.BoardID == boardID {
 			return nil
@@ -491,7 +504,12 @@ func (s *Service) SetRole(ctx context.Context, actor *ent.User, userID int, role
 			return err
 		}
 		old := u.Role
-		if u, err = tx.User.UpdateOneID(u.ID).SetRole(role).Save(ctx); err != nil {
+		up := tx.User.UpdateOneID(u.ID).SetRole(role)
+		if role != user.RoleMember {
+			// 升成全站版主或管理员就管所有版块了，原来的版块版主清掉；以后降回成员也不会悄悄变回版块版主。
+			up.SetModBoards("")
+		}
+		if u, err = up.Save(ctx); err != nil {
 			return err
 		}
 		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionUserRole, targetUser: u.ID, subject: u.Username, detail: string(old) + " → " + string(role)})

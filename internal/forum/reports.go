@@ -16,6 +16,7 @@ import (
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
+	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 )
 
@@ -306,10 +307,26 @@ func (s *Service) ReportedBy(ctx context.Context, userID int, postIDs []int) (ma
 	return out, nil
 }
 
-// OpenReportCount 是有多少层楼还有没处理的举报（导航栏上的数字）。
-func (s *Service) OpenReportCount(ctx context.Context) (int, error) {
+// reportScope 是 viewer 管得了的举报：全站版主和管理员看全部，版块版主只看自己版块的楼层，别人一条也没有。
+func reportScope(viewer *ent.User) (predicate.Report, bool) {
+	switch {
+	case CanModerate(viewer):
+		return report.StatusEQ(report.StatusOpen), true
+	case IsModerator(viewer):
+		return report.And(report.StatusEQ(report.StatusOpen),
+			report.HasPostWith(post.HasThreadWith(thread.BoardIDIn(ModBoardIDs(viewer)...)))), true
+	}
+	return nil, false
+}
+
+// OpenReportCount 是 viewer 管得了的楼层里有几层还有没处理的举报（导航栏上的数字）。
+func (s *Service) OpenReportCount(ctx context.Context, viewer *ent.User) (int, error) {
+	where, ok := reportScope(viewer)
+	if !ok {
+		return 0, nil
+	}
 	ids, err := s.db.Report.Query().
-		Where(report.StatusEQ(report.StatusOpen)).
+		Where(where).
 		Unique(true).
 		Select(report.FieldPostID).
 		Ints(ctx)
@@ -345,10 +362,14 @@ func (g ReportGroup) Reasons() []ReasonCount {
 	return out
 }
 
-// OpenReports 返回举报队列：按楼层分组，最近被举报的在前，最多 limit 层楼。
-func (s *Service) OpenReports(ctx context.Context, limit int) ([]ReportGroup, error) {
+// OpenReports 返回 viewer 管得了的举报队列：按楼层分组，最近被举报的在前，最多 limit 层楼。
+func (s *Service) OpenReports(ctx context.Context, viewer *ent.User, limit int) ([]ReportGroup, error) {
+	where, ok := reportScope(viewer)
+	if !ok {
+		return nil, ErrForbidden
+	}
 	reps, err := s.db.Report.Query().
-		Where(report.StatusEQ(report.StatusOpen)).
+		Where(where).
 		WithReporter().
 		WithPost(func(q *ent.PostQuery) {
 			q.WithAuthor().WithThread(func(q *ent.ThreadQuery) { q.WithBoard() })
@@ -380,9 +401,9 @@ func (s *Service) OpenReports(ctx context.Context, limit int) ([]ReportGroup, er
 	return groups, nil
 }
 
-// DismissReports 忽略一层楼上所有没处理的举报（版主），返回忽略了几条。
+// DismissReports 忽略一层楼上所有没处理的举报（管得了这个版块的版主），返回忽略了几条。
 func (s *Service) DismissReports(ctx context.Context, actor *ent.User, postID int) (int, error) {
-	if !CanModerate(actor) {
+	if !IsModerator(actor) {
 		return 0, ErrForbidden
 	}
 	n := 0
@@ -390,6 +411,9 @@ func (s *Service) DismissReports(ctx context.Context, actor *ent.User, postID in
 		p, t, err := postAndThread(ctx, tx, postID)
 		if err != nil {
 			return err
+		}
+		if !CanModerateThread(actor, t) {
+			return ErrForbidden
 		}
 		if n, err = tx.Report.Update().
 			Where(report.PostID(p.ID), report.StatusEQ(report.StatusOpen)).

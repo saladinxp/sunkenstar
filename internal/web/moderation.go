@@ -108,7 +108,7 @@ func (s *Server) deletePost(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, safeNext(next))
 		return
 	}
-	if p.Floor == 1 && !forum.CanModerate(me) {
+	if p.Floor == 1 && !forum.CanModerateThread(me, t) {
 		// 作者删掉了自己的主题，帖子页已经看不到了，回到版块。
 		to := "/"
 		if b, err := s.svc.DB().Board.Get(ctx, t.BoardID); err == nil {
@@ -241,7 +241,7 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 			return v, err
 		}
 	}
-	if !v.Mod() {
+	if !forum.CanModerateThread(v.User, t) {
 		ids := make([]int, len(posts))
 		for i, p := range posts {
 			ids[i] = p.ID
@@ -336,7 +336,7 @@ func (s *Server) reportPost(w http.ResponseWriter, r *http.Request) {
 // reports 是举报队列。
 func (s *Server) reports(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	groups, err := s.svc.OpenReports(ctx, 100)
+	groups, err := s.svc.OpenReports(ctx, currentUser(ctx), 100)
 	if err != nil {
 		s.serverError(w, r, err)
 		return

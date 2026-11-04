@@ -13,9 +13,15 @@ type BoardEditData struct {
 	Form    BoardForm
 	Errors  map[string]string
 	Palette []string
+
+	Mods    []*ent.User // 这个版块的版块版主
+	ModName string      // 添加版主出错时输入框里的用户名
+	ModErr  string      // 添加、撤掉版主出错时的文案键
 }
 
 func boardEditURL(id int) string { return "/admin/boards/" + strconv.Itoa(id) }
+
+func boardModsURL(id int) string { return "/admin/boards/" + strconv.Itoa(id) + "/mods" }
 
 // boardAnonField 是"匿名版块"的勾选框和说明（新建、修改版块共用）。
 templ boardAnonField(on bool, editing bool) {
@@ -60,6 +66,7 @@ templ BoardEditPage(p Page, d BoardEditData) {
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.save") }</button>
 					</div>
 				</form>
+				@boardModsPanel(d)
 			</div>
 		</div>
 	}

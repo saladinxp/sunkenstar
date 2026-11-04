@@ -44,7 +44,7 @@ templ museList(p Page, d ListData) {
 	<div class="m-grid">
 		<section class="m-main">
 			if d.Board != nil {
-				@BoardHero(d.Board, true)
+				@BoardHero(d.Board, d.Mods, true)
 			} else {
 				@todayStrip(p, d.Today)
 				@museSecHead(d)
@@ -337,7 +337,7 @@ templ nanoList(p Page, d ListData) {
 	}
 	@todayStrip(p, d.Today)
 	if d.Board != nil {
-		@BoardHero(d.Board, true)
+		@BoardHero(d.Board, d.Mods, true)
 	}
 	<div class={ "n-dir", templ.KV("n-dir-board", d.Board != nil) }>
 		if d.Board == nil {
@@ -459,7 +459,7 @@ templ cleanList(p Page, d ListData) {
 			}
 			@todayStrip(p, d.Today)
 			if d.Board != nil {
-				@BoardHero(d.Board, false)
+				@BoardHero(d.Board, d.Mods, false)
 			}
 			<nav class="board-strip">
 				<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
@@ -549,6 +549,7 @@ templ tideList(p Page, d ListData) {
 								<p>{ b.Description }</p>
 							}
 							@boardAnonNote(b)
+							@boardModsLine(d.Mods)
 						</div>
 					</header>
 				}
@@ -750,8 +751,8 @@ templ threadRows(d ListData) {
 }
 
 // BoardHero 是版块页顶上的版块介绍，色条用版块自己的颜色。
-// 右边是主题数；post 为真时再放一个"在本版发帖"（简约风格左栏已经有发帖按钮，就不放）。
-templ BoardHero(b *ent.Board, post bool) {
+// 下面列出版块版主（mods）；右边是主题数；post 为真时再放一个"在本版发帖"（简约风格左栏已经有发帖按钮，就不放）。
+templ BoardHero(b *ent.Board, mods []*ent.User, post bool) {
 	<section class={ "board-hero", "hud", boardVar(b.Color) }>
 		<div class="board-hero-text">
 			<p class="chip-mono">BOARD / { b.Slug }</p>
@@ -760,6 +761,7 @@ templ BoardHero(b *ent.Board, post bool) {
 				<p class="board-hero-desc">{ b.Description }</p>
 			}
 			@boardAnonNote(b)
+			@boardModsLine(mods)
 		</div>
 		<div class="board-hero-side">
 			<p class="board-hero-num"><b>{ fmtNum(ctx, b.ThreadCount) }</b><span>{ i18n.T(ctx, "hero.threads") }</span></p>

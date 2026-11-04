@@ -164,7 +164,7 @@ func (s *Service) Poll(ctx context.Context, t *ent.Thread, viewer *ent.User) (*P
 			v.Mine[id] = true
 		}
 		v.Voted = len(ids) > 0
-		owner := viewer.ID == t.AuthorID || CanModerate(viewer)
+		owner := viewer.ID == t.AuthorID || CanModerateThread(viewer, t)
 		v.CanVote = v.Open && s.CheckWrite(viewer) == nil
 		v.CanClose = v.Open && owner
 		v.Results = owner
@@ -265,7 +265,7 @@ func (s *Service) ClosePoll(ctx context.Context, actor *ent.User, threadID int) 
 			return err
 		}
 		t := p.Edges.Thread
-		mod := CanModerate(actor)
+		mod := CanModerateThread(actor, t)
 		if t.DeletedAt != nil && !mod {
 			return ErrNotFound
 		}

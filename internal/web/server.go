@@ -301,7 +301,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	p.Ban = s.svc.Restriction(p.User)
 	p.Unverified = s.svc.NeedsVerify(p.User)
 	if p.CanMod() {
-		n, err := s.svc.OpenReportCount(r.Context())
+		n, err := s.svc.OpenReportCount(r.Context(), p.User)
 		if err != nil {
 			s.log.Warn("统计待处理举报失败", "err", err)
 		}

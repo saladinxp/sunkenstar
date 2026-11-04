@@ -28957,6 +28957,7 @@ type UserMutation struct {
 	frame                      *string
 	dm_open                    *bool
 	webauthn_id                *string
+	mod_boards                 *string
 	clearedFields              map[string]struct{}
 	sessions                   map[int]struct{}
 	removedsessions            map[int]struct{}
@@ -30266,6 +30267,42 @@ func (m *UserMutation) WebauthnIDCleared() bool {
 func (m *UserMutation) ResetWebauthnID() {
 	m.webauthn_id = nil
 	delete(m.clearedFields, user.FieldWebauthnID)
+}
+
+// SetModBoards sets the "mod_boards" field.
+func (m *UserMutation) SetModBoards(s string) {
+	m.mod_boards = &s
+}
+
+// ModBoards returns the value of the "mod_boards" field in the mutation.
+func (m *UserMutation) ModBoards() (r string, exists bool) {
+	v := m.mod_boards
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldModBoards returns the old "mod_boards" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldModBoards(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldModBoards is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldModBoards requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldModBoards: %w", err)
+	}
+	return oldValue.ModBoards, nil
+}
+
+// ResetModBoards resets all changes to the "mod_boards" field.
+func (m *UserMutation) ResetModBoards() {
+	m.mod_boards = nil
 }
 
 // AddSessionIDs adds the "sessions" edge to the Session entity by ids.
@@ -32246,7 +32283,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 26)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -32322,6 +32359,9 @@ func (m *UserMutation) Fields() []string {
 	if m.webauthn_id != nil {
 		fields = append(fields, user.FieldWebauthnID)
 	}
+	if m.mod_boards != nil {
+		fields = append(fields, user.FieldModBoards)
+	}
 	return fields
 }
 
@@ -32380,6 +32420,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.DmOpen()
 	case user.FieldWebauthnID:
 		return m.WebauthnID()
+	case user.FieldModBoards:
+		return m.ModBoards()
 	}
 	return nil, false
 }
@@ -32439,6 +32481,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldDmOpen(ctx)
 	case user.FieldWebauthnID:
 		return m.OldWebauthnID(ctx)
+	case user.FieldModBoards:
+		return m.OldModBoards(ctx)
 	}
 	return nil, fmt.Errorf("unknown User field %s", name)
 }
@@ -32622,6 +32666,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetWebauthnID(v)
+		return nil
+	case user.FieldModBoards:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetModBoards(v)
 		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)
@@ -32860,6 +32911,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldWebauthnID:
 		m.ResetWebauthnID()
+		return nil
+	case user.FieldModBoards:
+		m.ResetModBoards()
 		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)

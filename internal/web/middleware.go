@@ -229,10 +229,21 @@ func (s *Server) requireUser(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// requireMod 要求版主或管理员。
+// requireMod 要求全站版主或管理员。
 func (s *Server) requireMod(next http.HandlerFunc) http.HandlerFunc {
 	return s.requireUser(func(w http.ResponseWriter, r *http.Request) {
 		if !forum.CanModerate(currentUser(r.Context())) {
+			s.errorPage(w, r, http.StatusForbidden)
+			return
+		}
+		next(w, r)
+	})
+}
+
+// requireAnyMod 要求全站版主、管理员或者至少管着一个版块的版块版主；具体能不能动哪个主题，业务层再按版块查。
+func (s *Server) requireAnyMod(next http.HandlerFunc) http.HandlerFunc {
+	return s.requireUser(func(w http.ResponseWriter, r *http.Request) {
+		if !forum.IsModerator(currentUser(r.Context())) {
 			s.errorPage(w, r, http.StatusForbidden)
 			return
 		}

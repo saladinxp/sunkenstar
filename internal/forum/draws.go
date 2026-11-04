@@ -29,9 +29,9 @@ type DrawInput struct {
 	SkipAuthor bool // 不算楼主自己的回复
 }
 
-// CanDraw 表示 u 能在主题 t 里抽楼：楼主或版主，主题没删。
+// CanDraw 表示 u 能在主题 t 里抽楼：楼主或管得了这个版块的版主，主题没删。
 func CanDraw(u *ent.User, t *ent.Thread) bool {
-	return u != nil && t != nil && t.DeletedAt == nil && (u.ID == t.AuthorID || CanModerate(u))
+	return u != nil && t != nil && t.DeletedAt == nil && (u.ID == t.AuthorID || CanModerateThread(u, t))
 }
 
 type drawCand struct{ postID, floor, userID int }

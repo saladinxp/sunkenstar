@@ -359,7 +359,7 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 		if t.DeletedAt != nil {
 			return ErrNotFound
 		}
-		if t.Locked && !CanModerate(author) {
+		if t.Locked && !CanModerateThread(author, t) {
 			return ErrLocked
 		}
 		now := s.Now()

@@ -67,6 +67,8 @@ type User struct {
 	DmOpen bool `json:"dm_open,omitempty"`
 	// WebauthnID holds the value of the "webauthn_id" field.
 	WebauthnID *string `json:"webauthn_id,omitempty"`
+	// ModBoards holds the value of the "mod_boards" field.
+	ModBoards string `json:"mod_boards,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the UserQuery when eager-loading is set.
 	Edges        UserEdges `json:"edges"`
@@ -485,7 +487,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel:
 			values[i] = new(sql.NullInt64)
-		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldFrame, user.FieldWebauthnID:
+		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldFrame, user.FieldWebauthnID, user.FieldModBoards:
 			values[i] = new(sql.NullString)
 		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldBanUntil, user.FieldBanAt:
 			values[i] = new(sql.NullTime)
@@ -665,6 +667,12 @@ func (_m *User) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.WebauthnID = new(string)
 				*_m.WebauthnID = value.String
+			}
+		case user.FieldModBoards:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field mod_boards", values[i])
+			} else if value.Valid {
+				_m.ModBoards = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -967,6 +975,9 @@ func (_m *User) String() string {
 		builder.WriteString("webauthn_id=")
 		builder.WriteString(*v)
 	}
+	builder.WriteString(", ")
+	builder.WriteString("mod_boards=")
+	builder.WriteString(_m.ModBoards)
 	builder.WriteByte(')')
 	return builder.String()
 }

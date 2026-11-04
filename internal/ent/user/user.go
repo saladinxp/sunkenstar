@@ -65,6 +65,8 @@ const (
 	FieldDmOpen = "dm_open"
 	// FieldWebauthnID holds the string denoting the webauthn_id field in the database.
 	FieldWebauthnID = "webauthn_id"
+	// FieldModBoards holds the string denoting the mod_boards field in the database.
+	FieldModBoards = "mod_boards"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
 	EdgeSessions = "sessions"
 	// EdgeThreads holds the string denoting the threads edge name in mutations.
@@ -421,6 +423,7 @@ var Columns = []string{
 	FieldFrame,
 	FieldDmOpen,
 	FieldWebauthnID,
+	FieldModBoards,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -482,6 +485,10 @@ var (
 	DefaultDmOpen bool
 	// WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	WebauthnIDValidator func(string) error
+	// DefaultModBoards holds the default value on creation for the "mod_boards" field.
+	DefaultModBoards string
+	// ModBoardsValidator is a validator for the "mod_boards" field. It is called by the builders before save.
+	ModBoardsValidator func(string) error
 )
 
 // Role defines the type for the "role" enum field.
@@ -665,6 +672,11 @@ func ByDmOpen(opts ...sql.OrderTermOption) OrderOption {
 // ByWebauthnID orders the results by the webauthn_id field.
 func ByWebauthnID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldWebauthnID, opts...).ToFunc()
+}
+
+// ByModBoards orders the results by the mod_boards field.
+func ByModBoards(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldModBoards, opts...).ToFunc()
 }
 
 // BySessionsCount orders the results by sessions count.

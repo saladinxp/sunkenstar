@@ -369,6 +369,20 @@ func (_c *UserCreate) SetNillableWebauthnID(v *string) *UserCreate {
 	return _c
 }
 
+// SetModBoards sets the "mod_boards" field.
+func (_c *UserCreate) SetModBoards(v string) *UserCreate {
+	_c.mutation.SetModBoards(v)
+	return _c
+}
+
+// SetNillableModBoards sets the "mod_boards" field if the given value is not nil.
+func (_c *UserCreate) SetNillableModBoards(v *string) *UserCreate {
+	if v != nil {
+		_c.SetModBoards(*v)
+	}
+	return _c
+}
+
 // AddSessionIDs adds the "sessions" edge to the Session entity by IDs.
 func (_c *UserCreate) AddSessionIDs(ids ...int) *UserCreate {
 	_c.mutation.AddSessionIDs(ids...)
@@ -1004,6 +1018,10 @@ func (_c *UserCreate) defaults() {
 		v := user.DefaultDmOpen
 		_c.mutation.SetDmOpen(v)
 	}
+	if _, ok := _c.mutation.ModBoards(); !ok {
+		v := user.DefaultModBoards
+		_c.mutation.SetModBoards(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -1118,6 +1136,14 @@ func (_c *UserCreate) check() error {
 	if v, ok := _c.mutation.WebauthnID(); ok {
 		if err := user.WebauthnIDValidator(v); err != nil {
 			return &ValidationError{Name: "webauthn_id", err: fmt.Errorf(`ent: validator failed for field "User.webauthn_id": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ModBoards(); !ok {
+		return &ValidationError{Name: "mod_boards", err: errors.New(`ent: missing required field "User.mod_boards"`)}
+	}
+	if v, ok := _c.mutation.ModBoards(); ok {
+		if err := user.ModBoardsValidator(v); err != nil {
+			return &ValidationError{Name: "mod_boards", err: fmt.Errorf(`ent: validator failed for field "User.mod_boards": %w`, err)}
 		}
 	}
 	return nil
@@ -1246,6 +1272,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.WebauthnID(); ok {
 		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
 		_node.WebauthnID = &value
+	}
+	if value, ok := _c.mutation.ModBoards(); ok {
+		_spec.SetField(user.FieldModBoards, field.TypeString, value)
+		_node.ModBoards = value
 	}
 	if nodes := _c.mutation.SessionsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -2235,6 +2265,18 @@ func (u *UserUpsert) ClearWebauthnID() *UserUpsert {
 	return u
 }
 
+// SetModBoards sets the "mod_boards" field.
+func (u *UserUpsert) SetModBoards(v string) *UserUpsert {
+	u.Set(user.FieldModBoards, v)
+	return u
+}
+
+// UpdateModBoards sets the "mod_boards" field to the value that was provided on create.
+func (u *UserUpsert) UpdateModBoards() *UserUpsert {
+	u.SetExcluded(user.FieldModBoards)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -2697,6 +2739,20 @@ func (u *UserUpsertOne) UpdateWebauthnID() *UserUpsertOne {
 func (u *UserUpsertOne) ClearWebauthnID() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.ClearWebauthnID()
+	})
+}
+
+// SetModBoards sets the "mod_boards" field.
+func (u *UserUpsertOne) SetModBoards(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetModBoards(v)
+	})
+}
+
+// UpdateModBoards sets the "mod_boards" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateModBoards() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateModBoards()
 	})
 }
 
@@ -3328,6 +3384,20 @@ func (u *UserUpsertBulk) UpdateWebauthnID() *UserUpsertBulk {
 func (u *UserUpsertBulk) ClearWebauthnID() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.ClearWebauthnID()
+	})
+}
+
+// SetModBoards sets the "mod_boards" field.
+func (u *UserUpsertBulk) SetModBoards(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetModBoards(v)
+	})
+}
+
+// UpdateModBoards sets the "mod_boards" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateModBoards() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateModBoards()
 	})
 }
 

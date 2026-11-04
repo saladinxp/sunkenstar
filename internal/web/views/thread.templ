@@ -131,7 +131,7 @@ templ topicHero(d ThreadData) {
 				}
 			}
 		</div>
-		if d.Viewer.Mod() && d.Thread.DeletedAt == nil {
+		if d.Viewer.modIn(d.Thread) && d.Thread.DeletedAt == nil {
 			@ModBar(d)
 		}
 	</header>
@@ -302,8 +302,8 @@ templ topicSide(d ThreadData) {
 						<b>{ a.Username }</b>
 						<span>
 							{ i18n.T(ctx, "post.op") }
-							if roleKey(a) != "" {
-								· { i18n.T(ctx, roleKey(a)) }
+							if k := boardRoleKey(a, d.Thread.BoardID); k != "" {
+								· { i18n.T(ctx, k) }
 							}
 							· { "Lv" + itoa(forum.UserLevel(a).N) } { levelName(ctx, forum.UserLevel(a).N) }
 						</span>
@@ -415,8 +415,8 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				if post.AuthorID == t.AuthorID && post.Floor != 1 {
 					<span class="badge badge-op">{ i18n.T(ctx, "post.op") }</span>
 				}
-				if a := post.Edges.Author; a != nil && roleKey(a) != "" && !w.Anon {
-					<span class="badge">{ i18n.T(ctx, roleKey(a)) }</span>
+				if a := post.Edges.Author; a != nil && boardRoleKey(a, t.BoardID) != "" && !w.Anon {
+					<span class={ "badge", templ.KV("badge-bmod", boardModOnly(a)) }>{ i18n.T(ctx, boardRoleKey(a, t.BoardID)) }</span>
 				}
 				@whoReal(w)
 				@drawnBadge(t, post, v)
@@ -428,7 +428,7 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 			<a class={ floorClass(post.Floor) } href={ "#f" + itoa(post.Floor) }>{ floorLabel(ctx, post.Floor) }</a>
 			if post.DeletedAt != nil {
 				<p class="post-gone">{ i18n.T(ctx, deletedKey(post)) }</p>
-				if v.Mod() {
+				if v.modIn(t) {
 					<details class="post-gone-src">
 						<summary>{ i18n.T(ctx, "post.deleted_show") }</summary>
 						<div class="post-body">
@@ -491,7 +491,7 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 								<a href={ editURL(post.ID) } class="act">{ i18n.T(ctx, "post.edit") }</a>
 							}
 							if v.canDelete(t, post) {
-								@deleteMenu(post, v.deleteNeedsReason(post), "", "")
+								@deleteMenu(post, v.deleteNeedsReason(t, post), "", "")
 							}
 							if v.Reported[post.ID] {
 								<span class="act act-done">{ i18n.T(ctx, "report.done") }</span>
@@ -601,7 +601,7 @@ templ commentItem(t *ent.Thread, post *ent.Post, b CommentBlock, c *ent.Comment,
 			if v.canReplyComment(t, post, c) {
 				<a href={ commentFormURL(t.ID, post, c.ID) } rel="nofollow" class="cm-act" data-cm-open={ itoa(post.ID) } data-cm-to={ itoa(c.ID) } data-cm-name={ w.Name }>{ i18n.T(ctx, "post.reply") }</a>
 			}
-			if v.canDeleteComment(c) {
+			if v.canDeleteComment(t, c) {
 				<details class="act-menu cm-del">
 					<summary class="cm-act">{ i18n.T(ctx, "post.delete") }</summary>
 					<form method="post" action={ commentDeleteURL(c.ID) } hx-post={ commentDeleteURL(c.ID) } hx-target={ "#cm" + itoa(post.ID) } hx-swap="outerHTML" class="act-pop">
@@ -704,7 +704,7 @@ templ ReplyBox(p Page, d ThreadData) {
 	<section class="reply card" id="reply">
 		if d.Thread.DeletedAt != nil {
 			<p class="notice">{ i18n.T(ctx, "thread.deleted_notice") }</p>
-		} else if d.Thread.Locked && !d.Viewer.Mod() {
+		} else if d.Thread.Locked && !d.Viewer.modIn(d.Thread) {
 			<p class="notice">{ i18n.T(ctx, "thread.locked_notice") }</p>
 		} else if p.Ban != nil {
 			<p class="notice">{ banNotice(ctx, p.Ban) }</p>

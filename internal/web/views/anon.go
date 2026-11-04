@@ -66,7 +66,7 @@ type Who struct {
 	Anon bool      // 显示的是代号
 	// Glyph 是代号头像里的字（生物名字的最后一个字，英文是第一个字母）。
 	Glyph string
-	// Real 是代号后面的真实用户，只有看的人是版主（处理违规要用）或者就是他本人时才有，别人为 nil。
+	// Real 是代号后面的真实用户，只有看的人是管得了这个版块的版主（处理违规要用）或者就是他本人时才有，别人为 nil。
 	Real *ent.User
 	Self bool // 匿名时，看的人就是他本人
 }
@@ -74,13 +74,13 @@ type Who struct {
 // who 是主题 t 里的用户 u 该怎么显示。t 为 nil 时当作不匿名。
 func who(ctx context.Context, t *ent.Thread, u *ent.User) Who {
 	if t == nil {
-		return whoIn(ctx, 0, false, u)
+		return whoIn(ctx, 0, 0, false, u)
 	}
-	return whoIn(ctx, t.ID, t.Anonymous, u)
+	return whoIn(ctx, t.ID, t.BoardID, t.Anonymous, u)
 }
 
-// whoIn 和 who 一样，只是直接给主题 ID 和它是不是匿名主题。
-func whoIn(ctx context.Context, threadID int, anon bool, u *ent.User) Who {
+// whoIn 和 who 一样，只是直接给主题 ID、所在版块（不知道时为 0，只有全站版主看得到真名）和它是不是匿名主题。
+func whoIn(ctx context.Context, threadID, boardID int, anon bool, u *ent.User) Who {
 	if !anon {
 		return Who{Name: authorName(u), User: u}
 	}
@@ -93,7 +93,7 @@ func whoIn(ctx context.Context, threadID int, anon bool, u *ent.User) Who {
 		if st := anonOf(ctx); st != nil && st.viewer != nil {
 			if st.viewer.ID == u.ID {
 				w.Real, w.Self = u, true
-			} else if forum.CanModerate(st.viewer) {
+			} else if forum.CanModerateBoard(st.viewer, boardID) {
 				w.Real = u
 			}
 		}
@@ -104,7 +104,7 @@ func whoIn(ctx context.Context, threadID int, anon bool, u *ent.User) Who {
 
 // whoID 和 whoIn 一样，只是只知道用户 ID（比如星砂流水里的对方）。
 func whoID(ctx context.Context, threadID, userID int) Who {
-	return whoIn(ctx, threadID, true, &ent.User{ID: userID})
+	return whoIn(ctx, threadID, 0, true, &ent.User{ID: userID})
 }
 
 // aliasName 是代号编号的名字和头像字。编号小于 0 表示这个人在主题里没有代号（打赏、抽楼的人没说过话），

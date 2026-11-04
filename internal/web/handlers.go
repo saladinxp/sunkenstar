@@ -64,12 +64,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /p/{id}/edit", s.requireUser(s.editForm))
 	mux.HandleFunc("POST /p/{id}/edit", s.requireUser(s.editPost))
 	mux.HandleFunc("POST /p/{id}/delete", s.requireUser(s.deletePost))
-	mux.HandleFunc("POST /p/{id}/restore", s.requireMod(s.restorePost))
+	mux.HandleFunc("POST /p/{id}/restore", s.requireAnyMod(s.restorePost))
 	mux.HandleFunc("POST /p/{id}/report", s.requireUser(s.reportPost))
 	mux.HandleFunc("GET /p/{id}/comments", s.comments)
 	mux.HandleFunc("POST /p/{id}/comments", s.requireUser(s.addComment))
 	mux.HandleFunc("POST /c/{id}/delete", s.requireUser(s.deleteComment))
-	mux.HandleFunc("POST /t/{id}/mod", s.requireMod(s.moderateThread))
+	mux.HandleFunc("POST /t/{id}/mod", s.requireAnyMod(s.moderateThread))
 	mux.HandleFunc("GET /new", s.requireUser(s.newThreadForm))
 	mux.HandleFunc("POST /new", s.requireUser(s.createThread))
 	mux.HandleFunc("GET /search", s.search)
@@ -145,6 +145,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/boards", s.requireAdmin(s.createBoard))
 	mux.HandleFunc("GET /admin/boards/{id}", s.requireAdmin(s.boardEdit))
 	mux.HandleFunc("POST /admin/boards/{id}", s.requireAdmin(s.boardUpdate))
+	mux.HandleFunc("POST /admin/boards/{id}/mods", s.requireAdmin(s.boardMods))
 	mux.HandleFunc("POST /admin/mail/test", s.requireAdmin(s.mailTest))
 	mux.HandleFunc("POST /admin/hero", s.requireAdmin(s.heroSave))
 	mux.HandleFunc("POST /admin/hero/remove", s.requireAdmin(s.heroRemove))
@@ -157,8 +158,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/emoji/packs/{id}/upload", s.requireAdmin(s.emojiUpload))
 	mux.HandleFunc("POST /admin/emoji/items/{id}/rename", s.requireAdmin(s.emojiRename))
 	mux.HandleFunc("POST /admin/emoji/items/{id}/delete", s.requireAdmin(s.emojiDelete))
-	mux.HandleFunc("GET /admin/reports", s.requireMod(s.reports))
-	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireMod(s.dismissReports))
+	mux.HandleFunc("GET /admin/reports", s.requireAnyMod(s.reports))
+	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireAnyMod(s.dismissReports))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
 	mux.HandleFunc("GET /admin/log", s.requireMod(s.modLog))
 	mux.HandleFunc("GET /admin/update", s.requireAdmin(s.updatePanel))
@@ -236,11 +237,15 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 	}
 	opts := forum.ListOptions{Sort: d.Sort, Page: d.Page}
 	title := ""
+	var err error
 	if b != nil {
 		opts.BoardID = b.ID
 		title = b.Name
+		if d.Mods, err = s.svc.BoardMods(ctx, b.ID); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
 	}
-	var err error
 	if me != nil {
 		d.LoggedIn, opts.Viewer = true, me.ID
 		// 屏蔽的人发的主题不列出来（匿名主题照常列，见 forum.ListOptions.Hide）。
@@ -445,7 +450,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 			return
 		}
 	}
-	if v.Mod() {
+	if forum.CanModerateThread(v.User, t) {
 		if d.Boards, err = s.svc.Boards(ctx); err != nil {
 			s.serverError(w, r, err)
 			return
@@ -840,6 +845,9 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 	if d.Badges, err = s.svc.UserBadges(ctx, u.ID); err != nil {
 		return d, err
 	}
+	if d.ModOf, err = s.svc.ModBoardsOf(ctx, u); err != nil {
+		return d, err
+	}
 	d.Checkin = s.svc.CheckinStateOf(u)
 	if self {
 		d.IsSelf = true
@@ -1075,12 +1083,17 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 		s.serverError(w, r, err)
 		return
 	}
+	mods, err := s.svc.AllBoardMods(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	art, err := s.svc.HeroArt(ctx)
 	if err != nil {
 		s.log.Error("读首屏插画设置失败", "err", err)
 	}
 	d := views.AdminData{
-		Stats: stats, Boards: boards, DB: s.svc.Dialect(),
+		Stats: stats, Boards: boards, BoardMods: mods, DB: s.svc.Dialect(),
 		Form: views.BoardForm{Color: "ink"}, Palette: forum.Palette,
 		Update: s.updateData(),
 		Backup: s.backupData(r),
@@ -1150,13 +1163,75 @@ func (s *Server) boardEdit(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	f := views.BoardForm{Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Anonymous: b.Anonymous}
-	s.renderBoardEdit(w, r, http.StatusOK, b, f, nil)
+	s.renderBoardEdit(w, r, http.StatusOK, views.BoardEditData{Board: b, Form: boardFormOf(b)})
 }
 
-func (s *Server) renderBoardEdit(w http.ResponseWriter, r *http.Request, status int, b *ent.Board, f views.BoardForm, errs map[string]string) {
-	d := views.BoardEditData{Board: b, Form: f, Errors: errs, Palette: forum.Palette}
-	s.render(w, r, status, views.BoardEditPage(s.page(r, i18n.T(r.Context(), "admin.board_edit", b.Name)), d))
+func boardFormOf(b *ent.Board) views.BoardForm {
+	return views.BoardForm{Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Anonymous: b.Anonymous}
+}
+
+// renderBoardEdit 显示修改版块页，d 里填好版块、表单和出错信息，版主名单在这里查。
+func (s *Server) renderBoardEdit(w http.ResponseWriter, r *http.Request, status int, d views.BoardEditData) {
+	var err error
+	if d.Mods, err = s.svc.BoardMods(r.Context(), d.Board.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d.Palette = forum.Palette
+	s.render(w, r, status, views.BoardEditPage(s.page(r, i18n.T(r.Context(), "admin.board_edit", d.Board.Name)), d))
+}
+
+// boardMods 添加（op=add）或撤掉（op=remove）一个版块版主，按用户名。成功了回到修改版块页的版主名单。
+func (s *Server) boardMods(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	b, err := s.svc.Board(ctx, id)
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	op := r.PostFormValue("op")
+	if op != "add" && op != "remove" {
+		http.Error(w, "unknown op", http.StatusBadRequest)
+		return
+	}
+	name := strings.TrimSpace(r.PostFormValue("username"))
+	fail := func(status int, key string) {
+		d := views.BoardEditData{Board: b, Form: boardFormOf(b), ModErr: key}
+		if op == "add" {
+			d.ModName = name
+		}
+		s.renderBoardEdit(w, r, status, d)
+	}
+	target, err := s.svc.UserByName(ctx, name)
+	if errors.Is(err, forum.ErrNotFound) {
+		fail(http.StatusUnprocessableEntity, "boardmod.err_nouser")
+		return
+	}
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	_, err = s.svc.SetBoardMod(ctx, currentUser(ctx), b.ID, target, op == "add")
+	switch {
+	case errors.Is(err, forum.ErrBoardModStaff):
+		fail(http.StatusUnprocessableEntity, "boardmod.err_staff")
+		return
+	case errors.Is(err, forum.ErrBoardModLimit):
+		fail(http.StatusUnprocessableEntity, "boardmod.err_limit")
+		return
+	case err != nil:
+		s.handleErr(w, r, err)
+		return
+	}
+	redirect(w, r, "/admin/boards/"+strconv.Itoa(b.ID)+"#mods")
 }
 
 // boardUpdate 保存版块的修改，回到管理页的版块列表。
@@ -1188,7 +1263,7 @@ func (s *Server) boardUpdate(w http.ResponseWriter, r *http.Request) {
 	})
 	var fe forum.FormError
 	if errors.As(err, &fe) {
-		s.renderBoardEdit(w, r, http.StatusUnprocessableEntity, b, f, fe)
+		s.renderBoardEdit(w, r, http.StatusUnprocessableEntity, views.BoardEditData{Board: b, Form: f, Errors: fe})
 		return
 	}
 	if err != nil {

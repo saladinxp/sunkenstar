@@ -58,6 +58,9 @@ func (User) Fields() []ent.Field {
 		// webauthn_id 是 Passkey 用的用户句柄：随机 32 字节的 base64url，第一次添加 Passkey 时生成。
 		// 不用数据库 ID，免得通过 Passkey 泄露注册顺序。
 		field.String("webauthn_id").MaxLen(64).Optional().Nillable().Unique(),
+		// 当版主的版块（版块版主）："," + 版块 ID + "," 连起来，比如 ",3,7,"，空表示不是哪个版块的版主。
+		// 全站版主（role=moderator）和管理员不用填，本来就管所有版块。见 forum 包 boardmods.go。
+		field.String("mod_boards").MaxLen(1000).Default(""),
 	}
 }
 

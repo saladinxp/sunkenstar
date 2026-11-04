@@ -69,6 +69,7 @@ templ AdminPage(p Page, d AdminData) {
 							<tr>
 								<th>{ i18n.T(ctx, "admin.name") }</th>
 								<th>{ i18n.T(ctx, "admin.slug") }</th>
+								<th class="hide-sm">{ i18n.T(ctx, "boardmod.label") }</th>
 								<th class="num">{ i18n.T(ctx, "admin.threads") }</th>
 								<th class="num">{ i18n.T(ctx, "admin.position") }</th>
 								<th><span class="sr-only">{ i18n.T(ctx, "admin.edit") }</span></th>
@@ -87,6 +88,9 @@ templ AdminPage(p Page, d AdminData) {
 										}
 									</td>
 									<td class="muted"><code>{ b.Slug }</code></td>
+									<td class="hide-sm">
+										@adminBoardMods(d.BoardMods[b.ID])
+									</td>
 									<td class="num">{ itoa(b.ThreadCount) }</td>
 									<td class="num muted">{ itoa(b.Position) }</td>
 									<td class="num"><a class="btn btn-ghost btn-sm" href={ templ.SafeURL(boardEditURL(b.ID)) }>{ i18n.T(ctx, "admin.edit") }</a></td>
@@ -759,8 +763,10 @@ templ modHead(p Page, on ModTab) {
 			{ i18n.T(ctx, "mod.tab.reports") }
 			@reportCount(p)
 		</a>
-		<a href="/admin/bans" class={ templ.KV("on", on == TabBans) }>{ i18n.T(ctx, "mod.tab.bans") }</a>
-		<a href="/admin/log" class={ templ.KV("on", on == TabLog) }>{ i18n.T(ctx, "mod.tab.log") }</a>
+		if p.SiteMod() {
+			<a href="/admin/bans" class={ templ.KV("on", on == TabBans) }>{ i18n.T(ctx, "mod.tab.bans") }</a>
+			<a href="/admin/log" class={ templ.KV("on", on == TabLog) }>{ i18n.T(ctx, "mod.tab.log") }</a>
+		}
 	</nav>
 }
 

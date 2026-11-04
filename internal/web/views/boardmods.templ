@@ -1,0 +1,110 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// shieldIcon 是版主的小盾牌。
+templ shieldIcon(size string) {
+	<svg class="shield" viewBox="0 0 24 24" width={ size } height={ size } aria-hidden="true" focusable="false">
+		<path d="M12 3.2 5 6v5.2c0 4.4 2.9 8.2 7 9.6 4.1-1.4 7-5.2 7-9.6V6l-7-2.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path>
+		<path d="m9 12 2.1 2.1L15.2 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+	</svg>
+}
+
+// boardModsLine 是版块页顶上的"版主"一行：小头像加名字，没有版块版主就不显示。
+templ boardModsLine(mods []*ent.User) {
+	if len(mods) > 0 {
+		<p class="board-mods-line">
+			<span class="board-mods-label">
+				@shieldIcon("13")
+				{ i18n.T(ctx, "boardmod.label") }
+			</span>
+			for _, u := range mods {
+				<a class="board-mod" href={ templ.SafeURL(userURL(u.Username)) }>
+					<span class={ avatarClass(u.Username) + " av-xs" } aria-hidden="true">{ initial(u.Username) }</span>
+					{ u.Username }
+				</a>
+			}
+		</p>
+	}
+}
+
+// profileModOf 是个人主页资料卡上"管理 某某版块"一行。
+templ profileModOf(boards []*ent.Board) {
+	if len(boards) > 0 {
+		<p class="profile-modof">
+			@shieldIcon("13")
+			<span>{ i18n.T(ctx, "boardmod.profile") }</span>
+			for _, b := range boards {
+				<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+			}
+		</p>
+	}
+}
+
+// adminBoardMods 是后台版块列表里"版主"一栏：最多列三个名字，多的写"等 N 人"。
+templ adminBoardMods(mods []*ent.User) {
+	if len(mods) == 0 {
+		<span class="muted">—</span>
+	} else {
+		<span class="admin-bmods">
+			for i, u := range mods {
+				if i < 3 {
+					<a href={ templ.SafeURL(userURL(u.Username)) }>{ u.Username }</a>
+				}
+			}
+			if len(mods) > 3 {
+				<span class="muted">{ i18n.T(ctx, "boardmod.more", len(mods)) }</span>
+			}
+		</span>
+	}
+}
+
+// boardModsPanel 是修改版块页下面的版主名单：按用户名添加，每个人后面一个"撤掉"。
+// 全站版主和管理员本来就管所有版块，这里只列版块版主。
+templ boardModsPanel(d BoardEditData) {
+	<section class="card board-mods" id="mods">
+		<header class="board-mods-head">
+			<h2>
+				@shieldIcon("16")
+				{ i18n.T(ctx, "boardmod.heading") }
+				<span class="board-mods-count num">{ itoa(len(d.Mods)) }/{ itoa(forum.MaxBoardMods) }</span>
+			</h2>
+			<p class="hint">{ i18n.T(ctx, "boardmod.hint") }</p>
+		</header>
+		if len(d.Mods) == 0 {
+			<p class="muted board-mods-empty">{ i18n.T(ctx, "boardmod.empty") }</p>
+		} else {
+			<ul class="board-mods-list">
+				for _, u := range d.Mods {
+					<li>
+						<a class="board-mods-who" href={ templ.SafeURL(userURL(u.Username)) }>
+							<span class={ avatarClass(u.Username) + " av-sm" } aria-hidden="true">{ initial(u.Username) }</span>
+							<b>{ u.Username }</b>
+						</a>
+						<span class="muted board-mods-also">{ boardModAlso(ctx, u, d.Board.ID) }</span>
+						<form method="post" action={ templ.SafeURL(boardModsURL(d.Board.ID)) } class="inline">
+							<input type="hidden" name="op" value="remove"/>
+							<input type="hidden" name="username" value={ u.Username }/>
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "boardmod.remove") }</button>
+						</form>
+					</li>
+				}
+			</ul>
+		}
+		if len(d.Mods) < forum.MaxBoardMods {
+			<form method="post" action={ templ.SafeURL(boardModsURL(d.Board.ID)) } class="board-mods-add">
+				<input type="hidden" name="op" value="add"/>
+				<label class="sr-only" for="mod-username">{ i18n.T(ctx, "boardmod.username") }</label>
+				<input id="mod-username" name="username" type="text" value={ d.ModName } placeholder={ i18n.T(ctx, "boardmod.username") } required maxlength="40" autocomplete="off" aria-invalid?={ d.ModErr != "" }/>
+				<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "boardmod.add") }</button>
+			</form>
+		}
+		if d.ModErr != "" {
+			<p class="field-err" role="alert">{ i18n.T(ctx, d.ModErr) }</p>
+		}
+	</section>
+}
