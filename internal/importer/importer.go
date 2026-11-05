@@ -64,6 +64,8 @@ type Thread struct {
 	Pinned   bool
 	Locked   bool
 	Deleted  bool
+	// Featured 是精华帖（Discuz 的 digest）。旧论坛不记加精的时间，导进来时当作发帖时间。
+	Featured bool
 }
 
 // Post 是旧论坛的一层楼。Order 决定同一个主题里的先后（同样时按 ID），楼层号导入时重新编。
@@ -540,7 +542,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 	pw, err := backup.NewPackageWriter(w, x.Kind, opt.Version, []backup.Table{
 		{Name: "users", Columns: []string{"id", "created_at", "updated_at", "username", "username_key", "email", "password_hash", "role", "ban_kind", "ban_until", "ban_at", "email_verified"}},
 		{Name: "boards", Columns: []string{"id", "created_at", "updated_at", "slug", "name", "description", "position", "thread_count"}},
-		{Name: "threads", Columns: []string{"id", "created_at", "updated_at", "title", "board_id", "author_id", "reply_count", "reaction_count", "hot_score", "pinned", "locked", "last_post_at", "last_poster_id", "deleted_at"}},
+		{Name: "threads", Columns: []string{"id", "created_at", "updated_at", "title", "board_id", "author_id", "reply_count", "reaction_count", "hot_score", "pinned", "locked", "last_post_at", "last_poster_id", "deleted_at", "featured_at"}},
 		{Name: "posts", Columns: []string{"id", "created_at", "updated_at", "thread_id", "author_id", "floor", "body", "body_html", "edited_at", "deleted_at"}},
 		{Name: "reactions", Columns: []string{"id", "post_id", "user_id", "emoji", "created_at"}},
 		{Name: "settings", Columns: []string{"id", "key", "value", "updated_at"}},
@@ -600,9 +602,12 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 				if last.Before(created) {
 					last = created
 				}
-				var deleted any
+				var deleted, featured any
 				if t.Deleted {
 					deleted = now
+				}
+				if t.Featured {
+					featured = created
 				}
 				title := cleanLine(t.Title)
 				if utf8.RuneCountInString(title) > 120 {
@@ -613,7 +618,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 				}
 				replies := t.posts - 1
 				hot := forum.HotScore(replies, t.reactions, created, now)
-				if err := pw.Row(id, created, last, title, t.board, t.AuthorID, replies, t.reactions, hot, t.Pinned, t.Locked, last, lastBy, deleted); err != nil {
+				if err := pw.Row(id, created, last, title, t.board, t.AuthorID, replies, t.reactions, hot, t.Pinned, t.Locked, last, lastBy, deleted, featured); err != nil {
 					return nil, err
 				}
 			}

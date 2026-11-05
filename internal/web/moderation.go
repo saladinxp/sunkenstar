@@ -136,7 +136,7 @@ func (s *Server) restorePost(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, views.FloorURL(t.ID, p.Floor))
 }
 
-// moderateThread 处理帖子页标题区的版务按钮：置顶、锁定、移动，以及恢复已删除的主题。
+// moderateThread 处理帖子页标题区的版务按钮：置顶、加精、锁定、移动，以及恢复已删除的主题。
 func (s *Server) moderateThread(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	if !ok {
@@ -154,6 +154,10 @@ func (s *Server) moderateThread(w http.ResponseWriter, r *http.Request) {
 		_, err = s.svc.SetPinned(ctx, me, id, true)
 	case "unpin":
 		_, err = s.svc.SetPinned(ctx, me, id, false)
+	case "feature":
+		_, err = s.svc.SetFeatured(ctx, me, id, true)
+	case "unfeature":
+		_, err = s.svc.SetFeatured(ctx, me, id, false)
 	case "lock":
 		_, err = s.svc.SetLocked(ctx, me, id, true)
 	case "unlock":

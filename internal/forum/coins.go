@@ -23,7 +23,7 @@ import (
 	"sunkenstar/internal/ent/user"
 )
 
-// 星砂：站内虚拟币。只能在站里挣（签到、升级、主题被捞成今日沉星、别人打赏），在站里花（打赏别人、买头像框），
+// 星砂：站内虚拟币。只能在站里挣（签到、升级、主题被捞成今日沉星、主题被加精、别人打赏），在站里花（打赏别人、买头像框），
 // 不能充值也不能提现，所以不涉及钱。用户表上的 coins 是流水（coin_logs）的和；扣的时候用"余额够才扣"的
 // 条件更新，两个请求同时扣也不会扣成负数。
 //
@@ -336,7 +336,7 @@ func (s *Service) tipNotify(ctx context.Context, tx *ent.Tx, to, from, postID in
 			Exec(ctx)
 	case err != nil:
 		return err
-	case old.ReadAt == nil && (old.Kind == notification.KindDraw || old.Kind == notification.KindSalvage):
+	case old.ReadAt == nil && (old.Kind == notification.KindDraw || old.Kind == notification.KindSalvage || old.Kind == notification.KindFeatured):
 		return nil
 	default:
 		err = tx.Notification.UpdateOne(old).

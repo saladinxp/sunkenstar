@@ -23921,6 +23921,9 @@ type ThreadMutation struct {
 	addhot_score        *float64
 	pinned              *bool
 	locked              *bool
+	featured_at         *time.Time
+	featured_by         *int
+	addfeatured_by      *int
 	last_post_at        *time.Time
 	video_url           *string
 	video_cover         *string
@@ -24546,6 +24549,125 @@ func (m *ThreadMutation) OldLocked(ctx context.Context) (v bool, err error) {
 // ResetLocked resets all changes to the "locked" field.
 func (m *ThreadMutation) ResetLocked() {
 	m.locked = nil
+}
+
+// SetFeaturedAt sets the "featured_at" field.
+func (m *ThreadMutation) SetFeaturedAt(t time.Time) {
+	m.featured_at = &t
+}
+
+// FeaturedAt returns the value of the "featured_at" field in the mutation.
+func (m *ThreadMutation) FeaturedAt() (r time.Time, exists bool) {
+	v := m.featured_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFeaturedAt returns the old "featured_at" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldFeaturedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFeaturedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFeaturedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFeaturedAt: %w", err)
+	}
+	return oldValue.FeaturedAt, nil
+}
+
+// ClearFeaturedAt clears the value of the "featured_at" field.
+func (m *ThreadMutation) ClearFeaturedAt() {
+	m.featured_at = nil
+	m.clearedFields[thread.FieldFeaturedAt] = struct{}{}
+}
+
+// FeaturedAtCleared returns if the "featured_at" field was cleared in this mutation.
+func (m *ThreadMutation) FeaturedAtCleared() bool {
+	_, ok := m.clearedFields[thread.FieldFeaturedAt]
+	return ok
+}
+
+// ResetFeaturedAt resets all changes to the "featured_at" field.
+func (m *ThreadMutation) ResetFeaturedAt() {
+	m.featured_at = nil
+	delete(m.clearedFields, thread.FieldFeaturedAt)
+}
+
+// SetFeaturedBy sets the "featured_by" field.
+func (m *ThreadMutation) SetFeaturedBy(i int) {
+	m.featured_by = &i
+	m.addfeatured_by = nil
+}
+
+// FeaturedBy returns the value of the "featured_by" field in the mutation.
+func (m *ThreadMutation) FeaturedBy() (r int, exists bool) {
+	v := m.featured_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFeaturedBy returns the old "featured_by" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldFeaturedBy(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFeaturedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFeaturedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFeaturedBy: %w", err)
+	}
+	return oldValue.FeaturedBy, nil
+}
+
+// AddFeaturedBy adds i to the "featured_by" field.
+func (m *ThreadMutation) AddFeaturedBy(i int) {
+	if m.addfeatured_by != nil {
+		*m.addfeatured_by += i
+	} else {
+		m.addfeatured_by = &i
+	}
+}
+
+// AddedFeaturedBy returns the value that was added to the "featured_by" field in this mutation.
+func (m *ThreadMutation) AddedFeaturedBy() (r int, exists bool) {
+	v := m.addfeatured_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearFeaturedBy clears the value of the "featured_by" field.
+func (m *ThreadMutation) ClearFeaturedBy() {
+	m.featured_by = nil
+	m.addfeatured_by = nil
+	m.clearedFields[thread.FieldFeaturedBy] = struct{}{}
+}
+
+// FeaturedByCleared returns if the "featured_by" field was cleared in this mutation.
+func (m *ThreadMutation) FeaturedByCleared() bool {
+	_, ok := m.clearedFields[thread.FieldFeaturedBy]
+	return ok
+}
+
+// ResetFeaturedBy resets all changes to the "featured_by" field.
+func (m *ThreadMutation) ResetFeaturedBy() {
+	m.featured_by = nil
+	m.addfeatured_by = nil
+	delete(m.clearedFields, thread.FieldFeaturedBy)
 }
 
 // SetLastPostAt sets the "last_post_at" field.
@@ -25777,7 +25899,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 28)
+	fields := make([]string, 0, 30)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -25810,6 +25932,12 @@ func (m *ThreadMutation) Fields() []string {
 	}
 	if m.locked != nil {
 		fields = append(fields, thread.FieldLocked)
+	}
+	if m.featured_at != nil {
+		fields = append(fields, thread.FieldFeaturedAt)
+	}
+	if m.featured_by != nil {
+		fields = append(fields, thread.FieldFeaturedBy)
 	}
 	if m.last_post_at != nil {
 		fields = append(fields, thread.FieldLastPostAt)
@@ -25892,6 +26020,10 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.Pinned()
 	case thread.FieldLocked:
 		return m.Locked()
+	case thread.FieldFeaturedAt:
+		return m.FeaturedAt()
+	case thread.FieldFeaturedBy:
+		return m.FeaturedBy()
 	case thread.FieldLastPostAt:
 		return m.LastPostAt()
 	case thread.FieldLastPosterID:
@@ -25957,6 +26089,10 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldPinned(ctx)
 	case thread.FieldLocked:
 		return m.OldLocked(ctx)
+	case thread.FieldFeaturedAt:
+		return m.OldFeaturedAt(ctx)
+	case thread.FieldFeaturedBy:
+		return m.OldFeaturedBy(ctx)
 	case thread.FieldLastPostAt:
 		return m.OldLastPostAt(ctx)
 	case thread.FieldLastPosterID:
@@ -26076,6 +26212,20 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLocked(v)
+		return nil
+	case thread.FieldFeaturedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFeaturedAt(v)
+		return nil
+	case thread.FieldFeaturedBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFeaturedBy(v)
 		return nil
 	case thread.FieldLastPostAt:
 		v, ok := value.(time.Time)
@@ -26216,6 +26366,9 @@ func (m *ThreadMutation) AddedFields() []string {
 	if m.addhot_score != nil {
 		fields = append(fields, thread.FieldHotScore)
 	}
+	if m.addfeatured_by != nil {
+		fields = append(fields, thread.FieldFeaturedBy)
+	}
 	if m.addvideo_duration != nil {
 		fields = append(fields, thread.FieldVideoDuration)
 	}
@@ -26241,6 +26394,8 @@ func (m *ThreadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedBookmarkCount()
 	case thread.FieldHotScore:
 		return m.AddedHotScore()
+	case thread.FieldFeaturedBy:
+		return m.AddedFeaturedBy()
 	case thread.FieldVideoDuration:
 		return m.AddedVideoDuration()
 	case thread.FieldAnonSeq:
@@ -26284,6 +26439,13 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddHotScore(v)
 		return nil
+	case thread.FieldFeaturedBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFeaturedBy(v)
+		return nil
 	case thread.FieldVideoDuration:
 		v, ok := value.(int)
 		if !ok {
@@ -26313,6 +26475,12 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *ThreadMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(thread.FieldFeaturedAt) {
+		fields = append(fields, thread.FieldFeaturedAt)
+	}
+	if m.FieldCleared(thread.FieldFeaturedBy) {
+		fields = append(fields, thread.FieldFeaturedBy)
+	}
 	if m.FieldCleared(thread.FieldLastPosterID) {
 		fields = append(fields, thread.FieldLastPosterID)
 	}
@@ -26336,6 +26504,12 @@ func (m *ThreadMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *ThreadMutation) ClearField(name string) error {
 	switch name {
+	case thread.FieldFeaturedAt:
+		m.ClearFeaturedAt()
+		return nil
+	case thread.FieldFeaturedBy:
+		m.ClearFeaturedBy()
+		return nil
 	case thread.FieldLastPosterID:
 		m.ClearLastPosterID()
 		return nil
@@ -26385,6 +26559,12 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldLocked:
 		m.ResetLocked()
+		return nil
+	case thread.FieldFeaturedAt:
+		m.ResetFeaturedAt()
+		return nil
+	case thread.FieldFeaturedBy:
+		m.ResetFeaturedBy()
 		return nil
 	case thread.FieldLastPostAt:
 		m.ResetLastPostAt()

@@ -2869,3 +2869,9 @@ form.board-mods-add input[type=text] { flex: 1 1 auto; min-width: 0; max-width: 
   .draft-note[data-state="saved"], .draft-note .draft-restored { display: none; }
   .draft-note { flex: none; }
 }
+
+/* ---- 精华 ---- */
+/* 精华帖的标记：橙色描边加一颗小宝石，和置顶（实心强调色）、竞猜（金色）、红色的版块标签分得开 */
+.tag-feat { border-color: color-mix(in srgb, var(--p-orange) 55%, transparent); background: color-mix(in srgb, var(--p-orange) 12%, transparent); color: color-mix(in srgb, var(--p-orange) 78%, var(--ink)); }
+.tag-feat svg { margin: 0 3px 0 -1px; vertical-align: -1px; }
+.topic-title .tag-feat svg { vertical-align: 0; }

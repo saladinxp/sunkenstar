@@ -23,19 +23,20 @@ import (
 type Sort string
 
 const (
-	SortHot    Sort = "hot"    // 热门：按热度
-	SortActive Sort = "active" // 最新回复：按最后回复时间
-	SortNew    Sort = "new"    // 新帖：按发帖时间
-	SortFollow Sort = "follow" // 关注：关注的人发的主题和关注的主题，按最后回复时间（要登录）
+	SortHot      Sort = "hot"      // 热门：按热度
+	SortActive   Sort = "active"   // 最新回复：按最后回复时间
+	SortNew      Sort = "new"      // 新帖：按发帖时间
+	SortFeatured Sort = "featured" // 精华：只有精华帖，按加精的时间
+	SortFollow   Sort = "follow"   // 关注：关注的人发的主题和关注的主题，按最后回复时间（要登录）
 )
 
 // Sorts 是页面上标签页的顺序（游客看到的）。
-var Sorts = []Sort{SortHot, SortActive, SortNew}
+var Sorts = []Sort{SortHot, SortActive, SortNew, SortFeatured}
 
 // SortsFor 是标签页：登录的人多一个"关注"。
 func SortsFor(loggedIn bool) []Sort {
 	if loggedIn {
-		return []Sort{SortHot, SortActive, SortNew, SortFollow}
+		return []Sort{SortHot, SortActive, SortNew, SortFeatured, SortFollow}
 	}
 	return Sorts
 }
@@ -43,7 +44,7 @@ func SortsFor(loggedIn bool) []Sort {
 // ParseSort 解析排序参数，不认识的值当作热门。
 func ParseSort(s string) Sort {
 	switch Sort(s) {
-	case SortActive, SortNew, SortFollow:
+	case SortActive, SortNew, SortFeatured, SortFollow:
 		return Sort(s)
 	}
 	return SortHot
@@ -68,7 +69,7 @@ type ListOptions struct {
 	Hide []int
 }
 
-// ListThreads 返回一页主题，以及是否还有下一页。置顶帖排在前面（个人主页除外）。
+// ListThreads 返回一页主题，以及是否还有下一页。置顶帖排在前面（个人主页、"关注"和"精华"除外）。
 func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread, bool, error) {
 	if o.Page < 1 {
 		o.Page = 1
@@ -89,12 +90,17 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 			thread.HasWatchesWith(threadwatch.UserID(o.Viewer)),
 		))
 	}
+	if o.Sort == SortFeatured {
+		q = q.Where(thread.FeaturedAtNotNil())
+	}
 	if o.AuthorID != 0 {
 		q = q.Where(thread.AuthorID(o.AuthorID))
-	} else if o.Sort != SortFollow {
+	} else if o.Sort != SortFollow && o.Sort != SortFeatured {
 		q = q.Order(thread.ByPinned(entsql.OrderDesc()))
 	}
 	switch o.Sort {
+	case SortFeatured:
+		q = q.Order(thread.ByFeaturedAt(entsql.OrderDesc()))
 	case SortActive, SortFollow:
 		q = q.Order(thread.ByLastPostAt(entsql.OrderDesc()))
 	case SortNew:

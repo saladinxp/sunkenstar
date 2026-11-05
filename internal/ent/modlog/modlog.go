@@ -85,34 +85,36 @@ type Action string
 
 // Action values.
 const (
-	ActionThreadPin      Action = "thread_pin"
-	ActionThreadUnpin    Action = "thread_unpin"
-	ActionThreadLock     Action = "thread_lock"
-	ActionThreadUnlock   Action = "thread_unlock"
-	ActionThreadMove     Action = "thread_move"
-	ActionThreadDelete   Action = "thread_delete"
-	ActionThreadRestore  Action = "thread_restore"
-	ActionThreadEdit     Action = "thread_edit"
-	ActionPostDelete     Action = "post_delete"
-	ActionPostRestore    Action = "post_restore"
-	ActionPostEdit       Action = "post_edit"
-	ActionUserRole       Action = "user_role"
-	ActionUserMute       Action = "user_mute"
-	ActionUserBan        Action = "user_ban"
-	ActionUserUnban      Action = "user_unban"
-	ActionUserPurge      Action = "user_purge"
-	ActionReportDismiss  Action = "report_dismiss"
-	ActionUserResetLink  Action = "user_reset_link"
-	ActionUserVerify     Action = "user_verify"
-	ActionCommentDelete  Action = "comment_delete"
-	ActionUserTitle      Action = "user_title"
-	ActionPollClose      Action = "poll_close"
-	ActionUserCoins      Action = "user_coins"
-	ActionWagerClose     Action = "wager_close"
-	ActionWagerSettle    Action = "wager_settle"
-	ActionWagerVoid      Action = "wager_void"
-	ActionBoardModAdd    Action = "board_mod_add"
-	ActionBoardModRemove Action = "board_mod_remove"
+	ActionThreadPin       Action = "thread_pin"
+	ActionThreadUnpin     Action = "thread_unpin"
+	ActionThreadLock      Action = "thread_lock"
+	ActionThreadUnlock    Action = "thread_unlock"
+	ActionThreadMove      Action = "thread_move"
+	ActionThreadDelete    Action = "thread_delete"
+	ActionThreadRestore   Action = "thread_restore"
+	ActionThreadEdit      Action = "thread_edit"
+	ActionPostDelete      Action = "post_delete"
+	ActionPostRestore     Action = "post_restore"
+	ActionPostEdit        Action = "post_edit"
+	ActionUserRole        Action = "user_role"
+	ActionUserMute        Action = "user_mute"
+	ActionUserBan         Action = "user_ban"
+	ActionUserUnban       Action = "user_unban"
+	ActionUserPurge       Action = "user_purge"
+	ActionReportDismiss   Action = "report_dismiss"
+	ActionUserResetLink   Action = "user_reset_link"
+	ActionUserVerify      Action = "user_verify"
+	ActionCommentDelete   Action = "comment_delete"
+	ActionUserTitle       Action = "user_title"
+	ActionPollClose       Action = "poll_close"
+	ActionUserCoins       Action = "user_coins"
+	ActionWagerClose      Action = "wager_close"
+	ActionWagerSettle     Action = "wager_settle"
+	ActionWagerVoid       Action = "wager_void"
+	ActionBoardModAdd     Action = "board_mod_add"
+	ActionBoardModRemove  Action = "board_mod_remove"
+	ActionThreadFeature   Action = "thread_feature"
+	ActionThreadUnfeature Action = "thread_unfeature"
 )
 
 func (a Action) String() string {
@@ -122,7 +124,7 @@ func (a Action) String() string {
 // ActionValidator is a validator for the "action" field enum values. It is called by the builders before save.
 func ActionValidator(a Action) error {
 	switch a {
-	case ActionThreadPin, ActionThreadUnpin, ActionThreadLock, ActionThreadUnlock, ActionThreadMove, ActionThreadDelete, ActionThreadRestore, ActionThreadEdit, ActionPostDelete, ActionPostRestore, ActionPostEdit, ActionUserRole, ActionUserMute, ActionUserBan, ActionUserUnban, ActionUserPurge, ActionReportDismiss, ActionUserResetLink, ActionUserVerify, ActionCommentDelete, ActionUserTitle, ActionPollClose, ActionUserCoins, ActionWagerClose, ActionWagerSettle, ActionWagerVoid, ActionBoardModAdd, ActionBoardModRemove:
+	case ActionThreadPin, ActionThreadUnpin, ActionThreadLock, ActionThreadUnlock, ActionThreadMove, ActionThreadDelete, ActionThreadRestore, ActionThreadEdit, ActionPostDelete, ActionPostRestore, ActionPostEdit, ActionUserRole, ActionUserMute, ActionUserBan, ActionUserUnban, ActionUserPurge, ActionReportDismiss, ActionUserResetLink, ActionUserVerify, ActionCommentDelete, ActionUserTitle, ActionPollClose, ActionUserCoins, ActionWagerClose, ActionWagerSettle, ActionWagerVoid, ActionBoardModAdd, ActionBoardModRemove, ActionThreadFeature, ActionThreadUnfeature:
 		return nil
 	default:
 		return fmt.Errorf("modlog: invalid enum value for action field: %q", a)

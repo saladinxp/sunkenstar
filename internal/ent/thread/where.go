@@ -110,6 +110,16 @@ func Locked(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldLocked, v))
 }
 
+// FeaturedAt applies equality check predicate on the "featured_at" field. It's identical to FeaturedAtEQ.
+func FeaturedAt(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldFeaturedAt, v))
+}
+
+// FeaturedBy applies equality check predicate on the "featured_by" field. It's identical to FeaturedByEQ.
+func FeaturedBy(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldFeaturedBy, v))
+}
+
 // LastPostAt applies equality check predicate on the "last_post_at" field. It's identical to LastPostAtEQ.
 func LastPostAt(v time.Time) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldLastPostAt, v))
@@ -558,6 +568,106 @@ func LockedEQ(v bool) predicate.Thread {
 // LockedNEQ applies the NEQ predicate on the "locked" field.
 func LockedNEQ(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldNEQ(FieldLocked, v))
+}
+
+// FeaturedAtEQ applies the EQ predicate on the "featured_at" field.
+func FeaturedAtEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldFeaturedAt, v))
+}
+
+// FeaturedAtNEQ applies the NEQ predicate on the "featured_at" field.
+func FeaturedAtNEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldFeaturedAt, v))
+}
+
+// FeaturedAtIn applies the In predicate on the "featured_at" field.
+func FeaturedAtIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldFeaturedAt, vs...))
+}
+
+// FeaturedAtNotIn applies the NotIn predicate on the "featured_at" field.
+func FeaturedAtNotIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldFeaturedAt, vs...))
+}
+
+// FeaturedAtGT applies the GT predicate on the "featured_at" field.
+func FeaturedAtGT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldFeaturedAt, v))
+}
+
+// FeaturedAtGTE applies the GTE predicate on the "featured_at" field.
+func FeaturedAtGTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldFeaturedAt, v))
+}
+
+// FeaturedAtLT applies the LT predicate on the "featured_at" field.
+func FeaturedAtLT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldFeaturedAt, v))
+}
+
+// FeaturedAtLTE applies the LTE predicate on the "featured_at" field.
+func FeaturedAtLTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldFeaturedAt, v))
+}
+
+// FeaturedAtIsNil applies the IsNil predicate on the "featured_at" field.
+func FeaturedAtIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldFeaturedAt))
+}
+
+// FeaturedAtNotNil applies the NotNil predicate on the "featured_at" field.
+func FeaturedAtNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldFeaturedAt))
+}
+
+// FeaturedByEQ applies the EQ predicate on the "featured_by" field.
+func FeaturedByEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldFeaturedBy, v))
+}
+
+// FeaturedByNEQ applies the NEQ predicate on the "featured_by" field.
+func FeaturedByNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldFeaturedBy, v))
+}
+
+// FeaturedByIn applies the In predicate on the "featured_by" field.
+func FeaturedByIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldFeaturedBy, vs...))
+}
+
+// FeaturedByNotIn applies the NotIn predicate on the "featured_by" field.
+func FeaturedByNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldFeaturedBy, vs...))
+}
+
+// FeaturedByGT applies the GT predicate on the "featured_by" field.
+func FeaturedByGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldFeaturedBy, v))
+}
+
+// FeaturedByGTE applies the GTE predicate on the "featured_by" field.
+func FeaturedByGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldFeaturedBy, v))
+}
+
+// FeaturedByLT applies the LT predicate on the "featured_by" field.
+func FeaturedByLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldFeaturedBy, v))
+}
+
+// FeaturedByLTE applies the LTE predicate on the "featured_by" field.
+func FeaturedByLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldFeaturedBy, v))
+}
+
+// FeaturedByIsNil applies the IsNil predicate on the "featured_by" field.
+func FeaturedByIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldFeaturedBy))
+}
+
+// FeaturedByNotNil applies the NotNil predicate on the "featured_by" field.
+func FeaturedByNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldFeaturedBy))
 }
 
 // LastPostAtEQ applies the EQ predicate on the "last_post_at" field.

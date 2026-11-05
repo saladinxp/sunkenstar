@@ -367,8 +367,11 @@ a.av:hover { color: var(--accent); }
   .board-strip { margin: 0 -14px 12px; padding: 2px 14px; }
   .brand-name { font-size: 18px; }
   .tide-head { padding: 0 14px; }
-  .tide-tabs { gap: 20px; }
+  /* 登录以后有五个标签（多了精华、关注），窄屏上去掉小图标；再窄也能横着滑，不会把卡片撑破 */
+  .tide-tabs { gap: 18px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .tide-tabs::-webkit-scrollbar { display: none; }
   .tide-tabs a { padding: 13px 1px 11px; font-size: 14px; }
+  .tide-tabs a svg { display: none; }
   .tide-rows { padding: 0 14px; }
   .tide-row { --av: 34px; --row-py: 13px; }
   .tide-row .av { font-size: 14px; }

@@ -212,7 +212,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "amount", Type: field.TypeInt},
 		{Name: "balance", Type: field.TypeInt},
-		{Name: "reason", Type: field.TypeEnum, Enums: []string{"checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin", "bet", "bet_win", "bet_refund"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin", "bet", "bet_win", "bet_refund", "featured"}},
 		{Name: "post_id", Type: field.TypeInt, Nullable: true},
 		{Name: "other_id", Type: field.TypeInt, Nullable: true},
 		{Name: "note", Type: field.TypeString, Size: 600, Default: ""},
@@ -684,7 +684,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -722,7 +722,7 @@ var (
 	// NotificationsColumns holds the columns for the "notifications" table.
 	NotificationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread", "featured"}},
 		{Name: "read_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "comment_id", Type: field.TypeInt, Nullable: true},
@@ -1138,6 +1138,8 @@ var (
 		{Name: "hot_score", Type: field.TypeFloat64, Default: 0},
 		{Name: "pinned", Type: field.TypeBool, Default: false},
 		{Name: "locked", Type: field.TypeBool, Default: false},
+		{Name: "featured_at", Type: field.TypeTime, Nullable: true},
+		{Name: "featured_by", Type: field.TypeInt, Nullable: true},
 		{Name: "last_post_at", Type: field.TypeTime},
 		{Name: "video_url", Type: field.TypeString, Size: 2048, Default: ""},
 		{Name: "video_cover", Type: field.TypeString, Size: 1024, Default: ""},
@@ -1166,19 +1168,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "threads_boards_threads",
-				Columns:    []*schema.Column{ThreadsColumns[26]},
+				Columns:    []*schema.Column{ThreadsColumns[28]},
 				RefColumns: []*schema.Column{BoardsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_threads",
-				Columns:    []*schema.Column{ThreadsColumns[27]},
+				Columns:    []*schema.Column{ThreadsColumns[29]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_last_posted_threads",
-				Columns:    []*schema.Column{ThreadsColumns[28]},
+				Columns:    []*schema.Column{ThreadsColumns[30]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1187,7 +1189,7 @@ var (
 			{
 				Name:    "thread_board_id_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[26], ThreadsColumns[10]},
+				Columns: []*schema.Column{ThreadsColumns[28], ThreadsColumns[12]},
 			},
 			{
 				Name:    "thread_hot_score",
@@ -1197,7 +1199,7 @@ var (
 			{
 				Name:    "thread_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[10]},
+				Columns: []*schema.Column{ThreadsColumns[12]},
 			},
 			{
 				Name:    "thread_created_at",
@@ -1207,12 +1209,22 @@ var (
 			{
 				Name:    "thread_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[27]},
+				Columns: []*schema.Column{ThreadsColumns[29]},
 			},
 			{
 				Name:    "thread_topic_day",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[22]},
+				Columns: []*schema.Column{ThreadsColumns[24]},
+			},
+			{
+				Name:    "thread_board_id_featured_at",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[28], ThreadsColumns[10]},
+			},
+			{
+				Name:    "thread_featured_at",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[10]},
 			},
 		},
 	}

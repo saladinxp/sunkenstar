@@ -162,6 +162,34 @@ func (_c *ThreadCreate) SetNillableLocked(v *bool) *ThreadCreate {
 	return _c
 }
 
+// SetFeaturedAt sets the "featured_at" field.
+func (_c *ThreadCreate) SetFeaturedAt(v time.Time) *ThreadCreate {
+	_c.mutation.SetFeaturedAt(v)
+	return _c
+}
+
+// SetNillableFeaturedAt sets the "featured_at" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableFeaturedAt(v *time.Time) *ThreadCreate {
+	if v != nil {
+		_c.SetFeaturedAt(*v)
+	}
+	return _c
+}
+
+// SetFeaturedBy sets the "featured_by" field.
+func (_c *ThreadCreate) SetFeaturedBy(v int) *ThreadCreate {
+	_c.mutation.SetFeaturedBy(v)
+	return _c
+}
+
+// SetNillableFeaturedBy sets the "featured_by" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableFeaturedBy(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetFeaturedBy(*v)
+	}
+	return _c
+}
+
 // SetLastPostAt sets the "last_post_at" field.
 func (_c *ThreadCreate) SetLastPostAt(v time.Time) *ThreadCreate {
 	_c.mutation.SetLastPostAt(v)
@@ -884,6 +912,14 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 		_spec.SetField(thread.FieldLocked, field.TypeBool, value)
 		_node.Locked = value
 	}
+	if value, ok := _c.mutation.FeaturedAt(); ok {
+		_spec.SetField(thread.FieldFeaturedAt, field.TypeTime, value)
+		_node.FeaturedAt = &value
+	}
+	if value, ok := _c.mutation.FeaturedBy(); ok {
+		_spec.SetField(thread.FieldFeaturedBy, field.TypeInt, value)
+		_node.FeaturedBy = &value
+	}
 	if value, ok := _c.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
 		_node.LastPostAt = value
@@ -1320,6 +1356,48 @@ func (u *ThreadUpsert) SetLocked(v bool) *ThreadUpsert {
 // UpdateLocked sets the "locked" field to the value that was provided on create.
 func (u *ThreadUpsert) UpdateLocked() *ThreadUpsert {
 	u.SetExcluded(thread.FieldLocked)
+	return u
+}
+
+// SetFeaturedAt sets the "featured_at" field.
+func (u *ThreadUpsert) SetFeaturedAt(v time.Time) *ThreadUpsert {
+	u.Set(thread.FieldFeaturedAt, v)
+	return u
+}
+
+// UpdateFeaturedAt sets the "featured_at" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateFeaturedAt() *ThreadUpsert {
+	u.SetExcluded(thread.FieldFeaturedAt)
+	return u
+}
+
+// ClearFeaturedAt clears the value of the "featured_at" field.
+func (u *ThreadUpsert) ClearFeaturedAt() *ThreadUpsert {
+	u.SetNull(thread.FieldFeaturedAt)
+	return u
+}
+
+// SetFeaturedBy sets the "featured_by" field.
+func (u *ThreadUpsert) SetFeaturedBy(v int) *ThreadUpsert {
+	u.Set(thread.FieldFeaturedBy, v)
+	return u
+}
+
+// UpdateFeaturedBy sets the "featured_by" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateFeaturedBy() *ThreadUpsert {
+	u.SetExcluded(thread.FieldFeaturedBy)
+	return u
+}
+
+// AddFeaturedBy adds v to the "featured_by" field.
+func (u *ThreadUpsert) AddFeaturedBy(v int) *ThreadUpsert {
+	u.Add(thread.FieldFeaturedBy, v)
+	return u
+}
+
+// ClearFeaturedBy clears the value of the "featured_by" field.
+func (u *ThreadUpsert) ClearFeaturedBy() *ThreadUpsert {
+	u.SetNull(thread.FieldFeaturedBy)
 	return u
 }
 
@@ -1764,6 +1842,55 @@ func (u *ThreadUpsertOne) SetLocked(v bool) *ThreadUpsertOne {
 func (u *ThreadUpsertOne) UpdateLocked() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateLocked()
+	})
+}
+
+// SetFeaturedAt sets the "featured_at" field.
+func (u *ThreadUpsertOne) SetFeaturedAt(v time.Time) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetFeaturedAt(v)
+	})
+}
+
+// UpdateFeaturedAt sets the "featured_at" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateFeaturedAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateFeaturedAt()
+	})
+}
+
+// ClearFeaturedAt clears the value of the "featured_at" field.
+func (u *ThreadUpsertOne) ClearFeaturedAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearFeaturedAt()
+	})
+}
+
+// SetFeaturedBy sets the "featured_by" field.
+func (u *ThreadUpsertOne) SetFeaturedBy(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetFeaturedBy(v)
+	})
+}
+
+// AddFeaturedBy adds v to the "featured_by" field.
+func (u *ThreadUpsertOne) AddFeaturedBy(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddFeaturedBy(v)
+	})
+}
+
+// UpdateFeaturedBy sets the "featured_by" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateFeaturedBy() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateFeaturedBy()
+	})
+}
+
+// ClearFeaturedBy clears the value of the "featured_by" field.
+func (u *ThreadUpsertOne) ClearFeaturedBy() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearFeaturedBy()
 	})
 }
 
@@ -2412,6 +2539,55 @@ func (u *ThreadUpsertBulk) SetLocked(v bool) *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) UpdateLocked() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateLocked()
+	})
+}
+
+// SetFeaturedAt sets the "featured_at" field.
+func (u *ThreadUpsertBulk) SetFeaturedAt(v time.Time) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetFeaturedAt(v)
+	})
+}
+
+// UpdateFeaturedAt sets the "featured_at" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateFeaturedAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateFeaturedAt()
+	})
+}
+
+// ClearFeaturedAt clears the value of the "featured_at" field.
+func (u *ThreadUpsertBulk) ClearFeaturedAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearFeaturedAt()
+	})
+}
+
+// SetFeaturedBy sets the "featured_by" field.
+func (u *ThreadUpsertBulk) SetFeaturedBy(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetFeaturedBy(v)
+	})
+}
+
+// AddFeaturedBy adds v to the "featured_by" field.
+func (u *ThreadUpsertBulk) AddFeaturedBy(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddFeaturedBy(v)
+	})
+}
+
+// UpdateFeaturedBy sets the "featured_by" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateFeaturedBy() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateFeaturedBy()
+	})
+}
+
+// ClearFeaturedBy clears the value of the "featured_by" field.
+func (u *ThreadUpsertBulk) ClearFeaturedBy() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearFeaturedBy()
 	})
 }
 

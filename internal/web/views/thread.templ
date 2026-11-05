@@ -116,6 +116,7 @@ templ topicHero(d ThreadData) {
 			if d.Thread.Locked {
 				<span class="tag">{ i18n.T(ctx, "thread.locked") }</span>
 			}
+			@featuredTag(d.Thread)
 			{ d.Thread.Title }
 		</h1>
 		<div class="topic-meta-row">
@@ -350,7 +351,7 @@ templ topicSide(d ThreadData) {
 	</nav>
 }
 
-// ModBar 是版主在帖子页标题区看到的操作：置顶、锁定、移动，收在右上角的"版务"菜单里。删除主题用 1 楼的"删除"。
+// ModBar 是版主在帖子页标题区看到的操作：置顶、加精、锁定、移动，收在右上角的"版务"菜单里。删除主题用 1 楼的"删除"。
 templ ModBar(d ThreadData) {
 	<details class="mod-bar act-menu">
 		<summary class="btn btn-ghost btn-sm">
@@ -365,6 +366,15 @@ templ ModBar(d ThreadData) {
 				} else {
 					<input type="hidden" name="action" value="pin"/>
 					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.pin") }</button>
+				}
+			</form>
+			<form method="post" action={ modURL(d.Thread.ID) }>
+				if d.Thread.FeaturedAt != nil {
+					<input type="hidden" name="action" value="unfeature"/>
+					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.unfeature") }</button>
+				} else {
+					<input type="hidden" name="action" value="feature"/>
+					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.feature") }</button>
 				}
 			</form>
 			<form method="post" action={ modURL(d.Thread.ID) }>

@@ -120,6 +120,10 @@ templ WalletPage(p Page, d WalletData) {
 							<dd>+{ itoa(forum.CoinSalvage) }</dd>
 						</div>
 						<div>
+							<dt>{ i18n.T(ctx, "wallet.earn_featured") }</dt>
+							<dd>+{ itoa(forum.CoinFeatured) }</dd>
+						</div>
+						<div>
 							<dt>{ i18n.T(ctx, "wallet.earn_tip") }</dt>
 							<dd>{ i18n.T(ctx, "wallet.earn_tip_n") }</dd>
 						</div>

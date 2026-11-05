@@ -231,11 +231,11 @@ func (d *Discuz) Boards(ctx context.Context) ([]Board, error) {
 }
 
 func (d *Discuz) Threads(ctx context.Context, fn func(Thread) error) error {
-	return each(ctx, d.DB, "SELECT tid, fid, authorid, subject, dateline, displayorder, closed FROM "+d.t("forum_thread")+" ORDER BY tid", func(r *sql.Rows) error {
+	return each(ctx, d.DB, "SELECT tid, fid, authorid, subject, dateline, displayorder, closed, digest FROM "+d.t("forum_thread")+" ORDER BY tid", func(r *sql.Rows) error {
 		var t Thread
 		var dateline int64
-		var order, closed int
-		if err := r.Scan(&t.ID, &t.BoardID, &t.AuthorID, &t.Title, &dateline, &order, &closed); err != nil {
+		var order, closed, digest int
+		if err := r.Scan(&t.ID, &t.BoardID, &t.AuthorID, &t.Title, &dateline, &order, &closed, &digest); err != nil {
 			return err
 		}
 		if order == -4 || closed > 1 {
@@ -245,7 +245,8 @@ func (d *Discuz) Threads(ctx context.Context, fn func(Thread) error) error {
 		t.Created = unix(dateline)
 		t.Pinned = order > 0
 		t.Locked = closed == 1
-		t.Deleted = order < 0 // 回收站、待审核、已忽略
+		t.Featured = digest > 0 // 精华 1、2、3 都算
+		t.Deleted = order < 0   // 回收站、待审核、已忽略
 		return fn(t)
 	})
 }

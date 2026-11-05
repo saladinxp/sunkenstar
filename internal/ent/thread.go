@@ -43,6 +43,10 @@ type Thread struct {
 	Pinned bool `json:"pinned,omitempty"`
 	// Locked holds the value of the "locked" field.
 	Locked bool `json:"locked,omitempty"`
+	// FeaturedAt holds the value of the "featured_at" field.
+	FeaturedAt *time.Time `json:"featured_at,omitempty"`
+	// FeaturedBy holds the value of the "featured_by" field.
+	FeaturedBy *int `json:"featured_by,omitempty"`
 	// LastPostAt holds the value of the "last_post_at" field.
 	LastPostAt time.Time `json:"last_post_at,omitempty"`
 	// LastPosterID holds the value of the "last_poster_id" field.
@@ -230,11 +234,11 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case thread.FieldHotScore:
 			values[i] = new(sql.NullFloat64)
-		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldAnonSeq, thread.FieldDeletedBy:
+		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldFeaturedBy, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldAnonSeq, thread.FieldDeletedBy:
 			values[i] = new(sql.NullInt64)
 		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor, thread.FieldTopicDay, thread.FieldTopic:
 			values[i] = new(sql.NullString)
-		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldLastPostAt, thread.FieldDeletedAt:
+		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldFeaturedAt, thread.FieldLastPostAt, thread.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -322,6 +326,20 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field locked", values[i])
 			} else if value.Valid {
 				_m.Locked = value.Bool
+			}
+		case thread.FieldFeaturedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field featured_at", values[i])
+			} else if value.Valid {
+				_m.FeaturedAt = new(time.Time)
+				*_m.FeaturedAt = value.Time
+			}
+		case thread.FieldFeaturedBy:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field featured_by", values[i])
+			} else if value.Valid {
+				_m.FeaturedBy = new(int)
+				*_m.FeaturedBy = int(value.Int64)
 			}
 		case thread.FieldLastPostAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -551,6 +569,16 @@ func (_m *Thread) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("locked=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Locked))
+	builder.WriteString(", ")
+	if v := _m.FeaturedAt; v != nil {
+		builder.WriteString("featured_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.FeaturedBy; v != nil {
+		builder.WriteString("featured_by=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("last_post_at=")
 	builder.WriteString(_m.LastPostAt.Format(time.ANSIC))

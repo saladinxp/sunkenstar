@@ -8,8 +8,11 @@ import (
 	"slices"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
+
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/notification"
+	entthread "sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/forum"
 )
@@ -308,6 +311,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		return err
 	}
 	if err := seedBoardMods(ctx, svc, admin, accounts, users, boardID, now); err != nil {
+		return err
+	}
+	if err := seedFeatured(ctx, svc, admin, now); err != nil {
 		return err
 	}
 	// 头衔：一个是站长给的（锁定），一个是最后那个人自己设的（到了 6 级）。
@@ -1231,6 +1237,32 @@ func seedBoardMods(ctx context.Context, svc *forum.Service, admin *ent.User, acc
 	}{{users[2], "melon"}, {users[2], "screen"}, {users[3], "treehole"}} {
 		if _, err := svc.SetBoardMod(ctx, admin, boardID[m.board], accounts[m.who], true); err != nil {
 			return fmt.Errorf("%s 当 %s 的版主：%w", m.who, m.board, err)
+		}
+	}
+	return nil
+}
+
+// seedFeatured 让站长把表态和收藏最多的几个主题加入精华（不挑站长自己的、匿名的），加精的时间在发帖半天以后。
+// 楼主照常收到通知、星砂和"妙笔"勋章。
+func seedFeatured(ctx context.Context, svc *forum.Service, admin *ent.User, now time.Time) error {
+	realNow := svc.Now
+	defer func() { svc.Now = realNow }()
+	ts, err := svc.DB().Thread.Query().
+		Where(entthread.DeletedAtIsNil(), entthread.Anonymous(false), entthread.AuthorIDNEQ(admin.ID)).
+		Order(entthread.ByReactionCount(entsql.OrderDesc()), entthread.ByBookmarkCount(entsql.OrderDesc()), entthread.ByID()).
+		Limit(4).
+		All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range ts {
+		at := t.CreatedAt.Add(12 * time.Hour)
+		if at.After(now) {
+			at = now.Add(-time.Hour)
+		}
+		svc.Now = func() time.Time { return at }
+		if _, err := svc.SetFeatured(ctx, admin, t.ID, true); err != nil {
+			return fmt.Errorf("加精 %q：%w", t.Title, err)
 		}
 	}
 	return nil

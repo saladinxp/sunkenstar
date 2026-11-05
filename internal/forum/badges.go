@@ -73,6 +73,7 @@ const (
 	BadgeFumble      = "fumble"       // 大失败：20 面以上的骰子全掷出 1
 	BadgeNightOwl    = "night_owl"    // 夜猫子：站点时间凌晨 2 点到 5 点发帖
 	BadgeSalvaged    = "salvaged"     // 重见天日：沉下去的主题被"今日沉星"捞起来
+	BadgeFeatured    = "featured"     // 妙笔：主题被别人加入了精华
 )
 
 // 拿勋章的门槛。
@@ -103,6 +104,7 @@ var Badges = []Badge{
 	{Key: BadgePopular, Group: BadgeGroupCommunity, Tier: TierSilver, Goal: PopularReactions},
 	{Key: BadgeHotMaker, Group: BadgeGroupCommunity, Tier: TierGold, Goal: HotMakerReplies},
 	{Key: BadgeSalvaged, Group: BadgeGroupCommunity, Tier: TierSilver},
+	{Key: BadgeFeatured, Group: BadgeGroupCommunity, Tier: TierGold},
 	{Key: BadgeSofa, Group: BadgeGroupFloors, Tier: TierBronze},
 	{Key: BadgeRoundFloor, Group: BadgeGroupFloors, Tier: TierSilver},
 	{Key: BadgeStreak7, Group: BadgeGroupCheckin, Tier: TierBronze, Goal: 7},
@@ -510,10 +512,12 @@ func (s *Service) BackfillBadges(ctx context.Context) (int, error) {
 		give(u.ID, BadgePioneer, 0, u.CreatedAt)
 	}
 
-	// 开荒、民意调查员（按 id 从早到晚，每人拿最早的那次），顺便记下每个主题的 1 楼给热帖制造机用。
+	// 开荒、民意调查员（按 id 从早到晚，每人拿最早的那次），顺便记下每个主题的 1 楼给热帖制造机、妙笔用。
 	firsts, err := s.db.Post.Query().Where(live, post.Floor(1)).Order(post.ByID()).
 		Select(post.FieldThreadID, post.FieldAuthorID, post.FieldCreatedAt).
-		WithThread(func(q *ent.ThreadQuery) { q.Select(thread.FieldIsPoll, thread.FieldReplyCount) }).
+		WithThread(func(q *ent.ThreadQuery) {
+			q.Select(thread.FieldIsPoll, thread.FieldReplyCount, thread.FieldFeaturedAt, thread.FieldFeaturedBy)
+		}).
 		All(ctx)
 	if err != nil {
 		return 0, err
@@ -526,6 +530,10 @@ func (s *Service) BackfillBadges(ctx context.Context) (int, error) {
 			}
 			if t.ReplyCount >= HotMakerReplies {
 				give(p.AuthorID, BadgeHotMaker, p.ID, now)
+			}
+			// 从别的论坛导进来的精华帖不知道是谁加的（featured_by 为空），也算。
+			if t.FeaturedAt != nil && (t.FeaturedBy == nil || *t.FeaturedBy != p.AuthorID) {
+				give(p.AuthorID, BadgeFeatured, p.ID, *t.FeaturedAt)
 			}
 		}
 	}

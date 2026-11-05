@@ -36,6 +36,10 @@ const (
 	FieldPinned = "pinned"
 	// FieldLocked holds the string denoting the locked field in the database.
 	FieldLocked = "locked"
+	// FieldFeaturedAt holds the string denoting the featured_at field in the database.
+	FieldFeaturedAt = "featured_at"
+	// FieldFeaturedBy holds the string denoting the featured_by field in the database.
+	FieldFeaturedBy = "featured_by"
 	// FieldLastPostAt holds the string denoting the last_post_at field in the database.
 	FieldLastPostAt = "last_post_at"
 	// FieldLastPosterID holds the string denoting the last_poster_id field in the database.
@@ -187,6 +191,8 @@ var Columns = []string{
 	FieldHotScore,
 	FieldPinned,
 	FieldLocked,
+	FieldFeaturedAt,
+	FieldFeaturedBy,
 	FieldLastPostAt,
 	FieldLastPosterID,
 	FieldVideoURL,
@@ -354,6 +360,16 @@ func ByPinned(opts ...sql.OrderTermOption) OrderOption {
 // ByLocked orders the results by the locked field.
 func ByLocked(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLocked, opts...).ToFunc()
+}
+
+// ByFeaturedAt orders the results by the featured_at field.
+func ByFeaturedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFeaturedAt, opts...).ToFunc()
+}
+
+// ByFeaturedBy orders the results by the featured_by field.
+func ByFeaturedBy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFeaturedBy, opts...).ToFunc()
 }
 
 // ByLastPostAt orders the results by the last_post_at field.

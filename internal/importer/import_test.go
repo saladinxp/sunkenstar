@@ -255,8 +255,11 @@ func TestImportDiscuz(t *testing.T) {
 	if t1.LastPosterID == nil || *t1.LastPosterID != 5 || !t1.LastPostAt.Equal(time.Unix(1600001500, 0)) {
 		t.Errorf("主题 1 最后回复：%v %v", t1.LastPosterID, t1.LastPostAt)
 	}
-	if t2, _ := c.Thread.Get(ctx, 2); !t2.Locked || t2.BoardID != 3 {
-		t.Errorf("主题 2：%+v", t2)
+	if t2, _ := c.Thread.Get(ctx, 2); !t2.Locked || t2.BoardID != 3 || t2.FeaturedAt == nil || !t2.FeaturedAt.Equal(time.Unix(1600002000, 0)) || t2.FeaturedBy != nil {
+		t.Errorf("主题 2（锁定、精华）：%+v", t2)
+	}
+	if t1.FeaturedAt != nil {
+		t.Error("主题 1 不是精华")
 	}
 	if t4, _ := c.Thread.Get(ctx, 4); t4.DeletedAt == nil {
 		t.Error("回收站里的主题应该是删了的")

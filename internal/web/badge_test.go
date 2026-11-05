@@ -27,7 +27,7 @@ func TestBadgePages(t *testing.T) {
 	expect(t, res, http.StatusOK)
 	for _, s := range []string{
 		`<a href="/u/alice?tab=badges" class="on" aria-current="page">`,
-		"拿到 2 枚，一共 16 枚",
+		"拿到 2 枚，一共 17 枚",
 		`<svg class="md md-gold" width="52"`,
 		"元老", "开荒", `href="` + threadPath + `#f1">看那层楼</a>`,
 		`<progress value="0" max="100">`, "回帖满 100 条",
@@ -67,7 +67,7 @@ func TestBadgePages(t *testing.T) {
 
 	// 英文界面
 	_, html = e.do(guest, "GET", "/u/bob?tab=badges", nil, map[string]string{"Accept-Language": "en"})
-	for _, s := range []string{"Badges", "2 of 16 earned", "Pioneer", "First in line", "Posted the first reply on someone else&#39;s thread."} {
+	for _, s := range []string{"Badges", "2 of 17 earned", "Pioneer", "First in line", "Posted the first reply on someone else&#39;s thread."} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("英文勋章标签应该有 %q", s)
 		}

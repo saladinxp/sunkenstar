@@ -192,10 +192,13 @@ type ListData struct {
 // sorts 是列表上的排序标签：登录了多一个"关注"。
 func (d ListData) sorts() []forum.Sort { return forum.SortsFor(d.LoggedIn) }
 
-// emptyText 是列表空着时的话："关注"空着时告诉人怎么关注。
+// emptyText 是列表空着时的话："关注"空着时告诉人怎么关注，"精华"空着时说是版主加的。
 func (d ListData) emptyText(ctx context.Context) string {
-	if d.Sort == forum.SortFollow {
+	switch d.Sort {
+	case forum.SortFollow:
 		return i18n.T(ctx, "follow.feed_empty")
+	case forum.SortFeatured:
+		return i18n.T(ctx, "featured.empty")
 	}
 	return i18n.T(ctx, "thread.empty")
 }
@@ -2117,9 +2120,16 @@ func sortEN(s forum.Sort) string {
 		return "LATEST REPLIES"
 	case forum.SortNew:
 		return "NEW THREADS"
+	case forum.SortFeatured:
+		return "FEATURED THREADS"
+	case forum.SortFollow:
+		return "FOLLOWING"
 	}
 	return "TRENDING THREADS"
 }
+
+// showTotal 表示节标题上写全站（版块）一共多少主题："精华"和"关注"只是其中一部分，写总数会让人误会。
+func (d ListData) showTotal() bool { return d.Sort != forum.SortFeatured && d.Sort != forum.SortFollow }
 
 // threadTotal 是当前列表一共有多少主题：版块页用版块的数，首页用全站的数。
 func (d ListData) threadTotal() int {

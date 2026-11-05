@@ -54,6 +54,7 @@ CREATE TABLE pre_forum_thread (
   dateline int(10) unsigned NOT NULL DEFAULT '0',
   displayorder tinyint(1) NOT NULL DEFAULT '0',
   closed mediumint(8) unsigned NOT NULL DEFAULT '0',
+  digest tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (tid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -146,15 +147,15 @@ INSERT INTO pre_forum_forumfield (fid, description, password, viewperm) VALUES
  (4, '', '', '\t1\t2\t3\t'), (5, '', '', ''), (6, '站务', '', '\t1\t7\t10\t');
 
 -- 主题：置顶的、锁了的子版块主题、不公开版块里的、回收站里的、移动留下的、草稿、版块不在了的（帖子分表）、没有楼层的
-INSERT INTO pre_forum_thread (tid, fid, posttableid, author, authorid, subject, dateline, displayorder, closed) VALUES
- (1, 2, 0, '阿猫', 1, '第一个主题 &amp; &lt;测试&gt;', 1600001000, 1, 0),
- (2, 3, 0, '夜猫子', 2, '子版块的主题', 1600002000, 0, 1),
- (3, 4, 0, '阿猫', 1, '内部讨论', 1600003000, 0, 0),
- (4, 6, 0, '阿猫', 1, '删掉的公告', 1600004000, -1, 0),
- (5, 2, 0, '夜猫子', 2, '子版块的主题', 1600002000, 0, 2),
- (6, 2, 0, '夜猫子', 2, '草稿', 1600005000, -4, 0),
- (7, 99, 1, '沉睡者', 5, '版块没了的主题', 1600006000, 0, 0),
- (8, 2, 0, '阿猫', 1, '一层楼都没有', 1600007000, 0, 0);
+INSERT INTO pre_forum_thread (tid, fid, posttableid, author, authorid, subject, dateline, displayorder, closed, digest) VALUES
+ (1, 2, 0, '阿猫', 1, '第一个主题 &amp; &lt;测试&gt;', 1600001000, 1, 0, 0),
+ (2, 3, 0, '夜猫子', 2, '子版块的主题', 1600002000, 0, 1, 2),
+ (3, 4, 0, '阿猫', 1, '内部讨论', 1600003000, 0, 0, 0),
+ (4, 6, 0, '阿猫', 1, '删掉的公告', 1600004000, -1, 0, 0),
+ (5, 2, 0, '夜猫子', 2, '子版块的主题', 1600002000, 0, 2, 0),
+ (6, 2, 0, '夜猫子', 2, '草稿', 1600005000, -4, 0, 0),
+ (7, 99, 1, '沉睡者', 5, '版块没了的主题', 1600006000, 0, 0, 0),
+ (8, 2, 0, '阿猫', 1, '一层楼都没有', 1600007000, 0, 0, 0);
 
 INSERT INTO pre_forum_post (pid, fid, tid, first, author, authorid, dateline, message, invisible, anonymous, htmlon, bbcodeoff, attachment, status, position) VALUES
  (1, 2, 1, 1, '阿猫', 1, 1600001000, '[b]欢迎[/b]来到新论坛 {:1_2:}\n看看[url=thread-2-1-1.html]子版块的主题[/url]和[url=http://bbs.example.com/forum.php?mod=viewthread&tid=7]这个[/url]\n[img]http://bbs.example.com/static/a.png[/img]\n[attach]1[/attach]\n[i=s] 本帖最后由 阿猫 于 2020-9-13 20:30 编辑 [/i]\n1. 不是列表 *也不是强调*', 0, 0, 0, 0, 2, 0, 1),

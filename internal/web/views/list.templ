@@ -285,7 +285,12 @@ templ museSecHead(d ListData) {
 			<span class="sec-line" aria-hidden="true"></span>
 			<span class="sec-tag" aria-hidden="true">SEC.{ secNum(1) }</span>
 		</div>
-		<p class="sec-sub">{ sortEN(d.Sort) } · { itoa(d.threadTotal()) } THREADS</p>
+		<p class="sec-sub">
+			{ sortEN(d.Sort) }
+			if d.showTotal() {
+				· { itoa(d.threadTotal()) } THREADS
+			}
+		</p>
 	</header>
 }
 
@@ -381,6 +386,7 @@ templ threadCard(t *ent.Thread, d ListData) {
 			if boardOf(t) != nil {
 				<a href={ boardURL(boardOf(t).Slug) }>{ boardOf(t).Name }</a>
 			}
+			@featuredTag(t)
 			@videoTag(t)
 			@pollTag(t)
 			@wagerTag(t)
@@ -654,6 +660,7 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 				if t.Locked {
 					<span class="tag tag-lock">{ i18n.T(ctx, "thread.locked") }</span>
 				}
+				@featuredTag(t)
 				@videoTag(t)
 				@pollTag(t)
 				@wagerTag(t)
@@ -682,6 +689,21 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 	</li>
 }
 
+// featuredTag 是精华帖的标记：一颗小宝石加"精华"。列表和帖子页标题都用。
+templ featuredTag(t *ent.Thread) {
+	if t.FeaturedAt != nil {
+		<span class="tag tag-feat" title={ i18n.T(ctx, "featured.since", i18n.RelTime(ctx, *t.FeaturedAt)) }>
+			@gemGlyph("10")
+			{ i18n.T(ctx, "featured.tag") }
+		</span>
+	}
+}
+
+// gemGlyph 是精华的小宝石。
+templ gemGlyph(size string) {
+	<svg viewBox="0 0 24 24" width={ size } height={ size } aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M7 4h10l4.5 5.5L12 20.5 2.5 9.5z"></path><path d="M2.5 9.5h19M9.5 4 8 9.5l4 11 4-11L14.5 4"></path></svg>
+}
+
 // videoTag 是列表里视频帖的标记：播放三角加上视频网站的名字。
 templ videoTag(t *ent.Thread) {
 	if v, ok := threadVideo(t); ok {
@@ -708,7 +730,7 @@ templ videoThumb(t *ent.Thread) {
 	}
 }
 
-// sortIcon 是潮汐风格排序标签前面的小图标：热门是火苗，最新回复是对话框，新帖是时钟。
+// sortIcon 是潮汐风格排序标签前面的小图标：热门是火苗，最新回复是对话框，新帖是时钟，精华是宝石，关注是铃铛。
 templ sortIcon(so forum.Sort) {
 	<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
 		switch so {
@@ -716,6 +738,9 @@ templ sortIcon(so forum.Sort) {
 				<path d="M12 3c2.6 2.7 4.4 4.8 3.6 8.3 1.6-.7 2.6-2.3 2.6-2.3 4.4 9.4-5 13.4-9.6 9.6C5 15.6 6.4 10.5 9 7.6c0 3 1.6 4 2.6 4C10.8 7.8 13.2 6.6 12 3z"></path>
 			case forum.SortActive:
 				<path d="M4.5 5h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H11l-4.5 3.5V17h-2a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"></path>
+			case forum.SortFeatured:
+				<path d="M7 4h10l4.5 5.5L12 20.5 2.5 9.5z"></path>
+				<path d="M2.5 9.5h19M9.5 4 8 9.5l4 11 4-11L14.5 4"></path>
 			case forum.SortFollow:
 				<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5z"></path>
 				<path d="M10 20.5a2.2 2.2 0 0 0 4 0"></path>
@@ -728,7 +753,7 @@ templ sortIcon(so forum.Sort) {
 
 // ---------- 共用 ----------
 
-// sortSeg 是热门、最新回复、新帖（登录了还有"关注"）的切换。
+// sortSeg 是热门、最新回复、新帖、精华（登录了还有"关注"）的切换。
 templ sortSeg(d ListData) {
 	<nav class="seg seg-sort">
 		for _, so := range d.sorts() {
@@ -791,6 +816,7 @@ templ ThreadRow(t *ent.Thread, showBoard bool) {
 				if t.Locked {
 					<span class="tag tag-lock">{ i18n.T(ctx, "thread.locked") }</span>
 				}
+				@featuredTag(t)
 				@videoTag(t)
 				@pollTag(t)
 				@wagerTag(t)

@@ -97,6 +97,7 @@ const (
 	ReasonBet       Reason = "bet"
 	ReasonBetWin    Reason = "bet_win"
 	ReasonBetRefund Reason = "bet_refund"
+	ReasonFeatured  Reason = "featured"
 )
 
 func (r Reason) String() string {
@@ -106,7 +107,7 @@ func (r Reason) String() string {
 // ReasonValidator is a validator for the "reason" field enum values. It is called by the builders before save.
 func ReasonValidator(r Reason) error {
 	switch r {
-	case ReasonCheckin, ReasonStreak, ReasonLevel, ReasonSalvage, ReasonTipIn, ReasonTipOut, ReasonFrame, ReasonAdmin, ReasonBet, ReasonBetWin, ReasonBetRefund:
+	case ReasonCheckin, ReasonStreak, ReasonLevel, ReasonSalvage, ReasonTipIn, ReasonTipOut, ReasonFrame, ReasonAdmin, ReasonBet, ReasonBetWin, ReasonBetRefund, ReasonFeatured:
 		return nil
 	default:
 		return fmt.Errorf("coinlog: invalid enum value for reason field: %q", r)

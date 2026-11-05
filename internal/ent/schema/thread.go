@@ -25,6 +25,10 @@ func (Thread) Fields() []ent.Field {
 		field.Float("hot_score").Default(0),
 		field.Bool("pinned").Default(false),
 		field.Bool("locked").Default(false),
+		// 精华：版主加精的时间和是谁加的。featured_at 不为空就是精华帖，取消精华时两个都清空。
+		// 版块页和首页的"精华"标签按 featured_at 从新到旧排。
+		field.Time("featured_at").Optional().Nillable(),
+		field.Int("featured_by").Optional().Nillable(),
 		field.Time("last_post_at").Default(now),
 		field.Int("last_poster_id").Optional().Nillable(),
 		// 1 楼里第一个变成播放器的视频（规范化以后的地址），有它就是视频帖；发帖、改 1 楼时更新。
@@ -82,5 +86,7 @@ func (Thread) Indexes() []ent.Index {
 		index.Fields("created_at"),
 		index.Fields("author_id"),
 		index.Fields("topic_day"),
+		index.Fields("board_id", "featured_at"),
+		index.Fields("featured_at"),
 	}
 }

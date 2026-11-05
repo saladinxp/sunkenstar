@@ -199,6 +199,53 @@ func (_u *ThreadUpdate) SetNillableLocked(v *bool) *ThreadUpdate {
 	return _u
 }
 
+// SetFeaturedAt sets the "featured_at" field.
+func (_u *ThreadUpdate) SetFeaturedAt(v time.Time) *ThreadUpdate {
+	_u.mutation.SetFeaturedAt(v)
+	return _u
+}
+
+// SetNillableFeaturedAt sets the "featured_at" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableFeaturedAt(v *time.Time) *ThreadUpdate {
+	if v != nil {
+		_u.SetFeaturedAt(*v)
+	}
+	return _u
+}
+
+// ClearFeaturedAt clears the value of the "featured_at" field.
+func (_u *ThreadUpdate) ClearFeaturedAt() *ThreadUpdate {
+	_u.mutation.ClearFeaturedAt()
+	return _u
+}
+
+// SetFeaturedBy sets the "featured_by" field.
+func (_u *ThreadUpdate) SetFeaturedBy(v int) *ThreadUpdate {
+	_u.mutation.ResetFeaturedBy()
+	_u.mutation.SetFeaturedBy(v)
+	return _u
+}
+
+// SetNillableFeaturedBy sets the "featured_by" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableFeaturedBy(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetFeaturedBy(*v)
+	}
+	return _u
+}
+
+// AddFeaturedBy adds value to the "featured_by" field.
+func (_u *ThreadUpdate) AddFeaturedBy(v int) *ThreadUpdate {
+	_u.mutation.AddFeaturedBy(v)
+	return _u
+}
+
+// ClearFeaturedBy clears the value of the "featured_by" field.
+func (_u *ThreadUpdate) ClearFeaturedBy() *ThreadUpdate {
+	_u.mutation.ClearFeaturedBy()
+	return _u
+}
+
 // SetLastPostAt sets the "last_post_at" field.
 func (_u *ThreadUpdate) SetLastPostAt(v time.Time) *ThreadUpdate {
 	_u.mutation.SetLastPostAt(v)
@@ -937,6 +984,21 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Locked(); ok {
 		_spec.SetField(thread.FieldLocked, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.FeaturedAt(); ok {
+		_spec.SetField(thread.FieldFeaturedAt, field.TypeTime, value)
+	}
+	if _u.mutation.FeaturedAtCleared() {
+		_spec.ClearField(thread.FieldFeaturedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.FeaturedBy(); ok {
+		_spec.SetField(thread.FieldFeaturedBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedFeaturedBy(); ok {
+		_spec.AddField(thread.FieldFeaturedBy, field.TypeInt, value)
+	}
+	if _u.mutation.FeaturedByCleared() {
+		_spec.ClearField(thread.FieldFeaturedBy, field.TypeInt)
+	}
 	if value, ok := _u.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
 	}
@@ -1591,6 +1653,53 @@ func (_u *ThreadUpdateOne) SetNillableLocked(v *bool) *ThreadUpdateOne {
 	if v != nil {
 		_u.SetLocked(*v)
 	}
+	return _u
+}
+
+// SetFeaturedAt sets the "featured_at" field.
+func (_u *ThreadUpdateOne) SetFeaturedAt(v time.Time) *ThreadUpdateOne {
+	_u.mutation.SetFeaturedAt(v)
+	return _u
+}
+
+// SetNillableFeaturedAt sets the "featured_at" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableFeaturedAt(v *time.Time) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetFeaturedAt(*v)
+	}
+	return _u
+}
+
+// ClearFeaturedAt clears the value of the "featured_at" field.
+func (_u *ThreadUpdateOne) ClearFeaturedAt() *ThreadUpdateOne {
+	_u.mutation.ClearFeaturedAt()
+	return _u
+}
+
+// SetFeaturedBy sets the "featured_by" field.
+func (_u *ThreadUpdateOne) SetFeaturedBy(v int) *ThreadUpdateOne {
+	_u.mutation.ResetFeaturedBy()
+	_u.mutation.SetFeaturedBy(v)
+	return _u
+}
+
+// SetNillableFeaturedBy sets the "featured_by" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableFeaturedBy(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetFeaturedBy(*v)
+	}
+	return _u
+}
+
+// AddFeaturedBy adds value to the "featured_by" field.
+func (_u *ThreadUpdateOne) AddFeaturedBy(v int) *ThreadUpdateOne {
+	_u.mutation.AddFeaturedBy(v)
+	return _u
+}
+
+// ClearFeaturedBy clears the value of the "featured_by" field.
+func (_u *ThreadUpdateOne) ClearFeaturedBy() *ThreadUpdateOne {
+	_u.mutation.ClearFeaturedBy()
 	return _u
 }
 
@@ -2361,6 +2470,21 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.Locked(); ok {
 		_spec.SetField(thread.FieldLocked, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.FeaturedAt(); ok {
+		_spec.SetField(thread.FieldFeaturedAt, field.TypeTime, value)
+	}
+	if _u.mutation.FeaturedAtCleared() {
+		_spec.ClearField(thread.FieldFeaturedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.FeaturedBy(); ok {
+		_spec.SetField(thread.FieldFeaturedBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedFeaturedBy(); ok {
+		_spec.AddField(thread.FieldFeaturedBy, field.TypeInt, value)
+	}
+	if _u.mutation.FeaturedByCleared() {
+		_spec.ClearField(thread.FieldFeaturedBy, field.TypeInt)
 	}
 	if value, ok := _u.mutation.LastPostAt(); ok {
 		_spec.SetField(thread.FieldLastPostAt, field.TypeTime, value)
