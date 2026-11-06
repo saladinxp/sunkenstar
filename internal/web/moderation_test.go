@@ -39,7 +39,7 @@ func TestEditDeleteModerate(t *testing.T) {
 	res, _ = e.do(alice, "POST", replyPath+"/delete", url.Values{}, nil)
 	expect(t, res, http.StatusForbidden)
 
-	// 编辑 1 楼：标题和内容一起改，页面上显示"已编辑"。内容为空时留在编辑页。
+	// 编辑 1 楼：标题和内容一起改。刚发的帖子自己改算改错字，不显示"已编辑"。内容为空时留在编辑页。
 	res, html = e.do(alice, "GET", opPath+"/edit", nil, nil)
 	expect(t, res, 200)
 	if !strings.Contains(html, `name="title"`) || !strings.Contains(html, "alice 的正文") {
@@ -52,7 +52,7 @@ func TestEditDeleteModerate(t *testing.T) {
 	}
 	res, html = e.do(alice, "POST", opPath+"/edit", url.Values{"title": {"改过的标题"}, "body": {"改过的**正文**"}}, nil)
 	expect(t, res, 200)
-	if res.Request.URL.Path != threadPath || !strings.Contains(html, "改过的标题") || !strings.Contains(html, "<strong>正文</strong>") || !strings.Contains(html, "已编辑") {
+	if res.Request.URL.Path != threadPath || !strings.Contains(html, "改过的标题") || !strings.Contains(html, "<strong>正文</strong>") || strings.Contains(html, "post-edited") {
 		t.Fatalf("编辑后页面不对：%s", res.Request.URL.Path)
 	}
 

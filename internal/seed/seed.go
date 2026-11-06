@@ -56,6 +56,15 @@ type thread struct {
 	wager *wagerSeed
 	// watchers 是发帖以后马上关注了这个主题的人（后面的回复会提醒他们）。
 	watchers []string
+	// edits 是后来对 1 楼的修改（演示编辑历史），按时间先后。
+	edits []edit
+}
+
+// edit 是对 1 楼的一次修改：at 是在发帖到现在（沉下去的帖子是到安静下来）这段时间里的位置（0 到 1），
+// who 是谁改的（不是楼主就是版主改的），title 为空表示标题不变。
+type edit struct {
+	who, title, body string
+	at               float64
 }
 
 // wagerSeed 是演示用的竞猜：发帖以后 closes 小时封盘，下注的人在封盘以前押（用户名 → 选项和数额），
@@ -206,6 +215,16 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		posts, err := svc.Posts(ctx, th, 1)
 		if err != nil {
 			return err
+		}
+		title := t.title
+		for _, e := range t.edits {
+			svc.Now = at(time.Duration(float64(span) * e.at))
+			if e.title != "" {
+				title = e.title
+			}
+			if _, err := svc.EditPost(ctx, accounts[e.who], posts[0].ID, title, e.body); err != nil {
+				return fmt.Errorf("编辑 %q：%w", t.title, err)
+			}
 		}
 		for who, emojis := range t.reactions {
 			for _, e := range emojis {
@@ -732,6 +751,11 @@ var zhThreads = []thread{
 		},
 		critReply: 5,
 		reactions: map[string][]string{"夜猫子": {"😂"}, "吃瓜群众": {"😂"}},
+		edits: []edit{
+			{who: "小狗子", at: .12, body: "规矩很简单：每人回帖掷一次 1 到 100，点数最小的周五下午请全组喝奶茶（大杯，加料随意）。骰子是服务器掷的，编辑也改不了，别想赖。\n\n我先来：\n/roll"},
+			{who: "阿猫", at: .3, title: "【周五奶茶】谁点数最小谁请", body: "规矩很简单：每人回帖掷一次 1 到 100，点数最小的周五下午请全组喝奶茶（大杯，加料随意）。骰子是服务器掷的，编辑也改不了，别想赖。\n\n我先来：\n/roll\n\n> 版主注：周四晚上十点截止，过时不候。"},
+			{who: "小狗子", at: .55, body: "规矩很简单：每人回帖掷一次 1 到 100，点数最小的周五下午请全组喝奶茶（大杯，加料随意，但不许点最贵的那款）。骰子是服务器掷的，编辑也改不了，别想赖。\n\n我先来：\n/roll\n\n> 版主注：周四晚上十点截止，过时不候。"},
+		},
 	},
 	{
 		board: "meta", who: "阿猫", hoursAgo: 30,
@@ -939,6 +963,10 @@ var enThreads = []thread{
 			{"sam", "Practising my initiative roll for Friday\n/roll 1d20", 0},
 		},
 		critReply: 3,
+		edits: []edit{
+			{who: "sam", at: .15, body: "Thinking of a weekly session, about three hours each. Pick the slot that works for you."},
+			{who: "mochi", at: .4, title: "[Weekly] When should we do game night?", body: "Thinking of a weekly session, about three hours each. Pick the slot that works for you.\n\n> Mod note: voting closes Thursday night."},
+		},
 	},
 	{
 		board: "games", who: "pixel", hoursAgo: 14,

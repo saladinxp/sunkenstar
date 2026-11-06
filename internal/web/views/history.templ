@@ -1,0 +1,143 @@
+package views
+
+import (
+	"sunkenstar/internal/diff"
+	"sunkenstar/internal/i18n"
+)
+
+// HistoryPage 是一层楼的编辑历史：新的版本在上，每一版和上一版逐行比较，改动的行里标出改了哪几个字。
+// 只有作者和版主打得开（别人只看得到楼层上的"已编辑"）。
+templ HistoryPage(p Page, d HistoryData) {
+	@Layout(p) {
+		<div class="hist-page">
+			<header class="hist-head card hud">
+				<p class="chip-mono">HISTORY · #{ itoa(d.Thread.ID) }</p>
+				<h1 class="form-title">{ i18n.T(ctx, "hist.heading") }</h1>
+				<p class="hist-where">
+					<a href={ floorURL(d.Thread.ID, d.Post.Floor) }>{ d.Thread.Title }</a>
+					<span class="hist-dot">{ floorLabel(ctx, d.Post.Floor) }</span>
+					<span class="hist-dot">{ histCount(ctx, len(d.Versions)) }</span>
+				</p>
+				<p class="hist-note">
+					@lockGlyph()
+					<span>{ i18n.T(ctx, "hist.private") }</span>
+				</p>
+			</header>
+			if d.Lost {
+				<p class="callout">{ i18n.T(ctx, "hist.lost") }</p>
+			}
+			<ol class="hist-list">
+				for _, v := range d.Versions {
+					@historyVersion(d, v)
+				}
+			</ol>
+		</div>
+	}
+}
+
+templ historyVersion(d HistoryData, v VersionView) {
+	{{ w := d.editor(ctx, v) }}
+	<li class={ "hist-ver", "card", templ.KV("hist-cur", v.Current) } id={ "v" + itoa(v.No) }>
+		<header class="hist-ver-head">
+			<span class="hist-no num">v{ itoa(v.No) }</span>
+			if v.Current {
+				<span class="tag tag-cur">{ i18n.T(ctx, "hist.current") }</span>
+			} else if v.First {
+				<span class="tag">{ i18n.T(ctx, "hist.first") }</span>
+			}
+			@whoChip(w, "hist-who", "av-xs")
+			@whoReal(w)
+			if d.byMod(v) {
+				<span class="badge badge-bmod">{ i18n.T(ctx, "hist.by_mod") }</span>
+			}
+			<time class="hist-time" datetime={ isoTime(v.At) } title={ fullTime(v.At) }>{ i18n.RelTime(ctx, v.At) }</time>
+			if !v.First {
+				<span class="hist-stat num" title={ i18n.T(ctx, "hist.stat", v.Add, v.Del) }>
+					<b class="hist-add">+{ itoa(v.Add) }</b>
+					<b class="hist-del">−{ itoa(v.Del) }</b>
+				</span>
+			}
+		</header>
+		if v.TitleChanged() {
+			<p class="hist-title">
+				<span class="hist-label">{ i18n.T(ctx, "hist.title") }</span>
+				<span class="hist-title-old">
+					if v.TitleOld != nil {
+						@diffParts(v.TitleOld)
+					} else {
+						<del class="del-all">{ v.TitleFrom }</del>
+					}
+				</span>
+				<span class="hist-arrow" aria-hidden="true">→</span>
+				<span class="hist-title-new">
+					if v.TitleNew != nil {
+						@diffParts(v.TitleNew)
+					} else {
+						<ins>{ v.Title }</ins>
+					}
+				</span>
+			</p>
+		}
+		if v.First {
+			<pre class="hist-src">{ v.Body }</pre>
+		} else if v.Add+v.Del == 0 {
+			<p class="hist-same">{ i18n.T(ctx, "hist.title_only") }</p>
+		} else {
+			@diffLines(v.Lines)
+		}
+		if !v.First || (d.Restore && !v.Current) {
+			<footer class="hist-ver-foot">
+				if !v.First {
+					<details class="hist-full">
+						<summary>{ i18n.T(ctx, "hist.full") }</summary>
+						<pre class="hist-src">{ v.Body }</pre>
+					</details>
+				}
+				if d.Restore && !v.Current {
+					<form class="hist-restore" method="post" action={ templ.SafeURL(restoreRevURL(d.Post.ID, v.RevID)) } hx-post={ restoreRevURL(d.Post.ID, v.RevID) } hx-confirm={ i18n.T(ctx, "hist.restore_confirm", v.No) } hx-disabled-elt="find button">
+						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "hist.restore") }</button>
+					</form>
+				}
+			</footer>
+		}
+	</li>
+}
+
+// diffLines 是逐行比较的结果：删掉的行、加上的行、没变的行，离改动远的没变的行折成一条。
+templ diffLines(lines []diff.Line) {
+	<div class="diff">
+		for _, l := range lines {
+			if l.Op == diff.Skip {
+				<div class="dl dl-skip">{ i18n.T(ctx, "hist.skipped", l.Skipped) }</div>
+			} else {
+				<div class={ "dl", diffClass(l.Op) }>
+					<span class="dl-sign" aria-hidden="true">{ diffSign(l.Op) }</span>
+					<span class="dl-text">
+						if l.Parts != nil {
+							@diffParts(l.Parts)
+						} else {
+							{ l.Text }
+						}
+					</span>
+				</div>
+			}
+		}
+	</div>
+}
+
+templ diffParts(ps []diff.Part) {
+	for _, p := range ps {
+		switch p.Op {
+			case diff.Del:
+				<del>{ p.Text }</del>
+			case diff.Add:
+				<ins>{ p.Text }</ins>
+			default:
+				{ p.Text }
+		}
+	}
+}
+
+templ lockGlyph() {
+	<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg>
+}

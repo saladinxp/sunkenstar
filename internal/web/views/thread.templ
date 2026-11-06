@@ -432,7 +432,11 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				@drawnBadge(t, post, v)
 				<time class="post-time" datetime={ isoTime(post.CreatedAt) } title={ fullTime(post.CreatedAt) }>{ i18n.RelTime(ctx, post.CreatedAt) }</time>
 				if post.EditedAt != nil && post.DeletedAt == nil {
-					<span class="post-edited" title={ fullTime(*post.EditedAt) }>{ i18n.T(ctx, "post.edited") }</span>
+					if forum.CanSeeHistory(v.User, t, post) {
+						<a class="post-edited" href={ templ.SafeURL(historyURL(post.ID)) } title={ i18n.T(ctx, "hist.link_title", fullTime(*post.EditedAt)) }>{ i18n.T(ctx, "post.edited") }</a>
+					} else {
+						<span class="post-edited" title={ fullTime(*post.EditedAt) }>{ i18n.T(ctx, "post.edited") }</span>
+					}
 				}
 			</header>
 			<a class={ floorClass(post.Floor) } href={ "#f" + itoa(post.Floor) }>{ floorLabel(ctx, post.Floor) }</a>

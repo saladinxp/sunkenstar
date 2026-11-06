@@ -28,6 +28,7 @@ import (
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/postrevision"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
@@ -703,6 +704,18 @@ func init() {
 	postDescTipCount := postFields[10].Descriptor()
 	// post.DefaultTipCount holds the default value on creation for the tip_count field.
 	post.DefaultTipCount = postDescTipCount.Default.(int)
+	postrevisionFields := schema.PostRevision{}.Fields()
+	_ = postrevisionFields
+	// postrevisionDescTitle is the schema descriptor for title field.
+	postrevisionDescTitle := postrevisionFields[2].Descriptor()
+	// postrevision.DefaultTitle holds the default value on creation for the title field.
+	postrevision.DefaultTitle = postrevisionDescTitle.Default.(string)
+	// postrevision.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	postrevision.TitleValidator = postrevisionDescTitle.Validators[0].(func(string) error)
+	// postrevisionDescCreatedAt is the schema descriptor for created_at field.
+	postrevisionDescCreatedAt := postrevisionFields[4].Descriptor()
+	// postrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
+	postrevision.DefaultCreatedAt = postrevisionDescCreatedAt.Default.(func() time.Time)
 	reactionFields := schema.Reaction{}.Fields()
 	_ = reactionFields
 	// reactionDescEmoji is the schema descriptor for emoji field.

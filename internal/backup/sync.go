@@ -63,6 +63,7 @@ import (
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/postrevision"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
@@ -120,6 +121,7 @@ var entityTables = map[string]string{
 	ent.TypePollOption:   polloption.Table,
 	ent.TypePollVote:     pollvote.Table,
 	ent.TypePost:         post.Table,
+	ent.TypePostRevision: postrevision.Table,
 	ent.TypeReaction:     reaction.Table,
 	ent.TypeReport:       report.Table,
 	ent.TypeSalvage:      salvage.Table,

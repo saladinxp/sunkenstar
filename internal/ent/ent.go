@@ -32,6 +32,7 @@ import (
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/postrevision"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
@@ -138,6 +139,7 @@ func checkColumn(t, c string) error {
 			polloption.Table:   polloption.ValidColumn,
 			pollvote.Table:     pollvote.ValidColumn,
 			post.Table:         post.ValidColumn,
+			postrevision.Table: postrevision.ValidColumn,
 			reaction.Table:     reaction.ValidColumn,
 			report.Table:       report.ValidColumn,
 			salvage.Table:      salvage.ValidColumn,

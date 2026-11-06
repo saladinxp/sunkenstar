@@ -63,6 +63,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /wallet/frame", s.requireUser(s.walletFrame))
 	mux.HandleFunc("GET /p/{id}/edit", s.requireUser(s.editForm))
 	mux.HandleFunc("POST /p/{id}/edit", s.requireUser(s.editPost))
+	mux.HandleFunc("GET /p/{id}/history", s.requireUser(s.postHistory))
+	mux.HandleFunc("POST /p/{id}/history/{rev}/restore", s.requireUser(s.restoreRevision))
 	mux.HandleFunc("POST /p/{id}/delete", s.requireUser(s.deletePost))
 	mux.HandleFunc("POST /p/{id}/restore", s.requireAnyMod(s.restorePost))
 	mux.HandleFunc("POST /p/{id}/report", s.requireUser(s.reportPost))

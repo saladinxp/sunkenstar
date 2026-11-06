@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/modlog"
@@ -55,6 +56,8 @@ func TestEditPost(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// 过了改错字的宽限时间再改（宽限时间里的编辑见 TestEditGrace）。
+		s.Now = func() time.Time { return time.Now().Add(forum.EditGrace + time.Minute) }
 
 		// 作者改自己的 1 楼：标题和内容一起改，打上编辑时间，不写管理日志。
 		p, err := s.EditPost(ctx, alice, op.ID, "  新的   标题 ", "新的**内容**")

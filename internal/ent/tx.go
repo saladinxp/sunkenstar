@@ -64,6 +64,8 @@ type Tx struct {
 	PollVote *PollVoteClient
 	// Post is the client for interacting with the Post builders.
 	Post *PostClient
+	// PostRevision is the client for interacting with the PostRevision builders.
+	PostRevision *PostRevisionClient
 	// Reaction is the client for interacting with the Reaction builders.
 	Reaction *ReactionClient
 	// Report is the client for interacting with the Report builders.
@@ -252,6 +254,7 @@ func (tx *Tx) init() {
 	tx.PollOption = NewPollOptionClient(tx.config)
 	tx.PollVote = NewPollVoteClient(tx.config)
 	tx.Post = NewPostClient(tx.config)
+	tx.PostRevision = NewPostRevisionClient(tx.config)
 	tx.Reaction = NewReactionClient(tx.config)
 	tx.Report = NewReportClient(tx.config)
 	tx.Salvage = NewSalvageClient(tx.config)

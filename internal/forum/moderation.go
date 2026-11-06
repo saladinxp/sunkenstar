@@ -125,6 +125,7 @@ func (s *Service) writeLog(ctx context.Context, tx *ent.Tx, actor *ent.User, l m
 // EditPost 修改一层楼的内容。作者本人能改（主题锁定后不能），版主能改任何人的。
 // 1 楼同时可以改主题标题。内容和标题都没变时什么也不做。
 // 版主改别人的内容会写管理日志，被改掉的原文截取一段存在日志里。
+// 改之前的内容存成旧版本（编辑历史，见 PostHistory）；发帖后 EditGrace 以内作者自己改不存。
 func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, title, body string) (*ent.Post, error) {
 	if err := s.CheckWrite(actor); err != nil {
 		return nil, err
@@ -166,6 +167,34 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 		}
 		now := s.Now()
 		byOther := actor.ID != p.AuthorID
+		// 骰子掷出来就定了：骰子行要和发帖时一模一样（写法不对的 /roll 也不让加）。
+		var rolls []markdown.Roll
+		if bodyChanged {
+			dfe := FormError{}
+			dice := checkDice(dfe, "body", body)
+			if len(dfe) > 0 {
+				return dfe
+			}
+			var err error
+			if rolls, err = postRolls(ctx, tx.Client(), p.ID); err != nil {
+				return err
+			}
+			if !sameDice(dice, rolls) {
+				return FormError{"body": "err.dice_edit"}
+			}
+		}
+		// 改之前的样子存成一个旧版本。发帖后 EditGrace 以内作者自己改（还没被标过"已编辑"）算改错字：
+		// 不存旧版本，也不标"已编辑"。
+		grace := !byOther && p.EditedAt == nil && now.Sub(p.CreatedAt) < EditGrace
+		if !grace {
+			rev := tx.PostRevision.Create().SetPostID(p.ID).SetEditorID(actor.ID).SetBody(p.Body).SetCreatedAt(now)
+			if p.Floor == 1 {
+				rev.SetTitle(t.Title)
+			}
+			if err := rev.Exec(ctx); err != nil {
+				return err
+			}
+		}
 		if titleChanged {
 			if err := tx.Thread.UpdateOneID(t.ID).SetTitle(title).Exec(ctx); err != nil {
 				return err
@@ -177,25 +206,16 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 			}
 		}
 		if bodyChanged {
-			// 骰子掷出来就定了：骰子行要和发帖时一模一样（写法不对的 /roll 也不让加）。
-			dfe := FormError{}
-			dice := checkDice(dfe, "body", body)
-			if len(dfe) > 0 {
-				return dfe
-			}
-			rolls, err := postRolls(ctx, tx.Client(), p.ID)
-			if err != nil {
-				return err
-			}
-			if !sameDice(dice, rolls) {
-				return FormError{"body": "err.dice_edit"}
-			}
 			r, err := render(ctx, tx.Client(), body, rolls)
 			if err != nil {
 				return err
 			}
 			old := p.Body
-			if p, err = tx.Post.UpdateOneID(p.ID).SetBody(body).SetBodyHTML(r.html).SetEditedAt(now).Save(ctx); err != nil {
+			upd := tx.Post.UpdateOneID(p.ID).SetBody(body).SetBodyHTML(r.html)
+			if !grace {
+				upd.SetEditedAt(now)
+			}
+			if p, err = upd.Save(ctx); err != nil {
 				return err
 			}
 			// 改 1 楼时重新看是不是视频帖：加了视频就成了视频帖，删了就变回普通帖子。
@@ -229,8 +249,10 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 					return err
 				}
 			}
-		} else if p, err = tx.Post.UpdateOneID(p.ID).SetEditedAt(now).Save(ctx); err != nil {
-			return err
+		} else if !grace {
+			if p, err = tx.Post.UpdateOneID(p.ID).SetEditedAt(now).Save(ctx); err != nil {
+				return err
+			}
 		}
 		return nil
 	})

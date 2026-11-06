@@ -71,9 +71,11 @@ type PostEdges struct {
 	DrawWins []*DrawWinner `json:"draw_wins,omitempty"`
 	// Tips holds the value of the tips edge.
 	Tips []*Tip `json:"tips,omitempty"`
+	// Revisions holds the value of the revisions edge.
+	Revisions []*PostRevision `json:"revisions,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [9]bool
+	loadedTypes [10]bool
 }
 
 // ThreadOrErr returns the Thread value or an error if the edge
@@ -159,6 +161,15 @@ func (e PostEdges) TipsOrErr() ([]*Tip, error) {
 		return e.Tips, nil
 	}
 	return nil, &NotLoadedError{edge: "tips"}
+}
+
+// RevisionsOrErr returns the Revisions value or an error if the edge
+// was not loaded in eager-loading.
+func (e PostEdges) RevisionsOrErr() ([]*PostRevision, error) {
+	if e.loadedTypes[9] {
+		return e.Revisions, nil
+	}
+	return nil, &NotLoadedError{edge: "revisions"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -331,6 +342,11 @@ func (_m *Post) QueryDrawWins() *DrawWinnerQuery {
 // QueryTips queries the "tips" edge of the Post entity.
 func (_m *Post) QueryTips() *TipQuery {
 	return NewPostClient(_m.config).QueryTips(_m)
+}
+
+// QueryRevisions queries the "revisions" edge of the Post entity.
+func (_m *Post) QueryRevisions() *PostRevisionQuery {
+	return NewPostClient(_m.config).QueryRevisions(_m)
 }
 
 // Update returns a builder for updating this Post.

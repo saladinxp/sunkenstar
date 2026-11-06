@@ -36,6 +36,7 @@ import (
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/postrevision"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
@@ -116,6 +117,8 @@ type Client struct {
 	PollVote *PollVoteClient
 	// Post is the client for interacting with the Post builders.
 	Post *PostClient
+	// PostRevision is the client for interacting with the PostRevision builders.
+	PostRevision *PostRevisionClient
 	// Reaction is the client for interacting with the Reaction builders.
 	Reaction *ReactionClient
 	// Report is the client for interacting with the Report builders.
@@ -184,6 +187,7 @@ func (c *Client) init() {
 	c.PollOption = NewPollOptionClient(c.config)
 	c.PollVote = NewPollVoteClient(c.config)
 	c.Post = NewPostClient(c.config)
+	c.PostRevision = NewPostRevisionClient(c.config)
 	c.Reaction = NewReactionClient(c.config)
 	c.Report = NewReportClient(c.config)
 	c.Salvage = NewSalvageClient(c.config)
@@ -317,6 +321,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		PollOption:   NewPollOptionClient(cfg),
 		PollVote:     NewPollVoteClient(cfg),
 		Post:         NewPostClient(cfg),
+		PostRevision: NewPostRevisionClient(cfg),
 		Reaction:     NewReactionClient(cfg),
 		Report:       NewReportClient(cfg),
 		Salvage:      NewSalvageClient(cfg),
@@ -377,6 +382,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		PollOption:   NewPollOptionClient(cfg),
 		PollVote:     NewPollVoteClient(cfg),
 		Post:         NewPostClient(cfg),
+		PostRevision: NewPostRevisionClient(cfg),
 		Reaction:     NewReactionClient(cfg),
 		Report:       NewReportClient(cfg),
 		Salvage:      NewSalvageClient(cfg),
@@ -426,9 +432,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji,
 		c.EmojiPack, c.ExpLog, c.Follow, c.Identity, c.Message, c.ModLog,
 		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.Reaction, c.Report, c.Salvage, c.Session, c.Setting, c.Thread, c.ThreadWatch,
-		c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
-		c.WagerBet, c.WagerOption,
+		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Session, c.Setting,
+		c.Thread, c.ThreadWatch, c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame,
+		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -442,9 +448,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji,
 		c.EmojiPack, c.ExpLog, c.Follow, c.Identity, c.Message, c.ModLog,
 		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.Reaction, c.Report, c.Salvage, c.Session, c.Setting, c.Thread, c.ThreadWatch,
-		c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
-		c.WagerBet, c.WagerOption,
+		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Session, c.Setting,
+		c.Thread, c.ThreadWatch, c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame,
+		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -503,6 +509,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.PollVote.mutate(ctx, m)
 	case *PostMutation:
 		return c.Post.mutate(ctx, m)
+	case *PostRevisionMutation:
+		return c.PostRevision.mutate(ctx, m)
 	case *ReactionMutation:
 		return c.Reaction.mutate(ctx, m)
 	case *ReportMutation:
@@ -4704,6 +4712,22 @@ func (c *PostClient) QueryTips(_m *Post) *TipQuery {
 	return query
 }
 
+// QueryRevisions queries the revisions edge of a Post.
+func (c *PostClient) QueryRevisions(_m *Post) *PostRevisionQuery {
+	query := (&PostRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, id),
+			sqlgraph.To(postrevision.Table, postrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.RevisionsTable, post.RevisionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *PostClient) Hooks() []Hook {
 	return c.hooks.Post
@@ -4726,6 +4750,155 @@ func (c *PostClient) mutate(ctx context.Context, m *PostMutation) (Value, error)
 		return (&PostDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Post mutation op: %q", m.Op())
+	}
+}
+
+// PostRevisionClient is a client for the PostRevision schema.
+type PostRevisionClient struct {
+	config
+}
+
+// NewPostRevisionClient returns a client for the PostRevision from the given config.
+func NewPostRevisionClient(c config) *PostRevisionClient {
+	return &PostRevisionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `postrevision.Hooks(f(g(h())))`.
+func (c *PostRevisionClient) Use(hooks ...Hook) {
+	c.hooks.PostRevision = append(c.hooks.PostRevision, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `postrevision.Intercept(f(g(h())))`.
+func (c *PostRevisionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PostRevision = append(c.inters.PostRevision, interceptors...)
+}
+
+// Create returns a builder for creating a PostRevision entity.
+func (c *PostRevisionClient) Create() *PostRevisionCreate {
+	mutation := newPostRevisionMutation(c.config, OpCreate)
+	return &PostRevisionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PostRevision entities.
+func (c *PostRevisionClient) CreateBulk(builders ...*PostRevisionCreate) *PostRevisionCreateBulk {
+	return &PostRevisionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PostRevisionClient) MapCreateBulk(slice any, setFunc func(*PostRevisionCreate, int)) *PostRevisionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PostRevisionCreateBulk{err: fmt.Errorf("calling to PostRevisionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PostRevisionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PostRevisionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PostRevision.
+func (c *PostRevisionClient) Update() *PostRevisionUpdate {
+	mutation := newPostRevisionMutation(c.config, OpUpdate)
+	return &PostRevisionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PostRevisionClient) UpdateOne(_m *PostRevision) *PostRevisionUpdateOne {
+	mutation := newPostRevisionMutation(c.config, OpUpdateOne, withPostRevision(_m))
+	return &PostRevisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PostRevisionClient) UpdateOneID(id int) *PostRevisionUpdateOne {
+	mutation := newPostRevisionMutation(c.config, OpUpdateOne, withPostRevisionID(id))
+	return &PostRevisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PostRevision.
+func (c *PostRevisionClient) Delete() *PostRevisionDelete {
+	mutation := newPostRevisionMutation(c.config, OpDelete)
+	return &PostRevisionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PostRevisionClient) DeleteOne(_m *PostRevision) *PostRevisionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PostRevisionClient) DeleteOneID(id int) *PostRevisionDeleteOne {
+	builder := c.Delete().Where(postrevision.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PostRevisionDeleteOne{builder}
+}
+
+// Query returns a query builder for PostRevision.
+func (c *PostRevisionClient) Query() *PostRevisionQuery {
+	return &PostRevisionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePostRevision},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PostRevision entity by its id.
+func (c *PostRevisionClient) Get(ctx context.Context, id int) (*PostRevision, error) {
+	return c.Query().Where(postrevision.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PostRevisionClient) GetX(ctx context.Context, id int) *PostRevision {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryPost queries the post edge of a PostRevision.
+func (c *PostRevisionClient) QueryPost(_m *PostRevision) *PostQuery {
+	query := (&PostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(postrevision.Table, postrevision.FieldID, id),
+			sqlgraph.To(post.Table, post.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, postrevision.PostTable, postrevision.PostColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *PostRevisionClient) Hooks() []Hook {
+	return c.hooks.PostRevision
+}
+
+// Interceptors returns the client interceptors.
+func (c *PostRevisionClient) Interceptors() []Interceptor {
+	return c.inters.PostRevision
+}
+
+func (c *PostRevisionClient) mutate(ctx context.Context, m *PostRevisionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PostRevisionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PostRevisionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PostRevisionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PostRevisionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PostRevision mutation op: %q", m.Op())
 	}
 }
 
@@ -7983,17 +8156,17 @@ type (
 		AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
 		Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
 		Identity, Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
-		Post, Reaction, Report, Salvage, Session, Setting, Thread, ThreadWatch, Tip,
-		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
-		WagerOption []ent.Hook
+		Post, PostRevision, Reaction, Report, Salvage, Session, Setting, Thread,
+		ThreadWatch, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager,
+		WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
 		AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
 		Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
 		Identity, Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
-		Post, Reaction, Report, Salvage, Session, Setting, Thread, ThreadWatch, Tip,
-		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
-		WagerOption []ent.Interceptor
+		Post, PostRevision, Reaction, Report, Salvage, Session, Setting, Thread,
+		ThreadWatch, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager,
+		WagerBet, WagerOption []ent.Interceptor
 	}
 )
 
