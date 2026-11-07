@@ -149,6 +149,7 @@ templ adminNav(p Page, here string) {
 		<a href={ adminAnchor(here, "new-board") }>{ i18n.T(ctx, "admin.new_board") }</a>
 		<span class="admin-nav-sep" aria-hidden="true"></span>
 		<a href="/admin/emoji" class={ "admin-nav-out", templ.KV("on", here == "emoji") } aria-current?={ here == "emoji" }>{ i18n.T(ctx, "emoji.admin.heading") }</a>
+		<a href="/admin/invites" class={ "admin-nav-out", templ.KV("on", here == "invites") } aria-current?={ here == "invites" }>{ i18n.T(ctx, "inv.heading") }</a>
 		<a href="/admin/reports" class="admin-nav-out">
 			{ i18n.T(ctx, "mod.tab.reports") }
 			@reportCount(p)

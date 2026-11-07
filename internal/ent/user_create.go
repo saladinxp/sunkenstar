@@ -18,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
@@ -379,6 +380,20 @@ func (_c *UserCreate) SetModBoards(v string) *UserCreate {
 func (_c *UserCreate) SetNillableModBoards(v *string) *UserCreate {
 	if v != nil {
 		_c.SetModBoards(*v)
+	}
+	return _c
+}
+
+// SetInviteID sets the "invite_id" field.
+func (_c *UserCreate) SetInviteID(v int) *UserCreate {
+	_c.mutation.SetInviteID(v)
+	return _c
+}
+
+// SetNillableInviteID sets the "invite_id" field if the given value is not nil.
+func (_c *UserCreate) SetNillableInviteID(v *int) *UserCreate {
+	if v != nil {
+		_c.SetInviteID(*v)
 	}
 	return _c
 }
@@ -923,6 +938,21 @@ func (_c *UserCreate) AddBlockedBy(v ...*Block) *UserCreate {
 	return _c.AddBlockedByIDs(ids...)
 }
 
+// AddInviteIDs adds the "invites" edge to the Invite entity by IDs.
+func (_c *UserCreate) AddInviteIDs(ids ...int) *UserCreate {
+	_c.mutation.AddInviteIDs(ids...)
+	return _c
+}
+
+// AddInvites adds the "invites" edges to the Invite entity.
+func (_c *UserCreate) AddInvites(v ...*Invite) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddInviteIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_c *UserCreate) Mutation() *UserMutation {
 	return _c.mutation
@@ -1276,6 +1306,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ModBoards(); ok {
 		_spec.SetField(user.FieldModBoards, field.TypeString, value)
 		_node.ModBoards = value
+	}
+	if value, ok := _c.mutation.InviteID(); ok {
+		_spec.SetField(user.FieldInviteID, field.TypeInt, value)
+		_node.InviteID = &value
 	}
 	if nodes := _c.mutation.SessionsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -1853,6 +1887,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.InvitesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.InvitesTable,
+			Columns: []string{user.InvitesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(invite.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
 }
 
@@ -2274,6 +2324,30 @@ func (u *UserUpsert) SetModBoards(v string) *UserUpsert {
 // UpdateModBoards sets the "mod_boards" field to the value that was provided on create.
 func (u *UserUpsert) UpdateModBoards() *UserUpsert {
 	u.SetExcluded(user.FieldModBoards)
+	return u
+}
+
+// SetInviteID sets the "invite_id" field.
+func (u *UserUpsert) SetInviteID(v int) *UserUpsert {
+	u.Set(user.FieldInviteID, v)
+	return u
+}
+
+// UpdateInviteID sets the "invite_id" field to the value that was provided on create.
+func (u *UserUpsert) UpdateInviteID() *UserUpsert {
+	u.SetExcluded(user.FieldInviteID)
+	return u
+}
+
+// AddInviteID adds v to the "invite_id" field.
+func (u *UserUpsert) AddInviteID(v int) *UserUpsert {
+	u.Add(user.FieldInviteID, v)
+	return u
+}
+
+// ClearInviteID clears the value of the "invite_id" field.
+func (u *UserUpsert) ClearInviteID() *UserUpsert {
+	u.SetNull(user.FieldInviteID)
 	return u
 }
 
@@ -2753,6 +2827,34 @@ func (u *UserUpsertOne) SetModBoards(v string) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateModBoards() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateModBoards()
+	})
+}
+
+// SetInviteID sets the "invite_id" field.
+func (u *UserUpsertOne) SetInviteID(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetInviteID(v)
+	})
+}
+
+// AddInviteID adds v to the "invite_id" field.
+func (u *UserUpsertOne) AddInviteID(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddInviteID(v)
+	})
+}
+
+// UpdateInviteID sets the "invite_id" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateInviteID() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateInviteID()
+	})
+}
+
+// ClearInviteID clears the value of the "invite_id" field.
+func (u *UserUpsertOne) ClearInviteID() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearInviteID()
 	})
 }
 
@@ -3398,6 +3500,34 @@ func (u *UserUpsertBulk) SetModBoards(v string) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateModBoards() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateModBoards()
+	})
+}
+
+// SetInviteID sets the "invite_id" field.
+func (u *UserUpsertBulk) SetInviteID(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetInviteID(v)
+	})
+}
+
+// AddInviteID adds v to the "invite_id" field.
+func (u *UserUpsertBulk) AddInviteID(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddInviteID(v)
+	})
+}
+
+// UpdateInviteID sets the "invite_id" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateInviteID() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateInviteID()
+	})
+}
+
+// ClearInviteID clears the value of the "invite_id" field.
+func (u *UserUpsertBulk) ClearInviteID() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearInviteID()
 	})
 }
 

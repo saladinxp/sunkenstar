@@ -313,6 +313,8 @@ templ nanoList(p Page, d ListData) {
 				<p class="n-big"><b>{ itoa(d.Stats.Users) }</b></p>
 				if p.User != nil {
 					<p class="n-foot">{ i18n.T(ctx, "stat.member_no", p.User.ID) }</p>
+				} else if p.RegisterClosed {
+					<p class="n-foot">{ i18n.T(ctx, "reg.closed_short") }</p>
 				} else {
 					<p class="n-foot"><a href={ registerURL(p.Path) }>{ i18n.T(ctx, "stat.join") } ↗</a></p>
 				}

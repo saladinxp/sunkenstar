@@ -66,6 +66,8 @@ type Page struct {
 
 	Community *forum.Stats // 登录、注册、找回密码页左边的社区数字（一分钟缓存），别的页面是 nil
 
+	RegisterClosed bool // 本站关闭了注册（只对没登录的人有值）：藏起所有"注册"入口
+
 	// 给搜索引擎和分享用的（见 seo.go），页面上看不见。
 	Origin    string     // 站点对外的地址（结尾没有 /），拼绝对地址用
 	Canonical string     // 这一页的规范地址（站内路径和查询串），空表示不写
@@ -1088,6 +1090,8 @@ type AuthData struct {
 	Passkey   bool               // 这个地址上能用 Passkey 登录（HTTPS 加域名，或者 localhost）
 	OAuth     []OAuthButton      // 配好了的第三方登录
 	Moved     bool               // 安装向导刚从旧站搬完数据：提示用原来的账号登录
+	Mode      string             // 注册方式：open、invite、closed，见 forum.RegisterModes
+	Invite    string             // 邀请码：从邀请链接带来的，或者填过的
 }
 
 // OAuthButton 是登录页、注册页上的一个第三方登录按钮。
@@ -1113,6 +1117,8 @@ type OAuthSignupData struct {
 	EmailValue string
 	Next       string
 	Errors     map[string]string
+	NeedInvite bool   // 本站凭邀请码注册：要填邀请码
+	Invite     string // 从邀请链接带来的，或者填过的
 }
 
 // ProviderLabel 是第三方网站的名字（品牌名，不翻译）。

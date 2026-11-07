@@ -267,11 +267,11 @@ func syncTest(t *testing.T, fromDriver, fromDSN, toDriver, toDSN string) {
 		t.Fatal(err)
 	}
 	// 用户名换来换去：小 ID 的人改成大 ID 的人刚放掉的名字，一批里先写小 ID 会撞上唯一约束。
-	a, err := src.Register(ctx, "甲乙", "jiayi@example.com", "password123")
+	a, err := src.Register(ctx, "甲乙", "jiayi@example.com", "password123", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := src.Register(ctx, "丙丁", "bingding@example.com", "password123")
+	b, err := src.Register(ctx, "丙丁", "bingding@example.com", "password123", "")
 	if err != nil {
 		t.Fatal(err)
 	}

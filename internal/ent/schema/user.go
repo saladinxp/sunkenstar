@@ -5,6 +5,7 @@ import (
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
 )
 
 // User 是论坛用户。
@@ -61,6 +62,9 @@ func (User) Fields() []ent.Field {
 		// 当版主的版块（版块版主）："," + 版块 ID + "," 连起来，比如 ",3,7,"，空表示不是哪个版块的版主。
 		// 全站版主（role=moderator）和管理员不用填，本来就管所有版块。见 forum 包 boardmods.go。
 		field.String("mod_boards").MaxLen(1000).Default(""),
+		// 注册时用的邀请码（invites 表的 ID），没用邀请码注册的是空的。
+		// 不建外键：邀请码表引用了用户表（谁生成的），两边都建外键就绕成一圈，备份恢复时排不出先后。
+		field.Int("invite_id").Optional().Nillable(),
 	}
 }
 
@@ -102,5 +106,12 @@ func (User) Edges() []ent.Edge {
 		edge.To("followers", Follow.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("blocking", Block.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("blocked_by", Block.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("invites", Invite.Type),
+	}
+}
+
+func (User) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("invite_id"), // 后台的邀请码列表：每个邀请码谁用过
 	}
 }

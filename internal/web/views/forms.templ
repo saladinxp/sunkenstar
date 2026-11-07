@@ -2,6 +2,7 @@ package views
 
 import (
 	"strconv"
+	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
 
@@ -255,7 +256,9 @@ templ LoginPage(p Page, d AuthData) {
 						}
 					</div>
 				}
-				<p class="form-alt">{ i18n.T(ctx, "auth.no_account") } <a href={ registerURL(d.Next) }>{ i18n.T(ctx, "nav.register") }</a></p>
+				if !p.RegisterClosed {
+					<p class="form-alt">{ i18n.T(ctx, "auth.no_account") } <a href={ registerURL(d.Next) }>{ i18n.T(ctx, "nav.register") }</a></p>
+				}
 			</div>
 		}
 	}
@@ -268,34 +271,82 @@ templ RegisterPage(p Page, d AuthData) {
 			<div class="form-page card hud">
 				<p class="chip-mono">SIGN UP</p>
 				<h1 class="form-title">{ i18n.T(ctx, "auth.register_heading") }</h1>
-				if d.FirstUser {
-					<p class="callout">{ i18n.T(ctx, "auth.first_admin") }</p>
+				if d.closed() {
+					@registerClosed(d)
+				} else {
+					@registerForm(d)
+					<p class="form-alt">{ i18n.T(ctx, "auth.has_account") } <a href={ loginURL(d.Next) }>{ i18n.T(ctx, "nav.login") }</a></p>
 				}
-				if msg := errText(ctx, d.Errors, "form"); msg != "" {
-					<p class="callout">{ msg }</p>
-				}
-				<form method="post" action="/register">
-					<input type="hidden" name="next" value={ d.Next }/>
-					@field("username", i18n.T(ctx, "auth.username"), i18n.T(ctx, "auth.username_hint"), errText(ctx, d.Errors, "username")) {
-						<input id="username" name="username" type="text" value={ d.Username } required maxlength="20" autocomplete="username" autofocus/>
-					}
-					@field("email", i18n.T(ctx, "auth.email"), "", errText(ctx, d.Errors, "email")) {
-						<input id="email" name="email" type="email" value={ d.Email } required autocomplete="email"/>
-					}
-					@field("password", i18n.T(ctx, "auth.password"), i18n.T(ctx, "auth.password_hint"), errText(ctx, d.Errors, "password")) {
-						<input id="password" name="password" type="password" required minlength="8" autocomplete="new-password"/>
-					}
-					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.register_heading") }</button>
-				</form>
-				if len(d.OAuth) > 0 {
-					<div class="alt-login">
-						<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
-						@oauthButtons(d.OAuth, "oauth.register")
-					</div>
-				}
-				<p class="form-alt">{ i18n.T(ctx, "auth.has_account") } <a href={ loginURL(d.Next) }>{ i18n.T(ctx, "nav.login") }</a></p>
 			</div>
 		}
+	}
+}
+
+// registerClosed 是关闭注册时注册页上的话：不放表单，只指去登录。
+templ registerClosed(d AuthData) {
+	<div class="reg-closed" role="status">
+		<span class="reg-closed-mark" aria-hidden="true">
+			@inviteModeGlyph(forum.RegisterClosed)
+		</span>
+		<p class="reg-closed-title">{ i18n.T(ctx, "reg.closed_title") }</p>
+		<p class="reg-closed-text">{ i18n.T(ctx, "reg.closed_text") }</p>
+		if d.Invite != "" {
+			<p class="hint">{ i18n.T(ctx, "reg.closed_invite") }</p>
+		}
+		<a class="btn btn-primary btn-block" href={ loginURL(d.Next) }>{ i18n.T(ctx, "nav.login") }</a>
+	</div>
+}
+
+// registerForm 是注册表单。凭邀请码注册时最上面先填邀请码；开放注册时带着邀请链接来的，邀请码藏在表单里。
+templ registerForm(d AuthData) {
+	if d.FirstUser {
+		<p class="callout">{ i18n.T(ctx, "auth.first_admin") }</p>
+	} else if d.needInvite() {
+		<p class="reg-gate">
+			@inviteModeGlyph(forum.RegisterInvite)
+			<span>{ i18n.T(ctx, "reg.invite_only") }</span>
+		</p>
+	} else if d.Invite != "" {
+		<p class="reg-gate reg-invited">
+			@inviteModeGlyph(forum.RegisterInvite)
+			<span>{ i18n.T(ctx, "reg.invited") }</span>
+			<code>{ forum.FormatInvite(forum.NormalizeInvite(d.Invite)) }</code>
+		</p>
+	}
+	if msg := errText(ctx, d.Errors, "form"); msg != "" {
+		<p class="callout">{ msg }</p>
+	}
+	<form method="post" action="/register">
+		<input type="hidden" name="next" value={ d.Next }/>
+		if d.needInvite() {
+			@inviteField(d.Invite, errText(ctx, d.Errors, "invite"), d.Invite == "")
+		} else if d.Invite != "" && !d.FirstUser {
+			<input type="hidden" name="invite" value={ d.Invite }/>
+		}
+		@field("username", i18n.T(ctx, "auth.username"), i18n.T(ctx, "auth.username_hint"), errText(ctx, d.Errors, "username")) {
+			<input id="username" name="username" type="text" value={ d.Username } required maxlength="20" autocomplete="username" autofocus?={ !d.needInvite() || d.Invite != "" }/>
+		}
+		@field("email", i18n.T(ctx, "auth.email"), "", errText(ctx, d.Errors, "email")) {
+			<input id="email" name="email" type="email" value={ d.Email } required autocomplete="email"/>
+		}
+		@field("password", i18n.T(ctx, "auth.password"), i18n.T(ctx, "auth.password_hint"), errText(ctx, d.Errors, "password")) {
+			<input id="password" name="password" type="password" required minlength="8" autocomplete="new-password"/>
+		}
+		<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.register_heading") }</button>
+	</form>
+	if len(d.OAuth) > 0 {
+		<div class="alt-login">
+			<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
+			@oauthButtons(d.OAuth, "oauth.register")
+		</div>
+	}
+}
+
+// inviteField 是"邀请码"输入框，注册页和第三方注册页共用。
+// focus 说它是不是页面上第一个要填的框。
+templ inviteField(value, errMsg string, focus bool) {
+	@field("invite", i18n.T(ctx, "reg.invite"), inviteHint(ctx, value), errMsg) {
+		<input id="invite" name="invite" type="text" value={ forum.FormatInvite(forum.NormalizeInvite(value)) } required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" class="inv-input" placeholder="ABCDE-FGHJK" autofocus?={ focus }/>
 	}
 }
 

@@ -310,6 +310,10 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	p.Unread = s.unread(r)
 	p.DMUnread = s.dmUnread(r)
 	p.CanCheckin = s.svc.CanCheckin(p.User)
+	if p.User == nil {
+		mode, _ := s.svc.RegisterMode(r.Context())
+		p.RegisterClosed = mode == forum.RegisterClosed
+	}
 	if p.User != nil && s.uploadEnabled() {
 		p.UploadMax = s.uploadMax()
 	}

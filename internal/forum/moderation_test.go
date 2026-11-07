@@ -15,7 +15,7 @@ import (
 
 func register(t *testing.T, s *forum.Service, name string) *ent.User {
 	t.Helper()
-	u, err := s.Register(context.Background(), name, name+"@example.com", "password123")
+	u, err := s.Register(context.Background(), name, name+"@example.com", "password123", "")
 	if err != nil {
 		t.Fatal(err)
 	}

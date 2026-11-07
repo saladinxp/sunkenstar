@@ -111,14 +111,28 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	now := realNow()
 
 	accounts := map[string]*ent.User{}
+	var groupCode string // 站长发到群里的邀请码，第二个和第四个人用它注册
 	for i, name := range users {
 		// 注册时间放在第一次签到之前，也早于最老的演示帖子（沉下去的那几个）。
 		svc.Now = func() time.Time { return now.AddDate(0, 0, -checkinDaysOf(i, len(users))-7-i-240) }
-		u, err := svc.Register(ctx, name, fmt.Sprintf("demo%d@example.com", i+1), Password)
+		code := ""
+		if i == 1 || i == 3 {
+			code = groupCode
+		}
+		u, err := svc.Register(ctx, name, fmt.Sprintf("demo%d@example.com", i+1), Password, code)
 		if err != nil {
 			return fmt.Errorf("创建用户 %s：%w", name, err)
 		}
 		accounts[name] = u
+		if i == 0 {
+			svc.Now = func() time.Time { return u.CreatedAt.Add(24 * time.Hour) }
+			if groupCode, err = seedGroupInvite(ctx, svc, u, lang); err != nil {
+				return err
+			}
+		}
+	}
+	if err := seedInvites(ctx, svc, accounts[users[0]], lang, now); err != nil {
+		return err
 	}
 	boards, err := svc.Boards(ctx)
 	if err != nil {
@@ -1311,4 +1325,48 @@ func seedBlock(ctx context.Context, svc *forum.Service, accounts map[string]*ent
 	return svc.DB().Notification.Update().
 		Where(notification.KindEQ(notification.KindFollowThread), notification.CreatedAtLT(now.Add(-48*time.Hour)), notification.ReadAtIsNil()).
 		SetReadAt(now).Exec(ctx)
+}
+
+// seedGroupInvite 是站长开站第二天发到群里的邀请码：能用五次，不过期。
+func seedGroupInvite(ctx context.Context, svc *forum.Service, admin *ent.User, lang string) (string, error) {
+	note := "群里的朋友"
+	if lang == "en" {
+		note = "Friends from the group chat"
+	}
+	made, err := svc.CreateInvites(ctx, admin, forum.InviteInput{Count: 1, MaxUses: 5, Note: note})
+	if err != nil {
+		return "", fmt.Errorf("生成邀请码：%w", err)
+	}
+	return made[0].Code, nil
+}
+
+// seedInvites 再放几个不同状态的邀请码：过期没用的、发错作废的、刚生成还没用的。
+func seedInvites(ctx context.Context, svc *forum.Service, admin *ent.User, lang string, now time.Time) error {
+	notes := [3]string{"上次线下聚会", "发错群了", "给隔壁论坛的阿杰"}
+	if lang == "en" {
+		notes = [3]string{"Last meetup", "Sent to the wrong chat", "For Alex from the other forum"}
+	}
+	was := svc.Now
+	defer func() { svc.Now = was }()
+	make1 := func(daysAgo float64, in forum.InviteInput) (*ent.Invite, error) {
+		svc.Now = func() time.Time { return now.Add(-time.Duration(daysAgo * 24 * float64(time.Hour))) }
+		made, err := svc.CreateInvites(ctx, admin, in)
+		if err != nil {
+			return nil, fmt.Errorf("生成邀请码：%w", err)
+		}
+		return made[0], nil
+	}
+	if _, err := make1(20, forum.InviteInput{Count: 1, MaxUses: 3, Days: 7, Note: notes[0]}); err != nil {
+		return err
+	}
+	wrong, err := make1(3, forum.InviteInput{Count: 1, MaxUses: 10, Days: 30, Note: notes[1]})
+	if err != nil {
+		return err
+	}
+	svc.Now = func() time.Time { return now.Add(-3*24*time.Hour + 10*time.Minute) }
+	if err := svc.RevokeInvite(ctx, admin, wrong.ID); err != nil {
+		return fmt.Errorf("作废邀请码：%w", err)
+	}
+	_, err = make1(0.1, forum.InviteInput{Count: 1, MaxUses: 1, Days: 7, Note: notes[2]})
+	return err
 }

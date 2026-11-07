@@ -67,6 +67,8 @@ const (
 	FieldWebauthnID = "webauthn_id"
 	// FieldModBoards holds the string denoting the mod_boards field in the database.
 	FieldModBoards = "mod_boards"
+	// FieldInviteID holds the string denoting the invite_id field in the database.
+	FieldInviteID = "invite_id"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
 	EdgeSessions = "sessions"
 	// EdgeThreads holds the string denoting the threads edge name in mutations.
@@ -139,6 +141,8 @@ const (
 	EdgeBlocking = "blocking"
 	// EdgeBlockedBy holds the string denoting the blocked_by edge name in mutations.
 	EdgeBlockedBy = "blocked_by"
+	// EdgeInvites holds the string denoting the invites edge name in mutations.
+	EdgeInvites = "invites"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -393,6 +397,13 @@ const (
 	BlockedByInverseTable = "blocks"
 	// BlockedByColumn is the table column denoting the blocked_by relation/edge.
 	BlockedByColumn = "blocked_id"
+	// InvitesTable is the table that holds the invites relation/edge.
+	InvitesTable = "invites"
+	// InvitesInverseTable is the table name for the Invite entity.
+	// It exists in this package in order to avoid circular dependency with the "invite" package.
+	InvitesInverseTable = "invites"
+	// InvitesColumn is the table column denoting the invites relation/edge.
+	InvitesColumn = "created_by"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -424,6 +435,7 @@ var Columns = []string{
 	FieldDmOpen,
 	FieldWebauthnID,
 	FieldModBoards,
+	FieldInviteID,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -677,6 +689,11 @@ func ByWebauthnID(opts ...sql.OrderTermOption) OrderOption {
 // ByModBoards orders the results by the mod_boards field.
 func ByModBoards(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldModBoards, opts...).ToFunc()
+}
+
+// ByInviteID orders the results by the invite_id field.
+func ByInviteID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldInviteID, opts...).ToFunc()
 }
 
 // BySessionsCount orders the results by sessions count.
@@ -1182,6 +1199,20 @@ func ByBlockedBy(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newBlockedByStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByInvitesCount orders the results by invites count.
+func ByInvitesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newInvitesStep(), opts...)
+	}
+}
+
+// ByInvites orders the results by invites terms.
+func ByInvites(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newInvitesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -1432,5 +1463,12 @@ func newBlockedByStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(BlockedByInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, BlockedByTable, BlockedByColumn),
+	)
+}
+func newInvitesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(InvitesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, InvitesTable, InvitesColumn),
 	)
 }

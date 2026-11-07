@@ -12,7 +12,7 @@ func TestUserStatsAndPeople(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()
 		u, b := setup(t, s)
-		v, err := s.Register(ctx, "visitor", "v@example.com", "password123")
+		v, err := s.Register(ctx, "visitor", "v@example.com", "password123", "")
 		if err != nil {
 			t.Fatal(err)
 		}

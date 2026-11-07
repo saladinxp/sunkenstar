@@ -118,6 +118,7 @@ var oauthErrs = map[string]string{
 	"has":       "err.oauth_has",
 	"email":     "err.oauth_email_taken",
 	"rate":      "err.rate_limited",
+	"closed":    "err.oauth_closed",
 }
 
 // oauthErrCode 是 FormError 对应的错误代码。
@@ -271,6 +272,14 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		d := views.AuthData{Next: cer.next, Banned: banned, Passkey: s.webAuthn(r) != nil, OAuth: s.oauthButtons(cer.next)}
 		s.render(w, r, http.StatusForbidden, views.LoginPage(s.authPage(r, i18n.T(ctx, "auth.login_heading")), d))
 	case errors.Is(err, forum.ErrNoIdentity):
+		// 关闭了注册：没绑定过的第三方账号进不来，已经绑定的照常登录（上面那条）。
+		if mode, err := s.svc.RegisterMode(ctx); err != nil {
+			s.serverError(w, r, err)
+			return
+		} else if mode == forum.RegisterClosed {
+			oauthBack(w, r, false, cer.next, "closed")
+			return
+		}
 		if in.EmailOK {
 			if taken, err := s.svc.EmailTaken(ctx, in.Email); err != nil {
 				s.serverError(w, r, err)
@@ -417,11 +426,17 @@ func (s *Server) signupCeremony(r *http.Request) (string, *ceremony) {
 	return c.Value, cer
 }
 
-func (s *Server) renderSignup(w http.ResponseWriter, r *http.Request, status int, cer *ceremony, username, email string, errs map[string]string) {
+func (s *Server) renderSignup(w http.ResponseWriter, r *http.Request, status int, cer *ceremony, username, email, invite string, errs map[string]string) {
 	in := cer.ident
 	d := views.OAuthSignupData{
-		Provider: cer.provider, Login: in.Login, Username: username, Next: cer.next, Errors: errs,
+		Provider: cer.provider, Login: in.Login, Username: username, Next: cer.next, Errors: errs, Invite: invite,
 	}
+	mode, err := s.svc.RegisterMode(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d.NeedInvite = mode == forum.RegisterInvite
 	if in.EmailOK {
 		d.Email = in.Email
 	} else {
@@ -442,7 +457,7 @@ func (s *Server) oauthSignupForm(w http.ResponseWriter, r *http.Request) {
 		oauthBack(w, r, false, "/", "expired")
 		return
 	}
-	s.renderSignup(w, r, http.StatusOK, cer, cer.name, cer.ident.Email, nil)
+	s.renderSignup(w, r, http.StatusOK, cer, cer.name, cer.ident.Email, pendingInvite(w, r), nil)
 }
 
 // oauthSignup 是 POST /oauth/signup：建账号、绑定、登录。
@@ -461,15 +476,22 @@ func (s *Server) oauthSignup(w http.ResponseWriter, r *http.Request) {
 		oauthBack(w, r, false, "/", "expired")
 		return
 	}
-	username, email := r.PostFormValue("username"), r.PostFormValue("email")
+	username, email, invite := r.PostFormValue("username"), r.PostFormValue("email"), postedInvite(r)
 	if !s.allow(s.authLimit, r) {
-		s.renderSignup(w, r, http.StatusTooManyRequests, cer, username, email, map[string]string{"form": "err.rate_limited"})
+		s.renderSignup(w, r, http.StatusTooManyRequests, cer, username, email, invite, map[string]string{"form": "err.rate_limited"})
 		return
 	}
-	u, err := s.svc.RegisterIdentity(ctx, *cer.ident, username, email)
+	u, err := s.svc.RegisterIdentity(ctx, *cer.ident, username, email, invite)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
-		s.renderSignup(w, r, http.StatusUnprocessableEntity, cer, username, email, fe)
+		if fe["form"] == "err.register_closed" {
+			// 填表的时候站长关了注册。
+			s.cer.take(key)
+			s.setOAuthCookie(w, r, "", 0)
+			oauthBack(w, r, false, cer.next, "closed")
+			return
+		}
+		s.renderSignup(w, r, http.StatusUnprocessableEntity, cer, username, email, invite, fe)
 		return
 	}
 	if err != nil {
@@ -478,6 +500,7 @@ func (s *Server) oauthSignup(w http.ResponseWriter, r *http.Request) {
 	}
 	s.cer.take(key)
 	s.setOAuthCookie(w, r, "", 0)
+	forgetInvite(w, r)
 	s.log.Info("用第三方账号注册", "user", u.Username, "provider", cer.provider)
 	if err := s.startSession(w, r, u); err != nil {
 		s.serverError(w, r, err)

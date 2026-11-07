@@ -176,7 +176,7 @@ func (s *Service) EmailTaken(ctx context.Context, email string) (bool, error) {
 
 // RegisterIdentity 用第三方账号注册新用户（没有密码）并绑定。对方确认过的邮箱直接用，算验证过；
 // 对方没给邮箱或者没确认时用 email（用户自己填的），和普通注册一样，要求验证时要先验证才能发帖。
-func (s *Service) RegisterIdentity(ctx context.Context, in Identity, username, email string) (*ent.User, error) {
+func (s *Service) RegisterIdentity(ctx context.Context, in Identity, username, email, invite string) (*ent.User, error) {
 	in.Normalize()
 	username = strings.TrimSpace(username)
 	if in.EmailOK {
@@ -202,7 +202,7 @@ func (s *Service) RegisterIdentity(ctx context.Context, in Identity, username, e
 			return FormError{"form": "err.oauth_taken"}
 		}
 		var err error
-		u, err = s.newUser(ctx, tx, username, email, "", in.EmailOK)
+		u, err = s.newUser(ctx, tx, username, email, "", in.EmailOK, invite)
 		var fe FormError
 		if errors.As(err, &fe) && fe["email"] != "" && in.EmailOK {
 			// 邮箱是对方给的，用户改不了：说清楚该怎么办。

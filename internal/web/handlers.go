@@ -160,6 +160,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/emoji/packs/{id}/upload", s.requireAdmin(s.emojiUpload))
 	mux.HandleFunc("POST /admin/emoji/items/{id}/rename", s.requireAdmin(s.emojiRename))
 	mux.HandleFunc("POST /admin/emoji/items/{id}/delete", s.requireAdmin(s.emojiDelete))
+	mux.HandleFunc("GET /admin/invites", s.requireAdmin(s.invitesAdmin))
+	mux.HandleFunc("POST /admin/invites", s.requireAdmin(s.inviteCreate))
+	mux.HandleFunc("POST /admin/invites/mode", s.requireAdmin(s.inviteModeSave))
+	mux.HandleFunc("POST /admin/invites/{id}/revoke", s.requireAdmin(s.inviteRevoke))
 	mux.HandleFunc("GET /admin/reports", s.requireAnyMod(s.reports))
 	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireAnyMod(s.dismissReports))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
@@ -941,7 +945,16 @@ func (s *Server) registerForm(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.RegisterPage(s.authPage(r, i18n.T(ctx, "auth.register_heading")), views.AuthData{Next: next, FirstUser: first, OAuth: s.oauthButtons(next)}))
+	mode, err := s.svc.RegisterMode(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d := views.AuthData{Next: next, FirstUser: first, Mode: mode, Invite: pendingInvite(w, r)}
+	if first || mode != forum.RegisterClosed {
+		d.OAuth = s.oauthButtons(next)
+	}
+	s.render(w, r, http.StatusOK, views.RegisterPage(s.authPage(r, i18n.T(ctx, "auth.register_heading")), d))
 }
 
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
@@ -953,27 +966,36 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		Username: r.PostFormValue("username"),
 		Email:    r.PostFormValue("email"),
 		Next:     safeNext(r.PostFormValue("next")),
+		Invite:   postedInvite(r),
 	}
 	fail := func(status int, errs map[string]string) {
 		d.Errors = errs
 		d.FirstUser, _ = s.svc.IsFirstUser(ctx)
-		d.OAuth = s.oauthButtons(d.Next)
+		d.Mode, _ = s.svc.RegisterMode(ctx)
+		if d.FirstUser || d.Mode != forum.RegisterClosed {
+			d.OAuth = s.oauthButtons(d.Next)
+		}
 		s.render(w, r, status, views.RegisterPage(s.authPage(r, i18n.T(ctx, "auth.register_heading")), d))
 	}
 	if !s.allow(s.authLimit, r) {
 		fail(http.StatusTooManyRequests, map[string]string{"form": "err.rate_limited"})
 		return
 	}
-	u, err := s.svc.Register(ctx, d.Username, d.Email, r.PostFormValue("password"))
+	u, err := s.svc.Register(ctx, d.Username, d.Email, r.PostFormValue("password"), d.Invite)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
-		fail(http.StatusUnprocessableEntity, fe)
+		status := http.StatusUnprocessableEntity
+		if fe["form"] == "err.register_closed" {
+			status = http.StatusForbidden
+		}
+		fail(status, fe)
 		return
 	}
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
+	forgetInvite(w, r)
 	if err := s.startSession(w, r, u); err != nil {
 		s.serverError(w, r, err)
 		return

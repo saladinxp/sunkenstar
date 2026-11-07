@@ -44,7 +44,7 @@ func TestAnonymousBoards(t *testing.T) {
 		ctx := context.Background()
 		admin, plain := setup(t, s)
 		reg := func(name string) *ent.User {
-			u, err := s.Register(ctx, name, name+"@example.com", "password123")
+			u, err := s.Register(ctx, name, name+"@example.com", "password123", "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -54,7 +54,7 @@ func TestAnonymousBoards(t *testing.T) {
 
 		// 用户名不能冒充代号。
 		for _, name := range []string{"匿名海獭", "Anonymous", "anonymousotter", "ANONYMOUS-1"} {
-			if _, err := s.Register(ctx, name, "x"+fmt.Sprint(len(name))+"@example.com", "password123"); err == nil {
+			if _, err := s.Register(ctx, name, "x"+fmt.Sprint(len(name))+"@example.com", "password123", ""); err == nil {
 				t.Fatalf("%q 不该能注册", name)
 			} else {
 				formErr(t, err, "username", "err.username_invalid")

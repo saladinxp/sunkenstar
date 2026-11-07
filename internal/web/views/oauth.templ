@@ -66,6 +66,11 @@ templ OAuthSignupPage(p Page, d OAuthSignupData) {
 						</p>
 					</div>
 				}
+				if d.NeedInvite {
+					@inviteField(d.Invite, errText(ctx, d.Errors, "invite"), false)
+				} else if d.Invite != "" {
+					<input type="hidden" name="invite" value={ d.Invite }/>
+				}
 				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "oauth.signup_submit") }</button>
 			</form>
 			<p class="form-alt">{ i18n.T(ctx, "auth.has_account") } <a href={ loginURL(d.Next) }>{ i18n.T(ctx, "nav.login") }</a></p>

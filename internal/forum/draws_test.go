@@ -16,7 +16,7 @@ func TestDraws(t *testing.T) {
 		ctx := context.Background()
 		admin, b := setup(t, s)
 		reg := func(name string) *ent.User {
-			u, err := s.Register(ctx, name, name+"@example.com", "password123")
+			u, err := s.Register(ctx, name, name+"@example.com", "password123", "")
 			if err != nil {
 				t.Fatal(err)
 			}

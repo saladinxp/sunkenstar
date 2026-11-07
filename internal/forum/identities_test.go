@@ -30,7 +30,7 @@ func TestIdentities(t *testing.T) {
 		}
 
 		// 用 GitHub 注册：邮箱是对方确认过的，直接算验证过；没有密码。
-		u, err := s.RegisterIdentity(ctx, gh, " octocat ", "ignored@example.com")
+		u, err := s.RegisterIdentity(ctx, gh, " octocat ", "ignored@example.com", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +46,7 @@ func TestIdentities(t *testing.T) {
 			t.Fatalf("登录时更新对方的名字和使用时间：%+v", ids)
 		}
 		// 同一个 GitHub 账号不能再注册一次（两个标签页）。
-		_, err = s.RegisterIdentity(ctx, gh, "octocat2", "")
+		_, err = s.RegisterIdentity(ctx, gh, "octocat2", "", "")
 		formErr(t, err, "form", "err.oauth_taken")
 		// 没有密码时不能用密码登录（空密码也不行）。
 		for _, pw := range []string{"", "password123"} {
@@ -56,15 +56,15 @@ func TestIdentities(t *testing.T) {
 
 		// 对方没确认邮箱：用自己填的，要先验证。
 		dc := forum.Identity{Provider: forum.Discord, Subject: "42", Login: "Clyde", Email: "clyde@example.com"}
-		_, err = s.RegisterIdentity(ctx, dc, "clyde", "not-an-email")
+		_, err = s.RegisterIdentity(ctx, dc, "clyde", "not-an-email", "")
 		formErr(t, err, "email", "err.email_invalid")
-		_, err = s.RegisterIdentity(ctx, dc, "x", "clyde@example.com")
+		_, err = s.RegisterIdentity(ctx, dc, "x", "clyde@example.com", "")
 		formErr(t, err, "username", "err.username_invalid")
-		_, err = s.RegisterIdentity(ctx, dc, "alice", "clyde@example.com")
+		_, err = s.RegisterIdentity(ctx, dc, "alice", "clyde@example.com", "")
 		formErr(t, err, "username", "err.username_taken")
-		_, err = s.RegisterIdentity(ctx, dc, "clyde", "alice@example.com")
+		_, err = s.RegisterIdentity(ctx, dc, "clyde", "alice@example.com", "")
 		formErr(t, err, "email", "err.email_taken")
-		clyde, err := s.RegisterIdentity(ctx, dc, "clyde", "Clyde@Example.com")
+		clyde, err := s.RegisterIdentity(ctx, dc, "clyde", "Clyde@Example.com", "")
 		if err != nil || clyde.EmailVerified == nil || *clyde.EmailVerified {
 			t.Fatalf("自己填的邮箱要验证：%v %v", err, clyde.EmailVerified)
 		}
@@ -77,7 +77,7 @@ func TestIdentities(t *testing.T) {
 		if ok, _ := s.EmailTaken(ctx, " ALICE@example.com"); !ok {
 			t.Error("EmailTaken 不分大小写")
 		}
-		_, err = s.RegisterIdentity(ctx, taken, "alice-g", "")
+		_, err = s.RegisterIdentity(ctx, taken, "alice-g", "", "")
 		formErr(t, err, "form", "err.oauth_email_taken")
 
 		// 绑定：alice 绑 Google；别人的 GitHub 不行；同一网站只能绑一个；重复绑同一个不算错。

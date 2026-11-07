@@ -54,6 +54,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/migrate"
 	"sunkenstar/internal/ent/modlog"
@@ -113,6 +114,7 @@ var entityTables = map[string]string{
 	ent.TypeEmojiPack:    emojipack.Table,
 	ent.TypeExpLog:       explog.Table,
 	ent.TypeIdentity:     identity.Table,
+	ent.TypeInvite:       invite.Table,
 	ent.TypeMessage:      message.Table,
 	ent.TypeModLog:       modlog.Table,
 	ent.TypeNotification: notification.Table,

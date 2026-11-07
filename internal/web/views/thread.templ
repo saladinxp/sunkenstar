@@ -731,8 +731,10 @@ templ ReplyBox(p Page, d ThreadData) {
 			<p class="notice">
 				{ i18n.T(ctx, "reply.need_login") }
 				<a href={ loginURL(p.Path) }>{ i18n.T(ctx, "nav.login") }</a>
-				<span class="sep">·</span>
-				<a href={ registerURL(p.Path) }>{ i18n.T(ctx, "nav.register") }</a>
+				if !p.RegisterClosed {
+					<span class="sep">·</span>
+					<a href={ registerURL(p.Path) }>{ i18n.T(ctx, "nav.register") }</a>
+				}
 			</p>
 		} else {
 			<div class="reply-in">

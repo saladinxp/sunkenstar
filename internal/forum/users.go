@@ -37,7 +37,8 @@ var dummyHash = sync.OnceValue(func() string {
 
 // Register 注册新用户。第一个注册的用户自动成为管理员。
 // 要求验证邮箱时（见 Service.VerifyEmail），除了第一个用户，新注册的账号要先验证邮箱才能发帖。
-func (s *Service) Register(ctx context.Context, username, email, password string) (*ent.User, error) {
+// invite 是填的邀请码（没有就是空的），按注册方式（RegisterMode）检查和记录。
+func (s *Service) Register(ctx context.Context, username, email, password, invite string) (*ent.User, error) {
 	username = strings.TrimSpace(username)
 	email = strings.ToLower(strings.TrimSpace(email))
 	if fe := ValidateRegister(username, email, password); fe != nil {
@@ -50,7 +51,7 @@ func (s *Service) Register(ctx context.Context, username, email, password string
 	}
 	var u *ent.User
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		u, err = s.newUser(ctx, tx, username, email, hash, false)
+		u, err = s.newUser(ctx, tx, username, email, hash, false, invite)
 		return err
 	})
 	return u, err
@@ -59,7 +60,7 @@ func (s *Service) Register(ctx context.Context, username, email, password string
 // newUser 在事务里建用户，username 和 email 要先检查过格式。第一个用户是管理员。
 // hash 为空表示没有密码（用第三方账号注册）。emailOK 表示邮箱已经确认过（第三方网站验证过的邮箱）；
 // 否则要求验证邮箱时（见 Service.VerifyEmail），除了第一个用户，新账号要先验证邮箱才能发帖。
-func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash string, emailOK bool) (*ent.User, error) {
+func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash string, emailOK bool, invite string) (*ent.User, error) {
 	key := strings.ToLower(username)
 	if taken, err := tx.User.Query().Where(user.UsernameKey(key)).Exist(ctx); err != nil {
 		return nil, err
@@ -75,6 +76,10 @@ func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash
 	if err != nil {
 		return nil, err
 	}
+	inviteID, err := s.registerGate(ctx, tx, n, invite)
+	if err != nil {
+		return nil, err
+	}
 	role := user.RoleMember
 	if n == 0 {
 		role = user.RoleAdmin
@@ -82,7 +87,7 @@ func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash
 	now := s.Now()
 	c := tx.User.Create().
 		SetUsername(username).SetUsernameKey(key).SetEmail(email).
-		SetPasswordHash(hash).SetRole(role).
+		SetPasswordHash(hash).SetRole(role).SetNillableInviteID(inviteID).
 		SetCreatedAt(now).SetUpdatedAt(now)
 	switch {
 	case emailOK:

@@ -18,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
@@ -475,6 +476,33 @@ func (_u *UserUpdate) SetNillableModBoards(v *string) *UserUpdate {
 	if v != nil {
 		_u.SetModBoards(*v)
 	}
+	return _u
+}
+
+// SetInviteID sets the "invite_id" field.
+func (_u *UserUpdate) SetInviteID(v int) *UserUpdate {
+	_u.mutation.ResetInviteID()
+	_u.mutation.SetInviteID(v)
+	return _u
+}
+
+// SetNillableInviteID sets the "invite_id" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableInviteID(v *int) *UserUpdate {
+	if v != nil {
+		_u.SetInviteID(*v)
+	}
+	return _u
+}
+
+// AddInviteID adds value to the "invite_id" field.
+func (_u *UserUpdate) AddInviteID(v int) *UserUpdate {
+	_u.mutation.AddInviteID(v)
+	return _u
+}
+
+// ClearInviteID clears the value of the "invite_id" field.
+func (_u *UserUpdate) ClearInviteID() *UserUpdate {
+	_u.mutation.ClearInviteID()
 	return _u
 }
 
@@ -1016,6 +1044,21 @@ func (_u *UserUpdate) AddBlockedBy(v ...*Block) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddBlockedByIDs(ids...)
+}
+
+// AddInviteIDs adds the "invites" edge to the Invite entity by IDs.
+func (_u *UserUpdate) AddInviteIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddInviteIDs(ids...)
+	return _u
+}
+
+// AddInvites adds the "invites" edges to the Invite entity.
+func (_u *UserUpdate) AddInvites(v ...*Invite) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddInviteIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -1779,6 +1822,27 @@ func (_u *UserUpdate) RemoveBlockedBy(v ...*Block) *UserUpdate {
 	return _u.RemoveBlockedByIDs(ids...)
 }
 
+// ClearInvites clears all "invites" edges to the Invite entity.
+func (_u *UserUpdate) ClearInvites() *UserUpdate {
+	_u.mutation.ClearInvites()
+	return _u
+}
+
+// RemoveInviteIDs removes the "invites" edge to Invite entities by IDs.
+func (_u *UserUpdate) RemoveInviteIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveInviteIDs(ids...)
+	return _u
+}
+
+// RemoveInvites removes "invites" edges to Invite entities.
+func (_u *UserUpdate) RemoveInvites(v ...*Invite) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveInviteIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UserUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -2008,6 +2072,15 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.ModBoards(); ok {
 		_spec.SetField(user.FieldModBoards, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.InviteID(); ok {
+		_spec.SetField(user.FieldInviteID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedInviteID(); ok {
+		_spec.AddField(user.FieldInviteID, field.TypeInt, value)
+	}
+	if _u.mutation.InviteIDCleared() {
+		_spec.ClearField(user.FieldInviteID, field.TypeInt)
 	}
 	if _u.mutation.SessionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -3629,6 +3702,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.InvitesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.InvitesTable,
+			Columns: []string{user.InvitesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(invite.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedInvitesIDs(); len(nodes) > 0 && !_u.mutation.InvitesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.InvitesTable,
+			Columns: []string{user.InvitesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(invite.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.InvitesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.InvitesTable,
+			Columns: []string{user.InvitesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(invite.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -4068,6 +4186,33 @@ func (_u *UserUpdateOne) SetNillableModBoards(v *string) *UserUpdateOne {
 	if v != nil {
 		_u.SetModBoards(*v)
 	}
+	return _u
+}
+
+// SetInviteID sets the "invite_id" field.
+func (_u *UserUpdateOne) SetInviteID(v int) *UserUpdateOne {
+	_u.mutation.ResetInviteID()
+	_u.mutation.SetInviteID(v)
+	return _u
+}
+
+// SetNillableInviteID sets the "invite_id" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableInviteID(v *int) *UserUpdateOne {
+	if v != nil {
+		_u.SetInviteID(*v)
+	}
+	return _u
+}
+
+// AddInviteID adds value to the "invite_id" field.
+func (_u *UserUpdateOne) AddInviteID(v int) *UserUpdateOne {
+	_u.mutation.AddInviteID(v)
+	return _u
+}
+
+// ClearInviteID clears the value of the "invite_id" field.
+func (_u *UserUpdateOne) ClearInviteID() *UserUpdateOne {
+	_u.mutation.ClearInviteID()
 	return _u
 }
 
@@ -4609,6 +4754,21 @@ func (_u *UserUpdateOne) AddBlockedBy(v ...*Block) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddBlockedByIDs(ids...)
+}
+
+// AddInviteIDs adds the "invites" edge to the Invite entity by IDs.
+func (_u *UserUpdateOne) AddInviteIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddInviteIDs(ids...)
+	return _u
+}
+
+// AddInvites adds the "invites" edges to the Invite entity.
+func (_u *UserUpdateOne) AddInvites(v ...*Invite) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddInviteIDs(ids...)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -5372,6 +5532,27 @@ func (_u *UserUpdateOne) RemoveBlockedBy(v ...*Block) *UserUpdateOne {
 	return _u.RemoveBlockedByIDs(ids...)
 }
 
+// ClearInvites clears all "invites" edges to the Invite entity.
+func (_u *UserUpdateOne) ClearInvites() *UserUpdateOne {
+	_u.mutation.ClearInvites()
+	return _u
+}
+
+// RemoveInviteIDs removes the "invites" edge to Invite entities by IDs.
+func (_u *UserUpdateOne) RemoveInviteIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveInviteIDs(ids...)
+	return _u
+}
+
+// RemoveInvites removes "invites" edges to Invite entities.
+func (_u *UserUpdateOne) RemoveInvites(v ...*Invite) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveInviteIDs(ids...)
+}
+
 // Where appends a list predicates to the UserUpdate builder.
 func (_u *UserUpdateOne) Where(ps ...predicate.User) *UserUpdateOne {
 	_u.mutation.Where(ps...)
@@ -5631,6 +5812,15 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.ModBoards(); ok {
 		_spec.SetField(user.FieldModBoards, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.InviteID(); ok {
+		_spec.SetField(user.FieldInviteID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedInviteID(); ok {
+		_spec.AddField(user.FieldInviteID, field.TypeInt, value)
+	}
+	if _u.mutation.InviteIDCleared() {
+		_spec.ClearField(user.FieldInviteID, field.TypeInt)
 	}
 	if _u.mutation.SessionsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -7245,6 +7435,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(block.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.InvitesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.InvitesTable,
+			Columns: []string{user.InvitesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(invite.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedInvitesIDs(); len(nodes) > 0 && !_u.mutation.InvitesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.InvitesTable,
+			Columns: []string{user.InvitesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(invite.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.InvitesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.InvitesTable,
+			Columns: []string{user.InvitesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(invite.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

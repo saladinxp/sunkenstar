@@ -48,6 +48,8 @@ type Tx struct {
 	Follow *FollowClient
 	// Identity is the client for interacting with the Identity builders.
 	Identity *IdentityClient
+	// Invite is the client for interacting with the Invite builders.
+	Invite *InviteClient
 	// Message is the client for interacting with the Message builders.
 	Message *MessageClient
 	// ModLog is the client for interacting with the ModLog builders.
@@ -246,6 +248,7 @@ func (tx *Tx) init() {
 	tx.ExpLog = NewExpLogClient(tx.config)
 	tx.Follow = NewFollowClient(tx.config)
 	tx.Identity = NewIdentityClient(tx.config)
+	tx.Invite = NewInviteClient(tx.config)
 	tx.Message = NewMessageClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)

@@ -64,14 +64,14 @@ func formErr(t *testing.T, err error, field, key string) {
 func TestUsersAndSessions(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()
-		first, err := s.Register(ctx, "阿猫", "Cat@Example.com", "password123")
+		first, err := s.Register(ctx, "阿猫", "Cat@Example.com", "password123", "")
 		if err != nil {
 			t.Fatal(err)
 		}
 		if first.Role != user.RoleAdmin || first.Email != "cat@example.com" {
 			t.Fatalf("first user should be admin with lowercased email, got %v %v", first.Role, first.Email)
 		}
-		second, err := s.Register(ctx, "Dog", "dog@example.com", "password123")
+		second, err := s.Register(ctx, "Dog", "dog@example.com", "password123", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,14 +79,14 @@ func TestUsersAndSessions(t *testing.T) {
 			t.Fatal("second user should be member")
 		}
 
-		_, err = s.Register(ctx, "dog", "other@example.com", "password123")
+		_, err = s.Register(ctx, "dog", "other@example.com", "password123", "")
 		formErr(t, err, "username", "err.username_taken")
-		_, err = s.Register(ctx, "x", "bad", "short")
+		_, err = s.Register(ctx, "x", "bad", "short", "")
 		formErr(t, err, "username", "err.username_invalid")
 		formErr(t, err, "email", "err.email_invalid")
 		formErr(t, err, "password", "err.password_short")
 		// 20 个汉字是允许的最大长度（60 字节）。
-		if _, err := s.Register(ctx, "一二三四五六七八九十一二三四五六七八九十", "long@example.com", "password123"); err != nil {
+		if _, err := s.Register(ctx, "一二三四五六七八九十一二三四五六七八九十", "long@example.com", "password123", ""); err != nil {
 			t.Fatalf("20 汉字的用户名应该可以注册：%v", err)
 		}
 
@@ -139,7 +139,7 @@ func TestUsersAndSessions(t *testing.T) {
 func setup(t *testing.T, s *forum.Service) (*ent.User, *ent.Board) {
 	t.Helper()
 	ctx := context.Background()
-	u, err := s.Register(ctx, "tester", "t@example.com", "password123")
+	u, err := s.Register(ctx, "tester", "t@example.com", "password123", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestThreadsRepliesAndFloors(t *testing.T) {
 		if err := s.DB().Thread.UpdateOneID(th.ID).SetLocked(true).Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		member, err := s.Register(ctx, "member", "member@example.com", "password123")
+		member, err := s.Register(ctx, "member", "member@example.com", "password123", "")
 		if err != nil {
 			t.Fatal(err)
 		}

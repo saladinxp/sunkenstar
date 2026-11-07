@@ -658,7 +658,7 @@ func (s *Setup) submit(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/setup?mode="+f.Mode, http.StatusSeeOther)
 		return
 	}
-	u, err := svc.Register(ctx, f.Username, f.Email, f.password)
+	u, err := svc.Register(ctx, f.Username, f.Email, f.password, "")
 	if err != nil {
 		var fe forum.FormError
 		if errors.As(err, &fe) {

@@ -1003,9 +1003,33 @@
   document.addEventListener("htmx:load", function (e) { localTimes(e.detail.elt); });
   localTimes();
 
-  // 只读的链接框（管理员生成的重置密码链接）：点一下全选，方便复制。
+  // 只读的链接框（管理员生成的重置密码链接、邀请链接）：点一下全选，方便复制。
   document.addEventListener("focusin", function (e) {
-    if (e.target.matches && e.target.matches("input[data-select]")) e.target.select();
+    if (e.target.matches && e.target.matches("[data-select]")) e.target.select();
+  });
+
+  // 复制按钮：data-copy-text 是要复制的字，data-copy 指向一个输入框（复制它的内容）。
+  // 浏览器不让用剪贴板（不是 HTTPS 也不是 localhost）时按钮一直藏着，手动选中复制。
+  function showCopyButtons(root) {
+    if (!navigator.clipboard || !window.isSecureContext) return;
+    (root || document).querySelectorAll("[data-copy],[data-copy-text]").forEach(function (b) { b.hidden = false; });
+  }
+  showCopyButtons();
+  document.addEventListener("htmx:load", function (e) { showCopyButtons(e.detail.elt); });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("button[data-copy],button[data-copy-text]");
+    if (!b) return;
+    var text = b.getAttribute("data-copy-text");
+    if (text === null) {
+      var src = $(b.getAttribute("data-copy"));
+      text = src ? src.value : "";
+    }
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(function () {
+      b.classList.add("copied");
+      clearTimeout(b._copied);
+      b._copied = setTimeout(function () { b.classList.remove("copied"); }, 1600);
+    });
   });
 
   document.querySelectorAll("textarea").forEach(function (t) { if (t.value) grow(t); });

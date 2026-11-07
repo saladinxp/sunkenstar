@@ -69,6 +69,8 @@ type User struct {
 	WebauthnID *string `json:"webauthn_id,omitempty"`
 	// ModBoards holds the value of the "mod_boards" field.
 	ModBoards string `json:"mod_boards,omitempty"`
+	// InviteID holds the value of the "invite_id" field.
+	InviteID *int `json:"invite_id,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the UserQuery when eager-loading is set.
 	Edges        UserEdges `json:"edges"`
@@ -149,9 +151,11 @@ type UserEdges struct {
 	Blocking []*Block `json:"blocking,omitempty"`
 	// BlockedBy holds the value of the blocked_by edge.
 	BlockedBy []*Block `json:"blocked_by,omitempty"`
+	// Invites holds the value of the invites edge.
+	Invites []*Invite `json:"invites,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [36]bool
+	loadedTypes [37]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -478,6 +482,15 @@ func (e UserEdges) BlockedByOrErr() ([]*Block, error) {
 	return nil, &NotLoadedError{edge: "blocked_by"}
 }
 
+// InvitesOrErr returns the Invites value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) InvitesOrErr() ([]*Invite, error) {
+	if e.loadedTypes[36] {
+		return e.Invites, nil
+	}
+	return nil, &NotLoadedError{edge: "invites"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -485,7 +498,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case user.FieldEmailVerified, user.FieldTitleLocked, user.FieldDmOpen:
 			values[i] = new(sql.NullBool)
-		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel:
+		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel, user.FieldInviteID:
 			values[i] = new(sql.NullInt64)
 		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldFrame, user.FieldWebauthnID, user.FieldModBoards:
 			values[i] = new(sql.NullString)
@@ -673,6 +686,13 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field mod_boards", values[i])
 			} else if value.Valid {
 				_m.ModBoards = value.String
+			}
+		case user.FieldInviteID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field invite_id", values[i])
+			} else if value.Valid {
+				_m.InviteID = new(int)
+				*_m.InviteID = int(value.Int64)
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -867,6 +887,11 @@ func (_m *User) QueryBlockedBy() *BlockQuery {
 	return NewUserClient(_m.config).QueryBlockedBy(_m)
 }
 
+// QueryInvites queries the "invites" edge of the User entity.
+func (_m *User) QueryInvites() *InviteQuery {
+	return NewUserClient(_m.config).QueryInvites(_m)
+}
+
 // Update returns a builder for updating this User.
 // Note that you need to call User.Unwrap() before calling this method if this User
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -978,6 +1003,11 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("mod_boards=")
 	builder.WriteString(_m.ModBoards)
+	builder.WriteString(", ")
+	if v := _m.InviteID; v != nil {
+		builder.WriteString("invite_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

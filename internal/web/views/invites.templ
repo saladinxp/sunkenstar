@@ -1,0 +1,188 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// InvitesAdminPage 是后台的"注册和邀请"：选注册方式、生成邀请码、看谁用哪个邀请码注册的。
+templ InvitesAdminPage(p Page, d InvitesData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "invites")
+			<div class="admin-main inv-admin">
+				<p class="chip-mono">INVITES</p>
+				<h1 class="form-title">{ i18n.T(ctx, "inv.heading") }</h1>
+				<p class="inv-intro">{ i18n.T(ctx, "inv.intro") }</p>
+				if d.Msg != "" {
+					<p class="callout callout-ok" role="status">{ d.Msg }</p>
+				}
+				if rows := d.FreshRows(); len(rows) > 0 {
+					<section class="card inv-fresh" aria-labelledby="inv-fresh-title">
+						<div class="inv-fresh-head">
+							<h2 id="inv-fresh-title">{ i18n.T(ctx, "inv.fresh") }</h2>
+							<button type="button" class="btn btn-ghost btn-sm inv-copy" data-copy="#inv-fresh-links" hidden>
+								@copyGlyph()
+								<span class="inv-copy-label">{ i18n.T(ctx, "inv.copy_all") }</span>
+								<span class="inv-copy-done">{ i18n.T(ctx, "inv.copied") }</span>
+							</button>
+						</div>
+						<textarea id="inv-fresh-links" class="inv-fresh-links" rows={ itoa(min(len(rows), 6)) } readonly data-select spellcheck="false" aria-label={ i18n.T(ctx, "inv.fresh_label") }>{ d.freshLinks() }</textarea>
+						<p class="hint">{ i18n.T(ctx, "inv.fresh_hint") }</p>
+					</section>
+				}
+				<section id="mode">
+					<div class="section-title">
+						@label("inv.mode", "REGISTRATION")
+					</div>
+					<form method="post" action="/admin/invites/mode" class="card inv-modes">
+						<fieldset class="inv-mode-list">
+							<legend class="sr-only">{ i18n.T(ctx, "inv.mode") }</legend>
+							for _, m := range forum.RegisterModes {
+								<label class={ "inv-mode", "inv-mode-" + m }>
+									<input type="radio" name="mode" value={ m } checked?={ d.Mode == m }/>
+									<span class="inv-mode-body">
+										<span class="inv-mode-name">
+											@inviteModeGlyph(m)
+											{ i18n.T(ctx, "inv.mode." + m) }
+										</span>
+										<span class="inv-mode-desc">{ i18n.T(ctx, "inv.mode." + m + "_desc") }</span>
+									</span>
+								</label>
+							}
+						</fieldset>
+						if e := d.Errors["mode"]; e != "" {
+							<p class="field-err">{ i18n.T(ctx, e) }</p>
+						}
+						<div class="form-actions">
+							<span class="hint">{ i18n.T(ctx, "inv.mode_hint") }</span>
+							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "inv.mode_save") }</button>
+						</div>
+					</form>
+				</section>
+				<section id="new">
+					<div class="section-title">
+						@label("inv.new", "NEW INVITES")
+					</div>
+					<form method="post" action="/admin/invites" class="card inv-new">
+						<div class="inv-new-nums">
+							@field("inv-count", i18n.T(ctx, "inv.count"), i18n.T(ctx, "inv.count_hint", forum.MaxInviteBatch), errText(ctx, d.Errors, "count")) {
+								<input id="inv-count" name="count" type="number" inputmode="numeric" min="1" max={ itoa(forum.MaxInviteBatch) } value={ d.formValue("count", "1") } required/>
+							}
+							@field("inv-uses", i18n.T(ctx, "inv.uses"), i18n.T(ctx, "inv.uses_hint"), errText(ctx, d.Errors, "max_uses")) {
+								<input id="inv-uses" name="max_uses" type="number" inputmode="numeric" min="1" max={ itoa(forum.MaxInviteUses) } value={ d.formValue("max_uses", "1") } required/>
+							}
+							@field("inv-days", i18n.T(ctx, "inv.days"), i18n.T(ctx, "inv.days_hint"), errText(ctx, d.Errors, "days")) {
+								<input id="inv-days" name="days" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxInviteDays) } value={ d.formValue("days", "7") }/>
+							}
+						</div>
+						@field("inv-note", i18n.T(ctx, "inv.note"), i18n.T(ctx, "inv.note_hint"), errText(ctx, d.Errors, "note")) {
+							<input id="inv-note" name="note" type="text" maxlength={ itoa(forum.MaxInviteNote) } value={ d.formValue("note", "") } autocomplete="off"/>
+						}
+						<div class="form-actions">
+							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "inv.create") }</button>
+						</div>
+					</form>
+				</section>
+				<section id="list">
+					<div class="section-title">
+						@label("inv.list", "ALL INVITES")
+						if d.Total > 0 {
+							<span class="inv-total">{ itoa(d.Total) }</span>
+						}
+					</div>
+					if len(d.Rows) == 0 {
+						<p class="empty">{ i18n.T(ctx, "inv.empty") }</p>
+					} else {
+						<div class="card table-wrap">
+							<table class="table inv-table">
+								<thead>
+									<tr>
+										<th>{ i18n.T(ctx, "inv.col.code") }</th>
+										<th>{ i18n.T(ctx, "inv.col.status") }</th>
+										<th class="num">{ i18n.T(ctx, "inv.col.uses") }</th>
+										<th>{ i18n.T(ctx, "inv.col.expiry") }</th>
+										<th>{ i18n.T(ctx, "inv.col.users") }</th>
+										<th></th>
+									</tr>
+								</thead>
+								<tbody>
+									for i, r := range d.Rows {
+										<tr class={ "inv-" + d.status(r), templ.KV("inv-new-row", d.Page == 1 && i < d.Fresh) }>
+											<td class="inv-code-cell">
+												<code class="inv-code">{ forum.FormatInvite(r.Code) }</code>
+												<button type="button" class="inv-copy inv-copy-one" data-copy-text={ d.InviteLink(r.Code) } title={ i18n.T(ctx, "inv.copy_link") } aria-label={ i18n.T(ctx, "inv.copy_link") } hidden>
+													@copyGlyph()
+												</button>
+												if r.Note != "" {
+													<span class="inv-note">{ r.Note }</span>
+												}
+												<span class="inv-meta">
+													if r.Edges.Creator != nil {
+														{ r.Edges.Creator.Username } · 
+													}
+													{ bakTime(r.CreatedAt) }
+												</span>
+											</td>
+											<td><span class={ "tag", "inv-tag", "inv-tag-" + d.status(r) }>{ i18n.T(ctx, "inv.status." + d.status(r)) }</span></td>
+											<td class="num inv-uses"><b>{ itoa(r.Uses) }</b><span>/{ itoa(r.MaxUses) }</span></td>
+											<td class="bak-nowrap inv-expiry">{ inviteExpiry(ctx, r, d.Now) }</td>
+											<td class="inv-users">
+												if len(r.Users) == 0 {
+													<span class="muted">—</span>
+												}
+												for j, u := range r.Users {
+													if j < 6 {
+														<a href={ userURL(u.Username) } class="inv-user" title={ u.Username }>
+															<span class={ avatarClass(u.Username) + " av-sm" } aria-hidden="true">{ initial(u.Username) }</span>
+															<span class="inv-user-name">{ u.Username }</span>
+														</a>
+													}
+												}
+												if len(r.Users) > 6 {
+													<span class="inv-more">+{ itoa(len(r.Users) - 6) }</span>
+												}
+											</td>
+											<td>
+												if d.status(r) == forum.InviteActive {
+													<form method="post" action={ templ.SafeURL(revokeInviteURL(r.ID)) } hx-post={ revokeInviteURL(r.ID) } hx-confirm={ i18n.T(ctx, "inv.revoke_confirm", forum.FormatInvite(r.Code)) } hx-disabled-elt="find button" class="bak-act">
+														<input type="hidden" name="page" value={ itoa(d.Page) }/>
+														<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "inv.revoke") }</button>
+													</form>
+												}
+											</td>
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+						@Pager(d.prevURL(), d.nextURL(), i18n.T(ctx, "pager.page", d.Page, d.pages()))
+					}
+				</section>
+			</div>
+		</div>
+	}
+}
+
+// inviteModeGlyph 是注册方式的小图标：开着的门、一把钥匙、一把锁。
+templ inviteModeGlyph(mode string) {
+	<svg class="inv-glyph" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
+		switch mode {
+			case forum.RegisterOpen:
+				<path d="M3 14V3.5L9 2v12M9 3h4v11M2 14h12M7 8.5v1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+			case forum.RegisterInvite:
+				<circle cx="5" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"></circle>
+				<path d="M8 8h6M12 8v2.5M14 8v2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
+			default:
+				<rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"></rect>
+				<path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.4"></path>
+		}
+	</svg>
+}
+
+templ copyGlyph() {
+	<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false">
+		<rect x="5" y="5" width="8.5" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"></rect>
+		<path d="M10.5 3.5V3A1.5 1.5 0 0 0 9 1.5H3A1.5 1.5 0 0 0 1.5 3v6A1.5 1.5 0 0 0 3 10.5h.5" fill="none" stroke="currentColor" stroke-width="1.4"></path>
+	</svg>
+}

@@ -28,6 +28,7 @@ import (
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
@@ -101,6 +102,8 @@ type Client struct {
 	Follow *FollowClient
 	// Identity is the client for interacting with the Identity builders.
 	Identity *IdentityClient
+	// Invite is the client for interacting with the Invite builders.
+	Invite *InviteClient
 	// Message is the client for interacting with the Message builders.
 	Message *MessageClient
 	// ModLog is the client for interacting with the ModLog builders.
@@ -179,6 +182,7 @@ func (c *Client) init() {
 	c.ExpLog = NewExpLogClient(c.config)
 	c.Follow = NewFollowClient(c.config)
 	c.Identity = NewIdentityClient(c.config)
+	c.Invite = NewInviteClient(c.config)
 	c.Message = NewMessageClient(c.config)
 	c.ModLog = NewModLogClient(c.config)
 	c.Notification = NewNotificationClient(c.config)
@@ -313,6 +317,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ExpLog:       NewExpLogClient(cfg),
 		Follow:       NewFollowClient(cfg),
 		Identity:     NewIdentityClient(cfg),
+		Invite:       NewInviteClient(cfg),
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
 		Notification: NewNotificationClient(cfg),
@@ -374,6 +379,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ExpLog:       NewExpLogClient(cfg),
 		Follow:       NewFollowClient(cfg),
 		Identity:     NewIdentityClient(cfg),
+		Invite:       NewInviteClient(cfg),
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
 		Notification: NewNotificationClient(cfg),
@@ -430,7 +436,7 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
 		c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji,
-		c.EmojiPack, c.ExpLog, c.Follow, c.Identity, c.Message, c.ModLog,
+		c.EmojiPack, c.ExpLog, c.Follow, c.Identity, c.Invite, c.Message, c.ModLog,
 		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Session, c.Setting,
 		c.Thread, c.ThreadWatch, c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame,
@@ -446,7 +452,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
 		c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji,
-		c.EmojiPack, c.ExpLog, c.Follow, c.Identity, c.Message, c.ModLog,
+		c.EmojiPack, c.ExpLog, c.Follow, c.Identity, c.Invite, c.Message, c.ModLog,
 		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Session, c.Setting,
 		c.Thread, c.ThreadWatch, c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame,
@@ -493,6 +499,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Follow.mutate(ctx, m)
 	case *IdentityMutation:
 		return c.Identity.mutate(ctx, m)
+	case *InviteMutation:
+		return c.Invite.mutate(ctx, m)
 	case *MessageMutation:
 		return c.Message.mutate(ctx, m)
 	case *ModLogMutation:
@@ -3270,6 +3278,155 @@ func (c *IdentityClient) mutate(ctx context.Context, m *IdentityMutation) (Value
 		return (&IdentityDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Identity mutation op: %q", m.Op())
+	}
+}
+
+// InviteClient is a client for the Invite schema.
+type InviteClient struct {
+	config
+}
+
+// NewInviteClient returns a client for the Invite from the given config.
+func NewInviteClient(c config) *InviteClient {
+	return &InviteClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `invite.Hooks(f(g(h())))`.
+func (c *InviteClient) Use(hooks ...Hook) {
+	c.hooks.Invite = append(c.hooks.Invite, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `invite.Intercept(f(g(h())))`.
+func (c *InviteClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Invite = append(c.inters.Invite, interceptors...)
+}
+
+// Create returns a builder for creating a Invite entity.
+func (c *InviteClient) Create() *InviteCreate {
+	mutation := newInviteMutation(c.config, OpCreate)
+	return &InviteCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Invite entities.
+func (c *InviteClient) CreateBulk(builders ...*InviteCreate) *InviteCreateBulk {
+	return &InviteCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *InviteClient) MapCreateBulk(slice any, setFunc func(*InviteCreate, int)) *InviteCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &InviteCreateBulk{err: fmt.Errorf("calling to InviteClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*InviteCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &InviteCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Invite.
+func (c *InviteClient) Update() *InviteUpdate {
+	mutation := newInviteMutation(c.config, OpUpdate)
+	return &InviteUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *InviteClient) UpdateOne(_m *Invite) *InviteUpdateOne {
+	mutation := newInviteMutation(c.config, OpUpdateOne, withInvite(_m))
+	return &InviteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *InviteClient) UpdateOneID(id int) *InviteUpdateOne {
+	mutation := newInviteMutation(c.config, OpUpdateOne, withInviteID(id))
+	return &InviteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Invite.
+func (c *InviteClient) Delete() *InviteDelete {
+	mutation := newInviteMutation(c.config, OpDelete)
+	return &InviteDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *InviteClient) DeleteOne(_m *Invite) *InviteDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *InviteClient) DeleteOneID(id int) *InviteDeleteOne {
+	builder := c.Delete().Where(invite.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &InviteDeleteOne{builder}
+}
+
+// Query returns a query builder for Invite.
+func (c *InviteClient) Query() *InviteQuery {
+	return &InviteQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeInvite},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Invite entity by its id.
+func (c *InviteClient) Get(ctx context.Context, id int) (*Invite, error) {
+	return c.Query().Where(invite.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *InviteClient) GetX(ctx context.Context, id int) *Invite {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryCreator queries the creator edge of a Invite.
+func (c *InviteClient) QueryCreator(_m *Invite) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(invite.Table, invite.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, invite.CreatorTable, invite.CreatorColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *InviteClient) Hooks() []Hook {
+	return c.hooks.Invite
+}
+
+// Interceptors returns the client interceptors.
+func (c *InviteClient) Interceptors() []Interceptor {
+	return c.inters.Invite
+}
+
+func (c *InviteClient) mutate(ctx context.Context, m *InviteMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&InviteCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&InviteUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&InviteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&InviteDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Invite mutation op: %q", m.Op())
 	}
 }
 
@@ -7151,6 +7308,22 @@ func (c *UserClient) QueryBlockedBy(_m *User) *BlockQuery {
 	return query
 }
 
+// QueryInvites queries the invites edge of a User.
+func (c *UserClient) QueryInvites(_m *User) *InviteQuery {
+	query := (&InviteClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(invite.Table, invite.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.InvitesTable, user.InvitesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -8155,17 +8328,17 @@ type (
 	hooks struct {
 		AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
 		Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
-		Identity, Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
-		Post, PostRevision, Reaction, Report, Salvage, Session, Setting, Thread,
-		ThreadWatch, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager,
+		Identity, Invite, Message, ModLog, Notification, Passkey, Poll, PollOption,
+		PollVote, Post, PostRevision, Reaction, Report, Salvage, Session, Setting,
+		Thread, ThreadWatch, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager,
 		WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
 		AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
 		Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
-		Identity, Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
-		Post, PostRevision, Reaction, Report, Salvage, Session, Setting, Thread,
-		ThreadWatch, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager,
+		Identity, Invite, Message, ModLog, Notification, Passkey, Poll, PollOption,
+		PollVote, Post, PostRevision, Reaction, Report, Salvage, Session, Setting,
+		Thread, ThreadWatch, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager,
 		WagerBet, WagerOption []ent.Interceptor
 	}
 )

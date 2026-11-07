@@ -108,7 +108,7 @@ func fill(t *testing.T, svc *forum.Service) {
 		t.Fatal(err)
 	}
 	// 版务：删除楼层、锁定、编辑别人的帖子，让软删除字段和管理日志也进备份。
-	mod, err := svc.Register(ctx, "版主", "mod@example.com", "password123")
+	mod, err := svc.Register(ctx, "版主", "mod@example.com", "password123", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func fill(t *testing.T, svc *forum.Service) {
 		t.Fatal(err)
 	}
 	// 举报和处罚：举报表、用户身上的处罚字段也要进备份。
-	reporter, err := svc.Register(ctx, "举报人", "reporter@example.com", "password123")
+	reporter, err := svc.Register(ctx, "举报人", "reporter@example.com", "password123", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func roundTrip(t *testing.T, fromDriver, fromDSN, toDriver, toDSN string) {
 	if th.ID <= maxID {
 		t.Fatalf("新帖子 ID %d 没有排在旧帖子（%d 个）后面", th.ID, maxID)
 	}
-	if _, err := dst.Register(ctx, "新来的", "new@example.com", "password123"); err != nil {
+	if _, err := dst.Register(ctx, "新来的", "new@example.com", "password123", ""); err != nil {
 		t.Fatalf("恢复以后注册失败：%v", err)
 	}
 	// 已有用户的数据库，不加 Force 不让覆盖。

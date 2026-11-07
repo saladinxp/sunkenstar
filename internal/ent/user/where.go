@@ -175,6 +175,11 @@ func ModBoards(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldModBoards, v))
 }
 
+// InviteID applies equality check predicate on the "invite_id" field. It's identical to InviteIDEQ.
+func InviteID(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldInviteID, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCreatedAt, v))
@@ -1420,6 +1425,56 @@ func ModBoardsContainsFold(v string) predicate.User {
 	return predicate.User(sql.FieldContainsFold(FieldModBoards, v))
 }
 
+// InviteIDEQ applies the EQ predicate on the "invite_id" field.
+func InviteIDEQ(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldInviteID, v))
+}
+
+// InviteIDNEQ applies the NEQ predicate on the "invite_id" field.
+func InviteIDNEQ(v int) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldInviteID, v))
+}
+
+// InviteIDIn applies the In predicate on the "invite_id" field.
+func InviteIDIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldIn(FieldInviteID, vs...))
+}
+
+// InviteIDNotIn applies the NotIn predicate on the "invite_id" field.
+func InviteIDNotIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldInviteID, vs...))
+}
+
+// InviteIDGT applies the GT predicate on the "invite_id" field.
+func InviteIDGT(v int) predicate.User {
+	return predicate.User(sql.FieldGT(FieldInviteID, v))
+}
+
+// InviteIDGTE applies the GTE predicate on the "invite_id" field.
+func InviteIDGTE(v int) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldInviteID, v))
+}
+
+// InviteIDLT applies the LT predicate on the "invite_id" field.
+func InviteIDLT(v int) predicate.User {
+	return predicate.User(sql.FieldLT(FieldInviteID, v))
+}
+
+// InviteIDLTE applies the LTE predicate on the "invite_id" field.
+func InviteIDLTE(v int) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldInviteID, v))
+}
+
+// InviteIDIsNil applies the IsNil predicate on the "invite_id" field.
+func InviteIDIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldInviteID))
+}
+
+// InviteIDNotNil applies the NotNil predicate on the "invite_id" field.
+func InviteIDNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldInviteID))
+}
+
 // HasSessions applies the HasEdge predicate on the "sessions" edge.
 func HasSessions() predicate.User {
 	return predicate.User(func(s *sql.Selector) {
@@ -2240,6 +2295,29 @@ func HasBlockedBy() predicate.User {
 func HasBlockedByWith(preds ...predicate.Block) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newBlockedByStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasInvites applies the HasEdge predicate on the "invites" edge.
+func HasInvites() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, InvitesTable, InvitesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasInvitesWith applies the HasEdge predicate on the "invites" edge with a given conditions (other predicates).
+func HasInvitesWith(preds ...predicate.Invite) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newInvitesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

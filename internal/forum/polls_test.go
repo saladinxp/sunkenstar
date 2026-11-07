@@ -22,9 +22,9 @@ func TestPolls(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()
 		admin, b := setup(t, s)
-		alice, _ := s.Register(ctx, "alice", "alice@example.com", "password123")
-		bob, _ := s.Register(ctx, "bob", "bob@example.com", "password123")
-		carol, _ := s.Register(ctx, "carol", "carol@example.com", "password123")
+		alice, _ := s.Register(ctx, "alice", "alice@example.com", "password123", "")
+		bob, _ := s.Register(ctx, "bob", "bob@example.com", "password123", "")
+		carol, _ := s.Register(ctx, "carol", "carol@example.com", "password123", "")
 
 		// 填得不对：和标题、正文的错误一起报。
 		in := func(opts ...string) *forum.PollInput {

@@ -127,7 +127,9 @@ templ Layout(p Page) {
 								</a>
 							} else {
 								<a class="nav-link" href={ loginURL(p.Path) }>{ i18n.T(ctx, "nav.login") }</a>
-								<a class="btn btn-primary btn-sm" href={ registerURL(p.Path) }>{ i18n.T(ctx, "nav.register") }</a>
+								if !p.RegisterClosed {
+									<a class="btn btn-primary btn-sm" href={ registerURL(p.Path) }>{ i18n.T(ctx, "nav.register") }</a>
+								}
 							}
 						</nav>
 					}

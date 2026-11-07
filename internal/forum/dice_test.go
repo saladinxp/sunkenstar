@@ -15,8 +15,8 @@ func TestDice(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()
 		admin, b := setup(t, s)
-		alice, _ := s.Register(ctx, "alice", "alice@example.com", "password123")
-		bob, _ := s.Register(ctx, "bob", "bob@example.com", "password123")
+		alice, _ := s.Register(ctx, "alice", "alice@example.com", "password123", "")
+		bob, _ := s.Register(ctx, "bob", "bob@example.com", "password123", "")
 
 		// 固定的"随机数"：依次是 n-1、0、n-1、0……，点数就是最大、1、最大、1……
 		i := 0
