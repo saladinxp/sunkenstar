@@ -17,7 +17,7 @@ templ whoAvatar(w Who, size string) {
 // whoName 是名字：平时是个人主页的链接；匿名时是代号，不链。
 templ whoName(w Who, class string) {
 	if u := w.URL(); u == "" {
-		<span class={ templ.KV(class, class != ""), templ.KV("anon-name", w.Anon) }>{ w.Name }</span>
+		<span class={ templ.KV(class, class != ""), templ.KV("anon-name", w.Anon), templ.KV("gone-name", w.Gone) }>{ w.Name }</span>
 	} else if class != "" {
 		<a class={ class } href={ templ.SafeURL(u) }>{ w.Name }</a>
 	} else {
@@ -42,7 +42,7 @@ templ whoChip(w Who, class, size string) {
 			{ w.Name }
 		</a>
 	} else {
-		<span class={ class, "anon-name" }>
+		<span class={ class, templ.KV("anon-name", w.Anon), templ.KV("gone-name", w.Gone) }>
 			<span class={ w.avClass(size) } aria-hidden="true">{ w.glyph() }</span>
 			{ w.Name }
 		</span>

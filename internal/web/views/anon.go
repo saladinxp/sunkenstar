@@ -69,6 +69,9 @@ type Who struct {
 	// Real 是代号后面的真实用户，只有看的人是管得了这个版块的版主（处理违规要用）或者就是他本人时才有，别人为 nil。
 	Real *ent.User
 	Self bool // 匿名时，看的人就是他本人
+	// Gone 表示这个人注销了：名字显示"已注销用户"，不链到个人主页，不显示等级、勋章和头像框。
+	// User 还在（判断是不是楼主之类的要用 ID）。
+	Gone bool
 }
 
 // who 是主题 t 里的用户 u 该怎么显示。t 为 nil 时当作不匿名。
@@ -82,6 +85,9 @@ func who(ctx context.Context, t *ent.Thread, u *ent.User) Who {
 // whoIn 和 who 一样，只是直接给主题 ID、所在版块（不知道时为 0，只有全站版主看得到真名）和它是不是匿名主题。
 func whoIn(ctx context.Context, threadID, boardID int, anon bool, u *ent.User) Who {
 	if !anon {
+		if forum.IsDeleted(u) {
+			return Who{Name: i18n.T(ctx, "user.gone"), User: u, Gone: true}
+		}
 		return Who{Name: authorName(u), User: u}
 	}
 	w := Who{Anon: true}
@@ -186,7 +192,7 @@ func (d NewThreadData) anonSelected() bool {
 
 // URL 是这个人的个人主页地址；匿名时为空。
 func (w Who) URL() string {
-	if w.Anon || w.User == nil {
+	if w.Anon || w.Gone || w.User == nil {
 		return ""
 	}
 	return userURL(w.User.Username)
@@ -195,9 +201,12 @@ func (w Who) URL() string {
 // avClass 是头像的 class：平时按用户名配色、戴着头像框；匿名时按代号配色，加 av-anon（虚线圈，不戴框）。
 func (w Who) avClass(size string) string {
 	c := avatarClass(w.Name)
-	if w.Anon {
+	switch {
+	case w.Gone:
+		c = "av av-gone"
+	case w.Anon:
 		c += " av-anon"
-	} else {
+	default:
 		c += frameClass(w.User)
 	}
 	if size != "" {
@@ -211,5 +220,16 @@ func (w Who) glyph() string {
 	if w.Anon {
 		return w.Glyph
 	}
+	if w.Gone {
+		return ""
+	}
 	return initial(w.Name)
+}
+
+// userName 是页面上显示的用户名：注销了的人显示"已注销用户"。
+func userName(ctx context.Context, u *ent.User) string {
+	if forum.IsDeleted(u) {
+		return i18n.T(ctx, "user.gone")
+	}
+	return authorName(u)
 }

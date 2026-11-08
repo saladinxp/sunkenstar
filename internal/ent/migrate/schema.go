@@ -1180,7 +1180,7 @@ var (
 	SettingsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "key", Type: field.TypeString, Unique: true, Size: 64},
-		{Name: "value", Type: field.TypeString, Size: 4000, Default: ""},
+		{Name: "value", Type: field.TypeString, Size: 2147483647, Default: ""},
 		{Name: "updated_at", Type: field.TypeTime},
 	}
 	// SettingsTable holds the schema information for the "settings" table.
@@ -1456,6 +1456,7 @@ var (
 		{Name: "webauthn_id", Type: field.TypeString, Unique: true, Nullable: true, Size: 64},
 		{Name: "mod_boards", Type: field.TypeString, Size: 1000, Default: ""},
 		{Name: "invite_id", Type: field.TypeInt, Nullable: true},
+		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 	}
 	// UsersTable holds the schema information for the "users" table.
 	UsersTable = &schema.Table{

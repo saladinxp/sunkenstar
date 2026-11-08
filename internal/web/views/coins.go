@@ -46,9 +46,10 @@ type TipState struct {
 // tipOff 表示这个数额现在点不了：余额不够或者超过了今天剩下的额度。
 func (st TipState) tipOff(amount int) bool { return amount > st.Balance || amount > st.Left }
 
-// canTip 表示能给这层楼打赏：登录了、没被禁言、不是自己的楼层、楼层和主题都没删。
+// canTip 表示能给这层楼打赏：登录了、没被禁言、不是自己的楼层、楼层和主题都没删、作者没注销。
 func (v Viewer) canTip(t *ent.Thread, p *ent.Post) bool {
-	return v.User != nil && !v.Muted && t.DeletedAt == nil && p.DeletedAt == nil && p.AuthorID != v.User.ID
+	return v.User != nil && !v.Muted && t.DeletedAt == nil && p.DeletedAt == nil && p.AuthorID != v.User.ID &&
+		!forum.IsDeleted(p.Edges.Author)
 }
 
 func (v Viewer) tipState(p *ent.Post) TipState {

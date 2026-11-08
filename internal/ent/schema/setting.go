@@ -15,7 +15,8 @@ type Setting struct{ ent.Schema }
 func (Setting) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("key").MaxLen(64).Match(regexp.MustCompile(`^[a-z][a-z0-9_.]*$`)).Unique().Immutable(),
-		field.String("value").MaxLen(4000).Default(""),
+		// 不限长度：隐私政策、用户协议这种整页的 Markdown 也放这里。各个设置自己检查长度。
+		field.Text("value").Default(""),
 		field.Time("updated_at").Default(now).UpdateDefault(now),
 	}
 }

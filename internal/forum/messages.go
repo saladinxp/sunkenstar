@@ -41,6 +41,7 @@ const (
 var (
 	ErrDMSelf     = errors.New("forum: cannot message yourself")
 	ErrDMClosed   = errors.New("forum: recipient does not accept messages")
+	ErrDMGone     = errors.New("forum: recipient has deleted their account")
 	ErrDMTooFast  = errors.New("forum: sending messages too fast")
 	ErrDMNewLimit = errors.New("forum: too many new conversations today")
 )
@@ -125,6 +126,8 @@ func (s *Service) CanMessage(from, to *ent.User, c *ent.Conversation, rel DMRel)
 		return ErrForbidden
 	case from.ID == to.ID:
 		return ErrDMSelf
+	case IsDeleted(to):
+		return ErrDMGone
 	case rel.Blocking:
 		return ErrBlocked
 	case rel.BlockedBy && !CanModerate(from):

@@ -41,10 +41,11 @@ func AliasCreature(threadID, no int) (creature, round int) {
 	return (start + no%AnonCreatures*step) % AnonCreatures, no / AnonCreatures
 }
 
-// reservedName 表示这个用户名不能用：系统保留的，或者像匿名代号（"匿名……""anonymous……"），免得有人冒充代号。
+// reservedName 表示这个用户名不能用：系统保留的，像匿名代号（"匿名……""anonymous……"，免得有人冒充代号），
+// 或者像注销以后的名字（deleted-……）。
 func reservedName(name string) bool {
 	k := strings.ToLower(name)
-	return reservedNames[k] || strings.HasPrefix(k, "匿名") || strings.HasPrefix(k, "anonymous")
+	return reservedNames[k] || strings.HasPrefix(k, "匿名") || strings.HasPrefix(k, "anonymous") || strings.HasPrefix(k, DeletedPrefix)
 }
 
 // ensureAlias 给 userID 在匿名主题 t 里分一个代号编号，已经有了就返回原来的。不是匿名主题时返回 -1。

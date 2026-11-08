@@ -81,7 +81,7 @@ func renderWith(ctx context.Context, c *ent.Client, body string, fn func(string,
 	ids := map[string]int{}
 	if cands := markdown.Mentions(body); len(cands) > 0 {
 		us, err := c.User.Query().
-			Where(user.UsernameKeyIn(markdown.Prefixes(cands)...)).
+			Where(user.UsernameKeyIn(markdown.Prefixes(cands)...), user.DeletedAtIsNil()).
 			Select(user.FieldID, user.FieldUsername, user.FieldUsernameKey).
 			All(ctx)
 		if err != nil {
@@ -165,13 +165,16 @@ func (s *Service) notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID
 	return nil
 }
 
-// notifyList 去掉自己和（不是匿名帖时）屏蔽了 actorID 的人，返回排好序的名单，并排好提交后的铃铛推送。
+// notifyList 去掉自己、注销了的人和（不是匿名帖时）屏蔽了 actorID 的人，返回排好序的名单，并排好提交后的铃铛推送。
 func (s *Service) notifyList(ctx context.Context, tx *ent.Tx, actorID int, anon bool, to recipients) ([]int, error) {
 	delete(to, actorID)
 	if !anon {
 		if err := dropBlocked(ctx, tx, actorID, to); err != nil {
 			return nil, err
 		}
+	}
+	if err := dropDeleted(ctx, tx, to); err != nil {
+		return nil, err
 	}
 	if len(to) == 0 {
 		return nil, nil

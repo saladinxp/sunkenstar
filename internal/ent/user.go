@@ -71,6 +71,8 @@ type User struct {
 	ModBoards string `json:"mod_boards,omitempty"`
 	// InviteID holds the value of the "invite_id" field.
 	InviteID *int `json:"invite_id,omitempty"`
+	// DeletedAt holds the value of the "deleted_at" field.
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the UserQuery when eager-loading is set.
 	Edges        UserEdges `json:"edges"`
@@ -502,7 +504,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullInt64)
 		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldFrame, user.FieldWebauthnID, user.FieldModBoards:
 			values[i] = new(sql.NullString)
-		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldBanUntil, user.FieldBanAt:
+		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldBanUntil, user.FieldBanAt, user.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -693,6 +695,13 @@ func (_m *User) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.InviteID = new(int)
 				*_m.InviteID = int(value.Int64)
+			}
+		case user.FieldDeletedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
+			} else if value.Valid {
+				_m.DeletedAt = new(time.Time)
+				*_m.DeletedAt = value.Time
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -1007,6 +1016,11 @@ func (_m *User) String() string {
 	if v := _m.InviteID; v != nil {
 		builder.WriteString("invite_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.DeletedAt; v != nil {
+		builder.WriteString("deleted_at=")
+		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteByte(')')
 	return builder.String()

@@ -288,12 +288,16 @@ templ NewPosts(d ThreadData) {
 templ topicSide(d ThreadData) {
 	<section class="side-card">
 		if a := d.Thread.Edges.Author; a != nil {
-			if w := who(ctx, d.Thread, a); w.Anon {
+			if w := who(ctx, d.Thread, a); w.Anon || w.Gone {
 				<div class="side-op">
 					<span class={ w.avClass("") } aria-hidden="true">{ w.glyph() }</span>
 					<span class="side-op-text">
-						<b class="anon-name">{ w.Name }</b>
-						<span>{ i18n.T(ctx, "post.op") } · { i18n.T(ctx, "anon.thread") }</span>
+						<b class={ templ.KV("anon-name", w.Anon), templ.KV("gone-name", w.Gone) }>{ w.Name }</b>
+						if w.Anon {
+							<span>{ i18n.T(ctx, "post.op") } · { i18n.T(ctx, "anon.thread") }</span>
+						} else {
+							<span>{ i18n.T(ctx, "post.op") }</span>
+						}
 					</span>
 				</div>
 			} else {
@@ -416,7 +420,7 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 		<div class="post-main">
 			<header class="post-head">
 				@whoName(w, "post-author")
-				if !w.Anon {
+				if !w.Anon && !w.Gone {
 					@LevelTag(post.Edges.Author)
 					if post.DeletedAt == nil {
 						@postBadges(authorName(post.Edges.Author), v.Badges[post.AuthorID])

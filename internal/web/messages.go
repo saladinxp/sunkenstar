@@ -54,7 +54,7 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request) {
 func (s *Server) dmPeer(w http.ResponseWriter, r *http.Request) (*ent.User, bool) {
 	ctx := r.Context()
 	name := r.PathValue("name")
-	peer, err := s.svc.UserByName(ctx, name)
+	peer, err := s.svc.UserByNameAny(ctx, name) // 对方注销了也能看以前的对话，只是不能再发
 	if err != nil {
 		s.handleErr(w, r, err)
 		return nil, false
@@ -111,7 +111,7 @@ func (s *Server) renderDM(w http.ResponseWriter, r *http.Request, peer *ent.User
 		return
 	}
 	d.Send = s.svc.CanMessage(me, peer, c, rel)
-	p := s.page(r, i18n.T(ctx, "dm.title", peer.Username))
+	p := s.page(r, i18n.T(ctx, "dm.title", views.UserName(ctx, peer)))
 	p.NoIndex = true
 	w.Header().Set("Cache-Control", "no-store")
 	s.render(w, r, status, views.DMPage(p, d))

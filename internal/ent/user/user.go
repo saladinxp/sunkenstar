@@ -69,6 +69,8 @@ const (
 	FieldModBoards = "mod_boards"
 	// FieldInviteID holds the string denoting the invite_id field in the database.
 	FieldInviteID = "invite_id"
+	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
+	FieldDeletedAt = "deleted_at"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
 	EdgeSessions = "sessions"
 	// EdgeThreads holds the string denoting the threads edge name in mutations.
@@ -436,6 +438,7 @@ var Columns = []string{
 	FieldWebauthnID,
 	FieldModBoards,
 	FieldInviteID,
+	FieldDeletedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -694,6 +697,11 @@ func ByModBoards(opts ...sql.OrderTermOption) OrderOption {
 // ByInviteID orders the results by the invite_id field.
 func ByInviteID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldInviteID, opts...).ToFunc()
+}
+
+// ByDeletedAt orders the results by the deleted_at field.
+func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
 }
 
 // BySessionsCount orders the results by sessions count.

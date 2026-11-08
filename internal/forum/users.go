@@ -236,8 +236,8 @@ func (s *Service) UserBySession(ctx context.Context, token string) (*ent.User, e
 	if err != nil {
 		return nil, err
 	}
-	// 封禁时会删掉对方的会话，这里再挡一次（比如数据库里直接改的封禁）。
-	if s.Restriction(sess.Edges.User).Ban() {
+	// 封禁和注销时会删掉对方的会话，这里再挡一次（比如数据库里直接改的封禁）。
+	if s.Restriction(sess.Edges.User).Ban() || IsDeleted(sess.Edges.User) {
 		return nil, nil
 	}
 	return sess.Edges.User, nil
@@ -258,7 +258,17 @@ func (s *Service) CleanupSessions(ctx context.Context) (int, error) {
 }
 
 // UserByName 按用户名查找（不区分大小写）。
+// 注销了的人返回 ErrUserGone（也算 ErrNotFound）：关注、打赏、版务这些地方都当他不在了。
 func (s *Service) UserByName(ctx context.Context, name string) (*ent.User, error) {
+	u, err := s.UserByNameAny(ctx, name)
+	if err == nil && IsDeleted(u) {
+		return nil, ErrUserGone
+	}
+	return u, err
+}
+
+// UserByNameAny 和 UserByName 一样，只是注销了的人也返回（私信页还要显示和他以前的对话）。
+func (s *Service) UserByNameAny(ctx context.Context, name string) (*ent.User, error) {
 	u, err := s.db.User.Query().Where(user.UsernameKey(strings.ToLower(name))).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound

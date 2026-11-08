@@ -1,0 +1,184 @@
+package forum_test
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"io/fs"
+	"slices"
+	"strings"
+	"testing"
+
+	"sunkenstar/internal/forum"
+)
+
+func TestExportData(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		alice, b := setup(t, s)
+		bob := register(t, s, "bob")
+		carol := register(t, s, "carol")
+
+		th, err := s.CreateThread(ctx, alice, b.ID, "我的第一个主题", "楼主的话")
+		if err != nil {
+			t.Fatal(err)
+		}
+		bobPost, err := s.Reply(ctx, bob, th.ID, "bob 的回复", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Reply(ctx, alice, th.ID, "alice 的回复", 0); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.AddComment(ctx, alice, bobPost.ID, "楼中楼一句", 0); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := s.SendMessage(ctx, alice, bob, "你好呀"); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := s.SendMessage(ctx, bob, alice, "嗨，好久不见"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.ToggleReaction(ctx, alice, bobPost.ID, "👍"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.SetBookmark(ctx, alice, th.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetFollow(ctx, alice, bob, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetBlock(ctx, alice, carol, true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Checkin(ctx, alice); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.AddPasskey(ctx, alice, "secret-credential-id", "我的手机", []byte(`{"pub":"key-material"}`)); err != nil {
+			t.Fatal(err)
+		}
+		token, _, err := s.CreateSession(ctx, alice.ID, "203.0.113.7", "TestBrowser/1.0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		local := "2026/12/0123456789abcdef0123456789abcdef.webp"
+		remote := "2026/12/fedcba9876543210fedcba9876543210.png"
+		for _, k := range []string{local, remote} {
+			if _, err := s.RecordUpload(ctx, alice, forum.UploadInfo{Key: k, Hash: k[8:40], URL: "/uploads/" + k, Size: 7, Width: 2, Height: 2}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// bob 的东西不该出现在 alice 的包里。
+		if _, err := s.CreateThread(ctx, bob, b.ID, "bob 自己的主题", "不关 alice 的事"); err != nil {
+			t.Fatal(err)
+		}
+		alice, err = s.DB().User.Get(ctx, alice.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var buf bytes.Buffer
+		open := func(key string) (io.ReadCloser, error) {
+			if key == local {
+				return io.NopCloser(strings.NewReader("webpimg")), nil
+			}
+			return nil, fs.ErrNotExist
+		}
+		if err := s.ExportData(ctx, alice, &buf, open); err != nil {
+			t.Fatal(err)
+		}
+		zr, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files := map[string][]byte{}
+		for _, f := range zr.File {
+			rc, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, _ := io.ReadAll(rc)
+			rc.Close()
+			files[f.Name] = data
+		}
+		all := ""
+		for _, name := range forum.ExportFiles {
+			data, ok := files[name]
+			if !ok {
+				t.Fatalf("missing %s; have %v", name, keys(files))
+			}
+			if !json.Valid(data) {
+				t.Fatalf("%s is not JSON: %s", name, data)
+			}
+			all += string(data)
+		}
+		// 密码、Passkey 的凭据、会话令牌都不能出现。
+		for _, secret := range []string{alice.PasswordHash, "secret-credential-id", "key-material", token} {
+			if strings.Contains(all, secret) {
+				t.Fatalf("export leaks %q", secret)
+			}
+		}
+		has := func(name string, want ...string) {
+			t.Helper()
+			for _, w := range want {
+				if !strings.Contains(string(files[name]), w) {
+					t.Fatalf("%s lacks %q:\n%s", name, w, files[name])
+				}
+			}
+		}
+		lacks := func(name string, bad ...string) {
+			t.Helper()
+			for _, w := range bad {
+				if strings.Contains(string(files[name]), w) {
+					t.Fatalf("%s should not contain %q:\n%s", name, w, files[name])
+				}
+			}
+		}
+		has("account.json", `"username": "tester"`, `"email": "t@example.com"`, `"has_password": true`)
+		has("threads.json", "我的第一个主题")
+		lacks("threads.json", "bob 自己的主题")
+		has("posts.json", "alice 的回复", "我的第一个主题")
+		lacks("posts.json", "bob 的回复")
+		has("comments.json", "楼中楼一句")
+		has("messages.json", `"with": "bob"`, "你好呀", "嗨，好久不见")
+		has("reactions.json", "👍")
+		has("bookmarks.json", `"thread_id"`)
+		has("following.json", "bob")
+		has("blocking.json", "carol")
+		has("checkins.json", `"created_at"`)
+		has("coins.json", `"amount"`)
+		has("logins.json", "我的手机", "passkey")
+		has("sessions.json", "203.0.113.7", "TestBrowser/1.0")
+		has("uploads.json", "uploads/"+local, "/uploads/"+remote)
+		if got := string(files["uploads/"+local]); got != "webpimg" {
+			t.Fatalf("local image = %q", got)
+		}
+		if _, ok := files["uploads/"+remote]; ok {
+			t.Fatal("remote image should not be in the zip")
+		}
+
+		// 没有图片读取函数时只记地址。
+		buf.Reset()
+		if err := s.ExportData(ctx, bob, &buf, nil); err != nil {
+			t.Fatal(err)
+		}
+		zr, err = zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(zr.File) != len(forum.ExportFiles) {
+			t.Fatalf("bob's zip has %d files", len(zr.File))
+		}
+	})
+}
+
+func keys(m map[string][]byte) []string {
+	var out []string
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}

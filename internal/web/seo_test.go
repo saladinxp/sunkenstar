@@ -106,7 +106,7 @@ func TestRobotsAndSitemap(t *testing.T) {
 	if err := xml.Unmarshal([]byte(body), &set); err != nil {
 		t.Fatal(err)
 	}
-	contains(t, "站点页面", body, "<loc>"+site+"/</loc>", "<loc>"+site+"/top</loc>", "<loc>"+site+"/b/"+e.slug+"</loc>")
+	contains(t, "站点页面", body, "<loc>"+site+"/</loc>", "<loc>"+site+"/top</loc>", "<loc>"+site+"/privacy</loc>", "<loc>"+site+"/terms</loc>", "<loc>"+site+"/b/"+e.slug+"</loc>")
 
 	set = urlset{}
 	_, body = e.get("/sitemap.xml?part=threads-1", nil)

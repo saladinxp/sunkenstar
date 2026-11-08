@@ -119,7 +119,7 @@ templ InvitesAdminPage(p Page, d InvitesData) {
 												}
 												<span class="inv-meta">
 													if r.Edges.Creator != nil {
-														{ r.Edges.Creator.Username } · 
+														{ userName(ctx, r.Edges.Creator) } · 
 													}
 													{ bakTime(r.CreatedAt) }
 												</span>
@@ -132,7 +132,12 @@ templ InvitesAdminPage(p Page, d InvitesData) {
 													<span class="muted">—</span>
 												}
 												for j, u := range r.Users {
-													if j < 6 {
+													if j < 6 && forum.IsDeleted(u) {
+														<span class="inv-user" title={ userName(ctx, u) }>
+															<span class={ userAv(u) + " av-sm" } aria-hidden="true"></span>
+															<span class="inv-user-name gone-name">{ userName(ctx, u) }</span>
+														</span>
+													} else if j < 6 {
 														<a href={ userURL(u.Username) } class="inv-user" title={ u.Username }>
 															<span class={ avatarClass(u.Username) + " av-sm" } aria-hidden="true">{ initial(u.Username) }</span>
 															<span class="inv-user-name">{ u.Username }</span>

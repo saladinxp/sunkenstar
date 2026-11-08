@@ -1032,6 +1032,24 @@
     });
   });
 
+  // "用默认文本起稿"（后台的隐私政策、用户协议）：输入框空着才显示，点了把自带的文本填进去，接着改。
+  document.querySelectorAll("button[data-fill]").forEach(function (b) {
+    var t = $(b.getAttribute("data-fill"));
+    if (!t) return;
+    var sync = function () { b.hidden = t.value.trim() !== ""; };
+    sync();
+    t.addEventListener("input", sync);
+    b.addEventListener("click", function () {
+      if (t.value.trim() !== "") return;
+      t.value = b.getAttribute("data-fill-text") || "";
+      grow(t);
+      sync();
+      t.focus();
+      t.setSelectionRange(0, 0);
+      t.scrollTop = 0;
+    });
+  });
+
   document.querySelectorAll("textarea").forEach(function (t) { if (t.value) grow(t); });
 
   // 管理页左边的目录：滚到哪一节，就把哪一项标成当前。区块会被 htmx 整块换掉，所以每次按 id 重新找。

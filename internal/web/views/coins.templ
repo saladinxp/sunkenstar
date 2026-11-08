@@ -56,10 +56,10 @@ templ tipPeople(t *ent.Thread, p *ent.Post, ts []forum.Tipper) {
 		<ul class="tip-people">
 			for _, tp := range ts {
 				<li>
-					if w := who(ctx, t, tp.User); w.Anon {
+					if w := who(ctx, t, tp.User); w.Anon || w.Gone {
 						<span class="tip-anon" title={ w.Name }>
 							<span class={ w.avClass("av-xs") } aria-hidden="true">{ w.glyph() }</span>
-							<span class="tip-name anon-name">{ w.Name }</span>
+							<span class={ "tip-name", templ.KV("anon-name", w.Anon), templ.KV("gone-name", w.Gone) }>{ w.Name }</span>
 						</span>
 					} else {
 						<a href={ userURL(tp.User.Username) } title={ tp.User.Username }>

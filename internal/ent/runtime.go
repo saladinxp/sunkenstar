@@ -873,8 +873,6 @@ func init() {
 	settingDescValue := settingFields[1].Descriptor()
 	// setting.DefaultValue holds the default value on creation for the value field.
 	setting.DefaultValue = settingDescValue.Default.(string)
-	// setting.ValueValidator is a validator for the "value" field. It is called by the builders before save.
-	setting.ValueValidator = settingDescValue.Validators[0].(func(string) error)
 	// settingDescUpdatedAt is the schema descriptor for updated_at field.
 	settingDescUpdatedAt := settingFields[2].Descriptor()
 	// setting.DefaultUpdatedAt holds the default value on creation for the updated_at field.

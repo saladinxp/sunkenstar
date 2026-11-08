@@ -150,6 +150,7 @@ templ adminNav(p Page, here string) {
 		<span class="admin-nav-sep" aria-hidden="true"></span>
 		<a href="/admin/emoji" class={ "admin-nav-out", templ.KV("on", here == "emoji") } aria-current?={ here == "emoji" }>{ i18n.T(ctx, "emoji.admin.heading") }</a>
 		<a href="/admin/invites" class={ "admin-nav-out", templ.KV("on", here == "invites") } aria-current?={ here == "invites" }>{ i18n.T(ctx, "inv.heading") }</a>
+		<a href="/admin/policies" class={ "admin-nav-out", templ.KV("on", here == "policies") } aria-current?={ here == "policies" }>{ i18n.T(ctx, "policy.admin_heading") }</a>
 		<a href="/admin/reports" class="admin-nav-out">
 			{ i18n.T(ctx, "mod.tab.reports") }
 			@reportCount(p)

@@ -72,6 +72,7 @@ templ OAuthSignupPage(p Page, d OAuthSignupData) {
 					<input type="hidden" name="invite" value={ d.Invite }/>
 				}
 				<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "oauth.signup_submit") }</button>
+				@policyLinks()
 			</form>
 			<p class="form-alt">{ i18n.T(ctx, "auth.has_account") } <a href={ loginURL(d.Next) }>{ i18n.T(ctx, "nav.login") }</a></p>
 			<p class="hint oauth-alt">{ i18n.T(ctx, "oauth.signup_link_hint", ProviderLabel(d.Provider)) }</p>

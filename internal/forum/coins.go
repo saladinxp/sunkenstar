@@ -276,6 +276,12 @@ func (s *Service) Tip(ctx context.Context, u *ent.User, postID, amount int) (*en
 		if cur.AuthorID == u.ID {
 			return ErrTipSelf
 		}
+		// 作者注销了：星砂给不出去（他的余额已经清零，也再不会登录）。
+		if gone, err := tx.User.Query().Where(user.ID(cur.AuthorID), user.DeletedAtNotNil()).Exist(ctx); err != nil {
+			return err
+		} else if gone {
+			return ErrForbidden
+		}
 		// 先扣（PostgreSQL 上同时锁住打赏人这一行），再按今天的打赏记录看有没有超上限：
 		// 同一个人同时发两次打赏，后一个要等前一个提交才能扣，扣完再加时已经看得到前一个了。
 		bal, err := s.changeCoins(ctx, tx, u.ID, -amount, coinlog.ReasonTipOut, coinEntry{postID: postID, otherID: cur.AuthorID}, now)

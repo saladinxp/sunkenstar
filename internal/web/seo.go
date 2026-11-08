@@ -41,7 +41,7 @@ func (s *Server) robots(w http.ResponseWriter, r *http.Request) {
 
 // ---- 站点地图（sitemaps.org） ----
 //
-// /sitemap.xml 是索引，列出 ?part=site（首页、排行榜、版块）和 ?part=threads-N（主题按 ID 分段，
+// /sitemap.xml 是索引，列出 ?part=site（首页、排行榜、条款页、版块）和 ?part=threads-N（主题按 ID 分段，
 // 见 forum.SitemapChunkSize）。都放在站点根目录下：协议规定站点地图只能列它所在目录下面的地址。
 
 const sitemapNS = "http://www.sitemaps.org/schemas/sitemap/0.9"
@@ -88,7 +88,7 @@ func (s *Server) sitemap(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		set := urlSet{NS: sitemapNS, URLs: []sitemapLoc{{Loc: site + "/"}, {Loc: site + "/top"}}}
+		set := urlSet{NS: sitemapNS, URLs: []sitemapLoc{{Loc: site + "/"}, {Loc: site + "/top"}, {Loc: site + "/privacy"}, {Loc: site + "/terms"}}}
 		for _, b := range boards {
 			set.URLs = append(set.URLs, sitemapLoc{Loc: site + "/b/" + b.Slug})
 		}

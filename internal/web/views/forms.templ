@@ -333,6 +333,7 @@ templ registerForm(d AuthData) {
 			<input id="password" name="password" type="password" required minlength="8" autocomplete="new-password"/>
 		}
 		<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.register_heading") }</button>
+		@policyLinks()
 	</form>
 	if len(d.OAuth) > 0 {
 		<div class="alt-login">

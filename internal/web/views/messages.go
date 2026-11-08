@@ -90,6 +90,8 @@ func (d DMData) lastID() int {
 // sendNote 是不能发时输入框位置显示的话。
 func (d DMData) sendNote(ctx context.Context) string {
 	switch {
+	case errors.Is(d.Send, forum.ErrDMGone):
+		return i18n.T(ctx, "dm.gone")
 	case errors.Is(d.Send, forum.ErrDMClosed):
 		return i18n.T(ctx, "dm.closed", d.Peer.Username)
 	case errors.Is(d.Send, forum.ErrBlocked):
@@ -110,6 +112,8 @@ func DMErrKey(err error) string {
 	switch {
 	case errors.As(err, &fe):
 		return fe["body"]
+	case errors.Is(err, forum.ErrDMGone):
+		return "dm.gone"
 	case errors.Is(err, forum.ErrDMClosed):
 		return "dm.closed_short"
 	case errors.Is(err, forum.ErrBlocked):

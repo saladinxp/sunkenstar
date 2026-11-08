@@ -362,6 +362,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 			return fmt.Errorf("设置头衔：%w", err)
 		}
 	}
+	if err := seedGoneUser(ctx, svc, admin, groupCode, lang, now); err != nil {
+		return err
+	}
 	_, err = svc.RecomputeHot(ctx)
 	return err
 }
@@ -1369,4 +1372,47 @@ func seedInvites(ctx context.Context, svc *forum.Service, admin *ent.User, lang 
 	}
 	_, err = make1(0.1, forum.InviteInput{Count: 1, MaxUses: 1, Days: 7, Note: notes[2]})
 	return err
+}
+
+// 注销过账号的人：用群里的邀请码注册，回过一个帖子、给站长发过私信，后来注销了。
+// 演示站里能看到他的楼层、私信和邀请码使用记录都换成"已注销用户"。
+var zhGone = [3]string{"过客", "路过，看了一圈挺喜欢这里的氛围。最近要出国一段时间，先注销了，有缘再见。", "站长好，我准备注销账号了，帖子就留着吧，谢谢这段时间的照顾。"}
+var enGone = [3]string{"drifter", "Just passing through, but I really liked the vibe here. Moving abroad for a while, so I'm closing my account. Take care, everyone.", "Hi! I'm about to delete my account. Feel free to keep my posts. Thanks for running this place."}
+
+func seedGoneUser(ctx context.Context, svc *forum.Service, admin *ent.User, code, lang string, now time.Time) error {
+	g := zhGone
+	if lang == "en" {
+		g = enGone
+	}
+	// 挑一个回复多、三天以上没人回的主题，回帖时间接在最后一楼后面，不把主题的"最后回复"往回拨。
+	th, err := svc.DB().Thread.Query().
+		Where(entthread.AnonymousEQ(false), entthread.LockedEQ(false), entthread.DeletedAtIsNil(),
+			entthread.IsWagerEQ(false), entthread.LastPostAtLT(now.Add(-72*time.Hour))).
+		Order(ent.Desc(entthread.FieldReplyCount), ent.Asc(entthread.FieldID)).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	was := svc.Now
+	defer func() { svc.Now = was }()
+	at := th.LastPostAt.Add(3 * time.Hour)
+	svc.Now = func() time.Time { return at.Add(-10 * 24 * time.Hour) }
+	u, err := svc.Register(ctx, g[0], "demo-gone@example.com", Password, code)
+	if err != nil {
+		return fmt.Errorf("创建用户 %s：%w", g[0], err)
+	}
+	svc.Now = func() time.Time { return at }
+	if _, err := svc.Reply(ctx, u, th.ID, g[1], 0); err != nil {
+		return fmt.Errorf("%s 回帖：%w", g[0], err)
+	}
+	svc.Now = func() time.Time { return at.Add(time.Hour) }
+	if _, _, err := svc.SendMessage(ctx, u, admin, g[2]); err != nil {
+		return fmt.Errorf("%s 发私信：%w", g[0], err)
+	}
+	svc.Now = func() time.Time { return at.Add(2 * time.Hour) }
+	if err := svc.DeleteAccount(ctx, u, g[0], Password); err != nil {
+		return fmt.Errorf("%s 注销：%w", g[0], err)
+	}
+	return nil
 }

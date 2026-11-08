@@ -53,6 +53,7 @@ type Server struct {
 	searchLimit  *limiter // 搜索（每次都要扫一遍楼层表）
 	passkeyLimit *limiter // 要 Passkey 登录的题目
 	oauthLimit   *limiter // 去第三方网站登录
+	exportLimit  *limiter // 导出个人数据（按人算，打包要读很多表）
 
 	store  upload.Store  // 上传的图片存在哪
 	imgSem chan struct{} // 同时处理的图片数
@@ -140,6 +141,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		searchLimit:  newLimiter(rate.Every(2*time.Second), 10),
 		passkeyLimit: newLimiter(rate.Every(2*time.Second), 10),
 		oauthLimit:   newLimiter(rate.Every(2*time.Second), 10),
+		exportLimit:  newLimiter(rate.Every(10*time.Minute), 3),
 		store:        store,
 		imgSem:       make(chan struct{}, 2),
 		covers:       newCoverQueue(cfg.VideoCovers),
@@ -237,7 +239,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.exportLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.cer.cleanup()
@@ -477,6 +479,9 @@ func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) 
 // handleErr 把业务错误映射成合适的错误页。
 func (s *Server) handleErr(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
+	case errors.Is(err, forum.ErrUserGone):
+		// 注销了的账号：个人主页和它下面的页面都说"已注销"（410），不当成从来没有过这个人。
+		s.errorPageWith(w, r, http.StatusGone, "user.gone_title", "user.gone_body")
 	case errors.Is(err, forum.ErrNotFound), ent.IsNotFound(err):
 		s.notFound(w, r)
 	case errors.Is(err, forum.ErrForbidden):

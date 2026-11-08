@@ -65,6 +65,9 @@ func (User) Fields() []ent.Field {
 		// 注册时用的邀请码（invites 表的 ID），没用邀请码注册的是空的。
 		// 不建外键：邀请码表引用了用户表（谁生成的），两边都建外键就绕成一圈，备份恢复时排不出先后。
 		field.Int("invite_id").Optional().Nillable(),
+		// 注销账号的时间。注销时用户这一行留着（他发的帖子、私信还要显示作者），资料清空，
+		// 名字改成 deleted-<ID>，页面上显示"已注销用户"。见 forum 包 account.go。
+		field.Time("deleted_at").Optional().Nillable(),
 	}
 }
 

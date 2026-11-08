@@ -1934,6 +1934,8 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .foot-feed a { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); }
 .foot-feed a:hover { color: var(--accent); }
 .foot-feed svg { flex: none; color: var(--accent); }
+.foot-links a { color: var(--ink-2); }
+.foot-links a:hover { color: var(--accent); }
 .stage { font-family: var(--mono); font-size: 11.5px; }
 .stage-awake { color: var(--accent); }
 
@@ -2132,6 +2134,70 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .oauth-alt { margin: 8px 0 0; line-height: 1.7; text-align: center; }
 .settings-sec + .settings-sec { margin-top: 18px; }
 .oauth-list { margin-bottom: 0; }
+/* 我的数据：像一张装箱单，每行一类东西，右边小字是 ZIP 里的文件 */
+.data-manifest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; margin: 0 0 20px; padding: 4px 16px; list-style: none; border: 1px solid var(--line); border-radius: var(--r); }
+.data-manifest li { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+.data-manifest li:nth-last-child(-n+2) { border-bottom: 0; }
+.data-manifest b { font-size: 13.5px; font-weight: 600; }
+.data-manifest code { color: var(--ink-3); font-family: var(--mono); font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; background: none; padding: 0; }
+.data-export { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.data-export .btn { display: inline-flex; align-items: center; gap: 7px; }
+.data-export .hint { flex: 1; min-width: 200px; margin: 0; }
+@media (max-width: 560px) {
+  .data-manifest { grid-template-columns: 1fr; }
+  .data-manifest li:nth-last-child(2) { border-bottom: 1px dashed var(--line); }
+}
+/* 注销账号：一节红边，先列"留下 / 删掉 / 名字"三行，点"我要注销"才展开确认表单 */
+.settings-danger { border-color: color-mix(in srgb, var(--p-red) 28%, var(--line)); }
+.settings-danger .settings-head h2 svg { color: var(--p-red); }
+.del-terms { margin: 0 0 18px; border: 1px solid var(--line); border-radius: var(--r); }
+.del-terms > div { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; padding: 10px 14px; }
+.del-terms > div + div { border-top: 1px dashed var(--line); }
+.del-terms dt { padding-top: 1px; color: var(--ink-3); font-family: var(--mono); font-size: 12px; letter-spacing: .04em; }
+.del-terms dd { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.7; }
+.del-open > summary { display: inline-flex; list-style: none; cursor: pointer; }
+.del-open > summary::-webkit-details-marker { display: none; }
+.del-open[open] > summary { display: none; }
+.btn-danger-ghost { border-color: color-mix(in srgb, var(--p-red) 45%, var(--line)); color: var(--p-red); }
+.btn-danger-ghost:hover { border-color: var(--p-red); background: color-mix(in srgb, var(--p-red) 7%, transparent); color: var(--p-red); }
+.del-backup { margin: 0 0 14px; color: var(--ink-2); font-size: 13.5px; }
+.del-backup a { color: var(--accent); }
+
+/* 注销了的人：头像是一颗熄掉的星，空心虚线圈中间一个小点；名字是灰的，不是链接 */
+.av.av-gone { border: 1.5px dashed var(--line-2); background: transparent; color: var(--ink-3); box-shadow: none; }
+.av.av-gone::after { content: ""; width: 16%; height: 16%; min-width: 3px; min-height: 3px; border-radius: 50%; background: currentColor; opacity: .55; }
+.av-gone.av-xs { border-width: 1px; }
+.gone-name { color: var(--ink-3); font-weight: 500; }
+.bye-page .form-intro { margin-bottom: 22px; }
+
+/* 隐私政策和用户协议：一张读起来舒服的长卡片，上面两个标签切换 */
+.policy { max-width: 720px; margin: 0 auto; }
+.policy-tabs { margin: 0 0 14px; }
+.policy-card { padding: 30px 34px 32px; }
+.policy-card .form-title { margin-bottom: 18px; }
+.policy-body { font-size: 15px; line-height: 1.9; }
+.policy-body h2 { margin: 26px 0 8px; padding-top: 18px; border-top: 1px dashed var(--line); font-size: 16px; font-weight: 600; }
+.policy-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.policy-body ul { padding-left: 1.3em; }
+.policy-body li + li { margin-top: 4px; }
+.policy-note { margin: 26px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 12.5px; }
+.policy-note a { margin-left: 6px; color: var(--accent); }
+.policy-agree { margin: 12px 0 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.7; text-align: center; }
+.policy-agree a { margin: 0 2px; color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.policy-agree a:hover { color: var(--accent); text-decoration-color: currentColor; }
+@media (max-width: 560px) {
+  .policy-card { padding: 22px 18px 24px; }
+}
+/* 后台的"隐私和条款"：每页一张卡，标题、状态、看页面在一行 */
+.pol-form { margin-top: 16px; padding: 20px 22px 22px; scroll-margin-top: calc(var(--head-h) + 16px); }
+.pol-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 12px; }
+.pol-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.pol-head .tag { margin: 0; }
+.pol-tag-custom { border-color: var(--accent-line); color: var(--accent); }
+.pol-view { margin-left: auto; color: var(--ink-2); font-size: 13px; }
+.pol-view:hover { color: var(--accent); }
+.pol-form textarea { width: 100%; min-height: 260px; margin-bottom: 12px; font-family: var(--mono); font-size: 13px; line-height: 1.7; }
+.pol-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .pk-meta > * { overflow-wrap: anywhere; }
 @media (max-width: 480px) {
   /* 窄屏上一项一行，免得换行以后行首是个点 */

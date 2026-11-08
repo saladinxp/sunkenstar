@@ -1,0 +1,504 @@
+package forum
+
+import (
+	"archive/zip"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"time"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/block"
+	"sunkenstar/internal/ent/bookmark"
+	"sunkenstar/internal/ent/checkin"
+	"sunkenstar/internal/ent/coinlog"
+	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/conversation"
+	"sunkenstar/internal/ent/explog"
+	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/identity"
+	"sunkenstar/internal/ent/message"
+	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/pollvote"
+	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/reaction"
+	"sunkenstar/internal/ent/session"
+	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadwatch"
+	"sunkenstar/internal/ent/upload"
+	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/userbadge"
+	"sunkenstar/internal/ent/wagerbet"
+)
+
+// 导出个人数据：账号设置里点一下，下载一个 ZIP，里面是这个人在本站留下的所有东西（JSON），
+// 加上他上传的、还存在本地的图片。只有他本人能导出自己的。
+
+// ExportFiles 是导出的 ZIP 里的 JSON 文件，测试用它核对一个不少。
+var ExportFiles = []string{
+	"account.json", "threads.json", "posts.json", "comments.json", "messages.json",
+	"reactions.json", "votes.json", "bets.json", "bookmarks.json", "watches.json", "following.json", "blocking.json",
+	"checkins.json", "exp.json", "coins.json", "badges.json",
+	"logins.json", "sessions.json", "uploads.json",
+}
+
+// OpenUpload 按上传记录的 key 打开本地存的图片。图片不在本地（存在对象存储、图床）时返回 fs.ErrNotExist，
+// 导出的 ZIP 里就只记它的地址。
+type OpenUpload func(key string) (io.ReadCloser, error)
+
+type exportAccount struct {
+	ID            int        `json:"id"`
+	Username      string     `json:"username"`
+	Email         string     `json:"email"`
+	EmailVerified *bool      `json:"email_verified"`
+	Role          string     `json:"role"`
+	Bio           string     `json:"bio"`
+	Title         string     `json:"title"`
+	Exp           int        `json:"exp"`
+	Level         int        `json:"level"`
+	Coins         int        `json:"coins"`
+	Frame         string     `json:"frame"`
+	CheckinTotal  int        `json:"checkin_total"`
+	CheckinStreak int        `json:"checkin_streak"`
+	DMOpen        bool       `json:"dm_open"`
+	HasPassword   bool       `json:"has_password"`
+	Restriction   string     `json:"restriction,omitempty"`
+	RestrictUntil *time.Time `json:"restriction_until,omitempty"`
+	RestrictWhy   string     `json:"restriction_reason,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
+	ExportedAt    time.Time  `json:"exported_at"`
+}
+
+type exportThread struct {
+	ID        int        `json:"id"`
+	Board     string     `json:"board"`
+	Title     string     `json:"title"`
+	Anonymous bool       `json:"anonymous,omitempty"`
+	Replies   int        `json:"replies"`
+	Video     string     `json:"video_url,omitempty"`
+	CreatedAt time.Time  `json:"created_at"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+}
+
+type exportPost struct {
+	ID        int        `json:"id"`
+	ThreadID  int        `json:"thread_id"`
+	Thread    string     `json:"thread_title"`
+	Floor     int        `json:"floor"`
+	Body      string     `json:"body"`
+	CreatedAt time.Time  `json:"created_at"`
+	EditedAt  *time.Time `json:"edited_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+}
+
+type exportComment struct {
+	ID        int        `json:"id"`
+	PostID    int        `json:"post_id"`
+	ThreadID  int        `json:"thread_id"`
+	Body      string     `json:"body"`
+	CreatedAt time.Time  `json:"created_at"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+}
+
+type exportConversation struct {
+	With     string          `json:"with"`
+	Messages []exportMessage `json:"messages"`
+}
+
+type exportMessage struct {
+	From      string    `json:"from"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type exportRef struct {
+	ThreadID  int       `json:"thread_id,omitempty"`
+	PostID    int       `json:"post_id,omitempty"`
+	User      string    `json:"user,omitempty"`
+	Value     string    `json:"value,omitempty"`
+	Amount    int       `json:"amount,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type exportLedger struct {
+	Amount    int       `json:"amount"`
+	Balance   *int      `json:"balance,omitempty"`
+	Reason    string    `json:"reason"`
+	PostID    *int      `json:"post_id,omitempty"`
+	Note      string    `json:"note,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type exportLogin struct {
+	Kind      string     `json:"kind"` // passkey，或者第三方网站的名字
+	Name      string     `json:"name"`
+	CreatedAt time.Time  `json:"created_at"`
+	LastUsed  *time.Time `json:"last_used_at,omitempty"`
+}
+
+type exportSession struct {
+	IP        string    `json:"ip"`
+	UserAgent string    `json:"user_agent"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+type exportUpload struct {
+	URL       string    `json:"url"`
+	File      string    `json:"file,omitempty"` // ZIP 里的文件名，图片不在本地时为空
+	Size      int       `json:"size"`
+	Width     int       `json:"width"`
+	Height    int       `json:"height"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// ExportData 把 u 的数据写成 ZIP。uploads 为 nil 时不带图片文件。
+// 数据是一张表一张表读的，不在一个事务里：导出的这一会儿又发了帖，可能这个文件里有、那个文件里没有，不要紧。
+func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uploads OpenUpload) error {
+	if u == nil {
+		return ErrForbidden
+	}
+	db := s.db
+	z := zip.NewWriter(w)
+	now := s.Now()
+	put := func(name string, v any) error {
+		f, err := z.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: now})
+		if err != nil {
+			return err
+		}
+		enc := json.NewEncoder(f)
+		enc.SetIndent("", "  ")
+		enc.SetEscapeHTML(false)
+		return enc.Encode(v)
+	}
+	names := map[int]string{}
+	nameOf := func(id int) string {
+		if n, ok := names[id]; ok {
+			return n
+		}
+		n := "?"
+		if v, err := db.User.Query().Where(user.ID(id)).Select(user.FieldUsername).Only(ctx); err == nil {
+			n = v.Username
+		}
+		names[id] = n
+		return n
+	}
+
+	// 账号
+	acc := exportAccount{
+		ID: u.ID, Username: u.Username, Email: u.Email, EmailVerified: u.EmailVerified, Role: string(u.Role),
+		Bio: u.Bio, Title: u.Title, Exp: u.Exp, Level: LevelOf(u.Exp).N, Coins: u.Coins, Frame: u.Frame,
+		CheckinTotal: u.CheckinTotal, CheckinStreak: u.CheckinStreak, DMOpen: u.DmOpen, HasPassword: u.PasswordHash != "",
+		CreatedAt: u.CreatedAt, ExportedAt: now,
+	}
+	if u.BanKind != nil {
+		acc.Restriction, acc.RestrictUntil, acc.RestrictWhy = string(*u.BanKind), u.BanUntil, u.BanReason
+	}
+	if err := put("account.json", acc); err != nil {
+		return err
+	}
+
+	// 主题
+	ths, err := db.Thread.Query().Where(thread.AuthorID(u.ID)).WithBoard().Order(ent.Asc(thread.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	threads := make([]exportThread, 0, len(ths))
+	for _, t := range ths {
+		et := exportThread{ID: t.ID, Title: t.Title, Anonymous: t.Anonymous, Replies: t.ReplyCount, Video: t.VideoURL, CreatedAt: t.CreatedAt, DeletedAt: t.DeletedAt}
+		if t.Edges.Board != nil {
+			et.Board = t.Edges.Board.Name
+		}
+		threads = append(threads, et)
+	}
+	if err := put("threads.json", threads); err != nil {
+		return err
+	}
+
+	// 楼层（1 楼就是主题的正文）
+	ps, err := db.Post.Query().Where(post.AuthorID(u.ID)).WithThread(func(q *ent.ThreadQuery) { q.Select(thread.FieldTitle) }).
+		Order(ent.Asc(post.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	posts := make([]exportPost, 0, len(ps))
+	for _, p := range ps {
+		ep := exportPost{ID: p.ID, ThreadID: p.ThreadID, Floor: p.Floor, Body: p.Body, CreatedAt: p.CreatedAt, EditedAt: p.EditedAt, DeletedAt: p.DeletedAt}
+		if p.Edges.Thread != nil {
+			ep.Thread = p.Edges.Thread.Title
+		}
+		posts = append(posts, ep)
+	}
+	if err := put("posts.json", posts); err != nil {
+		return err
+	}
+
+	// 楼中楼
+	cs, err := db.Comment.Query().Where(comment.AuthorID(u.ID)).WithPost(func(q *ent.PostQuery) { q.Select(post.FieldThreadID) }).
+		Order(ent.Asc(comment.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	comments := make([]exportComment, 0, len(cs))
+	for _, c := range cs {
+		ec := exportComment{ID: c.ID, PostID: c.PostID, Body: c.Body, CreatedAt: c.CreatedAt, DeletedAt: c.DeletedAt}
+		if c.Edges.Post != nil {
+			ec.ThreadID = c.Edges.Post.ThreadID
+		}
+		comments = append(comments, ec)
+	}
+	if err := put("comments.json", comments); err != nil {
+		return err
+	}
+
+	// 私信：他参与的每个对话，两边说的话都在（这是他看得到的对话）。
+	convs, err := db.Conversation.Query().Where(conversation.Or(conversation.UserA(u.ID), conversation.UserB(u.ID))).
+		Order(ent.Asc(conversation.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	dms := make([]exportConversation, 0, len(convs))
+	for _, c := range convs {
+		other := c.UserA
+		if other == u.ID {
+			other = c.UserB
+		}
+		ms, err := db.Message.Query().Where(message.ConversationID(c.ID)).Order(ent.Asc(message.FieldID)).All(ctx)
+		if err != nil {
+			return err
+		}
+		ec := exportConversation{With: nameOf(other), Messages: make([]exportMessage, 0, len(ms))}
+		for _, m := range ms {
+			ec.Messages = append(ec.Messages, exportMessage{From: nameOf(m.SenderID), Body: m.Body, CreatedAt: m.CreatedAt})
+		}
+		dms = append(dms, ec)
+	}
+	if err := put("messages.json", dms); err != nil {
+		return err
+	}
+
+	// 表态、投票、竞猜
+	rs, err := db.Reaction.Query().Where(reaction.UserID(u.ID)).Order(ent.Asc(reaction.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	refs := make([]exportRef, 0, len(rs))
+	for _, r := range rs {
+		refs = append(refs, exportRef{PostID: r.PostID, Value: r.Emoji, CreatedAt: r.CreatedAt})
+	}
+	if err := put("reactions.json", refs); err != nil {
+		return err
+	}
+	vs, err := db.PollVote.Query().Where(pollvote.UserID(u.ID)).WithOption(func(q *ent.PollOptionQuery) { q.WithPoll() }).
+		Order(ent.Asc(pollvote.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	refs = make([]exportRef, 0, len(vs))
+	for _, v := range vs {
+		r := exportRef{CreatedAt: v.CreatedAt}
+		if o := v.Edges.Option; o != nil {
+			r.Value = o.Text
+			if o.Edges.Poll != nil {
+				r.ThreadID = o.Edges.Poll.ThreadID
+			}
+		}
+		refs = append(refs, r)
+	}
+	if err := put("votes.json", refs); err != nil {
+		return err
+	}
+	bs, err := db.WagerBet.Query().Where(wagerbet.UserID(u.ID)).WithOption(func(q *ent.WagerOptionQuery) { q.WithWager() }).
+		Order(ent.Asc(wagerbet.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	refs = make([]exportRef, 0, len(bs))
+	for _, b := range bs {
+		r := exportRef{Amount: b.Amount, CreatedAt: b.CreatedAt}
+		if o := b.Edges.Option; o != nil {
+			r.Value = o.Text
+			if o.Edges.Wager != nil {
+				r.ThreadID = o.Edges.Wager.ThreadID
+			}
+		}
+		refs = append(refs, r)
+	}
+	if err := put("bets.json", refs); err != nil {
+		return err
+	}
+
+	// 收藏、关注的帖子、关注的人、屏蔽的人
+	bms, err := db.Bookmark.Query().Where(bookmark.UserID(u.ID)).Order(ent.Asc(bookmark.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	refs = make([]exportRef, 0, len(bms))
+	for _, b := range bms {
+		refs = append(refs, exportRef{ThreadID: b.ThreadID, CreatedAt: b.CreatedAt})
+	}
+	if err := put("bookmarks.json", refs); err != nil {
+		return err
+	}
+	ws, err := db.ThreadWatch.Query().Where(threadwatch.UserID(u.ID)).Order(ent.Asc(threadwatch.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	refs = make([]exportRef, 0, len(ws))
+	for _, x := range ws {
+		refs = append(refs, exportRef{ThreadID: x.ThreadID, CreatedAt: x.CreatedAt})
+	}
+	if err := put("watches.json", refs); err != nil {
+		return err
+	}
+	fs_, err := db.Follow.Query().Where(follow.FollowerID(u.ID)).Order(ent.Asc(follow.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	refs = make([]exportRef, 0, len(fs_))
+	for _, f := range fs_ {
+		refs = append(refs, exportRef{User: nameOf(f.FolloweeID), CreatedAt: f.CreatedAt})
+	}
+	if err := put("following.json", refs); err != nil {
+		return err
+	}
+	bls, err := db.Block.Query().Where(block.UserID(u.ID)).Order(ent.Asc(block.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	refs = make([]exportRef, 0, len(bls))
+	for _, b := range bls {
+		refs = append(refs, exportRef{User: nameOf(b.BlockedID), CreatedAt: b.CreatedAt})
+	}
+	if err := put("blocking.json", refs); err != nil {
+		return err
+	}
+
+	// 签到、经验、星砂、勋章
+	cks, err := db.Checkin.Query().Where(checkin.UserID(u.ID)).Order(ent.Asc(checkin.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	refs = make([]exportRef, 0, len(cks))
+	for _, c := range cks {
+		refs = append(refs, exportRef{Value: c.Day, Amount: c.Exp, CreatedAt: c.CreatedAt})
+	}
+	if err := put("checkins.json", refs); err != nil {
+		return err
+	}
+	els, err := db.ExpLog.Query().Where(explog.UserID(u.ID)).Order(ent.Asc(explog.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	ledger := make([]exportLedger, 0, len(els))
+	for _, l := range els {
+		ledger = append(ledger, exportLedger{Amount: l.Amount, Reason: string(l.Reason), PostID: l.PostID, CreatedAt: l.CreatedAt})
+	}
+	if err := put("exp.json", ledger); err != nil {
+		return err
+	}
+	cls, err := db.CoinLog.Query().Where(coinlog.UserID(u.ID)).Order(ent.Asc(coinlog.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	ledger = make([]exportLedger, 0, len(cls))
+	for _, l := range cls {
+		bal := l.Balance
+		ledger = append(ledger, exportLedger{Amount: l.Amount, Balance: &bal, Reason: string(l.Reason), PostID: l.PostID, Note: l.Note, CreatedAt: l.CreatedAt})
+	}
+	if err := put("coins.json", ledger); err != nil {
+		return err
+	}
+	bgs, err := db.UserBadge.Query().Where(userbadge.UserID(u.ID)).Order(ent.Asc(userbadge.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	refs = make([]exportRef, 0, len(bgs))
+	for _, b := range bgs {
+		r := exportRef{Value: b.Badge, CreatedAt: b.CreatedAt}
+		if b.PostID != nil {
+			r.PostID = *b.PostID
+		}
+		refs = append(refs, r)
+	}
+	if err := put("badges.json", refs); err != nil {
+		return err
+	}
+
+	// 登录方式和会话（不导出令牌、Passkey 公钥这些凭据本身）
+	logins := []exportLogin{}
+	ids, err := db.Identity.Query().Where(identity.UserID(u.ID)).Order(ent.Asc(identity.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, i := range ids {
+		logins = append(logins, exportLogin{Kind: i.Provider, Name: i.Login, CreatedAt: i.CreatedAt, LastUsed: i.LastUsedAt})
+	}
+	pks, err := db.Passkey.Query().Where(passkey.UserID(u.ID)).Order(ent.Asc(passkey.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, p := range pks {
+		logins = append(logins, exportLogin{Kind: "passkey", Name: p.Name, CreatedAt: p.CreatedAt, LastUsed: p.LastUsedAt})
+	}
+	if err := put("logins.json", logins); err != nil {
+		return err
+	}
+	ss, err := db.Session.Query().Where(session.UserID(u.ID), session.ExpiresAtGT(now)).Order(ent.Asc(session.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	sessions := make([]exportSession, 0, len(ss))
+	for _, x := range ss {
+		sessions = append(sessions, exportSession{IP: x.IP, UserAgent: x.UserAgent, CreatedAt: x.CreatedAt, ExpiresAt: x.ExpiresAt})
+	}
+	if err := put("sessions.json", sessions); err != nil {
+		return err
+	}
+
+	// 上传的图片：本地有的放进 uploads/ 目录。
+	ups, err := db.Upload.Query().Where(upload.UserID(u.ID)).Order(ent.Asc(upload.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	list := make([]exportUpload, 0, len(ups))
+	for _, x := range ups {
+		eu := exportUpload{URL: x.URL, Size: x.Size, Width: x.Width, Height: x.Height, CreatedAt: x.CreatedAt}
+		if uploads != nil {
+			name, err := exportImage(z, uploads, x.Key, x.CreatedAt)
+			if err != nil {
+				return err
+			}
+			eu.File = name
+		}
+		list = append(list, eu)
+	}
+	if err := put("uploads.json", list); err != nil {
+		return err
+	}
+	return z.Close()
+}
+
+// exportImage 把一张本地图片原样（已经压缩过，不再压）放进 ZIP，返回 ZIP 里的文件名；不在本地时返回空串。
+func exportImage(z *zip.Writer, open OpenUpload, key string, at time.Time) (string, error) {
+	f, err := open(key)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("读图片 %s：%w", key, err)
+	}
+	defer f.Close()
+	name := "uploads/" + key
+	w, err := z.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Modified: at})
+	if err != nil {
+		return "", err
+	}
+	if _, err := io.Copy(w, f); err != nil {
+		return "", err
+	}
+	return name, nil
+}
