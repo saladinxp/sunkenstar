@@ -434,6 +434,12 @@ func (s *Service) SetTitle(ctx context.Context, actor *ent.User, userID int, tit
 	if !admin && !(self && s.CanSetOwnTitle(actor)) {
 		return nil, ErrTitle
 	}
+	if self { // 自己设的头衔过敏感词；管理员给别人设的不管
+		fe := FormError{}
+		if s.screen(ctx, actor).text(fe, "title", &title); len(fe) > 0 {
+			return nil, fe
+		}
+	}
 	var u *ent.User
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		cur, err := tx.User.Get(ctx, userID)

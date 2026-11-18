@@ -187,6 +187,8 @@ func (s *Service) RegisterIdentity(ctx context.Context, in Identity, username, e
 	fe := FormError{}
 	if !usernameRe.MatchString(username) || reservedName(username) {
 		fe["username"] = "err.username_invalid"
+	} else if s.nameBlocked(ctx, username) {
+		fe["username"] = "err.words_username"
 	}
 	if !validEmail(email) {
 		fe["email"] = "err.email_invalid"

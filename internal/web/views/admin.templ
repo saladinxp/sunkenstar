@@ -148,9 +148,34 @@ templ adminNav(p Page, here string) {
 		<a href={ adminAnchor(here, "boards") }>{ i18n.T(ctx, "admin.boards") }</a>
 		<a href={ adminAnchor(here, "new-board") }>{ i18n.T(ctx, "admin.new_board") }</a>
 		<span class="admin-nav-sep" aria-hidden="true"></span>
-		<a href="/admin/emoji" class={ "admin-nav-out", templ.KV("on", here == "emoji") } aria-current?={ here == "emoji" }>{ i18n.T(ctx, "emoji.admin.heading") }</a>
-		<a href="/admin/invites" class={ "admin-nav-out", templ.KV("on", here == "invites") } aria-current?={ here == "invites" }>{ i18n.T(ctx, "inv.heading") }</a>
-		<a href="/admin/policies" class={ "admin-nav-out", templ.KV("on", here == "policies") } aria-current?={ here == "policies" }>{ i18n.T(ctx, "policy.admin_heading") }</a>
+		<a
+			href="/admin/emoji"
+			class={ "admin-nav-out", templ.KV("on", here == "emoji") }
+			if here == "emoji" {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, "emoji.admin.heading") }</a>
+		<a
+			href="/admin/invites"
+			class={ "admin-nav-out", templ.KV("on", here == "invites") }
+			if here == "invites" {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, "inv.heading") }</a>
+		<a
+			href="/admin/policies"
+			class={ "admin-nav-out", templ.KV("on", here == "policies") }
+			if here == "policies" {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, "policy.admin_heading") }</a>
+		<a
+			href="/admin/words"
+			class={ "admin-nav-out", templ.KV("on", here == "words") }
+			if here == "words" {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, "words.heading") }</a>
 		<a href="/admin/reports" class="admin-nav-out">
 			{ i18n.T(ctx, "mod.tab.reports") }
 			@reportCount(p)
@@ -825,13 +850,29 @@ templ reportCard(p Page, g forum.ReportGroup) {
 		</div>
 		<ul class="report-who">
 			for _, r := range shownReports(g) {
-				<li>
-					<a href={ userURL(authorName(r.Edges.Reporter)) }>{ authorName(r.Edges.Reporter) }</a>
-					<span class="muted">{ i18n.T(ctx, reasonKey(r.Reason)) }</span>
-					if r.Note != "" {
-						<q>{ r.Note }</q>
-					}
-				</li>
+				if r.ReporterID == nil {
+					// 没有举报人的是命中标记词以后系统建的，说明里是命中的词。
+					<li class="report-auto">
+						<span class="tag report-auto-tag" title={ i18n.T(ctx, "reports.auto_title") }>
+							@wordsGlyph("flag")
+							{ i18n.T(ctx, "reports.auto") }
+						</span>
+						if r.Note != "" {
+							<span class="muted">{ i18n.T(ctx, "reports.auto_hit") }</span>
+							for _, w := range autoReportWords(r.Note) {
+								<code class="report-word">{ w }</code>
+							}
+						}
+					</li>
+				} else {
+					<li>
+						<a href={ userURL(authorName(r.Edges.Reporter)) }>{ authorName(r.Edges.Reporter) }</a>
+						<span class="muted">{ i18n.T(ctx, reasonKey(r.Reason)) }</span>
+						if r.Note != "" {
+							<q>{ r.Note }</q>
+						}
+					</li>
+				}
 			}
 			if hiddenReports(g) > 0 {
 				<li class="muted">{ i18n.T(ctx, "reports.more", hiddenReports(g)) }</li>

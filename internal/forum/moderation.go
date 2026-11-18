@@ -132,6 +132,7 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 	}
 	body = normalizeBody(body)
 	title = strings.Join(strings.Fields(title), " ")
+	ws := s.screen(ctx, actor) // 在事务外面读词表
 	var p *ent.Post
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var t *ent.Thread
@@ -156,7 +157,9 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 			if n := utf8.RuneCountInString(title); n < minTitle || n > maxTitle {
 				fe["title"] = "err.title_length"
 			}
+			ws.text(fe, "title", &title)
 		}
+		ws.text(fe, "body", &body)
 		if len(fe) > 0 {
 			return fe
 		}
@@ -254,7 +257,7 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 				return err
 			}
 		}
-		return nil
+		return s.autoReport(ctx, tx, p.ID, ws.flagged())
 	})
 	return p, err
 }

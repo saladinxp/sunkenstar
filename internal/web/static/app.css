@@ -3102,3 +3102,52 @@ a.post-edited:hover { color: var(--accent); }
   .inv-new-nums .field:last-child { grid-column: 1 / -1; }
   .inv-modes, .inv-new { padding: 14px; }
 }
+
+/* ---- 敏感词：三张词表并排，各有一种颜色（禁止红、标记金、替换蓝），"试一试"的结果里用同样的颜色标出命中的地方 ---- */
+.words-block, .wm-block, .words-v-block { --wc: var(--p-red); }
+.words-flag, .wm-flag, .words-v-flag { --wc: var(--p-gold); }
+.words-replace, .wm-replace, .words-v-replace { --wc: var(--p-blue); }
+.words-v-clean { --wc: var(--p-green); }
+.words-glyph { flex: none; color: color-mix(in srgb, var(--wc, var(--ink-2)) 85%, var(--ink)); }
+.words-lists { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.words-list { display: flex; flex-direction: column; min-width: 0; padding: 14px 14px 12px; }
+.words-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.words-list-head label { display: inline-flex; align-items: center; gap: 7px; margin: 0; font-size: 15px; font-weight: 650; }
+.words-n { color: var(--ink-3); font: 600 11px var(--mono); white-space: nowrap; }
+.words-desc { flex: 1 0 auto; margin: 6px 0 10px; color: var(--ink-2); font-size: 12.5px; line-height: 1.6; }
+.words-list textarea { min-height: 16em; padding: 8px 10px; font: 13px/1.75 var(--mono); white-space: pre; overflow-wrap: normal; overflow-x: auto; }
+.words-list .field-err { overflow-wrap: anywhere; }
+.words-foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; margin-top: 14px; }
+.words-rules { flex: 1 1 320px; min-width: 0; color: var(--ink-2); font-size: 13px; }
+.words-rules summary { width: max-content; max-width: 100%; padding: 7px 0; cursor: pointer; }
+.words-rules summary:hover { color: var(--accent); }
+.words-rules ul { max-width: 68ch; margin: 4px 0 0; padding-left: 1.2em; line-height: 1.75; }
+.words-rules li + li { margin-top: 2px; }
+.words-foot .btn { flex: none; margin-left: auto; }
+.words-try-card { padding: 14px; }
+.words-try-card textarea { min-height: 6.5em; font-size: 14px; }
+.words-try-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 10px; }
+.words-try-bar .hint { margin: 0; }
+.words-result:empty { display: none; }
+.words-result { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.words-result > .hint { margin: 0; }
+.words-verdict { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--wc) 40%, var(--line)); border-radius: var(--r-sm); background: color-mix(in srgb, var(--wc) 7%, var(--card)); box-shadow: inset 3px 0 0 var(--wc); }
+.words-verdict-head { display: flex; align-items: center; gap: 7px; margin: 0; font-weight: 650; }
+.words-verdict-note { margin: 3px 0 0 21px; color: var(--ink-2); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.words-hits { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0 0; }
+.words-hit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; min-width: 0; }
+.words-hit dt { color: var(--ink-3); font-size: 12px; }
+.words-hit dd { margin: 0; padding: 0 6px; border: 1px solid color-mix(in srgb, var(--wc) 45%, var(--line)); border-radius: var(--r-sm); background: color-mix(in srgb, var(--wc) 9%, transparent); font: 12.5px/1.7 var(--mono); overflow-wrap: anywhere; }
+.words-out-label { margin: 14px 0 6px; color: var(--ink-3); font-size: 12px; }
+.words-out { max-height: 360px; padding: 10px 12px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font-size: 14px; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wm { padding: 1px 1px; border-radius: 3px; background: color-mix(in srgb, var(--wc) 20%, transparent); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--wc) 75%, transparent); color: inherit; }
+/* 举报队列里系统自动建的举报：一个金色的"自动标记"，后面是命中的词 */
+.report-auto { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.report-auto-tag { --wc: var(--p-gold); display: inline-flex; align-items: center; gap: 4px; margin: 0; border-color: color-mix(in srgb, var(--p-gold) 55%, var(--line)); color: color-mix(in srgb, var(--p-gold) 80%, var(--ink)); vertical-align: 0; cursor: help; }
+.report-auto-tag .words-glyph { width: 11px; height: 11px; color: inherit; }
+.report-word { padding: 0 5px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font: 12px/1.6 var(--mono); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .words-lists { grid-template-columns: minmax(0, 1fr); }
+  .words-desc { flex: none; }
+  .words-list textarea { height: 11em; min-height: 6em; }
+}

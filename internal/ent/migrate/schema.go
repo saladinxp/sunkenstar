@@ -1069,14 +1069,14 @@ var (
 	// ReportsColumns holds the columns for the "reports" table.
 	ReportsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "reason", Type: field.TypeEnum, Enums: []string{"spam", "abuse", "illegal", "other"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"spam", "abuse", "illegal", "other", "words"}},
 		{Name: "note", Type: field.TypeString, Size: 600, Default: ""},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"open", "resolved", "dismissed"}, Default: "open"},
 		{Name: "handled_by", Type: field.TypeInt, Nullable: true},
 		{Name: "handled_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "post_id", Type: field.TypeInt},
-		{Name: "reporter_id", Type: field.TypeInt},
+		{Name: "reporter_id", Type: field.TypeInt, Nullable: true},
 	}
 	// ReportsTable holds the schema information for the "reports" table.
 	ReportsTable = &schema.Table{
@@ -1094,7 +1094,7 @@ var (
 				Symbol:     "reports_users_reports",
 				Columns:    []*schema.Column{ReportsColumns[8]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
-				OnDelete:   schema.NoAction,
+				OnDelete:   schema.SetNull,
 			},
 		},
 		Indexes: []*schema.Index{

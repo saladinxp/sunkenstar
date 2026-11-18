@@ -247,6 +247,17 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 			in.Wager.check(fe, s.Now(), s.loc())
 		}
 	}
+	ws := s.screen(ctx, author)
+	ws.text(fe, "title", &title)
+	ws.text(fe, "body", &body)
+	if poll != nil {
+		ws.text(fe, "poll_question", &poll.Question)
+		ws.lines(fe, "poll_options", poll.Options)
+	}
+	if in.Wager != nil {
+		ws.text(fe, "wager_question", &in.Wager.Question)
+		ws.lines(fe, "wager_options", in.Wager.Options)
+	}
 	if len(fe) > 0 {
 		return nil, fe
 	}
@@ -310,6 +321,9 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
 			return err
 		}
+		if err := s.autoReport(ctx, tx, p.ID, ws.flagged()); err != nil {
+			return err
+		}
 		if err := s.postBadges(ctx, tx, t, p, rolls, now); err != nil {
 			return err
 		}
@@ -344,6 +358,8 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 	fe := FormError{}
 	checkBody(fe, "body", body)
 	dice := checkDice(fe, "body", body)
+	ws := s.screen(ctx, author)
+	ws.text(fe, "body", &body)
 	if len(fe) > 0 {
 		return nil, fe
 	}
@@ -413,6 +429,9 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 			return err
 		}
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
+			return err
+		}
+		if err := s.autoReport(ctx, tx, p.ID, ws.flagged()); err != nil {
 			return err
 		}
 		if err := s.postBadges(ctx, tx, t, p, rolls, now); err != nil {

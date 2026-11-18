@@ -36,6 +36,14 @@ func (_c *ReportCreate) SetReporterID(v int) *ReportCreate {
 	return _c
 }
 
+// SetNillableReporterID sets the "reporter_id" field if the given value is not nil.
+func (_c *ReportCreate) SetNillableReporterID(v *int) *ReportCreate {
+	if v != nil {
+		_c.SetReporterID(*v)
+	}
+	return _c
+}
+
 // SetReason sets the "reason" field.
 func (_c *ReportCreate) SetReason(v report.Reason) *ReportCreate {
 	_c.mutation.SetReason(v)
@@ -176,9 +184,6 @@ func (_c *ReportCreate) check() error {
 	if _, ok := _c.mutation.PostID(); !ok {
 		return &ValidationError{Name: "post_id", err: errors.New(`ent: missing required field "Report.post_id"`)}
 	}
-	if _, ok := _c.mutation.ReporterID(); !ok {
-		return &ValidationError{Name: "reporter_id", err: errors.New(`ent: missing required field "Report.reporter_id"`)}
-	}
 	if _, ok := _c.mutation.Reason(); !ok {
 		return &ValidationError{Name: "reason", err: errors.New(`ent: missing required field "Report.reason"`)}
 	}
@@ -208,9 +213,6 @@ func (_c *ReportCreate) check() error {
 	}
 	if len(_c.mutation.PostIDs()) == 0 {
 		return &ValidationError{Name: "post", err: errors.New(`ent: missing required edge "Report.post"`)}
-	}
-	if len(_c.mutation.ReporterIDs()) == 0 {
-		return &ValidationError{Name: "reporter", err: errors.New(`ent: missing required edge "Report.reporter"`)}
 	}
 	return nil
 }
@@ -294,7 +296,7 @@ func (_c *ReportCreate) createSpec() (*Report, *sqlgraph.CreateSpec) {
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
-		_node.ReporterID = nodes[0]
+		_node.ReporterID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

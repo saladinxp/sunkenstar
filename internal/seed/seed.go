@@ -365,6 +365,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	if err := seedGoneUser(ctx, svc, admin, groupCode, lang, now); err != nil {
 		return err
 	}
+	if err := seedWords(ctx, svc, admin, accounts[users[4]], lang, now); err != nil {
+		return err
+	}
 	_, err = svc.RecomputeHot(ctx)
 	return err
 }
@@ -1413,6 +1416,58 @@ func seedGoneUser(ctx context.Context, svc *forum.Service, admin *ent.User, code
 	svc.Now = func() time.Time { return at.Add(2 * time.Hour) }
 	if err := svc.DeleteAccount(ctx, u, g[0], Password); err != nil {
 		return fmt.Errorf("%s 注销：%w", g[0], err)
+	}
+	return nil
+}
+
+// 敏感词：站长填的几条词表，再让一个普通人回一条带标记词的帖子，举报队列里就有一条"自动标记"。
+// 词表放在所有演示内容都写完以后，前面的帖子不受影响。
+var zhWords = forum.WordRules{
+	Block:   []string{"代开发票", "办证刻章", "buy followers"},
+	Flag:    []string{"加微信", "私聊返利"},
+	Replace: []forum.WordSub{{From: "草泥马"}, {From: "卧槽", To: "我去"}},
+}
+var enWords = forum.WordRules{
+	Block:   []string{"fake invoices", "buy followers"},
+	Flag:    []string{"add me on wechat", "casino bonus"},
+	Replace: []forum.WordSub{{From: "damn", To: "darn"}, {From: "crap"}},
+}
+
+const (
+	zhWordsReply = "出一张闲置的显卡，九成新，价格好商量。有兴趣的加微信详聊，备注沉星。"
+	enWordsReply = "Selling my old graphics card, barely used, price negotiable. Add me on WeChat if you're interested."
+)
+
+func seedWords(ctx context.Context, svc *forum.Service, admin, who *ent.User, lang string, now time.Time) error {
+	rules, reply := zhWords, zhWordsReply
+	if lang == "en" {
+		rules, reply = enWords, enWordsReply
+	}
+	was := svc.Now
+	defer func() { svc.Now = was }()
+	svc.Now = func() time.Time { return now.Add(-4 * time.Hour) }
+	if _, err := svc.SetWordRules(ctx, admin, rules); err != nil {
+		return fmt.Errorf("敏感词表：%w", err)
+	}
+	// 回在最近有人回的主题里，时间接在最后一楼后面（不早于设好词表），不把"最后回复"往回拨。
+	th, err := svc.DB().Thread.Query().
+		Where(entthread.AnonymousEQ(false), entthread.LockedEQ(false), entthread.DeletedAtIsNil(), entthread.IsWagerEQ(false)).
+		Order(ent.Desc(entthread.FieldLastPostAt), ent.Asc(entthread.FieldID)).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	at := th.LastPostAt.Add(20 * time.Minute)
+	if at.Before(now.Add(-3 * time.Hour)) {
+		at = now.Add(-3 * time.Hour)
+	}
+	if at.After(now) {
+		at = now.Add(-5 * time.Minute)
+	}
+	svc.Now = func() time.Time { return at }
+	if _, err := svc.Reply(ctx, who, th.ID, reply, 0); err != nil {
+		return fmt.Errorf("%s 回帖（标记词）：%w", who.Username, err)
 	}
 	return nil
 }

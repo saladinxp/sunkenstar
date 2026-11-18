@@ -132,9 +132,6 @@ func (_u *ReportUpdate) check() error {
 	if _u.mutation.PostCleared() && len(_u.mutation.PostIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Report.post"`)
 	}
-	if _u.mutation.ReporterCleared() && len(_u.mutation.ReporterIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "Report.reporter"`)
-	}
 	return nil
 }
 
@@ -311,9 +308,6 @@ func (_u *ReportUpdateOne) check() error {
 	}
 	if _u.mutation.PostCleared() && len(_u.mutation.PostIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "Report.post"`)
-	}
-	if _u.mutation.ReporterCleared() && len(_u.mutation.ReporterIDs()) > 0 {
-		return errors.New(`ent: clearing a required unique edge "Report.reporter"`)
 	}
 	return nil
 }

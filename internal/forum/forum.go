@@ -55,6 +55,7 @@ type Service struct {
 	evQueue map[*ent.Tx][]Event // 还没提交的事务里排着的事件
 
 	settings settingCache
+	words    wordCache // 编译好的敏感词表
 
 	gate *db.Gate // 写入闸门，同步转移切换时冻结
 }

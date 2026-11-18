@@ -1,0 +1,157 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// WordsAdminPage 是后台的"敏感词"：三张词表并排（窄屏上一张一张往下排），下面是怎么算命中和"试一试"。
+// "试一试"在同一个表单里，按的是表单里还没保存的词表：有脚本时 HTMX 只换结果那一块，没有时整页提交。
+templ WordsAdminPage(p Page, d WordsData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "words")
+			<div class="admin-main words-admin">
+				<p class="chip-mono">WATCHED WORDS</p>
+				<h1 class="form-title">{ i18n.T(ctx, "words.heading") }</h1>
+				<p class="inv-intro">{ i18n.T(ctx, "words.intro") }</p>
+				if d.Saved {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "words.saved") }</p>
+				}
+				<form method="post" action="/admin/words" class="words-form">
+					<div class="words-lists">
+						for _, l := range d.wordsLists() {
+							<div class={ "card", "words-list", "words-" + l.Name, templ.KV("has-err", d.Errors[l.Name] != "") }>
+								<div class="words-list-head">
+									<label for={ "words-" + l.Name }>
+										@wordsGlyph(l.Name)
+										{ i18n.T(ctx, "words."+l.Name) }
+									</label>
+									<span
+										class="words-n"
+										data-word-count={ "#words-" + l.Name }
+										data-zero={ i18n.T(ctx, "words.count_zero") }
+										data-one={ i18n.T(ctx, "words.count_one") }
+										data-many={ i18n.T(ctx, "words.count") }
+									>{ wordsCount(ctx, l.Count) }</span>
+								</div>
+								<p class="words-desc" id={ "words-" + l.Name + "-desc" }>{ i18n.T(ctx, "words."+l.Name+"_desc") }</p>
+								<textarea
+									id={ "words-" + l.Name }
+									name={ l.Name }
+									rows="12"
+									data-fixed
+									spellcheck="false"
+									autocomplete="off"
+									placeholder={ i18n.T(ctx, "words."+l.Name+"_ph") }
+									aria-describedby={ "words-" + l.Name + "-desc" }
+									if d.Errors[l.Name] != "" {
+										aria-invalid="true"
+									}
+								>{ l.Text }</textarea>
+								if msg := errText(ctx, d.Errors, l.Name); msg != "" {
+									<p class="field-err" role="alert">{ msg }</p>
+								}
+							</div>
+						}
+					</div>
+					<div class="words-foot">
+						<details class="words-rules">
+							<summary>{ i18n.T(ctx, "words.rules") }</summary>
+							<ul>
+								<li>{ i18n.T(ctx, "words.rule_case") }</li>
+								<li>{ i18n.T(ctx, "words.rule_cjk") }</li>
+								<li>{ i18n.T(ctx, "words.rule_ascii") }</li>
+								<li>{ i18n.T(ctx, "words.rule_order") }</li>
+								<li>{ i18n.T(ctx, "words.limits") }</li>
+							</ul>
+						</details>
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "words.save") }</button>
+					</div>
+					<section id="try" class="words-try">
+						<div class="section-title">
+							@label("words.try", "TRY IT")
+						</div>
+						<div class="card words-try-card">
+							<label class="sr-only" for="words-sample">{ i18n.T(ctx, "words.try") }</label>
+							<textarea id="words-sample" name="sample" rows="4" maxlength={ itoa(WordSampleMax) } placeholder={ i18n.T(ctx, "words.try_ph") }>{ d.Sample }</textarea>
+							<div class="words-try-bar">
+								<span class="hint">{ i18n.T(ctx, "words.try_hint") }</span>
+								<button
+									class="btn btn-ghost"
+									type="submit"
+									formaction="/admin/words/test#try"
+									hx-post="/admin/words/test"
+									hx-target="#words-result"
+									hx-swap="innerHTML"
+									hx-disabled-elt="this"
+								>{ i18n.T(ctx, "words.try_btn") }</button>
+							</div>
+							<div id="words-result" class="words-result" aria-live="polite">
+								if d.Result != nil {
+									@WordsResult(*d.Result)
+								}
+							</div>
+						</div>
+					</section>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+// WordsResult 是"试一试"的结果：结论、命中的词、处理以后的文字（命中的地方标了颜色）。
+templ WordsResult(r forum.WordResult) {
+	if r.Text == "" {
+		<p class="hint">{ i18n.T(ctx, "words.try_empty") }</p>
+	} else {
+		<div class={ "words-verdict", "words-v-" + wordsVerdict(r) }>
+			<p class="words-verdict-head">
+				@wordsGlyph(wordsVerdict(r))
+				{ i18n.T(ctx, "words.v_"+wordsVerdict(r)) }
+			</p>
+			if note := wordsVerdictNote(ctx, r); note != "" {
+				<p class="words-verdict-note">{ note }</p>
+			}
+		</div>
+		if hits := wordsHits(r); len(hits) > 0 {
+			<dl class="words-hits">
+				for _, h := range hits {
+					<div class={ "words-hit", "words-" + h.Name }>
+						<dt>{ i18n.T(ctx, "words."+h.Name) }</dt>
+						for _, w := range h.Words {
+							<dd>{ w }</dd>
+						}
+					</div>
+				}
+			</dl>
+		}
+		<p class="words-out-label">{ i18n.T(ctx, "words.result") }</p>
+		<div class="words-out">
+			for _, seg := range r.Segments() {
+				if seg.Kind == "" {
+					{ seg.Text }
+				} else {
+					<mark class={ "wm", "wm-" + seg.Kind }>{ seg.Text }</mark>
+				}
+			}
+		</div>
+	}
+}
+
+// wordsGlyph 是三张词表（和"试一试"结论）的小图标：禁止是圆圈加斜杠，标记是小旗，替换是星号，没命中是对勾。
+templ wordsGlyph(kind string) {
+	<svg class="words-glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+		switch kind {
+			case "block":
+				<circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
+				<path d="M4.2 11.8l7.6-7.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+			case "flag":
+				<path d="M4 14.5V2M4 2.8h7.5l-1.8 2.9 1.8 2.9H4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+			case "replace":
+				<path d="M8 2.5v11M3.2 5.2l9.6 5.6M12.8 5.2l-9.6 5.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path>
+			default:
+				<path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+		}
+	</svg>
+}

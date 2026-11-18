@@ -99,7 +99,19 @@ templ boardModsPanel(d BoardEditData) {
 			<form method="post" action={ templ.SafeURL(boardModsURL(d.Board.ID)) } class="board-mods-add">
 				<input type="hidden" name="op" value="add"/>
 				<label class="sr-only" for="mod-username">{ i18n.T(ctx, "boardmod.username") }</label>
-				<input id="mod-username" name="username" type="text" value={ d.ModName } placeholder={ i18n.T(ctx, "boardmod.username") } required maxlength="40" autocomplete="off" aria-invalid?={ d.ModErr != "" }/>
+				<input
+					id="mod-username"
+					name="username"
+					type="text"
+					value={ d.ModName }
+					placeholder={ i18n.T(ctx, "boardmod.username") }
+					required
+					maxlength="40"
+					autocomplete="off"
+					if d.ModErr != "" {
+						aria-invalid="true"
+					}
+				/>
 				<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "boardmod.add") }</button>
 			</form>
 		}

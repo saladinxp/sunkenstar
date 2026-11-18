@@ -166,6 +166,11 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 	case n > CommentMaxRunes:
 		return nil, FormError{"body": "err.comment_long"}
 	}
+	// 敏感词：楼中楼只有禁止和替换，"标记"不起作用（举报针对的是楼层）。
+	fe := FormError{}
+	if s.screen(ctx, author).text(fe, "body", &body); len(fe) > 0 {
+		return nil, fe
+	}
 	r, err := renderInline(ctx, s.db, body)
 	if err != nil {
 		return nil, err

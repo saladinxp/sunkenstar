@@ -171,6 +171,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/invites/{id}/revoke", s.requireAdmin(s.inviteRevoke))
 	mux.HandleFunc("GET /admin/policies", s.requireAdmin(s.policiesAdmin))
 	mux.HandleFunc("POST /admin/policies/{name}", s.requireAdmin(s.policySave))
+	mux.HandleFunc("GET /admin/words", s.requireAdmin(s.wordsAdmin))
+	mux.HandleFunc("POST /admin/words", s.requireAdmin(s.wordsSave))
+	mux.HandleFunc("POST /admin/words/test", s.requireAdmin(s.wordsTest))
 	mux.HandleFunc("GET /admin/reports", s.requireAnyMod(s.reports))
 	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireAnyMod(s.dismissReports))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
@@ -204,7 +207,12 @@ func (s *Server) routes() *http.ServeMux {
 }
 
 func (s *Server) parseForm(w http.ResponseWriter, r *http.Request) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
+	return s.parseFormLimit(w, r, maxFormBytes)
+}
+
+// parseFormLimit 是 parseForm，但表单可以比平常大（后台的敏感词表）。
+func (s *Server) parseFormLimit(w http.ResponseWriter, r *http.Request, limit int64) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return false

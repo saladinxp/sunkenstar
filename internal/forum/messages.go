@@ -191,6 +191,7 @@ func (s *Service) SendMessage(ctx context.Context, from, to *ent.User, body stri
 		fe["body"] = "err.dm_long"
 	}
 	ds := checkDice(fe, "body", body)
+	s.screen(ctx, from).text(fe, "body", &body) // 私信只有禁止和替换
 	if len(fe) > 0 {
 		return nil, nil, fe
 	}

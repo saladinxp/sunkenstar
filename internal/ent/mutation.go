@@ -23042,7 +23042,7 @@ func (m *ReportMutation) ReporterID() (r int, exists bool) {
 // OldReporterID returns the old "reporter_id" field's value of the Report entity.
 // If the Report object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ReportMutation) OldReporterID(ctx context.Context) (v int, err error) {
+func (m *ReportMutation) OldReporterID(ctx context.Context) (v *int, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldReporterID is only allowed on UpdateOne operations")
 	}
@@ -23056,9 +23056,22 @@ func (m *ReportMutation) OldReporterID(ctx context.Context) (v int, err error) {
 	return oldValue.ReporterID, nil
 }
 
+// ClearReporterID clears the value of the "reporter_id" field.
+func (m *ReportMutation) ClearReporterID() {
+	m.reporter = nil
+	m.clearedFields[report.FieldReporterID] = struct{}{}
+}
+
+// ReporterIDCleared returns if the "reporter_id" field was cleared in this mutation.
+func (m *ReportMutation) ReporterIDCleared() bool {
+	_, ok := m.clearedFields[report.FieldReporterID]
+	return ok
+}
+
 // ResetReporterID resets all changes to the "reporter_id" field.
 func (m *ReportMutation) ResetReporterID() {
 	m.reporter = nil
+	delete(m.clearedFields, report.FieldReporterID)
 }
 
 // SetReason sets the "reason" field.
@@ -23359,7 +23372,7 @@ func (m *ReportMutation) ClearReporter() {
 
 // ReporterCleared reports if the "reporter" edge to the User entity was cleared.
 func (m *ReportMutation) ReporterCleared() bool {
-	return m.clearedreporter
+	return m.ReporterIDCleared() || m.clearedreporter
 }
 
 // ReporterIDs returns the "reporter" edge IDs in the mutation.
@@ -23596,6 +23609,9 @@ func (m *ReportMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *ReportMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(report.FieldReporterID) {
+		fields = append(fields, report.FieldReporterID)
+	}
 	if m.FieldCleared(report.FieldHandledBy) {
 		fields = append(fields, report.FieldHandledBy)
 	}
@@ -23616,6 +23632,9 @@ func (m *ReportMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *ReportMutation) ClearField(name string) error {
 	switch name {
+	case report.FieldReporterID:
+		m.ClearReporterID()
+		return nil
 	case report.FieldHandledBy:
 		m.ClearHandledBy()
 		return nil

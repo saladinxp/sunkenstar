@@ -94,6 +94,7 @@ const (
 	ReasonAbuse   Reason = "abuse"
 	ReasonIllegal Reason = "illegal"
 	ReasonOther   Reason = "other"
+	ReasonWords   Reason = "words"
 )
 
 func (r Reason) String() string {
@@ -103,7 +104,7 @@ func (r Reason) String() string {
 // ReasonValidator is a validator for the "reason" field enum values. It is called by the builders before save.
 func ReasonValidator(r Reason) error {
 	switch r {
-	case ReasonSpam, ReasonAbuse, ReasonIllegal, ReasonOther:
+	case ReasonSpam, ReasonAbuse, ReasonIllegal, ReasonOther, ReasonWords:
 		return nil
 	default:
 		return fmt.Errorf("report: invalid enum value for reason field: %q", r)

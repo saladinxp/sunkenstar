@@ -37,6 +37,11 @@ func Valid(code string) bool { return code == ZH || code == EN }
 
 // T 按键取文案；有参数时用 fmt.Sprintf 格式化。找不到时依次回退到中文和键本身。
 func T(ctx context.Context, key string, args ...any) string {
+	// 业务层的表单错误只能带一个键；要带上具体内容（比如命中的敏感词）时写成"键␟内容"（With），
+	// 内容当作第一个参数。
+	if k, arg, ok := strings.Cut(key, ArgSep); ok {
+		key, args = k, append([]any{arg}, args...)
+	}
 	msg, ok := catalogs[Lang(ctx)][key]
 	if !ok {
 		if msg, ok = catalogs[ZH][key]; !ok {
@@ -48,6 +53,12 @@ func T(ctx context.Context, key string, args ...any) string {
 	}
 	return msg
 }
+
+// ArgSep 隔开键和它带的内容，见 With。
+const ArgSep = "\x1f"
+
+// With 把一段内容附在键后面，T 翻译时把它当作第一个参数（%s）。
+func With(key, arg string) string { return key + ArgSep + arg }
 
 // Detect 按 Cookie、Accept-Language 的顺序选择语言，都没有时用默认语言。
 func Detect(r *http.Request, def string) string {

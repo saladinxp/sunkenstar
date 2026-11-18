@@ -6,7 +6,7 @@
 
   // 输入框跟着内容长高，最高到屏幕的六成。
   function grow(el) {
-    if (!el || el.tagName !== "TEXTAREA") return;
+    if (!el || el.tagName !== "TEXTAREA" || el.hasAttribute("data-fixed")) return;
     el.style.height = "auto";
     var max = Math.round(window.innerHeight * 0.6);
     el.style.height = Math.min(el.scrollHeight + 2, max) + "px";
@@ -1051,6 +1051,26 @@
   });
 
   document.querySelectorAll("textarea").forEach(function (t) { if (t.value) grow(t); });
+
+  // 后台的敏感词表：标题旁边的个数跟着输入变。和保存时一样，空行、# 开头的行、重复的词不算
+  // （重复只按大小写和空白粗略地比，全角半角、中间的标点不同的，保存以后才去掉）。
+  document.querySelectorAll("[data-word-count]").forEach(function (n) {
+    var t = $(n.getAttribute("data-word-count"));
+    if (!t) return;
+    t.addEventListener("input", function () {
+      var seen = {}, c = 0;
+      t.value.split("\n").forEach(function (line) {
+        var w = line.trim();
+        if (!w || w.charAt(0) === "#") return;
+        if (t.name === "replace") w = w.split("=")[0];
+        w = w.replace(/\s+/g, " ").trim().toLowerCase();
+        if (!w || seen[w]) return;
+        seen[w] = true;
+        c++;
+      });
+      n.textContent = c === 0 ? n.getAttribute("data-zero") : c === 1 ? n.getAttribute("data-one") : n.getAttribute("data-many").replace("%d", c);
+    });
+  });
 
   // 管理页左边的目录：滚到哪一节，就把哪一项标成当前。区块会被 htmx 整块换掉，所以每次按 id 重新找。
   var adminNav = $(".admin-nav");

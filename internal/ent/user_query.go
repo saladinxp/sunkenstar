@@ -2343,9 +2343,12 @@ func (_q *UserQuery) loadReports(ctx context.Context, query *ReportQuery, nodes 
 	}
 	for _, n := range neighbors {
 		fk := n.ReporterID
-		node, ok := nodeids[fk]
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "reporter_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
 		if !ok {
-			return fmt.Errorf(`unexpected referenced foreign-key "reporter_id" returned %v for node %v`, fk, n.ID)
+			return fmt.Errorf(`unexpected referenced foreign-key "reporter_id" returned %v for node %v`, *fk, n.ID)
 		}
 		assign(node, n)
 	}

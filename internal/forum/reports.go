@@ -3,6 +3,7 @@ package forum
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -248,7 +249,7 @@ func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, re
 	}
 	note = strings.Join(strings.Fields(note), " ")
 	fe := FormError{}
-	if report.ReasonValidator(reason) != nil {
+	if !slices.Contains(ReportReasons, reason) { // words 只给敏感词自动举报用
 		fe["reason"] = "err.report_reason"
 	}
 	switch {
@@ -286,6 +287,25 @@ func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, re
 		return err
 	})
 	return r, err
+}
+
+// autoReport 给命中"标记"敏感词的楼层建一条系统举报（没有举报人），说明里写着命中的词。
+// 和发帖、编辑在同一个事务里；这层楼已经有一条没处理的自动举报时不再建。
+func (s *Service) autoReport(ctx context.Context, tx *ent.Tx, postID int, words []string) error {
+	if len(words) == 0 {
+		return nil
+	}
+	n, err := tx.Report.Query().
+		Where(report.PostID(postID), report.ReporterIDIsNil(), report.StatusEQ(report.StatusOpen)).
+		Count(ctx)
+	if err != nil || n > 0 {
+		return err
+	}
+	return tx.Report.Create().
+		SetPostID(postID).SetReason(report.ReasonWords).
+		SetNote(truncate(strings.Join(words, ", "), 600)).
+		SetCreatedAt(s.Now()).
+		Exec(ctx)
 }
 
 // ReportedBy 返回 userID 在这些楼层里举报过、还没处理的那些（楼层页上显示"已举报"）。
@@ -345,10 +365,10 @@ type ReasonCount struct {
 	Count  int
 }
 
-// Reasons 按 ReportReasons 的顺序统计每种理由的次数，没出现的不返回。
+// Reasons 按 ReportReasons 的顺序（自动标记的敏感词排在最后）统计每种理由的次数，没出现的不返回。
 func (g ReportGroup) Reasons() []ReasonCount {
 	var out []ReasonCount
-	for _, reason := range ReportReasons {
+	for _, reason := range append(slices.Clip(ReportReasons), report.ReasonWords) {
 		n := 0
 		for _, r := range g.Reports {
 			if r.Reason == reason {

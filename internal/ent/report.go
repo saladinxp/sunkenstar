@@ -22,7 +22,7 @@ type Report struct {
 	// PostID holds the value of the "post_id" field.
 	PostID int `json:"post_id,omitempty"`
 	// ReporterID holds the value of the "reporter_id" field.
-	ReporterID int `json:"reporter_id,omitempty"`
+	ReporterID *int `json:"reporter_id,omitempty"`
 	// Reason holds the value of the "reason" field.
 	Reason report.Reason `json:"reason,omitempty"`
 	// Note holds the value of the "note" field.
@@ -116,7 +116,8 @@ func (_m *Report) assignValues(columns []string, values []any) error {
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field reporter_id", values[i])
 			} else if value.Valid {
-				_m.ReporterID = int(value.Int64)
+				_m.ReporterID = new(int)
+				*_m.ReporterID = int(value.Int64)
 			}
 		case report.FieldReason:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -205,8 +206,10 @@ func (_m *Report) String() string {
 	builder.WriteString("post_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.PostID))
 	builder.WriteString(", ")
-	builder.WriteString("reporter_id=")
-	builder.WriteString(fmt.Sprintf("%v", _m.ReporterID))
+	if v := _m.ReporterID; v != nil {
+		builder.WriteString("reporter_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("reason=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Reason))
