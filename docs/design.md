@@ -416,7 +416,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 | blocks | 屏蔽：用户、被屏蔽的人、时间（两人组合唯一；按被屏蔽的人建了索引） |
 | change_logs | 表名、行 ID、操作（create、update、delete）、时间 |
 | mod_logs | 操作人、操作（包括版主替别人封盘、开奖、作废竞猜：wager_close、wager_settle、wager_void；管理员任免版块版主：board_mod_add、board_mod_remove；加精和取消：thread_feature、thread_unfeature）、主题和楼层、目标用户、当时的标题或用户名、说明（原因、改动前后、被改掉的原文、开奖时押中的选项） |
-| reports | 楼层、举报人、理由（spam、abuse、illegal、other）、说明、状态（open、resolved、dismissed）、处理人和时间 |
+| reports | 楼层、举报人（可空：命中"标记"敏感词时系统自动建的举报没有举报人）、理由（spam、abuse、illegal、other；words 只给自动举报用）、说明、状态（open、resolved、dismissed）、处理人和时间 |
 | notifications | 收通知的人、触发的人、楼层、楼中楼的评论（可空）、类型（reply、thread_reply、mention、comment、comment_reply、comment_mention、draw、salvage、tip、wager_win、wager_lose、wager_refund、watch、follow_thread、featured）、读过的时间（收通知的人和楼层组合唯一） |
 | checkins | 用户、日期（站点时区，`2006-01-02`）、当天的连续天数、得的经验、时间（用户和日期组合唯一） |
 | exp_logs | 经验流水：用户、加减多少、原因（checkin、thread、reply、comment、revoke、restore、backfill）、楼层或评论（可空）、日期、时间 |
@@ -909,6 +909,16 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - **日志**：注销记一条"注销账号"，只写用户编号和 IP，不写邮箱。
 - **条款页**：`/privacy`、`/terms`，内容在 settings 表的 `page.privacy`、`page.terms`，存 Markdown，显示时和帖子一样渲染（不允许原始 HTML）。没写就用 i18n 里的默认文本（`policy.privacy_default`、`policy.terms_default`，`%[1]s` 填站名），所以跟着访客的语言变；写了就只有这一份。最长 20000 字，只有管理员能改（`SetPolicy`，`ErrForbidden`）。后台 `/admin/policies`，"用默认文本起稿"按钮把默认文本（`data-fill-text`）填进空的输入框。页脚、注册页、第三方注册起用户名的那一页都有链接，两页都进站点地图。
 
+### 敏感词
+
+- **词表**：存在 settings 表的 `words` 里，`WordRules{Block, Flag, Replace}` 的 JSON，`Replace` 是 `[]WordSub{From, To}`；三张都空就删掉那一行。只有管理员能改（`SetWordRules`，`ErrForbidden`）。每个词（和换成的字）最多 40 个字，每张表最多 5000 个，只有标点的词不收；错误按表放在 `block`、`flag`、`replace` 里，用 `i18n.With` 带上第一个不对的词。后台输入框是一行一个，`WordLines`、`WordSubLines` 拆开（去首尾空白、合并中间的空白、跳过空行和 `#` 开头的行、按匹配用的样子去重），`WordText`、`WordSubText` 写回去。
+- **匹配**：每个词编译成一个"键"：全角的 ASCII 和全角空格换成半角，转小写，去掉零宽这类看不见的字符（`unicode.Cf` 和控制字符）。词里有非 ASCII 字时，键里再去掉空白、标点、符号，正文也照这样折叠成一条"紧凑"的流；只有 ASCII 的词保留标点，正文只把连着的空白并成一个空格，命中时前后不能紧挨着字母或数字（整词）。流里每个字节记着它来自原文的哪一段，所以找到以后能换回原文的位置（替换和"试一试"的标色都靠它）。先替换（重叠的只换先出现的，一样早时换长的；没写换成什么时换成和键一样多的"＊"，最多 8 个），再在替换以后的文字里找禁止词和标记词。编译好的词表按设置的原始值缓存在 `Service.words` 里，设置变了才重新编译。
+- **接在哪**：`screen(ctx, u)` 给一次提交准备一个 `wordScreen`，同一次提交的几个输入框共用：发帖的标题、正文、投票和竞猜的问题和选项，回帖，编辑（在事务外面先读词表），楼中楼和私信（只有禁止和替换），自设头衔。替换直接改掉要保存的文字；命中禁止词时 `fe[field] = i18n.With("err.words_blocked", 命中的词)`，这个输入框已经有错误时不盖掉；标记词攒在一起。管理员和全站版主（`Role`）跳过，版块版主不跳过；注册时没有用户（`nil`）也不跳过。注册和第三方注册的用户名里有禁止词或替换词（`nameBlocked`）就是 `err.words_username`。
+- **自动举报**：`autoReport` 在发帖、回帖、编辑的同一个事务里给命中标记词的楼层建一条举报：`reporter_id` 为空，理由 `words`，说明是命中的词（`, ` 隔开，最多 600 字）。这层楼已经有一条没处理的自动举报时不再建。普通人举报时不能选 `words`（`ReportReasons` 里没有它）；`ReportGroup.Reasons()` 把它排在最后。举报队列里举报人为空的显示一个金色的"自动标记"小标签（不链接），后面一个个列出命中的词。升级时自动迁移把 `reporter_id` 从 NOT NULL 改成可空（SQLite 上是重建整张表），外键变成 `ON DELETE SET NULL`；用旧版本建的 SQLite 和 PostgreSQL 库实测过，旧举报都在，索引和外键检查都没问题。
+- **后台页面**：`/admin/words`，只有管理员，后台目录里在"隐私和条款"下面。三个输入框并排（窄屏上一个个往下排），各有一种颜色：禁止红、标记金、替换蓝；标题旁边是有几个词，服务器按拆好的数，打字时 `app.js` 粗略地跟着数（`data-word-count`）。这三个输入框高度固定（`data-fixed`，不跟着内容长高），免得并排的几个高低不齐。保存 PRG 到 `?saved=1`；出错 422，三个框里留着原样。表单比别的大（最坏要 8 MB，`parseFormLimit`）。
+- **试一试**：同一个表单里的另一个提交按钮，`hx-post="/admin/words/test"` 只换结果那一块；没有脚本时按 `formaction` 整页提交，填的内容都留着。用的是表单里的词表，不用先保存，也不改存着的。`TestWords` 和发帖走同一套匹配，另外记下每一处命中的位置（`WordResult.Segments()`，重叠时禁止盖过标记、标记盖过替换），结果写着结论（发不出去、进举报队列、有字被换掉、能直接发）、对方会看到的提示、命中的词，和标了颜色的处理以后的文字。最多试 5000 字。
+- **演示数据**：所有演示内容写完以后才设词表（禁止"代开发票"等、标记"加微信"等、替换"草泥马"等，英文的另有一套），再让第五个演示用户回一条带"加微信"的帖子，举报队列里就有一条自动标记。
+
 ## 11. 安全
 
 - 密码用 argon2id 哈希（m=19 MiB，t=2，p=1，OWASP 推荐的参数）。
@@ -1009,3 +1019,4 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - [x] 注册方式和邀请码（开放、凭邀请码、关闭三种；邀请码能设次数、有效期和备注，邀请链接打开就填好，看得到谁用哪个码注册的；关闭时藏起所有注册入口）
 - [x] 草稿自动保存（发帖、回帖、编辑、私信写到一半存在浏览器里，按账号分开；发出去、退出登录、七天没动就删；能一键丢弃）
 - [x] 个人数据导出和注销账号（一个 ZIP 带走全部数据和图片；注销删掉资料和登录方式，帖子和私信留下显示"已注销用户"，名字空出来）、隐私政策和用户协议页（自带中英文默认文本，后台改成自己的）
+- [x] 敏感词过滤（禁止、标记、替换三张词表；中文词忽略中间的空格标点，英文词要整词；标记的自动进举报队列；后台能先试一试；管理员和全站版主不受限制）
