@@ -415,9 +415,10 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 | follows | 关注的人：关注的人、被关注的人、时间（两人组合唯一；按被关注的人和时间、按关注的人和时间建了索引） |
 | blocks | 屏蔽：用户、被屏蔽的人、时间（两人组合唯一；按被屏蔽的人建了索引） |
 | change_logs | 表名、行 ID、操作（create、update、delete）、时间 |
-| mod_logs | 操作人、操作（包括版主替别人封盘、开奖、作废竞猜：wager_close、wager_settle、wager_void；管理员任免版块版主：board_mod_add、board_mod_remove；加精和取消：thread_feature、thread_unfeature）、主题和楼层、目标用户、当时的标题或用户名、说明（原因、改动前后、被改掉的原文、开奖时押中的选项） |
+| mod_logs | 操作人、操作（包括版主替别人封盘、开奖、作废竞猜：wager_close、wager_settle、wager_void；管理员任免版块版主：board_mod_add、board_mod_remove；加精和取消：thread_feature、thread_unfeature；先审后发的通过和驳回：review_approve、review_reject）、主题和楼层、目标用户、当时的标题或用户名、说明（原因、改动前后、被改掉的原文、开奖时押中的选项） |
 | reports | 楼层、举报人（可空：命中"标记"敏感词时系统自动建的举报没有举报人）、理由（spam、abuse、illegal、other；words 只给自动举报用）、说明、状态（open、resolved、dismissed）、处理人和时间 |
-| notifications | 收通知的人、触发的人、楼层、楼中楼的评论（可空）、类型（reply、thread_reply、mention、comment、comment_reply、comment_mention、draw、salvage、tip、wager_win、wager_lose、wager_refund、watch、follow_thread、featured）、读过的时间（收通知的人和楼层组合唯一） |
+| held_posts | 先审后发等审核的帖子：种类（thread 新主题、reply 回帖）、作者、版块（不加外键）、主题（回帖才有）、标题、Markdown 原文、带着的东西（JSON：新主题的投票、竞猜、每日话题的日期，回帖回复的楼层）、命中的标记词、状态（pending、rejected）、驳回理由、处理人和时间、作者看过驳回的时间、提交时间（按状态和提交时间、按作者和状态、按主题和状态建了索引；作者或主题没了一起删） |
+| notifications | 收通知的人、触发的人、楼层、楼中楼的评论（可空）、类型（reply、thread_reply、mention、comment、comment_reply、comment_mention、draw、salvage、tip、wager_win、wager_lose、wager_refund、watch、follow_thread、featured、approved）、读过的时间（收通知的人和楼层组合唯一） |
 | checkins | 用户、日期（站点时区，`2006-01-02`）、当天的连续天数、得的经验、时间（用户和日期组合唯一） |
 | exp_logs | 经验流水：用户、加减多少、原因（checkin、thread、reply、comment、revoke、restore、backfill）、楼层或评论（可空）、日期、时间 |
 | user_tokens | 令牌哈希（只存 SHA-256）、用户、种类（reset_password、verify_email）、生成时的邮箱、过期时间、生成时间 |
@@ -450,6 +451,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 
 - **六种通知**：有人回复你的主题（`thread_reply`）、回复你的楼层（`reply`，就是回帖时选了"回复某楼"）、在帖子里 @ 你（`mention`）；楼中楼里评论了你的楼层（`comment`）、回复了你的评论（`comment_reply`）、在评论里 @ 你（`comment_mention`）。不给自己发。
 - 关注的主题有新回复（`watch`）、关注的人发了新主题（`follow_thread`）见"关注和屏蔽"一节；屏蔽了的人引起的通知不发。
+- 等审核的帖子通过了（`approved`）见"先审后发"一节，触发的人是通过的版主，但页面上不显示是谁。
 - **一层楼对一个人只发一条**：几种情况同时满足时，按"回复楼层 > @ 提及 > 回复主题"留一种，比如回复楼主的 1 楼又 @ 了楼主，楼主只收到一条"回复了你的楼层"。数据库里 `(user_id, post_id)` 唯一，写入用 `ON CONFLICT DO NOTHING` 兜底。
 - **@ 提及**：中文名字后面经常直接接着字（"@阿猫你看"），没法只靠字符判断名字在哪里结束。所以先在 Markdown 语法树里找出所有 `@` 后面最多 20 个用户名字符的候选（代码块和行内代码里的不算），把每个候选的所有前缀放进一条 `IN` 查询，渲染时取存在的最长名字，变成 `<a class="mention" href="/u/名字">@名字</a>`。`@` 前面是英文字母、数字或者 `._-+/=@` 时不算（邮箱、网址），前面是汉字可以（"谢谢@阿猫"）。链接文字里的 @ 只显示成文字；引用块里的 @ 照样显示成链接，但不算提及、不发通知（引用别人的话时，原文里提到的人不会再被提醒一遍）。一层楼最多通知 10 个人，多出来的还是显示成链接，只是不发通知。渲染结果和其他 HTML 一样，发帖时存好。
 - **楼中楼的通知会更新**：楼中楼的通知也是一层楼对一个人一条（同一个唯一索引），但不是"已经有了就不发"，而是更新成最新的触发人、评论和时间，重新算未读（`ON CONFLICT (user_id, post_id) DO UPDATE`）。热闹的楼层下面一晚上几十条评论，通知页上只有一条，点进去看最新的那条。代价是：同一层楼上本来有一条没读的楼层通知（比如这层楼回复了你），又有人在它下面的楼中楼里回复你时，那条会被换掉，链接还是指向同一层楼。几种同时满足时按"回复评论 > @ > 评论楼层"留一种。
@@ -919,6 +921,20 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - **试一试**：同一个表单里的另一个提交按钮，`hx-post="/admin/words/test"` 只换结果那一块；没有脚本时按 `formaction` 整页提交，填的内容都留着。用的是表单里的词表，不用先保存，也不改存着的。`TestWords` 和发帖走同一套匹配，另外记下每一处命中的位置（`WordResult.Segments()`，重叠时禁止盖过标记、标记盖过替换），结果写着结论（发不出去、进举报队列、有字被换掉、能直接发）、对方会看到的提示、命中的词，和标了颜色的处理以后的文字。最多试 5000 字。
 - **演示数据**：所有演示内容写完以后才设词表（禁止"代开发票"等、标记"加微信"等、替换"草泥马"等，英文的另有一套），再让第五个演示用户回一条带"加微信"的帖子，举报队列里就有一条自动标记。
 
+### 先审后发
+
+- **设置**：存在 settings 表的 `review` 里，`ReviewSettings{Mode, Posts, Days, Flagged}` 的 JSON。`Mode` 是 `off`（默认）、`new`（只审新人）、`all`（都审）；`Posts` 是发过几篇以下算新人（0–100，默认 3），`Days` 是注册不满几天算新人（0–365，默认 0），0 表示不看这一条；`Flagged` 是命中标记词的也先审。存成默认值时删掉那一行。只有管理员能改（`SetReviewSettings`，`ErrForbidden`）；只审新人时 `Posts` 和 `Days` 都是 0 算错（`err.review_new_empty`）。后台 `/admin/review/settings`，在后台目录里"敏感词"下面；三种方式是三张卡片，"怎么算新人"那一组只在选了只审新人时亮着。
+- **判定**（`wouldHold`）：管理员和全站版主（`CanModerate`）不审；打开了 `Flagged` 且这次命中了标记词的审；`all` 都审；`new` 是注册不满 `Days` 天，或者没删的帖子（主题的 1 楼也算）少于 `Posts` 篇（`Limit(Posts)`，数够就停）。版块版主不在这里看，调用的地方知道版块以后用 `CanModerateBoard` / `CanModerateThread` 排除。
+- **压下来**：发帖（`createThread`）和回帖（`reply`）和审核通过共用一个函数，参数 `ap *approval` 为空是正常发帖。字数、骰子写法、投票竞猜的格式、敏感词（禁止和替换）这些检查和禁言（`CheckWrite`）都先做，过了才判定；回帖还先看主题在不在（不在或删了是 `ErrNotFound`）、锁没锁（`ErrLocked`），免得压下来让人白等。要审时 `hold` 先数他还在等的（满 5 条是表单错误 `err.held_many`），存一行 `held_posts`（替换过的文字、新主题的投票竞猜和每日话题日期、回帖回复的楼层放进 `extra`，命中的标记词放进 `flagged`），返回 `*HeldError`（`errors.Is(err, ErrHeld)`），不再往下走。
+- **通过**（`Approve`）：用作者现在的账号重新走一遍发帖。事务一开头 `ap.claim` 条件删除这一行（`status = 'pending'`），删了 0 行就是 `ErrReviewDone`：两个版主同时点、或者作者刚撤回，都只有一边成功。后面和正常发帖一样：时间、楼层号、骰子、回复和 @ 的通知、经验、勋章都按通过的这一刻算，检查也再做一遍（这会儿被禁言了、主题锁了或删了、竞猜过了封盘时间、改过的敏感词表，都发不出去，错误原样交给网页层）。不再自动举报（版主已经看过了）。最后 `approvalDone` 写 `review_approve` 日志（主题和楼层、作者），给作者一条 `approved` 通知（`ON CONFLICT DO NOTHING`），提交后推送铃铛。新主题带着的每日话题日期过了就不算话题帖（`topicFor` 只认今天的）。
+- **驳回**（`Reject`）：理由可以不写，最多 200 字（`err.reason_long`）；条件更新 `pending → rejected`，记下理由、处理人和时间；写 `review_reject` 日志：主题是回帖所在的主题（新主题没有主题，日志里不链接），标题是提交的标题，说明是"理由 · 原文"截前 500 字（`log.held_text`，能展开）。驳回的由每小时的后台任务在 30 天（`HeldKeep`）以后删掉；同步转移冻结时不跑。
+- **谁看得到**（`heldScope`）：全站版主和管理员看全部；版块版主只看发到自己版块的新主题，和主题现在在自己版块里的回帖（`HeldBoard`：回帖按主题现在所在的版块算，主题被移走以后跟着走）。`HeldItem` 范围外的当 `ErrNotFound`，网页层和已经处理过的一样对待（不透露有没有这一条）。导航栏"版务"旁边的数字（`modCount`）是待处理的举报加上待审核。
+- **作者那边**：`HeldBy`（"我的待审核"，最新的在前，最多 100 条）、`HeldIn`（主题页最后一页，自己在这个主题里等着的和被驳回的回帖）、`HeldCounts`（在等的条数、没看过的驳回条数，每个页面都要，进 `Page`）、`MarkHeldSeen`（打开 `/pending` 时）、`Withdraw`（撤回在等的、删掉驳回的，只能是自己的，不是就 `ErrNotFound`）。有没看过的驳回时页头下面一条金色的提醒（`/pending` 页本身不显示）；通知页上有"你有几条帖子在等审核"。
+- **网页**：`GET /pending`、`POST /pending/{id}/withdraw`（登录）；`GET /admin/review`、`POST /admin/review/{id}/approve`、`POST /admin/review/{id}/reject`（全站和版块版主）；`GET`/`POST /admin/review/settings`（管理员）。发新主题被压下来时清掉草稿、跳到 `/pending?sent=1`。回帖被压下来时，HTMX 请求在最后一页上返回一张占位卡片（`HeldReply`），带 `HX-Retarget: #held-posts`、`HX-Reswap: beforeend`，接在楼层后面的虚线框里；`app.js` 的 `requestFailed` 把"改了目标、目标是 `#held-posts`"算成功，照常清空回复框、删草稿，再把新卡片闪一下、滚过去；不在最后一页或者没有脚本时跳到最后一页的 `#held-<ID>`。占位卡片的"撤回"一直显示（别的楼层的按钮在电脑上要移上来才出现、在手机上收进"⋯"）。审核队列的两个按钮 `hx-post` 换掉整张卡片（通过的变成"已通过，去看看"，驳回的变成"已驳回"）；发不出去时 409，卡片上写原因；驳回理由太长时 422，填的理由留着；已经处理过的、管不了的变成"已经处理过了"；没有脚本时 PRG 到 `?done=approved|rejected|gone`。
+- **数据**：`held_posts` 记变更日志，跟着备份、换数据库、同步转移走（`backup/sync.go` 的表名映射）。个人数据导出多一个 `held.json`。注销账号时删掉他的；封禁时"同时删除最近 24 小时的帖子"把他还在等的都删掉（不管多久以前交的），算在删掉的条数里。
+- **升级**：只加了一张表和几个枚举值（Ent 在两种库里都把枚举存成字符串，不用改约束），自动迁移就够。用旧版本建的 SQLite 和 PostgreSQL 库实测过：新表、索引和外键都建出来了，升级以后打开"都审"、普通成员回帖被压下来、版主通过、作者收到通知都正常。
+- **演示数据**：最后设成"只审新人"（发过不到 3 篇），注册一个两天前的新人（`demo-new@example.com`，中文叫"初来乍到"，英文叫 first_timer）：先交一条广告回帖、被站长驳回（带理由），再交一个新主题和一条回帖在等。
+
 ## 11. 安全
 
 - 密码用 argon2id 哈希（m=19 MiB，t=2，p=1，OWASP 推荐的参数）。
@@ -1020,3 +1036,4 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - [x] 草稿自动保存（发帖、回帖、编辑、私信写到一半存在浏览器里，按账号分开；发出去、退出登录、七天没动就删；能一键丢弃）
 - [x] 个人数据导出和注销账号（一个 ZIP 带走全部数据和图片；注销删掉资料和登录方式，帖子和私信留下显示"已注销用户"，名字空出来）、隐私政策和用户协议页（自带中英文默认文本，后台改成自己的）
 - [x] 敏感词过滤（禁止、标记、替换三张词表；中文词忽略中间的空格标点，英文词要整词；标记的自动进举报队列；后台能先试一试；管理员和全站版主不受限制）
+- [x] 先审后发（不审、只审新人、都审，命中标记词的也能先审；版务里的待审核队列，通过时照常发出去并通知作者，驳回能写理由；作者有"我的待审核"，等审核的回帖在主题页给自己看一张卡片，能撤回）
