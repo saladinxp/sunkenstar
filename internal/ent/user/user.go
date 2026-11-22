@@ -145,6 +145,8 @@ const (
 	EdgeBlockedBy = "blocked_by"
 	// EdgeInvites holds the string denoting the invites edge name in mutations.
 	EdgeInvites = "invites"
+	// EdgeHeldPosts holds the string denoting the held_posts edge name in mutations.
+	EdgeHeldPosts = "held_posts"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -406,6 +408,13 @@ const (
 	InvitesInverseTable = "invites"
 	// InvitesColumn is the table column denoting the invites relation/edge.
 	InvitesColumn = "created_by"
+	// HeldPostsTable is the table that holds the held_posts relation/edge.
+	HeldPostsTable = "held_posts"
+	// HeldPostsInverseTable is the table name for the HeldPost entity.
+	// It exists in this package in order to avoid circular dependency with the "heldpost" package.
+	HeldPostsInverseTable = "held_posts"
+	// HeldPostsColumn is the table column denoting the held_posts relation/edge.
+	HeldPostsColumn = "author_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -1221,6 +1230,20 @@ func ByInvites(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newInvitesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByHeldPostsCount orders the results by held_posts count.
+func ByHeldPostsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newHeldPostsStep(), opts...)
+	}
+}
+
+// ByHeldPosts orders the results by held_posts terms.
+func ByHeldPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newHeldPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -1478,5 +1501,12 @@ func newInvitesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(InvitesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, InvitesTable, InvitesColumn),
+	)
+}
+func newHeldPostsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(HeldPostsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, HeldPostsTable, HeldPostsColumn),
 	)
 }

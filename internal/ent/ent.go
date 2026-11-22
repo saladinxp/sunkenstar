@@ -23,6 +23,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
@@ -131,6 +132,7 @@ func checkColumn(t, c string) error {
 			emojipack.Table:    emojipack.ValidColumn,
 			explog.Table:       explog.ValidColumn,
 			follow.Table:       follow.ValidColumn,
+			heldpost.Table:     heldpost.ValidColumn,
 			identity.Table:     identity.ValidColumn,
 			invite.Table:       invite.ValidColumn,
 			message.Table:      message.ValidColumn,

@@ -55,6 +55,14 @@ templ ThreadPage(p Page, d ThreadData) {
 						if len(d.replies()) == 0 {
 							<p class="replies-empty">{ i18n.T(ctx, "thread.no_replies") }</p>
 						}
+						if d.Viewer.User != nil && d.Page == d.Pages {
+							// 自己等审核的回帖：只有自己看得到，空着时不显示（回帖被压下来时追加进来）
+							<ol class="posts posts-held" id="held-posts" aria-label={ i18n.T(ctx, "held.in_thread") }>
+								for _, v := range d.Held {
+									@HeldReply(v, threadPageURL(d.Thread.ID, d.Page))
+								}
+							</ol>
+						}
 					</section>
 					@Pager(threadPrev(d), threadNext(d), i18n.T(ctx, "pager.page", d.Page, d.Pages))
 					if p.Skin == "tide" && d.canShowReply() {

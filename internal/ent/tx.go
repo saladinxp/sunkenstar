@@ -46,6 +46,8 @@ type Tx struct {
 	ExpLog *ExpLogClient
 	// Follow is the client for interacting with the Follow builders.
 	Follow *FollowClient
+	// HeldPost is the client for interacting with the HeldPost builders.
+	HeldPost *HeldPostClient
 	// Identity is the client for interacting with the Identity builders.
 	Identity *IdentityClient
 	// Invite is the client for interacting with the Invite builders.
@@ -247,6 +249,7 @@ func (tx *Tx) init() {
 	tx.EmojiPack = NewEmojiPackClient(tx.config)
 	tx.ExpLog = NewExpLogClient(tx.config)
 	tx.Follow = NewFollowClient(tx.config)
+	tx.HeldPost = NewHeldPostClient(tx.config)
 	tx.Identity = NewIdentityClient(tx.config)
 	tx.Invite = NewInviteClient(tx.config)
 	tx.Message = NewMessageClient(tx.config)

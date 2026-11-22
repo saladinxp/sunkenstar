@@ -155,9 +155,11 @@ type UserEdges struct {
 	BlockedBy []*Block `json:"blocked_by,omitempty"`
 	// Invites holds the value of the invites edge.
 	Invites []*Invite `json:"invites,omitempty"`
+	// HeldPosts holds the value of the held_posts edge.
+	HeldPosts []*HeldPost `json:"held_posts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [37]bool
+	loadedTypes [38]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -491,6 +493,15 @@ func (e UserEdges) InvitesOrErr() ([]*Invite, error) {
 		return e.Invites, nil
 	}
 	return nil, &NotLoadedError{edge: "invites"}
+}
+
+// HeldPostsOrErr returns the HeldPosts value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) HeldPostsOrErr() ([]*HeldPost, error) {
+	if e.loadedTypes[37] {
+		return e.HeldPosts, nil
+	}
+	return nil, &NotLoadedError{edge: "held_posts"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -899,6 +910,11 @@ func (_m *User) QueryBlockedBy() *BlockQuery {
 // QueryInvites queries the "invites" edge of the User entity.
 func (_m *User) QueryInvites() *InviteQuery {
 	return NewUserClient(_m.config).QueryInvites(_m)
+}
+
+// QueryHeldPosts queries the "held_posts" edge of the User entity.
+func (_m *User) QueryHeldPosts() *HeldPostQuery {
+	return NewUserClient(_m.config).QueryHeldPosts(_m)
 }
 
 // Update returns a builder for updating this User.

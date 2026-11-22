@@ -22,6 +22,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
@@ -82,6 +83,7 @@ const (
 	TypeEmojiPack    = "EmojiPack"
 	TypeExpLog       = "ExpLog"
 	TypeFollow       = "Follow"
+	TypeHeldPost     = "HeldPost"
 	TypeIdentity     = "Identity"
 	TypeInvite       = "Invite"
 	TypeMessage      = "Message"
@@ -12600,6 +12602,1283 @@ func (m *FollowMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Follow edge %s", name)
+}
+
+// HeldPostMutation represents an operation that mutates the HeldPost nodes in the graph.
+type HeldPostMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	kind          *heldpost.Kind
+	board_id      *int
+	addboard_id   *int
+	title         *string
+	body          *string
+	extra         *string
+	flagged       *string
+	status        *heldpost.Status
+	reason        *string
+	handled_by    *int
+	addhandled_by *int
+	handled_at    *time.Time
+	seen_at       *time.Time
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	author        *int
+	clearedauthor bool
+	thread        *int
+	clearedthread bool
+	done          bool
+	oldValue      func(context.Context) (*HeldPost, error)
+	predicates    []predicate.HeldPost
+}
+
+var _ ent.Mutation = (*HeldPostMutation)(nil)
+
+// heldpostOption allows management of the mutation configuration using functional options.
+type heldpostOption func(*HeldPostMutation)
+
+// newHeldPostMutation creates new mutation for the HeldPost entity.
+func newHeldPostMutation(c config, op Op, opts ...heldpostOption) *HeldPostMutation {
+	m := &HeldPostMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeHeldPost,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withHeldPostID sets the ID field of the mutation.
+func withHeldPostID(id int) heldpostOption {
+	return func(m *HeldPostMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *HeldPost
+		)
+		m.oldValue = func(ctx context.Context) (*HeldPost, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().HeldPost.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withHeldPost sets the old HeldPost of the mutation.
+func withHeldPost(node *HeldPost) heldpostOption {
+	return func(m *HeldPostMutation) {
+		m.oldValue = func(context.Context) (*HeldPost, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m HeldPostMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m HeldPostMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *HeldPostMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *HeldPostMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().HeldPost.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetKind sets the "kind" field.
+func (m *HeldPostMutation) SetKind(h heldpost.Kind) {
+	m.kind = &h
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *HeldPostMutation) Kind() (r heldpost.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldKind(ctx context.Context) (v heldpost.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *HeldPostMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetAuthorID sets the "author_id" field.
+func (m *HeldPostMutation) SetAuthorID(i int) {
+	m.author = &i
+}
+
+// AuthorID returns the value of the "author_id" field in the mutation.
+func (m *HeldPostMutation) AuthorID() (r int, exists bool) {
+	v := m.author
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthorID returns the old "author_id" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldAuthorID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthorID: %w", err)
+	}
+	return oldValue.AuthorID, nil
+}
+
+// ResetAuthorID resets all changes to the "author_id" field.
+func (m *HeldPostMutation) ResetAuthorID() {
+	m.author = nil
+}
+
+// SetBoardID sets the "board_id" field.
+func (m *HeldPostMutation) SetBoardID(i int) {
+	m.board_id = &i
+	m.addboard_id = nil
+}
+
+// BoardID returns the value of the "board_id" field in the mutation.
+func (m *HeldPostMutation) BoardID() (r int, exists bool) {
+	v := m.board_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBoardID returns the old "board_id" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldBoardID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBoardID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBoardID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBoardID: %w", err)
+	}
+	return oldValue.BoardID, nil
+}
+
+// AddBoardID adds i to the "board_id" field.
+func (m *HeldPostMutation) AddBoardID(i int) {
+	if m.addboard_id != nil {
+		*m.addboard_id += i
+	} else {
+		m.addboard_id = &i
+	}
+}
+
+// AddedBoardID returns the value that was added to the "board_id" field in this mutation.
+func (m *HeldPostMutation) AddedBoardID() (r int, exists bool) {
+	v := m.addboard_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBoardID resets all changes to the "board_id" field.
+func (m *HeldPostMutation) ResetBoardID() {
+	m.board_id = nil
+	m.addboard_id = nil
+}
+
+// SetThreadID sets the "thread_id" field.
+func (m *HeldPostMutation) SetThreadID(i int) {
+	m.thread = &i
+}
+
+// ThreadID returns the value of the "thread_id" field in the mutation.
+func (m *HeldPostMutation) ThreadID() (r int, exists bool) {
+	v := m.thread
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThreadID returns the old "thread_id" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldThreadID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThreadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThreadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThreadID: %w", err)
+	}
+	return oldValue.ThreadID, nil
+}
+
+// ClearThreadID clears the value of the "thread_id" field.
+func (m *HeldPostMutation) ClearThreadID() {
+	m.thread = nil
+	m.clearedFields[heldpost.FieldThreadID] = struct{}{}
+}
+
+// ThreadIDCleared returns if the "thread_id" field was cleared in this mutation.
+func (m *HeldPostMutation) ThreadIDCleared() bool {
+	_, ok := m.clearedFields[heldpost.FieldThreadID]
+	return ok
+}
+
+// ResetThreadID resets all changes to the "thread_id" field.
+func (m *HeldPostMutation) ResetThreadID() {
+	m.thread = nil
+	delete(m.clearedFields, heldpost.FieldThreadID)
+}
+
+// SetTitle sets the "title" field.
+func (m *HeldPostMutation) SetTitle(s string) {
+	m.title = &s
+}
+
+// Title returns the value of the "title" field in the mutation.
+func (m *HeldPostMutation) Title() (r string, exists bool) {
+	v := m.title
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTitle returns the old "title" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldTitle(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTitle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTitle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTitle: %w", err)
+	}
+	return oldValue.Title, nil
+}
+
+// ResetTitle resets all changes to the "title" field.
+func (m *HeldPostMutation) ResetTitle() {
+	m.title = nil
+}
+
+// SetBody sets the "body" field.
+func (m *HeldPostMutation) SetBody(s string) {
+	m.body = &s
+}
+
+// Body returns the value of the "body" field in the mutation.
+func (m *HeldPostMutation) Body() (r string, exists bool) {
+	v := m.body
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBody returns the old "body" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldBody(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBody is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBody requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBody: %w", err)
+	}
+	return oldValue.Body, nil
+}
+
+// ResetBody resets all changes to the "body" field.
+func (m *HeldPostMutation) ResetBody() {
+	m.body = nil
+}
+
+// SetExtra sets the "extra" field.
+func (m *HeldPostMutation) SetExtra(s string) {
+	m.extra = &s
+}
+
+// Extra returns the value of the "extra" field in the mutation.
+func (m *HeldPostMutation) Extra() (r string, exists bool) {
+	v := m.extra
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExtra returns the old "extra" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldExtra(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExtra is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExtra requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExtra: %w", err)
+	}
+	return oldValue.Extra, nil
+}
+
+// ResetExtra resets all changes to the "extra" field.
+func (m *HeldPostMutation) ResetExtra() {
+	m.extra = nil
+}
+
+// SetFlagged sets the "flagged" field.
+func (m *HeldPostMutation) SetFlagged(s string) {
+	m.flagged = &s
+}
+
+// Flagged returns the value of the "flagged" field in the mutation.
+func (m *HeldPostMutation) Flagged() (r string, exists bool) {
+	v := m.flagged
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFlagged returns the old "flagged" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldFlagged(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFlagged is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFlagged requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFlagged: %w", err)
+	}
+	return oldValue.Flagged, nil
+}
+
+// ResetFlagged resets all changes to the "flagged" field.
+func (m *HeldPostMutation) ResetFlagged() {
+	m.flagged = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *HeldPostMutation) SetStatus(h heldpost.Status) {
+	m.status = &h
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *HeldPostMutation) Status() (r heldpost.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldStatus(ctx context.Context) (v heldpost.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *HeldPostMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetReason sets the "reason" field.
+func (m *HeldPostMutation) SetReason(s string) {
+	m.reason = &s
+}
+
+// Reason returns the value of the "reason" field in the mutation.
+func (m *HeldPostMutation) Reason() (r string, exists bool) {
+	v := m.reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReason returns the old "reason" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldReason(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReason: %w", err)
+	}
+	return oldValue.Reason, nil
+}
+
+// ResetReason resets all changes to the "reason" field.
+func (m *HeldPostMutation) ResetReason() {
+	m.reason = nil
+}
+
+// SetHandledBy sets the "handled_by" field.
+func (m *HeldPostMutation) SetHandledBy(i int) {
+	m.handled_by = &i
+	m.addhandled_by = nil
+}
+
+// HandledBy returns the value of the "handled_by" field in the mutation.
+func (m *HeldPostMutation) HandledBy() (r int, exists bool) {
+	v := m.handled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHandledBy returns the old "handled_by" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldHandledBy(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHandledBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHandledBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHandledBy: %w", err)
+	}
+	return oldValue.HandledBy, nil
+}
+
+// AddHandledBy adds i to the "handled_by" field.
+func (m *HeldPostMutation) AddHandledBy(i int) {
+	if m.addhandled_by != nil {
+		*m.addhandled_by += i
+	} else {
+		m.addhandled_by = &i
+	}
+}
+
+// AddedHandledBy returns the value that was added to the "handled_by" field in this mutation.
+func (m *HeldPostMutation) AddedHandledBy() (r int, exists bool) {
+	v := m.addhandled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearHandledBy clears the value of the "handled_by" field.
+func (m *HeldPostMutation) ClearHandledBy() {
+	m.handled_by = nil
+	m.addhandled_by = nil
+	m.clearedFields[heldpost.FieldHandledBy] = struct{}{}
+}
+
+// HandledByCleared returns if the "handled_by" field was cleared in this mutation.
+func (m *HeldPostMutation) HandledByCleared() bool {
+	_, ok := m.clearedFields[heldpost.FieldHandledBy]
+	return ok
+}
+
+// ResetHandledBy resets all changes to the "handled_by" field.
+func (m *HeldPostMutation) ResetHandledBy() {
+	m.handled_by = nil
+	m.addhandled_by = nil
+	delete(m.clearedFields, heldpost.FieldHandledBy)
+}
+
+// SetHandledAt sets the "handled_at" field.
+func (m *HeldPostMutation) SetHandledAt(t time.Time) {
+	m.handled_at = &t
+}
+
+// HandledAt returns the value of the "handled_at" field in the mutation.
+func (m *HeldPostMutation) HandledAt() (r time.Time, exists bool) {
+	v := m.handled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHandledAt returns the old "handled_at" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldHandledAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHandledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHandledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHandledAt: %w", err)
+	}
+	return oldValue.HandledAt, nil
+}
+
+// ClearHandledAt clears the value of the "handled_at" field.
+func (m *HeldPostMutation) ClearHandledAt() {
+	m.handled_at = nil
+	m.clearedFields[heldpost.FieldHandledAt] = struct{}{}
+}
+
+// HandledAtCleared returns if the "handled_at" field was cleared in this mutation.
+func (m *HeldPostMutation) HandledAtCleared() bool {
+	_, ok := m.clearedFields[heldpost.FieldHandledAt]
+	return ok
+}
+
+// ResetHandledAt resets all changes to the "handled_at" field.
+func (m *HeldPostMutation) ResetHandledAt() {
+	m.handled_at = nil
+	delete(m.clearedFields, heldpost.FieldHandledAt)
+}
+
+// SetSeenAt sets the "seen_at" field.
+func (m *HeldPostMutation) SetSeenAt(t time.Time) {
+	m.seen_at = &t
+}
+
+// SeenAt returns the value of the "seen_at" field in the mutation.
+func (m *HeldPostMutation) SeenAt() (r time.Time, exists bool) {
+	v := m.seen_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeenAt returns the old "seen_at" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldSeenAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeenAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeenAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeenAt: %w", err)
+	}
+	return oldValue.SeenAt, nil
+}
+
+// ClearSeenAt clears the value of the "seen_at" field.
+func (m *HeldPostMutation) ClearSeenAt() {
+	m.seen_at = nil
+	m.clearedFields[heldpost.FieldSeenAt] = struct{}{}
+}
+
+// SeenAtCleared returns if the "seen_at" field was cleared in this mutation.
+func (m *HeldPostMutation) SeenAtCleared() bool {
+	_, ok := m.clearedFields[heldpost.FieldSeenAt]
+	return ok
+}
+
+// ResetSeenAt resets all changes to the "seen_at" field.
+func (m *HeldPostMutation) ResetSeenAt() {
+	m.seen_at = nil
+	delete(m.clearedFields, heldpost.FieldSeenAt)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *HeldPostMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *HeldPostMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the HeldPost entity.
+// If the HeldPost object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HeldPostMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *HeldPostMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearAuthor clears the "author" edge to the User entity.
+func (m *HeldPostMutation) ClearAuthor() {
+	m.clearedauthor = true
+	m.clearedFields[heldpost.FieldAuthorID] = struct{}{}
+}
+
+// AuthorCleared reports if the "author" edge to the User entity was cleared.
+func (m *HeldPostMutation) AuthorCleared() bool {
+	return m.clearedauthor
+}
+
+// AuthorIDs returns the "author" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AuthorID instead. It exists only for internal usage by the builders.
+func (m *HeldPostMutation) AuthorIDs() (ids []int) {
+	if id := m.author; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAuthor resets all changes to the "author" edge.
+func (m *HeldPostMutation) ResetAuthor() {
+	m.author = nil
+	m.clearedauthor = false
+}
+
+// ClearThread clears the "thread" edge to the Thread entity.
+func (m *HeldPostMutation) ClearThread() {
+	m.clearedthread = true
+	m.clearedFields[heldpost.FieldThreadID] = struct{}{}
+}
+
+// ThreadCleared reports if the "thread" edge to the Thread entity was cleared.
+func (m *HeldPostMutation) ThreadCleared() bool {
+	return m.ThreadIDCleared() || m.clearedthread
+}
+
+// ThreadIDs returns the "thread" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ThreadID instead. It exists only for internal usage by the builders.
+func (m *HeldPostMutation) ThreadIDs() (ids []int) {
+	if id := m.thread; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetThread resets all changes to the "thread" edge.
+func (m *HeldPostMutation) ResetThread() {
+	m.thread = nil
+	m.clearedthread = false
+}
+
+// Where appends a list predicates to the HeldPostMutation builder.
+func (m *HeldPostMutation) Where(ps ...predicate.HeldPost) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the HeldPostMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *HeldPostMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.HeldPost, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *HeldPostMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *HeldPostMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (HeldPost).
+func (m *HeldPostMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *HeldPostMutation) Fields() []string {
+	fields := make([]string, 0, 14)
+	if m.kind != nil {
+		fields = append(fields, heldpost.FieldKind)
+	}
+	if m.author != nil {
+		fields = append(fields, heldpost.FieldAuthorID)
+	}
+	if m.board_id != nil {
+		fields = append(fields, heldpost.FieldBoardID)
+	}
+	if m.thread != nil {
+		fields = append(fields, heldpost.FieldThreadID)
+	}
+	if m.title != nil {
+		fields = append(fields, heldpost.FieldTitle)
+	}
+	if m.body != nil {
+		fields = append(fields, heldpost.FieldBody)
+	}
+	if m.extra != nil {
+		fields = append(fields, heldpost.FieldExtra)
+	}
+	if m.flagged != nil {
+		fields = append(fields, heldpost.FieldFlagged)
+	}
+	if m.status != nil {
+		fields = append(fields, heldpost.FieldStatus)
+	}
+	if m.reason != nil {
+		fields = append(fields, heldpost.FieldReason)
+	}
+	if m.handled_by != nil {
+		fields = append(fields, heldpost.FieldHandledBy)
+	}
+	if m.handled_at != nil {
+		fields = append(fields, heldpost.FieldHandledAt)
+	}
+	if m.seen_at != nil {
+		fields = append(fields, heldpost.FieldSeenAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, heldpost.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *HeldPostMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case heldpost.FieldKind:
+		return m.Kind()
+	case heldpost.FieldAuthorID:
+		return m.AuthorID()
+	case heldpost.FieldBoardID:
+		return m.BoardID()
+	case heldpost.FieldThreadID:
+		return m.ThreadID()
+	case heldpost.FieldTitle:
+		return m.Title()
+	case heldpost.FieldBody:
+		return m.Body()
+	case heldpost.FieldExtra:
+		return m.Extra()
+	case heldpost.FieldFlagged:
+		return m.Flagged()
+	case heldpost.FieldStatus:
+		return m.Status()
+	case heldpost.FieldReason:
+		return m.Reason()
+	case heldpost.FieldHandledBy:
+		return m.HandledBy()
+	case heldpost.FieldHandledAt:
+		return m.HandledAt()
+	case heldpost.FieldSeenAt:
+		return m.SeenAt()
+	case heldpost.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *HeldPostMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case heldpost.FieldKind:
+		return m.OldKind(ctx)
+	case heldpost.FieldAuthorID:
+		return m.OldAuthorID(ctx)
+	case heldpost.FieldBoardID:
+		return m.OldBoardID(ctx)
+	case heldpost.FieldThreadID:
+		return m.OldThreadID(ctx)
+	case heldpost.FieldTitle:
+		return m.OldTitle(ctx)
+	case heldpost.FieldBody:
+		return m.OldBody(ctx)
+	case heldpost.FieldExtra:
+		return m.OldExtra(ctx)
+	case heldpost.FieldFlagged:
+		return m.OldFlagged(ctx)
+	case heldpost.FieldStatus:
+		return m.OldStatus(ctx)
+	case heldpost.FieldReason:
+		return m.OldReason(ctx)
+	case heldpost.FieldHandledBy:
+		return m.OldHandledBy(ctx)
+	case heldpost.FieldHandledAt:
+		return m.OldHandledAt(ctx)
+	case heldpost.FieldSeenAt:
+		return m.OldSeenAt(ctx)
+	case heldpost.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown HeldPost field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *HeldPostMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case heldpost.FieldKind:
+		v, ok := value.(heldpost.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case heldpost.FieldAuthorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthorID(v)
+		return nil
+	case heldpost.FieldBoardID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBoardID(v)
+		return nil
+	case heldpost.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThreadID(v)
+		return nil
+	case heldpost.FieldTitle:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTitle(v)
+		return nil
+	case heldpost.FieldBody:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBody(v)
+		return nil
+	case heldpost.FieldExtra:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExtra(v)
+		return nil
+	case heldpost.FieldFlagged:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFlagged(v)
+		return nil
+	case heldpost.FieldStatus:
+		v, ok := value.(heldpost.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case heldpost.FieldReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReason(v)
+		return nil
+	case heldpost.FieldHandledBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHandledBy(v)
+		return nil
+	case heldpost.FieldHandledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHandledAt(v)
+		return nil
+	case heldpost.FieldSeenAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeenAt(v)
+		return nil
+	case heldpost.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown HeldPost field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *HeldPostMutation) AddedFields() []string {
+	var fields []string
+	if m.addboard_id != nil {
+		fields = append(fields, heldpost.FieldBoardID)
+	}
+	if m.addhandled_by != nil {
+		fields = append(fields, heldpost.FieldHandledBy)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *HeldPostMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case heldpost.FieldBoardID:
+		return m.AddedBoardID()
+	case heldpost.FieldHandledBy:
+		return m.AddedHandledBy()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *HeldPostMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case heldpost.FieldBoardID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBoardID(v)
+		return nil
+	case heldpost.FieldHandledBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHandledBy(v)
+		return nil
+	}
+	return fmt.Errorf("unknown HeldPost numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *HeldPostMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(heldpost.FieldThreadID) {
+		fields = append(fields, heldpost.FieldThreadID)
+	}
+	if m.FieldCleared(heldpost.FieldHandledBy) {
+		fields = append(fields, heldpost.FieldHandledBy)
+	}
+	if m.FieldCleared(heldpost.FieldHandledAt) {
+		fields = append(fields, heldpost.FieldHandledAt)
+	}
+	if m.FieldCleared(heldpost.FieldSeenAt) {
+		fields = append(fields, heldpost.FieldSeenAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *HeldPostMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *HeldPostMutation) ClearField(name string) error {
+	switch name {
+	case heldpost.FieldThreadID:
+		m.ClearThreadID()
+		return nil
+	case heldpost.FieldHandledBy:
+		m.ClearHandledBy()
+		return nil
+	case heldpost.FieldHandledAt:
+		m.ClearHandledAt()
+		return nil
+	case heldpost.FieldSeenAt:
+		m.ClearSeenAt()
+		return nil
+	}
+	return fmt.Errorf("unknown HeldPost nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *HeldPostMutation) ResetField(name string) error {
+	switch name {
+	case heldpost.FieldKind:
+		m.ResetKind()
+		return nil
+	case heldpost.FieldAuthorID:
+		m.ResetAuthorID()
+		return nil
+	case heldpost.FieldBoardID:
+		m.ResetBoardID()
+		return nil
+	case heldpost.FieldThreadID:
+		m.ResetThreadID()
+		return nil
+	case heldpost.FieldTitle:
+		m.ResetTitle()
+		return nil
+	case heldpost.FieldBody:
+		m.ResetBody()
+		return nil
+	case heldpost.FieldExtra:
+		m.ResetExtra()
+		return nil
+	case heldpost.FieldFlagged:
+		m.ResetFlagged()
+		return nil
+	case heldpost.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case heldpost.FieldReason:
+		m.ResetReason()
+		return nil
+	case heldpost.FieldHandledBy:
+		m.ResetHandledBy()
+		return nil
+	case heldpost.FieldHandledAt:
+		m.ResetHandledAt()
+		return nil
+	case heldpost.FieldSeenAt:
+		m.ResetSeenAt()
+		return nil
+	case heldpost.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown HeldPost field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *HeldPostMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.author != nil {
+		edges = append(edges, heldpost.EdgeAuthor)
+	}
+	if m.thread != nil {
+		edges = append(edges, heldpost.EdgeThread)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *HeldPostMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case heldpost.EdgeAuthor:
+		if id := m.author; id != nil {
+			return []ent.Value{*id}
+		}
+	case heldpost.EdgeThread:
+		if id := m.thread; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *HeldPostMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *HeldPostMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *HeldPostMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedauthor {
+		edges = append(edges, heldpost.EdgeAuthor)
+	}
+	if m.clearedthread {
+		edges = append(edges, heldpost.EdgeThread)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *HeldPostMutation) EdgeCleared(name string) bool {
+	switch name {
+	case heldpost.EdgeAuthor:
+		return m.clearedauthor
+	case heldpost.EdgeThread:
+		return m.clearedthread
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *HeldPostMutation) ClearEdge(name string) error {
+	switch name {
+	case heldpost.EdgeAuthor:
+		m.ClearAuthor()
+		return nil
+	case heldpost.EdgeThread:
+		m.ClearThread()
+		return nil
+	}
+	return fmt.Errorf("unknown HeldPost unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *HeldPostMutation) ResetEdge(name string) error {
+	switch name {
+	case heldpost.EdgeAuthor:
+		m.ResetAuthor()
+		return nil
+	case heldpost.EdgeThread:
+		m.ResetThread()
+		return nil
+	}
+	return fmt.Errorf("unknown HeldPost edge %s", name)
 }
 
 // IdentityMutation represents an operation that mutates the Identity nodes in the graph.
@@ -25591,6 +26870,9 @@ type ThreadMutation struct {
 	watches             map[int]struct{}
 	removedwatches      map[int]struct{}
 	clearedwatches      bool
+	held_posts          map[int]struct{}
+	removedheld_posts   map[int]struct{}
+	clearedheld_posts   bool
 	done                bool
 	oldValue            func(context.Context) (*Thread, error)
 	predicates          []predicate.Thread
@@ -27484,6 +28766,60 @@ func (m *ThreadMutation) ResetWatches() {
 	m.removedwatches = nil
 }
 
+// AddHeldPostIDs adds the "held_posts" edge to the HeldPost entity by ids.
+func (m *ThreadMutation) AddHeldPostIDs(ids ...int) {
+	if m.held_posts == nil {
+		m.held_posts = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.held_posts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearHeldPosts clears the "held_posts" edge to the HeldPost entity.
+func (m *ThreadMutation) ClearHeldPosts() {
+	m.clearedheld_posts = true
+}
+
+// HeldPostsCleared reports if the "held_posts" edge to the HeldPost entity was cleared.
+func (m *ThreadMutation) HeldPostsCleared() bool {
+	return m.clearedheld_posts
+}
+
+// RemoveHeldPostIDs removes the "held_posts" edge to the HeldPost entity by IDs.
+func (m *ThreadMutation) RemoveHeldPostIDs(ids ...int) {
+	if m.removedheld_posts == nil {
+		m.removedheld_posts = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.held_posts, ids[i])
+		m.removedheld_posts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedHeldPosts returns the removed IDs of the "held_posts" edge to the HeldPost entity.
+func (m *ThreadMutation) RemovedHeldPostsIDs() (ids []int) {
+	for id := range m.removedheld_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// HeldPostsIDs returns the "held_posts" edge IDs in the mutation.
+func (m *ThreadMutation) HeldPostsIDs() (ids []int) {
+	for id := range m.held_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetHeldPosts resets all changes to the "held_posts" edge.
+func (m *ThreadMutation) ResetHeldPosts() {
+	m.held_posts = nil
+	m.clearedheld_posts = false
+	m.removedheld_posts = nil
+}
+
 // Where appends a list predicates to the ThreadMutation builder.
 func (m *ThreadMutation) Where(ps ...predicate.Thread) {
 	m.predicates = append(m.predicates, ps...)
@@ -28242,7 +29578,7 @@ func (m *ThreadMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ThreadMutation) AddedEdges() []string {
-	edges := make([]string, 0, 11)
+	edges := make([]string, 0, 12)
 	if m.board != nil {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -28275,6 +29611,9 @@ func (m *ThreadMutation) AddedEdges() []string {
 	}
 	if m.watches != nil {
 		edges = append(edges, thread.EdgeWatches)
+	}
+	if m.held_posts != nil {
+		edges = append(edges, thread.EdgeHeldPosts)
 	}
 	return edges
 }
@@ -28339,13 +29678,19 @@ func (m *ThreadMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case thread.EdgeHeldPosts:
+		ids := make([]ent.Value, 0, len(m.held_posts))
+		for id := range m.held_posts {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ThreadMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 11)
+	edges := make([]string, 0, 12)
 	if m.removedposts != nil {
 		edges = append(edges, thread.EdgePosts)
 	}
@@ -28363,6 +29708,9 @@ func (m *ThreadMutation) RemovedEdges() []string {
 	}
 	if m.removedwatches != nil {
 		edges = append(edges, thread.EdgeWatches)
+	}
+	if m.removedheld_posts != nil {
+		edges = append(edges, thread.EdgeHeldPosts)
 	}
 	return edges
 }
@@ -28407,13 +29755,19 @@ func (m *ThreadMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case thread.EdgeHeldPosts:
+		ids := make([]ent.Value, 0, len(m.removedheld_posts))
+		for id := range m.removedheld_posts {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ThreadMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 11)
+	edges := make([]string, 0, 12)
 	if m.clearedboard {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -28447,6 +29801,9 @@ func (m *ThreadMutation) ClearedEdges() []string {
 	if m.clearedwatches {
 		edges = append(edges, thread.EdgeWatches)
 	}
+	if m.clearedheld_posts {
+		edges = append(edges, thread.EdgeHeldPosts)
+	}
 	return edges
 }
 
@@ -28476,6 +29833,8 @@ func (m *ThreadMutation) EdgeCleared(name string) bool {
 		return m.clearedanon_aliases
 	case thread.EdgeWatches:
 		return m.clearedwatches
+	case thread.EdgeHeldPosts:
+		return m.clearedheld_posts
 	}
 	return false
 }
@@ -28539,6 +29898,9 @@ func (m *ThreadMutation) ResetEdge(name string) error {
 		return nil
 	case thread.EdgeWatches:
 		m.ResetWatches()
+		return nil
+	case thread.EdgeHeldPosts:
+		m.ResetHeldPosts()
 		return nil
 	}
 	return fmt.Errorf("unknown Thread edge %s", name)
@@ -30872,6 +32234,9 @@ type UserMutation struct {
 	invites                    map[int]struct{}
 	removedinvites             map[int]struct{}
 	clearedinvites             bool
+	held_posts                 map[int]struct{}
+	removedheld_posts          map[int]struct{}
+	clearedheld_posts          bool
 	done                       bool
 	oldValue                   func(context.Context) (*User, error)
 	predicates                 []predicate.User
@@ -34227,6 +35592,60 @@ func (m *UserMutation) ResetInvites() {
 	m.removedinvites = nil
 }
 
+// AddHeldPostIDs adds the "held_posts" edge to the HeldPost entity by ids.
+func (m *UserMutation) AddHeldPostIDs(ids ...int) {
+	if m.held_posts == nil {
+		m.held_posts = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.held_posts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearHeldPosts clears the "held_posts" edge to the HeldPost entity.
+func (m *UserMutation) ClearHeldPosts() {
+	m.clearedheld_posts = true
+}
+
+// HeldPostsCleared reports if the "held_posts" edge to the HeldPost entity was cleared.
+func (m *UserMutation) HeldPostsCleared() bool {
+	return m.clearedheld_posts
+}
+
+// RemoveHeldPostIDs removes the "held_posts" edge to the HeldPost entity by IDs.
+func (m *UserMutation) RemoveHeldPostIDs(ids ...int) {
+	if m.removedheld_posts == nil {
+		m.removedheld_posts = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.held_posts, ids[i])
+		m.removedheld_posts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedHeldPosts returns the removed IDs of the "held_posts" edge to the HeldPost entity.
+func (m *UserMutation) RemovedHeldPostsIDs() (ids []int) {
+	for id := range m.removedheld_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// HeldPostsIDs returns the "held_posts" edge IDs in the mutation.
+func (m *UserMutation) HeldPostsIDs() (ids []int) {
+	for id := range m.held_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetHeldPosts resets all changes to the "held_posts" edge.
+func (m *UserMutation) ResetHeldPosts() {
+	m.held_posts = nil
+	m.clearedheld_posts = false
+	m.removedheld_posts = nil
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -34957,7 +36376,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 37)
+	edges := make([]string, 0, 38)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -35068,6 +36487,9 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.invites != nil {
 		edges = append(edges, user.EdgeInvites)
+	}
+	if m.held_posts != nil {
+		edges = append(edges, user.EdgeHeldPosts)
 	}
 	return edges
 }
@@ -35298,13 +36720,19 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeHeldPosts:
+		ids := make([]ent.Value, 0, len(m.held_posts))
+		for id := range m.held_posts {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 37)
+	edges := make([]string, 0, 38)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -35415,6 +36843,9 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedinvites != nil {
 		edges = append(edges, user.EdgeInvites)
+	}
+	if m.removedheld_posts != nil {
+		edges = append(edges, user.EdgeHeldPosts)
 	}
 	return edges
 }
@@ -35645,13 +37076,19 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeHeldPosts:
+		ids := make([]ent.Value, 0, len(m.removedheld_posts))
+		for id := range m.removedheld_posts {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 37)
+	edges := make([]string, 0, 38)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -35763,6 +37200,9 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.clearedinvites {
 		edges = append(edges, user.EdgeInvites)
 	}
+	if m.clearedheld_posts {
+		edges = append(edges, user.EdgeHeldPosts)
+	}
 	return edges
 }
 
@@ -35844,6 +37284,8 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedblocked_by
 	case user.EdgeInvites:
 		return m.clearedinvites
+	case user.EdgeHeldPosts:
+		return m.clearedheld_posts
 	}
 	return false
 }
@@ -35970,6 +37412,9 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeInvites:
 		m.ResetInvites()
+		return nil
+	case user.EdgeHeldPosts:
+		m.ResetHeldPosts()
 		return nil
 	}
 	return fmt.Errorf("unknown User edge %s", name)

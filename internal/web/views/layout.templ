@@ -99,7 +99,7 @@ templ Layout(p Page) {
 								<a class="nav-admin" href="/admin" title={ i18n.T(ctx, "nav.admin") }>
 									@navAdminIcon()
 									<span class="nav-admin-text">{ i18n.T(ctx, "nav.admin") }</span>
-									if p.OpenReports > 0 {
+									if p.modCount() > 0 {
 										@reportCount(p)
 									} else {
 										@updateDot(p)
@@ -149,6 +149,14 @@ templ Layout(p Page) {
 					<p class="wrap">
 						{ i18n.T(ctx, "verify.bar") }
 						<a href="/verify">{ i18n.T(ctx, "verify.bar_link") }</a>
+					</p>
+				</div>
+			}
+			if p.heldBar() {
+				<div class="ban-bar held-bar" role="status">
+					<p class="wrap">
+						{ i18n.T(ctx, "held.bar", p.HeldUnseen) }
+						<a href="/pending">{ i18n.T(ctx, "held.bar_link") }</a>
 					</p>
 				</div>
 			}
@@ -256,10 +264,23 @@ templ updateDot(p Page) {
 	}
 }
 
-// reportCount 是导航里"版务"旁边待处理举报的数字，没有就不显示。
+// reportCount 是导航里"版务"旁边的数字：待处理的举报加上待审核的帖子，没有就不显示。
 templ reportCount(p Page) {
+	if p.modCount() > 0 {
+		<span class="nav-count" title={ modCountTitle(ctx, p) }>{ itoa(p.modCount()) }</span>
+	}
+}
+
+// openReports 和 heldOpen 是版务页标签上各自的数字。
+templ openReports(p Page) {
 	if p.OpenReports > 0 {
 		<span class="nav-count" title={ i18n.T(ctx, "nav.reports_open", p.OpenReports) }>{ itoa(p.OpenReports) }</span>
+	}
+}
+
+templ heldOpen(p Page) {
+	if p.HeldOpen > 0 {
+		<span class="nav-count" title={ i18n.T(ctx, "nav.held_open", p.HeldOpen) }>{ itoa(p.HeldOpen) }</span>
 	}
 }
 

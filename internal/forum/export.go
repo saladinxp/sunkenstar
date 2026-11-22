@@ -19,6 +19,7 @@ import (
 	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/passkey"
@@ -39,7 +40,7 @@ import (
 
 // ExportFiles 是导出的 ZIP 里的 JSON 文件，测试用它核对一个不少。
 var ExportFiles = []string{
-	"account.json", "threads.json", "posts.json", "comments.json", "messages.json",
+	"account.json", "threads.json", "posts.json", "comments.json", "held.json", "messages.json",
 	"reactions.json", "votes.json", "bets.json", "bookmarks.json", "watches.json", "following.json", "blocking.json",
 	"checkins.json", "exp.json", "coins.json", "badges.json",
 	"logins.json", "sessions.json", "uploads.json",
@@ -101,6 +102,19 @@ type exportComment struct {
 	Body      string     `json:"body"`
 	CreatedAt time.Time  `json:"created_at"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+}
+
+// exportHeld 是还在等审核、或者被驳回了的帖子。
+type exportHeld struct {
+	Kind      string     `json:"kind"` // thread 或 reply
+	Board     string     `json:"board,omitempty"`
+	ThreadID  int        `json:"thread_id,omitempty"`
+	Title     string     `json:"title,omitempty"`
+	Body      string     `json:"body"`
+	Status    string     `json:"status"` // pending 或 rejected
+	Reason    string     `json:"reason,omitempty"`
+	CreatedAt time.Time  `json:"created_at"`
+	HandledAt *time.Time `json:"handled_at,omitempty"`
 }
 
 type exportConversation struct {
@@ -251,6 +265,31 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 		comments = append(comments, ec)
 	}
 	if err := put("comments.json", comments); err != nil {
+		return err
+	}
+
+	// 先审后发：还在等的和被驳回的
+	hs, err := db.HeldPost.Query().Where(heldpost.AuthorID(u.ID)).Order(ent.Asc(heldpost.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	boards := map[int]string{}
+	held := make([]exportHeld, 0, len(hs))
+	for _, h := range hs {
+		eh := exportHeld{Kind: string(h.Kind), Title: h.Title, Body: h.Body, Status: string(h.Status), Reason: h.Reason, CreatedAt: h.CreatedAt, HandledAt: h.HandledAt}
+		if h.ThreadID != nil {
+			eh.ThreadID = *h.ThreadID
+		} else {
+			if _, ok := boards[h.BoardID]; !ok {
+				if b, err := db.Board.Get(ctx, h.BoardID); err == nil {
+					boards[h.BoardID] = b.Name
+				}
+			}
+			eh.Board = boards[h.BoardID]
+		}
+		held = append(held, eh)
+	}
+	if err := put("held.json", held); err != nil {
 		return err
 	}
 

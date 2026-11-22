@@ -479,12 +479,19 @@
   openHash();
   window.addEventListener("hashchange", openHash);
 
-  // 回帖成功后清空输入框。服务器返回 HX-Retarget 表示出错了，出错时保留内容。
+  // 服务器返回 HX-Retarget 一般表示出错了（错误文字放进别的地方）；只有回帖被压下来等审核时
+  // 把占位卡放进 #held-posts，那是成功了。
+  var requestFailed = function (e) {
+    if (!e.detail.successful) return true;
+    var rt = e.detail.xhr && e.detail.xhr.getResponseHeader("HX-Retarget");
+    return !!rt && rt !== "#held-posts";
+  };
+
+  // 回帖成功后清空输入框。出错时保留内容。
   document.addEventListener("htmx:afterRequest", function (e) {
     var form = e.detail.elt;
     if (!form || !form.hasAttribute || !form.hasAttribute("data-reset-on-success")) return;
-    var xhr = e.detail.xhr;
-    if (!e.detail.successful || (xhr && xhr.getResponseHeader("HX-Retarget"))) return;
+    if (requestFailed(e)) return;
     // reset 会把输入框恢复成页面打开时的内容（没开 JS 时点"引用"预填的那段），所以再清空一次。
     form.reset();
     clearReplyTo();
@@ -655,12 +662,11 @@
     if (ta) ta.focus();
   });
 
-  // HTMX 发的（回帖、私信）：成功了删掉草稿。服务器返回 HX-Retarget 表示出错了，草稿留着。
+  // HTMX 发的（回帖、私信）：成功了删掉草稿。出错时草稿留着。
   document.addEventListener("htmx:afterRequest", function (e) {
     var form = e.detail.elt;
     if (!form || !form.hasAttribute || !form.hasAttribute("data-draft")) return;
-    var xhr = e.detail.xhr;
-    if (!e.detail.successful || (xhr && xhr.getResponseHeader("HX-Retarget"))) return;
+    if (requestFailed(e)) return;
     clearTimeout(form._draftTimer);
     form._draftTimer = 0;
     draftDone();
@@ -770,6 +776,15 @@
     var path = (e.detail.pathInfo && e.detail.pathInfo.requestPath) || "";
     if (path.indexOf("/new?") < 0) return;
     t.querySelectorAll(":scope > .post").forEach(function (li) { if (floorOf(li) > liveCut) li.remove(); });
+  });
+
+  // 回帖被压下来等审核：占位卡追加进来以后，闪一下并滚到它。
+  document.addEventListener("htmx:afterSwap", function (e) {
+    if (!e.detail.target || e.detail.target.id !== "held-posts") return;
+    var last = e.detail.target.lastElementChild;
+    if (!last) return;
+    last.classList.add("post-new");
+    last.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
 
   // 新楼层追加进来以后，闪一下并滚到它（就地加载的一批新楼层都闪，滚到第一条）。

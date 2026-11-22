@@ -12,6 +12,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
@@ -160,7 +161,8 @@ func (s *Service) Restrict(ctx context.Context, actor *ent.User, userID int, in 
 	return u, purged, err
 }
 
-// purge 删掉 u 在 PurgeWindow 内发的帖子和楼中楼：1 楼连同整个主题一起删，其他楼层单独删。
+// purge 删掉 u 在 PurgeWindow 内发的帖子和楼中楼：1 楼连同整个主题一起删，其他楼层单独删；
+// 还在等审核的帖子也删掉。
 func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now time.Time) (int, error) {
 	posts, err := tx.Post.Query().
 		Where(post.AuthorID(u.ID), post.CreatedAtGTE(now.Add(-PurgeWindow)), post.DeletedAtIsNil()).
@@ -174,6 +176,12 @@ func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now
 	if err != nil {
 		return 0, err
 	}
+	// 还在等审核的帖子没发出去过，直接删掉，也算在数里。
+	held, err := tx.HeldPost.Delete().Where(heldpost.AuthorID(u.ID), heldpost.StatusEQ(heldpost.StatusPending)).Exec(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n += held
 	for _, p := range posts {
 		t := p.Edges.Thread
 		if t.DeletedAt != nil {

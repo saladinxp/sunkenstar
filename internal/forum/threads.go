@@ -11,6 +11,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/thread"
@@ -221,7 +222,13 @@ type ThreadInput struct {
 }
 
 // CreateThreadIn 发帖。投票或竞猜填得不对时和标题、正文的错误一起返回。
+// 要先审后发时（见 review.go）存进待审核，返回 *HeldError（errors.Is(err, ErrHeld)）。
 func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in ThreadInput) (*ent.Thread, error) {
+	return s.createThread(ctx, author, in, nil)
+}
+
+// createThread 是发帖和审核通过共用的部分。ap 不为空时是版主在通过一条待审核的帖子。
+func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadInput, ap *approval) (*ent.Thread, error) {
 	boardID, title, body, poll := in.BoardID, in.Title, in.Body, in.Poll
 	if err := s.CheckWrite(author); err != nil {
 		return nil, err
@@ -261,6 +268,21 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 	if len(fe) > 0 {
 		return nil, fe
 	}
+	if ap == nil {
+		held, err := s.wouldHold(ctx, author, ws.flagged())
+		if err != nil {
+			return nil, err
+		}
+		if held && !CanModerateBoard(author, boardID) {
+			if _, err := s.db.Board.Get(ctx, boardID); ent.IsNotFound(err) {
+				return nil, FormError{"board": "err.board_missing"}
+			} else if err != nil {
+				return nil, err
+			}
+			extra := heldExtra{Poll: poll, Wager: in.Wager, TopicDay: in.TopicDay}
+			return nil, s.hold(ctx, author, heldpost.KindThread, boardID, 0, title, body, extra, ws.flagged())
+		}
+	}
 	rolls := s.rollDice(dice)
 	r, err := render(ctx, s.db, body, rolls)
 	if err != nil {
@@ -270,6 +292,9 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 
 	var t *ent.Thread
 	err = s.tx(ctx, func(tx *ent.Tx) error {
+		if err := ap.claim(ctx, tx); err != nil {
+			return err
+		}
 		b, err := tx.Board.Get(ctx, boardID)
 		if ent.IsNotFound(err) {
 			return FormError{"board": "err.board_missing"}
@@ -321,10 +346,15 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
 			return err
 		}
-		if err := s.autoReport(ctx, tx, p.ID, ws.flagged()); err != nil {
-			return err
+		if ap == nil {
+			if err := s.autoReport(ctx, tx, p.ID, ws.flagged()); err != nil {
+				return err
+			}
 		}
 		if err := s.postBadges(ctx, tx, t, p, rolls, now); err != nil {
+			return err
+		}
+		if err := s.approvalDone(ctx, tx, ap, t, p, now); err != nil {
 			return err
 		}
 		to := recipients{}
@@ -350,7 +380,13 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 
 // Reply 回帖。主题锁定后只有版主能回。楼层号的分配：先原子地把 reply_count 加一，再用新值算楼层号。
 // PostgreSQL 会锁住这一行直到事务结束；SQLite 用 BEGIN IMMEDIATE，整个事务串行。两边都不会出现重复楼层。
+// 要先审后发时（见 review.go）存进待审核，返回 *HeldError（errors.Is(err, ErrHeld)）。
 func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int) (*ent.Post, error) {
+	return s.reply(ctx, author, threadID, body, replyTo, nil)
+}
+
+// reply 是回帖和审核通过共用的部分。ap 不为空时是版主在通过一条待审核的回帖。
+func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int, ap *approval) (*ent.Post, error) {
 	if err := s.CheckWrite(author); err != nil {
 		return nil, err
 	}
@@ -363,6 +399,28 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 	if len(fe) > 0 {
 		return nil, fe
 	}
+	if ap == nil {
+		held, err := s.wouldHold(ctx, author, ws.flagged())
+		if err != nil {
+			return nil, err
+		}
+		if held {
+			// 先看主题在不在、锁没锁，过不去的不用压下来让人白等。
+			t, err := s.db.Thread.Get(ctx, threadID)
+			switch {
+			case ent.IsNotFound(err):
+				return nil, ErrNotFound
+			case err != nil:
+				return nil, err
+			case t.DeletedAt != nil:
+				return nil, ErrNotFound
+			case t.Locked && !CanModerateThread(author, t):
+				return nil, ErrLocked
+			case !CanModerateThread(author, t):
+				return nil, s.hold(ctx, author, heldpost.KindReply, t.BoardID, t.ID, "", body, heldExtra{ReplyTo: replyTo}, ws.flagged())
+			}
+		}
+	}
 	rolls := s.rollDice(dice)
 	r, err := render(ctx, s.db, body, rolls)
 	if err != nil {
@@ -371,6 +429,9 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 
 	var p *ent.Post
 	err = s.tx(ctx, func(tx *ent.Tx) error {
+		if err := ap.claim(ctx, tx); err != nil {
+			return err
+		}
 		t, err := tx.Thread.Get(ctx, threadID)
 		if ent.IsNotFound(err) {
 			return ErrNotFound
@@ -431,10 +492,15 @@ func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, bod
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
 			return err
 		}
-		if err := s.autoReport(ctx, tx, p.ID, ws.flagged()); err != nil {
-			return err
+		if ap == nil {
+			if err := s.autoReport(ctx, tx, p.ID, ws.flagged()); err != nil {
+				return err
+			}
 		}
 		if err := s.postBadges(ctx, tx, t, p, rolls, now); err != nil {
+			return err
+		}
+		if err := s.approvalDone(ctx, tx, ap, t, p, now); err != nil {
 			return err
 		}
 		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonReply, ExpReply, p.ID, 0, now); err != nil {

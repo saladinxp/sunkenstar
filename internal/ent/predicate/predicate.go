@@ -54,6 +54,9 @@ type ExpLog func(*sql.Selector)
 // Follow is the predicate function for follow builders.
 type Follow func(*sql.Selector)
 
+// HeldPost is the predicate function for heldpost builders.
+type HeldPost func(*sql.Selector)
+
 // Identity is the predicate function for identity builders.
 type Identity func(*sql.Selector)
 

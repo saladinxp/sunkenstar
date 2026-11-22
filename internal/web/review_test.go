@@ -1,0 +1,214 @@
+package web_test
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+
+	"sunkenstar/internal/ent/heldpost"
+)
+
+// TestReviewSettingsPage 测后台的"先审后发"设置：只有管理员能进、保存以后 PRG、出错 422 留着填的、目录里有链接。
+func TestReviewSettingsPage(t *testing.T) {
+	e := newEnv(t)
+	admin := regUser(t, e, "站长")
+	alice := regUser(t, e, "alice")
+	mod := regUser(t, e, "bob")
+	res, _ := e.do(admin, "POST", "/u/bob/role", url.Values{"role": {"moderator"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	for _, c := range []*http.Client{alice, mod} {
+		res, _ = e.do(c, "GET", "/admin/review/settings", nil, nil)
+		expect(t, res, http.StatusForbidden)
+		res, _ = e.do(c, "POST", "/admin/review/settings", url.Values{"mode": {"all"}}, nil)
+		expect(t, res, http.StatusForbidden)
+	}
+
+	res, html := e.do(admin, "GET", "/admin/review/settings", nil, nil)
+	expect(t, res, http.StatusOK)
+	contains(t, "设置页", html, "先审后发", `name="mode" value="off" checked`, `name="posts"`, `value="3"`, `name="days"`, `name="flagged"`,
+		`href="/admin/review/settings" class="admin-nav-out on" aria-current="page"`, `href="/admin/words"`, `href="/admin/review"`)
+	res, html = e.do(admin, "GET", "/admin/words", nil, nil)
+	contains(t, "别的后台页的目录", html, `href="/admin/review/settings"`, `href="/admin/review"`)
+
+	res, html = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"0"}, "days": {""}}, nil)
+	expect(t, res, http.StatusUnprocessableEntity)
+	contains(t, "篇数天数都没填", html, "篇数和天数至少要填一个", `name="mode" value="new" checked`)
+	res, html = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"abc"}, "days": {"999"}}, nil)
+	expect(t, res, http.StatusUnprocessableEntity)
+	contains(t, "填得不对", html, "篇数要在 0 到 100 之间", "天数要在 0 到 365 之间", `value="abc"`, `value="999"`)
+
+	res, _ = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"2"}, "days": {"7"}, "flagged": {"1"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if loc := res.Header.Get("Location"); loc != "/admin/review/settings?saved=1" {
+		t.Fatalf("Location = %q", loc)
+	}
+	res, html = e.do(admin, "GET", "/admin/review/settings?saved=1", nil, nil)
+	contains(t, "保存以后", html, "已保存", `name="mode" value="new" checked`, `value="2"`, `value="7"`, `name="flagged" value="1" checked`)
+	rs, err := e.svc.ReviewSettings(context.Background())
+	if err != nil || rs.Mode != "new" || rs.Posts != 2 || rs.Days != 7 || !rs.Flagged {
+		t.Fatalf("存下的设置 %+v %v", rs, err)
+	}
+	res, html = e.do(admin, "GET", "/admin/review/settings", nil, map[string]string{"Accept-Language": "en"})
+	contains(t, "英文设置页", html, "Pre-moderation", "New members", "Also hold posts that match the Flag list")
+}
+
+// TestReviewFlow 测整个流程：新人发主题去"我的待审核"、回帖变成只有自己看得到的占位卡；版务导航上的数字；
+// 队列只给管得了的版主看；通过以后作者收到通知；驳回以后页头提醒、看过就不提醒；撤回；处理过的、发不出去的。
+func TestReviewFlow(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	admin := regUser(t, e, "站长")
+	alice := regUser(t, e, "alice")
+	bob := regUser(t, e, "bob")
+	carol := regUser(t, e, "carol")
+	boards, _ := e.svc.Boards(ctx)
+	board := strconv.Itoa(boards[0].ID)
+	// carol 是第二个版块的版块版主：看不到第一个版块的待审核。
+	carolUser, _ := e.svc.UserByName(ctx, "carol")
+	adminUser, _ := e.svc.UserByName(ctx, "站长")
+	if _, err := e.svc.SetBoardMod(ctx, adminUser, boards[1].ID, carolUser, true); err != nil {
+		t.Fatal(err)
+	}
+	res, _ := e.do(admin, "POST", "/new", url.Values{"board": {board}, "title": {"站长的主题"}, "body": {"一楼"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	loc, _ := url.Parse(res.Header.Get("Location"))
+	threadPath := loc.Path
+	res, _ = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"1"}, "days": {"0"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+
+	// 新人发主题：去"我的待审核"，上面说交上去了。
+	res, _ = e.do(alice, "POST", "/new", url.Values{"board": {board}, "title": {"新人报到"}, "body": {"大家好，**第一次**来"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if l := res.Header.Get("Location"); l != "/pending?sent=1" {
+		t.Fatalf("压下来以后去 %q", l)
+	}
+	res, html := e.do(alice, "GET", "/pending?sent=1", nil, nil)
+	expect(t, res, http.StatusOK)
+	contains(t, "我的待审核", html, "主题交上去了", "新人报到", "<strong>第一次</strong>", "等待审核", "撤回", `name="next" value="/pending"`)
+
+	// 回帖：HTMX 在最后一页时追加一张占位卡；整页提交跳到最后一页的占位卡。
+	hx := map[string]string{"HX-Request": "true"}
+	res, html = e.do(alice, "POST", threadPath+"/reply", url.Values{"body": {"我也来回一个"}, "page": {"1"}}, hx)
+	expect(t, res, http.StatusOK)
+	if res.Header.Get("HX-Retarget") != "#held-posts" || res.Header.Get("HX-Reswap") != "beforeend" {
+		t.Fatalf("占位卡的响应头 %v", res.Header)
+	}
+	contains(t, "占位卡", html, `class="post post-held"`, "我也来回一个", "只有你看得到", "等待审核")
+	notContains(t, "占位卡是片段", html, "<html")
+	res, _ = e.do(alice, "POST", threadPath+"/reply", url.Values{"body": {"再回一个"}, "reply_to": {"1"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if l := res.Header.Get("Location"); !strings.HasPrefix(l, threadPath) || !strings.Contains(l, "#held-") {
+		t.Fatalf("整页回帖去 %q", l)
+	}
+	res, html = e.do(alice, "GET", threadPath, nil, nil)
+	contains(t, "主题页上自己的占位卡", html, `id="held-posts"`, "我也来回一个", "再回一个", "回复 #1")
+	res, html = e.do(bob, "GET", threadPath, nil, nil)
+	notContains(t, "别人看主题页", html, "我也来回一个", "再回一个")
+	res, html = e.do(alice, "GET", "/notifications", nil, nil)
+	contains(t, "通知页的提醒", html, "你有 3 条帖子在等审核", `href="/pending"`)
+
+	// 版务：导航上的数字、队列、谁看得到。
+	res, html = e.do(admin, "GET", "/", nil, nil)
+	contains(t, "导航上的数字", html, `title="3 条帖子待审核"`)
+	res, html = e.do(admin, "GET", "/admin/review", nil, nil)
+	expect(t, res, http.StatusOK)
+	contains(t, "审核队列", html, "新人报到", "我也来回一个", "再回一个", "新主题", "回帖", "今天注册", "还没发过帖子", "held-yes", ">驳回<",
+		`hx-post="/admin/review/`, `href="/u/alice#ban"`, `class="on"`)
+	res, _ = e.do(bob, "GET", "/admin/review", nil, nil)
+	expect(t, res, http.StatusForbidden)
+	res, html = e.do(carol, "GET", "/admin/review", nil, nil)
+	expect(t, res, http.StatusOK)
+	contains(t, "别的版块的版主", html, "没有等审核的帖子")
+	notContains(t, "别的版块的版主", html, "新人报到")
+
+	items, err := e.svc.DB().HeldPost.Query().Order(heldpost.ByID()).All(ctx)
+	if err != nil || len(items) != 3 {
+		t.Fatalf("待审核 %v %v", items, err)
+	}
+	thID, r1, r2 := items[0].ID, items[1].ID, items[2].ID
+	res, _ = e.do(carol, "POST", "/admin/review/"+strconv.Itoa(thID)+"/approve", url.Values{}, hx)
+	expect(t, res, http.StatusOK)
+	if n, _ := e.svc.DB().HeldPost.Query().Count(ctx); n != 3 {
+		t.Fatal("别的版块的版主通过了")
+	}
+
+	// 通过主题：卡片换成一行字，带着去看看；作者收到通知。
+	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(thID)+"/approve", url.Values{}, hx)
+	expect(t, res, http.StatusOK)
+	contains(t, "通过以后", html, "已通过，发出来了", `href="/t/`)
+	res, html = e.do(alice, "GET", "/notifications", nil, nil)
+	contains(t, "通过的通知", html, "你的帖子通过了审核", "新人报到", "notif-ok")
+	notContains(t, "不说是谁通过的", html, "站长")
+	// 再点一次：已经处理过了。
+	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(thID)+"/approve", url.Values{}, hx)
+	expect(t, res, http.StatusOK)
+	contains(t, "处理过的", html, "已经处理过了")
+
+	// 发不出去：主题锁了。HTMX 把错误写在卡片上，整页是 409。
+	res, _ = e.do(admin, "POST", threadPath+"/mod", url.Values{"action": {"lock"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(r1)+"/approve", url.Values{}, hx)
+	expect(t, res, http.StatusOK)
+	contains(t, "锁了的主题", html, "主题已经锁了", `class="form-error held-error"`, "我也来回一个")
+	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(r1)+"/approve", url.Values{}, nil)
+	expect(t, res, http.StatusConflict)
+	contains(t, "整页的错误", html, "主题已经锁了", "再回一个")
+	res, _ = e.do(admin, "POST", threadPath+"/mod", url.Values{"action": {"unlock"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+
+	// 驳回（没开 JS）：回到队列；作者页头上提醒，看过"我的待审核"以后不再提醒。
+	res, _ = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(r1)+"/reject", url.Values{"reason": {"别灌水"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if l := res.Header.Get("Location"); l != "/admin/review?done=rejected" {
+		t.Fatalf("驳回以后去 %q", l)
+	}
+	res, html = e.do(admin, "GET", "/admin/review?done=rejected", nil, nil)
+	contains(t, "驳回以后的队列", html, "已驳回。", "再回一个")
+	notContains(t, "驳回以后的队列", html, "我也来回一个")
+	res, html = e.do(alice, "GET", "/", nil, nil)
+	contains(t, "页头提醒", html, "held-bar", "你有 1 条帖子没通过审核")
+	res, html = e.do(alice, "GET", "/pending", nil, nil)
+	contains(t, "驳回的", html, "没通过", "版主的理由：", "别灌水", "原文", "我也来回一个</textarea>", ">删掉<")
+	res, html = e.do(alice, "GET", "/", nil, nil)
+	notContains(t, "看过以后", html, "held-bar")
+	res, html = e.do(alice, "GET", threadPath, nil, nil)
+	contains(t, "主题页上驳回的", html, "post-held-rejected", "别灌水")
+
+	// 驳回理由太长：HTMX 把错误写在卡片上，理由留着。
+	long := strings.Repeat("长", 201)
+	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(r2)+"/reject", url.Values{"reason": {long}}, hx)
+	expect(t, res, http.StatusOK)
+	contains(t, "理由太长", html, "held-error", `value="`+long+`"`)
+
+	// 撤回：别人撤不了，自己 HTMX 撤回以后什么都不回。
+	res, _ = e.do(bob, "POST", "/pending/"+strconv.Itoa(r2)+"/withdraw", url.Values{}, nil)
+	expect(t, res, http.StatusNotFound)
+	res, html = e.do(alice, "POST", "/pending/"+strconv.Itoa(r2)+"/withdraw", url.Values{}, hx)
+	expect(t, res, http.StatusOK)
+	if html != "" {
+		t.Fatalf("撤回回了 %q", html)
+	}
+	res, _ = e.do(alice, "POST", "/pending/"+strconv.Itoa(r1)+"/withdraw", url.Values{"next": {"https://evil.example/"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if l := res.Header.Get("Location"); l != "/" {
+		t.Fatalf("撤回以后去 %q", l)
+	}
+	res, html = e.do(admin, "POST", "/admin/review/"+strconv.Itoa(r2)+"/reject", url.Values{}, hx)
+	contains(t, "撤回了的", html, "已经处理过了")
+
+	// alice 发过一篇（通过的主题），不再审。
+	res, _ = e.do(alice, "POST", threadPath+"/reply", url.Values{"body": {"这回直接发"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if l := res.Header.Get("Location"); strings.Contains(l, "held") {
+		t.Fatalf("发够了还在审：%q", l)
+	}
+
+	// 管理日志、英文。
+	res, html = e.do(admin, "GET", "/admin/log", nil, nil)
+	contains(t, "管理日志", html, "通过审核", "驳回待审核的帖子", "理由和原文", "别灌水 · 我也来回一个")
+	res, html = e.do(admin, "GET", "/admin/review", nil, map[string]string{"Accept-Language": "en"})
+	contains(t, "英文队列", html, "Review", "Nothing waiting for review.")
+}

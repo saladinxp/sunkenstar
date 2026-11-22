@@ -96,6 +96,8 @@ const (
 	EdgeAnonAliases = "anon_aliases"
 	// EdgeWatches holds the string denoting the watches edge name in mutations.
 	EdgeWatches = "watches"
+	// EdgeHeldPosts holds the string denoting the held_posts edge name in mutations.
+	EdgeHeldPosts = "held_posts"
 	// Table holds the table name of the thread in the database.
 	Table = "threads"
 	// BoardTable is the table that holds the board relation/edge.
@@ -175,6 +177,13 @@ const (
 	WatchesInverseTable = "thread_watches"
 	// WatchesColumn is the table column denoting the watches relation/edge.
 	WatchesColumn = "thread_id"
+	// HeldPostsTable is the table that holds the held_posts relation/edge.
+	HeldPostsTable = "held_posts"
+	// HeldPostsInverseTable is the table name for the HeldPost entity.
+	// It exists in this package in order to avoid circular dependency with the "heldpost" package.
+	HeldPostsInverseTable = "held_posts"
+	// HeldPostsColumn is the table column denoting the held_posts relation/edge.
+	HeldPostsColumn = "thread_id"
 )
 
 // Columns holds all SQL columns for thread fields.
@@ -575,6 +584,20 @@ func ByWatches(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newWatchesStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByHeldPostsCount orders the results by held_posts count.
+func ByHeldPostsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newHeldPostsStep(), opts...)
+	}
+}
+
+// ByHeldPosts orders the results by held_posts terms.
+func ByHeldPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newHeldPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newBoardStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -650,5 +673,12 @@ func newWatchesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(WatchesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, WatchesTable, WatchesColumn),
+	)
+}
+func newHeldPostsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(HeldPostsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, HeldPostsTable, HeldPostsColumn),
 	)
 }

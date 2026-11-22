@@ -55,6 +55,9 @@ type Page struct {
 	Ban         *forum.Restriction // 当前用户被禁言时不为空：页头下面显示一条提示
 	Unverified  bool               // 当前用户还没验证邮箱：页头下面显示一条提示，不能发帖
 	OpenReports int                // 待处理的举报（按楼层算），只对版主和管理员有值
+	HeldOpen    int                // 管得了的待审核帖子，只对版主和管理员有值
+	HeldPending int                // 当前用户自己还在等审核的帖子
+	HeldUnseen  int                // 当前用户被驳回了、还没看过的帖子：页头下面提醒一下
 	Unread      int                // 当前用户的未读通知数
 	DMUnread    int                // 当前用户有几个未读的私信对话
 	UploadMax   int64              // 能上传图片时是单张图片的大小上限（字节），不能上传（没登录、上传关闭）时是 0
@@ -248,6 +251,7 @@ type ThreadData struct {
 	Draws      []*ent.Draw          // 抽过的楼（第一页才查），显示在 1 楼正文下面
 	SunkDay    string               // 最近一次被"今日沉星"捞起来是哪天，没捞过为空
 	OP         *ent.Post            // 1 楼（没删时），给搜索引擎的结构化数据用；第一页以外也查
+	Held       []HeldView           // 看的人自己在这个主题里等审核、被驳回的回帖（最后一页才查）
 }
 
 // SearchData 是搜索页。
@@ -775,6 +779,8 @@ func logTarget(l *ent.ModLog) (text, href string) {
 			floor = *l.Floor
 		}
 		return l.Subject, floorURL(*l.ThreadID, floor)
+	case l.Action == modlog.ActionReviewReject:
+		return l.Subject, "" // 驳回的新主题没发出来过，没有地址
 	case l.Subject != "":
 		return l.Subject, userURL(l.Subject)
 	}
@@ -793,7 +799,17 @@ func logFloor(l *ent.ModLog) int {
 }
 
 // logLongText 表示说明是被改掉的原文，比较长，折叠起来显示。
-func logLongText(l *ent.ModLog) bool { return l.Action == modlog.ActionPostEdit && l.Detail != "" }
+// logLongKey 是折起来的说明的标题：编辑是被改掉的原文，驳回是理由和原文。
+func logLongKey(l *ent.ModLog) string {
+	if l.Action == modlog.ActionReviewReject {
+		return "log.held_text"
+	}
+	return "log.old_text"
+}
+
+func logLongText(l *ent.ModLog) bool {
+	return (l.Action == modlog.ActionPostEdit || l.Action == modlog.ActionReviewReject) && l.Detail != ""
+}
 
 func logActor(l *ent.ModLog) string {
 	if l.Edges.Actor != nil {
@@ -816,11 +832,12 @@ func logNext(d ModLogData) string {
 	return "/admin/log?page=" + strconv.Itoa(d.Page+1)
 }
 
-// ModTab 是版务页顶部的标签：举报、封禁名单、管理日志。
+// ModTab 是版务页顶部的标签：举报、待审核、封禁名单、管理日志。
 type ModTab string
 
 const (
 	TabReports ModTab = "reports"
+	TabReview  ModTab = "review"
 	TabBans    ModTab = "bans"
 	TabLog     ModTab = "log"
 )

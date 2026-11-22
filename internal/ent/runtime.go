@@ -19,6 +19,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
@@ -486,6 +487,34 @@ func init() {
 	followDescCreatedAt := followFields[2].Descriptor()
 	// follow.DefaultCreatedAt holds the default value on creation for the created_at field.
 	follow.DefaultCreatedAt = followDescCreatedAt.Default.(func() time.Time)
+	heldpostFields := schema.HeldPost{}.Fields()
+	_ = heldpostFields
+	// heldpostDescTitle is the schema descriptor for title field.
+	heldpostDescTitle := heldpostFields[4].Descriptor()
+	// heldpost.DefaultTitle holds the default value on creation for the title field.
+	heldpost.DefaultTitle = heldpostDescTitle.Default.(string)
+	// heldpost.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	heldpost.TitleValidator = heldpostDescTitle.Validators[0].(func(string) error)
+	// heldpostDescExtra is the schema descriptor for extra field.
+	heldpostDescExtra := heldpostFields[6].Descriptor()
+	// heldpost.DefaultExtra holds the default value on creation for the extra field.
+	heldpost.DefaultExtra = heldpostDescExtra.Default.(string)
+	// heldpostDescFlagged is the schema descriptor for flagged field.
+	heldpostDescFlagged := heldpostFields[7].Descriptor()
+	// heldpost.DefaultFlagged holds the default value on creation for the flagged field.
+	heldpost.DefaultFlagged = heldpostDescFlagged.Default.(string)
+	// heldpost.FlaggedValidator is a validator for the "flagged" field. It is called by the builders before save.
+	heldpost.FlaggedValidator = heldpostDescFlagged.Validators[0].(func(string) error)
+	// heldpostDescReason is the schema descriptor for reason field.
+	heldpostDescReason := heldpostFields[9].Descriptor()
+	// heldpost.DefaultReason holds the default value on creation for the reason field.
+	heldpost.DefaultReason = heldpostDescReason.Default.(string)
+	// heldpost.ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
+	heldpost.ReasonValidator = heldpostDescReason.Validators[0].(func(string) error)
+	// heldpostDescCreatedAt is the schema descriptor for created_at field.
+	heldpostDescCreatedAt := heldpostFields[13].Descriptor()
+	// heldpost.DefaultCreatedAt holds the default value on creation for the created_at field.
+	heldpost.DefaultCreatedAt = heldpostDescCreatedAt.Default.(func() time.Time)
 	identityFields := schema.Identity{}.Fields()
 	_ = identityFields
 	// identityDescProvider is the schema descriptor for provider field.

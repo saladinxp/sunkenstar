@@ -604,6 +604,61 @@ var (
 			},
 		},
 	}
+	// HeldPostsColumns holds the columns for the "held_posts" table.
+	HeldPostsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"thread", "reply"}},
+		{Name: "board_id", Type: field.TypeInt},
+		{Name: "title", Type: field.TypeString, Size: 480, Default: ""},
+		{Name: "body", Type: field.TypeString, Size: 2147483647},
+		{Name: "extra", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "flagged", Type: field.TypeString, Size: 600, Default: ""},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "rejected"}, Default: "pending"},
+		{Name: "reason", Type: field.TypeString, Size: 600, Default: ""},
+		{Name: "handled_by", Type: field.TypeInt, Nullable: true},
+		{Name: "handled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "seen_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
+		{Name: "author_id", Type: field.TypeInt},
+	}
+	// HeldPostsTable holds the schema information for the "held_posts" table.
+	HeldPostsTable = &schema.Table{
+		Name:       "held_posts",
+		Columns:    HeldPostsColumns,
+		PrimaryKey: []*schema.Column{HeldPostsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "held_posts_threads_held_posts",
+				Columns:    []*schema.Column{HeldPostsColumns[13]},
+				RefColumns: []*schema.Column{ThreadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "held_posts_users_held_posts",
+				Columns:    []*schema.Column{HeldPostsColumns[14]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "heldpost_status_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{HeldPostsColumns[7], HeldPostsColumns[12]},
+			},
+			{
+				Name:    "heldpost_author_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{HeldPostsColumns[14], HeldPostsColumns[7]},
+			},
+			{
+				Name:    "heldpost_thread_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{HeldPostsColumns[13], HeldPostsColumns[7]},
+			},
+		},
+	}
 	// IdentitiesColumns holds the columns for the "identities" table.
 	IdentitiesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -717,7 +772,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -755,7 +810,7 @@ var (
 	// NotificationsColumns holds the columns for the "notifications" table.
 	NotificationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread", "featured"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread", "featured", "approved"}},
 		{Name: "read_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "comment_id", Type: field.TypeInt, Nullable: true},
@@ -1698,6 +1753,7 @@ var (
 		EmojiPacksTable,
 		ExpLogsTable,
 		FollowsTable,
+		HeldPostsTable,
 		IdentitiesTable,
 		InvitesTable,
 		MessagesTable,
@@ -1755,6 +1811,11 @@ func init() {
 	ExpLogsTable.ForeignKeys[0].RefTable = UsersTable
 	FollowsTable.ForeignKeys[0].RefTable = UsersTable
 	FollowsTable.ForeignKeys[1].RefTable = UsersTable
+	HeldPostsTable.ForeignKeys[0].RefTable = ThreadsTable
+	HeldPostsTable.ForeignKeys[1].RefTable = UsersTable
+	HeldPostsTable.Annotation = &entsql.Annotation{
+		Table: "held_posts",
+	}
 	IdentitiesTable.ForeignKeys[0].RefTable = UsersTable
 	InvitesTable.ForeignKeys[0].RefTable = UsersTable
 	MessagesTable.ForeignKeys[0].RefTable = ConversationsTable

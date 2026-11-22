@@ -2381,6 +2381,29 @@ func HasInvitesWith(preds ...predicate.Invite) predicate.User {
 	})
 }
 
+// HasHeldPosts applies the HasEdge predicate on the "held_posts" edge.
+func HasHeldPosts() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, HeldPostsTable, HeldPostsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasHeldPostsWith applies the HasEdge predicate on the "held_posts" edge with a given conditions (other predicates).
+func HasHeldPostsWith(preds ...predicate.HeldPost) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newHeldPostsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.User) predicate.User {
 	return predicate.User(sql.AndPredicates(predicates...))

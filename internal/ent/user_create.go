@@ -17,6 +17,7 @@ import (
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
@@ -967,6 +968,21 @@ func (_c *UserCreate) AddInvites(v ...*Invite) *UserCreate {
 	return _c.AddInviteIDs(ids...)
 }
 
+// AddHeldPostIDs adds the "held_posts" edge to the HeldPost entity by IDs.
+func (_c *UserCreate) AddHeldPostIDs(ids ...int) *UserCreate {
+	_c.mutation.AddHeldPostIDs(ids...)
+	return _c
+}
+
+// AddHeldPosts adds the "held_posts" edges to the HeldPost entity.
+func (_c *UserCreate) AddHeldPosts(v ...*HeldPost) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddHeldPostIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_c *UserCreate) Mutation() *UserMutation {
 	return _c.mutation
@@ -1914,6 +1930,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(invite.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.HeldPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.HeldPostsTable,
+			Columns: []string{user.HeldPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(heldpost.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

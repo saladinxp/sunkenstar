@@ -1,0 +1,366 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// ---- 版务：审核队列 ----
+
+// ReviewPage 是审核队列：先来的在前，每条一张卡片，可以通过、写理由驳回、去处理作者。
+templ ReviewPage(p Page, d ReviewData) {
+	@Layout(p) {
+		<div class="narrow">
+			@modHead(p, TabReview)
+			if d.Done != "" {
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "review.done_"+d.Done) }</p>
+			}
+			if !d.Settings.On() && p.IsAdmin() {
+				<p class="callout callout-row review-off">
+					<span>{ i18n.T(ctx, "review.off_note") }</span>
+					<a class="btn btn-sm" href="/admin/review/settings">{ i18n.T(ctx, "review.settings_link") }</a>
+				</p>
+			}
+			if len(d.Items) == 0 {
+				<p class="empty">{ i18n.T(ctx, "review.empty") }</p>
+			} else {
+				<p class="muted mod-intro">{ i18n.T(ctx, "review.intro") }</p>
+				<ol class="report-list held-list">
+					for _, c := range d.Items {
+						@HeldCardItem(c)
+					}
+				</ol>
+				@Pager(d.prevURL(), d.nextURL(), "")
+			}
+		</div>
+	}
+}
+
+// HeldCardItem 是队列里的一张卡片。通过、驳回用 HTMX 换掉这张卡片；没开 JS 时提交以后回到队列。
+templ HeldCardItem(c HeldCard) {
+	{{ h := c.Item }}
+	{{ a := h.Edges.Author }}
+	<li class="card report-card held-card" id={ heldID(h) }>
+		<header class="report-head">
+			<span class="report-tags">
+				if heldIsThread(h) {
+					<span class="tag held-kind">{ i18n.T(ctx, "review.kind_thread") }</span>
+				} else {
+					<span class="tag held-kind">{ i18n.T(ctx, "review.kind_reply") }</span>
+				}
+				if h.Flagged != "" {
+					<span class="tag report-auto-tag" title={ i18n.T(ctx, "review.flagged_title") }>
+						@wordsGlyph("flag")
+						{ i18n.T(ctx, "review.flagged") }
+					</span>
+				}
+			</span>
+			<time class="report-when" datetime={ isoTime(h.CreatedAt) } title={ fullTime(h.CreatedAt) }>{ bakTime(h.CreatedAt) }</time>
+		</header>
+		<p class="report-where">
+			if heldIsThread(h) {
+				<span class="held-title">{ h.Title }</span>
+			} else if u := heldThreadURL(h); u != "" {
+				<a href={ templ.SafeURL(u) }>{ heldThreadTitle(h) }</a>
+			}
+			<span class="muted">
+				if to := forum.HeldReplyTo(h); to > 0 {
+					· { i18n.T(ctx, "post.reply_to", to) }
+				}
+				if b := boardName(c.Board); b != "" {
+					· { b }
+				}
+			</span>
+		</p>
+		<div class="report-quote held-quote">
+			<p class="report-author">
+				<span class={ avatarClass(authorName(a)) + " av-sm" } aria-hidden="true">{ initial(authorName(a)) }</span>
+				<a href={ userURL(authorName(a)) }>{ authorName(a) }</a>
+				<span class="held-facts">{ heldJoined(ctx, a, c.Now) } · { heldPostsText(ctx, c.Posts) }</span>
+				if a != nil && a.BanKind != nil && forum.RestrictionOf(a, c.Now) != nil {
+					<span class="tag tag-warn">{ i18n.T(ctx, "ban.kind."+string(*a.BanKind)) }</span>
+				}
+			</p>
+			<div class="post-body held-body">
+				@templ.Raw(c.HTML)
+			</div>
+			if t := heldPollText(ctx, h); t != "" {
+				<p class="held-extra">{ t }</p>
+			}
+		</div>
+		if words := forum.HeldFlagged(h); len(words) > 0 {
+			<p class="held-flagged">
+				<span class="muted">{ i18n.T(ctx, "reports.auto_hit") }</span>
+				for _, w := range words {
+					<code class="report-word">{ w }</code>
+				}
+			</p>
+		}
+		if c.Error != "" {
+			<p class="form-error held-error" role="alert">{ c.Error }</p>
+		}
+		<footer class="report-acts held-acts">
+			if forum.CanRestrict(c.Viewer, a) {
+				<a class="act" href={ templ.SafeURL(userURL(authorName(a)) + "#ban") }>{ i18n.T(ctx, "reports.author") }</a>
+			}
+			<form method="post" action={ templ.SafeURL(heldRejectURL(h.ID)) } hx-post={ heldRejectURL(h.ID) } hx-target={ "#" + heldID(h) } hx-swap="outerHTML" hx-disabled-elt="find button" class="held-reject">
+				<input type="text" name="reason" maxlength="200" value={ c.Reason } placeholder={ i18n.T(ctx, "review.reason_ph") } aria-label={ i18n.T(ctx, "review.reason") } autocomplete="off"/>
+				<button class="btn btn-ghost btn-sm held-no" type="submit">{ i18n.T(ctx, "review.reject") }</button>
+			</form>
+			<form method="post" action={ templ.SafeURL(heldApproveURL(h.ID)) } hx-post={ heldApproveURL(h.ID) } hx-target={ "#" + heldID(h) } hx-swap="outerHTML" hx-disabled-elt="find button" class="inline held-yes-form">
+				<button class="btn btn-primary btn-sm held-yes" type="submit">
+					@heldGlyph("ok")
+					{ i18n.T(ctx, "review.approve") }
+				</button>
+			</form>
+		</footer>
+	</li>
+}
+
+// HeldDone 是处理完以后换上的一行字。
+templ HeldDone(c HeldCard) {
+	<li class={ "card held-card held-done", "held-done-" + c.Done } id={ heldID(c.Item) } role="status">
+		switch c.Done {
+			case HeldApproved:
+				@heldGlyph("ok")
+				<span>{ i18n.T(ctx, "review.done_approved") }</span>
+				<a href={ templ.SafeURL(c.URL) }>{ i18n.T(ctx, "reports.view") }</a>
+			case HeldRejected:
+				@heldGlyph("no")
+				<span>{ i18n.T(ctx, "review.done_rejected") }</span>
+				if c.Item.Reason != "" {
+					<q class="muted">{ c.Item.Reason }</q>
+				}
+			default:
+				<span class="muted">{ i18n.T(ctx, "review.done_gone") }</span>
+		}
+	</li>
+}
+
+templ heldGlyph(kind string) {
+	<svg class={ "held-glyph", "held-glyph-" + kind } viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+		switch kind {
+			case "ok":
+				<path d="m3 8.5 3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path>
+			case "no":
+				<path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+			default:
+				// 等待：一个钟
+				<circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
+				<path d="M8 5v3.3l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+		}
+	</svg>
+}
+
+// ---- 后台：设置 ----
+
+// ReviewSettingsPage 是后台的"先审后发"：选审核方式，只审新人时填篇数和天数，另外可以让命中标记词的先审。
+templ ReviewSettingsPage(p Page, d ReviewSettingsData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "review")
+			<div class="admin-main review-admin">
+				<p class="chip-mono">PRE-MODERATION</p>
+				<h1 class="form-title">{ i18n.T(ctx, "review.heading") }</h1>
+				<p class="inv-intro">{ i18n.T(ctx, "review.admin_intro") }</p>
+				if d.Saved {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "review.saved") }</p>
+				}
+				<form method="post" action="/admin/review/settings" class="card inv-modes review-form">
+					<fieldset class="inv-mode-list">
+						<legend class="sr-only">{ i18n.T(ctx, "review.mode") }</legend>
+						for _, m := range forum.ReviewModes {
+							<label class={ "inv-mode", "review-mode-" + m }>
+								<input type="radio" name="mode" value={ m } checked?={ d.Mode == m }/>
+								<span class="inv-mode-body">
+									<span class="inv-mode-name">
+										@reviewModeGlyph(m)
+										{ i18n.T(ctx, "review.mode."+m) }
+									</span>
+									<span class="inv-mode-desc">{ i18n.T(ctx, "review.mode."+m+"_desc") }</span>
+								</span>
+							</label>
+						}
+					</fieldset>
+					if e := d.Errors["mode"]; e != "" {
+						<p class="field-err">{ i18n.T(ctx, e) }</p>
+					}
+					<fieldset class="review-new">
+						<legend>{ i18n.T(ctx, "review.new_rule") }</legend>
+						<div class="review-nums">
+							@field("review-posts", i18n.T(ctx, "review.posts_label"), i18n.T(ctx, "review.posts_hint"), errText(ctx, d.Errors, "posts")) {
+								<input id="review-posts" name="posts" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxReviewPosts) } value={ d.Posts }/>
+							}
+							@field("review-days", i18n.T(ctx, "review.days_label"), i18n.T(ctx, "review.days_hint"), errText(ctx, d.Errors, "days")) {
+								<input id="review-days" name="days" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxReviewDays) } value={ d.Days }/>
+							}
+						</div>
+					</fieldset>
+					<label class="check review-flagged">
+						<input type="checkbox" name="flagged" value="1" checked?={ d.Flagged }/>
+						<span>
+							<b>{ i18n.T(ctx, "review.flagged_label") }</b>
+							<span class="hint">
+								{ i18n.T(ctx, "review.flagged_hint") }
+								<a href="/admin/words">{ i18n.T(ctx, "review.words_link") }</a>
+							</span>
+						</span>
+					</label>
+					<div class="form-actions">
+						<span class="hint">{ i18n.T(ctx, "review.who_hint") }</span>
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "review.save") }</button>
+					</div>
+				</form>
+				<p class="review-queue-link">
+					<a href="/admin/review">
+						{ i18n.T(ctx, "review.queue_link") }
+						if p.HeldOpen > 0 {
+							<span class="nav-count">{ itoa(p.HeldOpen) }</span>
+						}
+					</a>
+				</p>
+			</div>
+		</div>
+	}
+}
+
+templ reviewModeGlyph(mode string) {
+	<svg class="inv-glyph" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false">
+		switch mode {
+			case forum.ReviewOff:
+				// 直接发：一条直线穿过去
+				<path d="M2 8h10m-3-3 3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"></path>
+			case forum.ReviewNew:
+				// 新人：一个小芽
+				<path d="M8 14V8m0 0C8 5 6 3.5 3 3.5 3 6.5 5 8 8 8Zm0 0c0-2.5 1.8-4 4.5-4 0 2.7-1.8 4-4.5 4Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path>
+			default:
+				// 都审：一道闸
+				<path d="M2 13V5m12 8V5M2 7h12M2 11h12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
+		}
+	</svg>
+}
+
+// ---- 作者自己 ----
+
+// PendingPage 是"我的待审核"：自己还在等的、被驳回了的帖子，只有自己看得到。
+templ PendingPage(p Page, d PendingData) {
+	@Layout(p) {
+		<div class="narrow held-page">
+			<p class="chip-mono">PENDING</p>
+			<h1 class="form-title">{ i18n.T(ctx, "held.heading") }</h1>
+			if d.Sent {
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "held.sent") }</p>
+			}
+			<p class="muted held-intro">{ i18n.T(ctx, "held.intro") }</p>
+			if len(d.Items) == 0 {
+				<p class="empty">{ i18n.T(ctx, "held.empty") }</p>
+			} else {
+				<ol class="held-mine">
+					for _, v := range d.Items {
+						@heldMineItem(v)
+					}
+				</ol>
+			}
+		</div>
+	}
+}
+
+templ heldMineItem(v HeldView) {
+	{{ h := v.Item }}
+	<li class={ "card held-mine-card", templ.KV("held-mine-rejected", heldRejected(h)) } id={ heldID(h) }>
+		<header class="held-mine-head">
+			@heldStatus(h)
+			<span class="held-where">
+				if heldIsThread(h) {
+					{ i18n.T(ctx, "held.where_thread", boardName(v.Board)) }
+				} else {
+					{ i18n.T(ctx, "held.where_reply") }
+					if u := heldThreadURL(h); u != "" {
+						<a href={ templ.SafeURL(u) }>{ heldThreadTitle(h) }</a>
+					}
+				}
+			</span>
+			<time class="held-when" datetime={ isoTime(h.CreatedAt) } title={ fullTime(h.CreatedAt) }>{ i18n.RelTime(ctx, h.CreatedAt) }</time>
+		</header>
+		if h.Title != "" {
+			<h2 class="held-mine-title">{ h.Title }</h2>
+		}
+		<div class="post-body held-body">
+			@templ.Raw(v.HTML)
+		</div>
+		if heldRejected(h) {
+			@heldReason(h)
+			<details class="held-src">
+				<summary>{ i18n.T(ctx, "held.source") }</summary>
+				<textarea readonly rows="6" data-select spellcheck="false" aria-label={ i18n.T(ctx, "held.source") }>{ h.Body }</textarea>
+			</details>
+		}
+		<footer class="held-mine-foot">
+			@heldWithdraw(h, "/pending")
+		</footer>
+	</li>
+}
+
+// heldStatus 是"等待审核""没通过"的小标签。
+templ heldStatus(h *ent.HeldPost) {
+	<span class={ "tag held-tag", templ.KV("held-tag-rejected", heldRejected(h)) }>
+		if heldRejected(h) {
+			@heldGlyph("no")
+		} else {
+			@heldGlyph("wait")
+		}
+		{ i18n.T(ctx, heldStatusKey(h)) }
+	</span>
+}
+
+// heldReason 是驳回的理由（版主没写时说一声）。
+templ heldReason(h *ent.HeldPost) {
+	<p class="held-reason">
+		<b>{ i18n.T(ctx, "held.reason") }</b>
+		if h.Reason != "" {
+			{ h.Reason }
+		} else {
+			<span class="muted">{ i18n.T(ctx, "held.no_reason") }</span>
+		}
+	</p>
+}
+
+// heldWithdraw 是撤回（还在等的）或删掉（驳回了的）按钮。HTMX 请求成功以后整张卡片去掉，没开 JS 时回到 next。
+templ heldWithdraw(h *ent.HeldPost, next string) {
+	<form method="post" action={ templ.SafeURL(heldWithdrawURL(h.ID)) } hx-post={ heldWithdrawURL(h.ID) } hx-target={ "#" + heldID(h) } hx-swap="outerHTML" class="inline held-act">
+		<input type="hidden" name="next" value={ next }/>
+		<button class="act" type="submit">{ i18n.T(ctx, heldWithdrawKey(h)) }</button>
+	</form>
+}
+
+// HeldReply 是主题页最后、楼层后面的一张占位卡：自己还在等审核（或者被驳回了）的回帖，只有自己看得到。
+templ HeldReply(v HeldView, next string) {
+	{{ h := v.Item }}
+	<li class={ "post post-held", templ.KV("post-held-rejected", heldRejected(h)) } id={ heldID(h) }>
+		<span class={ avatarClass(heldMeName(v)) } aria-hidden="true">{ initial(heldMeName(v)) }</span>
+		<div class="post-main">
+			<header class="post-head">
+				<b class="post-author">{ heldMeName(v) }</b>
+				@heldStatus(h)
+				<time class="post-time" datetime={ isoTime(h.CreatedAt) } title={ fullTime(h.CreatedAt) }>{ i18n.RelTime(ctx, h.CreatedAt) }</time>
+			</header>
+			if heldRejected(h) {
+				@heldReason(h)
+			} else {
+				<p class="held-note">{ i18n.T(ctx, "held.note") }</p>
+			}
+			if to := forum.HeldReplyTo(h); to > 0 {
+				<span class="reply-ref">{ i18n.T(ctx, "post.reply_to", to) }</span>
+			}
+			<div class="post-body">
+				@templ.Raw(v.HTML)
+			</div>
+			<footer class="post-foot">
+				<span class="post-acts">
+					@heldWithdraw(h, next)
+				</span>
+			</footer>
+		</div>
+	</li>
+}

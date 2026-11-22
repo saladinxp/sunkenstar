@@ -3151,3 +3151,93 @@ a.post-edited:hover { color: var(--accent); }
   .words-desc { flex: none; }
   .words-list textarea { height: 11em; min-height: 6em; }
 }
+/* ---- 先审后发：审核队列、后台设置、我的待审核、主题页最后的占位卡 ---- */
+.held-list .held-card { --hc: var(--accent); }
+.held-kind { margin: 0; vertical-align: 0; }
+.held-title { overflow-wrap: anywhere; }
+.held-quote { max-width: 100%; }
+.held-facts { color: var(--ink-3); font: 400 12px var(--sans); }
+.held-quote .report-author .tag { margin: 0; vertical-align: 0; }
+.held-body { max-height: 26em; margin-top: 8px; overflow: auto; font-size: 14.5px; }
+.held-extra { margin: 8px 0 0; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.held-flagged { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 10px 0 0; font-size: 13px; }
+.held-error { margin-top: 10px; }
+.held-acts { gap: 10px 14px; }
+.held-reject { display: flex; flex: 1 1 260px; align-items: center; gap: 8px; min-width: 0; margin: 0 0 0 auto; }
+.held-reject input { flex: 1 1 auto; min-width: 0; height: 32px; padding: 0 10px; font-size: 13px; }
+.held-yes-form { margin: 0; }
+.held-yes { display: inline-flex; align-items: center; gap: 5px; }
+.held-glyph { flex: none; vertical-align: -2px; }
+.held-done { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 12px 18px; color: var(--ink-2); font-size: 14px; }
+.held-done a { color: var(--accent); font-weight: 600; }
+.held-done q { overflow-wrap: anywhere; }
+.held-done-approved .held-glyph { color: var(--p-green); }
+.held-done-rejected .held-glyph { color: var(--p-red); }
+.review-off { border-style: dashed; background: var(--soft); }
+.review-off span { color: var(--ink-2); }
+/* 设置：三种方式的颜色 */
+.review-mode-off { --mc: var(--ink-3); }
+.review-mode-new { --mc: var(--p-green); }
+.review-mode-all { --mc: var(--p-gold); }
+.review-form { padding: 14px; }
+.review-new { margin: 16px 0 0; padding: 12px 14px 2px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); min-width: 0; }
+.review-new legend { padding: 0 6px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.review-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.review-nums input { max-width: 10em; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.review-form:has(.review-mode-new input:not(:checked)) .review-new { opacity: .62; }
+.review-flagged { align-items: flex-start; margin: 16px 0 0; color: var(--ink); }
+.review-flagged input { margin-top: 3px; }
+.review-flagged > span { display: flex; flex-direction: column; gap: 3px; }
+.review-flagged b { font-weight: 600; }
+.review-flagged .hint { margin: 0; line-height: 1.6; }
+.review-flagged .hint a { margin-left: 2px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.review-form .form-actions .hint { display: block; flex: 1 1 240px; font-family: inherit; font-size: 12px; line-height: 1.6; }
+.review-form .form-actions { margin-top: 14px; flex-wrap: wrap; }
+.review-queue-link { margin: 16px 0 0; font-size: 14px; }
+.review-queue-link a { display: inline-flex; align-items: center; color: var(--accent); font-weight: 600; }
+/* 作者自己看到的："等待审核"是蓝的，"没通过"是红的 */
+.held-tag { --tc: var(--p-blue); display: inline-flex; align-items: center; gap: 4px; margin: 0; border-color: color-mix(in srgb, var(--tc) 45%, var(--line)); background: color-mix(in srgb, var(--tc) 8%, transparent); color: color-mix(in srgb, var(--tc) 78%, var(--ink)); vertical-align: 0; }
+.held-tag .held-glyph { width: 11px; height: 11px; }
+.held-tag-rejected { --tc: var(--p-red); }
+.held-intro { margin: 0 0 16px; font-size: 13.5px; }
+.held-mine { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.held-mine-card { padding: 16px 18px; }
+.held-mine-rejected { border-color: color-mix(in srgb, var(--p-red) 30%, var(--line)); }
+.held-mine-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--ink-3); font-size: 13px; }
+.held-where { min-width: 0; overflow-wrap: anywhere; }
+.held-where a { margin-left: 4px; color: var(--ink); font-weight: 600; }
+.held-where a:hover { color: var(--accent); }
+.held-when { margin-left: auto; font: 12px var(--mono); }
+.held-mine-title { margin: 10px 0 0; font-size: 17px; line-height: 1.45; overflow-wrap: anywhere; }
+.held-reason { margin: 12px 0 0; padding: 8px 12px; border-left: 3px solid var(--p-red); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: color-mix(in srgb, var(--p-red) 6%, var(--card)); font-size: 13.5px; line-height: 1.65; overflow-wrap: anywhere; }
+.held-reason b { margin-right: 4px; font-weight: 600; }
+.held-src { margin-top: 10px; font-size: 13px; }
+.held-src summary { width: max-content; max-width: 100%; padding: 4px 0; color: var(--ink-2); cursor: pointer; }
+.held-src summary:hover { color: var(--accent); }
+.held-src textarea { width: 100%; margin-top: 6px; padding: 8px 10px; background: var(--soft); font: 13px/1.7 var(--mono); resize: vertical; }
+.held-mine-foot { display: flex; justify-content: flex-end; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.held-mine-foot form { margin: 0; }
+/* 主题页：自己等审核的回帖接在楼层后面，虚线框，空着时不显示 */
+.posts-held { margin-top: 12px; border-style: dashed; border-color: color-mix(in srgb, var(--p-blue) 40%, var(--line-2)); background: color-mix(in srgb, var(--p-blue) 3%, var(--card)); }
+.posts-held:empty { display: none; }
+.posts-held > .post:first-child { border-top: 0; }
+.post-held .post-body { color: var(--ink-2); }
+.post-held .held-reason { margin: 0 0 10px; }
+.held-note { margin: 0 0 8px; color: var(--ink-3); font-size: 12.5px; }
+.post-held .post-foot { display: flex; }
+/* 撤回一直看得见：别的楼层的按钮在电脑上要移上来才出现、在手机上收进"⋯"，这里只有这一个 */
+.posts-held > .post-held .post-acts > form.held-act { display: inline-flex; opacity: 1; }
+.post-held-rejected { background: color-mix(in srgb, var(--p-red) 3%, transparent); }
+/* 页头下面"有帖子没通过审核"，和通知页的提醒 */
+.held-bar { border-bottom-color: color-mix(in srgb, var(--p-gold) 35%, transparent); background: color-mix(in srgb, var(--p-gold) 9%, var(--bg)); }
+.held-bar a { margin-left: 4px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+.held-callout { border-color: color-mix(in srgb, var(--p-blue) 35%, var(--line)); background: color-mix(in srgb, var(--p-blue) 6%, var(--card)); }
+.notif-ok { display: grid; place-items: center; background: color-mix(in srgb, var(--p-green) 15%, var(--card)); color: color-mix(in srgb, var(--p-green) 85%, var(--ink)); }
+.notif-ok .held-glyph { width: 18px; height: 18px; }
+@media (max-width: 760px) {
+  .review-nums { grid-template-columns: minmax(0, 1fr); }
+  /* 手机：理由框占满一行，下面一行左边"处理作者"，右边并排"驳回""通过" */
+  .held-acts > .held-reject { display: contents; }
+  .held-acts > .held-reject input { order: -1; flex: 1 1 100%; height: 36px; }
+  .held-acts .held-no { margin-left: auto; }
+}

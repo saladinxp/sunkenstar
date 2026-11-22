@@ -17,6 +17,7 @@ import (
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
@@ -1081,6 +1082,21 @@ func (_u *UserUpdate) AddInvites(v ...*Invite) *UserUpdate {
 	return _u.AddInviteIDs(ids...)
 }
 
+// AddHeldPostIDs adds the "held_posts" edge to the HeldPost entity by IDs.
+func (_u *UserUpdate) AddHeldPostIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddHeldPostIDs(ids...)
+	return _u
+}
+
+// AddHeldPosts adds the "held_posts" edges to the HeldPost entity.
+func (_u *UserUpdate) AddHeldPosts(v ...*HeldPost) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddHeldPostIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdate) Mutation() *UserMutation {
 	return _u.mutation
@@ -1861,6 +1877,27 @@ func (_u *UserUpdate) RemoveInvites(v ...*Invite) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveInviteIDs(ids...)
+}
+
+// ClearHeldPosts clears all "held_posts" edges to the HeldPost entity.
+func (_u *UserUpdate) ClearHeldPosts() *UserUpdate {
+	_u.mutation.ClearHeldPosts()
+	return _u
+}
+
+// RemoveHeldPostIDs removes the "held_posts" edge to HeldPost entities by IDs.
+func (_u *UserUpdate) RemoveHeldPostIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveHeldPostIDs(ids...)
+	return _u
+}
+
+// RemoveHeldPosts removes "held_posts" edges to HeldPost entities.
+func (_u *UserUpdate) RemoveHeldPosts(v ...*HeldPost) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveHeldPostIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -3773,6 +3810,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.HeldPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.HeldPostsTable,
+			Columns: []string{user.HeldPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(heldpost.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedHeldPostsIDs(); len(nodes) > 0 && !_u.mutation.HeldPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.HeldPostsTable,
+			Columns: []string{user.HeldPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(heldpost.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HeldPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.HeldPostsTable,
+			Columns: []string{user.HeldPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(heldpost.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -4817,6 +4899,21 @@ func (_u *UserUpdateOne) AddInvites(v ...*Invite) *UserUpdateOne {
 	return _u.AddInviteIDs(ids...)
 }
 
+// AddHeldPostIDs adds the "held_posts" edge to the HeldPost entity by IDs.
+func (_u *UserUpdateOne) AddHeldPostIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddHeldPostIDs(ids...)
+	return _u
+}
+
+// AddHeldPosts adds the "held_posts" edges to the HeldPost entity.
+func (_u *UserUpdateOne) AddHeldPosts(v ...*HeldPost) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddHeldPostIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_u *UserUpdateOne) Mutation() *UserMutation {
 	return _u.mutation
@@ -5597,6 +5694,27 @@ func (_u *UserUpdateOne) RemoveInvites(v ...*Invite) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveInviteIDs(ids...)
+}
+
+// ClearHeldPosts clears all "held_posts" edges to the HeldPost entity.
+func (_u *UserUpdateOne) ClearHeldPosts() *UserUpdateOne {
+	_u.mutation.ClearHeldPosts()
+	return _u
+}
+
+// RemoveHeldPostIDs removes the "held_posts" edge to HeldPost entities by IDs.
+func (_u *UserUpdateOne) RemoveHeldPostIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveHeldPostIDs(ids...)
+	return _u
+}
+
+// RemoveHeldPosts removes "held_posts" edges to HeldPost entities.
+func (_u *UserUpdateOne) RemoveHeldPosts(v ...*HeldPost) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveHeldPostIDs(ids...)
 }
 
 // Where appends a list predicates to the UserUpdate builder.
@@ -7532,6 +7650,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(invite.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.HeldPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.HeldPostsTable,
+			Columns: []string{user.HeldPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(heldpost.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedHeldPostsIDs(); len(nodes) > 0 && !_u.mutation.HeldPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.HeldPostsTable,
+			Columns: []string{user.HeldPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(heldpost.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.HeldPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.HeldPostsTable,
+			Columns: []string{user.HeldPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(heldpost.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

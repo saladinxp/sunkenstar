@@ -234,6 +234,13 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("作废封盘太久没开奖的竞猜", "count", n)
 				}
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：不删东西
+				} else if n, err := s.svc.CleanupHeld(ctx); err != nil {
+					s.log.Error("清理驳回的帖子失败", "err", err)
+				} else if n > 0 {
+					s.log.Info("清理驳回太久的帖子", "count", n)
+				}
 				if n, err := s.svc.CleanupNotifications(ctx); err != nil {
 					s.log.Error("清理旧通知失败", "err", err)
 				} else if n > 0 {
@@ -308,6 +315,15 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 			s.log.Warn("统计待处理举报失败", "err", err)
 		}
 		p.OpenReports = n
+		if p.HeldOpen, err = s.svc.HeldCount(r.Context(), p.User); err != nil {
+			s.log.Warn("统计待审核的帖子失败", "err", err)
+		}
+	}
+	if p.User != nil {
+		var err error
+		if p.HeldPending, p.HeldUnseen, err = s.svc.HeldCounts(r.Context(), p.User); err != nil {
+			s.log.Warn("统计自己待审核的帖子失败", "err", err)
+		}
 	}
 	p.Unread = s.unread(r)
 	p.DMUnread = s.dmUnread(r)

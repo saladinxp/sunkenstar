@@ -10,6 +10,7 @@ import (
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/draw"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/salvage"
@@ -569,6 +570,21 @@ func (_c *ThreadCreate) AddWatches(v ...*ThreadWatch) *ThreadCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddWatchIDs(ids...)
+}
+
+// AddHeldPostIDs adds the "held_posts" edge to the HeldPost entity by IDs.
+func (_c *ThreadCreate) AddHeldPostIDs(ids ...int) *ThreadCreate {
+	_c.mutation.AddHeldPostIDs(ids...)
+	return _c
+}
+
+// AddHeldPosts adds the "held_posts" edges to the HeldPost entity.
+func (_c *ThreadCreate) AddHeldPosts(v ...*HeldPost) *ThreadCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddHeldPostIDs(ids...)
 }
 
 // Mutation returns the ThreadMutation object of the builder.
@@ -1156,6 +1172,22 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(threadwatch.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.HeldPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.HeldPostsTable,
+			Columns: []string{thread.HeldPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(heldpost.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

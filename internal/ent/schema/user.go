@@ -110,6 +110,7 @@ func (User) Edges() []ent.Edge {
 		edge.To("blocking", Block.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("blocked_by", Block.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("invites", Invite.Type),
+		edge.To("held_posts", HeldPost.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

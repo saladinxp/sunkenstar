@@ -368,6 +368,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 	if err := seedWords(ctx, svc, admin, accounts[users[4]], lang, now); err != nil {
 		return err
 	}
+	if err := seedReview(ctx, svc, admin, lang, now); err != nil {
+		return err
+	}
 	_, err = svc.RecomputeHot(ctx)
 	return err
 }
@@ -1468,6 +1471,97 @@ func seedWords(ctx context.Context, svc *forum.Service, admin, who *ent.User, la
 	svc.Now = func() time.Time { return at }
 	if _, err := svc.Reply(ctx, who, th.ID, reply, 0); err != nil {
 		return fmt.Errorf("%s 回帖（标记词）：%w", who.Username, err)
+	}
+	return nil
+}
+
+// 先审后发：放在所有演示内容之后打开（只审新人，发过 3 篇以前），再让一个前天才注册的新人交一个新主题、
+// 一条回帖（都在等审核），还有一条被站长驳回了的推广。用户名和密码和别的演示账号一样，登录他能看到"我的待审核"。
+type reviewSeed struct {
+	name, title, body, reply, spam, reason string
+}
+
+var zhReview = reviewSeed{
+	name:   "初来乍到",
+	title:  "新人报到：从隔壁论坛搬过来的",
+	body:   "潜水了一个多月，今天终于注册了。平时喜欢折腾老相机和胶片，**以后多多指教**。\n\n顺便问一下，版里有没有自己在家扫胶片的经验帖？",
+	reply:  "看了半天终于看懂了，谢谢整理！收藏了，回头照着试一遍。",
+	spam:   "全网最低价，加我领优惠券 → example.com/coupon",
+	reason: "推广链接不能发，有问题可以私信版主。",
+}
+
+var enReview = reviewSeed{
+	name:   "first_timer",
+	title:  "Hi from a long-time lurker",
+	body:   "Been reading for about a month and finally signed up. I mostly tinker with old film cameras. **Glad to be here.**\n\nIs there a thread about scanning film at home?",
+	reply:  "Took me a while to follow, but it finally clicked. Thanks for writing this up! Saving it to try later.",
+	spam:   "Lowest prices anywhere, DM me for a coupon → example.com/coupon",
+	reason: "No promo links, please. Message a moderator if you have questions.",
+}
+
+func seedReview(ctx context.Context, svc *forum.Service, admin *ent.User, lang string, now time.Time) error {
+	rv := zhReview
+	if lang == "en" {
+		rv = enReview
+	}
+	was := svc.Now
+	defer func() { svc.Now = was }()
+	at := func(d time.Duration) { svc.Now = func() time.Time { return now.Add(-d) } }
+
+	at(6 * time.Hour)
+	if _, err := svc.SetReviewSettings(ctx, admin, forum.ReviewSettings{Mode: forum.ReviewNew, Posts: forum.ReviewPostsDefault}); err != nil {
+		return fmt.Errorf("先审后发的设置：%w", err)
+	}
+	at(2 * 24 * time.Hour)
+	u, err := svc.Register(ctx, rv.name, "demo-new@example.com", Password, "")
+	if err != nil {
+		return fmt.Errorf("创建用户 %s：%w", rv.name, err)
+	}
+	// 回帖回在最近有人回的主题里；新主题发在第一个不匿名的版块。
+	th, err := svc.DB().Thread.Query().
+		Where(entthread.AnonymousEQ(false), entthread.LockedEQ(false), entthread.DeletedAtIsNil(), entthread.IsWagerEQ(false)).
+		Order(ent.Desc(entthread.FieldLastPostAt), ent.Asc(entthread.FieldID)).First(ctx)
+	if err != nil {
+		return err
+	}
+	boards, err := svc.Boards(ctx)
+	if err != nil {
+		return err
+	}
+	var boardID int
+	for _, b := range boards {
+		if !b.Anonymous {
+			boardID = b.ID
+			break
+		}
+	}
+	held := func(err error) error {
+		if errors.Is(err, forum.ErrHeld) {
+			return nil
+		}
+		if err == nil {
+			return errors.New("应该压下来等审核")
+		}
+		return err
+	}
+
+	at(3 * time.Hour)
+	_, err = svc.Reply(ctx, u, th.ID, rv.spam, 0)
+	var he *forum.HeldError
+	if !errors.As(err, &he) {
+		return fmt.Errorf("%s 回帖（推广）：%w", rv.name, held(err))
+	}
+	at(2 * time.Hour)
+	if _, err := svc.Reject(ctx, admin, he.Item.ID, rv.reason); err != nil {
+		return fmt.Errorf("驳回推广：%w", err)
+	}
+	at(50 * time.Minute)
+	if _, err := svc.CreateThreadIn(ctx, u, forum.ThreadInput{BoardID: boardID, Title: rv.title, Body: rv.body}); held(err) != nil {
+		return fmt.Errorf("%s 发主题：%w", rv.name, held(err))
+	}
+	at(30 * time.Minute)
+	if _, err := svc.Reply(ctx, u, th.ID, rv.reply, 0); held(err) != nil {
+		return fmt.Errorf("%s 回帖：%w", rv.name, held(err))
 	}
 	return nil
 }

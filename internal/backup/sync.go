@@ -53,6 +53,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
@@ -106,6 +107,7 @@ var entityTables = map[string]string{
 	ent.TypeConversation: conversation.Table,
 	ent.TypeThreadWatch:  threadwatch.Table,
 	ent.TypeFollow:       follow.Table,
+	ent.TypeHeldPost:     heldpost.Table,
 	ent.TypeBlock:        block.Table,
 	ent.TypeDiceRoll:     diceroll.Table,
 	ent.TypeDraw:         draw.Table,

@@ -88,6 +88,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /u/{name}/reset-link", s.requireAdmin(s.resetLink))
 	mux.HandleFunc("POST /u/{name}/verify", s.requireAdmin(s.adminVerify))
 	mux.HandleFunc("GET /notifications", s.requireUser(s.notifications))
+	mux.HandleFunc("GET /pending", s.requireUser(s.pending))
+	mux.HandleFunc("POST /pending/{id}/withdraw", s.requireUser(s.withdrawHeld))
 	mux.HandleFunc("POST /notifications/read-all", s.requireUser(s.readAllNotifications))
 	mux.HandleFunc("GET /notifications/bell", s.bell)
 	mux.HandleFunc("GET /notifications/dm", s.dmBadge)
@@ -174,6 +176,11 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/words", s.requireAdmin(s.wordsAdmin))
 	mux.HandleFunc("POST /admin/words", s.requireAdmin(s.wordsSave))
 	mux.HandleFunc("POST /admin/words/test", s.requireAdmin(s.wordsTest))
+	mux.HandleFunc("GET /admin/review", s.requireAnyMod(s.reviewQueue))
+	mux.HandleFunc("POST /admin/review/{id}/approve", s.requireAnyMod(s.reviewApprove))
+	mux.HandleFunc("POST /admin/review/{id}/reject", s.requireAnyMod(s.reviewReject))
+	mux.HandleFunc("GET /admin/review/settings", s.requireAdmin(s.reviewSettings))
+	mux.HandleFunc("POST /admin/review/settings", s.requireAdmin(s.reviewSettingsSave))
 	mux.HandleFunc("GET /admin/reports", s.requireAnyMod(s.reports))
 	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireAnyMod(s.dismissReports))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
@@ -451,6 +458,17 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		s.serverError(w, r, err)
 		return
 	}
+	// 自己还在等审核（或者被驳回了）的回帖，放在最后一页的楼层后面，只给自己看。
+	if page == pages && v.User != nil {
+		hs, err := s.svc.HeldIn(ctx, v.User, t.ID)
+		if err == nil {
+			d.Held, err = s.heldViews(ctx, hs)
+		}
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+	}
 	if page == 1 && t.IsPoll {
 		if d.Poll, err = s.svc.Poll(ctx, t, v.User); err != nil {
 			s.serverError(w, r, err)
@@ -541,7 +559,11 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := s.svc.Reply(ctx, currentUser(ctx), id, body, replyTo)
 	var fe forum.FormError
+	var held *forum.HeldError
 	switch {
+	case errors.As(err, &held):
+		s.replyHeld(w, r, id, held.Item)
+		return
 	case errors.As(err, &fe):
 		s.replyFailed(w, r, id, body, replyTo, fe["body"], http.StatusUnprocessableEntity)
 		return
@@ -763,6 +785,12 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.render(w, r, status, views.NewThreadPage(s.page(r, i18n.T(ctx, "new.heading")), d))
+		return
+	}
+	if errors.Is(err, forum.ErrHeld) {
+		// 压下来等审核了：草稿照样清掉，去"我的待审核"看它。
+		draftDone(w, r, views.DraftNew())
+		redirect(w, r, "/pending?sent=1")
 		return
 	}
 	if err != nil {

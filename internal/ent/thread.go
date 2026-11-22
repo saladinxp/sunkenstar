@@ -111,9 +111,11 @@ type ThreadEdges struct {
 	AnonAliases []*AnonAlias `json:"anon_aliases,omitempty"`
 	// Watches holds the value of the watches edge.
 	Watches []*ThreadWatch `json:"watches,omitempty"`
+	// HeldPosts holds the value of the held_posts edge.
+	HeldPosts []*HeldPost `json:"held_posts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [11]bool
+	loadedTypes [12]bool
 }
 
 // BoardOrErr returns the Board value or an error if the edge
@@ -223,6 +225,15 @@ func (e ThreadEdges) WatchesOrErr() ([]*ThreadWatch, error) {
 		return e.Watches, nil
 	}
 	return nil, &NotLoadedError{edge: "watches"}
+}
+
+// HeldPostsOrErr returns the HeldPosts value or an error if the edge
+// was not loaded in eager-loading.
+func (e ThreadEdges) HeldPostsOrErr() ([]*HeldPost, error) {
+	if e.loadedTypes[11] {
+		return e.HeldPosts, nil
+	}
+	return nil, &NotLoadedError{edge: "held_posts"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -512,6 +523,11 @@ func (_m *Thread) QueryAnonAliases() *AnonAliasQuery {
 // QueryWatches queries the "watches" edge of the Thread entity.
 func (_m *Thread) QueryWatches() *ThreadWatchQuery {
 	return NewThreadClient(_m.config).QueryWatches(_m)
+}
+
+// QueryHeldPosts queries the "held_posts" edge of the Thread entity.
+func (_m *Thread) QueryHeldPosts() *HeldPostQuery {
+	return NewThreadClient(_m.config).QueryHeldPosts(_m)
 }
 
 // Update returns a builder for updating this Thread.

@@ -18,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
@@ -90,6 +91,7 @@ type UserQuery struct {
 	withBlocking          *BlockQuery
 	withBlockedBy         *BlockQuery
 	withInvites           *InviteQuery
+	withHeldPosts         *HeldPostQuery
 	modifiers             []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -941,6 +943,28 @@ func (_q *UserQuery) QueryInvites() *InviteQuery {
 	return query
 }
 
+// QueryHeldPosts chains the current query on the "held_posts" edge.
+func (_q *UserQuery) QueryHeldPosts() *HeldPostQuery {
+	query := (&HeldPostClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(heldpost.Table, heldpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.HeldPostsTable, user.HeldPostsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // First returns the first User entity from the query.
 // Returns a *NotFoundError when no User was found.
 func (_q *UserQuery) First(ctx context.Context) (*User, error) {
@@ -1170,6 +1194,7 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withBlocking:          _q.withBlocking.Clone(),
 		withBlockedBy:         _q.withBlockedBy.Clone(),
 		withInvites:           _q.withInvites.Clone(),
+		withHeldPosts:         _q.withHeldPosts.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -1584,6 +1609,17 @@ func (_q *UserQuery) WithInvites(opts ...func(*InviteQuery)) *UserQuery {
 	return _q
 }
 
+// WithHeldPosts tells the query-builder to eager-load the nodes that are connected to
+// the "held_posts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithHeldPosts(opts ...func(*HeldPostQuery)) *UserQuery {
+	query := (&HeldPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withHeldPosts = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -1662,7 +1698,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [37]bool{
+		loadedTypes = [38]bool{
 			_q.withSessions != nil,
 			_q.withThreads != nil,
 			_q.withLastPostedThreads != nil,
@@ -1700,6 +1736,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withBlocking != nil,
 			_q.withBlockedBy != nil,
 			_q.withInvites != nil,
+			_q.withHeldPosts != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -1979,6 +2016,13 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadInvites(ctx, query, nodes,
 			func(n *User) { n.Edges.Invites = []*Invite{} },
 			func(n *User, e *Invite) { n.Edges.Invites = append(n.Edges.Invites, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withHeldPosts; query != nil {
+		if err := _q.loadHeldPosts(ctx, query, nodes,
+			func(n *User) { n.Edges.HeldPosts = []*HeldPost{} },
+			func(n *User, e *HeldPost) { n.Edges.HeldPosts = append(n.Edges.HeldPosts, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -3099,6 +3143,36 @@ func (_q *UserQuery) loadInvites(ctx context.Context, query *InviteQuery, nodes 
 		node, ok := nodeids[fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "created_by" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadHeldPosts(ctx context.Context, query *HeldPostQuery, nodes []*User, init func(*User), assign func(*User, *HeldPost)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(heldpost.FieldAuthorID)
+	}
+	query.Where(predicate.HeldPost(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.HeldPostsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AuthorID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "author_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
 	}

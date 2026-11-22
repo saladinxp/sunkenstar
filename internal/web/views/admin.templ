@@ -176,9 +176,20 @@ templ adminNav(p Page, here string) {
 				aria-current="page"
 			}
 		>{ i18n.T(ctx, "words.heading") }</a>
+		<a
+			href="/admin/review/settings"
+			class={ "admin-nav-out", templ.KV("on", here == "review") }
+			if here == "review" {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, "review.heading") }</a>
 		<a href="/admin/reports" class="admin-nav-out">
 			{ i18n.T(ctx, "mod.tab.reports") }
-			@reportCount(p)
+			@openReports(p)
+		</a>
+		<a href="/admin/review" class="admin-nav-out">
+			{ i18n.T(ctx, "mod.tab.review") }
+			@heldOpen(p)
 		</a>
 		<a href="/admin/bans" class="admin-nav-out">{ i18n.T(ctx, "mod.tab.bans") }</a>
 	</nav>
@@ -788,7 +799,11 @@ templ modHead(p Page, on ModTab) {
 	<nav class="seg mod-tabs" aria-label={ i18n.T(ctx, "nav.mod") }>
 		<a href="/admin/reports" class={ templ.KV("on", on == TabReports) }>
 			{ i18n.T(ctx, "mod.tab.reports") }
-			@reportCount(p)
+			@openReports(p)
+		</a>
+		<a href="/admin/review" class={ templ.KV("on", on == TabReview) }>
+			{ i18n.T(ctx, "mod.tab.review") }
+			@heldOpen(p)
 		</a>
 		if p.SiteMod() {
 			<a href="/admin/bans" class={ templ.KV("on", on == TabBans) }>{ i18n.T(ctx, "mod.tab.bans") }</a>
@@ -991,6 +1006,8 @@ templ modLogTable(logs []*ent.ModLog) {
 							<td class="modlog-target">
 								if logTargetURL(l) != "" {
 									<a href={ templ.SafeURL(logTargetURL(l)) }>{ logTargetText(l) }</a>
+								} else if logTargetText(l) != "" {
+									<span>{ logTargetText(l) }</span>
 								}
 								if logFloor(l) > 0 {
 									<span class="muted">· { floorLabel(ctx, logFloor(l)) }</span>
@@ -999,7 +1016,7 @@ templ modLogTable(logs []*ent.ModLog) {
 							<td class="modlog-detail">
 								if logLongText(l) {
 									<details>
-										<summary>{ i18n.T(ctx, "log.old_text") }</summary>
+										<summary>{ i18n.T(ctx, logLongKey(l)) }</summary>
 										<p class="modlog-old">{ l.Detail }</p>
 									</details>
 								} else if l.Action == "thread_edit" {

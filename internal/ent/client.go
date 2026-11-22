@@ -27,6 +27,7 @@ import (
 	"sunkenstar/internal/ent/emojipack"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
 	"sunkenstar/internal/ent/message"
@@ -100,6 +101,8 @@ type Client struct {
 	ExpLog *ExpLogClient
 	// Follow is the client for interacting with the Follow builders.
 	Follow *FollowClient
+	// HeldPost is the client for interacting with the HeldPost builders.
+	HeldPost *HeldPostClient
 	// Identity is the client for interacting with the Identity builders.
 	Identity *IdentityClient
 	// Invite is the client for interacting with the Invite builders.
@@ -181,6 +184,7 @@ func (c *Client) init() {
 	c.EmojiPack = NewEmojiPackClient(c.config)
 	c.ExpLog = NewExpLogClient(c.config)
 	c.Follow = NewFollowClient(c.config)
+	c.HeldPost = NewHeldPostClient(c.config)
 	c.Identity = NewIdentityClient(c.config)
 	c.Invite = NewInviteClient(c.config)
 	c.Message = NewMessageClient(c.config)
@@ -316,6 +320,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		EmojiPack:    NewEmojiPackClient(cfg),
 		ExpLog:       NewExpLogClient(cfg),
 		Follow:       NewFollowClient(cfg),
+		HeldPost:     NewHeldPostClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		Invite:       NewInviteClient(cfg),
 		Message:      NewMessageClient(cfg),
@@ -378,6 +383,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		EmojiPack:    NewEmojiPackClient(cfg),
 		ExpLog:       NewExpLogClient(cfg),
 		Follow:       NewFollowClient(cfg),
+		HeldPost:     NewHeldPostClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		Invite:       NewInviteClient(cfg),
 		Message:      NewMessageClient(cfg),
@@ -436,8 +442,8 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
 		c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji,
-		c.EmojiPack, c.ExpLog, c.Follow, c.Identity, c.Invite, c.Message, c.ModLog,
-		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity, c.Invite, c.Message,
+		c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Session, c.Setting,
 		c.Thread, c.ThreadWatch, c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame,
 		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
@@ -452,8 +458,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
 		c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji,
-		c.EmojiPack, c.ExpLog, c.Follow, c.Identity, c.Invite, c.Message, c.ModLog,
-		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity, c.Invite, c.Message,
+		c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Session, c.Setting,
 		c.Thread, c.ThreadWatch, c.Tip, c.Upload, c.User, c.UserBadge, c.UserFrame,
 		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
@@ -497,6 +503,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ExpLog.mutate(ctx, m)
 	case *FollowMutation:
 		return c.Follow.mutate(ctx, m)
+	case *HeldPostMutation:
+		return c.HeldPost.mutate(ctx, m)
 	case *IdentityMutation:
 		return c.Identity.mutate(ctx, m)
 	case *InviteMutation:
@@ -3129,6 +3137,171 @@ func (c *FollowClient) mutate(ctx context.Context, m *FollowMutation) (Value, er
 		return (&FollowDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Follow mutation op: %q", m.Op())
+	}
+}
+
+// HeldPostClient is a client for the HeldPost schema.
+type HeldPostClient struct {
+	config
+}
+
+// NewHeldPostClient returns a client for the HeldPost from the given config.
+func NewHeldPostClient(c config) *HeldPostClient {
+	return &HeldPostClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `heldpost.Hooks(f(g(h())))`.
+func (c *HeldPostClient) Use(hooks ...Hook) {
+	c.hooks.HeldPost = append(c.hooks.HeldPost, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `heldpost.Intercept(f(g(h())))`.
+func (c *HeldPostClient) Intercept(interceptors ...Interceptor) {
+	c.inters.HeldPost = append(c.inters.HeldPost, interceptors...)
+}
+
+// Create returns a builder for creating a HeldPost entity.
+func (c *HeldPostClient) Create() *HeldPostCreate {
+	mutation := newHeldPostMutation(c.config, OpCreate)
+	return &HeldPostCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of HeldPost entities.
+func (c *HeldPostClient) CreateBulk(builders ...*HeldPostCreate) *HeldPostCreateBulk {
+	return &HeldPostCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *HeldPostClient) MapCreateBulk(slice any, setFunc func(*HeldPostCreate, int)) *HeldPostCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &HeldPostCreateBulk{err: fmt.Errorf("calling to HeldPostClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*HeldPostCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &HeldPostCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for HeldPost.
+func (c *HeldPostClient) Update() *HeldPostUpdate {
+	mutation := newHeldPostMutation(c.config, OpUpdate)
+	return &HeldPostUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *HeldPostClient) UpdateOne(_m *HeldPost) *HeldPostUpdateOne {
+	mutation := newHeldPostMutation(c.config, OpUpdateOne, withHeldPost(_m))
+	return &HeldPostUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *HeldPostClient) UpdateOneID(id int) *HeldPostUpdateOne {
+	mutation := newHeldPostMutation(c.config, OpUpdateOne, withHeldPostID(id))
+	return &HeldPostUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for HeldPost.
+func (c *HeldPostClient) Delete() *HeldPostDelete {
+	mutation := newHeldPostMutation(c.config, OpDelete)
+	return &HeldPostDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *HeldPostClient) DeleteOne(_m *HeldPost) *HeldPostDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *HeldPostClient) DeleteOneID(id int) *HeldPostDeleteOne {
+	builder := c.Delete().Where(heldpost.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &HeldPostDeleteOne{builder}
+}
+
+// Query returns a query builder for HeldPost.
+func (c *HeldPostClient) Query() *HeldPostQuery {
+	return &HeldPostQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeHeldPost},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a HeldPost entity by its id.
+func (c *HeldPostClient) Get(ctx context.Context, id int) (*HeldPost, error) {
+	return c.Query().Where(heldpost.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *HeldPostClient) GetX(ctx context.Context, id int) *HeldPost {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryAuthor queries the author edge of a HeldPost.
+func (c *HeldPostClient) QueryAuthor(_m *HeldPost) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(heldpost.Table, heldpost.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, heldpost.AuthorTable, heldpost.AuthorColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryThread queries the thread edge of a HeldPost.
+func (c *HeldPostClient) QueryThread(_m *HeldPost) *ThreadQuery {
+	query := (&ThreadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(heldpost.Table, heldpost.FieldID, id),
+			sqlgraph.To(thread.Table, thread.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, heldpost.ThreadTable, heldpost.ThreadColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *HeldPostClient) Hooks() []Hook {
+	return c.hooks.HeldPost
+}
+
+// Interceptors returns the client interceptors.
+func (c *HeldPostClient) Interceptors() []Interceptor {
+	return c.inters.HeldPost
+}
+
+func (c *HeldPostClient) mutate(ctx context.Context, m *HeldPostMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&HeldPostCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&HeldPostUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&HeldPostUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&HeldPostDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown HeldPost mutation op: %q", m.Op())
 	}
 }
 
@@ -6104,6 +6277,22 @@ func (c *ThreadClient) QueryWatches(_m *Thread) *ThreadWatchQuery {
 	return query
 }
 
+// QueryHeldPosts queries the held_posts edge of a Thread.
+func (c *ThreadClient) QueryHeldPosts(_m *Thread) *HeldPostQuery {
+	query := (&HeldPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, id),
+			sqlgraph.To(heldpost.Table, heldpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.HeldPostsTable, thread.HeldPostsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ThreadClient) Hooks() []Hook {
 	return c.hooks.Thread
@@ -7324,6 +7513,22 @@ func (c *UserClient) QueryInvites(_m *User) *InviteQuery {
 	return query
 }
 
+// QueryHeldPosts queries the held_posts edge of a User.
+func (c *UserClient) QueryHeldPosts(_m *User) *HeldPostQuery {
+	query := (&HeldPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(heldpost.Table, heldpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.HeldPostsTable, user.HeldPostsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -8328,18 +8533,18 @@ type (
 	hooks struct {
 		AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
 		Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
-		Identity, Invite, Message, ModLog, Notification, Passkey, Poll, PollOption,
-		PollVote, Post, PostRevision, Reaction, Report, Salvage, Session, Setting,
-		Thread, ThreadWatch, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager,
-		WagerBet, WagerOption []ent.Hook
+		HeldPost, Identity, Invite, Message, ModLog, Notification, Passkey, Poll,
+		PollOption, PollVote, Post, PostRevision, Reaction, Report, Salvage, Session,
+		Setting, Thread, ThreadWatch, Tip, Upload, User, UserBadge, UserFrame,
+		UserToken, Wager, WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
 		AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
 		Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
-		Identity, Invite, Message, ModLog, Notification, Passkey, Poll, PollOption,
-		PollVote, Post, PostRevision, Reaction, Report, Salvage, Session, Setting,
-		Thread, ThreadWatch, Tip, Upload, User, UserBadge, UserFrame, UserToken, Wager,
-		WagerBet, WagerOption []ent.Interceptor
+		HeldPost, Identity, Invite, Message, ModLog, Notification, Passkey, Poll,
+		PollOption, PollVote, Post, PostRevision, Reaction, Report, Salvage, Session,
+		Setting, Thread, ThreadWatch, Tip, Upload, User, UserBadge, UserFrame,
+		UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

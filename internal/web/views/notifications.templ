@@ -52,6 +52,12 @@ templ NotificationsPage(p Page, d NotificationsData) {
 					}
 				</a>
 			</nav>
+			if p.HeldPending > 0 {
+				<p class="callout callout-row held-callout">
+					<span>{ i18n.T(ctx, "held.callout", p.HeldPending) }</span>
+					<a class="btn btn-sm" href="/pending">{ i18n.T(ctx, "held.bar_link") }</a>
+				</p>
+			}
 			@newBadges(d.Me, d.Badges)
 			if len(d.Items) == 0 && d.Unread {
 				<p class="empty">{ i18n.T(ctx, "notif.empty_unread") }</p>
@@ -78,6 +84,11 @@ templ notifItem(n *ent.Notification) {
 				<span class="av notif-sunk" aria-hidden="true">
 					@sunkGlyph("18")
 				</span>
+			} else if n.Kind == notification.KindApproved {
+				// 审核通过不说是哪个版主，头像换成一个勾
+				<span class="av notif-ok" aria-hidden="true">
+					@heldGlyph("ok")
+				</span>
 			} else {
 				<span class={ w.avClass("") } aria-hidden="true">{ w.glyph() }</span>
 			}
@@ -86,6 +97,8 @@ templ notifItem(n *ent.Notification) {
 				<span class="notif-line">
 					if n.Kind == notification.KindSalvage {
 						<b>{ i18n.T(ctx, "sunk.today") }</b>
+					} else if n.Kind == notification.KindApproved {
+						<b>{ i18n.T(ctx, "review.notif_who") }</b>
 					} else {
 						if w.Anon {
 							<b class="anon-name">{ w.Name }</b>

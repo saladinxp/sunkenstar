@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
@@ -32,7 +33,8 @@ import (
 //   - 名字改成 deleted-<ID>（原来的名字空出来，别人可以注册），邮箱改成一个收不到信的地址，
 //     密码、Passkey、第三方账号、登录着的会话、邮件里的链接都删掉，以后谁也登录不了这个账号；
 //   - 简介、头衔、头像框、角色、版主、封禁记录、经验、星砂、签到清空；
-//   - 收藏、关注的帖子、关注和屏蔽（两个方向）、通知（收到的和他引起的）、签到和经验星砂流水、勋章删掉；
+//   - 收藏、关注的帖子、关注和屏蔽（两个方向）、通知（收到的和他引起的）、签到和经验星砂流水、勋章、
+//     还在等审核和被驳回的帖子删掉；
 //   - 表态、投票、竞猜下注、打赏、匿名代号、举报留着：它们是别人帖子上的数字和记录，不带名字。
 //
 // 注销不能撤销。想留一份的话先导出（export.go）。
@@ -101,6 +103,7 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			func() (int, error) { return tx.CoinLog.Delete().Where(coinlog.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.UserBadge.Delete().Where(userbadge.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.UserFrame.Delete().Where(userframe.UserID(id)).Exec(ctx) },
+			func() (int, error) { return tx.HeldPost.Delete().Where(heldpost.AuthorID(id)).Exec(ctx) },
 		}
 		for _, del := range dels {
 			if _, err := del(); err != nil {
