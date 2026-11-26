@@ -19,6 +19,7 @@ import (
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/turnstile"
 	"sunkenstar/internal/video"
 )
 
@@ -118,9 +119,22 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 
 // csp 只允许本站的脚本和样式，所以页面里没有内联脚本和内联样式。
 // iframe 只能来自支持的视频网站的播放器域名；视频直链可以是任何 https 地址（和图片一样）。
-var csp = "default-src 'self'; img-src 'self' https: data:; media-src 'self' https:; " +
-	"frame-src https://" + strings.Join(video.FrameHosts, " https://") + "; " +
-	"style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+var csp = buildCSP("")
+
+// cspCaptcha 是带人机验证框的页面用的（见 captcha.go）：多放行 Cloudflare Turnstile 的脚本和 iframe，别的页面不放行。
+var cspCaptcha = buildCSP(turnstile.Origin)
+
+// buildCSP 拼出 Content-Security-Policy，extra 是脚本和 iframe 都要多放行的地址。
+func buildCSP(extra string) string {
+	script, frame := "'self'", "https://"+strings.Join(video.FrameHosts, " https://")
+	if extra != "" {
+		script += " " + extra
+		frame += " " + extra
+	}
+	return "default-src 'self'; img-src 'self' https: data:; media-src 'self' https:; " +
+		"frame-src " + frame + "; " +
+		"style-src 'self'; script-src " + script + "; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}
 
 // securityHeaders 加上安全响应头。
 func securityHeaders(next http.Handler) http.Handler {

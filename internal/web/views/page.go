@@ -71,6 +71,8 @@ type Page struct {
 
 	RegisterClosed bool // 本站关闭了注册（只对没登录的人有值）：藏起所有"注册"入口
 
+	Captcha string // 这一页的表单要过人机验证时是 Turnstile 的 site key：页面最后加载 Cloudflare 的脚本，见 captchaBox
+
 	// 给搜索引擎和分享用的（见 seo.go），页面上看不见。
 	Origin    string     // 站点对外的地址（结尾没有 /），拼绝对地址用
 	Canonical string     // 这一页的规范地址（站内路径和查询串），空表示不写

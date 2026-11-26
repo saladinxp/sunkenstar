@@ -181,6 +181,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/review/{id}/reject", s.requireAnyMod(s.reviewReject))
 	mux.HandleFunc("GET /admin/review/settings", s.requireAdmin(s.reviewSettings))
 	mux.HandleFunc("POST /admin/review/settings", s.requireAdmin(s.reviewSettingsSave))
+	mux.HandleFunc("GET /admin/captcha", s.requireAdmin(s.captchaAdmin))
+	mux.HandleFunc("POST /admin/captcha", s.requireAdmin(s.captchaSave))
 	mux.HandleFunc("GET /admin/reports", s.requireAnyMod(s.reports))
 	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireAnyMod(s.dismissReports))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
@@ -721,7 +723,11 @@ func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
 	if t, ok := s.topicForForm(r.Context(), r.URL.Query().Get("topic")); ok {
 		d.Topic, d.Title = &t, t.Text
 	}
-	s.render(w, r, http.StatusOK, views.NewThreadPage(s.page(r, i18n.T(r.Context(), "new.heading")), d))
+	p := s.page(r, i18n.T(r.Context(), "new.heading"))
+	if !captchaExempt(p.User) {
+		s.withCaptcha(w, r, &p, forum.CaptchaThread)
+	}
+	s.render(w, r, http.StatusOK, views.NewThreadPage(p, d))
 }
 
 func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
@@ -768,14 +774,17 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusUnprocessableEntity
 	var err error
 	var t *ent.Thread
+	me := currentUser(ctx)
 	if !s.allow(s.postLimit, r) {
 		err, status = forum.FormError{"body": "err.rate_limited"}, http.StatusTooManyRequests
+	} else if msg, code := s.checkThreadCaptcha(r, me); msg != "" {
+		err, status = forum.FormError{"captcha": msg}, code
 	} else {
 		in := forum.ThreadInput{BoardID: d.BoardID, Title: d.Title, Body: d.Body, Poll: poll, Wager: wager}
 		if d.Topic != nil {
 			in.TopicDay = d.Topic.Day
 		}
-		t, err = s.svc.CreateThreadIn(ctx, currentUser(ctx), in)
+		t, err = s.svc.CreateThreadIn(ctx, me, in)
 	}
 	var fe forum.FormError
 	if errors.As(err, &fe) {
@@ -784,7 +793,11 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		s.render(w, r, status, views.NewThreadPage(s.page(r, i18n.T(ctx, "new.heading")), d))
+		p := s.page(r, i18n.T(ctx, "new.heading"))
+		if !captchaExempt(me) {
+			s.withCaptcha(w, r, &p, forum.CaptchaThread)
+		}
+		s.render(w, r, status, views.NewThreadPage(p, d))
 		return
 	}
 	if errors.Is(err, forum.ErrHeld) {
@@ -937,7 +950,9 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 		d.Errors = map[string]string{"form": key}
 	}
 	d.Moved = r.URL.Query().Get("moved") == "1"
-	s.render(w, r, http.StatusOK, views.LoginPage(s.authPage(r, i18n.T(r.Context(), "auth.login_heading")), d))
+	p := s.authPage(r, i18n.T(r.Context(), "auth.login_heading"))
+	s.withCaptcha(w, r, &p, forum.CaptchaLogin)
+	s.render(w, r, http.StatusOK, views.LoginPage(p, d))
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -949,10 +964,17 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	d.OAuth = s.oauthButtons(d.Next)
 	fail := func(status int, errs map[string]string) {
 		d.Errors = errs
-		s.render(w, r, status, views.LoginPage(s.authPage(r, i18n.T(ctx, "auth.login_heading")), d))
+		p := s.authPage(r, i18n.T(ctx, "auth.login_heading"))
+		s.withCaptcha(w, r, &p, forum.CaptchaLogin)
+		s.render(w, r, status, views.LoginPage(p, d))
 	}
 	if !s.allow(s.authLimit, r) {
 		fail(http.StatusTooManyRequests, map[string]string{"form": "err.rate_limited"})
+		return
+	}
+	// 先过人机验证再看密码：机器拿不到"密码对不对"的回答。
+	if msg, status := s.checkCaptcha(r, forum.CaptchaLogin); msg != "" {
+		fail(status, map[string]string{"captcha": msg})
 		return
 	}
 	u, err := s.svc.Authenticate(ctx, d.Login, r.PostFormValue("password"))
@@ -994,10 +1016,12 @@ func (s *Server) registerForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := views.AuthData{Next: next, FirstUser: first, Mode: mode, Invite: pendingInvite(w, r)}
+	p := s.authPage(r, i18n.T(ctx, "auth.register_heading"))
 	if first || mode != forum.RegisterClosed {
 		d.OAuth = s.oauthButtons(next)
+		s.withCaptcha(w, r, &p, forum.CaptchaRegister)
 	}
-	s.render(w, r, http.StatusOK, views.RegisterPage(s.authPage(r, i18n.T(ctx, "auth.register_heading")), d))
+	s.render(w, r, http.StatusOK, views.RegisterPage(p, d))
 }
 
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
@@ -1015,13 +1039,20 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		d.Errors = errs
 		d.FirstUser, _ = s.svc.IsFirstUser(ctx)
 		d.Mode, _ = s.svc.RegisterMode(ctx)
+		p := s.authPage(r, i18n.T(ctx, "auth.register_heading"))
 		if d.FirstUser || d.Mode != forum.RegisterClosed {
 			d.OAuth = s.oauthButtons(d.Next)
+			s.withCaptcha(w, r, &p, forum.CaptchaRegister)
 		}
-		s.render(w, r, status, views.RegisterPage(s.authPage(r, i18n.T(ctx, "auth.register_heading")), d))
+		s.render(w, r, status, views.RegisterPage(p, d))
 	}
 	if !s.allow(s.authLimit, r) {
 		fail(http.StatusTooManyRequests, map[string]string{"form": "err.rate_limited"})
+		return
+	}
+	// 先过人机验证再检查用户名、邮箱：机器试不出哪些名字被注册了。
+	if msg, status := s.checkCaptcha(r, forum.CaptchaRegister); msg != "" {
+		fail(status, map[string]string{"captcha": msg})
 		return
 	}
 	u, err := s.svc.Register(ctx, d.Username, d.Email, r.PostFormValue("password"), d.Invite)

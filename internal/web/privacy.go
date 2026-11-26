@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"sunkenstar/internal/forum"
@@ -107,7 +108,7 @@ func (s *Server) policyPage(name string) http.HandlerFunc {
 		}
 		d := views.PolicyData{Name: name, Default: src == ""}
 		if d.Default {
-			src = i18n.T(ctx, "policy."+name+"_default", s.siteName(r))
+			src = s.policyDefault(r, name)
 		}
 		if d.HTML, err = markdown.Render(src); err != nil {
 			s.serverError(w, r, err)
@@ -117,6 +118,21 @@ func (s *Server) policyPage(name string) http.HandlerFunc {
 		p.Canonical = "/" + name
 		s.render(w, r, http.StatusOK, views.PolicyPage(p, d))
 	}
+}
+
+// policyDefault 是自带的默认文本（填上站名）。用着人机验证时，隐私政策在最后一节（"变更"）前面加一节，
+// 说明那几个页面会连 Cloudflare：访客的浏览器信息交给了第三方，要写明。
+func (s *Server) policyDefault(r *http.Request, name string) string {
+	ctx := r.Context()
+	src := i18n.T(ctx, "policy."+name+"_default", s.siteName(r))
+	if name != forum.PolicyPrivacy || !s.captchaUsed(ctx) {
+		return src
+	}
+	extra := i18n.T(ctx, "policy.privacy_turnstile")
+	if i := strings.LastIndex(src, "\n\n## "); i >= 0 {
+		return src[:i] + "\n\n" + extra + src[i:]
+	}
+	return src + "\n\n" + extra
 }
 
 // policiesAdmin 是后台的"隐私和条款"页。
@@ -140,7 +156,7 @@ func (s *Server) renderPolicies(w http.ResponseWriter, r *http.Request, status i
 				return
 			}
 		}
-		d.Rows = append(d.Rows, views.PolicyRow{Name: name, Body: body, Default: i18n.T(ctx, "policy."+name+"_default", s.siteName(r))})
+		d.Rows = append(d.Rows, views.PolicyRow{Name: name, Body: body, Default: s.policyDefault(r, name)})
 	}
 	p := s.page(r, i18n.T(ctx, "policy.admin_heading"))
 	p.NoIndex = true

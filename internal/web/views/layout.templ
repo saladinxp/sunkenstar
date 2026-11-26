@@ -4,6 +4,7 @@ import (
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/theme"
+	"sunkenstar/internal/turnstile"
 )
 
 // Layout 是所有页面的外框：页头、正文、页脚。安装向导（p.Bare）的页头只有站标。
@@ -46,6 +47,10 @@ templ Layout(p Page) {
 			<link rel="stylesheet" href={ AssetURL("skin-" + p.Skin + ".css") }/>
 			<script src={ AssetURL("htmx.min.js") } defer></script>
 			<script src={ AssetURL("app.js") } defer></script>
+			if p.Captcha != "" {
+				// 人机验证：排在 app.js 后面，加载完调用 app.js 里的 ssTurnstile 把验证框渲染出来
+				<script src={ turnstile.ScriptURL } defer></script>
+			}
 		</head>
 		<body { p.bodyAttrs()... } data-video-label={ i18n.T(ctx, "video.label", "{host}") }>
 			<header class="top">

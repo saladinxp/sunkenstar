@@ -26,6 +26,7 @@ import (
 	"sunkenstar/internal/importer"
 	"sunkenstar/internal/mail"
 	"sunkenstar/internal/theme"
+	"sunkenstar/internal/turnstile"
 	"sunkenstar/internal/update"
 	"sunkenstar/internal/upload"
 	"sunkenstar/internal/version"
@@ -87,6 +88,8 @@ type Server struct {
 
 	oauth     map[string]*oauthProvider // 配好了的第三方登录
 	oauthHTTP *http.Client              // 和第三方网站的接口打交道
+
+	captcha *turnstile.Client // 人机验证，配置里没有 key 时为 nil（见 captcha.go）
 }
 
 // New 创建 Server。upd 为 nil 时不提供在线升级；bak 为 nil 时不自动备份，后台仍然可以手动备份。
@@ -148,6 +151,13 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		live:         newLiveHub(),
 		oauth:        newOAuthProviders(cfg),
 		oauthHTTP:    &http.Client{Timeout: 15 * time.Second},
+	}
+	if cfg.Turnstile() {
+		s.captcha = &turnstile.Client{
+			Secret:    cfg.TurnstileSecret,
+			UserAgent: "SunkenStar/" + version.Version,
+			HTTP:      &http.Client{Timeout: 15 * time.Second},
+		}
 	}
 	s.sync = newSyncServer(cfg.DataDir, svc.Gate(), cfg.DBDriver, cfg.DBDSN, log)
 	// 新回复、新通知在事务提交以后推给打开着的页面。

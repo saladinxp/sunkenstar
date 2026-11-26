@@ -56,7 +56,11 @@ func noTrace(w http.ResponseWriter) {
 
 func (s *Server) forgotForm(w http.ResponseWriter, r *http.Request) {
 	d := views.ForgotData{Login: r.URL.Query().Get("login"), Mail: s.mailer != nil}
-	s.render(w, r, http.StatusOK, views.ForgotPage(s.authPage(r, i18n.T(r.Context(), "forgot.heading")), d))
+	p := s.authPage(r, i18n.T(r.Context(), "forgot.heading"))
+	if d.Mail {
+		s.withCaptcha(w, r, &p, forum.CaptchaForgot)
+	}
+	s.render(w, r, http.StatusOK, views.ForgotPage(p, d))
 }
 
 func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
@@ -66,7 +70,11 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	d := views.ForgotData{Login: strings.TrimSpace(r.PostFormValue("login")), Mail: s.mailer != nil}
 	show := func(status int) {
-		s.render(w, r, status, views.ForgotPage(s.authPage(r, i18n.T(ctx, "forgot.heading")), d))
+		p := s.authPage(r, i18n.T(ctx, "forgot.heading"))
+		if d.Mail && !d.Sent {
+			s.withCaptcha(w, r, &p, forum.CaptchaForgot)
+		}
+		s.render(w, r, status, views.ForgotPage(p, d))
 	}
 	if s.mailer == nil {
 		show(http.StatusOK)
@@ -80,6 +88,11 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 	if d.Login == "" {
 		d.Errors = map[string]string{"login": "err.reset_login"}
 		show(http.StatusUnprocessableEntity)
+		return
+	}
+	if msg, status := s.checkCaptcha(r, forum.CaptchaForgot); msg != "" {
+		d.Errors = map[string]string{"captcha": msg}
+		show(status)
 		return
 	}
 	u, token, err := s.svc.RequestReset(ctx, d.Login)

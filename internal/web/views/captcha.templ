@@ -1,0 +1,82 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// captchaBox 是人机验证框，放在提交按钮上面。p.Captcha 为空（这一页不用验证）时什么都不放。
+// 框由 app.js 在 Cloudflare 的脚本加载完以后渲染进 .captcha 里（Cloudflare 往表单里加一个隐藏的令牌输入框）；
+// 加载期间显示"正在加载"，加载不出来时换成提示；没开脚本时 noscript 里说要开脚本。
+// 高度先占住，验证框出来时页面不跳。
+templ captchaBox(p Page, action, errMsg string) {
+	if p.Captcha != "" {
+		<div class={ "field captcha-field", templ.KV("has-err", errMsg != "") }>
+			<div class="captcha" data-captcha={ p.Captcha } data-action={ action } data-lang={ captchaLang(ctx) } data-msg-fail={ i18n.T(ctx, "captcha.load_failed") } data-msg-todo={ i18n.T(ctx, "err.captcha_missing") }>
+				<p class="captcha-wait" role="status" hidden>{ i18n.T(ctx, "captcha.loading") }</p>
+			</div>
+			<noscript><p class="captcha-wait">{ i18n.T(ctx, "captcha.noscript") }</p></noscript>
+			if errMsg != "" {
+				<p class="field-err" role="alert">{ errMsg }</p>
+			}
+		</div>
+	}
+}
+
+// CaptchaAdminPage 是后台的"人机验证"：key 配好了没有，勾选在哪些地方验证。
+templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "captcha")
+			<div class="admin-main captcha-admin">
+				<p class="chip-mono">TURNSTILE</p>
+				<h1 class="form-title">{ i18n.T(ctx, "captcha.heading") }</h1>
+				<p class="inv-intro">{ i18n.T(ctx, "captcha.intro") }</p>
+				if d.Saved {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.saved") }</p>
+				}
+				<div class="card mail-card captcha-status">
+					<p class={ "mail-status", templ.KV("mail-off", !d.Configured) }>
+						<span class="mail-dot" aria-hidden="true"></span>
+						<span>
+							<b>Cloudflare Turnstile</b>
+							if d.Configured {
+								{ i18n.T(ctx, "captcha.on") }
+							} else {
+								{ i18n.T(ctx, "captcha.off") }
+							}
+						</span>
+					</p>
+					if d.Configured {
+						<p class="hint captcha-key">{ i18n.T(ctx, "captcha.site_key") }<code>{ d.SiteKey }</code></p>
+					} else {
+						<p class="hint">{ i18n.T(ctx, "captcha.setup_hint") }</p>
+					}
+				</div>
+				<form method="post" action="/admin/captcha" class="card captcha-form">
+					<fieldset class="captcha-places">
+						<legend>{ i18n.T(ctx, "captcha.places") }</legend>
+						if !d.Configured {
+							<p class="hint captcha-pending">{ i18n.T(ctx, "captcha.pending_note") }</p>
+						}
+						for _, place := range forum.CaptchaPlaces {
+							<label class="check captcha-place">
+								<input type="checkbox" name="place" value={ place } checked?={ d.Settings.On(place) }/>
+								<span>
+									<b>{ i18n.T(ctx, "captcha.place."+place) }</b>
+									<span class="hint">{ i18n.T(ctx, "captcha.place."+place+"_hint") }</span>
+								</span>
+							</label>
+						}
+					</fieldset>
+					<div class="form-actions">
+						<span class="hint">{ i18n.T(ctx, "captcha.save_hint") }</span>
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "captcha.save") }</button>
+					</div>
+				</form>
+				<p class="hint captcha-escape">{ i18n.T(ctx, "captcha.escape") }</p>
+				<p class="hint captcha-escape">{ i18n.T(ctx, "captcha.privacy_hint") }</p>
+			</div>
+		</div>
+	}
+}

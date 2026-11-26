@@ -96,6 +96,11 @@ type Config struct {
 	OAuthDiscordID     string
 	OAuthDiscordSecret string
 
+	// Cloudflare Turnstile 人机验证：在 Cloudflare 后台建一个小组件，填上 site key 和 secret，
+	// 后台的"人机验证"里就能选在哪些地方用。secret 只从环境变量或配置文件读。
+	TurnstileSiteKey string
+	TurnstileSecret  string
+
 	Args []string // 参数后面剩下的位置参数（比如 restore 后面的备份文件）
 
 	File string            // 配置文件的路径：数据目录里的 config.env，或者 SUNKENSTAR_CONFIG 指定的文件（不一定存在）
@@ -254,6 +259,17 @@ func (c *Config) OAuthCallback(provider string) string {
 	return c.BaseURL + "/oauth/" + provider + "/callback"
 }
 
+// Turnstile 说明 Cloudflare Turnstile 的 site key 和 secret 是不是都配好了。
+func (c *Config) Turnstile() bool { return c.TurnstileSiteKey != "" && c.TurnstileSecret != "" }
+
+// checkTurnstile 检查人机验证的配置：site key 和 secret 要成对。
+func (c *Config) checkTurnstile() error {
+	if (c.TurnstileSiteKey == "") != (c.TurnstileSecret == "") {
+		return errors.New("SUNKENSTAR_TURNSTILE_SITE_KEY 和 SUNKENSTAR_TURNSTILE_SECRET 要一起设置")
+	}
+	return nil
+}
+
 // checkOAuth 检查第三方登录的配置：ID 和密钥要成对，还要有对外地址（回调地址按它生成）。
 func (c *Config) checkOAuth() error {
 	for _, a := range c.oauthAll() {
@@ -324,6 +340,8 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	c.OAuthGitHubSecret = os.Getenv("SUNKENSTAR_OAUTH_GITHUB_SECRET")
 	c.OAuthGoogleSecret = os.Getenv("SUNKENSTAR_OAUTH_GOOGLE_SECRET")
 	c.OAuthDiscordSecret = os.Getenv("SUNKENSTAR_OAUTH_DISCORD_SECRET")
+	fs.StringVar(&c.TurnstileSiteKey, "turnstile-site-key", env("SUNKENSTAR_TURNSTILE_SITE_KEY", ""), "Cloudflare Turnstile 的 site key，和 secret 一起设置以后能在后台打开人机验证 (SUNKENSTAR_TURNSTILE_SITE_KEY)")
+	c.TurnstileSecret = os.Getenv("SUNKENSTAR_TURNSTILE_SECRET")
 	verify := fs.String("verify-email", env("SUNKENSTAR_VERIFY_EMAIL", "true"), "配好邮件时，新注册的人要先验证邮箱才能发帖 (SUNKENSTAR_VERIFY_EMAIL)")
 	file := fs.String("config", env("SUNKENSTAR_CONFIG", ""), "配置文件，留空是数据目录里的 "+FileName+" (SUNKENSTAR_CONFIG)")
 	// 上面这些是配置项；extra 加的是子命令自己的参数（比如 upgrade --check），配置文件里不能写。
@@ -442,10 +460,13 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	if _, err := c.Mailer(); err != nil {
 		return nil, err
 	}
-	for _, p := range []*string{&c.OAuthGitHubID, &c.OAuthGoogleID, &c.OAuthDiscordID} {
+	for _, p := range []*string{&c.OAuthGitHubID, &c.OAuthGoogleID, &c.OAuthDiscordID, &c.TurnstileSiteKey, &c.TurnstileSecret} {
 		*p = strings.TrimSpace(*p)
 	}
 	if err := c.checkOAuth(); err != nil {
+		return nil, err
+	}
+	if err := c.checkTurnstile(); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -484,6 +505,7 @@ func (c *Config) applyFile(fs *flag.FlagSet, known map[string]bool, path string)
 		"SUNKENSTAR_OAUTH_GITHUB_SECRET":         &c.OAuthGitHubSecret,
 		"SUNKENSTAR_OAUTH_GOOGLE_SECRET":         &c.OAuthGoogleSecret,
 		"SUNKENSTAR_OAUTH_DISCORD_SECRET":        &c.OAuthDiscordSecret,
+		"SUNKENSTAR_TURNSTILE_SECRET":            &c.TurnstileSecret,
 	}
 	for _, key := range secretKeys {
 		if *secrets[key] != "" {

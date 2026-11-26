@@ -1135,4 +1135,51 @@
     tick();
     setInterval(tick, 1000);
   }
+
+  // ---- 人机验证（Cloudflare Turnstile）----
+  // 要验证的页面最后加载 Cloudflare 的脚本（显式渲染），加载完调用 window.ssTurnstile，把每个 [data-captcha] 渲染成验证框。
+  // 验证过了 Cloudflare 往表单里加一个隐藏的令牌输入框，跟着表单交给服务器核对。
+  var captchas = document.querySelectorAll("[data-captcha]");
+  function captchaNote(box, text) {
+    var p = $(".captcha-wait", box);
+    if (!p) return;
+    p.textContent = text;
+    p.hidden = !text;
+  }
+  if (captchas.length) {
+    captchas.forEach(function (box) {
+      var wait = $(".captcha-wait", box);
+      if (wait) wait.hidden = false; // "正在加载"
+      // 过了一阵还没出来：多半是连不上 Cloudflare，或者被拦广告的插件挡了。
+      setTimeout(function () {
+        if (!box.hasAttribute("data-rendered")) captchaNote(box, box.getAttribute("data-msg-fail"));
+      }, 12000);
+    });
+    // 还没过验证就点了提交：拦下来提醒一句，不然服务器也是退回来，密码还得重输一遍。
+    document.addEventListener("submit", function (e) {
+      var box = e.target.querySelector && e.target.querySelector("[data-captcha][data-rendered]");
+      if (!box || !window.turnstile) return;
+      if (window.turnstile.getResponse(box.getAttribute("data-widget") || undefined)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      captchaNote(box, box.getAttribute("data-msg-todo"));
+    }, true);
+  }
+  window.ssTurnstile = function () {
+    var mode = document.documentElement.getAttribute("data-mode");
+    captchas.forEach(function (box) {
+      if (box.hasAttribute("data-rendered")) return;
+      box.setAttribute("data-rendered", "");
+      captchaNote(box, "");
+      var id = window.turnstile.render(box, {
+        sitekey: box.getAttribute("data-captcha"),
+        action: box.getAttribute("data-action"),
+        language: box.getAttribute("data-lang") || "auto",
+        theme: mode === "dark" || mode === "light" ? mode : "auto",
+        callback: function () { captchaNote(box, ""); },
+        "error-callback": function () { captchaNote(box, box.getAttribute("data-msg-fail")); }
+      });
+      if (id) box.setAttribute("data-widget", id);
+    });
+  };
 })();

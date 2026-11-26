@@ -64,6 +64,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 					@uploadMsg(p)
 					@pollCompose(d)
 					@wagerCompose(d)
+					@captchaBox(p, forum.CaptchaThread, errText(ctx, d.Errors, "captcha"))
 					<div class="form-actions">
 						<span class="compose-tools">
 							@emojiButton("#body")
@@ -233,6 +234,7 @@ templ LoginPage(p Page, d AuthData) {
 						</div>
 						<input id="password" name="password" type="password" required autocomplete="current-password"/>
 					</div>
+					@captchaBox(p, forum.CaptchaLogin, errText(ctx, d.Errors, "captcha"))
 					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.login_heading") }</button>
 				</form>
 				if len(d.OAuth) > 0 || d.Passkey {
@@ -274,7 +276,7 @@ templ RegisterPage(p Page, d AuthData) {
 				if d.closed() {
 					@registerClosed(d)
 				} else {
-					@registerForm(d)
+					@registerForm(p, d)
 					<p class="form-alt">{ i18n.T(ctx, "auth.has_account") } <a href={ loginURL(d.Next) }>{ i18n.T(ctx, "nav.login") }</a></p>
 				}
 			</div>
@@ -298,7 +300,7 @@ templ registerClosed(d AuthData) {
 }
 
 // registerForm 是注册表单。凭邀请码注册时最上面先填邀请码；开放注册时带着邀请链接来的，邀请码藏在表单里。
-templ registerForm(d AuthData) {
+templ registerForm(p Page, d AuthData) {
 	if d.FirstUser {
 		<p class="callout">{ i18n.T(ctx, "auth.first_admin") }</p>
 	} else if d.needInvite() {
@@ -332,6 +334,7 @@ templ registerForm(d AuthData) {
 		@field("password", i18n.T(ctx, "auth.password"), i18n.T(ctx, "auth.password_hint"), errText(ctx, d.Errors, "password")) {
 			<input id="password" name="password" type="password" required minlength="8" autocomplete="new-password"/>
 		}
+		@captchaBox(p, forum.CaptchaRegister, errText(ctx, d.Errors, "captcha"))
 		<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.register_heading") }</button>
 		@policyLinks()
 	</form>
@@ -372,6 +375,7 @@ templ ForgotPage(p Page, d ForgotData) {
 						@field("login", i18n.T(ctx, "auth.login_field"), "", errText(ctx, d.Errors, "login")) {
 							<input id="login" name="login" type="text" value={ d.Login } required autocomplete="username" autofocus/>
 						}
+						@captchaBox(p, forum.CaptchaForgot, errText(ctx, d.Errors, "captcha"))
 						<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "forgot.submit") }</button>
 					</form>
 				}

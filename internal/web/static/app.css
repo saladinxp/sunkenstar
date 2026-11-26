@@ -3241,3 +3241,27 @@ a.post-edited:hover { color: var(--accent); }
   .held-acts > .held-reject input { order: -1; flex: 1 1 100%; height: 36px; }
   .held-acts .held-no { margin-left: auto; }
 }
+/* ---- 人机验证（Cloudflare Turnstile）：提交按钮上面的验证框、后台设置页 ---- */
+/* 验证框的高度先占住（Cloudflare 的框是 65px 高），出来时页面不跳 */
+.captcha-field { margin-bottom: 14px; }
+.captcha { display: flex; flex-direction: column; justify-content: center; min-height: 65px; }
+.captcha iframe { max-width: 100%; }
+.captcha-wait { margin: 0; padding: 10px 12px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); background: var(--soft); color: var(--ink-3); font-size: 13px; line-height: 1.6; }
+.captcha-field .field-err { margin-top: 6px; }
+/* 框出来以后的提示（还没验证就点了提交、框出错）跟表单的错误提示一个样子 */
+.captcha[data-rendered] .captcha-wait { margin-top: 6px; padding: 0; border: 0; background: none; color: var(--p-red); }
+.captcha-status { margin-bottom: 16px; }
+.captcha-key code { overflow-wrap: anywhere; }
+:lang(en) .captcha-key code { margin-left: .3em; } /* 中文的全角冒号自带空白 */
+.captcha-form { padding: 14px; }
+.captcha-places { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.captcha-places legend { margin-bottom: 10px; padding: 0; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.captcha-pending { margin: 0; }
+.captcha-place { align-items: flex-start; color: var(--ink); }
+.captcha-place input { margin-top: 3px; }
+.captcha-place > span { display: flex; flex-direction: column; gap: 3px; }
+.captcha-place b { font-weight: 600; }
+.captcha-place .hint { margin: 0; line-height: 1.6; }
+.captcha-form .form-actions { margin-top: 16px; flex-wrap: wrap; }
+.captcha-form .form-actions .hint { display: block; flex: 1 1 240px; font-family: inherit; font-size: 12px; line-height: 1.6; }
+.captcha-escape { margin: 14px 0 0; font-size: 12.5px; line-height: 1.7; }

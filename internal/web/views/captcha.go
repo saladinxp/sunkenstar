@@ -1,0 +1,24 @@
+package views
+
+import (
+	"context"
+
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// CaptchaAdminData 是后台"人机验证"页。
+type CaptchaAdminData struct {
+	Configured bool   // 配置里有 site key 和 secret
+	SiteKey    string // site key 是公开的（页面上本来就有），照样显示；secret 不显示
+	Settings   forum.CaptchaSettings
+	Saved      bool
+}
+
+// captchaLang 是验证框用的语言：跟着页面走。
+func captchaLang(ctx context.Context) string {
+	if i18n.Lang(ctx) == "en" {
+		return "en"
+	}
+	return "zh-cn"
+}

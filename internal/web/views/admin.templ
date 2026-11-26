@@ -163,6 +163,13 @@ templ adminNav(p Page, here string) {
 			}
 		>{ i18n.T(ctx, "inv.heading") }</a>
 		<a
+			href="/admin/captcha"
+			class={ "admin-nav-out", templ.KV("on", here == "captcha") }
+			if here == "captcha" {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, "captcha.heading") }</a>
+		<a
 			href="/admin/policies"
 			class={ "admin-nav-out", templ.KV("on", here == "policies") }
 			if here == "policies" {

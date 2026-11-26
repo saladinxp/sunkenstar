@@ -12,5 +12,12 @@ func (s *Server) SetOAuthBase(base string) {
 	}
 }
 
+// SetTurnstileURL 把人机验证的核对接口换成假的服务器。
+func (s *Server) SetTurnstileURL(u string) {
+	if s.captcha != nil {
+		s.captcha.URL = u
+	}
+}
+
 // ForgetCaches 清掉"今日看点"的缓存（测试里直接改了数据库以后用）。
 func (s *Server) ForgetCaches() { s.forgetToday() }

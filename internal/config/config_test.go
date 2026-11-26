@@ -543,3 +543,44 @@ func TestOAuth(t *testing.T) {
 		}
 	})
 }
+
+func TestTurnstile(t *testing.T) {
+	c, err := load(t, nil)
+	if err != nil || c.Turnstile() {
+		t.Fatalf("默认不开人机验证：%v", err)
+	}
+	t.Run("配好", func(t *testing.T) {
+		c, err := load(t, map[string]string{"SUNKENSTAR_TURNSTILE_SITE_KEY": " site-key ", "SUNKENSTAR_TURNSTILE_SECRET": "secret"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !c.Turnstile() || c.TurnstileSiteKey != "site-key" || c.TurnstileSecret != "secret" {
+			t.Errorf("配好了：%q %q", c.TurnstileSiteKey, c.TurnstileSecret)
+		}
+	})
+	t.Run("要成对", func(t *testing.T) {
+		_, err := load(t, map[string]string{"SUNKENSTAR_TURNSTILE_SITE_KEY": "k"})
+		if err == nil || !strings.Contains(err.Error(), "SUNKENSTAR_TURNSTILE_SECRET") {
+			t.Errorf("缺 secret：%v", err)
+		}
+	})
+	t.Run("secret 不能写在命令行里", func(t *testing.T) {
+		if _, err := load(t, nil, "--turnstile-secret", "x"); err == nil {
+			t.Error("命令行里不能写 secret")
+		}
+	})
+	t.Run("配置文件", func(t *testing.T) {
+		dir := t.TempDir()
+		body := "SUNKENSTAR_TURNSTILE_SITE_KEY=file-key\nSUNKENSTAR_TURNSTILE_SECRET=file-secret\n"
+		if err := os.WriteFile(filepath.Join(dir, FileName), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := Load([]string{"--data-dir", dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !c.Turnstile() || c.TurnstileSecret != "file-secret" || c.Source("SUNKENSTAR_TURNSTILE_SECRET") != FromFile || c.Source("SUNKENSTAR_TURNSTILE_SITE_KEY") != FromFile {
+			t.Errorf("从配置文件读：%q %q", c.TurnstileSiteKey, c.TurnstileSecret)
+		}
+	})
+}
