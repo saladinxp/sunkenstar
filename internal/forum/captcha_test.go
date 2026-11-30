@@ -18,8 +18,12 @@ func TestCaptchaSettings(t *testing.T) {
 		if err != nil || c != (forum.CaptchaSettings{Register: true, Forgot: true}) {
 			t.Fatalf("默认设置 %+v %v", c, err)
 		}
-		if !c.On(forum.CaptchaRegister) || !c.On(forum.CaptchaForgot) || c.On(forum.CaptchaLogin) || c.On(forum.CaptchaThread) || c.On("reply") {
+		if !c.On(forum.CaptchaRegister) || !c.On(forum.CaptchaForgot) || c.On(forum.CaptchaLogin) || c.On(forum.CaptchaThread) || c.On("reply") || !c.On(forum.CaptchaLoginLink) {
 			t.Errorf("On：%+v", c)
+		}
+		// 发登录链接跟着找回密码那一项。
+		if (forum.CaptchaSettings{Login: true}).On(forum.CaptchaLoginLink) || !(forum.CaptchaSettings{Forgot: true}).On(forum.CaptchaLoginLink) {
+			t.Error("发登录链接要跟着找回密码那一项")
 		}
 		if err := s.SetCaptchaSettings(ctx, alice, forum.CaptchaSettings{}); !errors.Is(err, forum.ErrForbidden) {
 			t.Fatalf("普通成员改设置 %v", err)

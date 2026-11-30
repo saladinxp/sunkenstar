@@ -1111,6 +1111,7 @@ type AuthData struct {
 	Moved     bool               // 安装向导刚从旧站搬完数据：提示用原来的账号登录
 	Mode      string             // 注册方式：open、invite、closed，见 forum.RegisterModes
 	Invite    string             // 邀请码：从邀请链接带来的，或者填过的
+	MailLink  bool               // 配好了邮件：登录页有"用邮件登录"
 }
 
 // OAuthButton 是登录页、注册页上的一个第三方登录按钮。

@@ -67,10 +67,11 @@ func testCover(w, h int) []byte {
 	return b.Bytes()
 }
 
-// waitThread 等到 ok 对主题成立（后台抓封面是异步的），最多 5 秒。
+// waitThread 等到 ok 对主题成立（后台抓封面是异步的），最多 30 秒：
+// race 模式下缩图很慢，5 秒常常不够；正常时一秒多就成立，不会真等这么久。
 func waitThread(t *testing.T, e *env, id int, ok func(*ent.Thread) bool) *ent.Thread {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for {
 		th, err := e.svc.Thread(context.Background(), id)
 		if err != nil {

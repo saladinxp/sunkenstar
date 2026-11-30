@@ -1589,7 +1589,7 @@ var (
 	UserTokensColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "token_hash", Type: field.TypeString, Unique: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reset_password", "verify_email"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reset_password", "verify_email", "login_link"}},
 		{Name: "email", Type: field.TypeString, Size: 254},
 		{Name: "expires_at", Type: field.TypeTime},
 		{Name: "created_at", Type: field.TypeTime},

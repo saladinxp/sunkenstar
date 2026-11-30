@@ -119,6 +119,19 @@ func (s *Server) verifyMail(ctx context.Context, name, to, token string) (mail.M
 	return b.message(to)
 }
 
+// loginLinkMail 是邮件登录的信。next 是登录以后回到的站内页面，带在链接后面（令牌在路径里）。
+func (s *Server) loginLinkMail(ctx context.Context, name, to, token, next string) (mail.Message, error) {
+	b := s.newMail(ctx, name, "mail.login.subj")
+	b.Paras = []string{i18n.T(ctx, "mail.login.body", b.Site)}
+	b.Button = i18n.T(ctx, "mail.login.btn")
+	b.Link = s.cfg.BaseURL + "/login/email/" + url.PathEscape(token)
+	if next != "" && next != "/" {
+		b.Link += "?next=" + url.QueryEscape(next)
+	}
+	b.After = []string{i18n.T(ctx, "mail.login.skip")}
+	return b.message(to)
+}
+
 // passwordChangedMail 是改好密码以后的提醒：万一不是本人改的，本人能马上知道。
 func (s *Server) passwordChangedMail(ctx context.Context, name, to, ip string, at time.Time) (mail.Message, error) {
 	b := s.newMail(ctx, name, "mail.pw.subj")

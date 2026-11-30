@@ -83,7 +83,8 @@ func (r *statusRecorder) Write(b []byte) (int, error) {
 // Unwrap 让 http.ResponseController（以后做 SSE 时会用到）能拿到底层的 ResponseWriter。
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-// logPath 是写进日志的路径：找回密码、验证邮箱链接里的令牌换成省略号，不进日志。
+// logPath 是写进日志的路径：找回密码、验证邮箱、邮件登录链接里的令牌换成省略号，不进日志。
+// 登录链接尤其要紧：谁拿到它，15 分钟内就能登录成链接的主人。
 func logPath(r *http.Request) string {
 	p := r.URL.Path
 	switch {
@@ -91,6 +92,8 @@ func logPath(r *http.Request) string {
 		return "/reset/…"
 	case strings.HasPrefix(p, "/verify/") && p != "/verify/done" && p != "/verify/resend" && p != "/verify/email":
 		return "/verify/…"
+	case strings.HasPrefix(p, "/login/email/"):
+		return "/login/email/…"
 	}
 	return p
 }

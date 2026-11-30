@@ -237,16 +237,19 @@ templ LoginPage(p Page, d AuthData) {
 					@captchaBox(p, forum.CaptchaLogin, errText(ctx, d.Errors, "captcha"))
 					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.login_heading") }</button>
 				</form>
-				if len(d.OAuth) > 0 || d.Passkey {
+				if len(d.OAuth) > 0 || d.Passkey || d.MailLink {
 					<div class="alt-login">
-						if len(d.OAuth) > 0 {
+						// "或者"那条线：有第三方按钮或者邮件登录时一直显示；只有 Passkey 时放在 Passkey 那一块里，跟着它显示。
+						if len(d.OAuth) > 0 || d.MailLink {
 							<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
+						}
+						if len(d.OAuth) > 0 {
 							@oauthButtons(d.OAuth, "oauth.login")
 						}
 						if d.Passkey {
 							// 浏览器支持时由 app.js 显示出来。
 							<div class="pk-login" data-passkey-login data-next={ d.Next } data-msg-wait={ i18n.T(ctx, "passkey.waiting") } data-msg-cancel={ i18n.T(ctx, "passkey.cancelled") } data-msg-site={ i18n.T(ctx, "passkey.wrong_site") } hidden>
-								if len(d.OAuth) == 0 {
+								if len(d.OAuth) == 0 && !d.MailLink {
 									<p class="or-line"><span>{ i18n.T(ctx, "passkey.or") }</span></p>
 								}
 								<button class="btn btn-ghost btn-block pk-btn" type="button">
@@ -255,6 +258,12 @@ templ LoginPage(p Page, d AuthData) {
 								</button>
 								<p class="pk-status" role="status" aria-live="polite" hidden></p>
 							</div>
+						}
+						if d.MailLink {
+							<a class="btn btn-ghost btn-block ml-btn" href={ templ.SafeURL(loginLinkURL(d.Next, d.Login)) }>
+								@mailIcon(18)
+								{ i18n.T(ctx, "maillogin.button") }
+							</a>
 						}
 					</div>
 				}

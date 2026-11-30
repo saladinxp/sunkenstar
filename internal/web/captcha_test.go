@@ -251,6 +251,27 @@ func TestCaptchaFlow(t *testing.T) {
 	if strings.Contains(html, "data-captcha") {
 		t.Error("发完了不该再有验证框")
 	}
+	// 用邮件登录跟着"找回密码"一起验证，但令牌是自己这张表单的。
+	res, html = e.do(e.client(false), "GET", "/login/email", nil, nil)
+	expect(t, res, http.StatusOK)
+	contains(t, "邮件登录页", html, `data-captcha="test-site-key"`, `data-action="login_link"`, turnstileScript)
+	if csp := res.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "https://challenges.cloudflare.com") {
+		t.Errorf("邮件登录页的 CSP 要放行 Cloudflare：%s", csp)
+	}
+	for _, tc := range []struct{ token, msg string }{
+		{"", "请先完成人机验证"},
+		{"ok-forgot", "人机验证没通过或者过期了"}, // 找回密码表单的令牌
+	} {
+		res, html = e.do(e.client(false), "POST", "/login/email", url.Values{"login": {"alice"}, turnstile.Field: {tc.token}}, from("203.0.113.222"))
+		expect(t, res, http.StatusUnprocessableEntity)
+		contains(t, "邮件登录（令牌 "+tc.token+"）", html, tc.msg, `data-action="login_link"`, `value="alice"`)
+	}
+	res, html = e.do(e.client(false), "POST", "/login/email", url.Values{"login": {"alice"}, turnstile.Field: {"ok-login_link"}}, from("203.0.113.223"))
+	expect(t, res, http.StatusOK)
+	contains(t, "邮件登录", html, "登录链接已经发到")
+	if strings.Contains(html, "data-captcha") {
+		t.Error("邮件登录发完了不该再有验证框")
+	}
 
 	// 默认隐私政策：用着人机验证时在"变更"一节前面说明 Cloudflare Turnstile；哪儿都不验证了就不提。
 	res, html = e.do(e.client(false), "GET", "/privacy", nil, nil)

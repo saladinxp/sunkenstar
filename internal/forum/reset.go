@@ -225,7 +225,7 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) (*e
 	return u, err
 }
 
-// CleanupTokens 删除过期的邮件令牌（找回密码、验证邮箱），返回删除的数量。
+// CleanupTokens 删除过期的邮件令牌（找回密码、验证邮箱、邮件登录），返回删除的数量。
 func (s *Service) CleanupTokens(ctx context.Context) (int, error) {
 	return s.db.UserToken.Delete().Where(usertoken.ExpiresAtLT(s.Now())).Exec(ctx)
 }

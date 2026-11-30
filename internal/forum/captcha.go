@@ -17,9 +17,14 @@ const captchaKey = "captcha"
 // 用人机验证的地方。这几个名字也是页面上给小组件设的动作名，核对时对方返回的动作名要对得上。
 const (
 	CaptchaRegister = "register" // 注册（第三方账号注册不用：对方网站已经验证过是人）
-	CaptchaForgot   = "forgot"   // 找回密码时发重置邮件
+	CaptchaForgot   = "forgot"   // 找回密码时发重置邮件；发登录链接的邮件也跟着它（见 CaptchaLoginLink）
 	CaptchaLogin    = "login"    // 用户名和密码登录（Passkey 和第三方账号登录不用）
 	CaptchaThread   = "thread"   // 发新主题（管理员和版主不用）
+
+	// CaptchaLoginLink 是申请邮件登录链接的表单。和找回密码一样是"往账号的邮箱发信"，
+	// 被刷的样子也一样（拿别人的邮箱狂发），所以后台不单列，跟着"找回密码"那一项开关；
+	// 动作名单独一个，找回密码页的令牌拿不到这里来用。
+	CaptchaLoginLink = "login_link"
 )
 
 // CaptchaPlaces 是所有能用人机验证的地方，后台按这个顺序列出来。
@@ -41,7 +46,7 @@ func (c CaptchaSettings) On(place string) bool {
 	switch place {
 	case CaptchaRegister:
 		return c.Register
-	case CaptchaForgot:
+	case CaptchaForgot, CaptchaLoginLink:
 		return c.Forgot
 	case CaptchaLogin:
 		return c.Login

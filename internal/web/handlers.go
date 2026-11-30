@@ -105,6 +105,10 @@ func (s *Server) routes() *http.ServeMux {
 
 	mux.HandleFunc("GET /login", s.loginForm)
 	mux.HandleFunc("POST /login", s.login)
+	mux.HandleFunc("GET /login/email", s.loginLinkForm)
+	mux.HandleFunc("POST /login/email", s.loginLinkRequest)
+	mux.HandleFunc("GET /login/email/{token}", s.loginLinkConfirm)
+	mux.HandleFunc("POST /login/email/{token}", s.loginLinkUse)
 	mux.HandleFunc("GET /register", s.registerForm)
 	mux.HandleFunc("POST /register", s.register)
 	mux.HandleFunc("POST /logout", s.logout)
@@ -944,7 +948,7 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
 	}
-	d := views.AuthData{Next: next, Passkey: s.webAuthn(r) != nil, OAuth: s.oauthButtons(next)}
+	d := views.AuthData{Next: next, Passkey: s.webAuthn(r) != nil, OAuth: s.oauthButtons(next), MailLink: s.mailer != nil}
 	// 第三方登录失败跳回来时带着错误代码。
 	if key := oauthErrs[r.URL.Query().Get("e")]; key != "" {
 		d.Errors = map[string]string{"form": key}
@@ -960,7 +964,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	d := views.AuthData{Login: r.PostFormValue("login"), Next: safeNext(r.PostFormValue("next")), Passkey: s.webAuthn(r) != nil}
+	d := views.AuthData{Login: r.PostFormValue("login"), Next: safeNext(r.PostFormValue("next")), Passkey: s.webAuthn(r) != nil, MailLink: s.mailer != nil}
 	d.OAuth = s.oauthButtons(d.Next)
 	fail := func(status int, errs map[string]string) {
 		d.Errors = errs

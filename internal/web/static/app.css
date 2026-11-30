@@ -3265,3 +3265,17 @@ a.post-edited:hover { color: var(--accent); }
 .captcha-form .form-actions { margin-top: 16px; flex-wrap: wrap; }
 .captcha-form .form-actions .hint { display: block; flex: 1 1 240px; font-family: inherit; font-size: 12px; line-height: 1.6; }
 .captcha-escape { margin: 14px 0 0; font-size: 12.5px; line-height: 1.7; }
+
+/* ---- 邮件登录：登录页的按钮、"用邮件登录"页发出去以后的样子、链接打开的确认页 ---- */
+.ml-btn { justify-content: center; gap: 8px; margin-top: 10px; }
+/* 紧跟在"或者"那条线后面的不再空一截（Passkey 那一块没显示出来时也算紧跟） */
+.alt-login .or-line + .pk-login, .alt-login .or-line + .ml-btn, .alt-login .or-line + .pk-login[hidden] + .ml-btn { margin-top: 0; }
+.ml-sent { padding: 6px 0 2px; text-align: center; }
+.ml-sent-mark { display: inline-grid; place-items: center; width: 56px; height: 56px; margin-bottom: 12px; border: 1px solid var(--accent-line); border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.ml-sent-title { margin: 0 0 6px; font-size: 16px; font-weight: 650; }
+.ml-sent-text { max-width: 36ch; margin: 0 auto; color: var(--ink-2); font-size: 13.5px; line-height: 1.7; text-wrap: balance; }
+.ml-tip { margin: 14px 0 0; line-height: 1.65; }
+.ml-sent + .ml-tip { text-align: center; text-wrap: balance; }
+.ml-who { display: flex; align-items: center; gap: 10px; margin: -8px 0 18px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font-size: 15px; }
+.ml-who b { min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+.ml-switch { margin: -6px 0 16px; line-height: 1.65; }
