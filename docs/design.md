@@ -71,7 +71,7 @@
 2. 能放在反向代理后面运行：端口可配，只信任配置里列出的代理发来的 `X-Forwarded-For`。
 3. SSE 响应自动带上 `X-Accel-Buffering: no`，面板的 Nginx 或 OpenResty 不会缓冲推送内容。
 4. 所有数据放在一个目录里（默认 `./data`），方便用面板的"备份目录"做定时备份。
-5. 支持装在子路径下（后续加）。
+5. 支持装在子路径下：`SUNKENSTAR_BASE_URL` 写成 `https://example.com/forum`（见第 10 节"装在子路径下"）。
 6. 自带 `healthcheck` 子命令，可以在不带 shell 的镜像里做健康检查。
 
 ## 4. 数据库
@@ -962,6 +962,28 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - **测试**：`turnstile` 包用假的核对接口测各种返回和请求格式；网页测试用 `SetTurnstileURL` 换成假接口（令牌 `ok-<动作>` 通过并返回这个动作），走一遍四个地方、管理员和版主免验证、CSP 只在这几页放宽、空令牌不送出去、核对不了写日志、隐私政策那一节。截图检查时用 Playwright 把 `api.js` 换成假的小组件，演示站不连 Cloudflare。
 - **没核实的地方**：写这部分时容器里打不开 Cloudflare 的文档站，接口地址、表单字段、返回字段和错误码是按记忆写的，都集中在 `internal/turnstile` 里；正式用之前要拿真 key 在正式域名上走一遍注册。
 
+### 装在子路径下
+
+- **配置**：`SUNKENSTAR_BASE_URL` 可以带路径（`config.ParseBaseURL`）。只收 http 和 https，要有主机，不能有用户名密码、查询串和 `#`；路径去掉末尾的 `/`，每一段非空、不是 `.` 或 `..`，只能用 `A-Z a-z 0-9 - _ . ~`（不收百分号编码，免得同一个前缀有几种写法），最长 100 个字符。不合规时返回 `ErrBasePath`，启动报错，向导里提示 `setup.err_base_path`。`Config.BasePath()` 是路径（装在根上是空），`Config.Origin()` 是 `scheme://host`；跨站请求防护信任的来源和 Passkey 的来源都用它（浏览器的来源不带路径）。
+- **思路**：站内的东西一律还是根路径的写法，包括路由、模板、数据库里存的正文 HTML（`/uploads/…`、`/u/名字`）和 `next` 参数。前缀只在进出的边上加减，都在一个中间件 `withBasePath`（`internal/web/basepath.go`）里。论坛和安装向导各套一层，套在最外面；装在根上（前缀为空）时不套，和以前一字不差。这样不用改几百处地址，也不用迁移数据库里的正文；换子路径只要改配置再重启。
+- **进来的请求**：路径以前缀开头时去掉前缀（`URL.Path` 和 `RawPath` 一起去）；不以前缀开头的照常处理。所以反向代理去掉了前缀（Caddy 的 `handle_path`、Traefik 的 StripPrefix、Nginx 的 `proxy_pass …/`）也能用，本机的 `/healthz` 也不用带前缀。日志里记的是去掉前缀以后的路径，令牌照旧脱敏。
+- **出去的响应**：
+  - `Location`、`HX-Redirect`、`HX-Location` 里以 `/` 开头的地址加前缀。
+  - 每个 `Set-Cookie` 的 `Path` 换成带前缀的（`/` → `/forum`，`/oauth` → `/forum/oauth`，没写 Path 的补上），同一个域名下的两个论坛登录互不相干。
+  - `text/html` 的响应整页攒下来（去掉 `Content-Length`，改完再算），把 `href`、`src`、`action`、`formaction`、`poster`、`data-live` 和 `hx-get/post/put/patch/delete` 里以 `/` 开头的值加上前缀。已经带前缀的、`//主机`、`/\`、完整地址和相对地址不动。HEAD、204、304 和压缩过的正文不改。
+  - 不加前缀的：交回服务器的值（隐藏字段的 `value`、`data-next`、JSON 里的 `redirect`）。服务器收到的还是根路径的写法，`safeNext` 的规矩不变。`text/plain`、JSON 和 SSE 原样发出（SSE 只发 JSON 信号，不带地址）。
+  - 完整地址（规范地址、分享卡片、站点地图、订阅、邮件、OAuth 回调、邀请链接、安装链接）本来就按 `SUNKENSTAR_BASE_URL` 生成，现在里面带着路径。
+- **页面脚本**：`<html data-base="/forum">`。`app.js` 自己拼的地址（上传、Passkey、跳到楼层、就地加载新楼层）用 `site()` 加前缀；偏好 Cookie 和草稿的 Cookie 写 `path=前缀`；表情的"最近用过"和草稿在 localStorage 里的键带上前缀。CSS 里的字体和图片是相对地址，不用改。
+- **其他地方**：
+  - `refererPath` 先去掉 Referer 里的前缀，再交给 `safeNext`（没登录时 POST，登录后跳回来源页）。
+  - `robots.txt` 的 `Disallow` 写完整路径，前面有一段中英文注释，说要把这几行复制到域名根上的 `robots.txt`。
+  - `checkBasePath` 启动时拿路由表试前缀本身和 `前缀/x` 的 GET、POST，撞上 `/` 以外的路由（`/t`、`/admin`、`/static`、`/healthz`……）就报错，免得 `/forum/t/1` 这种地址有两种意思。
+  - 安装向导：事先设好子路径时，向导就在子路径下。没设好、直接连端口装时，"对外网址"可以填带子路径的地址，装好以后的 Cookie 和跳转按新的子路径来（`/forum/admin?welcome=1`）；论坛接手以后在子路径下，直接连端口也认。交接时向导把请求直接交给论坛的处理器，不会套两层。
+- **测试**：
+  - `basepath_internal_test.go` 测去掉前缀、加前缀、Cookie、HTML 改写和撞路由。
+  - `basepath_test.go` 在 `https://forum.example.com/forum` 下注册、传图、发帖、回帖，测没登录的跳转、HTMX 跳转、退出、去掉了前缀的请求、robots.txt、站点地图、订阅、邮件链接；最后顺着链接把整站爬一遍（站长和游客各一遍），查每一页的地址属性都带前缀、`next` 都不带。还测了装在根上时什么都不加、前缀撞路由时起不来、向导的两种装法。
+  - 实测：真的 Nginx（不去前缀）和 Caddy（`handle_path` 去前缀）各挂一个站，浏览器走了登录、传图回帖、实时推送、表情、Passkey（虚拟验证器）添加和登录、邮件登录、切皮肤、后台、退出，还有安装向导的两种装法。
+
 ## 11. 安全
 
 - 密码用 argon2id 哈希（m=19 MiB，t=2，p=1，OWASP 推荐的参数）。
@@ -982,6 +1004,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - 新站的安装向导要填启动日志里的安装码，猜测有限流；装好后向导关闭，安装码作废。配置文件权限是 0600。
 - 异地备份的桶不能和公开的图片桶是同一个（启动时检查），备份包里有邮箱和密码哈希；对象存储的密钥和图片的一样只从环境变量或配置文件读。
 - 人机验证核对不了时不放行（不会因为连不上 Cloudflare 就变成谁都能刷）；只有要验证的页面放宽 CSP，加的也只是 `https://challenges.cloudflare.com`；secret 只从环境变量或配置文件读，核对时不发用户的 IP。
+- 装在子路径下时，前缀只能由字母、数字和 `- _ . ~` 组成，改写 HTML 时不会被拿来注入；交回服务器的 `next` 不加前缀，跳转地址的检查不变。同一个域名下的其他网站和论坛同源，Cookie 的 Path 挡不住同源的脚本，README 里写明只和信得过的网站放在同一个域名下。
 - 向导里搬家时，令牌只发给填的那个主机，只用 https（本机地址除外），旧站跳到别的主机或 http 时不跟过去；上传备份包时先读到正确的安装码才收文件，免得被人拿来塞满硬盘。
 
 ## 12. 海外运营的合规
@@ -1067,3 +1090,4 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - [x] 先审后发（不审、只审新人、都审，命中标记词的也能先审；版务里的待审核队列，通过时照常发出去并通知作者，驳回能写理由；作者有"我的待审核"，等审核的回帖在主题页给自己看一张卡片，能撤回）
 - [x] 人机验证（Cloudflare Turnstile；注册和找回密码默认验证，登录和发新主题在后台打开，管理员和版主发主题不用；核对不了不放行，删掉 key 重启就关；只在这几页放宽 CSP；默认隐私政策自动说明）
 - [x] 邮件登录（配好邮件时登录页多一个入口；链接 15 分钟、一次性，打开后再按一下才登录，回到原来那一页；换账号时退掉旧的；顺便算验证过邮箱；被封禁、已注销的不发；人机验证跟着找回密码）
+- [x] 装在子路径下（`SUNKENSTAR_BASE_URL` 写成 `https://example.com/forum`；站内地址、跳转和 Cookie 在进出的边上加减前缀，数据库不用改；反向代理去不去前缀都行；`robots.txt` 给出要复制到域名根上的几行；前缀撞上论坛的地址时启动报错）

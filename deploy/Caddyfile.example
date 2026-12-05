@@ -7,3 +7,15 @@ forum.example.com {
 	encode @compress zstd gzip
 	reverse_proxy 127.0.0.1:8080
 }
+
+# 装在子路径下（比如 https://example.com/forum/，域名根上是别的网站）时写成下面这样，
+# 并把 SUNKENSTAR_BASE_URL 设成 https://example.com/forum。
+#
+# example.com {
+# 	handle /forum/* {
+# 		@compress not path /forum/live
+# 		encode @compress zstd gzip
+# 		reverse_proxy 127.0.0.1:8080
+# 	}
+# 	# 域名根上的网站写在这里
+# }

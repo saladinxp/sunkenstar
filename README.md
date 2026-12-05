@@ -13,7 +13,7 @@
 ## 特点
 
 - **单个程序文件**：Go 编译，空闲内存几十 MB，1 核 1G 就能跑；不需要 Redis、Node 或 Python。
-- **网页安装**：第一次打开网站就是安装向导，一页填完：选数据库（SQLite 或 PostgreSQL，可以先测试连接）、站名、默认外观、管理员账号。换服务器时也在向导里搬：填上旧站地址和迁移令牌，或者上传备份包，页面上看着一张张表导进来。要填启动日志里的安装码，别人没法抢在你前面装。设置写在数据目录的 `config.env` 里，以后直接改这个文件。
+- **网页安装**：第一次打开网站就是安装向导，一页填完：选数据库（SQLite 或 PostgreSQL，可以先测试连接）、站名、默认外观、管理员账号。换服务器时也在向导里搬：填上旧站地址和迁移令牌，或者上传备份包，页面上看着一张张表导进来。要填启动日志里的安装码，别人没法抢在你前面装。设置写在数据目录的 `config.env` 里，以后直接改这个文件。能装在域名根上，也能装在子路径下（`https://example.com/forum/`）。
 - **两种数据库**：PostgreSQL（推荐）或 SQLite（零配置，适合小站和试用）。同一套测试在两种数据库上都跑。
 - **楼层文化**：楼主、沙发、板凳、地板；表情回应 👍 😂 🍉 🔥 😮；热门、最新回复、新帖三种排序。点某一楼的"引用"，回复框里就放进一段带作者和楼层号的摘要，对方会收到"回复了你"的通知。每层楼下面还能发楼中楼（一行短评论，能回复其中的某个人），先显示 3 条，多了点开看。
 - **签到和等级**：页头的日历按钮每天签到一次，连续签到得的经验更多；发主题、回帖、楼中楼也加经验（每天有上限，帖子被删会扣回）。经验攒够了升级，从"沉星"一路升到"苍穹"共 12 级，名字旁边显示等级；到 6 级能给自己设一个头衔，管理员也能给人设头衔。个人主页的"等级"标签列出全部 12 级和怎么攒经验。
@@ -93,7 +93,7 @@ docker restart sunkenstar
 
 ## 安装
 
-论坛默认只监听本机的 8080 端口，HTTPS 交给面板或反向代理。不管哪种装法，装好以后第一次打开网站都会进入[安装向导](#安装向导)；对外访问地址（`SUNKENSTAR_BASE_URL`，例如 `https://forum.example.com`）可以在向导里填，也可以事先用环境变量设好。
+论坛默认只监听本机的 8080 端口，HTTPS 交给面板或反向代理。不管哪种装法，装好以后第一次打开网站都会进入[安装向导](#安装向导)；对外访问地址（`SUNKENSTAR_BASE_URL`，例如 `https://forum.example.com`）可以在向导里填，也可以事先用环境变量设好。也可以[装在子路径下](#装在子路径下)，比如 `https://example.com/forum/`。
 
 实时提醒用的是一条长连接（`/live`，SSE）。程序会在响应里带上 `X-Accel-Buffering: no`，1Panel、宝塔这些面板的反向代理一般不用改；手写 Nginx 配置时照[示例](deploy/nginx.conf.example)关掉 `proxy_buffering`，`proxy_read_timeout` 不能小于 30 秒（程序每 25 秒发一次心跳）。反向代理最好开 HTTP/2：HTTP/1.1 下浏览器对一个站最多开 6 条连接，推送要占一条（标签页切到后台一分钟后会自动断开）。反向代理没配好时论坛照常能用，只是新回复要刷新才看得到，铃铛两分钟刷新一次。
 
@@ -142,6 +142,52 @@ sudo sh deploy/install.sh ./sunkenstar
 
 用这个仓库的 Dockerfile 部署，或者填构建好的镜像地址；数据卷挂到 `/data`，数据库用面板一键装的 PostgreSQL（在向导里填连接信息，或者用环境变量 `SUNKENSTAR_DB_DRIVER=postgres` 和 `SUNKENSTAR_DB_DSN` 指定）。
 
+### 装在子路径下
+
+论坛可以装在一个网站的子路径下，比如 `https://example.com/forum/`，域名根上放别的网站。
+
+1. **第一次启动之前**，把 `SUNKENSTAR_BASE_URL` 设成带子路径的地址，比如 `SUNKENSTAR_BASE_URL=https://example.com/forum`（写在 `.env`、`/etc/sunkenstar/sunkenstar.env`、面板的环境变量里都行）。启动日志里的安装链接会带着子路径，照着打开就是安装向导。
+
+   没事先设好的话，经过反向代理打开会跳到域名根上的 `/setup`，到不了论坛。这时直接连论坛的端口装：比如在自己电脑上 `ssh -L 8080:127.0.0.1:8080 你的服务器`，打开日志里的 `http://127.0.0.1:8080/setup?code=…`，"对外网址"填 `https://example.com/forum`。装好以后论坛就在子路径下了。
+
+2. 反向代理只把这个子路径转给论坛。Nginx（`proxy_pass` 后面不写路径，请求原样转过去）：
+
+   ```nginx
+   location /forum/ {
+       proxy_pass http://127.0.0.1:8080;
+       proxy_http_version 1.1;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       proxy_set_header X-Forwarded-Proto $scheme;
+       proxy_set_header Connection "";
+       proxy_buffering off;
+       proxy_read_timeout 1h;
+   }
+   ```
+
+   Caddy：
+
+   ```caddyfile
+   example.com {
+   	handle /forum/* {
+   		reverse_proxy 127.0.0.1:8080
+   	}
+   	# 域名根上的网站写在这里
+   }
+   ```
+
+   转发前去掉前缀也行（Nginx 的 `proxy_pass http://127.0.0.1:8080/;`、Caddy 的 `handle_path`、Traefik 的 StripPrefix），两种论坛都认。面板的反向代理里，代理目录（有的叫"路径""前缀"）填 `/forum/`，目标填 `http://127.0.0.1:8080`。`deploy/` 里的两个示例也写了子路径的版本。
+
+3. 子路径的写法：只能用字母、数字和 `- _ . ~`，可以有几层（`/community/forum`）。不能和论坛自己的地址重名（`/t`、`/u`、`/admin`、`/static`、`/uploads` 这些），重名时启动会报错，换一个就行。
+
+还要知道的几件事：
+
+- **robots.txt**：搜索引擎只读域名根上的 `robots.txt`，不读子路径下的。打开 `https://example.com/forum/robots.txt`，里面写好了带子路径的几行（包括站点地图的地址），复制进域名根上的 `robots.txt`。站点地图、订阅、分享卡片、邮件里的地址都带着子路径，不用管。
+- **同一个域名下的别的网站**：它们和论坛是同源的，那些网站页面上的脚本能读论坛的页面、替登录的人操作。论坛的 Cookie 虽然只发给 `/forum/`，但这挡不住同源的脚本。所以只和你信得过的网站放在同一个域名下；不放心就用单独的子域名（`forum.example.com`）。
+- **实时推送**：和装在根上一样，Nginx 要关掉 `proxy_buffering`。
+- **帖子里的链接**：帖子里写的、以 `/` 开头的链接（比如 `[看这里](/t/12)`）算论坛里的地址，显示时会加上子路径。
+- **以后换子路径**（或者从根上搬到子路径下）：改 `SUNKENSTAR_BASE_URL` 再重启就行。数据库里存的图片和站内链接不带子路径，不用改；Passkey 只认域名，照样能用。旧地址不会自动跳到新地址，需要的话在反向代理里加跳转。
+
 ### 安装向导
 
 论坛里还没有任何用户时，打开网站的任何页面都会跳到 `/setup`。一页填完四样东西：
@@ -171,7 +217,7 @@ sudo sh deploy/install.sh ./sunkenstar
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
 | `SUNKENSTAR_ADDR` | `:8080` | 监听地址 |
-| `SUNKENSTAR_BASE_URL` | | 对外访问地址，邮件里的链接、[Passkey](#passkey)、站点地图和订阅都按它 |
+| `SUNKENSTAR_BASE_URL` | | 对外访问地址，邮件里的链接、[Passkey](#passkey)、站点地图和订阅都按它；可以带子路径（`https://example.com/forum`，见[装在子路径下](#装在子路径下)） |
 | `SUNKENSTAR_DATA_DIR` | `./data` | 数据目录 |
 | `SUNKENSTAR_CONFIG` | 数据目录里的 `config.env` | 配置文件的位置 |
 | `SUNKENSTAR_DB_DRIVER` | `sqlite` | `sqlite` 或 `postgres` |
