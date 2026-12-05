@@ -13,7 +13,16 @@ import (
 // app.css 是所有风格共用的部分，skin-<风格>.css 只在用这个风格时加载。
 templ Layout(p Page) {
 	<!DOCTYPE html>
-	<html lang={ i18n.Lang(ctx) } data-skin={ p.Skin } data-theme={ p.Theme } data-mode={ p.Mode } data-density={ p.density() }>
+	<html
+		lang={ i18n.Lang(ctx) }
+		data-skin={ p.Skin }
+		data-theme={ p.Theme }
+		data-mode={ p.Mode }
+		data-density={ p.density() }
+		if p.Base != "" {
+			data-base={ p.Base }
+		}
+	>
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>

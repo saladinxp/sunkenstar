@@ -144,9 +144,9 @@ func TestSetupSQLite(t *testing.T) {
 	expect(t, res, http.StatusForbidden)
 
 	// 表单检查，一次显示所有问题；填过的内容保留
-	res, body = e.do(c, "POST", "/setup", e.form("base_url", "https://forum.example.com/bbs", "username", "a", "password2", "different", "site_name", strings.Repeat("长", 41)), nil)
+	res, body = e.do(c, "POST", "/setup", e.form("base_url", "https://forum.example.com/my bbs", "username", "a", "password2", "different", "site_name", strings.Repeat("长", 41)), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	for _, want := range []string{"子路径", "两次输入的密码不一样", "站名最多 40 个字", "Admin@Example.com"} {
+	for _, want := range []string{"子路径只能由字母、数字", "两次输入的密码不一样", "站名最多 40 个字", "Admin@Example.com"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("表单检查没有 %q", want)
 		}

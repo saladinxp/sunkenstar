@@ -236,7 +236,7 @@ func (s *Server) requireUser(next http.HandlerFunc) http.HandlerFunc {
 				// POST 之后跳回来是没有意义的，跳回来源页面。
 				next = "/"
 				if ref := r.Referer(); ref != "" {
-					next = refererPath(ref)
+					next = refererPath(ref, s.base)
 				}
 			}
 			redirect(w, r, "/login?next="+url.QueryEscape(next))
@@ -326,14 +326,26 @@ func (s *Server) allow(l *limiter, r *http.Request) bool {
 	return l.allow(client(r.Context()).ip)
 }
 
-func refererPath(ref string) string {
+func refererPath(ref, base string) string {
 	i := strings.Index(ref, "://")
 	if i < 0 {
 		return "/"
 	}
 	rest := ref[i+3:]
 	if j := strings.Index(rest, "/"); j >= 0 {
-		return safeNext(rest[j:])
+		p := rest[j:]
+		// 浏览器地址栏里带着子路径的前缀，站内的 next 一律是根路径的写法。
+		if base != "" {
+			if p == base {
+				p = "/"
+			} else if strings.HasPrefix(p, base+"/") || strings.HasPrefix(p, base+"?") {
+				p = strings.TrimPrefix(p, base)
+				if !strings.HasPrefix(p, "/") {
+					p = "/" + p
+				}
+			}
+		}
+		return safeNext(p)
 	}
 	return "/"
 }

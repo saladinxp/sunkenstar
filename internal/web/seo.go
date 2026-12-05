@@ -29,9 +29,13 @@ var robotsDisallow = []string{
 
 func (s *Server) robots(w http.ResponseWriter, r *http.Request) {
 	var b strings.Builder
+	if s.base != "" {
+		// 搜索引擎只读域名根上的 robots.txt。装在子路径下时这一份读不到，按完整路径写好，给站长抄过去。
+		b.WriteString("# 搜索引擎只读域名根上的 /robots.txt：把下面几行加进那个文件。\n# Search engines only read /robots.txt at the domain root: add the lines below to that file.\n")
+	}
 	b.WriteString("User-agent: *\n")
 	for _, p := range robotsDisallow {
-		b.WriteString("Disallow: " + p + "\n")
+		b.WriteString("Disallow: " + s.base + p + "\n")
 	}
 	site, _ := s.siteURL(r)
 	b.WriteString("\nSitemap: " + strings.TrimRight(site, "/") + "/sitemap.xml\n")

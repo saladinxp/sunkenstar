@@ -4,6 +4,12 @@
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
 
+  // 装在子路径下时（<html data-base="/forum">），这里自己拼的站内地址要加上前缀；
+  // 页面里写好的地址服务器已经加过了，服务器给的 next、redirect 是根路径的写法，用之前也过一遍 site。
+  var base = document.documentElement.getAttribute("data-base") || "";
+  var site = function (p) { return base + p; };
+  var cookiePath = base || "/"; // 和服务器设的 Cookie 一样的 Path，不然删不掉、也会和别的论坛串
+
   // 输入框跟着内容长高，最高到屏幕的六成。
   function grow(el) {
     if (!el || el.tagName !== "TEXTAREA" || el.hasAttribute("data-fixed")) return;
@@ -55,7 +61,7 @@
   // 换配色、换白天 / 黑夜、换列表密度：直接改 <html> 上的属性并记进 Cookie，不刷新页面。
   function setPref(name, value, attr, sel) {
     document.documentElement.setAttribute(attr, value);
-    document.cookie = name + "=" + value + "; path=/; max-age=31536000; samesite=lax";
+    document.cookie = name + "=" + value + "; path=" + cookiePath + "; max-age=31536000; samesite=lax";
     document.querySelectorAll(sel).forEach(function (a) {
       a.classList.toggle("on", a.getAttribute(attr.replace("data-", "data-set-")) === value);
     });
@@ -306,7 +312,7 @@
       if (!job) return;
       var fd = new FormData();
       fd.append("file", job.file, job.file.name || "image");
-      fetch("/upload", { method: "POST", body: fd, credentials: "same-origin", headers: { Accept: "application/json" } })
+      fetch(site("/upload"), { method: "POST", body: fd, credentials: "same-origin", headers: { Accept: "application/json" } })
         .then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (j) {
             if (!res.ok || !j.markdown) throw { msg: j.error || failed };
@@ -336,7 +342,7 @@
   // ---- 表情面板 ----
 
   var finePointer = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches);
-  var recentKey = "emoji-recent", recentMax = 16;
+  var recentKey = base + "emoji-recent", recentMax = 16; // 同一个域名下装了几个论坛时各记各的
 
   // 在光标处插入一段文字（表情的代码）；输入框还没点过时加在最后。
   function insertInline(ta, text) {
@@ -510,6 +516,7 @@
   // 值是草稿的名字，下一页打开时删掉那份草稿。出错重新显示表单时没有这个 Cookie，草稿留着。
   // 退出登录时清掉这个人的所有草稿；七天没动过的也删掉。
   var draftUID = document.body.getAttribute("data-uid"), draftTTL = 7 * 24 * 3600 * 1000;
+  if (draftUID && base) draftUID = base + ":" + draftUID; // 同一个域名下的几个论坛各存各的
 
   function draftStore(key, value) {
     try {
@@ -592,7 +599,7 @@
     var f = e.target;
     if (f.hasAttribute && f.hasAttribute("data-draft") && f._draftTimer) draftSave(f);
     // 退出登录：这个人的草稿都清掉，下一个用这台电脑的人看不到。
-    if (draftUID && f.getAttribute && f.getAttribute("action") === "/logout") {
+    if (draftUID && f.getAttribute && f.getAttribute("action") === site("/logout")) {
       draftEach(function (k) { return k.indexOf("draft:" + draftUID + ":") === 0; });
     }
   });
@@ -613,7 +620,7 @@
   function draftDone() {
     var m = document.cookie.match(/(?:^|;\s*)draft_done=([a-z0-9-]{1,40})/);
     if (!m) return;
-    document.cookie = "draft_done=; path=/; max-age=0; samesite=lax" + (location.protocol === "https:" ? "; secure" : "");
+    document.cookie = "draft_done=; path=" + cookiePath + "; max-age=0; samesite=lax" + (location.protocol === "https:" ? "; secure" : "");
     if (draftUID) draftStore("draft:" + draftUID + ":" + m[1], null);
   }
 
@@ -758,12 +765,12 @@
       var id = posts.getAttribute("data-thread"), first = pending[0];
       var pageOf = Math.floor((first - 1) / per) + 1;
       if (pageOf !== page || !window.htmx) {
-        location.href = "/t/" + id + "?page=" + pageOf + "#f" + first;
+        location.href = site("/t/" + id + "?page=" + pageOf + "#f" + first);
         return;
       }
       liveCut = first - 1;
       show();
-      htmx.ajax("GET", "/t/" + id + "/new?after=" + liveCut + "&page=" + page, { source: posts, target: posts, swap: "beforeend" })
+      htmx.ajax("GET", site("/t/" + id + "/new?after=" + liveCut + "&page=" + page), { source: posts, target: posts, swap: "beforeend" })
         .then(function () { liveCut = -1; show(); }, function () { liveCut = -1; show(); });
     });
     return { show: show };
@@ -894,8 +901,8 @@
           decodeIDs(o.excludeCredentials);
           return navigator.credentials.create({ publicKey: o });
         })
-        .then(function (c) { return postPasskey("/settings/passkeys", credentialJSON(c)); })
-        .then(function (d) { location.href = d.redirect; })
+        .then(function (c) { return postPasskey(site("/settings/passkeys"), credentialJSON(c)); })
+        .then(function (d) { location.href = site(d.redirect); })
         .catch(function (err) { passkeyMsg(pkAdd, st, err); btn.disabled = false; });
     });
   }
@@ -908,15 +915,15 @@
       pkSt.textContent = pkLogin.getAttribute("data-msg-wait");
       pkSt.hidden = false;
       pkBtn.disabled = true;
-      postPasskey("/login/passkey/options", { next: pkLogin.getAttribute("data-next") || "/" }, true)
+      postPasskey(site("/login/passkey/options"), { next: pkLogin.getAttribute("data-next") || "/" }, true)
         .then(function (d) {
           var o = d.publicKey;
           o.challenge = b64url.dec(o.challenge);
           decodeIDs(o.allowCredentials);
           return navigator.credentials.get({ publicKey: o });
         })
-        .then(function (c) { return postPasskey("/login/passkey", credentialJSON(c)); })
-        .then(function (d) { location.href = d.redirect || "/"; })
+        .then(function (c) { return postPasskey(site("/login/passkey"), credentialJSON(c)); })
+        .then(function (d) { location.href = site(d.redirect || "/"); })
         .catch(function (err) { passkeyMsg(pkLogin, pkSt, err); pkBtn.disabled = false; });
     });
   }

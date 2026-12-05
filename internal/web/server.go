@@ -38,6 +38,7 @@ const sessionCookie = "sunkenstar_session"
 // Server 持有处理请求需要的一切。
 type Server struct {
 	cfg     *config.Config
+	base    string // 装在子路径下时的前缀，比如 /forum；装在根上时为空（见 basepath.go）
 	svc     *forum.Service
 	upd     *update.Updater
 	bak     *backup.Manager
@@ -131,6 +132,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	s := &Server{
 		liveKey:      liveKey,
 		cfg:          cfg,
+		base:         cfg.BasePath(),
 		svc:          svc,
 		upd:          upd,
 		bak:          bak,
@@ -178,9 +180,9 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 
 	// 跨站请求防护（Go 1.25+）：检查 Sec-Fetch-Site 和 Origin，不需要在表单里放令牌。
 	cop := http.NewCrossOriginProtection()
-	if cfg.BaseURL != "" {
-		// 反向代理没有转发原始 Host 时，Origin 和 Host 对不上，这里显式信任对外地址。
-		if err := cop.AddTrustedOrigin(cfg.BaseURL); err != nil {
+	if o := cfg.Origin(); o != "" {
+		// 反向代理没有转发原始 Host 时，Origin 和 Host 对不上，这里显式信任对外地址（不带子路径：Origin 头里没有路径）。
+		if err := cop.AddTrustedOrigin(o); err != nil {
 			return nil, err
 		}
 	}
@@ -188,9 +190,14 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		s.errorPage(w, r, http.StatusForbidden)
 	}))
 
-	// 中间件从外到内：恢复 panic → 真实 IP → 日志 → 安全响应头 → 跨站防护 → 语言 → 搬家（冻结、跳转）→ 登录用户 → 路由。
-	// 真实 IP 要放在日志外面，日志才记得到访客的 IP。
-	var h http.Handler = s.routes()
+	// 中间件从外到内：子路径（去掉、加上前缀）→ 恢复 panic → 真实 IP → 日志 → 安全响应头 → 跨站防护 → 语言 →
+	// 搬家（冻结、跳转）→ 登录用户 → 路由。真实 IP 要放在日志外面，日志才记得到访客的 IP。
+	// 子路径放在最外面：里面的一切（日志、令牌打码、路由）看到的都是根路径的写法。
+	mux := s.routes()
+	if err := checkBasePath(mux, s.base); err != nil {
+		return nil, err
+	}
+	var h http.Handler = mux
 	h = s.withUser(h)
 	h = s.migrateGuard(h)
 	h = s.withLang(h)
@@ -199,7 +206,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	h = s.logRequests(h)
 	h = s.withClientInfo(h)
 	h = s.recoverPanics(h)
-	s.handler = h
+	s.handler = withBasePath(s.base, h)
 	return s, nil
 }
 
@@ -314,6 +321,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	}
 	site, _ := s.siteURL(r)
 	p.Origin = strings.TrimRight(site, "/")
+	p.Base = s.base
 	p.Feeds = []views.FeedLink{views.SiteFeed(r.Context(), p.SiteName)}
 	p.UpdateReady = p.IsAdmin() && s.upd.Available()
 	p.Moving = movingOf(r.Context())

@@ -584,3 +584,52 @@ func TestTurnstile(t *testing.T) {
 		}
 	})
 }
+
+// TestBaseURL 测对外地址：结尾的 / 去掉，可以带子路径；路径的写法不对、带查询串和片段的不收。
+func TestBaseURL(t *testing.T) {
+	for in, want := range map[string]struct{ base, path, origin string }{
+		"https://forum.example.com":            {"https://forum.example.com", "", "https://forum.example.com"},
+		"https://forum.example.com/":           {"https://forum.example.com", "", "https://forum.example.com"},
+		"http://127.0.0.1:8080":                {"http://127.0.0.1:8080", "", "http://127.0.0.1:8080"},
+		"https://example.com/forum":            {"https://example.com/forum", "/forum", "https://example.com"},
+		"https://example.com/forum/":           {"https://example.com/forum", "/forum", "https://example.com"},
+		"https://example.com:8443/a/b-c_d.e~f": {"https://example.com:8443/a/b-c_d.e~f", "/a/b-c_d.e~f", "https://example.com:8443"},
+	} {
+		c, err := load(t, map[string]string{"SUNKENSTAR_BASE_URL": in})
+		if err != nil {
+			t.Errorf("%s：%v", in, err)
+			continue
+		}
+		if c.BaseURL != want.base || c.BasePath() != want.path || c.Origin() != want.origin {
+			t.Errorf("%s → %q %q %q", in, c.BaseURL, c.BasePath(), c.Origin())
+		}
+	}
+	for in, msg := range map[string]string{
+		"forum.example.com":              "格式不对",
+		"ftp://example.com":              "格式不对",
+		"https://":                       "格式不对",
+		"https://u:p@example.com":        "格式不对",
+		"https://example.com/?a=1":       "格式不对",
+		"https://example.com/forum?":     "格式不对",
+		"https://example.com/forum#top":  "格式不对",
+		"https://example.com/forum#":     "格式不对",
+		"https://example.com//forum":     "路径",
+		"https://example.com/a//b":       "路径",
+		"https://example.com/../forum":   "路径",
+		"https://example.com/./forum":    "路径",
+		"https://example.com/论坛":         "路径",
+		"https://example.com/fo%6Frum":   "路径",
+		"https://example.com/my%20forum": "路径",
+		"https://example.com/a b":        "路径",
+		"https://example.com/a:b":        "路径",
+	} {
+		_, err := load(t, map[string]string{"SUNKENSTAR_BASE_URL": in})
+		if err == nil || !strings.Contains(err.Error(), msg) || !strings.Contains(err.Error(), "SUNKENSTAR_BASE_URL") {
+			t.Errorf("%s 应该报“%s”：%v", in, msg, err)
+		}
+	}
+	var c Config
+	if c.BasePath() != "" || c.Origin() != "" {
+		t.Error("没设置对外地址时前缀和来源都是空的")
+	}
+}

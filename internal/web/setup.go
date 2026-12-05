@@ -88,8 +88,8 @@ func NewSetup(cfg *config.Config, log *slog.Logger, opt SetupOptions) (*Setup, e
 	s.code = s.loadCode()
 
 	cop := http.NewCrossOriginProtection()
-	if cfg.BaseURL != "" {
-		if err := cop.AddTrustedOrigin(cfg.BaseURL); err != nil {
+	if o := cfg.Origin(); o != "" {
+		if err := cop.AddTrustedOrigin(o); err != nil {
 			return nil, err
 		}
 	}
@@ -129,7 +129,7 @@ func NewSetup(cfg *config.Config, log *slog.Logger, opt SetupOptions) (*Setup, e
 	h = securityHeaders(h)
 	h = logRequests(log, h)
 	h = withClientInfo(cfg, h)
-	s.handler = h
+	s.handler = withBasePath(cfg.BasePath(), h)
 	return s, nil
 }
 
@@ -260,6 +260,7 @@ func (s *Setup) page(r *http.Request) views.Page {
 		Theme:    s.cfg.Theme,
 		Mode:     modeOf(r),
 		Bare:     true,
+		Base:     s.cfg.BasePath(),
 	}
 }
 
@@ -504,14 +505,15 @@ func (s *Setup) validate(f *setupForm) (driver, dsn string) {
 		errs["site_desc"] = "setup.err_site_desc"
 	}
 	if f.Site.BaseURL != "" {
-		u, err := url.Parse(f.Site.BaseURL)
+		// 可以带子路径（比如 https://example.com/forum），和配置文件里的 SUNKENSTAR_BASE_URL 一个规矩。
+		base, err := config.ParseBaseURL(f.Site.BaseURL)
 		switch {
-		case err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "":
-			errs["base_url"] = "setup.err_base_url"
-		case u.Path != "" && u.Path != "/":
+		case errors.Is(err, config.ErrBasePath):
 			errs["base_url"] = "setup.err_base_path"
+		case err != nil:
+			errs["base_url"] = "setup.err_base_url"
 		default:
-			f.Site.BaseURL = u.Scheme + "://" + u.Host
+			f.Site.BaseURL = base
 		}
 	}
 	if !i18n.Valid(f.Site.Lang) {
@@ -673,13 +675,20 @@ func (s *Setup) submit(w http.ResponseWriter, r *http.Request) {
 	if err := svc.EnsureDefaultBoards(ctx, f.Site.Lang); err != nil {
 		s.log.Error("建默认版块失败", "err", err) // 管理员已经建好了，版块以后在后台建
 	}
+	// 对外地址带子路径时（比如没事先设好，在 http://服务器:8080/setup 直接装，填的是 https://example.com/forum），
+	// 论坛接手以后就装在这个子路径下：登录的 Cookie 和装好后的跳转按它来。论坛也认不带前缀的地址，直接访问照样能用。
+	home := (&config.Config{BaseURL: f.Site.BaseURL}).BasePath()
+	cookiePath := home
+	if cookiePath == "" {
+		cookiePath = "/"
+	}
 	c := client(r.Context())
 	token, exp, err := svc.CreateSession(ctx, u.ID, c.ip, r.UserAgent())
 	if err != nil {
 		s.log.Error("安装好了，但自动登录失败", "err", err)
 	} else {
 		http.SetCookie(w, &http.Cookie{
-			Name: sessionCookie, Value: token, Path: "/", Expires: exp,
+			Name: sessionCookie, Value: token, Path: cookiePath, Expires: exp,
 			MaxAge: int(forum.SessionTTL.Seconds()), HttpOnly: true, Secure: c.https, SameSite: http.SameSiteLaxMode,
 		})
 	}
@@ -689,7 +698,7 @@ func (s *Setup) submit(w http.ResponseWriter, r *http.Request) {
 	s.admin = u.Username
 	s.log.Info("安装完成", "admin", u.Username, "db", driver, "config", s.cfg.File)
 	close(s.done)
-	http.Redirect(w, r, "/admin?welcome=1", http.StatusSeeOther)
+	http.Redirect(w, r, home+"/admin?welcome=1", http.StatusSeeOther)
 }
 
 // settings 是要写进配置文件的设置。锁定的项（命令行或环境变量设置的）不写，写了也不起作用。

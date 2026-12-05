@@ -67,6 +67,8 @@ type Page struct {
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 
+	Base string // 装在子路径下时的前缀（比如 /forum），写在 <html data-base> 里给 app.js 拼地址；页面里的地址由 web 包统一加前缀
+
 	Community *forum.Stats // 登录、注册、找回密码页左边的社区数字（一分钟缓存），别的页面是 nil
 
 	RegisterClosed bool // 本站关闭了注册（只对没登录的人有值）：藏起所有"注册"入口

@@ -32,7 +32,7 @@ type Config struct {
 
 	SiteName string
 	SiteDesc string
-	BaseURL  string // 对外访问地址，例如 https://forum.example.com；用于生成链接和跨站请求防护
+	BaseURL  string // 对外访问地址，例如 https://forum.example.com 或装在子路径下的 https://example.com/forum（结尾没有 /）；用于生成链接和跨站请求防护
 	Lang     string // 默认界面语言：zh-CN 或 en
 	Skin     string // 默认风格，访客可以自己换
 	Theme    string // 默认配色，访客可以自己换
@@ -451,11 +451,14 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 		return nil, fmt.Errorf("不支持的语言 %q（可选 zh-CN 或 en）", c.Lang)
 	}
 	if c.BaseURL != "" {
-		u, err := url.Parse(c.BaseURL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return nil, fmt.Errorf("SUNKENSTAR_BASE_URL 格式不对：%q", c.BaseURL)
+		base, err := ParseBaseURL(c.BaseURL)
+		switch {
+		case errors.Is(err, ErrBasePath):
+			return nil, fmt.Errorf("SUNKENSTAR_BASE_URL 的路径只能由字母、数字和 - _ . ~ 组成，比如 https://example.com/forum：%q", c.BaseURL)
+		case err != nil:
+			return nil, fmt.Errorf("SUNKENSTAR_BASE_URL 格式不对，要写成 https://forum.example.com 或 https://example.com/forum：%q", c.BaseURL)
 		}
-		c.BaseURL = strings.TrimRight(c.BaseURL, "/")
+		c.BaseURL = base
 	}
 	if _, err := c.Mailer(); err != nil {
 		return nil, err
@@ -577,6 +580,57 @@ func (c *Config) BackupRemote() (*s3.Client, error) {
 
 // HTTPS 表示站点是否对外使用 HTTPS（根据 BaseURL 判断）。
 func (c *Config) HTTPS() bool { return strings.HasPrefix(c.BaseURL, "https://") }
+
+// ErrBasePath 表示对外地址的路径部分不合要求（见 ParseBaseURL）。
+var ErrBasePath = errors.New("对外地址的路径不对")
+
+// ParseBaseURL 检查对外地址并整理成 scheme://主机[:端口][/路径] 的样子，结尾不带 /。
+// 路径就是装在子路径下时的前缀（比如 /forum）：每一段只能用字母、数字和 - _ . ~，
+// 不能有空段、. 和 ..，也不能有百分号编码，这样它在链接、Cookie 的 Path 和反向代理的配置里写法都一样。
+// 带用户名密码、查询串、# 片段的不收。路径不对时返回 ErrBasePath。
+func ParseBaseURL(raw string) (string, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Opaque != "" ||
+		u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.ContainsAny(raw, "?#") {
+		return "", errors.New("对外地址格式不对")
+	}
+	p := strings.TrimRight(u.Path, "/")
+	if u.RawPath != "" || len(p) > 100 {
+		return "", ErrBasePath
+	}
+	if p != "" {
+		for _, seg := range strings.Split(p[1:], "/") {
+			if seg == "" || seg == "." || seg == ".." || strings.Trim(seg, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.~") != "" {
+				return "", ErrBasePath
+			}
+		}
+	}
+	return u.Scheme + "://" + u.Host + p, nil
+}
+
+// BasePath 是装在子路径下时的路径前缀，比如 /forum；装在域名根上时为空。
+func (c *Config) BasePath() string {
+	if c.BaseURL == "" {
+		return ""
+	}
+	u, err := url.Parse(c.BaseURL)
+	if err != nil {
+		return ""
+	}
+	return u.Path
+}
+
+// Origin 是对外地址的 scheme://主机[:端口]，不带路径（跨站请求防护、Passkey 按它核对）；没设置对外地址时为空。
+func (c *Config) Origin() string {
+	if c.BaseURL == "" {
+		return ""
+	}
+	u, err := url.Parse(c.BaseURL)
+	if err != nil {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
+}
 
 func env(key, def string) string {
 	if v, ok := os.LookupEnv(key); ok && v != "" {
