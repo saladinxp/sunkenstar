@@ -44,7 +44,12 @@ func (b *basePath) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		u := *r.URL
 		u.Path = p
 		if r.URL.RawPath != "" {
-			u.RawPath, _ = b.strip(r.URL.RawPath)
+			// 前缀本身被编码过（/fo%72um/…）时去不掉，就不要原始写法了，免得和 Path 对不上。
+			if rp, ok := b.strip(r.URL.RawPath); ok {
+				u.RawPath = rp
+			} else {
+				u.RawPath = ""
+			}
 		}
 		r2.URL = &u
 		r = r2
@@ -156,8 +161,8 @@ func (w *basePathWriter) WriteHeader(code int) {
 
 func (w *basePathWriter) Write(p []byte) (int, error) {
 	if !w.wroteHeader {
-		if w.Header().Get("Content-Type") == "" {
-			w.Header().Set("Content-Type", http.DetectContentType(p)) // 和 net/http 一样先猜类型
+		if _, set := w.Header()["Content-Type"]; !set {
+			w.Header().Set("Content-Type", http.DetectContentType(p)) // 和 net/http 一样先猜类型（设成 nil 表示不要猜）
 		}
 		w.WriteHeader(http.StatusOK)
 	}

@@ -89,6 +89,13 @@ func TestBasePathWriter(t *testing.T) {
 		w.Header().Set("Content-Encoding", "gzip")
 		_, _ = io.WriteString(w, ` href="/x"`) // 假装是压缩过的字节
 	})
+	mux.HandleFunc("GET /raw/{rest...}", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, r.URL.Path+"|"+r.URL.RawPath)
+	})
+	mux.HandleFunc("GET /nosniff", func(w http.ResponseWriter, r *http.Request) {
+		w.Header()["Content-Type"] = nil // 不要猜类型
+		_, _ = io.WriteString(w, `<html><a href="/x">`)
+	})
 	srv := httptest.NewServer(withBasePath("/forum", mux))
 	defer srv.Close()
 	c := srv.Client()
@@ -133,6 +140,15 @@ func TestBasePathWriter(t *testing.T) {
 	}
 	if _, body = get("/forum/json"); body != `{"redirect":"/settings","html":" href=\"/x\""}` {
 		t.Errorf("JSON 不该改 %q", body)
+	}
+	if _, body = get("/forum/raw/a%2Fb"); body != "/raw/a/b|/raw/a%2Fb" {
+		t.Errorf("编码过的路径 %q", body)
+	}
+	if _, body = get("/fo%72um/raw/a%2Fb"); body != "/raw/a/b|" {
+		t.Errorf("前缀被编码过时 RawPath 要清空：%q", body)
+	}
+	if res, body = get("/forum/nosniff"); body != `<html><a href="/x">` || res.Header.Get("Content-Type") != "" {
+		t.Errorf("不要猜类型的响应 %q %q", body, res.Header.Get("Content-Type"))
 	}
 	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/forum/gz", nil)
 	req.Header.Set("Accept-Encoding", "gzip")

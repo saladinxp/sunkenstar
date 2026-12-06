@@ -512,6 +512,10 @@ func (s *Setup) validate(f *setupForm) (driver, dsn string) {
 			errs["base_url"] = "setup.err_base_path"
 		case err != nil:
 			errs["base_url"] = "setup.err_base_url"
+		case s.cfg.BasePath() != "" && (&config.Config{BaseURL: base}).BasePath() != s.cfg.BasePath():
+			// 向导已经开在子路径下（配置文件里设的），换成别的子路径或者根上，装好后的跳转和 Cookie 会叠两层前缀，
+			// 反向代理也还是按原来的子路径转，论坛就打不开了。要换，先改配置再重启。
+			errs["base_url"] = "setup.err_base_fixed"
 		default:
 			f.Site.BaseURL = base
 		}
