@@ -966,7 +966,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 
 - **配置**：`SUNKENSTAR_BASE_URL` 可以带路径（`config.ParseBaseURL`）。只收 http 和 https，要有主机，不能有用户名密码、查询串和 `#`；路径去掉末尾的 `/`，每一段非空、不是 `.` 或 `..`，只能用 `A-Z a-z 0-9 - _ . ~`（不收百分号编码，免得同一个前缀有几种写法），最长 100 个字符。不合规时返回 `ErrBasePath`，启动报错，向导里提示 `setup.err_base_path`。`Config.BasePath()` 是路径（装在根上是空），`Config.Origin()` 是 `scheme://host`；跨站请求防护信任的来源和 Passkey 的来源都用它（浏览器的来源不带路径）。
 - **思路**：站内的东西一律还是根路径的写法，包括路由、模板、数据库里存的正文 HTML（`/uploads/…`、`/u/名字`）和 `next` 参数。前缀只在进出的边上加减，都在一个中间件 `withBasePath`（`internal/web/basepath.go`）里。论坛和安装向导各套一层，套在最外面；装在根上（前缀为空）时不套，和以前一字不差。这样不用改几百处地址，也不用迁移数据库里的正文；换子路径只要改配置再重启。
-- **进来的请求**：路径以前缀开头时去掉前缀（`URL.Path` 和 `RawPath` 一起去）；不以前缀开头的照常处理。所以反向代理去掉了前缀（Caddy 的 `handle_path`、Traefik 的 StripPrefix、Nginx 的 `proxy_pass …/`）也能用，本机的 `/healthz` 也不用带前缀。日志里记的是去掉前缀以后的路径，令牌照旧脱敏。
+- **进来的请求**：路径以前缀开头时去掉前缀（`URL.Path` 和 `RawPath` 一起去；前缀在 `RawPath` 里被编码过、去不掉时清空 `RawPath`）；不以前缀开头的照常处理。所以反向代理去掉了前缀（Caddy 的 `handle_path`、Traefik 的 StripPrefix、Nginx 的 `proxy_pass …/`）也能用，本机的 `/healthz` 也不用带前缀。日志里记的是去掉前缀以后的路径，令牌照旧脱敏。
 - **出去的响应**：
   - `Location`、`HX-Redirect`、`HX-Location` 里以 `/` 开头的地址加前缀。
   - 每个 `Set-Cookie` 的 `Path` 换成带前缀的（`/` → `/forum`，`/oauth` → `/forum/oauth`，没写 Path 的补上），同一个域名下的两个论坛登录互不相干。
@@ -978,7 +978,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
   - `refererPath` 先去掉 Referer 里的前缀，再交给 `safeNext`（没登录时 POST，登录后跳回来源页）。
   - `robots.txt` 的 `Disallow` 写完整路径，前面有一段中英文注释，说要把这几行复制到域名根上的 `robots.txt`。
   - `checkBasePath` 启动时拿路由表试前缀本身和 `前缀/x` 的 GET、POST，撞上 `/` 以外的路由（`/t`、`/admin`、`/static`、`/healthz`……）就报错，免得 `/forum/t/1` 这种地址有两种意思。
-  - 安装向导：事先设好子路径时，向导就在子路径下。没设好、直接连端口装时，"对外网址"可以填带子路径的地址，装好以后的 Cookie 和跳转按新的子路径来（`/forum/admin?welcome=1`）；论坛接手以后在子路径下，直接连端口也认。交接时向导把请求直接交给论坛的处理器，不会套两层。
+  - 安装向导：事先设好子路径时，向导就在子路径下。没设好、直接连端口装时，"对外网址"可以填带子路径的地址，装好以后的 Cookie 和跳转按新的子路径来（`/forum/admin?welcome=1`）；论坛接手以后在子路径下，直接连端口也认。向导已经开在子路径下（配置文件里设的，不算锁定）时，"对外网址"的子路径必须和它一样（`setup.err_base_fixed`），只能换域名：换了子路径，装好后的跳转和 Cookie 会叠两层前缀，反向代理也还按原来的子路径转。交接时向导把请求直接交给论坛的处理器，不会套两层。
 - **测试**：
   - `basepath_internal_test.go` 测去掉前缀、加前缀、Cookie、HTML 改写和撞路由。
   - `basepath_test.go` 在 `https://forum.example.com/forum` 下注册、传图、发帖、回帖，测没登录的跳转、HTMX 跳转、退出、去掉了前缀的请求、robots.txt、站点地图、订阅、邮件链接；最后顺着链接把整站爬一遍（站长和游客各一遍），查每一页的地址属性都带前缀、`next` 都不带。还测了装在根上时什么都不加、前缀撞路由时起不来、向导的两种装法。

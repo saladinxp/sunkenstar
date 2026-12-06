@@ -12,6 +12,7 @@ forum.example.com {
 # 并把 SUNKENSTAR_BASE_URL 设成 https://example.com/forum。
 #
 # example.com {
+# 	redir /forum /forum/
 # 	handle /forum/* {
 # 		@compress not path /forum/live
 # 		encode @compress zstd gzip

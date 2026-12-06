@@ -148,12 +148,13 @@ sudo sh deploy/install.sh ./sunkenstar
 
 1. **第一次启动之前**，把 `SUNKENSTAR_BASE_URL` 设成带子路径的地址，比如 `SUNKENSTAR_BASE_URL=https://example.com/forum`（写在 `.env`、`/etc/sunkenstar/sunkenstar.env`、面板的环境变量里都行）。启动日志里的安装链接会带着子路径，照着打开就是安装向导。
 
-   没事先设好的话，经过反向代理打开会跳到域名根上的 `/setup`，到不了论坛。这时直接连论坛的端口装：比如在自己电脑上 `ssh -L 8080:127.0.0.1:8080 你的服务器`，打开日志里的 `http://127.0.0.1:8080/setup?code=…`，"对外网址"填 `https://example.com/forum`。装好以后论坛就在子路径下了。
+   没事先设好的话，经过反向代理打开会跳到域名根上的 `/setup`，到不了论坛。这时直接连论坛的端口装：比如在自己电脑上 `ssh -L 8080:127.0.0.1:8080 你的服务器`，打开日志里的 `http://127.0.0.1:8080/setup?code=…`，"对外网址"填 `https://example.com/forum`。装好以后论坛就在子路径下了。反过来，子路径已经写在数据目录的 `config.env` 里时，向导就开在这个子路径下，"对外网址"可以换域名，不能换子路径；要换就先改 `config.env` 再重启。
 
 2. 反向代理只把这个子路径转给论坛。Nginx（`proxy_pass` 后面不写路径，请求原样转过去）：
 
    ```nginx
    location /forum/ {
+       client_max_body_size 12m;    # 上传图片的大小上限，见上面的 Nginx 示例
        proxy_pass http://127.0.0.1:8080;
        proxy_http_version 1.1;
        proxy_set_header Host $host;
@@ -169,6 +170,7 @@ sudo sh deploy/install.sh ./sunkenstar
 
    ```caddyfile
    example.com {
+   	redir /forum /forum/
    	handle /forum/* {
    		reverse_proxy 127.0.0.1:8080
    	}
