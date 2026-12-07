@@ -59,7 +59,9 @@ release:
   variables:
     GIT_DEPTH: 0
   script:
-    - goreleaser release --clean
+    # 发布页的说明用 tag 的说明，和论坛后台看到的更新日志一样。写在仓库外面：仓库里多出没提交的文件，GoReleaser 会拒绝发版
+    - git tag -l --format='%(contents)' "$CI_COMMIT_TAG" > /tmp/release-notes.md
+    - goreleaser release --clean --release-notes /tmp/release-notes.md
   artifacts:
     paths:
       - dist/*.tar.gz
