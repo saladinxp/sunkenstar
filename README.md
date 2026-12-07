@@ -1077,7 +1077,7 @@ make keygen
 | `SUNKENSTAR_UPDATE_PUBKEY` | 公钥，编译时写进程序，可以公开 |
 | `SUNKENSTAR_SIGNING_KEY` | 私钥，勾选 Protected 和 Masked，不要提交到仓库 |
 
-再在 Settings → Repository → Protected tags 里把 `v*` 设成受保护的 tag（受保护的变量只在受保护的 tag 上可用），然后打 tag 推送。tag 的说明就是更新日志，会显示在论坛后台：
+再在 Settings → Repository → Protected tags 里把 `v*` 设成受保护的 tag（受保护的变量只在受保护的 tag 上可用），然后打 tag 推送。tag 的说明就是更新日志，会显示在论坛后台和 GitLab 的发布页：
 
 ```bash
 git tag -a v0.1.0 -m "这一版的更新日志（Markdown）"
@@ -1089,7 +1089,7 @@ git push origin v0.1.0
 
 版本号慢慢涨：第一个正式版本是 `v0.1.0`；修 bug 和小改动只加第三位（`v0.1.0` → `v0.1.1` → `v0.1.2`），攒够一批明显的新功能才加第二位（`v0.2.0`）；正式对外发布、稳定下来之前一直停在 `v0.x`。还没打过 tag 的提交编译出来都是 `dev`，不会检查更新，也不占版本号。
 
-CI 会编译、发 Release、推 Docker 镜像，再把签好名的更新清单和安装包传到项目的软件包仓库（`packages/generic/sunkenstar/latest/latest.json`），各个论坛就能检查到这个版本。项目是私有的话，论坛要设置 `SUNKENSTAR_UPDATE_TOKEN`（有 `read_api` 权限的令牌）才能下载。
+项目要有能用的 GitLab Runner，推 Docker 镜像那一步要支持 docker-in-docker（privileged）的 Runner。CI 会编译、发 Release、推 Docker 镜像，再把签好名的更新清单和安装包传到项目的软件包仓库（`packages/generic/sunkenstar/latest/latest.json`），各个论坛就能检查到这个版本。项目是私有的话，论坛要设置 `SUNKENSTAR_UPDATE_TOKEN`（有 `read_api` 权限的令牌）才能下载。
 
 私钥丢了可以重新生成，但已经发出去的版本只认旧公钥，换钥匙以后要手动升级一次。
 

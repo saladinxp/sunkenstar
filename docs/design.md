@@ -117,7 +117,7 @@
 
 ### 5.1 发版
 
-1. 打一个版本 tag，tag 的说明就是更新日志。GitLab CI 调用 GoReleaser 编译 Linux amd64 和 arm64，发布 Release，推送 Docker 镜像。
+1. 打一个版本 tag，tag 的说明就是更新日志。GitLab CI 调用 GoReleaser 编译 Linux amd64 和 arm64，发布 Release（发布页的说明也用 tag 的说明），推送 Docker 镜像。
 2. CI 用 `tools/release` 生成更新清单 `latest.json`，用 ed25519 私钥签名得到 `latest.json.sig`，连同安装包传到项目的通用软件包仓库。`latest/` 目录最后更新，安装包传齐了论坛才看得到新版本。
 3. 公钥在编译时写进程序（`-X sunkenstar/internal/update.PublicKey`）。更新源被人换掉也没用：签不出对的签名，就装不上。
 
