@@ -37,7 +37,7 @@ func main() {
 
 func run(args []string, out io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("用法：release keygen | release manifest --dist dist --version v0.2.0")
+		return errors.New("用法：release keygen | release manifest --dist dist --version v0.1.0")
 	}
 	switch args[0] {
 	case "keygen":
@@ -57,7 +57,7 @@ func run(args []string, out io.Writer) error {
 func manifest(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("release manifest", flag.ContinueOnError)
 	dist := fs.String("dist", "dist", "GoReleaser 的输出目录")
-	version := fs.String("version", "", "版本号，例如 v0.2.0")
+	version := fs.String("version", "", "版本号，例如 v0.1.0")
 	baseURL := fs.String("base-url", "", "安装包所在目录的地址；留空时清单里写相对地址（安装包和清单放在同一个目录）")
 	notesFile := fs.String("notes", "", "更新日志文件（Markdown）")
 	pageURL := fs.String("url", "", "发版说明页面的地址")

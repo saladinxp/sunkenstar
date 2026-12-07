@@ -39,7 +39,7 @@ const Product = "sunkenstar"
 // Manifest 是更新源里的 latest.json。
 type Manifest struct {
 	Product    string           `json:"product"`
-	Version    string           `json:"version"`               // 例如 v0.2.0
+	Version    string           `json:"version"`               // 例如 v0.1.0
 	Date       time.Time        `json:"date"`                  // 发布时间
 	Notes      string           `json:"notes,omitempty"`       // 更新日志（Markdown）
 	URL        string           `json:"url,omitempty"`         // 发版说明页面
