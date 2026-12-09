@@ -450,8 +450,7 @@ func upgradeCmd(args []string) error {
 	}
 	if !yes {
 		fmt.Printf("\n安装 %s？会先备份数据库。[y/N] ", m.Version)
-		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
+		if !confirmed(ctx, os.Stdin) {
 			fmt.Println("已取消。")
 			return nil
 		}
@@ -748,6 +747,23 @@ func switchDBCmd(args []string) error {
 // errCancelled 表示用户在确认时选了"否"。
 var errCancelled = errors.New("已取消，数据库没有改动")
 
+// confirmed 等用户在终端里回答，只有 y、yes 算同意。等的时候按 Ctrl+C 算不同意：
+// ctx 接管了中断信号，不看它的话按了没有反应，要再按一下回车才退出。
+func confirmed(ctx context.Context, in io.Reader) bool {
+	answer := make(chan string, 1)
+	go func() {
+		line, _ := bufio.NewReader(in).ReadString('\n')
+		answer <- strings.ToLower(strings.TrimSpace(line))
+	}()
+	select {
+	case a := <-answer:
+		return ctx.Err() == nil && (a == "y" || a == "yes")
+	case <-ctx.Done():
+		fmt.Println()
+		return false
+	}
+}
+
 // restoreInto 恢复并在终端显示进度。force 时先显示备份信息、请用户确认（yes 跳过确认）。
 // uploads 是写图片的目录，为空时不恢复备份包里的图片。
 func restoreInto(ctx context.Context, driver, dsn string, r io.Reader, force, yes bool, uploads string) (*backup.Manifest, error) {
@@ -759,8 +775,7 @@ func restoreInto(ctx context.Context, driver, dsn string, r io.Reader, force, ye
 			fmt.Printf("恢复到：%s\n", dbLabel(driver, dsn))
 			if force && !yes {
 				fmt.Print("目标数据库里现有的数据会被清空，换成备份里的内容。继续？[y/N] ")
-				line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-				if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
+				if !confirmed(ctx, os.Stdin) {
 					return errCancelled
 				}
 			}

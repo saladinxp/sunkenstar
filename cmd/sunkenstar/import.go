@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"database/sql"
 	"errors"
@@ -125,8 +124,7 @@ func importCmd(args []string) error {
 	}
 	if force && !yes {
 		fmt.Printf("导入到：%s\n论坛里现有的数据会被清空，换成导入的内容。继续？[y/N] ", dbLabel(cfg.DBDriver, cfg.DBDSN))
-		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		if a := strings.ToLower(strings.TrimSpace(line)); a != "y" && a != "yes" {
+		if !confirmed(ctx, os.Stdin) {
 			fmt.Println(errCancelled)
 			return nil
 		}
