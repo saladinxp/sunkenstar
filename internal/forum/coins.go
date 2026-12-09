@@ -263,27 +263,27 @@ func (s *Service) Tip(ctx context.Context, u *ent.User, postID, amount int) (*en
 	today := s.day(now)
 	var p *ent.Post
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		cur, err := tx.Post.Query().Where(post.ID(postID)).WithThread().Only(ctx)
-		if ent.IsNotFound(err) {
-			return ErrNotFound
-		}
+		cur, t, err := s.postAndThread(ctx, tx, postID)
 		if err != nil {
 			return err
 		}
-		if cur.DeletedAt != nil || cur.Edges.Thread == nil || cur.Edges.Thread.DeletedAt != nil {
+		if cur.DeletedAt != nil || t.DeletedAt != nil {
 			return ErrNotFound
 		}
 		if cur.AuthorID == u.ID {
 			return ErrTipSelf
 		}
-		// 作者注销了：星砂给不出去（他的余额已经清零，也再不会登录）。
-		if gone, err := tx.User.Query().Where(user.ID(cur.AuthorID), user.DeletedAtNotNil()).Exist(ctx); err != nil {
+		// 两个人互相打赏时，先锁谁后锁谁要一样，不然会互相卡住。
+		if err := s.lockUser(ctx, tx, u.ID, cur.AuthorID); err != nil {
 			return err
-		} else if gone {
+		}
+		// 作者注销了：星砂给不出去（他的余额已经清零，也再不会登录）。
+		if gone, err := deletedUsers(ctx, tx, cur.AuthorID); err != nil {
+			return err
+		} else if gone[cur.AuthorID] {
 			return ErrForbidden
 		}
-		// 先扣（PostgreSQL 上同时锁住打赏人这一行），再按今天的打赏记录看有没有超上限：
-		// 同一个人同时发两次打赏，后一个要等前一个提交才能扣，扣完再加时已经看得到前一个了。
+		// 打赏人锁住了：同一个人同时发两次打赏，后一个数今天的打赏记录时已经看得到前一个了。
 		bal, err := s.changeCoins(ctx, tx, u.ID, -amount, coinlog.ReasonTipOut, coinEntry{postID: postID, otherID: cur.AuthorID}, now)
 		if err != nil {
 			return err
@@ -308,7 +308,7 @@ func (s *Service) Tip(ctx context.Context, u *ent.User, postID, amount int) (*en
 		if err != nil {
 			return err
 		}
-		if err := s.tipNotify(ctx, tx, cur.AuthorID, u.ID, postID, cur.Edges.Thread.Anonymous, now); err != nil {
+		if err := s.tipNotify(ctx, tx, cur.AuthorID, u.ID, postID, t.Anonymous, now); err != nil {
 			return err
 		}
 		u.Coins = bal
@@ -433,6 +433,9 @@ func (s *Service) AdjustCoins(ctx context.Context, actor *ent.User, userID, amou
 	now := s.Now()
 	var out *ent.User
 	err := s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockUser(ctx, tx, userID); err != nil { // 扣到 0 为止，要按最新的余额算
+			return err
+		}
 		cur, err := tx.User.Get(ctx, userID)
 		if ent.IsNotFound(err) {
 			return ErrNotFound

@@ -298,18 +298,21 @@ func (d *Discuz) Reactions(ctx context.Context, fn func(Reaction) error) error {
 		return err
 	}
 	// 主题的"推荐"算第一楼的赞，回帖的"支持"算那一楼的赞。
+	// 主题的楼层可能在分表里，每张楼层表都要找。
 	if all[d.Prefix+"forum_memberrecommend"] {
-		err := each(ctx, d.DB, "SELECT p.pid, r.recommenduid, r.dateline FROM "+d.t("forum_memberrecommend")+" r JOIN "+d.t("forum_post")+" p ON p.tid = r.tid AND p.first = 1", func(r *sql.Rows) error {
-			var x Reaction
-			var dateline int64
-			if err := r.Scan(&x.PostID, &x.UserID, &dateline); err != nil {
+		for _, t := range d.posts {
+			err := each(ctx, d.DB, "SELECT p.pid, r.recommenduid, r.dateline FROM "+d.t("forum_memberrecommend")+" r JOIN "+quote(t)+" p ON p.tid = r.tid AND p.first = 1", func(r *sql.Rows) error {
+				var x Reaction
+				var dateline int64
+				if err := r.Scan(&x.PostID, &x.UserID, &dateline); err != nil {
+					return err
+				}
+				x.Emoji, x.Created = "👍", unix(dateline)
+				return fn(x)
+			})
+			if err != nil {
 				return err
 			}
-			x.Emoji, x.Created = "👍", unix(dateline)
-			return fn(x)
-		})
-		if err != nil {
-			return err
 		}
 	}
 	if all[d.Prefix+"forum_hotreply_member"] {

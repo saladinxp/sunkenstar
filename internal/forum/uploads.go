@@ -26,9 +26,12 @@ func (s *Service) CheckUpload(ctx context.Context, u *ent.User) error {
 	if CanModerate(u) {
 		return nil
 	}
-	n, err := s.db.Upload.Query().
-		Where(upload.UserID(u.ID), upload.CreatedAtGT(s.Now().Add(-24*time.Hour))).
-		Count(ctx)
+	return s.uploadQuota(ctx, s.db.Upload.Query(), u)
+}
+
+// uploadQuota 看 u 最近 24 小时传的图到上限没有。
+func (s *Service) uploadQuota(ctx context.Context, q *ent.UploadQuery, u *ent.User) error {
+	n, err := q.Where(upload.UserID(u.ID), upload.CreatedAtGT(s.Now().Add(-24*time.Hour))).Count(ctx)
 	if err != nil {
 		return err
 	}
@@ -61,10 +64,19 @@ type UploadInfo struct {
 	Width, Height int
 }
 
-// RecordUpload 记下 u 传的一张图片。
+// RecordUpload 记下 u 传的一张图片。在事务里再数一遍：同时传很多张时，CheckUpload 都看不到别的，
+// 超过上限的到这里返回 ErrUploadQuota。
 func (s *Service) RecordUpload(ctx context.Context, u *ent.User, in UploadInfo) (*ent.Upload, error) {
 	var rec *ent.Upload
 	err := s.tx(ctx, func(tx *ent.Tx) error {
+		if !CanModerate(u) {
+			if err := s.lockUser(ctx, tx, u.ID); err != nil {
+				return err
+			}
+			if err := s.uploadQuota(ctx, tx.Upload.Query(), u); err != nil {
+				return err
+			}
+		}
 		var err error
 		rec, err = tx.Upload.Create().
 			SetUserID(u.ID).SetKey(in.Key).SetHash(in.Hash).SetURL(in.URL).

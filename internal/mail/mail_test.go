@@ -197,6 +197,16 @@ func TestBuild(t *testing.T) {
 		}
 	}
 
+	// 发件人的名字是站点名，后台能改：也不能有换行。
+	for _, f := range []netmail.Address{
+		{Name: "沉星\r\nBcc: x@evil.com", Address: "noreply@example.com"},
+		{Name: "沉星", Address: "noreply@example.com\nBcc: x@evil.com"},
+	} {
+		if _, err := Build(f, Message{To: "a@example.com", Subject: "hi", Text: "x"}, now, "id@example.com"); err == nil {
+			t.Errorf("应该拒绝发件人 %q", f)
+		}
+	}
+
 	long := Message{
 		To:      "a@example.com",
 		Subject: strings.Repeat("很长的标题", 30),

@@ -329,17 +329,21 @@ func serve(args []string) (err error) {
 		return nil
 	case <-ctx.Done():
 		log.Info("正在关闭……")
+		wait := stopBackups(bak, log)
 		err := shutdown(httpSrv, log)
 		flushMail(srv)
+		wait()
 		return err
 	case exe := <-restart:
 		// 新程序已经换好：停掉后台任务，等正在处理的请求结束，关闭数据库后由 run 原地重启。
 		log.Info("新版本已就绪，正在重启……")
 		stop()
+		wait := stopBackups(bak, log)
 		if err := shutdown(httpSrv, log); err != nil {
 			log.Warn("关闭时出错", "err", err)
 		}
 		flushMail(srv)
+		wait()
 		return &update.RestartRequest{Exe: exe}
 	}
 }
@@ -380,6 +384,21 @@ func flushMail(srv *web.Server) {
 	defer cancel()
 	srv.WaitMail(ctx)
 	srv.WaitCovers(ctx)
+}
+
+// stopBackups 让正在做的备份停下来，和关网页服务同时进行；返回的函数等它收拾好（删掉没写完的文件），最多 15 秒。
+// 要在关数据库之前等。
+func stopBackups(bak *backup.Manager, log *slog.Logger) (wait func()) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := bak.Shutdown(ctx); err != nil {
+			log.Warn("正在做的备份没有及时停下来", "err", err)
+		}
+	}()
+	return func() { <-done }
 }
 
 func shutdown(s *http.Server, log *slog.Logger) error {

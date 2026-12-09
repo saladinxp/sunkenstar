@@ -61,7 +61,7 @@
   // 换配色、换白天 / 黑夜、换列表密度：直接改 <html> 上的属性并记进 Cookie，不刷新页面。
   function setPref(name, value, attr, sel) {
     document.documentElement.setAttribute(attr, value);
-    document.cookie = name + "=" + value + "; path=" + cookiePath + "; max-age=31536000; samesite=lax";
+    document.cookie = name + "=" + value + "; path=" + cookiePath + "; max-age=31536000; samesite=lax" + (location.protocol === "https:" ? "; secure" : "");
     document.querySelectorAll(sel).forEach(function (a) {
       a.classList.toggle("on", a.getAttribute(attr.replace("data-", "data-set-")) === value);
     });
@@ -478,7 +478,8 @@
 
   // 地址带 #锚点、锚点是一个折叠块时把它展开（比如从举报队列点"处理作者"到个人主页的 #ban）。
   function openHash() {
-    var id = decodeURIComponent(location.hash.slice(1));
+    var id;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { return; } // 别处来的 #% 这种坏锚点
     var el = id && document.getElementById(id);
     if (el && el.tagName === "DETAILS") el.open = true;
   }

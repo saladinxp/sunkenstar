@@ -422,7 +422,7 @@ func (f *Fetcher) fetch(ctx context.Context, u *url.URL, hosts []string, max int
 		return nil, &statusError{URL: u.Redacted(), Status: res.StatusCode}
 	}
 	if accept == "image/*" {
-		if ct := res.Header.Get("Content-Type"); ct != "" && !strings.HasPrefix(ct, "image/") && !strings.HasPrefix(ct, "application/octet-stream") {
+		if ct := strings.ToLower(strings.TrimSpace(res.Header.Get("Content-Type"))); ct != "" && !strings.HasPrefix(ct, "image/") && !strings.HasPrefix(ct, "application/octet-stream") {
 			return nil, fmt.Errorf("%w：%s 返回的不是图片（%s）", ErrNoCover, u.Hostname(), ct)
 		}
 	}

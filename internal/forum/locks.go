@@ -1,0 +1,156 @@
+package forum
+
+import (
+	"context"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/conversation"
+	"sunkenstar/internal/ent/heldpost"
+	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/user"
+)
+
+// 行锁。
+//
+// SQLite 的写事务一开始就占住整个库（BEGIN IMMEDIATE），一个一个来，这里什么都不用做。
+// PostgreSQL 的事务是同时跑的（READ COMMITTED）："先查再改"的地方，两个请求会查到同样的旧数据，
+// 各改各的：主题数减两次、经验扣两次、上限被冲破。所以查之前先把那一行锁住，后来的等前面的提交了再查，
+// 查到的就是新的。
+//
+// 一个事务要锁好几行时，先后要一样，不然两个事务各拿着一半、互相等（死锁，PostgreSQL 会让其中一个报错）：
+//
+//	管理员名单 → 待审核的帖子 → 主题 → 用户（几个用户按 ID 从小到大）→ 版块（几个版块按 ID 从小到大）
+//
+// 楼层、楼中楼、表情回应、收藏都算在主题这把锁里，不另外锁；竞猜和投票用自己那一行（见 lockWager、Vote），
+// 排在用户前面；私信的对话排在用户后面。改数字（星砂、经验、主题数）的 UPDATE 也会锁住那一行，同样要按这个先后来。
+
+// lockAdminsKey 是管理员名单那把锁（pg_advisory_xact_lock）的编号，随便定的，不和别处重复就行。
+const lockAdminsKey = 0x5357414400000001
+
+// lockRows 锁住 table 里的这些行，到事务结束。不存在的行不管。
+// 用 FOR NO KEY UPDATE：别的事务往外键指着这一行的表里插数据（比如给这个人发通知）不用等。
+func (s *Service) lockRows(ctx context.Context, tx *ent.Tx, table, mode string, ids ...int) error {
+	if s.dialect != "postgres" || len(ids) == 0 {
+		return nil
+	}
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	for part := range slices.Chunk(ids, 1000) {
+		ph := make([]string, len(part))
+		args := make([]any, len(part))
+		for i, id := range part {
+			ph[i], args[i] = "$"+strconv.Itoa(i+1), id
+		}
+		q := "SELECT id FROM " + table + " WHERE id IN (" + strings.Join(ph, ", ") + ") ORDER BY id " + mode
+		if err := drain(ctx, tx, q, args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+const (
+	forNoKeyUpdate = "FOR NO KEY UPDATE"
+	forUpdate      = "FOR UPDATE" // 连外键的引用也挡住：要改用户名、邮箱这种唯一的列时用
+)
+
+// drain 执行一条只为了加锁的查询，把结果读完。
+func drain(ctx context.Context, tx *ent.Tx, q string, args ...any) error {
+	rows, err := tx.QueryContext(ctx, q, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+	}
+	return rows.Err()
+}
+
+// lockAdmins 锁住"谁是管理员"：改身份、注销账号、第一个人注册时，一个一个来，
+// 免得两边都以为还有别的管理员。要在事务里最先调用。
+func (s *Service) lockAdmins(ctx context.Context, tx *ent.Tx) error {
+	if s.dialect != "postgres" {
+		return nil
+	}
+	return drain(ctx, tx, "SELECT pg_advisory_xact_lock($1)", int64(lockAdminsKey))
+}
+
+// lockUser 锁住一个或几个用户：改余额和经验、数这个人有多少样东西（上限）之前调用。
+func (s *Service) lockUser(ctx context.Context, tx *ent.Tx, userIDs ...int) error {
+	return s.lockRows(ctx, tx, user.Table, forNoKeyUpdate, userIDs...)
+}
+
+// lockBoard 锁住版块。
+func (s *Service) lockBoard(ctx context.Context, tx *ent.Tx, boardIDs ...int) error {
+	return s.lockRows(ctx, tx, board.Table, forNoKeyUpdate, boardIDs...)
+}
+
+// lockConversation 锁住一个私信对话。
+func (s *Service) lockConversation(ctx context.Context, tx *ent.Tx, id int) error {
+	return s.lockRows(ctx, tx, conversation.Table, forNoKeyUpdate, id)
+}
+
+// threadTx 在事务里锁住主题再读出来。
+func (s *Service) threadTx(ctx context.Context, tx *ent.Tx, id int) (*ent.Thread, error) {
+	if err := s.lockRows(ctx, tx, thread.Table, forNoKeyUpdate, id); err != nil {
+		return nil, err
+	}
+	t, err := tx.Thread.Get(ctx, id)
+	if ent.IsNotFound(err) {
+		return nil, ErrNotFound
+	}
+	return t, err
+}
+
+// postAndThread 在事务里锁住楼层所在的主题，再把楼层和主题读出来。
+func (s *Service) postAndThread(ctx context.Context, tx *ent.Tx, postID int) (*ent.Post, *ent.Thread, error) {
+	p, err := tx.Post.Get(ctx, postID)
+	if ent.IsNotFound(err) {
+		return nil, nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	t, err := s.threadTx(ctx, tx, p.ThreadID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if s.dialect == "postgres" {
+		// 等锁的时候别人可能改过这层楼（删了、编辑了），重新读一遍。
+		if p, err = tx.Post.Get(ctx, postID); err != nil {
+			return nil, nil, err
+		}
+	}
+	return p, t, nil
+}
+
+// lockPurge 在清理一个人的帖子之前，把要动到的待审核帖子和主题先锁住（清理时会先锁住这个人，
+// 那时再去锁主题，就和"先主题后用户"的删帖、回帖反过来了）。
+func (s *Service) lockPurge(ctx context.Context, tx *ent.Tx, userID int, since time.Time) error {
+	if s.dialect != "postgres" {
+		return nil
+	}
+	held, err := tx.HeldPost.Query().Where(heldpost.AuthorID(userID), heldpost.StatusEQ(heldpost.StatusPending)).IDs(ctx)
+	if err != nil {
+		return err
+	}
+	if err := s.lockRows(ctx, tx, heldpost.Table, forNoKeyUpdate, held...); err != nil {
+		return err
+	}
+	ids, err := tx.Thread.Query().Where(thread.HasPostsWith(post.Or(
+		post.And(post.AuthorID(userID), post.CreatedAtGTE(since), post.DeletedAtIsNil()),
+		post.HasCommentsWith(comment.AuthorID(userID), comment.CreatedAtGTE(since), comment.DeletedAtIsNil()),
+	))).IDs(ctx)
+	if err != nil {
+		return err
+	}
+	return s.lockRows(ctx, tx, thread.Table, forNoKeyUpdate, ids...)
+}

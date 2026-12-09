@@ -97,6 +97,9 @@ func (s *Service) Identities(ctx context.Context, userID int) ([]*ent.Identity, 
 func (s *Service) LinkIdentity(ctx context.Context, u *ent.User, in Identity) error {
 	in.Normalize()
 	return s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockUser(ctx, tx, u.ID); err != nil {
+			return err
+		}
 		cur, err := tx.Identity.Query().Where(identity.Provider(in.Provider), identity.Subject(in.Subject)).Only(ctx)
 		switch {
 		case err == nil && cur.UserID == u.ID:
@@ -123,6 +126,7 @@ func (s *Service) LinkIdentity(ctx context.Context, u *ent.User, in Identity) er
 // UnlinkIdentity 解绑这个人在 provider 上的账号。解绑以后还得有别的登录方式，否则返回 form=err.oauth_last。
 func (s *Service) UnlinkIdentity(ctx context.Context, u *ent.User, provider string) error {
 	return s.tx(ctx, func(tx *ent.Tx) error {
+		// 同一个人同时解绑、删 Passkey 时一个一个来，免得两边都以为还剩别的登录方式。
 		if err := s.lockUser(ctx, tx, u.ID); err != nil {
 			return err
 		}
@@ -140,12 +144,6 @@ func (s *Service) UnlinkIdentity(ctx context.Context, u *ent.User, provider stri
 		}
 		return tx.Identity.DeleteOne(id).Exec(ctx)
 	})
-}
-
-// lockUser 先改一下用户这一行，把它锁住：同一个人同时解绑、删 Passkey 时一个一个来，
-// 免得两边都以为还剩别的登录方式。（SQLite 的写事务本来就是一个一个来的。）
-func (s *Service) lockUser(ctx context.Context, tx *ent.Tx, userID int) error {
-	return tx.User.UpdateOneID(userID).SetUpdatedAt(s.Now()).Exec(ctx)
 }
 
 // loginMethods 数一个人有几种登录方式：密码算一种，每个 Passkey、每个第三方账号各算一种。

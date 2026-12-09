@@ -146,6 +146,15 @@ func (g *Gate) holdTx(tx *ent.Tx) error {
 	return nil
 }
 
+// Hold 让事务 tx 占一个写入名额，提交或回滚时放掉；冻结时返回 ErrFrozen。
+// 用原始 SQL 写数据的事务（不经过 Ent 的钩子）在写之前调用。
+func (g *Gate) Hold(tx *ent.Tx) error {
+	if g == nil {
+		return nil
+	}
+	return g.holdTx(tx)
+}
+
 // txKey 认出是哪个事务。Ent 每次从变更取事务都新建一个 *ent.Tx，同一个事务的这些对象共用底层的驱动，
 // 拿驱动的地址当标识。取不到时返回 0：这个事务的每次写入各占一个名额，提交时一起放掉，结果一样。
 func txKey(tx *ent.Tx) uintptr {

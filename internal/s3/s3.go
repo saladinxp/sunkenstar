@@ -103,8 +103,8 @@ func (c *Client) bucketURL() string {
 	return ep + "/" + c.Bucket + "/"
 }
 
-// ObjectURL 是对象的地址（不带签名，私有桶直接打开会被拒绝）。
-func (c *Client) ObjectURL(key string) string { return c.bucketURL() + key }
+// ObjectURL 是对象的地址（不带签名，私有桶直接打开会被拒绝）。key 里的空格、问号、# 这些会转义，不会被当成参数。
+func (c *Client) ObjectURL(key string) string { return c.bucketURL() + encode(key, false) }
 
 func (c *Client) now() time.Time {
 	if c.Now != nil {

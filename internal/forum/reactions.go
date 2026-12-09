@@ -49,15 +49,12 @@ func (s *Service) ToggleReaction(ctx context.Context, u *ent.User, postID int, e
 	}
 	var p *ent.Post
 	err := s.tx(ctx, func(tx *ent.Tx) error {
+		var t *ent.Thread
 		var err error
-		p, err = tx.Post.Get(ctx, postID)
-		if ent.IsNotFound(err) {
-			return ErrNotFound
-		}
-		if err != nil {
+		if p, t, err = s.postAndThread(ctx, tx, postID); err != nil {
 			return err
 		}
-		if p.DeletedAt != nil {
+		if p.DeletedAt != nil || t.DeletedAt != nil {
 			return ErrNotFound
 		}
 		existing, err := tx.Reaction.Query().
@@ -80,13 +77,6 @@ func (s *Service) ToggleReaction(ctx context.Context, u *ent.User, postID int, e
 			}
 		default:
 			return err
-		}
-		t, err := tx.Thread.Get(ctx, p.ThreadID)
-		if err != nil {
-			return err
-		}
-		if t.DeletedAt != nil {
-			return ErrNotFound
 		}
 		if delta > 0 {
 			if err := s.reactionBadges(ctx, tx, p, userID); err != nil {

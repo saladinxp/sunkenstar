@@ -68,7 +68,11 @@ func (l Local) Put(_ context.Context, key string, data []byte) (string, error) {
 }
 
 // WriteFile 把一张图片写进目录 dir：先写临时文件，写完再改名，不会留下半张图。已经有了就跳过。
+// 路径不合格式的不写（恢复备份、同步转移时路径是别处来的）。
 func WriteFile(dir, key string, data []byte) error {
+	if !KeyRe.MatchString(key) {
+		return fmt.Errorf("图片路径不对：%q", key)
+	}
 	p := filepath.Join(dir, filepath.FromSlash(key))
 	if _, err := os.Stat(p); err == nil {
 		return nil

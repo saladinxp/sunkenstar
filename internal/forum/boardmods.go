@@ -108,6 +108,13 @@ func (s *Service) SetBoardMod(ctx context.Context, actor *ent.User, boardID int,
 	}
 	var u *ent.User
 	err := s.tx(ctx, func(tx *ent.Tx) error {
+		// 锁住人（他管哪几个版块存在用户表上）和版块（数这个版块有几个版主）。
+		if err := s.lockUser(ctx, tx, target.ID); err != nil {
+			return err
+		}
+		if err := s.lockBoard(ctx, tx, boardID); err != nil {
+			return err
+		}
 		b, err := tx.Board.Get(ctx, boardID)
 		if ent.IsNotFound(err) {
 			return ErrNotFound

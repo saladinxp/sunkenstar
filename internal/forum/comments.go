@@ -13,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/markdown"
 )
 
@@ -177,14 +178,10 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 	}
 	var c *ent.Comment
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		p, err := tx.Post.Query().Where(post.ID(postID)).WithThread().Only(ctx)
-		if ent.IsNotFound(err) {
-			return ErrNotFound
-		}
+		p, t, err := s.postAndThread(ctx, tx, postID)
 		if err != nil {
 			return err
 		}
-		t := p.Edges.Thread
 		if p.DeletedAt != nil || t.DeletedAt != nil {
 			return ErrNotFound
 		}
@@ -219,8 +216,10 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 		if c, err = create.Save(ctx); err != nil {
 			return err
 		}
-		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonComment, ExpComment, 0, c.ID, now); err != nil {
-			return err
+		if !t.Anonymous { // 匿名主题里不给经验，见 levels.go
+			if err := s.grantExp(ctx, tx, author.ID, explog.ReasonComment, ExpComment, 0, c.ID, now); err != nil {
+				return err
+			}
 		}
 		return s.notifyComment(ctx, tx, author.ID, p.ID, c.ID, t.Anonymous, now, to)
 	})
@@ -234,22 +233,30 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 func (s *Service) DeleteComment(ctx context.Context, actor *ent.User, id int) (*ent.Comment, error) {
 	var c *ent.Comment
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		var err error
-		c, err = tx.Comment.Query().
-			Where(comment.ID(id), comment.DeletedAtIsNil()).
-			WithPost(func(q *ent.PostQuery) { q.WithThread() }).
-			Only(ctx)
+		postID, err := tx.Comment.Query().Where(comment.ID(id)).Select(comment.FieldPostID).Int(ctx)
 		if ent.IsNotFound(err) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return err
 		}
-		p := c.Edges.Post
-		if p.DeletedAt != nil || p.Edges.Thread.DeletedAt != nil {
+		p, t, err := s.postAndThread(ctx, tx, postID)
+		if err != nil {
+			return err
+		}
+		if p.DeletedAt != nil || t.DeletedAt != nil {
 			return ErrNotFound
 		}
-		if !CanDeleteComment(actor, p.Edges.Thread, c) {
+		// 主题锁住以后再看这条评论还在不在：同时删两次时后一个当作已经没有了。
+		c, err = tx.Comment.Query().Where(comment.ID(id), comment.DeletedAtIsNil()).Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		p.Edges.Thread, c.Edges.Post = t, p // 调用方要用（评论在哪个主题的哪一楼）
+		if !CanDeleteComment(actor, t, c) {
 			return ErrForbidden
 		}
 		now := s.Now()
@@ -257,8 +264,10 @@ func (s *Service) DeleteComment(ctx context.Context, actor *ent.User, id int) (*
 			return err
 		}
 		c.DeletedAt, c.DeletedBy = &now, &actor.ID
-		if err := s.revokeExp(ctx, tx, 0, c.ID, now); err != nil {
-			return err
+		if !t.Anonymous {
+			if err := s.revokeExp(ctx, tx, 0, c.ID, now); err != nil {
+				return err
+			}
 		}
 		if c.AuthorID == actor.ID {
 			return nil
@@ -269,7 +278,7 @@ func (s *Service) DeleteComment(ctx context.Context, actor *ent.User, id int) (*
 		}
 		// 对象写主题（链接到那一楼），说明写评论的作者和原文。
 		return s.writeLog(ctx, tx, actor, modLog{
-			action: modlog.ActionCommentDelete, thread: p.Edges.Thread, floor: p.Floor,
+			action: modlog.ActionCommentDelete, thread: t, floor: p.Floor,
 			targetUser: c.AuthorID, detail: "@" + author.Username + ": " + c.Body,
 		})
 	})
@@ -284,7 +293,15 @@ func (s *Service) purgeComments(ctx context.Context, tx *ent.Tx, actor, u *ent.U
 	if err != nil || len(ids) == 0 {
 		return 0, err
 	}
-	n, err := tx.Comment.Update().Where(comment.IDIn(ids...)).SetDeletedAt(now).SetDeletedBy(actor.ID).Save(ctx)
+	n, err := tx.Comment.Update().Where(comment.IDIn(ids...), comment.DeletedAtIsNil()).SetDeletedAt(now).SetDeletedBy(actor.ID).Save(ctx)
+	if err != nil {
+		return 0, err
+	}
+	// 匿名主题里的不扣经验（发的时候也没给，见 levels.go）。
+	ids, err = tx.Comment.Query().
+		Where(comment.IDIn(ids...), comment.HasPostWith(post.HasThreadWith(thread.Anonymous(false)))).
+		Order(comment.ByID()).
+		IDs(ctx)
 	if err != nil {
 		return 0, err
 	}

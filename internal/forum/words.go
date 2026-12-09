@@ -10,6 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"golang.org/x/text/unicode/norm"
+
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/i18n"
@@ -195,15 +197,35 @@ type wordPat struct {
 	ascii bool   // 只有 ASCII：要整词，标点算数
 }
 
-// foldRune 把全角的 ASCII 和全角空格换成半角，再转小写。
-func foldRune(r rune) rune {
+// 找词之前先把正文折叠一遍，换个写法也躲不过去：
+//
+//   - 按 Unicode 的兼容写法归一（NFKC）：全角、数学字体（𝐟𝐮𝐜𝐤）、带圈的字、半角假名、连字都换成平常的字；
+//   - 去掉往字上叠的附加符号（f̲u̲c̲k̲）。只去通用的那几段，泰文、阿拉伯文的元音和日文的浊点也是"组合字符"，
+//     去掉就成了别的字，留着；
+//   - 英文词再把带重音的字母当成不带的（fúck），带汉字的词不这样；
+//   - 转小写。
+
+// overlay 是叠在任何字上都行的附加符号：通用的组合符号和变体选择符。
+func overlay(r rune) bool {
 	switch {
-	case r >= 0xFF01 && r <= 0xFF5E:
-		r -= 0xFEE0
-	case r == 0x3000:
-		r = ' '
+	case r < 0x0300:
+		return false
+	case r <= 0x036F, // 组合附加符号
+		r >= 0x1AB0 && r <= 0x1AFF, r >= 0x1DC0 && r <= 0x1DFF, r >= 0x20D0 && r <= 0x20FF, r >= 0xFE20 && r <= 0xFE2F,
+		r >= 0xFE00 && r <= 0xFE0F, r >= 0xE0100 && r <= 0xE01EF: // 变体选择符
+		return true
 	}
-	return unicode.ToLower(r)
+	return false
+}
+
+// asciiWord 表示这个词折叠以后只有 ASCII（按整词找，标点算数）。
+func asciiWord(w string) bool {
+	for _, r := range norm.NFKC.String(w) {
+		if r >= utf8.RuneSelf && !overlay(r) && !invisible(r) {
+			return false
+		}
+	}
+	return true
 }
 
 // invisible 是排版用的看不见的字符（零宽空格、连接符、BOM 这些），哪种词都直接跳过。
@@ -215,32 +237,8 @@ func invisible(r rune) bool {
 func wordSep(r rune) bool { return unicode.IsSpace(r) || unicode.IsPunct(r) || unicode.IsSymbol(r) }
 
 func compileWord(w string) wordPat {
-	p := wordPat{raw: w, ascii: true}
-	for _, r := range w {
-		if foldRune(r) >= utf8.RuneSelf {
-			p.ascii = false
-			break
-		}
-	}
-	var b strings.Builder
-	space := false
-	for _, r := range w {
-		r = foldRune(r)
-		switch {
-		case invisible(r):
-		case p.ascii && unicode.IsSpace(r):
-			space = b.Len() > 0
-		case p.ascii:
-			if space {
-				b.WriteByte(' ')
-				space = false
-			}
-			b.WriteRune(r)
-		case !wordSep(r):
-			b.WriteRune(r)
-		}
-	}
-	p.key = b.String()
+	p := wordPat{raw: w, ascii: asciiWord(w)}
+	p.key = strings.TrimSpace(newWordStream(w, !p.ascii).s)
 	if p.ascii && !strings.ContainsFunc(p.key, isASCIIAlnum) {
 		p.key = "" // 只有标点的英文词（"!!!"）太宽了，不收
 	}
@@ -271,23 +269,32 @@ func newWordStream(text string, dense bool) wordStream {
 		}
 	}
 	space := false
-	for i, r := range text {
-		j := i + utf8.RuneLen(r)
-		if r == utf8.RuneError {
-			j = i + 1
-		}
-		r = foldRune(r)
-		switch {
-		case invisible(r):
-		case dense && wordSep(r):
-		case !dense && unicode.IsSpace(r):
-			if !space {
-				push(' ', i, j)
-				space = true
+	form := norm.NFKC
+	if !dense {
+		form = norm.NFKD // 重音拆出来，下面和别的附加符号一起去掉
+	}
+	var tmp []byte
+	for i, j := 0, 0; i < len(text); i = j {
+		// 一次归一一小段（一个字连同叠在它上面的符号），这一段里出来的字都算在原文的 [i, j)。
+		// 不用 norm.Iter：它的 Pos 有时会超前或者落后，对不上原文。
+		j = i + max(form.NextBoundaryInString(text[i:], true), 1)
+		tmp = form.AppendString(tmp[:0], text[i:j])
+		for seg := tmp; len(seg) > 0; {
+			r, n := utf8.DecodeRune(seg)
+			seg = seg[n:]
+			r = unicode.ToLower(r)
+			switch {
+			case invisible(r), overlay(r):
+			case dense && wordSep(r):
+			case !dense && unicode.IsSpace(r):
+				if !space {
+					push(' ', i, j)
+					space = true
+				}
+			default:
+				push(r, i, j)
+				space = false
 			}
-		default:
-			push(r, i, j)
-			space = false
 		}
 	}
 	st.s = b.String()

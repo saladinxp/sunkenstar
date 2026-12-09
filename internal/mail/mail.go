@@ -236,6 +236,9 @@ func Build(from netmail.Address, m Message, now time.Time, id string) ([]byte, e
 	if err := m.check(); err != nil {
 		return nil, err
 	}
+	if strings.ContainsAny(from.Name+from.Address, "\r\n") {
+		return nil, errors.New("发件人的名字或地址里有换行")
+	}
 	var b bytes.Buffer
 	h := func(k, v string) { b.WriteString(k + ": " + v + "\r\n") }
 	h("From", from.String())

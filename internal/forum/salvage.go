@@ -149,6 +149,12 @@ func (s *Service) salvageNotify(ctx context.Context, tx *ent.Tx, t *ent.Thread, 
 	if err != nil {
 		return err
 	}
+	if err := s.lockUser(ctx, tx, t.AuthorID); err != nil {
+		return err
+	}
+	if gone, err := deletedUsers(ctx, tx, t.AuthorID); err != nil || gone[t.AuthorID] {
+		return err // 楼主注销了：帖子照样捞起来，星砂、勋章和通知就不发了
+	}
 	// 匿名主题不发"重见天日"：往日沉星一天一个，勋章的日期一对就知道楼主是谁。星砂照发（流水只有自己看得到）。
 	if !t.Anonymous {
 		if err := s.award(ctx, tx, t.AuthorID, BadgeSalvaged, op.ID, now); err != nil {

@@ -433,6 +433,7 @@ func (s *Service) VoidStaleWagers(ctx context.Context) (int, error) {
 	}
 	n := 0
 	for _, id := range ids {
+		voided := false
 		err := s.tx(ctx, func(tx *ent.Tx) error {
 			w, err := lockWager(ctx, tx, id)
 			if err != nil {
@@ -441,11 +442,14 @@ func (s *Service) VoidStaleWagers(ctx context.Context) (int, error) {
 			if w.Status != wager.StatusOpen { // 刚好有人开了奖
 				return nil
 			}
-			n++
+			voided = true
 			return s.endWager(ctx, tx, w, 0, nil)
 		})
 		if err != nil {
 			return n, err
+		}
+		if voided {
+			n++
 		}
 	}
 	return n, nil
@@ -453,13 +457,27 @@ func (s *Service) VoidStaleWagers(ctx context.Context) (int, error) {
 
 // endWager 在事务里结束竞猜：win 不为空是开奖，为空是作废。by 是开奖或作废的人，0 是自动作废。
 // 给每个押过的人发星砂（押中的分彩池；作废或者没人押中时退回押的），记在每一注的 payout 上，发通知。
+// 押过的人后来注销了：不发也不通知（他的余额已经清零，也再不会登录），他那份留在彩池里。
 func (s *Service) endWager(ctx context.Context, tx *ent.Tx, w *ent.Wager, by int, win *ent.WagerOption) error {
 	t := w.Edges.Thread
 	op, err := opPost(ctx, tx, t.ID)
 	if err != nil {
 		return err
 	}
-	bets, err := tx.WagerBet.Query().Where(wagerbet.WagerID(w.ID)).Order(ent.Asc(wagerbet.FieldID)).All(ctx)
+	// 按用户 ID 的先后发：两个竞猜同时开奖、押的人又一样时，锁住他们的先后要一样（见 locks.go）。
+	bets, err := tx.WagerBet.Query().Where(wagerbet.WagerID(w.ID)).
+		Order(ent.Asc(wagerbet.FieldUserID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	ids := make([]int, len(bets))
+	for i, b := range bets {
+		ids[i] = b.UserID
+	}
+	if err := s.lockUser(ctx, tx, ids...); err != nil {
+		return err
+	}
+	gone, err := deletedUsers(ctx, tx, ids...)
 	if err != nil {
 		return err
 	}
@@ -471,6 +489,9 @@ func (s *Service) endWager(ctx context.Context, tx *ent.Tx, w *ent.Wager, by int
 		actor = t.AuthorID // 自动作废：通知上显示成楼主
 	}
 	for _, b := range bets {
+		if gone[b.UserID] {
+			continue
+		}
 		var pay int
 		var reason coinlog.Reason
 		var kind notification.Kind

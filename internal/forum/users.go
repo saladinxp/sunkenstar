@@ -79,6 +79,15 @@ func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash
 	if err != nil {
 		return nil, err
 	}
+	if n == 0 {
+		// 第一个人是管理员：几个人同时抢着注册时，锁住以后再数一遍，只有一个是第一个。
+		if err := s.lockAdmins(ctx, tx); err != nil {
+			return nil, err
+		}
+		if n, err = tx.User.Query().Count(ctx); err != nil {
+			return nil, err
+		}
+	}
 	inviteID, err := s.registerGate(ctx, tx, n, invite)
 	if err != nil {
 		return nil, err

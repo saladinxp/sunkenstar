@@ -178,5 +178,6 @@ INSERT INTO pre_forum_attachment_3 (aid, tid, pid, uid, dateline, filename, file
  (1, 1, 1, 1, 1600001000, '图1.png', 100, '202009/13/abc.png', 1),
  (2, 1, 1, 1, 1600001000, '说明 (1).zip', 200, '202009/13/def.zip', 0);
 
-INSERT INTO pre_forum_memberrecommend (tid, recommenduid, dateline) VALUES (1, 2, 1600001100), (1, 2, 1600001101), (1, 6, 1600001102);
+INSERT INTO pre_forum_memberrecommend (tid, recommenduid, dateline) VALUES (1, 2, 1600001100), (1, 2, 1600001101), (1, 6, 1600001102),
+ (7, 3, 1600006200); -- 楼层在分表里的主题
 INSERT INTO pre_forum_hotreply_member (tid, pid, uid, attitude, dateline) VALUES (1, 2, 1, 1, 1600001200), (1, 2, 3, 0, 1600001200);

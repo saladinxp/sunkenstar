@@ -3,6 +3,7 @@ package backup
 import (
 	"bytes"
 	"context"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -86,6 +87,27 @@ func TestBucketRanges(t *testing.T) {
 	b := TableSums{Buckets: []Bucket{{I: 0, N: 1, H: "a"}, {I: 1, N: 2, H: "b"}, {I: 2, N: 1, H: "d"}}}
 	if d := a.Diff(b); !slices.Equal(d, []int64{1, 2, 3}) {
 		t.Fatalf("Diff = %v", d)
+	}
+}
+
+// 段号来自网络：负的、乘出来会溢出的不收。
+func TestCheckRows(t *testing.T) {
+	name := syncTables(migrate.Tables)[0].Name
+	for _, c := range []struct {
+		size, b int64
+		ok      bool
+	}{
+		{16, 0, true}, {16, 5, true}, {16, math.MaxInt64/16 - 1, true},
+		{16, -1, false}, {16, math.MaxInt64 / 16, false}, {16, math.MaxInt64, false},
+		{1, math.MaxInt64 - 1, true}, {1, math.MaxInt64, false}, {0, 1, false}, {-1, 1, false},
+	} {
+		err := checkRows(syncTables(migrate.Tables), RowsRequest{Bucket: c.size, Tables: map[string][]int64{name: {c.b}}})
+		if (err == nil) != c.ok {
+			t.Errorf("每段 %d，段号 %d：%v", c.size, c.b, err)
+		}
+	}
+	if err := checkRows(syncTables(migrate.Tables), RowsRequest{Bucket: 16, Tables: map[string][]int64{"没有": {1}}}); err == nil {
+		t.Error("没有的表应该拒绝")
 	}
 }
 

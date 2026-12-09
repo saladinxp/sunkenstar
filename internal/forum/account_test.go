@@ -6,9 +6,12 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/bookmark"
+	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/notification"
@@ -16,6 +19,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/forum"
 )
 
@@ -208,6 +212,91 @@ func TestPolicies(t *testing.T) {
 		}
 		if v, _ := s.Policy(ctx, forum.PolicyTerms); v != "" {
 			t.Fatalf("policy not cleared: %q", v)
+		}
+	})
+}
+
+// TestDeletedGetNothing 注销以后不再给他发星砂、勋章、通知：主题加精、被沉星捞起、押的竞猜开奖或作废。
+func TestDeletedGetNothing(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		clock := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+		s.Now, s.Loc = func() time.Time { return clock }, time.UTC
+		admin, b := setup(t, s)
+		alice, bob, carol := register(t, s, "alice"), register(t, s, "bob"), register(t, s, "carol")
+		give(t, s, admin, 100, alice, bob, carol)
+
+		th, err := s.CreateThread(ctx, alice, b.ID, "alice 的好帖子", "正文")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Reply(ctx, bob, th.ID, "好", 0); err != nil {
+			t.Fatal(err)
+		}
+		for _, u := range []*ent.User{admin, bob, carol} {
+			if _, err := s.SetBookmark(ctx, u, th.ID, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		settle := newWager(t, s, bob, b.ID, time.Hour, "甲", "乙")
+		void := newWager(t, s, bob, b.ID, time.Hour, "甲", "乙")
+		for _, w := range []*ent.Thread{settle, void} {
+			v, err := s.Wager(ctx, w, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i, u := range []*ent.User{alice, carol} {
+				if _, err := s.Bet(ctx, u, w.ID, v.Options[i].ID, 10); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if err := s.DeleteAccount(ctx, alice, "alice", "password123"); err != nil {
+			t.Fatal(err)
+		}
+		state := func() (coins, notifs, badges, logs int) {
+			t.Helper()
+			u, err := s.DB().User.Get(ctx, alice.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			notifs, _ = s.DB().Notification.Query().Where(notification.UserID(alice.ID)).Count(ctx)
+			badges, _ = s.DB().UserBadge.Query().Where(userbadge.UserID(alice.ID)).Count(ctx)
+			logs, _ = s.DB().CoinLog.Query().Where(coinlog.UserID(alice.ID)).Count(ctx)
+			return u.Coins, notifs, badges, logs
+		}
+		type st struct{ c, n, b, l int }
+		get := func() st { c, n, b, l := state(); return st{c, n, b, l} }
+		before := get()
+
+		if _, err := s.SetFeatured(ctx, admin, th.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if got := get(); got != before {
+			t.Fatalf("加精：%+v → %+v", before, got)
+		}
+		// alice 押中了，但人不在了；carol 作废那局照常退钱。
+		clock = clock.Add(2 * time.Hour)
+		v, _ := s.Wager(ctx, settle, nil)
+		if err := s.SettleWager(ctx, bob, settle.ID, v.Options[0].ID); err != nil {
+			t.Fatal(err)
+		}
+		carolBefore := balance(t, s, carol)
+		if err := s.VoidWager(ctx, bob, void.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := balance(t, s, carol); got != carolBefore+10 {
+			t.Fatalf("作废应该退给 carol 10：%d → %d", carolBefore, got)
+		}
+		if got := get(); got != before {
+			t.Fatalf("开奖、作废：%+v → %+v", before, got)
+		}
+		clock = clock.AddDate(0, 0, forum.SalvageSunkDays+1)
+		if got, err := s.TodaySalvage(ctx); err != nil || got == nil || got.Thread.ID != th.ID {
+			t.Fatalf("注销了的人留下的好帖子照样能捞：%+v %v", got, err)
+		}
+		if got := get(); got != before {
+			t.Fatalf("沉星：%+v → %+v", before, got)
 		}
 	})
 }

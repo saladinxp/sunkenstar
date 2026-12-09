@@ -76,32 +76,48 @@ func (s *Service) CanAddPasskey(ctx context.Context, u *ent.User, name string) (
 	if bad != "" {
 		return name, FormError{"name": bad}
 	}
-	n, err := s.db.Passkey.Query().Where(passkey.UserID(u.ID)).Count(ctx)
+	return name, passkeyRoom(ctx, s.db, u.ID)
+}
+
+// passkeyRoom 看这个人还能不能再加 Passkey。
+func passkeyRoom(ctx context.Context, c *ent.Client, userID int) error {
+	n, err := c.Passkey.Query().Where(passkey.UserID(userID)).Count(ctx)
 	if err != nil {
-		return name, err
+		return err
 	}
 	if n >= MaxPasskeys {
-		return name, FormError{"form": "err.passkey_limit"}
+		return FormError{"form": "err.passkey_limit"}
 	}
-	return name, nil
+	return nil
 }
 
 // AddPasskey 保存验证过的新凭据。credID 是凭据 ID 的 base64url，data 是凭据的 JSON。
 func (s *Service) AddPasskey(ctx context.Context, u *ent.User, credID, name string, data []byte) (*ent.Passkey, error) {
-	name, err := s.CanAddPasskey(ctx, u, name)
-	if err != nil {
-		return nil, err
+	name, bad := CleanPasskeyName(name)
+	if bad != "" {
+		return nil, FormError{"name": bad}
 	}
-	pk, err := s.db.Passkey.Create().
-		SetUserID(u.ID).
-		SetCredentialID(credID).
-		SetName(name).
-		SetData(string(data)).
-		SetCreatedAt(s.Now()).
-		Save(ctx)
-	if ent.IsConstraintError(err) {
-		return nil, FormError{"form": "err.passkey_exists"}
-	}
+	var pk *ent.Passkey
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockUser(ctx, tx, u.ID); err != nil {
+			return err
+		}
+		if err := passkeyRoom(ctx, tx.Client(), u.ID); err != nil {
+			return err
+		}
+		var err error
+		pk, err = tx.Passkey.Create().
+			SetUserID(u.ID).
+			SetCredentialID(credID).
+			SetName(name).
+			SetData(string(data)).
+			SetCreatedAt(s.Now()).
+			Save(ctx)
+		if ent.IsConstraintError(err) {
+			return FormError{"form": "err.passkey_exists"}
+		}
+		return err
+	})
 	return pk, err
 }
 

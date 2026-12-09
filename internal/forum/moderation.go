@@ -137,7 +137,7 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var t *ent.Thread
 		var err error
-		if p, t, err = postAndThread(ctx, tx, postID); err != nil {
+		if p, t, err = s.postAndThread(ctx, tx, postID); err != nil {
 			return err
 		}
 		if p.DeletedAt != nil || t.DeletedAt != nil {
@@ -274,7 +274,7 @@ func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, r
 		return p, t, err
 	}
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		if p, t, err = postAndThread(ctx, tx, postID); err != nil {
+		if p, t, err = s.postAndThread(ctx, tx, postID); err != nil {
 			return err
 		}
 		mod := CanModerateThread(actor, t)
@@ -292,7 +292,7 @@ func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, r
 		if p.DeletedAt != nil {
 			return nil
 		}
-		if p, err = s.softDeletePost(ctx, tx, actor, p); err != nil {
+		if p, err = s.softDeletePost(ctx, tx, actor, t, p); err != nil {
 			return err
 		}
 		if actor.ID != p.AuthorID {
@@ -320,7 +320,7 @@ func (s *Service) RestorePost(ctx context.Context, actor *ent.User, postID int) 
 		return p, t, err
 	}
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		if p, t, err = postAndThread(ctx, tx, postID); err != nil {
+		if p, t, err = s.postAndThread(ctx, tx, postID); err != nil {
 			return err
 		}
 		if p.DeletedAt == nil {
@@ -329,8 +329,10 @@ func (s *Service) RestorePost(ctx context.Context, actor *ent.User, postID int) 
 		if p, err = tx.Post.UpdateOneID(p.ID).ClearDeletedAt().ClearDeletedBy().Save(ctx); err != nil {
 			return err
 		}
-		if err := s.restoreExp(ctx, tx, p.ID, s.Now()); err != nil {
-			return err
+		if !t.Anonymous {
+			if err := s.restoreExp(ctx, tx, p.ID, s.Now()); err != nil {
+				return err
+			}
 		}
 		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionPostRestore, thread: t, floor: p.Floor, targetUser: p.AuthorID})
 	})
@@ -343,7 +345,7 @@ func (s *Service) DeleteThread(ctx context.Context, actor *ent.User, threadID in
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var err error
-		if t, err = threadTx(ctx, tx, threadID); err != nil {
+		if t, err = s.threadTx(ctx, tx, threadID); err != nil {
 			return err
 		}
 		mod := CanModerateThread(actor, t)
@@ -389,7 +391,7 @@ func (s *Service) RestoreThread(ctx context.Context, actor *ent.User, threadID i
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var err error
-		if t, err = threadTx(ctx, tx, threadID); err != nil {
+		if t, err = s.threadTx(ctx, tx, threadID); err != nil {
 			return err
 		}
 		if !CanModerateThread(actor, t) {
@@ -401,12 +403,15 @@ func (s *Service) RestoreThread(ctx context.Context, actor *ent.User, threadID i
 		if t, err = tx.Thread.UpdateOneID(t.ID).ClearDeletedAt().ClearDeletedBy().Save(ctx); err != nil {
 			return err
 		}
-		if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(1).Exec(ctx); err != nil {
-			return err
+		// 先还经验（锁用户）再改主题数（锁版块），先后见 locks.go。
+		if !t.Anonymous {
+			if first, err := firstPostID(ctx, tx, t.ID); err != nil {
+				return err
+			} else if err := s.restoreExp(ctx, tx, first, s.Now()); err != nil {
+				return err
+			}
 		}
-		if first, err := firstPostID(ctx, tx, t.ID); err != nil {
-			return err
-		} else if err := s.restoreExp(ctx, tx, first, s.Now()); err != nil {
+		if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(1).Exec(ctx); err != nil {
 			return err
 		}
 		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionThreadRestore, thread: t, targetUser: t.AuthorID})
@@ -441,7 +446,7 @@ func (s *Service) setFlag(ctx context.Context, actor *ent.User, threadID int, ac
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var err error
-		if t, err = threadTx(ctx, tx, threadID); err != nil {
+		if t, err = s.threadTx(ctx, tx, threadID); err != nil {
 			return err
 		}
 		if !CanModerateThread(actor, t) {
@@ -468,7 +473,7 @@ func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boa
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var err error
-		if t, err = threadTx(ctx, tx, threadID); err != nil {
+		if t, err = s.threadTx(ctx, tx, threadID); err != nil {
 			return err
 		}
 		if !CanModerateThread(actor, t) {
@@ -492,6 +497,9 @@ func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boa
 			return err
 		}
 		if t.DeletedAt == nil {
+			if err := s.lockBoard(ctx, tx, from.ID, to.ID); err != nil {
+				return err
+			}
 			if err := tx.Board.UpdateOneID(from.ID).AddThreadCount(-1).Exec(ctx); err != nil {
 				return err
 			}
@@ -507,7 +515,8 @@ func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boa
 // Roles 是管理员能设置的身份，按权限从低到高。
 var Roles = []user.Role{user.RoleMember, user.RoleModerator, user.RoleAdmin}
 
-// SetRole 修改用户的身份（管理员）。不能改自己的，免得最后一个管理员把自己降级。
+// SetRole 修改用户的身份（管理员）。不能改自己的，免得最后一个管理员把自己降级；
+// 两个管理员同时把对方降级时，后一个这时已经不是管理员了，返回 ErrForbidden。
 func (s *Service) SetRole(ctx context.Context, actor *ent.User, userID int, role user.Role) (*ent.User, error) {
 	if actor == nil || actor.Role != user.RoleAdmin {
 		return nil, ErrForbidden
@@ -520,6 +529,17 @@ func (s *Service) SetRole(ctx context.Context, actor *ent.User, userID int, role
 	}
 	var u *ent.User
 	err := s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockAdmins(ctx, tx); err != nil {
+			return err
+		}
+		if err := s.lockUser(ctx, tx, userID); err != nil {
+			return err
+		}
+		if still, err := tx.User.Query().Where(user.ID(actor.ID), user.RoleEQ(user.RoleAdmin)).Exist(ctx); err != nil {
+			return err
+		} else if !still {
+			return ErrForbidden
+		}
 		var err error
 		u, err = tx.User.Get(ctx, userID)
 		if ent.IsNotFound(err) {
@@ -564,24 +584,4 @@ func (s *Service) ModLogs(ctx context.Context, page, limit int) ([]*ent.ModLog, 
 		logs = logs[:limit]
 	}
 	return logs, more, nil
-}
-
-func threadTx(ctx context.Context, tx *ent.Tx, id int) (*ent.Thread, error) {
-	t, err := tx.Thread.Get(ctx, id)
-	if ent.IsNotFound(err) {
-		return nil, ErrNotFound
-	}
-	return t, err
-}
-
-func postAndThread(ctx context.Context, tx *ent.Tx, postID int) (*ent.Post, *ent.Thread, error) {
-	p, err := tx.Post.Get(ctx, postID)
-	if ent.IsNotFound(err) {
-		return nil, nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, nil, err
-	}
-	t, err := threadTx(ctx, tx, p.ThreadID)
-	return p, t, err
 }

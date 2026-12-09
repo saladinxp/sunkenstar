@@ -134,6 +134,40 @@ func TestClient(t *testing.T) {
 	}
 }
 
+// 路径里有空格、问号、#、%、汉字时（前缀是站长自己填的），传上去、列出来、读回来都是同一个名字。
+func TestOddKeys(t *testing.T) {
+	srv := s3test.New()
+	defer srv.Close()
+	c := srv.Client()
+	ctx := context.Background()
+	for _, key := range []string{"我的 备份/a?b#c.zst", "100%/x+y&z=1.zst", "a%2Fb.zst"} {
+		if err := c.PutBytes(ctx, key, []byte(key), nil); err != nil {
+			t.Fatalf("%s：%v", key, err)
+		}
+		if b, ok := srv.Object(key); !ok || string(b) != key {
+			t.Fatalf("%q 存成了别的名字：%q", key, srv.Keys())
+		}
+		rc, _, err := c.Get(ctx, key)
+		if err != nil {
+			t.Fatalf("%s：%v", key, err)
+		}
+		b, _ := io.ReadAll(rc)
+		rc.Close()
+		if string(b) != key {
+			t.Fatalf("%q 读回来是 %q", key, b)
+		}
+		if err := c.Delete(ctx, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ks := srv.Keys(); len(ks) != 0 {
+		t.Fatalf("没删干净：%q", ks)
+	}
+	if got := (&s3.Client{Endpoint: "https://e.com", Bucket: "b"}).ObjectURL("a b?c#d/汉"); got != "https://e.com/b/a%20b%3Fc%23d/%E6%B1%89" {
+		t.Fatalf("地址没转义：%s", got)
+	}
+}
+
 func TestURLs(t *testing.T) {
 	aws := &s3.Client{Region: "us-west-2", Bucket: "b"}
 	if aws.ObjectURL("k") != "https://b.s3.us-west-2.amazonaws.com/k" || aws.Name() != "b @ s3.us-west-2.amazonaws.com" {

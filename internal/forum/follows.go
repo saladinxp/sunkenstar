@@ -262,6 +262,9 @@ func (s *Service) SetBlock(ctx context.Context, u, target *ent.User, on bool) er
 		return ErrBlockStaff
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockUser(ctx, tx, u.ID); err != nil {
+			return err
+		}
 		has, err := tx.Block.Query().Where(mine).Exist(ctx)
 		if err != nil || has {
 			return err

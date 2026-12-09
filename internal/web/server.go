@@ -56,6 +56,7 @@ type Server struct {
 	passkeyLimit *limiter // 要 Passkey 登录的题目
 	oauthLimit   *limiter // 去第三方网站登录
 	exportLimit  *limiter // 导出个人数据（按人算，打包要读很多表）
+	migrateLimit *limiter // 迁移令牌、同步密钥不对的请求（对的不限）
 
 	store  upload.Store  // 上传的图片存在哪
 	imgSem chan struct{} // 同时处理的图片数
@@ -147,6 +148,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		passkeyLimit: newLimiter(rate.Every(2*time.Second), 10),
 		oauthLimit:   newLimiter(rate.Every(2*time.Second), 10),
 		exportLimit:  newLimiter(rate.Every(10*time.Minute), 3),
+		migrateLimit: newLimiter(rate.Every(6*time.Second), 20),
 		store:        store,
 		imgSem:       make(chan struct{}, 2),
 		covers:       newCoverQueue(cfg.VideoCovers),
@@ -263,7 +265,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.exportLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.exportLimit, s.migrateLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.cer.cleanup()

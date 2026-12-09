@@ -281,6 +281,8 @@ func (u *Updater) fetch(ctx context.Context) (*Manifest, error) {
 	if err != nil {
 		return nil, err
 	}
+	// 签名和清单放在一起，只在路径后面加 .sig，? 后面的参数照旧带着：有的私有源把令牌写在参数里。
+	// （只签了清单这一个地址的预签名链接用不了，那种链接去掉参数也一样拿不到签名。）
 	sigURL := *feed
 	sigURL.Path += ".sig"
 	sigURL.RawPath = ""

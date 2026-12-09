@@ -362,6 +362,11 @@ func TestLocalStore(t *testing.T) {
 	if _, err := st.Put(context.Background(), "../../x.png", nil); err == nil {
 		t.Fatal("不合格式的路径应该拒绝")
 	}
+	for _, bad := range []string{"../../x.png", "/etc/x.png", "2026/12/../../x.png", "2026/12/x.png", ""} {
+		if err := WriteFile(dir, bad, []byte("x")); err == nil {
+			t.Fatalf("WriteFile 应该拒绝 %q", bad)
+		}
+	}
 	_ = os.WriteFile(filepath.Join(dir, "2026", "12", "notes.txt"), []byte("x"), 0o644)
 	var keys []string
 	if err := Walk(dir, func(k string, size int64) error { keys = append(keys, k); return nil }); err != nil {

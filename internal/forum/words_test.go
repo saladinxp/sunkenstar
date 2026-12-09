@@ -38,11 +38,23 @@ func TestWordMatching(t *testing.T) {
 		{in: "BUY   NOW", block: []string{"buy now"}},
 		{in: "buynow", block: nil},
 		{in: "我的vx号是", block: []string{"ＶＸ号"}},
+		// 换个写法也躲不过：数学字体、带圈的字、叠上去的符号、重音、连字、兼容汉字。
+		{in: "𝐬𝐩𝐚𝐦!", block: []string{"spam"}},
+		{in: "ⓢⓟⓐⓜ", block: []string{"spam"}},
+		{in: "s\u0332p\u0332a\u0332m\u0332", block: []string{"spam"}},
+		{in: "spám", block: []string{"spam"}},
+		{in: "s\u0336p\u0336a\u0336mmer", block: nil},
+		{in: "傻\u0336逼\u0336", block: []string{"傻逼"}},
+		{in: "傻\ufe0f逼", block: []string{"傻逼"}},
+		{in: "我的ⅴⅹ号", block: []string{"ＶＸ号"}},
+		{in: "加㊙微信", flag: nil},
 		{in: "加 微 信 看看", flag: []string{"加微信"}},
 		{in: "Casino night", flag: []string{"casino"}},
 		{in: "草 泥 马！", out: "＊＊＊！", replacedSome: true},
 		{in: "Damn it, DAMN", out: "darn it, darn", replacedSome: true},
 		{in: "你泥马的", out: "你XX的", replacedSome: true},
+		{in: "é d\u0332a\u0332mn\u0301! é", out: "é darn! é", replacedSome: true}, // 只换命中的，别的原样
+		{in: "①草\u0336泥\u0336马\u0336②", out: "①＊＊＊②", replacedSome: true},
 		{in: "完全正常的一句话 class pass", out: "完全正常的一句话 class pass"},
 	} {
 		res := s.TestWords(r, c.in)
@@ -54,6 +66,13 @@ func TestWordMatching(t *testing.T) {
 		}
 		if (len(res.Replace) > 0) != c.replacedSome {
 			t.Errorf("%q: replaced %q", c.in, res.Replace)
+		}
+	}
+	// 日文的浊点、泰文的元音也是组合字符，去掉就成了别的字：不能乱去。半角假名算同一个词。
+	r4 := forum.WordRules{Block: []string{"ばか", "ガチャ", "น้ำ"}}
+	for in, hit := range map[string]bool{"はか参り": false, "ばかだ": true, "は\u3099か": true, "カチャカチャ": false, "ｶﾞﾁｬ": true, "น้ำ": true, "นำ": false} {
+		if res := s.TestWords(r4, in); (len(res.Block) > 0) != hit {
+			t.Errorf("%q: block=%q", in, res.Block)
 		}
 	}
 	// 替换以后才找禁止词：换掉的就不算了。

@@ -26,7 +26,7 @@ func (s *Service) SetFeatured(ctx context.Context, actor *ent.User, threadID int
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var err error
-		if t, err = threadTx(ctx, tx, threadID); err != nil {
+		if t, err = s.threadTx(ctx, tx, threadID); err != nil {
 			return err
 		}
 		if !CanModerateThread(actor, t) {
@@ -66,6 +66,12 @@ func (s *Service) featuredReward(ctx context.Context, tx *ent.Tx, actor *ent.Use
 	op, err := firstPostID(ctx, tx, t.ID)
 	if err != nil || op == 0 {
 		return err
+	}
+	if err := s.lockUser(ctx, tx, t.AuthorID); err != nil {
+		return err
+	}
+	if gone, err := deletedUsers(ctx, tx, t.AuthorID); err != nil || gone[t.AuthorID] {
+		return err // 楼主注销了：帖子照样能加精，奖励和通知就不发了
 	}
 	now := s.Now()
 	paid, err := tx.CoinLog.Query().

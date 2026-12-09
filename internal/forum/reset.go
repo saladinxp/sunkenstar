@@ -107,6 +107,9 @@ func (s *Service) newToken(ctx context.Context, u *ent.User, kind usertoken.Kind
 	now := s.Now()
 	err = s.tx(ctx, func(tx *ent.Tx) error {
 		if perHour > 0 {
+			if err := s.lockUser(ctx, tx, u.ID); err != nil {
+				return err
+			}
 			n, err := tx.UserToken.Query().
 				Where(usertoken.UserID(u.ID), usertoken.KindEQ(kind), usertoken.CreatedAtGT(now.Add(-time.Hour))).
 				Count(ctx)

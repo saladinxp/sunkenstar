@@ -28,6 +28,9 @@ import (
 // 发帖这几样加起来每天最多 50 点，免得刷帖升级。帖子被删（自己删或者版主删）时把那一楼得的经验扣回去，
 // 恢复时还回来。每次加减都记一条经验流水（exp_logs），用户表上的 exp 是流水的和。
 //
+// 匿名主题里发主题、回帖、楼中楼都不给经验，删帖、恢复也不扣不还：经验是公开的（个人主页、排行榜），
+// 盯着谁刚好多了 5 点、2 点，和匿名版的新帖一对时间就知道是谁发的。升级的星砂跟着经验走，也就没有。
+//
 // "每天"按站点时区（SUNKENSTAR_TIMEZONE，Service.Loc）算。
 
 const (
@@ -190,6 +193,9 @@ func (s *Service) Checkin(ctx context.Context, u *ent.User) (CheckinResult, erro
 	now := s.Now()
 	today := s.day(now)
 	err := s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockUser(ctx, tx, u.ID); err != nil {
+			return err
+		}
 		// 在事务里重新读一遍，两个标签页同时点也只算一次（唯一索引兜底）。
 		cur, err := tx.User.Get(ctx, u.ID)
 		if err != nil {
@@ -254,6 +260,10 @@ func (s *Service) Checkin(ctx context.Context, u *ent.User) (CheckinResult, erro
 // grantExp 发帖、回帖、发楼中楼时加经验，受每天的上限限制（只差一点到上限时只加剩下的那点）。
 // postID 和 commentID 只填一个，删帖时按它扣回。
 func (s *Service) grantExp(ctx context.Context, tx *ent.Tx, userID int, reason explog.Reason, amount, postID, commentID int, now time.Time) error {
+	// 先锁住这个人再看今天得了多少：同时发几条时，后面的要看得到前面的，不然会超过上限。
+	if err := s.lockUser(ctx, tx, userID); err != nil {
+		return err
+	}
 	today := s.day(now)
 	var got []struct {
 		Sum int `json:"sum"`
@@ -296,21 +306,26 @@ func (s *Service) addExp(ctx context.Context, tx *ent.Tx, userID int, reason exp
 	return err
 }
 
-// expEntries 是一层楼（或一条评论）相关的流水，按先后排。
-func expEntries(ctx context.Context, tx *ent.Tx, postID, commentID int) ([]*ent.ExpLog, error) {
-	q := tx.ExpLog.Query().Order(explog.ByID())
+// expEntries 是一层楼（或一条评论）相关的流水，按先后排。读之前锁住得经验的那个人，免得同时扣两次、还两次。
+func (s *Service) expEntries(ctx context.Context, tx *ent.Tx, postID, commentID int) ([]*ent.ExpLog, error) {
+	about := explog.CommentID(commentID)
 	if postID > 0 {
-		q.Where(explog.PostID(postID))
-	} else {
-		q.Where(explog.CommentID(commentID))
+		about = explog.PostID(postID)
 	}
-	return q.All(ctx)
+	logs, err := tx.ExpLog.Query().Where(about).Order(explog.ByID()).All(ctx)
+	if err != nil || len(logs) == 0 || s.dialect != "postgres" {
+		return logs, err
+	}
+	if err := s.lockUser(ctx, tx, logs[0].UserID); err != nil {
+		return nil, err
+	}
+	return tx.ExpLog.Query().Where(about).Order(explog.ByID()).All(ctx)
 }
 
 // revokeExp 删帖时把这一楼（或这条评论）得的经验扣回去。没得过（比如那天已经到上限了，
 // 或者是有经验值之前发的）就什么都不做。
 func (s *Service) revokeExp(ctx context.Context, tx *ent.Tx, postID, commentID int, now time.Time) error {
-	logs, err := expEntries(ctx, tx, postID, commentID)
+	logs, err := s.expEntries(ctx, tx, postID, commentID)
 	if err != nil || len(logs) == 0 {
 		return err
 	}
@@ -326,7 +341,7 @@ func (s *Service) revokeExp(ctx context.Context, tx *ent.Tx, postID, commentID i
 
 // restoreExp 恢复楼层时把扣掉的经验还回来（还的是当初得的数，不再受当天上限限制）。
 func (s *Service) restoreExp(ctx context.Context, tx *ent.Tx, postID int, now time.Time) error {
-	logs, err := expEntries(ctx, tx, postID, 0)
+	logs, err := s.expEntries(ctx, tx, postID, 0)
 	if err != nil || len(logs) == 0 {
 		return err
 	}
@@ -465,7 +480,7 @@ func (s *Service) SetTitle(ctx context.Context, actor *ent.User, userID int, tit
 }
 
 // BackfillExp 在升级到有经验值的版本后第一次启动时，给以前发过帖的人一次补上经验：
-// 主题 5 点、回帖 2 点、楼中楼 1 点（只算没删的，不受每天上限限制）。已经有经验流水的人跳过，
+// 主题 5 点、回帖 2 点、楼中楼 1 点（只算没删的、不在匿名主题里的，不受每天上限限制）。已经有经验流水的人跳过，
 // 做完记一个设置项，以后不再做。返回补了多少人。
 func (s *Service) BackfillExp(ctx context.Context) (int, error) {
 	done, err := s.setting(ctx, settingExpBackfill)
@@ -482,7 +497,7 @@ func (s *Service) BackfillExp(ctx context.Context) (int, error) {
 			exp[r.AuthorID] += r.Count * each
 		}
 	}
-	live := post.And(post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil()))
+	live := post.And(post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil(), thread.Anonymous(false)))
 	var threads, replies, comments []row
 	if err := s.db.Post.Query().Where(live, post.Floor(1)).
 		GroupBy(post.FieldAuthorID).Aggregate(ent.Count()).Scan(ctx, &threads); err != nil {

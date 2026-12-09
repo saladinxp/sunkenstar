@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -64,11 +63,17 @@ func TestLegacyPasswords(t *testing.T) {
 		t.Errorf("phpass 自带的测试数据没通过：%v", err)
 	}
 	for _, h := range []string{"", "plain", "$CP$$CP$991a60c280005acb96447d08c9dc40d2", "$dz$salt$nothex", "$H$short",
-		"$argon2id$v=19$m=99999999,t=2,p=1$cFVCR3pVdkVoQzRpd0dUUw$w/Z1Zg02Q3v2D3Ay/6u0vYewD5k7EZAQqjWx+Dk96j4"} {
+		// 参数离谱的：不算，导入时也当作导不过来
+		"$argon2id$v=19$m=99999999,t=2,p=1$cFVCR3pVdkVoQzRpd0dUUw$w/Z1Zg02Q3v2D3Ay/6u0vYewD5k7EZAQqjWx+Dk96j4",
+		"$argon2id$v=19$m=262145,t=2,p=1$cFVCR3pVdkVoQzRpd0dUUw$w/Z1Zg02Q3v2D3Ay/6u0vYewD5k7EZAQqjWx+Dk96j4",
+		"$argon2i$v=19$m=1024,t=17,p=1$cmIzSEhxN1IwVExtODI0RA$+rfnulGn2NaKKMle7JbfebKpuZBKmYlzw6FuPSpInGI",
+		"$P$TIQRaTwmfeRo7ud9Fh4E2PdI0S3r.L0", "$H$JIQRaTwmfeRo7ud9Fh4E2PdI0S3r.L0",
+		"$2y$16$wPyWGTghbYxeW/Gtd0QgGe95sTmcyjS9ijSRtybtgD98sH7QZVrm.",
+		"$2y$31$wPyWGTghbYxeW/Gtd0QgGe95sTmcyjS9ijSRtybtgD98sH7QZVrm."} {
 		if ok, err := VerifyPassword(pw, h); ok || err == nil {
 			t.Errorf("%q 应该报格式不对：%v %v", h, ok, err)
 		}
-		if Supported(h) && !strings.Contains(h, "m=99999999") {
+		if Supported(h) {
 			t.Errorf("%q 不该认得", h)
 		}
 	}

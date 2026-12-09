@@ -109,6 +109,16 @@ func TestCoverBilibiliCodes(t *testing.T) {
 	}
 }
 
+// 媒体类型不分大小写："Image/JPEG" 也是图片。
+func TestCoverContentTypeCase(t *testing.T) {
+	web := newFakeWeb()
+	web.mux.HandleFunc("i.ytimg.com/vi/aqz-KE-bpKQ/maxresdefault.jpg", text("Image/JPEG", string(jpegBytes)))
+	c, err := web.fetcher().Fetch(context.Background(), mustParse(t, "https://youtu.be/aqz-KE-bpKQ"))
+	if err != nil || !bytes.Equal(c.Image, jpegBytes) {
+		t.Fatalf("%+v %v", c, err)
+	}
+}
+
 func TestCoverYouTubeFallback(t *testing.T) {
 	web := newFakeWeb()
 	web.mux.HandleFunc("www.youtube.com/oembed", func(w http.ResponseWriter, r *http.Request) {

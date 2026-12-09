@@ -243,12 +243,10 @@ func (m *Manager) StartSync() error {
 	m.phase = "upload"
 	m.mu.Unlock()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+		defer m.release()
+		ctx, cancel := context.WithTimeout(m.base, 6*time.Hour)
 		defer cancel()
 		m.sync(ctx)
-		m.mu.Lock()
-		m.running, m.phase = false, ""
-		m.mu.Unlock()
 	}()
 	return nil
 }
@@ -262,7 +260,7 @@ func (m *Manager) remoteStatusLocked() *RemoteStatus {
 	if !m.remoteLoading && !m.running && (m.remoteChecked.IsZero() || m.opt.Now().Sub(m.remoteChecked) > RemoteTTL) {
 		m.remoteLoading = true
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			ctx, cancel := context.WithTimeout(m.base, 15*time.Second)
 			defer cancel()
 			files, err := r.List(ctx)
 			m.mu.Lock()

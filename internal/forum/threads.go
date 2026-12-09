@@ -2,12 +2,14 @@ package forum
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	entsql "entgo.io/ent/dialect/sql"
 
+	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
@@ -370,16 +372,18 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		if err := s.notify(ctx, tx, author.ID, p.ID, t.Anonymous, now, to); err != nil {
 			return err
 		}
-		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonThread, ExpThread, p.ID, 0, now); err != nil {
-			return err
+		if !t.Anonymous { // 匿名主题里不给经验，见 levels.go
+			if err := s.grantExp(ctx, tx, author.ID, explog.ReasonThread, ExpThread, p.ID, 0, now); err != nil {
+				return err
+			}
 		}
 		return tx.Board.UpdateOneID(b.ID).AddThreadCount(1).Exec(ctx)
 	})
 	return t, err
 }
 
-// Reply 回帖。主题锁定后只有版主能回。楼层号的分配：先原子地把 reply_count 加一，再用新值算楼层号。
-// PostgreSQL 会锁住这一行直到事务结束；SQLite 用 BEGIN IMMEDIATE，整个事务串行。两边都不会出现重复楼层。
+// Reply 回帖。主题锁定后只有版主能回。楼层号的分配：先锁住主题（见 locks.go），把 reply_count 加一，再用新值算楼层号，
+// 不会出现重复楼层。
 // 要先审后发时（见 review.go）存进待审核，返回 *HeldError（errors.Is(err, ErrHeld)）。
 func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int) (*ent.Post, error) {
 	return s.reply(ctx, author, threadID, body, replyTo, nil)
@@ -432,10 +436,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		if err := ap.claim(ctx, tx); err != nil {
 			return err
 		}
-		t, err := tx.Thread.Get(ctx, threadID)
-		if ent.IsNotFound(err) {
-			return ErrNotFound
-		}
+		t, err := s.threadTx(ctx, tx, threadID)
 		if err != nil {
 			return err
 		}
@@ -446,7 +447,6 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			return ErrLocked
 		}
 		now := s.Now()
-		// 热度用事务开始时读到的计数估算；极少数并发情况下的误差会被定时重算修正。
 		t, err = tx.Thread.UpdateOneID(threadID).
 			AddReplyCount(1).
 			SetLastPostAt(now).
@@ -457,7 +457,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			return err
 		}
 		floor := t.ReplyCount + 1
-		// 上面那一步已经锁住了主题，这里分代号不会和别人撞上。
+		// 主题锁住了，这里分代号不会和别人撞上。
 		if _, err := ensureAlias(ctx, tx, t, author.ID); err != nil {
 			return err
 		}
@@ -503,8 +503,10 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		if err := s.approvalDone(ctx, tx, ap, t, p, now); err != nil {
 			return err
 		}
-		if err := s.grantExp(ctx, tx, author.ID, explog.ReasonReply, ExpReply, p.ID, 0, now); err != nil {
-			return err
+		if !t.Anonymous {
+			if err := s.grantExp(ctx, tx, author.ID, explog.ReasonReply, ExpReply, p.ID, 0, now); err != nil {
+				return err
+			}
 		}
 		s.emit(tx, Event{Kind: EventReply, ThreadID: threadID, Floor: floor, ActorID: author.ID})
 		return s.notify(ctx, tx, author.ID, p.ID, t.Anonymous, now, to)
@@ -520,18 +522,20 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 // 热度是派生数据，这里用原始 SQL 更新，不经过 Ent 钩子，不写变更日志；迁移到新站后由新站自己重算。
 // 同步转移切换时（写入冻结）跳过。
 func (s *Service) RecomputeHot(ctx context.Context) (int, error) {
-	if s.gate.Frozen() {
-		return 0, nil // 正在切换服务器：数据库别再变了，热度由新站自己重算
-	}
 	now := s.Now()
 	threads, err := s.db.Thread.Query().
 		Where(thread.LastPostAtGT(now.Add(-14*24*time.Hour)), thread.DeletedAtIsNil()).
 		Select(thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldCreatedAt).
+		Order(thread.ByID()). // 按 ID 的先后改（锁），见 locks.go
 		All(ctx)
 	if err != nil || len(threads) == 0 {
 		return 0, err
 	}
 	err = s.tx(ctx, func(tx *ent.Tx) error {
+		// 原始 SQL 不经过写入闸门的钩子，要自己占一个名额：冻结以后不能再写，冻结时正在写的要等它写完。
+		if err := s.gate.Hold(tx); err != nil {
+			return err
+		}
 		for _, t := range threads {
 			query, args := entsql.Dialect(s.entDialect()).
 				Update(thread.Table).
@@ -544,6 +548,9 @@ func (s *Service) RecomputeHot(ctx context.Context) (int, error) {
 		}
 		return nil
 	})
+	if errors.Is(err, db.ErrFrozen) {
+		return 0, nil // 正在切换服务器：数据库别再变了，热度由新站自己重算
+	}
 	return len(threads), err
 }
 

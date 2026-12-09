@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -137,10 +138,14 @@ func TestUploadFlow(t *testing.T) {
 
 	// 一天的数量用完了；管理员不限。
 	u, _ := e.svc.UserByName(ctx, "alice")
-	for i := range forum.UploadsPerDay {
+	for i := 0; ; i++ {
 		h := fmt.Sprintf("%032x", i)
-		if _, err := e.svc.RecordUpload(ctx, u, forum.UploadInfo{Key: "2026/12/" + h + ".png", Hash: h, URL: "/uploads/2026/12/" + h + ".png", Size: 1, Width: 1, Height: 1}); err != nil {
-			t.Fatal(err)
+		_, err := e.svc.RecordUpload(ctx, u, forum.UploadInfo{Key: "2026/12/" + h + ".png", Hash: h, URL: "/uploads/2026/12/" + h + ".png", Size: 1, Width: 1, Height: 1})
+		if errors.Is(err, forum.ErrUploadQuota) && i > 0 {
+			break // 前面真传的几张也算，所以记不满 UploadsPerDay 张
+		}
+		if err != nil || i >= forum.UploadsPerDay {
+			t.Fatalf("第 %d 张：%v", i+1, err)
 		}
 	}
 	res, out = e.upload(alice, "more.png", pic)

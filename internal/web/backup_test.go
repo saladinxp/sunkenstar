@@ -253,12 +253,29 @@ func TestMigrate(t *testing.T) {
 		t.Fatalf("完整拉取一次以后令牌应该作废，得到 %d", res.StatusCode)
 	}
 
+	// 老是拿不对的令牌来试：限流，日志也不再一条条写。对的令牌不受影响。
+	limited := false
+	for range 40 {
+		if res, _ := export("guess"); res.StatusCode == http.StatusTooManyRequests {
+			limited = true
+			break
+		}
+	}
+	if !limited {
+		t.Fatal("一直用不对的令牌应该被限流")
+	}
+	_, frag = e.do(admin, "POST", "/admin/backup/token", url.Values{}, hx)
+	token = regexp.MustCompile(`--token ([A-Za-z0-9_-]{40,})`).FindStringSubmatch(frag)[1]
+	if res, _ := export(token); res.StatusCode != 200 {
+		t.Fatalf("限流不该拦住对的令牌：%d", res.StatusCode)
+	}
+
 	// 作废令牌。
 	_, frag = e.do(admin, "POST", "/admin/backup/token", url.Values{}, hx)
 	token = regexp.MustCompile(`--token ([A-Za-z0-9_-]{40,})`).FindStringSubmatch(frag)[1]
 	e.do(admin, "POST", "/admin/backup/token/cancel", url.Values{}, hx)
-	if res, _ := export(token); res.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("作废以后应该是 401，得到 %d", res.StatusCode)
+	if res, _ := export(token); res.StatusCode != http.StatusUnauthorized && res.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("作废以后不能再拉，得到 %d", res.StatusCode)
 	}
 }
 

@@ -257,14 +257,17 @@ func (s *Service) ClosePoll(ctx context.Context, actor *ent.User, threadID int) 
 		return ErrForbidden
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
-		p, err := tx.Poll.Query().Where(poll.ThreadID(threadID)).WithThread().Only(ctx)
+		t, err := s.threadTx(ctx, tx, threadID)
+		if err != nil {
+			return err
+		}
+		p, err := tx.Poll.Query().Where(poll.ThreadID(threadID)).Only(ctx)
 		if ent.IsNotFound(err) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return err
 		}
-		t := p.Edges.Thread
 		mod := CanModerateThread(actor, t)
 		if t.DeletedAt != nil && !mod {
 			return ErrNotFound

@@ -1,6 +1,7 @@
 package forum
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -117,6 +118,15 @@ func (s *Service) Restrict(ctx context.Context, actor *ent.User, userID int, in 
 	var u *ent.User
 	purged := 0
 	err := s.tx(ctx, func(tx *ent.Tx) error {
+		now := s.Now()
+		if in.Purge {
+			if err := s.lockPurge(ctx, tx, userID, now.Add(-PurgeWindow)); err != nil {
+				return err
+			}
+		}
+		if err := s.lockUser(ctx, tx, userID); err != nil {
+			return err
+		}
 		var err error
 		u, err = tx.User.Get(ctx, userID)
 		if ent.IsNotFound(err) {
@@ -128,7 +138,6 @@ func (s *Service) Restrict(ctx context.Context, actor *ent.User, userID int, in 
 		if !CanRestrict(actor, u) {
 			return ErrForbidden
 		}
-		now := s.Now()
 		upd := tx.User.UpdateOneID(u.ID).
 			SetBanKind(in.Kind).SetBanAt(now).SetBanBy(actor.ID).SetBanReason(truncate(reason, 600))
 		if in.Duration == "forever" {
@@ -182,6 +191,16 @@ func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now
 		return 0, err
 	}
 	n += held
+	// 先删单独的楼层，再按版块的先后删主题：两个人同时被清理时，改版块主题数的先后要一样（见 locks.go）。
+	slices.SortStableFunc(posts, func(a, b *ent.Post) int {
+		at := func(p *ent.Post) int {
+			if p.Floor > 1 || p.Edges.Thread == nil {
+				return 0
+			}
+			return p.Edges.Thread.BoardID
+		}
+		return cmp.Compare(at(a), at(b))
+	})
 	for _, p := range posts {
 		t := p.Edges.Thread
 		if t.DeletedAt != nil {
@@ -190,7 +209,7 @@ func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now
 		if p.Floor == 1 {
 			_, err = s.softDeleteThread(ctx, tx, actor, t)
 		} else {
-			_, err = s.softDeletePost(ctx, tx, actor, p)
+			_, err = s.softDeletePost(ctx, tx, actor, t, p)
 		}
 		if err != nil {
 			return 0, err
@@ -271,7 +290,7 @@ func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, re
 	}
 	var r *ent.Report
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		p, t, err := postAndThread(ctx, tx, postID)
+		p, t, err := s.postAndThread(ctx, tx, postID)
 		if err != nil {
 			return err
 		}
@@ -436,7 +455,7 @@ func (s *Service) DismissReports(ctx context.Context, actor *ent.User, postID in
 	}
 	n := 0
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		p, t, err := postAndThread(ctx, tx, postID)
+		p, t, err := s.postAndThread(ctx, tx, postID)
 		if err != nil {
 			return err
 		}
@@ -462,31 +481,35 @@ func (s *Service) resolveReports(ctx context.Context, tx *ent.Tx, actor *ent.Use
 		Exec(ctx)
 }
 
-// softDeletePost 删掉一层楼（不是 1 楼），并处理掉它的举报。
-func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.User, p *ent.Post) (*ent.Post, error) {
+// softDeletePost 删掉主题 t 里的一层楼（不是 1 楼），并处理掉它的举报。t 要先锁住（见 threadTx）。
+func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread, p *ent.Post) (*ent.Post, error) {
 	p, err := tx.Post.UpdateOneID(p.ID).SetDeletedAt(s.Now()).SetDeletedBy(actor.ID).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.revokeExp(ctx, tx, p.ID, 0, s.Now()); err != nil {
-		return nil, err
+	if !t.Anonymous {
+		if err := s.revokeExp(ctx, tx, p.ID, 0, s.Now()); err != nil {
+			return nil, err
+		}
 	}
 	return p, s.resolveReports(ctx, tx, actor, report.PostID(p.ID))
 }
 
-// softDeleteThread 删掉整个主题：版块的主题数减一，主题里所有楼层的举报都算处理了。
+// softDeleteThread 删掉整个主题：版块的主题数减一，主题里所有楼层的举报都算处理了。t 要先锁住（见 threadTx）。
 func (s *Service) softDeleteThread(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread) (*ent.Thread, error) {
 	t, err := tx.Thread.UpdateOneID(t.ID).SetDeletedAt(s.Now()).SetDeletedBy(actor.ID).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(-1).Exec(ctx); err != nil {
-		return nil, err
+	// 删主题只扣回发主题得的经验，里面别人的回帖不扣。先扣经验（锁用户）再改主题数（锁版块），先后见 locks.go。
+	if !t.Anonymous {
+		if first, err := firstPostID(ctx, tx, t.ID); err != nil {
+			return nil, err
+		} else if err := s.revokeExp(ctx, tx, first, 0, s.Now()); err != nil {
+			return nil, err
+		}
 	}
-	// 删主题只扣回发主题得的经验，里面别人的回帖不扣。
-	if first, err := firstPostID(ctx, tx, t.ID); err != nil {
-		return nil, err
-	} else if err := s.revokeExp(ctx, tx, first, 0, s.Now()); err != nil {
+	if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(-1).Exec(ctx); err != nil {
 		return nil, err
 	}
 	return t, s.resolveReports(ctx, tx, actor, report.HasPostWith(post.ThreadID(t.ID)))

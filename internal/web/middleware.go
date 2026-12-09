@@ -187,7 +187,9 @@ func withClientInfo(cfg *config.Config, next http.Handler) http.Handler {
 					break
 				}
 			}
-			if strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+			// 几层代理都往后加时是"https, http"，最前面的是访客用的那个。
+			proto, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ",")
+			if strings.EqualFold(strings.TrimSpace(proto), "https") {
 				https = true
 			}
 		}

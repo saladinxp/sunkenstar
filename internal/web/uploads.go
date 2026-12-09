@@ -173,7 +173,10 @@ func (s *Server) saveImage(ctx context.Context, u *ent.User, file io.Reader) (*s
 	}
 	if _, err := s.svc.RecordUpload(ctx, u, forum.UploadInfo{
 		Key: key, Hash: hash, URL: link, Size: len(im.Data), Width: im.Width, Height: im.Height,
-	}); err != nil {
+	}); errors.Is(err, forum.ErrUploadQuota) {
+		// 同时传了很多张，前面检查的时候还没到上限。图已经存下了，没有记录，也没人知道地址。
+		return nil, &uploadErr{status: http.StatusTooManyRequests, key: "upload.quota"}
+	} else if err != nil {
 		s.log.Error("记录上传失败", "err", err)
 		return nil, &uploadErr{status: http.StatusInternalServerError, key: "upload.failed"}
 	}

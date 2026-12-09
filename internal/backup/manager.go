@@ -92,7 +92,13 @@ type Status struct {
 type Manager struct {
 	opt Options
 
+	// 关闭论坛时（Shutdown）取消 base，等 wg 里正在做的备份、上传停下来。
+	base   context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+
 	mu        sync.Mutex
+	closed    bool
 	running   bool
 	phase     string
 	started   time.Time
@@ -120,7 +126,29 @@ func NewManager(opt Options) *Manager {
 	if abs, err := filepath.Abs(opt.Dir); err == nil {
 		opt.Dir = abs
 	}
-	return &Manager{opt: opt}
+	m := &Manager{opt: opt}
+	m.base, m.cancel = context.WithCancel(context.Background())
+	return m
+}
+
+// Shutdown 让正在做的备份和上传停下来，等它们收拾好（删掉没写完的文件和数据库快照）再返回；ctx 到时间就不等了。
+// 关闭以后不能再开始新的（返回 ErrBusy）。关闭论坛、在线升级重启时在关数据库之前调用。
+func (m *Manager) Shutdown(ctx context.Context) error {
+	m.mu.Lock()
+	m.closed = true
+	m.mu.Unlock()
+	m.cancel()
+	done := make(chan struct{})
+	go func() {
+		m.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // Dir 是备份目录。
@@ -228,7 +256,7 @@ func (m *Manager) Start(uploads bool) error {
 		return ErrBusy
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
+		ctx, cancel := context.WithTimeout(m.base, 6*time.Hour)
 		defer cancel()
 		m.backup(ctx, false, uploads) //nolint:errcheck // 结果记在 last 里
 	}()
@@ -243,17 +271,27 @@ func (m *Manager) Backup(ctx context.Context, uploads bool) (*Result, error) {
 	return m.backup(ctx, false, uploads)
 }
 
+// claim 占住"正在备份（上传）"，占到了做完以后要 release。
 func (m *Manager) claim() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.running {
+	if m.running || m.closed {
 		return false
 	}
 	m.running, m.phase, m.started = true, "backup", m.opt.Now()
+	m.wg.Add(1)
 	return true
 }
 
+func (m *Manager) release() {
+	m.mu.Lock()
+	m.running, m.phase = false, ""
+	m.mu.Unlock()
+	m.wg.Done()
+}
+
 func (m *Manager) backup(ctx context.Context, auto, uploads bool) (*Result, error) {
+	defer m.release()
 	res := &Result{Auto: auto}
 	m.mu.Lock()
 	res.Started = m.started
@@ -267,7 +305,11 @@ func (m *Manager) backup(ctx context.Context, auto, uploads bool) (*Result, erro
 	res.Finished = m.opt.Now()
 	if err != nil {
 		res.Err = err.Error()
-		m.opt.Log.Error("备份失败", "auto", auto, "err", err)
+		if m.base.Err() != nil {
+			m.opt.Log.Warn("论坛正在关闭，没做完的备份停了", "auto", auto, "err", err)
+		} else {
+			m.opt.Log.Error("备份失败", "auto", auto, "err", err)
+		}
 	} else {
 		m.opt.Log.Info("备份完成", "auto", auto, "file", res.File, "rows", res.Rows, "uploads", res.Uploads, "size", res.Size,
 			"took", res.Finished.Sub(res.Started).Round(time.Millisecond))
@@ -283,9 +325,6 @@ func (m *Manager) backup(ctx context.Context, auto, uploads bool) (*Result, erro
 	if upload {
 		m.sync(ctx)
 	}
-	m.mu.Lock()
-	m.running, m.phase = false, ""
-	m.mu.Unlock()
 	if err != nil {
 		return res, err
 	}
@@ -415,7 +454,7 @@ func (m *Manager) BeginExport(token string) (finish func(ok bool), err error) {
 	sum := sha256.Sum256([]byte(token))
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.tokenHash == nil || !m.opt.Now().Before(m.tokenExp) || subtle.ConstantTimeCompare(sum[:], m.tokenHash) != 1 {
+	if !m.tokenOKLocked(sum[:]) {
 		return nil, ErrBadToken
 	}
 	if m.exporting {
@@ -432,12 +471,44 @@ func (m *Manager) BeginExport(token string) (finish func(ok bool), err error) {
 	}, nil
 }
 
+// BeginSyncExport 开始一次不用迁移令牌的导出（同步转移时新站带着同步密钥来拉快照，密钥由调用方校验）。
+// 和 BeginExport 一样，同一时间只能有一个导出；结束后调用 finish。
+func (m *Manager) BeginSyncExport() (finish func(), err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.exporting {
+		return nil, ErrBusy
+	}
+	m.exporting = true
+	return func() {
+		m.mu.Lock()
+		m.exporting = false
+		m.mu.Unlock()
+	}, nil
+}
+
+// tokenOKLocked 看令牌（的 SHA-256）对不对、过期没有。
+func (m *Manager) tokenOKLocked(sum []byte) bool {
+	return m.tokenHash != nil && m.opt.Now().Before(m.tokenExp) && subtle.ConstantTimeCompare(sum, m.tokenHash) == 1
+}
+
+// CheckToken 只看迁移令牌对不对，不作废它。
+func (m *Manager) CheckToken(token string) error {
+	sum := sha256.Sum256([]byte(token))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.tokenOKLocked(sum[:]) {
+		return ErrBadToken
+	}
+	return nil
+}
+
 // UseToken 校验迁移令牌并让它当场作废（开始同步转移时用：换成一个同步密钥）。
 func (m *Manager) UseToken(token string) error {
 	sum := sha256.Sum256([]byte(token))
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.tokenHash == nil || !m.opt.Now().Before(m.tokenExp) || subtle.ConstantTimeCompare(sum[:], m.tokenHash) != 1 {
+	if !m.tokenOKLocked(sum[:]) {
 		return ErrBadToken
 	}
 	if m.exporting {

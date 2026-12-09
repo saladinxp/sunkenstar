@@ -25,10 +25,7 @@ func (s *Service) SetBookmark(ctx context.Context, u *ent.User, threadID int, on
 	}
 	count := 0
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		t, err := tx.Thread.Get(ctx, threadID)
-		if ent.IsNotFound(err) {
-			return ErrNotFound
-		}
+		t, err := s.threadTx(ctx, tx, threadID)
 		if err != nil {
 			return err
 		}

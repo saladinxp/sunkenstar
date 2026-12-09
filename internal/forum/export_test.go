@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 )
 
@@ -34,6 +35,19 @@ func TestExportData(t *testing.T) {
 		}
 		if _, err := s.AddComment(ctx, alice, bobPost.ID, "楼中楼一句", 0); err != nil {
 			t.Fatal(err)
+		}
+		// 清空过的私信不导出：和 bob 的对话只剩后来的，和 carol 的整个没了。
+		for _, to := range []*ent.User{bob, carol} {
+			_, conv, err := s.SendMessage(ctx, alice, to, "清空掉的话")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if conv, err = s.ConversationWith(ctx, alice.ID, to.ID); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.ClearConversation(ctx, alice.ID, conv); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if _, _, err := s.SendMessage(ctx, alice, bob, "你好呀"); err != nil {
 			t.Fatal(err)
@@ -143,6 +157,7 @@ func TestExportData(t *testing.T) {
 		lacks("posts.json", "bob 的回复")
 		has("comments.json", "楼中楼一句")
 		has("messages.json", `"with": "bob"`, "你好呀", "嗨，好久不见")
+		lacks("messages.json", "清空掉的话", "carol")
 		has("reactions.json", "👍")
 		has("bookmarks.json", `"thread_id"`)
 		has("following.json", "bob")

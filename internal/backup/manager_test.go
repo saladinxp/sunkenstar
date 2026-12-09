@@ -115,6 +115,62 @@ func TestManagerStartBusy(t *testing.T) {
 	}
 }
 
+// 关闭论坛时：正在做的备份停下来、不留半截文件；关了以后不再开始新的。
+func TestManagerShutdown(t *testing.T) {
+	m, _ := newTestManager(t, 0)
+	if err := m.Start(false); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := m.Shutdown(ctx); err != nil {
+		t.Fatalf("应该等备份停下来：%v", err)
+	}
+	if m.Status().Running {
+		t.Fatal("Shutdown 返回时备份还在跑")
+	}
+	left, _ := os.ReadDir(m.Dir())
+	for _, e := range left { // 可能赶在取消之前做完了：那就是一份完整的备份
+		if _, err := m.Path(e.Name()); err != nil {
+			t.Errorf("留下了没写完的 %s", e.Name())
+		}
+	}
+	if err := m.Start(false); !errors.Is(err, ErrBusy) {
+		t.Fatalf("关了以后不能再开始：%v", err)
+	}
+	if _, err := m.Backup(ctx, false); !errors.Is(err, ErrBusy) {
+		t.Fatalf("关了以后不能再开始：%v", err)
+	}
+	if err := m.Shutdown(ctx); err != nil {
+		t.Fatalf("再关一次：%v", err)
+	}
+}
+
+// 正在往对象存储上传时关闭：取消请求，不用等传完；真停不下来的，到时间就不等了。
+func TestManagerShutdownCancels(t *testing.T) {
+	m, _ := newTestManager(t, 0)
+	if !m.claim() {
+		t.Fatal("应该能占到")
+	}
+	stopped := make(chan struct{})
+	go func() {
+		<-m.base.Done()
+		<-stopped
+		m.release()
+	}()
+	short, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if err := m.Shutdown(short); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("还没停下来就该等到超时：%v", err)
+	}
+	close(stopped)
+	ctx, cancel2 := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel2()
+	if err := m.Shutdown(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestManagerAuto(t *testing.T) {
 	ctx := context.Background()
 	m, now := newTestManager(t, 7)
@@ -182,6 +238,30 @@ func TestManagerToken(t *testing.T) {
 	if _, err := m.Export(ctx, token, &bytes.Buffer{}); !errors.Is(err, ErrBadToken) {
 		t.Fatal("过期的令牌应该被拒绝")
 	}
+	// CheckToken 只看不作废；UseToken 用一次就作废。
+	token, _ = m.NewToken()
+	if m.CheckToken(token+"x") == nil || m.CheckToken(token) != nil || m.CheckToken(token) != nil {
+		t.Fatal("CheckToken 不对")
+	}
+	// 同步密钥来拉快照时也占着位置：同一时间只有一个导出。
+	end, err := m.BeginSyncExport()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.BeginSyncExport(); !errors.Is(err, ErrBusy) {
+		t.Fatalf("两个同步导出：%v", err)
+	}
+	if _, err := m.BeginExport(token); !errors.Is(err, ErrBusy) {
+		t.Fatalf("同步导出时用令牌导出：%v", err)
+	}
+	end()
+	if err := m.UseToken(token); err != nil {
+		t.Fatal(err)
+	}
+	if m.CheckToken(token) == nil {
+		t.Fatal("UseToken 以后令牌应该作废")
+	}
+
 	token, _ = m.NewToken()
 	m.CancelToken()
 	if _, err := m.Export(ctx, token, &bytes.Buffer{}); !errors.Is(err, ErrBadToken) {

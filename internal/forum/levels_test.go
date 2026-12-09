@@ -360,3 +360,77 @@ func TestBackfillExp(t *testing.T) {
 		}
 	})
 }
+
+// TestAnonymousNoExp 匿名主题里发帖、回帖、楼中楼不动经验：经验是公开的，一涨就知道是谁发的。
+// 删帖、恢复、处罚清理、给老帖补经验也一样不动。
+func TestAnonymousNoExp(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, plain := setup(t, s)
+		alice, bob := register(t, s, "alice"), register(t, s, "bob")
+		hole, err := s.CreateBoardIn(ctx, forum.BoardInput{Slug: "hole", Name: "树洞", Anonymous: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		must := func(err error) {
+			t.Helper()
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		same := func(step string, a, b int) {
+			t.Helper()
+			if x, y := expOf(t, s, alice.ID), expOf(t, s, bob.ID); x != a || y != b {
+				t.Fatalf("%s：alice %d、bob %d，应该是 %d、%d", step, x, y, a, b)
+			}
+		}
+		// 先在普通版块各攒一点，这样乱扣也看得出来。
+		pt, err := s.CreateThread(ctx, alice, plain.ID, "普通的", "正文")
+		must(err)
+		_, err = s.Reply(ctx, bob, pt.ID, "普通回复", 0)
+		must(err)
+		a, b := forum.ExpThread, forum.ExpReply
+		same("普通版块", a, b)
+
+		th, err := s.CreateThread(ctx, alice, hole.ID, "匿名的", "正文")
+		must(err)
+		p, err := s.Reply(ctx, bob, th.ID, "匿名回复", 0)
+		must(err)
+		c, err := s.AddComment(ctx, alice, p.ID, "匿名楼中楼", 0)
+		must(err)
+		same("匿名发帖", a, b)
+		if logs, _ := s.ExpLogs(ctx, alice.ID, 100); len(logs) != 1 {
+			t.Fatalf("alice 的经验流水应该只有普通那一条：%v", logs)
+		}
+
+		_, err = s.DeleteComment(ctx, admin, c.ID)
+		must(err)
+		_, _, err = s.DeletePost(ctx, admin, p.ID, "")
+		must(err)
+		same("删楼层", a, b)
+		_, _, err = s.RestorePost(ctx, admin, p.ID)
+		must(err)
+		_, err = s.DeleteThread(ctx, admin, th.ID, "")
+		must(err)
+		same("删主题", a, b)
+		_, err = s.RestoreThread(ctx, admin, th.ID)
+		must(err)
+		same("恢复主题", a, b)
+
+		// 处罚清理：普通版块的扣回，匿名版块的不动。
+		_, n, err := s.Restrict(ctx, admin, bob.ID, forum.RestrictInput{Kind: user.BanKindMute, Duration: "7d", Purge: true})
+		if err != nil || n != 2 {
+			t.Fatalf("清理 %d 条：%v", n, err)
+		}
+		same("处罚清理", a, 0)
+
+		// 升级时给老帖补经验：匿名的不算。
+		if _, err := s.DB().ExpLog.Delete().Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		must(s.DB().User.Update().SetExp(0).Exec(ctx))
+		_, err = s.BackfillExp(ctx)
+		must(err)
+		same("补经验", a, 0)
+	})
+}

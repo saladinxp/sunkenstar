@@ -382,12 +382,23 @@ func (s *Server) syncAuth(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if !s.sync.check(bearer(r)) {
-			s.log.Warn("同步密钥不对或已经失效", "ip", client(r.Context()).ip, "path", r.URL.Path)
-			http.Error(w, "invalid or expired sync key", http.StatusUnauthorized)
+			s.badMigrateKey(w, r, "同步密钥不对或已经失效", "invalid or expired sync key")
 			return
 		}
 		h(w, r)
 	}
+}
+
+// badMigrateKey 是迁移令牌、同步密钥不对时的回应。同一个 IP 老是不对的不再每次都写日志，回 429。
+// 只算不对的：正常的同步一秒钟就有很多请求。
+func (s *Server) badMigrateKey(w http.ResponseWriter, r *http.Request, logMsg, msg string) {
+	if !s.allow(s.migrateLimit, r) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, "too many attempts", http.StatusTooManyRequests)
+		return
+	}
+	s.log.Warn(logMsg, "ip", client(r.Context()).ip, "path", r.URL.Path)
+	http.Error(w, msg, http.StatusUnauthorized)
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
@@ -406,6 +417,11 @@ func (s *Server) syncBegin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this site has already moved", http.StatusConflict)
 		return
 	}
+	// 先看令牌对不对再去读库；真正作废放在读完以后，读库出错时还能用同一个令牌重试。
+	if s.bak.CheckToken(bearer(r)) != nil {
+		s.badMigrateKey(w, r, "迁移令牌不对或已过期", "invalid or expired migration token")
+		return
+	}
 	src, err := s.sync.source()
 	if err != nil {
 		s.serverError(w, r, err)
@@ -421,8 +437,7 @@ func (s *Server) syncBegin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "another export is running", http.StatusConflict)
 		return
 	case err != nil:
-		s.log.Warn("迁移令牌不对或已过期", "ip", client(r.Context()).ip)
-		http.Error(w, "invalid or expired migration token", http.StatusUnauthorized)
+		s.badMigrateKey(w, r, "迁移令牌不对或已过期", "invalid or expired migration token")
 		return
 	}
 	key := s.sync.newKey()

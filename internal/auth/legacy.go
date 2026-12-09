@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"golang.org/x/crypto/argon2"
@@ -45,17 +46,36 @@ func NeedsRehash(encoded string) bool {
 
 var errUnsupported = errors.New("auth: unsupported hash format")
 
-// Supported 看哈希是不是认得的写法（只看样子，不算哈希，很快）。导入时用它挑出导不过来的密码。
+// 导入的哈希来自别人的数据库，要算多久、用多少内存写在哈希里。离谱的不算，免得几个人登录就把服务器拖垮：
+// 各论坛的默认值离这些上限都很远（PHP 的 argon2 是 64 MiB、4 轮，bcrypt 是 10 或 12，phpBB 的 phpass 是 11）。
+const (
+	maxArgonMemory  = 256 * 1024 // KiB
+	maxArgonTime    = 16
+	maxArgonThreads = 16
+	maxBcryptCost   = 15
+	maxPhpassLog2   = 20
+)
+
+// legacySem 限制同时在算的旧哈希：它们可能比沉星自己的费得多，同时来很多人登录时一个一个等。
+var legacySem = make(chan struct{}, 2)
+
+// Supported 看哈希是不是认得的写法、参数离不离谱（只看样子，不算哈希，很快）。导入时用它挑出导不过来的密码。
 func Supported(encoded string) bool { return supported(encoded, false) }
 
 func supported(encoded string, nested bool) bool {
 	switch {
 	case strings.HasPrefix(encoded, "$argon2id$"), strings.HasPrefix(encoded, "$argon2i$"):
-		return len(strings.Split(encoded, "$")) == 6
+		parts := strings.Split(encoded, "$")
+		if len(parts) != 6 {
+			return false
+		}
+		_, _, _, err := argonParams(parts[3])
+		return err == nil
 	case strings.HasPrefix(encoded, "$2a$"), strings.HasPrefix(encoded, "$2b$"), strings.HasPrefix(encoded, "$2y$"):
-		return len(encoded) == 60
+		return bcryptOK(encoded)
 	case strings.HasPrefix(encoded, "$H$"), strings.HasPrefix(encoded, "$P$"):
-		return len(encoded) == 34
+		_, err := phpassLog2(encoded)
+		return err == nil
 	case strings.HasPrefix(encoded, "$CP$"):
 		return !nested && supported(encoded[len("$CP$"):], true)
 	case strings.HasPrefix(encoded, "$dz$"):
@@ -70,12 +90,19 @@ func verifyLegacy(password, encoded string) (bool, error) {
 	case strings.HasPrefix(encoded, "$argon2i$"):
 		return verifyArgon2(password, encoded, "argon2i")
 	case strings.HasPrefix(encoded, "$2a$"), strings.HasPrefix(encoded, "$2b$"), strings.HasPrefix(encoded, "$2y$"):
+		if !bcryptOK(encoded) {
+			return false, errUnsupported
+		}
+		legacySem <- struct{}{}
+		defer func() { <-legacySem }()
 		err := bcrypt.CompareHashAndPassword([]byte(encoded), []byte(password))
 		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
 			return false, nil
 		}
 		return err == nil, err
 	case strings.HasPrefix(encoded, "$H$"), strings.HasPrefix(encoded, "$P$"):
+		legacySem <- struct{}{}
+		defer func() { <-legacySem }()
 		got, err := phpass(password, encoded)
 		if err != nil {
 			return false, err
@@ -120,14 +147,9 @@ func verifyArgon2(password, encoded, variant string) (bool, error) {
 	if _, err := fmt.Sscanf(parts[2], "v=%d", &version); err != nil || version != argon2.Version {
 		return false, errors.New("auth: unsupported argon2 version")
 	}
-	var memory, iterations uint32
-	var threads uint8
-	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &iterations, &threads); err != nil || threads == 0 || iterations == 0 {
-		return false, errors.New("auth: bad argon2 params")
-	}
-	// 导入的哈希来自别人的数据库：参数离谱的不算，免得一次登录吃掉几个 GB 内存。
-	if memory > 1<<20 || iterations > 64 {
-		return false, errors.New("auth: argon2 params too large")
+	memory, iterations, threads, err := argonParams(parts[3])
+	if err != nil {
+		return false, err
 	}
 	b64 := base64.RawStdEncoding
 	salt, err := b64.DecodeString(parts[4])
@@ -138,6 +160,10 @@ func verifyArgon2(password, encoded, variant string) (bool, error) {
 	if err != nil || len(want) == 0 || len(want) > 128 {
 		return false, errors.New("auth: bad hash")
 	}
+	if memory > argonMemory || iterations > argonTime { // 比沉星自己的费：排队
+		legacySem <- struct{}{}
+		defer func() { <-legacySem }()
+	}
 	var got []byte
 	if variant == "argon2i" {
 		got = argon2.Key([]byte(password), salt, iterations, memory, threads, uint32(len(want)))
@@ -147,16 +173,45 @@ func verifyArgon2(password, encoded, variant string) (bool, error) {
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
 
+// argonParams 读出"m=65536,t=4,p=1"里的参数，不对或者太大时报错。
+func argonParams(s string) (memory, iterations uint32, threads uint8, err error) {
+	if _, err := fmt.Sscanf(s, "m=%d,t=%d,p=%d", &memory, &iterations, &threads); err != nil || threads == 0 || iterations == 0 {
+		return 0, 0, 0, errors.New("auth: bad argon2 params")
+	}
+	if memory > maxArgonMemory || iterations > maxArgonTime || threads > maxArgonThreads {
+		return 0, 0, 0, errors.New("auth: argon2 params too large")
+	}
+	return memory, iterations, threads, nil
+}
+
+// bcryptOK 看 bcrypt 哈希的长度和轮数（$2y$10$… 里的 10）对不对。
+func bcryptOK(encoded string) bool {
+	if len(encoded) != 60 {
+		return false
+	}
+	cost, err := strconv.Atoi(encoded[4:6])
+	return err == nil && encoded[6] == '$' && cost >= bcrypt.MinCost && cost <= maxBcryptCost
+}
+
 const itoa64 = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+
+// phpassLog2 是 phpass 便携哈希的轮数（2 的几次方）。
+func phpassLog2(encoded string) (int, error) {
+	if len(encoded) != 34 {
+		return 0, errUnsupported
+	}
+	n := strings.IndexByte(itoa64, encoded[3])
+	if n < 7 || n > maxPhpassLog2 {
+		return 0, errUnsupported
+	}
+	return n, nil
+}
 
 // phpass 按 phpass 的便携写法算 password 的哈希，setting 是已有的哈希（取前 12 个字符：前缀、轮数、盐）。
 func phpass(password, setting string) (string, error) {
-	if len(setting) != 34 {
-		return "", errUnsupported
-	}
-	countLog2 := strings.IndexByte(itoa64, setting[3])
-	if countLog2 < 7 || countLog2 > 30 {
-		return "", errUnsupported
+	countLog2, err := phpassLog2(setting)
+	if err != nil {
+		return "", err
 	}
 	salt := setting[4:12]
 	h := md5.Sum([]byte(salt + password))

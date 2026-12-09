@@ -29,6 +29,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -611,9 +612,14 @@ func checkRows(tables []*schema.Table, req RowsRequest) error {
 	if err := checkBucket(req.Bucket); err != nil {
 		return err
 	}
-	for name := range req.Tables {
+	for name, buckets := range req.Tables {
 		if findTable(tables, name) == nil {
 			return fmt.Errorf("没有表 %q", name)
+		}
+		for _, b := range buckets {
+			if b < 0 || b > math.MaxInt64/req.Bucket-1 { // 算 ID 范围时会溢出
+				return fmt.Errorf("段号 %d 不对", b)
+			}
 		}
 	}
 	return nil

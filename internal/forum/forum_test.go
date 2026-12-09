@@ -290,8 +290,16 @@ func TestReactionsAndHot(t *testing.T) {
 			t.Fatal(err)
 		}
 		s.Now = time.Now
-		if _, err := s.RecomputeHot(ctx); err != nil {
+		// 正在切换服务器（写入冻结）时先不算，不当成出错；解冻以后照常。
+		if err := s.Gate().Freeze(ctx); err != nil {
 			t.Fatal(err)
+		}
+		if n, err := s.RecomputeHot(ctx); n != 0 || err != nil {
+			t.Fatalf("冻结时：%d %v", n, err)
+		}
+		s.Gate().Thaw()
+		if n, err := s.RecomputeHot(ctx); n == 0 || err != nil {
+			t.Fatalf("%d %v", n, err)
 		}
 		list, _, err := s.ListThreads(ctx, forum.ListOptions{Sort: forum.SortHot})
 		if err != nil {

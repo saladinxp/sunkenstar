@@ -293,7 +293,8 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 		return err
 	}
 
-	// 私信：他参与的每个对话，两边说的话都在（这是他看得到的对话）。
+	// 私信：他参与的每个对话，两边说的话都在（这是他看得到的对话）。他自己清空过的不算，
+	// 全清空了的对话整个不导出，和他在站上看到的一样。
 	convs, err := db.Conversation.Query().Where(conversation.Or(conversation.UserA(u.ID), conversation.UserB(u.ID))).
 		Order(ent.Asc(conversation.FieldID)).All(ctx)
 	if err != nil {
@@ -305,9 +306,13 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 		if other == u.ID {
 			other = c.UserB
 		}
-		ms, err := db.Message.Query().Where(message.ConversationID(c.ID)).Order(ent.Asc(message.FieldID)).All(ctx)
+		ms, err := db.Message.Query().Where(message.ConversationID(c.ID), message.IDGT(ConvCleared(c, u.ID))).
+			Order(ent.Asc(message.FieldID)).All(ctx)
 		if err != nil {
 			return err
+		}
+		if len(ms) == 0 {
+			continue
 		}
 		ec := exportConversation{With: nameOf(other), Messages: make([]exportMessage, 0, len(ms))}
 		for _, m := range ms {

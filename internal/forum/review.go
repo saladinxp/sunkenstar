@@ -203,6 +203,9 @@ func (s *Service) wouldHold(ctx context.Context, author *ent.User, flagged []str
 func (s *Service) hold(ctx context.Context, author *ent.User, kind heldpost.Kind, boardID, threadID int, title, body string, extra heldExtra, flagged []string) error {
 	var h *ent.HeldPost
 	err := s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockUser(ctx, tx, author.ID); err != nil {
+			return err
+		}
 		n, err := tx.HeldPost.Query().
 			Where(heldpost.AuthorID(author.ID), heldpost.StatusEQ(heldpost.StatusPending)).
 			Count(ctx)

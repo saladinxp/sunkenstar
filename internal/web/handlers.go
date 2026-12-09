@@ -1476,6 +1476,9 @@ func (s *Server) backupPanel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) backupRun(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
 	uploads := r.PostFormValue("uploads") == "1"
 	if err := s.bak.Start(uploads); err == nil {
 		s.log.Info("管理员开始备份", "user", currentUser(r.Context()).Username, "uploads", uploads)
@@ -1568,16 +1571,19 @@ func (s *Server) migrateExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	finish, err := s.bak.BeginExport(token)
+	doneMsg := "迁移导出完成，令牌已作废"
 	if errors.Is(err, backup.ErrBadToken) && s.sync.check(token) {
-		finish, err = func(bool) {}, nil
+		var end func()
+		end, err = s.bak.BeginSyncExport()
+		finish = func(bool) { end() }
+		doneMsg = "同步转移的快照导出完成"
 	}
 	if errors.Is(err, backup.ErrBusy) {
 		http.Error(w, "another export is running", http.StatusConflict)
 		return
 	}
 	if err != nil {
-		s.log.Warn("迁移令牌不对或已过期", "ip", client(r.Context()).ip)
-		http.Error(w, "invalid or expired migration token", http.StatusUnauthorized)
+		s.badMigrateKey(w, r, "迁移令牌不对或已过期", "invalid or expired migration token")
 		return
 	}
 	done := false
@@ -1597,5 +1603,5 @@ func (s *Server) migrateExport(w http.ResponseWriter, r *http.Request) {
 		panic(http.ErrAbortHandler)
 	}
 	done = true
-	s.log.Info("迁移导出完成，令牌已作废", "tables", len(m.Tables), "rows", m.TotalRows())
+	s.log.Info(doneMsg, "tables", len(m.Tables), "rows", m.TotalRows())
 }

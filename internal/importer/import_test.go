@@ -311,7 +311,7 @@ func TestImportDiscuz(t *testing.T) {
 	for _, r := range rs {
 		got = append(got, fmt.Sprintf("%d:%d:%s", r.PostID, r.UserID, r.Emoji))
 	}
-	if want := []string{"1:2:👍", "1:6:👍", "2:1:👍"}; !slices.Equal(got, want) {
+	if want := []string{"1:2:👍", "1:6:👍", "2:1:👍", "12:3:👍"}; !slices.Equal(got, want) {
 		t.Errorf("表态：%v", got)
 	}
 

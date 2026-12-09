@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -71,8 +72,25 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 		return fe
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
-		if u.Role == user.RoleAdmin {
-			// 在事务里数：两个管理员同时注销时，后一个看到的是前一个已经注销了。
+		// 两个管理员同时注销时，后一个要看得到前一个已经注销了。
+		if err := s.lockAdmins(ctx, tx); err != nil {
+			return err
+		}
+		// 待审核的先删一遍，下面锁住这个人以后再删一遍：版主正好在通过它时，先后不能反（见 locks.go）。
+		if _, err := tx.HeldPost.Delete().Where(heldpost.AuthorID(u.ID)).Exec(ctx); err != nil {
+			return err
+		}
+		if err := s.lockRows(ctx, tx, user.Table, forUpdate, u.ID); err != nil {
+			return err
+		}
+		cur, err := tx.User.Get(ctx, u.ID)
+		if err != nil {
+			return err
+		}
+		if IsDeleted(cur) {
+			return nil // 连点了两下：前一个已经注销好了
+		}
+		if cur.Role == user.RoleAdmin {
 			n, err := tx.User.Query().Where(user.RoleEQ(user.RoleAdmin), user.IDNEQ(u.ID), user.DeletedAtIsNil()).Count(ctx)
 			if err != nil {
 				return err
@@ -143,24 +161,29 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 	})
 }
 
+// deletedUsers 是 ids 里注销了的人。
+func deletedUsers(ctx context.Context, tx *ent.Tx, ids ...int) (map[int]bool, error) {
+	ids = slices.Clone(ids)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	gone := map[int]bool{}
+	for part := range slices.Chunk(ids, notifyChunk) {
+		got, err := tx.User.Query().Where(user.IDIn(part...), user.DeletedAtNotNil()).IDs(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range got {
+			gone[id] = true
+		}
+	}
+	return gone, nil
+}
+
 // dropDeleted 从通知名单里去掉注销了的人（比如回复了一个注销了的人的主题）。
 func dropDeleted(ctx context.Context, tx *ent.Tx, to recipients) error {
-	if len(to) == 0 {
-		return nil
+	gone, err := deletedUsers(ctx, tx, slices.Collect(maps.Keys(to))...)
+	for id := range gone {
+		delete(to, id)
 	}
-	ids := make([]int, 0, len(to))
-	for id := range to {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	for part := range slices.Chunk(ids, notifyChunk) {
-		gone, err := tx.User.Query().Where(user.IDIn(part...), user.DeletedAtNotNil()).IDs(ctx)
-		if err != nil {
-			return err
-		}
-		for _, id := range gone {
-			delete(to, id)
-		}
-	}
-	return nil
+	return err
 }
