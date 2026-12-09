@@ -55,6 +55,7 @@ type Server struct {
 	searchLimit  *limiter // 搜索（每次都要扫一遍楼层表）
 	passkeyLimit *limiter // 要 Passkey 登录的题目
 	oauthLimit   *limiter // 去第三方网站登录
+	previewLimit *limiter // 发帖前的预览（每次要渲染一遍）
 	exportLimit  *limiter // 导出个人数据（按人算，打包要读很多表）
 	migrateLimit *limiter // 迁移令牌、同步密钥不对的请求（对的不限）
 
@@ -147,6 +148,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		searchLimit:  newLimiter(rate.Every(2*time.Second), 10),
 		passkeyLimit: newLimiter(rate.Every(2*time.Second), 10),
 		oauthLimit:   newLimiter(rate.Every(2*time.Second), 10),
+		previewLimit: newLimiter(rate.Every(time.Second), 20),
 		exportLimit:  newLimiter(rate.Every(10*time.Minute), 3),
 		migrateLimit: newLimiter(rate.Every(6*time.Second), 20),
 		store:        store,
@@ -265,7 +267,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.exportLimit, s.migrateLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.migrateLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.cer.cleanup()

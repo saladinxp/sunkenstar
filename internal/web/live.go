@@ -240,6 +240,15 @@ func (s *Server) newPosts(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	after := max(atoi(q.Get("after"), 1), 1)
+	only, err := s.onlyView(ctx, t, atoi(q.Get("by"), 0))
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if only != nil && q.Get("floors") == "1" {
+		s.newFloorsBy(w, r, t, only, after)
+		return
+	}
 	if !isHTMX(r) {
 		redirect(w, r, views.FloorURL(id, after+1))
 		return
@@ -248,7 +257,12 @@ func (s *Server) newPosts(w http.ResponseWriter, r *http.Request) {
 	if page < 1 {
 		page = forum.PageOfFloor(after + 1)
 	}
-	all, err := s.svc.Posts(ctx, t, page)
+	var all []*ent.Post
+	if only != nil {
+		all, err = s.svc.PostsByAfter(ctx, t, only.User.ID, after, only.Deleted)
+	} else {
+		all, err = s.svc.Posts(ctx, t, page)
+	}
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -272,7 +286,7 @@ func (s *Server) newPosts(w http.ResponseWriter, r *http.Request) {
 	if me != nil {
 		viewer = me.ID
 	}
-	d := views.ThreadData{Thread: t, Posts: posts, Page: page, Pages: forum.Pages(t)}
+	d := views.ThreadData{Thread: t, Posts: posts, Page: page, Pages: forum.Pages(t), Only: only}
 	if d.Reactions, err = s.svc.ReactionSummary(ctx, ids, viewer); err != nil {
 		s.serverError(w, r, err)
 		return
@@ -280,6 +294,9 @@ func (s *Server) newPosts(w http.ResponseWriter, r *http.Request) {
 	if d.Viewer, err = s.viewerFor(r, t, posts); err != nil {
 		s.serverError(w, r, err)
 		return
+	}
+	if only != nil {
+		d.Viewer.By = only.By
 	}
 	if d.Comments, err = s.commentBlocks(ctx, posts, threadOpts{}); err != nil {
 		s.serverError(w, r, err)
@@ -294,4 +311,19 @@ func (s *Server) newPosts(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.render(w, r, http.StatusOK, views.NewPosts(d))
+}
+
+// newFloorsBy 是 GET /t/{id}/new?by=楼层&after=楼层&floors=1：只看某人时，断线重连以后问一声断开期间他有没有新发言。
+// 服务器推的"最新到几楼"不知道是谁写的，页面自己分不出来。返回楼层号的 JSON 数组。
+func (s *Server) newFloorsBy(w http.ResponseWriter, r *http.Request, t *ent.Thread, only *views.OnlyView, after int) {
+	ps, err := s.svc.PostsByAfter(r.Context(), t, only.User.ID, after, false)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	floors := make([]int, len(ps))
+	for i, p := range ps {
+		floors[i] = p.Floor
+	}
+	writeJSON(w, http.StatusOK, floors)
 }

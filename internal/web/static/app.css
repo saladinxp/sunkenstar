@@ -585,6 +585,13 @@ a.av:hover { color: #fff; }
 .replies { margin-top: 26px; }
 .replies-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; padding: 0 4px; font-size: 15px; font-weight: 600; }
 .replies-head b { color: var(--accent); font-family: var(--num); font-weight: var(--num-weight); font-variant-numeric: tabular-nums; }
+/* 回复区标题那一行：右边是"只看楼主"，正在只看某人时是"看全部" */
+.replies-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; padding: 0 4px; }
+.replies-bar .replies-head { margin: 0; padding: 0; min-width: 0; }
+.replies-bar .replies-head span { overflow-wrap: anywhere; }
+.only-link { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--ink-2); font-size: 13px; line-height: 1.4; }
+.only-link:hover { border-color: var(--accent-line); color: var(--accent); }
+.only-link.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
 .replies-empty { margin: 0; padding: 30px 20px; border: 1px dashed var(--line-2); border-radius: var(--r); color: var(--ink-3); font-size: 14px; text-align: center; }
 .posts:empty { display: none; }
 .replies:has(.post) .replies-empty { display: none; }
@@ -1272,9 +1279,9 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .post-acts { display: inline-flex; align-items: center; gap: 14px; margin-left: auto; }
 /* 一直显示的"已举报""评论""回复"排在最后；鼠标移上来才出现的编辑、删除、举报、引用排在它们左边，
    不然看不见的按钮夹在"评论"和"回复"中间，两个字之间空出一大块 */
-.post-acts > .act-tip, .post-acts > .act-done, .post-acts > .act-cm, .post-acts > .act-reply { order: 1; }
+.post-acts > .act-tip, .post-acts > .act-done, .post-acts > .act-ctx, .post-acts > .act-cm, .post-acts > .act-reply { order: 1; }
 @media (hover: hover) {
-  .post-acts > :not(.act-reply, .act-cm, .act-done, .act-tip) { opacity: 0; transition: opacity .15s; }
+  .post-acts > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx) { opacity: 0; transition: opacity .15s; }
   .post:hover .post-acts > *, .post:focus-within .post-acts > *, .post-acts > [open] { opacity: 1; }
   .act-more { display: none; }
 }
@@ -1285,7 +1292,7 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .act-more[open] > summary { color: var(--accent); }
 @media (hover: none) {
   .post-acts { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
-  .post-acts:not(:has(> .act-more[open])) > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-more, [open]) { display: none; }
+  .post-acts:not(:has(> .act-more[open])) > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx, .act-more, [open]) { display: none; }
 }
 /* 很窄的电脑窗口（不是触屏，按钮都排出来）：英文的按钮多，排不下时折行，不撑出横向滚动 */
 @media (max-width: 600px) {
@@ -1509,6 +1516,59 @@ button.rx:hover { border-color: var(--accent-line); }
 }
 .rx-pick { padding: 4px 6px; border: 0; border-radius: var(--r-sm); background: none; font-size: 19px; line-height: 1; cursor: pointer; transition: transform .12s; }
 .rx-pick:hover { background: var(--soft); transform: scale(1.15); }
+
+/* 编辑框上面的一行：左边"写""预览"，右边加粗、引用这些。和输入框连成一块：这一行是上半截的框 */
+.ed-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 0 6px 0 4px; border: 1px solid var(--line-2); border-bottom: 0; border-radius: var(--r-sm) var(--r-sm) 0 0; background: var(--card); }
+.ed-bar[hidden] { display: none; }
+.ed-bar:not([hidden]) + textarea { border-radius: 0 0 var(--r-sm) var(--r-sm); }
+.ed-tabs { display: flex; flex: none; align-self: stretch; }
+.ed-tab { position: relative; padding: 7px 11px; border: 0; background: none; color: var(--ink-3); font-size: 13px; line-height: 1.5; cursor: pointer; }
+.ed-tab:hover { color: var(--accent); }
+.ed-tab.on { color: var(--ink); font-weight: 600; }
+.ed-tab.on::after { content: ""; position: absolute; right: 11px; bottom: 0; left: 11px; height: 2px; background: var(--accent); }
+.ed-tools { display: flex; min-width: 0; }
+.ed-tool { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-2); font-size: 14.5px; line-height: 1; cursor: pointer; }
+.ed-tool:hover { background: var(--soft); color: var(--accent); }
+.ed-tool i { font-family: Georgia, "Times New Roman", serif; font-size: 16px; }
+.previewing .ed-tools { visibility: hidden; }
+.ed-preview { padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 0 0 var(--r-sm) var(--r-sm); background: var(--card); }
+.ed-preview[hidden] { display: none; }
+.ed-note { margin: 0; color: var(--ink-3); font-size: 13.5px; }
+@media (hover: none) {
+  .ed-tab { padding-top: 9px; padding-bottom: 9px; }
+  .ed-tool { width: 34px; height: 36px; }
+}
+
+/* 点开图片看大图：盖满整个屏幕，图片放在正中间，不超过屏幕，也不会比原图大。四种外观、白天黑夜都是深色底 */
+.lightbox { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: rgb(9 11 15 / .94); color: #fff; }
+.lightbox:focus { outline: none; }
+.lightbox::backdrop { background: none; }
+.lightbox[open] { animation: lb-in .16s ease-out; }
+@keyframes lb-in { from { opacity: 0; } to { opacity: 1; } }
+.lb-stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; user-select: none; }
+.lb-stage img { max-width: 100vw; max-height: 100vh; max-height: 100dvh; cursor: zoom-in; will-change: transform; }
+.zoomed .lb-stage { cursor: grab; }
+.zoomed .lb-stage img { cursor: inherit; }
+.zoomed .lb-stage:active { cursor: grabbing; }
+.lb-failed { margin: 0; color: rgb(255 255 255 / .7); font-size: 14px; }
+.lb-bar { position: absolute; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); left: 0; display: flex; justify-content: center; gap: 10px; margin: 0; pointer-events: none; }
+.lb-n, .lb-open { padding: 5px 11px; border-radius: var(--r-sm); background: rgb(9 11 15 / .72); color: rgb(255 255 255 / .86); font-size: 12.5px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.lb-n:empty { display: none; }
+.lb-open { pointer-events: auto; text-decoration: none; }
+.lb-open:hover { background: rgb(60 66 80 / .9); color: #fff; }
+.lb-btn { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--r-sm); background: rgb(9 11 15 / .55); color: rgb(255 255 255 / .86); cursor: pointer; }
+.lb-btn[hidden] { display: none; }
+.lb-btn:hover { background: rgb(60 66 80 / .9); color: #fff; }
+.lb-btn:focus-visible, .lb-open:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.lb-prev { top: calc(50% - 22px); left: 14px; }
+.lb-next { top: calc(50% - 22px); right: 14px; }
+.lb-close { top: calc(12px + env(safe-area-inset-top)); right: 14px; }
+@media (hover: none) {
+  .lb-prev, .lb-next { display: none; } /* 触屏左右划 */
+}
+@media (prefers-reduced-motion: reduce) {
+  .lightbox[open] { animation: none; }
+}
 
 /* 回复框 */
 .reply { margin-top: 18px; padding: 20px 24px 22px; }

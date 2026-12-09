@@ -76,6 +76,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /t/{id}/mod", s.requireAnyMod(s.moderateThread))
 	mux.HandleFunc("GET /new", s.requireUser(s.newThreadForm))
 	mux.HandleFunc("POST /new", s.requireUser(s.createThread))
+	mux.HandleFunc("POST /preview", s.requireUser(s.preview))
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /top", s.top)
 	mux.HandleFunc("GET /u/{name}", s.userPage)
@@ -369,6 +370,7 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 	}
 	o.open, o.cpage = atoi(q.Get("open"), 0), atoi(q.Get("cpage"), 1)
 	o.cmForm, o.cmReplyTo = atoi(q.Get("sub"), 0), atoi(q.Get("rc"), 0)
+	o.by = atoi(q.Get("by"), 0)
 	// ?c= 是通知里的评论链接：翻到那一楼所在的页，把楼中楼展开到那条评论所在的页。
 	if cid := atoi(q.Get("c"), 0); cid > 0 {
 		if c, err := s.svc.Comment(r.Context(), cid); err == nil && c.Edges.Post.ThreadID == t.ID {
@@ -377,7 +379,7 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 				s.serverError(w, r, err)
 				return
 			}
-			page, o.open, o.cpage = forum.PageOfFloor(c.Edges.Post.Floor), c.PostID, cp
+			page, o.open, o.cpage, o.by = forum.PageOfFloor(c.Edges.Post.Floor), c.PostID, cp, 0
 		}
 	}
 	s.renderThread(w, r, t, page, o, http.StatusOK)
@@ -393,17 +395,55 @@ type threadOpts struct {
 	cmForm        int    // 哪一层楼（楼层 ID）的评论框直接显示
 	cmBody, cmErr string // 评论框里的内容和错误
 	cmReplyTo     int    // 评论框回复哪条评论
+
+	by int // 只看写这一层楼的人（1 是楼主），0 表示看全部
+}
+
+// onlyView 是"只看某人"：by 是地址里的楼层号。没有这一层、看不了时返回 nil，照常显示全部。
+func (s *Server) onlyView(ctx context.Context, t *ent.Thread, by int) (*views.OnlyView, error) {
+	if by < 1 {
+		return nil, nil
+	}
+	u, err := s.svc.FloorAuthor(ctx, t, by)
+	if errors.Is(err, forum.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if u.ID == t.AuthorID {
+		by = 1 // 楼主写的别的楼层，和只看楼主是一回事
+	}
+	return &views.OnlyView{By: by, User: u, Deleted: forum.CanModerateThread(currentUser(ctx), t)}, nil
 }
 
 func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thread, page int, draft threadOpts, status int) {
 	ctx := r.Context()
-	pages := forum.Pages(t)
-	page = min(max(page, 1), pages)
-	posts, err := s.svc.Posts(ctx, t, page)
+	only, err := s.onlyView(ctx, t, draft.by)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
+	pages := forum.Pages(t)
+	if only != nil {
+		if only.Total, err = s.svc.CountPostsBy(ctx, t, only.User.ID, only.Deleted); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		pages = max(forum.PageOfFloor(only.Total), 1)
+	}
+	page = min(max(page, 1), pages)
+	var posts []*ent.Post
+	if only != nil {
+		posts, err = s.svc.PostsBy(ctx, t, only.User.ID, page, only.Deleted)
+	} else {
+		posts, err = s.svc.Posts(ctx, t, page)
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	hasOP := len(posts) > 0 && posts[0].Floor == 1 // 1 楼在这一页：投票、竞猜、抽楼结果跟着它
 	ids := make([]int, len(posts))
 	for i, p := range posts {
 		ids[i] = p.ID
@@ -423,6 +463,9 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		return
 	}
 	v.Page = page
+	if only != nil {
+		v.By, v.Page = only.By, 1 // 没开 JS 时点收藏、关注，回到 1 楼那一页
+	}
 	if v.Bookmarked, err = s.svc.Bookmarked(ctx, viewer, t.ID); err != nil {
 		s.serverError(w, r, err)
 		return
@@ -437,7 +480,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		return
 	}
 	var draws []*ent.Draw
-	if page == 1 && len(v.Drawn) > 0 {
+	if hasOP && len(v.Drawn) > 0 {
 		if draws, err = s.svc.Draws(ctx, t.ID); err != nil {
 			s.serverError(w, r, err)
 			return
@@ -447,7 +490,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		Thread: t, Posts: posts, Reactions: rx,
 		Page: page, Pages: pages,
 		ReplyBody: draft.body, ReplyError: draft.err,
-		Viewer: v, Draws: draws,
+		Viewer: v, Draws: draws, Only: only,
 	}
 	if draft.to > 0 && v.User != nil && !v.Muted {
 		// 楼层不存在或者已经删除时当作没有回复对象。
@@ -472,7 +515,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		return
 	}
 	// 自己还在等审核（或者被驳回了）的回帖，放在最后一页的楼层后面，只给自己看。
-	if page == pages && v.User != nil {
+	if page == pages && v.User != nil && only == nil {
 		hs, err := s.svc.HeldIn(ctx, v.User, t.ID)
 		if err == nil {
 			d.Held, err = s.heldViews(ctx, hs)
@@ -482,14 +525,14 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 			return
 		}
 	}
-	if page == 1 && t.IsPoll {
+	if hasOP && t.IsPoll {
 		if d.Poll, err = s.svc.Poll(ctx, t, v.User); err != nil {
 			s.serverError(w, r, err)
 			return
 		}
 		d.Revote = r.URL.Query().Get("revote") == "1"
 	}
-	if page == 1 && t.IsWager {
+	if hasOP && t.IsWager {
 		if d.Wager, err = s.svc.Wager(ctx, t, v.User); err != nil {
 			s.serverError(w, r, err)
 			return
@@ -513,9 +556,9 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		})
 	}
 	// 1 楼给搜索引擎和分享卡片用（描述、配图、结构化数据），第一页以外另外查一次。
-	if page == 1 && len(posts) > 0 && posts[0].Floor == 1 && posts[0].DeletedAt == nil {
+	if hasOP && posts[0].DeletedAt == nil {
 		d.OP = posts[0]
-	} else if page > 1 {
+	} else if !hasOP {
 		if d.OP, err = s.svc.PostAt(ctx, t.ID, 1); err != nil && !errors.Is(err, forum.ErrNotFound) {
 			s.serverError(w, r, err)
 			return
@@ -523,6 +566,9 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 	}
 	p := s.page(r, t.Title)
 	p.Canonical = pagedURL("/t/"+strconv.Itoa(t.ID), page)
+	if only != nil {
+		p.Canonical = pagedURL("/t/"+strconv.Itoa(t.ID), 1) // 只看某人是同一个帖子的一部分，搜索引擎只认全部的那一页
+	}
 	p.Share = views.Share{Article: true, Published: t.CreatedAt, Image: t.VideoCover}
 	if d.OP != nil {
 		p.Desc = views.Excerpt(d.OP.BodyHTML, 120)
@@ -537,8 +583,12 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 	} else {
 		p.Feeds = append([]views.FeedLink{views.ThreadFeed(ctx, t)}, p.Feeds...)
 	}
-	if t.DeletedAt == nil {
+	// 只看某人时，翻到最后一页才提示这个人的新发言，前面的页上提示了也没地方放。
+	if t.DeletedAt == nil && (only == nil || page == pages) {
 		p.LiveThread = t.ID
+		if only != nil {
+			d.Only.Live = s.liveAuthor(t.ID, only.User.ID)
+		}
 		if p.User != nil {
 			p.LiveMe = s.liveAuthor(t.ID, p.User.ID)
 		}

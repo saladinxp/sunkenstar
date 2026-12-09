@@ -258,6 +258,53 @@ type ThreadData struct {
 	SunkDay    string               // 最近一次被"今日沉星"捞起来是哪天，没捞过为空
 	OP         *ent.Post            // 1 楼（没删时），给搜索引擎的结构化数据用；第一页以外也查
 	Held       []HeldView           // 看的人自己在这个主题里等审核、被驳回的回帖（最后一页才查）
+	Only       *OnlyView            // 只看某人；看全部时为 nil
+}
+
+// OnlyView 是帖子页"只看某人"（?by=楼层号，1 是楼主）：Posts、Page、Pages 都只算他写的楼层。
+type OnlyView struct {
+	By      int       // 他写过的一层楼，也就是地址里的 ?by=
+	User    *ent.User // 这个人
+	Total   int       // 他一共写了几层
+	Deleted bool      // 删掉的楼层也列出来（看的人是版主）
+	Live    string    // 他在这个主题里的推送记号：别人的新回复不提示
+}
+
+// threadByURL 是只看写第 by 层楼的人的第 page 页。
+func threadByURL(id, by, page int) string {
+	u := fmt.Sprintf("/t/%d?by=%d", id, by)
+	if page > 1 {
+		u += "&page=" + strconv.Itoa(page)
+	}
+	return u
+}
+
+// pageURL 是正在看的这个主题的第 page 页，只看某人时还是只看他。
+func (d ThreadData) pageURL(page int) string {
+	if d.Only != nil {
+		return threadByURL(d.Thread.ID, d.Only.By, page)
+	}
+	return threadPageURL(d.Thread.ID, page)
+}
+
+// onlyOP 表示正在只看楼主。
+func (d ThreadData) onlyOP() bool { return d.Only != nil && d.Only.User.ID == d.Thread.AuthorID }
+
+// onlyTitle 是回复区的标题："楼主的发言""匿名海獭的发言"。
+func (d ThreadData) onlyTitle(ctx context.Context) string {
+	if d.onlyOP() {
+		return i18n.T(ctx, "only.op_title")
+	}
+	return i18n.T(ctx, "only.title", who(ctx, d.Thread, d.Only.User).Name)
+}
+
+// replyPage 是回复框里记的"正在看第几页"：回帖落在这一页时就地追加，否则跳过去。
+// 只看某人时是 0，发完总是跳到完整的帖子里。
+func (d ThreadData) replyPage() int {
+	if d.Only != nil {
+		return 0
+	}
+	return d.Page
 }
 
 // SearchData 是搜索页。
@@ -638,6 +685,40 @@ type Viewer struct {
 	Tippers    map[int][]forum.Tipper // 楼层 ID → 给这层楼打赏过的人（打赏多的在前）
 	TipLeft    int                    // 看的人今天还能打赏多少星砂
 	Denied     *forum.BoardDenied     // 这个版块不让他回帖的原因，让回时为 nil
+	By         int                    // 正在只看谁（他写过的一层楼），看全部时为 0
+}
+
+// canOnly 表示楼层上放"只看 TA"：有回复、没在只看某人、没删也没折起来。注销了的人不放（见 forum.FloorAuthor）。
+func (v Viewer) canOnly(t *ent.Thread, p *ent.Post) bool {
+	return v.By == 0 && t.ReplyCount > 0 && p.DeletedAt == nil && !v.hides(t, p.AuthorID) &&
+		(t.Anonymous || p.AuthorID == t.AuthorID || !forum.IsDeleted(p.Edges.Author))
+}
+
+// canContext 表示楼层上放"前后楼层"：正在只看某人，去完整的帖子里看这一层前后别人说了什么。
+func (v Viewer) canContext(p *ent.Post) bool { return v.By > 0 && p.Floor > 1 }
+
+// onlyURL 是楼层上"只看 TA"的地址，楼主写的楼层都是只看楼主。
+func onlyURL(t *ent.Thread, p *ent.Post) string {
+	if p.AuthorID == t.AuthorID {
+		return threadByURL(t.ID, 1, 1)
+	}
+	return threadByURL(t.ID, p.Floor, 1)
+}
+
+// onlyKey 是楼层上"只看楼主""只看 TA"的文案键。
+func onlyKey(t *ent.Thread, p *ent.Post) string {
+	if p.AuthorID == t.AuthorID {
+		return "only.op"
+	}
+	return "only.ta"
+}
+
+// floorHref 是楼层号的链接：平时是这一页上的锚点；只看某人时去完整的帖子里看前后楼层。
+func (v Viewer) floorHref(t *ent.Thread, floor int) string {
+	if v.By > 0 {
+		return floorURL(t.ID, floor)
+	}
+	return "#f" + strconv.Itoa(floor)
 }
 
 // PostBadges 是楼层头部最多显示几枚小勋章。
@@ -685,7 +766,7 @@ func (v Viewer) canReport(t *ent.Thread, p *ent.Post) bool {
 
 // hasActs 表示楼层底部要不要显示操作区。
 func (v Viewer) hasActs(t *ent.Thread, p *ent.Post) bool {
-	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p) || v.canDrawAt(t, p) || v.canTip(t, p)
+	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p) || v.canDrawAt(t, p) || v.canTip(t, p) || v.canOnly(t, p) || v.canContext(p)
 }
 
 // canDraw 表示能在这个主题里抽楼（楼主或版主；被禁言了不行）。
@@ -699,7 +780,7 @@ func (v Viewer) canDrawAt(t *ent.Thread, p *ent.Post) bool {
 // hasMoreActs 表示这层楼有没有平时收起来的操作（编辑、删除、举报、引用）。
 // 触屏上它们收在"⋯"后面，有才显示"⋯"。
 func (v Viewer) hasMoreActs(t *ent.Thread, p *ent.Post) bool {
-	return v.canEdit(t, p) || v.canDelete(t, p) || v.canReply(t) || (!v.Reported[p.ID] && v.canReport(t, p)) || v.canDrawAt(t, p)
+	return v.canEdit(t, p) || v.canDelete(t, p) || v.canReply(t) || (!v.Reported[p.ID] && v.canReport(t, p)) || v.canDrawAt(t, p) || v.canOnly(t, p)
 }
 
 // deleteNeedsReason 表示删除时要不要填原因：版主删别人的帖子会写管理日志。
@@ -2113,6 +2194,9 @@ func rulerStep(floor, last int) int {
 
 // pageFloors 是这一页从第几层到第几层。
 func (d ThreadData) pageFloors() (from, to int) {
+	if d.Only != nil && len(d.Posts) > 0 {
+		return d.Posts[0].Floor, d.Posts[len(d.Posts)-1].Floor
+	}
 	from = (d.Page-1)*forum.PostsPerPage + 1
 	to = min(d.Page*forum.PostsPerPage, d.lastFloor())
 	return from, max(from, to)
@@ -2220,14 +2304,14 @@ func threadPrev(d ThreadData) string {
 	if d.Page <= 1 {
 		return ""
 	}
-	return threadPageURL(d.Thread.ID, d.Page-1)
+	return d.pageURL(d.Page - 1)
 }
 
 func threadNext(d ThreadData) string {
 	if d.Page >= d.Pages {
 		return ""
 	}
-	return threadPageURL(d.Thread.ID, d.Page+1)
+	return d.pageURL(d.Page + 1)
 }
 
 func userPrev(d UserData) string {

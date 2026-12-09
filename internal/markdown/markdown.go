@@ -20,7 +20,7 @@ var md = goldmark.New(
 	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify, extension.Table),
 	goldmark.WithParserOptions(
 		parser.WithBlockParsers(util.Prioritized(spoilerBlockParser{}, 750)),
-		parser.WithInlineParsers(util.Prioritized(mentionParser{}, 500), util.Prioritized(emojiParser{}, 600), util.Prioritized(spoilerParser{}, 700)),
+		parser.WithInlineParsers(util.Prioritized(markParser{}, 450), util.Prioritized(mentionParser{}, 500), util.Prioritized(emojiParser{}, 600), util.Prioritized(spoilerParser{}, 700)),
 		parser.WithASTTransformers(util.Prioritized(videoLines{}, 80), util.Prioritized(diceLines{}, 90), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200), util.Prioritized(bigEmoji{}, 300)),
 	),
 	// 论坛用户习惯回车就换行。
@@ -40,7 +40,7 @@ var inline = goldmark.New(
 	)),
 	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify),
 	goldmark.WithParserOptions(
-		parser.WithInlineParsers(util.Prioritized(mentionParser{}, 500), util.Prioritized(emojiParser{}, 600), util.Prioritized(spoilerParser{}, 700)),
+		parser.WithInlineParsers(util.Prioritized(markParser{}, 450), util.Prioritized(mentionParser{}, 500), util.Prioritized(emojiParser{}, 600), util.Prioritized(spoilerParser{}, 700)),
 		parser.WithASTTransformers(util.Prioritized(noImages{}, 50), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200)),
 	),
 	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500), util.Prioritized(emojiRenderer{}, 500), util.Prioritized(spoilerRenderer{}, 500))),

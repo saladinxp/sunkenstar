@@ -16,6 +16,7 @@ import (
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/user"
@@ -167,6 +168,63 @@ func (s *Service) PostAt(ctx context.Context, threadID, floor int) (*ent.Post, e
 		return nil, ErrNotFound
 	}
 	return p, err
+}
+
+// FloorAuthor 是"只看某人"看的那个人：第 floor 层是谁写的（1 楼是楼主）。地址里写楼层号不写用户名：
+// 匿名主题里不会露出是谁，改了名、换了代号的语言也还是同一个地址。
+// 没有这一层时返回 ErrNotFound。注销了的人也是（楼主除外）：他们都叫"已注销用户"，不让人靠这个把谁写了哪几层连起来；
+// 匿名主题里大家本来就有代号，不受影响。
+func (s *Service) FloorAuthor(ctx context.Context, t *ent.Thread, floor int) (*ent.User, error) {
+	if floor == 1 && t.Edges.Author != nil {
+		return t.Edges.Author, nil
+	}
+	p, err := s.db.Post.Query().Where(post.ThreadID(t.ID), post.Floor(floor)).WithAuthor().Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	u := p.Edges.Author
+	if u == nil || (IsDeleted(u) && !t.Anonymous && u.ID != t.AuthorID) {
+		return nil, ErrNotFound
+	}
+	return u, nil
+}
+
+// postsBy 是一个人在主题里写的楼层。删掉的只有版主看得到（withDeleted），别人看只会多出一堆空位。
+func postsBy(t *ent.Thread, userID int, withDeleted bool) []predicate.Post {
+	where := []predicate.Post{post.ThreadID(t.ID), post.AuthorID(userID)}
+	if !withDeleted {
+		where = append(where, post.DeletedAtIsNil())
+	}
+	return where
+}
+
+// CountPostsBy 是 userID 在主题里写了几层楼。
+func (s *Service) CountPostsBy(ctx context.Context, t *ent.Thread, userID int, withDeleted bool) (int, error) {
+	return s.db.Post.Query().Where(postsBy(t, userID, withDeleted)...).Count(ctx)
+}
+
+// PostsBy 是 userID 在主题里写的楼层的第 page 页，从前往后。
+func (s *Service) PostsBy(ctx context.Context, t *ent.Thread, userID, page int, withDeleted bool) ([]*ent.Post, error) {
+	return s.db.Post.Query().
+		Where(postsBy(t, userID, withDeleted)...).
+		WithAuthor().
+		Order(post.ByFloor()).
+		Offset((page - 1) * PostsPerPage).
+		Limit(PostsPerPage).
+		All(ctx)
+}
+
+// PostsByAfter 是 userID 在第 after 层之后写的楼层，最多一页。实时提示"有新发言"时就地加载用。
+func (s *Service) PostsByAfter(ctx context.Context, t *ent.Thread, userID, after int, withDeleted bool) ([]*ent.Post, error) {
+	return s.db.Post.Query().
+		Where(append(postsBy(t, userID, withDeleted), post.FloorGT(after))...).
+		WithAuthor().
+		Order(post.ByFloor()).
+		Limit(PostsPerPage).
+		All(ctx)
 }
 
 // ThreadPeople 是主题里发过言的人数，楼主也算，已删除的楼层不算。

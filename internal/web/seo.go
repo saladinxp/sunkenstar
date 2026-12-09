@@ -25,7 +25,7 @@ var robotsDisallow = []string{
 	"/admin", "/new", "/login", "/register", "/forgot", "/reset/", "/verify", "/settings",
 	"/notifications", "/messages", "/wallet", "/search", "/oauth/", "/setup", "/migrate/", "/upload", "/live",
 	"/lang/", "/skin/", "/theme/", "/mode/", "/density/", "/emoji/",
-	"/p/", "/t/*/new", "/t/*/poll", "/t/*/draw",
+	"/p/", "/t/*/new", "/t/*/poll", "/t/*/draw", "/t/*?by=", "/preview",
 }
 
 func (s *Server) robots(w http.ResponseWriter, r *http.Request) {

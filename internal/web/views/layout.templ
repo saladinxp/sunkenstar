@@ -219,6 +219,9 @@ templ Layout(p Page) {
 					</div>
 				</div>
 			</footer>
+			if !p.Bare {
+				@lightbox()
+			}
 		</body>
 	</html>
 }

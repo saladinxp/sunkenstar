@@ -62,7 +62,9 @@ templ NewThreadPage(p Page, d NewThreadData) {
 						</p>
 					}
 					@field("body", i18n.T(ctx, "new.body"), "", errText(ctx, d.Errors, "body")) {
+						@editorBar("#body", 0)
 						<textarea id="body" name="body" rows="10" maxlength="20000" required placeholder={ i18n.T(ctx, "new.body_placeholder") }>{ d.Body }</textarea>
+						@editorPreview()
 					}
 					@uploadMsg(p)
 					@pollCompose(d)
@@ -551,7 +553,9 @@ templ EditPostPage(p Page, d EditData) {
 					}
 				}
 				@field("body", i18n.T(ctx, "new.body"), "", errText(ctx, d.Errors, "body")) {
+					@editorBar("#body", d.Post.ID)
 					<textarea id="body" name="body" rows="12" maxlength="20000" required>{ d.Body }</textarea>
+					@editorPreview()
 				}
 				@uploadMsg(p)
 				<div class="form-actions">

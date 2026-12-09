@@ -1,0 +1,105 @@
+package views
+
+import "sunkenstar/internal/i18n"
+
+// editorTools 是编辑框上面那一行的按钮，key 也是文案键（editor.<key>）和 app.js 里认的名字；
+// Ph 是没选中字时放进去占位的字。
+var editorTools = []struct{ Key, Ph string }{
+	{"bold", "md.bold"}, {"italic", "md.italic"}, {"strike", "md.strike"},
+	{"quote", ""}, {"list", ""}, {"link", "md.link"}, {"code", "md.code"},
+}
+
+// editorBar 是编辑框上面的一行：左边"写""预览"，右边加粗、引用这些按钮。target 是输入框的选择器，
+// postID 是正在改的楼层，新写的是 0。紧跟着输入框放，后面再放 editorPreview。
+// 都要 JS，没开时不显示：Markdown 照样能手写。
+templ editorBar(target string, postID int) {
+	<div
+		class="ed-bar"
+		data-editor={ target }
+		if postID > 0 {
+			data-post={ itoa(postID) }
+		}
+		hidden
+	>
+		<div class="ed-tabs">
+			<button type="button" class="ed-tab on" data-ed-tab="write" aria-pressed="true">{ i18n.T(ctx, "editor.write") }</button>
+			<button type="button" class="ed-tab" data-ed-tab="preview" aria-pressed="false">{ i18n.T(ctx, "editor.preview") }</button>
+		</div>
+		<div class="ed-tools" role="group" aria-label={ i18n.T(ctx, "editor.tools") }>
+			for _, b := range editorTools {
+				<button
+					type="button"
+					class="ed-tool"
+					data-ed={ b.Key }
+					if b.Ph != "" {
+						data-ph={ i18n.T(ctx, b.Ph) }
+					}
+					title={ i18n.T(ctx, "editor."+b.Key) }
+					aria-label={ i18n.T(ctx, "editor."+b.Key) }
+				>
+					@editorIcon(b.Key)
+				</button>
+			}
+		</div>
+	</div>
+}
+
+// editorPreview 是预览显示的地方，和帖子正文一个样子。
+templ editorPreview() {
+	<div
+		class="ed-preview"
+		data-ed-preview
+		data-empty={ i18n.T(ctx, "editor.empty") }
+		data-loading={ i18n.T(ctx, "editor.loading") }
+		data-failed={ i18n.T(ctx, "editor.failed") }
+		aria-live="polite"
+		hidden
+	></div>
+}
+
+// PreviewBody 是预览的正文。
+templ PreviewBody(html string) {
+	<div class="post-body">
+		@templ.Raw(html)
+	</div>
+}
+
+templ editorIcon(key string) {
+	switch key {
+		case "bold":
+			<b aria-hidden="true">B</b>
+		case "italic":
+			<i aria-hidden="true">I</i>
+		case "strike":
+			<s aria-hidden="true">S</s>
+		case "quote":
+			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 5v14M10 8h9M10 12h9M10 16h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+		case "list":
+			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="5" cy="7" r="1.5" fill="currentColor"></circle><circle cx="5" cy="12" r="1.5" fill="currentColor"></circle><circle cx="5" cy="17" r="1.5" fill="currentColor"></circle><path d="M10 7h9M10 12h9M10 17h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+		case "link":
+			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+		case "code":
+			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+	}
+}
+
+// lightbox 是点开图片看大图的一层，放在每页最后，平时不显示。图片由 app.js 放进去；
+// 没开 JS、浏览器太旧时用不上，点图片照旧在新标签页打开原图。
+templ lightbox() {
+	<dialog class="lightbox" id="lightbox" tabindex="-1" aria-label={ i18n.T(ctx, "lightbox.label") } data-failed={ i18n.T(ctx, "lightbox.failed") }>
+		<div class="lb-stage" data-lb-stage></div>
+		<p class="lb-bar">
+			<span class="lb-n" data-lb-n aria-live="polite"></span>
+			<a class="lb-open" data-lb-open target="_blank" rel="nofollow ugc noopener">{ i18n.T(ctx, "lightbox.original") }</a>
+		</p>
+		<button type="button" class="lb-btn lb-prev" data-lb="prev" title={ i18n.T(ctx, "lightbox.prev") } aria-label={ i18n.T(ctx, "lightbox.prev") }>
+			<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false"><path d="m14.5 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+		</button>
+		<button type="button" class="lb-btn lb-next" data-lb="next" title={ i18n.T(ctx, "lightbox.next") } aria-label={ i18n.T(ctx, "lightbox.next") }>
+			<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false"><path d="m9.5 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+		</button>
+		<button type="button" class="lb-btn lb-close" data-lb="close" title={ i18n.T(ctx, "lightbox.close") } aria-label={ i18n.T(ctx, "lightbox.close") }>
+			<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+		</button>
+	</dialog>
+}

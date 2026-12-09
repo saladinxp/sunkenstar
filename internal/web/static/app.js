@@ -12,7 +12,7 @@
 
   // 输入框跟着内容长高，最高到屏幕的六成。
   function grow(el) {
-    if (!el || el.tagName !== "TEXTAREA" || el.hasAttribute("data-fixed")) return;
+    if (!el || el.tagName !== "TEXTAREA" || el.hidden || el.hasAttribute("data-fixed")) return; // 藏着（在看预览）时量不出高度
     el.style.height = "auto";
     var max = Math.round(window.innerHeight * 0.6);
     el.style.height = Math.min(el.scrollHeight + 2, max) + "px";
@@ -488,6 +488,384 @@
     if (e.target.tagName === "TEXTAREA") e.target.setAttribute("data-touched", "");
   });
 
+  // ---- 编辑框上面的一行：加粗、引用这些按钮，和"预览" ----
+
+  // 换掉输入框里 [start, end) 这一段，再选中 [from, to)。用 insertText 命令改，Ctrl+Z 还能退回去；浏览器不支持时直接改。
+  function replaceRange(ta, start, end, text, from, to) {
+    var v = ta.value, want = v.slice(0, start) + text + v.slice(end);
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(start, end);
+    try { document.execCommand(text ? "insertText" : "delete", false, text); } catch (err) { /* 下面直接改 */ }
+    if (ta.value !== want) ta.value = want;
+    ta.setSelectionRange(from, to);
+    ta.setAttribute("data-touched", "");
+    grow(ta);
+    draftSoon(ta.form);
+  }
+
+  // 现在选中的是哪一段；输入框还没点过时算在最后。
+  function selection(ta) {
+    var n = ta.value.length;
+    return ta.hasAttribute("data-touched") ? [ta.selectionStart, ta.selectionEnd] : [n, n];
+  }
+
+  // 位置 i 往前（dir 为 -1）或者往后连着几个 c。
+  function runOf(v, i, dir, c) {
+    var n = 0;
+    while (v.charAt(dir < 0 ? i - 1 - n : i + n) === c) n++;
+    return n;
+  }
+  // 两边各有 run 个星号时，n 个的那种（1 斜体、2 粗体）算不算已经加上了：三个是又粗又斜。
+  function markOn(run, n) { return n === 1 ? run % 2 === 1 : run >= n; }
+
+  // 加粗、斜体、删除线：选中的字两边加上记号，已经有了就去掉。选中好几行时一行一行地加（记号不能跨过空行）。
+  function toggleMark(ta, mark, ph) {
+    var v = ta.value, sel = selection(ta), s = sel[0], e = sel[1], c = mark.charAt(0), n = mark.length;
+    while (s < e && /\s/.test(v.charAt(s))) s++;
+    while (e > s && /\s/.test(v.charAt(e - 1))) e--;
+    var t = v.slice(s, e);
+    if (t.indexOf("\n") >= 0) {
+      // 行首的引用、列表记号留在外面。
+      var ls = t.split("\n").map(function (l) { return l.match(/^(\s*(?:>\s?|[-*+]\s+|\d{1,9}[.)]\s+)*)(.*?)(\s*)$/); });
+      var has = function (x) { return x.length > 2 * n && markOn(Math.min(runOf(x, 0, 1, c), runOf(x, x.length, -1, c)), n); };
+      var off = ls.every(function (m) { return !m[2] || has(m[2]); });
+      var out = ls.map(function (m) {
+        var x = m[2];
+        if (x && off) x = x.slice(n, -n); else if (x && !has(x)) x = mark + x + mark;
+        return m[1] + x + m[3];
+      }).join("\n");
+      replaceRange(ta, s, e, out, s, s + out.length);
+      return;
+    }
+    if (markOn(Math.min(runOf(v, s, -1, c), runOf(v, e, 1, c)), n)) {
+      replaceRange(ta, s - n, e + n, t, s - n, e - n);
+    } else if (t.length > 2 * n && markOn(Math.min(runOf(t, 0, 1, c), runOf(t, t.length, -1, c)), n)) {
+      replaceRange(ta, s, e, t.slice(n, -n), s, e - 2 * n);
+    } else {
+      t = t || ph;
+      replaceRange(ta, s, e, mark + t + mark, s + n, s + n + t.length);
+    }
+  }
+
+  // 引用、列表：选中的那几行（没选中时是光标所在的行）前面加上记号，都有了就去掉。
+  function toggleLines(ta, mark, has) {
+    var v = ta.value, sel = selection(ta), s = sel[0], e = sel[1];
+    if (e > s && v.charAt(e - 1) === "\n") e--;
+    var from = v.lastIndexOf("\n", s - 1) + 1, to = v.indexOf("\n", e);
+    if (s === 0) from = 0;
+    if (to < 0) to = v.length;
+    var ls = v.slice(from, to).split("\n"), quote = mark === "> ";
+    var full = ls.filter(function (l) { return l.trim(); });
+    var off = full.length > 0 && full.every(function (l) { return has.test(l); });
+    var out = ls.map(function (l) {
+      if (off) return l.replace(has, "");
+      if (!l.trim() && ls.length > 1) return quote ? ">" : l;
+      return has.test(l) ? l : mark + l;
+    }).join("\n");
+    // 后面紧跟着的一行会被当成引用、列表的一部分，空一行隔开。
+    var tail = !off && to < v.length && v.charAt(to + 1) !== "\n" && to + 1 < v.length && !has.test(v.slice(to + 1)) ? "\n" : "";
+    replaceRange(ta, from, to, out + tail, sel[0] === sel[1] ? from + out.length : from, from + out.length);
+  }
+
+  function insertLink(ta, ph) {
+    var v = ta.value, sel = selection(ta), s = sel[0], t = v.slice(s, sel[1]).replace(/\s*\n\s*/g, " ").trim();
+    if (/^https?:\/\/\S+$/i.test(t)) { // 选中的是网址：补上文字
+      replaceRange(ta, s, sel[1], "[" + ph + "](" + t + ")", s + 1, s + 1 + ph.length);
+      return;
+    }
+    t = t || ph;
+    var url = "https://";
+    replaceRange(ta, s, sel[1], "[" + t + "](" + url + ")", s + t.length + 3, s + t.length + 3 + url.length);
+  }
+
+  // 代码：一行里的一段用反引号，好几行的放进代码块。里面本来就有反引号时，外面的多写几个。
+  function toggleCode(ta, ph) {
+    var v = ta.value, sel = selection(ta), s = sel[0], e = sel[1], t = v.slice(s, e);
+    var most = (t.match(/`+/g) || []).reduce(function (n, x) { return Math.max(n, x.length); }, 0);
+    var ticks = function (n) { return new Array(n + 1).join("`"); };
+    if (t.indexOf("\n") >= 0) {
+      var f = ticks(Math.max(3, most + 1));
+      t = t.replace(/^\n+|\n+$/g, "");
+      var head = (s > 0 && v.charAt(s - 1) !== "\n" ? "\n" : "") + f + "\n", tail = "\n" + f + (e < v.length && v.charAt(e) !== "\n" ? "\n" : "");
+      replaceRange(ta, s, e, head + t + tail, s + head.length, s + head.length + t.length);
+      return;
+    }
+    if (runOf(v, s, -1, "`") === 1 && runOf(v, e, 1, "`") === 1) {
+      replaceRange(ta, s - 1, e + 1, t, s - 1, e - 1);
+      return;
+    }
+    t = t || ph;
+    var m = ticks(most + 1), pad = most ? " " : "";
+    replaceRange(ta, s, e, m + pad + t + pad + m, s + m.length + pad.length, s + m.length + pad.length + t.length);
+  }
+
+  function editorDo(ta, key, ph) {
+    ph = ph || "";
+    if (key === "bold") toggleMark(ta, "**", ph);
+    else if (key === "italic") toggleMark(ta, "*", ph);
+    else if (key === "strike") toggleMark(ta, "~~", ph);
+    else if (key === "quote") toggleLines(ta, "> ", /^ {0,3}>(?: |$)?/);
+    else if (key === "list") toggleLines(ta, "- ", /^\s*[-*+] +/);
+    else if (key === "link") insertLink(ta, ph);
+    else if (key === "code") toggleCode(ta, ph);
+  }
+
+  var editorOf = function (ta) { return ta && ta.id ? document.querySelector('[data-editor="#' + ta.id + '"]') : null; };
+
+  function showEditors(root) {
+    (root || document).querySelectorAll("[data-editor]").forEach(function (b) { b.hidden = false; });
+  }
+  showEditors();
+  document.addEventListener("htmx:load", function (e) { showEditors(e.detail.elt); });
+
+  // 切到"写"或者"预览"。预览由服务器渲染，和发出去以后一个样；没改过的不重新取。
+  function editorTab(bar, preview) {
+    var ta = $(bar.getAttribute("data-editor")), pane = bar.parentNode.querySelector("[data-ed-preview]");
+    if (!ta || !pane || preview === ta.hidden) return;
+    bar.querySelectorAll("[data-ed-tab]").forEach(function (b) {
+      var on = (b.getAttribute("data-ed-tab") === "preview") === preview;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    bar.classList.toggle("previewing", preview);
+    if (preview) pane.style.minHeight = ta.offsetHeight + "px"; // 页面不跟着跳
+    ta.hidden = preview;
+    pane.hidden = !preview;
+    if (preview) editorPreview(bar, ta, pane);
+  }
+
+  function editorPreview(bar, ta, pane) {
+    var say = function (text) {
+      pane.textContent = "";
+      var p = document.createElement("p");
+      p.className = "ed-note";
+      p.textContent = text;
+      pane.appendChild(p);
+      pane._src = null;
+    };
+    var src = ta.value, seq = pane._seq = (pane._seq || 0) + 1;
+    if (!src.trim()) { say(pane.getAttribute("data-empty")); return; }
+    if (pane._src === src) return;
+    say(pane.getAttribute("data-loading"));
+    var fd = new URLSearchParams(); // 服务器只收普通表单的格式
+    fd.append("body", src);
+    if (bar.hasAttribute("data-post")) fd.append("post", bar.getAttribute("data-post"));
+    fetch(site("/preview"), { method: "POST", body: fd, credentials: "same-origin" })
+      .then(function (r) {
+        return r.text().then(function (t) {
+          if (pane._seq !== seq) return;
+          // 登录过期时会跳到登录页，那不是预览
+          if (r.ok && !r.redirected) {
+            pane.innerHTML = t;
+            pane._src = src;
+            labelVideos(pane);
+            coverSpoilers(pane);
+          } else {
+            say(r.status === 422 || r.status === 429 ? t : pane.getAttribute("data-failed"));
+          }
+        });
+      })
+      .catch(function () { if (pane._seq === seq) say(pane.getAttribute("data-failed")); });
+  }
+
+  // 要往输入框里放东西、要它有焦点时，先从预览切回来。
+  function writeMode(ta) {
+    var bar = ta && ta.hidden && editorOf(ta);
+    if (bar) editorTab(bar, false);
+  }
+
+  // 点按钮时输入框不丢焦点，选中的字还在（手机上键盘也不会收起来）。
+  document.addEventListener("mousedown", function (e) {
+    if (e.target.closest && e.target.closest("[data-ed]")) e.preventDefault();
+  });
+  document.addEventListener("click", function (e) {
+    var tab = e.target.closest && e.target.closest("[data-ed-tab]"), tool = e.target.closest && e.target.closest("[data-ed]");
+    if (!tab && !tool) return;
+    var bar = e.target.closest("[data-editor]"), ta = $(bar.getAttribute("data-editor"));
+    if (!ta) return;
+    if (tab) {
+      var preview = tab.getAttribute("data-ed-tab") === "preview";
+      editorTab(bar, preview);
+      if (!preview) ta.focus({ preventScroll: true });
+      return;
+    }
+    writeMode(ta);
+    editorDo(ta, tool.getAttribute("data-ed"), tool.getAttribute("data-ph"));
+  });
+  // 下面那一排（表情、图片、剧透、骰子）和楼层上的"回复""引用"也要往输入框里放东西。
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-upload], [data-dice-insert], [data-spoiler-insert], [data-emoji-target], [data-reply-floor], [data-draft-discard]");
+    if (!b) return;
+    var form = b.closest("form") || $("#reply form");
+    writeMode(form && form.querySelector("textarea"));
+  }, true);
+  // 空着就点发表：浏览器要指着输入框说"请填写"，藏着的输入框指不了。
+  document.addEventListener("invalid", function (e) { writeMode(e.target); }, true);
+  // Ctrl/⌘ + B、I、K。
+  document.addEventListener("keydown", function (e) {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.isComposing || e.target.tagName !== "TEXTAREA") return;
+    var key = { b: "bold", i: "italic", k: "link" }[(e.key || "").toLowerCase()], bar = key && editorOf(e.target);
+    if (!bar || bar.hidden) return;
+    e.preventDefault();
+    var tool = bar.querySelector('[data-ed="' + key + '"]');
+    editorDo(e.target, key, tool && tool.getAttribute("data-ph"));
+  });
+
+  // ---- 点图片看大图 ----
+  // 正文里的图片都包着一层指向原图的链接（a.img-link）。点开以后放在 <dialog> 里看，左右键翻这一页上别的图；
+  // 滚轮、双指、双击放大，拖着看。按着 Ctrl、⌘、Shift 点，或者浏览器没有 <dialog>，还是在新标签页打开原图。
+  (function () {
+    var box = $("#lightbox");
+    if (!box || !box.showModal) return;
+    var stage = box.querySelector("[data-lb-stage]"), count = box.querySelector("[data-lb-n]"), open = box.querySelector("[data-lb-open]");
+    var prev = box.querySelector('[data-lb="prev"]'), next = box.querySelector('[data-lb="next"]');
+    var list = [], at = 0, img = null, z = 1, x = 0, y = 0, moved = false, points = {}, start = null, lastTap = 0;
+
+    // 能翻到的图：盖着的剧透、收着的折叠块和没显示的（预览、屏蔽的人）都不算，不然翻着翻着就看到了。
+    var visible = function (a) { return a.getClientRects().length > 0 && !a.closest('.spoiler[role="button"]') && !!a.querySelector("img"); };
+
+    function place() {
+      // 放大以后能拖着看，但不让图片整个拖出屏幕；没放大时放在正中间。
+      var mx = Math.max(0, (img.offsetWidth * z - stage.clientWidth) / 2), my = Math.max(0, (img.offsetHeight * z - stage.clientHeight) / 2);
+      x = Math.max(-mx, Math.min(mx, x));
+      y = Math.max(-my, Math.min(my, y));
+      img.style.transform = "translate(" + x + "px, " + y + "px) scale(" + z + ")";
+      box.classList.toggle("zoomed", z > 1);
+    }
+    // 放大到 to 倍，屏幕上 (cx, cy) 那一点不动。
+    function zoom(to, cx, cy) {
+      to = Math.max(1, Math.min(8, to));
+      var r = stage.getBoundingClientRect(), dx = cx - r.left - r.width / 2, dy = cy - r.top - r.height / 2;
+      x = dx - (dx - x) * to / z;
+      y = dy - (dy - y) * to / z;
+      z = to;
+      place();
+    }
+
+    function show(i) {
+      at = (i + list.length) % list.length;
+      var a = list[at], from = a.querySelector("img");
+      z = 1; x = 0; y = 0; points = {}; start = null;
+      box.classList.remove("zoomed");
+      stage.textContent = "";
+      img = document.createElement("img");
+      img.alt = from.alt;
+      img.draggable = false;
+      img.addEventListener("error", function () {
+        var p = document.createElement("p");
+        p.className = "lb-failed";
+        p.textContent = box.getAttribute("data-failed");
+        stage.textContent = "";
+        stage.appendChild(p);
+      });
+      img.src = a.href;
+      stage.appendChild(img);
+      open.href = a.href;
+      // "3 / 8 · 5 楼"：翻到别的楼层的图时知道是谁发的。
+      var post = a.closest(".post"), floor = post && post.querySelector(".floor");
+      count.textContent = [list.length > 1 ? (at + 1) + " / " + list.length : "", floor ? floor.textContent : ""].filter(Boolean).join(" · ");
+      prev.hidden = next.hidden = list.length < 2;
+    }
+
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a.img-link");
+      if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !visible(a)) return;
+      e.preventDefault();
+      list = Array.prototype.filter.call(document.querySelectorAll("a.img-link"), visible);
+      show(Math.max(0, list.indexOf(a)));
+      box.showModal();
+      box.focus(); // 不然焦点在第一个链接"打开原图"上，按方向键时它外面会出现一个框
+    });
+
+    box.addEventListener("close", function () {
+      stage.textContent = "";
+      // 翻到别的图了：关上以后停在那一张那里，焦点也在它上面。
+      var a = list[at];
+      if (a && a.isConnected) {
+        a.focus({ preventScroll: true });
+        a.scrollIntoView({ block: "nearest" });
+      }
+      list = [];
+    });
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-lb]"), k = b && b.getAttribute("data-lb");
+      if (k === "prev") show(at - 1);
+      else if (k === "next") show(at + 1);
+      else if (k === "close") box.close();
+      else if (!moved && (e.target === stage || e.target === box)) box.close(); // 点图片外面
+    });
+    box.addEventListener("keydown", function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        if (list.length > 1) show(at + (e.key === "ArrowLeft" ? -1 : 1));
+      } else if (e.key === "+" || e.key === "=" || e.key === "-") {
+        zoom(z * (e.key === "-" ? 1 / 1.5 : 1.5), window.innerWidth / 2, window.innerHeight / 2);
+      } else if (!/^(Arrow|Page)|^(Home|End)$/.test(e.key)) {
+        return;
+      }
+      e.preventDefault(); // 后面的页面别跟着滚
+    });
+    box.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      if (img && img.isConnected) zoom(z * Math.exp(-(e.deltaMode ? e.deltaY * 30 : e.deltaY) * 0.0022), e.clientX, e.clientY);
+    }, { passive: false });
+
+    // 手指、鼠标：一个点按着拖，没放大时左右划是翻页；两个点捏合放大；点两下放大、再点两下还原。
+    var both = function () {
+      var p = Object.keys(points).map(function (k) { return points[k]; });
+      return { n: p.length, x: p.length > 1 ? (p[0].x + p[1].x) / 2 : p[0].x, y: p.length > 1 ? (p[0].y + p[1].y) / 2 : p[0].y, d: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1 : 0 };
+    };
+    function begin() {
+      var b = both();
+      start = { px: b.x, py: b.y, d: b.d, z: z, x: x, y: y };
+    }
+    stage.addEventListener("pointerdown", function (e) {
+      if (e.button) return;
+      if (!Object.keys(points).length) moved = false;
+      points[e.pointerId] = { x: e.clientX, y: e.clientY };
+      try { stage.setPointerCapture(e.pointerId); } catch (err) { /* 不要紧 */ }
+      if (Object.keys(points).length <= 2) begin();
+    });
+    stage.addEventListener("pointermove", function (e) {
+      if (!points[e.pointerId] || !start || !img || !img.isConnected) return;
+      points[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var b = both();
+      if (Math.abs(b.x - start.px) > 6 || Math.abs(b.y - start.py) > 6 || b.n > 1) moved = true;
+      if (b.n > 1) {
+        x = start.x; y = start.y; z = start.z;
+        zoom(start.z * b.d / start.d, b.x, b.y);
+        x += b.x - start.px; y += b.y - start.py;
+        place();
+      } else if (z > 1) {
+        x = start.x + b.x - start.px; y = start.y + b.y - start.py;
+        place();
+      } else if (moved && list.length > 1) {
+        img.style.transform = "translate(" + (b.x - start.px) + "px, 0)";
+      }
+    });
+    function end(e) {
+      if (!points[e.pointerId]) return;
+      var b = both(), dx = start ? b.x - start.px : 0, dy = start ? b.y - start.py : 0;
+      delete points[e.pointerId];
+      if (Object.keys(points).length) { begin(); return; }
+      if (b.n > 1 || !img || !img.isConnected || e.type === "pointercancel") { if (img && img.isConnected) place(); return; }
+      if (z === 1 && moved) {
+        if (list.length > 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) show(at + (dx > 0 ? -1 : 1));
+        else place();
+        return;
+      }
+      if (moved) return;
+      // 捕获了指针以后 click 都落在 stage 上，这里自己看点的是不是图片。
+      var r = img.getBoundingClientRect(), on = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!on) return;
+      moved = true; // 点在图片上，不关
+      var now = Date.now();
+      if (now - lastTap < 320) { zoom(z > 1 ? 1 : 2.5, e.clientX, e.clientY); lastTap = 0; } else lastTap = now;
+    }
+    stage.addEventListener("pointerup", end);
+    stage.addEventListener("pointercancel", end);
+  })();
+
   // 粘贴截图。剪贴板里同时有文字（比如从表格里复制）时按文字粘贴。
   document.addEventListener("paste", function (e) {
     var btn = uploadButtonFor(e.target), cd = e.clipboardData;
@@ -566,7 +944,7 @@
     // reset 会把输入框恢复成页面打开时的内容（没开 JS 时点"引用"预填的那段），所以再清空一次。
     form.reset();
     clearReplyTo();
-    form.querySelectorAll("textarea").forEach(function (ta) { ta.value = ""; });
+    form.querySelectorAll("textarea").forEach(function (ta) { writeMode(ta); ta.value = ""; });
     var err = form.querySelector(".form-error");
     if (err) err.textContent = "";
     uploadMsg(form, "");
@@ -763,6 +1141,8 @@
     var me = document.body.getAttribute("data-me") || "";
     var known = posts ? parseInt(posts.getAttribute("data-last"), 10) || 0 : 0; // 知道的最新楼层
     var pending = []; // 推送来了、还没显示的楼层号
+    // 只看某人时（data-by 是他写过的一层楼，data-by-author 是他的推送记号）只提示他的新发言。
+    var by = posts ? posts.getAttribute("data-by") || "" : "", byAuthor = posts ? posts.getAttribute("data-by-author") || "" : "";
     var es = null, opened = false, idle = null;
     var has = function (f) { return !!document.getElementById("f" + f); };
 
@@ -776,6 +1156,13 @@
     // 楼层 f 是新的：不在页面上、也没记下来过时记下来。
     function add(f) {
       if (posts && f > 1 && !has(f) && pending.indexOf(f) < 0) pending.push(f);
+    }
+    function askBy(after) {
+      if (!window.fetch) return;
+      fetch(site("/t/" + posts.getAttribute("data-thread") + "/new?floors=1&by=" + by + "&after=" + after), { credentials: "same-origin" })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (fs) { fs.forEach(add); show(); })
+        .catch(function () { /* 下次重连再问 */ });
     }
     var bell = function () { if (window.htmx) htmx.trigger(document.body, "bell"); };
     var dm = function () { if (window.htmx) htmx.trigger(document.body, "dm"); };
@@ -792,6 +1179,12 @@
       es.addEventListener("floor", function (e) {
         var d;
         try { d = JSON.parse(e.data); } catch (err) { return; }
+        if (by) {
+          // 光知道最新到几楼，不知道是谁写的：断开期间有新回复时问一声里面有没有他的。
+          if (d.last > known) askBy(known);
+          known = Math.max(known, d.last);
+          return;
+        }
         for (var f = known + 1; f <= d.last && f - known <= 1000; f++) add(f);
         known = Math.max(known, d.last);
         show();
@@ -801,7 +1194,7 @@
         try { d = JSON.parse(e.data); } catch (err) { return; }
         known = Math.max(known, d.floor);
         // 自己发的（这个标签页或者别的标签页）不提示。
-        if (String(d.author) !== me) add(d.floor);
+        if (String(d.author) !== me && (!by || String(d.author) === byAuthor)) add(d.floor);
         show();
       });
       es.addEventListener("bell", bell);
@@ -829,13 +1222,14 @@
       var page = parseInt(posts.getAttribute("data-page"), 10) || 1;
       var id = posts.getAttribute("data-thread"), first = pending[0];
       var pageOf = Math.floor((first - 1) / per) + 1;
-      if (pageOf !== page || !window.htmx) {
+      // 只看某人时他的新发言都接在最后面，不按楼层号分页。
+      if ((!by && pageOf !== page) || !window.htmx) {
         location.href = site("/t/" + id + "?page=" + pageOf + "#f" + first);
         return;
       }
       liveCut = first - 1;
       show();
-      htmx.ajax("GET", site("/t/" + id + "/new?after=" + liveCut + "&page=" + page), { source: posts, target: posts, swap: "beforeend" })
+      htmx.ajax("GET", site("/t/" + id + "/new?after=" + liveCut + (by ? "&by=" + by : "&page=" + page)), { source: posts, target: posts, swap: "beforeend" })
         .then(function () { liveCut = -1; show(); }, function () { liveCut = -1; show(); });
     });
     return { show: show };

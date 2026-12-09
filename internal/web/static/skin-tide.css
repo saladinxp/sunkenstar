@@ -236,7 +236,8 @@ a.av:hover { color: var(--accent); }
 
 /* 回复区整块一张卡片，标题在卡片里 */
 .replies { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent); }
-.replies-head { margin: 0; padding: 16px 24px 13px; border-bottom: 1px solid var(--line); font-size: 15.5px; font-weight: 700; }
+.replies-bar { margin: 0; padding: 12px 24px 11px; border-bottom: 1px solid var(--line); }
+.replies-head { font-size: 15.5px; font-weight: 700; }
 .replies .posts { border: 0; border-radius: 0 0 var(--r) var(--r); background: none; }
 .replies .post:first-child { border-top: 0; }
 .replies-empty { border: 0; }
@@ -385,7 +386,7 @@ a.av:hover { color: var(--accent); }
   .tide-op:not(:has(.posts-op)) .topic-hero { padding-bottom: 16px; }
   .tide-op .posts-op .post { padding: 12px 14px 14px; }
   .tide-op .video-hero { margin: 14px 14px 0; }
-  .replies-head { padding: 12px 14px 10px; }
+  .replies-bar { padding: 9px 14px 8px; }
   .tide-bump { padding: 9px 12px; font-size: 13px; }
   .field-pair { grid-template-columns: minmax(0, 1fr); }
 }
