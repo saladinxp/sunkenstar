@@ -2,8 +2,9 @@ package forum
 
 import (
 	"context"
-	"sort"
 	"time"
+
+	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/explog"
@@ -103,6 +104,24 @@ func (s *Service) Rankings(ctx context.Context, p Period) (*Rankings, error) {
 	return r, nil
 }
 
+// 三张榜都在数据库里数好、排好，只取前几名：一段时间里有人回的主题、有人点回应的楼层可能有几万个，
+// 不把它们的编号读出来再放进 IN 里查（一条语句的参数有上限，SQLite 32766 个，PostgreSQL 65535 个）。
+
+// openThreads 把查询连到主题表上，只留没删的主题、不在 hidden 这些版块里的。threadID 是查询里主题编号那一列。
+func openThreads(sel *entsql.Selector, threadID string, hidden []int) *entsql.SelectTable {
+	t := entsql.Table(thread.Table)
+	sel.Join(t).On(threadID, t.C(thread.FieldID))
+	sel.Where(entsql.IsNull(t.C(thread.FieldDeletedAt)))
+	if len(hidden) > 0 {
+		ids := make([]any, len(hidden))
+		for i, id := range hidden {
+			ids[i] = id
+		}
+		sel.Where(entsql.NotIn(t.C(thread.FieldBoardID), ids...))
+	}
+	return t
+}
+
 // hotSince 是 since 以后新回复最多的主题（没删的回复、没删的主题），一样多时最近有人回的在前。
 func (s *Service) hotSince(ctx context.Context, since time.Time, limit int) ([]HotEntry, error) {
 	hidden, err := s.hiddenFrom(ctx, 0)
@@ -114,40 +133,31 @@ func (s *Service) hotSince(ctx context.Context, since time.Time, limit int) ([]H
 		Count    int `json:"count"`
 	}
 	if err := s.db.Post.Query().
-		Where(post.CreatedAtGTE(since), post.FloorGT(1), post.DeletedAtIsNil(), post.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
+		Where(post.CreatedAtGTE(since), post.FloorGT(1), post.DeletedAtIsNil(), func(sel *entsql.Selector) {
+			t := openThreads(sel, sel.C(post.FieldThreadID), hidden)
+			sel.OrderExpr(entsql.Expr("COUNT(*) DESC"), entsql.Expr("MAX("+t.C(thread.FieldLastPostAt)+") DESC"), entsql.Expr(sel.C(post.FieldThreadID)+" DESC"))
+		}).
+		Limit(limit).
 		GroupBy(post.FieldThreadID).Aggregate(ent.Count()).Scan(ctx, &rows); err != nil {
 		return nil, err
 	}
-	if len(rows) == 0 {
-		return nil, nil
-	}
 	ids := make([]int, len(rows))
-	count := make(map[int]int, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ThreadID
-		count[r.ThreadID] = r.Count
 	}
-	// 回复数一样时要按最后回复时间排，主题都读出来再挑（一段时间里有人回的主题不会太多）。
 	ts, err := s.db.Thread.Query().Where(thread.IDIn(ids...)).WithBoard().WithAuthor().All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	sort.Slice(ts, func(i, j int) bool {
-		a, b := ts[i], ts[j]
-		if count[a.ID] != count[b.ID] {
-			return count[a.ID] > count[b.ID]
-		}
-		if !a.LastPostAt.Equal(b.LastPostAt) {
-			return a.LastPostAt.After(b.LastPostAt)
-		}
-		return a.ID > b.ID
-	})
-	if len(ts) > limit {
-		ts = ts[:limit]
+	byID := make(map[int]*ent.Thread, len(ts))
+	for _, t := range ts {
+		byID[t.ID] = t
 	}
-	out := make([]HotEntry, len(ts))
-	for i, t := range ts {
-		out[i] = HotEntry{Thread: t, Replies: count[t.ID]}
+	out := make([]HotEntry, 0, len(rows))
+	for _, r := range rows {
+		if t := byID[r.ThreadID]; t != nil {
+			out = append(out, HotEntry{Thread: t, Replies: r.Count})
+		}
 	}
 	return out, nil
 }
@@ -158,29 +168,19 @@ func (s *Service) expertsSince(ctx context.Context, day string, limit int) ([]Ex
 		UserID int `json:"user_id"`
 		Sum    int `json:"sum"`
 	}
-	if err := s.db.ExpLog.Query().Where(explog.DayGTE(day)).
+	if err := s.db.ExpLog.Query().
+		Where(explog.DayGTE(day), func(sel *entsql.Selector) {
+			sum := "SUM(" + sel.C(explog.FieldAmount) + ")"
+			sel.Having(entsql.ExprP(sum + " > 0"))
+			sel.OrderExpr(entsql.Expr(sum+" DESC"), entsql.Expr(sel.C(explog.FieldUserID)))
+		}).
+		Limit(limit).
 		GroupBy(explog.FieldUserID).Aggregate(ent.Sum(explog.FieldAmount)).Scan(ctx, &rows); err != nil {
 		return nil, err
 	}
-	var ids []int
-	sum := map[int]int{}
-	for _, r := range rows {
-		if r.Sum > 0 {
-			ids = append(ids, r.UserID)
-			sum[r.UserID] = r.Sum
-		}
-	}
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	sort.Slice(ids, func(i, j int) bool {
-		if sum[ids[i]] != sum[ids[j]] {
-			return sum[ids[i]] > sum[ids[j]]
-		}
-		return ids[i] < ids[j]
-	})
-	if len(ids) > limit {
-		ids = ids[:limit]
+	ids := make([]int, len(rows))
+	for i, r := range rows {
+		ids[i] = r.UserID
 	}
 	us, err := s.db.User.Query().Where(user.IDIn(ids...)).All(ctx)
 	if err != nil {
@@ -190,10 +190,10 @@ func (s *Service) expertsSince(ctx context.Context, day string, limit int) ([]Ex
 	for _, u := range us {
 		byID[u.ID] = u
 	}
-	out := make([]ExpertEntry, 0, len(ids))
-	for _, id := range ids {
-		if u := byID[id]; u != nil {
-			out = append(out, ExpertEntry{User: u, Exp: sum[id]})
+	out := make([]ExpertEntry, 0, len(rows))
+	for _, r := range rows {
+		if u := byID[r.UserID]; u != nil {
+			out = append(out, ExpertEntry{User: u, Exp: r.Sum})
 		}
 	}
 	return out, nil
@@ -206,25 +206,28 @@ func (s *Service) BestSince(ctx context.Context, since time.Time, limit int) ([]
 	if err != nil {
 		return nil, err
 	}
-	rs, err := s.db.Reaction.Query().
-		Where(reaction.CreatedAtGTE(since)).
-		Select(reaction.FieldPostID, reaction.FieldUserID, reaction.FieldCreatedAt).
-		All(ctx)
-	if err != nil || len(rs) == 0 {
+	var rows []struct {
+		PostID int `json:"post_id"`
+		Count  int `json:"count"`
+	}
+	if err := s.db.Reaction.Query().
+		Where(reaction.CreatedAtGTE(since), func(sel *entsql.Selector) {
+			p := entsql.Table(post.Table)
+			sel.Join(p).On(sel.C(reaction.FieldPostID), p.C(post.FieldID))
+			openThreads(sel, p.C(post.FieldThreadID), hidden)
+			sel.Where(entsql.IsNull(p.C(post.FieldDeletedAt))).
+				Where(entsql.ColumnsNEQ(p.C(post.FieldAuthorID), sel.C(reaction.FieldUserID)))
+			sel.OrderExpr(entsql.Expr("COUNT(*) DESC"), entsql.Expr("MIN("+sel.C(reaction.FieldCreatedAt)+")"), entsql.Expr(sel.C(reaction.FieldPostID)))
+		}).
+		Limit(limit).
+		GroupBy(reaction.FieldPostID).Aggregate(ent.Count()).Scan(ctx, &rows); err != nil {
 		return nil, err
 	}
-	seen := map[int]bool{}
-	var ids []int
-	for _, r := range rs {
-		if !seen[r.PostID] {
-			seen[r.PostID] = true
-			ids = append(ids, r.PostID)
-		}
+	ids := make([]int, len(rows))
+	for i, r := range rows {
+		ids[i] = r.PostID
 	}
-	ps, err := s.db.Post.Query().
-		Where(post.IDIn(ids...), post.DeletedAtIsNil(), post.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
-		WithAuthor().WithThread().
-		All(ctx)
+	ps, err := s.db.Post.Query().Where(post.IDIn(ids...)).WithAuthor().WithThread().All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -232,34 +235,11 @@ func (s *Service) BestSince(ctx context.Context, since time.Time, limit int) ([]
 	for _, p := range ps {
 		byID[p.ID] = p
 	}
-	count := map[int]int{}
-	first := map[int]time.Time{}
-	for _, r := range rs {
-		p := byID[r.PostID]
-		if p == nil || p.AuthorID == r.UserID {
-			continue
+	out := make([]BestPost, 0, len(rows))
+	for _, r := range rows {
+		if p := byID[r.PostID]; p != nil {
+			out = append(out, BestPost{Post: p, Reactions: r.Count})
 		}
-		count[p.ID]++
-		if t, ok := first[p.ID]; !ok || r.CreatedAt.Before(t) {
-			first[p.ID] = r.CreatedAt
-		}
-	}
-	out := make([]BestPost, 0, len(count))
-	for id, n := range count {
-		out = append(out, BestPost{Post: byID[id], Reactions: n})
-	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if a.Reactions != b.Reactions {
-			return a.Reactions > b.Reactions
-		}
-		if fa, fb := first[a.Post.ID], first[b.Post.ID]; !fa.Equal(fb) {
-			return fa.Before(fb)
-		}
-		return a.Post.ID < b.Post.ID
-	})
-	if len(out) > limit {
-		out = out[:limit]
 	}
 	return out, nil
 }
