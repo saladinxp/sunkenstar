@@ -182,13 +182,8 @@ func (d NewThreadData) anyAnon() bool {
 
 // anonSelected 表示发帖页现在选中的是匿名版块。
 func (d NewThreadData) anonSelected() bool {
-	for _, b := range d.Boards {
-		if b.ID == d.BoardID {
-			return b.Anonymous
-		}
-	}
-	b := d.first()
-	return d.BoardID == 0 && b != nil && b.Anonymous
+	b := d.chosen()
+	return b != nil && b.Anonymous
 }
 
 // URL 是这个人的个人主页地址；匿名时为空。

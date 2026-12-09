@@ -12,6 +12,9 @@ import (
 	"sunkenstar/internal/forum"
 )
 
+// anytime 是没有限制发言时段（全站没设置过）。
+var anytime forum.HoursSettings
+
 func denied(t *testing.T, what string, err error, reply, staff bool) *forum.BoardDenied {
 	t.Helper()
 	var d *forum.BoardDenied
@@ -389,7 +392,7 @@ func TestBoardPostAccess(t *testing.T) {
 
 		// 公告版：只有版主发主题，谁都能回。
 		news := setAccess(t, s, b, forum.BoardInput{Thread: board.ThreadAccessStaff})
-		if s.ThreadDenied(admin, news) != nil || s.ThreadDenied(keeper, news) != nil || s.ReplyDenied(alice, news) != nil || s.ReplyDenied(nil, news) != nil {
+		if s.ThreadDenied(admin, news, anytime) != nil || s.ThreadDenied(keeper, news, anytime) != nil || s.ReplyDenied(alice, news, anytime) != nil || s.ReplyDenied(nil, news, anytime) != nil {
 			t.Error("公告版：版主能发，谁都能回")
 		}
 		_, err = s.CreateThread(ctx, alice, b.ID, "我也发公告", "正文")
@@ -439,7 +442,7 @@ func TestBoardPostAccess(t *testing.T) {
 		if d.MinLevel != 3 || d.MinDays != 7 || d.Level < 1 || d.Days != 0 {
 			t.Errorf("门槛说明：%+v", d)
 		}
-		if s.ThreadDenied(nil, gate) == nil || s.ReplyDenied(nil, gate) == nil {
+		if s.ThreadDenied(nil, gate, anytime) == nil || s.ReplyDenied(nil, gate, anytime) == nil {
 			t.Error("游客没到门槛")
 		}
 		now = now.Add(7*24*time.Hour - time.Minute)
@@ -447,7 +450,7 @@ func TestBoardPostAccess(t *testing.T) {
 			t.Fatal(err)
 		}
 		alice, _ = s.UserByName(ctx, "alice")
-		if d := s.ThreadDenied(alice, gate); d == nil || d.Days != 6 || d.Level != 3 {
+		if d := s.ThreadDenied(alice, gate, anytime); d == nil || d.Days != 6 || d.Level != 3 {
 			t.Errorf("差一分钟满 7 天：%+v", d)
 		}
 		now = now.Add(time.Minute)
@@ -463,7 +466,7 @@ func TestBoardPostAccess(t *testing.T) {
 		denied(t, "等级不够", err, true, false)
 		// 只设天数。
 		days := setAccess(t, s, b, forum.BoardInput{Thread: board.ThreadAccessTrusted, MinDays: 7})
-		if s.ThreadDenied(alice, days) != nil {
+		if s.ThreadDenied(alice, days, anytime) != nil {
 			t.Error("只看天数时等级不用管")
 		}
 	})

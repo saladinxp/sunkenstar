@@ -3,6 +3,7 @@ package forum
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
@@ -42,6 +43,12 @@ type BoardInput struct {
 	Thread            board.ThreadAccess
 	Reply             board.ReplyAccess
 	MinLevel, MinDays int
+
+	// 发言时段：HoursSite（空着）、HoursAlways 或者 HoursOwn；有自己的时段时填在 Week 里（见 hours.go）。
+	Hours string
+	Week  WeekInput
+
+	hours string // 检查过以后要存进 boards.hours 的
 }
 
 // check 整理并检查名称、简介、颜色，出错的写进 fe。
@@ -58,6 +65,29 @@ func (in *BoardInput) check(fe FormError) {
 		in.Color = "ink"
 	}
 	in.checkAccess(fe)
+	in.checkHours(fe)
+}
+
+// checkHours 整理并检查发言时段。认不出来的选项报错。
+func (in *BoardInput) checkHours(fe FormError) {
+	switch in.Hours {
+	case HoursSite, HoursAlways:
+		in.hours = in.Hours
+	case HoursOwn:
+		w, bad := in.Week.Hours()
+		if bad != "" {
+			fe["hours"] = bad
+			return
+		}
+		b, err := json.Marshal(w)
+		if err != nil {
+			fe["hours"] = "err.hours_time"
+			return
+		}
+		in.hours = string(b)
+	default:
+		fe["hours"] = "err.board_access"
+	}
 }
 
 // checkAccess 整理并检查权限的几项。认不出来的选项报错，不当成"所有人"放开。
@@ -120,7 +150,7 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 			SetSlug(in.Slug).SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
 			SetAnonymous(in.Anonymous).
 			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
-			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).
+			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).
 			SetCreatedAt(now).SetUpdatedAt(now).
 			Save(ctx)
 		return err
@@ -128,7 +158,7 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 	return b, err
 }
 
-// UpdateBoard 修改版块的名称、简介、颜色、排序、权限和是不是匿名（管理员）。地址（slug）不能改。权限改了马上生效。
+// UpdateBoard 修改版块的名称、简介、颜色、排序、权限、发言时段和是不是匿名（管理员）。地址（slug）不能改。权限改了马上生效。
 // 改成匿名或者取消匿名只影响以后发的主题：已经发出去的主题是不是匿名，发帖时就定下来了，不会跟着变。
 func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.Board, error) {
 	fe := FormError{}
@@ -140,7 +170,7 @@ func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.
 		SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
 		SetAnonymous(in.Anonymous).
 		SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
-		SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).
+		SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).
 		SetUpdatedAt(s.Now()).
 		Save(ctx)
 	if ent.IsNotFound(err) {

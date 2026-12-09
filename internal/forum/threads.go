@@ -296,7 +296,7 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 }
 
 // createThread 是发帖和审核通过共用的部分。ap 不为空时是版主在通过一条待审核的帖子。
-// 版块不让作者发主题时返回 *BoardDenied（见 access.go）。
+// 版块不让作者发主题、现在是休息时间时返回 *BoardDenied（见 access.go、hours.go）。
 func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadInput, ap *approval) (*ent.Thread, error) {
 	boardID, title, body, poll := in.BoardID, in.Title, in.Body, in.Poll
 	if err := s.CheckWrite(author); err != nil {
@@ -337,8 +337,12 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 	if len(fe) > 0 {
 		return nil, fe
 	}
+	site, err := s.hoursNow(ctx, ap)
+	if err != nil {
+		return nil, err
+	}
 	// 版块在不在、让不让他发主题，过不去的不用压下来让人白等；事务里会再看一遍。
-	if _, err := s.threadBoard(ctx, s.db, author, boardID); err != nil {
+	if _, err := s.threadBoard(ctx, s.db, author, boardID, site); err != nil {
 		return nil, err
 	}
 	if ap == nil {
@@ -363,7 +367,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		if err := ap.claim(ctx, tx); err != nil {
 			return err
 		}
-		b, err := s.threadBoard(ctx, tx.Client(), author, boardID)
+		b, err := s.threadBoard(ctx, tx.Client(), author, boardID, site)
 		if err != nil {
 			return err
 		}
@@ -445,7 +449,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 	return t, err
 }
 
-// Reply 回帖。主题锁定后只有版主能回，版块不让他回帖时返回 *BoardDenied（见 access.go）。楼层号的分配：先锁住主题（见 locks.go），把 reply_count 加一，再用新值算楼层号，
+// Reply 回帖。主题锁定后只有版主能回，版块不让他回帖、现在是休息时间时返回 *BoardDenied（见 access.go、hours.go）。楼层号的分配：先锁住主题（见 locks.go），把 reply_count 加一，再用新值算楼层号，
 // 不会出现重复楼层。
 // 要先审后发时（见 review.go）存进待审核，返回 *HeldError（errors.Is(err, ErrHeld)）。
 func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int) (*ent.Post, error) {
@@ -466,6 +470,10 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 	if len(fe) > 0 {
 		return nil, fe
 	}
+	site, err := s.hoursNow(ctx, ap)
+	if err != nil {
+		return nil, err
+	}
 	if ap == nil {
 		held, err := s.wouldHold(ctx, author, ws.flagged())
 		if err != nil {
@@ -480,7 +488,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			if t.DeletedAt != nil {
 				return nil, ErrNotFound
 			}
-			if err := s.replyAllowed(author, t); err != nil {
+			if err := s.replyAllowed(author, t, site); err != nil {
 				return nil, err
 			}
 			if !CanModerateThread(author, t) {
@@ -506,7 +514,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		if t.DeletedAt != nil {
 			return ErrNotFound
 		}
-		if err := s.replyAllowed(author, t); err != nil {
+		if err := s.replyAllowed(author, t, site); err != nil {
 			return err
 		}
 		now := s.Now()

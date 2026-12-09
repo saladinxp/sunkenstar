@@ -105,6 +105,11 @@ func MinDays(v int) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldMinDays, v))
 }
 
+// Hours applies equality check predicate on the "hours" field. It's identical to HoursEQ.
+func Hours(v string) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldHours, v))
+}
+
 // ThreadCount applies equality check predicate on the "thread_count" field. It's identical to ThreadCountEQ.
 func ThreadCount(v int) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldThreadCount, v))
@@ -638,6 +643,71 @@ func MinDaysLT(v int) predicate.Board {
 // MinDaysLTE applies the LTE predicate on the "min_days" field.
 func MinDaysLTE(v int) predicate.Board {
 	return predicate.Board(sql.FieldLTE(FieldMinDays, v))
+}
+
+// HoursEQ applies the EQ predicate on the "hours" field.
+func HoursEQ(v string) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldHours, v))
+}
+
+// HoursNEQ applies the NEQ predicate on the "hours" field.
+func HoursNEQ(v string) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldHours, v))
+}
+
+// HoursIn applies the In predicate on the "hours" field.
+func HoursIn(vs ...string) predicate.Board {
+	return predicate.Board(sql.FieldIn(FieldHours, vs...))
+}
+
+// HoursNotIn applies the NotIn predicate on the "hours" field.
+func HoursNotIn(vs ...string) predicate.Board {
+	return predicate.Board(sql.FieldNotIn(FieldHours, vs...))
+}
+
+// HoursGT applies the GT predicate on the "hours" field.
+func HoursGT(v string) predicate.Board {
+	return predicate.Board(sql.FieldGT(FieldHours, v))
+}
+
+// HoursGTE applies the GTE predicate on the "hours" field.
+func HoursGTE(v string) predicate.Board {
+	return predicate.Board(sql.FieldGTE(FieldHours, v))
+}
+
+// HoursLT applies the LT predicate on the "hours" field.
+func HoursLT(v string) predicate.Board {
+	return predicate.Board(sql.FieldLT(FieldHours, v))
+}
+
+// HoursLTE applies the LTE predicate on the "hours" field.
+func HoursLTE(v string) predicate.Board {
+	return predicate.Board(sql.FieldLTE(FieldHours, v))
+}
+
+// HoursContains applies the Contains predicate on the "hours" field.
+func HoursContains(v string) predicate.Board {
+	return predicate.Board(sql.FieldContains(FieldHours, v))
+}
+
+// HoursHasPrefix applies the HasPrefix predicate on the "hours" field.
+func HoursHasPrefix(v string) predicate.Board {
+	return predicate.Board(sql.FieldHasPrefix(FieldHours, v))
+}
+
+// HoursHasSuffix applies the HasSuffix predicate on the "hours" field.
+func HoursHasSuffix(v string) predicate.Board {
+	return predicate.Board(sql.FieldHasSuffix(FieldHours, v))
+}
+
+// HoursEqualFold applies the EqualFold predicate on the "hours" field.
+func HoursEqualFold(v string) predicate.Board {
+	return predicate.Board(sql.FieldEqualFold(FieldHours, v))
+}
+
+// HoursContainsFold applies the ContainsFold predicate on the "hours" field.
+func HoursContainsFold(v string) predicate.Board {
+	return predicate.Board(sql.FieldContainsFold(FieldHours, v))
 }
 
 // ThreadCountEQ applies the EQ predicate on the "thread_count" field.

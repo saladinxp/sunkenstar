@@ -38,6 +38,9 @@ templ NewThreadPage(p Page, d NewThreadData) {
 							<a class="compose-topic-off" href={ newThreadNoTopic(d) }>{ i18n.T(ctx, "topic.off") }</a>
 						</p>
 					}
+					if d.anyResting() {
+						@composeRest(d.resting())
+					}
 					if d.noBoard() {
 						<p class="callout" role="status">{ i18n.T(ctx, "access.no_board") }</p>
 					}
@@ -46,7 +49,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 						@field("board", i18n.T(ctx, "new.board"), "", errText(ctx, d.Errors, "board")) {
 							<select id="board" name="board" required>
 								for _, b := range d.Boards {
-									<option value={ strconv.Itoa(b.ID) } selected?={ b.ID == d.BoardID && d.Denied[b.ID] == nil } disabled?={ d.Denied[b.ID] != nil } data-anon?={ b.Anonymous }>{ d.option(ctx, b) }</option>
+									<option value={ strconv.Itoa(b.ID) } selected?={ b == d.chosen() } disabled?={ !d.canPick(b) } data-anon?={ b.Anonymous } { d.restAttrs(ctx, b)... }>{ d.option(ctx, b) }</option>
 								}
 							</select>
 						}

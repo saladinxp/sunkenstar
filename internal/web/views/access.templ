@@ -53,6 +53,12 @@ templ boardAccessTags(b *ent.Board) {
 	if b.ReplyAccess != board.ReplyAccessAll && b.ViewAccess != board.ViewAccessStaff {
 		<span class="tag tag-access">{ i18n.T(ctx, "access.tag_reply") }</span>
 	}
+	if mode, w := forum.BoardHours(b); mode == forum.HoursOwn {
+		<span class="tag tag-access" title={ hoursText(ctx, w) }>
+			@clockIcon(11)
+			{ i18n.T(ctx, "hours.tag_own") }
+		</span>
+	}
 }
 
 // boardAccessField 是谁能看、谁能发主题、谁能回帖和门槛（新建、修改版块共用）。

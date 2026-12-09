@@ -952,6 +952,73 @@
     if (ta) ta.style.height = "";
   });
 
+  // ---- 发言时段：休息时间到点了，把"几点可以发言"换成"可以发言了，刷新页面"；后台的七天 ----
+  var pageAt = Date.now();
+  function restUntil(el, secs) {
+    el._due = Date.now() + secs * 1000;
+    restCheck(el);
+  }
+  function restCheck(el) {
+    clearTimeout(el._restTimer);
+    var left = el._due - Date.now();
+    el.hidden = left <= 0;
+    if (el.nextElementSibling) el.nextElementSibling.hidden = left > 0;
+    if (left > 0) el._restTimer = setTimeout(function () { restCheck(el); }, left);
+  }
+  document.querySelectorAll("[data-opens-in]").forEach(function (el) { restUntil(el, +el.getAttribute("data-opens-in") || 0); });
+  document.addEventListener("visibilitychange", function () { // 电脑睡过去时定时器不走，回来再看一眼
+    document.querySelectorAll("[data-opens-in]").forEach(restCheck);
+  });
+  // 发帖页换版块：换到在休息的版块时说什么时候能发，换到能发的就收起来。
+  document.addEventListener("change", function (e) {
+    var note = e.target.id === "board" && document.querySelector("[data-compose-rest]");
+    if (!note) return;
+    var opt = e.target.options[e.target.selectedIndex], text = opt && opt.getAttribute("data-rest");
+    clearTimeout(note._restTimer);
+    note.toggleAttribute("data-opens-in", !!text);
+    note.hidden = note.nextElementSibling.hidden = true;
+    if (!text) return;
+    note.querySelector("span").textContent = text;
+    restUntil(note, opt.getAttribute("data-opens") - (Date.now() - pageAt) / 1000);
+  });
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-reload]");
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    // 地址只差 # 后面的不会重新加载；提交失败的页面（地址是 /reply）重新加载会问要不要重发，所以先换成那个地址。
+    history.replaceState(null, "", a.href);
+    location.reload();
+  });
+  // 一天的时段改了，看看是不是到第二天才结束。
+  function nextDay(row) {
+    var t = row.querySelectorAll('input[type="time"]'), n = row.querySelector(".hours-next");
+    if (n && t.length === 2) n.hidden = !(t[0].value && t[1].value && t[1].value <= t[0].value);
+  }
+  // 版块没选"单独设"时，收起来的七天不提交（填了一半的时间会拦住提交，又看不见是哪里）。
+  function boardHours(sel) {
+    var box = sel.form && sel.form.querySelector(".hours-own");
+    if (box) box.querySelectorAll("input").forEach(function (i) { i.disabled = sel.value !== "own"; });
+  }
+  document.addEventListener("input", function (e) {
+    var row = e.target.closest && e.target.closest(".hours-row");
+    if (row) nextDay(row);
+  });
+  document.addEventListener("change", function (e) { if (e.target.id === "hours") boardHours(e.target); });
+  document.querySelectorAll("select#hours").forEach(boardHours);
+  document.querySelectorAll("[data-hours-copy]").forEach(function (b) {
+    b.hidden = false;
+    b.addEventListener("click", function () {
+      var rows = b.closest(".hours-rows").querySelectorAll(".hours-row"), from = rows[0].querySelectorAll("input");
+      rows.forEach(function (row) {
+        row.querySelectorAll("input").forEach(function (i, k) {
+          if (i.type === "checkbox") i.checked = from[k].checked;
+          else i.value = from[k].value;
+        });
+        nextDay(row);
+      });
+    });
+  });
+
   // ---- 草稿：发帖、回帖、编辑、私信时写到一半的东西，随手存在这台设备上（localStorage）----
   // 关了页面、断了网、登录过期了都不怕：下次打开同一个输入框时自动填回去，说一声"已恢复"，可以丢弃。
   // 表单上的 data-draft 是草稿的名字，存的时候前面加上登录的人（<body data-uid>），换个账号看不到。

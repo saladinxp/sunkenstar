@@ -32,6 +32,8 @@ func (Board) Fields() []ent.Field {
 		// 门槛：等级至少多少、注册满多少天，两条都要够；0 表示不看这一条。
 		field.Int("min_level").Default(0).NonNegative(),
 		field.Int("min_days").Default(0).NonNegative(),
+		// hours 是发言时段（见 forum/hours.go）：空的跟全站一样，always 是一直能发言，别的是自己的时段（JSON）。
+		field.String("hours").MaxLen(400).Default(""),
 		field.Int("thread_count").Default(0).NonNegative(),
 	}
 }

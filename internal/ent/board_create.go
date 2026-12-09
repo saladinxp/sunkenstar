@@ -189,6 +189,20 @@ func (_c *BoardCreate) SetNillableMinDays(v *int) *BoardCreate {
 	return _c
 }
 
+// SetHours sets the "hours" field.
+func (_c *BoardCreate) SetHours(v string) *BoardCreate {
+	_c.mutation.SetHours(v)
+	return _c
+}
+
+// SetNillableHours sets the "hours" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableHours(v *string) *BoardCreate {
+	if v != nil {
+		_c.SetHours(*v)
+	}
+	return _c
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (_c *BoardCreate) SetThreadCount(v int) *BoardCreate {
 	_c.mutation.SetThreadCount(v)
@@ -297,6 +311,10 @@ func (_c *BoardCreate) defaults() {
 		v := board.DefaultMinDays
 		_c.mutation.SetMinDays(v)
 	}
+	if _, ok := _c.mutation.Hours(); !ok {
+		v := board.DefaultHours
+		_c.mutation.SetHours(v)
+	}
 	if _, ok := _c.mutation.ThreadCount(); !ok {
 		v := board.DefaultThreadCount
 		_c.mutation.SetThreadCount(v)
@@ -389,6 +407,14 @@ func (_c *BoardCreate) check() error {
 			return &ValidationError{Name: "min_days", err: fmt.Errorf(`ent: validator failed for field "Board.min_days": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.Hours(); !ok {
+		return &ValidationError{Name: "hours", err: errors.New(`ent: missing required field "Board.hours"`)}
+	}
+	if v, ok := _c.mutation.Hours(); ok {
+		if err := board.HoursValidator(v); err != nil {
+			return &ValidationError{Name: "hours", err: fmt.Errorf(`ent: validator failed for field "Board.hours": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.ThreadCount(); !ok {
 		return &ValidationError{Name: "thread_count", err: errors.New(`ent: missing required field "Board.thread_count"`)}
 	}
@@ -475,6 +501,10 @@ func (_c *BoardCreate) createSpec() (*Board, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.MinDays(); ok {
 		_spec.SetField(board.FieldMinDays, field.TypeInt, value)
 		_node.MinDays = value
+	}
+	if value, ok := _c.mutation.Hours(); ok {
+		_spec.SetField(board.FieldHours, field.TypeString, value)
+		_node.Hours = value
 	}
 	if value, ok := _c.mutation.ThreadCount(); ok {
 		_spec.SetField(board.FieldThreadCount, field.TypeInt, value)
@@ -707,6 +737,18 @@ func (u *BoardUpsert) UpdateMinDays() *BoardUpsert {
 // AddMinDays adds v to the "min_days" field.
 func (u *BoardUpsert) AddMinDays(v int) *BoardUpsert {
 	u.Add(board.FieldMinDays, v)
+	return u
+}
+
+// SetHours sets the "hours" field.
+func (u *BoardUpsert) SetHours(v string) *BoardUpsert {
+	u.Set(board.FieldHours, v)
+	return u
+}
+
+// UpdateHours sets the "hours" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateHours() *BoardUpsert {
+	u.SetExcluded(board.FieldHours)
 	return u
 }
 
@@ -959,6 +1001,20 @@ func (u *BoardUpsertOne) AddMinDays(v int) *BoardUpsertOne {
 func (u *BoardUpsertOne) UpdateMinDays() *BoardUpsertOne {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateMinDays()
+	})
+}
+
+// SetHours sets the "hours" field.
+func (u *BoardUpsertOne) SetHours(v string) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetHours(v)
+	})
+}
+
+// UpdateHours sets the "hours" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateHours() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateHours()
 	})
 }
 
@@ -1380,6 +1436,20 @@ func (u *BoardUpsertBulk) AddMinDays(v int) *BoardUpsertBulk {
 func (u *BoardUpsertBulk) UpdateMinDays() *BoardUpsertBulk {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateMinDays()
+	})
+}
+
+// SetHours sets the "hours" field.
+func (u *BoardUpsertBulk) SetHours(v string) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetHours(v)
+	})
+}
+
+// UpdateHours sets the "hours" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateHours() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateHours()
 	})
 }
 

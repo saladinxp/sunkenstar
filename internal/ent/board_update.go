@@ -211,6 +211,20 @@ func (_u *BoardUpdate) AddMinDays(v int) *BoardUpdate {
 	return _u
 }
 
+// SetHours sets the "hours" field.
+func (_u *BoardUpdate) SetHours(v string) *BoardUpdate {
+	_u.mutation.SetHours(v)
+	return _u
+}
+
+// SetNillableHours sets the "hours" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableHours(v *string) *BoardUpdate {
+	if v != nil {
+		_u.SetHours(*v)
+	}
+	return _u
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (_u *BoardUpdate) SetThreadCount(v int) *BoardUpdate {
 	_u.mutation.ResetThreadCount()
@@ -356,6 +370,11 @@ func (_u *BoardUpdate) check() error {
 			return &ValidationError{Name: "min_days", err: fmt.Errorf(`ent: validator failed for field "Board.min_days": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Hours(); ok {
+		if err := board.HoursValidator(v); err != nil {
+			return &ValidationError{Name: "hours", err: fmt.Errorf(`ent: validator failed for field "Board.hours": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ThreadCount(); ok {
 		if err := board.ThreadCountValidator(v); err != nil {
 			return &ValidationError{Name: "thread_count", err: fmt.Errorf(`ent: validator failed for field "Board.thread_count": %w`, err)}
@@ -426,6 +445,9 @@ func (_u *BoardUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedMinDays(); ok {
 		_spec.AddField(board.FieldMinDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Hours(); ok {
+		_spec.SetField(board.FieldHours, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.ThreadCount(); ok {
 		_spec.SetField(board.FieldThreadCount, field.TypeInt, value)
@@ -681,6 +703,20 @@ func (_u *BoardUpdateOne) AddMinDays(v int) *BoardUpdateOne {
 	return _u
 }
 
+// SetHours sets the "hours" field.
+func (_u *BoardUpdateOne) SetHours(v string) *BoardUpdateOne {
+	_u.mutation.SetHours(v)
+	return _u
+}
+
+// SetNillableHours sets the "hours" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableHours(v *string) *BoardUpdateOne {
+	if v != nil {
+		_u.SetHours(*v)
+	}
+	return _u
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (_u *BoardUpdateOne) SetThreadCount(v int) *BoardUpdateOne {
 	_u.mutation.ResetThreadCount()
@@ -839,6 +875,11 @@ func (_u *BoardUpdateOne) check() error {
 			return &ValidationError{Name: "min_days", err: fmt.Errorf(`ent: validator failed for field "Board.min_days": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Hours(); ok {
+		if err := board.HoursValidator(v); err != nil {
+			return &ValidationError{Name: "hours", err: fmt.Errorf(`ent: validator failed for field "Board.hours": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ThreadCount(); ok {
 		if err := board.ThreadCountValidator(v); err != nil {
 			return &ValidationError{Name: "thread_count", err: fmt.Errorf(`ent: validator failed for field "Board.thread_count": %w`, err)}
@@ -926,6 +967,9 @@ func (_u *BoardUpdateOne) sqlSave(ctx context.Context) (_node *Board, err error)
 	}
 	if value, ok := _u.mutation.AddedMinDays(); ok {
 		_spec.AddField(board.FieldMinDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Hours(); ok {
+		_spec.SetField(board.FieldHours, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.ThreadCount(); ok {
 		_spec.SetField(board.FieldThreadCount, field.TypeInt, value)

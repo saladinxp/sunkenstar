@@ -633,7 +633,7 @@ templ CommentBox(t *ent.Thread, post *ent.Post, b CommentBlock, v Viewer) {
 				<a href={ commentsURL(t.ID, post, 0) } rel="nofollow" hx-get={ commentsPart(post.ID, 0) } hx-target={ "#cm" + itoa(post.ID) } hx-swap="outerHTML">{ i18n.T(ctx, "cm.collapse") }</a>
 			</nav>
 		}
-		if v.canComment(t, post) {
+		if v.showCommentForm(t, post, b) {
 			<form
 				class="cm-form"
 				id={ "cf" + itoa(post.ID) }
@@ -795,8 +795,8 @@ templ ReplyBox(p Page, d ThreadData) {
 				{ i18n.T(ctx, "verify.reply") }
 				<a href="/verify">{ i18n.T(ctx, "verify.bar_link") }</a>
 			</p>
-		} else if no := d.Viewer.Denied; no != nil && (no.Staff || p.User != nil) {
-			<p class="notice">{ DeniedText(ctx, no) }</p>
+		} else if no := d.replyDenied(); no != nil {
+			@deniedNotice(no, "notice", d.pageURL(d.Page)+"#reply")
 		} else if p.User == nil {
 			<p class="notice">
 				{ i18n.T(ctx, "reply.need_login") }
@@ -818,6 +818,7 @@ templ ReplyBox(p Page, d ThreadData) {
 					if d.Thread.Anonymous {
 						@anonReplyNote(d)
 					}
+					@restSoon(d.Viewer)
 					<form method="post" action={ replyURL(d.Thread.ID) } hx-post={ replyURL(d.Thread.ID) } hx-target="#posts" hx-swap="beforeend" data-reset-on-success data-draft={ DraftReply(d.Thread.ID) } class="reply-form">
 						<input type="hidden" name="page" value={ itoa(d.replyPage()) }/>
 						<input type="hidden" name="reply_to" value={ d.replyToValue() } id="reply-to"/>

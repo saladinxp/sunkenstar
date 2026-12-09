@@ -569,6 +569,7 @@ templ tideList(p Page, d ListData) {
 								<p>{ b.Description }</p>
 							}
 							@boardAccessNote(b, d.Denied)
+							@boardHoursNote(b, d.Denied)
 							@boardAnonNote(b)
 							@boardModsLine(d.Mods)
 						</div>
@@ -803,6 +804,7 @@ templ BoardHero(b *ent.Board, mods []*ent.User, denied *forum.BoardDenied, post 
 				<p class="board-hero-desc">{ b.Description }</p>
 			}
 			@boardAccessNote(b, denied)
+			@boardHoursNote(b, denied)
 			@boardAnonNote(b)
 			@boardModsLine(mods)
 		</div>

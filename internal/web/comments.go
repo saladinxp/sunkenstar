@@ -66,10 +66,13 @@ func (s *Server) commentBlock(ctx context.Context, postID, page int) (views.Comm
 // 屏蔽名单读不出来时照常显示（只是不折起来）。t 是评论所在的主题，带着版块。
 func (s *Server) commentViewer(ctx context.Context, t *ent.Thread) views.Viewer {
 	v := views.Viewer{User: currentUser(ctx)}
-	v.Denied = s.svc.ReplyDenied(v.User, t.Edges.Board)
+	site, err := s.svc.HoursSettings(ctx)
+	if err != nil {
+		s.log.Warn("读发言时段失败", "err", err)
+	}
+	s.viewerHours(&v, t.Edges.Board, site)
 	if v.User != nil {
 		v.Muted = s.svc.CheckWrite(v.User) != nil
-		var err error
 		if v.Blocked, err = s.blockedSet(ctx, v.User.ID); err != nil {
 			s.log.Warn("读屏蔽名单失败", "err", err)
 		}

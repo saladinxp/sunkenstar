@@ -176,6 +176,10 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 	if err != nil {
 		return nil, err
 	}
+	site, err := s.HoursSettings(ctx) // 在事务外面读
+	if err != nil {
+		return nil, err
+	}
 	var c *ent.Comment
 	err = s.tx(ctx, func(tx *ent.Tx) error {
 		p, t, err := s.postAndThread(ctx, tx, postID, author)
@@ -185,7 +189,7 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 		if p.DeletedAt != nil || t.DeletedAt != nil {
 			return ErrNotFound
 		}
-		if err := s.replyAllowed(author, t); err != nil {
+		if err := s.replyAllowed(author, t, site); err != nil {
 			return err
 		}
 		if _, err := ensureAlias(ctx, tx, t, author.ID); err != nil {

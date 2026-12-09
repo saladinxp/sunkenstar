@@ -124,6 +124,7 @@ templ AdminPage(p Page, d AdminData) {
 						<input id="position" name="position" type="number" value={ strconv.Itoa(d.Form.Position) }/>
 					}
 					@boardAccessField(d.Form, d.Errors)
+					@boardHoursField(d.Form, d.Errors)
 					@boardAnonField(d.Form.Anonymous, false)
 					<div class="form-actions span-2">
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.create") }</button>
@@ -164,6 +165,13 @@ templ adminNav(p Page, here string) {
 				aria-current="page"
 			}
 		>{ i18n.T(ctx, "inv.heading") }</a>
+		<a
+			href="/admin/hours"
+			class={ "admin-nav-out", templ.KV("on", here == "hours") }
+			if here == "hours" {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, "hours.heading") }</a>
 		<a
 			href="/admin/captcha"
 			class={ "admin-nav-out", templ.KV("on", here == "captcha") }

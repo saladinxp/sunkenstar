@@ -35,7 +35,7 @@ templ boardAnonField(on bool, editing bool) {
 	</div>
 }
 
-// BoardEditPage 是修改版块：名称、简介、颜色、排序、权限、是不是匿名版块。地址（slug）不能改。
+// BoardEditPage 是修改版块：名称、简介、颜色、排序、权限、发言时段、是不是匿名版块。地址（slug）不能改。
 templ BoardEditPage(p Page, d BoardEditData) {
 	@Layout(p) {
 		<div class="admin-wrap">
@@ -61,6 +61,7 @@ templ BoardEditPage(p Page, d BoardEditData) {
 						</select>
 					}
 					@boardAccessField(d.Form, d.Errors)
+					@boardHoursField(d.Form, d.Errors)
 					@boardAnonField(d.Form.Anonymous, true)
 					<div class="form-actions span-2">
 						<a class="btn btn-ghost" href="/admin#boards">{ i18n.T(ctx, "admin.cancel") }</a>

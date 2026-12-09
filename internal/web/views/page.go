@@ -684,7 +684,10 @@ type Viewer struct {
 	Page       int                    // 正在看第几页（收藏按钮没开 JS 时提交完回到这一页）
 	Tippers    map[int][]forum.Tipper // 楼层 ID → 给这层楼打赏过的人（打赏多的在前）
 	TipLeft    int                    // 看的人今天还能打赏多少星砂
-	Denied     *forum.BoardDenied     // 这个版块不让他回帖的原因，让回时为 nil
+	Denied     *forum.BoardDenied     // 这个版块现在不让他回帖的原因，让回时为 nil
+	Resting    bool                   // 现在是休息时间，他不能编辑（见 forum 包 hours.go）
+	RestAt     time.Time              // 马上就到休息时间了：什么时候开始，还早时是零值
+	RestIn     time.Duration          // 离休息时间还有多久
 	By         int                    // 正在只看谁（他写过的一层楼），看全部时为 0
 }
 
@@ -733,7 +736,7 @@ func (v Viewer) modIn(t *ent.Thread) bool { return forum.CanModerateThread(v.Use
 func (v Viewer) canDelete(t *ent.Thread, p *ent.Post) bool { return forum.CanEdit(v.User, t, p) }
 
 func (v Viewer) canEdit(t *ent.Thread, p *ent.Post) bool {
-	return !v.Muted && forum.CanEdit(v.User, t, p)
+	return !v.Muted && !v.Resting && forum.CanEdit(v.User, t, p)
 }
 
 // canReact 表示能点表情回应。
@@ -742,6 +745,11 @@ func (v Viewer) canReact(t *ent.Thread) bool { return v.User != nil && !v.Muted 
 // canComment 表示能在这层楼下面发楼中楼：能回复，而且楼层没删除。
 func (v Viewer) canComment(t *ent.Thread, p *ent.Post) bool {
 	return v.canReply(t) && p.DeletedAt == nil
+}
+
+// showCommentForm 表示楼中楼下面放评论框。写着的时候到了休息时间，没开 JS 时整页重新显示，写的东西留在框里。
+func (v Viewer) showCommentForm(t *ent.Thread, p *ent.Post, b CommentBlock) bool {
+	return v.canComment(t, p) || v.Resting && b.FormOpen && b.Err != ""
 }
 
 // canDeleteComment 表示能删这条评论：作者本人或者管得了这个版块的版主。
@@ -806,9 +814,21 @@ func deletedKey(p *ent.Post) string {
 	return "post.deleted_mod"
 }
 
-// canShowReply 表示侧栏和底部要不要显示回复入口（游客也显示，点了去登录）。版块不让他回帖时不显示。
+// replyDenied 是回复框那里要说的"为什么不能回"。返回 nil 时照常显示回复框，或者请游客登录。
+func (d ThreadData) replyDenied() *forum.BoardDenied {
+	no := d.Viewer.Denied
+	if no == nil || d.Viewer.User == nil && !no.Staff && !no.Resting {
+		return nil
+	}
+	if no.Resting && d.ReplyError != "" && d.ReplyBody != "" {
+		return nil // 写着的时候到了休息时间，没开 JS 时整页重新显示：写的东西要留着，回复框下面有原因
+	}
+	return no
+}
+
+// canShowReply 表示侧栏和底部要不要显示回复入口（游客也显示，点了去登录）。版块现在不让他回帖时不显示。
 func (d ThreadData) canShowReply() bool {
-	if no := d.Viewer.Denied; no != nil && (no.Staff || d.Viewer.User != nil) {
+	if d.replyDenied() != nil {
 		return false
 	}
 	return d.Thread.DeletedAt == nil && (!d.Thread.Locked || d.Viewer.modIn(d.Thread))
@@ -1130,7 +1150,8 @@ func banDurations() []string { return forum.BanDurations }
 // NewThreadData 是发帖页。
 type NewThreadData struct {
 	Boards  []*ent.Board
-	Denied  map[int]*forum.BoardDenied // 版块 ID → 不能在那里发主题的原因，能发的不在里面
+	Denied  map[int]*forum.BoardDenied // 版块 ID → 现在不能在那里发主题的原因，能发的不在里面
+	Rests   map[int]time.Time          // 版块 ID → 马上就到休息时间了，什么时候开始；还早的不在里面
 	BoardID int
 	Title   string
 	Body    string
@@ -1797,6 +1818,9 @@ type BoardForm struct {
 
 	View, Thread, Reply string // 谁能看、谁能发主题、谁能回帖
 	MinLevel, MinDays   int    // "达到门槛的人"的门槛
+
+	Hours string          // 发言时段：forum.HoursModes 里的一个
+	Week  forum.WeekInput // 有自己的时段时填的
 }
 
 // ---- 链接 ----

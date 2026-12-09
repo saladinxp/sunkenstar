@@ -274,7 +274,7 @@ form.inline { display: inline; margin: 0; }
 .btn-arrow:hover span { transform: translateX(3px); }
 .btn-arrow span { transition: transform .15s; }
 
-input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], input[type="number"], input[type="datetime-local"], select, textarea {
+input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], input[type="number"], input[type="datetime-local"], input[type="time"], select, textarea {
   display: block;
   width: 100%;
   padding: 9px 12px;
@@ -2885,6 +2885,36 @@ a.badge-real:hover { border-color: var(--accent-line); color: var(--accent); }
 @media (max-width: 720px) {
   .access-selects { grid-template-columns: minmax(0, 1fr); }
 }
+/* 发言时段：回复框位置上的说明、快到休息时间的提醒、后台的七天 */
+.rest-note, .rest-soon { display: flex; align-items: flex-start; gap: 8px; line-height: 1.7; }
+.rest-note[hidden] { display: none; }
+.rest-note svg, .rest-soon svg { flex: none; margin-top: calc(.85em - 7.5px); color: var(--ink-3); }
+.rest-soon { margin: 0 0 10px; color: var(--ink-2); font-size: 13px; }
+.board-access + .board-access { margin-top: 4px; }
+.hours-status { margin-bottom: 16px; }
+.hours-form { padding: 16px 18px 18px; }
+.hours-switch { margin: 0 0 14px; color: var(--ink); }
+.hours-switch b { font-weight: 600; }
+.hours-week { margin-bottom: 14px; }
+.hours-week > .hint, .hours-week .field-err { margin: 12px 0 0; line-height: 1.7; }
+.hours-rows { display: grid; gap: 8px; justify-items: start; }
+.hours-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.hours-day { width: 104px; margin: 0; color: var(--ink); }
+.hours-span { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-3); }
+.hours-span input[type="time"] { width: 128px; color: var(--ink); padding: 6px 10px; font-variant-numeric: tabular-nums; }
+.hours-next { color: var(--ink-2); font-size: 12.5px; white-space: nowrap; }
+.hours-next[hidden] { display: none; }
+.hours-row:not(:has(input[type="checkbox"]:checked)) .hours-span { opacity: .45; }
+.hours-rows > .btn { margin-top: 4px; }
+.hours-own { margin: 0 0 14px; }
+/* 没选"单独设"时七天收起来；不认识 :has 的浏览器一直显示 */
+.hours-field:has(option:not([value="own"]):checked) .hours-own { display: none; }
+.hours-boards { padding: 14px 18px; }
+.hours-boards ul { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; list-style: none; }
+.hours-boards li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13.5px; }
+.hours-boards li > span { flex: 1 1 200px; color: var(--ink-2); }
+.hours-boards .hint { margin: 0; }
+.hours-boards .hint a { color: var(--accent); }
 /* 匿名帖里的引用：第一行是加粗的代号和楼层链接（没有 @），和点名引用的头一样小一号 */
 .post-body blockquote > p:first-child:has(> strong:first-child + a[href^="/t/"][href*="#f"]:last-child) { margin-bottom: 4px; color: var(--ink-3); font: 12px var(--mono); }
 .post-body blockquote > p:first-child:has(> strong:first-child + a[href^="/t/"][href*="#f"]:last-child) a { padding: 0; background: none; color: inherit; text-decoration: none; }

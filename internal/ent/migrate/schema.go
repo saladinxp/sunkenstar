@@ -109,6 +109,7 @@ var (
 		{Name: "reply_access", Type: field.TypeEnum, Enums: []string{"all", "trusted", "staff"}, Default: "all"},
 		{Name: "min_level", Type: field.TypeInt, Default: 0},
 		{Name: "min_days", Type: field.TypeInt, Default: 0},
+		{Name: "hours", Type: field.TypeString, Size: 400, Default: ""},
 		{Name: "thread_count", Type: field.TypeInt, Default: 0},
 	}
 	// BoardsTable holds the schema information for the "boards" table.

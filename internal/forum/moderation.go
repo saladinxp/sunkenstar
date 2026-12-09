@@ -138,7 +138,7 @@ func (s *Service) writeLog(ctx context.Context, tx *ent.Tx, actor *ent.User, l m
 	return c.Exec(ctx)
 }
 
-// EditPost 修改一层楼的内容。作者本人能改（主题锁定后不能），版主能改任何人的。
+// EditPost 修改一层楼的内容。作者本人能改（主题锁定后、休息时间里不能），版主能改任何人的。
 // 1 楼同时可以改主题标题。内容和标题都没变时什么也不做。
 // 版主改别人的内容会写管理日志，被改掉的原文截取一段存在日志里。
 // 改之前的内容存成旧版本（编辑历史，见 PostHistory）；发帖后 EditGrace 以内作者自己改不存。
@@ -148,9 +148,13 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 	}
 	body = normalizeBody(body)
 	title = strings.Join(strings.Fields(title), " ")
-	ws := s.screen(ctx, actor) // 在事务外面读词表
+	ws := s.screen(ctx, actor) // 词表和发言时段在事务外面读
+	site, err := s.HoursSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var p *ent.Post
-	err := s.tx(ctx, func(tx *ent.Tx) error {
+	err = s.tx(ctx, func(tx *ent.Tx) error {
 		var t *ent.Thread
 		var err error
 		if p, t, err = s.postAndThread(ctx, tx, postID, actor); err != nil {
@@ -165,6 +169,9 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 			}
 			if t.Locked {
 				return ErrLocked
+			}
+			if d := s.EditDenied(actor, t.Edges.Board, site); d != nil {
+				return d
 			}
 		}
 		fe := FormError{}
@@ -510,7 +517,7 @@ func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boa
 		if err != nil {
 			return err
 		}
-		if !CanViewBoard(actor, to) || s.ThreadDenied(actor, to) != nil {
+		if !s.CanMoveTo(actor, to) {
 			return FormError{"board": "err.move_denied"}
 		}
 		if t, err = tx.Thread.UpdateOneID(t.ID).SetBoardID(to.ID).SetUpdatedAt(t.UpdatedAt).Save(ctx); err != nil {

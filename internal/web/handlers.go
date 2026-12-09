@@ -190,6 +190,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/review/settings", s.requireAdmin(s.reviewSettingsSave))
 	mux.HandleFunc("GET /admin/captcha", s.requireAdmin(s.captchaAdmin))
 	mux.HandleFunc("POST /admin/captcha", s.requireAdmin(s.captchaSave))
+	mux.HandleFunc("GET /admin/hours", s.requireAdmin(s.hoursAdmin))
+	mux.HandleFunc("POST /admin/hours", s.requireAdmin(s.hoursSave))
 	mux.HandleFunc("GET /admin/reports", s.requireAnyMod(s.reports))
 	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireAnyMod(s.dismissReports))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
@@ -278,7 +280,12 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 	if b != nil {
 		opts.BoardID = b.ID
 		title = b.Name
-		d.Denied = s.svc.ThreadDenied(me, b)
+		site, err := s.svc.HoursSettings(ctx)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		d.Denied = s.svc.ThreadDenied(me, b, site)
 		if d.Mods, err = s.svc.BoardMods(ctx, b.ID); err != nil {
 			s.serverError(w, r, err)
 			return
@@ -552,7 +559,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 			return
 		}
 		d.Boards = slices.DeleteFunc(d.Boards, func(b *ent.Board) bool {
-			return b.ID != t.BoardID && s.svc.ThreadDenied(v.User, b) != nil
+			return b.ID != t.BoardID && !s.svc.CanMoveTo(v.User, b)
 		})
 	}
 	// 1 楼给搜索引擎和分享卡片用（描述、配图、结构化数据），第一页以外另外查一次。
@@ -788,7 +795,7 @@ func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
 		if b.Slug != slug {
 			continue
 		}
-		if no := d.Denied[b.ID]; no != nil {
+		if no := d.Denied[b.ID]; no != nil && !no.Resting {
 			// 从不能发主题的版块点过来：说一声为什么，换别的版块还能发。
 			d.Errors = map[string]string{"board": views.DeniedIn(r.Context(), b, no)}
 		} else {
@@ -813,10 +820,16 @@ func (s *Server) boardsToPost(ctx context.Context, d *views.NewThreadData) error
 	if d.Boards, err = s.svc.ViewableBoards(ctx, me); err != nil {
 		return err
 	}
-	d.Denied = map[int]*forum.BoardDenied{}
+	site, err := s.svc.HoursSettings(ctx)
+	if err != nil {
+		return err
+	}
+	d.Denied, d.Rests = map[int]*forum.BoardDenied{}, map[int]time.Time{}
 	for _, b := range d.Boards {
-		if no := s.svc.ThreadDenied(me, b); no != nil {
+		if no := s.svc.ThreadDenied(me, b, site); no != nil {
 			d.Denied[b.ID] = no
+		} else if at, _ := s.svc.RestingAt(me, b, site); !at.IsZero() {
+			d.Rests[b.ID] = at
 		}
 	}
 	return nil
@@ -889,7 +902,9 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		if denied != nil {
+		if denied != nil && denied.Resting {
+			delete(d.Errors, "board") // 页面上面那句"现在是休息时间"已经说了
+		} else if denied != nil {
 			for _, b := range d.Boards {
 				if b.ID == d.BoardID {
 					d.Errors["board"] = views.DeniedIn(ctx, b, denied)
@@ -1304,7 +1319,7 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 	}
 	d := views.AdminData{
 		Stats: stats, Boards: boards, BoardMods: mods, DB: s.svc.Dialect(),
-		Form: views.BoardForm{Color: "ink"}, Palette: forum.Palette,
+		Form: views.BoardForm{Color: "ink", Week: forum.WeekText(forum.DefaultWeek())}, Palette: forum.Palette,
 		Update: s.updateData(),
 		Backup: s.backupData(r),
 		Mail:   s.mailData(r),
@@ -1367,10 +1382,15 @@ func (s *Server) boardEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func boardFormOf(b *ent.Board) views.BoardForm {
+	mode, week := forum.BoardHours(b)
+	if mode != forum.HoursOwn {
+		week = forum.DefaultWeek()
+	}
 	return views.BoardForm{
 		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Anonymous: b.Anonymous,
 		View: string(b.ViewAccess), Thread: string(b.ThreadAccess), Reply: string(b.ReplyAccess),
 		MinLevel: b.MinLevel, MinDays: b.MinDays,
+		Hours: mode, Week: forum.WeekText(week),
 	}
 }
 
@@ -1382,6 +1402,11 @@ func readBoardForm(r *http.Request) views.BoardForm {
 			return 0
 		}
 		return atoi(v, -1)
+	}
+	// 没选"单独设"时那七天不用管（页面脚本这时也不提交它们），出错重新显示时填默认的。
+	hours, week := r.PostFormValue("hours"), forum.WeekText(forum.DefaultWeek())
+	if hours == forum.HoursOwn {
+		week = readWeek(r)
 	}
 	return views.BoardForm{
 		Slug:        r.PostFormValue("slug"),
@@ -1395,6 +1420,8 @@ func readBoardForm(r *http.Request) views.BoardForm {
 		Reply:       r.PostFormValue("reply_access"),
 		MinLevel:    num("min_level"),
 		MinDays:     num("min_days"),
+		Hours:       hours,
+		Week:        week,
 	}
 }
 
@@ -1403,6 +1430,7 @@ func boardInput(f views.BoardForm) forum.BoardInput {
 		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Position: f.Position, Anonymous: f.Anonymous,
 		View: board.ViewAccess(f.View), Thread: board.ThreadAccess(f.Thread), Reply: board.ReplyAccess(f.Reply),
 		MinLevel: f.MinLevel, MinDays: f.MinDays,
+		Hours: f.Hours, Week: f.Week,
 	}
 }
 

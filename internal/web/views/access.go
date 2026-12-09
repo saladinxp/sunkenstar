@@ -1,6 +1,7 @@
 package views
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -28,6 +29,9 @@ func needText(ctx context.Context, level, days int) string {
 //
 // 用在版块、帖子自己的页面上；别的地方用 DeniedIn。
 func DeniedText(ctx context.Context, d *forum.BoardDenied) string {
+	if d.Resting {
+		return restText(ctx, d)
+	}
 	what := "thread"
 	if d.Reply {
 		what = "reply"
@@ -88,7 +92,7 @@ func lockTitle(ctx context.Context, b *ent.Board) string {
 
 // postURL 是列表页上"发新帖"的地址：在版块里就选好这个版块，不能在这里发主题时不选。
 func (d ListData) postURL() string {
-	if d.Denied != nil {
+	if d.Denied != nil && !d.Denied.Resting {
 		return newThreadURL(nil)
 	}
 	return newThreadURL(d.Board)
@@ -98,7 +102,13 @@ func (d ListData) postURL() string {
 func (d NewThreadData) option(ctx context.Context, b *ent.Board) string {
 	no := d.Denied[b.ID]
 	if no == nil {
+		if at, ok := d.Rests[b.ID]; ok {
+			return i18n.T(ctx, "hours.option_soon", boardOption(ctx, b), at.Format("15:04"))
+		}
 		return boardOption(ctx, b)
+	}
+	if no.Resting {
+		return i18n.T(ctx, "hours.option_rest", b.Name, hoursWhen(ctx, no.Now, no.Opens))
 	}
 	if no.Staff {
 		return i18n.T(ctx, "access.option_staff", b.Name)
@@ -106,17 +116,31 @@ func (d NewThreadData) option(ctx context.Context, b *ent.Board) string {
 	return i18n.T(ctx, "access.option_need", b.Name, needText(ctx, no.MinLevel, no.MinDays))
 }
 
-// noBoard 表示一个能发主题的版块都没有。
-func (d NewThreadData) noBoard() bool { return d.first() == nil }
+// noBoard 表示一个能选的版块都没有。
+func (d NewThreadData) noBoard() bool { return d.chosen() == nil }
 
-// first 是第一个能发主题的版块（没指定版块时浏览器选中的就是它），没有时为 nil。
-func (d NewThreadData) first() *ent.Board {
+// canPick 表示版块能选：能发主题，或者只是现在在休息（先选着写，到点了直接发）。
+func (d NewThreadData) canPick(b *ent.Board) bool {
+	no := d.Denied[b.ID]
+	return no == nil || no.Resting
+}
+
+// chosen 是版块下拉框里选中的：指定的那个；没指定、指定的不能选时是第一个能发的，都在休息就是第一个在休息的。
+// 一个能选的都没有时为 nil。
+func (d NewThreadData) chosen() *ent.Board {
+	var open, rest *ent.Board
 	for _, b := range d.Boards {
-		if d.Denied[b.ID] == nil {
+		switch {
+		case !d.canPick(b):
+		case b.ID == d.BoardID:
 			return b
+		case d.Denied[b.ID] != nil:
+			rest = cmp.Or(rest, b)
+		default:
+			open = cmp.Or(open, b)
 		}
 	}
-	return nil
+	return cmp.Or(open, rest)
 }
 
 // accessKey 是下拉框里一个选项的文案键。

@@ -50,6 +50,16 @@ func (s *Server) editForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// 休息时间里不能编辑，不用让人改完了才知道。正写着的时候到点了，提交时照样把写的留在页面上（见 editPost）。
+	site, err := s.svc.HoursSettings(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if no := s.svc.EditDenied(currentUser(r.Context()), t.Edges.Board, site); no != nil {
+		s.handleErr(w, r, no)
+		return
+	}
 	s.renderEdit(w, r, views.EditData{Thread: t, Post: p, Title: t.Title, Body: p.Body}, http.StatusOK)
 }
 
@@ -67,7 +77,12 @@ func (s *Server) editPost(w http.ResponseWriter, r *http.Request) {
 	title, body := r.PostFormValue("title"), r.PostFormValue("body")
 	_, err := s.svc.EditPost(ctx, currentUser(ctx), p.ID, title, body)
 	var fe forum.FormError
+	var denied *forum.BoardDenied
 	switch {
+	case errors.As(err, &denied):
+		errs := forum.FormError{"body": views.DeniedText(ctx, denied)}
+		s.renderEdit(w, r, views.EditData{Thread: t, Post: p, Title: title, Body: body, Errors: errs}, http.StatusForbidden)
+		return
 	case errors.As(err, &fe):
 		s.renderEdit(w, r, views.EditData{Thread: t, Post: p, Title: title, Body: body, Errors: fe}, http.StatusUnprocessableEntity)
 		return
@@ -229,14 +244,17 @@ func (s *Server) modLog(w http.ResponseWriter, r *http.Request) {
 func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (views.Viewer, error) {
 	ctx := r.Context()
 	v := views.Viewer{User: currentUser(ctx)}
-	v.Denied = s.svc.ReplyDenied(v.User, t.Edges.Board)
+	site, err := s.svc.HoursSettings(ctx)
+	if err != nil {
+		return v, err
+	}
+	s.viewerHours(&v, t.Edges.Board, site)
 	authors := make([]int, 0, len(posts))
 	for _, p := range posts {
 		if p.DeletedAt == nil {
 			authors = append(authors, p.AuthorID)
 		}
 	}
-	var err error
 	if v.Badges, err = s.svc.BadgeIcons(ctx, authors, views.PostBadges); err != nil {
 		return v, err
 	}

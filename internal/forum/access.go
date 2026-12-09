@@ -22,6 +22,8 @@ import (
 //     列表、搜索、个人主页、收藏、关注、通知里只有看得到的人才列出来；
 //   - 看得到就能点表情、投票、押竞猜、打赏、收藏、举报，不能回帖的版块（公告）里也行。
 //
+// 过了这一关，还要看现在是不是发言时段（见 hours.go）。
+//
 // 每次都查数据库里现在的设置，不缓存：改了马上生效，收紧权限以后没有一个旧的副本还放人进去。
 // 受限的版块没几个，一条小查询就够。
 
@@ -46,9 +48,19 @@ type BoardDenied struct {
 	MinDays  int  // 要注册满的天数，0 表示不看
 	Level    int  // 这个人现在的等级，游客是 0
 	Days     int  // 这个人注册满了几天
+
+	// 上面的都没问题，只是现在是休息时间（见 hours.go）。
+	Resting  bool
+	OwnHours bool      // 时段是版块自己的，不是全站的
+	Hours    WeekHours // 能发言的时段
+	Now      time.Time // 查的时候是几点（站点时区）
+	Opens    time.Time // 下一次什么时候能发言（站点时区）
 }
 
 func (d *BoardDenied) Error() string {
+	if d.Resting {
+		return "forum: outside posting hours"
+	}
 	if d.Staff {
 		return "forum: only moderators can post in this board"
 	}
@@ -80,14 +92,26 @@ func viewErr(u *ent.User, b *ent.Board) error {
 	return ErrNotFound
 }
 
-// ThreadDenied 说明 u 为什么不能在版块 b 发主题，能发时返回 nil。游客按没到门槛算。
-func (s *Service) ThreadDenied(u *ent.User, b *ent.Board) *BoardDenied {
-	return s.denied(u, b, string(b.ThreadAccess), false)
+// ThreadDenied 说明 u 现在为什么不能在版块 b 发主题，能发时返回 nil。游客按没到门槛算。
+// site 是全站的发言时段（HoursSettings）。权限和时段都过不去时说权限：等到开放了也还是不能发。
+func (s *Service) ThreadDenied(u *ent.User, b *ent.Board, site HoursSettings) *BoardDenied {
+	if d := s.denied(u, b, string(b.ThreadAccess), false); d != nil {
+		return d
+	}
+	return s.resting(u, b, site, false)
 }
 
-// ReplyDenied 说明 u 为什么不能在版块 b 回帖、发楼中楼，能回时返回 nil。
-func (s *Service) ReplyDenied(u *ent.User, b *ent.Board) *BoardDenied {
-	return s.denied(u, b, string(b.ReplyAccess), true)
+// ReplyDenied 说明 u 现在为什么不能在版块 b 回帖、发楼中楼，能回时返回 nil。
+func (s *Service) ReplyDenied(u *ent.User, b *ent.Board, site HoursSettings) *BoardDenied {
+	if d := s.denied(u, b, string(b.ReplyAccess), true); d != nil {
+		return d
+	}
+	return s.resting(u, b, site, true)
+}
+
+// CanMoveTo 表示 u 能把主题移到版块 b：看得到，也能在那里发主题。移动不算发言，不看发言时段。
+func (s *Service) CanMoveTo(u *ent.User, b *ent.Board) bool {
+	return CanViewBoard(u, b) && s.ThreadDenied(u, b, anyTime) == nil
 }
 
 func (s *Service) denied(u *ent.User, b *ent.Board, access string, reply bool) *BoardDenied {
@@ -195,19 +219,20 @@ func seeThread(ctx context.Context, c *ent.Client, u *ent.User, t *ent.Thread) e
 	return viewErr(u, t.Edges.Board)
 }
 
-// replyAllowed 检查 u 能不能在主题 t 里回帖、发楼中楼：主题锁没锁，版块让不让。t 要先经过 seeThread（带着版块）。
-func (s *Service) replyAllowed(u *ent.User, t *ent.Thread) error {
+// replyAllowed 检查 u 现在能不能在主题 t 里回帖、发楼中楼：主题锁没锁，版块让不让，是不是发言时段。
+// t 要先经过 seeThread（带着版块）。
+func (s *Service) replyAllowed(u *ent.User, t *ent.Thread, site HoursSettings) error {
 	if t.Locked && !CanModerateThread(u, t) {
 		return ErrLocked
 	}
-	if d := s.ReplyDenied(u, t.Edges.Board); d != nil {
+	if d := s.ReplyDenied(u, t.Edges.Board, site); d != nil {
 		return d
 	}
 	return nil
 }
 
-// threadBoard 取要发主题的版块，并检查 u 能不能在那里发。没有这个版块、看不到时一样说"请选择一个版块"。
-func (s *Service) threadBoard(ctx context.Context, c *ent.Client, u *ent.User, boardID int) (*ent.Board, error) {
+// threadBoard 取要发主题的版块，并检查 u 现在能不能在那里发。没有这个版块、看不到时一样说"请选择一个版块"。
+func (s *Service) threadBoard(ctx context.Context, c *ent.Client, u *ent.User, boardID int, site HoursSettings) (*ent.Board, error) {
 	b, err := c.Board.Get(ctx, boardID)
 	if ent.IsNotFound(err) {
 		return nil, FormError{"board": "err.board_missing"}
@@ -218,7 +243,7 @@ func (s *Service) threadBoard(ctx context.Context, c *ent.Client, u *ent.User, b
 	if !CanViewBoard(u, b) {
 		return nil, FormError{"board": "err.board_missing"}
 	}
-	if d := s.ThreadDenied(u, b); d != nil {
+	if d := s.ThreadDenied(u, b, site); d != nil {
 		return nil, d
 	}
 	return b, nil

@@ -1,0 +1,179 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// clockIcon 是发言时段的小钟。
+templ clockIcon(size int) {
+	<svg viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 7.4V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+}
+
+// deniedNotice 说明为什么不能发主题、不能回帖。是因为休息时间时，页面脚本到点把它换成后面藏着的
+// "可以发言了，刷新页面"；href 是没有脚本时那个链接去的地方。
+templ deniedNotice(no *forum.BoardDenied, class, href string) {
+	if no.Resting {
+		<p class={ class, "rest-note" } data-opens-in={ opensIn(no) }>
+			@clockIcon(15)
+			<time datetime={ isoTime(no.Opens) } title={ fullTime(no.Opens) }>{ DeniedText(ctx, no) }</time>
+		</p>
+		<p class={ class, "rest-note" } role="status" hidden>
+			@clockIcon(15)
+			<span>
+				{ i18n.T(ctx, "hours.opened") }
+				<a href={ templ.SafeURL(href) } data-reload>{ i18n.T(ctx, "hours.reload") }</a>
+			</span>
+		</p>
+	} else {
+		<p class={ class }>{ DeniedText(ctx, no) }</p>
+	}
+}
+
+// composeRest 是发帖页上面的说明：选中的版块在休息（no 为 nil 时先藏着，换到在休息的版块时页面脚本显示出来）。
+// 到点了换成后面那句，这时直接发就行，不用刷新。
+templ composeRest(no *forum.BoardDenied) {
+	<p
+		class="callout rest-note"
+		role="status"
+		data-compose-rest
+		if no != nil {
+			data-opens-in={ opensIn(no) }
+		}
+		hidden?={ no == nil }
+	>
+		@clockIcon(15)
+		<span>
+			if no != nil {
+				{ DeniedText(ctx, no) }
+			}
+		</span>
+	</p>
+	<p class="callout rest-note" role="status" hidden>
+		@clockIcon(15)
+		<span>{ i18n.T(ctx, "hours.opened") }</span>
+	</p>
+}
+
+// restSoon 是回复框上面的提醒：马上就到休息时间了。
+templ restSoon(v Viewer) {
+	if !v.RestAt.IsZero() {
+		<p class="rest-soon">
+			@clockIcon(14)
+			<span>{ i18n.T(ctx, "hours.soon", v.RestAt.Format("15:04"), leftText(ctx, v.RestIn)) }</span>
+		</p>
+	}
+}
+
+// boardHoursNote 是版块页头上的一行：现在是休息时间、这个版块自己的发言时段。
+templ boardHoursNote(b *ent.Board, denied *forum.BoardDenied) {
+	if notes := hoursNotes(ctx, b, denied); len(notes) > 0 {
+		<p class="board-access">
+			@clockIcon(14)
+			for _, s := range notes {
+				<span>{ s }</span>
+			}
+		</p>
+	}
+}
+
+// hoursRows 是一个星期七天的时段（后台页和版块表单共用）。没勾的那天时间是灰的；
+// "每天都和星期一相同"要页面脚本，没有脚本时不显示。
+templ hoursRows(w forum.WeekInput) {
+	<div class="hours-rows">
+		for _, d := range weekOrder {
+			<div class="hours-row">
+				<label class="check hours-day">
+					<input type="checkbox" name={ dayField(d, "on") } value="1" checked?={ w[d].On }/>
+					{ dayName(ctx, d) }
+				</label>
+				<span class="hours-span">
+					<input type="time" name={ dayField(d, "from") } value={ w[d].From } aria-label={ i18n.T(ctx, "hours.from", dayName(ctx, d)) }/>
+					<span aria-hidden="true">–</span>
+					<input type="time" name={ dayField(d, "to") } value={ w[d].To } aria-label={ i18n.T(ctx, "hours.to", dayName(ctx, d)) }/>
+					<span class="hours-next" hidden?={ !overnight(w[d]) }>{ i18n.T(ctx, "hours.next") }</span>
+				</span>
+			</div>
+		}
+		<button type="button" class="btn btn-ghost btn-sm" data-hours-copy hidden>{ i18n.T(ctx, "hours.copy") }</button>
+	</div>
+}
+
+// boardHoursField 是版块的发言时段（新建、修改版块共用）。选了"单独设"才显示下面七天。
+templ boardHoursField(f BoardForm, errs map[string]string) {
+	<fieldset class="span-2 board-access-field hours-field">
+		<legend>{ i18n.T(ctx, "hours.heading") }</legend>
+		@field("hours", i18n.T(ctx, "hours.board_when"), "", errText(ctx, errs, "hours")) {
+			<select id="hours" name="hours">
+				for _, m := range forum.HoursModes {
+					<option value={ m } selected?={ m == f.Hours }>{ i18n.T(ctx, hoursModeKey(m)) }</option>
+				}
+			</select>
+		}
+		<div class="hours-own">
+			@hoursRows(f.Week)
+		</div>
+		<p class="hint">{ i18n.T(ctx, "hours.board_hint") }</p>
+	</fieldset>
+}
+
+// HoursAdminPage 是后台的"发言时段"：现在能不能发言、站点时间是几点，全站的时段，哪些版块是单独设的。
+templ HoursAdminPage(p Page, d HoursAdminData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "hours")
+			<div class="admin-main">
+				<p class="chip-mono">POSTING HOURS</p>
+				<h1 class="form-title">{ i18n.T(ctx, "hours.heading") }</h1>
+				<p class="inv-intro">{ i18n.T(ctx, "hours.intro") }</p>
+				if d.Saved {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "hours.saved") }</p>
+				}
+				<div class="card mail-card hours-status">
+					<p class={ "mail-status", templ.KV("mail-off", d.Now.On && !d.Now.Week.Open(d.Clock)) }>
+						<span class="mail-dot" aria-hidden="true"></span>
+						<span>{ d.status(ctx) }</span>
+					</p>
+					<p class="hint">{ d.clock(ctx) }</p>
+				</div>
+				<form method="post" action="/admin/hours" class="card hours-form">
+					<label class="check hours-switch">
+						<input type="checkbox" name="on" value="1" checked?={ d.On }/>
+						<b>{ i18n.T(ctx, "hours.switch") }</b>
+					</label>
+					<div class="hours-week">
+						@hoursRows(d.Week)
+						if msg := errText(ctx, d.Errors, "hours"); msg != "" {
+							<p class="field-err" role="alert">{ msg }</p>
+						}
+						<p class="hint">{ i18n.T(ctx, "hours.rows_hint") }</p>
+					</div>
+					<div class="form-actions">
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "hours.save") }</button>
+					</div>
+				</form>
+				<div class="section-title">
+					@label("hours.boards", "BOARDS")
+				</div>
+				<div class="card hours-boards">
+					if len(d.Boards) > 0 {
+						<ul>
+							for _, b := range d.Boards {
+								<li>
+									<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+									<span>{ boardHoursText(ctx, b) }</span>
+									<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(boardEditURL(b.ID)) }>{ i18n.T(ctx, "admin.edit") }</a>
+								</li>
+							}
+						</ul>
+					}
+					<p class="hint">
+						{ i18n.T(ctx, "hours.boards_hint") }
+						<a href="/admin#boards">{ i18n.T(ctx, "hours.boards_link") }</a>
+					</p>
+				</div>
+			</div>
+		</div>
+	}
+}

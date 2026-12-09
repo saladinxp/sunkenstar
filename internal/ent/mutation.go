@@ -1296,6 +1296,7 @@ type BoardMutation struct {
 	addmin_level    *int
 	min_days        *int
 	addmin_days     *int
+	hours           *string
 	thread_count    *int
 	addthread_count *int
 	clearedFields   map[string]struct{}
@@ -1933,6 +1934,42 @@ func (m *BoardMutation) ResetMinDays() {
 	m.addmin_days = nil
 }
 
+// SetHours sets the "hours" field.
+func (m *BoardMutation) SetHours(s string) {
+	m.hours = &s
+}
+
+// Hours returns the value of the "hours" field in the mutation.
+func (m *BoardMutation) Hours() (r string, exists bool) {
+	v := m.hours
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHours returns the old "hours" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldHours(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHours is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHours requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHours: %w", err)
+	}
+	return oldValue.Hours, nil
+}
+
+// ResetHours resets all changes to the "hours" field.
+func (m *BoardMutation) ResetHours() {
+	m.hours = nil
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (m *BoardMutation) SetThreadCount(i int) {
 	m.thread_count = &i
@@ -2077,7 +2114,7 @@ func (m *BoardMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BoardMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 15)
 	if m.created_at != nil {
 		fields = append(fields, board.FieldCreatedAt)
 	}
@@ -2117,6 +2154,9 @@ func (m *BoardMutation) Fields() []string {
 	if m.min_days != nil {
 		fields = append(fields, board.FieldMinDays)
 	}
+	if m.hours != nil {
+		fields = append(fields, board.FieldHours)
+	}
 	if m.thread_count != nil {
 		fields = append(fields, board.FieldThreadCount)
 	}
@@ -2154,6 +2194,8 @@ func (m *BoardMutation) Field(name string) (ent.Value, bool) {
 		return m.MinLevel()
 	case board.FieldMinDays:
 		return m.MinDays()
+	case board.FieldHours:
+		return m.Hours()
 	case board.FieldThreadCount:
 		return m.ThreadCount()
 	}
@@ -2191,6 +2233,8 @@ func (m *BoardMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldMinLevel(ctx)
 	case board.FieldMinDays:
 		return m.OldMinDays(ctx)
+	case board.FieldHours:
+		return m.OldHours(ctx)
 	case board.FieldThreadCount:
 		return m.OldThreadCount(ctx)
 	}
@@ -2292,6 +2336,13 @@ func (m *BoardMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetMinDays(v)
+		return nil
+	case board.FieldHours:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHours(v)
 		return nil
 	case board.FieldThreadCount:
 		v, ok := value.(int)
@@ -2438,6 +2489,9 @@ func (m *BoardMutation) ResetField(name string) error {
 		return nil
 	case board.FieldMinDays:
 		m.ResetMinDays()
+		return nil
+	case board.FieldHours:
+		m.ResetHours()
 		return nil
 	case board.FieldThreadCount:
 		m.ResetThreadCount()
