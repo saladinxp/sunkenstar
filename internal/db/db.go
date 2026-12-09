@@ -87,7 +87,7 @@ func OpenReader(driver, dsn string) (*sql.DB, error) {
 	q.Add("_pragma", "busy_timeout(5000)")
 	q.Add("_pragma", "query_only(1)")
 	q.Set("_txlock", "deferred")
-	sdb, err := sql.Open("sqlite", "file:"+SQLitePath(dsn)+"?"+q.Encode())
+	sdb, err := sql.Open("sqlite", sqliteURI(SQLitePath(dsn), q))
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +106,7 @@ func OpenSQLiteReadOnly(path string) (*sql.DB, error) {
 	q := url.Values{}
 	q.Set("mode", "ro")
 	q.Add("_pragma", "query_only(1)")
-	sdb, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
+	sdb, err := sql.Open("sqlite", sqliteURI(path, q))
 	if err != nil {
 		return nil, err
 	}
@@ -118,13 +118,28 @@ func OpenSQLiteReadOnly(path string) (*sql.DB, error) {
 	return sdb, nil
 }
 
-// SQLitePath 从连接串里取出数据库文件的路径；file: 形式的连接串去掉前缀和参数。
+// SQLitePath 从连接串里取出数据库文件的路径；file: 形式的连接串去掉前缀和参数，转义过的字符还原。
 func SQLitePath(dsn string) string {
-	if p, ok := strings.CutPrefix(dsn, "file:"); ok {
-		p, _, _ = strings.Cut(p, "?")
-		return p
+	p, ok := strings.CutPrefix(dsn, "file:")
+	if !ok {
+		return dsn
 	}
-	return dsn
+	if i := strings.IndexAny(p, "?#"); i >= 0 {
+		p = p[:i]
+	}
+	if raw, err := url.PathUnescape(p); err == nil {
+		return raw
+	}
+	return p
+}
+
+// 这几个字符在 file: 地址里有别的意思，路径里有的话要转义。
+var sqliteEscape = strings.NewReplacer("%", "%25", "?", "%3F", "#", "%23")
+
+// sqliteURI 把文件路径和参数拼成 file: 开头的连接串。path 照原样写，不用先转义：
+// 直接拼的话，路径里有 # 时后面的都会丢掉，数据库就建到别的地方去了。
+func sqliteURI(path string, q url.Values) string {
+	return "file:" + sqliteEscape.Replace(path) + "?" + q.Encode()
 }
 
 // Migrate 自动迁移数据结构。Ent 默认只加不删（不删列、不删索引），符合"迁移只加不删"的约定。
@@ -167,5 +182,5 @@ func sqliteDSN(dsn string) (string, error) {
 	q.Set("_txlock", "immediate")
 	// 默认会把 time.Time 按 String() 存成文本（带单调时钟读数），换成标准格式，按字符串排序也是对的。
 	q.Set("_time_format", "sqlite")
-	return "file:" + dsn + "?" + q.Encode(), nil
+	return sqliteURI(dsn, q), nil
 }
