@@ -25,7 +25,7 @@ func (s *Service) SetBookmark(ctx context.Context, u *ent.User, threadID int, on
 	}
 	count := 0
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		t, err := s.threadTx(ctx, tx, threadID)
+		t, err := s.threadTx(ctx, tx, threadID, u)
 		if err != nil {
 			return err
 		}
@@ -81,11 +81,15 @@ func (s *Service) Bookmarked(ctx context.Context, userID, threadID int) (bool, e
 }
 
 // UserBookmarks 返回一个人收藏的主题，最近收藏的在前，带版块、作者和最后回复的人。
-// 收藏以后被删掉的主题不显示（恢复以后又会出现）。第二个值表示后面还有没有。
+// 收藏以后被删掉的主题不显示（恢复以后又会出现），自己看不到的版块里的也不显示。第二个值表示后面还有没有。
 func (s *Service) UserBookmarks(ctx context.Context, userID, page int) ([]*ent.Bookmark, bool, error) {
 	page = max(page, 1)
+	hidden, err := s.hiddenFrom(ctx, userID)
+	if err != nil {
+		return nil, false, err
+	}
 	bs, err := s.db.Bookmark.Query().
-		Where(bookmark.UserID(userID), bookmark.HasThreadWith(thread.DeletedAtIsNil())).
+		Where(bookmark.UserID(userID), bookmark.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
 		WithThread(func(q *ent.ThreadQuery) { q.WithBoard().WithAuthor().WithLastPoster() }).
 		Order(bookmark.ByCreatedAt(entsql.OrderDesc()), bookmark.ByID(entsql.OrderDesc())).
 		Offset((page - 1) * BookmarksPerPage).
@@ -103,7 +107,11 @@ func (s *Service) UserBookmarks(ctx context.Context, userID, page int) ([]*ent.B
 
 // BookmarkCountOf 是一个人收藏着的主题数（不算已删除的），个人主页标签上的数字。
 func (s *Service) BookmarkCountOf(ctx context.Context, userID int) (int, error) {
+	hidden, err := s.hiddenFrom(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
 	return s.db.Bookmark.Query().
-		Where(bookmark.UserID(userID), bookmark.HasThreadWith(thread.DeletedAtIsNil())).
+		Where(bookmark.UserID(userID), bookmark.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
 		Count(ctx)
 }

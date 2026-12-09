@@ -790,7 +790,27 @@ a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--acc
 .dice:not(:has(.dice-total)) .die { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 1.5px 0 color-mix(in srgb, var(--accent) 35%, var(--line-2)); color: var(--accent); }
 .dice-pending .die, .dice-pending .dice-total { color: var(--ink-3); }
 
-/* 发帖框下面的"骰子"：点开选一种，插入一行 /roll */
+/* 剧透。一句话的盖成一条色块，点一下（脚本加上 .open）才露出来；没开 JS 时聚焦（点一下就聚焦了）也露出来。
+   脚本接管以后有 role="button"，这时光是聚焦不算，Tab 路过不会漏出来。里面的图片、表情、链接一起藏着，也点不到 */
+.spoiler { padding: .08em .3em; border-radius: 4px; background: color-mix(in srgb, var(--ink) 8%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.spoiler:has(.img-link, .sticker) { display: inline-block; max-width: 100%; }
+.spoiler[role="button"], .spoiler:not(.open, :focus, :focus-within) { background: color-mix(in srgb, var(--ink) 78%, var(--card)); color: transparent; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.spoiler[role="button"] *, .spoiler:not(.open, :focus, :focus-within) * { visibility: hidden; }
+.spoiler[role="button"]:hover { background: color-mix(in srgb, var(--ink) 66%, var(--card)); }
+/* 一大段的折叠起来，不用 JS。"剧透"两个字按界面语言写在这里，存进数据库的正文里没有要翻译的字 */
+.spoiler-box { margin: 0 0 .85em; border: 1px dashed var(--line-2); border-radius: var(--r-sm); }
+.spoiler-box > summary { display: flex; align-items: center; gap: 8px; padding: 7px 12px; color: var(--ink-2); font-size: 14px; list-style: none; cursor: pointer; overflow-wrap: anywhere; }
+.spoiler-box > summary::-webkit-details-marker { display: none; }
+.spoiler-box > summary::before { content: "Spoiler"; flex: none; padding: 0 7px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 78%, var(--card)); color: var(--card); font-size: 12px; line-height: 1.75; }
+:lang(zh) .spoiler-box > summary::before { content: "剧透"; }
+.spoiler-box > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 3px 0 auto; border: solid var(--ink-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.spoiler-box[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.spoiler-box > summary:hover { color: var(--ink); }
+.spoiler-box[open] > summary { margin-bottom: 10px; border-bottom: 1px dashed var(--line-2); }
+.spoiler-box > :not(summary) { margin-left: 12px; margin-right: 12px; }
+.spoiler-box > :last-child:not(summary) { margin-bottom: 12px; }
+
+/* 发帖框下面的"骰子""剧透"：点开选一种，插入进去 */
 .dice-menu > summary { gap: 6px; padding: 5px 10px; color: var(--ink-2); }
 .dice-menu > summary:hover, .dice-menu[open] > summary { color: var(--accent); }
 .dice-menu > summary svg { flex: none; }
@@ -2789,6 +2809,22 @@ a.badge-real:hover { border-color: var(--accent-line); color: var(--accent); }
 .board-anon-field .check { display: inline-flex; gap: 7px; width: fit-content; margin: 0; color: var(--ink); font-weight: 600; }
 .board-anon-field .check svg { color: var(--ink-2); }
 .board-anon-field .hint { margin: 4px 0 0 20px; }
+/* 版块权限：导航里的小锁、版块页头上的说明、后台的表单 */
+.board-lock { display: inline-flex; flex: none; margin-left: 4px; color: var(--ink-3); vertical-align: -1px; }
+.board-access { position: relative; margin: 10px 0 0; padding-left: 21px; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
+.board-access svg { position: absolute; top: 3px; left: 0; color: var(--ink-3); }
+.board-access span + span::before { content: "·"; margin: 0 .5em 0 .2em; color: var(--ink-3); }
+.tide-board .board-access { margin-top: 8px; }
+.tag-access { color: var(--ink-2); font-weight: 500; }
+.tag-access svg { margin: 0 3px 0 -1px; vertical-align: -1.5px; }
+.board-access-field { min-width: 0; margin: 4px 0 16px; padding: 14px 16px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.board-access-field legend { padding: 0 6px; margin-left: -6px; color: var(--ink); font-size: 13px; font-weight: 600; }
+.access-selects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; }
+.access-gate { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.board-access-field > .hint { margin: 0; }
+@media (max-width: 720px) {
+  .access-selects { grid-template-columns: minmax(0, 1fr); }
+}
 /* 匿名帖里的引用：第一行是加粗的代号和楼层链接（没有 @），和点名引用的头一样小一号 */
 .post-body blockquote > p:first-child:has(> strong:first-child + a[href^="/t/"][href*="#f"]:last-child) { margin-bottom: 4px; color: var(--ink-3); font: 12px var(--mono); }
 .post-body blockquote > p:first-child:has(> strong:first-child + a[href^="/t/"][href*="#f"]:last-child) a { padding: 0; background: none; color: inherit; text-decoration: none; }

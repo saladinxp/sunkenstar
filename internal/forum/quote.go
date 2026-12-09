@@ -1,10 +1,13 @@
 package forum
 
 import (
+	"html"
 	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"sunkenstar/internal/markdown"
 )
 
 // 引用回复：点某一楼的"引用"，回复框里放进一段 Markdown 引用块，第一行是"@作者 #楼层"（楼层号链接到那一楼），
@@ -69,7 +72,9 @@ func Excerpt(body string, l QuoteLabels) string {
 
 // quoteExcerpt 返回摘要的几行：跳过空行、别人的引用、分隔线和表格分隔行，代码块换成一个标记，
 // 图片换成标记，链接只留文字。最多 3 行、120 个字，截断时末尾加"…"。
+// 剧透盖住（见 maskedBody）。
 func quoteExcerpt(body string, l QuoteLabels) []string {
+	body = maskedBody(body, l)
 	var lines []string
 	fence := ""
 	more := false
@@ -118,6 +123,66 @@ func quoteExcerpt(body string, l QuoteLabels) []string {
 		lines[len(lines)-1] += "…"
 	}
 	return lines
+}
+
+var (
+	quoteDiceRe  = regexp.MustCompile(`<div class="dice[^>]* data-dice="([^"]*)">.*?</div>`)
+	quoteVideoRe = regexp.MustCompile(`<figure class="video[^>]*>.*? (?:href|src)="([^"]*)".*?</figure>`)
+)
+
+// maskedBody 把 Markdown 原文里的剧透盖住，给直接拿原文做摘要的地方用；没有剧透时原样返回。
+// 有剧透时不在原文里找（和真正的解析对不上就会漏出来），而是渲染一遍、盖住，再变回一行行的文字：
+// 引用去掉，图片、代码块换成标记，骰子还是 /roll 那一行，视频是它的地址，粗体这些格式没有了。
+func maskedBody(body string, l QuoteLabels) string {
+	if !markdown.HasSpoiler(body) {
+		return body
+	}
+	h, err := markdown.Render(body)
+	if err != nil {
+		return markdown.SpoilerMask
+	}
+	h = quoteDiceRe.ReplaceAllString(markdown.HideSpoilers(h), "<p>/roll $1</p>")
+	h = quoteVideoRe.ReplaceAllString(h, "<p>$1</p>")
+	var b strings.Builder
+	quote := 0 // 在几层引用里
+	put := func(s string) {
+		if quote == 0 {
+			b.WriteString(s)
+		}
+	}
+	for len(h) > 0 {
+		i := strings.IndexByte(h, '<')
+		if i < 0 {
+			put(h)
+			break
+		}
+		put(h[:i])
+		j := strings.IndexByte(h[i:], '>')
+		if j < 0 {
+			break
+		}
+		tag := h[i+1 : i+j]
+		h = h[i+j+1:]
+		switch {
+		case strings.HasPrefix(tag, "blockquote"):
+			quote++
+		case tag == "/blockquote":
+			quote--
+		case tag == "pre":
+			put("\n" + l.Code + "\n")
+			_, h, _ = strings.Cut(h, "</pre>")
+		case strings.HasPrefix(tag, "img "):
+			put(l.Image)
+		case blockTag(tag):
+			put("\n")
+		}
+	}
+	return html.UnescapeString(b.String())
+}
+
+// NotifyExcerpt 是通知里的一段原文：压成一行，剧透盖住，最多 n 个字。
+func NotifyExcerpt(body string, n int, l QuoteLabels) string {
+	return excerpt(strings.Join(strings.Fields(maskedBody(body, l)), " "), n)
 }
 
 // cutRunes 截取前 n 个字。截断处落在网址中间时连网址一起去掉，免得留下一个打不开的半截链接。

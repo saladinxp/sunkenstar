@@ -108,6 +108,21 @@ func (s *Server) forgetToday() {
 	s.todayMu.Unlock()
 }
 
+// forgetShared 让对谁都一样的几份缓存下次重算：版块的权限改了、主题换了版块时，
+// 不是谁都能看的主题马上从排行榜、今日看点、本周热议里消失，社区数字也跟着变。
+func (s *Server) forgetShared() {
+	s.forgetToday()
+	s.rankMu.Lock()
+	s.ranks = nil
+	s.rankMu.Unlock()
+	s.hotMu.Lock()
+	s.hot, s.hotAt = nil, time.Time{}
+	s.hotMu.Unlock()
+	s.statsMu.Lock()
+	s.stats = nil
+	s.statsMu.Unlock()
+}
+
 // topicForForm 是发帖页带着的话题：只认今天的，别的（过了零点、乱填的）当作没有。
 func (s *Server) topicForForm(ctx context.Context, day string) (forum.Topic, bool) {
 	if day == "" {

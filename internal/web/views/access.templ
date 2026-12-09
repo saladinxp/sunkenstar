@@ -1,0 +1,95 @@
+package views
+
+import (
+	"strconv"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/board"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// padlock 是"不是谁都能看"的小锁。
+templ padlock(size int) {
+	<svg viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false"><path d="M7.5 10.5V8a4.5 4.5 0 0 1 9 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path><rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"></rect><path d="M12 14.2v2.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+}
+
+// boardLock 是版块名字旁边的小锁：登录可见、仅版主可见的版块才有。读屏软件念出说明。
+templ boardLock(b *ent.Board) {
+	if s := lockTitle(ctx, b); s != "" {
+		<span class="board-lock" title={ s }>
+			@padlock(12)
+			<span class="sr-only">{ s }</span>
+		</span>
+	}
+}
+
+// boardAccessNote 是版块页顶上的权限说明。不能发主题的人再告诉他自己现在多少级、注册几天了。
+templ boardAccessNote(b *ent.Board, denied *forum.BoardDenied) {
+	if notes := accessNotes(ctx, b); len(notes) > 0 {
+		<p class="board-access">
+			@padlock(14)
+			for _, s := range notes {
+				<span>{ s }</span>
+			}
+			if denied != nil && denied.Level > 0 {
+				<span class="muted">{ i18n.T(ctx, "access.you_now", denied.Level, denied.Days) }</span>
+			}
+		</p>
+	}
+}
+
+// boardAccessTags 是后台版块表里的权限标签。
+templ boardAccessTags(b *ent.Board) {
+	if s := lockTitle(ctx, b); s != "" {
+		<span class="tag tag-access">
+			@padlock(11)
+			{ s }
+		</span>
+	}
+	if b.ThreadAccess != board.ThreadAccessAll && b.ViewAccess != board.ViewAccessStaff {
+		<span class="tag tag-access">{ i18n.T(ctx, "access.tag_thread") }</span>
+	}
+	if b.ReplyAccess != board.ReplyAccessAll && b.ViewAccess != board.ViewAccessStaff {
+		<span class="tag tag-access">{ i18n.T(ctx, "access.tag_reply") }</span>
+	}
+}
+
+// boardAccessField 是谁能看、谁能发主题、谁能回帖和门槛（新建、修改版块共用）。
+templ boardAccessField(f BoardForm, errs map[string]string) {
+	<fieldset class="span-2 board-access-field">
+		<legend>{ i18n.T(ctx, "access.heading") }</legend>
+		<div class="access-selects">
+			@field("view_access", i18n.T(ctx, "access.view"), "", errText(ctx, errs, "view_access")) {
+				<select id="view_access" name="view_access">
+					for _, v := range forum.ViewAccesses {
+						<option value={ string(v) } selected?={ string(v) == f.View }>{ i18n.T(ctx, accessKey(string(v))) }</option>
+					}
+				</select>
+			}
+			@field("thread_access", i18n.T(ctx, "access.thread"), "", errText(ctx, errs, "thread_access")) {
+				<select id="thread_access" name="thread_access">
+					for _, v := range forum.ThreadAccesses {
+						<option value={ string(v) } selected?={ string(v) == f.Thread }>{ i18n.T(ctx, accessKey(string(v))) }</option>
+					}
+				</select>
+			}
+			@field("reply_access", i18n.T(ctx, "access.reply"), "", errText(ctx, errs, "reply_access")) {
+				<select id="reply_access" name="reply_access">
+					for _, v := range forum.ReplyAccesses {
+						<option value={ string(v) } selected?={ string(v) == f.Reply }>{ i18n.T(ctx, accessKey(string(v))) }</option>
+					}
+				</select>
+			}
+		</div>
+		<div class="access-gate">
+			@field("min_level", i18n.T(ctx, "access.min_level"), "", errText(ctx, errs, "min_level")) {
+				<input id="min_level" name="min_level" type="number" min="0" max={ strconv.Itoa(forum.MaxLevel) } value={ strconv.Itoa(f.MinLevel) }/>
+			}
+			@field("min_days", i18n.T(ctx, "access.min_days"), "", errText(ctx, errs, "min_days")) {
+				<input id="min_days" name="min_days" type="number" min="0" max={ strconv.Itoa(forum.MaxBoardDays) } value={ strconv.Itoa(f.MinDays) }/>
+			}
+		</div>
+		<p class="hint">{ i18n.T(ctx, "access.hint") }</p>
+	</fieldset>
+}

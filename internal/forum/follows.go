@@ -79,6 +79,9 @@ func (s *Service) SetWatch(ctx context.Context, u *ent.User, threadID int, on bo
 		_, err := s.db.ThreadWatch.Delete().Where(mine).Exec(ctx)
 		return err
 	}
+	if err := seeThread(ctx, s.db, u, t); err != nil {
+		return err
+	}
 	if t.DeletedAt != nil {
 		return ErrNotFound
 	}
@@ -96,11 +99,15 @@ func (s *Service) Watching(ctx context.Context, userID, threadID int) (bool, err
 }
 
 // UserWatches 返回一个人关注的主题，最近有回复的在前，带版块、作者和最后回复的人。
-// 关注以后被删掉的主题不显示。第二个值表示后面还有没有。
+// 关注以后被删掉的、自己看不到的版块里的主题不显示。第二个值表示后面还有没有。
 func (s *Service) UserWatches(ctx context.Context, userID, page int) ([]*ent.ThreadWatch, bool, error) {
 	page = max(page, 1)
+	hidden, err := s.hiddenFrom(ctx, userID)
+	if err != nil {
+		return nil, false, err
+	}
 	ws, err := s.db.ThreadWatch.Query().
-		Where(threadwatch.UserID(userID), threadwatch.HasThreadWith(thread.DeletedAtIsNil())).
+		Where(threadwatch.UserID(userID), threadwatch.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
 		WithThread(func(q *ent.ThreadQuery) { q.WithBoard().WithAuthor().WithLastPoster() }).
 		Order(threadwatch.ByThreadField(thread.FieldLastPostAt, entsql.OrderDesc()), threadwatch.ByID(entsql.OrderDesc())).
 		Offset((page - 1) * WatchesPerPage).
@@ -118,8 +125,12 @@ func (s *Service) UserWatches(ctx context.Context, userID, page int) ([]*ent.Thr
 
 // WatchCountOf 是一个人关注着的主题数（不算删掉的），个人主页标签上的数字。
 func (s *Service) WatchCountOf(ctx context.Context, userID int) (int, error) {
+	hidden, err := s.hiddenFrom(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
 	return s.db.ThreadWatch.Query().
-		Where(threadwatch.UserID(userID), threadwatch.HasThreadWith(thread.DeletedAtIsNil())).
+		Where(threadwatch.UserID(userID), threadwatch.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
 		Count(ctx)
 }
 

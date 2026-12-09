@@ -25,7 +25,7 @@ func (s *Server) editTarget(w http.ResponseWriter, r *http.Request) (*ent.Post, 
 		return nil, nil, false
 	}
 	me := currentUser(r.Context())
-	p, t, err := s.svc.PostWithThread(r.Context(), id)
+	p, t, err := s.svc.PostFor(r.Context(), id, me)
 	if err != nil {
 		s.handleErr(w, r, err)
 		return nil, nil, false
@@ -172,12 +172,19 @@ func (s *Server) moderateThread(w http.ResponseWriter, r *http.Request) {
 	}
 	var fe forum.FormError
 	if errors.As(err, &fe) {
+		if fe["board"] == "err.move_denied" {
+			s.errorMsg(w, r, http.StatusForbidden, fe["board"])
+			return
+		}
 		http.Error(w, "bad board", http.StatusBadRequest)
 		return
 	}
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
+	}
+	if r.PostFormValue("action") == "move" {
+		s.forgetShared() // 可能移进了不是谁都能看的版块，公共的榜单马上重算
 	}
 	redirect(w, r, "/t/"+strconv.Itoa(id))
 }
@@ -222,6 +229,7 @@ func (s *Server) modLog(w http.ResponseWriter, r *http.Request) {
 func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (views.Viewer, error) {
 	ctx := r.Context()
 	v := views.Viewer{User: currentUser(ctx)}
+	v.Denied = s.svc.ReplyDenied(v.User, t.Edges.Board)
 	authors := make([]int, 0, len(posts))
 	for _, p := range posts {
 		if p.DeletedAt == nil {
@@ -300,7 +308,7 @@ func (s *Server) reportPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	p, _, err := s.svc.PostWithThread(ctx, id)
+	p, _, err := s.svc.PostFor(ctx, id, currentUser(ctx))
 	if err != nil {
 		s.handleErr(w, r, err)
 		return

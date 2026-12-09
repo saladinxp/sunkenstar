@@ -22,8 +22,16 @@ const SitemapChunkSize = 20000
 
 // SitemapChunks 返回有主题的段号（从 1 数，从小到大）。
 func (s *Service) SitemapChunks(ctx context.Context) ([]int, error) {
+	hidden, err := s.hiddenFrom(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
+	cond := ""
+	for _, id := range hidden {
+		cond += " AND board_id <> " + strconv.Itoa(id)
+	}
 	q := "SELECT DISTINCT (id - 1) / " + strconv.Itoa(SitemapChunkSize) + " AS k FROM " + thread.Table +
-		" WHERE deleted_at IS NULL ORDER BY k"
+		" WHERE deleted_at IS NULL" + cond + " ORDER BY k"
 	rs, err := s.db.QueryContext(ctx, q)
 	if err != nil {
 		return nil, err
@@ -51,9 +59,13 @@ func (s *Service) SitemapThreads(ctx context.Context, chunk int) ([]SitemapEntry
 	if chunk < 1 {
 		return nil, nil
 	}
+	hidden, err := s.hiddenFrom(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
 	lo := (chunk - 1) * SitemapChunkSize
 	ts, err := s.db.Thread.Query().
-		Where(thread.DeletedAtIsNil(), thread.IDGT(lo), thread.IDLTE(lo+SitemapChunkSize)).
+		Where(append(outside(hidden), thread.DeletedAtIsNil(), thread.IDGT(lo), thread.IDLTE(lo+SitemapChunkSize))...).
 		Order(thread.ByID()).
 		Select(thread.FieldID, thread.FieldLastPostAt).
 		All(ctx)
@@ -71,9 +83,13 @@ func (s *Service) SitemapThreads(ctx context.Context, chunk int) ([]SitemapEntry
 const FeedLimit = 20
 
 // FeedThreads 返回最新发的 FeedLimit 个主题（不管置顶），带上版块、作者和 1 楼。boardID 为 0 时是全站。
-// 1 楼被删了的主题照样列出（标题还在），只是没有正文。
+// 不是谁都能看的版块不进订阅。1 楼被删了的主题照样列出（标题还在），只是没有正文。
 func (s *Service) FeedThreads(ctx context.Context, boardID int) ([]*ent.Thread, map[int]*ent.Post, error) {
-	q := s.db.Thread.Query().Where(thread.DeletedAtIsNil()).WithBoard().WithAuthor()
+	hidden, err := s.hiddenFrom(ctx, 0)
+	if err != nil {
+		return nil, nil, err
+	}
+	q := s.db.Thread.Query().Where(append(outside(hidden), thread.DeletedAtIsNil())...).WithBoard().WithAuthor()
 	if boardID != 0 {
 		q = q.Where(thread.BoardID(boardID))
 	}

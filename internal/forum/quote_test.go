@@ -22,6 +22,17 @@ func TestQuoteText(t *testing.T) {
 			"> @阿猫 [#3](/t/1#f3)\n>\n> 看图 [图片]\n> 官网 见\n> [代码]…\n\n",
 		},
 		{"empty body", "```\nonly code\n```", "> @阿猫 [#3](/t/1#f3)\n>\n> [代码]\n\n"},
+		{
+			"spoilers",
+			"> 引用 ||a||\n\n凶手是||管家||，**真的**\n/roll 2d6\n看 ![](/x.png)",
+			"> @阿猫 [#3](/t/1#f3)\n>\n> 凶手是███，真的\n> /roll 2d6\n> 看 [图片]\n\n",
+		},
+		{
+			"spoiler block, video and code",
+			":::spoiler 结局\n管家\n:::\nhttps://www.bilibili.com/video/BV1GJ411x7h7\n\n```\na < b\n```",
+			"> @阿猫 [#3](/t/1#f3)\n>\n> 结局 ███\n> https://www.bilibili.com/video/BV1GJ411x7h7\n> [代码]\n\n",
+		},
+		{"not a spoiler", "if a || b || c {", "> @阿猫 [#3](/t/1#f3)\n>\n> if a || b || c {\n\n"},
 		{"crlf", "一\r\n二\r\n三\r\n四", "> @阿猫 [#3](/t/1#f3)\n>\n> 一\n> 二\n> 三…\n\n"},
 	}
 	for _, c := range cases {

@@ -38,12 +38,15 @@ templ NewThreadPage(p Page, d NewThreadData) {
 							<a class="compose-topic-off" href={ newThreadNoTopic(d) }>{ i18n.T(ctx, "topic.off") }</a>
 						</p>
 					}
+					if d.noBoard() {
+						<p class="callout" role="status">{ i18n.T(ctx, "access.no_board") }</p>
+					}
 					// 潮汐风格里版块和标题排成一行（其他风格里这层不占地方）
 					<div class="field-pair">
 						@field("board", i18n.T(ctx, "new.board"), "", errText(ctx, d.Errors, "board")) {
 							<select id="board" name="board" required>
 								for _, b := range d.Boards {
-									<option value={ strconv.Itoa(b.ID) } selected?={ b.ID == d.BoardID } data-anon?={ b.Anonymous }>{ boardOption(ctx, b) }</option>
+									<option value={ strconv.Itoa(b.ID) } selected?={ b.ID == d.BoardID && d.Denied[b.ID] == nil } disabled?={ d.Denied[b.ID] != nil } data-anon?={ b.Anonymous }>{ d.option(ctx, b) }</option>
 								}
 							</select>
 						}
@@ -69,6 +72,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 						<span class="compose-tools">
 							@emojiButton("#body")
 							@uploadButton(p, "#body")
+							@spoilerButton("#body")
 							@diceButton("#body")
 							<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
 							@draftNote()
@@ -169,6 +173,10 @@ templ composeTips(p Page) {
 					<dt><code>![](https://…)</code></dt>
 					<dd>{ i18n.T(ctx, "md.image") }</dd>
 				</div>
+				<div>
+					<dt><code>{ "||" + i18n.T(ctx, "spoiler.label") + "||" }</code></dt>
+					<dd><span class="spoiler" tabindex="0">{ i18n.T(ctx, "spoiler.label") }</span></dd>
+				</div>
 			</dl>
 		</section>
 	</aside>
@@ -212,6 +220,9 @@ templ LoginPage(p Page, d AuthData) {
 				<h1 class="form-title">{ i18n.T(ctx, "auth.login_heading") }</h1>
 				<form method="post" action="/login">
 					<input type="hidden" name="next" value={ d.Next }/>
+					if d.ForBoard {
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "access.login_first") }</p>
+					}
 					if d.Moved {
 						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "auth.moved") }</p>
 					}
@@ -547,6 +558,7 @@ templ EditPostPage(p Page, d EditData) {
 					<span class="compose-tools">
 						@emojiButton("#body")
 						@uploadButton(p, "#body")
+						@spoilerButton("#body")
 						<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
 						@draftNote()
 					</span>

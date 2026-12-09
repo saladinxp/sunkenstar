@@ -53,7 +53,7 @@ func (h *History) Current() Version { return h.Versions[len(h.Versions)-1] }
 
 // PostHistory 返回一层楼的编辑历史，只有作者和版主能看（见 CanSeeHistory）。
 func (s *Service) PostHistory(ctx context.Context, viewer *ent.User, postID int) (*History, error) {
-	p, t, err := s.PostWithThread(ctx, postID)
+	p, t, err := s.PostFor(ctx, postID, viewer)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func (s *Service) RestoreRevision(ctx context.Context, actor *ent.User, postID, 
 	if err != nil {
 		return nil, err
 	}
-	p, t, err := s.PostWithThread(ctx, postID)
+	p, t, err := s.PostFor(ctx, postID, actor)
 	if err != nil {
 		return nil, err
 	}

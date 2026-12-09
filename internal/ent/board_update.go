@@ -127,6 +127,90 @@ func (_u *BoardUpdate) SetNillableAnonymous(v *bool) *BoardUpdate {
 	return _u
 }
 
+// SetViewAccess sets the "view_access" field.
+func (_u *BoardUpdate) SetViewAccess(v board.ViewAccess) *BoardUpdate {
+	_u.mutation.SetViewAccess(v)
+	return _u
+}
+
+// SetNillableViewAccess sets the "view_access" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableViewAccess(v *board.ViewAccess) *BoardUpdate {
+	if v != nil {
+		_u.SetViewAccess(*v)
+	}
+	return _u
+}
+
+// SetThreadAccess sets the "thread_access" field.
+func (_u *BoardUpdate) SetThreadAccess(v board.ThreadAccess) *BoardUpdate {
+	_u.mutation.SetThreadAccess(v)
+	return _u
+}
+
+// SetNillableThreadAccess sets the "thread_access" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableThreadAccess(v *board.ThreadAccess) *BoardUpdate {
+	if v != nil {
+		_u.SetThreadAccess(*v)
+	}
+	return _u
+}
+
+// SetReplyAccess sets the "reply_access" field.
+func (_u *BoardUpdate) SetReplyAccess(v board.ReplyAccess) *BoardUpdate {
+	_u.mutation.SetReplyAccess(v)
+	return _u
+}
+
+// SetNillableReplyAccess sets the "reply_access" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableReplyAccess(v *board.ReplyAccess) *BoardUpdate {
+	if v != nil {
+		_u.SetReplyAccess(*v)
+	}
+	return _u
+}
+
+// SetMinLevel sets the "min_level" field.
+func (_u *BoardUpdate) SetMinLevel(v int) *BoardUpdate {
+	_u.mutation.ResetMinLevel()
+	_u.mutation.SetMinLevel(v)
+	return _u
+}
+
+// SetNillableMinLevel sets the "min_level" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableMinLevel(v *int) *BoardUpdate {
+	if v != nil {
+		_u.SetMinLevel(*v)
+	}
+	return _u
+}
+
+// AddMinLevel adds value to the "min_level" field.
+func (_u *BoardUpdate) AddMinLevel(v int) *BoardUpdate {
+	_u.mutation.AddMinLevel(v)
+	return _u
+}
+
+// SetMinDays sets the "min_days" field.
+func (_u *BoardUpdate) SetMinDays(v int) *BoardUpdate {
+	_u.mutation.ResetMinDays()
+	_u.mutation.SetMinDays(v)
+	return _u
+}
+
+// SetNillableMinDays sets the "min_days" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableMinDays(v *int) *BoardUpdate {
+	if v != nil {
+		_u.SetMinDays(*v)
+	}
+	return _u
+}
+
+// AddMinDays adds value to the "min_days" field.
+func (_u *BoardUpdate) AddMinDays(v int) *BoardUpdate {
+	_u.mutation.AddMinDays(v)
+	return _u
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (_u *BoardUpdate) SetThreadCount(v int) *BoardUpdate {
 	_u.mutation.ResetThreadCount()
@@ -247,6 +331,31 @@ func (_u *BoardUpdate) check() error {
 			return &ValidationError{Name: "color", err: fmt.Errorf(`ent: validator failed for field "Board.color": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ViewAccess(); ok {
+		if err := board.ViewAccessValidator(v); err != nil {
+			return &ValidationError{Name: "view_access", err: fmt.Errorf(`ent: validator failed for field "Board.view_access": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ThreadAccess(); ok {
+		if err := board.ThreadAccessValidator(v); err != nil {
+			return &ValidationError{Name: "thread_access", err: fmt.Errorf(`ent: validator failed for field "Board.thread_access": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ReplyAccess(); ok {
+		if err := board.ReplyAccessValidator(v); err != nil {
+			return &ValidationError{Name: "reply_access", err: fmt.Errorf(`ent: validator failed for field "Board.reply_access": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MinLevel(); ok {
+		if err := board.MinLevelValidator(v); err != nil {
+			return &ValidationError{Name: "min_level", err: fmt.Errorf(`ent: validator failed for field "Board.min_level": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MinDays(); ok {
+		if err := board.MinDaysValidator(v); err != nil {
+			return &ValidationError{Name: "min_days", err: fmt.Errorf(`ent: validator failed for field "Board.min_days": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ThreadCount(); ok {
 		if err := board.ThreadCountValidator(v); err != nil {
 			return &ValidationError{Name: "thread_count", err: fmt.Errorf(`ent: validator failed for field "Board.thread_count": %w`, err)}
@@ -296,6 +405,27 @@ func (_u *BoardUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Anonymous(); ok {
 		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ViewAccess(); ok {
+		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.ThreadAccess(); ok {
+		_spec.SetField(board.FieldThreadAccess, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.ReplyAccess(); ok {
+		_spec.SetField(board.FieldReplyAccess, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.MinLevel(); ok {
+		_spec.SetField(board.FieldMinLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMinLevel(); ok {
+		_spec.AddField(board.FieldMinLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.MinDays(); ok {
+		_spec.SetField(board.FieldMinDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMinDays(); ok {
+		_spec.AddField(board.FieldMinDays, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.ThreadCount(); ok {
 		_spec.SetField(board.FieldThreadCount, field.TypeInt, value)
@@ -467,6 +597,90 @@ func (_u *BoardUpdateOne) SetNillableAnonymous(v *bool) *BoardUpdateOne {
 	return _u
 }
 
+// SetViewAccess sets the "view_access" field.
+func (_u *BoardUpdateOne) SetViewAccess(v board.ViewAccess) *BoardUpdateOne {
+	_u.mutation.SetViewAccess(v)
+	return _u
+}
+
+// SetNillableViewAccess sets the "view_access" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableViewAccess(v *board.ViewAccess) *BoardUpdateOne {
+	if v != nil {
+		_u.SetViewAccess(*v)
+	}
+	return _u
+}
+
+// SetThreadAccess sets the "thread_access" field.
+func (_u *BoardUpdateOne) SetThreadAccess(v board.ThreadAccess) *BoardUpdateOne {
+	_u.mutation.SetThreadAccess(v)
+	return _u
+}
+
+// SetNillableThreadAccess sets the "thread_access" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableThreadAccess(v *board.ThreadAccess) *BoardUpdateOne {
+	if v != nil {
+		_u.SetThreadAccess(*v)
+	}
+	return _u
+}
+
+// SetReplyAccess sets the "reply_access" field.
+func (_u *BoardUpdateOne) SetReplyAccess(v board.ReplyAccess) *BoardUpdateOne {
+	_u.mutation.SetReplyAccess(v)
+	return _u
+}
+
+// SetNillableReplyAccess sets the "reply_access" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableReplyAccess(v *board.ReplyAccess) *BoardUpdateOne {
+	if v != nil {
+		_u.SetReplyAccess(*v)
+	}
+	return _u
+}
+
+// SetMinLevel sets the "min_level" field.
+func (_u *BoardUpdateOne) SetMinLevel(v int) *BoardUpdateOne {
+	_u.mutation.ResetMinLevel()
+	_u.mutation.SetMinLevel(v)
+	return _u
+}
+
+// SetNillableMinLevel sets the "min_level" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableMinLevel(v *int) *BoardUpdateOne {
+	if v != nil {
+		_u.SetMinLevel(*v)
+	}
+	return _u
+}
+
+// AddMinLevel adds value to the "min_level" field.
+func (_u *BoardUpdateOne) AddMinLevel(v int) *BoardUpdateOne {
+	_u.mutation.AddMinLevel(v)
+	return _u
+}
+
+// SetMinDays sets the "min_days" field.
+func (_u *BoardUpdateOne) SetMinDays(v int) *BoardUpdateOne {
+	_u.mutation.ResetMinDays()
+	_u.mutation.SetMinDays(v)
+	return _u
+}
+
+// SetNillableMinDays sets the "min_days" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableMinDays(v *int) *BoardUpdateOne {
+	if v != nil {
+		_u.SetMinDays(*v)
+	}
+	return _u
+}
+
+// AddMinDays adds value to the "min_days" field.
+func (_u *BoardUpdateOne) AddMinDays(v int) *BoardUpdateOne {
+	_u.mutation.AddMinDays(v)
+	return _u
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (_u *BoardUpdateOne) SetThreadCount(v int) *BoardUpdateOne {
 	_u.mutation.ResetThreadCount()
@@ -600,6 +814,31 @@ func (_u *BoardUpdateOne) check() error {
 			return &ValidationError{Name: "color", err: fmt.Errorf(`ent: validator failed for field "Board.color": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ViewAccess(); ok {
+		if err := board.ViewAccessValidator(v); err != nil {
+			return &ValidationError{Name: "view_access", err: fmt.Errorf(`ent: validator failed for field "Board.view_access": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ThreadAccess(); ok {
+		if err := board.ThreadAccessValidator(v); err != nil {
+			return &ValidationError{Name: "thread_access", err: fmt.Errorf(`ent: validator failed for field "Board.thread_access": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ReplyAccess(); ok {
+		if err := board.ReplyAccessValidator(v); err != nil {
+			return &ValidationError{Name: "reply_access", err: fmt.Errorf(`ent: validator failed for field "Board.reply_access": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MinLevel(); ok {
+		if err := board.MinLevelValidator(v); err != nil {
+			return &ValidationError{Name: "min_level", err: fmt.Errorf(`ent: validator failed for field "Board.min_level": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.MinDays(); ok {
+		if err := board.MinDaysValidator(v); err != nil {
+			return &ValidationError{Name: "min_days", err: fmt.Errorf(`ent: validator failed for field "Board.min_days": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ThreadCount(); ok {
 		if err := board.ThreadCountValidator(v); err != nil {
 			return &ValidationError{Name: "thread_count", err: fmt.Errorf(`ent: validator failed for field "Board.thread_count": %w`, err)}
@@ -666,6 +905,27 @@ func (_u *BoardUpdateOne) sqlSave(ctx context.Context) (_node *Board, err error)
 	}
 	if value, ok := _u.mutation.Anonymous(); ok {
 		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ViewAccess(); ok {
+		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.ThreadAccess(); ok {
+		_spec.SetField(board.FieldThreadAccess, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.ReplyAccess(); ok {
+		_spec.SetField(board.FieldReplyAccess, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.MinLevel(); ok {
+		_spec.SetField(board.FieldMinLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMinLevel(); ok {
+		_spec.AddField(board.FieldMinLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.MinDays(); ok {
+		_spec.SetField(board.FieldMinDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMinDays(); ok {
+		_spec.AddField(board.FieldMinDays, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.ThreadCount(); ok {
 		_spec.SetField(board.FieldThreadCount, field.TypeInt, value)

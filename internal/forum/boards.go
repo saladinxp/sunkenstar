@@ -1,6 +1,7 @@
 package forum
 
 import (
+	"cmp"
 	"context"
 	"regexp"
 	"slices"
@@ -35,6 +36,12 @@ type BoardInput struct {
 	Slug, Name, Description, Color string
 	Position                       int
 	Anonymous                      bool // 匿名版块：之后在这里发的新主题是匿名主题
+
+	// 谁能看、谁能发主题、谁能回帖，和"达到门槛的人"的门槛（见 access.go）。前三个空着是所有人。
+	View              board.ViewAccess
+	Thread            board.ThreadAccess
+	Reply             board.ReplyAccess
+	MinLevel, MinDays int
 }
 
 // check 整理并检查名称、简介、颜色，出错的写进 fe。
@@ -49,6 +56,38 @@ func (in *BoardInput) check(fe FormError) {
 	}
 	if !slices.Contains(Palette, in.Color) {
 		in.Color = "ink"
+	}
+	in.checkAccess(fe)
+}
+
+// checkAccess 整理并检查权限的几项。认不出来的选项报错，不当成"所有人"放开。
+func (in *BoardInput) checkAccess(fe FormError) {
+	in.View = cmp.Or(in.View, board.DefaultViewAccess)
+	in.Thread = cmp.Or(in.Thread, board.DefaultThreadAccess)
+	in.Reply = cmp.Or(in.Reply, board.DefaultReplyAccess)
+	if !slices.Contains(ViewAccesses, in.View) {
+		fe["view_access"] = "err.board_access"
+	}
+	if !slices.Contains(ThreadAccesses, in.Thread) {
+		fe["thread_access"] = "err.board_access"
+	}
+	if !slices.Contains(ReplyAccesses, in.Reply) {
+		fe["reply_access"] = "err.board_access"
+	}
+	if in.MinLevel < 0 || in.MinLevel > MaxLevel {
+		fe["min_level"] = "err.board_level"
+	}
+	if in.MinDays < 0 || in.MinDays > MaxBoardDays {
+		fe["min_days"] = "err.board_days"
+	}
+	// 谁都有 1 级，填 1 等于没填。
+	gated := in.Thread == board.ThreadAccessTrusted || in.Reply == board.ReplyAccessTrusted
+	if gated && in.MinLevel <= 1 && in.MinDays == 0 && fe["min_level"] == "" {
+		fe["min_level"] = "err.board_gate"
+	}
+	// 填了门槛却没有哪一项用它，十有八九是忘了选，不悄悄存成没有门槛的版块。
+	if !gated && (in.MinLevel > 1 || in.MinDays > 0) && fe["thread_access"] == "" {
+		fe["thread_access"] = "err.board_gate_unused"
 	}
 }
 
@@ -80,6 +119,8 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 		b, err = tx.Board.Create().
 			SetSlug(in.Slug).SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
 			SetAnonymous(in.Anonymous).
+			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
+			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).
 			SetCreatedAt(now).SetUpdatedAt(now).
 			Save(ctx)
 		return err
@@ -87,7 +128,7 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 	return b, err
 }
 
-// UpdateBoard 修改版块的名称、简介、颜色、排序和是不是匿名（管理员）。地址（slug）不能改。
+// UpdateBoard 修改版块的名称、简介、颜色、排序、权限和是不是匿名（管理员）。地址（slug）不能改。权限改了马上生效。
 // 改成匿名或者取消匿名只影响以后发的主题：已经发出去的主题是不是匿名，发帖时就定下来了，不会跟着变。
 func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.Board, error) {
 	fe := FormError{}
@@ -98,6 +139,8 @@ func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.
 	b, err := s.db.Board.UpdateOneID(id).
 		SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
 		SetAnonymous(in.Anonymous).
+		SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
+		SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).
 		SetUpdatedAt(s.Now()).
 		Save(ctx)
 	if ent.IsNotFound(err) {

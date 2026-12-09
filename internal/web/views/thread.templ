@@ -109,6 +109,7 @@ templ topicHero(d ThreadData) {
 		<p class="topic-kicker">
 			if b := d.Thread.Edges.Board; b != nil {
 				<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+				@boardLock(b)
 			}
 			@topicChip(d.Thread.TopicDay, d.Thread.Topic)
 			@sunkChip(d.SunkDay)
@@ -739,6 +740,8 @@ templ ReplyBox(p Page, d ThreadData) {
 				{ i18n.T(ctx, "verify.reply") }
 				<a href="/verify">{ i18n.T(ctx, "verify.bar_link") }</a>
 			</p>
+		} else if no := d.Viewer.Denied; no != nil && (no.Staff || p.User != nil) {
+			<p class="notice">{ DeniedText(ctx, no) }</p>
 		} else if p.User == nil {
 			<p class="notice">
 				{ i18n.T(ctx, "reply.need_login") }
@@ -774,6 +777,7 @@ templ ReplyBox(p Page, d ThreadData) {
 							<span class="compose-tools">
 								@emojiButton("#reply-body")
 								@uploadButton(p, "#reply-body")
+								@spoilerButton("#reply-body")
 								@diceButton("#reply-body")
 								<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
 								@draftNote()

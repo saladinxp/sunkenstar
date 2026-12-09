@@ -191,8 +191,8 @@ func (s *Service) CoinNames(ctx context.Context, logs []*ent.CoinLog) (map[int]s
 	return names, nil
 }
 
-// CoinPosts 是流水里提到的楼层（打赏、沉星）：楼层 ID → 楼层（带主题）。删掉的楼层不在里面。
-func (s *Service) CoinPosts(ctx context.Context, logs []*ent.CoinLog) (map[int]*ent.Post, error) {
+// CoinPosts 是 viewer 看流水时里面提到的楼层（打赏、沉星）：楼层 ID → 楼层（带主题）。删掉的、他看不到的楼层不在里面。
+func (s *Service) CoinPosts(ctx context.Context, viewer int, logs []*ent.CoinLog) (map[int]*ent.Post, error) {
 	var ids []int
 	for _, l := range logs {
 		if l.PostID != nil {
@@ -203,8 +203,12 @@ func (s *Service) CoinPosts(ctx context.Context, logs []*ent.CoinLog) (map[int]*
 	if len(ids) == 0 {
 		return out, nil
 	}
+	hidden, err := s.hiddenFrom(ctx, viewer)
+	if err != nil {
+		return nil, err
+	}
 	ps, err := s.db.Post.Query().
-		Where(post.IDIn(ids...), post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil())).
+		Where(post.IDIn(ids...), post.DeletedAtIsNil(), post.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
 		WithThread().
 		All(ctx)
 	if err != nil {
@@ -263,7 +267,7 @@ func (s *Service) Tip(ctx context.Context, u *ent.User, postID, amount int) (*en
 	today := s.day(now)
 	var p *ent.Post
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		cur, t, err := s.postAndThread(ctx, tx, postID)
+		cur, t, err := s.postAndThread(ctx, tx, postID, u)
 		if err != nil {
 			return err
 		}

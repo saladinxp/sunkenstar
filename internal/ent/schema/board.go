@@ -23,6 +23,15 @@ func (Board) Fields() []ent.Field {
 		field.Int("position").Default(0),
 		// anonymous 是匿名版块：在这里发的新主题是匿名主题（见 Thread 的 anonymous）。
 		field.Bool("anonymous").Default(false),
+		// 谁能看、谁能发主题、谁能回帖（见 forum/access.go）。版主和管理员不受限制。
+		// view_access：all 所有人，members 登录的人，staff 只有版主。
+		field.Enum("view_access").Values("all", "members", "staff").Default("all"),
+		// thread_access、reply_access：all 所有人，trusted 达到下面两条门槛的人，staff 只有版主。
+		field.Enum("thread_access").Values("all", "trusted", "staff").Default("all"),
+		field.Enum("reply_access").Values("all", "trusted", "staff").Default("all"),
+		// 门槛：等级至少多少、注册满多少天，两条都要够；0 表示不看这一条。
+		field.Int("min_level").Default(0).NonNegative(),
+		field.Int("min_days").Default(0).NonNegative(),
 		field.Int("thread_count").Default(0).NonNegative(),
 	}
 }

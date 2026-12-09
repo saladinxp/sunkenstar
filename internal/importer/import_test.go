@@ -524,3 +524,49 @@ func TestImportFlarum(t *testing.T) {
 		t.Errorf("列表：%q", md)
 	}
 }
+
+// --all-boards 把不公开的版块也导进来，导进来还是只有版主看得到；原来公开的照旧谁都能看。
+func TestImportAllBoards(t *testing.T) {
+	ctx := context.Background()
+	discuz, err := NewDiscuz(ctx, loadFixture(t, "discuz"), "", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	phpbb, err := NewPhpBB(ctx, loadFixture(t, "phpbb"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		src     Source
+		private []string
+	}{{discuz, []string{"版主办公室", "隐藏版"}}, {phpbb, []string{"Staff", "Locked room"}}} {
+		s, rep := importInto(t, c.src, Options{AllBoards: true})
+		if len(rep.PrivateBoards) != 0 {
+			t.Errorf("都导了，不该有没导的：%v", rep.PrivateBoards)
+		}
+		bs, err := s.DB().Board.Query().All(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		staff := map[string]bool{}
+		for _, b := range bs {
+			if b.ViewAccess != board.ViewAccessAll {
+				staff[b.Name] = true
+				if b.ViewAccess != board.ViewAccessStaff {
+					t.Errorf("%s：%s", b.Name, b.ViewAccess)
+				}
+			}
+			if b.ThreadAccess != board.ThreadAccessAll || b.ReplyAccess != board.ReplyAccessAll {
+				t.Errorf("%s 的发帖权限：%s %s", b.Name, b.ThreadAccess, b.ReplyAccess)
+			}
+		}
+		for _, name := range c.private {
+			if !staff[name] {
+				t.Errorf("%s 该只有版主看得到：%v", name, staff)
+			}
+		}
+		if len(staff) >= len(bs) {
+			t.Errorf("公开的版块也藏起来了：%v", staff)
+		}
+	}
+}

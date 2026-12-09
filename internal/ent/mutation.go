@@ -1289,6 +1289,13 @@ type BoardMutation struct {
 	position        *int
 	addposition     *int
 	anonymous       *bool
+	view_access     *board.ViewAccess
+	thread_access   *board.ThreadAccess
+	reply_access    *board.ReplyAccess
+	min_level       *int
+	addmin_level    *int
+	min_days        *int
+	addmin_days     *int
 	thread_count    *int
 	addthread_count *int
 	clearedFields   map[string]struct{}
@@ -1706,6 +1713,226 @@ func (m *BoardMutation) ResetAnonymous() {
 	m.anonymous = nil
 }
 
+// SetViewAccess sets the "view_access" field.
+func (m *BoardMutation) SetViewAccess(ba board.ViewAccess) {
+	m.view_access = &ba
+}
+
+// ViewAccess returns the value of the "view_access" field in the mutation.
+func (m *BoardMutation) ViewAccess() (r board.ViewAccess, exists bool) {
+	v := m.view_access
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldViewAccess returns the old "view_access" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldViewAccess(ctx context.Context) (v board.ViewAccess, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldViewAccess is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldViewAccess requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldViewAccess: %w", err)
+	}
+	return oldValue.ViewAccess, nil
+}
+
+// ResetViewAccess resets all changes to the "view_access" field.
+func (m *BoardMutation) ResetViewAccess() {
+	m.view_access = nil
+}
+
+// SetThreadAccess sets the "thread_access" field.
+func (m *BoardMutation) SetThreadAccess(ba board.ThreadAccess) {
+	m.thread_access = &ba
+}
+
+// ThreadAccess returns the value of the "thread_access" field in the mutation.
+func (m *BoardMutation) ThreadAccess() (r board.ThreadAccess, exists bool) {
+	v := m.thread_access
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThreadAccess returns the old "thread_access" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldThreadAccess(ctx context.Context) (v board.ThreadAccess, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThreadAccess is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThreadAccess requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThreadAccess: %w", err)
+	}
+	return oldValue.ThreadAccess, nil
+}
+
+// ResetThreadAccess resets all changes to the "thread_access" field.
+func (m *BoardMutation) ResetThreadAccess() {
+	m.thread_access = nil
+}
+
+// SetReplyAccess sets the "reply_access" field.
+func (m *BoardMutation) SetReplyAccess(ba board.ReplyAccess) {
+	m.reply_access = &ba
+}
+
+// ReplyAccess returns the value of the "reply_access" field in the mutation.
+func (m *BoardMutation) ReplyAccess() (r board.ReplyAccess, exists bool) {
+	v := m.reply_access
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReplyAccess returns the old "reply_access" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldReplyAccess(ctx context.Context) (v board.ReplyAccess, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReplyAccess is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReplyAccess requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReplyAccess: %w", err)
+	}
+	return oldValue.ReplyAccess, nil
+}
+
+// ResetReplyAccess resets all changes to the "reply_access" field.
+func (m *BoardMutation) ResetReplyAccess() {
+	m.reply_access = nil
+}
+
+// SetMinLevel sets the "min_level" field.
+func (m *BoardMutation) SetMinLevel(i int) {
+	m.min_level = &i
+	m.addmin_level = nil
+}
+
+// MinLevel returns the value of the "min_level" field in the mutation.
+func (m *BoardMutation) MinLevel() (r int, exists bool) {
+	v := m.min_level
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMinLevel returns the old "min_level" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldMinLevel(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMinLevel is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMinLevel requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMinLevel: %w", err)
+	}
+	return oldValue.MinLevel, nil
+}
+
+// AddMinLevel adds i to the "min_level" field.
+func (m *BoardMutation) AddMinLevel(i int) {
+	if m.addmin_level != nil {
+		*m.addmin_level += i
+	} else {
+		m.addmin_level = &i
+	}
+}
+
+// AddedMinLevel returns the value that was added to the "min_level" field in this mutation.
+func (m *BoardMutation) AddedMinLevel() (r int, exists bool) {
+	v := m.addmin_level
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMinLevel resets all changes to the "min_level" field.
+func (m *BoardMutation) ResetMinLevel() {
+	m.min_level = nil
+	m.addmin_level = nil
+}
+
+// SetMinDays sets the "min_days" field.
+func (m *BoardMutation) SetMinDays(i int) {
+	m.min_days = &i
+	m.addmin_days = nil
+}
+
+// MinDays returns the value of the "min_days" field in the mutation.
+func (m *BoardMutation) MinDays() (r int, exists bool) {
+	v := m.min_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMinDays returns the old "min_days" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldMinDays(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMinDays is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMinDays requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMinDays: %w", err)
+	}
+	return oldValue.MinDays, nil
+}
+
+// AddMinDays adds i to the "min_days" field.
+func (m *BoardMutation) AddMinDays(i int) {
+	if m.addmin_days != nil {
+		*m.addmin_days += i
+	} else {
+		m.addmin_days = &i
+	}
+}
+
+// AddedMinDays returns the value that was added to the "min_days" field in this mutation.
+func (m *BoardMutation) AddedMinDays() (r int, exists bool) {
+	v := m.addmin_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMinDays resets all changes to the "min_days" field.
+func (m *BoardMutation) ResetMinDays() {
+	m.min_days = nil
+	m.addmin_days = nil
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (m *BoardMutation) SetThreadCount(i int) {
 	m.thread_count = &i
@@ -1850,7 +2077,7 @@ func (m *BoardMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BoardMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 14)
 	if m.created_at != nil {
 		fields = append(fields, board.FieldCreatedAt)
 	}
@@ -1874,6 +2101,21 @@ func (m *BoardMutation) Fields() []string {
 	}
 	if m.anonymous != nil {
 		fields = append(fields, board.FieldAnonymous)
+	}
+	if m.view_access != nil {
+		fields = append(fields, board.FieldViewAccess)
+	}
+	if m.thread_access != nil {
+		fields = append(fields, board.FieldThreadAccess)
+	}
+	if m.reply_access != nil {
+		fields = append(fields, board.FieldReplyAccess)
+	}
+	if m.min_level != nil {
+		fields = append(fields, board.FieldMinLevel)
+	}
+	if m.min_days != nil {
+		fields = append(fields, board.FieldMinDays)
 	}
 	if m.thread_count != nil {
 		fields = append(fields, board.FieldThreadCount)
@@ -1902,6 +2144,16 @@ func (m *BoardMutation) Field(name string) (ent.Value, bool) {
 		return m.Position()
 	case board.FieldAnonymous:
 		return m.Anonymous()
+	case board.FieldViewAccess:
+		return m.ViewAccess()
+	case board.FieldThreadAccess:
+		return m.ThreadAccess()
+	case board.FieldReplyAccess:
+		return m.ReplyAccess()
+	case board.FieldMinLevel:
+		return m.MinLevel()
+	case board.FieldMinDays:
+		return m.MinDays()
 	case board.FieldThreadCount:
 		return m.ThreadCount()
 	}
@@ -1929,6 +2181,16 @@ func (m *BoardMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldPosition(ctx)
 	case board.FieldAnonymous:
 		return m.OldAnonymous(ctx)
+	case board.FieldViewAccess:
+		return m.OldViewAccess(ctx)
+	case board.FieldThreadAccess:
+		return m.OldThreadAccess(ctx)
+	case board.FieldReplyAccess:
+		return m.OldReplyAccess(ctx)
+	case board.FieldMinLevel:
+		return m.OldMinLevel(ctx)
+	case board.FieldMinDays:
+		return m.OldMinDays(ctx)
 	case board.FieldThreadCount:
 		return m.OldThreadCount(ctx)
 	}
@@ -1996,6 +2258,41 @@ func (m *BoardMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetAnonymous(v)
 		return nil
+	case board.FieldViewAccess:
+		v, ok := value.(board.ViewAccess)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetViewAccess(v)
+		return nil
+	case board.FieldThreadAccess:
+		v, ok := value.(board.ThreadAccess)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThreadAccess(v)
+		return nil
+	case board.FieldReplyAccess:
+		v, ok := value.(board.ReplyAccess)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReplyAccess(v)
+		return nil
+	case board.FieldMinLevel:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMinLevel(v)
+		return nil
+	case board.FieldMinDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMinDays(v)
+		return nil
 	case board.FieldThreadCount:
 		v, ok := value.(int)
 		if !ok {
@@ -2014,6 +2311,12 @@ func (m *BoardMutation) AddedFields() []string {
 	if m.addposition != nil {
 		fields = append(fields, board.FieldPosition)
 	}
+	if m.addmin_level != nil {
+		fields = append(fields, board.FieldMinLevel)
+	}
+	if m.addmin_days != nil {
+		fields = append(fields, board.FieldMinDays)
+	}
 	if m.addthread_count != nil {
 		fields = append(fields, board.FieldThreadCount)
 	}
@@ -2027,6 +2330,10 @@ func (m *BoardMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case board.FieldPosition:
 		return m.AddedPosition()
+	case board.FieldMinLevel:
+		return m.AddedMinLevel()
+	case board.FieldMinDays:
+		return m.AddedMinDays()
 	case board.FieldThreadCount:
 		return m.AddedThreadCount()
 	}
@@ -2044,6 +2351,20 @@ func (m *BoardMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddPosition(v)
+		return nil
+	case board.FieldMinLevel:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMinLevel(v)
+		return nil
+	case board.FieldMinDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMinDays(v)
 		return nil
 	case board.FieldThreadCount:
 		v, ok := value.(int)
@@ -2102,6 +2423,21 @@ func (m *BoardMutation) ResetField(name string) error {
 		return nil
 	case board.FieldAnonymous:
 		m.ResetAnonymous()
+		return nil
+	case board.FieldViewAccess:
+		m.ResetViewAccess()
+		return nil
+	case board.FieldThreadAccess:
+		m.ResetThreadAccess()
+		return nil
+	case board.FieldReplyAccess:
+		m.ResetReplyAccess()
+		return nil
+	case board.FieldMinLevel:
+		m.ResetMinLevel()
+		return nil
+	case board.FieldMinDays:
+		m.ResetMinDays()
 		return nil
 	case board.FieldThreadCount:
 		m.ResetThreadCount()

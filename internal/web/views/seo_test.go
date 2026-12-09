@@ -24,6 +24,8 @@ func TestFirstImage(t *testing.T) {
 		{`<p><img class="emoji" src="/static/emoji/a.png" alt=":a:"> <img src="/uploads/b.png" alt=""></p>`, "/uploads/b.png"},
 		{`<p><img src="https://img.example/c.jpg?a=1&amp;b=2" alt="c"></p>`, "https://img.example/c.jpg?a=1&b=2"},
 		{`<figure class="video"><a class="video-cover" href="x"><img class="video-poster" src="/p.jpg" alt=""></a></figure>`, ""},
+		{`<p><span class="spoiler" tabindex="0"><img src="/uploads/secret.png" alt=""></span></p>`, ""},
+		{`<details class="spoiler-box"><summary></summary><p><img src="/uploads/secret.png" alt=""></p></details><p><img src="/uploads/ok.png" alt=""></p>`, "/uploads/ok.png"},
 		{`<p>没有图</p>`, ""},
 	} {
 		if got := FirstImage(c.in); got != c.want {

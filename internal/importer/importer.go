@@ -51,7 +51,7 @@ type Board struct {
 	Slug        string // 想用的地址（Flarum 标签的 slug），不合适时用 f{ID}
 	Name        string
 	Description string
-	Private     bool // 不是所有人都能看：默认不导入，免得把内部讨论公开出去
+	Private     bool // 不是所有人都能看：默认不导入；要导入的话，导进来只有版主看得到，免得把内部讨论公开出去
 }
 
 // Thread 是旧论坛的一个主题。BoardID 为 0 表示没有版块（Flarum 没打标签的讨论）。
@@ -541,7 +541,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 	// 6. 写备份包。
 	pw, err := backup.NewPackageWriter(w, x.Kind, opt.Version, []backup.Table{
 		{Name: "users", Columns: []string{"id", "created_at", "updated_at", "username", "username_key", "email", "password_hash", "role", "ban_kind", "ban_until", "ban_at", "email_verified"}},
-		{Name: "boards", Columns: []string{"id", "created_at", "updated_at", "slug", "name", "description", "position", "thread_count"}},
+		{Name: "boards", Columns: []string{"id", "created_at", "updated_at", "slug", "name", "description", "position", "thread_count", "view_access"}},
 		{Name: "threads", Columns: []string{"id", "created_at", "updated_at", "title", "board_id", "author_id", "reply_count", "reaction_count", "hot_score", "pinned", "locked", "last_post_at", "last_poster_id", "deleted_at", "featured_at"}},
 		{Name: "posts", Columns: []string{"id", "created_at", "updated_at", "thread_id", "author_id", "floor", "body", "body_html", "edited_at", "deleted_at"}},
 		{Name: "reactions", Columns: []string{"id", "post_id", "user_id", "emoji", "created_at"}},
@@ -578,7 +578,12 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 		case "boards":
 			slices.SortFunc(kept, func(a, b *boardRow) int { return cmp.Compare(a.ID, b.ID) })
 			for _, b := range kept {
-				if err := pw.Row(b.ID, now, now, b.Slug, b.Name, b.Description, b.position, b.threads); err != nil {
+				// 不公开的版块导进来还是不公开：只有版主看得到，管理员想放开再去后台改。
+				view := "all"
+				if b.Private {
+					view = "staff"
+				}
+				if err := pw.Row(b.ID, now, now, b.Slug, b.Name, b.Description, b.position, b.threads, view); err != nil {
 					return nil, err
 				}
 			}

@@ -11,6 +11,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	entboard "sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/notification"
 	entthread "sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/userbadge"
@@ -152,6 +153,22 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		return fmt.Errorf("创建匿名版块：%w", err)
 	}
 	boardID[hb.Slug] = hb.ID
+	// 公告版（只有版主发主题，谁都能回帖）排在最前面，版主办公室（只有版主看得到）排在最后。
+	extra := zhBoards
+	if lang == "en" {
+		extra = enBoards
+	}
+	for i, in := range []forum.BoardInput{
+		{Slug: "news", Color: "gold", Position: 5, Thread: entboard.ThreadAccessStaff},
+		{Slug: "office", Color: "ink", Position: (len(boards) + 2) * 10, View: entboard.ViewAccessStaff},
+	} {
+		in.Name, in.Description = extra[i][0], extra[i][1]
+		b, err := svc.CreateBoardIn(ctx, in)
+		if err != nil {
+			return fmt.Errorf("创建版块 %s：%w", in.Slug, err)
+		}
+		boardID[b.Slug] = b.ID
+	}
 
 	// 签到：每个人签了不同的天数，等级有高有低。第一个人（站长）今天也签过了，其他人签到昨天。
 	for i, name := range users {
@@ -536,9 +553,34 @@ var (
 	enHole = [2]string{"Confessions", "Say it without your name on it"}
 )
 
+// zhBoards 和 enBoards 是演示用的公告版、版主办公室的名字和简介。
+var (
+	zhBoards = [2][2]string{{"公告", "规则、更新和活动都在这里通知"}, {"版主办公室", "只有版主看得到，商量处理中的事"}}
+	enBoards = [2][2]string{{"Announcements", "Rules, updates and events"}, {"Mod office", "Only moderators can see this. For cases in progress"}}
+)
+
+// openThread 是谁都能看、谁都能回的主题：演示用的回帖、待审核只挂在这样的主题上。
+var openThread = entthread.HasBoardWith(entboard.ViewAccessEQ(entboard.ViewAccessAll), entboard.ThreadAccessEQ(entboard.ThreadAccessAll), entboard.ReplyAccessEQ(entboard.ReplyAccessAll))
+
 var zhUsers = []string{"阿猫", "小狗子", "吃瓜群众", "夜猫子", "路人甲", "Mochi"}
 
 var zhThreads = []thread{
+	{
+		board: "news", who: "阿猫", hoursAgo: 52,
+		title: "版规 2.0：剧透要盖住，二手交易放到专门的帖子里",
+		body:  "从今天起三条新规矩：\n\n1. 聊剧情、比分、谜底的时候把剧透盖住，标题里也别写。\n2. 二手交易统一放在每月的交易帖里，不单独开帖。\n3. 举报以后一天内会有人处理，不用在帖子里吵。\n\n有意见在下面回，这个月底看情况再改。",
+		replies: []reply{
+			{"路人甲", "第一条早该有了，上周有人在标题里把结局写出来了", 0},
+			{"Mochi", "交易帖能不能置顶？翻起来太累", 0},
+			{"阿猫", "可以，下个月的开出来就置顶", 2},
+		},
+		reactions: map[string][]string{"小狗子": {"👍"}, "Mochi": {"👍"}, "夜猫子": {"👍"}},
+	},
+	{
+		board: "office", who: "阿猫", hoursAgo: 20,
+		title: "这周的举报处理情况",
+		body:  "一共 7 条，5 条是同一个号发的广告，已经封了。剩下两条是吵架，双方都提醒过了，先观察。\n\n谁处理了新的在下面记一笔，免得重复。",
+	},
 	{
 		board: "treehole", who: "夜猫子", hoursAgo: 5,
 		title:     "工作第三年，突然一点都不想干了",
@@ -688,6 +730,21 @@ var zhThreads = []thread{
 		board: "games", who: "夜猫子", hoursAgo: 0.2,
 		title: "记录一下：连输十把之后终于赢了一把",
 		body:  "没什么好说的，就是想发出来。",
+	},
+	{
+		board: "screen", who: "夜猫子", hoursAgo: 16,
+		title: "《雾港》看完了，凶手我第二集就猜到了（剧透已盖）",
+		body:  "先说能不能看：能，节奏稳，八集没有一集是凑数的。\n\n凶手是||看门的老周||，第二集他说自己||从没上过船||，可手上有绳子磨的茧。\n\n:::spoiler 最后一集和彩蛋，没看完别点\n灯塔那场戏是假的，老周早就把信号灯换了。\n\n> 船会来的，只是不来接你。\n\n片尾字幕之后还有一段：\n\n- 船名改过，新名字和第一集报纸上的一样\n- 女儿手里那张照片是倒着拿的\n:::\n\n你们是第几集猜到的？",
+		replies: []reply{
+			{"吃瓜群众", "第五集。||他递茶的时候是左手||，我才反应过来", 0},
+			{"Mochi", "还没看完，谢谢把剧透盖住 😭", 0},
+			{"路人甲", ":::spoiler 关于照片\n倒着拿是因为背面写了字，暂停能看到半个地址。\n:::", 0},
+			{"夜猫子", "@路人甲 真的！我回去看了一遍", 5},
+		},
+		comments: []comment{
+			{4, "吃瓜群众", "地址是||第一集的旅馆||", 0},
+		},
+		reactions: map[string][]string{"Mochi": {"👍"}, "吃瓜群众": {"😮"}, "阿猫": {"👍"}},
 	},
 	{
 		board: "screen", who: "Mochi", hoursAgo: 20,
@@ -891,6 +948,22 @@ const (
 
 var enThreads = []thread{
 	{
+		board: "news", who: "mochi", hoursAgo: 52,
+		title: "House rules 2.0: hide your spoilers, trades go in one thread",
+		body:  "Three new rules starting today:\n\n1. Hide spoilers when you talk about plots, scores or puzzle answers, and keep them out of titles.\n2. Second-hand trades go in the monthly trade thread, not in threads of their own.\n3. Reports get looked at within a day, so there's no need to argue in the thread.\n\nReply below if you disagree. We'll revisit at the end of the month.",
+		replies: []reply{
+			{"juniper", "Rule 1 was overdue. Someone put an ending in a title last week", 0},
+			{"pixel", "Could the trade thread be pinned? Scrolling for it is a pain", 0},
+			{"mochi", "Sure, next month's one will be", 2},
+		},
+		reactions: map[string][]string{"pixel": {"👍"}, "sam": {"👍"}, "nightowl": {"👍"}},
+	},
+	{
+		board: "office", who: "mochi", hoursAgo: 20,
+		title: "This week's reports",
+		body:  "Seven in total. Five were ads from the same account, now banned. The other two were an argument; both sides have been warned, so let's watch it.\n\nIf you handle a new one, note it below so we don't do it twice.",
+	},
+	{
 		board: "treehole", who: "sam", hoursAgo: 5,
 		title:     "Three years into my job and I suddenly don't want to do it at all",
 		body:      "Nothing specific. Coworkers are nice, pay is fine.\n\nBut my first thought every morning is \"ugh, work\", and my stomach starts hurting on Sunday evening. I've thought about quitting for six months, but I'm scared I'd never want to go back.\n\nSaying it here because I don't want people I know to find out.",
@@ -960,6 +1033,21 @@ var enThreads = []thread{
 		board: "games", who: "pixel", hoursAgo: 0.3,
 		title: "Finally won after ten losses in a row",
 		body:  "That's it. That's the post.",
+	},
+	{
+		board: "screen", who: "nightowl", hoursAgo: 16,
+		title: "Finished Fog Harbour. I had the killer by episode two (spoilers hidden)",
+		body:  "Is it worth it? Yes. Steady pace, and none of the eight episodes is filler.\n\nThe killer is ||old Joe the gatekeeper||. In episode two he says he has ||never set foot on a boat||, yet he has rope calluses.\n\n:::spoiler The finale and the extra scene\nThe lighthouse scene is a setup. Joe had already swapped the signal lamp.\n\n> The boat will come. Just not for you.\n\nThere is one more scene after the credits:\n\n- The boat was renamed, and the new name is in the newspaper from episode one\n- The daughter is holding the photo upside down\n:::\n\nWhich episode gave it away for you?",
+		replies: []reply{
+			{"pixel", "Five. ||He pours the tea with his left hand|| and it clicked", 0},
+			{"mochi", "Still watching, thank you for hiding the spoilers 😭", 0},
+			{"sam", ":::spoiler About the photo\nIt's upside down because there's writing on the back. Pause and you can read half an address.\n:::", 0},
+			{"nightowl", "@sam You're right! I went back and checked", 5},
+		},
+		comments: []comment{
+			{4, "pixel", "The address is ||the inn from episode one||", 0},
+		},
+		reactions: map[string][]string{"mochi": {"👍"}, "pixel": {"😮"}, "juniper": {"👍"}},
 	},
 	{
 		board: "screen", who: "juniper", hoursAgo: 20,
@@ -1393,7 +1481,7 @@ func seedGoneUser(ctx context.Context, svc *forum.Service, admin *ent.User, code
 	// 挑一个回复多、三天以上没人回的主题，回帖时间接在最后一楼后面，不把主题的"最后回复"往回拨。
 	th, err := svc.DB().Thread.Query().
 		Where(entthread.AnonymousEQ(false), entthread.LockedEQ(false), entthread.DeletedAtIsNil(),
-			entthread.IsWagerEQ(false), entthread.LastPostAtLT(now.Add(-72*time.Hour))).
+			entthread.IsWagerEQ(false), entthread.LastPostAtLT(now.Add(-72*time.Hour)), openThread).
 		Order(ent.Desc(entthread.FieldReplyCount), ent.Asc(entthread.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {
 		return nil
@@ -1454,7 +1542,7 @@ func seedWords(ctx context.Context, svc *forum.Service, admin, who *ent.User, la
 	}
 	// 回在最近有人回的主题里，时间接在最后一楼后面（不早于设好词表），不把"最后回复"往回拨。
 	th, err := svc.DB().Thread.Query().
-		Where(entthread.AnonymousEQ(false), entthread.LockedEQ(false), entthread.DeletedAtIsNil(), entthread.IsWagerEQ(false)).
+		Where(entthread.AnonymousEQ(false), entthread.LockedEQ(false), entthread.DeletedAtIsNil(), entthread.IsWagerEQ(false), openThread).
 		Order(ent.Desc(entthread.FieldLastPostAt), ent.Asc(entthread.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {
 		return nil
@@ -1517,9 +1605,9 @@ func seedReview(ctx context.Context, svc *forum.Service, admin *ent.User, lang s
 	if err != nil {
 		return fmt.Errorf("创建用户 %s：%w", rv.name, err)
 	}
-	// 回帖回在最近有人回的主题里；新主题发在第一个不匿名的版块。
+	// 回帖回在最近有人回的主题里；新主题发在第一个不匿名、谁都能发的版块。
 	th, err := svc.DB().Thread.Query().
-		Where(entthread.AnonymousEQ(false), entthread.LockedEQ(false), entthread.DeletedAtIsNil(), entthread.IsWagerEQ(false)).
+		Where(entthread.AnonymousEQ(false), entthread.LockedEQ(false), entthread.DeletedAtIsNil(), entthread.IsWagerEQ(false), openThread).
 		Order(ent.Desc(entthread.FieldLastPostAt), ent.Asc(entthread.FieldID)).First(ctx)
 	if err != nil {
 		return err
@@ -1530,7 +1618,7 @@ func seedReview(ctx context.Context, svc *forum.Service, admin *ent.User, lang s
 	}
 	var boardID int
 	for _, b := range boards {
-		if !b.Anonymous {
+		if !b.Anonymous && b.ThreadAccess == entboard.ThreadAccessAll && b.ViewAccess == entboard.ViewAccessAll {
 			boardID = b.ID
 			break
 		}

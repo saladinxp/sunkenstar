@@ -63,9 +63,10 @@ func (s *Server) commentBlock(ctx context.Context, postID, page int) (views.Comm
 }
 
 // commentViewer 是 HTMX 片段用的 Viewer：只需要知道是谁、能不能发言、屏蔽了谁。
-// 屏蔽名单读不出来时照常显示（只是不折起来）。
-func (s *Server) commentViewer(ctx context.Context) views.Viewer {
+// 屏蔽名单读不出来时照常显示（只是不折起来）。t 是评论所在的主题，带着版块。
+func (s *Server) commentViewer(ctx context.Context, t *ent.Thread) views.Viewer {
 	v := views.Viewer{User: currentUser(ctx)}
+	v.Denied = s.svc.ReplyDenied(v.User, t.Edges.Board)
 	if v.User != nil {
 		v.Muted = s.svc.CheckWrite(v.User) != nil
 		var err error
@@ -96,7 +97,7 @@ func (s *Server) livePost(w http.ResponseWriter, r *http.Request) (*ent.Post, *e
 		s.notFound(w, r)
 		return nil, nil, false
 	}
-	p, t, err := s.svc.PostWithThread(r.Context(), id)
+	p, t, err := s.svc.PostFor(r.Context(), id, currentUser(r.Context()))
 	if err != nil {
 		s.handleErr(w, r, err)
 		return nil, nil, false
@@ -124,7 +125,7 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(r.Context())))
+	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(r.Context(), t)))
 }
 
 func (s *Server) addComment(w http.ResponseWriter, r *http.Request) {
@@ -144,7 +145,11 @@ func (s *Server) addComment(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := s.svc.AddComment(ctx, currentUser(ctx), p.ID, body, replyTo)
 	var fe forum.FormError
+	var denied *forum.BoardDenied
 	switch {
+	case errors.As(err, &denied):
+		s.commentFailed(w, r, t, p, body, replyTo, views.DeniedText(ctx, denied), http.StatusForbidden)
+		return
 	case errors.As(err, &fe):
 		s.commentFailed(w, r, t, p, body, replyTo, fe["body"], http.StatusUnprocessableEntity)
 		return
@@ -178,7 +183,7 @@ func (s *Server) addComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.NewID = c.ID
-	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(ctx)))
+	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(ctx, t)))
 }
 
 // commentFailed 显示评论错误：HTMX 请求只把错误文字放进评论框下面，普通请求重新渲染整页，评论框打开、内容保留。
@@ -221,5 +226,5 @@ func (s *Server) deleteComment(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(ctx)))
+	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(ctx, t)))
 }

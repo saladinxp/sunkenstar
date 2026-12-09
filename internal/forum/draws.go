@@ -46,7 +46,7 @@ func (s *Service) Draw(ctx context.Context, actor *ent.User, threadID int, in Dr
 	}
 	var d *ent.Draw
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		t, err := s.threadTx(ctx, tx, threadID)
+		t, err := s.threadTx(ctx, tx, threadID, actor)
 		if err != nil {
 			return err
 		}

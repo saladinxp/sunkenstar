@@ -122,7 +122,7 @@ templ notifItem(n *ent.Notification) {
 					<span class="notif-title-text">{ n.Edges.Post.Edges.Thread.Title }</span>
 					<span class="notif-floor">{ floorLabel(ctx, n.Edges.Post.Floor) }</span>
 				</span>
-				<span class="notif-excerpt">{ notifExcerpt(n) }</span>
+				<span class="notif-excerpt">{ notifExcerpt(ctx, n) }</span>
 			</span>
 			if n.ReadAt == nil {
 				<span class="notif-dot" title={ i18n.T(ctx, "notif.unread") }><span class="sr-only">{ i18n.T(ctx, "notif.unread") }</span></span>

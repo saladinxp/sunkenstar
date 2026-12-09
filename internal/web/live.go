@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -171,6 +172,10 @@ func (s *Server) liveStream(w http.ResponseWriter, r *http.Request) {
 		// 先订阅再读最新楼层：中间有人回帖也不会漏，顶多多推一次（页面会去重）。
 		// 看不到的主题（删掉了、不是版主）不能订阅。
 		t, err := s.svc.ThreadFor(ctx, tid, me)
+		if errors.Is(err, forum.ErrLogin) {
+			http.Error(w, "login required", http.StatusForbidden) // 登录可见的版块；跳到登录页对长连接没有用
+			return
+		}
 		if err != nil {
 			s.handleErr(w, r, err)
 			return

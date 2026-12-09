@@ -159,6 +159,18 @@
       return;
     }
 
+    // 剧透菜单：选中了字就把它盖住（或者折叠起来），没选中时插入一个样子，占位的字选中着，直接打字就换掉。
+    var sp = t.closest && t.closest("[data-spoiler-insert]");
+    if (sp) {
+      var sta = $(sp.getAttribute("data-spoiler-insert")), sm = sp.closest("details");
+      if (sm) sm.open = false;
+      if (sta) {
+        insertSpoiler(sta, sp.hasAttribute("data-block"), sp.getAttribute("data-ph") || "");
+        sta.focus();
+      }
+      return;
+    }
+
     // 表情面板：点上面的表情包换一页；点表情插到光标处，面板留着可以接着点；贴纸单独插一行，插完收起来。
     var etab = t.closest && t.closest("[data-emo-tab]");
     if (etab) {
@@ -278,6 +290,30 @@
     draftSoon(ta.form);
   }
 
+  // 盖住选中的字：一句话的两边加 ||，一大段的（或者选中的字里有空行）放进 :::spoiler 折叠块。
+  function insertSpoiler(ta, block, ph) {
+    var v = ta.value, start = v.length, end = v.length;
+    if (ta.hasAttribute("data-touched")) { start = ta.selectionStart; end = ta.selectionEnd; }
+    // 选中的字两头的空白留在外面：竖线要挨着字才算。
+    while (start < end && /\s/.test(v.charAt(start))) start++;
+    while (end > start && /\s/.test(v.charAt(end - 1))) end--;
+    var before = v.slice(0, start), after = v.slice(end), text = v.slice(start, end) || ph;
+    var open = "||", close = "||";
+    if (block || /\n\s*\n/.test(text)) {
+      // 里面已经有折叠块时，外面这层多写一个冒号。
+      var fence = (text.match(/^ {0,3}:{3,}/gm) || []).reduce(function (n, f) { return Math.max(n, f.trim().length + 1); }, 3);
+      fence = new Array(fence + 1).join(":");
+      open = (before && !/\n$/.test(before) ? "\n" : "") + fence + "spoiler\n";
+      close = "\n" + fence + (after && !/^\n/.test(after) ? "\n" : "");
+    }
+    ta.value = before + open + text + close + after;
+    var from = before.length + open.length;
+    ta.setSelectionRange(from, from + text.length);
+    ta.setAttribute("data-touched", "");
+    grow(ta);
+    draftSoon(ta.form);
+  }
+
   // 把占位换成 md；md 为空时连同它那一行的换行一起去掉。用户已经删掉了占位就什么都不做。
   function replaceLine(ta, tag, md) {
     var v = ta.value, i = v.indexOf(tag);
@@ -332,9 +368,9 @@
     next();
   }
 
-  // 骰子和表情菜单要 JS 才能插入，没开 JS 时不显示。表情面板取回来以后填上"最近用过"。
+  // 骰子、剧透和表情菜单要 JS 才能插入，没开 JS 时不显示。表情面板取回来以后填上"最近用过"。
   function showDiceMenus(root) {
-    (root || document).querySelectorAll("[data-dice-menu], [data-emoji-menu]").forEach(function (m) { m.hidden = false; });
+    (root || document).querySelectorAll("[data-dice-menu], [data-spoiler-menu], [data-emoji-menu]").forEach(function (m) { m.hidden = false; });
     if (root && root.matches && root.matches("[data-emoji-picker]")) fillRecent(root);
     else (root || document).querySelectorAll("[data-emoji-picker]").forEach(fillRecent);
   }
@@ -408,7 +444,7 @@
 
   showUploadButtons();
   showDiceMenus();
-  document.addEventListener("htmx:load", function (e) { showUploadButtons(e.detail.elt); showDiceMenus(e.detail.elt); labelVideos(e.detail.elt); });
+  document.addEventListener("htmx:load", function (e) { showUploadButtons(e.detail.elt); showDiceMenus(e.detail.elt); labelVideos(e.detail.elt); coverSpoilers(e.detail.elt); });
 
   // 视频封面的读屏文字（"播放视频（会连接到 bilibili.com）"）。存进数据库的正文里没有要翻译的字，这里按界面语言补上。
   function labelVideos(root) {
@@ -420,6 +456,34 @@
     });
   }
   labelVideos();
+
+  // 盖住的一句话：读屏念"剧透，点开显示"，不念里面的字；点一下，或者聚焦以后按回车、空格才露出来。
+  function coverSpoilers(root) {
+    var label = document.body.getAttribute("data-spoiler-label") || "";
+    var each = function (s) {
+      if (s.classList.contains("open")) return;
+      s.setAttribute("role", "button");
+      s.setAttribute("aria-label", label);
+      s.title = label;
+    };
+    if (root && root.matches && root.matches(".spoiler")) each(root);
+    (root || document).querySelectorAll(".spoiler").forEach(each);
+  }
+  function openSpoiler(e) {
+    var s = e.target.closest && e.target.closest('.spoiler[role="button"]');
+    if (!s) return;
+    e.preventDefault(); // 剧透外面套着链接时，第一下只是揭开
+    s.classList.add("open");
+    s.removeAttribute("role");
+    s.removeAttribute("aria-label");
+    s.removeAttribute("title");
+    s.setAttribute("tabindex", "-1"); // 焦点留在这里，再按 Tab 从这里往后走
+  }
+  coverSpoilers();
+  document.addEventListener("click", openSpoiler);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") openSpoiler(e);
+  });
   document.addEventListener("focusin", function (e) {
     if (e.target.tagName === "TEXTAREA") e.target.setAttribute("data-touched", "");
   });

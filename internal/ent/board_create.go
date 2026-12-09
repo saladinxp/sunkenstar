@@ -119,6 +119,76 @@ func (_c *BoardCreate) SetNillableAnonymous(v *bool) *BoardCreate {
 	return _c
 }
 
+// SetViewAccess sets the "view_access" field.
+func (_c *BoardCreate) SetViewAccess(v board.ViewAccess) *BoardCreate {
+	_c.mutation.SetViewAccess(v)
+	return _c
+}
+
+// SetNillableViewAccess sets the "view_access" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableViewAccess(v *board.ViewAccess) *BoardCreate {
+	if v != nil {
+		_c.SetViewAccess(*v)
+	}
+	return _c
+}
+
+// SetThreadAccess sets the "thread_access" field.
+func (_c *BoardCreate) SetThreadAccess(v board.ThreadAccess) *BoardCreate {
+	_c.mutation.SetThreadAccess(v)
+	return _c
+}
+
+// SetNillableThreadAccess sets the "thread_access" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableThreadAccess(v *board.ThreadAccess) *BoardCreate {
+	if v != nil {
+		_c.SetThreadAccess(*v)
+	}
+	return _c
+}
+
+// SetReplyAccess sets the "reply_access" field.
+func (_c *BoardCreate) SetReplyAccess(v board.ReplyAccess) *BoardCreate {
+	_c.mutation.SetReplyAccess(v)
+	return _c
+}
+
+// SetNillableReplyAccess sets the "reply_access" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableReplyAccess(v *board.ReplyAccess) *BoardCreate {
+	if v != nil {
+		_c.SetReplyAccess(*v)
+	}
+	return _c
+}
+
+// SetMinLevel sets the "min_level" field.
+func (_c *BoardCreate) SetMinLevel(v int) *BoardCreate {
+	_c.mutation.SetMinLevel(v)
+	return _c
+}
+
+// SetNillableMinLevel sets the "min_level" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableMinLevel(v *int) *BoardCreate {
+	if v != nil {
+		_c.SetMinLevel(*v)
+	}
+	return _c
+}
+
+// SetMinDays sets the "min_days" field.
+func (_c *BoardCreate) SetMinDays(v int) *BoardCreate {
+	_c.mutation.SetMinDays(v)
+	return _c
+}
+
+// SetNillableMinDays sets the "min_days" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableMinDays(v *int) *BoardCreate {
+	if v != nil {
+		_c.SetMinDays(*v)
+	}
+	return _c
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (_c *BoardCreate) SetThreadCount(v int) *BoardCreate {
 	_c.mutation.SetThreadCount(v)
@@ -207,6 +277,26 @@ func (_c *BoardCreate) defaults() {
 		v := board.DefaultAnonymous
 		_c.mutation.SetAnonymous(v)
 	}
+	if _, ok := _c.mutation.ViewAccess(); !ok {
+		v := board.DefaultViewAccess
+		_c.mutation.SetViewAccess(v)
+	}
+	if _, ok := _c.mutation.ThreadAccess(); !ok {
+		v := board.DefaultThreadAccess
+		_c.mutation.SetThreadAccess(v)
+	}
+	if _, ok := _c.mutation.ReplyAccess(); !ok {
+		v := board.DefaultReplyAccess
+		_c.mutation.SetReplyAccess(v)
+	}
+	if _, ok := _c.mutation.MinLevel(); !ok {
+		v := board.DefaultMinLevel
+		_c.mutation.SetMinLevel(v)
+	}
+	if _, ok := _c.mutation.MinDays(); !ok {
+		v := board.DefaultMinDays
+		_c.mutation.SetMinDays(v)
+	}
 	if _, ok := _c.mutation.ThreadCount(); !ok {
 		v := board.DefaultThreadCount
 		_c.mutation.SetThreadCount(v)
@@ -258,6 +348,46 @@ func (_c *BoardCreate) check() error {
 	}
 	if _, ok := _c.mutation.Anonymous(); !ok {
 		return &ValidationError{Name: "anonymous", err: errors.New(`ent: missing required field "Board.anonymous"`)}
+	}
+	if _, ok := _c.mutation.ViewAccess(); !ok {
+		return &ValidationError{Name: "view_access", err: errors.New(`ent: missing required field "Board.view_access"`)}
+	}
+	if v, ok := _c.mutation.ViewAccess(); ok {
+		if err := board.ViewAccessValidator(v); err != nil {
+			return &ValidationError{Name: "view_access", err: fmt.Errorf(`ent: validator failed for field "Board.view_access": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ThreadAccess(); !ok {
+		return &ValidationError{Name: "thread_access", err: errors.New(`ent: missing required field "Board.thread_access"`)}
+	}
+	if v, ok := _c.mutation.ThreadAccess(); ok {
+		if err := board.ThreadAccessValidator(v); err != nil {
+			return &ValidationError{Name: "thread_access", err: fmt.Errorf(`ent: validator failed for field "Board.thread_access": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ReplyAccess(); !ok {
+		return &ValidationError{Name: "reply_access", err: errors.New(`ent: missing required field "Board.reply_access"`)}
+	}
+	if v, ok := _c.mutation.ReplyAccess(); ok {
+		if err := board.ReplyAccessValidator(v); err != nil {
+			return &ValidationError{Name: "reply_access", err: fmt.Errorf(`ent: validator failed for field "Board.reply_access": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.MinLevel(); !ok {
+		return &ValidationError{Name: "min_level", err: errors.New(`ent: missing required field "Board.min_level"`)}
+	}
+	if v, ok := _c.mutation.MinLevel(); ok {
+		if err := board.MinLevelValidator(v); err != nil {
+			return &ValidationError{Name: "min_level", err: fmt.Errorf(`ent: validator failed for field "Board.min_level": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.MinDays(); !ok {
+		return &ValidationError{Name: "min_days", err: errors.New(`ent: missing required field "Board.min_days"`)}
+	}
+	if v, ok := _c.mutation.MinDays(); ok {
+		if err := board.MinDaysValidator(v); err != nil {
+			return &ValidationError{Name: "min_days", err: fmt.Errorf(`ent: validator failed for field "Board.min_days": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.ThreadCount(); !ok {
 		return &ValidationError{Name: "thread_count", err: errors.New(`ent: missing required field "Board.thread_count"`)}
@@ -325,6 +455,26 @@ func (_c *BoardCreate) createSpec() (*Board, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Anonymous(); ok {
 		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)
 		_node.Anonymous = value
+	}
+	if value, ok := _c.mutation.ViewAccess(); ok {
+		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)
+		_node.ViewAccess = value
+	}
+	if value, ok := _c.mutation.ThreadAccess(); ok {
+		_spec.SetField(board.FieldThreadAccess, field.TypeEnum, value)
+		_node.ThreadAccess = value
+	}
+	if value, ok := _c.mutation.ReplyAccess(); ok {
+		_spec.SetField(board.FieldReplyAccess, field.TypeEnum, value)
+		_node.ReplyAccess = value
+	}
+	if value, ok := _c.mutation.MinLevel(); ok {
+		_spec.SetField(board.FieldMinLevel, field.TypeInt, value)
+		_node.MinLevel = value
+	}
+	if value, ok := _c.mutation.MinDays(); ok {
+		_spec.SetField(board.FieldMinDays, field.TypeInt, value)
+		_node.MinDays = value
 	}
 	if value, ok := _c.mutation.ThreadCount(); ok {
 		_spec.SetField(board.FieldThreadCount, field.TypeInt, value)
@@ -485,6 +635,78 @@ func (u *BoardUpsert) SetAnonymous(v bool) *BoardUpsert {
 // UpdateAnonymous sets the "anonymous" field to the value that was provided on create.
 func (u *BoardUpsert) UpdateAnonymous() *BoardUpsert {
 	u.SetExcluded(board.FieldAnonymous)
+	return u
+}
+
+// SetViewAccess sets the "view_access" field.
+func (u *BoardUpsert) SetViewAccess(v board.ViewAccess) *BoardUpsert {
+	u.Set(board.FieldViewAccess, v)
+	return u
+}
+
+// UpdateViewAccess sets the "view_access" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateViewAccess() *BoardUpsert {
+	u.SetExcluded(board.FieldViewAccess)
+	return u
+}
+
+// SetThreadAccess sets the "thread_access" field.
+func (u *BoardUpsert) SetThreadAccess(v board.ThreadAccess) *BoardUpsert {
+	u.Set(board.FieldThreadAccess, v)
+	return u
+}
+
+// UpdateThreadAccess sets the "thread_access" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateThreadAccess() *BoardUpsert {
+	u.SetExcluded(board.FieldThreadAccess)
+	return u
+}
+
+// SetReplyAccess sets the "reply_access" field.
+func (u *BoardUpsert) SetReplyAccess(v board.ReplyAccess) *BoardUpsert {
+	u.Set(board.FieldReplyAccess, v)
+	return u
+}
+
+// UpdateReplyAccess sets the "reply_access" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateReplyAccess() *BoardUpsert {
+	u.SetExcluded(board.FieldReplyAccess)
+	return u
+}
+
+// SetMinLevel sets the "min_level" field.
+func (u *BoardUpsert) SetMinLevel(v int) *BoardUpsert {
+	u.Set(board.FieldMinLevel, v)
+	return u
+}
+
+// UpdateMinLevel sets the "min_level" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateMinLevel() *BoardUpsert {
+	u.SetExcluded(board.FieldMinLevel)
+	return u
+}
+
+// AddMinLevel adds v to the "min_level" field.
+func (u *BoardUpsert) AddMinLevel(v int) *BoardUpsert {
+	u.Add(board.FieldMinLevel, v)
+	return u
+}
+
+// SetMinDays sets the "min_days" field.
+func (u *BoardUpsert) SetMinDays(v int) *BoardUpsert {
+	u.Set(board.FieldMinDays, v)
+	return u
+}
+
+// UpdateMinDays sets the "min_days" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateMinDays() *BoardUpsert {
+	u.SetExcluded(board.FieldMinDays)
+	return u
+}
+
+// AddMinDays adds v to the "min_days" field.
+func (u *BoardUpsert) AddMinDays(v int) *BoardUpsert {
+	u.Add(board.FieldMinDays, v)
 	return u
 }
 
@@ -653,6 +875,90 @@ func (u *BoardUpsertOne) SetAnonymous(v bool) *BoardUpsertOne {
 func (u *BoardUpsertOne) UpdateAnonymous() *BoardUpsertOne {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateAnonymous()
+	})
+}
+
+// SetViewAccess sets the "view_access" field.
+func (u *BoardUpsertOne) SetViewAccess(v board.ViewAccess) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetViewAccess(v)
+	})
+}
+
+// UpdateViewAccess sets the "view_access" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateViewAccess() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateViewAccess()
+	})
+}
+
+// SetThreadAccess sets the "thread_access" field.
+func (u *BoardUpsertOne) SetThreadAccess(v board.ThreadAccess) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetThreadAccess(v)
+	})
+}
+
+// UpdateThreadAccess sets the "thread_access" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateThreadAccess() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateThreadAccess()
+	})
+}
+
+// SetReplyAccess sets the "reply_access" field.
+func (u *BoardUpsertOne) SetReplyAccess(v board.ReplyAccess) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetReplyAccess(v)
+	})
+}
+
+// UpdateReplyAccess sets the "reply_access" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateReplyAccess() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateReplyAccess()
+	})
+}
+
+// SetMinLevel sets the "min_level" field.
+func (u *BoardUpsertOne) SetMinLevel(v int) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetMinLevel(v)
+	})
+}
+
+// AddMinLevel adds v to the "min_level" field.
+func (u *BoardUpsertOne) AddMinLevel(v int) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.AddMinLevel(v)
+	})
+}
+
+// UpdateMinLevel sets the "min_level" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateMinLevel() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateMinLevel()
+	})
+}
+
+// SetMinDays sets the "min_days" field.
+func (u *BoardUpsertOne) SetMinDays(v int) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetMinDays(v)
+	})
+}
+
+// AddMinDays adds v to the "min_days" field.
+func (u *BoardUpsertOne) AddMinDays(v int) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.AddMinDays(v)
+	})
+}
+
+// UpdateMinDays sets the "min_days" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateMinDays() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateMinDays()
 	})
 }
 
@@ -990,6 +1296,90 @@ func (u *BoardUpsertBulk) SetAnonymous(v bool) *BoardUpsertBulk {
 func (u *BoardUpsertBulk) UpdateAnonymous() *BoardUpsertBulk {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateAnonymous()
+	})
+}
+
+// SetViewAccess sets the "view_access" field.
+func (u *BoardUpsertBulk) SetViewAccess(v board.ViewAccess) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetViewAccess(v)
+	})
+}
+
+// UpdateViewAccess sets the "view_access" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateViewAccess() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateViewAccess()
+	})
+}
+
+// SetThreadAccess sets the "thread_access" field.
+func (u *BoardUpsertBulk) SetThreadAccess(v board.ThreadAccess) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetThreadAccess(v)
+	})
+}
+
+// UpdateThreadAccess sets the "thread_access" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateThreadAccess() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateThreadAccess()
+	})
+}
+
+// SetReplyAccess sets the "reply_access" field.
+func (u *BoardUpsertBulk) SetReplyAccess(v board.ReplyAccess) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetReplyAccess(v)
+	})
+}
+
+// UpdateReplyAccess sets the "reply_access" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateReplyAccess() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateReplyAccess()
+	})
+}
+
+// SetMinLevel sets the "min_level" field.
+func (u *BoardUpsertBulk) SetMinLevel(v int) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetMinLevel(v)
+	})
+}
+
+// AddMinLevel adds v to the "min_level" field.
+func (u *BoardUpsertBulk) AddMinLevel(v int) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.AddMinLevel(v)
+	})
+}
+
+// UpdateMinLevel sets the "min_level" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateMinLevel() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateMinLevel()
+	})
+}
+
+// SetMinDays sets the "min_days" field.
+func (u *BoardUpsertBulk) SetMinDays(v int) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetMinDays(v)
+	})
+}
+
+// AddMinDays adds v to the "min_days" field.
+func (u *BoardUpsertBulk) AddMinDays(v int) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.AddMinDays(v)
+	})
+}
+
+// UpdateMinDays sets the "min_days" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateMinDays() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateMinDays()
 	})
 }
 

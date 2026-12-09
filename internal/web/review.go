@@ -52,7 +52,7 @@ func (s *Server) heldViews(ctx context.Context, hs []*ent.HeldPost) ([]views.Hel
 func (s *Server) replyHeld(w http.ResponseWriter, r *http.Request, threadID int, h *ent.HeldPost) {
 	ctx := r.Context()
 	draftDone(w, r, views.DraftReply(threadID))
-	t, err := s.svc.Thread(ctx, threadID)
+	t, err := s.svc.ThreadFor(ctx, threadID, currentUser(ctx))
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
@@ -224,6 +224,7 @@ func (s *Server) reviewGone(w http.ResponseWriter, r *http.Request, id int) {
 // approveError 把通过时发帖失败的原因翻译成一句话。认不出来的返回空。
 func approveError(ctx context.Context, err error) string {
 	var fe forum.FormError
+	var denied *forum.BoardDenied
 	switch {
 	case errors.As(err, &fe):
 		for _, k := range []string{"body", "title", "board", "poll_options", "poll_question", "wager_options", "wager_question", "wager_closes", "poll_max", "poll_days"} {
@@ -240,6 +241,8 @@ func approveError(ctx context.Context, err error) string {
 		return i18n.T(ctx, "review.err_muted")
 	case errors.Is(err, forum.ErrUnverified):
 		return i18n.T(ctx, "review.err_unverified")
+	case errors.As(err, &denied):
+		return i18n.T(ctx, "review.err_denied")
 	case errors.Is(err, forum.ErrNotFound):
 		return i18n.T(ctx, "review.err_gone_thread")
 	}

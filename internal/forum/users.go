@@ -288,13 +288,18 @@ func (s *Service) UserByNameAny(ctx context.Context, name string) (*ent.User, er
 	return u, err
 }
 
-// liveThread 是"没删的主题"，withAnon 为 false 时再去掉匿名主题。
-func liveThread(withAnon bool) []predicate.Thread {
-	ps := []predicate.Thread{thread.DeletedAtIsNil()}
-	if !withAnon {
+// profileThreads 是 viewer（游客是 0）看 userID 的个人主页时算进去的主题：没删的、他看得到的版块里的，
+// 看别人的主页时再去掉匿名主题。
+func (s *Service) profileThreads(ctx context.Context, userID, viewer int) ([]predicate.Thread, error) {
+	hidden, err := s.hiddenFrom(ctx, viewer)
+	if err != nil {
+		return nil, err
+	}
+	ps := append(outside(hidden), thread.DeletedAtIsNil())
+	if viewer != userID {
 		ps = append(ps, thread.Anonymous(false))
 	}
-	return ps
+	return ps, nil
 }
 
 // UserStats 是个人主页上的几个数字。已删除的主题和楼层不算。
@@ -309,11 +314,15 @@ const UserRepliesPerPage = 20
 
 // UserReplies 返回一个人回过的楼层（不含自己开的 1 楼），最新的在前，带主题和版块。
 // 已删除的楼层和已删除主题里的楼层不算，和 UserStatsOf 里的回复数对得上。第二个值表示后面还有没有。
-// withAnon 为 false 时不要匿名主题里的楼层（别人看的时候）。
-func (s *Service) UserReplies(ctx context.Context, userID, page int, withAnon bool) ([]*ent.Post, bool, error) {
+// viewer 是在看的人（游客是 0）：不是本人时不要匿名主题里的楼层，他看不到的版块里的也不要。
+func (s *Service) UserReplies(ctx context.Context, userID, page, viewer int) ([]*ent.Post, bool, error) {
 	page = max(page, 1)
+	threads, err := s.profileThreads(ctx, userID, viewer)
+	if err != nil {
+		return nil, false, err
+	}
 	ps, err := s.db.Post.Query().
-		Where(post.AuthorID(userID), post.DeletedAtIsNil(), post.FloorGT(1), post.HasThreadWith(liveThread(withAnon)...)).
+		Where(post.AuthorID(userID), post.DeletedAtIsNil(), post.FloorGT(1), post.HasThreadWith(threads...)).
 		WithThread(func(q *ent.ThreadQuery) { q.WithBoard() }).
 		Order(post.ByCreatedAt(entsql.OrderDesc()), post.ByID(entsql.OrderDesc())).
 		Offset((page - 1) * UserRepliesPerPage).
@@ -329,17 +338,20 @@ func (s *Service) UserReplies(ctx context.Context, userID, page int, withAnon bo
 	return ps, more, nil
 }
 
-// UserStatsOf 统计一个人的主题数、回帖数和收到的回应数。withAnon 为 false 时匿名主题里的不算（别人看的时候），
-// 免得数字和列表对不上、露出他在匿名版块发过多少。
-func (s *Service) UserStatsOf(ctx context.Context, userID int, withAnon bool) (UserStats, error) {
+// UserStatsOf 统计一个人的主题数、回帖数和收到的回应数给 viewer（游客是 0）看。别人看的时候匿名主题里的不算，
+// 他看不到的版块里的也不算，免得数字和列表对不上、露出他在那里发过多少。
+func (s *Service) UserStatsOf(ctx context.Context, userID, viewer int) (UserStats, error) {
 	var st UserStats
-	var err error
+	threads, err := s.profileThreads(ctx, userID, viewer)
+	if err != nil {
+		return st, err
+	}
 	if st.Threads, err = s.db.Thread.Query().
-		Where(append(liveThread(withAnon), thread.AuthorID(userID))...).
+		Where(thread.And(threads...), thread.AuthorID(userID)).
 		Count(ctx); err != nil {
 		return st, err
 	}
-	live := []predicate.Post{post.AuthorID(userID), post.DeletedAtIsNil(), post.HasThreadWith(liveThread(withAnon)...)}
+	live := []predicate.Post{post.AuthorID(userID), post.DeletedAtIsNil(), post.HasThreadWith(threads...)}
 	if st.Replies, err = s.db.Post.Query().
 		Where(append(live, post.FloorGT(1))...).
 		Count(ctx); err != nil {

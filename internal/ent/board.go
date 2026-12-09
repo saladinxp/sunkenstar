@@ -33,6 +33,16 @@ type Board struct {
 	Position int `json:"position,omitempty"`
 	// Anonymous holds the value of the "anonymous" field.
 	Anonymous bool `json:"anonymous,omitempty"`
+	// ViewAccess holds the value of the "view_access" field.
+	ViewAccess board.ViewAccess `json:"view_access,omitempty"`
+	// ThreadAccess holds the value of the "thread_access" field.
+	ThreadAccess board.ThreadAccess `json:"thread_access,omitempty"`
+	// ReplyAccess holds the value of the "reply_access" field.
+	ReplyAccess board.ReplyAccess `json:"reply_access,omitempty"`
+	// MinLevel holds the value of the "min_level" field.
+	MinLevel int `json:"min_level,omitempty"`
+	// MinDays holds the value of the "min_days" field.
+	MinDays int `json:"min_days,omitempty"`
 	// ThreadCount holds the value of the "thread_count" field.
 	ThreadCount int `json:"thread_count,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -66,9 +76,9 @@ func (*Board) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case board.FieldAnonymous:
 			values[i] = new(sql.NullBool)
-		case board.FieldID, board.FieldPosition, board.FieldThreadCount:
+		case board.FieldID, board.FieldPosition, board.FieldMinLevel, board.FieldMinDays, board.FieldThreadCount:
 			values[i] = new(sql.NullInt64)
-		case board.FieldSlug, board.FieldName, board.FieldDescription, board.FieldColor:
+		case board.FieldSlug, board.FieldName, board.FieldDescription, board.FieldColor, board.FieldViewAccess, board.FieldThreadAccess, board.FieldReplyAccess:
 			values[i] = new(sql.NullString)
 		case board.FieldCreatedAt, board.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -141,6 +151,36 @@ func (_m *Board) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Anonymous = value.Bool
 			}
+		case board.FieldViewAccess:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field view_access", values[i])
+			} else if value.Valid {
+				_m.ViewAccess = board.ViewAccess(value.String)
+			}
+		case board.FieldThreadAccess:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field thread_access", values[i])
+			} else if value.Valid {
+				_m.ThreadAccess = board.ThreadAccess(value.String)
+			}
+		case board.FieldReplyAccess:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field reply_access", values[i])
+			} else if value.Valid {
+				_m.ReplyAccess = board.ReplyAccess(value.String)
+			}
+		case board.FieldMinLevel:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field min_level", values[i])
+			} else if value.Valid {
+				_m.MinLevel = int(value.Int64)
+			}
+		case board.FieldMinDays:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field min_days", values[i])
+			} else if value.Valid {
+				_m.MinDays = int(value.Int64)
+			}
 		case board.FieldThreadCount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field thread_count", values[i])
@@ -211,6 +251,21 @@ func (_m *Board) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("anonymous=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Anonymous))
+	builder.WriteString(", ")
+	builder.WriteString("view_access=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ViewAccess))
+	builder.WriteString(", ")
+	builder.WriteString("thread_access=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ThreadAccess))
+	builder.WriteString(", ")
+	builder.WriteString("reply_access=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ReplyAccess))
+	builder.WriteString(", ")
+	builder.WriteString("min_level=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MinLevel))
+	builder.WriteString(", ")
+	builder.WriteString("min_days=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MinDays))
 	builder.WriteString(", ")
 	builder.WriteString("thread_count=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ThreadCount))

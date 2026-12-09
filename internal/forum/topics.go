@@ -120,9 +120,13 @@ func (s *Service) topicFor(ctx context.Context, day string) (Topic, bool) {
 	return t, true
 }
 
-// TopicThreads 是某一天的话题帖（没删的），最新的在前，最多 limit 个；还有一共几个。
+// TopicThreads 是某一天的话题帖（没删的，只算谁都能看的版块），最新的在前，最多 limit 个；还有一共几个。
 func (s *Service) TopicThreads(ctx context.Context, day string, limit int) ([]*ent.Thread, int, error) {
-	q := s.db.Thread.Query().Where(thread.TopicDay(day), thread.DeletedAtIsNil())
+	hidden, err := s.hiddenFrom(ctx, 0)
+	if err != nil {
+		return nil, 0, err
+	}
+	q := s.db.Thread.Query().Where(append(outside(hidden), thread.TopicDay(day), thread.DeletedAtIsNil())...)
 	n, err := q.Clone().Count(ctx)
 	if err != nil || n == 0 {
 		return nil, n, err

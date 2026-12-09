@@ -187,7 +187,8 @@ func (d NewThreadData) anonSelected() bool {
 			return b.Anonymous
 		}
 	}
-	return len(d.Boards) > 0 && d.BoardID == 0 && d.Boards[0].Anonymous
+	b := d.first()
+	return d.BoardID == 0 && b != nil && b.Anonymous
 }
 
 // URL 是这个人的个人主页地址；匿名时为空。

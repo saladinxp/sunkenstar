@@ -98,8 +98,8 @@ func (s *Service) lockConversation(ctx context.Context, tx *ent.Tx, id int) erro
 	return s.lockRows(ctx, tx, conversation.Table, forNoKeyUpdate, id)
 }
 
-// threadTx 在事务里锁住主题再读出来。
-func (s *Service) threadTx(ctx context.Context, tx *ent.Tx, id int) (*ent.Thread, error) {
+// threadTx 在事务里锁住主题再读出来，带着版块。viewer 是在操作的人：看不到这个版块时当作没有这个主题（见 access.go）。
+func (s *Service) threadTx(ctx context.Context, tx *ent.Tx, id int, viewer *ent.User) (*ent.Thread, error) {
 	if err := s.lockRows(ctx, tx, thread.Table, forNoKeyUpdate, id); err != nil {
 		return nil, err
 	}
@@ -107,11 +107,17 @@ func (s *Service) threadTx(ctx context.Context, tx *ent.Tx, id int) (*ent.Thread
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
 	}
-	return t, err
+	if err != nil {
+		return nil, err
+	}
+	if err := seeThread(ctx, tx.Client(), viewer, t); err != nil {
+		return nil, err
+	}
+	return t, nil
 }
 
-// postAndThread 在事务里锁住楼层所在的主题，再把楼层和主题读出来。
-func (s *Service) postAndThread(ctx context.Context, tx *ent.Tx, postID int) (*ent.Post, *ent.Thread, error) {
+// postAndThread 在事务里锁住楼层所在的主题，再把楼层和主题读出来。viewer 看不到时和 threadTx 一样当作没有。
+func (s *Service) postAndThread(ctx context.Context, tx *ent.Tx, postID int, viewer *ent.User) (*ent.Post, *ent.Thread, error) {
 	p, err := tx.Post.Get(ctx, postID)
 	if ent.IsNotFound(err) {
 		return nil, nil, ErrNotFound
@@ -119,7 +125,7 @@ func (s *Service) postAndThread(ctx context.Context, tx *ent.Tx, postID int) (*e
 	if err != nil {
 		return nil, nil, err
 	}
-	t, err := s.threadTx(ctx, tx, p.ThreadID)
+	t, err := s.threadTx(ctx, tx, p.ThreadID, viewer)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -19,8 +19,13 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		TitleOnly: q.Get("in") == "title",
 		Page:      max(atoi(q.Get("page"), 1), 1),
 	}
+	me := currentUser(ctx)
+	viewer := 0
+	if me != nil {
+		viewer = me.ID
+	}
 	var err error
-	if d.Boards, err = s.svc.Boards(ctx); err != nil {
+	if d.Boards, err = s.svc.ViewableBoards(ctx, me); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -31,7 +36,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		if !s.allow(s.searchLimit, r) {
 			status, d.Err = http.StatusTooManyRequests, i18n.T(ctx, "err.rate_limited")
 		} else if d.Results, d.Terms, d.HasMore, err = s.svc.Search(ctx, forum.SearchOptions{
-			Query: d.Query, BoardID: d.BoardID, TitleOnly: d.TitleOnly, Page: d.Page,
+			Query: d.Query, BoardID: d.BoardID, TitleOnly: d.TitleOnly, Page: d.Page, Viewer: viewer,
 		}); err != nil {
 			s.serverError(w, r, err)
 			return

@@ -196,6 +196,8 @@ type ListData struct {
 	Today *TodayData // 首页第一页顶上的"今日看点"（一分钟缓存），没有话题也没有最佳楼层时为 nil
 
 	LoggedIn bool // 登录了：排序多一个"关注"
+
+	Denied *forum.BoardDenied // 版块页：看的人为什么不能在这个版块发主题，能发时为 nil
 }
 
 // sorts 是列表上的排序标签：登录了多一个"关注"。
@@ -433,7 +435,7 @@ func replyChip(ctx context.Context, t *ent.Thread, p *ent.Post) string {
 // Quote 是点"引用"时放进回复框的 Markdown：作者、楼层号（链接到那一楼）和原文摘要。
 // 匿名主题里写的是代号（加粗，不带 @，免得变成提到某个真实的用户）。
 func Quote(ctx context.Context, t *ent.Thread, p *ent.Post) string {
-	l := forum.QuoteLabels{Image: i18n.T(ctx, "quote.image"), Code: i18n.T(ctx, "quote.code")}
+	l := quoteLabels(ctx)
 	if w := who(ctx, t, p.Edges.Author); w.Anon {
 		return forum.QuoteTextAnon(w.Name, p.Floor, floorURL(t.ID, p.Floor), p.Body, l)
 	}
@@ -635,6 +637,7 @@ type Viewer struct {
 	Page       int                    // 正在看第几页（收藏按钮没开 JS 时提交完回到这一页）
 	Tippers    map[int][]forum.Tipper // 楼层 ID → 给这层楼打赏过的人（打赏多的在前）
 	TipLeft    int                    // 看的人今天还能打赏多少星砂
+	Denied     *forum.BoardDenied     // 这个版块不让他回帖的原因，让回时为 nil
 }
 
 // PostBadges 是楼层头部最多显示几枚小勋章。
@@ -670,9 +673,9 @@ func (v Viewer) canReplyComment(t *ent.Thread, p *ent.Post, c *ent.Comment) bool
 	return v.canComment(t, p) && c.AuthorID != v.User.ID
 }
 
-// canReply 表示能回复：登录了、没被禁言、主题没删除，而且没锁定或者自己是版主。
+// canReply 表示能回复：登录了、没被禁言、版块让他回、主题没删除，而且没锁定或者自己是版主。
 func (v Viewer) canReply(t *ent.Thread) bool {
-	return v.User != nil && !v.Muted && t.DeletedAt == nil && (!t.Locked || v.modIn(t))
+	return v.User != nil && !v.Muted && v.Denied == nil && t.DeletedAt == nil && (!t.Locked || v.modIn(t))
 }
 
 // canReport 表示显示"举报"：登录的普通成员看别人还在的楼层。版主直接处理，不用举报。
@@ -722,8 +725,11 @@ func deletedKey(p *ent.Post) string {
 	return "post.deleted_mod"
 }
 
-// canShowReply 表示侧栏和底部要不要显示回复入口（游客也显示，点了去登录）。
+// canShowReply 表示侧栏和底部要不要显示回复入口（游客也显示，点了去登录）。版块不让他回帖时不显示。
 func (d ThreadData) canShowReply() bool {
+	if no := d.Viewer.Denied; no != nil && (no.Staff || d.Viewer.User != nil) {
+		return false
+	}
 	return d.Thread.DeletedAt == nil && (!d.Thread.Locked || d.Viewer.modIn(d.Thread))
 }
 
@@ -930,17 +936,20 @@ func notifURL(n *ent.Notification) string {
 	return floorURL(p.ThreadID, p.Floor)
 }
 
-// notifExcerpt 是通知里内容的一小段（Markdown 原文，压成一行）：楼中楼的通知是那条评论，其他是楼层。
-func notifExcerpt(n *ent.Notification) string {
+// notifExcerpt 是通知里内容的一小段（Markdown 原文，压成一行，剧透盖住）：楼中楼的通知是那条评论，其他是楼层。
+func notifExcerpt(ctx context.Context, n *ent.Notification) string {
 	body := n.Edges.Post.Body
 	if c := n.Edges.Comment; c != nil {
 		body = c.Body
+		if strings.Contains(body, "||") { // 可能有剧透：楼中楼的写法和楼层不完全一样，从渲染好的里面取
+			body = forum.PlainText(c.BodyHTML)
+		}
 	}
-	s := strings.Join(strings.Fields(body), " ")
-	if utf8.RuneCountInString(s) <= 120 {
-		return s
-	}
-	return string([]rune(s)[:120]) + "…"
+	return forum.NotifyExcerpt(body, 120, quoteLabels(ctx))
+}
+
+func quoteLabels(ctx context.Context) forum.QuoteLabels {
+	return forum.QuoteLabels{Image: i18n.T(ctx, "quote.image"), Code: i18n.T(ctx, "quote.code")}
 }
 
 // bellTitle 是铃铛的提示文字：有未读时带上数字。
@@ -1040,6 +1049,7 @@ func banDurations() []string { return forum.BanDurations }
 // NewThreadData 是发帖页。
 type NewThreadData struct {
 	Boards  []*ent.Board
+	Denied  map[int]*forum.BoardDenied // 版块 ID → 不能在那里发主题的原因，能发的不在里面
 	BoardID int
 	Title   string
 	Body    string
@@ -1110,6 +1120,7 @@ type AuthData struct {
 	Banned    *forum.BannedError // 登录的账号被封禁了
 	Passkey   bool               // 这个地址上能用 Passkey 登录（HTTPS 加域名，或者 localhost）
 	OAuth     []OAuthButton      // 配好了的第三方登录
+	ForBoard  bool               // 游客打开了登录可见的版块：说明登录以后就能看
 	Moved     bool               // 安装向导刚从旧站搬完数据：提示用原来的账号登录
 	Mode      string             // 注册方式：open、invite、closed，见 forum.RegisterModes
 	Invite    string             // 邀请码：从邀请链接带来的，或者填过的
@@ -1702,6 +1713,9 @@ type BoardForm struct {
 	Slug, Name, Description, Color string
 	Position                       int
 	Anonymous                      bool
+
+	View, Thread, Reply string // 谁能看、谁能发主题、谁能回帖
+	MinLevel, MinDays   int    // "达到门槛的人"的门槛
 }
 
 // ---- 链接 ----
@@ -2283,7 +2297,7 @@ func replyThreadTitle(p *ent.Post) string {
 // replyExcerpt 是个人主页上一条回复的摘要：不带被引用的原文，图片、代码块显示成标记。
 // 整层只有引用时退回到渲染后的纯文字。
 func replyExcerpt(ctx context.Context, p *ent.Post) string {
-	if s := forum.Excerpt(p.Body, forum.QuoteLabels{Image: i18n.T(ctx, "quote.image"), Code: i18n.T(ctx, "quote.code")}); s != "" {
+	if s := forum.Excerpt(p.Body, quoteLabels(ctx)); s != "" {
 		return s
 	}
 	s := forum.PlainText(p.BodyHTML)

@@ -303,9 +303,14 @@ func (s *Service) UserBadges(ctx context.Context, userID int) ([]EarnedBadge, er
 	}
 	where := map[int]*ent.Post{}
 	if len(postIDs) > 0 {
+		hidden, err := s.hiddenFrom(ctx, 0)
+		if err != nil {
+			return nil, err
+		}
 		ps, err := s.db.Post.Query().
 			// 匿名主题里的楼层不给链接（比如"人缘好"正好在匿名楼层上凑满）：勋章墙上链过去就知道那层是谁的了。
-			Where(post.IDIn(postIDs...), post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil(), thread.Anonymous(false))).
+			// 勋章墙谁都能看，所以不是谁都能看的版块里的也不给。
+			Where(post.IDIn(postIDs...), post.DeletedAtIsNil(), post.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil(), thread.Anonymous(false))...)).
 			Select(post.FieldThreadID, post.FieldFloor).
 			All(ctx)
 		if err != nil {

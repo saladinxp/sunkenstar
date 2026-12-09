@@ -26,7 +26,7 @@ templ ListPage(p Page, d ListData) {
 				@museList(p, d)
 		}
 		if p.canPost() {
-			<a class="fab" href={ newThreadURL(d.Board) } title={ i18n.T(ctx, "nav.new") } aria-label={ i18n.T(ctx, "nav.new") }>
+			<a class="fab" href={ d.postURL() } title={ i18n.T(ctx, "nav.new") } aria-label={ i18n.T(ctx, "nav.new") }>
 				<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>
 			</a>
 		}
@@ -44,7 +44,7 @@ templ museList(p Page, d ListData) {
 	<div class="m-grid">
 		<section class="m-main">
 			if d.Board != nil {
-				@BoardHero(d.Board, d.Mods, true)
+				@BoardHero(d.Board, d.Mods, d.Denied, true)
 			} else {
 				@todayStrip(p, d.Today)
 				@museSecHead(d)
@@ -61,6 +61,7 @@ templ museList(p Page, d ListData) {
 					for _, b := range d.Boards {
 						<a href={ listURL(boardURL(b.Slug), d.Sort, 1) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
 							{ b.Name }
+							@boardLock(b)
 							<span class="num">{ itoa(b.ThreadCount) }</span>
 						</a>
 					}
@@ -85,6 +86,7 @@ templ museList(p Page, d ListData) {
 							<span class="w-board-text">
 								<b>
 									{ b.Name }
+									@boardLock(b)
 									if b.Anonymous {
 										<span class="w-board-anon" title={ i18n.T(ctx, "anon.board") }>
 											@anonMask(12)
@@ -344,7 +346,7 @@ templ nanoList(p Page, d ListData) {
 	}
 	@todayStrip(p, d.Today)
 	if d.Board != nil {
-		@BoardHero(d.Board, d.Mods, true)
+		@BoardHero(d.Board, d.Mods, d.Denied, true)
 	}
 	<div class={ "n-dir", templ.KV("n-dir-board", d.Board != nil) }>
 		if d.Board == nil {
@@ -359,7 +361,10 @@ templ nanoList(p Page, d ListData) {
 		<nav class="seg n-boards">
 			<a href={ listURL("/", d.Sort, 1) } class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
 			for _, b := range d.Boards {
-				<a href={ listURL(boardURL(b.Slug), d.Sort, 1) } class={ templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>{ b.Name }</a>
+				<a href={ listURL(boardURL(b.Slug), d.Sort, 1) } class={ templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+					{ b.Name }
+					@boardLock(b)
+				</a>
 			}
 		</nav>
 		@sortSeg(d)
@@ -440,7 +445,7 @@ templ threadCard(t *ent.Thread, d ListData) {
 templ cleanList(p Page, d ListData) {
 	<div class="layout">
 		<aside class="side">
-			<a class="btn btn-primary btn-block" href={ newThreadURL(d.Board) }>
+			<a class="btn btn-primary btn-block" href={ d.postURL() }>
 				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
 				{ i18n.T(ctx, "nav.new") }
 			</a>
@@ -456,6 +461,7 @@ templ cleanList(p Page, d ListData) {
 					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
 						<span class="side-ico" aria-hidden="true"></span>
 						<span class="side-name">{ b.Name }</span>
+						@boardLock(b)
 						<span class="num">{ fmtNum(ctx, b.ThreadCount) }</span>
 					</a>
 				}
@@ -467,12 +473,15 @@ templ cleanList(p Page, d ListData) {
 			}
 			@todayStrip(p, d.Today)
 			if d.Board != nil {
-				@BoardHero(d.Board, d.Mods, false)
+				@BoardHero(d.Board, d.Mods, d.Denied, false)
 			}
 			<nav class="board-strip">
 				<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
 				for _, b := range d.Boards {
-					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>{ b.Name }</a>
+					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+						{ b.Name }
+						@boardLock(b)
+					</a>
 				}
 			</nav>
 			<div class="toolbar">
@@ -543,7 +552,10 @@ templ tideList(p Page, d ListData) {
 			<nav class="board-strip" aria-label={ i18n.T(ctx, "sidebar.boards") }>
 				<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "nav.all") }</a>
 				for _, b := range d.Boards {
-					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>{ b.Name }</a>
+					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+						{ b.Name }
+						@boardLock(b)
+					</a>
 				}
 			</nav>
 			@todayStrip(p, d.Today)
@@ -556,6 +568,7 @@ templ tideList(p Page, d ListData) {
 							if b.Description != "" {
 								<p>{ b.Description }</p>
 							}
+							@boardAccessNote(b, d.Denied)
 							@boardAnonNote(b)
 							@boardModsLine(d.Mods)
 						</div>
@@ -602,6 +615,7 @@ templ tideList(p Page, d ListData) {
 						<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
 							<span class="tb-dot" aria-hidden="true"></span>
 							<span class="tb-name">{ b.Name }</span>
+							@boardLock(b)
 							<span class="tb-num">{ fmtNum(ctx, b.ThreadCount) }</span>
 						</a>
 					}
@@ -779,7 +793,8 @@ templ threadRows(d ListData) {
 
 // BoardHero 是版块页顶上的版块介绍，色条用版块自己的颜色。
 // 下面列出版块版主（mods）；右边是主题数；post 为真时再放一个"在本版发帖"（简约风格左栏已经有发帖按钮，就不放）。
-templ BoardHero(b *ent.Board, mods []*ent.User, post bool) {
+// denied 是看的人为什么不能在这里发主题：不能发时没有按钮，权限说明里写着要什么条件。
+templ BoardHero(b *ent.Board, mods []*ent.User, denied *forum.BoardDenied, post bool) {
 	<section class={ "board-hero", "hud", boardVar(b.Color) }>
 		<div class="board-hero-text">
 			<p class="chip-mono">BOARD / { b.Slug }</p>
@@ -787,12 +802,13 @@ templ BoardHero(b *ent.Board, mods []*ent.User, post bool) {
 			if b.Description != "" {
 				<p class="board-hero-desc">{ b.Description }</p>
 			}
+			@boardAccessNote(b, denied)
 			@boardAnonNote(b)
 			@boardModsLine(mods)
 		</div>
 		<div class="board-hero-side">
 			<p class="board-hero-num"><b>{ fmtNum(ctx, b.ThreadCount) }</b><span>{ i18n.T(ctx, "hero.threads") }</span></p>
-			if post {
+			if post && denied == nil {
 				<a class="btn btn-primary btn-sm" href={ newThreadURL(b) }>
 					<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path></svg>
 					{ i18n.T(ctx, "board.post_here") }

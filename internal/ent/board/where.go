@@ -95,6 +95,16 @@ func Anonymous(v bool) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldAnonymous, v))
 }
 
+// MinLevel applies equality check predicate on the "min_level" field. It's identical to MinLevelEQ.
+func MinLevel(v int) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldMinLevel, v))
+}
+
+// MinDays applies equality check predicate on the "min_days" field. It's identical to MinDaysEQ.
+func MinDays(v int) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldMinDays, v))
+}
+
 // ThreadCount applies equality check predicate on the "thread_count" field. It's identical to ThreadCountEQ.
 func ThreadCount(v int) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldThreadCount, v))
@@ -488,6 +498,146 @@ func AnonymousEQ(v bool) predicate.Board {
 // AnonymousNEQ applies the NEQ predicate on the "anonymous" field.
 func AnonymousNEQ(v bool) predicate.Board {
 	return predicate.Board(sql.FieldNEQ(FieldAnonymous, v))
+}
+
+// ViewAccessEQ applies the EQ predicate on the "view_access" field.
+func ViewAccessEQ(v ViewAccess) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldViewAccess, v))
+}
+
+// ViewAccessNEQ applies the NEQ predicate on the "view_access" field.
+func ViewAccessNEQ(v ViewAccess) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldViewAccess, v))
+}
+
+// ViewAccessIn applies the In predicate on the "view_access" field.
+func ViewAccessIn(vs ...ViewAccess) predicate.Board {
+	return predicate.Board(sql.FieldIn(FieldViewAccess, vs...))
+}
+
+// ViewAccessNotIn applies the NotIn predicate on the "view_access" field.
+func ViewAccessNotIn(vs ...ViewAccess) predicate.Board {
+	return predicate.Board(sql.FieldNotIn(FieldViewAccess, vs...))
+}
+
+// ThreadAccessEQ applies the EQ predicate on the "thread_access" field.
+func ThreadAccessEQ(v ThreadAccess) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldThreadAccess, v))
+}
+
+// ThreadAccessNEQ applies the NEQ predicate on the "thread_access" field.
+func ThreadAccessNEQ(v ThreadAccess) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldThreadAccess, v))
+}
+
+// ThreadAccessIn applies the In predicate on the "thread_access" field.
+func ThreadAccessIn(vs ...ThreadAccess) predicate.Board {
+	return predicate.Board(sql.FieldIn(FieldThreadAccess, vs...))
+}
+
+// ThreadAccessNotIn applies the NotIn predicate on the "thread_access" field.
+func ThreadAccessNotIn(vs ...ThreadAccess) predicate.Board {
+	return predicate.Board(sql.FieldNotIn(FieldThreadAccess, vs...))
+}
+
+// ReplyAccessEQ applies the EQ predicate on the "reply_access" field.
+func ReplyAccessEQ(v ReplyAccess) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldReplyAccess, v))
+}
+
+// ReplyAccessNEQ applies the NEQ predicate on the "reply_access" field.
+func ReplyAccessNEQ(v ReplyAccess) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldReplyAccess, v))
+}
+
+// ReplyAccessIn applies the In predicate on the "reply_access" field.
+func ReplyAccessIn(vs ...ReplyAccess) predicate.Board {
+	return predicate.Board(sql.FieldIn(FieldReplyAccess, vs...))
+}
+
+// ReplyAccessNotIn applies the NotIn predicate on the "reply_access" field.
+func ReplyAccessNotIn(vs ...ReplyAccess) predicate.Board {
+	return predicate.Board(sql.FieldNotIn(FieldReplyAccess, vs...))
+}
+
+// MinLevelEQ applies the EQ predicate on the "min_level" field.
+func MinLevelEQ(v int) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldMinLevel, v))
+}
+
+// MinLevelNEQ applies the NEQ predicate on the "min_level" field.
+func MinLevelNEQ(v int) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldMinLevel, v))
+}
+
+// MinLevelIn applies the In predicate on the "min_level" field.
+func MinLevelIn(vs ...int) predicate.Board {
+	return predicate.Board(sql.FieldIn(FieldMinLevel, vs...))
+}
+
+// MinLevelNotIn applies the NotIn predicate on the "min_level" field.
+func MinLevelNotIn(vs ...int) predicate.Board {
+	return predicate.Board(sql.FieldNotIn(FieldMinLevel, vs...))
+}
+
+// MinLevelGT applies the GT predicate on the "min_level" field.
+func MinLevelGT(v int) predicate.Board {
+	return predicate.Board(sql.FieldGT(FieldMinLevel, v))
+}
+
+// MinLevelGTE applies the GTE predicate on the "min_level" field.
+func MinLevelGTE(v int) predicate.Board {
+	return predicate.Board(sql.FieldGTE(FieldMinLevel, v))
+}
+
+// MinLevelLT applies the LT predicate on the "min_level" field.
+func MinLevelLT(v int) predicate.Board {
+	return predicate.Board(sql.FieldLT(FieldMinLevel, v))
+}
+
+// MinLevelLTE applies the LTE predicate on the "min_level" field.
+func MinLevelLTE(v int) predicate.Board {
+	return predicate.Board(sql.FieldLTE(FieldMinLevel, v))
+}
+
+// MinDaysEQ applies the EQ predicate on the "min_days" field.
+func MinDaysEQ(v int) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldMinDays, v))
+}
+
+// MinDaysNEQ applies the NEQ predicate on the "min_days" field.
+func MinDaysNEQ(v int) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldMinDays, v))
+}
+
+// MinDaysIn applies the In predicate on the "min_days" field.
+func MinDaysIn(vs ...int) predicate.Board {
+	return predicate.Board(sql.FieldIn(FieldMinDays, vs...))
+}
+
+// MinDaysNotIn applies the NotIn predicate on the "min_days" field.
+func MinDaysNotIn(vs ...int) predicate.Board {
+	return predicate.Board(sql.FieldNotIn(FieldMinDays, vs...))
+}
+
+// MinDaysGT applies the GT predicate on the "min_days" field.
+func MinDaysGT(v int) predicate.Board {
+	return predicate.Board(sql.FieldGT(FieldMinDays, v))
+}
+
+// MinDaysGTE applies the GTE predicate on the "min_days" field.
+func MinDaysGTE(v int) predicate.Board {
+	return predicate.Board(sql.FieldGTE(FieldMinDays, v))
+}
+
+// MinDaysLT applies the LT predicate on the "min_days" field.
+func MinDaysLT(v int) predicate.Board {
+	return predicate.Board(sql.FieldLT(FieldMinDays, v))
+}
+
+// MinDaysLTE applies the LTE predicate on the "min_days" field.
+func MinDaysLTE(v int) predicate.Board {
+	return predicate.Board(sql.FieldLTE(FieldMinDays, v))
 }
 
 // ThreadCountEQ applies the EQ predicate on the "thread_count" field.

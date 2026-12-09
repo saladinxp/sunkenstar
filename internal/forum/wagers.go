@@ -212,6 +212,18 @@ func lockWager(ctx context.Context, tx *ent.Tx, threadID int) (*ent.Wager, error
 		Only(ctx)
 }
 
+// lockWagerFor 和 lockWager 一样，viewer 看不到这个版块时当作没有这个主题（见 access.go）。
+func lockWagerFor(ctx context.Context, tx *ent.Tx, threadID int, viewer *ent.User) (*ent.Wager, error) {
+	w, err := lockWager(ctx, tx, threadID)
+	if err != nil {
+		return nil, err
+	}
+	if err := seeThread(ctx, tx.Client(), viewer, w.Edges.Thread); err != nil {
+		return nil, err
+	}
+	return w, nil
+}
+
 // opPost 是主题的 1 楼（竞猜的流水和通知挂在它上面）。
 func opPost(ctx context.Context, tx *ent.Tx, threadID int) (int, error) {
 	return tx.Post.Query().Where(post.ThreadID(threadID), post.Floor(1)).OnlyID(ctx)
@@ -240,7 +252,7 @@ func (s *Service) Bet(ctx context.Context, u *ent.User, threadID, optionID, amou
 	}
 	var out *ent.WagerBet
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		w, err := lockWager(ctx, tx, threadID)
+		w, err := lockWagerFor(ctx, tx, threadID, u)
 		if err != nil {
 			return err
 		}
@@ -335,7 +347,7 @@ func (s *Service) CloseWager(ctx context.Context, actor *ent.User, threadID int)
 		return ErrForbidden
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
-		w, err := lockWager(ctx, tx, threadID)
+		w, err := lockWagerFor(ctx, tx, threadID, actor)
 		if err != nil {
 			return err
 		}
@@ -365,7 +377,7 @@ func (s *Service) SettleWager(ctx context.Context, actor *ent.User, threadID, op
 		return ErrForbidden
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
-		w, err := lockWager(ctx, tx, threadID)
+		w, err := lockWagerFor(ctx, tx, threadID, actor)
 		if err != nil {
 			return err
 		}
@@ -400,7 +412,7 @@ func (s *Service) VoidWager(ctx context.Context, actor *ent.User, threadID int) 
 		return ErrForbidden
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
-		w, err := lockWager(ctx, tx, threadID)
+		w, err := lockWagerFor(ctx, tx, threadID, actor)
 		if err != nil {
 			return err
 		}

@@ -35,7 +35,8 @@ func CanEdit(u *ent.User, t *ent.Thread, p *ent.Post) bool {
 	return p.AuthorID == u.ID && !t.Locked
 }
 
-// ThreadFor 按 ID 取主题。已删除的主题只有管得了这个版块的版主和管理员能看到，其他人当作不存在。
+// ThreadFor 按 ID 取主题给 viewer（游客是 nil）看。看不到这个版块的当作不存在，登录就能看的返回 ErrLogin（见 access.go）；
+// 已删除的主题只有管得了这个版块的版主和管理员能看到，其他人也当作不存在。
 func (s *Service) ThreadFor(ctx context.Context, id int, viewer *ent.User) (*ent.Thread, error) {
 	t, err := s.Thread(ctx, id)
 	if err != nil {
@@ -44,10 +45,25 @@ func (s *Service) ThreadFor(ctx context.Context, id int, viewer *ent.User) (*ent
 	if t.DeletedAt != nil && !CanModerateThread(viewer, t) {
 		return nil, ErrNotFound
 	}
+	if err := viewErr(viewer, t.Edges.Board); err != nil {
+		return nil, err
+	}
 	return t, nil
 }
 
-// PostWithThread 按 ID 取楼层和它所在的主题。
+// PostFor 按 ID 取楼层和它所在的主题给 viewer 看。看不到这个版块时和 ThreadFor 一样；删没删由调用方自己看。
+func (s *Service) PostFor(ctx context.Context, id int, viewer *ent.User) (*ent.Post, *ent.Thread, error) {
+	p, t, err := s.PostWithThread(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := viewErr(viewer, t.Edges.Board); err != nil {
+		return nil, nil, err
+	}
+	return p, t, nil
+}
+
+// PostWithThread 按 ID 取楼层和它所在的主题，不管谁看得到（要给人看的用 PostFor）。
 func (s *Service) PostWithThread(ctx context.Context, id int) (*ent.Post, *ent.Thread, error) {
 	p, err := s.db.Post.Get(ctx, id)
 	if ent.IsNotFound(err) {
@@ -137,7 +153,7 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var t *ent.Thread
 		var err error
-		if p, t, err = s.postAndThread(ctx, tx, postID); err != nil {
+		if p, t, err = s.postAndThread(ctx, tx, postID, actor); err != nil {
 			return err
 		}
 		if p.DeletedAt != nil || t.DeletedAt != nil {
@@ -243,7 +259,7 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 				for _, id := range r.mentions {
 					to.add(id, notification.KindMention)
 				}
-				if err := s.notify(ctx, tx, p.AuthorID, p.ID, t.Anonymous, now, to); err != nil {
+				if err := s.notify(ctx, tx, p.AuthorID, p.ID, t, now, to); err != nil {
 					return err
 				}
 			}
@@ -265,7 +281,7 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 // DeletePost 删除一层楼。删除是软删除：楼层号保持连续，页面上显示"已删除"，版主还能看到原文、能恢复。
 // 1 楼代表整个主题，转给 DeleteThread。这层楼上没处理的举报一起标成已处理。返回这层楼和它所在的主题。
 func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, reason string) (*ent.Post, *ent.Thread, error) {
-	p, t, err := s.PostWithThread(ctx, postID)
+	p, t, err := s.PostFor(ctx, postID, actor)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -274,7 +290,7 @@ func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, r
 		return p, t, err
 	}
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		if p, t, err = s.postAndThread(ctx, tx, postID); err != nil {
+		if p, t, err = s.postAndThread(ctx, tx, postID, actor); err != nil {
 			return err
 		}
 		mod := CanModerateThread(actor, t)
@@ -308,7 +324,7 @@ func (s *Service) RestorePost(ctx context.Context, actor *ent.User, postID int) 
 	if !IsModerator(actor) {
 		return nil, nil, ErrForbidden
 	}
-	p, t, err := s.PostWithThread(ctx, postID)
+	p, t, err := s.PostFor(ctx, postID, actor)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -320,7 +336,7 @@ func (s *Service) RestorePost(ctx context.Context, actor *ent.User, postID int) 
 		return p, t, err
 	}
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		if p, t, err = s.postAndThread(ctx, tx, postID); err != nil {
+		if p, t, err = s.postAndThread(ctx, tx, postID, actor); err != nil {
 			return err
 		}
 		if p.DeletedAt == nil {
@@ -345,7 +361,7 @@ func (s *Service) DeleteThread(ctx context.Context, actor *ent.User, threadID in
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var err error
-		if t, err = s.threadTx(ctx, tx, threadID); err != nil {
+		if t, err = s.threadTx(ctx, tx, threadID, actor); err != nil {
 			return err
 		}
 		mod := CanModerateThread(actor, t)
@@ -391,7 +407,7 @@ func (s *Service) RestoreThread(ctx context.Context, actor *ent.User, threadID i
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var err error
-		if t, err = s.threadTx(ctx, tx, threadID); err != nil {
+		if t, err = s.threadTx(ctx, tx, threadID, actor); err != nil {
 			return err
 		}
 		if !CanModerateThread(actor, t) {
@@ -446,7 +462,7 @@ func (s *Service) setFlag(ctx context.Context, actor *ent.User, threadID int, ac
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var err error
-		if t, err = s.threadTx(ctx, tx, threadID); err != nil {
+		if t, err = s.threadTx(ctx, tx, threadID, actor); err != nil {
 			return err
 		}
 		if !CanModerateThread(actor, t) {
@@ -465,7 +481,8 @@ func (s *Service) setFlag(ctx context.Context, actor *ent.User, threadID int, ac
 }
 
 // MoveThread 把主题移到另一个版块（版主），两个版块的主题数跟着变。
-// 版块版主能把自己版块的主题移到任何版块（移走以后就不归他管了），别的版块的主题移不过来。
+// 版块版主能把自己版块的主题移到别的版块（移走以后就不归他管了），别的版块的主题移不过来。
+// 只能移到他自己也能发主题的版块：不然往公告版里移一篇，就等于在公告版发了主题。
 func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boardID int) (*ent.Thread, error) {
 	if !IsModerator(actor) {
 		return nil, ErrForbidden
@@ -473,7 +490,7 @@ func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boa
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var err error
-		if t, err = s.threadTx(ctx, tx, threadID); err != nil {
+		if t, err = s.threadTx(ctx, tx, threadID, actor); err != nil {
 			return err
 		}
 		if !CanModerateThread(actor, t) {
@@ -492,6 +509,9 @@ func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boa
 		}
 		if err != nil {
 			return err
+		}
+		if !CanViewBoard(actor, to) || s.ThreadDenied(actor, to) != nil {
+			return FormError{"board": "err.move_denied"}
 		}
 		if t, err = tx.Thread.UpdateOneID(t.ID).SetBoardID(to.ID).SetUpdatedAt(t.UpdatedAt).Save(ctx); err != nil {
 			return err

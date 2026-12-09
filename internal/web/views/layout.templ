@@ -61,7 +61,7 @@ templ Layout(p Page) {
 				<script src={ turnstile.ScriptURL } defer></script>
 			}
 		</head>
-		<body { p.bodyAttrs()... } data-video-label={ i18n.T(ctx, "video.label", "{host}") }>
+		<body { p.bodyAttrs()... } data-video-label={ i18n.T(ctx, "video.label", "{host}") } data-spoiler-label={ i18n.T(ctx, "spoiler.show") }>
 			<header class="top">
 				<div class="wrap top-in">
 					<a class="brand" href="/">

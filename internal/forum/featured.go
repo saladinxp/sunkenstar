@@ -26,7 +26,7 @@ func (s *Service) SetFeatured(ctx context.Context, actor *ent.User, threadID int
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var err error
-		if t, err = s.threadTx(ctx, tx, threadID); err != nil {
+		if t, err = s.threadTx(ctx, tx, threadID, actor); err != nil {
 			return err
 		}
 		if !CanModerateThread(actor, t) {

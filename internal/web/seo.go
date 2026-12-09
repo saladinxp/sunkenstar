@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/xml"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -87,7 +88,7 @@ func (s *Server) sitemap(w http.ResponseWriter, r *http.Request) {
 		}
 		v = idx
 	case part == "site":
-		boards, err := s.svc.Boards(ctx)
+		boards, err := s.svc.ViewableBoards(ctx, nil)
 		if err != nil {
 			s.serverError(w, r, err)
 			return
@@ -163,7 +164,10 @@ func (s *Server) siteFeed(w http.ResponseWriter, r *http.Request) {
 func (s *Server) boardFeed(w http.ResponseWriter, r *http.Request) {
 	r = s.feedCtx(r)
 	ctx := r.Context()
-	b, err := s.svc.BoardBySlug(ctx, r.PathValue("slug"))
+	b, err := s.svc.BoardFor(ctx, r.PathValue("slug"), nil)
+	if errors.Is(err, forum.ErrLogin) {
+		err = forum.ErrNotFound // 订阅阅读器登录不了：登录可见的版块没有订阅
+	}
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
@@ -187,9 +191,9 @@ func (s *Server) threadFeed(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	t, err := s.svc.Thread(ctx, id)
-	if err == nil && t.DeletedAt != nil {
-		err = forum.ErrNotFound // 删掉的主题只有版主看得到，订阅一律当作没有
+	t, err := s.svc.ThreadFor(ctx, id, nil) // 按游客看：删掉的、不是谁都能看的一律当作没有
+	if errors.Is(err, forum.ErrLogin) {
+		err = forum.ErrNotFound
 	}
 	if err != nil {
 		s.handleErr(w, r, err)

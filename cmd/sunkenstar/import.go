@@ -27,7 +27,7 @@ const importUsage = `用法：sunkenstar import discuz|phpbb|flarum --from "mysq
   --old-url      旧站地址，比如 https://bbs.example.com：帖子里指向旧站的链接改成新地址，附件链回旧站
   --uc           Discuz：UCenter 在另一个库时，它的地址（默认和论坛同一个库）
   --uc-prefix    Discuz：UCenter 的表名前缀（默认是前缀加 ucenter_）
-  --all-boards   不公开的版块（隐藏的、有密码的、只许部分用户看的）也导入
+  --all-boards   不公开的版块（隐藏的、有密码的、只许部分用户看的）也导入，导进来只有版主看得到
   --out 文件     只生成备份包，不写数据库（以后用 sunkenstar restore 文件 导入）
   --force        论坛里已经有用户和帖子时也导入：现有数据会被清空
   --yes          和 --force 一起用：不用确认
@@ -179,7 +179,7 @@ func importProgress(step string, n int) {
 
 func printImportReport(rep *importer.Report) {
 	if len(rep.PrivateBoards) > 0 {
-		fmt.Printf("没导入的不公开版块：%s（要导入的话加上 --all-boards）\n", strings.Join(rep.PrivateBoards, "、"))
+		fmt.Printf("没导入的不公开版块：%s（要导入的话加上 --all-boards，导进来只有版主看得到）\n", strings.Join(rep.PrivateBoards, "、"))
 	}
 	if rep.SkippedThreads > 0 {
 		fmt.Printf("跳过了 %d 个主题（在不公开的版块里，或者一层楼都没有）。\n", rep.SkippedThreads)

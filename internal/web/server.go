@@ -514,12 +514,17 @@ func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) 
 
 // handleErr 把业务错误映射成合适的错误页。
 func (s *Server) handleErr(w http.ResponseWriter, r *http.Request, err error) {
+	var denied *forum.BoardDenied
 	switch {
 	case errors.Is(err, forum.ErrUserGone):
 		// 注销了的账号：个人主页和它下面的页面都说"已注销"（410），不当成从来没有过这个人。
 		s.errorPageWith(w, r, http.StatusGone, "user.gone_title", "user.gone_body")
+	case errors.Is(err, forum.ErrLogin):
+		s.needLogin(w, r)
 	case errors.Is(err, forum.ErrNotFound), ent.IsNotFound(err):
 		s.notFound(w, r)
+	case errors.As(err, &denied):
+		s.errorMsg(w, r, http.StatusForbidden, views.DeniedText(r.Context(), denied))
 	case errors.Is(err, forum.ErrForbidden):
 		s.errorPage(w, r, http.StatusForbidden)
 	case errors.Is(err, forum.ErrMuted):
@@ -529,6 +534,11 @@ func (s *Server) handleErr(w http.ResponseWriter, r *http.Request, err error) {
 	default:
 		s.serverError(w, r, err)
 	}
+}
+
+// needLogin 让游客先登录再回来看（登录可见的版块），登录页上说一声为什么。
+func (s *Server) needLogin(w http.ResponseWriter, r *http.Request) {
+	redirect(w, r, "/login?why=board&next="+url.QueryEscape(r.URL.RequestURI()))
 }
 
 // ---- 小工具 ----

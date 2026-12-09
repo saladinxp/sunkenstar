@@ -32,7 +32,7 @@ func (s *Server) watch(w http.ResponseWriter, r *http.Request) {
 	}
 	page := min(max(atoi(r.PostFormValue("page"), 1), 1), 1000)
 	if isHTMX(r) {
-		t, err := s.svc.Thread(ctx, id)
+		t, err := s.svc.ThreadFor(ctx, id, currentUser(ctx))
 		if err != nil {
 			s.handleErr(w, r, err)
 			return

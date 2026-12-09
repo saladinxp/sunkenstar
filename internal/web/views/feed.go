@@ -8,6 +8,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/markdown"
 )
 
 // Atom 订阅（RFC 4287）。阅读器不在本站打开，所以地址都是绝对地址，正文里的站内链接和图片也换成绝对地址。
@@ -138,7 +139,7 @@ func ThreadsAtom(ctx context.Context, h FeedHead, ts []*ent.Thread, first map[in
 				// 视频帖：网页上标题下面是铺着封面的大播放器，订阅里放一张封面图
 				body = `<p><img src="` + html.EscapeString(t.VideoCover) + `" alt=""></p>` + body
 			}
-			e.Content = &atomContent{Type: "html", Body: AbsHTML(body, h.Origin)}
+			e.Content = &atomContent{Type: "html", Body: feedHTML(body, h.Origin)}
 			if op.EditedAt != nil && op.EditedAt.After(updated) {
 				updated = *op.EditedAt
 			}
@@ -167,9 +168,12 @@ func PostsAtom(ctx context.Context, h FeedHead, t *ent.Thread, ps []*ent.Post) *
 			Published: ldTime(p.CreatedAt),
 			Updated:   ldTime(updated),
 			Author:    author,
-			Content:   &atomContent{Type: "html", Body: AbsHTML(p.BodyHTML, h.Origin)},
+			Content:   &atomContent{Type: "html", Body: feedHTML(p.BodyHTML, h.Origin)},
 		})
 		a.touch(updated)
 	}
 	return a.finish(t.CreatedAt)
 }
+
+// feedHTML 是订阅里的正文：站内地址换成绝对地址，剧透盖住（阅读器里没有本站的样式和脚本，盖不住也点不开，想看的点进帖子）。
+func feedHTML(h, origin string) string { return AbsHTML(markdown.HideSpoilers(h), origin) }

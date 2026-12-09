@@ -197,6 +197,9 @@ func (s *Service) Vote(ctx context.Context, u *ent.User, threadID int, optionIDs
 		if err != nil {
 			return err
 		}
+		if err := seeThread(ctx, tx.Client(), u, p.Edges.Thread); err != nil {
+			return err
+		}
 		if p.Edges.Thread.DeletedAt != nil {
 			return ErrNotFound
 		}
@@ -257,7 +260,7 @@ func (s *Service) ClosePoll(ctx context.Context, actor *ent.User, threadID int) 
 		return ErrForbidden
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
-		t, err := s.threadTx(ctx, tx, threadID)
+		t, err := s.threadTx(ctx, tx, threadID, actor)
 		if err != nil {
 			return err
 		}

@@ -3,6 +3,7 @@
 package board
 
 import (
+	"fmt"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -30,6 +31,16 @@ const (
 	FieldPosition = "position"
 	// FieldAnonymous holds the string denoting the anonymous field in the database.
 	FieldAnonymous = "anonymous"
+	// FieldViewAccess holds the string denoting the view_access field in the database.
+	FieldViewAccess = "view_access"
+	// FieldThreadAccess holds the string denoting the thread_access field in the database.
+	FieldThreadAccess = "thread_access"
+	// FieldReplyAccess holds the string denoting the reply_access field in the database.
+	FieldReplyAccess = "reply_access"
+	// FieldMinLevel holds the string denoting the min_level field in the database.
+	FieldMinLevel = "min_level"
+	// FieldMinDays holds the string denoting the min_days field in the database.
+	FieldMinDays = "min_days"
 	// FieldThreadCount holds the string denoting the thread_count field in the database.
 	FieldThreadCount = "thread_count"
 	// EdgeThreads holds the string denoting the threads edge name in mutations.
@@ -56,6 +67,11 @@ var Columns = []string{
 	FieldColor,
 	FieldPosition,
 	FieldAnonymous,
+	FieldViewAccess,
+	FieldThreadAccess,
+	FieldReplyAccess,
+	FieldMinLevel,
+	FieldMinDays,
 	FieldThreadCount,
 }
 
@@ -92,11 +108,100 @@ var (
 	DefaultPosition int
 	// DefaultAnonymous holds the default value on creation for the "anonymous" field.
 	DefaultAnonymous bool
+	// DefaultMinLevel holds the default value on creation for the "min_level" field.
+	DefaultMinLevel int
+	// MinLevelValidator is a validator for the "min_level" field. It is called by the builders before save.
+	MinLevelValidator func(int) error
+	// DefaultMinDays holds the default value on creation for the "min_days" field.
+	DefaultMinDays int
+	// MinDaysValidator is a validator for the "min_days" field. It is called by the builders before save.
+	MinDaysValidator func(int) error
 	// DefaultThreadCount holds the default value on creation for the "thread_count" field.
 	DefaultThreadCount int
 	// ThreadCountValidator is a validator for the "thread_count" field. It is called by the builders before save.
 	ThreadCountValidator func(int) error
 )
+
+// ViewAccess defines the type for the "view_access" enum field.
+type ViewAccess string
+
+// ViewAccessAll is the default value of the ViewAccess enum.
+const DefaultViewAccess = ViewAccessAll
+
+// ViewAccess values.
+const (
+	ViewAccessAll     ViewAccess = "all"
+	ViewAccessMembers ViewAccess = "members"
+	ViewAccessStaff   ViewAccess = "staff"
+)
+
+func (va ViewAccess) String() string {
+	return string(va)
+}
+
+// ViewAccessValidator is a validator for the "view_access" field enum values. It is called by the builders before save.
+func ViewAccessValidator(va ViewAccess) error {
+	switch va {
+	case ViewAccessAll, ViewAccessMembers, ViewAccessStaff:
+		return nil
+	default:
+		return fmt.Errorf("board: invalid enum value for view_access field: %q", va)
+	}
+}
+
+// ThreadAccess defines the type for the "thread_access" enum field.
+type ThreadAccess string
+
+// ThreadAccessAll is the default value of the ThreadAccess enum.
+const DefaultThreadAccess = ThreadAccessAll
+
+// ThreadAccess values.
+const (
+	ThreadAccessAll     ThreadAccess = "all"
+	ThreadAccessTrusted ThreadAccess = "trusted"
+	ThreadAccessStaff   ThreadAccess = "staff"
+)
+
+func (ta ThreadAccess) String() string {
+	return string(ta)
+}
+
+// ThreadAccessValidator is a validator for the "thread_access" field enum values. It is called by the builders before save.
+func ThreadAccessValidator(ta ThreadAccess) error {
+	switch ta {
+	case ThreadAccessAll, ThreadAccessTrusted, ThreadAccessStaff:
+		return nil
+	default:
+		return fmt.Errorf("board: invalid enum value for thread_access field: %q", ta)
+	}
+}
+
+// ReplyAccess defines the type for the "reply_access" enum field.
+type ReplyAccess string
+
+// ReplyAccessAll is the default value of the ReplyAccess enum.
+const DefaultReplyAccess = ReplyAccessAll
+
+// ReplyAccess values.
+const (
+	ReplyAccessAll     ReplyAccess = "all"
+	ReplyAccessTrusted ReplyAccess = "trusted"
+	ReplyAccessStaff   ReplyAccess = "staff"
+)
+
+func (ra ReplyAccess) String() string {
+	return string(ra)
+}
+
+// ReplyAccessValidator is a validator for the "reply_access" field enum values. It is called by the builders before save.
+func ReplyAccessValidator(ra ReplyAccess) error {
+	switch ra {
+	case ReplyAccessAll, ReplyAccessTrusted, ReplyAccessStaff:
+		return nil
+	default:
+		return fmt.Errorf("board: invalid enum value for reply_access field: %q", ra)
+	}
+}
 
 // OrderOption defines the ordering options for the Board queries.
 type OrderOption func(*sql.Selector)
@@ -144,6 +249,31 @@ func ByPosition(opts ...sql.OrderTermOption) OrderOption {
 // ByAnonymous orders the results by the anonymous field.
 func ByAnonymous(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAnonymous, opts...).ToFunc()
+}
+
+// ByViewAccess orders the results by the view_access field.
+func ByViewAccess(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldViewAccess, opts...).ToFunc()
+}
+
+// ByThreadAccess orders the results by the thread_access field.
+func ByThreadAccess(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldThreadAccess, opts...).ToFunc()
+}
+
+// ByReplyAccess orders the results by the reply_access field.
+func ByReplyAccess(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReplyAccess, opts...).ToFunc()
+}
+
+// ByMinLevel orders the results by the min_level field.
+func ByMinLevel(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMinLevel, opts...).ToFunc()
+}
+
+// ByMinDays orders the results by the min_days field.
+func ByMinDays(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMinDays, opts...).ToFunc()
 }
 
 // ByThreadCount orders the results by the thread_count field.

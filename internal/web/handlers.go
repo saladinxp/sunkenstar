@@ -10,12 +10,14 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -252,7 +254,7 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 func (s *Server) home(w http.ResponseWriter, r *http.Request) { s.list(w, r, nil) }
 
 func (s *Server) board(w http.ResponseWriter, r *http.Request) {
-	b, err := s.svc.BoardBySlug(r.Context(), r.PathValue("slug"))
+	b, err := s.svc.BoardFor(r.Context(), r.PathValue("slug"), currentUser(r.Context()))
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
@@ -275,6 +277,7 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 	if b != nil {
 		opts.BoardID = b.ID
 		title = b.Name
+		d.Denied = s.svc.ThreadDenied(me, b)
 		if d.Mods, err = s.svc.BoardMods(ctx, b.ID); err != nil {
 			s.serverError(w, r, err)
 			return
@@ -292,7 +295,7 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 		s.serverError(w, r, err)
 		return
 	}
-	if d.Boards, err = s.svc.Boards(ctx); err != nil {
+	if d.Boards, err = s.svc.BoardsFor(ctx, me); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -323,7 +326,11 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 	if b != nil {
 		p.Canonical = pagedURL("/b/"+b.Slug, d.Page)
 		p.Desc = b.Description
-		p.Feeds = append([]views.FeedLink{views.BoardFeed(ctx, p.SiteName, b)}, p.Feeds...)
+		if forum.BoardPublic(b) {
+			p.Feeds = append([]views.FeedLink{views.BoardFeed(ctx, p.SiteName, b)}, p.Feeds...)
+		} else {
+			p.NoIndex = true
+		}
 	}
 	if d.Hero && d.Art.On() {
 		p.Share.Image = d.Art.Image
@@ -496,10 +503,14 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		}
 	}
 	if forum.CanModerateThread(v.User, t) {
-		if d.Boards, err = s.svc.Boards(ctx); err != nil {
+		// 能移过去的版块：自己看得到、也能发主题的（见 forum.MoveThread），加上现在这个。
+		if d.Boards, err = s.svc.ViewableBoards(ctx, v.User); err != nil {
 			s.serverError(w, r, err)
 			return
 		}
+		d.Boards = slices.DeleteFunc(d.Boards, func(b *ent.Board) bool {
+			return b.ID != t.BoardID && s.svc.ThreadDenied(v.User, b) != nil
+		})
 	}
 	// 1 楼给搜索引擎和分享卡片用（描述、配图、结构化数据），第一页以外另外查一次。
 	if page == 1 && len(posts) > 0 && posts[0].Floor == 1 && posts[0].DeletedAt == nil {
@@ -521,6 +532,8 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 	}
 	if t.DeletedAt != nil {
 		p.NoIndex = true // 删掉的主题只有版主看得到
+	} else if !forum.BoardPublic(t.Edges.Board) {
+		p.NoIndex = true // 不是谁都能看的版块，没有订阅
 	} else {
 		p.Feeds = append([]views.FeedLink{views.ThreadFeed(ctx, t)}, p.Feeds...)
 	}
@@ -566,9 +579,13 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 	p, err := s.svc.Reply(ctx, currentUser(ctx), id, body, replyTo)
 	var fe forum.FormError
 	var held *forum.HeldError
+	var denied *forum.BoardDenied
 	switch {
 	case errors.As(err, &held):
 		s.replyHeld(w, r, id, held.Item)
+		return
+	case errors.As(err, &denied):
+		s.replyFailed(w, r, id, body, replyTo, views.DeniedText(ctx, denied), http.StatusForbidden)
 		return
 	case errors.As(err, &fe):
 		s.replyFailed(w, r, id, body, replyTo, fe["body"], http.StatusUnprocessableEntity)
@@ -590,7 +607,7 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 	draftDone(w, r, views.DraftReply(id))
 	// HTMX 请求且新楼层就在当前页：只返回这一层楼，追加到列表末尾。否则整页跳到新楼层。
 	if isHTMX(r) && forum.PageOfFloor(p.Floor) == atoi(r.PostFormValue("page"), 0) {
-		t, err := s.svc.Thread(ctx, id)
+		t, err := s.svc.ThreadFor(ctx, id, currentUser(ctx))
 		if err != nil {
 			s.handleErr(w, r, err)
 			return
@@ -606,7 +623,7 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, views.FloorURL(id, p.Floor))
 }
 
-// replyFailed 显示回帖错误：HTMX 请求只把错误文字放进回复框下面，普通请求重新渲染整页并保留已写的内容。
+// replyFailed 显示回帖错误（key 是文案键，或者已经写好的一句话）：HTMX 请求只把错误文字放进回复框下面，普通请求重新渲染整页并保留已写的内容。
 func (s *Server) replyFailed(w http.ResponseWriter, r *http.Request, threadID int, body string, replyTo int, key string, status int) {
 	msg := i18n.T(r.Context(), key)
 	if isHTMX(r) {
@@ -616,7 +633,7 @@ func (s *Server) replyFailed(w http.ResponseWriter, r *http.Request, threadID in
 		_, _ = w.Write([]byte(html.EscapeString(msg)))
 		return
 	}
-	t, err := s.svc.Thread(r.Context(), threadID)
+	t, err := s.svc.ThreadFor(r.Context(), threadID, currentUser(r.Context()))
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
@@ -689,7 +706,7 @@ func (s *Server) bookmark(w http.ResponseWriter, r *http.Request) {
 	}
 	page := min(max(atoi(r.PostFormValue("page"), 1), 1), 1000)
 	if isHTMX(r) {
-		t, err := s.svc.Thread(ctx, id)
+		t, err := s.svc.ThreadFor(ctx, id, currentUser(ctx))
 		if err != nil {
 			s.handleErr(w, r, err)
 			return
@@ -711,15 +728,20 @@ func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	boards, err := s.svc.Boards(r.Context())
-	if err != nil {
+	d := views.NewThreadData{WagerCloses: s.svc.WagerCloseDefault()}
+	if err := s.boardsToPost(r.Context(), &d); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	d := views.NewThreadData{Boards: boards, WagerCloses: s.svc.WagerCloseDefault()}
 	slug := r.URL.Query().Get("board")
-	for _, b := range boards {
-		if b.Slug == slug {
+	for _, b := range d.Boards {
+		if b.Slug != slug {
+			continue
+		}
+		if no := d.Denied[b.ID]; no != nil {
+			// 从不能发主题的版块点过来：说一声为什么，换别的版块还能发。
+			d.Errors = map[string]string{"board": views.DeniedIn(r.Context(), b, no)}
+		} else {
 			d.BoardID = b.ID
 		}
 	}
@@ -732,6 +754,22 @@ func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
 		s.withCaptcha(w, r, &p, forum.CaptchaThread)
 	}
 	s.render(w, r, http.StatusOK, views.NewThreadPage(p, d))
+}
+
+// boardsToPost 给发帖页装上版块：看得到的都列出来，不能发主题的选不了。
+func (s *Server) boardsToPost(ctx context.Context, d *views.NewThreadData) error {
+	me := currentUser(ctx)
+	var err error
+	if d.Boards, err = s.svc.ViewableBoards(ctx, me); err != nil {
+		return err
+	}
+	d.Denied = map[int]*forum.BoardDenied{}
+	for _, b := range d.Boards {
+		if no := s.svc.ThreadDenied(me, b); no != nil {
+			d.Denied[b.ID] = no
+		}
+	}
+	return nil
 }
 
 func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
@@ -790,12 +828,23 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 		}
 		t, err = s.svc.CreateThreadIn(ctx, me, in)
 	}
+	var denied *forum.BoardDenied
+	if errors.As(err, &denied) {
+		err, status = forum.FormError{"board": views.DeniedText(ctx, denied)}, http.StatusForbidden
+	}
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		d.Errors = fe
-		if d.Boards, err = s.svc.Boards(ctx); err != nil {
+		if err = s.boardsToPost(ctx, &d); err != nil {
 			s.serverError(w, r, err)
 			return
+		}
+		if denied != nil {
+			for _, b := range d.Boards {
+				if b.ID == d.BoardID {
+					d.Errors["board"] = views.DeniedIn(ctx, b, denied)
+				}
+			}
 		}
 		p := s.page(r, i18n.T(ctx, "new.heading"))
 		if !captchaExempt(me) {
@@ -858,6 +907,10 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 	d := views.UserData{Profile: u, Page: min(max(atoi(r.URL.Query().Get("page"), 1), 1), 1000), TitleValue: u.Title}
 	me := currentUser(ctx)
 	self := me != nil && me.ID == u.ID
+	viewer := 0
+	if me != nil {
+		viewer = me.ID
+	}
 	tab := r.URL.Query().Get("tab")
 	if tab == "bookmarks" && !self {
 		tab = "" // 收藏只有本人看得到，别人打开这个地址看到的是主题标签
@@ -888,7 +941,7 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		}
 	case "replies":
 		d.Tab = "replies"
-		if d.Replies, d.HasMore, err = s.svc.UserReplies(ctx, u.ID, d.Page, self); err != nil {
+		if d.Replies, d.HasMore, err = s.svc.UserReplies(ctx, u.ID, d.Page, viewer); err != nil {
 			return d, err
 		}
 	case "levels":
@@ -903,11 +956,11 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 			return d, err
 		}
 	default:
-		if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page, HideAnon: !self}); err != nil {
+		if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, forum.ListOptions{AuthorID: u.ID, Sort: forum.SortNew, Page: d.Page, HideAnon: !self, Viewer: viewer}); err != nil {
 			return d, err
 		}
 	}
-	if d.Stats, err = s.svc.UserStatsOf(ctx, u.ID, self); err != nil {
+	if d.Stats, err = s.svc.UserStatsOf(ctx, u.ID, viewer); err != nil {
 		return d, err
 	}
 	if d.Badges, err = s.svc.UserBadges(ctx, u.ID); err != nil {
@@ -916,6 +969,8 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 	if d.ModOf, err = s.svc.ModBoardsOf(ctx, u); err != nil {
 		return d, err
 	}
+	// 只有版主能看的版块，别人连名字都看不到。
+	d.ModOf = slices.DeleteFunc(d.ModOf, func(b *ent.Board) bool { return !forum.CanViewBoard(me, b) })
 	d.Checkin = s.svc.CheckinStateOf(u)
 	if self {
 		d.IsSelf = true
@@ -954,6 +1009,7 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 		d.Errors = map[string]string{"form": key}
 	}
 	d.Moved = r.URL.Query().Get("moved") == "1"
+	d.ForBoard = r.URL.Query().Get("why") == "board"
 	p := s.authPage(r, i18n.T(r.Context(), "auth.login_heading"))
 	s.withCaptcha(w, r, &p, forum.CaptchaLogin)
 	s.render(w, r, http.StatusOK, views.LoginPage(p, d))
@@ -1231,18 +1287,8 @@ func (s *Server) createBoard(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r) {
 		return
 	}
-	form := views.BoardForm{
-		Slug:        r.PostFormValue("slug"),
-		Name:        r.PostFormValue("name"),
-		Description: r.PostFormValue("description"),
-		Color:       r.PostFormValue("color"),
-		Position:    atoi(r.PostFormValue("position"), 0),
-		Anonymous:   r.PostFormValue("anonymous") == "1",
-	}
-	_, err := s.svc.CreateBoardIn(r.Context(), forum.BoardInput{
-		Slug: form.Slug, Name: form.Name, Description: form.Description, Color: form.Color,
-		Position: form.Position, Anonymous: form.Anonymous,
-	})
+	form := readBoardForm(r)
+	_, err := s.svc.CreateBoardIn(r.Context(), boardInput(form))
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		s.renderAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.AdminData) { d.Form, d.Errors = form, fe })
@@ -1271,7 +1317,43 @@ func (s *Server) boardEdit(w http.ResponseWriter, r *http.Request) {
 }
 
 func boardFormOf(b *ent.Board) views.BoardForm {
-	return views.BoardForm{Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Anonymous: b.Anonymous}
+	return views.BoardForm{
+		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Anonymous: b.Anonymous,
+		View: string(b.ViewAccess), Thread: string(b.ThreadAccess), Reply: string(b.ReplyAccess),
+		MinLevel: b.MinLevel, MinDays: b.MinDays,
+	}
+}
+
+// readBoardForm 读新建、修改版块的表单（地址只有新建时有）。门槛里填的不是数字时当作 -1，保存时会报错。
+func readBoardForm(r *http.Request) views.BoardForm {
+	num := func(name string) int {
+		v := strings.TrimSpace(r.PostFormValue(name))
+		if v == "" {
+			return 0
+		}
+		return atoi(v, -1)
+	}
+	return views.BoardForm{
+		Slug:        r.PostFormValue("slug"),
+		Name:        r.PostFormValue("name"),
+		Description: r.PostFormValue("description"),
+		Color:       r.PostFormValue("color"),
+		Position:    atoi(r.PostFormValue("position"), 0),
+		Anonymous:   r.PostFormValue("anonymous") == "1",
+		View:        r.PostFormValue("view_access"),
+		Thread:      r.PostFormValue("thread_access"),
+		Reply:       r.PostFormValue("reply_access"),
+		MinLevel:    num("min_level"),
+		MinDays:     num("min_days"),
+	}
+}
+
+func boardInput(f views.BoardForm) forum.BoardInput {
+	return forum.BoardInput{
+		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Position: f.Position, Anonymous: f.Anonymous,
+		View: board.ViewAccess(f.View), Thread: board.ThreadAccess(f.Thread), Reply: board.ReplyAccess(f.Reply),
+		MinLevel: f.MinLevel, MinDays: f.MinDays,
+	}
 }
 
 // renderBoardEdit 显示修改版块页，d 里填好版块、表单和出错信息，版主名单在这里查。
@@ -1354,17 +1436,9 @@ func (s *Server) boardUpdate(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	f := views.BoardForm{
-		Slug:        b.Slug,
-		Name:        r.PostFormValue("name"),
-		Description: r.PostFormValue("description"),
-		Color:       r.PostFormValue("color"),
-		Position:    atoi(r.PostFormValue("position"), 0),
-		Anonymous:   r.PostFormValue("anonymous") == "1",
-	}
-	_, err = s.svc.UpdateBoard(ctx, b.ID, forum.BoardInput{
-		Name: f.Name, Description: f.Description, Color: f.Color, Position: f.Position, Anonymous: f.Anonymous,
-	})
+	f := readBoardForm(r)
+	f.Slug = b.Slug
+	_, err = s.svc.UpdateBoard(ctx, b.ID, boardInput(f))
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		s.renderBoardEdit(w, r, http.StatusUnprocessableEntity, views.BoardEditData{Board: b, Form: f, Errors: fe})
@@ -1374,6 +1448,7 @@ func (s *Server) boardUpdate(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	s.forgetShared() // 权限可能改了
 	http.Redirect(w, r, "/admin#boards", http.StatusSeeOther)
 }
 

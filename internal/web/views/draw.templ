@@ -119,6 +119,25 @@ templ giftIcon(size int) {
 	<svg viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false"><path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20M12 7.5c-1.5-3.5-5.5-4-5.5-1.5 0 1.5 2.5 1.5 5.5 1.5Zm0 0c1.5-3.5 5.5-4 5.5-1.5 0 1.5-2.5 1.5-5.5 1.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
 }
 
+// spoilerButton 是输入框下面的"剧透"：把选中的字盖住（||…||），或者折叠一大段（:::spoiler）。要 JS，没开时不显示。
+templ spoilerButton(target string) {
+	<details class="dice-menu act-menu" data-spoiler-menu hidden>
+		<summary class="btn btn-ghost btn-sm" title={ i18n.T(ctx, "spoiler.title") }>
+			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M4 4l16 16M9.9 5.4A9.6 9.6 0 0 1 12 5.2c4.6 0 7.9 3.4 9.3 6.8a12 12 0 0 1-2.6 3.8M6.2 7.4A12 12 0 0 0 2.7 12c1.4 3.4 4.7 6.8 9.3 6.8 1.5 0 2.9-.4 4.1-1M10 10a2.9 2.9 0 0 0 4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+			<span>{ i18n.T(ctx, "spoiler.label") }</span>
+		</summary>
+		<div class="act-pop dice-pop">
+			<p class="act-pop-title">{ i18n.T(ctx, "spoiler.pop_title") }</p>
+			<p>{ i18n.T(ctx, "spoiler.pop_note") }</p>
+			<div class="dice-picks">
+				<button type="button" class="btn btn-sm" data-spoiler-insert={ target } data-ph={ i18n.T(ctx, "spoiler.ph") }>{ i18n.T(ctx, "spoiler.inline") }</button>
+				<button type="button" class="btn btn-sm" data-spoiler-insert={ target } data-block data-ph={ i18n.T(ctx, "spoiler.ph") }>{ i18n.T(ctx, "spoiler.block") }</button>
+			</div>
+			<p class="dice-custom">{ i18n.T(ctx, "spoiler.pop_custom") } <code>||{ i18n.T(ctx, "spoiler.ph") }||</code></p>
+		</div>
+	</details>
+}
+
 // diceButton 是输入框下面的"骰子"：点开选一种，在光标处插入一行 /roll。要 JS，没开时不显示。
 templ diceButton(target string) {
 	<details class="dice-menu act-menu" data-dice-menu hidden>

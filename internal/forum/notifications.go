@@ -26,6 +26,7 @@ import (
 //   - 一层楼对同一个人只发一条，几种情况同时满足时按"回复楼层 > @ 提及 > 回复主题、关注的主题、关注的人"留一种；
 //   - 屏蔽了对方的人收不到（匿名帖除外，见 follows.go）；
 //   - 一层楼最多通知 MaxMentions 个被 @ 的人；
+//   - 看不到这个版块的人收不到（见 access.go）；版块后来改成他看不到的，已有的通知也不显示；
 //   - 作者自己编辑楼层时新加的 @ 会补发通知，已经通知过的人不再发；版主改别人的帖子不发通知；
 //   - 楼层或主题被删掉后通知不显示（也不算未读），恢复后又会出现。
 //
@@ -114,9 +115,9 @@ func renderWith(ctx context.Context, c *ent.Client, body string, fn func(string,
 }
 
 // notify 在发帖、回帖、编辑的事务里写通知。已经有通知的人不会重复收到（唯一索引兜底）。
-// anon 表示是匿名主题：匿名帖里屏蔽不起作用（见 follows.go），其他时候去掉屏蔽了 actorID 的人。
-func (s *Service) notify(ctx context.Context, tx *ent.Tx, actorID, postID int, anon bool, now time.Time, to recipients) error {
-	uids, err := s.notifyList(ctx, tx, actorID, anon, to)
+// t 是楼层所在的主题：看不到这个版块的人不发；匿名帖里屏蔽不起作用（见 follows.go），其他时候去掉屏蔽了 actorID 的人。
+func (s *Service) notify(ctx context.Context, tx *ent.Tx, actorID, postID int, t *ent.Thread, now time.Time, to recipients) error {
+	uids, err := s.notifyList(ctx, tx, actorID, t, to)
 	if err != nil || len(uids) == 0 {
 		return err
 	}
@@ -140,8 +141,8 @@ func (s *Service) notify(ctx context.Context, tx *ent.Tx, actorID, postID int, a
 
 // notifyComment 在发评论的事务里写通知。和 notify 不同，已经有通知的人会更新成这一条：
 // 一层楼对一个人只留一条，换成最新的触发人和评论，重新算未读。
-func (s *Service) notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID, commentID int, anon bool, now time.Time, to recipients) error {
-	uids, err := s.notifyList(ctx, tx, actorID, anon, to)
+func (s *Service) notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID, commentID int, t *ent.Thread, now time.Time, to recipients) error {
+	uids, err := s.notifyList(ctx, tx, actorID, t, to)
 	if err != nil || len(uids) == 0 {
 		return err
 	}
@@ -165,10 +166,14 @@ func (s *Service) notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID
 	return nil
 }
 
-// notifyList 去掉自己、注销了的人和（不是匿名帖时）屏蔽了 actorID 的人，返回排好序的名单，并排好提交后的铃铛推送。
-func (s *Service) notifyList(ctx context.Context, tx *ent.Tx, actorID int, anon bool, to recipients) ([]int, error) {
+// notifyList 去掉自己、看不到这个版块的人、注销了的人和（不是匿名帖时）屏蔽了 actorID 的人，
+// 返回排好序的名单，并排好提交后的铃铛推送。
+func (s *Service) notifyList(ctx context.Context, tx *ent.Tx, actorID int, t *ent.Thread, to recipients) ([]int, error) {
 	delete(to, actorID)
-	if !anon {
+	if err := dropHidden(ctx, tx, t.BoardID, to); err != nil {
+		return nil, err
+	}
+	if !t.Anonymous {
 		if err := dropBlocked(ctx, tx, actorID, to); err != nil {
 			return nil, err
 		}
@@ -188,10 +193,10 @@ func (s *Service) notifyList(ctx context.Context, tx *ent.Tx, actorID int, anon 
 	return uids, nil
 }
 
-// visible 是"楼层和主题都没被删"、楼中楼的通知还要"评论没被删"的通知。
-func visible() predicate.Notification {
+// visible 是"楼层和主题都没被删"、楼中楼的通知还要"评论没被删"的通知，不要 hidden 这些版块里的（收通知的人看不到）。
+func visible(hidden []int) predicate.Notification {
 	return notification.And(
-		notification.HasPostWith(post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil())),
+		notification.HasPostWith(post.DeletedAtIsNil(), post.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)),
 		notification.Or(notification.CommentIDIsNil(), notification.HasCommentWith(comment.DeletedAtIsNil())),
 	)
 }
@@ -209,7 +214,11 @@ func (s *Service) UnreadNotifications(ctx context.Context, userID, page int) ([]
 
 func (s *Service) notificationList(ctx context.Context, userID, page int, unread bool) ([]*ent.Notification, bool, error) {
 	page = max(page, 1)
-	q := s.db.Notification.Query().Where(notification.UserID(userID), visible())
+	hidden, err := s.hiddenFrom(ctx, userID)
+	if err != nil {
+		return nil, false, err
+	}
+	q := s.db.Notification.Query().Where(notification.UserID(userID), visible(hidden))
 	if unread {
 		q = q.Where(notification.ReadAtIsNil())
 	}
@@ -233,8 +242,12 @@ func (s *Service) notificationList(ctx context.Context, userID, page int, unread
 
 // UnreadCount 是 userID 有几条未读通知（页头铃铛上的数字）。
 func (s *Service) UnreadCount(ctx context.Context, userID int) (int, error) {
+	hidden, err := s.hiddenFrom(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
 	return s.db.Notification.Query().
-		Where(notification.UserID(userID), notification.ReadAtIsNil(), visible()).
+		Where(notification.UserID(userID), notification.ReadAtIsNil(), visible(hidden)).
 		Count(ctx)
 }
 

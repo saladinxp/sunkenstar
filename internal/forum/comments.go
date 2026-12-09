@@ -178,15 +178,15 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 	}
 	var c *ent.Comment
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		p, t, err := s.postAndThread(ctx, tx, postID)
+		p, t, err := s.postAndThread(ctx, tx, postID, author)
 		if err != nil {
 			return err
 		}
 		if p.DeletedAt != nil || t.DeletedAt != nil {
 			return ErrNotFound
 		}
-		if t.Locked && !CanModerateThread(author, t) {
-			return ErrLocked
+		if err := s.replyAllowed(author, t); err != nil {
+			return err
 		}
 		if _, err := ensureAlias(ctx, tx, t, author.ID); err != nil {
 			return err
@@ -221,7 +221,7 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 				return err
 			}
 		}
-		return s.notifyComment(ctx, tx, author.ID, p.ID, c.ID, t.Anonymous, now, to)
+		return s.notifyComment(ctx, tx, author.ID, p.ID, c.ID, t, now, to)
 	})
 	if err != nil {
 		return nil, err
@@ -240,7 +240,7 @@ func (s *Service) DeleteComment(ctx context.Context, actor *ent.User, id int) (*
 		if err != nil {
 			return err
 		}
-		p, t, err := s.postAndThread(ctx, tx, postID)
+		p, t, err := s.postAndThread(ctx, tx, postID, actor)
 		if err != nil {
 			return err
 		}

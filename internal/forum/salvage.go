@@ -88,9 +88,9 @@ func (s *Service) TodaySalvage(ctx context.Context) (*Salvaged, error) {
 	return liveSalvage(got), err
 }
 
-// liveSalvage 去掉捞起来以后又被删掉的主题。
+// liveSalvage 去掉捞起来以后又被删掉、或者所在的版块不再是谁都能看的主题。
 func liveSalvage(sv *Salvaged) *Salvaged {
-	if sv == nil || sv.Thread == nil || sv.Thread.DeletedAt != nil {
+	if sv == nil || sv.Thread == nil || sv.Thread.DeletedAt != nil || !BoardPublic(sv.Thread.Edges.Board) {
 		return nil
 	}
 	return sv
@@ -110,11 +110,16 @@ func (s *Service) salvageOn(ctx context.Context, day string) (*Salvaged, error) 
 	return &Salvaged{Day: sv.Day, Thread: sv.Edges.Thread, SunkDays: sv.SunkDays, Score: sv.Score}, nil
 }
 
-// salvageCandidate 挑今天要捞的主题：没删（1 楼也没删）、没置顶、楼主没被封禁、
+// salvageCandidate 挑今天要捞的主题：谁都能看的版块里，没删（1 楼也没删）、没置顶、楼主没被封禁、
 // 最后一次回复在 SalvageSunkDays 天以前、SalvageCooldownDays 天里没捞过、分数够 SalvageMinScore 的主题里
 // 分数最高的；一样高时沉得久的优先。
 func (s *Service) salvageCandidate(ctx context.Context, now time.Time) (*ent.Thread, error) {
+	hidden, err := s.hiddenFrom(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
 	t, err := s.db.Thread.Query().
+		Where(outside(hidden)...).
 		Where(
 			thread.DeletedAtIsNil(),
 			thread.Pinned(false),
@@ -193,10 +198,14 @@ func (s *Service) ThreadSalvage(ctx context.Context, threadID int) (string, erro
 	return sv.Day, nil
 }
 
-// RecentSalvaged 是最近捞起来的主题（不含今天，不含后来删掉的），最近的在前，最多 limit 个。
+// RecentSalvaged 是最近捞起来的主题（不含今天，不含后来删掉的、不再是谁都能看的），最近的在前，最多 limit 个。
 func (s *Service) RecentSalvaged(ctx context.Context, limit int) ([]Salvaged, error) {
+	hidden, err := s.hiddenFrom(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
 	svs, err := s.db.Salvage.Query().
-		Where(salvage.DayLT(s.Today()), salvage.HasThreadWith(thread.DeletedAtIsNil())).
+		Where(salvage.DayLT(s.Today()), salvage.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
 		WithThread(func(q *ent.ThreadQuery) { q.WithBoard().WithAuthor() }).
 		Order(salvage.ByDay(entsql.OrderDesc())).
 		Limit(limit).

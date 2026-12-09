@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/markdown"
 )
 
 // 搜索：在楼层内容和主题标题里找关键词。
@@ -35,6 +36,7 @@ type SearchOptions struct {
 	BoardID   int  // 0 表示所有版块
 	TitleOnly bool // 只搜主题标题（结果是各主题的 1 楼）
 	Page      int
+	Viewer    int // 谁在搜（游客是 0）：他看不到的版块不搜
 }
 
 // SearchTerms 把搜索词拆成关键词：按空白分开，去掉重复的（不分大小写），最多 5 个，总长最多 100 个字。
@@ -64,8 +66,12 @@ func (s *Service) Search(ctx context.Context, o SearchOptions) ([]*ent.Post, []s
 	if len(terms) == 0 {
 		return nil, nil, false, nil
 	}
+	hidden, err := s.hiddenFrom(ctx, o.Viewer)
+	if err != nil {
+		return nil, nil, false, err
+	}
 	where := []predicate.Post{post.DeletedAtIsNil()}
-	live := []predicate.Thread{thread.DeletedAtIsNil()}
+	live := append(outside(hidden), thread.DeletedAtIsNil())
 	if o.BoardID > 0 {
 		live = append(live, thread.BoardID(o.BoardID))
 	}
@@ -133,7 +139,9 @@ func SearchExcerpt(bodyHTML string, terms []string) []Seg {
 }
 
 // PlainText 把渲染好的 HTML 变成一行纯文字：去掉标签（段落、换行、列表项之间留一个空格），还原实体，压缩空白。
+// 剧透换成 markdown.SpoilerMask：摘要、搜索结果、分享卡片这些地方点不开。
 func PlainText(h string) string {
+	h = markdown.HideSpoilers(h)
 	var b strings.Builder
 	for len(h) > 0 {
 		i := strings.IndexByte(h, '<')

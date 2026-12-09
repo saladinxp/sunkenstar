@@ -86,7 +86,7 @@ type Rankings struct {
 	Best    []BestPost
 }
 
-// Rankings 算一个时间段的三张榜。
+// Rankings 算一个时间段的三张榜。榜对谁都是同一份，热帖和最佳楼层只算谁都能看的版块。
 func (s *Service) Rankings(ctx context.Context, p Period) (*Rankings, error) {
 	since := s.PeriodStart(p)
 	r := &Rankings{Period: p, Since: since}
@@ -105,12 +105,16 @@ func (s *Service) Rankings(ctx context.Context, p Period) (*Rankings, error) {
 
 // hotSince 是 since 以后新回复最多的主题（没删的回复、没删的主题），一样多时最近有人回的在前。
 func (s *Service) hotSince(ctx context.Context, since time.Time, limit int) ([]HotEntry, error) {
+	hidden, err := s.hiddenFrom(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
 	var rows []struct {
 		ThreadID int `json:"thread_id"`
 		Count    int `json:"count"`
 	}
 	if err := s.db.Post.Query().
-		Where(post.CreatedAtGTE(since), post.FloorGT(1), post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil())).
+		Where(post.CreatedAtGTE(since), post.FloorGT(1), post.DeletedAtIsNil(), post.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
 		GroupBy(post.FieldThreadID).Aggregate(ent.Count()).Scan(ctx, &rows); err != nil {
 		return nil, err
 	}
@@ -198,6 +202,10 @@ func (s *Service) expertsSince(ctx context.Context, day string, limit int) ([]Ex
 // BestSince 是 since 以后收到别人回应最多的楼层（自己点的不算，删了的楼层和主题不算），
 // 一样多时先收到的在前。
 func (s *Service) BestSince(ctx context.Context, since time.Time, limit int) ([]BestPost, error) {
+	hidden, err := s.hiddenFrom(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
 	rs, err := s.db.Reaction.Query().
 		Where(reaction.CreatedAtGTE(since)).
 		Select(reaction.FieldPostID, reaction.FieldUserID, reaction.FieldCreatedAt).
@@ -214,7 +222,7 @@ func (s *Service) BestSince(ctx context.Context, since time.Time, limit int) ([]
 		}
 	}
 	ps, err := s.db.Post.Query().
-		Where(post.IDIn(ids...), post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil())).
+		Where(post.IDIn(ids...), post.DeletedAtIsNil(), post.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
 		WithAuthor().WithThread().
 		All(ctx)
 	if err != nil {

@@ -290,7 +290,7 @@ func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, re
 	}
 	var r *ent.Report
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		p, t, err := s.postAndThread(ctx, tx, postID)
+		p, t, err := s.postAndThread(ctx, tx, postID, reporter)
 		if err != nil {
 			return err
 		}
@@ -455,7 +455,7 @@ func (s *Service) DismissReports(ctx context.Context, actor *ent.User, postID in
 	}
 	n := 0
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		p, t, err := s.postAndThread(ctx, tx, postID)
+		p, t, err := s.postAndThread(ctx, tx, postID, actor)
 		if err != nil {
 			return err
 		}

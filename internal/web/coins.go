@@ -63,7 +63,7 @@ func (s *Server) tip(w http.ResponseWriter, r *http.Request) {
 			s.errorPageWith(w, r, http.StatusUnprocessableEntity, "error.403.title", key)
 			return
 		}
-		p, _, err := s.svc.PostWithThread(ctx, id)
+		p, _, err := s.svc.PostFor(ctx, id, me)
 		if err != nil {
 			s.handleErr(w, r, err)
 			return
@@ -71,7 +71,7 @@ func (s *Server) tip(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, views.FloorURL(p.ThreadID, p.Floor))
 		return
 	}
-	p, t, err := s.svc.PostWithThread(ctx, id)
+	p, t, err := s.svc.PostFor(ctx, id, me)
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
@@ -116,7 +116,7 @@ func (s *Server) walletData(r *http.Request, page int) (views.WalletData, error)
 	if d.Anon, err = s.svc.AnonPostThreads(ctx, postIDs); err != nil {
 		return d, err
 	}
-	if d.Posts, err = s.svc.CoinPosts(ctx, d.Logs); err != nil {
+	if d.Posts, err = s.svc.CoinPosts(ctx, me.ID, d.Logs); err != nil {
 		return d, err
 	}
 	if d.Owned, err = s.svc.OwnedFrames(ctx, me.ID); err != nil {

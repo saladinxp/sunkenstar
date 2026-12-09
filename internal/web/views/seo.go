@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/markdown"
 )
 
 // 给搜索引擎和分享用的东西：规范地址、描述、分享卡片（Open Graph）、结构化数据（JSON-LD）、订阅的自动发现。
@@ -108,8 +109,9 @@ var imgSrcRe = regexp.MustCompile(`<img\s([^>]*)>`)
 var srcAttrRe = regexp.MustCompile(`\ssrc="([^"]+)"`)
 
 // FirstImage 是楼层里第一张普通图片（帖子里贴的图，不是表情、贴纸、视频封面）的地址，没有时返回空。
-// 渲染出来的 HTML 里只有表情这些带 class，普通图片没有。
+// 渲染出来的 HTML 里只有表情这些带 class，普通图片没有。剧透里的图片不算：分享卡片上点不开。
 func FirstImage(bodyHTML string) string {
+	bodyHTML = markdown.HideSpoilers(bodyHTML)
 	for _, m := range imgSrcRe.FindAllStringSubmatch(bodyHTML, 8) {
 		attrs := " " + m[1]
 		if strings.Contains(attrs, ` class="`) {

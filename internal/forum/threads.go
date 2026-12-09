@@ -66,7 +66,7 @@ type ListOptions struct {
 	Page     int
 	// HideAnon 不要匿名主题：别人看一个人的个人主页时用，免得匿名发的主题挂在他名下。
 	HideAnon bool
-	// Viewer 是看列表的人（游客为 0）。Sort 是 SortFollow 时列出他关注的人发的主题（不算匿名的）和他关注的主题。
+	// Viewer 是看列表的人（游客为 0）：他看不到的版块里的主题不列出来（见 access.go）。Sort 是 SortFollow 时列出他关注的人发的主题（不算匿名的）和他关注的主题。
 	Viewer int
 	// Hide 是不想看到的作者（看的人屏蔽的人）。匿名主题不按这个藏，不然藏起来的那几个就露了身份。
 	Hide []int
@@ -77,7 +77,11 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 	if o.Page < 1 {
 		o.Page = 1
 	}
-	q := s.db.Thread.Query().Where(thread.DeletedAtIsNil()).WithBoard().WithAuthor().WithLastPoster()
+	hidden, err := s.hiddenFrom(ctx, o.Viewer)
+	if err != nil {
+		return nil, false, err
+	}
+	q := s.db.Thread.Query().Where(append(outside(hidden), thread.DeletedAtIsNil())...).WithBoard().WithAuthor().WithLastPoster()
 	if o.BoardID != 0 {
 		q = q.Where(thread.BoardID(o.BoardID))
 	}
@@ -193,11 +197,15 @@ const (
 )
 
 // HotThreads 是"本周热议"：最近 HotDays 天发的主题里回复最多的 HotLimit 个，回复一样多时最近有人回的在前。
-// 没人回过的不算，一个都没有时返回空。
+// 没人回过的不算，一个都没有时返回空。这份对谁都一样，只算谁都能看的版块。
 func (s *Service) HotThreads(ctx context.Context) ([]*ent.Thread, error) {
+	hidden, err := s.hiddenFrom(ctx, 0)
+	if err != nil {
+		return nil, err
+	}
 	since := s.Now().AddDate(0, 0, -HotDays)
 	return s.db.Thread.Query().
-		Where(thread.DeletedAtIsNil(), thread.CreatedAtGTE(since), thread.ReplyCountGT(0)).
+		Where(append(outside(hidden), thread.DeletedAtIsNil(), thread.CreatedAtGTE(since), thread.ReplyCountGT(0))...).
 		Order(thread.ByReplyCount(entsql.OrderDesc()), thread.ByLastPostAt(entsql.OrderDesc()), thread.ByID(entsql.OrderDesc())).
 		Limit(HotLimit).
 		All(ctx)
@@ -230,6 +238,7 @@ func (s *Service) CreateThreadIn(ctx context.Context, author *ent.User, in Threa
 }
 
 // createThread 是发帖和审核通过共用的部分。ap 不为空时是版主在通过一条待审核的帖子。
+// 版块不让作者发主题时返回 *BoardDenied（见 access.go）。
 func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadInput, ap *approval) (*ent.Thread, error) {
 	boardID, title, body, poll := in.BoardID, in.Title, in.Body, in.Poll
 	if err := s.CheckWrite(author); err != nil {
@@ -270,17 +279,16 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 	if len(fe) > 0 {
 		return nil, fe
 	}
+	// 版块在不在、让不让他发主题，过不去的不用压下来让人白等；事务里会再看一遍。
+	if _, err := s.threadBoard(ctx, s.db, author, boardID); err != nil {
+		return nil, err
+	}
 	if ap == nil {
 		held, err := s.wouldHold(ctx, author, ws.flagged())
 		if err != nil {
 			return nil, err
 		}
 		if held && !CanModerateBoard(author, boardID) {
-			if _, err := s.db.Board.Get(ctx, boardID); ent.IsNotFound(err) {
-				return nil, FormError{"board": "err.board_missing"}
-			} else if err != nil {
-				return nil, err
-			}
 			extra := heldExtra{Poll: poll, Wager: in.Wager, TopicDay: in.TopicDay}
 			return nil, s.hold(ctx, author, heldpost.KindThread, boardID, 0, title, body, extra, ws.flagged())
 		}
@@ -297,10 +305,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		if err := ap.claim(ctx, tx); err != nil {
 			return err
 		}
-		b, err := tx.Board.Get(ctx, boardID)
-		if ent.IsNotFound(err) {
-			return FormError{"board": "err.board_missing"}
-		}
+		b, err := s.threadBoard(ctx, tx.Client(), author, boardID)
 		if err != nil {
 			return err
 		}
@@ -369,7 +374,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 				return err
 			}
 		}
-		if err := s.notify(ctx, tx, author.ID, p.ID, t.Anonymous, now, to); err != nil {
+		if err := s.notify(ctx, tx, author.ID, p.ID, t, now, to); err != nil {
 			return err
 		}
 		if !t.Anonymous { // 匿名主题里不给经验，见 levels.go
@@ -382,7 +387,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 	return t, err
 }
 
-// Reply 回帖。主题锁定后只有版主能回。楼层号的分配：先锁住主题（见 locks.go），把 reply_count 加一，再用新值算楼层号，
+// Reply 回帖。主题锁定后只有版主能回，版块不让他回帖时返回 *BoardDenied（见 access.go）。楼层号的分配：先锁住主题（见 locks.go），把 reply_count 加一，再用新值算楼层号，
 // 不会出现重复楼层。
 // 要先审后发时（见 review.go）存进待审核，返回 *HeldError（errors.Is(err, ErrHeld)）。
 func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int) (*ent.Post, error) {
@@ -409,18 +414,18 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			return nil, err
 		}
 		if held {
-			// 先看主题在不在、锁没锁，过不去的不用压下来让人白等。
-			t, err := s.db.Thread.Get(ctx, threadID)
-			switch {
-			case ent.IsNotFound(err):
-				return nil, ErrNotFound
-			case err != nil:
+			// 先看主题在不在、锁没锁、版块让不让他回，过不去的不用压下来让人白等。
+			t, err := s.ThreadFor(ctx, threadID, author)
+			if err != nil {
 				return nil, err
-			case t.DeletedAt != nil:
+			}
+			if t.DeletedAt != nil {
 				return nil, ErrNotFound
-			case t.Locked && !CanModerateThread(author, t):
-				return nil, ErrLocked
-			case !CanModerateThread(author, t):
+			}
+			if err := s.replyAllowed(author, t); err != nil {
+				return nil, err
+			}
+			if !CanModerateThread(author, t) {
 				return nil, s.hold(ctx, author, heldpost.KindReply, t.BoardID, t.ID, "", body, heldExtra{ReplyTo: replyTo}, ws.flagged())
 			}
 		}
@@ -436,15 +441,15 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		if err := ap.claim(ctx, tx); err != nil {
 			return err
 		}
-		t, err := s.threadTx(ctx, tx, threadID)
+		t, err := s.threadTx(ctx, tx, threadID, author)
 		if err != nil {
 			return err
 		}
 		if t.DeletedAt != nil {
 			return ErrNotFound
 		}
-		if t.Locked && !CanModerateThread(author, t) {
-			return ErrLocked
+		if err := s.replyAllowed(author, t); err != nil {
+			return err
 		}
 		now := s.Now()
 		t, err = tx.Thread.UpdateOneID(threadID).
@@ -509,7 +514,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			}
 		}
 		s.emit(tx, Event{Kind: EventReply, ThreadID: threadID, Floor: floor, ActorID: author.ID})
-		return s.notify(ctx, tx, author.ID, p.ID, t.Anonymous, now, to)
+		return s.notify(ctx, tx, author.ID, p.ID, t, now, to)
 	})
 	if err != nil {
 		return nil, err

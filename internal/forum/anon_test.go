@@ -190,18 +190,18 @@ func TestAnonymousBoards(t *testing.T) {
 		if err != nil || len(mine) != 2 {
 			t.Fatalf("alice 自己看：%v %v", mine, err)
 		}
-		reps, _, err := s.UserReplies(ctx, bob.ID, 1, false)
+		reps, _, err := s.UserReplies(ctx, bob.ID, 1, 0)
 		if err != nil || len(reps) != 1 || reps[0].ThreadID != pt.ID {
 			t.Fatalf("别人看 bob 的回复：%v %v", reps, err)
 		}
-		if reps, _, err = s.UserReplies(ctx, bob.ID, 1, true); err != nil || len(reps) != 3 {
+		if reps, _, err = s.UserReplies(ctx, bob.ID, 1, bob.ID); err != nil || len(reps) != 3 {
 			t.Fatalf("bob 自己看：%v %v", reps, err)
 		}
-		st, err := s.UserStatsOf(ctx, bob.ID, false)
+		st, err := s.UserStatsOf(ctx, bob.ID, 0)
 		if err != nil || st.Threads != 0 || st.Replies != 1 {
 			t.Fatalf("别人看 bob 的数字：%+v %v", st, err)
 		}
-		if st, err = s.UserStatsOf(ctx, alice.ID, true); err != nil || st.Threads != 2 || st.Replies != 1 {
+		if st, err = s.UserStatsOf(ctx, alice.ID, alice.ID); err != nil || st.Threads != 2 || st.Replies != 1 {
 			t.Fatalf("alice 自己看的数字：%+v %v", st, err)
 		}
 
