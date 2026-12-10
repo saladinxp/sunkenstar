@@ -353,14 +353,18 @@ func TestFetchImages(t *testing.T) {
 	if _, err := r.FetchImages(ctx, dst, nil); err == nil || !strings.Contains(err.Error(), "403") || !strings.Contains(err.Error(), "2026/") {
 		t.Fatalf("应该说清楚原因：%v", err)
 	}
-	// 写不进去（目录的位置上是个文件）：不用重试。
-	srv.SetFail("GET /forum/a/uploads/2026", 0)
+	// 写不进去（目录的位置上是个文件）：不用重试。上一步停下时取消的请求可能晚一点才到，会数错，所以换一个新的服务器。
+	srv2 := s3test.New()
+	defer srv2.Close()
+	for _, k := range keys {
+		data, _ := srv.Object("a/uploads/" + k)
+		srv2.Put("a/uploads/"+k, data, time.Now())
+	}
 	os.WriteFile(dst, []byte("x"), 0o644)
-	before = srv.Count("GET /forum/a/uploads/")
-	if _, err := r.FetchImages(ctx, dst, nil); err == nil {
+	if _, err := (&Remote{Client: srv2.Client(), Prefix: "a/", Images: true}).FetchImages(ctx, dst, nil); err == nil {
 		t.Fatal("写不进去应该报错")
 	}
-	if n := srv.Count("GET /forum/a/uploads/") - before; n > 9 {
+	if n := srv2.Count("GET /forum/a/uploads/"); n > len(keys) {
 		t.Fatalf("写不进去再试也没用，却下载了 %d 次", n)
 	}
 }
