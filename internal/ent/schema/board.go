@@ -25,6 +25,8 @@ func (Board) Fields() []ent.Field {
 		field.Bool("anonymous").Default(false),
 		// help 是求助版：在这里发的新主题都是求助帖（见 Thread 的 help）。
 		field.Bool("help").Default(false),
+		// reply_to_view 是能用"回复可见"：楼主可以圈一段内容，回过帖的人才看得到（见 forum/replyonly.go）。
+		field.Bool("reply_to_view").Default(false),
 		// 谁能看、谁能发主题、谁能回帖（见 forum/access.go）。版主和管理员不受限制。
 		// view_access：all 所有人，members 登录的人，staff 只有版主。
 		field.Enum("view_access").Values("all", "members", "staff").Default("all"),

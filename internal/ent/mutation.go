@@ -1290,6 +1290,7 @@ type BoardMutation struct {
 	addposition     *int
 	anonymous       *bool
 	help            *bool
+	reply_to_view   *bool
 	view_access     *board.ViewAccess
 	thread_access   *board.ThreadAccess
 	reply_access    *board.ReplyAccess
@@ -1751,6 +1752,42 @@ func (m *BoardMutation) ResetHelp() {
 	m.help = nil
 }
 
+// SetReplyToView sets the "reply_to_view" field.
+func (m *BoardMutation) SetReplyToView(b bool) {
+	m.reply_to_view = &b
+}
+
+// ReplyToView returns the value of the "reply_to_view" field in the mutation.
+func (m *BoardMutation) ReplyToView() (r bool, exists bool) {
+	v := m.reply_to_view
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReplyToView returns the old "reply_to_view" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldReplyToView(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReplyToView is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReplyToView requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReplyToView: %w", err)
+	}
+	return oldValue.ReplyToView, nil
+}
+
+// ResetReplyToView resets all changes to the "reply_to_view" field.
+func (m *BoardMutation) ResetReplyToView() {
+	m.reply_to_view = nil
+}
+
 // SetViewAccess sets the "view_access" field.
 func (m *BoardMutation) SetViewAccess(ba board.ViewAccess) {
 	m.view_access = &ba
@@ -2151,7 +2188,7 @@ func (m *BoardMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BoardMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 17)
 	if m.created_at != nil {
 		fields = append(fields, board.FieldCreatedAt)
 	}
@@ -2178,6 +2215,9 @@ func (m *BoardMutation) Fields() []string {
 	}
 	if m.help != nil {
 		fields = append(fields, board.FieldHelp)
+	}
+	if m.reply_to_view != nil {
+		fields = append(fields, board.FieldReplyToView)
 	}
 	if m.view_access != nil {
 		fields = append(fields, board.FieldViewAccess)
@@ -2226,6 +2266,8 @@ func (m *BoardMutation) Field(name string) (ent.Value, bool) {
 		return m.Anonymous()
 	case board.FieldHelp:
 		return m.Help()
+	case board.FieldReplyToView:
+		return m.ReplyToView()
 	case board.FieldViewAccess:
 		return m.ViewAccess()
 	case board.FieldThreadAccess:
@@ -2267,6 +2309,8 @@ func (m *BoardMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldAnonymous(ctx)
 	case board.FieldHelp:
 		return m.OldHelp(ctx)
+	case board.FieldReplyToView:
+		return m.OldReplyToView(ctx)
 	case board.FieldViewAccess:
 		return m.OldViewAccess(ctx)
 	case board.FieldThreadAccess:
@@ -2352,6 +2396,13 @@ func (m *BoardMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetHelp(v)
+		return nil
+	case board.FieldReplyToView:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReplyToView(v)
 		return nil
 	case board.FieldViewAccess:
 		v, ok := value.(board.ViewAccess)
@@ -2528,6 +2579,9 @@ func (m *BoardMutation) ResetField(name string) error {
 		return nil
 	case board.FieldHelp:
 		m.ResetHelp()
+		return nil
+	case board.FieldReplyToView:
+		m.ResetReplyToView()
 		return nil
 	case board.FieldViewAccess:
 		m.ResetViewAccess()

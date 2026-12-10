@@ -1,0 +1,116 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/markdown"
+)
+
+// postBody 是一层楼的正文。回复可见的内容，看不到的人只有一张锁着的卡片，内容不在页面里（见 forum/replyonly.go）。
+// 有这种内容的带着 id，回帖以后就地换成打开的（ReplyUnlocked）。
+templ postBody(t *ent.Thread, post *ent.Post, v Viewer) {
+	if markdown.HasReplyOnly(post.BodyHTML) {
+		<div class="post-body" id={ postBodyID(post) }>
+			@replyOnlyBody(t, post, v)
+		</div>
+	} else {
+		<div class="post-body">
+			@templ.Raw(post.BodyHTML)
+		</div>
+	}
+}
+
+templ replyOnlyBody(t *ent.Thread, post *ent.Post, v Viewer) {
+	if v.seesHidden(t, post) {
+		@templ.Raw(replyOnlyHTML(ctx, t, post.BodyHTML))
+	} else {
+		for _, part := range markdown.SplitReplyOnly(post.BodyHTML) {
+			if part.Hidden {
+				@replyLock(t, post, part.Title, v)
+			} else {
+				@templ.Raw(part.HTML)
+			}
+		}
+	}
+}
+
+// replyLock 是锁着的卡片：标题、怎么才能看到，能回帖的带一个"去回帖"。
+templ replyLock(t *ent.Thread, post *ent.Post, title string, v Viewer) {
+	<div class="ro-lock">
+		@hideGlyph("20")
+		<div class="ro-text">
+			if title != "" {
+				<b>
+					@templ.Raw(title)
+				</b>
+			}
+			<span>{ i18n.T(ctx, v.lockKey(t)) }</span>
+		</div>
+		if v.canReply(t) && !v.Waiting {
+			<a class="btn btn-sm btn-primary" href="#reply" data-go-reply>{ i18n.T(ctx, "hide.go") }</a>
+		} else if v.loginToReply(t) {
+			<a class="btn btn-sm btn-primary" href={ loginURL(floorURL(t.ID, post.Floor)) }>{ i18n.T(ctx, "nav.login") }</a>
+		}
+	</div>
+}
+
+// ReplyUnlocked 是回帖以后才看得到的内容刚打开时的回应：新的楼层（在这一页上才有）追加到末尾，
+// 打开了的几层楼就地换掉正文，回复框下面说一声，点过去看。
+templ ReplyUnlocked(t *ent.Thread, post *ent.Post, here bool, v Viewer, opened []*ent.Post) {
+	if here {
+		@PostItem(t, post, nil, v, CommentBlock{})
+	}
+	for _, p := range opened {
+		<div class="post-body" id={ postBodyID(p) } hx-swap-oob="true">
+			@replyOnlyBody(t, shownPost(t, p), v)
+		</div>
+	}
+	<p class="reply-opened" id="reply-opened" role="status" hx-swap-oob="true">
+		@hideOpenGlyph("16")
+		<span>{ i18n.T(ctx, "hide.opened") }</span>
+		<a href={ templ.SafeURL("#f" + itoa(opened[0].Floor)) }>{ i18n.T(ctx, "hide.see") }</a>
+		if !here {
+			<a href={ floorURL(t.ID, post.Floor) }>{ i18n.T(ctx, "hide.mine", floorLabel(ctx, post.Floor)) }</a>
+		}
+	</p>
+}
+
+// hideButton 是输入框下面的"回复可见"：把选中的字圈起来（:::hide）。on 为 false 时先不显示，发帖页换到能用的版块再出来。
+// 要 JS，没开时不显示，照着写法手写也行。
+templ hideButton(target string, on bool) {
+	<button
+		type="button"
+		class="btn btn-ghost btn-sm hide-btn"
+		data-spoiler-insert={ target }
+		data-block
+		data-word="hide"
+		data-ph={ i18n.T(ctx, "hide.ph") }
+		data-hide-tool
+		data-off?={ !on }
+		title={ i18n.T(ctx, "hide.title") }
+		hidden
+	>
+		@hideGlyph("15")
+		<span>{ i18n.T(ctx, "hide.label") }</span>
+	</button>
+}
+
+// boardHideField 是版块表单里的"回复可见"。
+templ boardHideField(on bool) {
+	<div class="field span-2 board-anon-field">
+		<label class="check">
+			<input type="checkbox" name="reply_to_view" value="1" checked?={ on }/>
+			@hideGlyph("15")
+			{ i18n.T(ctx, "hide.label") }
+		</label>
+		<p class="hint">{ i18n.T(ctx, "hide.board_hint") }</p>
+	</div>
+}
+
+templ hideGlyph(size string) {
+	<svg viewBox="0 0 24 24" width={ size } height={ size } aria-hidden="true" focusable="false"><path d="M7.5 11V8a4.5 4.5 0 0 1 9 0v3M5.5 11h13v9h-13zM12 14.5v2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+}
+
+templ hideOpenGlyph(size string) {
+	<svg viewBox="0 0 24 24" width={ size } height={ size } aria-hidden="true" focusable="false"><path d="M7.5 11V8a4.5 4.5 0 0 1 8.7-1.6M5.5 11h13v9h-13zM12 14.5v2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+}

@@ -64,6 +64,7 @@ templ BoardEditPage(p Page, d BoardEditData) {
 					@boardHoursField(d.Form, d.Errors)
 					@boardAnonField(d.Form.Anonymous, true)
 					@boardHelpField(d.Form.Help, true)
+					@boardHideField(d.Form.ReplyToView)
 					<div class="form-actions span-2">
 						<a class="btn btn-ghost" href="/admin#boards">{ i18n.T(ctx, "admin.cancel") }</a>
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.save") }</button>

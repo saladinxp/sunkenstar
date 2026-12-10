@@ -49,7 +49,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 						@field("board", i18n.T(ctx, "new.board"), "", errText(ctx, d.Errors, "board")) {
 							<select id="board" name="board" required>
 								for _, b := range d.Boards {
-									<option value={ strconv.Itoa(b.ID) } selected?={ b == d.chosen() } disabled?={ !d.canPick(b) } data-anon?={ b.Anonymous } data-help?={ b.Help } { d.restAttrs(ctx, b)... }>{ d.option(ctx, b) }</option>
+									<option value={ strconv.Itoa(b.ID) } selected?={ b == d.chosen() } disabled?={ !d.canPick(b) } data-anon?={ b.Anonymous } data-help?={ b.Help } data-hide?={ b.ReplyToView } { d.restAttrs(ctx, b)... }>{ d.option(ctx, b) }</option>
 								}
 							</select>
 						}
@@ -79,6 +79,9 @@ templ NewThreadPage(p Page, d NewThreadData) {
 							@emojiButton("#body")
 							@uploadButton(p, "#body")
 							@spoilerButton("#body")
+							if d.anyHide() {
+								@hideButton("#body", d.hideSelected())
+							}
 							@diceButton("#body")
 							<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
 							@draftNote()
@@ -87,7 +90,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 					</div>
 				</form>
 			</div>
-			@composeTips(p)
+			@composeTips(p, d.anyHide())
 		</div>
 	}
 }
@@ -133,7 +136,7 @@ templ uploadMsg(p Page) {
 	}
 }
 
-templ composeTips(p Page) {
+templ composeTips(p Page, hide bool) {
 	<aside class="compose-tips">
 		<section class="card tips-card">
 			@label("tips.title", "TIPS")
@@ -183,6 +186,12 @@ templ composeTips(p Page) {
 					<dt><code>{ "||" + i18n.T(ctx, "spoiler.label") + "||" }</code></dt>
 					<dd><span class="spoiler" tabindex="0">{ i18n.T(ctx, "spoiler.label") }</span></dd>
 				</div>
+				if hide {
+					<div>
+						<dt><code class="md-lines">:::hide<br/>…<br/>:::</code></dt>
+						<dd>{ i18n.T(ctx, "hide.label") }</dd>
+					</div>
+				}
 			</dl>
 		</section>
 	</aside>
@@ -567,6 +576,9 @@ templ EditPostPage(p Page, d EditData) {
 						@emojiButton("#body")
 						@uploadButton(p, "#body")
 						@spoilerButton("#body")
+						if canHide(d.Thread, d.Post.AuthorID) {
+							@hideButton("#body", true)
+						}
 						<span class="hint">{ i18n.T(ctx, "reply.hint") }</span>
 						@draftNote()
 					</span>

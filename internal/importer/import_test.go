@@ -23,6 +23,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
+	"sunkenstar/internal/markdown"
 )
 
 // 这些测试要一个 MySQL/MariaDB：SUNKENSTAR_TEST_MYSQL_DSN=sstest:sstest@tcp(127.0.0.1:3306)/
@@ -295,8 +296,12 @@ func TestImportDiscuz(t *testing.T) {
 		t.Errorf("HTML 帖子：%q", md)
 	}
 	hasNot(t, "HTML 帖子", html, "<b>")
-	_, html = body(t, c, 8)
+	md, html = body(t, c, 8)
 	has(t, "提到", html, `class="mention"`, "<li>二</li>")
+	has(t, "回复可见", md, ":::hide\n回帖才能看的地址\n:::")
+	if !markdown.HasReplyOnly(html) || rep.Hidden != 1 {
+		t.Errorf("回复可见：%d 层\n%s", rep.Hidden, html)
+	}
 	md, _ = body(t, c, 12)
 	if md != "在分表里 \\[b\\]不解析\\[/b\\]" {
 		t.Errorf("关了 BBCode 的：%q", md)

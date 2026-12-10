@@ -60,7 +60,7 @@ templ editorPreview() {
 // PreviewBody 是预览的正文。
 templ PreviewBody(html string) {
 	<div class="post-body">
-		@templ.Raw(html)
+		@templ.Raw(markReplyOnly(ctx, html))
 	</div>
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"sunkenstar/internal/ent"
@@ -12,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/markdown"
 	"sunkenstar/internal/web/views"
 )
 
@@ -264,6 +266,12 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 	}
 	if v.Help, err = s.svc.Help(ctx, t, v.User); err != nil {
 		return v, err
+	}
+	// 这几层楼里有回复可见的内容时才去查他回过帖没有。没查的当作看不到。
+	if slices.ContainsFunc(posts, func(p *ent.Post) bool { return markdown.HasReplyOnly(p.BodyHTML) }) {
+		if v.SeesHidden, v.Waiting, err = s.svc.SeesReplyOnly(ctx, v.User, t); err != nil {
+			return v, err
+		}
 	}
 	if v.User == nil {
 		return v, nil

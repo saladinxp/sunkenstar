@@ -19,6 +19,8 @@ import (
 //     里面什么都能放（引用、图片、列表、代码），也能套着用；代码里有单独一行 ::: 时，外面多写一个冒号（::::spoiler … ::::）。
 //     视频和骰子只认最外层的段落，写在里面的还是链接和文字。
 //
+// 回复可见也是单独一行 :::hide 标题 … :::，和折叠块一样的解析，只是渲染成别的元素（见 replyonly.go）。
+//
 // 渲染出来的 HTML 里没有要翻译的字（正文渲染一次存起来，换界面语言也能用），"剧透"两个字由页面的 CSS、脚本加上。
 // 摘要、搜索结果、订阅、分享卡片这些脱离帖子显示的地方点不开，一律用 HideSpoilers 换成 SpoilerMask。
 
@@ -38,12 +40,13 @@ func (n *Spoiler) Kind() ast.NodeKind { return KindSpoiler }
 
 func (n *Spoiler) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
 
-// SpoilerBlock 是一大段的剧透。
+// SpoilerBlock 是一大段的剧透，或者回复可见的一段（ReplyOnly）。
 type SpoilerBlock struct {
 	ast.BaseBlock
-	Title string
-	fence int // 开头那行有几个冒号，结束那行至少要这么多
-	done  bool
+	Title     string
+	ReplyOnly bool
+	fence     int // 开头那行有几个冒号，结束那行至少要这么多
+	done      bool
 }
 
 // closedBy 表示 n 个冒号的一行结束的是不是这一层。套着写时优先结束里面那层：
@@ -111,7 +114,7 @@ func (spoilerParser) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast
 	return d
 }
 
-var spoilerOpen = regexp.MustCompile(`^(:{3,})[ \t]*(?i:spoiler|剧透)(?:[ \t]+(.*))?$`)
+var spoilerOpen = regexp.MustCompile(`^(:{3,})[ \t]*(?i:(spoiler|剧透)|hide|回复可见)(?:[ \t]+(.*))?$`)
 
 const maxSpoilerDepth = 8 // 折叠块最多套几层，再多的不认：正常用不到，套几千层会把服务器拖慢
 
@@ -140,7 +143,7 @@ func (spoilerBlockParser) Open(parent ast.Node, reader text.Reader, pc parser.Co
 		return nil, parser.NoChildren
 	}
 	reader.AdvanceToEOL()
-	return &SpoilerBlock{Title: strings.TrimSpace(string(m[2])), fence: len(m[1])}, parser.HasChildren
+	return &SpoilerBlock{Title: strings.TrimSpace(string(m[3])), ReplyOnly: m[2] == nil, fence: len(m[1])}, parser.HasChildren
 }
 
 func (spoilerBlockParser) Continue(node ast.Node, reader text.Reader, _ parser.Context) parser.State {
@@ -180,26 +183,36 @@ func (spoilerRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 		return ast.WalkContinue, nil
 	})
 	reg.Register(KindSpoilerBlock, func(w util.BufWriter, _ []byte, n ast.Node, entering bool) (ast.WalkStatus, error) {
+		b := n.(*SpoilerBlock)
+		open, mid, end := spoilerBoxTag+`<summary>`, "</summary>\n", "</details>\n"
+		if b.ReplyOnly {
+			open, mid, end = replyOnlyTag+`<header>`, "</header>\n", "</section>\n"
+		}
 		if entering {
-			_, _ = w.WriteString(spoilerBoxTag + `<summary>`)
-			_, _ = w.Write(util.EscapeHTML([]byte(n.(*SpoilerBlock).Title)))
-			_, _ = w.WriteString("</summary>\n")
+			_, _ = w.WriteString(open)
+			_, _ = w.Write(util.EscapeHTML([]byte(b.Title)))
+			_, _ = w.WriteString(mid)
 		} else {
-			_, _ = w.WriteString("</details>\n")
+			_, _ = w.WriteString(end)
 		}
 		return ast.WalkContinue, nil
 	})
 }
 
-// HasSpoiler 表示这段正文渲染出来有没有剧透。
+// HasSpoiler 表示这段正文渲染出来有没有剧透或者回复可见的内容。
 func HasSpoiler(src string) bool {
 	if !strings.Contains(src, "||") && !strings.Contains(src, ":::") {
 		return false
 	}
+	return hasNode(src, func(n ast.Node) bool { return n.Kind() == KindSpoiler || n.Kind() == KindSpoilerBlock })
+}
+
+// hasNode 解析 src，看有没有 is 认的节点。
+func hasNode(src string, is func(ast.Node) bool) bool {
 	found := false
 	doc := md.Parser().Parse(text.NewReader([]byte(src)))
 	_ = ast.Walk(doc, func(n ast.Node, _ bool) (ast.WalkStatus, error) {
-		if k := n.Kind(); k == KindSpoiler || k == KindSpoilerBlock {
+		if is(n) {
 			found = true
 			return ast.WalkStop, nil
 		}
@@ -208,9 +221,10 @@ func HasSpoiler(src string) bool {
 	return found
 }
 
-// HideSpoilers 把渲染好的 HTML 里的剧透换成 SpoilerMask，折叠块留下标题。用在点不开的地方。
+// HideSpoilers 把渲染好的 HTML 里的剧透和回复可见的内容换成 SpoilerMask，整段的留下标题。用在点不开的地方。
 // 用户写的尖括号在 HTML 里都转义过，这里找到的标签一定是自己输出的；万一对不上，后面的全部不要，宁可少显示。
 func HideSpoilers(h string) string {
+	h = replyOnlyMasked(h)
 	const class = ` class="spoiler` // 两种开始标签共同的部分；正文里的引号会转义，不会碰上
 	var b strings.Builder
 	for {

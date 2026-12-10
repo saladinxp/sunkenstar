@@ -105,6 +105,7 @@ var (
 		{Name: "position", Type: field.TypeInt, Default: 0},
 		{Name: "anonymous", Type: field.TypeBool, Default: false},
 		{Name: "help", Type: field.TypeBool, Default: false},
+		{Name: "reply_to_view", Type: field.TypeBool, Default: false},
 		{Name: "view_access", Type: field.TypeEnum, Enums: []string{"all", "members", "staff"}, Default: "all"},
 		{Name: "thread_access", Type: field.TypeEnum, Enums: []string{"all", "trusted", "staff"}, Default: "all"},
 		{Name: "reply_access", Type: field.TypeEnum, Enums: []string{"all", "trusted", "staff"}, Default: "all"},

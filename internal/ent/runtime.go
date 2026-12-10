@@ -146,26 +146,30 @@ func init() {
 	boardDescHelp := boardFields[6].Descriptor()
 	// board.DefaultHelp holds the default value on creation for the help field.
 	board.DefaultHelp = boardDescHelp.Default.(bool)
+	// boardDescReplyToView is the schema descriptor for reply_to_view field.
+	boardDescReplyToView := boardFields[7].Descriptor()
+	// board.DefaultReplyToView holds the default value on creation for the reply_to_view field.
+	board.DefaultReplyToView = boardDescReplyToView.Default.(bool)
 	// boardDescMinLevel is the schema descriptor for min_level field.
-	boardDescMinLevel := boardFields[10].Descriptor()
+	boardDescMinLevel := boardFields[11].Descriptor()
 	// board.DefaultMinLevel holds the default value on creation for the min_level field.
 	board.DefaultMinLevel = boardDescMinLevel.Default.(int)
 	// board.MinLevelValidator is a validator for the "min_level" field. It is called by the builders before save.
 	board.MinLevelValidator = boardDescMinLevel.Validators[0].(func(int) error)
 	// boardDescMinDays is the schema descriptor for min_days field.
-	boardDescMinDays := boardFields[11].Descriptor()
+	boardDescMinDays := boardFields[12].Descriptor()
 	// board.DefaultMinDays holds the default value on creation for the min_days field.
 	board.DefaultMinDays = boardDescMinDays.Default.(int)
 	// board.MinDaysValidator is a validator for the "min_days" field. It is called by the builders before save.
 	board.MinDaysValidator = boardDescMinDays.Validators[0].(func(int) error)
 	// boardDescHours is the schema descriptor for hours field.
-	boardDescHours := boardFields[12].Descriptor()
+	boardDescHours := boardFields[13].Descriptor()
 	// board.DefaultHours holds the default value on creation for the hours field.
 	board.DefaultHours = boardDescHours.Default.(string)
 	// board.HoursValidator is a validator for the "hours" field. It is called by the builders before save.
 	board.HoursValidator = boardDescHours.Validators[0].(func(string) error)
 	// boardDescThreadCount is the schema descriptor for thread_count field.
-	boardDescThreadCount := boardFields[13].Descriptor()
+	boardDescThreadCount := boardFields[14].Descriptor()
 	// board.DefaultThreadCount holds the default value on creation for the thread_count field.
 	board.DefaultThreadCount = boardDescThreadCount.Default.(int)
 	// board.ThreadCountValidator is a validator for the "thread_count" field. It is called by the builders before save.

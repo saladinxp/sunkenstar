@@ -83,7 +83,7 @@ templ HeldCardItem(c HeldCard) {
 				}
 			</p>
 			<div class="post-body held-body">
-				@templ.Raw(c.HTML)
+				@templ.Raw(markReplyOnly(ctx, c.HTML))
 			</div>
 			if t := heldPollText(ctx, h); t != "" {
 				<p class="held-extra">{ t }</p>
@@ -290,7 +290,7 @@ templ heldMineItem(v HeldView) {
 			<h2 class="held-mine-title">{ h.Title }</h2>
 		}
 		<div class="post-body held-body">
-			@templ.Raw(v.HTML)
+			@templ.Raw(markReplyOnly(ctx, v.HTML))
 		</div>
 		if t := heldHelpText(ctx, h); t != "" && !heldRejected(h) {
 			<p class="held-extra">{ t }</p>
@@ -360,7 +360,7 @@ templ HeldReply(v HeldView, next string) {
 				<span class="reply-ref">{ i18n.T(ctx, "post.reply_to", to) }</span>
 			}
 			<div class="post-body">
-				@templ.Raw(v.HTML)
+				@templ.Raw(markReplyOnly(ctx, v.HTML))
 			</div>
 			if t := heldHelpText(ctx, h); t != "" && !heldRejected(h) {
 				<p class="held-extra">{ t }</p>

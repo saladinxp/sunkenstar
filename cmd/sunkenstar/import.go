@@ -185,6 +185,9 @@ func printImportReport(rep *importer.Report) {
 	if rep.Fallback != "" {
 		fmt.Printf("没有版块的主题放进了「%s」版块。\n", rep.Fallback)
 	}
+	if rep.Hidden > 0 {
+		fmt.Printf("%d 层楼里有回帖以后才能看的内容，现在谁都看得到。要照旧藏着的话，到后台把这些版块的「回复可见」打开。\n", rep.Hidden)
+	}
 	if rep.Guest != "" {
 		fmt.Printf("游客、匿名和已删除用户的帖子算在「%s」名下。\n", rep.Guest)
 	}

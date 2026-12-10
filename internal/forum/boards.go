@@ -38,6 +38,7 @@ type BoardInput struct {
 	Position                       int
 	Anonymous                      bool // 匿名版块：之后在这里发的新主题是匿名主题
 	Help                           bool // 求助版：之后在这里发的新主题都是求助帖
+	ReplyToView                    bool // 能用"回复可见"（见 replyonly.go）
 
 	// 谁能看、谁能发主题、谁能回帖，和"达到门槛的人"的门槛（见 access.go）。前三个空着是所有人。
 	View              board.ViewAccess
@@ -149,7 +150,7 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 		var err error
 		b, err = tx.Board.Create().
 			SetSlug(in.Slug).SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
-			SetAnonymous(in.Anonymous).SetHelp(in.Help).
+			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
 			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
 			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).
 			SetCreatedAt(now).SetUpdatedAt(now).
@@ -159,7 +160,7 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 	return b, err
 }
 
-// UpdateBoard 修改版块的名称、简介、颜色、排序、权限、发言时段、是不是匿名、是不是求助版（管理员）。地址（slug）不能改。权限改了马上生效。
+// UpdateBoard 修改版块的名称、简介、颜色、排序、权限、发言时段、是不是匿名、是不是求助版、能不能用回复可见（管理员）。地址（slug）不能改。权限和回复可见改了马上生效。
 // 改成匿名、改成求助版（或者取消）只影响以后发的主题：已经发出去的主题是不是匿名，发帖时就定下来了，不会跟着变。
 func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.Board, error) {
 	fe := FormError{}
@@ -169,7 +170,7 @@ func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.
 	}
 	b, err := s.db.Board.UpdateOneID(id).
 		SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
-		SetAnonymous(in.Anonymous).SetHelp(in.Help).
+		SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
 		SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
 		SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).
 		SetUpdatedAt(s.Now()).

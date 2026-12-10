@@ -684,6 +684,9 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 	if solve {
 		s.helped.forget()
 	}
+	if !solve && s.replyUnlocked(w, r, id, p) {
+		return
+	}
 	// HTMX 请求且新楼层就在当前页：只返回这一层楼，追加到列表末尾。否则整页跳到新楼层。
 	if isHTMX(r) && forum.PageOfFloor(p.Floor) == atoi(r.PostFormValue("page"), 0) {
 		if solve {
@@ -705,6 +708,35 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	redirect(w, r, views.FloorURL(id, p.Floor))
+}
+
+// replyUnlocked 处理"回帖以后才看得到的内容刚打开"：回帖的那一页上有这种内容时就地打开，告诉他能看了；
+// 没开 JS 时回到有这种内容的那层楼。这时返回 true。别的情况照平常的来，返回 false。
+func (s *Server) replyUnlocked(w http.ResponseWriter, r *http.Request, id int, p *ent.Post) bool {
+	ctx := r.Context()
+	page := atoi(r.PostFormValue("page"), 0)
+	t, err := s.svc.ThreadFor(ctx, id, currentUser(ctx))
+	if err != nil {
+		return false // 回帖已经发出去了，后面照平常的走，会再报一次
+	}
+	opened, err := s.svc.Unlocked(ctx, currentUser(ctx), t, p, page)
+	if err != nil {
+		s.log.Warn("查回复可见的内容失败", "err", err)
+	}
+	if len(opened) == 0 {
+		return false
+	}
+	if !isHTMX(r) {
+		redirect(w, r, views.FloorURL(id, opened[0].Floor))
+		return true
+	}
+	v, err := s.viewerFor(r, t, append([]*ent.Post{p}, opened...))
+	if err != nil {
+		s.serverError(w, r, err)
+		return true
+	}
+	s.render(w, r, http.StatusOK, views.ReplyUnlocked(t, p, forum.PageOfFloor(p.Floor) == page, v, opened))
+	return true
 }
 
 // replyFailed 显示回帖错误（key 是文案键，或者已经写好的一句话）：HTMX 请求只把错误文字放进回复框下面，普通请求重新渲染整页并保留已写的内容。
@@ -1424,7 +1456,7 @@ func boardFormOf(b *ent.Board) views.BoardForm {
 		week = forum.DefaultWeek()
 	}
 	return views.BoardForm{
-		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Anonymous: b.Anonymous, Help: b.Help,
+		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView,
 		View: string(b.ViewAccess), Thread: string(b.ThreadAccess), Reply: string(b.ReplyAccess),
 		MinLevel: b.MinLevel, MinDays: b.MinDays,
 		Hours: mode, Week: forum.WeekText(week),
@@ -1453,6 +1485,7 @@ func readBoardForm(r *http.Request) views.BoardForm {
 		Position:    atoi(r.PostFormValue("position"), 0),
 		Anonymous:   r.PostFormValue("anonymous") == "1",
 		Help:        r.PostFormValue("help") == "1",
+		ReplyToView: r.PostFormValue("reply_to_view") == "1",
 		View:        r.PostFormValue("view_access"),
 		Thread:      r.PostFormValue("thread_access"),
 		Reply:       r.PostFormValue("reply_access"),
@@ -1465,7 +1498,7 @@ func readBoardForm(r *http.Request) views.BoardForm {
 
 func boardInput(f views.BoardForm) forum.BoardInput {
 	return forum.BoardInput{
-		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Position: f.Position, Anonymous: f.Anonymous, Help: f.Help,
+		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Position: f.Position, Anonymous: f.Anonymous, Help: f.Help, ReplyToView: f.ReplyToView,
 		View: board.ViewAccess(f.View), Thread: board.ThreadAccess(f.Thread), Reply: board.ReplyAccess(f.Reply),
 		MinLevel: f.MinLevel, MinDays: f.MinDays,
 		Hours: f.Hours, Week: f.Week,

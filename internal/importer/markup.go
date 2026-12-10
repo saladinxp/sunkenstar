@@ -116,6 +116,7 @@ type node struct {
 	attrs map[string]string // 全部属性，"" 是 attr
 	text  string            // 文字节点的内容，或者原样标签里的内容
 	kids  []*node
+	hides bool // 里面有 [hide]，见 markHides
 }
 
 var tagRe = regexp.MustCompile(`^\[(/?)([A-Za-z*][A-Za-z0-9*-]*)((?:=|\s)[^\]\n]*)?\]`)
@@ -248,7 +249,9 @@ func newNode(tag, raw string) *node {
 func (c *Converter) ToMarkdown(src string) string {
 	src = strings.ReplaceAll(strings.ReplaceAll(src, "\r\n", "\n"), "\r", "\n")
 	b := &builder{conv: c, lineStart: true}
-	b.children(parse(src).kids)
+	root := parse(src)
+	markHides(root)
+	b.children(root.kids)
 	return tidy(b.String())
 }
 
@@ -304,9 +307,59 @@ func (b *builder) inline(kids []*node) string {
 	return s.String()
 }
 
+// oneLine 是里面只能放一行的标签，放不下回复可见那样的一整段。
+var oneLine = map[string]bool{
+	"url": true, "email": true, "table": true, "tr": true, "td": true, "th": true,
+	"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true,
+}
+
+// markHides 给里面有 [hide] 的标签都做上记号，返回 n 自己或者里面有没有。只走一遍，套很多层也不慢。
+func markHides(n *node) bool {
+	for _, k := range n.kids {
+		if markHides(k) {
+			n.hides = true
+		}
+	}
+	return n.hides || n.tag == "hide"
+}
+
+// hide 把 [hide]（要多少积分、几天以内这些条件都不管）写成回复可见。里面还套着的 [hide] 去掉，跟着外面这层一起藏。
+// 里面有单独一行冒号时，外面多写几个，免得提前结束。
+func (b *builder) hide(kids []*node) {
+	in := b.sub(true)
+	in.children(unhide(&node{kids: kids}).kids)
+	body := tidy(in.String())
+	if body == "" {
+		return
+	}
+	fence := ":::"
+	for _, line := range strings.Split(body, "\n") {
+		line = strings.TrimSpace(line)
+		if n := len(line) - len(strings.TrimLeft(line, ":")); n >= len(fence) {
+			fence = strings.Repeat(":", n+1)
+		}
+	}
+	b.block()
+	b.WriteString(fence + "hide\n" + body + "\n" + fence)
+	b.block()
+}
+
 func (b *builder) node(n *node) {
 	c := b.conv
+	if n.hides {
+		// 粗体、斜体里面放不下一整段，去掉粗体；链接、表格、标题也放不下，整个藏起来，宁可多藏，不能漏。
+		switch {
+		case n.tag == "b" || n.tag == "strong" || n.tag == "i" || n.tag == "em" || n.tag == "s" || n.tag == "strike" || n.tag == "del":
+			b.children(n.kids)
+			return
+		case oneLine[n.tag]:
+			b.hide([]*node{n})
+			return
+		}
+	}
 	switch n.tag {
+	case "hide":
+		b.hide(n.kids)
 	case "":
 		if c.Markdown {
 			b.WriteString(n.text)
@@ -412,7 +465,7 @@ func (b *builder) node(n *node) {
 		b.WriteString(strings.Repeat("#", int(n.tag[1]-'0')) + " " + t)
 		b.block()
 	default:
-		// 颜色、字号、字体、对齐、隐藏内容这些：只留里面的内容。对齐、段落另起一行。
+		// 颜色、字号、字体、对齐这些：只留里面的内容。对齐、段落另起一行。
 		if lineTags[n.tag] {
 			b.newline()
 			b.children(n.kids)
@@ -421,6 +474,21 @@ func (b *builder) node(n *node) {
 		}
 		b.children(n.kids)
 	}
+}
+
+// unhide 复制一份 n，去掉里面的 [hide]，内容留着。
+func unhide(n *node) *node {
+	cp := *n
+	cp.kids, cp.hides = nil, false
+	for _, k := range n.kids {
+		k = unhide(k)
+		if k.tag == "hide" {
+			cp.kids = append(cp.kids, k.kids...)
+		} else {
+			cp.kids = append(cp.kids, k)
+		}
+	}
+	return &cp
 }
 
 func (b *builder) link(n *node) {

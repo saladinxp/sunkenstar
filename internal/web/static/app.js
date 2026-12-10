@@ -67,7 +67,7 @@
     });
   }
 
-  // 发帖页换版块：选的是匿名版块时显示"这是匿名版块"的提示；选的是求助版时不用勾"求助"。
+  // 发帖页换版块：选的是匿名版块时显示"这是匿名版块"的提示；选的是求助版时不用勾"求助"；能用"回复可见"的才有那个按钮。
   document.addEventListener("change", function (e) {
     var sel = e.target;
     if (sel.id !== "board" || !sel.form) return;
@@ -76,6 +76,11 @@
     if (note) note.hidden = !(opt && opt.hasAttribute("data-anon"));
     var help = sel.form.querySelector("[data-help-compose]");
     if (help) help.toggleAttribute("data-forced", !!(opt && opt.hasAttribute("data-help")));
+    var hide = sel.form.querySelector("[data-hide-tool]");
+    if (hide) {
+      hide.toggleAttribute("data-off", !(opt && opt.hasAttribute("data-hide")));
+      hide.hidden = hide.hasAttribute("data-off");
+    }
   });
 
   document.addEventListener("click", function (e) {
@@ -148,6 +153,16 @@
       return;
     }
 
+    // 锁着的内容上的「去回帖」：光标直接放进回复框。
+    var go = t.closest && t.closest("[data-go-reply]");
+    if (go && $("#reply-body")) {
+      e.preventDefault();
+      writeMode($("#reply-body"));
+      $("#reply-body").focus({ preventScroll: true });
+      $("#reply").scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+
     // 点骰子菜单里的一种：在光标处插入一行 /roll，菜单收起来。
     var dice = t.closest && t.closest("[data-dice-insert]");
     if (dice) {
@@ -167,7 +182,7 @@
       var sta = $(sp.getAttribute("data-spoiler-insert")), sm = sp.closest("details");
       if (sm) sm.open = false;
       if (sta) {
-        insertSpoiler(sta, sp.hasAttribute("data-block"), sp.getAttribute("data-ph") || "");
+        insertSpoiler(sta, sp.hasAttribute("data-block"), sp.getAttribute("data-ph") || "", sp.getAttribute("data-word"));
         sta.focus();
       }
       return;
@@ -292,8 +307,8 @@
     draftSoon(ta.form);
   }
 
-  // 盖住选中的字：一句话的两边加 ||，一大段的（或者选中的字里有空行）放进 :::spoiler 折叠块。
-  function insertSpoiler(ta, block, ph) {
+  // 盖住选中的字：一句话的两边加 ||，一大段的（或者选中的字里有空行）放进 :::spoiler 折叠块。word 是 hide 时放进回复可见。
+  function insertSpoiler(ta, block, ph, word) {
     var v = ta.value, start = v.length, end = v.length;
     if (ta.hasAttribute("data-touched")) { start = ta.selectionStart; end = ta.selectionEnd; }
     // 选中的字两头的空白留在外面：竖线要挨着字才算。
@@ -305,7 +320,7 @@
       // 里面已经有折叠块时，外面这层多写一个冒号。
       var fence = (text.match(/^ {0,3}:{3,}/gm) || []).reduce(function (n, f) { return Math.max(n, f.trim().length + 1); }, 3);
       fence = new Array(fence + 1).join(":");
-      open = (before && !/\n$/.test(before) ? "\n" : "") + fence + "spoiler\n";
+      open = (before && !/\n$/.test(before) ? "\n" : "") + fence + (word || "spoiler") + "\n";
       close = "\n" + fence + (after && !/^\n/.test(after) ? "\n" : "");
     }
     ta.value = before + open + text + close + after;
@@ -372,7 +387,7 @@
 
   // 骰子、剧透和表情菜单要 JS 才能插入，没开 JS 时不显示。表情面板取回来以后填上"最近用过"。
   function showDiceMenus(root) {
-    (root || document).querySelectorAll("[data-dice-menu], [data-spoiler-menu], [data-emoji-menu]").forEach(function (m) { m.hidden = false; });
+    (root || document).querySelectorAll("[data-dice-menu], [data-spoiler-menu], [data-emoji-menu], [data-hide-tool]:not([data-off])").forEach(function (m) { m.hidden = false; });
     if (root && root.matches && root.matches("[data-emoji-picker]")) fillRecent(root);
     else (root || document).querySelectorAll("[data-emoji-picker]").forEach(fillRecent);
   }
@@ -910,6 +925,9 @@
   }, true);
   document.addEventListener("htmx:beforeRequest", function (e) {
     if (holdIfUploading(e.detail.elt)) e.preventDefault();
+    // 又发一条回帖：上一次的"内容打开了"收起来。
+    var opened = $("#reply-opened");
+    if (opened && e.detail.elt.contains && e.detail.elt.contains(opened)) opened.hidden = true;
   });
 
   // 搜索表单提交时去掉空的条件，地址里只剩 ?q=……，方便复制。

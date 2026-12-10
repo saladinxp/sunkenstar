@@ -141,6 +141,20 @@ func (_u *BoardUpdate) SetNillableHelp(v *bool) *BoardUpdate {
 	return _u
 }
 
+// SetReplyToView sets the "reply_to_view" field.
+func (_u *BoardUpdate) SetReplyToView(v bool) *BoardUpdate {
+	_u.mutation.SetReplyToView(v)
+	return _u
+}
+
+// SetNillableReplyToView sets the "reply_to_view" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableReplyToView(v *bool) *BoardUpdate {
+	if v != nil {
+		_u.SetReplyToView(*v)
+	}
+	return _u
+}
+
 // SetViewAccess sets the "view_access" field.
 func (_u *BoardUpdate) SetViewAccess(v board.ViewAccess) *BoardUpdate {
 	_u.mutation.SetViewAccess(v)
@@ -442,6 +456,9 @@ func (_u *BoardUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Help(); ok {
 		_spec.SetField(board.FieldHelp, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.ReplyToView(); ok {
+		_spec.SetField(board.FieldReplyToView, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.ViewAccess(); ok {
 		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)
 	}
@@ -646,6 +663,20 @@ func (_u *BoardUpdateOne) SetHelp(v bool) *BoardUpdateOne {
 func (_u *BoardUpdateOne) SetNillableHelp(v *bool) *BoardUpdateOne {
 	if v != nil {
 		_u.SetHelp(*v)
+	}
+	return _u
+}
+
+// SetReplyToView sets the "reply_to_view" field.
+func (_u *BoardUpdateOne) SetReplyToView(v bool) *BoardUpdateOne {
+	_u.mutation.SetReplyToView(v)
+	return _u
+}
+
+// SetNillableReplyToView sets the "reply_to_view" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableReplyToView(v *bool) *BoardUpdateOne {
+	if v != nil {
+		_u.SetReplyToView(*v)
 	}
 	return _u
 }
@@ -980,6 +1011,9 @@ func (_u *BoardUpdateOne) sqlSave(ctx context.Context) (_node *Board, err error)
 	}
 	if value, ok := _u.mutation.Help(); ok {
 		_spec.SetField(board.FieldHelp, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ReplyToView(); ok {
+		_spec.SetField(board.FieldReplyToView, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.ViewAccess(); ok {
 		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)

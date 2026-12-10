@@ -638,13 +638,17 @@ func (d ThreadData) heroVideo() (video.Video, bool) {
 }
 
 // opShown 是页面上显示的 1 楼：视频帖的视频已经放大放在标题下面了，正文里就不再放一遍。
-func (d ThreadData) opShown() *ent.Post {
-	op := d.op()
-	if _, ok := d.heroVideo(); !ok {
-		return op
+func (d ThreadData) opShown() *ent.Post { return shownPost(d.Thread, d.op()) }
+
+func shownPost(t *ent.Thread, p *ent.Post) *ent.Post {
+	if p == nil || p.Floor != 1 || p.DeletedAt != nil {
+		return p
 	}
-	cp := *op
-	cp.BodyHTML = markdown.StripFirstVideo(op.BodyHTML)
+	if _, ok := threadVideo(t); !ok {
+		return p
+	}
+	cp := *p
+	cp.BodyHTML = markdown.StripFirstVideo(p.BodyHTML)
 	return &cp
 }
 
@@ -696,6 +700,8 @@ type Viewer struct {
 	RestIn     time.Duration          // 离休息时间还有多久
 	By         int                    // 正在只看谁（他写过的一层楼），看全部时为 0
 	Help       *forum.HelpView        // 求助帖的情况和看的人能做什么，不是求助帖时为 nil
+	SeesHidden bool                   // 看得到这个主题里回复可见的内容（回过帖、是楼主、是版主）
+	Waiting    bool                   // 回过帖了，还在等审核，通过以后才看得到
 }
 
 // canOnly 表示楼层上放"只看 TA"：有回复、没在只看某人、没删也没折起来。注销了的人不放（见 forum.FloorAuthor）。
@@ -1853,6 +1859,7 @@ type BoardForm struct {
 	Position                       int
 	Anonymous                      bool
 	Help                           bool
+	ReplyToView                    bool // 能用"回复可见"
 
 	View, Thread, Reply string // 谁能看、谁能发主题、谁能回帖
 	MinLevel, MinDays   int    // "达到门槛的人"的门槛

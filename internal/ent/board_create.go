@@ -133,6 +133,20 @@ func (_c *BoardCreate) SetNillableHelp(v *bool) *BoardCreate {
 	return _c
 }
 
+// SetReplyToView sets the "reply_to_view" field.
+func (_c *BoardCreate) SetReplyToView(v bool) *BoardCreate {
+	_c.mutation.SetReplyToView(v)
+	return _c
+}
+
+// SetNillableReplyToView sets the "reply_to_view" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableReplyToView(v *bool) *BoardCreate {
+	if v != nil {
+		_c.SetReplyToView(*v)
+	}
+	return _c
+}
+
 // SetViewAccess sets the "view_access" field.
 func (_c *BoardCreate) SetViewAccess(v board.ViewAccess) *BoardCreate {
 	_c.mutation.SetViewAccess(v)
@@ -309,6 +323,10 @@ func (_c *BoardCreate) defaults() {
 		v := board.DefaultHelp
 		_c.mutation.SetHelp(v)
 	}
+	if _, ok := _c.mutation.ReplyToView(); !ok {
+		v := board.DefaultReplyToView
+		_c.mutation.SetReplyToView(v)
+	}
 	if _, ok := _c.mutation.ViewAccess(); !ok {
 		v := board.DefaultViewAccess
 		_c.mutation.SetViewAccess(v)
@@ -387,6 +405,9 @@ func (_c *BoardCreate) check() error {
 	}
 	if _, ok := _c.mutation.Help(); !ok {
 		return &ValidationError{Name: "help", err: errors.New(`ent: missing required field "Board.help"`)}
+	}
+	if _, ok := _c.mutation.ReplyToView(); !ok {
+		return &ValidationError{Name: "reply_to_view", err: errors.New(`ent: missing required field "Board.reply_to_view"`)}
 	}
 	if _, ok := _c.mutation.ViewAccess(); !ok {
 		return &ValidationError{Name: "view_access", err: errors.New(`ent: missing required field "Board.view_access"`)}
@@ -506,6 +527,10 @@ func (_c *BoardCreate) createSpec() (*Board, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Help(); ok {
 		_spec.SetField(board.FieldHelp, field.TypeBool, value)
 		_node.Help = value
+	}
+	if value, ok := _c.mutation.ReplyToView(); ok {
+		_spec.SetField(board.FieldReplyToView, field.TypeBool, value)
+		_node.ReplyToView = value
 	}
 	if value, ok := _c.mutation.ViewAccess(); ok {
 		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)
@@ -702,6 +727,18 @@ func (u *BoardUpsert) SetHelp(v bool) *BoardUpsert {
 // UpdateHelp sets the "help" field to the value that was provided on create.
 func (u *BoardUpsert) UpdateHelp() *BoardUpsert {
 	u.SetExcluded(board.FieldHelp)
+	return u
+}
+
+// SetReplyToView sets the "reply_to_view" field.
+func (u *BoardUpsert) SetReplyToView(v bool) *BoardUpsert {
+	u.Set(board.FieldReplyToView, v)
+	return u
+}
+
+// UpdateReplyToView sets the "reply_to_view" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateReplyToView() *BoardUpsert {
+	u.SetExcluded(board.FieldReplyToView)
 	return u
 }
 
@@ -968,6 +1005,20 @@ func (u *BoardUpsertOne) SetHelp(v bool) *BoardUpsertOne {
 func (u *BoardUpsertOne) UpdateHelp() *BoardUpsertOne {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateHelp()
+	})
+}
+
+// SetReplyToView sets the "reply_to_view" field.
+func (u *BoardUpsertOne) SetReplyToView(v bool) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetReplyToView(v)
+	})
+}
+
+// UpdateReplyToView sets the "reply_to_view" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateReplyToView() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateReplyToView()
 	})
 }
 
@@ -1417,6 +1468,20 @@ func (u *BoardUpsertBulk) SetHelp(v bool) *BoardUpsertBulk {
 func (u *BoardUpsertBulk) UpdateHelp() *BoardUpsertBulk {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateHelp()
+	})
+}
+
+// SetReplyToView sets the "reply_to_view" field.
+func (u *BoardUpsertBulk) SetReplyToView(v bool) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetReplyToView(v)
+	})
+}
+
+// UpdateReplyToView sets the "reply_to_view" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateReplyToView() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateReplyToView()
 	})
 }
 

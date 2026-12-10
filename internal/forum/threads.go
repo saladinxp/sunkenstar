@@ -367,10 +367,14 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		return nil, err
 	}
 	// 版块在不在、让不让他发主题，过不去的不用压下来让人白等；事务里会再看一遍。
-	if _, err := s.threadBoard(ctx, s.db, author, boardID, site); err != nil {
+	tb, err := s.threadBoard(ctx, s.db, author, boardID, site)
+	if err != nil {
 		return nil, err
 	}
 	if ap == nil {
+		if !tb.ReplyToView && markdown.WritesReplyOnly(body) {
+			return nil, FormError{"body": "err.hide_off"}
+		}
 		held, err := s.wouldHold(ctx, author, ws.flagged())
 		if err != nil {
 			return nil, err
@@ -532,6 +536,9 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			if err := s.replyAllowed(author, t, site); err != nil {
 				return nil, err
 			}
+			if err := checkReplyOnly(t, author.ID, body, ""); err != nil {
+				return nil, err
+			}
 			if !CanModerateThread(author, t) {
 				return nil, s.hold(ctx, author, heldpost.KindReply, t.BoardID, t.ID, "", body, heldExtra{ReplyTo: replyTo, Solve: solve}, ws.flagged())
 			}
@@ -557,6 +564,11 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		}
 		if err := s.replyAllowed(author, t, site); err != nil {
 			return err
+		}
+		if ap == nil {
+			if err := checkReplyOnly(t, author.ID, body, ""); err != nil {
+				return err
+			}
 		}
 		solved := false
 		if solve {

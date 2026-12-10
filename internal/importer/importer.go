@@ -129,6 +129,7 @@ type Report struct {
 	PlaceholderEmail                         int      // 没有邮箱或者邮箱重复、换成占位邮箱的用户
 	Guest                                    string   // 游客帖子算在谁名下，没有游客帖子时为空
 	Fallback                                 string   // 没有版块的主题放进了哪个版块，没有时为空
+	Hidden                                   int      // 有回复可见内容的楼层
 }
 
 // Index 是导入时查得到的对应关系：楼层在哪个主题第几楼、用户叫什么。转换正文时用。
@@ -629,7 +630,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 			}
 			rep.Threads = len(ids)
 		case "posts":
-			n, err := writePosts(ctx, src, x, pw, &opt, authorOf, progress)
+			n, err := writePosts(ctx, src, x, pw, &opt, authorOf, rep, progress)
 			if err != nil {
 				return nil, err
 			}
@@ -678,7 +679,7 @@ const SourceSetting = "import.source"
 const SlugsSetting = "import.slugs"
 
 // writePosts 第二遍读楼层：转换、渲染正文（几个协程一起），按 ID 顺序写进去。
-func writePosts(ctx context.Context, src Source, x *Index, pw *backup.PackageWriter, opt *Options, authorOf func(int) int, progress func(string, int)) (int, error) {
+func writePosts(ctx context.Context, src Source, x *Index, pw *backup.PackageWriter, opt *Options, authorOf func(int) int, rep *Report, progress func(string, int)) (int, error) {
 	const batch = 256
 	workers := max(1, min(runtime.NumCPU(), 8))
 	var buf []Post
@@ -709,6 +710,9 @@ func writePosts(ctx context.Context, src Source, x *Index, pw *backup.PackageWri
 		for i, p := range buf {
 			if res[i].err != nil {
 				return fmt.Errorf("转换楼层 %d：%w", p.ID, res[i].err)
+			}
+			if markdown.HasReplyOnly(res[i].html) {
+				rep.Hidden++
 			}
 			ref := x.posts[p.ID]
 			var edited, deleted any

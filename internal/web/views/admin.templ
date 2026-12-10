@@ -92,6 +92,12 @@ templ AdminPage(p Page, d AdminData) {
 												{ i18n.T(ctx, "help.board") }
 											</span>
 										}
+										if b.ReplyToView {
+											<span class="tag tag-hide">
+												@hideGlyph("11")
+												{ i18n.T(ctx, "hide.label") }
+											</span>
+										}
 										@boardAccessTags(b)
 									</td>
 									<td class="muted"><code>{ b.Slug }</code></td>
@@ -133,6 +139,7 @@ templ AdminPage(p Page, d AdminData) {
 					@boardHoursField(d.Form, d.Errors)
 					@boardAnonField(d.Form.Anonymous, false)
 					@boardHelpField(d.Form.Help, false)
+					@boardHideField(d.Form.ReplyToView)
 					<div class="form-actions span-2">
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.create") }</button>
 					</div>

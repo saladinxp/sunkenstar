@@ -175,6 +175,11 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		boardID[b.Slug] = b.ID
 	}
 
+	// 游戏版打开回复可见：里面有一个帖子把过法藏着，回过帖才看得到。
+	if err := svc.DB().Board.UpdateOneID(boardID["games"]).SetReplyToView(true).Exec(ctx); err != nil {
+		return fmt.Errorf("打开回复可见：%w", err)
+	}
+
 	// 签到：每个人签了不同的天数，等级有高有低。第一个人（站长）今天也签过了，其他人签到昨天。
 	for i, name := range users {
 		days := checkinDaysOf(i, len(users))
@@ -768,6 +773,17 @@ var zhThreads = []thread{
 		reactions: map[string][]string{"夜猫子": {"😮"}},
 	},
 	{
+		board: "games", who: "夜猫子", hoursAgo: 9,
+		title: "自己做了个推箱子，三十关，能通关的来",
+		body:  "周末写着玩的，网页就能玩，不用装。前十关很简单，二十关以后开始坏心眼。\n\n:::hide 第 27 关的过法\n先把左下角的箱子推到墙边，别急着往目标上放。\n\n1. 从右边绕上去，推中间那个往下两格\n2. 回头推左下角的，正好顶到第一个目标\n3. 剩下两个照平常推就行\n:::\n\n卡关的先回个帖说卡在哪，再看过法。",
+		replies: []reply{
+			{"小狗子", "卡在 27 关整整一晚上", 0},
+			{"Mochi", "19 关那个箱子是故意放墙角的吧，太坏了", 0},
+			{"夜猫子", "@Mochi 是故意的，退一步重来就好", 2},
+		},
+		reactions: map[string][]string{"小狗子": {"👍"}, "Mochi": {"😂"}},
+	},
+	{
 		board: "games", who: "夜猫子", hoursAgo: 0.2,
 		title: "记录一下：连输十把之后终于赢了一把",
 		body:  "没什么好说的，就是想发出来。",
@@ -1090,6 +1106,17 @@ var enThreads = []thread{
 			{"sam", "I put a strip of cloth tape under mine. Works, but not forever", 0},
 		},
 		help: &helpSeed{bounty: 30},
+	},
+	{
+		board: "games", who: "nightowl", hoursAgo: 9,
+		title: "I made a box-pushing puzzle with thirty levels. Try it",
+		body:  "A weekend project that runs in the browser. The first ten levels are easy. After twenty it gets mean.\n\n:::hide How to beat level 27\nPush the bottom left box to the wall first. Don't rush it onto a target.\n\n1. Go around the right side and push the middle box down two squares\n2. Come back for the bottom left box, which now lines up with the first target\n3. Push the last two as usual\n:::\n\nIf you're stuck, reply and tell me where, then read the solution.",
+		replies: []reply{
+			{"pixel", "Level 27 took my whole evening", 0},
+			{"mochi", "You put that box in the corner on level 19 on purpose, didn't you", 0},
+			{"nightowl", "@mochi I did. Undo one step and try again", 2},
+		},
+		reactions: map[string][]string{"pixel": {"👍"}, "mochi": {"😂"}},
 	},
 	{
 		board: "games", who: "pixel", hoursAgo: 0.3,

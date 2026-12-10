@@ -821,6 +821,27 @@ a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--acc
 .spoiler-box > :not(summary) { margin-left: 12px; margin-right: 12px; }
 .spoiler-box > :last-child:not(summary) { margin-bottom: 12px; }
 
+/* 回复可见（:::hide）。版块没开这个功能时就是普通的一段，标题加粗；
+   开了时，看得到的人看到圈着的一段、标着"回复可见"（.ro-open），看不到的人只有一张锁着的卡片（.ro-lock） */
+.reply-only { margin: 0 0 .85em; }
+.reply-only > header { margin: 0 0 .5em; font-weight: 600; overflow-wrap: anywhere; }
+.reply-only > header:empty { display: none; }
+.reply-only > :last-child { margin-bottom: 0; }
+.ro-open { padding: 10px 12px 12px; border: 1px dashed var(--accent-line); border-radius: var(--r-sm); }
+.ro-open > header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 14px; }
+.ro-tag { flex: none; padding: 0 7px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 500; line-height: 1.75; }
+.ro-lock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 .85em; padding: 12px 14px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); color: var(--ink-2); font-size: 14px; }
+.ro-lock > svg { flex: none; color: var(--ink-3); }
+.ro-text { flex: 1 1 11em; min-width: 0; overflow-wrap: anywhere; }
+.ro-text b { display: block; color: var(--ink); }
+.ro-lock .btn { flex: none; color: var(--on-accent); text-decoration: none; }
+.reply-opened:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 10px 0 0; color: var(--ink-2); font-size: 14px; }
+.reply-opened svg { flex: none; color: var(--accent); }
+.reply-opened a { color: var(--accent); font-weight: 600; }
+.hide-btn { gap: 6px; padding: 5px 10px; color: var(--ink-2); }
+.hide-btn:hover { color: var(--accent); }
+.tag-hide > svg { margin: 0 3px 0 -1px; vertical-align: -1.5px; }
+
 /* 发帖框下面的"骰子""剧透"：点开选一种，插入进去 */
 .dice-menu > summary { gap: 6px; padding: 5px 10px; color: var(--ink-2); }
 .dice-menu > summary:hover, .dice-menu[open] > summary { color: var(--accent); }
@@ -1659,6 +1680,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .md-cheat { display: grid; gap: 7px; margin: 0; font-size: 13px; }
 .md-cheat div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .md-cheat dt code { padding: .1em .45em; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); color: var(--ink-2); white-space: nowrap; }
+.md-cheat .md-lines { display: inline-block; line-height: 1.5; }
 .md-cheat dd { margin: 0; color: var(--ink); white-space: nowrap; }
 .md-cheat del { color: var(--ink-3); }
 .md-link { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-line); text-underline-offset: 3px; }
@@ -2507,12 +2529,15 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .compose-tips { display: none; }
   .form-grid { grid-template-columns: minmax(0, 1fr); padding: 18px; }
   .form-actions .hint, .reply-bar .hint { display: none; }
-  .form-actions, .reply-bar { justify-content: flex-end; }
+  /* 窄得一行放不下时，发表按钮掉到下一行，不盖住前面的按钮 */
+  .form-actions, .reply-bar { flex-wrap: wrap; justify-content: flex-end; }
   /* 输入框下面的表情、图片、骰子只留图标（文字给读屏），一行放得下 */
   .compose-tools { flex-wrap: nowrap; gap: 6px; }
   .compose-tools > .btn, .compose-tools > details > summary.btn { padding: 7px 10px; }
   .compose-tools > .btn > span, .compose-tools > details > summary > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .compose-tools svg { width: 17px; height: 17px; }
+  .compose-tools:has(> .hide-btn:not([hidden])) { gap: 5px; }
+  .compose-tools:has(> .hide-btn:not([hidden])) > .btn, .compose-tools:has(> .hide-btn:not([hidden])) > details > summary.btn { padding: 7px 8px; }
   .profile-cover { height: 84px; }
   .profile-body { gap: 14px; padding: 0 16px; }
   .profile-av { width: 64px; height: 64px; margin-top: -26px; font-size: 26px; }

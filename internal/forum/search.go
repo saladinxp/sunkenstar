@@ -3,6 +3,7 @@ package forum
 import (
 	"context"
 	"html"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -22,7 +23,7 @@ import (
 // PostgreSQL 有索引（见 search_index.go），上千万楼也不用从头扫。用不用索引，找到的结果都一样。
 //
 // 规则：关键词按空格分开，最多 5 个，每个都要出现（可以一个在标题里、一个在 1 楼的内容里）；
-// 已删除的楼层和主题不算；最新的在前，每页 20 条，最多翻到第 SearchPages 页。
+// 已删除的楼层和主题、回复可见的内容不算；最新的在前，每页 20 条，最多翻到第 SearchPages 页。
 
 const (
 	SearchPerPage  = 20
@@ -100,6 +101,8 @@ func (s *Service) Search(ctx context.Context, o SearchOptions) ([]*ent.Post, []s
 	if more {
 		ps = ps[:SearchPerPage]
 	}
+	// 只在回复可见的内容里才有的不算（见 replyonly.go）。这种很少，拿掉以后这一页少几条，不再往后补。
+	ps = slices.DeleteFunc(ps, func(p *ent.Post) bool { return !visibleHit(p, terms) })
 	return ps, terms, more && page < SearchPages, nil
 }
 
@@ -165,9 +168,11 @@ func SearchExcerpt(bodyHTML string, terms []string) []Seg {
 }
 
 // PlainText 把渲染好的 HTML 变成一行纯文字：去掉标签（段落、换行、列表项之间留一个空格），还原实体，压缩空白。
-// 剧透换成 markdown.SpoilerMask：摘要、搜索结果、分享卡片这些地方点不开。
-func PlainText(h string) string {
-	h = markdown.HideSpoilers(h)
+// 剧透和回复可见的内容换成 markdown.SpoilerMask：摘要、搜索结果、分享卡片这些地方点不开。
+func PlainText(h string) string { return stripTags(markdown.HideSpoilers(h)) }
+
+// stripTags 去掉标签变成一行纯文字，剧透也照样留着，不能拿去给人看。
+func stripTags(h string) string {
 	var b strings.Builder
 	for len(h) > 0 {
 		i := strings.IndexByte(h, '<')

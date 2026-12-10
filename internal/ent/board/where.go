@@ -100,6 +100,11 @@ func Help(v bool) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldHelp, v))
 }
 
+// ReplyToView applies equality check predicate on the "reply_to_view" field. It's identical to ReplyToViewEQ.
+func ReplyToView(v bool) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldReplyToView, v))
+}
+
 // MinLevel applies equality check predicate on the "min_level" field. It's identical to MinLevelEQ.
 func MinLevel(v int) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldMinLevel, v))
@@ -518,6 +523,16 @@ func HelpEQ(v bool) predicate.Board {
 // HelpNEQ applies the NEQ predicate on the "help" field.
 func HelpNEQ(v bool) predicate.Board {
 	return predicate.Board(sql.FieldNEQ(FieldHelp, v))
+}
+
+// ReplyToViewEQ applies the EQ predicate on the "reply_to_view" field.
+func ReplyToViewEQ(v bool) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldReplyToView, v))
+}
+
+// ReplyToViewNEQ applies the NEQ predicate on the "reply_to_view" field.
+func ReplyToViewNEQ(v bool) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldReplyToView, v))
 }
 
 // ViewAccessEQ applies the EQ predicate on the "view_access" field.
