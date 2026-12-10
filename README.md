@@ -1206,3 +1206,15 @@ git push origin v0.1.0
 ## 技术栈
 
 Go · 标准库 `net/http` · Ent · PostgreSQL / SQLite（pgx、modernc） · go-sql-driver/mysql（导入旧论坛） · templ + HTMX 2 · SSE · 手写 CSS · goldmark · argon2id · WebAuthn（go-webauthn） · GoReleaser
+
+## 许可证
+
+Copyright (C) 2026 SunkenStar 作者
+
+沉星用 [GNU Affero 通用公共许可证第 3 版](LICENSE)（AGPL-3.0-only）发布，不提供任何担保。简单说：
+
+- **拿来开站**：随便用，商用也行。没改代码的话什么都不用做；配置、版块、配色、首屏插画、站里的内容都不算改代码。
+- **改了代码再开站**：要让访问你网站的人能拿到改过的源码，比如在页脚放一个链接，并且照样用 AGPL-3.0。
+- **把程序发给别人**（改没改过都算）：要附上源码或者说明在哪里拿，保留许可证和版权说明。
+
+以许可证原文为准。用到的第三方组件（Go 依赖、htmx、Orbitron 字体）按它们各自的许可证。
