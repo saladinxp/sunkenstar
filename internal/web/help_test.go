@@ -87,15 +87,16 @@ func (e *helpEnv) page(t *testing.T, c *http.Client, path string) string {
 	return body
 }
 
-// TestHelpPages 走一遍：发帖勾求助挂悬赏（填错的提示）、列表标记和"待解决"标签页、各人看到的求助卡、
+// TestHelpPages 走一遍：发帖勾求助挂悬赏（填错的提示）、列表标记和"求助"标签页（待解决、已解决）、各人看到的求助卡、
 // 采纳、通知、钱包流水、搜索引擎数据、重新打开、加悬赏、结束。
 func TestHelpPages(t *testing.T) {
 	e := newHelpEnv(t)
 	id := strconv.Itoa(e.board.ID)
 
-	// 还没有求助帖：没有"待解决"标签页，直接打开也行。
+	// 还没有求助帖：没有"求助"标签页，直接打开也行。
 	notContains(t, "没有求助帖的首页", e.page(t, e.alice, "/"), "sort=help", "tag-help")
-	contains(t, "空的待解决", e.page(t, e.alice, "/?sort=help"), "这里没有等着解决的求助。")
+	contains(t, "空的待解决", e.page(t, e.alice, "/?sort=help"), "这里没有等着解决的求助。", `href="/?sort=solved"`)
+	contains(t, "空的已解决", e.page(t, e.alice, "/?sort=solved"), "这里还没有解决了的求助。")
 
 	body := e.page(t, e.alice, "/new")
 	contains(t, "发帖页", body, `name="help" value="1"`, `name="bounty" min="0" max="200"`, "选填，余额 200 星砂")
@@ -126,11 +127,13 @@ func TestHelpPages(t *testing.T) {
 	contains(t, "别人看求助卡", body, "楼主采纳了谁的回复，悬赏就给谁。", "以前没有采纳，悬赏退给楼主")
 	notContains(t, "别人没有按钮", body, "结束求助", "加悬赏", "/accept", `name="solve"`)
 	for _, sort := range []string{"/", "/?sort=new", "/b/" + e.board.Slug} {
-		contains(t, "列表 "+sort, e.page(t, e.bob, sort), `<span class="tag tag-help"`, "sort=help", "待解决")
+		contains(t, "列表 "+sort, e.page(t, e.bob, sort), `<span class="tag tag-help"`, "sort=help")
+		notContains(t, "列表 "+sort, e.page(t, e.bob, sort), "help-switch")
 	}
 	body = e.page(t, e.bob, "/?sort=help")
 	contains(t, "待解决", body, "空格键吱吱响")
 	notContains(t, "待解决里只有求助帖", body, "只是闲聊")
+	notContains(t, "还没解决", e.page(t, e.bob, "/?sort=solved"), "空格键吱吱响")
 
 	// 没人回答时不写成问答；有人回答了才写。
 	notContains(t, "还没有回答", e.page(t, e.carol, path), `"QAPage"`)
@@ -163,7 +166,14 @@ func TestHelpPages(t *testing.T) {
 	body = e.page(t, e.carol, path)
 	contains(t, "解决以后", body, "tag-solved", "楼主采纳了这层回复。", "悬赏已发", "点一点润滑脂", "badge-answer", `"acceptedAnswer"`)
 	notContains(t, "解决以后", body, "tag-help\"", accept)
-	notContains(t, "解决以后的首页", e.page(t, e.alice, "/"), "sort=help")
+	// 都解决了，"求助"标签页还在，切到"已解决"能翻到。
+	contains(t, "解决以后的首页", e.page(t, e.alice, "/"), "sort=help")
+	notContains(t, "解决以后的待解决", e.page(t, e.alice, "/?sort=help"), "空格键吱吱响")
+	for _, list := range []string{"/", "/b/" + e.board.Slug} {
+		body = e.page(t, e.carol, list+"?sort=solved")
+		contains(t, "已解决 "+list, body, "空格键吱吱响", `class="help-switch"`, `sort=help" class="on"`, `sort=solved" class="on" aria-current="page"`)
+		notContains(t, "已解决 "+list, body, "只是闲聊")
+	}
 	contains(t, "bob 的通知", e.page(t, e.bob, "/notifications"), "采纳了你的回复", "空格键吱吱响")
 	contains(t, "bob 的钱包", e.page(t, e.bob, "/wallet"), "回复被采纳", "alice")
 	contains(t, "alice 的钱包", e.page(t, e.alice, "/wallet"), "挂悬赏")
@@ -364,5 +374,52 @@ func TestHelpReviewPages(t *testing.T) {
 	contains(t, "回帖通过以后", e.page(t, e.alice, path), "楼主自己解决了。", "自己修好了")
 	if n := e.coins(t, "alice"); n != 200 {
 		t.Fatalf("自己解决以后悬赏该退回：%d", n)
+	}
+}
+
+// 审核通过时星砂不够：作者的通知、版主那张卡片都要说悬赏少挂了多少。
+func TestHelpReviewShort(t *testing.T) {
+	e := newHelpEnv(t)
+	ctx := context.Background()
+	res, _ := e.do(e.admin, "POST", "/admin/review/settings", url.Values{"mode": {"all"}, "posts": {"5"}, "days": {"0"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	admin, alice := mustUser(t, e.env, "站长"), mustUser(t, e.env, "alice")
+	for _, c := range []struct {
+		title     string
+		coins     int
+		mod, note string
+	}{
+		{"剩一点", 30, "作者星砂不够，悬赏只挂上了 30，原来填的是 80。", "你的星砂不够，悬赏只挂上了 30，原来填的是 80。"},
+		{"一点不剩", 0, "作者星砂不够，80 星砂的悬赏没有挂上。", "你的星砂不够，原来填的 80 星砂悬赏没有挂上。"},
+		{"够的", 80, "", ""},
+	} {
+		set := func(n int) {
+			t.Helper()
+			if d := n - e.coins(t, "alice"); d != 0 {
+				if _, err := e.svc.AdjustCoins(ctx, admin, alice.ID, d, ""); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		set(80)
+		if to := e.ask(t, e.alice, e.board.ID, c.title, "80"); to != "/pending?sent=1" {
+			t.Fatalf("应该压下来：%s", to)
+		}
+		set(c.coins)
+		body := e.page(t, e.admin, "/admin/review")
+		i := strings.Index(body, `/approve"`)
+		res, body := e.do(e.admin, "POST", body[strings.LastIndex(body[:i], `"`)+1:i+len("/approve")], url.Values{}, map[string]string{"HX-Request": "true"})
+		expect(t, res, http.StatusOK)
+		note := e.page(t, e.alice, "/notifications?filter=unread")
+		contains(t, c.title+"：通知", note, "你的帖子通过了审核", c.title)
+		if c.mod == "" {
+			notContains(t, c.title+"：版主", body, "星砂不够")
+			if strings.Count(note, "notif-short") != 2 { // 前两条还没看
+				t.Errorf("够的时候不用说：%s", note)
+			}
+			continue
+		}
+		contains(t, c.title+"：版主", body, c.mod)
+		contains(t, c.title+"：作者", note, c.note)
 	}
 }

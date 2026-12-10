@@ -48,6 +48,7 @@ type HeldCard struct {
 	Reason string    // 驳回出错时保留填过的理由
 	Done   string    // 处理完了：HeldApproved、HeldRejected、HeldGone
 	URL    string    // 通过以后那层楼的地址
+	Note   string    // 通过以后要让版主知道的一句话（作者星砂不够，悬赏少挂了）
 }
 
 // ReviewData 是审核队列页。

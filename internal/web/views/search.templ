@@ -24,20 +24,33 @@ templ SearchPage(p Page, d SearchData) {
 							<option value={ itoa(b.ID) } selected?={ b.ID == d.BoardID }>{ b.Name }</option>
 						}
 					</select>
-					<label class="radio">
-						<input type="radio" name="in" value="" checked?={ !d.TitleOnly }/>
-						<span>{ i18n.T(ctx, "search.in_all") }</span>
-					</label>
-					<label class="radio">
-						<input type="radio" name="in" value="title" checked?={ d.TitleOnly }/>
-						<span>{ i18n.T(ctx, "search.in_title") }</span>
-					</label>
+					<select name="when" aria-label={ i18n.T(ctx, "search.when") }>
+						<option value="">{ i18n.T(ctx, "search.any_time") }</option>
+						for _, w := range forum.SearchSpans {
+							<option value={ string(w) } selected?={ w == d.When }>{ i18n.T(ctx, "search.when_"+string(w)) }</option>
+						}
+					</select>
+					<span class="search-in">
+						<label class="radio">
+							<input type="radio" name="in" value="" checked?={ !d.TitleOnly }/>
+							<span>{ i18n.T(ctx, "search.in_all") }</span>
+						</label>
+						<label class="radio">
+							<input type="radio" name="in" value="title" checked?={ d.TitleOnly }/>
+							<span>{ i18n.T(ctx, "search.in_title") }</span>
+						</label>
+					</span>
 				</div>
 			</form>
 			if d.Err != "" {
 				<p class="form-error" role="alert">{ d.Err }</p>
 			} else if d.Query == "" {
 				@searchEmpty(i18n.T(ctx, "search.hint"))
+			} else if len(d.Results) == 0 && d.When != "" {
+				@searchEmpty(i18n.T(ctx, "search.none_when", d.Query)) {
+					<a class="btn btn-sm" href={ templ.SafeURL(searchAnyTime(d)) }>{ i18n.T(ctx, "search.again_any") }</a>
+				}
+				@Pager(searchPrev(d), "", i18n.T(ctx, "search.page", d.Page))
 			} else if len(d.Results) == 0 {
 				@searchEmpty(i18n.T(ctx, "search.none", d.Query))
 				@Pager(searchPrev(d), "", i18n.T(ctx, "search.page", d.Page))
@@ -53,11 +66,12 @@ templ SearchPage(p Page, d SearchData) {
 	}
 }
 
-// searchEmpty 是还没搜、或者没搜到时的提示，上面一个放大镜。
+// searchEmpty 是还没搜、或者没搜到时的提示，上面一个放大镜，下面可以带一个按钮。
 templ searchEmpty(text string) {
 	<div class="empty search-empty">
 		<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M15.5 15.5 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
 		<p>{ text }</p>
+		{ children... }
 	</div>
 }
 

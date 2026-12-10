@@ -238,6 +238,8 @@ func (s *Service) hold(ctx context.Context, author *ent.User, kind heldpost.Kind
 type approval struct {
 	item *ent.HeldPost
 	by   *ent.User
+	// 求助帖通过时余额不够：想挂多少悬赏、实际挂上了多少，写在给作者的通知里。够的时候都是 0。
+	want, got int
 }
 
 // claim 在发帖事务的一开始把这一条从待审核里删掉；已经被别人处理了时返回 ErrReviewDone，整个事务回滚。
@@ -270,7 +272,7 @@ func (s *Service) approvalDone(ctx context.Context, tx *ent.Tx, ap *approval, t 
 	}
 	err := tx.Notification.Create().
 		SetUserID(p.AuthorID).SetActorID(ap.by.ID).SetPostID(p.ID).
-		SetKind(notification.KindApproved).SetCreatedAt(now).
+		SetKind(notification.KindApproved).SetBountyWant(ap.want).SetBountyGot(ap.got).SetCreatedAt(now).
 		OnConflictColumns(notification.FieldUserID, notification.FieldPostID).
 		DoNothing().
 		Exec(ctx)
@@ -395,6 +397,8 @@ func (s *Service) AuthorPosts(ctx context.Context, ids []int) (map[int]int, erro
 type Approved struct {
 	ThreadID, Floor int
 	TopicDay        string // 是今日话题的帖子时不为空（首页的话题数要刷新）
+	// 求助帖的作者那时星砂不够：填了多少悬赏、实际挂上了多少。够的时候都是 0。
+	BountyWant, BountyGot int
 }
 
 // Approve 通过一条待审核的帖子，照常发出去。发帖时的错误原样返回（表单错误、ErrMuted、ErrLocked、ErrNotFound……），
@@ -421,7 +425,7 @@ func (s *Service) Approve(ctx context.Context, actor *ent.User, id int) (Approve
 		if err != nil {
 			return Approved{}, err
 		}
-		return Approved{ThreadID: t.ID, Floor: 1, TopicDay: t.TopicDay}, nil
+		return Approved{ThreadID: t.ID, Floor: 1, TopicDay: t.TopicDay, BountyWant: ap.want, BountyGot: ap.got}, nil
 	}
 	if h.ThreadID == nil {
 		return Approved{}, ErrNotFound

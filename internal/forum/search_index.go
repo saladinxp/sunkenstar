@@ -289,7 +289,19 @@ func (s searchSQL) table() string {
 	return "posts"
 }
 
-// inThread 是对主题的条件；只搜标题时，关键词也在里面。
+// during 是时间范围的条件，col 是发帖时间那一列，每一条前面都有 sep（后面几条用 AND 接）。不限时间时是空的。
+func (s searchSQL) during(q *sqlArgs, sep, col string) string {
+	out := ""
+	if !s.o.After.IsZero() {
+		out, sep = sep+col+" >= "+q.arg(s.o.After), " AND "
+	}
+	if !s.o.Before.IsZero() {
+		out += sep + col + " < " + q.arg(s.o.Before)
+	}
+	return out
+}
+
+// inThread 是对主题的条件；只搜标题时，关键词和时间也在里面。
 func (s searchSQL) inThread(q *sqlArgs, likes []string) {
 	q.text.WriteString("t.deleted_at IS NULL")
 	if s.o.BoardID > 0 {
@@ -302,13 +314,14 @@ func (s searchSQL) inThread(q *sqlArgs, likes []string) {
 		for _, l := range likes {
 			q.text.WriteString(" AND t.title ILIKE " + l)
 		}
+		q.text.WriteString(s.during(q, " AND ", "t.created_at"))
 	}
 }
 
 // match 是标题和内容都搜时的完整条件。
 func (s searchSQL) match(q *sqlArgs, likes []string) {
 	s.inThread(q, likes)
-	q.text.WriteString(" AND p.deleted_at IS NULL")
+	q.text.WriteString(" AND p.deleted_at IS NULL" + s.during(q, " AND ", "p.created_at"))
 	for _, l := range likes {
 		// 前一半多余，但是只看楼层自己，数据库可以先用它挡掉大部分，不用都去找主题。
 		q.text.WriteString(" AND (p.floor = 1 OR p.body ILIKE " + l + ") AND (p.body ILIKE " + l + " OR p.floor = 1 AND t.title ILIKE " + l + ")")
@@ -321,18 +334,18 @@ const (
 	newestThread = " ORDER BY t.created_at DESC, t.id DESC LIMIT "
 )
 
-// recent 只在最近的 look 层楼（只搜标题时是 look 个主题）里找。
+// recent 只在最近的 look 层楼（只搜标题时是 look 个主题）里找。限了时间时，从那段时间的末尾往前数。
 func (s searchSQL) recent(look, n int) sqlArgs {
 	var q sqlArgs
 	likes := s.likes(&q)
 	if s.o.TitleOnly {
-		q.text.WriteString("SELECT p.id FROM (SELECT id, created_at, title, board_id, deleted_at FROM threads ORDER BY created_at DESC, id DESC LIMIT " +
+		q.text.WriteString("SELECT p.id FROM (SELECT id, created_at, title, board_id, deleted_at FROM threads" + s.during(&q, " WHERE ", "created_at") + " ORDER BY created_at DESC, id DESC LIMIT " +
 			strconv.Itoa(look) + ") t" + firstFloor + " WHERE ")
 		s.inThread(&q, likes)
 		q.text.WriteString(newestThread + strconv.Itoa(n))
 		return q
 	}
-	q.text.WriteString("SELECT p.id FROM (SELECT id, created_at, thread_id, floor, body, deleted_at FROM posts ORDER BY created_at DESC, id DESC LIMIT " +
+	q.text.WriteString("SELECT p.id FROM (SELECT id, created_at, thread_id, floor, body, deleted_at FROM posts" + s.during(&q, " WHERE ", "created_at") + " ORDER BY created_at DESC, id DESC LIMIT " +
 		strconv.Itoa(look) + ") p JOIN threads t ON t.id = p.thread_id WHERE ")
 	s.match(&q, likes)
 	q.text.WriteString(" ORDER BY p.created_at DESC, p.id DESC LIMIT " + strconv.Itoa(n))

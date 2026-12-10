@@ -30,6 +30,10 @@ type Notification struct {
 	CommentID *int `json:"comment_id,omitempty"`
 	// Kind holds the value of the "kind" field.
 	Kind notification.Kind `json:"kind,omitempty"`
+	// BountyWant holds the value of the "bounty_want" field.
+	BountyWant int `json:"bounty_want,omitempty"`
+	// BountyGot holds the value of the "bounty_got" field.
+	BountyGot int `json:"bounty_got,omitempty"`
 	// ReadAt holds the value of the "read_at" field.
 	ReadAt *time.Time `json:"read_at,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -104,7 +108,7 @@ func (*Notification) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case notification.FieldID, notification.FieldUserID, notification.FieldActorID, notification.FieldPostID, notification.FieldCommentID:
+		case notification.FieldID, notification.FieldUserID, notification.FieldActorID, notification.FieldPostID, notification.FieldCommentID, notification.FieldBountyWant, notification.FieldBountyGot:
 			values[i] = new(sql.NullInt64)
 		case notification.FieldKind:
 			values[i] = new(sql.NullString)
@@ -161,6 +165,18 @@ func (_m *Notification) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field kind", values[i])
 			} else if value.Valid {
 				_m.Kind = notification.Kind(value.String)
+			}
+		case notification.FieldBountyWant:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field bounty_want", values[i])
+			} else if value.Valid {
+				_m.BountyWant = int(value.Int64)
+			}
+		case notification.FieldBountyGot:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field bounty_got", values[i])
+			} else if value.Valid {
+				_m.BountyGot = int(value.Int64)
 			}
 		case notification.FieldReadAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -247,6 +263,12 @@ func (_m *Notification) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("kind=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Kind))
+	builder.WriteString(", ")
+	builder.WriteString("bounty_want=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BountyWant))
+	builder.WriteString(", ")
+	builder.WriteString("bounty_got=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BountyGot))
 	builder.WriteString(", ")
 	if v := _m.ReadAt; v != nil {
 		builder.WriteString("read_at=")

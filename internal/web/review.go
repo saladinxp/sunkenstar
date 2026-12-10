@@ -288,7 +288,10 @@ func (s *Server) reviewApprove(w http.ResponseWriter, r *http.Request) {
 	s.helped.forget() // 可能是求助帖，也可能是勾了"已经解决"的回帖
 	s.log.Info("通过了待审核的帖子", "by", u.Username, "thread", res.ThreadID, "floor", res.Floor)
 	if isHTMX(r) {
-		s.render(w, r, http.StatusOK, views.HeldDone(views.HeldCard{Item: &ent.HeldPost{ID: id}, Done: views.HeldApproved, URL: views.FloorURL(res.ThreadID, res.Floor)}))
+		s.render(w, r, http.StatusOK, views.HeldDone(views.HeldCard{
+			Item: &ent.HeldPost{ID: id}, Done: views.HeldApproved, URL: views.FloorURL(res.ThreadID, res.Floor),
+			Note: views.BountyShort(ctx, "review", res.BountyWant, res.BountyGot),
+		}))
 		return
 	}
 	redirect(w, r, "/admin/review?done=approved")

@@ -819,6 +819,8 @@ var (
 	NotificationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread", "featured", "approved", "accepted", "solved", "help_closed", "bounty_back"}},
+		{Name: "bounty_want", Type: field.TypeInt, Default: 0},
+		{Name: "bounty_got", Type: field.TypeInt, Default: 0},
 		{Name: "read_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "comment_id", Type: field.TypeInt, Nullable: true},
@@ -834,25 +836,25 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "notifications_comments_notifications",
-				Columns:    []*schema.Column{NotificationsColumns[4]},
+				Columns:    []*schema.Column{NotificationsColumns[6]},
 				RefColumns: []*schema.Column{CommentsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "notifications_posts_notifications",
-				Columns:    []*schema.Column{NotificationsColumns[5]},
+				Columns:    []*schema.Column{NotificationsColumns[7]},
 				RefColumns: []*schema.Column{PostsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "notifications_users_notifications",
-				Columns:    []*schema.Column{NotificationsColumns[6]},
+				Columns:    []*schema.Column{NotificationsColumns[8]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "notifications_users_notifications_sent",
-				Columns:    []*schema.Column{NotificationsColumns[7]},
+				Columns:    []*schema.Column{NotificationsColumns[9]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -861,17 +863,17 @@ var (
 			{
 				Name:    "notification_user_id_post_id",
 				Unique:  true,
-				Columns: []*schema.Column{NotificationsColumns[6], NotificationsColumns[5]},
+				Columns: []*schema.Column{NotificationsColumns[8], NotificationsColumns[7]},
 			},
 			{
 				Name:    "notification_user_id_read_at",
 				Unique:  false,
-				Columns: []*schema.Column{NotificationsColumns[6], NotificationsColumns[2]},
+				Columns: []*schema.Column{NotificationsColumns[8], NotificationsColumns[4]},
 			},
 			{
 				Name:    "notification_user_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{NotificationsColumns[6], NotificationsColumns[3]},
+				Columns: []*schema.Column{NotificationsColumns[8], NotificationsColumns[5]},
 			},
 		},
 	}
@@ -1387,6 +1389,22 @@ var (
 				Columns: []*schema.Column{ThreadsColumns[34], ThreadsColumns[32], ThreadsColumns[12], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "help = 1",
+				},
+			},
+			{
+				Name:    "thread_solved",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[27], ThreadsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "help = 2",
+				},
+			},
+			{
+				Name:    "thread_solved_board",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[34], ThreadsColumns[32], ThreadsColumns[27], ThreadsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "help = 2",
 				},
 			},
 		},

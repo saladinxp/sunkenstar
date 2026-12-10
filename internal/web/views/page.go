@@ -198,13 +198,21 @@ type ListData struct {
 	Today *TodayData // 首页第一页顶上的"今日看点"（一分钟缓存），没有话题也没有最佳楼层时为 nil
 
 	LoggedIn bool // 登录了：排序多一个"关注"
-	HelpTab  bool // 这里有还没解决的求助帖，或者是求助版：排序多一个"待解决"
+	HelpTab  bool // 这里有求助帖，或者是求助版：排序多一个"求助"
 
 	Denied *forum.BoardDenied // 版块页：看的人为什么不能在这个版块发主题，能发时为 nil
 }
 
-// sorts 是列表上的排序标签：有求助帖的地方多一个"待解决"，登录了多一个"关注"。
+// sorts 是列表上的排序标签：有求助帖的地方多一个"求助"，登录了多一个"关注"。
 func (d ListData) sorts() []forum.Sort { return forum.SortsFor(d.LoggedIn, d.HelpTab) }
+
+// tab 是现在在哪个标签页："已解决"算在"求助"里（见 helpSwitch）。
+func (d ListData) tab() forum.Sort {
+	if d.Sort == forum.SortSolved {
+		return forum.SortHelp
+	}
+	return d.Sort
+}
 
 // emptyText 是列表空着时的话："关注"空着时告诉人怎么关注，"精华"空着时说是版主加的。
 func (d ListData) emptyText(ctx context.Context) string {
@@ -215,6 +223,8 @@ func (d ListData) emptyText(ctx context.Context) string {
 		return i18n.T(ctx, "featured.empty")
 	case forum.SortHelp:
 		return i18n.T(ctx, "help.empty")
+	case forum.SortSolved:
+		return i18n.T(ctx, "help.empty_solved")
 	}
 	return i18n.T(ctx, "thread.empty")
 }
@@ -319,6 +329,7 @@ type SearchData struct {
 	Terms     []string // 拆出来的关键词，用来高亮
 	BoardID   int
 	TitleOnly bool
+	When      forum.SearchSpan // 时间范围，空的是不限
 	Page      int
 	Results   []*ent.Post // 楼层，带着主题、版块和作者
 	HasMore   bool
@@ -335,10 +346,19 @@ func searchURL(d SearchData, page int) string {
 	if d.TitleOnly {
 		v.Set("in", "title")
 	}
+	if d.When != "" {
+		v.Set("when", string(d.When))
+	}
 	if page > 1 {
 		v.Set("page", strconv.Itoa(page))
 	}
 	return "/search?" + v.Encode()
+}
+
+// searchAnyTime 是去掉时间范围再搜一次的地址，别的条件不变。
+func searchAnyTime(d SearchData) string {
+	d.When = ""
+	return searchURL(d, 1)
 }
 
 // searchGroup 是搜索结果里的一个帖子和它在这一页命中的楼层。
@@ -2321,13 +2341,15 @@ func sortEN(s forum.Sort) string {
 		return "FOLLOWING"
 	case forum.SortHelp:
 		return "HELP WANTED"
+	case forum.SortSolved:
+		return "SOLVED"
 	}
 	return "TRENDING THREADS"
 }
 
-// showTotal 表示节标题上写全站（版块）一共多少主题："精华""关注""待解决"只是其中一部分，写总数会让人误会。
+// showTotal 表示节标题上写全站（版块）一共多少主题："精华""关注""求助"只是其中一部分，写总数会让人误会。
 func (d ListData) showTotal() bool {
-	return d.Sort != forum.SortFeatured && d.Sort != forum.SortFollow && d.Sort != forum.SortHelp
+	return d.Sort != forum.SortFeatured && d.Sort != forum.SortFollow && d.tab() != forum.SortHelp
 }
 
 // threadTotal 是当前列表一共有多少主题：版块页用版块的数，首页用全站的数。

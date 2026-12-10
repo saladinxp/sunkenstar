@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"sunkenstar/internal/forum"
 )
@@ -100,6 +101,75 @@ func TestSearch(t *testing.T) {
 			t.Fatalf("第 2 页：%d 条 more=%v", len(ps), more)
 		}
 	})
+}
+
+// TestSearchSpan 测时间范围：内容按楼层的时间，只搜标题按主题的时间；和页面上能选的几项。
+func TestSearchSpan(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		cat := register(t, s, "阿猫")
+		if err := s.EnsureDefaultBoards(ctx, "zh-CN"); err != nil {
+			t.Fatal(err)
+		}
+		boards, _ := s.Boards(ctx)
+		now := time.Now().UTC().Truncate(time.Second)
+		at := now
+		s.Now = func() time.Time { return at }
+		// 两年前的主题，400 天、100 天、20 天、3 天前各回一层。
+		at = now.AddDate(0, 0, -730)
+		old, err := s.CreateThread(ctx, cat, boards[0].ID, "海底电缆", "从头讲起")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, days := range []int{400, 100, 20, 3} {
+			at = now.AddDate(0, 0, -days)
+			if _, err := s.Reply(ctx, cat, old.ID, fmt.Sprintf("海底电缆，%d 天前", days), 0); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// 刚好七天整的也算一周内。
+		at = now.AddDate(0, 0, -7)
+		edge, err := s.CreateThread(ctx, cat, boards[0].ID, "海底电缆又断了", "谁剪的")
+		if err != nil {
+			t.Fatal(err)
+		}
+		at = now
+		search := func(span forum.SearchSpan, title bool) string {
+			t.Helper()
+			o := forum.SearchOptions{Query: "电缆", TitleOnly: title}
+			o.After, o.Before = span.Range(now)
+			ps, _, _, err := s.Search(ctx, o)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []string
+			for _, p := range ps {
+				out = append(out, fmt.Sprintf("%d#%d", p.ThreadID-old.ID, p.Floor))
+			}
+			return strings.Join(out, " ")
+		}
+		if edge.ID != old.ID+1 {
+			t.Fatal("两个主题的编号应该挨着")
+		}
+		for span, want := range map[forum.SearchSpan][2]string{
+			"":              {"0#5 1#1 0#4 0#3 0#2 0#1", "1#1 0#1"},
+			forum.SpanWeek:  {"0#5 1#1", "1#1"},
+			forum.SpanMonth: {"0#5 1#1 0#4", "1#1"},
+			forum.SpanHalf:  {"0#5 1#1 0#4 0#3", "1#1"},
+			forum.SpanYear:  {"0#5 1#1 0#4 0#3", "1#1"},
+			forum.SpanOld:   {"0#2 0#1", "0#1"},
+		} {
+			if got := search(span, false); got != want[0] {
+				t.Errorf("%q 标题和内容：%q，应该是 %q", span, got, want[0])
+			}
+			if got := search(span, true); got != want[1] {
+				t.Errorf("%q 只搜标题：%q，应该是 %q", span, got, want[1])
+			}
+		}
+	})
+	if forum.ParseSpan("month") != forum.SpanMonth || forum.ParseSpan("7") != "" || forum.ParseSpan("") != "" {
+		t.Error("时间范围解析不对")
+	}
 }
 
 func TestSearchText(t *testing.T) {

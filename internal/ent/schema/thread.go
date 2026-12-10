@@ -111,5 +111,8 @@ func (Thread) Indexes() []ent.Index {
 		// 带上删除时间，数据库才会挑它：不带的话 SQLite 会去用别的按版块的索引，把整个版块翻一遍。
 		index.Fields("last_post_at", "id").StorageKey("thread_help_open").Annotations(entsql.IndexWhere("help = 1")),
 		index.Fields("board_id", "deleted_at", "last_post_at", "id").StorageKey("thread_help_board").Annotations(entsql.IndexWhere("help = 1")),
+		// "已解决"也一样，按解决的时间：回帖不会改它。
+		index.Fields("help_at", "id").StorageKey("thread_solved").Annotations(entsql.IndexWhere("help = 2")),
+		index.Fields("board_id", "deleted_at", "help_at", "id").StorageKey("thread_solved_board").Annotations(entsql.IndexWhere("help = 2")),
 	}
 }

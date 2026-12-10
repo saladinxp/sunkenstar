@@ -68,6 +68,7 @@ templ museList(p Page, d ListData) {
 				</nav>
 				@sortSeg(d)
 			</div>
+			@helpSwitch(d)
 			@threadRows(d)
 			@Pager(listPrev(d), listNext(d), "")
 		</section>
@@ -372,6 +373,7 @@ templ nanoList(p Page, d ListData) {
 			<a class="btn btn-primary btn-sm hide-sm" href={ newThreadURL(d.Board) }>{ i18n.T(ctx, "nav.new") }</a>
 		}
 	</div>
+	@helpSwitch(d)
 	if len(d.Threads) == 0 {
 		<p class="empty">{ d.emptyText(ctx) }</p>
 	} else {
@@ -488,6 +490,7 @@ templ cleanList(p Page, d ListData) {
 			<div class="toolbar">
 				@sortSeg(d)
 			</div>
+			@helpSwitch(d)
 			@threadRows(d)
 			@Pager(listPrev(d), listNext(d), "")
 		</section>
@@ -579,7 +582,7 @@ templ tideList(p Page, d ListData) {
 				<div class="tide-head">
 					<nav class="tide-tabs">
 						for _, so := range d.sorts() {
-							<a href={ listURL(d.base(), so, 1) } class={ templ.KV("on", so == d.Sort) } { currentAttr(so == d.Sort)... }>
+							<a href={ listURL(d.base(), so, 1) } class={ templ.KV("on", so == d.tab()) } { currentAttr(so == d.tab())... }>
 								@sortIcon(so)
 								{ i18n.T(ctx, "sort."+string(so)) }
 							</a>
@@ -590,6 +593,7 @@ templ tideList(p Page, d ListData) {
 						<span>{ i18n.T(ctx, "tide.col_last") }</span>
 					</p>
 				</div>
+				@helpSwitch(d)
 				if len(d.Threads) == 0 {
 					<p class="tide-empty">{ d.emptyText(ctx) }</p>
 				} else {
@@ -749,7 +753,7 @@ templ videoThumb(t *ent.Thread) {
 	}
 }
 
-// sortIcon 是潮汐风格排序标签前面的小图标：热门是火苗，最新回复是对话框，新帖是时钟，精华是宝石，待解决是举着的手，关注是铃铛。
+// sortIcon 是潮汐风格排序标签前面的小图标：热门是火苗，最新回复是对话框，新帖是时钟，精华是宝石，求助是举着的手，关注是铃铛。
 templ sortIcon(so forum.Sort) {
 	<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
 		switch so {
@@ -774,13 +778,23 @@ templ sortIcon(so forum.Sort) {
 
 // ---------- 共用 ----------
 
-// sortSeg 是热门、最新回复、新帖、精华（有求助帖时还有"待解决"，登录了还有"关注"）的切换。
+// sortSeg 是热门、最新回复、新帖、精华（有求助帖时还有"求助"，登录了还有"关注"）的切换。
 templ sortSeg(d ListData) {
 	<nav class="seg seg-sort">
 		for _, so := range d.sorts() {
-			<a href={ listURL(d.base(), so, 1) } class={ templ.KV("on", so == d.Sort) }>{ i18n.T(ctx, "sort."+string(so)) }</a>
+			<a href={ listURL(d.base(), so, 1) } class={ templ.KV("on", so == d.tab()) }>{ i18n.T(ctx, "sort."+string(so)) }</a>
 		}
 	</nav>
+}
+
+// helpSwitch 是"求助"标签页列表上面的切换：待解决、已解决。
+templ helpSwitch(d ListData) {
+	if d.tab() == forum.SortHelp {
+		<nav class="help-switch" aria-label={ i18n.T(ctx, "sort.help") }>
+			<a href={ listURL(d.base(), forum.SortHelp, 1) } class={ templ.KV("on", d.Sort == forum.SortHelp) } { currentAttr(d.Sort == forum.SortHelp)... }>{ i18n.T(ctx, "help.tab_open") }</a>
+			<a href={ listURL(d.base(), forum.SortSolved, 1) } class={ templ.KV("on", d.Sort == forum.SortSolved) } { currentAttr(d.Sort == forum.SortSolved)... }>{ i18n.T(ctx, "help.tab_solved") }</a>
+		</nav>
+	}
 }
 
 // threadRows 是一行一个主题的列表，缪斯和简约风格用。

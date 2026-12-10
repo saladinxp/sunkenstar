@@ -92,6 +92,21 @@ func TestSearchPage(t *testing.T) {
 		t.Fatal("限定版块不对")
 	}
 
+	// 时间范围：下拉框记住选了哪个，没搜到时能去掉再搜；乱填的当作不限。
+	other := map[string]string{"X-Forwarded-For": "203.0.113.78"} // 换个 IP，不占上面的搜索次数
+	_, page = e.do(guest, "GET", "/search?in=title&when=week&q="+url.QueryEscape("快递站"), nil, other)
+	if !strings.Contains(page, f1) || !strings.Contains(page, `<option value="week" selected>一周内</option>`) {
+		t.Fatal("一周内应该搜得到")
+	}
+	_, page = e.do(guest, "GET", "/search?in=title&when=old&q="+url.QueryEscape("快递站"), nil, other)
+	if !strings.Contains(page, "这段时间里没有找到包含“快递站”的帖子。") || !strings.Contains(page, `href="/search?in=title&amp;q=`+url.QueryEscape("快递站")+`">不限时间再搜一次`) {
+		t.Fatal("一年以前没有，应该能去掉时间再搜")
+	}
+	_, page = e.do(guest, "GET", "/search?when=nonsense&q="+url.QueryEscape("快递站"), nil, other)
+	if !strings.Contains(page, f1) || strings.Contains(page, `" selected>`) {
+		t.Fatal("不认识的时间范围当作不限")
+	}
+
 	// 分页：多造一些楼层，第一页 20 条，有"下一页"，链接带着条件。
 	for i := range forum.SearchPerPage {
 		if _, err := e.svc.Reply(ctx, au, th.ID, "第 "+strconv.Itoa(i)+" 个快递", 0); err != nil {
@@ -103,6 +118,10 @@ func TestSearchPage(t *testing.T) {
 	if strings.Count(page, `class="search-item"`) != forum.SearchPerPage || !strings.Contains(page, next) {
 		t.Fatal("第一页应该是 20 条，带下一页链接")
 	}
+	if _, page = e.do(guest, "GET", "/search?when=month&q="+url.QueryEscape("快递"), nil, other); !strings.Contains(page, `&amp;when=month" rel="next"`) {
+		t.Fatal("下一页应该带着时间范围")
+	}
+	_, page = e.do(guest, "GET", "/search?board="+strconv.Itoa(b0.ID)+"&q="+url.QueryEscape("快递"), nil, other)
 	// 都在一个帖子里：直接显示 3 层，其余收进"还有几处"。
 	if strings.Count(page, `class="search-group card"`) != 1 || !strings.Contains(page, "这个帖子里还有 17 处") {
 		t.Fatal("一个帖子命中太多时应该收起来")

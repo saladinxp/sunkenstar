@@ -42,7 +42,8 @@ func TestSearchIndexSame(t *testing.T) {
 			}
 			return b.String()
 		}
-		at := time.Now().Add(-time.Hour)
+		start := time.Now().Add(-time.Hour)
+		at := start
 		s.Now = func() time.Time { return at }
 		for i := range 60 {
 			at = at.Add(time.Second)
@@ -89,7 +90,7 @@ func TestSearchIndexSame(t *testing.T) {
 			return b.String()
 		}
 		hits, filled := 0, 0
-		for i := range 1500 {
+		for i := range 2000 {
 			var terms []string
 			for range 1 + rng.IntN(3) {
 				terms = append(terms, strings.TrimSpace(text(1+rng.IntN(3))))
@@ -97,6 +98,13 @@ func TestSearchIndexSame(t *testing.T) {
 			o := forum.SearchOptions{Query: strings.Join(terms, " "), TitleOnly: rng.IntN(4) == 0, Page: 1 + rng.IntN(3)}
 			if rng.IntN(3) == 0 {
 				o.BoardID = boards[rng.IntN(3)].ID
+			}
+			moment := func() time.Time { return start.Add(time.Duration(rng.Int64N(int64(at.Sub(start))))) }
+			if rng.IntN(4) == 0 {
+				o.After = moment()
+			}
+			if rng.IntN(4) == 0 {
+				o.Before = moment()
 			}
 			s.SetSearchIndexed(false)
 			want := find(o)

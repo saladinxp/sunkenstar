@@ -75,6 +75,16 @@ func CommentID(v int) predicate.Notification {
 	return predicate.Notification(sql.FieldEQ(FieldCommentID, v))
 }
 
+// BountyWant applies equality check predicate on the "bounty_want" field. It's identical to BountyWantEQ.
+func BountyWant(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldEQ(FieldBountyWant, v))
+}
+
+// BountyGot applies equality check predicate on the "bounty_got" field. It's identical to BountyGotEQ.
+func BountyGot(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldEQ(FieldBountyGot, v))
+}
+
 // ReadAt applies equality check predicate on the "read_at" field. It's identical to ReadAtEQ.
 func ReadAt(v time.Time) predicate.Notification {
 	return predicate.Notification(sql.FieldEQ(FieldReadAt, v))
@@ -193,6 +203,86 @@ func KindIn(vs ...Kind) predicate.Notification {
 // KindNotIn applies the NotIn predicate on the "kind" field.
 func KindNotIn(vs ...Kind) predicate.Notification {
 	return predicate.Notification(sql.FieldNotIn(FieldKind, vs...))
+}
+
+// BountyWantEQ applies the EQ predicate on the "bounty_want" field.
+func BountyWantEQ(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldEQ(FieldBountyWant, v))
+}
+
+// BountyWantNEQ applies the NEQ predicate on the "bounty_want" field.
+func BountyWantNEQ(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldNEQ(FieldBountyWant, v))
+}
+
+// BountyWantIn applies the In predicate on the "bounty_want" field.
+func BountyWantIn(vs ...int) predicate.Notification {
+	return predicate.Notification(sql.FieldIn(FieldBountyWant, vs...))
+}
+
+// BountyWantNotIn applies the NotIn predicate on the "bounty_want" field.
+func BountyWantNotIn(vs ...int) predicate.Notification {
+	return predicate.Notification(sql.FieldNotIn(FieldBountyWant, vs...))
+}
+
+// BountyWantGT applies the GT predicate on the "bounty_want" field.
+func BountyWantGT(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldGT(FieldBountyWant, v))
+}
+
+// BountyWantGTE applies the GTE predicate on the "bounty_want" field.
+func BountyWantGTE(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldGTE(FieldBountyWant, v))
+}
+
+// BountyWantLT applies the LT predicate on the "bounty_want" field.
+func BountyWantLT(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldLT(FieldBountyWant, v))
+}
+
+// BountyWantLTE applies the LTE predicate on the "bounty_want" field.
+func BountyWantLTE(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldLTE(FieldBountyWant, v))
+}
+
+// BountyGotEQ applies the EQ predicate on the "bounty_got" field.
+func BountyGotEQ(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldEQ(FieldBountyGot, v))
+}
+
+// BountyGotNEQ applies the NEQ predicate on the "bounty_got" field.
+func BountyGotNEQ(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldNEQ(FieldBountyGot, v))
+}
+
+// BountyGotIn applies the In predicate on the "bounty_got" field.
+func BountyGotIn(vs ...int) predicate.Notification {
+	return predicate.Notification(sql.FieldIn(FieldBountyGot, vs...))
+}
+
+// BountyGotNotIn applies the NotIn predicate on the "bounty_got" field.
+func BountyGotNotIn(vs ...int) predicate.Notification {
+	return predicate.Notification(sql.FieldNotIn(FieldBountyGot, vs...))
+}
+
+// BountyGotGT applies the GT predicate on the "bounty_got" field.
+func BountyGotGT(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldGT(FieldBountyGot, v))
+}
+
+// BountyGotGTE applies the GTE predicate on the "bounty_got" field.
+func BountyGotGTE(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldGTE(FieldBountyGot, v))
+}
+
+// BountyGotLT applies the LT predicate on the "bounty_got" field.
+func BountyGotLT(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldLT(FieldBountyGot, v))
+}
+
+// BountyGotLTE applies the LTE predicate on the "bounty_got" field.
+func BountyGotLTE(v int) predicate.Notification {
+	return predicate.Notification(sql.FieldLTE(FieldBountyGot, v))
 }
 
 // ReadAtEQ applies the EQ predicate on the "read_at" field.

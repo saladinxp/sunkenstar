@@ -63,6 +63,34 @@ func (_c *NotificationCreate) SetKind(v notification.Kind) *NotificationCreate {
 	return _c
 }
 
+// SetBountyWant sets the "bounty_want" field.
+func (_c *NotificationCreate) SetBountyWant(v int) *NotificationCreate {
+	_c.mutation.SetBountyWant(v)
+	return _c
+}
+
+// SetNillableBountyWant sets the "bounty_want" field if the given value is not nil.
+func (_c *NotificationCreate) SetNillableBountyWant(v *int) *NotificationCreate {
+	if v != nil {
+		_c.SetBountyWant(*v)
+	}
+	return _c
+}
+
+// SetBountyGot sets the "bounty_got" field.
+func (_c *NotificationCreate) SetBountyGot(v int) *NotificationCreate {
+	_c.mutation.SetBountyGot(v)
+	return _c
+}
+
+// SetNillableBountyGot sets the "bounty_got" field if the given value is not nil.
+func (_c *NotificationCreate) SetNillableBountyGot(v *int) *NotificationCreate {
+	if v != nil {
+		_c.SetBountyGot(*v)
+	}
+	return _c
+}
+
 // SetReadAt sets the "read_at" field.
 func (_c *NotificationCreate) SetReadAt(v time.Time) *NotificationCreate {
 	_c.mutation.SetReadAt(v)
@@ -146,6 +174,14 @@ func (_c *NotificationCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *NotificationCreate) defaults() {
+	if _, ok := _c.mutation.BountyWant(); !ok {
+		v := notification.DefaultBountyWant
+		_c.mutation.SetBountyWant(v)
+	}
+	if _, ok := _c.mutation.BountyGot(); !ok {
+		v := notification.DefaultBountyGot
+		_c.mutation.SetBountyGot(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := notification.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -170,6 +206,12 @@ func (_c *NotificationCreate) check() error {
 		if err := notification.KindValidator(v); err != nil {
 			return &ValidationError{Name: "kind", err: fmt.Errorf(`ent: validator failed for field "Notification.kind": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.BountyWant(); !ok {
+		return &ValidationError{Name: "bounty_want", err: errors.New(`ent: missing required field "Notification.bounty_want"`)}
+	}
+	if _, ok := _c.mutation.BountyGot(); !ok {
+		return &ValidationError{Name: "bounty_got", err: errors.New(`ent: missing required field "Notification.bounty_got"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Notification.created_at"`)}
@@ -213,6 +255,14 @@ func (_c *NotificationCreate) createSpec() (*Notification, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.Kind(); ok {
 		_spec.SetField(notification.FieldKind, field.TypeEnum, value)
 		_node.Kind = value
+	}
+	if value, ok := _c.mutation.BountyWant(); ok {
+		_spec.SetField(notification.FieldBountyWant, field.TypeInt, value)
+		_node.BountyWant = value
+	}
+	if value, ok := _c.mutation.BountyGot(); ok {
+		_spec.SetField(notification.FieldBountyGot, field.TypeInt, value)
+		_node.BountyGot = value
 	}
 	if value, ok := _c.mutation.ReadAt(); ok {
 		_spec.SetField(notification.FieldReadAt, field.TypeTime, value)
@@ -430,6 +480,12 @@ func (u *NotificationUpsertOne) UpdateNewValues() *NotificationUpsertOne {
 		}
 		if _, exists := u.create.mutation.PostID(); exists {
 			s.SetIgnore(notification.FieldPostID)
+		}
+		if _, exists := u.create.mutation.BountyWant(); exists {
+			s.SetIgnore(notification.FieldBountyWant)
+		}
+		if _, exists := u.create.mutation.BountyGot(); exists {
+			s.SetIgnore(notification.FieldBountyGot)
 		}
 	}))
 	return u
@@ -727,6 +783,12 @@ func (u *NotificationUpsertBulk) UpdateNewValues() *NotificationUpsertBulk {
 			}
 			if _, exists := b.mutation.PostID(); exists {
 				s.SetIgnore(notification.FieldPostID)
+			}
+			if _, exists := b.mutation.BountyWant(); exists {
+				s.SetIgnore(notification.FieldBountyWant)
+			}
+			if _, exists := b.mutation.BountyGot(); exists {
+				s.SetIgnore(notification.FieldBountyGot)
 			}
 		}
 	}))

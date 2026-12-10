@@ -15,7 +15,7 @@ import (
 // forum/search_index.go），或者索引还没建好时才会这么久：到点就停，不让几个这样的搜索把数据库占满。
 const searchTimeout = 8 * time.Second
 
-// search 是搜索页 GET /search?q=&board=&in=title&page=。有搜索词时才查，按 IP 限流。
+// search 是搜索页 GET /search?q=&board=&when=&in=title&page=。有搜索词时才查，按 IP 限流。
 func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
@@ -23,6 +23,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		Query:     strings.TrimSpace(q.Get("q")),
 		BoardID:   atoi(q.Get("board"), 0),
 		TitleOnly: q.Get("in") == "title",
+		When:      forum.ParseSpan(q.Get("when")),
 		Page:      min(max(atoi(q.Get("page"), 1), 1), forum.SearchPages),
 	}
 	me := currentUser(ctx)
@@ -44,8 +45,10 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		} else {
 			sctx, cancel := context.WithTimeout(ctx, searchTimeout)
 			defer cancel()
+			after, before := d.When.Range(s.svc.Now())
 			d.Results, d.Terms, d.HasMore, err = s.svc.Search(sctx, forum.SearchOptions{
 				Query: d.Query, BoardID: d.BoardID, TitleOnly: d.TitleOnly, Page: d.Page, Viewer: viewer,
+				After: after, Before: before,
 			})
 			switch {
 			case err != nil && sctx.Err() != nil && ctx.Err() == nil:

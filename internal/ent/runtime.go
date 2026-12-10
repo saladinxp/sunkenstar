@@ -657,8 +657,16 @@ func init() {
 	modlog.DefaultCreatedAt = modlogDescCreatedAt.Default.(func() time.Time)
 	notificationFields := schema.Notification{}.Fields()
 	_ = notificationFields
+	// notificationDescBountyWant is the schema descriptor for bounty_want field.
+	notificationDescBountyWant := notificationFields[5].Descriptor()
+	// notification.DefaultBountyWant holds the default value on creation for the bounty_want field.
+	notification.DefaultBountyWant = notificationDescBountyWant.Default.(int)
+	// notificationDescBountyGot is the schema descriptor for bounty_got field.
+	notificationDescBountyGot := notificationFields[6].Descriptor()
+	// notification.DefaultBountyGot holds the default value on creation for the bounty_got field.
+	notification.DefaultBountyGot = notificationDescBountyGot.Default.(int)
 	// notificationDescCreatedAt is the schema descriptor for created_at field.
-	notificationDescCreatedAt := notificationFields[6].Descriptor()
+	notificationDescCreatedAt := notificationFields[8].Descriptor()
 	// notification.DefaultCreatedAt holds the default value on creation for the created_at field.
 	notification.DefaultCreatedAt = notificationDescCreatedAt.Default.(func() time.Time)
 	passkeyFields := schema.Passkey{}.Fields()

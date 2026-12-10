@@ -129,6 +129,9 @@ templ HeldDone(c HeldCard) {
 				@heldGlyph("ok")
 				<span>{ i18n.T(ctx, "review.done_approved") }</span>
 				<a href={ templ.SafeURL(c.URL) }>{ i18n.T(ctx, "reports.view") }</a>
+				if c.Note != "" {
+					<span class="muted">{ c.Note }</span>
+				}
 			case HeldRejected:
 				@heldGlyph("no")
 				<span>{ i18n.T(ctx, "review.done_rejected") }</span>

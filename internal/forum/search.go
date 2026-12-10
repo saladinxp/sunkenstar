@@ -5,6 +5,7 @@ import (
 	"html"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -39,6 +40,48 @@ type SearchOptions struct {
 	TitleOnly bool // 只搜主题标题（结果是各主题的 1 楼）
 	Page      int
 	Viewer    int // 谁在搜（游客是 0）：他看不到的版块不搜
+	// 只要这段时间里发的（含 After，不含 Before），零值是不限。只搜标题时看主题是什么时候发的。
+	After, Before time.Time
+}
+
+// SearchSpan 是搜索页上能选的时间范围，也是地址里 when 的值，空的是不限。
+type SearchSpan string
+
+const (
+	SpanWeek  SearchSpan = "week"
+	SpanMonth SearchSpan = "month"
+	SpanHalf  SearchSpan = "half" // 半年
+	SpanYear  SearchSpan = "year"
+	SpanOld   SearchSpan = "old" // 一年以前：结果是新的在前，不这样选，老帖子要翻很多页
+)
+
+// SearchSpans 是页面上的顺序。
+var SearchSpans = []SearchSpan{SpanWeek, SpanMonth, SpanHalf, SpanYear, SpanOld}
+
+// ParseSpan 解析时间范围，不认识的当作不限。
+func ParseSpan(s string) SearchSpan {
+	if slices.Contains(SearchSpans, SearchSpan(s)) {
+		return SearchSpan(s)
+	}
+	return ""
+}
+
+// Range 是从哪时到哪时，填进 SearchOptions。
+func (p SearchSpan) Range(now time.Time) (after, before time.Time) {
+	ago := func(days int) time.Time { return now.AddDate(0, 0, -days) }
+	switch p {
+	case SpanWeek:
+		after = ago(7)
+	case SpanMonth:
+		after = ago(30)
+	case SpanHalf:
+		after = ago(182)
+	case SpanYear:
+		after = ago(365)
+	case SpanOld:
+		before = ago(365)
+	}
+	return after, before
 }
 
 // SearchTerms 把搜索词拆成关键词：按空白分开，去掉重复的（不分大小写），最多 5 个，总长最多 100 个字。
@@ -120,10 +163,23 @@ func searchWhere(terms []string, o SearchOptions, hidden []int) []predicate.Post
 	if o.BoardID > 0 {
 		live = append(live, thread.BoardID(o.BoardID))
 	}
-	where = append(where, post.HasThreadWith(live...))
 	if o.TitleOnly {
 		where = append(where, post.Floor(1))
+		if !o.After.IsZero() {
+			live = append(live, thread.CreatedAtGTE(o.After))
+		}
+		if !o.Before.IsZero() {
+			live = append(live, thread.CreatedAtLT(o.Before))
+		}
+	} else {
+		if !o.After.IsZero() {
+			where = append(where, post.CreatedAtGTE(o.After))
+		}
+		if !o.Before.IsZero() {
+			where = append(where, post.CreatedAtLT(o.Before))
+		}
 	}
+	where = append(where, post.HasThreadWith(live...))
 	for _, t := range terms {
 		inTitle := post.And(post.Floor(1), post.HasThreadWith(thread.TitleContainsFold(t)))
 		if o.TitleOnly {

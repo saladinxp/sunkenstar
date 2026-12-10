@@ -75,7 +75,7 @@ type Server struct {
 	best     *cache[struct{}, *forum.BestPost] // "今日看点"里的最佳楼层，算起来最慢，单独存
 	people   *cache[int, int]                  // 很长的帖子有多少人参与，键是主题 ID
 	sitemaps *cache[struct{}, []int]           // 站点地图分几段
-	helped   *cache[struct{}, []int]           // 哪些版块有还没解决的求助帖（见 help.go）
+	helped   *cache[struct{}, []int]           // 哪些版块有求助帖（见 help.go）
 	guest    *cache[guestKey, *guestPage]      // 没登录的人看的首页和版块页；nil 表示不缓存
 
 	live    *liveHub // 实时推送的连接

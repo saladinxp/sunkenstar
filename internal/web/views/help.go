@@ -198,3 +198,14 @@ func heldHelpText(ctx context.Context, h *ent.HeldPost) string {
 	}
 	return ""
 }
+
+// BountyShort 是审核通过时星砂不够、悬赏少挂了的说明：scope 是 "notif" 时给作者看，"review" 时给版主看。够的时候是空的。
+func BountyShort(ctx context.Context, scope string, want, got int) string {
+	switch {
+	case want == 0:
+		return ""
+	case got == 0:
+		return i18n.T(ctx, scope+".bounty_none", want)
+	}
+	return i18n.T(ctx, scope+".bounty_less", got, want)
+}

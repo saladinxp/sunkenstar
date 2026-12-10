@@ -11,6 +11,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
@@ -21,7 +22,7 @@ import (
 )
 
 // 求助帖：发帖时勾上"求助"（或者在求助版里发），帖子标成"求助"；楼主或版主采纳一层回复，就标成"已解决"。
-// "待解决"标签页只列还没解决的，版主照着它一个个处理。
+// "求助"标签页平时只列还没解决的，版主照着它一个个处理；切到"已解决"看答案。
 //
 // 楼主可以挂悬赏（1 到 BountyMax 星砂）。挂的时候就从余额里扣下，托管在主题上，所以答的人不用担心到时候给不出来：
 //
@@ -84,22 +85,33 @@ func (in *HelpInput) check(fe FormError, coins int) {
 	}
 }
 
-// helpOpen 是还没解决的求助帖。写成固定的条件而不是参数，数据库才知道能用只收这些主题的那个索引。
-func helpOpen() predicate.Thread {
+// helpIs 是还没解决（HelpOpen）或者解决了（HelpSolved）的求助帖。写成固定的条件而不是参数，
+// 数据库才知道能用只收这些主题的那个索引。
+func helpIs(state int) predicate.Thread {
 	return func(s *entsql.Selector) {
-		s.Where(entsql.P(func(b *entsql.Builder) { b.Ident(s.C(thread.FieldHelp)).WriteString(" = " + strconv.Itoa(HelpOpen)) }))
+		s.Where(entsql.P(func(b *entsql.Builder) { b.Ident(s.C(thread.FieldHelp)).WriteString(" = " + strconv.Itoa(state)) }))
 	}
 }
 
-// OpenHelpBoards 是有还没解决的求助帖的版块。只翻部分索引，但是积压了很多时也要翻一阵，网页那边存一份用
-// （见 web.helpTab）：不能每打开一次列表页都来问"这个版块有没有"，没有的时候 PostgreSQL 会把整张主题表翻一遍。
-func (s *Service) OpenHelpBoards(ctx context.Context) ([]int, error) {
-	return s.db.Thread.Query().Where(helpOpen(), thread.DeletedAtIsNil()).GroupBy(thread.FieldBoardID).Ints(ctx)
+// HelpBoards 是有求助帖的版块（等着解决的或者解决了的）。一个版块问一次有没有，各用各的部分索引，
+// 不会把所有求助帖翻一遍。网页那边还存一份用（见 web.helpTab），不用每打开一次列表页都来问。
+func (s *Service) HelpBoards(ctx context.Context) ([]int, error) {
+	return s.db.Board.Query().Where(func(b *entsql.Selector) {
+		has := func(state int) *entsql.Predicate {
+			t := entsql.Table(thread.Table).As("t")
+			return entsql.Exists(entsql.Select(t.C(thread.FieldID)).From(t).Where(entsql.And(
+				entsql.ColumnsEQ(t.C(thread.FieldBoardID), b.C(board.FieldID)),
+				entsql.P(func(p *entsql.Builder) { p.Ident(t.C(thread.FieldHelp)).WriteString(" = " + strconv.Itoa(state)) }),
+				entsql.IsNull(t.C(thread.FieldDeletedAt)),
+			)))
+		}
+		b.Where(entsql.Or(has(HelpOpen), has(HelpSolved)))
+	}).IDs(ctx)
 }
 
-// SeesOpenHelp 表示 viewer 看得到的版块里有没有还没解决的求助帖，boardID 不是 0 时只看这个版块。open 来自 OpenHelpBoards。
-func (s *Service) SeesOpenHelp(ctx context.Context, open []int, boardID, viewer int) (bool, error) {
-	if len(open) == 0 || boardID != 0 && !slices.Contains(open, boardID) {
+// SeesHelp 表示 viewer 看得到的版块里有没有求助帖，boardID 不是 0 时只看这个版块。with 来自 HelpBoards。
+func (s *Service) SeesHelp(ctx context.Context, with []int, boardID, viewer int) (bool, error) {
+	if len(with) == 0 || boardID != 0 && !slices.Contains(with, boardID) {
 		return false, nil
 	}
 	hidden, err := s.hiddenFrom(ctx, viewer)
@@ -109,7 +121,7 @@ func (s *Service) SeesOpenHelp(ctx context.Context, open []int, boardID, viewer 
 	if boardID != 0 {
 		return !slices.Contains(hidden, boardID), nil
 	}
-	return slices.ContainsFunc(open, func(id int) bool { return !slices.Contains(hidden, id) }), nil
+	return slices.ContainsFunc(with, func(id int) bool { return !slices.Contains(hidden, id) }), nil
 }
 
 // HelpView 是帖子页显示一个求助帖要用的东西。
@@ -463,28 +475,28 @@ func (s *Service) putBounty(ctx context.Context, tx *ent.Tx, t *ent.Thread, post
 }
 
 // newBounty 在发帖的事务里挂上悬赏。审核通过的帖子（late）是过了一阵才发出去的，这时星砂可能已经不够了：有多少挂多少，
-// 不因为这个让版主通过不了。
-func (s *Service) newBounty(ctx context.Context, tx *ent.Tx, t *ent.Thread, postID, amount int, late bool, now time.Time) error {
+// 不因为这个让版主通过不了。返回实际挂上了多少。
+func (s *Service) newBounty(ctx context.Context, tx *ent.Tx, t *ent.Thread, postID, amount int, late bool, now time.Time) (int, error) {
 	if amount == 0 {
-		return nil
+		return 0, nil
 	}
 	if late {
 		if err := s.lockUser(ctx, tx, t.AuthorID); err != nil {
-			return err
+			return 0, err
 		}
 		coins, err := tx.User.Query().Where(user.ID(t.AuthorID)).Select(user.FieldCoins).Int(ctx)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if amount = min(amount, coins); amount <= 0 {
-			return nil
+			return 0, nil
 		}
 	}
 	err := s.putBounty(ctx, tx, t, postID, amount, now)
 	if errors.Is(err, ErrCoins) { // 检查完余额到现在，刚好在别处花掉了
-		return FormError{"bounty": "err.bounty_poor"}
+		return 0, FormError{"bounty": "err.bounty_poor"}
 	}
-	return err
+	return amount, err
 }
 
 // refundBounty 把挂着的悬赏退给楼主。主题上的数由调用的地方清掉。t 要先锁住。
@@ -510,7 +522,7 @@ func (s *Service) refundBounty(ctx context.Context, tx *ent.Tx, t *ent.Thread, n
 // 每个主题一个事务，一个出错不耽误别的，出的错最后一起返回。
 func (s *Service) ExpireBounties(ctx context.Context) (int, error) {
 	ids, err := s.db.Thread.Query().
-		Where(helpOpen(), thread.BountyGT(0), thread.BountyUntilLT(s.Now())).
+		Where(helpIs(HelpOpen), thread.BountyGT(0), thread.BountyUntilLT(s.Now())).
 		IDs(ctx)
 	if err != nil {
 		return 0, err

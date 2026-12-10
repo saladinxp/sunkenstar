@@ -448,11 +448,11 @@ func TestHelpBoard(t *testing.T) {
 		}
 		has := func(boardID, viewer int) bool {
 			t.Helper()
-			open, err := s.OpenHelpBoards(ctx)
+			with, err := s.HelpBoards(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
-			ok, err := s.SeesOpenHelp(ctx, open, boardID, viewer)
+			ok, err := s.SeesHelp(ctx, with, boardID, viewer)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -519,6 +519,94 @@ func TestHelpBoard(t *testing.T) {
 	})
 }
 
+// "已解决"：刚解决的在前，和最后回复、置顶没有关系；看不到的版块不列，标签页也只算看得到的。
+func TestHelpSolvedList(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, chat := setup(t, s)
+		op, bob := register(t, s, "op"), register(t, s, "bob")
+		clock := time.Now().UTC().Truncate(time.Second)
+		s.Now = func() time.Time { return clock }
+		wish, err := s.CreateBoardIn(ctx, forum.BoardInput{Slug: "wish", Name: "求片", Help: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		list := func(sort forum.Sort, boardID, viewer int) []int {
+			t.Helper()
+			ts, _, err := s.ListThreads(ctx, forum.ListOptions{BoardID: boardID, Sort: sort, Viewer: viewer})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids := []int{}
+			for _, th := range ts {
+				ids = append(ids, th.ID)
+			}
+			return ids
+		}
+		same := func(name string, got, want []int) {
+			t.Helper()
+			if !slices.Equal(got, want) {
+				t.Fatalf("%s：%v，应该是 %v", name, got, want)
+			}
+		}
+		var th []*ent.Thread
+		var answer []*ent.Post
+		for i := range 4 {
+			clock = clock.Add(time.Minute)
+			th = append(th, ask(t, s, op, []int{chat.ID, chat.ID, wish.ID, chat.ID}[i], 0))
+			clock = clock.Add(time.Minute)
+			answer = append(answer, say(t, s, bob, th[i], "答案"))
+		}
+		same("都还没解决", list(forum.SortSolved, 0, 0), []int{})
+		for _, i := range []int{1, 2, 0} { // 按这个顺序解决
+			clock = clock.Add(time.Minute)
+			if _, _, err := s.AcceptAnswer(ctx, op, answer[i].ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// 解决以后又有人回、被置顶，先后都不变。
+		clock = clock.Add(time.Minute)
+		say(t, s, bob, th[1], "不客气")
+		if _, err := s.SetPinned(ctx, admin, th[1].ID, true); err != nil {
+			t.Fatal(err)
+		}
+		same("全站已解决", list(forum.SortSolved, 0, 0), []int{th[0].ID, th[2].ID, th[1].ID})
+		same("版块已解决", list(forum.SortSolved, chat.ID, 0), []int{th[0].ID, th[1].ID})
+		same("待解决", list(forum.SortHelp, 0, 0), []int{th[3].ID})
+
+		// 只剩解决了的，"求助"标签页也在；藏起来的版块不算。
+		if err := s.CloseHelp(ctx, op, th[3].ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.UpdateBoard(ctx, wish.ID, forum.BoardInput{Name: "求片", Help: true, View: board.ViewAccessStaff}); err != nil {
+			t.Fatal(err)
+		}
+		same("看不到求片版", list(forum.SortSolved, 0, bob.ID), []int{th[0].ID, th[1].ID})
+		with, err := s.HelpBoards(ctx)
+		slices.Sort(with)
+		if err != nil || !slices.Equal(with, []int{chat.ID, wish.ID}) {
+			t.Fatalf("有求助帖的版块：%v %v", with, err)
+		}
+		for _, c := range []struct {
+			board, viewer int
+			want          bool
+		}{{0, bob.ID, true}, {chat.ID, 0, true}, {wish.ID, bob.ID, false}, {wish.ID, admin.ID, true}} {
+			if ok, err := s.SeesHelp(ctx, with, c.board, c.viewer); err != nil || ok != c.want {
+				t.Fatalf("%+v：%v %v", c, ok, err)
+			}
+		}
+		// 重新打开的回到"待解决"；删掉的都不列。
+		if err := s.OpenHelp(ctx, op, th[0].ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.DeleteThread(ctx, admin, th[1].ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		same("只剩求片版的", list(forum.SortSolved, 0, admin.ID), []int{th[2].ID})
+		same("重新打开的", list(forum.SortHelp, 0, 0), []int{th[0].ID})
+	})
+}
+
 // 先审后发：压下来时不扣星砂，通过了才扣；这时星砂不够了，有多少挂多少，不让版主卡住。
 func TestHelpHeld(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
@@ -542,6 +630,20 @@ func TestHelpHeld(t *testing.T) {
 			t.Fatalf("通过以后：%d %d，余额 %d", th.Help, th.Bounty, balance(t, s, op))
 		}
 		bountySums(t, s)
+		note := func(threadID int) *ent.Notification {
+			t.Helper()
+			n, err := s.DB().Notification.Query().
+				Where(notification.UserID(op.ID), notification.KindEQ(notification.KindApproved), notification.PostID(firstPostID(t, s, getThread(t, s, threadID)))).
+				Only(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		// 少挂了要告诉作者，也告诉通过的版主。
+		if n := note(th.ID); n.BountyWant != 80 || n.BountyGot != 30 || ap.BountyWant != 80 || ap.BountyGot != 30 {
+			t.Fatalf("少挂了没说：%d %d，%+v", n.BountyWant, n.BountyGot, ap)
+		}
 		// 回帖勾的"标为已解决"也留着，通过时才标。
 		_, err = s.ReplySolve(ctx, op, th.ID, "自己找到了", 0)
 		if h = held(t, err); !forum.HeldSolve(h) || getThread(t, s, th.ID).Help != forum.HelpOpen {
@@ -562,6 +664,20 @@ func TestHelpHeld(t *testing.T) {
 		}
 		if th = getThread(t, s, ap.ThreadID); th.Help != forum.HelpOpen || th.Bounty != 0 || th.BountyUntil != nil {
 			t.Fatalf("没有星砂：%+v", th)
+		}
+		if n := note(th.ID); n.BountyWant != 30 || n.BountyGot != 0 || ap.BountyWant != 30 || ap.BountyGot != 0 {
+			t.Fatalf("没挂上没说：%d %d，%+v", n.BountyWant, n.BountyGot, ap)
+		}
+		// 够的时候、没填悬赏的，都不用说。
+		give(t, s, admin, 20, op)
+		for _, amount := range []int{20, 0} {
+			_, err = s.CreateThreadIn(ctx, reload(t, s, op), forum.ThreadInput{BoardID: b.ID, Title: "够的", Body: "谢谢", Help: &forum.HelpInput{Bounty: amount}})
+			if ap, err = s.Approve(ctx, admin, held(t, err).ID); err != nil {
+				t.Fatal(err)
+			}
+			if n := note(ap.ThreadID); getThread(t, s, ap.ThreadID).Bounty != amount || n.BountyWant != 0 || n.BountyGot != 0 || ap.BountyWant != 0 {
+				t.Fatalf("够的时候不用说：%d %d，%+v", n.BountyWant, n.BountyGot, ap)
+			}
 		}
 	})
 }

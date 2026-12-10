@@ -17510,6 +17510,10 @@ type NotificationMutation struct {
 	typ            string
 	id             *int
 	kind           *notification.Kind
+	bounty_want    *int
+	addbounty_want *int
+	bounty_got     *int
+	addbounty_got  *int
 	read_at        *time.Time
 	created_at     *time.Time
 	clearedFields  map[string]struct{}
@@ -17817,6 +17821,118 @@ func (m *NotificationMutation) ResetKind() {
 	m.kind = nil
 }
 
+// SetBountyWant sets the "bounty_want" field.
+func (m *NotificationMutation) SetBountyWant(i int) {
+	m.bounty_want = &i
+	m.addbounty_want = nil
+}
+
+// BountyWant returns the value of the "bounty_want" field in the mutation.
+func (m *NotificationMutation) BountyWant() (r int, exists bool) {
+	v := m.bounty_want
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBountyWant returns the old "bounty_want" field's value of the Notification entity.
+// If the Notification object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationMutation) OldBountyWant(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBountyWant is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBountyWant requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBountyWant: %w", err)
+	}
+	return oldValue.BountyWant, nil
+}
+
+// AddBountyWant adds i to the "bounty_want" field.
+func (m *NotificationMutation) AddBountyWant(i int) {
+	if m.addbounty_want != nil {
+		*m.addbounty_want += i
+	} else {
+		m.addbounty_want = &i
+	}
+}
+
+// AddedBountyWant returns the value that was added to the "bounty_want" field in this mutation.
+func (m *NotificationMutation) AddedBountyWant() (r int, exists bool) {
+	v := m.addbounty_want
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBountyWant resets all changes to the "bounty_want" field.
+func (m *NotificationMutation) ResetBountyWant() {
+	m.bounty_want = nil
+	m.addbounty_want = nil
+}
+
+// SetBountyGot sets the "bounty_got" field.
+func (m *NotificationMutation) SetBountyGot(i int) {
+	m.bounty_got = &i
+	m.addbounty_got = nil
+}
+
+// BountyGot returns the value of the "bounty_got" field in the mutation.
+func (m *NotificationMutation) BountyGot() (r int, exists bool) {
+	v := m.bounty_got
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBountyGot returns the old "bounty_got" field's value of the Notification entity.
+// If the Notification object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationMutation) OldBountyGot(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBountyGot is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBountyGot requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBountyGot: %w", err)
+	}
+	return oldValue.BountyGot, nil
+}
+
+// AddBountyGot adds i to the "bounty_got" field.
+func (m *NotificationMutation) AddBountyGot(i int) {
+	if m.addbounty_got != nil {
+		*m.addbounty_got += i
+	} else {
+		m.addbounty_got = &i
+	}
+}
+
+// AddedBountyGot returns the value that was added to the "bounty_got" field in this mutation.
+func (m *NotificationMutation) AddedBountyGot() (r int, exists bool) {
+	v := m.addbounty_got
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBountyGot resets all changes to the "bounty_got" field.
+func (m *NotificationMutation) ResetBountyGot() {
+	m.bounty_got = nil
+	m.addbounty_got = nil
+}
+
 // SetReadAt sets the "read_at" field.
 func (m *NotificationMutation) SetReadAt(t time.Time) {
 	m.read_at = &t
@@ -18044,7 +18160,7 @@ func (m *NotificationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *NotificationMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 9)
 	if m.user != nil {
 		fields = append(fields, notification.FieldUserID)
 	}
@@ -18059,6 +18175,12 @@ func (m *NotificationMutation) Fields() []string {
 	}
 	if m.kind != nil {
 		fields = append(fields, notification.FieldKind)
+	}
+	if m.bounty_want != nil {
+		fields = append(fields, notification.FieldBountyWant)
+	}
+	if m.bounty_got != nil {
+		fields = append(fields, notification.FieldBountyGot)
 	}
 	if m.read_at != nil {
 		fields = append(fields, notification.FieldReadAt)
@@ -18084,6 +18206,10 @@ func (m *NotificationMutation) Field(name string) (ent.Value, bool) {
 		return m.CommentID()
 	case notification.FieldKind:
 		return m.Kind()
+	case notification.FieldBountyWant:
+		return m.BountyWant()
+	case notification.FieldBountyGot:
+		return m.BountyGot()
 	case notification.FieldReadAt:
 		return m.ReadAt()
 	case notification.FieldCreatedAt:
@@ -18107,6 +18233,10 @@ func (m *NotificationMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldCommentID(ctx)
 	case notification.FieldKind:
 		return m.OldKind(ctx)
+	case notification.FieldBountyWant:
+		return m.OldBountyWant(ctx)
+	case notification.FieldBountyGot:
+		return m.OldBountyGot(ctx)
 	case notification.FieldReadAt:
 		return m.OldReadAt(ctx)
 	case notification.FieldCreatedAt:
@@ -18155,6 +18285,20 @@ func (m *NotificationMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetKind(v)
 		return nil
+	case notification.FieldBountyWant:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBountyWant(v)
+		return nil
+	case notification.FieldBountyGot:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBountyGot(v)
+		return nil
 	case notification.FieldReadAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -18177,6 +18321,12 @@ func (m *NotificationMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *NotificationMutation) AddedFields() []string {
 	var fields []string
+	if m.addbounty_want != nil {
+		fields = append(fields, notification.FieldBountyWant)
+	}
+	if m.addbounty_got != nil {
+		fields = append(fields, notification.FieldBountyGot)
+	}
 	return fields
 }
 
@@ -18185,6 +18335,10 @@ func (m *NotificationMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *NotificationMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case notification.FieldBountyWant:
+		return m.AddedBountyWant()
+	case notification.FieldBountyGot:
+		return m.AddedBountyGot()
 	}
 	return nil, false
 }
@@ -18194,6 +18348,20 @@ func (m *NotificationMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *NotificationMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case notification.FieldBountyWant:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBountyWant(v)
+		return nil
+	case notification.FieldBountyGot:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBountyGot(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Notification numeric field %s", name)
 }
@@ -18250,6 +18418,12 @@ func (m *NotificationMutation) ResetField(name string) error {
 		return nil
 	case notification.FieldKind:
 		m.ResetKind()
+		return nil
+	case notification.FieldBountyWant:
+		m.ResetBountyWant()
+		return nil
+	case notification.FieldBountyGot:
+		m.ResetBountyGot()
 		return nil
 	case notification.FieldReadAt:
 		m.ResetReadAt()

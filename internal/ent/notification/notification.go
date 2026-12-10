@@ -25,6 +25,10 @@ const (
 	FieldCommentID = "comment_id"
 	// FieldKind holds the string denoting the kind field in the database.
 	FieldKind = "kind"
+	// FieldBountyWant holds the string denoting the bounty_want field in the database.
+	FieldBountyWant = "bounty_want"
+	// FieldBountyGot holds the string denoting the bounty_got field in the database.
+	FieldBountyGot = "bounty_got"
 	// FieldReadAt holds the string denoting the read_at field in the database.
 	FieldReadAt = "read_at"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -77,6 +81,8 @@ var Columns = []string{
 	FieldPostID,
 	FieldCommentID,
 	FieldKind,
+	FieldBountyWant,
+	FieldBountyGot,
 	FieldReadAt,
 	FieldCreatedAt,
 }
@@ -92,6 +98,10 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultBountyWant holds the default value on creation for the "bounty_want" field.
+	DefaultBountyWant int
+	// DefaultBountyGot holds the default value on creation for the "bounty_got" field.
+	DefaultBountyGot int
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 )
@@ -168,6 +178,16 @@ func ByCommentID(opts ...sql.OrderTermOption) OrderOption {
 // ByKind orders the results by the kind field.
 func ByKind(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldKind, opts...).ToFunc()
+}
+
+// ByBountyWant orders the results by the bounty_want field.
+func ByBountyWant(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBountyWant, opts...).ToFunc()
+}
+
+// ByBountyGot orders the results by the bounty_got field.
+func ByBountyGot(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBountyGot, opts...).ToFunc()
 }
 
 // ByReadAt orders the results by the read_at field.

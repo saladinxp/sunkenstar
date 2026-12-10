@@ -32,13 +32,14 @@ const (
 	SortNew      Sort = "new"      // 新帖：按发帖时间
 	SortFeatured Sort = "featured" // 精华：只有精华帖，按加精的时间
 	SortFollow   Sort = "follow"   // 关注：关注的人发的主题和关注的主题，按最后回复时间（要登录）
-	SortHelp     Sort = "help"     // 待解决：还没解决的求助帖，按最后回复时间
+	SortHelp     Sort = "help"     // 求助、待解决：还没解决的求助帖，按最后回复时间
+	SortSolved   Sort = "solved"   // 求助、已解决：解决了的求助帖，刚解决的在前。没有自己的标签页，在"求助"里面切换
 )
 
 // Sorts 是页面上标签页的顺序（游客看到的）。
 var Sorts = []Sort{SortHot, SortActive, SortNew, SortFeatured}
 
-// SortsFor 是标签页：有求助帖的地方多一个"待解决"，登录的人多一个"关注"。
+// SortsFor 是标签页：有求助帖的地方多一个"求助"，登录的人多一个"关注"。
 func SortsFor(loggedIn, help bool) []Sort {
 	out := slices.Clone(Sorts)
 	if help {
@@ -53,7 +54,7 @@ func SortsFor(loggedIn, help bool) []Sort {
 // ParseSort 解析排序参数，不认识的值当作热门。
 func ParseSort(s string) Sort {
 	switch Sort(s) {
-	case SortActive, SortNew, SortFeatured, SortFollow, SortHelp:
+	case SortActive, SortNew, SortFeatured, SortFollow, SortHelp, SortSolved:
 		return Sort(s)
 	}
 	return SortHot
@@ -78,7 +79,7 @@ type ListOptions struct {
 	Hide []int
 }
 
-// ListThreads 返回一页主题，以及是否还有下一页。置顶帖排在前面（个人主页、"关注"、"精华"和"待解决"除外）。
+// ListThreads 返回一页主题，以及是否还有下一页。置顶帖排在前面（个人主页、"关注"、"精华"和"求助"除外）。
 func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread, bool, error) {
 	if o.Page < 1 {
 		o.Page = 1
@@ -104,16 +105,21 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 		q = q.Where(thread.FeaturedAtNotNil())
 	}
 	if o.Sort == SortHelp {
-		q = q.Where(helpOpen())
+		q = q.Where(helpIs(HelpOpen))
+	}
+	if o.Sort == SortSolved {
+		q = q.Where(helpIs(HelpSolved))
 	}
 	if o.AuthorID != 0 {
 		q = q.Where(thread.AuthorID(o.AuthorID))
-	} else if o.Sort != SortFollow && o.Sort != SortFeatured && o.Sort != SortHelp {
+	} else if o.Sort != SortFollow && o.Sort != SortFeatured && o.Sort != SortHelp && o.Sort != SortSolved {
 		q = q.Order(thread.ByPinned(entsql.OrderDesc()))
 	}
 	switch o.Sort {
 	case SortFeatured:
 		q = q.Order(thread.ByFeaturedAt(entsql.OrderDesc()))
+	case SortSolved:
+		q = q.Order(thread.ByHelpAt(entsql.OrderDesc()))
 	case SortActive, SortFollow, SortHelp:
 		q = q.Order(thread.ByLastPostAt(entsql.OrderDesc()))
 	case SortNew:
@@ -450,8 +456,12 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			return err
 		}
 		if in.Help != nil {
-			if err := s.newBounty(ctx, tx, t, p.ID, in.Help.Bounty, ap != nil, now); err != nil {
+			got, err := s.newBounty(ctx, tx, t, p.ID, in.Help.Bounty, ap != nil, now)
+			if err != nil {
 				return err
+			}
+			if ap != nil && got < in.Help.Bounty {
+				ap.want, ap.got = in.Help.Bounty, got
 			}
 		}
 		if ap == nil {

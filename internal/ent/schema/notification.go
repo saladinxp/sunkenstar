@@ -16,7 +16,8 @@ import (
 // 或者他关注的主题有了新回复（watch：挂在第一条没看的新回复上，一个主题同时只有一条没读的，看过以后再有新回复才发下一条），
 // 或者他关注的人发了新主题（follow_thread，挂在 1 楼上），
 // 或者他的主题被版主加入了精华（featured，挂在 1 楼上，触发的人是加精的版主），
-// 或者他先审后发的帖子通过了审核（approved，挂在发出去的那层楼上，触发的人是通过的版主，页面上不显示是谁）。
+// 或者他先审后发的帖子通过了审核（approved，挂在发出去的那层楼上，触发的人是通过的版主，页面上不显示是谁；
+// 求助帖挂的悬赏那时余额不够，bounty_want 是想挂多少，bounty_got 是实际挂上了多少，够的时候都是 0）。
 // 或者他的回复被采纳了（accepted，挂在被采纳的那层楼上），
 // 或者版主替他把求助标成已解决（solved，挂在采纳的那层楼上）、结束了他的求助（help_closed，挂在 1 楼上），
 // 或者他挂的悬赏到期退回了（bounty_back，挂在 1 楼上，触发的人记成他自己）。
@@ -32,6 +33,8 @@ func (Notification) Fields() []ent.Field {
 		field.Int("comment_id").Optional().Nillable(),
 		field.Enum("kind").Values("reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread", "featured", "approved",
 			"accepted", "solved", "help_closed", "bounty_back"),
+		field.Int("bounty_want").Default(0).Immutable(),
+		field.Int("bounty_got").Default(0).Immutable(),
 		field.Time("read_at").Optional().Nillable(),
 		field.Time("created_at").Default(now),
 	}

@@ -76,13 +76,13 @@ func (s *Server) threadHelp(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, to)
 }
 
-// helpTab 表示列表页（b 为空是首页）上要不要"待解决"标签页：求助版一直有，别的地方有还没解决的求助帖才有，
+// helpTab 表示列表页（b 为空是首页）上要不要"求助"标签页：求助版一直有，别的地方有求助帖（等着解决的或者解决了的）才有，
 // 不用求助功能的站看不到它。哪些版块有，大家共用一份：发求助帖、处理求助以后马上重算，删主题、移版块这些最多晚一分钟。
 func (s *Server) helpTab(ctx context.Context, b *ent.Board, sort forum.Sort, viewer int) (bool, error) {
-	if sort == forum.SortHelp || b != nil && b.Help {
+	if sort == forum.SortHelp || sort == forum.SortSolved || b != nil && b.Help {
 		return true, nil
 	}
-	open, err := s.helped.get(ctx, struct{}{}, s.svc.OpenHelpBoards)
+	with, err := s.helped.get(ctx, struct{}{}, s.svc.HelpBoards)
 	if err != nil {
 		return false, err
 	}
@@ -90,7 +90,7 @@ func (s *Server) helpTab(ctx context.Context, b *ent.Board, sort forum.Sort, vie
 	if b != nil {
 		id = b.ID
 	}
-	return s.svc.SeesOpenHelp(ctx, open, id, viewer)
+	return s.svc.SeesHelp(ctx, with, id, viewer)
 }
 
 // helpFailed 说清楚为什么没做成。多半是页面开着的时候别人先处理了。
