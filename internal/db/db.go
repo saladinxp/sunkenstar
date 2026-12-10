@@ -9,12 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
-	_ "github.com/jackc/pgx/v5/stdlib" // 注册 "pgx" 驱动
-	_ "modernc.org/sqlite"             // 注册 "sqlite" 驱动（纯 Go，不需要 CGO）
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+	_ "modernc.org/sqlite" // 注册 "sqlite" 驱动（纯 Go，不需要 CGO）
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/migrate"
@@ -35,7 +37,38 @@ func Open(driver, dsn string) (*ent.Client, error) {
 	g := &Gate{}
 	client.Use(g.hook(), changeLogHook())
 	gates.Store(client, g)
+	pools.Store(client, sdb)
 	return client, nil
+}
+
+var pools sync.Map // *ent.Client → *sql.DB
+
+// Pool 返回 Open 给这个客户端开的连接池；不是 Open 打开的客户端返回 nil。
+// 要在同一条连接上执行几条语句（不能放进事务的那种，比如不挡写入地建索引）时用。
+func Pool(c *ent.Client) *sql.DB {
+	if d, ok := pools.Load(c); ok {
+		return d.(*sql.DB)
+	}
+	return nil
+}
+
+// PostgresConns 是 PostgreSQL 默认最多开几条连接。
+const PostgresConns = 20
+
+// SetMaxConns 改连接池最多开几条连接，留一半空闲着备用。只对 PostgreSQL 有意义：
+// SQLite 同一时间只能有一个写入者，多开没有用。
+func SetMaxConns(c *ent.Client, n int) {
+	if d := Pool(c); d != nil && n > 0 {
+		d.SetMaxOpenConns(n)
+		d.SetMaxIdleConns(max(n/2, 1))
+	}
+}
+
+// jitOff 关掉 PostgreSQL 的即时编译。它给跑几秒以上的统计用，每次要先编译一两百毫秒；
+// 论坛的查询都很短，数据库估高了行数时白白慢一截。关不掉（老版本没有这一项）也没关系。
+func jitOff(ctx context.Context, c *pgx.Conn) error {
+	_, _ = c.PgConn().Exec(ctx, "SET jit = off").ReadAll()
+	return nil
 }
 
 // OpenSQL 打开数据库连接池并确认能连上，连接参数和 Open 一样。备份和恢复直接用它读写各表。
@@ -57,11 +90,13 @@ func OpenSQL(driver, dsn string) (*sql.DB, error) {
 		sdb.SetConnMaxIdleTime(5 * time.Minute)
 	case "postgres":
 		var err error
-		if sdb, err = sql.Open("pgx", dsn); err != nil {
+		cfg, err := pgx.ParseConfig(dsn)
+		if err != nil {
 			return nil, err
 		}
-		sdb.SetMaxOpenConns(20)
-		sdb.SetMaxIdleConns(10)
+		sdb = stdlib.OpenDB(*cfg, stdlib.OptionAfterConnect(jitOff))
+		sdb.SetMaxOpenConns(PostgresConns)
+		sdb.SetMaxIdleConns(PostgresConns / 2)
 		sdb.SetConnMaxIdleTime(5 * time.Minute)
 	default:
 		return nil, fmt.Errorf("db: unsupported driver %q", driver)

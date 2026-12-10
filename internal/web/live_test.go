@@ -130,7 +130,8 @@ func TestLive(t *testing.T) {
 	if ct := gl.res.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") || gl.res.Header.Get("X-Accel-Buffering") != "no" {
 		t.Fatalf("推送的响应头不对：%v", gl.res.Header)
 	}
-	if m := gl.next(t); m != "retry: 15000" {
+	// 每条连接不一样，重启以后不会一起连回来。
+	if m := gl.next(t); !regexp.MustCompile(`^retry: (1\d|2[0-4])\d{3}$`).MatchString(m) {
 		t.Fatalf("先告诉浏览器断开以后隔多久重连：%q", m)
 	}
 	if m := gl.next(t); m != "event: floor\ndata: {\"last\":1}" {

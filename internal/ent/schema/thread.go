@@ -89,5 +89,10 @@ func (Thread) Indexes() []ent.Index {
 		index.Fields("topic_day"),
 		index.Fields("board_id", "featured_at"),
 		index.Fields("featured_at"),
+		// 首页和版块页的三种排序：置顶的在前，再按热度、最后回复、发帖时间。
+		// 顺着索引倒着读一页就够，不用把所有主题排一遍。
+		index.Fields("pinned", "hot_score", "id"),
+		index.Fields("pinned", "last_post_at", "id"),
+		index.Fields("pinned", "created_at", "id"),
 	}
 }

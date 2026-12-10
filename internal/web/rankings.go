@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -14,18 +13,10 @@ import (
 
 // ---- 排行榜和每日话题 ----
 
-// rankTTL 是排行榜和"今日看点"缓存多久：和社区数字一样一分钟算一次。
-const rankTTL = time.Minute
-
-type rankCache struct {
-	r  *forum.Rankings
-	at time.Time
-}
-
-type todayCache struct {
-	d     *views.TodayData
-	at    time.Time
-	start time.Time // 算的时候"今天"从哪儿开始，过了零点就重算
+// rankKey 是哪个时间段的排行榜。since 是这段时间从哪一刻开始：过了零点（或者周一、一号）就换了一份。
+type rankKey struct {
+	period forum.Period
+	since  int64
 }
 
 func (s *Server) top(w http.ResponseWriter, r *http.Request) {
@@ -49,33 +40,20 @@ func (s *Server) top(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, views.TopPage(pg, views.TopData{R: rk, Sunk: sunk}))
 }
 
-// cachedRankings 是某个时间段的排行榜。过了零点（或者周一、一号）时间段换了，缓存跟着作废。
+// cachedRankings 是某个时间段的排行榜。
 func (s *Server) cachedRankings(ctx context.Context, p forum.Period) (*forum.Rankings, error) {
-	s.rankMu.Lock()
-	defer s.rankMu.Unlock()
-	if c, ok := s.ranks[p]; ok && time.Since(c.at) < rankTTL && c.r.Since.Equal(s.svc.PeriodStart(p)) {
-		return c.r, nil
-	}
-	rk, err := s.svc.Rankings(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	if s.ranks == nil {
-		s.ranks = map[forum.Period]rankCache{}
-	}
-	s.ranks[p] = rankCache{r: rk, at: time.Now()}
-	return rk, nil
+	return s.ranks.get(ctx, rankKey{p, s.svc.PeriodStart(p).Unix()}, func(ctx context.Context) (*forum.Rankings, error) {
+		return s.svc.Rankings(ctx, p)
+	})
 }
 
 // cachedToday 是首页顶上的"今日看点"：今天的话题（带今天的几个话题帖）、最近 24 小时的最佳楼层和今日沉星。
-// 三样都没有时返回 nil，首页不显示这一块。
+// 三样都没有时返回 nil，首页不显示这一块。过了零点马上换成新的一天。
 func (s *Server) cachedToday(ctx context.Context) (*views.TodayData, error) {
-	s.todayMu.Lock()
-	defer s.todayMu.Unlock()
-	start := s.svc.PeriodStart(forum.PeriodDay)
-	if c := s.today; !c.at.IsZero() && time.Since(c.at) < rankTTL && c.start.Equal(start) {
-		return c.d, nil
-	}
+	return s.today.get(ctx, s.svc.PeriodStart(forum.PeriodDay).Unix(), s.loadToday)
+}
+
+func (s *Server) loadToday(ctx context.Context) (*views.TodayData, error) {
 	d := &views.TodayData{}
 	var err error
 	if d.Topic, d.HasTopic, err = s.svc.TodayTopic(ctx); err != nil {
@@ -86,7 +64,7 @@ func (s *Server) cachedToday(ctx context.Context) (*views.TodayData, error) {
 			return nil, err
 		}
 	}
-	if d.Best, err = s.svc.TodayBest(ctx); err != nil {
+	if d.Best, err = s.best.get(ctx, struct{}{}, s.svc.TodayBest); err != nil {
 		return nil, err
 	}
 	// 今日沉星当天第一次打开首页时才挑（要写数据库）；出错时只是不显示这一张，话题和最佳楼层照常。
@@ -97,30 +75,22 @@ func (s *Server) cachedToday(ctx context.Context) (*views.TodayData, error) {
 	if !d.HasTopic && d.Best == nil && d.Sunk == nil {
 		d = nil
 	}
-	s.today = todayCache{d: d, at: time.Now(), start: start}
 	return d, nil
 }
 
 // forgetToday 让"今日看点"下次重算：改了话题、有人发了话题帖时，回首页马上就能看到。
-func (s *Server) forgetToday() {
-	s.todayMu.Lock()
-	s.today = todayCache{}
-	s.todayMu.Unlock()
-}
+func (s *Server) forgetToday() { s.today.forget() }
 
 // forgetShared 让对谁都一样的几份缓存下次重算：版块的权限改了、主题换了版块时，
-// 不是谁都能看的主题马上从排行榜、今日看点、本周热议里消失，社区数字也跟着变。
+// 不是谁都能看的主题马上从首页、排行榜、今日看点、本周热议里消失，社区数字也跟着变。
 func (s *Server) forgetShared() {
-	s.forgetToday()
-	s.rankMu.Lock()
-	s.ranks = nil
-	s.rankMu.Unlock()
-	s.hotMu.Lock()
-	s.hot, s.hotAt = nil, time.Time{}
-	s.hotMu.Unlock()
-	s.statsMu.Lock()
-	s.stats = nil
-	s.statsMu.Unlock()
+	s.best.forget() // 要在 today 前面：today 里带着它
+	s.today.forget()
+	s.ranks.forget()
+	s.hot.forget()
+	s.stats.forget()
+	s.sitemaps.forget()
+	s.forgetGuest()
 }
 
 // topicForForm 是发帖页带着的话题：只认今天的，别的（过了零点、乱填的）当作没有。

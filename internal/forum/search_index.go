@@ -1,0 +1,378 @@
+package forum
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+
+	"sunkenstar/internal/db"
+)
+
+// 搜索用的索引（只有 PostgreSQL 有）。
+//
+// 楼层内容和主题标题按"相邻两个字"拆开，建成 GIN 索引："快递站"拆成"快递""递站"，搜"快递"时直接翻到有它的
+// 楼层，不用从头扫。不用 pg_trgm：它按三个字拆，中文最常搜的两个字的词用不上，还得装扩展。
+//
+// 两个字拼成一个整数存（每个字的 Unicode 编号占 21 位），比存文字小，建得也快。
+//
+// 索引由论坛在后台建（CREATE INDEX CONCURRENTLY），不挡发帖，站长什么都不用做。新装的站马上就好；
+// 从老版本升级、已经有很多帖子的站，每一百万楼要一两分钟，建好以前搜索照旧从头扫。
+// 函数和索引不在 Ent 的表结构里：迁移只加不删，不会动它们；备份里也没有，恢复以后下次启动再建。
+
+const (
+	gramsFunc  = "sunkenstar_grams"
+	bodyGrams  = "post_body_grams"
+	titleGrams = "thread_title_grams"
+)
+
+// 拆字的规则变了要换个函数名、索引名：已经建好的索引是按老规则拆的。
+const createGrams = `CREATE FUNCTION ` + gramsFunc + `(t text) RETURNS bigint[]
+LANGUAGE plpgsql IMMUTABLE STRICT PARALLEL SAFE AS $$
+DECLARE
+  g bigint[];
+  prev bigint;
+  c text;
+  i int := 0;
+BEGIN
+  t := lower(t);
+  IF length(t) < 2 THEN
+    RETURN '{}';
+  END IF;
+  g := array_fill(0::bigint, ARRAY[length(t) - 1]);
+  FOREACH c IN ARRAY string_to_array(t, NULL) LOOP
+    IF i > 0 THEN
+      g[i] := prev << 21 | ascii(c);
+    END IF;
+    prev := ascii(c);
+    i := i + 1;
+  END LOOP;
+  RETURN g;
+END $$`
+
+// 新写的先攒在一边，攒够了再一起整理进索引，这样发帖不用等。攒多少由 gin_pending_list_limit 定（KB）：
+// 默认 4 MB，攒满的那一刻发帖的人要等大半秒；改成 256 KB，整理得勤一些，每次快得多，总的工夫一样。
+const gramsWith = ` WITH (gin_pending_list_limit = 256)`
+
+var searchIndexes = []struct{ name, create string }{
+	{titleGrams, `CREATE INDEX CONCURRENTLY ` + titleGrams + ` ON threads USING gin (` + gramsFunc + `(title))` + gramsWith},
+	{bodyGrams, `CREATE INDEX CONCURRENTLY ` + bodyGrams + ` ON posts USING gin (` + gramsFunc + `(body))` + gramsWith},
+}
+
+// searchLock 是建索引时占的数据库锁的编号，随便取的，和别的程序不重就行。
+const searchLock = 0x53756e6b656e // "Sunken"
+
+// SearchIndexed 表示搜索能用上索引了。
+func (s *Service) SearchIndexed() bool { return s.searchIndexed.Load() }
+
+// EnsureSearchIndex 建好搜索用的索引，已经有了就直接用。会一直等到建完，要放在后台跑；ctx 取消时停下，
+// 建了一半的下次启动重来。building 在真的要开始建时调用一次（写日志用）。
+// SQLite、字符编码不是 UTF-8 的 PostgreSQL 不建，搜索照旧从头扫，返回 false。
+func (s *Service) EnsureSearchIndex(ctx context.Context, building func()) (bool, error) {
+	pool := db.Pool(s.db)
+	if s.dialect != "postgres" || pool == nil {
+		return false, nil
+	}
+	// CREATE INDEX CONCURRENTLY 不能放进事务，会话设置又只对一条连接有效，所以要占着一条连接。
+	conn, err := pool.Conn(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer conn.Close()
+	var enc string
+	if err := conn.QueryRowContext(ctx, "SHOW server_encoding").Scan(&enc); err != nil {
+		return false, err
+	}
+	if enc != "UTF8" {
+		return false, nil
+	}
+	// 数据库可能给每条语句设了时限，建大索引会超过它。
+	if _, err := conn.ExecContext(ctx, "SET statement_timeout = 0"); err != nil {
+		return false, err
+	}
+	defer conn.ExecContext(context.WithoutCancel(ctx), "RESET statement_timeout") //nolint:errcheck // 连接要是断了，池子会换一条
+	// 同时只让一个进程建：两个一起建同一张表的索引，数据库会当成死锁，掐掉一个。
+	// 抢不到就过一会儿再抢，不能挂在数据库里等：建索引的要等所有正在执行的语句结束，会互相等。
+	for {
+		var got bool
+		if err := conn.QueryRowContext(ctx, "SELECT pg_try_advisory_lock($1)", int64(searchLock)).Scan(&got); err != nil {
+			return false, err
+		}
+		if got {
+			break
+		}
+		if err := sleep(ctx, 2*time.Second); err != nil {
+			return false, err
+		}
+	}
+	defer conn.ExecContext(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1)", int64(searchLock)) //nolint:errcheck // 连接断了锁自己会放
+	var has bool
+	if err := conn.QueryRowContext(ctx, "SELECT to_regproc($1) IS NOT NULL", gramsFunc).Scan(&has); err != nil {
+		return false, err
+	}
+	if !has {
+		if _, err := conn.ExecContext(ctx, createGrams); err != nil {
+			return false, fmt.Errorf("建搜索用的函数：%w", err)
+		}
+	}
+	for _, ix := range searchIndexes {
+		if err := ensureIndex(ctx, conn, ix.name, ix.create, &building); err != nil {
+			return false, fmt.Errorf("建搜索索引 %s：%w", ix.name, err)
+		}
+	}
+	s.searchIndexed.Store(true)
+	return true, nil
+}
+
+// sleep 等一会儿，ctx 取消时马上返回。
+func sleep(ctx context.Context, d time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
+}
+
+// ensureIndex 等到索引 name 建好能用。数据库里正在建的（上一个进程断开了，数据库还没停下）就等它；
+// 建到一半断掉的留着一个不能用的，删掉重来。
+func ensureIndex(ctx context.Context, conn *sql.Conn, name, create string, building *func()) error {
+	for tries := 0; ; {
+		var valid, busy bool
+		err := conn.QueryRowContext(ctx, `SELECT i.indisvalid, EXISTS (SELECT 1 FROM pg_stat_progress_create_index p WHERE p.index_relid = i.indexrelid)
+			FROM pg_index i WHERE i.indexrelid = to_regclass($1)`, name).Scan(&valid, &busy)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			if tries++; tries > 3 {
+				return errors.New("建了几次都没建成")
+			}
+			if *building != nil {
+				(*building)()
+				*building = nil
+			}
+			if _, err := conn.ExecContext(ctx, create); err != nil {
+				return err
+			}
+		case err != nil:
+			return err
+		case valid:
+			return nil
+		case busy:
+			if err := sleep(ctx, 5*time.Second); err != nil {
+				return err
+			}
+		default:
+			if _, err := conn.ExecContext(ctx, "DROP INDEX IF EXISTS "+name); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// recentPosts 是搜索时先看的最近多少层楼（只搜标题时是多少个主题）。常见的词在这里面就够一页了，不用把几十万个命中都找出来再排序。
+var recentPosts = 10000 // 测试里会改小
+
+// searchIDs 用索引找匹配的楼层：最新的在前，最多 n 个 ID。
+// 用不上索引时 indexed 是 false，由调用的人从头扫：没建好索引，或者关键词都只有一个字、最近的楼层里又不够。
+func (s *Service) searchIDs(ctx context.Context, terms []string, o SearchOptions, hidden []int, n int) (ids []int, indexed bool, err error) {
+	if !s.SearchIndexed() {
+		return nil, false, nil
+	}
+	q := searchSQL{o: o, hidden: hidden, terms: terms}
+	if ids, err = s.queryIDs(ctx, q.recent(recentPosts, n)); err != nil || len(ids) == n {
+		return ids, true, err
+	}
+	// 最近一万楼里有一些、但是不够：按这个密度估一下，再往前多看一些能够的话，比把所有命中都找出来快。
+	// 往前看多少楼就读多少楼；走索引要把全站的命中都读一遍，而且是跳着读，一条算四条的工夫。
+	if k := len(ids); k > 0 {
+		var total float64
+		if total, err = s.rowCount(ctx, q.table()); err != nil {
+			return nil, true, err
+		}
+		look := 2 * float64(n) * float64(recentPosts) / float64(k)
+		if look < 4*total*float64(k)/float64(recentPosts) {
+			if ids, err = s.queryIDs(ctx, q.recent(int(look), n)); err != nil || len(ids) == n {
+				return ids, true, err
+			}
+		}
+	}
+	all, ok := q.indexed(n)
+	if !ok {
+		return nil, false, nil
+	}
+	ids, err = s.queryIDs(ctx, all)
+	return ids, true, err
+}
+
+// rowCount 是数据库估计的 table 有多少行（上次自动整理时的数，不用真的数一遍）。
+func (s *Service) rowCount(ctx context.Context, table string) (float64, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT greatest(reltuples, 0)::float8 FROM pg_class WHERE oid = to_regclass($1)", table)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	var n float64
+	for rows.Next() {
+		if err := rows.Scan(&n); err != nil {
+			return 0, err
+		}
+	}
+	return n, rows.Err()
+}
+
+func (s *Service) queryIDs(ctx context.Context, q sqlArgs) ([]int, error) {
+	// 每次都按这次的关键词重新选执行计划：常见词和少见的词差很多，记住一个通用的计划会选错；
+	// 语句的样子也跟着关键词个数变，不值得都记下来。
+	rows, err := s.db.QueryContext(ctx, q.text.String(), append([]any{pgx.QueryExecModeExec}, q.args...)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// sqlArgs 边拼 SQL 边记参数。
+type sqlArgs struct {
+	text strings.Builder
+	args []any
+}
+
+func (q *sqlArgs) arg(v any) string {
+	q.args = append(q.args, v)
+	return "$" + strconv.Itoa(len(q.args))
+}
+
+func (q *sqlArgs) ids(v []int) string {
+	out := make([]string, len(v))
+	for i, id := range v {
+		out[i] = strconv.Itoa(id)
+	}
+	return strings.Join(out, ", ")
+}
+
+// searchSQL 拼搜索的 SQL，规则和 searchWhere 一样。p 是楼层，t 是它所在的主题。
+type searchSQL struct {
+	o      SearchOptions
+	hidden []int
+	terms  []string
+}
+
+// likes 把关键词变成 ILIKE 的参数，% 和 _ 不当通配符。
+func (s searchSQL) likes(q *sqlArgs) []string {
+	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	out := make([]string, len(s.terms))
+	for i, t := range s.terms {
+		out[i] = q.arg("%" + esc.Replace(t) + "%")
+	}
+	return out
+}
+
+// table 是从哪张表找起：只搜标题时看主题就行，不用翻楼层。
+func (s searchSQL) table() string {
+	if s.o.TitleOnly {
+		return "threads"
+	}
+	return "posts"
+}
+
+// inThread 是对主题的条件；只搜标题时，关键词也在里面。
+func (s searchSQL) inThread(q *sqlArgs, likes []string) {
+	q.text.WriteString("t.deleted_at IS NULL")
+	if s.o.BoardID > 0 {
+		q.text.WriteString(" AND t.board_id = " + strconv.Itoa(s.o.BoardID))
+	}
+	if len(s.hidden) > 0 {
+		q.text.WriteString(" AND t.board_id NOT IN (" + q.ids(s.hidden) + ")")
+	}
+	if s.o.TitleOnly {
+		for _, l := range likes {
+			q.text.WriteString(" AND t.title ILIKE " + l)
+		}
+	}
+}
+
+// match 是标题和内容都搜时的完整条件。
+func (s searchSQL) match(q *sqlArgs, likes []string) {
+	s.inThread(q, likes)
+	q.text.WriteString(" AND p.deleted_at IS NULL")
+	for _, l := range likes {
+		// 前一半多余，但是只看楼层自己，数据库可以先用它挡掉大部分，不用都去找主题。
+		q.text.WriteString(" AND (p.floor = 1 OR p.body ILIKE " + l + ") AND (p.body ILIKE " + l + " OR p.floor = 1 AND t.title ILIKE " + l + ")")
+	}
+}
+
+// 只搜标题时，从找到的主题 t 换成它的 1 楼，新的主题在前。
+const (
+	firstFloor   = " JOIN posts p ON p.thread_id = t.id AND p.floor = 1 AND p.deleted_at IS NULL"
+	newestThread = " ORDER BY t.created_at DESC, t.id DESC LIMIT "
+)
+
+// recent 只在最近的 look 层楼（只搜标题时是 look 个主题）里找。
+func (s searchSQL) recent(look, n int) sqlArgs {
+	var q sqlArgs
+	likes := s.likes(&q)
+	if s.o.TitleOnly {
+		q.text.WriteString("SELECT p.id FROM (SELECT id, created_at, title, board_id, deleted_at FROM threads ORDER BY created_at DESC, id DESC LIMIT " +
+			strconv.Itoa(look) + ") t" + firstFloor + " WHERE ")
+		s.inThread(&q, likes)
+		q.text.WriteString(newestThread + strconv.Itoa(n))
+		return q
+	}
+	q.text.WriteString("SELECT p.id FROM (SELECT id, created_at, thread_id, floor, body, deleted_at FROM posts ORDER BY created_at DESC, id DESC LIMIT " +
+		strconv.Itoa(look) + ") p JOIN threads t ON t.id = p.thread_id WHERE ")
+	s.match(&q, likes)
+	q.text.WriteString(" ORDER BY p.created_at DESC, p.id DESC LIMIT " + strconv.Itoa(n))
+	return q
+}
+
+// indexed 先用索引找出可能的楼层，再用完整的条件核对。关键词都只有一个字、拆不出两字组时用不上索引，返回 false。
+//
+// 符合条件的楼层只有两种：两个字以上的关键词都在内容里，或者至少有一个在标题里（那它就是 1 楼）。
+// 两种分开找，各用各的索引；合在一起写成"内容里有或者标题里有"，数据库就用不上索引了。
+func (s searchSQL) indexed(n int) (sqlArgs, bool) {
+	var q sqlArgs
+	var long []string // 两个字以上的关键词
+	for _, t := range s.terms {
+		if utf8.RuneCountInString(t) >= 2 {
+			long = append(long, gramsFunc+"("+q.arg(t)+")")
+		}
+	}
+	if len(long) == 0 {
+		return q, false
+	}
+	has := func(col, sep string) string {
+		out := make([]string, len(long))
+		for i, g := range long {
+			out[i] = gramsFunc + "(" + col + ") @> " + g
+		}
+		return "(" + strings.Join(out, sep) + ")"
+	}
+	likes := s.likes(&q)
+	if s.o.TitleOnly {
+		// MATERIALIZED：先找齐再排。不写的话，数据库可能按时间一个个主题倒着试，词很少见时要试遍全站。
+		q.text.WriteString("WITH t AS MATERIALIZED (SELECT t.id, t.created_at FROM threads t WHERE " + has("t.title", " AND ") + " AND ")
+		s.inThread(&q, likes)
+		q.text.WriteString(") SELECT p.id FROM t" + firstFloor + newestThread + strconv.Itoa(n))
+		return q, true
+	}
+	q.text.WriteString("SELECT id FROM (SELECT p.id, p.created_at FROM posts p JOIN threads t ON t.id = p.thread_id WHERE " + has("p.body", " AND ") + " AND ")
+	s.match(&q, likes)
+	q.text.WriteString(" UNION SELECT p.id, p.created_at FROM threads t JOIN posts p ON p.thread_id = t.id AND p.floor = 1 WHERE " + has("t.title", " OR ") + " AND ")
+	s.match(&q, likes)
+	q.text.WriteString(") hit ORDER BY created_at DESC, id DESC LIMIT " + strconv.Itoa(n))
+	return q, true
+}

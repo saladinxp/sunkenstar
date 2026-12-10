@@ -1779,6 +1779,7 @@ var zh = map[string]string{
 	"search.hint":        "多个关键词用空格分开，要同时出现才算，不分大小写。已删除的帖子搜不到。",
 	"search.none":        "没有找到包含“%s”的帖子。",
 	"search.page":        "第 %d 页",
+	"search.slow":        "帖子太多，这次搜太久了，先停了。换两个字以上、更具体的词再试。",
 	"search.more_hits":   "这个帖子里还有 %d 处",
 
 	"level.1":            "沉星",
@@ -3781,6 +3782,7 @@ var en = map[string]string{
 	"search.hint":        "Separate keywords with spaces; results must contain all of them. Case doesn't matter. Deleted posts aren't searchable.",
 	"search.none":        "Nothing found for “%s”.",
 	"search.page":        "Page %d",
+	"search.slow":        "That search took too long and was stopped. Try a longer, more specific word.",
 	"search.more_hits":   "%d more in this thread",
 
 	"level.1":            "Sunken Star",

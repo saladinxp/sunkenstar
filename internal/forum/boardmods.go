@@ -9,6 +9,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/user"
 )
 
@@ -77,14 +78,17 @@ func joinBoards(ids []int) string {
 	return b.String()
 }
 
+// isBoardMod 是在哪个版块当着版块版主的人。写成"大于空"，数据库才会用索引：绝大多数人都是空的。
+func isBoardMod() predicate.User { return user.ModBoardsGT("") }
+
 // BoardMods 是这个版块的版块版主（不算全站版主和管理员），按用户名排。
 func (s *Service) BoardMods(ctx context.Context, boardID int) ([]*ent.User, error) {
-	return s.db.User.Query().Where(user.ModBoardsContains(boardKey(boardID))).Order(user.ByUsernameKey()).All(ctx)
+	return s.db.User.Query().Where(isBoardMod(), user.ModBoardsContains(boardKey(boardID))).Order(user.ByUsernameKey()).All(ctx)
 }
 
 // AllBoardMods 是每个版块的版块版主（后台的版块列表用）：版块 ID → 版主，按用户名排。
 func (s *Service) AllBoardMods(ctx context.Context) (map[int][]*ent.User, error) {
-	us, err := s.db.User.Query().Where(user.ModBoardsNEQ("")).Order(user.ByUsernameKey()).All(ctx)
+	us, err := s.db.User.Query().Where(isBoardMod()).Order(user.ByUsernameKey()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +139,7 @@ func (s *Service) SetBoardMod(ctx context.Context, actor *ent.User, boardID int,
 		case on && CanModerate(u):
 			return ErrBoardModStaff
 		case on:
-			n, err := tx.User.Query().Where(user.ModBoardsContains(boardKey(boardID))).Count(ctx)
+			n, err := tx.User.Query().Where(isBoardMod(), user.ModBoardsContains(boardKey(boardID))).Count(ctx)
 			if err != nil {
 				return err
 			}

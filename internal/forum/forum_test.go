@@ -3,6 +3,7 @@ package forum_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -49,7 +50,11 @@ func forEachDB(t *testing.T, fn func(t *testing.T, s *forum.Service)) {
 		if err := db.Migrate(ctx, client); err != nil {
 			t.Fatal(err)
 		}
-		fn(t, forum.New(client, "postgres"))
+		s := forum.New(client, "postgres")
+		if ok, err := s.EnsureSearchIndex(ctx, nil); !ok || err != nil {
+			t.Fatalf("建搜索索引：%v %v", ok, err)
+		}
+		fn(t, s)
 	})
 }
 
@@ -301,6 +306,10 @@ func TestReactionsAndHot(t *testing.T) {
 		if n, err := s.RecomputeHot(ctx); n == 0 || err != nil {
 			t.Fatalf("%d %v", n, err)
 		}
+		// 刚算过，变化不到 1% 的不再写。
+		if n, err := s.RecomputeHot(ctx); n != 0 || err != nil {
+			t.Fatalf("刚算过又写了 %d 个：%v", n, err)
+		}
 		list, _, err := s.ListThreads(ctx, forum.ListOptions{Sort: forum.SortHot})
 		if err != nil {
 			t.Fatal(err)
@@ -311,6 +320,60 @@ func TestReactionsAndHot(t *testing.T) {
 		list, _, _ = s.ListThreads(ctx, forum.ListOptions{Sort: forum.SortNew})
 		if list[0].ID != th.ID {
 			t.Fatal("new order wrong")
+		}
+	})
+}
+
+// TestRecomputeHotBatches：比一批多的主题也都算到，刚删掉的和两周没人回的不算。
+func TestRecomputeHotBatches(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		u := register(t, s, "阿猫")
+		if err := s.EnsureDefaultBoards(ctx, "zh-CN"); err != nil {
+			t.Fatal(err)
+		}
+		boards, _ := s.Boards(ctx)
+		now := time.Now()
+		s.Now = func() time.Time { return now }
+		const n = 2*forum.HotBatch + 7
+		add := func(count int, at time.Time, deleted bool) {
+			t.Helper()
+			for from := 0; from < count; from += 100 {
+				var cs []*ent.ThreadCreate
+				for i := from; i < min(from+100, count); i++ {
+					c := s.DB().Thread.Create().SetTitle(fmt.Sprint("主题", i)).SetBoardID(boards[0].ID).SetAuthorID(u.ID).
+						SetCreatedAt(at).SetLastPostAt(at).SetReplyCount(i % 50).SetHotScore(12345)
+					if deleted {
+						c.SetDeletedAt(at)
+					}
+					cs = append(cs, c)
+				}
+				if err := s.DB().Thread.CreateBulk(cs...).Exec(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		add(n, now.Add(-3*time.Hour), false)
+		add(3, now.Add(-15*24*time.Hour), false)
+		add(3, now.Add(-3*time.Hour), true)
+		if got, err := s.RecomputeHot(ctx); got != n || err != nil {
+			t.Fatalf("应该写 %d 个，写了 %d 个：%v", n, got, err)
+		}
+		ts, err := s.DB().Thread.Query().All(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		left := 0
+		for _, th := range ts {
+			switch want := forum.HotScore(th.ReplyCount, 0, th.CreatedAt, now); {
+			case th.HotScore == 12345:
+				left++
+			case th.HotScore != want:
+				t.Fatalf("主题 %d 的热度是 %v，应该是 %v", th.ID, th.HotScore, want)
+			}
+		}
+		if left != 6 {
+			t.Fatalf("没算的有 %d 个，应该是 6 个", left)
 		}
 	})
 }

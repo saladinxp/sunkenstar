@@ -111,6 +111,9 @@ func open(ctx context.Context, cfg *config.Config) (*forum.Service, func(), erro
 	if err != nil {
 		return nil, nil, err
 	}
+	if cfg.DBDriver == "postgres" {
+		db.SetMaxConns(client, cfg.DBMaxConns)
+	}
 	if err := db.Migrate(ctx, client); err != nil {
 		client.Close()
 		return nil, nil, fmt.Errorf("数据库迁移失败：%w", err)

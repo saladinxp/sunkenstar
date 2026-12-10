@@ -1350,6 +1350,21 @@ var (
 				Unique:  false,
 				Columns: []*schema.Column{ThreadsColumns[10]},
 			},
+			{
+				Name:    "thread_pinned_hot_score_id",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[8], ThreadsColumns[7], ThreadsColumns[0]},
+			},
+			{
+				Name:    "thread_pinned_last_post_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[8], ThreadsColumns[12], ThreadsColumns[0]},
+			},
+			{
+				Name:    "thread_pinned_created_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
+			},
 		},
 	}
 	// ThreadWatchesColumns holds the columns for the "thread_watches" table.
@@ -1529,6 +1544,11 @@ var (
 				Name:    "user_invite_id",
 				Unique:  false,
 				Columns: []*schema.Column{UsersColumns[27]},
+			},
+			{
+				Name:    "user_mod_boards",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[26]},
 			},
 		},
 	}

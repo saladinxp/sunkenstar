@@ -103,7 +103,8 @@ func TestTopicsAndRankings(t *testing.T) {
 	posts, _ := e.svc.Posts(ctx, th, 1)
 	e.do(alice, "POST", "/p/"+strconv.Itoa(posts[0].ID)+"/react", url.Values{"e": {"👍"}}, nil)
 	e.do(alice, "POST", topicPath+"/reply", url.Values{"body": {"我也来"}}, nil)
-	e.do(alice, "POST", "/admin/topics", url.Values{"topics": {"早餐吃什么\n周末去哪儿"}}, nil) // 让首页的缓存作废
+	e.do(alice, "POST", "/admin/topics", url.Values{"topics": {"早餐吃什么\n周末去哪儿"}}, nil)
+	e.web.ForgetCaches() // 最佳楼层一分钟才重算一次
 	_, html = e.do(guest, "GET", "/", nil, nil)
 	for _, s := range []string{"已经有 1 个帖子在聊", `<span class="today-t">` + today.Text + `</span>`, "today-best", `<a class="today-quote" href="` + topicPath + `#f1">我先来</a>`, "1 个表态"} {
 		if !strings.Contains(html, s) {

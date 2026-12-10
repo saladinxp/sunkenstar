@@ -19,5 +19,5 @@ func (s *Server) SetTurnstileURL(u string) {
 	}
 }
 
-// ForgetCaches 清掉"今日看点"的缓存（测试里直接改了数据库以后用）。
-func (s *Server) ForgetCaches() { s.forgetToday() }
+// ForgetCaches 清掉大家共用的那几份缓存（测试里直接改了数据库以后用）。
+func (s *Server) ForgetCaches() { s.forgetShared() }

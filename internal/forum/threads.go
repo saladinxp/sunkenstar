@@ -3,6 +3,8 @@ package forum
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -12,14 +14,11 @@ import (
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/explog"
-	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/thread"
-	"sunkenstar/internal/ent/threadwatch"
-	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/markdown"
 )
 
@@ -93,10 +92,7 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 		q = q.Where(thread.Not(thread.And(thread.Anonymous(false), thread.AuthorIDIn(o.Hide...))))
 	}
 	if o.Sort == SortFollow {
-		q = q.Where(thread.Or(
-			thread.And(thread.Anonymous(false), thread.HasAuthorWith(user.HasFollowersWith(follow.FollowerID(o.Viewer)))),
-			thread.HasWatchesWith(threadwatch.UserID(o.Viewer)),
-		))
+		q = q.Where(followedBy(o.Viewer))
 	}
 	if o.Sort == SortFeatured {
 		q = q.Where(thread.FeaturedAtNotNil())
@@ -128,6 +124,18 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 		threads = threads[:ThreadsPerPage]
 	}
 	return threads, more, nil
+}
+
+// followedBy 是 viewer 关注的人发的主题（匿名的不算，不然就露出是谁了）和他关注的主题。
+// 先从关注名单出发找出这些主题，再去取：写成"作者的粉丝里有他，或者关注的人里有他"的话，数据库会把所有主题看一遍。
+func followedBy(viewer int) predicate.Thread {
+	return func(s *entsql.Selector) {
+		s.Where(entsql.P(func(b *entsql.Builder) {
+			b.Ident(s.C(thread.FieldID)).WriteString(" IN (SELECT t.id FROM follows f JOIN threads t ON t.author_id = f.followee_id WHERE t.anonymous = ").
+				Arg(false).WriteString(" AND f.follower_id = ").Arg(viewer).
+				WriteString(" UNION SELECT w.thread_id FROM thread_watches w WHERE w.user_id = ").Arg(viewer).WriteString(")")
+		}))
+	}
 }
 
 // Thread 按 ID 取主题，带上版块和作者。
@@ -589,45 +597,69 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 	return p, nil
 }
 
-// RecomputeHot 重算最近 14 天有动静的主题的热度（热度会随时间衰减）。
+// hotBatch 是重算热度时一个事务改多少个主题：一次改几万个的话，这段时间里别人发帖、回帖都要等。
+const hotBatch = 500
+
+// RecomputeHot 重算最近 14 天有动静的主题的热度（热度会随时间衰减），返回改了多少个主题。
+// 变化不到 1% 的不写：排的先后看不出差别，大站上能少写八九成；攒到 1% 的那次再写。
 // 热度是派生数据，这里用原始 SQL 更新，不经过 Ent 钩子，不写变更日志；迁移到新站后由新站自己重算。
 // 同步转移切换时（写入冻结）跳过。
 func (s *Service) RecomputeHot(ctx context.Context) (int, error) {
 	now := s.Now()
-	threads, err := s.db.Thread.Query().
+	var threads []struct {
+		ID            int       `json:"id"`
+		ReplyCount    int       `json:"reply_count"`
+		ReactionCount int       `json:"reaction_count"`
+		CreatedAt     time.Time `json:"created_at"`
+		HotScore      float64   `json:"hot_score"`
+	}
+	err := s.db.Thread.Query().
 		Where(thread.LastPostAtGT(now.Add(-14*24*time.Hour)), thread.DeletedAtIsNil()).
-		Select(thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldCreatedAt).
 		Order(thread.ByID()). // 按 ID 的先后改（锁），见 locks.go
-		All(ctx)
-	if err != nil || len(threads) == 0 {
+		Select(thread.FieldID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldCreatedAt, thread.FieldHotScore).
+		Scan(ctx, &threads)
+	if err != nil {
 		return 0, err
 	}
-	err = s.tx(ctx, func(tx *ent.Tx) error {
-		// 原始 SQL 不经过写入闸门的钩子，要自己占一个名额：冻结以后不能再写，冻结时正在写的要等它写完。
-		if err := s.gate.Hold(tx); err != nil {
-			return err
+	var ids []int
+	var values []string
+	for _, t := range threads {
+		hot := HotScore(t.ReplyCount, t.ReactionCount, t.CreatedAt, now)
+		if math.Abs(hot-t.HotScore) <= t.HotScore/100 {
+			continue
 		}
-		for _, t := range threads {
-			query, args := entsql.Dialect(s.entDialect()).
-				Update(thread.Table).
-				Set(thread.FieldHotScore, HotScore(t.ReplyCount, t.ReactionCount, t.CreatedAt, now)).
-				Where(entsql.EQ(thread.FieldID, t.ID)).
-				Query()
-			if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+		ids = append(ids, t.ID)
+		values = append(values, fmt.Sprintf("(%d, %v, %v)", t.ID, t.HotScore, hot))
+	}
+	done := 0
+	for from := 0; from < len(ids); from += hotBatch {
+		to := min(from+hotBatch, len(ids))
+		n := 0
+		err := s.tx(ctx, func(tx *ent.Tx) error {
+			// 原始 SQL 不经过写入闸门的钩子，要自己占一个名额：冻结以后不能再写，冻结时正在写的要等它写完。
+			if err := s.gate.Hold(tx); err != nil {
 				return err
 			}
+			if err := s.lockRows(ctx, tx, thread.Table, forNoKeyUpdate, ids[from:to]...); err != nil {
+				return err
+			}
+			// 读出来以后又有人回帖、点表情的，热度已经按新的数算过了，不要用旧的盖掉。
+			res, err := tx.ExecContext(ctx, "UPDATE threads SET hot_score = v.column3 FROM (VALUES "+strings.Join(values[from:to], ", ")+
+				") AS v WHERE threads.id = v.column1 AND threads.hot_score = v.column2")
+			if err != nil {
+				return err
+			}
+			k, err := res.RowsAffected()
+			n = int(k)
+			return err
+		})
+		if errors.Is(err, db.ErrFrozen) {
+			return done, nil // 正在切换服务器：数据库别再变了，热度由新站自己重算
 		}
-		return nil
-	})
-	if errors.Is(err, db.ErrFrozen) {
-		return 0, nil // 正在切换服务器：数据库别再变了，热度由新站自己重算
+		if err != nil {
+			return done, err
+		}
+		done += n
 	}
-	return len(threads), err
-}
-
-func (s *Service) entDialect() string {
-	if s.dialect == "postgres" {
-		return "postgres"
-	}
-	return "sqlite3"
+	return done, nil
 }

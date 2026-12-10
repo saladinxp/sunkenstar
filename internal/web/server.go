@@ -67,19 +67,15 @@ type Server struct {
 	mailFromText string      // 发件人，给后台显示
 	mailWG       sync.WaitGroup
 
-	statsMu sync.Mutex
-	stats   *forum.Stats
-	statsAt time.Time
-
-	hotMu sync.Mutex
-	hot   []*ent.Thread // 潮汐风格侧栏的本周热议
-	hotAt time.Time
-
-	rankMu sync.Mutex
-	ranks  map[forum.Period]rankCache // 排行榜页，各时间段一分钟算一次
-
-	todayMu sync.Mutex
-	today   todayCache // 首页的"今日看点"
+	// 对谁都一样的数据，大家共用一份（见 cache.go）
+	stats    *cache[struct{}, *forum.Stats]
+	hot      *cache[struct{}, []*ent.Thread] // 潮汐风格侧栏的本周热议
+	ranks    *cache[rankKey, *forum.Rankings]
+	today    *cache[int64, *views.TodayData]   // 首页的"今日看点"，键是今天从哪一刻开始
+	best     *cache[struct{}, *forum.BestPost] // "今日看点"里的最佳楼层，算起来最慢，单独存
+	people   *cache[int, int]                  // 很长的帖子有多少人参与，键是主题 ID
+	sitemaps *cache[struct{}, []int]           // 站点地图分几段
+	guest    *cache[guestKey, *guestPage]      // 没登录的人看的首页和版块页；nil 表示不缓存
 
 	live    *liveHub // 实时推送的连接
 	liveKey []byte   // 推送里"谁发的回帖"用的密钥（每次启动随机生成），见 liveAuthor
@@ -154,9 +150,19 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		store:        store,
 		imgSem:       make(chan struct{}, 2),
 		covers:       newCoverQueue(cfg.VideoCovers),
-		live:         newLiveHub(),
+		live:         newLiveHub(cfg.LiveMax),
+		stats:        newCache[struct{}, *forum.Stats](sharedTTL, 10, 1),
+		hot:          newCache[struct{}, []*ent.Thread](sharedTTL, 10, 1),
+		ranks:        newCache[rankKey, *forum.Rankings](sharedTTL, 10, 8),
+		today:        newCache[int64, *views.TodayData](sharedTTL, 10, 2),
+		people:       newCache[int, int](sharedTTL, 10, 500),
+		sitemaps:     newCache[struct{}, []int](sharedTTL, 10, 1),
+		best:         newCache[struct{}, *forum.BestPost](sharedTTL, 10, 1),
 		oauth:        newOAuthProviders(cfg),
 		oauthHTTP:    &http.Client{Timeout: 15 * time.Second},
+	}
+	if cfg.GuestCache > 0 {
+		s.guest = newCache[guestKey, *guestPage](time.Duration(cfg.GuestCache)*time.Second, 2, guestPages)
 	}
 	if cfg.Turnstile() {
 		s.captcha = &turnstile.Client{
@@ -227,6 +233,12 @@ func (s *Server) StartBackground(ctx context.Context) {
 	s.covers.base = ctx
 	s.covers.mu.Unlock()
 	go s.backfillCovers(ctx)
+	go s.searchIndex(ctx)
+	go func() {
+		// 大站数一遍全站要几秒，先数好，不让重启后第一个来的人等。出错不要紧，有人来时会再数。
+		_, _ = s.cachedStats(ctx)
+		_, _ = s.cachedToday(ctx)
+	}()
 	go func() {
 		hot := time.NewTicker(10 * time.Minute)
 		hourly := time.NewTicker(time.Hour)
@@ -275,6 +287,22 @@ func (s *Server) StartBackground(ctx context.Context) {
 			}
 		}
 	}()
+}
+
+// searchIndex 建好搜索用的索引。从老版本升级、帖子很多的站第一次启动要建一会儿，这段时间搜索照旧能用，只是慢。
+func (s *Server) searchIndex(ctx context.Context) {
+	var start time.Time
+	ok, err := s.svc.EnsureSearchIndex(ctx, func() {
+		start = time.Now()
+		s.log.Info("正在后台建搜索用的索引，帖子多的话要几分钟到几十分钟，不影响使用")
+	})
+	switch {
+	case ctx.Err() != nil:
+	case err != nil:
+		s.log.Error("建搜索用的索引失败，搜索照旧能用，只是慢；下次启动时再试", "err", err)
+	case ok && !start.IsZero():
+		s.log.Info("搜索用的索引建好了", "took", time.Since(start).Round(time.Second).String())
+	}
 }
 
 func (s *Server) recomputeHot(ctx context.Context) {
@@ -326,6 +354,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	site, _ := s.siteURL(r)
 	p.Origin = strings.TrimRight(site, "/")
 	p.Base = s.base
+	p.LiveOff = s.cfg.LiveMax == 0
 	p.Feeds = []views.FeedLink{views.SiteFeed(r.Context(), p.SiteName)}
 	p.UpdateReady = p.IsAdmin() && s.upd.Available()
 	p.Moving = movingOf(r.Context())
@@ -425,34 +454,28 @@ func (s *Server) authPage(r *http.Request, title string) views.Page {
 	return p
 }
 
-// cachedStats 是列表页上的社区数字，一分钟算一次，免得每次打开首页都数一遍全表。
+// sharedTTL 是大家共用的那几份数据多久重算一次（算得慢的会自动隔得更久，见 cache.go）。
+const sharedTTL = time.Minute
+
+// cachedStats 是列表页上的社区数字，不用每次打开首页都数一遍全表。
 func (s *Server) cachedStats(ctx context.Context) (*forum.Stats, error) {
-	s.statsMu.Lock()
-	defer s.statsMu.Unlock()
-	if s.stats != nil && time.Since(s.statsAt) < time.Minute {
-		return s.stats, nil
-	}
-	st, err := s.svc.Stats(ctx)
-	if err != nil {
-		return nil, err
-	}
-	s.stats, s.statsAt = &st, time.Now()
-	return s.stats, nil
+	return s.stats.get(ctx, struct{}{}, func(ctx context.Context) (*forum.Stats, error) {
+		st, err := s.svc.Stats(ctx)
+		return &st, err
+	})
 }
 
-// cachedHot 是潮汐风格侧栏的"本周热议"，和社区数字一样一分钟算一次。
+// cachedHot 是潮汐风格侧栏的"本周热议"。
 func (s *Server) cachedHot(ctx context.Context) ([]*ent.Thread, error) {
-	s.hotMu.Lock()
-	defer s.hotMu.Unlock()
-	if !s.hotAt.IsZero() && time.Since(s.hotAt) < time.Minute {
-		return s.hot, nil
+	return s.hot.get(ctx, struct{}{}, s.svc.HotThreads)
+}
+
+// threadPeople 是主题里有多少人参与。几百层以内的现数，很长的（大家都在里面聊的水楼）要把每层楼看一遍，一分钟数一次。
+func (s *Server) threadPeople(ctx context.Context, t *ent.Thread) (int, error) {
+	if t.ReplyCount < 500 {
+		return s.svc.ThreadPeople(ctx, t.ID)
 	}
-	hot, err := s.svc.HotThreads(ctx)
-	if err != nil {
-		return nil, err
-	}
-	s.hot, s.hotAt = hot, time.Now()
-	return s.hot, nil
+	return s.people.get(ctx, t.ID, func(ctx context.Context) (int, error) { return s.svc.ThreadPeople(ctx, t.ID) })
 }
 
 func (s *Server) errorPage(w http.ResponseWriter, r *http.Request, status int) {

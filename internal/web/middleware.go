@@ -223,6 +223,10 @@ func (s *Server) withUser(next http.Handler) http.Handler {
 			}
 			if u != nil {
 				r = r.WithContext(context.WithValue(r.Context(), keyUser, u))
+				if forum.IsModerator(u) && r.Method != http.MethodGet && r.Method != http.MethodHead {
+					// 删帖、置顶、改版块和设置：没登录的人也马上看到。
+					defer s.forgetGuest()
+				}
 			}
 		}
 		next.ServeHTTP(w, r)

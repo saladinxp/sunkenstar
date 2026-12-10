@@ -1,13 +1,19 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/web/views"
 )
+
+// searchTimeout 是一次搜索最多花多久。只有几百万楼的站搜一个很少见的单字（两个字以上有索引，见
+// forum/search_index.go），或者索引还没建好时才会这么久：到点就停，不让几个这样的搜索把数据库占满。
+const searchTimeout = 8 * time.Second
 
 // search 是搜索页 GET /search?q=&board=&in=title&page=。有搜索词时才查，按 IP 限流。
 func (s *Server) search(w http.ResponseWriter, r *http.Request) {
@@ -17,7 +23,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		Query:     strings.TrimSpace(q.Get("q")),
 		BoardID:   atoi(q.Get("board"), 0),
 		TitleOnly: q.Get("in") == "title",
-		Page:      max(atoi(q.Get("page"), 1), 1),
+		Page:      min(max(atoi(q.Get("page"), 1), 1), forum.SearchPages),
 	}
 	me := currentUser(ctx)
 	viewer := 0
@@ -35,11 +41,19 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		title = d.Query + " · " + title
 		if !s.allow(s.searchLimit, r) {
 			status, d.Err = http.StatusTooManyRequests, i18n.T(ctx, "err.rate_limited")
-		} else if d.Results, d.Terms, d.HasMore, err = s.svc.Search(ctx, forum.SearchOptions{
-			Query: d.Query, BoardID: d.BoardID, TitleOnly: d.TitleOnly, Page: d.Page, Viewer: viewer,
-		}); err != nil {
-			s.serverError(w, r, err)
-			return
+		} else {
+			sctx, cancel := context.WithTimeout(ctx, searchTimeout)
+			defer cancel()
+			d.Results, d.Terms, d.HasMore, err = s.svc.Search(sctx, forum.SearchOptions{
+				Query: d.Query, BoardID: d.BoardID, TitleOnly: d.TitleOnly, Page: d.Page, Viewer: viewer,
+			})
+			switch {
+			case err != nil && sctx.Err() != nil && ctx.Err() == nil:
+				status, d.Err = http.StatusServiceUnavailable, i18n.T(ctx, "search.slow")
+			case err != nil:
+				s.serverError(w, r, err)
+				return
+			}
 		}
 	}
 	s.render(w, r, status, views.SearchPage(s.page(r, title), d))

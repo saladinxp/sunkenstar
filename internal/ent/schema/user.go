@@ -116,6 +116,7 @@ func (User) Edges() []ent.Edge {
 
 func (User) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("invite_id"), // 后台的邀请码列表：每个邀请码谁用过
+		index.Fields("invite_id"),  // 后台的邀请码列表：每个邀请码谁用过
+		index.Fields("mod_boards"), // 版块页列出这个版块的版主：不用把所有用户看一遍
 	}
 }

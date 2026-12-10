@@ -18,14 +18,15 @@ import (
 // 搜索：在楼层内容和主题标题里找关键词。
 //
 // 用的是不区分大小写的子串匹配（PostgreSQL 的 ILIKE，SQLite 的 LIKE），中文不用分词，
-// 搜"快递"就能找到"快递站"。代价是每次都要扫一遍楼层表，几十万楼以内都很快；
-// 更大的站以后可以换成 PostgreSQL 的 pg_trgm 索引或者外接 Meilisearch。
+// 搜"快递"就能找到"快递站"。SQLite 每次都要扫一遍楼层表，几十万楼以内都很快；
+// PostgreSQL 有索引（见 search_index.go），上千万楼也不用从头扫。用不用索引，找到的结果都一样。
 //
 // 规则：关键词按空格分开，最多 5 个，每个都要出现（可以一个在标题里、一个在 1 楼的内容里）；
-// 已删除的楼层和主题不算；最新的在前，每页 20 条。
+// 已删除的楼层和主题不算；最新的在前，每页 20 条，最多翻到第 SearchPages 页。
 
 const (
 	SearchPerPage  = 20
+	SearchPages    = 50
 	maxSearchTerms = 5
 	maxSearchRunes = 100
 )
@@ -70,6 +71,47 @@ func (s *Service) Search(ctx context.Context, o SearchOptions) ([]*ent.Post, []s
 	if err != nil {
 		return nil, nil, false, err
 	}
+	page := min(max(o.Page, 1), SearchPages)
+	skip := (page - 1) * SearchPerPage
+	q := s.db.Post.Query().
+		WithThread(func(q *ent.ThreadQuery) { q.WithBoard() }).
+		WithAuthor()
+	if o.TitleOnly {
+		q = q.Order(newestThreadFirst) // 和 newestThread 一样的顺序
+	} else {
+		q = q.Order(post.ByCreatedAt(entsql.OrderDesc()), post.ByID(entsql.OrderDesc()))
+	}
+	ids, indexed, err := s.searchIDs(ctx, terms, o, hidden, skip+SearchPerPage+1)
+	switch {
+	case err != nil:
+		return nil, nil, false, err
+	case indexed && len(ids) <= skip:
+		return nil, terms, false, nil
+	case indexed:
+		q = q.Where(post.IDIn(ids[skip:]...))
+	default:
+		q = q.Where(searchWhere(terms, o, hidden)...).Offset(skip).Limit(SearchPerPage + 1)
+	}
+	ps, err := q.All(ctx)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	more := len(ps) > SearchPerPage
+	if more {
+		ps = ps[:SearchPerPage]
+	}
+	return ps, terms, more && page < SearchPages, nil
+}
+
+// newestThreadFirst 让只搜标题的结果按主题的发布时间排，新的在前。
+func newestThreadFirst(s *entsql.Selector) {
+	t := entsql.Table(thread.Table)
+	s.Join(t).On(s.C(post.FieldThreadID), t.C(thread.FieldID))
+	s.OrderBy(entsql.Desc(t.C(thread.FieldCreatedAt)), entsql.Desc(t.C(thread.FieldID)))
+}
+
+// searchWhere 是搜索的条件，不靠索引，从头扫时用。
+func searchWhere(terms []string, o SearchOptions, hidden []int) []predicate.Post {
 	where := []predicate.Post{post.DeletedAtIsNil()}
 	live := append(outside(hidden), thread.DeletedAtIsNil())
 	if o.BoardID > 0 {
@@ -87,23 +129,7 @@ func (s *Service) Search(ctx context.Context, o SearchOptions) ([]*ent.Post, []s
 			where = append(where, post.Or(post.BodyContainsFold(t), inTitle))
 		}
 	}
-	page := max(o.Page, 1)
-	ps, err := s.db.Post.Query().
-		Where(where...).
-		WithThread(func(q *ent.ThreadQuery) { q.WithBoard() }).
-		WithAuthor().
-		Order(post.ByCreatedAt(entsql.OrderDesc()), post.ByID(entsql.OrderDesc())).
-		Offset((page - 1) * SearchPerPage).
-		Limit(SearchPerPage + 1).
-		All(ctx)
-	if err != nil {
-		return nil, nil, false, err
-	}
-	more := len(ps) > SearchPerPage
-	if more {
-		ps = ps[:SearchPerPage]
-	}
-	return ps, terms, more, nil
+	return where
 }
 
 // Seg 是一段文字，Hit 表示它是命中的关键词（页面上高亮）。

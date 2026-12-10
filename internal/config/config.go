@@ -17,6 +17,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"sunkenstar/internal/db"
 	"sunkenstar/internal/mail"
 	"sunkenstar/internal/s3"
 	"sunkenstar/internal/theme"
@@ -58,6 +59,11 @@ type Config struct {
 
 	Timezone string         // 站点时区（IANA 名字，比如 Asia/Shanghai），签到按它换日；留空用服务器的时区
 	Location *time.Location // Timezone 解析出来的时区
+
+	// 大站调这几项，小站用默认值就好。
+	GuestCache int // 没登录的人看的首页和版块页存几秒；0 表示不存
+	LiveMax    int // 最多多少条实时推送的连接；0 表示不用实时推送
+	DBMaxConns int // 最多开几条 PostgreSQL 连接
 
 	UploadMaxMB   int    // 单张图片最大几 MB；0 表示不能上传图片（帖子里照样能贴外链图片）
 	UploadStorage string // 上传的图片存在哪：local（数据目录，默认）、s3（S3 兼容的对象存储）、imghost（外部图床）
@@ -313,6 +319,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	bkeep := fs.String("backup-s3-keep", env("SUNKENSTAR_BACKUP_S3_KEEP", "30"), "对象存储里保留最近几份备份；0 表示从不删除 (SUNKENSTAR_BACKUP_S3_KEEP)")
 	c.BackupS3AccessKey = os.Getenv("SUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID")
 	c.BackupS3SecretKey = os.Getenv("SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY")
+	guest := fs.String("guest-cache", env("SUNKENSTAR_GUEST_CACHE", "10"), "没登录的人看的首页和版块页存几秒再重新生成；0 表示不存 (SUNKENSTAR_GUEST_CACHE)")
+	liveMax := fs.String("live-max", env("SUNKENSTAR_LIVE_MAX", "5000"), "最多多少条实时推送的连接，一个打开着的标签页占一条；0 表示不用实时推送 (SUNKENSTAR_LIVE_MAX)")
+	dbConns := fs.String("db-max-conns", env("SUNKENSTAR_DB_MAX_CONNS", strconv.Itoa(db.PostgresConns)), "最多开几条 PostgreSQL 连接 (SUNKENSTAR_DB_MAX_CONNS)")
 	maxMB := fs.String("upload-max-mb", env("SUNKENSTAR_UPLOAD_MAX_MB", "10"), "单张图片最大几 MB；0 表示不能上传图片 (SUNKENSTAR_UPLOAD_MAX_MB)")
 	covers := fs.String("video-covers", env("SUNKENSTAR_VIDEO_COVERS", "true"), "去视频网站抓视频帖的封面，存到本站；false 表示不抓，列表里不显示封面 (SUNKENSTAR_VIDEO_COVERS)")
 	fs.StringVar(&c.UploadStorage, "upload-storage", env("SUNKENSTAR_UPLOAD_STORAGE", StorageLocal), "图片存在哪：local、s3、imghost (SUNKENSTAR_UPLOAD_STORAGE)")
@@ -392,6 +401,15 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	}
 	if c.BackupKeep, err = strconv.Atoi(strings.TrimSpace(*keep)); err != nil || c.BackupKeep < 0 {
 		return nil, fmt.Errorf("SUNKENSTAR_BACKUP_KEEP 要填 0 或正整数：%q", *keep)
+	}
+	if c.GuestCache, err = strconv.Atoi(strings.TrimSpace(*guest)); err != nil || c.GuestCache < 0 || c.GuestCache > 3600 {
+		return nil, fmt.Errorf("SUNKENSTAR_GUEST_CACHE 要填 0 到 3600 的整数（秒）：%q", *guest)
+	}
+	if c.LiveMax, err = strconv.Atoi(strings.TrimSpace(*liveMax)); err != nil || c.LiveMax < 0 {
+		return nil, fmt.Errorf("SUNKENSTAR_LIVE_MAX 要填 0 或正整数：%q", *liveMax)
+	}
+	if c.DBMaxConns, err = strconv.Atoi(strings.TrimSpace(*dbConns)); err != nil || c.DBMaxConns < 4 || c.DBMaxConns > 1000 {
+		return nil, fmt.Errorf("SUNKENSTAR_DB_MAX_CONNS 要填 4 到 1000 的整数：%q", *dbConns)
 	}
 	if c.UploadMaxMB, err = strconv.Atoi(strings.TrimSpace(*maxMB)); err != nil || c.UploadMaxMB < 0 || c.UploadMaxMB > 100 {
 		return nil, fmt.Errorf("SUNKENSTAR_UPLOAD_MAX_MB 要填 0 到 100 的整数：%q", *maxMB)

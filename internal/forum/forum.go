@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -58,6 +59,8 @@ type Service struct {
 	words    wordCache // 编译好的敏感词表
 
 	gate *db.Gate // 写入闸门，同步转移切换时冻结
+
+	searchIndexed atomic.Bool // 搜索用的索引建好了（见 search_index.go）
 }
 
 // New 创建 Service。dialect 是 "sqlite" 或 "postgres"。

@@ -77,7 +77,7 @@ func (s *Server) sitemap(w http.ResponseWriter, r *http.Request) {
 	var mod time.Time
 	switch {
 	case part == "":
-		chunks, err := s.svc.SitemapChunks(ctx)
+		chunks, err := s.sitemaps.get(ctx, struct{}{}, s.svc.SitemapChunks) // 要把所有主题的编号看一遍
 		if err != nil {
 			s.serverError(w, r, err)
 			return

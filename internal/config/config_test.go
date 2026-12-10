@@ -633,3 +633,31 @@ func TestBaseURL(t *testing.T) {
 		t.Error("没设置对外地址时前缀和来源都是空的")
 	}
 }
+
+// TestBigSite 测给大站调的几项：默认值、能改、填错了说清楚是哪一项。
+func TestBigSite(t *testing.T) {
+	for _, k := range []string{"SUNKENSTAR_GUEST_CACHE", "SUNKENSTAR_LIVE_MAX", "SUNKENSTAR_DB_MAX_CONNS"} {
+		t.Setenv(k, "") // 留空和没设置一样
+	}
+	c, err := load(t, nil)
+	if err != nil || c.GuestCache != 10 || c.LiveMax != 5000 || c.DBMaxConns != 20 {
+		t.Fatalf("默认值：%+v %v", c, err)
+	}
+	c, err = load(t, map[string]string{"SUNKENSTAR_GUEST_CACHE": "0", "SUNKENSTAR_LIVE_MAX": " 20000 ", "SUNKENSTAR_DB_MAX_CONNS": "80"})
+	if err != nil || c.GuestCache != 0 || c.LiveMax != 20000 || c.DBMaxConns != 80 {
+		t.Fatalf("改了以后：%+v %v", c, err)
+	}
+	for k, bad := range map[string][]string{
+		"SUNKENSTAR_GUEST_CACHE":  {"-1", "10s", "3601"},
+		"SUNKENSTAR_LIVE_MAX":     {"-1", "很多"},
+		"SUNKENSTAR_DB_MAX_CONNS": {"0", "3", "1001", "x"},
+	} {
+		for _, v := range bad {
+			t.Run(k+"="+v, func(t *testing.T) {
+				if _, err := load(t, map[string]string{k: v}); err == nil || !strings.Contains(err.Error(), k) {
+					t.Errorf("应该报错：%v", err)
+				}
+			})
+		}
+	}
+}

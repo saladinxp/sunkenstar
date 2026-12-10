@@ -254,9 +254,13 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 
 // ---- 列表 ----
 
-func (s *Server) home(w http.ResponseWriter, r *http.Request) { s.list(w, r, nil) }
+func (s *Server) home(w http.ResponseWriter, r *http.Request) {
+	s.guestCached(w, r, func(w http.ResponseWriter, r *http.Request) { s.list(w, r, nil) })
+}
 
-func (s *Server) board(w http.ResponseWriter, r *http.Request) {
+func (s *Server) board(w http.ResponseWriter, r *http.Request) { s.guestCached(w, r, s.boardPage) }
+
+func (s *Server) boardPage(w http.ResponseWriter, r *http.Request) {
 	b, err := s.svc.BoardFor(r.Context(), r.PathValue("slug"), currentUser(r.Context()))
 	if err != nil {
 		s.handleErr(w, r, err)
@@ -513,7 +517,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		s.serverError(w, r, err)
 		return
 	}
-	if d.People, err = s.svc.ThreadPeople(ctx, t.ID); err != nil {
+	if d.People, err = s.threadPeople(ctx, t); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -1293,7 +1297,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 // renderAdmin 显示管理页。fill 改动默认的数据：没通过校验的表单、刚生成的迁移令牌等，可以为 nil。
 func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.AdminData)) {
 	ctx := r.Context()
-	stats, err := s.svc.Stats(ctx)
+	stats, err := s.cachedStats(ctx)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -1318,7 +1322,7 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 		s.log.Error("读首屏插画设置失败", "err", err)
 	}
 	d := views.AdminData{
-		Stats: stats, Boards: boards, BoardMods: mods, DB: s.svc.Dialect(),
+		Stats: *stats, Boards: boards, BoardMods: mods, DB: s.svc.Dialect(),
 		Form: views.BoardForm{Color: "ink", Week: forum.WeekText(forum.DefaultWeek())}, Palette: forum.Palette,
 		Update: s.updateData(),
 		Backup: s.backupData(r),

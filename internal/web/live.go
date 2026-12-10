@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	mrand "math/rand/v2"
 	"net/http"
 	"strconv"
 	"sync"
@@ -24,14 +25,14 @@ import (
 //   - 登录的人订阅自己（u:用户 ID）：收到新通知时推 bell，页头的铃铛马上刷新（原来的两分钟轮询留着兜底）；
 //     收到新私信、在别的标签页读了私信时推 dm，信封刷新，开着的对话页去取新消息。
 //
-// 事件只在本进程里转发（论坛是单个进程），不经过数据库。连接数有上限，满了返回 429，页面就当没有实时推送。
+// 事件只在本进程里转发（论坛是单个进程），不经过数据库。连接数有上限（SUNKENSTAR_LIVE_MAX），满了返回 429，页面就当没有实时推送。
 // 标签页切到后台一会儿以后页面会主动断开（HTTP/1.1 下浏览器对一个站只开 6 条连接，不能都让推送占着），切回来再连。
 
 const (
-	liveMaxConns = 2000             // 整个站最多多少条实时连接
 	liveMaxPerIP = 32               // 一个 IP 最多几条（一个人开好几个标签页，或者一个单位共用出口 IP）
 	livePing     = 25 * time.Second // 心跳间隔：反向代理一般 60 秒没数据就断开
-	liveRetry    = 15000            // 断开以后浏览器隔多久重连（毫秒）
+	liveRetryMin = 10000            // 断开以后浏览器隔多久重连（毫秒），每条连接在这两个数中间随便挑一个：
+	liveRetryMax = 25000            // 重启以后几千个标签页不会在同一秒一起连回来
 )
 
 type liveMsg struct{ event, data string }
@@ -44,6 +45,8 @@ type liveSub struct {
 
 // liveHub 按主题转发事件。发送不阻塞：哪个连接的缓冲满了（网络太慢）就丢掉这一条。
 type liveHub struct {
+	max int // 整个站最多多少条连接
+
 	mu     sync.Mutex
 	topics map[string]map[*liveSub]struct{}
 	perIP  map[string]int
@@ -52,8 +55,8 @@ type liveHub struct {
 	closed bool
 }
 
-func newLiveHub() *liveHub {
-	return &liveHub{topics: map[string]map[*liveSub]struct{}{}, perIP: map[string]int{}, done: make(chan struct{})}
+func newLiveHub(max int) *liveHub {
+	return &liveHub{max: max, topics: map[string]map[*liveSub]struct{}{}, perIP: map[string]int{}, done: make(chan struct{})}
 }
 
 // subscribe 订阅几个主题。订阅不了时返回 nil 和给浏览器的状态码：正在关闭 503，连接数满了 429。
@@ -63,7 +66,7 @@ func (h *liveHub) subscribe(ip string, topics ...string) (*liveSub, int) {
 	if h.closed {
 		return nil, http.StatusServiceUnavailable
 	}
-	if h.n >= liveMaxConns || h.perIP[ip] >= liveMaxPerIP {
+	if h.n >= h.max || h.perIP[ip] >= liveMaxPerIP {
 		return nil, http.StatusTooManyRequests
 	}
 	sub := &liveSub{ch: make(chan liveMsg, 16), topics: topics, ip: ip}
@@ -191,7 +194,7 @@ func (s *Server) liveStream(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-cache, no-transform")
 	h.Set("X-Accel-Buffering", "no") // 让 Nginx 别攒着
 	w.WriteHeader(http.StatusOK)
-	if _, err := fmt.Fprintf(w, "retry: %d\n\n", liveRetry); err != nil {
+	if _, err := fmt.Fprintf(w, "retry: %d\n\n", liveRetryMin+mrand.IntN(liveRetryMax-liveRetryMin)); err != nil {
 		return
 	}
 	if last > 0 {

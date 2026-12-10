@@ -63,6 +63,7 @@ type Page struct {
 	UploadMax   int64              // 能上传图片时是单张图片的大小上限（字节），不能上传（没登录、上传关闭）时是 0
 	CanCheckin  bool               // 当前用户今天还没签到：页头显示签到按钮
 	LiveThread  int                // 帖子页的主题 ID：订阅这个主题的新回复
+	LiveOff     bool               // 站长关掉了实时推送
 	LiveMe      string             // 看的人在这个主题里的推送记号（认出自己发的回帖），见 web 包的 liveAuthor
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
@@ -100,6 +101,7 @@ func (p Page) bodyAttrs() templ.Attributes {
 		return a
 	}
 	switch {
+	case p.LiveOff:
 	case p.LiveThread > 0:
 		a["data-live"] = "/live?t=" + strconv.Itoa(p.LiveThread)
 	case p.User != nil:
