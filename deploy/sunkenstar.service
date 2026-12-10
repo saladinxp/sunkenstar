@@ -1,4 +1,4 @@
-# 沉星（SunkenStar）的 systemd 服务。用 deploy/install.sh 安装，或手动：
+# 沉星（SunkenStar）的 systemd 服务。运行 sudo ./sunkenstar install 会自动装好，也可以手动：
 #   cp deploy/sunkenstar.service /etc/systemd/system/
 #   systemctl daemon-reload && systemctl enable --now sunkenstar
 # 配置写在 /etc/sunkenstar/sunkenstar.env（格式同 .env.example）。

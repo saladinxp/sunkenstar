@@ -1,6 +1,7 @@
 // 沉星（SunkenStar）论坛的入口程序。
 //
 //	sunkenstar serve        启动论坛（默认命令）
+//	sunkenstar install      装成 systemd 服务（VPS 上用）；装过的再运行一次是手动升级
 //	sunkenstar migrate      只执行数据库迁移
 //	sunkenstar upgrade      检查并安装新版本（--check 只检查）
 //	sunkenstar backup       导出备份包（默认放到数据目录的 backups/，设置了对象存储就再传一份上去）
@@ -67,6 +68,8 @@ func run(args []string) error {
 			return update.Exec(rr.Exe)
 		}
 		return err
+	case "install":
+		return installCmd(args)
 	case "upgrade":
 		return upgradeCmd(args)
 	case "backup":
@@ -91,7 +94,7 @@ func run(args []string) error {
 		fmt.Printf("sunkenstar %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
 		return nil
 	case "help", "-h", "--help":
-		fmt.Println("用法：sunkenstar [serve|migrate|upgrade|backup|restore|switch-db|sync|import|reset-password|seed|healthcheck|version] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
+		fmt.Println("用法：sunkenstar [serve|install|migrate|upgrade|backup|restore|switch-db|sync|import|reset-password|seed|healthcheck|version] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
 		return nil
 	}
 	return fmt.Errorf("未知命令 %q，运行 sunkenstar help 查看用法", cmd)
@@ -554,6 +557,11 @@ func healthcheck() error {
 	if addr == "" {
 		addr = ":8080"
 	}
+	return checkHealth(addr)
+}
+
+// checkHealth 看监听在 addr 上的论坛是不是正常。
+func checkHealth(addr string) error {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return err

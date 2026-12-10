@@ -1,9 +1,9 @@
 # 沉星（SunkenStar）+ PostgreSQL。
 #
-#   cp .env.example .env      # 至少填 POSTGRES_PASSWORD
 #   docker compose up -d
 #   docker compose logs sunkenstar   # 看安装码
 #
+# 什么都不用先填。要改端口、时区这些，把 .env.example 复制成 .env 再改。
 # 然后打开网站按安装向导填站名和管理员账号（数据库已经在下面指定成 PostgreSQL，向导里不用选）。
 # 论坛只监听本机的 8080 端口，再由面板或 Nginx、Caddy 反向代理出去并加上 HTTPS。
 # 1Panel 用户可以在"容器 → 编排"里直接粘贴这个文件；宝塔 / aaPanel 用户在 Docker 管理器的编排里粘贴。
@@ -18,7 +18,7 @@ services:
         required: false
     environment:
       SUNKENSTAR_DB_DRIVER: postgres
-      SUNKENSTAR_DB_DSN: postgres://sunkenstar:${POSTGRES_PASSWORD}@db:5432/sunkenstar?sslmode=disable
+      SUNKENSTAR_DB_DSN: postgres://sunkenstar:${POSTGRES_PASSWORD:-sunkenstar}@db:5432/sunkenstar?sslmode=disable
       SUNKENSTAR_DATA_DIR: /data
       SUNKENSTAR_ADDR: ":8080"
       # 签到按这个时区换日。容器里默认是 UTC，在 .env 里填 SUNKENSTAR_TIMEZONE 可以改。
@@ -39,7 +39,9 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: sunkenstar
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请先在 .env 里设置 POSTGRES_PASSWORD}
+      # 数据库没有对外开端口，只有这个文件里的论坛连得上，所以默认密码就够用。
+      # 要换的话在第一次启动前换：数据库建好以后再改这里，论坛就连不上了。
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sunkenstar}
       POSTGRES_DB: sunkenstar
     volumes:
       - pgdata:/var/lib/postgresql/data
