@@ -12,6 +12,7 @@
 //	sunkenstar seed         写入演示数据（开发和截图用）
 //	sunkenstar healthcheck  检查本机的论坛是否正常（给 Docker 健康检查用）
 //	sunkenstar version      显示版本
+//	sunkenstar licenses     显示许可证，包括用到的第三方组件
 package main
 
 import (
@@ -34,6 +35,7 @@ import (
 	"syscall"
 	"time"
 
+	"sunkenstar"
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/db"
@@ -94,8 +96,11 @@ func run(args []string) error {
 	case "version":
 		fmt.Printf("sunkenstar %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
 		return nil
+	case "licenses":
+		_, err := fmt.Printf("SunkenStar %s\nCopyright (C) 2026 SunkenStar 作者\n\n%s\n%s", version.Version, sunkenstar.License, sunkenstar.ThirdParty)
+		return err
 	case "help", "-h", "--help":
-		fmt.Println("用法：sunkenstar [serve|install|migrate|upgrade|backup|restore|switch-db|sync|import|reset-password|seed|healthcheck|version] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
+		fmt.Println("用法：sunkenstar [serve|install|migrate|upgrade|backup|restore|switch-db|sync|import|reset-password|seed|healthcheck|version|licenses] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
 		return nil
 	}
 	return fmt.Errorf("未知命令 %q，运行 sunkenstar help 查看用法", cmd)

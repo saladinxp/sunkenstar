@@ -21,7 +21,7 @@ RUN CGO_ENABLED=0 go build -trimpath \
 FROM gcr.io/distroless/static-debian12:nonroot
 LABEL org.opencontainers.image.title="SunkenStar" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
-COPY LICENSE /licenses/LICENSE
+COPY LICENSE THIRD_PARTY_NOTICES.txt /licenses/
 COPY --from=build /out/sunkenstar /usr/local/bin/sunkenstar
 COPY --from=build --chown=nonroot:nonroot /out/data /data
 # 容器里的程序跟着镜像走，后台只提示新版本，升级时拉新镜像

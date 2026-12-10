@@ -15,7 +15,7 @@ LDFLAGS := -s -w \
 	-X sunkenstar/internal/update.PublicKey=$(SUNKENSTAR_UPDATE_PUBKEY) \
 	-X sunkenstar/internal/update.DefaultFeed=$(SUNKENSTAR_UPDATE_FEED)
 
-.PHONY: all generate build test test-pg vet run seed docker keygen clean
+.PHONY: all generate notices build test test-pg vet run seed docker keygen clean
 
 all: generate vet test build
 
@@ -23,6 +23,10 @@ all: generate vet test build
 generate:
 	go tool templ generate -path internal
 	go generate ./internal/ent
+
+## notices：重新生成第三方组件的许可证清单（升级、增减依赖以后运行）
+notices:
+	go run ./tools/notices
 
 ## build：编译成单个程序文件
 build:
