@@ -375,3 +375,30 @@ func TestTipsConcurrent(t *testing.T) {
 		}
 	})
 }
+
+// TestCoinsMoreLevels：以前满级（Lv12）就停在那里的人，经验早就超过了。升级以后等级直接到位，
+// 下次涨经验时把后来加的几级的星砂补上，只补一次。
+func TestCoinsMoreLevels(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		clock := time.Date(2026, 3, 2, 10, 0, 0, 0, time.Local)
+		s.Now = func() time.Time { return clock }
+		setup(t, s)
+		u := register(t, s, "alice")
+		u, err := s.DB().User.UpdateOne(u).SetExp(10000).SetCoinLevel(12).Save(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l := forum.UserLevel(u); l.N != 14 || l.Tier() != 5 {
+			t.Fatalf("10000 经验应该是 Lv14：%+v", l)
+		}
+		res, err := s.Checkin(ctx, u)
+		if want := forum.CoinCheckin + forum.LevelCoins(13) + forum.LevelCoins(14); err != nil || res.Coins != want || res.LevelUp {
+			t.Fatalf("应该补上 Lv13、Lv14 的星砂，一共 %d：%+v %v", want, res, err)
+		}
+		clock = clock.AddDate(0, 0, 1)
+		if res, err = s.Checkin(ctx, u); err != nil || res.Coins != forum.CoinCheckin {
+			t.Fatalf("只补一次：%+v %v", res, err)
+		}
+	})
+}

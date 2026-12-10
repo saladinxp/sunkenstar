@@ -3,6 +3,7 @@ package forum_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -16,7 +17,8 @@ import (
 func TestLevelOf(t *testing.T) {
 	cases := []struct{ exp, n, need int }{
 		{-5, 1, 20}, {0, 1, 20}, {19, 1, 1}, {20, 2, 40}, {59, 2, 1}, {60, 3, 90},
-		{799, 6, 1}, {800, 7, 400}, {4999, 11, 1}, {5000, 12, 0}, {99999, 12, 0},
+		{799, 6, 1}, {800, 7, 400}, {4999, 11, 1}, {5000, 12, 2000}, {6999, 12, 1}, {7000, 13, 2500},
+		{49999, 19, 1}, {50000, 20, 0}, {99999, 20, 0},
 	}
 	for _, c := range cases {
 		l := forum.LevelOf(c.exp)
@@ -27,8 +29,25 @@ func TestLevelOf(t *testing.T) {
 	if l := forum.LevelOf(30); l.Gained() != 10 || l.Span() != 40 || l.Tier() != 1 {
 		t.Fatalf("Lv2 的进度：%d/%d", l.Gained(), l.Span())
 	}
-	if l := forum.LevelOf(5000); !l.Max() || l.Gained() != l.Span() || l.Tier() != 4 {
+	if l := forum.LevelOf(50000); !l.Max() || l.Gained() != l.Span() || l.Tier() != 6 {
 		t.Fatal("满级的进度条是满的")
+	}
+	// 每级要的经验越来越多；天天拿满也要两年多才满级。
+	for n := 3; n <= forum.MaxLevel; n++ {
+		if forum.LevelMin(n)-forum.LevelMin(n-1) <= forum.LevelMin(n-1)-forum.LevelMin(n-2) {
+			t.Errorf("Lv%d 要的经验应该比上一级多", n)
+		}
+	}
+	perDay := forum.CheckinExp(100) + forum.ExpDailyPostCap
+	if days := forum.LevelMin(forum.MaxLevel) / perDay; days < 2*365 {
+		t.Errorf("天天拿满 %d 天就满级了，应该要两年以上", days)
+	}
+	tiers := ""
+	for n := 1; n <= forum.MaxLevel; n++ {
+		tiers += strconv.Itoa(forum.Level{N: n}.Tier())
+	}
+	if tiers != "11122233344455556666" {
+		t.Errorf("颜色分档不对：%s", tiers)
 	}
 	for streak, want := range map[int]int{0: 5, 1: 5, 2: 6, 6: 10, 30: 10} {
 		if got := forum.CheckinExp(streak); got != want {

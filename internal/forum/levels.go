@@ -50,9 +50,14 @@ var (
 	ErrTitle     = errors.New("forum: title not allowed")
 )
 
-// levelExp 是每一级的起点经验：Lv1 从 0 开始，Lv12 是满级。每天签到加发帖最多得 60 点，
-// 天天来大概三个月满级。
-var levelExp = []int{0, 20, 60, 150, 300, 500, 800, 1200, 1800, 2600, 3600, 5000}
+// levelExp 是每一级的起点经验：Lv1 从 0 开始，Lv20 是满级。每天签到加发帖最多得 60 点：天天拿满，Lv12 要三个月，
+// 满级要两年零三个月；每天得 30 点左右的（签到再回几帖）要四五年。前面升得快，新来的人很快就有变化，后面越来越慢。
+//
+// 只往后加，不要改前面的：改了老用户会掉级，版块的等级门槛、头像框的等级要求也跟着变。
+var levelExp = []int{
+	0, 20, 60, 150, 300, 500, 800, 1200, 1800, 2600, 3600, 5000, // Lv1–12
+	7000, 9500, 12500, 16500, 22000, 29000, 38000, 50000, // Lv13–20
+}
 
 // MaxLevel 是满级。
 var MaxLevel = len(levelExp)
@@ -108,8 +113,13 @@ func (l Level) Span() int {
 	return l.Next - l.Min
 }
 
-// Tier 把 12 级分成 4 档（1–3、4–6、7–9、10–12），页面上用不同的颜色。
-func (l Level) Tier() int { return (l.N-1)/3 + 1 }
+// Tier 把 20 级分成 6 档（1–3、4–6、7–9、10–12、13–16、17–20），页面上用不同的颜色。
+func (l Level) Tier() int {
+	if l.N > 12 {
+		return (l.N-13)/4 + 5
+	}
+	return (l.N-1)/3 + 1
+}
 
 // UserLevel 是 u 的等级。
 func UserLevel(u *ent.User) Level {

@@ -1789,7 +1789,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .u-reply-meta a { color: var(--ink-3); }
 .u-reply-meta .sep { margin: 0 .5em; }
 
-/* 个人主页"等级"标签：12 级一级一格；到过的正常显示，现在这一级用主色框出来，没到的名字淡一点 */
+/* 个人主页"等级"标签：20 级一级一格；到过的正常显示，现在这一级用主色框出来，没到的名字淡一点 */
 .lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
 .lv-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 13px 14px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
 .lv-cell b { margin-top: 5px; font-size: 15px; font-weight: 600; }
@@ -2145,11 +2145,14 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .search-empty .btn { margin-top: 14px; }
 .search-group mark { padding: 0 .1em; border-radius: 3px; background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; }
 
-/* 等级和头衔：名字旁边的 Lv 标记分 4 档颜色，头衔是虚线框 */
+/* 等级和头衔：名字旁边的 Lv 标记分 6 档颜色（夜空底金字是 Lv13–16，整块金是 Lv17–20），头衔是虚线框 */
 .lv { flex: none; padding: 0 5px; border: 1px solid var(--line-2); border-radius: var(--r-sm); color: var(--ink-3); font: 600 10.5px/1.6 var(--mono); letter-spacing: .02em; white-space: nowrap; }
 .lv-t2 { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
 .lv-t3 { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.lv-t4 { border-color: transparent; background: linear-gradient(120deg, var(--accent), var(--p-gold)); color: #fff; }
+.lv-t4 { border-color: transparent; background: linear-gradient(120deg, var(--accent), var(--p-gold)); color: var(--on-accent); }
+.lv-t5 { border-color: #c9a24a; background: linear-gradient(120deg, #10131f, color-mix(in srgb, var(--accent) 34%, #10131f)); color: #f3d88f; }
+.lv-t6 { border-color: #d9ab3b; background: linear-gradient(120deg, #e9bd4f, #fff1c4 48%, #e2b13c); box-shadow: 0 0 7px color-mix(in srgb, #e9bd4f 55%, transparent); color: #4b3305; }
+.lv-t4, .lv-t5, .lv-t6 { background-origin: border-box; } /* 渐变铺到边框下面，不然边上会重复出一条细线 */
 .user-title { flex: none; max-width: 14em; padding: 0 6px; overflow: hidden; border: 1px dashed var(--accent-line); border-radius: var(--r-sm); color: var(--ink-2); font-size: 11px; font-weight: 500; line-height: 1.7; text-overflow: ellipsis; white-space: nowrap; }
 .profile h1 .lv, .profile h1 .user-title { letter-spacing: .02em; }
 .profile h1 .lv { font-size: 12px; }
@@ -2584,6 +2587,13 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* 手机上站名太长时自己缩短，不能把右边的按钮和头像挤出屏幕 */
+@media (max-width: 600px) {
+  .top .brand, .top .brand-text { min-width: 0; }
+  .top .brand > .mark, .top .nav { flex: none; }
+  .top .brand-name { overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
 }
 
 /* 很窄的手机（320–400px）：英文站名和页头按钮挤不下，收紧一点，"管理"换成图标。 */

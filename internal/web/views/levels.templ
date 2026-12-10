@@ -78,7 +78,7 @@ templ tideCheckinCard(lvl forum.Level, st forum.CheckinState, can bool, note Che
 			if lvl.Max() {
 				{ i18n.T(ctx, "tide.level_max") }
 			} else {
-				{ i18n.T(ctx, "tide.checkin_next", lvl.N+1, levelName(ctx, lvl.N+1), lvl.Need()) }
+				{ i18n.T(ctx, "tide.checkin_next", lvl.N+1, levelName(ctx, lvl.N+1), fmtExact(lvl.Need())) }
 			}
 		</p>
 		if can {
@@ -120,7 +120,7 @@ templ profileLevel(d UserData) {
 			<progress class="lv-bar" value={ itoa(d.level().Gained()) } max={ itoa(d.level().Span()) } aria-label={ levelExpText(ctx, d.level()) }></progress>
 			<p class="lv-meta">
 				if !d.level().Max() {
-					<span>{ i18n.T(ctx, "level.need", d.level().N+1, d.level().Need()) }</span>
+					<span>{ i18n.T(ctx, "level.need", d.level().N+1, fmtExact(d.level().Need())) }</span>
 				}
 				<span>{ i18n.T(ctx, "checkin.stats", d.Checkin.Streak, d.Checkin.Total) }</span>
 			</p>
@@ -151,7 +151,7 @@ templ profileLevel(d UserData) {
 	}
 }
 
-// levelTable 是个人主页的"等级"标签：12 级一级一格，到过的正常显示，现在这一级框出来，没到的淡一点；
+// levelTable 是个人主页的"等级"标签：20 级一级一格，到过的正常显示，现在这一级框出来，没到的淡一点；
 // 下面写怎么攒经验（数字都来自 forum 里的常量，改了规则这里跟着变）。
 templ levelTable(d UserData) {
 	<ol class="lv-grid">
@@ -159,13 +159,13 @@ templ levelTable(d UserData) {
 			<li class={ d.levelCellClass(n) } { trueAttr("aria-current", n == d.level().N)... }>
 				<span class={ levelClass(forum.Level{N: n}) }>{ "Lv" + itoa(n) }</span>
 				<b>{ levelName(ctx, n) }</b>
-				<span class="lv-from">{ i18n.T(ctx, "levels.from", itoa(forum.LevelMin(n))) }</span>
+				<span class="lv-from">{ i18n.T(ctx, "levels.from", fmtExact(forum.LevelMin(n))) }</span>
 				if n == d.level().N {
 					<span class="lv-now-tag">
 						if d.level().Max() {
 							{ i18n.T(ctx, "levels.here") }
 						} else {
-							{ i18n.T(ctx, "levels.here") } · { i18n.T(ctx, "level.need", n+1, d.level().Need()) }
+							{ i18n.T(ctx, "levels.here") } · { i18n.T(ctx, "level.need", n+1, fmtExact(d.level().Need())) }
 						}
 					</span>
 				}

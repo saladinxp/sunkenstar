@@ -399,7 +399,7 @@ a.av:hover { color: var(--accent); }
   .tc-done span { display: inline; padding: 4px 0; font-size: 12.5px; font-weight: 600; }
   .tide-checkin { column-gap: 10px; }
   .tc-done, .tc-off { padding: 5px 10px; }
-  .tc-exp { font-size: 11.5px; word-spacing: -.25em; }
+  .tc-exp { font-size: 11.5px; word-spacing: -.25em; white-space: normal; } /* 高等级的经验有五位数，320px 放不下就换行 */
 }
 
 /* 最窄的手机：英文站名 SunkenStar 比较长，页头收紧一点 */

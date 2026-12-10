@@ -2088,6 +2088,15 @@ func fmtNum(ctx context.Context, n int) string {
 	return strconv.Itoa(n)
 }
 
+// fmtExact 写完整的数，三位一个逗号：12,345。
+func fmtExact(n int) string {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
 func isoTime(t time.Time) string  { return t.UTC().Format(time.RFC3339) }
 func fullTime(t time.Time) string { return t.UTC().Format("2006-01-02 15:04 UTC") }
 
@@ -2516,7 +2525,7 @@ func setupHintFor(ctx context.Context, d SetupData, name, hint string) string {
 // levelName 是第 n 级的名字。
 func levelName(ctx context.Context, n int) string { return i18n.T(ctx, "level."+strconv.Itoa(n)) }
 
-// levelClass 是等级标记的 class，4 档颜色。
+// levelClass 是等级标记的 class，6 档颜色。
 func levelClass(l forum.Level) string { return "lv lv-t" + strconv.Itoa(l.Tier()) }
 
 // levelTip 是等级标记的悬停提示：Lv6 流星 · 820 经验。
@@ -2525,10 +2534,10 @@ func levelTip(ctx context.Context, u *ent.User) string {
 	return i18n.T(ctx, "level.tip", l.N, levelName(ctx, l.N), l.Exp)
 }
 
-// levelExpText 是主页上的经验：820 / 1200，满级时只有经验。
+// levelExpText 是主页上的经验：820 / 1,200，满级时只有经验。写完整的数：写成"1.2万 / 1.3万"的话，攒几天都看不出变化。
 func levelExpText(ctx context.Context, l forum.Level) string {
 	if l.Max() {
-		return i18n.T(ctx, "level.exp_max", fmtNum(ctx, l.Exp))
+		return i18n.T(ctx, "level.exp_max", fmtExact(l.Exp))
 	}
-	return i18n.T(ctx, "level.exp", fmtNum(ctx, l.Exp), fmtNum(ctx, l.Next))
+	return i18n.T(ctx, "level.exp", fmtExact(l.Exp), fmtExact(l.Next))
 }

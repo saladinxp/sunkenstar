@@ -451,22 +451,22 @@ func TestProfileTabs(t *testing.T) {
 		t.Fatal("回复条目应链接到那一楼")
 	}
 
-	// 等级标签：12 级都在，现在这一级框出来（发主题 5 + 回帖 2 = 7 经验，Lv1 还差 13），没到的 11 级是虚线格；
+	// 等级标签：20 级都在，现在这一级框出来（发主题 5 + 回帖 2 = 7 经验，Lv1 还差 13），没到的 19 级是虚线格；
 	// 下面写怎么攒经验。只有一页，带着 page 也不翻页。
 	_, html = e.do(c, "GET", profile+"?tab=levels&page=3", nil, nil)
 	if !regexp.MustCompile(`<a href="/u/[^"]+\?tab=levels" class="on" aria-current="page">等级`).MatchString(html) {
 		t.Fatal("等级标签应高亮")
 	}
 	for _, want := range []string{
-		`<li class="lv-cell lv-now" aria-current="true">`, "当前等级 · 距 Lv2 还差 13", "苍穹", "5000 经验起",
+		`<li class="lv-cell lv-now" aria-current="true">`, "当前等级 · 距 Lv2 还差 13", "苍穹", "5,000 经验起", "不落星", "50,000 经验起",
 		"每日签到得 5 点，连续签到每天多 1 点，最多多 5 点", "发帖、回帖、楼中楼每天最多得 50 点", "到 Lv6 流星 就能自己设头衔",
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("等级标签应有 %s", want)
 		}
 	}
-	if n := strings.Count(html, `class="lv-cell lv-ahead"`); n != 11 {
-		t.Fatalf("没到的等级应有 11 格，实际 %d", n)
+	if n := strings.Count(html, `class="lv-cell lv-ahead"`); n != 19 {
+		t.Fatalf("没到的等级应有 19 格，实际 %d", n)
 	}
 	if strings.Contains(html, `class="threads card"`) || strings.Contains(html, `class="pager"`) {
 		t.Fatal("等级标签不显示主题列表，也没有翻页")
