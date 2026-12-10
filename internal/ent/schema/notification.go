@@ -17,6 +17,9 @@ import (
 // 或者他关注的人发了新主题（follow_thread，挂在 1 楼上），
 // 或者他的主题被版主加入了精华（featured，挂在 1 楼上，触发的人是加精的版主），
 // 或者他先审后发的帖子通过了审核（approved，挂在发出去的那层楼上，触发的人是通过的版主，页面上不显示是谁）。
+// 或者他的回复被采纳了（accepted，挂在被采纳的那层楼上），
+// 或者版主替他把求助标成已解决（solved，挂在采纳的那层楼上）、结束了他的求助（help_closed，挂在 1 楼上），
+// 或者他挂的悬赏到期退回了（bounty_back，挂在 1 楼上，触发的人记成他自己）。
 // 一层楼对同一个人最多一条通知（几种情况同时满足时只留最重要的一种）；楼中楼的通知会更新成最新的一条、重新算未读。
 // 楼层、主题或评论被删掉后通知不显示，所以这里不存标题和摘要，显示时现查。
 type Notification struct{ ent.Schema }
@@ -27,7 +30,8 @@ func (Notification) Fields() []ent.Field {
 		field.Int("actor_id"),            // 触发通知的人（回帖、评论、@ 人的作者）
 		field.Int("post_id").Immutable(),
 		field.Int("comment_id").Optional().Nillable(),
-		field.Enum("kind").Values("reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread", "featured", "approved"),
+		field.Enum("kind").Values("reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread", "featured", "approved",
+			"accepted", "solved", "help_closed", "bounty_back"),
 		field.Time("read_at").Optional().Nillable(),
 		field.Time("created_at").Default(now),
 	}

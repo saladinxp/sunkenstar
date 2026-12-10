@@ -86,6 +86,12 @@ templ AdminPage(p Page, d AdminData) {
 												{ i18n.T(ctx, "anon.tag") }
 											</span>
 										}
+										if b.Help {
+											<span class="tag tag-help">
+												@helpGlyph(forum.HelpOpen, "11")
+												{ i18n.T(ctx, "help.board") }
+											</span>
+										}
 										@boardAccessTags(b)
 									</td>
 									<td class="muted"><code>{ b.Slug }</code></td>
@@ -126,6 +132,7 @@ templ AdminPage(p Page, d AdminData) {
 					@boardAccessField(d.Form, d.Errors)
 					@boardHoursField(d.Form, d.Errors)
 					@boardAnonField(d.Form.Anonymous, false)
+					@boardHelpField(d.Form.Help, false)
 					<div class="form-actions span-2">
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.create") }</button>
 					</div>

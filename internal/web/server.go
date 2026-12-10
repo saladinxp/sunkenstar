@@ -75,6 +75,7 @@ type Server struct {
 	best     *cache[struct{}, *forum.BestPost] // "今日看点"里的最佳楼层，算起来最慢，单独存
 	people   *cache[int, int]                  // 很长的帖子有多少人参与，键是主题 ID
 	sitemaps *cache[struct{}, []int]           // 站点地图分几段
+	helped   *cache[struct{}, []int]           // 哪些版块有还没解决的求助帖（见 help.go）
 	guest    *cache[guestKey, *guestPage]      // 没登录的人看的首页和版块页；nil 表示不缓存
 
 	live    *liveHub // 实时推送的连接
@@ -157,6 +158,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		today:        newCache[int64, *views.TodayData](sharedTTL, 10, 2),
 		people:       newCache[int, int](sharedTTL, 10, 500),
 		sitemaps:     newCache[struct{}, []int](sharedTTL, 10, 1),
+		helped:       newCache[struct{}, []int](sharedTTL, 10, 1),
 		best:         newCache[struct{}, *forum.BestPost](sharedTTL, 10, 1),
 		oauth:        newOAuthProviders(cfg),
 		oauthHTTP:    &http.Client{Timeout: 15 * time.Second},
@@ -266,6 +268,13 @@ func (s *Server) StartBackground(ctx context.Context) {
 					s.log.Error("作废没开奖的竞猜失败", "err", err)
 				} else if n > 0 {
 					s.log.Info("作废封盘太久没开奖的竞猜", "count", n)
+				}
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：退悬赏也要写主题和星砂
+				} else if n, err := s.svc.ExpireBounties(ctx); err != nil {
+					s.log.Error("退回到期的悬赏失败", "err", err)
+				} else if n > 0 {
+					s.log.Info("退回到期没采纳的悬赏", "count", n)
 				}
 				if s.svc.Gate().Frozen() {
 					// 正在切换服务器：不删东西

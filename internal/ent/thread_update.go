@@ -414,6 +414,142 @@ func (_u *ThreadUpdate) SetNillableIsWager(v *bool) *ThreadUpdate {
 	return _u
 }
 
+// SetHelp sets the "help" field.
+func (_u *ThreadUpdate) SetHelp(v int) *ThreadUpdate {
+	_u.mutation.ResetHelp()
+	_u.mutation.SetHelp(v)
+	return _u
+}
+
+// SetNillableHelp sets the "help" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableHelp(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetHelp(*v)
+	}
+	return _u
+}
+
+// AddHelp adds value to the "help" field.
+func (_u *ThreadUpdate) AddHelp(v int) *ThreadUpdate {
+	_u.mutation.AddHelp(v)
+	return _u
+}
+
+// SetBounty sets the "bounty" field.
+func (_u *ThreadUpdate) SetBounty(v int) *ThreadUpdate {
+	_u.mutation.ResetBounty()
+	_u.mutation.SetBounty(v)
+	return _u
+}
+
+// SetNillableBounty sets the "bounty" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableBounty(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetBounty(*v)
+	}
+	return _u
+}
+
+// AddBounty adds value to the "bounty" field.
+func (_u *ThreadUpdate) AddBounty(v int) *ThreadUpdate {
+	_u.mutation.AddBounty(v)
+	return _u
+}
+
+// SetBountyUntil sets the "bounty_until" field.
+func (_u *ThreadUpdate) SetBountyUntil(v time.Time) *ThreadUpdate {
+	_u.mutation.SetBountyUntil(v)
+	return _u
+}
+
+// SetNillableBountyUntil sets the "bounty_until" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableBountyUntil(v *time.Time) *ThreadUpdate {
+	if v != nil {
+		_u.SetBountyUntil(*v)
+	}
+	return _u
+}
+
+// ClearBountyUntil clears the value of the "bounty_until" field.
+func (_u *ThreadUpdate) ClearBountyUntil() *ThreadUpdate {
+	_u.mutation.ClearBountyUntil()
+	return _u
+}
+
+// SetAnswerID sets the "answer_id" field.
+func (_u *ThreadUpdate) SetAnswerID(v int) *ThreadUpdate {
+	_u.mutation.ResetAnswerID()
+	_u.mutation.SetAnswerID(v)
+	return _u
+}
+
+// SetNillableAnswerID sets the "answer_id" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableAnswerID(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetAnswerID(*v)
+	}
+	return _u
+}
+
+// AddAnswerID adds value to the "answer_id" field.
+func (_u *ThreadUpdate) AddAnswerID(v int) *ThreadUpdate {
+	_u.mutation.AddAnswerID(v)
+	return _u
+}
+
+// ClearAnswerID clears the value of the "answer_id" field.
+func (_u *ThreadUpdate) ClearAnswerID() *ThreadUpdate {
+	_u.mutation.ClearAnswerID()
+	return _u
+}
+
+// SetHelpBy sets the "help_by" field.
+func (_u *ThreadUpdate) SetHelpBy(v int) *ThreadUpdate {
+	_u.mutation.ResetHelpBy()
+	_u.mutation.SetHelpBy(v)
+	return _u
+}
+
+// SetNillableHelpBy sets the "help_by" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableHelpBy(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetHelpBy(*v)
+	}
+	return _u
+}
+
+// AddHelpBy adds value to the "help_by" field.
+func (_u *ThreadUpdate) AddHelpBy(v int) *ThreadUpdate {
+	_u.mutation.AddHelpBy(v)
+	return _u
+}
+
+// ClearHelpBy clears the value of the "help_by" field.
+func (_u *ThreadUpdate) ClearHelpBy() *ThreadUpdate {
+	_u.mutation.ClearHelpBy()
+	return _u
+}
+
+// SetHelpAt sets the "help_at" field.
+func (_u *ThreadUpdate) SetHelpAt(v time.Time) *ThreadUpdate {
+	_u.mutation.SetHelpAt(v)
+	return _u
+}
+
+// SetNillableHelpAt sets the "help_at" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableHelpAt(v *time.Time) *ThreadUpdate {
+	if v != nil {
+		_u.SetHelpAt(*v)
+	}
+	return _u
+}
+
+// ClearHelpAt clears the value of the "help_at" field.
+func (_u *ThreadUpdate) ClearHelpAt() *ThreadUpdate {
+	_u.mutation.ClearHelpAt()
+	return _u
+}
+
 // SetAnonSeq sets the "anon_seq" field.
 func (_u *ThreadUpdate) SetAnonSeq(v int) *ThreadUpdate {
 	_u.mutation.ResetAnonSeq()
@@ -943,6 +1079,11 @@ func (_u *ThreadUpdate) check() error {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Bounty(); ok {
+		if err := thread.BountyValidator(v); err != nil {
+			return &ValidationError{Name: "bounty", err: fmt.Errorf(`ent: validator failed for field "Thread.bounty": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.AnonSeq(); ok {
 		if err := thread.AnonSeqValidator(v); err != nil {
 			return &ValidationError{Name: "anon_seq", err: fmt.Errorf(`ent: validator failed for field "Thread.anon_seq": %w`, err)}
@@ -1068,6 +1209,48 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.IsWager(); ok {
 		_spec.SetField(thread.FieldIsWager, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Help(); ok {
+		_spec.SetField(thread.FieldHelp, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedHelp(); ok {
+		_spec.AddField(thread.FieldHelp, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Bounty(); ok {
+		_spec.SetField(thread.FieldBounty, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBounty(); ok {
+		_spec.AddField(thread.FieldBounty, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.BountyUntil(); ok {
+		_spec.SetField(thread.FieldBountyUntil, field.TypeTime, value)
+	}
+	if _u.mutation.BountyUntilCleared() {
+		_spec.ClearField(thread.FieldBountyUntil, field.TypeTime)
+	}
+	if value, ok := _u.mutation.AnswerID(); ok {
+		_spec.SetField(thread.FieldAnswerID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedAnswerID(); ok {
+		_spec.AddField(thread.FieldAnswerID, field.TypeInt, value)
+	}
+	if _u.mutation.AnswerIDCleared() {
+		_spec.ClearField(thread.FieldAnswerID, field.TypeInt)
+	}
+	if value, ok := _u.mutation.HelpBy(); ok {
+		_spec.SetField(thread.FieldHelpBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedHelpBy(); ok {
+		_spec.AddField(thread.FieldHelpBy, field.TypeInt, value)
+	}
+	if _u.mutation.HelpByCleared() {
+		_spec.ClearField(thread.FieldHelpBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.HelpAt(); ok {
+		_spec.SetField(thread.FieldHelpAt, field.TypeTime, value)
+	}
+	if _u.mutation.HelpAtCleared() {
+		_spec.ClearField(thread.FieldHelpAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.AnonSeq(); ok {
 		_spec.SetField(thread.FieldAnonSeq, field.TypeInt, value)
@@ -1952,6 +2135,142 @@ func (_u *ThreadUpdateOne) SetNillableIsWager(v *bool) *ThreadUpdateOne {
 	return _u
 }
 
+// SetHelp sets the "help" field.
+func (_u *ThreadUpdateOne) SetHelp(v int) *ThreadUpdateOne {
+	_u.mutation.ResetHelp()
+	_u.mutation.SetHelp(v)
+	return _u
+}
+
+// SetNillableHelp sets the "help" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableHelp(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetHelp(*v)
+	}
+	return _u
+}
+
+// AddHelp adds value to the "help" field.
+func (_u *ThreadUpdateOne) AddHelp(v int) *ThreadUpdateOne {
+	_u.mutation.AddHelp(v)
+	return _u
+}
+
+// SetBounty sets the "bounty" field.
+func (_u *ThreadUpdateOne) SetBounty(v int) *ThreadUpdateOne {
+	_u.mutation.ResetBounty()
+	_u.mutation.SetBounty(v)
+	return _u
+}
+
+// SetNillableBounty sets the "bounty" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableBounty(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetBounty(*v)
+	}
+	return _u
+}
+
+// AddBounty adds value to the "bounty" field.
+func (_u *ThreadUpdateOne) AddBounty(v int) *ThreadUpdateOne {
+	_u.mutation.AddBounty(v)
+	return _u
+}
+
+// SetBountyUntil sets the "bounty_until" field.
+func (_u *ThreadUpdateOne) SetBountyUntil(v time.Time) *ThreadUpdateOne {
+	_u.mutation.SetBountyUntil(v)
+	return _u
+}
+
+// SetNillableBountyUntil sets the "bounty_until" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableBountyUntil(v *time.Time) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetBountyUntil(*v)
+	}
+	return _u
+}
+
+// ClearBountyUntil clears the value of the "bounty_until" field.
+func (_u *ThreadUpdateOne) ClearBountyUntil() *ThreadUpdateOne {
+	_u.mutation.ClearBountyUntil()
+	return _u
+}
+
+// SetAnswerID sets the "answer_id" field.
+func (_u *ThreadUpdateOne) SetAnswerID(v int) *ThreadUpdateOne {
+	_u.mutation.ResetAnswerID()
+	_u.mutation.SetAnswerID(v)
+	return _u
+}
+
+// SetNillableAnswerID sets the "answer_id" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableAnswerID(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetAnswerID(*v)
+	}
+	return _u
+}
+
+// AddAnswerID adds value to the "answer_id" field.
+func (_u *ThreadUpdateOne) AddAnswerID(v int) *ThreadUpdateOne {
+	_u.mutation.AddAnswerID(v)
+	return _u
+}
+
+// ClearAnswerID clears the value of the "answer_id" field.
+func (_u *ThreadUpdateOne) ClearAnswerID() *ThreadUpdateOne {
+	_u.mutation.ClearAnswerID()
+	return _u
+}
+
+// SetHelpBy sets the "help_by" field.
+func (_u *ThreadUpdateOne) SetHelpBy(v int) *ThreadUpdateOne {
+	_u.mutation.ResetHelpBy()
+	_u.mutation.SetHelpBy(v)
+	return _u
+}
+
+// SetNillableHelpBy sets the "help_by" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableHelpBy(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetHelpBy(*v)
+	}
+	return _u
+}
+
+// AddHelpBy adds value to the "help_by" field.
+func (_u *ThreadUpdateOne) AddHelpBy(v int) *ThreadUpdateOne {
+	_u.mutation.AddHelpBy(v)
+	return _u
+}
+
+// ClearHelpBy clears the value of the "help_by" field.
+func (_u *ThreadUpdateOne) ClearHelpBy() *ThreadUpdateOne {
+	_u.mutation.ClearHelpBy()
+	return _u
+}
+
+// SetHelpAt sets the "help_at" field.
+func (_u *ThreadUpdateOne) SetHelpAt(v time.Time) *ThreadUpdateOne {
+	_u.mutation.SetHelpAt(v)
+	return _u
+}
+
+// SetNillableHelpAt sets the "help_at" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableHelpAt(v *time.Time) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetHelpAt(*v)
+	}
+	return _u
+}
+
+// ClearHelpAt clears the value of the "help_at" field.
+func (_u *ThreadUpdateOne) ClearHelpAt() *ThreadUpdateOne {
+	_u.mutation.ClearHelpAt()
+	return _u
+}
+
 // SetAnonSeq sets the "anon_seq" field.
 func (_u *ThreadUpdateOne) SetAnonSeq(v int) *ThreadUpdateOne {
 	_u.mutation.ResetAnonSeq()
@@ -2494,6 +2813,11 @@ func (_u *ThreadUpdateOne) check() error {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Bounty(); ok {
+		if err := thread.BountyValidator(v); err != nil {
+			return &ValidationError{Name: "bounty", err: fmt.Errorf(`ent: validator failed for field "Thread.bounty": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.AnonSeq(); ok {
 		if err := thread.AnonSeqValidator(v); err != nil {
 			return &ValidationError{Name: "anon_seq", err: fmt.Errorf(`ent: validator failed for field "Thread.anon_seq": %w`, err)}
@@ -2636,6 +2960,48 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.IsWager(); ok {
 		_spec.SetField(thread.FieldIsWager, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Help(); ok {
+		_spec.SetField(thread.FieldHelp, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedHelp(); ok {
+		_spec.AddField(thread.FieldHelp, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Bounty(); ok {
+		_spec.SetField(thread.FieldBounty, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBounty(); ok {
+		_spec.AddField(thread.FieldBounty, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.BountyUntil(); ok {
+		_spec.SetField(thread.FieldBountyUntil, field.TypeTime, value)
+	}
+	if _u.mutation.BountyUntilCleared() {
+		_spec.ClearField(thread.FieldBountyUntil, field.TypeTime)
+	}
+	if value, ok := _u.mutation.AnswerID(); ok {
+		_spec.SetField(thread.FieldAnswerID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedAnswerID(); ok {
+		_spec.AddField(thread.FieldAnswerID, field.TypeInt, value)
+	}
+	if _u.mutation.AnswerIDCleared() {
+		_spec.ClearField(thread.FieldAnswerID, field.TypeInt)
+	}
+	if value, ok := _u.mutation.HelpBy(); ok {
+		_spec.SetField(thread.FieldHelpBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedHelpBy(); ok {
+		_spec.AddField(thread.FieldHelpBy, field.TypeInt, value)
+	}
+	if _u.mutation.HelpByCleared() {
+		_spec.ClearField(thread.FieldHelpBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.HelpAt(); ok {
+		_spec.SetField(thread.FieldHelpAt, field.TypeTime, value)
+	}
+	if _u.mutation.HelpAtCleared() {
+		_spec.ClearField(thread.FieldHelpAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.AnonSeq(); ok {
 		_spec.SetField(thread.FieldAnonSeq, field.TypeInt, value)

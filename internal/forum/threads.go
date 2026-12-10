@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -31,23 +32,28 @@ const (
 	SortNew      Sort = "new"      // 新帖：按发帖时间
 	SortFeatured Sort = "featured" // 精华：只有精华帖，按加精的时间
 	SortFollow   Sort = "follow"   // 关注：关注的人发的主题和关注的主题，按最后回复时间（要登录）
+	SortHelp     Sort = "help"     // 待解决：还没解决的求助帖，按最后回复时间
 )
 
 // Sorts 是页面上标签页的顺序（游客看到的）。
 var Sorts = []Sort{SortHot, SortActive, SortNew, SortFeatured}
 
-// SortsFor 是标签页：登录的人多一个"关注"。
-func SortsFor(loggedIn bool) []Sort {
-	if loggedIn {
-		return []Sort{SortHot, SortActive, SortNew, SortFeatured, SortFollow}
+// SortsFor 是标签页：有求助帖的地方多一个"待解决"，登录的人多一个"关注"。
+func SortsFor(loggedIn, help bool) []Sort {
+	out := slices.Clone(Sorts)
+	if help {
+		out = append(out, SortHelp)
 	}
-	return Sorts
+	if loggedIn {
+		out = append(out, SortFollow)
+	}
+	return out
 }
 
 // ParseSort 解析排序参数，不认识的值当作热门。
 func ParseSort(s string) Sort {
 	switch Sort(s) {
-	case SortActive, SortNew, SortFeatured, SortFollow:
+	case SortActive, SortNew, SortFeatured, SortFollow, SortHelp:
 		return Sort(s)
 	}
 	return SortHot
@@ -72,7 +78,7 @@ type ListOptions struct {
 	Hide []int
 }
 
-// ListThreads 返回一页主题，以及是否还有下一页。置顶帖排在前面（个人主页、"关注"和"精华"除外）。
+// ListThreads 返回一页主题，以及是否还有下一页。置顶帖排在前面（个人主页、"关注"、"精华"和"待解决"除外）。
 func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread, bool, error) {
 	if o.Page < 1 {
 		o.Page = 1
@@ -97,15 +103,18 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 	if o.Sort == SortFeatured {
 		q = q.Where(thread.FeaturedAtNotNil())
 	}
+	if o.Sort == SortHelp {
+		q = q.Where(helpOpen())
+	}
 	if o.AuthorID != 0 {
 		q = q.Where(thread.AuthorID(o.AuthorID))
-	} else if o.Sort != SortFollow && o.Sort != SortFeatured {
+	} else if o.Sort != SortFollow && o.Sort != SortFeatured && o.Sort != SortHelp {
 		q = q.Order(thread.ByPinned(entsql.OrderDesc()))
 	}
 	switch o.Sort {
 	case SortFeatured:
 		q = q.Order(thread.ByFeaturedAt(entsql.OrderDesc()))
-	case SortActive, SortFollow:
+	case SortActive, SortFollow, SortHelp:
 		q = q.Order(thread.ByLastPostAt(entsql.OrderDesc()))
 	case SortNew:
 		q = q.Order(thread.ByCreatedAt(entsql.OrderDesc()))
@@ -293,6 +302,7 @@ type ThreadInput struct {
 	Title, Body string
 	Poll        *PollInput  // 不为空时是投票帖
 	Wager       *WagerInput // 不为空时是竞猜帖（和投票二选一）
+	Help        *HelpInput  // 不为空时是求助帖（见 help.go）；求助版里发的都是，不填也算
 	// TopicDay 是从首页"今日话题"点进来发帖时带着的日期；是今天的话题时主题记下这个话题，否则不管它。
 	TopicDay string
 }
@@ -331,6 +341,13 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			in.Wager.check(fe, s.Now(), s.loc())
 		}
 	}
+	if in.Help != nil {
+		coins := -1
+		if ap == nil {
+			coins = author.Coins
+		}
+		in.Help.check(fe, coins)
+	}
 	ws := s.screen(ctx, author)
 	ws.text(fe, "title", &title)
 	ws.text(fe, "body", &body)
@@ -359,7 +376,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			return nil, err
 		}
 		if held && !CanModerateBoard(author, boardID) {
-			extra := heldExtra{Poll: poll, Wager: in.Wager, TopicDay: in.TopicDay}
+			extra := heldExtra{Poll: poll, Wager: in.Wager, Help: in.Help, TopicDay: in.TopicDay}
 			return nil, s.hold(ctx, author, heldpost.KindThread, boardID, 0, title, body, extra, ws.flagged())
 		}
 	}
@@ -380,6 +397,10 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			return err
 		}
 		now := s.Now()
+		help := 0
+		if in.Help != nil || b.Help {
+			help = HelpOpen
+		}
 		t, err = tx.Thread.Create().
 			SetTitle(title).SetBoardID(b.ID).SetAuthorID(author.ID).
 			SetLastPostAt(now).SetLastPosterID(author.ID).
@@ -387,6 +408,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			SetVideoURL(markdown.FirstVideo(body)).
 			SetIsPoll(poll != nil).
 			SetIsWager(in.Wager != nil).
+			SetHelp(help).
 			SetTopicDay(topic.Day).SetTopic(topic.Text).
 			SetAnonymous(b.Anonymous).
 			SetCreatedAt(now).SetUpdatedAt(now).
@@ -422,6 +444,11 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		}
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
 			return err
+		}
+		if in.Help != nil {
+			if err := s.newBounty(ctx, tx, t, p.ID, in.Help.Bounty, ap != nil, now); err != nil {
+				return err
+			}
 		}
 		if ap == nil {
 			if err := s.autoReport(ctx, tx, p.ID, ws.flagged()); err != nil {
@@ -461,11 +488,17 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 // 不会出现重复楼层。
 // 要先审后发时（见 review.go）存进待审核，返回 *HeldError（errors.Is(err, ErrHeld)）。
 func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int) (*ent.Post, error) {
-	return s.reply(ctx, author, threadID, body, replyTo, nil)
+	return s.reply(ctx, author, threadID, body, replyTo, false, nil)
 }
 
-// reply 是回帖和审核通过共用的部分。ap 不为空时是版主在通过一条待审核的回帖。
-func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int, ap *approval) (*ent.Post, error) {
+// ReplySolve 和 Reply 一样回帖，同时把求助标为已解决，采纳的就是这层回复：版主来补上、楼主自己解决了的时候用。
+// 不能这样标的时候（已经有人先标了、挂着悬赏而且有别人回过、不是楼主也不是版主）照常回帖，不标。
+func (s *Service) ReplySolve(ctx context.Context, author *ent.User, threadID int, body string, replyTo int) (*ent.Post, error) {
+	return s.reply(ctx, author, threadID, body, replyTo, true, nil)
+}
+
+// reply 是回帖和审核通过共用的部分。solve 见 ReplySolve；ap 不为空时是版主在通过一条待审核的回帖。
+func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int, solve bool, ap *approval) (*ent.Post, error) {
 	if err := s.CheckWrite(author); err != nil {
 		return nil, err
 	}
@@ -500,7 +533,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 				return nil, err
 			}
 			if !CanModerateThread(author, t) {
-				return nil, s.hold(ctx, author, heldpost.KindReply, t.BoardID, t.ID, "", body, heldExtra{ReplyTo: replyTo}, ws.flagged())
+				return nil, s.hold(ctx, author, heldpost.KindReply, t.BoardID, t.ID, "", body, heldExtra{ReplyTo: replyTo, Solve: solve}, ws.flagged())
 			}
 		}
 	}
@@ -524,6 +557,18 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		}
 		if err := s.replyAllowed(author, t, site); err != nil {
 			return err
+		}
+		solved := false
+		if solve {
+			if solved, err = canSolve(ctx, tx, author, t); err != nil {
+				return err
+			}
+			if solved && t.Bounty > 0 {
+				// 后面要给回帖的人加经验、给楼主退悬赏，两个人一起按先后锁住（见 locks.go）。
+				if err := s.lockUser(ctx, tx, author.ID, t.AuthorID); err != nil {
+					return err
+				}
+			}
 		}
 		now := s.Now()
 		t, err = tx.Thread.UpdateOneID(threadID).
@@ -588,7 +633,12 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			}
 		}
 		s.emit(tx, Event{Kind: EventReply, ThreadID: threadID, Floor: floor, ActorID: author.ID})
-		return s.notify(ctx, tx, author.ID, p.ID, t, now, to)
+		if err := s.notify(ctx, tx, author.ID, p.ID, t, now, to); err != nil || !solved {
+			return err
+		}
+		// 放在回帖的通知后面：楼主收到的那条换成"已解决"。
+		_, err = s.accept(ctx, tx, author, t, p, now)
+		return err
 	})
 	if err != nil {
 		return nil, err

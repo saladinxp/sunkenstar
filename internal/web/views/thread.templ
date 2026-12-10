@@ -175,6 +175,7 @@ templ topicHero(d ThreadData) {
 				<span class="tag">{ i18n.T(ctx, "thread.locked") }</span>
 			}
 			@featuredTag(d.Thread)
+			@helpTag(d.Thread)
 			{ d.Thread.Title }
 		</h1>
 		<div class="topic-meta-row">
@@ -430,6 +431,12 @@ templ ModBar(d ThreadData) {
 					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.pin") }</button>
 				}
 			</form>
+			if d.Thread.Help == 0 {
+				<form method="post" action={ templ.SafeURL(helpURL(d.Thread.ID)) }>
+					<input type="hidden" name="action" value="open"/>
+					<button class="mod-item" type="submit">{ i18n.T(ctx, "help.mark") }</button>
+				</form>
+			}
 			<form method="post" action={ modURL(d.Thread.ID) }>
 				if d.Thread.FeaturedAt != nil {
 					<input type="hidden" name="action" value="unfeature"/>
@@ -473,7 +480,7 @@ templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 // postItem 是 PostItem 的内容；1 楼还可能带着投票卡（pv 不为空，revote 是点了"改投"）、竞猜卡（wv）和抽楼结果（draws）。
 templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer, cm CommentBlock, pv *forum.PollView, revote bool, draws []*ent.Draw, wv *forum.WagerView) {
 	{{ w := who(ctx, t, post.Edges.Author) }}
-	<li class={ "post", templ.KV("post-op", post.Floor == 1), templ.KV("post-del", post.DeletedAt != nil) } id={ "f" + itoa(post.Floor) }>
+	<li class={ "post", templ.KV("post-op", post.Floor == 1), templ.KV("post-del", post.DeletedAt != nil), templ.KV("post-answer", isAnswer(t, post)) } id={ "f" + itoa(post.Floor) }>
 		@whoAvatar(w, "")
 		<div class="post-main">
 			<header class="post-head">
@@ -491,6 +498,7 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 					<span class={ "badge", templ.KV("badge-bmod", boardModOnly(a)) }>{ i18n.T(ctx, boardRoleKey(a, t.BoardID)) }</span>
 				}
 				@whoReal(w)
+				@answerBadge(t, post)
 				@drawnBadge(t, post, v)
 				<time class="post-time" datetime={ isoTime(post.CreatedAt) } title={ fullTime(post.CreatedAt) }>{ i18n.RelTime(ctx, post.CreatedAt) }</time>
 				if post.EditedAt != nil && post.DeletedAt == nil {
@@ -540,6 +548,9 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 						@templ.Raw(post.BodyHTML)
 					</div>
 				}
+				if v.Help != nil && post.Floor == 1 {
+					@HelpCard(t, v.Help, v)
+				}
 				if pv != nil {
 					@PollCard(t, pv, v, revote, "")
 				}
@@ -557,6 +568,9 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 					@Reactions(post.ID, reactions, v.canReact(t), v.tipShown(t, post))
 					if v.hasActs(t, post) {
 						<span class="post-acts">
+							if v.canAccept(t, post) {
+								@acceptMenu(t, post, v)
+							}
 							if v.canTip(t, post) {
 								@TipBox(t, post, v.tipState(post))
 							}
@@ -831,6 +845,7 @@ templ ReplyBox(p Page, d ThreadData) {
 						@editorPreview()
 						<p class="form-error" id="reply-error" role="alert">{ d.ReplyError }</p>
 						@uploadMsg(p)
+						@replySolve(d)
 						<div class="reply-bar">
 							<span class="compose-tools">
 								@emojiButton("#reply-body")

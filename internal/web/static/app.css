@@ -304,6 +304,10 @@ form.htmx-request .btn-primary { opacity: .6; pointer-events: none; }
 .seg a { padding: 5px 14px; border-radius: var(--r-sm); color: var(--ink-2); font-size: 13.5px; white-space: nowrap; }
 .seg a:hover { color: var(--ink); }
 .seg a.on { background: var(--card); color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+/* 排序标签多的时候（待解决、关注都有，或者英文界面），手机上收紧一点，还放不下就左右滑 */
+.seg-sort { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg-sort a { flex: none; }
+@media (max-width: 480px) { .seg-sort a { padding-inline: 10px; } }
 .seg-block { display: flex; }
 .seg-block a { flex: 1; text-align: center; padding: 5px 6px; }
 
@@ -1279,9 +1283,9 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .post-acts { display: inline-flex; align-items: center; gap: 14px; margin-left: auto; }
 /* 一直显示的"已举报""评论""回复"排在最后；鼠标移上来才出现的编辑、删除、举报、引用排在它们左边，
    不然看不见的按钮夹在"评论"和"回复"中间，两个字之间空出一大块 */
-.post-acts > .act-tip, .post-acts > .act-done, .post-acts > .act-ctx, .post-acts > .act-cm, .post-acts > .act-reply { order: 1; }
+.post-acts > .act-accept, .post-acts > .act-tip, .post-acts > .act-done, .post-acts > .act-ctx, .post-acts > .act-cm, .post-acts > .act-reply { order: 1; }
 @media (hover: hover) {
-  .post-acts > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx) { opacity: 0; transition: opacity .15s; }
+  .post-acts > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx, .act-accept) { opacity: 0; transition: opacity .15s; }
   .post:hover .post-acts > *, .post:focus-within .post-acts > *, .post-acts > [open] { opacity: 1; }
   .act-more { display: none; }
 }
@@ -1292,7 +1296,7 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .act-more[open] > summary { color: var(--accent); }
 @media (hover: none) {
   .post-acts { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
-  .post-acts:not(:has(> .act-more[open])) > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx, .act-more, [open]) { display: none; }
+  .post-acts:not(:has(> .act-more[open])) > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx, .act-accept, .act-more, [open]) { display: none; }
 }
 /* 很窄的电脑窗口（不是触屏，按钮都排出来）：英文的按钮多，排不下时折行，不撑出横向滚动 */
 @media (max-width: 600px) {
@@ -2845,6 +2849,80 @@ label.wo-row { cursor: pointer; }
   .wager-pool span { order: -1; margin: 0; }
   .wo-pool { display: none; }
   .wager-acts { margin-left: 0; justify-content: flex-start; }
+}
+
+/* ---- 求助帖 ----
+   1 楼下面一张卡：左边是状态的小图（等着解决是举着的手，解决了是勾），右边是悬赏的星砂，下面是采纳的那层楼。
+   和投票、竞猜卡同一套底色和圆角。等着解决用橙色，解决了用绿色，结束了是灰的；列表里的标记、楼层上的"采纳"也跟着这两种颜色 */
+.help-card { --hc: var(--p-orange); margin: 16px 0 4px; border: 1px solid var(--line); border-radius: var(--r); background: var(--soft); }
+.help-solved { --hc: var(--p-green); }
+.help-closed { --hc: var(--ink-3); }
+.help-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 14px 16px; }
+.help-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--hc) 14%, transparent); color: var(--hc); }
+.help-titles { min-width: 0; }
+.help-t { margin: 0 0 1px; font-size: 15.5px; font-weight: 600; line-height: 1.45; }
+.help-solved .help-t { color: color-mix(in srgb, var(--p-green) 78%, var(--ink)); }
+.help-meta { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
+.help-bounty { display: grid; justify-items: end; margin: 0; line-height: 1.2; white-space: nowrap; }
+.help-bounty b { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font: 600 22px/1.1 var(--num); font-variant-numeric: tabular-nums; }
+.help-bounty .coin-ico { color: var(--p-gold); }
+.help-bounty span { margin-top: 3px; color: var(--ink-3); font-size: 11.5px; letter-spacing: .04em; }
+.help-answer { display: flex; align-items: flex-start; gap: 10px; margin: 0 16px 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); color: var(--ink); text-decoration: none; transition: border-color .15s ease; }
+.help-answer:hover { border-color: color-mix(in srgb, var(--p-green) 55%, var(--line)); color: var(--ink); }
+.help-answer-main { display: grid; gap: 1px; min-width: 0; }
+.help-answer-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 13px; line-height: 1.6; }
+.help-answer-who b { font-weight: 600; }
+.help-answer-floor { color: var(--ink-3); font: 12px/1.6 var(--mono); }
+.help-answer-text { display: -webkit-box; overflow: hidden; color: var(--ink-2); font-size: 13.5px; line-height: 1.6; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.help-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 9px 16px; border-top: 1px solid var(--line); }
+.help-rule { flex: 1 1 14em; margin: 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.55; }
+.help-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-left: auto; }
+.help-acts .act { color: var(--ink-2); }
+.help-acts form.inline { display: inline-flex; }
+.help-raise { width: min(290px, 80vw); }
+.help-amt { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+.help-amt input[type="number"] { width: 96px; padding: 6px 10px; font: 600 15px/1.4 var(--num); font-variant-numeric: tabular-nums; }
+.help-raise .hint { margin: 0; }
+/* 列表和标题上的标记 */
+.tag-help { border-color: color-mix(in srgb, var(--p-orange) 45%, transparent); background: color-mix(in srgb, var(--p-orange) 11%, transparent); color: color-mix(in srgb, var(--p-orange) 80%, var(--ink)); }
+.tag-solved { border-color: color-mix(in srgb, var(--p-green) 45%, transparent); background: color-mix(in srgb, var(--p-green) 11%, transparent); color: color-mix(in srgb, var(--p-green) 78%, var(--ink)); }
+.tag-help-closed { color: var(--ink-3); }
+.tag-help > svg, .tag-solved > svg { margin: 0 3px 0 -1px; vertical-align: -1.5px; }
+.tag-bounty { margin-left: 5px; padding-left: 5px; border-left: 1px solid color-mix(in srgb, var(--p-orange) 35%, transparent); font-variant-numeric: tabular-nums; }
+.tag-bounty svg { margin-right: 1px; vertical-align: -.5px; }
+/* 楼层：采纳了的头上有标记，"采纳"一直显示，不用等鼠标移上来 */
+.badge-answer { display: inline-flex; align-items: center; gap: 3px; border-color: color-mix(in srgb, var(--p-green) 45%, transparent); background: color-mix(in srgb, var(--p-green) 12%, transparent); color: color-mix(in srgb, var(--p-green) 78%, var(--ink)); }
+a.badge-answer:hover { border-color: var(--p-green); color: color-mix(in srgb, var(--p-green) 78%, var(--ink)); }
+.act-accept > summary.act { display: inline-flex; align-items: center; gap: 4px; color: color-mix(in srgb, var(--p-green) 80%, var(--ink)); font-weight: 600; }
+.act-accept > summary.act:hover, .act-accept[open] > summary.act { color: var(--p-green); }
+.reply-solve { flex-wrap: wrap; width: fit-content; margin: 10px 0 0; color: var(--ink); }
+.reply-solve .hint { margin: 0; }
+/* 发帖页：勾上"求助"才露出悬赏那一行；选的是求助版时不用勾 */
+.help-compose { margin: 2px 0 10px; padding: 9px 12px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); }
+.help-check { flex-wrap: wrap; gap: 4px 8px; color: var(--ink-2); font-weight: 600; }
+.help-check .help-ico { flex: none; }
+.help-check .hint { margin: 0; font-weight: 400; }
+.help-when-forced { display: none; }
+.help-compose[data-forced] .help-when-forced { display: inline; }
+.help-compose[data-forced] .help-when-free, .help-compose[data-forced] .help-check > input { display: none; }
+.help-compose[data-forced] .help-check { cursor: default; }
+.help-compose:has(.help-check > input:checked), .help-compose[data-forced] { border-style: solid; border-color: color-mix(in srgb, var(--p-orange) 45%, var(--line)); background: color-mix(in srgb, var(--p-orange) 5%, transparent); }
+.help-compose:has(.help-check > input:checked) .help-check, .help-compose[data-forced] .help-check { color: var(--ink); }
+.help-compose:has(.help-check > input:checked) .help-ico, .help-compose[data-forced] .help-ico { color: var(--p-orange); }
+.help-compose-bounty { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 8px; }
+.help-compose-bounty .hint, .help-compose-bounty .form-error { margin: 0; }
+.help-compose-bounty .form-error { width: 100%; }
+@supports selector(:has(a)) {
+  .help-compose:not([data-forced]):not(:has(.help-check > input:checked)) .help-compose-bounty { display: none; }
+}
+.help-edit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 13px; }
+.notif-bounty { display: grid; place-items: center; background: color-mix(in srgb, var(--p-gold) 16%, var(--card)); color: var(--p-gold); }
+@media (max-width: 560px) {
+  .help-head { grid-template-columns: auto minmax(0, 1fr); }
+  .help-bounty { grid-column: 2; display: flex; align-items: baseline; gap: 6px; margin-top: -4px; }
+  .help-bounty b { font-size: 19px; }
+  .help-bounty span { order: -1; margin: 0; }
+  .help-acts { margin-left: 0; }
 }
 
 /* 匿名版块。代号头像还是按名字配色，但里面多一圈虚线，像面具上的缝线，一眼和真头像分开；不戴头像框。

@@ -54,6 +54,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /t/{id}/wager/close", s.requireUser(s.closeWager))
 	mux.HandleFunc("POST /t/{id}/wager/settle", s.requireUser(s.settleWager))
 	mux.HandleFunc("POST /t/{id}/wager/void", s.requireUser(s.voidWager))
+	mux.HandleFunc("POST /t/{id}/help", s.requireUser(s.threadHelp))
+	mux.HandleFunc("POST /p/{id}/accept", s.requireUser(s.acceptAnswer))
 	mux.HandleFunc("GET /t/{id}/draw", s.requireUser(s.drawPage))
 	mux.HandleFunc("POST /t/{id}/draw", s.requireUser(s.draw))
 	mux.HandleFunc("GET /live", s.liveStream)
@@ -307,6 +309,10 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 		s.serverError(w, r, err)
 		return
 	}
+	if d.HelpTab, err = s.helpTab(ctx, b, d.Sort, opts.Viewer); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	if d.Boards, err = s.svc.BoardsFor(ctx, me); err != nil {
 		s.serverError(w, r, err)
 		return
@@ -399,6 +405,7 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 // threadOpts 是帖子页上预先打开、填好的东西。
 type threadOpts struct {
 	body, err string
+	solve     bool // "同时标为已解决"是勾着的
 	to        int  // 回复框回复哪一楼，0 表示不回复某一楼
 	quote     bool // 回复框里放进那一楼的引用（没开 JS 时点"引用"）
 
@@ -500,7 +507,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 	d := views.ThreadData{
 		Thread: t, Posts: posts, Reactions: rx,
 		Page: page, Pages: pages,
-		ReplyBody: draft.body, ReplyError: draft.err,
+		ReplyBody: draft.body, ReplyError: draft.err, ReplySolve: draft.solve,
 		Viewer: v, Draws: draws, Only: only,
 	}
 	if draft.to > 0 && v.User != nil && !v.Muted {
@@ -637,7 +644,15 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 		s.replyFailed(w, r, id, body, replyTo, "err.rate_limited", http.StatusTooManyRequests)
 		return
 	}
-	p, err := s.svc.Reply(ctx, currentUser(ctx), id, body, replyTo)
+	// 版主来补上、楼主自己解决了时，回帖的同时标为已解决（见 forum.ReplySolve）。
+	solve := r.PostFormValue("solve") == "1"
+	var p *ent.Post
+	var err error
+	if solve {
+		p, err = s.svc.ReplySolve(ctx, currentUser(ctx), id, body, replyTo)
+	} else {
+		p, err = s.svc.Reply(ctx, currentUser(ctx), id, body, replyTo)
+	}
 	var fe forum.FormError
 	var held *forum.HeldError
 	var denied *forum.BoardDenied
@@ -666,8 +681,16 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 	}
 
 	draftDone(w, r, views.DraftReply(id))
+	if solve {
+		s.helped.forget()
+	}
 	// HTMX 请求且新楼层就在当前页：只返回这一层楼，追加到列表末尾。否则整页跳到新楼层。
 	if isHTMX(r) && forum.PageOfFloor(p.Floor) == atoi(r.PostFormValue("page"), 0) {
+		if solve {
+			// 标题上的标记、求助卡、每层楼的"采纳"都变了，整页刷新（跳到只有 # 后面不一样的地址不会刷新）。
+			w.Header().Set("HX-Refresh", "true")
+			return
+		}
 		t, err := s.svc.ThreadFor(ctx, id, currentUser(ctx))
 		if err != nil {
 			s.handleErr(w, r, err)
@@ -699,7 +722,7 @@ func (s *Server) replyFailed(w http.ResponseWriter, r *http.Request, threadID in
 		s.handleErr(w, r, err)
 		return
 	}
-	s.renderThread(w, r, t, forum.Pages(t), threadOpts{body: body, err: msg, to: replyTo}, status)
+	s.renderThread(w, r, t, forum.Pages(t), threadOpts{body: body, err: msg, to: replyTo, solve: r.PostFormValue("solve") == "1"}, status)
 }
 
 func (s *Server) react(w http.ResponseWriter, r *http.Request) {
@@ -858,6 +881,9 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 		WagerQuestion: r.PostFormValue("wager_question"),
 		WagerOptions:  r.PostFormValue("wager_options"),
 		WagerCloses:   r.PostFormValue("wager_closes"),
+
+		Help:   r.PostFormValue("help") == "1",
+		Bounty: r.PostFormValue("bounty"),
 	}
 	if t, ok := s.topicForForm(ctx, r.PostFormValue("topic")); ok {
 		d.Topic = &t
@@ -881,7 +907,11 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 		d.WagerCloses = s.svc.WagerCloseDefault()
 	}
 	status := http.StatusUnprocessableEntity
-	var err error
+	help, err := s.helpInput(r, d.BoardID)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	var t *ent.Thread
 	me := currentUser(ctx)
 	if !s.allow(s.postLimit, r) {
@@ -889,7 +919,7 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 	} else if msg, code := s.checkThreadCaptcha(r, me); msg != "" {
 		err, status = forum.FormError{"captcha": msg}, code
 	} else {
-		in := forum.ThreadInput{BoardID: d.BoardID, Title: d.Title, Body: d.Body, Poll: poll, Wager: wager}
+		in := forum.ThreadInput{BoardID: d.BoardID, Title: d.Title, Body: d.Body, Poll: poll, Wager: wager, Help: help}
 		if d.Topic != nil {
 			in.TopicDay = d.Topic.Day
 		}
@@ -931,6 +961,9 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
+	}
+	if t.Help != 0 {
+		s.helped.forget()
 	}
 	if t.TopicDay != "" {
 		s.forgetToday()
@@ -1391,7 +1424,7 @@ func boardFormOf(b *ent.Board) views.BoardForm {
 		week = forum.DefaultWeek()
 	}
 	return views.BoardForm{
-		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Anonymous: b.Anonymous,
+		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Anonymous: b.Anonymous, Help: b.Help,
 		View: string(b.ViewAccess), Thread: string(b.ThreadAccess), Reply: string(b.ReplyAccess),
 		MinLevel: b.MinLevel, MinDays: b.MinDays,
 		Hours: mode, Week: forum.WeekText(week),
@@ -1419,6 +1452,7 @@ func readBoardForm(r *http.Request) views.BoardForm {
 		Color:       r.PostFormValue("color"),
 		Position:    atoi(r.PostFormValue("position"), 0),
 		Anonymous:   r.PostFormValue("anonymous") == "1",
+		Help:        r.PostFormValue("help") == "1",
 		View:        r.PostFormValue("view_access"),
 		Thread:      r.PostFormValue("thread_access"),
 		Reply:       r.PostFormValue("reply_access"),
@@ -1431,7 +1465,7 @@ func readBoardForm(r *http.Request) views.BoardForm {
 
 func boardInput(f views.BoardForm) forum.BoardInput {
 	return forum.BoardInput{
-		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Position: f.Position, Anonymous: f.Anonymous,
+		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Position: f.Position, Anonymous: f.Anonymous, Help: f.Help,
 		View: board.ViewAccess(f.View), Thread: board.ThreadAccess(f.Thread), Reply: board.ReplyAccess(f.Reply),
 		MinLevel: f.MinLevel, MinDays: f.MinDays,
 		Hours: f.Hours, Week: f.Week,

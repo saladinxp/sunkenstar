@@ -49,7 +49,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 						@field("board", i18n.T(ctx, "new.board"), "", errText(ctx, d.Errors, "board")) {
 							<select id="board" name="board" required>
 								for _, b := range d.Boards {
-									<option value={ strconv.Itoa(b.ID) } selected?={ b == d.chosen() } disabled?={ !d.canPick(b) } data-anon?={ b.Anonymous } { d.restAttrs(ctx, b)... }>{ d.option(ctx, b) }</option>
+									<option value={ strconv.Itoa(b.ID) } selected?={ b == d.chosen() } disabled?={ !d.canPick(b) } data-anon?={ b.Anonymous } data-help?={ b.Help } { d.restAttrs(ctx, b)... }>{ d.option(ctx, b) }</option>
 								}
 							</select>
 						}
@@ -70,6 +70,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 						@editorPreview()
 					}
 					@uploadMsg(p)
+					@helpCompose(p, d)
 					@pollCompose(d)
 					@wagerCompose(d)
 					@captchaBox(p, forum.CaptchaThread, errText(ctx, d.Errors, "captcha"))
@@ -575,6 +576,7 @@ templ EditPostPage(p Page, d EditData) {
 					</span>
 				</div>
 			</form>
+			@helpEditLine(d)
 		</div>
 	}
 }

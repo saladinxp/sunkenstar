@@ -123,7 +123,7 @@ func coinLogText(ctx context.Context, l *ent.CoinLog, names map[int]string, anon
 	switch l.Reason {
 	case coinlog.ReasonStreak, coinlog.ReasonLevel:
 		return i18n.T(ctx, "coinlog."+string(l.Reason), l.Note)
-	case coinlog.ReasonTipIn, coinlog.ReasonTipOut:
+	case coinlog.ReasonTipIn, coinlog.ReasonTipOut, coinlog.ReasonBountyIn:
 		return i18n.T(ctx, "coinlog."+string(l.Reason), other())
 	case coinlog.ReasonFrame:
 		return i18n.T(ctx, "coinlog.frame", frameName(ctx, l.Note))

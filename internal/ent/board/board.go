@@ -31,6 +31,8 @@ const (
 	FieldPosition = "position"
 	// FieldAnonymous holds the string denoting the anonymous field in the database.
 	FieldAnonymous = "anonymous"
+	// FieldHelp holds the string denoting the help field in the database.
+	FieldHelp = "help"
 	// FieldViewAccess holds the string denoting the view_access field in the database.
 	FieldViewAccess = "view_access"
 	// FieldThreadAccess holds the string denoting the thread_access field in the database.
@@ -69,6 +71,7 @@ var Columns = []string{
 	FieldColor,
 	FieldPosition,
 	FieldAnonymous,
+	FieldHelp,
 	FieldViewAccess,
 	FieldThreadAccess,
 	FieldReplyAccess,
@@ -111,6 +114,8 @@ var (
 	DefaultPosition int
 	// DefaultAnonymous holds the default value on creation for the "anonymous" field.
 	DefaultAnonymous bool
+	// DefaultHelp holds the default value on creation for the "help" field.
+	DefaultHelp bool
 	// DefaultMinLevel holds the default value on creation for the "min_level" field.
 	DefaultMinLevel int
 	// MinLevelValidator is a validator for the "min_level" field. It is called by the builders before save.
@@ -256,6 +261,11 @@ func ByPosition(opts ...sql.OrderTermOption) OrderOption {
 // ByAnonymous orders the results by the anonymous field.
 func ByAnonymous(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAnonymous, opts...).ToFunc()
+}
+
+// ByHelp orders the results by the help field.
+func ByHelp(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldHelp, opts...).ToFunc()
 }
 
 // ByViewAccess orders the results by the view_access field.

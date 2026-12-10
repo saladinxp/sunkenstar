@@ -1,0 +1,232 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// helpGlyph 是求助的小图：等着解决时是举着的手，解决了是勾，结束了是一横。
+templ helpGlyph(state int, size string) {
+	<svg class="help-ico" viewBox="0 0 24 24" width={ size } height={ size } aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+		switch state {
+			case forum.HelpSolved:
+				<path d="m5 12.8 4.6 4.6L19.5 7" stroke-width="2.6"></path>
+			case forum.HelpClosed:
+				<path d="M6 12h12" stroke-width="2.6"></path>
+			default:
+				<path d="M8 12.5V6.2a1.4 1.4 0 0 1 2.8 0V11m0-1V4.4a1.4 1.4 0 0 1 2.8 0V11m0-5a1.4 1.4 0 0 1 2.8 0v7.5c0 4-2 6.7-5.4 6.7-2.7 0-4-1.2-5.3-3.6l-2-3.7c-.8-1.5 1.1-2.7 2.2-1.4L8 13.8"></path>
+		}
+	</svg>
+}
+
+// helpTag 是列表和标题区里求助帖的标记：求助（挂着悬赏时带上数）、已解决、已结束。
+templ helpTag(t *ent.Thread) {
+	switch t.Help {
+		case forum.HelpOpen:
+			<span class="tag tag-help" title={ i18n.T(ctx, "help.tag_open_title") }>
+				@helpGlyph(t.Help, "11")
+				{ i18n.T(ctx, "help.tag_open") }
+				if t.Bounty > 0 {
+					<span class="tag-bounty" title={ i18n.T(ctx, "help.bounty_n", t.Bounty) }>
+						@coinGlyph("9")
+						<span class="sr-only">{ i18n.T(ctx, "help.bounty") }</span>
+						{ itoa(t.Bounty) }
+					</span>
+				}
+			</span>
+		case forum.HelpSolved:
+			<span class="tag tag-solved">
+				@helpGlyph(t.Help, "10")
+				{ i18n.T(ctx, "help.tag_solved") }
+			</span>
+		case forum.HelpClosed:
+			<span class="tag tag-help-closed">{ i18n.T(ctx, "help.tag_closed") }</span>
+	}
+}
+
+// HelpCard 是求助帖 1 楼下面的一张卡：解决了没有、悬赏多少、采纳的是哪层楼，还有楼主和版主的按钮。
+// 按钮都是普通的表单，做完整页重新显示：标题上的标记、每层楼的"采纳"都要跟着变。
+templ HelpCard(t *ent.Thread, h *forum.HelpView, v Viewer) {
+	<section class={ "help-card", helpClass(h) } id="help" aria-labelledby="help-t">
+		<header class="help-head">
+			<span class="help-icon">
+				@helpGlyph(h.State, "19")
+			</span>
+			<div class="help-titles">
+				<h2 class="help-t" id="help-t">{ helpTitle(ctx, h) }</h2>
+				<p class="help-meta">{ helpNote(ctx, t, h, v) }</p>
+			</div>
+			if h.Bounty > 0 {
+				<p class="help-bounty" title={ i18n.T(ctx, "help.bounty_n", h.Bounty) }>
+					<b>
+						@coinGlyph("15")
+						{ itoa(h.Bounty) }
+					</b>
+					<span>
+						if h.IsSolved() {
+							{ i18n.T(ctx, "help.bounty_paid") }
+						} else {
+							{ i18n.T(ctx, "help.bounty") }
+						}
+					</span>
+				</p>
+			}
+		</header>
+		if a := h.Answer; a != nil && h.IsSolved() {
+			{{ w := who(ctx, t, a.Edges.Author) }}
+			<a class="help-answer" href={ floorURL(t.ID, a.Floor) }>
+				<span class={ w.avClass("av-sm") } aria-hidden="true">{ w.glyph() }</span>
+				<span class="help-answer-main">
+					<span class="help-answer-who">
+						<b class={ templ.KV("anon-name", w.Anon) }>{ w.Name }</b>
+						<span class="help-answer-floor">{ floorLabel(ctx, a.Floor) }</span>
+					</span>
+					<span class="help-answer-text">{ helpAnswerText(ctx, t, a, v) }</span>
+				</span>
+			</a>
+		}
+		if note := helpFoot(ctx, h); note != "" || helpActs(h) {
+			<footer class="help-foot">
+				if note != "" {
+					<p class="help-rule" title={ helpUntilTitle(h) }>{ note }</p>
+				}
+				if helpActs(h) {
+					<div class="help-acts">
+						if h.RaiseMax > 0 {
+							<details class="act-menu">
+								<summary class="act">{ i18n.T(ctx, helpRaiseKey(h)) }</summary>
+								<form method="post" action={ templ.SafeURL(helpURL(t.ID)) } class="act-pop help-raise">
+									<input type="hidden" name="action" value="bounty"/>
+									<p>{ i18n.T(ctx, "help.raise_note", forum.BountyDays) }</p>
+									<label class="help-amt">
+										<span>{ i18n.T(ctx, helpRaiseKey(h)) }</span>
+										<input type="number" name="amount" min="1" max={ itoa(h.RaiseMax) } step="1" value={ itoa(min(10, h.RaiseMax)) } required inputmode="numeric"/>
+									</label>
+									<p class="hint">{ i18n.T(ctx, "help.raise_hint", h.RaiseMax, v.User.Coins) }</p>
+									<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "help.raise_do") }</button>
+								</form>
+							</details>
+						}
+						if h.CanDrop {
+							<form method="post" action={ templ.SafeURL(helpURL(t.ID)) } class="inline">
+								<input type="hidden" name="action" value="drop"/>
+								<button class="act" type="submit">{ i18n.T(ctx, "help.drop") }</button>
+							</form>
+						}
+						if h.CanClose {
+							<details class="act-menu">
+								<summary class="act">{ i18n.T(ctx, "help.close") }</summary>
+								<form method="post" action={ templ.SafeURL(helpURL(t.ID)) } class="act-pop">
+									<input type="hidden" name="action" value="close"/>
+									<p>{ helpCloseNote(ctx, h) }</p>
+									<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "help.close_do") }</button>
+								</form>
+							</details>
+						}
+						if h.CanReopen {
+							<details class="act-menu">
+								<summary class="act">{ i18n.T(ctx, "help.reopen") }</summary>
+								<form method="post" action={ templ.SafeURL(helpURL(t.ID)) } class="act-pop">
+									<input type="hidden" name="action" value="open"/>
+									<p>{ helpReopenNote(ctx, h) }</p>
+									<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "help.reopen_do") }</button>
+								</form>
+							</details>
+						}
+					</div>
+				}
+			</footer>
+		}
+	</section>
+}
+
+// acceptMenu 是楼层操作里的"采纳"：点开以后再确认一次，说清楚悬赏给谁。
+templ acceptMenu(t *ent.Thread, post *ent.Post, v Viewer) {
+	<details class="act-menu act-accept">
+		<summary class="act">
+			@helpGlyph(forum.HelpSolved, "13")
+			{ i18n.T(ctx, "help.accept") }
+		</summary>
+		<form method="post" action={ templ.SafeURL("/p/" + itoa(post.ID) + "/accept") } class="act-pop">
+			<p>{ acceptNote(ctx, t, post, v) }</p>
+			<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "help.accept_do") }</button>
+		</form>
+	</details>
+}
+
+// answerBadge 是被采纳的那层楼头上的标记。
+templ answerBadge(t *ent.Thread, post *ent.Post) {
+	if isAnswer(t, post) {
+		<a class="badge badge-answer" href={ templ.SafeURL(floorURL(t.ID, 1)) }>
+			@helpGlyph(forum.HelpSolved, "11")
+			{ i18n.T(ctx, "help.accepted") }
+		</a>
+	}
+}
+
+// replySolve 是回复框里的"同时标为已解决"：版主来补上、楼主自己解决了的时候，回一层就算处理完，不用再点采纳。
+templ replySolve(d ThreadData) {
+	if h := d.Viewer.Help; h.IsOpen() && h.CanSelf {
+		<label class="check reply-solve">
+			<input type="checkbox" name="solve" value="1" checked?={ d.ReplySolve }/>
+			<span>{ i18n.T(ctx, replySolveKey(h)) }</span>
+			if h.Bounty > 0 {
+				<span class="hint">{ i18n.T(ctx, replyRefundKey(h), h.Bounty) }</span>
+			}
+		</label>
+	}
+}
+
+// helpCompose 是发帖页的"求助"：勾上就是求助帖，下面可以填悬赏。选的是求助版时不用勾（app.js 跟着版块切换 data-forced）。
+templ helpCompose(p Page, d NewThreadData) {
+	<div class="help-compose" data-help-compose data-forced?={ d.helpForced() }>
+		<label class="check help-check">
+			<input type="checkbox" name="help" value="1" checked?={ d.Help }/>
+			@helpGlyph(forum.HelpOpen, "16")
+			<span>{ i18n.T(ctx, "help.compose") }</span>
+			<span class="hint help-when-free">{ i18n.T(ctx, "help.compose_hint") }</span>
+			<span class="hint help-when-forced">{ i18n.T(ctx, "help.compose_forced") }</span>
+		</label>
+		if p.User != nil && (p.User.Coins > 0 || d.Bounty != "") {
+			<div class="help-compose-bounty">
+				<label class="help-amt">
+					<span>{ i18n.T(ctx, "help.bounty") }</span>
+					<input type="number" name="bounty" min="0" max={ itoa(min(forum.BountyMax, p.User.Coins)) } step="1" value={ d.Bounty } inputmode="numeric" placeholder="0"/>
+				</label>
+				<span class="hint">{ i18n.T(ctx, "help.compose_bounty", p.User.Coins, forum.BountyDays) }</span>
+				if e := errText(ctx, d.Errors, "bounty"); e != "" {
+					<p class="form-error" role="alert">{ e }</p>
+				}
+			</div>
+		}
+	</div>
+}
+
+// helpEditLine 是楼主编辑 1 楼时最下面的一行：发帖时忘了勾求助的，在这里标上。
+templ helpEditLine(d EditData) {
+	if d.CanAsk {
+		<form method="post" action={ templ.SafeURL(helpURL(d.Thread.ID)) } class="help-edit">
+			<input type="hidden" name="action" value="open"/>
+			<span>{ i18n.T(ctx, "help.edit_note") }</span>
+			<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "help.mark") }</button>
+		</form>
+	}
+}
+
+// boardHelpField 是版块表单里的"求助版"。
+templ boardHelpField(on bool, editing bool) {
+	<div class="field span-2 board-anon-field">
+		<label class="check">
+			<input type="checkbox" name="help" value="1" checked?={ on }/>
+			@helpGlyph(forum.HelpOpen, "15")
+			{ i18n.T(ctx, "help.board") }
+		</label>
+		<p class="hint">
+			{ i18n.T(ctx, "help.board_hint") }
+			if editing {
+				{ i18n.T(ctx, "anon.board_hint_edit") }
+			}
+		</p>
+	</div>
+}

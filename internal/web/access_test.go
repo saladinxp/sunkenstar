@@ -139,6 +139,7 @@ func TestBoardAccessPages(t *testing.T) {
 			for path, form := range map[string]url.Values{
 				tp + "/reply": {"body": {"还能回"}}, tp + "/poll": {"option": {"1"}}, tp + "/bookmark": {"on": {"1"}}, tp + "/watch": {"on": {"1"}},
 				pp + "/react": {"e": {"👍"}}, pp + "/tip": {"amount": {"1"}}, pp + "/comments": {"body": {"还能评"}}, pp + "/report": {"reason": {"spam"}}, pp + "/delete": {},
+				tp + "/help": {"action": {"open"}}, pp + "/accept": {},
 			} {
 				if res, body := e.do(c, "POST", path, form, nil); res.StatusCode != http.StatusNotFound || strings.Contains(body, "暗号") {
 					t.Errorf("仅版主时 %s 提交 %s：%d", who, path, res.StatusCode)

@@ -227,7 +227,7 @@ func approveError(ctx context.Context, err error) string {
 	var denied *forum.BoardDenied
 	switch {
 	case errors.As(err, &fe):
-		for _, k := range []string{"body", "title", "board", "poll_options", "poll_question", "wager_options", "wager_question", "wager_closes", "poll_max", "poll_days"} {
+		for _, k := range []string{"body", "title", "board", "poll_options", "poll_question", "wager_options", "wager_question", "wager_closes", "poll_max", "poll_days", "bounty"} {
 			if v := fe[k]; v != "" {
 				return i18n.T(ctx, "review.cannot", i18n.T(ctx, v))
 			}
@@ -285,6 +285,7 @@ func (s *Server) reviewApprove(w http.ResponseWriter, r *http.Request) {
 	if res.TopicDay != "" {
 		s.forgetToday()
 	}
+	s.helped.forget() // 可能是求助帖，也可能是勾了"已经解决"的回帖
 	s.log.Info("通过了待审核的帖子", "by", u.Username, "thread", res.ThreadID, "floor", res.Floor)
 	if isHTMX(r) {
 		s.render(w, r, http.StatusOK, views.HeldDone(views.HeldCard{Item: &ent.HeldPost{ID: id}, Done: views.HeldApproved, URL: views.FloorURL(res.ThreadID, res.Floor)}))

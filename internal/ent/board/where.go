@@ -95,6 +95,11 @@ func Anonymous(v bool) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldAnonymous, v))
 }
 
+// Help applies equality check predicate on the "help" field. It's identical to HelpEQ.
+func Help(v bool) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldHelp, v))
+}
+
 // MinLevel applies equality check predicate on the "min_level" field. It's identical to MinLevelEQ.
 func MinLevel(v int) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldMinLevel, v))
@@ -503,6 +508,16 @@ func AnonymousEQ(v bool) predicate.Board {
 // AnonymousNEQ applies the NEQ predicate on the "anonymous" field.
 func AnonymousNEQ(v bool) predicate.Board {
 	return predicate.Board(sql.FieldNEQ(FieldAnonymous, v))
+}
+
+// HelpEQ applies the EQ predicate on the "help" field.
+func HelpEQ(v bool) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldHelp, v))
+}
+
+// HelpNEQ applies the NEQ predicate on the "help" field.
+func HelpNEQ(v bool) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldHelp, v))
 }
 
 // ViewAccessEQ applies the EQ predicate on the "view_access" field.

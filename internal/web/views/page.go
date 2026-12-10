@@ -198,12 +198,13 @@ type ListData struct {
 	Today *TodayData // 首页第一页顶上的"今日看点"（一分钟缓存），没有话题也没有最佳楼层时为 nil
 
 	LoggedIn bool // 登录了：排序多一个"关注"
+	HelpTab  bool // 这里有还没解决的求助帖，或者是求助版：排序多一个"待解决"
 
 	Denied *forum.BoardDenied // 版块页：看的人为什么不能在这个版块发主题，能发时为 nil
 }
 
-// sorts 是列表上的排序标签：登录了多一个"关注"。
-func (d ListData) sorts() []forum.Sort { return forum.SortsFor(d.LoggedIn) }
+// sorts 是列表上的排序标签：有求助帖的地方多一个"待解决"，登录了多一个"关注"。
+func (d ListData) sorts() []forum.Sort { return forum.SortsFor(d.LoggedIn, d.HelpTab) }
 
 // emptyText 是列表空着时的话："关注"空着时告诉人怎么关注，"精华"空着时说是版主加的。
 func (d ListData) emptyText(ctx context.Context) string {
@@ -212,6 +213,8 @@ func (d ListData) emptyText(ctx context.Context) string {
 		return i18n.T(ctx, "follow.feed_empty")
 	case forum.SortFeatured:
 		return i18n.T(ctx, "featured.empty")
+	case forum.SortHelp:
+		return i18n.T(ctx, "help.empty")
 	}
 	return i18n.T(ctx, "thread.empty")
 }
@@ -247,6 +250,7 @@ type ThreadData struct {
 	Pages      int
 	ReplyBody  string
 	ReplyError string
+	ReplySolve bool // 回帖出错重新显示时，"同时标为已解决"是勾着的
 	Viewer     Viewer
 	Boards     []*ent.Board         // 版主移动主题时选版块用，其他人为空
 	People     int                  // 发过言的人数（楼主也算）
@@ -691,6 +695,7 @@ type Viewer struct {
 	RestAt     time.Time              // 马上就到休息时间了：什么时候开始，还早时是零值
 	RestIn     time.Duration          // 离休息时间还有多久
 	By         int                    // 正在只看谁（他写过的一层楼），看全部时为 0
+	Help       *forum.HelpView        // 求助帖的情况和看的人能做什么，不是求助帖时为 nil
 }
 
 // canOnly 表示楼层上放"只看 TA"：有回复、没在只看某人、没删也没折起来。注销了的人不放（见 forum.FloorAuthor）。
@@ -734,8 +739,8 @@ func (v Viewer) LoggedIn() bool { return v.User != nil }
 // modIn 表示能管理主题 t 里的帖子：管得了这个版块的版主（包括版块版主）和管理员。
 func (v Viewer) modIn(t *ent.Thread) bool { return forum.CanModerateThread(v.User, t) }
 
-// canDelete 表示能删除这层楼（被禁言也能删自己的）。
-func (v Viewer) canDelete(t *ent.Thread, p *ent.Post) bool { return forum.CanEdit(v.User, t, p) }
+// canDelete 表示能删除这层楼（被禁言也能删自己的，被采纳了的不行）。
+func (v Viewer) canDelete(t *ent.Thread, p *ent.Post) bool { return forum.CanDelete(v.User, t, p) }
 
 func (v Viewer) canEdit(t *ent.Thread, p *ent.Post) bool {
 	return !v.Muted && !v.Resting && forum.CanEdit(v.User, t, p)
@@ -776,7 +781,7 @@ func (v Viewer) canReport(t *ent.Thread, p *ent.Post) bool {
 
 // hasActs 表示楼层底部要不要显示操作区。
 func (v Viewer) hasActs(t *ent.Thread, p *ent.Post) bool {
-	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p) || v.canDrawAt(t, p) || v.canTip(t, p) || v.canOnly(t, p) || v.canContext(p)
+	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p) || v.canDrawAt(t, p) || v.canTip(t, p) || v.canOnly(t, p) || v.canContext(p) || v.canAccept(t, p)
 }
 
 // canDraw 表示能在这个主题里抽楼（楼主或版主；被禁言了不行）。
@@ -843,6 +848,7 @@ type EditData struct {
 	Title  string
 	Body   string
 	ByMod  bool // 版主在改别人的帖子
+	CanAsk bool // 是自己的普通帖子的 1 楼：最下面能标成求助
 	Errors map[string]string
 }
 
@@ -1170,6 +1176,9 @@ type NewThreadData struct {
 	WagerQuestion string
 	WagerOptions  string
 	WagerCloses   string
+	// 求助：勾上了没有，悬赏填的什么
+	Help   bool
+	Bounty string
 	// 从今日话题点进来时是今天的话题，发出去算话题帖
 	Topic *forum.Topic
 }
@@ -1817,6 +1826,7 @@ type BoardForm struct {
 	Slug, Name, Description, Color string
 	Position                       int
 	Anonymous                      bool
+	Help                           bool
 
 	View, Thread, Reply string // 谁能看、谁能发主题、谁能回帖
 	MinLevel, MinDays   int    // "达到门槛的人"的门槛
@@ -2276,12 +2286,16 @@ func sortEN(s forum.Sort) string {
 		return "FEATURED THREADS"
 	case forum.SortFollow:
 		return "FOLLOWING"
+	case forum.SortHelp:
+		return "HELP WANTED"
 	}
 	return "TRENDING THREADS"
 }
 
-// showTotal 表示节标题上写全站（版块）一共多少主题："精华"和"关注"只是其中一部分，写总数会让人误会。
-func (d ListData) showTotal() bool { return d.Sort != forum.SortFeatured && d.Sort != forum.SortFollow }
+// showTotal 表示节标题上写全站（版块）一共多少主题："精华""关注""待解决"只是其中一部分，写总数会让人误会。
+func (d ListData) showTotal() bool {
+	return d.Sort != forum.SortFeatured && d.Sort != forum.SortFollow && d.Sort != forum.SortHelp
+}
 
 // threadTotal 是当前列表一共有多少主题：版块页用版块的数，首页用全站的数。
 func (d ListData) threadTotal() int {

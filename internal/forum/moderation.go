@@ -11,7 +11,6 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
-	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/markdown"
 )
@@ -22,6 +21,11 @@ var ErrHasReplies = errors.New("forum: thread has replies from others")
 // CanModerate 表示能管理所有版块的帖子：全站版主和管理员。只管某几个版块的版块版主见 CanModerateBoard。
 func CanModerate(u *ent.User) bool {
 	return u != nil && (u.Role == user.RoleModerator || u.Role == user.RoleAdmin)
+}
+
+// CanDelete 表示 u 能删这层楼：能编辑的就能删，被采纳的回复作者自己不能删（见 help.go）。
+func CanDelete(u *ent.User, t *ent.Thread, p *ent.Post) bool {
+	return CanEdit(u, t, p) && (t.AnswerID == nil || *t.AnswerID != p.ID || CanModerateThread(u, t))
 }
 
 // CanEdit 表示 u 能编辑或删除这层楼：作者本人（主题没锁），或者管得了这个版块的版主。已删除的楼层不能编辑。
@@ -311,6 +315,9 @@ func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, r
 			if t.Locked {
 				return ErrLocked
 			}
+			if t.AnswerID != nil && *t.AnswerID == p.ID {
+				return ErrAnswerKept // 悬赏也许已经拿了，不能拿了就删
+			}
 		}
 		if p.DeletedAt != nil {
 			return nil
@@ -385,9 +392,7 @@ func (s *Service) DeleteThread(ctx context.Context, actor *ent.User, threadID in
 			if t.Locked {
 				return ErrLocked
 			}
-			others, err := tx.Post.Query().
-				Where(post.ThreadID(t.ID), post.FloorGT(1), post.DeletedAtIsNil(), post.AuthorIDNEQ(actor.ID)).
-				Exist(ctx)
+			others, err := othersReplied(ctx, tx.Client(), t)
 			if err != nil {
 				return err
 			}

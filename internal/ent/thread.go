@@ -69,6 +69,18 @@ type Thread struct {
 	IsPoll bool `json:"is_poll,omitempty"`
 	// IsWager holds the value of the "is_wager" field.
 	IsWager bool `json:"is_wager,omitempty"`
+	// Help holds the value of the "help" field.
+	Help int `json:"help,omitempty"`
+	// Bounty holds the value of the "bounty" field.
+	Bounty int `json:"bounty,omitempty"`
+	// BountyUntil holds the value of the "bounty_until" field.
+	BountyUntil *time.Time `json:"bounty_until,omitempty"`
+	// AnswerID holds the value of the "answer_id" field.
+	AnswerID *int `json:"answer_id,omitempty"`
+	// HelpBy holds the value of the "help_by" field.
+	HelpBy *int `json:"help_by,omitempty"`
+	// HelpAt holds the value of the "help_at" field.
+	HelpAt *time.Time `json:"help_at,omitempty"`
 	// Anonymous holds the value of the "anonymous" field.
 	Anonymous bool `json:"anonymous,omitempty"`
 	// AnonSeq holds the value of the "anon_seq" field.
@@ -245,11 +257,11 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case thread.FieldHotScore:
 			values[i] = new(sql.NullFloat64)
-		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldFeaturedBy, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldAnonSeq, thread.FieldDeletedBy:
+		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldFeaturedBy, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldHelp, thread.FieldBounty, thread.FieldAnswerID, thread.FieldHelpBy, thread.FieldAnonSeq, thread.FieldDeletedBy:
 			values[i] = new(sql.NullInt64)
 		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor, thread.FieldTopicDay, thread.FieldTopic:
 			values[i] = new(sql.NullString)
-		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldFeaturedAt, thread.FieldLastPostAt, thread.FieldDeletedAt:
+		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldFeaturedAt, thread.FieldLastPostAt, thread.FieldBountyUntil, thread.FieldHelpAt, thread.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -418,6 +430,46 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field is_wager", values[i])
 			} else if value.Valid {
 				_m.IsWager = value.Bool
+			}
+		case thread.FieldHelp:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field help", values[i])
+			} else if value.Valid {
+				_m.Help = int(value.Int64)
+			}
+		case thread.FieldBounty:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field bounty", values[i])
+			} else if value.Valid {
+				_m.Bounty = int(value.Int64)
+			}
+		case thread.FieldBountyUntil:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field bounty_until", values[i])
+			} else if value.Valid {
+				_m.BountyUntil = new(time.Time)
+				*_m.BountyUntil = value.Time
+			}
+		case thread.FieldAnswerID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field answer_id", values[i])
+			} else if value.Valid {
+				_m.AnswerID = new(int)
+				*_m.AnswerID = int(value.Int64)
+			}
+		case thread.FieldHelpBy:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field help_by", values[i])
+			} else if value.Valid {
+				_m.HelpBy = new(int)
+				*_m.HelpBy = int(value.Int64)
+			}
+		case thread.FieldHelpAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field help_at", values[i])
+			} else if value.Valid {
+				_m.HelpAt = new(time.Time)
+				*_m.HelpAt = value.Time
 			}
 		case thread.FieldAnonymous:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -630,6 +682,32 @@ func (_m *Thread) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("is_wager=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsWager))
+	builder.WriteString(", ")
+	builder.WriteString("help=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Help))
+	builder.WriteString(", ")
+	builder.WriteString("bounty=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Bounty))
+	builder.WriteString(", ")
+	if v := _m.BountyUntil; v != nil {
+		builder.WriteString("bounty_until=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.AnswerID; v != nil {
+		builder.WriteString("answer_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.HelpBy; v != nil {
+		builder.WriteString("help_by=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.HelpAt; v != nil {
+		builder.WriteString("help_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("anonymous=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Anonymous))

@@ -80,6 +80,8 @@ type exportThread struct {
 	Anonymous bool       `json:"anonymous,omitempty"`
 	Replies   int        `json:"replies"`
 	Video     string     `json:"video_url,omitempty"`
+	Help      string     `json:"help,omitempty"`   // 求助帖：open 等着解决、solved 解决了、closed 结束了
+	Bounty    int        `json:"bounty,omitempty"` // 挂着的或者已经发出去的悬赏
 	CreatedAt time.Time  `json:"created_at"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 }
@@ -222,7 +224,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	}
 	threads := make([]exportThread, 0, len(ths))
 	for _, t := range ths {
-		et := exportThread{ID: t.ID, Title: t.Title, Anonymous: t.Anonymous, Replies: t.ReplyCount, Video: t.VideoURL, CreatedAt: t.CreatedAt, DeletedAt: t.DeletedAt}
+		et := exportThread{ID: t.ID, Title: t.Title, Anonymous: t.Anonymous, Replies: t.ReplyCount, Video: t.VideoURL, Help: helpName(t.Help), Bounty: t.Bounty, CreatedAt: t.CreatedAt, DeletedAt: t.DeletedAt}
 		if t.Edges.Board != nil {
 			et.Board = t.Edges.Board.Name
 		}

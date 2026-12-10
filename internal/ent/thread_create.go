@@ -345,6 +345,90 @@ func (_c *ThreadCreate) SetNillableIsWager(v *bool) *ThreadCreate {
 	return _c
 }
 
+// SetHelp sets the "help" field.
+func (_c *ThreadCreate) SetHelp(v int) *ThreadCreate {
+	_c.mutation.SetHelp(v)
+	return _c
+}
+
+// SetNillableHelp sets the "help" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableHelp(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetHelp(*v)
+	}
+	return _c
+}
+
+// SetBounty sets the "bounty" field.
+func (_c *ThreadCreate) SetBounty(v int) *ThreadCreate {
+	_c.mutation.SetBounty(v)
+	return _c
+}
+
+// SetNillableBounty sets the "bounty" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableBounty(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetBounty(*v)
+	}
+	return _c
+}
+
+// SetBountyUntil sets the "bounty_until" field.
+func (_c *ThreadCreate) SetBountyUntil(v time.Time) *ThreadCreate {
+	_c.mutation.SetBountyUntil(v)
+	return _c
+}
+
+// SetNillableBountyUntil sets the "bounty_until" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableBountyUntil(v *time.Time) *ThreadCreate {
+	if v != nil {
+		_c.SetBountyUntil(*v)
+	}
+	return _c
+}
+
+// SetAnswerID sets the "answer_id" field.
+func (_c *ThreadCreate) SetAnswerID(v int) *ThreadCreate {
+	_c.mutation.SetAnswerID(v)
+	return _c
+}
+
+// SetNillableAnswerID sets the "answer_id" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableAnswerID(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetAnswerID(*v)
+	}
+	return _c
+}
+
+// SetHelpBy sets the "help_by" field.
+func (_c *ThreadCreate) SetHelpBy(v int) *ThreadCreate {
+	_c.mutation.SetHelpBy(v)
+	return _c
+}
+
+// SetNillableHelpBy sets the "help_by" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableHelpBy(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetHelpBy(*v)
+	}
+	return _c
+}
+
+// SetHelpAt sets the "help_at" field.
+func (_c *ThreadCreate) SetHelpAt(v time.Time) *ThreadCreate {
+	_c.mutation.SetHelpAt(v)
+	return _c
+}
+
+// SetNillableHelpAt sets the "help_at" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableHelpAt(v *time.Time) *ThreadCreate {
+	if v != nil {
+		_c.SetHelpAt(*v)
+	}
+	return _c
+}
+
 // SetAnonymous sets the "anonymous" field.
 func (_c *ThreadCreate) SetAnonymous(v bool) *ThreadCreate {
 	_c.mutation.SetAnonymous(v)
@@ -694,6 +778,14 @@ func (_c *ThreadCreate) defaults() {
 		v := thread.DefaultIsWager
 		_c.mutation.SetIsWager(v)
 	}
+	if _, ok := _c.mutation.Help(); !ok {
+		v := thread.DefaultHelp
+		_c.mutation.SetHelp(v)
+	}
+	if _, ok := _c.mutation.Bounty(); !ok {
+		v := thread.DefaultBounty
+		_c.mutation.SetBounty(v)
+	}
 	if _, ok := _c.mutation.Anonymous(); !ok {
 		v := thread.DefaultAnonymous
 		_c.mutation.SetAnonymous(v)
@@ -831,6 +923,17 @@ func (_c *ThreadCreate) check() error {
 	}
 	if _, ok := _c.mutation.IsWager(); !ok {
 		return &ValidationError{Name: "is_wager", err: errors.New(`ent: missing required field "Thread.is_wager"`)}
+	}
+	if _, ok := _c.mutation.Help(); !ok {
+		return &ValidationError{Name: "help", err: errors.New(`ent: missing required field "Thread.help"`)}
+	}
+	if _, ok := _c.mutation.Bounty(); !ok {
+		return &ValidationError{Name: "bounty", err: errors.New(`ent: missing required field "Thread.bounty"`)}
+	}
+	if v, ok := _c.mutation.Bounty(); ok {
+		if err := thread.BountyValidator(v); err != nil {
+			return &ValidationError{Name: "bounty", err: fmt.Errorf(`ent: validator failed for field "Thread.bounty": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.Anonymous(); !ok {
 		return &ValidationError{Name: "anonymous", err: errors.New(`ent: missing required field "Thread.anonymous"`)}
@@ -975,6 +1078,30 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.IsWager(); ok {
 		_spec.SetField(thread.FieldIsWager, field.TypeBool, value)
 		_node.IsWager = value
+	}
+	if value, ok := _c.mutation.Help(); ok {
+		_spec.SetField(thread.FieldHelp, field.TypeInt, value)
+		_node.Help = value
+	}
+	if value, ok := _c.mutation.Bounty(); ok {
+		_spec.SetField(thread.FieldBounty, field.TypeInt, value)
+		_node.Bounty = value
+	}
+	if value, ok := _c.mutation.BountyUntil(); ok {
+		_spec.SetField(thread.FieldBountyUntil, field.TypeTime, value)
+		_node.BountyUntil = &value
+	}
+	if value, ok := _c.mutation.AnswerID(); ok {
+		_spec.SetField(thread.FieldAnswerID, field.TypeInt, value)
+		_node.AnswerID = &value
+	}
+	if value, ok := _c.mutation.HelpBy(); ok {
+		_spec.SetField(thread.FieldHelpBy, field.TypeInt, value)
+		_node.HelpBy = &value
+	}
+	if value, ok := _c.mutation.HelpAt(); ok {
+		_spec.SetField(thread.FieldHelpAt, field.TypeTime, value)
+		_node.HelpAt = &value
 	}
 	if value, ok := _c.mutation.Anonymous(); ok {
 		_spec.SetField(thread.FieldAnonymous, field.TypeBool, value)
@@ -1577,6 +1704,126 @@ func (u *ThreadUpsert) UpdateIsWager() *ThreadUpsert {
 	return u
 }
 
+// SetHelp sets the "help" field.
+func (u *ThreadUpsert) SetHelp(v int) *ThreadUpsert {
+	u.Set(thread.FieldHelp, v)
+	return u
+}
+
+// UpdateHelp sets the "help" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateHelp() *ThreadUpsert {
+	u.SetExcluded(thread.FieldHelp)
+	return u
+}
+
+// AddHelp adds v to the "help" field.
+func (u *ThreadUpsert) AddHelp(v int) *ThreadUpsert {
+	u.Add(thread.FieldHelp, v)
+	return u
+}
+
+// SetBounty sets the "bounty" field.
+func (u *ThreadUpsert) SetBounty(v int) *ThreadUpsert {
+	u.Set(thread.FieldBounty, v)
+	return u
+}
+
+// UpdateBounty sets the "bounty" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateBounty() *ThreadUpsert {
+	u.SetExcluded(thread.FieldBounty)
+	return u
+}
+
+// AddBounty adds v to the "bounty" field.
+func (u *ThreadUpsert) AddBounty(v int) *ThreadUpsert {
+	u.Add(thread.FieldBounty, v)
+	return u
+}
+
+// SetBountyUntil sets the "bounty_until" field.
+func (u *ThreadUpsert) SetBountyUntil(v time.Time) *ThreadUpsert {
+	u.Set(thread.FieldBountyUntil, v)
+	return u
+}
+
+// UpdateBountyUntil sets the "bounty_until" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateBountyUntil() *ThreadUpsert {
+	u.SetExcluded(thread.FieldBountyUntil)
+	return u
+}
+
+// ClearBountyUntil clears the value of the "bounty_until" field.
+func (u *ThreadUpsert) ClearBountyUntil() *ThreadUpsert {
+	u.SetNull(thread.FieldBountyUntil)
+	return u
+}
+
+// SetAnswerID sets the "answer_id" field.
+func (u *ThreadUpsert) SetAnswerID(v int) *ThreadUpsert {
+	u.Set(thread.FieldAnswerID, v)
+	return u
+}
+
+// UpdateAnswerID sets the "answer_id" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateAnswerID() *ThreadUpsert {
+	u.SetExcluded(thread.FieldAnswerID)
+	return u
+}
+
+// AddAnswerID adds v to the "answer_id" field.
+func (u *ThreadUpsert) AddAnswerID(v int) *ThreadUpsert {
+	u.Add(thread.FieldAnswerID, v)
+	return u
+}
+
+// ClearAnswerID clears the value of the "answer_id" field.
+func (u *ThreadUpsert) ClearAnswerID() *ThreadUpsert {
+	u.SetNull(thread.FieldAnswerID)
+	return u
+}
+
+// SetHelpBy sets the "help_by" field.
+func (u *ThreadUpsert) SetHelpBy(v int) *ThreadUpsert {
+	u.Set(thread.FieldHelpBy, v)
+	return u
+}
+
+// UpdateHelpBy sets the "help_by" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateHelpBy() *ThreadUpsert {
+	u.SetExcluded(thread.FieldHelpBy)
+	return u
+}
+
+// AddHelpBy adds v to the "help_by" field.
+func (u *ThreadUpsert) AddHelpBy(v int) *ThreadUpsert {
+	u.Add(thread.FieldHelpBy, v)
+	return u
+}
+
+// ClearHelpBy clears the value of the "help_by" field.
+func (u *ThreadUpsert) ClearHelpBy() *ThreadUpsert {
+	u.SetNull(thread.FieldHelpBy)
+	return u
+}
+
+// SetHelpAt sets the "help_at" field.
+func (u *ThreadUpsert) SetHelpAt(v time.Time) *ThreadUpsert {
+	u.Set(thread.FieldHelpAt, v)
+	return u
+}
+
+// UpdateHelpAt sets the "help_at" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateHelpAt() *ThreadUpsert {
+	u.SetExcluded(thread.FieldHelpAt)
+	return u
+}
+
+// ClearHelpAt clears the value of the "help_at" field.
+func (u *ThreadUpsert) ClearHelpAt() *ThreadUpsert {
+	u.SetNull(thread.FieldHelpAt)
+	return u
+}
+
 // SetAnonSeq sets the "anon_seq" field.
 func (u *ThreadUpsert) SetAnonSeq(v int) *ThreadUpsert {
 	u.Set(thread.FieldAnonSeq, v)
@@ -2091,6 +2338,146 @@ func (u *ThreadUpsertOne) SetIsWager(v bool) *ThreadUpsertOne {
 func (u *ThreadUpsertOne) UpdateIsWager() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateIsWager()
+	})
+}
+
+// SetHelp sets the "help" field.
+func (u *ThreadUpsertOne) SetHelp(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetHelp(v)
+	})
+}
+
+// AddHelp adds v to the "help" field.
+func (u *ThreadUpsertOne) AddHelp(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddHelp(v)
+	})
+}
+
+// UpdateHelp sets the "help" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateHelp() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateHelp()
+	})
+}
+
+// SetBounty sets the "bounty" field.
+func (u *ThreadUpsertOne) SetBounty(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetBounty(v)
+	})
+}
+
+// AddBounty adds v to the "bounty" field.
+func (u *ThreadUpsertOne) AddBounty(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddBounty(v)
+	})
+}
+
+// UpdateBounty sets the "bounty" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateBounty() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateBounty()
+	})
+}
+
+// SetBountyUntil sets the "bounty_until" field.
+func (u *ThreadUpsertOne) SetBountyUntil(v time.Time) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetBountyUntil(v)
+	})
+}
+
+// UpdateBountyUntil sets the "bounty_until" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateBountyUntil() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateBountyUntil()
+	})
+}
+
+// ClearBountyUntil clears the value of the "bounty_until" field.
+func (u *ThreadUpsertOne) ClearBountyUntil() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearBountyUntil()
+	})
+}
+
+// SetAnswerID sets the "answer_id" field.
+func (u *ThreadUpsertOne) SetAnswerID(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetAnswerID(v)
+	})
+}
+
+// AddAnswerID adds v to the "answer_id" field.
+func (u *ThreadUpsertOne) AddAnswerID(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddAnswerID(v)
+	})
+}
+
+// UpdateAnswerID sets the "answer_id" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateAnswerID() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateAnswerID()
+	})
+}
+
+// ClearAnswerID clears the value of the "answer_id" field.
+func (u *ThreadUpsertOne) ClearAnswerID() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearAnswerID()
+	})
+}
+
+// SetHelpBy sets the "help_by" field.
+func (u *ThreadUpsertOne) SetHelpBy(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetHelpBy(v)
+	})
+}
+
+// AddHelpBy adds v to the "help_by" field.
+func (u *ThreadUpsertOne) AddHelpBy(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddHelpBy(v)
+	})
+}
+
+// UpdateHelpBy sets the "help_by" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateHelpBy() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateHelpBy()
+	})
+}
+
+// ClearHelpBy clears the value of the "help_by" field.
+func (u *ThreadUpsertOne) ClearHelpBy() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearHelpBy()
+	})
+}
+
+// SetHelpAt sets the "help_at" field.
+func (u *ThreadUpsertOne) SetHelpAt(v time.Time) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetHelpAt(v)
+	})
+}
+
+// UpdateHelpAt sets the "help_at" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateHelpAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateHelpAt()
+	})
+}
+
+// ClearHelpAt clears the value of the "help_at" field.
+func (u *ThreadUpsertOne) ClearHelpAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearHelpAt()
 	})
 }
 
@@ -2788,6 +3175,146 @@ func (u *ThreadUpsertBulk) SetIsWager(v bool) *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) UpdateIsWager() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateIsWager()
+	})
+}
+
+// SetHelp sets the "help" field.
+func (u *ThreadUpsertBulk) SetHelp(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetHelp(v)
+	})
+}
+
+// AddHelp adds v to the "help" field.
+func (u *ThreadUpsertBulk) AddHelp(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddHelp(v)
+	})
+}
+
+// UpdateHelp sets the "help" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateHelp() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateHelp()
+	})
+}
+
+// SetBounty sets the "bounty" field.
+func (u *ThreadUpsertBulk) SetBounty(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetBounty(v)
+	})
+}
+
+// AddBounty adds v to the "bounty" field.
+func (u *ThreadUpsertBulk) AddBounty(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddBounty(v)
+	})
+}
+
+// UpdateBounty sets the "bounty" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateBounty() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateBounty()
+	})
+}
+
+// SetBountyUntil sets the "bounty_until" field.
+func (u *ThreadUpsertBulk) SetBountyUntil(v time.Time) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetBountyUntil(v)
+	})
+}
+
+// UpdateBountyUntil sets the "bounty_until" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateBountyUntil() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateBountyUntil()
+	})
+}
+
+// ClearBountyUntil clears the value of the "bounty_until" field.
+func (u *ThreadUpsertBulk) ClearBountyUntil() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearBountyUntil()
+	})
+}
+
+// SetAnswerID sets the "answer_id" field.
+func (u *ThreadUpsertBulk) SetAnswerID(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetAnswerID(v)
+	})
+}
+
+// AddAnswerID adds v to the "answer_id" field.
+func (u *ThreadUpsertBulk) AddAnswerID(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddAnswerID(v)
+	})
+}
+
+// UpdateAnswerID sets the "answer_id" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateAnswerID() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateAnswerID()
+	})
+}
+
+// ClearAnswerID clears the value of the "answer_id" field.
+func (u *ThreadUpsertBulk) ClearAnswerID() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearAnswerID()
+	})
+}
+
+// SetHelpBy sets the "help_by" field.
+func (u *ThreadUpsertBulk) SetHelpBy(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetHelpBy(v)
+	})
+}
+
+// AddHelpBy adds v to the "help_by" field.
+func (u *ThreadUpsertBulk) AddHelpBy(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddHelpBy(v)
+	})
+}
+
+// UpdateHelpBy sets the "help_by" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateHelpBy() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateHelpBy()
+	})
+}
+
+// ClearHelpBy clears the value of the "help_by" field.
+func (u *ThreadUpsertBulk) ClearHelpBy() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearHelpBy()
+	})
+}
+
+// SetHelpAt sets the "help_at" field.
+func (u *ThreadUpsertBulk) SetHelpAt(v time.Time) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetHelpAt(v)
+	})
+}
+
+// UpdateHelpAt sets the "help_at" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateHelpAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateHelpAt()
+	})
+}
+
+// ClearHelpAt clears the value of the "help_at" field.
+func (u *ThreadUpsertBulk) ClearHelpAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearHelpAt()
 	})
 }
 

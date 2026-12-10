@@ -117,6 +117,10 @@ const (
 	ActionThreadUnfeature Action = "thread_unfeature"
 	ActionReviewApprove   Action = "review_approve"
 	ActionReviewReject    Action = "review_reject"
+	ActionHelpOpen        Action = "help_open"
+	ActionHelpAccept      Action = "help_accept"
+	ActionHelpClose       Action = "help_close"
+	ActionHelpDrop        Action = "help_drop"
 )
 
 func (a Action) String() string {
@@ -126,7 +130,7 @@ func (a Action) String() string {
 // ActionValidator is a validator for the "action" field enum values. It is called by the builders before save.
 func ActionValidator(a Action) error {
 	switch a {
-	case ActionThreadPin, ActionThreadUnpin, ActionThreadLock, ActionThreadUnlock, ActionThreadMove, ActionThreadDelete, ActionThreadRestore, ActionThreadEdit, ActionPostDelete, ActionPostRestore, ActionPostEdit, ActionUserRole, ActionUserMute, ActionUserBan, ActionUserUnban, ActionUserPurge, ActionReportDismiss, ActionUserResetLink, ActionUserVerify, ActionCommentDelete, ActionUserTitle, ActionPollClose, ActionUserCoins, ActionWagerClose, ActionWagerSettle, ActionWagerVoid, ActionBoardModAdd, ActionBoardModRemove, ActionThreadFeature, ActionThreadUnfeature, ActionReviewApprove, ActionReviewReject:
+	case ActionThreadPin, ActionThreadUnpin, ActionThreadLock, ActionThreadUnlock, ActionThreadMove, ActionThreadDelete, ActionThreadRestore, ActionThreadEdit, ActionPostDelete, ActionPostRestore, ActionPostEdit, ActionUserRole, ActionUserMute, ActionUserBan, ActionUserUnban, ActionUserPurge, ActionReportDismiss, ActionUserResetLink, ActionUserVerify, ActionCommentDelete, ActionUserTitle, ActionPollClose, ActionUserCoins, ActionWagerClose, ActionWagerSettle, ActionWagerVoid, ActionBoardModAdd, ActionBoardModRemove, ActionThreadFeature, ActionThreadUnfeature, ActionReviewApprove, ActionReviewReject, ActionHelpOpen, ActionHelpAccept, ActionHelpClose, ActionHelpDrop:
 		return nil
 	default:
 		return fmt.Errorf("modlog: invalid enum value for action field: %q", a)

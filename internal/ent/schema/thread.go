@@ -48,6 +48,19 @@ func (Thread) Fields() []ent.Field {
 		field.Bool("is_poll").Default(false),
 		// 有没有竞猜（wagers 表里有这个主题的一行），列表里标"竞猜"用。
 		field.Bool("is_wager").Default(false),
+		// 求助帖（见 forum/help.go）：0 不是求助帖，1 等着解决，2 解决了，3 没有采纳就结束了。
+		// 用数字，下面索引的条件在两种数据库里写法才一样：文字的条件 PostgreSQL 会改写成带类型的，
+		// 迁移时每次启动都当成改过了，删掉重建。
+		field.Int("help").Default(0),
+		// 悬赏多少星砂。等着解决时是从楼主那里扣下、托管在这里的；解决了时是发给答的人的数，退回给楼主了就是 0。
+		// 到了 bounty_until 还没采纳，每小时的后台任务退给楼主。
+		field.Int("bounty").Default(0).NonNegative(),
+		field.Time("bounty_until").Optional().Nillable(),
+		// 采纳的是哪层楼。不建外键：楼层只做软删除。
+		field.Int("answer_id").Optional().Nillable(),
+		// 谁采纳、结束的（不是楼主就是版主），什么时候。
+		field.Int("help_by").Optional().Nillable(),
+		field.Time("help_at").Optional().Nillable(),
 		// 从首页"今日话题"发的帖：哪一天（站点时区，2006-01-02）的哪个话题。不是话题帖时都是空的。
 		// anonymous 是匿名主题：在匿名版块发的帖子，主题里所有楼层和楼中楼都用代号显示（见 AnonAlias）。
 		// 发帖时定下来，以后改版块设置、移动主题都不变，免得已经匿名发的东西露出名字。
@@ -94,5 +107,9 @@ func (Thread) Indexes() []ent.Index {
 		index.Fields("pinned", "hot_score", "id"),
 		index.Fields("pinned", "last_post_at", "id"),
 		index.Fields("pinned", "created_at", "id"),
+		// "待解决"：只收还没解决的求助帖，别的主题不占地方，回帖时也不用跟着改。第二个给单个版块用，
+		// 带上删除时间，数据库才会挑它：不带的话 SQLite 会去用别的按版块的索引，把整个版块翻一遍。
+		index.Fields("last_post_at", "id").StorageKey("thread_help_open").Annotations(entsql.IndexWhere("help = 1")),
+		index.Fields("board_id", "deleted_at", "last_post_at", "id").StorageKey("thread_help_board").Annotations(entsql.IndexWhere("help = 1")),
 	}
 }

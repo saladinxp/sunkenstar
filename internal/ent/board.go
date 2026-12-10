@@ -33,6 +33,8 @@ type Board struct {
 	Position int `json:"position,omitempty"`
 	// Anonymous holds the value of the "anonymous" field.
 	Anonymous bool `json:"anonymous,omitempty"`
+	// Help holds the value of the "help" field.
+	Help bool `json:"help,omitempty"`
 	// ViewAccess holds the value of the "view_access" field.
 	ViewAccess board.ViewAccess `json:"view_access,omitempty"`
 	// ThreadAccess holds the value of the "thread_access" field.
@@ -76,7 +78,7 @@ func (*Board) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case board.FieldAnonymous:
+		case board.FieldAnonymous, board.FieldHelp:
 			values[i] = new(sql.NullBool)
 		case board.FieldID, board.FieldPosition, board.FieldMinLevel, board.FieldMinDays, board.FieldThreadCount:
 			values[i] = new(sql.NullInt64)
@@ -152,6 +154,12 @@ func (_m *Board) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field anonymous", values[i])
 			} else if value.Valid {
 				_m.Anonymous = value.Bool
+			}
+		case board.FieldHelp:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field help", values[i])
+			} else if value.Valid {
+				_m.Help = value.Bool
 			}
 		case board.FieldViewAccess:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -259,6 +267,9 @@ func (_m *Board) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("anonymous=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Anonymous))
+	builder.WriteString(", ")
+	builder.WriteString("help=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Help))
 	builder.WriteString(", ")
 	builder.WriteString("view_access=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ViewAccess))

@@ -501,6 +501,15 @@ func (s *Service) softDeleteThread(ctx context.Context, tx *ent.Tx, actor *ent.U
 	if err != nil {
 		return nil, err
 	}
+	// 挂着的悬赏退给楼主。以后恢复了还是等着解决，只是没有悬赏了。
+	if t.Help == HelpOpen && t.Bounty > 0 {
+		if err := s.refundBounty(ctx, tx, t, s.Now()); err != nil {
+			return nil, err
+		}
+		if t, err = tx.Thread.UpdateOneID(t.ID).SetBounty(0).ClearBountyUntil().Save(ctx); err != nil {
+			return nil, err
+		}
+	}
 	// 删主题只扣回发主题得的经验，里面别人的回帖不扣。先扣经验（锁用户）再改主题数（锁版块），先后见 locks.go。
 	if !t.Anonymous {
 		if first, err := firstPostID(ctx, tx, t.ID); err != nil {

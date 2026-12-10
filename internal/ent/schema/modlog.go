@@ -10,7 +10,8 @@ import (
 )
 
 // ModLog 是管理日志：版主和管理员对别人内容的每一次操作（置顶、锁定、移动、删除、恢复、编辑、任免版主、
-// 禁言封禁、忽略举报、给别人生成重置密码的链接、删别人的楼中楼、先审后发的通过和驳回）。
+// 禁言封禁、忽略举报、给别人生成重置密码的链接、删别人的楼中楼、先审后发的通过和驳回、
+// 替楼主处理求助帖）。
 // 目标只记 ID 和当时的标题或用户名，不建外键：日志要比它指向的东西活得久。
 type ModLog struct{ ent.Schema }
 
@@ -29,6 +30,7 @@ func (ModLog) Fields() []ent.Field {
 			"report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins",
 			"wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature",
 			"review_approve", "review_reject",
+			"help_open", "help_accept", "help_close", "help_drop",
 		).Immutable(),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.Int("floor").Optional().Nillable().Immutable(),

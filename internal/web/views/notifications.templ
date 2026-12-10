@@ -89,6 +89,11 @@ templ notifItem(n *ent.Notification) {
 				<span class="av notif-ok" aria-hidden="true">
 					@heldGlyph("ok")
 				</span>
+			} else if n.Kind == notification.KindBountyBack {
+				// 悬赏到期退回也不是谁做的，头像换成星砂
+				<span class="av notif-bounty" aria-hidden="true">
+					@coinGlyph("18")
+				</span>
 			} else {
 				<span class={ w.avClass("") } aria-hidden="true">{ w.glyph() }</span>
 			}
@@ -99,6 +104,8 @@ templ notifItem(n *ent.Notification) {
 						<b>{ i18n.T(ctx, "sunk.today") }</b>
 					} else if n.Kind == notification.KindApproved {
 						<b>{ i18n.T(ctx, "review.notif_who") }</b>
+					} else if n.Kind == notification.KindBountyBack {
+						<b>{ i18n.T(ctx, "help.bounty") }</b>
 					} else {
 						if w.Anon {
 							<b class="anon-name">{ w.Name }</b>

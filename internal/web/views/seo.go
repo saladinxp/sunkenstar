@@ -165,7 +165,49 @@ const (
 	ldCommentText = 1000 // 每条回复最多放多少字
 )
 
-// threadLD 是帖子页的结构化数据：一个讨论帖（1 楼）带着这一页的回复，再加一条面包屑。
+// helpLD 是求助帖第一页的结构化数据：一个问题和它的答案，搜索结果里能直接看到采纳的是哪个。
+// 还没有别人回答时返回 nil（没有答案的问答页搜索引擎不收），照普通讨论帖写。
+func helpLD(ctx context.Context, p Page, d ThreadData, post ld) ld {
+	t := d.Thread
+	if t.Help == 0 || d.Page > 1 {
+		return nil
+	}
+	answer := func(a *ent.Post) ld {
+		n := 0
+		for _, rc := range d.Reactions[a.ID] {
+			n += rc.Count
+		}
+		return ld{
+			"@type": "Answer", "text": ldText(a.BodyHTML, ldCommentText), "url": p.Abs(floorURL(t.ID, a.Floor)),
+			"datePublished": ldTime(a.CreatedAt), "upvoteCount": n, "author": ldPerson(ctx, p, t, a.Edges.Author),
+		}
+	}
+	q := ld{
+		"@type": "Question", "name": t.Title, "text": post["text"], "answerCount": t.ReplyCount, "upvoteCount": t.ReactionCount,
+		"datePublished": post["datePublished"], "author": post["author"],
+	}
+	accepted := 0
+	if h := d.Viewer.Help; h.IsSolved() && h.Answer != nil {
+		accepted = h.Answer.ID
+		q["acceptedAnswer"] = answer(h.Answer)
+	}
+	var others []ld
+	for _, a := range d.Posts {
+		// 楼主自己的回复是补充，不是答案。
+		if a.Floor > 1 && a.DeletedAt == nil && a.ID != accepted && a.AuthorID != t.AuthorID {
+			others = append(others, answer(a))
+		}
+	}
+	if len(others) > 0 {
+		q["suggestedAnswer"] = others
+	}
+	if accepted == 0 && len(others) == 0 {
+		return nil
+	}
+	return ld{"@type": "QAPage", "@id": p.Abs(threadURL(t.ID)) + "#post", "mainEntity": q}
+}
+
+// threadLD 是帖子页的结构化数据：一个讨论帖（1 楼）带着这一页的回复，再加一条面包屑。求助帖见 helpLD。
 // 匿名主题里的人用代号，不带个人主页。1 楼被删了就不写讨论帖，只留面包屑。
 func threadLD(ctx context.Context, p Page, d ThreadData) templ.Component {
 	t := d.Thread
@@ -222,6 +264,9 @@ func threadLD(ctx context.Context, p Page, d ThreadData) templ.Component {
 		}
 		if len(comments) > 0 {
 			post["comment"] = comments
+		}
+		if qa := helpLD(ctx, p, d, post); qa != nil {
+			post = qa
 		}
 		graph = append([]ld{post}, graph...)
 	}

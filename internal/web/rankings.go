@@ -90,6 +90,7 @@ func (s *Server) forgetShared() {
 	s.hot.forget()
 	s.stats.forget()
 	s.sitemaps.forget()
+	s.helped.forget()
 	s.forgetGuest()
 }
 

@@ -88,6 +88,9 @@ templ HeldCardItem(c HeldCard) {
 			if t := heldPollText(ctx, h); t != "" {
 				<p class="held-extra">{ t }</p>
 			}
+			if t := heldHelpText(ctx, h); t != "" {
+				<p class="held-extra">{ t }</p>
+			}
 		</div>
 		if words := forum.HeldFlagged(h); len(words) > 0 {
 			<p class="held-flagged">
@@ -289,6 +292,9 @@ templ heldMineItem(v HeldView) {
 		<div class="post-body held-body">
 			@templ.Raw(v.HTML)
 		</div>
+		if t := heldHelpText(ctx, h); t != "" && !heldRejected(h) {
+			<p class="held-extra">{ t }</p>
+		}
 		if heldRejected(h) {
 			@heldReason(h)
 			<details class="held-src">
@@ -356,6 +362,9 @@ templ HeldReply(v HeldView, next string) {
 			<div class="post-body">
 				@templ.Raw(v.HTML)
 			</div>
+			if t := heldHelpText(ctx, h); t != "" && !heldRejected(h) {
+				<p class="held-extra">{ t }</p>
+			}
 			<footer class="post-foot">
 				<span class="post-acts">
 					@heldWithdraw(h, next)

@@ -62,6 +62,18 @@ const (
 	FieldIsPoll = "is_poll"
 	// FieldIsWager holds the string denoting the is_wager field in the database.
 	FieldIsWager = "is_wager"
+	// FieldHelp holds the string denoting the help field in the database.
+	FieldHelp = "help"
+	// FieldBounty holds the string denoting the bounty field in the database.
+	FieldBounty = "bounty"
+	// FieldBountyUntil holds the string denoting the bounty_until field in the database.
+	FieldBountyUntil = "bounty_until"
+	// FieldAnswerID holds the string denoting the answer_id field in the database.
+	FieldAnswerID = "answer_id"
+	// FieldHelpBy holds the string denoting the help_by field in the database.
+	FieldHelpBy = "help_by"
+	// FieldHelpAt holds the string denoting the help_at field in the database.
+	FieldHelpAt = "help_at"
 	// FieldAnonymous holds the string denoting the anonymous field in the database.
 	FieldAnonymous = "anonymous"
 	// FieldAnonSeq holds the string denoting the anon_seq field in the database.
@@ -213,6 +225,12 @@ var Columns = []string{
 	FieldVideoCoverFor,
 	FieldIsPoll,
 	FieldIsWager,
+	FieldHelp,
+	FieldBounty,
+	FieldBountyUntil,
+	FieldAnswerID,
+	FieldHelpBy,
+	FieldHelpAt,
 	FieldAnonymous,
 	FieldAnonSeq,
 	FieldTopicDay,
@@ -292,6 +310,12 @@ var (
 	DefaultIsPoll bool
 	// DefaultIsWager holds the default value on creation for the "is_wager" field.
 	DefaultIsWager bool
+	// DefaultHelp holds the default value on creation for the "help" field.
+	DefaultHelp int
+	// DefaultBounty holds the default value on creation for the "bounty" field.
+	DefaultBounty int
+	// BountyValidator is a validator for the "bounty" field. It is called by the builders before save.
+	BountyValidator func(int) error
 	// DefaultAnonymous holds the default value on creation for the "anonymous" field.
 	DefaultAnonymous bool
 	// DefaultAnonSeq holds the default value on creation for the "anon_seq" field.
@@ -434,6 +458,36 @@ func ByIsPoll(opts ...sql.OrderTermOption) OrderOption {
 // ByIsWager orders the results by the is_wager field.
 func ByIsWager(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldIsWager, opts...).ToFunc()
+}
+
+// ByHelp orders the results by the help field.
+func ByHelp(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldHelp, opts...).ToFunc()
+}
+
+// ByBounty orders the results by the bounty field.
+func ByBounty(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBounty, opts...).ToFunc()
+}
+
+// ByBountyUntil orders the results by the bounty_until field.
+func ByBountyUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBountyUntil, opts...).ToFunc()
+}
+
+// ByAnswerID orders the results by the answer_id field.
+func ByAnswerID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAnswerID, opts...).ToFunc()
+}
+
+// ByHelpBy orders the results by the help_by field.
+func ByHelpBy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldHelpBy, opts...).ToFunc()
+}
+
+// ByHelpAt orders the results by the help_at field.
+func ByHelpAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldHelpAt, opts...).ToFunc()
 }
 
 // ByAnonymous orders the results by the anonymous field.

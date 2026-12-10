@@ -127,6 +127,20 @@ func (_u *BoardUpdate) SetNillableAnonymous(v *bool) *BoardUpdate {
 	return _u
 }
 
+// SetHelp sets the "help" field.
+func (_u *BoardUpdate) SetHelp(v bool) *BoardUpdate {
+	_u.mutation.SetHelp(v)
+	return _u
+}
+
+// SetNillableHelp sets the "help" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableHelp(v *bool) *BoardUpdate {
+	if v != nil {
+		_u.SetHelp(*v)
+	}
+	return _u
+}
+
 // SetViewAccess sets the "view_access" field.
 func (_u *BoardUpdate) SetViewAccess(v board.ViewAccess) *BoardUpdate {
 	_u.mutation.SetViewAccess(v)
@@ -425,6 +439,9 @@ func (_u *BoardUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Anonymous(); ok {
 		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.Help(); ok {
+		_spec.SetField(board.FieldHelp, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.ViewAccess(); ok {
 		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)
 	}
@@ -615,6 +632,20 @@ func (_u *BoardUpdateOne) SetAnonymous(v bool) *BoardUpdateOne {
 func (_u *BoardUpdateOne) SetNillableAnonymous(v *bool) *BoardUpdateOne {
 	if v != nil {
 		_u.SetAnonymous(*v)
+	}
+	return _u
+}
+
+// SetHelp sets the "help" field.
+func (_u *BoardUpdateOne) SetHelp(v bool) *BoardUpdateOne {
+	_u.mutation.SetHelp(v)
+	return _u
+}
+
+// SetNillableHelp sets the "help" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableHelp(v *bool) *BoardUpdateOne {
+	if v != nil {
+		_u.SetHelp(*v)
 	}
 	return _u
 }
@@ -946,6 +977,9 @@ func (_u *BoardUpdateOne) sqlSave(ctx context.Context) (_node *Board, err error)
 	}
 	if value, ok := _u.mutation.Anonymous(); ok {
 		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Help(); ok {
+		_spec.SetField(board.FieldHelp, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.ViewAccess(); ok {
 		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)

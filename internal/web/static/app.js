@@ -67,13 +67,15 @@
     });
   }
 
-  // 发帖页换版块：选的是匿名版块时显示"这是匿名版块"的提示。
+  // 发帖页换版块：选的是匿名版块时显示"这是匿名版块"的提示；选的是求助版时不用勾"求助"。
   document.addEventListener("change", function (e) {
     var sel = e.target;
     if (sel.id !== "board" || !sel.form) return;
     var note = sel.form.querySelector("[data-anon-note]");
     var opt = sel.options[sel.selectedIndex];
     if (note) note.hidden = !(opt && opt.hasAttribute("data-anon"));
+    var help = sel.form.querySelector("[data-help-compose]");
+    if (help) help.toggleAttribute("data-forced", !!(opt && opt.hasAttribute("data-help")));
   });
 
   document.addEventListener("click", function (e) {

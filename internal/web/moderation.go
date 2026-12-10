@@ -65,6 +65,7 @@ func (s *Server) editForm(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) renderEdit(w http.ResponseWriter, r *http.Request, d views.EditData, status int) {
 	d.ByMod = currentUser(r.Context()).ID != d.Post.AuthorID
+	d.CanAsk = !d.ByMod && d.Post.Floor == 1 && d.Thread.Help == 0
 	s.render(w, r, status, views.EditPostPage(s.page(r, i18n.T(r.Context(), "edit.heading")), d))
 }
 
@@ -112,6 +113,9 @@ func (s *Server) deletePost(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, forum.ErrHasReplies):
 		s.errorMsg(w, r, http.StatusConflict, "err.has_replies")
+		return
+	case errors.Is(err, forum.ErrAnswerKept):
+		s.errorMsg(w, r, http.StatusConflict, "err.answer_kept")
 		return
 	case errors.Is(err, forum.ErrLocked):
 		s.errorMsg(w, r, http.StatusForbidden, "err.locked_edit")
@@ -256,6 +260,9 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 		}
 	}
 	if v.Badges, err = s.svc.BadgeIcons(ctx, authors, views.PostBadges); err != nil {
+		return v, err
+	}
+	if v.Help, err = s.svc.Help(ctx, t, v.User); err != nil {
 		return v, err
 	}
 	if v.User == nil {

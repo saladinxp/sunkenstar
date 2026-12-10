@@ -119,6 +119,20 @@ func (_c *BoardCreate) SetNillableAnonymous(v *bool) *BoardCreate {
 	return _c
 }
 
+// SetHelp sets the "help" field.
+func (_c *BoardCreate) SetHelp(v bool) *BoardCreate {
+	_c.mutation.SetHelp(v)
+	return _c
+}
+
+// SetNillableHelp sets the "help" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableHelp(v *bool) *BoardCreate {
+	if v != nil {
+		_c.SetHelp(*v)
+	}
+	return _c
+}
+
 // SetViewAccess sets the "view_access" field.
 func (_c *BoardCreate) SetViewAccess(v board.ViewAccess) *BoardCreate {
 	_c.mutation.SetViewAccess(v)
@@ -291,6 +305,10 @@ func (_c *BoardCreate) defaults() {
 		v := board.DefaultAnonymous
 		_c.mutation.SetAnonymous(v)
 	}
+	if _, ok := _c.mutation.Help(); !ok {
+		v := board.DefaultHelp
+		_c.mutation.SetHelp(v)
+	}
 	if _, ok := _c.mutation.ViewAccess(); !ok {
 		v := board.DefaultViewAccess
 		_c.mutation.SetViewAccess(v)
@@ -366,6 +384,9 @@ func (_c *BoardCreate) check() error {
 	}
 	if _, ok := _c.mutation.Anonymous(); !ok {
 		return &ValidationError{Name: "anonymous", err: errors.New(`ent: missing required field "Board.anonymous"`)}
+	}
+	if _, ok := _c.mutation.Help(); !ok {
+		return &ValidationError{Name: "help", err: errors.New(`ent: missing required field "Board.help"`)}
 	}
 	if _, ok := _c.mutation.ViewAccess(); !ok {
 		return &ValidationError{Name: "view_access", err: errors.New(`ent: missing required field "Board.view_access"`)}
@@ -481,6 +502,10 @@ func (_c *BoardCreate) createSpec() (*Board, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Anonymous(); ok {
 		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)
 		_node.Anonymous = value
+	}
+	if value, ok := _c.mutation.Help(); ok {
+		_spec.SetField(board.FieldHelp, field.TypeBool, value)
+		_node.Help = value
 	}
 	if value, ok := _c.mutation.ViewAccess(); ok {
 		_spec.SetField(board.FieldViewAccess, field.TypeEnum, value)
@@ -665,6 +690,18 @@ func (u *BoardUpsert) SetAnonymous(v bool) *BoardUpsert {
 // UpdateAnonymous sets the "anonymous" field to the value that was provided on create.
 func (u *BoardUpsert) UpdateAnonymous() *BoardUpsert {
 	u.SetExcluded(board.FieldAnonymous)
+	return u
+}
+
+// SetHelp sets the "help" field.
+func (u *BoardUpsert) SetHelp(v bool) *BoardUpsert {
+	u.Set(board.FieldHelp, v)
+	return u
+}
+
+// UpdateHelp sets the "help" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateHelp() *BoardUpsert {
+	u.SetExcluded(board.FieldHelp)
 	return u
 }
 
@@ -917,6 +954,20 @@ func (u *BoardUpsertOne) SetAnonymous(v bool) *BoardUpsertOne {
 func (u *BoardUpsertOne) UpdateAnonymous() *BoardUpsertOne {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateAnonymous()
+	})
+}
+
+// SetHelp sets the "help" field.
+func (u *BoardUpsertOne) SetHelp(v bool) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetHelp(v)
+	})
+}
+
+// UpdateHelp sets the "help" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateHelp() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateHelp()
 	})
 }
 
@@ -1352,6 +1403,20 @@ func (u *BoardUpsertBulk) SetAnonymous(v bool) *BoardUpsertBulk {
 func (u *BoardUpsertBulk) UpdateAnonymous() *BoardUpsertBulk {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateAnonymous()
+	})
+}
+
+// SetHelp sets the "help" field.
+func (u *BoardUpsertBulk) SetHelp(v bool) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetHelp(v)
+	})
+}
+
+// UpdateHelp sets the "help" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateHelp() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateHelp()
 	})
 }
 

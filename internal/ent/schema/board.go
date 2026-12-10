@@ -23,6 +23,8 @@ func (Board) Fields() []ent.Field {
 		field.Int("position").Default(0),
 		// anonymous 是匿名版块：在这里发的新主题是匿名主题（见 Thread 的 anonymous）。
 		field.Bool("anonymous").Default(false),
+		// help 是求助版：在这里发的新主题都是求助帖（见 Thread 的 help）。
+		field.Bool("help").Default(false),
 		// 谁能看、谁能发主题、谁能回帖（见 forum/access.go）。版主和管理员不受限制。
 		// view_access：all 所有人，members 登录的人，staff 只有版主。
 		field.Enum("view_access").Values("all", "members", "staff").Default("all"),

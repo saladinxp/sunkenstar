@@ -3,6 +3,7 @@ package forum
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -444,6 +445,7 @@ func (s *Service) VoidStaleWagers(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	n := 0
+	var errs []error // 一场出错不耽误别的
 	for _, id := range ids {
 		voided := false
 		err := s.tx(ctx, func(tx *ent.Tx) error {
@@ -457,14 +459,16 @@ func (s *Service) VoidStaleWagers(ctx context.Context) (int, error) {
 			voided = true
 			return s.endWager(ctx, tx, w, 0, nil)
 		})
-		if err != nil {
-			return n, err
-		}
-		if voided {
+		switch {
+		case ctx.Err() != nil:
+			return n, ctx.Err()
+		case err != nil:
+			errs = append(errs, fmt.Errorf("主题 %d：%w", id, err))
+		case voided:
 			n++
 		}
 	}
-	return n, nil
+	return n, errors.Join(errs...)
 }
 
 // endWager 在事务里结束竞猜：win 不为空是开奖，为空是作废。by 是开奖或作废的人，0 是自动作废。

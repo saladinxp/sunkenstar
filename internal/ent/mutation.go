@@ -1289,6 +1289,7 @@ type BoardMutation struct {
 	position        *int
 	addposition     *int
 	anonymous       *bool
+	help            *bool
 	view_access     *board.ViewAccess
 	thread_access   *board.ThreadAccess
 	reply_access    *board.ReplyAccess
@@ -1714,6 +1715,42 @@ func (m *BoardMutation) ResetAnonymous() {
 	m.anonymous = nil
 }
 
+// SetHelp sets the "help" field.
+func (m *BoardMutation) SetHelp(b bool) {
+	m.help = &b
+}
+
+// Help returns the value of the "help" field in the mutation.
+func (m *BoardMutation) Help() (r bool, exists bool) {
+	v := m.help
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHelp returns the old "help" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldHelp(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHelp is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHelp requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHelp: %w", err)
+	}
+	return oldValue.Help, nil
+}
+
+// ResetHelp resets all changes to the "help" field.
+func (m *BoardMutation) ResetHelp() {
+	m.help = nil
+}
+
 // SetViewAccess sets the "view_access" field.
 func (m *BoardMutation) SetViewAccess(ba board.ViewAccess) {
 	m.view_access = &ba
@@ -2114,7 +2151,7 @@ func (m *BoardMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BoardMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.created_at != nil {
 		fields = append(fields, board.FieldCreatedAt)
 	}
@@ -2138,6 +2175,9 @@ func (m *BoardMutation) Fields() []string {
 	}
 	if m.anonymous != nil {
 		fields = append(fields, board.FieldAnonymous)
+	}
+	if m.help != nil {
+		fields = append(fields, board.FieldHelp)
 	}
 	if m.view_access != nil {
 		fields = append(fields, board.FieldViewAccess)
@@ -2184,6 +2224,8 @@ func (m *BoardMutation) Field(name string) (ent.Value, bool) {
 		return m.Position()
 	case board.FieldAnonymous:
 		return m.Anonymous()
+	case board.FieldHelp:
+		return m.Help()
 	case board.FieldViewAccess:
 		return m.ViewAccess()
 	case board.FieldThreadAccess:
@@ -2223,6 +2265,8 @@ func (m *BoardMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldPosition(ctx)
 	case board.FieldAnonymous:
 		return m.OldAnonymous(ctx)
+	case board.FieldHelp:
+		return m.OldHelp(ctx)
 	case board.FieldViewAccess:
 		return m.OldViewAccess(ctx)
 	case board.FieldThreadAccess:
@@ -2301,6 +2345,13 @@ func (m *BoardMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAnonymous(v)
+		return nil
+	case board.FieldHelp:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHelp(v)
 		return nil
 	case board.FieldViewAccess:
 		v, ok := value.(board.ViewAccess)
@@ -2474,6 +2525,9 @@ func (m *BoardMutation) ResetField(name string) error {
 		return nil
 	case board.FieldAnonymous:
 		m.ResetAnonymous()
+		return nil
+	case board.FieldHelp:
+		m.ResetHelp()
 		return nil
 	case board.FieldViewAccess:
 		m.ResetViewAccess()
@@ -27223,6 +27277,16 @@ type ThreadMutation struct {
 	video_cover_for     *string
 	is_poll             *bool
 	is_wager            *bool
+	help                *int
+	addhelp             *int
+	bounty              *int
+	addbounty           *int
+	bounty_until        *time.Time
+	answer_id           *int
+	addanswer_id        *int
+	help_by             *int
+	addhelp_by          *int
+	help_at             *time.Time
 	anonymous           *bool
 	anon_seq            *int
 	addanon_seq         *int
@@ -28390,6 +28454,356 @@ func (m *ThreadMutation) ResetIsWager() {
 	m.is_wager = nil
 }
 
+// SetHelp sets the "help" field.
+func (m *ThreadMutation) SetHelp(i int) {
+	m.help = &i
+	m.addhelp = nil
+}
+
+// Help returns the value of the "help" field in the mutation.
+func (m *ThreadMutation) Help() (r int, exists bool) {
+	v := m.help
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHelp returns the old "help" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldHelp(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHelp is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHelp requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHelp: %w", err)
+	}
+	return oldValue.Help, nil
+}
+
+// AddHelp adds i to the "help" field.
+func (m *ThreadMutation) AddHelp(i int) {
+	if m.addhelp != nil {
+		*m.addhelp += i
+	} else {
+		m.addhelp = &i
+	}
+}
+
+// AddedHelp returns the value that was added to the "help" field in this mutation.
+func (m *ThreadMutation) AddedHelp() (r int, exists bool) {
+	v := m.addhelp
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetHelp resets all changes to the "help" field.
+func (m *ThreadMutation) ResetHelp() {
+	m.help = nil
+	m.addhelp = nil
+}
+
+// SetBounty sets the "bounty" field.
+func (m *ThreadMutation) SetBounty(i int) {
+	m.bounty = &i
+	m.addbounty = nil
+}
+
+// Bounty returns the value of the "bounty" field in the mutation.
+func (m *ThreadMutation) Bounty() (r int, exists bool) {
+	v := m.bounty
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBounty returns the old "bounty" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldBounty(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBounty is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBounty requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBounty: %w", err)
+	}
+	return oldValue.Bounty, nil
+}
+
+// AddBounty adds i to the "bounty" field.
+func (m *ThreadMutation) AddBounty(i int) {
+	if m.addbounty != nil {
+		*m.addbounty += i
+	} else {
+		m.addbounty = &i
+	}
+}
+
+// AddedBounty returns the value that was added to the "bounty" field in this mutation.
+func (m *ThreadMutation) AddedBounty() (r int, exists bool) {
+	v := m.addbounty
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBounty resets all changes to the "bounty" field.
+func (m *ThreadMutation) ResetBounty() {
+	m.bounty = nil
+	m.addbounty = nil
+}
+
+// SetBountyUntil sets the "bounty_until" field.
+func (m *ThreadMutation) SetBountyUntil(t time.Time) {
+	m.bounty_until = &t
+}
+
+// BountyUntil returns the value of the "bounty_until" field in the mutation.
+func (m *ThreadMutation) BountyUntil() (r time.Time, exists bool) {
+	v := m.bounty_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBountyUntil returns the old "bounty_until" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldBountyUntil(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBountyUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBountyUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBountyUntil: %w", err)
+	}
+	return oldValue.BountyUntil, nil
+}
+
+// ClearBountyUntil clears the value of the "bounty_until" field.
+func (m *ThreadMutation) ClearBountyUntil() {
+	m.bounty_until = nil
+	m.clearedFields[thread.FieldBountyUntil] = struct{}{}
+}
+
+// BountyUntilCleared returns if the "bounty_until" field was cleared in this mutation.
+func (m *ThreadMutation) BountyUntilCleared() bool {
+	_, ok := m.clearedFields[thread.FieldBountyUntil]
+	return ok
+}
+
+// ResetBountyUntil resets all changes to the "bounty_until" field.
+func (m *ThreadMutation) ResetBountyUntil() {
+	m.bounty_until = nil
+	delete(m.clearedFields, thread.FieldBountyUntil)
+}
+
+// SetAnswerID sets the "answer_id" field.
+func (m *ThreadMutation) SetAnswerID(i int) {
+	m.answer_id = &i
+	m.addanswer_id = nil
+}
+
+// AnswerID returns the value of the "answer_id" field in the mutation.
+func (m *ThreadMutation) AnswerID() (r int, exists bool) {
+	v := m.answer_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnswerID returns the old "answer_id" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldAnswerID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnswerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnswerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnswerID: %w", err)
+	}
+	return oldValue.AnswerID, nil
+}
+
+// AddAnswerID adds i to the "answer_id" field.
+func (m *ThreadMutation) AddAnswerID(i int) {
+	if m.addanswer_id != nil {
+		*m.addanswer_id += i
+	} else {
+		m.addanswer_id = &i
+	}
+}
+
+// AddedAnswerID returns the value that was added to the "answer_id" field in this mutation.
+func (m *ThreadMutation) AddedAnswerID() (r int, exists bool) {
+	v := m.addanswer_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearAnswerID clears the value of the "answer_id" field.
+func (m *ThreadMutation) ClearAnswerID() {
+	m.answer_id = nil
+	m.addanswer_id = nil
+	m.clearedFields[thread.FieldAnswerID] = struct{}{}
+}
+
+// AnswerIDCleared returns if the "answer_id" field was cleared in this mutation.
+func (m *ThreadMutation) AnswerIDCleared() bool {
+	_, ok := m.clearedFields[thread.FieldAnswerID]
+	return ok
+}
+
+// ResetAnswerID resets all changes to the "answer_id" field.
+func (m *ThreadMutation) ResetAnswerID() {
+	m.answer_id = nil
+	m.addanswer_id = nil
+	delete(m.clearedFields, thread.FieldAnswerID)
+}
+
+// SetHelpBy sets the "help_by" field.
+func (m *ThreadMutation) SetHelpBy(i int) {
+	m.help_by = &i
+	m.addhelp_by = nil
+}
+
+// HelpBy returns the value of the "help_by" field in the mutation.
+func (m *ThreadMutation) HelpBy() (r int, exists bool) {
+	v := m.help_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHelpBy returns the old "help_by" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldHelpBy(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHelpBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHelpBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHelpBy: %w", err)
+	}
+	return oldValue.HelpBy, nil
+}
+
+// AddHelpBy adds i to the "help_by" field.
+func (m *ThreadMutation) AddHelpBy(i int) {
+	if m.addhelp_by != nil {
+		*m.addhelp_by += i
+	} else {
+		m.addhelp_by = &i
+	}
+}
+
+// AddedHelpBy returns the value that was added to the "help_by" field in this mutation.
+func (m *ThreadMutation) AddedHelpBy() (r int, exists bool) {
+	v := m.addhelp_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearHelpBy clears the value of the "help_by" field.
+func (m *ThreadMutation) ClearHelpBy() {
+	m.help_by = nil
+	m.addhelp_by = nil
+	m.clearedFields[thread.FieldHelpBy] = struct{}{}
+}
+
+// HelpByCleared returns if the "help_by" field was cleared in this mutation.
+func (m *ThreadMutation) HelpByCleared() bool {
+	_, ok := m.clearedFields[thread.FieldHelpBy]
+	return ok
+}
+
+// ResetHelpBy resets all changes to the "help_by" field.
+func (m *ThreadMutation) ResetHelpBy() {
+	m.help_by = nil
+	m.addhelp_by = nil
+	delete(m.clearedFields, thread.FieldHelpBy)
+}
+
+// SetHelpAt sets the "help_at" field.
+func (m *ThreadMutation) SetHelpAt(t time.Time) {
+	m.help_at = &t
+}
+
+// HelpAt returns the value of the "help_at" field in the mutation.
+func (m *ThreadMutation) HelpAt() (r time.Time, exists bool) {
+	v := m.help_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHelpAt returns the old "help_at" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldHelpAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHelpAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHelpAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHelpAt: %w", err)
+	}
+	return oldValue.HelpAt, nil
+}
+
+// ClearHelpAt clears the value of the "help_at" field.
+func (m *ThreadMutation) ClearHelpAt() {
+	m.help_at = nil
+	m.clearedFields[thread.FieldHelpAt] = struct{}{}
+}
+
+// HelpAtCleared returns if the "help_at" field was cleared in this mutation.
+func (m *ThreadMutation) HelpAtCleared() bool {
+	_, ok := m.clearedFields[thread.FieldHelpAt]
+	return ok
+}
+
+// ResetHelpAt resets all changes to the "help_at" field.
+func (m *ThreadMutation) ResetHelpAt() {
+	m.help_at = nil
+	delete(m.clearedFields, thread.FieldHelpAt)
+}
+
 // SetAnonymous sets the "anonymous" field.
 func (m *ThreadMutation) SetAnonymous(b bool) {
 	m.anonymous = &b
@@ -29244,7 +29658,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 30)
+	fields := make([]string, 0, 36)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -29316,6 +29730,24 @@ func (m *ThreadMutation) Fields() []string {
 	}
 	if m.is_wager != nil {
 		fields = append(fields, thread.FieldIsWager)
+	}
+	if m.help != nil {
+		fields = append(fields, thread.FieldHelp)
+	}
+	if m.bounty != nil {
+		fields = append(fields, thread.FieldBounty)
+	}
+	if m.bounty_until != nil {
+		fields = append(fields, thread.FieldBountyUntil)
+	}
+	if m.answer_id != nil {
+		fields = append(fields, thread.FieldAnswerID)
+	}
+	if m.help_by != nil {
+		fields = append(fields, thread.FieldHelpBy)
+	}
+	if m.help_at != nil {
+		fields = append(fields, thread.FieldHelpAt)
 	}
 	if m.anonymous != nil {
 		fields = append(fields, thread.FieldAnonymous)
@@ -29391,6 +29823,18 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.IsPoll()
 	case thread.FieldIsWager:
 		return m.IsWager()
+	case thread.FieldHelp:
+		return m.Help()
+	case thread.FieldBounty:
+		return m.Bounty()
+	case thread.FieldBountyUntil:
+		return m.BountyUntil()
+	case thread.FieldAnswerID:
+		return m.AnswerID()
+	case thread.FieldHelpBy:
+		return m.HelpBy()
+	case thread.FieldHelpAt:
+		return m.HelpAt()
 	case thread.FieldAnonymous:
 		return m.Anonymous()
 	case thread.FieldAnonSeq:
@@ -29460,6 +29904,18 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldIsPoll(ctx)
 	case thread.FieldIsWager:
 		return m.OldIsWager(ctx)
+	case thread.FieldHelp:
+		return m.OldHelp(ctx)
+	case thread.FieldBounty:
+		return m.OldBounty(ctx)
+	case thread.FieldBountyUntil:
+		return m.OldBountyUntil(ctx)
+	case thread.FieldAnswerID:
+		return m.OldAnswerID(ctx)
+	case thread.FieldHelpBy:
+		return m.OldHelpBy(ctx)
+	case thread.FieldHelpAt:
+		return m.OldHelpAt(ctx)
 	case thread.FieldAnonymous:
 		return m.OldAnonymous(ctx)
 	case thread.FieldAnonSeq:
@@ -29649,6 +30105,48 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetIsWager(v)
 		return nil
+	case thread.FieldHelp:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHelp(v)
+		return nil
+	case thread.FieldBounty:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBounty(v)
+		return nil
+	case thread.FieldBountyUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBountyUntil(v)
+		return nil
+	case thread.FieldAnswerID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnswerID(v)
+		return nil
+	case thread.FieldHelpBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHelpBy(v)
+		return nil
+	case thread.FieldHelpAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHelpAt(v)
+		return nil
 	case thread.FieldAnonymous:
 		v, ok := value.(bool)
 		if !ok {
@@ -29717,6 +30215,18 @@ func (m *ThreadMutation) AddedFields() []string {
 	if m.addvideo_duration != nil {
 		fields = append(fields, thread.FieldVideoDuration)
 	}
+	if m.addhelp != nil {
+		fields = append(fields, thread.FieldHelp)
+	}
+	if m.addbounty != nil {
+		fields = append(fields, thread.FieldBounty)
+	}
+	if m.addanswer_id != nil {
+		fields = append(fields, thread.FieldAnswerID)
+	}
+	if m.addhelp_by != nil {
+		fields = append(fields, thread.FieldHelpBy)
+	}
 	if m.addanon_seq != nil {
 		fields = append(fields, thread.FieldAnonSeq)
 	}
@@ -29743,6 +30253,14 @@ func (m *ThreadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedFeaturedBy()
 	case thread.FieldVideoDuration:
 		return m.AddedVideoDuration()
+	case thread.FieldHelp:
+		return m.AddedHelp()
+	case thread.FieldBounty:
+		return m.AddedBounty()
+	case thread.FieldAnswerID:
+		return m.AddedAnswerID()
+	case thread.FieldHelpBy:
+		return m.AddedHelpBy()
 	case thread.FieldAnonSeq:
 		return m.AddedAnonSeq()
 	case thread.FieldDeletedBy:
@@ -29798,6 +30316,34 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddVideoDuration(v)
 		return nil
+	case thread.FieldHelp:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHelp(v)
+		return nil
+	case thread.FieldBounty:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBounty(v)
+		return nil
+	case thread.FieldAnswerID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAnswerID(v)
+		return nil
+	case thread.FieldHelpBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHelpBy(v)
+		return nil
 	case thread.FieldAnonSeq:
 		v, ok := value.(int)
 		if !ok {
@@ -29829,6 +30375,18 @@ func (m *ThreadMutation) ClearedFields() []string {
 	if m.FieldCleared(thread.FieldLastPosterID) {
 		fields = append(fields, thread.FieldLastPosterID)
 	}
+	if m.FieldCleared(thread.FieldBountyUntil) {
+		fields = append(fields, thread.FieldBountyUntil)
+	}
+	if m.FieldCleared(thread.FieldAnswerID) {
+		fields = append(fields, thread.FieldAnswerID)
+	}
+	if m.FieldCleared(thread.FieldHelpBy) {
+		fields = append(fields, thread.FieldHelpBy)
+	}
+	if m.FieldCleared(thread.FieldHelpAt) {
+		fields = append(fields, thread.FieldHelpAt)
+	}
 	if m.FieldCleared(thread.FieldDeletedAt) {
 		fields = append(fields, thread.FieldDeletedAt)
 	}
@@ -29857,6 +30415,18 @@ func (m *ThreadMutation) ClearField(name string) error {
 		return nil
 	case thread.FieldLastPosterID:
 		m.ClearLastPosterID()
+		return nil
+	case thread.FieldBountyUntil:
+		m.ClearBountyUntil()
+		return nil
+	case thread.FieldAnswerID:
+		m.ClearAnswerID()
+		return nil
+	case thread.FieldHelpBy:
+		m.ClearHelpBy()
+		return nil
+	case thread.FieldHelpAt:
+		m.ClearHelpAt()
 		return nil
 	case thread.FieldDeletedAt:
 		m.ClearDeletedAt()
@@ -29943,6 +30513,24 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldIsWager:
 		m.ResetIsWager()
+		return nil
+	case thread.FieldHelp:
+		m.ResetHelp()
+		return nil
+	case thread.FieldBounty:
+		m.ResetBounty()
+		return nil
+	case thread.FieldBountyUntil:
+		m.ResetBountyUntil()
+		return nil
+	case thread.FieldAnswerID:
+		m.ResetAnswerID()
+		return nil
+	case thread.FieldHelpBy:
+		m.ResetHelpBy()
+		return nil
+	case thread.FieldHelpAt:
+		m.ResetHelpAt()
 		return nil
 	case thread.FieldAnonymous:
 		m.ResetAnonymous()

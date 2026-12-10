@@ -142,8 +142,10 @@ func (s *Service) SetReviewSettings(ctx context.Context, actor *ent.User, r Revi
 type heldExtra struct {
 	Poll     *PollInput  `json:"poll,omitempty"`
 	Wager    *WagerInput `json:"wager,omitempty"`
+	Help     *HelpInput  `json:"help,omitempty"`
 	TopicDay string      `json:"topic_day,omitempty"`
 	ReplyTo  int         `json:"reply_to,omitempty"`
+	Solve    bool        `json:"solve,omitempty"` // 回帖时勾了"同时标为已解决"
 }
 
 func (e heldExtra) encode() string {
@@ -414,7 +416,7 @@ func (s *Service) Approve(ctx context.Context, actor *ent.User, id int) (Approve
 	if h.Kind == heldpost.KindThread {
 		t, err := s.createThread(ctx, author, ThreadInput{
 			BoardID: h.BoardID, Title: h.Title, Body: h.Body,
-			Poll: extra.Poll, Wager: extra.Wager, TopicDay: extra.TopicDay,
+			Poll: extra.Poll, Wager: extra.Wager, Help: extra.Help, TopicDay: extra.TopicDay,
 		}, ap)
 		if err != nil {
 			return Approved{}, err
@@ -424,7 +426,7 @@ func (s *Service) Approve(ctx context.Context, actor *ent.User, id int) (Approve
 	if h.ThreadID == nil {
 		return Approved{}, ErrNotFound
 	}
-	p, err := s.reply(ctx, author, *h.ThreadID, h.Body, extra.ReplyTo, ap)
+	p, err := s.reply(ctx, author, *h.ThreadID, h.Body, extra.ReplyTo, extra.Solve, ap)
 	if err != nil {
 		return Approved{}, err
 	}
@@ -568,6 +570,10 @@ func (s *Service) HeldHTML(ctx context.Context, h *ent.HeldPost) (string, error)
 // HeldPoll 和 HeldWager 是待审核的新主题带着的投票、竞猜（没有时是 nil），队列里给版主看。
 func HeldPoll(h *ent.HeldPost) *PollInput   { return decodeExtra(h.Extra).Poll }
 func HeldWager(h *ent.HeldPost) *WagerInput { return decodeExtra(h.Extra).Wager }
+
+// HeldHelp 是待审核的新主题带着的求助，HeldSolve 表示待审核的回帖勾了"同时标为已解决"。
+func HeldHelp(h *ent.HeldPost) *HelpInput { return decodeExtra(h.Extra).Help }
+func HeldSolve(h *ent.HeldPost) bool      { return decodeExtra(h.Extra).Solve }
 
 // HeldReplyTo 是待审核的回帖回复的楼层，0 表示没有。
 func HeldReplyTo(h *ent.HeldPost) int { return decodeExtra(h.Extra).ReplyTo }

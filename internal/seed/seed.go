@@ -59,7 +59,12 @@ type thread struct {
 	watchers []string
 	// edits 是后来对 1 楼的修改（演示编辑历史），按时间先后。
 	edits []edit
+	// help 表示这是求助帖。
+	help *helpSeed
 }
+
+// helpSeed 是演示用的求助：悬赏多少星砂（余额不够有多少挂多少），楼主采纳第几条回复（从 1 数，0 表示还没解决）。
+type helpSeed struct{ bounty, accept int }
 
 // edit 是对 1 楼的一次修改：at 是在发帖到现在（沉下去的帖子是到安静下来）这段时间里的位置（0 到 1），
 // who 是谁改的（不是楼主就是版主改的），title 为空表示标题不变。
@@ -221,7 +226,15 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 				in.TopicDay = tp.Day
 			}
 		}
-		th, err := svc.CreateThreadIn(ctx, accounts[t.who], in)
+		author := accounts[t.who]
+		if t.help != nil {
+			// 余额在别的地方变过，按库里的算；不够就有多少挂多少。
+			if author, err = svc.DB().User.Get(ctx, author.ID); err != nil {
+				return err
+			}
+			in.Help = &forum.HelpInput{Bounty: min(t.help.bounty, author.Coins)}
+		}
+		th, err := svc.CreateThreadIn(ctx, author, in)
 		if err != nil {
 			return fmt.Errorf("发帖 %q：%w", t.title, err)
 		}
@@ -296,6 +309,12 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		if w := t.wager; w != nil {
 			if err := seedWager(ctx, svc, accounts, accounts[t.who], th, w, start); err != nil {
 				return fmt.Errorf("竞猜 %q：%w", t.title, err)
+			}
+		}
+		if h := t.help; h != nil && h.accept > 0 {
+			svc.Now = at(span * time.Duration(h.accept*2+1) / time.Duration(2*(len(t.replies)+1)))
+			if _, _, err := svc.AcceptAnswer(ctx, author, posts[h.accept].ID); err != nil {
+				return fmt.Errorf("采纳 %q：%w", t.title, err)
 			}
 		}
 		// 给回复也点一些表情、打赏一点，让页面看起来像真的有人在玩。
@@ -696,6 +715,28 @@ var zhThreads = []thread{
 		reactions: map[string][]string{"夜猫子": {"👍"}, "阿猫": {"👍"}},
 	},
 	{
+		board: "screen", who: "小狗子", hoursAgo: 25,
+		title: "求片名：小时候在电视上看的，结尾两个人在火车站错过",
+		body:  "黑白的，应该很老了。女的一直在等信，最后跑到车站，火车刚开走。\n\n问了家里人都不记得，搜也搜不到。",
+		replies: []reply{
+			{"路人甲", "是不是《一封陌生女人的来信》？那个也是等", 0},
+			{"夜猫子", "听着像《雁南飞》。车站那段是送人上前线，人太多没找到他", 0},
+			{"小狗子", "就是它！！刚搜了剧照，那个楼梯的镜头我记了二十年", 3},
+		},
+		reactions: map[string][]string{"路人甲": {"👍"}},
+		help:      &helpSeed{bounty: 20, accept: 2},
+	},
+	{
+		board: "chat", who: "夜猫子", hoursAgo: 4.2,
+		title: "机械键盘空格键一按就吱吱响，怎么弄",
+		body:  "用了三年，别的键都好好的，就空格响。拆下来看不出哪里坏了。\n\n不想换新的，有没有便宜的办法？",
+		replies: []reply{
+			{"Mochi", "卫星轴缺油了吧，点一点润滑脂试试", 0},
+			{"阿猫", "我那把是垫了片医用胶布就不响了，不过撑不了太久", 0},
+		},
+		help: &helpSeed{bounty: 30},
+	},
+	{
 		board: "games", who: "小狗子", hoursAgo: 2.5,
 		title:    "周末开黑缺一个辅助，有人吗",
 		watchers: []string{"吃瓜群众"},
@@ -1028,6 +1069,27 @@ var enThreads = []thread{
 		},
 		reactions: map[string][]string{"mochi": {"🍉", "😂"}, "sam": {"🔥"}},
 		tips:      map[string]int{"mochi": 50, "sam": 5, "juniper": 1},
+	},
+	{
+		board: "screen", who: "sam", hoursAgo: 25,
+		title: "What's this old movie? Two people miss each other at a train station",
+		body:  "Black and white, very old. She keeps waiting for a letter, and at the end she runs to the station but it's too crowded to find him.\n\nNobody in my family remembers it.",
+		replies: []reply{
+			{"juniper", "Letter from an Unknown Woman? She waits a lot in that one too", 0},
+			{"mochi", "Sounds like The Cranes Are Flying. The station scene is him leaving for the front", 0},
+			{"sam", "That's it!! I've remembered that staircase shot for twenty years", 3},
+		},
+		help: &helpSeed{bounty: 20, accept: 2},
+	},
+	{
+		board: "chat", who: "mochi", hoursAgo: 4.2,
+		title: "My spacebar squeaks every time I press it. Cheap fix?",
+		body:  "Three-year-old mechanical keyboard, every other key is fine. I took it off and nothing looks broken.\n\nI'd rather not buy a new one.",
+		replies: []reply{
+			{"pixel", "Dry stabilizer. A tiny bit of grease should do it", 0},
+			{"sam", "I put a strip of cloth tape under mine. Works, but not forever", 0},
+		},
+		help: &helpSeed{bounty: 30},
 	},
 	{
 		board: "games", who: "pixel", hoursAgo: 0.3,

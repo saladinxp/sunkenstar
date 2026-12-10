@@ -175,6 +175,36 @@ func IsWager(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldIsWager, v))
 }
 
+// Help applies equality check predicate on the "help" field. It's identical to HelpEQ.
+func Help(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldHelp, v))
+}
+
+// Bounty applies equality check predicate on the "bounty" field. It's identical to BountyEQ.
+func Bounty(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldBounty, v))
+}
+
+// BountyUntil applies equality check predicate on the "bounty_until" field. It's identical to BountyUntilEQ.
+func BountyUntil(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldBountyUntil, v))
+}
+
+// AnswerID applies equality check predicate on the "answer_id" field. It's identical to AnswerIDEQ.
+func AnswerID(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldAnswerID, v))
+}
+
+// HelpBy applies equality check predicate on the "help_by" field. It's identical to HelpByEQ.
+func HelpBy(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldHelpBy, v))
+}
+
+// HelpAt applies equality check predicate on the "help_at" field. It's identical to HelpAtEQ.
+func HelpAt(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldHelpAt, v))
+}
+
 // Anonymous applies equality check predicate on the "anonymous" field. It's identical to AnonymousEQ.
 func Anonymous(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldAnonymous, v))
@@ -1188,6 +1218,286 @@ func IsWagerEQ(v bool) predicate.Thread {
 // IsWagerNEQ applies the NEQ predicate on the "is_wager" field.
 func IsWagerNEQ(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldNEQ(FieldIsWager, v))
+}
+
+// HelpEQ applies the EQ predicate on the "help" field.
+func HelpEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldHelp, v))
+}
+
+// HelpNEQ applies the NEQ predicate on the "help" field.
+func HelpNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldHelp, v))
+}
+
+// HelpIn applies the In predicate on the "help" field.
+func HelpIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldHelp, vs...))
+}
+
+// HelpNotIn applies the NotIn predicate on the "help" field.
+func HelpNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldHelp, vs...))
+}
+
+// HelpGT applies the GT predicate on the "help" field.
+func HelpGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldHelp, v))
+}
+
+// HelpGTE applies the GTE predicate on the "help" field.
+func HelpGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldHelp, v))
+}
+
+// HelpLT applies the LT predicate on the "help" field.
+func HelpLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldHelp, v))
+}
+
+// HelpLTE applies the LTE predicate on the "help" field.
+func HelpLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldHelp, v))
+}
+
+// BountyEQ applies the EQ predicate on the "bounty" field.
+func BountyEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldBounty, v))
+}
+
+// BountyNEQ applies the NEQ predicate on the "bounty" field.
+func BountyNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldBounty, v))
+}
+
+// BountyIn applies the In predicate on the "bounty" field.
+func BountyIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldBounty, vs...))
+}
+
+// BountyNotIn applies the NotIn predicate on the "bounty" field.
+func BountyNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldBounty, vs...))
+}
+
+// BountyGT applies the GT predicate on the "bounty" field.
+func BountyGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldBounty, v))
+}
+
+// BountyGTE applies the GTE predicate on the "bounty" field.
+func BountyGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldBounty, v))
+}
+
+// BountyLT applies the LT predicate on the "bounty" field.
+func BountyLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldBounty, v))
+}
+
+// BountyLTE applies the LTE predicate on the "bounty" field.
+func BountyLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldBounty, v))
+}
+
+// BountyUntilEQ applies the EQ predicate on the "bounty_until" field.
+func BountyUntilEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldBountyUntil, v))
+}
+
+// BountyUntilNEQ applies the NEQ predicate on the "bounty_until" field.
+func BountyUntilNEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldBountyUntil, v))
+}
+
+// BountyUntilIn applies the In predicate on the "bounty_until" field.
+func BountyUntilIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldBountyUntil, vs...))
+}
+
+// BountyUntilNotIn applies the NotIn predicate on the "bounty_until" field.
+func BountyUntilNotIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldBountyUntil, vs...))
+}
+
+// BountyUntilGT applies the GT predicate on the "bounty_until" field.
+func BountyUntilGT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldBountyUntil, v))
+}
+
+// BountyUntilGTE applies the GTE predicate on the "bounty_until" field.
+func BountyUntilGTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldBountyUntil, v))
+}
+
+// BountyUntilLT applies the LT predicate on the "bounty_until" field.
+func BountyUntilLT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldBountyUntil, v))
+}
+
+// BountyUntilLTE applies the LTE predicate on the "bounty_until" field.
+func BountyUntilLTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldBountyUntil, v))
+}
+
+// BountyUntilIsNil applies the IsNil predicate on the "bounty_until" field.
+func BountyUntilIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldBountyUntil))
+}
+
+// BountyUntilNotNil applies the NotNil predicate on the "bounty_until" field.
+func BountyUntilNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldBountyUntil))
+}
+
+// AnswerIDEQ applies the EQ predicate on the "answer_id" field.
+func AnswerIDEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldAnswerID, v))
+}
+
+// AnswerIDNEQ applies the NEQ predicate on the "answer_id" field.
+func AnswerIDNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldAnswerID, v))
+}
+
+// AnswerIDIn applies the In predicate on the "answer_id" field.
+func AnswerIDIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldAnswerID, vs...))
+}
+
+// AnswerIDNotIn applies the NotIn predicate on the "answer_id" field.
+func AnswerIDNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldAnswerID, vs...))
+}
+
+// AnswerIDGT applies the GT predicate on the "answer_id" field.
+func AnswerIDGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldAnswerID, v))
+}
+
+// AnswerIDGTE applies the GTE predicate on the "answer_id" field.
+func AnswerIDGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldAnswerID, v))
+}
+
+// AnswerIDLT applies the LT predicate on the "answer_id" field.
+func AnswerIDLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldAnswerID, v))
+}
+
+// AnswerIDLTE applies the LTE predicate on the "answer_id" field.
+func AnswerIDLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldAnswerID, v))
+}
+
+// AnswerIDIsNil applies the IsNil predicate on the "answer_id" field.
+func AnswerIDIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldAnswerID))
+}
+
+// AnswerIDNotNil applies the NotNil predicate on the "answer_id" field.
+func AnswerIDNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldAnswerID))
+}
+
+// HelpByEQ applies the EQ predicate on the "help_by" field.
+func HelpByEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldHelpBy, v))
+}
+
+// HelpByNEQ applies the NEQ predicate on the "help_by" field.
+func HelpByNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldHelpBy, v))
+}
+
+// HelpByIn applies the In predicate on the "help_by" field.
+func HelpByIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldHelpBy, vs...))
+}
+
+// HelpByNotIn applies the NotIn predicate on the "help_by" field.
+func HelpByNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldHelpBy, vs...))
+}
+
+// HelpByGT applies the GT predicate on the "help_by" field.
+func HelpByGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldHelpBy, v))
+}
+
+// HelpByGTE applies the GTE predicate on the "help_by" field.
+func HelpByGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldHelpBy, v))
+}
+
+// HelpByLT applies the LT predicate on the "help_by" field.
+func HelpByLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldHelpBy, v))
+}
+
+// HelpByLTE applies the LTE predicate on the "help_by" field.
+func HelpByLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldHelpBy, v))
+}
+
+// HelpByIsNil applies the IsNil predicate on the "help_by" field.
+func HelpByIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldHelpBy))
+}
+
+// HelpByNotNil applies the NotNil predicate on the "help_by" field.
+func HelpByNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldHelpBy))
+}
+
+// HelpAtEQ applies the EQ predicate on the "help_at" field.
+func HelpAtEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldHelpAt, v))
+}
+
+// HelpAtNEQ applies the NEQ predicate on the "help_at" field.
+func HelpAtNEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldHelpAt, v))
+}
+
+// HelpAtIn applies the In predicate on the "help_at" field.
+func HelpAtIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldHelpAt, vs...))
+}
+
+// HelpAtNotIn applies the NotIn predicate on the "help_at" field.
+func HelpAtNotIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldHelpAt, vs...))
+}
+
+// HelpAtGT applies the GT predicate on the "help_at" field.
+func HelpAtGT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldHelpAt, v))
+}
+
+// HelpAtGTE applies the GTE predicate on the "help_at" field.
+func HelpAtGTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldHelpAt, v))
+}
+
+// HelpAtLT applies the LT predicate on the "help_at" field.
+func HelpAtLT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldHelpAt, v))
+}
+
+// HelpAtLTE applies the LTE predicate on the "help_at" field.
+func HelpAtLTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldHelpAt, v))
+}
+
+// HelpAtIsNil applies the IsNil predicate on the "help_at" field.
+func HelpAtIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldHelpAt))
+}
+
+// HelpAtNotNil applies the NotNil predicate on the "help_at" field.
+func HelpAtNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldHelpAt))
 }
 
 // AnonymousEQ applies the EQ predicate on the "anonymous" field.
