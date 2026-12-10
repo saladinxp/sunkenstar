@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"sunkenstar/internal/s3/s3test"
 	"sunkenstar/internal/upload"
 )
 
@@ -158,6 +159,17 @@ func TestManagerUploads(t *testing.T) {
 	without, err := m.Backup(ctx, false)
 	if err != nil || without.Uploads != 0 {
 		t.Fatalf("不带图片的备份：%+v %v", without, err)
+	}
+	// 设置了异地备份：每天的自动备份包里不带图片，图片单独传过去。
+	srv := s3test.New()
+	defer srv.Close()
+	m.opt.Remote = &Remote{Client: srv.Client(), Prefix: "backups/", Keep: 2, Images: true}
+	if !m.claim() {
+		t.Fatal("没占到")
+	}
+	auto, err := m.backup(ctx, true, false)
+	if l := m.Status().Remote.Last; err != nil || auto.Uploads != 0 || l == nil || l.Err != "" || l.Images == nil || l.Images.Uploaded != 1 {
+		t.Fatalf("自动备份以后应该把图片传过去：%+v %v %+v", auto, err, l)
 	}
 	// 迁移导出总是带图片。
 	var buf bytes.Buffer

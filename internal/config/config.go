@@ -56,6 +56,7 @@ type Config struct {
 	BackupS3VirtualHost bool
 	BackupS3Prefix      string // 对象名前缀，默认 backups/
 	BackupS3Keep        int    // 远端保留最近几份，默认 30；0 表示从不删除远端的备份
+	BackupS3Uploads     bool   // 本地存的图片也传过去（只传远端没有的），默认 true
 
 	Timezone string         // 站点时区（IANA 名字，比如 Asia/Shanghai），签到按它换日；留空用服务器的时区
 	Location *time.Location // Timezone 解析出来的时区
@@ -317,6 +318,7 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	bvhost := fs.String("backup-s3-virtual-host", env("SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST", ""), "备份用 桶名.接口域名 的地址，留空沿用 SUNKENSTAR_S3_VIRTUAL_HOST (SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST)")
 	fs.StringVar(&c.BackupS3Prefix, "backup-s3-prefix", env("SUNKENSTAR_BACKUP_S3_PREFIX", "backups/"), "备份在桶里的目录 (SUNKENSTAR_BACKUP_S3_PREFIX)")
 	bkeep := fs.String("backup-s3-keep", env("SUNKENSTAR_BACKUP_S3_KEEP", "30"), "对象存储里保留最近几份备份；0 表示从不删除 (SUNKENSTAR_BACKUP_S3_KEEP)")
+	bup := fs.String("backup-s3-uploads", env("SUNKENSTAR_BACKUP_S3_UPLOADS", "true"), "本地存的图片也传到对象存储，只传那边没有的 (SUNKENSTAR_BACKUP_S3_UPLOADS)")
 	c.BackupS3AccessKey = os.Getenv("SUNKENSTAR_BACKUP_S3_ACCESS_KEY_ID")
 	c.BackupS3SecretKey = os.Getenv("SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY")
 	guest := fs.String("guest-cache", env("SUNKENSTAR_GUEST_CACHE", "10"), "没登录的人看的首页和版块页存几秒再重新生成；0 表示不存 (SUNKENSTAR_GUEST_CACHE)")
@@ -423,6 +425,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	}
 	if c.BackupS3Keep, err = strconv.Atoi(strings.TrimSpace(*bkeep)); err != nil || c.BackupS3Keep < 0 {
 		return nil, fmt.Errorf("SUNKENSTAR_BACKUP_S3_KEEP 要填 0 或正整数：%q", *bkeep)
+	}
+	if c.BackupS3Uploads, err = strconv.ParseBool(strings.TrimSpace(*bup)); err != nil {
+		return nil, fmt.Errorf("SUNKENSTAR_BACKUP_S3_UPLOADS 要填 true 或 false：%q", *bup)
 	}
 	c.BackupS3VirtualHost = c.S3VirtualHost
 	if v := strings.TrimSpace(*bvhost); v != "" {

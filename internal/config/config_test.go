@@ -104,7 +104,7 @@ func TestBackupS3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cl, err := c.BackupRemote(); cl != nil || err != nil || c.BackupS3Keep != 30 || c.BackupS3Prefix != "backups/" {
+	if cl, err := c.BackupRemote(); cl != nil || err != nil || c.BackupS3Keep != 30 || c.BackupS3Prefix != "backups/" || !c.BackupS3Uploads {
 		t.Fatalf("默认不上传：%v %v keep=%d prefix=%q", cl, err, c.BackupS3Keep, c.BackupS3Prefix)
 	}
 
@@ -116,6 +116,7 @@ func TestBackupS3(t *testing.T) {
 		"SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY": "bak-sk",
 		"SUNKENSTAR_BACKUP_S3_PREFIX":            "/site-a",
 		"SUNKENSTAR_BACKUP_S3_KEEP":              "0",
+		"SUNKENSTAR_BACKUP_S3_UPLOADS":           "false",
 	}
 	t.Run("自己一组设置", func(t *testing.T) {
 		c, err := load(t, own)
@@ -124,7 +125,7 @@ func TestBackupS3(t *testing.T) {
 		}
 		cl, _ := c.BackupRemote()
 		if cl == nil || cl.Bucket != "forum-backups" || cl.Region != "auto" || cl.AccessKey != "bak-ak" || cl.SecretKey != "bak-sk" ||
-			c.BackupS3Prefix != "site-a/" || c.BackupS3Keep != 0 || cl.Name() != "forum-backups @ acc.r2.cloudflarestorage.com" {
+			c.BackupS3Prefix != "site-a/" || c.BackupS3Keep != 0 || c.BackupS3Uploads || cl.Name() != "forum-backups @ acc.r2.cloudflarestorage.com" {
 			t.Fatalf("备份的对象存储配置不对：%+v prefix=%q keep=%d", cl, c.BackupS3Prefix, c.BackupS3Keep)
 		}
 		if c.Source("SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY") != FromEnv {
@@ -174,6 +175,7 @@ func TestBackupS3(t *testing.T) {
 		"AWS 要填区域": {with(own, "SUNKENSTAR_BACKUP_S3_ENDPOINT", ""), "SUNKENSTAR_BACKUP_S3_REGION"},
 		"接口地址不对":   {with(own, "SUNKENSTAR_BACKUP_S3_ENDPOINT", "ftp://x"), "SUNKENSTAR_BACKUP_S3_ENDPOINT"},
 		"保留份数不对":   {with(own, "SUNKENSTAR_BACKUP_S3_KEEP", "-1"), "SUNKENSTAR_BACKUP_S3_KEEP"},
+		"图片传不传不对":  {with(own, "SUNKENSTAR_BACKUP_S3_UPLOADS", "maybe"), "SUNKENSTAR_BACKUP_S3_UPLOADS"},
 		"地址写法不对":   {with(own, "SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST", "maybe"), "SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST"},
 		"前缀里有 ..":  {with(own, "SUNKENSTAR_BACKUP_S3_PREFIX", "a/../b"), "SUNKENSTAR_BACKUP_S3_PREFIX"},
 	} {

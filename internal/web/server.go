@@ -110,7 +110,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 			Log:     log,
 		}
 		if cl, err := cfg.BackupRemote(); err == nil && cl != nil {
-			opt.Remote = &backup.Remote{Client: cl, Prefix: cfg.BackupS3Prefix, Keep: cfg.BackupS3Keep}
+			opt.Remote = &backup.Remote{Client: cl, Prefix: cfg.BackupS3Prefix, Keep: cfg.BackupS3Keep, Images: cfg.BackupS3Uploads}
 		}
 		bak = backup.NewManager(opt)
 	}

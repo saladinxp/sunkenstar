@@ -117,6 +117,8 @@ var defaultHTTP = &http.Client{Transport: func() http.RoundTripper {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	// 大文件传完以后，服务器在这段时间里要给回应；整个请求的时间由调用方的 ctx 管。
 	t.ResponseHeaderTimeout = 2 * time.Minute
+	// 传图片时几张一起传，默认只留 2 个空闲连接，多出来的每次都要重新握手。
+	t.MaxIdleConnsPerHost = 8
 	return t
 }()}
 
@@ -194,26 +196,38 @@ func (c *Client) PutBytes(ctx context.Context, key string, data []byte, header h
 // PutFile 上传一个文件：先读一遍算出 SHA-256 签进请求，再边读边传，不把整个文件放进内存。
 // 单个对象最大 5 GiB（S3 和 R2 不分片上传的上限）。
 func (c *Client) PutFile(ctx context.Context, key, path string, header http.Header) error {
+	_, err := c.PutFileIf(ctx, key, path, header, nil)
+	return err
+}
+
+// PutFileIf 和 PutFile 一样，算完内容的 SHA-256（十六进制）先交给 check 看，它返回错误就不传。返回文件大小。
+func (c *Client) PutFileIf(ctx context.Context, key, path string, header http.Header, check func(sum string) error) (int64, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer f.Close()
 	h := sha256.New()
 	size, err := io.Copy(h, f)
 	if err != nil {
-		return err
+		return 0, err
+	}
+	sum := hex.EncodeToString(h.Sum(nil))
+	if check != nil {
+		if err := check(sum); err != nil {
+			return 0, err
+		}
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return err
+		return 0, err
 	}
 	// 包一层，免得 http 客户端把 *os.File 当成可以直接 sendfile 的特殊情况而忽略 ContentLength。
-	resp, err := c.do(ctx, http.MethodPut, key, nil, io.LimitReader(f, size), size, hex.EncodeToString(h.Sum(nil)), header)
+	resp, err := c.do(ctx, http.MethodPut, key, nil, io.LimitReader(f, size), size, sum, header)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	drain(resp)
-	return nil
+	return size, nil
 }
 
 // Get 下载一个对象，返回内容和大小（不知道大小时是 -1）。用完要关掉。
@@ -238,18 +252,48 @@ func (c *Client) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
-// List 列出以 prefix 开头的所有对象（ListObjectsV2，自动翻页），按名字排序。
+// List 列出以 prefix 开头的所有对象，按名字排序。
 func (c *Client) List(ctx context.Context, prefix string) ([]Object, error) {
+	return c.collect(ctx, prefix, "")
+}
+
+// ListDir 只列出 prefix 这一层的对象，不进子目录：下面放着几十万张图片也不会一页页翻过去。
+func (c *Client) ListDir(ctx context.Context, prefix string) ([]Object, error) {
+	return c.collect(ctx, prefix, "/")
+}
+
+func (c *Client) collect(ctx context.Context, prefix, delimiter string) ([]Object, error) {
 	var out []Object
+	err := c.walk(ctx, prefix, delimiter, func(page []Object) error {
+		out = append(out, page...)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	return out, nil
+}
+
+// Walk 一页一页列出以 prefix 开头的对象（每页最多 1000 个），不用都放进内存。
+func (c *Client) Walk(ctx context.Context, prefix string, fn func(page []Object) error) error {
+	return c.walk(ctx, prefix, "", fn)
+}
+
+// walk 用 ListObjectsV2 列对象，自动翻页。delimiter 是 / 时只列这一层。
+func (c *Client) walk(ctx context.Context, prefix, delimiter string, fn func(page []Object) error) error {
 	token := ""
-	for page := 0; page < 1000; page++ {
+	for {
 		q := url.Values{"list-type": {"2"}, "prefix": {prefix}}
+		if delimiter != "" {
+			q.Set("delimiter", delimiter)
+		}
 		if token != "" {
 			q.Set("continuation-token", token)
 		}
 		resp, err := c.do(ctx, http.MethodGet, "", q, nil, 0, EmptyHash, nil)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		var r struct {
 			IsTruncated bool `xml:"IsTruncated"`
@@ -263,19 +307,24 @@ func (c *Client) List(ctx context.Context, prefix string) ([]Object, error) {
 		err = xml.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&r)
 		drain(resp)
 		if err != nil {
-			return nil, fmt.Errorf("对象存储返回的列表看不懂：%w", err)
+			return fmt.Errorf("对象存储返回的列表看不懂：%w", err)
 		}
+		page := make([]Object, 0, len(r.Contents))
 		for _, o := range r.Contents {
 			t, _ := time.Parse(time.RFC3339, o.LastModified)
-			out = append(out, Object{Key: o.Key, Size: o.Size, Modified: t})
+			page = append(page, Object{Key: o.Key, Size: o.Size, Modified: t})
+		}
+		if err := fn(page); err != nil {
+			return err
 		}
 		if !r.IsTruncated || r.NextContinuationToken == "" {
-			sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
-			return out, nil
+			return nil
+		}
+		if r.NextContinuationToken == token {
+			return errors.New("对象存储的列表一直翻不到下一页")
 		}
 		token = r.NextContinuationToken
 	}
-	return nil, errors.New("对象存储的列表翻了 1000 页还没完")
 }
 
 // Sign 按 AWS 签名第 4 版（SigV4）给请求签名。签 host、Content-Type、Content-MD5、Cache-Control、Date、Range 和所有 x-amz-* 头，

@@ -21,11 +21,12 @@ const RemoteTTL = 2 * time.Minute
 var ErrNoRemote = errors.New("没有设置对象存储（SUNKENSTAR_BACKUP_S3_BUCKET）")
 
 // Remote 是异地备份的位置：S3 兼容对象存储（R2、S3、B2、MinIO……）里的一个目录。
-// 每次备份完，把备份包传上去，远端只留最近 Keep 份。
+// 每次备份完，把备份包传上去，远端只留最近 Keep 份；本地的图片也补传过去（见 images.go）。
 type Remote struct {
 	Client *s3.Client
 	Prefix string // 对象名前缀，比如 backups/
 	Keep   int    // 远端保留最近几份；0 表示从不删除远端的备份
+	Images bool   // 本地存的图片也传过去
 }
 
 // SyncResult 是一次上传到远端的结果。
@@ -34,6 +35,8 @@ type SyncResult struct {
 	Bytes    int64 // 传了多少字节
 	Deleted  int   // 删了远端几个超出保留份数的
 	Pending  int   // 还有几个没传（失败时）
+	// Images 是传图片的结果；没有要传的目录、没打开或者没轮到（连备份包的列表都读不到）时为 nil。
+	Images *ImageSync
 	// 失败时：Step 是 list（读远端列表）、upload（上传）或 delete（删除旧的），File 是出错的文件，Err 是原因。
 	Step     string
 	File     string
@@ -53,11 +56,14 @@ type RemoteStatus struct {
 	Loading bool   // 正在读远端列表
 	Err     string // 读远端列表失败的原因
 	Last    *SyncResult
+	Images  bool // 本地的图片也会传过去
+	// Progress 是正在传图片时的进度，不在传时为 nil。
+	Progress *ImageSync
 }
 
 // List 列出远端的备份包，从新到旧（按文件名里的时间）。
 func (r *Remote) List(ctx context.Context) ([]File, error) {
-	objs, err := r.Client.List(ctx, r.Prefix)
+	objs, err := r.Client.ListDir(ctx, r.Prefix) // 不进子目录：uploads/ 里可能有几十万张图片
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +163,7 @@ func planSync(local, remote []File, keep int) (up []File, del []string) {
 	return up, del
 }
 
-// sync 把本地的备份包传到远端，再删掉远端超出保留份数的。调用方要先 claim。
+// sync 把本地的备份包传到远端，再删掉远端超出保留份数的，最后补传图片。调用方要先 claim。
 func (m *Manager) sync(ctx context.Context) *SyncResult {
 	r := m.opt.Remote
 	res := &SyncResult{Started: m.opt.Now()}
@@ -207,18 +213,38 @@ func (m *Manager) sync(ctx context.Context) *SyncResult {
 		remote, err = r.List(lctx)
 		cancel()
 	}
-	res.Finished = m.opt.Now()
+	// 先让页面看到备份包传完了，再传图片：第一次传图片可能要很久。备份包有一份没传上去也照样传图片。
+	images := r.Images && m.hasUploads() && res.Step != "list" && ctx.Err() == nil
 	m.mu.Lock()
-	m.lastSync = res
 	m.setRemoteLocked(remote, err)
+	if images {
+		m.phase = "images"
+	}
 	m.mu.Unlock()
-	took := res.Finished.Sub(res.Started).Round(time.Millisecond)
+	took := m.opt.Now().Sub(res.Started).Round(time.Millisecond)
 	if res.Err != "" {
 		m.opt.Log.Error("上传备份到对象存储失败", "remote", r.Client.Name(), "step", res.Step, "file", res.File, "err", res.Err,
 			"uploaded", res.Uploaded, "pending", res.Pending)
 	} else {
 		m.opt.Log.Info("备份已上传到对象存储", "remote", r.Client.Name(), "uploaded", res.Uploaded, "size", res.Bytes, "deleted", res.Deleted, "took", took)
 	}
+	if images {
+		im := m.syncImages(ctx)
+		res.Images = im
+		attrs := []any{"remote", r.Client.Name(), "total", im.Total, "uploaded", im.Uploaded, "size", im.Bytes, "damaged", im.Bad}
+		switch {
+		case im.Err == "":
+			m.opt.Log.Info("图片已上传到对象存储", attrs...)
+		case im.Timeout || m.base.Err() != nil:
+			m.opt.Log.Warn("图片还没传完，下次接着传", append(attrs, "pending", im.Pending())...)
+		default:
+			m.opt.Log.Error("上传图片到对象存储失败", append(attrs, "pending", im.Pending(), "file", im.File, "err", im.Err)...)
+		}
+	}
+	res.Finished = m.opt.Now()
+	m.mu.Lock()
+	m.lastSync = res
+	m.mu.Unlock()
 	return res
 }
 
@@ -272,5 +298,6 @@ func (m *Manager) remoteStatusLocked() *RemoteStatus {
 	return &RemoteStatus{
 		Name: r.Client.Name(), Where: r.Client.Bucket + "/" + r.Prefix + " @ " + r.Client.Host(), Prefix: r.Prefix, Keep: r.Keep,
 		Files: m.remoteFiles, Loaded: m.remoteLoaded, Loading: m.remoteLoading, Err: m.remoteErr, Last: m.lastSync,
+		Progress: m.images,
 	}
 }

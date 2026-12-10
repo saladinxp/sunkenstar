@@ -585,6 +585,8 @@ templ backupInner(d BackupData) {
 						<span class="upd-spin" aria-hidden="true"></span>
 						if d.Phase == "upload" {
 							{ i18n.T(ctx, "bak.uploading") }
+						} else if d.Phase == "images" {
+							{ d.imageProgress(ctx) }
 						} else {
 							{ i18n.T(ctx, "bak.running") }
 						}
@@ -599,7 +601,11 @@ templ backupInner(d BackupData) {
 				}
 			</div>
 			if d.Uploads && d.Keep > 0 {
-				<p class="hint bak-note">{ i18n.T(ctx, "bak.auto_images") }</p>
+				if d.Remote != nil && d.Remote.Images {
+					<p class="hint bak-note">{ i18n.T(ctx, "bak.auto_images_remote") }</p>
+				} else {
+					<p class="hint bak-note">{ i18n.T(ctx, "bak.auto_images") }</p>
+				}
 			}
 			if d.Last != nil && !d.Running {
 				if d.Last.Err != "" {
@@ -747,6 +753,9 @@ templ backupRemote(d BackupData) {
 					</div>
 				}
 			}
+			if d.Remote.Images && !d.Running {
+				@imageResult(d)
+			}
 			if d.Remote.Err != "" && (d.Remote.Last == nil || d.Remote.Last.Err == "" || d.Running) {
 				<p class="form-error bak-remote-err">{ i18n.T(ctx, "bak.remote_list_err") } <code>{ d.Remote.Err }</code></p>
 			}
@@ -783,8 +792,42 @@ templ backupRemote(d BackupData) {
 			}
 			<p class="hint bak-hint">{ i18n.T(ctx, "bak.restore_remote") }</p>
 			<pre class="upd-cmd"><code>sunkenstar restore remote:latest <span class="cmd-flag">--force</span></code></pre>
+			if d.Remote.Images {
+				<p class="hint bak-hint">{ i18n.T(ctx, "bak.restore_images") }</p>
+				<pre class="upd-cmd"><code>sunkenstar restore remote:images</code></pre>
+			}
 		}
 	</div>
+}
+
+// imageResult 是上次把图片传到远端的结果；这次启动以后还没传过时说明一下会怎么传。
+templ imageResult(d BackupData) {
+	if im := d.lastImages(); im == nil {
+		<p class="hint">{ i18n.T(ctx, "bak.img_hint") }</p>
+	} else if im.Timeout {
+		<div class="upd-msg" role="status">
+			<b>{ i18n.T(ctx, "bak.img_timeout", strconv.Itoa(im.Uploaded), backup.Size(im.Bytes), strconv.Itoa(im.Pending())) }</b>
+		</div>
+	} else if im.Err != "" {
+		<div class="upd-msg upd-bad bak-remote-err" role="alert">
+			if im.Planned {
+				<b>{ i18n.T(ctx, "bak.img_failed", strconv.Itoa(im.Pending())) }</b>
+			} else {
+				<b>{ i18n.T(ctx, "bak.img_list_failed") }</b>
+			}
+			<span>{ i18n.T(ctx, "bak.img_resume") }</span>
+			<code>{ im.Reason() }</code>
+		</div>
+	} else {
+		<p class="bak-where">{ d.imagesText(ctx, im) }</p>
+	}
+	if im := d.lastImages(); im != nil && im.Bad > 0 {
+		<div class="upd-msg upd-bad bak-remote-err" role="alert">
+			<b>{ i18n.T(ctx, "bak.img_bad", im.Bad) }</b>
+			<code>{ im.BadFile }</code>
+			<span>{ i18n.T(ctx, "bak.img_bad_fix") }</span>
+		</div>
+	}
 }
 
 // moveStatus 是同步转移的状态：新服务器正在同步（可以停掉），或者这个站已经搬走了。

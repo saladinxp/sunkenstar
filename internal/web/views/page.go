@@ -1662,6 +1662,32 @@ func (d BackupData) keepText(ctx context.Context) string {
 	return i18n.T(ctx, "bak.remote_keep_all")
 }
 
+// imageProgress 是正在传图片时的一句话。
+func (d BackupData) imageProgress(ctx context.Context) string {
+	if d.Remote == nil || d.Remote.Progress == nil || !d.Remote.Progress.Planned {
+		return i18n.T(ctx, "bak.img_checking")
+	}
+	p := d.Remote.Progress
+	return i18n.T(ctx, "bak.img_uploading", strconv.Itoa(p.Uploaded), strconv.Itoa(p.New))
+}
+
+// lastImages 是上次传图片的结果，没有时返回 nil。
+func (d BackupData) lastImages() *backup.ImageSync {
+	if d.Remote.Last == nil {
+		return nil
+	}
+	return d.Remote.Last.Images
+}
+
+// imagesText 是图片都传好了以后的一句话。
+func (d BackupData) imagesText(ctx context.Context, im *backup.ImageSync) string {
+	total, at := strconv.Itoa(im.Total-im.Bad), bakTime(d.Remote.Last.Finished)
+	if im.Uploaded > 0 {
+		return i18n.T(ctx, "bak.img_new", total, at, strconv.Itoa(im.Uploaded), backup.Size(im.Bytes))
+	}
+	return i18n.T(ctx, "bak.img_ok", total, at)
+}
+
 // justSynced：刚上传完（15 分钟内），显示一条结果。
 func (d BackupData) justSynced() bool {
 	l := d.Remote.Last

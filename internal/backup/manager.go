@@ -39,12 +39,14 @@ type Options struct {
 	Dir    string // 备份目录，一般是 <数据目录>/backups
 	Keep   int    // 自动备份、保留最近几份；0 表示不自动备份，也不自动清理
 	// Uploads 是本地存图片的目录。手动备份可以选择带上图片，迁移导出总是带上；
-	// 每天的自动备份不带（图片只增不改，原图就在旁边，每天打包一遍太占地方）。
+	// 每天的自动备份不带（图片只增不改，原图就在旁边，每天打包一遍太占地方），由 Remote 一张张传到远端。
 	Uploads string
 	// Remote 是异地备份的位置；为 nil 表示不上传。
 	Remote *Remote
-	Log    *slog.Logger
-	Now    func() time.Time
+	// ImageProgress 在往远端传图片时每传完一张调用一次（可能几个协程同时调用），命令行用来显示进度。可以为 nil。
+	ImageProgress func(ImageSync)
+	Log           *slog.Logger
+	Now           func() time.Time
 }
 
 // Result 是一次备份的结果。
@@ -76,7 +78,7 @@ type Status struct {
 	Driver   string
 	Uploads  bool // 本地有图片目录：手动备份时可以选择带上图片
 	Running  bool
-	Phase    string // 进行中的是什么：backup（备份）或 upload（上传到远端）
+	Phase    string // 进行中的是什么：backup（备份）、upload（上传备份包）或 images（上传图片）
 	Started  time.Time
 	Last     *Result
 	Files    []File
@@ -113,6 +115,7 @@ type Manager struct {
 	remoteLoading bool
 	remoteChecked time.Time
 	lastSync      *SyncResult
+	images        *ImageSync // 正在传图片时的进度
 }
 
 // NewManager 创建 Manager。
@@ -162,10 +165,9 @@ func (m *Manager) Status() Status {
 		Running: m.running, Phase: m.phase, Started: m.started, Last: m.last, Exporting: m.exporting,
 	}
 	st.Remote = m.remoteStatusLocked()
-	if m.opt.Uploads != "" {
-		if fi, err := os.Stat(m.opt.Uploads); err == nil && fi.IsDir() {
-			st.Uploads = true
-		}
+	st.Uploads = m.hasUploads()
+	if st.Remote != nil {
+		st.Remote.Images = st.Uploads && m.opt.Remote.Images
 	}
 	if m.tokenHash != nil && m.opt.Now().Before(m.tokenExp) {
 		st.TokenExpires = m.tokenExp
@@ -188,6 +190,15 @@ func (m *Manager) Status() Status {
 		}
 	}
 	return st
+}
+
+// hasUploads：本地有没有存图片的目录（传过图片才有）。
+func (m *Manager) hasUploads() bool {
+	if m.opt.Uploads == "" {
+		return false
+	}
+	fi, err := os.Stat(m.opt.Uploads)
+	return err == nil && fi.IsDir()
 }
 
 // Files 列出备份目录里的备份，从新到旧。目录不存在时返回空。

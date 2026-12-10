@@ -3,6 +3,7 @@ package web_test
 import (
 	"bytes"
 	"context"
+	"image/color"
 	"io"
 	"net/http"
 	"net/url"
@@ -174,8 +175,46 @@ func TestAdminBackupRemote(t *testing.T) {
 		t.Error("日志里应该记下谁点了上传")
 	}
 	// 再点一次：没有要传的。
+	if strings.Contains(frag, "图片也会传过去") || strings.Contains(frag, "restore remote:images") {
+		t.Fatalf("还没有人传过图片，不该提图片：%.2500s", frag)
+	}
 	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
-	waitFor("远端已经是最新的")
+	waitFor("备份包都已经在远端")
+
+	// 有人传了图片：说明会传过去，点一次就传上去，图片在远端的 uploads/ 里。
+	_, up := e.upload(admin, "a.png", testPNG(t, 40, 30, color.RGBA{200, 80, 40, 255}))
+	if !strings.HasPrefix(up.URL, "/uploads/") {
+		t.Fatalf("上传图片失败：%+v", up)
+	}
+	_, frag = e.do(admin, "GET", "/admin/backup", nil, hx)
+	for _, want := range []string{"图片也会传过去", "sunkenstar restore remote:images"} {
+		if !strings.Contains(frag, want) {
+			t.Errorf("区块里缺少 %q：%.3000s", want, frag)
+		}
+	}
+	srv.SetFail("PUT /forum/backups/uploads/", http.StatusForbidden)
+	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
+	frag = waitFor("图片没传完，还有 1 张")
+	if !strings.Contains(frag, "HTTP 403") || !strings.Contains(frag, "已经传上去的不用重传") {
+		t.Errorf("应该说清楚原因：%.3000s", frag)
+	}
+	srv.SetFail("PUT /forum/backups/uploads/", 0)
+	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
+	waitFor("图片：1 张都在远端")
+	if _, ok := srv.Object("backups" + up.URL); !ok {
+		t.Fatalf("对象存储里没有图片 %s：%v", up.URL, srv.Keys())
+	}
+	e.do(admin, "GET", "/lang/en?next=/", nil, nil)
+	_, frag = e.do(admin, "GET", "/admin/backup", nil, hx)
+	if !strings.Contains(frag, "Images stored there: 1, none missing") {
+		t.Errorf("英文的结果不对：%.3000s", frag)
+	}
+	e.do(admin, "GET", "/lang/zh-CN?next=/", nil, nil)
+	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
+	frag = waitFor("核对）。")
+	if n := srv.Count("PUT /forum/backups/uploads/"); n != 2 {
+		t.Fatalf("传过的图片不该再传，一共发了 %d 次", n)
+	}
 }
 
 func TestMigrate(t *testing.T) {

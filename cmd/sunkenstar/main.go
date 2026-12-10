@@ -30,6 +30,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -152,10 +153,11 @@ func backupSource(cfg *config.Config) backup.Source {
 }
 
 // newBackups 管理数据目录里的备份：定时备份、后台的备份列表、换服务器用的迁移令牌。
-// upload 为 true 且设置了对象存储时，每次备份完传一份上去。
-func newBackups(cfg *config.Config, log *slog.Logger, upload bool) *backup.Manager {
+// upload 为 true 且设置了对象存储时，每次备份完传一份上去；images 在传图片时每传完一张调用一次，可以为 nil。
+func newBackups(cfg *config.Config, log *slog.Logger, upload bool, images func(backup.ImageSync)) *backup.Manager {
 	opt := backup.Options{
 		Source: backupSource(cfg), Dir: cfg.BackupDir(), Uploads: cfg.UploadDir(), Keep: cfg.BackupKeep, Log: log,
+		ImageProgress: images,
 	}
 	if upload {
 		opt.Remote = backupRemote(cfg)
@@ -169,7 +171,7 @@ func backupRemote(cfg *config.Config) *backup.Remote {
 	if err != nil || cl == nil {
 		return nil
 	}
-	return &backup.Remote{Client: cl, Prefix: cfg.BackupS3Prefix, Keep: cfg.BackupS3Keep}
+	return &backup.Remote{Client: cl, Prefix: cfg.BackupS3Prefix, Keep: cfg.BackupS3Keep, Images: cfg.BackupS3Uploads}
 }
 
 // newUpdater 按配置创建在线升级器。升级前自动备份数据库：
@@ -302,7 +304,7 @@ func serve(args []string) (err error) {
 		default:
 		}
 	})
-	bak := newBackups(cfg, log, true)
+	bak := newBackups(cfg, log, true, nil)
 	srv, err := web.New(cfg, svc, log, upd, bak)
 	if err != nil {
 		return err
@@ -588,7 +590,7 @@ func backupCmd(args []string) error {
 	var noUploads bool
 	cfg, err := config.Load(args, func(fs *flag.FlagSet) {
 		fs.StringVar(&out, "out", "", "写到这个文件，- 表示写到标准输出；默认放到数据目录的 backups/")
-		fs.BoolVar(&noUploads, "no-uploads", false, "不带图片，只备份数据库")
+		fs.BoolVar(&noUploads, "no-uploads", false, "备份包里不带图片，只备份数据库（设置了对象存储的话，新增的图片照样会单独传过去）")
 	})
 	if err != nil {
 		return err
@@ -602,7 +604,12 @@ func backupCmd(args []string) error {
 
 	switch out {
 	case "":
-		m := newBackups(cfg, nil, true)
+		var now ticker
+		m := newBackups(cfg, nil, true, func(im backup.ImageSync) {
+			if now.due() {
+				fmt.Printf("  正在上传图片：%d / %d 张（%s）\n", im.Uploaded, im.New, backup.Size(im.Bytes))
+			}
+		})
 		if r := backupRemote(cfg); r != nil {
 			fmt.Printf("备份完会传到对象存储：%s/%s\n", r.Client.Name(), r.Prefix)
 		}
@@ -615,10 +622,18 @@ func backupCmd(args []string) error {
 			fmt.Printf("备份目录里的备份包只保留最近 %d 份（SUNKENSTAR_BACKUP_KEEP）。\n", cfg.BackupKeep)
 		}
 		if st := m.Status().Remote; st != nil && st.Last != nil {
-			if l := st.Last; l.Err != "" {
+			l := st.Last
+			if l.Err == "" {
+				fmt.Printf("已上传到对象存储：传了 %d 份（%s），删了 %d 份旧的，远端现在有 %d 份。\n", l.Uploaded, backup.Size(l.Bytes), l.Deleted, len(st.Files))
+			}
+			imgErr := reportImages(l.Images)
+			if l.Err != "" {
+				if imgErr != nil {
+					fmt.Fprintln(os.Stderr, imgErr)
+				}
 				return fmt.Errorf("本地备份已完成，上传到对象存储失败：%s", syncFailure(l))
 			}
-			fmt.Printf("已上传到对象存储：传了 %d 份（%s），删了 %d 份旧的，远端现在有 %d 份。\n", st.Last.Uploaded, backup.Size(st.Last.Bytes), st.Last.Deleted, len(st.Files))
+			return imgErr
 		}
 	case "-":
 		// 标准输出只放备份包本身，提示都写到标准错误。
@@ -640,8 +655,76 @@ func backupCmd(args []string) error {
 	return nil
 }
 
-// restoreCmd 把备份包恢复到当前配置的数据库。来源可以是备份文件、-（标准输入），
-// 或者旧站的地址加迁移令牌（换服务器时在旧站后台生成）。
+// ticker 隔几秒才说一次"到了"，用来在终端里报进度。几个协程可以同时用。
+type ticker struct {
+	mu   sync.Mutex
+	last time.Time
+}
+
+func (t *ticker) due() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	now := time.Now()
+	if t.last.IsZero() {
+		t.last = now // 很快就做完的不用报
+	}
+	if now.Sub(t.last) < 3*time.Second {
+		return false
+	}
+	t.last = now
+	return true
+}
+
+// reportImages 说一下图片传得怎么样；没传完时返回错误。
+func reportImages(im *backup.ImageSync) error {
+	if im == nil {
+		return nil
+	}
+	if im.Bad > 0 {
+		fmt.Fprintf(os.Stderr, "有 %d 张图片在本地已经损坏，没有传，比如 %s。对象存储里有好的那份时，运行 sunkenstar restore remote:images 会换回来。\n", im.Bad, im.BadFile)
+	}
+	switch {
+	case im.Timeout:
+		return fmt.Errorf("图片这次没传完：传了 %d 张（%s），还有 %d 张，下次接着传", im.Uploaded, backup.Size(im.Bytes), im.Pending())
+	case im.Err != "" && !im.Planned:
+		return fmt.Errorf("图片没有传到对象存储：%s", im.Err)
+	case im.Err != "":
+		return fmt.Errorf("图片没传完：传了 %d 张（%s），还有 %d 张，再运行一次会接着传。原因：%s", im.Uploaded, backup.Size(im.Bytes), im.Pending(), im.Reason())
+	case im.Uploaded > 0:
+		fmt.Printf("图片：新传了 %d 张（%s），本地的 %d 张对象存储里都有了。\n", im.Uploaded, backup.Size(im.Bytes), im.Total-im.Bad)
+	case im.Total > im.Bad:
+		fmt.Printf("图片：本地的 %d 张对象存储里都有，没有要传的。\n", im.Total-im.Bad)
+	}
+	return nil
+}
+
+// fetchImages 从对象存储取回本地没有的图片，写进数据目录的 uploads/。
+func fetchImages(ctx context.Context, cfg *config.Config, r *backup.Remote) error {
+	fmt.Println("正在从对象存储取回图片……")
+	var now ticker
+	st, err := r.FetchImages(ctx, cfg.UploadDir(), func(st backup.ImageFetch) {
+		if now.due() {
+			fmt.Printf("  %d / %d 张（%s）\n", st.Fetched, st.New, backup.Size(st.Bytes))
+		}
+	})
+	if st.Bad > 0 {
+		fmt.Fprintf(os.Stderr, "对象存储里有 %d 张图片已经损坏，没有取回，比如 %s。\n", st.Bad, st.BadFile)
+	}
+	switch {
+	case err != nil:
+		return fmt.Errorf("图片没取完：取回了 %d 张（%s），再运行 sunkenstar restore remote:images 会接着取。原因：%w", st.Fetched, backup.Size(st.Bytes), err)
+	case st.Remote == 0:
+		fmt.Println("图片：对象存储里没有图片。")
+	case st.New == 0:
+		fmt.Printf("图片：对象存储里的 %d 张本地都有，不用取。\n", st.Remote)
+	default:
+		fmt.Printf("图片：取回了 %d 张（%s），写到 %s，对象存储里一共 %d 张。\n", st.Fetched, backup.Size(st.Bytes), cfg.UploadDir(), st.Remote)
+	}
+	return nil
+}
+
+// restoreCmd 把备份包恢复到当前配置的数据库。来源可以是备份文件、-（标准输入）、对象存储里的备份（remote:…），
+// 或者旧站的地址加迁移令牌（换服务器时在旧站后台生成）。remote:images 只取回图片，不动数据库。
 func restoreCmd(args []string) error {
 	var src, token string
 	var force, yes bool
@@ -660,7 +743,7 @@ func restoreCmd(args []string) error {
 		src = cfg.Args[0]
 	}
 	if src == "" {
-		return errors.New("用法：sunkenstar restore 备份文件 [--force]\n      sunkenstar restore remote:latest [--force]（对象存储里最新的备份）\n      sunkenstar restore https://旧站地址 --token 迁移令牌")
+		return errors.New("用法：sunkenstar restore 备份文件 [--force]\n      sunkenstar restore remote:latest [--force]（对象存储里最新的备份，连同图片）\n      sunkenstar restore remote:images（只取回对象存储里的图片，不动数据库）\n      sunkenstar restore https://旧站地址 --token 迁移令牌")
 	}
 	if src == "-" && force && !yes {
 		return errors.New("从标准输入读备份时没法再问你确认，要覆盖现有数据请同时加上 --yes")
@@ -668,6 +751,13 @@ func restoreCmd(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	remote := backupRemote(cfg)
+	if src == "remote:images" {
+		if remote == nil {
+			return errNoRemote
+		}
+		return fetchImages(ctx, cfg, remote)
+	}
 	r, err := openBackup(ctx, cfg, src, token)
 	if err != nil {
 		return err
@@ -684,6 +774,17 @@ func restoreCmd(args []string) error {
 	fmt.Printf("恢复完成：%d 张表，%d 行，逐表核对一致。\n", len(m.Tables), m.TotalRows())
 	if m.Uploads > 0 {
 		fmt.Printf("图片：%d 张（%s），已写到 %s。\n", m.Uploads, backup.Size(m.UploadBytes), cfg.UploadDir())
+	}
+	if strings.HasPrefix(src, "remote:") {
+		if err := fetchImages(ctx, cfg, remote); err != nil {
+			return fmt.Errorf("数据库已经恢复好了，%w", err)
+		}
+	} else if m.Uploads == 0 && cfg.UploadStorage == config.StorageLocal {
+		if remote != nil && remote.Images {
+			fmt.Println("这份备份包里没有图片。这台服务器上原来的图片不受影响；换了服务器的话，运行 sunkenstar restore remote:images 从对象存储取回来。")
+		} else {
+			fmt.Printf("这份备份包里没有图片。这台服务器上原来的图片不受影响；换了服务器的话，把原来数据目录里的 uploads 文件夹拷到 %s。\n", cfg.UploadDir())
+		}
 	}
 	if isURL(src) {
 		fmt.Println("旧站的迁移令牌已经作废。确认新站一切正常以后，再把域名解析到这台服务器。")
@@ -728,7 +829,7 @@ func switchDBCmd(args []string) error {
 
 	// 图片不动：换数据库还是同一个数据目录，不用带图片。
 	fmt.Printf("1/2 正在备份现在的数据库（%s）……\n", dbLabel(cfg.DBDriver, cfg.DBDSN))
-	res, err := newBackups(cfg, nil, false).Backup(ctx, false)
+	res, err := newBackups(cfg, nil, false, nil).Backup(ctx, false)
 	if err != nil {
 		return err
 	}
@@ -822,6 +923,8 @@ func syncFailure(l *backup.SyncResult) string {
 	return l.Err
 }
 
+var errNoRemote = errors.New("还没有设置对象存储：用 SUNKENSTAR_BACKUP_S3_BUCKET 等设置指明备份放在哪个桶")
+
 // openBackup 打开备份来源：文件、-（标准输入）、旧站地址，或者 remote:文件名（对象存储里的备份，remote:latest 是最新的一份）。
 func openBackup(ctx context.Context, cfg *config.Config, src, token string) (io.ReadCloser, error) {
 	switch {
@@ -832,7 +935,7 @@ func openBackup(ctx context.Context, cfg *config.Config, src, token string) (io.
 	case strings.HasPrefix(src, "remote:"):
 		r := backupRemote(cfg)
 		if r == nil {
-			return nil, errors.New("还没有设置对象存储：用 SUNKENSTAR_BACKUP_S3_BUCKET 等设置指明备份放在哪个桶")
+			return nil, errNoRemote
 		}
 		rc, f, err := r.Open(ctx, strings.TrimPrefix(src, "remote:"))
 		if err != nil {

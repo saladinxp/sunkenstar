@@ -2,6 +2,7 @@ package s3_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -91,6 +92,28 @@ func TestClient(t *testing.T) {
 	}
 	if objs, _ := c.List(ctx, "nothing/"); len(objs) != 0 {
 		t.Fatalf("空前缀应该列出空的：%+v", objs)
+	}
+
+	// 只列一层：子目录里的不算，子目录本身也不会混进来。
+	for _, k := range []string{"backups/a/1", "backups/a/2", "backups/uploads/2026/12/x.png", "backups/zzz"} {
+		srv.Put(k, []byte("x"), time.Now())
+	}
+	objs, err = c.ListDir(ctx, "backups/")
+	if err != nil || len(objs) != 4 || objs[0].Key != "backups/sunkenstar-1.tar.zst" || objs[3].Key != "backups/zzz" {
+		t.Fatalf("只列一层的列表不对：%+v %v", objs, err)
+	}
+	pages, total := 0, 0
+	stop := errors.New("够了")
+	if err := c.Walk(ctx, "backups/", func(p []s3.Object) error { pages++; total += len(p); return nil }); err != nil || pages != 4 || total != 7 {
+		t.Fatalf("一页页列：%d 页 %d 个 %v", pages, total, err)
+	}
+	if err := c.Walk(ctx, "backups/", func([]s3.Object) error { return stop }); !errors.Is(err, stop) {
+		t.Fatalf("回调说停就该停：%v", err)
+	}
+	for _, k := range []string{"backups/a/1", "backups/a/2", "backups/uploads/2026/12/x.png", "backups/zzz"} {
+		if err := c.Delete(ctx, k); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	rc, n, err := c.Get(ctx, "backups/sunkenstar-2.tar.zst")

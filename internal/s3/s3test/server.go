@@ -33,6 +33,7 @@ type Server struct {
 	objects map[string]object
 	// Fail 不为空时，方法和路径（比如 "PUT /bucket/x"、"GET /bucket/?list"）以它开头的请求返回这个错误。
 	Fail     map[string]int
+	failLeft map[string]int // 这个开头的还要失败几次；没有就是一直失败
 	Requests []string
 }
 
@@ -44,7 +45,7 @@ type object struct {
 
 // New 起一个假对象存储。
 func New() *Server {
-	s := &Server{Bucket: "forum", AccessKey: "test-ak", SecretKey: "test-sk", Region: "auto", objects: map[string]object{}, Fail: map[string]int{}}
+	s := &Server{Bucket: "forum", AccessKey: "test-ak", SecretKey: "test-sk", Region: "auto", objects: map[string]object{}, Fail: map[string]int{}, failLeft: map[string]int{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	return s
 }
@@ -92,11 +93,33 @@ func (s *Server) Keys() []string {
 func (s *Server) SetFail(prefix string, status int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	delete(s.failLeft, prefix)
 	if status == 0 {
 		delete(s.Fail, prefix)
 	} else {
 		s.Fail[prefix] = status
 	}
+}
+
+// SetFailTimes 让以 prefix 开头的请求接下来 n 次返回 status，之后恢复正常。
+func (s *Server) SetFailTimes(prefix string, status, n int) {
+	s.SetFail(prefix, status)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failLeft[prefix] = n
+}
+
+// Count 数一数以 prefix 开头的请求来过几次。
+func (s *Server) Count(prefix string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, r := range s.Requests {
+		if strings.HasPrefix(r, prefix) {
+			n++
+		}
+	}
+	return n
 }
 
 func xmlError(w http.ResponseWriter, status int, code, msg string) {
@@ -117,6 +140,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	for p, st := range s.Fail {
 		if strings.HasPrefix(line, p) {
 			fail = st
+			if n, ok := s.failLeft[p]; ok {
+				if s.failLeft[p] = n - 1; n <= 1 {
+					delete(s.Fail, p)
+					delete(s.failLeft, p)
+				}
+			}
 		}
 	}
 	s.mu.Unlock()
@@ -195,10 +224,24 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) list(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	pfx, after := q.Get("prefix"), q.Get("continuation-token")
+	pfx, after, delim := q.Get("prefix"), q.Get("continuation-token"), q.Get("delimiter")
 	var keys []string
+	dirs := map[string]bool{}
 	for k := range s.objects {
-		if strings.HasPrefix(k, pfx) && k > after {
+		if !strings.HasPrefix(k, pfx) {
+			continue
+		}
+		// 带 delimiter 时，下一层的合成一个"目录"，和对象一起排、一起算进每页的数量。
+		if delim != "" {
+			if i := strings.Index(k[len(pfx):], delim); i >= 0 {
+				k = k[:len(pfx)+i+len(delim)]
+				if dirs[k] {
+					continue
+				}
+				dirs[k] = true
+			}
+		}
+		if k > after {
 			keys = append(keys, k)
 		}
 	}
@@ -219,7 +262,8 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request) {
 		KeyCount              int
 		IsTruncated           bool
 		Contents              []content
-		NextContinuationToken string `xml:",omitempty"`
+		CommonPrefixes        []struct{ Prefix string } `xml:",omitempty"`
+		NextContinuationToken string                    `xml:",omitempty"`
 	}{Name: s.Bucket, Prefix: pfx}
 	if len(keys) > size {
 		res.IsTruncated = true
@@ -227,6 +271,10 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request) {
 		res.NextContinuationToken = keys[len(keys)-1]
 	}
 	for _, k := range keys {
+		if dirs[k] {
+			res.CommonPrefixes = append(res.CommonPrefixes, struct{ Prefix string }{k})
+			continue
+		}
 		o := s.objects[k]
 		res.Contents = append(res.Contents, content{Key: k, LastModified: o.modified.UTC().Format("2006-01-02T15:04:05.000Z"), Size: len(o.data)})
 	}

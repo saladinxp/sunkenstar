@@ -73,10 +73,18 @@ func WriteFile(dir, key string, data []byte) error {
 	if !KeyRe.MatchString(key) {
 		return fmt.Errorf("图片路径不对：%q", key)
 	}
-	p := filepath.Join(dir, filepath.FromSlash(key))
-	if _, err := os.Stat(p); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(key))); err == nil {
 		return nil
 	}
+	return ReplaceFile(dir, key, data)
+}
+
+// ReplaceFile 和 WriteFile 一样，但已经有了也换掉（从备份里取回图片，本地那张大小不对时用）。
+func ReplaceFile(dir, key string, data []byte) error {
+	if !KeyRe.MatchString(key) {
+		return fmt.Errorf("图片路径不对：%q", key)
+	}
+	p := filepath.Join(dir, filepath.FromSlash(key))
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
