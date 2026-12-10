@@ -105,11 +105,7 @@ docker restart sunkenstar
 
 ### Docker Compose（论坛 + PostgreSQL）
 
-```bash
-cp .env.example .env
-```
-
-编辑 `.env`，至少填 `POSTGRES_PASSWORD`，然后：
+什么都不用先填，一条命令起来：
 
 ```bash
 docker compose up -d
@@ -121,9 +117,11 @@ docker compose up -d
 docker compose logs sunkenstar
 ```
 
+要改端口、时区这些，把 `.env.example` 复制成 `.env` 再改。数据库不对外开端口，用默认密码就行；想换密码，在第一次启动**之前**把 `POSTGRES_PASSWORD` 写进 `.env`，数据库建好以后再改这里，论坛就连不上了。
+
 ### 1Panel
 
-1. "容器 → 编排 → 创建编排"，粘贴 [`docker-compose.yml`](docker-compose.yml) 的内容，环境变量里填 `POSTGRES_PASSWORD`。
+1. "容器 → 编排 → 创建编排"，粘贴 [`docker-compose.yml`](docker-compose.yml) 的内容，环境变量不用填。
 2. "网站 → 创建网站 → 反向代理"，代理地址填 `http://127.0.0.1:8080`，再申请证书。
 3. 打开网站进入安装向导。安装码在 sunkenstar 容器的日志里。
 
@@ -136,13 +134,17 @@ docker compose logs sunkenstar
 
 ### 纯 VPS（systemd）
 
-从 Releases 下载并解压（压缩包里有程序文件、`.env.example` 和 `deploy/`），然后：
+只要一个程序文件。从 Releases 下载并解压，换成你的域名运行：
 
 ```bash
-sudo sh deploy/install.sh ./sunkenstar
+sudo ./sunkenstar install --domain forum.example.com
 ```
 
-脚本会创建系统用户 `sunkenstar`，把程序装到 `/opt/sunkenstar`（`/usr/local/bin/sunkenstar` 是指向它的链接），生成 `/etc/sunkenstar/sunkenstar.env`，注册并启动服务，数据放在 `/var/lib/sunkenstar`。以后在论坛后台在线升级；再次运行脚本就是手动升级（换程序文件并重启，不覆盖配置）。反向代理用 [`deploy/Caddyfile.example`](deploy/Caddyfile.example)（自动 HTTPS）或 [`deploy/nginx.conf.example`](deploy/nginx.conf.example)。配好以后打开网站进入安装向导，安装码用 `journalctl -u sunkenstar` 查看。
+它会把论坛装成开机自动启动的服务，然后告诉你剩下的两步：把域名转发过来（Caddy 的几行配置直接打印出来，照着贴），再打开带安装码的地址填站名和管理员账号。8080 端口被占了就加上 `--port 8090`；域名也可以先不写，在安装向导里填。
+
+- 程序在 `/opt/sunkenstar`（`/usr/local/bin/sunkenstar` 是指向它的链接），配置在 `/etc/sunkenstar/sunkenstar.env`，数据在 `/var/lib/sunkenstar`，用专门建的系统用户 `sunkenstar` 运行。
+- 用 Nginx 的话照 [`deploy/nginx.conf.example`](deploy/nginx.conf.example) 写；Caddy 的完整示例是 [`deploy/Caddyfile.example`](deploy/Caddyfile.example)。
+- 以后在论坛后台在线升级。拿新的程序文件再运行一次 `install` 就是手动升级，配置和数据不动。
 
 ### Coolify / Dokploy / Easypanel
 
@@ -855,7 +857,7 @@ key 还没配好时也能先勾，配好以后生效。全都不勾就是哪儿�
 
 | 部署方式 | 在线升级 |
 |---|---|
-| 纯 VPS（`install.sh`） | 支持 |
+| 纯 VPS（`sunkenstar install`） | 支持 |
 | 宝塔"Go 项目"等直接运行程序文件的方式 | 支持，只要程序所在的目录对运行用户可写 |
 | Docker、1Panel、Coolify 等容器 | 只提示新版本。升级时拉取新镜像：`docker compose pull && docker compose up -d`，或者在面板里更新镜像 |
 
@@ -878,7 +880,7 @@ sudo systemctl restart sunkenstar
 ### 手动升级
 
 - **Docker**：拉取或构建新镜像后重新创建容器。
-- **systemd**：再运行一次 `install.sh`。
+- **systemd**：用新的程序文件再运行一次 `sudo ./sunkenstar install`。
 - **宝塔 Go 项目**：替换程序文件后重启。
 
 新版本启动时同样会自动迁移数据库。

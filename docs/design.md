@@ -45,7 +45,7 @@
 | 搜索 | 现在用不区分大小写的子串匹配（PostgreSQL 的 `ILIKE`，SQLite 的 `LIKE`）；PostgreSQL 上有自己建的两字组索引，不用装扩展 | 中文不用分词就能搜；SQLite 上几十万楼以内扫一遍表也很快，见"搜索"一节 |
 | 文件 | 本地磁盘，或 S3 兼容存储（推荐 Cloudflare R2） | R2 没有出流量费 |
 | CDN 和防刷 | Cloudflare CDN（可选）；人机验证用 Cloudflare Turnstile（配了 key 才启用） | 注册和找回密码默认验证，登录和发新主题在后台打开；核对接口用标准库调，见第 10 节"人机验证" |
-| HTTPS | 默认交给面板或反向代理；直接装在 VPS 上时可开启程序自带的 CertMagic | |
+| HTTPS | 交给面板或反向代理，程序自己不管证书 | 装 Caddy 的话几行配置就自动申请和续期，`sunkenstar install` 会把这几行打印出来 |
 | 发版 | GoReleaser | 交叉编译、打包、生成校验和，发布到 GitLab 的 Releases |
 | 在线升级 | 自己实现：标准库 + ed25519 签名清单 + `execve` 原地重启 | 几百行代码，不依赖托管平台的 API，更新源放哪儿都行，见第 5 节 |
 | 日志和监控 | slog 结构化日志；可选 Sentry | |
@@ -61,9 +61,14 @@
 | 1Panel | 应用商店（提交应用或作为本地应用导入），或在"容器 → 编排"里粘贴 compose 文件 | 1Panel 装的 PostgreSQL | 1Panel 的网站反向代理 | 应用商店里点升级 |
 | 宝塔 / aaPanel | "网站 → Go 项目"里上传程序文件、填端口，或用 Docker | 面板装的 PostgreSQL | 面板的 SSL | 论坛后台在线升级（用 Docker 时拉取新镜像） |
 | Coolify / Dokploy / Easypanel | 填镜像或 Git 仓库地址 | 面板一键装 PostgreSQL | 面板自动处理 | 面板里重新部署 |
-| Docker Compose | 官方 `docker-compose.yml` | 自带 PostgreSQL 容器 | 任选 | 拉取新镜像 |
-| 纯 VPS | 安装脚本，注册成 systemd 服务 | SQLite 或 PostgreSQL | 程序自带或 Caddy | 论坛后台在线升级 |
+| Docker Compose | 官方 `docker-compose.yml`，什么都不用先填 | 自带 PostgreSQL 容器 | 任选 | 拉取新镜像 |
+| 纯 VPS | `sudo ./sunkenstar install`，一个文件装成 systemd 服务 | SQLite 或 PostgreSQL | Caddy 或 Nginx | 论坛后台在线升级 |
 | 共享虚拟主机 | ❌ 不支持（Go 程序需要一直在后台运行） | | | |
+
+**安装的步骤只许变少**：新功能要用到索引、扩展、别的程序时，优先选论坛自己能建好的做法，升级以后自动生效，不让站长多做一步。
+
+- `sunkenstar install`（`cmd/sunkenstar/install.go`）：服务文件和配置示例编在程序里（`assets.go`），所以只要一个文件。建系统用户、放程序、写配置和服务、启动，等健康检查通过，再打印反向代理的写法和带安装码的地址。写文件都是先写临时文件再换名；已经有的配置不动，所以再运行一次就是升级。启动前先看端口是不是被别的程序占着。
+- `docker-compose.yml` 里数据库的密码有默认值：数据库没有对外开端口，只有同一个 compose 网络里的论坛连得上。
 
 ### 为了支持多种装法，程序必须做到
 
@@ -165,7 +170,7 @@
 
 | 部署方式 | 行为 |
 |---|---|
-| systemd（`install.sh`） | 程序在 `/opt/sunkenstar`，属于服务用户，服务配置了 `ReadWritePaths=/opt/sunkenstar`，可以在线升级 |
+| systemd（`sunkenstar install`） | 程序在 `/opt/sunkenstar`，属于服务用户，服务配置了 `ReadWritePaths=/opt/sunkenstar`，可以在线升级 |
 | 宝塔"Go 项目"等直接运行程序文件的方式 | 程序目录对运行用户可写，就可以在线升级 |
 | Docker 和各种容器面板 | 只提示新版本，并给出拉取新镜像的命令。容器里的程序跟着镜像走，原地换掉的话，重建容器时也会丢 |
 
@@ -173,7 +178,7 @@
 
 ### 5.5 取舍
 
-- 服务用户能改写自己的程序文件，这是在线升级的代价：论坛被攻破时，攻击者可以借此留下后门。不接受的话，设 `SUNKENSTAR_UPDATE=notify`，把程序目录交还给 root，用 `install.sh` 手动升级。
+- 服务用户能改写自己的程序文件，这是在线升级的代价：论坛被攻破时，攻击者可以借此留下后门。不接受的话，设 `SUNKENSTAR_UPDATE=notify`，把程序目录交还给 root，用新的程序文件运行 `sunkenstar install` 手动升级（装完再把程序目录交还给 root 一次）。
 - auto 模式只自动安装同一主版本内的新版本，跨主版本必须管理员手动点。
 - 检查更新时只发送一个带版本号的 User-Agent，不发送站点的任何信息。
 - 更新源是私有仓库时，访问令牌只发给清单所在的主机，跳转到别的主机时不会带上。
