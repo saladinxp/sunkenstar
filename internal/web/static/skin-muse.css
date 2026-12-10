@@ -1,17 +1,17 @@
 /* 沉星 · 缪斯风格（默认）
    照着博客主题 NanoMuse 的 HUD 皮肤做：方角、扫描线、右上角的蜂巢、角标，
-   Orbitron 的数字和英文小标签，首页是状态栏、跑马灯、大日期和一排数字，节标题带 SEC.01 编号。 */
+   Sunken Signal 的数字和英文小标签，首页是状态栏、跑马灯、大日期和一排数字，节标题带 SEC.01 编号。 */
 
 :root {
   --r: 0px;
   --r-sm: 0px;
   --head-h: 58px;
-  --num: "Orbitron", var(--display);
+  --num: "Sunken Signal", var(--display);
   --num-weight: 500;
-  --orb: "Orbitron", var(--mono);
+  --orb: "Sunken Signal", var(--mono);
 }
 
-/* Orbitron 的 0 带斜线、2 像 Z，小于 24px 就不好认了：小号数字一律用等宽字体，Orbitron 只留给大数字和英文标签 */
+/* 这个字体的 0 带斜线、2 像 Z，小于 24px 就不好认了：小号数字一律用等宽字体，它只留给大数字和英文标签 */
 .side-stats dd, .replies-head b { font-family: var(--mono); font-weight: 600; }
 
 /* 扫描线 + 两团光，蜂巢纹在右上角淡出 */
@@ -208,7 +208,7 @@ body::after {
 .m-title {
   margin: 8px 0 0;
   font: 800 40px/1.1 var(--orb);
-  font-family: "Orbitron", var(--sans);
+  font-family: "Sunken Signal", var(--sans);
   letter-spacing: .26em;
   text-transform: uppercase;
   text-shadow: 0 0 28px color-mix(in srgb, var(--accent) 40%, transparent);
@@ -422,7 +422,7 @@ body::after {
   .thread::after { display: none; }
 }
 
-/* 今日看点和排行榜：和右边挂件一样，毛玻璃底、左上右下两个角标；小标签用 Orbitron */
+/* 今日看点和排行榜：和右边挂件一样，毛玻璃底、左上右下两个角标；小标签用 Sunken Signal */
 .today-card, .rk-card { position: relative; background: var(--glass); }
 .today-card::before, .today-card::after, .rk-card::before, .rk-card::after { content: ""; position: absolute; width: 10px; height: 10px; pointer-events: none; }
 .today-card::before, .rk-card::before { top: -1px; left: -1px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); }
