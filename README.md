@@ -236,6 +236,9 @@ sudo sh deploy/install.sh ./sunkenstar
 | `SUNKENSTAR_SKIN` | `muse` | 默认风格：`muse`、`nano`、`clean`、`tide` |
 | `SUNKENSTAR_THEME` | `rose` | 默认配色：`rose`、`ice`、`white`、`nebula`、`teal` |
 | `SUNKENSTAR_TRUSTED_PROXIES` | `127.0.0.1/8,::1/128` | 信任的反向代理地址段 |
+| `SUNKENSTAR_GUEST_CACHE` | `10` | 没登录的人看的首页和版块页缓存几秒，`0` 表示不缓存，见[帖子很多的站](#帖子很多的站) |
+| `SUNKENSTAR_LIVE_MAX` | `5000` | 最多同时给多少个打开的页面实时推送，`0` 表示不用实时推送 |
+| `SUNKENSTAR_DB_MAX_CONNS` | `20` | 最多开几条 PostgreSQL 连接 |
 | `SUNKENSTAR_LOG_LEVEL` | | 填 `debug` 输出更多日志 |
 | `SUNKENSTAR_UPDATE` | `manual` | 在线升级：`manual`、`auto`、`notify`、`off`（Docker 镜像里默认 `notify`） |
 | `SUNKENSTAR_UPDATE_URL` | 发版时写入 | 更新源（`latest.json` 的地址），一般不用改 |
@@ -248,6 +251,17 @@ sudo sh deploy/install.sh ./sunkenstar
 | `SUNKENSTAR_SMTP_HOST` 等 | | 发邮件（验证邮箱、找回密码、用邮件登录），见下面的[邮件](#邮件) |
 | `SUNKENSTAR_OAUTH_GITHUB_ID` 等 | | 用 GitHub、Google、Discord 账号登录，见下面的[第三方登录](#第三方登录) |
 | `SUNKENSTAR_TURNSTILE_SITE_KEY` / `SUNKENSTAR_TURNSTILE_SECRET` | | Cloudflare Turnstile 人机验证的 key，两个要一起设置，见下面的[人机验证](#人机验证) |
+
+## 帖子很多的站
+
+不用做什么，装好就是按大站准备的：用 PostgreSQL 时，搜索用的索引由论坛自己在后台建，不用装数据库扩展。从老版本升级、帖子已经很多的站，第一次启动时要建一会儿（一千万层楼约二十分钟，占 2 GB 左右硬盘），这段时间照常能用，只是搜索慢一些；建好了日志里会有一行"搜索用的索引建好了"。
+
+在一台 4 核 16G 的机器上，用 100 万用户、100 万主题、1000 万层楼的数据试过：打开首页 1 毫秒左右（没登录）、普通帖子 3 毫秒、搜索多数在 0.1 秒左右。数字和测法见 [`docs/design.md`](docs/design.md) 第 8 节。
+
+- 几万层楼以内用 SQLite 就够了，几十万层楼也能用，再多换成 PostgreSQL（[怎么换](#换数据库)）。
+- 没登录的人看到的首页和版块页最多晚 10 秒更新，登录的人看到的都是最新的；版主删帖、置顶以后马上更新。
+- 同时在线的人很多时，可以把 `SUNKENSTAR_LIVE_MAX` 调大。每个打开的页面占一条连接，约 50 KB 内存，五千条约 270 MB；还要把系统和反向代理允许的连接数也调大。超过上限的人照常看帖，只是新回复要刷新才看得到。
+- 搜索的词太短（只有一个字）又很少见时要从头找，最多找 8 秒，到时间会提示换个长一点的词。
 
 ## 图片
 
