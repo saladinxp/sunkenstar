@@ -112,11 +112,13 @@ docker restart sunkenstar
 
 ### Docker Compose（论坛 + PostgreSQL）
 
-什么都不用先填，一条命令起来：
+先把源码放到服务器上（`git clone`，或者下载压缩包解压），进到那个目录。什么都不用先填，一条命令起来：
 
 ```bash
 docker compose up -d
 ```
+
+第一次要在服务器上编译，几分钟，**服务器至少要有 2 GB 内存**，内存紧就先加点交换空间（swap）；编译到一半报 `signal: killed` 就是内存不够。内存小的服务器别在上面编译，用编译好的：[一个程序文件直接装](#纯-vpssystemd)，或者把 `SUNKENSTAR_IMAGE` 设成构建好的镜像地址，再 `docker compose up -d --no-build`。
 
 再用 Nginx 或 Caddy 把域名反向代理到 `127.0.0.1:8080`，示例在 [`deploy/`](deploy/)。打开网站进入安装向导，安装码用下面的命令看。数据库已经由 `docker-compose.yml` 指定成 PostgreSQL，向导里不用再选：
 
