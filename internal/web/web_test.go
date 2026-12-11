@@ -20,6 +20,7 @@ import (
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/update"
 	"sunkenstar/internal/web"
@@ -87,6 +88,10 @@ func newEnvOpts(t *testing.T, mkUpd func(*config.Config) *update.Updater, args [
 		t.Fatal(err)
 	}
 	if err := svc.EnsureBuiltinEmoji(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// 新站注册默认要填图形验证码。测试里要注册很多人，先关掉；测验证的用 captchaDefault 打开。
+	if err := svc.SetCaptchaSettings(ctx, &ent.User{Role: user.RoleAdmin}, forum.CaptchaSettings{}); err != nil {
 		t.Fatal(err)
 	}
 	var upd *update.Updater

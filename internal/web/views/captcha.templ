@@ -5,17 +5,32 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// captchaBox 是人机验证框，放在提交按钮上面。p.Captcha 为空（这一页不用验证）时什么都不放。
-// 框由 app.js 在 Cloudflare 的脚本加载完以后渲染进 .captcha 里（Cloudflare 往表单里加一个隐藏的令牌输入框）；
-// 加载期间显示"正在加载"，加载不出来时换成提示；没开脚本时 noscript 里说要开脚本。
-// 高度先占住，验证框出来时页面不跳。
+// captchaBox 是人机验证，放在提交按钮上面。这一页不用验证时什么都不放。
+//
+// Cloudflare 的框由 app.js 在它的脚本加载完以后渲染进 .captcha 里（Cloudflare 往表单里加一个隐藏的令牌输入框），
+// 加载期间显示"正在加载"；高度先占住，验证框出来时页面不跳。图形验证码也备着时放在 template 里，
+// 加载不出来就换上它；没开脚本时 noscript 里直接就是图。
 templ captchaBox(p Page, action, errMsg string) {
-	if p.Captcha != "" {
+	if p.Captcha != "" || p.CaptchaImg != "" {
 		<div class={ "field captcha-field", templ.KV("has-err", errMsg != "") }>
-			<div class="captcha" data-captcha={ p.Captcha } data-action={ action } data-lang={ captchaLang(ctx) } data-msg-fail={ i18n.T(ctx, "captcha.load_failed") } data-msg-todo={ i18n.T(ctx, "err.captcha_missing") }>
-				<p class="captcha-wait" role="status" hidden>{ i18n.T(ctx, "captcha.loading") }</p>
-			</div>
-			<noscript><p class="captcha-wait">{ i18n.T(ctx, "captcha.noscript") }</p></noscript>
+			if p.Captcha != "" {
+				<div class="captcha" data-captcha={ p.Captcha } data-action={ action } data-lang={ captchaLang(ctx) } data-msg-fail={ i18n.T(ctx, "captcha.load_failed") } data-msg-todo={ i18n.T(ctx, "err.captcha_missing") }>
+					<p class="captcha-wait" role="status" hidden>{ i18n.T(ctx, "captcha.loading") }</p>
+				</div>
+				if p.CaptchaImg != "" {
+					<button type="button" class="captcha-swap" hidden data-captcha-swap data-msg={ i18n.T(ctx, "captcha.swapped") }>{ i18n.T(ctx, "captcha.swap") }</button>
+					<template data-captcha-alt>
+						@captchaPic(p.CaptchaImg, action, "template")
+					</template>
+					<noscript>
+						@captchaPic(p.CaptchaImg, action, "noscript")
+					</noscript>
+				} else {
+					<noscript><p class="captcha-wait">{ i18n.T(ctx, "captcha.noscript") }</p></noscript>
+				}
+			} else {
+				@captchaPic(p.CaptchaImg, action, "")
+			}
 			if errMsg != "" {
 				<p class="field-err" role="alert">{ errMsg }</p>
 			}
@@ -23,19 +38,49 @@ templ captchaBox(p Page, action, errMsg string) {
 	}
 }
 
-// CaptchaAdminPage 是后台的"人机验证"：key 配好了没有，勾选在哪些地方验证。
+// captchaPic 是图形验证码：输入框、图、"换一张"（要脚本）。填满 5 位时 app.js 先问一下对不对，不对就地换一张。
+// where 是放在哪个标签里：noscript 里不能再套一层 noscript（开着脚本时里面的会把外面的提前关掉）。
+templ captchaPic(token, action, where string) {
+	<div class="captcha-pic" data-captcha-pic data-action={ action } data-msg-ok={ i18n.T(ctx, "captcha.pic_ok") }>
+		<label for="captcha-answer">{ i18n.T(ctx, "captcha.pic_label") }</label>
+		<div class="captcha-row">
+			<input id="captcha-answer" name="captcha_answer" type="text" inputmode="numeric" autocomplete="off" maxlength="12" aria-describedby="captcha-hint"/>
+			<span class="captcha-img"><img src={ "/captcha/" + token } width="160" height="56" alt={ i18n.T(ctx, "captcha.pic_alt") }/></span>
+			<button type="button" class="btn btn-sm" hidden data-captcha-new>{ i18n.T(ctx, "captcha.pic_new") }</button>
+		</div>
+		<input type="hidden" name="captcha_token" value={ token }/>
+		<p class="hint" id="captcha-hint" role="status">
+			switch where {
+				case "noscript":
+					{ i18n.T(ctx, "captcha.pic_noscript") }
+				case "":
+					<noscript>{ i18n.T(ctx, "captcha.pic_noscript") }</noscript>
+			}
+		</p>
+	</div>
+}
+
+// CaptchaAdminPage 是后台的"人机验证"：Turnstile 的 key 配好了没有（配好了能选用哪种），勾选在哪些地方验证。
 templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 	@Layout(p) {
 		<div class="admin-wrap">
 			@adminNav(p, "captcha")
 			<div class="admin-main captcha-admin">
-				<p class="chip-mono">TURNSTILE</p>
+				<p class="chip-mono">CAPTCHA</p>
 				<h1 class="form-title">{ i18n.T(ctx, "captcha.heading") }</h1>
 				<p class="inv-intro">{ i18n.T(ctx, "captcha.intro") }</p>
 				if d.Saved {
 					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.saved") }</p>
 				}
 				<div class="card mail-card captcha-status">
+					<p class="mail-status">
+						<span class="mail-dot" aria-hidden="true"></span>
+						<span>
+							<b>{ i18n.T(ctx, "captcha.pic") }</b>
+							{ i18n.T(ctx, "captcha.on") }
+						</span>
+					</p>
+					<p class="hint">{ i18n.T(ctx, "captcha.pic_hint") }</p>
 					<p class={ "mail-status", templ.KV("mail-off", !d.Configured) }>
 						<span class="mail-dot" aria-hidden="true"></span>
 						<span>
@@ -54,11 +99,22 @@ templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 					}
 				</div>
 				<form method="post" action="/admin/captcha" class="card captcha-form">
+					if d.Configured {
+						<fieldset class="captcha-places captcha-kinds">
+							<legend>{ i18n.T(ctx, "captcha.kinds") }</legend>
+							for _, kind := range forum.CaptchaKinds {
+								<label class="check captcha-place">
+									<input type="radio" name="kind" value={ kind } checked?={ d.Settings.Kind == kind }/>
+									<span>
+										<b>{ i18n.T(ctx, "captcha.kind."+captchaKind(kind)) }</b>
+										<span class="hint">{ i18n.T(ctx, "captcha.kind."+captchaKind(kind)+"_hint") }</span>
+									</span>
+								</label>
+							}
+						</fieldset>
+					}
 					<fieldset class="captcha-places">
 						<legend>{ i18n.T(ctx, "captcha.places") }</legend>
-						if !d.Configured {
-							<p class="hint captcha-pending">{ i18n.T(ctx, "captcha.pending_note") }</p>
-						}
 						for _, place := range forum.CaptchaPlaces {
 							<label class="check captcha-place">
 								<input type="checkbox" name="place" value={ place } checked?={ d.Settings.On(place) }/>
@@ -74,8 +130,10 @@ templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "captcha.save") }</button>
 					</div>
 				</form>
-				<p class="hint captcha-escape">{ i18n.T(ctx, "captcha.escape") }</p>
-				<p class="hint captcha-escape">{ i18n.T(ctx, "captcha.privacy_hint") }</p>
+				if d.Configured {
+					<p class="hint captcha-escape">{ i18n.T(ctx, "captcha.escape") }</p>
+					<p class="hint captcha-escape">{ i18n.T(ctx, "captcha.privacy_hint") }</p>
+				}
 			</div>
 		</div>
 	}

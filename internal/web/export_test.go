@@ -19,5 +19,8 @@ func (s *Server) SetTurnstileURL(u string) {
 	}
 }
 
+// SolveCaptcha 返回一张图形验证码的答案。
+func (s *Server) SolveCaptcha(token string) string { return s.pics.Solve(token) }
+
 // ForgetCaches 清掉大家共用的那几份缓存（测试里直接改了数据库以后用）。
 func (s *Server) ForgetCaches() { s.forgetShared() }

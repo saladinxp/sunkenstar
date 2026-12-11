@@ -12,12 +12,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/a-h/templ"
 	"golang.org/x/time/rate"
 
 	"sunkenstar/internal/backup"
+	"sunkenstar/internal/captcha"
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
@@ -95,7 +97,10 @@ type Server struct {
 	oauth     map[string]*oauthProvider // 配好了的第三方登录
 	oauthHTTP *http.Client              // 和第三方网站的接口打交道
 
-	captcha *turnstile.Client // 人机验证，配置里没有 key 时为 nil（见 captcha.go）
+	captcha  *turnstile.Client // Cloudflare 的人机验证，配置里没有 key 时为 nil（见 captcha.go）
+	cfDown   atomic.Int64      // 到什么时候为止不放 Cloudflare 的验证框（核对不了以后），UnixNano
+	pics     *captcha.Maker    // 自带的图形验证码
+	picLimit *limiter          // 看图、换一张、先核对一下（按 IP）
 }
 
 // New 创建 Server。upd 为 nil 时不提供在线升级；bak 为 nil 时不自动备份，后台仍然可以手动备份。
@@ -155,6 +160,8 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		exportLimit:  newLimiter(rate.Every(10*time.Minute), 3),
 		codeLimit:    newLimiter(rate.Every(3*time.Minute), 10),
 		pwLimit:      newLimiter(rate.Every(2*time.Minute), 10),
+		pics:         captcha.New(),
+		picLimit:     newLimiter(rate.Every(time.Second), 40),
 		migrateLimit: newLimiter(rate.Every(6*time.Second), 20),
 		store:        store,
 		imgSem:       make(chan struct{}, 2),
@@ -297,7 +304,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.pwLimit, s.migrateLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.cer.cleanup()

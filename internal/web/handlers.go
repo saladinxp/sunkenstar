@@ -108,6 +108,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /upload", s.uploadImage)
 	mux.HandleFunc("GET /emoji/picker", s.emojiPicker)
 	mux.HandleFunc("GET /uploads/{key...}", s.uploadFile)
+	mux.HandleFunc("GET /captcha/{token}", s.captchaImage)
+	mux.HandleFunc("POST /captcha/check", s.captchaCheck)
 
 	mux.HandleFunc("GET /login", s.loginForm)
 	mux.HandleFunc("POST /login", s.login)

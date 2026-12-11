@@ -121,12 +121,12 @@ func (s *Server) policyPage(name string) http.HandlerFunc {
 	}
 }
 
-// policyDefault 是自带的默认文本（填上站名）。用着人机验证时，隐私政策在最后一节（"变更"）前面加一节，
+// policyDefault 是自带的默认文本（填上站名）。用着 Cloudflare 的人机验证时，隐私政策在最后一节（"变更"）前面加一节，
 // 说明那几个页面会连 Cloudflare：访客的浏览器信息交给了第三方，要写明。
 func (s *Server) policyDefault(r *http.Request, name string) string {
 	ctx := r.Context()
 	src := i18n.T(ctx, "policy."+name+"_default", s.siteName(r))
-	if name != forum.PolicyPrivacy || !s.captchaUsed(ctx) {
+	if name != forum.PolicyPrivacy || !s.turnstileUsed(ctx) {
 		return src
 	}
 	extra := i18n.T(ctx, "policy.privacy_turnstile")

@@ -2,14 +2,18 @@ package web_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/mail/mailtest"
 	"sunkenstar/internal/turnstile"
@@ -47,7 +51,17 @@ func (f *fakeTurnstile) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// captchaEnv 是配好了人机验证（和邮件，找回密码要用）的站，核对接口换成假的。
+// captchaSet 改人机验证的设置（newEnv 默认全关，免得别的测试注册时都要填）。
+func captchaSet(t *testing.T, e *env, kind string, places ...string) {
+	t.Helper()
+	c := forum.CaptchaSettingsOf(places)
+	c.Kind = kind
+	if err := e.svc.SetCaptchaSettings(context.Background(), &ent.User{Role: user.RoleAdmin}, c); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// captchaEnv 是配好了 Turnstile（和邮件，找回密码要用）、只用它的站，核对接口换成假的。
 func captchaEnv(t *testing.T) (*env, *fakeTurnstile) {
 	t.Helper()
 	t.Setenv("SUNKENSTAR_TURNSTILE_SECRET", "test-secret")
@@ -56,6 +70,7 @@ func captchaEnv(t *testing.T) (*env, *fakeTurnstile) {
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
 	e.web.SetTurnstileURL(srv.URL)
+	captchaSet(t, e, forum.CaptchaTurnstile, "register", "forgot")
 	return e, f
 }
 
@@ -76,36 +91,204 @@ var ipN int
 
 const turnstileScript = "challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
 
-// TestCaptchaOff 测没配 key 的站：页面上没有验证框、不加载 Cloudflare 的脚本、CSP 不放行，注册不用令牌；后台写着怎么配。
-func TestCaptchaOff(t *testing.T) {
+var picToken = regexp.MustCompile(`name="captcha_token" value="([^"]+)"`)
+
+// pic 从页面里取出图形验证码的令牌，图也要取得到。
+func pic(t *testing.T, e *env, html string) string {
+	t.Helper()
+	m := picToken.FindStringSubmatch(html)
+	if m == nil {
+		t.Fatal("页面上没有图形验证码")
+	}
+	res, body := e.do(e.client(false), "GET", "/captcha/"+m[1], nil, nil)
+	expect(t, res, http.StatusOK)
+	if res.Header.Get("Content-Type") != "image/png" || !strings.HasPrefix(body, "\x89PNG") {
+		t.Fatal("取不到图")
+	}
+	return m[1]
+}
+
+// TestCaptchaPicture 测没配 Turnstile 的站：用自带的图形验证码，不连 Cloudflare、CSP 不放行、隐私政策不提；
+// 没填、填错、用过、别的表单的都不放行，退回来时换一张；先问一句的接口；后台只能改在哪些地方用。
+func TestCaptchaPicture(t *testing.T) {
 	e := newEnv(t)
 	admin := regUser(t, e, "站长")
-	for _, path := range []string{"/register", "/login"} {
-		res, html := e.do(e.client(false), "GET", path, nil, nil)
-		expect(t, res, http.StatusOK)
-		if strings.Contains(html, "data-captcha") || strings.Contains(html, turnstileScript) {
-			t.Errorf("%s 不该有验证框", path)
-		}
+	noCF := func(path string, res *http.Response, html string) {
+		t.Helper()
+		lacksText(t, path, html, "data-captcha=", turnstileScript)
 		if strings.Contains(res.Header.Get("Content-Security-Policy"), "challenges.cloudflare.com") {
 			t.Errorf("%s 的 CSP 不该放行 Cloudflare", path)
 		}
 	}
-	res, html := e.do(e.client(false), "GET", "/privacy", nil, nil)
+	// 新站什么都没设置过时的样子：注册要填，登录不用。
+	captchaSet(t, e, "", "register", "forgot")
+	res, html := e.do(e.client(false), "GET", "/login", nil, nil)
+	noCF("/login", res, html)
+	lacksText(t, "登录页", html, "captcha_token")
+	res, html = e.do(e.client(false), "GET", "/register", nil, nil)
 	expect(t, res, http.StatusOK)
-	if strings.Contains(html, "Turnstile") {
-		t.Error("没用人机验证时，默认隐私政策不提 Cloudflare")
+	noCF("/register", res, html)
+	contains(t, "注册页", html, `name="captcha_answer"`, `data-action="register"`, "看不清就空着提交")
+	first := pic(t, e, html)
+
+	try := func(name, token, answer string) (int, string) {
+		t.Helper()
+		ipN++
+		res, html := e.do(e.client(false), "POST", "/register", url.Values{"username": {name}, "email": {name + "@example.com"}, "password": {"password-" + name},
+			"captcha_token": {token}, "captcha_answer": {answer}}, from("203.0.113."+strconv.Itoa(ipN%200+1)))
+		return res.StatusCode, html
 	}
+	code, html := try("alice", first, "")
+	if code != http.StatusUnprocessableEntity {
+		t.Errorf("没填：%d", code)
+	}
+	contains(t, "没填", html, "填一下图里的数字", `value="alice"`)
+	if pic(t, e, html) == first {
+		t.Error("退回来要换一张")
+	}
+	code, html = try("alice", first, "11111")
+	contains(t, "填错了", html, "图里的数字不对")
+	code2, html2 := try("alice", first, e.web.SolveCaptcha(first)) // 猜错过的图作废了
+	contains(t, "猜错以后", html2, "这张图过期了")
+	if code != 422 || code2 != 422 {
+		t.Errorf("状态码 %d %d", code, code2)
+	}
+	tok := pic(t, e, html2)
+	if code, _ = try("alice", tok, e.web.SolveCaptcha(tok)); code != http.StatusSeeOther {
+		t.Fatalf("填对了要能注册：%d", code)
+	}
+	if code, _ = try("bob", tok, e.web.SolveCaptcha(tok)); code != http.StatusUnprocessableEntity {
+		t.Errorf("一张图只能用一次：%d", code)
+	}
+
+	// 登录也打开：注册页的图拿来登录不算。没配 Turnstile 时后台没有"用哪种"，以前选的留着。
+	captchaSet(t, e, forum.CaptchaTurnstile, "register")
 	res, html = e.do(admin, "GET", "/admin/captcha", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "没配好的后台", html, "人机验证", "还没配好", "SUNKENSTAR_TURNSTILE_SITE_KEY", "SUNKENSTAR_TURNSTILE_SECRET", "配好以后才生效", `href="/admin/captcha"`)
-	// 没配 key 也能先勾好，配好以后生效。
-	res, _ = e.do(admin, "POST", "/admin/captcha", url.Values{"place": {"login"}}, nil)
+	contains(t, "后台", html, "自带的图形验证码", "还没配好", "SUNKENSTAR_TURNSTILE_SITE_KEY", "SUNKENSTAR_TURNSTILE_SECRET", `href="/admin/captcha"`)
+	lacksText(t, "后台", html, `name="kind"`)
+	res, _ = e.do(admin, "POST", "/admin/captcha", url.Values{"place": {"register", "login"}}, nil)
 	expect(t, res, http.StatusSeeOther)
-	res, html = e.do(e.client(false), "GET", "/login", nil, nil)
-	expect(t, res, http.StatusOK)
-	if strings.Contains(html, "data-captcha") {
-		t.Error("没配 key 时勾了登录也不该有验证框")
+	if c, _ := e.svc.CaptchaSettings(context.Background()); c.Kind != forum.CaptchaTurnstile || !c.Login {
+		t.Errorf("设置 %+v", c)
 	}
+	login := func(token string) int {
+		res, _ := e.do(e.client(false), "POST", "/login", url.Values{"login": {"alice"}, "password": {"password-alice"}, "captcha_token": {token}, "captcha_answer": {e.web.SolveCaptcha(token)}}, nil)
+		return res.StatusCode
+	}
+	_, html = e.do(e.client(false), "GET", "/register", nil, nil)
+	if code := login(pic(t, e, html)); code != http.StatusUnprocessableEntity {
+		t.Errorf("注册页的图拿来登录：%d", code)
+	}
+	_, html = e.do(e.client(false), "GET", "/login", nil, nil)
+	if code := login(pic(t, e, html)); code != http.StatusSeeOther {
+		t.Errorf("登录：%d", code)
+	}
+	res, html = e.do(e.client(false), "GET", "/privacy", nil, nil)
+	expect(t, res, http.StatusOK)
+	lacksText(t, "隐私政策", html, "Turnstile")
+
+	// 先问一句：对了不作废，错了换一张，空着就是换一张。
+	check := func(token, answer, place string) (res *http.Response, d struct {
+		OK         bool
+		Token, Msg string
+	}) {
+		t.Helper()
+		res, body := e.do(e.client(false), "POST", "/captcha/check", url.Values{"token": {token}, "answer": {answer}, "place": {place}}, nil)
+		if err := json.Unmarshal([]byte(body), &d); err != nil {
+			t.Fatal(err)
+		}
+		return res, d
+	}
+	_, html = e.do(e.client(false), "GET", "/login", nil, nil)
+	tok = pic(t, e, html)
+	if _, d := check(tok, e.web.SolveCaptcha(tok), "login"); !d.OK || d.Token != "" {
+		t.Errorf("对的：%+v", d)
+	}
+	if code := login(tok); code != http.StatusSeeOther {
+		t.Errorf("问过以后登录：%d", code)
+	}
+	_, d := check(tok, "", "login")
+	if d.OK || d.Token == "" || d.Msg != "" {
+		t.Errorf("换一张：%+v", d)
+	}
+	_, d2 := check(d.Token, "00000", "login")
+	if d2.OK || d2.Token == "" || !strings.Contains(d2.Msg, "数字不对") {
+		t.Errorf("错的：%+v", d2)
+	}
+	if code := login(d2.Token); code != http.StatusSeeOther {
+		t.Errorf("换了一张以后登录：%d", code)
+	}
+	if res, _ := check("", "", "别的"); res.StatusCode != http.StatusBadRequest {
+		t.Errorf("不认识的地方：%d", res.StatusCode)
+	}
+	res, _ = e.do(e.client(false), "GET", "/captcha/xxxx", nil, nil)
+	expect(t, res, http.StatusNotFound)
+}
+
+// TestCaptchaFallback 测配了 Turnstile、默认两种一起放的站：页面上备着图；两种填哪个都行；
+// 核对不了时换成图形验证码，接下来几分钟不再放 Turnstile。
+func TestCaptchaFallback(t *testing.T) {
+	e, _ := captchaEnv(t)
+	captchaSet(t, e, forum.CaptchaAuto, "register", "forgot")
+	page := func() (string, string) {
+		t.Helper()
+		res, html := e.do(e.client(false), "GET", "/register", nil, nil)
+		expect(t, res, http.StatusOK)
+		return html, res.Header.Get("Content-Security-Policy")
+	}
+	html, csp := page()
+	contains(t, "注册页", html, `data-captcha="test-site-key"`, "<template data-captcha-alt>", "<noscript><div class=\"captcha-pic\"", "换成图形验证码", turnstileScript)
+	contains(t, "CSP", csp, "https://challenges.cloudflare.com")
+
+	if res, _, _ := registerWith(t, e, "站长", "ok-register"); res.StatusCode != http.StatusSeeOther {
+		t.Errorf("Turnstile 过了：%d", res.StatusCode)
+	}
+	// 换成图的：填错了退回来还是图，填对了放行。
+	c := e.client(false)
+	form := url.Values{"username": {"alice"}, "email": {"alice@example.com"}, "password": {"password-alice"}, "captcha_token": {pic(t, e, html)}, "captcha_answer": {"00000"}}
+	res, html := e.do(c, "POST", "/register", form, nil)
+	expect(t, res, http.StatusUnprocessableEntity)
+	contains(t, "图填错了", html, "图里的数字不对")
+	lacksText(t, "图填错了", html, "data-captcha=")
+	tok := pic(t, e, html)
+	form.Set("captcha_token", tok)
+	form.Set("captcha_answer", e.web.SolveCaptcha(tok))
+	res, _ = e.do(c, "POST", "/register", form, nil)
+	expect(t, res, http.StatusSeeOther)
+	// 什么都没填。
+	res, html, _ = registerWith(t, e, "bob", "")
+	expect(t, res, http.StatusUnprocessableEntity)
+	contains(t, "什么都没填", html, "请先完成人机验证", `data-captcha="test-site-key"`)
+
+	// 服务器连不上 Cloudflare：换成图，别的页面也跟着换。
+	res, html, _ = registerWith(t, e, "bob", "down")
+	expect(t, res, http.StatusServiceUnavailable)
+	contains(t, "核对不了", html, "换成了图形验证码", `value="bob"`)
+	lacksText(t, "核对不了", html, "data-captcha=", turnstileScript)
+	html, csp = page()
+	lacksText(t, "核对不了以后的注册页", html, "data-captcha=")
+	lacksText(t, "核对不了以后的 CSP", csp, "cloudflare")
+	res, html, _ = registerWith(t, e, "bob", "ok-register") // 打开页面时还是 Turnstile
+	expect(t, res, http.StatusUnprocessableEntity)
+	contains(t, "换了以后交上来的", html, "换成了图形验证码")
+	_, html = e.do(e.client(false), "GET", "/privacy", nil, nil)
+	contains(t, "隐私政策", html, "Turnstile")
+
+	// 后台能选用哪种；选了只用图的，隐私政策不提 Cloudflare。
+	admin := e.client(false)
+	captchaSet(t, e, forum.CaptchaAuto)
+	res, _ = e.do(admin, "POST", "/login", url.Values{"login": {"站长"}, "password": {"password-站长"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	_, html = e.do(admin, "GET", "/admin/captcha", nil, nil)
+	contains(t, "后台", html, `name="kind" value="" checked`, `value="image"`, `value="turnstile"`)
+	res, _ = e.do(admin, "POST", "/admin/captcha", url.Values{"kind": {"image"}, "place": {"register"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	_, html = e.do(e.client(false), "GET", "/privacy", nil, nil)
+	lacksText(t, "只用图时的隐私政策", html, "Turnstile")
+	html, _ = page()
+	lacksText(t, "只用图", html, "data-captcha=")
+	pic(t, e, html)
 }
 
 // TestCaptchaFlow 测配好了的站：默认注册和找回密码要验证，后台改了以后登录、发新主题也要；
@@ -172,7 +355,7 @@ func TestCaptchaFlow(t *testing.T) {
 	}
 	res, html = e.do(admin, "GET", "/admin/captcha", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "后台", html, "已配好", "<code>test-site-key</code>", `value="register" checked`, `value="forgot" checked`, `value="login">`, `value="thread">`)
+	contains(t, "后台", html, "Cloudflare Turnstile</b> 能用", "<code>test-site-key</code>", `value="register" checked`, `value="forgot" checked`, `value="login">`, `value="thread">`)
 	if strings.Contains(html, "test-secret") {
 		t.Error("后台不能显示 secret")
 	}
@@ -181,7 +364,7 @@ func TestCaptchaFlow(t *testing.T) {
 	if loc := res.Header.Get("Location"); loc != "/admin/captcha?saved=1" {
 		t.Errorf("保存以后跳到 %q", loc)
 	}
-	if c, _ := e.svc.CaptchaSettings(ctx); c != (forum.CaptchaSettings{Login: true, Thread: true}) {
+	if c, _ := e.svc.CaptchaSettings(ctx); c != (forum.CaptchaSettings{Kind: forum.CaptchaTurnstile, Login: true, Thread: true}) {
 		t.Errorf("存进去的 %+v", c)
 	}
 

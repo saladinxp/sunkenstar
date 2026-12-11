@@ -3556,12 +3556,24 @@ a.post-edited:hover { color: var(--accent); }
 /* 框出来以后的提示（还没验证就点了提交、框出错）跟表单的错误提示一个样子 */
 .captcha[data-rendered] .captcha-wait { margin-top: 6px; padding: 0; border: 0; background: none; color: var(--p-red); }
 .captcha-status { margin-bottom: 16px; }
+.captcha-status .hint + .mail-status { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.captcha-swap { margin-top: 4px; padding: 4px 0; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.captcha-swap:hover { color: var(--accent); }
+.captcha-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.captcha-row input { flex: 1 1 96px; width: 96px; min-width: 0; max-width: 160px; height: 58px; font-family: var(--mono); font-size: 20px; letter-spacing: .14em; text-align: center; }
+.captcha-img { display: block; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--soft); }
+/* 图是透明底的黑字，黑夜里反成白字 */
+.captcha-img img { display: block; filter: invert(var(--dark, 0)); }
+.captcha-pic .hint { margin: 6px 0 0; }
+.captcha-pic .hint:empty { display: none; }
+.captcha-pic.ok .hint { color: var(--p-green); }
+.captcha-pic.bad .hint { color: var(--p-red); }
 .captcha-key code { overflow-wrap: anywhere; }
 :lang(en) .captcha-key code { margin-left: .3em; } /* 中文的全角冒号自带空白 */
 .captcha-form { padding: 14px; }
 .captcha-places { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .captcha-places legend { margin-bottom: 10px; padding: 0; color: var(--ink-2); font-size: 13px; font-weight: 600; }
-.captcha-pending { margin: 0; }
+.captcha-kinds { margin-bottom: 20px; }
 .captcha-place { align-items: flex-start; color: var(--ink); }
 .captcha-place input { margin-top: 3px; }
 .captcha-place > span { display: flex; flex-direction: column; gap: 3px; }

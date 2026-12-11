@@ -15,6 +15,14 @@ type CaptchaAdminData struct {
 	Saved      bool
 }
 
+// captchaKind 是每种验证在文案里的名字。
+func captchaKind(kind string) string {
+	if kind == forum.CaptchaAuto {
+		return "auto"
+	}
+	return kind
+}
+
 // captchaLang 是验证框用的语言：跟着页面走。
 func captchaLang(ctx context.Context) string {
 	if i18n.Lang(ctx) == "en" {

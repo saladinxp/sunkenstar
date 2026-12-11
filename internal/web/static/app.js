@@ -1706,9 +1706,54 @@
     setInterval(tick, 1000);
   }
 
-  // ---- 人机验证（Cloudflare Turnstile）----
-  // 要验证的页面最后加载 Cloudflare 的脚本（显式渲染），加载完调用 window.ssTurnstile，把每个 [data-captcha] 渲染成验证框。
-  // 验证过了 Cloudflare 往表单里加一个隐藏的令牌输入框，跟着表单交给服务器核对。
+  // ---- 人机验证 ----
+  // 图形验证码（[data-captcha-pic]）：填满 5 个数字先问服务器一句对不对，不对就地换一张，
+  // 不用等整张表单交上去再退回来、密码重输。交表单时服务器还会核对一遍。
+  function captchaPic(root) {
+    var input = $("input[name=captcha_answer]", root), img = $("img", root), tok = $("input[name=captcha_token]", root);
+    var hint = $(".hint", root), again = $("[data-captcha-new]", root);
+    var asked = 0;
+    function say(cls, text) {
+      root.classList.toggle("ok", cls === "ok");
+      root.classList.toggle("bad", cls === "bad");
+      hint.textContent = text;
+    }
+    function ask(answer) {
+      var n = ++asked;
+      return fetch(site("/captcha/check"), {
+        method: "POST",
+        credentials: "same-origin",
+        body: new URLSearchParams({ token: tok.value, answer: answer, place: root.getAttribute("data-action") })
+      }).then(function (res) { return res.json(); }).then(function (d) {
+        if (n !== asked) return;
+        if (d.token) {
+          tok.value = d.token;
+          img.src = site("/captcha/" + d.token);
+          input.value = "";
+        }
+        if (d.ok) say("ok", root.getAttribute("data-msg-ok"));
+        else say("bad", d.msg || "");
+      }).catch(function () {}); // 问不了就算了，交表单时再核对
+    }
+    input.required = true;
+    again.hidden = false;
+    again.addEventListener("click", function () {
+      ask("").then(function () { input.focus(); });
+    });
+    input.addEventListener("input", function (e) {
+      if (e.isComposing) return;
+      // 中文输入法会打出全角的数字。
+      var v = input.value.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); }).replace(/\D/g, "").slice(0, 5);
+      if (v !== input.value) input.value = v;
+      if (v.length === 5) ask(v);
+      else { asked++; say("", ""); }
+    });
+  }
+  document.querySelectorAll("[data-captcha-pic]").forEach(captchaPic);
+
+  // Cloudflare Turnstile：要验证的页面最后加载它的脚本（显式渲染），加载完调用 window.ssTurnstile，把每个 [data-captcha]
+  // 渲染成验证框。验证过了它往表单里加一个隐藏的令牌输入框，跟着表单交给服务器核对。
+  // 加载不出来时，备着图形验证码的换成图，没备着的说一声。
   var captchas = document.querySelectorAll("[data-captcha]");
   function captchaNote(box, text) {
     var p = $(".captcha-wait", box);
@@ -1716,15 +1761,40 @@
     p.textContent = text;
     p.hidden = !text;
   }
+  function captchaSwap(box, say) {
+    var field = box.closest(".captcha-field"), alt = field && $("template[data-captcha-alt]", field);
+    if (!alt) return null;
+    var btn = $("[data-captcha-swap]", field), msg = btn.getAttribute("data-msg");
+    if (window.turnstile && box.getAttribute("data-widget")) window.turnstile.remove(box.getAttribute("data-widget"));
+    var pic = alt.content.firstElementChild.cloneNode(true);
+    box.replaceWith(pic);
+    btn.remove();
+    alt.remove();
+    captchaPic(pic);
+    if (say) $(".hint", pic).textContent = msg;
+    return pic;
+  }
+  function captchaFailed(box) {
+    if (box.isConnected && !captchaSwap(box, true)) captchaNote(box, box.getAttribute("data-msg-fail"));
+  }
   if (captchas.length) {
     captchas.forEach(function (box) {
-      var wait = $(".captcha-wait", box);
-      if (wait) wait.hidden = false; // "正在加载"
+      captchaNote(box, $(".captcha-wait", box) ? $(".captcha-wait", box).textContent : ""); // "正在加载"
+      var btn = $("[data-captcha-swap]", box.closest(".captcha-field"));
+      if (btn) {
+        btn.hidden = false;
+        btn.addEventListener("click", function () {
+          var pic = captchaSwap(box, false);
+          if (pic) $("input[name=captcha_answer]", pic).focus();
+        });
+      }
       // 过了一阵还没出来：多半是连不上 Cloudflare，或者被拦广告的插件挡了。
       setTimeout(function () {
-        if (!box.hasAttribute("data-rendered")) captchaNote(box, box.getAttribute("data-msg-fail"));
-      }, 12000);
+        if (!box.hasAttribute("data-rendered")) captchaFailed(box);
+      }, 10000);
     });
+    var cf = document.querySelector("script[src^='https://challenges.cloudflare.com/']");
+    if (cf) cf.addEventListener("error", function () { captchas.forEach(captchaFailed); });
     // 还没过验证就点了提交：拦下来提醒一句，不然服务器也是退回来，密码还得重输一遍。
     document.addEventListener("submit", function (e) {
       var box = e.target.querySelector && e.target.querySelector("[data-captcha][data-rendered]");
@@ -1738,7 +1808,7 @@
   window.ssTurnstile = function () {
     var mode = document.documentElement.getAttribute("data-mode");
     captchas.forEach(function (box) {
-      if (box.hasAttribute("data-rendered")) return;
+      if (box.hasAttribute("data-rendered") || !box.isConnected) return;
       box.setAttribute("data-rendered", "");
       captchaNote(box, "");
       var id = window.turnstile.render(box, {
@@ -1747,7 +1817,7 @@
         language: box.getAttribute("data-lang") || "auto",
         theme: mode === "dark" || mode === "light" ? mode : "auto",
         callback: function () { captchaNote(box, ""); },
-        "error-callback": function () { captchaNote(box, box.getAttribute("data-msg-fail")); }
+        "error-callback": function () { captchaFailed(box); }
       });
       if (id) box.setAttribute("data-widget", id);
     });
