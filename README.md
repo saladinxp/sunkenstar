@@ -32,7 +32,7 @@
 - **Passkey 登录**：在"账号设置"里添加 Passkey 以后，登录页点「用 Passkey 登录」，按一下指纹、看一眼摄像头或者输设备的解锁密码就进来了，不用输用户名和密码。网站只存公钥，被拖库也拿它没办法；Passkey 绑定在本站的域名上，钓鱼网站骗不走。
 - **两步验证**：在"账号设置"里打开以后，登录时除了密码还要输手机验证器上的 6 位数，别人偷到密码也进不来。手机丢了用恢复码，恢复码也没了找管理员关掉。不用配置，也不发短信。见[两步验证和登录设备](#两步验证和登录设备)。
 - **登录设备**："账号设置"里列着账号现在登录在哪些浏览器上（什么系统、IP、上次什么时候用的），看到不认识的点一下就让它退出，也可以一次退出其他所有设备。
-- **第三方账号登录**：站长配好以后，登录页有 GitHub、Google、Discord 的按钮，第一次用时起个用户名就注册好了。已有的账号可以在账号设置里绑定、解绑；用第三方账号注册的人也可以设一个密码。
+- **第三方账号登录**：站长配好以后，登录页有 QQ、微信、GitHub、Google、Discord 的按钮（开了哪个显示哪个），第一次用时起个用户名就注册好了。已有的账号可以在账号设置里绑定、解绑；用第三方账号注册的人也可以设一个密码。
 - **注册方式和邀请码**：后台的"注册和邀请"里选开放注册、凭邀请码注册或者关闭注册。邀请码一次能生成一批，每个可以设能用几次、几天过期、备注发给了谁，复制邀请链接发出去，打开就是填好了邀请码的注册页。列表里看得到每个邀请码用了几次、谁用它注册的，发错了可以作废。关闭注册时所有"注册"入口都藏起来，已有的账号照常登录。见[注册方式和邀请码](#注册方式和邀请码)。
 - **人机验证**：注册、找回密码和用邮件登录的表单上要填一下图里的数字，挡住批量注册小号、拿别人的邮箱狂发邮件的机器。图是论坛自己画的，不用配置，国内国外都能用；也可以换成 Cloudflare Turnstile，大多数人不用点，连不上时自动换回填数字。登录和发新主题要不要验证在后台打开。见[人机验证](#人机验证)。
 - **个人数据、注销账号和条款页**：账号设置里能把自己在站里留下的东西打包成一个 ZIP 下载（资料、帖子、私信、表态、收藏关注、签到星砂、登录设备、上传的图片），也能自己注销账号：资料、邮箱、密码和所有登录方式删掉，发过的帖子和私信留下，作者显示成"已注销用户"，用户名空出来。页脚和注册页链到隐私政策和用户协议，自带一份中英文的默认文本，站长在后台换成自己写的。见[个人数据和注销](#个人数据和注销)。
@@ -255,7 +255,7 @@ sudo ./sunkenstar install --domain forum.example.com
 | `SUNKENSTAR_UPLOAD_STORAGE` | `local` | 图片存在哪：`local`、`s3`、`imghost`，见下面的[图片](#图片) |
 | `SUNKENSTAR_VIDEO_COVERS` | `true` | 去视频网站抓视频帖的封面，和上传的图片存在一起；`false` 时服务器不连视频网站，列表里不显示封面 |
 | `SUNKENSTAR_SMTP_HOST` 等 | | 发邮件（验证邮箱、找回密码、用邮件登录），见下面的[邮件](#邮件) |
-| `SUNKENSTAR_OAUTH_GITHUB_ID` 等 | | 用 GitHub、Google、Discord 账号登录，见下面的[第三方登录](#第三方登录) |
+| `SUNKENSTAR_OAUTH_QQ_ID` 等 | | 用 QQ、微信、GitHub、Google、Discord 账号登录，见下面的[第三方登录](#第三方登录) |
 | `SUNKENSTAR_TURNSTILE_SITE_KEY` / `SUNKENSTAR_TURNSTILE_SECRET` | | 想用 Cloudflare Turnstile 做人机验证时填它的 key，两个要一起设置；不填就用自带的图形验证码。见下面的[人机验证](#人机验证) |
 
 ## 帖子很多的站
@@ -581,9 +581,20 @@ docker compose run --rm sunkenstar reset-2fa 阿猫
 
 ## 第三方登录
 
-可以用 GitHub、Google、Discord 的账号登录。每个网站单独开：在对方网站上建一个 OAuth 应用，把 ID 和密钥写进配置，重启以后登录页、注册页就多出对应的按钮。哪个都不配也没关系，按钮就不显示。
+可以用 QQ、微信、GitHub、Google、Discord 的账号登录。每个网站单独开：在对方网站上建一个应用，把 ID 和密钥写进配置，重启以后登录页、注册页就多出对应的按钮。哪个都不配也没关系，按钮就不显示。
 
-先要设置 `SUNKENSTAR_BASE_URL`（安装向导里的"对外网址"）：对方网站登录完跳回来的地址（回调地址）按它生成，比如 `https://forum.example.com/oauth/github/callback`。后台的"第三方登录"区块里列着三个网站的回调地址，照着填就行。
+先要设置 `SUNKENSTAR_BASE_URL`（安装向导里的"对外网址"）：对方网站登录完跳回来的地址（回调地址）按它生成，比如 `https://forum.example.com/oauth/github/callback`。后台的"第三方登录"区块里列着每个网站要填什么，照着填就行。
+
+**QQ**：在 [QQ 互联](https://connect.qq.com/) 注册开发者，"应用管理"里创建一个网站应用，"网站回调域"填 `https://你的域名/oauth/qq/callback`，拿到 APP ID 和 APP Key。审核通过以前只有申请用的那个 QQ 号能登录，可以先试。
+
+- 网站放在海外、没有备案的：官方的[常见问题](https://wiki.connect.qq.com/%E7%94%B3%E8%AF%B7%E7%9B%B8%E5%85%B3%E9%97%AE%E9%A2%98/)说能申请，国际域名走邮件；[审核规范](https://wiki.connect.qq.com/%E7%BD%91%E7%AB%99%E5%AE%A1%E6%A0%B8%E8%A7%84%E8%8C%83/)里又写着要备案。能不能过以对方回复为准。
+- 审核规范对登录按钮有要求，文字里要有"QQ"（本站有）。图标用的是单色的，要是因为图标没过，再按对方说的改。
+
+**微信**：在[微信开放平台](https://open.weixin.qq.com/)做"开发者资质认证"，再创建一个"网站应用"，"授权回调域"只填域名，不带 `https://` 和后面的路径，拿到 AppID 和 AppSecret。网站应用要审核。
+
+- 认证要企业或个体户的营业执照，个人认证不了，费用 300 元；域名一般还要备案过。这些是微信开放社区里的说法，以申请页面上写的为准。
+- 微信登录是在电脑上显示一个二维码，用手机微信扫。手机上的网页用不了这种登录（自己的屏幕自己扫不了，长按也识别不了），手机上点"微信"会说明用邮箱登录。
+- 注意是开放平台的"网站应用"，不是公众号，也不是小程序。
 
 **GitHub**：打开 [github.com/settings/developers](https://github.com/settings/developers)，点 "New OAuth App"。Homepage URL 填论坛地址，Authorization callback URL 填 `https://你的域名/oauth/github/callback`。建好以后点 "Generate a new client secret"。
 
@@ -595,6 +606,10 @@ docker compose run --rm sunkenstar reset-2fa 阿猫
 
 ```bash
 SUNKENSTAR_BASE_URL=https://forum.example.com
+SUNKENSTAR_OAUTH_QQ_ID=101234567
+SUNKENSTAR_OAUTH_QQ_SECRET=...
+SUNKENSTAR_OAUTH_WECHAT_ID=wx1234567890abcdef
+SUNKENSTAR_OAUTH_WECHAT_SECRET=...
 SUNKENSTAR_OAUTH_GITHUB_ID=Ov23li...
 SUNKENSTAR_OAUTH_GITHUB_SECRET=...
 SUNKENSTAR_OAUTH_GOOGLE_ID=1234-abc.apps.googleusercontent.com
@@ -605,7 +620,7 @@ SUNKENSTAR_OAUTH_DISCORD_SECRET=...
 
 用户看到的是这样：
 
-- **第一次用**：点"GitHub"，在 GitHub 上同意，回来起个用户名（默认填的是对方网站上的名字）就注册好了。对方确认过的邮箱直接用，算验证过；对方没给验证过的邮箱时（比如 Discord 账号没验证邮箱）要自己填一个，和普通注册一样要验证。
+- **第一次用**：点"GitHub"，在 GitHub 上同意，回来起个用户名（默认填的是对方网站上的名字）就注册好了。对方确认过的邮箱直接用，算验证过；对方没给验证过的邮箱时（QQ 和微信都不给，Discord 账号可能没验证）要自己填一个，和普通注册一样要验证。
 - **以后**：点一下就登录。被封禁的人用第三方账号也登不进来。
 - **已经有本站账号的人**：先用原来的方式登录，在"账号设置"里点"绑定"。如果第三方账号的邮箱已经注册过本站，用它登录时会提示先登录再绑定，不会自动合并到那个账号：自动合并等于把账号的安全交给了对方网站。
 - 一个第三方账号只能绑一个用户，每个网站每人只能绑一个。账号设置里能看到绑了哪个账号、上次什么时候用的，可以解绑；但至少要留一种登录方式（密码、Passkey 或另一个第三方账号），最后一种解绑不了。
@@ -613,8 +628,9 @@ SUNKENSTAR_OAUTH_DISCORD_SECRET=...
 
 站长要注意的几点：
 
-- 论坛只要读取用户 ID、名字和邮箱的权限（GitHub 是 `read:user`、`user:email`，Google 是 `openid email profile`，Discord 是 `identify email`），不会替用户发东西。授权码换令牌用了 PKCE，`state` 绑定在浏览器的 Cookie 上，别人没法把自己的授权码塞给你，让你登录成他的账号。
-- 服务器要能连上对方网站的接口（`github.com`、`api.github.com`、`oauth2.googleapis.com`、`openidconnect.googleapis.com`、`discord.com`）。连不上时用户会看到"第三方登录没有成功"，日志里有原因。服务器访问不了这些网站时，可以给程序设置 `HTTPS_PROXY` 环境变量走代理。
+- 论坛只要读取用户 ID、名字和邮箱的权限（GitHub 是 `read:user`、`user:email`，Google 是 `openid email profile`，Discord 是 `identify email`；QQ 和微信只有 ID 和昵称），不会替用户发东西。授权码换令牌用了 PKCE（QQ 和微信不支持），`state` 绑定在浏览器的 Cookie 上，别人没法把自己的授权码塞给你，让你登录成他的账号。
+- 服务器要能连上对方网站的接口（`graph.qq.com`、`api.weixin.qq.com`、`github.com`、`api.github.com`、`oauth2.googleapis.com`、`openidconnect.googleapis.com`、`discord.com`）。连不上时用户会看到"第三方登录没有成功"，日志里有原因。服务器访问不了这些网站时，可以给程序设置 `HTTPS_PROXY` 环境变量走代理。
+- QQ 和微信给的用户 ID 是跟着应用走的：删了应用重新申请一个，以前绑定的人就对不上了，要重新绑定。
 - 换了域名要到对方网站上把回调地址也改掉。绑定关系存在数据库里，跟着备份走，换服务器以后照样能用。
 
 ## 注册方式和邀请码
@@ -649,7 +665,7 @@ SUNKENSTAR_OAUTH_DISCORD_SECRET=...
 - 图是论坛自己画的，不连外面的服务，国内国外都打得开；没开 JavaScript 也能用。
 - 填满 5 位马上告诉你对不对，不对就地换一张，别的内容和密码都还在。看不清可以点"换一张"。
 - 一张图只能猜一次，一小时过期。论坛重启以后，正开着的页面上那张也要换。
-- 它挡的是大批乱撞的注册机。专门写程序识别的人照样能过，要更严就用下面的 Turnstile，或者把注册改成[邀请制](#注册和邀请)。
+- 它挡的是大批乱撞的注册机。专门写程序识别的人照样能过，要更严就用下面的 Turnstile，或者把注册改成[邀请制](#注册方式和邀请码)。
 
 后台的"人机验证"里勾在哪些地方用，改了马上生效，全都不勾就是哪儿都不验证：
 

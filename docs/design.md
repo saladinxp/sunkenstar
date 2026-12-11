@@ -41,7 +41,7 @@
 | 样式 | **手写 CSS**，不用 Tailwind 和组件库 | 体积小（十几 KB），也避免千篇一律的模板化外观，见第 9 节 |
 | Markdown | goldmark | 成熟，默认过滤原始 HTML 和危险链接 |
 | 实时 | SSE（服务器推送），浏览器自带的 `EventSource` | 标准协议，断线自动重连，穿过面板的 Nginx 不用改配置，见"实时推送"一节 |
-| 登录 | 邮箱加密码（argon2id）、Passkey（go-webauthn）、OAuth（GitHub、Google、Discord，golang.org/x/oauth2）、邮件登录链接（配好邮件时） | 邮箱加密码在哪里都能用，不需要手机号；Google、Discord 国内打不开，只当可选 |
+| 登录 | 邮箱加密码（argon2id）、Passkey（go-webauthn）、OAuth（QQ、微信自己写，GitHub、Google、Discord 用 golang.org/x/oauth2）、邮件登录链接（配好邮件时） | 邮箱加密码在哪里都能用，不需要手机号；Google、Discord 国内打不开，只当可选 |
 | 邮件 | SMTP（Resend、SES、Postmark 等都可以），标准库 `net/smtp` | 验证邮箱、找回密码；用环境变量或配置文件设置，后台能发测试邮件，见第 10 节 |
 | 搜索 | 现在用不区分大小写的子串匹配（PostgreSQL 的 `ILIKE`，SQLite 的 `LIKE`）；PostgreSQL 上有自己建的两字组索引，不用装扩展 | 中文不用分词就能搜；SQLite 上几十万楼以内扫一遍表也很快，见"搜索"一节 |
 | 文件 | 本地磁盘，或 S3 兼容存储（推荐 Cloudflare R2） | R2 没有出流量费 |
@@ -481,7 +481,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 | checkins | 用户、日期（站点时区，`2006-01-02`）、当天的连续天数、得的经验、时间（用户和日期组合唯一） |
 | exp_logs | 经验流水：用户、加减多少、原因（checkin、thread、reply、comment、revoke、restore、backfill）、楼层或评论（可空）、日期、时间 |
 | user_tokens | 令牌哈希（只存 SHA-256）、用户、种类（reset_password、verify_email）、生成时的邮箱、过期时间、生成时间 |
-| identities | 第三方账号：用户、网站（github、google、discord）、对方网站上的用户 ID、对方网站上的名字（显示用）、绑定时间、上次使用时间（网站和用户 ID 组合唯一，用户和网站组合唯一） |
+| identities | 第三方账号：用户、网站（qq、wechat、github、google、discord）、对方网站上的用户 ID、对方网站上的名字（显示用）、绑定时间、上次使用时间（网站和用户 ID 组合唯一，用户和网站组合唯一） |
 | invites | 邀请码：码（十位，唯一，存的是去掉横线的大写）、谁生成的、备注、能用几次、用了几次、过期时间（可空）、作废时间（可空）、生成时间（按生成时间建了索引） |
 | passkeys | 用户、凭据 ID（唯一）、名字、凭据（go-webauthn 的 `Credential` 存成 JSON：公钥、签名计数、传输方式、备份标记）、添加时间、上次使用时间（可空） |
 
@@ -616,7 +616,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - **令牌**（`user_tokens`）：随机 32 字节，base64url 编码后放进链接，数据库只存 SHA-256；1 小时有效，用一次就删掉，同时删掉这个人其他的重置链接。令牌里记着生成时的邮箱，之后改了邮箱旧链接就作废。同一个链接同时提交两次，删除令牌的那一行只有一个事务能删到，所以只会成功一次。过期的由每小时的后台任务删掉。令牌改动频繁、又是一次性的，**不写变更日志**；备份和会话一样照常带上，恢复后没过期的链接还能用；不停机同步转移时由切换时的逐表核对补齐。
 - **次数**：同一个账号每小时最多发 3 封，加上 `/forgot` 按 IP 的限流（和登录、注册共用），免得被人拿来轰炸别人的邮箱。
 - **链接只用 `SUNKENSTAR_BASE_URL` 生成**，不看请求的 `Host` 头：否则别人可以伪造 Host 让论坛发出指向他自己网站的链接，用户一点令牌就漏了。所以配了 SMTP 却没设 BASE_URL 时程序不启动。
-- **页面**：`/forgot` 和 `/reset/…` 的响应带 `Cache-Control: no-store` 和 `Referrer-Policy: no-referrer`，令牌不会留在缓存里，也不会通过 Referer 传给别的网站；请求日志里显示成 `/reset/…`。重置页藏了一个用户名输入框，给浏览器的密码管理器认账号用。
+- **页面**：`/forgot` 和 `/reset/…` 的响应带 `Cache-Control: no-store` 和 `Referrer-Policy: same-origin`，令牌不会留在缓存里，也不会通过 Referer 传给别的网站（不用 `no-referrer`：那样表单提交时 `Origin` 是 `null`，没有 HTTPS 的站会被跨站防护拦下，安装向导也一样）；请求日志里显示成 `/reset/…`。重置页藏了一个用户名输入框，给浏览器的密码管理器认账号用。
 - **邮件**：纯文本加 HTML 两个版本（`multipart/alternative`），标题和正文跟着请求的语言；HTML 用内联样式和表格，大多数邮件客户端都能正常显示。发件人没写名字时用站名。
 - **SMTP**（`internal/mail`）：支持 STARTTLS（587）、一连上就加密（465）和不加密（只用于本机的转发服务，连外部服务器时不加密又要登录会拒绝启动）；登录用 PLAIN，服务器只提供 LOGIN 时用 LOGIN。密码从环境变量或配置文件读，没有命令行参数。测试用自己写的假 SMTP 服务器，覆盖加密、登录、拒收、超时等情况。
 - **没配邮件时**：找回页说明请联系管理员；管理员在对方的个人主页上生成一个重置链接（写进管理日志）发给对方，或者在服务器上用 `sunkenstar reset-password 用户名` 生成。
@@ -638,7 +638,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - **令牌**：和找回密码、验证邮箱共用 `user_tokens` 和 `newToken`、`findToken`、`useToken`，种类 `login_link`（enum 加一个值；SQLite 和 PostgreSQL 上 enum 存成字符串，加值不用改表，旧库升级测过）。15 分钟有效（`LoginLinkTTL`，比找回密码短：它直接给出一个登录），每个账号每小时 3 封（`LoginLinkPerHour`，和找回密码分开算）。令牌里记着邮箱，改了邮箱作废；三种令牌互相不能用。
 - **链接**：`BASE_URL + /login/email/{令牌}`，`next` 不是首页时加 `?next=`（打开时再过一遍 `safeNext`）。和找回密码一样只按 `SUNKENSTAR_BASE_URL` 生成。
 - **确认**：GET 只显示要登录的账号（头像和名字）和"登录"按钮，不消耗令牌——邮箱的安全扫描会自动打开信里的链接，GET 不能把人登录进去。这台设备已经登录着同一个人时直接跳到 `next`；登录着别人时提醒"登录以后会换成上面这个账号"。POST 才登录：`UseLoginLink` 在一个事务里查令牌，被封禁就返回 `BannedError`（403，显示原因和期限，令牌不消耗），否则删掉令牌和这个人别的登录链接；邮箱还没验证的顺手标成已验证（能点开这封信就是邮箱的主人），删掉他的验证链接。网页层删掉这台设备原来的会话（换账号时旧账号在这台设备上退出），建新会话，写一条日志（用户和 IP，不带令牌），跳到 `next`。同一个链接同时提交两次，只有删到令牌的那个事务成功。
-- **页面**：`/login/email/…` 的响应带 `Cache-Control: no-store` 和 `Referrer-Policy: no-referrer`，不让搜索引擎收录；请求日志里显示成 `/login/email/…`（`logPath`，出错和 panic 的日志也走它）。确认页的 POST 被限流时退回确认页显示提示，链接还能用。
+- **页面**：`/login/email/…` 的响应带 `Cache-Control: no-store` 和 `Referrer-Policy: same-origin`，不让搜索引擎收录；请求日志里显示成 `/login/email/…`（`logPath`，出错和 panic 的日志也走它）。确认页的 POST 被限流时退回确认页显示提示，链接还能用。
 - **邮件**：`mail.login.*`，按钮"登录"，正文写明 15 分钟、只能用一次、不是本人申请的不用理也别转发；跟着申请时页面的语言。
 - **取舍**：不另设开关，配了邮件就有。账号安全本来就系在邮箱上（找回密码也是发到邮箱），邮件登录没有让它变得更弱；短有效期、一次性、确认页和按账号的次数限制挡住了"链接被扫描器或者别人顺手用掉"的情况。没有做"在 A 设备申请、B 设备点开、A 设备登录"那种跨设备轮询：要多一张表和一个轮询接口，而且容易被人骗着点开别人申请的链接。
 
@@ -729,10 +729,16 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - **流程**：OAuth 2.0 授权码加 PKCE（S256）。`GET /oauth/{网站}` 出一个随机的 `state` 和 `code_verifier`，记在内存里（和 Passkey 的挑战放在一起，10 分钟过期），`state` 同时写进 Cookie `sunkenstar_oauth`（`Path=/oauth`、`HttpOnly`、`SameSite=Lax`：从对方网站跳回来是顶层的 GET 跳转，Lax 的 Cookie 会带上），然后跳到对方网站。回调 `GET /oauth/{网站}/callback` 先核对 `state` 和 Cookie（常数时间比较），取出就删，再用授权码加 `code_verifier` 换访问令牌，读用户信息。`state` 和 Cookie 对不上时不动 Cookie，免得从注册页后退一下就把正在进行的注册弄丢。
 - **为什么用 GET**：按钮是链接，不是表单。CSP 的 `form-action 'self'` 会拦下表单提交以后跳到别的网站的跳转。GET 请求没有跨站防护，所以自己看 `Sec-Fetch-Site`：不是 `same-origin` 或 `none`（地址栏直接打开）就不出发，回到出发的页面，别的网站不能替用户发起绑定。
 - **读什么**：GitHub 读 `/user`（数字 ID、login）和 `/user/emails`（主邮箱和是否验证过，`/user` 里的邮箱是公开邮箱，可能没有）；Google 读 OpenID 的 userinfo（`sub`、`email`、`email_verified`、`name`），`prompt=select_account` 让登录了好几个账号的人选一个；Discord 读 `/users/@me`（ID、username、email、verified）。只认对方网站上不会变的用户 ID，名字每次登录时更新，只用来显示。三家都把 `client_secret` 放在表单里（`AuthStyleInParams`），不用先试一次 Basic 认证。每个请求 15 秒超时，换令牌加读用户信息一共不超过 20 秒，返回最多读 1 MB。
+- **QQ 和微信**（`internal/web/oauth_cn.go`）：也是授权码流程，但不标准，不走 oauth2 包：换令牌用 GET，出错时状态码也是 200、错误写在 JSON 里（QQ 有时还包成 `callback( … );`），没有 PKCE，不给邮箱。防止塞别人的授权码靠 `state` 和 Cookie。
+  - 密钥和令牌在地址的参数里，Go 的 `url.Error` 会带上整个地址，所以报错时只留接口名和原因，测试核对日志里没有密钥。
+  - 只认 openid。微信的 unionid 有时候不给，拿它当 ID 会一个人变成两个人。
+  - QQ：手机上加 `display=mobile`；取消时手机上回来带 `usercancel=1`，电脑上直接关掉。微信：跳到二维码页（`qrconnect`），不同意时不跳回来，或者回来没有授权码，都当取消。
+  - 微信的二维码在手机浏览器里用不了，所以手机上点了不跳过去，回登录页说明用邮箱登录（`onPhone`，平板不算）。微信里打开网页直接授权是公众号的功能，要认证过的服务号，没做。
+  - 名字：中文界面叫"微信"，英文叫 WeChat；文案里网站名两边的空格，名字是汉字时去掉（`providerText`）。昵称里的控制字符去掉（PostgreSQL 存不了 `\0`）。
 - **登录或注册**：绑定过的直接登录（被封禁的显示封禁说明）。没绑定过的到 `/oauth/signup` 填用户名，推荐对方网站上的名字（去掉不能用的字符，被占了加数字）；对方确认过的邮箱直接用、算验证过，没有时自己填，和普通注册一样验证。注册页的数据也在内存里，30 分钟过期。对方确认过的邮箱已经注册过本站时，不自动绑定：提示先用原来的方式登录，再到账号设置里绑定。自动绑定等于把账号的安全交给了对方网站对邮箱的验证，有的网站允许不验证就改邮箱。
 - **绑定和解绑**：登录了的人走同一个流程就是绑定，回到账号设置页。出发时登录的人回来时已经退出或者换了人，就当超时。一个第三方账号只能绑一个用户，每个网站每人只能绑一个。解绑和删 Passkey 时，先改一下用户这一行把它锁住，再数剩下几种登录方式（密码、Passkey、第三方账号各算一种），最后一种不能删，免得两个请求同时进来都以为还剩别的。
 - **没有密码的账号**：密码哈希为空。密码登录时照样跑一次哈希再说用户名或密码不对，耗时和密码错误一样。账号设置里能直接设一个密码（不用填当前密码），设了以后改密码要填当前密码；改完退出这个人所有的会话，在当前设备上重新登录，有邮件时发一封"密码已修改"的提醒。添加 Passkey、在验证页改邮箱这些要确认密码的操作，没有密码的人不显示密码框，也不检查。
-- **配置**：`SUNKENSTAR_OAUTH_{GITHUB,GOOGLE,DISCORD}_ID` 和 `_SECRET`，密钥只能写在环境变量或配置文件里。ID 和密钥要成对，还要有 `SUNKENSTAR_BASE_URL`（回调地址按它生成，不按请求的 `Host`），缺了哪项启动时直接说。后台有一块显示每个网站开没开、回调地址是什么。
+- **配置**：`SUNKENSTAR_OAUTH_{QQ,WECHAT,GITHUB,GOOGLE,DISCORD}_ID` 和 `_SECRET`，密钥只能写在环境变量或配置文件里。ID 和密钥要成对，还要有 `SUNKENSTAR_BASE_URL`（回调地址按它生成，不按请求的 `Host`），缺了哪项启动时直接说。后台有一块显示每个网站开没开、回调地址是什么。
 - **测试**：测试里起一个假的第三方网站（发授权码、检查密钥、回调地址和 PKCE，返回用户信息），走注册、登录、绑定、解绑、取消、授权码不对、邮箱已注册、封禁、回来时已退出这些情况。浏览器端到端也用假网站，三种风格、电脑和手机宽度都看过。
 
 ### 视频
@@ -1307,7 +1313,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - [x] Passkey 登录（在账号设置里添加和删除；登录不用填用户名；添加时要再输一次密码；计数倒退时拒绝）
 - [x] 两步验证（验证器的 6 位码，10 个恢复码；密码、邮件、第三方登录和找回密码以后都要填；管理员和命令行能替人关）和登录设备（看账号登录在哪些浏览器上，单个退出或者退出其他全部）
 - [x] 防盗号：密码连着输错按账号慢下来（不锁账号）、发帖这些按人限流、管理员的要紧操作再确认一次是本人、私信和匿名主题里的外链图片点了才加载
-- [x] OAuth 登录（GitHub、Google、Discord；第一次用起个用户名就注册好；账号设置里绑定、解绑；第三方注册的账号可以设密码）
+- [x] OAuth 登录（QQ、微信、GitHub、Google、Discord；第一次用起个用户名就注册好；账号设置里绑定、解绑；第三方注册的账号可以设密码）
 - [x] 网页上的迁移向导和备份恢复（安装向导里从旧站搬过来、上传备份包恢复）
 - [x] 备份上传到 R2 或 S3（每次备份完传一份，远端保留最近 30 份，后台显示和重试；`restore remote:latest` 恢复）
 
