@@ -91,6 +91,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /u/{name}/restrict", s.requireMod(s.restrictUser))
 	mux.HandleFunc("POST /u/{name}/unrestrict", s.requireMod(s.liftUser))
 	mux.HandleFunc("POST /u/{name}/reset-link", s.requireAdmin(s.resetLink))
+	mux.HandleFunc("POST /u/{name}/2fa-off", s.requireAdmin(s.adminTwoFactorOff))
 	mux.HandleFunc("POST /u/{name}/verify", s.requireAdmin(s.adminVerify))
 	mux.HandleFunc("GET /notifications", s.requireUser(s.notifications))
 	mux.HandleFunc("GET /pending", s.requireUser(s.pending))
@@ -114,6 +115,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /login/email", s.loginLinkRequest)
 	mux.HandleFunc("GET /login/email/{token}", s.loginLinkConfirm)
 	mux.HandleFunc("POST /login/email/{token}", s.loginLinkUse)
+	mux.HandleFunc("GET /login/2fa", s.twoFactorForm)
+	mux.HandleFunc("POST /login/2fa", s.twoFactorLogin)
 	mux.HandleFunc("GET /register", s.registerForm)
 	mux.HandleFunc("POST /register", s.register)
 	mux.HandleFunc("POST /logout", s.logout)
@@ -124,6 +127,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /settings/passkeys", s.requireUser(s.passkeyAdd))
 	mux.HandleFunc("POST /settings/passkeys/{id}/delete", s.requireUser(s.passkeyDelete))
 	mux.HandleFunc("POST /settings/password", s.requireUser(s.setPassword))
+	mux.HandleFunc("POST /settings/2fa/setup", s.requireUser(s.twoFactorSetup))
+	mux.HandleFunc("POST /settings/2fa/enable", s.requireUser(s.twoFactorEnable))
+	mux.HandleFunc("POST /settings/2fa/recovery", s.requireUser(s.twoFactorCodes))
+	mux.HandleFunc("POST /settings/2fa/off", s.requireUser(s.twoFactorOff))
+	mux.HandleFunc("POST /settings/devices/{id}/delete", s.requireUser(s.deviceDelete))
+	mux.HandleFunc("POST /settings/devices/others", s.requireUser(s.devicesOthers))
 	mux.HandleFunc("POST /settings/dm", s.requireUser(s.setDMOpen))
 	mux.HandleFunc("POST /settings/export", s.requireUser(s.exportData))
 	mux.HandleFunc("POST /settings/delete", s.requireUser(s.deleteAccount))
@@ -1118,6 +1127,13 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		d.TitleForm = me.Role == user.RoleAdmin || s.svc.CanSetOwnTitle(me)
 	} else if forum.CanModerate(me) {
 		d.CanRoles = me.Role == user.RoleAdmin
+		if d.CanRoles {
+			tf, err := s.svc.TwoFactor(ctx, u.ID)
+			if err != nil {
+				return d, err
+			}
+			d.TwoFactor = tf != nil
+		}
 		d.CanBan = forum.CanRestrict(me, u)
 		d.ShowBan = true
 		d.Unverified = s.svc.NeedsVerify(u)
@@ -1188,11 +1204,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	if err := s.startSession(w, r, u); err != nil {
+	to, err := s.signIn(w, r, u, d.Next, "")
+	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	http.Redirect(w, r, d.Next, http.StatusSeeOther)
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 func (s *Server) registerForm(w http.ResponseWriter, r *http.Request) {
@@ -1278,11 +1295,19 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, d.Next, http.StatusSeeOther)
 }
 
+// startSession 真的登录：建会话，写 Cookie。登录的第一步过了以后用 signIn，它会看要不要先填验证码。
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *ent.User) error {
 	c := client(r.Context())
 	token, exp, err := s.svc.CreateSession(r.Context(), u.ID, c.ip, r.UserAgent())
 	if err != nil {
 		return err
+	}
+	// 这个浏览器上原来的登录（换了个账号，或者已经登录着又登录一次）：Cookie 马上被换掉，
+	// 不退掉的话它会在"登录设备"里一直挂到过期。
+	if old, err := r.Cookie(sessionCookie); err == nil {
+		if err := s.svc.DeleteSession(r.Context(), old.Value); err != nil {
+			s.log.Error("退出这个浏览器原来的登录失败", "err", err)
+		}
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,

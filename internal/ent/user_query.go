@@ -34,6 +34,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
+	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
@@ -73,6 +74,7 @@ type UserQuery struct {
 	withCheckins          *CheckinQuery
 	withExpLogs           *ExpLogQuery
 	withPasskeys          *PasskeyQuery
+	withTwoFactor         *TwoFactorQuery
 	withIdentities        *IdentityQuery
 	withBadges            *UserBadgeQuery
 	withBookmarks         *BookmarkQuery
@@ -540,6 +542,28 @@ func (_q *UserQuery) QueryPasskeys() *PasskeyQuery {
 			sqlgraph.From(user.Table, user.FieldID, selector),
 			sqlgraph.To(passkey.Table, passkey.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, user.PasskeysTable, user.PasskeysColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryTwoFactor chains the current query on the "two_factor" edge.
+func (_q *UserQuery) QueryTwoFactor() *TwoFactorQuery {
+	query := (&TwoFactorClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(twofactor.Table, twofactor.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, user.TwoFactorTable, user.TwoFactorColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -1176,6 +1200,7 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withCheckins:          _q.withCheckins.Clone(),
 		withExpLogs:           _q.withExpLogs.Clone(),
 		withPasskeys:          _q.withPasskeys.Clone(),
+		withTwoFactor:         _q.withTwoFactor.Clone(),
 		withIdentities:        _q.withIdentities.Clone(),
 		withBadges:            _q.withBadges.Clone(),
 		withBookmarks:         _q.withBookmarks.Clone(),
@@ -1408,6 +1433,17 @@ func (_q *UserQuery) WithPasskeys(opts ...func(*PasskeyQuery)) *UserQuery {
 		opt(query)
 	}
 	_q.withPasskeys = query
+	return _q
+}
+
+// WithTwoFactor tells the query-builder to eager-load the nodes that are connected to
+// the "two_factor" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithTwoFactor(opts ...func(*TwoFactorQuery)) *UserQuery {
+	query := (&TwoFactorClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withTwoFactor = query
 	return _q
 }
 
@@ -1698,7 +1734,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [38]bool{
+		loadedTypes = [39]bool{
 			_q.withSessions != nil,
 			_q.withThreads != nil,
 			_q.withLastPostedThreads != nil,
@@ -1718,6 +1754,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withCheckins != nil,
 			_q.withExpLogs != nil,
 			_q.withPasskeys != nil,
+			_q.withTwoFactor != nil,
 			_q.withIdentities != nil,
 			_q.withBadges != nil,
 			_q.withBookmarks != nil,
@@ -1890,6 +1927,12 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadPasskeys(ctx, query, nodes,
 			func(n *User) { n.Edges.Passkeys = []*Passkey{} },
 			func(n *User, e *Passkey) { n.Edges.Passkeys = append(n.Edges.Passkeys, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withTwoFactor; query != nil {
+		if err := _q.loadTwoFactor(ctx, query, nodes, nil,
+			func(n *User, e *TwoFactor) { n.Edges.TwoFactor = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -2593,6 +2636,33 @@ func (_q *UserQuery) loadPasskeys(ctx context.Context, query *PasskeyQuery, node
 	}
 	query.Where(predicate.Passkey(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.PasskeysColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadTwoFactor(ctx context.Context, query *TwoFactorQuery, nodes []*User, init func(*User), assign func(*User, *TwoFactor)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(twofactor.FieldUserID)
+	}
+	query.Where(predicate.TwoFactor(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.TwoFactorColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

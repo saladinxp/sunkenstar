@@ -1967,6 +1967,29 @@ func HasPasskeysWith(preds ...predicate.Passkey) predicate.User {
 	})
 }
 
+// HasTwoFactor applies the HasEdge predicate on the "two_factor" edge.
+func HasTwoFactor() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, TwoFactorTable, TwoFactorColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasTwoFactorWith applies the HasEdge predicate on the "two_factor" edge with a given conditions (other predicates).
+func HasTwoFactorWith(preds ...predicate.TwoFactor) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newTwoFactorStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasIdentities applies the HasEdge predicate on the "identities" edge.
 func HasIdentities() predicate.User {
 	return predicate.User(func(s *sql.Selector) {

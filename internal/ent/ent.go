@@ -43,6 +43,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
+	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
@@ -152,6 +153,7 @@ func checkColumn(t, c string) error {
 			thread.Table:       thread.ValidColumn,
 			threadwatch.Table:  threadwatch.ValidColumn,
 			tip.Table:          tip.ValidColumn,
+			twofactor.Table:    twofactor.ValidColumn,
 			upload.Table:       upload.ValidColumn,
 			user.Table:         user.ValidColumn,
 			userbadge.Table:    userbadge.ValidColumn,

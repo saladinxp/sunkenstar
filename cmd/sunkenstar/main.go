@@ -9,6 +9,7 @@
 //	sunkenstar switch-db    把数据复制到另一个数据库（SQLite 和 PostgreSQL 互换）
 //	sunkenstar sync         不停机换服务器：在新服务器上一直跟着旧站同步，确认以后切换（旧站只读几秒钟）
 //	sunkenstar reset-password 生成某个用户设置新密码的链接（没配邮件，或者管理员自己忘了密码时用）
+//	sunkenstar reset-2fa    关掉某个用户的两步验证（唯一的管理员手机和恢复码都丢了时用）
 //	sunkenstar seed         写入演示数据（开发和截图用）
 //	sunkenstar healthcheck  检查本机的论坛是否正常（给 Docker 健康检查用）
 //	sunkenstar version      显示版本
@@ -89,6 +90,8 @@ func run(args []string) error {
 		return migrate(args)
 	case "reset-password":
 		return resetPasswordCmd(args)
+	case "reset-2fa":
+		return resetTwoFactorCmd(args)
 	case "seed":
 		return seedCmd(args)
 	case "healthcheck":
@@ -100,7 +103,7 @@ func run(args []string) error {
 		_, err := fmt.Printf("SunkenStar %s\nCopyright (C) 2026 SunkenStar 作者\n\n%s\n%s", version.Version, sunkenstar.License, sunkenstar.ThirdParty)
 		return err
 	case "help", "-h", "--help":
-		fmt.Println("用法：sunkenstar [serve|install|migrate|upgrade|backup|restore|switch-db|sync|import|reset-password|seed|healthcheck|version|licenses] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
+		fmt.Println("用法：sunkenstar [serve|install|migrate|upgrade|backup|restore|switch-db|sync|import|reset-password|reset-2fa|seed|healthcheck|version|licenses] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
 		return nil
 	}
 	return fmt.Errorf("未知命令 %q，运行 sunkenstar help 查看用法", cmd)
@@ -534,6 +537,36 @@ func resetPasswordCmd(args []string) error {
 		fmt.Println("没有设置 SUNKENSTAR_BASE_URL：在前面加上论坛的地址再打开，比如 https://forum.example.com/reset/…")
 	}
 	fmt.Println("设置新密码以后，这个账号在所有设备上的登录都会退出。链接只发给本人，别贴在公开的地方。")
+	return nil
+}
+
+// resetTwoFactorCmd 关掉某个用户的两步验证。平时由管理员在对方的个人主页上关，
+// 管理员自己进不去、又没有别的管理员时才要到服务器上来。
+func resetTwoFactorCmd(args []string) error {
+	ctx := context.Background()
+	cfg, err := config.Load(args)
+	if err != nil {
+		return err
+	}
+	if len(cfg.Args) != 1 {
+		return errors.New("用法：sunkenstar reset-2fa [参数] <用户名或邮箱>")
+	}
+	svc, closeDB, err := open(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer closeDB()
+	u, err := svc.ResetTwoFactor(ctx, cfg.Args[0])
+	switch {
+	case errors.Is(err, forum.ErrNotFound):
+		return fmt.Errorf("没有找到用户 %q", cfg.Args[0])
+	case errors.Is(err, forum.ErrNoTwoFactor):
+		fmt.Printf("%s 没有打开两步验证，不用关。\n", u.Username)
+		return nil
+	case err != nil:
+		return err
+	}
+	fmt.Printf("关掉了 %s 的两步验证，现在只要密码就能登录。登录以后可以在账号设置里重新打开。\n", u.Username)
 	return nil
 }
 

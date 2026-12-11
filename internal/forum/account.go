@@ -22,6 +22,7 @@ import (
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/threadwatch"
+	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/userframe"
@@ -105,6 +106,7 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			func() (int, error) { return tx.Session.Delete().Where(session.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.UserToken.Delete().Where(usertoken.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.Passkey.Delete().Where(passkey.UserID(id)).Exec(ctx) },
+			func() (int, error) { return tx.TwoFactor.Delete().Where(twofactor.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.Identity.Delete().Where(identity.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.Bookmark.Delete().Where(bookmark.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.ThreadWatch.Delete().Where(threadwatch.UserID(id)).Exec(ctx) },

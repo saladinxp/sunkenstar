@@ -86,6 +86,8 @@ type Tx struct {
 	ThreadWatch *ThreadWatchClient
 	// Tip is the client for interacting with the Tip builders.
 	Tip *TipClient
+	// TwoFactor is the client for interacting with the TwoFactor builders.
+	TwoFactor *TwoFactorClient
 	// Upload is the client for interacting with the Upload builders.
 	Upload *UploadClient
 	// User is the client for interacting with the User builders.
@@ -269,6 +271,7 @@ func (tx *Tx) init() {
 	tx.Thread = NewThreadClient(tx.config)
 	tx.ThreadWatch = NewThreadWatchClient(tx.config)
 	tx.Tip = NewTipClient(tx.config)
+	tx.TwoFactor = NewTwoFactorClient(tx.config)
 	tx.Upload = NewUploadClient(tx.config)
 	tx.User = NewUserClient(tx.config)
 	tx.UserBadge = NewUserBadgeClient(tx.config)

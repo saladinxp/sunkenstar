@@ -75,6 +75,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
+	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
@@ -134,6 +135,7 @@ var entityTables = map[string]string{
 	ent.TypeSetting:      setting.Table,
 	ent.TypeThread:       thread.Table,
 	ent.TypeTip:          tip.Table,
+	ent.TypeTwoFactor:    twofactor.Table,
 	ent.TypeUpload:       upload.Table,
 	ent.TypeUser:         user.Table,
 	ent.TypeUserBadge:    userbadge.Table,

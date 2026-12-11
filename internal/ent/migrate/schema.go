@@ -780,7 +780,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -1217,6 +1217,7 @@ var (
 		{Name: "expires_at", Type: field.TypeTime},
 		{Name: "ip", Type: field.TypeString, Size: 64, Default: ""},
 		{Name: "user_agent", Type: field.TypeString, Size: 512, Default: ""},
+		{Name: "last_seen_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "user_id", Type: field.TypeInt},
 	}
@@ -1228,7 +1229,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "sessions_users_sessions",
-				Columns:    []*schema.Column{SessionsColumns[6]},
+				Columns:    []*schema.Column{SessionsColumns[7]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1238,6 +1239,11 @@ var (
 				Name:    "session_expires_at",
 				Unique:  false,
 				Columns: []*schema.Column{SessionsColumns[2]},
+			},
+			{
+				Name:    "session_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{SessionsColumns[7]},
 			},
 		},
 	}
@@ -1503,6 +1509,29 @@ var (
 				Name:    "tip_to_id",
 				Unique:  false,
 				Columns: []*schema.Column{TipsColumns[6]},
+			},
+		},
+	}
+	// TwoFactorsColumns holds the columns for the "two_factors" table.
+	TwoFactorsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "secret", Type: field.TypeString, Size: 64},
+		{Name: "last_step", Type: field.TypeInt64, Default: 0},
+		{Name: "recovery", Type: field.TypeString, Size: 2000, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt, Unique: true},
+	}
+	// TwoFactorsTable holds the schema information for the "two_factors" table.
+	TwoFactorsTable = &schema.Table{
+		Name:       "two_factors",
+		Columns:    TwoFactorsColumns,
+		PrimaryKey: []*schema.Column{TwoFactorsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "two_factors_users_two_factor",
+				Columns:    []*schema.Column{TwoFactorsColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
 			},
 		},
 	}
@@ -1841,6 +1870,7 @@ var (
 		ThreadsTable,
 		ThreadWatchesTable,
 		TipsTable,
+		TwoFactorsTable,
 		UploadsTable,
 		UsersTable,
 		UserBadgesTable,
@@ -1919,6 +1949,10 @@ func init() {
 	TipsTable.ForeignKeys[0].RefTable = PostsTable
 	TipsTable.ForeignKeys[1].RefTable = UsersTable
 	TipsTable.ForeignKeys[2].RefTable = UsersTable
+	TwoFactorsTable.ForeignKeys[0].RefTable = UsersTable
+	TwoFactorsTable.Annotation = &entsql.Annotation{
+		Table: "two_factors",
+	}
 	UploadsTable.ForeignKeys[0].RefTable = UsersTable
 	UserBadgesTable.ForeignKeys[0].RefTable = UsersTable
 	UserFramesTable.ForeignKeys[0].RefTable = UsersTable

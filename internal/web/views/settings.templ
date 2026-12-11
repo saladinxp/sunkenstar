@@ -5,7 +5,7 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// SettingsPage 是账号设置页：登录方式（密码、Passkey、第三方账号），还有私信。
+// SettingsPage 是账号设置页：登录方式（密码、两步验证、Passkey、第三方账号）、登录设备，还有私信。
 templ SettingsPage(p Page, d SettingsData) {
 	@Layout(p) {
 		<div class="settings">
@@ -13,10 +13,12 @@ templ SettingsPage(p Page, d SettingsData) {
 			<h1 class="form-title">{ i18n.T(ctx, "settings.heading") }</h1>
 			@settingsAccount(p)
 			@settingsPassword(d)
+			@settingsTwoFactor(d)
 			@settingsPasskeys(d)
 			if len(d.OAuth) > 0 {
 				@settingsOAuth(d)
 			}
+			@settingsDevices(d)
 			@settingsPrivacy(p, d)
 			@settingsBlocked(d)
 			@settingsData(d)
@@ -186,6 +188,11 @@ templ settingsPasskeys(d SettingsData) {
 					if d.HasPassword {
 						@field("pk-password", i18n.T(ctx, "passkey.password"), i18n.T(ctx, "passkey.password_hint"), d.secErr(ctx, "passkeys", "password")) {
 							<input id="pk-password" name="password" type="password" required autocomplete="current-password"/>
+						}
+					}
+					if d.TwoFactor != nil {
+						@field("pk-code", i18n.T(ctx, "2fa.code_or"), i18n.T(ctx, "2fa.passkey_hint"), "") {
+							<input id="pk-code" class="tf-code" name="code" type="text" required maxlength="40" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"/>
 						}
 					}
 				</div>

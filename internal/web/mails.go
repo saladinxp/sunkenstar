@@ -148,6 +148,24 @@ func (s *Server) passwordChangedMail(ctx context.Context, name, to, ip string, a
 	return b.message(to)
 }
 
+// securityMailOf 是两步验证打开、关掉、用掉恢复码以后的提醒。key 是 mail.2fa_on 这样的 i18n 前缀。
+func (s *Server) securityMailOf(ctx context.Context, name, to, key, ip string, at time.Time) (mail.Message, error) {
+	b := s.newMail(ctx, name, key+".subj")
+	if ip == "" {
+		ip = "?"
+	}
+	when := at.UTC().Format("2006-01-02 15:04 UTC")
+	if key == "mail.2fa_admin" {
+		b.Paras = []string{i18n.T(ctx, key+".body", when)} // 管理员的 IP 不用告诉他
+	} else {
+		b.Paras = []string{i18n.T(ctx, key+".body", when, ip)}
+	}
+	b.Paras = append(b.Paras, i18n.T(ctx, "mail.2fa.ok"), i18n.T(ctx, "mail.2fa.warn"))
+	b.Button = i18n.T(ctx, "mail.2fa.btn")
+	b.Link = s.cfg.BaseURL + "/forgot"
+	return b.message(to)
+}
+
 // testMail 是后台"发测试邮件"发的信。
 func (s *Server) testMail(ctx context.Context, name, to string) (mail.Message, error) {
 	b := s.newMail(ctx, name, "mail.test.subj")

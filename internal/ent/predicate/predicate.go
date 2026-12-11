@@ -114,6 +114,9 @@ type ThreadWatch func(*sql.Selector)
 // Tip is the predicate function for tip builders.
 type Tip func(*sql.Selector)
 
+// TwoFactor is the predicate function for twofactor builders.
+type TwoFactor func(*sql.Selector)
+
 // Upload is the predicate function for upload builders.
 type Upload func(*sql.Selector)
 

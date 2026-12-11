@@ -28,6 +28,7 @@ type ctxKey int
 const (
 	keyUser ctxKey = iota
 	keyClient
+	keySession
 )
 
 type clientInfo struct {
@@ -38,6 +39,12 @@ type clientInfo struct {
 func currentUser(ctx context.Context) *ent.User {
 	u, _ := ctx.Value(keyUser).(*ent.User)
 	return u
+}
+
+// currentSession 是这个请求用的登录（"登录设备"里认出哪台是这台）。没登录时是 nil。
+func currentSession(ctx context.Context) *ent.Session {
+	x, _ := ctx.Value(keySession).(*ent.Session)
+	return x
 }
 
 func client(ctx context.Context) clientInfo {
@@ -217,12 +224,17 @@ func (s *Server) withUser(next http.Handler) http.Handler {
 			return
 		}
 		if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
-			u, err := s.svc.UserBySession(r.Context(), c.Value)
+			x, err := s.svc.SessionOf(r.Context(), c.Value)
 			if err != nil {
 				s.log.Error("读取会话失败", "err", err)
 			}
-			if u != nil {
-				r = r.WithContext(context.WithValue(r.Context(), keyUser, u))
+			if x != nil {
+				u := x.Edges.User
+				ctx := context.WithValue(r.Context(), keyUser, u)
+				r = r.WithContext(context.WithValue(ctx, keySession, x))
+				if err := s.svc.TouchSession(ctx, x, client(ctx).ip, r.UserAgent()); err != nil && ctx.Err() == nil {
+					s.log.Warn("记录登录设备的上次活动失败", "err", err) // 不影响打开页面
+				}
 				if forum.IsModerator(u) && r.Method != http.MethodGet && r.Method != http.MethodHead {
 					// 删帖、置顶、改版块和设置：没登录的人也马上看到。
 					defer s.forgetGuest()

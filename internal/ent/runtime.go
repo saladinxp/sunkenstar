@@ -40,6 +40,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
+	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
@@ -909,7 +910,7 @@ func init() {
 	// session.UserAgentValidator is a validator for the "user_agent" field. It is called by the builders before save.
 	session.UserAgentValidator = sessionDescUserAgent.Validators[0].(func(string) error)
 	// sessionDescCreatedAt is the schema descriptor for created_at field.
-	sessionDescCreatedAt := sessionFields[5].Descriptor()
+	sessionDescCreatedAt := sessionFields[6].Descriptor()
 	// session.DefaultCreatedAt holds the default value on creation for the created_at field.
 	session.DefaultCreatedAt = sessionDescCreatedAt.Default.(func() time.Time)
 	settingFields := schema.Setting{}.Fields()
@@ -1125,6 +1126,40 @@ func init() {
 	tipDescCreatedAt := tipFields[5].Descriptor()
 	// tip.DefaultCreatedAt holds the default value on creation for the created_at field.
 	tip.DefaultCreatedAt = tipDescCreatedAt.Default.(func() time.Time)
+	twofactorFields := schema.TwoFactor{}.Fields()
+	_ = twofactorFields
+	// twofactorDescSecret is the schema descriptor for secret field.
+	twofactorDescSecret := twofactorFields[1].Descriptor()
+	// twofactor.SecretValidator is a validator for the "secret" field. It is called by the builders before save.
+	twofactor.SecretValidator = func() func(string) error {
+		validators := twofactorDescSecret.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(secret string) error {
+			for _, fn := range fns {
+				if err := fn(secret); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// twofactorDescLastStep is the schema descriptor for last_step field.
+	twofactorDescLastStep := twofactorFields[2].Descriptor()
+	// twofactor.DefaultLastStep holds the default value on creation for the last_step field.
+	twofactor.DefaultLastStep = twofactorDescLastStep.Default.(int64)
+	// twofactorDescRecovery is the schema descriptor for recovery field.
+	twofactorDescRecovery := twofactorFields[3].Descriptor()
+	// twofactor.DefaultRecovery holds the default value on creation for the recovery field.
+	twofactor.DefaultRecovery = twofactorDescRecovery.Default.(string)
+	// twofactor.RecoveryValidator is a validator for the "recovery" field. It is called by the builders before save.
+	twofactor.RecoveryValidator = twofactorDescRecovery.Validators[0].(func(string) error)
+	// twofactorDescCreatedAt is the schema descriptor for created_at field.
+	twofactorDescCreatedAt := twofactorFields[4].Descriptor()
+	// twofactor.DefaultCreatedAt holds the default value on creation for the created_at field.
+	twofactor.DefaultCreatedAt = twofactorDescCreatedAt.Default.(func() time.Time)
 	uploadFields := schema.Upload{}.Fields()
 	_ = uploadFields
 	// uploadDescKey is the schema descriptor for key field.

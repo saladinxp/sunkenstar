@@ -158,15 +158,11 @@ func (s *Server) loginLinkUse(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	if c, err := r.Cookie(sessionCookie); err == nil {
-		if err := s.svc.DeleteSession(ctx, c.Value); err != nil {
-			s.log.Error("换账号时退出原来的登录失败", "err", err)
-		}
-	}
-	if err := s.startSession(w, r, u); err != nil {
+	to, err := s.signIn(w, r, u, d.Next, "")
+	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	s.log.Info("用邮件里的链接登录了", "user", u.Username, "ip", client(ctx).ip)
-	http.Redirect(w, r, d.Next, http.StatusSeeOther)
+	s.log.Info("用邮件里的链接登录了", "user", u.Username, "ip", client(ctx).ip, "need_2fa", to != d.Next)
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }

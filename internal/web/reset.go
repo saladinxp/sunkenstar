@@ -176,13 +176,15 @@ func (s *Server) reset(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// 被封禁的人改了密码也不能登录（一般到不了这里：被封禁的不发找回密码的邮件）。
+	// 打开了两步验证的人还要填验证码：能收到邮件不等于拿着手机。
+	to := "/reset/done"
 	if !s.svc.Restriction(u).Ban() {
-		if err := s.startSession(w, r, u); err != nil {
+		if to, err = s.signIn(w, r, u, to, "2fa.after_reset"); err != nil {
 			s.serverError(w, r, err)
 			return
 		}
 	}
-	http.Redirect(w, r, "/reset/done", http.StatusSeeOther)
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 func (s *Server) resetDone(w http.ResponseWriter, r *http.Request) {

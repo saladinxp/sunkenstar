@@ -33,6 +33,7 @@ import (
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
+	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
@@ -812,6 +813,25 @@ func (_u *UserUpdate) AddPasskeys(v ...*Passkey) *UserUpdate {
 	return _u.AddPasskeyIDs(ids...)
 }
 
+// SetTwoFactorID sets the "two_factor" edge to the TwoFactor entity by ID.
+func (_u *UserUpdate) SetTwoFactorID(id int) *UserUpdate {
+	_u.mutation.SetTwoFactorID(id)
+	return _u
+}
+
+// SetNillableTwoFactorID sets the "two_factor" edge to the TwoFactor entity by ID if the given value is not nil.
+func (_u *UserUpdate) SetNillableTwoFactorID(id *int) *UserUpdate {
+	if id != nil {
+		_u = _u.SetTwoFactorID(*id)
+	}
+	return _u
+}
+
+// SetTwoFactor sets the "two_factor" edge to the TwoFactor entity.
+func (_u *UserUpdate) SetTwoFactor(v *TwoFactor) *UserUpdate {
+	return _u.SetTwoFactorID(v.ID)
+}
+
 // AddIdentityIDs adds the "identities" edge to the Identity entity by IDs.
 func (_u *UserUpdate) AddIdentityIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddIdentityIDs(ids...)
@@ -1499,6 +1519,12 @@ func (_u *UserUpdate) RemovePasskeys(v ...*Passkey) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemovePasskeyIDs(ids...)
+}
+
+// ClearTwoFactor clears the "two_factor" edge to the TwoFactor entity.
+func (_u *UserUpdate) ClearTwoFactor() *UserUpdate {
+	_u.mutation.ClearTwoFactor()
+	return _u
 }
 
 // ClearIdentities clears all "identities" edges to the Identity entity.
@@ -2993,6 +3019,35 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TwoFactorCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.TwoFactorTable,
+			Columns: []string{user.TwoFactorColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(twofactor.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TwoFactorIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.TwoFactorTable,
+			Columns: []string{user.TwoFactorColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(twofactor.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -4629,6 +4684,25 @@ func (_u *UserUpdateOne) AddPasskeys(v ...*Passkey) *UserUpdateOne {
 	return _u.AddPasskeyIDs(ids...)
 }
 
+// SetTwoFactorID sets the "two_factor" edge to the TwoFactor entity by ID.
+func (_u *UserUpdateOne) SetTwoFactorID(id int) *UserUpdateOne {
+	_u.mutation.SetTwoFactorID(id)
+	return _u
+}
+
+// SetNillableTwoFactorID sets the "two_factor" edge to the TwoFactor entity by ID if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableTwoFactorID(id *int) *UserUpdateOne {
+	if id != nil {
+		_u = _u.SetTwoFactorID(*id)
+	}
+	return _u
+}
+
+// SetTwoFactor sets the "two_factor" edge to the TwoFactor entity.
+func (_u *UserUpdateOne) SetTwoFactor(v *TwoFactor) *UserUpdateOne {
+	return _u.SetTwoFactorID(v.ID)
+}
+
 // AddIdentityIDs adds the "identities" edge to the Identity entity by IDs.
 func (_u *UserUpdateOne) AddIdentityIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddIdentityIDs(ids...)
@@ -5316,6 +5390,12 @@ func (_u *UserUpdateOne) RemovePasskeys(v ...*Passkey) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemovePasskeyIDs(ids...)
+}
+
+// ClearTwoFactor clears the "two_factor" edge to the TwoFactor entity.
+func (_u *UserUpdateOne) ClearTwoFactor() *UserUpdateOne {
+	_u.mutation.ClearTwoFactor()
+	return _u
 }
 
 // ClearIdentities clears all "identities" edges to the Identity entity.
@@ -6840,6 +6920,35 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(passkey.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.TwoFactorCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.TwoFactorTable,
+			Columns: []string{user.TwoFactorColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(twofactor.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TwoFactorIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.TwoFactorTable,
+			Columns: []string{user.TwoFactorColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(twofactor.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

@@ -159,6 +159,7 @@ type exportSession struct {
 	IP        string    `json:"ip"`
 	UserAgent string    `json:"user_agent"`
 	CreatedAt time.Time `json:"created_at"`
+	LastSeen  time.Time `json:"last_seen_at"`
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
@@ -490,6 +491,11 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	for _, p := range pks {
 		logins = append(logins, exportLogin{Kind: "passkey", Name: p.Name, CreatedAt: p.CreatedAt, LastUsed: p.LastUsedAt})
 	}
+	if tf, err := s.TwoFactor(ctx, u.ID); err != nil {
+		return err
+	} else if tf != nil {
+		logins = append(logins, exportLogin{Kind: "two_factor", CreatedAt: tf.Since})
+	}
 	if err := put("logins.json", logins); err != nil {
 		return err
 	}
@@ -499,7 +505,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	}
 	sessions := make([]exportSession, 0, len(ss))
 	for _, x := range ss {
-		sessions = append(sessions, exportSession{IP: x.IP, UserAgent: x.UserAgent, CreatedAt: x.CreatedAt, ExpiresAt: x.ExpiresAt})
+		sessions = append(sessions, exportSession{IP: x.IP, UserAgent: x.UserAgent, CreatedAt: x.CreatedAt, LastSeen: LastSeen(x), ExpiresAt: x.ExpiresAt})
 	}
 	if err := put("sessions.json", sessions); err != nil {
 		return err

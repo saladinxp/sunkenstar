@@ -109,6 +109,8 @@ const (
 	EdgeExpLogs = "exp_logs"
 	// EdgePasskeys holds the string denoting the passkeys edge name in mutations.
 	EdgePasskeys = "passkeys"
+	// EdgeTwoFactor holds the string denoting the two_factor edge name in mutations.
+	EdgeTwoFactor = "two_factor"
 	// EdgeIdentities holds the string denoting the identities edge name in mutations.
 	EdgeIdentities = "identities"
 	// EdgeBadges holds the string denoting the badges edge name in mutations.
@@ -282,6 +284,13 @@ const (
 	PasskeysInverseTable = "passkeys"
 	// PasskeysColumn is the table column denoting the passkeys relation/edge.
 	PasskeysColumn = "user_id"
+	// TwoFactorTable is the table that holds the two_factor relation/edge.
+	TwoFactorTable = "two_factors"
+	// TwoFactorInverseTable is the table name for the TwoFactor entity.
+	// It exists in this package in order to avoid circular dependency with the "twofactor" package.
+	TwoFactorInverseTable = "two_factors"
+	// TwoFactorColumn is the table column denoting the two_factor relation/edge.
+	TwoFactorColumn = "user_id"
 	// IdentitiesTable is the table that holds the identities relation/edge.
 	IdentitiesTable = "identities"
 	// IdentitiesInverseTable is the table name for the Identity entity.
@@ -979,6 +988,13 @@ func ByPasskeys(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByTwoFactorField orders the results by two_factor field.
+func ByTwoFactorField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTwoFactorStep(), sql.OrderByField(field, opts...))
+	}
+}
+
 // ByIdentitiesCount orders the results by identities count.
 func ByIdentitiesCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -1375,6 +1391,13 @@ func newPasskeysStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(PasskeysInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, PasskeysTable, PasskeysColumn),
+	)
+}
+func newTwoFactorStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TwoFactorInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, TwoFactorTable, TwoFactorColumn),
 	)
 }
 func newIdentitiesStep() *sqlgraph.Step {

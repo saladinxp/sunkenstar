@@ -229,28 +229,16 @@ func (s *Service) CreateSession(ctx context.Context, userID int, ip, userAgent s
 		SetIP(truncate(ip, 64)).
 		SetUserAgent(truncate(userAgent, 512)).
 		SetCreatedAt(now).
+		SetLastSeenAt(now).
 		Save(ctx)
 	return token, exp, err
 }
 
 // UserBySession 根据令牌找到登录用户。令牌无效、过期或者用户被封禁时返回 nil, nil。
 func (s *Service) UserBySession(ctx context.Context, token string) (*ent.User, error) {
-	if token == "" {
-		return nil, nil
-	}
-	sess, err := s.db.Session.Query().
-		Where(session.TokenHash(auth.HashToken(token)), session.ExpiresAtGT(s.Now())).
-		WithUser().
-		Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, nil
-	}
-	if err != nil {
+	sess, err := s.SessionOf(ctx, token)
+	if sess == nil || err != nil {
 		return nil, err
-	}
-	// 封禁和注销时会删掉对方的会话，这里再挡一次（比如数据库里直接改的封禁）。
-	if s.Restriction(sess.Edges.User).Ban() || IsDeleted(sess.Edges.User) {
-		return nil, nil
 	}
 	return sess.Edges.User, nil
 }

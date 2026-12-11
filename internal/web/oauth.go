@@ -109,7 +109,7 @@ func (s *Server) oauthStatus() []views.OAuthStatus {
 	return out
 }
 
-// 跳回登录页或设置页时带的错误代码（只认这几个，免得别人拼地址显示任意的话）。
+// 跳回登录页或设置页时带的错误代码，第三方登录和两步验证共用（只认这几个，免得别人拼地址显示任意的话）。
 var oauthErrs = map[string]string{
 	"cancelled": "err.oauth_cancelled",
 	"failed":    "err.oauth_failed",
@@ -119,6 +119,8 @@ var oauthErrs = map[string]string{
 	"email":     "err.oauth_email_taken",
 	"rate":      "err.rate_limited",
 	"closed":    "err.oauth_closed",
+	"2fa":       "err.2fa_expired",
+	"2fa_tries": "err.2fa_tries",
 }
 
 // oauthErrCode 是 FormError 对应的错误代码。
@@ -263,11 +265,12 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 	var banned *forum.BannedError
 	switch {
 	case err == nil:
-		if err := s.startSession(w, r, lu); err != nil {
+		to, err := s.signIn(w, r, lu, cer.next, "")
+		if err != nil {
 			s.serverError(w, r, err)
 			return
 		}
-		http.Redirect(w, r, cer.next, http.StatusSeeOther)
+		http.Redirect(w, r, to, http.StatusSeeOther)
 	case errors.As(err, &banned):
 		d := views.AuthData{Next: cer.next, Banned: banned, Passkey: s.webAuthn(r) != nil, OAuth: s.oauthButtons(cer.next)}
 		s.render(w, r, http.StatusForbidden, views.LoginPage(s.authPage(r, i18n.T(ctx, "auth.login_heading")), d))

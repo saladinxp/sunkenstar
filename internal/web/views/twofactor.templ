@@ -1,0 +1,273 @@
+package views
+
+import (
+	"net/url"
+	"strconv"
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// TwoFactorLoginPage 是登录的第二步：填手机上的 6 位验证码，手机不在身边的填恢复码。
+templ TwoFactorLoginPage(p Page, d TwoFactorLoginData) {
+	@Layout(p) {
+		@authShell(p) {
+			<div class="form-page card hud">
+				<p class="chip-mono">2-STEP</p>
+				<h1 class="form-title">{ i18n.T(ctx, "2fa.login_heading") }</h1>
+				if d.Note != "" {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, d.Note) }</p>
+				}
+				<div class="ml-who">
+					{{ w := who(ctx, nil, d.User) }}
+					<span class={ w.avClass("av-sm") } aria-hidden="true">{ w.glyph() }</span>
+					<b>{ w.Name }</b>
+				</div>
+				<form method="post" action="/login/2fa">
+					@codeField("tf-code", i18n.T(ctx, "2fa.code"), i18n.T(ctx, "2fa.code_hint"), codeErr(ctx, d, false), !d.UseRecovery)
+					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "auth.login_heading") }</button>
+				</form>
+				<details class="tf-more" open?={ d.UseRecovery }>
+					<summary class="linkish">{ i18n.T(ctx, "2fa.lost") }</summary>
+					<form method="post" action="/login/2fa">
+						@field("tf-recovery", i18n.T(ctx, "2fa.recovery"), i18n.T(ctx, "2fa.recovery_hint"), codeErr(ctx, d, true)) {
+							<input id="tf-recovery" class="tf-code" name="recovery" type="text" required maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="xxxxx-xxxxx"/>
+						}
+						<button class="btn btn-ghost btn-block" type="submit">{ i18n.T(ctx, "2fa.recovery_btn") }</button>
+					</form>
+					<p class="hint">{ i18n.T(ctx, "2fa.lost_all") }</p>
+				</details>
+				<p class="form-alt"><a href="/login">{ i18n.T(ctx, "2fa.other") }</a></p>
+			</div>
+		}
+	}
+}
+
+// codeField 是填 6 位验证码的输入框：手机上弹数字键盘，系统认得出来时能自动填。
+templ codeField(id, label, hint, errMsg string, focus bool) {
+	@field(id, label, hint, errMsg) {
+		<input id={ id } class="tf-code" name="code" type="text" inputmode="numeric" required maxlength="12" autocomplete="one-time-code" placeholder="000 000" autofocus?={ focus }/>
+	}
+}
+
+// TwoFactorSetupPage 是打开两步验证：扫二维码，再填一次验证码确认扫对了。
+templ TwoFactorSetupPage(p Page, d TwoFactorSetupData) {
+	@Layout(p) {
+		<div class="form-page card hud tf-setup">
+			<p class="chip-mono">2-STEP</p>
+			<h1 class="form-title">{ i18n.T(ctx, "2fa.setup_heading") }</h1>
+			<ol class="tf-steps">
+				<li>
+					<h2>{ i18n.T(ctx, "2fa.step_app") }</h2>
+					<p>{ i18n.T(ctx, "2fa.step_app_text") }</p>
+				</li>
+				<li>
+					<h2>{ i18n.T(ctx, "2fa.step_scan") }</h2>
+					<p>{ i18n.T(ctx, "2fa.step_scan_text") }</p>
+					if path, box, err := qrPath(d.URI); err == nil {
+						<svg class="tf-qr" viewBox={ box } role="img" aria-label={ i18n.T(ctx, "2fa.qr_alt") } shape-rendering="crispEdges">
+							<path d={ path }></path>
+						</svg>
+					}
+					<p class="tf-manual">
+						<a href={ templ.SafeURL(d.URI) }>{ i18n.T(ctx, "2fa.open_app") }</a>
+					</p>
+					<details class="tf-more">
+						<summary class="linkish">{ i18n.T(ctx, "2fa.manual") }</summary>
+						<p class="tf-secret">
+							<code>{ groupSecret(d.Secret) }</code>
+							<button class="btn btn-ghost btn-sm inv-copy" type="button" data-copy-text={ d.Secret } hidden>
+								@copyLabel()
+							</button>
+						</p>
+						<p class="hint">{ i18n.T(ctx, "2fa.manual_hint") }</p>
+					</details>
+				</li>
+				<li>
+					<h2>{ i18n.T(ctx, "2fa.step_code") }</h2>
+					<form method="post" action="/settings/2fa/enable">
+						<input type="hidden" name="key" value={ d.Key }/>
+						@codeField("tf-code", i18n.T(ctx, "2fa.code"), i18n.T(ctx, "2fa.setup_hint"), errText(ctx, d.Errors, "code"), len(d.Errors) > 0)
+						<div class="tf-act">
+							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "2fa.enable") }</button>
+							<a class="btn btn-ghost" href="/settings#twofactor">{ i18n.T(ctx, "2fa.cancel") }</a>
+						</div>
+					</form>
+				</li>
+			</ol>
+		</div>
+	}
+}
+
+// copyLabel 是复制按钮上的字，点了以后换成"已复制"一会儿（和邀请码的复制按钮共用样式）。
+templ copyLabel() {
+	@copyGlyph()
+	<span class="inv-copy-label">{ i18n.T(ctx, "2fa.copy") }</span>
+	<span class="inv-copy-done">{ i18n.T(ctx, "2fa.copied") }</span>
+}
+
+// RecoveryCodesPage 显示恢复码。只有这一次能看到，数据库里只有哈希。fresh 表示刚打开两步验证，不是换一组。
+templ RecoveryCodesPage(p Page, codes []string, fresh bool) {
+	@Layout(p) {
+		<div class="form-page card hud tf-codes-page">
+			<p class="chip-mono">RECOVERY</p>
+			<h1 class="form-title">{ i18n.T(ctx, "2fa.codes_heading") }</h1>
+			<p class="callout callout-ok" role="status">
+				if fresh {
+					{ i18n.T(ctx, "2fa.on_done") }
+				} else {
+					{ i18n.T(ctx, "2fa.codes_new") }
+				}
+			</p>
+			<p class="form-intro">{ i18n.T(ctx, "2fa.codes_intro") }</p>
+			<ol class="tf-codes">
+				for _, c := range codes {
+					<li><code>{ c }</code></li>
+				}
+			</ol>
+			<div class="tf-act">
+				<button class="btn btn-ghost inv-copy" type="button" data-copy-text={ recoveryText(ctx, p, codes) } hidden>
+					@copyLabel()
+				</button>
+				<a class="btn btn-ghost" href={ templ.SafeURL("data:text/plain;charset=utf-8," + url.PathEscape(recoveryText(ctx, p, codes))) } download="recovery-codes.txt">{ i18n.T(ctx, "2fa.download") }</a>
+				<a class="btn btn-primary" href="/settings#twofactor">{ i18n.T(ctx, "2fa.saved") }</a>
+			</div>
+			if fresh {
+				<p class="hint tf-after">{ i18n.T(ctx, "2fa.others_hint") }</p>
+			}
+		</div>
+	}
+}
+
+// settingsTwoFactor 是账号设置里的"两步验证"一节。
+templ settingsTwoFactor(d SettingsData) {
+	<section class="card settings-sec" id="twofactor">
+		<header class="settings-head">
+			<h2>
+				@phoneLockIcon()
+				{ i18n.T(ctx, "2fa.heading") }
+				if d.TwoFactor != nil {
+					<span class="tag tag-on">{ i18n.T(ctx, "2fa.on") }</span>
+				}
+			</h2>
+			<p>{ i18n.T(ctx, "2fa.intro") }</p>
+		</header>
+		@settingsMsgs(d, "twofactor")
+		if d.TwoFactor == nil {
+			<form method="post" action="/settings/2fa/setup">
+				if d.HasPassword {
+					<div class="pk-fields">
+						@field("tf-password", i18n.T(ctx, "passkey.password"), i18n.T(ctx, "passkey.password_hint"), d.secErr(ctx, "twofactor", "password")) {
+							<input id="tf-password" name="password" type="password" required autocomplete="current-password"/>
+						}
+					</div>
+				}
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "2fa.start") }</button>
+			</form>
+		} else {
+			<p class={ "tf-state", templ.KV("tf-low", d.TwoFactor.Recovery <= 2) }>
+				<span>{ i18n.T(ctx, "2fa.since", i18n.RelTime(ctx, d.TwoFactor.Since)) }</span>
+				<span class="sep">·</span>
+				<span>{ i18n.T(ctx, "2fa.left", d.TwoFactor.Recovery) }</span>
+			</p>
+			<div class="tf-forms">
+				@twoFactorAct(d, "recovery", "2fa.renew", "2fa.renew_hint", "2fa.renew_btn")
+				@twoFactorAct(d, "off", "2fa.turn_off", "2fa.off_hint", "2fa.off_btn")
+			</div>
+		}
+	</section>
+}
+
+// twoFactorAct 是要输验证码才能做的一件事，平时收着。填错了回来时展开着。
+templ twoFactorAct(d SettingsData, form, title, hint, btn string) {
+	<details class="tf-more" open?={ d.At == "twofactor" && d.TwoFactorForm == form }>
+		<summary class="linkish">{ i18n.T(ctx, title) }</summary>
+		<form method="post" action={ templ.SafeURL("/settings/2fa/" + form) }>
+			<p class="hint">{ i18n.T(ctx, hint) }</p>
+			<div class="tf-inline">
+				@field("tf-"+form, i18n.T(ctx, "2fa.code_or"), "", d.codeErr(ctx, form)) {
+					<input id={ "tf-" + form } class="tf-code" name="code" type="text" required maxlength="40" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"/>
+				}
+				<button class={ "btn", templ.KV("btn-danger", form == "off"), templ.KV("btn-primary", form != "off") } type="submit">{ i18n.T(ctx, btn) }</button>
+			</div>
+		</form>
+	</details>
+}
+
+// settingsDevices 是"登录设备"一节：还登录着的浏览器，可以退出其中一个，或者只留这一个。
+templ settingsDevices(d SettingsData) {
+	<section class="card settings-sec" id="devices">
+		<header class="settings-head">
+			<h2>
+				@deviceIcon(false, 18)
+				{ i18n.T(ctx, "device.heading") }
+			</h2>
+			<p>{ i18n.T(ctx, "device.intro", int(forum.SessionTTL.Hours()/24)) }</p>
+		</header>
+		@settingsMsgs(d, "devices")
+		<ul class="pk-list">
+			for _, x := range d.Devices {
+				@deviceRow(x, x.ID == d.Device)
+			}
+		</ul>
+		if d.MoreDevices > 0 {
+			<p class="hint tf-more-dev">{ i18n.T(ctx, "device.more", d.MoreDevices) }</p>
+		}
+		if len(d.Devices) > 1 {
+			<form method="post" action="/settings/devices/others">
+				<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "device.others") }</button>
+			</form>
+		}
+	</section>
+}
+
+templ deviceRow(x *ent.Session, here bool) {
+	<li class="pk-item">
+		<span class="pk-ico" aria-hidden="true">
+			@deviceIcon(isPhone(x.UserAgent), 18)
+		</span>
+		<span class="pk-text">
+			<span class="dev-name">
+				<b title={ x.UserAgent }>{ deviceName(ctx, x.UserAgent) }</b>
+				if here {
+					<span class="tag tag-on">{ i18n.T(ctx, "device.this") }</span>
+				}
+			</span>
+			<span class="pk-meta">
+				if !here {
+					<time datetime={ isoTime(forum.LastSeen(x)) } title={ fullTime(forum.LastSeen(x)) }>{ i18n.T(ctx, "device.seen", i18n.RelTime(ctx, forum.LastSeen(x))) }</time>
+					<span class="sep">·</span>
+				}
+				<time datetime={ isoTime(x.CreatedAt) } title={ fullTime(x.CreatedAt) }>{ i18n.T(ctx, "device.since", i18n.RelTime(ctx, x.CreatedAt)) }</time>
+				if x.IP != "" {
+					<span class="sep">·</span>
+					<span>{ x.IP }</span>
+				}
+			</span>
+		</span>
+		<form method="post" action={ templ.SafeURL("/settings/devices/" + strconv.Itoa(x.ID) + "/delete") }>
+			<button class="btn btn-ghost btn-sm" type="submit" aria-label={ i18n.T(ctx, "device.out_named", deviceName(ctx, x.UserAgent)) }>{ i18n.T(ctx, "device.out") }</button>
+		</form>
+	</li>
+}
+
+// phoneLockIcon 是"两步验证"的小图：手机上一个钩。
+templ phoneLockIcon() {
+	<svg class="pk-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+		<rect x="6.5" y="3" width="11" height="18" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.6"></rect>
+		<path d="m9.6 11.8 1.8 1.8 3.2-3.5M10.8 18h2.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+	</svg>
+}
+
+// deviceIcon 是登录设备的小图：电脑或者手机。
+templ deviceIcon(phone bool, size int) {
+	<svg class="pk-icon" viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false">
+		if phone {
+			<rect x="7" y="3" width="10" height="18" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"></rect>
+			<path d="M11 18h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+		} else {
+			<rect x="3.5" y="5" width="17" height="11" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.6"></rect>
+			<path d="M9 20h6M12 16v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path>
+		}
+	</svg>
+}

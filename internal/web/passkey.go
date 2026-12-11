@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -40,9 +41,10 @@ const (
 	waCacheHosts = 16       // 没填对外地址时，按 Host 缓存的 WebAuthn 配置最多几个
 )
 
-// ceremony 是一次没完成的操作：Passkey 的添加和登录，第三方登录（见 oauth.go）。
+// ceremony 是一次没完成的操作：Passkey 的添加和登录，第三方登录（见 oauth.go），两步验证（见 twofactor.go）。
 type ceremony struct {
-	kind   string // add、login（Passkey）；oauth（去第三方网站登录）、signup（第三方账号还没注册，等着填用户名）
+	kind string // add、login（Passkey）；oauth（去第三方网站登录）、signup（第三方账号还没注册，等着填用户名）；
+	// 2fa（过了第一步，等着填验证码）、2fa-setup（正在打开两步验证）
 	userID int    // 添加 Passkey、绑定第三方账号的人
 	name   string // 添加时起的名字；注册时推荐的用户名
 	next   string // 登录以后去哪
@@ -52,6 +54,11 @@ type ceremony struct {
 	provider string          // 第三方网站
 	verifier string          // PKCE 的 code_verifier
 	ident    *forum.Identity // 注册时：对方网站给的用户信息
+
+	secret string // 两步验证：给他扫的密钥，还没存
+	pwHash string // 过第一步时的密码哈希：中间改了密码的要从头登录
+	note   string // 验证码页上先说的一句话
+	tries  int    // 填错了几次（只在 strike 里改）
 }
 
 type ceremonies struct {
@@ -264,6 +271,14 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 		d.At, d.Notice = "password", "password.changed"
 	case q.Get("password") == "set":
 		d.At, d.Notice = "password", "password.set_done"
+	case q.Get("2fa") == "off":
+		d.At, d.Notice = "twofactor", "2fa.off_done"
+	case q.Get("2fa") == "recovery":
+		d.At, d.Notice = "twofactor", "2fa.recovery_used"
+	case q.Get("device") == "out":
+		d.At, d.Notice = "devices", "device.out_done"
+	case q.Get("device") == "others":
+		d.At, d.Notice = "devices", "device.others_done"
 	case q.Get("dm") == "1":
 		d.At, d.Notice = "privacy", "settings.dm_saved"
 	case q.Get("unblocked") == "1":
@@ -289,6 +304,17 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	if d.Passkeys, err = s.svc.Passkeys(ctx, u.ID); err != nil {
 		s.serverError(w, r, err)
 		return
+	}
+	if d.TwoFactor, err = s.svc.TwoFactor(ctx, u.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Devices, d.MoreDevices, err = s.svc.Devices(ctx, u.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if x := currentSession(ctx); x != nil {
+		d.Device = x.ID
 	}
 	d.PasskeyOK = s.webAuthn(r) != nil
 	d.HasPassword = u.PasswordHash != ""
@@ -350,6 +376,11 @@ func (s *Server) passkeyOptions(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	// 打开了两步验证的人还要输验证码：Passkey 登录不用验证码，不能让人用它绕过去。
+	// 放在别的检查后面，免得名字填错了还白白用掉一个验证码。
+	if !s.passkeyCode(w, r, u) {
+		return
+	}
 	wu, err := s.waUserOf(r, u)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -372,6 +403,31 @@ func (s *Server) passkeyOptions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, creation)
+}
+
+// passkeyCode 在添加 Passkey 前核对验证码（没打开两步验证的不用）。没通过时已经回了错误，返回 false。
+func (s *Server) passkeyCode(w http.ResponseWriter, r *http.Request, u *ent.User) bool {
+	tf, err := s.svc.TwoFactor(r.Context(), u.ID)
+	if err != nil {
+		s.serverError(w, r, err)
+		return false
+	}
+	if tf == nil {
+		return true
+	}
+	if !s.codeLimit.allow(strconv.Itoa(u.ID)) {
+		s.passkeyErr(w, r, http.StatusTooManyRequests, "err.rate_limited")
+		return false
+	}
+	_, _, err = s.svc.CheckTwoFactor(r.Context(), u.ID, r.PostFormValue("code"))
+	if key := formErrKey(err); key != "" && key != "err.2fa_off" {
+		s.passkeyErr(w, r, http.StatusUnprocessableEntity, key)
+		return false
+	} else if err != nil && key == "" {
+		s.serverError(w, r, err)
+		return false
+	}
+	return true
 }
 
 func (s *Server) waUserOf(r *http.Request, u *ent.User) (*waUser, error) {

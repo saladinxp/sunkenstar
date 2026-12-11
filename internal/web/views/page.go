@@ -1314,12 +1314,17 @@ type SettingsData struct {
 	HasPassword bool         // 有密码：改密码、添加 Passkey 前要输当前密码
 	MaxPasskeys int
 	OAuth       []OAuthRow
-	Name        string // 没开 JS 提交时保留填的 Passkey 名字
+	TwoFactor   *forum.TwoFactorInfo // 两步验证，没打开时是 nil
+	Devices     []*ent.Session       // 还登录着的设备，最近用过的在前
+	MoreDevices int                  // 太多了没列出来的有几个
+	Device      int                  // 哪个是这台
+	Name        string               // 没开 JS 提交时保留填的 Passkey 名字
 
-	At        string // Notice 和 Errors 属于哪一节：password、passkeys、oauth
-	Notice    string // 刚做完的事（i18n 键）
-	NoticeArg string
-	Errors    map[string]string
+	At            string // Notice 和 Errors 属于哪一节：password、twofactor、passkeys、oauth、devices……
+	TwoFactorForm string // 两步验证那一节里填错了验证码的是哪个小表单：recovery、off
+	Notice        string // 刚做完的事（i18n 键）
+	NoticeArg     string
+	Errors        map[string]string
 }
 
 // secErr 是 sec 这一节里某个字段的错误。
@@ -1547,6 +1552,7 @@ type UserData struct {
 	Stats         forum.UserStats
 
 	Unverified bool // 这个人还没验证邮箱（只对版主和管理员有值）
+	TwoFactor  bool // 这个人打开了两步验证（只对管理员有值）
 
 	Checkin     forum.CheckinState // 签到情况
 	CanCheckin  bool               // 看自己的主页，今天还能签到

@@ -227,6 +227,17 @@ templ modBox(d UserData) {
 					<div id="reset-link"></div>
 				</div>
 			}
+			if d.TwoFactor {
+				<div class="ban-sec">
+					<p class="ban-sec-title">{ i18n.T(ctx, "2fa.heading") }</p>
+					<div class="reset-row">
+						<p class="hint">{ i18n.T(ctx, "2fa.admin_hint") }</p>
+						<form method="post" action={ templ.SafeURL(userURL(d.Profile.Username) + "/2fa-off") } class="inline">
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "2fa.admin_btn") }</button>
+						</form>
+					</div>
+				</div>
+			}
 		</div>
 	</details>
 }

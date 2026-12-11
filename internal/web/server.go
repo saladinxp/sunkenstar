@@ -57,6 +57,7 @@ type Server struct {
 	oauthLimit   *limiter // 去第三方网站登录
 	previewLimit *limiter // 发帖前的预览（每次要渲染一遍）
 	exportLimit  *limiter // 导出个人数据（按人算，打包要读很多表）
+	codeLimit    *limiter // 两步验证的验证码（按人算）
 	migrateLimit *limiter // 迁移令牌、同步密钥不对的请求（对的不限）
 
 	store  upload.Store  // 上传的图片存在哪
@@ -147,6 +148,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		oauthLimit:   newLimiter(rate.Every(2*time.Second), 10),
 		previewLimit: newLimiter(rate.Every(time.Second), 20),
 		exportLimit:  newLimiter(rate.Every(10*time.Minute), 3),
+		codeLimit:    newLimiter(rate.Every(3*time.Minute), 10),
 		migrateLimit: newLimiter(rate.Every(6*time.Second), 20),
 		store:        store,
 		imgSem:       make(chan struct{}, 2),
@@ -288,7 +290,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.migrateLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.migrateLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.cer.cleanup()

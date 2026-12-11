@@ -70,6 +70,7 @@ func TestExportData(t *testing.T) {
 		if _, err := s.Checkin(ctx, alice); err != nil {
 			t.Fatal(err)
 		}
+		tfSecret, _ := enable2FA(t, s, alice)
 		if _, err := s.AddPasskey(ctx, alice, "secret-credential-id", "我的手机", []byte(`{"pub":"key-material"}`)); err != nil {
 			t.Fatal(err)
 		}
@@ -164,8 +165,9 @@ func TestExportData(t *testing.T) {
 		has("blocking.json", "carol")
 		has("checkins.json", `"created_at"`)
 		has("coins.json", `"amount"`)
-		has("logins.json", "我的手机", "passkey")
-		has("sessions.json", "203.0.113.7", "TestBrowser/1.0")
+		has("logins.json", "我的手机", "passkey", "two_factor")
+		lacks("logins.json", tfSecret)
+		has("sessions.json", "203.0.113.7", "TestBrowser/1.0", `"last_seen_at"`)
 		has("uploads.json", "uploads/"+local, "/uploads/"+remote)
 		if got := string(files["uploads/"+local]); got != "webpimg" {
 			t.Fatalf("local image = %q", got)
