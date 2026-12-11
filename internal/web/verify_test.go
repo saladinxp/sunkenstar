@@ -115,7 +115,7 @@ func TestVerifyEmailFlow(t *testing.T) {
 	if !strings.Contains(html, "要验证的账号：alice") || !strings.Contains(html, `action="`+path+`"`) {
 		t.Fatal("验证确认页不对")
 	}
-	if res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "no-referrer" {
+	if res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "same-origin" {
 		t.Fatalf("带令牌的页面不该缓存、不该带 Referer：%v", res.Header)
 	}
 	if u, _ := e.svc.UserByName(ctx, "alice"); !e.svc.NeedsVerify(u) {

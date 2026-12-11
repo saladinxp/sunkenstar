@@ -353,7 +353,7 @@ func (s *Setup) dbFixedText(ctx context.Context, full bool) string {
 
 func (s *Setup) render(w http.ResponseWriter, r *http.Request, status int, d views.SetupData) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer") // 链接里带着安装码
+	w.Header().Set("Referrer-Policy", "same-origin") // 链接里带着安装码，不给别的网站；为什么不是 no-referrer 见 noTrace
 	var buf strings.Builder
 	if err := views.SetupPage(s.page(r), d).Render(r.Context(), &buf); err != nil {
 		s.log.Error("渲染安装页失败", "err", err)

@@ -49,9 +49,11 @@ func (s *Server) WaitMail(ctx context.Context) {
 }
 
 // noTrace 用在带令牌的页面上：不缓存，也不把地址（里面有令牌）通过 Referer 带给别的网站。
+// 不能用 no-referrer：那样页面上的表单提交时 Origin 是 null，网站没有 HTTPS 时浏览器又不发
+// Sec-Fetch-Site，会被跨站防护当成别的网站拦下。
 func noTrace(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Referrer-Policy", "same-origin")
 }
 
 func (s *Server) forgotForm(w http.ResponseWriter, r *http.Request) {

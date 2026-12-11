@@ -96,7 +96,7 @@ func TestLoginLinkFlow(t *testing.T) {
 		res, html = e.do(guest, "GET", link, nil, nil)
 		expect(t, res, http.StatusOK)
 		contains(t, "确认页", html, "要登录的账号是", "<b>alice</b>", `action="/login/email/`+token+`"`, `name="next" value="/settings"`)
-		if res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "no-referrer" {
+		if res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "same-origin" {
 			t.Fatalf("带令牌的页面不该缓存、不该带 Referer：%v", res.Header)
 		}
 	}

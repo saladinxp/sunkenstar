@@ -110,7 +110,7 @@ func TestResetFlow(t *testing.T) {
 	if !strings.Contains(html, "给 alice 设置新密码") || !strings.Contains(html, `autocomplete="new-password"`) {
 		t.Fatal("设置新密码页不对")
 	}
-	if res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "no-referrer" {
+	if res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "same-origin" {
 		t.Fatalf("带令牌的页面不该缓存、不该带 Referer：%v", res.Header)
 	}
 	res, html = e.do(guest, "GET", "/reset/not-a-real-token", nil, nil)

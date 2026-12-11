@@ -117,7 +117,7 @@ func TestSetupSQLite(t *testing.T) {
 			t.Errorf("安装页没有 %q", want)
 		}
 	}
-	if res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "no-referrer" || res.Header.Get("Content-Security-Policy") == "" {
+	if res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "same-origin" || res.Header.Get("Content-Security-Policy") == "" {
 		t.Errorf("响应头：%v", res.Header)
 	}
 	if strings.Contains(body, `href="/login`) || strings.Contains(body, "theme-menu") {
