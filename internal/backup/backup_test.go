@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -26,6 +28,7 @@ import (
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/seed"
@@ -320,6 +323,115 @@ func roundTrip(t *testing.T, fromDriver, fromDSN, toDriver, toDSN string) {
 		t.Fatal("Force 覆盖以后的数据和备份不一样")
 	}
 }
+
+// 备份的时候有人在不停地发帖：发帖不受影响，备份是开始那一刻的样子，主题、楼层、计数、变更日志都对得上，
+// 不会有"主题在、一楼不在"这种半截的数据。所以备份时不用停站。
+func dumpWhilePosting(t *testing.T, driver, dsn string) {
+	ctx := context.Background()
+	src := openSvc(t, driver, dsn)
+	fill(t, src)
+	u, err := src.UserByName(ctx, "阿猫")
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := func(svc *forum.Service) (threads, posts int) {
+		t.Helper()
+		var err error
+		if threads, err = svc.DB().Thread.Query().Count(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if posts, err = svc.DB().Post.Query().Count(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return threads, posts
+	}
+	t0, p0 := count(src)
+
+	stop, done := make(chan struct{}), make(chan error, 1)
+	var made atomic.Int64
+	go func() {
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				done <- nil
+				return
+			default:
+			}
+			th, err := src.CreateThread(ctx, u, 1, fmt.Sprintf("备份时发的第 %d 帖", i), "一楼")
+			if err == nil {
+				_, err = src.Reply(ctx, u, th.ID, "二楼", 0)
+			}
+			if err != nil {
+				done <- fmt.Errorf("备份时发帖失败：%w", err)
+				return
+			}
+			made.Add(1)
+		}
+	}()
+	waitMade := func(n int64) {
+		t.Helper()
+		for end := time.Now().Add(20 * time.Second); made.Load() < n; time.Sleep(time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("20 秒里只发了 %d 帖，想要 %d 帖", made.Load(), n)
+			}
+		}
+	}
+	waitMade(3)
+	var bufs []*bytes.Buffer
+	for range 3 {
+		before := made.Load()
+		buf := new(bytes.Buffer)
+		if _, err := Dump(ctx, Source{Driver: driver, DSN: dsn, Version: "v0.1.0", TempDir: t.TempDir()}, buf); err != nil {
+			t.Fatalf("有人在发帖时备份失败：%v", err)
+		}
+		bufs = append(bufs, buf)
+		waitMade(before + 2) // 备份没把发帖卡住
+	}
+	close(stop)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := count(src); n != t0+int(made.Load()) {
+		t.Fatalf("备份时发的帖子丢了：现在 %d 个主题，原来 %d 个，新发了 %d 个", n, t0, made.Load())
+	}
+
+	last := t0
+	for i, buf := range bufs {
+		toDSN := sqliteDSN(t)
+		if _, err := Restore(ctx, "sqlite", toDSN, buf, RestoreOptions{}); err != nil {
+			t.Fatalf("第 %d 份恢复不了：%v", i+1, err)
+		}
+		dst := openSvc(t, "sqlite", toDSN)
+		nt, np := count(dst)
+		if nt < last {
+			t.Fatalf("第 %d 份只有 %d 个主题，比上一份的 %d 个还少", i+1, nt, last)
+		}
+		last = nt
+		// 发主题带着一楼、回帖是二楼：正好卡在两步中间时少一层，别的数目都不对。
+		if want := p0 + 2*(nt-t0); np != want && np != want-1 {
+			t.Fatalf("第 %d 份：%d 个主题、%d 层楼，对不上（想要 %d 层）", i+1, nt, np, want)
+		}
+		ths, err := dst.DB().Thread.Query().Where(thread.TitleHasPrefix("备份时发的")).All(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(ths) == 0 {
+			t.Fatalf("第 %d 份里应该有开始备份以前发的帖子", i+1)
+		}
+		for _, th := range ths {
+			n, err := dst.DB().Post.Query().Where(post.ThreadID(th.ID)).Count(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n == 0 || n != th.ReplyCount+1 {
+				t.Fatalf("第 %d 份：主题“%s”记着 %d 个回复，实际有 %d 层楼", i+1, th.Title, th.ReplyCount, n)
+			}
+		}
+	}
+}
+
+func TestDumpWhilePostingSQLite(t *testing.T)   { dumpWhilePosting(t, "sqlite", sqliteDSN(t)) }
+func TestDumpWhilePostingPostgres(t *testing.T) { dumpWhilePosting(t, "postgres", pgDSN(t, "a")) }
 
 func TestSQLiteToSQLite(t *testing.T) {
 	roundTrip(t, "sqlite", sqliteDSN(t), "sqlite", sqliteDSN(t))
