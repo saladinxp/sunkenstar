@@ -18,6 +18,7 @@ import (
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/web"
+	"sunkenstar/internal/web/views"
 )
 
 // setupEnv 是一个还没安装的论坛：只有安装向导。
@@ -201,6 +202,12 @@ func TestSetupSQLite(t *testing.T) {
 	res, body = e.do(c, "GET", "/admin", nil, nil)
 	if strings.Contains(body, "装好了，欢迎") {
 		t.Error("平时打开后台不该有欢迎提示")
+	}
+	// 刚装好就是刚登录：做要紧的操作不用再输一遍密码
+	res, body = e.do(c, "POST", "/admin/api", url.Values{"name": {"助手"}, "scopes": {"boards"}, "days": {"7"}}, nil)
+	expect(t, res, http.StatusOK)
+	if !strings.Contains(body, forum.APITokenPrefix) || strings.Contains(body, views.ConfirmPassword) {
+		t.Error("刚装好论坛，生成 API 令牌还要确认密码")
 	}
 	res, _ = e.do(c, "GET", "/setup", nil, nil)
 	expect(t, res, http.StatusSeeOther)

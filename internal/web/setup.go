@@ -23,6 +23,7 @@ import (
 
 	"golang.org/x/time/rate"
 
+	"sunkenstar/internal/auth"
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/forum"
@@ -56,6 +57,7 @@ type Setup struct {
 	ready chan struct{}
 	next  atomic.Pointer[http.Handler]
 	admin string // 装好以后的管理员用户名（给日志用）
+	fresh string // 装好时自动登录的会话（令牌的哈希）：论坛接手以后算刚登录的
 
 	job    *setupJob // 正在从旧站或备份文件恢复数据（受 mu 保护）
 	failed *setupJob // 上一次恢复失败了：回到表单时显示原因
@@ -151,6 +153,12 @@ func (s *Setup) Admin() string {
 
 // Handoff 把以后的请求都交给论坛。
 func (s *Setup) Handoff(h http.Handler) {
+	s.mu.Lock()
+	fresh := s.fresh
+	s.mu.Unlock()
+	if srv, ok := h.(*Server); ok && fresh != "" {
+		srv.proofs.add(fresh, srv.svc.Now())
+	}
 	s.next.Store(&h)
 	close(s.ready)
 }
@@ -691,6 +699,7 @@ func (s *Setup) submit(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.Error("安装好了，但自动登录失败", "err", err)
 	} else {
+		s.fresh = auth.HashToken(token)
 		http.SetCookie(w, &http.Cookie{
 			Name: sessionCookie, Value: token, Path: cookiePath, Expires: exp,
 			MaxAge: int(forum.SessionTTL.Seconds()), HttpOnly: true, Secure: c.https, SameSite: http.SameSiteLaxMode,

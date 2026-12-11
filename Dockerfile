@@ -13,7 +13,8 @@ ARG DATE=unknown
 # 在线升级的公钥和更新源。容器里不会原地替换程序，但后台会提示有新版本
 ARG SUNKENSTAR_UPDATE_PUBKEY=
 ARG SUNKENSTAR_UPDATE_FEED=
-RUN CGO_ENABLED=0 go build -trimpath \
+# GOGC 和 -p 2 让编译少占内存：默认要 2 GB 多，小 VPS 上会被系统杀掉（signal: killed）；这样 2 GB 能编译完，只是慢一点
+RUN CGO_ENABLED=0 GOGC=50 go build -p 2 -trimpath \
       -ldflags "-s -w -X sunkenstar/internal/version.Version=${VERSION} -X sunkenstar/internal/version.Commit=${COMMIT} -X sunkenstar/internal/version.Date=${DATE} -X sunkenstar/internal/update.PublicKey=${SUNKENSTAR_UPDATE_PUBKEY} -X sunkenstar/internal/update.DefaultFeed=${SUNKENSTAR_UPDATE_FEED}" \
       -o /out/sunkenstar ./cmd/sunkenstar \
  && mkdir -p /out/data

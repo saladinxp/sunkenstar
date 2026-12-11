@@ -150,7 +150,11 @@ func (e *env) do(c *http.Client, method, path string, form url.Values, headers m
 func expect(t *testing.T, res *http.Response, status int) {
 	t.Helper()
 	if res.StatusCode != status {
-		t.Fatalf("%s %s：状态码 %d，应为 %d", res.Request.Method, res.Request.URL.Path, res.StatusCode, status)
+		where := ""
+		if loc := res.Header.Get("Location"); loc != "" {
+			where = "，跳到 " + loc
+		}
+		t.Fatalf("%s %s：状态码 %d，应为 %d%s", res.Request.Method, res.Request.URL.Path, res.StatusCode, status, where)
 	}
 }
 
