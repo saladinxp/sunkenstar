@@ -44,6 +44,9 @@ func (s *Server) oauthQuery(ctx context.Context, endpoint string, q url.Values, 
 	// QQ 的老接口会把 JSON 包成 callback( {…} );，要了 fmt=json 出错时也可能这样。
 	if i, j := bytes.IndexByte(body, '{'), bytes.LastIndexByte(body, '}'); i >= 0 && j > i {
 		body = body[i : j+1]
+	} else if v, err := url.ParseQuery(strings.TrimSpace(string(body))); err == nil && v.Has("access_token") {
+		// QQ 换令牌的老格式：access_token=…&expires_in=…，没理会 fmt=json 时是这样。
+		body, _ = json.Marshal(map[string]string{"access_token": v.Get("access_token")})
 	}
 	if err := json.Unmarshal(body, out); err != nil {
 		return fmt.Errorf("%s 返回 %s，不是 JSON", endpoint, res.Status)

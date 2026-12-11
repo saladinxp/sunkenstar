@@ -18,6 +18,7 @@ type fakeCN struct {
 	srv    *httptest.Server
 	openID string
 	nick   string
+	form   bool   // QQ 换令牌返回老格式
 	broken string // 哪一步出错：token、me、user；hangup 是换令牌时断开连接
 }
 
@@ -43,6 +44,10 @@ func (f *fakeCN) serve(w http.ResponseWriter, r *http.Request) {
 		if bad || !is("grant_type", "authorization_code", "client_id", "qq-id", "client_secret", "qq-secret", "code", "good", "redirect_uri", back, "fmt", "json") {
 			// 出错时包成 callback( … ); 的样子。
 			fmt.Fprint(w, `callback( {"error":100020,"error_description":"code is reused error"} );`)
+			return
+		}
+		if f.form {
+			fmt.Fprint(w, "access_token=qq-tok&expires_in=7776000&refresh_token=r")
 			return
 		}
 		out(map[string]any{"access_token": "qq-tok", "expires_in": "7776000", "refresh_token": "r"})
@@ -112,6 +117,9 @@ func TestOAuthQQ(t *testing.T) {
 		}
 		res, _ := e.do(c, "GET", "/oauth/qq?next=%2Fshop", nil, h)
 		expect(t, res, http.StatusSeeOther)
+		if res.Header.Get("Cache-Control") != "no-store" || res.Header.Get("Referrer-Policy") != "strict-origin-when-cross-origin" {
+			t.Errorf("响应头：%v", res.Header)
+		}
 		u, _ := url.Parse(location(res))
 		if !strings.HasPrefix(location(res), f.srv.URL+"/qq/authorize?") {
 			t.Fatalf("没有跳到 QQ：%s", location(res))
@@ -122,9 +130,6 @@ func TestOAuthQQ(t *testing.T) {
 	if q.Get("client_id") != "qq-id" || q.Get("response_type") != "code" || q.Get("redirect_uri") != "http://forum.test/oauth/qq/callback" ||
 		q.Get("scope") != "get_user_info" || q.Get("state") == "" || q.Has("code_challenge") || q.Has("display") {
 		t.Fatalf("授权地址：%v", q)
-	}
-	if q := leave(e.client(false), phoneUA); q.Get("display") != "mobile" {
-		t.Fatalf("手机上要手机版：%v", q)
 	}
 
 	// 第一次：起名字、填邮箱，注册好了。
@@ -147,7 +152,7 @@ func TestOAuthQQ(t *testing.T) {
 	}
 
 	// 第二次：换个浏览器、改了昵称，还是同一个人。
-	f.nick = "大\x00猫\n🐱"
+	f.nick, f.form = "大\x00猫\n🐱", true
 	c2 := e.client(false)
 	q = leave(c2, "")
 	res, _ = e.do(c2, "GET", "/oauth/qq/callback?code=good&state="+url.QueryEscape(q.Get("state")), nil, nil)
@@ -157,6 +162,8 @@ func TestOAuthQQ(t *testing.T) {
 	if id = e.db.Identity.GetX(t.Context(), id.ID); id.Login != "大猫🐱" {
 		t.Errorf("昵称跟着改，去掉控制字符：%q", id.Login)
 	}
+
+	f.form = false
 
 	// 手机上点了取消。
 	c3 := e.client(false)

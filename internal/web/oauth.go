@@ -216,15 +216,12 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setOAuthCookie(w, r, state, oauthTTL)
-	noTrace(w)
+	// 这个地址里没有令牌，来源照平常的规矩带（只带域名），免得对方检查来源时不认。
+	w.Header().Set("Cache-Control", "no-store")
 	var to string
 	switch p.name {
 	case forum.QQ:
-		opts := p.extra
-		if onPhone(r) {
-			opts = append(opts, oauth2.SetAuthURLParam("display", "mobile"))
-		}
-		to = p.conf.AuthCodeURL(state, opts...)
+		to = p.conf.AuthCodeURL(state) // 是不是手机 QQ 自己认得出来，不用带 display
 	case forum.WeChat:
 		to = wechatAuthURL(p, state)
 	default:
