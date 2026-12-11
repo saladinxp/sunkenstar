@@ -1270,7 +1270,7 @@ type AuthData struct {
 
 // OAuthButton 是登录页、注册页上的一个第三方登录按钮。
 type OAuthButton struct {
-	Provider string // github、google、discord
+	Provider string // 见 forum.Providers
 	URL      string
 }
 
@@ -1295,9 +1295,13 @@ type OAuthSignupData struct {
 	Invite     string // 从邀请链接带来的，或者填过的
 }
 
-// ProviderLabel 是第三方网站的名字（品牌名，不翻译）。
-func ProviderLabel(p string) string {
+// ProviderLabel 是第三方网站的名字（品牌名，只有微信在英文界面里叫 WeChat）。
+func ProviderLabel(ctx context.Context, p string) string {
 	switch p {
+	case forum.QQ:
+		return "QQ"
+	case forum.WeChat:
+		return i18n.T(ctx, "oauth.wechat")
 	case forum.GitHub:
 		return "GitHub"
 	case forum.Google:
@@ -1306,6 +1310,18 @@ func ProviderLabel(p string) string {
 		return "Discord"
 	}
 	return p
+}
+
+// providerText 是带着网站名的一句话，网站名是第一个参数。
+// 中文文案里网站名两边留着空格（"用 GitHub 登录"），名字是汉字时去掉（"用微信登录"）。
+func providerText(ctx context.Context, key, provider string, args ...any) string {
+	const mark = "\x00"
+	out := i18n.T(ctx, key, append([]any{mark}, args...)...)
+	name := ProviderLabel(ctx, provider)
+	if r, _ := utf8.DecodeRuneInString(name); unicode.Is(unicode.Han, r) {
+		out = strings.NewReplacer(" "+mark+" ", name, " "+mark, name, mark+" ", name).Replace(out)
+	}
+	return strings.ReplaceAll(out, mark, name)
 }
 
 // SettingsData 是账号设置页。
@@ -1325,7 +1341,7 @@ type SettingsData struct {
 	At            string // Notice 和 Errors 属于哪一节：password、twofactor、passkeys、oauth、devices……
 	TwoFactorForm string // 两步验证那一节里填错了验证码的是哪个小表单：recovery、off
 	Notice        string // 刚做完的事（i18n 键）
-	NoticeArg     string
+	NoticeSite    string // 提示里说的是哪个第三方网站（绑定、解绑），没有时为空
 	Errors        map[string]string
 }
 
@@ -1342,8 +1358,8 @@ func (d SettingsData) notice(ctx context.Context, sec string) string {
 	if d.At != sec || d.Notice == "" {
 		return ""
 	}
-	if d.NoticeArg != "" {
-		return i18n.T(ctx, d.Notice, d.NoticeArg)
+	if d.NoticeSite != "" {
+		return providerText(ctx, d.Notice, d.NoticeSite)
 	}
 	return i18n.T(ctx, d.Notice)
 }
@@ -1413,7 +1429,15 @@ type MailData struct {
 type OAuthStatus struct {
 	Provider string
 	On       bool
-	Callback string // 在对方网站上建应用时要填的回调地址；没设置对外地址时为空
+	Callback string // 在对方网站上建应用时要填的回调地址（微信只填域名）；没设置对外地址时为空
+}
+
+// callbackKey 是回调地址前面的说明：微信那边叫"授权回调域"。
+func (o OAuthStatus) callbackKey() string {
+	if o.Provider == forum.WeChat {
+		return "admin.oauth_domain"
+	}
+	return "admin.oauth_callback"
 }
 
 // SetupData 是安装向导。

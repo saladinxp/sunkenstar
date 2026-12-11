@@ -284,9 +284,9 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 	case q.Get("unblocked") == "1":
 		d.At, d.Notice = "blocked", "block.undone"
 	case slices.Contains(forum.Providers, q.Get("linked")):
-		d.At, d.Notice, d.NoticeArg = "oauth", "oauth.linked", views.ProviderLabel(q.Get("linked"))
+		d.At, d.Notice, d.NoticeSite = "oauth", "oauth.linked", q.Get("linked")
 	case slices.Contains(forum.Providers, q.Get("unlinked")):
-		d.At, d.Notice, d.NoticeArg = "oauth", "oauth.unlinked", views.ProviderLabel(q.Get("unlinked"))
+		d.At, d.Notice, d.NoticeSite = "oauth", "oauth.unlinked", q.Get("unlinked")
 	case q.Get("confirmed") == "1":
 		d.At, d.Notice = "oauth", "confirm.oauth_ready"
 	case oauthErrs[q.Get("e")] != "":

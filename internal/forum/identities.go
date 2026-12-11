@@ -24,13 +24,15 @@ import (
 
 // 支持的第三方网站。
 const (
+	QQ      = "qq"
+	WeChat  = "wechat"
 	GitHub  = "github"
 	Google  = "google"
 	Discord = "discord"
 )
 
 // Providers 是支持的第三方网站，按登录页上的顺序。
-var Providers = []string{GitHub, Google, Discord}
+var Providers = []string{QQ, WeChat, GitHub, Google, Discord}
 
 // Identity 是第三方网站告诉我们的用户信息。
 type Identity struct {
@@ -44,8 +46,14 @@ type Identity struct {
 // ErrNoIdentity 表示这个第三方账号还没绑定任何用户。
 var ErrNoIdentity = errors.New("forum: identity not linked")
 
-// Normalize 整理对方给的信息：名字截到 255 字节，邮箱转小写，格式不对的邮箱当作没有。
+// Normalize 整理对方给的信息：名字去掉控制字符、截到 255 字节，邮箱转小写，格式不对的邮箱当作没有。
 func (in *Identity) Normalize() {
+	in.Login = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(in.Login, ""))
 	in.Login = clip(strings.TrimSpace(in.Login), 255)
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	if !validEmail(in.Email) {

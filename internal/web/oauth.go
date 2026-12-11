@@ -21,7 +21,7 @@ import (
 	"sunkenstar/internal/web/views"
 )
 
-// 用第三方账号（GitHub、Google、Discord）登录，OAuth 2.0 授权码流程加 PKCE：
+// 用第三方账号（QQ、微信、GitHub、Google、Discord）登录，OAuth 2.0 授权码流程加 PKCE（QQ 和微信没有 PKCE，见 oauth_cn.go）：
 //
 //  1. GET /oauth/{provider}：出一个随机的 state 和 PKCE 的 code_verifier，记在内存里，
 //     用 Cookie 对上这个浏览器，然后跳到对方网站；
@@ -43,9 +43,10 @@ const (
 
 // oauthProvider 是一个配好了的第三方网站。
 type oauthProvider struct {
-	name      string // github、google、discord
+	name      string // 见 forum.Providers
 	conf      *oauth2.Config
 	userURL   string // 读用户信息的接口
+	openIDURL string // QQ：读 openid 的接口
 	emailsURL string // GitHub：读邮箱列表的接口（用户信息里的邮箱可能不公开）
 	extra     []oauth2.AuthCodeOption
 }
@@ -60,6 +61,15 @@ func newOAuthProviders(cfg *config.Config) map[string]*oauthProvider {
 			RedirectURL:  cfg.OAuthCallback(a.Provider),
 		}}
 		switch a.Provider {
+		case forum.QQ:
+			p.conf.Endpoint = oauth2.Endpoint{AuthURL: "https://graph.qq.com/oauth2.0/authorize", TokenURL: "https://graph.qq.com/oauth2.0/token"}
+			p.conf.Scopes = []string{"get_user_info"}
+			p.openIDURL = "https://graph.qq.com/oauth2.0/me"
+			p.userURL = "https://graph.qq.com/user/get_user_info"
+		case forum.WeChat:
+			p.conf.Endpoint = oauth2.Endpoint{AuthURL: "https://open.weixin.qq.com/connect/qrconnect", TokenURL: "https://api.weixin.qq.com/sns/oauth2/access_token"}
+			p.conf.Scopes = []string{"snsapi_login"}
+			p.userURL = "https://api.weixin.qq.com/sns/userinfo"
 		case forum.GitHub:
 			p.conf.Endpoint = endpoints.GitHub
 			p.conf.Scopes = []string{"read:user", "user:email"}
@@ -78,7 +88,7 @@ func newOAuthProviders(cfg *config.Config) map[string]*oauthProvider {
 		default:
 			continue
 		}
-		// 三家都支持把 client_secret 放在表单里，不用先试一次 Basic 认证。
+		// GitHub、Google、Discord 都支持把 client_secret 放在表单里，不用先试一次 Basic 认证。
 		p.conf.Endpoint.AuthStyle = oauth2.AuthStyleInParams
 		out[a.Provider] = p
 	}
@@ -103,6 +113,9 @@ func (s *Server) oauthStatus() []views.OAuthStatus {
 		o := views.OAuthStatus{Provider: name, On: s.oauth[name] != nil}
 		if s.cfg.BaseURL != "" {
 			o.Callback = s.cfg.OAuthCallback(name)
+			if u, err := url.Parse(s.cfg.BaseURL); err == nil && name == forum.WeChat {
+				o.Callback = u.Host // 微信那边填的是域名，不是完整的地址
+			}
 		}
 		out = append(out, o)
 	}
@@ -119,6 +132,8 @@ var oauthErrs = map[string]string{
 	"email":     "err.oauth_email_taken",
 	"rate":      "err.rate_limited",
 	"closed":    "err.oauth_closed",
+	"scan":      "err.oauth_scan",
+	"scan_link": "err.oauth_scan_link",
 	"2fa":       "err.2fa_expired",
 	"2fa_tries": "err.2fa_tries",
 }
@@ -178,6 +193,15 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
 		oauthBack(w, r, u != nil, next, "")
 		return
 	}
+	if p.name == forum.WeChat && onPhone(r) {
+		// 微信那边是一个二维码，要用另一台手机扫，长按识别不了：别把人带到一个用不了的页面。
+		code := "scan"
+		if u != nil {
+			code = "scan_link"
+		}
+		oauthBack(w, r, u != nil, next, code)
+		return
+	}
 	if !s.allow(s.oauthLimit, r) {
 		oauthBack(w, r, u != nil, next, "rate")
 		return
@@ -193,8 +217,20 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setOAuthCookie(w, r, state, oauthTTL)
 	noTrace(w)
-	opts := append([]oauth2.AuthCodeOption{oauth2.S256ChallengeOption(cer.verifier)}, p.extra...)
-	http.Redirect(w, r, p.conf.AuthCodeURL(state, opts...), http.StatusSeeOther)
+	var to string
+	switch p.name {
+	case forum.QQ:
+		opts := p.extra
+		if onPhone(r) {
+			opts = append(opts, oauth2.SetAuthURLParam("display", "mobile"))
+		}
+		to = p.conf.AuthCodeURL(state, opts...)
+	case forum.WeChat:
+		to = wechatAuthURL(p, state)
+	default:
+		to = p.conf.AuthCodeURL(state, append([]oauth2.AuthCodeOption{oauth2.S256ChallengeOption(cer.verifier)}, p.extra...)...)
+	}
+	http.Redirect(w, r, to, http.StatusSeeOther)
 }
 
 // oauthCallback 是 GET /oauth/{provider}/callback：对方网站登录完跳回来。
@@ -233,6 +269,11 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 			s.log.Warn("第三方登录被对方拒绝", "provider", p.name, "error", e, "desc", q.Get("error_description"))
 		}
 		oauthBack(w, r, link, cer.next, code)
+		return
+	}
+	// 取消了：QQ 在手机上回来时带 usercancel=1（电脑上直接关掉），微信回来时没有授权码。
+	if c := q.Get("usercancel"); (p.name == forum.QQ && c != "" && c != "0") || (p.name == forum.WeChat && q.Get("code") == "") {
+		oauthBack(w, r, link, cer.next, "cancelled")
 		return
 	}
 	in, suggest, err := s.oauthIdentity(ctx, p, q.Get("code"), cer.verifier)
@@ -316,6 +357,26 @@ func (s *Server) oauthIdentity(ctx context.Context, p *oauthProvider, code, veri
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
+	switch p.name {
+	case forum.QQ:
+		in, suggest, err = s.qqIdentity(ctx, p, code)
+	case forum.WeChat:
+		in, suggest, err = s.wechatIdentity(ctx, p, code)
+	default:
+		in, suggest, err = s.oauth2Identity(ctx, p, code, verifier)
+	}
+	if err != nil {
+		return in, "", err
+	}
+	if in.Subject == "" {
+		return in, "", errors.New("对方没有返回用户 ID")
+	}
+	in.Normalize()
+	return in, suggest, nil
+}
+
+// oauth2Identity 是按标准来的网站（GitHub、Google、Discord）。
+func (s *Server) oauth2Identity(ctx context.Context, p *oauthProvider, code, verifier string) (in forum.Identity, suggest string, err error) {
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, s.oauthHTTP)
 	tok, err := p.conf.Exchange(ctx, code, oauth2.VerifierOption(verifier))
 	if err != nil {
@@ -383,10 +444,6 @@ func (s *Server) oauthIdentity(ctx context.Context, p *oauthProvider, code, veri
 		in.Subject, in.Login, suggest = du.ID, du.Username, du.Username
 		in.Email, in.EmailOK = du.Email, du.Verified
 	}
-	if in.Subject == "" {
-		return in, "", errors.New("对方没有返回用户 ID")
-	}
-	in.Normalize()
 	return in, suggest, nil
 }
 

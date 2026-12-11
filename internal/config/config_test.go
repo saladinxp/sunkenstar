@@ -513,6 +513,23 @@ func TestOAuth(t *testing.T) {
 			t.Errorf("回调地址 %q", got)
 		}
 	})
+	t.Run("QQ 和微信", func(t *testing.T) {
+		c, err := load(t, map[string]string{
+			"SUNKENSTAR_BASE_URL":            "https://forum.example.com",
+			"SUNKENSTAR_OAUTH_GITHUB_ID":     "gh-id",
+			"SUNKENSTAR_OAUTH_GITHUB_SECRET": "gh-secret",
+			"SUNKENSTAR_OAUTH_WECHAT_ID":     " wx123 ",
+			"SUNKENSTAR_OAUTH_WECHAT_SECRET": " wx-secret ",
+			"SUNKENSTAR_OAUTH_QQ_ID":         "101",
+			"SUNKENSTAR_OAUTH_QQ_SECRET":     "qq-secret",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if apps := c.OAuthApps(); len(apps) != 3 || apps[0] != (OAuthApp{"qq", "101", "qq-secret"}) || apps[1] != (OAuthApp{"wechat", "wx123", "wx-secret"}) {
+			t.Fatalf("QQ、微信排在前面：%+v", apps)
+		}
+	})
 	t.Run("密钥只能用环境变量或配置文件", func(t *testing.T) {
 		if _, err := load(t, nil, "--oauth-github-secret", "x"); err == nil {
 			t.Error("命令行里不能写密钥")

@@ -373,7 +373,7 @@ templ oauthPanel(list []OAuthStatus) {
 						<p class={ "mail-status", templ.KV("mail-off", !o.On) }>
 							<span class="mail-dot" aria-hidden="true"></span>
 							<span>
-								<b>{ ProviderLabel(o.Provider) }</b>
+								<b>{ ProviderLabel(ctx, o.Provider) }</b>
 								if o.On {
 									{ i18n.T(ctx, "admin.oauth_on") }
 								} else {
@@ -382,7 +382,7 @@ templ oauthPanel(list []OAuthStatus) {
 							</span>
 						</p>
 						if o.Callback != "" {
-							<p class="hint oauth-cb">{ i18n.T(ctx, "admin.oauth_callback") } <code>{ o.Callback }</code></p>
+							<p class="hint oauth-cb">{ i18n.T(ctx, o.callbackKey()) } <code>{ o.Callback }</code></p>
 						}
 					</li>
 				}

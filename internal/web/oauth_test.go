@@ -128,7 +128,8 @@ func TestOAuth(t *testing.T) {
 		t.Setenv("SUNKENSTAR_OAUTH_"+strings.ToUpper(p)+"_SECRET", p+"-secret")
 	}
 	e := newEnvArgs(t, "--base-url", "http://forum.test",
-		"--oauth-github-id", "github-id", "--oauth-google-id", "google-id", "--oauth-discord-id", "discord-id")
+		"--oauth-github-id", "github-id", "--oauth-google-id", "google-id", "--oauth-discord-id", "discord-id",
+		"--oauth-qq-id", "qq-id", "--oauth-wechat-id", "wechat-id")
 	fake := newFakeOAuth(t)
 	e.web.SetOAuthBase(fake.srv.URL)
 	at := func(ip string) map[string]string { return map[string]string{"X-Forwarded-For": ip} }

@@ -222,7 +222,7 @@ templ settingsOAuth(d SettingsData) {
 						@oauthIcon(row.Provider)
 					</span>
 					<span class="pk-text">
-						<b>{ ProviderLabel(row.Provider) }</b>
+						<b>{ ProviderLabel(ctx, row.Provider) }</b>
 						<span class="pk-meta">
 							if row.Linked != nil {
 								<span>{ i18n.T(ctx, "oauth.linked_as", row.Linked.Login) }</span>
@@ -235,10 +235,10 @@ templ settingsOAuth(d SettingsData) {
 					</span>
 					if row.Linked != nil {
 						<form method="post" action={ templ.SafeURL("/settings/oauth/" + row.Provider + "/unlink") }>
-							<button class="btn btn-ghost btn-sm" type="submit" aria-label={ i18n.T(ctx, "oauth.unlink_named", ProviderLabel(row.Provider)) }>{ i18n.T(ctx, "oauth.unlink") }</button>
+							<button class="btn btn-ghost btn-sm" type="submit" aria-label={ providerText(ctx, "oauth.unlink_named", row.Provider) }>{ i18n.T(ctx, "oauth.unlink") }</button>
 						</form>
 					} else if row.Enabled {
-						<a class="btn btn-ghost btn-sm" href={ templ.SafeURL("/oauth/" + row.Provider) } aria-label={ i18n.T(ctx, "oauth.link_named", ProviderLabel(row.Provider)) }>{ i18n.T(ctx, "oauth.link") }</a>
+						<a class="btn btn-ghost btn-sm" href={ templ.SafeURL("/oauth/" + row.Provider) } aria-label={ providerText(ctx, "oauth.link_named", row.Provider) }>{ i18n.T(ctx, "oauth.link") }</a>
 					}
 				</li>
 			}

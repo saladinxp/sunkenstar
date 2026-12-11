@@ -102,6 +102,10 @@ type Config struct {
 	OAuthGoogleSecret  string
 	OAuthDiscordID     string
 	OAuthDiscordSecret string
+	OAuthQQID          string // QQ 互联的 APP ID 和 APP Key
+	OAuthQQSecret      string
+	OAuthWeChatID      string // 微信开放平台网站应用的 AppID 和 AppSecret
+	OAuthWeChatSecret  string
 
 	// Cloudflare Turnstile 人机验证：在 Cloudflare 后台建一个小组件，填上 site key 和 secret，
 	// 后台的"人机验证"里就能选在哪些地方用。secret 只从环境变量或配置文件读。
@@ -237,12 +241,12 @@ func (c *Config) Mailer() (*mail.SMTP, error) {
 
 // OAuthApp 是在第三方网站上建的一个 OAuth 应用。
 type OAuthApp struct {
-	Provider string // github、google、discord
+	Provider string // qq、wechat、github、google、discord
 	ID       string
 	Secret   string
 }
 
-// OAuthApps 是配好了的第三方登录，按 GitHub、Google、Discord 的顺序。
+// OAuthApps 是配好了的第三方登录，按 QQ、微信、GitHub、Google、Discord 的顺序。
 func (c *Config) OAuthApps() []OAuthApp {
 	var out []OAuthApp
 	for _, a := range c.oauthAll() {
@@ -255,6 +259,8 @@ func (c *Config) OAuthApps() []OAuthApp {
 
 func (c *Config) oauthAll() []OAuthApp {
 	return []OAuthApp{
+		{"qq", c.OAuthQQID, c.OAuthQQSecret},
+		{"wechat", c.OAuthWeChatID, c.OAuthWeChatSecret},
 		{"github", c.OAuthGitHubID, c.OAuthGitHubSecret},
 		{"google", c.OAuthGoogleID, c.OAuthGoogleSecret},
 		{"discord", c.OAuthDiscordID, c.OAuthDiscordSecret},
@@ -348,6 +354,10 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs.StringVar(&c.OAuthGitHubID, "oauth-github-id", env("SUNKENSTAR_OAUTH_GITHUB_ID", ""), "GitHub OAuth 应用的 Client ID，和密钥一起设置就能用 GitHub 账号登录 (SUNKENSTAR_OAUTH_GITHUB_ID)")
 	fs.StringVar(&c.OAuthGoogleID, "oauth-google-id", env("SUNKENSTAR_OAUTH_GOOGLE_ID", ""), "Google OAuth 客户端 ID (SUNKENSTAR_OAUTH_GOOGLE_ID)")
 	fs.StringVar(&c.OAuthDiscordID, "oauth-discord-id", env("SUNKENSTAR_OAUTH_DISCORD_ID", ""), "Discord 应用的 Client ID (SUNKENSTAR_OAUTH_DISCORD_ID)")
+	fs.StringVar(&c.OAuthQQID, "oauth-qq-id", env("SUNKENSTAR_OAUTH_QQ_ID", ""), "QQ 互联网站应用的 APP ID (SUNKENSTAR_OAUTH_QQ_ID)")
+	fs.StringVar(&c.OAuthWeChatID, "oauth-wechat-id", env("SUNKENSTAR_OAUTH_WECHAT_ID", ""), "微信开放平台网站应用的 AppID (SUNKENSTAR_OAUTH_WECHAT_ID)")
+	c.OAuthQQSecret = os.Getenv("SUNKENSTAR_OAUTH_QQ_SECRET")
+	c.OAuthWeChatSecret = os.Getenv("SUNKENSTAR_OAUTH_WECHAT_SECRET")
 	c.OAuthGitHubSecret = os.Getenv("SUNKENSTAR_OAUTH_GITHUB_SECRET")
 	c.OAuthGoogleSecret = os.Getenv("SUNKENSTAR_OAUTH_GOOGLE_SECRET")
 	c.OAuthDiscordSecret = os.Getenv("SUNKENSTAR_OAUTH_DISCORD_SECRET")
@@ -486,7 +496,7 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	if _, err := c.Mailer(); err != nil {
 		return nil, err
 	}
-	for _, p := range []*string{&c.OAuthGitHubID, &c.OAuthGoogleID, &c.OAuthDiscordID, &c.TurnstileSiteKey, &c.TurnstileSecret} {
+	for _, p := range []*string{&c.OAuthQQID, &c.OAuthQQSecret, &c.OAuthWeChatID, &c.OAuthWeChatSecret, &c.OAuthGitHubID, &c.OAuthGoogleID, &c.OAuthDiscordID, &c.TurnstileSiteKey, &c.TurnstileSecret} {
 		*p = strings.TrimSpace(*p)
 	}
 	if err := c.checkOAuth(); err != nil {
@@ -528,6 +538,8 @@ func (c *Config) applyFile(fs *flag.FlagSet, known map[string]bool, path string)
 		"SUNKENSTAR_BACKUP_S3_SECRET_ACCESS_KEY": &c.BackupS3SecretKey,
 		"SUNKENSTAR_IMGHOST_HEADER":              &c.ImgHostHeader,
 		"SUNKENSTAR_SMTP_PASSWORD":               &c.SMTPPassword,
+		"SUNKENSTAR_OAUTH_QQ_SECRET":             &c.OAuthQQSecret,
+		"SUNKENSTAR_OAUTH_WECHAT_SECRET":         &c.OAuthWeChatSecret,
 		"SUNKENSTAR_OAUTH_GITHUB_SECRET":         &c.OAuthGitHubSecret,
 		"SUNKENSTAR_OAUTH_GOOGLE_SECRET":         &c.OAuthGoogleSecret,
 		"SUNKENSTAR_OAUTH_DISCORD_SECRET":        &c.OAuthDiscordSecret,
