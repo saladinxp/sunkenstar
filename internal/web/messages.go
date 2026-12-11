@@ -142,7 +142,7 @@ func (s *Server) dmSend(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	me := currentUser(ctx)
 	body := r.PostFormValue("body")
-	if !s.allow(s.postLimit, r) {
+	if !s.allowMe(s.postLimit, r) {
 		s.dmFailed(w, r, peer, body, "err.rate_limited", http.StatusTooManyRequests)
 		return
 	}

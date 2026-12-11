@@ -81,7 +81,7 @@ func (s *Server) vote(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !s.allow(s.reactLimit, r) {
+	if !s.allowMe(s.reactLimit, r) {
 		s.errorPage(w, r, http.StatusTooManyRequests)
 		return
 	}

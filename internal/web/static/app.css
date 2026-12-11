@@ -673,6 +673,13 @@ a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--acc
 .post-body pre code { padding: 0; border: 0; background: none; }
 .post-body img { max-width: 100%; max-height: 640px; height: auto; border-radius: var(--r-sm); vertical-align: middle; }
 .post-body .img-link { display: inline-block; max-width: 100%; margin: 3px 0; cursor: zoom-in; }
+/* 外链图片点了才加载的地方（views/media.go）：一张虚线框的小卡片，写着图在哪个网站 */
+.img-held { display: inline-flex; flex-direction: column; gap: 2px; max-width: 100%; padding: 9px 14px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); background: var(--soft); color: var(--ink-2); font-size: 13px; line-height: 1.5; text-align: left; cursor: pointer; }
+.img-held b { font-weight: 600; overflow-wrap: anywhere; }
+.img-held small { color: var(--ink-3); font-size: 12px; }
+.img-held-alt { overflow-wrap: anywhere; }
+.post-body a:has(> .img-held) { cursor: pointer; text-decoration: none; }
+a:hover > .img-held, a:focus-visible > .img-held { border-color: var(--accent); }
 /* 视频：没点之前是一块"屏幕"——深色底，角上透出一点视频网站的品牌色，中间一个播放键，左下角写着会连到哪个网站。
    点了以后 app.js 把它换成播放器 iframe，大小不变。竖屏视频（抖音、TikTok、Shorts）窄一些。 */
 .video { --vc: #8a93a6; position: relative; max-width: 720px; margin: 4px 0 .95em; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-sm); background: #0c0e13; }

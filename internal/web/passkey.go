@@ -287,6 +287,8 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 		d.At, d.Notice, d.NoticeArg = "oauth", "oauth.linked", views.ProviderLabel(q.Get("linked"))
 	case slices.Contains(forum.Providers, q.Get("unlinked")):
 		d.At, d.Notice, d.NoticeArg = "oauth", "oauth.unlinked", views.ProviderLabel(q.Get("unlinked"))
+	case q.Get("confirmed") == "1":
+		d.At, d.Notice = "oauth", "confirm.oauth_ready"
 	case oauthErrs[q.Get("e")] != "":
 		d.At, d.Errors = "oauth", map[string]string{"form": oauthErrs[q.Get("e")]}
 	}
@@ -356,7 +358,7 @@ func (s *Server) passkeyOptions(w http.ResponseWriter, r *http.Request) {
 		s.passkeyErr(w, r, http.StatusBadRequest, "passkey.unavailable")
 		return
 	}
-	if !s.allow(s.authLimit, r) {
+	if !s.allowMe(s.authLimit, r) {
 		s.passkeyErr(w, r, http.StatusTooManyRequests, "err.rate_limited")
 		return
 	}

@@ -21,7 +21,7 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(i18n.T(ctx, key)))
 	}
-	if !s.allow(s.previewLimit, r) {
+	if !s.allowMe(s.previewLimit, r) {
 		fail(http.StatusTooManyRequests, "err.rate_limited")
 		return
 	}

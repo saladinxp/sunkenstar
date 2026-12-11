@@ -1641,6 +1641,7 @@ type BackupData struct {
 	SiteURL   string // 这个站对外的地址，拼进迁移命令里
 	MigrateOK bool   // 能不能用令牌迁移：要 HTTPS（本机地址除外）
 	Live      bool   // 是轮询拿到的区块
+	Ready     string // 刚确认完身份，可以下载的那一份
 	Move      MoveStatus
 }
 
@@ -1759,6 +1760,9 @@ func (d BackupData) migrateCmd(docker bool) string {
 func bakTime(t time.Time) string { return t.Local().Format("2006-01-02 15:04") }
 
 func bakClock(t time.Time) string { return t.Local().Format("15:04") }
+
+// BackupReadyURL 是确认完身份以后回到后台，放着下载 name 的链接。
+func BackupReadyURL(name string) string { return "/admin?ready=" + url.QueryEscape(name) + "#backup" }
 
 func bakURL(name string) string { return "/admin/backups/" + url.PathEscape(name) }
 

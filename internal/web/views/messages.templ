@@ -232,7 +232,7 @@ templ DMList(d DMItems) {
 			}
 			<div class="dm-bubble">
 				<div class="post-body dm-text">
-					@templ.Raw(st.M.BodyHTML)
+					@templ.Raw(holdImages(ctx, st.M.BodyHTML))
 				</div>
 				<time class="dm-time" datetime={ isoTime(st.M.CreatedAt) } title={ fullTime(st.M.CreatedAt) }>{ dmClock(st.M.CreatedAt, d.Loc) }</time>
 			</div>

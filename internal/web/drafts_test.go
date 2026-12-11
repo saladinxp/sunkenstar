@@ -23,8 +23,8 @@ func TestDraftSignals(t *testing.T) {
 	}
 	reg("站长")
 	alice, guest := reg("alice"), e.client(false)
-	reg("bob")
-	au, bu := mustUser(t, e, "alice"), mustUser(t, e, "bob")
+	bob := reg("bob")
+	au := mustUser(t, e, "alice")
 	board := strconv.Itoa(boardBySlug(t, e, "chat").ID)
 
 	// done 取出响应里的 draft_done Cookie；没有就是空串。
@@ -101,19 +101,17 @@ func TestDraftSignals(t *testing.T) {
 	wantDone("编辑成功", res, "edit-"+pid)
 
 	// ---- 私信：草稿按对方的编号分，不按名字（改名以后还认得） ----
-	// 发帖回帖已经用完了这个地址的频率额度，私信换个地址发。
-	dm := "dm-" + strconv.Itoa(bu.ID)
-	ip := map[string]string{"X-Forwarded-For": "198.51.100.7"}
-	hxIP := map[string]string{"HX-Request": "true", "X-Forwarded-For": "198.51.100.7"}
-	_, page = e.do(alice, "GET", "/messages/bob", nil, nil)
+	// alice 发帖回帖已经用完了频率额度（按人算），私信让 bob 发。
+	dm := "dm-" + strconv.Itoa(au.ID)
+	_, page = e.do(bob, "GET", "/messages/alice", nil, nil)
 	contains(t, "私信页", page, `data-draft="`+dm+`"`, `data-draft-note`)
-	res, _ = e.do(alice, "POST", "/messages/bob", url.Values{"body": {""}}, ip)
+	res, _ = e.do(bob, "POST", "/messages/alice", url.Values{"body": {""}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	wantDone("私信出错", res, "")
-	res, _ = e.do(alice, "POST", "/messages/bob", url.Values{"body": {"在吗"}}, ip)
+	res, _ = e.do(bob, "POST", "/messages/alice", url.Values{"body": {"在吗"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	wantDone("私信成功", res, dm)
-	res, _ = e.do(alice, "POST", "/messages/bob", url.Values{"body": {"再来一条"}}, hxIP)
+	res, _ = e.do(bob, "POST", "/messages/alice", url.Values{"body": {"再来一条"}}, hx)
 	expect(t, res, http.StatusOK)
 	wantDone("HTMX 私信成功", res, dm)
 

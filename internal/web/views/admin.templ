@@ -633,6 +633,12 @@ templ backupInner(d BackupData) {
 			if d.FilesErr != "" {
 				<p class="form-error">{ d.FilesErr }</p>
 			}
+			if d.Ready != "" {
+				<div class="upd-msg upd-good" role="status">
+					<b>{ i18n.T(ctx, "confirm.ready") }</b>
+					<span><a href={ templ.URL(bakURL(d.Ready)) }>{ i18n.T(ctx, "confirm.ready_link", d.Ready) }</a></span>
+				</div>
+			}
 			if len(d.Files) == 0 {
 				<p class="upd-off">{ i18n.T(ctx, "bak.empty") }</p>
 			} else {
@@ -662,7 +668,7 @@ templ backupInner(d BackupData) {
 									<td class="num mono bak-nowrap">{ backup.Size(f.Size) }</td>
 									<td>
 										<div class="bak-act">
-											<a class="btn btn-sm btn-ghost" href={ templ.URL(bakURL(f.Name)) } download>{ i18n.T(ctx, "bak.download") }</a>
+											<a class="btn btn-sm btn-ghost" href={ templ.URL(bakURL(f.Name)) }>{ i18n.T(ctx, "bak.download") }</a>
 											<form method="post" action={ templ.URL(bakDeleteURL(f.Name)) } hx-post={ bakDeleteURL(f.Name) } hx-target="#backup" hx-swap="outerHTML" hx-confirm={ i18n.T(ctx, "bak.confirm_delete", f.Name) } hx-disabled-elt="find button">
 												<button class="btn btn-sm btn-ghost" type="submit">{ i18n.T(ctx, "bak.delete") }</button>
 											</form>

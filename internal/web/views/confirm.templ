@@ -1,0 +1,51 @@
+package views
+
+import (
+	"sunkenstar/internal/i18n"
+	"time"
+)
+
+// ConfirmPage 是要紧的操作之前确认是本人：再输一遍密码，接着就把那件事做了。
+templ ConfirmPage(p Page, d ConfirmData) {
+	@Layout(p) {
+		@Confirm(d)
+	}
+}
+
+// Confirm 是确认页的正文。HTMX 提交的按钮用它就地换掉页面正文。
+templ Confirm(d ConfirmData) {
+	<div class="form-page card hud">
+		<p class="chip-mono">CONFIRM</p>
+		<h1 class="form-title">{ i18n.T(ctx, "confirm.heading") }</h1>
+		<p class="form-intro">{ i18n.T(ctx, "confirm.intro", d.What) }</p>
+		if d.User.PasswordHash == "" {
+			<p class="callout">{ i18n.T(ctx, "confirm.no_password") }</p>
+			<div class="tf-act">
+				<form method="post" action="/logout" class="inline">
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "confirm.logout") }</button>
+				</form>
+				<a class="btn btn-ghost" href={ templ.SafeURL(d.Back) }>{ i18n.T(ctx, "confirm.cancel") }</a>
+			</div>
+		} else {
+			<form method="post" action={ templ.SafeURL(d.Action) }>
+				for _, f := range d.Fields {
+					<input type="hidden" name={ f[0] } value={ f[1] }/>
+				}
+				<input type="text" value={ d.User.Username } autocomplete="username" hidden/>
+				@field("confirm-password", i18n.T(ctx, "auth.password"), "", errText(ctx, d.Errors, "password")) {
+					<input id="confirm-password" name={ ConfirmPassword } type="password" required autocomplete="current-password" autofocus?={ d.Errors["code"] == "" }/>
+				}
+				if d.Code {
+					@field("confirm-code", i18n.T(ctx, "2fa.code"), i18n.T(ctx, "confirm.code_hint"), errText(ctx, d.Errors, "code")) {
+						<input id="confirm-code" class="tf-code" name={ ConfirmCode } type="text" inputmode="numeric" required maxlength="12" autocomplete="one-time-code" placeholder="000 000" autofocus?={ d.Errors["code"] != "" }/>
+					}
+				}
+				<div class="tf-act">
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "confirm.go") }</button>
+					<a class="btn btn-ghost" href={ templ.SafeURL(d.Back) }>{ i18n.T(ctx, "confirm.cancel") }</a>
+				</div>
+				<p class="hint tf-after">{ i18n.T(ctx, "confirm.hint", int(ConfirmTTL/time.Minute)) }</p>
+			</form>
+		}
+	</div>
+}

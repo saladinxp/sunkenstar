@@ -20,7 +20,7 @@ func (s *Server) watch(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r) {
 		return
 	}
-	if !s.allow(s.reactLimit, r) {
+	if !s.allowMe(s.reactLimit, r) {
 		s.errorPage(w, r, http.StatusTooManyRequests)
 		return
 	}
@@ -48,7 +48,7 @@ func (s *Server) follow(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r) {
 		return
 	}
-	if !s.allow(s.reactLimit, r) {
+	if !s.allowMe(s.reactLimit, r) {
 		s.errorPage(w, r, http.StatusTooManyRequests)
 		return
 	}

@@ -40,7 +40,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	title := i18n.T(ctx, "search.heading")
 	if d.Query != "" {
 		title = d.Query + " · " + title
-		if !s.allow(s.searchLimit, r) {
+		if !s.allowMe(s.searchLimit, r) {
 			status, d.Err = http.StatusTooManyRequests, i18n.T(ctx, "err.rate_limited")
 		} else {
 			sctx, cancel := context.WithTimeout(ctx, searchTimeout)

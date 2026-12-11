@@ -83,7 +83,7 @@ templ HeldCardItem(c HeldCard) {
 				}
 			</p>
 			<div class="post-body held-body">
-				@templ.Raw(markReplyOnly(ctx, c.HTML))
+				@templ.Raw(holdImages(ctx, markReplyOnly(ctx, c.HTML)))
 			</div>
 			if t := heldPollText(ctx, h); t != "" {
 				<p class="held-extra">{ t }</p>

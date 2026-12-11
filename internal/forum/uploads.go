@@ -3,6 +3,7 @@ package forum
 import (
 	"context"
 	"errors"
+	"net/url"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -39,6 +40,21 @@ func (s *Service) uploadQuota(ctx context.Context, q *ent.UploadQuery, u *ent.Us
 		return ErrUploadQuota
 	}
 	return nil
+}
+
+// UploadHosts 是最近传的图片存在哪些网站上（站长设了外部图床时）。存在本地和对象存储的地址是 /uploads/…，不在里面。
+func (s *Service) UploadHosts(ctx context.Context) (map[string]bool, error) {
+	links, err := s.db.Upload.Query().Order(ent.Desc(upload.FieldID)).Limit(20).Select(upload.FieldURL).Strings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, l := range links {
+		if u, err := url.Parse(l); err == nil && u.Scheme == "https" && u.Host != "" {
+			out[u.Host] = true
+		}
+	}
+	return out, nil
 }
 
 // UploadedURL 返回同一张图片（内容哈希相同）最近一次存下的地址，没有时返回空字符串。

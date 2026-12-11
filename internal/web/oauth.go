@@ -541,7 +541,7 @@ func (s *Server) setPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	u := currentUser(ctx)
-	if !s.allow(s.authLimit, r) {
+	if !s.allowMe(s.authLimit, r) {
 		s.renderSettings(w, r, http.StatusTooManyRequests, views.SettingsData{At: "password", Errors: map[string]string{"form": "err.rate_limited"}})
 		return
 	}

@@ -47,6 +47,7 @@ type Server struct {
 	handler http.Handler
 	sync    *syncServer // 同步转移：冻结、搬走以后的跳转
 
+	// 限流（见 limits.go）。登录了的人做的事按人算，没登录的、和登录有关的按 IP 算。
 	postLimit    *limiter // 发帖、回帖
 	reactLimit   *limiter // 表情回应
 	authLimit    *limiter // 登录、注册
@@ -58,11 +59,13 @@ type Server struct {
 	previewLimit *limiter // 发帖前的预览（每次要渲染一遍）
 	exportLimit  *limiter // 导出个人数据（按人算，打包要读很多表）
 	codeLimit    *limiter // 两步验证的验证码（按人算）
+	pwLimit      *limiter // 密码连着输错（按账号算）
 	migrateLimit *limiter // 迁移令牌、同步密钥不对的请求（对的不限）
 
-	store  upload.Store  // 上传的图片存在哪
-	imgSem chan struct{} // 同时处理的图片数
-	covers *coverQueue   // 后台抓视频封面
+	store  upload.Store                      // 上传的图片存在哪
+	imgSem chan struct{}                     // 同时处理的图片数
+	hosts  *cache[struct{}, map[string]bool] // 外部图床在哪些网站上（见 imageHosts）
+	covers *coverQueue                       // 后台抓视频封面
 
 	mailer       mail.Sender // 没配置邮件时为 nil
 	mailFromText string      // 发件人，给后台显示
@@ -86,6 +89,8 @@ type Server struct {
 	waCache sync.Map   // 对外地址 → WebAuthn 配置
 	waMu    sync.Mutex
 	waHosts int
+
+	proofs proofs // 哪些会话刚证明过是本人（见 confirm.go）
 
 	oauth     map[string]*oauthProvider // 配好了的第三方登录
 	oauthHTTP *http.Client              // 和第三方网站的接口打交道
@@ -138,20 +143,22 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		bak:          bak,
 		log:          log,
 		assets:       a,
-		postLimit:    newLimiter(rate.Every(3*time.Second), 6),
-		reactLimit:   newLimiter(rate.Every(300*time.Millisecond), 20),
+		postLimit:    newUserLimiter(rate.Every(3*time.Second), 6),
+		reactLimit:   newUserLimiter(rate.Every(300*time.Millisecond), 20),
 		authLimit:    newLimiter(rate.Every(10*time.Second), 6),
-		reportLimit:  newLimiter(rate.Every(20*time.Second), 5),
-		uploadLimit:  newLimiter(rate.Every(5*time.Second), 10),
-		searchLimit:  newLimiter(rate.Every(2*time.Second), 10),
+		reportLimit:  newUserLimiter(rate.Every(20*time.Second), 5),
+		uploadLimit:  newUserLimiter(rate.Every(5*time.Second), 10),
+		searchLimit:  newUserLimiter(rate.Every(2*time.Second), 10),
 		passkeyLimit: newLimiter(rate.Every(2*time.Second), 10),
 		oauthLimit:   newLimiter(rate.Every(2*time.Second), 10),
-		previewLimit: newLimiter(rate.Every(time.Second), 20),
+		previewLimit: newUserLimiter(rate.Every(time.Second), 20),
 		exportLimit:  newLimiter(rate.Every(10*time.Minute), 3),
 		codeLimit:    newLimiter(rate.Every(3*time.Minute), 10),
+		pwLimit:      newLimiter(rate.Every(2*time.Minute), 10),
 		migrateLimit: newLimiter(rate.Every(6*time.Second), 20),
 		store:        store,
 		imgSem:       make(chan struct{}, 2),
+		hosts:        newCache[struct{}, map[string]bool](sharedTTL, 10, 1),
 		covers:       newCoverQueue(cfg.VideoCovers),
 		live:         newLiveHub(cfg.LiveMax),
 		stats:        newCache[struct{}, *forum.Stats](sharedTTL, 10, 1),
@@ -290,10 +297,11 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.migrateLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.pwLimit, s.migrateLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.cer.cleanup()
+				s.proofs.cleanup(s.svc.Now())
 				go s.backfillCovers(ctx)
 			}
 		}

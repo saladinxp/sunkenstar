@@ -54,7 +54,7 @@ func (s *Server) verifyResend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := views.VerifyData{Email: u.Email, NoPass: u.PasswordHash == ""}
-	if !s.allow(s.authLimit, r) {
+	if !s.allowMe(s.authLimit, r) {
 		d.Errors = map[string]string{"form": "err.rate_limited"}
 		s.renderVerify(w, r, d, http.StatusTooManyRequests)
 		return
@@ -85,7 +85,7 @@ func (s *Server) verifyChangeEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	d := views.VerifyData{Email: u.Email, NoPass: u.PasswordHash == "", NewEmail: r.PostFormValue("email"), Change: true}
 	// 要输入密码，和登录一样限流，免得被人拿来试密码。
-	if !s.allow(s.authLimit, r) {
+	if !s.allowMe(s.authLimit, r) {
 		d.Errors = map[string]string{"change": "err.rate_limited"}
 		s.renderVerify(w, r, d, http.StatusTooManyRequests)
 		return

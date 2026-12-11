@@ -202,9 +202,12 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*en
 	return u, nil
 }
 
+// LoginName 把登录框里填的用户名或邮箱整理成用来找人的样子：大小写、前后的空格不同的算同一个。
+func LoginName(login string) string { return strings.ToLower(strings.TrimSpace(login)) }
+
 // userByLogin 按用户名或邮箱找用户（带 @ 的当邮箱）。
 func (s *Service) userByLogin(ctx context.Context, login string) (*ent.User, error) {
-	login = strings.ToLower(strings.TrimSpace(login))
+	login = LoginName(login)
 	q := s.db.User.Query()
 	if strings.Contains(login, "@") {
 		q = q.Where(user.Email(login))

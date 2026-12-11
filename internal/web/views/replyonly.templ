@@ -15,20 +15,20 @@ templ postBody(t *ent.Thread, post *ent.Post, v Viewer) {
 		</div>
 	} else {
 		<div class="post-body">
-			@templ.Raw(post.BodyHTML)
+			@templ.Raw(bodyHTML(ctx, t, post.BodyHTML))
 		</div>
 	}
 }
 
 templ replyOnlyBody(t *ent.Thread, post *ent.Post, v Viewer) {
 	if v.seesHidden(t, post) {
-		@templ.Raw(replyOnlyHTML(ctx, t, post.BodyHTML))
+		@templ.Raw(replyOnlyHTML(ctx, t, bodyHTML(ctx, t, post.BodyHTML)))
 	} else {
 		for _, part := range markdown.SplitReplyOnly(post.BodyHTML) {
 			if part.Hidden {
 				@replyLock(t, post, part.Title, v)
 			} else {
-				@templ.Raw(part.HTML)
+				@templ.Raw(bodyHTML(ctx, t, part.HTML))
 			}
 		}
 	}

@@ -142,7 +142,7 @@ func (s *Server) addComment(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	body := r.PostFormValue("body")
 	replyTo := atoi(r.PostFormValue("reply_to"), 0)
-	if !s.allow(s.postLimit, r) {
+	if !s.allowMe(s.postLimit, r) {
 		s.commentFailed(w, r, t, p, body, replyTo, "err.rate_limited", http.StatusTooManyRequests)
 		return
 	}

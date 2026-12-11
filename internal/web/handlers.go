@@ -82,7 +82,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /top", s.top)
 	mux.HandleFunc("GET /u/{name}", s.userPage)
-	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.setRole))
+	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.confirm("confirm.role", s.setRole)))
 	mux.HandleFunc("POST /u/{name}/title", s.requireUser(s.setTitle))
 	mux.HandleFunc("POST /u/{name}/follow", s.requireUser(s.follow))
 	mux.HandleFunc("POST /u/{name}/block", s.requireUser(s.block))
@@ -90,8 +90,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /checkin", s.requireUser(s.checkin))
 	mux.HandleFunc("POST /u/{name}/restrict", s.requireMod(s.restrictUser))
 	mux.HandleFunc("POST /u/{name}/unrestrict", s.requireMod(s.liftUser))
-	mux.HandleFunc("POST /u/{name}/reset-link", s.requireAdmin(s.resetLink))
-	mux.HandleFunc("POST /u/{name}/2fa-off", s.requireAdmin(s.adminTwoFactorOff))
+	mux.HandleFunc("POST /u/{name}/reset-link", s.requireAdmin(s.confirm("confirm.reset_link", s.resetLink)))
+	mux.HandleFunc("POST /u/{name}/2fa-off", s.requireAdmin(s.confirm("confirm.2fa_off", s.adminTwoFactorOff)))
 	mux.HandleFunc("POST /u/{name}/verify", s.requireAdmin(s.adminVerify))
 	mux.HandleFunc("GET /notifications", s.requireUser(s.notifications))
 	mux.HandleFunc("GET /pending", s.requireUser(s.pending))
@@ -123,11 +123,11 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /login/passkey/options", s.loginPasskeyOptions)
 	mux.HandleFunc("POST /login/passkey", s.loginPasskey)
 	mux.HandleFunc("GET /settings", s.requireUser(s.settingsPage))
-	mux.HandleFunc("POST /settings/passkeys/options", s.requireUser(s.passkeyOptions))
+	mux.HandleFunc("POST /settings/passkeys/options", s.requireUser(s.confirmNoPassword("confirm.passkey", s.passkeyOptions)))
 	mux.HandleFunc("POST /settings/passkeys", s.requireUser(s.passkeyAdd))
 	mux.HandleFunc("POST /settings/passkeys/{id}/delete", s.requireUser(s.passkeyDelete))
-	mux.HandleFunc("POST /settings/password", s.requireUser(s.setPassword))
-	mux.HandleFunc("POST /settings/2fa/setup", s.requireUser(s.twoFactorSetup))
+	mux.HandleFunc("POST /settings/password", s.requireUser(s.confirmNoPassword("confirm.password", s.setPassword)))
+	mux.HandleFunc("POST /settings/2fa/setup", s.requireUser(s.confirmNoPassword("confirm.2fa_on", s.twoFactorSetup)))
 	mux.HandleFunc("POST /settings/2fa/enable", s.requireUser(s.twoFactorEnable))
 	mux.HandleFunc("POST /settings/2fa/recovery", s.requireUser(s.twoFactorCodes))
 	mux.HandleFunc("POST /settings/2fa/off", s.requireUser(s.twoFactorOff))
@@ -142,7 +142,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /settings/oauth/{provider}/unlink", s.requireUser(s.oauthUnlink))
 	mux.HandleFunc("GET /oauth/signup", s.oauthSignupForm)
 	mux.HandleFunc("POST /oauth/signup", s.oauthSignup)
-	mux.HandleFunc("GET /oauth/{provider}", s.oauthStart)
+	mux.HandleFunc("GET /oauth/{provider}", s.confirm("confirm.oauth", s.oauthStart))
+	mux.HandleFunc("POST /oauth/{provider}", s.requireAdmin(s.confirm("confirm.oauth", s.oauthReady)))
 	mux.HandleFunc("GET /oauth/{provider}/callback", s.oauthCallback)
 	mux.HandleFunc("GET /forgot", s.forgotForm)
 	mux.HandleFunc("POST /forgot", s.forgot)
@@ -213,10 +214,11 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/backup", s.requireAdmin(s.backupPanel))
 	mux.HandleFunc("POST /admin/backup", s.requireAdmin(s.backupRun))
 	mux.HandleFunc("POST /admin/backup/sync", s.requireAdmin(s.backupSync))
-	mux.HandleFunc("POST /admin/backup/token", s.requireAdmin(s.backupToken))
+	mux.HandleFunc("POST /admin/backup/token", s.requireAdmin(s.confirm("confirm.token", s.backupToken)))
 	mux.HandleFunc("POST /admin/backup/token/cancel", s.requireAdmin(s.backupTokenCancel))
-	mux.HandleFunc("GET /admin/backups/{name}", s.requireAdmin(s.backupDownload))
-	mux.HandleFunc("POST /admin/backups/{name}/delete", s.requireAdmin(s.backupDelete))
+	mux.HandleFunc("GET /admin/backups/{name}", s.requireAdmin(s.confirm("confirm.download", s.backupDownload)))
+	mux.HandleFunc("POST /admin/backups/{name}", s.requireAdmin(s.confirm("confirm.download", s.backupReady)))
+	mux.HandleFunc("POST /admin/backups/{name}/delete", s.requireAdmin(s.confirm("confirm.bak_delete", s.backupDelete)))
 	mux.HandleFunc("POST /admin/backup/move/stop", s.requireAdmin(s.backupMoveStop))
 	// 换服务器：新服务器用旧站后台生成的迁移令牌来拉数据，不走登录。
 	mux.HandleFunc("GET /migrate/export", s.migrateExport)
@@ -649,7 +651,7 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	body := r.PostFormValue("body")
 	replyTo := atoi(r.PostFormValue("reply_to"), 0)
-	if !s.allow(s.postLimit, r) {
+	if !s.allowMe(s.postLimit, r) {
 		s.replyFailed(w, r, id, body, replyTo, "err.rate_limited", http.StatusTooManyRequests)
 		return
 	}
@@ -775,7 +777,7 @@ func (s *Server) react(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r) {
 		return
 	}
-	if !s.allow(s.reactLimit, r) {
+	if !s.allowMe(s.reactLimit, r) {
 		s.errorPage(w, r, http.StatusTooManyRequests)
 		return
 	}
@@ -818,7 +820,7 @@ func (s *Server) bookmark(w http.ResponseWriter, r *http.Request) {
 	if !s.parseForm(w, r) {
 		return
 	}
-	if !s.allow(s.reactLimit, r) {
+	if !s.allowMe(s.reactLimit, r) {
 		s.errorPage(w, r, http.StatusTooManyRequests)
 		return
 	}
@@ -955,7 +957,7 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 	}
 	var t *ent.Thread
 	me := currentUser(ctx)
-	if !s.allow(s.postLimit, r) {
+	if !s.allowMe(s.postLimit, r) {
 		err, status = forum.FormError{"body": "err.rate_limited"}, http.StatusTooManyRequests
 	} else if msg, code := s.checkThreadCaptcha(r, me); msg != "" {
 		err, status = forum.FormError{"captcha": msg}, code
@@ -1190,7 +1192,19 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(status, map[string]string{"captcha": msg})
 		return
 	}
+	key := s.loginKey(r, d.Login)
+	if !s.pwLimit.allow(key) {
+		msg := "err.login_slow"
+		if s.mailer != nil {
+			msg = "err.login_slow_mail"
+		}
+		fail(http.StatusTooManyRequests, map[string]string{"form": msg})
+		return
+	}
 	u, err := s.svc.Authenticate(ctx, d.Login, r.PostFormValue("password"))
+	if err == nil || errors.As(err, &d.Banned) {
+		s.pwLimit.forget(key) // 密码对了，前面输错的不算了
+	}
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		fail(http.StatusUnprocessableEntity, fe)
@@ -1302,6 +1316,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *ent.Use
 	if err != nil {
 		return err
 	}
+	s.proveSession(token)
 	// 这个浏览器上原来的登录（换了个账号，或者已经登录着又登录一次）：Cookie 马上被换掉，
 	// 不退掉的话它会在"登录设备"里一直挂到过期。
 	if old, err := r.Cookie(sessionCookie); err == nil {
@@ -1319,6 +1334,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *ent.Use
 		Secure:   c.https,
 		SameSite: http.SameSiteLaxMode,
 	})
+	s.rememberBrowser(w, r, u)
 	return nil
 }
 
@@ -1384,7 +1400,11 @@ func (s *Server) setPref(w http.ResponseWriter, r *http.Request, name, value str
 // ---- 管理 ----
 
 func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
-	s.renderAdmin(w, r, http.StatusOK, nil)
+	ready := r.URL.Query().Get("ready")
+	if _, err := s.bak.Path(ready); err != nil {
+		ready = ""
+	}
+	s.renderAdmin(w, r, http.StatusOK, func(d *views.AdminData) { d.Backup.Ready = ready })
 }
 
 // renderAdmin 显示管理页。fill 改动默认的数据：没通过校验的表单、刚生成的迁移令牌等，可以为 nil。

@@ -53,7 +53,7 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 		s.uploadError(w, r, http.StatusUnauthorized, "upload.login")
 		return
 	}
-	if !s.allow(s.uploadLimit, r) {
+	if !s.allowMe(s.uploadLimit, r) {
 		s.uploadError(w, r, http.StatusTooManyRequests, "upload.rate")
 		return
 	}
@@ -180,7 +180,22 @@ func (s *Server) saveImage(ctx context.Context, u *ent.User, file io.Reader) (*s
 		s.log.Error("记录上传失败", "err", err)
 		return nil, &uploadErr{status: http.StatusInternalServerError, key: "upload.failed"}
 	}
+	if strings.HasPrefix(link, "https://") {
+		s.hosts.forget()
+	}
 	return &savedImage{URL: link, Width: im.Width, Height: im.Height}, nil
+}
+
+// imageHosts 是外部图床在哪些网站上，没用外部图床时是空的。查不到时也当成没有：图片点了才加载，不会泄露什么。
+func (s *Server) imageHosts(ctx context.Context) map[string]bool {
+	if _, ok := s.store.(*upload.Host); !ok {
+		return nil
+	}
+	m, err := s.hosts.get(ctx, struct{}{}, func(ctx context.Context) (map[string]bool, error) { return s.svc.UploadHosts(ctx) })
+	if err != nil {
+		s.log.Warn("查图床在哪个网站上失败", "err", err)
+	}
+	return m
 }
 
 // uploadFile 读出本地存的图片。本地没有、图片存在对象存储时跳转到对象存储的公开地址。

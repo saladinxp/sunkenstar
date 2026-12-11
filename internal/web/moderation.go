@@ -354,7 +354,7 @@ func (s *Server) reportPost(w http.ResponseWriter, r *http.Request) {
 		}
 		s.errorMsg(w, r, status, key)
 	}
-	if !s.allow(s.reportLimit, r) {
+	if !s.allowMe(s.reportLimit, r) {
 		failed(http.StatusTooManyRequests, "err.rate_limited")
 		return
 	}

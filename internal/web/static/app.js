@@ -728,6 +728,23 @@
     editorDo(e.target, key, tool && tool.getAttribute("data-ph"));
   });
 
+  // ---- 外链图片点了才加载 ----
+  // 私信、匿名主题和待审核里的外链图片是一张卡片（views/media.go）。点一张，这一段里的都加载：
+  // 是同一个人放的，加载一张他就知道你的 IP 了。按着 Ctrl 这些键点，还是在新标签页打开原图。
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a, .img-held");
+    var held = a && (a.closest(".img-held") || a.querySelector(".img-held"));
+    if (!held || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    (held.closest(".post-body") || held.parentNode).querySelectorAll(".img-held").forEach(function (h) {
+      var img = document.createElement("img");
+      img.alt = h.getAttribute("data-held-alt");
+      img.referrerPolicy = "no-referrer";
+      img.src = h.getAttribute("data-held-src");
+      h.replaceWith(img);
+    });
+  });
+
   // ---- 点图片看大图 ----
   // 正文里的图片都包着一层指向原图的链接（a.img-link）。点开以后放在 <dialog> 里看，左右键翻这一页上别的图；
   // 滚轮、双指、双击放大，拖着看。按着 Ctrl、⌘、Shift 点，或者浏览器没有 <dialog>，还是在新标签页打开原图。

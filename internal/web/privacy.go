@@ -62,7 +62,7 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	u := currentUser(ctx)
-	if !s.allow(s.authLimit, r) {
+	if !s.allowMe(s.authLimit, r) {
 		s.renderSettings(w, r, http.StatusTooManyRequests, views.SettingsData{At: "delete", Errors: map[string]string{"form": "err.rate_limited"}})
 		return
 	}
@@ -78,6 +78,7 @@ func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	// 日志里只记 ID：名字和邮箱正是他要我们忘掉的东西。
 	s.log.Info("注销账号", "user", u.ID, "ip", client(ctx).ip)
+	s.setKnownCookie(w, r, "", -1)
 	http.SetCookie(w, &http.Cookie{
 		Name: sessionCookie, Value: "", Path: "/", MaxAge: -1,
 		HttpOnly: true, Secure: client(ctx).https, SameSite: http.SameSiteLaxMode,

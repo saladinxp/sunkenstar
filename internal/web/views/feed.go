@@ -139,7 +139,7 @@ func ThreadsAtom(ctx context.Context, h FeedHead, ts []*ent.Thread, first map[in
 				// 视频帖：网页上标题下面是铺着封面的大播放器，订阅里放一张封面图
 				body = `<p><img src="` + html.EscapeString(t.VideoCover) + `" alt=""></p>` + body
 			}
-			e.Content = &atomContent{Type: "html", Body: feedHTML(body, h.Origin)}
+			e.Content = &atomContent{Type: "html", Body: feedHTML(feedBody(ctx, t, body), h.Origin)}
 			if op.EditedAt != nil && op.EditedAt.After(updated) {
 				updated = *op.EditedAt
 			}
@@ -168,7 +168,7 @@ func PostsAtom(ctx context.Context, h FeedHead, t *ent.Thread, ps []*ent.Post) *
 			Published: ldTime(p.CreatedAt),
 			Updated:   ldTime(updated),
 			Author:    author,
-			Content:   &atomContent{Type: "html", Body: feedHTML(p.BodyHTML, h.Origin)},
+			Content:   &atomContent{Type: "html", Body: feedHTML(feedBody(ctx, t, p.BodyHTML), h.Origin)},
 		})
 		a.touch(updated)
 	}

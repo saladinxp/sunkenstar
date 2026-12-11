@@ -9,10 +9,7 @@ import (
 	"net/url"
 	"runtime/debug"
 	"strings"
-	"sync"
 	"time"
-
-	"golang.org/x/time/rate"
 
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/ent"
@@ -21,6 +18,7 @@ import (
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/turnstile"
 	"sunkenstar/internal/video"
+	"sunkenstar/internal/web/views"
 )
 
 type ctxKey int
@@ -209,10 +207,12 @@ func withClientInfo(cfg *config.Config, next http.Handler) http.Handler {
 	})
 }
 
-// withLang 选择界面语言。
+// withLang 选择界面语言，顺便放进渲染正文要用的图床地址（见 views/media.go）。
 func (s *Server) withLang(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(i18n.WithLang(r.Context(), i18n.Detect(r, s.cfg.Lang))))
+		ctx := i18n.WithLang(r.Context(), i18n.Detect(r, s.cfg.Lang))
+		ctx = views.WithImageHosts(ctx, func() map[string]bool { return s.imageHosts(r.Context()) })
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
@@ -295,53 +295,6 @@ func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	})
-}
-
-// ---- 限流 ----
-
-// limiter 是按 IP 的令牌桶。只在单个进程内有效；以后多实例部署时换成 Redis 或 PostgreSQL。
-type limiter struct {
-	mu    sync.Mutex
-	r     rate.Limit
-	burst int
-	m     map[string]*limEntry
-}
-
-type limEntry struct {
-	l    *rate.Limiter
-	seen time.Time
-}
-
-func newLimiter(r rate.Limit, burst int) *limiter {
-	return &limiter{r: r, burst: burst, m: map[string]*limEntry{}}
-}
-
-func (l *limiter) allow(key string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	e, ok := l.m[key]
-	if !ok {
-		e = &limEntry{l: rate.NewLimiter(l.r, l.burst)}
-		l.m[key] = e
-	}
-	e.seen = time.Now()
-	return e.l.Allow()
-}
-
-// cleanup 删除很久没出现的 IP，防止表无限变大。
-func (l *limiter) cleanup(idle time.Duration) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	cut := time.Now().Add(-idle)
-	for k, e := range l.m {
-		if e.seen.Before(cut) {
-			delete(l.m, k)
-		}
-	}
-}
-
-func (s *Server) allow(l *limiter, r *http.Request) bool {
-	return l.allow(client(r.Context()).ip)
 }
 
 func refererPath(ref, base string) string {

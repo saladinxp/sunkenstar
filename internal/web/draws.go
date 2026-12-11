@@ -88,7 +88,7 @@ func (s *Server) draw(w http.ResponseWriter, r *http.Request) {
 	}
 	status := http.StatusUnprocessableEntity
 	var err error
-	if !s.allow(s.reactLimit, r) {
+	if !s.allowMe(s.reactLimit, r) {
 		err, status = forum.FormError{"draw": "err.rate_limited"}, http.StatusTooManyRequests
 	} else {
 		_, err = s.svc.Draw(ctx, currentUser(ctx), t.ID, in)

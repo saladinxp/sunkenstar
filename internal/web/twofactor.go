@@ -233,7 +233,7 @@ func (s *Server) twoFactorSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	u := currentUser(ctx)
-	if !s.allow(s.authLimit, r) {
+	if !s.allowMe(s.authLimit, r) {
 		s.twoFactorFail(w, r, http.StatusTooManyRequests, "", map[string]string{"form": "err.rate_limited"})
 		return
 	}
