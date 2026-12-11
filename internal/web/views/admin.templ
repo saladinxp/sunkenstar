@@ -22,7 +22,7 @@ templ AdminPage(p Page, d AdminData) {
 						<p><b>{ i18n.T(ctx, "admin.welcome") }</b></p>
 						<ul>
 							<li><a href="#boards">{ i18n.T(ctx, "admin.welcome_board") }</a></li>
-							<li><a href="#mail">{ i18n.T(ctx, "admin.welcome_mail") }</a></li>
+							<li><a href="/admin/mail">{ i18n.T(ctx, "admin.welcome_mail") }</a></li>
 							<li>{ i18n.T(ctx, "admin.welcome_more", d.ConfigFile) }</li>
 						</ul>
 					</div>
@@ -48,7 +48,6 @@ templ AdminPage(p Page, d AdminData) {
 					</div>
 				</div>
 				@UpdatePanel(d.Update)
-				@mailPanel(d.Mail)
 				@smsPanel(d.SMS)
 				@oauthPanel(d.OAuth)
 				@BackupPanel(d.Backup)
@@ -166,7 +165,6 @@ templ adminNav(p Page, here string) {
 	<nav class="admin-nav" aria-label={ i18n.T(ctx, "admin.toc") }>
 		<a href={ adminAnchor(here, "overview") }>{ i18n.T(ctx, "admin.overview") }</a>
 		<a href={ adminAnchor(here, "update") }>{ i18n.T(ctx, "admin.system") }</a>
-		<a href={ adminAnchor(here, "mail") }>{ i18n.T(ctx, "admin.mail") }</a>
 		<a href={ adminAnchor(here, "sms") }>{ i18n.T(ctx, "admin.sms") }</a>
 		<a href={ adminAnchor(here, "oauth") }>{ i18n.T(ctx, "admin.oauth") }</a>
 		<a href={ adminAnchor(here, "backup") }>{ i18n.T(ctx, "admin.backup") }</a>
@@ -177,6 +175,13 @@ templ adminNav(p Page, here string) {
 		<a href={ adminAnchor(here, "boards") }>{ i18n.T(ctx, "admin.boards") }</a>
 		<a href={ adminAnchor(here, "new-board") }>{ i18n.T(ctx, "admin.new_board") }</a>
 		<span class="admin-nav-sep" aria-hidden="true"></span>
+		<a
+			href="/admin/mail"
+			class={ "admin-nav-out", templ.KV("on", here == "mail") }
+			if here == "mail" {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, "admin.mail") }</a>
 		<a
 			href="/admin/emoji"
 			class={ "admin-nav-out", templ.KV("on", here == "emoji") }
@@ -350,35 +355,6 @@ templ topicsPanel(d TopicsForm) {
 	</section>
 }
 
-// mailPanel 是"邮件"区块：发信服务器和测试按钮；没配置时说明怎么配。
-templ mailPanel(d MailData) {
-	<section id="mail">
-		<div class="section-title">
-			@label("admin.mail", "MAIL")
-		</div>
-		<div class="card mail-card">
-			if d.On {
-				<div class="mail-row">
-					<p class="mail-status"><span class="mail-dot" aria-hidden="true"></span>{ i18n.T(ctx, "admin.mail_on", d.Server, d.From) }</p>
-					<form method="post" action="/admin/mail/test" hx-post="/admin/mail/test" hx-target="#mail-result" hx-swap="innerHTML" hx-disabled-elt="find button">
-						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mail.test_btn") }</button>
-					</form>
-				</div>
-				<p class="hint">{ i18n.T(ctx, "mail.test_to", d.To) }</p>
-				<div id="mail-result" role="status" aria-live="polite"></div>
-				if d.Verify {
-					<p class="hint">{ i18n.T(ctx, "mail.verify_on") }</p>
-				} else {
-					<p class="hint">{ i18n.T(ctx, "mail.verify_off") }</p>
-				}
-			} else {
-				<p class="mail-status mail-off"><span class="mail-dot" aria-hidden="true"></span>{ i18n.T(ctx, "admin.mail_off") }</p>
-				<p class="hint">{ i18n.T(ctx, "mail.off_hint") }</p>
-			}
-		</div>
-	</section>
-}
-
 // smsPanel 是"短信登录"区块：用哪家、今天发了几条，能发一条试试，能改一天最多发几条。
 templ smsPanel(d SMSData) {
 	<section id="sms">
@@ -470,15 +446,6 @@ templ oauthPanel(list []OAuthStatus) {
 			<p class="hint">{ i18n.T(ctx, "admin.oauth_hint") }</p>
 		</div>
 	</section>
-}
-
-// MailTestResult 是测试邮件的结果。
-templ MailTestResult(to, errMsg string) {
-	if errMsg == "" {
-		<p class="mail-res">{ i18n.T(ctx, "mail.test_ok", to) }</p>
-	} else {
-		<p class="mail-res mail-err">{ i18n.T(ctx, "mail.test_fail", errMsg) }</p>
-	}
 }
 
 // UpdatePanel 是"系统与升级"区块。升级进行中时每秒用 HTMX 刷新一次自己；

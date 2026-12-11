@@ -250,7 +250,7 @@ func TestVerifyOff(t *testing.T) {
 		e, fs := mailEnv(t, mailtest.Options{}, "--verify-email=false")
 		admin := check(t, e)
 		fs.None(t, 200*time.Millisecond)
-		if _, html := e.do(admin, "GET", "/admin", nil, nil); !strings.Contains(html, "SUNKENSTAR_VERIFY_EMAIL 设成了 false") {
+		if _, html := e.do(admin, "GET", "/admin/mail", nil, nil); !strings.Contains(html, `name="verify" value="1" disabled`) || !strings.Contains(html, "--verify-email") {
 			t.Fatal("后台应该说明没要求验证邮箱")
 		}
 	})

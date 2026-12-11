@@ -155,9 +155,12 @@ func (s *Server) renderConfirm(w http.ResponseWriter, r *http.Request, u *ent.Us
 	}
 	d := views.ConfirmData{User: u, What: i18n.T(ctx, what), Action: r.URL.RequestURI(), Back: "/settings", Code: tf != nil, Errors: errs}
 	switch path := r.URL.EscapedPath(); {
-	case strings.HasPrefix(path, "/admin/"):
+	case strings.HasPrefix(path, "/admin/backup"):
 		d.Back = "/admin#backup"
 		d.Action += "#backup" // 迁移令牌显示在后台页的中间
+	case strings.HasPrefix(path, "/admin/"): // /admin/api、/admin/mail/off 这些回到那一页
+		page, _, _ := strings.Cut(path[len("/admin/"):], "/")
+		d.Back = "/admin/" + page
 	case strings.HasPrefix(path, "/u/"):
 		d.Back = path[:strings.LastIndexByte(path, '/')]
 	}

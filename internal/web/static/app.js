@@ -1711,7 +1711,12 @@
   // 后退回到这一页、等了很久没反应时恢复。
   function sentForm(f, on) {
     f.toggleAttribute("data-sent", on);
-    f.querySelectorAll("button[type=submit]").forEach(function (b) { b.classList.toggle("busy", on); });
+    f.querySelectorAll("button[type=submit]").forEach(function (b) {
+      b.classList.toggle("busy", on);
+      if (!b.hasAttribute("data-busy")) return;
+      if (on) b._label = b.textContent;
+      if (on || b._label) b.textContent = on ? b.getAttribute("data-busy") : b._label; // 要等一会儿的按钮说在做什么
+    });
   }
   document.addEventListener("submit", function (e) {
     var f = e.target;

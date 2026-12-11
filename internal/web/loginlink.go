@@ -18,7 +18,7 @@ import (
 
 // loginLinkForm 是"用邮件登录"页。
 func (s *Server) loginLinkForm(w http.ResponseWriter, r *http.Request) {
-	if s.mailer == nil {
+	if s.mailer() == nil {
 		s.notFound(w, r)
 		return
 	}
@@ -42,7 +42,7 @@ func (s *Server) renderLoginLink(w http.ResponseWriter, r *http.Request, status 
 // loginLinkRequest 发登录链接。和找回密码一样：不管账号存不存在、发没发，对外都说"如果账号存在就发了"，
 // 信在后台发，响应快慢也看不出来。
 func (s *Server) loginLinkRequest(w http.ResponseWriter, r *http.Request) {
-	if s.mailer == nil {
+	if s.mailer() == nil {
 		s.notFound(w, r)
 		return
 	}
@@ -89,7 +89,7 @@ func (s *Server) loginLinkRequest(w http.ResponseWriter, r *http.Request) {
 // 这个浏览器上已经登录着同一个账号时直接过去。
 func (s *Server) loginLinkConfirm(w http.ResponseWriter, r *http.Request) {
 	noTrace(w)
-	if s.mailer == nil {
+	if s.mailer() == nil {
 		s.notFound(w, r)
 		return
 	}
@@ -125,7 +125,7 @@ func (s *Server) renderLoginLinkConfirm(w http.ResponseWriter, r *http.Request, 
 // loginLinkUse 是确认页上的按钮：用掉令牌，登录。这个浏览器上原来登录着别的账号时先退掉它。
 func (s *Server) loginLinkUse(w http.ResponseWriter, r *http.Request) {
 	noTrace(w)
-	if s.mailer == nil {
+	if s.mailer() == nil {
 		s.notFound(w, r)
 		return
 	}

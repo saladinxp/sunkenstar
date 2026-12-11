@@ -200,7 +200,7 @@ func codeOf(r *http.Request) string {
 
 // securityMail 在后台发一封账号安全的提醒（没配邮件时什么都不做）。
 func (s *Server) securityMail(r *http.Request, u *ent.User, key string) {
-	if s.mailer == nil {
+	if s.mailer() == nil {
 		return
 	}
 	ctx := r.Context()

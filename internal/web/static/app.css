@@ -3671,6 +3671,62 @@ a.post-edited:hover { color: var(--accent); }
 .sms-line button { flex: none; }
 #sms-result:empty { display: none; }
 
+/* ---- 后台的"邮件"：选一家，只显示那一家要填的几项 ---- */
+.mail-now { margin-bottom: 16px; }
+#mail-result:empty { display: none; }
+.mail-form { padding: 18px 20px 16px; }
+.mail-form > .callout { margin: 0 0 16px; }
+.mail-presets { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
+.mail-presets legend { margin-bottom: 8px; padding: 0; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.mail-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mail-chip { position: relative; }
+.mail-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.mail-chip span { display: block; padding: 7px 12px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--card); color: var(--ink-2); font-size: 13.5px; line-height: 1.4; }
+.mail-chip:hover span { border-color: var(--accent-line); color: var(--ink); }
+.mail-chip input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.mail-chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mail-tip { margin: 10px 0 0; line-height: 1.7; }
+.mail-server { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 0 16px; }
+.mail-login { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.mail-server input, #mail-user, #mail-pass, #mail-from { font-family: var(--mono); font-size: 13.5px; }
+.mail-verify { align-items: flex-start; margin: 2px 0 0; color: var(--ink); }
+.mail-verify input { margin-top: 3px; }
+.mail-verify > span { display: flex; flex-direction: column; gap: 3px; }
+.mail-verify b { font-weight: 600; }
+.mail-verify .hint { margin: 0; line-height: 1.6; }
+.mail-form > .mail-fail { margin: 16px 0 0; overflow-wrap: anywhere; }
+#mail-err { scroll-margin-top: 90px; }
+.mail-fail p { margin: 0; }
+.mail-fail p + p { margin-top: 4px; }
+.mail-form .form-actions { margin-top: 16px; flex-wrap: wrap; justify-content: flex-end; }
+.mail-form .form-actions .hint { display: block; flex: 1 1 240px; font-family: inherit; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.mail-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.mail-off-form { margin: 10px 0 0; }
+.mail-off-form .hint { margin: 0 0 10px; line-height: 1.7; }
+/* 邮箱的用户名就是发件地址；发信服务的用户名固定或者另给；"其他"才要填服务器 */
+.mail-form:has(:is([data-kind="own"], [data-kind="key"], [data-kind="relay"]):checked) .mail-server,
+.mail-form:has([data-kind="own"]:checked) :is(.mail-from, .mail-l-login),
+.mail-form:has([data-kind="key"]:checked) .mail-user,
+.mail-form:has(:is([data-kind="relay"], [data-kind="other"]):checked) .mail-l-own { display: none; }
+.mail-presets:has(input:checked) .mail-tip { display: none; }
+.mail-presets:has([value="qq"]:checked) .mail-tip[data-p="qq"],
+.mail-presets:has([value="163"]:checked) .mail-tip[data-p="163"],
+.mail-presets:has([value="126"]:checked) .mail-tip[data-p="126"],
+.mail-presets:has([value="exmail"]:checked) .mail-tip[data-p="exmail"],
+.mail-presets:has([value="gmail"]:checked) .mail-tip[data-p="gmail"],
+.mail-presets:has([value="aliyun"]:checked) .mail-tip[data-p="aliyun"],
+.mail-presets:has([value="resend"]:checked) .mail-tip[data-p="resend"],
+.mail-presets:has([value="brevo"]:checked) .mail-tip[data-p="brevo"],
+.mail-presets:has([value="other"]:checked) .mail-tip[data-p="other"] { display: block; }
+/* 太旧的浏览器不认 :has：每一项都显示，服务器只看选中那一家用得上的 */
+@supports not selector(:has(*)) { .mail-l-own { display: none; } }
+@media (max-width: 760px) {
+  .mail-form { padding: 14px; }
+  .mail-server { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
+  .mail-server .field:first-child { grid-column: 1 / -1; }
+  .mail-login { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ---- 两步验证：登录的第二步、扫二维码的页面、恢复码，还有设置里的那一节 ---- */
 input.tf-code { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .12em; }
 input.tf-code::placeholder { letter-spacing: .12em; }

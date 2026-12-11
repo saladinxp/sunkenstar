@@ -42,9 +42,9 @@ type Service struct {
 	dialect string
 	// Now 返回当前时间。测试和生成演示数据时可以替换它。
 	Now func() time.Time
-	// VerifyEmail 表示新注册的人要先验证邮箱才能发帖。站点配好了邮件才打开（网页层启动时设置），
+	// VerifyEmail 表示新注册的人要先验证邮箱才能发帖。站点配好了邮件才打开（网页层启动时、后台改邮件设置时设），
 	// 关掉以后还没验证的人也不再受限制：收不到信的站不能把人卡住。
-	VerifyEmail bool
+	VerifyEmail atomic.Bool
 	// Loc 是站点时区，签到和"每天的经验上限"按它换日。为空时用服务器的时区。
 	Loc *time.Location
 	// Rand 返回 [0, n) 里的一个随机数（掷骰子、抽楼层用）。为空时用 crypto/rand；测试可以换成固定的。

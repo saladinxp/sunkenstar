@@ -166,12 +166,12 @@ func (s *Server) securityMailOf(ctx context.Context, name, to, key, ip string, a
 	return b.message(to)
 }
 
-// testMail 是后台"发测试邮件"发的信。
-func (s *Server) testMail(ctx context.Context, name, to string) (mail.Message, error) {
+// testMail 是后台"发测试邮件"发的信，from 是用来发它的设置（可能还没存下来）。
+func (s *Server) testMail(ctx context.Context, from *mailConn, name, to string) (mail.Message, error) {
 	b := s.newMail(ctx, name, "mail.test.subj")
 	b.Paras = []string{
 		i18n.T(ctx, "mail.test.body"),
-		i18n.T(ctx, "mail.test.info", s.mailer.Name(), s.mailFrom()),
+		i18n.T(ctx, "mail.test.info", from.sender.Name(), from.from),
 	}
 	return b.message(to)
 }

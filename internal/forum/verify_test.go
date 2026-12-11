@@ -19,7 +19,7 @@ func TestVerifyEmail(t *testing.T) {
 		// 开验证之前注册的人（老用户）不受影响。第一个注册的是管理员。
 		admin := register(t, s, "admin")
 		old := register(t, s, "old")
-		s.VerifyEmail = true
+		s.VerifyEmail.Store(true)
 		if s.NeedsVerify(old) || old.EmailVerified != nil || s.CheckWrite(old) != nil {
 			t.Fatal("开验证之前注册的人不用验证")
 		}
@@ -56,14 +56,14 @@ func TestVerifyEmail(t *testing.T) {
 		wantErr(t, s.CheckUpload(ctx, alice), forum.ErrUnverified)
 
 		// 关掉验证（比如站长去掉了邮件设置）：还没验证的人也不再受限制。
-		s.VerifyEmail = false
+		s.VerifyEmail.Store(false)
 		if s.NeedsVerify(alice) || s.CheckWrite(alice) != nil {
 			t.Fatal("关掉验证以后不该再限制")
 		}
 		if tok, err := s.VerifyToken(ctx, alice); tok != "" || err != nil {
 			t.Fatalf("不用验证时不生成令牌：%q %v", tok, err)
 		}
-		s.VerifyEmail = true
+		s.VerifyEmail.Store(true)
 
 		now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 		s.Now = func() time.Time { return now }
@@ -137,7 +137,7 @@ func TestVerifyEmail(t *testing.T) {
 func TestVerifyFirstUserAndChangeEmail(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()
-		s.VerifyEmail = true
+		s.VerifyEmail.Store(true)
 		admin := register(t, s, "admin")
 		if s.NeedsVerify(admin) || admin.EmailVerified != nil {
 			t.Fatal("第一个用户（管理员）不用验证")

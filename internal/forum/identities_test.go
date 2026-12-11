@@ -14,7 +14,7 @@ func TestIdentities(t *testing.T) {
 		ctx := context.Background()
 		admin := register(t, s, "admin")
 		alice := register(t, s, "alice")
-		s.VerifyEmail = true
+		s.VerifyEmail.Store(true)
 		gh := forum.Identity{Provider: forum.GitHub, Subject: "1001", Login: "octocat", Email: "Octo@Example.com", EmailOK: true}
 
 		// 没绑定的账号

@@ -189,7 +189,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/boards/{id}", s.requireAdmin(s.boardEdit))
 	mux.HandleFunc("POST /admin/boards/{id}", s.requireAdmin(s.boardUpdate))
 	mux.HandleFunc("POST /admin/boards/{id}/mods", s.requireAdmin(s.boardMods))
+	mux.HandleFunc("GET /admin/mail", s.requireAdmin(s.mailAdmin))
+	mux.HandleFunc("POST /admin/mail", s.requireAdmin(s.confirm("confirm.mail", s.mailSave)))
 	mux.HandleFunc("POST /admin/mail/test", s.requireAdmin(s.mailTest))
+	mux.HandleFunc("POST /admin/mail/off", s.requireAdmin(s.confirm("confirm.mail", s.mailOff)))
 	mux.HandleFunc("POST /admin/sms", s.requireAdmin(s.smsLimitSave))
 	mux.HandleFunc("POST /admin/sms/test", s.requireAdmin(s.smsTest))
 	mux.HandleFunc("POST /admin/hero", s.requireAdmin(s.heroSave))
@@ -1190,7 +1193,7 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, next, http.StatusSeeOther)
 		return
 	}
-	d := views.AuthData{Next: next, Passkey: s.webAuthn(r) != nil, OAuth: s.oauthButtons(next), MailLink: s.mailer != nil}
+	d := views.AuthData{Next: next, Passkey: s.webAuthn(r) != nil, OAuth: s.oauthButtons(next), MailLink: s.mailer() != nil}
 	// 第三方登录失败跳回来时带着错误代码。
 	if key := oauthErrs[r.URL.Query().Get("e")]; key != "" {
 		d.Errors = map[string]string{"form": key}
@@ -1207,7 +1210,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	d := views.AuthData{Login: r.PostFormValue("login"), Next: safeNext(r.PostFormValue("next")), Passkey: s.webAuthn(r) != nil, MailLink: s.mailer != nil}
+	d := views.AuthData{Login: r.PostFormValue("login"), Next: safeNext(r.PostFormValue("next")), Passkey: s.webAuthn(r) != nil, MailLink: s.mailer() != nil}
 	d.OAuth = s.oauthButtons(d.Next)
 	fail := func(status int, errs map[string]string) {
 		d.Errors = errs
@@ -1227,7 +1230,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	key := s.loginKey(r, d.Login)
 	if !s.pwLimit.allow(key) {
 		msg := "err.login_slow"
-		if s.mailer != nil {
+		if s.mailer() != nil {
 			msg = "err.login_slow_mail"
 		}
 		fail(http.StatusTooManyRequests, map[string]string{"form": msg})
@@ -1476,7 +1479,6 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 		Form: views.BoardForm{Color: "ink", Week: forum.WeekText(forum.DefaultWeek())}, Palette: forum.Palette,
 		Update: s.updateData(),
 		Backup: s.backupData(r),
-		Mail:   s.mailData(r),
 		SMS:    s.smsData(r),
 		OAuth:  s.oauthStatus(),
 		Logs:   logs,

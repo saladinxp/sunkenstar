@@ -3,6 +3,7 @@ package mail
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net"
 	netmail "net/mail"
 	"strings"
@@ -118,13 +119,15 @@ func TestSendErrors(t *testing.T) {
 		user string
 		pass string
 		want string
+		step string
 	}{
-		{"服务器不支持 STARTTLS", mailtest.Options{}, StartTLS, "", "", "STARTTLS"},
-		{"密码不对", mailtest.Options{TLS: true, User: "u", Password: "p"}, StartTLS, "u", "错的", "拒绝登录"},
-		{"服务器不要登录", mailtest.Options{TLS: true}, StartTLS, "u", "p", "不需要登录"},
-		{"不支持的登录方式", mailtest.Options{TLS: true, User: "u", Password: "p", Mechs: "CRAM-MD5"}, StartTLS, "u", "p", "CRAM-MD5"},
-		{"没登录就发", mailtest.Options{TLS: true, User: "u", Password: "p"}, StartTLS, "", "", "发件人"},
-		{"收件人被拒", mailtest.Options{TLS: true, Reject: "550 5.1.1 no such user"}, StartTLS, "", "", "no such user"},
+		{"服务器不支持 STARTTLS", mailtest.Options{}, StartTLS, "", "", "STARTTLS", StepNoTLS},
+		{"密码不对", mailtest.Options{TLS: true, User: "u", Password: "p"}, StartTLS, "u", "错的", "拒绝登录", StepAuth},
+		{"服务器不要登录", mailtest.Options{TLS: true}, StartTLS, "u", "p", "不提供登录", StepNoAuth},
+		{"不支持的登录方式", mailtest.Options{TLS: true, User: "u", Password: "p", Mechs: "CRAM-MD5"}, StartTLS, "u", "p", "CRAM-MD5", StepMechs},
+		{"没登录就发", mailtest.Options{TLS: true, User: "u", Password: "p"}, StartTLS, "", "", "发件人", StepFrom},
+		{"端口不是一连上就加密的", mailtest.Options{}, TLS, "", "", "465", StepPort},
+		{"收件人被拒", mailtest.Options{TLS: true, Reject: "550 5.1.1 no such user"}, StartTLS, "", "", "no such user", StepRcpt},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -134,6 +137,9 @@ func TestSendErrors(t *testing.T) {
 			err := s.Send(ctx, msg)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("应该报 %q，实际 %v", c.want, err)
+			}
+			if e, ok := errors.AsType[*Error](err); !ok || e.Step != c.step {
+				t.Errorf("应该是 %s 这一步，实际 %#v", c.step, err)
 			}
 			if fs.Count() != 0 {
 				t.Error("出错时不应该有信送达")
@@ -145,7 +151,7 @@ func TestSendErrors(t *testing.T) {
 	fs := mailtest.Start(t, mailtest.Options{TLS: true})
 	s := sender(fs, StartTLS)
 	s.TLSConfig = nil
-	if err := s.Send(ctx, msg); err == nil || !strings.Contains(err.Error(), "加密连接") {
+	if err := s.Send(ctx, msg); err == nil || !strings.Contains(err.Error(), "证书不对") {
 		t.Errorf("证书不受信任时应该报错，实际 %v", err)
 	}
 

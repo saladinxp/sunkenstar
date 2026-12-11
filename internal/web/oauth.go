@@ -648,7 +648,7 @@ func (s *Server) setPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("在账号设置里改了密码", "user", u.Username, "ip", client(ctx).ip)
-	if s.mailer != nil && had {
+	if s.mailer() != nil && had {
 		if m, err := s.passwordChangedMail(ctx, nu.Username, nu.Email, client(ctx).ip, s.svc.Now()); err == nil {
 			s.sendMail("password_changed", nu.Username, m)
 		} else {

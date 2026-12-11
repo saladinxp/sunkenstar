@@ -26,7 +26,6 @@ import (
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/importer"
-	"sunkenstar/internal/mail"
 	"sunkenstar/internal/sms"
 	"sunkenstar/internal/theme"
 	"sunkenstar/internal/turnstile"
@@ -70,9 +69,9 @@ type Server struct {
 	hosts  *cache[struct{}, map[string]bool] // 外部图床在哪些网站上（见 imageHosts）
 	covers *coverQueue                       // 后台抓视频封面
 
-	mailer       mail.Sender // 没配置邮件时为 nil
-	mailFromText string      // 发件人，给后台显示
-	mailWG       sync.WaitGroup
+	mailNow atomic.Pointer[mailConn] // 现在用的发信设置，在后台改了就整个换掉（见 mailset.go）
+	mailMu  sync.Mutex               // 改邮件设置一次一个
+	mailWG  sync.WaitGroup
 
 	// 对谁都一样的数据，大家共用一份（见 cache.go）
 	stats    *cache[struct{}, *forum.Stats]
@@ -134,10 +133,6 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	}
 
 	store, err := cfg.UploadStore()
-	if err != nil {
-		return nil, err
-	}
-	smtp, err := cfg.Mailer()
 	if err != nil {
 		return nil, err
 	}
@@ -207,19 +202,11 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	s.sync = newSyncServer(cfg.DataDir, svc.Gate(), cfg.DBDriver, cfg.DBDSN, log)
 	// 新回复、新通知在事务提交以后推给打开着的页面。
 	svc.Events = s.onEvent
-	if smtp != nil {
-		if smtp.From.Name == "" {
-			// 发件人没写名字就用站名，收件箱里显示"沉星"而不是一串地址。
-			smtp.From.Name = cfg.SiteName
-			if smtp.From.Name == "" {
-				smtp.From.Name = i18n.T(i18n.WithLang(context.Background(), cfg.Lang), "site.name")
-			}
-		}
-		// From.String() 会把中文名编码成 =?utf-8?…?=，后台显示用好读的写法。
-		s.mailer, s.mailFromText = smtp, smtp.From.Name+" <"+smtp.From.Address+">"
+	mc, err := s.newMailConn(cfg.Mail())
+	if err != nil {
+		return nil, err
 	}
-	// 配好了邮件才要求验证邮箱：收不到信的站不能把新注册的人卡住。
-	svc.VerifyEmail = s.mailer != nil && cfg.VerifyEmail
+	s.useMail(mc)
 
 	// 跨站请求防护（Go 1.25+）：检查 Sec-Fetch-Site 和 Origin，不需要在表单里放令牌。
 	cop := http.NewCrossOriginProtection()

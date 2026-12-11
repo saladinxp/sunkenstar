@@ -207,9 +207,9 @@ func TestMailAdmin(t *testing.T) {
 	e.do(alice, "POST", "/register", url.Values{"username": {"alice"}, "email": {"alice@example.com"}, "password": {"password-2"}}, nil)
 	verifyMailTo(t, fs, "alice@example.com")
 
-	_, html := e.do(admin, "GET", "/admin", nil, nil)
+	_, html := e.do(admin, "GET", "/admin/mail", nil, nil)
 	if !strings.Contains(html, fs.Addr()+" · 发件人 沉星 &lt;noreply@example.com&gt;") || !strings.Contains(html, `hx-post="/admin/mail/test"`) ||
-		!strings.Contains(html, "发到你的邮箱 cat@example.com") || !strings.Contains(html, "新注册的人要先验证邮箱才能发帖") {
+		!strings.Contains(html, "发到你的邮箱 cat@example.com") || !strings.Contains(html, `name="verify" value="1" checked`) {
 		t.Fatal("后台应该显示邮件服务器、测试按钮和要求验证邮箱")
 	}
 	hx := map[string]string{"HX-Request": "true"}
@@ -258,8 +258,8 @@ func TestResetWithoutMail(t *testing.T) {
 	if n, _ := e.svc.DB().UserToken.Query().Count(ctx); n != 0 {
 		t.Fatal("没配邮件时不应该生成令牌")
 	}
-	_, html := e.do(admin, "GET", "/admin", nil, nil)
-	if !strings.Contains(html, "还没配置邮件") || strings.Contains(html, "/admin/mail/test") {
+	_, html := e.do(admin, "GET", "/admin/mail", nil, nil)
+	if !strings.Contains(html, "大家还没法自己找回密码") || strings.Contains(html, "/admin/mail/test") {
 		t.Fatal("后台应该说明怎么配置邮件")
 	}
 

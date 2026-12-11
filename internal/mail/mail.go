@@ -79,7 +79,54 @@ func (s *SMTP) tlsConfig() *tls.Config {
 	return &tls.Config{ServerName: s.Host, MinVersion: tls.VersionTLS12}
 }
 
-// Send 发一封信。出错时的说明是中文，会原样记到日志、显示在后台的测试邮件结果里。
+// Error 说明发信卡在哪一步。Error() 是中文，记在日志里；后台按 Step 换成看的人的语言（i18n 的 mail.step.*）。
+type Error struct {
+	Step string // 见下面的 Step 常量
+	Arg  string // 服务器地址、发件人或者对方支持的登录方式，看是哪一步
+	Text string
+	Err  error // 对方的原话或者网络错误，可以为空
+}
+
+// 发信的步骤。
+const (
+	StepDial     = "dial"     // 连不上
+	StepPort     = "port"     // 加密方式和端口对不上
+	StepCert     = "cert"     // 证书不对
+	StepGreet    = "greet"    // 连上了但没有正常应答
+	StepHello    = "hello"    // 拒绝 EHLO
+	StepNoTLS    = "notls"    // 不支持 STARTTLS
+	StepStartTLS = "starttls" // 升级成加密连接失败
+	StepNoAuth   = "noauth"   // 不提供登录
+	StepMechs    = "mechs"    // 登录方式都不支持
+	StepAuth     = "auth"     // 拒绝登录
+	StepFrom     = "from"     // 不接受发件人
+	StepRcpt     = "rcpt"     // 不接受收件人
+	StepData     = "data"     // 不接受信的内容
+)
+
+func (e *Error) Error() string {
+	if e.Err == nil {
+		return e.Text
+	}
+	return e.Text + "：" + e.Err.Error()
+}
+
+func (e *Error) Unwrap() error { return e.Err }
+
+// connErr 分清是连不上、端口和加密方式对不上，还是证书不对。
+func connErr(step, addr, text string, err error) error {
+	var rec tls.RecordHeaderError
+	var cert *tls.CertificateVerificationError
+	switch {
+	case errors.As(err, &rec):
+		return &Error{StepPort, addr, "邮件服务器 " + addr + " 不是一连上就加密的，把加密方式设成 starttls，或者换成 465 端口", err}
+	case errors.As(err, &cert):
+		return &Error{StepCert, addr, "邮件服务器 " + addr + " 的证书不对，不能确认对方是谁", err}
+	}
+	return &Error{step, addr, text, err}
+}
+
+// Send 发一封信。没发出去时一般返回 *Error。
 func (s *SMTP) Send(ctx context.Context, m Message) error {
 	if err := m.check(); err != nil {
 		return err
@@ -104,7 +151,7 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 		conn, err = d.DialContext(ctx, "tcp", addr)
 	}
 	if err != nil {
-		return fmt.Errorf("连不上邮件服务器 %s：%w", addr, err)
+		return connErr(StepDial, addr, "连不上邮件服务器 "+addr, err)
 	}
 	defer conn.Close()
 	if dl, ok := ctx.Deadline(); ok {
@@ -116,7 +163,10 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 
 	c, err := smtp.NewClient(conn, s.Host)
 	if err != nil {
-		return fmt.Errorf("邮件服务器 %s 没有正常应答：%w", addr, err)
+		if ctx.Err() != nil {
+			err = ctx.Err() // 到时间断开了，"use of closed network connection" 看不出是怎么回事
+		}
+		return &Error{StepGreet, addr, "邮件服务器 " + addr + " 没有正常应答（加密方式和端口要对上：465 端口用 tls，587 端口用 starttls）", err}
 	}
 	defer c.Close()
 	hello := s.Hello
@@ -124,14 +174,14 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 		hello = "localhost"
 	}
 	if err := c.Hello(hello); err != nil {
-		return fmt.Errorf("邮件服务器拒绝了 EHLO：%w", err)
+		return &Error{StepHello, hello, "邮件服务器拒绝了 EHLO", err}
 	}
 	if s.Security == StartTLS {
 		if ok, _ := c.Extension("STARTTLS"); !ok {
-			return fmt.Errorf("邮件服务器 %s 不支持 STARTTLS；如果它用 465 端口，把加密方式设成 tls", addr)
+			return &Error{StepNoTLS, addr, "邮件服务器 " + addr + " 不支持 STARTTLS；如果它用 465 端口，把加密方式设成 tls", nil}
 		}
 		if err := c.StartTLS(s.tlsConfig()); err != nil {
-			return fmt.Errorf("和邮件服务器建立加密连接失败：%w", err)
+			return connErr(StepStartTLS, addr, "和邮件服务器建立加密连接失败", err)
 		}
 	}
 	if s.User != "" {
@@ -140,24 +190,24 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 			return err
 		}
 		if err := c.Auth(a); err != nil {
-			return fmt.Errorf("邮件服务器拒绝登录（检查用户名和密码，有的邮箱要用专门的授权码）：%w", err)
+			return &Error{StepAuth, s.User, "邮件服务器拒绝登录（检查用户名和密码，有的邮箱要用专门的授权码）", err}
 		}
 	}
 	if err := c.Mail(s.From.Address); err != nil {
-		return fmt.Errorf("邮件服务器不接受发件人 %s（发件人一般要和登录的账号或者验证过的域名一致）：%w", s.From.Address, err)
+		return &Error{StepFrom, s.From.Address, "邮件服务器不接受发件人 " + s.From.Address + "（发件人一般要和登录的账号或者验证过的域名一致）", err}
 	}
 	if err := c.Rcpt(m.To); err != nil {
-		return fmt.Errorf("邮件服务器不接受收件人：%w", err)
+		return &Error{StepRcpt, m.To, "邮件服务器不接受收件人", err} // 收件人不写进说明：会记到日志里
 	}
 	w, err := c.Data()
 	if err != nil {
-		return fmt.Errorf("邮件服务器不接受信的内容：%w", err)
+		return &Error{StepData, "", "邮件服务器不接受信的内容", err}
 	}
 	if _, err := w.Write(msg); err != nil {
-		return fmt.Errorf("发送信的内容失败：%w", err)
+		return &Error{StepData, "", "发送信的内容失败", err}
 	}
 	if err := w.Close(); err != nil {
-		return fmt.Errorf("邮件服务器没有收下这封信：%w", err)
+		return &Error{StepData, "", "邮件服务器没有收下这封信", err}
 	}
 	// 信已经收下了，QUIT 出错不算失败。
 	_ = c.Quit()
@@ -168,10 +218,7 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 func (s *SMTP) auth(c *smtp.Client) (smtp.Auth, error) {
 	ok, params := c.Extension("AUTH")
 	if !ok {
-		if s.Security == None {
-			return nil, errors.New("邮件服务器在不加密的连接上不提供登录；去掉 SUNKENSTAR_SMTP_USER，或者换成加密连接")
-		}
-		return nil, errors.New("邮件服务器不需要登录；去掉 SUNKENSTAR_SMTP_USER 试试")
+		return nil, &Error{StepNoAuth, s.Name(), "邮件服务器在这个连接上不提供登录；把用户名留空，或者换一种加密方式", nil}
 	}
 	mechs := strings.Fields(strings.ToUpper(params))
 	switch {
@@ -180,7 +227,7 @@ func (s *SMTP) auth(c *smtp.Client) (smtp.Auth, error) {
 	case slices.Contains(mechs, "LOGIN"):
 		return &loginAuth{user: s.User, pass: s.Password, host: s.Host}, nil
 	}
-	return nil, fmt.Errorf("邮件服务器只支持 %s 登录，沉星支持 PLAIN 和 LOGIN", params)
+	return nil, &Error{StepMechs, params, "邮件服务器只支持 " + params + " 登录，沉星支持 PLAIN 和 LOGIN", nil}
 }
 
 // loginAuth 是 LOGIN 登录方式：服务器先问用户名，再问密码。

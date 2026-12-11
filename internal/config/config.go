@@ -6,7 +6,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	netmail "net/mail"
 	"net/netip"
 	"net/url"
 	"os"
@@ -87,12 +86,12 @@ type Config struct {
 	ImgHostHeader string // 一个额外的请求头，一般是令牌，比如 "Authorization: Bearer …"；只从环境变量读
 	ImgHostResult string // 返回的 JSON 里图片地址的位置，比如 data.links.url
 
-	// 发邮件（找回密码、验证邮箱）：SMTP。SMTPHost 留空表示不发邮件。
+	// 发邮件（找回密码、验证邮箱）：SMTP。SMTPHost 留空表示不发邮件。后台的"邮件"页能改，见 mail.go。
 	SMTPHost     string
 	SMTPPort     int    // 默认 587
 	SMTPSecurity string // starttls、tls、none；没填时 465 端口用 tls，其他用 starttls
 	SMTPUser     string
-	SMTPPassword string // 只从环境变量读
+	SMTPPassword string // 只从环境变量或配置文件读
 	MailFrom     string // 发件人，比如 noreply@example.com 或 "沉星 <noreply@example.com>"
 	VerifyEmail  bool   // 配好了邮件时，新注册的人要先验证邮箱才能发帖（默认 true）；没配邮件时不起作用
 
@@ -210,43 +209,6 @@ func (c *Config) UploadStore() (upload.Store, error) {
 		return h, nil
 	}
 	return nil, fmt.Errorf("SUNKENSTAR_UPLOAD_STORAGE 不支持 %q（可选 local、s3、imghost）", c.UploadStorage)
-}
-
-// Mailer 按配置建发信器。没配置 SMTP 时返回 nil, nil。
-// 发件人没写名字时 From.Name 为空，由调用方填站名。
-func (c *Config) Mailer() (*mail.SMTP, error) {
-	if c.SMTPHost == "" {
-		return nil, nil
-	}
-	if c.BaseURL == "" {
-		// 邮件里的链接只按这个地址生成，不按请求的 Host 推断：
-		// 否则别人伪造 Host 请求找回密码，用户收到的链接就指到别人的网站去了。
-		return nil, errors.New("发邮件时要设置 SUNKENSTAR_BASE_URL（邮件里的链接用它生成）")
-	}
-	if c.MailFrom == "" {
-		return nil, errors.New("发邮件时要设置 SUNKENSTAR_MAIL_FROM（发件人地址，比如 noreply@example.com）")
-	}
-	from, err := netmail.ParseAddress(c.MailFrom)
-	if err != nil {
-		return nil, fmt.Errorf("SUNKENSTAR_MAIL_FROM 格式不对，要写成 noreply@example.com 或 \"沉星 <noreply@example.com>\"：%q", c.MailFrom)
-	}
-	if c.SMTPPort < 1 || c.SMTPPort > 65535 {
-		return nil, fmt.Errorf("SUNKENSTAR_SMTP_PORT 要填 1 到 65535：%d", c.SMTPPort)
-	}
-	if !slices.Contains(mail.Securities, c.SMTPSecurity) {
-		return nil, fmt.Errorf("SUNKENSTAR_SMTP_SECURITY 不支持 %q（可选 %s）", c.SMTPSecurity, strings.Join(mail.Securities, "、"))
-	}
-	if c.SMTPSecurity == mail.None && c.SMTPUser != "" && !mail.IsLocal(c.SMTPHost) {
-		return nil, errors.New("SUNKENSTAR_SMTP_SECURITY 是 none 时密码会明文传出去，只能连本机的邮件服务器；连外面的服务器请用 starttls 或 tls")
-	}
-	hello := "localhost"
-	if u, err := url.Parse(c.BaseURL); err == nil && u.Hostname() != "" {
-		hello = u.Hostname()
-	}
-	return &mail.SMTP{
-		Host: c.SMTPHost, Port: c.SMTPPort, Security: c.SMTPSecurity,
-		User: c.SMTPUser, Password: c.SMTPPassword, From: *from, Hello: hello,
-	}, nil
 }
 
 // OAuthApp 是在第三方网站上建的一个 OAuth 应用。
@@ -520,10 +482,7 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	}
 	c.SMTPSecurity = strings.ToLower(strings.TrimSpace(c.SMTPSecurity))
 	if c.SMTPSecurity == "" {
-		c.SMTPSecurity = mail.StartTLS
-		if c.SMTPPort == 465 {
-			c.SMTPSecurity = mail.TLS
-		}
+		c.SMTPSecurity = AutoSecurity(c.SMTPPort)
 	}
 	c.Update = strings.ToLower(strings.TrimSpace(c.Update))
 	if !update.ValidMode(c.Update) {

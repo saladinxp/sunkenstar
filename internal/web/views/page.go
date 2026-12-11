@@ -1427,15 +1427,6 @@ type ResetData struct {
 	Errors   map[string]string
 }
 
-// MailData 是管理页"邮件"区块。
-type MailData struct {
-	On     bool
-	Server string // smtp.example.com:587
-	From   string // 发件人
-	To     string // 测试邮件发到哪（管理员自己的邮箱）
-	Verify bool   // 新注册的人要验证邮箱
-}
-
 // OAuthStatus 是管理页"第三方登录"区块里的一个网站。
 type OAuthStatus struct {
 	Provider string
@@ -1652,7 +1643,6 @@ type AdminData struct {
 	Palette   []string
 	Update    UpdateData
 	Backup    BackupData
-	Mail      MailData
 	SMS       SMSData
 	OAuth     []OAuthStatus
 

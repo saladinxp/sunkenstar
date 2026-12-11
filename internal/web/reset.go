@@ -17,17 +17,19 @@ import (
 
 // ---- 找回密码 ----
 
-func (s *Server) mailFrom() string { return s.mailFromText }
-
 // sendMail 在后台发信：访客不用等邮件服务器，"账号存不存在"也不会从响应快慢里看出来。
 // 结果记日志（记用户名，不记邮箱）。
 func (s *Server) sendMail(kind, username string, m mail.Message) {
+	to := s.mailer()
+	if to == nil {
+		return // 刚好在后台关掉了
+	}
 	s.mailWG.Add(1)
 	go func() {
 		defer s.mailWG.Done()
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
-		if err := s.mailer.Send(ctx, m); err != nil {
+		if err := to.Send(ctx, m); err != nil {
 			s.log.Error("发邮件失败", "kind", kind, "user", username, "err", err)
 			return
 		}
@@ -57,7 +59,7 @@ func noTrace(w http.ResponseWriter) {
 }
 
 func (s *Server) forgotForm(w http.ResponseWriter, r *http.Request) {
-	d := views.ForgotData{Login: r.URL.Query().Get("login"), Mail: s.mailer != nil}
+	d := views.ForgotData{Login: r.URL.Query().Get("login"), Mail: s.mailer() != nil}
 	p := s.authPage(r, i18n.T(r.Context(), "forgot.heading"))
 	if d.Mail {
 		s.withCaptcha(w, r, &p, forum.CaptchaForgot)
@@ -70,7 +72,7 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	d := views.ForgotData{Login: strings.TrimSpace(r.PostFormValue("login")), Mail: s.mailer != nil}
+	d := views.ForgotData{Login: strings.TrimSpace(r.PostFormValue("login")), Mail: s.mailer() != nil}
 	show := func(status int) {
 		p := s.authPage(r, i18n.T(ctx, "forgot.heading"))
 		if d.Mail && !d.Sent {
@@ -78,7 +80,7 @@ func (s *Server) forgot(w http.ResponseWriter, r *http.Request) {
 		}
 		s.render(w, r, status, views.ForgotPage(p, d))
 	}
-	if s.mailer == nil {
+	if s.mailer() == nil {
 		show(http.StatusOK)
 		return
 	}
@@ -170,7 +172,7 @@ func (s *Server) reset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("通过找回密码设置了新密码", "user", u.Username, "ip", client(ctx).ip)
-	if s.mailer != nil {
+	if s.mailer() != nil {
 		if m, err := s.passwordChangedMail(ctx, u.Username, u.Email, client(ctx).ip, s.svc.Now()); err == nil {
 			s.sendMail("password_changed", u.Username, m)
 		} else {
@@ -214,43 +216,4 @@ func (s *Server) resetLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.render(w, r, http.StatusOK, views.ResetLinkPage(s.page(r, i18n.T(ctx, "reset.admin_title")), u.Username, link))
-}
-
-// mailData 是管理页"邮件"区块的数据。
-func (s *Server) mailData(r *http.Request) views.MailData {
-	d := views.MailData{On: s.mailer != nil, Verify: s.svc.VerifyEmail}
-	if d.On {
-		d.Server, d.From = s.mailer.Name(), s.mailFrom()
-	}
-	if u := currentUser(r.Context()); u != nil {
-		d.To = u.Email
-	}
-	return d
-}
-
-// mailTest 给管理员自己发一封测试邮件。这里要当场知道结果，所以不在后台发。
-func (s *Server) mailTest(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	u := currentUser(ctx)
-	errMsg := ""
-	if s.mailer == nil {
-		errMsg = i18n.T(ctx, "admin.mail_off")
-	} else if m, err := s.testMail(ctx, u.Username, u.Email); err != nil {
-		errMsg = err.Error()
-	} else {
-		sctx, cancel := context.WithTimeout(ctx, 45*time.Second)
-		err := s.mailer.Send(sctx, m)
-		cancel()
-		if err != nil {
-			s.log.Warn("测试邮件发送失败", "err", err)
-			errMsg = err.Error()
-		} else {
-			s.log.Info("发了测试邮件", "user", u.Username)
-		}
-	}
-	if !isHTMX(r) {
-		http.Redirect(w, r, "/admin#mail", http.StatusSeeOther)
-		return
-	}
-	s.render(w, r, http.StatusOK, views.MailTestResult(u.Email, errMsg))
 }

@@ -1,0 +1,184 @@
+package views
+
+import "sunkenstar/internal/i18n"
+
+// MailAdminPage 是后台的"邮件"：选一家、填邮箱和授权码，试着发一封，发出去了就存下来，马上生效。
+templ MailAdminPage(p Page, d MailData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "mail")
+			<div class="admin-main mail-admin">
+				<p class="chip-mono">MAIL</p>
+				<h1 class="form-title">{ i18n.T(ctx, "admin.mail") }</h1>
+				<p class="inv-intro">{ i18n.T(ctx, "mail.intro") }</p>
+				switch d.Done {
+					case "tested":
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved_tested", d.To) }</p>
+					case "saved":
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+					case "off":
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.turned_off") }</p>
+				}
+				if d.SaveErr != "" {
+					<p class="callout callout-warn" role="alert">{ i18n.T(ctx, "mail.save_failed", d.File, d.SaveErr) }</p>
+				}
+				<div class="card mail-card mail-now">
+					if d.On {
+						<div class="mail-row">
+							<p class="mail-status"><span class="mail-dot" aria-hidden="true"></span><span>{ i18n.T(ctx, "admin.mail_on", d.Server, d.From) }</span></p>
+							<form method="post" action="/admin/mail/test" hx-post="/admin/mail/test" hx-target="#mail-result" hx-swap="innerHTML" hx-disabled-elt="find button">
+								<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mail.test_btn") }</button>
+							</form>
+						</div>
+						<p class="hint">{ i18n.T(ctx, "mail.test_to", d.To) }</p>
+						<div id="mail-result" role="status" aria-live="polite">
+							if d.Tested {
+								@MailTestResult(d.To, d.TestErr)
+							}
+						</div>
+					} else {
+						<p class="mail-status mail-off"><span class="mail-dot" aria-hidden="true"></span><span>{ i18n.T(ctx, "admin.mail_off") }</span></p>
+						<p class="hint">{ i18n.T(ctx, "mail.off_hint") }</p>
+					}
+				</div>
+				if d.NoBase {
+					<p class="callout callout-warn">{ i18n.T(ctx, "mail.no_base", d.File) }</p>
+				} else {
+					@mailForm(d)
+				}
+				if d.On && len(d.Locked) == 0 {
+					<details class="tf-more">
+						<summary>{ i18n.T(ctx, "mail.off_title") }</summary>
+						<form method="post" action="/admin/mail/off" class="mail-off-form">
+							<p class="hint">{ i18n.T(ctx, "mail.off_text") }</p>
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mail.off_btn") }</button>
+						</form>
+					</details>
+				}
+			</div>
+		</div>
+	}
+}
+
+// mailForm 是发信设置的表单。每一家要填的不一样，用不上的那几项由 app.css 按选中的 data-kind 收起来。
+// 收起来的项照样会交上来，服务器按选的那家忽略它们，所以这里的输入框都不加 required。
+templ mailForm(d MailData) {
+	if len(d.Locked) == 0 || d.VerifyLocked == "" {
+		<form method="post" action="/admin/mail#mail-err" class="card mail-form" id="mail-form" data-once autocomplete="off">
+			// 没存成时浏览器停在出错的地方（存成了会跳转，那一页没有 mail-err，停在最上面）
+			if len(d.Errors) > 0 {
+				<span id="mail-err"></span>
+			}
+			if len(d.Locked) > 0 {
+				<p class="callout">{ i18n.T(ctx, "mail.locked", d.locked()) }</p>
+			} else {
+				<fieldset class="mail-presets">
+					<legend>{ i18n.T(ctx, "mail.preset") }</legend>
+					<div class="mail-chips">
+						for _, x := range MailPresets {
+							<label class="mail-chip">
+								<input type="radio" name="preset" value={ x.Key } data-kind={ x.Kind } checked?={ x.Key == d.Form.Preset }/>
+								<span>{ i18n.T(ctx, "mail.p."+x.Key) }</span>
+							</label>
+						}
+					</div>
+					if msg := errText(ctx, d.Errors, "preset"); msg != "" {
+						<p class="field-err" role="alert">{ msg }</p>
+					}
+					for _, x := range MailPresets {
+						<p class="hint mail-tip" data-p={ x.Key }>{ i18n.T(ctx, "mail.p."+x.Key+"_tip") }</p>
+					}
+				</fieldset>
+				<div class="mail-server">
+					@field("mail-host", i18n.T(ctx, "mail.host"), "", errText(ctx, d.Errors, "host")) {
+						<input id="mail-host" name="host" type="text" value={ d.Form.Host } maxlength="253" placeholder="smtp.example.com" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+					}
+					@field("mail-port", i18n.T(ctx, "mail.port"), "", errText(ctx, d.Errors, "port")) {
+						<input id="mail-port" name="port" type="text" inputmode="numeric" value={ d.Form.Port } maxlength="5" placeholder="465" autocomplete="off"/>
+					}
+					@field("mail-security", i18n.T(ctx, "mail.security"), "", errText(ctx, d.Errors, "security")) {
+						<select id="mail-security" name="security">
+							for _, x := range mailSecurities {
+								<option value={ x } selected?={ x == d.Form.Security }>{ i18n.T(ctx, mailSecKey(x)) }</option>
+							}
+						</select>
+					}
+				</div>
+				<div class="mail-login">
+					<div class={ "field mail-user", templ.KV("has-err", d.Errors["user"] != "") }>
+						<label for="mail-user">
+							<span class="mail-l-own">{ i18n.T(ctx, "mail.address") }</span>
+							<span class="mail-l-login">{ i18n.T(ctx, "mail.user") }</span>
+						</label>
+						<input id="mail-user" name="user" type="text" inputmode="email" value={ d.Form.User } maxlength="254" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+						if msg := errText(ctx, d.Errors, "user"); msg != "" {
+							<p class="field-err">{ msg }</p>
+						}
+					</div>
+					@field("mail-pass", i18n.T(ctx, "mail.pass"), d.passHint(ctx), errText(ctx, d.Errors, "password")) {
+						<input id="mail-pass" name="password" type="password" value={ d.Form.Password } maxlength="1000" autocomplete="new-password"/>
+					}
+					<div class={ "field mail-from", templ.KV("has-err", d.Errors["from"] != "") }>
+						<label for="mail-from">{ i18n.T(ctx, "mail.from") }</label>
+						<input id="mail-from" name="from" type="text" inputmode="email" value={ d.Form.From } maxlength="254" placeholder="noreply@example.com" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+						if msg := errText(ctx, d.Errors, "from"); msg != "" {
+							<p class="field-err">{ msg }</p>
+						} else {
+							<p class="hint">{ i18n.T(ctx, "mail.from_hint") }</p>
+						}
+					</div>
+					@field("mail-name", i18n.T(ctx, "mail.name"), i18n.T(ctx, "mail.name_hint", d.Site), errText(ctx, d.Errors, "name")) {
+						<input id="mail-name" name="name" type="text" value={ d.Form.Name } maxlength="60" autocomplete="off"/>
+					}
+				</div>
+			}
+			@mailVerify(d)
+			if d.Fail != "" {
+				<div class="callout callout-warn mail-fail" id="mail-err" role="alert">
+					<p><b>{ i18n.T(ctx, "mail.try_failed") }</b></p>
+					<p>{ d.Fail }</p>
+				</div>
+			}
+			<div class="form-actions">
+				if len(d.Locked) == 0 {
+					<p class="hint">{ i18n.T(ctx, "mail.save_hint", d.To) }</p>
+				}
+				<span class="mail-btns">
+					<button class="btn btn-primary" type="submit" data-busy={ i18n.T(ctx, "mail.saving") }>{ i18n.T(ctx, "mail.save") }</button>
+					if d.Fail != "" {
+						<button class="btn btn-ghost" type="submit" name="force" value="1">{ i18n.T(ctx, "mail.save_anyway") }</button>
+					}
+				</span>
+			</div>
+		</form>
+	} else {
+		<div class="card mail-form">
+			<p class="callout">{ i18n.T(ctx, "mail.locked", d.locked()) }</p>
+			@mailVerify(d)
+		</div>
+	}
+}
+
+// mailVerify 是"新注册的人要先验证邮箱"。用环境变量或启动参数设的只能看，不能改。
+templ mailVerify(d MailData) {
+	<label class="check mail-verify">
+		<input type="checkbox" name="verify" value="1" checked?={ d.Form.Verify } disabled?={ d.VerifyLocked != "" }/>
+		<span>
+			<b>{ i18n.T(ctx, "mail.verify") }</b>
+			if d.VerifyLocked != "" {
+				<span class="hint">{ i18n.T(ctx, "mail.verify_locked", d.VerifyLocked) }</span>
+			} else {
+				<span class="hint">{ i18n.T(ctx, "mail.verify_hint") }</span>
+			}
+		</span>
+	</label>
+}
+
+// MailTestResult 是测试邮件的结果。
+templ MailTestResult(to, errMsg string) {
+	if errMsg == "" {
+		<p class="mail-res">{ i18n.T(ctx, "mail.test_ok", to) }</p>
+	} else {
+		<p class="mail-res mail-err">{ i18n.T(ctx, "mail.test_fail", errMsg) }</p>
+	}
+}

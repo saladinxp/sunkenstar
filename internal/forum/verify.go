@@ -28,7 +28,7 @@ var (
 
 // NeedsVerify 表示 u 要先验证邮箱才能发帖。站点没要求验证邮箱时总是 false。
 func (s *Service) NeedsVerify(u *ent.User) bool {
-	return s.VerifyEmail && u != nil && u.EmailVerified != nil && !*u.EmailVerified
+	return s.VerifyEmail.Load() && u != nil && u.EmailVerified != nil && !*u.EmailVerified
 }
 
 // CheckWrite 检查 u 现在能不能发言（发帖、回帖、编辑、回应、举报、传图）：

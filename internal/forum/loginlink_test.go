@@ -19,7 +19,7 @@ func TestLoginLink(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()
 		admin := register(t, s, "admin")
-		s.VerifyEmail = true
+		s.VerifyEmail.Store(true)
 		alice := register(t, s, "Alice")
 		bob := register(t, s, "bob")
 		carol := register(t, s, "carol")

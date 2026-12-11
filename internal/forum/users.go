@@ -104,7 +104,7 @@ func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash
 	switch {
 	case emailOK:
 		c.SetEmailVerified(true)
-	case n > 0 && s.VerifyEmail:
+	case n > 0 && s.VerifyEmail.Load():
 		c.SetEmailVerified(false)
 	}
 	u, err := c.Save(ctx)
