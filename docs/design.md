@@ -45,7 +45,7 @@
 | 邮件 | SMTP（Resend、SES、Postmark 等都可以），标准库 `net/smtp` | 验证邮箱、找回密码；用环境变量或配置文件设置，后台能发测试邮件，见第 10 节 |
 | 搜索 | 现在用不区分大小写的子串匹配（PostgreSQL 的 `ILIKE`，SQLite 的 `LIKE`）；PostgreSQL 上有自己建的两字组索引，不用装扩展 | 中文不用分词就能搜；SQLite 上几十万楼以内扫一遍表也很快，见"搜索"一节 |
 | 文件 | 本地磁盘，或 S3 兼容存储（推荐 Cloudflare R2） | R2 没有出流量费 |
-| CDN 和防刷 | Cloudflare CDN（可选）；人机验证用 Cloudflare Turnstile（配了 key 才启用） | 注册和找回密码默认验证，登录和发新主题在后台打开；核对接口用标准库调，见第 10 节"人机验证" |
+| CDN 和防刷 | Cloudflare CDN（可选）；人机验证自带图形验证码，也能换成 Cloudflare Turnstile（配了 key 才用） | 注册和找回密码默认验证，登录和发新主题在后台打开；核对接口用标准库调，见第 10 节"人机验证" |
 | HTTPS | 交给面板或反向代理，程序自己不管证书 | 装 Caddy 的话几行配置就自动申请和续期，`sunkenstar install` 会把这几行打印出来 |
 | 发版 | GoReleaser | 交叉编译、打包、生成校验和，发布到 GitLab 的 Releases |
 | 在线升级 | 自己实现：标准库 + ed25519 签名清单 + `execve` 原地重启 | 几百行代码，不依赖托管平台的 API，更新源放哪儿都行，见第 5 节 |
@@ -1180,17 +1180,31 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 
 ### 人机验证
 
-- **配置**：`SUNKENSTAR_TURNSTILE_SITE_KEY`（也有命令行参数 `--turnstile-site-key`）和 `SUNKENSTAR_TURNSTILE_SECRET`（密钥，只从环境变量或配置文件读，在 `secretKeys` 里），两个要一起设置（`checkTurnstile`，只设一个启动报错）。都设了 `Config.Turnstile()` 为真，`web.New` 建一个 `turnstile.Client`（15 秒超时，User-Agent `SunkenStar/<版本>`，跟着 `HTTPS_PROXY`）；没设时 `Server.captcha` 为空，什么都不做，页面不加载 Cloudflare 的脚本。
-- **在哪些地方**：settings 表的 `captcha`，`CaptchaSettings{Register, Forgot, Login, Thread}` 的 JSON；没有这一行时是注册和找回密码（`captchaDefault`，这两处最常被机器刷），存成默认值时删掉那一行，全都不勾也存。只有管理员能改（`SetCaptchaSettings`，`ErrForbidden`）。这四个名字也是小组件的 `action`。后台 `/admin/captcha`，在后台目录里"注册和邀请"下面：上面一张卡片写 key 配好了没有（配好了显示 site key，不显示 secret，没配好写怎么配），下面四个勾选框，key 没配好时也能先存。保存 PRG 到 `?saved=1`，记一条日志。
+有两种：自带的图形验证码（不用配置）和 Cloudflare Turnstile（配了 key 才有）。配了 Turnstile 时默认两种搭着用，因为国内有时连不上 Cloudflare：以前加载不出来就注册不了。
+
+**图形验证码**
+
+- **令牌**（`internal/captcha`）：服务器不存"哪张图是什么答案"。令牌是随机编号、签发时间、给哪张表单用（`register`、`login` 这些）和 HMAC 签名；答案、画图的随机数都用同一把密钥从令牌算出来。密钥每次启动随机生成，不用配置，重启以后旧图作废。同一个令牌画出来永远一样，多要几次也凑不出更清楚的。
+- **一张图只能猜一次**：用过的编号记在内存里（`used`），猜错也作废，过期（1 小时）以后清掉。5 个数字、不用 0 和 1（歪了容易认混），瞎猜的机会是 1/32768，每次还要重新拿图，拿图和核对按 IP 限流（`picLimit`）。
+- **画图**（`draw.go`）：Go 自带字体的轮廓，每个数字随机转、斜、大小不同，挤在一起，整张图再扭成波浪，加两条曲线、擦掉一条。每一笔单独填再叠：放在同一个 `vector.Rasterizer` 里，方向相反的轮廓叠着的地方会抵消成白洞。透明底黑字的 PNG，黑夜里用 CSS 反成白字。一张一毫秒多。
+- **先问一句**（`POST /captcha/check`）：填满 5 位时 app.js 先问对不对，对了不作废，交表单时再核对；不对就换一张。不然整张表单交上去再退回来，密码要重输。空着问就是"换一张"。
+- **挡不住的**：专门写程序识别图的。它挡的是大批乱撞的注册机；要更严用 Turnstile 或者邀请制。看不见图的人（读屏软件）现在只能走第三方账号，没有做语音的。
+
+**搭着用**（`captchaModes`）：`CaptchaSettings.Kind` 是空的（默认）时，页面上放 Turnstile，图放在 `<template>` 里备着，`<noscript>` 里也放一份（没脚本时 Turnstile 本来就用不了）。脚本加载出错、10 秒没出来、Turnstile 自己报错、点"换成图形验证码"，都换成图。服务器核对不了时回 `err.captcha_switched`，接下来 3 分钟（`cfDown`）所有页面直接放图，不让每个人都等一次超时。这样最弱也有图形验证码那么严；嫌不够可以选只用 Turnstile（`turnstile`），那时核对不了还是不放行。`image` 是只用图。没配 key 时不管选的哪种都用图。
+
+**Turnstile**
+
+- **配置**：`SUNKENSTAR_TURNSTILE_SITE_KEY`（也有命令行参数 `--turnstile-site-key`）和 `SUNKENSTAR_TURNSTILE_SECRET`（密钥，只从环境变量或配置文件读，在 `secretKeys` 里），两个要一起设置（`checkTurnstile`，只设一个启动报错）。都设了 `Config.Turnstile()` 为真，`web.New` 建一个 `turnstile.Client`（15 秒超时，User-Agent `SunkenStar/<版本>`，跟着 `HTTPS_PROXY`）；没设时 `Server.captcha` 为空，用图形验证码，页面不加载 Cloudflare 的脚本。
+- **在哪些地方**：settings 表的 `captcha`，`CaptchaSettings{Kind, Register, Forgot, Login, Thread}` 的 JSON；没有这一行时是注册和找回密码（`captchaDefault`，这两处最常被机器刷），存成默认值时删掉那一行，全都不勾也存。只有管理员能改（`SetCaptchaSettings`，`ErrForbidden`）。这四个名字也是小组件的 `action`。后台 `/admin/captcha`，在后台目录里"注册和邀请"下面：上面一张卡片写 key 配好了没有（配好了显示 site key，不显示 secret，没配好写怎么配），下面选用哪种（配好了 key 才有，没配时保存不动以前选的）和四个勾选框。保存 PRG 到 `?saved=1`，记一条日志。
 - **核对**（`internal/turnstile`）：`Verify(ctx, token, action)` 往 `https://challenges.cloudflare.com/turnstile/v0/siteverify` POST 表单 `secret`、`response`（不发 `remoteip`，用不着就不给第三方），读最多 64 KB 的 JSON。令牌去掉首尾空白以后是空的 → `ErrMissing`，不发请求；超过 2048 字节、`success` 为假、返回的 `action` 和要的不一样（拿登录页的令牌来注册）→ `ErrFailed`；网络错误、非 200、JSON 不对、`error-codes` 里有 `missing-input-secret`、`invalid-input-secret`、`internal-error`（站长或 Cloudflare 的问题，不怪用户）→ `ErrUnavailable`。不看 `hostname`：反向代理、多个域名时容易对不上，小组件在 Cloudflare 那边已经限定了主机名。
-- **网页层**（`web/captcha.go`）：显示表单时 `withCaptcha` 给 `Page.Captcha` 填上 site key，并把这个响应的 CSP 换成 `cspCaptcha`（`script-src`、`frame-src` 多一个 `https://challenges.cloudflare.com`），布局在 `app.js` 后面加载 `api.js?render=explicit&onload=ssTurnstile`；模板的 `captchaBox` 在提交按钮上面放一个 `.captcha`（`data-captcha` 是 site key，还有 `data-action`、`data-lang`、两句提示）。提交时 `checkCaptcha` 排在限流之后、密码和用户名这些检查之前：没有令牌 422 `err.captcha_missing`，没通过 422 `err.captcha_failed`，核对不了 503 `err.captcha_unavailable`（写错误日志）。错误放在表单的 `captcha` 字段，表单原样放回去（密码除外），验证框也重新出来（令牌只能用一次）。
+- **网页层**（`web/captcha.go`）：显示表单时 `withCaptcha` 给 `Page.Captcha` 填上 site key，并把这个响应的 CSP 换成 `cspCaptcha`（`script-src`、`frame-src` 多一个 `https://challenges.cloudflare.com`），布局在 `app.js` 后面加载 `api.js?render=explicit&onload=ssTurnstile`；模板的 `captchaBox` 在提交按钮上面放一个 `.captcha`（`data-captcha` 是 site key，还有 `data-action`、`data-lang`、两句提示）。提交时 `checkCaptcha` 排在限流之后、密码和用户名这些检查之前：没有令牌 422 `err.captcha_missing`，没通过 422 `err.captcha_failed`，核对不了 503（写错误日志），只用 Turnstile 时是 `err.captcha_unavailable`，搭着用时换成图。错误放在表单的 `captcha` 字段，表单原样放回去（密码除外），验证框也重新出来（令牌只能用一次）。
   - 注册：关闭注册时不放框（第一个人除外）；第三方注册不核对。
-  - 登录：Passkey 和第三方登录不核对，所以 Passkey 是站长自己被挡在外面时的退路（另一条是删掉 key 重启）。
+  - 登录：Passkey 和第三方登录不核对，所以 Passkey 是站长自己被挡在外面时的退路（另一条是删掉 key 重启，换回图形验证码）。
   - 找回密码：没配邮件时本来就没有表单；"已发送"那一页不放框。
   - 邮件登录：跟着"找回密码"那个勾选框（`CaptchaSettings.On` 里 `login_link` 返回 `Forgot`），后台不单列——两张表单都是"往账号的邮箱发信"，被刷的样子一样；但动作名是 `login_link`，找回页的令牌拿到这里来不算。"已发送"那一页不放框，点信里的链接确认登录也不核对。
   - 发新主题：管理员、全站版主、版块版主（`captchaExempt`）不放框也不核对。回帖、楼中楼、私信一直不核对。
-- **app.js**：有 `[data-captcha]` 时先显示"正在加载"，12 秒还没渲染出来换成"加载不出来"（多半是拦广告的插件或者连不上）；`window.ssTurnstile` 把每个框渲染成小组件（`sitekey`、`action`、`language`，`theme` 跟着 `data-mode`，`error-callback` 也显示加载失败）。在捕获阶段拦 `submit`：框渲染出来了、`turnstile.getResponse` 是空的就不提交，框下面一行红字提醒，免得交上去被退回来、密码还要重输。脚本没加载出来时不拦，交给服务器回 422。
-- **隐私**：用着人机验证（配好了 key、至少勾了一处）时，默认隐私政策在最后一节（"变更"）前面插一节 `policy.privacy_turnstile`（`policyDefault`，`/privacy` 和后台的默认文本都走它）；站长自己写过隐私政策的，后台页提醒他补上。
+- **app.js**：有 `[data-captcha]` 时先显示"正在加载"，10 秒还没渲染出来就换成图形验证码，只用 Turnstile 时说"加载不出来"（多半是拦广告的插件或者连不上）；`window.ssTurnstile` 把每个框渲染成小组件（`sitekey`、`action`、`language`，`theme` 跟着 `data-mode`，`error-callback` 也一样）。在捕获阶段拦 `submit`：框渲染出来了、`turnstile.getResponse` 是空的就不提交，框下面一行红字提醒，免得交上去被退回来、密码还要重输。脚本没加载出来时不拦，交给服务器回 422。
+- **隐私**：用着 Turnstile（配好了 key、没选只用图、至少勾了一处）时，默认隐私政策在最后一节（"变更"）前面插一节 `policy.privacy_turnstile`（`policyDefault`，`/privacy` 和后台的默认文本都走它）；站长自己写过隐私政策的，后台页提醒他补上。
 - **测试**：`turnstile` 包用假的核对接口测各种返回和请求格式；网页测试用 `SetTurnstileURL` 换成假接口（令牌 `ok-<动作>` 通过并返回这个动作），走一遍四个地方、管理员和版主免验证、CSP 只在这几页放宽、空令牌不送出去、核对不了写日志、隐私政策那一节。截图检查时用 Playwright 把 `api.js` 换成假的小组件，演示站不连 Cloudflare。
 - **没核实的地方**：写这部分时容器里打不开 Cloudflare 的文档站，接口地址、表单字段、返回字段和错误码是按记忆写的，都集中在 `internal/turnstile` 里；正式用之前要拿真 key 在正式域名上走一遍注册。
 
@@ -1238,7 +1252,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - 屏蔽不通知对方，被屏蔽的一方看到的提示里不说被屏蔽了；匿名帖里屏蔽不起作用，免得用屏蔽试出代号背后的人。
 - 新站的安装向导要填启动日志里的安装码，猜测有限流；装好后向导关闭，安装码作废。配置文件权限是 0600。
 - 异地备份的桶不能和公开的图片桶是同一个（启动时检查），备份包里有邮箱和密码哈希；对象存储的密钥和图片的一样只从环境变量或配置文件读。
-- 人机验证核对不了时不放行（不会因为连不上 Cloudflare 就变成谁都能刷）；只有要验证的页面放宽 CSP，加的也只是 `https://challenges.cloudflare.com`；secret 只从环境变量或配置文件读，核对时不发用户的 IP。
+- 人机验证核对不了时不放行：Turnstile 连不上就换成图形验证码，不会变成谁都能刷；图形验证码一张只能猜一次；只有要验证的页面放宽 CSP，加的也只是 `https://challenges.cloudflare.com`；secret 只从环境变量或配置文件读，核对时不发用户的 IP。
 - 装在子路径下时，前缀只能由字母、数字和 `- _ . ~` 组成，改写 HTML 时不会被拿来注入；交回服务器的 `next` 不加前缀，跳转地址的检查不变。同一个域名下的其他网站和论坛同源，Cookie 的 Path 挡不住同源的脚本，README 里写明只和信得过的网站放在同一个域名下。
 - 向导里搬家时，令牌只发给填的那个主机，只用 https（本机地址除外），旧站跳到别的主机或 http 时不跟过去；上传备份包时先读到正确的安装码才收文件，免得被人拿来塞满硬盘。
 
@@ -1325,7 +1339,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - [x] 个人数据导出和注销账号（一个 ZIP 带走全部数据和图片；注销删掉资料和登录方式，帖子和私信留下显示"已注销用户"，名字空出来）、隐私政策和用户协议页（自带中英文默认文本，后台改成自己的）
 - [x] 敏感词过滤（禁止、标记、替换三张词表；中文词忽略中间的空格标点，英文词要整词；标记的自动进举报队列；后台能先试一试；管理员和全站版主不受限制）
 - [x] 先审后发（不审、只审新人、都审，命中标记词的也能先审；版务里的待审核队列，通过时照常发出去并通知作者，驳回能写理由；作者有"我的待审核"，等审核的回帖在主题页给自己看一张卡片，能撤回）
-- [x] 人机验证（Cloudflare Turnstile；注册和找回密码默认验证，登录和发新主题在后台打开，管理员和版主发主题不用；核对不了不放行，删掉 key 重启就关；只在这几页放宽 CSP；默认隐私政策自动说明）
+- [x] 人机验证（自带图形验证码，不用配置；能换成 Cloudflare Turnstile，连不上时自动换回图；注册和找回密码默认验证，登录和发新主题在后台打开，管理员和版主发主题不用）
 - [x] 邮件登录（配好邮件时登录页多一个入口；链接 15 分钟、一次性，打开后再按一下才登录，回到原来那一页；换账号时退掉旧的；顺便算验证过邮箱；被封禁、已注销的不发；人机验证跟着找回密码）
 - [x] 版块权限（每个版块设谁能看、谁能发主题、谁能回帖，能设等级和注册天数的门槛；看不到的版块从所有列表、通知和订阅里消失）
 - [x] 剧透（`||…||` 和 `:::spoiler` 折叠块，编辑框有按钮；摘要、搜索、通知、订阅和分享卡片里也盖着）
