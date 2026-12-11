@@ -90,6 +90,9 @@ func (d WalletData) tipLeft() int { return max(forum.TipDailyCap-d.Tipped, 0) }
 // frameLock 是这个头像框还不能买的原因（翻好的文字），能买时为空。
 func (d WalletData) frameLock(ctx context.Context, f forum.Frame) string {
 	if f.MinLevel > 0 && forum.UserLevel(d.User).N < f.MinLevel {
+		if f.LevelGift() {
+			return i18n.T(ctx, "frame.need_level_gift", f.MinLevel)
+		}
 		return i18n.T(ctx, "frame.need_level", f.MinLevel)
 	}
 	if f.Badge != "" && !d.Badges[f.Badge] {

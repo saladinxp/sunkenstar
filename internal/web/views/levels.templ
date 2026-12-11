@@ -46,6 +46,9 @@ templ CheckinToast(r forum.CheckinResult, errKey string) {
 			<span>{ i18n.T(ctx, "checkin.streak", r.Streak) }</span>
 			if r.LevelUp {
 				<span class="checkin-up">{ i18n.T(ctx, "checkin.levelup", r.Level.N, levelName(ctx, r.Level.N)) }</span>
+				if g := levelGift(ctx, r.Level.N); g != "" {
+					<span class="checkin-up">{ i18n.T(ctx, "checkin.gift", g) }</span>
+				}
 			}
 		}
 	</span>
@@ -102,6 +105,9 @@ templ tideCheckinCard(lvl forum.Level, st forum.CheckinState, can bool, note Che
 				</span>
 				if note.Result.LevelUp {
 					<b>{ i18n.T(ctx, "checkin.levelup", note.Result.Level.N, levelName(ctx, note.Result.Level.N)) }</b>
+					if g := levelGift(ctx, note.Result.Level.N); g != "" {
+						<a class="tc-gift" href="/wallet#frames">{ i18n.T(ctx, "checkin.gift", g) }</a>
+					}
 				}
 			</p>
 		}
@@ -135,6 +141,12 @@ templ profileLevel(d UserData) {
 			}
 		}
 	</div>
+	for _, f := range d.GiftFrames {
+		<a class="lv-gift" href={ templ.SafeURL("/wallet#fr-" + f.Key) }>
+			<span class={ avatarClass(d.Profile.Username) + " av-sm fr fr-" + f.Key } aria-hidden="true">{ initial(d.Profile.Username) }</span>
+			{ i18n.T(ctx, "levels.claim", frameName(ctx, f.Key)) }
+		</a>
+	}
 	if d.IsSelf {
 		<div class="title-self" id="title">
 			if d.TitleForm {
@@ -160,6 +172,9 @@ templ levelTable(d UserData) {
 				<span class={ levelClass(forum.Level{N: n}) }>{ "Lv" + itoa(n) }</span>
 				<b>{ levelName(ctx, n) }</b>
 				<span class="lv-from">{ i18n.T(ctx, "levels.from", fmtExact(forum.LevelMin(n))) }</span>
+				for _, p := range levelPerks(ctx, n) {
+					<span class="lv-perk">{ p }</span>
+				}
 				if n == d.level().N {
 					<span class="lv-now-tag">
 						if d.level().Max() {

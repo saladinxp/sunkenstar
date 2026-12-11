@@ -1550,6 +1550,7 @@ type UserData struct {
 
 	Checkin     forum.CheckinState // 签到情况
 	CanCheckin  bool               // 看自己的主页，今天还能签到
+	GiftFrames  []forum.Frame      // 看自己的主页，到了等级、还没领的头像框
 	TitleForm   bool               // 看自己的主页，能自己改头衔（到了等级，或者是管理员）
 	TitleValue  string             // 头衔输入框里的值
 	TitleErr    string             // 改头衔出错时的文案键
@@ -2454,6 +2455,34 @@ func levelNums() []int {
 		ns[i] = i + 1
 	}
 	return ns
+}
+
+// levelPerks 是到了第 n 级能多做什么：设头衔、买或者领头像框。
+func levelPerks(ctx context.Context, n int) []string {
+	var out []string
+	if n == forum.TitleMinLevel {
+		out = append(out, i18n.T(ctx, "levels.perk_title"))
+	}
+	for _, f := range forum.Frames {
+		switch {
+		case f.MinLevel != n:
+		case f.LevelGift():
+			out = append(out, i18n.T(ctx, "levels.perk_gift", frameName(ctx, f.Key)))
+		default:
+			out = append(out, i18n.T(ctx, "levels.perk_frame", frameName(ctx, f.Key)))
+		}
+	}
+	return out
+}
+
+// levelGift 是刚升到第 n 级时送的头像框的名字，没有送的返回空。
+func levelGift(ctx context.Context, n int) string {
+	for _, f := range forum.Frames {
+		if f.LevelGift() && f.MinLevel == n {
+			return frameName(ctx, f.Key)
+		}
+	}
+	return ""
 }
 
 // levelCellClass 是等级表里一格的 class：已经到过的、现在这一级、还没到的。

@@ -1770,6 +1770,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .profile-level .lv-act { flex: 1 0 100%; padding-top: 10px; border-top: 1px dashed var(--line-2); text-align: center; }
   .profile-level .lv-act .btn { width: 100%; }
   .title-self { margin: 8px 20px 0; }
+  .lv-gift { margin: 10px 20px 0; }
   .profile-stats { margin-top: 18px; }
 }
 @media (max-width: 900px) {
@@ -1798,6 +1799,8 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .lv-ahead b { color: var(--ink-3); font-weight: 500; }
 .lv-ahead .lv { opacity: .5; }
 .lv-now { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.lv-perk { color: color-mix(in srgb, var(--p-gold) 80%, var(--ink)); font-size: 12px; line-height: 1.5; }
+.lv-ahead .lv-perk { opacity: .72; }
 .lv-now-tag { margin-top: 3px; color: var(--accent); font-size: 12px; font-weight: 600; }
 .lv-how { padding: 16px 22px 14px; }
 .lv-how h2 { margin: 0 0 6px; font-size: 15px; font-weight: 700; }
@@ -2174,6 +2177,9 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .lv-act { flex: none; margin: 0 !important; }
 .lv-done { color: var(--accent); font-size: 13px; white-space: nowrap; }
 .lv-done::before { content: "✓ "; }
+.lv-gift { display: flex; align-items: center; gap: 12px; margin: 10px 28px 0; padding: 9px 14px; border: 1px solid color-mix(in srgb, var(--p-gold) 45%, var(--line)); border-radius: var(--r); background: color-mix(in srgb, var(--p-gold) 9%, var(--card)); color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.lv-gift:hover { border-color: var(--p-gold); color: var(--ink); }
+.lv-gift::after { content: "→"; margin-left: auto; color: color-mix(in srgb, var(--p-gold) 80%, var(--ink)); }
 .title-self { margin: 8px 28px 0; }
 .title-self .hint { margin: 0 !important; }
 .title-edit summary { width: max-content; color: var(--ink-3); font-size: 12.5px; cursor: pointer; }
@@ -2574,6 +2580,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .lv-cell { padding: 11px 12px 10px; }
   .lv-how { padding: 14px 16px 12px; }
   .title-self { margin: 8px 16px 0; }
+  .lv-gift { margin: 10px 16px 0; }
   .stats { gap: 8px; }
   .stat { padding: 12px 14px; }
   .stat b { font-size: 24px; }
@@ -2611,6 +2618,11 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 }
 /* 320px 上英文游客的页头（Sunken Star + 两个图标 + Log in + Sign up）还差十来像素：再收一点 */
 @media (max-width: 360px) {
+  /* 等级卡：签到那一格换到下面单独一行，经验和天数不用挤成一个字一行 */
+  .profile-level { flex-wrap: wrap; row-gap: 10px; }
+  .profile-level .lv-act { flex: 1 0 100%; padding-top: 10px; border-top: 1px dashed var(--line-2); text-align: center; }
+  .profile-level .lv-act .btn { width: 100%; }
+  .profile-tabs a { flex: 1 1 auto; font-size: 12px; letter-spacing: 0; }
   .top-in { gap: 8px; }
   .top .brand { gap: 5px; }
   .top .brand > .mark { width: 22px; height: 22px; }
@@ -2710,6 +2722,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .wallet-flash { margin: 0 0 12px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--p-gold) 40%, var(--line)); border-radius: var(--r-sm); background: color-mix(in srgb, var(--p-gold) 9%, var(--card)); color: var(--ink); font-size: 13.5px; }
 .fr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .fr-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 16px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); text-align: center; transition: border-color .15s; }
+.fr-card, .wallet-frames { scroll-margin-top: calc(var(--head-h) + 16px); }
 .fr-card:hover { border-color: var(--line-2); }
 .fr-card.on { border-color: color-mix(in srgb, var(--p-gold) 55%, var(--line)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--p-gold) 25%, transparent); }
 .fr-card > .av-lg { width: 64px; height: 64px; margin: 4px 0; font-size: 26px; }
@@ -2796,6 +2809,39 @@ a.cl-post:hover { color: var(--accent); }
 :root[data-mode="dark"] .fr-comet::before { --c: #9cc7ff; --head: #f4f9ff; }
 /* 星云：紫色、青色、粉色慢慢流动 */
 .fr-nebula::before { background: conic-gradient(#8b5cf6, #22d3ee, #f472b6, #a78bfa, #8b5cf6); animation: fr-spin 12s linear infinite; filter: saturate(1.15); }
+/* 超新星：橙白色的环，外面一圈光芒往外散开、淡掉 */
+.fr-supernova::before { background: conic-gradient(#ff8a1f, #ffd98a 12%, #ff5a3c 30%, #ffb347 46%, #fff3d6 55%, #ff7a2f 70%, #ffcf70 86%, #ff8a1f); animation: fr-spin 9s linear infinite; }
+.fr-supernova::after {
+  inset: calc(-1 * (var(--fw) + var(--fg)) - var(--fw) * 2);
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(from 3deg, #ff9d3c 0 5deg, transparent 5deg 30deg),
+    repeating-conic-gradient(from 18deg, #ff6a45 0 2.5deg, transparent 2.5deg 30deg);
+  --rays: radial-gradient(farthest-side, transparent calc(100% - var(--fw) * 2 - .5px), #000 calc(100% - var(--fw) * 2), transparent 100%);
+  -webkit-mask: var(--rays);
+  mask: var(--rays);
+  animation: fr-burst 2.8s ease-out infinite;
+}
+:root[data-mode="dark"] .fr-supernova::after { background: repeating-conic-gradient(from 3deg, #ffe0a3 0 5deg, transparent 5deg 30deg), repeating-conic-gradient(from 18deg, #ff9c6b 0 2.5deg, transparent 2.5deg 30deg); }
+@keyframes fr-burst { 0% { transform: scale(.94); opacity: .35; } 35% { opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
+/* 不落星：夜空底上几道长短不一的星轨慢慢转，正上方一颗星不动（沉星的那颗在正下方） */
+.fr-everstar::before {
+  background: conic-gradient(#12203f 0 6%, #f0cf7a 10% 27%, #12203f 31% 38%, #cfe0ff 42% 52%, #12203f 56% 62%, #f0cf7a 66% 74%, #12203f 78% 84%, #fff1c9 87% 95%, #12203f 98%);
+  animation: fr-spin 16s linear infinite;
+}
+:root[data-mode="dark"] .fr-everstar::before { background: conic-gradient(#2a3d6b 0 6%, #f6d98a 10% 27%, #2a3d6b 31% 38%, #dbe7ff 42% 52%, #2a3d6b 56% 62%, #f6d98a 66% 74%, #2a3d6b 78% 84%, #fff6dc 87% 95%, #2a3d6b 98%); }
+.fr-everstar::after {
+  left: 50%;
+  top: calc(-1 * (var(--fw) + var(--fg)) - var(--fw) * 2.5);
+  width: calc(var(--fw) * 6);
+  height: calc(var(--fw) * 6);
+  transform: translateX(-50%);
+  background: radial-gradient(circle, #ffe9a6 0 8%, #e5a417 30%, #c17f0a 62%);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: fr-twinkle 3.4s ease-in-out infinite;
+}
+:root[data-mode="dark"] .fr-everstar::after { background: radial-gradient(circle, #fffdf2 0 16%, #ffe08a 45%, #f3bf45); }
+@keyframes fr-twinkle { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.22) rotate(8deg); } }
 /* 沉星：金色的环，底下沉着一颗星 */
 .fr-sunken::before { background: conic-gradient(from 180deg, var(--p-gold), color-mix(in srgb, var(--p-gold) 45%, #fff), var(--p-gold) 50%, color-mix(in srgb, var(--p-gold) 60%, #000) 75%, var(--p-gold)); }
 .fr-sunken::after {
@@ -2809,7 +2855,7 @@ a.cl-post:hover { color: var(--accent); }
   filter: drop-shadow(0 0 2px color-mix(in srgb, var(--p-gold) 60%, transparent));
 }
 @media (prefers-reduced-motion: reduce) {
-  .av.fr::before, .av.fr-abyss { animation: none; }
+  .av.fr::before, .av.fr::after, .av.fr-abyss { animation: none; }
 }
 
 /* ---- 竞猜帖 ----

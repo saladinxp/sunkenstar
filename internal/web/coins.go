@@ -149,6 +149,9 @@ func (s *Server) wallet(w http.ResponseWriter, r *http.Request) {
 	case ok == "off":
 		d.Notice = i18n.T(ctx, "frame.done_off")
 	case (ok == "buy" || ok == "wear") && known:
+		if ok == "buy" && f.Price == 0 {
+			ok = "claim" // 免费的说"领到了"
+		}
 		d.Notice = i18n.T(ctx, "frame.done_"+ok, i18n.T(ctx, "frame."+f.Key+".name"))
 	}
 	s.render(w, r, http.StatusOK, views.WalletPage(s.page(r, i18n.T(ctx, "wallet.title")), d))

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"sunkenstar/internal/forum"
 )
 
 // TestCheckinAndTitles 测网页上的签到、等级标记和头衔。
@@ -131,5 +133,54 @@ func TestCheckinAndTitles(t *testing.T) {
 	// 游客提交会被要求登录。
 	if res, _ := e.do(e.client(false), "POST", "/checkin", url.Values{}, nil); res.StatusCode != http.StatusSeeOther || !strings.HasPrefix(res.Header.Get("Location"), "/login") {
 		t.Fatalf("游客签到应该去登录：%d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+}
+
+// TestGiftFrame：签到刚好升到 Lv15，提示里说送了头像框；自己的主页一直提醒到领了为止，别人看不到提醒；
+// 等级表写着每一级解锁什么。
+func TestGiftFrame(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	hx := map[string]string{"HX-Request": "true"}
+	alice, bob := e.client(false), e.client(false)
+	e.do(alice, "POST", "/register", url.Values{"username": {"alice"}, "email": {"alice@example.com"}, "password": {"password-1"}}, nil)
+	e.do(bob, "POST", "/register", url.Values{"username": {"bob"}, "email": {"bob@example.com"}, "password": {"password-2"}}, nil)
+	u, err := e.svc.UserByName(ctx, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.DB().User.UpdateOneID(u.ID).SetExp(forum.LevelMin(15) - 1).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_, page := e.do(alice, "GET", "/wallet", nil, nil)
+	if !strings.Contains(page, "到 Lv15 免费送") || !strings.Contains(page, "到 Lv20 免费送") {
+		t.Fatal("钱包里没到等级的写什么时候送")
+	}
+	if _, page = e.do(alice, "GET", "/u/alice?tab=levels", nil, nil); strings.Contains(page, `class="lv-gift"`) {
+		t.Fatal("没到等级不提醒")
+	}
+	for _, s := range []string{"能自己设头衔", "能买头像框“萤火”", "送头像框“超新星”", "送头像框“不落星”"} {
+		if !strings.Contains(page, `<span class="lv-perk">`+s+`</span>`) {
+			t.Fatalf("等级表应该有 %q", s)
+		}
+	}
+	if _, body := e.do(alice, "POST", "/checkin", url.Values{}, hx); !strings.Contains(body, "升到了 Lv15 超新星") || !strings.Contains(body, "送你头像框“超新星”，去钱包领") {
+		t.Fatalf("升级提示：%s", body)
+	}
+	const link = `<a class="lv-gift" href="/wallet#fr-supernova">`
+	if _, page = e.do(alice, "GET", "/u/alice", nil, nil); !strings.Contains(page, link) || !strings.Contains(page, "领取头像框“超新星”") {
+		t.Fatal("自己的主页应该提醒去领")
+	}
+	if _, page = e.do(bob, "GET", "/u/alice", nil, nil); strings.Contains(page, `class="lv-gift"`) {
+		t.Fatal("别人看不到提醒")
+	}
+	if res, _ := e.do(alice, "POST", "/wallet/frame", url.Values{"do": {"buy"}, "frame": {"supernova"}}, nil); res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/wallet?ok=buy&frame=supernova#frames" {
+		t.Fatalf("领取：%d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+	if _, page = e.do(alice, "GET", "/wallet?ok=buy&frame=supernova", nil, nil); !strings.Contains(page, "领到了“超新星”，已经戴上。") {
+		t.Fatal("免费的说领到了，不说买下了")
+	}
+	if _, page = e.do(alice, "GET", "/u/alice", nil, nil); strings.Contains(page, `class="lv-gift"`) || !strings.Contains(page, "fr fr-supernova") {
+		t.Fatal("领了以后戴上，不再提醒")
 	}
 }

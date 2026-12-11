@@ -3,6 +3,7 @@ package forum
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/coinlog"
@@ -10,11 +11,11 @@ import (
 )
 
 // Frame 是一种头像框。名字和介绍在语言包里（frame.<key>.name、frame.<key>.desc），样子是 CSS（.fr-<key>）。
-// 有的要到一定等级才能买，有的不卖、拿到某枚勋章就能免费领。
+// 有的要到一定等级才能买；有的不卖：到了等级免费送（超新星、不落星），或者拿到某枚勋章免费领（沉星）。
 type Frame struct {
 	Key      string
 	Price    int    // 要花多少星砂，0 是免费
-	MinLevel int    // 要到第几级才能买，0 表示不限
+	MinLevel int    // 要到第几级才能买（免费的是才能领），0 表示不限
 	Badge    string // 要有这枚勋章才能领，空表示不要
 }
 
@@ -28,8 +29,13 @@ var Frames = []Frame{
 	{Key: "abyss", Price: 900},
 	{Key: "comet", Price: 1200, MinLevel: 7},
 	{Key: "nebula", Price: 2000, MinLevel: 10},
+	{Key: "supernova", MinLevel: 15},
+	{Key: "everstar", MinLevel: MaxLevel}, // 满级送的，和框底那颗沉星对着：星在顶上
 	{Key: "sunken", Badge: BadgeSalvaged},
 }
+
+// LevelGift 表示这个头像框是到了等级就免费送的。
+func (f Frame) LevelGift() bool { return f.Price == 0 && f.MinLevel > 0 && f.Badge == "" }
 
 // FrameOf 按代号找头像框。
 func FrameOf(key string) (Frame, bool) {
@@ -63,6 +69,24 @@ func (s *Service) OwnedFrames(ctx context.Context, userID int) (map[string]bool,
 		out[k] = true
 	}
 	return out, nil
+}
+
+// GiftFrames 是 u 到了等级、还没领的头像框（在自己的主页上提醒）。
+func (s *Service) GiftFrames(ctx context.Context, u *ent.User) ([]Frame, error) {
+	var out []Frame
+	for _, f := range Frames {
+		if f.LevelGift() && UserLevel(u).N >= f.MinLevel {
+			out = append(out, f)
+		}
+	}
+	if len(out) == 0 { // 绝大多数人到这里就完了，不用查库
+		return nil, nil
+	}
+	owned, err := s.OwnedFrames(ctx, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(out, func(f Frame) bool { return owned[f.Key] }), nil
 }
 
 var errFrameRace = errors.New("forum: frame race")

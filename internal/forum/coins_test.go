@@ -3,6 +3,7 @@ package forum_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,8 +31,11 @@ func TestCoinRules(t *testing.T) {
 		t.Fatal("升到第 N 级给 N×10，Lv1 没有")
 	}
 	for _, f := range forum.Frames {
-		if f.Price < 0 || (f.Price == 0 && f.Badge == "") {
-			t.Fatalf("头像框 %s：不要勋章的必须标价", f.Key)
+		if f.Price < 0 || (f.Price == 0 && f.Badge == "" && !f.LevelGift()) {
+			t.Fatalf("头像框 %s：不要勋章、也不是升级送的，必须标价", f.Key)
+		}
+		if f.MinLevel > forum.MaxLevel {
+			t.Fatalf("头像框 %s：没有 Lv%d", f.Key, f.MinLevel)
 		}
 	}
 }
@@ -399,6 +403,59 @@ func TestCoinsMoreLevels(t *testing.T) {
 		clock = clock.AddDate(0, 0, 1)
 		if res, err = s.Checkin(ctx, u); err != nil || res.Coins != forum.CoinCheckin {
 			t.Fatalf("只补一次：%+v %v", res, err)
+		}
+	})
+}
+
+// TestGiftFrames：到了 Lv15 和满级各送一个头像框，不花星砂；没到的领不了；领过的不再提醒；掉级了也还能戴。
+func TestGiftFrames(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		setup(t, s)
+		u := register(t, s, "alice")
+		gifts := func(exp int) string {
+			t.Helper()
+			var err error
+			if u, err = s.DB().User.UpdateOne(u).SetExp(exp).Save(ctx); err != nil {
+				t.Fatal(err)
+			}
+			fs, err := s.GiftFrames(ctx, u)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var keys []string
+			for _, f := range fs {
+				keys = append(keys, f.Key)
+			}
+			return strings.Join(keys, " ")
+		}
+		if got := gifts(forum.LevelMin(15) - 1); got != "" {
+			t.Fatalf("Lv14 还没有：%q", got)
+		}
+		if err := s.BuyFrame(ctx, u, "supernova"); !errors.Is(err, forum.ErrFrameLocked) {
+			t.Fatalf("Lv14 领不了：%v", err)
+		}
+		if got := gifts(forum.LevelMin(15)); got != "supernova" {
+			t.Fatalf("Lv15 送超新星：%q", got)
+		}
+		if err := s.BuyFrame(ctx, u, "supernova"); err != nil || u.Frame != "supernova" || u.Coins != 0 {
+			t.Fatalf("免费领，领了就戴上：%v %q %d", err, u.Frame, u.Coins)
+		}
+		if err := s.BuyFrame(ctx, u, "everstar"); !errors.Is(err, forum.ErrFrameLocked) {
+			t.Fatalf("没满级领不了不落星：%v", err)
+		}
+		if got := gifts(forum.LevelMin(15)); got != "" {
+			t.Fatalf("领过的不再提醒：%q", got)
+		}
+		if got := gifts(forum.LevelMin(forum.MaxLevel)); got != "everstar" {
+			t.Fatalf("满级送不落星：%q", got)
+		}
+		if err := s.BuyFrame(ctx, u, "everstar"); err != nil {
+			t.Fatal(err)
+		}
+		gifts(0)
+		if err := s.WearFrame(ctx, u, "supernova"); err != nil {
+			t.Fatalf("掉级了，领到的还能戴：%v", err)
 		}
 	})
 }

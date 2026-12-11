@@ -1112,6 +1112,9 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 			return d, err
 		}
 		d.CanCheckin = s.svc.CanCheckin(me)
+		if d.GiftFrames, err = s.svc.GiftFrames(ctx, me); err != nil {
+			return d, err
+		}
 		d.TitleForm = me.Role == user.RoleAdmin || s.svc.CanSetOwnTitle(me)
 	} else if forum.CanModerate(me) {
 		d.CanRoles = me.Role == user.RoleAdmin
