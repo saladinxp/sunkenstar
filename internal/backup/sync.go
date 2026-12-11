@@ -39,6 +39,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/anonalias"
+	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
@@ -70,6 +71,7 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
+	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
@@ -99,6 +101,7 @@ const (
 
 // entityTables 是 Ent 类型名到表名（变更日志里记的是类型名）。
 var entityTables = map[string]string{
+	ent.TypeAPIToken:     apitoken.Table,
 	ent.TypeAnonAlias:    anonalias.Table,
 	ent.TypeBoard:        board.Table,
 	ent.TypeBookmark:     bookmark.Table,
@@ -131,6 +134,7 @@ var entityTables = map[string]string{
 	ent.TypeReaction:     reaction.Table,
 	ent.TypeReport:       report.Table,
 	ent.TypeSalvage:      salvage.Table,
+	ent.TypeSection:      section.Table,
 	ent.TypeSession:      session.Table,
 	ent.TypeSetting:      setting.Table,
 	ent.TypeThread:       thread.Table,

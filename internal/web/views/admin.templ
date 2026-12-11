@@ -61,6 +61,7 @@ templ AdminPage(p Page, d AdminData) {
 				@modLogTable(d.Logs)
 				@heroPanel(d.Hero)
 				@topicsPanel(d.Topics)
+				@sectionsPanel(d)
 				<div class="section-title" id="boards">
 					@label("admin.boards", "BOARDS")
 				</div>
@@ -77,38 +78,45 @@ templ AdminPage(p Page, d AdminData) {
 							</tr>
 						</thead>
 						<tbody>
-							for _, b := range d.Boards {
-								<tr>
-									<td>
-										<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
-										if b.Anonymous {
-											<span class="tag tag-anon">
-												@anonMask(12)
-												{ i18n.T(ctx, "anon.tag") }
-											</span>
-										}
-										if b.Help {
-											<span class="tag tag-help">
-												@helpGlyph(forum.HelpOpen, "11")
-												{ i18n.T(ctx, "help.board") }
-											</span>
-										}
-										if b.ReplyToView {
-											<span class="tag tag-hide">
-												@hideGlyph("11")
-												{ i18n.T(ctx, "hide.label") }
-											</span>
-										}
-										@boardAccessTags(b)
-									</td>
-									<td class="muted"><code>{ b.Slug }</code></td>
-									<td class="hide-sm">
-										@adminBoardMods(d.BoardMods[b.ID])
-									</td>
-									<td class="num">{ itoa(b.ThreadCount) }</td>
-									<td class="num muted">{ itoa(b.Position) }</td>
-									<td class="num"><a class="btn btn-ghost btn-sm" href={ templ.SafeURL(boardEditURL(b.ID)) }>{ i18n.T(ctx, "admin.edit") }</a></td>
-								</tr>
+							for _, g := range d.groups() {
+								if g.Section != nil {
+									<tr class="sec-tr">
+										<th colspan="6" scope="colgroup">{ g.Section.Name }</th>
+									</tr>
+								}
+								for _, b := range g.Boards {
+									<tr>
+										<td>
+											<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+											if b.Anonymous {
+												<span class="tag tag-anon">
+													@anonMask(12)
+													{ i18n.T(ctx, "anon.tag") }
+												</span>
+											}
+											if b.Help {
+												<span class="tag tag-help">
+													@helpGlyph(forum.HelpOpen, "11")
+													{ i18n.T(ctx, "help.board") }
+												</span>
+											}
+											if b.ReplyToView {
+												<span class="tag tag-hide">
+													@hideGlyph("11")
+													{ i18n.T(ctx, "hide.label") }
+												</span>
+											}
+											@boardAccessTags(b)
+										</td>
+										<td class="muted"><code>{ b.Slug }</code></td>
+										<td class="hide-sm">
+											@adminBoardMods(d.BoardMods[b.ID])
+										</td>
+										<td class="num">{ itoa(b.ThreadCount) }</td>
+										<td class="num muted">{ itoa(b.Position) }</td>
+										<td class="num"><a class="btn btn-ghost btn-sm" href={ templ.SafeURL(boardEditURL(b.ID)) }>{ i18n.T(ctx, "admin.edit") }</a></td>
+									</tr>
+								}
 							}
 						</tbody>
 					</table>
@@ -136,6 +144,7 @@ templ AdminPage(p Page, d AdminData) {
 					@field("position", i18n.T(ctx, "admin.position"), "", "") {
 						<input id="position" name="position" type="number" value={ strconv.Itoa(d.Form.Position) }/>
 					}
+					@boardSectionField(d.Sections, d.Form.Section, d.Errors)
 					@boardAccessField(d.Form, d.Errors)
 					@boardHoursField(d.Form, d.Errors)
 					@boardAnonField(d.Form.Anonymous, false)
@@ -164,6 +173,7 @@ templ adminNav(p Page, here string) {
 		<a href={ adminAnchor(here, "modlog") }>{ i18n.T(ctx, "admin.modlog") }</a>
 		<a href={ adminAnchor(here, "hero") }>{ i18n.T(ctx, "admin.hero") }</a>
 		<a href={ adminAnchor(here, "topics") }>{ i18n.T(ctx, "admin.topics") }</a>
+		<a href={ adminAnchor(here, "sections") }>{ i18n.T(ctx, "admin.sections") }</a>
 		<a href={ adminAnchor(here, "boards") }>{ i18n.T(ctx, "admin.boards") }</a>
 		<a href={ adminAnchor(here, "new-board") }>{ i18n.T(ctx, "admin.new_board") }</a>
 		<span class="admin-nav-sep" aria-hidden="true"></span>
@@ -181,6 +191,13 @@ templ adminNav(p Page, here string) {
 				aria-current="page"
 			}
 		>{ i18n.T(ctx, "inv.heading") }</a>
+		<a
+			href="/admin/api"
+			class={ "admin-nav-out", templ.KV("on", here == "api") }
+			if here == "api" {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, "api.heading") }</a>
 		<a
 			href="/admin/hours"
 			class={ "admin-nav-out", templ.KV("on", here == "hours") }

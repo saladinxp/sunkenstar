@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent/migrate"
 
 	"sunkenstar/internal/ent/anonalias"
+	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
@@ -42,6 +43,7 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
+	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
@@ -70,6 +72,8 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// APIToken is the client for interacting with the APIToken builders.
+	APIToken *APITokenClient
 	// AnonAlias is the client for interacting with the AnonAlias builders.
 	AnonAlias *AnonAliasClient
 	// Block is the client for interacting with the Block builders.
@@ -132,6 +136,8 @@ type Client struct {
 	Report *ReportClient
 	// Salvage is the client for interacting with the Salvage builders.
 	Salvage *SalvageClient
+	// Section is the client for interacting with the Section builders.
+	Section *SectionClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// Setting is the client for interacting with the Setting builders.
@@ -171,6 +177,7 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.APIToken = NewAPITokenClient(c.config)
 	c.AnonAlias = NewAnonAliasClient(c.config)
 	c.Block = NewBlockClient(c.config)
 	c.Board = NewBoardClient(c.config)
@@ -202,6 +209,7 @@ func (c *Client) init() {
 	c.Reaction = NewReactionClient(c.config)
 	c.Report = NewReportClient(c.config)
 	c.Salvage = NewSalvageClient(c.config)
+	c.Section = NewSectionClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.Setting = NewSettingClient(c.config)
 	c.Thread = NewThreadClient(c.config)
@@ -308,6 +316,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	return &Tx{
 		ctx:          ctx,
 		config:       cfg,
+		APIToken:     NewAPITokenClient(cfg),
 		AnonAlias:    NewAnonAliasClient(cfg),
 		Block:        NewBlockClient(cfg),
 		Board:        NewBoardClient(cfg),
@@ -339,6 +348,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Reaction:     NewReactionClient(cfg),
 		Report:       NewReportClient(cfg),
 		Salvage:      NewSalvageClient(cfg),
+		Section:      NewSectionClient(cfg),
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
 		Thread:       NewThreadClient(cfg),
@@ -372,6 +382,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	return &Tx{
 		ctx:          ctx,
 		config:       cfg,
+		APIToken:     NewAPITokenClient(cfg),
 		AnonAlias:    NewAnonAliasClient(cfg),
 		Block:        NewBlockClient(cfg),
 		Board:        NewBoardClient(cfg),
@@ -403,6 +414,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Reaction:     NewReactionClient(cfg),
 		Report:       NewReportClient(cfg),
 		Salvage:      NewSalvageClient(cfg),
+		Section:      NewSectionClient(cfg),
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
 		Thread:       NewThreadClient(cfg),
@@ -423,7 +435,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		AnonAlias.
+//		APIToken.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -446,13 +458,14 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
-		c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji,
-		c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity, c.Invite, c.Message,
-		c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Session, c.Setting,
-		c.Thread, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge,
-		c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin,
+		c.CoinLog, c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner,
+		c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity, c.Invite,
+		c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption,
+		c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section,
+		c.Session, c.Setting, c.Thread, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload,
+		c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
+		c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -462,13 +475,14 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
-		c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji,
-		c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity, c.Invite, c.Message,
-		c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Session, c.Setting,
-		c.Thread, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge,
-		c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin,
+		c.CoinLog, c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner,
+		c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity, c.Invite,
+		c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption,
+		c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section,
+		c.Session, c.Setting, c.Thread, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload,
+		c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
+		c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -477,6 +491,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *APITokenMutation:
+		return c.APIToken.mutate(ctx, m)
 	case *AnonAliasMutation:
 		return c.AnonAlias.mutate(ctx, m)
 	case *BlockMutation:
@@ -539,6 +555,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Report.mutate(ctx, m)
 	case *SalvageMutation:
 		return c.Salvage.mutate(ctx, m)
+	case *SectionMutation:
+		return c.Section.mutate(ctx, m)
 	case *SessionMutation:
 		return c.Session.mutate(ctx, m)
 	case *SettingMutation:
@@ -569,6 +587,155 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.WagerOption.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// APITokenClient is a client for the APIToken schema.
+type APITokenClient struct {
+	config
+}
+
+// NewAPITokenClient returns a client for the APIToken from the given config.
+func NewAPITokenClient(c config) *APITokenClient {
+	return &APITokenClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `apitoken.Hooks(f(g(h())))`.
+func (c *APITokenClient) Use(hooks ...Hook) {
+	c.hooks.APIToken = append(c.hooks.APIToken, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `apitoken.Intercept(f(g(h())))`.
+func (c *APITokenClient) Intercept(interceptors ...Interceptor) {
+	c.inters.APIToken = append(c.inters.APIToken, interceptors...)
+}
+
+// Create returns a builder for creating a APIToken entity.
+func (c *APITokenClient) Create() *APITokenCreate {
+	mutation := newAPITokenMutation(c.config, OpCreate)
+	return &APITokenCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of APIToken entities.
+func (c *APITokenClient) CreateBulk(builders ...*APITokenCreate) *APITokenCreateBulk {
+	return &APITokenCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *APITokenClient) MapCreateBulk(slice any, setFunc func(*APITokenCreate, int)) *APITokenCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &APITokenCreateBulk{err: fmt.Errorf("calling to APITokenClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*APITokenCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &APITokenCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for APIToken.
+func (c *APITokenClient) Update() *APITokenUpdate {
+	mutation := newAPITokenMutation(c.config, OpUpdate)
+	return &APITokenUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *APITokenClient) UpdateOne(_m *APIToken) *APITokenUpdateOne {
+	mutation := newAPITokenMutation(c.config, OpUpdateOne, withAPIToken(_m))
+	return &APITokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *APITokenClient) UpdateOneID(id int) *APITokenUpdateOne {
+	mutation := newAPITokenMutation(c.config, OpUpdateOne, withAPITokenID(id))
+	return &APITokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for APIToken.
+func (c *APITokenClient) Delete() *APITokenDelete {
+	mutation := newAPITokenMutation(c.config, OpDelete)
+	return &APITokenDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *APITokenClient) DeleteOne(_m *APIToken) *APITokenDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *APITokenClient) DeleteOneID(id int) *APITokenDeleteOne {
+	builder := c.Delete().Where(apitoken.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &APITokenDeleteOne{builder}
+}
+
+// Query returns a query builder for APIToken.
+func (c *APITokenClient) Query() *APITokenQuery {
+	return &APITokenQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAPIToken},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a APIToken entity by its id.
+func (c *APITokenClient) Get(ctx context.Context, id int) (*APIToken, error) {
+	return c.Query().Where(apitoken.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *APITokenClient) GetX(ctx context.Context, id int) *APIToken {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a APIToken.
+func (c *APITokenClient) QueryUser(_m *APIToken) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(apitoken.Table, apitoken.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, apitoken.UserTable, apitoken.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *APITokenClient) Hooks() []Hook {
+	return c.hooks.APIToken
+}
+
+// Interceptors returns the client interceptors.
+func (c *APITokenClient) Interceptors() []Interceptor {
+	return c.inters.APIToken
+}
+
+func (c *APITokenClient) mutate(ctx context.Context, m *APITokenMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&APITokenCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&APITokenUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&APITokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&APITokenDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown APIToken mutation op: %q", m.Op())
 	}
 }
 
@@ -5719,6 +5886,139 @@ func (c *SalvageClient) mutate(ctx context.Context, m *SalvageMutation) (Value, 
 	}
 }
 
+// SectionClient is a client for the Section schema.
+type SectionClient struct {
+	config
+}
+
+// NewSectionClient returns a client for the Section from the given config.
+func NewSectionClient(c config) *SectionClient {
+	return &SectionClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `section.Hooks(f(g(h())))`.
+func (c *SectionClient) Use(hooks ...Hook) {
+	c.hooks.Section = append(c.hooks.Section, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `section.Intercept(f(g(h())))`.
+func (c *SectionClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Section = append(c.inters.Section, interceptors...)
+}
+
+// Create returns a builder for creating a Section entity.
+func (c *SectionClient) Create() *SectionCreate {
+	mutation := newSectionMutation(c.config, OpCreate)
+	return &SectionCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Section entities.
+func (c *SectionClient) CreateBulk(builders ...*SectionCreate) *SectionCreateBulk {
+	return &SectionCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SectionClient) MapCreateBulk(slice any, setFunc func(*SectionCreate, int)) *SectionCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SectionCreateBulk{err: fmt.Errorf("calling to SectionClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SectionCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SectionCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Section.
+func (c *SectionClient) Update() *SectionUpdate {
+	mutation := newSectionMutation(c.config, OpUpdate)
+	return &SectionUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SectionClient) UpdateOne(_m *Section) *SectionUpdateOne {
+	mutation := newSectionMutation(c.config, OpUpdateOne, withSection(_m))
+	return &SectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SectionClient) UpdateOneID(id int) *SectionUpdateOne {
+	mutation := newSectionMutation(c.config, OpUpdateOne, withSectionID(id))
+	return &SectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Section.
+func (c *SectionClient) Delete() *SectionDelete {
+	mutation := newSectionMutation(c.config, OpDelete)
+	return &SectionDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SectionClient) DeleteOne(_m *Section) *SectionDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SectionClient) DeleteOneID(id int) *SectionDeleteOne {
+	builder := c.Delete().Where(section.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SectionDeleteOne{builder}
+}
+
+// Query returns a query builder for Section.
+func (c *SectionClient) Query() *SectionQuery {
+	return &SectionQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSection},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Section entity by its id.
+func (c *SectionClient) Get(ctx context.Context, id int) (*Section, error) {
+	return c.Query().Where(section.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SectionClient) GetX(ctx context.Context, id int) *Section {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SectionClient) Hooks() []Hook {
+	return c.hooks.Section
+}
+
+// Interceptors returns the client interceptors.
+func (c *SectionClient) Interceptors() []Interceptor {
+	return c.inters.Section
+}
+
+func (c *SectionClient) mutate(ctx context.Context, m *SectionMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SectionCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SectionUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SectionUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SectionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Section mutation op: %q", m.Op())
+	}
+}
+
 // SessionClient is a client for the Session schema.
 type SessionClient struct {
 	config
@@ -7414,6 +7714,22 @@ func (c *UserClient) QueryIdentities(_m *User) *IdentityQuery {
 	return query
 }
 
+// QueryAPITokens queries the api_tokens edge of a User.
+func (c *UserClient) QueryAPITokens(_m *User) *APITokenQuery {
+	query := (&APITokenClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(apitoken.Table, apitoken.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.APITokensTable, user.APITokensColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryBadges queries the badges edge of a User.
 func (c *UserClient) QueryBadges(_m *User) *UserBadgeQuery {
 	query := (&UserBadgeClient{config: c.config}).Query()
@@ -8704,20 +9020,20 @@ func (c *WagerOptionClient) mutate(ctx context.Context, m *WagerOptionMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
-		Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
-		HeldPost, Identity, Invite, Message, ModLog, Notification, Passkey, Poll,
-		PollOption, PollVote, Post, PostRevision, Reaction, Report, Salvage, Session,
-		Setting, Thread, ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge,
-		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Hook
+		APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog,
+		Comment, Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog,
+		Follow, HeldPost, Identity, Invite, Message, ModLog, Notification, Passkey,
+		Poll, PollOption, PollVote, Post, PostRevision, Reaction, Report, Salvage,
+		Section, Session, Setting, Thread, ThreadWatch, Tip, TwoFactor, Upload, User,
+		UserBadge, UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
-		AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
-		Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
-		HeldPost, Identity, Invite, Message, ModLog, Notification, Passkey, Poll,
-		PollOption, PollVote, Post, PostRevision, Reaction, Report, Salvage, Session,
-		Setting, Thread, ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge,
-		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
+		APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog,
+		Comment, Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog,
+		Follow, HeldPost, Identity, Invite, Message, ModLog, Notification, Passkey,
+		Poll, PollOption, PollVote, Post, PostRevision, Reaction, Report, Salvage,
+		Section, Session, Setting, Thread, ThreadWatch, Tip, TwoFactor, Upload, User,
+		UserBadge, UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

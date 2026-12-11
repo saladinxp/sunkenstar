@@ -219,8 +219,8 @@ func (s *Server) withLang(next http.Handler) http.Handler {
 // withUser 根据会话 Cookie 找到登录用户。数据库出错时按游客处理，不让整个页面挂掉。
 func (s *Server) withUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/static/") {
-			next.ServeHTTP(w, r)
+		if strings.HasPrefix(r.URL.Path, "/static/") || isAPI(r) {
+			next.ServeHTTP(w, r) // 开放接口只认令牌，不认登录的 Cookie（见 api.go）
 			return
 		}
 		if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {

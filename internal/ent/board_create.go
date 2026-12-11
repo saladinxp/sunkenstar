@@ -105,6 +105,20 @@ func (_c *BoardCreate) SetNillablePosition(v *int) *BoardCreate {
 	return _c
 }
 
+// SetSectionID sets the "section_id" field.
+func (_c *BoardCreate) SetSectionID(v int) *BoardCreate {
+	_c.mutation.SetSectionID(v)
+	return _c
+}
+
+// SetNillableSectionID sets the "section_id" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableSectionID(v *int) *BoardCreate {
+	if v != nil {
+		_c.SetSectionID(*v)
+	}
+	return _c
+}
+
 // SetAnonymous sets the "anonymous" field.
 func (_c *BoardCreate) SetAnonymous(v bool) *BoardCreate {
 	_c.mutation.SetAnonymous(v)
@@ -315,6 +329,10 @@ func (_c *BoardCreate) defaults() {
 		v := board.DefaultPosition
 		_c.mutation.SetPosition(v)
 	}
+	if _, ok := _c.mutation.SectionID(); !ok {
+		v := board.DefaultSectionID
+		_c.mutation.SetSectionID(v)
+	}
 	if _, ok := _c.mutation.Anonymous(); !ok {
 		v := board.DefaultAnonymous
 		_c.mutation.SetAnonymous(v)
@@ -399,6 +417,9 @@ func (_c *BoardCreate) check() error {
 	}
 	if _, ok := _c.mutation.Position(); !ok {
 		return &ValidationError{Name: "position", err: errors.New(`ent: missing required field "Board.position"`)}
+	}
+	if _, ok := _c.mutation.SectionID(); !ok {
+		return &ValidationError{Name: "section_id", err: errors.New(`ent: missing required field "Board.section_id"`)}
 	}
 	if _, ok := _c.mutation.Anonymous(); !ok {
 		return &ValidationError{Name: "anonymous", err: errors.New(`ent: missing required field "Board.anonymous"`)}
@@ -519,6 +540,10 @@ func (_c *BoardCreate) createSpec() (*Board, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Position(); ok {
 		_spec.SetField(board.FieldPosition, field.TypeInt, value)
 		_node.Position = value
+	}
+	if value, ok := _c.mutation.SectionID(); ok {
+		_spec.SetField(board.FieldSectionID, field.TypeInt, value)
+		_node.SectionID = value
 	}
 	if value, ok := _c.mutation.Anonymous(); ok {
 		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)
@@ -703,6 +728,24 @@ func (u *BoardUpsert) UpdatePosition() *BoardUpsert {
 // AddPosition adds v to the "position" field.
 func (u *BoardUpsert) AddPosition(v int) *BoardUpsert {
 	u.Add(board.FieldPosition, v)
+	return u
+}
+
+// SetSectionID sets the "section_id" field.
+func (u *BoardUpsert) SetSectionID(v int) *BoardUpsert {
+	u.Set(board.FieldSectionID, v)
+	return u
+}
+
+// UpdateSectionID sets the "section_id" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateSectionID() *BoardUpsert {
+	u.SetExcluded(board.FieldSectionID)
+	return u
+}
+
+// AddSectionID adds v to the "section_id" field.
+func (u *BoardUpsert) AddSectionID(v int) *BoardUpsert {
+	u.Add(board.FieldSectionID, v)
 	return u
 }
 
@@ -977,6 +1020,27 @@ func (u *BoardUpsertOne) AddPosition(v int) *BoardUpsertOne {
 func (u *BoardUpsertOne) UpdatePosition() *BoardUpsertOne {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdatePosition()
+	})
+}
+
+// SetSectionID sets the "section_id" field.
+func (u *BoardUpsertOne) SetSectionID(v int) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetSectionID(v)
+	})
+}
+
+// AddSectionID adds v to the "section_id" field.
+func (u *BoardUpsertOne) AddSectionID(v int) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.AddSectionID(v)
+	})
+}
+
+// UpdateSectionID sets the "section_id" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateSectionID() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateSectionID()
 	})
 }
 
@@ -1440,6 +1504,27 @@ func (u *BoardUpsertBulk) AddPosition(v int) *BoardUpsertBulk {
 func (u *BoardUpsertBulk) UpdatePosition() *BoardUpsertBulk {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdatePosition()
+	})
+}
+
+// SetSectionID sets the "section_id" field.
+func (u *BoardUpsertBulk) SetSectionID(v int) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetSectionID(v)
+	})
+}
+
+// AddSectionID adds v to the "section_id" field.
+func (u *BoardUpsertBulk) AddSectionID(v int) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.AddSectionID(v)
+	})
+}
+
+// UpdateSectionID sets the "section_id" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateSectionID() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateSectionID()
 	})
 }
 

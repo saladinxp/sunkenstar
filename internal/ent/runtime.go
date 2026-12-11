@@ -4,6 +4,7 @@ package ent
 
 import (
 	"sunkenstar/internal/ent/anonalias"
+	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
@@ -35,6 +36,7 @@ import (
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/schema"
+	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
@@ -56,6 +58,66 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	apitokenFields := schema.APIToken{}.Fields()
+	_ = apitokenFields
+	// apitokenDescName is the schema descriptor for name field.
+	apitokenDescName := apitokenFields[1].Descriptor()
+	// apitoken.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	apitoken.NameValidator = func() func(string) error {
+		validators := apitokenDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// apitokenDescTokenHash is the schema descriptor for token_hash field.
+	apitokenDescTokenHash := apitokenFields[2].Descriptor()
+	// apitoken.TokenHashValidator is a validator for the "token_hash" field. It is called by the builders before save.
+	apitoken.TokenHashValidator = func() func(string) error {
+		validators := apitokenDescTokenHash.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(token_hash string) error {
+			for _, fn := range fns {
+				if err := fn(token_hash); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// apitokenDescTail is the schema descriptor for tail field.
+	apitokenDescTail := apitokenFields[3].Descriptor()
+	// apitoken.DefaultTail holds the default value on creation for the tail field.
+	apitoken.DefaultTail = apitokenDescTail.Default.(string)
+	// apitoken.TailValidator is a validator for the "tail" field. It is called by the builders before save.
+	apitoken.TailValidator = apitokenDescTail.Validators[0].(func(string) error)
+	// apitokenDescScopes is the schema descriptor for scopes field.
+	apitokenDescScopes := apitokenFields[4].Descriptor()
+	// apitoken.DefaultScopes holds the default value on creation for the scopes field.
+	apitoken.DefaultScopes = apitokenDescScopes.Default.(string)
+	// apitoken.ScopesValidator is a validator for the "scopes" field. It is called by the builders before save.
+	apitoken.ScopesValidator = apitokenDescScopes.Validators[0].(func(string) error)
+	// apitokenDescCreatedAt is the schema descriptor for created_at field.
+	apitokenDescCreatedAt := apitokenFields[6].Descriptor()
+	// apitoken.DefaultCreatedAt holds the default value on creation for the created_at field.
+	apitoken.DefaultCreatedAt = apitokenDescCreatedAt.Default.(func() time.Time)
+	// apitokenDescLastIP is the schema descriptor for last_ip field.
+	apitokenDescLastIP := apitokenFields[8].Descriptor()
+	// apitoken.DefaultLastIP holds the default value on creation for the last_ip field.
+	apitoken.DefaultLastIP = apitokenDescLastIP.Default.(string)
+	// apitoken.LastIPValidator is a validator for the "last_ip" field. It is called by the builders before save.
+	apitoken.LastIPValidator = apitokenDescLastIP.Validators[0].(func(string) error)
 	anonaliasFields := schema.AnonAlias{}.Fields()
 	_ = anonaliasFields
 	// anonaliasDescNumber is the schema descriptor for number field.
@@ -139,38 +201,42 @@ func init() {
 	boardDescPosition := boardFields[4].Descriptor()
 	// board.DefaultPosition holds the default value on creation for the position field.
 	board.DefaultPosition = boardDescPosition.Default.(int)
+	// boardDescSectionID is the schema descriptor for section_id field.
+	boardDescSectionID := boardFields[5].Descriptor()
+	// board.DefaultSectionID holds the default value on creation for the section_id field.
+	board.DefaultSectionID = boardDescSectionID.Default.(int)
 	// boardDescAnonymous is the schema descriptor for anonymous field.
-	boardDescAnonymous := boardFields[5].Descriptor()
+	boardDescAnonymous := boardFields[6].Descriptor()
 	// board.DefaultAnonymous holds the default value on creation for the anonymous field.
 	board.DefaultAnonymous = boardDescAnonymous.Default.(bool)
 	// boardDescHelp is the schema descriptor for help field.
-	boardDescHelp := boardFields[6].Descriptor()
+	boardDescHelp := boardFields[7].Descriptor()
 	// board.DefaultHelp holds the default value on creation for the help field.
 	board.DefaultHelp = boardDescHelp.Default.(bool)
 	// boardDescReplyToView is the schema descriptor for reply_to_view field.
-	boardDescReplyToView := boardFields[7].Descriptor()
+	boardDescReplyToView := boardFields[8].Descriptor()
 	// board.DefaultReplyToView holds the default value on creation for the reply_to_view field.
 	board.DefaultReplyToView = boardDescReplyToView.Default.(bool)
 	// boardDescMinLevel is the schema descriptor for min_level field.
-	boardDescMinLevel := boardFields[11].Descriptor()
+	boardDescMinLevel := boardFields[12].Descriptor()
 	// board.DefaultMinLevel holds the default value on creation for the min_level field.
 	board.DefaultMinLevel = boardDescMinLevel.Default.(int)
 	// board.MinLevelValidator is a validator for the "min_level" field. It is called by the builders before save.
 	board.MinLevelValidator = boardDescMinLevel.Validators[0].(func(int) error)
 	// boardDescMinDays is the schema descriptor for min_days field.
-	boardDescMinDays := boardFields[12].Descriptor()
+	boardDescMinDays := boardFields[13].Descriptor()
 	// board.DefaultMinDays holds the default value on creation for the min_days field.
 	board.DefaultMinDays = boardDescMinDays.Default.(int)
 	// board.MinDaysValidator is a validator for the "min_days" field. It is called by the builders before save.
 	board.MinDaysValidator = boardDescMinDays.Validators[0].(func(int) error)
 	// boardDescHours is the schema descriptor for hours field.
-	boardDescHours := boardFields[13].Descriptor()
+	boardDescHours := boardFields[14].Descriptor()
 	// board.DefaultHours holds the default value on creation for the hours field.
 	board.DefaultHours = boardDescHours.Default.(string)
 	// board.HoursValidator is a validator for the "hours" field. It is called by the builders before save.
 	board.HoursValidator = boardDescHours.Validators[0].(func(string) error)
 	// boardDescThreadCount is the schema descriptor for thread_count field.
-	boardDescThreadCount := boardFields[14].Descriptor()
+	boardDescThreadCount := boardFields[15].Descriptor()
 	// board.DefaultThreadCount holds the default value on creation for the thread_count field.
 	board.DefaultThreadCount = boardDescThreadCount.Default.(int)
 	// board.ThreadCountValidator is a validator for the "thread_count" field. It is called by the builders before save.
@@ -891,6 +957,43 @@ func init() {
 	salvageDescCreatedAt := salvageFields[4].Descriptor()
 	// salvage.DefaultCreatedAt holds the default value on creation for the created_at field.
 	salvage.DefaultCreatedAt = salvageDescCreatedAt.Default.(func() time.Time)
+	sectionMixin := schema.Section{}.Mixin()
+	sectionMixinFields0 := sectionMixin[0].Fields()
+	_ = sectionMixinFields0
+	sectionFields := schema.Section{}.Fields()
+	_ = sectionFields
+	// sectionDescCreatedAt is the schema descriptor for created_at field.
+	sectionDescCreatedAt := sectionMixinFields0[0].Descriptor()
+	// section.DefaultCreatedAt holds the default value on creation for the created_at field.
+	section.DefaultCreatedAt = sectionDescCreatedAt.Default.(func() time.Time)
+	// sectionDescUpdatedAt is the schema descriptor for updated_at field.
+	sectionDescUpdatedAt := sectionMixinFields0[1].Descriptor()
+	// section.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	section.DefaultUpdatedAt = sectionDescUpdatedAt.Default.(func() time.Time)
+	// section.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	section.UpdateDefaultUpdatedAt = sectionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// sectionDescName is the schema descriptor for name field.
+	sectionDescName := sectionFields[0].Descriptor()
+	// section.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	section.NameValidator = func() func(string) error {
+		validators := sectionDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// sectionDescPosition is the schema descriptor for position field.
+	sectionDescPosition := sectionFields[1].Descriptor()
+	// section.DefaultPosition holds the default value on creation for the position field.
+	section.DefaultPosition = sectionDescPosition.Default.(int)
 	sessionFields := schema.Session{}.Fields()
 	_ = sessionFields
 	// sessionDescTokenHash is the schema descriptor for token_hash field.

@@ -222,6 +222,9 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) (*e
 		if _, err := tx.Session.Delete().Where(session.UserID(t.UserID)).Exec(ctx); err != nil {
 			return err
 		}
+		if err := dropAPITokens(ctx, tx, t.UserID); err != nil {
+			return err
+		}
 		u, err = tx.User.UpdateOneID(t.UserID).SetPasswordHash(hash).SetUpdatedAt(s.Now()).Save(ctx)
 		return err
 	})

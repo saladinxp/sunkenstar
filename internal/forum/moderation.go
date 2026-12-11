@@ -592,6 +592,11 @@ func (s *Service) SetRole(ctx context.Context, actor *ent.User, userID int, role
 		if u, err = up.Save(ctx); err != nil {
 			return err
 		}
+		if old == user.RoleAdmin {
+			if err := dropAPITokens(ctx, tx, u.ID); err != nil {
+				return err
+			}
+		}
 		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionUserRole, targetUser: u.ID, subject: u.Username, detail: string(old) + " → " + string(role)})
 	})
 	return u, err

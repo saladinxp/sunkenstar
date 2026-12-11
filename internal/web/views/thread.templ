@@ -460,9 +460,7 @@ templ ModBar(d ThreadData) {
 					<input type="hidden" name="action" value="move"/>
 					<label for="mod-board">{ i18n.T(ctx, "mod.move") }</label>
 					<select id="mod-board" name="board">
-						for _, b := range d.Boards {
-							<option value={ itoa(b.ID) } selected?={ b.ID == d.Thread.BoardID }>{ b.Name }</option>
-						}
+						@boardSelectGroups(d.groups(), boardOptionOf(d.Thread.BoardID))
 					</select>
 					<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "mod.move_do") }</button>
 				</form>

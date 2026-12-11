@@ -1,0 +1,166 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// APIAdminPage 是后台的"API 令牌"：生成一个令牌交给 AI 助手或者脚本，看用过没有，不用了作废。
+templ APIAdminPage(p Page, d APIData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "api")
+			<div class="admin-main api-admin">
+				<p class="chip-mono">API</p>
+				<h1 class="form-title">{ i18n.T(ctx, "api.heading") }</h1>
+				<p class="inv-intro">
+					{ i18n.T(ctx, "api.intro") }
+					<a href="/api/v1" class="link-btn" target="_blank" rel="noopener">{ i18n.T(ctx, "api.doc") }</a>
+				</p>
+				if d.Msg != "" {
+					<p class="callout callout-ok" role="status">{ d.Msg }</p>
+				}
+				if !d.HTTPS {
+					<p class="callout callout-warn">{ i18n.T(ctx, "api.no_https") }</p>
+				}
+				if d.Token != "" {
+					@apiFresh(d)
+				}
+				<section id="new">
+					<div class="section-title">
+						@label("api.new", "NEW TOKEN")
+					</div>
+					<form method="post" action="/admin/api" class="card inv-new">
+						<div class="api-new-top">
+							@field("api-name", i18n.T(ctx, "api.name"), i18n.T(ctx, "api.name_hint"), errText(ctx, d.Errors, "name")) {
+								<input id="api-name" name="name" type="text" value={ d.Form.Name } maxlength={ itoa(forum.MaxAPITokenName) } required autocomplete="off"/>
+							}
+							@field("api-days", i18n.T(ctx, "api.expiry"), i18n.T(ctx, "api.expiry_hint"), errText(ctx, d.Errors, "days")) {
+								<select id="api-days" name="days">
+									for _, n := range forum.APITokenDays {
+										<option value={ itoa(n) } selected?={ n == d.Form.Days }>{ apiDaysText(ctx, n) }</option>
+									}
+								</select>
+							}
+						</div>
+						<fieldset class="api-scopes">
+							<legend>{ i18n.T(ctx, "api.scopes") }</legend>
+							for _, k := range forum.APIScopes {
+								<label class="api-scope">
+									<input type="checkbox" name="scope" value={ k } checked?={ d.Form.on(k) }/>
+									<span>
+										<b>{ i18n.T(ctx, "api.scope." + k) }</b>
+										<span class="hint">{ i18n.T(ctx, "api.scope." + k + "_hint") }</span>
+									</span>
+								</label>
+							}
+							<p class="hint">{ i18n.T(ctx, "api.scopes_hint") }</p>
+						</fieldset>
+						<div class="form-actions">
+							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "api.create") }</button>
+						</div>
+					</form>
+				</section>
+				<section id="list">
+					<div class="section-title">
+						@label("api.list", "TOKENS")
+						if len(d.Rows) > 0 {
+							<span class="inv-total">{ itoa(len(d.Rows)) }</span>
+						}
+					</div>
+					if len(d.Rows) == 0 {
+						<p class="empty">{ i18n.T(ctx, "api.empty") }</p>
+					} else {
+						<div class="card table-wrap">
+							<table class="table api-table">
+								<thead>
+									<tr>
+										<th>{ i18n.T(ctx, "api.name") }</th>
+										<th>{ i18n.T(ctx, "api.scopes") }</th>
+										<th>{ i18n.T(ctx, "api.used") }</th>
+										<th>{ i18n.T(ctx, "api.expiry") }</th>
+										<th></th>
+									</tr>
+								</thead>
+								<tbody>
+									for _, x := range d.Rows {
+										<tr class={ templ.KV("api-expired", forum.APITokenExpired(x, d.Now)) }>
+											<td>
+												<b class="api-name">{ x.Name }</b>
+												<code class="api-tail">…{ x.Tail }</code>
+												<span class="inv-meta">{ userName(ctx, x.Edges.User) } · { bakTime(x.CreatedAt) }</span>
+											</td>
+											<td>
+												<span class="api-tags">
+													for _, k := range forum.TokenScopes(x) {
+														<span class="tag">{ i18n.T(ctx, "api.scope." + k + "_tag") }</span>
+													}
+													if len(forum.TokenScopes(x)) == 0 {
+														<span class="tag">{ i18n.T(ctx, "api.scope.read") }</span>
+													}
+												</span>
+											</td>
+											<td class="bak-nowrap">
+												if x.LastUsedAt == nil {
+													<span class="muted">{ i18n.T(ctx, "api.unused") }</span>
+												} else {
+													{ bakTime(*x.LastUsedAt) }
+													<span class="inv-meta">{ x.LastIP }</span>
+												}
+											</td>
+											<td class="bak-nowrap">
+												if x.ExpiresAt == nil {
+													{ i18n.T(ctx, "inv.never") }
+												} else {
+													{ x.ExpiresAt.Local().Format("2006-01-02") }
+													if forum.APITokenExpired(x, d.Now) {
+														<span class="inv-meta">{ i18n.T(ctx, "inv.status.expired") }</span>
+													}
+												}
+											</td>
+											<td>
+												<form method="post" action={ templ.SafeURL(deleteAPIURL(x.ID)) } hx-post={ deleteAPIURL(x.ID) } hx-confirm={ i18n.T(ctx, "api.delete_confirm", x.Name) } hx-disabled-elt="find button" class="bak-act">
+													<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "inv.revoke") }</button>
+												</form>
+											</td>
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+					}
+				</section>
+			</div>
+		</div>
+	}
+}
+
+// apiFresh 是刚生成的令牌，只显示这一次。最上面是整段能直接发给 AI 的话。
+templ apiFresh(d APIData) {
+	<section class="card inv-fresh" aria-labelledby="api-fresh-title">
+		<div class="inv-fresh-head">
+			<h2 id="api-fresh-title">{ i18n.T(ctx, "api.fresh") }</h2>
+			@apiCopy("#api-handoff", "api.copy_msg")
+		</div>
+		<textarea id="api-handoff" class="inv-fresh-links api-handoff" rows="6" readonly data-select spellcheck="false" aria-label={ i18n.T(ctx, "api.fresh") }>{ d.handoff(ctx) }</textarea>
+		<p class="hint">{ i18n.T(ctx, "api.fresh_hint") }</p>
+		<div class="api-one">
+			<label for="api-token">{ i18n.T(ctx, "api.only_token") }</label>
+			<input id="api-token" type="text" value={ d.Token } readonly data-select spellcheck="false" autocomplete="off"/>
+			@apiCopy("#api-token", "api.copy")
+		</div>
+		<div class="api-one">
+			<label for="api-mcp">{ i18n.T(ctx, "api.mcp") }</label>
+			<input id="api-mcp" type="text" value={ d.mcpCommand() } readonly data-select spellcheck="false" autocomplete="off"/>
+			@apiCopy("#api-mcp", "api.copy")
+		</div>
+	</section>
+}
+
+templ apiCopy(from, key string) {
+	<button type="button" class="btn btn-ghost btn-sm inv-copy" data-copy={ from } hidden>
+		@copyGlyph()
+		<span class="inv-copy-label">{ i18n.T(ctx, key) }</span>
+		<span class="inv-copy-done">{ i18n.T(ctx, "inv.copied") }</span>
+	</button>
+}

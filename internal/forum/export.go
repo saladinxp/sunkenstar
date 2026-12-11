@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/checkin"
@@ -149,8 +150,9 @@ type exportLedger struct {
 }
 
 type exportLogin struct {
-	Kind      string     `json:"kind"` // passkey、phone，或者第三方网站的名字
+	Kind      string     `json:"kind"` // passkey、phone、two_factor、api_token，或者第三方网站的名字
 	Name      string     `json:"name"`
+	IP        string     `json:"ip,omitempty"` // API 令牌上次在哪里用的
 	CreatedAt time.Time  `json:"created_at"`
 	LastUsed  *time.Time `json:"last_used_at,omitempty"`
 }
@@ -499,6 +501,13 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 		return err
 	} else if tf != nil {
 		logins = append(logins, exportLogin{Kind: "two_factor", CreatedAt: tf.Since})
+	}
+	toks, err := db.APIToken.Query().Where(apitoken.UserID(u.ID)).Order(ent.Asc(apitoken.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, x := range toks {
+		logins = append(logins, exportLogin{Kind: "api_token", Name: x.Name, IP: x.LastIP, CreatedAt: x.CreatedAt, LastUsed: x.LastUsedAt})
 	}
 	if err := put("logins.json", logins); err != nil {
 		return err

@@ -183,16 +183,17 @@ func pageTitle(p Page) string {
 
 // ListData 是首页和版块页的主题列表。
 type ListData struct {
-	Board   *ent.Board  // 首页为 nil
-	Mods    []*ent.User // 版块页：这个版块的版块版主
-	Boards  []*ent.Board
-	Threads []*ent.Thread
-	Sort    forum.Sort
-	Page    int
-	HasMore bool
-	Stats   *forum.Stats  // 社区数字（一分钟缓存）
-	Hero    bool          // 首页第一页，显示欢迎区
-	Art     forum.HeroArt // 首屏插画，Image 为空时用默认的图案
+	Board    *ent.Board  // 首页为 nil
+	Mods     []*ent.User // 版块页：这个版块的版块版主
+	Boards   []*ent.Board
+	Sections []*ent.Section // 版块用到的分区
+	Threads  []*ent.Thread
+	Sort     forum.Sort
+	Page     int
+	HasMore  bool
+	Stats    *forum.Stats  // 社区数字（一分钟缓存）
+	Hero     bool          // 首页第一页，显示欢迎区
+	Art      forum.HeroArt // 首屏插画，Image 为空时用默认的图案
 
 	Hot     []*ent.Thread      // 潮汐风格侧栏的本周热议（一分钟缓存），别的风格是空
 	Checkin forum.CheckinState // 潮汐风格侧栏签到卡用的签到情况，没登录时是零值
@@ -265,6 +266,7 @@ type ThreadData struct {
 	ReplySolve bool // 回帖出错重新显示时，"同时标为已解决"是勾着的
 	Viewer     Viewer
 	Boards     []*ent.Board         // 版主移动主题时选版块用，其他人为空
+	Sections   []*ent.Section       // 上面这些版块用到的分区
 	People     int                  // 发过言的人数（楼主也算）
 	ReplyTo    *ent.Post            // 回复框正在回复的楼层（没开 JS 时点"回复""引用"，或者回帖出错重新显示时）
 	Comments   map[int]CommentBlock // 楼层 ID → 楼中楼
@@ -336,6 +338,7 @@ type SearchData struct {
 	Results   []*ent.Post // 楼层，带着主题、版块和作者
 	HasMore   bool
 	Boards    []*ent.Board
+	Sections  []*ent.Section // 版块用到的分区
 	Err       string
 }
 
@@ -1185,13 +1188,14 @@ func banDurations() []string { return forum.BanDurations }
 
 // NewThreadData 是发帖页。
 type NewThreadData struct {
-	Boards  []*ent.Board
-	Denied  map[int]*forum.BoardDenied // 版块 ID → 现在不能在那里发主题的原因，能发的不在里面
-	Rests   map[int]time.Time          // 版块 ID → 马上就到休息时间了，什么时候开始；还早的不在里面
-	BoardID int
-	Title   string
-	Body    string
-	Errors  map[string]string
+	Boards   []*ent.Board
+	Sections []*ent.Section             // 版块用到的分区
+	Denied   map[int]*forum.BoardDenied // 版块 ID → 现在不能在那里发主题的原因，能发的不在里面
+	Rests    map[int]time.Time          // 版块 ID → 马上就到休息时间了，什么时候开始；还早的不在里面
+	BoardID  int
+	Title    string
+	Body     string
+	Errors   map[string]string
 	// 投票（发帖页折起来的"加个投票"）：出错重新显示时把填过的带回来
 	PollOpen     bool
 	PollQuestion string
@@ -1639,6 +1643,8 @@ type AdminData struct {
 	Logs      []*ent.ModLog // 最近的管理日志
 	Stats     forum.Stats
 	Boards    []*ent.Board
+	Sections  []*ent.Section      // 所有分区，空的也有
+	Section   SectionForm         // 没保存成的分区
 	BoardMods map[int][]*ent.User // 每个版块的版块版主
 	DB        string
 	Form      BoardForm
@@ -1922,6 +1928,7 @@ func notesHTML(src string) string {
 type BoardForm struct {
 	Slug, Name, Description, Color string
 	Position                       int
+	Section                        int // 分区，0 是没有
 	Anonymous                      bool
 	Help                           bool
 	ReplyToView                    bool // 能用"回复可见"

@@ -101,6 +101,9 @@ type Server struct {
 	sms      *smsSender // 发短信验证码，没配时为 nil（见 sms.go）
 	smsLimit *limiter   // 发短信（按 IP）
 
+	apiLimit     *limiter // 开放接口：对的令牌按令牌算，不对的按 IP 算
+	apiPostLimit *limiter // 用接口发帖、回帖（按令牌算）
+
 	captcha  *turnstile.Client // Cloudflare 的人机验证，配置里没有 key 时为 nil（见 captcha.go）
 	cfDown   atomic.Int64      // 到什么时候为止不放 Cloudflare 的验证框（核对不了以后），UnixNano
 	pics     *captcha.Maker    // 自带的图形验证码
@@ -168,6 +171,8 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		picLimit:     newLimiter(rate.Every(time.Second), 40),
 		smsLimit:     newLimiter(rate.Every(3*time.Minute), 10), // 手机上网的人常常好多人共用一个 IP，不能太紧
 		migrateLimit: newLimiter(rate.Every(6*time.Second), 20),
+		apiLimit:     newLimiter(rate.Every(500*time.Millisecond), 60),
+		apiPostLimit: newLimiter(rate.Every(5*time.Second), 30),
 		store:        store,
 		imgSem:       make(chan struct{}, 2),
 		hosts:        newCache[struct{}, map[string]bool](sharedTTL, 10, 1),
@@ -314,7 +319,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit, s.smsLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.apiPostLimit} {
 					l.cleanup(time.Hour)
 				}
 				if s.sms != nil {
@@ -531,6 +536,15 @@ func (s *Server) errorMsg(w http.ResponseWriter, r *http.Request, status int, bo
 }
 
 func (s *Server) errorPageWith(w http.ResponseWriter, r *http.Request, status int, titleKey, bodyKey string) {
+	if isAPI(r) {
+		// 走到这里的是还没进接口的：论坛正在搬家、程序崩了。调用的是程序，给 JSON。
+		code := map[int]string{http.StatusServiceUnavailable: "moving", http.StatusForbidden: "forbidden"}[status]
+		if code == "" {
+			code = "server"
+		}
+		s.apiFail(w, r, &apiError{status: status, code: code, key: bodyKey})
+		return
+	}
 	if isHTMX(r) {
 		w.WriteHeader(status)
 		return

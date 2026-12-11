@@ -58,12 +58,15 @@ templ museList(p Page, d ListData) {
 							<span class="num">{ itoa(d.Stats.Threads) }</span>
 						}
 					</a>
-					for _, b := range d.Boards {
-						<a href={ listURL(boardURL(b.Slug), d.Sort, 1) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
-							{ b.Name }
-							@boardLock(b)
-							<span class="num">{ itoa(b.ThreadCount) }</span>
-						</a>
+					for _, g := range d.groups() {
+						@sectionHead(g)
+						for _, b := range g.Boards {
+							<a href={ listURL(boardURL(b.Slug), d.Sort, 1) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+								{ b.Name }
+								@boardLock(b)
+								<span class="num">{ itoa(b.ThreadCount) }</span>
+							</a>
+						}
 					}
 				</nav>
 				@sortSeg(d)
@@ -81,25 +84,28 @@ templ museList(p Page, d ListData) {
 					<h3>{ i18n.T(ctx, "sidebar.boards") }</h3>
 				</header>
 				<nav class="w-boards">
-					for _, b := range d.Boards {
-						<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
-							<span class="w-board-bar" aria-hidden="true"></span>
-							<span class="w-board-text">
-								<b>
-									{ b.Name }
-									@boardLock(b)
-									if b.Anonymous {
-										<span class="w-board-anon" title={ i18n.T(ctx, "anon.board") }>
-											@anonMask(12)
-										</span>
+					for _, g := range d.groups() {
+						@sectionHead(g)
+						for _, b := range g.Boards {
+							<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+								<span class="w-board-bar" aria-hidden="true"></span>
+								<span class="w-board-text">
+									<b>
+										{ b.Name }
+										@boardLock(b)
+										if b.Anonymous {
+											<span class="w-board-anon" title={ i18n.T(ctx, "anon.board") }>
+												@anonMask(12)
+											</span>
+										}
+									</b>
+									if b.Description != "" {
+										<span>{ b.Description }</span>
 									}
-								</b>
-								if b.Description != "" {
-									<span>{ b.Description }</span>
-								}
-							</span>
-							<span class="w-board-num">{ fmtNum(ctx, b.ThreadCount) }</span>
-						</a>
+								</span>
+								<span class="w-board-num">{ fmtNum(ctx, b.ThreadCount) }</span>
+							</a>
+						}
 					}
 				</nav>
 			</section>
@@ -361,11 +367,14 @@ templ nanoList(p Page, d ListData) {
 		}
 		<nav class="seg n-boards">
 			<a href={ listURL("/", d.Sort, 1) } class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
-			for _, b := range d.Boards {
-				<a href={ listURL(boardURL(b.Slug), d.Sort, 1) } class={ templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
-					{ b.Name }
-					@boardLock(b)
-				</a>
+			for _, g := range d.groups() {
+				@sectionHead(g)
+				for _, b := range g.Boards {
+					<a href={ listURL(boardURL(b.Slug), d.Sort, 1) } class={ templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+						{ b.Name }
+						@boardLock(b)
+					</a>
+				}
 			}
 		</nav>
 		@sortSeg(d)
@@ -460,13 +469,16 @@ templ cleanList(p Page, d ListData) {
 			</nav>
 			@label("sidebar.boards", "BOARDS")
 			<nav class="side-nav">
-				for _, b := range d.Boards {
-					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
-						<span class="side-ico" aria-hidden="true"></span>
-						<span class="side-name">{ b.Name }</span>
-						@boardLock(b)
-						<span class="num">{ fmtNum(ctx, b.ThreadCount) }</span>
-					</a>
+				for _, g := range d.groups() {
+					@sectionHead(g)
+					for _, b := range g.Boards {
+						<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+							<span class="side-ico" aria-hidden="true"></span>
+							<span class="side-name">{ b.Name }</span>
+							@boardLock(b)
+							<span class="num">{ fmtNum(ctx, b.ThreadCount) }</span>
+						</a>
+					}
 				}
 			</nav>
 		</aside>
@@ -480,11 +492,14 @@ templ cleanList(p Page, d ListData) {
 			}
 			<nav class="board-strip">
 				<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
-				for _, b := range d.Boards {
-					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
-						{ b.Name }
-						@boardLock(b)
-					</a>
+				for _, g := range d.groups() {
+					@sectionHead(g)
+					for _, b := range g.Boards {
+						<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+							{ b.Name }
+							@boardLock(b)
+						</a>
+					}
 				}
 			</nav>
 			<div class="toolbar">
@@ -555,11 +570,14 @@ templ tideList(p Page, d ListData) {
 		<div class="tide-main">
 			<nav class="board-strip" aria-label={ i18n.T(ctx, "sidebar.boards") }>
 				<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "nav.all") }</a>
-				for _, b := range d.Boards {
-					<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
-						{ b.Name }
-						@boardLock(b)
-					</a>
+				for _, g := range d.groups() {
+					@sectionHead(g)
+					for _, b := range g.Boards {
+						<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+							{ b.Name }
+							@boardLock(b)
+						</a>
+					}
 				}
 			</nav>
 			@todayStrip(p, d.Today)
@@ -617,13 +635,16 @@ templ tideList(p Page, d ListData) {
 							<span class="tb-num">{ fmtNum(ctx, d.Stats.Threads) }</span>
 						}
 					</a>
-					for _, b := range d.Boards {
-						<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
-							<span class="tb-dot" aria-hidden="true"></span>
-							<span class="tb-name">{ b.Name }</span>
-							@boardLock(b)
-							<span class="tb-num">{ fmtNum(ctx, b.ThreadCount) }</span>
-						</a>
+					for _, g := range d.groups() {
+						@sectionHead(g)
+						for _, b := range g.Boards {
+							<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
+								<span class="tb-dot" aria-hidden="true"></span>
+								<span class="tb-name">{ b.Name }</span>
+								@boardLock(b)
+								<span class="tb-num">{ fmtNum(ctx, b.ThreadCount) }</span>
+							</a>
+						}
 					}
 				</nav>
 			</section>

@@ -90,6 +90,11 @@ func Position(v int) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldPosition, v))
 }
 
+// SectionID applies equality check predicate on the "section_id" field. It's identical to SectionIDEQ.
+func SectionID(v int) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldSectionID, v))
+}
+
 // Anonymous applies equality check predicate on the "anonymous" field. It's identical to AnonymousEQ.
 func Anonymous(v bool) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldAnonymous, v))
@@ -503,6 +508,46 @@ func PositionLT(v int) predicate.Board {
 // PositionLTE applies the LTE predicate on the "position" field.
 func PositionLTE(v int) predicate.Board {
 	return predicate.Board(sql.FieldLTE(FieldPosition, v))
+}
+
+// SectionIDEQ applies the EQ predicate on the "section_id" field.
+func SectionIDEQ(v int) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldSectionID, v))
+}
+
+// SectionIDNEQ applies the NEQ predicate on the "section_id" field.
+func SectionIDNEQ(v int) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldSectionID, v))
+}
+
+// SectionIDIn applies the In predicate on the "section_id" field.
+func SectionIDIn(vs ...int) predicate.Board {
+	return predicate.Board(sql.FieldIn(FieldSectionID, vs...))
+}
+
+// SectionIDNotIn applies the NotIn predicate on the "section_id" field.
+func SectionIDNotIn(vs ...int) predicate.Board {
+	return predicate.Board(sql.FieldNotIn(FieldSectionID, vs...))
+}
+
+// SectionIDGT applies the GT predicate on the "section_id" field.
+func SectionIDGT(v int) predicate.Board {
+	return predicate.Board(sql.FieldGT(FieldSectionID, v))
+}
+
+// SectionIDGTE applies the GTE predicate on the "section_id" field.
+func SectionIDGTE(v int) predicate.Board {
+	return predicate.Board(sql.FieldGTE(FieldSectionID, v))
+}
+
+// SectionIDLT applies the LT predicate on the "section_id" field.
+func SectionIDLT(v int) predicate.Board {
+	return predicate.Board(sql.FieldLT(FieldSectionID, v))
+}
+
+// SectionIDLTE applies the LTE predicate on the "section_id" field.
+func SectionIDLTE(v int) predicate.Board {
+	return predicate.Board(sql.FieldLTE(FieldSectionID, v))
 }
 
 // AnonymousEQ applies the EQ predicate on the "anonymous" field.

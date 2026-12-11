@@ -23,7 +23,7 @@ import (
 // robotsDisallow 是不让搜索引擎抓的地址：要登录的、只是切换外观和语言的链接、给页面脚本用的片段。
 var robotsDisallow = []string{
 	"/admin", "/new", "/login", "/register", "/forgot", "/reset/", "/verify", "/settings",
-	"/notifications", "/messages", "/wallet", "/search", "/oauth/", "/setup", "/migrate/", "/upload", "/live",
+	"/notifications", "/messages", "/wallet", "/search", "/oauth/", "/setup", "/migrate/", "/upload", "/live", "/api/",
 	"/lang/", "/skin/", "/theme/", "/mode/", "/density/", "/emoji/",
 	"/p/", "/t/*/new", "/t/*/poll", "/t/*/draw", "/t/*?by=", "/preview",
 }

@@ -1835,6 +1835,33 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .table th { padding: 10px 14px; background: var(--soft); color: var(--ink-3); font: 600 10.5px var(--mono); letter-spacing: .12em; text-align: left; text-transform: uppercase; white-space: nowrap; }
 .table td { padding: 10px 14px; border-top: 1px solid var(--line); }
 .table .num { text-align: right; }
+.table .sec-tr th { padding: 9px 14px; border-top: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 600 12.5px var(--sans); letter-spacing: 0; text-transform: none; }
+
+/* 分区：导航里一组版块前面的小标题。侧栏里单独一行，横着滑的标签里夹在中间。 */
+.nav-sec { display: block; padding: 12px 10px 4px; overflow: hidden; color: var(--ink-3); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.nav-sec:first-child { padding-top: 2px; }
+.board-strip .nav-sec, .n-boards .nav-sec, .m-filter .nav-sec { flex: none; align-self: center; padding: 0 2px 0 10px; overflow: visible; }
+.board-strip .nav-sec:first-child, .n-boards .nav-sec:first-child, .m-filter .nav-sec:first-child { padding-left: 2px; }
+
+/* 后台的分区：一行一个，名字和顺序直接改 */
+.sec-card { padding: 16px 18px; }
+.sec-card > .hint { margin: 0 0 12px; }
+.sec-list { display: grid; gap: 8px; margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--line); list-style: none; }
+.sec-list li { display: flex; align-items: flex-start; gap: 8px; }
+.sec-row { display: flex; flex: 1; align-items: flex-start; gap: 8px; min-width: 0; }
+.sec-name { flex: 1; min-width: 0; }
+.sec-row input { width: 100%; }
+.sec-row .sec-pos { flex: none; width: 84px; }
+.sec-row .btn { flex: none; align-self: flex-start; min-height: 42px; }
+.sec-count { flex: none; width: 92px; color: var(--ink-3); font-size: 12.5px; line-height: 42px; text-align: right; }
+.sec-del > summary { min-height: 42px; }
+.sec-del .act-pop { right: 0; left: auto; }
+@media (max-width: 640px) {
+  .sec-list li { flex-wrap: wrap; }
+  .sec-list .sec-row { flex-wrap: wrap; }
+  .sec-list .sec-name { flex-basis: 100%; }
+  .sec-count { flex: 1; width: auto; text-align: left; }
+}
 
 /* 邮件 */
 .mail-card { display: grid; gap: 8px; padding: 16px 18px 18px; }
@@ -3355,6 +3382,32 @@ a.post-edited:hover { color: var(--accent); }
 .inv-copy .inv-copy-done { display: none; }
 .inv-copy.copied .inv-copy-label { display: none; }
 .inv-copy.copied .inv-copy-done { display: inline; color: var(--p-green); }
+.api-new-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0 16px; }
+.api-scopes { margin: 2px 0 0; padding: 0; border: 0; min-width: 0; }
+.api-scopes legend { margin-bottom: 6px; padding: 0; font-size: 13px; font-weight: 600; }
+.api-scope { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; margin: 0; padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.api-scope input { margin: 4px 0 0; accent-color: var(--accent); }
+.api-scope b { display: block; font-weight: 600; }
+.api-scope b::first-letter { text-transform: uppercase; }
+.api-scope .hint { display: block; margin: 1px 0 0; font-weight: 400; }
+.api-scopes > .hint { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.api-handoff { white-space: pre-wrap; overflow-wrap: anywhere; }
+.api-one { display: grid; grid-template-columns: 12.5em minmax(0, 1fr) auto; gap: 10px; align-items: center; margin-top: 10px; }
+.api-one label { margin: 0; color: var(--ink-2); font-size: 13px; }
+.api-one input { min-width: 0; font: 12.5px var(--mono); text-overflow: ellipsis; }
+.api-one .btn { min-height: 38px; }
+.table.api-table { min-width: 620px; }
+.table.api-table td { vertical-align: top; }
+.api-name { overflow-wrap: anywhere; }
+.api-tail { margin-left: 6px; color: var(--ink-3); font-size: 12px; }
+.api-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.api-expired td:not(:last-child) { opacity: .55; }
+@media (max-width: 640px) {
+  .api-new-top { grid-template-columns: minmax(0, 1fr); }
+  .api-one { grid-template-columns: minmax(0, 1fr) auto; }
+  .api-one label { grid-column: 1 / -1; }
+  .api-handoff { min-height: 17em; }
+}
 .inv-total { margin-left: 8px; color: var(--ink-3); font: 600 11px var(--mono); }
 .section-title:has(.inv-total) { display: flex; align-items: baseline; }
 .section-title:has(.inv-total) .label { margin: 0; }

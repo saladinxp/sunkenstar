@@ -297,6 +297,25 @@ func syncTest(t *testing.T, fromDriver, fromDSN, toDriver, toDSN string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// 分区和 API 令牌：建了又删的、改过的都要跟过去。
+	sec, err := src.CreateSection(ctx, "同步期间的分区", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Board.UpdateOneID(boards[0].ID).SetSectionID(sec.ID).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	gone, err := src.CreateSection(ctx, "马上删掉的分区", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := src.DeleteSection(ctx, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	token, _, err := src.CreateAPIToken(ctx, admin, forum.APITokenInput{Name: "助手", Scopes: forum.APIScopes})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ups, _ := p.pull(1000)
 	if ups == 0 {
 		t.Fatal("应该写进去一些行")
@@ -376,6 +395,12 @@ func syncTest(t *testing.T, fromDriver, fromDSN, toDriver, toDSN string) {
 	// 序列要接着最大的 ID 往后发。
 	if err := p.ap.ResetSequences(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if secs, err := p.dst.Sections(ctx); err != nil || len(secs) != 1 || p.dst.DB().Board.GetX(ctx, boards[0].ID).SectionID != secs[0].ID {
+		t.Fatalf("新站的分区：%v %v", secs, err)
+	}
+	if x, err := p.dst.APITokenOf(ctx, token); err != nil || x == nil {
+		t.Fatalf("搬过来以后令牌不能用了：%v", err)
 	}
 	nt, err := p.dst.CreateThread(ctx, p.dst.DB().User.GetX(ctx, admin.ID), boards[0].ID, "新站的第一个帖子", "切换以后")
 	if err != nil {

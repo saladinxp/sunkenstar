@@ -18,9 +18,18 @@ var Palette = []string{"ink", "red", "orange", "gold", "green", "teal", "blue", 
 
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 
-// Boards 返回所有版块，按 position 排序。
+// Boards 返回所有版块：先按分区（没有分区的在最前面），再按 position 排序。
 func (s *Service) Boards(ctx context.Context) ([]*ent.Board, error) {
-	return s.db.Board.Query().Order(board.ByPosition(), board.ByID()).All(ctx)
+	bs, err := s.db.Board.Query().Order(board.ByPosition(), board.ByID()).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	secs, err := s.SectionsOf(ctx, bs)
+	if err != nil {
+		return nil, err
+	}
+	sortBySection(bs, secs)
+	return bs, nil
 }
 
 // BoardBySlug 按路径查找版块。
@@ -36,6 +45,7 @@ func (s *Service) BoardBySlug(ctx context.Context, slug string) (*ent.Board, err
 type BoardInput struct {
 	Slug, Name, Description, Color string
 	Position                       int
+	Section                        int  // 在哪个分区，0 是没有（见 sections.go）
 	Anonymous                      bool // 匿名版块：之后在这里发的新主题是匿名主题
 	Help                           bool // 求助版：之后在这里发的新主题都是求助帖
 	ReplyToView                    bool // 能用"回复可见"（见 replyonly.go）
@@ -146,10 +156,13 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 		} else if taken {
 			return FormError{"slug": "err.slug_taken"}
 		}
+		if err := sectionExists(ctx, tx, in.Section); err != nil {
+			return err
+		}
 		now := s.Now()
 		var err error
 		b, err = tx.Board.Create().
-			SetSlug(in.Slug).SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
+			SetSlug(in.Slug).SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).SetSectionID(in.Section).
 			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
 			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
 			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).
@@ -160,7 +173,7 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 	return b, err
 }
 
-// UpdateBoard 修改版块的名称、简介、颜色、排序、权限、发言时段、是不是匿名、是不是求助版、能不能用回复可见（管理员）。地址（slug）不能改。权限和回复可见改了马上生效。
+// UpdateBoard 修改版块的名称、简介、颜色、排序、分区、权限、发言时段、是不是匿名、是不是求助版、能不能用回复可见（管理员）。地址（slug）不能改。权限和回复可见改了马上生效。
 // 改成匿名、改成求助版（或者取消）只影响以后发的主题：已经发出去的主题是不是匿名，发帖时就定下来了，不会跟着变。
 func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.Board, error) {
 	fe := FormError{}
@@ -170,8 +183,11 @@ func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.
 	}
 	var b *ent.Board
 	err := s.tx(ctx, func(tx *ent.Tx) (err error) {
+		if err := sectionExists(ctx, tx, in.Section); err != nil {
+			return err
+		}
 		b, err = tx.Board.UpdateOneID(id).
-			SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
+			SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).SetSectionID(in.Section).
 			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
 			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
 			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).

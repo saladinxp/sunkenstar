@@ -9,10 +9,11 @@ import (
 
 // BoardEditData 是后台修改版块的页面。
 type BoardEditData struct {
-	Board   *ent.Board
-	Form    BoardForm
-	Errors  map[string]string
-	Palette []string
+	Board    *ent.Board
+	Form     BoardForm
+	Errors   map[string]string
+	Palette  []string
+	Sections []*ent.Section // 所有分区，选版块在哪个分区用
 
 	Mods    []*ent.User // 这个版块的版块版主
 	ModName string      // 添加版主出错时输入框里的用户名
@@ -60,6 +61,7 @@ templ BoardEditPage(p Page, d BoardEditData) {
 							}
 						</select>
 					}
+					@boardSectionField(d.Sections, d.Form.Section, d.Errors)
 					@boardAccessField(d.Form, d.Errors)
 					@boardHoursField(d.Form, d.Errors)
 					@boardAnonField(d.Form.Anonymous, true)

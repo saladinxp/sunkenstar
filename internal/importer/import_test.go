@@ -544,7 +544,9 @@ func TestImportAllBoards(t *testing.T) {
 	for _, c := range []struct {
 		src     Source
 		private []string
-	}{{discuz, []string{"版主办公室", "隐藏版"}}, {phpbb, []string{"Staff", "Locked room"}}} {
+		section string
+		in      int
+	}{{discuz, []string{"版主办公室", "隐藏版"}, "综合区", 5}, {phpbb, []string{"Staff", "Locked room"}, "Category", 4}} {
 		s, rep := importInto(t, c.src, Options{AllBoards: true})
 		if len(rep.PrivateBoards) != 0 {
 			t.Errorf("都导了，不该有没导的：%v", rep.PrivateBoards)
@@ -572,6 +574,23 @@ func TestImportAllBoards(t *testing.T) {
 		}
 		if len(staff) >= len(bs) {
 			t.Errorf("公开的版块也藏起来了：%v", staff)
+		}
+		// 旧论坛的分区跟着过来，子版块和上级在同一个分区。
+		secs, err := s.Sections(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(secs) != 1 || secs[0].Name != c.section {
+			t.Errorf("分区：%v", secs)
+		}
+		in := 0
+		for _, b := range bs {
+			if b.SectionID != 0 {
+				in++
+			}
+		}
+		if in != c.in {
+			t.Errorf("在分区里的有 %d 个版块，该是 %d 个", in, c.in)
 		}
 	}
 }

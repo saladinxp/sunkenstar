@@ -372,9 +372,13 @@ func movingOf(ctx context.Context) string {
 	return ""
 }
 
+// bearer 取出 Authorization: Bearer 后面的令牌，没有时是空的。同步密钥和 API 令牌都这样带。
 func bearer(r *http.Request) string {
-	key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	return key
+	kind, key, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+	if !strings.EqualFold(kind, "Bearer") {
+		return ""
+	}
+	return strings.TrimSpace(key)
 }
 
 // syncAuth 要求带上有效的同步密钥。

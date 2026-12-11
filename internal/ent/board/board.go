@@ -29,6 +29,8 @@ const (
 	FieldColor = "color"
 	// FieldPosition holds the string denoting the position field in the database.
 	FieldPosition = "position"
+	// FieldSectionID holds the string denoting the section_id field in the database.
+	FieldSectionID = "section_id"
 	// FieldAnonymous holds the string denoting the anonymous field in the database.
 	FieldAnonymous = "anonymous"
 	// FieldHelp holds the string denoting the help field in the database.
@@ -72,6 +74,7 @@ var Columns = []string{
 	FieldDescription,
 	FieldColor,
 	FieldPosition,
+	FieldSectionID,
 	FieldAnonymous,
 	FieldHelp,
 	FieldReplyToView,
@@ -115,6 +118,8 @@ var (
 	ColorValidator func(string) error
 	// DefaultPosition holds the default value on creation for the "position" field.
 	DefaultPosition int
+	// DefaultSectionID holds the default value on creation for the "section_id" field.
+	DefaultSectionID int
 	// DefaultAnonymous holds the default value on creation for the "anonymous" field.
 	DefaultAnonymous bool
 	// DefaultHelp holds the default value on creation for the "help" field.
@@ -261,6 +266,11 @@ func ByColor(opts ...sql.OrderTermOption) OrderOption {
 // ByPosition orders the results by the position field.
 func ByPosition(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPosition, opts...).ToFunc()
+}
+
+// BySectionID orders the results by the section_id field.
+func BySectionID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSectionID, opts...).ToFunc()
 }
 
 // ByAnonymous orders the results by the anonymous field.

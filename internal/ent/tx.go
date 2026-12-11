@@ -14,6 +14,8 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// APIToken is the client for interacting with the APIToken builders.
+	APIToken *APITokenClient
 	// AnonAlias is the client for interacting with the AnonAlias builders.
 	AnonAlias *AnonAliasClient
 	// Block is the client for interacting with the Block builders.
@@ -76,6 +78,8 @@ type Tx struct {
 	Report *ReportClient
 	// Salvage is the client for interacting with the Salvage builders.
 	Salvage *SalvageClient
+	// Section is the client for interacting with the Section builders.
+	Section *SectionClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// Setting is the client for interacting with the Setting builders.
@@ -235,6 +239,7 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.APIToken = NewAPITokenClient(tx.config)
 	tx.AnonAlias = NewAnonAliasClient(tx.config)
 	tx.Block = NewBlockClient(tx.config)
 	tx.Board = NewBoardClient(tx.config)
@@ -266,6 +271,7 @@ func (tx *Tx) init() {
 	tx.Reaction = NewReactionClient(tx.config)
 	tx.Report = NewReportClient(tx.config)
 	tx.Salvage = NewSalvageClient(tx.config)
+	tx.Section = NewSectionClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.Setting = NewSettingClient(tx.config)
 	tx.Thread = NewThreadClient(tx.config)
@@ -289,7 +295,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: AnonAlias.QueryXXX(), the query will be executed
+// applies a query, for example: APIToken.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

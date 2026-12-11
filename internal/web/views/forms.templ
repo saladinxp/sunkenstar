@@ -2,6 +2,7 @@ package views
 
 import (
 	"strconv"
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
@@ -48,9 +49,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 					<div class="field-pair">
 						@field("board", i18n.T(ctx, "new.board"), "", errText(ctx, d.Errors, "board")) {
 							<select id="board" name="board" required>
-								for _, b := range d.Boards {
-									<option value={ strconv.Itoa(b.ID) } selected?={ b == d.chosen() } disabled?={ !d.canPick(b) } data-anon?={ b.Anonymous } data-help?={ b.Help } data-hide?={ b.ReplyToView } { d.restAttrs(ctx, b)... }>{ d.option(ctx, b) }</option>
-								}
+								@boardSelectGroups(d.groups(), d.boardOption)
 							</select>
 						}
 						@field("title", i18n.T(ctx, "new.subject"), "", errText(ctx, d.Errors, "title")) {
@@ -591,4 +590,11 @@ templ EditPostPage(p Page, d EditData) {
 			@helpEditLine(d)
 		</div>
 	}
+}
+
+// boardOption 是发帖页版块下拉框里的一个选项：不能发主题的选不了，匿名版块、求助版、休息时间的记号给页面脚本用。
+func (d NewThreadData) boardOption(b *ent.Board) templ.Component { return newThreadOption(d, b) }
+
+templ newThreadOption(d NewThreadData, b *ent.Board) {
+	<option value={ itoa(b.ID) } selected?={ b == d.chosen() } disabled?={ !d.canPick(b) } data-anon?={ b.Anonymous } data-help?={ b.Help } data-hide?={ b.ReplyToView } { d.restAttrs(ctx, b)... }>{ d.option(ctx, b) }</option>
 }

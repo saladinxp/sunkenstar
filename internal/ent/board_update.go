@@ -113,6 +113,27 @@ func (_u *BoardUpdate) AddPosition(v int) *BoardUpdate {
 	return _u
 }
 
+// SetSectionID sets the "section_id" field.
+func (_u *BoardUpdate) SetSectionID(v int) *BoardUpdate {
+	_u.mutation.ResetSectionID()
+	_u.mutation.SetSectionID(v)
+	return _u
+}
+
+// SetNillableSectionID sets the "section_id" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableSectionID(v *int) *BoardUpdate {
+	if v != nil {
+		_u.SetSectionID(*v)
+	}
+	return _u
+}
+
+// AddSectionID adds value to the "section_id" field.
+func (_u *BoardUpdate) AddSectionID(v int) *BoardUpdate {
+	_u.mutation.AddSectionID(v)
+	return _u
+}
+
 // SetAnonymous sets the "anonymous" field.
 func (_u *BoardUpdate) SetAnonymous(v bool) *BoardUpdate {
 	_u.mutation.SetAnonymous(v)
@@ -450,6 +471,12 @@ func (_u *BoardUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedPosition(); ok {
 		_spec.AddField(board.FieldPosition, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.SectionID(); ok {
+		_spec.SetField(board.FieldSectionID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedSectionID(); ok {
+		_spec.AddField(board.FieldSectionID, field.TypeInt, value)
+	}
 	if value, ok := _u.mutation.Anonymous(); ok {
 		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)
 	}
@@ -636,6 +663,27 @@ func (_u *BoardUpdateOne) SetNillablePosition(v *int) *BoardUpdateOne {
 // AddPosition adds value to the "position" field.
 func (_u *BoardUpdateOne) AddPosition(v int) *BoardUpdateOne {
 	_u.mutation.AddPosition(v)
+	return _u
+}
+
+// SetSectionID sets the "section_id" field.
+func (_u *BoardUpdateOne) SetSectionID(v int) *BoardUpdateOne {
+	_u.mutation.ResetSectionID()
+	_u.mutation.SetSectionID(v)
+	return _u
+}
+
+// SetNillableSectionID sets the "section_id" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableSectionID(v *int) *BoardUpdateOne {
+	if v != nil {
+		_u.SetSectionID(*v)
+	}
+	return _u
+}
+
+// AddSectionID adds value to the "section_id" field.
+func (_u *BoardUpdateOne) AddSectionID(v int) *BoardUpdateOne {
+	_u.mutation.AddSectionID(v)
 	return _u
 }
 
@@ -1005,6 +1053,12 @@ func (_u *BoardUpdateOne) sqlSave(ctx context.Context) (_node *Board, err error)
 	}
 	if value, ok := _u.mutation.AddedPosition(); ok {
 		_spec.AddField(board.FieldPosition, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.SectionID(); ok {
+		_spec.SetField(board.FieldSectionID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedSectionID(); ok {
+		_spec.AddField(board.FieldSectionID, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.Anonymous(); ok {
 		_spec.SetField(board.FieldAnonymous, field.TypeBool, value)

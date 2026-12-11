@@ -6,6 +6,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// APIToken is the predicate function for apitoken builders.
+type APIToken func(*sql.Selector)
+
 // AnonAlias is the predicate function for anonalias builders.
 type AnonAlias func(*sql.Selector)
 
@@ -98,6 +101,9 @@ type Report func(*sql.Selector)
 
 // Salvage is the predicate function for salvage builders.
 type Salvage func(*sql.Selector)
+
+// Section is the predicate function for section builders.
+type Section func(*sql.Selector)
 
 // Session is the predicate function for session builders.
 type Session func(*sql.Selector)

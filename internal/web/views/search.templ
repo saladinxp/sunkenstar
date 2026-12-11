@@ -20,9 +20,7 @@ templ SearchPage(p Page, d SearchData) {
 				<div class="search-opts">
 					<select name="board" aria-label={ i18n.T(ctx, "search.board") }>
 						<option value="">{ i18n.T(ctx, "search.all_boards") }</option>
-						for _, b := range d.Boards {
-							<option value={ itoa(b.ID) } selected?={ b.ID == d.BoardID }>{ b.Name }</option>
-						}
+						@boardSelectGroups(d.groups(), boardOptionOf(d.BoardID))
 					</select>
 					<select name="when" aria-label={ i18n.T(ctx, "search.when") }>
 						<option value="">{ i18n.T(ctx, "search.any_time") }</option>

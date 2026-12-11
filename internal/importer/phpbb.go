@@ -124,16 +124,21 @@ func (b *PhpBB) Boards(ctx context.Context) ([]Board, error) {
 		return nil, err
 	}
 	var out []Board
-	err = each(ctx, b.DB, "SELECT forum_id, forum_type, forum_name, forum_desc, forum_desc_uid, forum_password FROM "+b.t("forums")+" ORDER BY left_id", func(r *sql.Rows) error {
-		var id, typ int
+	section := map[int]string{} // 版块或者分类 → 它在哪个分类下面（分类是它自己）。按 left_id 排，上级都在前面
+	err = each(ctx, b.DB, "SELECT forum_id, parent_id, forum_type, forum_name, forum_desc, forum_desc_uid, forum_password FROM "+b.t("forums")+" ORDER BY left_id", func(r *sql.Rows) error {
+		var id, parent, typ int
 		var name, desc, uid, pass string
-		if err := r.Scan(&id, &typ, &name, &desc, &uid, &pass); err != nil {
+		if err := r.Scan(&id, &parent, &typ, &name, &desc, &uid, &pass); err != nil {
 			return err
+		}
+		section[id] = section[parent]
+		if typ == 0 {
+			section[id] = html.UnescapeString(name)
 		}
 		if typ != 1 {
 			return nil // 分类和链接
 		}
-		bd := Board{ID: id, Name: html.UnescapeString(name), Description: cleanLine(plainBBCode(phpbbText(desc, uid)))}
+		bd := Board{ID: id, Name: html.UnescapeString(name), Section: section[id], Description: cleanLine(plainBBCode(phpbbText(desc, uid)))}
 		bd.Private = pass != "" || (public != nil && !public[id])
 		out = append(out, bd)
 		return nil

@@ -36,6 +36,10 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	if d.Sections, err = s.svc.SectionsOf(ctx, d.Boards); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	status := http.StatusOK
 	title := i18n.T(ctx, "search.heading")
 	if d.Query != "" {

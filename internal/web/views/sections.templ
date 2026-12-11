@@ -1,0 +1,121 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// sectionHead 是导航里一组版块前面的分区名。
+templ sectionHead(g boardGroup) {
+	if g.Section != nil {
+		<span class="nav-sec">{ g.Section.Name }</span>
+	}
+}
+
+// boardSelectGroups 是下拉框里的版块：有分区的包一层 optgroup，option 画一个版块。
+templ boardSelectGroups(groups []boardGroup, option func(*ent.Board) templ.Component) {
+	for _, g := range groups {
+		if g.Section != nil {
+			<optgroup label={ g.Section.Name }>
+				for _, b := range g.Boards {
+					@option(b)
+				}
+			</optgroup>
+		} else {
+			for _, b := range g.Boards {
+				@option(b)
+			}
+		}
+	}
+}
+
+// boardOptionOf 是最平常的一个选项：版块名，选中 chosen。
+func boardOptionOf(chosen int) func(*ent.Board) templ.Component {
+	return func(b *ent.Board) templ.Component { return boardOptionPlain(b, chosen) }
+}
+
+templ boardOptionPlain(b *ent.Board, chosen int) {
+	<option value={ itoa(b.ID) } selected?={ b.ID == chosen }>{ b.Name }</option>
+}
+
+// boardSectionField 是新建、修改版块时选分区。一个分区都没有时不显示。
+templ boardSectionField(secs []*ent.Section, chosen int, errs map[string]string) {
+	if len(secs) > 0 {
+		@field("section", i18n.T(ctx, "admin.section"), "", errText(ctx, errs, "section")) {
+			<select id="section" name="section">
+				<option value="0">{ i18n.T(ctx, "admin.section_none") }</option>
+				for _, x := range secs {
+					<option value={ itoa(x.ID) } selected?={ x.ID == chosen }>{ x.Name }</option>
+				}
+			</select>
+		}
+	}
+}
+
+// sectionsPanel 是管理页的"分区"：一行一个，名字和顺序直接改；最下面一行新建。
+templ sectionsPanel(d AdminData) {
+	<section id="sections">
+		<div class="section-title">
+			@label("admin.sections", "SECTIONS")
+		</div>
+		<div class="card sec-card">
+			<p class="hint">{ i18n.T(ctx, "admin.sections_intro") }</p>
+			if len(d.Sections) > 0 {
+				<ul class="sec-list">
+					for _, x := range d.Sections {
+						<li id={ "section-" + itoa(x.ID) }>
+							<form method="post" action={ templ.SafeURL("/admin/sections/" + itoa(x.ID)) } class="sec-row">
+								@sectionInputs(d.secName(x), d.secPos(x), d.secErrs(x.ID), itoa(x.ID))
+								<span class="sec-count">{ i18n.T(ctx, "admin.section_boards", d.boardsIn(x.ID)) }</span>
+								<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "admin.save") }</button>
+							</form>
+							<details class="act-menu emo-del-menu sec-del">
+								<summary class="btn btn-ghost btn-sm emo-del-btn">{ i18n.T(ctx, "admin.section_delete") }</summary>
+								<div class="act-pop">
+									<p class="act-pop-title">{ i18n.T(ctx, "admin.section_delete_q", x.Name) }</p>
+									<p>{ i18n.T(ctx, "admin.section_delete_note") }</p>
+									<form method="post" action={ templ.SafeURL("/admin/sections/" + itoa(x.ID) + "/delete") }>
+										<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "admin.section_delete_yes") }</button>
+									</form>
+								</div>
+							</details>
+						</li>
+					}
+				</ul>
+			}
+			<form method="post" action="/admin/sections" class="sec-row sec-new">
+				if d.Section.ID == 0 {
+					@sectionInputs(d.Section.Name, d.Section.Pos, d.Section.Errors, "new")
+				} else {
+					@sectionInputs("", "", nil, "new")
+				}
+				<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "admin.section_new") }</button>
+			</form>
+		</div>
+	</section>
+}
+
+// sectionInputs 是分区的名字和顺序两个输入框。顺序空着时排在最后。
+templ sectionInputs(name, pos string, errs map[string]string, id string) {
+	<span class="sec-name">
+		<input
+			name="name"
+			type="text"
+			value={ name }
+			required
+			maxlength={ itoa(forum.MaxSectionName) }
+			autocomplete="off"
+			placeholder={ i18n.T(ctx, "admin.section_ph") }
+			aria-label={ i18n.T(ctx, "admin.section_name") }
+			if errs["name"] != "" {
+				aria-invalid="true"
+				aria-describedby={ "sec-err-" + id }
+			}
+		/>
+		if e := errText(ctx, errs, "name"); e != "" {
+			<span class="field-err" id={ "sec-err-" + id }>{ e }</span>
+		}
+	</span>
+	<input class="sec-pos" name="position" type="number" value={ pos } min="-9999" max="9999" placeholder={ i18n.T(ctx, "admin.position") } aria-label={ i18n.T(ctx, "admin.position") }/>
+}

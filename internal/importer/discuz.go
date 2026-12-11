@@ -196,18 +196,18 @@ func (d *Discuz) Boards(ctx context.Context) ([]Board, error) {
 	// 按首页的顺序：分区 → 版块 → 子版块。
 	var out []Board
 	added := map[int]bool{}
-	var addForum func(x row, parentPrivate bool)
-	addForum = func(x row, parentPrivate bool) {
+	var addForum func(x row, section string, parentPrivate bool)
+	addForum = func(x row, section string, parentPrivate bool) {
 		if added[x.fid] {
 			return
 		}
 		added[x.fid] = true
 		b := board(x)
-		b.Private = b.Private || parentPrivate
+		b.Section, b.Private = section, b.Private || parentPrivate
 		out = append(out, b)
 		for _, s := range rows {
 			if s.typ == "sub" && s.fup == x.fid {
-				addForum(s, b.Private)
+				addForum(s, section, b.Private)
 			}
 		}
 	}
@@ -217,14 +217,14 @@ func (d *Discuz) Boards(ctx context.Context) ([]Board, error) {
 		}
 		for _, f := range rows {
 			if f.typ == "forum" && f.fup == g.fid {
-				addForum(f, false)
+				addForum(f, html.UnescapeString(g.name), false)
 			}
 		}
 	}
 	// 不在任何分区下的版块、找不到上级的子版块。
 	for _, f := range rows {
 		if f.typ == "forum" || f.typ == "sub" {
-			addForum(f, f.typ == "sub" && byID[f.fup].fid != 0 && private(byID[f.fup]))
+			addForum(f, "", f.typ == "sub" && byID[f.fup].fid != 0 && private(byID[f.fup]))
 		}
 	}
 	return out, nil

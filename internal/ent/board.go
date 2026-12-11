@@ -31,6 +31,8 @@ type Board struct {
 	Color string `json:"color,omitempty"`
 	// Position holds the value of the "position" field.
 	Position int `json:"position,omitempty"`
+	// SectionID holds the value of the "section_id" field.
+	SectionID int `json:"section_id,omitempty"`
 	// Anonymous holds the value of the "anonymous" field.
 	Anonymous bool `json:"anonymous,omitempty"`
 	// Help holds the value of the "help" field.
@@ -82,7 +84,7 @@ func (*Board) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case board.FieldAnonymous, board.FieldHelp, board.FieldReplyToView:
 			values[i] = new(sql.NullBool)
-		case board.FieldID, board.FieldPosition, board.FieldMinLevel, board.FieldMinDays, board.FieldThreadCount:
+		case board.FieldID, board.FieldPosition, board.FieldSectionID, board.FieldMinLevel, board.FieldMinDays, board.FieldThreadCount:
 			values[i] = new(sql.NullInt64)
 		case board.FieldSlug, board.FieldName, board.FieldDescription, board.FieldColor, board.FieldViewAccess, board.FieldThreadAccess, board.FieldReplyAccess, board.FieldHours:
 			values[i] = new(sql.NullString)
@@ -150,6 +152,12 @@ func (_m *Board) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field position", values[i])
 			} else if value.Valid {
 				_m.Position = int(value.Int64)
+			}
+		case board.FieldSectionID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field section_id", values[i])
+			} else if value.Valid {
+				_m.SectionID = int(value.Int64)
 			}
 		case board.FieldAnonymous:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -272,6 +280,9 @@ func (_m *Board) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("position=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Position))
+	builder.WriteString(", ")
+	builder.WriteString("section_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.SectionID))
 	builder.WriteString(", ")
 	builder.WriteString("anonymous=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Anonymous))

@@ -182,6 +182,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /density/{density}", s.setDensity)
 
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.admin))
+	mux.HandleFunc("POST /admin/sections", s.requireAdmin(s.createSection))
+	mux.HandleFunc("POST /admin/sections/{id}", s.requireAdmin(s.updateSection))
+	mux.HandleFunc("POST /admin/sections/{id}/delete", s.requireAdmin(s.deleteSection))
 	mux.HandleFunc("POST /admin/boards", s.requireAdmin(s.createBoard))
 	mux.HandleFunc("GET /admin/boards/{id}", s.requireAdmin(s.boardEdit))
 	mux.HandleFunc("POST /admin/boards/{id}", s.requireAdmin(s.boardUpdate))
@@ -200,6 +203,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/emoji/packs/{id}/upload", s.requireAdmin(s.emojiUpload))
 	mux.HandleFunc("POST /admin/emoji/items/{id}/rename", s.requireAdmin(s.emojiRename))
 	mux.HandleFunc("POST /admin/emoji/items/{id}/delete", s.requireAdmin(s.emojiDelete))
+	mux.HandleFunc("GET /admin/api", s.requireAdmin(s.apiAdmin))
+	mux.HandleFunc("POST /admin/api", s.requireAdmin(s.confirm("confirm.api", s.apiCreate)))
+	mux.HandleFunc("POST /admin/api/{id}/delete", s.requireAdmin(s.apiDelete))
+	s.apiRoutes(mux)
 	mux.HandleFunc("GET /admin/invites", s.requireAdmin(s.invitesAdmin))
 	mux.HandleFunc("POST /admin/invites", s.requireAdmin(s.inviteCreate))
 	mux.HandleFunc("POST /admin/invites/mode", s.requireAdmin(s.inviteModeSave))
@@ -339,6 +346,10 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 		return
 	}
 	if d.Boards, err = s.svc.BoardsFor(ctx, me); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Sections, err = s.svc.SectionsOf(ctx, d.Boards); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -597,6 +608,10 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		d.Boards = slices.DeleteFunc(d.Boards, func(b *ent.Board) bool {
 			return b.ID != t.BoardID && !s.svc.CanMoveTo(v.User, b)
 		})
+		if d.Sections, err = s.svc.SectionsOf(ctx, d.Boards); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
 	}
 	// 1 楼给搜索引擎和分享卡片用（描述、配图、结构化数据），第一页以外另外查一次。
 	if hasOP && posts[0].DeletedAt == nil {
@@ -902,6 +917,9 @@ func (s *Server) boardsToPost(ctx context.Context, d *views.NewThreadData) error
 	me := currentUser(ctx)
 	var err error
 	if d.Boards, err = s.svc.ViewableBoards(ctx, me); err != nil {
+		return err
+	}
+	if d.Sections, err = s.svc.SectionsOf(ctx, d.Boards); err != nil {
 		return err
 	}
 	site, err := s.svc.HoursSettings(ctx)
@@ -1434,6 +1452,11 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 		s.serverError(w, r, err)
 		return
 	}
+	secs, err := s.svc.Sections(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	logs, _, err := s.svc.ModLogs(ctx, 1, 10)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -1449,7 +1472,7 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 		s.log.Error("读首屏插画设置失败", "err", err)
 	}
 	d := views.AdminData{
-		Stats: *stats, Boards: boards, BoardMods: mods, DB: s.svc.Dialect(),
+		Stats: *stats, Boards: boards, Sections: secs, BoardMods: mods, DB: s.svc.Dialect(),
 		Form: views.BoardForm{Color: "ink", Week: forum.WeekText(forum.DefaultWeek())}, Palette: forum.Palette,
 		Update: s.updateData(),
 		Backup: s.backupData(r),
@@ -1519,7 +1542,7 @@ func boardFormOf(b *ent.Board) views.BoardForm {
 		week = forum.DefaultWeek()
 	}
 	return views.BoardForm{
-		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView,
+		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Section: b.SectionID, Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView,
 		View: string(b.ViewAccess), Thread: string(b.ThreadAccess), Reply: string(b.ReplyAccess),
 		MinLevel: b.MinLevel, MinDays: b.MinDays,
 		Hours: mode, Week: forum.WeekText(week),
@@ -1546,6 +1569,7 @@ func readBoardForm(r *http.Request) views.BoardForm {
 		Description: r.PostFormValue("description"),
 		Color:       r.PostFormValue("color"),
 		Position:    atoi(r.PostFormValue("position"), 0),
+		Section:     atoi(r.PostFormValue("section"), 0),
 		Anonymous:   r.PostFormValue("anonymous") == "1",
 		Help:        r.PostFormValue("help") == "1",
 		ReplyToView: r.PostFormValue("reply_to_view") == "1",
@@ -1561,7 +1585,7 @@ func readBoardForm(r *http.Request) views.BoardForm {
 
 func boardInput(f views.BoardForm) forum.BoardInput {
 	return forum.BoardInput{
-		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Position: f.Position, Anonymous: f.Anonymous, Help: f.Help, ReplyToView: f.ReplyToView,
+		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Position: f.Position, Section: f.Section, Anonymous: f.Anonymous, Help: f.Help, ReplyToView: f.ReplyToView,
 		View: board.ViewAccess(f.View), Thread: board.ThreadAccess(f.Thread), Reply: board.ReplyAccess(f.Reply),
 		MinLevel: f.MinLevel, MinDays: f.MinDays,
 		Hours: f.Hours, Week: f.Week,
@@ -1572,6 +1596,10 @@ func boardInput(f views.BoardForm) forum.BoardInput {
 func (s *Server) renderBoardEdit(w http.ResponseWriter, r *http.Request, status int, d views.BoardEditData) {
 	var err error
 	if d.Mods, err = s.svc.BoardMods(r.Context(), d.Board.ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Sections, err = s.svc.Sections(r.Context()); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

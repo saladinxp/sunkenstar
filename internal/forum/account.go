@@ -105,6 +105,7 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 		dels := []func() (int, error){
 			func() (int, error) { return tx.Session.Delete().Where(session.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.UserToken.Delete().Where(usertoken.UserID(id)).Exec(ctx) },
+			func() (int, error) { return 0, dropAPITokens(ctx, tx, id) },
 			func() (int, error) { return tx.Passkey.Delete().Where(passkey.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.TwoFactor.Delete().Where(twofactor.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.Identity.Delete().Where(identity.UserID(id)).Exec(ctx) },

@@ -51,7 +51,8 @@ type Board struct {
 	Slug        string // 想用的地址（Flarum 标签的 slug），不合适时用 f{ID}
 	Name        string
 	Description string
-	Private     bool // 不是所有人都能看：默认不导入；要导入的话，导进来只有版主看得到，免得把内部讨论公开出去
+	Section     string // 在旧论坛的哪个分区（Discuz 的分区、phpBB 的分类），没有时空着
+	Private     bool   // 不是所有人都能看：默认不导入；要导入的话，导进来只有版主看得到，免得把内部讨论公开出去
 }
 
 // Thread 是旧论坛的一个主题。BoardID 为 0 表示没有版块（Flarum 没打标签的讨论）。
@@ -364,8 +365,9 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 	}
 	type boardRow struct {
 		Board
-		position, threads int
+		position, threads, section int
 	}
+	var sections []string // 按出现的顺序，ID 是位置加一
 	var kept []*boardRow
 	keptByID := map[int]*boardRow{}
 	private := map[int]bool{}
@@ -397,6 +399,15 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 		}
 		b.Description = truncBytes(cleanLine(b.Description), 600)
 		r := &boardRow{Board: b, position: i + 1}
+		if name := cleanLine(b.Section); name != "" {
+			if utf8.RuneCountInString(name) > forum.MaxSectionName {
+				name = string([]rune(name)[:forum.MaxSectionName])
+			}
+			if r.section = slices.Index(sections, name) + 1; r.section == 0 {
+				sections = append(sections, name)
+				r.section = len(sections)
+			}
+		}
 		kept = append(kept, r)
 		keptByID[b.ID] = r
 		x.boards[b.ID] = slug
@@ -542,7 +553,8 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 	// 6. 写备份包。
 	pw, err := backup.NewPackageWriter(w, x.Kind, opt.Version, []backup.Table{
 		{Name: "users", Columns: []string{"id", "created_at", "updated_at", "username", "username_key", "email", "password_hash", "role", "ban_kind", "ban_until", "ban_at", "email_verified"}},
-		{Name: "boards", Columns: []string{"id", "created_at", "updated_at", "slug", "name", "description", "position", "thread_count", "view_access"}},
+		{Name: "sections", Columns: []string{"id", "created_at", "updated_at", "name", "position"}},
+		{Name: "boards", Columns: []string{"id", "created_at", "updated_at", "slug", "name", "description", "position", "section_id", "thread_count", "view_access"}},
 		{Name: "threads", Columns: []string{"id", "created_at", "updated_at", "title", "board_id", "author_id", "reply_count", "reaction_count", "hot_score", "pinned", "locked", "last_post_at", "last_poster_id", "deleted_at", "featured_at"}},
 		{Name: "posts", Columns: []string{"id", "created_at", "updated_at", "thread_id", "author_id", "floor", "body", "body_html", "edited_at", "deleted_at"}},
 		{Name: "reactions", Columns: []string{"id", "post_id", "user_id", "emoji", "created_at"}},
@@ -576,6 +588,12 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 				}
 			}
 			rep.Users = len(users)
+		case "sections":
+			for i, name := range sections {
+				if err := pw.Row(i+1, now, now, name, (i+1)*10); err != nil {
+					return nil, err
+				}
+			}
 		case "boards":
 			slices.SortFunc(kept, func(a, b *boardRow) int { return cmp.Compare(a.ID, b.ID) })
 			for _, b := range kept {
@@ -584,7 +602,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 				if b.Private {
 					view = "staff"
 				}
-				if err := pw.Row(b.ID, now, now, b.Slug, b.Name, b.Description, b.position, b.threads, view); err != nil {
+				if err := pw.Row(b.ID, now, now, b.Slug, b.Name, b.Description, b.position, b.section, b.threads, view); err != nil {
 					return nil, err
 				}
 			}
