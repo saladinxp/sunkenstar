@@ -126,15 +126,25 @@ func (s *Server) policyPage(name string) http.HandlerFunc {
 	}
 }
 
-// policyDefault 是自带的默认文本（填上站名）。用着 Cloudflare 的人机验证时，隐私政策在最后一节（"变更"）前面加一节，
-// 说明那几个页面会连 Cloudflare：访客的浏览器信息交给了第三方，要写明。
+// policyDefault 是自带的默认文本（填上站名）。用着 Cloudflare 的人机验证、能用手机号登录时，隐私政策在最后一节（"变更"）前面
+// 各加一节，说明那几个页面会连 Cloudflare、手机号会交给短信服务商：访客的信息交给了第三方，要写明。
 func (s *Server) policyDefault(r *http.Request, name string) string {
 	ctx := r.Context()
 	src := i18n.T(ctx, "policy."+name+"_default", s.siteName(r))
-	if name != forum.PolicyPrivacy || !s.turnstileUsed(ctx) {
+	if name != forum.PolicyPrivacy {
 		return src
 	}
-	extra := i18n.T(ctx, "policy.privacy_turnstile")
+	var more []string
+	if s.turnstileUsed(ctx) {
+		more = append(more, i18n.T(ctx, "policy.privacy_turnstile"))
+	}
+	if s.sms != nil {
+		more = append(more, i18n.T(ctx, "policy.privacy_sms", i18n.T(ctx, "sms.company."+s.sms.client.Provider)))
+	}
+	if len(more) == 0 {
+		return src
+	}
+	extra := strings.Join(more, "\n\n")
 	if i := strings.LastIndex(src, "\n\n## "); i >= 0 {
 		return src[:i] + "\n\n" + extra + src[i:]
 	}

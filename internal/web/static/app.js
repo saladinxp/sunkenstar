@@ -1706,6 +1706,38 @@
     setInterval(tick, 1000);
   }
 
+  // ---- 手机号登录 ----
+  // [data-once] 的表单只交一次：发短信要等对方回话，连点两下的话，第二下会说"刚发过一条"，第一下的结果就看不到了。
+  // 后退回到这一页、等了很久没反应时恢复。
+  function sentForm(f, on) {
+    f.toggleAttribute("data-sent", on);
+    f.querySelectorAll("button[type=submit]").forEach(function (b) { b.classList.toggle("busy", on); });
+  }
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!f.hasAttribute || !f.hasAttribute("data-once")) return;
+    if (f.hasAttribute("data-sent")) { e.preventDefault(); return; }
+    sentForm(f, true);
+    setTimeout(function () { if (e.defaultPrevented) sentForm(f, false); }, 0); // 人机验证没做完，被别处拦下了
+    setTimeout(function () { sentForm(f, false); }, 20000);
+  });
+  window.addEventListener("pageshow", function (e) {
+    if (e.persisted) document.querySelectorAll("form[data-sent]").forEach(function (f) { sentForm(f, false); });
+  });
+
+  // "再发一条"按钮（[data-cooldown] 是还要等几秒）：数到 0 才能按。
+  document.querySelectorAll("button[data-cooldown]").forEach(function (b) {
+    var text = b.textContent, until = Date.now() + Number(b.getAttribute("data-cooldown")) * 1000;
+    var tick = function () {
+      var n = Math.ceil((until - Date.now()) / 1000);
+      b.disabled = n > 0;
+      b.textContent = n > 0 ? b.getAttribute("data-msg").replace("{n}", n) : text;
+      if (n <= 0) clearInterval(timer);
+    };
+    var timer = setInterval(tick, 500);
+    tick();
+  });
+
   // ---- 人机验证 ----
   // 图形验证码（[data-captcha-pic]）：填满 5 个数字先问服务器一句对不对，不对就地换一张，
   // 不用等整张表单交上去再退回来、密码重输。交表单时服务器还会核对一遍。

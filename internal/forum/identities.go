@@ -19,6 +19,9 @@ import (
 // 第三方账号（OAuth）的绑定和登录。和对方网站打交道（跳转、换令牌、读用户信息）在网页层做，
 // 这里只管：这个第三方账号是谁的、绑定和解绑、用它注册新账号。
 //
+// 手机号也当成一种第三方账号存在这里：provider 是 phone，subject 是 +86 开头的完整号码，login 是打了码的
+// （138****0000，页面上只显示它）。号码是不是他的，由网页层发短信验证码核对过。
+//
 // 用第三方账号注册的人没有密码。一个人至少要留一种登录方式（密码、Passkey、第三方账号），
 // 解绑最后一个第三方账号、删掉最后一个 Passkey 时会被拦下。
 
@@ -30,6 +33,9 @@ const (
 	Google  = "google"
 	Discord = "discord"
 )
+
+// Phone 是手机号（短信验证码登录）。它不是网站，不在 Providers 里。
+const Phone = "phone"
 
 // Providers 是支持的第三方网站，按登录页上的顺序。
 var Providers = []string{QQ, WeChat, GitHub, Google, Discord}
@@ -103,7 +109,8 @@ func (s *Service) Identities(ctx context.Context, userID int) ([]*ent.Identity, 
 }
 
 // LinkIdentity 把第三方账号绑定到用户。这个账号已经绑定了别人时返回 form=err.oauth_taken；
-// 这个人在这个网站已经绑了另一个账号时返回 form=err.oauth_has。再绑一次同一个账号不算错。
+// 这个人在这个网站已经绑了另一个账号时返回 form=err.oauth_has，手机号则直接换成新的（旧号码多半已经不用了）。
+// 再绑一次同一个账号不算错。
 func (s *Service) LinkIdentity(ctx context.Context, u *ent.User, in Identity) error {
 	in.Normalize()
 	return s.tx(ctx, func(tx *ent.Tx) error {
@@ -119,10 +126,17 @@ func (s *Service) LinkIdentity(ctx context.Context, u *ent.User, in Identity) er
 		case !ent.IsNotFound(err):
 			return err
 		}
-		if has, err := tx.Identity.Query().Where(identity.UserID(u.ID), identity.Provider(in.Provider)).Exist(ctx); err != nil {
+		old, err := tx.Identity.Query().Where(identity.UserID(u.ID), identity.Provider(in.Provider)).Only(ctx)
+		switch {
+		case ent.IsNotFound(err):
+		case err != nil:
 			return err
-		} else if has {
+		case in.Provider != Phone:
 			return FormError{"form": "err.oauth_has"}
+		default:
+			if err := tx.Identity.DeleteOne(old).Exec(ctx); err != nil {
+				return err
+			}
 		}
 		err = tx.Identity.Create().SetUserID(u.ID).SetProvider(in.Provider).SetSubject(in.Subject).
 			SetLogin(in.Login).SetCreatedAt(s.Now()).Exec(ctx)

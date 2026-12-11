@@ -95,9 +95,12 @@ func newOAuthProviders(cfg *config.Config) map[string]*oauthProvider {
 	return out
 }
 
-// oauthButtons 是登录页、注册页上的第三方登录按钮。
+// oauthButtons 是登录页、注册页上的第三方登录按钮，配好了短信时最前面是手机号。
 func (s *Server) oauthButtons(next string) []views.OAuthButton {
 	var out []views.OAuthButton
+	if s.sms != nil {
+		out = append(out, views.OAuthButton{Provider: forum.Phone, URL: views.PhonePath(false) + "?next=" + url.QueryEscape(next)})
+	}
 	for _, name := range forum.Providers {
 		if s.oauth[name] != nil {
 			out = append(out, views.OAuthButton{Provider: name, URL: "/oauth/" + name + "?next=" + url.QueryEscape(next)})
@@ -122,7 +125,7 @@ func (s *Server) oauthStatus() []views.OAuthStatus {
 	return out
 }
 
-// 跳回登录页或设置页时带的错误代码，第三方登录和两步验证共用（只认这几个，免得别人拼地址显示任意的话）。
+// 跳回登录页或设置页时带的错误代码，第三方登录、手机号登录和两步验证共用（只认这几个，免得别人拼地址显示任意的话）。
 var oauthErrs = map[string]string{
 	"cancelled": "err.oauth_cancelled",
 	"failed":    "err.oauth_failed",
@@ -134,8 +137,20 @@ var oauthErrs = map[string]string{
 	"closed":    "err.oauth_closed",
 	"scan":      "err.oauth_scan",
 	"scan_link": "err.oauth_scan_link",
+
+	phoneErr + "taken":  "err.phone_taken",
+	phoneErr + "closed": "err.phone_closed",
+
 	"2fa":       "err.2fa_expired",
 	"2fa_tries": "err.2fa_tries",
+}
+
+// identityAnchor 是这种账号在设置页的哪一节。
+func identityAnchor(provider string) string {
+	if provider == forum.Phone {
+		return "#phone"
+	}
+	return "#oauth"
 }
 
 // oauthErrCode 是 FormError 对应的错误代码。
@@ -159,7 +174,12 @@ func oauthBack(w http.ResponseWriter, r *http.Request, link bool, next, code str
 		if len(q) > 0 {
 			to += "?" + q.Encode()
 		}
-		http.Redirect(w, r, to+"#oauth", http.StatusSeeOther)
+		if strings.HasPrefix(code, phoneErr) {
+			to += "#phone"
+		} else {
+			to += "#oauth"
+		}
+		http.Redirect(w, r, to, http.StatusSeeOther)
 		return
 	}
 	q.Set("next", next)
@@ -279,19 +299,32 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		oauthBack(w, r, link, cer.next, "failed")
 		return
 	}
+	s.finishIdentity(w, r, cer, in, suggest)
+}
 
-	if link {
+// finishIdentity 在确认了这个第三方账号（或者手机号）是他的以后调用：绑定、登录，或者去起个名字注册。
+// cer.userID 是来绑定的人，登录的是 0。
+func (s *Server) finishIdentity(w http.ResponseWriter, r *http.Request, cer *ceremony, in forum.Identity, suggest string) {
+	ctx := r.Context()
+	u := currentUser(ctx)
+	fail := func(link bool, next, code string) {
+		if in.Provider == forum.Phone && oauthErrs[phoneErr+code] != "" {
+			code = phoneErr + code // 手机号有自己的说法
+		}
+		oauthBack(w, r, link, next, code)
+	}
+	if cer.userID != 0 {
 		err := s.svc.LinkIdentity(ctx, u, in)
 		var fe forum.FormError
 		if errors.As(err, &fe) {
-			oauthBack(w, r, true, "", oauthErrCode(fe["form"]))
+			fail(true, "", oauthErrCode(fe["form"]))
 			return
 		}
 		if err != nil {
 			s.serverError(w, r, err)
 			return
 		}
-		http.Redirect(w, r, "/settings?linked="+p.name+"#oauth", http.StatusSeeOther)
+		http.Redirect(w, r, "/settings?linked="+in.Provider+identityAnchor(in.Provider), http.StatusSeeOther)
 		return
 	}
 	if u != nil {
@@ -318,7 +351,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		} else if mode == forum.RegisterClosed {
-			oauthBack(w, r, false, cer.next, "closed")
+			fail(false, cer.next, "closed")
 			return
 		}
 		if in.EmailOK {
@@ -326,7 +359,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 				s.serverError(w, r, err)
 				return
 			} else if taken {
-				oauthBack(w, r, false, cer.next, "email")
+				fail(false, cer.next, "email")
 				return
 			}
 		}
@@ -335,9 +368,9 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		key, ok := s.cer.put(&ceremony{kind: "signup", provider: p.name, ident: &in, name: name, next: cer.next, exp: time.Now().Add(oauthSignupTTL)})
+		key, ok := s.cer.put(&ceremony{kind: "signup", provider: in.Provider, ident: &in, name: name, next: cer.next, exp: time.Now().Add(oauthSignupTTL)})
 		if !ok {
-			oauthBack(w, r, false, cer.next, "rate")
+			fail(false, cer.next, "rate")
 			return
 		}
 		s.setOAuthCookie(w, r, key, oauthSignupTTL)
@@ -545,7 +578,11 @@ func (s *Server) oauthSignup(w http.ResponseWriter, r *http.Request) {
 			// 填表的时候站长关了注册。
 			s.cer.take(key)
 			s.setOAuthCookie(w, r, "", 0)
-			oauthBack(w, r, false, cer.next, "closed")
+			code := "closed"
+			if cer.provider == forum.Phone {
+				code = phoneErr + code
+			}
+			oauthBack(w, r, false, cer.next, code)
 			return
 		}
 		s.renderSignup(w, r, http.StatusUnprocessableEntity, cer, username, email, invite, fe)
@@ -578,14 +615,14 @@ func (s *Server) oauthUnlink(w http.ResponseWriter, r *http.Request) {
 	err := s.svc.UnlinkIdentity(ctx, currentUser(ctx), provider)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
-		s.renderSettings(w, r, http.StatusUnprocessableEntity, views.SettingsData{At: "oauth", Errors: fe})
+		s.renderSettings(w, r, http.StatusUnprocessableEntity, views.SettingsData{At: identityAnchor(provider)[1:], Errors: fe})
 		return
 	}
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/settings?unlinked="+url.QueryEscape(provider)+"#oauth", http.StatusSeeOther)
+	http.Redirect(w, r, "/settings?unlinked="+url.QueryEscape(provider)+identityAnchor(provider), http.StatusSeeOther)
 }
 
 // setPassword 是 POST /settings/password：改密码，没有密码的人设一个。改完以后别的设备都退出，这里重新登录。

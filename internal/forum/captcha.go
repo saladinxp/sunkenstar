@@ -26,6 +26,9 @@ const (
 	// 被刷的样子也一样（拿别人的邮箱狂发），所以后台不单列，跟着"找回密码"那一项开关；
 	// 动作名单独一个，找回密码页的令牌拿不到这里来用。
 	CaptchaLoginLink = "login_link"
+
+	// CaptchaPhone 是发短信验证码的表单。每条短信都要花钱，所以总是要验证，后台关不掉，也不列出来。
+	CaptchaPhone = "phone"
 )
 
 // CaptchaPlaces 是所有能用人机验证的地方，后台按这个顺序列出来。
@@ -64,6 +67,8 @@ func (c CaptchaSettings) On(place string) bool {
 		return c.Login
 	case CaptchaThread:
 		return c.Thread
+	case CaptchaPhone:
+		return true
 	}
 	return false
 }

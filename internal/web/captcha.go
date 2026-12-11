@@ -59,7 +59,7 @@ func (s *Server) turnstileUsed(ctx context.Context) bool {
 	if err != nil {
 		s.log.Error("读取人机验证的设置失败", "err", err)
 	}
-	return c.Any() && c.Kind != forum.CaptchaImage
+	return (c.Any() || s.sms != nil) && c.Kind != forum.CaptchaImage // 发短信验证码总是要验证
 }
 
 // captchaExempt 说明 u 发新主题时不用验证：管理员和版主（包括版块版主）。
@@ -164,7 +164,7 @@ func (s *Server) captchaCheck(w http.ResponseWriter, r *http.Request) {
 	place, answer := r.PostFormValue("place"), r.PostFormValue("answer")
 	status := http.StatusOK
 	switch {
-	case !slices.Contains(forum.CaptchaPlaces, place) && place != forum.CaptchaLoginLink:
+	case !slices.Contains(forum.CaptchaPlaces, place) && place != forum.CaptchaLoginLink && place != forum.CaptchaPhone:
 		status = http.StatusBadRequest
 	case !s.allow(s.picLimit, r):
 		status, out.Msg = http.StatusTooManyRequests, i18n.T(r.Context(), "err.rate_limited")
@@ -221,6 +221,7 @@ func (s *Server) renderCaptchaAdmin(w http.ResponseWriter, r *http.Request, c fo
 		SiteKey:    s.cfg.TurnstileSiteKey,
 		Settings:   c,
 		Saved:      saved,
+		SMS:        s.sms != nil,
 	}
 	s.render(w, r, http.StatusOK, views.CaptchaAdminPage(s.page(r, i18n.T(r.Context(), "captcha.heading")), d))
 }

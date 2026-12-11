@@ -1308,13 +1308,19 @@ func ProviderLabel(ctx context.Context, p string) string {
 		return "Google"
 	case forum.Discord:
 		return "Discord"
+	case forum.Phone:
+		return i18n.T(ctx, "oauth.phone")
 	}
 	return p
 }
 
 // providerText 是带着网站名的一句话，网站名是第一个参数。
 // 中文文案里网站名两边留着空格（"用 GitHub 登录"），名字是汉字时去掉（"用微信登录"）。
+// 手机号不是网站，套不进这些句子，用键后面加 _phone 的另一句。
 func providerText(ctx context.Context, key, provider string, args ...any) string {
+	if provider == forum.Phone {
+		return i18n.T(ctx, key+"_phone", args...)
+	}
 	const mark = "\x00"
 	out := i18n.T(ctx, key, append([]any{mark}, args...)...)
 	name := ProviderLabel(ctx, provider)
@@ -1332,13 +1338,14 @@ type SettingsData struct {
 	HasPassword bool         // 有密码：改密码、添加 Passkey 前要输当前密码
 	MaxPasskeys int
 	OAuth       []OAuthRow
+	Phone       OAuthRow             // 手机号：能不能用短信登录、绑的是哪个
 	TwoFactor   *forum.TwoFactorInfo // 两步验证，没打开时是 nil
 	Devices     []*ent.Session       // 还登录着的设备，最近用过的在前
 	MoreDevices int                  // 太多了没列出来的有几个
 	Device      int                  // 哪个是这台
 	Name        string               // 没开 JS 提交时保留填的 Passkey 名字
 
-	At            string // Notice 和 Errors 属于哪一节：password、twofactor、passkeys、oauth、devices……
+	At            string // Notice 和 Errors 属于哪一节：password、twofactor、passkeys、phone、oauth、devices……
 	TwoFactorForm string // 两步验证那一节里填错了验证码的是哪个小表单：recovery、off
 	Notice        string // 刚做完的事（i18n 键）
 	NoticeSite    string // 提示里说的是哪个第三方网站（绑定、解绑），没有时为空
@@ -1640,6 +1647,7 @@ type AdminData struct {
 	Update    UpdateData
 	Backup    BackupData
 	Mail      MailData
+	SMS       SMSData
 	OAuth     []OAuthStatus
 
 	Hero   HeroForm

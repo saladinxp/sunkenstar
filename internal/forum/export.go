@@ -149,7 +149,7 @@ type exportLedger struct {
 }
 
 type exportLogin struct {
-	Kind      string     `json:"kind"` // passkey，或者第三方网站的名字
+	Kind      string     `json:"kind"` // passkey、phone，或者第三方网站的名字
 	Name      string     `json:"name"`
 	CreatedAt time.Time  `json:"created_at"`
 	LastUsed  *time.Time `json:"last_used_at,omitempty"`
@@ -482,7 +482,11 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 		return err
 	}
 	for _, i := range ids {
-		logins = append(logins, exportLogin{Kind: i.Provider, Name: i.Login, CreatedAt: i.CreatedAt, LastUsed: i.LastUsedAt})
+		name := i.Login
+		if i.Provider == Phone {
+			name = i.Subject // 页面上打着码，自己的数据要给完整的号码
+		}
+		logins = append(logins, exportLogin{Kind: i.Provider, Name: name, CreatedAt: i.CreatedAt, LastUsed: i.LastUsedAt})
 	}
 	pks, err := db.Passkey.Query().Where(passkey.UserID(u.ID)).Order(ent.Asc(passkey.FieldID)).All(ctx)
 	if err != nil {

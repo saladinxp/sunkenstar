@@ -49,6 +49,7 @@ templ AdminPage(p Page, d AdminData) {
 				</div>
 				@UpdatePanel(d.Update)
 				@mailPanel(d.Mail)
+				@smsPanel(d.SMS)
 				@oauthPanel(d.OAuth)
 				@BackupPanel(d.Backup)
 				<div class="section-title" id="modlog">
@@ -157,6 +158,7 @@ templ adminNav(p Page, here string) {
 		<a href={ adminAnchor(here, "overview") }>{ i18n.T(ctx, "admin.overview") }</a>
 		<a href={ adminAnchor(here, "update") }>{ i18n.T(ctx, "admin.system") }</a>
 		<a href={ adminAnchor(here, "mail") }>{ i18n.T(ctx, "admin.mail") }</a>
+		<a href={ adminAnchor(here, "sms") }>{ i18n.T(ctx, "admin.sms") }</a>
 		<a href={ adminAnchor(here, "oauth") }>{ i18n.T(ctx, "admin.oauth") }</a>
 		<a href={ adminAnchor(here, "backup") }>{ i18n.T(ctx, "admin.backup") }</a>
 		<a href={ adminAnchor(here, "modlog") }>{ i18n.T(ctx, "admin.modlog") }</a>
@@ -358,6 +360,64 @@ templ mailPanel(d MailData) {
 			}
 		</div>
 	</section>
+}
+
+// smsPanel 是"短信登录"区块：用哪家、今天发了几条，能发一条试试，能改一天最多发几条。
+templ smsPanel(d SMSData) {
+	<section id="sms">
+		<div class="section-title">
+			@label("admin.sms", "SMS")
+		</div>
+		<div class="card mail-card">
+			if d.On {
+				<p class="mail-status"><span class="mail-dot" aria-hidden="true"></span>{ i18n.T(ctx, "admin.sms_on", i18n.T(ctx, "sms."+d.Provider), d.Sign, d.Template) }</p>
+				if d.Saved {
+					<p class="mail-res" role="status">{ i18n.T(ctx, "sms.limit_saved") }</p>
+				}
+				<form method="post" action="/admin/sms" class="sms-form">
+					<div class={ "field", templ.KV("has-err", d.Errors["limit"] != "") }>
+						<label for="sms-limit">{ i18n.T(ctx, "sms.limit") }</label>
+						<div class="sms-line">
+							<input id="sms-limit" name="limit" type="number" min="1" max={ itoa(forum.SMSLimitMax) } required value={ d.LimitValue() }/>
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "sms.limit_save") }</button>
+						</div>
+						if msg := errText(ctx, d.Errors, "limit"); msg != "" {
+							<p class="field-err">{ msg }</p>
+						} else {
+							<p class="hint">{ i18n.T(ctx, "sms.used", d.Used, d.Limit) }{ i18n.T(ctx, "sms.limit_hint") }</p>
+						}
+					</div>
+				</form>
+				<form method="post" action="/admin/sms/test" class="sms-form" hx-post="/admin/sms/test" hx-target="#sms-result" hx-swap="innerHTML" hx-disabled-elt="find button">
+					<div class="field">
+						<label for="sms-phone">{ i18n.T(ctx, "sms.test") }</label>
+						<div class="sms-line">
+							<input id="sms-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="24" required placeholder="138 0000 0000" value={ d.TestPhone }/>
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "sms.test_btn") }</button>
+						</div>
+						<p class="hint">{ i18n.T(ctx, "sms.test_hint") }</p>
+					</div>
+				</form>
+				<div id="sms-result" role="status" aria-live="polite">
+					if d.Tested {
+						@SMSTestResult(d.TestErr)
+					}
+				</div>
+			} else {
+				<p class="mail-status mail-off"><span class="mail-dot" aria-hidden="true"></span>{ i18n.T(ctx, "admin.sms_off") }</p>
+				<p class="hint">{ i18n.T(ctx, "sms.off_hint") }</p>
+			}
+		</div>
+	</section>
+}
+
+// SMSTestResult 是发测试短信的结果；errMsg 为空表示对方收下了。
+templ SMSTestResult(errMsg string) {
+	if errMsg == "" {
+		<p class="mail-res">{ i18n.T(ctx, "sms.test_ok") }</p>
+	} else {
+		<p class="mail-res mail-err">{ i18n.T(ctx, "sms.test_fail", errMsg) }</p>
+	}
 }
 
 // oauthPanel 是"第三方登录"区块：哪些网站配好了，在对方网站上建应用时回调地址填什么。

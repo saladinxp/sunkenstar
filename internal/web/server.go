@@ -27,6 +27,7 @@ import (
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/importer"
 	"sunkenstar/internal/mail"
+	"sunkenstar/internal/sms"
 	"sunkenstar/internal/theme"
 	"sunkenstar/internal/turnstile"
 	"sunkenstar/internal/update"
@@ -97,6 +98,9 @@ type Server struct {
 	oauth     map[string]*oauthProvider // 配好了的第三方登录
 	oauthHTTP *http.Client              // 和第三方网站的接口打交道
 
+	sms      *smsSender // 发短信验证码，没配时为 nil（见 sms.go）
+	smsLimit *limiter   // 发短信（按 IP）
+
 	captcha  *turnstile.Client // Cloudflare 的人机验证，配置里没有 key 时为 nil（见 captcha.go）
 	cfDown   atomic.Int64      // 到什么时候为止不放 Cloudflare 的验证框（核对不了以后），UnixNano
 	pics     *captcha.Maker    // 自带的图形验证码
@@ -162,6 +166,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		pwLimit:      newLimiter(rate.Every(2*time.Minute), 10),
 		pics:         captcha.New(),
 		picLimit:     newLimiter(rate.Every(time.Second), 40),
+		smsLimit:     newLimiter(rate.Every(3*time.Minute), 10), // 手机上网的人常常好多人共用一个 IP，不能太紧
 		migrateLimit: newLimiter(rate.Every(6*time.Second), 20),
 		store:        store,
 		imgSem:       make(chan struct{}, 2),
@@ -181,6 +186,11 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	}
 	if cfg.GuestCache > 0 {
 		s.guest = newCache[guestKey, *guestPage](time.Duration(cfg.GuestCache)*time.Second, 2, guestPages)
+	}
+	if sc, err := cfg.SMS(); err != nil {
+		return nil, err
+	} else if sc != nil {
+		s.sms = &smsSender{client: &sms.Client{Config: *sc, UserAgent: "SunkenStar/" + version.Version, HTTP: &http.Client{Timeout: 15 * time.Second}}}
 	}
 	if cfg.Turnstile() {
 		s.captcha = &turnstile.Client{
@@ -304,8 +314,11 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit, s.smsLimit} {
 					l.cleanup(time.Hour)
+				}
+				if s.sms != nil {
+					s.sms.cleanup(time.Now())
 				}
 				s.cer.cleanup()
 				s.proofs.cleanup(s.svc.Now())

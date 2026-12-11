@@ -275,7 +275,7 @@ form.inline { display: inline; margin: 0; }
 .btn-arrow:hover span { transform: translateX(3px); }
 .btn-arrow span { transition: transform .15s; }
 
-input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], input[type="number"], input[type="datetime-local"], input[type="time"], select, textarea {
+input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="password"], input[type="number"], input[type="tel"], input[type="datetime-local"], input[type="time"], select, textarea {
   display: block;
   width: 100%;
   padding: 9px 12px;
@@ -3596,6 +3596,27 @@ a.post-edited:hover { color: var(--accent); }
 .ml-who { display: flex; align-items: center; gap: 10px; margin: -8px 0 18px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font-size: 15px; }
 .ml-who b { min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
 .ml-switch { margin: -6px 0 16px; line-height: 1.65; }
+
+/* ---- 手机号登录：填手机号、填短信验证码的页面，设置里的那一节，后台的"短信登录" ---- */
+.phone-in { position: relative; }
+.phone-in > span { position: absolute; top: 1px; bottom: 1px; left: 0; display: grid; place-items: center; width: 52px; border-right: 1px solid var(--line); color: var(--ink-3); font: 14px var(--mono); pointer-events: none; }
+.phone-in input { padding-left: 64px; font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.phone-to { margin-top: 0; flex-wrap: wrap; color: var(--ink-2); font-size: 14px; }
+.phone-to .pk-icon { flex: none; color: var(--accent); }
+.phone-num { color: var(--ink); font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.phone-again { margin-top: 10px; }
+.phone-again button { font-variant-numeric: tabular-nums; }
+.phone-again button:disabled { opacity: .65; cursor: default; }
+[data-once] .btn.busy { opacity: .65; cursor: progress; }
+.phone-row { flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.phone-row form { margin: 0; }
+@media (max-width: 420px) { .phone-row .pk-text { flex-basis: 100%; } } /* 号码要看得全，按钮放到下一行 */
+.sms-form { margin: 6px 0 0; }
+.sms-form .field { margin: 0; }
+.sms-line { display: flex; align-items: center; gap: 8px; }
+.sms-line input { width: auto; min-width: 0; flex: 0 1 220px; }
+.sms-line button { flex: none; }
+#sms-result:empty { display: none; }
 
 /* ---- 两步验证：登录的第二步、扫二维码的页面、恢复码，还有设置里的那一节 ---- */
 input.tf-code { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .12em; }

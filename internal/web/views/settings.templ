@@ -5,7 +5,7 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// SettingsPage 是账号设置页：登录方式（密码、两步验证、Passkey、第三方账号）、登录设备，还有私信。
+// SettingsPage 是账号设置页：登录方式（密码、两步验证、Passkey、手机号、第三方账号）、登录设备，还有私信。
 templ SettingsPage(p Page, d SettingsData) {
 	@Layout(p) {
 		<div class="settings">
@@ -15,6 +15,9 @@ templ SettingsPage(p Page, d SettingsData) {
 			@settingsPassword(d)
 			@settingsTwoFactor(d)
 			@settingsPasskeys(d)
+			if d.Phone.Enabled || d.Phone.Linked != nil {
+				@settingsPhone(d)
+			}
 			if len(d.OAuth) > 0 {
 				@settingsOAuth(d)
 			}
@@ -201,6 +204,50 @@ templ settingsPasskeys(d SettingsData) {
 				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "passkey.add") }</button>
 			</form>
 		}
+	</section>
+}
+
+// settingsPhone 是"手机号"一节：绑定、换号码、解绑。站长关了短信以后，绑过的人还能看到、能解绑。
+templ settingsPhone(d SettingsData) {
+	<section class="card settings-sec" id="phone">
+		<header class="settings-head">
+			<h2>
+				@phoneIcon(18)
+				{ i18n.T(ctx, "oauth.phone") }
+			</h2>
+			<p>{ i18n.T(ctx, "phone.sec_intro") }</p>
+		</header>
+		@settingsMsgs(d, "phone")
+		<div class="pk-item phone-row">
+			<span class="pk-text">
+				if id := d.Phone.Linked; id != nil {
+					<b class="phone-num">{ id.Login }</b>
+					<span class="pk-meta">
+						if d.Phone.Enabled {
+							<span>{ identityUsed(ctx, id) }</span>
+						} else {
+							<span>{ i18n.T(ctx, "phone.off") }</span>
+						}
+					</span>
+				} else {
+					<b>{ i18n.T(ctx, "oauth.not_linked") }</b>
+				}
+			</span>
+			if d.Phone.Enabled {
+				<a class="btn btn-ghost btn-sm" href="/settings/phone">
+					if d.Phone.Linked != nil {
+						{ i18n.T(ctx, "phone.swap") }
+					} else {
+						{ i18n.T(ctx, "oauth.link") }
+					}
+				</a>
+			}
+			if d.Phone.Linked != nil {
+				<form method="post" action="/settings/oauth/phone/unlink">
+					<button class="btn btn-ghost btn-sm" type="submit" aria-label={ providerText(ctx, "oauth.unlink_named", "phone") }>{ i18n.T(ctx, "oauth.unlink") }</button>
+				</form>
+			}
+		</div>
 	</section>
 }
 

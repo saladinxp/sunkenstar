@@ -125,6 +125,9 @@ templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 							</label>
 						}
 					</fieldset>
+					if d.SMS {
+						<p class="hint">{ i18n.T(ctx, "captcha.sms_note") }</p>
+					}
 					<div class="form-actions">
 						<span class="hint">{ i18n.T(ctx, "captcha.save_hint") }</span>
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "captcha.save") }</button>

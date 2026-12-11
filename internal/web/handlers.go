@@ -117,6 +117,11 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /login/email", s.loginLinkRequest)
 	mux.HandleFunc("GET /login/email/{token}", s.loginLinkConfirm)
 	mux.HandleFunc("POST /login/email/{token}", s.loginLinkUse)
+	mux.HandleFunc("GET /login/phone", s.phoneForm(false))
+	mux.HandleFunc("POST /login/phone", s.phoneSend(false))
+	mux.HandleFunc("GET /login/phone/code", s.phoneCodeForm(false))
+	mux.HandleFunc("POST /login/phone/code", s.phoneCode(false))
+	mux.HandleFunc("POST /login/phone/again", s.phoneAgain(false))
 	mux.HandleFunc("GET /login/2fa", s.twoFactorForm)
 	mux.HandleFunc("POST /login/2fa", s.twoFactorLogin)
 	mux.HandleFunc("GET /register", s.registerForm)
@@ -142,6 +147,11 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /privacy", s.policyPage(forum.PolicyPrivacy))
 	mux.HandleFunc("GET /terms", s.policyPage(forum.PolicyTerms))
 	mux.HandleFunc("POST /settings/oauth/{provider}/unlink", s.requireUser(s.oauthUnlink))
+	mux.HandleFunc("GET /settings/phone", s.requireUser(s.confirm("confirm.phone", s.phoneForm(true))))
+	mux.HandleFunc("POST /settings/phone", s.requireUser(s.confirm("confirm.phone", s.phoneSend(true))))
+	mux.HandleFunc("GET /settings/phone/code", s.requireUser(s.phoneCodeForm(true)))
+	mux.HandleFunc("POST /settings/phone/code", s.requireUser(s.phoneCode(true)))
+	mux.HandleFunc("POST /settings/phone/again", s.requireUser(s.phoneAgain(true)))
 	mux.HandleFunc("GET /oauth/signup", s.oauthSignupForm)
 	mux.HandleFunc("POST /oauth/signup", s.oauthSignup)
 	mux.HandleFunc("GET /oauth/{provider}", s.confirm("confirm.oauth", s.oauthStart))
@@ -177,6 +187,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/boards/{id}", s.requireAdmin(s.boardUpdate))
 	mux.HandleFunc("POST /admin/boards/{id}/mods", s.requireAdmin(s.boardMods))
 	mux.HandleFunc("POST /admin/mail/test", s.requireAdmin(s.mailTest))
+	mux.HandleFunc("POST /admin/sms", s.requireAdmin(s.smsLimitSave))
+	mux.HandleFunc("POST /admin/sms/test", s.requireAdmin(s.smsTest))
 	mux.HandleFunc("POST /admin/hero", s.requireAdmin(s.heroSave))
 	mux.HandleFunc("POST /admin/hero/remove", s.requireAdmin(s.heroRemove))
 	mux.HandleFunc("POST /admin/topics", s.requireAdmin(s.topicsSave))
@@ -1442,6 +1454,7 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 		Update: s.updateData(),
 		Backup: s.backupData(r),
 		Mail:   s.mailData(r),
+		SMS:    s.smsData(r),
 		OAuth:  s.oauthStatus(),
 		Logs:   logs,
 		Hero:   views.HeroForm{Form: art, Saved: art, Upload: s.uploadEnabled(), MaxMB: s.cfg.UploadMaxMB},

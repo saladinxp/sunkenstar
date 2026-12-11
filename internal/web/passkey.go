@@ -2,6 +2,7 @@ package web
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -44,7 +45,7 @@ const (
 // ceremony 是一次没完成的操作：Passkey 的添加和登录，第三方登录（见 oauth.go），两步验证（见 twofactor.go）。
 type ceremony struct {
 	kind string // add、login（Passkey）；oauth（去第三方网站登录）、signup（第三方账号还没注册，等着填用户名）；
-	// 2fa（过了第一步，等着填验证码）、2fa-setup（正在打开两步验证）
+	// 2fa（过了第一步，等着填验证码）、2fa-setup（正在打开两步验证）；sms（发了短信，等着填验证码）
 	userID int    // 添加 Passkey、绑定第三方账号的人
 	name   string // 添加时起的名字；注册时推荐的用户名
 	next   string // 登录以后去哪
@@ -58,7 +59,10 @@ type ceremony struct {
 	secret string // 两步验证：给他扫的密钥，还没存
 	pwHash string // 过第一步时的密码哈希：中间改了密码的要从头登录
 	note   string // 验证码页上先说的一句话
-	tries  int    // 填错了几次（只在 strike 里改）
+	tries  int    // 填错了几次（只在 strike 和 guess 里改）
+
+	phone string // 短信验证码发到哪（11 位）。验证码放在 secret 里
+	sends int    // 发了几条（只在 renew 里改）
 }
 
 type ceremonies struct {
@@ -116,6 +120,41 @@ func (c *ceremonies) peek(key string) *ceremony {
 		return nil
 	}
 	return cer
+}
+
+// guess 核对短信验证码。对了就取出来（只能用一次），不对记一次，满了 max 次就作废；again 说还能不能再填。
+// 在锁里比也在锁里记：同时发来一堆，也只能猜这么多次。
+func (c *ceremonies) guess(key, code string, max int) (cer *ceremony, again bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	cer = c.m[key]
+	if cer == nil || cer.secret == "" || time.Now().After(cer.exp) {
+		return nil, false
+	}
+	if subtle.ConstantTimeCompare([]byte(cer.secret), []byte(code)) == 1 {
+		delete(c.m, key)
+		return cer, false
+	}
+	if cer.tries++; cer.tries >= max {
+		delete(c.m, key)
+		return nil, false
+	}
+	return nil, true
+}
+
+// renew 在又发了一条短信以后延长时间，记下多发了一条。别的请求手里可能正拿着原来那份，所以复制一份再改。
+func (c *ceremonies) renew(key string, exp time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	cer := c.m[key]
+	if cer == nil {
+		return false
+	}
+	cp := *cer
+	cp.exp = exp
+	cp.sends++
+	c.m[key] = &cp
+	return true
 }
 
 // cleanup 删掉过期的挑战（每小时的后台任务调用）。
@@ -283,6 +322,10 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 		d.At, d.Notice = "privacy", "settings.dm_saved"
 	case q.Get("unblocked") == "1":
 		d.At, d.Notice = "blocked", "block.undone"
+	case q.Get("linked") == forum.Phone:
+		d.At, d.Notice, d.NoticeSite = "phone", "oauth.linked", forum.Phone
+	case q.Get("unlinked") == forum.Phone:
+		d.At, d.Notice, d.NoticeSite = "phone", "oauth.unlinked", forum.Phone
 	case slices.Contains(forum.Providers, q.Get("linked")):
 		d.At, d.Notice, d.NoticeSite = "oauth", "oauth.linked", q.Get("linked")
 	case slices.Contains(forum.Providers, q.Get("unlinked")):
@@ -290,7 +333,11 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 	case q.Get("confirmed") == "1":
 		d.At, d.Notice = "oauth", "confirm.oauth_ready"
 	case oauthErrs[q.Get("e")] != "":
-		d.At, d.Errors = "oauth", map[string]string{"form": oauthErrs[q.Get("e")]}
+		d.At = "oauth"
+		if strings.HasPrefix(q.Get("e"), phoneErr) {
+			d.At = "phone"
+		}
+		d.Errors = map[string]string{"form": oauthErrs[q.Get("e")]}
 	}
 	s.renderSettings(w, r, http.StatusOK, d)
 }
@@ -325,6 +372,12 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	if err != nil {
 		s.serverError(w, r, err)
 		return
+	}
+	d.Phone.Enabled = s.sms != nil
+	for _, id := range ids {
+		if id.Provider == forum.Phone {
+			d.Phone.Linked = id
+		}
 	}
 	// 配好了的网站都列出来；配置里去掉了的网站，绑过的人还能看到、能解绑。
 	for _, name := range forum.Providers {

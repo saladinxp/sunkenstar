@@ -1,0 +1,121 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// PhonePage 是填手机号、发短信验证码的页面，登录和绑定共用。
+templ PhonePage(p Page, d PhoneData) {
+	@Layout(p) {
+		if d.Link {
+			@phoneCard(p, d)
+		} else {
+			@authShell(p) {
+				@phoneCard(p, d)
+			}
+		}
+	}
+}
+
+templ phoneCard(p Page, d PhoneData) {
+	<div class="form-page card hud">
+		<p class="chip-mono">PHONE</p>
+		<h1 class="form-title">{ i18n.T(ctx, d.Title()) }</h1>
+		<p class="form-intro">
+			if !d.Link {
+				{ i18n.T(ctx, "phone.intro") }
+			} else if d.Current != "" {
+				{ i18n.T(ctx, "phone.change_intro", d.Current) }
+			} else {
+				{ i18n.T(ctx, "phone.link_intro") }
+			}
+		</p>
+		if msg := errText(ctx, d.Errors, "form"); msg != "" {
+			<p class="callout" role="alert">{ msg }</p>
+		}
+		<form method="post" action={ templ.SafeURL(PhonePath(d.Link)) } data-once>
+			if !d.Link {
+				<input type="hidden" name="next" value={ d.Next }/>
+			}
+			@field("phone", i18n.T(ctx, "oauth.phone"), i18n.T(ctx, "phone.hint"), errText(ctx, d.Errors, "phone")) {
+				<div class="phone-in">
+					<span aria-hidden="true">+86</span>
+					<input id="phone" name="phone" type="tel" inputmode="tel" value={ d.Phone } required maxlength="24" autocomplete="tel-national" placeholder="138 0000 0000" autofocus/>
+				</div>
+			}
+			@captchaBox(p, forum.CaptchaPhone, errText(ctx, d.Errors, "captcha"))
+			<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "phone.send") }</button>
+		</form>
+		<p class="form-alt">
+			if d.Link {
+				<a href="/settings#phone">{ i18n.T(ctx, "phone.back") }</a>
+			} else {
+				<a href={ templ.SafeURL(loginURL(d.Next)) }>{ i18n.T(ctx, "phone.other") }</a>
+			}
+		</p>
+	</div>
+}
+
+// PhoneCodePage 是填短信验证码的页面。
+templ PhoneCodePage(p Page, d PhoneCodeData) {
+	@Layout(p) {
+		if d.Link {
+			@phoneCodeCard(d)
+		} else {
+			@authShell(p) {
+				@phoneCodeCard(d)
+			}
+		}
+	}
+}
+
+templ phoneCodeCard(d PhoneCodeData) {
+	<div class="form-page card hud">
+		<p class="chip-mono">SMS CODE</p>
+		<h1 class="form-title">{ i18n.T(ctx, "phone.code_heading") }</h1>
+		if msg := errText(ctx, d.Errors, "form"); msg != "" {
+			<p class="callout" role="alert">{ msg }</p>
+		} else if d.Sent {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "phone.resent") }</p>
+		}
+		<div class="ml-who phone-to">
+			@phoneIcon(20)
+			<span>{ i18n.T(ctx, "phone.sent_to") }</span>
+			<b class="phone-num">{ d.Phone }</b>
+		</div>
+		<form method="post" action={ templ.SafeURL(PhonePath(d.Link) + "/code") } data-once>
+			if !d.Link {
+				<input type="hidden" name="next" value={ d.Next }/>
+			}
+			@codeField("sms-code", i18n.T(ctx, "phone.code"), i18n.T(ctx, "phone.code_hint"), errText(ctx, d.Errors, "code"), true)
+			<button class="btn btn-primary btn-block" type="submit">
+				if d.Link {
+					{ i18n.T(ctx, "oauth.link") }
+				} else {
+					{ i18n.T(ctx, "auth.login_heading") }
+				}
+			</button>
+		</form>
+		<form method="post" action={ templ.SafeURL(PhonePath(d.Link) + "/again") } class="phone-again" data-once>
+			if !d.Link {
+				<input type="hidden" name="next" value={ d.Next }/>
+			}
+			// 开着脚本时数到 0 才能按；没开脚本的随时能按，太早了由服务器说还要等几秒。
+			<button class="btn btn-ghost btn-block" type="submit" data-cooldown={ itoa(d.Wait) } data-msg={ i18n.T(ctx, "phone.again_wait") }>{ i18n.T(ctx, "phone.again") }</button>
+		</form>
+		<p class="form-alt"><a href={ templ.SafeURL(phoneChangeURL(d.Link, d.Next)) }>{ i18n.T(ctx, "phone.change") }</a></p>
+	</div>
+}
+
+// phoneIcon 是一部手机的线条图。
+templ phoneIcon(size int) {
+	<svg class="pk-icon" viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false">
+		@phoneShape()
+	</svg>
+}
+
+templ phoneShape() {
+	<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.7"></rect>
+	<path d="M10.6 18.2h2.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+}

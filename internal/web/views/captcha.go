@@ -13,6 +13,7 @@ type CaptchaAdminData struct {
 	SiteKey    string // site key 是公开的（页面上本来就有），照样显示；secret 不显示
 	Settings   forum.CaptchaSettings
 	Saved      bool
+	SMS        bool // 能用手机号登录：说明发短信总是要验证
 }
 
 // captchaKind 是每种验证在文案里的名字。
