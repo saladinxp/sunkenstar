@@ -32,13 +32,27 @@ func Open(driver, dsn string) (*ent.Client, error) {
 	if driver == "postgres" {
 		d = dialect.Postgres
 	}
-	client := ent.NewClient(ent.Driver(entsql.OpenDB(d, sdb)))
+	drv := &clientDriver{Driver: entsql.OpenDB(d, sdb)}
+	client := ent.NewClient(ent.Driver(drv))
+	drv.client = client
 	// 闸门在外层：冻结时连变更日志都不用写。
 	g := &Gate{}
 	client.Use(g.hook(), changeLogHook())
 	gates.Store(client, g)
 	pools.Store(client, sdb)
 	return client, nil
+}
+
+// clientDriver 在关掉客户端时把它从 pools 和 gates 里去掉：安装向导每试一次就开一个，不去掉会一直留着。
+type clientDriver struct {
+	*entsql.Driver
+	client *ent.Client
+}
+
+func (d *clientDriver) Close() error {
+	pools.Delete(d.client)
+	gates.Delete(d.client)
+	return d.Driver.Close()
 }
 
 var pools sync.Map // *ent.Client → *sql.DB

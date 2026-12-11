@@ -40,7 +40,8 @@ type markDelims byte
 func (c markDelims) IsDelimiter(b byte) bool { return b == byte(c) }
 
 func (markDelims) CanOpenCloser(opener, closer *parser.Delimiter) bool {
-	return opener.Char == closer.Char
+	// 删除线开头和结尾的波浪线要一样多："~~好耶~ 取消了~~"里单独的那个是语气，不能拿来凑一对。
+	return opener.Char == closer.Char && (opener.Char != '~' || opener.OriginalLength == closer.OriginalLength)
 }
 
 func (c markDelims) OnMatch(consumes int) ast.Node {

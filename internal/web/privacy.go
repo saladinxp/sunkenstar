@@ -18,6 +18,9 @@ import (
 	"sunkenstar/internal/web/views"
 )
 
+// exportMaxTime 是打包加下载自己的数据最多多久。不是不限：下载时临时文件一直占着硬盘。
+const exportMaxTime = 2 * time.Hour
+
 // exportData 打包下载自己的数据（设置页"我的数据"一节的按钮）。
 // 先写到数据目录里的临时文件，整个包写完了再发出去：中途出错能给一个正常的错误页，
 // 不会让人下载到一个打不开的半截 ZIP。
@@ -28,6 +31,8 @@ func (s *Server) exportData(w http.ResponseWriter, r *http.Request) {
 		s.renderSettings(w, r, http.StatusTooManyRequests, views.SettingsData{At: "data", Errors: map[string]string{"form": "export.rate"}})
 		return
 	}
+	// 传过很多图的人，打包加下载会超过服务器给普通请求的 60 秒，到点就断，下到的是半截 ZIP。
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(exportMaxTime))
 	f, err := os.CreateTemp(s.cfg.DataDir, ".export-*.zip")
 	if err != nil {
 		s.serverError(w, r, err)

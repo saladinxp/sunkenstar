@@ -20,11 +20,15 @@ func TestEmphasisCJK(t *testing.T) {
 		"**「はい」**と言った":  "<strong>「はい」</strong>と言った",
 		"**注意：** 这里":    "<strong>注意：</strong> 这里",
 		// 本来就认的不变
-		"**好**的":             "<strong>好</strong>的",
-		"**重点**：看这里":         "<strong>重点</strong>：看这里",
-		"**foo**bar":         "<strong>foo</strong>bar",
-		"~一条~":               "<del>一条</del>",
-		"_斜体_":               "<em>斜体</em>",
+		"**好**的":     "<strong>好</strong>的",
+		"**重点**：看这里": "<strong>重点</strong>：看这里",
+		"**foo**bar": "<strong>foo</strong>bar",
+		"~一条~":       "<del>一条</del>",
+		"_斜体_":       "<em>斜体</em>",
+		// 波浪线当语气词、价格后缀用
+		"~~好耶~ 取消了~~":        "<del>好耶~ 取消了</del>",
+		"~~优惠 50~ 元~~":       "<del>优惠 50~ 元</del>",
+		"~好耶~~ 取消了~":         "<del>好耶~~ 取消了</del>",
 		"||**“x”**||字":       "<strong>“x”</strong></span>字",
 		"[**《书》**的链接](/t/1)": "<strong>《书》</strong>的链接</a>",
 		"**粗的*又斜的，*还是粗的**":   "<strong>粗的<em>又斜的，</em>还是粗的</strong>",
@@ -40,7 +44,7 @@ func TestEmphasisCJK(t *testing.T) {
 	// 这些不是强调，原样显示
 	for _, src := range []string{
 		"a * b * c", "3 * 4 = 12，5 * 6 = 30", "** 空格 **", "a**(b)**c", "foo**\"bar\"**baz",
-		"~~~", "snake_case_name", "`**注意：**`", "\\*\\*注意：\\*\\*这里",
+		"~~~", "~~测试~", "~测试~~", "snake_case_name", "`**注意：**`", "\\*\\*注意：\\*\\*这里",
 	} {
 		h, _ := Render(src)
 		if strings.Contains(h, "<strong>") || strings.Contains(h, "<em>") || strings.Contains(h, "<del>") {

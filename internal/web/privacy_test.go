@@ -5,12 +5,14 @@ import (
 	"bytes"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // regUser 注册一个人，返回登录着的浏览器。
@@ -235,4 +237,31 @@ func TestPoliciesWeb(t *testing.T) {
 	expect(t, res, http.StatusForbidden)
 	res, _ = e.do(admin, "POST", "/admin/policies/cookies", url.Values{"body": {"x"}}, nil)
 	expect(t, res, http.StatusNotFound)
+}
+
+// 打包下载不受服务器给普通请求的写超时限制：传过很多图的人，一分钟下不完。
+func TestExportSlow(t *testing.T) {
+	e := newEnv(t)
+	alice := regUser(t, e, "alice")
+	srv := httptest.NewUnstartedServer(e.web)
+	srv.Config.WriteTimeout = time.Millisecond // 查数据库、打包肯定不止这么久
+	srv.Start()
+	defer srv.Close()
+	req, _ := http.NewRequest("POST", srv.URL+"/settings/export", nil)
+	home, _ := url.Parse(e.srv.URL)
+	for _, c := range alice.Jar.Cookies(home) {
+		req.AddCookie(c)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(res.Body)
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatal(res.StatusCode, err)
+	}
+	if _, err := zip.NewReader(bytes.NewReader(body), int64(len(body))); err != nil {
+		t.Error("下到的包打不开：", err)
+	}
 }

@@ -224,7 +224,11 @@ func (s *Service) RevokeInvite(ctx context.Context, actor *ent.User, id int) err
 	if actor == nil || actor.Role != user.RoleAdmin {
 		return ErrForbidden
 	}
-	n, err := s.db.Invite.Update().Where(invite.ID(id), invite.RevokedAtIsNil()).SetRevokedAt(s.Now()).Save(ctx)
+	n := 0
+	err := s.tx(ctx, func(tx *ent.Tx) (err error) {
+		n, err = tx.Invite.Update().Where(invite.ID(id), invite.RevokedAtIsNil()).SetRevokedAt(s.Now()).Save(ctx)
+		return err
+	})
 	if err != nil || n > 0 {
 		return err
 	}

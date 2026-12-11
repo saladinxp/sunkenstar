@@ -168,13 +168,17 @@ func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.
 	if len(fe) > 0 {
 		return nil, fe
 	}
-	b, err := s.db.Board.UpdateOneID(id).
-		SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
-		SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
-		SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
-		SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).
-		SetUpdatedAt(s.Now()).
-		Save(ctx)
+	var b *ent.Board
+	err := s.tx(ctx, func(tx *ent.Tx) (err error) {
+		b, err = tx.Board.UpdateOneID(id).
+			SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).
+			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
+			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
+			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).
+			SetUpdatedAt(s.Now()).
+			Save(ctx)
+		return err
+	})
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
 	}

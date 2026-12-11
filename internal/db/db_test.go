@@ -110,3 +110,23 @@ func TestSQLitePath(t *testing.T) {
 		}
 	}
 }
+
+// 关掉客户端以后不再留着它的引用：安装向导每试一次就开一个。
+func TestCloseForgets(t *testing.T) {
+	c, err := Open("sqlite", filepath.Join(t.TempDir(), "a.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if Pool(c) == nil || WriteGate(c) == nil {
+		t.Fatal("打开以后应该查得到")
+	}
+	if err := Migrate(context.Background(), c); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if Pool(c) != nil || WriteGate(c) != nil {
+		t.Error("关掉以后还留着")
+	}
+}

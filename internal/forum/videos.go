@@ -38,11 +38,15 @@ func (s *Service) SetVideoCover(ctx context.Context, threadID int, videoURL stri
 	if videoURL == "" {
 		return false, nil
 	}
-	n, err := s.db.Thread.Update().
-		Where(thread.ID(threadID), thread.VideoURL(videoURL)).
-		SetVideoCover(c.Cover).SetVideoThumb(c.Thumb).SetVideoDuration(max(c.Duration, 0)).
-		SetVideoTitle(clip(c.Title, 600)).SetVideoAuthor(clip(c.Author, 200)).
-		SetVideoCoverFor(videoURL).
-		Save(ctx)
-	return n > 0, err
+	n := 0
+	err := s.tx(ctx, func(tx *ent.Tx) (err error) {
+		n, err = tx.Thread.Update().
+			Where(thread.ID(threadID), thread.VideoURL(videoURL)).
+			SetVideoCover(c.Cover).SetVideoThumb(c.Thumb).SetVideoDuration(max(c.Duration, 0)).
+			SetVideoTitle(clip(c.Title, 600)).SetVideoAuthor(clip(c.Author, 200)).
+			SetVideoCoverFor(videoURL).
+			Save(ctx)
+		return err
+	})
+	return err == nil && n > 0, err
 }

@@ -166,7 +166,7 @@ func (s *Service) WearFrame(ctx context.Context, u *ent.User, key string) error 
 			return ErrNoFrame
 		}
 	}
-	if err := s.db.User.UpdateOneID(u.ID).SetFrame(key).Exec(ctx); err != nil {
+	if err := s.tx(ctx, func(tx *ent.Tx) error { return tx.User.UpdateOneID(u.ID).SetFrame(key).Exec(ctx) }); err != nil {
 		return err
 	}
 	u.Frame = key

@@ -190,8 +190,8 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*en
 	// 换不成（比如正在切换服务器、写入冻结）也不影响这次登录，下次再换。
 	if auth.NeedsRehash(u.PasswordHash) {
 		if h, err := auth.HashPassword(password); err == nil {
-			if nu, err := s.db.User.UpdateOne(u).SetPasswordHash(h).Save(ctx); err == nil {
-				u = nu
+			if s.tx(ctx, func(tx *ent.Tx) error { return tx.User.UpdateOneID(u.ID).SetPasswordHash(h).Exec(ctx) }) == nil {
+				u.PasswordHash = h
 			}
 		}
 	}

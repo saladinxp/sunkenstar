@@ -81,7 +81,9 @@ func (s *Service) IdentityLogin(ctx context.Context, in Identity) (*ent.User, er
 	if r := s.Restriction(u); r.Ban() {
 		return nil, &BannedError{Until: r.Until, Reason: r.Reason}
 	}
-	if err := id.Update().SetLogin(in.Login).SetLastUsedAt(s.Now()).Exec(ctx); err != nil {
+	if err := s.tx(ctx, func(tx *ent.Tx) error {
+		return tx.Identity.UpdateOneID(id.ID).SetLogin(in.Login).SetLastUsedAt(s.Now()).Exec(ctx)
+	}); err != nil {
 		return nil, err
 	}
 	return u, nil

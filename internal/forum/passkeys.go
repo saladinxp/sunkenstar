@@ -26,7 +26,9 @@ func (s *Service) PasskeyHandle(ctx context.Context, u *ent.User) ([]byte, error
 		if err != nil {
 			return nil, err
 		}
-		if _, err := s.db.User.Update().Where(user.ID(u.ID), user.WebauthnIDIsNil()).SetWebauthnID(tok).Save(ctx); err != nil {
+		if err := s.tx(ctx, func(tx *ent.Tx) error {
+			return tx.User.Update().Where(user.ID(u.ID), user.WebauthnIDIsNil()).SetWebauthnID(tok).Exec(ctx)
+		}); err != nil {
 			return nil, err
 		}
 		fresh, err := s.db.User.Get(ctx, u.ID)
@@ -159,7 +161,9 @@ func (s *Service) PasskeyLogin(ctx context.Context, credID string, handle []byte
 
 // TouchPasskey 登录成功以后更新凭据（签名计数、备份状态）和最近使用时间。
 func (s *Service) TouchPasskey(ctx context.Context, id int, data []byte) error {
-	err := s.db.Passkey.UpdateOneID(id).SetData(string(data)).SetLastUsedAt(s.Now()).Exec(ctx)
+	err := s.tx(ctx, func(tx *ent.Tx) error {
+		return tx.Passkey.UpdateOneID(id).SetData(string(data)).SetLastUsedAt(s.Now()).Exec(ctx)
+	})
 	if ent.IsNotFound(err) {
 		return nil // 登录的同时在别处删掉了
 	}

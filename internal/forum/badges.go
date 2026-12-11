@@ -471,10 +471,17 @@ const BadgeRecent = 7 * 24 * time.Hour
 
 // MarkBadgesSeen 把 userID 的新勋章都标成看过了，返回标了几枚。
 func (s *Service) MarkBadgesSeen(ctx context.Context, userID int) (int, error) {
-	return s.db.UserBadge.Update().
-		Where(userbadge.UserID(userID), userbadge.SeenAtIsNil()).
-		SetSeenAt(s.Now()).
-		Save(ctx)
+	fresh := userbadge.And(userbadge.UserID(userID), userbadge.SeenAtIsNil())
+	// 每次打开通知页都会来，没有新勋章时不用开事务。
+	if any, err := s.db.UserBadge.Query().Where(fresh).Exist(ctx); err != nil || !any {
+		return 0, err
+	}
+	n := 0
+	err := s.tx(ctx, func(tx *ent.Tx) (err error) {
+		n, err = tx.UserBadge.Update().Where(fresh).SetSeenAt(s.Now()).Save(ctx)
+		return err
+	})
+	return n, err
 }
 
 // settingBadgeBackfill 记着给老数据补发勋章做过了（值是做的时间），见 BackfillBadges。

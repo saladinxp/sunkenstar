@@ -76,8 +76,10 @@ func (s *Service) SetWatch(ctx context.Context, u *ent.User, threadID int, on bo
 	}
 	mine := threadwatch.And(threadwatch.UserID(u.ID), threadwatch.ThreadID(threadID))
 	if !on {
-		_, err := s.db.ThreadWatch.Delete().Where(mine).Exec(ctx)
-		return err
+		return s.tx(ctx, func(tx *ent.Tx) error {
+			_, err := tx.ThreadWatch.Delete().Where(mine).Exec(ctx)
+			return err
+		})
 	}
 	if err := seeThread(ctx, s.db, u, t); err != nil {
 		return err
@@ -85,9 +87,11 @@ func (s *Service) SetWatch(ctx context.Context, u *ent.User, threadID int, on bo
 	if t.DeletedAt != nil {
 		return ErrNotFound
 	}
-	return ignoreConflict(s.db.ThreadWatch.Create().SetUserID(u.ID).SetThreadID(threadID).SetCreatedAt(s.Now()).
-		OnConflictColumns(threadwatch.FieldUserID, threadwatch.FieldThreadID).DoNothing().
-		Exec(ctx))
+	return s.tx(ctx, func(tx *ent.Tx) error {
+		return ignoreConflict(tx.ThreadWatch.Create().SetUserID(u.ID).SetThreadID(threadID).SetCreatedAt(s.Now()).
+			OnConflictColumns(threadwatch.FieldUserID, threadwatch.FieldThreadID).DoNothing().
+			Exec(ctx))
+	})
 }
 
 // Watching 表示 userID 关注了这个主题没有。游客（0）总是没有。
@@ -177,8 +181,10 @@ func (s *Service) SetFollow(ctx context.Context, u, target *ent.User, on bool) e
 	}
 	mine := follow.And(follow.FollowerID(u.ID), follow.FolloweeID(target.ID))
 	if !on {
-		_, err := s.db.Follow.Delete().Where(mine).Exec(ctx)
-		return err
+		return s.tx(ctx, func(tx *ent.Tx) error {
+			_, err := tx.Follow.Delete().Where(mine).Exec(ctx)
+			return err
+		})
 	}
 	blocking, blockedBy, err := s.blockPair(ctx, u.ID, target.ID)
 	switch {
@@ -189,9 +195,11 @@ func (s *Service) SetFollow(ctx context.Context, u, target *ent.User, on bool) e
 	case blockedBy:
 		return ErrBlockedBy
 	}
-	return ignoreConflict(s.db.Follow.Create().SetFollowerID(u.ID).SetFolloweeID(target.ID).SetCreatedAt(s.Now()).
-		OnConflictColumns(follow.FieldFollowerID, follow.FieldFolloweeID).DoNothing().
-		Exec(ctx))
+	return s.tx(ctx, func(tx *ent.Tx) error {
+		return ignoreConflict(tx.Follow.Create().SetFollowerID(u.ID).SetFolloweeID(target.ID).SetCreatedAt(s.Now()).
+			OnConflictColumns(follow.FieldFollowerID, follow.FieldFolloweeID).DoNothing().
+			Exec(ctx))
+	})
 }
 
 // IsFollowing 表示 userID 关注了 target 没有。游客总是没有。
@@ -266,8 +274,10 @@ func (s *Service) SetBlock(ctx context.Context, u, target *ent.User, on bool) er
 	}
 	mine := block.And(block.UserID(u.ID), block.BlockedID(target.ID))
 	if !on {
-		_, err := s.db.Block.Delete().Where(mine).Exec(ctx)
-		return err
+		return s.tx(ctx, func(tx *ent.Tx) error {
+			_, err := tx.Block.Delete().Where(mine).Exec(ctx)
+			return err
+		})
 	}
 	if CanModerate(target) {
 		return ErrBlockStaff

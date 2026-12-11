@@ -44,7 +44,10 @@ var BuiltinStarCodes = []string{
 func (s *Service) EnsureBuiltinEmoji(ctx context.Context) error {
 	pack, err := s.db.EmojiPack.Query().Where(emojipack.Builtin(BuiltinStar)).Only(ctx)
 	if ent.IsNotFound(err) {
-		pack, err = s.db.EmojiPack.Create().SetName("Little Star").SetBuiltin(BuiltinStar).SetKind(emojipack.KindEmoji).SetPosition(0).Save(ctx)
+		err = s.tx(ctx, func(tx *ent.Tx) (err error) {
+			pack, err = tx.EmojiPack.Create().SetName("Little Star").SetBuiltin(BuiltinStar).SetKind(emojipack.KindEmoji).SetPosition(0).Save(ctx)
+			return err
+		})
 	}
 	if err != nil {
 		return err
@@ -53,17 +56,19 @@ func (s *Service) EnsureBuiltinEmoji(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var add []*ent.EmojiCreate
-	for i, code := range BuiltinStarCodes {
-		if !slices.Contains(have, code) {
-			add = append(add, s.db.Emoji.Create().SetPackID(pack.ID).SetCode(code).
-				SetImage(BuiltinEmojiPath+code+".svg").SetWidth(64).SetHeight(64).SetPosition(i))
-		}
-	}
-	if len(add) == 0 {
+	if len(have) == len(BuiltinStarCodes) {
 		return nil
 	}
-	return s.db.Emoji.CreateBulk(add...).Exec(ctx)
+	return s.tx(ctx, func(tx *ent.Tx) error {
+		var add []*ent.EmojiCreate
+		for i, code := range BuiltinStarCodes {
+			if !slices.Contains(have, code) {
+				add = append(add, tx.Emoji.Create().SetPackID(pack.ID).SetCode(code).
+					SetImage(BuiltinEmojiPath+code+".svg").SetWidth(64).SetHeight(64).SetPosition(i))
+			}
+		}
+		return tx.Emoji.CreateBulk(add...).Exec(ctx)
+	})
 }
 
 // emojiFor 查出正文里写到的、能用的表情（表情包没停用的），给渲染用。没写表情时不查数据库。
@@ -173,7 +178,12 @@ func (s *Service) CreateEmojiPack(ctx context.Context, actor *ent.User, in Emoji
 	if in.Sticker {
 		kind = emojipack.KindSticker
 	}
-	return s.db.EmojiPack.Create().SetName(in.Name).SetKind(kind).SetPosition(last + 1).Save(ctx)
+	var p *ent.EmojiPack
+	err = s.tx(ctx, func(tx *ent.Tx) (err error) {
+		p, err = tx.EmojiPack.Create().SetName(in.Name).SetKind(kind).SetPosition(last + 1).Save(ctx)
+		return err
+	})
+	return p, err
 }
 
 // UpdateEmojiPack 改表情包的名字、类型和顺序。内置的只能改顺序。
@@ -185,18 +195,22 @@ func (s *Service) UpdateEmojiPack(ctx context.Context, actor *ent.User, id int, 
 	if err != nil {
 		return err
 	}
-	up := p.Update().SetPosition(in.Position)
 	if p.Builtin == "" {
 		if fe := in.check(); fe != nil {
 			return fe
 		}
-		kind := emojipack.KindEmoji
-		if in.Sticker {
-			kind = emojipack.KindSticker
-		}
-		up = up.SetName(in.Name).SetKind(kind)
 	}
-	return up.Exec(ctx)
+	return s.tx(ctx, func(tx *ent.Tx) error {
+		up := tx.EmojiPack.UpdateOneID(p.ID).SetPosition(in.Position)
+		if p.Builtin == "" {
+			kind := emojipack.KindEmoji
+			if in.Sticker {
+				kind = emojipack.KindSticker
+			}
+			up = up.SetName(in.Name).SetKind(kind)
+		}
+		return up.Exec(ctx)
+	})
 }
 
 // SetEmojiPackEnabled 停用或启用一个表情包。
@@ -204,7 +218,11 @@ func (s *Service) SetEmojiPackEnabled(ctx context.Context, actor *ent.User, id i
 	if !isAdmin(actor) {
 		return ErrForbidden
 	}
-	n, err := s.db.EmojiPack.Update().Where(emojipack.ID(id)).SetEnabled(enabled).Save(ctx)
+	n := 0
+	err := s.tx(ctx, func(tx *ent.Tx) (err error) {
+		n, err = tx.EmojiPack.Update().Where(emojipack.ID(id)).SetEnabled(enabled).Save(ctx)
+		return err
+	})
 	if err == nil && n == 0 {
 		return ErrNotFound
 	}
@@ -343,7 +361,7 @@ func (s *Service) RenameEmoji(ctx context.Context, actor *ent.User, id int, code
 	if code == e.Code {
 		return nil
 	}
-	err = e.Update().SetCode(code).Exec(ctx)
+	err = s.tx(ctx, func(tx *ent.Tx) error { return tx.Emoji.UpdateOneID(e.ID).SetCode(code).Exec(ctx) })
 	if ent.IsConstraintError(err) {
 		return FormError{"code": "err.emoji_code_taken"}
 	}
@@ -356,7 +374,7 @@ func (s *Service) DeleteEmoji(ctx context.Context, actor *ent.User, id int) erro
 	if err != nil {
 		return err
 	}
-	return s.db.Emoji.DeleteOne(e).Exec(ctx)
+	return s.tx(ctx, func(tx *ent.Tx) error { return tx.Emoji.DeleteOneID(e.ID).Exec(ctx) })
 }
 
 // ownEmoji 取一个自己建的表情包里的表情；内置的不能改。
