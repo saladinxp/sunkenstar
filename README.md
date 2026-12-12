@@ -83,11 +83,7 @@
 有 Docker 的话，一条命令就能跑起来（SQLite，数据在 `sunkenstar-data` 卷里）：
 
 ```bash
-docker build -t sunkenstar .
-```
-
-```bash
-docker run -d --name sunkenstar -p 127.0.0.1:8080:8080 -v sunkenstar-data:/data sunkenstar
+docker run -d --name sunkenstar -p 127.0.0.1:8080:8080 -v sunkenstar-data:/data ghcr.io/saladinxp/sunkenstar
 ```
 
 打开 http://127.0.0.1:8080 ，按[安装向导](#安装向导)填完就能用。安装码在启动日志里：
@@ -116,13 +112,11 @@ docker restart sunkenstar
 
 ### Docker Compose（论坛 + PostgreSQL）
 
-先把源码放到服务器上（`git clone`，或者下载压缩包解压），进到那个目录。什么都不用先填，一条命令起来：
+把仓库里的 [`docker-compose.yml`](docker-compose.yml) 放到服务器上的一个目录里，什么都不用先填，在那个目录运行：
 
 ```bash
 docker compose up -d
 ```
-
-第一次要在服务器上编译，几分钟，**服务器至少要有 2 GB 内存**，内存紧就先加点交换空间（swap）；编译到一半报 `signal: killed` 就是内存不够。内存小的服务器别在上面编译，用编译好的：[一个程序文件直接装](#纯-vpssystemd)，或者把 `SUNKENSTAR_IMAGE` 设成构建好的镜像地址，再 `docker compose up -d --no-build`。
 
 再用 Nginx 或 Caddy 把域名反向代理到 `127.0.0.1:8080`，示例在 [`deploy/`](deploy/)。打开网站进入安装向导，安装码用下面的命令看。数据库已经由 `docker-compose.yml` 指定成 PostgreSQL，向导里不用再选：
 
@@ -138,36 +132,49 @@ docker compose logs sunkenstar
 2. "网站 → 创建网站 → 反向代理"，代理地址填 `http://127.0.0.1:8080`，再申请证书。
 3. 打开网站进入安装向导。安装码在 sunkenstar 容器的日志里。
 
-面板里没有源码可以构建，所以要用已经构建好的镜像：打 tag 发版时 CI 会把镜像推到 GitLab 的容器镜像仓库，把环境变量 `SUNKENSTAR_IMAGE` 设成那个镜像地址即可；也可以先在服务器上执行 `docker build -t sunkenstar .`。
+镜像是 `ghcr.io/saladinxp/sunkenstar`（x86_64 和 arm64 都有）。服务器拉不动 ghcr.io 的话，把环境变量 `SUNKENSTAR_IMAGE` 设成你信得过的镜像加速地址，或者[自己从源码构建](#从源码构建镜像)。
 
 ### 宝塔 / aaPanel
 
 - **用 Docker**：在 Docker 管理器的编排里粘贴 `docker-compose.yml`，其余同 1Panel。
-- **不用 Docker**：从 Releases 下载对应架构的程序文件，在"网站 → Go 项目"里添加项目：执行文件选 `sunkenstar`，启动参数填 `serve`，端口填 `8080`，环境变量不用填。启动后打开网站进入安装向导，安装码在项目日志里，也在运行目录的 `data/setup-code.txt` 里。数据库在向导里选：用面板装的 PostgreSQL（先在面板里建好数据库和用户），或者直接用 SQLite。以后在论坛后台就能在线升级。
+- **不用 Docker**：从 [Releases](https://github.com/saladinxp/sunkenstar/releases/latest) 下载对应架构的安装包，解压出程序文件，在"网站 → Go 项目"里添加项目：执行文件选 `sunkenstar`，启动参数填 `serve`，端口填 `8080`，环境变量不用填。启动后打开网站进入安装向导，安装码在项目日志里，也在运行目录的 `data/setup-code.txt` 里。数据库在向导里选：用面板装的 PostgreSQL（先在面板里建好数据库和用户），或者直接用 SQLite。以后在论坛后台就能在线升级。
 
 ### 纯 VPS（systemd）
 
-只要一个程序文件。先把域名解析到服务器的 IP，在服务商的防火墙（安全组）里放行 80 和 443 端口，再从 Releases 下载、解压，运行：
+先把域名解析到服务器的 IP，在服务商的防火墙（安全组）里放行 80 和 443 端口，再在服务器上运行：
 
 ```bash
-sudo ./sunkenstar install
+curl -fsSL https://github.com/saladinxp/sunkenstar/releases/latest/download/install.sh | sh
 ```
 
-它先问两句：
+它挑好架构，下载安装包，核对校验值，然后问两句：
 
 1. **论坛的域名**：填 `forum.example.com` 这样的；装在子路径下写成 `example.com/forum`。还没有域名就直接回车，以后在安装向导里填。
 2. **要不要顺便装好 Caddy**：直接回车就是要。它从系统自带的软件源装 [Caddy](https://caddyserver.com/)（Ubuntu 24.04、Debian 12 或者更新的才有），把域名转发给论坛，自动申请和续期 HTTPS 证书。Caddy 原来的配置不动，只在后面加上论坛的几行；加了以后起不来就退回原样。80 或 443 端口已经被 Nginx、面板这些占着的时候不问，会告诉你要转发到哪里。
 
 然后把论坛装成开机自动启动的服务，打印一个带安装码的网址。用浏览器打开它，填站名和管理员账号就装好了。在这之前域名填错了，再运行一次重新填就行。
 
-- 不想它问（写在脚本里）：`sudo ./sunkenstar install --domain forum.example.com </dev/null`，这样不装 Caddy，转发要自己设。8080 端口被占了就加上 `--port 8090`。
+- 服务器上没有 curl 就先装一个（`apt install curl`），或者把 `curl -fsSL` 换成 `wget -qO-`。
+- 能带参数，写在 `sh -s --` 后面：`… | sh -s -- --domain forum.example.com --port 8090`。8080 端口被占了就用 `--port` 换一个。
+- 服务器连不上 GitHub 的话，在别的机器上从 [Releases](https://github.com/saladinxp/sunkenstar/releases/latest) 下载安装包传上来，解压后运行 `sudo ./sunkenstar install`，后面都一样。
+- 写在脚本里、不想它问：`sudo ./sunkenstar install --domain forum.example.com </dev/null`，这样不装 Caddy，转发要自己设。
 - 程序在 `/opt/sunkenstar`（`/usr/local/bin/sunkenstar` 是指向它的链接），配置在 `/etc/sunkenstar/sunkenstar.env`，数据在 `/var/lib/sunkenstar`，用专门建的系统用户 `sunkenstar` 运行。
 - 用 Nginx 的话照 [`deploy/nginx.conf.example`](deploy/nginx.conf.example) 写；Caddy 的完整示例是 [`deploy/Caddyfile.example`](deploy/Caddyfile.example)。
-- 以后在论坛后台在线升级。拿新的程序文件再运行一次 `install` 就是手动升级，配置和数据不动。
+- 以后在论坛后台在线升级。再运行一次安装的那条命令也是升级，配置和数据不动。
 
 ### Coolify / Dokploy / Easypanel
 
-用这个仓库的 Dockerfile 部署，或者填构建好的镜像地址；数据卷挂到 `/data`，数据库用面板一键装的 PostgreSQL（在向导里填连接信息，或者用环境变量 `SUNKENSTAR_DB_DRIVER=postgres` 和 `SUNKENSTAR_DB_DSN` 指定）。
+镜像地址填 `ghcr.io/saladinxp/sunkenstar`，或者用这个仓库的 Dockerfile 部署；数据卷挂到 `/data`，数据库用面板一键装的 PostgreSQL（在向导里填连接信息，或者用环境变量 `SUNKENSTAR_DB_DRIVER=postgres` 和 `SUNKENSTAR_DB_DSN` 指定）。
+
+### 从源码构建镜像
+
+要改代码，或者拉不到镜像时，在源码目录里构建，再让 `docker-compose.yml` 用它（在 `.env` 里写 `SUNKENSTAR_IMAGE=sunkenstar`）：
+
+```bash
+docker build -t sunkenstar .
+```
+
+编译要几分钟，**至少要有 2 GB 内存**，内存紧就先加点交换空间（swap）；编译到一半报 `signal: killed` 就是内存不够。
 
 ### 装在子路径下
 
@@ -1192,7 +1199,7 @@ AI 会看错，两边都会：有的广告它认不出来，有的正常帖子�
 
 ### 在线升级
 
-正式版本会定时检查更新（启动几分钟后一次，之后每 12 小时一次）。有新版本时，管理员会在导航栏"管理"旁边看到一个小红点；在"管理 → 系统"里能看到更新日志，也可以随时点"检查更新"。
+正式版本会定时检查更新（启动几分钟后一次，之后每 12 小时一次）。有新版本时，管理员会在导航栏"管理"旁边看到一个小红点；在"管理 → 升级"里能看到更新日志，也可以随时点"检查更新"。
 
 点"升级到 vX"之后：
 
@@ -1207,6 +1214,8 @@ AI 会看错，两边都会：有的广告它认不出来，有的正常帖子�
 | 纯 VPS（`sunkenstar install`） | 支持 |
 | 宝塔"Go 项目"等直接运行程序文件的方式 | 支持，只要程序所在的目录对运行用户可写 |
 | Docker、1Panel、Coolify 等容器 | 只提示新版本。升级时拉取新镜像：`docker compose pull && docker compose up -d`，或者在面板里更新镜像 |
+
+更新源是 GitHub 上这个仓库的 Releases。服务器连不上或者很慢的话，可以把 `SUNKENSTAR_UPDATE_URL` 换成一个转发 GitHub 的地址，目录结构要一样（`…/releases/latest/download/latest.json` 和 `…/releases/download/<版本>/`）。清单和安装包都要对得上签名，转发的人改不了内容。
 
 `SUNKENSTAR_UPDATE` 可以改成 `auto`：每天凌晨 4–6 点（服务器时间）自动安装同一主版本内的新版本。某个版本自动升级失败过一次，就不会再自动装它。
 
@@ -1227,7 +1236,7 @@ sudo systemctl restart sunkenstar
 ### 手动升级
 
 - **Docker**：拉取或构建新镜像后重新创建容器。
-- **systemd**：用新的程序文件再运行一次 `sudo ./sunkenstar install`。
+- **systemd**：再运行一次[安装的那条命令](#纯-vpssystemd)，或者用新的程序文件运行 `sudo ./sunkenstar install`。
 - **宝塔 Go 项目**：替换程序文件后重启。
 
 新版本启动时同样会自动迁移数据库。
@@ -1507,35 +1516,31 @@ docs/design.md       技术方案
 
 ## 发版
 
-在线升级需要一对签名密钥，只需要生成一次：
+推送 `v*` 的 tag，GitHub Actions 会跑完测试，编译打包，给更新清单签名，发布 [Release](https://github.com/saladinxp/sunkenstar/releases) 和 Docker 镜像（[`release.yml`](.github/workflows/release.yml)）。东西都传好以后 Release 才公开，各个论坛从这时起能检查到新版本。
+
+签名密钥只要设一次。生成一对：
 
 ```bash
 make keygen
 ```
 
-在 GitLab 项目的 Settings → CI/CD → Variables 里设置：
+把私钥放进仓库的 Settings → Secrets and variables → Actions，新建一个 Secret，名字是 `SUNKENSTAR_SIGNING_KEY`。公钥不用设，流水线从私钥算出来，编译时写进程序。私钥另外存一份，不要提交到仓库。
 
-| 变量 | 内容 |
-|---|---|
-| `GITLAB_TOKEN` | 有 `api` 权限的令牌，GoReleaser 用它创建 Release |
-| `SUNKENSTAR_UPDATE_PUBKEY` | 公钥，编译时写进程序，可以公开 |
-| `SUNKENSTAR_SIGNING_KEY` | 私钥，勾选 Protected 和 Masked，不要提交到仓库 |
-
-再在 Settings → Repository → Protected tags 里把 `v*` 设成受保护的 tag（受保护的变量只在受保护的 tag 上可用），然后打 tag 推送。tag 的说明就是更新日志，会显示在论坛后台和 GitLab 的发布页：
+发版时打一个带说明的 tag。说明就是更新日志，会显示在论坛后台和 Release 页：
 
 ```bash
-git tag -a v0.1.0 -m "这一版的更新日志（Markdown）"
+git tag -a v0.9.1 -m "这一版的更新日志（Markdown）"
 ```
 
 ```bash
-git push origin v0.1.0
+git push origin v0.9.1
 ```
 
-版本号慢慢涨：第一个正式版本是 `v0.1.0`；修 bug 和小改动只加第三位（`v0.1.0` → `v0.1.1` → `v0.1.2`），攒够一批明显的新功能才加第二位（`v0.2.0`）；正式对外发布、稳定下来之前一直停在 `v0.x`。还没打过 tag 的提交编译出来都是 `dev`，不会检查更新，也不占版本号。
+版本号慢慢涨：第一个版本是 `v0.9.0`；修 bug 和小改动只加第三位（`v0.9.0` → `v0.9.1` → `v0.9.2`），攒够一批明显的新功能才加第二位；用稳了再到 `v1.0.0`。`v0.10.0-rc.1` 这样带后缀的是预发布，论坛不会提示它。还没打过 tag 的提交编译出来都是 `dev`，不会检查更新，也不占版本号。
 
-项目要有能用的 GitLab Runner，推 Docker 镜像那一步要支持 docker-in-docker（privileged）的 Runner。CI 会编译、发 Release、推 Docker 镜像，再把签好名的更新清单和安装包传到项目的软件包仓库（`packages/generic/sunkenstar/latest/latest.json`），各个论坛就能检查到这个版本。项目是私有的话，论坛要设置 `SUNKENSTAR_UPDATE_TOKEN`（有 `read_api` 权限的令牌）才能下载。
+私钥丢了可以重新生成，但已经发出去的版本只认旧公钥，换钥匙以后每个站要手动升级一次。
 
-私钥丢了可以重新生成，但已经发出去的版本只认旧公钥，换钥匙以后要手动升级一次。
+自己改了代码另外发版的，照样在自己的仓库里设 `SUNKENSTAR_SIGNING_KEY` 就行：更新源和镜像地址跟着仓库走。
 
 ## 技术栈
 

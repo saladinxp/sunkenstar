@@ -47,7 +47,7 @@
 | 文件 | 本地磁盘，或 S3 兼容存储（推荐 Cloudflare R2） | R2 没有出流量费 |
 | CDN 和防刷 | Cloudflare CDN（可选）；人机验证自带图形验证码，也能换成 Cloudflare Turnstile（配了 key 才用） | 注册和找回密码默认验证，登录和发新主题在后台打开；核对接口用标准库调，见第 10 节"人机验证" |
 | HTTPS | 交给面板或反向代理，程序自己不管证书 | 用 Caddy 的话几行配置就自动申请和续期，`sunkenstar install` 可以顺便把它装好、配好 |
-| 发版 | GoReleaser | 交叉编译、打包、生成校验和，发布到 GitLab 的 Releases |
+| 发版 | GoReleaser | 交叉编译、打包、生成校验和，发布到 GitHub 的 Releases；由 GitHub Actions 运行 |
 | 在线升级 | 自己实现：标准库 + ed25519 签名清单 + `execve` 原地重启 | 几百行代码，不依赖托管平台的 API，更新源放哪儿都行，见第 5 节 |
 | 日志和监控 | slog 结构化日志；可选 Sentry | |
 
@@ -63,11 +63,14 @@
 | 宝塔 / aaPanel | "网站 → Go 项目"里上传程序文件、填端口，或用 Docker | 面板装的 PostgreSQL | 面板的 SSL | 论坛后台在线升级（用 Docker 时拉取新镜像） |
 | Coolify / Dokploy / Easypanel | 填镜像或 Git 仓库地址 | 面板一键装 PostgreSQL | 面板自动处理 | 面板里重新部署 |
 | Docker Compose | 官方 `docker-compose.yml`，什么都不用先填 | 自带 PostgreSQL 容器 | 任选 | 拉取新镜像 |
-| 纯 VPS | `sudo ./sunkenstar install`，一个文件装成 systemd 服务 | SQLite 或 PostgreSQL | Caddy 或 Nginx | 论坛后台在线升级 |
+| 纯 VPS | 一条 `curl … \| sh`：下载、核对、装成 systemd 服务 | SQLite 或 PostgreSQL | Caddy 或 Nginx | 论坛后台在线升级 |
 | 共享虚拟主机 | ❌ 不支持（Go 程序需要一直在后台运行） | | | |
 
 **安装的步骤只许变少**：新功能要用到索引、扩展、别的程序时，优先选论坛自己能建好的做法，升级以后自动生效，不让站长多做一步。
 
+- `deploy/install.sh` 随每个版本发布（`releases/latest/download/install.sh`）：挑架构、下载安装包、核对校验值，再运行 `sunkenstar install`，别的都在程序里做。
+  - 版本号从 `checksums.txt` 里的文件名认，再到这个版本自己的目录下载，正好赶上发新版本时也不会一半新一半旧。
+  - 用 `curl … | sh` 运行时标准输入是脚本自己，所以让 `install` 从 `/dev/tty` 读回答；没有终端就什么都不问。脚本整个包在函数里，下载到一半断了什么都不会执行。
 - `sunkenstar install`（`cmd/sunkenstar/install.go`）：服务文件和配置示例编在程序里（`assets.go`），所以只要一个文件。建系统用户、放程序、写配置和服务、启动，等健康检查通过，再打印反向代理的写法和带安装码的地址。写文件都是先写临时文件再换名；已经有的配置不动，所以再运行一次就是升级。启动前先看端口是不是被别的程序占着。
   - 在终端里运行、还没过安装向导时，先问域名和要不要装 Caddy，都在动手以前问完；不是终端就什么都不问。域名填错了再运行一次重填，会改掉配置里的对外地址和上次加进 Caddyfile 的几行。
   - Caddy（`cmd/sunkenstar/caddy.go`）只从系统自带的软件源装，不加第三方的源。Caddyfile 原来的内容不动，只在后面加；先用 `caddy adapt` 读一遍再重新加载，起不来就退回原样。域名已经写在里面、转发到别处的不动，告诉站长。
@@ -126,8 +129,10 @@
 
 ### 5.1 发版
 
-1. 打一个版本 tag，tag 的说明就是更新日志。GitLab CI 调用 GoReleaser 编译 Linux amd64 和 arm64，发布 Release（发布页的说明也用 tag 的说明），推送 Docker 镜像。
-2. CI 用 `tools/release` 生成更新清单 `latest.json`，用 ed25519 私钥签名得到 `latest.json.sig`，连同安装包传到项目的通用软件包仓库。`latest/` 目录最后更新，安装包传齐了论坛才看得到新版本。
+1. 打一个带说明的版本 tag，说明就是更新日志。GitHub Actions（`.github/workflows/release.yml`）先跑一遍测试，再用 GoReleaser 编译 Linux amd64 和 arm64，建一个 Release 草稿。
+2. 用 `tools/release` 生成更新清单 `latest.json`，用 ed25519 私钥签名得到 `latest.json.sig`，传进草稿；再把同样的程序文件放进 Docker 镜像推到 ghcr.io（`tools/release/Dockerfile`，两种架构不用各编译一遍）。都传好以后才公开草稿，论坛看不到只传了一半的版本。
+   - 要设的只有一个 Secret：私钥。公钥从它算出来，更新源和镜像地址从仓库名算出来，换个仓库发版不用改代码。没设私钥就直接停下，不会发出一个没法在线升级的版本。
+   - 能拿到私钥的那两步只运行 `tools/release`；用到的 Actions 只有 `checkout` 和 `setup-go`，按提交号固定；发版的编译不用别的流水线留下的缓存。
 3. 公钥在编译时写进程序（`-X sunkenstar/internal/update.PublicKey`）。更新源被人换掉也没用：签不出对的签名，就装不上。
 
 清单格式：
@@ -135,18 +140,18 @@
 ```json
 {
   "product": "sunkenstar",
-  "version": "v0.1.1",
+  "version": "v0.9.1",
   "date": "2026-12-20T04:00:00Z",
   "notes": "更新日志（Markdown）",
   "url": "发版说明页面",
   "min_version": "",
   "assets": {
-    "linux_amd64": { "url": "sunkenstar_0.1.1_linux_amd64.tar.gz", "sha256": "…", "size": 10649171 }
+    "linux_amd64": { "url": "../../download/v0.9.1/sunkenstar_0.9.1_linux_amd64.tar.gz", "sha256": "…", "size": 21428856 }
   }
 }
 ```
 
-安装包地址可以写相对地址（相对于清单），整个更新源能原样搬到对象存储或者自己的网站。
+安装包地址写成相对于清单的：清单的地址是 `releases/latest/download/latest.json`，往上两层就到了每个版本自己的目录。写成固定目录而不是跟清单放在一起，是因为清单最多会缓存 12 小时，这期间又发了新版本的话，`latest/download/` 下面已经没有旧的文件名了。用相对地址，换成转发 GitHub 的地址时安装包也跟着走。
 
 ### 5.2 安装
 
@@ -1395,7 +1400,7 @@ sunkenstar import discuz|phpbb|flarum --from "mysql://用户:密码@主机:3306/
 - [x] 后台（按组分的菜单，每一项一页；首页是运行状况）
 - [x] 演示数据命令、健康检查命令
 - [x] 外观：四种风格 × 五套配色 × 白天黑夜，会醒来的站标
-- [x] Dockerfile、docker-compose、systemd 和安装脚本、Nginx 和 Caddy 示例、GoReleaser、GitLab CI
+- [x] Dockerfile、docker-compose、systemd 和安装脚本、Nginx 和 Caddy 示例、GoReleaser、GitHub Actions（测试、发版）
 - [x] 后台在线升级：签名校验、升级前备份、原地重启、启动失败自动回滚；命令行 `sunkenstar upgrade`
 - [x] 备份包导出和导入（PostgreSQL 和 SQLite 互通，逐表核对）、每天自动备份、后台立即备份和下载
 - [x] 换数据库（`sunkenstar switch-db`）、用迁移令牌换服务器（`sunkenstar restore https://旧站`）
