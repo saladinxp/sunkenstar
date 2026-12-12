@@ -30,7 +30,7 @@ func (ModLog) Fields() []ent.Field {
 			"report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off",
 			"wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature",
 			"review_approve", "review_reject",
-			"help_open", "help_accept", "help_close", "help_drop",
+			"help_open", "help_accept", "help_close", "help_drop", "thread_tag",
 		).Immutable(),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.Int("floor").Optional().Nillable().Immutable(),

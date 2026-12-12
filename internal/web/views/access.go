@@ -3,6 +3,7 @@ package views
 import (
 	"cmp"
 	"context"
+	"strconv"
 	"strings"
 
 	"sunkenstar/internal/ent"
@@ -95,6 +96,9 @@ func (d ListData) postURL() string {
 	if d.Denied != nil && !d.Denied.Resting {
 		return newThreadURL(nil)
 	}
+	if d.Tag != 0 {
+		return newThreadURL(d.Board) + "&tag=" + strconv.Itoa(d.Tag)
+	}
 	return newThreadURL(d.Board)
 }
 
@@ -145,3 +149,8 @@ func (d NewThreadData) chosen() *ent.Board {
 
 // accessKey 是下拉框里一个选项的文案键。
 func accessKey(v string) string { return "access.opt_" + v }
+
+// ListURL 是版块页的地址，只看标签 tag（0 是全部）。
+func ListURL(b *ent.Board, tag int, sort forum.Sort, page int) string {
+	return listURLTag(boardURL(b.Slug), tag, sort, page)
+}

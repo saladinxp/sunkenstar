@@ -195,6 +195,7 @@ var (
 		{Name: "min_level", Type: field.TypeInt, Default: 0},
 		{Name: "min_days", Type: field.TypeInt, Default: 0},
 		{Name: "hours", Type: field.TypeString, Size: 400, Default: ""},
+		{Name: "tags", Type: field.TypeString, Size: 4000, Default: ""},
 		{Name: "thread_count", Type: field.TypeInt, Default: 0},
 	}
 	// BoardsTable holds the schema information for the "boards" table.
@@ -863,7 +864,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop", "thread_tag"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -1387,6 +1388,7 @@ var (
 		{Name: "answer_id", Type: field.TypeInt, Nullable: true},
 		{Name: "help_by", Type: field.TypeInt, Nullable: true},
 		{Name: "help_at", Type: field.TypeTime, Nullable: true},
+		{Name: "tag", Type: field.TypeInt, Default: 0},
 		{Name: "anonymous", Type: field.TypeBool, Default: false},
 		{Name: "anon_seq", Type: field.TypeInt, Default: 0},
 		{Name: "topic_day", Type: field.TypeString, Size: 10, Default: ""},
@@ -1405,19 +1407,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "threads_boards_threads",
-				Columns:    []*schema.Column{ThreadsColumns[34]},
+				Columns:    []*schema.Column{ThreadsColumns[35]},
 				RefColumns: []*schema.Column{BoardsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_threads",
-				Columns:    []*schema.Column{ThreadsColumns[35]},
+				Columns:    []*schema.Column{ThreadsColumns[36]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_last_posted_threads",
-				Columns:    []*schema.Column{ThreadsColumns[36]},
+				Columns:    []*schema.Column{ThreadsColumns[37]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1426,7 +1428,7 @@ var (
 			{
 				Name:    "thread_board_id_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[34], ThreadsColumns[12]},
+				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[12]},
 			},
 			{
 				Name:    "thread_hot_score",
@@ -1446,17 +1448,17 @@ var (
 			{
 				Name:    "thread_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[35]},
+				Columns: []*schema.Column{ThreadsColumns[36]},
 			},
 			{
 				Name:    "thread_topic_day",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[30]},
+				Columns: []*schema.Column{ThreadsColumns[31]},
 			},
 			{
 				Name:    "thread_board_id_featured_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[34], ThreadsColumns[10]},
+				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[10]},
 			},
 			{
 				Name:    "thread_featured_at",
@@ -1489,7 +1491,7 @@ var (
 			{
 				Name:    "thread_help_board",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[34], ThreadsColumns[32], ThreadsColumns[12], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[33], ThreadsColumns[12], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "help = 1",
 				},
@@ -1505,9 +1507,33 @@ var (
 			{
 				Name:    "thread_solved_board",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[34], ThreadsColumns[32], ThreadsColumns[27], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[33], ThreadsColumns[27], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "help = 2",
+				},
+			},
+			{
+				Name:    "thread_tag_hot",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[28], ThreadsColumns[33], ThreadsColumns[8], ThreadsColumns[7], ThreadsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "tag > 0",
+				},
+			},
+			{
+				Name:    "thread_tag_active",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[28], ThreadsColumns[33], ThreadsColumns[8], ThreadsColumns[12], ThreadsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "tag > 0",
+				},
+			},
+			{
+				Name:    "thread_tag_new",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[28], ThreadsColumns[33], ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "tag > 0",
 				},
 			},
 		},

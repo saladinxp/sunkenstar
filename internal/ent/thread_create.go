@@ -429,6 +429,20 @@ func (_c *ThreadCreate) SetNillableHelpAt(v *time.Time) *ThreadCreate {
 	return _c
 }
 
+// SetTag sets the "tag" field.
+func (_c *ThreadCreate) SetTag(v int) *ThreadCreate {
+	_c.mutation.SetTag(v)
+	return _c
+}
+
+// SetNillableTag sets the "tag" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableTag(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetTag(*v)
+	}
+	return _c
+}
+
 // SetAnonymous sets the "anonymous" field.
 func (_c *ThreadCreate) SetAnonymous(v bool) *ThreadCreate {
 	_c.mutation.SetAnonymous(v)
@@ -786,6 +800,10 @@ func (_c *ThreadCreate) defaults() {
 		v := thread.DefaultBounty
 		_c.mutation.SetBounty(v)
 	}
+	if _, ok := _c.mutation.Tag(); !ok {
+		v := thread.DefaultTag
+		_c.mutation.SetTag(v)
+	}
 	if _, ok := _c.mutation.Anonymous(); !ok {
 		v := thread.DefaultAnonymous
 		_c.mutation.SetAnonymous(v)
@@ -933,6 +951,14 @@ func (_c *ThreadCreate) check() error {
 	if v, ok := _c.mutation.Bounty(); ok {
 		if err := thread.BountyValidator(v); err != nil {
 			return &ValidationError{Name: "bounty", err: fmt.Errorf(`ent: validator failed for field "Thread.bounty": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Tag(); !ok {
+		return &ValidationError{Name: "tag", err: errors.New(`ent: missing required field "Thread.tag"`)}
+	}
+	if v, ok := _c.mutation.Tag(); ok {
+		if err := thread.TagValidator(v); err != nil {
+			return &ValidationError{Name: "tag", err: fmt.Errorf(`ent: validator failed for field "Thread.tag": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Anonymous(); !ok {
@@ -1102,6 +1128,10 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.HelpAt(); ok {
 		_spec.SetField(thread.FieldHelpAt, field.TypeTime, value)
 		_node.HelpAt = &value
+	}
+	if value, ok := _c.mutation.Tag(); ok {
+		_spec.SetField(thread.FieldTag, field.TypeInt, value)
+		_node.Tag = value
 	}
 	if value, ok := _c.mutation.Anonymous(); ok {
 		_spec.SetField(thread.FieldAnonymous, field.TypeBool, value)
@@ -1824,6 +1854,24 @@ func (u *ThreadUpsert) ClearHelpAt() *ThreadUpsert {
 	return u
 }
 
+// SetTag sets the "tag" field.
+func (u *ThreadUpsert) SetTag(v int) *ThreadUpsert {
+	u.Set(thread.FieldTag, v)
+	return u
+}
+
+// UpdateTag sets the "tag" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateTag() *ThreadUpsert {
+	u.SetExcluded(thread.FieldTag)
+	return u
+}
+
+// AddTag adds v to the "tag" field.
+func (u *ThreadUpsert) AddTag(v int) *ThreadUpsert {
+	u.Add(thread.FieldTag, v)
+	return u
+}
+
 // SetAnonSeq sets the "anon_seq" field.
 func (u *ThreadUpsert) SetAnonSeq(v int) *ThreadUpsert {
 	u.Set(thread.FieldAnonSeq, v)
@@ -2478,6 +2526,27 @@ func (u *ThreadUpsertOne) UpdateHelpAt() *ThreadUpsertOne {
 func (u *ThreadUpsertOne) ClearHelpAt() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearHelpAt()
+	})
+}
+
+// SetTag sets the "tag" field.
+func (u *ThreadUpsertOne) SetTag(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTag(v)
+	})
+}
+
+// AddTag adds v to the "tag" field.
+func (u *ThreadUpsertOne) AddTag(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddTag(v)
+	})
+}
+
+// UpdateTag sets the "tag" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateTag() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTag()
 	})
 }
 
@@ -3315,6 +3384,27 @@ func (u *ThreadUpsertBulk) UpdateHelpAt() *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) ClearHelpAt() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearHelpAt()
+	})
+}
+
+// SetTag sets the "tag" field.
+func (u *ThreadUpsertBulk) SetTag(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTag(v)
+	})
+}
+
+// AddTag adds v to the "tag" field.
+func (u *ThreadUpsertBulk) AddTag(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddTag(v)
+	})
+}
+
+// UpdateTag sets the "tag" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateTag() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTag()
 	})
 }
 

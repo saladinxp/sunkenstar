@@ -148,6 +148,18 @@ func (s *Service) writeLog(ctx context.Context, tx *ent.Tx, actor *ent.User, l m
 // 版主改别人的内容会写管理日志，被改掉的原文截取一段存在日志里。
 // 改之前的内容存成旧版本（编辑历史，见 PostHistory）；发帖后 EditGrace 以内作者自己改不存。
 func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, title, body string) (*ent.Post, error) {
+	return s.EditPostIn(ctx, actor, postID, EditInput{Title: title, Body: body})
+}
+
+// EditInput 是编辑一层楼时填的东西。
+type EditInput struct {
+	Title, Body string // 标题只有 1 楼用
+	Tag         *int   // 1 楼：换成哪个标签（见 boardtags.go），0 是去掉，空着是不动
+}
+
+// EditPostIn 和 EditPost 一样，1 楼还可以换主题的标签。
+func (s *Service) EditPostIn(ctx context.Context, actor *ent.User, postID int, in EditInput) (*ent.Post, error) {
+	title, body := in.Title, in.Body
 	if err := s.CheckWrite(actor); err != nil {
 		return nil, err
 	}
@@ -194,6 +206,11 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 		ws.text(fe, "body", &body)
 		if len(fe) > 0 {
 			return fe
+		}
+		if in.Tag != nil && p.Floor == 1 {
+			if err := s.setTag(ctx, tx, actor, t, *in.Tag); err != nil {
+				return err
+			}
 		}
 		bodyChanged := body != p.Body
 		titleChanged := p.Floor == 1 && title != t.Title
@@ -577,7 +594,7 @@ func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boa
 		if !s.CanMoveTo(actor, to) {
 			return FormError{"board": "err.move_denied"}
 		}
-		if t, err = tx.Thread.UpdateOneID(t.ID).SetBoardID(to.ID).SetUpdatedAt(t.UpdatedAt).Save(ctx); err != nil {
+		if t, err = tx.Thread.UpdateOneID(t.ID).SetBoardID(to.ID).SetTag(movedTag(t, from, to)).SetUpdatedAt(t.UpdatedAt).Save(ctx); err != nil {
 			return err
 		}
 		if t.DeletedAt == nil {

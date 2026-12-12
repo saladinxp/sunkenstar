@@ -245,6 +245,20 @@ func (_c *BoardCreate) SetNillableHours(v *string) *BoardCreate {
 	return _c
 }
 
+// SetTags sets the "tags" field.
+func (_c *BoardCreate) SetTags(v string) *BoardCreate {
+	_c.mutation.SetTags(v)
+	return _c
+}
+
+// SetNillableTags sets the "tags" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableTags(v *string) *BoardCreate {
+	if v != nil {
+		_c.SetTags(*v)
+	}
+	return _c
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (_c *BoardCreate) SetThreadCount(v int) *BoardCreate {
 	_c.mutation.SetThreadCount(v)
@@ -369,6 +383,10 @@ func (_c *BoardCreate) defaults() {
 		v := board.DefaultHours
 		_c.mutation.SetHours(v)
 	}
+	if _, ok := _c.mutation.Tags(); !ok {
+		v := board.DefaultTags
+		_c.mutation.SetTags(v)
+	}
 	if _, ok := _c.mutation.ThreadCount(); !ok {
 		v := board.DefaultThreadCount
 		_c.mutation.SetThreadCount(v)
@@ -478,6 +496,14 @@ func (_c *BoardCreate) check() error {
 			return &ValidationError{Name: "hours", err: fmt.Errorf(`ent: validator failed for field "Board.hours": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.Tags(); !ok {
+		return &ValidationError{Name: "tags", err: errors.New(`ent: missing required field "Board.tags"`)}
+	}
+	if v, ok := _c.mutation.Tags(); ok {
+		if err := board.TagsValidator(v); err != nil {
+			return &ValidationError{Name: "tags", err: fmt.Errorf(`ent: validator failed for field "Board.tags": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.ThreadCount(); !ok {
 		return &ValidationError{Name: "thread_count", err: errors.New(`ent: missing required field "Board.thread_count"`)}
 	}
@@ -580,6 +606,10 @@ func (_c *BoardCreate) createSpec() (*Board, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Hours(); ok {
 		_spec.SetField(board.FieldHours, field.TypeString, value)
 		_node.Hours = value
+	}
+	if value, ok := _c.mutation.Tags(); ok {
+		_spec.SetField(board.FieldTags, field.TypeString, value)
+		_node.Tags = value
 	}
 	if value, ok := _c.mutation.ThreadCount(); ok {
 		_spec.SetField(board.FieldThreadCount, field.TypeInt, value)
@@ -866,6 +896,18 @@ func (u *BoardUpsert) SetHours(v string) *BoardUpsert {
 // UpdateHours sets the "hours" field to the value that was provided on create.
 func (u *BoardUpsert) UpdateHours() *BoardUpsert {
 	u.SetExcluded(board.FieldHours)
+	return u
+}
+
+// SetTags sets the "tags" field.
+func (u *BoardUpsert) SetTags(v string) *BoardUpsert {
+	u.Set(board.FieldTags, v)
+	return u
+}
+
+// UpdateTags sets the "tags" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateTags() *BoardUpsert {
+	u.SetExcluded(board.FieldTags)
 	return u
 }
 
@@ -1181,6 +1223,20 @@ func (u *BoardUpsertOne) SetHours(v string) *BoardUpsertOne {
 func (u *BoardUpsertOne) UpdateHours() *BoardUpsertOne {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateHours()
+	})
+}
+
+// SetTags sets the "tags" field.
+func (u *BoardUpsertOne) SetTags(v string) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetTags(v)
+	})
+}
+
+// UpdateTags sets the "tags" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateTags() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateTags()
 	})
 }
 
@@ -1665,6 +1721,20 @@ func (u *BoardUpsertBulk) SetHours(v string) *BoardUpsertBulk {
 func (u *BoardUpsertBulk) UpdateHours() *BoardUpsertBulk {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateHours()
+	})
+}
+
+// SetTags sets the "tags" field.
+func (u *BoardUpsertBulk) SetTags(v string) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetTags(v)
+	})
+}
+
+// UpdateTags sets the "tags" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateTags() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateTags()
 	})
 }
 

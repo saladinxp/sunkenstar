@@ -3582,6 +3582,7 @@ type BoardMutation struct {
 	min_days        *int
 	addmin_days     *int
 	hours           *string
+	tags            *string
 	thread_count    *int
 	addthread_count *int
 	clearedFields   map[string]struct{}
@@ -4383,6 +4384,42 @@ func (m *BoardMutation) ResetHours() {
 	m.hours = nil
 }
 
+// SetTags sets the "tags" field.
+func (m *BoardMutation) SetTags(s string) {
+	m.tags = &s
+}
+
+// Tags returns the value of the "tags" field in the mutation.
+func (m *BoardMutation) Tags() (r string, exists bool) {
+	v := m.tags
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTags returns the old "tags" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldTags(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTags is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTags requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTags: %w", err)
+	}
+	return oldValue.Tags, nil
+}
+
+// ResetTags resets all changes to the "tags" field.
+func (m *BoardMutation) ResetTags() {
+	m.tags = nil
+}
+
 // SetThreadCount sets the "thread_count" field.
 func (m *BoardMutation) SetThreadCount(i int) {
 	m.thread_count = &i
@@ -4527,7 +4564,7 @@ func (m *BoardMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BoardMutation) Fields() []string {
-	fields := make([]string, 0, 18)
+	fields := make([]string, 0, 19)
 	if m.created_at != nil {
 		fields = append(fields, board.FieldCreatedAt)
 	}
@@ -4579,6 +4616,9 @@ func (m *BoardMutation) Fields() []string {
 	if m.hours != nil {
 		fields = append(fields, board.FieldHours)
 	}
+	if m.tags != nil {
+		fields = append(fields, board.FieldTags)
+	}
 	if m.thread_count != nil {
 		fields = append(fields, board.FieldThreadCount)
 	}
@@ -4624,6 +4664,8 @@ func (m *BoardMutation) Field(name string) (ent.Value, bool) {
 		return m.MinDays()
 	case board.FieldHours:
 		return m.Hours()
+	case board.FieldTags:
+		return m.Tags()
 	case board.FieldThreadCount:
 		return m.ThreadCount()
 	}
@@ -4669,6 +4711,8 @@ func (m *BoardMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldMinDays(ctx)
 	case board.FieldHours:
 		return m.OldHours(ctx)
+	case board.FieldTags:
+		return m.OldTags(ctx)
 	case board.FieldThreadCount:
 		return m.OldThreadCount(ctx)
 	}
@@ -4798,6 +4842,13 @@ func (m *BoardMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetHours(v)
+		return nil
+	case board.FieldTags:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTags(v)
 		return nil
 	case board.FieldThreadCount:
 		v, ok := value.(int)
@@ -4968,6 +5019,9 @@ func (m *BoardMutation) ResetField(name string) error {
 		return nil
 	case board.FieldHours:
 		m.ResetHours()
+		return nil
+	case board.FieldTags:
+		m.ResetTags()
 		return nil
 	case board.FieldThreadCount:
 		m.ResetThreadCount()
@@ -30566,6 +30620,8 @@ type ThreadMutation struct {
 	help_by             *int
 	addhelp_by          *int
 	help_at             *time.Time
+	tag                 *int
+	addtag              *int
 	anonymous           *bool
 	anon_seq            *int
 	addanon_seq         *int
@@ -32083,6 +32139,62 @@ func (m *ThreadMutation) ResetHelpAt() {
 	delete(m.clearedFields, thread.FieldHelpAt)
 }
 
+// SetTag sets the "tag" field.
+func (m *ThreadMutation) SetTag(i int) {
+	m.tag = &i
+	m.addtag = nil
+}
+
+// Tag returns the value of the "tag" field in the mutation.
+func (m *ThreadMutation) Tag() (r int, exists bool) {
+	v := m.tag
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTag returns the old "tag" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldTag(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTag is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTag requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTag: %w", err)
+	}
+	return oldValue.Tag, nil
+}
+
+// AddTag adds i to the "tag" field.
+func (m *ThreadMutation) AddTag(i int) {
+	if m.addtag != nil {
+		*m.addtag += i
+	} else {
+		m.addtag = &i
+	}
+}
+
+// AddedTag returns the value that was added to the "tag" field in this mutation.
+func (m *ThreadMutation) AddedTag() (r int, exists bool) {
+	v := m.addtag
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTag resets all changes to the "tag" field.
+func (m *ThreadMutation) ResetTag() {
+	m.tag = nil
+	m.addtag = nil
+}
+
 // SetAnonymous sets the "anonymous" field.
 func (m *ThreadMutation) SetAnonymous(b bool) {
 	m.anonymous = &b
@@ -32937,7 +33049,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 36)
+	fields := make([]string, 0, 37)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -33028,6 +33140,9 @@ func (m *ThreadMutation) Fields() []string {
 	if m.help_at != nil {
 		fields = append(fields, thread.FieldHelpAt)
 	}
+	if m.tag != nil {
+		fields = append(fields, thread.FieldTag)
+	}
 	if m.anonymous != nil {
 		fields = append(fields, thread.FieldAnonymous)
 	}
@@ -33114,6 +33229,8 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.HelpBy()
 	case thread.FieldHelpAt:
 		return m.HelpAt()
+	case thread.FieldTag:
+		return m.Tag()
 	case thread.FieldAnonymous:
 		return m.Anonymous()
 	case thread.FieldAnonSeq:
@@ -33195,6 +33312,8 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldHelpBy(ctx)
 	case thread.FieldHelpAt:
 		return m.OldHelpAt(ctx)
+	case thread.FieldTag:
+		return m.OldTag(ctx)
 	case thread.FieldAnonymous:
 		return m.OldAnonymous(ctx)
 	case thread.FieldAnonSeq:
@@ -33426,6 +33545,13 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetHelpAt(v)
 		return nil
+	case thread.FieldTag:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTag(v)
+		return nil
 	case thread.FieldAnonymous:
 		v, ok := value.(bool)
 		if !ok {
@@ -33506,6 +33632,9 @@ func (m *ThreadMutation) AddedFields() []string {
 	if m.addhelp_by != nil {
 		fields = append(fields, thread.FieldHelpBy)
 	}
+	if m.addtag != nil {
+		fields = append(fields, thread.FieldTag)
+	}
 	if m.addanon_seq != nil {
 		fields = append(fields, thread.FieldAnonSeq)
 	}
@@ -33540,6 +33669,8 @@ func (m *ThreadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedAnswerID()
 	case thread.FieldHelpBy:
 		return m.AddedHelpBy()
+	case thread.FieldTag:
+		return m.AddedTag()
 	case thread.FieldAnonSeq:
 		return m.AddedAnonSeq()
 	case thread.FieldDeletedBy:
@@ -33622,6 +33753,13 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddHelpBy(v)
+		return nil
+	case thread.FieldTag:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTag(v)
 		return nil
 	case thread.FieldAnonSeq:
 		v, ok := value.(int)
@@ -33810,6 +33948,9 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldHelpAt:
 		m.ResetHelpAt()
+		return nil
+	case thread.FieldTag:
+		m.ResetTag()
 		return nil
 	case thread.FieldAnonymous:
 		m.ResetAnonymous()

@@ -56,6 +56,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 							<input id="title" name="title" type="text" value={ d.Title } required maxlength="120" autocomplete="off"/>
 						}
 					</div>
+					@tagCompose(d)
 					if d.anyAnon() {
 						// 选的是匿名版块时显示（app.js 跟着下拉框切换）
 						<p class="anon-note" data-anon-note hidden?={ !d.anonSelected() }>
@@ -562,6 +563,13 @@ templ EditPostPage(p Page, d EditData) {
 				if d.Post.Floor == 1 {
 					@field("title", i18n.T(ctx, "new.subject"), "", errText(ctx, d.Errors, "title")) {
 						<input id="title" name="title" type="text" value={ d.Title } required maxlength="120" autocomplete="off"/>
+					}
+					if b := d.Thread.Edges.Board; b != nil && len(forum.TagsOf(b).List) > 0 {
+						@field("tag", i18n.T(ctx, "tag.label"), "", errText(ctx, d.Errors, "tag")) {
+							<select id="tag" name="tag">
+								@tagOptions(b, d.Tag)
+							</select>
+						}
 					}
 				}
 				@field("body", i18n.T(ctx, "new.body"), "", errText(ctx, d.Errors, "body")) {

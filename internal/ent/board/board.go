@@ -49,6 +49,8 @@ const (
 	FieldMinDays = "min_days"
 	// FieldHours holds the string denoting the hours field in the database.
 	FieldHours = "hours"
+	// FieldTags holds the string denoting the tags field in the database.
+	FieldTags = "tags"
 	// FieldThreadCount holds the string denoting the thread_count field in the database.
 	FieldThreadCount = "thread_count"
 	// EdgeThreads holds the string denoting the threads edge name in mutations.
@@ -84,6 +86,7 @@ var Columns = []string{
 	FieldMinLevel,
 	FieldMinDays,
 	FieldHours,
+	FieldTags,
 	FieldThreadCount,
 }
 
@@ -138,6 +141,10 @@ var (
 	DefaultHours string
 	// HoursValidator is a validator for the "hours" field. It is called by the builders before save.
 	HoursValidator func(string) error
+	// DefaultTags holds the default value on creation for the "tags" field.
+	DefaultTags string
+	// TagsValidator is a validator for the "tags" field. It is called by the builders before save.
+	TagsValidator func(string) error
 	// DefaultThreadCount holds the default value on creation for the "thread_count" field.
 	DefaultThreadCount int
 	// ThreadCountValidator is a validator for the "thread_count" field. It is called by the builders before save.
@@ -316,6 +323,11 @@ func ByMinDays(opts ...sql.OrderTermOption) OrderOption {
 // ByHours orders the results by the hours field.
 func ByHours(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldHours, opts...).ToFunc()
+}
+
+// ByTags orders the results by the tags field.
+func ByTags(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTags, opts...).ToFunc()
 }
 
 // ByThreadCount orders the results by the thread_count field.

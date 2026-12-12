@@ -40,6 +40,8 @@ func (Board) Fields() []ent.Field {
 		field.Int("min_days").Default(0).NonNegative(),
 		// hours 是发言时段（见 forum/hours.go）：空的跟全站一样，always 是一直能发言，别的是自己的时段（JSON）。
 		field.String("hours").MaxLen(400).Default(""),
+		// tags 是这个版块的标签（JSON，见 forum/boardtags.go）：发帖时选一个，列表能只看一类。从来没有过标签的是空的。
+		field.String("tags").MaxLen(4000).Default(""),
 		field.Int("thread_count").Default(0).NonNegative(),
 	}
 }

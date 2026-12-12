@@ -81,6 +81,8 @@ type Thread struct {
 	HelpBy *int `json:"help_by,omitempty"`
 	// HelpAt holds the value of the "help_at" field.
 	HelpAt *time.Time `json:"help_at,omitempty"`
+	// Tag holds the value of the "tag" field.
+	Tag int `json:"tag,omitempty"`
 	// Anonymous holds the value of the "anonymous" field.
 	Anonymous bool `json:"anonymous,omitempty"`
 	// AnonSeq holds the value of the "anon_seq" field.
@@ -257,7 +259,7 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case thread.FieldHotScore:
 			values[i] = new(sql.NullFloat64)
-		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldFeaturedBy, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldHelp, thread.FieldBounty, thread.FieldAnswerID, thread.FieldHelpBy, thread.FieldAnonSeq, thread.FieldDeletedBy:
+		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldFeaturedBy, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldHelp, thread.FieldBounty, thread.FieldAnswerID, thread.FieldHelpBy, thread.FieldTag, thread.FieldAnonSeq, thread.FieldDeletedBy:
 			values[i] = new(sql.NullInt64)
 		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor, thread.FieldTopicDay, thread.FieldTopic:
 			values[i] = new(sql.NullString)
@@ -470,6 +472,12 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.HelpAt = new(time.Time)
 				*_m.HelpAt = value.Time
+			}
+		case thread.FieldTag:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field tag", values[i])
+			} else if value.Valid {
+				_m.Tag = int(value.Int64)
 			}
 		case thread.FieldAnonymous:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -708,6 +716,9 @@ func (_m *Thread) String() string {
 		builder.WriteString("help_at=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("tag=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Tag))
 	builder.WriteString(", ")
 	builder.WriteString("anonymous=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Anonymous))

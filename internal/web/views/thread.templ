@@ -176,6 +176,7 @@ templ topicHero(d ThreadData) {
 				<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
 				@boardLock(b)
 			}
+			@threadTag(d.Thread)
 			@topicChip(d.Thread.TopicDay, d.Thread.Topic)
 			@sunkChip(d.SunkDay)
 			<span class="topic-id">THREAD · #{ itoa(d.Thread.ID) }</span>
@@ -473,6 +474,16 @@ templ ModBar(d ThreadData) {
 					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.lock") }</button>
 				}
 			</form>
+			if b := d.Thread.Edges.Board; b != nil && len(forum.TagsOf(b).List) > 0 {
+				<form method="post" action={ modURL(d.Thread.ID) } class="mod-move">
+					<input type="hidden" name="action" value="tag"/>
+					<label for="mod-tag">{ i18n.T(ctx, "tag.label") }</label>
+					<select id="mod-tag" name="tag">
+						@tagOptions(b, d.Thread.Tag)
+					</select>
+					<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "tag.mod_do") }</button>
+				</form>
+			}
 			if len(d.Boards) > 1 {
 				<form method="post" action={ modURL(d.Thread.ID) } class="mod-move">
 					<input type="hidden" name="action" value="move"/>

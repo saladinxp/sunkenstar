@@ -68,6 +68,7 @@ const (
 // ListOptions 是主题列表的查询条件。
 type ListOptions struct {
 	BoardID  int
+	Tag      int // 只要这个标签的，和 BoardID 一起用；0 是不管（见 boardtags.go）
 	AuthorID int
 	Sort     Sort
 	Page     int
@@ -91,6 +92,9 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 	q := s.db.Thread.Query().Where(append(outside(hidden), thread.DeletedAtIsNil())...).WithBoard().WithAuthor().WithLastPoster()
 	if o.BoardID != 0 {
 		q = q.Where(thread.BoardID(o.BoardID))
+	}
+	if o.Tag != 0 {
+		q = q.Where(tagIs(o.Tag))
 	}
 	if o.HideAnon {
 		q = q.Where(thread.Anonymous(false))
@@ -309,6 +313,7 @@ type ThreadInput struct {
 	Poll        *PollInput  // 不为空时是投票帖
 	Wager       *WagerInput // 不为空时是竞猜帖（和投票二选一）
 	Help        *HelpInput  // 不为空时是求助帖（见 help.go）；求助版里发的都是，不填也算
+	Tag         int         // 版块标签的编号，0 是没选（见 boardtags.go）
 	// TopicDay 是从首页"今日话题"点进来发帖时带着的日期；是今天的话题时主题记下这个话题，否则不管它。
 	TopicDay string
 }
@@ -377,7 +382,11 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 	if err != nil {
 		return nil, err
 	}
+	tag := in.Tag
 	if ap == nil {
+		if tag, err = pickTag(tb, tag); err != nil {
+			return nil, err
+		}
 		if !tb.ReplyToView && markdown.WritesReplyOnly(body) {
 			return nil, FormError{"body": "err.hide_off"}
 		}
@@ -386,7 +395,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			return nil, err
 		}
 		if held && !CanModerateBoard(author, boardID) {
-			extra := heldExtra{Poll: poll, Wager: in.Wager, Help: in.Help, TopicDay: in.TopicDay}
+			extra := heldExtra{Poll: poll, Wager: in.Wager, Help: in.Help, Tag: tag, TopicDay: in.TopicDay}
 			return nil, s.hold(ctx, author, heldpost.KindThread, boardID, 0, title, body, extra, ws.flagged())
 		}
 	}
@@ -417,6 +426,9 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		if in.Help != nil || b.Help {
 			help = HelpOpen
 		}
+		if _, ok := TagsOf(b).Find(tag); !ok {
+			tag = 0 // 等审核的时候、就这一会儿里，站长把标签删掉了
+		}
 		t, err = tx.Thread.Create().
 			SetTitle(title).SetBoardID(b.ID).SetAuthorID(author.ID).
 			SetLastPostAt(now).SetLastPosterID(author.ID).
@@ -424,7 +436,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			SetVideoURL(markdown.FirstVideo(body)).
 			SetIsPoll(poll != nil).
 			SetIsWager(in.Wager != nil).
-			SetHelp(help).
+			SetHelp(help).SetTag(tag).
 			SetTopicDay(topic.Day).SetTopic(topic.Text).
 			SetAnonymous(b.Anonymous).
 			SetCreatedAt(now).SetUpdatedAt(now).

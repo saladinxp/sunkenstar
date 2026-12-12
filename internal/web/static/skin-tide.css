@@ -73,6 +73,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid var(--accent-soft
 .card { box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 4%, transparent); }
 .tag, .board-tag, .t-meta .tag { border-color: transparent; }
 .tag-pin { background: var(--accent-soft); color: var(--accent); }
+a.tag-b { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .board-tag:hover { border-color: transparent; }
 
 /* 头像用淡底色、深一点的字 */
@@ -111,6 +112,7 @@ a.av:hover { color: var(--accent); }
 .tide-tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 16px 1px 14px; color: var(--ink-2); font-size: 14.5px; white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; }
 .tide-tabs a:hover { color: var(--ink); }
 .tide-panel .help-switch { margin: 0; padding: 12px 24px 0; }
+.tide-panel .tag-bar { margin: 0; padding: 12px 24px 2px; }
 .tide-tabs a.on { color: var(--accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
 .tide-cols { display: grid; grid-template-columns: 72px 128px; gap: 14px; align-items: center; margin: 0; color: var(--ink-3); font-size: 12.5px; }
 .tide-cols span:first-child { text-align: center; }
@@ -375,6 +377,7 @@ a.av:hover { color: var(--accent); }
   .tide-tabs a { padding: 13px 1px 11px; font-size: 14px; }
   .tide-tabs a svg { display: none; }
   .tide-panel .help-switch { padding: 10px 14px 0; }
+  .tide-panel .tag-bar { padding: 10px 14px 2px; }
   .tide-rows { padding: 0 14px; }
   .tide-row { --av: 34px; --row-py: 13px; }
   .tide-row .av { font-size: 14px; }

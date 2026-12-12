@@ -189,6 +189,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/boards/{id}", s.requireAdmin(s.boardEdit))
 	mux.HandleFunc("POST /admin/boards/{id}", s.requireAdmin(s.boardUpdate))
 	mux.HandleFunc("POST /admin/boards/{id}/mods", s.requireAdmin(s.boardMods))
+	mux.HandleFunc("POST /admin/boards/{id}/tags", s.requireAdmin(s.boardTags))
 	mux.HandleFunc("GET /admin/mail", s.requireAdmin(s.mailAdmin))
 	mux.HandleFunc("POST /admin/mail", s.requireAdmin(s.confirm("confirm.mail", s.mailSave)))
 	mux.HandleFunc("POST /admin/mail/test", s.requireAdmin(s.mailTest))
@@ -326,6 +327,17 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 	if b != nil {
 		opts.BoardID = b.ID
 		title = b.Name
+		d.Tags = forum.TagsOf(b)
+		if v := q.Get("tag"); v != "" {
+			// 标签删掉了、编号是乱写的：跳到不带标签的那一页。跳转不进游客缓存，随便写编号占不了地方。
+			tag, ok := d.Tags.Find(atoi(v, 0))
+			if !ok || v != strconv.Itoa(tag.ID) {
+				redirect(w, r, views.ListURL(b, tag.ID, d.Sort, d.Page))
+				return
+			}
+			d.Tag, opts.Tag = tag.ID, tag.ID
+			title = tag.Name + " · " + b.Name
+		}
 		site, err := s.svc.HoursSettings(ctx)
 		if err != nil {
 			s.serverError(w, r, err)
@@ -386,7 +398,7 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 	p := s.page(r, title)
 	p.Canonical = pagedURL("/", d.Page)
 	if b != nil {
-		p.Canonical = pagedURL("/b/"+b.Slug, d.Page)
+		p.Canonical = views.ListURL(b, d.Tag, forum.SortHot, d.Page) // 只看一个标签的单算一份，排序不算
 		p.Desc = b.Description
 		if forum.BoardPublic(b) {
 			p.Feeds = append([]views.FeedLink{views.BoardFeed(ctx, p.SiteName, b)}, p.Feeds...)
@@ -907,6 +919,7 @@ func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
 			d.Errors = map[string]string{"board": views.DeniedIn(r.Context(), b, no)}
 		} else {
 			d.BoardID = b.ID
+			d.Tag = atoi(r.URL.Query().Get("tag"), 0) // 从只看一个标签的列表点过来：先选上它
 		}
 	}
 	// 从首页的今日话题点进来：标题先填上话题，发出去算今天的话题帖。
@@ -968,6 +981,7 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 		Help:   r.PostFormValue("help") == "1",
 		Bounty: r.PostFormValue("bounty"),
 	}
+	d.Tag = forum.ParseTagValue(d.BoardID, r.PostFormValue("tag"))
 	if t, ok := s.topicForForm(ctx, r.PostFormValue("topic")); ok {
 		d.Topic = &t
 	}
@@ -1002,7 +1016,7 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 	} else if msg, code := s.checkThreadCaptcha(r, me); msg != "" {
 		err, status = forum.FormError{"captcha": msg}, code
 	} else {
-		in := forum.ThreadInput{BoardID: d.BoardID, Title: d.Title, Body: d.Body, Poll: poll, Wager: wager, Help: help}
+		in := forum.ThreadInput{BoardID: d.BoardID, Title: d.Title, Body: d.Body, Poll: poll, Wager: wager, Help: help, Tag: d.Tag}
 		if d.Topic != nil {
 			in.TopicDay = d.Topic.Day
 		}
@@ -1607,6 +1621,10 @@ func (s *Server) renderBoardEdit(w http.ResponseWriter, r *http.Request, status 
 		return
 	}
 	if d.Sections, err = s.svc.Sections(r.Context()); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if err = s.fillTags(r.Context(), &d); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

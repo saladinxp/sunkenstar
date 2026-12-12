@@ -231,6 +231,19 @@ func TestImportDiscuz(t *testing.T) {
 	if want := []string{"6:f6:公告 & 通知:0", "2:f2:灌水乐园:1", "3:f3:子版块:1", "7:imported:旧帖:1"}; !slices.Equal(names, want) {
 		t.Errorf("版块：%v\n应为 %v", names, want)
 	}
+	// 主题分类变成版块标签，按原来的顺序，重名的并成一个
+	if got, want := fmt.Sprint(forum.TagsOf(bs[1]).List), "[{1 求助 & 提问} {2 讨论}]"; got != want || bs[2].Tags != "" {
+		t.Errorf("标签：%s，应为 %s；没有分类的版块：%q", got, want, bs[2].Tags)
+	}
+	for id, want := range map[int]string{1: "讨论", 2: "", 7: ""} { // 2 记的是别的版块的分类
+		th, err := s.Thread(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tag, _ := forum.TagOf(th); tag.Name != want {
+			t.Errorf("主题 %d 的标签是 %q，应为 %q", id, tag.Name, want)
+		}
+	}
 	if b, _ := c.Board.Get(ctx, 2); b == nil || b.Description != "随便聊，什么都行" {
 		t.Errorf("版块介绍：%+v", b)
 	}

@@ -60,6 +60,9 @@ type BoardInput struct {
 	Hours string
 	Week  WeekInput
 
+	// 标签（见 boardtags.go）。空着是不改（新建时是没有标签）。
+	Tags *TagsInput
+
 	hours string // 检查过以后要存进 boards.hours 的
 }
 
@@ -159,13 +162,21 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 		if err := sectionExists(ctx, tx, in.Section); err != nil {
 			return err
 		}
+		tags := ""
+		if in.Tags != nil {
+			ts, fe := in.Tags.apply(BoardTags{})
+			if fe != nil {
+				return fe
+			}
+			tags = ts.Encode()
+		}
 		now := s.Now()
 		var err error
 		b, err = tx.Board.Create().
 			SetSlug(in.Slug).SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).SetSectionID(in.Section).
 			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
 			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
-			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).
+			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).SetTags(tags).
 			SetCreatedAt(now).SetUpdatedAt(now).
 			Save(ctx)
 		return err
@@ -186,7 +197,15 @@ func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.
 		if err := sectionExists(ctx, tx, in.Section); err != nil {
 			return err
 		}
-		b, err = tx.Board.UpdateOneID(id).
+		upd := tx.Board.UpdateOneID(id)
+		if in.Tags != nil {
+			tags, err := s.newTags(ctx, tx, id, *in.Tags)
+			if err != nil {
+				return err
+			}
+			upd.SetTags(tags)
+		}
+		b, err = upd.
 			SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).SetSectionID(in.Section).
 			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
 			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).

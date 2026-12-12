@@ -51,6 +51,8 @@ type Board struct {
 	MinDays int `json:"min_days,omitempty"`
 	// Hours holds the value of the "hours" field.
 	Hours string `json:"hours,omitempty"`
+	// Tags holds the value of the "tags" field.
+	Tags string `json:"tags,omitempty"`
 	// ThreadCount holds the value of the "thread_count" field.
 	ThreadCount int `json:"thread_count,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -86,7 +88,7 @@ func (*Board) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case board.FieldID, board.FieldPosition, board.FieldSectionID, board.FieldMinLevel, board.FieldMinDays, board.FieldThreadCount:
 			values[i] = new(sql.NullInt64)
-		case board.FieldSlug, board.FieldName, board.FieldDescription, board.FieldColor, board.FieldViewAccess, board.FieldThreadAccess, board.FieldReplyAccess, board.FieldHours:
+		case board.FieldSlug, board.FieldName, board.FieldDescription, board.FieldColor, board.FieldViewAccess, board.FieldThreadAccess, board.FieldReplyAccess, board.FieldHours, board.FieldTags:
 			values[i] = new(sql.NullString)
 		case board.FieldCreatedAt, board.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -213,6 +215,12 @@ func (_m *Board) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Hours = value.String
 			}
+		case board.FieldTags:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field tags", values[i])
+			} else if value.Valid {
+				_m.Tags = value.String
+			}
 		case board.FieldThreadCount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field thread_count", values[i])
@@ -310,6 +318,9 @@ func (_m *Board) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("hours=")
 	builder.WriteString(_m.Hours)
+	builder.WriteString(", ")
+	builder.WriteString("tags=")
+	builder.WriteString(_m.Tags)
 	builder.WriteString(", ")
 	builder.WriteString("thread_count=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ThreadCount))

@@ -48,6 +48,7 @@ CREATE TABLE pre_forum_thread (
   tid mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
   fid mediumint(8) unsigned NOT NULL DEFAULT '0',
   posttableid smallint(6) unsigned NOT NULL DEFAULT '0',
+  typeid smallint(6) unsigned NOT NULL DEFAULT '0',
   author char(15) NOT NULL DEFAULT '',
   authorid mediumint(8) unsigned NOT NULL DEFAULT '0',
   subject char(80) NOT NULL DEFAULT '',
@@ -56,6 +57,18 @@ CREATE TABLE pre_forum_thread (
   closed mediumint(8) unsigned NOT NULL DEFAULT '0',
   digest tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (tid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 主题分类
+CREATE TABLE pre_forum_threadclass (
+  typeid mediumint(8) unsigned NOT NULL AUTO_INCREMENT,
+  fid mediumint(8) unsigned NOT NULL,
+  name varchar(255) NOT NULL,
+  displayorder mediumint(9) NOT NULL,
+  icon varchar(255) NOT NULL,
+  moderators tinyint(1) NOT NULL DEFAULT '0',
+  PRIMARY KEY (typeid),
+  KEY fid (fid, displayorder)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 楼层表在 Discuz 里是 MyISAM：position 在每个主题里自增。
@@ -156,6 +169,12 @@ INSERT INTO pre_forum_thread (tid, fid, posttableid, author, authorid, subject, 
  (6, 2, 0, '夜猫子', 2, '草稿', 1600005000, -4, 0, 0),
  (7, 99, 1, '沉睡者', 5, '版块没了的主题', 1600006000, 0, 0, 0),
  (8, 2, 0, '阿猫', 1, '一层楼都没有', 1600007000, 0, 0, 0);
+
+-- 分类：带颜色的、排在前面的、和别的重名的、别的版块的；第一个主题是"讨论"，子版块的主题记着别的版块的分类
+INSERT INTO pre_forum_threadclass (typeid, fid, name, displayorder, icon, moderators) VALUES
+ (11, 2, '<font color="red">讨论</font>', 2, '', 0), (12, 2, '求助 &amp; 提问', 1, '', 0), (13, 2, '讨论', 3, '', 0), (14, 6, '通知', 0, '', 1);
+UPDATE pre_forum_thread SET typeid = 13 WHERE tid = 1;
+UPDATE pre_forum_thread SET typeid = 12 WHERE tid = 2;
 
 INSERT INTO pre_forum_post (pid, fid, tid, first, author, authorid, dateline, message, invisible, anonymous, htmlon, bbcodeoff, attachment, status, position) VALUES
  (1, 2, 1, 1, '阿猫', 1, 1600001000, '[b]欢迎[/b]来到新论坛 {:1_2:}\n看看[url=thread-2-1-1.html]子版块的主题[/url]和[url=http://bbs.example.com/forum.php?mod=viewthread&tid=7]这个[/url]\n[img]http://bbs.example.com/static/a.png[/img]\n[attach]1[/attach]\n[i=s] 本帖最后由 阿猫 于 2020-9-13 20:30 编辑 [/i]\n1. 不是列表 *也不是强调*', 0, 0, 0, 0, 2, 0, 1),

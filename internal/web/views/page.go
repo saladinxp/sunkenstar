@@ -189,6 +189,8 @@ type ListData struct {
 	Boards   []*ent.Board
 	Sections []*ent.Section // 版块用到的分区
 	Threads  []*ent.Thread
+	Tags     forum.BoardTags // 版块页：这个版块的标签
+	Tag      int             // 只看哪个标签，0 是全部
 	Sort     forum.Sort
 	Page     int
 	HasMore  bool
@@ -229,6 +231,9 @@ func (d ListData) emptyText(ctx context.Context) string {
 		return i18n.T(ctx, "help.empty")
 	case forum.SortSolved:
 		return i18n.T(ctx, "help.empty_solved")
+	}
+	if d.Tag != 0 {
+		return i18n.T(ctx, "tag.empty")
 	}
 	return i18n.T(ctx, "thread.empty")
 }
@@ -883,6 +888,7 @@ type EditData struct {
 	Post   *ent.Post
 	Title  string
 	Body   string
+	Tag    int  // 1 楼：主题的标签
 	ByMod  bool // 版主在改别人的帖子
 	CanAsk bool // 是自己的普通帖子的 1 楼：最下面能标成求助
 	Errors map[string]string
@@ -1199,6 +1205,7 @@ type NewThreadData struct {
 	Denied   map[int]*forum.BoardDenied // 版块 ID → 现在不能在那里发主题的原因，能发的不在里面
 	Rests    map[int]time.Time          // 版块 ID → 马上就到休息时间了，什么时候开始；还早的不在里面
 	BoardID  int
+	Tag      int // 选的版块标签
 	Title    string
 	Body     string
 	Errors   map[string]string
@@ -1997,8 +2004,14 @@ func newThreadURL(b *ent.Board) string {
 }
 
 // listURL 生成主题列表的地址；默认值（热门、第 1 页）不写进地址，保持链接干净。
-func listURL(base string, s forum.Sort, page int) string {
+func listURL(base string, s forum.Sort, page int) string { return listURLTag(base, 0, s, page) }
+
+// listURLTag 是 listURL，只看一个版块标签（0 是全部）。
+func listURLTag(base string, tag int, s forum.Sort, page int) string {
 	q := url.Values{}
+	if tag > 0 {
+		q.Set("tag", strconv.Itoa(tag))
+	}
 	if s != forum.SortHot {
 		q.Set("sort", string(s))
 	}
@@ -2442,14 +2455,14 @@ func listPrev(d ListData) string {
 	if d.Page <= 1 {
 		return ""
 	}
-	return listURL(d.base(), d.Sort, d.Page-1)
+	return d.url(d.Sort, d.Page-1)
 }
 
 func listNext(d ListData) string {
 	if !d.HasMore {
 		return ""
 	}
-	return listURL(d.base(), d.Sort, d.Page+1)
+	return d.url(d.Sort, d.Page+1)
 }
 
 func threadPrev(d ThreadData) string {

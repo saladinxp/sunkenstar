@@ -205,6 +205,11 @@ func HelpAt(v time.Time) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldHelpAt, v))
 }
 
+// Tag applies equality check predicate on the "tag" field. It's identical to TagEQ.
+func Tag(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTag, v))
+}
+
 // Anonymous applies equality check predicate on the "anonymous" field. It's identical to AnonymousEQ.
 func Anonymous(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldAnonymous, v))
@@ -1498,6 +1503,46 @@ func HelpAtIsNil() predicate.Thread {
 // HelpAtNotNil applies the NotNil predicate on the "help_at" field.
 func HelpAtNotNil() predicate.Thread {
 	return predicate.Thread(sql.FieldNotNull(FieldHelpAt))
+}
+
+// TagEQ applies the EQ predicate on the "tag" field.
+func TagEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTag, v))
+}
+
+// TagNEQ applies the NEQ predicate on the "tag" field.
+func TagNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldTag, v))
+}
+
+// TagIn applies the In predicate on the "tag" field.
+func TagIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldTag, vs...))
+}
+
+// TagNotIn applies the NotIn predicate on the "tag" field.
+func TagNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldTag, vs...))
+}
+
+// TagGT applies the GT predicate on the "tag" field.
+func TagGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldTag, v))
+}
+
+// TagGTE applies the GTE predicate on the "tag" field.
+func TagGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldTag, v))
+}
+
+// TagLT applies the LT predicate on the "tag" field.
+func TagLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldTag, v))
+}
+
+// TagLTE applies the LTE predicate on the "tag" field.
+func TagLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldTag, v))
 }
 
 // AnonymousEQ applies the EQ predicate on the "anonymous" field.

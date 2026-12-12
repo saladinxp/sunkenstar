@@ -53,13 +53,21 @@ type Board struct {
 	Description string
 	Section     string // 在旧论坛的哪个分区（Discuz 的分区、phpBB 的分类），没有时空着
 	Members     bool   // 要登录才能看：导进来也是登录才能看
+	Tags        []Tag  // 标签（Discuz 的主题分类），按显示顺序
 	Private     bool   // 不是所有人都能看：默认不导入；要导入的话，导进来只有版主看得到，免得把内部讨论公开出去
+}
+
+// Tag 是旧论坛一个版块里的标签。
+type Tag struct {
+	ID   int
+	Name string
 }
 
 // Thread 是旧论坛的一个主题。BoardID 为 0 表示没有版块（Flarum 没打标签的讨论）。
 type Thread struct {
 	ID       int
 	BoardID  int
+	Tag      int // 旧论坛的标签编号，0 是没有
 	AuthorID int
 	Title    string
 	Created  time.Time
@@ -367,6 +375,9 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 	type boardRow struct {
 		Board
 		position, threads, section int
+
+		tags  forum.BoardTags
+		tagID map[int]int // 旧论坛的标签编号 → 现在的
 	}
 	var sections []string // 按出现的顺序，ID 是位置加一
 	var kept []*boardRow
@@ -409,6 +420,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 				r.section = len(sections)
 			}
 		}
+		r.tags, r.tagID = boardTags(b.Tags)
 		kept = append(kept, r)
 		keptByID[b.ID] = r
 		x.boards[b.ID] = slug
@@ -555,8 +567,8 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 	pw, err := backup.NewPackageWriter(w, x.Kind, opt.Version, []backup.Table{
 		{Name: "users", Columns: []string{"id", "created_at", "updated_at", "username", "username_key", "email", "password_hash", "role", "ban_kind", "ban_until", "ban_at", "email_verified"}},
 		{Name: "sections", Columns: []string{"id", "created_at", "updated_at", "name", "position"}},
-		{Name: "boards", Columns: []string{"id", "created_at", "updated_at", "slug", "name", "description", "position", "section_id", "thread_count", "view_access"}},
-		{Name: "threads", Columns: []string{"id", "created_at", "updated_at", "title", "board_id", "author_id", "reply_count", "reaction_count", "hot_score", "pinned", "locked", "last_post_at", "last_poster_id", "deleted_at", "featured_at"}},
+		{Name: "boards", Columns: []string{"id", "created_at", "updated_at", "slug", "name", "description", "position", "section_id", "thread_count", "view_access", "tags"}},
+		{Name: "threads", Columns: []string{"id", "created_at", "updated_at", "title", "board_id", "author_id", "reply_count", "reaction_count", "hot_score", "pinned", "locked", "last_post_at", "last_poster_id", "deleted_at", "featured_at", "tag"}},
 		{Name: "posts", Columns: []string{"id", "created_at", "updated_at", "thread_id", "author_id", "floor", "body", "body_html", "edited_at", "deleted_at"}},
 		{Name: "reactions", Columns: []string{"id", "post_id", "user_id", "emoji", "created_at"}},
 		{Name: "settings", Columns: []string{"id", "key", "value", "updated_at"}},
@@ -606,7 +618,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 				case b.Members:
 					view = "members"
 				}
-				if err := pw.Row(b.ID, now, now, b.Slug, b.Name, b.Description, b.position, b.section, b.threads, view); err != nil {
+				if err := pw.Row(b.ID, now, now, b.Slug, b.Name, b.Description, b.position, b.section, b.threads, view, b.tags.Encode()); err != nil {
 					return nil, err
 				}
 			}
@@ -646,7 +658,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 				}
 				replies := t.posts - 1
 				hot := forum.HotScore(replies, t.reactions, created, now)
-				if err := pw.Row(id, created, last, title, t.board, t.AuthorID, replies, t.reactions, hot, t.Pinned, t.Locked, last, lastBy, deleted, featured); err != nil {
+				if err := pw.Row(id, created, last, title, t.board, t.AuthorID, replies, t.reactions, hot, t.Pinned, t.Locked, last, lastBy, deleted, featured, keptByID[t.board].tagID[t.Tag]); err != nil {
 					return nil, err
 				}
 			}
@@ -829,6 +841,32 @@ var spaceRe = regexp.MustCompile(`\s+`)
 // cleanLine 是一行文字：换行、连续空白压成一个空格。
 func cleanLine(s string) string {
 	return strings.TrimSpace(spaceRe.ReplaceAllString(clean(s), " "))
+}
+
+// boardTags 把旧论坛的标签换成版块标签：重名的并成一个，名字太长的截短，多出来的不要（那些主题就没有标签）。
+func boardTags(old []Tag) (forum.BoardTags, map[int]int) {
+	var ts forum.BoardTags
+	ids := map[int]int{}
+	for _, t := range old {
+		name := cleanLine(t.Name)
+		if r := []rune(name); len(r) > forum.MaxTagName {
+			name = strings.TrimSpace(string(r[:forum.MaxTagName]))
+		}
+		if name == "" || t.ID == 0 {
+			continue
+		}
+		tag, ok := ts.Named(name)
+		if !ok {
+			if len(ts.List) == forum.MaxBoardTags {
+				continue
+			}
+			tag = forum.BoardTag{ID: len(ts.List) + 1, Name: name}
+			ts.List = append(ts.List, tag)
+			ts.Next = tag.ID + 1
+		}
+		ids[t.ID] = tag.ID
+	}
+	return ts, ids
 }
 
 // cleanName 整理用户名：一行，最多 80 字节。

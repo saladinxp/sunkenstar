@@ -74,6 +74,8 @@ const (
 	FieldHelpBy = "help_by"
 	// FieldHelpAt holds the string denoting the help_at field in the database.
 	FieldHelpAt = "help_at"
+	// FieldTag holds the string denoting the tag field in the database.
+	FieldTag = "tag"
 	// FieldAnonymous holds the string denoting the anonymous field in the database.
 	FieldAnonymous = "anonymous"
 	// FieldAnonSeq holds the string denoting the anon_seq field in the database.
@@ -231,6 +233,7 @@ var Columns = []string{
 	FieldAnswerID,
 	FieldHelpBy,
 	FieldHelpAt,
+	FieldTag,
 	FieldAnonymous,
 	FieldAnonSeq,
 	FieldTopicDay,
@@ -316,6 +319,10 @@ var (
 	DefaultBounty int
 	// BountyValidator is a validator for the "bounty" field. It is called by the builders before save.
 	BountyValidator func(int) error
+	// DefaultTag holds the default value on creation for the "tag" field.
+	DefaultTag int
+	// TagValidator is a validator for the "tag" field. It is called by the builders before save.
+	TagValidator func(int) error
 	// DefaultAnonymous holds the default value on creation for the "anonymous" field.
 	DefaultAnonymous bool
 	// DefaultAnonSeq holds the default value on creation for the "anon_seq" field.
@@ -488,6 +495,11 @@ func ByHelpBy(opts ...sql.OrderTermOption) OrderOption {
 // ByHelpAt orders the results by the help_at field.
 func ByHelpAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldHelpAt, opts...).ToFunc()
+}
+
+// ByTag orders the results by the tag field.
+func ByTag(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTag, opts...).ToFunc()
 }
 
 // ByAnonymous orders the results by the anonymous field.

@@ -272,8 +272,14 @@ func init() {
 	board.DefaultHours = boardDescHours.Default.(string)
 	// board.HoursValidator is a validator for the "hours" field. It is called by the builders before save.
 	board.HoursValidator = boardDescHours.Validators[0].(func(string) error)
+	// boardDescTags is the schema descriptor for tags field.
+	boardDescTags := boardFields[15].Descriptor()
+	// board.DefaultTags holds the default value on creation for the tags field.
+	board.DefaultTags = boardDescTags.Default.(string)
+	// board.TagsValidator is a validator for the "tags" field. It is called by the builders before save.
+	board.TagsValidator = boardDescTags.Validators[0].(func(string) error)
 	// boardDescThreadCount is the schema descriptor for thread_count field.
-	boardDescThreadCount := boardFields[15].Descriptor()
+	boardDescThreadCount := boardFields[16].Descriptor()
 	// board.DefaultThreadCount holds the default value on creation for the thread_count field.
 	board.DefaultThreadCount = boardDescThreadCount.Default.(int)
 	// board.ThreadCountValidator is a validator for the "thread_count" field. It is called by the builders before save.
@@ -1210,24 +1216,30 @@ func init() {
 	thread.DefaultBounty = threadDescBounty.Default.(int)
 	// thread.BountyValidator is a validator for the "bounty" field. It is called by the builders before save.
 	thread.BountyValidator = threadDescBounty.Validators[0].(func(int) error)
+	// threadDescTag is the schema descriptor for tag field.
+	threadDescTag := threadFields[28].Descriptor()
+	// thread.DefaultTag holds the default value on creation for the tag field.
+	thread.DefaultTag = threadDescTag.Default.(int)
+	// thread.TagValidator is a validator for the "tag" field. It is called by the builders before save.
+	thread.TagValidator = threadDescTag.Validators[0].(func(int) error)
 	// threadDescAnonymous is the schema descriptor for anonymous field.
-	threadDescAnonymous := threadFields[28].Descriptor()
+	threadDescAnonymous := threadFields[29].Descriptor()
 	// thread.DefaultAnonymous holds the default value on creation for the anonymous field.
 	thread.DefaultAnonymous = threadDescAnonymous.Default.(bool)
 	// threadDescAnonSeq is the schema descriptor for anon_seq field.
-	threadDescAnonSeq := threadFields[29].Descriptor()
+	threadDescAnonSeq := threadFields[30].Descriptor()
 	// thread.DefaultAnonSeq holds the default value on creation for the anon_seq field.
 	thread.DefaultAnonSeq = threadDescAnonSeq.Default.(int)
 	// thread.AnonSeqValidator is a validator for the "anon_seq" field. It is called by the builders before save.
 	thread.AnonSeqValidator = threadDescAnonSeq.Validators[0].(func(int) error)
 	// threadDescTopicDay is the schema descriptor for topic_day field.
-	threadDescTopicDay := threadFields[30].Descriptor()
+	threadDescTopicDay := threadFields[31].Descriptor()
 	// thread.DefaultTopicDay holds the default value on creation for the topic_day field.
 	thread.DefaultTopicDay = threadDescTopicDay.Default.(string)
 	// thread.TopicDayValidator is a validator for the "topic_day" field. It is called by the builders before save.
 	thread.TopicDayValidator = threadDescTopicDay.Validators[0].(func(string) error)
 	// threadDescTopic is the schema descriptor for topic field.
-	threadDescTopic := threadFields[31].Descriptor()
+	threadDescTopic := threadFields[32].Descriptor()
 	// thread.DefaultTopic holds the default value on creation for the topic field.
 	thread.DefaultTopic = threadDescTopic.Default.(string)
 	// thread.TopicValidator is a validator for the "topic" field. It is called by the builders before save.

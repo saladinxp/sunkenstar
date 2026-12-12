@@ -15,6 +15,11 @@ type BoardEditData struct {
 	Palette  []string
 	Sections []*ent.Section // 所有分区，选版块在哪个分区用
 
+	TagRows []TagRow // 标签，一行一个
+	TagNew  string   // 没保存成时"加标签"里填的
+	TagMust bool     // 勾着"必须选一个标签"
+	TagErr  string   // 标签没保存成的文案键
+
 	Mods    []*ent.User // 这个版块的版块版主
 	ModName string      // 添加版主出错时输入框里的用户名
 	ModErr  string      // 添加、撤掉版主出错时的文案键
@@ -72,6 +77,7 @@ templ BoardEditPage(p Page, d BoardEditData) {
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.save") }</button>
 					</div>
 				</form>
+				@boardTagsPanel(d)
 				@boardModsPanel(d)
 			</div>
 		</div>

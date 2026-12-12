@@ -143,6 +143,7 @@ type heldExtra struct {
 	Poll     *PollInput  `json:"poll,omitempty"`
 	Wager    *WagerInput `json:"wager,omitempty"`
 	Help     *HelpInput  `json:"help,omitempty"`
+	Tag      int         `json:"tag,omitempty"`
 	TopicDay string      `json:"topic_day,omitempty"`
 	ReplyTo  int         `json:"reply_to,omitempty"`
 	Solve    bool        `json:"solve,omitempty"` // 回帖时勾了"同时标为已解决"
@@ -423,7 +424,7 @@ func (s *Service) Approve(ctx context.Context, actor *ent.User, id int) (Approve
 	if h.Kind == heldpost.KindThread {
 		t, err := s.createThread(ctx, author, ThreadInput{
 			BoardID: h.BoardID, Title: h.Title, Body: h.Body,
-			Poll: extra.Poll, Wager: extra.Wager, Help: extra.Help, TopicDay: extra.TopicDay,
+			Poll: extra.Poll, Wager: extra.Wager, Help: extra.Help, Tag: extra.Tag, TopicDay: extra.TopicDay,
 		}, ap)
 		if err != nil {
 			return Approved{}, err

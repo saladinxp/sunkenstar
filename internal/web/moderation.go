@@ -62,7 +62,7 @@ func (s *Server) editForm(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, no)
 		return
 	}
-	s.renderEdit(w, r, views.EditData{Thread: t, Post: p, Title: t.Title, Body: p.Body}, http.StatusOK)
+	s.renderEdit(w, r, views.EditData{Thread: t, Post: p, Title: t.Title, Body: p.Body, Tag: t.Tag}, http.StatusOK)
 }
 
 func (s *Server) renderEdit(w http.ResponseWriter, r *http.Request, d views.EditData, status int) {
@@ -78,16 +78,22 @@ func (s *Server) editPost(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	title, body := r.PostFormValue("title"), r.PostFormValue("body")
-	_, err := s.svc.EditPost(ctx, currentUser(ctx), p.ID, title, body)
+	in := forum.EditInput{Title: title, Body: body}
+	tag := t.Tag
+	if r.PostForm.Has("tag") {
+		tag = atoi(r.PostFormValue("tag"), 0)
+		in.Tag = &tag
+	}
+	_, err := s.svc.EditPostIn(ctx, currentUser(ctx), p.ID, in)
 	var fe forum.FormError
 	var denied *forum.BoardDenied
 	switch {
 	case errors.As(err, &denied):
 		errs := forum.FormError{"body": views.DeniedText(ctx, denied)}
-		s.renderEdit(w, r, views.EditData{Thread: t, Post: p, Title: title, Body: body, Errors: errs}, http.StatusForbidden)
+		s.renderEdit(w, r, views.EditData{Thread: t, Post: p, Title: title, Body: body, Tag: tag, Errors: errs}, http.StatusForbidden)
 		return
 	case errors.As(err, &fe):
-		s.renderEdit(w, r, views.EditData{Thread: t, Post: p, Title: title, Body: body, Errors: fe}, http.StatusUnprocessableEntity)
+		s.renderEdit(w, r, views.EditData{Thread: t, Post: p, Title: title, Body: body, Tag: tag, Errors: fe}, http.StatusUnprocessableEntity)
 		return
 	case errors.Is(err, forum.ErrLocked):
 		s.errorMsg(w, r, http.StatusForbidden, "err.locked_edit")
@@ -185,6 +191,8 @@ func (s *Server) moderateThread(w http.ResponseWriter, r *http.Request) {
 		_, err = s.svc.SetLocked(ctx, me, id, false)
 	case "move":
 		_, err = s.svc.MoveThread(ctx, me, id, atoi(r.PostFormValue("board"), 0))
+	case "tag":
+		_, err = s.svc.SetThreadTag(ctx, me, id, atoi(r.PostFormValue("tag"), 0))
 	case "restore":
 		_, err = s.svc.RestoreThread(ctx, me, id)
 	default:
@@ -195,6 +203,10 @@ func (s *Server) moderateThread(w http.ResponseWriter, r *http.Request) {
 	if errors.As(err, &fe) {
 		if fe["board"] == "err.move_denied" {
 			s.errorMsg(w, r, http.StatusForbidden, fe["board"])
+			return
+		}
+		if fe["tag"] != "" { // 菜单开着的时候站长改了标签
+			s.errorMsg(w, r, http.StatusUnprocessableEntity, fe["tag"])
 			return
 		}
 		http.Error(w, "bad board", http.StatusBadRequest)

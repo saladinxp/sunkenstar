@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 
 	"sunkenstar/internal/i18n"
 )
@@ -95,10 +96,10 @@ func (s *Server) guestCached(w http.ResponseWriter, r *http.Request, show http.H
 	}
 }
 
-// plainList 表示地址里只有排序和页码。带别的参数的（广告跟踪之类）不存：参数随便写一个就是新的一页，会把有用的挤掉。
+// plainList 表示地址里只有排序、页码和版块标签。带别的参数的（广告跟踪之类）不存：参数随便写一个就是新的一页，会把有用的挤掉。
 func plainList(r *http.Request) bool {
 	for k, v := range r.URL.Query() {
-		if k != "sort" && k != "page" || len(v) != 1 {
+		if k != "sort" && k != "page" && (k != "tag" || !strings.HasPrefix(r.URL.Path, "/b/")) || len(v) != 1 {
 			return false
 		}
 	}

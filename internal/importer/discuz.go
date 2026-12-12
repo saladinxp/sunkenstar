@@ -25,6 +25,7 @@ type Discuz struct {
 	posts    []string // 楼层表
 	position bool     // 楼层表有 position 列（X2.5 以后）
 	attach   bool     // 有附件表
+	classes  bool     // 有主题分类表，导成版块标签
 }
 
 // NewDiscuz 检查库里的表。prefix 为空时自己找。
@@ -66,6 +67,12 @@ func NewDiscuz(ctx context.Context, db *sql.DB, prefix string, uc *sql.DB, ucPre
 	}
 	d.position = cols["position"]
 	d.attach = all[prefix+"forum_attachment"]
+	if all[prefix+"forum_threadclass"] {
+		if cols, err = columns(ctx, db, prefix+"forum_thread"); err != nil {
+			return nil, err
+		}
+		d.classes = cols["typeid"]
+	}
 	return d, nil
 }
 
@@ -180,6 +187,22 @@ func (d *Discuz) Boards(ctx context.Context) ([]Board, error) {
 	for _, x := range rows {
 		byID[x.fid] = x
 	}
+	tags := map[int][]Tag{}
+	if d.classes {
+		err := each(ctx, d.DB, "SELECT typeid, fid, name FROM "+d.t("forum_threadclass")+" ORDER BY fid, displayorder, typeid", func(r *sql.Rows) error {
+			var t Tag
+			var fid int
+			if err := r.Scan(&t.ID, &fid, &t.Name); err != nil {
+				return err
+			}
+			t.Name = stripHTML(t.Name) // 分类名里能写颜色这些 HTML
+			tags[fid] = append(tags[fid], t)
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
 	private := func(x row) bool {
 		// 隐藏的、有访问密码的、只许部分用户组看的（游客组 7 不在里面），都算不公开。
 		if x.status != 1 || x.password != "" {
@@ -191,7 +214,7 @@ func (d *Discuz) Boards(ctx context.Context) ([]Board, error) {
 		return false
 	}
 	board := func(x row) Board {
-		return Board{ID: x.fid, Name: html.UnescapeString(x.name), Description: stripHTML(x.desc), Private: private(x)}
+		return Board{ID: x.fid, Name: html.UnescapeString(x.name), Description: stripHTML(x.desc), Tags: tags[x.fid], Private: private(x)}
 	}
 	// 按首页的顺序：分区 → 版块 → 子版块。
 	var out []Board
@@ -231,11 +254,15 @@ func (d *Discuz) Boards(ctx context.Context) ([]Board, error) {
 }
 
 func (d *Discuz) Threads(ctx context.Context, fn func(Thread) error) error {
-	return each(ctx, d.DB, "SELECT tid, fid, authorid, subject, dateline, displayorder, closed, digest FROM "+d.t("forum_thread")+" ORDER BY tid", func(r *sql.Rows) error {
+	typ := "0"
+	if d.classes {
+		typ = "typeid"
+	}
+	return each(ctx, d.DB, "SELECT tid, fid, "+typ+", authorid, subject, dateline, displayorder, closed, digest FROM "+d.t("forum_thread")+" ORDER BY tid", func(r *sql.Rows) error {
 		var t Thread
 		var dateline int64
 		var order, closed, digest int
-		if err := r.Scan(&t.ID, &t.BoardID, &t.AuthorID, &t.Title, &dateline, &order, &closed, &digest); err != nil {
+		if err := r.Scan(&t.ID, &t.BoardID, &t.Tag, &t.AuthorID, &t.Title, &dateline, &order, &closed, &digest); err != nil {
 			return err
 		}
 		if order == -4 || closed > 1 {

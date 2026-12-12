@@ -61,6 +61,8 @@ func (Thread) Fields() []ent.Field {
 		// 谁采纳、结束的（不是楼主就是版主），什么时候。
 		field.Int("help_by").Optional().Nillable(),
 		field.Time("help_at").Optional().Nillable(),
+		// 标签（见 forum/boardtags.go）：版块自己那组标签里的编号，0 是没有。
+		field.Int("tag").Default(0).NonNegative(),
 		// 从首页"今日话题"发的帖：哪一天（站点时区，2006-01-02）的哪个话题。不是话题帖时都是空的。
 		// anonymous 是匿名主题：在匿名版块发的帖子，主题里所有楼层和楼中楼都用代号显示（见 AnonAlias）。
 		// 发帖时定下来，以后改版块设置、移动主题都不变，免得已经匿名发的东西露出名字。
@@ -114,5 +116,9 @@ func (Thread) Indexes() []ent.Index {
 		// "已解决"也一样，按解决的时间：回帖不会改它。
 		index.Fields("help_at", "id").StorageKey("thread_solved").Annotations(entsql.IndexWhere("help = 2")),
 		index.Fields("board_id", "deleted_at", "help_at", "id").StorageKey("thread_solved_board").Annotations(entsql.IndexWhere("help = 2")),
+		// 版块页只看一个标签时的三种排序。只收有标签的主题，不用标签的站不占地方。
+		index.Fields("board_id", "tag", "deleted_at", "pinned", "hot_score", "id").StorageKey("thread_tag_hot").Annotations(entsql.IndexWhere("tag > 0")),
+		index.Fields("board_id", "tag", "deleted_at", "pinned", "last_post_at", "id").StorageKey("thread_tag_active").Annotations(entsql.IndexWhere("tag > 0")),
+		index.Fields("board_id", "tag", "deleted_at", "pinned", "created_at", "id").StorageKey("thread_tag_new").Annotations(entsql.IndexWhere("tag > 0")),
 	}
 }

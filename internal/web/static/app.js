@@ -83,6 +83,31 @@
     }
   });
 
+  // 发帖页选标签：只留下选中的那个版块的标签，没有标签的版块不显示这一格。换版块、恢复草稿时跟着换。
+  (function () {
+    var box = document.querySelector("[data-tag-field]"), board = document.getElementById("board");
+    if (!box || !board) return;
+    var sel = box.querySelector("select"), first = sel.options[0];
+    var groups = Array.prototype.slice.call(sel.querySelectorAll("optgroup"));
+    function show() {
+      var now = null, had = sel.value;
+      groups.forEach(function (g) { if (g.getAttribute("data-board") === board.value) now = g; });
+      var must = !!now && now.hasAttribute("data-must");
+      while (sel.children.length > 1) sel.removeChild(sel.lastChild);
+      first.textContent = sel.getAttribute(must ? "data-must" : "data-none");
+      if (now) Array.prototype.forEach.call(now.children, function (o) { sel.appendChild(o.cloneNode(true)); });
+      // 没选过时留着页面给的（从只看一个标签的列表点进来，那个标签先选上了）。
+      if (had) sel.value = had;
+      if (sel.selectedIndex < 0) sel.value = "";
+      sel.required = must;
+      box.hidden = !now;
+    }
+    board.addEventListener("change", show);
+    // 恢复的草稿里选的标签已经没有了：别显示成空白。
+    sel.addEventListener("change", function () { if (sel.selectedIndex < 0) sel.value = ""; });
+    show();
+  })();
+
   document.addEventListener("click", function (e) {
     var t = e.target;
 

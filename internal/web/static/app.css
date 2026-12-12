@@ -314,6 +314,17 @@ form.htmx-request .btn-primary { opacity: .6; pointer-events: none; }
 .help-switch a { padding: 4px 0; color: var(--ink-2); }
 .help-switch a:hover { color: var(--ink); }
 .help-switch a.on { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+/* 版块标签：点一个只看那一类。手机上排成一行，能横着滑 */
+.tag-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.tag-bar a { flex: none; padding: 3px 11px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--card); color: var(--ink-2); font-size: 13px; line-height: 1.7; white-space: nowrap; }
+.tag-bar a:hover { border-color: color-mix(in srgb, var(--bc) 45%, var(--line-2)); color: var(--ink); }
+.tag-bar a.on { border-color: color-mix(in srgb, var(--bc) 45%, transparent); background: color-mix(in srgb, var(--bc) 12%, var(--card)); color: color-mix(in srgb, var(--bc) 78%, var(--ink)); font-weight: 600; }
+@media (max-width: 600px) {
+  .tag-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tag-bar::-webkit-scrollbar { display: none; }
+}
+/* 发帖页选标签：选中的版块没有标签时藏着，换版块时由页面脚本显示。没有脚本的浏览器换不了，一直显示 */
+@media (scripting: none) { .tag-field[hidden] { display: block !important; } }
 .seg-block { display: flex; }
 .seg-block a { flex: 1; text-align: center; padding: 5px 6px; }
 
@@ -489,6 +500,8 @@ form.htmx-request .btn-primary { opacity: .6; pointer-events: none; }
 .t-meta .tag { margin: 0 -4px 0 0; padding: 0 7px; font-size: 11.5px; line-height: 1.75; vertical-align: 0; white-space: nowrap; }
 
 .tag { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: var(--r-sm); color: var(--ink-2); font-size: 11px; font-weight: 600; line-height: 1.7; vertical-align: 2px; }
+a.tag-b { font-weight: 500; }
+a.tag-b:hover { border-color: var(--accent-line); color: var(--accent); }
 .tag-pin { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
 .empty { padding: 56px 20px; border: 1px dashed var(--line-2); border-radius: var(--r); color: var(--ink-3); text-align: center; }
@@ -3251,6 +3264,17 @@ form.follow-form { display: inline-flex; flex-wrap: wrap; align-items: center; g
 form.board-mods-add { display: flex; gap: 8px; margin: 14px 0 0; }
 form.board-mods-add input[type=text] { flex: 1 1 auto; min-width: 0; max-width: 260px; }
 .board-mods .field-err { margin-top: 8px; }
+/* 修改版块页的标签：一行一个，顺序、名字、多少主题 */
+.board-tags form { margin-top: 14px; }
+.tag-rows { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.tag-rows li { display: flex; align-items: center; gap: 8px; }
+.tag-rows .tag-pos { flex: none; width: 84px; }
+.tag-rows .tag-name { flex: 1 1 auto; min-width: 0; max-width: 320px; }
+.tag-rows .tag-count { flex: none; font-size: 12px; }
+@media (max-width: 600px) { .tag-rows .tag-pos { width: 58px; padding-left: 8px; padding-right: 8px; } }
+.board-tags .field { margin-top: 14px; }
+.board-tags textarea { max-width: 412px; }
+.board-tags .btn { margin-top: 12px; }
 .tide-board .board-mods-line { margin-top: 8px; }
 
 /* 草稿：发帖框工具栏里一小段字。存过以后写"草稿已存在这台设备上"，恢复了写"已恢复……"和"丢弃草稿" */

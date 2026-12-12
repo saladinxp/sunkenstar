@@ -1,0 +1,138 @@
+package views
+
+import (
+	"strconv"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// TagRow 是后台标签表里的一行，填的什么原样留着。
+type TagRow struct {
+	ID    int
+	Pos   string
+	Name  string
+	Count int // 有多少主题
+}
+
+func boardTagsURL(id int) string { return "/admin/boards/" + strconv.Itoa(id) + "/tags" }
+
+// tagURL 是版块页只看一个标签的地址。
+func tagURL(b *ent.Board, tag int) string { return listURLTag(boardURL(b.Slug), tag, forum.SortHot, 1) }
+
+// url 是当前列表换个排序、翻到别的页的地址，选着的标签留着。
+func (d ListData) url(s forum.Sort, page int) string { return listURLTag(d.base(), d.Tag, s, page) }
+
+// tagBar 是版块页列表上面的标签：点一个只看那一类，排序不变。
+templ tagBar(d ListData) {
+	if len(d.Tags.List) > 0 {
+		<nav class={ "tag-bar", boardVar(d.Board.Color) } aria-label={ i18n.T(ctx, "tag.label") }>
+			<a href={ listURL(d.base(), d.Sort, 1) } class={ templ.KV("on", d.Tag == 0) } { currentAttr(d.Tag == 0)... }>{ i18n.T(ctx, "board.all") }</a>
+			for _, t := range d.Tags.List {
+				<a href={ listURLTag(d.base(), t.ID, d.Sort, 1) } class={ templ.KV("on", d.Tag == t.ID) } { currentAttr(d.Tag == t.ID)... }>{ t.Name }</a>
+			}
+		</nav>
+	}
+}
+
+// threadTag 是主题的标签，点了去版块页只看这一类。
+templ threadTag(t *ent.Thread) {
+	if tag, ok := forum.TagOf(t); ok {
+		<a class="tag tag-b" href={ tagURL(t.Edges.Board, tag.ID) }>{ tag.Name }</a>
+	}
+}
+
+// anyTags 表示有哪个能选的版块有标签。
+func (d NewThreadData) anyTags() bool {
+	for _, b := range d.Boards {
+		if len(forum.TagsOf(b).List) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// tagCompose 是发帖页选标签：几个版块的都列着，一个版块一组，页面脚本只留下选中的那个版块的。
+// 选中的版块没有标签时先藏着，换到有标签的版块才显示。
+templ tagCompose(d NewThreadData) {
+	if d.anyTags() {
+		{{ now := forum.TagsOf(d.chosen()) }}
+		<div class={ "field", "tag-field", templ.KV("has-err", d.Errors["tag"] != "") } data-tag-field hidden?={ len(now.List) == 0 }>
+			<label for="tag">{ i18n.T(ctx, "tag.label") }</label>
+			<select id="tag" name="tag" data-none={ i18n.T(ctx, "tag.none") } data-must={ i18n.T(ctx, "tag.must") }>
+				<option value="">
+					if now.Must {
+						{ i18n.T(ctx, "tag.must") }
+					} else {
+						{ i18n.T(ctx, "tag.none") }
+					}
+				</option>
+				for _, b := range d.Boards {
+					if ts := forum.TagsOf(b); len(ts.List) > 0 && d.canPick(b) {
+						<optgroup label={ b.Name } data-board={ itoa(b.ID) } data-must?={ ts.Must }>
+							for _, t := range ts.List {
+								<option value={ forum.TagValue(b.ID, t.ID) } selected?={ b == d.chosen() && t.ID == d.Tag }>{ t.Name }</option>
+							}
+						</optgroup>
+					}
+				}
+			</select>
+			if d.Errors["tag"] != "" {
+				<p class="field-err">{ i18n.T(ctx, d.Errors["tag"]) }</p>
+			}
+		</div>
+	}
+}
+
+// tagOptions 是一个版块的标签选项，编辑 1 楼和版务菜单用。必须有标签的版块，已经有了就不能再去掉。
+templ tagOptions(b *ent.Board, chosen int) {
+	{{ ts := forum.TagsOf(b) }}
+	{{ _, has := ts.Find(chosen) }}
+	if !ts.Must || !has {
+		<option value="0" selected?={ !has }>{ i18n.T(ctx, "tag.none") }</option>
+	}
+	for _, t := range ts.List {
+		<option value={ itoa(t.ID) } selected?={ t.ID == chosen }>{ t.Name }</option>
+	}
+}
+
+// boardTagsPanel 是修改版块页的"标签"：一行一个，名字和顺序直接改，名字清空就是删掉；新加的写在下面，一行一个。
+templ boardTagsPanel(d BoardEditData) {
+	<section class="card board-mods board-tags" id="tags">
+		<header class="board-mods-head">
+			<h2>
+				{ i18n.T(ctx, "tag.heading") }
+				<span class="board-mods-count num">{ itoa(len(forum.TagsOf(d.Board).List)) }/{ itoa(forum.MaxBoardTags) }</span>
+			</h2>
+			<p class="hint">{ i18n.T(ctx, "tag.intro") }</p>
+		</header>
+		<form method="post" action={ templ.SafeURL(boardTagsURL(d.Board.ID)) }>
+			if len(d.TagRows) > 0 {
+				<ul class="tag-rows">
+					for _, r := range d.TagRows {
+						<li>
+							<input type="hidden" name="tag_id" value={ itoa(r.ID) }/>
+							<input class="tag-pos" type="number" name="tag_pos" value={ r.Pos } aria-label={ i18n.T(ctx, "admin.position") }/>
+							<input class="tag-name" type="text" name="tag_name" value={ r.Name } maxlength={ itoa(forum.MaxTagName) } autocomplete="off" aria-label={ i18n.T(ctx, "tag.name") }/>
+							<span class="muted tag-count">{ i18n.T(ctx, "tag.count", r.Count) }</span>
+						</li>
+					}
+				</ul>
+				<p class="hint">{ i18n.T(ctx, "tag.delete_hint") }</p>
+			}
+			<div class="field">
+				<label for="tag_new">{ i18n.T(ctx, "tag.new") }</label>
+				<textarea id="tag_new" name="tag_new" rows="3" placeholder={ i18n.T(ctx, "tag.new_ph") }>{ d.TagNew }</textarea>
+			</div>
+			<label class="check">
+				<input type="checkbox" name="tag_must" value="1" checked?={ d.TagMust }/>
+				{ i18n.T(ctx, "tag.must_check") }
+			</label>
+			if d.TagErr != "" {
+				<p class="field-err" role="alert">{ i18n.T(ctx, d.TagErr) }</p>
+			}
+			<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "tag.save") }</button>
+		</form>
+	</section>
+}

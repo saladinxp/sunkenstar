@@ -550,6 +550,27 @@ func (_u *ThreadUpdate) ClearHelpAt() *ThreadUpdate {
 	return _u
 }
 
+// SetTag sets the "tag" field.
+func (_u *ThreadUpdate) SetTag(v int) *ThreadUpdate {
+	_u.mutation.ResetTag()
+	_u.mutation.SetTag(v)
+	return _u
+}
+
+// SetNillableTag sets the "tag" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableTag(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetTag(*v)
+	}
+	return _u
+}
+
+// AddTag adds value to the "tag" field.
+func (_u *ThreadUpdate) AddTag(v int) *ThreadUpdate {
+	_u.mutation.AddTag(v)
+	return _u
+}
+
 // SetAnonSeq sets the "anon_seq" field.
 func (_u *ThreadUpdate) SetAnonSeq(v int) *ThreadUpdate {
 	_u.mutation.ResetAnonSeq()
@@ -1084,6 +1105,11 @@ func (_u *ThreadUpdate) check() error {
 			return &ValidationError{Name: "bounty", err: fmt.Errorf(`ent: validator failed for field "Thread.bounty": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Tag(); ok {
+		if err := thread.TagValidator(v); err != nil {
+			return &ValidationError{Name: "tag", err: fmt.Errorf(`ent: validator failed for field "Thread.tag": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.AnonSeq(); ok {
 		if err := thread.AnonSeqValidator(v); err != nil {
 			return &ValidationError{Name: "anon_seq", err: fmt.Errorf(`ent: validator failed for field "Thread.anon_seq": %w`, err)}
@@ -1251,6 +1277,12 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.HelpAtCleared() {
 		_spec.ClearField(thread.FieldHelpAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Tag(); ok {
+		_spec.SetField(thread.FieldTag, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTag(); ok {
+		_spec.AddField(thread.FieldTag, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.AnonSeq(); ok {
 		_spec.SetField(thread.FieldAnonSeq, field.TypeInt, value)
@@ -2271,6 +2303,27 @@ func (_u *ThreadUpdateOne) ClearHelpAt() *ThreadUpdateOne {
 	return _u
 }
 
+// SetTag sets the "tag" field.
+func (_u *ThreadUpdateOne) SetTag(v int) *ThreadUpdateOne {
+	_u.mutation.ResetTag()
+	_u.mutation.SetTag(v)
+	return _u
+}
+
+// SetNillableTag sets the "tag" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableTag(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetTag(*v)
+	}
+	return _u
+}
+
+// AddTag adds value to the "tag" field.
+func (_u *ThreadUpdateOne) AddTag(v int) *ThreadUpdateOne {
+	_u.mutation.AddTag(v)
+	return _u
+}
+
 // SetAnonSeq sets the "anon_seq" field.
 func (_u *ThreadUpdateOne) SetAnonSeq(v int) *ThreadUpdateOne {
 	_u.mutation.ResetAnonSeq()
@@ -2818,6 +2871,11 @@ func (_u *ThreadUpdateOne) check() error {
 			return &ValidationError{Name: "bounty", err: fmt.Errorf(`ent: validator failed for field "Thread.bounty": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Tag(); ok {
+		if err := thread.TagValidator(v); err != nil {
+			return &ValidationError{Name: "tag", err: fmt.Errorf(`ent: validator failed for field "Thread.tag": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.AnonSeq(); ok {
 		if err := thread.AnonSeqValidator(v); err != nil {
 			return &ValidationError{Name: "anon_seq", err: fmt.Errorf(`ent: validator failed for field "Thread.anon_seq": %w`, err)}
@@ -3002,6 +3060,12 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if _u.mutation.HelpAtCleared() {
 		_spec.ClearField(thread.FieldHelpAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.Tag(); ok {
+		_spec.SetField(thread.FieldTag, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTag(); ok {
+		_spec.AddField(thread.FieldTag, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.AnonSeq(); ok {
 		_spec.SetField(thread.FieldAnonSeq, field.TypeInt, value)

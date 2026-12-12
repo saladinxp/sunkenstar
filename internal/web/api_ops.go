@@ -43,7 +43,12 @@ var boardParams = []apiParam{
 	{name: "anonymous", kind: kindBool, doc: bi{"匿名版块：以后在这里发的主题都是匿名的", "Anonymous board: new threads hide their authors"}},
 	{name: "help", kind: kindBool, doc: bi{"求助版：以后在这里发的主题都是求助帖", "Help board: new threads are help requests"}},
 	{name: "reply_to_view", kind: kindBool, doc: bi{"能不能用“回复可见”", "Allow reply-to-view content"}},
+	{name: "tags", kind: kindStrings, doc: bi{"版块的标签，按显示的顺序写全：名字没变的留着，没写进来的就删掉（帖子还在，只是没有标签了）。最多 20 个，每个最多 20 个字。改名要在后台改", "The board's full list of tags, in display order. Tags with the same name are kept; tags left out are removed (their threads stay, untagged). Up to 20 tags of 20 characters. Renaming is done in the admin pages"}},
+	{name: "tag_required", kind: kindBool, doc: bi{"发主题必须选一个标签", "New threads must have a tag"}},
 }
+
+// pTag 是标签参数，写名字。
+func pTag(zh, en string) apiParam { return apiParam{name: "tag", kind: kindString, doc: bi{zh, en}} }
 
 func enumOf[T ~string](xs []T) []string {
 	out := make([]string, len(xs))
@@ -136,6 +141,7 @@ var apiOps = []apiOp{
 		doc: bi{"列出主题，一页 30 个。", "List threads, 30 per page."},
 		params: []apiParam{
 			{name: "board", kind: kindString, doc: bi{"只看这个版块：slug 或者编号；不填是全站", "Only this board: slug or ID; all boards by default"}},
+			pTag("只看这个标签的（写名字），要和 board 一起用", "Only threads with this tag (its name); needs board"),
 			{name: "sort", kind: kindString, enum: []string{"active", "new", "hot", "featured", "help", "solved"}, doc: bi{"active 最近有人回的在前（默认），new 新发的在前，hot 热门，featured 精华，help 等着解决的求助，solved 解决了的求助", "active: latest reply first (default); new: newest first; hot; featured; help: open help requests; solved"}},
 			pPage,
 		},
@@ -165,6 +171,7 @@ var apiOps = []apiOp{
 			{name: "board", kind: kindString, required: true, doc: bi{"发在哪个版块：slug 或者编号", "Board: slug or ID"}},
 			{name: "title", kind: kindString, required: true, doc: bi{"标题，2 到 120 个字", "Title, 2 to 120 characters"}},
 			pBody,
+			pTag("标签的名字，list_boards 里每个版块的 tags 是能选的；tag_required 的版块必须选", "Tag name, one of the board's tags in list_boards; required when tag_required is true"),
 			{name: "help", kind: kindBool, doc: bi{"发成求助帖", "Post it as a help request"}},
 			{name: "poll_question", kind: kindString, doc: bi{"带一个投票：问题", "Attach a poll: the question"}},
 			{name: "poll_options", kind: kindStrings, doc: bi{"投票的选项，一组字符串", "Poll options, an array of strings"}},
@@ -184,13 +191,14 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "update_thread", method: http.MethodPatch, path: "/threads/{thread_id}", scopes: []string{forum.ScopeModerate}, shared: true,
-		doc: bi{"置顶、锁定、加精一个主题，或者把它移到别的版块，只填要改的。改标题和正文用 edit_post 改 1 楼。", "Pin, lock, feature or move a thread. Send only what changes. To change its title or body, use edit_post on floor 1."},
+		doc: bi{"置顶、锁定、加精一个主题，换标签，或者把它移到别的版块，只填要改的。改标题和正文用 edit_post 改 1 楼。", "Pin, lock, feature, tag or move a thread. Send only what changes. To change its title or body, use edit_post on floor 1."},
 		params: []apiParam{
 			pThread,
 			{name: "pinned", kind: kindBool, doc: bi{"置顶", "Pinned"}},
 			{name: "locked", kind: kindBool, doc: bi{"锁定，锁了就不能回", "Locked: no more replies"}},
 			{name: "featured", kind: kindBool, doc: bi{"精华", "Featured"}},
-			{name: "board", kind: kindString, doc: bi{"移到哪个版块：slug 或者编号", "Move to this board: slug or ID"}},
+			pTag("换成哪个标签（写名字），空的是去掉", "Change its tag (by name); empty removes it"),
+			{name: "board", kind: kindString, doc: bi{"移到哪个版块：slug 或者编号。那边有同名的标签就留着，没有就去掉", "Move to this board: slug or ID. The tag is kept only if that board has one with the same name"}},
 		},
 		run: apiUpdateThread,
 	},
@@ -316,23 +324,25 @@ type sectionJSON struct {
 }
 
 type boardJSON struct {
-	ID          int    `json:"id"`
-	Slug        string `json:"slug"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	URL         string `json:"url"`
-	Color       string `json:"color"`
-	SectionID   int    `json:"section_id"`
-	Position    int    `json:"position"`
-	View        string `json:"view_access"`
-	Thread      string `json:"thread_access"`
-	Reply       string `json:"reply_access"`
-	MinLevel    int    `json:"min_level"`
-	MinDays     int    `json:"min_days"`
-	Anonymous   bool   `json:"anonymous"`
-	Help        bool   `json:"help"`
-	ReplyToView bool   `json:"reply_to_view"`
-	Threads     int    `json:"threads"`
+	ID          int      `json:"id"`
+	Slug        string   `json:"slug"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	URL         string   `json:"url"`
+	Color       string   `json:"color"`
+	SectionID   int      `json:"section_id"`
+	Position    int      `json:"position"`
+	View        string   `json:"view_access"`
+	Thread      string   `json:"thread_access"`
+	Reply       string   `json:"reply_access"`
+	MinLevel    int      `json:"min_level"`
+	MinDays     int      `json:"min_days"`
+	Anonymous   bool     `json:"anonymous"`
+	Help        bool     `json:"help"`
+	ReplyToView bool     `json:"reply_to_view"`
+	Tags        []string `json:"tags"`
+	TagRequired bool     `json:"tag_required"`
+	Threads     int      `json:"threads"`
 }
 
 type boardsJSON struct {
@@ -345,6 +355,7 @@ type threadJSON struct {
 	Title      string    `json:"title"`
 	URL        string    `json:"url"`
 	Board      string    `json:"board"`
+	Tag        string    `json:"tag,omitempty"`
 	Author     string    `json:"author,omitempty"` // 匿名主题不写
 	Anonymous  bool      `json:"anonymous,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
@@ -427,7 +438,13 @@ func sectionOf(x *ent.Section) sectionJSON {
 }
 
 func (s *Server) boardOf(c *apiCall, b *ent.Board) boardJSON {
+	ts := forum.TagsOf(b)
+	tags := make([]string, len(ts.List))
+	for i, t := range ts.List {
+		tags[i] = t.Name
+	}
 	return boardJSON{
+		Tags: tags, TagRequired: ts.Must,
 		ID: b.ID, Slug: b.Slug, Name: b.Name, Description: b.Description, URL: s.absURL(c.r, "/b/"+b.Slug), Color: b.Color,
 		SectionID: b.SectionID, Position: b.Position,
 		View: string(b.ViewAccess), Thread: string(b.ThreadAccess), Reply: string(b.ReplyAccess), MinLevel: b.MinLevel, MinDays: b.MinDays,
@@ -461,6 +478,9 @@ func (s *Server) threadOf(c *apiCall, t *ent.Thread) threadJSON {
 	}
 	if t.Edges.Board != nil {
 		out.Board = t.Edges.Board.Slug
+	}
+	if tag, ok := forum.TagOf(t); ok {
+		out.Tag = tag.Name
 	}
 	return out
 }
@@ -518,6 +538,37 @@ func (s *Server) boardArg(c *apiCall, name string) (*ent.Board, error) {
 		return nil, forum.FormError{name: "api.err.board"}
 	}
 	return b, err
+}
+
+// tagArg 找到 tag 参数说的标签，返回编号；没填时是 0。b 是在哪个版块里找。
+func tagArg(c *apiCall, b *ent.Board) (int, error) {
+	if strings.TrimSpace(c.str("tag")) == "" {
+		return 0, nil
+	}
+	if b == nil {
+		return 0, forum.FormError{"tag": "api.err.tag_board"}
+	}
+	t, ok := forum.TagsOf(b).Named(c.str("tag"))
+	if !ok {
+		return 0, forum.FormError{"tag": "api.err.tag"}
+	}
+	return t.ID, nil
+}
+
+// boardTagsInput 是给了 tags、tag_required 参数时要改成的标签，都没给时是空的（不改）。b 是现在的版块，新建时是空的。
+func boardTagsInput(c *apiCall, b *ent.Board) *forum.TagsInput {
+	if !c.has("tags") && !c.has("tag_required") {
+		return nil
+	}
+	cur := forum.TagsOf(b)
+	in := &forum.TagsInput{Must: c.on("tag_required", cur.Must), List: cur.List}
+	if c.has("tags") {
+		in.List = nil
+		for _, name := range c.list("tags") {
+			in.List = append(in.List, forum.BoardTag{Name: name})
+		}
+	}
+	return in
 }
 
 // ---- 每件事 ----
@@ -586,7 +637,9 @@ func apiCreateBoard(s *Server, c *apiCall) (any, error) {
 	}
 	f := boardForm(c, views.BoardForm{Color: "ink", Position: last + 10})
 	f.Slug = c.str("slug")
-	b, err := s.svc.CreateBoardIn(c.ctx, boardInput(f))
+	in := boardInput(f)
+	in.Tags = boardTagsInput(c, nil)
+	b, err := s.svc.CreateBoardIn(c.ctx, in)
 	if err != nil {
 		return nil, err
 	}
@@ -601,7 +654,9 @@ func apiUpdateBoard(s *Server, c *apiCall) (any, error) {
 	if b == nil {
 		return nil, forum.ErrNotFound
 	}
-	if b, err = s.svc.UpdateBoard(c.ctx, b.ID, boardInput(boardForm(c, boardFormOf(b)))); err != nil {
+	in := boardInput(boardForm(c, boardFormOf(b)))
+	in.Tags = boardTagsInput(c, b)
+	if b, err = s.svc.UpdateBoard(c.ctx, b.ID, in); err != nil {
 		return nil, err
 	}
 	return s.boardOf(c, b), nil
@@ -615,6 +670,9 @@ func apiListThreads(s *Server, c *apiCall) (any, error) {
 	o := forum.ListOptions{Sort: forum.SortActive, Page: max(1, c.num("page", 1)), Viewer: c.me.ID}
 	if b != nil {
 		o.BoardID = b.ID
+	}
+	if o.Tag, err = tagArg(c, b); err != nil {
+		return nil, err
 	}
 	if c.has("sort") {
 		o.Sort = forum.ParseSort(c.str("sort"))
@@ -708,6 +766,9 @@ func apiCreateThread(s *Server, c *apiCall) (any, error) {
 	if b != nil {
 		in.BoardID = b.ID
 	}
+	if in.Tag, err = tagArg(c, b); err != nil {
+		return nil, err
+	}
 	if c.on("help", false) {
 		in.Help = &forum.HelpInput{}
 	}
@@ -756,9 +817,22 @@ func apiUpdateThread(s *Server, c *apiCall) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	at := t.Edges.Board // 改完以后在哪个版块
+	if b != nil {
+		at = b
+	}
+	tag, err := tagArg(c, at)
+	if err != nil {
+		return nil, err
+	}
 	// 移动最容易不成，先做它，免得做了一半。
 	if b != nil {
 		if _, err := s.svc.MoveThread(c.ctx, c.me, id, b.ID); err != nil {
+			return nil, err
+		}
+	}
+	if c.has("tag") {
+		if _, err := s.svc.SetThreadTag(c.ctx, c.me, id, tag); err != nil {
 			return nil, err
 		}
 	}

@@ -125,6 +125,11 @@ func Hours(v string) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldHours, v))
 }
 
+// Tags applies equality check predicate on the "tags" field. It's identical to TagsEQ.
+func Tags(v string) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldTags, v))
+}
+
 // ThreadCount applies equality check predicate on the "thread_count" field. It's identical to ThreadCountEQ.
 func ThreadCount(v int) predicate.Board {
 	return predicate.Board(sql.FieldEQ(FieldThreadCount, v))
@@ -783,6 +788,71 @@ func HoursEqualFold(v string) predicate.Board {
 // HoursContainsFold applies the ContainsFold predicate on the "hours" field.
 func HoursContainsFold(v string) predicate.Board {
 	return predicate.Board(sql.FieldContainsFold(FieldHours, v))
+}
+
+// TagsEQ applies the EQ predicate on the "tags" field.
+func TagsEQ(v string) predicate.Board {
+	return predicate.Board(sql.FieldEQ(FieldTags, v))
+}
+
+// TagsNEQ applies the NEQ predicate on the "tags" field.
+func TagsNEQ(v string) predicate.Board {
+	return predicate.Board(sql.FieldNEQ(FieldTags, v))
+}
+
+// TagsIn applies the In predicate on the "tags" field.
+func TagsIn(vs ...string) predicate.Board {
+	return predicate.Board(sql.FieldIn(FieldTags, vs...))
+}
+
+// TagsNotIn applies the NotIn predicate on the "tags" field.
+func TagsNotIn(vs ...string) predicate.Board {
+	return predicate.Board(sql.FieldNotIn(FieldTags, vs...))
+}
+
+// TagsGT applies the GT predicate on the "tags" field.
+func TagsGT(v string) predicate.Board {
+	return predicate.Board(sql.FieldGT(FieldTags, v))
+}
+
+// TagsGTE applies the GTE predicate on the "tags" field.
+func TagsGTE(v string) predicate.Board {
+	return predicate.Board(sql.FieldGTE(FieldTags, v))
+}
+
+// TagsLT applies the LT predicate on the "tags" field.
+func TagsLT(v string) predicate.Board {
+	return predicate.Board(sql.FieldLT(FieldTags, v))
+}
+
+// TagsLTE applies the LTE predicate on the "tags" field.
+func TagsLTE(v string) predicate.Board {
+	return predicate.Board(sql.FieldLTE(FieldTags, v))
+}
+
+// TagsContains applies the Contains predicate on the "tags" field.
+func TagsContains(v string) predicate.Board {
+	return predicate.Board(sql.FieldContains(FieldTags, v))
+}
+
+// TagsHasPrefix applies the HasPrefix predicate on the "tags" field.
+func TagsHasPrefix(v string) predicate.Board {
+	return predicate.Board(sql.FieldHasPrefix(FieldTags, v))
+}
+
+// TagsHasSuffix applies the HasSuffix predicate on the "tags" field.
+func TagsHasSuffix(v string) predicate.Board {
+	return predicate.Board(sql.FieldHasSuffix(FieldTags, v))
+}
+
+// TagsEqualFold applies the EqualFold predicate on the "tags" field.
+func TagsEqualFold(v string) predicate.Board {
+	return predicate.Board(sql.FieldEqualFold(FieldTags, v))
+}
+
+// TagsContainsFold applies the ContainsFold predicate on the "tags" field.
+func TagsContainsFold(v string) predicate.Board {
+	return predicate.Board(sql.FieldContainsFold(FieldTags, v))
 }
 
 // ThreadCountEQ applies the EQ predicate on the "thread_count" field.

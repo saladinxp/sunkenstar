@@ -36,6 +36,7 @@ type comment struct {
 
 type thread struct {
 	board, who, title, body string
+	tag                     string // 版块标签的名字（只有影视版有）
 	hoursAgo                float64
 	pinned                  bool
 	replies                 []reply
@@ -180,6 +181,20 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		return fmt.Errorf("打开回复可见：%w", err)
 	}
 
+	// 影视版分三个标签，版块页上能只看一类。
+	names := []string{"电影", "剧集", "动画"}
+	if lang == "en" {
+		names = []string{"Movies", "Series", "Animation"}
+	}
+	var tags forum.TagsInput
+	for _, n := range names {
+		tags.List = append(tags.List, forum.BoardTag{Name: n})
+	}
+	screen, err := svc.SetBoardTags(ctx, boardID["screen"], tags)
+	if err != nil {
+		return fmt.Errorf("给影视版加标签：%w", err)
+	}
+
 	// 签到：每个人签了不同的天数，等级有高有低。第一个人（站长）今天也签过了，其他人签到昨天。
 	for i, name := range users {
 		days := checkinDaysOf(i, len(users))
@@ -216,6 +231,10 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 
 		svc.Now = at(0)
 		in := forum.ThreadInput{BoardID: boardID[t.board], Title: t.title, Body: t.body}
+		if t.tag != "" {
+			tag, _ := forum.TagsOf(screen).Named(t.tag)
+			in.Tag = tag.ID
+		}
 		if t.poll != nil {
 			in.Poll = &forum.PollInput{Question: t.poll.question, Options: t.poll.options, MaxChoices: t.poll.max, Days: t.poll.days, ShowResults: t.poll.show}
 		}
@@ -705,7 +724,7 @@ var zhThreads = []thread{
 		tips:      map[string]int{"路人甲": 5},
 	},
 	{
-		board: "screen", who: "路人甲", hoursAgo: 28,
+		board: "screen", tag: "电影", who: "路人甲", hoursAgo: 28,
 		title:     "有没有那种看完会想很久的电影？求推荐",
 		watchers:  []string{"阿猫", "小狗子"},
 		body:      "最近剧荒。想找那种看完不会马上忘、会在脑子里转好几天的。\n\n类型不限，别太吓人就行。",
@@ -720,7 +739,7 @@ var zhThreads = []thread{
 		reactions: map[string][]string{"夜猫子": {"👍"}, "阿猫": {"👍"}},
 	},
 	{
-		board: "screen", who: "小狗子", hoursAgo: 25,
+		board: "screen", tag: "电影", who: "小狗子", hoursAgo: 25,
 		title: "求片名：小时候在电视上看的，结尾两个人在火车站错过",
 		body:  "黑白的，应该很老了。女的一直在等信，最后跑到车站，火车刚开走。\n\n问了家里人都不记得，搜也搜不到。",
 		replies: []reply{
@@ -789,7 +808,7 @@ var zhThreads = []thread{
 		body:  "没什么好说的，就是想发出来。",
 	},
 	{
-		board: "screen", who: "夜猫子", hoursAgo: 16,
+		board: "screen", tag: "剧集", who: "夜猫子", hoursAgo: 16,
 		title: "《雾港》看完了，凶手我第二集就猜到了（剧透已盖）",
 		body:  "先说能不能看：能，节奏稳，八集没有一集是凑数的。\n\n凶手是||看门的老周||，第二集他说自己||从没上过船||，可手上有绳子磨的茧。\n\n:::spoiler 最后一集和彩蛋，没看完别点\n灯塔那场戏是假的，老周早就把信号灯换了。\n\n> 船会来的，只是不来接你。\n\n片尾字幕之后还有一段：\n\n- 船名改过，新名字和第一集报纸上的一样\n- 女儿手里那张照片是倒着拿的\n:::\n\n你们是第几集猜到的？",
 		replies: []reply{
@@ -804,7 +823,7 @@ var zhThreads = []thread{
 		reactions: map[string][]string{"Mochi": {"👍"}, "吃瓜群众": {"😮"}, "阿猫": {"👍"}},
 	},
 	{
-		board: "screen", who: "Mochi", hoursAgo: 20,
+		board: "screen", tag: "动画", who: "Mochi", hoursAgo: 20,
 		title:     "Blender 的开源短片《大雄兔》，十几年了还是好看",
 		body:      "Blender 基金会做的动画短片，从建模到渲染全用开源软件，素材也都公开了。\n\nhttps://www.youtube.com/watch?v=aqz-KE-bpKQ\n\n第一次看是在电脑城的演示机上，最近又翻出来看了一遍。十分钟，适合摸鱼。",
 		bookmarks: []string{"阿猫"},
@@ -815,7 +834,7 @@ var zhThreads = []thread{
 		reactions: map[string][]string{"阿猫": {"👍"}, "夜猫子": {"👍"}},
 	},
 	{
-		board: "screen", who: "阿猫", hoursAgo: 40,
+		board: "screen", tag: "动画", who: "阿猫", hoursAgo: 40,
 		title: "火柴人 VS 数学，看完我数学变好了吗",
 		body:  "https://www.bilibili.com/video/BV1ph4y1g75E\n\n入站必刷里的老片子，一个公式都没讲，但是看得懂。",
 		replies: []reply{
@@ -968,7 +987,7 @@ var zhThreads = []thread{
 		bookmarks: []string{"阿猫", "吃瓜群众", "Mochi"},
 	},
 	{
-		board: "screen", who: "Mochi", hoursAgo: 24 * 40, quietDays: 21,
+		board: "screen", tag: "电影", who: "Mochi", hoursAgo: 24 * 40, quietDays: 21,
 		title: "推荐几部适合下雨天看的电影，不要求新",
 		body:  "最近一直下雨，整理了一下自己下雨天会重看的片子：节奏慢、对白少、看完心里很平静的那种。\n\n不写片名了，说几个关键词你们猜：便利店夜班、海边小镇、一只猫和一个老人、火车上的十二小时。",
 		replies: []reply{
@@ -981,7 +1000,7 @@ var zhThreads = []thread{
 		bookmarks: []string{"阿猫", "夜猫子", "路人甲"},
 	},
 	{
-		board: "screen", who: "路人甲", hoursAgo: 24 * 190, quietDays: 150,
+		board: "screen", tag: "动画", who: "路人甲", hoursAgo: 24 * 190, quietDays: 150,
 		title: "翻到一张 2019 年的追番表，那时候一季能追二十部",
 		body:  "整理旧电脑翻出来的，当年用表格记每部周几更新、看到第几集。\n\n周一三部，周三五部，周末八部。那时候放学回家第一件事就是看更新。\n\n现在一季能追完三部就不错了。是番变少了，还是人老了？",
 		replies: []reply{
@@ -1087,7 +1106,7 @@ var enThreads = []thread{
 		tips:      map[string]int{"mochi": 50, "sam": 5, "juniper": 1},
 	},
 	{
-		board: "screen", who: "sam", hoursAgo: 25,
+		board: "screen", tag: "Movies", who: "sam", hoursAgo: 25,
 		title: "What's this old movie? Two people miss each other at a train station",
 		body:  "Black and white, very old. She keeps waiting for a letter, and at the end she runs to the station but it's too crowded to find him.\n\nNobody in my family remembers it.",
 		replies: []reply{
@@ -1124,7 +1143,7 @@ var enThreads = []thread{
 		body:  "That's it. That's the post.",
 	},
 	{
-		board: "screen", who: "nightowl", hoursAgo: 16,
+		board: "screen", tag: "Series", who: "nightowl", hoursAgo: 16,
 		title: "Finished Fog Harbour. I had the killer by episode two (spoilers hidden)",
 		body:  "Is it worth it? Yes. Steady pace, and none of the eight episodes is filler.\n\nThe killer is ||old Joe the gatekeeper||. In episode two he says he has ||never set foot on a boat||, yet he has rope calluses.\n\n:::spoiler The finale and the extra scene\nThe lighthouse scene is a setup. Joe had already swapped the signal lamp.\n\n> The boat will come. Just not for you.\n\nThere is one more scene after the credits:\n\n- The boat was renamed, and the new name is in the newspaper from episode one\n- The daughter is holding the photo upside down\n:::\n\nWhich episode gave it away for you?",
 		replies: []reply{
@@ -1139,7 +1158,7 @@ var enThreads = []thread{
 		reactions: map[string][]string{"mochi": {"👍"}, "pixel": {"😮"}, "juniper": {"👍"}},
 	},
 	{
-		board: "screen", who: "juniper", hoursAgo: 20,
+		board: "screen", tag: "Animation", who: "juniper", hoursAgo: 20,
 		title:     "Big Buck Bunny still holds up",
 		body:      "The Blender Foundation's open movie, made entirely with open source tools.\n\nhttps://www.youtube.com/watch?v=aqz-KE-bpKQ\n\nTen minutes, perfect for a coffee break.",
 		bookmarks: []string{"mochi", "juniper"},
@@ -1266,7 +1285,7 @@ var enThreads = []thread{
 		bookmarks: []string{"mochi", "sam", "juniper"},
 	},
 	{
-		board: "screen", who: "sam", hoursAgo: 24 * 40, quietDays: 21,
+		board: "screen", tag: "Movies", who: "sam", hoursAgo: 24 * 40, quietDays: 21,
 		title: "Movies for a rainy day, old ones welcome",
 		body:  "It's been raining all week, so here's what I rewatch on days like this: slow, quiet, and calm by the end.\n\nNo titles, just hints. Guess away: a convenience store night shift, a small seaside town, a cat and an old man, twelve hours on a train.",
 		replies: []reply{
@@ -1279,7 +1298,7 @@ var enThreads = []thread{
 		bookmarks: []string{"mochi", "nightowl", "juniper"},
 	},
 	{
-		board: "screen", who: "juniper", hoursAgo: 24 * 190, quietDays: 150,
+		board: "screen", tag: "Animation", who: "juniper", hoursAgo: 24 * 190, quietDays: 150,
 		title: "Found my 2019 anime spreadsheet. I followed twenty shows a season",
 		body:  "Cleaning up an old laptop and there it was: a spreadsheet with air days and the episode I was on.\n\nThree on Monday, five on Wednesday, eight over the weekend. Checking for new episodes was the first thing I did after school.\n\nThese days I'm happy if I finish three shows a season. Did shows get worse, or did I get old?",
 		replies: []reply{
