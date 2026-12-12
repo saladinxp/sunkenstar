@@ -1,0 +1,77 @@
+# 每次推送和合并请求都检查、测试。发版（release.yml）之前也先跑这一份。
+name: 测试
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: 生成的代码和源文件一致
+        run: |
+          go tool templ generate -path internal
+          go generate ./internal/ent
+          git diff --exit-code
+      - name: 格式
+        run: |
+          test -z "$(gofmt -l cmd internal tools | tee /dev/stderr)"
+          go tool templ fmt -fail internal
+      - run: go vet ./...
+      - run: CGO_ENABLED=0 go build -trimpath -o /tmp/sunkenstar ./cmd/sunkenstar
+
+  test:
+    name: 测试（SQLite）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go test -count=1 ./...
+
+  databases:
+    name: 测试（PostgreSQL、MariaDB）
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: sunkenstar
+          POSTGRES_PASSWORD: sunkenstar
+          POSTGRES_DB: sunkenstar_test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U sunkenstar" --health-interval 5s --health-timeout 3s --health-retries 20
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: sunkenstar
+        ports: ["3306:3306"]
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # 几组测试用同一个库，-p 1 让它们一组一组来
+      - run: go test -count=1 -p 1 ./internal/forum ./internal/backup ./internal/importer
+        env:
+          SUNKENSTAR_TEST_PG_DSN: postgres://sunkenstar:sunkenstar@127.0.0.1:5432/sunkenstar_test?sslmode=disable
+          SUNKENSTAR_TEST_MYSQL_DSN: root:sunkenstar@tcp(127.0.0.1:3306)/

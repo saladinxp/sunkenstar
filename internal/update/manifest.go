@@ -2,7 +2,7 @@
 // 替换程序文件并原地重启；新版本启动失败时自动换回旧版本。
 //
 // 更新源是一个 JSON 清单（latest.json）和它的签名（latest.json.sig），可以放在任何能用
-// HTTPS 访问的地方（GitLab / Gitea 的软件包仓库、对象存储、自己的网站）。
+// HTTPS 访问的地方（GitHub 的 Releases、对象存储、自己的网站）。
 // 清单用 ed25519 签名，公钥在编译时写进程序，所以更新源被人换掉也装不上假的程序。
 package update
 
@@ -39,7 +39,7 @@ const Product = "sunkenstar"
 // Manifest 是更新源里的 latest.json。
 type Manifest struct {
 	Product    string           `json:"product"`
-	Version    string           `json:"version"`               // 例如 v0.1.0
+	Version    string           `json:"version"`               // 例如 v0.9.0
 	Date       time.Time        `json:"date"`                  // 发布时间
 	Notes      string           `json:"notes,omitempty"`       // 更新日志（Markdown）
 	URL        string           `json:"url,omitempty"`         // 发版说明页面

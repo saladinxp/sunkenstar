@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,6 +45,27 @@ func TestManifest(t *testing.T) {
 	}
 	if a := m.Assets["linux_arm64"]; a.URL != "https://example.com/pkg/v0.2.0/sunkenstar_0.2.0_linux_arm64.tar.gz" || a.Size != int64(len("sunkenstar_0.2.0_linux_arm64.tar.gz")) {
 		t.Fatalf("安装包信息不对：%+v", a)
+	}
+
+	// 放在 GitHub 的 Release 上时：清单的地址是 releases/latest/download/latest.json，安装包在这个版本自己的目录里。
+	if err := run([]string{"manifest", "--dist", dist, "--version", "v0.2.0", "--base-url", "../../download/v0.2.0"}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	data, err = os.ReadFile(filepath.Join(dist, "latest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, err = update.ParseManifest(data); err != nil {
+		t.Fatal(err)
+	}
+	feed, _ := url.Parse("https://github.com/o/r/releases/latest/download/latest.json")
+	if u, err := feed.Parse(m.Assets["linux_amd64"].URL); err != nil || u.String() != "https://github.com/o/r/releases/download/v0.2.0/sunkenstar_0.2.0_linux_amd64.tar.gz" {
+		t.Fatalf("安装包的地址：%v %v", u, err)
+	}
+	// 流水线从私钥算公钥。
+	var out strings.Builder
+	if err := run([]string{"pubkey"}, &out); err != nil || strings.TrimSpace(out.String()) != pub {
+		t.Fatalf("算出的公钥是 %q：%v", out.String(), err)
 	}
 
 	// 公钥和私钥不是一对时拒绝。

@@ -10,8 +10,8 @@
 
 services:
   sunkenstar:
-    image: ${SUNKENSTAR_IMAGE:-sunkenstar:latest}
-    build: .
+    # 自己从源码构建的话：docker build -t sunkenstar . ，再在 .env 里写 SUNKENSTAR_IMAGE=sunkenstar
+    image: ${SUNKENSTAR_IMAGE:-ghcr.io/saladinxp/sunkenstar:latest}
     restart: unless-stopped
     env_file:
       - path: .env

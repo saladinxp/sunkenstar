@@ -1,4 +1,4 @@
-# 沉星（SunkenStar）的发版配置。打 tag 后由 GitLab CI 运行：goreleaser release --clean
+# 沉星（SunkenStar）的发版配置。打 tag 后由 GitHub Actions 运行（.github/workflows/release.yml）。
 # 本地试编译：goreleaser release --snapshot --clean
 version: 2
 
@@ -22,7 +22,7 @@ builds:
       - -X sunkenstar/internal/version.Version={{ .Version }}
       - -X sunkenstar/internal/version.Commit={{ .ShortCommit }}
       - -X sunkenstar/internal/version.Date={{ .Date }}
-      # 在线升级：验证更新清单的公钥和更新源地址（CI 变量，见 .gitlab-ci.yml）
+      # 在线升级：验证更新清单的公钥和更新源地址（环境变量，发版的流水线里设好）
       - -X sunkenstar/internal/update.PublicKey={{ envOrDefault "SUNKENSTAR_UPDATE_PUBKEY" "" }}
       - -X sunkenstar/internal/update.DefaultFeed={{ envOrDefault "SUNKENSTAR_UPDATE_FEED" "" }}
 
@@ -47,7 +47,13 @@ changelog:
       - "^test:"
       - "^chore:"
 
-# 发布到运行 CI 的这个 GitLab 实例，地址取自 CI 变量，不写死。
-gitlab_urls:
-  api: "{{ .Env.CI_API_V4_URL }}"
-  download: "{{ .Env.CI_SERVER_URL }}"
+# 先建成草稿，流水线把更新清单和镜像都传好以后再公开。同一个 tag 重跑时换掉上次的草稿。
+release:
+  draft: true
+  replace_existing_draft: true
+  prerelease: auto
+  # 发版说明就是 tag 的说明，标题不用再写项目名
+  name_template: "{{ .Tag }}"
+  # 一条命令安装用的脚本，地址是 releases/latest/download/install.sh
+  extra_files:
+    - glob: deploy/install.sh

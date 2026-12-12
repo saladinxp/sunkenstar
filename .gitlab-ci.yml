@@ -1,19 +1,10 @@
-# 沉星（SunkenStar）的 GitLab CI：每次推送都检查和测试（SQLite 和 PostgreSQL 都跑），打 tag 时发版。
-#
-# 发版要在项目的 Settings → CI/CD → Variables 里设置：
-#   GITLAB_TOKEN              有 api 权限的令牌，GoReleaser 用它创建 Release
-#   SUNKENSTAR_UPDATE_PUBKEY  在线升级的公钥（go run ./tools/release keygen 生成），编译时写进程序
-#   SUNKENSTAR_SIGNING_KEY    配对的私钥，勾选 Protected 和 Masked，并把 v* 设成受保护的 tag
-# 没有设置后两个时照样发版，只是论坛后台不会提示新版本。
+# 沉星（SunkenStar）的 GitLab CI：每次推送都检查和测试（SQLite 和 PostgreSQL 都跑）。发版用 .github/workflows/release.yml。
 
-stages: [test, build, release, publish]
+stages: [test, build]
 
 variables:
   GOPATH: $CI_PROJECT_DIR/.go
   GOFLAGS: -mod=readonly
-  # 更新源：放在这个项目的通用软件包仓库里
-  UPDATE_PACKAGES: $CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/sunkenstar
-  SUNKENSTAR_UPDATE_FEED: $CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/sunkenstar/latest/latest.json
 
 cache:
   key: go-mod
@@ -30,7 +21,7 @@ test:
     POSTGRES_DB: sunkenstar_test
     POSTGRES_USER: sunkenstar
     POSTGRES_PASSWORD: sunkenstar
-    SUNKENSTAR_TEST_PG_DSN: postgres://sunkenstar:sunkenstar@postgres:5432/sunkenstar_test?sslmode=disable
+    PG_DSN: postgres://sunkenstar:sunkenstar@postgres:5432/sunkenstar_test?sslmode=disable
   script:
     # 生成的代码必须和源文件一致
     - go tool templ generate -path internal
@@ -38,6 +29,8 @@ test:
     - git diff --exit-code
     - go vet ./...
     - go test -count=1 ./...
+    # 几组测试用同一个库，-p 1 让它们一组一组来
+    - SUNKENSTAR_TEST_PG_DSN="$PG_DSN" go test -count=1 -p 1 ./internal/forum ./internal/backup
 
 build:
   stage: build
@@ -48,65 +41,3 @@ build:
   artifacts:
     paths: [sunkenstar]
     expire_in: 1 week
-
-release:
-  stage: release
-  image:
-    name: goreleaser/goreleaser:latest
-    entrypoint: [""]
-  rules:
-    - if: $CI_COMMIT_TAG
-  variables:
-    GIT_DEPTH: 0
-  script:
-    # 发布页的说明用 tag 的说明，和论坛后台看到的更新日志一样。写在仓库外面：仓库里多出没提交的文件，GoReleaser 会拒绝发版
-    - git tag -l --format='%(contents)' "$CI_COMMIT_TAG" > /tmp/release-notes.md
-    - goreleaser release --clean --release-notes /tmp/release-notes.md
-  artifacts:
-    paths:
-      - dist/*.tar.gz
-      - dist/checksums.txt
-    expire_in: 1 day
-
-# 生成并签名更新清单，连同安装包传到软件包仓库：
-#   .../packages/generic/sunkenstar/<版本>/   这个版本的安装包和清单
-#   .../packages/generic/sunkenstar/latest/   最新的清单，论坛从这里检查更新
-update-feed:
-  stage: publish
-  image: golang:1.27
-  rules:
-    - if: $CI_COMMIT_TAG
-  needs: [release]
-  variables:
-    GIT_DEPTH: 0
-  script:
-    - |
-      if [ -z "$SUNKENSTAR_SIGNING_KEY" ]; then
-        echo "没有设置 SUNKENSTAR_SIGNING_KEY，跳过更新源：论坛后台不会提示这个版本"
-        exit 0
-      fi
-    - git tag -l --format='%(contents)' "$CI_COMMIT_TAG" > notes.md
-    - go run ./tools/release manifest --dist dist --version "$CI_COMMIT_TAG" --notes notes.md --base-url "$UPDATE_PACKAGES/$CI_COMMIT_TAG" --url "$CI_PROJECT_URL/-/releases/$CI_COMMIT_TAG"
-    - |
-      upload() { curl --fail-with-body -sS -H "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "$1" "$UPDATE_PACKAGES/$2/$(basename "$1")"; echo; }
-      for f in dist/*.tar.gz dist/checksums.txt dist/latest.json dist/latest.json.sig; do upload "$f" "$CI_COMMIT_TAG"; done
-      # 最后才更新 latest：安装包都传好了，论坛才会看到新版本
-      upload dist/latest.json.sig latest
-      upload dist/latest.json latest
-
-# 打 tag 时构建 Docker 镜像，推到这个项目的容器镜像仓库（面板用户直接填这个镜像地址）。
-# 需要支持 docker-in-docker 的 Runner（privileged）。
-docker-image:
-  stage: release
-  image: docker:latest
-  services:
-    - docker:dind
-  rules:
-    - if: $CI_COMMIT_TAG
-  variables:
-    DOCKER_TLS_CERTDIR: "/certs"
-  script:
-    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - VERSION=${CI_COMMIT_TAG#v}
-    - docker build --build-arg VERSION=$VERSION --build-arg COMMIT=$CI_COMMIT_SHORT_SHA --build-arg DATE=$CI_COMMIT_TIMESTAMP --build-arg SUNKENSTAR_UPDATE_PUBKEY="$SUNKENSTAR_UPDATE_PUBKEY" --build-arg SUNKENSTAR_UPDATE_FEED="$SUNKENSTAR_UPDATE_FEED" -t "$CI_REGISTRY_IMAGE:$VERSION" -t "$CI_REGISTRY_IMAGE:latest" .
-    - docker push --all-tags "$CI_REGISTRY_IMAGE"

@@ -1,0 +1,105 @@
+# 推送 v* 的 tag 时发版：编译、打包、签名，发布 Release 和 Docker 镜像。tag 的说明就是更新日志。
+#
+# 要先在仓库的 Settings → Secrets and variables → Actions 里加一个 Secret：
+#   SUNKENSTAR_SIGNING_KEY  在线升级的私钥（go run ./tools/release keygen 生成）。公钥从它算出来，编译时写进程序
+#
+# Release 先建成草稿，安装包、更新清单、镜像都传好了才公开，论坛不会看到只传了一半的版本。
+name: 发版
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release
+
+env:
+  GORELEASER: github.com/goreleaser/goreleaser/v2@v2.20.7
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+
+  release:
+    name: 发布
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # 建 Release
+      packages: write # 推镜像
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # 发出去的程序不用别的流水线留下的缓存编译
+
+      - name: 准备公钥、更新源和更新日志
+        env:
+          SUNKENSTAR_SIGNING_KEY: ${{ secrets.SUNKENSTAR_SIGNING_KEY }}
+        run: |
+          if [ -z "$SUNKENSTAR_SIGNING_KEY" ]; then
+            echo "::error::还没设置 Secret：SUNKENSTAR_SIGNING_KEY（Settings → Secrets and variables → Actions）"
+            exit 1
+          fi
+          pub=$(go run ./tools/release pubkey)
+          {
+            echo "SUNKENSTAR_UPDATE_PUBKEY=$pub"
+            echo "SUNKENSTAR_UPDATE_FEED=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
+          } >> "$GITHUB_ENV"
+          # checkout 取下来的 tag 可能丢了说明，再取一次
+          git fetch -q --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          [ "$(git cat-file -t "$TAG")" = tag ] || { echo "::error::$TAG 没有说明，要用 git tag -a 打"; exit 1; }
+          git tag -l --format='%(contents)' "$TAG" > "$RUNNER_TEMP/notes.md"
+
+      - name: 编译打包，建 Release 草稿
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: go run "$GORELEASER" release --clean --release-notes "$RUNNER_TEMP/notes.md"
+
+      - name: 生成更新清单并签名
+        env:
+          SUNKENSTAR_SIGNING_KEY: ${{ secrets.SUNKENSTAR_SIGNING_KEY }}
+        # 安装包的地址写成相对的：releases/latest/download/ 往上两层，再到这个版本自己的目录
+        run: |
+          go run ./tools/release manifest --dist dist --version "$TAG" --notes "$RUNNER_TEMP/notes.md" \
+            --base-url "../../download/$TAG" --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
+
+      - name: 传更新清单
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/latest.json dist/latest.json.sig --clobber
+
+      - name: 构建并推送 Docker 镜像
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${TAG#v}
+          ctx=$RUNNER_TEMP/image
+          mkdir -p "$ctx/data"
+          cp LICENSE THIRD_PARTY_NOTICES.txt "$ctx/"
+          for arch in amd64 arm64; do
+            mkdir "$ctx/$arch"
+            tar -xzf "dist/sunkenstar_${v}_linux_$arch.tar.gz" -C "$ctx/$arch" sunkenstar
+          done
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tags=(-t "$image:$v")
+          case $v in *-*) ;; *) tags+=(-t "$image:latest") ;; esac # v1.0.0-rc.1 这样的不算最新
+          docker buildx create --use --driver docker-container
+          docker buildx build --platform linux/amd64,linux/arm64 --push -f tools/release/Dockerfile \
+            --label "org.opencontainers.image.version=$v" --label "org.opencontainers.image.revision=$GITHUB_SHA" "${tags[@]}" "$ctx"
+
+      - name: 公开 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$TAG" --draft=false

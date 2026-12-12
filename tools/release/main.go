@@ -2,10 +2,14 @@
 //
 //	go run ./tools/release keygen
 //
-// 生成一对签名密钥。公钥设成 CI 变量 SUNKENSTAR_UPDATE_PUBKEY（编译时写进程序），
-// 私钥设成受保护、隐藏的 CI 变量 SUNKENSTAR_SIGNING_KEY。私钥不要提交到仓库，也不要发给别人。
+// 生成一对签名密钥。私钥放进 GitHub 仓库的 Secret（SUNKENSTAR_SIGNING_KEY），不要提交到仓库，也不要发给别人。
+// 公钥不用另外设，流水线从私钥算出来，编译时写进程序。
 //
-//	go run ./tools/release manifest --dist dist --version v0.2.0 [--base-url 地址] [--notes 文件] [--url 发版页面]
+//	go run ./tools/release pubkey
+//
+// 从环境变量 SUNKENSTAR_SIGNING_KEY 里的私钥算出公钥。
+//
+//	go run ./tools/release manifest --dist dist --version v0.9.1 [--base-url 地址] [--notes 文件] [--url 发版页面]
 //
 // 读取 dist/ 里 GoReleaser 打好的 sunkenstar_<版本>_<系统>_<架构>.tar.gz，生成更新清单，
 // 用环境变量 SUNKENSTAR_SIGNING_KEY 里的私钥签名，写出 dist/latest.json 和 dist/latest.json.sig。
@@ -37,7 +41,7 @@ func main() {
 
 func run(args []string, out io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("用法：release keygen | release manifest --dist dist --version v0.1.0")
+		return errors.New("用法：release keygen | release pubkey | release manifest --dist dist --version v0.9.0")
 	}
 	switch args[0] {
 	case "keygen":
@@ -45,8 +49,15 @@ func run(args []string, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "公钥（CI 变量 SUNKENSTAR_UPDATE_PUBKEY，可以公开）：\n%s\n\n", pub)
-		fmt.Fprintf(out, "私钥（CI 变量 SUNKENSTAR_SIGNING_KEY，勾选 Protected 和 Masked，不要提交、不要外传）：\n%s\n", priv)
+		fmt.Fprintf(out, "公钥（可以公开，流水线会从私钥算出来，不用设）：\n%s\n\n", pub)
+		fmt.Fprintf(out, "私钥（GitHub 仓库的 Secret SUNKENSTAR_SIGNING_KEY，不要提交、不要外传，另外存一份）：\n%s\n", priv)
+		return nil
+	case "pubkey":
+		pub, err := update.PublicKeyOf(os.Getenv("SUNKENSTAR_SIGNING_KEY"))
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(out, pub)
 		return nil
 	case "manifest":
 		return manifest(args[1:], out)
@@ -57,7 +68,7 @@ func run(args []string, out io.Writer) error {
 func manifest(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("release manifest", flag.ContinueOnError)
 	dist := fs.String("dist", "dist", "GoReleaser 的输出目录")
-	version := fs.String("version", "", "版本号，例如 v0.1.0")
+	version := fs.String("version", "", "版本号，例如 v0.9.0")
 	baseURL := fs.String("base-url", "", "安装包所在目录的地址；留空时清单里写相对地址（安装包和清单放在同一个目录）")
 	notesFile := fs.String("notes", "", "更新日志文件（Markdown）")
 	pageURL := fs.String("url", "", "发版说明页面的地址")
@@ -67,7 +78,7 @@ func manifest(args []string, out io.Writer) error {
 	}
 	v := update.Canon(*version)
 	if v == "" {
-		return fmt.Errorf("版本号 %q 不对，应该像 v0.2.0", *version)
+		return fmt.Errorf("版本号 %q 不对，应该像 v0.9.0", *version)
 	}
 	priv := os.Getenv("SUNKENSTAR_SIGNING_KEY")
 	if priv == "" {

@@ -5,6 +5,7 @@ import (
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/theme"
 	"sunkenstar/internal/turnstile"
+	"sunkenstar/internal/version"
 )
 
 // Layout 是所有页面的外框：页头、正文、页脚。安装向导（p.Bare）的页头只有站标。
@@ -220,7 +221,7 @@ templ Layout(p Page) {
 							<a href="/terms">{ i18n.T(ctx, "policy.terms") }</a>
 						</p>
 						<p class="foot-power">
-							<span>{ i18n.T(ctx, "footer.powered") }</span>
+							<a href={ templ.SafeURL(version.Repo) } rel="noopener">{ i18n.T(ctx, "footer.powered") }</a>
 							<span class="sep">·</span>
 							<span class={ "stage", "stage-" + string(p.stage()) } title={ p.Version }>{ i18n.T(ctx, "stage."+string(p.stage())) } · { p.Version }</span>
 						</p>
