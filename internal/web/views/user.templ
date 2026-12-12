@@ -14,7 +14,18 @@ templ UserPage(p Page, d UserData) {
 				<header class="profile card">
 					<div class={ coverClass(d.Profile.Username) } aria-hidden="true"></div>
 					<div class="profile-body">
-						<span class={ avatarClass(d.Profile.Username) + " av-lg profile-av" + frameClass(d.Profile) } aria-hidden="true">{ initial(d.Profile.Username) }</span>
+						if canSetAvatar(p, d.Profile) {
+							<a class={ userAv(d.Profile) + " av-lg profile-av av-edit" + frameClass(d.Profile) } href={ templ.SafeURL(avatarURL(d.Profile.Username)) } title={ i18n.T(ctx, "avatar.heading") } aria-label={ i18n.T(ctx, "avatar.heading") }>
+								@face(d.Profile)
+								<span class="av-cam">
+									@cameraIcon(14)
+								</span>
+							</a>
+						} else {
+							<span class={ userAv(d.Profile) + " av-lg profile-av" + frameClass(d.Profile) } aria-hidden="true">
+								@face(d.Profile)
+							</span>
+						}
 						<div class="profile-main">
 							<h1>
 								{ d.Profile.Username }
@@ -198,6 +209,17 @@ templ modBox(d UserData) {
 			}
 			if d.CanRoles {
 				@coinsSection(d)
+			}
+			if d.CanBan && d.Profile.Avatar != "" {
+				<div class="ban-sec">
+					<p class="ban-sec-title">{ i18n.T(ctx, "avatar.label") }</p>
+					<div class="reset-row">
+						<p class="hint">{ i18n.T(ctx, "avatar.mod_hint") }</p>
+						<form method="post" action={ templ.SafeURL(avatarURL(d.Profile.Username) + "/remove") } class="inline">
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "avatar.remove") }</button>
+						</form>
+					</div>
+				</div>
 			}
 			if d.showBan() {
 				@banSection(d)

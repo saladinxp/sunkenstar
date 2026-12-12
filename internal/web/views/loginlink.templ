@@ -58,7 +58,9 @@ templ LoginLinkConfirmPage(p Page, d LoginLinkConfirmData) {
 				<p class="form-intro">{ i18n.T(ctx, "maillogin.confirm_intro") }</p>
 				<div class="ml-who">
 					{{ w := who(ctx, nil, d.User) }}
-					<span class={ w.avClass("av-sm") } aria-hidden="true">{ w.glyph() }</span>
+					<span class={ w.avClass("av-sm") } aria-hidden="true">
+						@w.face()
+					</span>
 					<b>{ w.Name }</b>
 				</div>
 				if d.Error != "" {

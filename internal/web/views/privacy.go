@@ -19,20 +19,24 @@ var dataManifest = []struct{ Key, Files string }{
 	{"data.m_uploads", "uploads/"},
 }
 
-// userAv 是 u 头像的 class（不带头像框）：注销了的人是一个空心的灰圈。
+// userAv 是 u 头像的 class（不带头像框）：传过头像的加 av-pic，注销了的人是一个空心的灰圈。
 func userAv(u *ent.User) string {
 	if forum.IsDeleted(u) {
 		return "av av-gone"
 	}
-	return avatarClass(u.Username)
+	c := avatarClass(authorName(u))
+	if u != nil && u.Avatar != "" {
+		c += " av-pic"
+	}
+	return c
 }
 
-// userGlyph 是 u 头像里的字；注销了的人没有字。
+// userGlyph 是 u 头像里的字（传过头像的显示图片，见 face）；注销了的人没有字。
 func userGlyph(u *ent.User) string {
 	if forum.IsDeleted(u) {
 		return ""
 	}
-	return initial(u.Username)
+	return initial(authorName(u))
 }
 
 // UserName 是给处理函数用的 userName（页面标题之类）。

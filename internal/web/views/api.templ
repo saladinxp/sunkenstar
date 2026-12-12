@@ -107,7 +107,15 @@ templ APIAdminPage(p Page, d APIData) {
 												<code class="api-tail">…{ x.Tail }</code>
 												<span class="inv-meta">{ userName(ctx, x.Edges.User) } · { bakTime(x.CreatedAt) }</span>
 												if x.Edges.Poster != nil {
-													<span class="inv-meta">{ i18n.T(ctx, "api.as_row", x.Edges.Poster.Username) }</span>
+													<span class="inv-meta api-poster">
+														<span class={ userAv(x.Edges.Poster) + " av-xs" } aria-hidden="true">
+															@face(x.Edges.Poster)
+														</span>
+														{ i18n.T(ctx, "api.as_row", x.Edges.Poster.Username) }
+														if canSetAvatar(p, x.Edges.Poster) {
+															<a href={ templ.SafeURL(avatarURL(x.Edges.Poster.Username)) }>{ i18n.T(ctx, "avatar.heading") }</a>
+														}
+													</span>
 												}
 											</td>
 											<td>

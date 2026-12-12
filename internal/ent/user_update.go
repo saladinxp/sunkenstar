@@ -434,6 +434,20 @@ func (_u *UserUpdate) SetNillableFrame(v *string) *UserUpdate {
 	return _u
 }
 
+// SetAvatar sets the "avatar" field.
+func (_u *UserUpdate) SetAvatar(v string) *UserUpdate {
+	_u.mutation.SetAvatar(v)
+	return _u
+}
+
+// SetNillableAvatar sets the "avatar" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableAvatar(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetAvatar(*v)
+	}
+	return _u
+}
+
 // SetDmOpen sets the "dm_open" field.
 func (_u *UserUpdate) SetDmOpen(v bool) *UserUpdate {
 	_u.mutation.SetDmOpen(v)
@@ -2101,6 +2115,11 @@ func (_u *UserUpdate) check() error {
 			return &ValidationError{Name: "frame", err: fmt.Errorf(`ent: validator failed for field "User.frame": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Avatar(); ok {
+		if err := user.AvatarValidator(v); err != nil {
+			return &ValidationError{Name: "avatar", err: fmt.Errorf(`ent: validator failed for field "User.avatar": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.WebauthnID(); ok {
 		if err := user.WebauthnIDValidator(v); err != nil {
 			return &ValidationError{Name: "webauthn_id", err: fmt.Errorf(`ent: validator failed for field "User.webauthn_id": %w`, err)}
@@ -2230,6 +2249,9 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Frame(); ok {
 		_spec.SetField(user.FieldFrame, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Avatar(); ok {
+		_spec.SetField(user.FieldAvatar, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.DmOpen(); ok {
 		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)
@@ -4484,6 +4506,20 @@ func (_u *UserUpdateOne) SetNillableFrame(v *string) *UserUpdateOne {
 	return _u
 }
 
+// SetAvatar sets the "avatar" field.
+func (_u *UserUpdateOne) SetAvatar(v string) *UserUpdateOne {
+	_u.mutation.SetAvatar(v)
+	return _u
+}
+
+// SetNillableAvatar sets the "avatar" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableAvatar(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetAvatar(*v)
+	}
+	return _u
+}
+
 // SetDmOpen sets the "dm_open" field.
 func (_u *UserUpdateOne) SetDmOpen(v bool) *UserUpdateOne {
 	_u.mutation.SetDmOpen(v)
@@ -6164,6 +6200,11 @@ func (_u *UserUpdateOne) check() error {
 			return &ValidationError{Name: "frame", err: fmt.Errorf(`ent: validator failed for field "User.frame": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Avatar(); ok {
+		if err := user.AvatarValidator(v); err != nil {
+			return &ValidationError{Name: "avatar", err: fmt.Errorf(`ent: validator failed for field "User.avatar": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.WebauthnID(); ok {
 		if err := user.WebauthnIDValidator(v); err != nil {
 			return &ValidationError{Name: "webauthn_id", err: fmt.Errorf(`ent: validator failed for field "User.webauthn_id": %w`, err)}
@@ -6310,6 +6351,9 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.Frame(); ok {
 		_spec.SetField(user.FieldFrame, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Avatar(); ok {
+		_spec.SetField(user.FieldAvatar, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.DmOpen(); ok {
 		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)

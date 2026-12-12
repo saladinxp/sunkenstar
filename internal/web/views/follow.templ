@@ -114,7 +114,9 @@ templ peopleList(d UserData) {
 			for _, u := range d.People {
 				<li>
 					<a class="people-link" href={ templ.SafeURL(userURL(u.Username)) }>
-						<span class={ avatarClass(u.Username) + frameClass(u) } aria-hidden="true">{ initial(u.Username) }</span>
+						<span class={ userAv(u) + frameClass(u) } aria-hidden="true">
+							@face(u)
+						</span>
 						<span class="people-main">
 							<span class="people-name">
 								<b>{ u.Username }</b>
@@ -155,7 +157,9 @@ templ settingsBlocked(d SettingsData) {
 					if u := b.Edges.Blocked; u != nil {
 						<li>
 							<a href={ templ.SafeURL(userURL(u.Username)) } class="block-who">
-								<span class={ avatarClass(u.Username) + " av-sm" } aria-hidden="true">{ initial(u.Username) }</span>
+								<span class={ userAv(u) + " av-sm" } aria-hidden="true">
+									@face(u)
+								</span>
 								<b>{ u.Username }</b>
 							</a>
 							<span class="muted block-since">{ i18n.T(ctx, "block.since", i18n.RelTime(ctx, b.CreatedAt)) }</span>

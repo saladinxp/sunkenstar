@@ -105,7 +105,7 @@ func (d WalletData) worn(f forum.Frame) bool { return forum.WornFrame(d.User) ==
 
 // previewClass 是钱包页上试戴的头像：自己的头像戴上这个框。
 func (d WalletData) previewClass(f forum.Frame) string {
-	return avatarClass(d.User.Username) + " av-lg fr fr-" + f.Key
+	return userAv(d.User) + " av-lg fr fr-" + f.Key
 }
 
 // coinLogText 是一条流水说的是什么。打赏的是匿名主题里的楼层时，对方写成他在那个主题里的代号。

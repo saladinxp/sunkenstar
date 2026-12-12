@@ -72,7 +72,9 @@ templ HeldCardItem(c HeldCard) {
 		</p>
 		<div class="report-quote held-quote">
 			<p class="report-author">
-				<span class={ avatarClass(authorName(a)) + " av-sm" } aria-hidden="true">{ initial(authorName(a)) }</span>
+				<span class={ userAv(a) + " av-sm" } aria-hidden="true">
+					@face(a)
+				</span>
 				<a href={ userURL(authorName(a)) }>{ authorName(a) }</a>
 				<span class="held-facts">{ heldJoined(ctx, a, c.Now) } · { heldPostsText(ctx, c.Posts) }</span>
 				if a != nil && a.BanKind != nil && forum.RestrictionOf(a, c.Now) != nil {
@@ -351,7 +353,9 @@ templ heldWithdraw(h *ent.HeldPost, next string) {
 templ HeldReply(v HeldView, next string) {
 	{{ h := v.Item }}
 	<li class={ "post post-held", templ.KV("post-held-rejected", heldRejected(h)) } id={ heldID(h) }>
-		<span class={ avatarClass(heldMeName(v)) } aria-hidden="true">{ initial(heldMeName(v)) }</span>
+		<span class={ userAv(v.Me) } aria-hidden="true">
+			@face(v.Me)
+		</span>
 		<div class="post-main">
 			<header class="post-head">
 				<b class="post-author">{ heldMeName(v) }</b>

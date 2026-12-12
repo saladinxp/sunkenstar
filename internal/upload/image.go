@@ -76,6 +76,15 @@ func (im *Image) Key(t time.Time) string {
 
 // Process 读入一张图片（最多 maxBytes 字节）并处理好。
 func Process(r io.Reader, maxBytes int64) (*Image, error) {
+	data, err := readMax(r, maxBytes)
+	if err != nil {
+		return nil, err
+	}
+	return process(data)
+}
+
+// readMax 读完 r，超过 maxBytes 字节返回 ErrTooLarge。
+func readMax(r io.Reader, maxBytes int64) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
 	if err != nil {
 		return nil, err
@@ -83,7 +92,7 @@ func Process(r io.Reader, maxBytes int64) (*Image, error) {
 	if int64(len(data)) > maxBytes {
 		return nil, ErrTooLarge
 	}
-	return process(data)
+	return data, nil
 }
 
 // sniff 按文件开头的几个字节判断格式，不看扩展名和浏览器说的类型。
@@ -241,6 +250,19 @@ func rgbICC(segs []segment) [][]byte {
 	return out
 }
 
+// withICC 把颜色配置段放回重新编码好的 JPEG 里（紧跟在文件开头的标记后面）。
+func withICC(enc []byte, icc [][]byte) []byte {
+	if len(icc) == 0 {
+		return enc
+	}
+	out := make([]byte, 0, len(enc)+4096)
+	out = append(out, enc[:2]...)
+	for _, s := range icc {
+		out = append(out, s...)
+	}
+	return append(out, enc[2:]...)
+}
+
 // orientation 读出 EXIF 里的方向（1 到 8），没有就是 1。
 func orientation(segs []segment) int {
 	for _, s := range segs {
@@ -317,13 +339,7 @@ func (im *Image) jpeg(data []byte) error {
 	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: quality}); err != nil {
 		return err
 	}
-	enc := buf.Bytes()
-	out := make([]byte, 0, len(enc)+4096)
-	out = append(out, enc[:2]...)
-	for _, s := range rgbICC(segs) {
-		out = append(out, s...)
-	}
-	im.Data = append(out, enc[2:]...)
+	im.Data = withICC(buf.Bytes(), rgbICC(segs))
 	im.Width, im.Height = dst.Bounds().Dx(), dst.Bounds().Dy()
 	return nil
 }

@@ -145,9 +145,13 @@ func (d SettingsData) rows(ctx context.Context, p Page) []settingsRow {
 		}
 		return no
 	}
-	out := []settingsRow{
-		{Icon: lockIcon(), Label: t("password.heading"), Text: pick(d.HasPassword, t("settings.set"), t("settings.unset")), URL: settingsURL("password"), Warn: !d.HasPassword},
+	var out []settingsRow
+	if canSetAvatar(p, p.User) {
+		out = append(out, settingsRow{Icon: cameraIcon(18), Label: t("avatar.label"), Text: pick(p.User.Avatar != "", t("avatar.row_on"), t("avatar.row_off")), URL: avatarURL(p.User.Username)})
 	}
+	out = append(out,
+		settingsRow{Icon: lockIcon(), Label: t("password.heading"), Text: pick(d.HasPassword, t("settings.set"), t("settings.unset")), URL: settingsURL("password"), Warn: !d.HasPassword},
+	)
 	if d.Phone.Enabled || d.Phone.Linked != nil {
 		text := t("oauth.not_linked")
 		if d.Phone.Linked != nil {

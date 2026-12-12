@@ -66,7 +66,18 @@ templ settingsList(rows []settingsRow) {
 templ settingsAccount(p Page) {
 	if u := p.User; u != nil {
 		<section class="card settings-account">
-			<span class={ avatarClass(u.Username) + " settings-av" + frameClass(u) } aria-hidden="true">{ initial(u.Username) }</span>
+			if canSetAvatar(p, u) {
+				<a class={ userAv(u) + " settings-av av-edit" + frameClass(u) } href={ templ.SafeURL(avatarURL(u.Username)) } title={ i18n.T(ctx, "avatar.heading") } aria-label={ i18n.T(ctx, "avatar.heading") }>
+					@face(u)
+					<span class="av-cam">
+						@cameraIcon(12)
+					</span>
+				</a>
+			} else {
+				<span class={ userAv(u) + " settings-av" + frameClass(u) } aria-hidden="true">
+					@face(u)
+				</span>
+			}
 			<div class="settings-who">
 				<p class="settings-name">
 					<b>{ u.Username }</b>

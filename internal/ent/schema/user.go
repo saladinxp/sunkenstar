@@ -54,6 +54,8 @@ func (User) Fields() []ent.Field {
 		field.Int("coin_level").Default(1),
 		// 戴着的头像框（forum 包 Frames 里的代号），空表示不戴。
 		field.String("frame").MaxLen(40).Default(""),
+		// 头像图片的地址：本地和对象存储是 /uploads/…，外部图床是图床给的地址。空表示没传过，显示名字的第一个字。
+		field.String("avatar").MaxLen(1024).Default(""),
 		// 接不接收私信。关掉以后只有版主、管理员能开新对话；已经有的对话里，他自己说过话的那些对方还能回。
 		field.Bool("dm_open").Default(true),
 		// webauthn_id 是 Passkey 用的用户句柄：随机 32 字节的 base64url，第一次添加 Passkey 时生成。

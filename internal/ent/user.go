@@ -64,6 +64,8 @@ type User struct {
 	CoinLevel int `json:"coin_level,omitempty"`
 	// Frame holds the value of the "frame" field.
 	Frame string `json:"frame,omitempty"`
+	// Avatar holds the value of the "avatar" field.
+	Avatar string `json:"avatar,omitempty"`
 	// DmOpen holds the value of the "dm_open" field.
 	DmOpen bool `json:"dm_open,omitempty"`
 	// WebauthnID holds the value of the "webauthn_id" field.
@@ -551,7 +553,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel, user.FieldInviteID:
 			values[i] = new(sql.NullInt64)
-		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldFrame, user.FieldWebauthnID, user.FieldModBoards:
+		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldFrame, user.FieldAvatar, user.FieldWebauthnID, user.FieldModBoards:
 			values[i] = new(sql.NullString)
 		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldBanUntil, user.FieldBanAt, user.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -718,6 +720,12 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field frame", values[i])
 			} else if value.Valid {
 				_m.Frame = value.String
+			}
+		case user.FieldAvatar:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field avatar", values[i])
+			} else if value.Valid {
+				_m.Avatar = value.String
 			}
 		case user.FieldDmOpen:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -1076,6 +1084,9 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("frame=")
 	builder.WriteString(_m.Frame)
+	builder.WriteString(", ")
+	builder.WriteString("avatar=")
+	builder.WriteString(_m.Avatar)
 	builder.WriteString(", ")
 	builder.WriteString("dm_open=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DmOpen))

@@ -1071,6 +1071,41 @@
     if (row) nextDay(row);
   });
   document.addEventListener("change", function (e) { if (e.target.id === "hours") boardHours(e.target); });
+
+  // 头像图片打不开（比如恢复了一份不带图片的备份）：换回名字的第一个字和底色。
+  function avatarBroken(img) {
+    var av = img.parentNode;
+    if (!av || !img.classList.contains("av-img")) return;
+    av.classList.remove("av-pic");
+    av.replaceChild(document.createTextNode(img.getAttribute("data-i") || ""), img);
+  }
+  document.addEventListener("error", function (e) { if (e.target.tagName === "IMG") avatarBroken(e.target); }, true);
+  document.querySelectorAll("img.av-img").forEach(function (img) { if (img.complete && !img.naturalWidth) avatarBroken(img); });
+
+  // 换头像：选了图片，先在上面那三个圆圈里看看样子。太大的当场就说，不用等传完。
+  document.addEventListener("change", function (e) {
+    var input = e.target, f = input.files && input.files[0];
+    if (!input.hasAttribute || !input.hasAttribute("data-avatar-file")) return;
+    var big = f && f.size > +input.getAttribute("data-max");
+    input.setCustomValidity(big ? input.getAttribute("data-too-large") : "");
+    if (big) input.reportValidity();
+    if (!f || big) return;
+    var r = new FileReader();
+    r.onload = function () {
+      document.querySelectorAll("[data-avatar-preview] .av").forEach(function (av) {
+        var img = document.createElement("img");
+        img.className = "av-img";
+        img.alt = "";
+        img.src = r.result;
+        var old = av.querySelector(".av-img"); // 本来就是图片的，字记在它身上
+        img.setAttribute("data-i", old ? old.getAttribute("data-i") : av.textContent.trim());
+        av.textContent = "";
+        av.appendChild(img);
+        av.classList.add("av-pic");
+      });
+    };
+    r.readAsDataURL(f);
+  });
   document.querySelectorAll("select#hours").forEach(boardHours);
   document.querySelectorAll("[data-hours-copy]").forEach(function (b) {
     b.hidden = false;

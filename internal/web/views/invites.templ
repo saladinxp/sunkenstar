@@ -139,7 +139,9 @@ templ InvitesAdminPage(p Page, d InvitesData) {
 														</span>
 													} else if j < 6 {
 														<a href={ userURL(u.Username) } class="inv-user" title={ u.Username }>
-															<span class={ avatarClass(u.Username) + " av-sm" } aria-hidden="true">{ initial(u.Username) }</span>
+															<span class={ userAv(u) + " av-sm" } aria-hidden="true">
+																@face(u)
+															</span>
 															<span class="inv-user-name">{ u.Username }</span>
 														</a>
 													}

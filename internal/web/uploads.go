@@ -70,18 +70,8 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 		s.uploadError(w, r, http.StatusTooManyRequests, "upload.rate")
 		return
 	}
-	if err := s.svc.CheckUpload(ctx, u); err != nil {
-		switch {
-		case errors.Is(err, forum.ErrMuted):
-			s.uploadError(w, r, http.StatusForbidden, "err.muted")
-		case errors.Is(err, forum.ErrUnverified):
-			s.uploadError(w, r, http.StatusForbidden, "err.unverified")
-		case errors.Is(err, forum.ErrUploadQuota):
-			s.uploadError(w, r, http.StatusTooManyRequests, "upload.quota")
-		default:
-			s.log.Error("检查上传数量失败", "err", err)
-			s.uploadError(w, r, http.StatusInternalServerError, "upload.failed")
-		}
+	if uerr := s.checkUpload(ctx, u); uerr != nil {
+		s.uploadError(w, r, uerr.status, uerr.key)
 		return
 	}
 
@@ -123,6 +113,23 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// checkUpload 看 u 现在能不能传图：被禁言、没验证邮箱、今天传满了的不能。
+func (s *Server) checkUpload(ctx context.Context, u *ent.User) *uploadErr {
+	err := s.svc.CheckUpload(ctx, u)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, forum.ErrMuted):
+		return &uploadErr{status: http.StatusForbidden, key: "err.muted"}
+	case errors.Is(err, forum.ErrUnverified):
+		return &uploadErr{status: http.StatusForbidden, key: "err.unverified"}
+	case errors.Is(err, forum.ErrUploadQuota):
+		return &uploadErr{status: http.StatusTooManyRequests, key: "upload.quota"}
+	}
+	s.log.Error("检查上传数量失败", "err", err)
+	return &uploadErr{status: http.StatusInternalServerError, key: "upload.failed"}
+}
+
 // savedImage 是存好的一张图片。
 type savedImage struct {
 	URL           string
@@ -139,6 +146,11 @@ type uploadErr struct {
 // saveImage 处理一张传上来的图片（去掉位置等信息、转正、缩小太大的），存好并写上传记录。
 // 发帖框的上传接口和后台的首屏插画都用它。调用前要检查好能不能传、限制好请求体的大小。
 func (s *Server) saveImage(ctx context.Context, u *ent.User, file io.Reader) (*savedImage, *uploadErr) {
+	return s.saveImageAs(ctx, u, file, upload.Process)
+}
+
+// saveImageAs 和 saveImage 一样，只是图片怎么处理由 process 定（头像要裁成小正方形）。
+func (s *Server) saveImageAs(ctx context.Context, u *ent.User, file io.Reader, process func(io.Reader, int64) (*upload.Image, error)) (*savedImage, *uploadErr) {
 	max := s.uploadMax()
 	// 解码和缩小大图很占内存，同时最多处理两张。
 	select {
@@ -146,7 +158,7 @@ func (s *Server) saveImage(ctx context.Context, u *ent.User, file io.Reader) (*s
 	case <-ctx.Done():
 		return nil, &uploadErr{}
 	}
-	im, err := upload.Process(file, max)
+	im, err := process(file, max)
 	<-s.imgSem
 	if err != nil {
 		var tooBig *http.MaxBytesError

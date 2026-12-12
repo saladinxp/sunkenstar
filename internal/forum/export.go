@@ -63,6 +63,7 @@ type exportAccount struct {
 	Level         int        `json:"level"`
 	Coins         int        `json:"coins"`
 	Frame         string     `json:"frame"`
+	Avatar        string     `json:"avatar"` // 图片地址，没传过是空的
 	CheckinTotal  int        `json:"checkin_total"`
 	CheckinStreak int        `json:"checkin_streak"`
 	DMOpen        bool       `json:"dm_open"`
@@ -209,7 +210,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	// 账号
 	acc := exportAccount{
 		ID: u.ID, Username: u.Username, Email: u.Email, EmailVerified: u.EmailVerified, Role: string(u.Role),
-		Bio: u.Bio, Title: u.Title, Exp: u.Exp, Level: LevelOf(u.Exp).N, Coins: u.Coins, Frame: u.Frame,
+		Bio: u.Bio, Title: u.Title, Exp: u.Exp, Level: LevelOf(u.Exp).N, Coins: u.Coins, Frame: u.Frame, Avatar: u.Avatar,
 		CheckinTotal: u.CheckinTotal, CheckinStreak: u.CheckinStreak, DMOpen: u.DmOpen, HasPassword: u.PasswordHash != "",
 		CreatedAt: u.CreatedAt, ExportedAt: now,
 	}

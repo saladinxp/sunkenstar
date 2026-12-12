@@ -145,6 +145,7 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			SetTitle("").
 			SetTitleLocked(false).
 			SetFrame("").
+			SetAvatar("").
 			ClearWebauthnID().
 			SetModBoards("").
 			ClearBanKind().

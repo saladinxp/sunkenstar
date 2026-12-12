@@ -95,7 +95,9 @@ templ notifItem(n *ent.Notification) {
 					@coinGlyph("18")
 				</span>
 			} else {
-				<span class={ w.avClass("") } aria-hidden="true">{ w.glyph() }</span>
+				<span class={ w.avClass("") } aria-hidden="true">
+					@w.face()
+				</span>
 			}
 			<span class="notif-main">
 				// 三行：谁做了什么（时间靠右）、哪个帖子哪层楼、说了什么

@@ -532,6 +532,14 @@ a.tag-b:hover { border-color: var(--accent-line); color: var(--accent); }
   user-select: none;
 }
 a.av:hover { color: #fff; }
+/* 传过的头像：图片盖满圆圈。底色去掉，透明的图露出后面的卡片；图片打不开时脚本换回名字的第一个字 */
+.av-img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.av.av-pic { background: transparent; }
+/* 能换的头像（自己的主页、账号设置）：右下角一个小相机 */
+.av-edit { position: relative; }
+.av-cam { position: absolute; right: -4px; bottom: -4px; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--card); border-radius: 50%; background: var(--soft); color: var(--ink-2); transition: color .15s; }
+.settings-av .av-cam { width: 21px; height: 21px; }
+.av-edit:hover .av-cam { color: var(--accent); }
 .av-xs { width: 20px; height: 20px; font-size: 10px; }
 .av-sm { width: 28px; height: 28px; font-size: 12px; }
 .av-lg { width: 76px; height: 76px; font-size: 30px; }
@@ -2412,6 +2420,10 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .policy-tabs { margin: 0 0 14px; }
 .policy-card { padding: 30px 34px 32px; }
 .policy-card .form-title { margin-bottom: 18px; }
+/* 换头像：三种大小摆在一起，选了图片先看看样子 */
+.avp { display: flex; align-items: center; justify-content: center; gap: 22px; margin-bottom: 22px; padding: 22px 16px; border-radius: var(--r-sm); background: var(--soft); }
+.avatar-page .avp-off { margin-top: 10px; }
+.api-poster { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 .policy-body { font-size: 15px; line-height: 1.9; }
 .policy-body h2 { margin: 26px 0 8px; padding-top: 18px; border-top: 1px dashed var(--line); font-size: 16px; font-weight: 600; }
 .policy-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
@@ -3153,7 +3165,8 @@ a.badge-real:hover { border-color: var(--accent-line); color: var(--accent); }
 .board-anon-field .check svg { color: var(--ink-2); }
 .board-anon-field .hint { margin: 4px 0 0 20px; }
 /* 版块权限：导航里的小锁、版块页头上的说明、后台的表单 */
-.board-lock { display: inline-flex; flex: none; margin-left: 4px; color: var(--ink-3); vertical-align: -1px; }
+/* relative：里面给读屏软件听的字是绝对定位的，不跟着锁走的话，手机上横着滑的版块条裁不掉它，会把整页撑宽 */
+.board-lock { position: relative; display: inline-flex; flex: none; margin-left: 4px; color: var(--ink-3); vertical-align: -1px; }
 .board-access { position: relative; margin: 10px 0 0; padding-left: 21px; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
 .board-access svg { position: absolute; top: 3px; left: 0; color: var(--ink-3); }
 .board-access span + span::before { content: "·"; margin: 0 .5em 0 .2em; color: var(--ink-3); }

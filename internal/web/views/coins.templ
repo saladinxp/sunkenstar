@@ -58,12 +58,16 @@ templ tipPeople(t *ent.Thread, p *ent.Post, ts []forum.Tipper) {
 				<li>
 					if w := who(ctx, t, tp.User); w.Anon || w.Gone {
 						<span class="tip-anon" title={ w.Name }>
-							<span class={ w.avClass("av-xs") } aria-hidden="true">{ w.glyph() }</span>
+							<span class={ w.avClass("av-xs") } aria-hidden="true">
+								@w.face()
+							</span>
 							<span class={ "tip-name", templ.KV("anon-name", w.Anon), templ.KV("gone-name", w.Gone) }>{ w.Name }</span>
 						</span>
 					} else {
 						<a href={ userURL(tp.User.Username) } title={ tp.User.Username }>
-							<span class={ avatarClass(tp.User.Username) + " av-xs" } aria-hidden="true">{ initial(tp.User.Username) }</span>
+							<span class={ userAv(tp.User) + " av-xs" } aria-hidden="true">
+								@face(tp.User)
+							</span>
 							<span class="tip-name">{ tp.User.Username }</span>
 						</a>
 					}
@@ -172,7 +176,9 @@ templ WalletPage(p Page, d WalletData) {
 // frameCard 是钱包页上的一个头像框：自己的头像戴上它的样子、名字和介绍，以及买、戴上、摘下。
 templ frameCard(d WalletData, f forum.Frame) {
 	<li class={ "fr-card", templ.KV("on", d.worn(f)) } id={ "fr-" + f.Key }>
-		<span class={ d.previewClass(f) } aria-hidden="true">{ initial(d.User.Username) }</span>
+		<span class={ d.previewClass(f) } aria-hidden="true">
+			@face(d.User)
+		</span>
 		<div class="fr-text">
 			<p class="fr-name">
 				<b>{ frameName(ctx, f.Key) }</b>

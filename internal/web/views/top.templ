@@ -63,7 +63,9 @@ templ TopPage(p Page, d TopData) {
 									<span class={ rankClass(i) } aria-hidden="true">{ itoa(i + 1) }</span>
 									<div class="rk-main rk-person">
 										<a class="rk-user" href={ userURL(e.User.Username) }>
-											<span class={ avatarClass(e.User.Username) + " av-sm" } aria-hidden="true">{ initial(e.User.Username) }</span>
+											<span class={ userAv(e.User) + " av-sm" } aria-hidden="true">
+												@face(e.User)
+											</span>
 											<span class="rk-name">{ e.User.Username }</span>
 										</a>
 										@LevelTag(e.User)
@@ -138,7 +140,9 @@ templ todayStrip(p Page, d *TodayData) {
 										<li>
 											<a href={ threadURL(t.ID) }>
 												if w := who(ctx, t, t.Edges.Author); true {
-													<span class={ w.avClass("av-xs") } aria-hidden="true">{ w.glyph() }</span>
+													<span class={ w.avClass("av-xs") } aria-hidden="true">
+														@w.face()
+													</span>
 												}
 												<span class="today-t">{ t.Title }</span>
 											</a>
@@ -167,7 +171,9 @@ templ todayStrip(p Page, d *TodayData) {
 					<a class="today-quote" href={ floorURL(b.Post.ThreadID, b.Post.Floor) }>{ bestExcerpt(ctx, b.Post) }</a>
 					<p class="today-by">
 						if w := who(ctx, b.Post.Edges.Thread, b.Post.Edges.Author); true {
-							<span class={ w.avClass("av-xs") } aria-hidden="true">{ w.glyph() }</span>
+							<span class={ w.avClass("av-xs") } aria-hidden="true">
+								@w.face()
+							</span>
 							<span class={ "today-name", templ.KV("anon-name", w.Anon) }>{ w.Name }</span>
 						}
 						<span class="today-at">{ bestFloor(ctx, *b) }</span>

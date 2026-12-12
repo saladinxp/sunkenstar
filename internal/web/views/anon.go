@@ -203,6 +203,9 @@ func (w Who) avClass(size string) string {
 	case w.Anon:
 		c += " av-anon"
 	default:
+		if w.User != nil && w.User.Avatar != "" {
+			c += " av-pic"
+		}
 		c += frameClass(w.User)
 	}
 	if size != "" {
@@ -211,7 +214,7 @@ func (w Who) avClass(size string) string {
 	return c
 }
 
-// glyph 是头像里的字。
+// glyph 是头像里的字（传过头像的显示图片，见 face）。
 func (w Who) glyph() string {
 	if w.Anon {
 		return w.Glyph

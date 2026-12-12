@@ -9,9 +9,13 @@ import (
 // whoAvatar 是一个人的头像：平时链到个人主页（读屏跳过，名字旁边另有链接）；匿名时是代号的头像，不链。
 templ whoAvatar(w Who, size string) {
 	if u := w.URL(); u != "" {
-		<a class={ w.avClass(size) } href={ templ.SafeURL(u) } aria-hidden="true" tabindex="-1">{ w.glyph() }</a>
+		<a class={ w.avClass(size) } href={ templ.SafeURL(u) } aria-hidden="true" tabindex="-1">
+			@w.face()
+		</a>
 	} else {
-		<span class={ w.avClass(size) } aria-hidden="true">{ w.glyph() }</span>
+		<span class={ w.avClass(size) } aria-hidden="true">
+			@w.face()
+		</span>
 	}
 }
 
@@ -46,12 +50,16 @@ templ whoReal(w Who) {
 templ whoChip(w Who, class, size string) {
 	if u := w.URL(); u != "" {
 		<a class={ class } href={ templ.SafeURL(u) }>
-			<span class={ w.avClass(size) } aria-hidden="true">{ w.glyph() }</span>
+			<span class={ w.avClass(size) } aria-hidden="true">
+				@w.face()
+			</span>
 			{ w.Name }
 		</a>
 	} else {
 		<span class={ class, templ.KV("anon-name", w.Anon), templ.KV("gone-name", w.Gone) }>
-			<span class={ w.avClass(size) } aria-hidden="true">{ w.glyph() }</span>
+			<span class={ w.avClass(size) } aria-hidden="true">
+				@w.face()
+			</span>
 			{ w.Name }
 		</span>
 	}

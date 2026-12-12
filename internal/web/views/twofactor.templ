@@ -20,7 +20,9 @@ templ TwoFactorLoginPage(p Page, d TwoFactorLoginData) {
 				}
 				<div class="ml-who">
 					{{ w := who(ctx, nil, d.User) }}
-					<span class={ w.avClass("av-sm") } aria-hidden="true">{ w.glyph() }</span>
+					<span class={ w.avClass("av-sm") } aria-hidden="true">
+						@w.face()
+					</span>
 					<b>{ w.Name }</b>
 				</div>
 				<form method="post" action="/login/2fa">

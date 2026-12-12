@@ -1507,22 +1507,28 @@ func init() {
 	user.DefaultFrame = userDescFrame.Default.(string)
 	// user.FrameValidator is a validator for the "frame" field. It is called by the builders before save.
 	user.FrameValidator = userDescFrame.Validators[0].(func(string) error)
+	// userDescAvatar is the schema descriptor for avatar field.
+	userDescAvatar := userFields[21].Descriptor()
+	// user.DefaultAvatar holds the default value on creation for the avatar field.
+	user.DefaultAvatar = userDescAvatar.Default.(string)
+	// user.AvatarValidator is a validator for the "avatar" field. It is called by the builders before save.
+	user.AvatarValidator = userDescAvatar.Validators[0].(func(string) error)
 	// userDescDmOpen is the schema descriptor for dm_open field.
-	userDescDmOpen := userFields[21].Descriptor()
+	userDescDmOpen := userFields[22].Descriptor()
 	// user.DefaultDmOpen holds the default value on creation for the dm_open field.
 	user.DefaultDmOpen = userDescDmOpen.Default.(bool)
 	// userDescWebauthnID is the schema descriptor for webauthn_id field.
-	userDescWebauthnID := userFields[22].Descriptor()
+	userDescWebauthnID := userFields[23].Descriptor()
 	// user.WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	user.WebauthnIDValidator = userDescWebauthnID.Validators[0].(func(string) error)
 	// userDescModBoards is the schema descriptor for mod_boards field.
-	userDescModBoards := userFields[23].Descriptor()
+	userDescModBoards := userFields[24].Descriptor()
 	// user.DefaultModBoards holds the default value on creation for the mod_boards field.
 	user.DefaultModBoards = userDescModBoards.Default.(string)
 	// user.ModBoardsValidator is a validator for the "mod_boards" field. It is called by the builders before save.
 	user.ModBoardsValidator = userDescModBoards.Validators[0].(func(string) error)
 	// userDescBot is the schema descriptor for bot field.
-	userDescBot := userFields[25].Descriptor()
+	userDescBot := userFields[26].Descriptor()
 	// user.DefaultBot holds the default value on creation for the bot field.
 	user.DefaultBot = userDescBot.Default.(bool)
 	userbadgeFields := schema.UserBadge{}.Fields()

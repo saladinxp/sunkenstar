@@ -345,6 +345,20 @@ func (_c *UserCreate) SetNillableFrame(v *string) *UserCreate {
 	return _c
 }
 
+// SetAvatar sets the "avatar" field.
+func (_c *UserCreate) SetAvatar(v string) *UserCreate {
+	_c.mutation.SetAvatar(v)
+	return _c
+}
+
+// SetNillableAvatar sets the "avatar" field if the given value is not nil.
+func (_c *UserCreate) SetNillableAvatar(v *string) *UserCreate {
+	if v != nil {
+		_c.SetAvatar(*v)
+	}
+	return _c
+}
+
 // SetDmOpen sets the "dm_open" field.
 func (_c *UserCreate) SetDmOpen(v bool) *UserCreate {
 	_c.mutation.SetDmOpen(v)
@@ -1139,6 +1153,10 @@ func (_c *UserCreate) defaults() {
 		v := user.DefaultFrame
 		_c.mutation.SetFrame(v)
 	}
+	if _, ok := _c.mutation.Avatar(); !ok {
+		v := user.DefaultAvatar
+		_c.mutation.SetAvatar(v)
+	}
 	if _, ok := _c.mutation.DmOpen(); !ok {
 		v := user.DefaultDmOpen
 		_c.mutation.SetDmOpen(v)
@@ -1257,6 +1275,14 @@ func (_c *UserCreate) check() error {
 	if v, ok := _c.mutation.Frame(); ok {
 		if err := user.FrameValidator(v); err != nil {
 			return &ValidationError{Name: "frame", err: fmt.Errorf(`ent: validator failed for field "User.frame": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Avatar(); !ok {
+		return &ValidationError{Name: "avatar", err: errors.New(`ent: missing required field "User.avatar"`)}
+	}
+	if v, ok := _c.mutation.Avatar(); ok {
+		if err := user.AvatarValidator(v); err != nil {
+			return &ValidationError{Name: "avatar", err: fmt.Errorf(`ent: validator failed for field "User.avatar": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.DmOpen(); !ok {
@@ -1396,6 +1422,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Frame(); ok {
 		_spec.SetField(user.FieldFrame, field.TypeString, value)
 		_node.Frame = value
+	}
+	if value, ok := _c.mutation.Avatar(); ok {
+		_spec.SetField(user.FieldAvatar, field.TypeString, value)
+		_node.Avatar = value
 	}
 	if value, ok := _c.mutation.DmOpen(); ok {
 		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)
@@ -2459,6 +2489,18 @@ func (u *UserUpsert) UpdateFrame() *UserUpsert {
 	return u
 }
 
+// SetAvatar sets the "avatar" field.
+func (u *UserUpsert) SetAvatar(v string) *UserUpsert {
+	u.Set(user.FieldAvatar, v)
+	return u
+}
+
+// UpdateAvatar sets the "avatar" field to the value that was provided on create.
+func (u *UserUpsert) UpdateAvatar() *UserUpsert {
+	u.SetExcluded(user.FieldAvatar)
+	return u
+}
+
 // SetDmOpen sets the "dm_open" field.
 func (u *UserUpsert) SetDmOpen(v bool) *UserUpsert {
 	u.Set(user.FieldDmOpen, v)
@@ -2982,6 +3024,20 @@ func (u *UserUpsertOne) SetFrame(v string) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateFrame() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateFrame()
+	})
+}
+
+// SetAvatar sets the "avatar" field.
+func (u *UserUpsertOne) SetAvatar(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetAvatar(v)
+	})
+}
+
+// UpdateAvatar sets the "avatar" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateAvatar() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateAvatar()
 	})
 }
 
@@ -3690,6 +3746,20 @@ func (u *UserUpsertBulk) SetFrame(v string) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateFrame() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateFrame()
+	})
+}
+
+// SetAvatar sets the "avatar" field.
+func (u *UserUpsertBulk) SetAvatar(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetAvatar(v)
+	})
+}
+
+// UpdateAvatar sets the "avatar" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateAvatar() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateAvatar()
 	})
 }
 

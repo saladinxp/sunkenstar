@@ -24,7 +24,9 @@ templ boardModsLine(mods []*ent.User) {
 			</span>
 			for _, u := range mods {
 				<a class="board-mod" href={ templ.SafeURL(userURL(u.Username)) }>
-					<span class={ avatarClass(u.Username) + " av-xs" } aria-hidden="true">{ initial(u.Username) }</span>
+					<span class={ userAv(u) + " av-xs" } aria-hidden="true">
+						@face(u)
+					</span>
 					{ u.Username }
 				</a>
 			}
@@ -82,7 +84,9 @@ templ boardModsPanel(d BoardEditData) {
 				for _, u := range d.Mods {
 					<li>
 						<a class="board-mods-who" href={ templ.SafeURL(userURL(u.Username)) }>
-							<span class={ avatarClass(u.Username) + " av-sm" } aria-hidden="true">{ initial(u.Username) }</span>
+							<span class={ userAv(u) + " av-sm" } aria-hidden="true">
+								@face(u)
+							</span>
 							<b>{ u.Username }</b>
 						</a>
 						<span class="muted board-mods-also">{ boardModAlso(ctx, u, d.Board.ID) }</span>

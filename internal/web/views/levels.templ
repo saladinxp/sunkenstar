@@ -143,7 +143,9 @@ templ profileLevel(d UserData) {
 	</div>
 	for _, f := range d.GiftFrames {
 		<a class="lv-gift" href={ templ.SafeURL("/wallet#fr-" + f.Key) }>
-			<span class={ avatarClass(d.Profile.Username) + " av-sm fr fr-" + f.Key } aria-hidden="true">{ initial(d.Profile.Username) }</span>
+			<span class={ userAv(d.Profile) + " av-sm fr fr-" + f.Key } aria-hidden="true">
+				@face(d.Profile)
+			</span>
 			{ i18n.T(ctx, "levels.claim", frameName(ctx, f.Key)) }
 		</a>
 	}

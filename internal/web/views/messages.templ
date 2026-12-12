@@ -79,7 +79,9 @@ templ inboxRow(d InboxData, c *ent.Conversation) {
 	if peer := convPeer(c, d.Me.ID); peer != nil {
 		<li class={ "dm-conv", templ.KV("dm-conv-new", forum.ConvUnread(c, d.Me.ID)) }>
 			<a class="dm-conv-link" href={ templ.SafeURL(dmURL(peer.Username)) }>
-				<span class={ userAv(peer) + frameClass(peer) } aria-hidden="true">{ userGlyph(peer) }</span>
+				<span class={ userAv(peer) + frameClass(peer) } aria-hidden="true">
+					@face(peer)
+				</span>
 				<span class="dm-conv-main">
 					<span class="dm-conv-line">
 						<b class={ templ.KV("gone-name", forum.IsDeleted(peer)) }>{ userName(ctx, peer) }</b>
@@ -228,7 +230,9 @@ templ DMList(d DMItems) {
 			data-from={ itoa(st.M.SenderID) }
 		>
 			if u := d.sender(st.M); u != nil {
-				<span class={ userAv(u) + " av-sm dm-av" } aria-hidden="true" title={ userName(ctx, u) }>{ userGlyph(u) }</span>
+				<span class={ userAv(u) + " av-sm dm-av" } aria-hidden="true" title={ userName(ctx, u) }>
+					@face(u)
+				</span>
 			}
 			<div class="dm-bubble">
 				<div class="post-body dm-text">
@@ -243,7 +247,9 @@ templ DMList(d DMItems) {
 // dmPeerCard 是对话页上面对方的名片，链到他的个人主页。
 templ dmPeerCard(d DMData) {
 	<a class="dm-peer" href={ templ.SafeURL(userURL(d.Peer.Username)) }>
-		<span class={ avatarClass(d.Peer.Username) + frameClass(d.Peer) } aria-hidden="true">{ initial(d.Peer.Username) }</span>
+		<span class={ userAv(d.Peer) + frameClass(d.Peer) } aria-hidden="true">
+			@face(d.Peer)
+		</span>
 		<span class="dm-peer-text">
 			<span class="dm-peer-name">
 				<b>{ d.Peer.Username }</b>

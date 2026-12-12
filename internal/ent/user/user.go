@@ -61,6 +61,8 @@ const (
 	FieldCoinLevel = "coin_level"
 	// FieldFrame holds the string denoting the frame field in the database.
 	FieldFrame = "frame"
+	// FieldAvatar holds the string denoting the avatar field in the database.
+	FieldAvatar = "avatar"
 	// FieldDmOpen holds the string denoting the dm_open field in the database.
 	FieldDmOpen = "dm_open"
 	// FieldWebauthnID holds the string denoting the webauthn_id field in the database.
@@ -472,6 +474,7 @@ var Columns = []string{
 	FieldCoins,
 	FieldCoinLevel,
 	FieldFrame,
+	FieldAvatar,
 	FieldDmOpen,
 	FieldWebauthnID,
 	FieldModBoards,
@@ -535,6 +538,10 @@ var (
 	DefaultFrame string
 	// FrameValidator is a validator for the "frame" field. It is called by the builders before save.
 	FrameValidator func(string) error
+	// DefaultAvatar holds the default value on creation for the "avatar" field.
+	DefaultAvatar string
+	// AvatarValidator is a validator for the "avatar" field. It is called by the builders before save.
+	AvatarValidator func(string) error
 	// DefaultDmOpen holds the default value on creation for the "dm_open" field.
 	DefaultDmOpen bool
 	// WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
@@ -718,6 +725,11 @@ func ByCoinLevel(opts ...sql.OrderTermOption) OrderOption {
 // ByFrame orders the results by the frame field.
 func ByFrame(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFrame, opts...).ToFunc()
+}
+
+// ByAvatar orders the results by the avatar field.
+func ByAvatar(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAvatar, opts...).ToFunc()
 }
 
 // ByDmOpen orders the results by the dm_open field.

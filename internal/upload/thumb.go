@@ -22,31 +22,9 @@ const thumbQuality = 80
 // 用来存视频封面这种从别的网站拿来的图片：不管原来是什么格式、带了什么元数据，存下来的都是干净的 JPEG。
 // 透明的地方铺上深色底（和播放器占位一样的颜色）；动图只取第一帧。
 func Thumb(data []byte, maxW, maxH int) (*Image, error) {
-	format := sniff(data)
-	var decodeConfig func(io.Reader) (image.Config, error)
-	var decode func(io.Reader) (image.Image, error)
-	switch format {
-	case "jpeg":
-		decodeConfig, decode = jpeg.DecodeConfig, jpeg.Decode
-	case "png":
-		decodeConfig, decode = png.DecodeConfig, png.Decode
-	case "gif":
-		decodeConfig, decode = gif.DecodeConfig, gif.Decode
-	case "webp":
-		decodeConfig, decode = webp.DecodeConfig, webp.Decode
-	default:
-		return nil, ErrFormat
-	}
-	cfg, err := decodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
-		return nil, ErrBroken
-	}
-	if cfg.Width > maxDim || cfg.Height > maxDim || cfg.Width*cfg.Height > MaxPixels {
-		return nil, ErrPixels
-	}
-	src, err := decode(bytes.NewReader(data))
+	src, _, err := decode(data)
 	if err != nil {
-		return nil, ErrBroken
+		return nil, err
 	}
 	b := src.Bounds()
 	sw, sh := b.Dx(), b.Dy()
@@ -65,4 +43,35 @@ func Thumb(data []byte, maxW, maxH int) (*Image, error) {
 		return nil, err
 	}
 	return &Image{Data: buf.Bytes(), Format: "jpeg", Width: tw, Height: th}, nil
+}
+
+// decode 判断格式、看过尺寸再解码（太大的不解码），返回图和格式。动图只有第一帧。
+func decode(data []byte) (image.Image, string, error) {
+	format := sniff(data)
+	var decodeConfig func(io.Reader) (image.Config, error)
+	var decode func(io.Reader) (image.Image, error)
+	switch format {
+	case "jpeg":
+		decodeConfig, decode = jpeg.DecodeConfig, jpeg.Decode
+	case "png":
+		decodeConfig, decode = png.DecodeConfig, png.Decode
+	case "gif":
+		decodeConfig, decode = gif.DecodeConfig, gif.Decode
+	case "webp":
+		decodeConfig, decode = webp.DecodeConfig, webp.Decode
+	default:
+		return nil, "", ErrFormat
+	}
+	cfg, err := decodeConfig(bytes.NewReader(data))
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
+		return nil, "", ErrBroken
+	}
+	if cfg.Width > maxDim || cfg.Height > maxDim || cfg.Width*cfg.Height > MaxPixels {
+		return nil, "", ErrPixels
+	}
+	src, err := decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, "", ErrBroken
+	}
+	return src, format, nil
 }

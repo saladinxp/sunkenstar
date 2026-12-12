@@ -37265,6 +37265,7 @@ type UserMutation struct {
 	coin_level                 *int
 	addcoin_level              *int
 	frame                      *string
+	avatar                     *string
 	dm_open                    *bool
 	webauthn_id                *string
 	mod_boards                 *string
@@ -38510,6 +38511,42 @@ func (m *UserMutation) OldFrame(ctx context.Context) (v string, err error) {
 // ResetFrame resets all changes to the "frame" field.
 func (m *UserMutation) ResetFrame() {
 	m.frame = nil
+}
+
+// SetAvatar sets the "avatar" field.
+func (m *UserMutation) SetAvatar(s string) {
+	m.avatar = &s
+}
+
+// Avatar returns the value of the "avatar" field in the mutation.
+func (m *UserMutation) Avatar() (r string, exists bool) {
+	v := m.avatar
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAvatar returns the old "avatar" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldAvatar(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAvatar is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAvatar requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAvatar: %w", err)
+	}
+	return oldValue.Avatar, nil
+}
+
+// ResetAvatar resets all changes to the "avatar" field.
+func (m *UserMutation) ResetAvatar() {
+	m.avatar = nil
 }
 
 // SetDmOpen sets the "dm_open" field.
@@ -41021,7 +41058,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 29)
+	fields := make([]string, 0, 30)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -41090,6 +41127,9 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.frame != nil {
 		fields = append(fields, user.FieldFrame)
+	}
+	if m.avatar != nil {
+		fields = append(fields, user.FieldAvatar)
 	}
 	if m.dm_open != nil {
 		fields = append(fields, user.FieldDmOpen)
@@ -41163,6 +41203,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.CoinLevel()
 	case user.FieldFrame:
 		return m.Frame()
+	case user.FieldAvatar:
+		return m.Avatar()
 	case user.FieldDmOpen:
 		return m.DmOpen()
 	case user.FieldWebauthnID:
@@ -41230,6 +41272,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldCoinLevel(ctx)
 	case user.FieldFrame:
 		return m.OldFrame(ctx)
+	case user.FieldAvatar:
+		return m.OldAvatar(ctx)
 	case user.FieldDmOpen:
 		return m.OldDmOpen(ctx)
 	case user.FieldWebauthnID:
@@ -41411,6 +41455,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetFrame(v)
+		return nil
+	case user.FieldAvatar:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAvatar(v)
 		return nil
 	case user.FieldDmOpen:
 		v, ok := value.(bool)
@@ -41709,6 +41760,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldFrame:
 		m.ResetFrame()
+		return nil
+	case user.FieldAvatar:
+		m.ResetAvatar()
 		return nil
 	case user.FieldDmOpen:
 		m.ResetDmOpen()

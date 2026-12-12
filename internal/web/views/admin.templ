@@ -981,7 +981,9 @@ templ reportCard(p Page, g forum.ReportGroup) {
 		</p>
 		<div class="report-quote">
 			<p class="report-author">
-				<span class={ userAv(g.Post.Edges.Author) + " av-sm" } aria-hidden="true">{ userGlyph(g.Post.Edges.Author) }</span>
+				<span class={ userAv(g.Post.Edges.Author) + " av-sm" } aria-hidden="true">
+					@face(g.Post.Edges.Author)
+				</span>
 				@userLink(g.Post.Edges.Author)
 				<time class="muted" datetime={ isoTime(g.Post.CreatedAt) } title={ fullTime(g.Post.CreatedAt) }>{ bakTime(g.Post.CreatedAt) }</time>
 			</p>
@@ -1074,7 +1076,9 @@ templ BansPage(p Page, d BansData) {
 								<tr>
 									<td>
 										<span class="bans-user">
-											<span class={ avatarClass(u.Username) + " av-sm" } aria-hidden="true">{ initial(u.Username) }</span>
+											<span class={ userAv(u) + " av-sm" } aria-hidden="true">
+												@face(u)
+											</span>
 											<a href={ templ.SafeURL(userURL(u.Username) + "#ban") }>{ u.Username }</a>
 										</span>
 									</td>

@@ -1,0 +1,78 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// face 是头像圆圈里的东西：传过头像的是图片，没传过的是名字的第一个字，注销了的什么也没有。
+// data-i 是图片打不开时（比如恢复了一份不带图片的备份）脚本换上去的字。
+templ face(u *ent.User) {
+	if u != nil && u.Avatar != "" && !forum.IsDeleted(u) {
+		<img class="av-img" src={ u.Avatar } alt="" loading="lazy" decoding="async" data-i={ userGlyph(u) }/>
+	} else {
+		{ userGlyph(u) }
+	}
+}
+
+// face 是这个人头像里的东西；匿名时是代号的字，不会露出他自己的头像。
+templ (w Who) face() {
+	if w.Anon || w.Gone {
+		{ w.glyph() }
+	} else {
+		@face(w.User)
+	}
+}
+
+// cameraIcon 是换头像的小相机。
+templ cameraIcon(size int) {
+	<svg class="pk-icon" viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false">
+		<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.3l1.4-2h5.6l1.4 2h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+		<circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"></circle>
+	</svg>
+}
+
+// AvatarPage 是换头像：上面是现在的样子（主页、帖子、列表里的三种大小），选了图片脚本先换上去看看。
+templ AvatarPage(p Page, d AvatarData) {
+	@Layout(p) {
+		<div class="form-page card hud avatar-page">
+			<p class="chip-mono">AVATAR</p>
+			if d.Self {
+				<h1 class="form-title">{ i18n.T(ctx, "avatar.heading") }</h1>
+			} else {
+				<h1 class="form-title">{ i18n.T(ctx, "avatar.heading_bot", d.User.Username) }</h1>
+			}
+			if d.Done {
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "avatar.done") }</p>
+			}
+			<div class="avp" data-avatar-preview aria-hidden="true">
+				<span class={ userAv(d.User) + " av-lg" + frameClass(d.User) }>
+					@face(d.User)
+				</span>
+				<span class={ userAv(d.User) + frameClass(d.User) }>
+					@face(d.User)
+				</span>
+				<span class={ userAv(d.User) + " av-sm" }>
+					@face(d.User)
+				</span>
+			</div>
+			if d.Upload {
+				<form method="post" action={ templ.SafeURL(avatarURL(d.User.Username)) } enctype="multipart/form-data">
+					@field("avatar-file", i18n.T(ctx, "avatar.file"), i18n.T(ctx, "avatar.hint", d.MaxMB), d.Err) {
+						<input id="avatar-file" name="file" type="file" required accept="image/jpeg,image/png,image/webp,image/gif" data-avatar-file data-max={ itoa(d.MaxMB << 20) } data-too-large={ i18n.T(ctx, "upload.too_large", d.MaxMB) }/>
+					}
+					<button class="btn btn-primary btn-block" type="submit">{ i18n.T(ctx, "avatar.save") }</button>
+				</form>
+			} else {
+				<p class="callout">{ i18n.T(ctx, "upload.disabled") }</p>
+			}
+			if d.User.Avatar != "" {
+				<form method="post" action={ templ.SafeURL(avatarURL(d.User.Username) + "/remove") } class="avp-off">
+					<button class="btn btn-ghost btn-block" type="submit">{ i18n.T(ctx, "avatar.remove") }</button>
+				</form>
+			}
+			<p class="form-alt"><a href={ templ.SafeURL(d.back()) }>← { i18n.T(ctx, "avatar.back") }</a></p>
+		</div>
+	}
+}

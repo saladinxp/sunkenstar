@@ -76,7 +76,9 @@ templ HelpCard(t *ent.Thread, h *forum.HelpView, v Viewer) {
 		if a := h.Answer; a != nil && h.IsSolved() {
 			{{ w := who(ctx, t, a.Edges.Author) }}
 			<a class="help-answer" href={ floorURL(t.ID, a.Floor) }>
-				<span class={ w.avClass("av-sm") } aria-hidden="true">{ w.glyph() }</span>
+				<span class={ w.avClass("av-sm") } aria-hidden="true">
+					@w.face()
+				</span>
 				<span class="help-answer-main">
 					<span class="help-answer-who">
 						<b class={ templ.KV("anon-name", w.Anon) }>{ w.Name }</b>
