@@ -1,0 +1,186 @@
+package views
+
+import (
+	"context"
+	"strings"
+
+	"github.com/a-h/templ"
+
+	"sunkenstar/internal/i18n"
+)
+
+// sideItem 是左边菜单里的一项。Mark 是右边的数字或者小圆点，没有就是 nil。
+type sideItem struct {
+	Key, URL, Label string
+	Mark            templ.Component
+}
+
+// sideGroup 是菜单里的一组。Title 为空时不显示小标题（最上面的"概况"）。
+type sideGroup struct {
+	Title string
+	Items []sideItem
+}
+
+// sideHere 是现在在哪一组的哪一项，给窄屏上收起来的菜单写标题。
+func sideHere(groups []sideGroup, here string) (title, label string) {
+	for _, g := range groups {
+		for _, it := range g.Items {
+			if it.Key == here {
+				return g.Title, it.Label
+			}
+		}
+	}
+	return "", ""
+}
+
+// adminGroups 是后台的菜单。每一项是单独的一页，加新的后台页面时在这里加一行。
+func adminGroups(ctx context.Context, p Page) []sideGroup {
+	t := func(key string) string { return i18n.T(ctx, key) }
+	return []sideGroup{
+		{Items: []sideItem{{Key: "", URL: "/admin", Label: t("admin.overview")}}},
+		{Title: t("admin.group.todo"), Items: []sideItem{
+			{Key: "reports", URL: "/admin/reports", Label: t("mod.tab.reports"), Mark: openReports(p)},
+			{Key: "queue", URL: "/admin/review", Label: t("mod.tab.review"), Mark: heldOpen(p)},
+			{Key: "bans", URL: "/admin/bans", Label: t("mod.tab.bans")},
+			{Key: "log", URL: "/admin/log", Label: t("mod.tab.log")},
+		}},
+		{Title: t("admin.group.content"), Items: []sideItem{
+			{Key: "boards", URL: "/admin/boards", Label: t("admin.boards_page")},
+			{Key: "front", URL: "/admin/front", Label: t("admin.front")},
+			{Key: "emoji", URL: "/admin/emoji", Label: t("emoji.admin.heading")},
+		}},
+		{Title: t("admin.group.join"), Items: []sideItem{
+			{Key: "invites", URL: "/admin/invites", Label: t("inv.heading")},
+			{Key: "signin", URL: "/admin/signin", Label: t("admin.signin")},
+			{Key: "captcha", URL: "/admin/captcha", Label: t("captcha.heading")},
+		}},
+		{Title: t("admin.group.rules"), Items: []sideItem{
+			{Key: "review", URL: "/admin/review/settings", Label: t("review.heading")},
+			{Key: "ai", URL: "/admin/ai", Label: t("ai.heading")},
+			{Key: "words", URL: "/admin/words", Label: t("words.heading")},
+			{Key: "hours", URL: "/admin/hours", Label: t("hours.heading")},
+		}},
+		{Title: t("admin.group.site"), Items: []sideItem{
+			{Key: "site", URL: "/admin/site", Label: t("admin.site_page")},
+			{Key: "mail", URL: "/admin/mail", Label: t("admin.mail")},
+			{Key: "policies", URL: "/admin/policies", Label: t("policy.admin_heading")},
+			{Key: "api", URL: "/admin/api", Label: t("api.heading")},
+		}},
+		{Title: t("admin.group.system"), Items: []sideItem{
+			{Key: "update", URL: "/admin/update", Label: t("admin.update_page"), Mark: updateDot(p)},
+			{Key: "backup", URL: "/admin/backup", Label: t("admin.backup_page")},
+		}},
+	}
+}
+
+// modNavKey 是版务页在后台菜单里的哪一项。
+func modNavKey(on ModTab) string {
+	if on == TabReview {
+		return "queue"
+	}
+	return string(on)
+}
+
+// AdminCheck 是后台概况里"运行状况"的一行：State 是 ok、warn（要去看看）或者 off（没打开）。
+type AdminCheck struct {
+	Label, Text, URL, State string
+}
+
+// SettingsTab 是账号设置里的一页。
+type SettingsTab string
+
+const (
+	SetAccount  SettingsTab = "account"
+	SetLogin    SettingsTab = "login"
+	SetSecurity SettingsTab = "security"
+	SetPrivacy  SettingsTab = "privacy"
+	SetData     SettingsTab = "data"
+)
+
+// SettingsTabs 是除了首页以外的几页，每页一个地址：/settings/login……
+var SettingsTabs = []SettingsTab{SetLogin, SetSecurity, SetPrivacy, SetData}
+
+// settingsURL 是 sec 这一节（password、devices……）的地址。
+func settingsURL(sec string) string {
+	return "/settings/" + string(SettingsTabOf(sec)) + "#" + sec
+}
+
+// SettingsTabOf 是 sec 这一节在哪一页上。
+func SettingsTabOf(sec string) SettingsTab {
+	switch sec {
+	case "password", "passkeys", "phone", "oauth":
+		return SetLogin
+	case "twofactor", "devices":
+		return SetSecurity
+	case "privacy", "blocked":
+		return SetPrivacy
+	case "data", "delete":
+		return SetData
+	}
+	return SetAccount
+}
+
+func settingsGroups(ctx context.Context) []sideGroup {
+	g := sideGroup{Items: []sideItem{{Key: string(SetAccount), URL: "/settings", Label: i18n.T(ctx, "settings.tab.account")}}}
+	for _, t := range SettingsTabs {
+		g.Items = append(g.Items, sideItem{Key: string(t), URL: "/settings/" + string(t), Label: i18n.T(ctx, "settings.tab."+string(t))})
+	}
+	return []sideGroup{g}
+}
+
+// settingsRow 是账号设置首页的一行：这一节是什么、现在是什么样，点了去那一页。Warn 是建议去弄一下。
+type settingsRow struct {
+	Icon        templ.Component
+	Label, Text string
+	URL         string
+	Warn        bool
+}
+
+// rows 是账号设置首页的一览。没开的登录方式不列。
+func (d SettingsData) rows(ctx context.Context, p Page) []settingsRow {
+	t := func(key string, args ...any) string { return i18n.T(ctx, key, args...) }
+	pick := func(ok bool, yes, no string) string {
+		if ok {
+			return yes
+		}
+		return no
+	}
+	out := []settingsRow{
+		{Icon: lockIcon(), Label: t("password.heading"), Text: pick(d.HasPassword, t("settings.set"), t("settings.unset")), URL: settingsURL("password"), Warn: !d.HasPassword},
+	}
+	if d.Phone.Enabled || d.Phone.Linked != nil {
+		text := t("oauth.not_linked")
+		if d.Phone.Linked != nil {
+			text = d.Phone.Linked.Login
+		}
+		out = append(out, settingsRow{Icon: phoneIcon(18), Label: t("oauth.phone"), Text: text, URL: settingsURL("phone")})
+	}
+	if len(d.OAuth) > 0 {
+		var names []string
+		for _, row := range d.OAuth {
+			if row.Linked != nil {
+				names = append(names, ProviderLabel(ctx, row.Provider))
+			}
+		}
+		text := t("oauth.not_linked")
+		if len(names) > 0 {
+			text = strings.Join(names, t("settings.comma"))
+		}
+		out = append(out, settingsRow{Icon: linkIcon(), Label: t("oauth.heading"), Text: text, URL: settingsURL("oauth")})
+	}
+	if d.PasskeyOK || len(d.Passkeys) > 0 {
+		text := t("settings.unset")
+		if n := len(d.Passkeys); n > 0 {
+			text = t("settings.count", n)
+		}
+		out = append(out, settingsRow{Icon: passkeyIcon(), Label: "Passkey", Text: text, URL: settingsURL("passkeys")})
+	}
+	out = append(out,
+		settingsRow{Icon: phoneLockIcon(), Label: t("2fa.heading"), Text: pick(d.TwoFactor != nil, t("2fa.on"), t("settings.2fa_unset")), URL: settingsURL("twofactor"), Warn: d.TwoFactor == nil && p.CanMod()},
+		settingsRow{Icon: deviceIcon(false, 18), Label: t("device.heading"), Text: t("settings.devices", len(d.Devices)+d.MoreDevices), URL: settingsURL("devices")},
+		settingsRow{Icon: envelopeIcon(17), Label: t("settings.dm_heading"), Text: pick(p.User.DmOpen, t("settings.dm_open"), t("settings.dm_closed")), URL: settingsURL("privacy")},
+		settingsRow{Icon: blockIcon(), Label: t("block.heading"), Text: pick(len(d.Blocked) > 0, t("settings.people", len(d.Blocked)), t("settings.nobody")), URL: settingsURL("blocked")},
+		settingsRow{Icon: boxIcon(), Label: t("data.heading"), Text: t("settings.data_row"), URL: settingsURL("data")},
+	)
+	return out
+}

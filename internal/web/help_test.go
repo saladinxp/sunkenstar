@@ -229,7 +229,7 @@ func TestHelpBoardPages(t *testing.T) {
 	if err != nil || !b.Help {
 		t.Fatalf("求助版没存上：%v %v", b, err)
 	}
-	contains(t, "后台版块", e.page(t, e.admin, "/admin"), "求助版")
+	contains(t, "后台版块", e.page(t, e.admin, "/admin/boards"), "求助版")
 	contains(t, "求助版一直有待解决", e.page(t, e.bob, "/b/wish"), "sort=help")
 	contains(t, "在求助版发帖", e.page(t, e.alice, "/new?board=wish"), `data-help-compose data-forced`, "这个版块里的帖子都是求助帖")
 

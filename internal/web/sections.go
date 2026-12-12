@@ -17,17 +17,17 @@ func readSection(r *http.Request) (views.SectionForm, int) {
 	return f, atoi(f.Pos, 0)
 }
 
-// sectionDone 是改完分区以后：出错时带着填过的回到管理页，成功了回到"分区"。
+// sectionDone 是改完分区以后：出错时带着填过的回到"版块和分区"，成功了回到"分区"。
 func (s *Server) sectionDone(w http.ResponseWriter, r *http.Request, f views.SectionForm, err error) {
 	var fe forum.FormError
 	switch {
 	case errors.As(err, &fe):
 		f.Errors = fe
-		s.renderAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.AdminData) { d.Section = f })
+		s.renderBoards(w, r, http.StatusUnprocessableEntity, f)
 	case err != nil:
 		s.handleErr(w, r, err)
 	default:
-		http.Redirect(w, r, "/admin#sections", http.StatusSeeOther)
+		http.Redirect(w, r, "/admin/boards#sections", http.StatusSeeOther)
 	}
 }
 

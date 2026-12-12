@@ -206,7 +206,7 @@ func TestBoardAccessPosting(t *testing.T) {
 	ok(set(url.Values{"thread_access": {"staff"}}))
 	_, body = e.do(admin, "GET", "/admin/boards/"+id, nil, nil)
 	contains(t, "修改版块页", body, `value="staff" selected`)
-	_, body = e.do(admin, "GET", "/admin", nil, nil)
+	_, body = e.do(admin, "GET", "/admin/boards", nil, nil)
 	contains(t, "后台版块表", body, "发主题受限")
 	for who, c := range map[string]*http.Client{"alice": alice, "游客": guest} {
 		_, body = e.do(c, "GET", "/b/"+b.Slug, nil, nil)

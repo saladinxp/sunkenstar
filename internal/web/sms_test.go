@@ -190,7 +190,7 @@ func TestPhoneLogin(t *testing.T) {
 	if location(res) != "/" {
 		t.Fatalf("再登录：%d %s", res.StatusCode, location(res))
 	}
-	_, page = e.do(c2, "GET", "/settings", nil, nil)
+	_, page = e.do(c2, "GET", "/settings/login", nil, nil)
 	contains(t, "设置页", page, `id="phone"`, "138****0001", "小猫", "刚刚")
 	if strings.Contains(page, "13800000001") {
 		t.Error("设置页上写着完整的号码")
@@ -408,27 +408,27 @@ func TestPhoneLink(t *testing.T) {
 	if !strings.HasPrefix(location(res), "/login?next=") {
 		t.Errorf("没登录：%s", location(res))
 	}
-	_, page := e.do(alice, "GET", "/settings", nil, nil)
+	_, page := e.do(alice, "GET", "/settings/login", nil, nil)
 	contains(t, "没绑的设置页", page, `id="phone"`, `href="/settings/phone"`, "还没绑定")
 
-	if to := bind(alice, "13800000011"); to != "/settings?linked=phone#phone" {
+	if to := bind(alice, "13800000011"); to != "/settings/login?linked=phone#phone" {
 		t.Fatalf("绑定：%s", to)
 	}
-	_, page = e.do(alice, "GET", "/settings?linked=phone", nil, nil)
+	_, page = e.do(alice, "GET", "/settings/login?linked=phone", nil, nil)
 	contains(t, "绑好了", page, "以后可以用手机号登录", "138****0011", "换一个")
 
 	// 别人不能再绑同一个；提示在"手机号"那一节。
-	if to := bind(bob, "13800000011"); to != "/settings?e=phone_taken#phone" {
+	if to := bind(bob, "13800000011"); to != "/settings/login?e=phone_taken#phone" {
 		t.Fatalf("被别人绑了：%s", to)
 	}
-	_, page = e.do(bob, "GET", "/settings?e=phone_taken", nil, nil)
+	_, page = e.do(bob, "GET", "/settings/login?e=phone_taken", nil, nil)
 	sec := page[strings.Index(page, `id="phone"`):]
 	contains(t, "手机号那一节", sec[:strings.Index(sec, "</section>")], "已经绑定了本站的另一个用户")
 
 	// 换号码：旧的没了，换成新的。
 	_, page = e.do(alice, "GET", "/settings/phone", nil, nil)
 	contains(t, "换号码", page, "现在绑定的是 138****0011")
-	if to := bind(alice, "13800000012"); to != "/settings?linked=phone#phone" {
+	if to := bind(alice, "13800000012"); to != "/settings/login?linked=phone#phone" {
 		t.Fatalf("换号码：%s", to)
 	}
 	if got := mine("alice"); len(got) != 1 || got[0] != "+8613800000012" {
@@ -462,10 +462,10 @@ func TestPhoneLink(t *testing.T) {
 		t.Fatalf("用新号码登录：%s", location(res))
 	}
 	res, _ = e.do(c, "POST", "/settings/oauth/phone/unlink", url.Values{}, nil)
-	if location(res) != "/settings?unlinked=phone#phone" || len(mine("alice")) != 0 {
+	if location(res) != "/settings/login?unlinked=phone#phone" || len(mine("alice")) != 0 {
 		t.Fatalf("解绑：%s", location(res))
 	}
-	_, page = e.do(c, "GET", "/settings?unlinked=phone", nil, nil)
+	_, page = e.do(c, "GET", "/settings/login?unlinked=phone", nil, nil)
 	contains(t, "解绑了", page, "已解绑手机号")
 
 	// 只有手机号一种登录方式的不能解绑。
@@ -489,7 +489,7 @@ func TestPhoneLink(t *testing.T) {
 	if location(res) != "/settings/phone" {
 		t.Fatalf("确认完：%d %s", res.StatusCode, location(res))
 	}
-	if to := bind(boss, "13800000016"); to != "/settings?linked=phone#phone" {
+	if to := bind(boss, "13800000016"); to != "/settings/login?linked=phone#phone" {
 		t.Errorf("管理员绑定：%s", to)
 	}
 }
@@ -561,11 +561,11 @@ func TestPhoneAdmin(t *testing.T) {
 	if strings.Contains(page, "/login/phone") {
 		t.Error("没配时有按钮")
 	}
-	_, page = e.do(boss, "GET", "/settings", nil, nil)
+	_, page = e.do(boss, "GET", "/settings/login", nil, nil)
 	if strings.Contains(page, `id="phone"`) {
 		t.Error("没配时设置页有手机号那一节")
 	}
-	_, page = e.do(boss, "GET", "/admin", nil, nil)
+	_, page = e.do(boss, "GET", "/admin/signin", nil, nil)
 	contains(t, "后台", page, `id="sms"`, "短信认证")
 	res, page := e.do(boss, "POST", "/admin/sms/test", url.Values{"phone": {"13800000000"}}, map[string]string{"HX-Request": "true"})
 	expect(t, res, http.StatusOK)
@@ -580,7 +580,7 @@ func TestPhoneAdmin(t *testing.T) {
 	alice := regUser(t, e, "alice")
 	_, page = e.do(e.client(false), "GET", "/privacy", nil, nil)
 	contains(t, "隐私政策", page, "验证码短信由阿里云发送")
-	_, page = e.do(boss, "GET", "/admin", nil, nil)
+	_, page = e.do(boss, "GET", "/admin/signin", nil, nil)
 	contains(t, "后台", page, "阿里云短信认证", "【沉星】", "100001", "今天发了 0 条，上限 100 条")
 	if strings.Contains(page, "sms-key-secret") || strings.Contains(page, "sms-key-id") {
 		t.Error("后台页上有密钥")
@@ -605,10 +605,10 @@ func TestPhoneAdmin(t *testing.T) {
 	contains(t, "没开脚本", page, "InvalidAccessKeyId.NotFound", `value="13800000032"`, `id="sms"`)
 
 	res, _ = e.do(boss, "POST", "/admin/sms", url.Values{"limit": {" 30 "}}, nil)
-	if location(res) != "/admin?sms=saved#sms" {
+	if location(res) != "/admin/signin?sms=saved#sms" {
 		t.Fatalf("改上限：%d %s", res.StatusCode, location(res))
 	}
-	_, page = e.do(boss, "GET", "/admin?sms=saved", nil, nil)
+	_, page = e.do(boss, "GET", "/admin/signin?sms=saved", nil, nil)
 	contains(t, "改好了", page, "今天发了 1 条，上限 30 条", "保存好了")
 	for _, bad := range []string{"", "0", "-1", "abc", "100001"} {
 		res, page = e.do(boss, "POST", "/admin/sms", url.Values{"limit": {bad}}, nil)

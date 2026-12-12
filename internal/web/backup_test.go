@@ -28,11 +28,11 @@ func TestAdminBackup(t *testing.T) {
 	member := e.client(true)
 	e.do(member, "POST", "/register", url.Values{"username": {"路人"}, "email": {"m@example.com"}, "password": {"password-2"}}, nil)
 
-	res, html := e.do(admin, "GET", "/admin", nil, nil)
+	res, html := e.do(admin, "GET", "/admin/backup", nil, nil)
 	expect(t, res, 200)
 	for _, want := range []string{`id="backup"`, "立即备份", "还没有备份", "生成迁移令牌", "sunkenstar restore ", "异地备份", "SUNKENSTAR_BACKUP_S3_BUCKET"} {
 		if !strings.Contains(html, want) {
-			t.Errorf("管理页缺少 %q", want)
+			t.Errorf("备份页缺少 %q", want)
 		}
 	}
 

@@ -50,7 +50,7 @@ func TestRegisterModesWeb(t *testing.T) {
 	}
 	res, page := e.do(admin, "GET", "/admin/invites", nil, nil)
 	expect(t, res, 200)
-	contains(t, "后台邀请页", page, "注册和邀请", `value="open" checked`, "还没有邀请码", `href="/admin/invites" class="admin-nav-out on"`)
+	contains(t, "后台邀请页", page, "注册和邀请", `value="open" checked`, "还没有邀请码", `href="/admin/invites" class="on"`)
 	if _, page = e.do(admin, "GET", "/admin", nil, nil); !strings.Contains(page, `href="/admin/invites"`) {
 		t.Error("后台导航里有注册和邀请")
 	}

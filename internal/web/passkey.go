@@ -342,8 +342,19 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 	s.renderSettings(w, r, http.StatusOK, d)
 }
 
+// renderSettings 显示账号设置里的一页：地址里写了哪一页就是哪一页；表单没通过时是那一节（d.At）所在的那一页。
 func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status int, d views.SettingsData) {
 	ctx := r.Context()
+	d.Tab = views.SettingsTabOf(d.At)
+	for _, t := range views.SettingsTabs {
+		if r.URL.Path == "/settings/"+string(t) {
+			d.Tab = t
+		}
+	}
+	title := i18n.T(ctx, "settings.heading")
+	if d.Tab != views.SetAccount {
+		title = i18n.T(ctx, "settings.tab."+string(d.Tab))
+	}
 	u := currentUser(ctx)
 	var err error
 	if d.Blocked, err = s.svc.BlockList(ctx, u.ID); err != nil {
@@ -391,7 +402,7 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 			d.OAuth = append(d.OAuth, row)
 		}
 	}
-	s.render(w, r, status, views.SettingsPage(s.page(r, i18n.T(ctx, "settings.heading")), d))
+	s.render(w, r, status, views.SettingsPage(s.page(r, title), d))
 }
 
 // passkeyOptions 是 POST /settings/passkeys/options：确认密码和名字，出一道添加 Passkey 的题。
@@ -537,7 +548,7 @@ func (s *Server) passkeyAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("添加了 Passkey", "user", u.Username, "name", cer.name)
-	writeJSON(w, http.StatusOK, map[string]string{"redirect": "/settings?added=1#passkeys"})
+	writeJSON(w, http.StatusOK, map[string]string{"redirect": "/settings/login?added=1#passkeys"})
 }
 
 // passkeyDelete 是 POST /settings/passkeys/{id}/delete。
@@ -558,7 +569,7 @@ func (s *Server) passkeyDelete(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/settings?removed=1#passkeys", http.StatusSeeOther)
+	http.Redirect(w, r, "/settings/login?removed=1#passkeys", http.StatusSeeOther)
 }
 
 // ---- 用 Passkey 登录 ----

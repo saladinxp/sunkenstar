@@ -122,7 +122,7 @@ func (s *Server) topicsSave(w http.ResponseWriter, r *http.Request) {
 	err := s.svc.SetDailyTopics(ctx, u, topics)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
-		s.renderAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.AdminData) {
+		s.renderFront(w, r, http.StatusUnprocessableEntity, func(d *views.FrontData) {
 			d.Topics.Text, d.Topics.Errors = text, fe
 		})
 		return
@@ -133,7 +133,7 @@ func (s *Server) topicsSave(w http.ResponseWriter, r *http.Request) {
 	}
 	s.forgetToday()
 	s.log.Info("管理员改了每日话题", "user", u.Username, "count", len(topics))
-	http.Redirect(w, r, "/admin#topics", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/front#topics", http.StatusSeeOther)
 }
 
 // topicsForm 是后台"每日话题"区块的初始内容。

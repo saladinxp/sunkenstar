@@ -184,7 +184,7 @@ func (s *Server) twoFactorLogin(w http.ResponseWriter, r *http.Request) {
 		// 多半是换了手机或者手机丢了：带到设置页，看得到还剩几个，也能重新扫一次。
 		s.log.Info("用恢复码登录了", "user", u.Username, "left", left, "ip", client(ctx).ip)
 		s.securityMail(r, u, "mail.2fa_recovery")
-		http.Redirect(w, r, "/settings?2fa=recovery#twofactor", http.StatusSeeOther)
+		http.Redirect(w, r, "/settings/security?2fa=recovery#twofactor", http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, cer.next, http.StatusSeeOther)
@@ -332,7 +332,7 @@ func (s *Server) twoFactorOff(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			s.log.Info("关掉了两步验证", "user", u.Username, "ip", client(r.Context()).ip)
 			s.securityMail(r, u, "mail.2fa_off")
-			http.Redirect(w, r, "/settings?2fa=off#twofactor", http.StatusSeeOther)
+			http.Redirect(w, r, "/settings/security?2fa=off#twofactor", http.StatusSeeOther)
 		}
 		return err
 	})
@@ -395,7 +395,7 @@ func (s *Server) deviceDelete(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/settings?device=out#devices", http.StatusSeeOther)
+	http.Redirect(w, r, "/settings/security?device=out#devices", http.StatusSeeOther)
 }
 
 // devicesOthers 是 POST /settings/devices/others：除了这台，全部退出。
@@ -413,5 +413,5 @@ func (s *Server) devicesOthers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("退出了其他设备", "user", u.Username, "count", n, "ip", client(ctx).ip)
-	http.Redirect(w, r, "/settings?device=others#devices", http.StatusSeeOther)
+	http.Redirect(w, r, "/settings/security?device=others#devices", http.StatusSeeOther)
 }

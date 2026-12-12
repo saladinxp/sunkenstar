@@ -49,7 +49,7 @@ templ phoneCard(p Page, d PhoneData) {
 		</form>
 		<p class="form-alt">
 			if d.Link {
-				<a href="/settings#phone">{ i18n.T(ctx, "phone.back") }</a>
+				<a href="/settings/login#phone">{ i18n.T(ctx, "phone.back") }</a>
 			} else {
 				<a href={ templ.SafeURL(loginURL(d.Next)) }>{ i18n.T(ctx, "phone.other") }</a>
 			}

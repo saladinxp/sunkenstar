@@ -68,7 +68,7 @@ func TestBoardModPages(t *testing.T) {
 		t.Fatalf("撤掉 carol 以后的版主：%d", len(mods))
 	}
 	// 后台版块列表多了一栏版主。
-	_, page = e.do(admin, "GET", "/admin", nil, nil)
+	_, page = e.do(admin, "GET", "/admin/boards", nil, nil)
 	contains(t, "后台版块列表", page, `<span class="admin-bmods"><a href="/u/alice">alice</a>`)
 	// 管理日志里记着。
 	_, page = e.do(admin, "GET", "/admin/log", nil, nil)

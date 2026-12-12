@@ -132,11 +132,11 @@ func (s *Server) heroSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员改了首屏插画", "user", u.Username, "image", saved.Image, "layout", saved.Layout)
-	http.Redirect(w, r, "/admin#hero", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/front#hero", http.StatusSeeOther)
 }
 
 func (s *Server) heroFormError(w http.ResponseWriter, r *http.Request, cur, form forum.HeroArt, fileErr string, errs map[string]string) {
-	s.renderAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.AdminData) {
+	s.renderFront(w, r, http.StatusUnprocessableEntity, func(d *views.FrontData) {
 		d.Hero.Saved, d.Hero.Form, d.Hero.FileErr, d.Hero.Errors = cur, form, fileErr, errs
 	})
 }
@@ -156,5 +156,5 @@ func (s *Server) heroRemove(w http.ResponseWriter, r *http.Request) {
 	if cur.On() {
 		s.log.Info("管理员去掉了首屏插画", "user", u.Username)
 	}
-	http.Redirect(w, r, "/admin#hero", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/front#hero", http.StatusSeeOther)
 }

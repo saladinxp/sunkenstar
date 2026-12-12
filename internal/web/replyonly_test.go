@@ -154,7 +154,7 @@ func TestReplyOnlyFlow(t *testing.T) {
 	expect(t, res, http.StatusSeeOther)
 	_, page = e.do(admin, "GET", "/admin/boards/"+id, nil, nil)
 	contains(t, "版块表单", page, `name="reply_to_view" value="1" checked`)
-	_, page = e.do(admin, "GET", "/admin", nil, nil)
+	_, page = e.do(admin, "GET", "/admin/boards", nil, nil)
 	contains(t, "版块列表", page, "tag-hide")
 
 	_, page = e.do(alice, "GET", "/new?board=chat", nil, nil)

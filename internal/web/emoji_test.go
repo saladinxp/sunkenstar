@@ -118,10 +118,10 @@ func TestEmojiPages(t *testing.T) {
 	res, _ = e.do(alice, "POST", "/admin/emoji/packs", url.Values{"name": {"偷偷建"}}, nil)
 	expect(t, res, http.StatusForbidden)
 	_, html = e.do(admin, "GET", "/admin", nil, nil)
-	contains(t, "管理页目录", html, `<a href="/admin/emoji" class="admin-nav-out">表情包</a>`, `<a href="#overview">`)
+	contains(t, "管理页目录", html, `<a href="/admin/emoji">`, `<a href="/admin" class="on" aria-current="page">`)
 	res, html = e.do(admin, "GET", "/admin/emoji", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "表情包后台", html, `class="admin-nav-out on" aria-current`, `<a href="/admin#overview">`, "小星", "内置", "16 张",
+	contains(t, "表情包后台", html, `class="on" aria-current`, `<a href="/admin">`, "小星", "内置", "16 张",
 		`<code class="emo-tile-code">:happy:</code>`, `<span class="emo-tile-name">开心</span>`, `action="/admin/emoji/packs"`)
 	if strings.Contains(html, "emo-del-menu") || strings.Contains(html, "emo-upload") || strings.Contains(html, "emo-tile-form") {
 		t.Fatal("内置的表情包不能删、不能传图、不能改代码")

@@ -59,7 +59,7 @@ templ InboxPage(p Page, d InboxData) {
 					if d.Page == 1 && !d.Me.DmOpen {
 						<p class="hint">
 							{ i18n.T(ctx, "dm.empty_closed") }
-							<a href="/settings#privacy">{ i18n.T(ctx, "dm.empty_closed_go") }</a>
+							<a href="/settings/privacy#privacy">{ i18n.T(ctx, "dm.empty_closed_go") }</a>
 						</p>
 					}
 				</div>

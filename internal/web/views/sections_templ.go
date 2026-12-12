@@ -288,7 +288,7 @@ func boardSectionField(secs []*ent.Section, chosen int, errs map[string]string) 
 }
 
 // sectionsPanel 是管理页的"分区"：一行一个，名字和顺序直接改；最下面一行新建。
-func sectionsPanel(d AdminData) templ.Component {
+func sectionsPanel(d BoardsData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {

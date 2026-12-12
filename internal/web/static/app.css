@@ -1018,8 +1018,6 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .emo-upload .hint { flex-basis: 100%; margin: 0; line-height: 1.6; }
 .emo-new { padding: 18px 20px 16px; }
 .emo-new .form-actions { flex-wrap: wrap; }
-.admin-nav a.admin-nav-out.on { border-left-color: var(--accent); }
-.admin-nav a.admin-nav-out.on::after { content: none; }
 @media (max-width: 640px) {
   .emo-pack-head { flex-wrap: wrap; }
   .emo-pack-acts { width: 100%; padding-left: 54px; }
@@ -1755,26 +1753,55 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 
 .narrow { max-width: 820px; margin: 0 auto; }
 
-/* 管理页：左边一列目录跟着滚动，右边是各个区块。窄屏上目录变成顶上一排横着滑的标签。 */
-.admin-wrap { display: grid; grid-template-columns: 168px minmax(0, 880px); justify-content: center; gap: 44px; align-items: start; }
-.admin-nav { position: sticky; top: calc(var(--head-h) + 28px); display: flex; flex-direction: column; gap: 1px; padding-top: 6px; }
-.admin-nav a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; border-left: 2px solid var(--line); color: var(--ink-3); font-size: 13.5px; white-space: nowrap; transition: color .15s, border-color .15s, background-color .15s; }
-.admin-nav a:hover { border-left-color: var(--line-2); color: var(--ink); }
-.admin-nav a.on { border-left-color: var(--accent); background: linear-gradient(90deg, var(--accent-soft), transparent); color: var(--accent); font-weight: 600; }
-.admin-nav-sep { height: 1px; margin: 12px 0 10px; background: var(--line); }
-.admin-nav a.admin-nav-out { border-left-color: transparent; }
-.admin-nav a.admin-nav-out::after { content: "→"; color: var(--ink-3); font-size: 12px; }
+/* 后台和账号设置：左边是分组的菜单，每一项是单独的一页。窄屏上，后台的菜单收成一个能展开的条，设置的排成一行标签。 */
+.admin-wrap { display: grid; grid-template-columns: 178px minmax(0, 880px); justify-content: center; gap: 44px; align-items: start; }
+.set-wrap { grid-template-columns: 158px minmax(0, 680px); }
 .admin-main { min-width: 0; }
 .admin-main [id] { scroll-margin-top: calc(var(--head-h) + 20px); }
+.admin-main > .inv-intro { margin-bottom: 20px; }
+.side-menu { display: none; }
+/* 菜单比屏幕高时，app.js 把 top 改小：先跟着页面滚，露出最后一项再停住 */
+.side-nav { position: sticky; top: calc(var(--head-h) + 24px); }
+.side-group + .side-group { margin-top: 12px; }
+.side-title { margin: 0 0 3px; padding: 0 12px; color: var(--ink-3); font-size: 12px; letter-spacing: .08em; }
+.side-links a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 12px; border-radius: var(--r-sm); color: var(--ink-2); font-size: 13.5px; line-height: 1.5; transition: color .15s, background-color .15s; }
+.side-links a:hover { background: var(--soft); color: var(--ink); }
+.side-links a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
 @media (max-width: 1000px) {
   .admin-wrap { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 880px; margin: 0 auto; }
-  .admin-nav { position: static; order: 1; flex-direction: row; gap: 6px; margin: 0 -2px 18px; padding: 2px; overflow-x: auto; scrollbar-width: none; }
-  .admin-nav::-webkit-scrollbar { display: none; }
-  .admin-nav a, .admin-nav a.admin-nav-out { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 13px; }
-  .admin-nav a.on { border-color: var(--accent-line); background: var(--accent-soft); }
-  .admin-nav-sep { flex: none; width: 1px; height: auto; margin: 4px 2px; }
-  .admin-main { order: 2; }
+  .set-wrap { max-width: 680px; }
+  .side-nav { display: none; }
+  .side-menu { display: block; margin-bottom: 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+  .side-menu > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; cursor: pointer; list-style: none; }
+  .side-menu > summary::-webkit-details-marker { display: none; }
+  .side-menu-now { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .side-menu-now small { flex: none; color: var(--ink-3); font-size: 12px; }
+  .side-menu-now b { overflow: hidden; font-size: 14.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .side-menu-all { display: inline-flex; flex: none; align-items: center; gap: 7px; color: var(--accent); font-size: 13px; }
+  .side-menu-all::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  .side-menu[open] .side-menu-all::after { margin-top: 3px; transform: rotate(225deg); }
+  .side-menu .side-links { columns: 2; column-gap: 12px; padding: 14px 10px 12px; border-top: 1px solid var(--line); }
+  .side-menu .side-group { break-inside: avoid; margin: 0 0 14px; }
+  .side-menu .side-links a { padding: 8px 12px; }
+  .side-nav.side-tabs { position: static; display: block; margin-bottom: 18px; }
+  .side-tabs .side-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .side-tabs a { padding: 5px 13px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); font-size: 13px; }
+  .side-tabs a.on { border-color: var(--accent-line); background: var(--accent-soft); box-shadow: none; }
 }
+
+/* 一览：账号设置首页、后台首页的"运行状况"。每行一件事和它现在的样子，点了去那一页 */
+.set-list { margin: 0; padding: 4px 0; list-style: none; overflow: hidden; }
+.set-list li + li { border-top: 1px solid var(--line); }
+.set-list a { display: flex; align-items: center; gap: 12px; padding: 11px 18px; color: var(--ink); transition: background-color .15s; }
+.set-list a:hover { background: var(--soft); }
+.set-list a::after { content: ""; flex: none; width: 6px; height: 6px; border: solid var(--ink-3); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.set-list b { flex: none; font-size: 14px; font-weight: 600; }
+.set-now { flex: 1; min-width: 0; color: var(--ink-3); font-size: 13px; text-align: right; overflow-wrap: anywhere; }
+.set-warn { color: var(--p-orange); }
+.check-list { margin-bottom: 8px; }
+.check-list .mail-dot { margin-top: 0; }
+.mail-dot.check-warn { background: var(--p-orange); box-shadow: none; }
+.mail-dot.check-off { background: var(--ink-3); box-shadow: none; opacity: .5; }
 
 /* 个人主页：头像同色的封面条，头像压在封面下沿，下面一排数字 */
 .profile { overflow: hidden; }
@@ -1862,7 +1889,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .lv-how ul { margin: 0; padding-left: 1.15em; color: var(--ink-2); font-size: 13.5px; line-height: 1.9; }
 
 .section-title { margin: 28px 0 10px; }
-.section-title:has(.section-more) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.section-title:has(.section-more, .btn) { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .section-more { color: var(--accent); font-size: 13px; }
 
 /* 管理日志 */
@@ -1906,8 +1933,9 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .sec-del .act-pop { right: 0; left: auto; }
 @media (max-width: 640px) {
   .sec-list li { flex-wrap: wrap; }
-  .sec-list .sec-row { flex-wrap: wrap; }
-  .sec-list .sec-name { flex-basis: 100%; }
+  .sec-row { flex-wrap: wrap; }
+  .sec-name { flex-basis: 100%; }
+  .sec-new .btn { margin-left: auto; }
   .sec-count { flex: 1; width: auto; text-align: left; }
 }
 
@@ -2289,7 +2317,6 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 }
 
 /* 账号设置和 Passkey */
-.settings { max-width: 680px; margin: 0 auto; }
 .settings-sec { padding: 24px 26px 26px; }
 /* 设置页最上面的账号卡 */
 .settings-account { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; padding: 18px 22px; }
@@ -2657,6 +2684,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .settings-account { flex-wrap: wrap; gap: 12px 14px; padding: 16px; }
   .settings-av { width: 46px; height: 46px; font-size: 19px; }
   .settings-prof { flex: 1 0 100%; }
+  .set-list a { padding: 11px 14px; }
   .profile-tabs { display: flex; }
   /* 四个标签挤一行：数字放到名字下面 */
   .profile-tabs a { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; min-width: 0; padding: 4px 2px 3px; line-height: 1.35; }

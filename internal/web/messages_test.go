@@ -210,13 +210,13 @@ func TestMessagesFlow(t *testing.T) {
 	}
 
 	// 设置页：bob 关掉私信，carol 发不了，对话页上说明原因；站长能发。
-	_, html = e.do(bob, "GET", "/settings", nil, nil)
+	_, html = e.do(bob, "GET", "/settings/privacy", nil, nil)
 	contains(t, "设置页", html, `id="privacy"`, `name="dm_open" value="1" checked`)
 	res, _ = e.do(bob, "POST", "/settings/dm", url.Values{"dm_open": {"0"}}, nil)
-	if expect(t, res, http.StatusSeeOther); res.Header.Get("Location") != "/settings?dm=1#privacy" {
+	if expect(t, res, http.StatusSeeOther); res.Header.Get("Location") != "/settings/privacy?dm=1#privacy" {
 		t.Fatalf("保存以后回到设置页这一节：%q", res.Header.Get("Location"))
 	}
-	_, html = e.do(bob, "GET", "/settings?dm=1", nil, nil)
+	_, html = e.do(bob, "GET", "/settings/privacy?dm=1", nil, nil)
 	contains(t, "保存以后", html, "已保存", `name="dm_open" value="0" checked`)
 	_, html = e.do(carol, "GET", "/messages/bob", nil, nil)
 	contains(t, "关掉了", html, "bob 没有开启私信", `class="dm-cant"`)

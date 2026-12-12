@@ -35,7 +35,7 @@ func TestExportWeb(t *testing.T) {
 	alice := regUser(t, e, "alice")
 	a := mustUser(t, e, "alice")
 
-	res, html := e.do(alice, "GET", "/settings", nil, nil)
+	res, html := e.do(alice, "GET", "/settings/data", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "设置页的我的数据", html, `id="data"`, `action="/settings/export"`, "我的数据", "打包下载", "messages")
 
@@ -111,7 +111,7 @@ func TestDeleteAccountWeb(t *testing.T) {
 	res, _ = e.do(alice, "POST", "/messages/bob", url.Values{"body": {"有空一起吃饭"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 
-	res, html := e.do(alice, "GET", "/settings", nil, nil)
+	res, html := e.do(alice, "GET", "/settings/data", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "设置页的注销", html, `id="delete"`, `action="/settings/delete"`, "注销账号", "输入你的用户名 alice 确认", `name="password"`)
 

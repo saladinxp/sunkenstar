@@ -5,29 +5,61 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// SettingsPage 是账号设置页：登录方式（密码、两步验证、Passkey、手机号、第三方账号）、登录设备，还有私信。
+// SettingsPage 是账号设置，分成几页：首页是账号卡和一览，登录方式、安全、私信和屏蔽、数据和注销各一页。
 templ SettingsPage(p Page, d SettingsData) {
 	@Layout(p) {
-		<div class="settings">
-			<p class="chip-mono">SETTINGS</p>
-			<h1 class="form-title">{ i18n.T(ctx, "settings.heading") }</h1>
-			@settingsAccount(p)
-			@settingsPassword(d)
-			@settingsTwoFactor(d)
-			@settingsPasskeys(d)
-			if d.Phone.Enabled || d.Phone.Linked != nil {
-				@settingsPhone(d)
-			}
-			if len(d.OAuth) > 0 {
-				@settingsOAuth(d)
-			}
-			@settingsDevices(d)
-			@settingsPrivacy(p, d)
-			@settingsBlocked(d)
-			@settingsData(d)
-			@settingsDelete(p, d)
+		<div class="admin-wrap set-wrap">
+			@sideNav(i18n.T(ctx, "settings.heading"), settingsGroups(ctx), string(d.Tab), false)
+			<div class="admin-main settings">
+				<p class="chip-mono">SETTINGS</p>
+				if d.Tab == SetAccount {
+					<h1 class="form-title">{ i18n.T(ctx, "settings.heading") }</h1>
+				} else {
+					<h1 class="form-title">{ i18n.T(ctx, "settings.tab."+string(d.Tab)) }</h1>
+				}
+				switch d.Tab {
+					case SetLogin:
+						@settingsPassword(d)
+						if d.Phone.Enabled || d.Phone.Linked != nil {
+							@settingsPhone(d)
+						}
+						if len(d.OAuth) > 0 {
+							@settingsOAuth(d)
+						}
+						@settingsPasskeys(d)
+					case SetSecurity:
+						@settingsTwoFactor(d)
+						@settingsDevices(d)
+					case SetPrivacy:
+						@settingsPrivacy(p, d)
+						@settingsBlocked(d)
+					case SetData:
+						@settingsData(d)
+						@settingsDelete(p, d)
+					default:
+						@settingsAccount(p)
+						@settingsList(d.rows(ctx, p))
+				}
+			</div>
 		</div>
 	}
+}
+
+// settingsList 是账号设置首页的一览：每行一件事和它现在的样子。
+templ settingsList(rows []settingsRow) {
+	<ul class="card set-list">
+		for _, r := range rows {
+			<li>
+				<a href={ templ.SafeURL(r.URL) }>
+					<span class="pk-ico" aria-hidden="true">
+						@r.Icon
+					</span>
+					<b>{ r.Label }</b>
+					<span class={ "set-now", templ.KV("set-warn", r.Warn) }>{ r.Text }</span>
+				</a>
+			</li>
+		}
+	</ul>
 }
 
 // settingsAccount 是设置页最上面的账号卡：头像、名字、邮箱和验证状态、加入时间，右边去个人主页。
@@ -291,6 +323,11 @@ templ settingsOAuth(d SettingsData) {
 			}
 		</ul>
 	</section>
+}
+
+// blockIcon 是"屏蔽"一节的禁止标志。
+templ blockIcon() {
+	<svg class="pk-icon" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"></circle><path d="m6.6 6.6 10.8 10.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
 }
 
 // lockIcon 是"密码"一节的小锁。

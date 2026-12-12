@@ -1,0 +1,183 @@
+package web
+
+import (
+	"net/http"
+	"strings"
+
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/web/views"
+)
+
+// ---- 后台：首页，还有版块和分区、首页展示、第三方和短信登录三页 ----
+// 别的后台页面在各自的文件里（mailset.go、words.go……），菜单在 views/side.go。
+
+// admin 是后台的首页。
+func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	stats, err := s.cachedStats(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	logs, _, err := s.svc.ModLogs(ctx, 1, 8)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, views.AdminPage(s.page(r, i18n.T(ctx, "admin.heading")), views.AdminData{
+		Stats: *stats, Logs: logs, Checks: s.adminChecks(r),
+		Welcome: r.URL.Query().Get("welcome") == "1", ConfigFile: s.configFile(),
+	}))
+}
+
+// adminChecks 是首页上的"运行状况"：几件站长要心里有数的事，点了去那一页。读不到的那一行不显示，不耽误打开后台。
+func (s *Server) adminChecks(r *http.Request) []views.AdminCheck {
+	ctx := r.Context()
+	t := func(key string, args ...any) string { return i18n.T(ctx, key, args...) }
+	var out []views.AdminCheck
+	add := func(label, url, state, text string) {
+		out = append(out, views.AdminCheck{Label: label, URL: url, State: state, Text: text})
+	}
+
+	switch u := s.upd.Status(); {
+	case u.Available:
+		add(t("admin.version"), "/admin/update", "warn", u.Current+" · "+t("upd.found", u.Latest.Version))
+	case !u.Enabled:
+		add(t("admin.version"), "/admin/update", "off", u.Current+" · "+t("admin.check_noupd"))
+	case u.CheckErr != "":
+		add(t("admin.version"), "/admin/update", "warn", u.Current+" · "+t("upd.check_failed"))
+	case u.CheckedAt.IsZero():
+		add(t("admin.version"), "/admin/update", "ok", u.Current)
+	default:
+		add(t("admin.version"), "/admin/update", "ok", u.Current+" · "+t("upd.latest"))
+	}
+
+	switch b := s.bak.Status(); {
+	case b.Last != nil && b.Last.Err != "":
+		add(t("admin.backup"), "/admin/backup", "warn", t("bak.failed"))
+	case len(b.Files) == 0:
+		add(t("admin.backup"), "/admin/backup", "warn", t("admin.check_nobak"))
+	case b.Keep == 0:
+		add(t("admin.backup"), "/admin/backup", "warn", t("admin.check_bakoff", i18n.RelTime(ctx, b.Files[0].Time)))
+	default:
+		add(t("admin.backup"), "/admin/backup", "ok", t("admin.check_bak", i18n.RelTime(ctx, b.Files[0].Time)))
+	}
+
+	if m := s.mailNow.Load(); m.sender != nil {
+		add(t("admin.mail"), "/admin/mail", "ok", t("admin.mail_on", m.sender.Name(), m.from))
+	} else {
+		add(t("admin.mail"), "/admin/mail", "warn", t("admin.check_nomail"))
+	}
+
+	var ways []string
+	for _, name := range forum.Providers {
+		if s.oauth[name] != nil {
+			ways = append(ways, views.ProviderLabel(ctx, name))
+		}
+	}
+	if s.sms != nil {
+		ways = append(ways, t("admin.sms"))
+	}
+	if len(ways) > 0 {
+		add(t("admin.signin"), "/admin/signin", "ok", strings.Join(ways, t("settings.comma")))
+	} else {
+		add(t("admin.signin"), "/admin/signin", "off", t("admin.check_off"))
+	}
+
+	if rs, err := s.svc.ReviewSettings(ctx); err != nil {
+		s.log.Error("读先审后发的设置失败", "err", err)
+	} else if rs.Mode == forum.ReviewOff && rs.Flagged {
+		add(t("review.heading"), "/admin/review/settings", "ok", t("admin.check_flagged"))
+	} else if rs.On() {
+		add(t("review.heading"), "/admin/review/settings", "ok", t("review.mode."+rs.Mode))
+	} else {
+		add(t("review.heading"), "/admin/review/settings", "off", t("admin.check_off"))
+	}
+
+	if ai := s.aiNow.Load(); ai.client != nil {
+		add(t("ai.heading"), "/admin/ai", "ok", ai.client.Model)
+	} else {
+		add(t("ai.heading"), "/admin/ai", "off", t("admin.check_off"))
+	}
+	return out
+}
+
+// boardsData 是"版块和分区"、"新建版块"两页的数据。
+func (s *Server) boardsData(r *http.Request) (d views.BoardsData, err error) {
+	ctx := r.Context()
+	if d.Boards, err = s.svc.Boards(ctx); err != nil {
+		return d, err
+	}
+	if d.Sections, err = s.svc.Sections(ctx); err != nil {
+		return d, err
+	}
+	d.BoardMods, err = s.svc.AllBoardMods(ctx)
+	return d, err
+}
+
+func (s *Server) boardsAdmin(w http.ResponseWriter, r *http.Request) {
+	s.renderBoards(w, r, http.StatusOK, views.SectionForm{})
+}
+
+// renderBoards 显示"版块和分区"；sec 是没保存成的分区。
+func (s *Server) renderBoards(w http.ResponseWriter, r *http.Request, status int, sec views.SectionForm) {
+	d, err := s.boardsData(r)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d.Section = sec
+	s.render(w, r, status, views.BoardsPage(s.page(r, i18n.T(r.Context(), "admin.boards_page")), d))
+}
+
+func (s *Server) boardNew(w http.ResponseWriter, r *http.Request) {
+	s.renderBoardNew(w, r, http.StatusOK, views.BoardForm{Color: "ink", Week: forum.WeekText(forum.DefaultWeek())}, nil)
+}
+
+func (s *Server) renderBoardNew(w http.ResponseWriter, r *http.Request, status int, f views.BoardForm, errs map[string]string) {
+	d, err := s.boardsData(r)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d.Form, d.Errors, d.Palette = f, errs, forum.Palette
+	if d.Form.Position == 0 {
+		d.Form.Position = (len(d.Boards) + 1) * 10
+	}
+	s.render(w, r, status, views.BoardNewPage(s.page(r, i18n.T(r.Context(), "admin.new_board")), d))
+}
+
+func (s *Server) frontAdmin(w http.ResponseWriter, r *http.Request) {
+	s.renderFront(w, r, http.StatusOK, nil)
+}
+
+// renderFront 显示"首页展示"。fill 改动默认的数据（没通过校验的表单），可以为 nil。
+func (s *Server) renderFront(w http.ResponseWriter, r *http.Request, status int, fill func(*views.FrontData)) {
+	ctx := r.Context()
+	art, err := s.svc.HeroArt(ctx)
+	if err != nil {
+		s.log.Error("读首屏插画设置失败", "err", err)
+	}
+	d := views.FrontData{
+		Hero:   views.HeroForm{Form: art, Saved: art, Upload: s.uploadEnabled(), MaxMB: s.cfg.UploadMaxMB},
+		Topics: s.topicsForm(ctx),
+	}
+	if fill != nil {
+		fill(&d)
+	}
+	s.render(w, r, status, views.FrontPage(s.page(r, i18n.T(ctx, "admin.front")), d))
+}
+
+func (s *Server) signinAdmin(w http.ResponseWriter, r *http.Request) {
+	s.renderSignin(w, r, http.StatusOK, nil)
+}
+
+// renderSignin 显示"第三方和短信登录"。fill 改动默认的数据，可以为 nil。
+func (s *Server) renderSignin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.SigninData)) {
+	d := views.SigninData{SMS: s.smsData(r), OAuth: s.oauthStatus()}
+	if fill != nil {
+		fill(&d)
+	}
+	s.render(w, r, status, views.SigninPage(s.page(r, i18n.T(r.Context(), "admin.signin")), d))
+}

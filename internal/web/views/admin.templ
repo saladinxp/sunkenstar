@@ -10,19 +10,19 @@ import (
 	"sunkenstar/internal/update"
 )
 
-// AdminPage 是管理页：概况、系统与升级、备份、版块管理。
+// AdminPage 是后台的首页：要处理的事、几个数字、运行状况、最近的管理日志。别的都在左边菜单里，一项一页。
 templ AdminPage(p Page, d AdminData) {
 	@Layout(p) {
 		<div class="admin-wrap">
 			@adminNav(p, "")
 			<div class="admin-main">
 				<p class="chip-mono">CONSOLE</p>
-				<h1 class="form-title" id="overview">{ i18n.T(ctx, "admin.heading") }</h1>
+				<h1 class="form-title">{ i18n.T(ctx, "admin.overview") }</h1>
 				if d.Welcome {
 					<div class="callout welcome">
 						<p><b>{ i18n.T(ctx, "admin.welcome") }</b></p>
 						<ul>
-							<li><a href="#boards">{ i18n.T(ctx, "admin.welcome_board") }</a></li>
+							<li><a href="/admin/boards">{ i18n.T(ctx, "admin.welcome_board") }</a></li>
 							<li><a href="/admin/site">{ i18n.T(ctx, "admin.welcome_site") }</a></li>
 							<li><a href="/admin/mail">{ i18n.T(ctx, "admin.welcome_mail") }</a></li>
 							<li>{ i18n.T(ctx, "admin.welcome_more", d.ConfigFile) }</li>
@@ -33,6 +33,12 @@ templ AdminPage(p Page, d AdminData) {
 					<div class="callout callout-row">
 						<p>{ i18n.T(ctx, "reports.pending", p.OpenReports) }</p>
 						<a class="btn btn-sm btn-primary" href="/admin/reports">{ i18n.T(ctx, "reports.go") } →</a>
+					</div>
+				}
+				if p.HeldOpen > 0 {
+					<div class="callout callout-row">
+						<p>{ i18n.T(ctx, "nav.held_open", p.HeldOpen) }</p>
+						<a class="btn btn-sm btn-primary" href="/admin/review">{ i18n.T(ctx, "reports.go") } →</a>
 					</div>
 				}
 				<div class="stats">
@@ -49,221 +55,181 @@ templ AdminPage(p Page, d AdminData) {
 						<b>{ fmtNum(ctx, d.Stats.Posts) }</b>
 					</div>
 				</div>
-				@UpdatePanel(d.Update)
-				@smsPanel(d.SMS)
-				@oauthPanel(d.OAuth)
-				@BackupPanel(d.Backup)
-				<div class="section-title" id="modlog">
+				<div class="section-title">
+					@label("admin.checks", "STATUS")
+				</div>
+				<ul class="card set-list check-list">
+					for _, c := range d.Checks {
+						<li>
+							<a href={ templ.SafeURL(c.URL) }>
+								<span class={ "mail-dot", "check-" + c.State } aria-hidden="true"></span>
+								<b>{ c.Label }</b>
+								<span class={ "set-now", templ.KV("set-warn", c.State == "warn") }>{ c.Text }</span>
+							</a>
+						</li>
+					}
+				</ul>
+				<div class="section-title">
 					@label("admin.modlog", "MOD LOG")
 					if len(d.Logs) > 0 {
 						<a class="section-more" href="/admin/log">{ i18n.T(ctx, "admin.modlog_all") } →</a>
 					}
 				</div>
 				@modLogTable(d.Logs)
-				@heroPanel(d.Hero)
-				@topicsPanel(d.Topics)
-				@sectionsPanel(d)
-				<div class="section-title" id="boards">
-					@label("admin.boards", "BOARDS")
-				</div>
-				<div class="card table-wrap">
-					<table class="table">
-						<thead>
-							<tr>
-								<th>{ i18n.T(ctx, "admin.name") }</th>
-								<th>{ i18n.T(ctx, "admin.slug") }</th>
-								<th class="hide-sm">{ i18n.T(ctx, "boardmod.label") }</th>
-								<th class="num">{ i18n.T(ctx, "admin.threads") }</th>
-								<th class="num">{ i18n.T(ctx, "admin.position") }</th>
-								<th><span class="sr-only">{ i18n.T(ctx, "admin.edit") }</span></th>
-							</tr>
-						</thead>
-						<tbody>
-							for _, g := range d.groups() {
-								if g.Section != nil {
-									<tr class="sec-tr">
-										<th colspan="6" scope="colgroup">{ g.Section.Name }</th>
-									</tr>
-								}
-								for _, b := range g.Boards {
-									<tr>
-										<td>
-											<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
-											if b.Anonymous {
-												<span class="tag tag-anon">
-													@anonMask(12)
-													{ i18n.T(ctx, "anon.tag") }
-												</span>
-											}
-											if b.Help {
-												<span class="tag tag-help">
-													@helpGlyph(forum.HelpOpen, "11")
-													{ i18n.T(ctx, "help.board") }
-												</span>
-											}
-											if b.ReplyToView {
-												<span class="tag tag-hide">
-													@hideGlyph("11")
-													{ i18n.T(ctx, "hide.label") }
-												</span>
-											}
-											@boardAccessTags(b)
-										</td>
-										<td class="muted"><code>{ b.Slug }</code></td>
-										<td class="hide-sm">
-											@adminBoardMods(d.BoardMods[b.ID])
-										</td>
-										<td class="num">{ itoa(b.ThreadCount) }</td>
-										<td class="num muted">{ itoa(b.Position) }</td>
-										<td class="num"><a class="btn btn-ghost btn-sm" href={ templ.SafeURL(boardEditURL(b.ID)) }>{ i18n.T(ctx, "admin.edit") }</a></td>
-									</tr>
-								}
-							}
-						</tbody>
-					</table>
-				</div>
-				<div class="section-title" id="new-board">
-					@label("admin.new_board", "NEW BOARD")
-				</div>
-				<form method="post" action="/admin/boards" class="form-grid card">
-					@field("slug", i18n.T(ctx, "admin.slug"), i18n.T(ctx, "admin.slug_hint"), errText(ctx, d.Errors, "slug")) {
-						<input id="slug" name="slug" type="text" value={ d.Form.Slug } required maxlength="40" pattern="[a-z0-9][a-z0-9\-]*" autocomplete="off"/>
-					}
-					@field("name", i18n.T(ctx, "admin.name"), "", errText(ctx, d.Errors, "name")) {
-						<input id="name" name="name" type="text" value={ d.Form.Name } required maxlength="30" autocomplete="off"/>
-					}
-					@field("description", i18n.T(ctx, "admin.desc"), "", "") {
-						<input id="description" name="description" type="text" value={ d.Form.Description } maxlength="200" autocomplete="off"/>
-					}
-					@field("color", i18n.T(ctx, "admin.color"), "", "") {
-						<select id="color" name="color">
-							for _, c := range d.Palette {
-								<option value={ c } selected?={ c == d.Form.Color }>{ c }</option>
-							}
-						</select>
-					}
-					@field("position", i18n.T(ctx, "admin.position"), "", "") {
-						<input id="position" name="position" type="number" value={ strconv.Itoa(d.Form.Position) }/>
-					}
-					@boardSectionField(d.Sections, d.Form.Section, d.Errors)
-					@boardAccessField(d.Form, d.Errors)
-					@boardHoursField(d.Form, d.Errors)
-					@boardAnonField(d.Form.Anonymous, false)
-					@boardHelpField(d.Form.Help, false)
-					@boardHideField(d.Form.ReplyToView)
-					<div class="form-actions span-2">
-						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.create") }</button>
-					</div>
-				</form>
 			</div>
 		</div>
 	}
 }
 
-// adminNav 是后台页的目录：宽屏上在左边，跟着页面滚动停在页头下面；窄屏上是页面顶上一排可以横着滑的标签。
-// 下面几个是单独的页面（版务和表情包）。在管理页上滚到哪一节，app.js 就把哪一项标成当前；
-// here 是现在在哪个单独的页面（"" 是管理页），在别的页面上目录里的各节链回管理页。
-templ adminNav(p Page, here string) {
-	<nav class="admin-nav" aria-label={ i18n.T(ctx, "admin.toc") }>
-		<a href={ adminAnchor(here, "overview") }>{ i18n.T(ctx, "admin.overview") }</a>
-		<a href={ adminAnchor(here, "update") }>{ i18n.T(ctx, "admin.system") }</a>
-		<a href={ adminAnchor(here, "sms") }>{ i18n.T(ctx, "admin.sms") }</a>
-		<a href={ adminAnchor(here, "oauth") }>{ i18n.T(ctx, "admin.oauth") }</a>
-		<a href={ adminAnchor(here, "backup") }>{ i18n.T(ctx, "admin.backup") }</a>
-		<a href={ adminAnchor(here, "modlog") }>{ i18n.T(ctx, "admin.modlog") }</a>
-		<a href={ adminAnchor(here, "hero") }>{ i18n.T(ctx, "admin.hero") }</a>
-		<a href={ adminAnchor(here, "topics") }>{ i18n.T(ctx, "admin.topics") }</a>
-		<a href={ adminAnchor(here, "sections") }>{ i18n.T(ctx, "admin.sections") }</a>
-		<a href={ adminAnchor(here, "boards") }>{ i18n.T(ctx, "admin.boards") }</a>
-		<a href={ adminAnchor(here, "new-board") }>{ i18n.T(ctx, "admin.new_board") }</a>
-		<span class="admin-nav-sep" aria-hidden="true"></span>
-		<a
-			href="/admin/site"
-			class={ "admin-nav-out", templ.KV("on", here == "site") }
-			if here == "site" {
-				aria-current="page"
+// adminPage 是后台一页的外框：左边菜单，右边标题、一句说明和内容。
+templ adminPage(p Page, here, chip, title, intro string) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, here)
+			<div class="admin-main">
+				<p class="chip-mono">{ chip }</p>
+				<h1 class="form-title">{ title }</h1>
+				if intro != "" {
+					<p class="inv-intro">{ intro }</p>
+				}
+				{ children... }
+			</div>
+		</div>
+	}
+}
+
+// UpdatePage 是后台的"升级"：现在的版本、有没有新的。
+templ UpdatePage(p Page, d UpdateData) {
+	@adminPage(p, "update", "SYSTEM", i18n.T(ctx, "admin.update_page"), i18n.T(ctx, "admin.update_intro")) {
+		@UpdatePanel(d)
+	}
+}
+
+// BackupPage 是后台的"备份和迁移"。
+templ BackupPage(p Page, d BackupData) {
+	@adminPage(p, "backup", "BACKUP", i18n.T(ctx, "admin.backup_page"), i18n.T(ctx, "admin.backup_intro")) {
+		@BackupPanel(d)
+	}
+}
+
+// SigninPage 是后台的"第三方和短信登录"。
+templ SigninPage(p Page, d SigninData) {
+	@adminPage(p, "signin", "SIGN-IN", i18n.T(ctx, "admin.signin"), i18n.T(ctx, "admin.signin_intro")) {
+		@oauthPanel(d.OAuth)
+		@smsPanel(d.SMS)
+	}
+}
+
+// FrontPage 是后台的"首页展示"：首屏插画和每日话题。
+templ FrontPage(p Page, d FrontData) {
+	@adminPage(p, "front", "FRONT PAGE", i18n.T(ctx, "admin.front"), i18n.T(ctx, "admin.front_intro")) {
+		@heroPanel(d.Hero)
+		@topicsPanel(d.Topics)
+	}
+}
+
+// BoardsPage 是后台的"版块和分区"。
+templ BoardsPage(p Page, d BoardsData) {
+	@adminPage(p, "boards", "BOARDS", i18n.T(ctx, "admin.boards_page"), "") {
+		<div class="section-title" id="boards">
+			@label("admin.boards", "BOARDS")
+			<a class="btn btn-sm btn-primary" href="/admin/boards/new">{ i18n.T(ctx, "admin.new_board") }</a>
+		</div>
+		<div class="card table-wrap">
+			<table class="table">
+				<thead>
+					<tr>
+						<th>{ i18n.T(ctx, "admin.name") }</th>
+						<th class="hide-sm">{ i18n.T(ctx, "admin.slug") }</th>
+						<th class="hide-sm">{ i18n.T(ctx, "boardmod.label") }</th>
+						<th class="num">{ i18n.T(ctx, "admin.threads") }</th>
+						<th class="num hide-sm">{ i18n.T(ctx, "admin.position") }</th>
+						<th><span class="sr-only">{ i18n.T(ctx, "admin.edit") }</span></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, g := range d.groups() {
+						if g.Section != nil {
+							<tr class="sec-tr">
+								<th colspan="6" scope="colgroup">{ g.Section.Name }</th>
+							</tr>
+						}
+						for _, b := range g.Boards {
+							<tr>
+								<td>
+									<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+									if b.Anonymous {
+										<span class="tag tag-anon">
+											@anonMask(12)
+											{ i18n.T(ctx, "anon.tag") }
+										</span>
+									}
+									if b.Help {
+										<span class="tag tag-help">
+											@helpGlyph(forum.HelpOpen, "11")
+											{ i18n.T(ctx, "help.board") }
+										</span>
+									}
+									if b.ReplyToView {
+										<span class="tag tag-hide">
+											@hideGlyph("11")
+											{ i18n.T(ctx, "hide.label") }
+										</span>
+									}
+									@boardAccessTags(b)
+								</td>
+								<td class="muted hide-sm"><code>{ b.Slug }</code></td>
+								<td class="hide-sm">
+									@adminBoardMods(d.BoardMods[b.ID])
+								</td>
+								<td class="num">{ itoa(b.ThreadCount) }</td>
+								<td class="num muted hide-sm">{ itoa(b.Position) }</td>
+								<td class="num"><a class="btn btn-ghost btn-sm" href={ templ.SafeURL(boardEditURL(b.ID)) }>{ i18n.T(ctx, "admin.edit") }</a></td>
+							</tr>
+						}
+					}
+				</tbody>
+			</table>
+		</div>
+		@sectionsPanel(d)
+	}
+}
+
+// BoardNewPage 是新建版块。
+templ BoardNewPage(p Page, d BoardsData) {
+	@adminPage(p, "boards", "NEW BOARD", i18n.T(ctx, "admin.new_board"), "") {
+		<form method="post" action="/admin/boards" class="form-grid card">
+			@field("slug", i18n.T(ctx, "admin.slug"), i18n.T(ctx, "admin.slug_hint"), errText(ctx, d.Errors, "slug")) {
+				<input id="slug" name="slug" type="text" value={ d.Form.Slug } required maxlength="40" pattern="[a-z0-9][a-z0-9\-]*" autocomplete="off"/>
 			}
-		>{ i18n.T(ctx, "admin.site") }</a>
-		<a
-			href="/admin/mail"
-			class={ "admin-nav-out", templ.KV("on", here == "mail") }
-			if here == "mail" {
-				aria-current="page"
+			@field("name", i18n.T(ctx, "admin.name"), "", errText(ctx, d.Errors, "name")) {
+				<input id="name" name="name" type="text" value={ d.Form.Name } required maxlength="30" autocomplete="off"/>
 			}
-		>{ i18n.T(ctx, "admin.mail") }</a>
-		<a
-			href="/admin/emoji"
-			class={ "admin-nav-out", templ.KV("on", here == "emoji") }
-			if here == "emoji" {
-				aria-current="page"
+			@field("description", i18n.T(ctx, "admin.desc"), "", "") {
+				<input id="description" name="description" type="text" value={ d.Form.Description } maxlength="200" autocomplete="off"/>
 			}
-		>{ i18n.T(ctx, "emoji.admin.heading") }</a>
-		<a
-			href="/admin/invites"
-			class={ "admin-nav-out", templ.KV("on", here == "invites") }
-			if here == "invites" {
-				aria-current="page"
+			@field("color", i18n.T(ctx, "admin.color"), "", "") {
+				<select id="color" name="color">
+					for _, c := range d.Palette {
+						<option value={ c } selected?={ c == d.Form.Color }>{ c }</option>
+					}
+				</select>
 			}
-		>{ i18n.T(ctx, "inv.heading") }</a>
-		<a
-			href="/admin/api"
-			class={ "admin-nav-out", templ.KV("on", here == "api") }
-			if here == "api" {
-				aria-current="page"
+			@field("position", i18n.T(ctx, "admin.position"), "", "") {
+				<input id="position" name="position" type="number" value={ strconv.Itoa(d.Form.Position) }/>
 			}
-		>{ i18n.T(ctx, "api.heading") }</a>
-		<a
-			href="/admin/hours"
-			class={ "admin-nav-out", templ.KV("on", here == "hours") }
-			if here == "hours" {
-				aria-current="page"
-			}
-		>{ i18n.T(ctx, "hours.heading") }</a>
-		<a
-			href="/admin/captcha"
-			class={ "admin-nav-out", templ.KV("on", here == "captcha") }
-			if here == "captcha" {
-				aria-current="page"
-			}
-		>{ i18n.T(ctx, "captcha.heading") }</a>
-		<a
-			href="/admin/policies"
-			class={ "admin-nav-out", templ.KV("on", here == "policies") }
-			if here == "policies" {
-				aria-current="page"
-			}
-		>{ i18n.T(ctx, "policy.admin_heading") }</a>
-		<a
-			href="/admin/words"
-			class={ "admin-nav-out", templ.KV("on", here == "words") }
-			if here == "words" {
-				aria-current="page"
-			}
-		>{ i18n.T(ctx, "words.heading") }</a>
-		<a
-			href="/admin/ai"
-			class={ "admin-nav-out", templ.KV("on", here == "ai") }
-			if here == "ai" {
-				aria-current="page"
-			}
-		>{ i18n.T(ctx, "ai.heading") }</a>
-		<a
-			href="/admin/review/settings"
-			class={ "admin-nav-out", templ.KV("on", here == "review") }
-			if here == "review" {
-				aria-current="page"
-			}
-		>{ i18n.T(ctx, "review.heading") }</a>
-		<a href="/admin/reports" class="admin-nav-out">
-			{ i18n.T(ctx, "mod.tab.reports") }
-			@openReports(p)
-		</a>
-		<a href="/admin/review" class="admin-nav-out">
-			{ i18n.T(ctx, "mod.tab.review") }
-			@heldOpen(p)
-		</a>
-		<a href="/admin/bans" class="admin-nav-out">{ i18n.T(ctx, "mod.tab.bans") }</a>
-	</nav>
+			@boardSectionField(d.Sections, d.Form.Section, d.Errors)
+			@boardAccessField(d.Form, d.Errors)
+			@boardHoursField(d.Form, d.Errors)
+			@boardAnonField(d.Form.Anonymous, false)
+			@boardHelpField(d.Form.Help, false)
+			@boardHideField(d.Form.ReplyToView)
+			<div class="form-actions span-2">
+				<a class="btn btn-ghost" href="/admin/boards">{ i18n.T(ctx, "admin.cancel") }</a>
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.create") }</button>
+			</div>
+		</form>
+	}
 }
 
 // heroPanel 是"首屏插画"区块：左边预览已经保存的插画，右边是表单。
@@ -350,8 +316,8 @@ templ topicsPanel(d TopicsForm) {
 		</div>
 		<form method="post" action="/admin/topics" class="card topics-card">
 			<div class="topics-edit">
-				@field("topics", i18n.T(ctx, "topics.label"), i18n.T(ctx, "topics.hint", forum.MaxTopics, forum.MaxTopicRunes), errText(ctx, d.Errors, "topics")) {
-					<textarea id="topics" name="topics" rows="8" maxlength="12000" spellcheck="false" placeholder={ i18n.T(ctx, "topics.placeholder") }>{ d.Text }</textarea>
+				@field("topics-text", i18n.T(ctx, "topics.label"), i18n.T(ctx, "topics.hint", forum.MaxTopics, forum.MaxTopicRunes), errText(ctx, d.Errors, "topics")) {
+					<textarea id="topics-text" name="topics" rows="8" maxlength="12000" spellcheck="false" placeholder={ i18n.T(ctx, "topics.placeholder") }>{ d.Text }</textarea>
 				}
 			</div>
 			<div class="topics-now">
@@ -479,9 +445,6 @@ templ UpdatePanel(d UpdateData) {
 }
 
 templ updateInner(d UpdateData) {
-	<div class="section-title">
-		@label("admin.system", "SYSTEM")
-	</div>
 	<div class="card upd-card">
 		<dl class="upd-sys">
 			<div>
@@ -540,7 +503,7 @@ templ updateMessages(d UpdateData) {
 				<span class="muted small">{ i18n.T(ctx, "upd.backup_at", d.Last.Backup) }</span>
 			}
 			if d.Live {
-				<a class="upd-reload" href="/admin">{ i18n.T(ctx, "upd.reload") }</a>
+				<a class="upd-reload" href="/admin/update">{ i18n.T(ctx, "upd.reload") }</a>
 			}
 		</div>
 	}
@@ -634,9 +597,6 @@ templ BackupPanel(d BackupData) {
 }
 
 templ backupInner(d BackupData) {
-	<div class="section-title">
-		@label("admin.backup", "BACKUP")
-	</div>
 	<div class="card upd-card">
 		<div class="upd-body">
 			<div class="upd-row">
@@ -952,22 +912,40 @@ templ modHead(p Page, on ModTab) {
 	</nav>
 }
 
+// modFrame 是版务页的外框：管理员左边是后台的菜单，版主没有后台，只有上面一排标签。
+templ modFrame(p Page, on ModTab) {
+	@Layout(p) {
+		if p.IsAdmin() {
+			<div class="admin-wrap">
+				@adminNav(p, modNavKey(on))
+				<div class="admin-main">
+					<p class="chip-mono">MODERATION</p>
+					<h1 class="form-title">{ i18n.T(ctx, "mod.tab."+string(on)) }</h1>
+					{ children... }
+				</div>
+			</div>
+		} else {
+			<div class="narrow">
+				@modHead(p, on)
+				{ children... }
+			</div>
+		}
+	}
+}
+
 // ReportsPage 是举报队列：每层楼一张卡片，可以删除、忽略、去看看、处理作者。
 templ ReportsPage(p Page, d ReportsData) {
-	@Layout(p) {
-		<div class="narrow">
-			@modHead(p, TabReports)
-			if len(d.Groups) == 0 {
-				<p class="empty">{ i18n.T(ctx, "reports.empty") }</p>
-			} else {
-				<p class="muted mod-intro">{ d.intro(ctx) }</p>
-				<ol class="report-list">
-					for _, g := range d.Groups {
-						@reportCard(p, g)
-					}
-				</ol>
-			}
-		</div>
+	@modFrame(p, TabReports) {
+		if len(d.Groups) == 0 {
+			<p class="empty">{ i18n.T(ctx, "reports.empty") }</p>
+		} else {
+			<p class="muted mod-intro">{ d.intro(ctx) }</p>
+			<ol class="report-list">
+				for _, g := range d.Groups {
+					@reportCard(p, g)
+				}
+			</ol>
+		}
 	}
 }
 
@@ -1073,74 +1051,68 @@ templ reportCard(p Page, g forum.ReportGroup) {
 
 // BansPage 是封禁名单：现在被禁言或封禁的人，可以解除。
 templ BansPage(p Page, d BansData) {
-	@Layout(p) {
-		<div class="narrow">
-			@modHead(p, TabBans)
-			if len(d.Users) == 0 {
-				<p class="empty">{ i18n.T(ctx, "bans.empty") }</p>
-			} else {
-				<p class="muted mod-intro">{ i18n.T(ctx, "bans.intro") }</p>
-				<div class="card table-wrap">
-					<table class="table bans">
-						<thead>
-							<tr>
-								<th>{ i18n.T(ctx, "bans.user") }</th>
-								<th>{ i18n.T(ctx, "bans.kind") }</th>
-								<th>{ i18n.T(ctx, "ban.until_label") }</th>
-								<th>{ i18n.T(ctx, "ban.reason_label") }</th>
-								<th>{ i18n.T(ctx, "ban.by_label") }</th>
-								<th></th>
-							</tr>
-						</thead>
-						<tbody>
-							for _, u := range d.Users {
-								if b := banOf(u); b != nil {
-									<tr>
-										<td>
-											<span class="bans-user">
-												<span class={ avatarClass(u.Username) + " av-sm" } aria-hidden="true">{ initial(u.Username) }</span>
-												<a href={ templ.SafeURL(userURL(u.Username) + "#ban") }>{ u.Username }</a>
-											</span>
-										</td>
-										<td><span class="tag tag-warn">{ i18n.T(ctx, banKindKey(b)) }</span></td>
-										<td class="bak-nowrap">{ banUntil(ctx, b) }</td>
-										<td class="bans-reason">{ b.Reason }</td>
-										<td class="bak-nowrap">
-											if by := d.by(u); by != nil {
-												@userLink(by)
-											}
-											if b.At != nil {
-												<span class="muted bans-at">{ bakTime(*b.At) }</span>
-											}
-										</td>
-										<td>
-											if d.canLift(u) {
-												<form method="post" action={ liftURL(u.Username) } class="bak-act">
-													<input type="hidden" name="next" value="/admin/bans"/>
-													<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "ban.lift") }</button>
-												</form>
-											}
-										</td>
-									</tr>
-								}
+	@modFrame(p, TabBans) {
+		if len(d.Users) == 0 {
+			<p class="empty">{ i18n.T(ctx, "bans.empty") }</p>
+		} else {
+			<p class="muted mod-intro">{ i18n.T(ctx, "bans.intro") }</p>
+			<div class="card table-wrap">
+				<table class="table bans">
+					<thead>
+						<tr>
+							<th>{ i18n.T(ctx, "bans.user") }</th>
+							<th>{ i18n.T(ctx, "bans.kind") }</th>
+							<th>{ i18n.T(ctx, "ban.until_label") }</th>
+							<th>{ i18n.T(ctx, "ban.reason_label") }</th>
+							<th>{ i18n.T(ctx, "ban.by_label") }</th>
+							<th></th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, u := range d.Users {
+							if b := banOf(u); b != nil {
+								<tr>
+									<td>
+										<span class="bans-user">
+											<span class={ avatarClass(u.Username) + " av-sm" } aria-hidden="true">{ initial(u.Username) }</span>
+											<a href={ templ.SafeURL(userURL(u.Username) + "#ban") }>{ u.Username }</a>
+										</span>
+									</td>
+									<td><span class="tag tag-warn">{ i18n.T(ctx, banKindKey(b)) }</span></td>
+									<td class="bak-nowrap">{ banUntil(ctx, b) }</td>
+									<td class="bans-reason">{ b.Reason }</td>
+									<td class="bak-nowrap">
+										if by := d.by(u); by != nil {
+											@userLink(by)
+										}
+										if b.At != nil {
+											<span class="muted bans-at">{ bakTime(*b.At) }</span>
+										}
+									</td>
+									<td>
+										if d.canLift(u) {
+											<form method="post" action={ liftURL(u.Username) } class="bak-act">
+												<input type="hidden" name="next" value="/admin/bans"/>
+												<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "ban.lift") }</button>
+											</form>
+										}
+									</td>
+								</tr>
 							}
-						</tbody>
-					</table>
-				</div>
-			}
-		</div>
+						}
+					</tbody>
+				</table>
+			</div>
+		}
 	}
 }
 
 // ModLogPage 是管理日志页，版主和管理员都能看。
 templ ModLogPage(p Page, d ModLogData) {
-	@Layout(p) {
-		<div class="narrow">
-			@modHead(p, TabLog)
-			<p class="muted mod-intro">{ i18n.T(ctx, "log.intro") }</p>
-			@modLogTable(d.Logs)
-			@Pager(logPrev(d), logNext(d), "")
-		</div>
+	@modFrame(p, TabLog) {
+		<p class="muted mod-intro">{ i18n.T(ctx, "log.intro") }</p>
+		@modLogTable(d.Logs)
+		@Pager(logPrev(d), logNext(d), "")
 	}
 }
 

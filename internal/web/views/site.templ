@@ -5,14 +5,14 @@ import (
 	"sunkenstar/internal/theme"
 )
 
-// SiteAdminPage 是后台的"站点"：站名、简介、默认风格和配色，保存以后马上生效。
+// SiteAdminPage 是后台的"站名和外观"：站名、简介、默认风格和配色，保存以后马上生效。
 templ SiteAdminPage(p Page, d SiteData) {
 	@Layout(p) {
 		<div class="admin-wrap">
 			@adminNav(p, "site")
 			<div class="admin-main site-admin">
 				<p class="chip-mono">SITE</p>
-				<h1 class="form-title">{ i18n.T(ctx, "admin.site") }</h1>
+				<h1 class="form-title">{ i18n.T(ctx, "admin.site_page") }</h1>
 				if d.Done {
 					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
 				}

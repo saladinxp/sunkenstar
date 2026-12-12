@@ -170,7 +170,7 @@ func TestPasskeys(t *testing.T) {
 	e.do(carol, "POST", "/register", url.Values{"username": {"carol"}, "email": {"carol@example.com"}, "password": {"password-carol"}}, map[string]string{"X-Forwarded-For": "198.51.100.3"})
 
 	// 用 IP 打开时用不了 Passkey：设置页说明原因，登录页没有入口。
-	_, page := e.do(carol, "GET", "/settings", nil, nil)
+	_, page := e.do(carol, "GET", "/settings/login", nil, nil)
 	if !strings.Contains(page, "Passkey 要用域名、通过 HTTPS 打开网站才能用") || strings.Contains(page, "data-passkey-add") {
 		t.Fatal("用 IP 访问时不能添加 Passkey")
 	}
@@ -178,7 +178,7 @@ func TestPasskeys(t *testing.T) {
 		t.Fatal("用 IP 访问时登录页没有 Passkey 入口")
 	}
 	// localhost 可以。
-	if _, page = e.do(alice, "GET", "/settings", nil, local); !strings.Contains(page, "data-passkey-add") || !strings.Contains(page, "还没有添加 Passkey。") {
+	if _, page = e.do(alice, "GET", "/settings/login", nil, local); !strings.Contains(page, "data-passkey-add") || !strings.Contains(page, "还没有添加 Passkey。") {
 		t.Fatalf("localhost 上应该能添加 Passkey：%.600s", page)
 	}
 	if _, page = e.do(e.client(false), "GET", "/login", nil, local); !strings.Contains(page, "data-passkey-login") {
@@ -219,14 +219,14 @@ func TestPasskeys(t *testing.T) {
 	key := newSoftKey(t)
 	cred := key.create(t, b, origin)
 	res, b = e.post(alice, "/settings/passkeys", "198.51.100.12", "application/json", cred)
-	if res.StatusCode != http.StatusOK || jsonField(t, b, "redirect") != "/settings?added=1#passkeys" {
+	if res.StatusCode != http.StatusOK || jsonField(t, b, "redirect") != "/settings/login?added=1#passkeys" {
 		t.Fatalf("添加 Passkey：%d %s", res.StatusCode, b)
 	}
 	// 同一道题不能用两次。
 	if res, b = e.post(alice, "/settings/passkeys", "198.51.100.12", "application/json", cred); res.StatusCode != http.StatusBadRequest || !strings.Contains(jsonField(t, b, "error"), "等太久了") {
 		t.Fatalf("重复提交：%d %s", res.StatusCode, b)
 	}
-	_, page = e.do(alice, "GET", "/settings?added=1", nil, local)
+	_, page = e.do(alice, "GET", "/settings/login?added=1", nil, local)
 	if !strings.Contains(page, "<b>我的手机</b>") || !strings.Contains(page, "还没用过") || !strings.Contains(page, "添加好了") {
 		t.Fatal("设置页应该列出刚加的 Passkey")
 	}
@@ -258,7 +258,7 @@ func TestPasskeys(t *testing.T) {
 	if _, page = e.do(guest, "GET", "/", nil, local); !strings.Contains(page, `class="nav-user" href="/u/`+au.Username+`"`) {
 		t.Fatal("Passkey 登录以后应该是 alice")
 	}
-	if _, page = e.do(guest, "GET", "/settings", nil, local); !strings.Contains(page, "上次使用") {
+	if _, page = e.do(guest, "GET", "/settings/login", nil, local); !strings.Contains(page, "上次使用") {
 		t.Fatal("登录以后记下最近使用时间")
 	}
 
@@ -315,7 +315,7 @@ func TestPasskeys(t *testing.T) {
 	if res, _ = e.do(carol, "POST", del, url.Values{}, nil); res.StatusCode != http.StatusNotFound {
 		t.Fatalf("carol 不能删 alice 的 Passkey：%d", res.StatusCode)
 	}
-	if res, _ = e.do(alice, "POST", del, url.Values{}, local); res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/settings?removed=1#passkeys" {
+	if res, _ = e.do(alice, "POST", del, url.Values{}, local); res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/settings/login?removed=1#passkeys" {
 		t.Fatalf("删除：%d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	_, b = e.post(other, "/login/passkey/options", "198.51.100.32", form, "")

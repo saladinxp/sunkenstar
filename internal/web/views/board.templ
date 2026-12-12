@@ -45,7 +45,7 @@ templ boardAnonField(on bool, editing bool) {
 templ BoardEditPage(p Page, d BoardEditData) {
 	@Layout(p) {
 		<div class="admin-wrap">
-			@adminNav(p, "board")
+			@adminNav(p, "boards")
 			<div class="admin-main">
 				<p class="chip-mono">BOARD / { d.Board.Slug }</p>
 				<h1 class="form-title">{ i18n.T(ctx, "admin.board_edit", d.Board.Name) }</h1>
@@ -73,7 +73,7 @@ templ BoardEditPage(p Page, d BoardEditData) {
 					@boardHelpField(d.Form.Help, true)
 					@boardHideField(d.Form.ReplyToView)
 					<div class="form-actions span-2">
-						<a class="btn btn-ghost" href="/admin#boards">{ i18n.T(ctx, "admin.cancel") }</a>
+						<a class="btn btn-ghost" href="/admin/boards">{ i18n.T(ctx, "admin.cancel") }</a>
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "admin.save") }</button>
 					</div>
 				</form>

@@ -10,30 +10,27 @@ import (
 
 // ReviewPage 是审核队列：先来的在前，每条一张卡片，可以通过、写理由驳回、去处理作者。
 templ ReviewPage(p Page, d ReviewData) {
-	@Layout(p) {
-		<div class="narrow">
-			@modHead(p, TabReview)
-			if d.Done != "" {
-				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "review.done_"+d.Done) }</p>
-			}
-			if !d.Settings.On() && p.IsAdmin() {
-				<p class="callout callout-row review-off">
-					<span>{ i18n.T(ctx, "review.off_note") }</span>
-					<a class="btn btn-sm" href="/admin/review/settings">{ i18n.T(ctx, "review.settings_link") }</a>
-				</p>
-			}
-			if len(d.Items) == 0 {
-				<p class="empty">{ i18n.T(ctx, "review.empty") }</p>
-			} else {
-				<p class="muted mod-intro">{ i18n.T(ctx, "review.intro") }</p>
-				<ol class="report-list held-list">
-					for _, c := range d.Items {
-						@HeldCardItem(c)
-					}
-				</ol>
-				@Pager(d.prevURL(), d.nextURL(), "")
-			}
-		</div>
+	@modFrame(p, TabReview) {
+		if d.Done != "" {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "review.done_"+d.Done) }</p>
+		}
+		if !d.Settings.On() && p.IsAdmin() {
+			<p class="callout callout-row review-off">
+				<span>{ i18n.T(ctx, "review.off_note") }</span>
+				<a class="btn btn-sm" href="/admin/review/settings">{ i18n.T(ctx, "review.settings_link") }</a>
+			</p>
+		}
+		if len(d.Items) == 0 {
+			<p class="empty">{ i18n.T(ctx, "review.empty") }</p>
+		} else {
+			<p class="muted mod-intro">{ i18n.T(ctx, "review.intro") }</p>
+			<ol class="report-list held-list">
+				for _, c := range d.Items {
+					@HeldCardItem(c)
+				}
+			</ol>
+			@Pager(d.prevURL(), d.nextURL(), "")
+		}
 	}
 }
 

@@ -120,7 +120,7 @@ func TestAISettings(t *testing.T) {
 
 	res, html := e.do(admin, "GET", "/admin/ai", nil, nil)
 	expect(t, res, 200)
-	contains(t, "没接过时的页面", html, `value="deepseek" checked`, `data-p="glm"`, "没接", `href="/admin/ai" class="admin-nav-out on" aria-current="page"`)
+	contains(t, "没接过时的页面", html, `value="deepseek" checked`, `data-p="glm"`, "没接", `href="/admin/ai" class="on" aria-current="page"`)
 	notContains(t, "没接过时的页面", html, `action="/admin/ai/rules`, `action="/admin/ai/off"`, `action="/admin/ai/test`)
 	if cc := res.Header.Get("Cache-Control"); !strings.Contains(cc, "no-store") {
 		t.Errorf("设置页不该留在浏览器缓存里：%q", cc)

@@ -155,12 +155,15 @@ func (s *Server) renderConfirm(w http.ResponseWriter, r *http.Request, u *ent.Us
 	}
 	d := views.ConfirmData{User: u, What: i18n.T(ctx, what), Action: r.URL.RequestURI(), Back: "/settings", Code: tf != nil, Errors: errs}
 	switch path := r.URL.EscapedPath(); {
-	case strings.HasPrefix(path, "/admin/backup"):
-		d.Back = "/admin#backup"
-		d.Action += "#backup" // 迁移令牌显示在后台页的中间
+	case strings.HasPrefix(path, "/admin/backup"): // /admin/backups/… 也回到备份那一页
+		d.Back = "/admin/backup"
 	case strings.HasPrefix(path, "/admin/"): // /admin/api、/admin/mail/off 这些回到那一页
 		page, _, _ := strings.Cut(path[len("/admin/"):], "/")
 		d.Back = "/admin/" + page
+	case strings.HasPrefix(path, "/settings/2fa"):
+		d.Back = "/settings/security"
+	case strings.HasPrefix(path, "/settings/"), strings.HasPrefix(path, "/oauth/"): // Passkey、密码、手机号、第三方账号
+		d.Back = "/settings/login"
 	case strings.HasPrefix(path, "/u/"):
 		d.Back = path[:strings.LastIndexByte(path, '/')]
 	}
@@ -201,7 +204,7 @@ func (s *Server) oauthReady(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
-	http.Redirect(w, r, "/settings?confirmed=1#oauth", http.StatusSeeOther)
+	http.Redirect(w, r, "/settings/login?confirmed=1#oauth", http.StatusSeeOther)
 }
 
 // proveSession 记下一个刚建好的会话：刚登录的人不用再确认。

@@ -212,15 +212,15 @@ func TestFollowPages(t *testing.T) {
 	expect(t, res, http.StatusForbidden)
 
 	// 设置页的屏蔽名单，取消屏蔽以后回到设置页。
-	_, html = e.do(alice, "GET", "/settings", nil, nil)
+	_, html = e.do(alice, "GET", "/settings/privacy", nil, nil)
 	contains(t, "设置页的屏蔽名单", html, `id="blocked"`, `href="/u/bob" class="block-who"`, `name="next" value="settings"`)
-	_, html = e.do(carol, "GET", "/settings", nil, nil)
+	_, html = e.do(carol, "GET", "/settings/privacy", nil, nil)
 	contains(t, "没有屏蔽谁", html, "没有屏蔽任何人")
 	res, _ = e.do(alice, "POST", "/u/bob/block", url.Values{"on": {"0"}, "next": {"settings"}}, nil)
-	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/settings?unblocked=1#blocked" {
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/settings/privacy?unblocked=1#blocked" {
 		t.Fatalf("从设置页取消屏蔽回到设置页，得到 %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
-	_, html = e.do(alice, "GET", "/settings?unblocked=1", nil, nil)
+	_, html = e.do(alice, "GET", "/settings/privacy?unblocked=1", nil, nil)
 	contains(t, "取消屏蔽的提示", html, "已取消屏蔽", "没有屏蔽任何人")
 	_, html = e.do(alice, "GET", "/", nil, nil)
 	contains(t, "取消屏蔽以后", html, "bob 的新主题")

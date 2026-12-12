@@ -295,20 +295,20 @@ func TestConfirmDownload(t *testing.T) {
 	clk.off.Add(int64(16 * time.Minute))
 	res, page := e.do(admin, "GET", path, nil, nil)
 	expect(t, res, http.StatusForbidden)
-	contains(t, "确认页", page, "下载备份", `action="`+path+`#backup"`, `href="/admin#backup"`)
+	contains(t, "确认页", page, "下载备份", `action="`+path+`"`, `href="/admin/backup"`)
 	if cd := res.Header.Get("Content-Disposition"); cd != "" {
 		t.Fatalf("还没确认就给了文件：%q", cd)
 	}
 	res, _ = e.do(admin, "POST", path, url.Values{"confirm_password": {"password-阿猫"}}, nil)
-	goesTo(t, "确认完", res, "/admin?ready="+name+"#backup")
-	_, page = e.do(admin, "GET", "/admin?ready="+name, nil, nil)
+	goesTo(t, "确认完", res, "/admin/backup?ready="+name)
+	_, page = e.do(admin, "GET", "/admin/backup?ready="+name, nil, nil)
 	contains(t, "后台", page, "确认好了", `<a href="`+path+`">下载 `+name)
 	res, _ = e.do(admin, "GET", path, nil, nil)
 	expect(t, res, http.StatusOK)
 	if !strings.Contains(res.Header.Get("Content-Disposition"), name) {
 		t.Fatal("应该下载了")
 	}
-	_, page = e.do(admin, "GET", "/admin?ready=../x", nil, nil)
+	_, page = e.do(admin, "GET", "/admin/backup?ready=../x", nil, nil)
 	lacksText(t, "乱写的名字", page, "确认好了")
 }
 
@@ -358,10 +358,10 @@ func TestConfirmOAuth(t *testing.T) {
 	clk.off.Add(int64(16 * time.Minute))
 	res, page := e.do(admin, "GET", "/oauth/github?next=%2Fsettings", nil, nil)
 	expect(t, res, http.StatusForbidden)
-	contains(t, "管理员绑定", page, "绑定第三方账号", "confirm_password", `href="/settings"`)
+	contains(t, "管理员绑定", page, "绑定第三方账号", "confirm_password", `href="/settings/login"`)
 	res, _ = e.do(admin, "POST", "/oauth/github", url.Values{"confirm_password": {"password-阿猫"}}, nil)
-	goesTo(t, "确认完", res, "/settings?confirmed=1#oauth")
-	_, page = e.do(admin, "GET", "/settings?confirmed=1", nil, nil)
+	goesTo(t, "确认完", res, "/settings/login?confirmed=1#oauth")
+	_, page = e.do(admin, "GET", "/settings/login?confirmed=1", nil, nil)
 	contains(t, "设置页", page, "再点一次绑定")
 	for what, c := range map[string]*http.Client{"确认过的管理员": admin, "普通用户": alice, "游客登录": e.client(false)} {
 		res, _ = e.do(c, "GET", "/oauth/github", nil, nil)

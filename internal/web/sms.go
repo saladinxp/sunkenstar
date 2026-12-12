@@ -450,7 +450,7 @@ func (s *Server) smsLimitSave(w http.ResponseWriter, r *http.Request) {
 	err := s.svc.SetSMSLimit(r.Context(), currentUser(r.Context()), n)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
-		s.renderAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.AdminData) { d.SMS.Errors, d.SMS.LimitInput = fe, in })
+		s.renderSignin(w, r, http.StatusUnprocessableEntity, func(d *views.SigninData) { d.SMS.Errors, d.SMS.LimitInput = fe, in })
 		return
 	}
 	if err != nil {
@@ -458,7 +458,7 @@ func (s *Server) smsLimitSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("改了一天最多发几条短信", "limit", n)
-	redirect(w, r, "/admin?sms=saved#sms")
+	redirect(w, r, "/admin/signin?sms=saved#sms")
 }
 
 // smsTest 往填的手机号发一条真的短信，当场看结果。没发出去时显示对方的原话，好照着改配置。
@@ -481,7 +481,7 @@ func (s *Server) smsTest(w http.ResponseWriter, r *http.Request) {
 		msg = i18n.T(ctx, key)
 	}
 	if !isHTMX(r) {
-		s.renderAdmin(w, r, http.StatusOK, func(d *views.AdminData) { d.SMS.Tested, d.SMS.TestErr, d.SMS.TestPhone = true, msg, in })
+		s.renderSignin(w, r, http.StatusOK, func(d *views.SigninData) { d.SMS.Tested, d.SMS.TestErr, d.SMS.TestPhone = true, msg, in })
 		return
 	}
 	s.render(w, r, http.StatusOK, views.SMSTestResult(msg))

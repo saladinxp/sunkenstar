@@ -115,7 +115,7 @@ func (s *Server) block(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.PostFormValue("next") == "settings" {
-		redirect(w, r, "/settings?unblocked=1#blocked")
+		redirect(w, r, "/settings/privacy?unblocked=1#blocked")
 		return
 	}
 	redirect(w, r, views.UserURL(target.Username))

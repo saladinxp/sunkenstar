@@ -222,7 +222,7 @@ func TestOAuth(t *testing.T) {
 		t.Fatalf("登录：%s", where(res))
 	}
 	// 没有密码：设置页是"设置密码"，不要当前密码；GitHub 显示已绑定。
-	_, page = e.do(octo2, "GET", "/settings", nil, nil)
+	_, page = e.do(octo2, "GET", "/settings/login", nil, nil)
 	if !strings.Contains(page, "设置密码") || strings.Contains(page, `id="pw-current"`) || !strings.Contains(page, "已绑定 octo.cat") {
 		t.Fatalf("没有密码的设置页：%.2000s", page)
 	}
@@ -241,13 +241,13 @@ func TestOAuth(t *testing.T) {
 		t.Fatalf("密码太短：%d", res.StatusCode)
 	}
 	res, _ = e.do(octo2, "POST", "/settings/password", url.Values{"new_password": {"octo-password"}}, at("198.51.101.4"))
-	if where(res) != "/settings?password=set#password" {
+	if where(res) != "/settings/login?password=set#password" {
 		t.Fatalf("设密码：%d %s", res.StatusCode, where(res))
 	}
 	if _, page = e.do(octo, "GET", "/", nil, nil); strings.Contains(page, `data-live="/live"`) {
 		t.Fatal("改了密码，别的设备上退出")
 	}
-	_, page = e.do(octo2, "GET", "/settings?password=set", nil, nil)
+	_, page = e.do(octo2, "GET", "/settings/login?password=set", nil, nil)
 	if !strings.Contains(page, "密码设好了") || !strings.Contains(page, `id="pw-current"`) || !strings.Contains(page, "修改密码") {
 		t.Fatal("设好密码以后还登录着，改密码要填当前密码")
 	}
@@ -302,16 +302,16 @@ func TestOAuth(t *testing.T) {
 	}
 
 	// ---- alice 绑定 Google，之后能用它登录 ----
-	_, page = e.do(alice, "GET", "/settings", nil, nil)
+	_, page = e.do(alice, "GET", "/settings/login", nil, nil)
 	if !strings.Contains(page, `href="/oauth/google"`) || !strings.Contains(page, "还没绑定") {
 		t.Fatal("设置页能绑定")
 	}
 	cb = fake.authorize(start(alice, "/oauth/google", "198.51.101.2"), map[string]any{"sub": "g-1", "email": "alice@example.com", "email_verified": "true", "name": "Alice"}, nil)
 	res, _ = e.do(alice, "GET", cb, nil, nil)
-	if where(res) != "/settings?linked=google#oauth" {
+	if where(res) != "/settings/login?linked=google#oauth" {
 		t.Fatalf("绑定：%s", where(res))
 	}
-	if _, page = e.do(alice, "GET", "/settings?linked=google", nil, nil); !strings.Contains(page, "绑定好了，以后可以用 Google 登录。") || !strings.Contains(page, "已绑定 alice@example.com") {
+	if _, page = e.do(alice, "GET", "/settings/login?linked=google", nil, nil); !strings.Contains(page, "绑定好了，以后可以用 Google 登录。") || !strings.Contains(page, "已绑定 alice@example.com") {
 		t.Fatal("绑定好了")
 	}
 	a2 := e.client(false)
@@ -322,10 +322,10 @@ func TestOAuth(t *testing.T) {
 	// 别人的 GitHub 不能绑。
 	cb = fake.authorize(start(alice, "/oauth/github", "198.51.101.2"), map[string]any{"id": 1001, "login": "octo.cat"}, []any{})
 	res, _ = e.do(alice, "GET", cb, nil, nil)
-	if where(res) != "/settings?e=taken#oauth" {
+	if where(res) != "/settings/login?e=taken#oauth" {
 		t.Fatalf("绑别人的账号：%s", where(res))
 	}
-	if _, page = e.do(alice, "GET", "/settings?e=taken", nil, nil); !strings.Contains(page, "这个第三方账号已经绑定了本站的另一个用户。") {
+	if _, page = e.do(alice, "GET", "/settings/login?e=taken", nil, nil); !strings.Contains(page, "这个第三方账号已经绑定了本站的另一个用户。") {
 		t.Fatal("说明已经被别人绑定")
 	}
 	// 出发时登录着，回来时已经退出：不能绑到别人身上。
@@ -337,7 +337,7 @@ func TestOAuth(t *testing.T) {
 	}
 	// 解绑。
 	res, _ = e.do(a2, "POST", "/settings/oauth/google/unlink", url.Values{}, nil)
-	if where(res) != "/settings?unlinked=google#oauth" {
+	if where(res) != "/settings/login?unlinked=google#oauth" {
 		t.Fatalf("解绑：%d %s", res.StatusCode, where(res))
 	}
 	if res, _ := e.do(a2, "POST", "/settings/oauth/google/unlink", url.Values{}, nil); res.StatusCode != http.StatusNotFound {

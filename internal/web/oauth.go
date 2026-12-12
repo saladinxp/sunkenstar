@@ -170,7 +170,7 @@ func oauthBack(w http.ResponseWriter, r *http.Request, link bool, next, code str
 		q.Set("e", code)
 	}
 	if link {
-		to := "/settings"
+		to := "/settings/login"
 		if len(q) > 0 {
 			to += "?" + q.Encode()
 		}
@@ -324,7 +324,7 @@ func (s *Server) finishIdentity(w http.ResponseWriter, r *http.Request, cer *cer
 			s.serverError(w, r, err)
 			return
 		}
-		http.Redirect(w, r, "/settings?linked="+in.Provider+identityAnchor(in.Provider), http.StatusSeeOther)
+		http.Redirect(w, r, "/settings/login?linked="+in.Provider+identityAnchor(in.Provider), http.StatusSeeOther)
 		return
 	}
 	if u != nil {
@@ -622,7 +622,7 @@ func (s *Server) oauthUnlink(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/settings?unlinked="+url.QueryEscape(provider)+identityAnchor(provider), http.StatusSeeOther)
+	http.Redirect(w, r, "/settings/login?unlinked="+url.QueryEscape(provider)+identityAnchor(provider), http.StatusSeeOther)
 }
 
 // setPassword 是 POST /settings/password：改密码，没有密码的人设一个。改完以后别的设备都退出，这里重新登录。
@@ -663,5 +663,5 @@ func (s *Server) setPassword(w http.ResponseWriter, r *http.Request) {
 	if had {
 		done = "1"
 	}
-	http.Redirect(w, r, "/settings?password="+done+"#password", http.StatusSeeOther)
+	http.Redirect(w, r, "/settings/login?password="+done+"#password", http.StatusSeeOther)
 }

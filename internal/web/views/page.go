@@ -1349,6 +1349,7 @@ func providerText(ctx context.Context, key, provider string, args ...any) string
 
 // SettingsData 是账号设置页。
 type SettingsData struct {
+	Tab         SettingsTab // 现在在哪一页
 	Passkeys    []*ent.Passkey
 	Blocked     []*ent.Block // 屏蔽的人（带着被屏蔽的人）
 	PasskeyOK   bool         // 这个地址上能用 Passkey
@@ -1642,28 +1643,36 @@ func roleOptions() []user.Role { return forum.Roles }
 
 func roleLabel(r user.Role) string { return "role." + string(r) }
 
-// AdminData 是管理页。
+// AdminData 是后台的首页。
 type AdminData struct {
-	Logs      []*ent.ModLog // 最近的管理日志
-	Stats     forum.Stats
+	Stats      forum.Stats
+	Checks     []AdminCheck  // 运行状况
+	Logs       []*ent.ModLog // 最近的管理日志
+	Welcome    bool          // 刚装好：顶部显示接下来可以做什么
+	ConfigFile string        // 配置文件的位置
+}
+
+// BoardsData 是后台的"版块和分区"，新建版块的页面也用它。
+type BoardsData struct {
 	Boards    []*ent.Board
 	Sections  []*ent.Section      // 所有分区，空的也有
 	Section   SectionForm         // 没保存成的分区
 	BoardMods map[int][]*ent.User // 每个版块的版块版主
-	DB        string
-	Form      BoardForm
+	Form      BoardForm           // 新建版块的表单
 	Errors    map[string]string
 	Palette   []string
-	Update    UpdateData
-	Backup    BackupData
-	SMS       SMSData
-	OAuth     []OAuthStatus
+}
 
+// FrontData 是后台的"首页展示"。
+type FrontData struct {
 	Hero   HeroForm
 	Topics TopicsForm
+}
 
-	Welcome    bool   // 刚装好：顶部显示接下来可以做什么
-	ConfigFile string // 配置文件的位置
+// SigninData 是后台的"第三方和短信登录"。
+type SigninData struct {
+	SMS   SMSData
+	OAuth []OAuthStatus
 }
 
 // HeroForm 是管理页"首屏插画"区块。Form 是表单里的值（当前设置，或者刚提交、没通过校验的值），
@@ -1805,7 +1814,7 @@ func bakTime(t time.Time) string { return t.Local().Format("2006-01-02 15:04") }
 func bakClock(t time.Time) string { return t.Local().Format("15:04") }
 
 // BackupReadyURL 是确认完身份以后回到后台，放着下载 name 的链接。
-func BackupReadyURL(name string) string { return "/admin?ready=" + url.QueryEscape(name) + "#backup" }
+func BackupReadyURL(name string) string { return "/admin/backup?ready=" + url.QueryEscape(name) }
 
 func bakURL(name string) string { return "/admin/backups/" + url.PathEscape(name) }
 

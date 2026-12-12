@@ -55,7 +55,7 @@ func TestHeroArtAdmin(t *testing.T) {
 	if !strings.Contains(page, `class="m-hero"`) || !strings.Contains(page, `class="m-art"`) || strings.Contains(page, "m-illust") {
 		t.Fatal("没设置插画时首屏应该是默认的图案")
 	}
-	_, page = e.do(admin, "GET", "/admin", nil, nil)
+	_, page = e.do(admin, "GET", "/admin/front", nil, nil)
 	for _, want := range []string{`id="hero"`, `action="/admin/hero"`, `enctype="multipart/form-data"`, `name="file" type="file"`, "还没放插画", `value="side" checked`, `value="top" checked`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("管理页的首屏插画区块里应该有 %s", want)
@@ -78,7 +78,7 @@ func TestHeroArtAdmin(t *testing.T) {
 		"credit": "星野", "credit_url": "https://example.com/@hoshino",
 	}, pic)
 	expect(t, res, http.StatusSeeOther)
-	if loc := res.Header.Get("Location"); loc != "/admin#hero" {
+	if loc := res.Header.Get("Location"); loc != "/admin/front#hero" {
 		t.Fatalf("保存后应该回到管理页的区块：%q", loc)
 	}
 	art, err := e.svc.HeroArt(ctx)
@@ -132,7 +132,7 @@ func TestHeroArtAdmin(t *testing.T) {
 	}
 
 	// 管理页：预览已经保存的插画，表单里是当前设置，有“去掉插画”。
-	_, page = e.do(admin, "GET", "/admin", nil, nil)
+	_, page = e.do(admin, "GET", "/admin/front", nil, nil)
 	for _, want := range []string{`class="hero-preview art-cover focus-center"`, `value="` + art.Image + `"`, `value="cover" checked`, `value="center" checked`, `value="星野"`, `formaction="/admin/hero/remove"`} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("管理页应该有 %s", want)
@@ -221,7 +221,7 @@ func TestHeroArtNoUpload(t *testing.T) {
 	admin := e.client(false)
 	e.do(admin, "POST", "/register", url.Values{"username": {"站长"}, "email": {"a@example.com"}, "password": {"password-1"}}, nil)
 
-	_, page := e.do(admin, "GET", "/admin", nil, nil)
+	_, page := e.do(admin, "GET", "/admin/front", nil, nil)
 	if strings.Contains(page, `type="file"`) || !strings.Contains(page, "没开图片上传") {
 		t.Fatal("没开上传时不显示选文件，提示用图床")
 	}

@@ -130,6 +130,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /login/passkey/options", s.loginPasskeyOptions)
 	mux.HandleFunc("POST /login/passkey", s.loginPasskey)
 	mux.HandleFunc("GET /settings", s.requireUser(s.settingsPage))
+	for _, t := range views.SettingsTabs {
+		mux.HandleFunc("GET /settings/"+string(t), s.requireUser(s.settingsPage))
+	}
 	mux.HandleFunc("POST /settings/passkeys/options", s.requireUser(s.confirmNoPassword("confirm.passkey", s.passkeyOptions)))
 	mux.HandleFunc("POST /settings/passkeys", s.requireUser(s.passkeyAdd))
 	mux.HandleFunc("POST /settings/passkeys/{id}/delete", s.requireUser(s.passkeyDelete))
@@ -182,6 +185,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /density/{density}", s.setDensity)
 
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.admin))
+	mux.HandleFunc("GET /admin/boards", s.requireAdmin(s.boardsAdmin))
+	mux.HandleFunc("GET /admin/boards/new", s.requireAdmin(s.boardNew))
+	mux.HandleFunc("GET /admin/front", s.requireAdmin(s.frontAdmin))
+	mux.HandleFunc("GET /admin/signin", s.requireAdmin(s.signinAdmin))
 	mux.HandleFunc("POST /admin/sections", s.requireAdmin(s.createSection))
 	mux.HandleFunc("POST /admin/sections/{id}", s.requireAdmin(s.updateSection))
 	mux.HandleFunc("POST /admin/sections/{id}/delete", s.requireAdmin(s.deleteSection))
@@ -1455,69 +1462,6 @@ func (s *Server) setPref(w http.ResponseWriter, r *http.Request, name, value str
 
 // ---- 管理 ----
 
-func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
-	ready := r.URL.Query().Get("ready")
-	if _, err := s.bak.Path(ready); err != nil {
-		ready = ""
-	}
-	s.renderAdmin(w, r, http.StatusOK, func(d *views.AdminData) { d.Backup.Ready = ready })
-}
-
-// renderAdmin 显示管理页。fill 改动默认的数据：没通过校验的表单、刚生成的迁移令牌等，可以为 nil。
-func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.AdminData)) {
-	ctx := r.Context()
-	stats, err := s.cachedStats(ctx)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	boards, err := s.svc.Boards(ctx)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	secs, err := s.svc.Sections(ctx)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	logs, _, err := s.svc.ModLogs(ctx, 1, 10)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	mods, err := s.svc.AllBoardMods(ctx)
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	art, err := s.svc.HeroArt(ctx)
-	if err != nil {
-		s.log.Error("读首屏插画设置失败", "err", err)
-	}
-	d := views.AdminData{
-		Stats: *stats, Boards: boards, Sections: secs, BoardMods: mods, DB: s.svc.Dialect(),
-		Form: views.BoardForm{Color: "ink", Week: forum.WeekText(forum.DefaultWeek())}, Palette: forum.Palette,
-		Update: s.updateData(),
-		Backup: s.backupData(r),
-		SMS:    s.smsData(r),
-		OAuth:  s.oauthStatus(),
-		Logs:   logs,
-		Hero:   views.HeroForm{Form: art, Saved: art, Upload: s.uploadEnabled(), MaxMB: s.cfg.UploadMaxMB},
-		Topics: s.topicsForm(ctx),
-
-		Welcome:    r.Method == http.MethodGet && r.URL.Query().Get("welcome") == "1",
-		ConfigFile: s.configFile(),
-	}
-	if fill != nil {
-		fill(&d)
-	}
-	if d.Form.Position == 0 {
-		d.Form.Position = (len(boards) + 1) * 10
-	}
-	s.render(w, r, status, views.AdminPage(s.page(r, i18n.T(ctx, "admin.heading")), d))
-}
-
 // configFile 是配置文件的绝对路径，给管理员看。
 func (s *Server) configFile() string {
 	if abs, err := filepath.Abs(s.cfg.File); err == nil {
@@ -1534,14 +1478,14 @@ func (s *Server) createBoard(w http.ResponseWriter, r *http.Request) {
 	_, err := s.svc.CreateBoardIn(r.Context(), boardInput(form))
 	var fe forum.FormError
 	if errors.As(err, &fe) {
-		s.renderAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.AdminData) { d.Form, d.Errors = form, fe })
+		s.renderBoardNew(w, r, http.StatusUnprocessableEntity, form, fe)
 		return
 	}
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/admin", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/boards", http.StatusSeeOther)
 }
 
 // boardEdit 是修改版块的页面。
@@ -1687,7 +1631,7 @@ func (s *Server) boardMods(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, "/admin/boards/"+strconv.Itoa(b.ID)+"#mods")
 }
 
-// boardUpdate 保存版块的修改，回到管理页的版块列表。
+// boardUpdate 保存版块的修改，回到后台的版块列表。
 func (s *Server) boardUpdate(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	if !ok {
@@ -1716,7 +1660,7 @@ func (s *Server) boardUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.forgetShared() // 权限可能改了
-	http.Redirect(w, r, "/admin#boards", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/boards", http.StatusSeeOther)
 }
 
 // ---- 在线升级 ----
@@ -1736,14 +1680,14 @@ func (s *Server) updateData() views.UpdateData {
 	return d
 }
 
-// updatePanel 返回"系统与升级"区块。升级进行中时页面每秒请求一次它。
+// updatePanel 是后台的"升级"页。升级进行中时页面每秒用 HTMX 请求一次，只换里面那一块。
 func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request) {
-	if !isHTMX(r) {
-		http.Redirect(w, r, "/admin#update", http.StatusSeeOther)
-		return
-	}
 	w.Header().Set("Cache-Control", "no-store")
 	d := s.updateData()
+	if !isHTMX(r) {
+		s.render(w, r, http.StatusOK, views.UpdatePage(s.page(r, i18n.T(r.Context(), "admin.update_page")), d))
+		return
+	}
 	d.Live = true
 	s.render(w, r, http.StatusOK, views.UpdatePanel(d))
 }
@@ -1766,13 +1710,13 @@ func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
 	s.updateDone(w, r)
 }
 
-// updateDone 对 HTMX 请求返回新的区块，对普通表单提交跳回管理页。
+// updateDone 对 HTMX 请求返回新的区块，对普通表单提交跳回"升级"页。
 func (s *Server) updateDone(w http.ResponseWriter, r *http.Request) {
 	if isHTMX(r) {
 		s.render(w, r, http.StatusOK, views.UpdatePanel(s.updateData()))
 		return
 	}
-	http.Redirect(w, r, "/admin#update", http.StatusSeeOther)
+	http.Redirect(w, r, "/admin/update", http.StatusSeeOther)
 }
 
 // ---- 备份和迁移 ----
@@ -1805,14 +1749,20 @@ func (s *Server) siteURL(r *http.Request) (site string, ok bool) {
 	return site, h == "localhost" || (err == nil && ip.IsLoopback())
 }
 
-// backupPanel 返回"备份"区块。正在备份时页面每秒请求一次它。
+// backupPanel 是后台的"备份和迁移"页。正在备份时页面每秒用 HTMX 请求一次，只换里面那一块。
 func (s *Server) backupPanel(w http.ResponseWriter, r *http.Request) {
-	if !isHTMX(r) {
-		http.Redirect(w, r, "/admin#backup", http.StatusSeeOther)
-		return
-	}
 	w.Header().Set("Cache-Control", "no-store")
 	d := s.backupData(r)
+	if !isHTMX(r) {
+		// 确认完身份、可以下载了的那一份
+		if name := r.URL.Query().Get("ready"); name != "" {
+			if _, err := s.bak.Path(name); err == nil {
+				d.Ready = name
+			}
+		}
+		s.backupPage(w, r, d)
+		return
+	}
 	d.Live = true
 	s.render(w, r, http.StatusOK, views.BackupPanel(d))
 }
@@ -1870,10 +1820,14 @@ func (s *Server) backupDone(w http.ResponseWriter, r *http.Request, d views.Back
 		return
 	}
 	if d.Token == "" {
-		http.Redirect(w, r, "/admin#backup", http.StatusSeeOther)
+		http.Redirect(w, r, "/admin/backup", http.StatusSeeOther)
 		return
 	}
-	s.renderAdmin(w, r, http.StatusOK, func(a *views.AdminData) { a.Backup = d })
+	s.backupPage(w, r, d)
+}
+
+func (s *Server) backupPage(w http.ResponseWriter, r *http.Request, d views.BackupData) {
+	s.render(w, r, http.StatusOK, views.BackupPage(s.page(r, i18n.T(r.Context(), "admin.backup_page")), d))
 }
 
 // backupDownload 下载备份文件。文件可能很大，去掉整个响应的写超时。

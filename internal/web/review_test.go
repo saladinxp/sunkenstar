@@ -29,7 +29,7 @@ func TestReviewSettingsPage(t *testing.T) {
 	res, html := e.do(admin, "GET", "/admin/review/settings", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "设置页", html, "先审后发", `name="mode" value="off" checked`, `name="posts"`, `value="3"`, `name="days"`, `name="flagged"`,
-		`href="/admin/review/settings" class="admin-nav-out on" aria-current="page"`, `href="/admin/words"`, `href="/admin/review"`)
+		`href="/admin/review/settings" class="on" aria-current="page"`, `href="/admin/words"`, `href="/admin/review"`)
 	res, html = e.do(admin, "GET", "/admin/words", nil, nil)
 	contains(t, "别的后台页的目录", html, `href="/admin/review/settings"`, `href="/admin/review"`)
 

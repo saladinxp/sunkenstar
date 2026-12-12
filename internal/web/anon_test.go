@@ -35,7 +35,9 @@ func TestAnonymousBoardPages(t *testing.T) {
 		t.Fatal("应该建成匿名版块")
 	}
 	editPath := "/admin/boards/" + strconv.Itoa(hole.ID)
-	contains(t, "后台版块表", page, `<span class="tag tag-anon">`, `href="`+editPath+`"`, `name="anonymous" value="1"`)
+	contains(t, "后台版块表", page, `<span class="tag tag-anon">`, `href="`+editPath+`"`)
+	_, page = e.do(alice, "GET", "/admin/boards/new", nil, nil)
+	contains(t, "新建版块", page, `name="anonymous" value="1"`)
 
 	// 修改版块：只有管理员能打开；名字空着重新显示；保存后回到版块列表。
 	res, _ = e.do(bob, "GET", editPath, nil, nil)
@@ -54,7 +56,7 @@ func TestAnonymousBoardPages(t *testing.T) {
 	e.do(noFollow, "POST", "/login", url.Values{"login": {"alice"}, "password": {"password-1"}}, nil)
 	res, _ = e.do(noFollow, "POST", editPath, url.Values{"name": {"树洞"}, "description": {"说点不方便署名的"}, "color": {"plum"}, "position": {"9"}, "anonymous": {"1"}}, nil)
 	expect(t, res, http.StatusSeeOther)
-	if loc := res.Header.Get("Location"); loc != "/admin#boards" {
+	if loc := res.Header.Get("Location"); loc != "/admin/boards" {
 		t.Fatalf("保存后跳到 %q", loc)
 	}
 	if hole = boardBySlug(t, e, "hole"); hole.Description != "说点不方便署名的" || hole.Position != 9 || !hole.Anonymous {

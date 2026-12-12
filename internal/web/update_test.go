@@ -81,11 +81,11 @@ func TestAdminUpdate(t *testing.T) {
 	member := e.client(true)
 	e.do(member, "POST", "/register", url.Values{"username": {"路人"}, "email": {"m@example.com"}, "password": {"password-2"}}, nil)
 
-	res, html := e.do(admin, "GET", "/admin", nil, nil)
+	res, html := e.do(admin, "GET", "/admin/update", nil, nil)
 	expect(t, res, 200)
 	for _, want := range []string{`id="update"`, "v0.1.0", "还没有检查过更新", "检查更新", `class="nav-admin"`} {
 		if !strings.Contains(html, want) {
-			t.Errorf("管理页缺少 %q", want)
+			t.Errorf("升级页缺少 %q", want)
 		}
 	}
 	if strings.Contains(html, "upd-dot") {
@@ -121,12 +121,19 @@ func TestAdminUpdate(t *testing.T) {
 		t.Error("普通用户不该看到新版本小点")
 	}
 
-	// 不带 HTMX 的表单提交跳回管理页。
+	// 不带 HTMX 的表单提交跳回升级页，那一页是整页。
 	noFollow := e.client(false)
 	noFollow.Jar = admin.Jar
-	res, _ = e.do(noFollow, "GET", "/admin/update", nil, nil)
-	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/admin#update" {
-		t.Fatalf("普通请求应跳回管理页，得到 %d %s", res.StatusCode, res.Header.Get("Location"))
+	res, _ = e.do(noFollow, "POST", "/admin/update/check", url.Values{}, nil)
+	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/admin/update" {
+		t.Fatalf("普通请求应跳回升级页，得到 %d %s", res.StatusCode, res.Header.Get("Location"))
+	}
+	if _, html := e.do(admin, "GET", "/admin/update", nil, nil); !strings.Contains(html, "<html") || !strings.Contains(html, "发现新版本 v0.2.0") {
+		t.Fatal("升级页应该是整页，写着新版本")
+	}
+	// 后台首页的运行状况里也写着。
+	if _, html := e.do(admin, "GET", "/admin", nil, nil); !strings.Contains(html, "v0.1.0 · 发现新版本 v0.2.0") {
+		t.Fatal("后台首页应该写着有新版本")
 	}
 
 	// 升级：换好程序文件后请求重启，区块进入轮询。
@@ -156,7 +163,7 @@ func TestAdminUpdateDisabled(t *testing.T) {
 	e := newEnv(t) // 没有传升级器：等于关闭
 	c := e.client(true)
 	e.do(c, "POST", "/register", url.Values{"username": {"站长"}, "email": {"a@example.com"}, "password": {"password-1"}}, nil)
-	_, html := e.do(c, "GET", "/admin", nil, nil)
+	_, html := e.do(c, "GET", "/admin/update", nil, nil)
 	if !strings.Contains(html, "在线升级已关闭") || strings.Contains(html, "检查更新</button>") {
 		t.Fatalf("关闭时应该只显示原因：%.300s", html)
 	}

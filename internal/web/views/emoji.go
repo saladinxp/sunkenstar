@@ -91,11 +91,3 @@ func boolStr(b bool) string {
 	}
 	return "false"
 }
-
-// adminAnchor 是后台目录里一节的链接：在管理页上是页内锚点，在别的后台页面上链回管理页的那一节。
-func adminAnchor(here, id string) templ.SafeURL {
-	if here == "" {
-		return templ.SafeURL("#" + id)
-	}
-	return templ.SafeURL("/admin#" + id)
-}

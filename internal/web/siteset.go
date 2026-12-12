@@ -28,7 +28,7 @@ func (s *Server) renderSiteAdmin(w http.ResponseWriter, r *http.Request, status 
 	if fill != nil {
 		fill(&d)
 	}
-	s.render(w, r, status, views.SiteAdminPage(s.page(r, i18n.T(r.Context(), "admin.site")), d))
+	s.render(w, r, status, views.SiteAdminPage(s.page(r, i18n.T(r.Context(), "admin.site_page")), d))
 }
 
 func (s *Server) siteSave(w http.ResponseWriter, r *http.Request) {

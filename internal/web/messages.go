@@ -316,5 +316,5 @@ func (s *Server) setDMOpen(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	redirect(w, r, "/settings?dm=1#privacy")
+	redirect(w, r, "/settings/privacy?dm=1#privacy")
 }

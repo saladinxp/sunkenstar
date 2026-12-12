@@ -1,0 +1,64 @@
+package views
+
+import "sunkenstar/internal/i18n"
+
+// sideNav 是设置页和后台左边的分组菜单，每一项是单独的一页。
+// 窄屏上：项目多的（fold）收成一个能展开的菜单，标题是现在在哪一页；项目少的排成一行标签。
+// 两份里总有一份是 display:none，读屏和键盘只碰得到看得见的那一份。
+templ sideNav(label string, groups []sideGroup, here string, fold bool) {
+	if fold {
+		{{ title, now := sideHere(groups, here) }}
+		<details class="side-menu">
+			<summary>
+				<span class="side-menu-now">
+					if title != "" {
+						<small>{ title }</small>
+					}
+					<b>
+						if now != "" {
+							{ now }
+						} else {
+							{ label }
+						}
+					</b>
+				</span>
+				<span class="side-menu-all">{ i18n.T(ctx, "side.all") }</span>
+			</summary>
+			<nav class="side-links" aria-label={ label }>
+				@sideLinks(groups, here)
+			</nav>
+		</details>
+	}
+	<nav class={ "side-links", "side-nav", templ.KV("side-tabs", !fold) } aria-label={ label }>
+		@sideLinks(groups, here)
+	</nav>
+}
+
+templ sideLinks(groups []sideGroup, here string) {
+	for _, g := range groups {
+		<div class="side-group">
+			if g.Title != "" {
+				<p class="side-title">{ g.Title }</p>
+			}
+			for _, it := range g.Items {
+				<a
+					href={ templ.SafeURL(it.URL) }
+					if it.Key == here {
+						class="on"
+						aria-current="page"
+					}
+				>
+					<span>{ it.Label }</span>
+					if it.Mark != nil {
+						@it.Mark
+					}
+				</a>
+			}
+		</div>
+	}
+}
+
+// adminNav 是后台左边的菜单；here 是现在在哪一页（见 adminGroups），"" 是概况。
+templ adminNav(p Page, here string) {
+	@sideNav(i18n.T(ctx, "admin.toc"), adminGroups(ctx, p), here, true)
+}

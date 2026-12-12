@@ -54,7 +54,7 @@ templ boardSectionField(secs []*ent.Section, chosen int, errs map[string]string)
 }
 
 // sectionsPanel 是管理页的"分区"：一行一个，名字和顺序直接改；最下面一行新建。
-templ sectionsPanel(d AdminData) {
+templ sectionsPanel(d BoardsData) {
 	<section id="sections">
 		<div class="section-title">
 			@label("admin.sections", "SECTIONS")

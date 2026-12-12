@@ -1728,30 +1728,16 @@
     });
   });
 
-  // 管理页左边的目录：滚到哪一节，就把哪一项标成当前。区块会被 htmx 整块换掉，所以每次按 id 重新找。
-  var adminNav = $(".admin-nav");
-  if (adminNav) {
-    var links = Array.prototype.filter.call(adminNav.querySelectorAll("a"), function (a) { return a.getAttribute("href").charAt(0) === "#"; });
-    var spyQueued = false;
-    var spy = function () {
-      spyQueued = false;
-      var line = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--head-h")) || 60) + 40;
-      var cur = links[0];
-      var atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-      links.forEach(function (a) {
-        var el = document.getElementById(a.getAttribute("href").slice(1));
-        if (el && el.getBoundingClientRect().top <= line) cur = a;
-      });
-      if (atEnd) cur = links[links.length - 1];
-      links.forEach(function (a) {
-        a.classList.toggle("on", a === cur);
-        if (a === cur) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
-      });
+  // 后台左边的菜单比屏幕高时，让它先跟着页面滚，露出最后一项再停住；不然底下几项一直在屏幕外面。
+  var side = $(".side-nav");
+  if (side) {
+    var fitSide = function () {
+      side.style.top = "";
+      var over = parseFloat(getComputedStyle(side).top) + side.offsetHeight + 16 - innerHeight;
+      if (over > 0) side.style.top = parseFloat(getComputedStyle(side).top) - over + "px";
     };
-    window.addEventListener("scroll", function () {
-      if (!spyQueued) { spyQueued = true; requestAnimationFrame(spy); }
-    }, { passive: true });
-    spy();
+    fitSide();
+    addEventListener("resize", fitSide);
   }
 
   // 缪斯风格首页：状态栏上的时钟、打开页面多久了，大日期换成访客本地的日期。

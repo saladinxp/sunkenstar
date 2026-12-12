@@ -90,7 +90,7 @@ templ TwoFactorSetupPage(p Page, d TwoFactorSetupData) {
 						@codeField("tf-code", i18n.T(ctx, "2fa.code"), i18n.T(ctx, "2fa.setup_hint"), errText(ctx, d.Errors, "code"), len(d.Errors) > 0)
 						<div class="tf-act">
 							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "2fa.enable") }</button>
-							<a class="btn btn-ghost" href="/settings#twofactor">{ i18n.T(ctx, "2fa.cancel") }</a>
+							<a class="btn btn-ghost" href="/settings/security#twofactor">{ i18n.T(ctx, "2fa.cancel") }</a>
 						</div>
 					</form>
 				</li>
@@ -130,7 +130,7 @@ templ RecoveryCodesPage(p Page, codes []string, fresh bool) {
 					@copyLabel()
 				</button>
 				<a class="btn btn-ghost" href={ templ.SafeURL("data:text/plain;charset=utf-8," + url.PathEscape(recoveryText(ctx, p, codes))) } download="recovery-codes.txt">{ i18n.T(ctx, "2fa.download") }</a>
-				<a class="btn btn-primary" href="/settings#twofactor">{ i18n.T(ctx, "2fa.saved") }</a>
+				<a class="btn btn-primary" href="/settings/security#twofactor">{ i18n.T(ctx, "2fa.saved") }</a>
 			</div>
 			if fresh {
 				<p class="hint tf-after">{ i18n.T(ctx, "2fa.others_hint") }</p>

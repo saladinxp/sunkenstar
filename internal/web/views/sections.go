@@ -32,7 +32,7 @@ func (d ListData) groups() []boardGroup      { return boardGroups(d.Boards, d.Se
 func (d NewThreadData) groups() []boardGroup { return boardGroups(d.Boards, d.Sections) }
 func (d SearchData) groups() []boardGroup    { return boardGroups(d.Boards, d.Sections) }
 func (d ThreadData) groups() []boardGroup    { return boardGroups(d.Boards, d.Sections) }
-func (d AdminData) groups() []boardGroup     { return boardGroups(d.Boards, d.Sections) }
+func (d BoardsData) groups() []boardGroup    { return boardGroups(d.Boards, d.Sections) }
 
 // SectionForm 是后台"分区"里没保存成的那一次：ID 是在改哪个分区，0 是在新建。
 type SectionForm struct {
@@ -43,7 +43,7 @@ type SectionForm struct {
 }
 
 // boardsIn 是分区里有几个版块。
-func (d AdminData) boardsIn(id int) int {
+func (d BoardsData) boardsIn(id int) int {
 	n := 0
 	for _, b := range d.Boards {
 		if b.SectionID == id {
@@ -54,21 +54,21 @@ func (d AdminData) boardsIn(id int) int {
 }
 
 // secName、secPos 是分区那一行输入框里的值：刚才没保存成的显示填过的。
-func (d AdminData) secName(x *ent.Section) string {
+func (d BoardsData) secName(x *ent.Section) string {
 	if d.Section.ID == x.ID {
 		return d.Section.Name
 	}
 	return x.Name
 }
 
-func (d AdminData) secPos(x *ent.Section) string {
+func (d BoardsData) secPos(x *ent.Section) string {
 	if d.Section.ID == x.ID {
 		return d.Section.Pos
 	}
 	return itoa(x.Position)
 }
 
-func (d AdminData) secErrs(id int) map[string]string {
+func (d BoardsData) secErrs(id int) map[string]string {
 	if d.Section.ID == id {
 		return d.Section.Errors
 	}

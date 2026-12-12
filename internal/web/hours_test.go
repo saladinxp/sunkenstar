@@ -61,7 +61,7 @@ func TestHoursAdmin(t *testing.T) {
 	res, html := e.do(admin, "GET", "/admin/hours", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "设置页", html, "发言时段", "没有限制，随时能发言", "站点时间现在是", `name="day_1_on" value="1" checked`, `name="day_0_to" value="23:00"`,
-		`href="/admin/hours" class="admin-nav-out on" aria-current="page"`)
+		`href="/admin/hours" class="on" aria-current="page"`)
 	notContains(t, "默认没打开", html, `name="on" value="1" checked`)
 
 	res, html = e.do(admin, "POST", "/admin/hours", url.Values{"on": {"1"}, "day_2_from": {"09:15"}, "day_2_to": {"10:00"}}, nil)
@@ -94,7 +94,7 @@ func TestHoursAdmin(t *testing.T) {
 	contains(t, "修改版块", html, `value="own" selected`, `name="day_1_to" value="02:00"`, `<span class="hours-next">第二天</span>`)
 	_, html = e.do(admin, "GET", "/admin/hours", nil, nil)
 	contains(t, "列出来", html, "周一到周二 18:00 到第二天 02:00", `href="`+edit+`"`)
-	_, html = e.do(admin, "GET", "/admin", nil, nil)
+	_, html = e.do(admin, "GET", "/admin/boards", nil, nil)
 	contains(t, "版块表的标签", html, "单独的发言时段")
 
 	// 别的地方改版块（老的表单里没有这一项）当作跟全站一样；新建版块也能设。

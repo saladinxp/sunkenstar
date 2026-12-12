@@ -219,13 +219,13 @@ func TestOAuthWeChat(t *testing.T) {
 	}
 
 	// 登录了的人绑定，设置页和提示里都叫"微信"，两边没有多余的空格。
-	_, page := e.do(alice, "GET", "/settings", nil, nil)
+	_, page := e.do(alice, "GET", "/settings/login", nil, nil)
 	contains(t, "设置页", page, "<b>微信</b>", `aria-label="绑定微信账号"`)
 	res, _ := e.do(alice, "GET", "/oauth/wechat/callback?code=good&state="+leave(alice), nil, nil)
-	goesTo(t, "绑定", res, "/settings?linked=wechat#oauth")
-	_, page = e.do(alice, "GET", "/settings?linked=wechat", nil, nil)
+	goesTo(t, "绑定", res, "/settings/login?linked=wechat#oauth")
+	_, page = e.do(alice, "GET", "/settings/login?linked=wechat", nil, nil)
 	contains(t, "绑定好了", page, "绑定好了，以后可以用微信登录。", "已绑定 小猫", `aria-label="解绑微信账号"`)
-	_, page = e.do(alice, "GET", "/settings?linked=wechat", nil, map[string]string{"Accept-Language": "en"})
+	_, page = e.do(alice, "GET", "/settings/login?linked=wechat", nil, map[string]string{"Accept-Language": "en"})
 	contains(t, "英文", page, "You can now sign in with WeChat.")
 
 	// 用绑定的微信登录；认的是 openid。
@@ -269,13 +269,13 @@ func TestOAuthWeChat(t *testing.T) {
 	_, page = e.do(c, "GET", location(res), nil, phone)
 	contains(t, "手机上的说明", page, "微信登录要在电脑上打开本站")
 	res, _ = e.do(alice, "GET", "/oauth/wechat", nil, phone)
-	goesTo(t, "手机绑定", res, "/settings?e=scan_link#oauth")
+	goesTo(t, "手机绑定", res, "/settings/login?e=scan_link#oauth")
 	ipad := map[string]string{"User-Agent": "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"}
 	if res, _ = e.do(c, "GET", "/oauth/wechat", nil, ipad); !strings.HasPrefix(location(res), f.srv.URL) {
 		t.Errorf("平板：%s", location(res))
 	}
 
 	// 后台：QQ 填整个回调地址，微信只填域名。
-	_, page = e.do(admin, "GET", "/admin", nil, nil)
+	_, page = e.do(admin, "GET", "/admin/signin", nil, nil)
 	contains(t, "后台", page, "<code>http://forum.test/oauth/qq/callback</code>", "授权回调域 <code>forum.test</code>")
 }

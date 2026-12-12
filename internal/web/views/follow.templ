@@ -141,7 +141,7 @@ templ settingsBlocked(d SettingsData) {
 	<section class="card settings-sec" id="blocked">
 		<header class="settings-head">
 			<h2>
-				<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"></circle><path d="m6.6 6.6 10.8 10.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg>
+				@blockIcon()
 				{ i18n.T(ctx, "block.heading") }
 			</h2>
 			<p>{ i18n.T(ctx, "block.intro") }</p>

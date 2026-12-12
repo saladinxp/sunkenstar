@@ -109,7 +109,7 @@ func TestTwoFactorFlow(t *testing.T) {
 	alice := regUser(t, e, "alice")
 
 	// 设置页：没打开。
-	_, page := e.do(alice, "GET", "/settings", nil, nil)
+	_, page := e.do(alice, "GET", "/settings/security", nil, nil)
 	contains(t, "设置页", page, `id="twofactor"`, "打开两步验证", `action="/settings/2fa/setup"`, `id="tf-password"`)
 	lacksText(t, "没打开的设置页", page, "/settings/2fa/off", `id="pk-code"`)
 
@@ -252,11 +252,11 @@ func TestTwoFactorRecovery(t *testing.T) {
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "恢复码不对", page, `<details class="tf-more" open>`)
 	res, _ = e.do(lost, "POST", "/login/2fa", url.Values{"recovery": {strings.ToUpper(codes[0])}}, from("203.0.113.9"))
-	goesTo(t, "用恢复码", res, "/settings?2fa=recovery#twofactor")
+	goesTo(t, "用恢复码", res, "/settings/security?2fa=recovery#twofactor")
 	if txt := subject("用恢复码登录了"); !strings.Contains(txt, "203.0.113.9") || !strings.Contains(txt, "https://forum.example.com/forgot") {
 		t.Fatalf("提醒邮件：%s", txt)
 	}
-	_, page = e.do(lost, "GET", "/settings?2fa=recovery", nil, nil)
+	_, page = e.do(lost, "GET", "/settings/security?2fa=recovery", nil, nil)
 	contains(t, "用完恢复码", page, "刚才用掉了一个恢复码", "还剩 9 个恢复码")
 
 	// 换一组：验证码不对时那个小表单展开着，对了显示新的。
@@ -321,9 +321,9 @@ func TestTwoFactorRecovery(t *testing.T) {
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "关的时候填错", page, `<details class="tf-more" open>`)
 	res, _ = e.do(forgot, "POST", "/settings/2fa/off", url.Values{"code": {clk.code(t, secret)}}, nil)
-	goesTo(t, "关掉", res, "/settings?2fa=off#twofactor")
+	goesTo(t, "关掉", res, "/settings/security?2fa=off#twofactor")
 	subject("两步验证关掉了")
-	_, page = e.do(forgot, "GET", "/settings?2fa=off", nil, nil)
+	_, page = e.do(forgot, "GET", "/settings/security?2fa=off", nil, nil)
 	contains(t, "关掉以后", page, "两步验证关掉了。", `action="/settings/2fa/setup"`)
 	res, _ = e.do(e.client(false), "POST", "/login", alice2, from("203.0.113.14"))
 	goesTo(t, "关掉以后登录", res, "/")
@@ -414,7 +414,7 @@ func TestTwoFactorOAuth(t *testing.T) {
 	e.do(octo, "POST", "/oauth/signup", url.Values{"username": {"octocat"}}, from("203.0.113.1"))
 
 	// 没有密码的账号：设置页不问密码，也能打开。
-	_, page := e.do(octo, "GET", "/settings", nil, nil)
+	_, page := e.do(octo, "GET", "/settings/security", nil, nil)
 	lacksText(t, "没有密码的设置页", page, `id="tf-password"`)
 	secret, _ := turnOn2FA(t, e, octo, clk, "", "203.0.113.1")
 	c := e.client(false)
@@ -441,7 +441,7 @@ func TestTwoFactorPasskey(t *testing.T) {
 	goesTo(t, "密码登录", res, "/login/2fa")
 	res, _ = e.do(c, "POST", "/login/2fa", url.Values{"code": {clk.code(t, secret)}}, local)
 	goesTo(t, "填完", res, "/settings")
-	_, page := e.do(c, "GET", "/settings", nil, local)
+	_, page := e.do(c, "GET", "/settings/login", nil, local)
 	contains(t, "设置页", page, `id="pk-code"`)
 	for i, bad := range []string{"", "&code=12", "&code=aaaaa-aaaaa"} {
 		res, b := e.post(c, "/settings/passkeys/options", "203.0.113."+strconv.Itoa(20+i), form, "password=password-alice&name=x"+bad)
@@ -468,7 +468,7 @@ func TestTwoFactorPasskey(t *testing.T) {
 	if res, b = e.post(pk, "/login/passkey", "203.0.113.32", "application/json", key.get(t, b, origin)); res.StatusCode != http.StatusOK || strings.Contains(jsonField(t, b, "redirect"), "2fa") {
 		t.Fatalf("Passkey 登录：%d %s", res.StatusCode, b)
 	}
-	if _, page = e.do(pk, "GET", "/settings", nil, local); !strings.Contains(page, `id="devices"`) {
+	if _, page = e.do(pk, "GET", "/settings/security", nil, local); !strings.Contains(page, `id="devices"`) {
 		t.Fatal("Passkey 登录以后直接进来")
 	}
 }
@@ -514,7 +514,7 @@ func TestDevicesPage(t *testing.T) {
 	pc, phone := login(chrome, "203.0.113.1"), login(iphone, "203.0.113.2")
 	ua := func(v string) map[string]string { return map[string]string{"User-Agent": v} }
 
-	_, page := e.do(pc, "GET", "/settings", nil, ua(chrome))
+	_, page := e.do(pc, "GET", "/settings/security", nil, ua(chrome))
 	contains(t, "登录设备", page, `id="devices"`, "Chrome · Windows", "Safari · iPhone", "203.0.113.1", "203.0.113.2", "退出其他所有设备")
 	if n := strings.Count(page, `<span class="tag tag-on">这台</span>`); n != 1 {
 		t.Fatalf("标了 %d 台「这台」", n)
@@ -536,23 +536,23 @@ func TestDevicesPage(t *testing.T) {
 	}
 	for range 2 { // 已经退了的再点一次也不报错
 		res, _ := e.do(pc, "POST", "/settings/devices/"+strconv.Itoa(ids[iphone])+"/delete", url.Values{}, nil)
-		goesTo(t, "退出手机", res, "/settings?device=out#devices")
+		goesTo(t, "退出手机", res, "/settings/security?device=out#devices")
 	}
 	if loggedInAs(t, e, phone, "alice") || !loggedInAs(t, e, pc, "alice") {
 		t.Fatal("应该只有手机退出了")
 	}
-	_, page = e.do(pc, "GET", "/settings?device=out", nil, ua(chrome))
+	_, page = e.do(pc, "GET", "/settings/security?device=out", nil, ua(chrome))
 	contains(t, "退出以后", page, "那台设备已经退出了")
 	lacksText(t, "退出以后", page, "Safari · iPhone")
 
 	// 退出其他全部：只剩这台，按钮也不见了。
 	login(iphone, "203.0.113.3")
 	res, _ := e.do(pc, "POST", "/settings/devices/others", url.Values{}, nil)
-	goesTo(t, "退出其他", res, "/settings?device=others#devices")
+	goesTo(t, "退出其他", res, "/settings/security?device=others#devices")
 	if n := deviceCount(t, e, "alice"); n != 1 {
 		t.Fatalf("还剩 %d 台", n)
 	}
-	_, page = e.do(pc, "GET", "/settings", nil, ua(chrome))
+	_, page = e.do(pc, "GET", "/settings/security", nil, ua(chrome))
 	lacksText(t, "只剩这台", page, "退出其他所有设备")
 
 	// 退出这台等于退出登录。

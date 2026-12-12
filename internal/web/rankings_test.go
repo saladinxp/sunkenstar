@@ -43,7 +43,7 @@ func TestTopicsAndRankings(t *testing.T) {
 	// 空行、重复的、首尾空白都去掉。
 	res, _ = e.do(alice, "POST", "/admin/topics", url.Values{"topics": {"  早餐吃什么 \n\n早餐吃什么\n周末去哪儿\n"}}, nil)
 	expect(t, res, http.StatusOK)
-	if res.Request.URL.Path != "/admin" {
+	if res.Request.URL.Path != "/admin/front" {
 		t.Fatalf("保存话题后应回到后台，到了 %s", res.Request.URL)
 	}
 	if ts, _ := e.svc.DailyTopics(ctx); strings.Join(ts, "|") != "早餐吃什么|周末去哪儿" {
@@ -53,8 +53,8 @@ func TestTopicsAndRankings(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatal("写了话题以后今天应该有话题", err)
 	}
-	_, html = e.do(alice, "GET", "/admin", nil, nil)
-	for _, s := range []string{`<a href="#topics">每日话题</a>`, "今天轮到", today.Text, "一共 2 个话题"} {
+	_, html = e.do(alice, "GET", "/admin/front", nil, nil)
+	for _, s := range []string{`<section id="topics">`, "今天轮到", today.Text, "一共 2 个话题"} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("后台话题区块应该有 %q", s)
 		}
