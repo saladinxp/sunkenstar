@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/update"
@@ -231,6 +232,13 @@ templ adminNav(p Page, here string) {
 				aria-current="page"
 			}
 		>{ i18n.T(ctx, "words.heading") }</a>
+		<a
+			href="/admin/ai"
+			class={ "admin-nav-out", templ.KV("on", here == "ai") }
+			if here == "ai" {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, "ai.heading") }</a>
 		<a
 			href="/admin/review/settings"
 			class={ "admin-nav-out", templ.KV("on", here == "review") }
@@ -944,7 +952,7 @@ templ ReportsPage(p Page, d ReportsData) {
 			if len(d.Groups) == 0 {
 				<p class="empty">{ i18n.T(ctx, "reports.empty") }</p>
 			} else {
-				<p class="muted mod-intro">{ i18n.T(ctx, "reports.intro") }</p>
+				<p class="muted mod-intro">{ d.intro(ctx) }</p>
 				<ol class="report-list">
 					for _, g := range d.Groups {
 						@reportCard(p, g)
@@ -959,6 +967,12 @@ templ reportCard(p Page, g forum.ReportGroup) {
 	<li class="card report-card">
 		<header class="report-head">
 			<span class="report-tags">
+				if g.Hidden() {
+					<span class="tag held-tag">
+						@heldGlyph("wait")
+						{ i18n.T(ctx, "reports.hidden") }
+					</span>
+				}
 				for _, rc := range g.Reasons() {
 					<span class="tag tag-warn">
 						{ i18n.T(ctx, reasonKey(rc.Reason)) }
@@ -989,7 +1003,17 @@ templ reportCard(p Page, g forum.ReportGroup) {
 		</div>
 		<ul class="report-who">
 			for _, r := range shownReports(g) {
-				if r.ReporterID == nil {
+				if r.Reason == report.ReasonAi {
+					<li class="report-auto">
+						<span class="tag report-auto-tag report-ai-tag" title={ i18n.T(ctx, "reports.ai_title") }>
+							@aiGlyph()
+							{ i18n.T(ctx, "reports.ai") }
+						</span>
+						if r.Note != "" {
+							<span>{ r.Note }</span>
+						}
+					</li>
+				} else if r.ReporterID == nil {
 					// 没有举报人的是命中标记词以后系统建的，说明里是命中的词。
 					<li class="report-auto">
 						<span class="tag report-auto-tag" title={ i18n.T(ctx, "reports.auto_title") }>
@@ -1024,7 +1048,13 @@ templ reportCard(p Page, g forum.ReportGroup) {
 			}
 			<span class="report-btns">
 				<form method="post" action={ dismissURL(g.Post.ID) } class="inline">
-					<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "reports.dismiss") }</button>
+					<button class="btn btn-ghost btn-sm" type="submit">
+						if g.Hidden() {
+							{ i18n.T(ctx, "aihide.back") }
+						} else {
+							{ i18n.T(ctx, "reports.dismiss") }
+						}
+					</button>
 				</form>
 				@deleteMenu(g.Post, true, reportDeleteReason(ctx, g), "/admin/reports")
 			</span>

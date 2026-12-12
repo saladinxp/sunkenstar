@@ -13,6 +13,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
@@ -171,7 +172,7 @@ func (s *Service) Restrict(ctx context.Context, actor *ent.User, userID int, in 
 }
 
 // purge 删掉 u 在 PurgeWindow 内发的帖子和楼中楼：1 楼连同整个主题一起删，其他楼层单独删；
-// 还在等审核的帖子也删掉。
+// 还在等审核的、AI 藏起来等版主看的也删掉。
 func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now time.Time) (int, error) {
 	posts, err := tx.Post.Query().
 		Where(post.AuthorID(u.ID), post.CreatedAtGTE(now.Add(-PurgeWindow)), post.DeletedAtIsNil()).
@@ -216,6 +217,11 @@ func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now
 		}
 		n++
 	}
+	hid, err := s.purgeHidden(ctx, tx, actor, u)
+	if err != nil {
+		return 0, err
+	}
+	n += hid
 	if n == 0 {
 		return 0, nil
 	}
@@ -276,7 +282,7 @@ func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, re
 	}
 	note = strings.Join(strings.Fields(note), " ")
 	fe := FormError{}
-	if !slices.Contains(ReportReasons, reason) { // words 只给敏感词自动举报用
+	if !slices.Contains(ReportReasons, reason) { // words 和 ai 只给系统自动举报用
 		fe["reason"] = "err.report_reason"
 	}
 	switch {
@@ -323,7 +329,7 @@ func (s *Service) autoReport(ctx context.Context, tx *ent.Tx, postID int, words 
 		return nil
 	}
 	n, err := tx.Report.Query().
-		Where(report.PostID(postID), report.ReporterIDIsNil(), report.StatusEQ(report.StatusOpen)).
+		Where(report.PostID(postID), report.ReasonEQ(report.ReasonWords), report.StatusEQ(report.StatusOpen)).
 		Count(ctx)
 	if err != nil || n > 0 {
 		return err
@@ -392,10 +398,13 @@ type ReasonCount struct {
 	Count  int
 }
 
-// Reasons 按 ReportReasons 的顺序（自动标记的敏感词排在最后）统计每种理由的次数，没出现的不返回。
+// Hidden 表示这层楼现在是被 AI 先藏起来的，等版主决定删掉还是放回去。
+func (g ReportGroup) Hidden() bool { return Hidden(g.Post.Edges.Thread, g.Post) }
+
+// Reasons 按 ReportReasons 的顺序（系统自动举报的排在最后：敏感词、AI）统计每种理由的次数，没出现的不返回。
 func (g ReportGroup) Reasons() []ReasonCount {
 	var out []ReasonCount
-	for _, reason := range append(slices.Clip(ReportReasons), report.ReasonWords) {
+	for _, reason := range append(slices.Clip(ReportReasons), report.ReasonWords, report.ReasonAi) {
 		n := 0
 		for _, r := range g.Reports {
 			if r.Reason == reason {
@@ -431,7 +440,11 @@ func (s *Service) OpenReports(ctx context.Context, viewer *ent.User, limit int) 
 	at := map[int]int{}
 	for _, r := range reps {
 		p := r.Edges.Post
-		if p == nil || p.DeletedAt != nil || p.Edges.Thread == nil || p.Edges.Thread.DeletedAt != nil {
+		if p == nil || p.Edges.Thread == nil {
+			continue
+		}
+		// 有人删掉的不用再处理（举报那时已经一起处理了）；AI 先藏起来的还等着版主看，照样列出来。
+		if t := p.Edges.Thread; p.DeletedAt != nil && p.DeletedBy != nil || t.DeletedAt != nil && t.DeletedBy != nil {
 			continue
 		}
 		i, ok := at[p.ID]
@@ -449,6 +462,7 @@ func (s *Service) OpenReports(ctx context.Context, viewer *ent.User, limit int) 
 }
 
 // DismissReports 忽略一层楼上所有没处理的举报（管得了这个版块的版主），返回忽略了几条。
+// 这层楼是 AI 先藏起来的时，看过没问题就是要放回去：一起恢复。
 func (s *Service) DismissReports(ctx context.Context, actor *ent.User, postID int) (int, error) {
 	if !IsModerator(actor) {
 		return 0, ErrForbidden
@@ -468,22 +482,42 @@ func (s *Service) DismissReports(ctx context.Context, actor *ent.User, postID in
 			Save(ctx); err != nil || n == 0 {
 			return err
 		}
+		if Hidden(t, p) {
+			if p.Floor == 1 {
+				_, err = s.restoreThread(ctx, tx, actor, t)
+			} else {
+				_, err = s.restorePost(ctx, tx, actor, t, p)
+			}
+			return err
+		}
+		if err := s.checkHandled(ctx, tx, actor, post.ID(p.ID), aicheck.StatusRestored); err != nil {
+			return err
+		}
 		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionReportDismiss, thread: t, floor: p.Floor, targetUser: p.AuthorID, detail: strconv.Itoa(n)})
 	})
 	return n, err
 }
 
-// resolveReports 把没处理的举报标成已处理：楼层被删掉之后，它的举报也就处理完了。
-func (s *Service) resolveReports(ctx context.Context, tx *ent.Tx, actor *ent.User, where predicate.Report) error {
-	return tx.Report.Update().
-		Where(report.StatusEQ(report.StatusOpen), where).
+// resolveReports 把这些楼层没处理的举报标成已处理：楼层被删掉之后，它的举报也就处理完了。AI 标出来的也算有结果了。
+func (s *Service) resolveReports(ctx context.Context, tx *ent.Tx, actor *ent.User, where predicate.Post) error {
+	err := tx.Report.Update().
+		Where(report.StatusEQ(report.StatusOpen), report.HasPostWith(where)).
 		SetStatus(report.StatusResolved).SetHandledBy(actor.ID).SetHandledAt(s.Now()).
 		Exec(ctx)
+	if err != nil {
+		return err
+	}
+	return s.checkHandled(ctx, tx, actor, where, aicheck.StatusRemoved)
 }
 
 // softDeletePost 删掉主题 t 里的一层楼（不是 1 楼），并处理掉它的举报。t 要先锁住（见 threadTx）。
+// actor 为空表示 AI 先藏起来（见 aicheck.go）：不记是谁删的，举报留着等版主处理。
 func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread, p *ent.Post) (*ent.Post, error) {
-	p, err := tx.Post.UpdateOneID(p.ID).SetDeletedAt(s.Now()).SetDeletedBy(actor.ID).Save(ctx)
+	upd := tx.Post.UpdateOneID(p.ID).SetDeletedAt(s.Now())
+	if actor != nil {
+		upd.SetDeletedBy(actor.ID)
+	}
+	p, err := upd.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -492,12 +526,20 @@ func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.Use
 			return nil, err
 		}
 	}
-	return p, s.resolveReports(ctx, tx, actor, report.PostID(p.ID))
+	if actor == nil {
+		return p, nil
+	}
+	return p, s.resolveReports(ctx, tx, actor, post.ID(p.ID))
 }
 
 // softDeleteThread 删掉整个主题：版块的主题数减一，主题里所有楼层的举报都算处理了。t 要先锁住（见 threadTx）。
+// actor 为空的意思和 softDeletePost 一样。
 func (s *Service) softDeleteThread(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread) (*ent.Thread, error) {
-	t, err := tx.Thread.UpdateOneID(t.ID).SetDeletedAt(s.Now()).SetDeletedBy(actor.ID).Save(ctx)
+	upd := tx.Thread.UpdateOneID(t.ID).SetDeletedAt(s.Now())
+	if actor != nil {
+		upd.SetDeletedBy(actor.ID)
+	}
+	t, err := upd.Save(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -521,5 +563,20 @@ func (s *Service) softDeleteThread(ctx context.Context, tx *ent.Tx, actor *ent.U
 	if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(-1).Exec(ctx); err != nil {
 		return nil, err
 	}
-	return t, s.resolveReports(ctx, tx, actor, report.HasPostWith(post.ThreadID(t.ID)))
+	if actor == nil {
+		return t, nil
+	}
+	return t, s.threadGone(ctx, tx, actor, t)
+}
+
+// threadGone 是主题被人删掉以后的收尾：里面所有楼层的举报都算处理了，AI 藏起来的楼层也不用再看，算这个人删的。
+func (s *Service) threadGone(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread) error {
+	err := tx.Post.Update().
+		Where(post.ThreadID(t.ID), post.DeletedAtNotNil(), post.DeletedByIsNil()).
+		SetDeletedBy(actor.ID).
+		Exec(ctx)
+	if err != nil {
+		return err
+	}
+	return s.resolveReports(ctx, tx, actor, post.ThreadID(t.ID))
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/drawwinner"
@@ -298,6 +299,21 @@ func (_u *PostUpdate) AddReports(v ...*Report) *PostUpdate {
 	return _u.AddReportIDs(ids...)
 }
 
+// AddAiCheckIDs adds the "ai_checks" edge to the AICheck entity by IDs.
+func (_u *PostUpdate) AddAiCheckIDs(ids ...int) *PostUpdate {
+	_u.mutation.AddAiCheckIDs(ids...)
+	return _u
+}
+
+// AddAiChecks adds the "ai_checks" edges to the AICheck entity.
+func (_u *PostUpdate) AddAiChecks(v ...*AICheck) *PostUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAiCheckIDs(ids...)
+}
+
 // AddNotificationIDs adds the "notifications" edge to the Notification entity by IDs.
 func (_u *PostUpdate) AddNotificationIDs(ids ...int) *PostUpdate {
 	_u.mutation.AddNotificationIDs(ids...)
@@ -445,6 +461,27 @@ func (_u *PostUpdate) RemoveReports(v ...*Report) *PostUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveReportIDs(ids...)
+}
+
+// ClearAiChecks clears all "ai_checks" edges to the AICheck entity.
+func (_u *PostUpdate) ClearAiChecks() *PostUpdate {
+	_u.mutation.ClearAiChecks()
+	return _u
+}
+
+// RemoveAiCheckIDs removes the "ai_checks" edge to AICheck entities by IDs.
+func (_u *PostUpdate) RemoveAiCheckIDs(ids ...int) *PostUpdate {
+	_u.mutation.RemoveAiCheckIDs(ids...)
+	return _u
+}
+
+// RemoveAiChecks removes "ai_checks" edges to AICheck entities.
+func (_u *PostUpdate) RemoveAiChecks(v ...*AICheck) *PostUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAiCheckIDs(ids...)
 }
 
 // ClearNotifications clears all "notifications" edges to the Notification entity.
@@ -846,6 +883,51 @@ func (_u *PostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(report.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AiChecksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.AiChecksTable,
+			Columns: []string{post.AiChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(aicheck.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAiChecksIDs(); len(nodes) > 0 && !_u.mutation.AiChecksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.AiChecksTable,
+			Columns: []string{post.AiChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(aicheck.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AiChecksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.AiChecksTable,
+			Columns: []string{post.AiChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(aicheck.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1404,6 +1486,21 @@ func (_u *PostUpdateOne) AddReports(v ...*Report) *PostUpdateOne {
 	return _u.AddReportIDs(ids...)
 }
 
+// AddAiCheckIDs adds the "ai_checks" edge to the AICheck entity by IDs.
+func (_u *PostUpdateOne) AddAiCheckIDs(ids ...int) *PostUpdateOne {
+	_u.mutation.AddAiCheckIDs(ids...)
+	return _u
+}
+
+// AddAiChecks adds the "ai_checks" edges to the AICheck entity.
+func (_u *PostUpdateOne) AddAiChecks(v ...*AICheck) *PostUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAiCheckIDs(ids...)
+}
+
 // AddNotificationIDs adds the "notifications" edge to the Notification entity by IDs.
 func (_u *PostUpdateOne) AddNotificationIDs(ids ...int) *PostUpdateOne {
 	_u.mutation.AddNotificationIDs(ids...)
@@ -1551,6 +1648,27 @@ func (_u *PostUpdateOne) RemoveReports(v ...*Report) *PostUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveReportIDs(ids...)
+}
+
+// ClearAiChecks clears all "ai_checks" edges to the AICheck entity.
+func (_u *PostUpdateOne) ClearAiChecks() *PostUpdateOne {
+	_u.mutation.ClearAiChecks()
+	return _u
+}
+
+// RemoveAiCheckIDs removes the "ai_checks" edge to AICheck entities by IDs.
+func (_u *PostUpdateOne) RemoveAiCheckIDs(ids ...int) *PostUpdateOne {
+	_u.mutation.RemoveAiCheckIDs(ids...)
+	return _u
+}
+
+// RemoveAiChecks removes "ai_checks" edges to AICheck entities.
+func (_u *PostUpdateOne) RemoveAiChecks(v ...*AICheck) *PostUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAiCheckIDs(ids...)
 }
 
 // ClearNotifications clears all "notifications" edges to the Notification entity.
@@ -1982,6 +2100,51 @@ func (_u *PostUpdateOne) sqlSave(ctx context.Context) (_node *Post, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(report.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AiChecksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.AiChecksTable,
+			Columns: []string{post.AiChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(aicheck.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAiChecksIDs(); len(nodes) > 0 && !_u.mutation.AiChecksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.AiChecksTable,
+			Columns: []string{post.AiChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(aicheck.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AiChecksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.AiChecksTable,
+			Columns: []string{post.AiChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(aicheck.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

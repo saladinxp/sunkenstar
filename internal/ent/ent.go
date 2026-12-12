@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/block"
@@ -119,6 +120,7 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
+			aicheck.Table:      aicheck.ValidColumn,
 			apitoken.Table:     apitoken.ValidColumn,
 			anonalias.Table:    anonalias.ValidColumn,
 			block.Table:        block.ValidColumn,

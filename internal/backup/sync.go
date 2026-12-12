@@ -38,6 +38,7 @@ import (
 	"entgo.io/ent/dialect/sql/schema"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/block"
@@ -101,6 +102,7 @@ const (
 
 // entityTables 是 Ent 类型名到表名（变更日志里记的是类型名）。
 var entityTables = map[string]string{
+	ent.TypeAICheck:      aicheck.Table,
 	ent.TypeAPIToken:     apitoken.Table,
 	ent.TypeAnonAlias:    anonalias.Table,
 	ent.TypeBoard:        board.Table,

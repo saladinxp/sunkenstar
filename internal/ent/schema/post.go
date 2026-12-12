@@ -39,6 +39,7 @@ func (Post) Edges() []ent.Edge {
 		edge.From("author", User.Type).Ref("posts").Field("author_id").Unique().Required(),
 		edge.To("reactions", Reaction.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("reports", Report.Type),
+		edge.To("ai_checks", AICheck.Type),
 		edge.To("notifications", Notification.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("comments", Comment.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("dice_rolls", DiceRoll.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

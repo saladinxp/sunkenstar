@@ -184,21 +184,24 @@ func (s *Service) wouldHold(ctx context.Context, author *ent.User, flagged []str
 	case ReviewAll:
 		return true, nil
 	case ReviewNew:
-		if r.Days > 0 && s.Now().Sub(author.CreatedAt) < time.Duration(r.Days)*24*time.Hour {
-			return true, nil
-		}
-		if r.Posts > 0 {
-			ids, err := s.db.Post.Query().
-				Where(post.AuthorID(author.ID), post.DeletedAtIsNil()).
-				Limit(r.Posts).
-				IDs(ctx)
-			if err != nil {
-				return false, err
-			}
-			return len(ids) < r.Posts, nil
-		}
+		return s.isNew(ctx, author, r.Posts, r.Days)
 	}
 	return false, nil
+}
+
+// isNew 说明 u 是不是新人：发过的帖子（主题和回帖，没删的）少于 posts 篇，或者注册不满 days 天。填 0 表示不看那一项。
+func (s *Service) isNew(ctx context.Context, u *ent.User, posts, days int) (bool, error) {
+	if days > 0 && s.Now().Sub(u.CreatedAt) < time.Duration(days)*24*time.Hour {
+		return true, nil
+	}
+	if posts <= 0 {
+		return false, nil
+	}
+	ids, err := s.db.Post.Query().
+		Where(post.AuthorID(u.ID), post.DeletedAtIsNil()).
+		Limit(posts).
+		IDs(ctx)
+	return len(ids) < posts, err
 }
 
 // hold 把这次发帖存进待审核，返回 HeldError。一个人在等的太多时返回表单错误。

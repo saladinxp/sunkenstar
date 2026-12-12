@@ -1319,10 +1319,12 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
    不然看不见的按钮夹在"评论"和"回复"中间，两个字之间空出一大块 */
 .post-acts > .act-accept, .post-acts > .act-tip, .post-acts > .act-done, .post-acts > .act-ctx, .post-acts > .act-cm, .post-acts > .act-reply { order: 1; }
 @media (hover: hover) {
-  .post-acts > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx, .act-accept) { opacity: 0; transition: opacity .15s; }
+  .post-acts > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx, .act-accept, .act-keep) { opacity: 0; transition: opacity .15s; }
   .post:hover .post-acts > *, .post:focus-within .post-acts > *, .post-acts > [open] { opacity: 1; }
   .act-more { display: none; }
 }
+/* 已删除的楼层只有这一两个按钮，一直显示 */
+.act-keep { display: inline-flex; align-items: center; gap: 14px; }
 /* 触屏：编辑、删除、举报、引用收在最右边的"⋯"后面，点开才排出来；正打开着的菜单（比如举报填错了）照常显示 */
 .act-more { order: 2; }
 .act-more > summary { display: flex; align-items: center; margin: -4px -6px; padding: 4px 6px; list-style: none; cursor: pointer; user-select: none; }
@@ -1330,7 +1332,7 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .act-more[open] > summary { color: var(--accent); }
 @media (hover: none) {
   .post-acts { flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
-  .post-acts:not(:has(> .act-more[open])) > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx, .act-accept, .act-more, [open]) { display: none; }
+  .post-acts:not(:has(> .act-more[open])) > :not(.act-reply, .act-cm, .act-done, .act-tip, .act-ctx, .act-accept, .act-keep, .act-more, [open]) { display: none; }
 }
 /* 很窄的电脑窗口（不是触屏，按钮都排出来）：英文的按钮多，排不下时折行，不撑出横向滚动 */
 @media (max-width: 600px) {
@@ -1430,8 +1432,8 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .nav-count { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--p-red); color: #fff; font: 600 11px/1 var(--sans); letter-spacing: 0; }
 
 /* 版务页：标签、举报队列、封禁名单 */
-.mod-tabs { margin: 0 0 18px; }
-.mod-tabs a { display: inline-flex; align-items: center; }
+.mod-tabs { max-width: 100%; margin: 0 0 18px; overflow-x: auto; scrollbar-width: none; }
+.mod-tabs a { display: inline-flex; flex: none; align-items: center; }
 .mod-intro { margin: 0 0 14px; font-size: 13.5px; }
 .report-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
 .report-card { padding: 16px 18px; }
@@ -3558,7 +3560,7 @@ a.post-edited:hover { color: var(--accent); }
 .held-tag .held-glyph { width: 11px; height: 11px; }
 .held-tag-rejected { --tc: var(--p-red); }
 .held-intro { margin: 0 0 16px; font-size: 13.5px; }
-.held-mine { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.held-mine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; padding: 0; list-style: none; }
 .held-mine-card { padding: 16px 18px; }
 .held-mine-rejected { border-color: color-mix(in srgb, var(--p-red) 30%, var(--line)); }
 .held-mine-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--ink-3); font-size: 13px; }
@@ -3725,6 +3727,44 @@ a.post-edited:hover { color: var(--accent); }
   .mail-server { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
   .mail-server .field:first-child { grid-column: 1 / -1; }
   .mail-login { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- 后台的"AI 审查"：接哪一家的表单和"邮件"一样，接上以后多出"怎么查"和"试一试" ---- */
+.ai-form:not(:has([value="other"]:checked)) .ai-url { display: none; }
+.ai-url input, .ai-form .mail-login input { font-family: var(--mono); font-size: 13.5px; }
+.mail-presets:has([value="deepseek"]:checked) .mail-tip[data-p="deepseek"],
+.mail-presets:has([value="qwen"]:checked) .mail-tip[data-p="qwen"],
+.mail-presets:has([value="qwen-intl"]:checked) .mail-tip[data-p="qwen-intl"],
+.mail-presets:has([value="glm"]:checked) .mail-tip[data-p="glm"],
+.mail-presets:has([value="openai"]:checked) .mail-tip[data-p="openai"],
+.mail-presets:has([value="claude"]:checked) .mail-tip[data-p="claude"] { display: block; }
+#ai-err { scroll-margin-top: 90px; }
+.ai-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 8px 0 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--line); overflow: hidden; }
+.ai-stats > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; padding: 10px 12px; background: var(--card); }
+.ai-stats dt { color: var(--ink-3); font-size: 12px; line-height: 1.45; }
+.ai-stats dd { margin: 0; font: 600 20px/1.3 var(--mono); font-variant-numeric: tabular-nums; }
+.ai-last { margin: 4px 0; }
+.ai-last p { margin: 0; overflow-wrap: anywhere; }
+.ai-last p + p { margin-top: 4px; }
+.ai-open { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.ai-privacy { padding-top: 8px; border-top: 1px dashed var(--line); }
+.ai-policy { margin-top: 0; }
+.ai-policy .hint a { color: var(--accent); font-weight: 600; }
+.ai-sec { scroll-margin-top: 76px; }
+.ai-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; }
+.ai-nums input { max-width: 10em; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.ai-act { display: grid; gap: 10px; min-width: 0; margin: 4px 0 18px; padding: 0; border: 0; }
+.ai-act legend { margin-bottom: 8px; padding: 0; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.ai-off { margin-top: 20px; }
+/* 被 AI 先藏起来的：举报队列里的蓝标签，帖子页上给版主看的理由和按钮 */
+.report-ai-tag { --wc: var(--p-blue); border-color: color-mix(in srgb, var(--p-blue) 45%, var(--line)); color: color-mix(in srgb, var(--p-blue) 78%, var(--ink)); }
+.ai-why { display: block; margin-top: 2px; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.post-gone-by .ai-why { margin: 0; font-size: 12.5px; }
+.ai-hidden-acts { display: flex; flex: none; flex-wrap: wrap; gap: 8px; }
+.held-reason-wait { border-left-color: var(--p-blue); background: color-mix(in srgb, var(--p-blue) 6%, var(--card)); }
+@media (max-width: 760px) {
+  .ai-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ai-nums { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- 两步验证：登录的第二步、扫二维码的页面、恢复码，还有设置里的那一节 ---- */

@@ -8,6 +8,18 @@ import (
 	"sunkenstar/internal/ent"
 )
 
+// The AICheckFunc type is an adapter to allow the use of ordinary
+// function as AICheck mutator.
+type AICheckFunc func(context.Context, *ent.AICheckMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AICheckFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AICheckMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AICheckMutation", m)
+}
+
 // The APITokenFunc type is an adapter to allow the use of ordinary
 // function as APIToken mutator.
 type APITokenFunc func(context.Context, *ent.APITokenMutation) (ent.Value, error)

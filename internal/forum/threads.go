@@ -390,6 +390,12 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			return nil, s.hold(ctx, author, heldpost.KindThread, boardID, 0, title, body, extra, ws.flagged())
 		}
 	}
+	check := false
+	if ap == nil {
+		if check, err = s.wouldCheck(ctx, author); err != nil {
+			return nil, err
+		}
+	}
 	rolls := s.rollDice(dice)
 	r, err := render(ctx, s.db, body, rolls)
 	if err != nil {
@@ -466,6 +472,11 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		}
 		if ap == nil {
 			if err := s.autoReport(ctx, tx, p.ID, ws.flagged()); err != nil {
+				return err
+			}
+		}
+		if check && checksIn(author, b) {
+			if err := s.queueCheck(ctx, tx, p); err != nil {
 				return err
 			}
 		}
@@ -554,6 +565,12 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			}
 		}
 	}
+	check := false
+	if ap == nil {
+		if check, err = s.wouldCheck(ctx, author); err != nil {
+			return nil, err
+		}
+	}
 	rolls := s.rollDice(dice)
 	r, err := render(ctx, s.db, body, rolls)
 	if err != nil {
@@ -593,6 +610,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			}
 		}
 		now := s.Now()
+		b := t.Edges.Board
 		t, err = tx.Thread.UpdateOneID(threadID).
 			AddReplyCount(1).
 			SetLastPostAt(now).
@@ -640,6 +658,11 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		}
 		if ap == nil {
 			if err := s.autoReport(ctx, tx, p.ID, ws.flagged()); err != nil {
+				return err
+			}
+		}
+		if check && checksIn(author, b) {
+			if err := s.queueCheck(ctx, tx, p); err != nil {
 				return err
 			}
 		}

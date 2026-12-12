@@ -9,6 +9,61 @@ import (
 )
 
 var (
+	// AiChecksColumns holds the columns for the "ai_checks" table.
+	AiChecksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "author_id", Type: field.TypeInt},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "ok", "hidden", "flagged", "removed", "restored", "skipped", "failed"}, Default: "pending"},
+		{Name: "rev", Type: field.TypeInt, Default: 0},
+		{Name: "tries", Type: field.TypeInt, Default: 0},
+		{Name: "reason", Type: field.TypeString, Size: 600, Default: ""},
+		{Name: "in_tokens", Type: field.TypeInt, Default: 0},
+		{Name: "out_tokens", Type: field.TypeInt, Default: 0},
+		{Name: "handled_by", Type: field.TypeInt, Nullable: true},
+		{Name: "handled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "seen_at", Type: field.TypeTime, Nullable: true},
+		{Name: "checked_at", Type: field.TypeTime, Nullable: true},
+		{Name: "queued_at", Type: field.TypeTime},
+		{Name: "due_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "post_id", Type: field.TypeInt},
+	}
+	// AiChecksTable holds the schema information for the "ai_checks" table.
+	AiChecksTable = &schema.Table{
+		Name:       "ai_checks",
+		Columns:    AiChecksColumns,
+		PrimaryKey: []*schema.Column{AiChecksColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "ai_checks_posts_ai_checks",
+				Columns:    []*schema.Column{AiChecksColumns[15]},
+				RefColumns: []*schema.Column{PostsColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "aicheck_post_id",
+				Unique:  true,
+				Columns: []*schema.Column{AiChecksColumns[15]},
+			},
+			{
+				Name:    "aicheck_status_due_at",
+				Unique:  false,
+				Columns: []*schema.Column{AiChecksColumns[2], AiChecksColumns[13]},
+			},
+			{
+				Name:    "aicheck_author_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{AiChecksColumns[1], AiChecksColumns[2]},
+			},
+			{
+				Name:    "aicheck_queued_at",
+				Unique:  false,
+				Columns: []*schema.Column{AiChecksColumns[12]},
+			},
+		},
+	}
 	// APITokensColumns holds the columns for the "api_tokens" table.
 	APITokensColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1162,7 +1217,7 @@ var (
 	// ReportsColumns holds the columns for the "reports" table.
 	ReportsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "reason", Type: field.TypeEnum, Enums: []string{"spam", "abuse", "illegal", "other", "words"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"spam", "abuse", "illegal", "other", "words", "ai"}},
 		{Name: "note", Type: field.TypeString, Size: 600, Default: ""},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"open", "resolved", "dismissed"}, Default: "open"},
 		{Name: "handled_by", Type: field.TypeInt, Nullable: true},
@@ -1876,6 +1931,7 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		AiChecksTable,
 		APITokensTable,
 		AnonAliasTable,
 		BlocksTable,
@@ -1927,6 +1983,10 @@ var (
 )
 
 func init() {
+	AiChecksTable.ForeignKeys[0].RefTable = PostsTable
+	AiChecksTable.Annotation = &entsql.Annotation{
+		Table: "ai_checks",
+	}
 	APITokensTable.ForeignKeys[0].RefTable = UsersTable
 	AnonAliasTable.ForeignKeys[0].RefTable = ThreadsTable
 	AnonAliasTable.ForeignKeys[1].RefTable = UsersTable

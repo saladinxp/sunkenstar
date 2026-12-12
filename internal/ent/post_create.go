@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/drawwinner"
@@ -212,6 +213,21 @@ func (_c *PostCreate) AddReports(v ...*Report) *PostCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddReportIDs(ids...)
+}
+
+// AddAiCheckIDs adds the "ai_checks" edge to the AICheck entity by IDs.
+func (_c *PostCreate) AddAiCheckIDs(ids ...int) *PostCreate {
+	_c.mutation.AddAiCheckIDs(ids...)
+	return _c
+}
+
+// AddAiChecks adds the "ai_checks" edges to the AICheck entity.
+func (_c *PostCreate) AddAiChecks(v ...*AICheck) *PostCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAiCheckIDs(ids...)
 }
 
 // AddNotificationIDs adds the "notifications" edge to the Notification entity by IDs.
@@ -532,6 +548,22 @@ func (_c *PostCreate) createSpec() (*Post, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(report.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AiChecksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.AiChecksTable,
+			Columns: []string{post.AiChecksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(aicheck.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

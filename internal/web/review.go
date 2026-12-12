@@ -86,13 +86,21 @@ func (s *Server) pending(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	hidden, err := s.svc.HiddenBy(ctx, u)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	if err := s.svc.MarkHeldSeen(ctx, u); err != nil {
 		s.log.Warn("记下看过驳回失败", "err", err)
 	}
+	if err := s.svc.MarkHiddenSeen(ctx, u); err != nil {
+		s.log.Warn("记下看过藏起来的帖子失败", "err", err)
+	}
 	p := s.page(r, i18n.T(ctx, "held.heading"))
 	p.NoIndex = true
-	p.HeldUnseen = 0
-	d := views.PendingData{Items: items, Sent: r.URL.Query().Get("sent") == "1"}
+	p.HeldUnseen, p.HiddenNew = 0, 0
+	d := views.PendingData{Items: items, Hidden: hidden, Sent: r.URL.Query().Get("sent") == "1"}
 	s.render(w, r, http.StatusOK, views.PendingPage(p, d))
 }
 

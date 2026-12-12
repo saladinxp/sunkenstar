@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/block"
@@ -58,6 +59,42 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	aicheckFields := schema.AICheck{}.Fields()
+	_ = aicheckFields
+	// aicheckDescRev is the schema descriptor for rev field.
+	aicheckDescRev := aicheckFields[3].Descriptor()
+	// aicheck.DefaultRev holds the default value on creation for the rev field.
+	aicheck.DefaultRev = aicheckDescRev.Default.(int)
+	// aicheckDescTries is the schema descriptor for tries field.
+	aicheckDescTries := aicheckFields[4].Descriptor()
+	// aicheck.DefaultTries holds the default value on creation for the tries field.
+	aicheck.DefaultTries = aicheckDescTries.Default.(int)
+	// aicheckDescReason is the schema descriptor for reason field.
+	aicheckDescReason := aicheckFields[5].Descriptor()
+	// aicheck.DefaultReason holds the default value on creation for the reason field.
+	aicheck.DefaultReason = aicheckDescReason.Default.(string)
+	// aicheck.ReasonValidator is a validator for the "reason" field. It is called by the builders before save.
+	aicheck.ReasonValidator = aicheckDescReason.Validators[0].(func(string) error)
+	// aicheckDescInTokens is the schema descriptor for in_tokens field.
+	aicheckDescInTokens := aicheckFields[6].Descriptor()
+	// aicheck.DefaultInTokens holds the default value on creation for the in_tokens field.
+	aicheck.DefaultInTokens = aicheckDescInTokens.Default.(int)
+	// aicheckDescOutTokens is the schema descriptor for out_tokens field.
+	aicheckDescOutTokens := aicheckFields[7].Descriptor()
+	// aicheck.DefaultOutTokens holds the default value on creation for the out_tokens field.
+	aicheck.DefaultOutTokens = aicheckDescOutTokens.Default.(int)
+	// aicheckDescQueuedAt is the schema descriptor for queued_at field.
+	aicheckDescQueuedAt := aicheckFields[12].Descriptor()
+	// aicheck.DefaultQueuedAt holds the default value on creation for the queued_at field.
+	aicheck.DefaultQueuedAt = aicheckDescQueuedAt.Default.(func() time.Time)
+	// aicheckDescDueAt is the schema descriptor for due_at field.
+	aicheckDescDueAt := aicheckFields[13].Descriptor()
+	// aicheck.DefaultDueAt holds the default value on creation for the due_at field.
+	aicheck.DefaultDueAt = aicheckDescDueAt.Default.(func() time.Time)
+	// aicheckDescCreatedAt is the schema descriptor for created_at field.
+	aicheckDescCreatedAt := aicheckFields[14].Descriptor()
+	// aicheck.DefaultCreatedAt holds the default value on creation for the created_at field.
+	aicheck.DefaultCreatedAt = aicheckDescCreatedAt.Default.(func() time.Time)
 	apitokenFields := schema.APIToken{}.Fields()
 	_ = apitokenFields
 	// apitokenDescName is the schema descriptor for name field.

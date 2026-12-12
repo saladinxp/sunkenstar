@@ -18,7 +18,23 @@ templ ThreadPage(p Page, d ThreadData) {
 			} else {
 				@topicHero(d)
 			}
-			if d.Thread.DeletedAt != nil {
+			if h, ok := d.Viewer.hidden(1); ok {
+				<div class="callout callout-row ai-hidden">
+					<p>
+						{ i18n.T(ctx, "aihide.thread") }
+						@aiReason(h.Reason)
+					</p>
+					<span class="ai-hidden-acts">
+						<form method="post" action={ modURL(d.Thread.ID) } class="inline">
+							<input type="hidden" name="action" value="restore"/>
+							<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "aihide.back") }</button>
+						</form>
+						<form method="post" action={ deleteURL(h.PostID) } class="inline">
+							<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "post.delete_do") }</button>
+						</form>
+					</span>
+				</div>
+			} else if d.Thread.DeletedAt != nil {
 				<div class="callout callout-row">
 					<p>
 						{ i18n.T(ctx, "thread.deleted_notice") }
@@ -165,7 +181,9 @@ templ topicHero(d ThreadData) {
 			<span class="topic-id">THREAD · #{ itoa(d.Thread.ID) }</span>
 		</p>
 		<h1 class="topic-title">
-			if d.Thread.DeletedAt != nil {
+			if _, ok := d.Viewer.hidden(1); ok {
+				<span class="tag tag-warn">{ i18n.T(ctx, "reports.hidden") }</span>
+			} else if d.Thread.DeletedAt != nil {
 				<span class="tag tag-warn">{ i18n.T(ctx, "thread.deleted") }</span>
 			}
 			if d.Thread.Pinned {
@@ -516,12 +534,27 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 						@postBody(t, post, v)
 					</details>
 					<footer class="post-foot">
-						<span class="post-gone-by">{ i18n.T(ctx, "post.deleted_by", v.name(post.DeletedBy)) } · { i18n.RelTime(ctx, *post.DeletedAt) }</span>
-						<span class="post-acts">
-							<form method="post" action={ restoreURL(post.ID) } class="inline">
-								<button class="act" type="submit">{ i18n.T(ctx, "post.restore") }</button>
-							</form>
-						</span>
+						if post.DeletedBy == nil {
+							{{ h, _ := v.hidden(post.Floor) }}
+							<span class="post-gone-by">
+								@aiReason(h.Reason)
+							</span>
+							<span class="post-acts">
+								<span class="act-keep">
+									<form method="post" action={ restoreURL(post.ID) } class="inline">
+										<button class="act" type="submit">{ i18n.T(ctx, "aihide.back") }</button>
+									</form>
+									@deleteMenu(post, true, "", "")
+								</span>
+							</span>
+						} else {
+							<span class="post-gone-by">{ i18n.T(ctx, "post.deleted_by", v.name(post.DeletedBy)) } · { i18n.RelTime(ctx, *post.DeletedAt) }</span>
+							<span class="post-acts">
+								<form method="post" action={ restoreURL(post.ID) } class="inline act-keep">
+									<button class="act" type="submit">{ i18n.T(ctx, "post.restore") }</button>
+								</form>
+							</span>
+						}
 					</footer>
 				}
 			} else {
@@ -790,7 +823,9 @@ templ Reactions(postID int, rs []forum.ReactionCount, canReact bool, tips int) {
 // ReplyBox 是帖子底部的回复框。
 templ ReplyBox(p Page, d ThreadData) {
 	<section class="reply card" id="reply">
-		if d.Thread.DeletedAt != nil {
+		if _, ok := d.Viewer.hidden(1); ok {
+			<p class="notice">{ i18n.T(ctx, "aihide.no_reply") }</p>
+		} else if d.Thread.DeletedAt != nil {
 			<p class="notice">{ i18n.T(ctx, "thread.deleted_notice") }</p>
 		} else if d.Thread.Locked && !d.Viewer.modIn(d.Thread) {
 			<p class="notice">{ i18n.T(ctx, "thread.locked_notice") }</p>

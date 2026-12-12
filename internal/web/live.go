@@ -144,6 +144,8 @@ func (s *Server) onEvent(e forum.Event) {
 		}
 	case forum.EventVideo:
 		s.queueCover(e.ThreadID)
+	case forum.EventCheck:
+		s.kickAI()
 	}
 }
 

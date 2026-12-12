@@ -258,11 +258,18 @@ templ PendingPage(p Page, d PendingData) {
 			if d.Sent {
 				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "held.sent") }</p>
 			}
-			<p class="muted held-intro">{ i18n.T(ctx, "held.intro") }</p>
-			if len(d.Items) == 0 {
+			if len(d.Items) == 0 && len(d.Hidden) > 0 {
+				<p class="muted held-intro">{ i18n.T(ctx, "held.intro_ai") }</p>
+			} else {
+				<p class="muted held-intro">{ i18n.T(ctx, "held.intro") }</p>
+			}
+			if len(d.Items)+len(d.Hidden) == 0 {
 				<p class="empty">{ i18n.T(ctx, "held.empty") }</p>
 			} else {
 				<ol class="held-mine">
+					for _, c := range d.Hidden {
+						@hiddenMineItem(c)
+					}
 					for _, v := range d.Items {
 						@heldMineItem(v)
 					}

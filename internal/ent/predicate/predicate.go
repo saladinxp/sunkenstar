@@ -6,6 +6,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// AICheck is the predicate function for aicheck builders.
+type AICheck func(*sql.Selector)
+
 // APIToken is the predicate function for apitoken builders.
 type APIToken func(*sql.Selector)
 

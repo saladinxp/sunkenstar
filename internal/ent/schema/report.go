@@ -10,13 +10,14 @@ import (
 // Report 是用户对一层楼的举报。版主在举报队列里处理：删掉那层楼（举报变成 resolved），
 // 或者忽略（dismissed）。同一个人对同一层楼只能有一条没处理的举报。
 // 命中敏感词"标记"表的帖子由系统自动举报：reporter_id 为空，理由是 words，说明里写着命中的词。
+// AI 觉得是广告的也由系统举报：reporter_id 为空，理由是 ai，说明里是 AI 说的话（见 forum/aicheck.go）。
 type Report struct{ ent.Schema }
 
 func (Report) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int("post_id").Immutable(),
 		field.Int("reporter_id").Optional().Nillable().Immutable(),
-		field.Enum("reason").Values("spam", "abuse", "illegal", "other", "words").Immutable(),
+		field.Enum("reason").Values("spam", "abuse", "illegal", "other", "words", "ai").Immutable(),
 		field.String("note").MaxLen(600).Default("").Immutable(),
 		field.Enum("status").Values("open", "resolved", "dismissed").Default("open"),
 		// handled_by 是处理的人（版主，或者自己删帖的作者），不建外键。

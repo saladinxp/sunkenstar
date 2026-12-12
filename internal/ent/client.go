@@ -11,6 +11,7 @@ import (
 
 	"sunkenstar/internal/ent/migrate"
 
+	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/block"
@@ -72,6 +73,8 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// AICheck is the client for interacting with the AICheck builders.
+	AICheck *AICheckClient
 	// APIToken is the client for interacting with the APIToken builders.
 	APIToken *APITokenClient
 	// AnonAlias is the client for interacting with the AnonAlias builders.
@@ -177,6 +180,7 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.AICheck = NewAICheckClient(c.config)
 	c.APIToken = NewAPITokenClient(c.config)
 	c.AnonAlias = NewAnonAliasClient(c.config)
 	c.Block = NewBlockClient(c.config)
@@ -316,6 +320,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	return &Tx{
 		ctx:          ctx,
 		config:       cfg,
+		AICheck:      NewAICheckClient(cfg),
 		APIToken:     NewAPITokenClient(cfg),
 		AnonAlias:    NewAnonAliasClient(cfg),
 		Block:        NewBlockClient(cfg),
@@ -382,6 +387,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	return &Tx{
 		ctx:          ctx,
 		config:       cfg,
+		AICheck:      NewAICheckClient(cfg),
 		APIToken:     NewAPITokenClient(cfg),
 		AnonAlias:    NewAnonAliasClient(cfg),
 		Block:        NewBlockClient(cfg),
@@ -435,7 +441,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		APIToken.
+//		AICheck.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -458,10 +464,10 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin,
-		c.CoinLog, c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner,
-		c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity, c.Invite,
-		c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption,
+		c.AICheck, c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog,
+		c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DiceRoll, c.Draw,
+		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
+		c.Invite, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption,
 		c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.Thread, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload,
 		c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
@@ -475,10 +481,10 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin,
-		c.CoinLog, c.Comment, c.Conversation, c.DiceRoll, c.Draw, c.DrawWinner,
-		c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity, c.Invite,
-		c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption,
+		c.AICheck, c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog,
+		c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DiceRoll, c.Draw,
+		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
+		c.Invite, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption,
 		c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.Thread, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload,
 		c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
@@ -491,6 +497,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *AICheckMutation:
+		return c.AICheck.mutate(ctx, m)
 	case *APITokenMutation:
 		return c.APIToken.mutate(ctx, m)
 	case *AnonAliasMutation:
@@ -587,6 +595,155 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.WagerOption.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// AICheckClient is a client for the AICheck schema.
+type AICheckClient struct {
+	config
+}
+
+// NewAICheckClient returns a client for the AICheck from the given config.
+func NewAICheckClient(c config) *AICheckClient {
+	return &AICheckClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `aicheck.Hooks(f(g(h())))`.
+func (c *AICheckClient) Use(hooks ...Hook) {
+	c.hooks.AICheck = append(c.hooks.AICheck, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `aicheck.Intercept(f(g(h())))`.
+func (c *AICheckClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AICheck = append(c.inters.AICheck, interceptors...)
+}
+
+// Create returns a builder for creating a AICheck entity.
+func (c *AICheckClient) Create() *AICheckCreate {
+	mutation := newAICheckMutation(c.config, OpCreate)
+	return &AICheckCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AICheck entities.
+func (c *AICheckClient) CreateBulk(builders ...*AICheckCreate) *AICheckCreateBulk {
+	return &AICheckCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AICheckClient) MapCreateBulk(slice any, setFunc func(*AICheckCreate, int)) *AICheckCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AICheckCreateBulk{err: fmt.Errorf("calling to AICheckClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AICheckCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AICheckCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AICheck.
+func (c *AICheckClient) Update() *AICheckUpdate {
+	mutation := newAICheckMutation(c.config, OpUpdate)
+	return &AICheckUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AICheckClient) UpdateOne(_m *AICheck) *AICheckUpdateOne {
+	mutation := newAICheckMutation(c.config, OpUpdateOne, withAICheck(_m))
+	return &AICheckUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AICheckClient) UpdateOneID(id int) *AICheckUpdateOne {
+	mutation := newAICheckMutation(c.config, OpUpdateOne, withAICheckID(id))
+	return &AICheckUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AICheck.
+func (c *AICheckClient) Delete() *AICheckDelete {
+	mutation := newAICheckMutation(c.config, OpDelete)
+	return &AICheckDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AICheckClient) DeleteOne(_m *AICheck) *AICheckDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AICheckClient) DeleteOneID(id int) *AICheckDeleteOne {
+	builder := c.Delete().Where(aicheck.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AICheckDeleteOne{builder}
+}
+
+// Query returns a query builder for AICheck.
+func (c *AICheckClient) Query() *AICheckQuery {
+	return &AICheckQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAICheck},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AICheck entity by its id.
+func (c *AICheckClient) Get(ctx context.Context, id int) (*AICheck, error) {
+	return c.Query().Where(aicheck.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AICheckClient) GetX(ctx context.Context, id int) *AICheck {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryPost queries the post edge of a AICheck.
+func (c *AICheckClient) QueryPost(_m *AICheck) *PostQuery {
+	query := (&PostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(aicheck.Table, aicheck.FieldID, id),
+			sqlgraph.To(post.Table, post.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, aicheck.PostTable, aicheck.PostColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AICheckClient) Hooks() []Hook {
+	return c.hooks.AICheck
+}
+
+// Interceptors returns the client interceptors.
+func (c *AICheckClient) Interceptors() []Interceptor {
+	return c.inters.AICheck
+}
+
+func (c *AICheckClient) mutate(ctx context.Context, m *AICheckMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AICheckCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AICheckUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AICheckUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AICheckDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AICheck mutation op: %q", m.Op())
 	}
 }
 
@@ -5137,6 +5294,22 @@ func (c *PostClient) QueryReports(_m *Post) *ReportQuery {
 	return query
 }
 
+// QueryAiChecks queries the ai_checks edge of a Post.
+func (c *PostClient) QueryAiChecks(_m *Post) *AICheckQuery {
+	query := (&AICheckClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, id),
+			sqlgraph.To(aicheck.Table, aicheck.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.AiChecksTable, post.AiChecksColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryNotifications queries the notifications edge of a Post.
 func (c *PostClient) QueryNotifications(_m *Post) *NotificationQuery {
 	query := (&NotificationClient{config: c.config}).Query()
@@ -9020,20 +9193,22 @@ func (c *WagerOptionClient) mutate(ctx context.Context, m *WagerOptionMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog,
-		Comment, Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog,
-		Follow, HeldPost, Identity, Invite, Message, ModLog, Notification, Passkey,
-		Poll, PollOption, PollVote, Post, PostRevision, Reaction, Report, Salvage,
-		Section, Session, Setting, Thread, ThreadWatch, Tip, TwoFactor, Upload, User,
-		UserBadge, UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Hook
+		AICheck, APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin,
+		CoinLog, Comment, Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack,
+		ExpLog, Follow, HeldPost, Identity, Invite, Message, ModLog, Notification,
+		Passkey, Poll, PollOption, PollVote, Post, PostRevision, Reaction, Report,
+		Salvage, Section, Session, Setting, Thread, ThreadWatch, Tip, TwoFactor,
+		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		WagerOption []ent.Hook
 	}
 	inters struct {
-		APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog,
-		Comment, Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack, ExpLog,
-		Follow, HeldPost, Identity, Invite, Message, ModLog, Notification, Passkey,
-		Poll, PollOption, PollVote, Post, PostRevision, Reaction, Report, Salvage,
-		Section, Session, Setting, Thread, ThreadWatch, Tip, TwoFactor, Upload, User,
-		UserBadge, UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
+		AICheck, APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin,
+		CoinLog, Comment, Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack,
+		ExpLog, Follow, HeldPost, Identity, Invite, Message, ModLog, Notification,
+		Passkey, Poll, PollOption, PollVote, Post, PostRevision, Reaction, Report,
+		Salvage, Section, Session, Setting, Thread, ThreadWatch, Tip, TwoFactor,
+		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		WagerOption []ent.Interceptor
 	}
 )
 

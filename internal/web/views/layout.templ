@@ -166,6 +166,14 @@ templ Layout(p Page) {
 					</p>
 				</div>
 			}
+			if p.hiddenBar() {
+				<div class="ban-bar held-bar" role="status">
+					<p class="wrap">
+						{ i18n.T(ctx, "held.ai_bar", p.HiddenNew) }
+						<a href="/pending">{ i18n.T(ctx, "held.bar_link") }</a>
+					</p>
+				</div>
+			}
 			if p.heldBar() {
 				<div class="ban-bar held-bar" role="status">
 					<p class="wrap">

@@ -782,6 +782,29 @@ func HasReportsWith(preds ...predicate.Report) predicate.Post {
 	})
 }
 
+// HasAiChecks applies the HasEdge predicate on the "ai_checks" edge.
+func HasAiChecks() predicate.Post {
+	return predicate.Post(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, AiChecksTable, AiChecksColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAiChecksWith applies the HasEdge predicate on the "ai_checks" edge with a given conditions (other predicates).
+func HasAiChecksWith(preds ...predicate.AICheck) predicate.Post {
+	return predicate.Post(func(s *sql.Selector) {
+		step := newAiChecksStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasNotifications applies the HasEdge predicate on the "notifications" edge.
 func HasNotifications() predicate.Post {
 	return predicate.Post(func(s *sql.Selector) {

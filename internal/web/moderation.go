@@ -304,6 +304,11 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 			ids = append(ids, *p.DeletedBy)
 		}
 	}
+	if t.DeletedAt != nil && t.DeletedBy == nil || slices.ContainsFunc(posts, func(p *ent.Post) bool { return forum.Hidden(t, p) }) {
+		if v.Hidden, err = s.svc.HiddenIn(ctx, t); err != nil {
+			return v, err
+		}
+	}
 	v.Names, err = s.svc.UserNames(ctx, ids)
 	return v, err
 }

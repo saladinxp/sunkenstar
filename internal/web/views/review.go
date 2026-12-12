@@ -32,8 +32,9 @@ type HeldView struct {
 
 // PendingData 是"我的待审核"页。
 type PendingData struct {
-	Items []HeldView
-	Sent  bool // 刚提交了一个新主题
+	Items  []HeldView
+	Hidden []*ent.AICheck // 发出来以后被 AI 先藏起来的，带着楼层、主题和版块
+	Sent   bool           // 刚提交了一个新主题
 }
 
 // HeldCard 是审核队列里的一张卡片。
@@ -194,4 +195,6 @@ func modCountTitle(ctx context.Context, p Page) string {
 }
 
 // heldBar 表示页头下面要不要提醒"有帖子没通过审核"（在"我的待审核"页上不用）。
-func (p Page) heldBar() bool { return p.HeldUnseen > 0 && !strings.HasPrefix(p.Path, "/pending") }
+func (p Page) heldBar() bool { return p.HeldUnseen > 0 && !p.onPending() }
+
+func (p Page) onPending() bool { return strings.HasPrefix(p.Path, "/pending") }

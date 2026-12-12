@@ -45,6 +45,8 @@ type Service struct {
 	// VerifyEmail 表示新注册的人要先验证邮箱才能发帖。站点配好了邮件才打开（网页层启动时、后台改邮件设置时设），
 	// 关掉以后还没验证的人也不再受限制：收不到信的站不能把人卡住。
 	VerifyEmail atomic.Bool
+	// AIOn 表示后台接了 AI，新人发的帖子要排队让它看（见 aicheck.go）。网页层启动时、后台改设置时设。
+	AIOn atomic.Bool
 	// Loc 是站点时区，签到和"每天的经验上限"按它换日。为空时用服务器的时区。
 	Loc *time.Location
 	// Rand 返回 [0, n) 里的一个随机数（掷骰子、抽楼层用）。为空时用 crypto/rand；测试可以换成固定的。
@@ -86,6 +88,7 @@ const (
 	EventNotify                      // 有人收到了新通知（或者通知更新成了未读）：Users
 	EventVideo                       // 主题成了视频帖或者换了视频，要去抓封面：ThreadID
 	EventBadge                       // 有人拿到了新勋章（铃铛上的数字变了）：Users
+	EventCheck                       // 有新的帖子排着队等 AI 看（见 aicheck.go）
 	EventDM                          // 有人收到或发出了新私信，或者在别处读了、删了对话（对话页要刷新、信封上的数字可能变了）：Users、ActorID（发私信的人）
 )
 

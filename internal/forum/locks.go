@@ -154,6 +154,7 @@ func (s *Service) lockPurge(ctx context.Context, tx *ent.Tx, userID int, since t
 	ids, err := tx.Thread.Query().Where(thread.HasPostsWith(post.Or(
 		post.And(post.AuthorID(userID), post.CreatedAtGTE(since), post.DeletedAtIsNil()),
 		post.HasCommentsWith(comment.AuthorID(userID), comment.CreatedAtGTE(since), comment.DeletedAtIsNil()),
+		hiddenOf(userID),
 	))).IDs(ctx)
 	if err != nil {
 		return err

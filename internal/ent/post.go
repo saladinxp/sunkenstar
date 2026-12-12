@@ -61,6 +61,8 @@ type PostEdges struct {
 	Reactions []*Reaction `json:"reactions,omitempty"`
 	// Reports holds the value of the reports edge.
 	Reports []*Report `json:"reports,omitempty"`
+	// AiChecks holds the value of the ai_checks edge.
+	AiChecks []*AICheck `json:"ai_checks,omitempty"`
 	// Notifications holds the value of the notifications edge.
 	Notifications []*Notification `json:"notifications,omitempty"`
 	// Comments holds the value of the comments edge.
@@ -75,7 +77,7 @@ type PostEdges struct {
 	Revisions []*PostRevision `json:"revisions,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [10]bool
+	loadedTypes [11]bool
 }
 
 // ThreadOrErr returns the Thread value or an error if the edge
@@ -118,10 +120,19 @@ func (e PostEdges) ReportsOrErr() ([]*Report, error) {
 	return nil, &NotLoadedError{edge: "reports"}
 }
 
+// AiChecksOrErr returns the AiChecks value or an error if the edge
+// was not loaded in eager-loading.
+func (e PostEdges) AiChecksOrErr() ([]*AICheck, error) {
+	if e.loadedTypes[4] {
+		return e.AiChecks, nil
+	}
+	return nil, &NotLoadedError{edge: "ai_checks"}
+}
+
 // NotificationsOrErr returns the Notifications value or an error if the edge
 // was not loaded in eager-loading.
 func (e PostEdges) NotificationsOrErr() ([]*Notification, error) {
-	if e.loadedTypes[4] {
+	if e.loadedTypes[5] {
 		return e.Notifications, nil
 	}
 	return nil, &NotLoadedError{edge: "notifications"}
@@ -130,7 +141,7 @@ func (e PostEdges) NotificationsOrErr() ([]*Notification, error) {
 // CommentsOrErr returns the Comments value or an error if the edge
 // was not loaded in eager-loading.
 func (e PostEdges) CommentsOrErr() ([]*Comment, error) {
-	if e.loadedTypes[5] {
+	if e.loadedTypes[6] {
 		return e.Comments, nil
 	}
 	return nil, &NotLoadedError{edge: "comments"}
@@ -139,7 +150,7 @@ func (e PostEdges) CommentsOrErr() ([]*Comment, error) {
 // DiceRollsOrErr returns the DiceRolls value or an error if the edge
 // was not loaded in eager-loading.
 func (e PostEdges) DiceRollsOrErr() ([]*DiceRoll, error) {
-	if e.loadedTypes[6] {
+	if e.loadedTypes[7] {
 		return e.DiceRolls, nil
 	}
 	return nil, &NotLoadedError{edge: "dice_rolls"}
@@ -148,7 +159,7 @@ func (e PostEdges) DiceRollsOrErr() ([]*DiceRoll, error) {
 // DrawWinsOrErr returns the DrawWins value or an error if the edge
 // was not loaded in eager-loading.
 func (e PostEdges) DrawWinsOrErr() ([]*DrawWinner, error) {
-	if e.loadedTypes[7] {
+	if e.loadedTypes[8] {
 		return e.DrawWins, nil
 	}
 	return nil, &NotLoadedError{edge: "draw_wins"}
@@ -157,7 +168,7 @@ func (e PostEdges) DrawWinsOrErr() ([]*DrawWinner, error) {
 // TipsOrErr returns the Tips value or an error if the edge
 // was not loaded in eager-loading.
 func (e PostEdges) TipsOrErr() ([]*Tip, error) {
-	if e.loadedTypes[8] {
+	if e.loadedTypes[9] {
 		return e.Tips, nil
 	}
 	return nil, &NotLoadedError{edge: "tips"}
@@ -166,7 +177,7 @@ func (e PostEdges) TipsOrErr() ([]*Tip, error) {
 // RevisionsOrErr returns the Revisions value or an error if the edge
 // was not loaded in eager-loading.
 func (e PostEdges) RevisionsOrErr() ([]*PostRevision, error) {
-	if e.loadedTypes[9] {
+	if e.loadedTypes[10] {
 		return e.Revisions, nil
 	}
 	return nil, &NotLoadedError{edge: "revisions"}
@@ -317,6 +328,11 @@ func (_m *Post) QueryReactions() *ReactionQuery {
 // QueryReports queries the "reports" edge of the Post entity.
 func (_m *Post) QueryReports() *ReportQuery {
 	return NewPostClient(_m.config).QueryReports(_m)
+}
+
+// QueryAiChecks queries the "ai_checks" edge of the Post entity.
+func (_m *Post) QueryAiChecks() *AICheckQuery {
+	return NewPostClient(_m.config).QueryAiChecks(_m)
 }
 
 // QueryNotifications queries the "notifications" edge of the Post entity.

@@ -48,6 +48,8 @@ const (
 	EdgeReactions = "reactions"
 	// EdgeReports holds the string denoting the reports edge name in mutations.
 	EdgeReports = "reports"
+	// EdgeAiChecks holds the string denoting the ai_checks edge name in mutations.
+	EdgeAiChecks = "ai_checks"
 	// EdgeNotifications holds the string denoting the notifications edge name in mutations.
 	EdgeNotifications = "notifications"
 	// EdgeComments holds the string denoting the comments edge name in mutations.
@@ -90,6 +92,13 @@ const (
 	ReportsInverseTable = "reports"
 	// ReportsColumn is the table column denoting the reports relation/edge.
 	ReportsColumn = "post_id"
+	// AiChecksTable is the table that holds the ai_checks relation/edge.
+	AiChecksTable = "ai_checks"
+	// AiChecksInverseTable is the table name for the AICheck entity.
+	// It exists in this package in order to avoid circular dependency with the "aicheck" package.
+	AiChecksInverseTable = "ai_checks"
+	// AiChecksColumn is the table column denoting the ai_checks relation/edge.
+	AiChecksColumn = "post_id"
 	// NotificationsTable is the table that holds the notifications relation/edge.
 	NotificationsTable = "notifications"
 	// NotificationsInverseTable is the table name for the Notification entity.
@@ -294,6 +303,20 @@ func ByReports(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByAiChecksCount orders the results by ai_checks count.
+func ByAiChecksCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAiChecksStep(), opts...)
+	}
+}
+
+// ByAiChecks orders the results by ai_checks terms.
+func ByAiChecks(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAiChecksStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByNotificationsCount orders the results by notifications count.
 func ByNotificationsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -403,6 +426,13 @@ func newReportsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ReportsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ReportsTable, ReportsColumn),
+	)
+}
+func newAiChecksStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AiChecksInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AiChecksTable, AiChecksColumn),
 	)
 }
 func newNotificationsStep() *sqlgraph.Step {

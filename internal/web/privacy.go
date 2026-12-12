@@ -141,6 +141,9 @@ func (s *Server) policyDefault(r *http.Request, name string) string {
 	if s.sms != nil {
 		more = append(more, i18n.T(ctx, "policy.privacy_sms", i18n.T(ctx, "sms.company."+s.sms.client.Provider)))
 	}
+	if c := s.aiNow.Load(); c.client != nil {
+		more = append(more, i18n.T(ctx, "policy.privacy_ai", aiCompany(ctx, c.set)))
+	}
 	if len(more) == 0 {
 		return src
 	}

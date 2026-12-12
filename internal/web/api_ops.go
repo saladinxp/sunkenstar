@@ -265,12 +265,12 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "list_reports", method: http.MethodGet, path: "/reports", scopes: []string{forum.ScopeModerate},
-		doc: bi{"列出还没处理的举报：哪层楼、举报了几次、什么理由。不说是谁举报的。处理办法：删掉那层楼（举报跟着处理完），或者用 dismiss_reports 忽略。", "List open reports: which post, how many times, and why. Reporters are not named. Either delete the post, which resolves them, or call dismiss_reports."},
+		doc: bi{"列出还没处理的举报：哪层楼、举报了几次、什么理由。不说是谁举报的。处理办法：删掉那层楼（举报跟着处理完），或者用 dismiss_reports 忽略。hidden 是论坛的 AI 审查先藏起来的，别人看不到：删除就是确认，忽略就是放回去。", "List open reports: which post, how many times, and why. Reporters are not named. Either delete the post, which resolves them, or call dismiss_reports. hidden means the forum's AI spam check has hidden the post for now: deleting confirms it, dismissing puts it back."},
 		run: apiListReports,
 	},
 	{
 		name: "dismiss_reports", method: http.MethodPost, path: "/posts/{post_id}/dismiss-reports", scopes: []string{forum.ScopeModerate},
-		doc:    bi{"忽略一层楼上所有还没处理的举报：看过了，帖子没问题。", "Dismiss all open reports on a post: reviewed, nothing wrong."},
+		doc:    bi{"忽略一层楼上所有还没处理的举报：看过了，帖子没问题。先藏起来的会放回去。", "Dismiss all open reports on a post: reviewed, nothing wrong. A post that was hidden for now is put back."},
 		params: []apiParam{pPost},
 		run: func(s *Server, c *apiCall) (any, error) {
 			n, err := s.svc.DismissReports(c.ctx, c.me, c.num("post_id", 0))
@@ -406,8 +406,10 @@ type searchJSON struct {
 type reportJSON struct {
 	Thread  threadJSON     `json:"thread"`
 	Post    postJSON       `json:"post"`
-	Reasons map[string]int `json:"reasons"`         // 理由 → 几次
-	Notes   []string       `json:"notes,omitempty"` // 举报的人补充的话
+	Reasons map[string]int `json:"reasons"`           // 理由 → 几次
+	Notes   []string       `json:"notes,omitempty"`   // 举报的人补充的话
+	Hidden  bool           `json:"hidden,omitempty"`  // 被 AI 先藏起来了，等版主决定
+	AINote  string         `json:"ai_note,omitempty"` // AI 说的理由
 }
 
 type reportsJSON struct {
@@ -813,12 +815,14 @@ func apiListReports(s *Server, c *apiCall) (any, error) {
 	out := reportsJSON{Reports: []reportJSON{}}
 	for _, g := range gs {
 		t := g.Post.Edges.Thread
-		x := reportJSON{Thread: s.threadOf(c, t), Post: s.postOf(c, t, g.Post), Reasons: map[string]int{}}
+		x := reportJSON{Thread: s.threadOf(c, t), Post: s.postOf(c, t, g.Post), Reasons: map[string]int{}, Hidden: g.Hidden()}
 		for _, rc := range g.Reasons() {
 			x.Reasons[i18n.T(c.ctx, "report.reason."+string(rc.Reason))] = rc.Count
 		}
 		for _, r := range g.Reports {
-			if n := strings.TrimSpace(r.Note); n != "" && r.Reason != report.ReasonWords && !slices.Contains(x.Notes, n) {
+			if r.Reason == report.ReasonAi {
+				x.AINote = r.Note
+			} else if n := strings.TrimSpace(r.Note); n != "" && r.Reason != report.ReasonWords && !slices.Contains(x.Notes, n) {
 				x.Notes = append(x.Notes, n)
 			}
 		}

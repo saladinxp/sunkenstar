@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
 	"sunkenstar/internal/ent/block"
@@ -70,6 +71,7 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
+	TypeAICheck      = "AICheck"
 	TypeAPIToken     = "APIToken"
 	TypeAnonAlias    = "AnonAlias"
 	TypeBlock        = "Block"
@@ -118,6 +120,1423 @@ const (
 	TypeWagerBet     = "WagerBet"
 	TypeWagerOption  = "WagerOption"
 )
+
+// AICheckMutation represents an operation that mutates the AICheck nodes in the graph.
+type AICheckMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	author_id     *int
+	addauthor_id  *int
+	status        *aicheck.Status
+	rev           *int
+	addrev        *int
+	tries         *int
+	addtries      *int
+	reason        *string
+	in_tokens     *int
+	addin_tokens  *int
+	out_tokens    *int
+	addout_tokens *int
+	handled_by    *int
+	addhandled_by *int
+	handled_at    *time.Time
+	seen_at       *time.Time
+	checked_at    *time.Time
+	queued_at     *time.Time
+	due_at        *time.Time
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	post          *int
+	clearedpost   bool
+	done          bool
+	oldValue      func(context.Context) (*AICheck, error)
+	predicates    []predicate.AICheck
+}
+
+var _ ent.Mutation = (*AICheckMutation)(nil)
+
+// aicheckOption allows management of the mutation configuration using functional options.
+type aicheckOption func(*AICheckMutation)
+
+// newAICheckMutation creates new mutation for the AICheck entity.
+func newAICheckMutation(c config, op Op, opts ...aicheckOption) *AICheckMutation {
+	m := &AICheckMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAICheck,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAICheckID sets the ID field of the mutation.
+func withAICheckID(id int) aicheckOption {
+	return func(m *AICheckMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AICheck
+		)
+		m.oldValue = func(ctx context.Context) (*AICheck, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AICheck.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAICheck sets the old AICheck of the mutation.
+func withAICheck(node *AICheck) aicheckOption {
+	return func(m *AICheckMutation) {
+		m.oldValue = func(context.Context) (*AICheck, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AICheckMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AICheckMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AICheckMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AICheckMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AICheck.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPostID sets the "post_id" field.
+func (m *AICheckMutation) SetPostID(i int) {
+	m.post = &i
+}
+
+// PostID returns the value of the "post_id" field in the mutation.
+func (m *AICheckMutation) PostID() (r int, exists bool) {
+	v := m.post
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPostID returns the old "post_id" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldPostID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPostID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPostID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPostID: %w", err)
+	}
+	return oldValue.PostID, nil
+}
+
+// ResetPostID resets all changes to the "post_id" field.
+func (m *AICheckMutation) ResetPostID() {
+	m.post = nil
+}
+
+// SetAuthorID sets the "author_id" field.
+func (m *AICheckMutation) SetAuthorID(i int) {
+	m.author_id = &i
+	m.addauthor_id = nil
+}
+
+// AuthorID returns the value of the "author_id" field in the mutation.
+func (m *AICheckMutation) AuthorID() (r int, exists bool) {
+	v := m.author_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthorID returns the old "author_id" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldAuthorID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthorID: %w", err)
+	}
+	return oldValue.AuthorID, nil
+}
+
+// AddAuthorID adds i to the "author_id" field.
+func (m *AICheckMutation) AddAuthorID(i int) {
+	if m.addauthor_id != nil {
+		*m.addauthor_id += i
+	} else {
+		m.addauthor_id = &i
+	}
+}
+
+// AddedAuthorID returns the value that was added to the "author_id" field in this mutation.
+func (m *AICheckMutation) AddedAuthorID() (r int, exists bool) {
+	v := m.addauthor_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAuthorID resets all changes to the "author_id" field.
+func (m *AICheckMutation) ResetAuthorID() {
+	m.author_id = nil
+	m.addauthor_id = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *AICheckMutation) SetStatus(a aicheck.Status) {
+	m.status = &a
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *AICheckMutation) Status() (r aicheck.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldStatus(ctx context.Context) (v aicheck.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *AICheckMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetRev sets the "rev" field.
+func (m *AICheckMutation) SetRev(i int) {
+	m.rev = &i
+	m.addrev = nil
+}
+
+// Rev returns the value of the "rev" field in the mutation.
+func (m *AICheckMutation) Rev() (r int, exists bool) {
+	v := m.rev
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRev returns the old "rev" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldRev(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRev is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRev requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRev: %w", err)
+	}
+	return oldValue.Rev, nil
+}
+
+// AddRev adds i to the "rev" field.
+func (m *AICheckMutation) AddRev(i int) {
+	if m.addrev != nil {
+		*m.addrev += i
+	} else {
+		m.addrev = &i
+	}
+}
+
+// AddedRev returns the value that was added to the "rev" field in this mutation.
+func (m *AICheckMutation) AddedRev() (r int, exists bool) {
+	v := m.addrev
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRev resets all changes to the "rev" field.
+func (m *AICheckMutation) ResetRev() {
+	m.rev = nil
+	m.addrev = nil
+}
+
+// SetTries sets the "tries" field.
+func (m *AICheckMutation) SetTries(i int) {
+	m.tries = &i
+	m.addtries = nil
+}
+
+// Tries returns the value of the "tries" field in the mutation.
+func (m *AICheckMutation) Tries() (r int, exists bool) {
+	v := m.tries
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTries returns the old "tries" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldTries(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTries is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTries requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTries: %w", err)
+	}
+	return oldValue.Tries, nil
+}
+
+// AddTries adds i to the "tries" field.
+func (m *AICheckMutation) AddTries(i int) {
+	if m.addtries != nil {
+		*m.addtries += i
+	} else {
+		m.addtries = &i
+	}
+}
+
+// AddedTries returns the value that was added to the "tries" field in this mutation.
+func (m *AICheckMutation) AddedTries() (r int, exists bool) {
+	v := m.addtries
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTries resets all changes to the "tries" field.
+func (m *AICheckMutation) ResetTries() {
+	m.tries = nil
+	m.addtries = nil
+}
+
+// SetReason sets the "reason" field.
+func (m *AICheckMutation) SetReason(s string) {
+	m.reason = &s
+}
+
+// Reason returns the value of the "reason" field in the mutation.
+func (m *AICheckMutation) Reason() (r string, exists bool) {
+	v := m.reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReason returns the old "reason" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldReason(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReason: %w", err)
+	}
+	return oldValue.Reason, nil
+}
+
+// ResetReason resets all changes to the "reason" field.
+func (m *AICheckMutation) ResetReason() {
+	m.reason = nil
+}
+
+// SetInTokens sets the "in_tokens" field.
+func (m *AICheckMutation) SetInTokens(i int) {
+	m.in_tokens = &i
+	m.addin_tokens = nil
+}
+
+// InTokens returns the value of the "in_tokens" field in the mutation.
+func (m *AICheckMutation) InTokens() (r int, exists bool) {
+	v := m.in_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInTokens returns the old "in_tokens" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldInTokens(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInTokens is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInTokens requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInTokens: %w", err)
+	}
+	return oldValue.InTokens, nil
+}
+
+// AddInTokens adds i to the "in_tokens" field.
+func (m *AICheckMutation) AddInTokens(i int) {
+	if m.addin_tokens != nil {
+		*m.addin_tokens += i
+	} else {
+		m.addin_tokens = &i
+	}
+}
+
+// AddedInTokens returns the value that was added to the "in_tokens" field in this mutation.
+func (m *AICheckMutation) AddedInTokens() (r int, exists bool) {
+	v := m.addin_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetInTokens resets all changes to the "in_tokens" field.
+func (m *AICheckMutation) ResetInTokens() {
+	m.in_tokens = nil
+	m.addin_tokens = nil
+}
+
+// SetOutTokens sets the "out_tokens" field.
+func (m *AICheckMutation) SetOutTokens(i int) {
+	m.out_tokens = &i
+	m.addout_tokens = nil
+}
+
+// OutTokens returns the value of the "out_tokens" field in the mutation.
+func (m *AICheckMutation) OutTokens() (r int, exists bool) {
+	v := m.out_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOutTokens returns the old "out_tokens" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldOutTokens(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOutTokens is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOutTokens requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOutTokens: %w", err)
+	}
+	return oldValue.OutTokens, nil
+}
+
+// AddOutTokens adds i to the "out_tokens" field.
+func (m *AICheckMutation) AddOutTokens(i int) {
+	if m.addout_tokens != nil {
+		*m.addout_tokens += i
+	} else {
+		m.addout_tokens = &i
+	}
+}
+
+// AddedOutTokens returns the value that was added to the "out_tokens" field in this mutation.
+func (m *AICheckMutation) AddedOutTokens() (r int, exists bool) {
+	v := m.addout_tokens
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetOutTokens resets all changes to the "out_tokens" field.
+func (m *AICheckMutation) ResetOutTokens() {
+	m.out_tokens = nil
+	m.addout_tokens = nil
+}
+
+// SetHandledBy sets the "handled_by" field.
+func (m *AICheckMutation) SetHandledBy(i int) {
+	m.handled_by = &i
+	m.addhandled_by = nil
+}
+
+// HandledBy returns the value of the "handled_by" field in the mutation.
+func (m *AICheckMutation) HandledBy() (r int, exists bool) {
+	v := m.handled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHandledBy returns the old "handled_by" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldHandledBy(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHandledBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHandledBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHandledBy: %w", err)
+	}
+	return oldValue.HandledBy, nil
+}
+
+// AddHandledBy adds i to the "handled_by" field.
+func (m *AICheckMutation) AddHandledBy(i int) {
+	if m.addhandled_by != nil {
+		*m.addhandled_by += i
+	} else {
+		m.addhandled_by = &i
+	}
+}
+
+// AddedHandledBy returns the value that was added to the "handled_by" field in this mutation.
+func (m *AICheckMutation) AddedHandledBy() (r int, exists bool) {
+	v := m.addhandled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearHandledBy clears the value of the "handled_by" field.
+func (m *AICheckMutation) ClearHandledBy() {
+	m.handled_by = nil
+	m.addhandled_by = nil
+	m.clearedFields[aicheck.FieldHandledBy] = struct{}{}
+}
+
+// HandledByCleared returns if the "handled_by" field was cleared in this mutation.
+func (m *AICheckMutation) HandledByCleared() bool {
+	_, ok := m.clearedFields[aicheck.FieldHandledBy]
+	return ok
+}
+
+// ResetHandledBy resets all changes to the "handled_by" field.
+func (m *AICheckMutation) ResetHandledBy() {
+	m.handled_by = nil
+	m.addhandled_by = nil
+	delete(m.clearedFields, aicheck.FieldHandledBy)
+}
+
+// SetHandledAt sets the "handled_at" field.
+func (m *AICheckMutation) SetHandledAt(t time.Time) {
+	m.handled_at = &t
+}
+
+// HandledAt returns the value of the "handled_at" field in the mutation.
+func (m *AICheckMutation) HandledAt() (r time.Time, exists bool) {
+	v := m.handled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHandledAt returns the old "handled_at" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldHandledAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHandledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHandledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHandledAt: %w", err)
+	}
+	return oldValue.HandledAt, nil
+}
+
+// ClearHandledAt clears the value of the "handled_at" field.
+func (m *AICheckMutation) ClearHandledAt() {
+	m.handled_at = nil
+	m.clearedFields[aicheck.FieldHandledAt] = struct{}{}
+}
+
+// HandledAtCleared returns if the "handled_at" field was cleared in this mutation.
+func (m *AICheckMutation) HandledAtCleared() bool {
+	_, ok := m.clearedFields[aicheck.FieldHandledAt]
+	return ok
+}
+
+// ResetHandledAt resets all changes to the "handled_at" field.
+func (m *AICheckMutation) ResetHandledAt() {
+	m.handled_at = nil
+	delete(m.clearedFields, aicheck.FieldHandledAt)
+}
+
+// SetSeenAt sets the "seen_at" field.
+func (m *AICheckMutation) SetSeenAt(t time.Time) {
+	m.seen_at = &t
+}
+
+// SeenAt returns the value of the "seen_at" field in the mutation.
+func (m *AICheckMutation) SeenAt() (r time.Time, exists bool) {
+	v := m.seen_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeenAt returns the old "seen_at" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldSeenAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeenAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeenAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeenAt: %w", err)
+	}
+	return oldValue.SeenAt, nil
+}
+
+// ClearSeenAt clears the value of the "seen_at" field.
+func (m *AICheckMutation) ClearSeenAt() {
+	m.seen_at = nil
+	m.clearedFields[aicheck.FieldSeenAt] = struct{}{}
+}
+
+// SeenAtCleared returns if the "seen_at" field was cleared in this mutation.
+func (m *AICheckMutation) SeenAtCleared() bool {
+	_, ok := m.clearedFields[aicheck.FieldSeenAt]
+	return ok
+}
+
+// ResetSeenAt resets all changes to the "seen_at" field.
+func (m *AICheckMutation) ResetSeenAt() {
+	m.seen_at = nil
+	delete(m.clearedFields, aicheck.FieldSeenAt)
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (m *AICheckMutation) SetCheckedAt(t time.Time) {
+	m.checked_at = &t
+}
+
+// CheckedAt returns the value of the "checked_at" field in the mutation.
+func (m *AICheckMutation) CheckedAt() (r time.Time, exists bool) {
+	v := m.checked_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCheckedAt returns the old "checked_at" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldCheckedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCheckedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCheckedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCheckedAt: %w", err)
+	}
+	return oldValue.CheckedAt, nil
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (m *AICheckMutation) ClearCheckedAt() {
+	m.checked_at = nil
+	m.clearedFields[aicheck.FieldCheckedAt] = struct{}{}
+}
+
+// CheckedAtCleared returns if the "checked_at" field was cleared in this mutation.
+func (m *AICheckMutation) CheckedAtCleared() bool {
+	_, ok := m.clearedFields[aicheck.FieldCheckedAt]
+	return ok
+}
+
+// ResetCheckedAt resets all changes to the "checked_at" field.
+func (m *AICheckMutation) ResetCheckedAt() {
+	m.checked_at = nil
+	delete(m.clearedFields, aicheck.FieldCheckedAt)
+}
+
+// SetQueuedAt sets the "queued_at" field.
+func (m *AICheckMutation) SetQueuedAt(t time.Time) {
+	m.queued_at = &t
+}
+
+// QueuedAt returns the value of the "queued_at" field in the mutation.
+func (m *AICheckMutation) QueuedAt() (r time.Time, exists bool) {
+	v := m.queued_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldQueuedAt returns the old "queued_at" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldQueuedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldQueuedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldQueuedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldQueuedAt: %w", err)
+	}
+	return oldValue.QueuedAt, nil
+}
+
+// ResetQueuedAt resets all changes to the "queued_at" field.
+func (m *AICheckMutation) ResetQueuedAt() {
+	m.queued_at = nil
+}
+
+// SetDueAt sets the "due_at" field.
+func (m *AICheckMutation) SetDueAt(t time.Time) {
+	m.due_at = &t
+}
+
+// DueAt returns the value of the "due_at" field in the mutation.
+func (m *AICheckMutation) DueAt() (r time.Time, exists bool) {
+	v := m.due_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDueAt returns the old "due_at" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldDueAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDueAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDueAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDueAt: %w", err)
+	}
+	return oldValue.DueAt, nil
+}
+
+// ResetDueAt resets all changes to the "due_at" field.
+func (m *AICheckMutation) ResetDueAt() {
+	m.due_at = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AICheckMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AICheckMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AICheckMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearPost clears the "post" edge to the Post entity.
+func (m *AICheckMutation) ClearPost() {
+	m.clearedpost = true
+	m.clearedFields[aicheck.FieldPostID] = struct{}{}
+}
+
+// PostCleared reports if the "post" edge to the Post entity was cleared.
+func (m *AICheckMutation) PostCleared() bool {
+	return m.clearedpost
+}
+
+// PostIDs returns the "post" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PostID instead. It exists only for internal usage by the builders.
+func (m *AICheckMutation) PostIDs() (ids []int) {
+	if id := m.post; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPost resets all changes to the "post" edge.
+func (m *AICheckMutation) ResetPost() {
+	m.post = nil
+	m.clearedpost = false
+}
+
+// Where appends a list predicates to the AICheckMutation builder.
+func (m *AICheckMutation) Where(ps ...predicate.AICheck) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AICheckMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AICheckMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AICheck, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AICheckMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AICheckMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AICheck).
+func (m *AICheckMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AICheckMutation) Fields() []string {
+	fields := make([]string, 0, 15)
+	if m.post != nil {
+		fields = append(fields, aicheck.FieldPostID)
+	}
+	if m.author_id != nil {
+		fields = append(fields, aicheck.FieldAuthorID)
+	}
+	if m.status != nil {
+		fields = append(fields, aicheck.FieldStatus)
+	}
+	if m.rev != nil {
+		fields = append(fields, aicheck.FieldRev)
+	}
+	if m.tries != nil {
+		fields = append(fields, aicheck.FieldTries)
+	}
+	if m.reason != nil {
+		fields = append(fields, aicheck.FieldReason)
+	}
+	if m.in_tokens != nil {
+		fields = append(fields, aicheck.FieldInTokens)
+	}
+	if m.out_tokens != nil {
+		fields = append(fields, aicheck.FieldOutTokens)
+	}
+	if m.handled_by != nil {
+		fields = append(fields, aicheck.FieldHandledBy)
+	}
+	if m.handled_at != nil {
+		fields = append(fields, aicheck.FieldHandledAt)
+	}
+	if m.seen_at != nil {
+		fields = append(fields, aicheck.FieldSeenAt)
+	}
+	if m.checked_at != nil {
+		fields = append(fields, aicheck.FieldCheckedAt)
+	}
+	if m.queued_at != nil {
+		fields = append(fields, aicheck.FieldQueuedAt)
+	}
+	if m.due_at != nil {
+		fields = append(fields, aicheck.FieldDueAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, aicheck.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AICheckMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case aicheck.FieldPostID:
+		return m.PostID()
+	case aicheck.FieldAuthorID:
+		return m.AuthorID()
+	case aicheck.FieldStatus:
+		return m.Status()
+	case aicheck.FieldRev:
+		return m.Rev()
+	case aicheck.FieldTries:
+		return m.Tries()
+	case aicheck.FieldReason:
+		return m.Reason()
+	case aicheck.FieldInTokens:
+		return m.InTokens()
+	case aicheck.FieldOutTokens:
+		return m.OutTokens()
+	case aicheck.FieldHandledBy:
+		return m.HandledBy()
+	case aicheck.FieldHandledAt:
+		return m.HandledAt()
+	case aicheck.FieldSeenAt:
+		return m.SeenAt()
+	case aicheck.FieldCheckedAt:
+		return m.CheckedAt()
+	case aicheck.FieldQueuedAt:
+		return m.QueuedAt()
+	case aicheck.FieldDueAt:
+		return m.DueAt()
+	case aicheck.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AICheckMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case aicheck.FieldPostID:
+		return m.OldPostID(ctx)
+	case aicheck.FieldAuthorID:
+		return m.OldAuthorID(ctx)
+	case aicheck.FieldStatus:
+		return m.OldStatus(ctx)
+	case aicheck.FieldRev:
+		return m.OldRev(ctx)
+	case aicheck.FieldTries:
+		return m.OldTries(ctx)
+	case aicheck.FieldReason:
+		return m.OldReason(ctx)
+	case aicheck.FieldInTokens:
+		return m.OldInTokens(ctx)
+	case aicheck.FieldOutTokens:
+		return m.OldOutTokens(ctx)
+	case aicheck.FieldHandledBy:
+		return m.OldHandledBy(ctx)
+	case aicheck.FieldHandledAt:
+		return m.OldHandledAt(ctx)
+	case aicheck.FieldSeenAt:
+		return m.OldSeenAt(ctx)
+	case aicheck.FieldCheckedAt:
+		return m.OldCheckedAt(ctx)
+	case aicheck.FieldQueuedAt:
+		return m.OldQueuedAt(ctx)
+	case aicheck.FieldDueAt:
+		return m.OldDueAt(ctx)
+	case aicheck.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown AICheck field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AICheckMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case aicheck.FieldPostID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPostID(v)
+		return nil
+	case aicheck.FieldAuthorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthorID(v)
+		return nil
+	case aicheck.FieldStatus:
+		v, ok := value.(aicheck.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case aicheck.FieldRev:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRev(v)
+		return nil
+	case aicheck.FieldTries:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTries(v)
+		return nil
+	case aicheck.FieldReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReason(v)
+		return nil
+	case aicheck.FieldInTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInTokens(v)
+		return nil
+	case aicheck.FieldOutTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOutTokens(v)
+		return nil
+	case aicheck.FieldHandledBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHandledBy(v)
+		return nil
+	case aicheck.FieldHandledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHandledAt(v)
+		return nil
+	case aicheck.FieldSeenAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeenAt(v)
+		return nil
+	case aicheck.FieldCheckedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCheckedAt(v)
+		return nil
+	case aicheck.FieldQueuedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetQueuedAt(v)
+		return nil
+	case aicheck.FieldDueAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDueAt(v)
+		return nil
+	case aicheck.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AICheck field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AICheckMutation) AddedFields() []string {
+	var fields []string
+	if m.addauthor_id != nil {
+		fields = append(fields, aicheck.FieldAuthorID)
+	}
+	if m.addrev != nil {
+		fields = append(fields, aicheck.FieldRev)
+	}
+	if m.addtries != nil {
+		fields = append(fields, aicheck.FieldTries)
+	}
+	if m.addin_tokens != nil {
+		fields = append(fields, aicheck.FieldInTokens)
+	}
+	if m.addout_tokens != nil {
+		fields = append(fields, aicheck.FieldOutTokens)
+	}
+	if m.addhandled_by != nil {
+		fields = append(fields, aicheck.FieldHandledBy)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AICheckMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case aicheck.FieldAuthorID:
+		return m.AddedAuthorID()
+	case aicheck.FieldRev:
+		return m.AddedRev()
+	case aicheck.FieldTries:
+		return m.AddedTries()
+	case aicheck.FieldInTokens:
+		return m.AddedInTokens()
+	case aicheck.FieldOutTokens:
+		return m.AddedOutTokens()
+	case aicheck.FieldHandledBy:
+		return m.AddedHandledBy()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AICheckMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case aicheck.FieldAuthorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAuthorID(v)
+		return nil
+	case aicheck.FieldRev:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRev(v)
+		return nil
+	case aicheck.FieldTries:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTries(v)
+		return nil
+	case aicheck.FieldInTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddInTokens(v)
+		return nil
+	case aicheck.FieldOutTokens:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddOutTokens(v)
+		return nil
+	case aicheck.FieldHandledBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHandledBy(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AICheck numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AICheckMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(aicheck.FieldHandledBy) {
+		fields = append(fields, aicheck.FieldHandledBy)
+	}
+	if m.FieldCleared(aicheck.FieldHandledAt) {
+		fields = append(fields, aicheck.FieldHandledAt)
+	}
+	if m.FieldCleared(aicheck.FieldSeenAt) {
+		fields = append(fields, aicheck.FieldSeenAt)
+	}
+	if m.FieldCleared(aicheck.FieldCheckedAt) {
+		fields = append(fields, aicheck.FieldCheckedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AICheckMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AICheckMutation) ClearField(name string) error {
+	switch name {
+	case aicheck.FieldHandledBy:
+		m.ClearHandledBy()
+		return nil
+	case aicheck.FieldHandledAt:
+		m.ClearHandledAt()
+		return nil
+	case aicheck.FieldSeenAt:
+		m.ClearSeenAt()
+		return nil
+	case aicheck.FieldCheckedAt:
+		m.ClearCheckedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AICheck nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AICheckMutation) ResetField(name string) error {
+	switch name {
+	case aicheck.FieldPostID:
+		m.ResetPostID()
+		return nil
+	case aicheck.FieldAuthorID:
+		m.ResetAuthorID()
+		return nil
+	case aicheck.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case aicheck.FieldRev:
+		m.ResetRev()
+		return nil
+	case aicheck.FieldTries:
+		m.ResetTries()
+		return nil
+	case aicheck.FieldReason:
+		m.ResetReason()
+		return nil
+	case aicheck.FieldInTokens:
+		m.ResetInTokens()
+		return nil
+	case aicheck.FieldOutTokens:
+		m.ResetOutTokens()
+		return nil
+	case aicheck.FieldHandledBy:
+		m.ResetHandledBy()
+		return nil
+	case aicheck.FieldHandledAt:
+		m.ResetHandledAt()
+		return nil
+	case aicheck.FieldSeenAt:
+		m.ResetSeenAt()
+		return nil
+	case aicheck.FieldCheckedAt:
+		m.ResetCheckedAt()
+		return nil
+	case aicheck.FieldQueuedAt:
+		m.ResetQueuedAt()
+		return nil
+	case aicheck.FieldDueAt:
+		m.ResetDueAt()
+		return nil
+	case aicheck.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AICheck field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AICheckMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.post != nil {
+		edges = append(edges, aicheck.EdgePost)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AICheckMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case aicheck.EdgePost:
+		if id := m.post; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AICheckMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AICheckMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AICheckMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedpost {
+		edges = append(edges, aicheck.EdgePost)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AICheckMutation) EdgeCleared(name string) bool {
+	switch name {
+	case aicheck.EdgePost:
+		return m.clearedpost
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AICheckMutation) ClearEdge(name string) error {
+	switch name {
+	case aicheck.EdgePost:
+		m.ClearPost()
+		return nil
+	}
+	return fmt.Errorf("unknown AICheck unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AICheckMutation) ResetEdge(name string) error {
+	switch name {
+	case aicheck.EdgePost:
+		m.ResetPost()
+		return nil
+	}
+	return fmt.Errorf("unknown AICheck edge %s", name)
+}
 
 // APITokenMutation represents an operation that mutates the APIToken nodes in the graph.
 type APITokenMutation struct {
@@ -22589,6 +24008,9 @@ type PostMutation struct {
 	reports              map[int]struct{}
 	removedreports       map[int]struct{}
 	clearedreports       bool
+	ai_checks            map[int]struct{}
+	removedai_checks     map[int]struct{}
+	clearedai_checks     bool
 	notifications        map[int]struct{}
 	removednotifications map[int]struct{}
 	clearednotifications bool
@@ -23494,6 +24916,60 @@ func (m *PostMutation) ResetReports() {
 	m.removedreports = nil
 }
 
+// AddAiCheckIDs adds the "ai_checks" edge to the AICheck entity by ids.
+func (m *PostMutation) AddAiCheckIDs(ids ...int) {
+	if m.ai_checks == nil {
+		m.ai_checks = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.ai_checks[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAiChecks clears the "ai_checks" edge to the AICheck entity.
+func (m *PostMutation) ClearAiChecks() {
+	m.clearedai_checks = true
+}
+
+// AiChecksCleared reports if the "ai_checks" edge to the AICheck entity was cleared.
+func (m *PostMutation) AiChecksCleared() bool {
+	return m.clearedai_checks
+}
+
+// RemoveAiCheckIDs removes the "ai_checks" edge to the AICheck entity by IDs.
+func (m *PostMutation) RemoveAiCheckIDs(ids ...int) {
+	if m.removedai_checks == nil {
+		m.removedai_checks = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.ai_checks, ids[i])
+		m.removedai_checks[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAiChecks returns the removed IDs of the "ai_checks" edge to the AICheck entity.
+func (m *PostMutation) RemovedAiChecksIDs() (ids []int) {
+	for id := range m.removedai_checks {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AiChecksIDs returns the "ai_checks" edge IDs in the mutation.
+func (m *PostMutation) AiChecksIDs() (ids []int) {
+	for id := range m.ai_checks {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAiChecks resets all changes to the "ai_checks" edge.
+func (m *PostMutation) ResetAiChecks() {
+	m.ai_checks = nil
+	m.clearedai_checks = false
+	m.removedai_checks = nil
+}
+
 // AddNotificationIDs adds the "notifications" edge to the Notification entity by ids.
 func (m *PostMutation) AddNotificationIDs(ids ...int) {
 	if m.notifications == nil {
@@ -24245,7 +25721,7 @@ func (m *PostMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *PostMutation) AddedEdges() []string {
-	edges := make([]string, 0, 10)
+	edges := make([]string, 0, 11)
 	if m.thread != nil {
 		edges = append(edges, post.EdgeThread)
 	}
@@ -24257,6 +25733,9 @@ func (m *PostMutation) AddedEdges() []string {
 	}
 	if m.reports != nil {
 		edges = append(edges, post.EdgeReports)
+	}
+	if m.ai_checks != nil {
+		edges = append(edges, post.EdgeAiChecks)
 	}
 	if m.notifications != nil {
 		edges = append(edges, post.EdgeNotifications)
@@ -24303,6 +25782,12 @@ func (m *PostMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case post.EdgeAiChecks:
+		ids := make([]ent.Value, 0, len(m.ai_checks))
+		for id := range m.ai_checks {
+			ids = append(ids, id)
+		}
+		return ids
 	case post.EdgeNotifications:
 		ids := make([]ent.Value, 0, len(m.notifications))
 		for id := range m.notifications {
@@ -24345,12 +25830,15 @@ func (m *PostMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *PostMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 10)
+	edges := make([]string, 0, 11)
 	if m.removedreactions != nil {
 		edges = append(edges, post.EdgeReactions)
 	}
 	if m.removedreports != nil {
 		edges = append(edges, post.EdgeReports)
+	}
+	if m.removedai_checks != nil {
+		edges = append(edges, post.EdgeAiChecks)
 	}
 	if m.removednotifications != nil {
 		edges = append(edges, post.EdgeNotifications)
@@ -24386,6 +25874,12 @@ func (m *PostMutation) RemovedIDs(name string) []ent.Value {
 	case post.EdgeReports:
 		ids := make([]ent.Value, 0, len(m.removedreports))
 		for id := range m.removedreports {
+			ids = append(ids, id)
+		}
+		return ids
+	case post.EdgeAiChecks:
+		ids := make([]ent.Value, 0, len(m.removedai_checks))
+		for id := range m.removedai_checks {
 			ids = append(ids, id)
 		}
 		return ids
@@ -24431,7 +25925,7 @@ func (m *PostMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *PostMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 10)
+	edges := make([]string, 0, 11)
 	if m.clearedthread {
 		edges = append(edges, post.EdgeThread)
 	}
@@ -24443,6 +25937,9 @@ func (m *PostMutation) ClearedEdges() []string {
 	}
 	if m.clearedreports {
 		edges = append(edges, post.EdgeReports)
+	}
+	if m.clearedai_checks {
+		edges = append(edges, post.EdgeAiChecks)
 	}
 	if m.clearednotifications {
 		edges = append(edges, post.EdgeNotifications)
@@ -24477,6 +25974,8 @@ func (m *PostMutation) EdgeCleared(name string) bool {
 		return m.clearedreactions
 	case post.EdgeReports:
 		return m.clearedreports
+	case post.EdgeAiChecks:
+		return m.clearedai_checks
 	case post.EdgeNotifications:
 		return m.clearednotifications
 	case post.EdgeComments:
@@ -24522,6 +26021,9 @@ func (m *PostMutation) ResetEdge(name string) error {
 		return nil
 	case post.EdgeReports:
 		m.ResetReports()
+		return nil
+	case post.EdgeAiChecks:
+		m.ResetAiChecks()
 		return nil
 	case post.EdgeNotifications:
 		m.ResetNotifications()

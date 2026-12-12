@@ -11,6 +11,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/markdown"
 )
@@ -157,6 +158,10 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 	if err != nil {
 		return nil, err
 	}
+	check, err := s.wouldCheck(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
 	var p *ent.Post
 	err = s.tx(ctx, func(tx *ent.Tx) error {
 		var t *ent.Thread
@@ -287,6 +292,11 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 				return err
 			}
 		}
+		if !byOther && checksIn(actor, t.Edges.Board) {
+			if err := s.recheck(ctx, tx, p, check); err != nil {
+				return err
+			}
+		}
 		return s.autoReport(ctx, tx, p.ID, ws.flagged())
 	})
 	return p, err
@@ -294,6 +304,7 @@ func (s *Service) EditPost(ctx context.Context, actor *ent.User, postID int, tit
 
 // DeletePost 删除一层楼。删除是软删除：楼层号保持连续，页面上显示"已删除"，版主还能看到原文、能恢复。
 // 1 楼代表整个主题，转给 DeleteThread。这层楼上没处理的举报一起标成已处理。返回这层楼和它所在的主题。
+// AI 先藏起来的楼层，版主再点删除就是确认：记成他删的，从举报队列里拿掉。
 func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, reason string) (*ent.Post, *ent.Thread, error) {
 	p, t, err := s.PostFor(ctx, postID, actor)
 	if err != nil {
@@ -322,10 +333,17 @@ func (s *Service) DeletePost(ctx context.Context, actor *ent.User, postID int, r
 				return ErrAnswerKept // 悬赏也许已经拿了，不能拿了就删
 			}
 		}
-		if p.DeletedAt != nil {
+		switch {
+		case p.DeletedAt == nil:
+			p, err = s.softDeletePost(ctx, tx, actor, t, p)
+		case mod && Hidden(t, p):
+			if p, err = tx.Post.UpdateOneID(p.ID).SetDeletedBy(actor.ID).Save(ctx); err == nil {
+				err = s.resolveReports(ctx, tx, actor, post.ID(p.ID))
+			}
+		default:
 			return nil
 		}
-		if p, err = s.softDeletePost(ctx, tx, actor, t, p); err != nil {
+		if err != nil {
 			return err
 		}
 		if actor.ID != p.AuthorID {
@@ -359,21 +377,31 @@ func (s *Service) RestorePost(ctx context.Context, actor *ent.User, postID int) 
 		if p.DeletedAt == nil {
 			return nil
 		}
-		if p, err = tx.Post.UpdateOneID(p.ID).ClearDeletedAt().ClearDeletedBy().Save(ctx); err != nil {
-			return err
-		}
-		if !t.Anonymous {
-			if err := s.restoreExp(ctx, tx, p.ID, s.Now()); err != nil {
-				return err
-			}
-		}
-		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionPostRestore, thread: t, floor: p.Floor, targetUser: p.AuthorID})
+		p, err = s.restorePost(ctx, tx, actor, t, p)
+		return err
 	})
 	return p, t, err
 }
 
+// restorePost 恢复主题 t 里删掉的一层楼（不是 1 楼）。t 要先锁住。
+func (s *Service) restorePost(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread, p *ent.Post) (*ent.Post, error) {
+	p, err := tx.Post.UpdateOneID(p.ID).ClearDeletedAt().ClearDeletedBy().Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !t.Anonymous {
+		if err := s.restoreExp(ctx, tx, p.ID, s.Now()); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.putBack(ctx, tx, actor, p.ID); err != nil {
+		return nil, err
+	}
+	return p, s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionPostRestore, thread: t, floor: p.Floor, targetUser: p.AuthorID})
+}
+
 // DeleteThread 删除主题（软删除），版块的主题数减一。
-// 作者自己能删，前提是主题没锁、里面没有别人还在的回复；版主随时能删。
+// 作者自己能删，前提是主题没锁、里面没有别人还在的回复；版主随时能删。AI 先藏起来的，版主再点删除就是确认（同 DeletePost）。
 func (s *Service) DeleteThread(ctx context.Context, actor *ent.User, threadID int, reason string) (*ent.Thread, error) {
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
@@ -386,7 +414,16 @@ func (s *Service) DeleteThread(ctx context.Context, actor *ent.User, threadID in
 			if !mod {
 				return ErrNotFound
 			}
-			return nil
+			if t.DeletedBy != nil {
+				return nil
+			}
+			if t, err = tx.Thread.UpdateOneID(t.ID).SetDeletedBy(actor.ID).Save(ctx); err != nil {
+				return err
+			}
+			if err := s.threadGone(ctx, tx, actor, t); err != nil {
+				return err
+			}
+			return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionThreadDelete, thread: t, targetUser: t.AuthorID, detail: strings.TrimSpace(reason)})
 		}
 		if !mod {
 			if t.AuthorID != actor.ID {
@@ -431,23 +468,35 @@ func (s *Service) RestoreThread(ctx context.Context, actor *ent.User, threadID i
 		if t.DeletedAt == nil {
 			return nil
 		}
-		if t, err = tx.Thread.UpdateOneID(t.ID).ClearDeletedAt().ClearDeletedBy().Save(ctx); err != nil {
-			return err
-		}
-		// 先还经验（锁用户）再改主题数（锁版块），先后见 locks.go。
-		if !t.Anonymous {
-			if first, err := firstPostID(ctx, tx, t.ID); err != nil {
-				return err
-			} else if err := s.restoreExp(ctx, tx, first, s.Now()); err != nil {
-				return err
-			}
-		}
-		if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(1).Exec(ctx); err != nil {
-			return err
-		}
-		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionThreadRestore, thread: t, targetUser: t.AuthorID})
+		t, err = s.restoreThread(ctx, tx, actor, t)
+		return err
 	})
 	return t, err
+}
+
+// restoreThread 恢复删掉的主题 t。t 要先锁住。
+func (s *Service) restoreThread(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread) (*ent.Thread, error) {
+	t, err := tx.Thread.UpdateOneID(t.ID).ClearDeletedAt().ClearDeletedBy().Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	first, err := firstPostID(ctx, tx, t.ID)
+	if err != nil {
+		return nil, err
+	}
+	// 先还经验（锁用户）再改主题数（锁版块），先后见 locks.go。
+	if !t.Anonymous {
+		if err := s.restoreExp(ctx, tx, first, s.Now()); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(1).Exec(ctx); err != nil {
+		return nil, err
+	}
+	if err := s.putBack(ctx, tx, actor, first); err != nil {
+		return nil, err
+	}
+	return t, s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionThreadRestore, thread: t, targetUser: t.AuthorID})
 }
 
 // SetPinned 置顶或取消置顶（版主）。

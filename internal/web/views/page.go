@@ -58,6 +58,7 @@ type Page struct {
 	HeldOpen    int                // 管得了的待审核帖子，只对版主和管理员有值
 	HeldPending int                // 当前用户自己还在等审核的帖子
 	HeldUnseen  int                // 当前用户被驳回了、还没看过的帖子：页头下面提醒一下
+	HiddenNew   int                // 当前用户刚被 AI 先藏起来、他还不知道的帖子：也在页头下面提醒
 	Unread      int                // 当前用户的未读通知数
 	DMUnread    int                // 当前用户有几个未读的私信对话
 	UploadMax   int64              // 能上传图片时是单张图片的大小上限（字节），不能上传（没登录、上传关闭）时是 0
@@ -708,25 +709,26 @@ func (d ThreadData) participants() []*ent.User {
 // Viewer 是渲染楼层时"谁在看"：决定显示哪些按钮，以及删除楼层的人叫什么。
 type Viewer struct {
 	User       *ent.User
-	Names      map[int]string         // 用户 ID → 用户名，只装删除了楼层或主题的人
-	Muted      bool                   // 被禁言了，或者还没验证邮箱：不显示回复、编辑、回应、举报
-	Reported   map[int]bool           // 自己举报过、还没处理的楼层
-	Drawn      map[int]bool           // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
-	Badges     map[int][]forum.Badge  // 楼层作者 ID → 楼层头部显示的小勋章（银和金，最多 PostBadges 枚）
-	Bookmarked bool                   // 看的人收藏了这个主题
-	Watching   bool                   // 看的人关注了这个主题
-	Blocked    map[int]bool           // 看的人屏蔽的人：他们的楼层、楼中楼折起来（匿名主题除外）
-	Page       int                    // 正在看第几页（收藏按钮没开 JS 时提交完回到这一页）
-	Tippers    map[int][]forum.Tipper // 楼层 ID → 给这层楼打赏过的人（打赏多的在前）
-	TipLeft    int                    // 看的人今天还能打赏多少星砂
-	Denied     *forum.BoardDenied     // 这个版块现在不让他回帖的原因，让回时为 nil
-	Resting    bool                   // 现在是休息时间，他不能编辑（见 forum 包 hours.go）
-	RestAt     time.Time              // 马上就到休息时间了：什么时候开始，还早时是零值
-	RestIn     time.Duration          // 离休息时间还有多久
-	By         int                    // 正在只看谁（他写过的一层楼），看全部时为 0
-	Help       *forum.HelpView        // 求助帖的情况和看的人能做什么，不是求助帖时为 nil
-	SeesHidden bool                   // 看得到这个主题里回复可见的内容（回过帖、是楼主、是版主）
-	Waiting    bool                   // 回过帖了，还在等审核，通过以后才看得到
+	Names      map[int]string            // 用户 ID → 用户名，只装删除了楼层或主题的人
+	Muted      bool                      // 被禁言了，或者还没验证邮箱：不显示回复、编辑、回应、举报
+	Reported   map[int]bool              // 自己举报过、还没处理的楼层
+	Drawn      map[int]bool              // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
+	Badges     map[int][]forum.Badge     // 楼层作者 ID → 楼层头部显示的小勋章（银和金，最多 PostBadges 枚）
+	Bookmarked bool                      // 看的人收藏了这个主题
+	Watching   bool                      // 看的人关注了这个主题
+	Blocked    map[int]bool              // 看的人屏蔽的人：他们的楼层、楼中楼折起来（匿名主题除外）
+	Page       int                       // 正在看第几页（收藏按钮没开 JS 时提交完回到这一页）
+	Tippers    map[int][]forum.Tipper    // 楼层 ID → 给这层楼打赏过的人（打赏多的在前）
+	TipLeft    int                       // 看的人今天还能打赏多少星砂
+	Denied     *forum.BoardDenied        // 这个版块现在不让他回帖的原因，让回时为 nil
+	Resting    bool                      // 现在是休息时间，他不能编辑（见 forum 包 hours.go）
+	RestAt     time.Time                 // 马上就到休息时间了：什么时候开始，还早时是零值
+	RestIn     time.Duration             // 离休息时间还有多久
+	By         int                       // 正在只看谁（他写过的一层楼），看全部时为 0
+	Help       *forum.HelpView           // 求助帖的情况和看的人能做什么，不是求助帖时为 nil
+	SeesHidden bool                      // 看得到这个主题里回复可见的内容（回过帖、是楼主、是版主）
+	Waiting    bool                      // 回过帖了，还在等审核，通过以后才看得到
+	Hidden     map[int]forum.HiddenCheck // 楼层号 → 被 AI 先藏起来的楼层（1 是整个主题），只有版主有
 }
 
 // canOnly 表示楼层上放"只看 TA"：有回复、没在只看某人、没删也没折起来。注销了的人不放（见 forum.FloorAuthor）。
@@ -844,8 +846,11 @@ func (v Viewer) name(id *int) string {
 	return "#" + strconv.Itoa(*id)
 }
 
-// deletedKey 是已删除楼层的提示：作者自己删的，还是管理员删的。
+// deletedKey 是已删除楼层的提示：作者自己删的，管理员删的，还是 AI 先藏起来、等版主看的。
 func deletedKey(p *ent.Post) string {
+	if p.DeletedBy == nil {
+		return "aihide.post"
+	}
 	if p.DeletedBy != nil && *p.DeletedBy == p.AuthorID {
 		return "post.deleted_self"
 	}
@@ -995,6 +1000,16 @@ const (
 // ReportsData 是举报队列页。
 type ReportsData struct {
 	Groups []forum.ReportGroup
+}
+
+// anyHidden 表示队列里有 AI 先藏起来的。
+func (d ReportsData) anyHidden() bool { return slices.ContainsFunc(d.Groups, forum.ReportGroup.Hidden) }
+
+func (d ReportsData) intro(ctx context.Context) string {
+	if d.anyHidden() {
+		return sentences(ctx, i18n.T(ctx, "reports.intro"), i18n.T(ctx, "reports.intro_hidden"))
+	}
+	return i18n.T(ctx, "reports.intro")
 }
 
 // reportsShown 是每层楼在队列里最多列出几条举报，其余的折叠成"还有 N 条"。
@@ -1176,12 +1191,13 @@ func bannedText(ctx context.Context, e *forum.BannedError) string {
 	return s
 }
 
-// sentences 把两句话接起来：英文中间空一格，中文句号后面直接接。
-func sentences(ctx context.Context, a, b string) string {
+// sentences 把几句话接起来：英文中间空一格，中文句号后面直接接。
+func sentences(ctx context.Context, parts ...string) string {
+	sep := ""
 	if isEN(ctx) {
-		return a + " " + b
+		sep = " "
 	}
-	return a + b
+	return strings.Join(parts, sep)
 }
 
 func banDurations() []string { return forum.BanDurations }

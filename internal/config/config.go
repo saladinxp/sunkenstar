@@ -16,6 +16,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"sunkenstar/internal/ai"
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/mail"
 	"sunkenstar/internal/s3"
@@ -108,6 +109,11 @@ type Config struct {
 	OAuthWeChatSecret  string
 
 	// 短信登录：填好服务商、密钥和签名就打开了，见 SMS。密钥只从环境变量或配置文件读。
+	AIProvider string // 接哪家 AI 看帖子是不是广告，见 ai.Providers
+	AIURL      string // 选 other 时的接口地址
+	AIKey      string
+	AIModel    string // 留空用那一家默认的型号
+
 	SMSProvider  string // aliyun、aliyun-sms、tencent，见 sms.Providers
 	SMSKeyID     string
 	SMSKeySecret string
@@ -376,6 +382,10 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs.StringVar(&c.SMSTemplate, "sms-template", env("SUNKENSTAR_SMS_TEMPLATE", ""), "短信模板的编号，aliyun 留空时用 "+sms.GiftTemplate+" (SUNKENSTAR_SMS_TEMPLATE)")
 	fs.StringVar(&c.SMSAppID, "sms-app-id", env("SUNKENSTAR_SMS_APP_ID", ""), "腾讯云短信应用的 SdkAppId (SUNKENSTAR_SMS_APP_ID)")
 	fs.StringVar(&c.SMSParams, "sms-params", env("SUNKENSTAR_SMS_PARAMS", ""), "模板里有哪些变量：code 或 code,min，留空时 aliyun-sms 是 code，其他是 code,min (SUNKENSTAR_SMS_PARAMS)")
+	fs.StringVar(&c.AIProvider, "ai-provider", env("SUNKENSTAR_AI_PROVIDER", ""), "用哪家 AI 看新人的帖子是不是广告："+strings.Join(ai.Keys(), "、")+"，留空表示不用。在后台的 AI 审查里填更方便 (SUNKENSTAR_AI_PROVIDER)")
+	fs.StringVar(&c.AIURL, "ai-url", env("SUNKENSTAR_AI_URL", ""), "ai-provider 是 other 时的接口地址，比如 https://api.example.com/v1 (SUNKENSTAR_AI_URL)")
+	fs.StringVar(&c.AIModel, "ai-model", env("SUNKENSTAR_AI_MODEL", ""), "AI 的型号，留空用那一家默认的 (SUNKENSTAR_AI_MODEL)")
+	c.AIKey = os.Getenv("SUNKENSTAR_AI_KEY")
 	c.SMSKeyID = os.Getenv("SUNKENSTAR_SMS_KEY_ID")
 	c.SMSKeySecret = os.Getenv("SUNKENSTAR_SMS_KEY_SECRET")
 	fs.StringVar(&c.TurnstileSiteKey, "turnstile-site-key", env("SUNKENSTAR_TURNSTILE_SITE_KEY", ""), "Cloudflare Turnstile 的 site key，和 secret 一起设置以后能在后台打开人机验证 (SUNKENSTAR_TURNSTILE_SITE_KEY)")
@@ -511,13 +521,16 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 		return nil, err
 	}
 	for _, p := range []*string{&c.OAuthQQID, &c.OAuthQQSecret, &c.OAuthWeChatID, &c.OAuthWeChatSecret, &c.OAuthGitHubID, &c.OAuthGoogleID, &c.OAuthDiscordID, &c.TurnstileSiteKey, &c.TurnstileSecret,
-		&c.SMSProvider, &c.SMSKeyID, &c.SMSKeySecret, &c.SMSSign, &c.SMSTemplate, &c.SMSAppID, &c.SMSParams} {
+		&c.AIProvider, &c.AIURL, &c.AIKey, &c.AIModel, &c.SMSProvider, &c.SMSKeyID, &c.SMSKeySecret, &c.SMSSign, &c.SMSTemplate, &c.SMSAppID, &c.SMSParams} {
 		*p = strings.TrimSpace(*p)
 	}
 	if err := c.checkOAuth(); err != nil {
 		return nil, err
 	}
 	if _, err := c.SMS(); err != nil {
+		return nil, err
+	}
+	if _, err := c.AI().Client(); err != nil {
 		return nil, err
 	}
 	if err := c.checkTurnstile(); err != nil {
@@ -561,6 +574,7 @@ func (c *Config) applyFile(fs *flag.FlagSet, known map[string]bool, path string)
 		"SUNKENSTAR_OAUTH_GITHUB_SECRET":         &c.OAuthGitHubSecret,
 		"SUNKENSTAR_OAUTH_GOOGLE_SECRET":         &c.OAuthGoogleSecret,
 		"SUNKENSTAR_OAUTH_DISCORD_SECRET":        &c.OAuthDiscordSecret,
+		"SUNKENSTAR_AI_KEY":                      &c.AIKey,
 		"SUNKENSTAR_SMS_KEY_ID":                  &c.SMSKeyID,
 		"SUNKENSTAR_SMS_KEY_SECRET":              &c.SMSKeySecret,
 		"SUNKENSTAR_TURNSTILE_SECRET":            &c.TurnstileSecret,

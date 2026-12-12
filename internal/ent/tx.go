@@ -14,6 +14,8 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// AICheck is the client for interacting with the AICheck builders.
+	AICheck *AICheckClient
 	// APIToken is the client for interacting with the APIToken builders.
 	APIToken *APITokenClient
 	// AnonAlias is the client for interacting with the AnonAlias builders.
@@ -239,6 +241,7 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.AICheck = NewAICheckClient(tx.config)
 	tx.APIToken = NewAPITokenClient(tx.config)
 	tx.AnonAlias = NewAnonAliasClient(tx.config)
 	tx.Block = NewBlockClient(tx.config)
@@ -295,7 +298,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: APIToken.QueryXXX(), the query will be executed
+// applies a query, for example: AICheck.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

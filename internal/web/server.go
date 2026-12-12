@@ -73,6 +73,10 @@ type Server struct {
 	mailMu  sync.Mutex               // 改邮件设置一次一个
 	mailWG  sync.WaitGroup
 
+	aiNow atomic.Pointer[aiConn] // 现在接着哪一家 AI，同 mailNow（见 aicheck.go）
+	aiMu  sync.Mutex             // 改 AI 设置一次一个
+	aiq   aiQueue                // 后台一条一条去问
+
 	// 对谁都一样的数据，大家共用一份（见 cache.go）
 	stats    *cache[struct{}, *forum.Stats]
 	hot      *cache[struct{}, []*ent.Thread] // 潮汐风格侧栏的本周热议
@@ -207,6 +211,11 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		return nil, err
 	}
 	s.useMail(mc)
+	ac, err := s.newAIConn(cfg.AI())
+	if err != nil {
+		return nil, err
+	}
+	s.useAI(ac)
 
 	// 跨站请求防护（Go 1.25+）：检查 Sec-Fetch-Site 和 Origin，不需要在表单里放令牌。
 	cop := http.NewCrossOriginProtection()
@@ -252,6 +261,10 @@ func (s *Server) StartBackground(ctx context.Context) {
 	s.covers.mu.Lock()
 	s.covers.base = ctx
 	s.covers.mu.Unlock()
+	s.aiq.mu.Lock()
+	s.aiq.base = ctx
+	s.aiq.mu.Unlock()
+	s.kickAI()
 	go s.backfillCovers(ctx)
 	go s.searchIndex(ctx)
 	go func() {
@@ -301,6 +314,12 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理驳回太久的帖子", "count", n)
 				}
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：不删东西
+				} else if _, err := s.svc.CleanupChecks(ctx); err != nil {
+					s.log.Error("清理 AI 审查的旧记录失败", "err", err)
+				}
+				s.kickAI()
 				if n, err := s.svc.CleanupNotifications(ctx); err != nil {
 					s.log.Error("清理旧通知失败", "err", err)
 				} else if n > 0 {
@@ -406,6 +425,11 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 		if p.HeldPending, p.HeldUnseen, err = s.svc.HeldCounts(r.Context(), p.User); err != nil {
 			s.log.Warn("统计自己待审核的帖子失败", "err", err)
 		}
+		waiting, hidden, removed, err := s.svc.HiddenCounts(r.Context(), p.User)
+		if err != nil {
+			s.log.Warn("统计自己被藏起来的帖子失败", "err", err)
+		}
+		p.HeldPending, p.HeldUnseen, p.HiddenNew = p.HeldPending+waiting, p.HeldUnseen+removed, hidden
 	}
 	p.Unread = s.unread(r)
 	p.DMUnread = s.dmUnread(r)

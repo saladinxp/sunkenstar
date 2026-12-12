@@ -7,6 +7,7 @@ import (
 	"database/sql/driver"
 	"fmt"
 	"math"
+	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/drawwinner"
@@ -37,6 +38,7 @@ type PostQuery struct {
 	withAuthor        *UserQuery
 	withReactions     *ReactionQuery
 	withReports       *ReportQuery
+	withAiChecks      *AICheckQuery
 	withNotifications *NotificationQuery
 	withComments      *CommentQuery
 	withDiceRolls     *DiceRollQuery
@@ -161,6 +163,28 @@ func (_q *PostQuery) QueryReports() *ReportQuery {
 			sqlgraph.From(post.Table, post.FieldID, selector),
 			sqlgraph.To(report.Table, report.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, post.ReportsTable, post.ReportsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryAiChecks chains the current query on the "ai_checks" edge.
+func (_q *PostQuery) QueryAiChecks() *AICheckQuery {
+	query := (&AICheckClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, selector),
+			sqlgraph.To(aicheck.Table, aicheck.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.AiChecksTable, post.AiChecksColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -496,6 +520,7 @@ func (_q *PostQuery) Clone() *PostQuery {
 		withAuthor:        _q.withAuthor.Clone(),
 		withReactions:     _q.withReactions.Clone(),
 		withReports:       _q.withReports.Clone(),
+		withAiChecks:      _q.withAiChecks.Clone(),
 		withNotifications: _q.withNotifications.Clone(),
 		withComments:      _q.withComments.Clone(),
 		withDiceRolls:     _q.withDiceRolls.Clone(),
@@ -550,6 +575,17 @@ func (_q *PostQuery) WithReports(opts ...func(*ReportQuery)) *PostQuery {
 		opt(query)
 	}
 	_q.withReports = query
+	return _q
+}
+
+// WithAiChecks tells the query-builder to eager-load the nodes that are connected to
+// the "ai_checks" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *PostQuery) WithAiChecks(opts ...func(*AICheckQuery)) *PostQuery {
+	query := (&AICheckClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAiChecks = query
 	return _q
 }
 
@@ -697,11 +733,12 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 	var (
 		nodes       = []*Post{}
 		_spec       = _q.querySpec()
-		loadedTypes = [10]bool{
+		loadedTypes = [11]bool{
 			_q.withThread != nil,
 			_q.withAuthor != nil,
 			_q.withReactions != nil,
 			_q.withReports != nil,
+			_q.withAiChecks != nil,
 			_q.withNotifications != nil,
 			_q.withComments != nil,
 			_q.withDiceRolls != nil,
@@ -754,6 +791,13 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 		if err := _q.loadReports(ctx, query, nodes,
 			func(n *Post) { n.Edges.Reports = []*Report{} },
 			func(n *Post, e *Report) { n.Edges.Reports = append(n.Edges.Reports, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAiChecks; query != nil {
+		if err := _q.loadAiChecks(ctx, query, nodes,
+			func(n *Post) { n.Edges.AiChecks = []*AICheck{} },
+			func(n *Post, e *AICheck) { n.Edges.AiChecks = append(n.Edges.AiChecks, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -905,6 +949,36 @@ func (_q *PostQuery) loadReports(ctx context.Context, query *ReportQuery, nodes 
 	}
 	query.Where(predicate.Report(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(post.ReportsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.PostID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "post_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *PostQuery) loadAiChecks(ctx context.Context, query *AICheckQuery, nodes []*Post, init func(*Post), assign func(*Post, *AICheck)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Post)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(aicheck.FieldPostID)
+	}
+	query.Where(predicate.AICheck(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(post.AiChecksColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

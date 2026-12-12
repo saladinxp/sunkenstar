@@ -1,0 +1,299 @@
+package views
+
+import (
+	"sunkenstar/internal/ai"
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// AIAdminPage 是后台的"AI 审查"：选一家、填密钥，试过两条编的帖子才存；接上以后能改查哪些人、怎么处理，能试一段文字。
+templ AIAdminPage(p Page, d AIData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "ai")
+			<div class="admin-main ai-admin">
+				<p class="chip-mono">SPAM CHECK</p>
+				<h1 class="form-title">{ i18n.T(ctx, "ai.heading") }</h1>
+				<p class="inv-intro">{ i18n.T(ctx, "ai.intro") }</p>
+				switch d.Done {
+					case "tested":
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "ai.saved_tested") }</p>
+					case "saved":
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+					case "rules":
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "ai.rules_saved") }</p>
+					case "off":
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "ai.turned_off") }</p>
+				}
+				if d.SaveErr != "" {
+					<p class="callout callout-warn" role="alert">{ i18n.T(ctx, "mail.save_failed", d.File, d.SaveErr) }</p>
+				}
+				@aiNow(d)
+				@aiForm(d)
+				if d.On {
+					@aiRules(d)
+					@aiTry(d)
+					if len(d.Locked) == 0 {
+						<details class="tf-more ai-off">
+							<summary>{ i18n.T(ctx, "ai.off_title") }</summary>
+							<form method="post" action="/admin/ai/off" class="mail-off-form">
+								<p class="hint">{ i18n.T(ctx, "ai.off_text") }</p>
+								<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "mail.off_btn") }</button>
+							</form>
+						</details>
+					}
+				}
+			</div>
+		</div>
+	}
+}
+
+// aiNow 是现在的情况：接着哪家、最近查得怎么样、帖子会发给谁。
+templ aiNow(d AIData) {
+	<div class="card mail-card mail-now">
+		if d.On {
+			<p class="mail-status"><span class="mail-dot" aria-hidden="true"></span><span>{ i18n.T(ctx, "ai.on", d.Company, d.Model) }</span></p>
+			if d.LastErr != "" {
+				<div class="callout callout-warn ai-last" role="status">
+					<p>{ i18n.T(ctx, "ai.last_err", bakTime(d.ErrAt)) }</p>
+					<p>{ d.LastErr }</p>
+				</div>
+			}
+			<dl class="ai-stats">
+				<div><dt>{ i18n.T(ctx, "ai.s_checked", forum.AIStatDays) }</dt><dd>{ itoa(d.Stats.Checked) }</dd></div>
+				<div><dt>{ i18n.T(ctx, "ai.s_caught") }</dt><dd>{ itoa(d.Stats.Caught) }</dd></div>
+				<div><dt>{ i18n.T(ctx, "ai.s_removed") }</dt><dd>{ itoa(d.Stats.Removed) }</dd></div>
+				<div><dt>{ i18n.T(ctx, "ai.s_restored") }</dt><dd>{ itoa(d.Stats.Restored) }</dd></div>
+			</dl>
+			<p class="hint">
+				{ d.usage(ctx) }
+				if d.Stats.Open > 0 {
+					<a class="ai-open" href="/admin/reports">{ i18n.T(ctx, "ai.s_open", d.Stats.Open) }</a>
+				}
+			</p>
+			<p class="hint ai-privacy">{ d.privacy(ctx) }</p>
+			if d.Policy != "" {
+				<details class="held-src ai-policy">
+					<summary>{ i18n.T(ctx, "ai.privacy_own") }</summary>
+					<textarea readonly rows="7" data-select spellcheck="false" aria-label={ i18n.T(ctx, "ai.privacy_own") }>{ d.Policy }</textarea>
+					<p class="hint"><a href="/admin/policies">{ i18n.T(ctx, "ai.privacy_go") }</a></p>
+				</details>
+			}
+		} else {
+			<p class="mail-status mail-off"><span class="mail-dot" aria-hidden="true"></span><span>{ i18n.T(ctx, "ai.off") }</span></p>
+			<p class="hint">{ i18n.T(ctx, "ai.off_hint") }</p>
+		}
+	</div>
+}
+
+// aiForm 是接哪一家。和"邮件"页一样，只有选了"其他"才要填地址（app.css 里收起来）。
+templ aiForm(d AIData) {
+	if len(d.Locked) > 0 {
+		<p class="callout">{ i18n.T(ctx, "ai.locked", MailData{Locked: d.Locked}.locked()) }</p>
+	} else {
+		<form method="post" action="/admin/ai#ai-err" class="card mail-form ai-form" data-once autocomplete="off">
+			if len(d.Errors) > 0 {
+				<span id="ai-err"></span>
+			}
+			<fieldset class="mail-presets">
+				<legend>{ i18n.T(ctx, "ai.provider") }</legend>
+				<div class="mail-chips">
+					for _, x := range ai.Providers {
+						<label class="mail-chip">
+							<input type="radio" name="provider" value={ x.Key } checked?={ x.Key == d.Form.Provider }/>
+							<span>{ i18n.T(ctx, "ai.p."+x.Key) }</span>
+						</label>
+					}
+				</div>
+				if msg := errText(ctx, d.Errors, "provider"); msg != "" {
+					<p class="field-err" role="alert">{ msg }</p>
+				}
+				for _, x := range ai.Providers {
+					<p class="hint mail-tip" data-p={ x.Key }>{ aiTip(ctx, x) }</p>
+				}
+			</fieldset>
+			<div class="ai-url">
+				@field("ai-url", i18n.T(ctx, "ai.url"), "", errText(ctx, d.Errors, "url")) {
+					<input id="ai-url" name="url" type="text" inputmode="url" value={ d.Form.URL } maxlength="500" placeholder="https://api.example.com/v1" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+				}
+			</div>
+			<div class="mail-login">
+				@field("ai-key", i18n.T(ctx, "ai.key"), d.keyHint(ctx), errText(ctx, d.Errors, "key")) {
+					<input id="ai-key" name="key" type="password" value={ d.Form.Key } maxlength="1000" autocomplete="new-password"/>
+				}
+				@field("ai-model", i18n.T(ctx, "ai.model"), i18n.T(ctx, "ai.model_hint"), errText(ctx, d.Errors, "model")) {
+					<input id="ai-model" name="model" type="text" value={ d.Form.Model } maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+				}
+			</div>
+			if d.Fail != "" {
+				<div class="callout callout-warn mail-fail" id="ai-err" role="alert">
+					<p><b>{ i18n.T(ctx, "ai.try_failed") }</b></p>
+					<p>{ d.Fail }</p>
+				</div>
+			}
+			<div class="form-actions">
+				<p class="hint">{ i18n.T(ctx, "ai.save_hint") }</p>
+				<span class="mail-btns">
+					<button class="btn btn-primary" type="submit" data-busy={ i18n.T(ctx, "ai.saving") }>{ i18n.T(ctx, "mail.save") }</button>
+					if d.Fail != "" {
+						<button class="btn btn-ghost" type="submit" name="force" value="1">{ i18n.T(ctx, "mail.save_anyway") }</button>
+					}
+				</span>
+			</div>
+		</form>
+	}
+}
+
+// aiRules 是"怎么查"：查哪些人、一天查几条、觉得是广告时怎么办、站里的规矩。
+templ aiRules(d AIData) {
+	<section id="rules" class="ai-sec">
+		<div class="section-title">
+			@label("ai.rules", "RULES")
+		</div>
+		<form method="post" action="/admin/ai/rules#rules" class="card mail-form">
+			<div class="ai-nums">
+				@field("ai-posts", i18n.T(ctx, "review.posts_label"), i18n.T(ctx, "review.posts_hint"), errText(ctx, d.RuleErrs, "posts")) {
+					<input id="ai-posts" name="posts" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxAIPosts) } value={ d.Rules.Posts }/>
+				}
+				@field("ai-days", i18n.T(ctx, "review.days_label"), i18n.T(ctx, "ai.days_hint"), errText(ctx, d.RuleErrs, "days")) {
+					<input id="ai-days" name="days" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxAIDays) } value={ d.Rules.Days }/>
+				}
+				@field("ai-per-day", i18n.T(ctx, "ai.per_day"), i18n.T(ctx, "ai.per_day_hint"), errText(ctx, d.RuleErrs, "per_day")) {
+					<input id="ai-per-day" name="per_day" type="number" inputmode="numeric" min="1" max={ itoa(forum.MaxAIPerDay) } required value={ d.Rules.PerDay }/>
+				}
+			</div>
+			<fieldset class="ai-act">
+				<legend>{ i18n.T(ctx, "ai.act") }</legend>
+				for _, x := range []string{forum.AIHide, forum.AIFlag} {
+					<label class="check mail-verify">
+						<input type="radio" name="act" value={ x } checked?={ d.Rules.Act == x }/>
+						<span>
+							<b>{ i18n.T(ctx, "ai.act_"+x) }</b>
+							<span class="hint">{ i18n.T(ctx, "ai.act_"+x+"_hint") }</span>
+						</span>
+					</label>
+				}
+				if msg := errText(ctx, d.RuleErrs, "act"); msg != "" {
+					<p class="field-err">{ msg }</p>
+				}
+			</fieldset>
+			@field("ai-notes", i18n.T(ctx, "ai.notes"), i18n.T(ctx, "ai.notes_hint"), errText(ctx, d.RuleErrs, "notes")) {
+				<textarea id="ai-notes" name="notes" rows="4" maxlength={ itoa(forum.MaxAINotes) } placeholder={ i18n.T(ctx, "ai.notes_ph") }>{ d.Rules.Notes }</textarea>
+			}
+			<div class="form-actions">
+				<p class="hint">{ i18n.T(ctx, "ai.who_hint") }</p>
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "mail.save") }</button>
+			</div>
+		</form>
+	</section>
+}
+
+// aiTry 是"试一试"：贴一段文字，看看现在接的这家怎么说。
+templ aiTry(d AIData) {
+	<section id="try" class="ai-sec">
+		<div class="section-title">
+			@label("words.try", "TRY IT")
+		</div>
+		<form method="post" action="/admin/ai/test#try" class="card words-try-card" hx-post="/admin/ai/test" hx-target="#ai-result" hx-swap="innerHTML" hx-disabled-elt="find button">
+			<label class="sr-only" for="ai-sample">{ i18n.T(ctx, "words.try") }</label>
+			<textarea id="ai-sample" name="sample" rows="4" maxlength={ itoa(AISampleMax) } placeholder={ i18n.T(ctx, "ai.try_ph") }>{ aiSample(d.Try) }</textarea>
+			<div class="words-try-bar">
+				<span class="hint">{ i18n.T(ctx, "ai.try_hint") }</span>
+				<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "words.try_btn") }</button>
+			</div>
+			<div id="ai-result" class="words-result" aria-live="polite">
+				if d.Try != nil {
+					@AITryResult(*d.Try)
+				}
+			</div>
+		</form>
+	</section>
+}
+
+// AITryResult 是"试一试"的结果。
+templ AITryResult(r AITry) {
+	if r.Text == "" {
+		<p class="hint">{ i18n.T(ctx, "words.try_empty") }</p>
+	} else if r.Verdict == nil {
+		<p class="mail-res mail-err">{ r.Err }</p>
+	} else {
+		<div class={ "words-verdict", "words-v-" + aiTone(r.Verdict.Kind) }>
+			<p class="words-verdict-head">
+				@wordsGlyph(aiTone(r.Verdict.Kind))
+				{ i18n.T(ctx, "ai.v_"+r.Verdict.Kind) }
+			</p>
+			if r.Verdict.Reason != "" {
+				<p class="words-verdict-note">{ r.Verdict.Reason }</p>
+			}
+			<p class="words-verdict-note muted">{ i18n.T(ctx, "ai.v_tokens", r.Verdict.In, r.Verdict.Out) }</p>
+		</div>
+	}
+}
+
+// aiGlyph 是一只眼睛：AI 看过以后放进来的。
+templ aiGlyph() {
+	<svg class="words-glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
+		<path d="M1.6 8S4 3.8 8 3.8 14.4 8 14.4 8 12 12.2 8 12.2 1.6 8 1.6 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"></path>
+		<circle cx="8" cy="8" r="1.9" fill="none" stroke="currentColor" stroke-width="1.4"></circle>
+	</svg>
+}
+
+// aiReason 是 AI 说的理由，只给版主看。
+templ aiReason(reason string) {
+	if reason != "" {
+		<span class="ai-why">{ i18n.T(ctx, "aihide.why", reason) }</span>
+	}
+}
+
+// hiddenMineItem 是"我的待审核"里的一条：发出来以后被 AI 先藏起来的，或者版主看过以后删掉了的。不说 AI 的理由：它不一定对。
+templ hiddenMineItem(c *ent.AICheck) {
+	if c.Edges.Post != nil && c.Edges.Post.Edges.Thread != nil {
+		{{ post, t := c.Edges.Post, c.Edges.Post.Edges.Thread }}
+		<li class={ "card held-mine-card", templ.KV("held-mine-rejected", hiddenRemoved(c)) } id={ "hidden-" + itoa(c.PostID) }>
+			<header class="held-mine-head">
+				<span class={ "tag held-tag", templ.KV("held-tag-rejected", hiddenRemoved(c)) }>
+					if hiddenRemoved(c) {
+						@heldGlyph("no")
+						{ i18n.T(ctx, "held.status_removed") }
+					} else {
+						@heldGlyph("wait")
+						{ i18n.T(ctx, "held.status_hidden") }
+					}
+				</span>
+				<span class="held-where">
+					if post.Floor == 1 {
+						{ i18n.T(ctx, "held.where_thread", boardName(t.Edges.Board)) }
+					} else {
+						{ i18n.T(ctx, "held.where_reply") }
+						if t.DeletedAt == nil {
+							<a href={ floorURL(t.ID, post.Floor) }>{ t.Title }</a>
+						} else {
+							{ t.Title }
+						}
+					}
+				</span>
+				<time class="held-when" datetime={ isoTime(post.CreatedAt) } title={ fullTime(post.CreatedAt) }>{ i18n.RelTime(ctx, post.CreatedAt) }</time>
+			</header>
+			if post.Floor == 1 {
+				<h2 class="held-mine-title">{ t.Title }</h2>
+			}
+			<div class="post-body held-body">
+				@templ.Raw(markReplyOnly(ctx, post.BodyHTML))
+			</div>
+			<p class={ "held-reason", templ.KV("held-reason-wait", !hiddenRemoved(c)) }>
+				if hiddenRemoved(c) {
+					{ i18n.T(ctx, "held.ai_removed") }
+				} else {
+					{ i18n.T(ctx, "held.ai_note") }
+				}
+			</p>
+			if hiddenRemoved(c) {
+				<details class="held-src">
+					<summary>{ i18n.T(ctx, "held.source") }</summary>
+					<textarea readonly rows="6" data-select spellcheck="false" aria-label={ i18n.T(ctx, "held.source") }>{ post.Body }</textarea>
+				</details>
+			}
+		</li>
+	}
+}
