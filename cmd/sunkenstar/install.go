@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"flag"
 	"fmt"
@@ -34,10 +35,11 @@ const (
 )
 
 // installCmd 把自己装成 systemd 服务：建系统用户、放好程序、第一次安装时生成配置、启动，最后打印安装向导的地址。
-// 装过的再运行一次就是手动升级：换掉程序并重启，配置和数据不动。
+// 在终端里运行时先问域名，再问要不要顺便装好 Caddy（见 caddy.go）；不是终端（脚本里）就什么都不问。
+// 装过的再运行一次就是手动升级：换掉程序并重启，配置和数据不动。还没过安装向导的不算装过，照样问，域名填错了重来一次就行。
 func installCmd(args []string) error {
 	fs := flag.NewFlagSet("sunkenstar install", flag.ContinueOnError)
-	domain := fs.String("domain", "", "论坛的域名，比如 forum.example.com；装在子路径下写成 example.com/forum。也可以以后在安装向导里填")
+	domain := fs.String("domain", "", "论坛的域名，比如 forum.example.com；装在子路径下写成 example.com/forum。不写的话在终端里会问，也可以以后在安装向导里填")
 	port := fs.Int("port", 8080, "论坛在本机监听的端口，再由 Nginx 或 Caddy 转发过来")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -73,6 +75,31 @@ func installCmd(args []string) error {
 	}
 	if self, err = filepath.EvalSymlinks(self); err != nil {
 		return err
+	}
+
+	// 要问的都在动手以前问完，后面不用守着。
+	have, err := readEnv(envFile)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	setup := have == nil // 还没过安装向导
+	if !setup {
+		_, err := os.Stat(setupCodePath(have))
+		setup = err == nil
+	}
+	useCaddy := false
+	if ask := bufio.NewReader(os.Stdin); setup && isTerminal(os.Stdin) {
+		if *domain == "" {
+			if base, err = askDomain(ask, os.Stdout, have["SUNKENSTAR_BASE_URL"]); err != nil {
+				return err
+			}
+		}
+		if ok, why := canCaddy(base); ok {
+			useCaddy = askYes(ask, os.Stdout, "要不要顺便装好 Caddy？它把域名转发给论坛，自动申请和续期 HTTPS 证书")
+		} else if why != "" {
+			fmt.Println(why)
+		}
+		fmt.Println()
 	}
 
 	if _, err := user.Lookup(serviceUser); err != nil {
@@ -117,9 +144,7 @@ func installCmd(args []string) error {
 	if err := makeDir(confDir, 0o750, 0, gid); err != nil {
 		return err
 	}
-	fresh := false
 	if _, err := os.Stat(envFile); errors.Is(err, os.ErrNotExist) {
-		fresh = true
 		if err := putFile(envFile, 0o640, 0, gid, func(w io.Writer) error {
 			_, err := io.WriteString(w, firstEnv(sunkenstar.EnvExample, *port, base))
 			return err
@@ -128,6 +153,17 @@ func installCmd(args []string) error {
 		}
 	} else if err != nil {
 		return err
+	} else if setup && base != "" && base != have["SUNKENSTAR_BASE_URL"] {
+		b, err := os.ReadFile(envFile)
+		if err != nil {
+			return err
+		}
+		if err := putFile(envFile, 0o640, 0, gid, func(w io.Writer) error {
+			_, err := io.WriteString(w, setEnv(string(b), "SUNKENSTAR_BASE_URL", base))
+			return err
+		}); err != nil {
+			return fmt.Errorf("改配置文件：%w", err)
+		}
 	}
 	if err := putFile(unitFile, 0o644, 0, 0, func(w io.Writer) error {
 		_, err := io.WriteString(w, sunkenstar.ServiceUnit)
@@ -157,13 +193,37 @@ func installCmd(args []string) error {
 		}
 	}
 
-	if !fresh && *domain != "" && env["SUNKENSTAR_BASE_URL"] != base {
+	if !setup && *domain != "" && env["SUNKENSTAR_BASE_URL"] != base {
 		fmt.Printf("以前装过，配置没有动。要换域名，改 %s 里的 SUNKENSTAR_BASE_URL 再运行 systemctl restart sunkenstar。\n", envFile)
 	}
 	if err := waitHealthy(addr, 30*time.Second); err != nil {
 		return fmt.Errorf("服务装好了，但是没有起来（%w）。看日志：journalctl -u sunkenstar -n 50", err)
 	}
 	fmt.Printf("沉星 %s 已经在运行，开机会自动启动。\n", version.Version)
+	code, err := os.ReadFile(setupCodePath(env))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil // 早就装好了，这次是升级
+	}
+	if err != nil {
+		return err
+	}
+	base = env["SUNKENSTAR_BASE_URL"]
+	target := strings.TrimPrefix(web.SetupURL(&config.Config{Addr: addr}, ""), "http://")
+	target = strings.TrimSuffix(target, "/setup?code=")
+	forwarded := false
+	if useCaddy {
+		if err := setupCaddy(os.Stdout, have["SUNKENSTAR_BASE_URL"], base, target); err != nil {
+			fmt.Printf("\nCaddy 没弄好，论坛本身不受影响：%v\n", err)
+		} else {
+			forwarded = true
+		}
+	}
+	printNext(os.Stdout, base, target, strings.TrimSpace(string(code)), forwarded)
+	return nil
+}
+
+// setupCodePath 是安装码文件的位置。过了安装向导它就没了。
+func setupCodePath(env map[string]string) string {
 	data := env["SUNKENSTAR_DATA_DIR"]
 	if data == "" {
 		data = "data"
@@ -171,36 +231,77 @@ func installCmd(args []string) error {
 	if !filepath.IsAbs(data) {
 		data = filepath.Join(stateDir, data) // 服务的工作目录
 	}
-	code, err := os.ReadFile(filepath.Join(data, web.SetupCodeFile))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil // 早就装好了，这次是升级
-	}
-	if err != nil {
-		return err
-	}
-	printNext(env["SUNKENSTAR_BASE_URL"], addr, strings.TrimSpace(string(code)))
-	return nil
+	return filepath.Join(data, web.SetupCodeFile)
 }
 
-// printNext 告诉站长接下来做什么：反向代理怎么写、打开哪个地址。
-func printNext(base, addr, code string) {
-	target := strings.TrimPrefix(web.SetupURL(&config.Config{Addr: addr}, ""), "http://")
-	target = strings.TrimSuffix(target, "/setup?code=")
-	host, path := "你的域名", ""
-	if base != "" {
-		host, path, _ = strings.Cut(strings.TrimPrefix(strings.TrimPrefix(base, "https://"), "http://"), "/")
+// askDomain 问论坛的域名，直接回车是 cur（没有时是以后再填）。填错了说一声再问。
+func askDomain(in *bufio.Reader, out io.Writer, cur string) (string, error) {
+	for {
+		if cur != "" {
+			fmt.Fprintf(out, "论坛的域名（直接回车还用 %s）：", cur)
+		} else {
+			fmt.Fprint(out, "论坛的域名，比如 forum.example.com（还没有就直接回车，以后再填）：")
+		}
+		line, err := in.ReadString('\n')
+		if line = strings.TrimSpace(line); line == "" {
+			if err != nil {
+				fmt.Fprintln(out)
+			}
+			return cur, nil
+		}
+		// 网址常常是从别处复制来的，带着 http://；公网的域名都用 https。
+		if s, ok := strings.CutPrefix(line, "http://"); ok && caddyHost("https://"+s) != "" {
+			line = s
+		}
+		base, bad := baseFromDomain(line)
+		if bad == nil && !strings.ContainsAny(line, ".:") { // 多半是按错了，比如在这里就答了 y；内网的名字写成 http://nas 也行
+			bad = errors.New("域名要写全，像 forum.example.com 这样")
+		}
+		if bad == nil {
+			return base, nil
+		}
+		if err != nil { // 没有下一行了
+			return "", bad
+		}
+		fmt.Fprintf(out, "%v，再填一次。\n", bad)
 	}
-	fmt.Printf("\n还差两步：\n\n1. 把域名转发到 %s。装了 Caddy 的话，把下面几行加进 /etc/caddy/Caddyfile，再运行 systemctl reload caddy，证书会自动申请：\n\n", target)
-	if path == "" {
-		fmt.Printf("   %s {\n   \treverse_proxy %s\n   }\n", host, target)
-	} else {
-		fmt.Printf("   %s {\n   \tredir /%s /%s/\n   \thandle /%s/* {\n   \t\treverse_proxy %s\n   \t}\n   }\n", host, path, path, path, target)
+}
+
+// askYes 问要不要，直接回车是要。
+func askYes(in *bufio.Reader, out io.Writer, q string) bool {
+	for {
+		fmt.Fprintf(out, "%s [Y/n] ", q)
+		line, err := in.ReadString('\n')
+		switch strings.ToLower(strings.TrimSpace(line)) {
+		case "y", "yes", "是", "要":
+			return true
+		case "n", "no", "否", "不", "不要":
+			return false
+		case "":
+			return err == nil // 没有输入了（按了 Ctrl+D）不算答应
+		}
+		if err != nil {
+			return false
+		}
 	}
-	fmt.Print("\n   用 Nginx 或者面板的，看 README 的\"安装\"一节。\n")
-	if base == "" {
-		base = "https://" + host
+}
+
+// printNext 告诉站长接下来做什么：反向代理怎么写（已经弄好的不说）、打开哪个地址。
+func printNext(w io.Writer, base, target, code string, forwarded bool) {
+	open := base
+	if open == "" {
+		open = "https://你的域名"
 	}
-	fmt.Printf("\n2. 打开 %s/setup?code=%s ，填站名和管理员账号。\n   安装码：%s\n", base, code, code)
+	if forwarded {
+		fmt.Fprintf(w, "\n还差一步：用浏览器打开 %s/setup?code=%s ，填站名和管理员账号。\n安装码：%s（装好之前别给别人看）\n", open, code, code)
+		return
+	}
+	fmt.Fprintf(w, "\n还差两步：\n\n1. 把域名转发到 %s。装了 Caddy 的话，把下面几行加进 %s，再运行 systemctl reload caddy，证书会自动申请：\n\n", target, caddyfile)
+	for line := range strings.Lines(caddyBlock(base, target)) {
+		fmt.Fprint(w, "   "+line)
+	}
+	fmt.Fprint(w, "\n   用 Nginx 或者面板的，看 README 的\"安装\"一节。\n")
+	fmt.Fprintf(w, "\n2. 打开 %s/setup?code=%s ，填站名和管理员账号。\n   安装码：%s（装好之前别给别人看）\n", open, code, code)
 }
 
 // baseFromDomain 把域名变成对外地址：没写协议的算 https。
@@ -218,14 +319,21 @@ func baseFromDomain(s string) (string, error) {
 
 // firstEnv 照配置示例生成第一份配置：只监听本机，数据放在 /var/lib/sunkenstar，别的留空，在安装向导里填。
 func firstEnv(example string, port int, base string) string {
-	for k, v := range map[string]string{
-		"SUNKENSTAR_ADDR":     "127.0.0.1:" + strconv.Itoa(port),
-		"SUNKENSTAR_DATA_DIR": stateDir,
-		"SUNKENSTAR_BASE_URL": base,
-	} {
-		example = regexp.MustCompile(`(?m)^`+k+`=.*$`).ReplaceAllLiteralString(example, k+"="+v)
+	example = setEnv(example, "SUNKENSTAR_ADDR", "127.0.0.1:"+strconv.Itoa(port))
+	example = setEnv(example, "SUNKENSTAR_DATA_DIR", stateDir)
+	return setEnv(example, "SUNKENSTAR_BASE_URL", base)
+}
+
+// setEnv 把配置文件里 k 那一行改成 v，没有这一行就加在最后。
+func setEnv(text, k, v string) string {
+	re := regexp.MustCompile(`(?m)^` + k + `=.*$`)
+	if re.MatchString(text) {
+		return re.ReplaceAllLiteralString(text, k+"="+v)
 	}
-	return example
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	return text + k + "=" + v + "\n"
 }
 
 // readEnv 读 systemd 的 EnvironmentFile：一行一个 名字=值，# 开头的是说明，值可以带引号。
