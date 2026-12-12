@@ -198,9 +198,13 @@ func TestAdminBackupRemote(t *testing.T) {
 	if !strings.Contains(frag, "HTTP 403") || !strings.Contains(frag, "已经传上去的不用重传") {
 		t.Errorf("应该说清楚原因：%.3000s", frag)
 	}
+	_, home := e.do(admin, "GET", "/admin", nil, nil)
+	contains(t, "没传完时的概况", home, "图片备份", "上次没传完")
 	srv.SetFail("PUT /forum/backups/uploads/", 0)
 	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
 	waitFor("图片：1 张都在远端")
+	_, home = e.do(admin, "GET", "/admin", nil, nil)
+	contains(t, "传好以后的概况", home, "图片备份", "新图片每天传到异地")
 	if _, ok := srv.Object("backups" + up.URL); !ok {
 		t.Fatalf("对象存储里没有图片 %s：%v", up.URL, srv.Keys())
 	}

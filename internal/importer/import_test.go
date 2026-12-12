@@ -316,6 +316,11 @@ func TestImportDiscuz(t *testing.T) {
 	if !markdown.HasReplyOnly(html) || rep.Hidden != 1 {
 		t.Errorf("回复可见：%d 层\n%s", rep.Hidden, html)
 	}
+	// 有 [hide] 的版块打开了"回复可见"，别的没有：导进来马上就是藏着的。
+	hidden := c.Post.Query().Where(post.ID(8)).QueryThread().QueryBoard().OnlyX(ctx)
+	if on := c.Board.Query().Where(board.ReplyToView(true)).AllX(ctx); len(on) != 1 || on[0].ID != hidden.ID || !slices.Equal(rep.HideBoards, []string{hidden.Name}) {
+		t.Errorf("应该只有「%s」打开回复可见：%v，报告里是 %v", hidden.Name, on, rep.HideBoards)
+	}
 	md, _ = body(t, c, 12)
 	if md != "在分表里 \\[b\\]不解析\\[/b\\]" {
 		t.Errorf("关了 BBCode 的：%q", md)

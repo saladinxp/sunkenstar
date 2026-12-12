@@ -323,7 +323,7 @@ func markHides(n *node) bool {
 	return n.hides || n.tag == "hide"
 }
 
-// hide 把 [hide]（要多少积分、几天以内这些条件都不管）写成回复可见。里面还套着的 [hide] 去掉，跟着外面这层一起藏。
+// hide 把 [hide]（要多少积分、几天以内这些条件都不管）写成回复可见，所在的版块跟着打开这个功能（见 hideCol）。里面还套着的 [hide] 去掉，跟着外面这层一起藏。
 // 里面有单独一行冒号时，外面多写几个，免得提前结束。
 func (b *builder) hide(kids []*node) {
 	in := b.sub(true)

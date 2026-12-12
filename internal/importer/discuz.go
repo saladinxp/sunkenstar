@@ -283,7 +283,7 @@ func (d *Discuz) Posts(ctx context.Context, body bool, fn func(Post) error) erro
 	if d.position {
 		order = "position"
 	}
-	msg := "''"
+	msg := hideCol("message")
 	if body {
 		msg = "message"
 	}
@@ -298,6 +298,9 @@ func (d *Discuz) Posts(ctx context.Context, body bool, fn func(Post) error) erro
 		var dateline int64
 		if err := r.Scan(&p.ID, &p.ThreadID, &p.AuthorID, &anonymous, &p.Order, &dateline, &invisible, &status, &htmlon, &bbcodeoff, &attachment, &p.Body); err != nil {
 			return err
+		}
+		if !body {
+			p.Hide, p.Body = p.Body == "1", ""
 		}
 		if anonymous == 1 {
 			p.AuthorID = 0 // 匿名发的：不能把是谁带过来

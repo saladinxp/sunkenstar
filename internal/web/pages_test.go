@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"image/color"
 	"net/http"
 	"net/url"
 	"strings"
@@ -38,8 +39,14 @@ func TestAdminMenu(t *testing.T) {
 
 	// 首页写着运行状况。
 	contains(t, "概况", html, "运行状况", "还没有备份过", "没配置，大家没法自己找回密码", `href="/admin/ai"`)
+	// 传过图片以后，没有异地备份就提醒一句。
+	notContains(t, "还没有图片", html, "图片备份")
+	res, _ := e.upload(admin, "a.png", testPNG(t, 20, 20, color.RGBA{40, 90, 200, 255}))
+	expect(t, res, http.StatusOK)
+	_, html = e.do(admin, "GET", "/admin", nil, nil)
+	contains(t, "有图片了", html, "图片备份", "只有这台服务器上有一份")
 
-	res, _ := e.do(admin, "POST", "/u/bob/role", url.Values{"role": {"moderator"}}, nil)
+	res, _ = e.do(admin, "POST", "/u/bob/role", url.Values{"role": {"moderator"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	_, html = e.do(bob, "GET", "/admin/reports", nil, nil)
 	contains(t, "版主的举报页", html, "mod-tabs", `href="/admin/bans"`)

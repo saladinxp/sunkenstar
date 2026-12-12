@@ -53,7 +53,8 @@ func (s *Server) adminChecks(r *http.Request) []views.AdminCheck {
 		add(t("admin.version"), "/admin/update", "ok", u.Current+" · "+t("upd.latest"))
 	}
 
-	switch b := s.bak.Status(); {
+	b := s.bak.Status()
+	switch {
 	case b.Last != nil && b.Last.Err != "":
 		add(t("admin.backup"), "/admin/backup", "warn", t("bak.failed"))
 	case len(b.Files) == 0:
@@ -62,6 +63,16 @@ func (s *Server) adminChecks(r *http.Request) []views.AdminCheck {
 		add(t("admin.backup"), "/admin/backup", "warn", t("admin.check_bakoff", i18n.RelTime(ctx, b.Files[0].Time)))
 	default:
 		add(t("admin.backup"), "/admin/backup", "ok", t("admin.check_bak", i18n.RelTime(ctx, b.Files[0].Time)))
+	}
+	// 每天的备份包不带图片，没设异地备份的话图片只有这一份。图片存在对象存储或图床的站没有这一行。
+	switch rem := b.Remote; {
+	case !b.Uploads:
+	case rem == nil || !rem.Images:
+		add(t("admin.check_images"), "/admin/backup", "warn", t("admin.check_noimg"))
+	case rem.Last != nil && (rem.Last.Err != "" || rem.Last.Images != nil && rem.Last.Images.Err != ""):
+		add(t("admin.check_images"), "/admin/backup", "warn", t("admin.check_imgbad"))
+	default:
+		add(t("admin.check_images"), "/admin/backup", "ok", t("admin.check_img"))
 	}
 
 	if m := s.mailNow.Load(); m.sender != nil {

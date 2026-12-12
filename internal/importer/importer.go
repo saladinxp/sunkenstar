@@ -89,6 +89,7 @@ type Post struct {
 	Deleted   bool
 	Body      string // 原文（BBCode、s9e XML……），由来源的 Markdown 方法转换
 	BodyExtra string // 来源自己用的附加信息
+	Hide      bool   // 里面有 [hide]，只在不读正文的那一遍给
 }
 
 // Reaction 是一个表态（Flarum 的赞、Discuz 的推荐）。
@@ -99,13 +100,19 @@ type Reaction struct {
 	Created time.Time
 }
 
+// hideCol 是第一遍里代替正文的那一列：正文里有没有 [hide]，"1" 或者 "0"。在数据库里找，不用把正文都传过来。
+// 宁可多认（比如写在代码里的）：多打开一个版块的"回复可见"没坏处，漏了的话藏着的内容就谁都看得到。
+func hideCol(col string) string {
+	return "CASE WHEN LOWER(" + col + ") LIKE '%[hide%' THEN '1' ELSE '0' END"
+}
+
 // Source 是一个旧论坛。列表都按 ID 从小到大给出。
 type Source interface {
 	Kind() string // discuz、phpbb、flarum
 	Users(ctx context.Context, fn func(User) error) error
 	Boards(ctx context.Context) ([]Board, error)
 	Threads(ctx context.Context, fn func(Thread) error) error
-	// Posts 列出楼层。body 为 false 时可以不读正文（第一遍只要编楼层号、做统计）。
+	// Posts 列出楼层。body 为 false 时不读正文（第一遍只要编楼层号、做统计），只说里面有没有 [hide]（见 hideCol）。
 	Posts(ctx context.Context, body bool, fn func(Post) error) error
 	Reactions(ctx context.Context, fn func(Reaction) error) error
 	// Markdown 把一层楼的原文转成 Markdown。会被同时调用。
@@ -140,6 +147,7 @@ type Report struct {
 	Guest                                    string   // 游客帖子算在谁名下，没有游客帖子时为空
 	Fallback                                 string   // 没有版块的主题放进了哪个版块，没有时为空
 	Hidden                                   int      // 有回复可见内容的楼层
+	HideBoards                               []string // 因为有这些内容，打开了"回复可见"的版块
 }
 
 // Index 是导入时查得到的对应关系：楼层在哪个主题第几楼、用户叫什么。转换正文时用。
@@ -375,6 +383,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 	type boardRow struct {
 		Board
 		position, threads, section int
+		hides                      bool // 里面有 [hide]：打开"回复可见"，不然导进来谁都看得到
 
 		tags  forum.BoardTags
 		tagID map[int]int // 旧论坛的标签编号 → 现在的
@@ -470,6 +479,9 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 		if threads[p.ThreadID] == nil || p.ID <= 0 {
 			rep.SkippedPosts++
 			return nil
+		}
+		if p.Hide {
+			keptByID[threads[p.ThreadID].board].hides = true
 		}
 		metas = append(metas, postMeta{id: p.ID, thread: p.ThreadID, author: p.AuthorID, order: p.Order, created: p.Created, deleted: p.Deleted})
 		return nil
@@ -567,7 +579,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 	pw, err := backup.NewPackageWriter(w, x.Kind, opt.Version, []backup.Table{
 		{Name: "users", Columns: []string{"id", "created_at", "updated_at", "username", "username_key", "email", "password_hash", "role", "ban_kind", "ban_until", "ban_at", "email_verified"}},
 		{Name: "sections", Columns: []string{"id", "created_at", "updated_at", "name", "position"}},
-		{Name: "boards", Columns: []string{"id", "created_at", "updated_at", "slug", "name", "description", "position", "section_id", "thread_count", "view_access", "tags"}},
+		{Name: "boards", Columns: []string{"id", "created_at", "updated_at", "slug", "name", "description", "position", "section_id", "thread_count", "view_access", "tags", "reply_to_view"}},
 		{Name: "threads", Columns: []string{"id", "created_at", "updated_at", "title", "board_id", "author_id", "reply_count", "reaction_count", "hot_score", "pinned", "locked", "last_post_at", "last_poster_id", "deleted_at", "featured_at", "tag"}},
 		{Name: "posts", Columns: []string{"id", "created_at", "updated_at", "thread_id", "author_id", "floor", "body", "body_html", "edited_at", "deleted_at"}},
 		{Name: "reactions", Columns: []string{"id", "post_id", "user_id", "emoji", "created_at"}},
@@ -618,8 +630,11 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 				case b.Members:
 					view = "members"
 				}
-				if err := pw.Row(b.ID, now, now, b.Slug, b.Name, b.Description, b.position, b.section, b.threads, view, b.tags.Encode()); err != nil {
+				if err := pw.Row(b.ID, now, now, b.Slug, b.Name, b.Description, b.position, b.section, b.threads, view, b.tags.Encode(), b.hides); err != nil {
 					return nil, err
+				}
+				if b.hides {
+					rep.HideBoards = append(rep.HideBoards, b.Name)
 				}
 			}
 			rep.Boards = len(kept)

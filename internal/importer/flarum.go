@@ -206,7 +206,7 @@ func (f *Flarum) Threads(ctx context.Context, fn func(Thread) error) error {
 }
 
 func (f *Flarum) Posts(ctx context.Context, body bool, fn func(Post) error) error {
-	content := "''"
+	content := hideCol("content")
 	if body {
 		content = "COALESCE(content, '')"
 	}
@@ -229,6 +229,9 @@ func (f *Flarum) Posts(ctx context.Context, body bool, fn func(Post) error) erro
 		}
 		if private {
 			return nil
+		}
+		if !body {
+			p.Hide, p.Body = p.Body == "1", ""
 		}
 		p.Order = number.Int64
 		p.Created, p.Edited = nullTime(created), nullTime(edited)

@@ -227,7 +227,7 @@ func (b *PhpBB) Posts(ctx context.Context, body bool, fn func(Post) error) error
 	if b.visibility {
 		vis = "post_visibility"
 	}
-	text := "'', ''"
+	text := hideCol("post_text") + ", ''"
 	if body {
 		text = "post_text, bbcode_uid"
 	}
@@ -238,6 +238,9 @@ func (b *PhpBB) Posts(ctx context.Context, body bool, fn func(Post) error) error
 		var uid string
 		if err := r.Scan(&p.ID, &p.ThreadID, &p.AuthorID, &tm, &edit, &v, &bbcode, &attach, &p.Body, &uid); err != nil {
 			return err
+		}
+		if !body {
+			p.Hide, p.Body = p.Body == "1", ""
 		}
 		p.Order = tm
 		p.Created, p.Edited = unix(tm), unix(edit)
