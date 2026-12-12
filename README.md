@@ -172,7 +172,7 @@ sudo ./sunkenstar install --domain forum.example.com
 
    ```nginx
    location /forum/ {
-       client_max_body_size 12m;    # 上传图片的大小上限，见上面的 Nginx 示例
+       client_max_body_size 65m;    # 上传的大小上限，见上面的 Nginx 示例
        proxy_pass http://127.0.0.1:8080;
        proxy_http_version 1.1;
        proxy_set_header Host $host;
@@ -306,7 +306,7 @@ sudo ./sunkenstar install --domain forum.example.com
 - 文件名是内容的哈希，同一张图片传几次都只存一份；浏览器和 CDN 可以一直缓存。
 - 帖子里的图片缩到版面宽度，点开看原图。
 
-限制：单张最大 `SUNKENSTAR_UPLOAD_MAX_MB`（默认 10 MB），最多 5000 万像素；普通成员 24 小时内最多传 50 张，版主和管理员不限；同一个 IP 平均 5 秒一张，最多连着传 10 张。被禁言的人不能上传。前面有 Nginx 时，`client_max_body_size` 要比上传上限大一点（[示例配置](deploy/nginx.conf.example)里是 `12m`），宝塔、1Panel 的反向代理设置里一般也有这一项。
+限制：单张最大 `SUNKENSTAR_UPLOAD_MAX_MB`（默认 10 MB），最多 5000 万像素；普通成员 24 小时内最多传 50 张，版主和管理员不限；同一个 IP 平均 5 秒一张，最多连着传 10 张。被禁言的人不能上传。前面有 Nginx 时，`client_max_body_size` 要比上传上限大一点；后台一次传一批表情最多 64 MB，[示例配置](deploy/nginx.conf.example)里写的 `65m` 两样都够。宝塔、1Panel 的反向代理设置里一般也有这一项。
 
 不想开放上传就把 `SUNKENSTAR_UPLOAD_MAX_MB` 设成 `0`，帖子里照样可以用 `![](https://…)` 贴外链图片。页面只允许显示 https 的外链图片。
 
@@ -1406,6 +1406,7 @@ Docker 部署在 `docker-compose.yml` 所在的目录运行 `docker compose run 
 - **用户**：用户名、邮箱、注册时间、管理员和版主、封禁和禁言。用户名重复（大小写不同也算）的在后面加 `-旧ID`；邮箱重复或者没有邮箱的换成一个占位邮箱，这些人要找管理员改邮箱才能用找回密码。
 - **密码**：原来的密码照样能用（Discuz 的 UCenter、phpBB 的 bcrypt 和 phpass、Flarum 的 bcrypt），第一次登录成功后自动换成 argon2id。少数认不出的（或者加密参数大得离谱、算一次要很久的）旧密码导进来是空的，那些人用"忘记密码？"设一个。
 - **帖子**：版块（Discuz 的分区、phpBB 的分类变成[分区](#分区)）、主题、每一层楼，置顶、锁定、删除的状态都保留（Discuz 的精华帖也还是精华），楼层号按原来的顺序重新排。BBCode 转成 Markdown，引用带着作者和楼层链接，单独一行的视频链接变成播放器。旧论坛里回帖才能看的 `[hide]` 变成[回复可见](#回复可见)，积分、天数这些条件不管；版块默认没开这个功能，先是谁都看得到，导入完会说有多少层，要照旧藏着就到后台打开。表态都算 👍（Discuz 的推荐和点评支持、Flarum 的赞）。
+- **谁能看**：旧论坛里要登录才能看的 phpBB 版块，导进来也是登录了才能看；游客和注册用户都看不到的算不公开的版块。
 - **不导入**：私信、积分、勋章、投票、草稿、不公开的版块。游客和匿名发的帖子归到一个叫"游客"的占位用户（不能登录）。
 - **旧链接**：`forum.php?mod=viewthread&tid=1`、`thread-1-2-1.html`、`viewtopic.php?t=1`、`/d/12-标题/5` 这类地址会 301 跳到对应的主题、楼层、版块或个人主页。
 
