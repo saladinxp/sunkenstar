@@ -67,6 +67,11 @@
     });
   }
 
+  // 安装向导和后台"站点"：点了配色当场换上看看，还没保存，不记进 Cookie。
+  document.addEventListener("change", function (e) {
+    if (e.target.name === "theme" && e.target.closest("[data-theme-pick]")) document.documentElement.setAttribute("data-theme", e.target.value);
+  });
+
   // 发帖页换版块：选的是匿名版块时显示"这是匿名版块"的提示；选的是求助版时不用勾"求助"；能用"回复可见"的才有那个按钮。
   document.addEventListener("change", function (e) {
     var sel = e.target;
@@ -1626,6 +1631,47 @@
   }
   showCopyButtons();
   document.addEventListener("htmx:load", function (e) { showCopyButtons(e.detail.elt); });
+
+  // 长文章的目录：1 楼有三个以上的小标题时，在右栏列出来，读到哪一节哪一节亮着。
+  var toc = [];
+  function showTOC() {
+    var nav = $("[data-toc]"), body = $(".posts-op .post-body");
+    toc = [];
+    if (!nav) return;
+    var list = $("ol", nav), heads = body ? body.querySelectorAll("h1, h2, h3") : [];
+    list.textContent = "";
+    nav.hidden = heads.length < 3;
+    if (nav.hidden) return;
+    heads.forEach(function (h, i) {
+      h.id = h.id || "sec-" + (i + 1);
+      var li = document.createElement("li"), a = document.createElement("a");
+      a.href = "#" + h.id;
+      a.textContent = h.textContent.trim();
+      if (h.tagName === "H3") li.className = "sub";
+      li.appendChild(a);
+      list.appendChild(li);
+      toc.push({ head: h, link: a });
+    });
+    markTOC();
+  }
+  function markTOC() {
+    if (!toc.length) return;
+    var line = parseFloat(getComputedStyle(toc[0].head).scrollMarginTop) + 8 || 90, now = 0;
+    toc.forEach(function (x, i) { if (x.head.getBoundingClientRect().top <= line) now = i; });
+    toc.forEach(function (x, i) {
+      if (i === now) x.link.setAttribute("aria-current", "true"); else x.link.removeAttribute("aria-current");
+    });
+    var nav = $("[data-toc] ol"), a = toc[now].link; // 目录自己有滚动条时跟着走
+    if (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight) nav.scrollTop = a.offsetTop - 40;
+  }
+  var tocTick = false;
+  window.addEventListener("scroll", function () {
+    if (tocTick || !toc.length) return;
+    tocTick = true;
+    requestAnimationFrame(function () { tocTick = false; markTOC(); });
+  }, { passive: true });
+  showTOC();
+  document.addEventListener("htmx:afterSwap", showTOC);
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("button[data-copy],button[data-copy-text]");
     if (!b) return;

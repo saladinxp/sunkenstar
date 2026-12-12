@@ -63,7 +63,7 @@ func apiDocOp(ctx context.Context, b *strings.Builder, op *apiOp) {
 
 var apiDocHead = bi{`# {site} 的管理接口
 
-论坛管理员在后台（管理 → API 令牌）生成一个令牌，拿着它就能用下面这些接口管理论坛：建分区和版块、发帖回帖、置顶、移动、删除、处理举报。令牌代表生成它的管理员，做的事都算在这个人名下。
+论坛管理员在后台（管理 → API 令牌）生成一个令牌，拿着它就能用下面这些接口管理论坛：建分区和版块、发帖回帖、置顶、移动、删除、处理举报。令牌代表生成它的管理员，做的事都算在这个人名下；发帖、回帖显示的名字可能是另外的，看 ` + "`GET /me`" + ` 里的 ` + "`posts_as`" + `。
 
 - 接口地址：` + "`{api}`" + `，下面的路径都接在它后面。
 - 每个请求都带上 ` + "`Authorization: Bearer 令牌`" + `。
@@ -111,7 +111,7 @@ curl {api}/threads -H "Authorization: Bearer $TOKEN" -d '{"board":"movies","titl
 ## 能做的事
 `, `# {site} management API
 
-A forum admin creates a token under Admin → API tokens. With it you can manage the forum: create sections and boards, post and reply, pin, move, delete, and handle reports. The token acts as the admin who created it, and everything it does is recorded under that name.
+A forum admin creates a token under Admin → API tokens. With it you can manage the forum: create sections and boards, post and reply, pin, move, delete, and handle reports. The token acts as the admin who created it, and everything it does is recorded under that name. Posts may show a different name: see ` + "`posts_as`" + ` in ` + "`GET /me`" + `.
 
 - Base URL: ` + "`{api}`" + `. All paths below are relative to it.
 - Send ` + "`Authorization: Bearer TOKEN`" + ` with every request.

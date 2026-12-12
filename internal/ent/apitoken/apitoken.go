@@ -16,6 +16,8 @@ const (
 	FieldID = "id"
 	// FieldUserID holds the string denoting the user_id field in the database.
 	FieldUserID = "user_id"
+	// FieldPosterID holds the string denoting the poster_id field in the database.
+	FieldPosterID = "poster_id"
 	// FieldName holds the string denoting the name field in the database.
 	FieldName = "name"
 	// FieldTokenHash holds the string denoting the token_hash field in the database.
@@ -34,6 +36,8 @@ const (
 	FieldLastIP = "last_ip"
 	// EdgeUser holds the string denoting the user edge name in mutations.
 	EdgeUser = "user"
+	// EdgePoster holds the string denoting the poster edge name in mutations.
+	EdgePoster = "poster"
 	// Table holds the table name of the apitoken in the database.
 	Table = "api_tokens"
 	// UserTable is the table that holds the user relation/edge.
@@ -43,12 +47,20 @@ const (
 	UserInverseTable = "users"
 	// UserColumn is the table column denoting the user relation/edge.
 	UserColumn = "user_id"
+	// PosterTable is the table that holds the poster relation/edge.
+	PosterTable = "api_tokens"
+	// PosterInverseTable is the table name for the User entity.
+	// It exists in this package in order to avoid circular dependency with the "user" package.
+	PosterInverseTable = "users"
+	// PosterColumn is the table column denoting the poster relation/edge.
+	PosterColumn = "poster_id"
 )
 
 // Columns holds all SQL columns for apitoken fields.
 var Columns = []string{
 	FieldID,
 	FieldUserID,
+	FieldPosterID,
 	FieldName,
 	FieldTokenHash,
 	FieldTail,
@@ -103,6 +115,11 @@ func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUserID, opts...).ToFunc()
 }
 
+// ByPosterID orders the results by the poster_id field.
+func ByPosterID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPosterID, opts...).ToFunc()
+}
+
 // ByName orders the results by the name field.
 func ByName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldName, opts...).ToFunc()
@@ -149,10 +166,24 @@ func ByUserField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newUserStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByPosterField orders the results by poster field.
+func ByPosterField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPosterStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newUserStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(UserInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, UserTable, UserColumn),
+	)
+}
+func newPosterStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PosterInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, PosterTable, PosterColumn),
 	)
 }

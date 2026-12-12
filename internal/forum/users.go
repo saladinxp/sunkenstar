@@ -205,10 +205,10 @@ func (s *Service) Authenticate(ctx context.Context, login, password string) (*en
 // LoginName 把登录框里填的用户名或邮箱整理成用来找人的样子：大小写、前后的空格不同的算同一个。
 func LoginName(login string) string { return strings.ToLower(strings.TrimSpace(login)) }
 
-// userByLogin 按用户名或邮箱找用户（带 @ 的当邮箱）。
+// userByLogin 按用户名或邮箱找用户（带 @ 的当邮箱）。机器人账号不算：它不能登录，也没有收得到信的邮箱。
 func (s *Service) userByLogin(ctx context.Context, login string) (*ent.User, error) {
 	login = LoginName(login)
-	q := s.db.User.Query()
+	q := s.db.User.Query().Where(user.Bot(false))
 	if strings.Contains(login, "@") {
 		q = q.Where(user.Email(login))
 	} else {

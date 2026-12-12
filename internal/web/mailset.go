@@ -54,7 +54,7 @@ func (s *Server) newMailConn(set config.MailSettings) (*mailConn, error) {
 	}
 	if smtp.From.Name == "" {
 		// 发件人没写名字就用站名，收件箱里显示"沉星"而不是一串地址。
-		smtp.From.Name = s.cfg.SiteName
+		smtp.From.Name = s.site().Name
 		if smtp.From.Name == "" {
 			smtp.From.Name = i18n.T(i18n.WithLang(context.Background(), s.cfg.Lang), "site.name")
 		}
@@ -175,11 +175,11 @@ func (s *Server) storeMail(w http.ResponseWriter, r *http.Request, set config.Ma
 		s.serverError(w, r, err)
 		return false
 	}
-	s.mailMu.Lock()
+	s.confMu.Lock()
 	if err = save(); err == nil {
 		s.useMail(next)
 	}
-	s.mailMu.Unlock()
+	s.confMu.Unlock()
 	if err != nil {
 		s.log.Error("保存邮件设置失败", "err", err)
 		s.renderMailAdmin(w, r, http.StatusInternalServerError, func(d *views.MailData) {

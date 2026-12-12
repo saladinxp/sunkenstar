@@ -31,7 +31,7 @@ func (s *Server) renderAPIAdmin(w http.ResponseWriter, r *http.Request, status i
 	site, https := s.siteURL(r)
 	d := views.APIData{
 		Rows: rows, Now: s.svc.Now(), Site: s.siteName(r), URL: strings.TrimRight(site, "/"), HTTPS: https,
-		Form: views.APIForm{Name: i18n.T(ctx, "api.name_default"), Scopes: []string{forum.ScopeBoards, forum.ScopePost}, Days: 7},
+		Form: views.APIForm{Name: i18n.T(ctx, "api.name_default"), Scopes: []string{forum.ScopeBoards, forum.ScopePost}, Days: 7, OwnName: true},
 	}
 	fill(&d)
 	s.render(w, r, status, views.APIAdminPage(s.page(r, i18n.T(ctx, "api.heading")), d))
@@ -48,12 +48,12 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		days = -1
 	}
-	in := forum.APITokenInput{Name: r.PostForm.Get("name"), Scopes: r.PostForm["scope"], Days: days}
+	in := forum.APITokenInput{Name: r.PostForm.Get("name"), Scopes: r.PostForm["scope"], Days: days, OwnName: r.PostForm.Get("as") == "own"}
 	token, x, err := s.svc.CreateAPIToken(ctx, u, in)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		s.renderAPIAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.APIData) {
-			d.Errors, d.Form = fe, views.APIForm{Name: in.Name, Scopes: in.Scopes, Days: in.Days}
+			d.Errors, d.Form = fe, views.APIForm{Name: in.Name, Scopes: in.Scopes, Days: in.Days, OwnName: in.OwnName}
 		})
 		return
 	}
@@ -61,7 +61,7 @@ func (s *Server) apiCreate(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	s.log.Info("管理员生成了 API 令牌", "user", u.Username, "name", x.Name, "scopes", x.Scopes, "days", days)
+	s.log.Info("管理员生成了 API 令牌", "user", u.Username, "name", x.Name, "scopes", x.Scopes, "days", days, "own_name", x.PosterID != nil)
 	w.Header().Set("Cache-Control", "no-store")
 	s.renderAPIAdmin(w, r, http.StatusOK, func(d *views.APIData) { d.Token, d.Fresh = token, x })
 }

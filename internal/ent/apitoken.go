@@ -20,6 +20,8 @@ type APIToken struct {
 	ID int `json:"id,omitempty"`
 	// UserID holds the value of the "user_id" field.
 	UserID int `json:"user_id,omitempty"`
+	// PosterID holds the value of the "poster_id" field.
+	PosterID *int `json:"poster_id,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// TokenHash holds the value of the "token_hash" field.
@@ -46,9 +48,11 @@ type APIToken struct {
 type APITokenEdges struct {
 	// User holds the value of the user edge.
 	User *User `json:"user,omitempty"`
+	// Poster holds the value of the poster edge.
+	Poster *User `json:"poster,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // UserOrErr returns the User value or an error if the edge
@@ -62,12 +66,23 @@ func (e APITokenEdges) UserOrErr() (*User, error) {
 	return nil, &NotLoadedError{edge: "user"}
 }
 
+// PosterOrErr returns the Poster value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e APITokenEdges) PosterOrErr() (*User, error) {
+	if e.Poster != nil {
+		return e.Poster, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: user.Label}
+	}
+	return nil, &NotLoadedError{edge: "poster"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*APIToken) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case apitoken.FieldID, apitoken.FieldUserID:
+		case apitoken.FieldID, apitoken.FieldUserID, apitoken.FieldPosterID:
 			values[i] = new(sql.NullInt64)
 		case apitoken.FieldName, apitoken.FieldTokenHash, apitoken.FieldTail, apitoken.FieldScopes, apitoken.FieldLastIP:
 			values[i] = new(sql.NullString)
@@ -99,6 +114,13 @@ func (_m *APIToken) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field user_id", values[i])
 			} else if value.Valid {
 				_m.UserID = int(value.Int64)
+			}
+		case apitoken.FieldPosterID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field poster_id", values[i])
+			} else if value.Valid {
+				_m.PosterID = new(int)
+				*_m.PosterID = int(value.Int64)
 			}
 		case apitoken.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -168,6 +190,11 @@ func (_m *APIToken) QueryUser() *UserQuery {
 	return NewAPITokenClient(_m.config).QueryUser(_m)
 }
 
+// QueryPoster queries the "poster" edge of the APIToken entity.
+func (_m *APIToken) QueryPoster() *UserQuery {
+	return NewAPITokenClient(_m.config).QueryPoster(_m)
+}
+
 // Update returns a builder for updating this APIToken.
 // Note that you need to call APIToken.Unwrap() before calling this method if this APIToken
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -193,6 +220,11 @@ func (_m *APIToken) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("user_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.UserID))
+	builder.WriteString(", ")
+	if v := _m.PosterID; v != nil {
+		builder.WriteString("poster_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)

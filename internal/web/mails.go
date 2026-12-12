@@ -71,7 +71,7 @@ func (b mailBody) text() string {
 
 // newMail 填好每封邮件都一样的部分。
 func (s *Server) newMail(ctx context.Context, name, subjectKey string) mailBody {
-	site := s.cfg.SiteName
+	site := s.site().Name
 	if site == "" {
 		site = i18n.T(ctx, "site.name")
 	}

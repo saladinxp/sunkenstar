@@ -211,10 +211,11 @@ var apiOps = []apiOp{
 			if err != nil {
 				return nil, err
 			}
-			if err := c.owns(t.AuthorID); err != nil {
+			who, err := c.owns(t.AuthorID)
+			if err != nil {
 				return nil, err
 			}
-			if _, err := s.svc.DeleteThread(c.ctx, c.me, t.ID, c.str("reason")); err != nil {
+			if _, err := s.svc.DeleteThread(c.ctx, who, t.ID, c.str("reason")); err != nil {
 				return nil, err
 			}
 			return okJSON{OK: true}, nil
@@ -250,10 +251,11 @@ var apiOps = []apiOp{
 			if err != nil {
 				return nil, err
 			}
-			if err := c.owns(p.AuthorID); err != nil {
+			who, err := c.owns(p.AuthorID)
+			if err != nil {
 				return nil, err
 			}
-			if _, _, err := s.svc.DeletePost(c.ctx, c.me, p.ID, c.str("reason")); err != nil {
+			if _, _, err := s.svc.DeletePost(c.ctx, who, p.ID, c.str("reason")); err != nil {
 				return nil, err
 			}
 			return okJSON{OK: true}, nil
@@ -290,12 +292,13 @@ var apiOps = []apiOp{
 	},
 }
 
-// owns 检查能不能动 author 写的东西：自己写的，有发帖或者版务权限就行；别人的要有版务权限。
-func (c *apiCall) owns(author int) error {
-	if author == c.me.ID {
-		return nil
+// owns 检查能不能动 author 写的东西，返回以谁的身份去做：这个令牌发的，有发帖或者版务权限就行，算作者自己做的；
+// 别人的要有版务权限，算令牌的主人做的。
+func (c *apiCall) owns(author int) (*ent.User, error) {
+	if author == c.as.ID {
+		return c.as, nil
 	}
-	return c.need(forum.ScopeModerate)
+	return c.me, c.need(forum.ScopeModerate)
 }
 
 // ---- 返回的东西 ----
@@ -311,6 +314,7 @@ type meJSON struct {
 	User      string     `json:"user"`
 	Role      string     `json:"role"`
 	Token     string     `json:"token_name"`
+	PostsAs   string     `json:"posts_as"`
 	Scopes    []string   `json:"scopes"`
 	ExpiresAt *time.Time `json:"expires_at"`
 	Site      string     `json:"site"`
@@ -579,7 +583,7 @@ func apiWhoami(s *Server, c *apiCall) (any, error) {
 		scopes = []string{}
 	}
 	return meJSON{
-		User: c.me.Username, Role: string(c.me.Role), Token: c.tok.Name, Scopes: scopes, ExpiresAt: c.tok.ExpiresAt,
+		User: c.me.Username, Role: string(c.me.Role), Token: c.tok.Name, PostsAs: c.as.Username, Scopes: scopes, ExpiresAt: c.tok.ExpiresAt,
 		Site: s.siteName(c.r), URL: s.absURL(c.r, "/"),
 	}, nil
 }
@@ -775,7 +779,7 @@ func apiCreateThread(s *Server, c *apiCall) (any, error) {
 	if c.has("poll_options") || c.has("poll_question") {
 		in.Poll = &forum.PollInput{Question: c.str("poll_question"), Options: forum.PollLines(strings.Join(c.list("poll_options"), "\n")), MaxChoices: c.num("poll_max_choices", 1), Days: c.num("poll_days", 0)}
 	}
-	t, err := s.svc.CreateThreadIn(c.ctx, c.me, in)
+	t, err := s.svc.CreateThreadIn(c.ctx, c.as, in)
 	if out, ok := held(c, err); ok {
 		return out, nil
 	}
@@ -793,7 +797,7 @@ func apiCreateThread(s *Server, c *apiCall) (any, error) {
 }
 
 func apiReply(s *Server, c *apiCall) (any, error) {
-	p, err := s.svc.Reply(c.ctx, c.me, c.num("thread_id", 0), c.str("body"), c.num("reply_to_floor", 0))
+	p, err := s.svc.Reply(c.ctx, c.as, c.num("thread_id", 0), c.str("body"), c.num("reply_to_floor", 0))
 	if out, ok := held(c, err); ok {
 		return out, nil
 	}
@@ -862,7 +866,8 @@ func apiEditPost(s *Server, c *apiCall) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := c.owns(p.AuthorID); err != nil {
+	who, err := c.owns(p.AuthorID)
+	if err != nil {
 		return nil, err
 	}
 	if p.Floor != 1 && c.has("title") {
@@ -875,7 +880,7 @@ func apiEditPost(s *Server, c *apiCall) (any, error) {
 	if c.has("body") {
 		body = c.str("body")
 	}
-	if _, err := s.svc.EditPost(c.ctx, c.me, p.ID, title, body); err != nil {
+	if _, err := s.svc.EditPost(c.ctx, who, p.ID, title, body); err != nil {
 		return nil, err
 	}
 	return s.apiPost(c, p.ID)

@@ -56,6 +56,23 @@ templ APIAdminPage(p Page, d APIData) {
 							}
 							<p class="hint">{ i18n.T(ctx, "api.scopes_hint") }</p>
 						</fieldset>
+						<fieldset class="api-scopes api-as">
+							<legend>{ i18n.T(ctx, "api.as") }</legend>
+							<label class="api-scope">
+								<input type="radio" name="as" value="own" checked?={ d.Form.OwnName }/>
+								<span>
+									<b>{ i18n.T(ctx, "api.as.own") }</b>
+									<span class="hint">{ i18n.T(ctx, "api.as.own_hint") }</span>
+								</span>
+							</label>
+							<label class="api-scope">
+								<input type="radio" name="as" value="me" checked?={ !d.Form.OwnName }/>
+								<span>
+									<b>{ i18n.T(ctx, "api.as.me", p.User.Username) }</b>
+									<span class="hint">{ i18n.T(ctx, "api.as.me_hint") }</span>
+								</span>
+							</label>
+						</fieldset>
 						<div class="form-actions">
 							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "api.create") }</button>
 						</div>
@@ -89,6 +106,9 @@ templ APIAdminPage(p Page, d APIData) {
 												<b class="api-name">{ x.Name }</b>
 												<code class="api-tail">…{ x.Tail }</code>
 												<span class="inv-meta">{ userName(ctx, x.Edges.User) } · { bakTime(x.CreatedAt) }</span>
+												if x.Edges.Poster != nil {
+													<span class="inv-meta">{ i18n.T(ctx, "api.as_row", x.Edges.Poster.Username) }</span>
+												}
 											</td>
 											<td>
 												<span class="api-tags">

@@ -235,3 +235,8 @@ body::after {
 .rk-val b { font: 300 19px var(--num); }
 .best-item { background: transparent; }
 @media (max-width: 600px) { .n-top + .today { margin-top: -12px; margin-bottom: 22px; } .today-q { font-size: 18px; } }
+
+/* 文章里的小标题下面编上号：// 01、// 02 */
+.posts-op .post-body { counter-reset: sec; }
+.posts-op .post-body :is(h1, h2) { counter-increment: sec; }
+.posts-op .post-body :is(h1, h2)::after { content: "// " counter(sec, decimal-leading-zero) / ""; display: block; margin-top: 3px; color: var(--ink-3); font: 11.5px/1.4 var(--mono); letter-spacing: .06em; }

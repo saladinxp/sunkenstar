@@ -98,7 +98,7 @@ func init() {
 	apitokenFields := schema.APIToken{}.Fields()
 	_ = apitokenFields
 	// apitokenDescName is the schema descriptor for name field.
-	apitokenDescName := apitokenFields[1].Descriptor()
+	apitokenDescName := apitokenFields[2].Descriptor()
 	// apitoken.NameValidator is a validator for the "name" field. It is called by the builders before save.
 	apitoken.NameValidator = func() func(string) error {
 		validators := apitokenDescName.Validators
@@ -116,7 +116,7 @@ func init() {
 		}
 	}()
 	// apitokenDescTokenHash is the schema descriptor for token_hash field.
-	apitokenDescTokenHash := apitokenFields[2].Descriptor()
+	apitokenDescTokenHash := apitokenFields[3].Descriptor()
 	// apitoken.TokenHashValidator is a validator for the "token_hash" field. It is called by the builders before save.
 	apitoken.TokenHashValidator = func() func(string) error {
 		validators := apitokenDescTokenHash.Validators
@@ -134,23 +134,23 @@ func init() {
 		}
 	}()
 	// apitokenDescTail is the schema descriptor for tail field.
-	apitokenDescTail := apitokenFields[3].Descriptor()
+	apitokenDescTail := apitokenFields[4].Descriptor()
 	// apitoken.DefaultTail holds the default value on creation for the tail field.
 	apitoken.DefaultTail = apitokenDescTail.Default.(string)
 	// apitoken.TailValidator is a validator for the "tail" field. It is called by the builders before save.
 	apitoken.TailValidator = apitokenDescTail.Validators[0].(func(string) error)
 	// apitokenDescScopes is the schema descriptor for scopes field.
-	apitokenDescScopes := apitokenFields[4].Descriptor()
+	apitokenDescScopes := apitokenFields[5].Descriptor()
 	// apitoken.DefaultScopes holds the default value on creation for the scopes field.
 	apitoken.DefaultScopes = apitokenDescScopes.Default.(string)
 	// apitoken.ScopesValidator is a validator for the "scopes" field. It is called by the builders before save.
 	apitoken.ScopesValidator = apitokenDescScopes.Validators[0].(func(string) error)
 	// apitokenDescCreatedAt is the schema descriptor for created_at field.
-	apitokenDescCreatedAt := apitokenFields[6].Descriptor()
+	apitokenDescCreatedAt := apitokenFields[7].Descriptor()
 	// apitoken.DefaultCreatedAt holds the default value on creation for the created_at field.
 	apitoken.DefaultCreatedAt = apitokenDescCreatedAt.Default.(func() time.Time)
 	// apitokenDescLastIP is the schema descriptor for last_ip field.
-	apitokenDescLastIP := apitokenFields[8].Descriptor()
+	apitokenDescLastIP := apitokenFields[9].Descriptor()
 	// apitoken.DefaultLastIP holds the default value on creation for the last_ip field.
 	apitoken.DefaultLastIP = apitokenDescLastIP.Default.(string)
 	// apitoken.LastIPValidator is a validator for the "last_ip" field. It is called by the builders before save.
@@ -1521,6 +1521,10 @@ func init() {
 	user.DefaultModBoards = userDescModBoards.Default.(string)
 	// user.ModBoardsValidator is a validator for the "mod_boards" field. It is called by the builders before save.
 	user.ModBoardsValidator = userDescModBoards.Validators[0].(func(string) error)
+	// userDescBot is the schema descriptor for bot field.
+	userDescBot := userFields[25].Descriptor()
+	// user.DefaultBot holds the default value on creation for the bot field.
+	user.DefaultBot = userDescBot.Default.(bool)
 	userbadgeFields := schema.UserBadge{}.Fields()
 	_ = userbadgeFields
 	// userbadgeDescBadge is the schema descriptor for badge field.

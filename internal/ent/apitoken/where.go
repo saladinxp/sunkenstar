@@ -60,6 +60,11 @@ func UserID(v int) predicate.APIToken {
 	return predicate.APIToken(sql.FieldEQ(FieldUserID, v))
 }
 
+// PosterID applies equality check predicate on the "poster_id" field. It's identical to PosterIDEQ.
+func PosterID(v int) predicate.APIToken {
+	return predicate.APIToken(sql.FieldEQ(FieldPosterID, v))
+}
+
 // Name applies equality check predicate on the "name" field. It's identical to NameEQ.
 func Name(v string) predicate.APIToken {
 	return predicate.APIToken(sql.FieldEQ(FieldName, v))
@@ -118,6 +123,36 @@ func UserIDIn(vs ...int) predicate.APIToken {
 // UserIDNotIn applies the NotIn predicate on the "user_id" field.
 func UserIDNotIn(vs ...int) predicate.APIToken {
 	return predicate.APIToken(sql.FieldNotIn(FieldUserID, vs...))
+}
+
+// PosterIDEQ applies the EQ predicate on the "poster_id" field.
+func PosterIDEQ(v int) predicate.APIToken {
+	return predicate.APIToken(sql.FieldEQ(FieldPosterID, v))
+}
+
+// PosterIDNEQ applies the NEQ predicate on the "poster_id" field.
+func PosterIDNEQ(v int) predicate.APIToken {
+	return predicate.APIToken(sql.FieldNEQ(FieldPosterID, v))
+}
+
+// PosterIDIn applies the In predicate on the "poster_id" field.
+func PosterIDIn(vs ...int) predicate.APIToken {
+	return predicate.APIToken(sql.FieldIn(FieldPosterID, vs...))
+}
+
+// PosterIDNotIn applies the NotIn predicate on the "poster_id" field.
+func PosterIDNotIn(vs ...int) predicate.APIToken {
+	return predicate.APIToken(sql.FieldNotIn(FieldPosterID, vs...))
+}
+
+// PosterIDIsNil applies the IsNil predicate on the "poster_id" field.
+func PosterIDIsNil() predicate.APIToken {
+	return predicate.APIToken(sql.FieldIsNull(FieldPosterID))
+}
+
+// PosterIDNotNil applies the NotNil predicate on the "poster_id" field.
+func PosterIDNotNil() predicate.APIToken {
+	return predicate.APIToken(sql.FieldNotNull(FieldPosterID))
 }
 
 // NameEQ applies the EQ predicate on the "name" field.
@@ -600,6 +635,29 @@ func HasUser() predicate.APIToken {
 func HasUserWith(preds ...predicate.User) predicate.APIToken {
 	return predicate.APIToken(func(s *sql.Selector) {
 		step := newUserStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasPoster applies the HasEdge predicate on the "poster" edge.
+func HasPoster() predicate.APIToken {
+	return predicate.APIToken(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, PosterTable, PosterColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasPosterWith applies the HasEdge predicate on the "poster" edge with a given conditions (other predicates).
+func HasPosterWith(preds ...predicate.User) predicate.APIToken {
+	return predicate.APIToken(func(s *sql.Selector) {
+		step := newPosterStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

@@ -576,6 +576,14 @@ a.av:hover { color: #fff; }
 .side-sec { padding: 0 2px; }
 .side-sec .label { margin-bottom: 10px; }
 .av-stack { display: flex; flex-wrap: wrap; gap: 6px; }
+/* 长文章的目录 */
+.side-toc { padding: 0 2px; }
+.side-toc .label { margin-bottom: 8px; }
+.side-toc ol { position: relative; max-height: 42vh; margin: 0; padding: 0; overflow-y: auto; border-left: 1px solid var(--line); list-style: none; scrollbar-width: thin; }
+.side-toc a { display: block; margin-left: -1px; padding: 4px 0 4px 13px; border-left: 2px solid transparent; color: var(--ink-2); font-size: 13px; line-height: 1.5; }
+.side-toc .sub a { padding-left: 27px; color: var(--ink-3); font-size: 12.5px; }
+.side-toc a:hover { color: var(--accent); }
+.side-toc a[aria-current] { border-left-color: var(--accent); color: var(--accent); font-weight: 500; }
 .side-jump { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 0 2px; font-size: 13px; }
 .side-jump a { color: var(--ink-2); }
 .side-jump a:hover { color: var(--accent); }
@@ -601,7 +609,18 @@ a.av:hover { color: #fff; }
 .posts-op .post-head { grid-row: 1; grid-column: 2; align-self: center; margin: 0; }
 .posts-op .post-main > .floor { grid-row: 1; grid-column: 3; align-self: center; }
 .posts-op .post-author { font-size: 15.5px; }
-.posts-op .post-body { font-size: 16px; line-height: 1.85; }
+.posts-op .post-body { font-size: 16.5px; line-height: 1.85; }
+/* 1 楼常常是一篇文章：段落之间松一点，标题拉开层次，图片居中留白 */
+.posts-op .post-body :is(p, ul, ol, blockquote, pre, table) { margin-bottom: 1.15em; }
+.posts-op .post-body :is(li, blockquote) > :is(p, ul, ol):last-child { margin-bottom: 0; }
+.posts-op .post-body :is(h1, h2) { margin: 2em 0 .85em; padding-left: 14px; border-left: 3px solid var(--accent); font-size: 1.34em; line-height: 1.4; }
+.posts-op .post-body h3 { margin: 1.7em 0 .6em; font-size: 1.14em; }
+.posts-op .post-body h4 { margin: 1.5em 0 .5em; font-size: 1em; }
+.posts-op .post-body li + li { margin-top: .4em; }
+.posts-op .post-body blockquote { padding: 10px 18px; }
+.posts-op .post-body p > .img-link:only-child { display: block; width: fit-content; margin: 1.5em auto; }
+.posts-op .post-body p > .img-link:only-child img { display: block; border: 1px solid var(--line); }
+.posts-op .post-body hr { margin: 2.2em 0; }
 .posts-op .post-foot { margin-top: 2px; }
 
 /* 回复区 */
@@ -672,9 +691,11 @@ a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--acc
 .post-body > :last-child { margin-bottom: 0; }
 .post-body p { margin: 0 0 .85em; }
 .post-body a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-line); text-underline-offset: 3px; }
-.post-body h1, .post-body h2, .post-body h3, .post-body h4 { margin: 1.2em 0 .5em; font-size: 1.1em; }
+.post-body :is(h1, h2, h3, h4, h5, h6) { margin: 1.2em 0 .5em; font-size: 1.05em; line-height: 1.5; scroll-margin-top: calc(var(--head-h) + 18px); }
+.post-body :is(h1, h2) { font-size: 1.16em; }
 .post-body ul, .post-body ol { margin: 0 0 .85em; padding-left: 1.5em; }
 .post-body li + li { margin-top: .2em; }
+.post-body li::marker { color: var(--accent); }
 .post-body blockquote { margin: 0 0 .85em; padding: 6px 12px; border-left: 3px solid var(--accent-line); background: var(--soft); color: var(--ink-2); }
 .post-body blockquote > :last-child { margin-bottom: 0; }
 /* 引用回复的小标题"@作者 #楼层"（引用块第一段以 @ 开头） */
@@ -682,8 +703,18 @@ a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--acc
 .post-body blockquote > p:first-child:has(> .mention:first-child) a { padding: 0; background: none; color: inherit; font-weight: 600; text-decoration: none; }
 .post-body blockquote > p:first-child:has(> .mention:first-child) a:hover { color: var(--accent); }
 .post-body code { padding: .1em .4em; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); }
-.post-body pre { margin: 0 0 .85em; padding: 12px 14px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font-size: 13.5px; line-height: 1.6; }
-.post-body pre code { padding: 0; border: 0; background: none; }
+.post-body pre { display: grid; margin: 0 0 .85em; padding: 12px 14px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); font-size: 13.5px; line-height: 1.65; tab-size: 4; }
+.post-body pre code { padding: 0; border: 0; background: none; font-size: inherit; }
+/* 写了语言名的代码块：左上角是语言名（代码横着拖它不动），下面的代码按词上色，颜色跟着配色和深浅走 */
+.post-body pre[data-lang]::before { content: attr(data-lang); position: sticky; left: 0; justify-self: start; margin-bottom: 6px; color: var(--ink-3); font: 11.5px/1.5 var(--mono); user-select: none; }
+.hl-k { color: color-mix(in srgb, var(--p-plum) 82%, var(--ink)); }
+.hl-s { color: color-mix(in srgb, var(--p-green) 72%, var(--ink)); }
+.hl-n { color: color-mix(in srgb, var(--p-orange) 74%, var(--ink)); }
+.hl-f { color: color-mix(in srgb, var(--p-blue) 82%, var(--ink)); }
+.hl-t { color: color-mix(in srgb, var(--p-teal) 70%, var(--ink)); }
+.hl-c { color: var(--ink-3); }
+.hl-add { background: color-mix(in srgb, var(--p-green) 14%, transparent); color: color-mix(in srgb, var(--p-green) 60%, var(--ink)); }
+.hl-del { background: color-mix(in srgb, var(--p-red) 13%, transparent); color: color-mix(in srgb, var(--p-red) 70%, var(--ink)); }
 .post-body img { max-width: 100%; max-height: 640px; height: auto; border-radius: var(--r-sm); vertical-align: middle; }
 .post-body .img-link { display: inline-block; max-width: 100%; margin: 3px 0; cursor: zoom-in; }
 /* 外链图片点了才加载的地方（views/media.go）：一张虚线框的小卡片，写着图在哪个网站 */
@@ -1303,8 +1334,10 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .v-dur { position: absolute; right: 4px; bottom: 4px; padding: 2px 4px; border-radius: 3px; background: rgb(0 0 0 / .68); color: #fff; font: 10.5px/1.15 var(--mono); font-variant-numeric: tabular-nums; }
 .v-dur-play { padding: 3px 4px 3px 5px; line-height: 0; }
 .thread.has-cover { grid-template-columns: 40px minmax(0, 1fr) auto auto; }
-.post-body table { margin: 0 0 .85em; border-collapse: collapse; font-size: 14px; }
-.post-body th, .post-body td { padding: 4px 10px; border: 1px solid var(--line); }
+.post-body table { width: 100%; margin: 0 0 .85em; border-collapse: collapse; border: 1px solid var(--line); font-size: .92em; line-height: 1.65; }
+.post-body :is(th, td) { padding: 8px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.post-body tr:last-child td { border-bottom: 0; }
+.post-body th { background: var(--soft); color: var(--ink-2); font-weight: 600; }
 .post-body hr { margin: 1.2em 0; border: 0; border-top: 1px solid var(--line); }
 .post-body del { color: var(--ink-3); }
 
@@ -2590,7 +2623,8 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .reply-av { display: none; }
   .posts-op .post { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 12px 11px; padding: 18px 14px 16px; }
   .posts-op .post > .av { width: 38px; height: 38px; font-size: 15px; }
-  .posts-op .post-body { font-size: 15.5px; }
+  .posts-op .post-body { font-size: 16px; line-height: 1.8; }
+  .post-body :is(th, td) { padding: 7px 9px; }
   .replies { margin-top: 20px; }
 
   .form-page { padding: 24px 18px 22px; }
@@ -3410,6 +3444,7 @@ a.post-edited:hover { color: var(--accent); }
 .inv-copy.copied .inv-copy-done { display: inline; color: var(--p-green); }
 .api-new-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0 16px; }
 .api-scopes { margin: 2px 0 0; padding: 0; border: 0; min-width: 0; }
+.api-as { margin-top: 16px; }
 .api-scopes legend { margin-bottom: 6px; padding: 0; font-size: 13px; font-weight: 600; }
 .api-scope { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; margin: 0; padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; }
 .api-scope input { margin: 4px 0 0; accent-color: var(--accent); }
@@ -3700,7 +3735,7 @@ a.post-edited:hover { color: var(--accent); }
 /* ---- 后台的"邮件"：选一家，只显示那一家要填的几项 ---- */
 .mail-now { margin-bottom: 16px; }
 #mail-result:empty { display: none; }
-.mail-form { padding: 18px 20px 16px; }
+.mail-form, .site-form { padding: 18px 20px 16px; }
 .mail-form > .callout { margin: 0 0 16px; }
 .mail-presets { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
 .mail-presets legend { margin-bottom: 8px; padding: 0; color: var(--ink-2); font-size: 13px; font-weight: 600; }
@@ -3724,7 +3759,7 @@ a.post-edited:hover { color: var(--accent); }
 #mail-err { scroll-margin-top: 90px; }
 .mail-fail p { margin: 0; }
 .mail-fail p + p { margin-top: 4px; }
-.mail-form .form-actions { margin-top: 16px; flex-wrap: wrap; justify-content: flex-end; }
+.mail-form .form-actions, .site-form .form-actions { margin-top: 16px; flex-wrap: wrap; justify-content: flex-end; }
 .mail-form .form-actions .hint { display: block; flex: 1 1 240px; font-family: inherit; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .mail-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .mail-off-form { margin: 10px 0 0; }

@@ -153,7 +153,7 @@ func (s *Server) siteFeed(w http.ResponseWriter, r *http.Request) {
 	}
 	site := s.siteName(r)
 	h := s.feedHead(r, "/", i18n.T(ctx, "feed.site", site))
-	h.Subtitle = s.cfg.SiteDesc
+	h.Subtitle = s.site().Desc
 	if h.Subtitle == "" {
 		h.Subtitle = i18n.T(ctx, "site.desc")
 	}

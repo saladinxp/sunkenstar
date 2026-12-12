@@ -65,6 +65,8 @@ func (User) Fields() []ent.Field {
 		// 注册时用的邀请码（invites 表的 ID），没用邀请码注册的是空的。
 		// 不建外键：邀请码表引用了用户表（谁生成的），两边都建外键就绕成一圈，备份恢复时排不出先后。
 		field.Int("invite_id").Optional().Nillable(),
+		// 机器人账号：API 令牌发帖用的（见 forum 包 apitokens.go），没有密码，不能登录，名字旁边标着"机器人"。
+		field.Bool("bot").Default(false),
 		// 注销账号的时间。注销时用户这一行留着（他发的帖子、私信还要显示作者），资料清空，
 		// 名字改成 deleted-<ID>，页面上显示"已注销用户"。见 forum 包 account.go。
 		field.Time("deleted_at").Optional().Nillable(),
@@ -95,6 +97,7 @@ func (User) Edges() []ent.Edge {
 		edge.To("two_factor", TwoFactor.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("identities", Identity.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("api_tokens", APIToken.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("poster_tokens", APIToken.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("badges", UserBadge.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("bookmarks", Bookmark.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("coin_logs", CoinLog.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

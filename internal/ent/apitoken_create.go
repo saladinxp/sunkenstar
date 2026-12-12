@@ -29,6 +29,20 @@ func (_c *APITokenCreate) SetUserID(v int) *APITokenCreate {
 	return _c
 }
 
+// SetPosterID sets the "poster_id" field.
+func (_c *APITokenCreate) SetPosterID(v int) *APITokenCreate {
+	_c.mutation.SetPosterID(v)
+	return _c
+}
+
+// SetNillablePosterID sets the "poster_id" field if the given value is not nil.
+func (_c *APITokenCreate) SetNillablePosterID(v *int) *APITokenCreate {
+	if v != nil {
+		_c.SetPosterID(*v)
+	}
+	return _c
+}
+
 // SetName sets the "name" field.
 func (_c *APITokenCreate) SetName(v string) *APITokenCreate {
 	_c.mutation.SetName(v)
@@ -128,6 +142,11 @@ func (_c *APITokenCreate) SetNillableLastIP(v *string) *APITokenCreate {
 // SetUser sets the "user" edge to the User entity.
 func (_c *APITokenCreate) SetUser(v *User) *APITokenCreate {
 	return _c.SetUserID(v.ID)
+}
+
+// SetPoster sets the "poster" edge to the User entity.
+func (_c *APITokenCreate) SetPoster(v *User) *APITokenCreate {
+	return _c.SetPosterID(v.ID)
 }
 
 // Mutation returns the APITokenMutation object of the builder.
@@ -310,6 +329,23 @@ func (_c *APITokenCreate) createSpec() (*APIToken, *sqlgraph.CreateSpec) {
 		_node.UserID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.PosterIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   apitoken.PosterTable,
+			Columns: []string{apitoken.PosterColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(user.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.PosterID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
 }
 
@@ -447,6 +483,9 @@ func (u *APITokenUpsertOne) UpdateNewValues() *APITokenUpsertOne {
 	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
 		if _, exists := u.create.mutation.UserID(); exists {
 			s.SetIgnore(apitoken.FieldUserID)
+		}
+		if _, exists := u.create.mutation.PosterID(); exists {
+			s.SetIgnore(apitoken.FieldPosterID)
 		}
 		if _, exists := u.create.mutation.TokenHash(); exists {
 			s.SetIgnore(apitoken.FieldTokenHash)
@@ -750,6 +789,9 @@ func (u *APITokenUpsertBulk) UpdateNewValues() *APITokenUpsertBulk {
 		for _, b := range u.create.builders {
 			if _, exists := b.mutation.UserID(); exists {
 				s.SetIgnore(apitoken.FieldUserID)
+			}
+			if _, exists := b.mutation.PosterID(); exists {
+				s.SetIgnore(apitoken.FieldPosterID)
 			}
 			if _, exists := b.mutation.TokenHash(); exists {
 				s.SetIgnore(apitoken.FieldTokenHash)

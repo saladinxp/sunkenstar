@@ -216,7 +216,7 @@ func (s *Server) webAuthn(r *http.Request) *webauthn.WebAuthn {
 	if v, ok := s.waCache.Load(origin); ok {
 		return v.(*webauthn.WebAuthn)
 	}
-	name := s.cfg.SiteName
+	name := s.site().Name
 	if name == "" {
 		name = i18n.T(r.Context(), "site.name")
 	}

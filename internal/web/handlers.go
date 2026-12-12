@@ -190,6 +190,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/boards/{id}", s.requireAdmin(s.boardUpdate))
 	mux.HandleFunc("POST /admin/boards/{id}/mods", s.requireAdmin(s.boardMods))
 	mux.HandleFunc("POST /admin/boards/{id}/tags", s.requireAdmin(s.boardTags))
+	mux.HandleFunc("GET /admin/site", s.requireAdmin(s.siteAdmin))
+	mux.HandleFunc("POST /admin/site", s.requireAdmin(s.siteSave))
 	mux.HandleFunc("GET /admin/mail", s.requireAdmin(s.mailAdmin))
 	mux.HandleFunc("POST /admin/mail", s.requireAdmin(s.confirm("confirm.mail", s.mailSave)))
 	mux.HandleFunc("POST /admin/mail/test", s.requireAdmin(s.mailTest))

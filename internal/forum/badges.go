@@ -516,7 +516,7 @@ func (s *Service) BackfillBadges(ctx context.Context) (int, error) {
 	live := post.And(post.DeletedAtIsNil(), post.HasThreadWith(thread.DeletedAtIsNil(), thread.Anonymous(false)))
 
 	// 元老
-	us, err := s.db.User.Query().Order(user.ByID()).Limit(PioneerCount).Select(user.FieldCreatedAt).All(ctx)
+	us, err := s.db.User.Query().Where(user.Bot(false)).Order(user.ByID()).Limit(PioneerCount).Select(user.FieldCreatedAt).All(ctx)
 	if err != nil {
 		return 0, err
 	}

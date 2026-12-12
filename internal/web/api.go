@@ -196,7 +196,8 @@ func (op *apiOp) inPath(name string) bool { return strings.Contains(op.path, "{"
 type apiCall struct {
 	ctx  context.Context
 	r    *http.Request
-	me   *ent.User
+	me   *ent.User // 令牌的主人，权限看他的
+	as   *ent.User // 用谁的名字发帖，见 forum.TokenPoster
 	tok  *ent.APIToken
 	args map[string]any // 只有给了的参数，值是 string、int、bool、[]string 里的一种
 }
@@ -377,7 +378,7 @@ func rateError() *apiError {
 // 返回要给对方的东西和状态码。
 func (s *Server) apiDo(r *http.Request, tok *ent.APIToken, op *apiOp, raw map[string]any) (any, int, *apiError) {
 	ctx := r.Context()
-	c := &apiCall{ctx: ctx, r: r, me: tok.Edges.User, tok: tok}
+	c := &apiCall{ctx: ctx, r: r, me: tok.Edges.User, as: forum.TokenPoster(tok), tok: tok}
 	if len(op.scopes) > 0 && !slices.ContainsFunc(op.scopes, c.may) {
 		return nil, 0, scopeError(ctx, op.scopes)
 	}

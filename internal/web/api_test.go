@@ -115,7 +115,7 @@ func TestAPITokenAdmin(t *testing.T) {
 
 	res, page := e.do(admin, "GET", "/admin/api", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "空的", page, "还没有令牌", `value="AI 助手"`, `value="boards" checked`, `value="post" checked`, `href="/admin/api"`)
+	contains(t, "空的", page, "还没有令牌", `value="AI助手"`, `name="as" value="own" checked`, `value="boards" checked`, `value="post" checked`, `href="/admin/api"`)
 	lacksText(t, "空的", page, `value="moderate" checked`, "没有用 HTTPS")
 
 	// 很久没确认过是本人：先输密码，勾的几样都带着。
@@ -169,6 +169,84 @@ func TestAPITokenAdmin(t *testing.T) {
 }
 
 // 只认令牌：登录的 Cookie 调用不了接口，令牌也进不了网页。
+// TestAPIPoster：用令牌的名字单独开一个机器人账号发帖，不顶着管理员的名字。
+func TestAPIPoster(t *testing.T) {
+	e := newEnvArgs(t, "--base-url", "https://forum.example.com")
+	admin := regUser(t, e, "阿猫")
+	regUser(t, e, "bob")
+	ctx := context.Background()
+	if _, err := e.svc.CreateBoardIn(ctx, forum.BoardInput{Slug: "news", Name: "公告", Thread: "staff"}); err != nil {
+		t.Fatal(err)
+	}
+	form := func(name, as string, scopes ...string) url.Values {
+		return url.Values{"name": {name}, "scope": scopes, "days": {"30"}, "as": {as}}
+	}
+	create := func(v url.Values) (apiClient, string) {
+		t.Helper()
+		res, page := e.do(admin, "POST", "/admin/api", v, nil)
+		expect(t, res, http.StatusOK)
+		return apiClient{e, apiTokenRe.FindStringSubmatch(page)[1]}, page
+	}
+
+	// 名字不合规矩、有人用了：说清楚，选的留着。
+	for name, want := range map[string]string{"有 空格": "不能有空格", "BOB": "已经有人用了"} {
+		res, page := e.do(admin, "POST", "/admin/api", form(name, "own", "post"), nil)
+		expect(t, res, http.StatusUnprocessableEntity)
+		contains(t, name, page, want, `name="as" value="own" checked`)
+	}
+	create(form("有 空格", "me", "post"))    // 用自己的名字发就没这个限制
+	create(form("只 看看", "own", "boards")) // 不发帖也没有
+
+	a, page := create(form("纳米缪斯", "own", "boards", "post"))
+	contains(t, "刚生成", page, "发帖和回帖显示的名字是“纳米缪斯”", "用“纳米缪斯”发帖")
+	if me := a.call(200, "GET", "/me", nil); at(me, "user") != "阿猫" || at(me, "posts_as") != "纳米缪斯" {
+		t.Fatal(me)
+	}
+	// 只有版主能发的版块也发得了：能发在哪和令牌的主人一样。
+	x := a.call(201, "POST", "/threads", obj{"board": "news", "title": "开张了", "body": "欢迎"})
+	tid, pid := idOf(x, "thread", "id"), idOf(x, "post_id")
+	if at(x, "thread", "author") != "纳米缪斯" {
+		t.Fatal(x)
+	}
+	r := a.call(201, "POST", "/threads/"+strconv.Itoa(tid)+"/replies", obj{"body": "补充一句"})
+	if at(r, "author") != "纳米缪斯" {
+		t.Fatal(r)
+	}
+	_, page = e.do(e.client(false), "GET", "/t/"+strconv.Itoa(tid), nil, nil)
+	contains(t, "帖子", page, "纳米缪斯", ">机器人</span>")
+	lacksText(t, "帖子", page, "阿猫", ">管理员</span>")
+
+	// 自己发的能改能删，主人发的没有版务权限就动不了。
+	a.call(200, "PATCH", "/posts/"+strconv.Itoa(pid), obj{"body": "欢迎大家"})
+	mine, err := e.svc.CreateThread(ctx, mustUser(t, e, "阿猫"), 1, "我自己发的", "正文")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.call(403, "DELETE", "/threads/"+strconv.Itoa(mine.ID), nil)
+	a.call(200, "DELETE", "/posts/"+strconv.Itoa(idOf(r, "id")), nil)
+
+	// 库里它只是普通成员，没有密码，登不进来。
+	bot := mustUser(t, e, "纳米缪斯")
+	if !bot.Bot || bot.Role != "member" || bot.PasswordHash != "" || bot.DmOpen {
+		t.Fatalf("%+v", bot)
+	}
+	for _, pw := range []string{"", "password-1"} {
+		if _, err := e.svc.Authenticate(ctx, "纳米缪斯", pw); err == nil {
+			t.Fatal("机器人不该能登录")
+		}
+	}
+
+	// 作废以后再生成同名的，接着用同一个账号；它被禁言了就发不了。
+	b, _ := create(form("纳米缪斯", "own", "post"))
+	b.call(201, "POST", "/threads", obj{"board": "news", "title": "第二篇", "body": "还是我"})
+	if again := mustUser(t, e, "纳米缪斯"); again.ID != bot.ID {
+		t.Fatal("应该接着用同一个账号")
+	}
+	res, _ := e.do(admin, "POST", "/u/纳米缪斯/restrict", url.Values{"kind": {"mute"}, "duration": {"1d"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	b.call(403, "POST", "/threads", obj{"board": "news", "title": "第三篇", "body": "发不出去"})
+}
+
 func TestAPIAuth(t *testing.T) {
 	e := newEnv(t)
 	admin := regUser(t, e, "阿猫")

@@ -14,7 +14,7 @@ import (
 )
 
 // API 令牌：管理员生成一把，交给 AI 助手或者自己写的脚本，它带着令牌调用 /api/v1 的接口（见 web 包 api.go），
-// 以这个管理员的身份建分区、建版块、发帖、处理帖子。能做哪几类事生成时勾好，做不了没勾的，
+// 以这个管理员的身份建分区、建版块、处理帖子；发帖、回帖用管理员自己的名字，或者单独开一个机器人账号。能做哪几类事生成时勾好，做不了没勾的，
 // 更碰不到用户资料、设置、备份和升级：那些没有接口。
 
 // 令牌能做的事。看东西不用另外给，有令牌就能看（这个管理员看得到的都看得到）。
@@ -42,6 +42,8 @@ type APITokenInput struct {
 	Name   string
 	Scopes []string
 	Days   int
+	// OwnName 是用 Name 这个名字单独开一个机器人账号来发帖；不要就算在生成令牌的管理员头上。没勾发帖时不用管。
+	OwnName bool
 }
 
 // CreateAPIToken 给管理员 actor 生成一个 API 令牌。令牌只有这一次拿得到，库里存的是哈希。
@@ -66,6 +68,14 @@ func (s *Service) CreateAPIToken(ctx context.Context, actor *ent.User, in APITok
 	if !slices.Contains(APITokenDays, in.Days) {
 		fe["days"] = "err.api_days"
 	}
+	own := in.OwnName && slices.Contains(scopes, ScopePost)
+	if own && fe["name"] == "" {
+		if !usernameRe.MatchString(name) || reservedName(name) {
+			fe["name"] = "err.api_poster"
+		} else if s.nameBlocked(ctx, name) {
+			fe["name"] = "err.words_username"
+		}
+	}
 	if len(fe) > 0 {
 		return "", nil, fe
 	}
@@ -76,6 +86,7 @@ func (s *Service) CreateAPIToken(ctx context.Context, actor *ent.User, in APITok
 	token := APITokenPrefix + raw
 	now := s.Now()
 	var x *ent.APIToken
+	var bot *ent.User
 	err = s.tx(ctx, func(tx *ent.Tx) error {
 		n, err := tx.APIToken.Query().Count(ctx)
 		if err != nil {
@@ -86,6 +97,12 @@ func (s *Service) CreateAPIToken(ctx context.Context, actor *ent.User, in APITok
 		}
 		c := tx.APIToken.Create().SetUserID(actor.ID).SetName(name).SetTokenHash(auth.HashToken(token)).SetTail(token[len(token)-4:]).
 			SetScopes(strings.Join(scopes, ",")).SetCreatedAt(now)
+		if own {
+			if bot, err = s.botAccount(ctx, tx, name); err != nil {
+				return err
+			}
+			c.SetPosterID(bot.ID)
+		}
 		if in.Days > 0 {
 			c.SetExpiresAt(now.AddDate(0, 0, in.Days))
 		}
@@ -95,12 +112,53 @@ func (s *Service) CreateAPIToken(ctx context.Context, actor *ent.User, in APITok
 	if err != nil {
 		return "", nil, err
 	}
+	x.Edges.User, x.Edges.Poster = actor, bot
 	return token, x, nil
 }
 
-// APITokens 是所有的 API 令牌，新的在前，带着是谁的。每个管理员都看得到全部，发现不对的能马上作废。
+// botAccount 找到或者新开名叫 name 的机器人账号。它没有密码，邮箱是假的，登录、找回密码都用不了，也不收私信。
+// 令牌作废以后账号还在（它发的帖子要显示作者），再生成同名的令牌接着用。名字是别人在用的返回 FormError。
+func (s *Service) botAccount(ctx context.Context, tx *ent.Tx, name string) (*ent.User, error) {
+	key := strings.ToLower(name)
+	u, err := tx.User.Query().Where(user.UsernameKey(key)).Only(ctx)
+	if err == nil {
+		if !u.Bot {
+			return nil, FormError{"name": "err.api_poster_taken"}
+		}
+		return u, nil
+	}
+	if !ent.IsNotFound(err) {
+		return nil, err
+	}
+	id, err := auth.NewToken()
+	if err != nil {
+		return nil, err
+	}
+	now := s.Now()
+	u, err = tx.User.Create().SetUsername(name).SetUsernameKey(key).SetEmail("bot-" + strings.ToLower(id[:16]) + "@bot.invalid").
+		SetPasswordHash("").SetBot(true).SetDmOpen(false).SetCreatedAt(now).SetUpdatedAt(now).Save(ctx)
+	if ent.IsConstraintError(err) {
+		return nil, FormError{"name": "err.api_poster_taken"}
+	}
+	return u, err
+}
+
+// TokenPoster 是用这个令牌发帖、回帖的人：机器人账号，没有就是令牌的主人。
+// 机器人能在哪些版块发、要不要先审，都和主人一样，所以给它主人的身份（只在内存里，库里还是普通成员）；
+// 它自己被禁言、封禁了照样发不了。
+func TokenPoster(x *ent.APIToken) *ent.User {
+	owner, bot := x.Edges.User, x.Edges.Poster
+	if bot == nil {
+		return owner
+	}
+	as := *bot
+	as.Role, as.ModBoards = owner.Role, owner.ModBoards
+	return &as
+}
+
+// APITokens 是所有的 API 令牌，新的在前，带着是谁的、用谁的名字发帖。每个管理员都看得到全部，发现不对的能马上作废。
 func (s *Service) APITokens(ctx context.Context) ([]*ent.APIToken, error) {
-	return s.db.APIToken.Query().WithUser().Order(ent.Desc(apitoken.FieldID)).All(ctx)
+	return s.db.APIToken.Query().WithUser().WithPoster().Order(ent.Desc(apitoken.FieldID)).All(ctx)
 }
 
 // DeleteAPIToken 作废一个令牌（管理员），马上就不能用了。返回作废的那个。
@@ -119,12 +177,12 @@ func (s *Service) DeleteAPIToken(ctx context.Context, id int) (*ent.APIToken, er
 	return x, err
 }
 
-// APITokenOf 找到令牌，带着用户。不对的、过期的，和主人已经不是管理员、被封禁、注销了的，都返回 nil, nil。
+// APITokenOf 找到令牌，带着主人和发帖用的账号。不对的、过期的，和主人已经不是管理员、被封禁、注销了的，都返回 nil, nil。
 func (s *Service) APITokenOf(ctx context.Context, token string) (*ent.APIToken, error) {
 	if !strings.HasPrefix(token, APITokenPrefix) {
 		return nil, nil
 	}
-	x, err := s.db.APIToken.Query().Where(apitoken.TokenHash(auth.HashToken(token))).WithUser().Only(ctx)
+	x, err := s.db.APIToken.Query().Where(apitoken.TokenHash(auth.HashToken(token))).WithUser().WithPoster().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil
 	}

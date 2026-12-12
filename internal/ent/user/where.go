@@ -180,6 +180,11 @@ func InviteID(v int) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldInviteID, v))
 }
 
+// Bot applies equality check predicate on the "bot" field. It's identical to BotEQ.
+func Bot(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBot, v))
+}
+
 // DeletedAt applies equality check predicate on the "deleted_at" field. It's identical to DeletedAtEQ.
 func DeletedAt(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldDeletedAt, v))
@@ -1480,6 +1485,16 @@ func InviteIDNotNil() predicate.User {
 	return predicate.User(sql.FieldNotNull(FieldInviteID))
 }
 
+// BotEQ applies the EQ predicate on the "bot" field.
+func BotEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldBot, v))
+}
+
+// BotNEQ applies the NEQ predicate on the "bot" field.
+func BotNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldBot, v))
+}
+
 // DeletedAtEQ applies the EQ predicate on the "deleted_at" field.
 func DeletedAtEQ(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldDeletedAt, v))
@@ -2028,6 +2043,29 @@ func HasAPITokens() predicate.User {
 func HasAPITokensWith(preds ...predicate.APIToken) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newAPITokensStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasPosterTokens applies the HasEdge predicate on the "poster_tokens" edge.
+func HasPosterTokens() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, PosterTokensTable, PosterTokensColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasPosterTokensWith applies the HasEdge predicate on the "poster_tokens" edge with a given conditions (other predicates).
+func HasPosterTokensWith(preds ...predicate.APIToken) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newPosterTokensStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

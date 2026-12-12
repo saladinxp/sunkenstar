@@ -198,6 +198,9 @@ func withClientInfo(cfg *config.Config, next http.Handler) http.Handler {
 				https = true
 			}
 		}
+		if ip.IsValid() {
+			ip = behindCloudflare(ip, r.Header)
+		}
 		ipStr := host
 		if ip.IsValid() {
 			ipStr = ip.String()

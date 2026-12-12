@@ -287,6 +287,7 @@ templ tideCrumbBar(b *ent.Board, here string) {
 
 // tideSide 是潮汐风格帖子页的右栏：参与讨论的人、写回复、楼层深度尺，下面是版块卡片。
 templ tideSide(d ThreadData) {
+	@sideTOC()
 	<section class="side-card tide-people">
 		<h2 class="ts-head">
 			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 5h14v10H9l-4 4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg>
@@ -362,6 +363,14 @@ templ NewPosts(d ThreadData) {
 	}
 }
 
+// sideTOC 是长文章的目录：1 楼有三个以上的小标题时，app.js 把它们列在这里；平时藏着。
+templ sideTOC() {
+	<nav class="side-toc" data-toc aria-label={ i18n.T(ctx, "thread.toc") } hidden>
+		@label("thread.toc", "CONTENTS")
+		<ol></ol>
+	</nav>
+}
+
 // topicSide 是宽屏时帖子右边的一栏：楼主、几个数字、参与讨论的人和跳转链接。
 templ topicSide(d ThreadData) {
 	<section class="side-card">
@@ -412,6 +421,7 @@ templ topicSide(d ThreadData) {
 			<a class="btn btn-primary btn-block" href="#reply">{ i18n.T(ctx, "thread.to_reply") }</a>
 		}
 	</section>
+	@sideTOC()
 	if ps := d.participants(); len(ps) > 0 {
 		<section class="side-sec">
 			@label("thread.participants", "PEOPLE")

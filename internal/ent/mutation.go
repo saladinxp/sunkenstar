@@ -1555,6 +1555,8 @@ type APITokenMutation struct {
 	clearedFields map[string]struct{}
 	user          *int
 	cleareduser   bool
+	poster        *int
+	clearedposter bool
 	done          bool
 	oldValue      func(context.Context) (*APIToken, error)
 	predicates    []predicate.APIToken
@@ -1692,6 +1694,55 @@ func (m *APITokenMutation) OldUserID(ctx context.Context) (v int, err error) {
 // ResetUserID resets all changes to the "user_id" field.
 func (m *APITokenMutation) ResetUserID() {
 	m.user = nil
+}
+
+// SetPosterID sets the "poster_id" field.
+func (m *APITokenMutation) SetPosterID(i int) {
+	m.poster = &i
+}
+
+// PosterID returns the value of the "poster_id" field in the mutation.
+func (m *APITokenMutation) PosterID() (r int, exists bool) {
+	v := m.poster
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosterID returns the old "poster_id" field's value of the APIToken entity.
+// If the APIToken object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *APITokenMutation) OldPosterID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosterID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosterID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosterID: %w", err)
+	}
+	return oldValue.PosterID, nil
+}
+
+// ClearPosterID clears the value of the "poster_id" field.
+func (m *APITokenMutation) ClearPosterID() {
+	m.poster = nil
+	m.clearedFields[apitoken.FieldPosterID] = struct{}{}
+}
+
+// PosterIDCleared returns if the "poster_id" field was cleared in this mutation.
+func (m *APITokenMutation) PosterIDCleared() bool {
+	_, ok := m.clearedFields[apitoken.FieldPosterID]
+	return ok
+}
+
+// ResetPosterID resets all changes to the "poster_id" field.
+func (m *APITokenMutation) ResetPosterID() {
+	m.poster = nil
+	delete(m.clearedFields, apitoken.FieldPosterID)
 }
 
 // SetName sets the "name" field.
@@ -2035,6 +2086,33 @@ func (m *APITokenMutation) ResetUser() {
 	m.cleareduser = false
 }
 
+// ClearPoster clears the "poster" edge to the User entity.
+func (m *APITokenMutation) ClearPoster() {
+	m.clearedposter = true
+	m.clearedFields[apitoken.FieldPosterID] = struct{}{}
+}
+
+// PosterCleared reports if the "poster" edge to the User entity was cleared.
+func (m *APITokenMutation) PosterCleared() bool {
+	return m.PosterIDCleared() || m.clearedposter
+}
+
+// PosterIDs returns the "poster" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PosterID instead. It exists only for internal usage by the builders.
+func (m *APITokenMutation) PosterIDs() (ids []int) {
+	if id := m.poster; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPoster resets all changes to the "poster" edge.
+func (m *APITokenMutation) ResetPoster() {
+	m.poster = nil
+	m.clearedposter = false
+}
+
 // Where appends a list predicates to the APITokenMutation builder.
 func (m *APITokenMutation) Where(ps ...predicate.APIToken) {
 	m.predicates = append(m.predicates, ps...)
@@ -2069,9 +2147,12 @@ func (m *APITokenMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *APITokenMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 10)
 	if m.user != nil {
 		fields = append(fields, apitoken.FieldUserID)
+	}
+	if m.poster != nil {
+		fields = append(fields, apitoken.FieldPosterID)
 	}
 	if m.name != nil {
 		fields = append(fields, apitoken.FieldName)
@@ -2107,6 +2188,8 @@ func (m *APITokenMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case apitoken.FieldUserID:
 		return m.UserID()
+	case apitoken.FieldPosterID:
+		return m.PosterID()
 	case apitoken.FieldName:
 		return m.Name()
 	case apitoken.FieldTokenHash:
@@ -2134,6 +2217,8 @@ func (m *APITokenMutation) OldField(ctx context.Context, name string) (ent.Value
 	switch name {
 	case apitoken.FieldUserID:
 		return m.OldUserID(ctx)
+	case apitoken.FieldPosterID:
+		return m.OldPosterID(ctx)
 	case apitoken.FieldName:
 		return m.OldName(ctx)
 	case apitoken.FieldTokenHash:
@@ -2165,6 +2250,13 @@ func (m *APITokenMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUserID(v)
+		return nil
+	case apitoken.FieldPosterID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosterID(v)
 		return nil
 	case apitoken.FieldName:
 		v, ok := value.(string)
@@ -2255,6 +2347,9 @@ func (m *APITokenMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *APITokenMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(apitoken.FieldPosterID) {
+		fields = append(fields, apitoken.FieldPosterID)
+	}
 	if m.FieldCleared(apitoken.FieldExpiresAt) {
 		fields = append(fields, apitoken.FieldExpiresAt)
 	}
@@ -2275,6 +2370,9 @@ func (m *APITokenMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *APITokenMutation) ClearField(name string) error {
 	switch name {
+	case apitoken.FieldPosterID:
+		m.ClearPosterID()
+		return nil
 	case apitoken.FieldExpiresAt:
 		m.ClearExpiresAt()
 		return nil
@@ -2291,6 +2389,9 @@ func (m *APITokenMutation) ResetField(name string) error {
 	switch name {
 	case apitoken.FieldUserID:
 		m.ResetUserID()
+		return nil
+	case apitoken.FieldPosterID:
+		m.ResetPosterID()
 		return nil
 	case apitoken.FieldName:
 		m.ResetName()
@@ -2322,9 +2423,12 @@ func (m *APITokenMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *APITokenMutation) AddedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.user != nil {
 		edges = append(edges, apitoken.EdgeUser)
+	}
+	if m.poster != nil {
+		edges = append(edges, apitoken.EdgePoster)
 	}
 	return edges
 }
@@ -2337,13 +2441,17 @@ func (m *APITokenMutation) AddedIDs(name string) []ent.Value {
 		if id := m.user; id != nil {
 			return []ent.Value{*id}
 		}
+	case apitoken.EdgePoster:
+		if id := m.poster; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *APITokenMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -2355,9 +2463,12 @@ func (m *APITokenMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *APITokenMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.cleareduser {
 		edges = append(edges, apitoken.EdgeUser)
+	}
+	if m.clearedposter {
+		edges = append(edges, apitoken.EdgePoster)
 	}
 	return edges
 }
@@ -2368,6 +2479,8 @@ func (m *APITokenMutation) EdgeCleared(name string) bool {
 	switch name {
 	case apitoken.EdgeUser:
 		return m.cleareduser
+	case apitoken.EdgePoster:
+		return m.clearedposter
 	}
 	return false
 }
@@ -2379,6 +2492,9 @@ func (m *APITokenMutation) ClearEdge(name string) error {
 	case apitoken.EdgeUser:
 		m.ClearUser()
 		return nil
+	case apitoken.EdgePoster:
+		m.ClearPoster()
+		return nil
 	}
 	return fmt.Errorf("unknown APIToken unique edge %s", name)
 }
@@ -2389,6 +2505,9 @@ func (m *APITokenMutation) ResetEdge(name string) error {
 	switch name {
 	case apitoken.EdgeUser:
 		m.ResetUser()
+		return nil
+	case apitoken.EdgePoster:
+		m.ResetPoster()
 		return nil
 	}
 	return fmt.Errorf("unknown APIToken edge %s", name)
@@ -37151,6 +37270,7 @@ type UserMutation struct {
 	mod_boards                 *string
 	invite_id                  *int
 	addinvite_id               *int
+	bot                        *bool
 	deleted_at                 *time.Time
 	clearedFields              map[string]struct{}
 	sessions                   map[int]struct{}
@@ -37218,6 +37338,9 @@ type UserMutation struct {
 	api_tokens                 map[int]struct{}
 	removedapi_tokens          map[int]struct{}
 	clearedapi_tokens          bool
+	poster_tokens              map[int]struct{}
+	removedposter_tokens       map[int]struct{}
+	clearedposter_tokens       bool
 	badges                     map[int]struct{}
 	removedbadges              map[int]struct{}
 	clearedbadges              bool
@@ -38580,6 +38703,42 @@ func (m *UserMutation) ResetInviteID() {
 	delete(m.clearedFields, user.FieldInviteID)
 }
 
+// SetBot sets the "bot" field.
+func (m *UserMutation) SetBot(b bool) {
+	m.bot = &b
+}
+
+// Bot returns the value of the "bot" field in the mutation.
+func (m *UserMutation) Bot() (r bool, exists bool) {
+	v := m.bot
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBot returns the old "bot" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldBot(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBot is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBot requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBot: %w", err)
+	}
+	return oldValue.Bot, nil
+}
+
+// ResetBot resets all changes to the "bot" field.
+func (m *UserMutation) ResetBot() {
+	m.bot = nil
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (m *UserMutation) SetDeletedAt(t time.Time) {
 	m.deleted_at = &t
@@ -39802,6 +39961,60 @@ func (m *UserMutation) ResetAPITokens() {
 	m.removedapi_tokens = nil
 }
 
+// AddPosterTokenIDs adds the "poster_tokens" edge to the APIToken entity by ids.
+func (m *UserMutation) AddPosterTokenIDs(ids ...int) {
+	if m.poster_tokens == nil {
+		m.poster_tokens = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.poster_tokens[ids[i]] = struct{}{}
+	}
+}
+
+// ClearPosterTokens clears the "poster_tokens" edge to the APIToken entity.
+func (m *UserMutation) ClearPosterTokens() {
+	m.clearedposter_tokens = true
+}
+
+// PosterTokensCleared reports if the "poster_tokens" edge to the APIToken entity was cleared.
+func (m *UserMutation) PosterTokensCleared() bool {
+	return m.clearedposter_tokens
+}
+
+// RemovePosterTokenIDs removes the "poster_tokens" edge to the APIToken entity by IDs.
+func (m *UserMutation) RemovePosterTokenIDs(ids ...int) {
+	if m.removedposter_tokens == nil {
+		m.removedposter_tokens = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.poster_tokens, ids[i])
+		m.removedposter_tokens[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedPosterTokens returns the removed IDs of the "poster_tokens" edge to the APIToken entity.
+func (m *UserMutation) RemovedPosterTokensIDs() (ids []int) {
+	for id := range m.removedposter_tokens {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// PosterTokensIDs returns the "poster_tokens" edge IDs in the mutation.
+func (m *UserMutation) PosterTokensIDs() (ids []int) {
+	for id := range m.poster_tokens {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetPosterTokens resets all changes to the "poster_tokens" edge.
+func (m *UserMutation) ResetPosterTokens() {
+	m.poster_tokens = nil
+	m.clearedposter_tokens = false
+	m.removedposter_tokens = nil
+}
+
 // AddBadgeIDs adds the "badges" edge to the UserBadge entity by ids.
 func (m *UserMutation) AddBadgeIDs(ids ...int) {
 	if m.badges == nil {
@@ -40808,7 +41021,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 28)
+	fields := make([]string, 0, 29)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -40890,6 +41103,9 @@ func (m *UserMutation) Fields() []string {
 	if m.invite_id != nil {
 		fields = append(fields, user.FieldInviteID)
 	}
+	if m.bot != nil {
+		fields = append(fields, user.FieldBot)
+	}
 	if m.deleted_at != nil {
 		fields = append(fields, user.FieldDeletedAt)
 	}
@@ -40955,6 +41171,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.ModBoards()
 	case user.FieldInviteID:
 		return m.InviteID()
+	case user.FieldBot:
+		return m.Bot()
 	case user.FieldDeletedAt:
 		return m.DeletedAt()
 	}
@@ -41020,6 +41238,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldModBoards(ctx)
 	case user.FieldInviteID:
 		return m.OldInviteID(ctx)
+	case user.FieldBot:
+		return m.OldBot(ctx)
 	case user.FieldDeletedAt:
 		return m.OldDeletedAt(ctx)
 	}
@@ -41219,6 +41439,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetInviteID(v)
+		return nil
+	case user.FieldBot:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBot(v)
 		return nil
 	case user.FieldDeletedAt:
 		v, ok := value.(time.Time)
@@ -41495,6 +41722,9 @@ func (m *UserMutation) ResetField(name string) error {
 	case user.FieldInviteID:
 		m.ResetInviteID()
 		return nil
+	case user.FieldBot:
+		m.ResetBot()
+		return nil
 	case user.FieldDeletedAt:
 		m.ResetDeletedAt()
 		return nil
@@ -41504,7 +41734,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 40)
+	edges := make([]string, 0, 41)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -41570,6 +41800,9 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.api_tokens != nil {
 		edges = append(edges, user.EdgeAPITokens)
+	}
+	if m.poster_tokens != nil {
+		edges = append(edges, user.EdgePosterTokens)
 	}
 	if m.badges != nil {
 		edges = append(edges, user.EdgeBadges)
@@ -41762,6 +41995,12 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgePosterTokens:
+		ids := make([]ent.Value, 0, len(m.poster_tokens))
+		for id := range m.poster_tokens {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeBadges:
 		ids := make([]ent.Value, 0, len(m.badges))
 		for id := range m.badges {
@@ -41876,7 +42115,7 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 40)
+	edges := make([]string, 0, 41)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -41939,6 +42178,9 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedapi_tokens != nil {
 		edges = append(edges, user.EdgeAPITokens)
+	}
+	if m.removedposter_tokens != nil {
+		edges = append(edges, user.EdgePosterTokens)
 	}
 	if m.removedbadges != nil {
 		edges = append(edges, user.EdgeBadges)
@@ -42127,6 +42369,12 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgePosterTokens:
+		ids := make([]ent.Value, 0, len(m.removedposter_tokens))
+		for id := range m.removedposter_tokens {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeBadges:
 		ids := make([]ent.Value, 0, len(m.removedbadges))
 		for id := range m.removedbadges {
@@ -42241,7 +42489,7 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 40)
+	edges := make([]string, 0, 41)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -42307,6 +42555,9 @@ func (m *UserMutation) ClearedEdges() []string {
 	}
 	if m.clearedapi_tokens {
 		edges = append(edges, user.EdgeAPITokens)
+	}
+	if m.clearedposter_tokens {
+		edges = append(edges, user.EdgePosterTokens)
 	}
 	if m.clearedbadges {
 		edges = append(edges, user.EdgeBadges)
@@ -42413,6 +42664,8 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedidentities
 	case user.EdgeAPITokens:
 		return m.clearedapi_tokens
+	case user.EdgePosterTokens:
+		return m.clearedposter_tokens
 	case user.EdgeBadges:
 		return m.clearedbadges
 	case user.EdgeBookmarks:
@@ -42533,6 +42786,9 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeAPITokens:
 		m.ResetAPITokens()
+		return nil
+	case user.EdgePosterTokens:
+		m.ResetPosterTokens()
 		return nil
 	case user.EdgeBadges:
 		m.ResetBadges()

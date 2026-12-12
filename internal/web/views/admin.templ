@@ -23,6 +23,7 @@ templ AdminPage(p Page, d AdminData) {
 						<p><b>{ i18n.T(ctx, "admin.welcome") }</b></p>
 						<ul>
 							<li><a href="#boards">{ i18n.T(ctx, "admin.welcome_board") }</a></li>
+							<li><a href="/admin/site">{ i18n.T(ctx, "admin.welcome_site") }</a></li>
 							<li><a href="/admin/mail">{ i18n.T(ctx, "admin.welcome_mail") }</a></li>
 							<li>{ i18n.T(ctx, "admin.welcome_more", d.ConfigFile) }</li>
 						</ul>
@@ -176,6 +177,13 @@ templ adminNav(p Page, here string) {
 		<a href={ adminAnchor(here, "boards") }>{ i18n.T(ctx, "admin.boards") }</a>
 		<a href={ adminAnchor(here, "new-board") }>{ i18n.T(ctx, "admin.new_board") }</a>
 		<span class="admin-nav-sep" aria-hidden="true"></span>
+		<a
+			href="/admin/site"
+			class={ "admin-nav-out", templ.KV("on", here == "site") }
+			if here == "site" {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, "admin.site") }</a>
 		<a
 			href="/admin/mail"
 			class={ "admin-nav-out", templ.KV("on", here == "mail") }

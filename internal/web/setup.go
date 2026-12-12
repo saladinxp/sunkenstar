@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -506,12 +507,7 @@ func (s *Setup) validate(f *setupForm) (driver, dsn string) {
 			dsn = validPG(f.PG, f.pgPassword, errs)
 		}
 	}
-	if n := utf8.RuneCountInString(f.Site.Name); n > 40 || hasControl(f.Site.Name) {
-		errs["site_name"] = "setup.err_site_name"
-	}
-	if n := utf8.RuneCountInString(f.Site.Desc); n > 200 || hasControl(f.Site.Desc) {
-		errs["site_desc"] = "setup.err_site_desc"
-	}
+	maps.Copy(errs, siteErrors(f.Site.Name, f.Site.Desc))
 	if f.Site.BaseURL != "" {
 		// 可以带子路径（比如 https://example.com/forum），和配置文件里的 SUNKENSTAR_BASE_URL 一个规矩。
 		base, err := config.ParseBaseURL(f.Site.BaseURL)

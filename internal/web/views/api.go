@@ -29,9 +29,10 @@ type APIData struct {
 
 // APIForm 是生成令牌的表单。
 type APIForm struct {
-	Name   string
-	Scopes []string
-	Days   int
+	Name    string
+	Scopes  []string
+	Days    int
+	OwnName bool // 用名字单独开一个机器人账号来发帖
 }
 
 func (f APIForm) on(scope string) bool { return slices.Contains(f.Scopes, scope) }
@@ -47,6 +48,9 @@ func (d APIData) handoff(ctx context.Context) string {
 		i18n.T(ctx, "api.msg.doc", d.DocURL()),
 		i18n.T(ctx, "api.msg.token", d.Token),
 		i18n.T(ctx, "api.msg.can", scopeText(ctx, d.Fresh)),
+	}
+	if p := d.Fresh.Edges.Poster; p != nil {
+		lines = append(lines, i18n.T(ctx, "api.msg.as", p.Username))
 	}
 	if d.Fresh.ExpiresAt != nil {
 		lines = append(lines, i18n.T(ctx, "api.msg.until", bakTime(*d.Fresh.ExpiresAt)))

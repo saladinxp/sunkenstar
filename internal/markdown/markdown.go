@@ -21,12 +21,12 @@ var md = goldmark.New(
 	goldmark.WithParserOptions(
 		parser.WithBlockParsers(util.Prioritized(spoilerBlockParser{}, 750)),
 		parser.WithInlineParsers(util.Prioritized(markParser{}, 450), util.Prioritized(mentionParser{}, 500), util.Prioritized(emojiParser{}, 600), util.Prioritized(spoilerParser{}, 700)),
-		parser.WithASTTransformers(util.Prioritized(videoLines{}, 80), util.Prioritized(diceLines{}, 90), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200), util.Prioritized(bigEmoji{}, 300)),
+		parser.WithASTTransformers(util.Prioritized(videoLines{}, 80), util.Prioritized(diceLines{}, 90), util.Prioritized(linkAttrs{}, 100), util.Prioritized(mentionTransformer{}, 200), util.Prioritized(bigEmoji{}, 300), util.Prioritized(codeBlocks{}, 400)),
 	),
 	// 论坛用户习惯回车就换行。
 	goldmark.WithRendererOptions(
 		html.WithHardWraps(),
-		renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500), util.Prioritized(videoRenderer{}, 500), util.Prioritized(diceRenderer{}, 500), util.Prioritized(emojiRenderer{}, 500), util.Prioritized(spoilerRenderer{}, 500)),
+		renderer.WithNodeRenderers(util.Prioritized(mentionRenderer{}, 500), util.Prioritized(videoRenderer{}, 500), util.Prioritized(diceRenderer{}, 500), util.Prioritized(emojiRenderer{}, 500), util.Prioritized(spoilerRenderer{}, 500), util.Prioritized(codeRenderer{}, 500)),
 	),
 )
 
@@ -136,6 +136,7 @@ func RenderWith(src string, o Options) (string, []string, error) {
 		pc.Set(mentionKey, st)
 	}
 	pc.Set(diceKey, &diceState{rolls: o.Rolls})
+	pc.Set(codeKey, true)
 	if len(o.Emoji) > 0 {
 		pc.Set(emojiKey, &emojiState{emoji: o.Emoji})
 	}

@@ -509,6 +509,20 @@ func (_u *UserUpdate) ClearInviteID() *UserUpdate {
 	return _u
 }
 
+// SetBot sets the "bot" field.
+func (_u *UserUpdate) SetBot(v bool) *UserUpdate {
+	_u.mutation.SetBot(v)
+	return _u
+}
+
+// SetNillableBot sets the "bot" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableBot(v *bool) *UserUpdate {
+	if v != nil {
+		_u.SetBot(*v)
+	}
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *UserUpdate) SetDeletedAt(v time.Time) *UserUpdate {
 	_u.mutation.SetDeletedAt(v)
@@ -861,6 +875,21 @@ func (_u *UserUpdate) AddAPITokens(v ...*APIToken) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddAPITokenIDs(ids...)
+}
+
+// AddPosterTokenIDs adds the "poster_tokens" edge to the APIToken entity by IDs.
+func (_u *UserUpdate) AddPosterTokenIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddPosterTokenIDs(ids...)
+	return _u
+}
+
+// AddPosterTokens adds the "poster_tokens" edges to the APIToken entity.
+func (_u *UserUpdate) AddPosterTokens(v ...*APIToken) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPosterTokenIDs(ids...)
 }
 
 // AddBadgeIDs adds the "badges" edge to the UserBadge entity by IDs.
@@ -1585,6 +1614,27 @@ func (_u *UserUpdate) RemoveAPITokens(v ...*APIToken) *UserUpdate {
 	return _u.RemoveAPITokenIDs(ids...)
 }
 
+// ClearPosterTokens clears all "poster_tokens" edges to the APIToken entity.
+func (_u *UserUpdate) ClearPosterTokens() *UserUpdate {
+	_u.mutation.ClearPosterTokens()
+	return _u
+}
+
+// RemovePosterTokenIDs removes the "poster_tokens" edge to APIToken entities by IDs.
+func (_u *UserUpdate) RemovePosterTokenIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemovePosterTokenIDs(ids...)
+	return _u
+}
+
+// RemovePosterTokens removes "poster_tokens" edges to APIToken entities.
+func (_u *UserUpdate) RemovePosterTokens(v ...*APIToken) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePosterTokenIDs(ids...)
+}
+
 // ClearBadges clears all "badges" edges to the UserBadge entity.
 func (_u *UserUpdate) ClearBadges() *UserUpdate {
 	_u.mutation.ClearBadges()
@@ -2201,6 +2251,9 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.InviteIDCleared() {
 		_spec.ClearField(user.FieldInviteID, field.TypeInt)
+	}
+	if value, ok := _u.mutation.Bot(); ok {
+		_spec.SetField(user.FieldBot, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(user.FieldDeletedAt, field.TypeTime, value)
@@ -3172,6 +3225,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Inverse: false,
 			Table:   user.APITokensTable,
 			Columns: []string{user.APITokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apitoken.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PosterTokensCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PosterTokensTable,
+			Columns: []string{user.PosterTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apitoken.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPosterTokensIDs(); len(nodes) > 0 && !_u.mutation.PosterTokensCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PosterTokensTable,
+			Columns: []string{user.PosterTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apitoken.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PosterTokensIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PosterTokensTable,
+			Columns: []string{user.PosterTokensColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(apitoken.FieldID, field.TypeInt),
@@ -4461,6 +4559,20 @@ func (_u *UserUpdateOne) ClearInviteID() *UserUpdateOne {
 	return _u
 }
 
+// SetBot sets the "bot" field.
+func (_u *UserUpdateOne) SetBot(v bool) *UserUpdateOne {
+	_u.mutation.SetBot(v)
+	return _u
+}
+
+// SetNillableBot sets the "bot" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableBot(v *bool) *UserUpdateOne {
+	if v != nil {
+		_u.SetBot(*v)
+	}
+	return _u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_u *UserUpdateOne) SetDeletedAt(v time.Time) *UserUpdateOne {
 	_u.mutation.SetDeletedAt(v)
@@ -4813,6 +4925,21 @@ func (_u *UserUpdateOne) AddAPITokens(v ...*APIToken) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddAPITokenIDs(ids...)
+}
+
+// AddPosterTokenIDs adds the "poster_tokens" edge to the APIToken entity by IDs.
+func (_u *UserUpdateOne) AddPosterTokenIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddPosterTokenIDs(ids...)
+	return _u
+}
+
+// AddPosterTokens adds the "poster_tokens" edges to the APIToken entity.
+func (_u *UserUpdateOne) AddPosterTokens(v ...*APIToken) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPosterTokenIDs(ids...)
 }
 
 // AddBadgeIDs adds the "badges" edge to the UserBadge entity by IDs.
@@ -5537,6 +5664,27 @@ func (_u *UserUpdateOne) RemoveAPITokens(v ...*APIToken) *UserUpdateOne {
 	return _u.RemoveAPITokenIDs(ids...)
 }
 
+// ClearPosterTokens clears all "poster_tokens" edges to the APIToken entity.
+func (_u *UserUpdateOne) ClearPosterTokens() *UserUpdateOne {
+	_u.mutation.ClearPosterTokens()
+	return _u
+}
+
+// RemovePosterTokenIDs removes the "poster_tokens" edge to APIToken entities by IDs.
+func (_u *UserUpdateOne) RemovePosterTokenIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemovePosterTokenIDs(ids...)
+	return _u
+}
+
+// RemovePosterTokens removes "poster_tokens" edges to APIToken entities.
+func (_u *UserUpdateOne) RemovePosterTokens(v ...*APIToken) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePosterTokenIDs(ids...)
+}
+
 // ClearBadges clears all "badges" edges to the UserBadge entity.
 func (_u *UserUpdateOne) ClearBadges() *UserUpdateOne {
 	_u.mutation.ClearBadges()
@@ -6183,6 +6331,9 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if _u.mutation.InviteIDCleared() {
 		_spec.ClearField(user.FieldInviteID, field.TypeInt)
+	}
+	if value, ok := _u.mutation.Bot(); ok {
+		_spec.SetField(user.FieldBot, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(user.FieldDeletedAt, field.TypeTime, value)
@@ -7154,6 +7305,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Inverse: false,
 			Table:   user.APITokensTable,
 			Columns: []string{user.APITokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apitoken.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PosterTokensCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PosterTokensTable,
+			Columns: []string{user.PosterTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apitoken.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPosterTokensIDs(); len(nodes) > 0 && !_u.mutation.PosterTokensCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PosterTokensTable,
+			Columns: []string{user.PosterTokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apitoken.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PosterTokensIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PosterTokensTable,
+			Columns: []string{user.PosterTokensColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(apitoken.FieldID, field.TypeInt),

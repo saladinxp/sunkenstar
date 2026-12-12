@@ -353,12 +353,12 @@ func (s *Server) aiOff(w http.ResponseWriter, r *http.Request) {
 
 // storeAI 先写配置文件再换上，写不进去就不换，同 storeMail。
 func (s *Server) storeAI(w http.ResponseWriter, r *http.Request, next *aiConn, fill func(*views.AIData)) bool {
-	s.aiMu.Lock()
+	s.confMu.Lock()
 	err := s.cfg.SaveAI(next.set)
 	if err == nil {
 		s.useAI(next)
 	}
-	s.aiMu.Unlock()
+	s.confMu.Unlock()
 	if err != nil {
 		s.log.Error("保存 AI 设置失败", "err", err)
 		s.renderAIAdmin(w, r, http.StatusInternalServerError, func(d *views.AIData) {

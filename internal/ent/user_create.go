@@ -401,6 +401,20 @@ func (_c *UserCreate) SetNillableInviteID(v *int) *UserCreate {
 	return _c
 }
 
+// SetBot sets the "bot" field.
+func (_c *UserCreate) SetBot(v bool) *UserCreate {
+	_c.mutation.SetBot(v)
+	return _c
+}
+
+// SetNillableBot sets the "bot" field if the given value is not nil.
+func (_c *UserCreate) SetNillableBot(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetBot(*v)
+	}
+	return _c
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (_c *UserCreate) SetDeletedAt(v time.Time) *UserCreate {
 	_c.mutation.SetDeletedAt(v)
@@ -747,6 +761,21 @@ func (_c *UserCreate) AddAPITokens(v ...*APIToken) *UserCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddAPITokenIDs(ids...)
+}
+
+// AddPosterTokenIDs adds the "poster_tokens" edge to the APIToken entity by IDs.
+func (_c *UserCreate) AddPosterTokenIDs(ids ...int) *UserCreate {
+	_c.mutation.AddPosterTokenIDs(ids...)
+	return _c
+}
+
+// AddPosterTokens adds the "poster_tokens" edges to the APIToken entity.
+func (_c *UserCreate) AddPosterTokens(v ...*APIToken) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPosterTokenIDs(ids...)
 }
 
 // AddBadgeIDs adds the "badges" edge to the UserBadge entity by IDs.
@@ -1118,6 +1147,10 @@ func (_c *UserCreate) defaults() {
 		v := user.DefaultModBoards
 		_c.mutation.SetModBoards(v)
 	}
+	if _, ok := _c.mutation.Bot(); !ok {
+		v := user.DefaultBot
+		_c.mutation.SetBot(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -1241,6 +1274,9 @@ func (_c *UserCreate) check() error {
 		if err := user.ModBoardsValidator(v); err != nil {
 			return &ValidationError{Name: "mod_boards", err: fmt.Errorf(`ent: validator failed for field "User.mod_boards": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.Bot(); !ok {
+		return &ValidationError{Name: "bot", err: errors.New(`ent: missing required field "User.bot"`)}
 	}
 	return nil
 }
@@ -1376,6 +1412,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.InviteID(); ok {
 		_spec.SetField(user.FieldInviteID, field.TypeInt, value)
 		_node.InviteID = &value
+	}
+	if value, ok := _c.mutation.Bot(); ok {
+		_spec.SetField(user.FieldBot, field.TypeBool, value)
+		_node.Bot = value
 	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(user.FieldDeletedAt, field.TypeTime, value)
@@ -1723,6 +1763,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Inverse: false,
 			Table:   user.APITokensTable,
 			Columns: []string{user.APITokensColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(apitoken.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PosterTokensIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PosterTokensTable,
+			Columns: []string{user.PosterTokensColumn},
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(apitoken.FieldID, field.TypeInt),
@@ -2469,6 +2525,18 @@ func (u *UserUpsert) ClearInviteID() *UserUpsert {
 	return u
 }
 
+// SetBot sets the "bot" field.
+func (u *UserUpsert) SetBot(v bool) *UserUpsert {
+	u.Set(user.FieldBot, v)
+	return u
+}
+
+// UpdateBot sets the "bot" field to the value that was provided on create.
+func (u *UserUpsert) UpdateBot() *UserUpsert {
+	u.SetExcluded(user.FieldBot)
+	return u
+}
+
 // SetDeletedAt sets the "deleted_at" field.
 func (u *UserUpsert) SetDeletedAt(v time.Time) *UserUpsert {
 	u.Set(user.FieldDeletedAt, v)
@@ -2991,6 +3059,20 @@ func (u *UserUpsertOne) UpdateInviteID() *UserUpsertOne {
 func (u *UserUpsertOne) ClearInviteID() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.ClearInviteID()
+	})
+}
+
+// SetBot sets the "bot" field.
+func (u *UserUpsertOne) SetBot(v bool) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBot(v)
+	})
+}
+
+// UpdateBot sets the "bot" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateBot() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBot()
 	})
 }
 
@@ -3685,6 +3767,20 @@ func (u *UserUpsertBulk) UpdateInviteID() *UserUpsertBulk {
 func (u *UserUpsertBulk) ClearInviteID() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.ClearInviteID()
+	})
+}
+
+// SetBot sets the "bot" field.
+func (u *UserUpsertBulk) SetBot(v bool) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetBot(v)
+	})
+}
+
+// UpdateBot sets the "bot" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateBot() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateBot()
 	})
 }
 

@@ -76,6 +76,7 @@ var (
 		{Name: "last_used_at", Type: field.TypeTime, Nullable: true},
 		{Name: "last_ip", Type: field.TypeString, Size: 64, Default: ""},
 		{Name: "user_id", Type: field.TypeInt},
+		{Name: "poster_id", Type: field.TypeInt, Nullable: true},
 	}
 	// APITokensTable holds the schema information for the "api_tokens" table.
 	APITokensTable = &schema.Table{
@@ -86,6 +87,12 @@ var (
 			{
 				Symbol:     "api_tokens_users_api_tokens",
 				Columns:    []*schema.Column{APITokensColumns[9]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "api_tokens_users_poster_tokens",
+				Columns:    []*schema.Column{APITokensColumns[10]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1726,6 +1733,7 @@ var (
 		{Name: "webauthn_id", Type: field.TypeString, Unique: true, Nullable: true, Size: 64},
 		{Name: "mod_boards", Type: field.TypeString, Size: 1000, Default: ""},
 		{Name: "invite_id", Type: field.TypeInt, Nullable: true},
+		{Name: "bot", Type: field.TypeBool, Default: false},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
 	}
 	// UsersTable holds the schema information for the "users" table.
@@ -2014,6 +2022,7 @@ func init() {
 		Table: "ai_checks",
 	}
 	APITokensTable.ForeignKeys[0].RefTable = UsersTable
+	APITokensTable.ForeignKeys[1].RefTable = UsersTable
 	AnonAliasTable.ForeignKeys[0].RefTable = ThreadsTable
 	AnonAliasTable.ForeignKeys[1].RefTable = UsersTable
 	BlocksTable.ForeignKeys[0].RefTable = UsersTable

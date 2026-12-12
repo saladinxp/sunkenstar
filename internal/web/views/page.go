@@ -2095,6 +2095,8 @@ func dotClass(c string) string {
 
 func roleKey(u *ent.User) string {
 	switch {
+	case u.Bot:
+		return "role.bot"
 	case u.Role == user.RoleAdmin:
 		return "role.admin"
 	case u.Role == user.RoleModerator:
@@ -2593,20 +2595,12 @@ func ThreadPageURL(threadID, page int) string { return threadPageURL(threadID, p
 // UserURL 是个人主页的地址。
 func UserURL(name string) string { return userURL(name) }
 
-// setupLockHint 说明这一项由哪个环境变量设置、网页上改不了；没锁定时返回空字符串。
-func setupLockHint(ctx context.Context, d SetupData, name string) string {
-	if key := d.Locked[name]; strings.HasPrefix(key, "--") {
+// lockHintFor 是一项设置下面的提示：由环境变量或命令行参数定下时说明在哪里改，否则是 hint。
+func lockHintFor(ctx context.Context, locked map[string]string, name, hint string) string {
+	if key := locked[name]; strings.HasPrefix(key, "--") {
 		return i18n.T(ctx, "setup.locked_flag", key)
 	} else if key != "" {
 		return i18n.T(ctx, "setup.locked", key)
-	}
-	return ""
-}
-
-// setupHintFor 是文本框下面的提示：锁定时说明去哪改，否则是普通提示。
-func setupHintFor(ctx context.Context, d SetupData, name, hint string) string {
-	if h := setupLockHint(ctx, d, name); h != "" {
-		return h
 	}
 	return hint
 }

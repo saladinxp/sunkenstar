@@ -72,6 +72,8 @@ type User struct {
 	ModBoards string `json:"mod_boards,omitempty"`
 	// InviteID holds the value of the "invite_id" field.
 	InviteID *int `json:"invite_id,omitempty"`
+	// Bot holds the value of the "bot" field.
+	Bot bool `json:"bot,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -126,6 +128,8 @@ type UserEdges struct {
 	Identities []*Identity `json:"identities,omitempty"`
 	// APITokens holds the value of the api_tokens edge.
 	APITokens []*APIToken `json:"api_tokens,omitempty"`
+	// PosterTokens holds the value of the poster_tokens edge.
+	PosterTokens []*APIToken `json:"poster_tokens,omitempty"`
 	// Badges holds the value of the badges edge.
 	Badges []*UserBadge `json:"badges,omitempty"`
 	// Bookmarks holds the value of the bookmarks edge.
@@ -164,7 +168,7 @@ type UserEdges struct {
 	HeldPosts []*HeldPost `json:"held_posts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [40]bool
+	loadedTypes [41]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -367,10 +371,19 @@ func (e UserEdges) APITokensOrErr() ([]*APIToken, error) {
 	return nil, &NotLoadedError{edge: "api_tokens"}
 }
 
+// PosterTokensOrErr returns the PosterTokens value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) PosterTokensOrErr() ([]*APIToken, error) {
+	if e.loadedTypes[22] {
+		return e.PosterTokens, nil
+	}
+	return nil, &NotLoadedError{edge: "poster_tokens"}
+}
+
 // BadgesOrErr returns the Badges value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) BadgesOrErr() ([]*UserBadge, error) {
-	if e.loadedTypes[22] {
+	if e.loadedTypes[23] {
 		return e.Badges, nil
 	}
 	return nil, &NotLoadedError{edge: "badges"}
@@ -379,7 +392,7 @@ func (e UserEdges) BadgesOrErr() ([]*UserBadge, error) {
 // BookmarksOrErr returns the Bookmarks value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) BookmarksOrErr() ([]*Bookmark, error) {
-	if e.loadedTypes[23] {
+	if e.loadedTypes[24] {
 		return e.Bookmarks, nil
 	}
 	return nil, &NotLoadedError{edge: "bookmarks"}
@@ -388,7 +401,7 @@ func (e UserEdges) BookmarksOrErr() ([]*Bookmark, error) {
 // CoinLogsOrErr returns the CoinLogs value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) CoinLogsOrErr() ([]*CoinLog, error) {
-	if e.loadedTypes[24] {
+	if e.loadedTypes[25] {
 		return e.CoinLogs, nil
 	}
 	return nil, &NotLoadedError{edge: "coin_logs"}
@@ -397,7 +410,7 @@ func (e UserEdges) CoinLogsOrErr() ([]*CoinLog, error) {
 // TipsSentOrErr returns the TipsSent value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) TipsSentOrErr() ([]*Tip, error) {
-	if e.loadedTypes[25] {
+	if e.loadedTypes[26] {
 		return e.TipsSent, nil
 	}
 	return nil, &NotLoadedError{edge: "tips_sent"}
@@ -406,7 +419,7 @@ func (e UserEdges) TipsSentOrErr() ([]*Tip, error) {
 // TipsReceivedOrErr returns the TipsReceived value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) TipsReceivedOrErr() ([]*Tip, error) {
-	if e.loadedTypes[26] {
+	if e.loadedTypes[27] {
 		return e.TipsReceived, nil
 	}
 	return nil, &NotLoadedError{edge: "tips_received"}
@@ -415,7 +428,7 @@ func (e UserEdges) TipsReceivedOrErr() ([]*Tip, error) {
 // FramesOrErr returns the Frames value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) FramesOrErr() ([]*UserFrame, error) {
-	if e.loadedTypes[27] {
+	if e.loadedTypes[28] {
 		return e.Frames, nil
 	}
 	return nil, &NotLoadedError{edge: "frames"}
@@ -424,7 +437,7 @@ func (e UserEdges) FramesOrErr() ([]*UserFrame, error) {
 // WagerBetsOrErr returns the WagerBets value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) WagerBetsOrErr() ([]*WagerBet, error) {
-	if e.loadedTypes[28] {
+	if e.loadedTypes[29] {
 		return e.WagerBets, nil
 	}
 	return nil, &NotLoadedError{edge: "wager_bets"}
@@ -433,7 +446,7 @@ func (e UserEdges) WagerBetsOrErr() ([]*WagerBet, error) {
 // AnonAliasesOrErr returns the AnonAliases value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) AnonAliasesOrErr() ([]*AnonAlias, error) {
-	if e.loadedTypes[29] {
+	if e.loadedTypes[30] {
 		return e.AnonAliases, nil
 	}
 	return nil, &NotLoadedError{edge: "anon_aliases"}
@@ -442,7 +455,7 @@ func (e UserEdges) AnonAliasesOrErr() ([]*AnonAlias, error) {
 // ConversationsAOrErr returns the ConversationsA value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ConversationsAOrErr() ([]*Conversation, error) {
-	if e.loadedTypes[30] {
+	if e.loadedTypes[31] {
 		return e.ConversationsA, nil
 	}
 	return nil, &NotLoadedError{edge: "conversations_a"}
@@ -451,7 +464,7 @@ func (e UserEdges) ConversationsAOrErr() ([]*Conversation, error) {
 // ConversationsBOrErr returns the ConversationsB value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ConversationsBOrErr() ([]*Conversation, error) {
-	if e.loadedTypes[31] {
+	if e.loadedTypes[32] {
 		return e.ConversationsB, nil
 	}
 	return nil, &NotLoadedError{edge: "conversations_b"}
@@ -460,7 +473,7 @@ func (e UserEdges) ConversationsBOrErr() ([]*Conversation, error) {
 // MessagesOrErr returns the Messages value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) MessagesOrErr() ([]*Message, error) {
-	if e.loadedTypes[32] {
+	if e.loadedTypes[33] {
 		return e.Messages, nil
 	}
 	return nil, &NotLoadedError{edge: "messages"}
@@ -469,7 +482,7 @@ func (e UserEdges) MessagesOrErr() ([]*Message, error) {
 // WatchesOrErr returns the Watches value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) WatchesOrErr() ([]*ThreadWatch, error) {
-	if e.loadedTypes[33] {
+	if e.loadedTypes[34] {
 		return e.Watches, nil
 	}
 	return nil, &NotLoadedError{edge: "watches"}
@@ -478,7 +491,7 @@ func (e UserEdges) WatchesOrErr() ([]*ThreadWatch, error) {
 // FollowingOrErr returns the Following value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) FollowingOrErr() ([]*Follow, error) {
-	if e.loadedTypes[34] {
+	if e.loadedTypes[35] {
 		return e.Following, nil
 	}
 	return nil, &NotLoadedError{edge: "following"}
@@ -487,7 +500,7 @@ func (e UserEdges) FollowingOrErr() ([]*Follow, error) {
 // FollowersOrErr returns the Followers value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) FollowersOrErr() ([]*Follow, error) {
-	if e.loadedTypes[35] {
+	if e.loadedTypes[36] {
 		return e.Followers, nil
 	}
 	return nil, &NotLoadedError{edge: "followers"}
@@ -496,7 +509,7 @@ func (e UserEdges) FollowersOrErr() ([]*Follow, error) {
 // BlockingOrErr returns the Blocking value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) BlockingOrErr() ([]*Block, error) {
-	if e.loadedTypes[36] {
+	if e.loadedTypes[37] {
 		return e.Blocking, nil
 	}
 	return nil, &NotLoadedError{edge: "blocking"}
@@ -505,7 +518,7 @@ func (e UserEdges) BlockingOrErr() ([]*Block, error) {
 // BlockedByOrErr returns the BlockedBy value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) BlockedByOrErr() ([]*Block, error) {
-	if e.loadedTypes[37] {
+	if e.loadedTypes[38] {
 		return e.BlockedBy, nil
 	}
 	return nil, &NotLoadedError{edge: "blocked_by"}
@@ -514,7 +527,7 @@ func (e UserEdges) BlockedByOrErr() ([]*Block, error) {
 // InvitesOrErr returns the Invites value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) InvitesOrErr() ([]*Invite, error) {
-	if e.loadedTypes[38] {
+	if e.loadedTypes[39] {
 		return e.Invites, nil
 	}
 	return nil, &NotLoadedError{edge: "invites"}
@@ -523,7 +536,7 @@ func (e UserEdges) InvitesOrErr() ([]*Invite, error) {
 // HeldPostsOrErr returns the HeldPosts value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) HeldPostsOrErr() ([]*HeldPost, error) {
-	if e.loadedTypes[39] {
+	if e.loadedTypes[40] {
 		return e.HeldPosts, nil
 	}
 	return nil, &NotLoadedError{edge: "held_posts"}
@@ -534,7 +547,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case user.FieldEmailVerified, user.FieldTitleLocked, user.FieldDmOpen:
+		case user.FieldEmailVerified, user.FieldTitleLocked, user.FieldDmOpen, user.FieldBot:
 			values[i] = new(sql.NullBool)
 		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel, user.FieldInviteID:
 			values[i] = new(sql.NullInt64)
@@ -732,6 +745,12 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				_m.InviteID = new(int)
 				*_m.InviteID = int(value.Int64)
 			}
+		case user.FieldBot:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field bot", values[i])
+			} else if value.Valid {
+				_m.Bot = value.Bool
+			}
 		case user.FieldDeletedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
@@ -860,6 +879,11 @@ func (_m *User) QueryIdentities() *IdentityQuery {
 // QueryAPITokens queries the "api_tokens" edge of the User entity.
 func (_m *User) QueryAPITokens() *APITokenQuery {
 	return NewUserClient(_m.config).QueryAPITokens(_m)
+}
+
+// QueryPosterTokens queries the "poster_tokens" edge of the User entity.
+func (_m *User) QueryPosterTokens() *APITokenQuery {
+	return NewUserClient(_m.config).QueryPosterTokens(_m)
 }
 
 // QueryBadges queries the "badges" edge of the User entity.
@@ -1068,6 +1092,9 @@ func (_m *User) String() string {
 		builder.WriteString("invite_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("bot=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Bot))
 	builder.WriteString(", ")
 	if v := _m.DeletedAt; v != nil {
 		builder.WriteString("deleted_at=")

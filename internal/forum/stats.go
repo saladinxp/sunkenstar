@@ -22,7 +22,7 @@ func (s *Service) Stats(ctx context.Context) (Stats, error) {
 		return st, err
 	}
 	live := append(outside(hiddenIn(bs, &ent.User{})), thread.DeletedAtIsNil())
-	if st.Users, err = s.db.User.Query().Where(user.DeletedAtIsNil()).Count(ctx); err != nil {
+	if st.Users, err = s.db.User.Query().Where(user.DeletedAtIsNil(), user.Bot(false)).Count(ctx); err != nil {
 		return st, err
 	}
 	if st.Threads, err = s.db.Thread.Query().Where(live...).Count(ctx); err != nil {

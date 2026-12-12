@@ -69,6 +69,8 @@ const (
 	FieldModBoards = "mod_boards"
 	// FieldInviteID holds the string denoting the invite_id field in the database.
 	FieldInviteID = "invite_id"
+	// FieldBot holds the string denoting the bot field in the database.
+	FieldBot = "bot"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
 	FieldDeletedAt = "deleted_at"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
@@ -115,6 +117,8 @@ const (
 	EdgeIdentities = "identities"
 	// EdgeAPITokens holds the string denoting the api_tokens edge name in mutations.
 	EdgeAPITokens = "api_tokens"
+	// EdgePosterTokens holds the string denoting the poster_tokens edge name in mutations.
+	EdgePosterTokens = "poster_tokens"
 	// EdgeBadges holds the string denoting the badges edge name in mutations.
 	EdgeBadges = "badges"
 	// EdgeBookmarks holds the string denoting the bookmarks edge name in mutations.
@@ -307,6 +311,13 @@ const (
 	APITokensInverseTable = "api_tokens"
 	// APITokensColumn is the table column denoting the api_tokens relation/edge.
 	APITokensColumn = "user_id"
+	// PosterTokensTable is the table that holds the poster_tokens relation/edge.
+	PosterTokensTable = "api_tokens"
+	// PosterTokensInverseTable is the table name for the APIToken entity.
+	// It exists in this package in order to avoid circular dependency with the "apitoken" package.
+	PosterTokensInverseTable = "api_tokens"
+	// PosterTokensColumn is the table column denoting the poster_tokens relation/edge.
+	PosterTokensColumn = "poster_id"
 	// BadgesTable is the table that holds the badges relation/edge.
 	BadgesTable = "user_badges"
 	// BadgesInverseTable is the table name for the UserBadge entity.
@@ -465,6 +476,7 @@ var Columns = []string{
 	FieldWebauthnID,
 	FieldModBoards,
 	FieldInviteID,
+	FieldBot,
 	FieldDeletedAt,
 }
 
@@ -531,6 +543,8 @@ var (
 	DefaultModBoards string
 	// ModBoardsValidator is a validator for the "mod_boards" field. It is called by the builders before save.
 	ModBoardsValidator func(string) error
+	// DefaultBot holds the default value on creation for the "bot" field.
+	DefaultBot bool
 )
 
 // Role defines the type for the "role" enum field.
@@ -724,6 +738,11 @@ func ByModBoards(opts ...sql.OrderTermOption) OrderOption {
 // ByInviteID orders the results by the invite_id field.
 func ByInviteID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldInviteID, opts...).ToFunc()
+}
+
+// ByBot orders the results by the bot field.
+func ByBot(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBot, opts...).ToFunc()
 }
 
 // ByDeletedAt orders the results by the deleted_at field.
@@ -1029,6 +1048,20 @@ func ByAPITokensCount(opts ...sql.OrderTermOption) OrderOption {
 func ByAPITokens(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	return func(s *sql.Selector) {
 		sqlgraph.OrderByNeighborTerms(s, newAPITokensStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByPosterTokensCount orders the results by poster_tokens count.
+func ByPosterTokensCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newPosterTokensStep(), opts...)
+	}
+}
+
+// ByPosterTokens orders the results by poster_tokens terms.
+func ByPosterTokens(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPosterTokensStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
 
@@ -1435,6 +1468,13 @@ func newAPITokensStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(APITokensInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, APITokensTable, APITokensColumn),
+	)
+}
+func newPosterTokensStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PosterTokensInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, PosterTokensTable, PosterTokensColumn),
 	)
 }
 func newBadgesStep() *sqlgraph.Step {

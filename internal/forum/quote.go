@@ -168,7 +168,7 @@ func maskedBody(body string, l QuoteLabels) string {
 			quote++
 		case tag == "/blockquote":
 			quote--
-		case tag == "pre":
+		case tag == "pre", strings.HasPrefix(tag, "pre "):
 			put("\n" + l.Code + "\n")
 			_, h, _ = strings.Cut(h, "</pre>")
 		case strings.HasPrefix(tag, "img "):

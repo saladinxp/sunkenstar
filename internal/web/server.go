@@ -69,12 +69,12 @@ type Server struct {
 	hosts  *cache[struct{}, map[string]bool] // 外部图床在哪些网站上（见 imageHosts）
 	covers *coverQueue                       // 后台抓视频封面
 
-	mailNow atomic.Pointer[mailConn] // 现在用的发信设置，在后台改了就整个换掉（见 mailset.go）
-	mailMu  sync.Mutex               // 改邮件设置一次一个
+	mailNow atomic.Pointer[mailConn]            // 现在用的发信设置，在后台改了就整个换掉（见 mailset.go）
+	siteNow atomic.Pointer[config.SiteSettings] // 站名和默认外观，同 mailNow（见 siteset.go）
+	confMu  sync.Mutex                          // 在后台改配置文件一次一个：都是读出来改几行再写回去
 	mailWG  sync.WaitGroup
 
 	aiNow atomic.Pointer[aiConn] // 现在接着哪一家 AI，同 mailNow（见 aicheck.go）
-	aiMu  sync.Mutex             // 改 AI 设置一次一个
 	aiq   aiQueue                // 后台一条一条去问
 
 	// 对谁都一样的数据，大家共用一份（见 cache.go）
@@ -206,6 +206,8 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	s.sync = newSyncServer(cfg.DataDir, svc.Gate(), cfg.DBDriver, cfg.DBDSN, log)
 	// 新回复、新通知在事务提交以后推给打开着的页面。
 	svc.Events = s.onEvent
+	site := cfg.Site()
+	s.siteNow.Store(&site)
 	mc, err := s.newMailConn(cfg.Mail())
 	if err != nil {
 		return nil, err
@@ -379,10 +381,10 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c te
 	_, _ = buf.WriteTo(w)
 }
 
-// siteName 是站名：设置了 SUNKENSTAR_SITE_NAME 就用它，没设置就按访客语言用默认名。
+// siteName 是站名：填过就用填的，没填就按访客语言用默认名。
 func (s *Server) siteName(r *http.Request) string {
-	if s.cfg.SiteName != "" {
-		return s.cfg.SiteName
+	if n := s.site().Name; n != "" {
+		return n
 	}
 	return i18n.T(r.Context(), "site.name")
 }
@@ -392,7 +394,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	p := views.Page{
 		Title:    title,
 		SiteName: s.siteName(r),
-		SiteDesc: s.cfg.SiteDesc,
+		SiteDesc: s.site().Desc,
 		Path:     r.URL.RequestURI(),
 		Version:  version.Version,
 		User:     currentUser(r.Context()),
@@ -475,7 +477,7 @@ func (s *Server) skinOf(r *http.Request) string {
 	if c, err := r.Cookie("skin"); err == nil && theme.ValidSkin(c.Value) {
 		return c.Value
 	}
-	return s.cfg.Skin
+	return s.site().Skin
 }
 
 // themeOf 是访客选的配色，没选过就用站点默认配色。
@@ -483,7 +485,7 @@ func (s *Server) themeOf(r *http.Request) string {
 	if c, err := r.Cookie("theme"); err == nil && theme.Valid(c.Value) {
 		return c.Value
 	}
-	return s.cfg.Theme
+	return s.site().Theme
 }
 
 // modeOf 是访客选的白天、黑夜模式，没选过就跟随系统。
