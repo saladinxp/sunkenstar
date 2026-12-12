@@ -218,7 +218,7 @@ func (c *SyncClient) Uploads(ctx context.Context) ([]UploadFile, error) {
 	return out, nil
 }
 
-// FetchUploads 把旧站有、本地 dir 里没有的图片下载下来，核对内容和文件名里的哈希。返回下载的张数和字节数。
+// FetchUploads 把旧站有、本地 dir 里没有（或者大小不对）的图片下载下来，核对内容和文件名里的哈希。返回下载的张数和字节数。
 func (c *SyncClient) FetchUploads(ctx context.Context, dir string) (int, int64, error) {
 	if dir == "" {
 		return 0, 0, nil
@@ -227,17 +227,17 @@ func (c *SyncClient) FetchUploads(ctx context.Context, dir string) (int, int64, 
 	if err != nil {
 		return 0, 0, err
 	}
-	have := map[string]bool{}
-	if err := upload.Walk(dir, func(key string, _ int64) error {
-		have[key] = true
+	have := map[string]int64{}
+	if err := upload.Walk(dir, func(key string, size int64) error {
+		have[key] = size
 		return nil
 	}); err != nil {
 		return 0, 0, err
 	}
 	n, bytes := 0, int64(0)
 	for _, f := range remote {
-		if have[f.Key] {
-			continue
+		if size, ok := have[f.Key]; ok && size == f.Size {
+			continue // 文件名就是内容的哈希，大小也对就是同一张；大小不对的（比如硬盘满过）重新下载
 		}
 		if !upload.KeyRe.MatchString(f.Key) || f.Size < 0 || f.Size > maxUpload {
 			return n, bytes, fmt.Errorf("旧站的图片 %q 文件名或大小不对", f.Key)
@@ -259,7 +259,7 @@ func (c *SyncClient) FetchUploads(ctx context.Context, dir string) (int, int64, 
 		if int64(len(data)) > maxUpload || hex.EncodeToString(sum[:16]) != upload.HashOf(f.Key) {
 			return n, bytes, fmt.Errorf("图片 %s 的内容和文件名里的校验值对不上", f.Key)
 		}
-		if err := upload.WriteFile(dir, f.Key, data); err != nil {
+		if err := upload.ReplaceFile(dir, f.Key, data); err != nil {
 			return n, bytes, fmt.Errorf("写入图片 %s：%w", f.Key, err)
 		}
 		n++

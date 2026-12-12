@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/modlog"
@@ -472,6 +473,50 @@ func TestConcurrentMessages(t *testing.T) {
 			if top := slices.Max(ids); cs[0].LastMessageID != top || last[cs[0].ID].ID != top || cs[0].MessageCount != len(ids) {
 				t.Fatalf("对话记着最后一条是 %d、一共 %d 条，实际是 %d、%d 条", cs[0].LastMessageID, cs[0].MessageCount, top, len(ids))
 			}
+		}
+	})
+}
+
+// 一边关注、发私信，对方一边屏蔽他：屏蔽以后不能还留着关注，也不能又收到新的私信。
+func TestConcurrentBlock(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		_, _ = setup(t, s)
+		a, b := register(t, s, "alice"), register(t, s, "bobby")
+		for i := range 12 {
+			noErrs(t, together(
+				func() error { return s.SetFollow(ctx, a, b, true) },
+				func() error { return s.SetBlock(ctx, b, a, true) },
+				func() error { return s.SetFollow(ctx, b, a, true) },
+			), forum.ErrBlocked, forum.ErrBlockedBy)
+			if n := s.DB().Follow.Query().CountX(ctx); n != 0 {
+				t.Fatalf("第 %d 次：屏蔽以后还有 %d 条关注", i, n)
+			}
+			if err := s.SetBlock(ctx, b, a, false); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+}
+
+// 投票、下注、往表情包里加图时加锁，不该往变更日志里多写一条什么也没改的记录。
+func TestLockLeavesNoLog(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, _ := setup(t, s)
+		pack, err := s.CreateEmojiPack(ctx, admin, forum.EmojiPackInput{Name: "猫猫"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.AddEmoji(ctx, admin, pack.ID, forum.EmojiInput{Code: "cat", Image: "/uploads/a.png", Width: 1, Height: 1}); err != nil {
+			t.Fatal(err)
+		}
+		n := s.DB().ChangeLog.Query().Where(changelog.Entity("EmojiPack"), changelog.OpEQ(changelog.OpUpdate)).CountX(ctx)
+		if n != 0 {
+			t.Errorf("表情包没改过，变更日志里却有 %d 条", n)
+		}
+		if _, err := s.AddEmoji(ctx, admin, pack.ID+100, forum.EmojiInput{Code: "cat", Image: "/uploads/a.png"}); !errors.Is(err, forum.ErrNotFound) {
+			t.Errorf("没有的表情包：%v", err)
 		}
 	})
 }

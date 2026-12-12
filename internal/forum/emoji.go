@@ -1,6 +1,7 @@
 package forum
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -298,9 +299,12 @@ func (s *Service) AddEmoji(ctx context.Context, actor *ent.User, packID int, in 
 	}
 	var out *ent.Emoji
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		// 锁住表情包（PostgreSQL 上锁到事务结束），同时往一个包里加图时数量和顺序不会乱。
-		if err := tx.EmojiPack.UpdateOneID(p.ID).AddPosition(0).Exec(ctx); err != nil {
+		// 锁住表情包，同时往一个包里加图时数量和顺序不会乱。
+		if err := s.lockRows(ctx, tx, emojipack.Table, forNoKeyUpdate, p.ID); err != nil {
 			return err
+		}
+		if ok, err := tx.EmojiPack.Query().Where(emojipack.ID(p.ID)).Exist(ctx); err != nil || !ok {
+			return cmp.Or(err, ErrNotFound) // 正好被删掉了
 		}
 		n, err := tx.Emoji.Query().Where(emoji.PackID(p.ID)).Count(ctx)
 		if err != nil {

@@ -512,10 +512,10 @@ func replyChip(ctx context.Context, t *ent.Thread, p *ent.Post) string {
 }
 
 // Quote 是点"引用"时放进回复框的 Markdown：作者、楼层号（链接到那一楼）和原文摘要。
-// 匿名主题里写的是代号（加粗，不带 @，免得变成提到某个真实的用户）。
+// 匿名主题里写的是代号（加粗，不带 @，免得变成提到某个真实的用户）；注销了的人写"已注销用户"。
 func Quote(ctx context.Context, t *ent.Thread, p *ent.Post) string {
 	l := quoteLabels(ctx)
-	if w := who(ctx, t, p.Edges.Author); w.Anon {
+	if w := who(ctx, t, p.Edges.Author); w.Anon || w.Gone {
 		return forum.QuoteTextAnon(w.Name, p.Floor, floorURL(t.ID, p.Floor), p.Body, l)
 	}
 	return forum.QuoteText(authorName(p.Edges.Author), p.Floor, floorURL(t.ID, p.Floor), p.Body, l)
@@ -709,7 +709,7 @@ func (d ThreadData) participants() []*ent.User {
 // Viewer 是渲染楼层时"谁在看"：决定显示哪些按钮，以及删除楼层的人叫什么。
 type Viewer struct {
 	User       *ent.User
-	Names      map[int]string            // 用户 ID → 用户名，只装删除了楼层或主题的人
+	Users      map[int]*ent.User         // 用户 ID → 用户，只装删除了楼层或主题的人
 	Muted      bool                      // 被禁言了，或者还没验证邮箱：不显示回复、编辑、回应、举报
 	Reported   map[int]bool              // 自己举报过、还没处理的楼层
 	Drawn      map[int]bool              // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
@@ -836,12 +836,12 @@ func (v Viewer) deleteNeedsReason(t *ent.Thread, p *ent.Post) bool {
 	return v.modIn(t) && v.User.ID != p.AuthorID
 }
 
-func (v Viewer) name(id *int) string {
+func (v Viewer) name(ctx context.Context, id *int) string {
 	if id == nil {
 		return ""
 	}
-	if n, ok := v.Names[*id]; ok {
-		return n
+	if u := v.Users[*id]; u != nil {
+		return userName(ctx, u)
 	}
 	return "#" + strconv.Itoa(*id)
 }
@@ -964,13 +964,6 @@ func logLongKey(l *ent.ModLog) string {
 
 func logLongText(l *ent.ModLog) bool {
 	return (l.Action == modlog.ActionPostEdit || l.Action == modlog.ActionReviewReject) && l.Detail != ""
-}
-
-func logActor(l *ent.ModLog) string {
-	if l.Edges.Actor != nil {
-		return l.Edges.Actor.Username
-	}
-	return "#" + strconv.Itoa(l.ActorID)
 }
 
 func logPrev(d ModLogData) string {
@@ -1126,20 +1119,17 @@ func countText(n int) string {
 // BansData 是封禁名单页。
 type BansData struct {
 	Users []*ent.User
-	Names map[int]string // 处理人 ID → 用户名
+	By    map[int]*ent.User // 处理人
 	Me    *ent.User
 }
 
 func (d BansData) canLift(u *ent.User) bool { return forum.CanRestrict(d.Me, u) }
 
-func (d BansData) by(u *ent.User) string {
+func (d BansData) by(u *ent.User) *ent.User {
 	if u.BanBy == nil {
-		return ""
+		return nil
 	}
-	if n, ok := d.Names[*u.BanBy]; ok {
-		return n
-	}
-	return "#" + strconv.Itoa(*u.BanBy)
+	return d.By[*u.BanBy]
 }
 
 func banOf(u *ent.User) *forum.Restriction { return forum.RestrictionOf(u, time.Now()) }
@@ -1592,7 +1582,7 @@ type UserData struct {
 	CanBan        bool // 版主看普通成员（管理员还能看版主）：可以禁言、封禁
 	ShowBan       bool // 显示处罚状态：版主和管理员看别人的主页
 	Ban           *forum.Restriction
-	BanBy         string // 处理人的用户名
+	BanBy         *ent.User // 处理人
 	Stats         forum.UserStats
 
 	Unverified bool // 这个人还没验证邮箱（只对版主和管理员有值）

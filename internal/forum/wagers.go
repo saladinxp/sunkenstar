@@ -198,15 +198,17 @@ func (s *Service) Wager(ctx context.Context, t *ent.Thread, viewer *ent.User) (*
 	return v, nil
 }
 
-// lockWager 在事务里锁住主题 threadID 的竞猜（改一下这一行，数字不变：PostgreSQL 锁到事务结束；
-// SQLite 整个事务本来就是串行的），再连着主题和选项读出来。同一个竞猜的下注、开奖、作废不会交错。
-func lockWager(ctx context.Context, tx *ent.Tx, threadID int) (*ent.Wager, error) {
-	n, err := tx.Wager.Update().Where(wager.ThreadID(threadID)).AddPool(0).Save(ctx)
+// lockWager 在事务里锁住主题 threadID 的竞猜，再连着主题和选项读出来。同一个竞猜的下注、开奖、作废不会交错。
+func (s *Service) lockWager(ctx context.Context, tx *ent.Tx, threadID int) (*ent.Wager, error) {
+	id, err := tx.Wager.Query().Where(wager.ThreadID(threadID)).OnlyID(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrNotFound
+	}
 	if err != nil {
 		return nil, err
 	}
-	if n == 0 {
-		return nil, ErrNotFound
+	if err := s.lockRows(ctx, tx, wager.Table, forNoKeyUpdate, id); err != nil {
+		return nil, err
 	}
 	return tx.Wager.Query().Where(wager.ThreadID(threadID)).WithThread().
 		WithOptions(func(q *ent.WagerOptionQuery) { q.Order(ent.Asc(wageroption.FieldPosition)) }).
@@ -214,8 +216,8 @@ func lockWager(ctx context.Context, tx *ent.Tx, threadID int) (*ent.Wager, error
 }
 
 // lockWagerFor 和 lockWager 一样，viewer 看不到这个版块时当作没有这个主题（见 access.go）。
-func lockWagerFor(ctx context.Context, tx *ent.Tx, threadID int, viewer *ent.User) (*ent.Wager, error) {
-	w, err := lockWager(ctx, tx, threadID)
+func (s *Service) lockWagerFor(ctx context.Context, tx *ent.Tx, threadID int, viewer *ent.User) (*ent.Wager, error) {
+	w, err := s.lockWager(ctx, tx, threadID)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +255,7 @@ func (s *Service) Bet(ctx context.Context, u *ent.User, threadID, optionID, amou
 	}
 	var out *ent.WagerBet
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		w, err := lockWagerFor(ctx, tx, threadID, u)
+		w, err := s.lockWagerFor(ctx, tx, threadID, u)
 		if err != nil {
 			return err
 		}
@@ -348,7 +350,7 @@ func (s *Service) CloseWager(ctx context.Context, actor *ent.User, threadID int)
 		return ErrForbidden
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
-		w, err := lockWagerFor(ctx, tx, threadID, actor)
+		w, err := s.lockWagerFor(ctx, tx, threadID, actor)
 		if err != nil {
 			return err
 		}
@@ -378,7 +380,7 @@ func (s *Service) SettleWager(ctx context.Context, actor *ent.User, threadID, op
 		return ErrForbidden
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
-		w, err := lockWagerFor(ctx, tx, threadID, actor)
+		w, err := s.lockWagerFor(ctx, tx, threadID, actor)
 		if err != nil {
 			return err
 		}
@@ -413,7 +415,7 @@ func (s *Service) VoidWager(ctx context.Context, actor *ent.User, threadID int) 
 		return ErrForbidden
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
-		w, err := lockWagerFor(ctx, tx, threadID, actor)
+		w, err := s.lockWagerFor(ctx, tx, threadID, actor)
 		if err != nil {
 			return err
 		}
@@ -449,7 +451,7 @@ func (s *Service) VoidStaleWagers(ctx context.Context) (int, error) {
 	for _, id := range ids {
 		voided := false
 		err := s.tx(ctx, func(tx *ent.Tx) error {
-			w, err := lockWager(ctx, tx, id)
+			w, err := s.lockWager(ctx, tx, id)
 			if err != nil {
 				return err
 			}

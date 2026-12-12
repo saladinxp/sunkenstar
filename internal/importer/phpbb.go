@@ -119,7 +119,7 @@ func (b *PhpBB) Users(ctx context.Context, fn func(User) error) error {
 }
 
 func (b *PhpBB) Boards(ctx context.Context) ([]Board, error) {
-	public, err := b.publicForums(ctx)
+	guests, members, known, err := b.readers(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -139,42 +139,63 @@ func (b *PhpBB) Boards(ctx context.Context) ([]Board, error) {
 			return nil // 分类和链接
 		}
 		bd := Board{ID: id, Name: html.UnescapeString(name), Section: section[id], Description: cleanLine(plainBBCode(phpbbText(desc, uid)))}
-		bd.Private = pass != "" || (public != nil && !public[id])
+		bd.Private = pass != "" || (known && !guests[id] && !members[id])
+		bd.Members = known && !guests[id] // 游客看不到、登录了能看的
 		out = append(out, bd)
 		return nil
 	})
 	return out, err
 }
 
-// publicForums 是游客或者注册用户能看的版块（有 f_read 权限，直接给的或者通过角色给的）。
-// 权限表不全时返回 nil，表示都算公开。
-func (b *PhpBB) publicForums(ctx context.Context) (map[int]bool, error) {
+// readers 是游客和注册用户各能看哪些版块（有 f_read 权限，直接给的或者通过角色给的）。
+// phpBB 的权限有三种：1 是给，0 是"从不"，-1 是没给。"从不"压过一切：同一组里别处给了也不行。
+// 权限表不全时 ok 是 false，表示不知道，都算公开。
+func (b *PhpBB) readers(ctx context.Context) (guests, members map[int]bool, ok bool, err error) {
 	for _, t := range []string{"acl_options", "acl_groups", "acl_roles_data", "groups"} {
 		if !b.has(ctx, t) {
-			return nil, nil
+			return nil, nil, false, nil
 		}
 	}
 	var opt int
-	err := b.DB.QueryRowContext(ctx, "SELECT auth_option_id FROM "+b.t("acl_options")+" WHERE auth_option = 'f_read'").Scan(&opt)
+	err = b.DB.QueryRowContext(ctx, "SELECT auth_option_id FROM "+b.t("acl_options")+" WHERE auth_option = 'f_read'").Scan(&opt)
 	if err == sql.ErrNoRows {
-		return nil, nil
+		return nil, nil, false, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, false, err
 	}
-	out := map[int]bool{}
-	err = each(ctx, b.DB, "SELECT DISTINCT ag.forum_id FROM "+b.t("acl_groups")+" ag JOIN "+b.t("groups")+" g ON g.group_id = ag.group_id"+
+	can := map[string]map[int]bool{"GUESTS": {}, "REGISTERED": {}}
+	never := map[string]map[int]bool{"GUESTS": {}, "REGISTERED": {}}
+	err = each(ctx, b.DB, "SELECT g.group_name, ag.forum_id, CASE WHEN ag.auth_role_id > 0 THEN rd.auth_setting ELSE ag.auth_setting END"+
+		" FROM "+b.t("acl_groups")+" ag JOIN "+b.t("groups")+" g ON g.group_id = ag.group_id"+
 		" LEFT JOIN "+b.t("acl_roles_data")+" rd ON rd.role_id = ag.auth_role_id AND rd.auth_option_id = ?"+
-		" WHERE g.group_name IN ('GUESTS', 'REGISTERED') AND ((ag.auth_option_id = ? AND ag.auth_setting = 1) OR (ag.auth_role_id > 0 AND rd.auth_setting = 1))",
+		" WHERE g.group_name IN ('GUESTS', 'REGISTERED') AND ((ag.auth_role_id = 0 AND ag.auth_option_id = ?) OR (ag.auth_role_id > 0 AND rd.auth_setting IS NOT NULL))",
 		func(r *sql.Rows) error {
-			var id int
-			if err := r.Scan(&id); err != nil {
+			var group string
+			var id, set int
+			if err := r.Scan(&group, &id, &set); err != nil {
 				return err
 			}
-			out[id] = true
+			if can[group] == nil { // MySQL 比较名字不分大小写
+				return nil
+			}
+			switch set {
+			case 1:
+				can[group][id] = true
+			case 0:
+				never[group][id] = true
+			}
 			return nil
 		}, opt, opt)
-	return out, err
+	if err != nil {
+		return nil, nil, false, err
+	}
+	for group, ids := range never {
+		for id := range ids {
+			delete(can[group], id)
+		}
+	}
+	return can["GUESTS"], can["REGISTERED"], true, nil
 }
 
 func (b *PhpBB) Threads(ctx context.Context, fn func(Thread) error) error {

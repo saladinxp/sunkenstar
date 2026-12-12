@@ -80,7 +80,11 @@ func (h *Host) Put(ctx context.Context, key string, data []byte) (string, error)
 	req.Header.Set("Accept", "application/json")
 	c := h.Client
 	if c == nil {
-		c = &http.Client{Timeout: 60 * time.Second}
+		// 不跟着跳转：Go 跳到别的主机时只去掉 Authorization，X-API-Key 这类自己填的头会原样带过去。
+		c = &http.Client{
+			Timeout:       60 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}
 	}
 	resp, err := c.Do(req)
 	if err != nil {
@@ -88,6 +92,9 @@ func (h *Host) Put(ctx context.Context, key string, data []byte) (string, error)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if to, err := resp.Location(); err == nil && resp.StatusCode/100 == 3 {
+		return "", fmt.Errorf("上传到图床失败：图床让跳转到 %s://%s%s（HTTP %d），把图床的地址改成跳转以后的再试", to.Scheme, to.Host, to.Path, resp.StatusCode)
+	}
 	if resp.StatusCode/100 != 2 {
 		return "", fmt.Errorf("上传到图床失败：HTTP %d %s", resp.StatusCode, snippet(raw))
 	}

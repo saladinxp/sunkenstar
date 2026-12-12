@@ -186,7 +186,7 @@ func (spoilerRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 		b := n.(*SpoilerBlock)
 		open, mid, end := spoilerBoxTag+`<summary>`, "</summary>\n", "</details>\n"
 		if b.ReplyOnly {
-			open, mid, end = replyOnlyTag+`<header>`, "</header>\n", "</section>\n"
+			open, mid, end = ReplyOnlyTag+`<header>`, "</header>\n", "</section>\n"
 		}
 		if entering {
 			_, _ = w.WriteString(open)

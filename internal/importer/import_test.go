@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -378,11 +379,19 @@ func TestImportPhpBB(t *testing.T) {
 	for _, b := range bs {
 		names = append(names, fmt.Sprintf("%d:%s:%s:%s:%d", b.ID, b.Slug, b.Name, b.Description, b.ThreadCount))
 	}
-	if want := []string{"2:f2:General & Chat:Talk about anything:1", "4:f4:Read only:old style desc:1"}; !slices.Equal(names, want) {
+	if want := []string{
+		"2:f2:General & Chat:Talk about anything:1", "4:f4:Read only:old style desc:1", "7:f7:Members::0",
+	}; !slices.Equal(names, want) {
 		t.Errorf("版块：%v\n应为 %v", names, want)
 	}
-	if !slices.Equal(rep.PrivateBoards, []string{"Staff", "Locked room"}) {
+	if !slices.Equal(rep.PrivateBoards, []string{"Staff", "Locked room", "Never"}) {
 		t.Errorf("不公开的版块：%v", rep.PrivateBoards)
+	}
+	// 游客能看的公开；只给了注册用户的（2 号）、给了游客又写着"从不"的（7 号）要登录才能看
+	for id, want := range map[int]board.ViewAccess{2: "members", 4: "all", 7: "members"} {
+		if b, err := c.Board.Get(ctx, id); err != nil || b.ViewAccess != want {
+			t.Errorf("版块 %d 谁能看：%v，%v，应为 %s", id, b, err, want)
+		}
 	}
 
 	t1, err := c.Thread.Get(ctx, 1)
@@ -432,6 +441,31 @@ func TestImportPhpBB(t *testing.T) {
 	md, _ = body(t, c, 8)
 	if md != "\\[b\\]not bbcode\\[/b\\]" {
 		t.Errorf("关了 BBCode 的：%q", md)
+	}
+}
+
+// 改了 slug 的版块很多时，旧地址的对照表也要一个不少地存下来。
+func TestImportManySlugs(t *testing.T) {
+	ctx := context.Background()
+	mdb := loadFixture(t, "flarum")
+	const n = 300
+	for i := range n {
+		if _, err := mdb.ExecContext(ctx, "INSERT INTO tags (name, slug, position, is_restricted) VALUES (?, ?, ?, 0)", fmt.Sprintf("版块%d", i), fmt.Sprintf("中文版块%d", i), 100+i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, err := NewFlarum(ctx, mdb, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := importInto(t, src, Options{})
+	v, err := s.DB().Setting.Query().Where(setting.Key(SlugsSetting)).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]string
+	if err := json.Unmarshal([]byte(v.Value), &got); err != nil || len(got) != n+1 || got["中文版块299"] == "" {
+		t.Errorf("存了 %d 个，%v", len(got), err)
 	}
 }
 
@@ -546,7 +580,7 @@ func TestImportAllBoards(t *testing.T) {
 		private []string
 		section string
 		in      int
-	}{{discuz, []string{"版主办公室", "隐藏版"}, "综合区", 5}, {phpbb, []string{"Staff", "Locked room"}, "Category", 4}} {
+	}{{discuz, []string{"版主办公室", "隐藏版"}, "综合区", 5}, {phpbb, []string{"Staff", "Locked room", "Never"}, "Category", 6}} {
 		s, rep := importInto(t, c.src, Options{AllBoards: true})
 		if len(rep.PrivateBoards) != 0 {
 			t.Errorf("都导了，不该有没导的：%v", rep.PrivateBoards)
@@ -557,11 +591,8 @@ func TestImportAllBoards(t *testing.T) {
 		}
 		staff := map[string]bool{}
 		for _, b := range bs {
-			if b.ViewAccess != board.ViewAccessAll {
+			if b.ViewAccess == board.ViewAccessStaff {
 				staff[b.Name] = true
-				if b.ViewAccess != board.ViewAccessStaff {
-					t.Errorf("%s：%s", b.Name, b.ViewAccess)
-				}
 			}
 			if b.ThreadAccess != board.ThreadAccessAll || b.ReplyAccess != board.ReplyAccessAll {
 				t.Errorf("%s 的发帖权限：%s %s", b.Name, b.ThreadAccess, b.ReplyAccess)

@@ -995,8 +995,8 @@ templ reportCard(p Page, g forum.ReportGroup) {
 		</p>
 		<div class="report-quote">
 			<p class="report-author">
-				<span class={ avatarClass(authorName(g.Post.Edges.Author)) + " av-sm" } aria-hidden="true">{ initial(authorName(g.Post.Edges.Author)) }</span>
-				<a href={ userURL(authorName(g.Post.Edges.Author)) }>{ authorName(g.Post.Edges.Author) }</a>
+				<span class={ userAv(g.Post.Edges.Author) + " av-sm" } aria-hidden="true">{ userGlyph(g.Post.Edges.Author) }</span>
+				@userLink(g.Post.Edges.Author)
 				<time class="muted" datetime={ isoTime(g.Post.CreatedAt) } title={ fullTime(g.Post.CreatedAt) }>{ bakTime(g.Post.CreatedAt) }</time>
 			</p>
 			<p class="report-excerpt">{ postExcerpt(g.Post) }</p>
@@ -1029,7 +1029,8 @@ templ reportCard(p Page, g forum.ReportGroup) {
 					</li>
 				} else {
 					<li>
-						<a href={ userURL(authorName(r.Edges.Reporter)) }>{ authorName(r.Edges.Reporter) }</a>
+						@userLink(r.Edges.Reporter)
+						{ " " }
 						<span class="muted">{ i18n.T(ctx, reasonKey(r.Reason)) }</span>
 						if r.Note != "" {
 							<q>{ r.Note }</q>
@@ -1097,8 +1098,8 @@ templ BansPage(p Page, d BansData) {
 										<td class="bak-nowrap">{ banUntil(ctx, b) }</td>
 										<td class="bans-reason">{ b.Reason }</td>
 										<td class="bak-nowrap">
-											if d.by(u) != "" {
-												<a href={ userURL(d.by(u)) }>{ d.by(u) }</a>
+											if by := d.by(u); by != nil {
+												@userLink(by)
 											}
 											if b.At != nil {
 												<span class="muted bans-at">{ bakTime(*b.At) }</span>
@@ -1155,7 +1156,7 @@ templ modLogTable(logs []*ent.ModLog) {
 					for _, l := range logs {
 						<tr>
 							<td class="bak-nowrap muted"><time datetime={ isoTime(l.CreatedAt) } title={ fullTime(l.CreatedAt) }>{ bakTime(l.CreatedAt) }</time></td>
-							<td><a href={ userURL(logActor(l)) }>{ logActor(l) }</a></td>
+							<td>@userLink(l.Edges.Actor)</td>
 							<td class="bak-nowrap">{ i18n.T(ctx, logKey(l)) }</td>
 							<td class="modlog-target">
 								if logTargetURL(l) != "" {

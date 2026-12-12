@@ -27,6 +27,7 @@ func (s *Server) heroSave(w http.ResponseWriter, r *http.Request) {
 	limit := int64(maxFormBytes)
 	if s.uploadEnabled() {
 		limit = s.uploadMax() + 1<<20
+		slowBody(w, uploadTime)
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	vals := map[string]string{}

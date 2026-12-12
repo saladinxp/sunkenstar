@@ -218,9 +218,9 @@ func (s *Service) SendMessage(ctx context.Context, from, to *ent.User, body stri
 func (s *Service) sendMessage(ctx context.Context, tx *ent.Tx, from, to *ent.User, body string, ds []markdown.Dice) (*ent.Message, *ent.Conversation, error) {
 	now := s.Now()
 	a, b := DMPair(from.ID, to.ID)
-	// 锁住发信的人（数他发了多少、开了几个新对话），再锁住对话：两边同时发时，
+	// 锁住两个人（数发信的人发了多少、开了几个新对话；对方正好在屏蔽他时，要等屏蔽完再看能不能发），再锁住对话：两边同时发时，
 	// 消息的 ID 和"最后一条是哪条"要按同一个先后来。
-	if err := s.lockUser(ctx, tx, from.ID); err != nil {
+	if err := s.lockUser(ctx, tx, from.ID, to.ID); err != nil {
 		return nil, nil, err
 	}
 	if id, err := tx.Conversation.Query().Where(conversation.UserA(a), conversation.UserB(b)).OnlyID(ctx); err == nil {

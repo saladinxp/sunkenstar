@@ -125,28 +125,49 @@ func (s *Service) Search(ctx context.Context, o SearchOptions) ([]*ent.Post, []s
 	} else {
 		q = q.Order(post.ByCreatedAt(entsql.OrderDesc()), post.ByID(entsql.OrderDesc()))
 	}
-	ids, indexed, err := s.searchIDs(ctx, terms, o, hidden, skip+SearchPerPage+1)
-	switch {
-	case err != nil:
-		return nil, nil, false, err
-	case indexed && len(ids) <= skip:
-		return nil, terms, false, nil
-	case indexed:
-		q = q.Where(post.IDIn(ids[skip:]...))
-	default:
-		q = q.Where(searchWhere(terms, o, hidden)...).Offset(skip).Limit(SearchPerPage + 1)
-	}
-	ps, err := q.All(ctx)
+	ids, err := s.visibleHits(ctx, terms, o, hidden, skip+SearchPerPage+1)
 	if err != nil {
 		return nil, nil, false, err
 	}
-	more := len(ps) > SearchPerPage
-	if more {
-		ps = ps[:SearchPerPage]
+	if len(ids) <= skip {
+		return nil, terms, false, nil
 	}
-	// 只在回复可见的内容里才有的不算（见 replyonly.go）。这种很少，拿掉以后这一页少几条，不再往后补。
-	ps = slices.DeleteFunc(ps, func(p *ent.Post) bool { return !visibleHit(p, terms) })
+	more := len(ids) > skip+SearchPerPage
+	ps, err := q.Where(post.IDIn(ids[skip:min(len(ids), skip+SearchPerPage)]...)).All(ctx)
+	if err != nil {
+		return nil, nil, false, err
+	}
 	return ps, terms, more && page < SearchPages, nil
+}
+
+// searchScanMax 是一次搜索最多翻多少个命中。
+const searchScanMax = 20000
+
+// visibleHits 是匹配的楼层，最新的在前，最多 n 个。只在回复可见的内容里才有那个词的不算（见 replyonly.go），
+// 拿掉了就往后补：不然会翻到空的一页，也看得出藏起来的内容里有没有某个词。
+func (s *Service) visibleHits(ctx context.Context, terms []string, o SearchOptions, hidden []int, n int) ([]int, error) {
+	for want := n; ; want *= 2 {
+		ids, indexed, err := s.searchIDs(ctx, terms, o, hidden, want)
+		if err == nil && !indexed {
+			q := s.db.Post.Query().Where(searchWhere(terms, o, hidden)...).Limit(want)
+			if o.TitleOnly {
+				q = q.Order(newestThreadFirst)
+			} else {
+				q = q.Order(post.ByCreatedAt(entsql.OrderDesc()), post.ByID(entsql.OrderDesc()))
+			}
+			ids, err = q.IDs(ctx)
+		}
+		if err != nil {
+			return nil, err
+		}
+		all := len(ids) < want
+		if ids, err = s.dropHiddenHits(ctx, terms, ids); err != nil {
+			return nil, err
+		}
+		if len(ids) >= n || all || want > searchScanMax {
+			return ids[:min(len(ids), n)], nil
+		}
+	}
 }
 
 // newestThreadFirst 让只搜标题的结果按主题的发布时间排，新的在前。

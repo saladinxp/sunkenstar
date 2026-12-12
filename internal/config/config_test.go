@@ -498,9 +498,9 @@ func TestOAuth(t *testing.T) {
 		c, err := load(t, map[string]string{
 			"SUNKENSTAR_BASE_URL":             "https://forum.example.com/",
 			"SUNKENSTAR_OAUTH_DISCORD_ID":     " 123 ",
-			"SUNKENSTAR_OAUTH_DISCORD_SECRET": "d-secret",
+			"SUNKENSTAR_OAUTH_DISCORD_SECRET": "d-secret\n",
 			"SUNKENSTAR_OAUTH_GITHUB_ID":      "gh-id",
-			"SUNKENSTAR_OAUTH_GITHUB_SECRET":  "gh-secret",
+			"SUNKENSTAR_OAUTH_GITHUB_SECRET":  " gh-secret ",
 		})
 		if err != nil {
 			t.Fatal(err)

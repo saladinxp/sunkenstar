@@ -122,3 +122,19 @@ func BenchmarkImage(b *testing.B) {
 		}
 	}
 }
+
+// 记着用过的图不会没完没了地涨。
+func TestUsedLimit(t *testing.T) {
+	m := New()
+	for i := range maxUsed + 10 {
+		m.used[[idLen]byte{byte(i), byte(i >> 8), byte(i >> 16), 1}] = time.Now().Unix()
+	}
+	m.swept = time.Now().Unix()
+	tok := m.Issue("login")
+	if err := m.Check(tok, m.Solve(tok), "login"); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(m.used); n > maxUsed {
+		t.Errorf("还记着 %d 个", n)
+	}
+}

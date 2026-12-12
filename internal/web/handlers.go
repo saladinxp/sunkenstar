@@ -1180,11 +1180,11 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		d.ShowBan = true
 		d.Unverified = s.svc.NeedsVerify(u)
 		if d.Ban = s.svc.Restriction(u); d.Ban != nil && d.Ban.By != nil {
-			names, err := s.svc.UserNames(ctx, []int{*d.Ban.By})
+			by, err := s.svc.UsersByID(ctx, []int{*d.Ban.By})
 			if err != nil {
 				return d, err
 			}
-			d.BanBy = names[*d.Ban.By]
+			d.BanBy = by[*d.Ban.By]
 		}
 	}
 	return d, nil

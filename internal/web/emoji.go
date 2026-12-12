@@ -8,6 +8,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"sunkenstar/internal/forum"
@@ -17,6 +18,9 @@ import (
 
 // 后台一次传表情时整个请求最多这么大（一张一张边读边处理，不会全放进内存）。
 const emojiUploadMax = 64 << 20
+
+// emojiUploadTime 是收这么多最多等多久：一张一张边收边处理、存到图床上，都算在里面。
+const emojiUploadTime = 15 * time.Minute
 
 // emojiPicker 是发帖框里的表情面板，点开"表情"时取一次。
 func (s *Server) emojiPicker(w http.ResponseWriter, r *http.Request) {
@@ -172,6 +176,7 @@ func (s *Server) emojiUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	slowBody(w, emojiUploadTime)
 	r.Body = http.MaxBytesReader(w, r.Body, emojiUploadMax)
 	mr, err := r.MultipartReader()
 	if err != nil {

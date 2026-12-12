@@ -13,6 +13,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/forum"
 )
 
 // regUser 注册一个人，返回登录着的浏览器。
@@ -263,5 +267,91 @@ func TestExportSlow(t *testing.T) {
 	}
 	if _, err := zip.NewReader(bytes.NewReader(body), int64(len(body))); err != nil {
 		t.Error("下到的包打不开：", err)
+	}
+}
+
+// 注销了的人在版务、流水、编辑历史、引用里也写"已注销用户"，不露出内部的名字（deleted-编号），不链到 410 的主页。
+func TestGoneNames(t *testing.T) {
+	e := newEnv(t)
+	ctx := t.Context()
+	admin, mod := regUser(t, e, "站长"), regUser(t, e, "moddy")
+	bob, dave := regUser(t, e, "bob"), regUser(t, e, "dave")
+	regUser(t, e, "carol")
+	boss, m := mustUser(t, e, "站长"), mustUser(t, e, "moddy")
+	if _, err := e.svc.SetRole(ctx, boss, m.ID, user.RoleModerator); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.AdjustCoins(ctx, boss, m.ID, 50, "测试"); err != nil {
+		t.Fatal(err)
+	}
+	hole, err := e.svc.CreateBoardIn(ctx, forum.BoardInput{Slug: "hole", Name: "树洞", Color: "plum", Anonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	do := func(c *http.Client, path string, form url.Values) string {
+		t.Helper()
+		res, html := e.do(c, "POST", path, form, nil)
+		if res.StatusCode >= 400 {
+			t.Fatalf("%s：%d %.300s", path, res.StatusCode, html)
+		}
+		return res.Header.Get("Location")
+	}
+	th, err := e.svc.CreateThread(ctx, mustUser(t, e, "bob"), 1, "bob 的帖子", "原来的正文")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rp, err := e.svc.Reply(ctx, mustUser(t, e, "dave"), th.ID, "dave 说的话", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, err := e.svc.CreateThread(ctx, mustUser(t, e, "dave"), hole.ID, "树洞里的话", "谁也别告诉")
+	if err != nil {
+		t.Fatal(err)
+	}
+	op := "/p/" + strconv.Itoa(e.svc.DB().Post.Query().Where(post.ThreadID(th.ID), post.Floor(1)).OnlyIDX(ctx))
+	do(mod, op+"/edit", url.Values{"title": {"bob 的帖子"}, "body": {"版主改过的正文"}})
+	do(mod, op+"/tip", url.Values{"amount": {"5"}})
+	do(mod, "/p/"+strconv.Itoa(rp.ID)+"/report", url.Values{"reason": {"spam"}})
+	do(dave, op+"/report", url.Values{"reason": {"spam"}})
+	do(mod, "/u/carol/restrict", url.Values{"kind": {"mute"}, "duration": {"7d"}, "reason": {"刷屏"}})
+	for _, x := range []struct {
+		c    *http.Client
+		name string
+	}{{mod, "moddy"}, {dave, "dave"}} {
+		do(x.c, "/settings/delete", url.Values{"confirm": {x.name}, "password": {"password-" + x.name}})
+	}
+
+	tp := "/t/" + strconv.Itoa(th.ID)
+	for _, x := range []struct {
+		name, path string
+		c          *http.Client
+	}{
+		{"编辑历史", op + "/history", bob},
+		{"帖子页", tp, bob},
+		{"星砂流水", "/wallet", bob},
+		{"举报", "/admin/reports", admin},
+		{"封禁名单", "/admin/bans", admin},
+		{"管理日志", "/admin/log", admin},
+		{"被禁言的人的主页", "/u/carol", admin},
+		{"匿名帖", "/t/" + strconv.Itoa(secret.ID), admin},
+	} {
+		res, html := e.do(x.c, "GET", x.path, nil, nil)
+		expect(t, res, http.StatusOK)
+		contains(t, x.name, html, "已注销用户")
+		if i := strings.Index(html, "deleted-"); i >= 0 {
+			t.Errorf("%s里露出了内部的名字：%s", x.name, html[max(0, i-120):min(len(html), i+60)])
+		}
+	}
+	// 注销了的作者没什么可处理的；名字和后面的字之间要空开
+	_, html := e.do(admin, "GET", "/admin/reports", nil, nil)
+	if !regexp.MustCompile(`已注销用户</span>\s+<span class="muted">广告`).MatchString(html) {
+		t.Error("举报人和理由连在一起了")
+	}
+	if n := strings.Count(html, "#ban"); n != 1 || !strings.Contains(html, "/u/bob#ban") {
+		t.Errorf("只有 bob 还在，处理作者的链接有 %d 个", n)
+	}
+	_, html = e.do(admin, "GET", "/u/carol", nil, nil)
+	if !regexp.MustCompile(`已注销用户</span>\s+<span class="muted">·`).MatchString(html) {
+		t.Error("处理人和时间连在一起了")
 	}
 }

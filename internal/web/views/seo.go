@@ -277,7 +277,7 @@ func threadLD(ctx context.Context, p Page, d ThreadData) templ.Component {
 func ldPerson(ctx context.Context, p Page, t *ent.Thread, u *ent.User) ld {
 	w := who(ctx, t, u)
 	person := ld{"@type": "Person", "name": w.Name}
-	if w.User != nil {
+	if w.User != nil && !w.Gone { // 注销了的人没有主页
 		person["url"] = p.Abs(userURL(w.User.Username))
 	}
 	return person

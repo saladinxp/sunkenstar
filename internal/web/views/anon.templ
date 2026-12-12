@@ -2,6 +2,7 @@ package views
 
 import (
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
 
@@ -25,10 +26,17 @@ templ whoName(w Who, class string) {
 	}
 }
 
+// userLink 是不在主题里说话时的名字（举报、管理日志）：链到个人主页；注销了的显示"已注销用户"，不链。
+templ userLink(u *ent.User) {
+	@whoName(who(ctx, nil, u), "")
+}
+
 // whoReal 是代号旁边的小标：本人看到"我"，版主和管理员看到代号后面是谁（链到个人主页），别人什么也看不到。
 templ whoReal(w Who) {
 	if w.Self {
 		<span class="badge badge-me" title={ i18n.T(ctx, "anon.me_tip") }>{ i18n.T(ctx, "anon.me") }</span>
+	} else if forum.IsDeleted(w.Real) {
+		<span class="badge badge-real" title={ i18n.T(ctx, "anon.real_tip") }>{ i18n.T(ctx, "user.gone") }</span>
 	} else if w.Real != nil {
 		<a class="badge badge-real" href={ templ.SafeURL(userURL(w.Real.Username)) } title={ i18n.T(ctx, "anon.real_tip") }>{ i18n.T(ctx, "anon.real", w.Real.Username) }</a>
 	}

@@ -13,13 +13,13 @@ import (
 // 看不到的人，用 SplitReplyOnly 把整段换掉，内容不会发给浏览器；摘要、搜索结果、订阅这些地方一律用 HideSpoilers 盖住。
 // 只有这里会输出 section 和 header，用户写的尖括号、引号都转义过，所以按标签找不会认错。
 
-const replyOnlyTag = `<section class="reply-only">`
+const ReplyOnlyTag = `<section class="reply-only">`
 
 // ReplyOnlyOpen 是渲染好的一段回复可见的开头，后面接着标题（转义过的）和 </header>。
-const ReplyOnlyOpen = replyOnlyTag + `<header>`
+const ReplyOnlyOpen = ReplyOnlyTag + `<header>`
 
 // HasReplyOnly 表示渲染好的 HTML 里有没有回复可见的内容。
-func HasReplyOnly(h string) bool { return strings.Contains(h, replyOnlyTag) }
+func HasReplyOnly(h string) bool { return strings.Contains(h, ReplyOnlyTag) }
 
 // WritesReplyOnly 表示这段 Markdown 里有没有回复可见的内容。
 func WritesReplyOnly(src string) bool {
@@ -41,7 +41,7 @@ type HTMLPart struct {
 func SplitReplyOnly(h string) []HTMLPart {
 	var out []HTMLPart
 	for {
-		i := strings.Index(h, replyOnlyTag)
+		i := strings.Index(h, ReplyOnlyTag)
 		if i < 0 {
 			return append(out, HTMLPart{HTML: h})
 		}

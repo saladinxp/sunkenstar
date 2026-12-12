@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
@@ -38,6 +39,18 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func (s *Server) uploadError(w http.ResponseWriter, r *http.Request, status int, key string, args ...any) {
 	writeJSON(w, status, uploadResult{Error: i18n.T(r.Context(), key, args...)})
+}
+
+// uploadTime 是收一张图片最多等多久。从国内往香港、日本的服务器传几 MB 的图，或者手机信号不好时，要一两分钟。
+const uploadTime = 5 * time.Minute
+
+// slowBody 给这个请求放宽时限。服务器平时 30 秒收不完就断开，60 秒没回完也断开，都是从收到请求头开始算的，
+// 所以收得久了，回话的时限也要跟着往后推。先确认了是谁、有没有权限再调，免得谁都能占着连接不放。
+func slowBody(w http.ResponseWriter, d time.Duration) {
+	rc := http.NewResponseController(w)
+	end := time.Now().Add(d)
+	_ = rc.SetReadDeadline(end)
+	_ = rc.SetWriteDeadline(end.Add(time.Minute))
 }
 
 // uploadImage 接收发帖框传上来的一张图片：去掉位置等信息、缩小太大的，存好后返回地址。
@@ -72,6 +85,7 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	slowBody(w, uploadTime)
 	max := s.uploadMax()
 	// 表单里除了图片只有很少的东西，多留 1 MB 足够了。
 	r.Body = http.MaxBytesReader(w, r.Body, max+1<<20)

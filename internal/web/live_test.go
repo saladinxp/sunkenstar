@@ -245,3 +245,33 @@ func TestLive(t *testing.T) {
 		t.Fatalf("关闭以后不再接受新连接：%d", l.res.StatusCode)
 	}
 }
+
+// IPv6 上一台机器有一整段地址：推送的连接数按 /64 算，换着地址连也不行；别的网段不受影响。
+func TestLiveIPv6(t *testing.T) {
+	e := newEnv(t)
+	author := regUser(t, e, "站长")
+	res, _ := e.do(author, "POST", "/new", url.Values{"board": {"1"}, "title": {"占连接"}, "body": {"试试"}}, nil)
+	path := res.Header.Get("Location")
+	open := func(ip string) int {
+		t.Helper()
+		req, _ := http.NewRequest("GET", e.srv.URL+"/live?t="+strings.TrimPrefix(path, "/t/"), nil)
+		req.Header.Set("X-Forwarded-For", ip)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { res.Body.Close() })
+		return res.StatusCode
+	}
+	for i := range 32 {
+		if code := open("2001:db8:1:2::" + strconv.FormatInt(int64(i+1), 16)); code != http.StatusOK {
+			t.Fatalf("第 %d 条：%d", i+1, code)
+		}
+	}
+	if code := open("2001:db8:1:2:ffff::9"); code != http.StatusTooManyRequests {
+		t.Errorf("同一段里换个地址：%d，应为 429", code)
+	}
+	if code := open("2001:db8:1:3::1"); code != http.StatusOK {
+		t.Errorf("别的网段：%d", code)
+	}
+}

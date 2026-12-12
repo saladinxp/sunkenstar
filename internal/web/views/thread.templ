@@ -38,7 +38,7 @@ templ ThreadPage(p Page, d ThreadData) {
 				<div class="callout callout-row">
 					<p>
 						{ i18n.T(ctx, "thread.deleted_notice") }
-						<span class="muted">{ i18n.T(ctx, "post.deleted_by", d.Viewer.name(d.Thread.DeletedBy)) } · { i18n.RelTime(ctx, *d.Thread.DeletedAt) }</span>
+						<span class="muted">{ i18n.T(ctx, "post.deleted_by", d.Viewer.name(ctx, d.Thread.DeletedBy)) } · { i18n.RelTime(ctx, *d.Thread.DeletedAt) }</span>
 					</p>
 					<form method="post" action={ modURL(d.Thread.ID) } class="inline">
 						<input type="hidden" name="action" value="restore"/>
@@ -548,7 +548,7 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 								</span>
 							</span>
 						} else {
-							<span class="post-gone-by">{ i18n.T(ctx, "post.deleted_by", v.name(post.DeletedBy)) } · { i18n.RelTime(ctx, *post.DeletedAt) }</span>
+							<span class="post-gone-by">{ i18n.T(ctx, "post.deleted_by", v.name(ctx, post.DeletedBy)) } · { i18n.RelTime(ctx, *post.DeletedAt) }</span>
 							<span class="post-acts">
 								<form method="post" action={ restoreURL(post.ID) } class="inline act-keep">
 									<button class="act" type="submit">{ i18n.T(ctx, "post.restore") }</button>

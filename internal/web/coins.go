@@ -104,7 +104,7 @@ func (s *Server) walletData(r *http.Request, page int) (views.WalletData, error)
 	if d.Logs, d.More, err = s.svc.CoinLogs(ctx, me.ID, d.Page); err != nil {
 		return d, err
 	}
-	if d.Names, err = s.svc.CoinNames(ctx, d.Logs); err != nil {
+	if d.Users, err = s.svc.CoinUsers(ctx, d.Logs); err != nil {
 		return d, err
 	}
 	var postIDs []int

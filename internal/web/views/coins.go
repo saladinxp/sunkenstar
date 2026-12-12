@@ -74,7 +74,7 @@ type WalletData struct {
 	Owned  map[string]bool
 	Badges map[string]bool // 有的勋章（看能不能领靠勋章的头像框）
 	Logs   []*ent.CoinLog
-	Names  map[int]string    // 流水里提到的人
+	Users  map[int]*ent.User // 流水里提到的人
 	Anon   map[int]int       // 流水里提到的、在匿名主题里的楼层：楼层 ID → 主题 ID（打赏的对方显示成代号）
 	Posts  map[int]*ent.Post // 流水里提到的楼层（带主题），删掉的不在
 	More   bool
@@ -109,7 +109,7 @@ func (d WalletData) previewClass(f forum.Frame) string {
 }
 
 // coinLogText 是一条流水说的是什么。打赏的是匿名主题里的楼层时，对方写成他在那个主题里的代号。
-func coinLogText(ctx context.Context, l *ent.CoinLog, names map[int]string, anon map[int]int) string {
+func coinLogText(ctx context.Context, l *ent.CoinLog, users map[int]*ent.User, anon map[int]int) string {
 	other := func() string {
 		if l.OtherID != nil && l.PostID != nil {
 			if tid, ok := anon[*l.PostID]; ok {
@@ -117,8 +117,8 @@ func coinLogText(ctx context.Context, l *ent.CoinLog, names map[int]string, anon
 			}
 		}
 		if l.OtherID != nil {
-			if n, ok := names[*l.OtherID]; ok {
-				return n
+			if u := users[*l.OtherID]; u != nil {
+				return userName(ctx, u)
 			}
 		}
 		return i18n.T(ctx, "coinlog.someone")

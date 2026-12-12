@@ -165,7 +165,7 @@ func (s *Server) liveStream(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	sub, status := s.live.subscribe(client(ctx).ip, topics...)
+	sub, status := s.live.subscribe(ipKey(client(ctx).ip), topics...)
 	if sub == nil {
 		// 浏览器的 EventSource 收到不是 200 的响应就不再重连，页面当作没有实时推送。
 		http.Error(w, http.StatusText(status), status)

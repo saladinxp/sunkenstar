@@ -263,6 +263,11 @@ func (ss *syncServer) stop() {
 		ss.st.KeyHash, ss.st.KeyExpires = "", time.Time{}
 		ss.saveLocked()
 	}
+	if ss.src != nil {
+		src := ss.src
+		ss.src, ss.cursor = nil, 0
+		go src.DB.Close() // 不用了的连接还给数据库；要等正在读的读完，不在这里等
+	}
 }
 
 func (ss *syncServer) finish(movedTo string) error {

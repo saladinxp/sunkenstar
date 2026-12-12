@@ -36,7 +36,7 @@ func (s *Server) checkin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	toast := views.CheckinToast(res, errKey)
-	if s.skinOf(r) == "tide" && fromListPage(r) {
+	if s.skinOf(r) == "tide" && s.fromListPage(r) {
 		// 页头签到时侧栏的卡也跟着变（不带刚签到的提示，页头已经有了）。
 		toast = templ.Join(toast, views.TideCheckin(me, st, can, views.CheckinNote{}, true))
 	}
@@ -44,12 +44,13 @@ func (s *Server) checkin(w http.ResponseWriter, r *http.Request) {
 }
 
 // fromListPage 表示 HTMX 请求是从首页或者版块页发出来的（潮汐风格这两页的侧栏有签到卡）。
-func fromListPage(r *http.Request) bool {
+func (s *Server) fromListPage(r *http.Request) bool {
 	u, err := url.Parse(r.Header.Get("HX-Current-URL"))
 	if err != nil {
 		return false
 	}
-	return u.Path == "/" || strings.HasPrefix(u.Path, "/b/")
+	p := strings.TrimPrefix(u.Path, s.base) // 装在子路径下时，浏览器地址栏里带着前缀
+	return p == "" && s.base != "" || p == "/" || strings.HasPrefix(p, "/b/")
 }
 
 func checkinErrKey(err error) string {

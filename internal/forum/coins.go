@@ -169,26 +169,15 @@ func (s *Service) CoinLogs(ctx context.Context, userID, page int) ([]*ent.CoinLo
 	return logs, more, nil
 }
 
-// CoinNames 是流水里提到的人（打赏的另一方、调整余额的管理员）：用户 ID → 用户名。
-func (s *Service) CoinNames(ctx context.Context, logs []*ent.CoinLog) (map[int]string, error) {
+// CoinUsers 是流水里提到的人（打赏的另一方、调整余额的管理员）：用户 ID → 用户，见 UsersByID。
+func (s *Service) CoinUsers(ctx context.Context, logs []*ent.CoinLog) (map[int]*ent.User, error) {
 	var ids []int
 	for _, l := range logs {
 		if l.OtherID != nil {
 			ids = append(ids, *l.OtherID)
 		}
 	}
-	names := map[int]string{}
-	if len(ids) == 0 {
-		return names, nil
-	}
-	us, err := s.db.User.Query().Where(user.IDIn(ids...)).Select(user.FieldID, user.FieldUsername).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, u := range us {
-		names[u.ID] = u.Username
-	}
-	return names, nil
+	return s.UsersByID(ctx, ids)
 }
 
 // CoinPosts 是 viewer 看流水时里面提到的楼层（打赏、沉星）：楼层 ID → 楼层（带主题）。删掉的、他看不到的楼层不在里面。

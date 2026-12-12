@@ -273,10 +273,11 @@ templ banSection(d UserData) {
 						<dt>{ i18n.T(ctx, "ban.reason_label") }</dt>
 						<dd>{ d.Ban.Reason }</dd>
 					}
-					if d.BanBy != "" {
+					if d.BanBy != nil {
 						<dt>{ i18n.T(ctx, "ban.by_label") }</dt>
 						<dd>
-							<a href={ userURL(d.BanBy) }>{ d.BanBy }</a>
+							@userLink(d.BanBy)
+							{ " " }
 							if d.Ban.At != nil {
 								<span class="muted">· { bakTime(*d.Ban.At) }</span>
 							}

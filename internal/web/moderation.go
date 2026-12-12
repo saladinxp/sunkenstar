@@ -309,7 +309,7 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 			return v, err
 		}
 	}
-	v.Names, err = s.svc.UserNames(ctx, ids)
+	v.Users, err = s.svc.UsersByID(ctx, ids)
 	return v, err
 }
 
@@ -424,12 +424,12 @@ func (s *Server) bans(w http.ResponseWriter, r *http.Request) {
 			ids = append(ids, *u.BanBy)
 		}
 	}
-	names, err := s.svc.UserNames(ctx, ids)
+	by, err := s.svc.UsersByID(ctx, ids)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	d := views.BansData{Users: users, Names: names, Me: currentUser(ctx)}
+	d := views.BansData{Users: users, By: by, Me: currentUser(ctx)}
 	s.render(w, r, http.StatusOK, views.BansPage(s.page(r, i18n.T(ctx, "mod.tab.bans")), d))
 }
 

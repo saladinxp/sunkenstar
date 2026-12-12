@@ -186,16 +186,20 @@ func (s *Service) SetFollow(ctx context.Context, u, target *ent.User, on bool) e
 			return err
 		})
 	}
-	blocking, blockedBy, err := s.blockPair(ctx, u.ID, target.ID)
-	switch {
-	case err != nil:
-		return err
-	case blocking:
-		return ErrBlocked
-	case blockedBy:
-		return ErrBlockedBy
-	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
+		// 两个人都锁住再查：不然对方正好在屏蔽他，屏蔽时清掉的关注又会被加回来（见 SetBlock）。
+		if err := s.lockUser(ctx, tx, u.ID, target.ID); err != nil {
+			return err
+		}
+		blocking, blockedBy, err := blockPair(ctx, tx.Client(), u.ID, target.ID)
+		switch {
+		case err != nil:
+			return err
+		case blocking:
+			return ErrBlocked
+		case blockedBy:
+			return ErrBlockedBy
+		}
 		return ignoreConflict(tx.Follow.Create().SetFollowerID(u.ID).SetFolloweeID(target.ID).SetCreatedAt(s.Now()).
 			OnConflictColumns(follow.FieldFollowerID, follow.FieldFolloweeID).DoNothing().
 			Exec(ctx))
@@ -341,8 +345,8 @@ func (s *Service) IsBlocking(ctx context.Context, userID, target int) (bool, err
 }
 
 // blockPair 返回 a 有没有屏蔽 b、b 有没有屏蔽 a。
-func (s *Service) blockPair(ctx context.Context, a, b int) (aBlocksB, bBlocksA bool, err error) {
-	bs, err := s.db.Block.Query().Where(block.Or(
+func blockPair(ctx context.Context, db *ent.Client, a, b int) (aBlocksB, bBlocksA bool, err error) {
+	bs, err := db.Block.Query().Where(block.Or(
 		block.And(block.UserID(a), block.BlockedID(b)),
 		block.And(block.UserID(b), block.BlockedID(a)),
 	)).All(ctx)

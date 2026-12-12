@@ -83,6 +83,24 @@ func checkReplyOnly(t *ent.Thread, userID int, body, old string) error {
 	return FormError{"body": "err.hide_off"}
 }
 
+// dropHiddenHits 从搜索命中的楼层里去掉只在回复可见的内容里才有关键词的，先后不变。
+func (s *Service) dropHiddenHits(ctx context.Context, terms []string, ids []int) ([]int, error) {
+	drop := map[int]bool{}
+	for part := range slices.Chunk(ids, 5000) {
+		ps, err := s.db.Post.Query().
+			Where(post.IDIn(part...), post.BodyHTMLContains(markdown.ReplyOnlyTag)).
+			WithThread().
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range ps {
+			drop[p.ID] = !visibleHit(p, terms)
+		}
+	}
+	return slices.DeleteFunc(ids, func(id int) bool { return drop[id] }), nil
+}
+
 // visibleHit 表示搜索命中的楼层 p 露在外面的部分也命中：只有回复可见的内容里才有那个词的，不算搜到。
 func visibleHit(p *ent.Post, terms []string) bool {
 	if !markdown.HasReplyOnly(p.BodyHTML) {

@@ -78,7 +78,7 @@ const maxReason = 200 // 处罚理由、举报说明最多多少个字
 // CanRestrict 表示 actor 能不能处罚 target：版主能处理普通成员，管理员还能处理版主；
 // 谁都不能处理管理员，也不能处理自己。
 func CanRestrict(actor, target *ent.User) bool {
-	if !CanModerate(actor) || target == nil || actor.ID == target.ID {
+	if !CanModerate(actor) || target == nil || IsDeleted(target) || actor.ID == target.ID {
 		return false
 	}
 	switch target.Role {

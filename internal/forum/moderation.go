@@ -84,18 +84,18 @@ func (s *Service) PostWithThread(ctx context.Context, id int) (*ent.Post, *ent.T
 	return p, t, nil
 }
 
-// UserNames 返回一批用户的用户名（页面上显示"谁删除的"用）。
-func (s *Service) UserNames(ctx context.Context, ids []int) (map[int]string, error) {
-	out := map[int]string{}
+// UsersByID 返回一批用户，只有用户名和是不是注销了（页面上显示"谁删除的""谁封禁的"用）。
+func (s *Service) UsersByID(ctx context.Context, ids []int) (map[int]*ent.User, error) {
+	out := map[int]*ent.User{}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	us, err := s.db.User.Query().Where(user.IDIn(ids...)).Select(user.FieldUsername).All(ctx)
+	us, err := s.db.User.Query().Where(user.IDIn(ids...)).Select(user.FieldUsername, user.FieldDeletedAt).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, u := range us {
-		out[u.ID] = u.Username
+		out[u.ID] = u
 	}
 	return out, nil
 }

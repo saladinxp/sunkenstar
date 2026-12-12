@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -104,6 +105,28 @@ func subCrawl(t *testing.T, e *env, c *http.Client, start string, limit int) int
 		}
 	}
 	return n
+}
+
+// 潮汐风格在页头签到时侧栏的卡跟着变：浏览器报的当前地址带着子路径，也要认得出是首页和版块页。
+func TestSubPathCheckin(t *testing.T) {
+	e := newEnvArgs(t, "--base-url", subBase)
+	for i, tc := range []struct {
+		page string
+		card bool
+	}{{"/", true}, {"/b/chat?sort=new", true}, {"/t/1", false}, {"", true}} {
+		c := e.client(true)
+		name := "user" + strconv.Itoa(i)
+		e.do(c, "POST", "/forum/register", url.Values{"username": {name}, "email": {name + "@example.com"}, "password": {"password-1"}}, nil)
+		e.do(c, "GET", "/forum/skin/tide?next=/", nil, nil)
+		res, body := e.do(c, "POST", "/forum/checkin", url.Values{}, map[string]string{
+			"HX-Request": "true", "HX-Target": "checkin-slot", "HX-Current-URL": subBase + tc.page,
+		})
+		expect(t, res, http.StatusOK)
+		contains(t, tc.page, body, `class="checkin-toast"`)
+		if got := strings.Contains(body, `id="tide-checkin" hx-swap-oob="true"`); got != tc.card {
+			t.Errorf("在 %q 签到，侧栏的卡 %v，应为 %v", tc.page, got, tc.card)
+		}
+	}
 }
 
 // subUpload 往 /forum/upload 传一张图（测试里的 e.upload 不带前缀，Cookie 带不上）。

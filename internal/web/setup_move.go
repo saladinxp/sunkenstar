@@ -291,8 +291,11 @@ const setupFieldsMax = 64 << 10
 // 文件框在表单最后，读到它的时候前面的安装码已经读到了：安装码不对就不收文件，免得被人拿来塞满硬盘。
 // 返回临时文件的路径（没选文件时为空），调用方负责删掉。
 func (s *Setup) readUpload(w http.ResponseWriter, r *http.Request) (string, error) {
-	// 备份文件可能很大，传得慢：这个请求不受服务器读超时的限制。
-	_ = http.NewResponseController(w).SetReadDeadline(time.Time{})
+	// 备份文件可能很大，传得慢：这个请求不受服务器读超时的限制。写超时也是从收到请求头开始算的，
+	// 不去掉的话，传了一分钟以上的文件收完了也回不了话，浏览器只看到连接断开。
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Time{})
+	_ = rc.SetWriteDeadline(time.Time{})
 	mr, err := r.MultipartReader()
 	if err != nil {
 		return "", err

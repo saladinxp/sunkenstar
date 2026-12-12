@@ -520,8 +520,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	if _, err := c.Mailer(); err != nil {
 		return nil, err
 	}
-	for _, p := range []*string{&c.OAuthQQID, &c.OAuthQQSecret, &c.OAuthWeChatID, &c.OAuthWeChatSecret, &c.OAuthGitHubID, &c.OAuthGoogleID, &c.OAuthDiscordID, &c.TurnstileSiteKey, &c.TurnstileSecret,
-		&c.AIProvider, &c.AIURL, &c.AIKey, &c.AIModel, &c.SMSProvider, &c.SMSKeyID, &c.SMSKeySecret, &c.SMSSign, &c.SMSTemplate, &c.SMSAppID, &c.SMSParams} {
+	for _, p := range []*string{&c.OAuthQQID, &c.OAuthQQSecret, &c.OAuthWeChatID, &c.OAuthWeChatSecret, &c.OAuthGitHubID, &c.OAuthGitHubSecret, &c.OAuthGoogleID, &c.OAuthGoogleSecret, &c.OAuthDiscordID, &c.OAuthDiscordSecret, &c.TurnstileSiteKey, &c.TurnstileSecret,
+		&c.AIProvider, &c.AIURL, &c.AIKey, &c.AIModel, &c.SMSProvider, &c.SMSKeyID, &c.SMSKeySecret, &c.SMSSign, &c.SMSTemplate, &c.SMSAppID, &c.SMSParams,
+		&c.S3AccessKey, &c.S3SecretKey, &c.BackupS3AccessKey, &c.BackupS3SecretKey} {
 		*p = strings.TrimSpace(*p)
 	}
 	if err := c.checkOAuth(); err != nil {

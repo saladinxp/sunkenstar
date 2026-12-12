@@ -104,6 +104,55 @@ func TestSearch(t *testing.T) {
 }
 
 // TestSearchSpan 测时间范围：内容按楼层的时间，只搜标题按主题的时间；和页面上能选的几项。
+// 只在回复可见的内容里命中的楼层拿掉以后要往后补：第一页照样是满的，最后一页不会是空的，
+// 也看不出藏起来的内容里有那个词。
+func TestSearchHiddenPaging(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		_, b := setup(t, s)
+		alice := register(t, s, "alice")
+		openHide(t, s, b, true)
+		th, err := s.CreateThread(ctx, alice, b.ID, "资源", "一楼")
+		if err != nil {
+			t.Fatal(err)
+		}
+		say := func(n int, body string) {
+			t.Helper()
+			for range n {
+				if _, err := s.Reply(ctx, alice, th.ID, body, 0); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		const hid = "下面是地址\n\n:::hide 地址\n暗号在这\n:::"
+		pages := func(want ...int) {
+			t.Helper()
+			for i, n := range want {
+				ps, _, more, err := s.Search(ctx, forum.SearchOptions{Query: "暗号", Page: i + 1})
+				if err != nil || len(ps) != n || more != (i < len(want)-1) {
+					t.Fatalf("第 %d 页 %d 条，后面还有 %v，%v；应为 %d 条", i+1, len(ps), more, err, n)
+				}
+			}
+		}
+		both := func(want ...int) {
+			t.Helper()
+			pages(want...)
+			if ok, err := s.EnsureSearchIndex(ctx, func() {}); err != nil {
+				t.Fatal(err)
+			} else if ok {
+				pages(want...)
+			}
+		}
+		say(3, hid)
+		say(forum.SearchPerPage, "露在外面的暗号")
+		both(forum.SearchPerPage) // 后面三条只在藏起来的内容里有，不该有第二页
+		say(forum.SearchPerPage+5, hid)
+		both(forum.SearchPerPage) // 前面夹着一整页藏起来的，第一页照样是满的
+		say(2, "又一条暗号")
+		both(forum.SearchPerPage, 2)
+	})
+}
+
 func TestSearchSpan(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()

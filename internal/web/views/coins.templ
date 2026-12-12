@@ -216,7 +216,7 @@ templ frameCard(d WalletData, f forum.Frame) {
 templ coinLogRow(d WalletData, l *ent.CoinLog) {
 	<li class="cl-row">
 		<p class="cl-what">
-			<span>{ coinLogText(ctx, l, d.Names, d.Anon) }</span>
+			<span>{ coinLogText(ctx, l, d.Users, d.Anon) }</span>
 			if p := d.coinLogPost(l); p != nil {
 				<a class="cl-post" href={ floorURL(p.ThreadID, p.Floor) }>{ p.Edges.Thread.Title } · { floorLabel(ctx, p.Floor) }</a>
 			} else if l.Reason == "admin" && l.Note != "" {

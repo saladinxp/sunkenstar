@@ -550,3 +550,27 @@ func TestThumb(t *testing.T) {
 		}
 	}
 }
+
+// 图床让跳转到别的地方时不跟过去：自己填的密钥头（X-API-Key 这类）会被一起带给那边。
+func TestHostNoRedirect(t *testing.T) {
+	leaked := false
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		leaked = true
+		_, _ = io.WriteString(w, `{"url":"https://img.example.com/i/abc.jpg"}`)
+	}))
+	defer other.Close()
+	for _, code := range []int{http.StatusFound, http.StatusTemporaryRedirect} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, other.URL+"/new?token=1", code)
+		}))
+		h := &Host{URL: srv.URL, Header: http.Header{"X-Api-Key": {"secret"}}, Result: "url"}
+		_, err := h.Put(context.Background(), "2026/12/0123456789abcdef0123456789abcdef.jpg", []byte("jpeg!"))
+		srv.Close()
+		if leaked {
+			t.Fatalf("%d：跟着跳过去了", code)
+		}
+		if err == nil || !strings.Contains(err.Error(), other.URL+"/new") || strings.Contains(err.Error(), "token") {
+			t.Errorf("%d：该说清楚跳到哪里：%v", code, err)
+		}
+	}
+}

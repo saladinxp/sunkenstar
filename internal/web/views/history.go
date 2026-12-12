@@ -66,7 +66,7 @@ func (d HistoryData) editor(ctx context.Context, v VersionView) Who {
 		u = &ent.User{ID: v.EditorID}
 	}
 	if d.byMod(v) {
-		return Who{Name: authorName(u), User: u}
+		return who(ctx, nil, u)
 	}
 	return who(ctx, d.Thread, u)
 }

@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"image/color"
@@ -163,6 +164,24 @@ func TestSyncMove(t *testing.T) {
 	key := strings.TrimPrefix(up.URL, "/uploads/")
 	if _, err := os.Stat(filepath.Join(n.uploads, filepath.FromSlash(key))); err != nil {
 		t.Fatalf("图片没有补过去：%v", err)
+	}
+
+	// 新站上大小不对的图（比如写到一半硬盘满了）重新下载，已经好的不再下。
+	path := filepath.Join(n.uploads, filepath.FromSlash(key))
+	good, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, good[:len(good)/2], 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []int{1, 0} {
+		if got, _, err := n.job.Client.FetchUploads(ctx, n.uploads); err != nil || got != want {
+			t.Fatalf("补了 %d 张，%v，应为 %d 张", got, err, want)
+		}
+	}
+	if b, _ := os.ReadFile(path); !bytes.Equal(b, good) {
+		t.Error("坏了一半的图没有换成好的")
 	}
 
 	// 旧站：整站跳转到新地址，路径和查询串不变；读用 301，写用 308；健康检查照常。

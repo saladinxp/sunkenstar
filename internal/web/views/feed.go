@@ -110,7 +110,7 @@ func (a *Atom) touch(t time.Time) {
 func (h FeedHead) author(ctx context.Context, t *ent.Thread, u *ent.User) atomAuthor {
 	w := who(ctx, t, u)
 	a := atomAuthor{Name: w.Name}
-	if w.User != nil {
+	if w.User != nil && !w.Gone {
 		a.URI = h.Origin + userURL(w.User.Username)
 	}
 	return a

@@ -144,11 +144,26 @@ func (m *Maker) check(tok, answer, place string, burn bool) error {
 	}
 	if burn || !right {
 		m.used[t.id] = t.at
+		m.trim()
 	}
 	if !right {
 		return ErrWrong
 	}
 	return nil
+}
+
+// maxUsed 是最多记住多少个用过的编号（几 MB）。每个 IP 要图的次数有限制，平时差得很远；
+// 有人用成千上万个 IP 来刷时才会到。
+const maxUsed = 100_000
+
+// trim 在记得太多时随便忘掉几个：最多是有人碰巧能把一张图再用一次，不能让内存一直涨。
+func (m *Maker) trim() {
+	for id := range m.used {
+		if len(m.used) <= maxUsed {
+			return
+		}
+		delete(m.used, id)
+	}
 }
 
 // sweep 清掉过期的编号：过期的图本来就不能用，不用再记着。每分钟最多清一遍。

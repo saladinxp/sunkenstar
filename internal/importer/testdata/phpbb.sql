@@ -135,19 +135,23 @@ INSERT INTO phpbb_banlist (ban_userid, ban_start, ban_end, ban_exclude) VALUES (
 
 -- 版块：分类、注册用户通过角色能看的、只有管理员能看的、游客直接能看的、有密码的、链接
 INSERT INTO phpbb_forums (forum_id, parent_id, left_id, right_id, forum_name, forum_desc, forum_desc_uid, forum_password, forum_type) VALUES
- (1, 0, 1, 12, 'Category', '', '', '', 0),
+ (1, 0, 1, 16, 'Category', '', '', '', 0),
  (2, 1, 2, 3, 'General &amp; Chat', '<t>Talk about <B><s>[b]</s>anything<e>[/b]</e></B></t>', '', '', 1),
  (3, 1, 4, 5, 'Staff', '', '', '', 1),
  (4, 1, 6, 7, 'Read only', '[i:zz12]old style[/i:zz12] desc', 'zz12', '', 1),
  (5, 1, 8, 9, 'Locked room', '', '', 'secret', 1),
- (6, 1, 10, 11, 'Our site', '', '', '', 2);
+ (6, 1, 10, 11, 'Our site', '', '', '', 2),
+ (7, 1, 12, 13, 'Members', '', '', '', 1),
+ (8, 1, 14, 15, 'Never', '', '', '', 1);
 INSERT INTO phpbb_acl_options (auth_option_id, auth_option, is_local) VALUES (9, 'f_list', 1), (10, 'f_read', 1);
 INSERT INTO phpbb_acl_roles_data (role_id, auth_option_id, auth_setting) VALUES (15, 9, 1), (15, 10, 1), (16, 9, 1), (16, 10, 0);
 INSERT INTO phpbb_acl_groups (group_id, forum_id, auth_option_id, auth_role_id, auth_setting) VALUES
  (2, 2, 0, 15, 0), (5, 2, 0, 15, 0),
  (5, 3, 0, 15, 0), (2, 3, 0, 16, 0),
  (1, 4, 10, 0, 1),
- (2, 5, 0, 15, 0);
+ (2, 5, 0, 15, 0),
+ (1, 7, 0, 15, 0), (1, 7, 10, 0, 0), (2, 7, 0, 15, 0),
+ (1, 8, 10, 0, 0), (2, 8, 0, 15, 0), (2, 8, 10, 0, 0);
 
 -- 主题：置顶的、不公开版块的、锁了的、移动留下的影子、软删除的
 INSERT INTO phpbb_topics (topic_id, forum_id, topic_visibility, topic_title, topic_poster, topic_time, topic_status, topic_type, topic_moved_id) VALUES

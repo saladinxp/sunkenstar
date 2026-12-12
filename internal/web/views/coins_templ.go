@@ -1586,7 +1586,7 @@ func coinLogRow(d WalletData, l *ent.CoinLog) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var89 string
-		templ_7745c5c3_Var89, templ_7745c5c3_Err = templ.JoinStringErrs(coinLogText(ctx, l, d.Names, d.Anon))
+		templ_7745c5c3_Var89, templ_7745c5c3_Err = templ.JoinStringErrs(coinLogText(ctx, l, d.Users, d.Anon))
 		if templ_7745c5c3_Err != nil {
 			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/views/coins.templ`, Line: 219, Col: 47}
 		}

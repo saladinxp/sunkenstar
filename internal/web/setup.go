@@ -562,7 +562,7 @@ func (s *Setup) submit(w http.ResponseWriter, r *http.Request) {
 	}()
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		// 上传备份文件：先限流再收文件。
-		if !s.limit.allow(client(r.Context()).ip) {
+		if !s.limit.allow(ipKey(client(r.Context()).ip)) {
 			d := s.data(r, false)
 			d.Mode, d.Errors = "file", map[string]string{"form": "err.rate_limited"}
 			s.render(w, r, http.StatusTooManyRequests, d)
@@ -582,7 +582,7 @@ func (s *Setup) submit(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		if !s.limit.allow(client(r.Context()).ip) {
+		if !s.limit.allow(ipKey(client(r.Context()).ip)) {
 			f := s.readForm(r)
 			f.Errors = map[string]string{"form": "err.rate_limited"}
 			s.render(w, r, http.StatusTooManyRequests, f.SetupData)
@@ -752,7 +752,7 @@ func (s *Setup) testDB(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write([]byte(buf.String()))
 	}
-	if !s.limit.allow(client(ctx).ip) {
+	if !s.limit.allow(ipKey(client(ctx).ip)) {
 		show(false, i18n.T(ctx, "err.rate_limited"), "")
 		return
 	}

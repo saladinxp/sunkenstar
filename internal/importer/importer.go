@@ -52,6 +52,7 @@ type Board struct {
 	Name        string
 	Description string
 	Section     string // 在旧论坛的哪个分区（Discuz 的分区、phpBB 的分类），没有时空着
+	Members     bool   // 要登录才能看：导进来也是登录才能看
 	Private     bool   // 不是所有人都能看：默认不导入；要导入的话，导进来只有版主看得到，免得把内部讨论公开出去
 }
 
@@ -597,10 +598,13 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 		case "boards":
 			slices.SortFunc(kept, func(a, b *boardRow) int { return cmp.Compare(a.ID, b.ID) })
 			for _, b := range kept {
-				// 不公开的版块导进来还是不公开：只有版主看得到，管理员想放开再去后台改。
+				// 不公开的版块导进来还是不公开：只有版主看得到，管理员想放开再去后台改。要登录才能看的照旧。
 				view := "all"
-				if b.Private {
+				switch {
+				case b.Private:
 					view = "staff"
+				case b.Members:
+					view = "members"
 				}
 				if err := pw.Row(b.ID, now, now, b.Slug, b.Name, b.Description, b.position, b.section, b.threads, view); err != nil {
 					return nil, err
@@ -673,10 +677,12 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 			}
 			// 改了 slug 的版块（比如中文的 Flarum 标签）：旧地址 /t/原slug 照样能跳过来。
 			if len(renamedSlugs) > 0 {
-				if b, err := json.Marshal(renamedSlugs); err == nil && len(b) <= 4000 {
-					if err := pw.Row(2, SlugsSetting, string(b), now); err != nil {
-						return nil, err
-					}
+				b, err := json.Marshal(renamedSlugs)
+				if err != nil {
+					return nil, err
+				}
+				if err := pw.Row(2, SlugsSetting, string(b), now); err != nil {
+					return nil, err
 				}
 			}
 		}

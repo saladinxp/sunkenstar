@@ -184,14 +184,16 @@ func (s *Service) Vote(ctx context.Context, u *ent.User, threadID int, optionIDs
 		return FormError{"poll": "err.poll_pick"}
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
-		// 先改一下这一行（票数不变），给投票加锁：PostgreSQL 锁到事务结束，同一个人同时投两次也不会多算；
-		// SQLite 整个事务本来就是串行的。
-		n, err := tx.Poll.Update().Where(poll.ThreadID(threadID)).AddVoters(0).Save(ctx)
+		// 先锁住这个投票：同一个人同时投两次也不会多算。
+		id, err := tx.Poll.Query().Where(poll.ThreadID(threadID)).OnlyID(ctx)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
+		}
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			return ErrNotFound
+		if err := s.lockRows(ctx, tx, poll.Table, forNoKeyUpdate, id); err != nil {
+			return err
 		}
 		p, err := tx.Poll.Query().Where(poll.ThreadID(threadID)).WithThread().WithOptions().Only(ctx)
 		if err != nil {
