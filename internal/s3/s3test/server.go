@@ -35,6 +35,9 @@ type Server struct {
 	Fail     map[string]int
 	failLeft map[string]int // 这个开头的还要失败几次；没有就是一直失败
 	Requests []string
+
+	holdPrefix string
+	hold       chan struct{} // 不为空时，以 holdPrefix 开头的请求等它关了再处理
 }
 
 type object struct {
@@ -109,6 +112,20 @@ func (s *Server) SetFailTimes(prefix string, status, n int) {
 	s.failLeft[prefix] = n
 }
 
+// Hold 让以 prefix 开头的请求停住，调用返回的函数以后才接着处理。用来测"正在传的时候"。
+func (s *Server) Hold(prefix string) (release func()) {
+	ch := make(chan struct{})
+	s.mu.Lock()
+	s.holdPrefix, s.hold = prefix, ch
+	s.mu.Unlock()
+	return sync.OnceFunc(func() {
+		s.mu.Lock()
+		s.hold = nil
+		s.mu.Unlock()
+		close(ch)
+	})
+}
+
 // Count 数一数以 prefix 开头的请求来过几次。
 func (s *Server) Count(prefix string) int {
 	s.mu.Lock()
@@ -148,7 +165,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	var hold chan struct{}
+	if strings.HasPrefix(line, s.holdPrefix) {
+		hold = s.hold
+	}
 	s.mu.Unlock()
+	if hold != nil {
+		<-hold
+	}
 
 	// 核对签名：用收到的请求原样再签一遍，Authorization 要一模一样。
 	auth := r.Header.Get("Authorization")

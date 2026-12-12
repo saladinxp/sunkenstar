@@ -139,12 +139,15 @@ func TestManagerRemote(t *testing.T) {
 
 	// 重新上传。
 	srv.SetFail("PUT", 0)
+	release := srv.Hold("PUT") // 停在上传这一步，不看机器快慢
+	defer release()
 	if err := m.StartSync(); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.StartSync(); !errors.Is(err, ErrBusy) && m.Status().Running {
+	if err := m.StartSync(); !errors.Is(err, ErrBusy) {
 		t.Fatalf("正在上传时应该是 ErrBusy：%v", err)
 	}
+	release()
 	st = waitIdle(t, m)
 	if l := st.Remote.Last; l.Err != "" || l.Uploaded != 1 || l.Deleted != 1 {
 		t.Fatalf("重新上传应该传一个、删一个：%+v", l)
