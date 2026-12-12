@@ -145,14 +145,20 @@ docker compose logs sunkenstar
 
 ### 纯 VPS（systemd）
 
-只要一个程序文件。从 Releases 下载并解压，换成你的域名运行：
+只要一个程序文件。先把域名解析到服务器的 IP，在服务商的防火墙（安全组）里放行 80 和 443 端口，再从 Releases 下载、解压，运行：
 
 ```bash
-sudo ./sunkenstar install --domain forum.example.com
+sudo ./sunkenstar install
 ```
 
-它会把论坛装成开机自动启动的服务，然后告诉你剩下的两步：把域名转发过来（Caddy 的几行配置直接打印出来，照着贴），再打开带安装码的地址填站名和管理员账号。8080 端口被占了就加上 `--port 8090`；域名也可以先不写，在安装向导里填。
+它先问两句：
 
+1. **论坛的域名**：填 `forum.example.com` 这样的；装在子路径下写成 `example.com/forum`。还没有域名就直接回车，以后在安装向导里填。
+2. **要不要顺便装好 Caddy**：直接回车就是要。它从系统自带的软件源装 [Caddy](https://caddyserver.com/)（Ubuntu 24.04、Debian 12 或者更新的才有），把域名转发给论坛，自动申请和续期 HTTPS 证书。Caddy 原来的配置不动，只在后面加上论坛的几行；加了以后起不来就退回原样。80 或 443 端口已经被 Nginx、面板这些占着的时候不问，会告诉你要转发到哪里。
+
+然后把论坛装成开机自动启动的服务，打印一个带安装码的网址。用浏览器打开它，填站名和管理员账号就装好了。在这之前域名填错了，再运行一次重新填就行。
+
+- 不想它问（写在脚本里）：`sudo ./sunkenstar install --domain forum.example.com </dev/null`，这样不装 Caddy，转发要自己设。8080 端口被占了就加上 `--port 8090`。
 - 程序在 `/opt/sunkenstar`（`/usr/local/bin/sunkenstar` 是指向它的链接），配置在 `/etc/sunkenstar/sunkenstar.env`，数据在 `/var/lib/sunkenstar`，用专门建的系统用户 `sunkenstar` 运行。
 - 用 Nginx 的话照 [`deploy/nginx.conf.example`](deploy/nginx.conf.example) 写；Caddy 的完整示例是 [`deploy/Caddyfile.example`](deploy/Caddyfile.example)。
 - 以后在论坛后台在线升级。拿新的程序文件再运行一次 `install` 就是手动升级，配置和数据不动。
