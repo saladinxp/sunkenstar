@@ -144,8 +144,9 @@ func (s *Service) LoadVisits(ctx context.Context) error {
 	if s.gate.Frozen() {
 		return nil
 	}
-	_, err = s.db.DayStat.Update().Where(daystat.DayNEQ(today), daystat.StateNotNil()).ClearState().Save(ctx)
-	return err
+	return s.tx(ctx, func(tx *ent.Tx) error {
+		return tx.DayStat.Update().Where(daystat.DayNEQ(today), daystat.StateNotNil()).ClearState().Exec(ctx)
+	})
 }
 
 // Visit 记一次打开页面。who 是认访客用的（IP 加浏览器标识），登录了的按账号认，换了网络也算一个人。
@@ -226,21 +227,23 @@ func (s *Service) SaveVisits(ctx context.Context) error {
 
 // saveDay 写一天的数字。done 表示那天过完了，草稿不要了。
 func (s *Service) saveDay(ctx context.Context, n DayCount, state []byte, done bool) error {
-	up := s.db.DayStat.Update().Where(daystat.Day(n.Day)).SetViews(n.Views).SetVisitors(n.Visitors).SetMembers(n.Members)
-	if done {
-		up.ClearState()
-	} else {
-		up.SetState(state)
-	}
-	changed, err := up.Save(ctx)
-	if err != nil || changed > 0 {
-		return err
-	}
-	add := s.db.DayStat.Create().SetDay(n.Day).SetViews(n.Views).SetVisitors(n.Visitors).SetMembers(n.Members)
-	if !done {
-		add.SetState(state)
-	}
-	return add.Exec(ctx)
+	return s.tx(ctx, func(tx *ent.Tx) error {
+		up := tx.DayStat.Update().Where(daystat.Day(n.Day)).SetViews(n.Views).SetVisitors(n.Visitors).SetMembers(n.Members)
+		if done {
+			up.ClearState()
+		} else {
+			up.SetState(state)
+		}
+		changed, err := up.Save(ctx)
+		if err != nil || changed > 0 {
+			return err
+		}
+		add := tx.DayStat.Create().SetDay(n.Day).SetViews(n.Views).SetVisitors(n.Visitors).SetMembers(n.Members)
+		if !done {
+			add.SetState(state)
+		}
+		return add.Exec(ctx)
+	})
 }
 
 // VisitsToday 是今天到现在的访问数字。
