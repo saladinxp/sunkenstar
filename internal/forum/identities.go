@@ -215,6 +215,9 @@ func (s *Service) RegisterIdentity(ctx context.Context, in Identity, username, e
 	if !validEmail(email) {
 		fe["email"] = "err.email_invalid"
 	}
+	if err := s.checkRegisterRules(ctx, fe, username, email); err != nil {
+		return nil, err
+	}
 	if len(fe) > 0 {
 		return nil, fe
 	}

@@ -157,6 +157,7 @@ type CheckinState struct {
 	Today  bool // 今天签过了
 	Streak int  // 现在的连续天数：昨天或今天签过才算数，断了是 0
 	Total  int  // 累计天数
+	Next   int  // 今天签到能得多少经验
 }
 
 // CheckinStateOf 返回 u 的签到情况（只看用户表上缓存的那几个字段，不查库）。
@@ -169,6 +170,7 @@ func (s *Service) CheckinStateOf(u *ent.User) CheckinState {
 	if st.Today || (u.CheckinDay != "" && u.CheckinDay == yesterday(today)) {
 		st.Streak = u.CheckinStreak
 	}
+	st.Next = s.Points().CheckinExp(st.Streak + 1)
 	return st
 }
 
@@ -187,9 +189,6 @@ type CheckinResult struct {
 	Coins   int   // 这次得了多少星砂（签到的，加上升级奖励）
 	Balance int   // 签到以后的星砂余额
 }
-
-// CheckinExp 是连续签到第 streak 天得的经验。
-func CheckinExp(streak int) int { return ExpCheckin + min(max(streak-1, 0), ExpStreakBonus) }
 
 // Checkin 每日签到。今天签过了返回 ErrCheckedIn，被禁言时返回 ErrMuted。
 func (s *Service) Checkin(ctx context.Context, u *ent.User) (CheckinResult, error) {
@@ -218,7 +217,8 @@ func (s *Service) Checkin(ctx context.Context, u *ent.User) (CheckinResult, erro
 		if cur.CheckinDay != "" && cur.CheckinDay == yesterday(today) {
 			streak = cur.CheckinStreak + 1
 		}
-		exp := CheckinExp(streak)
+		pts := s.Points()
+		exp := pts.CheckinExp(streak)
 		if err := tx.Checkin.Create().
 			SetUserID(u.ID).SetDay(today).SetStreak(streak).SetExp(exp).SetCreatedAt(now).
 			Exec(ctx); err != nil {
@@ -241,14 +241,11 @@ func (s *Service) Checkin(ctx context.Context, u *ent.User) (CheckinResult, erro
 		if err := s.checkinBadges(ctx, tx, u.ID, streak, now); err != nil {
 			return err
 		}
-		coins := CheckinCoins(streak)
-		if _, err := s.changeCoins(ctx, tx, u.ID, CoinCheckin, coinlog.ReasonCheckin, coinEntry{}, now); err != nil {
+		if _, err := s.changeCoins(ctx, tx, u.ID, pts.CoinCheckin, coinlog.ReasonCheckin, coinEntry{}, now); err != nil {
 			return err
 		}
-		if bonus := coins - CoinCheckin; bonus > 0 {
-			if _, err := s.changeCoins(ctx, tx, u.ID, bonus, coinlog.ReasonStreak, coinEntry{note: strconv.Itoa(streak)}, now); err != nil {
-				return err
-			}
+		if _, err := s.changeCoins(ctx, tx, u.ID, pts.weekBonus(streak), coinlog.ReasonStreak, coinEntry{note: strconv.Itoa(streak)}, now); err != nil {
+			return err
 		}
 		lv, err := s.levelCoins(ctx, tx, u.ID, after.Exp, now)
 		if err != nil {
@@ -258,7 +255,7 @@ func (s *Service) Checkin(ctx context.Context, u *ent.User) (CheckinResult, erro
 		if err != nil {
 			return err
 		}
-		res = CheckinResult{Exp: exp, Streak: streak, Total: after.CheckinTotal, Level: LevelOf(after.Exp), Coins: coins + lv, Balance: bal}
+		res = CheckinResult{Exp: exp, Streak: streak, Total: after.CheckinTotal, Level: LevelOf(after.Exp), Coins: pts.CheckinCoins(streak) + lv, Balance: bal}
 		res.LevelUp = res.Level.N > LevelOf(cur.Exp).N
 		u.Exp, u.CheckinDay, u.CheckinStreak, u.CheckinTotal = after.Exp, after.CheckinDay, after.CheckinStreak, after.CheckinTotal
 		u.Coins = bal
@@ -289,7 +286,7 @@ func (s *Service) grantExp(ctx context.Context, tx *ent.Tx, userID int, reason e
 	if len(got) > 0 {
 		used = got[0].Sum
 	}
-	amount = min(amount, ExpDailyPostCap-used)
+	amount = min(amount, s.Points().ExpCap-used)
 	if amount <= 0 {
 		return nil
 	}
@@ -521,9 +518,10 @@ func (s *Service) BackfillExp(ctx context.Context) (int, error) {
 		GroupBy(comment.FieldAuthorID).Aggregate(ent.Count()).Scan(ctx, &comments); err != nil {
 		return 0, err
 	}
-	add(threads, ExpThread)
-	add(replies, ExpReply)
-	add(comments, ExpComment)
+	pts := s.Points()
+	add(threads, pts.ExpThread)
+	add(replies, pts.ExpReply)
+	add(comments, pts.ExpComment)
 
 	n := 0
 	now := s.Now()

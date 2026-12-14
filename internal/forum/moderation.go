@@ -174,6 +174,10 @@ func (s *Service) EditPostIn(ctx context.Context, actor *ent.User, postID int, i
 	if err != nil {
 		return nil, err
 	}
+	rules, err := s.Rules(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var p *ent.Post
 	err = s.tx(ctx, func(tx *ent.Tx) error {
 		var t *ent.Thread
@@ -193,6 +197,9 @@ func (s *Service) EditPostIn(ctx context.Context, actor *ent.User, postID int, i
 			}
 			if d := s.EditDenied(actor, t.Edges.Board, site); d != nil {
 				return d
+			}
+			if rules.EditLate(actor, t, p, s.Now()) {
+				return rules.LateErr()
 			}
 		}
 		fe := FormError{}

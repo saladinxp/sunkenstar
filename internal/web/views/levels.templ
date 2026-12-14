@@ -86,7 +86,7 @@ templ tideCheckinCard(lvl forum.Level, st forum.CheckinState, can bool, note Che
 		</p>
 		if can {
 			<form method="post" action="/checkin" hx-post="/checkin" hx-target="#tide-checkin" hx-swap="outerHTML" class="tc-act">
-				<button class="btn btn-primary btn-block" type="submit"><b>{ i18n.T(ctx, "checkin.do") }</b> <span>{ i18n.T(ctx, "tide.checkin_exp", forum.CheckinExp(st.Streak+1)) }</span></button>
+				<button class="btn btn-primary btn-block" type="submit"><b>{ i18n.T(ctx, "checkin.do") }</b> <span>{ i18n.T(ctx, "tide.checkin_exp", st.Next) }</span></button>
 			</form>
 		} else if st.Today {
 			// 按钮和"已签到"宽屏排成一行（"签到 · 经验 +N""今天已签到 · 连续 N 天"），窄屏拆成两行，好和等级放在同一排。
@@ -167,7 +167,7 @@ templ profileLevel(d UserData) {
 
 // levelTable 是个人主页的"等级"标签：20 级一级一格，到过的正常显示，现在这一级框出来，没到的淡一点；
 // 下面写怎么攒经验（数字都来自 forum 里的常量，改了规则这里跟着变）。
-templ levelTable(d UserData) {
+templ levelTable(d UserData, pts forum.Points) {
 	<ol class="lv-grid">
 		for _, n := range levelNums() {
 			<li class={ d.levelCellClass(n) } { trueAttr("aria-current", n == d.level().N)... }>
@@ -192,9 +192,9 @@ templ levelTable(d UserData) {
 	<section class="card lv-how">
 		<h2>{ i18n.T(ctx, "levels.how") }</h2>
 		<ul>
-			<li>{ i18n.T(ctx, "levels.how_checkin", forum.ExpCheckin, forum.ExpStreakBonus) }</li>
-			<li>{ i18n.T(ctx, "levels.how_post", forum.ExpThread, forum.ExpReply, forum.ExpComment) }</li>
-			<li>{ i18n.T(ctx, "levels.how_cap", forum.ExpDailyPostCap) }</li>
+			<li>{ i18n.T(ctx, "levels.how_checkin", pts.ExpCheckin, pts.ExpStreak) }</li>
+			<li>{ i18n.T(ctx, "levels.how_post", pts.ExpThread, pts.ExpReply, pts.ExpComment) }</li>
+			<li>{ i18n.T(ctx, "levels.how_cap", pts.ExpCap) }</li>
 			<li>{ i18n.T(ctx, "levels.how_title", forum.TitleMinLevel, levelName(ctx, forum.TitleMinLevel)) }</li>
 		</ul>
 	</section>

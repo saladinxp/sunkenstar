@@ -1,0 +1,221 @@
+package views
+
+import (
+	"net/url"
+	"strings"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// numberField 是一个数字框，后面跟着单位。
+templ numberField(d NumbersData, name, label, hint, unit string, max int) {
+	@field("n-"+name, label, hint, errText(ctx, d.Errors, name)) {
+		<span class="num-in">
+			<input id={ "n-" + name } name={ name } type="number" inputmode="numeric" min="0" max={ itoa(max) } value={ d.Values[name] } required/>
+			if unit != "" {
+				<span>{ unit }</span>
+			}
+		</span>
+	}
+}
+
+// lineList 是每行一个的名单。
+templ lineList(name, text, label, hint, placeholder, errMsg string) {
+	@field("r-"+name, label, hint, errMsg) {
+		<textarea id={ "r-" + name } name={ name } rows="4" spellcheck="false" autocomplete="off" placeholder={ placeholder }>{ text }</textarea>
+	}
+}
+
+// RegisterRulesPage 是后台的"注册规则"。
+templ RegisterRulesPage(p Page, d RegisterRulesData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "register")
+			<div class="admin-main">
+				<p class="chip-mono">SIGN-UP RULES</p>
+				<h1 class="form-title">{ i18n.T(ctx, "rules.register") }</h1>
+				<p class="inv-intro">
+					{ i18n.T(ctx, "rules.register_intro") }
+					<a href="/admin/invites#mode">{ i18n.T(ctx, "rules.to_mode") }</a>
+				</p>
+				if d.Saved {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
+				}
+				<form method="post" action="/admin/register" class="card rules-form">
+					@lineList("names", d.Names, i18n.T(ctx, "rules.names"), i18n.T(ctx, "rules.names_hint"), "admin*\n*客服*", errText(ctx, d.Errors, "names"))
+					<div class="rules-two">
+						@lineList("mail_deny", d.MailDeny, i18n.T(ctx, "rules.mail_deny"), i18n.T(ctx, "rules.mail_deny_hint"), "mailinator.com", errText(ctx, d.Errors, "mail_deny"))
+						@lineList("mail_only", d.MailOnly, i18n.T(ctx, "rules.mail_only"), i18n.T(ctx, "rules.mail_only_hint"), "qq.com\ngmail.com", errText(ctx, d.Errors, "mail_only"))
+					</div>
+					@field("r-ip", i18n.T(ctx, "rules.per_ip"), i18n.T(ctx, "rules.per_ip_hint"), errText(ctx, d.Errors, "reg_per_ip")) {
+						<span class="num-in">
+							<input id="r-ip" name="reg_per_ip" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxRuleNumber) } value={ d.PerIP } required/>
+							<span>{ i18n.T(ctx, "rules.unit_accounts") }</span>
+						</span>
+					}
+					<div class="form-actions">
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+// PacePage 是后台的"发帖限制"。
+templ PacePage(p Page, d NumbersData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "pace")
+			<div class="admin-main">
+				<p class="chip-mono">POSTING LIMITS</p>
+				<h1 class="form-title">{ i18n.T(ctx, "rules.pace") }</h1>
+				<p class="inv-intro">{ i18n.T(ctx, "rules.pace_intro") }</p>
+				if d.Saved {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "rules.saved") }</p>
+				}
+				<form method="post" action="/admin/pace" class="card rules-form">
+					<div class="rules-two">
+						for _, name := range PaceFields {
+							@numberField(d, name, i18n.T(ctx, "rules."+name), i18n.T(ctx, "rules."+name+"_hint"), i18n.T(ctx, "rules."+name+"_unit"), forum.MaxRuleNumber)
+						}
+					</div>
+					<div class="form-actions">
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+// PointsPage 是后台的"经验和星砂"。
+templ PointsPage(p Page, d NumbersData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "points")
+			<div class="admin-main">
+				<p class="chip-mono">EXP & STARDUST</p>
+				<h1 class="form-title">{ i18n.T(ctx, "points.heading") }</h1>
+				<p class="inv-intro">
+					{ i18n.T(ctx, "points.intro") }
+					<a href={ templ.SafeURL(userURL(p.User.Username) + "?tab=levels") }>{ i18n.T(ctx, "points.to_levels") }</a>
+				</p>
+				if d.Saved {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "points.saved") }</p>
+				}
+				<form method="post" action="/admin/points" class="card rules-form">
+					<h2>{ i18n.T(ctx, "points.exp") }</h2>
+					<div class="rules-two">
+						for _, name := range expFields {
+							@numberField(d, name, i18n.T(ctx, "points."+name), pointHint(ctx, name), "", forum.PointMax(name))
+						}
+					</div>
+					<h2>{ i18n.T(ctx, "points.coin") }</h2>
+					<div class="rules-two">
+						for _, name := range coinFields {
+							@numberField(d, name, i18n.T(ctx, "points."+name), pointHint(ctx, name), "", forum.PointMax(name))
+						}
+					</div>
+					<div class="form-actions">
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+						<button class="btn btn-ghost" type="submit" name="do" value="reset" formnovalidate>{ i18n.T(ctx, "points.reset") }</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+// IPBanPage 是后台的"封 IP"。
+templ IPBanPage(p Page, d IPBanData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "ip")
+			<div class="admin-main">
+				<p class="chip-mono">IP BANS</p>
+				<h1 class="form-title">{ i18n.T(ctx, "ipban.heading") }</h1>
+				<p class="inv-intro">{ i18n.T(ctx, "ipban.intro", d.Mine) }</p>
+				if d.Done == "ban" || d.Done == "unban" {
+					<p class="callout callout-ok" role="status">
+						if d.Done == "ban" {
+							{ i18n.T(ctx, "ipban.done") }
+						} else {
+							{ i18n.T(ctx, "ipban.undone") }
+						}
+					</p>
+				}
+				<form method="post" action="/admin/ip" class="card rules-form">
+					<div class="rules-two">
+						@field("ip-net", i18n.T(ctx, "ipban.net"), i18n.T(ctx, "ipban.net_hint"), errText(ctx, d.Errors, "net")) {
+							<input id="ip-net" name="net" type="text" maxlength="60" value={ d.Net } placeholder="203.0.113.7" spellcheck="false" autocomplete="off" required/>
+						}
+						@field("ip-dur", i18n.T(ctx, "ipban.duration"), "", errText(ctx, d.Errors, "duration")) {
+							<select id="ip-dur" name="duration">
+								for _, dur := range forum.BanDurations {
+									<option value={ dur } selected?={ dur == d.Duration }>{ i18n.T(ctx, "ban.dur."+dur) }</option>
+								}
+							</select>
+						}
+					</div>
+					<fieldset class="ip-kinds">
+						<legend>{ i18n.T(ctx, "ipban.kind") }</legend>
+						<label>
+							<input type="radio" name="kind" value="all" checked?={ !d.Read }/>
+							<span><b>{ i18n.T(ctx, "ipban.kind_all") }</b> <span class="hint">{ i18n.T(ctx, "ipban.kind_all_hint") }</span></span>
+						</label>
+						<label>
+							<input type="radio" name="kind" value="read" checked?={ d.Read }/>
+							<span><b>{ i18n.T(ctx, "ipban.kind_read") }</b> <span class="hint">{ i18n.T(ctx, "ipban.kind_read_hint") }</span></span>
+						</label>
+					</fieldset>
+					@field("ip-note", i18n.T(ctx, "ipban.note"), i18n.T(ctx, "ipban.note_hint"), errText(ctx, d.Errors, "note")) {
+						<input id="ip-note" name="note" type="text" maxlength="100" value={ d.Note } autocomplete="off"/>
+					}
+					<div class="form-actions">
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "ipban.add") }</button>
+					</div>
+				</form>
+				<div class="section-title" id="list">
+					@label("ipban.list", "BLOCKED")
+					if len(d.Bans) > 0 {
+						<span class="inv-total">{ itoa(len(d.Bans)) }</span>
+					}
+				</div>
+				if len(d.Bans) == 0 {
+					<p class="empty">{ i18n.T(ctx, "ipban.empty") }</p>
+				} else {
+					<ul class="card mg-list ip-list">
+						for _, b := range d.Bans {
+							<li class={ "mg-row", templ.KV("is-off", b.Expired(d.Now)) }>
+								<div>
+									<p class="mg-name">
+										<b class="ip-net">{ b.Net }</b>
+										if b.Read {
+											<span class="tag">{ i18n.T(ctx, "ipban.kind_read") }</span>
+										} else {
+											<span class="tag tag-warn">{ i18n.T(ctx, "ipban.kind_all") }</span>
+										}
+									</p>
+									<p class="mg-sub">
+										<span>{ d.ipUntil(ctx, b) }</span>
+										if !strings.Contains(b.Net, "/") {
+											<a href={ templ.SafeURL("/admin/users?q=" + url.QueryEscape(b.Net)) }>{ i18n.T(ctx, "members.same_ip") }</a>
+										}
+										if b.Note != "" {
+											<span>{ b.Note }</span>
+										}
+									</p>
+								</div>
+								<form method="post" action="/admin/ip/remove">
+									<input type="hidden" name="net" value={ b.Net }/>
+									<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "ipban.remove") }</button>
+								</form>
+							</li>
+						}
+					</ul>
+				}
+			</div>
+		</div>
+	}
+}

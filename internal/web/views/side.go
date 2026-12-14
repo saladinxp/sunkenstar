@@ -47,14 +47,17 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 		{Title: t("admin.group.manage"), Items: []sideItem{
 			{Key: "users", URL: "/admin/users", Label: t("members.heading")},
 			{Key: "posts", URL: "/admin/posts", Label: t("mod.tab.posts")},
+			{Key: "ip", URL: "/admin/ip", Label: t("ipban.heading")},
 		}},
 		{Title: t("admin.group.content"), Items: []sideItem{
 			{Key: "boards", URL: "/admin/boards", Label: t("admin.boards_page")},
 			{Key: "front", URL: "/admin/front", Label: t("admin.front")},
 			{Key: "emoji", URL: "/admin/emoji", Label: t("emoji.admin.heading")},
+			{Key: "points", URL: "/admin/points", Label: t("points.heading")},
 		}},
 		{Title: t("admin.group.join"), Items: []sideItem{
 			{Key: "invites", URL: "/admin/invites", Label: t("inv.heading")},
+			{Key: "register", URL: "/admin/register", Label: t("rules.register")},
 			{Key: "signin", URL: "/admin/signin", Label: t("admin.signin")},
 			{Key: "captcha", URL: "/admin/captcha", Label: t("captcha.heading")},
 		}},
@@ -63,6 +66,7 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "ai", URL: "/admin/ai", Label: t("ai.heading")},
 			{Key: "words", URL: "/admin/words", Label: t("words.heading")},
 			{Key: "hours", URL: "/admin/hours", Label: t("hours.heading")},
+			{Key: "pace", URL: "/admin/pace", Label: t("rules.pace")},
 		}},
 		{Title: t("admin.group.site"), Items: []sideItem{
 			{Key: "site", URL: "/admin/site", Label: t("admin.site_page")},

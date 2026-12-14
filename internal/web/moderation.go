@@ -62,6 +62,15 @@ func (s *Server) editForm(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, no)
 		return
 	}
+	rules, err := s.svc.Rules(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if rules.EditLate(currentUser(r.Context()), t, p, s.svc.Now()) {
+		s.errorMsg(w, r, http.StatusForbidden, rules.LateErr()["body"])
+		return
+	}
 	s.renderEdit(w, r, views.EditData{Thread: t, Post: p, Title: t.Title, Body: p.Body, Tag: t.Tag}, http.StatusOK)
 }
 
@@ -289,6 +298,10 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 		return v, nil
 	}
 	v.Muted = s.svc.CheckWrite(v.User) != nil
+	if v.Rules, err = s.svc.Rules(ctx); err != nil {
+		return v, err
+	}
+	v.Now = s.svc.Now()
 	if !t.Anonymous {
 		if v.Blocked, err = s.blockedSet(ctx, v.User.ID); err != nil {
 			return v, err
@@ -334,7 +347,7 @@ func (s *Server) tipView(ctx context.Context, v *views.Viewer, posts []*ent.Post
 	if err != nil {
 		return err
 	}
-	v.TipLeft = max(forum.TipDailyCap-tipped, 0)
+	v.TipLeft = max(s.svc.Points().TipCap-tipped, 0)
 	var ids []int
 	for _, p := range posts {
 		if p.TipTotal > 0 && p.DeletedAt == nil {

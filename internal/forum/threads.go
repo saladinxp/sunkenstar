@@ -384,6 +384,9 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 	}
 	tag := in.Tag
 	if ap == nil {
+		if err := s.paceErr(ctx, author, writeThread); err != nil {
+			return nil, err
+		}
 		if tag, err = pickTag(tb, tag); err != nil {
 			return nil, err
 		}
@@ -512,7 +515,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			return err
 		}
 		if !t.Anonymous { // 匿名主题里不给经验，见 levels.go
-			if err := s.grantExp(ctx, tx, author.ID, explog.ReasonThread, ExpThread, p.ID, 0, now); err != nil {
+			if err := s.grantExp(ctx, tx, author.ID, explog.ReasonThread, s.Points().ExpThread, p.ID, 0, now); err != nil {
 				return err
 			}
 		}
@@ -553,6 +556,9 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		return nil, err
 	}
 	if ap == nil {
+		if err := s.paceErr(ctx, author, writeReply); err != nil {
+			return nil, err
+		}
 		held, err := s.wouldHold(ctx, author, ws.flagged())
 		if err != nil {
 			return nil, err
@@ -685,7 +691,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			return err
 		}
 		if !t.Anonymous {
-			if err := s.grantExp(ctx, tx, author.ID, explog.ReasonReply, ExpReply, p.ID, 0, now); err != nil {
+			if err := s.grantExp(ctx, tx, author.ID, explog.ReasonReply, s.Points().ExpReply, p.ID, 0, now); err != nil {
 				return err
 			}
 		}

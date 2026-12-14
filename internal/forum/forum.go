@@ -61,6 +61,10 @@ type Service struct {
 	words    wordCache  // 编译好的敏感词表
 	smsMu    sync.Mutex // 记今天发了几条短信时一次一个
 
+	points  atomic.Pointer[Points]   // 经验和星砂给多少，没读过时是默认的
+	ipRules atomic.Pointer[[]ipRule] // 封掉的 IP
+	ipMu    sync.Mutex
+
 	gate *db.Gate // 写入闸门，同步转移切换时冻结
 
 	searchIndexed atomic.Bool // 搜索用的索引建好了（见 search_index.go）

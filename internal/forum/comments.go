@@ -172,6 +172,9 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 	if s.screen(ctx, author).text(fe, "body", &body); len(fe) > 0 {
 		return nil, fe
 	}
+	if err := s.paceErr(ctx, author, writeReply); err != nil {
+		return nil, err
+	}
 	r, err := renderInline(ctx, s.db, body)
 	if err != nil {
 		return nil, err
@@ -221,7 +224,7 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 			return err
 		}
 		if !t.Anonymous { // 匿名主题里不给经验，见 levels.go
-			if err := s.grantExp(ctx, tx, author.ID, explog.ReasonComment, ExpComment, 0, c.ID, now); err != nil {
+			if err := s.grantExp(ctx, tx, author.ID, explog.ReasonComment, s.Points().ExpComment, 0, c.ID, now); err != nil {
 				return err
 			}
 		}

@@ -54,22 +54,6 @@ var (
 	ErrNoFrame     = errors.New("forum: frame not owned")
 )
 
-// LevelCoins 是升到第 n 级给的星砂。
-func LevelCoins(n int) int {
-	if n <= 1 {
-		return 0
-	}
-	return n * CoinLevelEach
-}
-
-// CheckinCoins 是连续签到第 streak 天得的星砂（含满 7 天的倍数那天另给的）。
-func CheckinCoins(streak int) int {
-	if streak > 0 && streak%CoinStreakEvery == 0 {
-		return CoinCheckin + CoinStreakBonus
-	}
-	return CoinCheckin
-}
-
 // coinEntry 是一笔流水的附带信息。
 type coinEntry struct {
 	postID  int
@@ -118,7 +102,7 @@ func (s *Service) changeCoins(ctx context.Context, tx *ent.Tx, userID, amount in
 // 删帖掉了级再升回来不重复发；两个请求同时升级时靠"coin_level 还是读到的那个值才改"的条件更新，只发一次。
 // 返回这次一共发了多少。
 func (s *Service) levelCoins(ctx context.Context, tx *ent.Tx, userID, exp int, now time.Time) (int, error) {
-	target := LevelOf(exp).N
+	target, each := LevelOf(exp).N, s.Points()
 	got := 0
 	for range 3 { // 条件更新没改到（别的请求先发了）时重新读一次
 		cur, err := tx.User.Query().Where(user.ID(userID)).Select(user.FieldCoinLevel).Int(ctx)
@@ -138,10 +122,10 @@ func (s *Service) levelCoins(ctx context.Context, tx *ent.Tx, userID, exp int, n
 				lost = true
 				break
 			}
-			if _, err := s.changeCoins(ctx, tx, userID, LevelCoins(l), coinlog.ReasonLevel, coinEntry{note: strconv.Itoa(l)}, now); err != nil {
+			if _, err := s.changeCoins(ctx, tx, userID, each.LevelCoins(l), coinlog.ReasonLevel, coinEntry{note: strconv.Itoa(l)}, now); err != nil {
 				return got, err
 			}
-			got += LevelCoins(l)
+			got += each.LevelCoins(l)
 		}
 		if !lost {
 			return got, nil
@@ -240,7 +224,7 @@ func validTip(amount int) bool {
 var errTipRace = errors.New("forum: tip race")
 
 // Tip 给一层楼的作者打赏 amount 星砂，返回打赏以后的楼层。不能给自己打赏；楼层或主题删了返回 ErrNotFound；
-// 余额不够返回 ErrCoins；今天打赏出去的超过 TipDailyCap 返回 ErrTipCap。被禁言、没验证邮箱的人不能打赏。
+// 余额不够返回 ErrCoins；今天打赏出去的超过每天的上限（Points.TipCap）返回 ErrTipCap。被禁言、没验证邮箱的人不能打赏。
 // 楼主收到一条通知，同一层楼的打赏合成一条（触发的人是最近打赏的那个）。
 func (s *Service) Tip(ctx context.Context, u *ent.User, postID, amount int) (*ent.Post, error) {
 	if u == nil {
@@ -285,7 +269,7 @@ func (s *Service) Tip(ctx context.Context, u *ent.User, postID, amount int) (*en
 		if err != nil {
 			return err
 		}
-		if used+amount > TipDailyCap {
+		if used+amount > s.Points().TipCap {
 			return ErrTipCap
 		}
 		if err := tx.Tip.Create().

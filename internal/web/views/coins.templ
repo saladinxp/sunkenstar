@@ -100,33 +100,43 @@ templ WalletPage(p Page, d WalletData) {
 					<div>
 						<p class="wallet-label">{ i18n.T(ctx, "wallet.balance") }</p>
 						<p class="wallet-num">{ fmtNum(ctx, d.User.Coins) }</p>
-						<p class="wallet-today">{ i18n.T(ctx, "wallet.tip_today", d.Tipped, d.tipLeft()) }</p>
+						<p class="wallet-today">{ i18n.T(ctx, "wallet.tip_today", d.Tipped, max(p.Points.TipCap-d.Tipped, 0)) }</p>
 					</div>
 				</div>
 				<p class="wallet-lead">{ i18n.T(ctx, "wallet.lead") }</p>
 				<div class="wallet-earn">
 					<h2>{ i18n.T(ctx, "wallet.earn") }</h2>
 					<dl>
-						<div>
-							<dt>{ i18n.T(ctx, "wallet.earn_checkin") }</dt>
-							<dd>+{ itoa(forum.CoinCheckin) }</dd>
-						</div>
-						<div>
-							<dt>{ i18n.T(ctx, "wallet.earn_streak", forum.CoinStreakEvery) }</dt>
-							<dd>+{ itoa(forum.CoinStreakBonus) }</dd>
-						</div>
-						<div>
-							<dt>{ i18n.T(ctx, "wallet.earn_level") }</dt>
-							<dd>+{ i18n.T(ctx, "wallet.earn_level_n", forum.CoinLevelEach) }</dd>
-						</div>
-						<div>
-							<dt>{ i18n.T(ctx, "wallet.earn_salvage") }</dt>
-							<dd>+{ itoa(forum.CoinSalvage) }</dd>
-						</div>
-						<div>
-							<dt>{ i18n.T(ctx, "wallet.earn_featured") }</dt>
-							<dd>+{ itoa(forum.CoinFeatured) }</dd>
-						</div>
+						if p.Points.CoinCheckin > 0 {
+							<div>
+								<dt>{ i18n.T(ctx, "wallet.earn_checkin") }</dt>
+								<dd>+{ itoa(p.Points.CoinCheckin) }</dd>
+							</div>
+						}
+						if p.Points.CoinWeek > 0 {
+							<div>
+								<dt>{ i18n.T(ctx, "wallet.earn_streak", forum.CoinStreakEvery) }</dt>
+								<dd>+{ itoa(p.Points.CoinWeek) }</dd>
+							</div>
+						}
+						if p.Points.CoinLevel > 0 {
+							<div>
+								<dt>{ i18n.T(ctx, "wallet.earn_level") }</dt>
+								<dd>+{ i18n.T(ctx, "wallet.earn_level_n", p.Points.CoinLevel) }</dd>
+							</div>
+						}
+						if p.Points.CoinSalvage > 0 {
+							<div>
+								<dt>{ i18n.T(ctx, "wallet.earn_salvage") }</dt>
+								<dd>+{ itoa(p.Points.CoinSalvage) }</dd>
+							</div>
+						}
+						if p.Points.CoinFeatured > 0 {
+							<div>
+								<dt>{ i18n.T(ctx, "wallet.earn_featured") }</dt>
+								<dd>+{ itoa(p.Points.CoinFeatured) }</dd>
+							</div>
+						}
 						<div>
 							<dt>{ i18n.T(ctx, "wallet.earn_tip") }</dt>
 							<dd>{ i18n.T(ctx, "wallet.earn_tip_n") }</dd>

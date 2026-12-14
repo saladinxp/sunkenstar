@@ -24,10 +24,10 @@ func coinsOf(t *testing.T, s *forum.Service, name string) *ent.User {
 }
 
 func TestCoinRules(t *testing.T) {
-	if forum.CheckinCoins(1) != 5 || forum.CheckinCoins(6) != 5 || forum.CheckinCoins(7) != 25 || forum.CheckinCoins(14) != 25 {
+	if forum.DefaultPoints.CheckinCoins(1) != 5 || forum.DefaultPoints.CheckinCoins(6) != 5 || forum.DefaultPoints.CheckinCoins(7) != 25 || forum.DefaultPoints.CheckinCoins(14) != 25 {
 		t.Fatal("签到：每天 5，连续满 7 天的倍数那天另给 20")
 	}
-	if forum.LevelCoins(1) != 0 || forum.LevelCoins(2) != 20 || forum.LevelCoins(12) != 120 {
+	if forum.DefaultPoints.LevelCoins(1) != 0 || forum.DefaultPoints.LevelCoins(2) != 20 || forum.DefaultPoints.LevelCoins(12) != 120 {
 		t.Fatal("升到第 N 级给 N×10，Lv1 没有")
 	}
 	for _, f := range forum.Frames {
@@ -397,7 +397,7 @@ func TestCoinsMoreLevels(t *testing.T) {
 			t.Fatalf("10000 经验应该是 Lv14：%+v", l)
 		}
 		res, err := s.Checkin(ctx, u)
-		if want := forum.CoinCheckin + forum.LevelCoins(13) + forum.LevelCoins(14); err != nil || res.Coins != want || res.LevelUp {
+		if want := forum.CoinCheckin + forum.DefaultPoints.LevelCoins(13) + forum.DefaultPoints.LevelCoins(14); err != nil || res.Coins != want || res.LevelUp {
 			t.Fatalf("应该补上 Lv13、Lv14 的星砂，一共 %d：%+v %v", want, res, err)
 		}
 		clock = clock.AddDate(0, 0, 1)

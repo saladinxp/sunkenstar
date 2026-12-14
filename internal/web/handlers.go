@@ -237,6 +237,15 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/api", s.requireAdmin(s.confirm("confirm.api", s.apiCreate)))
 	mux.HandleFunc("POST /admin/api/{id}/delete", s.requireAdmin(s.apiDelete))
 	s.apiRoutes(mux)
+	mux.HandleFunc("GET /admin/register", s.requireAdmin(s.registerAdmin))
+	mux.HandleFunc("POST /admin/register", s.requireAdmin(s.registerRulesSave))
+	mux.HandleFunc("GET /admin/pace", s.requireAdmin(s.paceAdmin))
+	mux.HandleFunc("POST /admin/pace", s.requireAdmin(s.paceSave))
+	mux.HandleFunc("GET /admin/points", s.requireAdmin(s.pointsAdmin))
+	mux.HandleFunc("POST /admin/points", s.requireAdmin(s.pointsSave))
+	mux.HandleFunc("GET /admin/ip", s.requireAdmin(s.ipAdmin))
+	mux.HandleFunc("POST /admin/ip", s.requireAdmin(s.ipBan))
+	mux.HandleFunc("POST /admin/ip/remove", s.requireAdmin(s.ipUnban))
 	mux.HandleFunc("GET /admin/invites", s.requireAdmin(s.invitesAdmin))
 	mux.HandleFunc("POST /admin/invites", s.requireAdmin(s.inviteCreate))
 	mux.HandleFunc("POST /admin/invites/mode", s.requireAdmin(s.inviteModeSave))
@@ -1363,6 +1372,10 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		fail(status, map[string]string{"captcha": msg})
 		return
 	}
+	if s.regsFull(r) {
+		fail(http.StatusTooManyRequests, map[string]string{"form": "err.reg_ip"})
+		return
+	}
 	u, err := s.svc.Register(ctx, d.Username, d.Email, r.PostFormValue("password"), d.Invite)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
@@ -1377,6 +1390,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	s.regDone(r)
 	forgetInvite(w, r)
 	if err := s.startSession(w, r, u); err != nil {
 		s.serverError(w, r, err)

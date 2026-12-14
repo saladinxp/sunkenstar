@@ -399,20 +399,19 @@ func (s *Server) closedGuard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		for _, p := range closedOpen {
-			if r.URL.Path == p || strings.HasPrefix(r.URL.Path, p) && (strings.HasSuffix(p, "/") || strings.HasPrefix(r.URL.Path, p+"/")) {
-				if r.URL.Path == "/oauth/signup" { // 关站时不收新人
-					break
-				}
-				next.ServeHTTP(w, r)
-				return
-			}
+		if openPath(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
 		}
 		w.Header().Set("Retry-After", "600")
 		w.Header().Set("Cache-Control", "no-store")
 		p := s.page(r, i18n.T(ctx, "closed.title"))
 		p.Bare, p.NoIndex = true, true
 		p.Notice = nil
-		s.render(w, r, http.StatusServiceUnavailable, views.ClosedPage(p, c.Text, "/login?next="+url.QueryEscape("/")))
+		text := c.Text
+		if text == "" {
+			text = i18n.T(ctx, "closed.body")
+		}
+		s.render(w, r, http.StatusServiceUnavailable, views.StopPage(p, "MAINTENANCE", i18n.T(ctx, "closed.title"), text, "/login?next="+url.QueryEscape("/")))
 	})
 }

@@ -184,6 +184,10 @@ templ Layout(p Page) {
 				<div class="ban-bar" role="status">
 					<p class="wrap">{ banNotice(ctx, p.Ban) }</p>
 				</div>
+			} else if p.IPRead {
+				<div class="ban-bar" role="status">
+					<p class="wrap">{ i18n.T(ctx, "err.ip_read") }</p>
+				</div>
 			} else if p.verifyBar() {
 				<div class="ban-bar verify-bar" role="status">
 					<p class="wrap">

@@ -195,6 +195,11 @@ func (s *Service) SendMessage(ctx context.Context, from, to *ent.User, body stri
 	if len(fe) > 0 {
 		return nil, nil, fe
 	}
+	if !CanModerate(to) { // 有事找版主的不用等
+		if err := s.paceErr(ctx, from, writeDM); err != nil {
+			return nil, nil, err
+		}
+	}
 	var m *ent.Message
 	var c *ent.Conversation
 	send := func() error {

@@ -81,7 +81,7 @@ func (s *Service) featuredReward(ctx context.Context, tx *ent.Tx, actor *ent.Use
 		return err
 	}
 	if !paid {
-		if _, err := s.changeCoins(ctx, tx, t.AuthorID, CoinFeatured, coinlog.ReasonFeatured, coinEntry{postID: op, otherID: actor.ID}, now); err != nil {
+		if _, err := s.changeCoins(ctx, tx, t.AuthorID, s.Points().CoinFeatured, coinlog.ReasonFeatured, coinEntry{postID: op, otherID: actor.ID}, now); err != nil {
 			return err
 		}
 		if !t.Anonymous {

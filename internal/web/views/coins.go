@@ -85,8 +85,6 @@ type WalletData struct {
 	ErrAt  string // 出错的是哪个头像框
 }
 
-func (d WalletData) tipLeft() int { return max(forum.TipDailyCap-d.Tipped, 0) }
-
 // frameLock 是这个头像框还不能买的原因（翻好的文字），能买时为空。
 func (d WalletData) frameLock(ctx context.Context, f forum.Frame) string {
 	if f.MinLevel > 0 && forum.UserLevel(d.User).N < f.MinLevel {

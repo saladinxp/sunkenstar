@@ -118,7 +118,7 @@ templ UserPage(p Page, d UserData) {
 				if d.peopleTab() {
 					@peopleList(d)
 				} else if d.levelsTab() {
-					@levelTable(d)
+					@levelTable(d, p.Points)
 				} else if d.badgesTab() {
 					@badgeWall(d)
 				} else if d.bookmarksTab() {

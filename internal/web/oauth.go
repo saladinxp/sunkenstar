@@ -571,6 +571,10 @@ func (s *Server) oauthSignup(w http.ResponseWriter, r *http.Request) {
 		s.renderSignup(w, r, http.StatusTooManyRequests, cer, username, email, invite, map[string]string{"form": "err.rate_limited"})
 		return
 	}
+	if s.regsFull(r) {
+		s.renderSignup(w, r, http.StatusTooManyRequests, cer, username, email, invite, map[string]string{"form": "err.reg_ip"})
+		return
+	}
 	u, err := s.svc.RegisterIdentity(ctx, *cer.ident, username, email, invite)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
@@ -594,6 +598,7 @@ func (s *Server) oauthSignup(w http.ResponseWriter, r *http.Request) {
 	}
 	s.cer.take(key)
 	s.setOAuthCookie(w, r, "", 0)
+	s.regDone(r)
 	forgetInvite(w, r)
 	s.log.Info("用第三方账号注册", "user", u.Username, "provider", cer.provider)
 	if err := s.startSession(w, r, u); err != nil {

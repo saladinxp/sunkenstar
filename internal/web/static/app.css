@@ -1596,6 +1596,28 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
   .mg-add-end { align-items: stretch; flex-direction: column; }
 }
 
+/* 后台都是数字和名单的几页：注册规则、发帖限制、经验和星砂、封 IP */
+.rules-form { padding: 18px 20px; }
+.rules-form h2 { margin: 0 0 14px; font-size: 15px; }
+.rules-form .rules-two + h2 { margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--line); }
+.rules-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; align-items: start; }
+.num-in { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 14px; }
+.num-in input[type="number"] { width: 120px; }
+.ip-kinds { display: grid; gap: 8px; min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
+.ip-kinds legend { margin-bottom: 8px; padding: 0; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.ip-kinds label { display: flex; align-items: baseline; gap: 8px; font-size: 14px; cursor: pointer; }
+.ip-kinds input { flex: none; margin: 0; accent-color: var(--accent); }
+.ip-kinds b { font-weight: 600; }
+.ip-list { padding: 0; }
+.ip-list .mg-row { grid-template-columns: minmax(0, 1fr) auto; }
+.ip-list .mg-row:first-child { border-top: 0; }
+.ip-list .is-off { opacity: .6; }
+.mg-name .ip-net { font-family: var(--num); font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .rules-form { padding: 16px 14px; }
+  .rules-two { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* 个人主页上的处罚面板 */
 .ban-box { margin-top: 14px; scroll-margin-top: calc(var(--head-h) + 16px); }
 .ban-sum { display: flex; align-items: center; gap: 10px; padding: 12px 18px; list-style: none; cursor: pointer; user-select: none; }
@@ -3547,6 +3569,7 @@ a.post-edited:hover { color: var(--accent); }
 }
 
 /* ---- 注册和邀请 ---- */
+.inv-intro a { color: var(--accent); font-weight: 600; white-space: nowrap; }
 .inv-intro { max-width: 64ch; margin: -6px 0 20px; color: var(--ink-2); line-height: 1.7; }
 .inv-admin section { margin-bottom: 4px; }
 .inv-modes { padding: 14px; }

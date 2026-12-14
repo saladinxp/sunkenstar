@@ -51,6 +51,7 @@ type Server struct {
 
 	// 限流（见 limits.go）。登录了的人做的事按人算，没登录的、和登录有关的按 IP 算。
 	postLimit    *limiter // 发帖、回帖
+	regs         regCounter
 	reactLimit   *limiter // 表情回应
 	authLimit    *limiter // 登录、注册
 	reportLimit  *limiter // 举报
@@ -218,6 +219,9 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		return nil, err
 	}
 	s.useAI(ac)
+	if err := svc.LoadRules(context.Background()); err != nil {
+		return nil, err
+	}
 
 	// 跨站请求防护（Go 1.25+）：检查 Sec-Fetch-Site 和 Origin，不需要在表单里放令牌。
 	cop := http.NewCrossOriginProtection()
@@ -232,7 +236,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	}))
 
 	// 中间件从外到内：子路径（去掉、加上前缀）→ 恢复 panic → 真实 IP → 日志 → 安全响应头 → 跨站防护 → 语言 →
-	// 搬家（冻结、跳转）→ 登录用户 → 关站维护 → 路由。真实 IP 要放在日志外面，日志才记得到访客的 IP。
+	// 搬家（冻结、跳转）→ 登录用户 → 封掉的 IP → 关站维护 → 路由。真实 IP 要放在日志外面，日志才记得到访客的 IP。
 	// 子路径放在最外面：里面的一切（日志、令牌打码、路由）看到的都是根路径的写法。
 	mux := s.routes()
 	if err := checkBasePath(mux, s.base); err != nil {
@@ -240,6 +244,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	}
 	var h http.Handler = mux
 	h = s.closedGuard(h)
+	h = s.ipGuard(h)
 	h = s.withUser(h)
 	h = s.migrateGuard(h)
 	h = s.withLang(h)
@@ -335,6 +340,9 @@ func (s *Server) StartBackground(ctx context.Context) {
 					s.sms.cleanup(time.Now())
 				}
 				s.cer.cleanup()
+				if err := s.svc.LoadRules(ctx); err != nil {
+					s.log.Error("读取封掉的 IP 失败", "err", err)
+				}
 				s.proofs.cleanup(s.svc.Now())
 				go s.backfillCovers(ctx)
 			}
@@ -413,6 +421,9 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	p.Moving = movingOf(r.Context())
 	s.dressUp(r, &p)
 	p.Ban = s.svc.Restriction(p.User)
+	if p.User != nil && !p.IsAdmin() {
+		_, p.IPRead = s.svc.IPBanned(client(r.Context()).ip)
+	}
 	p.Unverified = s.svc.NeedsVerify(p.User)
 	if p.CanMod() {
 		n, err := s.svc.OpenReportCount(r.Context(), p.User)
@@ -438,6 +449,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	p.Unread = s.unread(r)
 	p.DMUnread = s.dmUnread(r)
 	p.CanCheckin = s.svc.CanCheckin(p.User)
+	p.Points = s.svc.Points()
 	if p.User == nil {
 		mode, _ := s.svc.RegisterMode(r.Context())
 		p.RegisterClosed = mode == forum.RegisterClosed

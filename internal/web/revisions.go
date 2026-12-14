@@ -29,7 +29,12 @@ func (s *Server) postHistory(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	restore := forum.CanEdit(me, h.Thread, h.Post) && s.svc.CheckWrite(me) == nil && s.svc.EditDenied(me, h.Thread.Edges.Board, site) == nil
+	rules, err := s.svc.Rules(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	restore := !rules.EditLate(me, h.Thread, h.Post, s.svc.Now()) && forum.CanEdit(me, h.Thread, h.Post) && s.svc.CheckWrite(me) == nil && s.svc.EditDenied(me, h.Thread.Edges.Board, site) == nil
 	p := s.page(r, i18n.T(ctx, "hist.heading"))
 	p.NoIndex = true
 	s.render(w, r, http.StatusOK, views.HistoryPage(p, views.NewHistoryData(h, restore)))

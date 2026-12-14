@@ -47,6 +47,13 @@ func (s *Service) Register(ctx context.Context, username, email, password, invit
 	if s.nameBlocked(ctx, username) {
 		return nil, FormError{"username": "err.words_username"}
 	}
+	fe := FormError{}
+	if err := s.checkRegisterRules(ctx, fe, username, email); err != nil {
+		return nil, err
+	}
+	if len(fe) > 0 {
+		return nil, fe
+	}
 
 	hash, err := auth.HashPassword(password)
 	if err != nil {

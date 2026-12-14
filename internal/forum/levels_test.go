@@ -38,7 +38,7 @@ func TestLevelOf(t *testing.T) {
 			t.Errorf("Lv%d 要的经验应该比上一级多", n)
 		}
 	}
-	perDay := forum.CheckinExp(100) + forum.ExpDailyPostCap
+	perDay := forum.DefaultPoints.CheckinExp(100) + forum.ExpDailyPostCap
 	if days := forum.LevelMin(forum.MaxLevel) / perDay; days < 2*365 {
 		t.Errorf("天天拿满 %d 天就满级了，应该要两年以上", days)
 	}
@@ -50,7 +50,7 @@ func TestLevelOf(t *testing.T) {
 		t.Errorf("颜色分档不对：%s", tiers)
 	}
 	for streak, want := range map[int]int{0: 5, 1: 5, 2: 6, 6: 10, 30: 10} {
-		if got := forum.CheckinExp(streak); got != want {
+		if got := forum.DefaultPoints.CheckinExp(streak); got != want {
 			t.Errorf("连续第 %d 天得 %d，应该是 %d", streak, got, want)
 		}
 	}

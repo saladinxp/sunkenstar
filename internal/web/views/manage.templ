@@ -1,8 +1,10 @@
 package views
 
 import (
+	"net/url"
 	"strings"
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
@@ -141,6 +143,9 @@ templ userRow(r forum.UserRow, pick bool) {
 				}
 				if r.IP != "" {
 					<a href={ templ.SafeURL(UsersAdminData{Filter: forum.UserFilter{Query: r.IP, Kind: "all", Sort: "new"}}.url(1)) } title={ i18n.T(ctx, "members.same_ip") }>{ r.IP }</a>
+					if r.User.Role != user.RoleAdmin {
+						<a href={ templ.SafeURL("/admin/ip?net=" + url.QueryEscape(r.IP)) }>{ i18n.T(ctx, "ipban.this") }</a>
+					}
 				}
 			</p>
 		</div>

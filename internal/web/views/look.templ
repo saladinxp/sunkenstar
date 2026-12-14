@@ -96,19 +96,13 @@ templ footLegal(p Page) {
 	}
 }
 
-// ClosedPage 是关站维护时别人看到的一页。
-templ ClosedPage(p Page, text, login string) {
+// StopPage 是进不来时看到的一页：关站维护，或者封了 IP。
+templ StopPage(p Page, mono, title, text, login string) {
 	@Layout(p) {
 		<div class="error-page closed-page">
-			<p class="chip-mono">MAINTENANCE</p>
-			<h1>{ i18n.T(ctx, "closed.title") }</h1>
-			<p class="muted closed-text">
-				if text != "" {
-					{ text }
-				} else {
-					{ i18n.T(ctx, "closed.body") }
-				}
-			</p>
+			<p class="chip-mono">{ mono }</p>
+			<h1>{ title }</h1>
+			<p class="muted closed-text">{ text }</p>
 			if p.User != nil {
 				<form method="post" action="/logout">
 					<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "nav.logout") }</button>

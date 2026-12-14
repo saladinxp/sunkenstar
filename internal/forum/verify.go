@@ -93,6 +93,11 @@ func (s *Service) ChangeEmail(ctx context.Context, u *ent.User, email, password 
 	} else if email == u.Email {
 		fe["email"] = "err.email_same"
 	}
+	r, err := s.Rules(ctx)
+	if err != nil {
+		return nil, err
+	}
+	r.checkMail(fe, email)
 	if len(fe) > 0 {
 		return nil, fe
 	}
@@ -100,7 +105,7 @@ func (s *Service) ChangeEmail(ctx context.Context, u *ent.User, email, password 
 		return nil, err
 	}
 	var out *ent.User
-	err := s.tx(ctx, func(tx *ent.Tx) error {
+	err = s.tx(ctx, func(tx *ent.Tx) error {
 		if taken, err := tx.User.Query().Where(user.Email(email), user.IDNEQ(u.ID)).Exist(ctx); err != nil {
 			return err
 		} else if taken {

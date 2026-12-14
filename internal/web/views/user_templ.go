@@ -994,7 +994,7 @@ func UserPage(p Page, d UserData) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			} else if d.levelsTab() {
-				templ_7745c5c3_Err = levelTable(d).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = levelTable(d, p.Points).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

@@ -166,7 +166,7 @@ func (s *Service) salvageNotify(ctx context.Context, tx *ent.Tx, t *ent.Thread, 
 			return err
 		}
 	}
-	if _, err := s.changeCoins(ctx, tx, t.AuthorID, CoinSalvage, coinlog.ReasonSalvage, coinEntry{postID: op.ID}, now); err != nil {
+	if _, err := s.changeCoins(ctx, tx, t.AuthorID, s.Points().CoinSalvage, coinlog.ReasonSalvage, coinEntry{postID: op.ID}, now); err != nil {
 		return err
 	}
 	err = tx.Notification.Create().

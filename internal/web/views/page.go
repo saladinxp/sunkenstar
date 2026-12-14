@@ -53,6 +53,7 @@ type Page struct {
 	Moving      string // 同步转移："frozen" 正在切换、"moved" 已经搬走（都只读），页头下面显示一条提示
 
 	Ban         *forum.Restriction // 当前用户被禁言时不为空：页头下面显示一条提示
+	IPRead      bool               // 当前用户的 IP 被限制成只能看：页头下面显示一条提示
 	Unverified  bool               // 当前用户还没验证邮箱：页头下面显示一条提示，不能发帖
 	OpenReports int                // 待处理的举报（按楼层算），只对版主和管理员有值
 	HeldOpen    int                // 管得了的待审核帖子，只对版主和管理员有值
@@ -75,6 +76,7 @@ type Page struct {
 	Links    forum.SiteLinks // 导航、页脚加的链接，备案号，友情链接
 	Notice   *forum.Notice   // 现在要显示的公告
 	Closed   bool            // 正在关站维护（只对管理员为 true，别人进不来）
+	Points   forum.Points    // 经验和星砂给多少
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 
@@ -743,6 +745,8 @@ type Viewer struct {
 	SeesHidden bool                      // 看得到这个主题里回复可见的内容（回过帖、是楼主、是版主）
 	Waiting    bool                      // 回过帖了，还在等审核，通过以后才看得到
 	Hidden     map[int]forum.HiddenCheck // 楼层号 → 被 AI 先藏起来的楼层（1 是整个主题），只有版主有
+	Rules      forum.Rules               // 发出去多久以后不能再改
+	Now        time.Time
 }
 
 // canOnly 表示楼层上放"只看 TA"：有回复、没在只看某人、没删也没折起来。注销了的人不放（见 forum.FloorAuthor）。
@@ -790,7 +794,7 @@ func (v Viewer) modIn(t *ent.Thread) bool { return forum.CanModerateThread(v.Use
 func (v Viewer) canDelete(t *ent.Thread, p *ent.Post) bool { return forum.CanDelete(v.User, t, p) }
 
 func (v Viewer) canEdit(t *ent.Thread, p *ent.Post) bool {
-	return !v.Muted && !v.Resting && forum.CanEdit(v.User, t, p)
+	return !v.Muted && !v.Resting && forum.CanEdit(v.User, t, p) && !v.Rules.EditLate(v.User, t, p, v.Now)
 }
 
 // canReact 表示能点表情回应。

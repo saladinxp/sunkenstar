@@ -86,7 +86,7 @@ func (s *Server) tip(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	st := views.TipState{Balance: me.Coins, Left: max(forum.TipDailyCap-tipped, 0), Tippers: tp[id], Err: key != ""}
+	st := views.TipState{Balance: me.Coins, Left: max(s.svc.Points().TipCap-tipped, 0), Tippers: tp[id], Err: key != ""}
 	if key != "" {
 		st.Note = i18n.T(ctx, key)
 	} else {
