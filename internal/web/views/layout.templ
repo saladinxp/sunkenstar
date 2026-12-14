@@ -52,9 +52,20 @@ templ Layout(p Page) {
 			}
 			<meta name="color-scheme" content="light dark"/>
 			<meta name="htmx-config" content={ htmxConfig }/>
-			<link rel="icon" href={ AssetURL("favicon.svg") } type="image/svg+xml"/>
+			if p.Look.Icon != "" {
+				<link rel="icon" href={ p.Look.Icon }/>
+				<link rel="apple-touch-icon" href={ p.Look.Icon }/>
+			} else {
+				<link rel="icon" href={ AssetURL("favicon.svg") } type="image/svg+xml"/>
+			}
 			<link rel="stylesheet" href={ AssetURL("app.css") }/>
 			<link rel="stylesheet" href={ AssetURL("skin-" + p.Skin + ".css") }/>
+			if p.ColorCSS != "" {
+				<link rel="stylesheet" href={ p.ColorCSS } id="color-css"/>
+			}
+			if p.StyleCSS != "" && !p.NoStyle {
+				<link rel="stylesheet" href={ p.StyleCSS }/>
+			}
 			<script src={ AssetURL("htmx.min.js") } defer></script>
 			<script src={ AssetURL("app.js") } defer></script>
 			if p.Captcha != "" {
@@ -65,8 +76,8 @@ templ Layout(p Page) {
 		<body { p.bodyAttrs()... } data-video-label={ i18n.T(ctx, "video.label", "{host}") } data-spoiler-label={ i18n.T(ctx, "spoiler.show") }>
 			<header class="top">
 				<div class="wrap top-in">
-					<a class="brand" href="/">
-						@Mark(p.stage(), 34)
+					<a class={ "brand", templ.KV("brand-only", p.Look.LogoOnly) } href="/">
+						@siteMark(p, 34)
 						<span class="brand-text">
 							<span class="brand-name"><span class="b1">{ brandHead(p.SiteName) }</span><span class="b2">{ brandTail(p.SiteName) }</span></span>
 							<span class="brand-tag">COMMUNITY · { stageEN(p.stage()) }</span>
@@ -152,6 +163,18 @@ templ Layout(p Page) {
 					}
 				</div>
 			</header>
+			if !p.Bare {
+				@siteNav(p)
+				@noticeBar(p)
+			}
+			if p.Closed {
+				<div class="ban-bar" role="status">
+					<p class="wrap">
+						{ i18n.T(ctx, "closed.bar") }
+						<a href="/admin/notice#closed">{ i18n.T(ctx, "closed.bar_link") }</a>
+					</p>
+				</div>
+			}
 			if p.Moving != "" {
 				<div class="ban-bar move-bar" role="status">
 					<p class="wrap">{ i18n.T(ctx, "move.bar_"+p.Moving) }</p>
@@ -189,9 +212,10 @@ templ Layout(p Page) {
 				{ children... }
 			</main>
 			<footer class="foot">
+				@friendLinks(p)
 				<div class="wrap foot-in">
 					<div class="foot-brand">
-						@Mark(p.stage(), 28)
+						@siteMark(p, 28)
 						<div>
 							<p class="foot-name">{ p.SiteName }</p>
 							<p class="foot-desc">{ p.desc(ctx) }</p>
@@ -221,7 +245,17 @@ templ Layout(p Page) {
 							<a href="/privacy">{ i18n.T(ctx, "policy.privacy") }</a>
 							<span class="sep">·</span>
 							<a href="/terms">{ i18n.T(ctx, "policy.terms") }</a>
+							for _, l := range p.Links.Foot {
+								<span class="sep">·</span>
+								<a
+									href={ templ.SafeURL(l.URL) }
+									if l.Outside() {
+										rel="noopener"
+									}
+								>{ l.Text }</a>
+							}
 						</p>
+						@footLegal(p)
 						<p class="foot-power">
 							<a href={ templ.SafeURL(version.Repo) } rel="noopener">{ i18n.T(ctx, "footer.powered") }</a>
 							<span class="sep">·</span>
@@ -260,7 +294,7 @@ templ ThemeMenu(p Page) {
 			</div>
 			@label("theme.label", "PALETTE")
 			<div class="swatches">
-				for _, t := range theme.Names {
+				for _, t := range p.palettes() {
 					<a href={ prefURL("theme", t, p.Path) } class={ "swatch-opt", templ.KV("on", t == p.Theme) } data-set-theme={ t } rel="nofollow">
 						<span class={ "swatch", "sw-" + t } aria-hidden="true"></span>
 						<span>{ i18n.T(ctx, "theme."+t) }</span>

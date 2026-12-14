@@ -26,17 +26,28 @@ templ SiteAdminPage(p Page, d SiteData) {
 					@field("site_desc", i18n.T(ctx, "setup.site_desc"), lockHintFor(ctx, d.Locked, "site_desc", ""), errText(ctx, d.Errors, "site_desc")) {
 						<input id="site_desc" name="site_desc" type="text" value={ d.Form.Desc } maxlength="200" placeholder={ i18n.T(ctx, "site.desc") } autocomplete="off" disabled?={ d.Locked["site_desc"] != "" }/>
 					}
-					@lookFields(d.Form.Skin, d.Form.Theme, d.Locked, i18n.T(ctx, "site.look_hint"))
+					@lookFields(d.Form.Skin, d.Form.Theme, d.Locked, sentences(ctx, i18n.T(ctx, "site.look_hint"), i18n.T(ctx, "look.color_note"))) {
+						<label class="swatch-opt pick-opt color-opt">
+							<input type="radio" name="theme" value={ theme.Custom } checked?={ d.Form.Theme == theme.Custom } disabled?={ d.Locked["theme"] != "" }/>
+							<input type="color" name="color" value={ d.color() } aria-label={ i18n.T(ctx, "look.color_pick") } disabled?={ d.Locked["theme"] != "" } data-color-pick/>
+							<span>{ i18n.T(ctx, "look.color") }</span>
+						</label>
+					}
+					if msg := errText(ctx, d.Errors, "color"); msg != "" {
+						<p class="field-err" role="alert">{ msg }</p>
+					}
 					<div class="form-actions">
 						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
 					</div>
 				</form>
+				@logoForm(d)
+				@cssForm(d)
 			</div>
 		</div>
 	}
 }
 
-// lookFields 是选默认风格和配色的两排，安装向导和后台共用。点了配色 app.js 当场换上，不用保存就看得到效果。
+// lookFields 是选默认风格和配色的两排，安装向导和后台共用；后台在配色后面多一个"自己选颜色"（放在里面的内容）。点了配色 app.js 当场换上，不用保存就看得到效果。
 templ lookFields(skin, palette string, locked map[string]string, hint string) {
 	<div class="field-group">
 		<p class="field-label">{ i18n.T(ctx, "setup.skin") }</p>
@@ -64,6 +75,7 @@ templ lookFields(skin, palette string, locked map[string]string, hint string) {
 					<span>{ i18n.T(ctx, "theme."+t) }</span>
 				</label>
 			}
+			{ children... }
 		</div>
 		<p class="hint">{ lockHintFor(ctx, locked, "theme", hint) }</p>
 	</div>

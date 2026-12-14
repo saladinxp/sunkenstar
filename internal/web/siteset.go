@@ -24,11 +24,20 @@ func (s *Server) siteAdmin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renderSiteAdmin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.SiteData)) {
-	d := views.SiteData{Form: s.site(), Locked: s.cfg.SiteLocked(), File: s.configFile()}
+	look := s.look(r.Context())
+	d := views.SiteData{
+		Form: s.site(), Locked: s.cfg.SiteLocked(), File: s.configFile(),
+		Look: look, Color: look.Color, CSS: look.CSS, Upload: s.uploadEnabled(), MaxMB: s.cfg.UploadMaxMB,
+	}
+	if look.Color != "" {
+		d.Form.Theme = theme.Custom
+	}
 	if fill != nil {
 		fill(&d)
 	}
-	s.render(w, r, status, views.SiteAdminPage(s.page(r, i18n.T(r.Context(), "admin.site_page")), d))
+	p := s.page(r, i18n.T(r.Context(), "admin.site_page"))
+	p.NoStyle = true
+	s.render(w, r, status, views.SiteAdminPage(p, d))
 }
 
 func (s *Server) siteSave(w http.ResponseWriter, r *http.Request) {
@@ -47,12 +56,24 @@ func (s *Server) siteSave(w http.ResponseWriter, r *http.Request) {
 	set("skin", &next.Skin)
 	set("theme", &next.Theme)
 	errs := siteErrors(next.Name, next.Desc)
+	// 自选颜色存在数据库里，配置文件里的配色留着原来的：以后不用自选颜色了，还回到那一套。
+	look := s.look(r.Context())
+	form := next // 出错时填回表单的
+	if locked["theme"] == "" {
+		look.Color = ""
+		if next.Theme == theme.Custom {
+			look.Color, next.Theme = strings.TrimSpace(r.PostForm.Get("color")), s.site().Theme
+			if _, ok := theme.Color(look.Color); !ok {
+				errs["color"] = "err.color"
+			}
+		}
+	}
 	if !theme.ValidSkin(next.Skin) || !theme.Valid(next.Theme) { // 页面上选不出来
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
 	if len(errs) > 0 {
-		s.renderSiteAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.SiteData) { d.Form, d.Errors = next, errs })
+		s.renderSiteAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.SiteData) { d.Form, d.Color, d.Errors = form, look.Color, errs })
 		return
 	}
 	s.confMu.Lock()
@@ -67,7 +88,11 @@ func (s *Server) siteSave(w http.ResponseWriter, r *http.Request) {
 	s.confMu.Unlock()
 	if err != nil {
 		s.log.Error("保存站点设置失败", "err", err)
-		s.renderSiteAdmin(w, r, http.StatusInternalServerError, func(d *views.SiteData) { d.Form, d.SaveErr = next, err.Error() })
+		s.renderSiteAdmin(w, r, http.StatusInternalServerError, func(d *views.SiteData) { d.Form, d.Color, d.SaveErr = form, look.Color, err.Error() })
+		return
+	}
+	if err := s.svc.SetLook(r.Context(), currentUser(r.Context()), look); err != nil {
+		s.handleErr(w, r, err)
 		return
 	}
 	s.waCache.Clear() // Passkey 的提示里有站名
@@ -78,7 +103,7 @@ func (s *Server) siteSave(w http.ResponseWriter, r *http.Request) {
 			http.SetCookie(w, &http.Cookie{Name: name, Path: "/", MaxAge: -1, Secure: client(r.Context()).https, SameSite: http.SameSiteLaxMode})
 		}
 	}
-	s.log.Info("管理员改了站点设置", "user", currentUser(r.Context()).Username, "name", next.Name, "skin", next.Skin, "theme", next.Theme)
+	s.log.Info("管理员改了站点设置", "user", currentUser(r.Context()).Username, "name", next.Name, "skin", next.Skin, "theme", form.Theme, "color", look.Color)
 	redirect(w, r, "/admin/site?done=1")
 }
 

@@ -1,0 +1,301 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// siteMark 是站点的标志：站长传了 logo 就用 logo，没传用沉星的站标。
+templ siteMark(p Page, size int) {
+	if p.Look.Logo != "" {
+		<img class="site-logo" src={ p.Look.Logo } height={ itoa(size) } alt=""/>
+	} else {
+		@Mark(p.stage(), size)
+	}
+}
+
+// siteNav 是页头下面站长自己加的导航，窄屏上能左右滑。
+templ siteNav(p Page) {
+	if len(p.Links.Nav) > 0 {
+		<nav class="site-nav" aria-label={ i18n.T(ctx, "links.nav") }>
+			<div class="wrap">
+				for _, l := range p.Links.Nav {
+					<a
+						href={ templ.SafeURL(l.URL) }
+						if l.URL == p.Path {
+							class="on"
+							aria-current="page"
+						}
+						if l.Outside() {
+							rel="noopener"
+						}
+					>{ l.Text }</a>
+				}
+			</div>
+		</nav>
+	}
+}
+
+// noticeBar 是页头下面的公告。能关的有个叉；重要的关不掉。
+templ noticeBar(p Page) {
+	if n := p.Notice; n != nil {
+		<div class={ "ban-bar", "notice-bar", templ.KV("notice-warn", n.Warn) } data-notice={ n.ID() }>
+			<div class="wrap">
+				<p>
+					{ n.Text }
+					if n.LinkURL != "" {
+						<a href={ templ.SafeURL(n.LinkURL) }>
+							if n.LinkText != "" {
+								{ n.LinkText }
+							} else {
+								{ i18n.T(ctx, "notice.more") }
+							}
+						</a>
+					}
+				</p>
+				if !n.Warn {
+					<form method="post" action="/notice/close">
+						<input type="hidden" name="id" value={ n.ID() }/>
+						<input type="hidden" name="next" value={ p.Path }/>
+						<button type="submit" class="notice-x" title={ i18n.T(ctx, "notice.close") } aria-label={ i18n.T(ctx, "notice.close") }>
+							<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+						</button>
+					</form>
+				}
+			</div>
+		</div>
+	}
+}
+
+// friendLinks 是首页最下面的友情链接。
+templ friendLinks(p Page) {
+	if len(p.Links.Friends) > 0 && p.onHome() {
+		<nav class="wrap foot-friends" aria-label={ i18n.T(ctx, "links.friends") }>
+			<b>{ i18n.T(ctx, "links.friends") }</b>
+			for _, l := range p.Links.Friends {
+				<a href={ templ.SafeURL(l.URL) } rel="noopener">{ l.Text }</a>
+			}
+		</nav>
+	}
+}
+
+// footLegal 是页脚最后一行：版权说明和备案号。备案号要链到查询的网站。
+templ footLegal(p Page) {
+	if l := p.Links; l.Copyright + l.ICP + l.Police != "" {
+		<p class="foot-legal">
+			if l.Copyright != "" {
+				<span>{ l.Copyright }</span>
+			}
+			if l.ICP != "" {
+				<a href="https://beian.miit.gov.cn/" rel="nofollow noopener">{ l.ICP }</a>
+			}
+			if l.Police != "" {
+				<a href={ templ.SafeURL("https://beian.mps.gov.cn/#/query/webSearch?code=" + l.PoliceCode()) } rel="nofollow noopener">{ l.Police }</a>
+			}
+		</p>
+	}
+}
+
+// ClosedPage 是关站维护时别人看到的一页。
+templ ClosedPage(p Page, text, login string) {
+	@Layout(p) {
+		<div class="error-page closed-page">
+			<p class="chip-mono">MAINTENANCE</p>
+			<h1>{ i18n.T(ctx, "closed.title") }</h1>
+			<p class="muted closed-text">
+				if text != "" {
+					{ text }
+				} else {
+					{ i18n.T(ctx, "closed.body") }
+				}
+			</p>
+			if p.User != nil {
+				<form method="post" action="/logout">
+					<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "nav.logout") }</button>
+				</form>
+			} else {
+				<p><a class="btn btn-ghost" href={ templ.SafeURL(login) }>{ i18n.T(ctx, "closed.login") }</a></p>
+			}
+		</div>
+	}
+}
+
+// logoForm 是"站名和外观"页的 logo 和网站图标。
+templ logoForm(d SiteData) {
+	<div class="section-title" id="logo">
+		@label("look.logo_heading", "LOGO")
+	</div>
+	<form method="post" action="/admin/site/logo" enctype="multipart/form-data" class="card site-form" data-once>
+		if d.LogoErr != "" {
+			<p class="callout callout-warn" role="alert">{ d.LogoErr }</p>
+		}
+		if !d.Upload {
+			<p class="callout">{ i18n.T(ctx, "upload.disabled") }</p>
+		}
+		<div class="logo-pair">
+			<div class="field">
+				<label for="logo-file">{ i18n.T(ctx, "look.logo") }</label>
+				if d.Look.Logo != "" {
+					<p class="logo-now"><img src={ d.Look.Logo } alt={ i18n.T(ctx, "look.now") }/></p>
+				}
+				<input id="logo-file" name="logo" type="file" accept="image/*" disabled?={ !d.Upload }/>
+				<p class="hint">{ i18n.T(ctx, "look.logo_hint", d.MaxMB) }</p>
+				if d.Look.Logo != "" {
+					<label class="check"><input type="checkbox" name="logo_off" value="1"/> { i18n.T(ctx, "look.logo_off") }</label>
+				}
+				<label class="check"><input type="checkbox" name="logo_only" value="1" checked?={ d.Look.LogoOnly }/> { i18n.T(ctx, "look.logo_only") }</label>
+			</div>
+			<div class="field">
+				<label for="icon-file">{ i18n.T(ctx, "look.icon") }</label>
+				if d.Look.Icon != "" {
+					<p class="logo-now"><img class="icon-now" src={ d.Look.Icon } width="32" height="32" alt={ i18n.T(ctx, "look.now") }/></p>
+				}
+				<input id="icon-file" name="icon" type="file" accept="image/*" disabled?={ !d.Upload }/>
+				<p class="hint">{ i18n.T(ctx, "look.icon_hint") }</p>
+				if d.Look.Icon != "" {
+					<label class="check"><input type="checkbox" name="icon_off" value="1"/> { i18n.T(ctx, "look.icon_off") }</label>
+				}
+			</div>
+		</div>
+		<div class="form-actions">
+			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+		</div>
+	</form>
+}
+
+// cssForm 是"站名和外观"页的自定义样式。
+templ cssForm(d SiteData) {
+	<div class="section-title" id="css">
+		@label("look.css_heading", "CSS")
+	</div>
+	<form method="post" action="/admin/site/css" class="card site-form">
+		@field("css-text", i18n.T(ctx, "look.css"), i18n.T(ctx, "look.css_hint"), errText(ctx, d.Errors, "css")) {
+			<textarea id="css-text" name="css" rows="9" class="mono-area" spellcheck="false" autocapitalize="off" placeholder=".brand-name { letter-spacing: 0; }">{ d.CSS }</textarea>
+		}
+		<div class="form-actions">
+			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+		</div>
+	</form>
+}
+
+// LinksAdminPage 是后台的"导航和页脚"：每行一个链接，不用一条一条加。
+templ LinksAdminPage(p Page, d LinksAdminData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "links")
+			<div class="admin-main site-admin">
+				<p class="chip-mono">LINKS</p>
+				<h1 class="form-title">{ i18n.T(ctx, "links.heading") }</h1>
+				<p class="inv-intro">{ i18n.T(ctx, "links.intro") }</p>
+				if d.Done {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+				}
+				<form method="post" action="/admin/links" class="card site-form">
+					@linkArea("nav", d.Form.Nav, i18n.T(ctx, "links.nav"), i18n.T(ctx, "links.nav_hint", forum.MaxNavLinks), i18n.T(ctx, "links.nav_eg"), d.Errors)
+					@linkArea("foot", d.Form.Foot, i18n.T(ctx, "links.foot"), i18n.T(ctx, "links.foot_hint", forum.MaxFootLinks), i18n.T(ctx, "links.foot_eg"), d.Errors)
+					@linkArea("friends", d.Form.Friends, i18n.T(ctx, "links.friends"), i18n.T(ctx, "links.friends_hint", forum.MaxFriends), i18n.T(ctx, "links.friends_eg"), d.Errors)
+					@field("copyright", i18n.T(ctx, "links.copyright"), "", errText(ctx, d.Errors, "copyright")) {
+						<input id="copyright" name="copyright" type="text" value={ d.Form.Copyright } maxlength="60" placeholder={ "© 2026 " + p.SiteName } autocomplete="off"/>
+					}
+					<div class="mail-login">
+						@field("icp", i18n.T(ctx, "links.icp"), i18n.T(ctx, "links.icp_hint"), errText(ctx, d.Errors, "icp")) {
+							<input id="icp" name="icp" type="text" value={ d.Form.ICP } maxlength="60" placeholder="沪ICP备12345678号-1" autocomplete="off"/>
+						}
+						@field("police", i18n.T(ctx, "links.police"), i18n.T(ctx, "links.police_hint"), errText(ctx, d.Errors, "police")) {
+							<input id="police" name="police" type="text" value={ d.Form.Police } maxlength="60" placeholder="沪公网安备 31010602000000号" autocomplete="off"/>
+						}
+					</div>
+					<div class="form-actions">
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}
+
+templ linkArea(name, value, label, hint, eg string, errs map[string]string) {
+	@field("links-"+name, label, hint, errText(ctx, errs, name)) {
+		<textarea id={ "links-" + name } name={ name } rows="4" class="mono-area" spellcheck="false" placeholder={ eg }>{ value }</textarea>
+	}
+}
+
+// NoticeAdminPage 是后台的"公告和关站"。
+templ NoticeAdminPage(p Page, d NoticeAdminData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "notice")
+			<div class="admin-main site-admin">
+				<p class="chip-mono">NOTICE</p>
+				<h1 class="form-title">{ i18n.T(ctx, "notice.heading") }</h1>
+				<p class="inv-intro">{ i18n.T(ctx, "notice.intro") }</p>
+				if d.Done == "notice" {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+				}
+				<form method="post" action="/admin/notice" class="card site-form">
+					if d.State != "" {
+						<p class={ "mail-status", templ.KV("mail-off", d.State != "on") }>
+							<span class="mail-dot" aria-hidden="true"></span>
+							<span>{ i18n.T(ctx, "notice.state_"+d.State) }</span>
+						</p>
+					}
+					<label class="check hours-switch">
+						<input type="checkbox" name="on" value="1" checked?={ d.Form.On }/>
+						<b>{ i18n.T(ctx, "notice.on") }</b>
+					</label>
+					@field("notice-text", i18n.T(ctx, "notice.text"), "", errText(ctx, d.Errors, "text")) {
+						<textarea id="notice-text" name="text" rows="3" maxlength={ itoa(forum.MaxNoticeRunes) }>{ d.Form.Text }</textarea>
+					}
+					<div class="mail-login">
+						@field("notice-link", i18n.T(ctx, "notice.link_url"), i18n.T(ctx, "notice.link_hint"), errText(ctx, d.Errors, "link_url")) {
+							<input id="notice-link" name="link_url" type="text" value={ d.Form.LinkURL } maxlength="500" placeholder="/t/1" autocomplete="off"/>
+						}
+						@field("notice-link-text", i18n.T(ctx, "notice.link_text"), "", errText(ctx, d.Errors, "link_text")) {
+							<input id="notice-link-text" name="link_text" type="text" value={ d.Form.LinkText } maxlength="20" placeholder={ i18n.T(ctx, "notice.more") } autocomplete="off"/>
+						}
+					</div>
+					<div class="mail-login">
+						@field("notice-from", i18n.T(ctx, "notice.from"), i18n.T(ctx, "notice.time_hint", d.Clock.Format("2006-01-02 15:04")), errText(ctx, d.Errors, "from")) {
+							<input id="notice-from" name="from" type="datetime-local" value={ d.From }/>
+						}
+						@field("notice-until", i18n.T(ctx, "notice.until"), i18n.T(ctx, "notice.until_hint"), errText(ctx, d.Errors, "until")) {
+							<input id="notice-until" name="until" type="datetime-local" value={ d.Until }/>
+						}
+					</div>
+					<div class="check-stack">
+						<label class="check"><input type="checkbox" name="warn" value="1" checked?={ d.Form.Warn }/> { i18n.T(ctx, "notice.warn") }</label>
+						<label class="check"><input type="checkbox" name="members" value="1" checked?={ d.Form.Members }/> { i18n.T(ctx, "notice.members") }</label>
+					</div>
+					<div class="form-actions">
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+					</div>
+				</form>
+				<div class="section-title" id="closed">
+					@label("closed.heading", "MAINTENANCE")
+				</div>
+				if d.Done == "closed" {
+					<p class="callout callout-ok" role="status">
+						if d.Closed.On {
+							{ i18n.T(ctx, "closed.saved_on") }
+						} else {
+							{ i18n.T(ctx, "closed.saved_off") }
+						}
+					</p>
+				}
+				<form method="post" action="/admin/closed" class="card site-form">
+					<p class="hint closed-hint">{ i18n.T(ctx, "closed.hint") }</p>
+					<label class="check hours-switch">
+						<input type="checkbox" name="closed" value="1" checked?={ d.Closed.On }/>
+						<b>{ i18n.T(ctx, "closed.on") }</b>
+					</label>
+					@field("closed-text", i18n.T(ctx, "closed.text"), "", errText(ctx, d.Errors, "closed_text")) {
+						<textarea id="closed-text" name="closed_text" rows="3" maxlength={ itoa(forum.MaxNoticeRunes) } placeholder={ i18n.T(ctx, "closed.body") }>{ d.Closed.Text }</textarea>
+					}
+					<div class="form-actions">
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	}
+}

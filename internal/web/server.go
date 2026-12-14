@@ -232,13 +232,14 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	}))
 
 	// 中间件从外到内：子路径（去掉、加上前缀）→ 恢复 panic → 真实 IP → 日志 → 安全响应头 → 跨站防护 → 语言 →
-	// 搬家（冻结、跳转）→ 登录用户 → 路由。真实 IP 要放在日志外面，日志才记得到访客的 IP。
+	// 搬家（冻结、跳转）→ 登录用户 → 关站维护 → 路由。真实 IP 要放在日志外面，日志才记得到访客的 IP。
 	// 子路径放在最外面：里面的一切（日志、令牌打码、路由）看到的都是根路径的写法。
 	mux := s.routes()
 	if err := checkBasePath(mux, s.base); err != nil {
 		return nil, err
 	}
 	var h http.Handler = mux
+	h = s.closedGuard(h)
 	h = s.withUser(h)
 	h = s.migrateGuard(h)
 	h = s.withLang(h)
@@ -410,6 +411,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	p.Feeds = []views.FeedLink{views.SiteFeed(r.Context(), p.SiteName)}
 	p.UpdateReady = p.IsAdmin() && s.upd.Available()
 	p.Moving = movingOf(r.Context())
+	s.dressUp(r, &p)
 	p.Ban = s.svc.Restriction(p.User)
 	p.Unverified = s.svc.NeedsVerify(p.User)
 	if p.CanMod() {
@@ -480,10 +482,14 @@ func (s *Server) skinOf(r *http.Request) string {
 	return s.site().Skin
 }
 
-// themeOf 是访客选的配色，没选过就用站点默认配色。
+// themeOf 是访客选的配色，没选过就用站点默认配色。站长自己选了颜色的话，默认就是那一套。
 func (s *Server) themeOf(r *http.Request) string {
-	if c, err := r.Cookie("theme"); err == nil && theme.Valid(c.Value) {
+	own := s.look(r.Context()).Color != ""
+	if c, err := r.Cookie("theme"); err == nil && (theme.Valid(c.Value) || c.Value == theme.Custom && own) {
 		return c.Value
+	}
+	if own {
+		return theme.Custom
 	}
 	return s.site().Theme
 }

@@ -44,6 +44,10 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "bans", URL: "/admin/bans", Label: t("mod.tab.bans")},
 			{Key: "log", URL: "/admin/log", Label: t("mod.tab.log")},
 		}},
+		{Title: t("admin.group.manage"), Items: []sideItem{
+			{Key: "users", URL: "/admin/users", Label: t("members.heading")},
+			{Key: "posts", URL: "/admin/posts", Label: t("mod.tab.posts")},
+		}},
 		{Title: t("admin.group.content"), Items: []sideItem{
 			{Key: "boards", URL: "/admin/boards", Label: t("admin.boards_page")},
 			{Key: "front", URL: "/admin/front", Label: t("admin.front")},
@@ -62,6 +66,8 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 		}},
 		{Title: t("admin.group.site"), Items: []sideItem{
 			{Key: "site", URL: "/admin/site", Label: t("admin.site_page")},
+			{Key: "links", URL: "/admin/links", Label: t("links.heading")},
+			{Key: "notice", URL: "/admin/notice", Label: t("notice.heading")},
 			{Key: "mail", URL: "/admin/mail", Label: t("admin.mail")},
 			{Key: "policies", URL: "/admin/policies", Label: t("policy.admin_heading")},
 			{Key: "api", URL: "/admin/api", Label: t("api.heading")},

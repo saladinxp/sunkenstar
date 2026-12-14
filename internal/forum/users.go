@@ -64,16 +64,8 @@ func (s *Service) Register(ctx context.Context, username, email, password, invit
 // hash 为空表示没有密码（用第三方账号注册）。emailOK 表示邮箱已经确认过（第三方网站验证过的邮箱）；
 // 否则要求验证邮箱时（见 Service.VerifyEmail），除了第一个用户，新账号要先验证邮箱才能发帖。
 func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash string, emailOK bool, invite string) (*ent.User, error) {
-	key := strings.ToLower(username)
-	if taken, err := tx.User.Query().Where(user.UsernameKey(key)).Exist(ctx); err != nil {
+	if err := freeName(ctx, tx, username, email); err != nil {
 		return nil, err
-	} else if taken {
-		return nil, FormError{"username": "err.username_taken"}
-	}
-	if taken, err := tx.User.Query().Where(user.Email(email)).Exist(ctx); err != nil {
-		return nil, err
-	} else if taken {
-		return nil, FormError{"email": "err.email_taken"}
 	}
 	n, err := tx.User.Query().Count(ctx)
 	if err != nil {
@@ -92,13 +84,33 @@ func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash
 	if err != nil {
 		return nil, err
 	}
+	return s.insertUser(ctx, tx, n, username, email, hash, emailOK, inviteID)
+}
+
+// freeName 检查用户名和邮箱有没有人用过。
+func freeName(ctx context.Context, tx *ent.Tx, username, email string) error {
+	if taken, err := tx.User.Query().Where(user.UsernameKey(strings.ToLower(username))).Exist(ctx); err != nil {
+		return err
+	} else if taken {
+		return FormError{"username": "err.username_taken"}
+	}
+	if taken, err := tx.User.Query().Where(user.Email(email)).Exist(ctx); err != nil {
+		return err
+	} else if taken {
+		return FormError{"email": "err.email_taken"}
+	}
+	return nil
+}
+
+// insertUser 写进数据库，n 是现在有几个人。名字和邮箱有没有人用过要先查好。
+func (s *Service) insertUser(ctx context.Context, tx *ent.Tx, n int, username, email, hash string, emailOK bool, inviteID *int) (*ent.User, error) {
 	role := user.RoleMember
 	if n == 0 {
 		role = user.RoleAdmin
 	}
 	now := s.Now()
 	c := tx.User.Create().
-		SetUsername(username).SetUsernameKey(key).SetEmail(email).
+		SetUsername(username).SetUsernameKey(strings.ToLower(username)).SetEmail(email).
 		SetPasswordHash(hash).SetRole(role).SetNillableInviteID(inviteID).
 		SetCreatedAt(now).SetUpdatedAt(now)
 	switch {

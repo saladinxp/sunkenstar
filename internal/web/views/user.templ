@@ -237,6 +237,16 @@ templ modBox(d UserData) {
 					</div>
 				</div>
 			}
+			if d.CanRoles && !d.Profile.Bot {
+				<div class="ban-sec">
+					<p class="ban-sec-title"><label for="admin-email">{ i18n.T(ctx, "auth.email") }</label></p>
+					<form method="post" action={ templ.SafeURL(userURL(d.Profile.Username) + "/email") } class="mail-row">
+						<input id="admin-email" name="email" type="email" value={ d.Profile.Email } required autocomplete="off"/>
+						<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "members.email_do") }</button>
+					</form>
+					<p class="hint">{ i18n.T(ctx, "members.email_hint") }</p>
+				</div>
+			}
 			if d.CanRoles {
 				<div class="ban-sec">
 					<p class="ban-sec-title">{ i18n.T(ctx, "reset.admin_title") }</p>

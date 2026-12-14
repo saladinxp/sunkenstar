@@ -1196,7 +1196,7 @@ func authShell(p Page) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = Mark(p.stage(), 44).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = siteMark(p, 44).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

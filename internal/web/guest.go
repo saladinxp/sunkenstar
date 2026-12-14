@@ -27,6 +27,7 @@ type guestKey struct {
 	uri                              string // 路径和参数，页面里的"登录后回到这里"要用
 	origin                           string // 对外的地址
 	lang, skin, theme, mode, density string
+	notice                           string // 没关掉的公告
 }
 
 // guestPage 是存着的一页。它也当 http.ResponseWriter 用，渲染时把写给访客的都接住。
@@ -76,6 +77,9 @@ func (s *Server) guestCached(w http.ResponseWriter, r *http.Request, show http.H
 	key := guestKey{
 		uri: r.URL.RequestURI(), origin: site,
 		lang: i18n.Lang(r.Context()), skin: s.skinOf(r), theme: s.themeOf(r), mode: modeOf(r), density: densityOf(r),
+	}
+	if n := s.noticeFor(r); n != nil {
+		key.notice = n.ID()
 	}
 	p, err := s.guest.get(r.Context(), key, func(ctx context.Context) (*guestPage, error) {
 		p := &guestPage{header: http.Header{}}

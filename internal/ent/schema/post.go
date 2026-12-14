@@ -54,5 +54,7 @@ func (Post) Indexes() []ent.Index {
 		index.Fields("thread_id", "floor").Unique(),
 		index.Fields("author_id"),
 		index.Fields("created_at"), // 排行榜：一段时间里的新回复
+		// 后台的回收站按删掉的先后排
+		index.Fields("deleted_at", "id").StorageKey("post_bin").Annotations(entsql.IndexWhere("deleted_at IS NOT NULL")),
 	}
 }

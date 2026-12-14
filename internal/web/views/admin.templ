@@ -906,6 +906,7 @@ templ modHead(p Page, on ModTab) {
 			@heldOpen(p)
 		</a>
 		if p.SiteMod() {
+			<a href="/admin/posts" class={ templ.KV("on", on == TabPosts) }>{ i18n.T(ctx, "mod.tab.posts") }</a>
 			<a href="/admin/bans" class={ templ.KV("on", on == TabBans) }>{ i18n.T(ctx, "mod.tab.bans") }</a>
 			<a href="/admin/log" class={ templ.KV("on", on == TabLog) }>{ i18n.T(ctx, "mod.tab.log") }</a>
 		}

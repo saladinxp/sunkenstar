@@ -226,7 +226,7 @@ templ museHero(p Page, d ListData) {
 					<span class="m-ring m-ring-2"></span>
 					<span class="orbit orbit-1"><i></i></span>
 					<span class="orbit orbit-2"><i></i></span>
-					@Mark(p.stage(), 104)
+					@siteMark(p, 104)
 				</div>
 			}
 		</div>
@@ -336,7 +336,7 @@ templ nanoList(p Page, d ListData) {
 				<div class="n-brand-text">
 					<p class="chip-mono"><span class="pulse" aria-hidden="true"></span>SIGNAL · LISTENING<span class="chip-zh">{ i18n.T(ctx, "hero.signal") }</span></p>
 					<h1 class="n-brand-name">
-						@Mark(p.stage(), 30)
+						@siteMark(p, 30)
 						<span>{ p.SiteName }</span>
 					</h1>
 					<p class="n-brand-desc">{ p.desc(ctx) }</p>
@@ -556,7 +556,7 @@ templ cleanHero(p Page, st forum.Stats) {
 		<div class="hero-art" aria-hidden="true">
 			<span class="orbit orbit-1"><i></i></span>
 			<span class="orbit orbit-2"><i></i></span>
-			@Mark(p.stage(), 88)
+			@siteMark(p, 88)
 		</div>
 	</section>
 }

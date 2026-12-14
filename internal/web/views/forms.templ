@@ -202,7 +202,7 @@ templ composeTips(p Page, hide bool) {
 templ authShell(p Page) {
 	<div class="auth-page">
 		<aside class="auth-intro">
-			@Mark(p.stage(), 44)
+			@siteMark(p, 44)
 			<p class="auth-site">{ p.SiteName }</p>
 			<p class="auth-desc">{ p.desc(ctx) }</p>
 			if c := p.Community; c != nil && c.Threads > 0 {

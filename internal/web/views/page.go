@@ -67,6 +67,15 @@ type Page struct {
 	LiveOff     bool               // 站长关掉了实时推送
 	LiveMe      string             // 看的人在这个主题里的推送记号（认出自己发的回帖），见 web 包的 liveAuthor
 
+	// 站长在后台配的门面（见 web 包 look.go）。
+	Look     forum.Look
+	ColorCSS string          // 自选颜色的样式地址，没选过是空的
+	StyleCSS string          // 自定义样式的地址，没写过是空的
+	NoStyle  bool            // 这一页不加载自定义样式：在后台改它的那一页，写坏了也改得回来
+	Links    forum.SiteLinks // 导航、页脚加的链接，备案号，友情链接
+	Notice   *forum.Notice   // 现在要显示的公告
+	Closed   bool            // 正在关站维护（只对管理员为 true，别人进不来）
+
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 
 	Base string // 装在子路径下时的前缀（比如 /forum），写在 <html data-base> 里给 app.js 拼地址；页面里的地址由 web 包统一加前缀
@@ -994,6 +1003,7 @@ const (
 	TabReview  ModTab = "review"
 	TabBans    ModTab = "bans"
 	TabLog     ModTab = "log"
+	TabPosts   ModTab = "posts"
 )
 
 // ReportsData 是举报队列页。

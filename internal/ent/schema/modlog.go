@@ -31,7 +31,7 @@ func (ModLog) Fields() []ent.Field {
 			"wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature",
 			"review_approve", "review_reject",
 			"help_open", "help_accept", "help_close", "help_drop", "thread_tag",
-			"user_avatar", "user_avatar_off",
+			"user_avatar", "user_avatar_off", "user_add", "user_email",
 		).Immutable(),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.Int("floor").Optional().Nillable().Immutable(),

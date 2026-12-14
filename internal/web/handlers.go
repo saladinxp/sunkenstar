@@ -32,9 +32,10 @@ const maxFormBytes = 256 << 10 // 正文最多 2 万字，按 UTF-8 最坏 4 字
 func (s *Server) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", s.assets.handler())
-	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, s.assets.url("favicon.svg"), http.StatusMovedPermanently)
-	})
+	mux.HandleFunc("GET /favicon.ico", s.favicon)
+	mux.HandleFunc("GET /site/color.css", s.siteColor)
+	mux.HandleFunc("GET /site/style.css", s.siteStyle)
+	mux.HandleFunc("POST /notice/close", s.noticeClose)
 	mux.HandleFunc("GET /robots.txt", s.robots)
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
 	mux.HandleFunc("GET /feed.xml", s.siteFeed)
@@ -96,6 +97,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /u/{name}/reset-link", s.requireAdmin(s.confirm("confirm.reset_link", s.resetLink)))
 	mux.HandleFunc("POST /u/{name}/2fa-off", s.requireAdmin(s.confirm("confirm.2fa_off", s.adminTwoFactorOff)))
 	mux.HandleFunc("POST /u/{name}/verify", s.requireAdmin(s.adminVerify))
+	mux.HandleFunc("POST /u/{name}/email", s.requireAdmin(s.confirm("confirm.email", s.adminEmail)))
 	mux.HandleFunc("GET /notifications", s.requireUser(s.notifications))
 	mux.HandleFunc("GET /pending", s.requireUser(s.pending))
 	mux.HandleFunc("POST /pending/{id}/withdraw", s.requireUser(s.withdrawHeld))
@@ -202,6 +204,13 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/boards/{id}/tags", s.requireAdmin(s.boardTags))
 	mux.HandleFunc("GET /admin/site", s.requireAdmin(s.siteAdmin))
 	mux.HandleFunc("POST /admin/site", s.requireAdmin(s.siteSave))
+	mux.HandleFunc("POST /admin/site/logo", s.requireAdmin(s.lookLogo))
+	mux.HandleFunc("POST /admin/site/css", s.requireAdmin(s.lookCSS))
+	mux.HandleFunc("GET /admin/links", s.requireAdmin(s.linksAdmin))
+	mux.HandleFunc("POST /admin/links", s.requireAdmin(s.linksSave))
+	mux.HandleFunc("GET /admin/notice", s.requireAdmin(s.noticeAdmin))
+	mux.HandleFunc("POST /admin/notice", s.requireAdmin(s.noticeSave))
+	mux.HandleFunc("POST /admin/closed", s.requireAdmin(s.closedSave))
 	mux.HandleFunc("GET /admin/mail", s.requireAdmin(s.mailAdmin))
 	mux.HandleFunc("POST /admin/mail", s.requireAdmin(s.confirm("confirm.mail", s.mailSave)))
 	mux.HandleFunc("POST /admin/mail/test", s.requireAdmin(s.mailTest))
@@ -248,6 +257,11 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/hours", s.requireAdmin(s.hoursSave))
 	mux.HandleFunc("GET /admin/reports", s.requireAnyMod(s.reports))
 	mux.HandleFunc("POST /admin/reports/{id}/dismiss", s.requireAnyMod(s.dismissReports))
+	mux.HandleFunc("GET /admin/users", s.requireAdmin(s.usersAdmin))
+	mux.HandleFunc("POST /admin/users", s.requireAdmin(s.usersManage))
+	mux.HandleFunc("POST /admin/users/add", s.requireAdmin(s.userAdd))
+	mux.HandleFunc("GET /admin/posts", s.requireMod(s.postsAdmin))
+	mux.HandleFunc("POST /admin/posts", s.requireMod(s.postsManage))
 	mux.HandleFunc("GET /admin/bans", s.requireMod(s.bans))
 	mux.HandleFunc("GET /admin/log", s.requireMod(s.modLog))
 	mux.HandleFunc("GET /admin/update", s.requireAdmin(s.updatePanel))
@@ -1438,7 +1452,9 @@ func (s *Server) setSkin(w http.ResponseWriter, r *http.Request) {
 
 // setTheme 换配色。页面上的 JS 会直接改 Cookie 不刷新页面，这个地址给没开 JS 的访客用。
 func (s *Server) setTheme(w http.ResponseWriter, r *http.Request) {
-	s.setPref(w, r, "theme", r.PathValue("name"), theme.Valid)
+	s.setPref(w, r, "theme", r.PathValue("name"), func(name string) bool {
+		return theme.Valid(name) || name == theme.Custom && s.look(r.Context()).Color != ""
+	})
 }
 
 // setMode 换白天、黑夜模式。

@@ -69,7 +69,42 @@
 
   // 安装向导和后台"站点"：点了配色当场换上看看，还没保存，不记进 Cookie。
   document.addEventListener("change", function (e) {
-    if (e.target.name === "theme" && e.target.closest("[data-theme-pick]")) document.documentElement.setAttribute("data-theme", e.target.value);
+    if (e.target.name !== "theme" || !e.target.closest("[data-theme-pick]")) return;
+    var own = e.target.closest(".pick-opt").querySelector("[data-color-pick]");
+    if (own) return tryColor(own);
+    document.documentElement.setAttribute("data-theme", e.target.value);
+  });
+
+  // 站长自己挑颜色：一边挑一边看。整套配色由服务器算好（和保存以后用的是同一份），这里只换样式表的地址。
+  var colorWait = 0;
+  function tryColor(input) {
+    clearTimeout(colorWait);
+    colorWait = setTimeout(function () {
+      var old = document.getElementById("color-css");
+      var link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = base + "/site/color.css?c=" + input.value.replace("#", "");
+      link.onload = function () {
+        if (old) old.remove();
+        link.id = "color-css";
+        document.documentElement.setAttribute("data-theme", "custom");
+      };
+      (old || document.querySelector('link[href*="skin-"]')).after(link);
+    }, 120);
+  }
+  document.addEventListener("input", function (e) {
+    if (!e.target.hasAttribute || !e.target.hasAttribute("data-color-pick")) return;
+    e.target.closest(".pick-opt").querySelector('input[type="radio"]').checked = true;
+    tryColor(e.target);
+  });
+
+  // 关掉公告：记住关的是哪一条，不刷新页面。
+  document.addEventListener("submit", function (e) {
+    var bar = e.target.closest && e.target.closest("[data-notice]");
+    if (!bar) return;
+    e.preventDefault();
+    document.cookie = "notice=" + bar.getAttribute("data-notice") + "; path=" + cookiePath + "; max-age=15552000; samesite=lax" + (location.protocol === "https:" ? "; secure" : "");
+    bar.remove();
   });
 
   // 发帖页换版块：选的是匿名版块时显示"这是匿名版块"的提示；选的是求助版时不用勾"求助"；能用"回复可见"的才有那个按钮。
@@ -1879,6 +1914,31 @@
     });
   }
   document.querySelectorAll("[data-captcha-pic]").forEach(captchaPic);
+
+  // 后台批量处理：全选这一页；勾了几个，按钮上写几个。
+  document.querySelectorAll("form.mg").forEach(function (form) {
+    var all = form.querySelector("[data-pick-all]");
+    var go = form.querySelector(".mg-act button");
+    if (!all || !go) return;
+    var word = go.textContent;
+    var boxes = Array.prototype.slice.call(form.querySelectorAll("input[name=id]:not(:disabled)"));
+    var box = $("input", all);
+    var sync = function () {
+      var n = boxes.filter(function (b) { return b.checked; }).length;
+      box.checked = n > 0 && n === boxes.length;
+      box.indeterminate = n > 0 && n < boxes.length;
+      go.disabled = n === 0;
+      go.textContent = n ? word + " (" + n + ")" : word;
+    };
+    all.hidden = boxes.length === 0;
+    box.addEventListener("change", function () {
+      boxes.forEach(function (b) { b.checked = box.checked; });
+      sync();
+    });
+    boxes.forEach(function (b) { b.addEventListener("change", sync); });
+    window.addEventListener("pageshow", sync);
+    sync();
+  });
 
   // Cloudflare Turnstile：要验证的页面最后加载它的脚本（显式渲染），加载完调用 window.ssTurnstile，把每个 [data-captcha]
   // 渲染成验证框。验证过了它往表单里加一个隐藏的令牌输入框，跟着表单交给服务器核对。
