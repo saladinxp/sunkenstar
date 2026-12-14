@@ -140,6 +140,18 @@ func (f ConversationFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ConversationMutation", m)
 }
 
+// The DayStatFunc type is an adapter to allow the use of ordinary
+// function as DayStat mutator.
+type DayStatFunc func(context.Context, *ent.DayStatMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DayStatFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DayStatMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DayStatMutation", m)
+}
+
 // The DiceRollFunc type is an adapter to allow the use of ordinary
 // function as DiceRoll mutator.
 type DiceRollFunc func(context.Context, *ent.DiceRollMutation) (ent.Value, error)

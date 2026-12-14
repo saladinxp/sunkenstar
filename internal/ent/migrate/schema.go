@@ -388,6 +388,11 @@ var (
 				Unique:  false,
 				Columns: []*schema.Column{CommentsColumns[7], CommentsColumns[3]},
 			},
+			{
+				Name:    "comment_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{CommentsColumns[3]},
+			},
 		},
 	}
 	// ConversationsColumns holds the columns for the "conversations" table.
@@ -447,6 +452,21 @@ var (
 				Columns: []*schema.Column{ConversationsColumns[3], ConversationsColumns[1]},
 			},
 		},
+	}
+	// DayStatsColumns holds the columns for the "day_stats" table.
+	DayStatsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "day", Type: field.TypeString, Unique: true, Size: 10},
+		{Name: "views", Type: field.TypeInt, Default: 0},
+		{Name: "visitors", Type: field.TypeInt, Default: 0},
+		{Name: "members", Type: field.TypeInt, Default: 0},
+		{Name: "state", Type: field.TypeBytes, Nullable: true},
+	}
+	// DayStatsTable holds the schema information for the "day_stats" table.
+	DayStatsTable = &schema.Table{
+		Name:       "day_stats",
+		Columns:    DayStatsColumns,
+		PrimaryKey: []*schema.Column{DayStatsColumns[0]},
 	}
 	// DiceRollsColumns holds the columns for the "dice_rolls" table.
 	DiceRollsColumns = []*schema.Column{
@@ -1761,6 +1781,11 @@ var (
 				Unique:  false,
 				Columns: []*schema.Column{UsersColumns[27]},
 			},
+			{
+				Name:    "user_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[1]},
+			},
 		},
 	}
 	// UserBadgesColumns holds the columns for the "user_badges" table.
@@ -1985,6 +2010,7 @@ var (
 		CoinLogsTable,
 		CommentsTable,
 		ConversationsTable,
+		DayStatsTable,
 		DiceRollsTable,
 		DrawsTable,
 		DrawWinnersTable,

@@ -21,7 +21,7 @@ func TestAdminMenu(t *testing.T) {
 	for _, part := range strings.Split(menu, `<a href="`)[1:] {
 		pages = append(pages, part[:strings.IndexByte(part, '"')])
 	}
-	if len(pages) != 30 {
+	if len(pages) != 31 {
 		t.Fatalf("菜单上有 %d 项：%v", len(pages), pages)
 	}
 	for _, p := range pages {

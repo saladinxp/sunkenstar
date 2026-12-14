@@ -45,16 +45,31 @@ templ AdminPage(p Page, d AdminData) {
 					<div class="stat card hud">
 						@label("admin.users", "USERS")
 						<b>{ fmtNum(ctx, d.Stats.Users) }</b>
+						if d.Today != nil {
+							<span class="stat-today">{ i18n.T(ctx, "stats.today_new", fmtExact(d.Today.Users)) }</span>
+						}
 					</div>
 					<div class="stat card hud">
 						@label("admin.threads", "THREADS")
 						<b>{ fmtNum(ctx, d.Stats.Threads) }</b>
+						if d.Today != nil {
+							<span class="stat-today">{ i18n.T(ctx, "stats.today_new", fmtExact(d.Today.Threads)) }</span>
+						}
 					</div>
 					<div class="stat card hud">
 						@label("admin.posts", "POSTS")
 						<b>{ fmtNum(ctx, d.Stats.Posts) }</b>
+						if d.Today != nil {
+							<span class="stat-today">{ i18n.T(ctx, "stats.today_new", fmtExact(d.Today.Threads+d.Today.Replies)) }</span>
+						}
 					</div>
 				</div>
+				<p class="stats-today">
+					if d.Today != nil {
+						<span>{ i18n.T(ctx, "stats.today_visits", fmtExact(d.Today.Visitors), fmtExact(d.Today.Views), fmtExact(d.Today.Members)) }</span>
+					}
+					<a href="/admin/stats">{ i18n.T(ctx, "stats.heading") } →</a>
+				</p>
 				<div class="section-title">
 					@label("admin.checks", "STATUS")
 				</div>

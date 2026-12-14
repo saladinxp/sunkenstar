@@ -49,6 +49,7 @@ import (
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
+	"sunkenstar/internal/ent/daystat"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -116,6 +117,7 @@ var entityTables = map[string]string{
 	ent.TypeFollow:       follow.Table,
 	ent.TypeHeldPost:     heldpost.Table,
 	ent.TypeBlock:        block.Table,
+	ent.TypeDayStat:      daystat.Table,
 	ent.TypeDiceRoll:     diceroll.Table,
 	ent.TypeDraw:         draw.Table,
 	ent.TypeDrawWinner:   drawwinner.Table,

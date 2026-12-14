@@ -347,7 +347,7 @@ func serve(args []string) (err error) {
 		log.Info("正在关闭……")
 		wait := stopBackups(bak, log)
 		err := shutdown(httpSrv, log)
-		flushMail(srv)
+		finish(srv)
 		wait()
 		return err
 	case exe := <-restart:
@@ -358,7 +358,7 @@ func serve(args []string) (err error) {
 		if err := shutdown(httpSrv, log); err != nil {
 			log.Warn("关闭时出错", "err", err)
 		}
-		flushMail(srv)
+		finish(srv)
 		wait()
 		return &update.RestartRequest{Exe: exe}
 	}
@@ -394,12 +394,16 @@ func printSetup(cfg *config.Config, s *web.Setup) {
 	fmt.Printf("  安装码：%s（也写在 %s 里）\n%s\n\n", s.Code(), s.CodeFile(), line)
 }
 
-// flushMail 等后台还没发完的信（找回密码的邮件）和正在存的视频封面，最多 15 秒。
-func flushMail(srv *web.Server) {
+// finish 等后台还没发完的信（找回密码的邮件）和正在存的视频封面，再存一次访问统计，最多 15 秒。
+func finish(srv *web.Server) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	srv.WaitMail(ctx)
 	srv.WaitCovers(ctx)
+	// 上面可能把时间用完了，另外给几秒
+	save, done := context.WithTimeout(context.Background(), 5*time.Second)
+	defer done()
+	srv.SaveVisits(save)
 }
 
 // stopBackups 让正在做的备份停下来，和关网页服务同时进行；返回的函数等它收拾好（删掉没写完的文件），最多 15 秒。

@@ -18,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
+	"sunkenstar/internal/ent/daystat"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -131,6 +132,7 @@ func checkColumn(t, c string) error {
 			coinlog.Table:      coinlog.ValidColumn,
 			comment.Table:      comment.ValidColumn,
 			conversation.Table: conversation.ValidColumn,
+			daystat.Table:      daystat.ValidColumn,
 			diceroll.Table:     diceroll.ValidColumn,
 			draw.Table:         draw.ValidColumn,
 			drawwinner.Table:   drawwinner.ValidColumn,

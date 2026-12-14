@@ -37,7 +37,10 @@ func sideHere(groups []sideGroup, here string) (title, label string) {
 func adminGroups(ctx context.Context, p Page) []sideGroup {
 	t := func(key string) string { return i18n.T(ctx, key) }
 	return []sideGroup{
-		{Items: []sideItem{{Key: "", URL: "/admin", Label: t("admin.overview")}}},
+		{Items: []sideItem{
+			{Key: "", URL: "/admin", Label: t("admin.overview")},
+			{Key: "stats", URL: "/admin/stats", Label: t("stats.heading")},
+		}},
 		{Title: t("admin.group.todo"), Items: []sideItem{
 			{Key: "reports", URL: "/admin/reports", Label: t("mod.tab.reports"), Mark: openReports(p)},
 			{Key: "queue", URL: "/admin/review", Label: t("mod.tab.review"), Mark: heldOpen(p)},

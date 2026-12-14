@@ -1661,6 +1661,7 @@ func roleLabel(r user.Role) string { return "role." + string(r) }
 // AdminData 是后台的首页。
 type AdminData struct {
 	Stats      forum.Stats
+	Today      *forum.Totals // 今天的数字，读不出来时是 nil
 	Checks     []AdminCheck  // 运行状况
 	Logs       []*ent.ModLog // 最近的管理日志
 	Welcome    bool          // 刚装好：顶部显示接下来可以做什么

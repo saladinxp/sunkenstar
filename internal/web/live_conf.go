@@ -101,6 +101,8 @@ func (s *Server) changeConf(set []config.Setting) error {
 	s.extNow.Store(next)
 	s.bak.Configure(cfg.BackupKeep, remote)
 	s.svc.SetZone(cfg.Location)
+	s.figures.forget() // 按哪天算变了
+	s.activity.forget()
 	if cfg.VideoCovers != old.cfg.VideoCovers {
 		var f *video.Fetcher
 		if cfg.VideoCovers {

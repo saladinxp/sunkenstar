@@ -83,7 +83,9 @@ type Server struct {
 
 	// 对谁都一样的数据，大家共用一份（见 cache.go）
 	stats    *cache[struct{}, *forum.Stats]
-	hot      *cache[struct{}, []*ent.Thread] // 潮汐风格侧栏的本周热议
+	figures  *cache[string, *forum.Statistics] // 后台的数据统计，按时间范围
+	activity *cache[struct{}, *forum.Totals]   // 后台概况上今天的数字
+	hot      *cache[struct{}, []*ent.Thread]   // 潮汐风格侧栏的本周热议
 	ranks    *cache[rankKey, *forum.Rankings]
 	today    *cache[int64, *views.TodayData]   // 首页的"今日看点"，键是今天从哪一刻开始
 	best     *cache[struct{}, *forum.BestPost] // "今日看点"里的最佳楼层，算起来最慢，单独存
@@ -175,6 +177,8 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		covers:       newCoverQueue(cfg.VideoCovers),
 		live:         newLiveHub(cfg.LiveMax),
 		stats:        newCache[struct{}, *forum.Stats](sharedTTL, 10, 1),
+		figures:      newCache[string, *forum.Statistics](sharedTTL, 10, len(forum.Spans)),
+		activity:     newCache[struct{}, *forum.Totals](sharedTTL, 10, 1),
 		hot:          newCache[struct{}, []*ent.Thread](sharedTTL, 10, 1),
 		ranks:        newCache[rankKey, *forum.Rankings](sharedTTL, 10, 8),
 		today:        newCache[int64, *views.TodayData](sharedTTL, 10, 2),
@@ -211,6 +215,9 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	if err := svc.LoadRules(context.Background()); err != nil {
 		return nil, err
 	}
+	if err := svc.LoadVisits(context.Background()); err != nil {
+		return nil, err
+	}
 
 	// 跨站请求防护（Go 1.25+）：检查 Sec-Fetch-Site 和 Origin，不需要在表单里放令牌。
 	cop := http.NewCrossOriginProtection()
@@ -225,7 +232,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	}))
 
 	// 中间件从外到内：子路径（去掉、加上前缀）→ 恢复 panic → 真实 IP → 日志 → 安全响应头 → 跨站防护 → 语言 →
-	// 搬家（冻结、跳转）→ 登录用户 → 封掉的 IP → 关站维护 → 路由。真实 IP 要放在日志外面，日志才记得到访客的 IP。
+	// 搬家（冻结、跳转）→ 登录用户 → 访问统计 → 封掉的 IP → 关站维护 → 路由。真实 IP 要放在日志外面，日志才记得到访客的 IP。
 	// 子路径放在最外面：里面的一切（日志、令牌打码、路由）看到的都是根路径的写法。
 	mux := s.routes()
 	if err := checkBasePath(mux, s.base); err != nil {
@@ -235,6 +242,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	var h http.Handler = mux
 	h = s.closedGuard(h)
 	h = s.ipGuard(h)
+	h = s.countVisits(h)
 	h = s.withUser(h)
 	h = s.migrateGuard(h)
 	h = s.withLang(h)
@@ -264,6 +272,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 	s.aiq.mu.Unlock()
 	s.kickAI()
 	go s.backfillCovers(ctx)
+	go s.saveVisitsLoop(ctx)
 	go s.searchIndex(ctx)
 	go func() {
 		// 大站数一遍全站要几秒，先数好，不让重启后第一个来的人等。出错不要紧，有人来时会再数。

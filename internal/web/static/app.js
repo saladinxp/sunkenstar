@@ -1940,6 +1940,63 @@
     sync();
   });
 
+  // 数据统计的图：指到、点到一根柱子，或者用左右键，显示是哪天、多少。图本身是服务器画好的。
+  function chartShow(col) {
+    var svg = col.ownerSVGElement, plot = svg.parentNode, tip = plot.querySelector(".chart-tip");
+    if (!tip) {
+      // 有浮层就不用浏览器自己的提示了，不然会叠两个
+      svg.querySelectorAll("title").forEach(function (t) { t.remove(); });
+      tip = document.createElement("div");
+      tip.className = "chart-tip";
+      tip.setAttribute("aria-live", "polite");
+      tip.appendChild(document.createElement("b"));
+      tip.appendChild(document.createElement("span"));
+      plot.appendChild(tip);
+    }
+    svg.querySelectorAll(".is-on").forEach(function (c) { if (c !== col) c.classList.remove("is-on"); });
+    col.classList.add("is-on");
+    tip.firstChild.textContent = col.getAttribute("data-val");
+    tip.lastChild.textContent = col.getAttribute("data-when");
+    tip.hidden = false;
+    // 放在柱子的旁边，不挡住它；左右都不出图
+    var mid = plot.clientWidth * parseFloat(col.getAttribute("data-mid")) / 100, w = tip.offsetWidth;
+    var left = mid + 14 + w > plot.clientWidth ? mid - 14 - w : mid + 14;
+    tip.style.left = Math.max(0, Math.min(left, plot.clientWidth - w)) + "px";
+  }
+  function chartHide(svg) {
+    var tip = svg.parentNode.querySelector(".chart-tip");
+    if (tip) tip.hidden = true;
+    svg.querySelectorAll(".is-on").forEach(function (c) { c.classList.remove("is-on"); });
+  }
+  if (document.querySelector("[data-chart]")) {
+    document.addEventListener("pointerover", function (e) {
+      var col = e.target.closest && e.target.closest(".chart-col");
+      document.querySelectorAll("[data-chart]").forEach(function (svg) {
+        if (col && svg.contains(col)) chartShow(col);
+        else if (!svg.contains(e.target) && svg !== document.activeElement) chartHide(svg);
+      });
+    });
+    document.addEventListener("focusin", function (e) {
+      if (!e.target.matches || !e.target.matches("[data-chart]") || e.target.querySelector(".is-on")) return;
+      var cols = e.target.querySelectorAll(".chart-col");
+      if (cols.length) chartShow(cols[cols.length - 1]);
+    });
+    document.addEventListener("focusout", function (e) {
+      if (e.target.matches && e.target.matches("[data-chart]")) chartHide(e.target);
+    });
+    document.addEventListener("keydown", function (e) {
+      var svg = e.target;
+      if (!svg.matches || !svg.matches("[data-chart]")) return;
+      if (e.key === "Escape") return chartHide(svg);
+      var cols = Array.prototype.slice.call(svg.querySelectorAll(".chart-col"));
+      var at = cols.indexOf(svg.querySelector(".is-on"));
+      var to = { ArrowLeft: at < 0 ? cols.length - 1 : at - 1, ArrowRight: at + 1, Home: 0, End: cols.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      if (cols[to]) chartShow(cols[to]);
+    });
+  }
+
   // Cloudflare Turnstile：要验证的页面最后加载它的脚本（显式渲染），加载完调用 window.ssTurnstile，把每个 [data-captcha]
   // 渲染成验证框。验证过了它往表单里加一个隐藏的令牌输入框，跟着表单交给服务器核对。
   // 加载不出来时，备着图形验证码的换成图，没备着的说一声。

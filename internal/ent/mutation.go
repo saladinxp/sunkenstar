@@ -17,6 +17,7 @@ import (
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
+	"sunkenstar/internal/ent/daystat"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -82,6 +83,7 @@ const (
 	TypeCoinLog      = "CoinLog"
 	TypeComment      = "Comment"
 	TypeConversation = "Conversation"
+	TypeDayStat      = "DayStat"
 	TypeDiceRoll     = "DiceRoll"
 	TypeDraw         = "Draw"
 	TypeDrawWinner   = "DrawWinner"
@@ -10344,6 +10346,672 @@ func (m *ConversationMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown Conversation edge %s", name)
+}
+
+// DayStatMutation represents an operation that mutates the DayStat nodes in the graph.
+type DayStatMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	day           *string
+	views         *int
+	addviews      *int
+	visitors      *int
+	addvisitors   *int
+	members       *int
+	addmembers    *int
+	state         *[]byte
+	clearedFields map[string]struct{}
+	done          bool
+	oldValue      func(context.Context) (*DayStat, error)
+	predicates    []predicate.DayStat
+}
+
+var _ ent.Mutation = (*DayStatMutation)(nil)
+
+// daystatOption allows management of the mutation configuration using functional options.
+type daystatOption func(*DayStatMutation)
+
+// newDayStatMutation creates new mutation for the DayStat entity.
+func newDayStatMutation(c config, op Op, opts ...daystatOption) *DayStatMutation {
+	m := &DayStatMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDayStat,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDayStatID sets the ID field of the mutation.
+func withDayStatID(id int) daystatOption {
+	return func(m *DayStatMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *DayStat
+		)
+		m.oldValue = func(ctx context.Context) (*DayStat, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().DayStat.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDayStat sets the old DayStat of the mutation.
+func withDayStat(node *DayStat) daystatOption {
+	return func(m *DayStatMutation) {
+		m.oldValue = func(context.Context) (*DayStat, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DayStatMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DayStatMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DayStatMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DayStatMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().DayStat.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetDay sets the "day" field.
+func (m *DayStatMutation) SetDay(s string) {
+	m.day = &s
+}
+
+// Day returns the value of the "day" field in the mutation.
+func (m *DayStatMutation) Day() (r string, exists bool) {
+	v := m.day
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDay returns the old "day" field's value of the DayStat entity.
+// If the DayStat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DayStatMutation) OldDay(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDay is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDay requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDay: %w", err)
+	}
+	return oldValue.Day, nil
+}
+
+// ResetDay resets all changes to the "day" field.
+func (m *DayStatMutation) ResetDay() {
+	m.day = nil
+}
+
+// SetViews sets the "views" field.
+func (m *DayStatMutation) SetViews(i int) {
+	m.views = &i
+	m.addviews = nil
+}
+
+// Views returns the value of the "views" field in the mutation.
+func (m *DayStatMutation) Views() (r int, exists bool) {
+	v := m.views
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldViews returns the old "views" field's value of the DayStat entity.
+// If the DayStat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DayStatMutation) OldViews(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldViews is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldViews requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldViews: %w", err)
+	}
+	return oldValue.Views, nil
+}
+
+// AddViews adds i to the "views" field.
+func (m *DayStatMutation) AddViews(i int) {
+	if m.addviews != nil {
+		*m.addviews += i
+	} else {
+		m.addviews = &i
+	}
+}
+
+// AddedViews returns the value that was added to the "views" field in this mutation.
+func (m *DayStatMutation) AddedViews() (r int, exists bool) {
+	v := m.addviews
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetViews resets all changes to the "views" field.
+func (m *DayStatMutation) ResetViews() {
+	m.views = nil
+	m.addviews = nil
+}
+
+// SetVisitors sets the "visitors" field.
+func (m *DayStatMutation) SetVisitors(i int) {
+	m.visitors = &i
+	m.addvisitors = nil
+}
+
+// Visitors returns the value of the "visitors" field in the mutation.
+func (m *DayStatMutation) Visitors() (r int, exists bool) {
+	v := m.visitors
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVisitors returns the old "visitors" field's value of the DayStat entity.
+// If the DayStat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DayStatMutation) OldVisitors(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVisitors is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVisitors requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVisitors: %w", err)
+	}
+	return oldValue.Visitors, nil
+}
+
+// AddVisitors adds i to the "visitors" field.
+func (m *DayStatMutation) AddVisitors(i int) {
+	if m.addvisitors != nil {
+		*m.addvisitors += i
+	} else {
+		m.addvisitors = &i
+	}
+}
+
+// AddedVisitors returns the value that was added to the "visitors" field in this mutation.
+func (m *DayStatMutation) AddedVisitors() (r int, exists bool) {
+	v := m.addvisitors
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVisitors resets all changes to the "visitors" field.
+func (m *DayStatMutation) ResetVisitors() {
+	m.visitors = nil
+	m.addvisitors = nil
+}
+
+// SetMembers sets the "members" field.
+func (m *DayStatMutation) SetMembers(i int) {
+	m.members = &i
+	m.addmembers = nil
+}
+
+// Members returns the value of the "members" field in the mutation.
+func (m *DayStatMutation) Members() (r int, exists bool) {
+	v := m.members
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMembers returns the old "members" field's value of the DayStat entity.
+// If the DayStat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DayStatMutation) OldMembers(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMembers is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMembers requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMembers: %w", err)
+	}
+	return oldValue.Members, nil
+}
+
+// AddMembers adds i to the "members" field.
+func (m *DayStatMutation) AddMembers(i int) {
+	if m.addmembers != nil {
+		*m.addmembers += i
+	} else {
+		m.addmembers = &i
+	}
+}
+
+// AddedMembers returns the value that was added to the "members" field in this mutation.
+func (m *DayStatMutation) AddedMembers() (r int, exists bool) {
+	v := m.addmembers
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMembers resets all changes to the "members" field.
+func (m *DayStatMutation) ResetMembers() {
+	m.members = nil
+	m.addmembers = nil
+}
+
+// SetState sets the "state" field.
+func (m *DayStatMutation) SetState(b []byte) {
+	m.state = &b
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *DayStatMutation) State() (r []byte, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the DayStat entity.
+// If the DayStat object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DayStatMutation) OldState(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ClearState clears the value of the "state" field.
+func (m *DayStatMutation) ClearState() {
+	m.state = nil
+	m.clearedFields[daystat.FieldState] = struct{}{}
+}
+
+// StateCleared returns if the "state" field was cleared in this mutation.
+func (m *DayStatMutation) StateCleared() bool {
+	_, ok := m.clearedFields[daystat.FieldState]
+	return ok
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *DayStatMutation) ResetState() {
+	m.state = nil
+	delete(m.clearedFields, daystat.FieldState)
+}
+
+// Where appends a list predicates to the DayStatMutation builder.
+func (m *DayStatMutation) Where(ps ...predicate.DayStat) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DayStatMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DayStatMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.DayStat, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DayStatMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DayStatMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (DayStat).
+func (m *DayStatMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DayStatMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.day != nil {
+		fields = append(fields, daystat.FieldDay)
+	}
+	if m.views != nil {
+		fields = append(fields, daystat.FieldViews)
+	}
+	if m.visitors != nil {
+		fields = append(fields, daystat.FieldVisitors)
+	}
+	if m.members != nil {
+		fields = append(fields, daystat.FieldMembers)
+	}
+	if m.state != nil {
+		fields = append(fields, daystat.FieldState)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DayStatMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case daystat.FieldDay:
+		return m.Day()
+	case daystat.FieldViews:
+		return m.Views()
+	case daystat.FieldVisitors:
+		return m.Visitors()
+	case daystat.FieldMembers:
+		return m.Members()
+	case daystat.FieldState:
+		return m.State()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DayStatMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case daystat.FieldDay:
+		return m.OldDay(ctx)
+	case daystat.FieldViews:
+		return m.OldViews(ctx)
+	case daystat.FieldVisitors:
+		return m.OldVisitors(ctx)
+	case daystat.FieldMembers:
+		return m.OldMembers(ctx)
+	case daystat.FieldState:
+		return m.OldState(ctx)
+	}
+	return nil, fmt.Errorf("unknown DayStat field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DayStatMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case daystat.FieldDay:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDay(v)
+		return nil
+	case daystat.FieldViews:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetViews(v)
+		return nil
+	case daystat.FieldVisitors:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVisitors(v)
+		return nil
+	case daystat.FieldMembers:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMembers(v)
+		return nil
+	case daystat.FieldState:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DayStat field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DayStatMutation) AddedFields() []string {
+	var fields []string
+	if m.addviews != nil {
+		fields = append(fields, daystat.FieldViews)
+	}
+	if m.addvisitors != nil {
+		fields = append(fields, daystat.FieldVisitors)
+	}
+	if m.addmembers != nil {
+		fields = append(fields, daystat.FieldMembers)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DayStatMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case daystat.FieldViews:
+		return m.AddedViews()
+	case daystat.FieldVisitors:
+		return m.AddedVisitors()
+	case daystat.FieldMembers:
+		return m.AddedMembers()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DayStatMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case daystat.FieldViews:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddViews(v)
+		return nil
+	case daystat.FieldVisitors:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVisitors(v)
+		return nil
+	case daystat.FieldMembers:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMembers(v)
+		return nil
+	}
+	return fmt.Errorf("unknown DayStat numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DayStatMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(daystat.FieldState) {
+		fields = append(fields, daystat.FieldState)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DayStatMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DayStatMutation) ClearField(name string) error {
+	switch name {
+	case daystat.FieldState:
+		m.ClearState()
+		return nil
+	}
+	return fmt.Errorf("unknown DayStat nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DayStatMutation) ResetField(name string) error {
+	switch name {
+	case daystat.FieldDay:
+		m.ResetDay()
+		return nil
+	case daystat.FieldViews:
+		m.ResetViews()
+		return nil
+	case daystat.FieldVisitors:
+		m.ResetVisitors()
+		return nil
+	case daystat.FieldMembers:
+		m.ResetMembers()
+		return nil
+	case daystat.FieldState:
+		m.ResetState()
+		return nil
+	}
+	return fmt.Errorf("unknown DayStat field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DayStatMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DayStatMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DayStatMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DayStatMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DayStatMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DayStatMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DayStatMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown DayStat unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DayStatMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown DayStat edge %s", name)
 }
 
 // DiceRollMutation represents an operation that mutates the DiceRoll nodes in the graph.

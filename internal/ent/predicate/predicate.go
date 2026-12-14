@@ -39,6 +39,9 @@ type Comment func(*sql.Selector)
 // Conversation is the predicate function for conversation builders.
 type Conversation func(*sql.Selector)
 
+// DayStat is the predicate function for daystat builders.
+type DayStat func(*sql.Selector)
+
 // DiceRoll is the predicate function for diceroll builders.
 type DiceRoll func(*sql.Selector)
 

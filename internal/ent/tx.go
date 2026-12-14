@@ -36,6 +36,8 @@ type Tx struct {
 	Comment *CommentClient
 	// Conversation is the client for interacting with the Conversation builders.
 	Conversation *ConversationClient
+	// DayStat is the client for interacting with the DayStat builders.
+	DayStat *DayStatClient
 	// DiceRoll is the client for interacting with the DiceRoll builders.
 	DiceRoll *DiceRollClient
 	// Draw is the client for interacting with the Draw builders.
@@ -252,6 +254,7 @@ func (tx *Tx) init() {
 	tx.CoinLog = NewCoinLogClient(tx.config)
 	tx.Comment = NewCommentClient(tx.config)
 	tx.Conversation = NewConversationClient(tx.config)
+	tx.DayStat = NewDayStatClient(tx.config)
 	tx.DiceRoll = NewDiceRollClient(tx.config)
 	tx.Draw = NewDrawClient(tx.config)
 	tx.DrawWinner = NewDrawWinnerClient(tx.config)

@@ -66,6 +66,8 @@ type Service struct {
 	ipRules atomic.Pointer[[]ipRule] // 封掉的 IP
 	ipMu    sync.Mutex
 
+	visits visits // 今天有多少人来看（见 visits.go）
+
 	gate *db.Gate // 写入闸门，同步转移切换时冻结
 
 	searchIndexed atomic.Bool // 搜索用的索引建好了（见 search_index.go）

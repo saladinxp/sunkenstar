@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
+	"sunkenstar/internal/ent/daystat"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -429,6 +430,44 @@ func init() {
 	conversationDescBCleared := conversationFields[9].Descriptor()
 	// conversation.DefaultBCleared holds the default value on creation for the b_cleared field.
 	conversation.DefaultBCleared = conversationDescBCleared.Default.(int)
+	daystatFields := schema.DayStat{}.Fields()
+	_ = daystatFields
+	// daystatDescDay is the schema descriptor for day field.
+	daystatDescDay := daystatFields[0].Descriptor()
+	// daystat.DayValidator is a validator for the "day" field. It is called by the builders before save.
+	daystat.DayValidator = func() func(string) error {
+		validators := daystatDescDay.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(day string) error {
+			for _, fn := range fns {
+				if err := fn(day); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// daystatDescViews is the schema descriptor for views field.
+	daystatDescViews := daystatFields[1].Descriptor()
+	// daystat.DefaultViews holds the default value on creation for the views field.
+	daystat.DefaultViews = daystatDescViews.Default.(int)
+	// daystat.ViewsValidator is a validator for the "views" field. It is called by the builders before save.
+	daystat.ViewsValidator = daystatDescViews.Validators[0].(func(int) error)
+	// daystatDescVisitors is the schema descriptor for visitors field.
+	daystatDescVisitors := daystatFields[2].Descriptor()
+	// daystat.DefaultVisitors holds the default value on creation for the visitors field.
+	daystat.DefaultVisitors = daystatDescVisitors.Default.(int)
+	// daystat.VisitorsValidator is a validator for the "visitors" field. It is called by the builders before save.
+	daystat.VisitorsValidator = daystatDescVisitors.Validators[0].(func(int) error)
+	// daystatDescMembers is the schema descriptor for members field.
+	daystatDescMembers := daystatFields[3].Descriptor()
+	// daystat.DefaultMembers holds the default value on creation for the members field.
+	daystat.DefaultMembers = daystatDescMembers.Default.(int)
+	// daystat.MembersValidator is a validator for the "members" field. It is called by the builders before save.
+	daystat.MembersValidator = daystatDescMembers.Validators[0].(func(int) error)
 	dicerollFields := schema.DiceRoll{}.Fields()
 	_ = dicerollFields
 	// dicerollDescSeq is the schema descriptor for seq field.

@@ -1,0 +1,116 @@
+package views
+
+import (
+	"strconv"
+
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// StatsPage 是后台的"数据统计"。
+templ StatsPage(p Page, st *forum.Statistics) {
+	@adminPage(p, "stats", "STATS", i18n.T(ctx, "stats.heading"), i18n.T(ctx, "stats.intro")) {
+		<nav class="seg stats-spans" aria-label={ i18n.T(ctx, "stats.spans") }>
+			for _, sp := range forum.Spans {
+				<a href={ templ.SafeURL(statsURL(sp)) } class={ templ.KV("on", sp == st.Span) } { currentAttr(sp == st.Span)... }>{ spanName(ctx, sp) }</a>
+			}
+		</nav>
+		<div class="chart-grid">
+			for _, c := range statsCharts(ctx, st) {
+				@chartCard(c)
+			}
+		</div>
+		<p class="hint stats-note">
+			{ i18n.T(ctx, "stats.how") }
+			if st.Since != "" && lateStart(st) {
+				{ i18n.T(ctx, "stats.since", st.Since) }
+			}
+		</p>
+		<div class="section-title">
+			@label("stats.boards", "BOARDS")
+		</div>
+		if len(st.Boards) == 0 {
+			<p class="card stats-none">{ i18n.T(ctx, "stats.boards_none") }</p>
+		} else {
+			<ul class="card stats-boards">
+				for _, b := range st.Boards {
+					<li>
+						<a href={ boardURL(b.Board.Slug) }>{ b.Board.Name }</a>
+						<progress value={ itoa(b.Total()) } max={ boardsTop(st.Boards) } aria-hidden="true"></progress>
+						<b>{ fmtExact(b.Total()) }</b>
+						<span class="hint">{ i18n.T(ctx, "stats.board_split", fmtExact(b.Threads), fmtExact(b.Replies)) }</span>
+					</li>
+				}
+			</ul>
+		}
+		<details class="tf-more stats-table">
+			<summary>{ i18n.T(ctx, "stats.table") }</summary>
+			<div class="card table-wrap">
+				<table class="table">
+					<thead>
+						<tr>
+							<th scope="col">{ i18n.T(ctx, "stats.when") }</th>
+							for _, k := range []string{"visitors", "views", "members", "users", "threads", "replies"} {
+								<th scope="col" class="num">{ i18n.T(ctx, "stats." + k) }</th>
+							}
+						</tr>
+					</thead>
+					<tbody>
+						for i := range st.Buckets {
+							{{ b := st.Buckets[len(st.Buckets)-1-i] }}
+							<tr>
+								<th scope="row">{ bucketName(ctx, st.Span, b) }</th>
+								<td class="num">{ visitCell(b, b.Visit.Visitors) }</td>
+								<td class="num">{ visitCell(b, b.Visit.Views) }</td>
+								<td class="num">{ visitCell(b, b.Visit.Members) }</td>
+								<td class="num">{ fmtExact(b.Users) }</td>
+								<td class="num">{ fmtExact(b.Threads) }</td>
+								<td class="num">{ fmtExact(b.Replies) }</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</details>
+	}
+}
+
+// chartCard 是一张卡：数字、和上一段比、柱状图。
+templ chartCard(c chart) {
+	<section class="card chart-card">
+		<h2>{ i18n.T(ctx, c.Key) }<small aria-hidden="true">{ c.Chip }</small></h2>
+		if c.Empty {
+			<p class="chart-empty">{ i18n.T(ctx, "stats.empty") }</p>
+		} else {
+			<p class="chart-sum">
+				<b>{ c.Total }</b>
+				if c.Note != "" {
+					<span>{ c.Note }</span>
+				}
+				if c.Delta != "" {
+					<span class="chart-delta">{ c.Delta }</span>
+				}
+			</p>
+			<div class="chart-plot">
+				<svg class="chart" viewBox={ "0 0 " + strconv.Itoa(chartW) + " " + strconv.Itoa(chartH) } role="img" aria-label={ c.Aria } tabindex="0" data-chart>
+					for _, t := range c.Ticks {
+						<line class="chart-grid-line" x1={ strconv.Itoa(chartLeft) } x2={ strconv.Itoa(chartRight) } y1={ t.Y } y2={ t.Y }></line>
+						<text class="chart-tick chart-tick-y" x={ strconv.Itoa(chartLeft - 6) } y={ t.TextY }>{ t.Label }</text>
+					}
+					for _, k := range c.Cols {
+						<g class={ "chart-col", templ.KV("is-open", k.Open) } data-when={ k.When } data-val={ k.Val } data-mid={ k.Mid }>
+							<title>{ k.When } · { k.Val }</title>
+							<rect class="chart-hit" x={ k.HitX } y={ strconv.Itoa(chartTop) } width={ k.HitW } height={ strconv.Itoa(chartBot - chartTop) }></rect>
+							if k.Path != "" {
+								<path class="chart-bar" d={ k.Path }></path>
+							}
+							if k.Label != "" {
+								<text class="chart-tick chart-tick-x" x={ k.LabelX } y={ strconv.Itoa(chartH - 5) }>{ k.Label }</text>
+							}
+						</g>
+					}
+				</svg>
+			</div>
+		}
+	</section>
+}

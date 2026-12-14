@@ -22,6 +22,7 @@ import (
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
+	"sunkenstar/internal/ent/daystat"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
@@ -95,6 +96,8 @@ type Client struct {
 	Comment *CommentClient
 	// Conversation is the client for interacting with the Conversation builders.
 	Conversation *ConversationClient
+	// DayStat is the client for interacting with the DayStat builders.
+	DayStat *DayStatClient
 	// DiceRoll is the client for interacting with the DiceRoll builders.
 	DiceRoll *DiceRollClient
 	// Draw is the client for interacting with the Draw builders.
@@ -191,6 +194,7 @@ func (c *Client) init() {
 	c.CoinLog = NewCoinLogClient(c.config)
 	c.Comment = NewCommentClient(c.config)
 	c.Conversation = NewConversationClient(c.config)
+	c.DayStat = NewDayStatClient(c.config)
 	c.DiceRoll = NewDiceRollClient(c.config)
 	c.Draw = NewDrawClient(c.config)
 	c.DrawWinner = NewDrawWinnerClient(c.config)
@@ -331,6 +335,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		CoinLog:      NewCoinLogClient(cfg),
 		Comment:      NewCommentClient(cfg),
 		Conversation: NewConversationClient(cfg),
+		DayStat:      NewDayStatClient(cfg),
 		DiceRoll:     NewDiceRollClient(cfg),
 		Draw:         NewDrawClient(cfg),
 		DrawWinner:   NewDrawWinnerClient(cfg),
@@ -398,6 +403,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		CoinLog:      NewCoinLogClient(cfg),
 		Comment:      NewCommentClient(cfg),
 		Conversation: NewConversationClient(cfg),
+		DayStat:      NewDayStatClient(cfg),
 		DiceRoll:     NewDiceRollClient(cfg),
 		Draw:         NewDrawClient(cfg),
 		DrawWinner:   NewDrawWinnerClient(cfg),
@@ -465,7 +471,7 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AICheck, c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog,
-		c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DiceRoll, c.Draw,
+		c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Draw,
 		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
 		c.Invite, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption,
 		c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section,
@@ -482,7 +488,7 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AICheck, c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog,
-		c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DiceRoll, c.Draw,
+		c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Draw,
 		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
 		c.Invite, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption,
 		c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section,
@@ -519,6 +525,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Comment.mutate(ctx, m)
 	case *ConversationMutation:
 		return c.Conversation.mutate(ctx, m)
+	case *DayStatMutation:
+		return c.DayStat.mutate(ctx, m)
 	case *DiceRollMutation:
 		return c.DiceRoll.mutate(ctx, m)
 	case *DrawMutation:
@@ -2362,6 +2370,139 @@ func (c *ConversationClient) mutate(ctx context.Context, m *ConversationMutation
 		return (&ConversationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Conversation mutation op: %q", m.Op())
+	}
+}
+
+// DayStatClient is a client for the DayStat schema.
+type DayStatClient struct {
+	config
+}
+
+// NewDayStatClient returns a client for the DayStat from the given config.
+func NewDayStatClient(c config) *DayStatClient {
+	return &DayStatClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `daystat.Hooks(f(g(h())))`.
+func (c *DayStatClient) Use(hooks ...Hook) {
+	c.hooks.DayStat = append(c.hooks.DayStat, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `daystat.Intercept(f(g(h())))`.
+func (c *DayStatClient) Intercept(interceptors ...Interceptor) {
+	c.inters.DayStat = append(c.inters.DayStat, interceptors...)
+}
+
+// Create returns a builder for creating a DayStat entity.
+func (c *DayStatClient) Create() *DayStatCreate {
+	mutation := newDayStatMutation(c.config, OpCreate)
+	return &DayStatCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of DayStat entities.
+func (c *DayStatClient) CreateBulk(builders ...*DayStatCreate) *DayStatCreateBulk {
+	return &DayStatCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DayStatClient) MapCreateBulk(slice any, setFunc func(*DayStatCreate, int)) *DayStatCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DayStatCreateBulk{err: fmt.Errorf("calling to DayStatClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DayStatCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DayStatCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for DayStat.
+func (c *DayStatClient) Update() *DayStatUpdate {
+	mutation := newDayStatMutation(c.config, OpUpdate)
+	return &DayStatUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DayStatClient) UpdateOne(_m *DayStat) *DayStatUpdateOne {
+	mutation := newDayStatMutation(c.config, OpUpdateOne, withDayStat(_m))
+	return &DayStatUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DayStatClient) UpdateOneID(id int) *DayStatUpdateOne {
+	mutation := newDayStatMutation(c.config, OpUpdateOne, withDayStatID(id))
+	return &DayStatUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for DayStat.
+func (c *DayStatClient) Delete() *DayStatDelete {
+	mutation := newDayStatMutation(c.config, OpDelete)
+	return &DayStatDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DayStatClient) DeleteOne(_m *DayStat) *DayStatDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DayStatClient) DeleteOneID(id int) *DayStatDeleteOne {
+	builder := c.Delete().Where(daystat.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DayStatDeleteOne{builder}
+}
+
+// Query returns a query builder for DayStat.
+func (c *DayStatClient) Query() *DayStatQuery {
+	return &DayStatQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDayStat},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a DayStat entity by its id.
+func (c *DayStatClient) Get(ctx context.Context, id int) (*DayStat, error) {
+	return c.Query().Where(daystat.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DayStatClient) GetX(ctx context.Context, id int) *DayStat {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *DayStatClient) Hooks() []Hook {
+	return c.hooks.DayStat
+}
+
+// Interceptors returns the client interceptors.
+func (c *DayStatClient) Interceptors() []Interceptor {
+	return c.inters.DayStat
+}
+
+func (c *DayStatClient) mutate(ctx context.Context, m *DayStatMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DayStatCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DayStatUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DayStatUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DayStatDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown DayStat mutation op: %q", m.Op())
 	}
 }
 
@@ -9226,20 +9367,20 @@ func (c *WagerOptionClient) mutate(ctx context.Context, m *WagerOptionMutation) 
 type (
 	hooks struct {
 		AICheck, APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin,
-		CoinLog, Comment, Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack,
-		ExpLog, Follow, HeldPost, Identity, Invite, Message, ModLog, Notification,
-		Passkey, Poll, PollOption, PollVote, Post, PostRevision, Reaction, Report,
-		Salvage, Section, Session, Setting, Thread, ThreadWatch, Tip, TwoFactor,
-		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner, Emoji,
+		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, Message, ModLog,
+		Notification, Passkey, Poll, PollOption, PollVote, Post, PostRevision,
+		Reaction, Report, Salvage, Section, Session, Setting, Thread, ThreadWatch, Tip,
+		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
 		WagerOption []ent.Hook
 	}
 	inters struct {
 		AICheck, APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin,
-		CoinLog, Comment, Conversation, DiceRoll, Draw, DrawWinner, Emoji, EmojiPack,
-		ExpLog, Follow, HeldPost, Identity, Invite, Message, ModLog, Notification,
-		Passkey, Poll, PollOption, PollVote, Post, PostRevision, Reaction, Report,
-		Salvage, Section, Session, Setting, Thread, ThreadWatch, Tip, TwoFactor,
-		Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner, Emoji,
+		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, Message, ModLog,
+		Notification, Passkey, Poll, PollOption, PollVote, Post, PostRevision,
+		Reaction, Report, Salvage, Section, Session, Setting, Thread, ThreadWatch, Tip,
+		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
 		WagerOption []ent.Interceptor
 	}
 )

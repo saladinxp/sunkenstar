@@ -2022,6 +2022,56 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .table .num { text-align: right; }
 .table .sec-tr th { padding: 9px 14px; border-top: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 600 12.5px var(--sans); letter-spacing: 0; text-transform: none; }
 
+/* 数据统计：一张图一样东西，都是单色，不用图例 */
+.stat-today { display: block; margin-top: 2px; color: var(--ink-3); font-size: 12.5px; }
+.stats-today { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 0 2px 26px; color: var(--ink-2); font-size: 13.5px; }
+.stats-today a { margin-left: auto; color: var(--accent); }
+.stats-spans { max-width: 100%; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
+.stats-spans a { flex: none; }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.chart-card { display: flex; flex-direction: column; min-width: 0; padding: 14px 16px 12px; }
+.chart-card h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--ink-2); font: 600 13px/1.5 var(--sans); letter-spacing: 0; }
+.chart-card h2 small { color: var(--ink-3); font: 500 10px/1 var(--mono); letter-spacing: .16em; }
+.chart-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 2px 0 8px; color: var(--ink-3); font-size: 12.5px; }
+.chart-sum b { color: var(--ink); font-family: var(--num); font-size: 26px; font-weight: var(--num-weight); font-variant-numeric: tabular-nums; line-height: 1.3; }
+.chart-delta { margin-left: auto; }
+.chart-empty { margin: auto; padding: 40px 12px; color: var(--ink-3); font-size: 13.5px; text-align: center; }
+.chart-plot { position: relative; margin-top: auto; }
+.chart { display: block; width: 100%; height: auto; overflow: visible; border-radius: 4px; touch-action: manipulation; }
+.chart-grid-line { stroke: var(--line); stroke-width: 1; }
+.chart-tick { fill: var(--ink-3); font: 10px var(--sans); font-variant-numeric: tabular-nums; }
+.chart-tick-y { text-anchor: end; }
+.chart-tick-x { text-anchor: middle; }
+.chart-hit { fill: transparent; }
+.chart-bar { fill: var(--accent); }
+/* 最后一根还没过完，淡一点 */
+.is-open .chart-bar { fill: color-mix(in srgb, var(--accent) 50%, var(--card)); }
+.chart-col:hover .chart-hit, .chart-col.is-on .chart-hit { fill: color-mix(in srgb, var(--ink) 7%, transparent); }
+.chart-tip { position: absolute; z-index: 2; top: 0; padding: 5px 9px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); color: var(--ink-2); font-size: 12px; line-height: 1.45; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 12%, transparent); }
+.chart-tip b { display: block; color: var(--ink); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.stats-note { margin: 12px 2px 0; }
+.stats-none { margin: 0; padding: 18px; color: var(--ink-3); }
+.stats-boards { display: grid; gap: 14px; margin: 0; padding: 16px 18px; list-style: none; }
+.stats-boards li { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; font-size: 14px; }
+.stats-boards a { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.stats-boards a:hover { color: var(--accent); }
+.stats-boards b { font-variant-numeric: tabular-nums; text-align: right; }
+.stats-boards .hint { grid-column: 2 / -1; margin: 0; font-size: 12.5px; }
+.stats-boards progress { display: block; width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: 0 4px 4px 0; background: transparent; -webkit-appearance: none; appearance: none; }
+.stats-boards progress::-webkit-progress-bar { background: transparent; }
+.stats-boards progress::-webkit-progress-value { border-radius: 0 4px 4px 0; background: var(--accent); }
+.stats-boards progress::-moz-progress-bar { border-radius: 0 4px 4px 0; background: var(--accent); }
+.stats-table { margin-top: 22px; }
+.stats-table .table { min-width: 560px; font-variant-numeric: tabular-nums; }
+.stats-table tbody th { background: transparent; border-top: 1px solid var(--line); color: var(--ink-2); font: 500 13.5px var(--sans); letter-spacing: 0; text-transform: none; }
+@media (max-width: 600px) {
+  .stats-boards li { grid-template-columns: minmax(0, 1fr) auto; }
+  .stats-boards a { order: 0; }
+  .stats-boards b { order: 1; }
+  .stats-boards progress { order: 2; grid-column: 1 / -1; }
+  .stats-boards .hint { order: 3; grid-column: 1 / -1; }
+}
+
 /* 分区：导航里一组版块前面的小标题。侧栏里单独一行，横着滑的标签里夹在中间。 */
 .nav-sec { display: block; padding: 12px 10px 4px; overflow: hidden; color: var(--ink-3); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .nav-sec:first-child { padding-top: 2px; }

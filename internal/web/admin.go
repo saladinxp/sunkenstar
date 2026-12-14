@@ -27,7 +27,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.render(w, r, http.StatusOK, views.AdminPage(s.page(r, i18n.T(ctx, "admin.heading")), views.AdminData{
-		Stats: *stats, Logs: logs, Checks: s.adminChecks(r),
+		Stats: *stats, Today: s.activityToday(ctx), Logs: logs, Checks: s.adminChecks(r),
 		Welcome: r.URL.Query().Get("welcome") == "1", ConfigFile: s.configFile(),
 	}))
 }

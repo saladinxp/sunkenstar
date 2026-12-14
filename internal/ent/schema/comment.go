@@ -40,5 +40,6 @@ func (Comment) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("post_id", "created_at"),
 		index.Fields("author_id", "created_at"),
+		index.Fields("created_at"), // 数据统计：一段时间里的楼中楼
 	}
 }
