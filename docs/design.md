@@ -129,7 +129,8 @@
 
 ### 5.1 发版
 
-1. 打一个带说明的版本 tag，说明就是更新日志。GitHub Actions（`.github/workflows/release.yml`）先跑一遍测试，再用 GoReleaser 编译 Linux amd64 和 arm64，建一个 Release 草稿。
+1. 在 `CHANGELOG.md` 最上面写好这一版的更新日志，到 GitHub 的 Actions 页点"发版"。`.github/workflows/release.yml` 先核对版本号、更新日志、签名密钥（几十秒，缺了马上停），跑一遍测试，再用 GoReleaser 编译 Linux amd64 和 arm64，建一个 Release 草稿。
+   - 不用推 tag 来触发：tag 推上去就公开了，后面哪一步失败都会留下一个没有安装包的版本。现在公开草稿的那一刻 GitHub 才打 tag，打在编译用的那个提交上（`target_commitish`）。
 2. 用 `tools/release` 生成更新清单 `latest.json`，用 ed25519 私钥签名得到 `latest.json.sig`，传进草稿；再把同样的程序文件放进 Docker 镜像推到 ghcr.io（`tools/release/Dockerfile`，两种架构不用各编译一遍）。都传好以后才公开草稿，论坛看不到只传了一半的版本。
    - 要设的只有一个 Secret：私钥。公钥从它算出来，更新源和镜像地址从仓库名算出来，换个仓库发版不用改代码。没设私钥就直接停下，不会发出一个没法在线升级的版本。
    - 能拿到私钥的那两步只运行 `tools/release`；用到的 Actions 只有 `checkout` 和 `setup-go`，按提交号固定；发版的编译不用别的流水线留下的缓存。

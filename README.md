@@ -1520,7 +1520,7 @@ docs/design.md       技术方案
 
 ## 发版
 
-推送 `v*` 的 tag，GitHub Actions 会跑完测试，编译打包，给更新清单签名，发布 [Release](https://github.com/saladinxp/sunkenstar/releases) 和 Docker 镜像（[`release.yml`](.github/workflows/release.yml)）。东西都传好以后 Release 才公开，各个论坛从这时起能检查到新版本。
+在仓库的 Actions 页点"发版 → Run workflow"，GitHub Actions 会跑完测试，编译打包，给更新清单签名，发布 [Release](https://github.com/saladinxp/sunkenstar/releases) 和 Docker 镜像（[`release.yml`](.github/workflows/release.yml)）。东西都传好以后 Release 才公开、tag 才打上，各个论坛从这时起能检查到新版本。中途失败了，改好再点一次就行。
 
 签名密钥只要设一次。生成一对：
 
@@ -1530,17 +1530,17 @@ make keygen
 
 把私钥放进仓库的 Settings → Secrets and variables → Actions，新建一个 Secret，名字是 `SUNKENSTAR_SIGNING_KEY`。公钥不用设，流水线从私钥算出来，编译时写进程序。私钥另外存一份，不要提交到仓库。
 
-发版时打一个带说明的 tag。说明就是更新日志，会显示在论坛后台和 Release 页：
+发版前在 [`CHANGELOG.md`](CHANGELOG.md) 最上面写好这一版的更新日志，标题就是版本号，推到 `main`。这段会显示在论坛后台和 Release 页：
 
-```bash
-git tag -a v0.9.1 -m "这一版的更新日志（Markdown）"
+```markdown
+## v0.9.1
+
+- 这一版改了什么（Markdown）
 ```
 
-```bash
-git push origin v0.9.1
-```
+点"Run workflow"时版本号不用填，默认就是 `CHANGELOG.md` 最上面的那个。
 
-版本号慢慢涨：第一个版本是 `v0.9.0`；修 bug 和小改动只加第三位（`v0.9.0` → `v0.9.1` → `v0.9.2`），攒够一批明显的新功能才加第二位；用稳了再到 `v1.0.0`。`v0.10.0-rc.1` 这样带后缀的是预发布，论坛不会提示它。还没打过 tag 的提交编译出来都是 `dev`，不会检查更新，也不占版本号。
+版本号慢慢涨：第一个版本是 `v0.9.0`；修 bug 和小改动只加第三位（`v0.9.0` → `v0.9.1` → `v0.9.2`），攒够一批明显的新功能才加第二位；用稳了再到 `v1.0.0`。`v0.10.0-rc.1` 这样带后缀的是预发布，论坛不会提示它。不是发版编译出来的都是 `dev`，不会检查更新，也不占版本号。
 
 私钥丢了可以重新生成，但已经发出去的版本只认旧公钥，换钥匙以后每个站要手动升级一次。
 
