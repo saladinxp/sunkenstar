@@ -1,0 +1,407 @@
+package views
+
+import (
+	"sunkenstar/internal/config"
+	"sunkenstar/internal/i18n"
+	"time"
+)
+
+// confText 是配置表单里的一个输入框。
+templ confText(f ConfForm, id, name, label, hint, placeholder string) {
+	@field(id+"-"+name, label, hint, errText(ctx, f.Errors, name)) {
+		<input id={ id + "-" + name } name={ name } type="text" value={ f.V[name] } maxlength="500" placeholder={ placeholder } autocomplete="off" autocapitalize="off" spellcheck="false"/>
+	}
+}
+
+// confSecret 是填密钥的框。存着的不显示，留空就是不改。
+templ confSecret(f ConfForm, id, name, label, hint string) {
+	@field(id+"-"+name, label, f.secretHint(ctx, name, hint), errText(ctx, f.Errors, name)) {
+		<input id={ id + "-" + name } name={ name } type="password" value={ f.V[name] } maxlength="1000" autocomplete="new-password"/>
+	}
+}
+
+// confNum 是填数字的框。
+templ confNum(f ConfForm, id, name, label, hint, unit, max, locked string) {
+	@field(id+"-"+name, label, confLockHint(ctx, locked, hint), errText(ctx, f.Errors, name)) {
+		<span class="num-in">
+			<input id={ id + "-" + name } name={ name } type="number" inputmode="numeric" min="0" max={ max } value={ f.V[name] } disabled?={ locked != "" }/>
+			<span>{ unit }</span>
+		</span>
+	}
+}
+
+// confTop 是表单最上面的出错说明。
+templ confTop(f ConfForm) {
+	if f.SaveErr != "" {
+		<p class="callout callout-warn conf-err" role="alert">{ f.SaveErr }</p>
+	}
+}
+
+// confFail 是用新设置试了没通过：说明原因，可以照样保存。
+templ confFail(f ConfForm) {
+	if f.Fail != "" {
+		<div class="callout callout-warn mail-fail" role="alert">
+			<p><b>{ i18n.T(ctx, "conf.try_failed") }</b></p>
+			<p>{ f.Fail }</p>
+		</div>
+	}
+}
+
+// confButtons 是保存；试了没通过时多一个照样保存，开着时多一个关掉（off 是关掉的地址）。
+templ confButtons(f ConfForm, off, hint string, try bool) {
+	<div class="form-actions">
+		if hint != "" {
+			<p class="hint">{ hint }</p>
+		}
+		<span class="mail-btns">
+			<button
+				class="btn btn-primary"
+				type="submit"
+				if try {
+					data-busy={ i18n.T(ctx, "conf.trying") }
+				}
+			>{ i18n.T(ctx, "settings.save") }</button>
+			if f.Fail != "" {
+				<button class="btn btn-ghost" type="submit" name="force" value="1">{ i18n.T(ctx, "mail.save_anyway") }</button>
+			}
+			if off != "" && f.On {
+				<button class="btn btn-ghost" type="submit" formaction={ off } formnovalidate>{ i18n.T(ctx, "mail.off_btn") }</button>
+			}
+		</span>
+	</div>
+}
+
+// oauthPanel 是"第三方登录"：每个网站一块，点开能填 ID 和密钥。
+templ oauthPanel(d SigninData) {
+	<section id="oauth">
+		<div class="section-title">
+			@label("admin.oauth", "OAUTH")
+		</div>
+		if len(d.OAuth) > 0 && d.OAuth[0].Callback == "" {
+			<p class="callout callout-warn">{ i18n.T(ctx, "oauth.need_base", d.File) }</p>
+		} else {
+			<div class="card conf-list">
+				for _, o := range d.OAuth {
+					@oauthSite(o)
+				}
+			</div>
+			<p class="hint conf-note">{ i18n.T(ctx, "oauth.off_note") }</p>
+		}
+	</section>
+}
+
+templ oauthSite(o OAuthStatus) {
+	<details class="conf-item" id={ "oauth-" + o.Provider } name="oauth" open?={ o.Form.broken() }>
+		<summary>
+			<span class={ "mail-status", templ.KV("mail-off", !o.On) }>
+				<span class="mail-dot" aria-hidden="true"></span>
+				<b>{ ProviderLabel(ctx, o.Provider) }</b>
+				if o.On {
+					<span>{ i18n.T(ctx, "admin.oauth_on") }</span>
+				} else {
+					<span>{ i18n.T(ctx, "admin.check_off") }</span>
+				}
+			</span>
+			<span class="conf-set">{ i18n.T(ctx, "conf.set") }</span>
+		</summary>
+		if o.Form.Locked != "" {
+			<div class="callout">
+				<p>{ i18n.T(ctx, "conf.locked", o.Form.Locked) }</p>
+				<p>
+					{ i18n.T(ctx, "oauth.step2", i18n.T(ctx, o.callbackKey())) }
+					<code class="conf-copy">{ o.Callback }</code>
+				</p>
+			</div>
+		} else {
+			<form method="post" action={ templ.SafeURL("/admin/signin/oauth/" + o.Provider + "#oauth-" + o.Provider) } class="conf-form" autocomplete="off">
+				@confTop(o.Form)
+				<ol class="conf-steps">
+					<li>{ i18n.T(ctx, "oauth.step1."+o.Provider) } <a href={ templ.SafeURL(oauthConsole[o.Provider]) } target="_blank" rel="noopener">{ i18n.T(ctx, "oauth.console") }</a></li>
+					<li>
+						{ i18n.T(ctx, "oauth.step2", i18n.T(ctx, o.callbackKey())) }
+						<code class="conf-copy">{ o.Callback }</code>
+					</li>
+					<li>{ i18n.T(ctx, "oauth.step3") }</li>
+				</ol>
+				<div class="mail-login">
+					@confText(o.Form, "oa-"+o.Provider, "id", first(oauthNames(o.Provider)), "", "")
+					@confSecret(o.Form, "oa-"+o.Provider, "secret", second(oauthNames(o.Provider)), "")
+				</div>
+				@confButtons(o.Form, "/admin/signin/oauth/"+o.Provider+"/off", "", false)
+			</form>
+		}
+	</details>
+}
+
+// smsConf 是选哪家发短信、填密钥和签名。
+templ smsConf(f ConfForm) {
+	if f.Locked != "" {
+		<p class="callout">{ i18n.T(ctx, "conf.locked", f.Locked) }</p>
+	} else {
+		<form method="post" action="/admin/signin/sms#sms" class="conf-form sms-conf" autocomplete="off">
+			@confTop(f)
+			<fieldset class="mail-presets">
+				<legend>{ i18n.T(ctx, "sms.which") }</legend>
+				<div class="mail-chips">
+					for _, k := range smsProviders() {
+						<label class="mail-chip">
+							<input type="radio" name="provider" value={ k } checked?={ f.V["provider"] == k }/>
+							<span>{ i18n.T(ctx, "sms."+k) }</span>
+						</label>
+					}
+				</div>
+				if msg := errText(ctx, f.Errors, "provider"); msg != "" {
+					<p class="field-err" role="alert">{ msg }</p>
+				}
+				for _, k := range smsProviders() {
+					<p class="hint mail-tip" data-p={ k }>{ i18n.T(ctx, "sms.tip."+k) }</p>
+				}
+			</fieldset>
+			<div class="mail-login">
+				@confText(f, "sms", "key_id", i18n.T(ctx, "sms.key_id"), i18n.T(ctx, "sms.key_id_hint"), "")
+				@confSecret(f, "sms", "key_secret", i18n.T(ctx, "sms.key_secret"), "")
+				@confText(f, "sms", "sign", i18n.T(ctx, "sms.sign"), i18n.T(ctx, "sms.sign_hint"), "")
+				@confText(f, "sms", "template", i18n.T(ctx, "sms.template"), i18n.T(ctx, "sms.template_hint"), "100001")
+				<div class="sms-app">
+					@confText(f, "sms", "app_id", "SdkAppId", i18n.T(ctx, "sms.app_id_hint"), "1400000000")
+				</div>
+				<div class="sms-params">
+					@confText(f, "sms", "params", i18n.T(ctx, "sms.params"), i18n.T(ctx, "sms.params_hint"), "code,min")
+				</div>
+			</div>
+			@confButtons(f, "/admin/signin/sms/off", i18n.T(ctx, "sms.save_hint"), false)
+		</form>
+	}
+}
+
+// turnstileConf 是 Cloudflare Turnstile 的 site key 和 secret。
+templ turnstileConf(f ConfForm) {
+	if f.Locked != "" {
+		<p class="callout">{ i18n.T(ctx, "conf.locked", f.Locked) }</p>
+	} else {
+		<form method="post" action="/admin/captcha/turnstile#turnstile" class="conf-form" data-once autocomplete="off">
+			@confTop(f)
+			<ol class="conf-steps">
+				<li>{ i18n.T(ctx, "captcha.step1") } <a href="https://dash.cloudflare.com/?to=/:account/turnstile" target="_blank" rel="noopener">{ i18n.T(ctx, "oauth.console") }</a></li>
+				<li>{ i18n.T(ctx, "captcha.step2") }</li>
+			</ol>
+			<div class="mail-login">
+				@confText(f, "ts", "site_key", "Site key", "", "0x4AAAAAAA…")
+				@confSecret(f, "ts", "secret", "Secret key", "")
+			</div>
+			@confFail(f)
+			@confButtons(f, "/admin/captcha/turnstile/off", i18n.T(ctx, "captcha.try_hint"), true)
+		</form>
+	}
+}
+
+// StorageAdminPage 是后台的"图片存储"：能不能传图、单张多大、存在哪。
+templ StorageAdminPage(p Page, d StorageData) {
+	@adminPage(p, "storage", "IMAGES", i18n.T(ctx, "store.heading"), i18n.T(ctx, "store.intro")) {
+		switch d.Done {
+			case "tested":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "store.saved_tested") }</p>
+			case "saved":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+		}
+		<form method="post" action="/admin/storage" class="card mail-form conf-form store-form" data-once autocomplete="off">
+			@confTop(d.Form)
+			<div class="mail-login">
+				@confNum(d.Form, "st", "max", i18n.T(ctx, "store.max"), i18n.T(ctx, "store.max_hint"), "MB", "100", d.MaxLocked)
+				<div class="field">
+					<span class="field-label">{ i18n.T(ctx, "store.covers_label") }</span>
+					<label class="check"><input type="checkbox" name="covers" value="1" checked?={ d.Form.V["covers"] == "1" } disabled?={ d.CoversLocked != "" }/> { i18n.T(ctx, "store.covers") }</label>
+					<p class="hint">{ confLockHint(ctx, d.CoversLocked, i18n.T(ctx, "store.covers_hint")) }</p>
+				</div>
+			</div>
+			if d.Form.Locked != "" {
+				<p class="callout">{ i18n.T(ctx, "conf.locked", d.Form.Locked) }</p>
+			} else {
+				<fieldset class="mail-presets">
+					<legend>{ i18n.T(ctx, "store.where") }</legend>
+					<div class="mail-chips">
+						for _, k := range storageKinds {
+							<label class="mail-chip">
+								<input type="radio" name="kind" value={ k } checked?={ d.Form.V["kind"] == k }/>
+								<span>{ i18n.T(ctx, "store.k."+k) }</span>
+							</label>
+						}
+					</div>
+					for _, k := range storageKinds {
+						<p class="hint mail-tip" data-p={ k }>{ i18n.T(ctx, "store.tip."+k) }</p>
+					}
+				</fieldset>
+				<div class="store-part" data-p={ config.StorageS3 }>
+					<div class="mail-login">
+						@confText(d.Form, "s3", "endpoint", i18n.T(ctx, "s3.endpoint"), i18n.T(ctx, "s3.endpoint_hint"), "https://")
+						@confText(d.Form, "s3", "region", i18n.T(ctx, "s3.region"), "", "auto")
+						@confText(d.Form, "s3", "bucket", i18n.T(ctx, "s3.bucket"), "", "")
+						@confText(d.Form, "s3", "public", i18n.T(ctx, "s3.public"), i18n.T(ctx, "s3.public_hint"), "https://img.example.com")
+						@confText(d.Form, "s3", "key", "Access Key ID", "", "")
+						@confSecret(d.Form, "s3", "secret", "Secret Access Key", "")
+					</div>
+					<label class="check conf-check"><input type="checkbox" name="vhost" value="1" checked?={ d.Form.V["vhost"] == "1" }/> { i18n.T(ctx, "s3.vhost") }</label>
+					@s3Guide()
+				</div>
+				<div class="store-part" data-p={ config.StorageImgHost }>
+					<div class="mail-login">
+						@confText(d.Form, "ih", "ih_url", i18n.T(ctx, "imghost.url"), "", "https://img.example.com/api/v1/upload")
+						@confText(d.Form, "ih", "ih_result", i18n.T(ctx, "imghost.result"), i18n.T(ctx, "imghost.result_hint"), "data.links.url")
+						@confText(d.Form, "ih", "ih_field", i18n.T(ctx, "imghost.field"), "", "file")
+						@confText(d.Form, "ih", "ih_form", i18n.T(ctx, "imghost.form"), i18n.T(ctx, "imghost.form_hint"), "a=1&b=2")
+					</div>
+					@confSecret(d.Form, "ih", "ih_header", i18n.T(ctx, "imghost.header"), i18n.T(ctx, "imghost.header_hint"))
+				</div>
+			}
+			@confFail(d.Form)
+			@confButtons(d.Form, "", i18n.T(ctx, "store.save_hint"), true)
+		</form>
+	}
+}
+
+// s3Guide 是各家的几项怎么填。
+templ s3Guide() {
+	<details class="tf-more s3-guide">
+		<summary>{ i18n.T(ctx, "s3.guide") }</summary>
+		<div class="table-wrap">
+			<table class="table">
+				<thead>
+					<tr><th></th><th>{ i18n.T(ctx, "s3.endpoint") }</th><th>{ i18n.T(ctx, "s3.region") }</th><th>{ i18n.T(ctx, "s3.vhost_short") }</th></tr>
+				</thead>
+				<tbody>
+					for _, g := range storageGuide {
+						<tr>
+							<td class="s3-who">{ g[0] }</td>
+							<td>
+								if g[1] == "" {
+									{ i18n.T(ctx, "s3.empty") }
+								} else {
+									<code>{ g[1] }</code>
+								}
+							</td>
+							<td><code>{ g[2] }</code></td>
+							<td>
+								if g[3] != "" {
+									{ i18n.T(ctx, "s3.tick") }
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</details>
+}
+
+// backupConf 是备份的设置：保留几份、要不要传到对象存储。
+templ backupConf(d BackupConfData) {
+	<section id="bak-set">
+		<div class="section-title">
+			@label("bak.set", "BACKUP SETTINGS")
+		</div>
+		switch d.Done {
+			case "tested":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "bak.saved_tested") }</p>
+			case "saved":
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+		}
+		<form method="post" action="/admin/backup/settings#bak-set" class="card mail-form conf-form bak-form" data-once autocomplete="off">
+			@confTop(d.Form)
+			@confNum(d.Form, "bk", "keep", i18n.T(ctx, "bak.keep"), i18n.T(ctx, "bak.keep_hint"), i18n.T(ctx, "bak.unit"), "1000", d.KeepLocked)
+			if d.Form.Locked != "" {
+				<p class="callout">{ i18n.T(ctx, "conf.locked", d.Form.Locked) }</p>
+			} else {
+				<label class="check conf-check"><input type="checkbox" name="remote" value="1" checked?={ d.Form.V["remote"] == "1" }/> <b>{ i18n.T(ctx, "bak.remote_use") }</b></label>
+				<div class="bak-part">
+					<p class="hint">{ i18n.T(ctx, "bak.remote_hint") }</p>
+					if d.Shared {
+						<p class="hint">{ i18n.T(ctx, "bak.shared") }</p>
+					}
+					<div class="mail-login">
+						@confText(d.Form, "bk", "endpoint", i18n.T(ctx, "s3.endpoint"), i18n.T(ctx, "s3.endpoint_hint"), "https://")
+						@confText(d.Form, "bk", "region", i18n.T(ctx, "s3.region"), "", "auto")
+						@confText(d.Form, "bk", "bucket", i18n.T(ctx, "s3.bucket"), i18n.T(ctx, "bak.bucket_hint"), "")
+						@confText(d.Form, "bk", "prefix", i18n.T(ctx, "bak.prefix"), "", "backups/")
+						@confText(d.Form, "bk", "key", "Access Key ID", "", "")
+						@confSecret(d.Form, "bk", "secret", "Secret Access Key", "")
+						@confNum(d.Form, "bk", "remote_keep", i18n.T(ctx, "bak.set_remote_keep"), i18n.T(ctx, "bak.remote_keep_hint"), i18n.T(ctx, "bak.unit"), "1000", d.RemoteKeepLocked)
+						<div class="field">
+							<span class="field-label">{ i18n.T(ctx, "bak.images_label") }</span>
+							<label class="check"><input type="checkbox" name="images" value="1" checked?={ d.Form.V["images"] == "1" } disabled?={ d.ImagesLocked != "" }/> { i18n.T(ctx, "bak.images") }</label>
+							<p class="hint">{ confLockHint(ctx, d.ImagesLocked, i18n.T(ctx, "bak.images_hint")) }</p>
+						</div>
+					</div>
+					<label class="check conf-check"><input type="checkbox" name="vhost" value="1" checked?={ d.Form.V["vhost"] == "1" }/> { i18n.T(ctx, "s3.vhost") }</label>
+					@s3Guide()
+				</div>
+			}
+			@confFail(d.Form)
+			@confButtons(d.Form, "", i18n.T(ctx, "bak.save_hint"), true)
+		</form>
+	</section>
+}
+
+// localeForm 是"站名和外观"页上的默认语言和时区。
+templ localeForm(d LocaleData) {
+	<div class="section-title" id="locale">
+		@label("locale.heading", "LANGUAGE & TIME")
+	</div>
+	<form method="post" action="/admin/site/locale#locale" class="card site-form">
+		@confTop(d.Form)
+		<div class="mail-login">
+			@field("lc-lang", i18n.T(ctx, "locale.lang"), confLockHint(ctx, d.LangLocked, i18n.T(ctx, "locale.lang_hint")), errText(ctx, d.Form.Errors, "lang")) {
+				<select id="lc-lang" name="lang" disabled?={ d.LangLocked != "" }>
+					<option value="zh-CN" selected?={ d.Form.V["lang"] != "en" }>中文</option>
+					<option value="en" selected?={ d.Form.V["lang"] == "en" }>English</option>
+				</select>
+			}
+			@field("lc-zone", i18n.T(ctx, "locale.zone"), confLockHint(ctx, d.ZoneLocked, i18n.T(ctx, "locale.zone_hint", d.Now.Format("01-02 15:04"))), errText(ctx, d.Form.Errors, "timezone")) {
+				<select id="lc-zone" name="timezone" disabled?={ d.ZoneLocked != "" }>
+					<option value="" selected?={ d.Form.V["timezone"] == "" }>{ i18n.T(ctx, "locale.zone_server", time.Now().Format("-07:00")) }</option>
+					for _, z := range d.zoneList() {
+						<option value={ z } selected?={ d.Form.V["timezone"] == z }>{ zoneName(ctx, z, d.Now) }</option>
+					}
+				</select>
+			}
+		</div>
+		<div class="form-actions">
+			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+		</div>
+	</form>
+}
+
+// updateModeForm 是选在线升级的方式。
+templ updateModeForm(d UpdateData) {
+	<section id="upd-mode">
+		<div class="section-title">
+			@label("upd.mode_heading", "UPGRADE MODE")
+		</div>
+		if d.Locked != "" {
+			<p class="callout">{ i18n.T(ctx, "conf.locked", d.Locked) }</p>
+		} else {
+			<form method="post" action="/admin/update/mode#upd-mode" class="card captcha-form">
+				if d.ModeOK {
+					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "upd.mode_saved") }</p>
+				}
+				if d.ModeErr != "" {
+					<p class="callout callout-warn" role="alert">{ d.ModeErr }</p>
+				}
+				<fieldset class="captcha-places">
+					<legend>{ i18n.T(ctx, "upd.mode_legend") }</legend>
+					for _, m := range updateModes() {
+						<label class="check captcha-place">
+							<input type="radio" name="mode" value={ m } checked?={ d.Mode == m }/>
+							<span>
+								<b>{ i18n.T(ctx, "upd.m."+m) }</b>
+								<span class="hint">{ i18n.T(ctx, "upd.m."+m+"_hint") }</span>
+							</span>
+						</label>
+					}
+				</fieldset>
+				<div class="form-actions">
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+				</div>
+			</form>
+		}
+	</section>
+}

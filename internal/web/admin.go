@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 
 	"sunkenstar/internal/forum"
@@ -83,11 +84,11 @@ func (s *Server) adminChecks(r *http.Request) []views.AdminCheck {
 
 	var ways []string
 	for _, name := range forum.Providers {
-		if s.oauth[name] != nil {
+		if s.ext().oauth[name] != nil {
 			ways = append(ways, views.ProviderLabel(ctx, name))
 		}
 	}
-	if s.sms != nil {
+	if s.ext().sms != nil {
 		ways = append(ways, t("admin.sms"))
 	}
 	if len(ways) > 0 {
@@ -171,7 +172,7 @@ func (s *Server) renderFront(w http.ResponseWriter, r *http.Request, status int,
 		s.log.Error("读首屏插画设置失败", "err", err)
 	}
 	d := views.FrontData{
-		Hero:   views.HeroForm{Form: art, Saved: art, Upload: s.uploadEnabled(), MaxMB: s.cfg.UploadMaxMB},
+		Hero:   views.HeroForm{Form: art, Saved: art, Upload: s.uploadEnabled(), MaxMB: s.ext().cfg.UploadMaxMB},
 		Topics: s.topicsForm(ctx),
 	}
 	if fill != nil {
@@ -186,9 +187,15 @@ func (s *Server) signinAdmin(w http.ResponseWriter, r *http.Request) {
 
 // renderSignin 显示"第三方和短信登录"。fill 改动默认的数据，可以为 nil。
 func (s *Server) renderSignin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.SigninData)) {
-	d := views.SigninData{SMS: s.smsData(r), OAuth: s.oauthStatus()}
+	d := views.SigninData{SMS: s.smsData(r), OAuth: s.oauthStatus(), File: s.configFile()}
+	if status == http.StatusOK {
+		if d.Done = r.URL.Query().Get("done"); d.Done != "off" && d.Done != "sms" && !slices.Contains(forum.Providers, d.Done) {
+			d.Done = ""
+		}
+	}
 	if fill != nil {
 		fill(&d)
 	}
+	noStore(w) // 没存成时，刚填的密钥还在表单里
 	s.render(w, r, status, views.SigninPage(s.page(r, i18n.T(r.Context(), "admin.signin")), d))
 }

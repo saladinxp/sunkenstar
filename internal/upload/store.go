@@ -180,6 +180,9 @@ func (s *S3) client() *s3.Client {
 	}
 }
 
+// Delete 从对象存储里删掉一张图片。
+func (s *S3) Delete(ctx context.Context, key string) error { return s.client().Delete(ctx, key) }
+
 func (s *S3) objectURL(key string) string { return s.client().ObjectURL(key) }
 
 func (s *S3) Put(ctx context.Context, key string, data []byte) (string, error) {

@@ -165,7 +165,7 @@ func TestCaptchaPicture(t *testing.T) {
 	captchaSet(t, e, forum.CaptchaTurnstile, "register")
 	res, html = e.do(admin, "GET", "/admin/captcha", nil, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "后台", html, "自带的图形验证码", "还没配好", "SUNKENSTAR_TURNSTILE_SITE_KEY", "SUNKENSTAR_TURNSTILE_SECRET", `href="/admin/captcha"`)
+	contains(t, "后台", html, "自带的图形验证码", "还没配好", `action="/admin/captcha/turnstile#turnstile"`, `href="/admin/captcha"`)
 	lacksText(t, "后台", html, `name="kind"`)
 	res, _ = e.do(admin, "POST", "/admin/captcha", url.Values{"place": {"register", "login"}}, nil)
 	expect(t, res, http.StatusSeeOther)

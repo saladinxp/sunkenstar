@@ -68,7 +68,7 @@ func newEnvOpts(t *testing.T, mkUpd func(*config.Config) *update.Updater, args [
 	t.Helper()
 	dir := t.TempDir()
 	// 测试不连外网：要测抓封面的自己传 --video-covers=true，再换上假的 Fetcher。
-	cfg, err := config.Load(append([]string{"--data-dir", dir, "--db-dsn", filepath.Join(dir, "test.db"), "--lang", "zh-CN", "--video-covers=false"}, args...))
+	cfg, err := config.Load(append([]string{"--data-dir", dir, "--db-dsn", filepath.Join(dir, "test.db"), "--video-covers=false"}, args...))
 	if err != nil {
 		t.Fatal(err)
 	}

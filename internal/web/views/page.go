@@ -1460,6 +1460,7 @@ type OAuthStatus struct {
 	Provider string
 	On       bool
 	Callback string // 在对方网站上建应用时要填的回调地址（微信只填域名）；没设置对外地址时为空
+	Form     ConfForm
 }
 
 // callbackKey 是回调地址前面的说明：微信那边叫"授权回调域"。
@@ -1687,6 +1688,8 @@ type FrontData struct {
 type SigninData struct {
 	SMS   SMSData
 	OAuth []OAuthStatus
+	Done  string // 刚存好的是哪个网站，sms 是短信，off 是刚关掉一个
+	File  string // 配置文件在哪
 }
 
 // HeroForm 是管理页"首屏插画"区块。Form 是表单里的值（当前设置，或者刚提交、没通过校验的值），
@@ -1709,6 +1712,7 @@ type BackupData struct {
 	Live      bool   // 是轮询拿到的区块
 	Ready     string // 刚确认完身份，可以下载的那一份
 	Move      MoveStatus
+	Conf      BackupConfData
 }
 
 // MoveStatus 是同步转移（不停机换服务器）的状态，显示在"备份"区块里。
@@ -1841,6 +1845,10 @@ type UpdateData struct {
 	Commit string
 	Built  string
 	Live   bool // 是轮询拿到的区块（升级刚结束时显示"刷新页面"）
+
+	Locked  string // 在线升级的方式是用环境变量设的
+	ModeErr string // 没存成的原因
+	ModeOK  bool   // 刚存好升级的方式
 
 	// 图片上传：存储方式（local、s3、imghost）、存在哪、单张最大几 MB（0 表示不能上传）。
 	Storage, StorageName string

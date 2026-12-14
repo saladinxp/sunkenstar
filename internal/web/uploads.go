@@ -16,10 +16,10 @@ import (
 )
 
 // uploadEnabled 表示能不能上传图片。
-func (s *Server) uploadEnabled() bool { return s.cfg.UploadMaxMB > 0 && s.store != nil }
+func (s *Server) uploadEnabled() bool { return s.ext().cfg.UploadMaxMB > 0 }
 
 // uploadMax 是单张图片的大小上限（字节）。
-func (s *Server) uploadMax() int64 { return int64(s.cfg.UploadMaxMB) << 20 }
+func (s *Server) uploadMax() int64 { return int64(s.ext().cfg.UploadMaxMB) << 20 }
 
 // uploadResult 是上传接口返回的 JSON。
 type uploadResult struct {
@@ -164,7 +164,7 @@ func (s *Server) saveImageAs(ctx context.Context, u *ent.User, file io.Reader, p
 		var tooBig *http.MaxBytesError
 		switch {
 		case errors.Is(err, upload.ErrTooLarge), errors.As(err, &tooBig):
-			return nil, &uploadErr{http.StatusRequestEntityTooLarge, "upload.too_large", []any{s.cfg.UploadMaxMB}}
+			return nil, &uploadErr{http.StatusRequestEntityTooLarge, "upload.too_large", []any{s.ext().cfg.UploadMaxMB}}
 		case errors.Is(err, upload.ErrFormat):
 			return nil, &uploadErr{status: http.StatusUnsupportedMediaType, key: "upload.not_image"}
 		case errors.Is(err, upload.ErrPixels):
@@ -182,18 +182,19 @@ func (s *Server) saveImageAs(ctx context.Context, u *ent.User, file io.Reader, p
 	key := im.Key(s.svc.Now())
 	hash := im.Hash()
 	var link string
-	if _, ok := s.store.(*upload.Host); ok {
+	x := s.ext()
+	if _, ok := x.store.(*upload.Host); ok {
 		// 同一张图片传过就不再传给图床了：省流量，有的图床收到重复的图片还会报错。
 		if prev, err := s.svc.UploadedURL(ctx, hash); err == nil && strings.HasPrefix(prev, "https://") {
 			link = prev
 		}
 	}
 	if link == "" {
-		if link, err = s.store.Put(ctx, key, im.Data); err != nil {
+		if link, err = x.store.Put(ctx, key, im.Data); err != nil {
 			if ctx.Err() != nil {
 				return nil, &uploadErr{}
 			}
-			s.log.Error("保存图片失败", "storage", s.cfg.UploadStorage, "err", err)
+			s.log.Error("保存图片失败", "storage", x.cfg.UploadStorage, "err", err)
 			return nil, &uploadErr{status: http.StatusBadGateway, key: "upload.failed"}
 		}
 	}
@@ -212,9 +213,9 @@ func (s *Server) saveImageAs(ctx context.Context, u *ent.User, file io.Reader, p
 	return &savedImage{URL: link, Width: im.Width, Height: im.Height}, nil
 }
 
-// imageHosts 是外部图床在哪些网站上，没用外部图床时是空的。查不到时也当成没有：图片点了才加载，不会泄露什么。
+// imageHosts 是外部图床在哪些网站上，没用过外部图床时是空的。查不到时也当成没有：图片点了才加载，不会泄露什么。
 func (s *Server) imageHosts(ctx context.Context) map[string]bool {
-	if _, ok := s.store.(*upload.Host); !ok {
+	if !s.ext().usesImageHost() {
 		return nil
 	}
 	m, err := s.hosts.get(ctx, struct{}{}, func(ctx context.Context) (map[string]bool, error) { return s.svc.UploadHosts(ctx) })
@@ -246,9 +247,9 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
 		http.ServeContent(w, r, "", st.ModTime(), f)
 		return
 	}
-	if s3, ok := s.store.(*upload.S3); ok {
+	if to := s.ext().storedURL(key); to != "" {
 		w.Header().Set("Cache-Control", "public, max-age=86400")
-		http.Redirect(w, r, s3.URL(key), http.StatusMovedPermanently)
+		http.Redirect(w, r, to, http.StatusMovedPermanently)
 		return
 	}
 	http.NotFound(w, r)

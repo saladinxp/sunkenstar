@@ -241,7 +241,7 @@ func TestImageSyncFailures(t *testing.T) {
 	t.Run("读不到图片的列表", func(t *testing.T) {
 		srv, m, _ := setup(t, 3)
 		srv.SetFail("GET /forum/?list", http.StatusServiceUnavailable)
-		im := m.syncImages(ctx)
+		im := m.syncImages(ctx, m.remote())
 		if im.Planned || im.File != "" || !strings.Contains(im.Err, "图片列表") || !strings.Contains(im.Reason(), "503") || srv.Count(put) != 0 {
 			t.Fatalf("读不到列表时不该传：%+v", im)
 		}
@@ -250,12 +250,12 @@ func TestImageSyncFailures(t *testing.T) {
 		_, m, _ := setup(t, 5)
 		done, cancel := context.WithDeadline(ctx, time.Now().Add(-time.Second))
 		defer cancel()
-		if im := m.syncImages(done); !im.Timeout || im.Err == "" || im.Uploaded != 0 {
+		if im := m.syncImages(done, m.remote()); !im.Timeout || im.Err == "" || im.Uploaded != 0 {
 			t.Fatalf("时间到了：%+v", im)
 		}
 		stopped, stop := context.WithCancel(ctx)
 		stop()
-		if im := m.syncImages(stopped); im.Timeout || im.Err == "" {
+		if im := m.syncImages(stopped, m.remote()); im.Timeout || im.Err == "" {
 			t.Fatalf("被叫停：%+v", im)
 		}
 	})

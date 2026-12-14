@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/backup"
+	"sunkenstar/internal/config"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/user"
@@ -202,8 +203,15 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/boards/{id}", s.requireAdmin(s.boardUpdate))
 	mux.HandleFunc("POST /admin/boards/{id}/mods", s.requireAdmin(s.boardMods))
 	mux.HandleFunc("POST /admin/boards/{id}/tags", s.requireAdmin(s.boardTags))
+	mux.HandleFunc("POST /admin/signin/oauth/{provider}", s.requireAdmin(s.confirm("confirm.conf", s.oauthSave)))
+	mux.HandleFunc("POST /admin/signin/oauth/{provider}/off", s.requireAdmin(s.confirm("confirm.conf", s.oauthOff)))
+	mux.HandleFunc("POST /admin/signin/sms", s.requireAdmin(s.confirm("confirm.conf", s.smsSave)))
+	mux.HandleFunc("POST /admin/signin/sms/off", s.requireAdmin(s.confirm("confirm.conf", s.smsOff)))
+	mux.HandleFunc("GET /admin/storage", s.requireAdmin(s.storageAdmin))
+	mux.HandleFunc("POST /admin/storage", s.requireAdmin(s.confirm("confirm.conf", s.storageSave)))
 	mux.HandleFunc("GET /admin/site", s.requireAdmin(s.siteAdmin))
 	mux.HandleFunc("POST /admin/site", s.requireAdmin(s.siteSave))
+	mux.HandleFunc("POST /admin/site/locale", s.requireAdmin(s.localeSave))
 	mux.HandleFunc("POST /admin/site/logo", s.requireAdmin(s.lookLogo))
 	mux.HandleFunc("POST /admin/site/css", s.requireAdmin(s.lookCSS))
 	mux.HandleFunc("GET /admin/links", s.requireAdmin(s.linksAdmin))
@@ -262,6 +270,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/review/settings", s.requireAdmin(s.reviewSettingsSave))
 	mux.HandleFunc("GET /admin/captcha", s.requireAdmin(s.captchaAdmin))
 	mux.HandleFunc("POST /admin/captcha", s.requireAdmin(s.captchaSave))
+	mux.HandleFunc("POST /admin/captcha/turnstile", s.requireAdmin(s.confirm("confirm.conf", s.turnstileSave)))
+	mux.HandleFunc("POST /admin/captcha/turnstile/off", s.requireAdmin(s.confirm("confirm.conf", s.turnstileOff)))
 	mux.HandleFunc("GET /admin/hours", s.requireAdmin(s.hoursAdmin))
 	mux.HandleFunc("POST /admin/hours", s.requireAdmin(s.hoursSave))
 	mux.HandleFunc("GET /admin/reports", s.requireAnyMod(s.reports))
@@ -276,6 +286,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/update", s.requireAdmin(s.updatePanel))
 	mux.HandleFunc("POST /admin/update/check", s.requireAdmin(s.updateCheck))
 	mux.HandleFunc("POST /admin/update/apply", s.requireAdmin(s.updateApply))
+	mux.HandleFunc("POST /admin/update/mode", s.requireAdmin(s.confirm("confirm.conf", s.updateMode)))
+	mux.HandleFunc("POST /admin/backup/settings", s.requireAdmin(s.confirm("confirm.conf", s.backupSettings)))
 	mux.HandleFunc("GET /admin/backup", s.requireAdmin(s.backupPanel))
 	mux.HandleFunc("POST /admin/backup", s.requireAdmin(s.backupRun))
 	mux.HandleFunc("POST /admin/backup/sync", s.requireAdmin(s.backupSync))
@@ -1699,18 +1711,17 @@ func (s *Server) boardUpdate(w http.ResponseWriter, r *http.Request) {
 // ---- 在线升级 ----
 
 func (s *Server) updateData() views.UpdateData {
-	d := views.UpdateData{
-		Status:   s.upd.Status(),
-		DB:       s.svc.Dialect(),
-		Commit:   version.Commit,
-		Built:    version.Date,
-		Storage:  s.cfg.UploadStorage,
-		UploadMB: s.cfg.UploadMaxMB,
+	x := s.ext()
+	return views.UpdateData{
+		Status:      s.upd.Status(),
+		DB:          s.svc.Dialect(),
+		Commit:      version.Commit,
+		Built:       version.Date,
+		Storage:     x.cfg.UploadStorage,
+		StorageName: x.store.Name(),
+		UploadMB:    x.cfg.UploadMaxMB,
+		Locked:      s.lockedText(config.KeyUpdate),
 	}
-	if s.store != nil {
-		d.StorageName = s.store.Name()
-	}
-	return d
 }
 
 // updatePanel 是后台的"升级"页。升级进行中时页面每秒用 HTMX 请求一次，只换里面那一块。
@@ -1718,6 +1729,7 @@ func (s *Server) updatePanel(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	d := s.updateData()
 	if !isHTMX(r) {
+		d.ModeOK = r.URL.Query().Get("saved") == "1"
 		s.render(w, r, http.StatusOK, views.UpdatePage(s.page(r, i18n.T(r.Context(), "admin.update_page")), d))
 		return
 	}
@@ -1756,7 +1768,7 @@ func (s *Server) updateDone(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) backupData(r *http.Request) views.BackupData {
 	site, ok := s.siteURL(r)
-	return views.BackupData{Status: s.bak.Status(), SiteURL: site, MigrateOK: ok, Move: s.sync.status(r.Context())}
+	return views.BackupData{Status: s.bak.Status(), SiteURL: site, MigrateOK: ok, Move: s.sync.status(r.Context()), Conf: s.backupConf(r)}
 }
 
 // siteURL 是这个站对外的地址：设置了 SUNKENSTAR_BASE_URL 就用它，否则按当前请求推断。

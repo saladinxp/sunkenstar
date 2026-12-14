@@ -180,6 +180,19 @@ func New(opt Options) *Updater {
 	return u
 }
 
+// SetMode 换在线升级的方式（后台改了设置），马上生效。
+func (u *Updater) SetMode(mode string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.opt.Mode = mode
+}
+
+func (u *Updater) mode() string {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.opt.Mode
+}
+
 // Available 表示检查到了比当前版本新的版本（给导航栏的小红点用，不碰磁盘）。
 func (u *Updater) Available() bool {
 	if u == nil {
@@ -187,7 +200,7 @@ func (u *Updater) Available() bool {
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return u.latest != nil && Newer(u.latest.Version, u.opt.Current)
+	return u.opt.Mode != ModeOff && u.latest != nil && Newer(u.latest.Version, u.opt.Current)
 }
 
 // Status 返回当前的升级状态。
@@ -217,10 +230,13 @@ func (u *Updater) Status() Status {
 	return st
 }
 
+// offMode 是关掉了在线升级时的说明，后台能再打开。
+const offMode = "update.off.mode"
+
 func (u *Updater) disabledReason() string {
 	switch {
-	case u.opt.Mode == ModeOff:
-		return "update.off.mode"
+	case u.mode() == ModeOff:
+		return offMode
 	case Canon(u.opt.Current) == "":
 		return "update.off.dev"
 	case u.opt.PublicKey == "":
@@ -235,7 +251,7 @@ func (u *Updater) blockReason(m *Manifest) (key, arg string) {
 	switch {
 	case u.opt.Container():
 		return "update.block.container", ""
-	case u.opt.Mode == ModeNotify:
+	case u.mode() == ModeNotify:
 		return "update.block.notify", ""
 	case u.exeErr != nil:
 		return "update.block.exe", u.exeErr.Error()
@@ -496,27 +512,23 @@ func (u *Updater) backup(ctx context.Context) (string, error) {
 // Run 是后台任务：启动后过几分钟检查一次，之后每 12 小时检查一次；
 // auto 模式下每 10 分钟看一下是否到了自动升级的时间。ctx 取消时退出。
 func (u *Updater) Run(ctx context.Context) {
-	if u.disabledReason() != "" {
+	if why := u.disabledReason(); why != "" && why != offMode { // 这几种改设置也打不开
 		return
 	}
 	first := time.NewTimer(time.Minute + rand.N(4*time.Minute))
 	defer first.Stop()
-	var auto <-chan time.Time
-	if u.opt.Mode == ModeAuto {
-		t := time.NewTicker(10 * time.Minute)
-		defer t.Stop()
-		auto = t.C
-	}
+	auto := time.NewTicker(10 * time.Minute)
+	defer auto.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-first.C:
-			if err := u.Check(ctx); err != nil && ctx.Err() == nil {
+			if err := u.Check(ctx); err != nil && ctx.Err() == nil && !errors.Is(err, ErrDisabled) {
 				u.opt.Log.Warn("检查更新失败", "err", err)
 			}
 			first.Reset(checkInterval)
-		case <-auto:
+		case <-auto.C:
 			u.maybeAuto()
 		}
 	}
@@ -525,7 +537,7 @@ func (u *Updater) Run(ctx context.Context) {
 // maybeAuto 在自动升级的时间窗口里安装同一主版本内的新版本。
 // 某个版本自动升级失败过一次，就不再自动装它，等管理员来看。
 func (u *Updater) maybeAuto() bool {
-	if u.opt.Mode != ModeAuto {
+	if u.mode() != ModeAuto {
 		return false
 	}
 	if h := u.opt.Now().Hour(); h < autoFrom || h >= autoTo {

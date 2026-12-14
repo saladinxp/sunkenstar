@@ -131,11 +131,20 @@ func UserLevel(u *ent.User) Level {
 
 // loc 返回站点时区。
 func (s *Service) loc() *time.Location {
+	if z := s.zone.Load(); z != nil {
+		return z
+	}
 	if s.Loc != nil {
 		return s.Loc
 	}
 	return time.Local
 }
+
+// Zone 是站点时区。
+func (s *Service) Zone() *time.Location { return s.loc() }
+
+// SetZone 换站点时区（后台改了设置），马上生效。
+func (s *Service) SetZone(z *time.Location) { s.zone.Store(z) }
 
 // day 是 t 在站点时区里的日期。
 func (s *Service) day(t time.Time) string { return t.In(s.loc()).Format(time.DateOnly) }

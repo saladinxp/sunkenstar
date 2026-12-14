@@ -2057,10 +2057,6 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .mail-dot { flex: none; width: 8px; height: 8px; margin-top: calc(.8em - 4px); border-radius: 50%; background: var(--p-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--p-green) 18%, transparent); }
 .mail-off .mail-dot { background: var(--ink-3); box-shadow: none; }
 .mail-card .hint { margin: 0; line-height: 1.7; }
-.oauth-admin { display: grid; gap: 8px; margin: 0 0 4px; padding: 0; list-style: none; }
-.oauth-admin .mail-status b { margin-right: 6px; font-weight: 600; }
-.oauth-cb { padding-left: 17px; overflow-wrap: anywhere; }
-.oauth-cb code { font-family: var(--mono); font-size: 11.5px; }
 #mail-result:empty { display: none; }
 .mail-res { margin: 4px 0 0; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--p-green) 35%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--p-green) 8%, transparent); font-size: 13.5px; overflow-wrap: anywhere; }
 .mail-res.mail-err { border-color: color-mix(in srgb, var(--p-red) 35%, transparent); background: color-mix(in srgb, var(--p-red) 7%, transparent); }
@@ -4058,4 +4054,61 @@ input.tf-code::placeholder { letter-spacing: .12em; }
 }
 @media print {
   .tf-codes { border-style: solid; background: none; }
+}
+
+/* ---- 后台：第三方登录、短信、人机验证、图片存储、备份设置 ---- */
+.conf-list { padding: 0; overflow: hidden; }
+.conf-item + .conf-item { border-top: 1px solid var(--line); }
+.conf-item { scroll-margin-top: 90px; }
+.conf-item > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 18px; list-style: none; cursor: pointer; }
+.conf-item > summary::-webkit-details-marker { display: none; }
+.conf-item > summary:hover { background: var(--soft); }
+.conf-item > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.conf-item .mail-status { margin: 0; }
+.conf-item .mail-status b { margin-right: 8px; font-weight: 600; }
+.conf-set { flex: none; color: var(--accent); font-size: 13px; }
+.conf-item[open] .conf-set { visibility: hidden; }
+.conf-item > form, .conf-item > .callout { margin: 0 18px 16px; }
+.conf-item .callout p { margin: 0; }
+.conf-item .callout p + p { margin-top: 6px; }
+.conf-note { margin: 10px 2px 0; line-height: 1.7; }
+.conf-steps { margin: 0 0 16px; padding-left: 1.4em; color: var(--ink-2); font-size: 13.5px; line-height: 1.75; }
+.conf-steps li + li { margin-top: 4px; }
+.conf-steps a { color: var(--accent); white-space: nowrap; }
+.conf-copy { padding: 2px 6px; border-radius: 4px; background: var(--soft); color: var(--ink); font: 12.5px/1.6 var(--mono); overflow-wrap: anywhere; user-select: all; }
+.conf-form .field { min-width: 0; }
+.conf-form .field .hint { margin-top: 5px; }
+.conf-form .mail-presets .mail-tip { margin-top: 8px; }
+.conf-form .field .check { display: flex; align-items: flex-start; margin: 0; padding: 8px 0 3px; color: var(--ink); font-size: 13.5px; font-weight: 400; }
+.conf-form .field .check input { flex: none; margin-top: 3px; }
+.conf-form .field input:is([type="text"], [type="password"]) { font-family: var(--mono); font-size: 13.5px; }
+.conf-form .mail-login { align-items: start; }
+.conf-form > .conf-err { margin: 0 0 16px; overflow-wrap: anywhere; }
+.conf-form > .mail-fail { margin: 0 0 4px; overflow-wrap: anywhere; }
+.conf-form .form-actions { margin-top: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.conf-form .form-actions .hint { display: block; flex: 1 1 240px; font-family: inherit; font-size: 12px; line-height: 1.6; }
+.conf-check { margin: 0 0 14px; align-items: flex-start; color: var(--ink); }
+.conf-check input { margin-top: 3px; }
+.bak-part > .hint { margin: 0 0 14px; line-height: 1.7; }
+.sms-conf { margin-top: 14px; }
+.s3-guide { margin: 0 0 14px; }
+.s3-guide .table-wrap { margin-top: 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.s3-guide .table { font-size: 12.5px; }
+.s3-guide code { font: 12px/1.5 var(--mono); }
+.s3-who { white-space: nowrap; }
+/* 只显示选中的那一种要填的；太旧的浏览器不认 :has，每一项都显示，服务器只看用得上的 */
+.mail-presets:has([value="local"]:checked) .mail-tip[data-p="local"],
+.mail-presets:has([value="s3"]:checked) .mail-tip[data-p="s3"],
+.mail-presets:has([value="imghost"]:checked) .mail-tip[data-p="imghost"],
+.sms-conf:has([value="aliyun"]:checked) .mail-tip[data-p="aliyun"],
+.sms-conf:has([value="aliyun-sms"]:checked) .mail-tip[data-p="aliyun-sms"],
+.sms-conf:has([value="tencent"]:checked) .mail-tip[data-p="tencent"] { display: block; }
+.store-form:not(:has([value="s3"]:checked)) .store-part[data-p="s3"],
+.store-form:not(:has([value="imghost"]:checked)) .store-part[data-p="imghost"],
+.sms-conf:not(:has([value="tencent"]:checked)) .sms-app,
+.sms-conf:has([value="aliyun"]:checked) .sms-params,
+.bak-form:not(:has([name="remote"]:checked)) .bak-part { display: none; }
+@media (max-width: 760px) {
+  .conf-item > summary { padding: 13px 14px; }
+  .conf-item > form, .conf-item > .callout { margin: 0 14px 14px; }
 }

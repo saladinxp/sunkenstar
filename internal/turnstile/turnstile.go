@@ -63,6 +63,21 @@ type result struct {
 // 这几种错误码是站长的配置问题或者对方的问题，不是访客没通过。
 var configCodes = []string{"missing-input-secret", "invalid-input-secret", "internal-error"}
 
+// ErrSecret 表示 Cloudflare 不认这个 secret。
+var ErrSecret = errors.New("turnstile: invalid secret")
+
+// Check 看 secret 对不对：拿一个假令牌去核对，对方嫌令牌假，说明 secret 是认的。
+func (c *Client) Check(ctx context.Context) error {
+	err := c.Verify(ctx, "sunkenstar-check", "")
+	switch {
+	case err == nil, errors.Is(err, ErrFailed): // 官方的测试用 secret 什么令牌都放行
+		return nil
+	case strings.Contains(err.Error(), "-input-secret"):
+		return ErrSecret
+	}
+	return err
+}
+
 // Verify 核对一个令牌。action 是页面上给小组件设的动作名（register、login……），
 // 对方返回的动作名对不上时也算没通过，免得别的表单的令牌拿来用。
 // 返回 nil 表示通过；ErrMissing、ErrFailed、ErrUnavailable（用 errors.Is 判断，ErrUnavailable 包着具体原因）。

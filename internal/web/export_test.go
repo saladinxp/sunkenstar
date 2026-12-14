@@ -1,41 +1,67 @@
 package web
 
 import (
+	"net/http"
 	"regexp"
 	"slices"
 	"time"
 )
 
+// fake 把外面的服务换成假的，以后在后台改了设置也还是假的。
+func (s *Server) fake(f func(*external)) {
+	before := s.onExternal
+	s.onExternal = func(x *external) {
+		if before != nil {
+			before(x)
+		}
+		f(x)
+	}
+	f(s.ext())
+}
+
 // SetOAuthBase 让测试把第三方网站的接口换成假的服务器：base/{provider}/authorize、token、user、emails（QQ 还有 me）。
 func (s *Server) SetOAuthBase(base string) {
-	for name, p := range s.oauth {
-		p.conf.Endpoint.AuthURL = base + "/" + name + "/authorize"
-		p.conf.Endpoint.TokenURL = base + "/" + name + "/token"
-		p.userURL = base + "/" + name + "/user"
-		if p.openIDURL != "" {
-			p.openIDURL = base + "/" + name + "/me"
+	s.fake(func(x *external) {
+		for name, p := range x.oauth {
+			p.conf.Endpoint.AuthURL = base + "/" + name + "/authorize"
+			p.conf.Endpoint.TokenURL = base + "/" + name + "/token"
+			p.userURL = base + "/" + name + "/user"
+			if p.openIDURL != "" {
+				p.openIDURL = base + "/" + name + "/me"
+			}
+			if p.emailsURL != "" {
+				p.emailsURL = base + "/" + name + "/emails"
+			}
 		}
-		if p.emailsURL != "" {
-			p.emailsURL = base + "/" + name + "/emails"
-		}
-	}
+	})
 }
 
 // SetTurnstileURL 把人机验证的核对接口换成假的服务器。
 func (s *Server) SetTurnstileURL(u string) {
-	if s.captcha != nil {
-		s.captcha.URL = u
-	}
+	s.fake(func(x *external) {
+		if x.captcha != nil {
+			x.captcha.URL = u
+		}
+	})
 }
 
 // SetSMSURL 把短信服务商的接口换成假的服务器。
-func (s *Server) SetSMSURL(u string) { s.sms.client.URL = u }
+func (s *Server) SetSMSURL(u string) {
+	s.fake(func(x *external) {
+		if x.sms != nil {
+			x.sms.client.URL = u
+		}
+	})
+}
+
+// SetImageClient 换掉后台试着打开图片时用的 HTTP 客户端（认得测试的证书）。
+func (s *Server) SetImageClient(c *http.Client) { s.tryHTTP = c }
 
 // AgeSMS 让以前发的短信都再早 d，不用真的等着过一分钟、一小时。
 func (s *Server) AgeSMS(d time.Duration) {
-	s.sms.mu.Lock()
-	defer s.sms.mu.Unlock()
-	for _, ts := range s.sms.sent {
+	s.smsLog.mu.Lock()
+	defer s.smsLog.mu.Unlock()
+	for _, ts := range s.smsLog.sent {
 		for i := range ts {
 			ts[i] = ts[i].Add(-d)
 		}

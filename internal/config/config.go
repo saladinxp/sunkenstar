@@ -55,6 +55,7 @@ type Config struct {
 	BackupS3AccessKey   string // 只从环境变量或配置文件读
 	BackupS3SecretKey   string // 只从环境变量或配置文件读
 	BackupS3VirtualHost bool
+	backupVHost         string // 配置里写的 SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST，没写时为空，见 settleBackup
 	BackupS3Prefix      string // 对象名前缀，默认 backups/
 	BackupS3Keep        int    // 远端保留最近几份，默认 30；0 表示从不删除远端的备份
 	BackupS3Uploads     bool   // 本地存的图片也传过去（只传远端没有的），默认 true
@@ -430,13 +431,8 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	if !theme.Valid(c.Theme) {
 		return nil, fmt.Errorf("没有叫 %q 的配色（可选 %s）", c.Theme, strings.Join(theme.Names, "、"))
 	}
-	c.Timezone = strings.TrimSpace(c.Timezone)
-	c.Location = time.Local
-	if c.Timezone != "" {
-		// 程序里带了时区数据库（time/tzdata），不带 /usr/share/zoneinfo 的最小镜像里也能用。
-		if c.Location, err = time.LoadLocation(c.Timezone); err != nil || c.Timezone == "Local" {
-			return nil, fmt.Errorf("SUNKENSTAR_TIMEZONE 要填 IANA 时区名，比如 Asia/Shanghai、UTC：%q", c.Timezone)
-		}
+	if err := c.locate(); err != nil {
+		return nil, err
 	}
 	if c.BackupKeep, err = strconv.Atoi(strings.TrimSpace(*keep)); err != nil || c.BackupKeep < 0 {
 		return nil, fmt.Errorf("SUNKENSTAR_BACKUP_KEEP 要填 0 或正整数：%q", *keep)
@@ -466,17 +462,15 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	if c.BackupS3Uploads, err = strconv.ParseBool(strings.TrimSpace(*bup)); err != nil {
 		return nil, fmt.Errorf("SUNKENSTAR_BACKUP_S3_UPLOADS 要填 true 或 false：%q", *bup)
 	}
-	c.BackupS3VirtualHost = c.S3VirtualHost
 	if v := strings.TrimSpace(*bvhost); v != "" {
-		if c.BackupS3VirtualHost, err = strconv.ParseBool(v); err != nil {
+		if _, err = strconv.ParseBool(v); err != nil {
 			return nil, fmt.Errorf("SUNKENSTAR_BACKUP_S3_VIRTUAL_HOST 要填 true 或 false：%q", *bvhost)
 		}
+		c.backupVHost = v
 	}
+	c.settleBackup()
 	c.BackupS3Bucket = strings.TrimSpace(c.BackupS3Bucket)
-	c.BackupS3Prefix = strings.TrimLeft(strings.TrimSpace(c.BackupS3Prefix), "/")
-	if c.BackupS3Prefix != "" && !strings.HasSuffix(c.BackupS3Prefix, "/") {
-		c.BackupS3Prefix += "/"
-	}
+	c.BackupS3Prefix = backupPrefix(c.BackupS3Prefix)
 	if _, err := c.BackupRemote(); err != nil {
 		return nil, err
 	}
@@ -642,7 +636,7 @@ func (c *Config) BackupRemote() (*s3.Client, error) {
 	if c.UploadStorage == StorageS3 {
 		img := &s3.Client{Endpoint: c.S3Endpoint, Region: c.S3Region, Bucket: c.S3Bucket, VirtualHost: c.S3VirtualHost}
 		if img.Same(cl) {
-			return nil, errors.New("备份不能和图片放在同一个桶里：图片桶是公开的，备份里有用户的邮箱和密码哈希。请另建一个不公开的桶，填到 SUNKENSTAR_BACKUP_S3_BUCKET")
+			return nil, ErrSameBucket
 		}
 	}
 	return cl, nil

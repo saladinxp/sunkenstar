@@ -98,11 +98,11 @@ func newOAuthProviders(cfg *config.Config) map[string]*oauthProvider {
 // oauthButtons 是登录页、注册页上的第三方登录按钮，配好了短信时最前面是手机号。
 func (s *Server) oauthButtons(next string) []views.OAuthButton {
 	var out []views.OAuthButton
-	if s.sms != nil {
+	if s.ext().sms != nil {
 		out = append(out, views.OAuthButton{Provider: forum.Phone, URL: views.PhonePath(false) + "?next=" + url.QueryEscape(next)})
 	}
 	for _, name := range forum.Providers {
-		if s.oauth[name] != nil {
+		if s.ext().oauth[name] != nil {
 			out = append(out, views.OAuthButton{Provider: name, URL: "/oauth/" + name + "?next=" + url.QueryEscape(next)})
 		}
 	}
@@ -113,7 +113,7 @@ func (s *Server) oauthButtons(next string) []views.OAuthButton {
 func (s *Server) oauthStatus() []views.OAuthStatus {
 	var out []views.OAuthStatus
 	for _, name := range forum.Providers {
-		o := views.OAuthStatus{Provider: name, On: s.oauth[name] != nil}
+		o := views.OAuthStatus{Provider: name, On: s.ext().oauth[name] != nil, Form: s.oauthForm(name)}
 		if s.cfg.BaseURL != "" {
 			o.Callback = s.cfg.OAuthCallback(name)
 			if u, err := url.Parse(s.cfg.BaseURL); err == nil && name == forum.WeChat {
@@ -200,7 +200,7 @@ func (s *Server) setOAuthCookie(w http.ResponseWriter, r *http.Request, value st
 
 // oauthStart 是 GET /oauth/{provider}：跳到对方网站。登录了的人是来绑定的。
 func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
-	p := s.oauth[r.PathValue("provider")]
+	p := s.ext().oauth[r.PathValue("provider")]
 	if p == nil {
 		s.notFound(w, r)
 		return
@@ -252,7 +252,7 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
 
 // oauthCallback 是 GET /oauth/{provider}/callback：对方网站登录完跳回来。
 func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
-	p := s.oauth[r.PathValue("provider")]
+	p := s.ext().oauth[r.PathValue("provider")]
 	if p == nil {
 		s.notFound(w, r)
 		return

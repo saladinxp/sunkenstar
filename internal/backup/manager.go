@@ -157,6 +157,29 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 // Dir 是备份目录。
 func (m *Manager) Dir() string { return m.opt.Dir }
 
+// Configure 换掉保留几份和异地备份的位置（后台改了设置），马上生效。正在传的那次照旧传到原来的地方。
+func (m *Manager) Configure(keep int, r *Remote) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.opt.Remote.same(r) { // 换了地方：以前读到的列表、上次的结果都不算数了
+		m.remoteFiles, m.remoteErr, m.remoteLoaded, m.remoteChecked, m.lastSync = nil, "", false, time.Time{}, nil
+	}
+	m.opt.Keep, m.opt.Remote = keep, r
+}
+
+// keep 是本地保留几份，0 表示不自动备份。
+func (m *Manager) keep() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.opt.Keep
+}
+
+func (m *Manager) remote() *Remote {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.opt.Remote
+}
+
 // Status 返回当前状态和备份列表。
 func (m *Manager) Status() Status {
 	m.mu.Lock()
@@ -328,13 +351,16 @@ func (m *Manager) backup(ctx context.Context, auto, uploads bool) (*Result, erro
 	}
 	m.mu.Lock()
 	m.last = res
-	upload := err == nil && m.opt.Remote != nil
-	if upload {
+	to := m.opt.Remote
+	if err != nil {
+		to = nil
+	}
+	if to != nil {
 		m.phase = "upload"
 	}
 	m.mu.Unlock()
-	if upload {
-		m.sync(ctx)
+	if to != nil {
+		m.sync(ctx, to)
 	}
 	if err != nil {
 		return res, err
@@ -370,7 +396,8 @@ func (m *Manager) write(ctx context.Context, src Source, res *Result) error {
 
 // prune 只保留最近 Keep 份备份包。在线升级前的备份由在线升级自己清理。
 func (m *Manager) prune() {
-	if m.opt.Keep <= 0 {
+	keep := m.keep()
+	if keep <= 0 {
 		return
 	}
 	files, err := m.Files()
@@ -385,7 +412,7 @@ func (m *Manager) prune() {
 		}
 	}
 	slices.SortFunc(names, func(a, b string) int { return strings.Compare(backupKey(b), backupKey(a)) })
-	for _, name := range names[min(len(names), m.opt.Keep):] {
+	for _, name := range names[min(len(names), keep):] {
 		if err := os.Remove(filepath.Join(m.opt.Dir, name)); err == nil {
 			m.opt.Log.Info("删除旧备份", "file", name)
 		}
@@ -403,11 +430,8 @@ func backupKey(name string) string {
 	return fmt.Sprintf("%s-%04d", stamp, seq)
 }
 
-// Run 是后台任务：每天凌晨 AutoHour 点（服务器时间）自动备份一次。Keep 为 0 时什么都不做。ctx 取消时退出。
+// Run 是后台任务：每天凌晨 AutoHour 点（服务器时间）自动备份一次。Keep 为 0 时不备份，但还是等着：在后台改大以后接着管。ctx 取消时退出。
 func (m *Manager) Run(ctx context.Context) {
-	if m.opt.Keep <= 0 {
-		return
-	}
 	t := time.NewTicker(10 * time.Minute)
 	defer t.Stop()
 	for {
@@ -423,7 +447,7 @@ func (m *Manager) Run(ctx context.Context) {
 // maybeAuto 到了时间、今天还没备份过就备份。论坛在那个钟点重启过也不会重复备份。
 func (m *Manager) maybeAuto(ctx context.Context) bool {
 	now := m.opt.Now()
-	if now.Hour() != AutoHour {
+	if m.keep() <= 0 || now.Hour() != AutoHour {
 		return false
 	}
 	files, _ := m.Files()

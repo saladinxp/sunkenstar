@@ -384,7 +384,7 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		s.serverError(w, r, err)
 		return
 	}
-	d.Phone.Enabled = s.sms != nil
+	d.Phone.Enabled = s.ext().sms != nil
 	for _, id := range ids {
 		if id.Provider == forum.Phone {
 			d.Phone.Linked = id
@@ -392,7 +392,7 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	}
 	// 配好了的网站都列出来；配置里去掉了的网站，绑过的人还能看到、能解绑。
 	for _, name := range forum.Providers {
-		row := views.OAuthRow{Provider: name, Enabled: s.oauth[name] != nil}
+		row := views.OAuthRow{Provider: name, Enabled: s.ext().oauth[name] != nil}
 		for _, id := range ids {
 			if id.Provider == name {
 				row.Linked = id

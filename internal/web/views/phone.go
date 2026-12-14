@@ -52,6 +52,8 @@ type SMSData struct {
 	Tested    bool   // 刚发了一条试试（没开脚本时整页回来）
 	TestErr   string // 没发出去的原因
 	TestPhone string
+
+	Conf ConfForm
 }
 
 // LimitValue 是"每天最多发几条"输入框里的值。

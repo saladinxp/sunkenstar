@@ -124,7 +124,7 @@ func (s *Server) lookLogo(w http.ResponseWriter, r *http.Request) {
 		var big *http.MaxBytesError
 		switch {
 		case errors.As(err, &big):
-			fail(http.StatusRequestEntityTooLarge, "upload.too_large", s.cfg.UploadMaxMB)
+			fail(http.StatusRequestEntityTooLarge, "upload.too_large", s.ext().cfg.UploadMaxMB)
 			return
 		case err != nil:
 			http.Error(w, "bad request", http.StatusBadRequest)

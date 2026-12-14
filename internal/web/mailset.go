@@ -56,7 +56,7 @@ func (s *Server) newMailConn(set config.MailSettings) (*mailConn, error) {
 		// 发件人没写名字就用站名，收件箱里显示"沉星"而不是一串地址。
 		smtp.From.Name = s.site().Name
 		if smtp.From.Name == "" {
-			smtp.From.Name = i18n.T(i18n.WithLang(context.Background(), s.cfg.Lang), "site.name")
+			smtp.From.Name = i18n.T(i18n.WithLang(context.Background(), s.ext().cfg.Lang), "site.name")
 		}
 	}
 	// From.String() 会把中文名编码成 =?utf-8?…?=，后台显示用好读的写法。

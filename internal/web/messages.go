@@ -86,7 +86,7 @@ func (s *Server) dmPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) renderDM(w http.ResponseWriter, r *http.Request, peer *ent.User, before int, body, errMsg string, status int) {
 	ctx := r.Context()
 	me := currentUser(ctx)
-	d := views.DMData{Me: me, Peer: peer, Before: before, Body: body, Error: errMsg, Loc: s.svc.Loc}
+	d := views.DMData{Me: me, Peer: peer, Before: before, Body: body, Error: errMsg, Loc: s.svc.Zone()}
 	c, err := s.svc.ConversationWith(ctx, me.ID, peer.ID)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -179,7 +179,7 @@ func (s *Server) dmSend(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.DMList(views.DMItems{Me: me, Peer: peer, Messages: ms, Loc: s.svc.Loc}))
+	s.render(w, r, http.StatusOK, views.DMList(views.DMItems{Me: me, Peer: peer, Messages: ms, Loc: s.svc.Zone()}))
 }
 
 // dmFailed 显示发送失败：HTMX 请求只把错误放进输入框下面，普通请求重新渲染对话页并保留写的内容。
@@ -231,7 +231,7 @@ func (s *Server) dmNew(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.DMList(views.DMItems{Me: me, Peer: peer, Messages: ms, Loc: s.svc.Loc}))
+	s.render(w, r, http.StatusOK, views.DMList(views.DMItems{Me: me, Peer: peer, Messages: ms, Loc: s.svc.Zone()}))
 }
 
 // dmOlder 是 GET /messages/{name}/older?before=ID："更早的消息"就地加载到上面。不是 HTMX 请求时翻到前一页。
@@ -252,7 +252,7 @@ func (s *Server) dmOlder(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	d := views.DMItems{Me: me, Peer: peer, Loc: s.svc.Loc}
+	d := views.DMItems{Me: me, Peer: peer, Loc: s.svc.Zone()}
 	if c != nil && before > 0 {
 		var more bool
 		if d.Messages, more, err = s.svc.Messages(ctx, me.ID, c, before); err != nil {

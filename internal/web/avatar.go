@@ -36,7 +36,7 @@ func (s *Server) avatarPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) renderAvatar(w http.ResponseWriter, r *http.Request, status int, u *ent.User, fail string) {
 	ctx := r.Context()
 	d := views.AvatarData{
-		User: u, Self: currentUser(ctx).ID == u.ID, Upload: s.uploadEnabled(), MaxMB: s.cfg.UploadMaxMB,
+		User: u, Self: currentUser(ctx).ID == u.ID, Upload: s.uploadEnabled(), MaxMB: s.ext().cfg.UploadMaxMB,
 		Done: fail == "" && r.URL.Query().Get("done") == "1", Err: fail,
 	}
 	s.render(w, r, status, views.AvatarPage(s.page(r, i18n.T(ctx, "avatar.heading")), d))

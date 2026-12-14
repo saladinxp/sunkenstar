@@ -92,7 +92,7 @@ func (s *Server) heroSave(w http.ResponseWriter, r *http.Request) {
 		}
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			fileErr = i18n.T(ctx, "upload.too_large", s.cfg.UploadMaxMB)
+			fileErr = i18n.T(ctx, "upload.too_large", s.ext().cfg.UploadMaxMB)
 		} else {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return

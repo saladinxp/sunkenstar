@@ -73,6 +73,7 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "links", URL: "/admin/links", Label: t("links.heading")},
 			{Key: "notice", URL: "/admin/notice", Label: t("notice.heading")},
 			{Key: "mail", URL: "/admin/mail", Label: t("admin.mail")},
+			{Key: "storage", URL: "/admin/storage", Label: t("store.heading")},
 			{Key: "policies", URL: "/admin/policies", Label: t("policy.admin_heading")},
 			{Key: "api", URL: "/admin/api", Label: t("api.heading")},
 		}},

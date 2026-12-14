@@ -61,6 +61,25 @@ type RemoteStatus struct {
 	Progress *ImageSync
 }
 
+// same 说明是不是同一个地方（桶、目录、账号都一样）。保留几份、传不传图片不算。
+func (r *Remote) same(o *Remote) bool {
+	if r == nil || o == nil {
+		return r == o
+	}
+	a, b := r.Client, o.Client
+	return r.Prefix == o.Prefix && a.Same(b) && a.Region == b.Region && a.AccessKey == b.AccessKey && a.SecretKey == b.SecretKey
+}
+
+// Try 试着在远端写一个小文件再删掉，看地址、桶、密钥和权限对不对。
+func (r *Remote) Try(ctx context.Context) error {
+	key := r.Prefix + "sunkenstar-check.txt"
+	if err := r.Client.PutBytes(ctx, key, []byte("SunkenStar\n"), http.Header{"Content-Type": {"text/plain"}}); err != nil {
+		return err
+	}
+	_, err := r.List(ctx) // 不能列出来的话，不知道该传哪几份、删哪几份
+	return errors.Join(err, r.Client.Delete(ctx, key))
+}
+
 // List 列出远端的备份包，从新到旧（按文件名里的时间）。
 func (r *Remote) List(ctx context.Context) ([]File, error) {
 	objs, err := r.Client.ListDir(ctx, r.Prefix) // 不进子目录：uploads/ 里可能有几十万张图片
@@ -164,8 +183,7 @@ func planSync(local, remote []File, keep int) (up []File, del []string) {
 }
 
 // sync 把本地的备份包传到远端，再删掉远端超出保留份数的，最后补传图片。调用方要先 claim。
-func (m *Manager) sync(ctx context.Context) *SyncResult {
-	r := m.opt.Remote
+func (m *Manager) sync(ctx context.Context, r *Remote) *SyncResult {
 	res := &SyncResult{Started: m.opt.Now()}
 	fail := func(step, file string, err error) {
 		res.Step, res.File, res.Err = step, file, err.Error()
@@ -216,7 +234,7 @@ func (m *Manager) sync(ctx context.Context) *SyncResult {
 	// 先让页面看到备份包传完了，再传图片：第一次传图片可能要很久。备份包有一份没传上去也照样传图片。
 	images := r.Images && m.hasUploads() && res.Step != "list" && ctx.Err() == nil
 	m.mu.Lock()
-	m.setRemoteLocked(remote, err)
+	m.setRemoteLocked(r, remote, err)
 	if images {
 		m.phase = "images"
 	}
@@ -229,7 +247,7 @@ func (m *Manager) sync(ctx context.Context) *SyncResult {
 		m.opt.Log.Info("备份已上传到对象存储", "remote", r.Client.Name(), "uploaded", res.Uploaded, "size", res.Bytes, "deleted", res.Deleted, "took", took)
 	}
 	if images {
-		im := m.syncImages(ctx)
+		im := m.syncImages(ctx, r)
 		res.Images = im
 		attrs := []any{"remote", r.Client.Name(), "total", im.Total, "uploaded", im.Uploaded, "size", im.Bytes, "damaged", im.Bad}
 		switch {
@@ -243,12 +261,18 @@ func (m *Manager) sync(ctx context.Context) *SyncResult {
 	}
 	res.Finished = m.opt.Now()
 	m.mu.Lock()
-	m.lastSync = res
+	if r.same(m.opt.Remote) {
+		m.lastSync = res
+	}
 	m.mu.Unlock()
 	return res
 }
 
-func (m *Manager) setRemoteLocked(files []File, err error) {
+// setRemoteLocked 记下从 r 读到的列表。这中间换了地方就不记。
+func (m *Manager) setRemoteLocked(r *Remote, files []File, err error) {
+	if !r.same(m.opt.Remote) {
+		return
+	}
 	m.remoteChecked = m.opt.Now()
 	if err != nil {
 		m.remoteErr = err.Error()
@@ -259,7 +283,8 @@ func (m *Manager) setRemoteLocked(files []File, err error) {
 
 // StartSync 在后台把还没传上去的备份包传到远端（后台的"重新上传"按钮），马上返回。
 func (m *Manager) StartSync() error {
-	if m.opt.Remote == nil {
+	r := m.remote()
+	if r == nil {
 		return ErrNoRemote
 	}
 	if !m.claim() {
@@ -272,7 +297,7 @@ func (m *Manager) StartSync() error {
 		defer m.release()
 		ctx, cancel := context.WithTimeout(m.base, 6*time.Hour)
 		defer cancel()
-		m.sync(ctx)
+		m.sync(ctx, r)
 	}()
 	return nil
 }
@@ -291,7 +316,7 @@ func (m *Manager) remoteStatusLocked() *RemoteStatus {
 			files, err := r.List(ctx)
 			m.mu.Lock()
 			m.remoteLoading = false
-			m.setRemoteLocked(files, err)
+			m.setRemoteLocked(r, files, err)
 			m.mu.Unlock()
 		}()
 	}

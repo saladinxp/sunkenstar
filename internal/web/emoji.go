@@ -51,7 +51,7 @@ func (s *Server) renderEmojiAdmin(w http.ResponseWriter, r *http.Request, status
 		s.serverError(w, r, err)
 		return
 	}
-	d := views.EmojiAdminData{Packs: packs, Upload: s.uploadEnabled(), MaxMB: s.cfg.UploadMaxMB}
+	d := views.EmojiAdminData{Packs: packs, Upload: s.uploadEnabled(), MaxMB: s.ext().cfg.UploadMaxMB}
 	if fill != nil {
 		fill(&d)
 	}

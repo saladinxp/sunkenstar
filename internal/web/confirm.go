@@ -200,7 +200,7 @@ func (s *Server) backupReady(w http.ResponseWriter, r *http.Request) {
 
 // oauthReady 是绑定第三方账号前确认完：表单提交后不能跳到别的网站（CSP 的 form-action），回设置页再点一次。
 func (s *Server) oauthReady(w http.ResponseWriter, r *http.Request) {
-	if s.oauth[r.PathValue("provider")] == nil {
+	if s.ext().oauth[r.PathValue("provider")] == nil {
 		s.notFound(w, r)
 		return
 	}

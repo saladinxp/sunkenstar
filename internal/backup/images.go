@@ -74,7 +74,7 @@ func (s *ImageSync) Reason() string {
 func (r *Remote) imagePrefix() string { return r.Prefix + uploadsPrefix }
 
 // syncImages 把远端没有的图片传上去。调用方要先 claim；进度放在 m.images 里给后台页面看。
-func (m *Manager) syncImages(ctx context.Context) *ImageSync {
+func (m *Manager) syncImages(ctx context.Context, r *Remote) *ImageSync {
 	ctx, cancel := context.WithTimeout(ctx, imageRunTime)
 	defer cancel()
 	st := &ImageSync{}
@@ -96,7 +96,6 @@ func (m *Manager) syncImages(ctx context.Context) *ImageSync {
 		m.mu.Unlock()
 	}()
 
-	r := m.opt.Remote
 	todo, total, err := r.planImages(ctx, m.opt.Uploads)
 	update(func() { st.Total, st.New, st.Planned = total, len(todo), err == nil })
 	file := ""

@@ -197,7 +197,7 @@ func (s *Server) checkOne(ctx context.Context, conn *aiConn, it *forum.CheckItem
 
 func (s *Server) aiRules(ctx context.Context) (ai.Rules, error) {
 	set, err := s.svc.AISettings(ctx)
-	return ai.Rules{Notes: set.Notes, English: s.cfg.Lang == "en"}, err
+	return ai.Rules{Notes: set.Notes, English: s.ext().cfg.Lang == "en"}, err
 }
 
 // restAI 是没问到：记下为什么（后台看得到），歇一阵再来。问的时候换了设置的不算，新的那家马上接着问。

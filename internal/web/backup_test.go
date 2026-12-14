@@ -30,7 +30,7 @@ func TestAdminBackup(t *testing.T) {
 
 	res, html := e.do(admin, "GET", "/admin/backup", nil, nil)
 	expect(t, res, 200)
-	for _, want := range []string{`id="backup"`, "立即备份", "还没有备份", "生成迁移令牌", "sunkenstar restore ", "异地备份", "SUNKENSTAR_BACKUP_S3_BUCKET"} {
+	for _, want := range []string{`id="backup"`, "立即备份", "还没有备份", "生成迁移令牌", "sunkenstar restore ", "异地备份", "在下面的“备份设置”里填一个对象存储", `id="bak-set"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("备份页缺少 %q", want)
 		}

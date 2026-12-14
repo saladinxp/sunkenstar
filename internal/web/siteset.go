@@ -27,7 +27,8 @@ func (s *Server) renderSiteAdmin(w http.ResponseWriter, r *http.Request, status 
 	look := s.look(r.Context())
 	d := views.SiteData{
 		Form: s.site(), Locked: s.cfg.SiteLocked(), File: s.configFile(),
-		Look: look, Color: look.Color, CSS: look.CSS, Upload: s.uploadEnabled(), MaxMB: s.cfg.UploadMaxMB,
+		Locale: s.localeData(),
+		Look:   look, Color: look.Color, CSS: look.CSS, Upload: s.uploadEnabled(), MaxMB: s.ext().cfg.UploadMaxMB,
 	}
 	if look.Color != "" {
 		d.Form.Theme = theme.Custom

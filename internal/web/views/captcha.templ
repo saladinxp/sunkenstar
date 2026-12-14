@@ -72,6 +72,12 @@ templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 				if d.Saved {
 					<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.saved") }</p>
 				}
+				switch d.Done {
+					case "turnstile":
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.ts_saved") }</p>
+					case "off":
+						<p class="callout callout-ok" role="status">{ i18n.T(ctx, "captcha.ts_off") }</p>
+				}
 				<div class="card mail-card captcha-status">
 					<p class="mail-status">
 						<span class="mail-dot" aria-hidden="true"></span>
@@ -97,6 +103,16 @@ templ CaptchaAdminPage(p Page, d CaptchaAdminData) {
 					} else {
 						<p class="hint">{ i18n.T(ctx, "captcha.setup_hint") }</p>
 					}
+					<details class="tf-more" id="turnstile" open?={ d.Turnstile.broken() }>
+						<summary>
+							if d.Configured {
+								{ i18n.T(ctx, "captcha.ts_change") }
+							} else {
+								{ i18n.T(ctx, "captcha.ts_set") }
+							}
+						</summary>
+						@turnstileConf(d.Turnstile)
+					</details>
 				</div>
 				<form method="post" action="/admin/captcha" class="card captcha-form">
 					if d.Configured {

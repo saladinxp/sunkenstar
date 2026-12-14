@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,11 +27,8 @@ import (
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/importer"
-	"sunkenstar/internal/sms"
 	"sunkenstar/internal/theme"
-	"sunkenstar/internal/turnstile"
 	"sunkenstar/internal/update"
-	"sunkenstar/internal/upload"
 	"sunkenstar/internal/version"
 	"sunkenstar/internal/web/views"
 )
@@ -65,7 +63,12 @@ type Server struct {
 	pwLimit      *limiter // 密码连着输错（按账号算）
 	migrateLimit *limiter // 迁移令牌、同步密钥不对的请求（对的不限）
 
-	store  upload.Store                      // 上传的图片存在哪
+	onExternal func(*external)          // 测试里把外面的服务换成假的
+	tryHTTP    *http.Client             // 试着打开图片用的，为空时用默认的；测试里换成认得测试证书的
+	extNow     atomic.Pointer[external] // 按配置建的第三方登录、短信、人机验证、图片存储，在后台改了就整个换掉（见 live_conf.go）
+
+	mux *http.ServeMux // 所有路由，用来看一个地址能不能直接打开（见 pagePath）
+
 	imgSem chan struct{}                     // 同时处理的图片数
 	hosts  *cache[struct{}, map[string]bool] // 外部图床在哪些网站上（见 imageHosts）
 	covers *coverQueue                       // 后台抓视频封面
@@ -99,19 +102,17 @@ type Server struct {
 
 	proofs proofs // 哪些会话刚证明过是本人（见 confirm.go）
 
-	oauth     map[string]*oauthProvider // 配好了的第三方登录
-	oauthHTTP *http.Client              // 和第三方网站的接口打交道
+	oauthHTTP *http.Client // 和第三方网站的接口打交道
 
-	sms      *smsSender // 发短信验证码，没配时为 nil（见 sms.go）
-	smsLimit *limiter   // 发短信（按 IP）
+	smsLog   *smsLog  // 最近给哪些号码发过短信
+	smsLimit *limiter // 发短信（按 IP）
 
 	apiLimit     *limiter // 开放接口：对的令牌按令牌算，不对的按 IP 算
 	apiPostLimit *limiter // 用接口发帖、回帖（按令牌算）
 
-	captcha  *turnstile.Client // Cloudflare 的人机验证，配置里没有 key 时为 nil（见 captcha.go）
-	cfDown   atomic.Int64      // 到什么时候为止不放 Cloudflare 的验证框（核对不了以后），UnixNano
-	pics     *captcha.Maker    // 自带的图形验证码
-	picLimit *limiter          // 看图、换一张、先核对一下（按 IP）
+	cfDown   atomic.Int64   // 到什么时候为止不放 Cloudflare 的验证框（核对不了以后），UnixNano
+	pics     *captcha.Maker // 自带的图形验证码
+	picLimit *limiter       // 看图、换一张、先核对一下（按 IP）
 }
 
 // New 创建 Server。upd 为 nil 时不提供在线升级；bak 为 nil 时不自动备份，后台仍然可以手动备份。
@@ -125,21 +126,17 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		upd = update.New(update.Options{Mode: update.ModeOff, DataDir: cfg.DataDir})
 	}
 	if bak == nil {
-		opt := backup.Options{
+		remote, err := remoteOf(cfg)
+		if err != nil {
+			return nil, err
+		}
+		bak = backup.NewManager(backup.Options{
 			Source:  backup.Source{Driver: cfg.DBDriver, DSN: cfg.DBDSN, Version: version.Version},
 			Dir:     cfg.BackupDir(),
 			Uploads: cfg.UploadDir(),
+			Remote:  remote,
 			Log:     log,
-		}
-		if cl, err := cfg.BackupRemote(); err == nil && cl != nil {
-			opt.Remote = &backup.Remote{Client: cl, Prefix: cfg.BackupS3Prefix, Keep: cfg.BackupS3Keep, Images: cfg.BackupS3Uploads}
-		}
-		bak = backup.NewManager(opt)
-	}
-
-	store, err := cfg.UploadStore()
-	if err != nil {
-		return nil, err
+		})
 	}
 
 	liveKey := make([]byte, 32)
@@ -173,7 +170,6 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		migrateLimit: newLimiter(rate.Every(6*time.Second), 20),
 		apiLimit:     newLimiter(rate.Every(500*time.Millisecond), 60),
 		apiPostLimit: newLimiter(rate.Every(5*time.Second), 30),
-		store:        store,
 		imgSem:       make(chan struct{}, 2),
 		hosts:        newCache[struct{}, map[string]bool](sharedTTL, 10, 1),
 		covers:       newCoverQueue(cfg.VideoCovers),
@@ -186,24 +182,17 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		sitemaps:     newCache[struct{}, []int](sharedTTL, 10, 1),
 		helped:       newCache[struct{}, []int](sharedTTL, 10, 1),
 		best:         newCache[struct{}, *forum.BestPost](sharedTTL, 10, 1),
-		oauth:        newOAuthProviders(cfg),
+		smsLog:       &smsLog{},
 		oauthHTTP:    &http.Client{Timeout: 15 * time.Second},
 	}
 	if cfg.GuestCache > 0 {
 		s.guest = newCache[guestKey, *guestPage](time.Duration(cfg.GuestCache)*time.Second, 2, guestPages)
 	}
-	if sc, err := cfg.SMS(); err != nil {
+	x, err := s.newExternal(cfg)
+	if err != nil {
 		return nil, err
-	} else if sc != nil {
-		s.sms = &smsSender{client: &sms.Client{Config: *sc, UserAgent: "SunkenStar/" + version.Version, HTTP: &http.Client{Timeout: 15 * time.Second}}}
 	}
-	if cfg.Turnstile() {
-		s.captcha = &turnstile.Client{
-			Secret:    cfg.TurnstileSecret,
-			UserAgent: "SunkenStar/" + version.Version,
-			HTTP:      &http.Client{Timeout: 15 * time.Second},
-		}
-	}
+	s.extNow.Store(x)
 	s.sync = newSyncServer(cfg.DataDir, svc.Gate(), cfg.DBDriver, cfg.DBDSN, log)
 	// 新回复、新通知在事务提交以后推给打开着的页面。
 	svc.Events = s.onEvent
@@ -242,6 +231,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	if err := checkBasePath(mux, s.base); err != nil {
 		return nil, err
 	}
+	s.mux = mux
 	var h http.Handler = mux
 	h = s.closedGuard(h)
 	h = s.ipGuard(h)
@@ -336,9 +326,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.apiPostLimit} {
 					l.cleanup(time.Hour)
 				}
-				if s.sms != nil {
-					s.sms.cleanup(time.Now())
-				}
+				s.smsLog.cleanup(time.Now())
 				s.cer.cleanup()
 				if err := s.svc.LoadRules(ctx); err != nil {
 					s.log.Error("读取封掉的 IP 失败", "err", err)
@@ -398,13 +386,31 @@ func (s *Server) siteName(r *http.Request) string {
 	return i18n.T(r.Context(), "site.name")
 }
 
+// pagePath 是这一页的地址，换语言、换外观、登录以后回到这里。
+// 提交表单出错时页面停在只收提交的地址上，直接打开是 404，这时往上找最近一个能打开的。
+func (s *Server) pagePath(r *http.Request) string {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || s.mux == nil {
+		return r.URL.RequestURI()
+	}
+	for p := r.URL.Path; len(p) > 1; p = path.Dir(p) {
+		u := &url.URL{Path: p}
+		if _, pat := s.mux.Handler(&http.Request{Method: http.MethodGet, URL: u, Host: r.Host}); strings.HasPrefix(pat, http.MethodGet+" ") {
+			if p == r.URL.Path {
+				return r.URL.RequestURI()
+			}
+			return u.EscapedPath()
+		}
+	}
+	return "/"
+}
+
 // page 组装每个页面都要的公共数据。
 func (s *Server) page(r *http.Request, title string) views.Page {
 	p := views.Page{
 		Title:    title,
 		SiteName: s.siteName(r),
 		SiteDesc: s.site().Desc,
-		Path:     r.URL.RequestURI(),
+		Path:     s.pagePath(r),
 		Version:  version.Version,
 		User:     currentUser(r.Context()),
 		Skin:     s.skinOf(r),

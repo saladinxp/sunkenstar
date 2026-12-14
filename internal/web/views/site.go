@@ -23,6 +23,7 @@ type SiteData struct {
 	Upload  bool   // 能上传图片
 	MaxMB   int
 	LogoErr string // logo、图标没传成的原因
+	Locale  LocaleData
 }
 
 // color 是颜色框里先放着的颜色。没选过时放一个中性的蓝，<input type="color"> 不能是空的。

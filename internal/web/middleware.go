@@ -213,7 +213,7 @@ func withClientInfo(cfg *config.Config, next http.Handler) http.Handler {
 // withLang 选择界面语言，顺便放进渲染正文要用的图床地址（见 views/media.go）。
 func (s *Server) withLang(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := i18n.WithLang(r.Context(), i18n.Detect(r, s.cfg.Lang))
+		ctx := i18n.WithLang(r.Context(), i18n.Detect(r, s.ext().cfg.Lang))
 		ctx = views.WithImageHosts(ctx, func() map[string]bool { return s.imageHosts(r.Context()) })
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

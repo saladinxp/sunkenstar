@@ -11,7 +11,6 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/upload"
-	"sunkenstar/internal/version"
 	"sunkenstar/internal/video"
 )
 
@@ -39,7 +38,7 @@ type coverQueue struct {
 func newCoverQueue(enabled bool) *coverQueue {
 	q := &coverQueue{base: context.Background(), running: map[int]bool{}, sem: make(chan struct{}, 2)}
 	if enabled {
-		q.fetch = &video.Fetcher{UserAgent: "SunkenStar/" + version.Version}
+		q.fetch = &video.Fetcher{UserAgent: userAgent}
 	}
 	return q
 }
@@ -216,11 +215,12 @@ func (s *Server) coverThread(ctx context.Context, f *video.Fetcher, t *ent.Threa
 	}
 
 	now := s.svc.Now()
+	x := s.ext()
 	var urls [2]string
 	for i, im := range []*upload.Image{big, small} {
-		if urls[i], err = s.store.Put(ctx, im.Key(now), im.Data); err != nil {
+		if urls[i], err = x.store.Put(ctx, im.Key(now), im.Data); err != nil {
 			if ctx.Err() == nil {
-				log.Error("保存视频封面失败", "storage", s.cfg.UploadStorage, "err", err)
+				log.Error("保存视频封面失败", "storage", x.cfg.UploadStorage, "err", err)
 			}
 			return
 		}

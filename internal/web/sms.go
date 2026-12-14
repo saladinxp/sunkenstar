@@ -49,13 +49,17 @@ const (
 
 // smsSender 发短信，记着最近一天给每个号码发过几条（只在内存里；全站的上限存在数据库里）。
 type smsSender struct {
-	client *sms.Client
-	mu     sync.Mutex
-	sent   map[string][]time.Time
+	client  *sms.Client
+	*smsLog // 换了服务商也接着算
+}
+
+type smsLog struct {
+	mu   sync.Mutex
+	sent map[string][]time.Time
 }
 
 // recent 去掉一天以前的记录。要先拿锁。
-func (s *smsSender) recent(phone string, now time.Time) []time.Time {
+func (s *smsLog) recent(phone string, now time.Time) []time.Time {
 	ts := s.sent[phone]
 	for len(ts) > 0 && now.Sub(ts[0]) >= 24*time.Hour {
 		ts = ts[1:]
@@ -64,7 +68,7 @@ func (s *smsSender) recent(phone string, now time.Time) []time.Time {
 }
 
 // wait 是这个号码还要等多久才能再发一条。
-func (s *smsSender) wait(phone string, now time.Time) time.Duration {
+func (s *smsLog) wait(phone string, now time.Time) time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ts := s.recent(phone, now); len(ts) > 0 {
@@ -74,7 +78,7 @@ func (s *smsSender) wait(phone string, now time.Time) time.Duration {
 }
 
 // take 记下要给这个号码发一条。返回要等多久；发得太多了时 ok 是 false。
-func (s *smsSender) take(phone string, now time.Time) (wait time.Duration, ok bool) {
+func (s *smsLog) take(phone string, now time.Time) (wait time.Duration, ok bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ts := s.recent(phone, now)
@@ -100,7 +104,7 @@ func (s *smsSender) take(phone string, now time.Time) (wait time.Duration, ok bo
 }
 
 // undo 退掉 take 记的那条：没发出去。
-func (s *smsSender) undo(phone string, at time.Time) {
+func (s *smsLog) undo(phone string, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ts := s.sent[phone]
@@ -112,7 +116,7 @@ func (s *smsSender) undo(phone string, at time.Time) {
 	}
 }
 
-func (s *smsSender) cleanup(now time.Time) {
+func (s *smsLog) cleanup(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for p := range s.sent {
@@ -135,7 +139,11 @@ func newSMSCode() (string, error) {
 // sendSMS 给 phone 发一条验证码。key 是给用户看的错误，空的就是发了；err 是真正的原因，写进日志，也给后台"发一条试试"看。
 func (s *Server) sendSMS(r *http.Request, phone, code string) (key string, status int, err error) {
 	now := time.Now()
-	wait, ok := s.sms.take(phone, now)
+	sender := s.ext().sms
+	if sender == nil { // 刚好在后台关掉了
+		return "err.sms_failed", http.StatusServiceUnavailable, nil
+	}
+	wait, ok := sender.take(phone, now)
 	if !ok {
 		return "err.sms_many", http.StatusTooManyRequests, nil
 	}
@@ -146,7 +154,7 @@ func (s *Server) sendSMS(r *http.Request, phone, code string) (key string, statu
 	ctx := context.WithoutCancel(r.Context())
 	day, err := s.svc.TakeSMS(ctx)
 	if err != nil {
-		s.sms.undo(phone, now)
+		sender.undo(phone, now)
 		if errors.Is(err, forum.ErrSMSLimit) {
 			s.log.Warn("今天的短信发完了，这条没发", "phone", sms.Mask(phone), "ip", client(ctx).ip)
 			return "err.sms_full", http.StatusServiceUnavailable, nil
@@ -154,7 +162,7 @@ func (s *Server) sendSMS(r *http.Request, phone, code string) (key string, statu
 		s.log.Error("记短信条数失败", "err", err)
 		return "err.sms_failed", http.StatusInternalServerError, err
 	}
-	err = s.sms.client.Send(ctx, phone, code, smsValid)
+	err = sender.client.Send(ctx, phone, code, smsValid)
 	if err == nil {
 		s.log.Info("发了短信验证码", "phone", sms.Mask(phone), "ip", client(ctx).ip)
 		return "", 0, nil
@@ -164,7 +172,7 @@ func (s *Server) sendSMS(r *http.Request, phone, code string) (key string, statu
 	var e *sms.Error
 	if errors.As(err, &e) {
 		// 对方说了没发，不收钱，不算一条。连不上、超时的说不准，照样算。
-		s.sms.undo(phone, now)
+		sender.undo(phone, now)
 		if rerr := s.svc.ReturnSMS(ctx, day); rerr != nil {
 			s.log.Error("退短信条数失败", "err", rerr)
 		}
@@ -225,7 +233,7 @@ func (s *Server) phoneRestart(w http.ResponseWriter, r *http.Request, link bool,
 // phoneReady 是这几页开头都要看的：配了短信没有；登录那几页，已经登录了的直接过去。返回 false 时响应已经写好了。
 func (s *Server) phoneReady(w http.ResponseWriter, r *http.Request, link bool) bool {
 	noStore(w)
-	if s.sms == nil {
+	if s.ext().sms == nil {
 		s.notFound(w, r)
 		return false
 	}
@@ -337,7 +345,7 @@ func (s *Server) phoneSend(link bool) http.HandlerFunc {
 func (s *Server) renderPhoneCode(w http.ResponseWriter, r *http.Request, status int, cer *ceremony, sent bool, errs map[string]string) {
 	d := views.PhoneCodeData{
 		Link: cer.userID != 0, Phone: sms.Format(cer.phone), Next: cer.next, Sent: sent, Errors: errs,
-		Wait: seconds(s.sms.wait(cer.phone, time.Now())),
+		Wait: seconds(s.smsLog.wait(cer.phone, time.Now())),
 	}
 	p := s.phonePage(r, d.Link, "phone.code_heading")
 	p.NoIndex = true
@@ -428,11 +436,12 @@ func (s *Server) phoneCode(link bool) http.HandlerFunc {
 // ---- 后台 ----
 
 func (s *Server) smsData(r *http.Request) views.SMSData {
-	if s.sms == nil {
-		return views.SMSData{}
+	sender := s.ext().sms
+	if sender == nil {
+		return views.SMSData{Conf: s.smsForm()}
 	}
-	c := s.sms.client
-	d := views.SMSData{On: true, Provider: c.Provider, Sign: c.Sign, Template: c.Template, Saved: r.Method == http.MethodGet && r.URL.Query().Get("sms") == "saved"}
+	c := sender.client
+	d := views.SMSData{On: true, Conf: s.smsForm(), Provider: c.Provider, Sign: c.Sign, Template: c.Template, Saved: r.Method == http.MethodGet && r.URL.Query().Get("sms") == "saved"}
 	var err error
 	if d.Used, d.Limit, err = s.svc.SMSQuota(r.Context()); err != nil {
 		s.log.Error("读短信条数失败", "err", err)
@@ -469,7 +478,7 @@ func (s *Server) smsTest(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	in := strings.TrimSpace(r.PostFormValue("phone"))
 	msg := ""
-	if s.sms == nil {
+	if s.ext().sms == nil {
 		msg = i18n.T(ctx, "admin.sms_off")
 	} else if phone, ok := sms.ParsePhone(in); !ok {
 		msg = i18n.T(ctx, "err.phone_bad")

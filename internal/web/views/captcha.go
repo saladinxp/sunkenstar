@@ -14,6 +14,8 @@ type CaptchaAdminData struct {
 	Settings   forum.CaptchaSettings
 	Saved      bool
 	SMS        bool // 能用手机号登录：说明发短信总是要验证
+	Turnstile  ConfForm
+	Done       string // turnstile：刚存好 key；off：刚去掉
 }
 
 // captchaKind 是每种验证在文案里的名字。

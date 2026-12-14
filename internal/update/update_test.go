@@ -672,3 +672,62 @@ func TestPruneBackups(t *testing.T) {
 		t.Errorf("剩下 %v", got)
 	}
 }
+
+// 在后台换方式，不用重启。
+func TestSetMode(t *testing.T) {
+	f := newFixture(t)
+	f.publish("v0.2.0", "new-binary v0.2.0", nil)
+	u := f.updater(func(o *Options) {
+		o.Mode = ModeOff
+		o.Now = func() time.Time { return time.Date(2026, 12, 20, 4, 30, 0, 0, time.Local) }
+	})
+	ctx := context.Background()
+	if err := u.Check(ctx); !errors.Is(err, ErrDisabled) {
+		t.Fatalf("关着：%v", err)
+	}
+	u.SetMode(ModeNotify)
+	if err := u.Check(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if st := u.Status(); !st.Enabled || st.Mode != ModeNotify || st.Block != "update.block.notify" || !u.Available() || u.maybeAuto() {
+		t.Fatalf("只提示：%+v", st)
+	}
+	u.SetMode(ModeOff)
+	if st := u.Status(); st.Enabled || u.Available() {
+		t.Fatalf("又关掉以后不该再提示：%+v", st)
+	}
+	u.SetMode(ModeAuto)
+	if !u.maybeAuto() {
+		t.Fatal("换成自动以后，到了时间该装")
+	}
+	<-f.restart
+}
+
+// 关着的时候后台任务也要活着：在后台打开以后它接着管。
+func TestRunSurvivesOff(t *testing.T) {
+	f := newFixture(t)
+	for name, c := range map[string]struct {
+		edit func(*Options)
+		ends bool
+	}{
+		"关掉":  {func(o *Options) { o.Mode = ModeOff }, false},
+		"开发版": {func(o *Options) { o.Current = "dev" }, true},
+	} {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		u := f.updater(c.edit)
+		go func() { u.Run(ctx); close(done) }()
+		select {
+		case <-done:
+			if !c.ends {
+				t.Errorf("%s：不该退出", name)
+			}
+		case <-time.After(100 * time.Millisecond):
+			if c.ends {
+				t.Errorf("%s：没事可做，该退出", name)
+			}
+		}
+		cancel()
+		<-done
+	}
+}

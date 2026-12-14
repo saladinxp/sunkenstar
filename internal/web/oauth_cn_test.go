@@ -277,5 +277,5 @@ func TestOAuthWeChat(t *testing.T) {
 
 	// 后台：QQ 填整个回调地址，微信只填域名。
 	_, page = e.do(admin, "GET", "/admin/signin", nil, nil)
-	contains(t, "后台", page, "<code>http://forum.test/oauth/qq/callback</code>", "授权回调域 <code>forum.test</code>")
+	contains(t, "后台", page, `<code class="conf-copy">http://forum.test/oauth/qq/callback</code>`, "授权回调域填这个： <code class=\"conf-copy\">forum.test</code>")
 }

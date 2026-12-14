@@ -42,7 +42,7 @@ func (s *Server) captchaModes(ctx context.Context, place string) (cf, img bool) 
 	if !c.On(place) {
 		return false, false
 	}
-	cf = s.captcha != nil && c.Kind != forum.CaptchaImage
+	cf = s.ext().captcha != nil && c.Kind != forum.CaptchaImage
 	img = !cf || c.Kind != forum.CaptchaTurnstile
 	if cf && img && time.Now().UnixNano() < s.cfDown.Load() {
 		cf = false
@@ -52,14 +52,14 @@ func (s *Server) captchaModes(ctx context.Context, place string) (cf, img bool) 
 
 // turnstileUsed 说明访客现在会不会在哪个页面上遇到 Turnstile（隐私政策里要写明）。
 func (s *Server) turnstileUsed(ctx context.Context) bool {
-	if s.captcha == nil {
+	if s.ext().captcha == nil {
 		return false
 	}
 	c, err := s.svc.CaptchaSettings(ctx)
 	if err != nil {
 		s.log.Error("读取人机验证的设置失败", "err", err)
 	}
-	return (c.Any() || s.sms != nil) && c.Kind != forum.CaptchaImage // 发短信验证码总是要验证
+	return (c.Any() || s.ext().sms != nil) && c.Kind != forum.CaptchaImage // 发短信验证码总是要验证
 }
 
 // captchaExempt 说明 u 发新主题时不用验证：管理员和版主（包括版块版主）。
@@ -83,7 +83,7 @@ func (s *Server) withCaptcha(w http.ResponseWriter, r *http.Request, p *views.Pa
 		cf = cf && (r.Method != http.MethodPost || r.PostFormValue(captchaTokenField) == "")
 	}
 	if cf {
-		p.Captcha = s.cfg.TurnstileSiteKey
+		p.Captcha = s.ext().cfg.TurnstileSiteKey
 		w.Header().Set("Content-Security-Policy", cspCaptcha)
 	}
 }
@@ -95,9 +95,13 @@ func (s *Server) checkCaptcha(r *http.Request, place string) (string, int) {
 	if !cf && !img {
 		return "", 0
 	}
+	turnstileNow := s.ext().captcha
+	if turnstileNow == nil && cf { // 刚好在后台去掉了
+		cf, img = false, true
+	}
 	token := r.PostFormValue(turnstile.Field)
 	if cf && (token != "" || !img || r.PostFormValue(captchaTokenField) == "") {
-		err := s.captcha.Verify(r.Context(), token, place)
+		err := turnstileNow.Verify(r.Context(), token, place)
 		switch {
 		case err == nil:
 			return "", 0
@@ -184,12 +188,9 @@ func (s *Server) captchaCheck(w http.ResponseWriter, r *http.Request) {
 // ---- 后台 ----
 
 func (s *Server) captchaAdmin(w http.ResponseWriter, r *http.Request) {
-	c, err := s.svc.CaptchaSettings(r.Context())
-	if err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	s.renderCaptchaAdmin(w, r, c, r.URL.Query().Get("saved") == "1")
+	s.showCaptchaAdmin(w, r, http.StatusOK, func(d *views.CaptchaAdminData) {
+		d.Saved, d.Done = r.URL.Query().Get("saved") == "1", r.URL.Query().Get("done")
+	})
 }
 
 func (s *Server) captchaSave(w http.ResponseWriter, r *http.Request) {
@@ -215,13 +216,25 @@ func (s *Server) captchaSave(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, "/admin/captcha?saved=1")
 }
 
-func (s *Server) renderCaptchaAdmin(w http.ResponseWriter, r *http.Request, c forum.CaptchaSettings, saved bool) {
-	d := views.CaptchaAdminData{
-		Configured: s.captcha != nil,
-		SiteKey:    s.cfg.TurnstileSiteKey,
-		Settings:   c,
-		Saved:      saved,
-		SMS:        s.sms != nil,
+// showCaptchaAdmin 重新显示这一页，fill 填上没存成的 Turnstile 那几项。
+func (s *Server) showCaptchaAdmin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.CaptchaAdminData)) {
+	c, err := s.svc.CaptchaSettings(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
 	}
-	s.render(w, r, http.StatusOK, views.CaptchaAdminPage(s.page(r, i18n.T(r.Context(), "captcha.heading")), d))
+	s.renderCaptchaAdmin(w, r, status, c, fill)
+}
+
+func (s *Server) renderCaptchaAdmin(w http.ResponseWriter, r *http.Request, status int, c forum.CaptchaSettings, fill func(*views.CaptchaAdminData)) {
+	d := views.CaptchaAdminData{
+		Configured: s.ext().captcha != nil,
+		SiteKey:    s.ext().cfg.TurnstileSiteKey,
+		Settings:   c,
+		SMS:        s.ext().sms != nil,
+		Turnstile:  s.turnstileForm(),
+	}
+	fill(&d)
+	noStore(w)
+	s.render(w, r, status, views.CaptchaAdminPage(s.page(r, i18n.T(r.Context(), "captcha.heading")), d))
 }
