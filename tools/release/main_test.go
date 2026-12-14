@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"io"
 	"net/url"
 	"os"
@@ -80,5 +81,53 @@ func TestManifest(t *testing.T) {
 	t.Setenv("SUNKENSTAR_UPDATE_PUBKEY", "")
 	if err := run([]string{"manifest", "--dist", dist, "--version", "v0.3.0"}, io.Discard); err == nil {
 		t.Fatal("没有安装包时应该报错")
+	}
+}
+
+// TestChangelog：版本号和说明从更新日志里取，写错了要停下来，不能发一个没有说明的版本。
+func TestChangelog(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	write := func(s string) {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(args ...string) (string, error) {
+		var out bytes.Buffer
+		err := run(append(args, "--file", file), &out)
+		return out.String(), err
+	}
+	write("# 更新日志\n\n开头的话。\n\n## v0.9.1\r\n\n- 修了一个\n\n### 小标题\n\n- 又一个\n\n## v0.9.0\n\n第一版。\n")
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"version"}, "v0.9.1\n"},
+		{[]string{"notes"}, "- 修了一个\n\n### 小标题\n\n- 又一个\n"},
+		{[]string{"notes", "--version", "v0.9.0"}, "第一版。\n"},
+	} {
+		if got, err := get(c.args...); err != nil || got != c.want {
+			t.Errorf("%v：%q，%v；应该是 %q", c.args, got, err, c.want)
+		}
+	}
+	for _, v := range []string{"v0.9.2", "0.9.0", "v0.9", "随便"} {
+		if got, err := get("notes", "--version", v); err == nil {
+			t.Errorf("版本 %q 应该报错，得到 %q", v, got)
+		}
+	}
+	for _, s := range []string{"", "# 更新日志\n", "## v0.9.0\n\n## v0.8.0\n\n有字\n", "## 还没定\n\n有字\n"} {
+		write(s)
+		if got, err := get("notes"); err == nil {
+			t.Errorf("更新日志 %q 应该报错，得到 %q", s, got)
+		}
+	}
+}
+
+// TestRepoChangelog：仓库里的更新日志随时能拿来发版。
+func TestRepoChangelog(t *testing.T) {
+	var out bytes.Buffer
+	if err := run([]string{"notes", "--file", "../../CHANGELOG.md"}, &out); err != nil {
+		t.Fatal(err)
 	}
 }

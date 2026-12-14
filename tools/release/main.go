@@ -9,6 +9,11 @@
 //
 // 从环境变量 SUNKENSTAR_SIGNING_KEY 里的私钥算出公钥。
 //
+//	go run ./tools/release version
+//	go run ./tools/release notes [--version v0.9.0]
+//
+// 从 CHANGELOG.md 里取最上面的版本号，或者一个版本的更新日志。
+//
 //	go run ./tools/release manifest --dist dist --version v0.9.1 [--base-url 地址] [--notes 文件] [--url 发版页面]
 //
 // 读取 dist/ 里 GoReleaser 打好的 sunkenstar_<版本>_<系统>_<架构>.tar.gz，生成更新清单，
@@ -41,7 +46,7 @@ func main() {
 
 func run(args []string, out io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("用法：release keygen | release pubkey | release manifest --dist dist --version v0.9.0")
+		return errors.New("用法：release keygen | release pubkey | release version | release notes | release manifest --dist dist --version v0.9.0")
 	}
 	switch args[0] {
 	case "keygen":
@@ -61,8 +66,69 @@ func run(args []string, out io.Writer) error {
 		return nil
 	case "manifest":
 		return manifest(args[1:], out)
+	case "version":
+		v, _, err := changelog(args[1:])
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(out, v)
+		return nil
+	case "notes":
+		_, notes, err := changelog(args[1:])
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(out, notes)
+		return nil
 	}
 	return fmt.Errorf("未知命令 %q", args[0])
+}
+
+// changelog 从更新日志里取一个版本的说明。没写是哪个版本就取最上面的。
+func changelog(args []string) (version, notes string, err error) {
+	fs := flag.NewFlagSet("release notes", flag.ContinueOnError)
+	file := fs.String("file", "CHANGELOG.md", "更新日志文件，每个版本一个“## v0.9.0”这样的标题")
+	want := fs.String("version", "", "版本号，例如 v0.9.0；留空取最上面的")
+	if err := fs.Parse(args); err != nil {
+		return "", "", err
+	}
+	if *want != "" && update.Canon(*want) != *want {
+		return "", "", fmt.Errorf("版本号 %q 不对，应该像 v0.9.0", *want)
+	}
+	b, err := os.ReadFile(*file)
+	if err != nil {
+		return "", "", err
+	}
+	var body []string
+	for line := range strings.Lines(string(b)) {
+		line = strings.TrimRight(line, "\r\n")
+		if h, ok := strings.CutPrefix(line, "## "); ok {
+			if version != "" {
+				break
+			}
+			h = strings.TrimSpace(h)
+			if update.Canon(h) != h {
+				return "", "", fmt.Errorf("%s 里的标题 %q 不是版本号，应该像“## v0.9.0”", *file, h)
+			}
+			if *want == "" || h == *want {
+				version = h
+			}
+			continue
+		}
+		if version != "" {
+			body = append(body, line)
+		}
+	}
+	if version == "" {
+		if *want == "" {
+			return "", "", fmt.Errorf("%s 里一个版本都没有", *file)
+		}
+		return "", "", fmt.Errorf("%s 里没有 %s，先把这一版的更新日志写上", *file, *want)
+	}
+	if notes = strings.TrimSpace(strings.Join(body, "\n")); notes == "" {
+		return "", "", fmt.Errorf("%s 里 %s 下面是空的", *file, version)
+	}
+	return version, notes, nil
 }
 
 func manifest(args []string, out io.Writer) error {

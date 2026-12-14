@@ -1,4 +1,4 @@
-# 沉星（SunkenStar）的发版配置。打 tag 后由 GitHub Actions 运行（.github/workflows/release.yml）。
+# 沉星（SunkenStar）的发版配置。由 GitHub Actions 运行（.github/workflows/release.yml）。
 # 本地试编译：goreleaser release --snapshot --clean
 version: 2
 
@@ -51,8 +51,10 @@ changelog:
 release:
   draft: true
   replace_existing_draft: true
+  # 公开的那一刻 GitHub 才打 tag，打在这个提交上
+  target_commitish: "{{ .FullCommit }}"
   prerelease: auto
-  # 发版说明就是 tag 的说明，标题不用再写项目名
+  # 发版说明从 CHANGELOG.md 里来，标题不用再写项目名
   name_template: "{{ .Tag }}"
   # 一条命令安装用的脚本，地址是 releases/latest/download/install.sh
   extra_files:

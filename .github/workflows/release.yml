@@ -1,14 +1,20 @@
-# 推送 v* 的 tag 时发版：编译、打包、签名，发布 Release 和 Docker 镜像。tag 的说明就是更新日志。
+# 发版：在 Actions 页点"发版 → Run workflow"。编译、打包、签名，发布 Release 和 Docker 镜像。
+# 版本号和更新日志从 CHANGELOG.md 里取，默认是最上面的那个版本。
 #
 # 要先在仓库的 Settings → Secrets and variables → Actions 里加一个 Secret：
 #   SUNKENSTAR_SIGNING_KEY  在线升级的私钥（go run ./tools/release keygen 生成）。公钥从它算出来，编译时写进程序
 #
 # Release 先建成草稿，安装包、更新清单、镜像都传好了才公开，论坛不会看到只传了一半的版本。
+# tag 也是公开的那一刻才打上，中途失败了改好再点一次就行，不会留下没做完的 tag。
 name: 发版
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 版本号，比如 v0.9.1。不填就是 CHANGELOG.md 最上面的那个
+        required: false
+        type: string
 
 permissions: {}
 
@@ -19,20 +25,54 @@ env:
   GORELEASER: github.com/goreleaser/goreleaser/v2@v2.20.7
 
 jobs:
+  prepare:
+    name: 核对
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: 版本号、更新日志、签名密钥都齐了
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SUNKENSTAR_SIGNING_KEY: ${{ secrets.SUNKENSTAR_SIGNING_KEY }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF_NAME" = "$DEFAULT_BRANCH" ] || stop "只能从 $DEFAULT_BRANCH 发版"
+          [ -n "$SUNKENSTAR_SIGNING_KEY" ] || stop "还没设置 Secret：SUNKENSTAR_SIGNING_KEY（Settings → Secrets and variables → Actions）"
+          go run ./tools/release pubkey > /dev/null || stop "SUNKENSTAR_SIGNING_KEY 不对，要填 keygen 生成的私钥那一行"
+          tag=${VERSION:-$(go run ./tools/release version)} || stop "CHANGELOG.md 里没找到版本号"
+          go run ./tools/release notes --version "$tag" > "$RUNNER_TEMP/notes.md" || stop "CHANGELOG.md 里没有 $tag 的更新日志"
+          released=$(git ls-remote origin "refs/tags/$tag") || stop "查不了发过哪些版本，过一会儿再试"
+          [ -z "$released" ] || stop "$tag 已经发过了。先在 CHANGELOG.md 最上面写上新版本"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          { echo "## $tag"; echo; cat "$RUNNER_TEMP/notes.md"; } >> "$GITHUB_STEP_SUMMARY"
+
   test:
+    needs: prepare
     uses: ./.github/workflows/test.yml
     permissions:
       contents: read
 
   release:
     name: 发布
-    needs: test
+    needs: [prepare, test]
     runs-on: ubuntu-latest
     permissions:
       contents: write # 建 Release
       packages: write # 推镜像
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ needs.prepare.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,19 +87,14 @@ jobs:
         env:
           SUNKENSTAR_SIGNING_KEY: ${{ secrets.SUNKENSTAR_SIGNING_KEY }}
         run: |
-          if [ -z "$SUNKENSTAR_SIGNING_KEY" ]; then
-            echo "::error::还没设置 Secret：SUNKENSTAR_SIGNING_KEY（Settings → Secrets and variables → Actions）"
-            exit 1
-          fi
           pub=$(go run ./tools/release pubkey)
           {
             echo "SUNKENSTAR_UPDATE_PUBKEY=$pub"
             echo "SUNKENSTAR_UPDATE_FEED=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/latest.json"
           } >> "$GITHUB_ENV"
-          # checkout 取下来的 tag 可能丢了说明，再取一次
-          git fetch -q --force origin "refs/tags/$TAG:refs/tags/$TAG"
-          [ "$(git cat-file -t "$TAG")" = tag ] || { echo "::error::$TAG 没有说明，要用 git tag -a 打"; exit 1; }
-          git tag -l --format='%(contents)' "$TAG" > "$RUNNER_TEMP/notes.md"
+          go run ./tools/release notes --version "$TAG" > "$RUNNER_TEMP/notes.md"
+          # GoReleaser 要有 tag 才肯编译。这个只在这台机器上，仓库里的 tag 等公开 Release 时才打
+          git tag "$TAG"
 
       - name: 编译打包，建 Release 草稿
         env:
