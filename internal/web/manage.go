@@ -43,6 +43,10 @@ func (s *Server) renderUsersAdmin(w http.ResponseWriter, r *http.Request, status
 		s.handleErr(w, r, err)
 		return
 	}
+	if last := (d.Total + forum.ManagePerPage - 1) / forum.ManagePerPage; r.Method == http.MethodGet && len(d.Rows) == 0 && last > 0 {
+		toPage(w, r, last)
+		return
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	s.render(w, r, status, views.UsersAdminPage(s.page(r, i18n.T(ctx, "members.heading")), d))
 }
@@ -174,6 +178,10 @@ func (s *Server) renderPostsAdmin(w http.ResponseWriter, r *http.Request, status
 		s.handleErr(w, r, err)
 		return
 	}
+	if r.Method == http.MethodGet && d.Filter.Page > 1 && len(d.Threads)+len(d.Posts) == 0 {
+		toPage(w, r, 1)
+		return
+	}
 	if d.By, err = s.svc.UsersByID(ctx, by); err != nil {
 		s.serverError(w, r, err)
 		return
@@ -249,6 +257,13 @@ func (s *Server) managedBack(w http.ResponseWriter, r *http.Request, path string
 	q.Set("done", strconv.Itoa(done))
 	q.Set("skipped", strconv.Itoa(skipped))
 	redirect(w, r, path+"?"+q.Encode())
+}
+
+// toPage 换到同样筛选的另一页：最后一页的都处理完了，那一页就空了。
+func toPage(w http.ResponseWriter, r *http.Request, page int) {
+	q := r.URL.Query()
+	q.Set("page", strconv.Itoa(page))
+	redirect(w, r, r.URL.Path+"?"+q.Encode())
 }
 
 func managedOf(q url.Values) views.Managed {

@@ -1008,7 +1008,7 @@ var zh = map[string]string{
 	// 用户管理和帖子管理
 	"admin.group.manage": "用户和帖子",
 	"manage.done":        "处理好了 %d 个。",
-	"manage.skipped":     "跳过了 %d 个：不能处理，或者已经不在了。",
+	"manage.skipped":     "跳过了 %d 个：不能处理、已经不在了，或者已经罚得一样重。",
 	"manage.all":         "全选这一页",
 	"manage.pick":        "选中 %s",
 	"manage.action":      "对选中的做什么",
@@ -4217,7 +4217,7 @@ var en = map[string]string{
 	// Members and posts
 	"admin.group.manage": "Members and posts",
 	"manage.done":        "%d done.",
-	"manage.skipped":     "%d skipped: not allowed, or no longer there.",
+	"manage.skipped":     "%d skipped: not allowed, no longer there, or already restricted at least as much.",
 	"manage.all":         "Select this page",
 	"manage.pick":        "Select %s",
 	"manage.action":      "What to do with the selected",

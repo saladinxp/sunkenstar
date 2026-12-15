@@ -73,6 +73,21 @@ func TestFindAndManageUsers(t *testing.T) {
 		if got, _ := s.DB().Thread.Get(ctx, th.ID); got.DeletedAt == nil {
 			t.Fatal("顺便删掉的没删")
 		}
+		// 全选时勾到已经封了的：禁言不能把封禁变轻，再封一次也不盖掉原来的理由。
+		for _, act := range []string{"mute", "ban"} {
+			if done, skipped, err = s.ManageUsers(ctx, admin, []int{ann.ID, cat.ID}, act, "别的理由"); err != nil || done != 1 || skipped != 1 {
+				t.Fatal(act, done, skipped, err)
+			}
+			if u, _ := s.UserByName(ctx, "ann"); u.BanKind == nil || *u.BanKind != user.BanKindBan || u.BanUntil != nil || u.BanReason != "广告" {
+				t.Fatal(act, u.BanKind, u.BanUntil, u.BanReason)
+			}
+		}
+		if u, _ := s.UserByName(ctx, "cat"); *u.BanKind != user.BanKindBan {
+			t.Fatal("禁言的可以加重成封禁")
+		}
+		if _, _, err = s.ManageUsers(ctx, admin, []int{cat.ID}, "unban", ""); err != nil {
+			t.Fatal(err)
+		}
 		if done, _, err = s.ManageUsers(ctx, admin, []int{ann.ID, bob.ID}, "unban", ""); err != nil || done != 2 {
 			t.Fatal(done, err)
 		}

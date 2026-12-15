@@ -231,5 +231,8 @@ func sqliteDSN(dsn string) (string, error) {
 	q.Set("_txlock", "immediate")
 	// 默认会把 time.Time 按 String() 存成文本（带单调时钟读数），换成标准格式，按字符串排序也是对的。
 	q.Set("_time_format", "sqlite")
+	// SQLite 按文字比时间，时区不一样的写法会比错（"00:00+09:00" 排在 "15:30+00:00" 后面，其实是同一天的前半小时）。
+	// 存的和查的都先换成 UTC，写代码时就不用一处一处记着换。
+	q.Set("_timezone", "UTC")
 	return sqliteURI(dsn, q), nil
 }

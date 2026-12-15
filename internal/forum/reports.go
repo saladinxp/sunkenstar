@@ -96,6 +96,7 @@ type RestrictInput struct {
 	Duration string // BanDurations 里的一个
 	Reason   string
 	Purge    bool // 同时删掉对方最近 24 小时发的帖子
+	Raise    bool // 只加重：已经罚得一样重或者更重时不动，返回 ErrForbidden（批量处理用）
 }
 
 // Restrict 禁言或封禁一个用户，已有处罚时覆盖。封禁会让对方所有登录会话失效。
@@ -139,6 +140,9 @@ func (s *Service) Restrict(ctx context.Context, actor *ent.User, userID int, in 
 		if !CanRestrict(actor, u) {
 			return ErrForbidden
 		}
+		if in.Raise && punished(u, in.Kind, now, now.Add(d), ok) {
+			return ErrForbidden
+		}
 		upd := tx.User.UpdateOneID(u.ID).
 			SetBanKind(in.Kind).SetBanAt(now).SetBanBy(actor.ID).SetBanReason(truncate(reason, 600))
 		if in.Duration == "forever" {
@@ -169,6 +173,17 @@ func (s *Service) Restrict(ctx context.Context, actor *ent.User, userID int, in 
 		return err
 	})
 	return u, purged, err
+}
+
+// punished 表示 u 现在的处罚已经不比新的轻：封禁着的不改成禁言，同一种的看谁更久。limited 为假表示新的没有期限。
+func punished(u *ent.User, kind user.BanKind, now, until time.Time, limited bool) bool {
+	if u.BanKind == nil || u.BanUntil != nil && !now.Before(*u.BanUntil) {
+		return false
+	}
+	if *u.BanKind != kind {
+		return *u.BanKind == user.BanKindBan
+	}
+	return u.BanUntil == nil || limited && !u.BanUntil.Before(until)
 }
 
 // purge 删掉 u 在 PurgeWindow 内发的帖子和楼中楼：1 楼连同整个主题一起删，其他楼层单独删；

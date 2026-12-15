@@ -210,7 +210,8 @@ func (s *Service) AdminSetEmail(ctx context.Context, actor *ent.User, userID int
 // UserActions 是用户管理里能对一批人做的事。
 var UserActions = []string{"mute", "ban", "ban_purge", "unban", "verify"}
 
-// ManageUsers 对一批人做同一件事，返回做成了几个、跳过了几个（自己、别的管理员、已经是那样的）。
+// ManageUsers 对一批人做同一件事，返回做成了几个、跳过了几个（自己、别的管理员、已经罚得更重的）。
+// 全选一页时容易勾到已经封了的人，所以只加重不减轻：要改轻，去他的主页单独改。
 func (s *Service) ManageUsers(ctx context.Context, actor *ent.User, ids []int, action, reason string) (done, skipped int, err error) {
 	if actor == nil || actor.Role != user.RoleAdmin {
 		return 0, 0, ErrForbidden
@@ -219,9 +220,9 @@ func (s *Service) ManageUsers(ctx context.Context, actor *ent.User, ids []int, a
 		var err error
 		switch action {
 		case "mute":
-			_, _, err = s.Restrict(ctx, actor, id, RestrictInput{Kind: user.BanKindMute, Duration: "7d", Reason: reason})
+			_, _, err = s.Restrict(ctx, actor, id, RestrictInput{Kind: user.BanKindMute, Duration: "7d", Reason: reason, Raise: true})
 		case "ban", "ban_purge":
-			_, _, err = s.Restrict(ctx, actor, id, RestrictInput{Kind: user.BanKindBan, Duration: "forever", Reason: reason, Purge: action == "ban_purge"})
+			_, _, err = s.Restrict(ctx, actor, id, RestrictInput{Kind: user.BanKindBan, Duration: "forever", Reason: reason, Purge: action == "ban_purge", Raise: action == "ban"})
 		case "unban":
 			_, err = s.Unrestrict(ctx, actor, id)
 		case "verify":

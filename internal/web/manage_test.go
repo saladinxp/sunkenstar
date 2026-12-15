@@ -100,6 +100,13 @@ func TestPostsAdmin(t *testing.T) {
 	if res, _ := e.do(guest, "GET", "/admin/posts", nil, nil); res.StatusCode != http.StatusSeeOther {
 		t.Fatal(res.StatusCode)
 	}
+	for _, p := range []string{"/admin/posts?tab=bin&page=3&done=1", "/admin/users?page=9&done=1"} {
+		res, _ := e.do(admin, "GET", p, nil, nil) // 最后一页的都处理完了：回到有东西的那一页，结果还在
+		expect(t, res, http.StatusSeeOther)
+		if to := res.Header.Get("Location"); !strings.Contains(to, "page=1") || !strings.Contains(to, "done=1") {
+			t.Fatal(p, to)
+		}
+	}
 	th := manageThread(e, alice, "要被删的主题")
 	manageThread(e, admin, "留着的主题")
 	res, html := e.do(admin, "GET", "/admin/posts?author=alice", nil, nil)

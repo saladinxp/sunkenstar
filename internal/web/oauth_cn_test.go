@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"sunkenstar/internal/ent/identity"
@@ -16,13 +17,23 @@ import (
 // fakeCN 是假的 QQ 和微信，按它们自己的写法：换令牌用 GET、出错时状态码也是 200。
 type fakeCN struct {
 	srv    *httptest.Server
+	mu     sync.RWMutex // 管下面几个：断开连接的那次请求，这边改设置时处理它的协程可能还没退
 	openID string
 	nick   string
 	form   bool   // QQ 换令牌返回老格式
 	broken string // 哪一步出错：token、me、user；hangup 是换令牌时断开连接
 }
 
+// set 改假网站的设置。
+func (f *fakeCN) set(change func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change()
+}
+
 func (f *fakeCN) serve(w http.ResponseWriter, r *http.Request) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
 	q := r.URL.Query()
 	is := func(kv ...string) bool {
 		for i := 0; i < len(kv); i += 2 {
@@ -152,7 +163,7 @@ func TestOAuthQQ(t *testing.T) {
 	}
 
 	// 第二次：换个浏览器、改了昵称，还是同一个人。
-	f.nick, f.form = "大\x00猫\n🐱", true
+	f.set(func() { f.nick, f.form = "大\x00猫\n🐱", true })
 	c2 := e.client(false)
 	q = leave(c2, "")
 	res, _ = e.do(c2, "GET", "/oauth/qq/callback?code=good&state="+url.QueryEscape(q.Get("state")), nil, nil)
@@ -163,7 +174,7 @@ func TestOAuthQQ(t *testing.T) {
 		t.Errorf("昵称跟着改，去掉控制字符：%q", id.Login)
 	}
 
-	f.form = false
+	f.set(func() { f.form = false })
 
 	// 手机上点了取消。
 	c3 := e.client(false)
@@ -175,7 +186,7 @@ func TestOAuthQQ(t *testing.T) {
 
 	// 每一步出错都回登录页，日志里有原因，没有密钥和令牌。
 	for step, why := range map[string]string{"token": "code is reused error", "me": "access token check failed", "user": "token is invalid", "hangup": "EOF"} {
-		f.broken = step
+		f.set(func() { f.broken = step })
 		c := e.client(false)
 		q := leave(c, "")
 		res, _ := e.do(c, "GET", "/oauth/qq/callback?code=good&state="+url.QueryEscape(q.Get("state")), nil, nil)
@@ -189,7 +200,7 @@ func TestOAuthQQ(t *testing.T) {
 	if l := e.logs.String(); strings.Contains(l, "qq-secret") || strings.Contains(l, "qq-tok") {
 		t.Errorf("日志里有密钥或令牌：%s", l)
 	}
-	f.broken = ""
+	f.set(func() { f.broken = "" })
 
 	// state 对不上：别人的授权码塞不进来。
 	c4 := e.client(false)
@@ -237,7 +248,7 @@ func TestOAuthWeChat(t *testing.T) {
 	}
 
 	// 没绑定过的人第一次来。
-	f.openID, f.nick = "OPENID-2", "🐶"
+	f.set(func() { f.openID, f.nick = "OPENID-2", "🐶" })
 	c = e.client(false)
 	res, _ = e.do(c, "GET", "/oauth/wechat/callback?code=good&state="+leave(c), nil, nil)
 	goesTo(t, "第一次", res, "/oauth/signup")
@@ -251,7 +262,7 @@ func TestOAuthWeChat(t *testing.T) {
 
 	// 出错：日志里有原因，没有密钥和令牌。
 	for step, why := range map[string]string{"token": "invalid code", "user": "invalid openid", "hangup": "EOF"} {
-		f.broken = step
+		f.set(func() { f.broken = step })
 		c := e.client(false)
 		res, _ = e.do(c, "GET", "/oauth/wechat/callback?code=good&state="+leave(c), nil, nil)
 		goesTo(t, step+" 出错", res, "/login?e=failed&next=%2F")
