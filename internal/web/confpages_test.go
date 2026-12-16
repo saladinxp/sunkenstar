@@ -418,13 +418,25 @@ func TestConfImageHost(t *testing.T) {
 	goesTo(t, "照样存", res, "/admin/storage?done=saved")
 	_, html = e.do(admin, "GET", "/admin/storage", nil, nil)
 	lacksText(t, "存好以后", html, "tok-1")
-	// 令牌只给原来那一家。
+	// 令牌只给原来那一家：换了图床又没填，就当新的那家不用令牌，不会把存着的发过去。
+	var got []string
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get("Authorization"))
+		_, _ = w.Write([]byte(`{"data":{"url":"` + srv.URL + `/x.png"}}`))
+	}))
+	t.Cleanup(other.Close)
 	form.Set("ih_header", "")
-	form.Set("ih_url", "https://evil.example.com/up")
-	res, html = e.do(admin, "POST", "/admin/storage", form, nil)
-	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "换了图床", html, "密钥要重新填一遍")
-	if c := e.reload(); c.ImgHostHeader != "Authorization: Bearer tok-1" || c.ImgHostURL != api.URL {
+	form.Set("ih_url", other.URL+"/up")
+	form.Del("force")
+	res, _ = e.do(admin, "POST", "/admin/storage", form, nil)
+	expect(t, res, http.StatusUnprocessableEntity) // 打开的不是图片
+	if len(got) != 1 || got[0] != "" {
+		t.Fatalf("不该带着令牌：%q", got)
+	}
+	form.Set("force", "1")
+	res, _ = e.do(admin, "POST", "/admin/storage", form, nil)
+	goesTo(t, "换成不用令牌的", res, "/admin/storage?done=saved")
+	if c := e.reload(); c.ImgHostHeader != "" || c.ImgHostURL != other.URL+"/up" {
 		t.Fatalf("%q %q", c.ImgHostHeader, c.ImgHostURL)
 	}
 }

@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"sunkenstar/internal/backup"
@@ -165,6 +166,16 @@ func keepSecret(in, old string, same bool) (string, string) {
 		return "", "err.secret_again"
 	}
 	return old, ""
+}
+
+// sameOrigin 说明两个网址是不是同一个网站：协议、域名、端口都一样。
+func sameOrigin(a, b string) bool {
+	x, err := url.Parse(a)
+	if err != nil || x.Host == "" {
+		return false
+	}
+	y, err := url.Parse(b)
+	return err == nil && x.Scheme == y.Scheme && strings.EqualFold(x.Host, y.Host)
 }
 
 // webURL 检查是不是一个完整的网址。https 说明只收 https 的。

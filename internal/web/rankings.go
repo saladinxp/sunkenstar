@@ -84,14 +84,20 @@ func (s *Server) forgetToday() { s.today.forget() }
 // forgetShared 让对谁都一样的几份缓存下次重算：版块的权限改了、主题换了版块时，
 // 不是谁都能看的主题马上从首页、排行榜、今日看点、本周热议里消失，社区数字也跟着变。
 func (s *Server) forgetShared() {
-	s.best.forget() // 要在 today 前面：today 里带着它
-	s.today.forget()
-	s.ranks.forget()
-	s.hot.forget()
+	s.forgetLists()
 	s.stats.forget()
 	s.sitemaps.forget()
 	s.helped.forget()
 	s.forgetGuest()
+}
+
+// forgetLists 只让列着标题的那几份下次重算：作者删了自己的主题时用。社区数字要数全表，
+// 普通会员反复发了又删也能让它一直重算，晚一分钟变就行。
+func (s *Server) forgetLists() {
+	s.best.forget() // 要在 today 前面：today 里带着它
+	s.today.forget()
+	s.ranks.forget()
+	s.hot.forget()
 }
 
 // topicForForm 是发帖页带着的话题：只认今天的，别的（过了零点、乱填的）当作没有。

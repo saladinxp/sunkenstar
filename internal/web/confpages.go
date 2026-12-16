@@ -384,12 +384,10 @@ func (s *Server) storageSave(w http.ResponseWriter, r *http.Request) {
 			if _, err := url.ParseQuery(in["ih_form"]); err != nil {
 				errs["ih_form"] = "err.imghost_form"
 			}
+			// 有的图床不用令牌。空着时，还是原来那家就接着用存着的；换了一家就当不用，存着的不会发给别人。
 			header := in["ih_header"]
-			if header == "" && c.ImgHostHeader != "" { // 有的图床不用令牌，没存过就可以空着
-				var bad string
-				if header, bad = keepSecret("", c.ImgHostHeader, in["ih_url"] == c.ImgHostURL); bad != "" {
-					errs["ih_header"] = bad
-				}
+			if header == "" && sameOrigin(in["ih_url"], c.ImgHostURL) {
+				header = c.ImgHostHeader
 			} else if _, err := upload.ParseHeader(header); err != nil {
 				errs["ih_header"] = "err.imghost_header"
 			}

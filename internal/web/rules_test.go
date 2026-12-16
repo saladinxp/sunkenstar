@@ -97,6 +97,19 @@ func TestPointsPage(t *testing.T) {
 	if u := mustUser(t, e, "alice"); u.Exp != 7 || u.Coins != 7 {
 		t.Fatal(u.Exp, u.Coins)
 	}
+	// 签到不给经验和星砂：照样能签，只是不写“+0”
+	for _, name := range forum.PointFields {
+		f.Set(name, "0")
+	}
+	res, _ = e.do(admin, "POST", "/admin/points", f, nil)
+	expect(t, res, http.StatusSeeOther)
+	_, html = e.do(admin, "GET", "/", nil, nil)
+	contains(t, "首页能签到", html, "checkin-slot")
+	notContains(t, "首页不写加 0", html, "+0")
+	res, html = e.do(admin, "POST", "/checkin", nil, map[string]string{"HX-Request": "true"})
+	expect(t, res, http.StatusOK)
+	contains(t, "签到成功", html, "签到成功")
+	notContains(t, "签到不写加 0", html, "+0")
 	res, _ = e.do(admin, "POST", "/admin/points", url.Values{"do": {"reset"}}, nil)
 	expect(t, res, http.StatusSeeOther)
 	if e.svc.Points() != forum.DefaultPoints {

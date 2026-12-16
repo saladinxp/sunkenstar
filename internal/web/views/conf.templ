@@ -250,7 +250,9 @@ templ StorageAdminPage(p Page, d StorageData) {
 						@confText(d.Form, "ih", "ih_field", i18n.T(ctx, "imghost.field"), "", "file")
 						@confText(d.Form, "ih", "ih_form", i18n.T(ctx, "imghost.form"), i18n.T(ctx, "imghost.form_hint"), "a=1&b=2")
 					</div>
-					@confSecret(d.Form, "ih", "ih_header", i18n.T(ctx, "imghost.header"), i18n.T(ctx, "imghost.header_hint"))
+					@field("ih-ih_header", i18n.T(ctx, "imghost.header"), imghostHeaderHint(ctx, d.Form), errText(ctx, d.Form.Errors, "ih_header")) {
+						<input id="ih-ih_header" name="ih_header" type="password" value={ d.Form.V["ih_header"] } maxlength="1000" autocomplete="new-password"/>
+					}
 				</div>
 			}
 			@confFail(d.Form)

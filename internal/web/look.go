@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"sunkenstar/internal/ent/user"
@@ -39,8 +40,7 @@ func (s *Server) dressUp(r *http.Request, p *views.Page) {
 		p.ColorCSS = colorURL(p.Look.Color)
 	}
 	if p.Look.CSS != "" {
-		sum := sha256.Sum256([]byte(p.Look.CSS))
-		p.StyleCSS = "/site/style.css?v=" + hex.EncodeToString(sum[:5])
+		p.StyleCSS = "/site/style.css?v=" + cssVersion(p.Look.CSS)
 	}
 	var err error
 	if p.Links, err = s.svc.SiteLinks(ctx); err != nil {
@@ -54,22 +54,40 @@ func (s *Server) dressUp(r *http.Request, p *views.Page) {
 
 // ---- 样式 ----
 
-// colorURL 是一个颜色配出来的整套配色的地址。
-func colorURL(color string) string { return "/site/color.css?c=" + strings.TrimPrefix(color, "#") }
+// lastColor 记着上次算的那个地址：一个站就一个颜色，每打开一页都要用。
+var lastColor atomic.Pointer[[2]string]
 
-// siteColor 是一个颜色配出来的配色 GET /site/color.css?c=1e88e5。只看地址里的颜色，不读设置：后台挑颜色时当场看效果也用它。
+// colorURL 是一个颜色配出来的整套配色的地址。带着版本号：同一个颜色，以后的版本配出来的可能不一样，不能一直用浏览器存着的。
+func colorURL(color string) string {
+	if p := lastColor.Load(); p != nil && p[0] == color {
+		return p[1]
+	}
+	u := "/site/color.css?c=" + strings.TrimPrefix(color, "#") + "&v=" + cssVersion(theme.CustomCSS(color))
+	lastColor.Store(&[2]string{color, u})
+	return u
+}
+
+// siteColor 是一个颜色配出来的配色 GET /site/color.css?c=1e88e5。只看地址里的颜色，不读设置：后台挑颜色时当场看效果也用它（那时没有版本号）。
 func (s *Server) siteColor(w http.ResponseWriter, r *http.Request) {
 	css := theme.CustomCSS("#" + r.URL.Query().Get("c"))
 	if css == "" {
 		http.NotFound(w, r)
 		return
 	}
-	sendCSS(w, css, true)
+	sendCSS(w, css, r.URL.Query().Get("v") == cssVersion(css))
 }
 
-// siteStyle 是站长写的自定义样式 GET /site/style.css。
+// cssVersion 是样式地址里的版本号，跟着内容变。
+func cssVersion(css string) string {
+	sum := sha256.Sum256([]byte(css))
+	return hex.EncodeToString(sum[:5])
+}
+
+// siteStyle 是站长写的自定义样式 GET /site/style.css。版本号对得上才让人长期存着：改样式的时候正好开着页面的人，
+// 会拿旧的版本号来要，给他存一年的话，以后改回原来那份，他（和 CDN）用的还是错的。
 func (s *Server) siteStyle(w http.ResponseWriter, r *http.Request) {
-	sendCSS(w, s.look(r.Context()).CSS, r.URL.Query().Get("v") != "")
+	css := s.look(r.Context()).CSS
+	sendCSS(w, css, r.URL.Query().Get("v") == cssVersion(css))
 }
 
 func sendCSS(w http.ResponseWriter, css string, forever bool) {
@@ -96,7 +114,7 @@ func (s *Server) favicon(w http.ResponseWriter, r *http.Request) {
 func (s *Server) lookLogo(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(ctx)
-	next := s.look(ctx)
+	var logo, icon string // 新传的
 	fail := func(status int, key string, args ...any) {
 		s.renderSiteAdmin(w, r, status, func(d *views.SiteData) { d.LogoErr = i18n.T(ctx, key, args...) })
 	}
@@ -114,7 +132,7 @@ func (s *Server) lookLogo(w http.ResponseWriter, r *http.Request) {
 	pics := map[string]struct {
 		to   *string
 		make func(io.Reader, int64) (*upload.Image, error)
-	}{"logo": {&next.Logo, upload.Logo}, "icon": {&next.Icon, upload.Avatar}}
+	}{"logo": {&logo, upload.Logo}, "icon": {&icon, upload.Avatar}}
 	vals := map[string]string{}
 	for range 16 {
 		p, err := mr.NextPart()
@@ -157,13 +175,14 @@ func (s *Server) lookLogo(w http.ResponseWriter, r *http.Request) {
 		}
 		*pic.to = saved.URL
 	}
+	// 图片可能传了好一会儿，传完再读现在的设置，这中间改的颜色、样式不会被盖掉。
+	next := s.look(ctx)
 	// 去掉的勾和新选的图片都有时，听图片的：选了图片就是想换。
-	was := s.look(ctx)
-	if vals["logo_off"] == "1" && next.Logo == was.Logo {
-		next.Logo = ""
+	if logo != "" || vals["logo_off"] == "1" {
+		next.Logo = logo
 	}
-	if vals["icon_off"] == "1" && next.Icon == was.Icon {
-		next.Icon = ""
+	if icon != "" || vals["icon_off"] == "1" {
+		next.Icon = icon
 	}
 	next.LogoOnly = vals["logo_only"] == "1" && next.Logo != ""
 	if err := s.svc.SetLook(ctx, u, next); err != nil {

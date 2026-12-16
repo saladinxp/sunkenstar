@@ -2569,6 +2569,14 @@ func levelPerks(ctx context.Context, n int) []string {
 	return out
 }
 
+// checkinOK 是签到成功的那句。后台能设成签到不给经验，这时不写"经验 +0"。
+func checkinOK(ctx context.Context, r forum.CheckinResult) string {
+	if r.Exp == 0 {
+		return i18n.T(ctx, "checkin.ok_plain")
+	}
+	return i18n.T(ctx, "checkin.ok", r.Exp)
+}
+
 // levelGift 是刚升到第 n 级时送的头像框的名字，没有送的返回空。
 func levelGift(ctx context.Context, n int) string {
 	for _, f := range forum.Frames {

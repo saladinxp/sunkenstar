@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -130,6 +131,74 @@ func TestPostsAdmin(t *testing.T) {
 	expect(t, res, http.StatusSeeOther)
 	res, _ = e.do(guest, "GET", "/t/"+th, nil, nil)
 	expect(t, res, http.StatusOK)
+
+	// 移进不是谁都能看的版块、删掉以后，公共的榜单上马上没有
+	secret := boardBySlug(t, e, "melon")
+	res, _ = e.do(admin, "POST", "/admin/boards/"+strconv.Itoa(secret.ID), url.Values{"name": {secret.Name}, "color": {secret.Color}, "position": {"10"},
+		"view_access": {"members"}, "thread_access": {"all"}, "reply_access": {"all"}, "min_level": {"0"}, "min_days": {"0"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	hush, gone := manageThread(e, alice, "要藏起来的主题"), manageThread(e, alice, "要清掉的主题")
+	for _, id := range []string{hush, gone} {
+		res, _ = e.do(admin, "POST", "/t/"+id+"/reply", url.Values{"body": {"顶一下"}}, nil)
+		expect(t, res, http.StatusSeeOther)
+	}
+	e.web.ForgetCaches()
+	if _, html = e.do(guest, "GET", "/top", nil, nil); !strings.Contains(html, "要藏起来的主题") || !strings.Contains(html, "要清掉的主题") {
+		t.Fatal("榜上应该有这两个")
+	}
+	res, _ = e.do(admin, "POST", "/admin/posts", url.Values{"id": {hush}, "action": {"move"}, "to": {strconv.Itoa(secret.ID)}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if _, html = e.do(guest, "GET", "/top", nil, nil); strings.Contains(html, "要藏起来的主题") {
+		t.Fatal("移进登录可见的版块以后，游客还在榜上看得到标题")
+	}
+	res, _ = e.do(admin, "POST", "/admin/posts", url.Values{"id": {gone}, "action": {"delete"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if _, html = e.do(guest, "GET", "/top", nil, nil); strings.Contains(html, "要清掉的主题") {
+		t.Fatal("删掉的还在榜上")
+	}
+	// 在主题页上一个一个删的也一样
+	e.do(admin, "POST", "/admin/posts?tab=bin", url.Values{"id": {gone}, "action": {"restore"}}, nil)
+	if _, html = e.do(guest, "GET", "/top", nil, nil); !strings.Contains(html, "要清掉的主题") {
+		t.Fatal("恢复以后应该回到榜上")
+	}
+	_, html = e.do(admin, "GET", "/t/"+gone, nil, nil)
+	op := regexp.MustCompile(`action="(/p/\d+/delete)"`).FindStringSubmatch(html)
+	if op == nil {
+		t.Fatal("主题页上没有删除")
+	}
+	res, _ = e.do(admin, "POST", op[1], url.Values{"reason": {"广告"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if _, html = e.do(guest, "GET", "/top", nil, nil); strings.Contains(html, "要清掉的主题") {
+		t.Fatal("一个一个删的还在榜上")
+	}
+	// 作者自己删的也一样
+	own := manageThread(e, alice, "后悔发了的主题")
+	res, _ = e.do(alice, "POST", "/t/"+own+"/reply", url.Values{"body": {"自己补一句"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	e.web.ForgetCaches()
+	if _, html = e.do(guest, "GET", "/top", nil, nil); !strings.Contains(html, "后悔发了的主题") {
+		t.Fatal("榜上应该有")
+	}
+	_, html = e.do(alice, "GET", "/t/"+own, nil, nil)
+	res, _ = e.do(alice, "POST", regexp.MustCompile(`action="(/p/\d+/delete)"`).FindStringSubmatch(html)[1], nil, nil)
+	expect(t, res, http.StatusSeeOther)
+	if _, html = e.do(guest, "GET", "/top", nil, nil); strings.Contains(html, "后悔发了的主题") {
+		t.Fatal("作者自己删的还在榜上")
+	}
+	// 封人时顺便清掉他最近发的，主题也跟着没了
+	spam := regUser(t, e, "spammer")
+	ad := manageThread(e, spam, "低价出号的主题")
+	res, _ = e.do(admin, "POST", "/t/"+ad+"/reply", url.Values{"body": {"顶一下"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	e.web.ForgetCaches()
+	if _, html = e.do(guest, "GET", "/top", nil, nil); !strings.Contains(html, "低价出号的主题") {
+		t.Fatal("榜上应该有")
+	}
+	res, _ = e.do(admin, "POST", "/u/spammer/restrict", url.Values{"kind": {"ban"}, "duration": {"forever"}, "purge": {"1"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if _, html = e.do(guest, "GET", "/top", nil, nil); strings.Contains(html, "低价出号的主题") {
+		t.Fatal("封人时清掉的还在榜上")
+	}
 
 	// 回复
 	res, _ = e.do(admin, "POST", "/t/"+th+"/reply", url.Values{"body": {"加 VX 领红包"}}, nil)

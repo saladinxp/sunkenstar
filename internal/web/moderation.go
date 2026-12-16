@@ -141,6 +141,13 @@ func (s *Server) deletePost(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	if p.Floor == 1 { // 整个主题没了，榜单上别还挂着标题，点开是 404
+		if forum.CanModerateThread(me, t) {
+			s.forgetShared()
+		} else {
+			s.forgetLists()
+		}
+	}
 	if next := r.PostFormValue("next"); next != "" {
 		redirect(w, r, safeNext(next))
 		return
@@ -485,6 +492,9 @@ func (s *Server) restrictUser(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
+	}
+	if in.Purge {
+		s.forgetShared() // 他最近发的主题一起删了
 	}
 	redirect(w, r, "/u/"+url.PathEscape(u.Username)+"#ban")
 }

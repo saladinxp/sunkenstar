@@ -33,6 +33,14 @@ func (f ConfForm) secretHint(ctx context.Context, name, hint string) string {
 	return hint
 }
 
+// imghostHeaderHint 是图床令牌下面的说明：它可以不填，换了一家再留空就是不用，和别的密钥不一样。
+func imghostHeaderHint(ctx context.Context, f ConfForm) string {
+	if f.Has["ih_header"] {
+		return i18n.T(ctx, "imghost.header_keep")
+	}
+	return i18n.T(ctx, "imghost.header_hint")
+}
+
 // LockedList 把几个设置的名字连成一句。
 func LockedList(names []string) string { return strings.Join(names, "、") }
 

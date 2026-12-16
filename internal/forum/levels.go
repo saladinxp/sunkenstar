@@ -236,10 +236,12 @@ func (s *Service) Checkin(ctx context.Context, u *ent.User) (CheckinResult, erro
 			}
 			return err
 		}
-		if err := tx.ExpLog.Create().
-			SetUserID(u.ID).SetAmount(exp).SetReason(explog.ReasonCheckin).SetDay(today).SetCreatedAt(now).
-			Exec(ctx); err != nil {
-			return err
+		if exp > 0 { // 后台能设成签到不给经验
+			if err := tx.ExpLog.Create().
+				SetUserID(u.ID).SetAmount(exp).SetReason(explog.ReasonCheckin).SetDay(today).SetCreatedAt(now).
+				Exec(ctx); err != nil {
+				return err
+			}
 		}
 		after, err := tx.User.UpdateOneID(u.ID).
 			AddExp(exp).SetCheckinDay(today).SetCheckinStreak(streak).AddCheckinTotal(1).

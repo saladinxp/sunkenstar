@@ -61,7 +61,11 @@ func (s *Server) usersManage(w http.ResponseWriter, r *http.Request) {
 		s.renderUsersAdmin(w, r, http.StatusUnprocessableEntity, views.UsersAdminData{Result: views.Managed{Err: "err.manage_none"}})
 		return
 	}
-	done, skipped, err := s.svc.ManageUsers(ctx, currentUser(ctx), ids, r.PostFormValue("action"), r.PostFormValue("reason"))
+	action := r.PostFormValue("action")
+	done, skipped, err := s.svc.ManageUsers(ctx, currentUser(ctx), ids, action, r.PostFormValue("reason"))
+	if action == "ban_purge" {
+		s.forgetShared() // 他们最近发的主题一起删了
+	}
 	if key := formKey(err); key != "" {
 		s.renderUsersAdmin(w, r, http.StatusUnprocessableEntity, views.UsersAdminData{Result: views.Managed{Err: key}})
 		return
@@ -216,6 +220,7 @@ func (s *Server) postsManage(w http.ResponseWriter, r *http.Request) {
 		done, skipped, err = s.svc.ManageReplies(ctx, me, ids, action, reason)
 	} else {
 		done, skipped, err = s.svc.ManageThreads(ctx, me, ids, action, reason, atoi(r.PostFormValue("to"), 0))
+		s.forgetShared() // 可能移进了不是谁都能看的版块、清掉了一批广告：公共的榜单马上重算。中途出错的，前面几个也已经改了
 	}
 	if key := formKey(err); key != "" {
 		s.renderPostsAdmin(w, r, http.StatusUnprocessableEntity, views.Managed{Err: key})

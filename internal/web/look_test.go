@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -38,7 +39,7 @@ func TestOwnColor(t *testing.T) {
 	res, _ := e.do(admin, "POST", "/admin/site", f, nil)
 	expect(t, res, http.StatusSeeOther)
 	_, html = e.do(guest, "GET", "/", nil, nil)
-	if !strings.Contains(html, `data-theme="custom"`) || !strings.Contains(html, `href="/site/color.css?c=1e88e5"`) || !strings.Contains(html, `data-set-theme="custom"`) {
+	if !strings.Contains(html, `data-theme="custom"`) || !strings.Contains(html, `href="/site/color.css?c=1e88e5&amp;v=`) || !strings.Contains(html, `data-set-theme="custom"`) {
 		t.Fatal("应该马上换成自选颜色")
 	}
 	if strings.Contains(e.configFile(), "custom") {
@@ -48,6 +49,15 @@ func TestOwnColor(t *testing.T) {
 	expect(t, res, http.StatusOK)
 	if !strings.HasPrefix(res.Header.Get("Content-Type"), "text/css") || !strings.Contains(css, `[data-theme="custom"]`) || !strings.Contains(css, "--d-accent:") {
 		t.Fatal(res.Header.Get("Content-Type"), css)
+	}
+	// 版本号对得上的才长期存着。
+	if strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
+		t.Fatal("没带版本号的不能长期存着")
+	}
+	_, after, _ := strings.Cut(html, `href="/site/color.css?c=1e88e5&amp;v=`)
+	v, _, _ := strings.Cut(after, `"`)
+	if res, _ = e.do(guest, "GET", "/site/color.css?c=1e88e5&v="+v, nil, nil); !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
+		t.Fatal(v, res.Header.Get("Cache-Control"))
 	}
 	for _, bad := range []string{"", "red", "12345", "%22%7D", "1e88e5%7D"} {
 		if res, _ := e.do(guest, "GET", "/site/color.css?c="+bad, nil, nil); res.StatusCode != http.StatusNotFound {
@@ -177,6 +187,10 @@ func TestLogoAndCSS(t *testing.T) {
 	if body != css || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
 		t.Fatal(body, res.Header.Get("Cache-Control"))
 	}
+	// 版本号对不上的（页面是改之前打开的）不能长期存着：改回原来那份时，浏览器和 CDN 会一直用错的。
+	if res, body = e.do(guest, "GET", "/site/style.css?v=0123456789", nil, nil); body != css || strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
+		t.Fatal(body, res.Header.Get("Cache-Control"))
+	}
 	if _, html = e.do(admin, "GET", "/admin/site", nil, nil); strings.Contains(html, "/site/style.css") || !strings.Contains(html, "注释 &lt;/style&gt;") {
 		t.Fatal("改样式的那一页不该加载它")
 	}
@@ -189,6 +203,46 @@ func TestLogoAndCSS(t *testing.T) {
 	if _, html = e.do(guest, "GET", "/", nil, nil); strings.Contains(html, "site-logo") || strings.Contains(html, "brand-only") || strings.Contains(html, "/site/style.css") || !strings.Contains(html, "favicon.svg") {
 		t.Fatal("应该回到沉星自己的")
 	}
+}
+
+// TestLogoSlow：logo 传到一半，别处改了自定义样式，传完不能把样式盖回去。
+func TestLogoSlow(t *testing.T) {
+	e, admin, _, guest := lookEnv(t)
+	pr, pw := io.Pipe()
+	mw := multipart.NewWriter(pw)
+	req, _ := http.NewRequest("POST", e.srv.URL+"/admin/site/logo", pr)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	done := make(chan error, 1)
+	go func() {
+		res, err := admin.Do(req)
+		if err == nil {
+			res.Body.Close()
+			if res.StatusCode != http.StatusSeeOther {
+				err = errors.New(res.Status)
+			}
+		}
+		done <- err
+	}()
+	w, _ := mw.CreateFormFile("logo", "logo.png")
+	_, _ = w.Write(pngOf(t, 40, 40, image.Rect(0, 0, 40, 40)))
+	if _, err := mw.CreateFormFile("icon", ""); err != nil { // 开了下一段，前一段才算传完
+		t.Fatal(err)
+	}
+	for i := 0; e.svc.DB().Upload.Query().CountX(t.Context()) == 0; i++ { // 等前一段存好
+		if i > 500 {
+			t.Fatal("logo 一直没存好")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	res, _ := e.do(admin, "POST", "/admin/site/css", url.Values{"css": {".brand { color: teal }"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	_ = mw.Close()
+	_ = pw.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	_, html := e.do(guest, "GET", "/", nil, nil)
+	contains(t, "logo 和样式都在", html, "site-logo", "/site/style.css")
 }
 
 // TestSiteLinks：导航、页脚、友情链接和备案号。

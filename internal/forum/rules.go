@@ -11,6 +11,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/comment"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/i18n"
@@ -110,7 +111,7 @@ func ruleLines(fe FormError, field, text string, ok func(string) bool) []string 
 	for line := range strings.Lines(text) {
 		v := strings.ToLower(strings.TrimSpace(line))
 		if field != "names" {
-			v = strings.TrimPrefix(strings.TrimPrefix(v, "*."), "@")
+			v = strings.Trim(strings.TrimPrefix(strings.TrimPrefix(v, "*."), "@"), ".") // @qq.com、*.edu.cn、.edu.cn 都有人这么写
 		}
 		if v == "" || seen[v] {
 			continue
@@ -131,7 +132,7 @@ func ruleLines(fe FormError, field, text string, ok func(string) bool) []string 
 
 // mailDomain 表示 v 像一个域名（qq.com）。
 func mailDomain(v string) bool {
-	return !strings.ContainsAny(v, " @/:*,;，；") && strings.Contains(strings.Trim(v, "."), ".")
+	return !strings.ContainsAny(v, " @/:*,;，；") && strings.Contains(v, ".")
 }
 
 // wild 用只有 * 一种通配符的 pattern 比对 v，两个都是小写。
@@ -209,7 +210,7 @@ const (
 )
 
 // pace 按发帖限制看 u 现在能不能再发，不能时返回要显示的文案键，能时返回空的。
-// 删掉的也算次数，不然发了删、删了发就绕过去了。
+// 删掉的也算次数，不然发了删、删了发就绕过去了。还在等审核的也算，不然能一口气攒好几篇；驳回的不算，改好了还能再发。
 func (s *Service) pace(ctx context.Context, u *ent.User, kind writeKind) (string, error) {
 	if IsModerator(u) || u.Bot {
 		return "", nil
@@ -239,7 +240,11 @@ func (s *Service) pace(ctx context.Context, u *ent.User, kind writeKind) (string
 	switch {
 	case kind == writeThread && r.Threads > 0:
 		n, err := s.db.Thread.Query().Where(thread.AuthorID(u.ID), thread.CreatedAtGTE(day)).Count(ctx)
-		if err != nil || n < r.Threads {
+		if err != nil {
+			return "", err
+		}
+		held, err := s.waiting(u.ID, heldpost.KindThread, day).Count(ctx)
+		if err != nil || n+held < r.Threads {
 			return "", err
 		}
 		return i18n.With("err.pace_threads", strconv.Itoa(r.Threads)), nil
@@ -249,7 +254,11 @@ func (s *Service) pace(ctx context.Context, u *ent.User, kind writeKind) (string
 			return "", err
 		}
 		c, err := s.db.Comment.Query().Where(comment.AuthorID(u.ID), comment.CreatedAtGTE(day)).Count(ctx)
-		if err != nil || n+c < r.Replies {
+		if err != nil {
+			return "", err
+		}
+		held, err := s.waiting(u.ID, heldpost.KindReply, day).Count(ctx)
+		if err != nil || n+c+held < r.Replies {
 			return "", err
 		}
 		return i18n.With("err.pace_replies", strconv.Itoa(r.Replies)), nil
@@ -257,7 +266,13 @@ func (s *Service) pace(ctx context.Context, u *ent.User, kind writeKind) (string
 	return "", nil
 }
 
-// lastWrote 是 u 在 since 以后最近一次发帖、回帖或者楼中楼的时间，没有时是零值。
+// waiting 是 u 从 since 起提交的、还在等审核的主题或者回帖。
+func (s *Service) waiting(userID int, kind heldpost.Kind, since time.Time) *ent.HeldPostQuery {
+	return s.db.HeldPost.Query().Where(heldpost.AuthorID(userID), heldpost.KindEQ(kind),
+		heldpost.StatusEQ(heldpost.StatusPending), heldpost.CreatedAtGTE(since))
+}
+
+// lastWrote 是 u 在 since 以后最近一次发帖、回帖或者楼中楼的时间（等审核的也算），没有时是零值。
 func (s *Service) lastWrote(ctx context.Context, userID int, since time.Time) (time.Time, error) {
 	var last time.Time
 	p, err := s.db.Post.Query().Where(post.AuthorID(userID), post.CreatedAtGT(since)).
@@ -275,6 +290,15 @@ func (s *Service) lastWrote(ctx context.Context, userID int, since time.Time) (t
 	}
 	if c != nil && c.CreatedAt.After(last) {
 		last = c.CreatedAt
+	}
+	h, err := s.db.HeldPost.Query().
+		Where(heldpost.AuthorID(userID), heldpost.StatusEQ(heldpost.StatusPending), heldpost.CreatedAtGT(since)).
+		Order(heldpost.ByCreatedAt(entsql.OrderDesc())).Select(heldpost.FieldID, heldpost.FieldCreatedAt).First(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return last, err
+	}
+	if h != nil && h.CreatedAt.After(last) {
+		last = h.CreatedAt
 	}
 	return last, nil
 }

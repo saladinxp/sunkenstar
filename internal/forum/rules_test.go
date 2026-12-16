@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
@@ -64,6 +65,19 @@ func TestRegisterRules(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := s.Register(ctx, "only2", "x@qq.com", "password123", ""); err != nil {
+			t.Fatal(err)
+		}
+		// 前后多写一个点的也认：.edu.cn 是"这个后缀都行"的常见写法
+		if err := s.SetRegisterRules(ctx, admin, forum.RegisterRulesInput{MailOnly: ".edu.cn\nqq.com."}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Register(ctx, "only3", "x@pku.edu.cn", "password123", ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Register(ctx, "only4", "y@qq.com", "password123", ""); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetRegisterRules(ctx, admin, forum.RegisterRulesInput{MailOnly: "qq.com\ngmail.com"}); err != nil {
 			t.Fatal(err)
 		}
 		// 填错的
@@ -181,6 +195,74 @@ func TestPostRules(t *testing.T) {
 	})
 }
 
+// TestPostRulesHeld：开了先审后发时，还在等审核的也算次数，不然能一口气攒好几篇，通过以后一起发出来。
+func TestPostRulesHeld(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		now := time.Date(2026, 5, 1, 10, 0, 0, 0, time.UTC)
+		s.Now, s.Loc = func() time.Time { return now }, time.UTC
+		admin, b := setup(t, s)
+		ann := register(t, s, "ann")
+		th, err := s.CreateThread(ctx, admin, b.ID, "站长的主题", "正文")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.SetReviewSettings(ctx, admin, forum.ReviewSettings{Mode: forum.ReviewAll}); err != nil {
+			t.Fatal(err)
+		}
+		post := func() error {
+			_, err := s.CreateThread(ctx, ann, b.ID, "一个主题", "正文")
+			return err
+		}
+		reply := func() error {
+			_, err := s.Reply(ctx, ann, th.ID, "回一下", 0)
+			return err
+		}
+		if err := s.SetPostRules(ctx, admin, forum.PostRulesInput{Gap: 30, Threads: 1, Replies: 2}); err != nil {
+			t.Fatal(err)
+		}
+		if err := post(); !errors.Is(err, forum.ErrHeld) {
+			t.Fatal(err)
+		}
+		now = now.Add(12 * time.Second)
+		if err := reply(); !strings.Contains(fieldErr(err, "body"), "再等 18 秒") {
+			t.Fatal("在等审核的也要隔", err)
+		}
+		now = now.Add(18 * time.Second)
+		if err := post(); !strings.Contains(fieldErr(err, "body"), "每天最多 1 个") {
+			t.Fatal("在等审核的也算一个", err)
+		}
+		for range 2 {
+			if err := reply(); !errors.Is(err, forum.ErrHeld) {
+				t.Fatal(err)
+			}
+			now = now.Add(time.Minute)
+		}
+		if err := reply(); !strings.Contains(fieldErr(err, "body"), "每天最多 2 次") {
+			t.Fatal(err)
+		}
+		// 驳回的不算：改好了还能再发。
+		hs, err := s.HeldBy(ctx, ann)
+		if err != nil || len(hs) != 3 {
+			t.Fatal(len(hs), err)
+		}
+		for _, h := range hs {
+			if h.Kind == "thread" {
+				if _, err := s.Reject(ctx, admin, h.ID, "标题写清楚"); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if err := post(); !errors.Is(err, forum.ErrHeld) {
+			t.Fatal(err)
+		}
+		now = now.Add(24 * time.Hour)
+		if err := reply(); !errors.Is(err, forum.ErrHeld) {
+			t.Fatal("第二天重新数", err)
+		}
+	})
+}
+
 func TestPoints(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()
@@ -218,6 +300,19 @@ func TestPoints(t *testing.T) {
 		p.CoinLevel = forum.MaxPoint + 1
 		if err := s.SetPoints(ctx, admin, p); fieldErr(err, "coin_level") == "" {
 			t.Fatal(err)
+		}
+		// 签到什么都不给时，照样签得上，流水里不留 0 的
+		p = forum.DefaultPoints
+		p.ExpCheckin, p.ExpStreak, p.CoinCheckin, p.CoinWeek = 0, 0, 0, 0
+		if err := s.SetPoints(ctx, admin, p); err != nil {
+			t.Fatal(err)
+		}
+		bob := register(t, s, "bob")
+		if res, err := s.Checkin(ctx, bob); err != nil || res.Exp != 0 || res.Coins != 0 || res.Total != 1 {
+			t.Fatal(res, err)
+		}
+		if n := s.DB().ExpLog.Query().Where(explog.UserID(bob.ID)).CountX(ctx); n != 0 {
+			t.Fatal("不该记一条 0 的", n)
 		}
 		if err := s.SetPoints(ctx, admin, forum.DefaultPoints); err != nil || s.Points() != forum.DefaultPoints {
 			t.Fatal(err)

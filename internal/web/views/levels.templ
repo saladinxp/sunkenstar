@@ -38,11 +38,13 @@ templ CheckinToast(r forum.CheckinResult, errKey string) {
 		if errKey != "" {
 			{ i18n.T(ctx, errKey) }
 		} else {
-			<b>{ i18n.T(ctx, "checkin.ok", r.Exp) }</b>
-			<span class="checkin-coins">
-				@coinGlyph("12")
-				{ i18n.T(ctx, "coin.plus", r.Coins) }
-			</span>
+			<b>{ checkinOK(ctx, r) }</b>
+			if r.Coins > 0 {
+				<span class="checkin-coins">
+					@coinGlyph("12")
+					{ i18n.T(ctx, "coin.plus", r.Coins) }
+				</span>
+			}
 			<span>{ i18n.T(ctx, "checkin.streak", r.Streak) }</span>
 			if r.LevelUp {
 				<span class="checkin-up">{ i18n.T(ctx, "checkin.levelup", r.Level.N, levelName(ctx, r.Level.N)) }</span>
@@ -86,7 +88,12 @@ templ tideCheckinCard(lvl forum.Level, st forum.CheckinState, can bool, note Che
 		</p>
 		if can {
 			<form method="post" action="/checkin" hx-post="/checkin" hx-target="#tide-checkin" hx-swap="outerHTML" class="tc-act">
-				<button class="btn btn-primary btn-block" type="submit"><b>{ i18n.T(ctx, "checkin.do") }</b> <span>{ i18n.T(ctx, "tide.checkin_exp", st.Next) }</span></button>
+				<button class="btn btn-primary btn-block" type="submit">
+					<b>{ i18n.T(ctx, "checkin.do") }</b>
+					if st.Next > 0 {
+						<span>{ i18n.T(ctx, "tide.checkin_exp", st.Next) }</span>
+					}
+				</button>
 			</form>
 		} else if st.Today {
 			// 按钮和"已签到"宽屏排成一行（"签到 · 经验 +N""今天已签到 · 连续 N 天"），窄屏拆成两行，好和等级放在同一排。
@@ -98,11 +105,13 @@ templ tideCheckinCard(lvl forum.Level, st forum.CheckinState, can bool, note Che
 			<p class="tc-note tc-note-err" role="status">{ i18n.T(ctx, note.ErrKey) }</p>
 		} else if note.Done {
 			<p class="tc-note" role="status">
-				{ i18n.T(ctx, "checkin.ok", note.Result.Exp) }
-				<span class="checkin-coins">
-					@coinGlyph("12")
-					{ i18n.T(ctx, "coin.plus", note.Result.Coins) }
-				</span>
+				{ checkinOK(ctx, note.Result) }
+				if note.Result.Coins > 0 {
+					<span class="checkin-coins">
+						@coinGlyph("12")
+						{ i18n.T(ctx, "coin.plus", note.Result.Coins) }
+					</span>
+				}
 				if note.Result.LevelUp {
 					<b>{ i18n.T(ctx, "checkin.levelup", note.Result.Level.N, levelName(ctx, note.Result.Level.N)) }</b>
 					if g := levelGift(ctx, note.Result.Level.N); g != "" {

@@ -72,19 +72,28 @@
     if (e.target.name !== "theme" || !e.target.closest("[data-theme-pick]")) return;
     var own = e.target.closest(".pick-opt").querySelector("[data-color-pick]");
     if (own) return tryColor(own);
+    dropColor(); // 刚挑的颜色还没加载完就点了别的，别等它来了又换回去
     document.documentElement.setAttribute("data-theme", e.target.value);
   });
 
   // 站长自己挑颜色：一边挑一边看。整套配色由服务器算好（和保存以后用的是同一份），这里只换样式表的地址。
-  var colorWait = 0;
-  function tryColor(input) {
+  // 只认最后挑的那个：前面的还没加载完就丢掉，不然谁后到、谁排在后面，看到的就是谁。
+  var colorWait = 0, colorTry = null;
+  function dropColor() {
     clearTimeout(colorWait);
+    if (colorTry) colorTry.remove();
+    colorTry = null;
+  }
+  function tryColor(input) {
+    dropColor();
     colorWait = setTimeout(function () {
       var old = document.getElementById("color-css");
-      var link = document.createElement("link");
+      var link = colorTry = document.createElement("link");
       link.rel = "stylesheet";
       link.href = base + "/site/color.css?c=" + input.value.replace("#", "");
       link.onload = function () {
+        if (link !== colorTry) return;
+        colorTry = null;
         if (old) old.remove();
         link.id = "color-css";
         document.documentElement.setAttribute("data-theme", "custom");
