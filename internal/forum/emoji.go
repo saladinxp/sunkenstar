@@ -28,8 +28,9 @@ const (
 	MaxEmojiPacks = 30
 	// MaxEmojiUpload 是后台一次最多传几张图。
 	MaxEmojiUpload = 50
-	// BuiltinStar 是内置"小星"表情包的代号。
+	// BuiltinStar 是内置"小星"表情包的代号，BuiltinMuse 是"纳米缪斯"贴纸包的。
 	BuiltinStar = "star"
+	BuiltinMuse = "muse"
 	// BuiltinEmojiPath 是内置表情图片的地址前缀。
 	BuiltinEmojiPath = "/static/emoji/"
 )
@@ -41,31 +42,60 @@ var BuiltinStarCodes = []string{
 	"melon", "huh", "wow", "meh", "sleepy", "cry", "angry", "sink",
 }
 
+// BuiltinMuseCodes 是内置"纳米缪斯"贴纸包里的：Q 版的她，图片是 /static/emoji/<代码>.svg（240×240，发出来按 160 显示）。
+var BuiltinMuseCodes = []string{
+	"muse_hi", "muse_shh", "muse_happy", "muse_lol", "muse_love", "muse_heart",
+	"muse_shy", "muse_cry", "muse_angry", "muse_wow", "muse_meh", "muse_huh",
+	"muse_sleepy", "muse_dizzy", "muse_music", "muse_melon", "muse_good", "muse_sink",
+}
+
+type builtinPack struct {
+	key, name string
+	kind      emojipack.Kind
+	position  int
+	size      int // 图片的宽和高
+	codes     []string
+}
+
+var builtinPacks = []builtinPack{
+	{BuiltinStar, "Little Star", emojipack.KindEmoji, 0, 64, BuiltinStarCodes},
+	{BuiltinMuse, "Nano Muse", emojipack.KindSticker, 1, 160, BuiltinMuseCodes},
+}
+
 // EnsureBuiltinEmoji 把内置的表情包写进数据库：没有就建，少了表情就补。每次启动时调用，做过的不会重复做。
 func (s *Service) EnsureBuiltinEmoji(ctx context.Context) error {
-	pack, err := s.db.EmojiPack.Query().Where(emojipack.Builtin(BuiltinStar)).Only(ctx)
+	for _, b := range builtinPacks {
+		if err := s.ensurePack(ctx, b); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) ensurePack(ctx context.Context, b builtinPack) error {
+	pack, err := s.db.EmojiPack.Query().Where(emojipack.Builtin(b.key)).Only(ctx)
 	if ent.IsNotFound(err) {
 		err = s.tx(ctx, func(tx *ent.Tx) (err error) {
-			pack, err = tx.EmojiPack.Create().SetName("Little Star").SetBuiltin(BuiltinStar).SetKind(emojipack.KindEmoji).SetPosition(0).Save(ctx)
+			pack, err = tx.EmojiPack.Create().SetName(b.name).SetBuiltin(b.key).SetKind(b.kind).SetPosition(b.position).Save(ctx)
 			return err
 		})
 	}
 	if err != nil {
 		return err
 	}
-	have, err := s.db.Emoji.Query().Where(emoji.CodeIn(BuiltinStarCodes...)).Select(emoji.FieldCode).Strings(ctx)
+	have, err := s.db.Emoji.Query().Where(emoji.CodeIn(b.codes...)).Select(emoji.FieldCode).Strings(ctx)
 	if err != nil {
 		return err
 	}
-	if len(have) == len(BuiltinStarCodes) {
+	if len(have) == len(b.codes) {
 		return nil
 	}
 	return s.tx(ctx, func(tx *ent.Tx) error {
 		var add []*ent.EmojiCreate
-		for i, code := range BuiltinStarCodes {
+		for i, code := range b.codes {
 			if !slices.Contains(have, code) {
 				add = append(add, tx.Emoji.Create().SetPackID(pack.ID).SetCode(code).
-					SetImage(BuiltinEmojiPath+code+".svg").SetWidth(64).SetHeight(64).SetPosition(i))
+					SetImage(BuiltinEmojiPath+code+".svg").SetWidth(b.size).SetHeight(b.size).SetPosition(i))
 			}
 		}
 		return tx.Emoji.CreateBulk(add...).Exec(ctx)

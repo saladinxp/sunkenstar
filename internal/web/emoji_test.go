@@ -88,9 +88,10 @@ func TestEmojiPages(t *testing.T) {
 	res, html = e.do(alice, "GET", "/emoji/picker", nil, map[string]string{"HX-Request": "true"})
 	expect(t, res, http.StatusOK)
 	contains(t, "表情面板", html, `<div class="emo-picker" data-emoji-picker>`, `data-emo-tab="recent"`, `title="小星"`,
-		`<button type="button" class="emo" data-emoji=":happy:" title="开心 :happy:">`, `data-emoji=":sink:" title="沉底 :sink:"`, "也可以直接在正文里写代码")
-	if strings.Contains(html, "<html") || strings.Contains(html, "data-sticker") {
-		t.Fatal("表情面板只是一块片段，小星是表情不是贴纸")
+		`<button type="button" class="emo" data-emoji=":happy:" title="开心 :happy:">`, `data-emoji=":sink:" title="沉底 :sink:"`, "也可以直接在正文里写代码",
+		`title="纳米缪斯"`, `data-emoji=":muse_shh:"`)
+	if strings.Contains(html, "<html") || strings.Count(html, "data-sticker") != len(forum.BuiltinMuseCodes) {
+		t.Fatal("表情面板只是一块片段，小星是表情，纳米缪斯是贴纸")
 	}
 	_, html = e.do(guest, "GET", "/emoji/picker", nil, map[string]string{"Accept-Language": "en"})
 	contains(t, "英文表情面板", html, `title="Little Star"`, `title="Sinking :sink:"`, "You can also type a code")
@@ -133,10 +134,10 @@ func TestEmojiPages(t *testing.T) {
 	contains(t, "表情包名字", html, "名字要有 1 到 30 个字", `value="sticker" checked`)
 	res, _ = e.do(noFollow, "POST", "/admin/emoji/packs", url.Values{"name": {"猫猫贴纸"}, "kind": {"sticker"}}, nil)
 	packs, _ := e.svc.EmojiPacks(ctx, true)
-	if len(packs) != 2 || packs[1].Pack.Name != "猫猫贴纸" || !packs[1].Sticker() {
+	if len(packs) != 3 || packs[2].Pack.Name != "猫猫贴纸" || !packs[2].Sticker() {
 		t.Fatalf("应该建好了一个贴纸包：%+v", packs)
 	}
-	pid := packs[1].Pack.ID
+	pid := packs[2].Pack.ID
 	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/admin/emoji#pack-"+strconv.Itoa(pid) {
 		t.Fatalf("建好以后应该跳到这个表情包：%d %s", res.StatusCode, res.Header.Get("Location"))
 	}
@@ -147,11 +148,11 @@ func TestEmojiPages(t *testing.T) {
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "传图结果", html, "传好了 2 张：:doge: :doge_2:", "没传上：bad.txt（", `value="doge_2"`)
 	packs, _ = e.svc.EmojiPacks(ctx, true)
-	if n := len(packs[1].Emojis); n != 2 || packs[1].Emojis[0].Width != 48 || packs[1].Emojis[0].Height != 40 ||
-		!strings.HasPrefix(packs[1].Emojis[0].Image, "/uploads/") {
-		t.Fatalf("应该有两张图，记着宽高：%+v", packs[1].Emojis)
+	if n := len(packs[2].Emojis); n != 2 || packs[2].Emojis[0].Width != 48 || packs[2].Emojis[0].Height != 40 ||
+		!strings.HasPrefix(packs[2].Emojis[0].Image, "/uploads/") {
+		t.Fatalf("应该有两张图，记着宽高：%+v", packs[2].Emojis)
 	}
-	doge2 := packs[1].Emojis[1]
+	doge2 := packs[2].Emojis[1]
 	res, _ = e.emojiUpload(noFollow, pid, emojiFile{"猫 猫.gif", pic})
 	if want := "/admin/emoji?pack=" + strconv.Itoa(pid) + "&added=1#pack-" + strconv.Itoa(pid); res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != want {
 		t.Fatalf("全都传好了应该跳回去：%d %s", res.StatusCode, res.Header.Get("Location"))
@@ -222,9 +223,9 @@ func TestEmojiPages(t *testing.T) {
 	e.do(admin, "POST", pack, url.Values{"name": {"喵喵"}, "kind": {"emoji"}, "position": {"-1"}}, nil)
 	e.do(admin, "POST", "/admin/emoji/packs/"+strconv.Itoa(packs[0].Pack.ID), url.Values{"name": {"改不了"}, "kind": {"sticker"}, "position": {"3"}}, nil)
 	packs, _ = e.svc.EmojiPacks(ctx, true)
-	if packs[0].Pack.Name != "喵喵" || packs[0].Sticker() || packs[1].Pack.Builtin != forum.BuiltinStar ||
-		packs[1].Pack.Name != "Little Star" || packs[1].Sticker() || packs[1].Pack.Position != 3 {
-		t.Fatalf("自己建的改了名字、类型和顺序；内置的只改了顺序：%+v / %+v", packs[0].Pack, packs[1].Pack)
+	if packs[0].Pack.Name != "喵喵" || packs[0].Sticker() || packs[2].Pack.Builtin != forum.BuiltinStar ||
+		packs[2].Pack.Name != "Little Star" || packs[2].Sticker() || packs[2].Pack.Position != 3 {
+		t.Fatalf("自己建的改了名字、类型和顺序；内置的只改了顺序：%+v / %+v", packs[0].Pack, packs[2].Pack)
 	}
 
 	// 删一张、删整个表情包；内置的不能删。已经发出去的帖子里的图还在。
@@ -240,7 +241,7 @@ func TestEmojiPages(t *testing.T) {
 	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/admin/emoji" {
 		t.Fatalf("删了表情包应该回表情包后台：%d %s", res.StatusCode, res.Header.Get("Location"))
 	}
-	if packs, _ = e.svc.EmojiPacks(ctx, true); len(packs) != 1 {
+	if packs, _ = e.svc.EmojiPacks(ctx, true); len(packs) != 2 {
 		t.Fatalf("应该只剩内置的表情包：%d", len(packs))
 	}
 	_, html = e.do(guest, "GET", tp, nil, nil)

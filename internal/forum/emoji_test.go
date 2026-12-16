@@ -38,7 +38,8 @@ func TestEmojiPacks(t *testing.T) {
 			}
 		}
 		packs, err := s.EmojiPacks(ctx, true)
-		if err != nil || len(packs) != 1 || !packs[0].Builtin() || len(packs[0].Emojis) != len(forum.BuiltinStarCodes) || packs[0].Emojis[0].Code != "happy" {
+		if err != nil || len(packs) != 2 || !packs[0].Builtin() || len(packs[0].Emojis) != len(forum.BuiltinStarCodes) || packs[0].Emojis[0].Code != "happy" ||
+			!packs[1].Builtin() || !packs[1].Sticker() || len(packs[1].Emojis) != len(forum.BuiltinMuseCodes) || packs[1].Emojis[0].Code != "muse_hi" {
 			t.Fatalf("内置表情包只写一次：%v %v", packs, err)
 		}
 		star := packs[0].Pack
@@ -143,7 +144,7 @@ func TestEmojiPacks(t *testing.T) {
 		}
 		shown, _ := s.EmojiPacks(ctx, false)
 		all, _ := s.EmojiPacks(ctx, true)
-		if len(shown) != 2 || len(all) != 3 || shown[1].Pack.ID != stickers.ID || !shown[1].Sticker() {
+		if len(shown) != 3 || len(all) != 4 || shown[2].Pack.ID != stickers.ID || !shown[2].Sticker() {
 			t.Fatalf("面板里只有没停用的：%d/%d", len(shown), len(all))
 		}
 		wantErr(t, s.SetEmojiPackEnabled(ctx, admin, 999999, false), forum.ErrNotFound)
