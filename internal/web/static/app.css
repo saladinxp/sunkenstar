@@ -439,18 +439,12 @@ form.htmx-request .btn-primary { opacity: .6; pointer-events: none; }
 
 /* ---------- 站标：会醒来的星 ---------- */
 
-.mark { display: block; flex: none; overflow: visible; }
-.mark-sea { fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.mark-star { fill: var(--accent); }
-.mark-star-dim { opacity: .7; }
-.mark-glow { fill: var(--accent-2); opacity: .22; }
-.mark-water { fill: var(--card); opacity: .72; }
-.mark-rays { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; }
-.mark-dormant .mark-glow { transform-origin: 16px 22px; animation: breathe 5s ease-in-out infinite; }
-@keyframes breathe {
-  0%, 100% { opacity: .1; transform: scale(.85); }
-  50% { opacity: .32; transform: scale(1.1); }
-}
+/* 底是配色白天的强调色，黑夜里提亮一点，星一直是亮的。 */
+.mark { display: block; flex: none; overflow: visible; --mark: color-mix(in srgb, var(--l-accent) calc(100% - var(--dark) * 25%), var(--d-accent)); }
+.mark-bg { fill: var(--mark); }
+.mark-star { fill: var(--l-on-accent); }
+.mark-sea { fill: color-mix(in srgb, var(--l-on-accent) 26%, var(--mark)); }
+.mark-wave { fill: none; stroke: color-mix(in srgb, var(--l-on-accent) 80%, var(--mark)); stroke-width: 1.7; stroke-linecap: round; }
 
 /* 绕着星转的轨道 */
 .orbit { position: absolute; top: 50%; left: 50%; border: 1px dashed var(--line-2); border-radius: 50%; animation: spin 60s linear infinite; }
@@ -3024,16 +3018,19 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 
-/* 手机上站名太长时自己缩短，不能把右边的按钮和头像挤出屏幕 */
+/* 手机上站名太长时自己缩短，不能把右边的按钮和头像挤出屏幕。
+   剩下不到 80px、站名又放不下时只留站标：站名折到第二行，藏起来（截成"Su…"更难看）。 */
 @media (max-width: 600px) {
-  .top .brand, .top .brand-text { min-width: 0; }
+  .top .brand { flex-wrap: wrap; align-content: flex-start; min-width: 0; height: 34px; overflow: hidden; }
+  .top .brand-text { flex: 1 0 80px; justify-content: center; min-width: 0; max-width: max-content; height: 34px; }
   .top .brand > .mark, .top .nav { flex: none; }
   .top .brand-name { overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
 }
 
 /* 很窄的手机（320–400px）：英文站名和页头按钮挤不下，收紧一点，"管理"换成图标。 */
 @media (max-width: 400px) {
-  .top .brand { gap: 6px; }
+  .top .brand { gap: 6px; height: 26px; }
+  .top .brand-text { height: 26px; }
   .top .brand > .mark { width: 26px; height: 26px; }
   .top .brand-name { font-size: 13px; letter-spacing: .05em; }
   .top .nav-link { font-size: 13px; }
@@ -3052,7 +3049,8 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .profile-level .lv-act .btn { width: 100%; }
   .profile-tabs a { flex: 1 1 auto; font-size: 12px; letter-spacing: 0; }
   .top-in { gap: 8px; }
-  .top .brand { gap: 5px; }
+  .top .brand { gap: 5px; height: 22px; }
+  .top .brand-text { height: 22px; }
   .top .brand > .mark { width: 22px; height: 22px; }
   .top .nav { gap: 4px; }
   .top .icon-btn { width: 30px; height: 30px; }

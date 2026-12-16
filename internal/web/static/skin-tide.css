@@ -29,10 +29,6 @@ body::before, body::after { display: none; }
 .top { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .top-in { gap: 18px; }
 .brand { gap: 10px; margin-right: 0; }
-.top .brand > .mark { box-sizing: content-box; padding: 4px; border-radius: 10px; background: var(--accent); }
-.top .brand .mark-sea { stroke: var(--on-accent); }
-.top .brand .mark-star { fill: var(--on-accent); }
-.top .brand .mark-glow, .top .brand .mark-rays { display: none; }
 .brand-name { font-family: var(--sans); font-size: 20px; font-weight: 700; letter-spacing: .1em; }
 .brand-tag { display: none; }
 
@@ -408,7 +404,6 @@ a.av:hover { color: var(--accent); }
 /* 最窄的手机：英文站名 SunkenStar 比较长，页头收紧一点 */
 @media (max-width: 360px) {
   .brand { gap: 7px; }
-  .top .brand > .mark { padding: 3px; }
   .brand-name { font-size: 16px; letter-spacing: .03em; }
 }
 
