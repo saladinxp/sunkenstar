@@ -34,8 +34,8 @@ func TestWordsAdmin(t *testing.T) {
 	contains(t, "空的词表页", html, "敏感词", `action="/admin/words"`, `name="block"`, `name="flag"`, `name="replace"`,
 		`name="sample"`, `hx-post="/admin/words/test"`, `formaction="/admin/words/test#try"`, "怎么算命中", ">空<",
 		`href="/admin/words" class="on" aria-current="page"`)
-	res, html = e.do(admin, "GET", "/admin/policies", nil, nil)
-	contains(t, "别的后台页的目录", html, `href="/admin/words"`)
+	res, html = e.do(admin, "GET", "/admin/pace", nil, nil)
+	contains(t, "同一类别的页上面的标签", html, `href="/admin/words"`)
 
 	// 保存：拆成一行一个，去掉空行和重复，PRG 到 ?saved=1。
 	form := url.Values{
@@ -90,7 +90,7 @@ func TestWordsAdmin(t *testing.T) {
 	// 没有脚本：整页，填的内容都留着，结果在页面里。
 	res, html = e.do(admin, "POST", "/admin/words/test", try, nil)
 	expect(t, res, http.StatusOK)
-	contains(t, "整页的试一试", html, "side-nav", "傻逼</textarea>", "草泥马，加 微 信，你是傻.逼</textarea>", "发不出去", ">1 个<")
+	contains(t, "整页的试一试", html, "page-nav", "傻逼</textarea>", "草泥马，加 微 信，你是傻.逼</textarea>", "发不出去", ">1 个<")
 
 	// 试一试不改存着的词表。
 	if r3, _ := e.svc.WordRules(context.Background()); len(r3.Block) != 2 || r3.Block[0] != "代开发票" {

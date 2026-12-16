@@ -31,7 +31,7 @@ func TestReviewSettingsPage(t *testing.T) {
 	contains(t, "设置页", html, "先审后发", `name="mode" value="off" checked`, `name="posts"`, `value="3"`, `name="days"`, `name="flagged"`,
 		`href="/admin/review/settings" class="on" aria-current="page"`, `href="/admin/words"`, `href="/admin/review"`)
 	res, html = e.do(admin, "GET", "/admin/words", nil, nil)
-	contains(t, "别的后台页的目录", html, `href="/admin/review/settings"`, `href="/admin/review"`)
+	contains(t, "同一类别的页上面的标签", html, `href="/admin/review/settings"`)
 
 	res, html = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"0"}, "days": {""}}, nil)
 	expect(t, res, http.StatusUnprocessableEntity)

@@ -2,63 +2,96 @@ package views
 
 import "sunkenstar/internal/i18n"
 
-// sideNav 是设置页和后台左边的分组菜单，每一项是单独的一页。
-// 窄屏上：项目多的（fold）收成一个能展开的菜单，标题是现在在哪一页；项目少的排成一行标签。
-// 两份里总有一份是 display:none，读屏和键盘只碰得到看得见的那一份。
-templ sideNav(label string, groups []sideGroup, here string, fold bool) {
-	if fold {
-		{{ title, now := sideHere(groups, here) }}
-		<details class="side-menu">
-			<summary>
-				<span class="side-menu-now">
-					if title != "" {
-						<small>{ title }</small>
-					}
-					<b>
-						if now != "" {
-							{ now }
-						} else {
-							{ label }
-						}
-					</b>
-				</span>
-				<span class="side-menu-all">{ i18n.T(ctx, "side.all") }</span>
-			</summary>
-			<nav class="side-links" aria-label={ label }>
-				@sideLinks(groups, here)
-			</nav>
-		</details>
-	}
-	<nav class={ "side-links", "side-nav", templ.KV("side-tabs", !fold) } aria-label={ label }>
-		@sideLinks(groups, here)
+// sideNav 是账号设置左边的菜单，每一项是单独的一页；窄屏上排成一行标签。
+templ sideNav(label string, items []sideItem, here string) {
+	<nav class="side-links page-nav side-tabs" aria-label={ label }>
+		@sideItems(items, here)
 	</nav>
 }
 
-templ sideLinks(groups []sideGroup, here string) {
-	for _, g := range groups {
-		<div class="side-group">
-			if g.Title != "" {
-				<p class="side-title">{ g.Title }</p>
+templ sideItems(items []sideItem, here string) {
+	for _, it := range items {
+		<a
+			href={ templ.SafeURL(it.URL) }
+			if it.Key == here {
+				class="on"
+				aria-current="page"
 			}
-			for _, it := range g.Items {
-				<a
-					href={ templ.SafeURL(it.URL) }
-					if it.Key == here {
-						class="on"
-						aria-current="page"
-					}
-				>
-					<span>{ it.Label }</span>
-					if it.Mark != nil {
-						@it.Mark
-					}
-				</a>
+		>
+			<span>{ it.Label }</span>
+			if it.Mark != nil {
+				@it.Mark
 			}
-		</div>
+		</a>
 	}
 }
 
-// adminNav 是后台左边的菜单；here 是现在在哪一页（见 adminGroups），"" 是概况。
+// adminNav 是后台的菜单：左边只有几个大类，现在这一类里的几页排在右边顶上。here 是现在在哪一页（见 adminGroups），"" 是概况。
+// 窄屏上大类收成一条能展开的，写着现在在哪一类。两份里总有一份是 display:none，读屏和键盘只碰得到看得见的那一份。
 templ adminNav(p Page, here string) {
-	@sideNav(i18n.T(ctx, "admin.toc"), adminGroups(ctx, p), here, true)
+	{{ groups := adminGroups(ctx, p) }}
+	{{ now := sideNow(groups, here) }}
+	<details class="side-menu">
+		<summary>
+			<span class="side-menu-now">
+				@adminIcon(now.Key)
+				<b>{ now.Title }</b>
+			</span>
+			<span class="side-menu-all">{ i18n.T(ctx, "side.all") }</span>
+		</summary>
+		<nav class="side-links" aria-label={ i18n.T(ctx, "admin.toc") }>
+			@adminKinds(groups, now.Key)
+		</nav>
+	</details>
+	<nav class="side-links page-nav admin-nav" aria-label={ i18n.T(ctx, "admin.toc") }>
+		@adminKinds(groups, now.Key)
+	</nav>
+	<nav class="admin-tabs" aria-label={ now.Title }>
+		@sideItems(now.Items, here)
+	</nav>
+}
+
+// adminKinds 是几个大类，点了去这一类的第一页。
+templ adminKinds(groups []sideGroup, here string) {
+	for _, g := range groups {
+		<a
+			href={ templ.SafeURL(g.Items[0].URL) }
+			if g.Key == here {
+				class="on"
+				aria-current="true"
+			}
+		>
+			@adminIcon(g.Key)
+			<span>{ g.Title }</span>
+			if g.Mark != nil {
+				@g.Mark
+			}
+		</a>
+	}
+}
+
+// adminIcon 是后台每个大类的图标。
+templ adminIcon(key string) {
+	<svg class="pk-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+		switch key {
+			case "home":
+				<path d="M4 4h6.5v8H4zM13.5 4H20v5h-6.5zM13.5 12H20v8h-6.5zM4 15h6.5v5H4z"></path>
+			case "mod":
+				<path d="M12 3.5 19 6v5.5c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6Z"></path>
+				<path d="m9 12 2.2 2.2L15.2 10"></path>
+			case "people":
+				<circle cx="9" cy="8.5" r="3.5"></circle>
+				<path d="M2.8 19.5c.6-3.4 3-5.3 6.2-5.3s5.6 1.9 6.2 5.3M15.5 5.3a3.5 3.5 0 0 1 0 6.4M17.8 14.6c1.9.8 3 2.5 3.4 4.9"></path>
+			case "content":
+				<path d="m12 4 8.5 4.5L12 13 3.5 8.5ZM3.5 12.5 12 17l8.5-4.5M3.5 16.3l8.5 4.5 8.5-4.5"></path>
+			case "join":
+				<path d="M13.5 4H18a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 18 20h-4.5M4 12h10.5M11 8.5l3.5 3.5-3.5 3.5"></path>
+			case "rules":
+				<path d="M10.5 6.5H20M10.5 12H20M10.5 17.5H20M4 6.5l1.2 1.2L7.5 5.4M4 12l1.2 1.2 2.3-2.3M4 17.5l1.2 1.2 2.3-2.3"></path>
+			case "site":
+				<path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5ZM3.5 9h17M9.5 9v10.5"></path>
+			case "system":
+				<path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v4a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 10V6A1.5 1.5 0 0 1 5 4.5ZM5 12.5h14a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18v-4A1.5 1.5 0 0 1 5 12.5ZM7.2 8h.1M7.2 16h.1M11 8h5.5M11 16h5.5"></path>
+		}
+	</svg>
 }

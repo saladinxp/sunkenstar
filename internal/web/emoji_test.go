@@ -117,8 +117,8 @@ func TestEmojiPages(t *testing.T) {
 	expect(t, res, http.StatusForbidden)
 	res, _ = e.do(alice, "POST", "/admin/emoji/packs", url.Values{"name": {"偷偷建"}}, nil)
 	expect(t, res, http.StatusForbidden)
-	_, html = e.do(admin, "GET", "/admin", nil, nil)
-	contains(t, "管理页目录", html, `<a href="/admin/emoji">`, `<a href="/admin" class="on" aria-current="page">`)
+	_, html = e.do(admin, "GET", "/admin/front", nil, nil)
+	contains(t, "同一类别的页上面的标签", html, `<a href="/admin/emoji">`, `<a href="/admin/front" class="on" aria-current="page">`)
 	res, html = e.do(admin, "GET", "/admin/emoji", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "表情包后台", html, `class="on" aria-current`, `<a href="/admin">`, "小星", "内置", "16 张",

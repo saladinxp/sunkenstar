@@ -9,7 +9,7 @@ import (
 templ SettingsPage(p Page, d SettingsData) {
 	@Layout(p) {
 		<div class="admin-wrap set-wrap">
-			@sideNav(i18n.T(ctx, "settings.heading"), settingsGroups(ctx), string(d.Tab), false)
+			@sideNav(i18n.T(ctx, "settings.heading"), settingsItems(ctx), string(d.Tab))
 			<div class="admin-main settings">
 				<p class="chip-mono">SETTINGS</p>
 				if d.Tab == SetAccount {

@@ -4217,7 +4217,7 @@ var en = map[string]string{
 	"err.police":         "The filing number needs digits in it",
 
 	// Members and posts
-	"admin.group.manage": "Members and posts",
+	"admin.group.manage": "Members & posts",
 	"manage.done":        "%d done.",
 	"manage.skipped":     "%d skipped: not allowed, no longer there, or already restricted at least as much.",
 	"manage.all":         "Select this page",
@@ -4479,7 +4479,7 @@ var en = map[string]string{
 	"side.all":                  "All pages",
 	"admin.group.todo":          "Moderation",
 	"admin.group.content":       "Content",
-	"admin.group.join":          "Sign-up and sign-in",
+	"admin.group.join":          "Accounts",
 	"admin.group.rules":         "Posting rules",
 	"admin.group.site":          "Site",
 	"admin.group.system":        "System",

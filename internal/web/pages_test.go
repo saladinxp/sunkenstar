@@ -10,29 +10,54 @@ import (
 	"sunkenstar/internal/web/views"
 )
 
-// 后台菜单上的每一项都能打开，菜单里标着自己；普通用户一个都进不去。版主看不到后台菜单。
+// 后台左边只有几个大类，点进去这一类的几页排在上面；每一页都打得开，菜单里标着自己在哪；普通用户一个都进不去。版主看不到后台菜单。
 func TestAdminMenu(t *testing.T) {
 	e := newEnv(t)
 	admin, bob := regUser(t, e, "站长"), regUser(t, e, "bob")
 	_, html := e.do(admin, "GET", "/admin", nil, nil)
-	menu := html[strings.Index(html, `<nav class="side-links side-nav"`):]
-	menu = menu[:strings.Index(menu, "</nav>")]
-	var pages []string
-	for _, part := range strings.Split(menu, `<a href="`)[1:] {
-		pages = append(pages, part[:strings.IndexByte(part, '"')])
+	links := func(html, class string) (urls []string) { // class 这个菜单里的链接
+		_, menu, ok := strings.Cut(html, `<nav class="`+class+`"`)
+		if !ok {
+			t.Fatal("没有", class)
+		}
+		menu, _, _ = strings.Cut(menu, "</nav>")
+		for _, part := range strings.Split(menu, `<a href="`)[1:] {
+			urls = append(urls, part[:strings.IndexByte(part, '"')])
+		}
+		return urls
 	}
-	if len(pages) != 31 {
-		t.Fatalf("菜单上有 %d 项：%v", len(pages), pages)
+	kinds := links(html, "side-links page-nav admin-nav")
+	if len(kinds) != 8 { // 再多就又是一长条了
+		t.Fatalf("左边有 %d 类：%v", len(kinds), kinds)
+	}
+	of := map[string]string{} // 每一页在哪一类
+	var pages []string
+	for _, k := range kinds {
+		_, html := e.do(admin, "GET", k, nil, nil)
+		tabs := links(html, "admin-tabs")
+		if len(tabs) < 2 || len(tabs) > 5 || tabs[0] != k {
+			t.Errorf("%s 这一类上面有 %v", k, tabs)
+		}
+		for _, p := range tabs {
+			of[p] = k
+		}
+		pages = append(pages, tabs...)
+	}
+	if len(pages) != 31 || len(of) != 31 {
+		t.Fatalf("一共有 %d 页：%v", len(pages), pages)
 	}
 	for _, p := range pages {
 		res, html := e.do(admin, "GET", p, nil, nil)
 		expect(t, res, http.StatusOK)
-		if n := strings.Count(html, `<a href="`+p+`" class="on" aria-current="page">`); n != 2 { // 宽屏和窄屏各一份
-			t.Errorf("%s 在菜单上标了 %d 次", p, n)
+		if n := strings.Count(html, `<a href="`+p+`" class="on" aria-current="page">`); n != 1 {
+			t.Errorf("%s 在标签上标了 %d 次", p, n)
+		}
+		if n := strings.Count(html, `<a href="`+of[p]+`" class="on" aria-current="true">`); n != 2 { // 宽屏和窄屏各一份
+			t.Errorf("%s 所在的大类标了 %d 次", p, n)
 		}
 		notContains(t, p+" 没翻译的文案", html, "admin.group", "admin.check", "side.all")
 		_, en := e.do(admin, "GET", p, nil, map[string]string{"Accept-Language": "en"})
-		contains(t, p+" 英文", en, "Boards and sections", "Posting rules")
+		contains(t, p+" 英文", en, "Accounts", "Posting rules")
 		res, _ = e.do(bob, "GET", p, nil, nil)
 		expect(t, res, http.StatusForbidden)
 	}
@@ -50,7 +75,7 @@ func TestAdminMenu(t *testing.T) {
 	expect(t, res, http.StatusSeeOther)
 	_, html = e.do(bob, "GET", "/admin/reports", nil, nil)
 	contains(t, "版主的举报页", html, "mod-tabs", `href="/admin/bans"`)
-	notContains(t, "版主的举报页", html, "side-nav", "/admin/backup")
+	notContains(t, "版主的举报页", html, "admin-nav", "admin-tabs", "/admin/backup")
 	_, html = e.do(admin, "GET", "/admin/reports", nil, nil)
 	notContains(t, "管理员的举报页", html, "mod-tabs")
 }

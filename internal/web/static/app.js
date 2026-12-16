@@ -1807,18 +1807,6 @@
     });
   });
 
-  // 后台左边的菜单比屏幕高时，让它先跟着页面滚，露出最后一项再停住；不然底下几项一直在屏幕外面。
-  var side = $(".side-nav");
-  if (side) {
-    var fitSide = function () {
-      side.style.top = "";
-      var over = parseFloat(getComputedStyle(side).top) + side.offsetHeight + 16 - innerHeight;
-      if (over > 0) side.style.top = parseFloat(getComputedStyle(side).top) - over + "px";
-    };
-    fitSide();
-    addEventListener("resize", fitSide);
-  }
-
   // 缪斯风格首页：状态栏上的时钟、打开页面多久了，大日期换成访客本地的日期。
   var clock = $("[data-clock]"), session = $("[data-session]"), date = $("[data-date]");
   if (clock || session || date) {

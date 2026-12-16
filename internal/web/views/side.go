@@ -9,80 +9,81 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// sideItem 是左边菜单里的一项。Mark 是右边的数字或者小圆点，没有就是 nil。
+// sideItem 是菜单里的一页。Mark 是右边的数字或者小圆点，没有就是 nil。
 type sideItem struct {
 	Key, URL, Label string
 	Mark            templ.Component
 }
 
-// sideGroup 是菜单里的一组。Title 为空时不显示小标题（最上面的"概况"）。
+// sideGroup 是后台菜单里的一个大类：左边一项，Items 是它下面的几页，第一页就是点开大类看到的。
 type sideGroup struct {
-	Title string
-	Items []sideItem
+	Key, Title string
+	Mark       templ.Component
+	Items      []sideItem
 }
 
-// sideHere 是现在在哪一组的哪一项，给窄屏上收起来的菜单写标题。
-func sideHere(groups []sideGroup, here string) (title, label string) {
+// sideNow 是 here 这一页在哪一类里。
+func sideNow(groups []sideGroup, here string) sideGroup {
 	for _, g := range groups {
 		for _, it := range g.Items {
 			if it.Key == here {
-				return g.Title, it.Label
+				return g
 			}
 		}
 	}
-	return "", ""
+	return groups[0]
 }
 
-// adminGroups 是后台的菜单。每一项是单独的一页，加新的后台页面时在这里加一行。
+// adminGroups 是后台的菜单。每一项是单独的一页，加新的后台页面时在这里加一行；一类最多五六页，再多就排不成一行标签了。
 func adminGroups(ctx context.Context, p Page) []sideGroup {
 	t := func(key string) string { return i18n.T(ctx, key) }
 	return []sideGroup{
-		{Items: []sideItem{
+		{Key: "home", Title: t("admin.overview"), Items: []sideItem{
 			{Key: "", URL: "/admin", Label: t("admin.overview")},
 			{Key: "stats", URL: "/admin/stats", Label: t("stats.heading")},
 		}},
-		{Title: t("admin.group.todo"), Items: []sideItem{
+		{Key: "mod", Title: t("admin.group.todo"), Mark: reportCount(p), Items: []sideItem{
 			{Key: "reports", URL: "/admin/reports", Label: t("mod.tab.reports"), Mark: openReports(p)},
 			{Key: "queue", URL: "/admin/review", Label: t("mod.tab.review"), Mark: heldOpen(p)},
 			{Key: "bans", URL: "/admin/bans", Label: t("mod.tab.bans")},
 			{Key: "log", URL: "/admin/log", Label: t("mod.tab.log")},
 		}},
-		{Title: t("admin.group.manage"), Items: []sideItem{
+		{Key: "people", Title: t("admin.group.manage"), Items: []sideItem{
 			{Key: "users", URL: "/admin/users", Label: t("members.heading")},
 			{Key: "posts", URL: "/admin/posts", Label: t("mod.tab.posts")},
 			{Key: "ip", URL: "/admin/ip", Label: t("ipban.heading")},
 		}},
-		{Title: t("admin.group.content"), Items: []sideItem{
+		{Key: "content", Title: t("admin.group.content"), Items: []sideItem{
 			{Key: "boards", URL: "/admin/boards", Label: t("admin.boards_page")},
 			{Key: "front", URL: "/admin/front", Label: t("admin.front")},
 			{Key: "emoji", URL: "/admin/emoji", Label: t("emoji.admin.heading")},
 			{Key: "points", URL: "/admin/points", Label: t("points.heading")},
 		}},
-		{Title: t("admin.group.join"), Items: []sideItem{
+		{Key: "join", Title: t("admin.group.join"), Items: []sideItem{
 			{Key: "invites", URL: "/admin/invites", Label: t("inv.heading")},
 			{Key: "register", URL: "/admin/register", Label: t("rules.register")},
 			{Key: "signin", URL: "/admin/signin", Label: t("admin.signin")},
 			{Key: "captcha", URL: "/admin/captcha", Label: t("captcha.heading")},
 		}},
-		{Title: t("admin.group.rules"), Items: []sideItem{
+		{Key: "rules", Title: t("admin.group.rules"), Items: []sideItem{
 			{Key: "review", URL: "/admin/review/settings", Label: t("review.heading")},
 			{Key: "ai", URL: "/admin/ai", Label: t("ai.heading")},
 			{Key: "words", URL: "/admin/words", Label: t("words.heading")},
 			{Key: "hours", URL: "/admin/hours", Label: t("hours.heading")},
 			{Key: "pace", URL: "/admin/pace", Label: t("rules.pace")},
 		}},
-		{Title: t("admin.group.site"), Items: []sideItem{
+		{Key: "site", Title: t("admin.group.site"), Items: []sideItem{
 			{Key: "site", URL: "/admin/site", Label: t("admin.site_page")},
 			{Key: "links", URL: "/admin/links", Label: t("links.heading")},
 			{Key: "notice", URL: "/admin/notice", Label: t("notice.heading")},
-			{Key: "mail", URL: "/admin/mail", Label: t("admin.mail")},
-			{Key: "storage", URL: "/admin/storage", Label: t("store.heading")},
 			{Key: "policies", URL: "/admin/policies", Label: t("policy.admin_heading")},
-			{Key: "api", URL: "/admin/api", Label: t("api.heading")},
 		}},
-		{Title: t("admin.group.system"), Items: []sideItem{
+		{Key: "system", Title: t("admin.group.system"), Mark: updateDot(p), Items: []sideItem{
 			{Key: "update", URL: "/admin/update", Label: t("admin.update_page"), Mark: updateDot(p)},
 			{Key: "backup", URL: "/admin/backup", Label: t("admin.backup_page")},
+			{Key: "mail", URL: "/admin/mail", Label: t("admin.mail")},
+			{Key: "storage", URL: "/admin/storage", Label: t("store.heading")},
+			{Key: "api", URL: "/admin/api", Label: t("api.heading")},
 		}},
 	}
 }
@@ -134,12 +135,12 @@ func SettingsTabOf(sec string) SettingsTab {
 	return SetAccount
 }
 
-func settingsGroups(ctx context.Context) []sideGroup {
-	g := sideGroup{Items: []sideItem{{Key: string(SetAccount), URL: "/settings", Label: i18n.T(ctx, "settings.tab.account")}}}
+func settingsItems(ctx context.Context) []sideItem {
+	items := []sideItem{{Key: string(SetAccount), URL: "/settings", Label: i18n.T(ctx, "settings.tab.account")}}
 	for _, t := range SettingsTabs {
-		g.Items = append(g.Items, sideItem{Key: string(t), URL: "/settings/" + string(t), Label: i18n.T(ctx, "settings.tab."+string(t))})
+		items = append(items, sideItem{Key: string(t), URL: "/settings/" + string(t), Label: i18n.T(ctx, "settings.tab."+string(t))})
 	}
-	return []sideGroup{g}
+	return items
 }
 
 // settingsRow 是账号设置首页的一行：这一节是什么、现在是什么样，点了去那一页。Warn 是建议去弄一下。

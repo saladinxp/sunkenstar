@@ -48,7 +48,7 @@ func SettingsPage(p Page, d SettingsData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = sideNav(i18n.T(ctx, "settings.heading"), settingsGroups(ctx), string(d.Tab), false).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = sideNav(i18n.T(ctx, "settings.heading"), settingsItems(ctx), string(d.Tab)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
