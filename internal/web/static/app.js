@@ -24,8 +24,17 @@
     if (chip) chip.hidden = true;
   }
 
+  // 普通模式的编辑器（editor.js），没在用时是 null。用着时内容以它为准，它每次改动后把 Markdown 写回输入框。
+  function veOf(ta) { return ta && ta._ve && ta._ve.on ? ta._ve : null; }
+  // 光标放进正在用的那个：普通模式的编辑器，或者输入框。
+  function focusBox(ta) {
+    var ve = veOf(ta);
+    if (ve) ve.focus(); else ta.focus({ preventScroll: true });
+  }
+
   // 把引用放进回复框：输入框点过时放在光标处，否则放在最后，和前后的文字之间空一行。同一段引用不重复放。
   function insertQuote(ta, text) {
+    if (veOf(ta)) { ta._ve.quote(text); return; }
     var v = ta.value;
     if (v.indexOf(text.replace(/\s+$/, "")) >= 0) return;
     var at = ta.hasAttribute("data-touched") ? ta.selectionStart : v.length;
@@ -48,7 +57,7 @@
         e.target.form.hidden = true;
         return;
       }
-      document.querySelectorAll("details.rx-add[open], details.menu[open], details.act-menu[open]").forEach(function (d) { d.open = false; });
+      document.querySelectorAll("details.rx-add[open], details.menu[open], details.act-menu[open], details.ed-menu[open]").forEach(function (d) { d.open = false; });
       return;
     }
     if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
@@ -221,7 +230,7 @@
         // 先放引用再聚焦：聚焦会把输入框标成"点过"，引用就该放在光标处了。
         var quote = act.getAttribute("data-quote");
         if (quote) insertQuote(body, quote);
-        body.focus({ preventScroll: true });
+        focusBox(body);
         $("#reply").scrollIntoView({ block: "center", behavior: "smooth" });
       }
       return;
@@ -232,7 +241,7 @@
     if (go && $("#reply-body")) {
       e.preventDefault();
       writeMode($("#reply-body"));
-      $("#reply-body").focus({ preventScroll: true });
+      focusBox($("#reply-body"));
       $("#reply").scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
@@ -242,8 +251,11 @@
     if (dice) {
       var dta = $(dice.getAttribute("data-dice-insert"));
       if (dta) {
-        insertLine(dta, dice.getAttribute("data-dice"));
-        dta.focus();
+        if (veOf(dta)) dta._ve.dice(dice.getAttribute("data-dice"));
+        else {
+          insertLine(dta, dice.getAttribute("data-dice"));
+          dta.focus();
+        }
       }
       var dm = dice.closest("details");
       if (dm) dm.open = false;
@@ -256,8 +268,12 @@
       var sta = $(sp.getAttribute("data-spoiler-insert")), sm = sp.closest("details");
       if (sm) sm.open = false;
       if (sta) {
-        insertSpoiler(sta, sp.hasAttribute("data-block"), sp.getAttribute("data-ph") || "", sp.getAttribute("data-word"));
-        sta.focus();
+        var sin = [sp.hasAttribute("data-block"), sp.getAttribute("data-ph") || "", sp.getAttribute("data-word")];
+        if (veOf(sta)) sta._ve.spoiler(sin[0], sin[1], sin[2]);
+        else {
+          insertSpoiler(sta, sin[0], sin[1], sin[2]);
+          sta.focus();
+        }
       }
       return;
     }
@@ -272,10 +288,11 @@
     if (emo) {
       var em = emo.closest("[data-emoji-target]"), eta = em && $(em.getAttribute("data-emoji-target"));
       if (eta) {
-        var code = emo.getAttribute("data-emoji");
-        if (emo.hasAttribute("data-sticker")) {
+        var code = emo.getAttribute("data-emoji"), big = emo.hasAttribute("data-sticker");
+        if (big) em.open = false;
+        if (veOf(eta)) eta._ve.emoji(emo, big || finePointer);
+        else if (big) {
           insertLine(eta, code);
-          em.open = false;
           eta.focus();
         } else {
           insertInline(eta, code);
@@ -326,12 +343,12 @@
       e.preventDefault();
       clearReplyTo();
       var b = $("#reply-body");
-      if (b) b.focus();
+      if (b) focusBox(b);
       return;
     }
 
     // 点菜单外面，菜单收起来。
-    document.querySelectorAll("details.rx-add[open], details.menu[open], details.act-menu[open]").forEach(function (d) {
+    document.querySelectorAll("details.rx-add[open], details.menu[open], details.act-menu[open], details.ed-menu[open]").forEach(function (d) {
       if (!d.contains(t)) d.open = false;
     });
   });
@@ -389,6 +406,13 @@
     while (start < end && /\s/.test(v.charAt(start))) start++;
     while (end > start && /\s/.test(v.charAt(end - 1))) end--;
     var before = v.slice(0, start), after = v.slice(end), text = v.slice(start, end) || ph;
+    // 选中的正好是盖着的那几个字：再点一下就去掉。
+    var had = block ? before.match(/(?:^|\n):{3,}(\w+)\n$/) : before.match(/\|\|$/), end2 = after.match(block ? /^\n:{3,}(?=\n|$)/ : /^\|\|/);
+    if (start < end && had && end2 && (!block || had[1] === (word || "spoiler"))) {
+      var cut = start - had[0].length + (had[0].charAt(0) === "\n" ? 1 : 0);
+      replaceRange(ta, cut, end + end2[0].length, text, cut, cut + text.length);
+      return;
+    }
     var open = "||", close = "||";
     if (block || /\n\s*\n/.test(text)) {
       // 里面已经有折叠块时，外面这层多写一个冒号。
@@ -407,6 +431,8 @@
 
   // 把占位换成 md；md 为空时连同它那一行的换行一起去掉。用户已经删掉了占位就什么都不做。
   function replaceLine(ta, tag, md) {
+    if (ta._ve) ta._ve.uploaded(tag, md);
+    if (veOf(ta)) return;
     var v = ta.value, i = v.indexOf(tag);
     if (i < 0) return;
     var j = i + tag.length;
@@ -426,8 +452,8 @@
       var f = files[i];
       if (!/^image\/(jpeg|png|gif|webp)$/.test(f.type)) { msg = btn.getAttribute("data-not-image"); continue; }
       if (max && f.size > max) { msg = btn.getAttribute("data-too-large"); continue; }
-      var tag = "![" + btn.getAttribute("data-uploading") + " " + (f.name || "image").replace(/[\[\]\n]/g, "") + " #" + (++uploadSeq) + "]()";
-      insertLine(ta, tag);
+      var tag = "![" + btn.getAttribute("data-uploading") + " " + (f.name || "image").replace(/[^\p{L}\p{N} .-]/gu, "") + " #" + (++uploadSeq) + "]()";
+      if (veOf(ta)) ta._ve.upload(tag); else insertLine(ta, tag);
       jobs.push({ file: f, tag: tag });
     }
     uploadMsg(form, msg);
@@ -690,8 +716,74 @@
     replaceRange(ta, s, e, m + pad + t + pad + m, s + m.length + pad.length, s + m.length + pad.length + t.length);
   }
 
-  function editorDo(ta, key, ph) {
+  // 颜色、大小、特效、下划线：选中的字写成 [文字]{red big}（markdown/fx.go）。已经是这种写法了就只换同一类的那个名字，
+  // 再点一次同一个就去掉。val 为空是"去掉这一类"。
+  var fxKinds = [
+    ["red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "gray"], ["small", "big", "huge"],
+    ["mark", "mark-green", "mark-blue", "mark-pink", "rainbow", "glow", "shake"], ["u"]
+  ];
+  function toggleFX(ta, kind, val, ph) {
+    var v = ta.value, sel = selection(ta), s = sel[0], e = sel[1];
+    while (s < e && /\s/.test(v.charAt(s))) s++;
+    while (e > s && /\s/.test(v.charAt(e - 1))) e--;
+    var group = fxKinds[kind], other = function (w) { return w && group.indexOf(w) < 0; };
+    var after = v.slice(e).match(/^\]\{([^{}\n]*)\}/);
+    if (after && v.charAt(s - 1) === "[") { // 选中的正好是方括号里的字
+      var had = after[1].split(/\s+/), names = had.filter(other);
+      if (val && had.indexOf(val) < 0) names.push(val);
+      var t = v.slice(s, e), to = e + after[0].length;
+      if (names.length) replaceRange(ta, s - 1, to, "[" + t + "]{" + names.join(" ") + "}", s, e);
+      else replaceRange(ta, s - 1, to, t, s - 1, e - 1);
+      return;
+    }
+    if (!val) return;
+    var text = v.slice(s, e) || ph;
+    // 只认一行里的：选中好几行时一行一行地加，行首的引用、列表、标题记号留在外面。
+    var out = text.split("\n").map(function (l) {
+      return l.replace(/^(\s*(?:>\s?|[-*+]\s+|\d{1,9}[.)]\s+|#{1,6}\s+)*)(.*?)(\s*)$/, function (_, a, b, c) { return b ? a + "[" + b + "]{" + val + "}" + c : a + c; });
+    }).join("\n");
+    var line = text.indexOf("\n") < 0;
+    replaceRange(ta, s, e, out, line ? s + 1 : s, line ? s + 1 + text.length : s + out.length);
+  }
+
+  // 标题：光标所在的行（选中的每一行）前面写上 ##，已经是了就去掉。
+  function toggleHead(ta, n) {
+    var v = ta.value, sel = selection(ta), from = v.lastIndexOf("\n", sel[0] - 1) + 1, to = v.indexOf("\n", sel[1]);
+    if (sel[0] === 0) from = 0;
+    if (to < 0) to = v.length;
+    var mark = n ? new Array(n + 1).join("#") + " " : "", ls = v.slice(from, to).split("\n");
+    var off = ls.every(function (l) { return !l.trim() || mark && l.indexOf(mark) === 0; });
+    var out = ls.map(function (l) { l = l.replace(/^#{1,6}\s+/, ""); return !off && (l.trim() || ls.length === 1) ? mark + l : l; }).join("\n");
+    if (off && ls.length === 1 && !ls[0].trim()) out = mark;
+    replaceRange(ta, from, to, out, from + out.length, from + out.length);
+  }
+
+  // 居中：选中的几行放进 :::center。
+  function wrapCenter(ta, ph) {
+    var v = ta.value, sel = selection(ta), from = v.lastIndexOf("\n", sel[0] - 1) + 1, to = v.indexOf("\n", sel[1]);
+    if (sel[0] === 0) from = 0;
+    if (to < 0) to = v.length;
+    var had = v.slice(0, from).match(/(?:^|\n)(:{3,}(?:center|居中)\n)$/i), end = v.slice(to).match(/^\n:{3,}(?=\n|$)/);
+    if (had && end) { // 已经居中了：去掉
+      replaceRange(ta, from - had[1].length, to + end[0].length, v.slice(from, to), from - had[1].length, to - had[1].length);
+      return;
+    }
+    var t = v.slice(from, to) || ph, f = (t.match(/^ {0,3}:{3,}/gm) || []).reduce(function (n, x) { return Math.max(n, x.trim().length + 1); }, 3);
+    f = new Array(f + 1).join(":");
+    var head = f + "center\n";
+    replaceRange(ta, from, to, head + t + "\n" + f, from + head.length, from + head.length + t.length);
+  }
+
+  function editorDo(ta, key, ph, val) {
     ph = ph || "";
+    if (key === "undo" || key === "redo") { ta.focus({ preventScroll: true }); document.execCommand(key); }
+    else if (key === "color") toggleFX(ta, 0, val, ph);
+    else if (key === "size") toggleFX(ta, 1, val, ph);
+    else if (key === "fx") toggleFX(ta, 2, val, ph);
+    else if (key === "underline") toggleFX(ta, 3, "u", ph);
+    else if (key === "head") toggleHead(ta, +val);
+    else if (key === "center") wrapCenter(ta, ph);
+    else if (key === "olist") toggleLines(ta, "1. ", /^\s*\d{1,9}[.)] +/);
     if (key === "bold") toggleMark(ta, "**", ph);
     else if (key === "italic") toggleMark(ta, "*", ph);
     else if (key === "strike") toggleMark(ta, "~~", ph);
@@ -709,20 +801,67 @@
   showEditors();
   document.addEventListener("htmx:load", function (e) { showEditors(e.detail.elt); });
 
-  // 切到"写"或者"预览"。预览由服务器渲染，和发出去以后一个样；没改过的不重新取。
-  function editorTab(bar, preview) {
-    var ta = $(bar.getAttribute("data-editor")), pane = bar.parentNode.querySelector("[data-ed-preview]");
-    if (!ta || !pane || preview === ta.hidden) return;
-    bar.querySelectorAll("[data-ed-tab]").forEach(function (b) {
-      var on = (b.getAttribute("data-ed-tab") === "preview") === preview;
-      b.classList.toggle("on", on);
-      b.setAttribute("aria-pressed", on ? "true" : "false");
+  // 三个标签：visual（"写"，普通模式，editor.js）、write（Markdown，就是原来的输入框）、preview（预览）。
+  // 预览由服务器渲染，和发出去以后一个样；没改过的不重新取。bar._tab 是现在的，bar._back 是预览之前的。
+  // 从 Markdown 进普通模式要先问服务器，等的时候还在输入框里；里面有表格这些改不了的，就留在 Markdown，说一声为什么。
+  var tabKey = base + "editor-tab";
+  function editorPref() {
+    try { return localStorage.getItem(tabKey) || "visual"; } catch (err) { return "visual"; }
+  }
+  function editorWhy(bar, why) {
+    var n = bar.querySelector("[data-ed-why]");
+    if (!n) return;
+    n.textContent = (why && n.getAttribute("data-" + why)) || "";
+    n.hidden = !n.textContent;
+  }
+  function editorTab(bar, to, done) {
+    var ta = $(bar.getAttribute("data-editor")), pane = bar.parentNode.querySelector("[data-ed-preview]"), cur = bar._tab || "write";
+    if (!ta || !pane || to === cur) return;
+    var ve = ta._ve;
+    editorWhy(bar, "");
+    var show = function () {
+      if (cur !== "preview") bar._back = cur;
+      bar._tab = to;
+      bar.querySelectorAll("[data-ed-tab]").forEach(function (b) {
+        var on = b.getAttribute("data-ed-tab") === to;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      bar.classList.toggle("previewing", to === "preview");
+      bar.classList.toggle("is-visual", to === "visual");
+      pane.hidden = to !== "preview";
+      if (done) done();
+    };
+    if (to === "preview") {
+      var link = bar.querySelector("[data-ed-link]"), high = bar.offsetHeight;
+      if (veOf(ta)) ve.sync();
+      if (link) link.hidden = true;
+      var box = veOf(ta) ? ve.el : ta, h = box.offsetHeight;
+      box.hidden = true;
+      show();
+      pane.style.minHeight = h + high - bar.offsetHeight + "px"; // 页面不跟着跳
+      editorPreview(bar, ta, pane);
+      return;
+    }
+    if (to === "write") {
+      if (veOf(ta)) ve.leave();
+      ta.hidden = false;
+      show();
+      grow(ta);
+      return;
+    }
+    if (!ve) return;
+    if (ve.on) { ve.el.hidden = false; show(); return; }
+    if (cur === "preview") editorTab(bar, "write");
+    if (bar._entering) return;
+    bar._entering = true;
+    cur = "write";
+    ta.classList.add("ed-wait");
+    ve.enter(function (ok, why) {
+      bar._entering = false;
+      ta.classList.remove("ed-wait");
+      if (ok) show(); else editorWhy(bar, why);
     });
-    bar.classList.toggle("previewing", preview);
-    if (preview) pane.style.minHeight = ta.offsetHeight + "px"; // 页面不跟着跳
-    ta.hidden = preview;
-    pane.hidden = !preview;
-    if (preview) editorPreview(bar, ta, pane);
   }
 
   function editorPreview(bar, ta, pane) {
@@ -761,13 +900,13 @@
 
   // 要往输入框里放东西、要它有焦点时，先从预览切回来。
   function writeMode(ta) {
-    var bar = ta && ta.hidden && editorOf(ta);
-    if (bar) editorTab(bar, false);
+    var bar = ta && editorOf(ta);
+    if (bar && bar._tab === "preview") editorTab(bar, bar._back);
   }
 
   // 点按钮时输入框不丢焦点，选中的字还在（手机上键盘也不会收起来）。
   document.addEventListener("mousedown", function (e) {
-    if (e.target.closest && e.target.closest("[data-ed]")) e.preventDefault();
+    if (e.target.closest && e.target.closest("[data-ed], .ed-menu > summary")) e.preventDefault();
   });
   document.addEventListener("click", function (e) {
     var tab = e.target.closest && e.target.closest("[data-ed-tab]"), tool = e.target.closest && e.target.closest("[data-ed]");
@@ -775,13 +914,15 @@
     var bar = e.target.closest("[data-editor]"), ta = $(bar.getAttribute("data-editor"));
     if (!ta) return;
     if (tab) {
-      var preview = tab.getAttribute("data-ed-tab") === "preview";
-      editorTab(bar, preview);
-      if (!preview) ta.focus({ preventScroll: true });
+      var to = tab.getAttribute("data-ed-tab");
+      editorTab(bar, to, function () { if (to !== "preview") focusBox(ta); });
+      if (to !== "preview") try { localStorage.setItem(tabKey, to); } catch (err) { /* 存不了就下次还是默认的 */ }
       return;
     }
     writeMode(ta);
-    editorDo(ta, tool.getAttribute("data-ed"), tool.getAttribute("data-ph"));
+    var key = tool.getAttribute("data-ed"), val = tool.getAttribute("data-v"), ph = tool.getAttribute("data-ph"), menu = tool.closest("details");
+    if (menu) menu.open = false;
+    if (veOf(ta)) ta._ve.cmd(key, val, ph); else editorDo(ta, key, ph, val);
   });
   // 下面那一排（表情、图片、剧透、骰子）和楼层上的"回复""引用"也要往输入框里放东西。
   document.addEventListener("click", function (e) {
@@ -791,7 +932,15 @@
     writeMode(form && form.querySelector("textarea"));
   }, true);
   // 空着就点发表：浏览器要指着输入框说"请填写"，藏着的输入框指不了。
-  document.addEventListener("invalid", function (e) { writeMode(e.target); }, true);
+  document.addEventListener("invalid", function (e) {
+    var ta = e.target, bar = ta.tagName === "TEXTAREA" && editorOf(ta);
+    writeMode(ta);
+    if (!bar || !veOf(ta)) return;
+    e.preventDefault(); // 普通模式里输入框一直藏着，自己说
+    if (ta.form.querySelector("input:invalid, select:invalid, textarea:invalid") !== ta) return; // 前面还有没填的，先说那个
+    editorWhy(bar, "need");
+    focusBox(ta);
+  }, true);
   // Ctrl/⌘ + B、I、K。
   document.addEventListener("keydown", function (e) {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.isComposing || e.target.tagName !== "TEXTAREA") return;
@@ -1055,7 +1204,7 @@
     // reset 会把输入框恢复成页面打开时的内容（没开 JS 时点"引用"预填的那段），所以再清空一次。
     form.reset();
     clearReplyTo();
-    form.querySelectorAll("textarea").forEach(function (ta) { writeMode(ta); ta.value = ""; });
+    form.querySelectorAll("textarea").forEach(function (ta) { writeMode(ta); ta.value = ""; if (ta._ve) ta._ve.clear(); });
     var err = form.querySelector(".form-error");
     if (err) err.textContent = "";
     uploadMsg(form, "");
@@ -1322,7 +1471,8 @@
     draftStore(draftKey(form), null);
     draftNote(form, "");
     var ta = form.querySelector("textarea");
-    if (ta) ta.focus();
+    if (ta && ta._ve) ta._ve.reload();
+    if (ta) focusBox(ta);
   });
 
   // HTMX 发的（回帖、私信）：成功了删掉草稿。出错时草稿留着。
@@ -2064,5 +2214,11 @@
       });
       if (id) box.setAttribute("data-widget", id);
     });
+  };
+
+  // editor.js（发帖框的普通模式）要用的。
+  window.ssApp = {
+    site: site, draftSoon: draftSoon, uploadFiles: uploadFiles, uploadButtonFor: uploadButtonFor, insertQuote: insertQuote,
+    editorTab: editorTab, editorPref: editorPref, editorWhy: editorWhy
   };
 })();

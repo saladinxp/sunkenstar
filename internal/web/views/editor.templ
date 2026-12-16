@@ -1,17 +1,47 @@
 package views
 
-import "sunkenstar/internal/i18n"
+import (
+	"strings"
 
-// editorTools 是编辑框上面那一行的按钮，key 也是文案键（editor.<key>）和 app.js 里认的名字；
-// Ph 是没选中字时放进去占位的字。
-var editorTools = []struct{ Key, Ph string }{
-	{"bold", "md.bold"}, {"italic", "md.italic"}, {"strike", "md.strike"},
-	{"quote", ""}, {"list", ""}, {"link", "md.link"}, {"code", "md.code"},
+	"sunkenstar/internal/i18n"
+)
+
+// edBtn 是编辑框上面的一个按钮。Key 是 app.js、editor.js 里认的名字，Val 是这一种的哪个（颜色、大小这些）。
+// 文案键是 editor.<Key>，有 Val 时是 editor.<Key>.<Val>；Ph 是没选中字时放进去占位的字。
+type edBtn struct{ Key, Val, Ph string }
+
+func (b edBtn) text() string {
+	if b.Val == "" && b.Key != "color" && b.Key != "size" && b.Key != "fx" {
+		return "editor." + b.Key
+	}
+	if b.Val == "" {
+		return "editor." + b.Key + ".none"
+	}
+	return "editor." + b.Key + "." + b.Val
 }
 
-// editorBar 是编辑框上面的一行：左边"写""预览"，右边加粗、引用这些按钮。target 是输入框的选择器，
+// 编辑框上面的按钮，一组一组排，中间有条细线。颜色、大小、特效、标题各是一个菜单，夹在前两组中间。
+var (
+	edHistory = []edBtn{{Key: "undo"}, {Key: "redo"}}
+	edMarks   = []edBtn{{Key: "bold", Ph: "md.bold"}, {Key: "italic", Ph: "md.italic"}, {Key: "underline", Ph: "md.underline"}, {Key: "strike", Ph: "md.strike"}}
+	edBlocks  = []edBtn{{Key: "center"}, {Key: "quote"}, {Key: "list"}, {Key: "olist"}}
+	edInserts = []edBtn{{Key: "link", Ph: "md.link"}, {Key: "code", Ph: "md.code"}, {Key: "clear"}}
+	edMenus   = []struct {
+		Key  string
+		Vals []string // 空的是"去掉"
+	}{
+		{"color", []string{"red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink", "gray", ""}},
+		{"size", []string{"small", "", "big", "huge"}},
+		{"fx", []string{"mark", "mark-green", "mark-blue", "mark-pink", "rainbow", "glow", "shake", ""}},
+	}
+	edHeads = []string{"2", "3", "0"}
+)
+
+// editorBar 是编辑框上面的两行：上面切换"写""Markdown""预览"，下面是加粗、颜色、引用这些按钮。target 是输入框的选择器，
 // postID 是正在改的楼层，新写的是 0。紧跟着输入框放，后面再放 editorPreview。
-// 都要 JS，没开时不显示：Markdown 照样能手写。
+//
+// "写"是普通模式：像 Word 一样直接看到样子，由 static/editor.js 做，没跑起来时没有这个标签，输入框里写的是 Markdown。
+// 都要 JS，没开时整块不显示：Markdown 照样能手写。
 templ editorBar(target string, postID int) {
 	<div
 		class="ed-bar"
@@ -20,27 +50,187 @@ templ editorBar(target string, postID int) {
 			data-post={ itoa(postID) }
 		}
 		hidden
+		data-ph={ i18n.T(ctx, "new.body_placeholder") }
+		data-box-title={ i18n.T(ctx, "editor.box_title") }
+		data-box-spoiler={ i18n.T(ctx, "spoiler.label") }
+		data-box-hide={ i18n.T(ctx, "hide.label") }
 	>
 		<div class="ed-tabs">
-			<button type="button" class="ed-tab on" data-ed-tab="write" aria-pressed="true">{ i18n.T(ctx, "editor.write") }</button>
+			<button type="button" class="ed-tab" data-ed-tab="visual" aria-pressed="false" title={ i18n.T(ctx, "editor.write_title") } hidden>{ i18n.T(ctx, "editor.write") }</button>
+			<button type="button" class="ed-tab on" data-ed-tab="write" aria-pressed="true" title={ i18n.T(ctx, "editor.markdown_title") }>{ i18n.T(ctx, "editor.markdown") }</button>
 			<button type="button" class="ed-tab" data-ed-tab="preview" aria-pressed="false">{ i18n.T(ctx, "editor.preview") }</button>
 		</div>
 		<div class="ed-tools" role="group" aria-label={ i18n.T(ctx, "editor.tools") }>
-			for _, b := range editorTools {
-				<button
-					type="button"
-					class="ed-tool"
-					data-ed={ b.Key }
-					if b.Ph != "" {
-						data-ph={ i18n.T(ctx, b.Ph) }
+			@editorGroup(edHistory)
+			@editorGroup(edMarks)
+			<span class="ed-group">
+				for _, m := range edMenus {
+					@editorMenu(m.Key) {
+						<span class={ "ed-picks", "ed-picks-" + m.Key }>
+							for _, v := range m.Vals {
+								@editorPick(m.Key, v)
+							}
+						</span>
 					}
-					title={ i18n.T(ctx, "editor."+b.Key) }
-					aria-label={ i18n.T(ctx, "editor."+b.Key) }
-				>
-					@editorIcon(b.Key)
-				</button>
-			}
+				}
+				@editorMenu("head") {
+					<span class="ed-picks ed-picks-head">
+						for _, v := range edHeads {
+							@editorPick("head", v)
+						}
+					</span>
+				}
+			</span>
+			@editorGroup(edBlocks)
+			@editorGroup(edInserts)
 		</div>
+		<div class="ed-link" data-ed-link hidden>
+			<label>
+				<span>{ i18n.T(ctx, "editor.link_text") }</span>
+				<input type="text" data-link-text autocomplete="off" maxlength="200"/>
+			</label>
+			<label>
+				<span>{ i18n.T(ctx, "editor.link_url") }</span>
+				<input type="text" inputmode="url" data-link-url autocomplete="off" maxlength="2000" placeholder="https://"/>
+			</label>
+			<span class="ed-link-btns">
+				<button type="button" class="btn btn-sm btn-primary" data-link="ok">{ i18n.T(ctx, "editor.link_ok") }</button>
+				<button type="button" class="btn btn-sm btn-ghost" data-link="off" hidden>{ i18n.T(ctx, "editor.link_off") }</button>
+				<button type="button" class="btn btn-sm btn-ghost" data-link="cancel">{ i18n.T(ctx, "editor.link_cancel") }</button>
+			</span>
+		</div>
+		<p
+			class="ed-why"
+			data-ed-why
+			role="status"
+			data-unsupported={ i18n.T(ctx, "editor.unsupported") }
+			data-failed={ i18n.T(ctx, "editor.visual_failed") }
+			data-need={ i18n.T(ctx, "editor.need") }
+			hidden
+		></p>
+	</div>
+	<script src={ AssetURL("editor.js") } defer></script>
+}
+
+templ editorGroup(btns []edBtn) {
+	<span class="ed-group">
+		for _, b := range btns {
+			<button
+				type="button"
+				class="ed-tool"
+				data-ed={ b.Key }
+				if b.Ph != "" {
+					data-ph={ i18n.T(ctx, b.Ph) }
+				}
+				title={ i18n.T(ctx, b.text()) }
+				aria-label={ i18n.T(ctx, b.text()) }
+			>
+				@editorIcon(b.Key)
+			</button>
+		}
+	</span>
+}
+
+// editorMenu 是点开才出来的一组：颜色、大小、特效、标题。
+templ editorMenu(key string) {
+	<details class="ed-menu" data-ed-menu={ key }>
+		<summary class="ed-tool" title={ i18n.T(ctx, "editor."+key) } aria-label={ i18n.T(ctx, "editor."+key) }>
+			@editorIcon(key)
+		</summary>
+		<div class="ed-pop">
+			{ children... }
+		</div>
+	</details>
+}
+
+// editorPick 是菜单里的一项，自己就是那个样子：颜色是一块色，大小、特效的字直接带着效果。
+templ editorPick(key, val string) {
+	<button
+		type="button"
+		class={ "ed-pick", templ.KV("ed-none", val == "") }
+		data-ed={ key }
+		data-v={ val }
+		data-ph={ i18n.T(ctx, "md.text") }
+		title={ i18n.T(ctx, edBtn{Key: key, Val: val}.text()) }
+		if key == "color" {
+			aria-label={ i18n.T(ctx, edBtn{Key: key, Val: val}.text()) }
+		}
+	>
+		if key == "color" {
+			<span class={ "ed-swatch", templ.KV("fx-"+val, val != "") } aria-hidden="true"></span>
+		} else {
+			<span class={ "ed-sample", templ.KV("fx-"+val, val != "" && key != "head"), templ.KV("ed-h"+val, key == "head") }>{ i18n.T(ctx, edBtn{Key: key, Val: val}.text()) }</span>
+		}
+	</button>
+}
+
+// mdCheat 是发帖页右边的排版速查：左边是 Markdown 怎么写，右边是什么样子。只是说明，要点的按钮都在输入框上面。
+// hide 是能不能用"回复可见"。
+templ mdCheat(hide bool) {
+	<dl class="md-cheat">
+		@cheatRow("**" + i18n.T(ctx, "md.bold") + "**") {
+			<strong>{ i18n.T(ctx, "md.bold") }</strong>
+		}
+		@cheatRow("~~" + i18n.T(ctx, "md.strike") + "~~") {
+			<del>{ i18n.T(ctx, "md.strike") }</del>
+		}
+		@cheatRow("[" + i18n.T(ctx, "editor.color.red") + "]{red}") {
+			<span class="fx-red">{ i18n.T(ctx, "editor.color.red") }</span>
+		}
+		@cheatRow("[" + i18n.T(ctx, "editor.size.big") + "]{big}") {
+			<span class="fx-big">{ i18n.T(ctx, "editor.size.big") }</span>
+		}
+		@cheatRow("[" + i18n.T(ctx, "editor.fx.mark") + "]{mark}") {
+			<span class="fx-mark">{ i18n.T(ctx, "editor.fx.mark") }</span>
+		}
+		@cheatRow("[" + i18n.T(ctx, "editor.fx.rainbow") + "]{rainbow}") {
+			<span class="fx-rainbow">{ i18n.T(ctx, "editor.fx.rainbow") }</span>
+		}
+		@cheatRow("## " + i18n.T(ctx, "editor.head.2")) {
+			<b class="ed-h2">{ i18n.T(ctx, "editor.head.2") }</b>
+		}
+		@cheatRow("[" + i18n.T(ctx, "md.link") + "](https://…)") {
+			<span class="md-link">{ i18n.T(ctx, "md.link") }</span>
+		}
+		@cheatRow("> " + i18n.T(ctx, "md.quote")) {
+			<span class="md-quote">{ i18n.T(ctx, "md.quote") }</span>
+		}
+		@cheatRow("- " + i18n.T(ctx, "md.list")) {
+			• { i18n.T(ctx, "md.list") }
+		}
+		@cheatRow("`" + i18n.T(ctx, "md.code") + "`") {
+			<code class="md-code">{ i18n.T(ctx, "md.code") }</code>
+		}
+		@cheatRow("![](https://…)") {
+			{ i18n.T(ctx, "md.image") }
+		}
+		@cheatRow("||" + i18n.T(ctx, "spoiler.label") + "||") {
+			<span class="spoiler" tabindex="0">{ i18n.T(ctx, "spoiler.label") }</span>
+		}
+		@cheatRow(":::center") {
+			{ i18n.T(ctx, "editor.center") }
+		}
+		if hide {
+			@cheatRow(":::hide") {
+				{ i18n.T(ctx, "hide.label") }
+			}
+		}
+	</dl>
+}
+
+// cheatRow 是速查里的一行，里面放它的样子。::: 开头的占三行。
+templ cheatRow(code string) {
+	<div>
+		<dt>
+			if strings.HasPrefix(code, ":::") {
+				<code class="md-lines">{ code }<br/>…<br/>:::</code>
+			} else {
+				<code>{ code }</code>
+			}
+		</dt>
+		<dd>
+			{ children... }
+		</dd>
 	</div>
 }
 
@@ -72,6 +262,26 @@ templ editorIcon(key string) {
 			<i aria-hidden="true">I</i>
 		case "strike":
 			<s aria-hidden="true">S</s>
+		case "underline":
+			<u aria-hidden="true">U</u>
+		case "undo":
+			@edSVG("M8 5 4 9l4 4M4.5 9H14a5 5 0 0 1 0 10H9")
+		case "redo":
+			@edSVG("m16 5 4 4-4 4M19.5 9H10a5 5 0 0 0 0 10h5")
+		case "color":
+			<span class="ed-ink" data-ed-color aria-hidden="true">A</span>
+		case "size":
+			<span class="ed-size" aria-hidden="true">A<small>A</small></span>
+		case "fx":
+			<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d="M11 4c.7 4.2 2.8 6.3 7 7-4.2.7-6.3 2.8-7 7-.7-4.2-2.8-6.3-7-7 4.2-.7 6.3-2.8 7-7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path><path d="M18.5 15c.3 1.7 1.1 2.5 2.8 2.8-1.7.3-2.5 1.1-2.8 2.8-.3-1.7-1.1-2.5-2.8-2.8 1.7-.3 2.5-1.1 2.8-2.800Z" fill="currentColor"></path></svg>
+		case "head":
+			<b class="ed-h" aria-hidden="true">H</b>
+		case "center":
+			@edSVG("M4 6h16M7 10.500h10M4 15h16M8 19.500h8")
+		case "olist":
+			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 7h9M10 12h9M10 17h9M4 6.2 5.5 5.300V9.500M4 14.800c0-1.6 2.5-1.6 2.5 0 0 1-2.5 1.9-2.5 3.700h2.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+		case "clear":
+			@edSVG("M6 5h12M12 5l-1.7 7M9.3 16.5 8.7 19M14.5 14.500l5 5M19.5 14.500l-5 5")
 		case "quote":
 			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 5v14M10 8h9M10 12h9M10 16h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
 		case "list":
@@ -81,6 +291,10 @@ templ editorIcon(key string) {
 		case "code":
 			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
 	}
+}
+
+templ edSVG(d string) {
+	<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" focusable="false"><path d={ d } fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
 }
 
 // lightbox 是点开图片看大图的一层，放在每页最后，平时不显示。图片由 app.js 放进去；

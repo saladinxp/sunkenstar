@@ -1109,7 +1109,7 @@ func notifExcerpt(ctx context.Context, n *ent.Notification) string {
 	body := n.Edges.Post.Body
 	if c := n.Edges.Comment; c != nil {
 		body = c.Body
-		if strings.Contains(body, "||") { // 可能有剧透：楼中楼的写法和楼层不完全一样，从渲染好的里面取
+		if strings.Contains(body, "||") || strings.Contains(body, "]{") { // 可能有剧透、颜色：楼中楼的写法和楼层不完全一样，从渲染好的里面取
 			body = forum.PlainText(c.BodyHTML)
 		}
 	}

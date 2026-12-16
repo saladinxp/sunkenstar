@@ -144,13 +144,27 @@ func TestPreviewPage(t *testing.T) {
 	}
 	res, _ = e.do(c, "POST", "/preview", url.Values{"body": {"x"}, "post": {"999"}}, nil)
 	expect(t, res, http.StatusNotFound)
+	// 普通模式的编辑器要的：只有正文，不套 div；空的、骰子写错了不算错，太长的才算。
+	res, page = e.do(c, "POST", "/preview", url.Values{"edit": {"1"}, "body": {"[红]{red}\n\n/roll 2d6"}}, nil)
+	expect(t, res, http.StatusOK)
+	contains(t, "给编辑器的", page, `<span class="fx-red">红</span>`, `data-dice="2d6"`)
+	missing(t, "给编辑器的", page, "post-body")
+	res, page = e.do(c, "POST", "/preview", url.Values{"edit": {"1"}, "body": {" "}}, nil)
+	if expect(t, res, http.StatusOK); page != "" {
+		t.Fatalf("空的就是空的：%q", page)
+	}
+	res, _ = e.do(c, "POST", "/preview", url.Values{"edit": {"1"}, "body": {strings.Repeat("长", 20001)}}, nil)
+	expect(t, res, http.StatusUnprocessableEntity)
 	for range 30 {
 		res, _ = e.do(c, "POST", "/preview", url.Values{"body": {"x"}}, nil)
 	}
 	expect(t, res, http.StatusTooManyRequests)
 
 	_, page = e.do(c, "GET", "/new", nil, nil)
-	contains(t, "发帖页", page, `class="ed-bar" data-editor="#body" hidden`, `data-ed="bold"`, `data-ed-preview`, `<dialog class="lightbox" id="lightbox"`)
+	contains(t, "发帖页", page, `class="ed-bar" data-editor="#body" hidden`, `data-ed="bold"`, `data-ed-preview`, `<dialog class="lightbox" id="lightbox"`,
+		`data-ed-tab="visual"`, `data-ed="color" data-v="red"`, `/static/editor.js`)
+	// 右边的速查只是说明，要点的都在上面。
+	contains(t, "排版速查", page, `<dl class="md-cheat">`, `<code>[红色]{red}</code>`, `<span class="fx-red">红色</span>`)
 }
 
 func missing(t *testing.T, what, body string, bads ...string) {

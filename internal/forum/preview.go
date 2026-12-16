@@ -7,6 +7,20 @@ import (
 	"sunkenstar/internal/markdown"
 )
 
+// EditorHTML 把正文渲染给发帖框的普通模式：编辑器认得的就是这个样子的 HTML，用户改完再由页面变回 Markdown。
+// 和 Preview 不同，这里不替换敏感词、不报错（正文是用户还在写的，不能动），骰子的点数都是问号。
+func (s *Service) EditorHTML(ctx context.Context, body string) (string, error) {
+	fe := FormError{}
+	if body = normalizeBody(body); body == "" {
+		return "", nil
+	}
+	if checkBody(fe, "body", body); len(fe) > 0 {
+		return "", fe
+	}
+	r, err := render(ctx, s.db, body, nil)
+	return r.html, err
+}
+
 // Preview 把还没发出去的正文渲染成发出去以后的样子：提及、表情、剧透、视频都照样，敏感词该替换的替换掉。
 // 发不出去的（空的、太长、骰子写错了、有禁止词）返回和真发时一样的 FormError。什么都不存，也不通知被 @ 的人。
 //

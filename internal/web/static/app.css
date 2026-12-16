@@ -93,6 +93,8 @@
 
   --p-ink: #4a5060; --p-red: #d14b4b; --p-orange: #d9742b; --p-gold: #b38a12; --p-bronze: #a5642e; --p-silver: #74829a;
   --p-green: #3f9a5a; --p-teal: #1f9a92; --p-blue: #3f6fe0; --p-plum: #9b55b5;
+  /* 帖子里的彩色字（[文字]{red}），在卡片和灰底上都看得清 */
+  --fx-red: #b52323; --fx-orange: #9b4503; --fx-yellow: #755900; --fx-green: #1f6831; --fx-cyan: #08646c; --fx-blue: #2452c4; --fx-purple: #7a379f; --fx-pink: #ab1d62; --fx-gray: #575e6a;
 }
 
 /* 黑夜 */
@@ -106,6 +108,7 @@
 
   --p-ink: #b9bfcc; --p-red: #ff7a7a; --p-orange: #ffa05c; --p-gold: #e8c252; --p-bronze: #dd9c62; --p-silver: #b3c0d6;
   --p-green: #6fd08f; --p-teal: #4fd1c5; --p-blue: #7ea2ff; --p-plum: #d08cf0;
+  --fx-red: #ff8585; --fx-orange: #ffa566; --fx-yellow: #ecc85c; --fx-green: #74d494; --fx-cyan: #55d5ca; --fx-blue: #94b4ff; --fx-purple: #d9a0f3; --fx-pink: #ff94c4; --fx-gray: #a7adb9;
 }
 
 /* 跟随系统：和上面黑夜那段一样 */
@@ -120,6 +123,7 @@
 
     --p-ink: #b9bfcc; --p-red: #ff7a7a; --p-orange: #ffa05c; --p-gold: #e8c252; --p-bronze: #dd9c62; --p-silver: #b3c0d6;
     --p-green: #6fd08f; --p-teal: #4fd1c5; --p-blue: #7ea2ff; --p-plum: #d08cf0;
+    --fx-red: #ff8585; --fx-orange: #ffa566; --fx-yellow: #ecc85c; --fx-green: #74d494; --fx-cyan: #55d5ca; --fx-blue: #94b4ff; --fx-purple: #d9a0f3; --fx-pink: #ff94c4; --fx-gray: #a7adb9;
   }
 }
 
@@ -1712,27 +1716,162 @@ button.rx:hover { border-color: var(--accent-line); }
 .rx-pick { padding: 4px 6px; border: 0; border-radius: var(--r-sm); background: none; font-size: 19px; line-height: 1; cursor: pointer; transition: transform .12s; }
 .rx-pick:hover { background: var(--soft); transform: scale(1.15); }
 
-/* 编辑框上面的一行：左边"写""预览"，右边加粗、引用这些。和输入框连成一块：这一行是上半截的框 */
-.ed-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 0 6px 0 4px; border: 1px solid var(--line-2); border-bottom: 0; border-radius: var(--r-sm) var(--r-sm) 0 0; background: var(--card); }
+/* 文字效果：[文字]{red big}（markdown/fx.go）。编辑器里是 <font color size face>，每种对应一个固定的值（editor.js）。
+   抖动、彩虹都不依赖脚本；系统设了"减少动态效果"时不抖 */
+.fx-red, .ve font[color="#0f0001"] { color: var(--fx-red); }
+.fx-orange, .ve font[color="#0f0002"] { color: var(--fx-orange); }
+.fx-yellow, .ve font[color="#0f0003"] { color: var(--fx-yellow); }
+.fx-green, .ve font[color="#0f0004"] { color: var(--fx-green); }
+.fx-cyan, .ve font[color="#0f0005"] { color: var(--fx-cyan); }
+.fx-blue, .ve font[color="#0f0006"] { color: var(--fx-blue); }
+.fx-purple, .ve font[color="#0f0007"] { color: var(--fx-purple); }
+.fx-pink, .ve font[color="#0f0008"] { color: var(--fx-pink); }
+.fx-gray, .ve font[color="#0f0009"] { color: var(--fx-gray); }
+.ve font[color="#0f0000"] { color: var(--ink); }
+.ve { --fs: 15px; }
+.ve font[face] { font-family: inherit; }
+.fx-small { font-size: .85em; }
+.fx-big { font-size: 1.32em; line-height: 1.45; }
+.fx-huge { font-size: 1.8em; line-height: 1.35; }
+.ve font[size="2"] { font-size: calc(var(--fs) * .85); }
+.ve font[size="3"] { font-size: var(--fs); }
+.ve font[size="5"] { font-size: calc(var(--fs) * 1.32); line-height: 1.45; }
+.ve font[size="6"] { font-size: calc(var(--fs) * 1.8); line-height: 1.35; }
+.cm-body :is(.fx-big, .fx-huge) { font-size: 1.1em; }
+.fx-mark, .fx-mark-green, .fx-mark-blue, .fx-mark-pink, .ve font[face^="fx-mark"] { --mk: #ffd83d; padding: .08em .18em; border-radius: 3px; background: color-mix(in srgb, var(--mk) 42%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.fx-mark-green, .ve font[face="fx-mark-green"] { --mk: #62d97c; }
+.fx-mark-blue, .ve font[face="fx-mark-blue"] { --mk: #62b8ff; }
+.fx-mark-pink, .ve font[face="fx-mark-pink"] { --mk: #ff8fc0; }
+:root[data-mode="dark"] :is(.fx-mark, .fx-mark-green, .fx-mark-blue, .fx-mark-pink, .ve font[face^="fx-mark"]) { background: color-mix(in srgb, var(--mk) 26%, transparent); }
+@media (prefers-color-scheme: dark) {
+  :root[data-mode="auto"] :is(.fx-mark, .fx-mark-green, .fx-mark-blue, .fx-mark-pink, .ve font[face^="fx-mark"]) { background: color-mix(in srgb, var(--mk) 26%, transparent); }
+}
+.fx-rainbow, .ve font[face="fx-rainbow"] { background: linear-gradient(90deg, var(--fx-red), var(--fx-orange), var(--fx-yellow), var(--fx-green), var(--fx-cyan), var(--fx-blue), var(--fx-purple)); -webkit-background-clip: text; background-clip: text; -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-text-fill-color: transparent; }
+.fx-rainbow :is(a, code, .spoiler, [class^="fx-"]) { -webkit-text-fill-color: currentColor; }
+.fx-glow, .ve font[face="fx-glow"] { font-weight: 600; text-shadow: 0 0 .3em color-mix(in srgb, currentColor 65%, transparent), 0 0 .8em color-mix(in srgb, currentColor 45%, transparent); }
+.fx-shake { display: inline-block; max-width: 100%; }
+.ve font[face="fx-shake"] { text-decoration: underline wavy color-mix(in srgb, currentColor 45%, transparent) 1px; text-underline-offset: .3em; }
+@media (prefers-reduced-motion: no-preference) {
+  .fx-shake { animation: fx-shake 3.2s linear infinite; }
+}
+/* 抖一阵歇一阵：一直抖的字没法读 */
+@keyframes fx-shake {
+  0%, 22%, 100% { transform: none; }
+  2%, 10%, 18% { transform: translate(-1.5px, .5px) rotate(-1.4deg); }
+  6%, 14% { transform: translate(1.5px, -.5px) rotate(1.4deg); }
+}
+.fx-center { margin: 0 0 .85em; text-align: center; }
+.fx-center > :last-child { margin-bottom: 0; }
+.fx-center :is(ul, ol) { display: table; margin-left: auto; margin-right: auto; text-align: left; }
+.fx-center :is(blockquote, pre, .spoiler-box) { text-align: left; }
+.fx-center .dice { margin-left: auto; margin-right: auto; }
+.post-body u, .cm-body u { text-underline-offset: 3px; }
+
+/* 编辑框上面的两行：上面切换"写""Markdown""预览"，下面是加粗、颜色这些按钮。和输入框连成一块：这两行是上半截的框 */
+.ed-bar { border: 1px solid var(--line-2); border-bottom: 0; border-radius: var(--r-sm) var(--r-sm) 0 0; background: var(--card); }
 .ed-bar[hidden] { display: none; }
-.ed-bar:not([hidden]) + textarea { border-radius: 0 0 var(--r-sm) var(--r-sm); }
-.ed-tabs { display: flex; flex: none; align-self: stretch; }
+.ed-bar:not([hidden]) ~ :is(textarea, .ve) { border-radius: 0 0 var(--r-sm) var(--r-sm); }
+.ed-tabs { display: flex; padding: 0 4px; border-bottom: 1px solid var(--line); }
 .ed-tab { position: relative; padding: 7px 11px; border: 0; background: none; color: var(--ink-3); font-size: 13px; line-height: 1.5; cursor: pointer; }
+.ed-tab[hidden] { display: none; }
 .ed-tab:hover { color: var(--accent); }
 .ed-tab.on { color: var(--ink); font-weight: 600; }
-.ed-tab.on::after { content: ""; position: absolute; right: 11px; bottom: 0; left: 11px; height: 2px; background: var(--accent); }
-.ed-tools { display: flex; min-width: 0; }
-.ed-tool { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-2); font-size: 14.5px; line-height: 1; cursor: pointer; }
+.ed-tab.on::after { content: ""; position: absolute; right: 11px; bottom: -1px; left: 11px; height: 2px; background: var(--accent); }
+.ed-tools { position: relative; display: flex; flex-wrap: wrap; padding: 3px 4px; }
+.ed-group { display: flex; }
+.ed-group + .ed-group::before { content: ""; align-self: center; width: 1px; height: 16px; margin: 0 5px; background: var(--line-2); }
+.ed-tool { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-2); font-size: 14.5px; line-height: 1; list-style: none; cursor: pointer; user-select: none; }
 .ed-tool:hover { background: var(--soft); color: var(--accent); }
+.ed-tool:disabled { background: none; color: var(--ink-3); opacity: .45; cursor: default; }
+.ed-tool.on, .ed-menu.on > .ed-tool, .ed-menu[open] > .ed-tool { background: var(--accent-soft); color: var(--accent); }
 .ed-tool i { font-family: Georgia, "Times New Roman", serif; font-size: 16px; }
-.previewing .ed-tools { visibility: hidden; }
+.ed-tool u { text-underline-offset: 2px; }
+.ed-tool.ed-tool::-webkit-details-marker { display: none; }
+.ed-ink { padding: 0 2px 2px; border-bottom: 3px solid; border-image: linear-gradient(90deg, var(--fx-red), var(--fx-yellow), var(--fx-green), var(--fx-blue)) 1; font-weight: 700; }
+.ed-ink[class*="fx-"] { border-image: none; }
+.ed-size { font-weight: 600; font-size: 16px; }
+.ed-size small { font-size: 11px; }
+.ed-h { font-family: Georgia, "Times New Roman", serif; font-size: 16.5px; }
+/* 清除格式只在普通模式里有：Markdown 里自己删记号就是了 */
+.ed-bar:not(.is-visual) [data-ed="clear"] { display: none; }
+.previewing .ed-tools { display: none; }
+.previewing .ed-tabs { border-bottom: 0; }
+.ed-menu { position: relative; }
+.ed-pop { position: absolute; top: calc(100% + 5px); left: -4px; z-index: 6; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); box-shadow: var(--pop-shadow); }
+.ed-picks { display: grid; gap: 2px; width: max-content; }
+.ed-picks-color { grid-template-columns: repeat(5, 32px); }
+.ed-pick { display: flex; align-items: center; min-width: 0; padding: 5px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font-size: 14px; line-height: 1.5; white-space: nowrap; cursor: pointer; }
+.ed-pick:hover { background: var(--soft); }
+.ed-pick.on { background: var(--accent-soft); }
+.ed-picks-color .ed-pick { justify-content: center; height: 32px; padding: 0; }
+.ed-swatch { position: relative; width: 20px; height: 20px; border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 50%; background: currentColor; }
+.ed-none .ed-swatch { background: linear-gradient(135deg, transparent 47%, var(--fx-red) 47% 53%, transparent 53%), var(--card); }
+.ed-picks-color .on .ed-swatch { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+.ed-picks-fx { grid-template-columns: max-content max-content; }
+.ed-picks-fx .ed-none { grid-column: 1 / -1; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-sm) var(--r-sm); color: var(--ink-2); font-size: 13px; }
+.ed-h2 { font-size: 1.2em; font-weight: 700; }
+.ed-h3 { font-weight: 700; }
+.ed-link { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; padding: 8px 10px 10px; border-top: 1px solid var(--line); }
+.ed-link[hidden] { display: none; }
+.ed-link label { flex: 1 1 150px; min-width: 0; }
+.ed-link label + label { flex-grow: 2; }
+.ed-link label span { display: block; margin-bottom: 3px; color: var(--ink-3); font-size: 12px; font-weight: 400; }
+.ed-link input[type="text"] { padding: 5px 9px; font-size: 14px; }
+.ed-link input.bad { border-color: var(--p-red); }
+.ed-link-btns { display: flex; gap: 6px; }
+.ed-why { margin: 0; padding: 7px 14px 8px; border-top: 1px solid var(--line); background: var(--accent-soft); color: var(--ink-2); font-size: 13px; line-height: 1.6; }
+.ed-why[hidden] { display: none; }
 .ed-preview { padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 0 0 var(--r-sm) var(--r-sm); background: var(--card); }
 .ed-preview[hidden] { display: none; }
 .ed-note { margin: 0; color: var(--ink-3); font-size: 13.5px; }
+textarea.ed-wait { color: transparent; }
 @media (hover: none) {
   .ed-tab { padding-top: 9px; padding-bottom: 9px; }
   .ed-tool { width: 34px; height: 36px; }
+  .ed-pick { padding-top: 8px; padding-bottom: 8px; }
+  .ed-picks-color { grid-template-columns: repeat(5, 42px); }
+  .ed-picks-color .ed-pick { height: 42px; }
+  .ed-swatch { width: 24px; height: 24px; }
 }
+/* 手机上排成整整齐齐的两行，菜单在工具栏底下打开（按钮在右边时，菜单从按钮那里开会出屏幕） */
+@media (max-width: 600px) {
+  .ed-tools { display: grid; grid-template-columns: repeat(9, 1fr); }
+  .ed-group { display: contents; }
+  .ed-group + .ed-group::before { display: none; }
+  .ed-tool { width: 100%; }
+  .ed-menu { position: static; }
+  .ed-pop { top: calc(100% + 1px); right: 4px; left: auto; }
+  [data-ed-menu="head"] .ed-pop { right: auto; left: 4px; }
+}
+
+/* 普通模式的编辑器：和输入框一样的框，里面和帖子正文一个样子。一行一个 <div>，空一行才分段 */
+.ve { position: relative; min-height: 7em; max-height: 62vh; padding: 9px 12px; overflow: auto; border: 1px solid var(--line-2); background: var(--soft); line-height: 1.7; resize: vertical; transition: border-color .15s, background-color .15s; }
+.ve[hidden] { display: none; }
+.ve:focus { outline: 3px solid var(--accent-soft); outline-offset: 0; border-color: var(--accent); background: var(--card); }
+.ve.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent-line); outline-offset: 2px; background: var(--accent-soft); }
+.has-err .ve { border-color: var(--p-red); }
+.ve-empty::before { content: attr(data-ph); position: absolute; right: 12px; left: 12px; color: var(--ink-3); pointer-events: none; }
+.ve :is(h1, h2, h3, h4, h5, h6) { margin: .5em 0 .3em; }
+.ve :is(ul, ol, blockquote, pre, .fx-center, .ve-box) { margin: .35em 0 .5em; }
+.ve li > p { margin: 0; }
+.ve img:not(.emoji) { max-height: 320px; }
+.ve img:not(.emoji, .sticker) { cursor: default; }
+.ve pre { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ve a { cursor: text; }
+.ve-sp { padding: .08em .3em; border-radius: 4px; background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 16%, transparent) 0 4px, color-mix(in srgb, var(--ink) 9%, transparent) 4px 8px); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ve .fx-center { padding: 2px 8px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.ve-box { border: 1px dashed var(--line-2); border-radius: var(--r-sm); }
+.ve-bt { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 12px; border-bottom: 1px dashed var(--line-2); color: var(--ink-2); font-size: 14px; }
+.ve-bt::before { content: attr(data-tag); flex: none; padding: 0 7px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 78%, var(--card)); color: var(--card); font-size: 12px; line-height: 1.75; }
+.ve-box[data-box="hide"] > .ve-bt::before { background: var(--accent); color: var(--on-accent); }
+.ve-bt:empty::after, .ve-bt:has(> br:only-child)::after { content: attr(data-ph); color: var(--ink-3); }
+.ve-bt > br:only-child { display: none; }
+.ve-bb { padding: 8px 12px; }
+.ve-dice, .ve-up { display: inline-block; padding: 2px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); color: var(--ink-2); font: 13px/1.7 var(--mono); user-select: all; }
+.ve-dice { display: block; width: fit-content; margin: 6px 0; }
+.ve-up { border-style: dashed; animation: breathe-soft 1.6s ease-in-out infinite; }
+@keyframes breathe-soft { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .ve-up { animation: none; } }
 
 /* 点开图片看大图：盖满整个屏幕，图片放在正中间，不超过屏幕，也不会比原图大。四种外观、白天黑夜都是深色底 */
 .lightbox { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: rgb(9 11 15 / .94); color: #fff; }
@@ -1838,7 +1977,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .field-head label { margin-bottom: 0; }
 .field-link { color: var(--ink-3); font-size: 12.5px; }
-/* 发帖页：左边表单，右边小贴士和 Markdown 速查 */
+/* 发帖页：左边表单，右边排版速查和小贴士 */
 .compose { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
 .compose > .form-page.wide { max-width: none; margin: 0; }
 .compose-tips { position: sticky; top: calc(var(--head-h) + 20px); display: grid; gap: 14px; }

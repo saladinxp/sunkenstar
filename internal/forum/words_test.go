@@ -56,6 +56,11 @@ func TestWordMatching(t *testing.T) {
 		{in: "é d\u0332a\u0332mn\u0301! é", out: "é darn! é", replacedSome: true}, // 只换命中的，别的原样
 		{in: "①草\u0336泥\u0336马\u0336②", out: "①＊＊＊②", replacedSome: true},
 		{in: "完全正常的一句话 class pass", out: "完全正常的一句话 class pass"},
+		// 拆开来各加各的颜色、大小也躲不过；不是记号的 {…} 是正文，照旧算字。
+		{in: "你是[傻]{red}[逼]{blue}吗", block: []string{"傻逼"}},
+		{in: "[傻]{red big}逼", block: []string{"傻逼"}},
+		{in: "[傻]{随便}逼", block: nil},
+		{in: "[草泥马]{red}！", out: "[＊＊＊]{red}！", replacedSome: true},
 	} {
 		res := s.TestWords(r, c.in)
 		if !slices.Equal(res.Block, c.block) || !slices.Equal(res.Flag, c.flag) {

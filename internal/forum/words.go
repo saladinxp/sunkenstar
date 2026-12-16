@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/markdown"
 )
 
 // 敏感词过滤。站长在后台填三张词表，一行一个：
@@ -274,7 +275,13 @@ func newWordStream(text string, dense bool) wordStream {
 		form = norm.NFKD // 重音拆出来，下面和别的附加符号一起去掉
 	}
 	var tmp []byte
+	marks := markdown.FXMarks(text) // 颜色、大小的记号不算字：[代]{red}[开] 也是"代开"
 	for i, j := 0, 0; i < len(text); i = j {
+		if len(marks) > 0 && i >= marks[0][0] {
+			j = max(marks[0][1], i)
+			marks = marks[1:]
+			continue
+		}
 		// 一次归一一小段（一个字连同叠在它上面的符号），这一段里出来的字都算在原文的 [i, j)。
 		// 不用 norm.Iter：它的 Pos 有时会超前或者落后，对不上原文。
 		j = i + max(form.NextBoundaryInString(text[i:], true), 1)

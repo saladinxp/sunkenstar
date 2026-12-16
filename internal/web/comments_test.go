@@ -75,8 +75,8 @@ func TestCommentsFlow(t *testing.T) {
 		t.Fatalf("发表以后应该跳到那条评论：%s", res.Request.URL)
 	}
 	_, page = e.do(bob, "GET", "/notifications", nil, nil)
-	if !strings.Contains(page, "在评论里提到了你") || !strings.Contains(page, `href="`+html.EscapeString(views.CommentURL(th.ID, 2, c1.ID))+`"`) || !strings.Contains(page, "说得 **好** @bob") {
-		t.Fatal("bob 应该收到通知，链接到那条评论，摘要是评论内容")
+	if !strings.Contains(page, "在评论里提到了你") || !strings.Contains(page, `href="`+html.EscapeString(views.CommentURL(th.ID, 2, c1.ID))+`"`) || !strings.Contains(page, "说得 好 @bob") {
+		t.Fatal("bob 应该收到通知，链接到那条评论，摘要是评论内容，不带 Markdown 记号")
 	}
 
 	// bob 用 HTMX 回复 alice 的评论：返回整块楼中楼，新评论带 cm-new；alice 收到"回复了你的评论"。

@@ -95,7 +95,6 @@ templ NewThreadPage(p Page, d NewThreadData) {
 	}
 }
 
-// composeTips 是发帖页右边的小贴士和 Markdown 速查，手机上不显示。
 // uploadButton 是输入框下面的"图片"按钮，target 是输入框的选择器。
 // 先隐藏，页面脚本跑起来才显示：没有脚本时上传不了。
 templ uploadButton(p Page, target string) {
@@ -136,8 +135,13 @@ templ uploadMsg(p Page) {
 	}
 }
 
+// composeTips 是发帖页右边的排版速查和小贴士，手机上不显示。
 templ composeTips(p Page, hide bool) {
 	<aside class="compose-tips">
+		<section class="card tips-card">
+			@label("tips.markdown", "MARKDOWN")
+			@mdCheat(hide)
+		</section>
 		<section class="card tips-card">
 			@label("tips.title", "TIPS")
 			<ul class="tips">
@@ -150,49 +154,6 @@ templ composeTips(p Page, hide bool) {
 				}
 				<li>{ i18n.T(ctx, "tips.6") }</li>
 			</ul>
-		</section>
-		<section class="card tips-card">
-			@label("tips.markdown", "MARKDOWN")
-			<dl class="md-cheat">
-				<div>
-					<dt><code>{ "**" + i18n.T(ctx, "md.bold") + "**" }</code></dt>
-					<dd><strong>{ i18n.T(ctx, "md.bold") }</strong></dd>
-				</div>
-				<div>
-					<dt><code>{ "~~" + i18n.T(ctx, "md.strike") + "~~" }</code></dt>
-					<dd><del>{ i18n.T(ctx, "md.strike") }</del></dd>
-				</div>
-				<div>
-					<dt><code>{ "[" + i18n.T(ctx, "md.link") + "](https://…)" }</code></dt>
-					<dd><span class="md-link">{ i18n.T(ctx, "md.link") }</span></dd>
-				</div>
-				<div>
-					<dt><code>{ "> " + i18n.T(ctx, "md.quote") }</code></dt>
-					<dd><span class="md-quote">{ i18n.T(ctx, "md.quote") }</span></dd>
-				</div>
-				<div>
-					<dt><code>{ "- " + i18n.T(ctx, "md.list") }</code></dt>
-					<dd>• { i18n.T(ctx, "md.list") }</dd>
-				</div>
-				<div>
-					<dt><code>{ "`" + i18n.T(ctx, "md.code") + "`" }</code></dt>
-					<dd><code class="md-code">{ i18n.T(ctx, "md.code") }</code></dd>
-				</div>
-				<div>
-					<dt><code>![](https://…)</code></dt>
-					<dd>{ i18n.T(ctx, "md.image") }</dd>
-				</div>
-				<div>
-					<dt><code>{ "||" + i18n.T(ctx, "spoiler.label") + "||" }</code></dt>
-					<dd><span class="spoiler" tabindex="0">{ i18n.T(ctx, "spoiler.label") }</span></dd>
-				</div>
-				if hide {
-					<div>
-						<dt><code class="md-lines">:::hide<br/>…<br/>:::</code></dt>
-						<dd>{ i18n.T(ctx, "hide.label") }</dd>
-					</div>
-				}
-			</dl>
 		</section>
 	</aside>
 }

@@ -31,6 +31,7 @@ const SpoilerMask = "███"
 var (
 	KindSpoiler      = ast.NewNodeKind("Spoiler")
 	KindSpoilerBlock = ast.NewNodeKind("SpoilerBlock")
+	KindCenter       = ast.NewNodeKind("Center") // :::center，也是 SpoilerBlock，只是居中，不盖住什么（见 fx.go）
 )
 
 // Spoiler 是一句话的剧透。
@@ -40,11 +41,12 @@ func (n *Spoiler) Kind() ast.NodeKind { return KindSpoiler }
 
 func (n *Spoiler) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
 
-// SpoilerBlock 是一大段的剧透，或者回复可见的一段（ReplyOnly）。
+// SpoilerBlock 是一大段的剧透，或者回复可见的一段（ReplyOnly），或者居中的一段（Center）。
 type SpoilerBlock struct {
 	ast.BaseBlock
 	Title     string
 	ReplyOnly bool
+	Center    bool
 	fence     int // 开头那行有几个冒号，结束那行至少要这么多
 	done      bool
 }
@@ -64,7 +66,12 @@ func (n *SpoilerBlock) closedBy(colons int) bool {
 	return true
 }
 
-func (n *SpoilerBlock) Kind() ast.NodeKind { return KindSpoilerBlock }
+func (n *SpoilerBlock) Kind() ast.NodeKind {
+	if n.Center {
+		return KindCenter
+	}
+	return KindSpoilerBlock
+}
 
 func (n *SpoilerBlock) Dump(src []byte, level int) {
 	ast.DumpHelper(n, src, level, map[string]string{"Title": n.Title}, nil)
@@ -114,7 +121,7 @@ func (spoilerParser) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast
 	return d
 }
 
-var spoilerOpen = regexp.MustCompile(`^(:{3,})[ \t]*(?i:(spoiler|剧透)|hide|回复可见)(?:[ \t]+(.*))?$`)
+var spoilerOpen = regexp.MustCompile(`^(:{3,})[ \t]*(?i:(spoiler|剧透)|(center|居中)|hide|回复可见)(?:[ \t]+(.*))?$`)
 
 const maxSpoilerDepth = 8 // 折叠块最多套几层，再多的不认：正常用不到，套几千层会把服务器拖慢
 
@@ -135,7 +142,7 @@ func (spoilerBlockParser) Open(parent ast.Node, reader text.Reader, pc parser.Co
 	}
 	depth := 0
 	for p := parent; p != nil; p = p.Parent() {
-		if p.Kind() == KindSpoilerBlock {
+		if _, ok := p.(*SpoilerBlock); ok {
 			depth++
 		}
 	}
@@ -143,7 +150,7 @@ func (spoilerBlockParser) Open(parent ast.Node, reader text.Reader, pc parser.Co
 		return nil, parser.NoChildren
 	}
 	reader.AdvanceToEOL()
-	return &SpoilerBlock{Title: strings.TrimSpace(string(m[3])), ReplyOnly: m[2] == nil, fence: len(m[1])}, parser.HasChildren
+	return &SpoilerBlock{Title: strings.TrimSpace(string(m[4])), ReplyOnly: m[2] == nil && m[3] == nil, Center: m[3] != nil, fence: len(m[1])}, parser.HasChildren
 }
 
 func (spoilerBlockParser) Continue(node ast.Node, reader text.Reader, _ parser.Context) parser.State {

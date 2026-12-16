@@ -29,6 +29,7 @@ var (
 	quoteImageRe   = regexp.MustCompile(`!\[[^\]\n]*\]\([^)\n]*\)`)
 	quoteLinkRe    = regexp.MustCompile(`\[([^\]\n]*)\]\([^)\n]*\)`)
 	quoteHeadingRe = regexp.MustCompile(`^#{1,6}\s+`)
+	quoteFenceRe   = regexp.MustCompile(`^:{3,}\s*(?i:center|居中)?$`) // 居中的一段的头尾（剧透的在 maskedBody 里就没有了）
 	quoteRuleRe    = regexp.MustCompile(`^(?:[-*_=]\s*){3,}$|^=+$`)
 	quoteTableRe   = regexp.MustCompile(`^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$`)
 )
@@ -67,14 +68,17 @@ func quoteText(who string, floor int, link, body string, l QuoteLabels) string {
 // Excerpt 是一层楼的一行摘要（个人主页的"回复"列表用）：取法和引用摘要一样，跳过别人的引用，
 // 图片、代码块换成标记，几行用空格连起来，最多 120 个字。
 func Excerpt(body string, l QuoteLabels) string {
-	return strings.Join(quoteExcerpt(body, l), " ")
+	return strings.Join(excerptLines(plainBody(body, l), l), " ")
 }
 
 // quoteExcerpt 返回摘要的几行：跳过空行、别人的引用、分隔线和表格分隔行，代码块换成一个标记，
 // 图片换成标记，链接只留文字。最多 3 行、120 个字，截断时末尾加"…"。
-// 剧透盖住（见 maskedBody）。
+// 剧透盖住（见 maskedBody），文字的颜色、大小去掉。结果还是 Markdown，要放进回复框里。
 func quoteExcerpt(body string, l QuoteLabels) []string {
-	body = maskedBody(body, l)
+	return excerptLines(markdown.StripFX(maskedBody(body, l)), l)
+}
+
+func excerptLines(body string, l QuoteLabels) []string {
 	var lines []string
 	fence := ""
 	more := false
@@ -90,7 +94,7 @@ func quoteExcerpt(body string, l QuoteLabels) []string {
 			fence = line[:3]
 			line = l.Code
 		} else {
-			if line == "" || strings.HasPrefix(line, ">") || quoteRuleRe.MatchString(line) || quoteTableRe.MatchString(line) {
+			if line == "" || strings.HasPrefix(line, ">") || quoteRuleRe.MatchString(line) || quoteTableRe.MatchString(line) || quoteFenceRe.MatchString(line) {
 				continue
 			}
 			line = quoteHeadingRe.ReplaceAllString(line, "")
@@ -137,6 +141,19 @@ func maskedBody(body string, l QuoteLabels) string {
 	if !markdown.HasSpoiler(body) {
 		return body
 	}
+	return renderedBody(body, l)
+}
+
+// plainBody 是显示成纯文字的摘要用的：除了盖住剧透，原文里有 Markdown 的记号时也渲染一遍再取文字。
+// 用普通模式发帖的人不知道自己写了 **、[文字]{red}、\*，摘要里不该冒出来。
+func plainBody(body string, l QuoteLabels) string {
+	if strings.Contains(body, "**") || strings.Contains(body, "]{") || strings.Contains(body, "~~") || strings.ContainsRune(body, '\\') {
+		return renderedBody(body, l)
+	}
+	return maskedBody(body, l)
+}
+
+func renderedBody(body string, l QuoteLabels) string {
 	h, err := markdown.Render(body)
 	if err != nil {
 		return markdown.SpoilerMask
@@ -182,7 +199,7 @@ func maskedBody(body string, l QuoteLabels) string {
 
 // NotifyExcerpt 是通知里的一段原文：压成一行，剧透盖住，最多 n 个字。
 func NotifyExcerpt(body string, n int, l QuoteLabels) string {
-	return excerpt(strings.Join(strings.Fields(maskedBody(body, l)), " "), n)
+	return excerpt(strings.Join(strings.Fields(plainBody(body, l)), " "), n)
 }
 
 // cutRunes 截取前 n 个字。截断处落在网址中间时连网址一起去掉，免得留下一个打不开的半截链接。
