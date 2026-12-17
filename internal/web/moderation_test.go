@@ -250,7 +250,7 @@ func TestReportsAndBans(t *testing.T) {
 		t.Fatal("导航栏应该显示待处理举报数")
 	}
 	_, html = e.do(admin, "GET", "/admin", nil, nil)
-	if !strings.Contains(html, "有 1 层楼的举报待处理") {
+	if _, card, ok := strings.Cut(html, `>举报</span>`); !ok || !strings.HasPrefix(strings.TrimSpace(card), "<b>1</b>") {
 		t.Fatal("管理页应该提示有举报")
 	}
 	res, html = e.do(admin, "GET", "/admin/reports", nil, nil)
