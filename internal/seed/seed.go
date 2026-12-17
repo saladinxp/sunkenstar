@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -395,6 +396,9 @@ func Run(ctx context.Context, svc *forum.Service, lang string) error {
 		return err
 	}
 	if err := tidyNightOwl(ctx, svc, accounts, lang); err != nil {
+		return err
+	}
+	if err := seedSiteBadge(ctx, svc, admin, users, lang); err != nil {
 		return err
 	}
 	if err := seedMessages(ctx, svc, admin, accounts, users, lang, now); err != nil {
@@ -1331,6 +1335,20 @@ func tidyNightOwl(ctx context.Context, svc *forum.Service, accounts map[string]*
 		SetUserID(owl.ID).SetBadge(forum.BadgeNightOwl).SetCreatedAt(svc.Now().Add(-20*time.Hour)).
 		OnConflictColumns(userbadge.FieldUserID, userbadge.FieldBadge).Ignore().
 		Exec(ctx)
+}
+
+// seedSiteBadge 做一枚本站自己的勋章，发给最早来的几个人。
+func seedSiteBadge(ctx context.Context, svc *forum.Service, admin *ent.User, users []string, lang string) error {
+	in := forum.SiteBadgeInput{Name: "内测功臣", About: "内测的时候帮忙找过问题。", Tier: "silver", Glyph: "rocket"}
+	if lang == "en" {
+		in.Name, in.About = "Beta tester", "Helped find bugs before launch."
+	}
+	b, err := svc.SaveSiteBadge(ctx, admin, 0, in)
+	if err != nil {
+		return err
+	}
+	_, err = svc.GiveBadge(ctx, admin, b.Site, strings.Join(users[1:4], " "))
+	return err
 }
 
 // dmSeed 是站长和一个人的私信对话。

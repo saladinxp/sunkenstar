@@ -2,6 +2,7 @@ package views
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -77,6 +78,9 @@ func medalOf(b forum.Badge, on bool) medalGlyph {
 	if !on && b.Secret {
 		return secretGlyph
 	}
+	if b.Glyph != "" {
+		return siteGlyphs[b.Glyph]
+	}
 	return medalGlyphs[b.Key]
 }
 
@@ -115,6 +119,9 @@ func badgeName(ctx context.Context, b forum.Badge, on bool) string {
 	if !on && b.Secret {
 		return i18n.T(ctx, "badge.secret_name")
 	}
+	if b.Site > 0 {
+		return b.Name
+	}
 	return i18n.T(ctx, "badge."+b.Key+".name")
 }
 
@@ -122,6 +129,12 @@ func badgeName(ctx context.Context, b forum.Badge, on bool) string {
 func badgeDesc(ctx context.Context, b forum.Badge, on bool) string {
 	if !on && b.Secret {
 		return i18n.T(ctx, "badge.secret_desc")
+	}
+	if b.Site > 0 {
+		if b.About == "" {
+			return i18n.T(ctx, "badge.site_desc")
+		}
+		return b.About
 	}
 	return i18n.T(ctx, "badge."+b.Key+".desc")
 }
@@ -163,10 +176,11 @@ func (d UserData) badgeGroups() []badgeGroup {
 	for _, e := range d.Badges {
 		got[e.Key] = e
 	}
+	all := append(slices.Clone(d.SiteBadges), forum.Badges...)
 	var out []badgeGroup
 	for _, g := range forum.BadgeGroups {
 		bg := badgeGroup{Key: g}
-		for _, b := range forum.Badges {
+		for _, b := range all {
 			if b.Group != g {
 				continue
 			}
@@ -176,7 +190,9 @@ func (d UserData) badgeGroups() []badgeGroup {
 				bg.On++
 			}
 		}
-		out = append(out, bg)
+		if len(bg.Cells) > 0 { // 没做过本站的勋章时没有那一组
+			out = append(out, bg)
+		}
 	}
 	return out
 }

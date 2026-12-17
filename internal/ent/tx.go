@@ -92,6 +92,8 @@ type Tx struct {
 	Session *SessionClient
 	// Setting is the client for interacting with the Setting builders.
 	Setting *SettingClient
+	// SiteBadge is the client for interacting with the SiteBadge builders.
+	SiteBadge *SiteBadgeClient
 	// Thread is the client for interacting with the Thread builders.
 	Thread *ThreadClient
 	// ThreadView is the client for interacting with the ThreadView builders.
@@ -288,6 +290,7 @@ func (tx *Tx) init() {
 	tx.Section = NewSectionClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.Setting = NewSettingClient(tx.config)
+	tx.SiteBadge = NewSiteBadgeClient(tx.config)
 	tx.Thread = NewThreadClient(tx.config)
 	tx.ThreadView = NewThreadViewClient(tx.config)
 	tx.ThreadWatch = NewThreadWatchClient(tx.config)

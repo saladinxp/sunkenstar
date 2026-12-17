@@ -22,6 +22,7 @@ import (
 )
 
 // 勋章：做到某件事自动发一枚，发了就不收回。有哪些勋章写在代码里（Badges），表里只记谁拿到了哪一枚。
+// 站长自己做、自己发的在 sitebadges.go。
 // 在发帖、回帖、点回应、签到、抽楼、注册的同一个事务里发，没拿到的人看得到条件；
 // 几枚"隐藏勋章"没拿到之前连名字都不显示。新拿到的勋章算进铃铛上的数字，打开通知页算看过。
 
@@ -52,8 +53,8 @@ const (
 	BadgeGroupFun       = "fun"
 )
 
-// BadgeGroups 是分组的显示顺序。
-var BadgeGroups = []string{BadgeGroupCommunity, BadgeGroupFloors, BadgeGroupCheckin, BadgeGroupFun}
+// BadgeGroups 是分组的显示顺序。本站的只在做了勋章以后才有。
+var BadgeGroups = []string{BadgeGroupSite, BadgeGroupCommunity, BadgeGroupFloors, BadgeGroupCheckin, BadgeGroupFun}
 
 // 勋章的代号（存在 user_badges.badge 里，改了老数据就对不上了）。
 const (
@@ -94,6 +95,12 @@ type Badge struct {
 	Secret bool
 	// Goal 是要攒够的数量（回帖数、回应数、连续签到天数……），0 表示做到一次就行。勋章墙上用来显示进度。
 	Goal int
+
+	// 下面几项只有本站的勋章（sitebadges.go）有。
+	Site        int    // site_badges 的 ID
+	Name, About string // 站长写的名字和怎么拿
+	Glyph       string // 章面中间的图案，BadgeGlyphs 里的一个
+	Image       string // 自己传的图，有它时整枚就是这张图
 }
 
 // Badges 是全部勋章，按勋章墙上的顺序排。
@@ -320,9 +327,13 @@ func (s *Service) UserBadges(ctx context.Context, userID int) ([]EarnedBadge, er
 			where[p.ID] = p
 		}
 	}
+	find, err := s.badgeFinder(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]EarnedBadge, 0, len(rows))
 	for _, r := range rows {
-		b, ok := BadgeOf(r.Badge)
+		b, ok := find(r.Badge)
 		if !ok {
 			continue
 		}
@@ -334,7 +345,7 @@ func (s *Service) UserBadges(ctx context.Context, userID int) ([]EarnedBadge, er
 		}
 		out = append(out, e)
 	}
-	sort.SliceStable(out, func(i, j int) bool { return badgeIndex[out[i].Key] < badgeIndex[out[j].Key] })
+	sort.SliceStable(out, func(i, j int) bool { return badgeRank(out[i].Badge) < badgeRank(out[j].Badge) })
 	return out, nil
 }
 
@@ -354,8 +365,12 @@ func (s *Service) BadgeIcons(ctx context.Context, userIDs []int, limit int) (map
 	if err != nil {
 		return nil, err
 	}
+	find, err := s.badgeFinder(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
 	for _, r := range rows {
-		if b, ok := BadgeOf(r.Badge); ok && b.Tier >= TierSilver {
+		if b, ok := find(r.Badge); ok && b.Tier >= TierSilver {
 			out[r.UserID] = append(out[r.UserID], b)
 		}
 	}
@@ -364,7 +379,7 @@ func (s *Service) BadgeIcons(ctx context.Context, userIDs []int, limit int) (map
 			if bs[i].Tier != bs[j].Tier {
 				return bs[i].Tier > bs[j].Tier
 			}
-			return badgeIndex[bs[i].Key] < badgeIndex[bs[j].Key]
+			return badgeRank(bs[i]) < badgeRank(bs[j])
 		})
 		if len(bs) > limit {
 			out[id] = bs[:limit]

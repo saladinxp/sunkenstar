@@ -1,6 +1,8 @@
 package views
 
 import (
+	"net/url"
+
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/i18n"
 )
@@ -209,6 +211,15 @@ templ modBox(d UserData) {
 			}
 			if d.CanRoles {
 				@coinsSection(d)
+			}
+			if d.CanRoles {
+				<div class="ban-sec">
+					<p class="ban-sec-title">{ i18n.T(ctx, "badge.heading") }</p>
+					<div class="reset-row">
+						<p class="hint">{ i18n.T(ctx, "sitebadge.mod_hint") }</p>
+						<a class="btn btn-ghost btn-sm" href={ templ.SafeURL("/admin/badges?to=" + url.QueryEscape(d.Profile.Username)) }>{ i18n.T(ctx, "sitebadge.mod_btn") }</a>
+					</div>
+				</div>
 			}
 			if d.CanBan && d.Profile.Avatar != "" {
 				<div class="ban-sec">

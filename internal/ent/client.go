@@ -50,6 +50,7 @@ import (
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
+	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
@@ -155,6 +156,8 @@ type Client struct {
 	Session *SessionClient
 	// Setting is the client for interacting with the Setting builders.
 	Setting *SettingClient
+	// SiteBadge is the client for interacting with the SiteBadge builders.
+	SiteBadge *SiteBadgeClient
 	// Thread is the client for interacting with the Thread builders.
 	Thread *ThreadClient
 	// ThreadView is the client for interacting with the ThreadView builders.
@@ -231,6 +234,7 @@ func (c *Client) init() {
 	c.Section = NewSectionClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.Setting = NewSettingClient(c.config)
+	c.SiteBadge = NewSiteBadgeClient(c.config)
 	c.Thread = NewThreadClient(c.config)
 	c.ThreadView = NewThreadViewClient(c.config)
 	c.ThreadWatch = NewThreadWatchClient(c.config)
@@ -375,6 +379,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Section:      NewSectionClient(cfg),
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
+		SiteBadge:    NewSiteBadgeClient(cfg),
 		Thread:       NewThreadClient(cfg),
 		ThreadView:   NewThreadViewClient(cfg),
 		ThreadWatch:  NewThreadWatchClient(cfg),
@@ -446,6 +451,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Section:      NewSectionClient(cfg),
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
+		SiteBadge:    NewSiteBadgeClient(cfg),
 		Thread:       NewThreadClient(cfg),
 		ThreadView:   NewThreadViewClient(cfg),
 		ThreadWatch:  NewThreadWatchClient(cfg),
@@ -494,9 +500,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.HeldPost, c.Identity, c.Invite, c.MailNote, c.Message, c.ModLog,
 		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section, c.Session,
-		c.Setting, c.Thread, c.ThreadView, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload,
-		c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
-		c.WagerOption,
+		c.Setting, c.SiteBadge, c.Thread, c.ThreadView, c.ThreadWatch, c.Tip,
+		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
+		c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -512,9 +518,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.HeldPost, c.Identity, c.Invite, c.MailNote, c.Message, c.ModLog,
 		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section, c.Session,
-		c.Setting, c.Thread, c.ThreadView, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload,
-		c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
-		c.WagerOption,
+		c.Setting, c.SiteBadge, c.Thread, c.ThreadView, c.ThreadWatch, c.Tip,
+		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
+		c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -601,6 +607,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Session.mutate(ctx, m)
 	case *SettingMutation:
 		return c.Setting.mutate(ctx, m)
+	case *SiteBadgeMutation:
+		return c.SiteBadge.mutate(ctx, m)
 	case *ThreadMutation:
 		return c.Thread.mutate(ctx, m)
 	case *ThreadViewMutation:
@@ -6987,6 +6995,139 @@ func (c *SettingClient) mutate(ctx context.Context, m *SettingMutation) (Value, 
 	}
 }
 
+// SiteBadgeClient is a client for the SiteBadge schema.
+type SiteBadgeClient struct {
+	config
+}
+
+// NewSiteBadgeClient returns a client for the SiteBadge from the given config.
+func NewSiteBadgeClient(c config) *SiteBadgeClient {
+	return &SiteBadgeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `sitebadge.Hooks(f(g(h())))`.
+func (c *SiteBadgeClient) Use(hooks ...Hook) {
+	c.hooks.SiteBadge = append(c.hooks.SiteBadge, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `sitebadge.Intercept(f(g(h())))`.
+func (c *SiteBadgeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SiteBadge = append(c.inters.SiteBadge, interceptors...)
+}
+
+// Create returns a builder for creating a SiteBadge entity.
+func (c *SiteBadgeClient) Create() *SiteBadgeCreate {
+	mutation := newSiteBadgeMutation(c.config, OpCreate)
+	return &SiteBadgeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SiteBadge entities.
+func (c *SiteBadgeClient) CreateBulk(builders ...*SiteBadgeCreate) *SiteBadgeCreateBulk {
+	return &SiteBadgeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SiteBadgeClient) MapCreateBulk(slice any, setFunc func(*SiteBadgeCreate, int)) *SiteBadgeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SiteBadgeCreateBulk{err: fmt.Errorf("calling to SiteBadgeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SiteBadgeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SiteBadgeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SiteBadge.
+func (c *SiteBadgeClient) Update() *SiteBadgeUpdate {
+	mutation := newSiteBadgeMutation(c.config, OpUpdate)
+	return &SiteBadgeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SiteBadgeClient) UpdateOne(_m *SiteBadge) *SiteBadgeUpdateOne {
+	mutation := newSiteBadgeMutation(c.config, OpUpdateOne, withSiteBadge(_m))
+	return &SiteBadgeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SiteBadgeClient) UpdateOneID(id int) *SiteBadgeUpdateOne {
+	mutation := newSiteBadgeMutation(c.config, OpUpdateOne, withSiteBadgeID(id))
+	return &SiteBadgeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SiteBadge.
+func (c *SiteBadgeClient) Delete() *SiteBadgeDelete {
+	mutation := newSiteBadgeMutation(c.config, OpDelete)
+	return &SiteBadgeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SiteBadgeClient) DeleteOne(_m *SiteBadge) *SiteBadgeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SiteBadgeClient) DeleteOneID(id int) *SiteBadgeDeleteOne {
+	builder := c.Delete().Where(sitebadge.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SiteBadgeDeleteOne{builder}
+}
+
+// Query returns a query builder for SiteBadge.
+func (c *SiteBadgeClient) Query() *SiteBadgeQuery {
+	return &SiteBadgeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSiteBadge},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SiteBadge entity by its id.
+func (c *SiteBadgeClient) Get(ctx context.Context, id int) (*SiteBadge, error) {
+	return c.Query().Where(sitebadge.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SiteBadgeClient) GetX(ctx context.Context, id int) *SiteBadge {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SiteBadgeClient) Hooks() []Hook {
+	return c.hooks.SiteBadge
+}
+
+// Interceptors returns the client interceptors.
+func (c *SiteBadgeClient) Interceptors() []Interceptor {
+	return c.inters.SiteBadge
+}
+
+func (c *SiteBadgeClient) mutate(ctx context.Context, m *SiteBadgeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SiteBadgeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SiteBadgeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SiteBadgeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SiteBadgeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SiteBadge mutation op: %q", m.Op())
+	}
+}
+
 // ThreadClient is a client for the Thread schema.
 type ThreadClient struct {
 	config
@@ -9923,18 +10064,18 @@ type (
 		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner,
 		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote,
 		Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
-		PostRevision, Reaction, Report, Salvage, Section, Session, Setting, Thread,
-		ThreadView, ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame,
-		UserToken, Wager, WagerBet, WagerOption []ent.Hook
+		PostRevision, Reaction, Report, Salvage, Section, Session, Setting, SiteBadge,
+		Thread, ThreadView, ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge,
+		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
 		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
 		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner,
 		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote,
 		Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
-		PostRevision, Reaction, Report, Salvage, Section, Session, Setting, Thread,
-		ThreadView, ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame,
-		UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
+		PostRevision, Reaction, Report, Salvage, Section, Session, Setting, SiteBadge,
+		Thread, ThreadView, ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge,
+		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

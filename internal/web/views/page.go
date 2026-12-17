@@ -1701,9 +1701,10 @@ type UserData struct {
 
 	ModOf []*ent.Board // 他当版块版主的版块
 
-	Badges   []forum.EarnedBadge // 拿到的勋章（资料卡上那一排和勋章标签）
-	Holders  map[string]int      // 勋章标签：每枚勋章有几个人拿到了
-	Progress map[string]int      // 勋章标签：要攒数量的勋章攒到了多少
+	Badges     []forum.EarnedBadge // 拿到的勋章（资料卡上那一排和勋章标签）
+	SiteBadges []forum.Badge       // 勋章标签：站长自己做的勋章
+	Holders    map[string]int      // 勋章标签：每枚勋章有几个人拿到了
+	Progress   map[string]int      // 勋章标签：要攒数量的勋章攒到了多少
 }
 
 // showMod 表示显示版务卡：管理员能改身份，或者版主、管理员能看处罚。

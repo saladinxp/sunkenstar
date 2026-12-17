@@ -477,9 +477,16 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	if err != nil {
 		return err
 	}
+	find, err := s.badgeFinder(ctx, bgs)
+	if err != nil {
+		return err
+	}
 	refs = make([]exportRef, 0, len(bgs))
 	for _, b := range bgs {
 		r := exportRef{Value: b.Badge, CreatedAt: b.CreatedAt}
+		if d, ok := find(b.Badge); ok && d.Site > 0 {
+			r.Value = d.Name // 本站的勋章写名字，代号看不懂
+		}
 		if b.PostID != nil {
 			r.PostID = *b.PostID
 		}

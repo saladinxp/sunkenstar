@@ -1,0 +1,166 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// SiteBadgesPage 是后台的"勋章"页：站长自己做的勋章一枚一张卡，在卡上填名字发给谁；最下面做新的（已经有了几枚时收着）。
+templ SiteBadgesPage(p Page, d SiteBadgesData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "badges")
+			<div class="admin-main sb-admin">
+				<p class="chip-mono">BADGES</p>
+				<h1 class="form-title">{ i18n.T(ctx, "sitebadge.heading") }</h1>
+				<p class="emo-admin-intro">{ i18n.T(ctx, "sitebadge.intro", len(forum.Badges)) }</p>
+				if d.At == 0 && d.Msg != "" {
+					<p class="callout" role="status">{ d.Msg }</p>
+				}
+				for _, b := range d.Items {
+					@siteBadgeCard(d, b)
+				}
+				<details class="card sb-new" id="new-badge" open?={ len(d.Items) == 0 || d.At == 0 && d.formBad() }>
+					<summary>{ i18n.T(ctx, "sitebadge.new") }</summary>
+					@siteBadgeForm(d, forum.Badge{})
+				</details>
+			</div>
+		</div>
+	}
+}
+
+templ siteBadgeCard(d SiteBadgesData, b forum.Badge) {
+	<section class="card sb-card" id={ siteBadgeID(b) } aria-labelledby={ siteBadgeID(b) + "-h" }>
+		<header class="sb-head">
+			@medal(b, 52, true)
+			<div class="sb-title">
+				<h2 id={ siteBadgeID(b) + "-h" }>
+					<span>{ b.Name }</span>
+					<span class={ "bw-tier", "bw-tier-" + b.Tier.String() }>{ tierName(ctx, b.Tier) }</span>
+				</h2>
+				if b.About != "" {
+					<p class="bw-desc">{ b.About }</p>
+				}
+			</div>
+			<details class="act-menu emo-del-menu">
+				<summary class="btn btn-ghost btn-sm emo-del-btn">{ i18n.T(ctx, "sitebadge.delete") }</summary>
+				<div class="act-pop">
+					<p class="act-pop-title">{ i18n.T(ctx, "sitebadge.delete_q", b.Name) }</p>
+					<p>{ i18n.T(ctx, "sitebadge.delete_note", d.Holders[b.Key]) }</p>
+					<form method="post" action={ templ.SafeURL(siteBadgeURL(b.Site, "delete")) }>
+						<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "sitebadge.delete_yes") }</button>
+					</form>
+				</div>
+			</details>
+		</header>
+		if d.At == b.Site && d.Msg != "" {
+			<p class="emo-note" role="status">{ d.Msg }</p>
+		}
+		<form method="post" action={ templ.SafeURL(siteBadgeURL(b.Site, "give")) } class="sb-give">
+			<label for={ siteBadgeID(b) + "-to" }>{ i18n.T(ctx, "sitebadge.give") }</label>
+			<div class="sb-give-row">
+				<input id={ siteBadgeID(b) + "-to" } name="to" type="text" value={ d.giveTo(b) } required placeholder={ i18n.T(ctx, "sitebadge.give_ph") } autocomplete="off" spellcheck="false" autocapitalize="off" aria-invalid?={ d.errAt(ctx, b.Site, "to") != "" }/>
+				<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "sitebadge.give_do") }</button>
+			</div>
+			if e := d.errAt(ctx, b.Site, "to"); e != "" {
+				<p class="field-err">{ e }</p>
+			}
+		</form>
+		<details class="emo-set" open?={ d.At == b.Site && d.formBad() }>
+			<summary>{ i18n.T(ctx, "sitebadge.edit") }</summary>
+			@siteBadgeForm(d, b)
+		</details>
+		if n := d.Holders[b.Key]; n > 0 {
+			if d.Open == b.Site {
+				<div class="sb-people">
+					<p class="sb-people-h">{ holdersText(ctx, n) }</p>
+					<ul>
+						for _, h := range d.People {
+							<li>
+								<a href={ templ.SafeURL(badgesURL(h.User.Username)) }>
+									<span class={ userAv(h.User) + " av-xs" } aria-hidden="true">
+										@face(h.User)
+									</span>
+									<span>{ h.User.Username }</span>
+								</a>
+								<time datetime={ isoTime(h.At) } title={ fullTime(h.At) }>{ h.At.Format("2006-01-02") }</time>
+								<form method="post" action={ templ.SafeURL(siteBadgeURL(b.Site, "take")) }>
+									<input type="hidden" name="user" value={ itoa(h.User.ID) }/>
+									<button class="sb-take" type="submit" data-arm={ i18n.T(ctx, "sitebadge.take_again") } title={ i18n.T(ctx, "sitebadge.take") } aria-label={ i18n.T(ctx, "sitebadge.take_from", h.User.Username) }>
+										<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M6.5 6.5l11 11m0-11-11 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+									</button>
+								</form>
+							</li>
+						}
+					</ul>
+					if n > len(d.People) {
+						<p class="hint">{ i18n.T(ctx, "sitebadge.people_more", len(d.People)) }</p>
+					}
+				</div>
+			} else {
+				<p class="sb-people-link"><a href={ templ.SafeURL(SiteBadgeURL(b.Site, true)) }>{ holdersText(ctx, n) } →</a></p>
+			}
+		}
+	</section>
+}
+
+// siteBadgeForm 做一枚新勋章（b 是空的）或者改一枚。选图案的格子跟着成色变颜色。
+templ siteBadgeForm(d SiteBadgesData, b forum.Badge) {
+	{{ in, id := d.form(b), siteBadgeID(b) }}
+	<form method="post" action={ templ.SafeURL(siteBadgeSave(b.Site)) } enctype="multipart/form-data" class="sb-form" data-once>
+		if d.At == b.Site && d.PicErr != "" {
+			<p class="callout callout-warn" role="alert">{ d.PicErr }</p>
+		}
+		@field(id+"-name", i18n.T(ctx, "sitebadge.name"), i18n.T(ctx, "sitebadge.name_hint", forum.MaxSiteBadgeName), d.errAt(ctx, b.Site, "name")) {
+			<input id={ id + "-name" } name="name" type="text" value={ in.Name } required maxlength={ itoa(forum.MaxSiteBadgeName) } autocomplete="off"/>
+		}
+		@field(id+"-about", i18n.T(ctx, "sitebadge.about"), i18n.T(ctx, "sitebadge.about_hint"), d.errAt(ctx, b.Site, "about")) {
+			<input id={ id + "-about" } name="about" type="text" value={ in.About } maxlength={ itoa(forum.MaxSiteBadgeAbout) } autocomplete="off"/>
+		}
+		<fieldset class="field emo-kinds">
+			<legend>{ i18n.T(ctx, "sitebadge.tier") }</legend>
+			<div class="seg-radio">
+				for _, t := range badgeTiers {
+					<label>
+						<input type="radio" name="tier" value={ t.String() } checked?={ in.Tier == t.String() }/>
+						<span>{ tierName(ctx, t) }</span>
+					</label>
+				}
+			</div>
+			<p class="hint">{ i18n.T(ctx, "sitebadge.tier_hint") }</p>
+		</fieldset>
+		<fieldset class="field emo-kinds">
+			<legend>{ i18n.T(ctx, "sitebadge.glyph") }</legend>
+			<div class="sb-glyphs">
+				for _, g := range forum.BadgeGlyphs {
+					<label title={ i18n.T(ctx, "sitebadge.glyph."+g) }>
+						<input type="radio" name="glyph" value={ g } checked?={ in.Glyph == g } aria-label={ i18n.T(ctx, "sitebadge.glyph."+g) }/>
+						@medal(glyphBadge(g), 40, true)
+					</label>
+				}
+			</div>
+		</fieldset>
+		<div class="field">
+			<label for={ id + "-image" }>{ i18n.T(ctx, "sitebadge.image") }</label>
+			if in.Image != "" {
+				<p class="sb-now">
+					@medal(b, 52, true)
+					<label class="check"><input type="checkbox" name="image_off" value="1"/> { i18n.T(ctx, "sitebadge.image_off") }</label>
+				</p>
+			}
+			<input id={ id + "-image" } name="image" type="file" accept="image/*" disabled?={ !d.Upload }/>
+			if d.Upload {
+				<p class="hint">{ i18n.T(ctx, "sitebadge.image_hint", d.MaxMB) }</p>
+			} else {
+				<p class="hint">{ i18n.T(ctx, "upload.disabled") }</p>
+			}
+		</div>
+		<div class="form-actions">
+			if b.Site == 0 {
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "sitebadge.create") }</button>
+			} else {
+				<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+			}
+		</div>
+	</form>
+}

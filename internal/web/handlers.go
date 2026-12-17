@@ -242,6 +242,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/hero", s.requireAdmin(s.heroSave))
 	mux.HandleFunc("POST /admin/hero/remove", s.requireAdmin(s.heroRemove))
 	mux.HandleFunc("POST /admin/topics", s.requireAdmin(s.topicsSave))
+	mux.HandleFunc("GET /admin/badges", s.requireAdmin(s.siteBadgesAdmin))
+	mux.HandleFunc("POST /admin/badges", s.requireAdmin(s.siteBadgeSave))
+	mux.HandleFunc("POST /admin/badges/{id}", s.requireAdmin(s.siteBadgeSave))
+	mux.HandleFunc("POST /admin/badges/{id}/give", s.requireAdmin(s.siteBadgeGive))
+	mux.HandleFunc("POST /admin/badges/{id}/take", s.requireAdmin(s.siteBadgeTake))
+	mux.HandleFunc("POST /admin/badges/{id}/delete", s.requireAdmin(s.siteBadgeDelete))
 	mux.HandleFunc("GET /admin/emoji", s.requireAdmin(s.emojiAdmin))
 	mux.HandleFunc("POST /admin/emoji/packs", s.requireAdmin(s.emojiPackCreate))
 	mux.HandleFunc("POST /admin/emoji/packs/{id}", s.requireAdmin(s.emojiPackUpdate))
@@ -1200,6 +1206,9 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		d.Tab, d.Page = "levels", 1
 	case "badges":
 		d.Tab, d.Page = "badges", 1
+		if d.SiteBadges, err = s.svc.SiteBadges(ctx); err != nil {
+			return d, err
+		}
 		if d.Holders, err = s.svc.BadgeHolders(ctx); err != nil {
 			return d, err
 		}

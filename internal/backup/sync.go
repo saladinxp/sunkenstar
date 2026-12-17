@@ -78,6 +78,7 @@ import (
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
+	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
@@ -146,6 +147,7 @@ var entityTables = map[string]string{
 	ent.TypeSection:      section.Table,
 	ent.TypeSession:      session.Table,
 	ent.TypeSetting:      setting.Table,
+	ent.TypeSiteBadge:    sitebadge.Table,
 	ent.TypeThread:       thread.Table,
 	ent.TypeThreadView:   threadview.Table,
 	ent.TypeTip:          tip.Table,

@@ -1115,6 +1115,10 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .md-sm .md-ring, .md-sm .md-num { display: none; }
 .md-sm .md-glyph { stroke-width: 2.5; }
 
+/* 站长自己传图的勋章：就是那张图，没拿到时变灰 */
+.md-img { border-radius: 3px; object-fit: contain; }
+.md-img.md-off { opacity: .4; filter: grayscale(1); }
+
 /* 楼层头部名字后面的小勋章（银和金）。手机上地方小，不显示 */
 .post-badges { display: inline-flex; align-items: center; gap: 1px; margin: 0 -2px; padding: 1px 2px; border-radius: var(--r-sm); }
 .post-badges:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
@@ -1175,6 +1179,53 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .nb-new + .nb-new .md { animation-delay: .12s; }
 @keyframes nb-pop { from { opacity: 0; transform: scale(.5) rotate(-30deg); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .nb-new .md { animation: none; } }
+
+/* 后台的"勋章"页：一枚一张卡，填名字发出去；做新的在最下面 */
+.sb-card { margin-bottom: 16px; padding: 16px 18px 14px; scroll-margin-top: calc(var(--head-h) + 20px); }
+.sb-new { padding: 0 18px; }
+.sb-new > summary { display: flex; align-items: center; gap: 8px; margin: 0 -18px; padding: 14px 18px; font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; }
+.sb-new > summary::-webkit-details-marker { display: none; }
+.sb-new > summary::before { content: "+"; display: grid; place-items: center; width: 20px; height: 20px; border-radius: min(var(--r), 6px); background: var(--accent-soft); color: var(--accent); font: 600 15px/1 var(--mono); }
+.sb-new[open] > summary::before { content: "−"; }
+.sb-new > summary:hover { color: var(--accent); }
+.sb-new .sb-form { padding: 4px 0 16px; }
+.sb-head { display: flex; align-items: center; gap: 14px; }
+.sb-title { flex: 1; min-width: 0; }
+.sb-title h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.sb-title .bw-desc { margin-top: 3px; overflow-wrap: anywhere; }
+.sb-card .emo-note { margin: 12px 0 0; }
+.sb-give { margin: 14px 0 12px; }
+.sb-give > label { display: block; margin-bottom: 6px; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.sb-give-row { display: flex; gap: 8px; }
+.sb-give-row input { flex: 1; min-width: 0; }
+.sb-give-row .btn { flex: none; }
+.sb-card .emo-set { margin: 0 -18px; padding: 0 18px; }
+.sb-card .sb-form { padding-top: 14px; }
+.sb-glyphs { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.emo-kinds .sb-glyphs label { position: relative; display: grid; place-items: center; margin: 0; padding: 6px; border: 1px solid transparent; border-radius: var(--r-sm); cursor: pointer; }
+.sb-glyphs label:hover { background: var(--soft); }
+.sb-glyphs label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.sb-glyphs label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sb-glyphs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.sb-form:has([name="tier"][value="silver"]:checked) .sb-glyphs .md { --mc: var(--p-silver); }
+.sb-form:has([name="tier"][value="bronze"]:checked) .sb-glyphs .md { --mc: var(--p-bronze); }
+.sb-now { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; }
+.sb-now .check { margin: 0; font-weight: 400; }
+.sb-people-link { margin: 10px 0 0; font-size: 12.5px; }
+.sb-people-link a { color: var(--ink-3); }
+.sb-people-link a:hover { color: var(--accent); }
+.sb-people { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.sb-people-h { margin: 0 0 8px; color: var(--ink-3); font-size: 12.5px; }
+.sb-people ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sb-people li { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 3px 4px 3px 5px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
+.sb-people li a { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink); }
+.sb-people li a span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-people li a:hover { color: var(--accent); }
+.sb-people time { flex: none; color: var(--ink-3); font: 11px var(--mono); }
+.sb-people form { display: flex; margin: 0; }
+.sb-take { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--ink-3); cursor: pointer; }
+.sb-take:hover { background: var(--soft); color: var(--p-red); }
+.sb-take.armed { background: var(--p-red); color: #fff; }
 /* ---------- 排行榜和今日看点 ---------- */
 /* 首页顶上的"今日看点"：今日话题和今日最佳两张卡，放得下就并排，窄了就上下排；只有一张时占满一行。 */
 /* 话题和最佳楼层并排（只有一样时占满一行），今日沉星在下面占满一行 */
@@ -2153,7 +2204,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .admin-main form.card > .form-actions .hint { display: block; flex: 1 1 240px; margin: 0; font-family: inherit; font-size: 12.5px; line-height: 1.6; overflow-wrap: anywhere; }
 .admin-main form.card > .form-actions > .btn-primary { order: 1; } /* 主要的按钮总在最右边；页面里还是它在前，按回车提交的是它 */
 .admin-main form.card > h2 { margin: 0 0 4px; font: 700 14.5px/1.5 var(--sans); letter-spacing: 0; }
-.admin-main .field label:not(.check), .admin-main .field-label, .admin-main form.card legend { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.admin-main .field label:not(.check), .admin-main .field-label, .admin-main :is(form.card, .sb-form) legend { color: var(--ink); font-size: 13.5px; font-weight: 600; }
 .admin-main form.card .hint { font-size: 12.5px; line-height: 1.6; }
 .admin-main form.card input[type="number"] { width: 120px; max-width: 100%; }
 @media (min-width: 760px) {

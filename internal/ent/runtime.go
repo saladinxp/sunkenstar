@@ -43,6 +43,7 @@ import (
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
+	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
@@ -1201,6 +1202,48 @@ func init() {
 	setting.DefaultUpdatedAt = settingDescUpdatedAt.Default.(func() time.Time)
 	// setting.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	setting.UpdateDefaultUpdatedAt = settingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	sitebadgeFields := schema.SiteBadge{}.Fields()
+	_ = sitebadgeFields
+	// sitebadgeDescName is the schema descriptor for name field.
+	sitebadgeDescName := sitebadgeFields[0].Descriptor()
+	// sitebadge.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	sitebadge.NameValidator = func() func(string) error {
+		validators := sitebadgeDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// sitebadgeDescAbout is the schema descriptor for about field.
+	sitebadgeDescAbout := sitebadgeFields[1].Descriptor()
+	// sitebadge.DefaultAbout holds the default value on creation for the about field.
+	sitebadge.DefaultAbout = sitebadgeDescAbout.Default.(string)
+	// sitebadge.AboutValidator is a validator for the "about" field. It is called by the builders before save.
+	sitebadge.AboutValidator = sitebadgeDescAbout.Validators[0].(func(string) error)
+	// sitebadgeDescGlyph is the schema descriptor for glyph field.
+	sitebadgeDescGlyph := sitebadgeFields[3].Descriptor()
+	// sitebadge.DefaultGlyph holds the default value on creation for the glyph field.
+	sitebadge.DefaultGlyph = sitebadgeDescGlyph.Default.(string)
+	// sitebadge.GlyphValidator is a validator for the "glyph" field. It is called by the builders before save.
+	sitebadge.GlyphValidator = sitebadgeDescGlyph.Validators[0].(func(string) error)
+	// sitebadgeDescImage is the schema descriptor for image field.
+	sitebadgeDescImage := sitebadgeFields[4].Descriptor()
+	// sitebadge.DefaultImage holds the default value on creation for the image field.
+	sitebadge.DefaultImage = sitebadgeDescImage.Default.(string)
+	// sitebadge.ImageValidator is a validator for the "image" field. It is called by the builders before save.
+	sitebadge.ImageValidator = sitebadgeDescImage.Validators[0].(func(string) error)
+	// sitebadgeDescCreatedAt is the schema descriptor for created_at field.
+	sitebadgeDescCreatedAt := sitebadgeFields[5].Descriptor()
+	// sitebadge.DefaultCreatedAt holds the default value on creation for the created_at field.
+	sitebadge.DefaultCreatedAt = sitebadgeDescCreatedAt.Default.(func() time.Time)
 	threadMixin := schema.Thread{}.Mixin()
 	threadMixinFields0 := threadMixin[0].Fields()
 	_ = threadMixinFields0

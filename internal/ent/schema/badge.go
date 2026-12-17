@@ -36,3 +36,20 @@ func (UserBadge) Indexes() []ent.Index {
 		index.Fields("user_id", "badge").Unique(),
 	}
 }
+
+// SiteBadge 是站长自己定的一枚勋章：名字、怎么拿、成色和图案，发给谁由管理员决定。
+// 谁拿到了也记在 user_badges 里，代号是 site-<ID>（见 forum/sitebadges.go）。
+type SiteBadge struct{ ent.Schema }
+
+func (SiteBadge) Fields() []ent.Field {
+	return []ent.Field{
+		field.String("name").MaxLen(48).NotEmpty(),
+		// 怎么拿到，没拿到的人在勋章墙上也看得到。可以不写。
+		field.String("about").MaxLen(400).Default(""),
+		field.Enum("tier").Values("bronze", "silver", "gold").Default("gold"),
+		// glyph 是章面中间画哪个图案（forum.BadgeGlyphs 里的一个）；image 是自己传的图，有它时不画章面。
+		field.String("glyph").MaxLen(20).Default("star"),
+		field.String("image").MaxLen(500).Default(""),
+		field.Time("created_at").Default(now).Immutable(),
+	}
+}

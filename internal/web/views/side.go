@@ -58,6 +58,7 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "boards", URL: "/admin/boards", Label: t("admin.boards_page")},
 			{Key: "front", URL: "/admin/front", Label: t("admin.front")},
 			{Key: "emoji", URL: "/admin/emoji", Label: t("emoji.admin.heading")},
+			{Key: "badges", URL: "/admin/badges", Label: t("sitebadge.heading")},
 			{Key: "points", URL: "/admin/points", Label: t("points.heading")},
 		}},
 		{Key: "join", Title: t("admin.group.join"), Items: []sideItem{

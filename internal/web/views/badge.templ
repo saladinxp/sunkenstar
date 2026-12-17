@@ -5,8 +5,16 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// medal 是一枚勋章：六边形章面、内圈、左半边一道高光、中间的小图。on 为 false 时是没拿到的灰章。
+// medal 是一枚勋章：六边形章面、内圈、左半边一道高光、中间的小图；站长自己传了图的就是那张图。on 为 false 时是没拿到的灰章。
 templ medal(b forum.Badge, size int, on bool) {
+	if b.Image != "" {
+		<img class={ medalClass(b, size, on) + " md-img" } src={ b.Image } width={ itoa(size) } height={ itoa(size) } alt="" loading="lazy" decoding="async"/>
+	} else {
+		@medalPlate(b, size, on)
+	}
+}
+
+templ medalPlate(b forum.Badge, size int, on bool) {
 	<svg class={ medalClass(b, size, on) } width={ itoa(size) } height={ itoa(size) } viewBox="0 0 40 40" aria-hidden="true" focusable="false">
 		<path class="md-plate" d="M20 2.5 35.16 11.25v17.5L20 37.5 4.84 28.75v-17.5z"></path>
 		<path class="md-shine" d="M20 2.5 4.84 11.25v17.5L20 20z"></path>
@@ -57,7 +65,7 @@ templ badgeStrip(d UserData) {
 templ badgeWall(d UserData) {
 	<div class="bw">
 		<p class="bw-sum">
-			<b>{ i18n.T(ctx, "badge.summary", len(d.Badges), len(forum.Badges)) }</b>
+			<b>{ i18n.T(ctx, "badge.summary", len(d.Badges), len(forum.Badges)+len(d.SiteBadges)) }</b>
 			<span class="bw-tiers">
 				<span class="bw-tc bw-tc-gold">{ tierName(ctx, forum.TierGold) } <b>{ itoa(d.tierCount(forum.TierGold)) }</b></span>
 				<span class="bw-tc bw-tc-silver">{ tierName(ctx, forum.TierSilver) } <b>{ itoa(d.tierCount(forum.TierSilver)) }</b></span>
