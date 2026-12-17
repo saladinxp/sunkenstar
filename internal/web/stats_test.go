@@ -130,9 +130,10 @@ func TestStatsPage(t *testing.T) {
 	contains(t, "英文", html, "30 days</a>", "New members", "Sign-ups: 2", "Previous 30 days: 0")
 	notContains(t, "英文", html, "%!")
 
-	// 概况上今天的数字。
+	// 概况上今天的数字、昨天的和 14 天的走势，下面是最新的帖子和新来的人。
 	_, html = e.do(admin, "GET", "/admin", nil, nil)
-	contains(t, "概况", html, "今天 +2", `<a href="/admin/stats">数据统计 →</a>`, "今天来了 0 位访客")
+	contains(t, "概况", html, `<span class="ov-num-name">新注册</span> <b>2</b>`, "一共 2", "昨天 0", "新注册最近 14 天：0 0 0 0 0 0 0 0 0 0 0 0 0 2", `<a class="ov-title" href="/t/1">`, ">bob</b>")
+	notContains(t, "概况", html, "NaN", "%!")
 }
 
 func mustBoard(t *testing.T, e *env) int {

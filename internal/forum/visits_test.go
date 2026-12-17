@@ -208,8 +208,8 @@ func TestStatistics(t *testing.T) {
 		if r.Seen || r.Since != "" || r.VisitPrev {
 			t.Errorf("还没记过访问：%+v", r)
 		}
-		if a, err := s.ActivityToday(ctx); err != nil || a.Users != 1 || a.Threads != 1 || a.Replies != 3 {
-			t.Errorf("今天：%+v %v", a, err)
+		if b := r.Buckets[len(r.Buckets)-1]; !b.Open || b.Users != 1 || b.Threads != 1 || b.Replies != 3 { // 后台概况上"今天"的数字
+			t.Errorf("今天：%+v", b)
 		}
 
 		// 访问：打开次数加起来，人数是平均每天（没人来的算 0，今天没过完不算）；上一段记全了才比。

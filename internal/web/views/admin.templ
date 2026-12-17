@@ -16,8 +16,15 @@ templ AdminPage(p Page, d AdminData) {
 		<div class="admin-wrap">
 			@adminNav(p, "")
 			<div class="admin-main">
-				<p class="chip-mono">CONSOLE</p>
-				<h1 class="form-title">{ i18n.T(ctx, "admin.overview") }</h1>
+				<header class="ov-head">
+					<h1 class="form-title">{ i18n.T(ctx, "admin.overview") }</h1>
+					<nav class="ov-do" aria-label={ i18n.T(ctx, "ov.do") }>
+						<a class="btn btn-sm btn-ghost" href="/admin/notice">{ i18n.T(ctx, "ov.do_notice") }</a>
+						<a class="btn btn-sm btn-ghost" href="/admin/boards/new">{ i18n.T(ctx, "ov.do_board") }</a>
+						<a class="btn btn-sm btn-ghost" href="/admin/invites">{ i18n.T(ctx, "ov.do_invite") }</a>
+						<a class="btn btn-sm btn-ghost" href="/admin/backup">{ i18n.T(ctx, "ov.do_backup") }</a>
+					</nav>
+				</header>
 				if d.Welcome {
 					<div class="callout welcome">
 						<p><b>{ i18n.T(ctx, "admin.welcome") }</b></p>
@@ -29,61 +36,91 @@ templ AdminPage(p Page, d AdminData) {
 						</ul>
 					</div>
 				}
-				if p.OpenReports > 0 {
-					<div class="callout callout-row">
-						<p>{ i18n.T(ctx, "reports.pending", p.OpenReports) }</p>
-						<a class="btn btn-sm btn-primary" href="/admin/reports">{ i18n.T(ctx, "reports.go") } →</a>
+				<div class="ov-todo">
+					@ovTodo("/admin/reports", "flag", i18n.T(ctx, "ov.reports"), p.OpenReports)
+					@ovTodo("/admin/review", "held", i18n.T(ctx, "ov.review"), p.HeldOpen)
+					@ovTodo("#checks", "watch", i18n.T(ctx, "ov.watch"), d.warnings())
+				</div>
+				if d.Days != nil {
+					<div class="ov-nums">
+						for _, m := range d.metrics(ctx) {
+							@ovNum(m)
+						}
 					</div>
 				}
-				if p.HeldOpen > 0 {
-					<div class="callout callout-row">
-						<p>{ i18n.T(ctx, "nav.held_open", p.HeldOpen) }</p>
-						<a class="btn btn-sm btn-primary" href="/admin/review">{ i18n.T(ctx, "reports.go") } →</a>
+				<div class="ov-cols">
+					<div class="ov-main">
+						<section class="card ov-card">
+							<header>
+								<h2>{ i18n.T(ctx, "ov.latest") }</h2>
+								<a href="/admin/posts">{ i18n.T(ctx, "ov.all") } →</a>
+							</header>
+							if len(d.Latest) == 0 {
+								<p class="ov-none">{ i18n.T(ctx, "ov.no_threads") }</p>
+							} else {
+								<ul class="ov-list">
+									for _, t := range d.Latest {
+										{{ w := who(ctx, t, t.Edges.Author) }}
+										<li>
+											@whoAvatar(w, "av-sm")
+											<div>
+												<a class="ov-title" href={ templ.SafeURL(threadURL(t.ID)) }>{ t.Title }</a>
+												<p>
+													@whoName(w, "")
+													<span>{ t.Edges.Board.Name }</span>
+												</p>
+											</div>
+											<time datetime={ isoTime(t.CreatedAt) } title={ fullTime(t.CreatedAt) }>{ i18n.RelTime(ctx, t.CreatedAt) }</time>
+										</li>
+									}
+								</ul>
+							}
+						</section>
+						<section class="card ov-card">
+							<header>
+								<h2>{ i18n.T(ctx, "ov.people") }</h2>
+								<a href="/admin/users">{ i18n.T(ctx, "ov.all") } →</a>
+							</header>
+							if len(d.People) == 0 {
+								<p class="ov-none">{ i18n.T(ctx, "ov.no_people") }</p>
+							} else {
+								<ul class="ov-people">
+									for _, u := range d.People {
+										<li>
+											<a href={ templ.SafeURL(userURL(u.Username)) }>
+												<span class={ userAv(u) + " av-sm" } aria-hidden="true">
+													@face(u)
+												</span>
+												<span>
+													<b>{ u.Username }</b>
+													<time datetime={ isoTime(u.CreatedAt) } title={ fullTime(u.CreatedAt) }>{ i18n.RelTime(ctx, u.CreatedAt) }</time>
+												</span>
+											</a>
+										</li>
+									}
+								</ul>
+							}
+						</section>
 					</div>
-				}
-				<div class="stats">
-					<div class="stat card hud">
-						@label("admin.users", "USERS")
-						<b>{ fmtNum(ctx, d.Stats.Users) }</b>
-						if d.Today != nil {
-							<span class="stat-today">{ i18n.T(ctx, "stats.today_new", fmtExact(d.Today.Users)) }</span>
-						}
-					</div>
-					<div class="stat card hud">
-						@label("admin.threads", "THREADS")
-						<b>{ fmtNum(ctx, d.Stats.Threads) }</b>
-						if d.Today != nil {
-							<span class="stat-today">{ i18n.T(ctx, "stats.today_new", fmtExact(d.Today.Threads)) }</span>
-						}
-					</div>
-					<div class="stat card hud">
-						@label("admin.posts", "POSTS")
-						<b>{ fmtNum(ctx, d.Stats.Posts) }</b>
-						if d.Today != nil {
-							<span class="stat-today">{ i18n.T(ctx, "stats.today_new", fmtExact(d.Today.Threads+d.Today.Replies)) }</span>
-						}
-					</div>
+					<section class="card ov-card ov-checks" id="checks">
+						<header>
+							<h2>{ i18n.T(ctx, "admin.checks") }</h2>
+						</header>
+						<ul class="set-list check-list">
+							for _, c := range d.Checks {
+								<li>
+									<a href={ templ.SafeURL(c.URL) }>
+										<span class={ "mail-dot", "check-" + c.State } aria-hidden="true"></span>
+										<span class="check-what">
+											<b>{ c.Label }</b>
+											<span class={ "set-now", templ.KV("set-warn", c.State == "warn") }>{ c.Text }</span>
+										</span>
+									</a>
+								</li>
+							}
+						</ul>
+					</section>
 				</div>
-				<p class="stats-today">
-					if d.Today != nil {
-						<span>{ i18n.T(ctx, "stats.today_visits", fmtExact(d.Today.Visitors), fmtExact(d.Today.Views), fmtExact(d.Today.Members)) }</span>
-					}
-					<a href="/admin/stats">{ i18n.T(ctx, "stats.heading") } →</a>
-				</p>
-				<div class="section-title">
-					@label("admin.checks", "STATUS")
-				</div>
-				<ul class="card set-list check-list">
-					for _, c := range d.Checks {
-						<li>
-							<a href={ templ.SafeURL(c.URL) }>
-								<span class={ "mail-dot", "check-" + c.State } aria-hidden="true"></span>
-								<b>{ c.Label }</b>
-								<span class={ "set-now", templ.KV("set-warn", c.State == "warn") }>{ c.Text }</span>
-							</a>
-						</li>
-					}
-				</ul>
 				<div class="section-title">
 					@label("admin.modlog", "MOD LOG")
 					if len(d.Logs) > 0 {
@@ -94,6 +131,54 @@ templ AdminPage(p Page, d AdminData) {
 			</div>
 		</div>
 	}
+}
+
+// ovTodo 是一件要处理的事和有几件，点了去处理；没有时淡下去。
+templ ovTodo(url, icon, name string, n int) {
+	<a class={ "card ov-todo-one", "ov-" + icon, templ.KV("has", n > 0) } href={ templ.SafeURL(url) }>
+		<span class="ov-ico">
+			@ovIcon(icon)
+		</span>
+		<span class="ov-what">{ name }</span>
+		if n > 0 {
+			<b>{ fmtExact(n) }</b>
+		} else {
+			<span class="ov-clear">{ i18n.T(ctx, "ov.clear") }</span>
+		}
+	</a>
+}
+
+templ ovIcon(key string) {
+	<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+		switch key {
+			case "flag":
+				<path d="M6 21V4.5M6 5h11.5l-2.3 4 2.3 4H6"></path>
+			case "held":
+				<circle cx="12" cy="12" r="8"></circle>
+				<path d="M12 7.5V12l3 2"></path>
+			default:
+				<path d="M12 4 3.5 19h17ZM12 10v4M12 16.6v.1"></path>
+		}
+	</svg>
+}
+
+// ovNum 是一样今天的数字、昨天的，和最近 14 天的走势。
+templ ovNum(m ovMetric) {
+	<a class="card ov-num" href="/admin/stats">
+		<span class="ov-num-name">{ m.Name }</span>
+		<b>{ m.Today }</b>
+		<svg class="ov-spark" viewBox="0 0 112 34" role="img" aria-label={ m.Aria }>
+			for _, k := range m.Bars {
+				<path class={ templ.KV("is-now", k.Now) } d={ k.Path }></path>
+			}
+		</svg>
+		<small>
+			<span>{ m.Yesterday }</span>
+			if m.Total != "" {
+				<span>{ m.Total }</span>
+			}
+		</small>
+	</a>
 }
 
 // adminPage 是后台一页的外框：左边菜单，右边标题、一句说明和内容。

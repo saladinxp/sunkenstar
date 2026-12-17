@@ -2002,26 +2002,102 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 
 .narrow { max-width: 820px; margin: 0 auto; }
 
-/* 后台：左边是几个大类，这一类里的几页是右边顶上的一行标签；左右两边和页头对齐。账号设置只有五页，左边就是这五页，整块居中。 */
-.admin-wrap { display: grid; grid-template-columns: 176px minmax(0, 1fr); column-gap: 44px; align-items: start; }
-.set-wrap { grid-template-columns: 158px minmax(0, 680px); justify-content: center; }
+/* 后台：左边一块是"找设置"和菜单，现在这一类展开着；右边是标题、说明和内容。账号设置只有五页，左边就是这五页，整块居中。 */
+.admin-wrap { display: grid; grid-template-columns: 212px minmax(0, 1fr); column-gap: 32px; align-items: start; }
+.set-wrap { grid-template-columns: 158px minmax(0, 680px); column-gap: 44px; justify-content: center; }
 .admin-main { min-width: 0; }
 .admin-main [id] { scroll-margin-top: calc(var(--head-h) + 20px); }
-.admin-main > .inv-intro { margin-bottom: 20px; }
-.admin-tabs + .admin-main > .chip-mono { display: none; } /* 上面的标签已经说了是哪一页 */
+.admin-wrap:not(.set-wrap) .admin-main > .chip-mono { display: none; } /* 左边的菜单已经说了是哪一页 */
+.admin-wrap:not(.set-wrap) .form-title { margin: 2px 0 20px; font-family: var(--sans); font-size: 22px; font-weight: 700; letter-spacing: .01em; line-height: 1.4; }
+.admin-wrap:not(.set-wrap) .form-title:has(+ :is(.inv-intro, .emo-admin-intro, .mod-intro)) { margin-bottom: 4px; }
+.admin-main > :is(.inv-intro, .emo-admin-intro, .mod-intro) { max-width: none; margin: 0 0 20px; color: var(--ink-2); font-size: 13.5px; line-height: 1.75; text-wrap: pretty; }
 .side-menu { display: none; }
 .page-nav { position: sticky; top: calc(var(--head-h) + 24px); }
-.admin-nav { grid-row: 1 / span 2; }
-.side-links a { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: var(--r-sm); color: var(--ink-2); font-size: 14px; line-height: 1.5; transition: color .15s, background-color .15s; }
-.side-links a + a { margin-top: 3px; }
+.admin-side { max-height: calc(100vh - var(--head-h) - 48px); padding: 10px; overflow-y: auto; scrollbar-width: thin; }
+.side-links a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-sm); color: var(--ink-2); font-size: 14px; line-height: 1.5; transition: color .15s, background-color .15s; }
+.side-links a + a { margin-top: 2px; }
 .side-links a > span:not([class]) { flex: 1; min-width: 0; }
 .side-links svg { flex: none; opacity: .8; }
 .side-links a:hover { background: var(--soft); color: var(--ink); }
-.side-links a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
-.admin-tabs { display: flex; flex-wrap: wrap; gap: 0 26px; margin-bottom: 26px; border-bottom: 1px solid var(--line); }
-.admin-tabs a { display: inline-flex; align-items: center; margin-bottom: -1px; padding: 6px 1px 11px; border-bottom: 2px solid transparent; color: var(--ink-2); font-size: 14.5px; line-height: 1.5; transition: color .15s, border-color .15s; }
-.admin-tabs a:hover { color: var(--ink); }
-.admin-tabs a.on { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+.side-links a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.side-links a.gap { position: relative; margin-top: 17px; }
+.side-links a.gap::before { content: ""; position: absolute; top: -9px; right: 10px; left: 10px; border-top: 1px solid var(--line); }
+.set-wrap .side-links a { padding: 7px 12px; }
+.set-wrap .side-links a.on { box-shadow: inset 2px 0 0 var(--accent); }
+/* 展开的大类：自己只是字变颜色，底色留给里面选中的那一页 */
+.admin-nav > a.on { background: none; }
+.admin-nav > a.on:hover { background: var(--soft); }
+.admin-sub { margin: 2px 0 4px 18px; padding-left: 11px; border-left: 1px solid var(--line-2); }
+.admin-sub a { padding: 5px 10px; font-size: 13.5px; }
+.admin-sub a + a { margin-top: 1px; }
+.admin-sub a.on { font-weight: 600; }
+.admin-all { display: block; margin-top: 12px; padding: 10px 10px 4px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 12.5px; }
+.admin-all:hover { color: var(--accent); }
+.admin-find { margin: 0 0 10px; }
+.admin-find input { padding: 7px 10px; font-size: 13.5px; }
+.admin-found:empty { display: none; }
+.admin-found:not(:empty) ~ * { display: none; }
+.admin-found .hint { margin: 4px 10px 8px; font-size: 13px; }
+.admin-found ul, .find-card ul { margin: 0; padding: 0; list-style: none; }
+.admin-found a { display: block; padding: 8px 10px; border-radius: var(--r-sm); color: var(--ink); }
+.admin-found a:hover, .admin-found a:focus-visible { background: var(--accent-soft); }
+.admin-found b { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.45; }
+.admin-found small { display: block; color: var(--ink-3); font-size: 12px; line-height: 1.5; }
+.admin-tabs { display: none; }
+/* 全部功能 */
+.find-grid { columns: 380px 2; column-gap: 14px; }
+.find-card { margin-bottom: 14px; padding: 14px 8px 8px; break-inside: avoid; }
+.find-card h2 { display: flex; align-items: center; gap: 9px; margin: 0 10px 6px; font: 700 14.5px/1.5 var(--sans); letter-spacing: 0; }
+.find-card h2 svg { flex: none; color: var(--accent); }
+.find-card a { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 2px 12px; padding: 8px 10px; border-radius: var(--r-sm); color: var(--ink); }
+.find-card a:hover { background: var(--soft); }
+.find-card b { font-size: 13.5px; font-weight: 600; line-height: 1.6; }
+.find-card small { color: var(--ink-3); font-size: 12.5px; line-height: 1.6; }
+/* 概况 */
+.ov-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 16px; }
+.admin-wrap .ov-head .form-title { margin: 0; }
+.ov-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.ov-todo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.ov-todo-one { display: flex; align-items: center; gap: 12px; padding: 12px 16px; color: var(--ink); transition: border-color .15s; }
+.ov-todo-one:hover { border-color: var(--accent-line); }
+.ov-ico { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: var(--r-sm); background: var(--soft); color: var(--ink-3); }
+.ov-what { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; }
+.ov-todo-one b { font-family: var(--num); font-size: 24px; font-weight: var(--num-weight); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.ov-clear { color: var(--ink-3); font-size: 13px; }
+.has .ov-ico { background: color-mix(in srgb, var(--p-red) 12%, transparent); color: var(--p-red); }
+.has.ov-held .ov-ico { background: var(--accent-soft); color: var(--accent); }
+.has.ov-watch .ov-ico { background: color-mix(in srgb, var(--p-orange) 14%, transparent); color: var(--p-orange); }
+.ov-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.ov-num { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 0 14px; padding: 14px 16px 12px; color: var(--ink); transition: border-color .15s; }
+.ov-num:hover { border-color: var(--accent-line); }
+.ov-num-name { grid-column: 1 / -1; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.ov-num b { font-family: var(--num); font-size: 30px; font-weight: var(--num-weight); font-variant-numeric: tabular-nums; line-height: 1.35; }
+.ov-spark { justify-self: end; width: 100%; max-width: 112px; height: auto; margin-bottom: 7px; }
+.ov-spark path { fill: color-mix(in srgb, var(--accent) 38%, var(--card)); }
+.ov-spark .is-now { fill: var(--accent); }
+.ov-num small { display: flex; flex-wrap: wrap; grid-column: 1 / -1; justify-content: space-between; gap: 0 10px; margin-top: 2px; color: var(--ink-3); font-size: 12.5px; }
+.ov-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 14px; align-items: start; }
+.ov-main { display: grid; gap: 14px; min-width: 0; }
+.ov-card { overflow: hidden; }
+.ov-card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.ov-card h2 { margin: 0; font: 700 14.5px/1.5 var(--sans); letter-spacing: 0; }
+.ov-card > header a { color: var(--ink-3); font-size: 12.5px; }
+.ov-card > header a:hover { color: var(--accent); }
+.ov-none { margin: 0; padding: 26px 16px; color: var(--ink-3); font-size: 13.5px; text-align: center; }
+.ov-list, .ov-people { margin: 0; padding: 0; list-style: none; }
+.ov-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 16px; }
+.ov-list li + li { border-top: 1px solid var(--line); }
+.ov-title { display: block; overflow: hidden; color: var(--ink); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ov-title:hover { color: var(--accent); }
+.ov-list p { display: flex; flex-wrap: wrap; gap: 0 10px; margin: 2px 0 0; color: var(--ink-3); font-size: 12.5px; }
+.ov-list p a { color: var(--ink-2); }
+.ov-list time, .ov-people time { color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
+.ov-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); padding: 6px; }
+.ov-people a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-sm); color: var(--ink); }
+.ov-people a:hover { background: var(--soft); }
+.ov-people a > span:last-child { min-width: 0; }
+.ov-people b { display: block; overflow: hidden; font-size: 13.5px; font-weight: 600; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.ov-people time { display: block; }
 @media (max-width: 1000px) {
   .admin-wrap { grid-template-columns: minmax(0, 1fr); max-width: 880px; margin: 0 auto; }
   .set-wrap { max-width: 680px; }
@@ -2034,11 +2110,60 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .side-menu-all { display: inline-flex; flex: none; align-items: center; gap: 7px; color: var(--accent); font-size: 13px; }
   .side-menu-all::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
   .side-menu[open] .side-menu-all::after { margin-top: 3px; transform: rotate(225deg); }
-  .side-menu .side-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; padding: 10px; border-top: 1px solid var(--line); }
+  .side-menu .admin-find { margin: 0; padding: 10px 10px 0; border-top: 1px solid var(--line); }
+  .side-menu .admin-found { padding: 6px 10px 10px; }
+  .side-menu .side-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; padding: 10px; }
   .side-menu .side-links a { margin: 0; padding: 9px 10px; }
+  .side-menu .side-links a.gap::before { display: none; }
   .page-nav.side-tabs, .admin-tabs { position: static; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; border: 0; }
-  .side-tabs a, .admin-tabs a { margin: 0; padding: 5px 13px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); font-size: 13px; }
-  .side-tabs a.on, .admin-tabs a.on { border-color: var(--accent-line); background: var(--accent-soft); box-shadow: none; }
+  .side-tabs a, .admin-tabs a { display: inline-flex; align-items: center; margin: 0; padding: 5px 13px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card); color: var(--ink-2); font-size: 13px; line-height: 1.5; }
+  .side-tabs a.on, .admin-tabs a.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); box-shadow: none; font-weight: 600; }
+}
+@media (max-width: 860px) {
+  .ov-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .ov-todo { gap: 8px; }
+  .ov-todo-one { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; }
+  .ov-ico { width: 30px; height: 30px; }
+  .ov-nums { gap: 8px; }
+  .ov-num { padding: 10px 12px; }
+  .ov-num b { font-size: 25px; }
+  .ov-do { display: none; } /* 手机上菜单和"找设置"更顺手 */
+  .find-card a { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 后台的表单都一个样：一行一件事，左边是名字和说明，右边是要填的；最下面一条放保存。窄屏上叠起来。
+   选择器写得重，是为了盖过各个表单自己的排法，又轻过"选了哪家才显示哪几项"的那些规则。 */
+.admin-main form.card:not(.mg, .mg-find) { --pad: 20px; padding: 18px var(--pad) 0; overflow: clip; }
+.admin-main form.card:not(.mg, .mg-find) > .form-actions { flex-wrap: wrap; justify-content: flex-end; gap: 10px 16px; margin: 18px calc(-1 * var(--pad)) 0; padding: 12px var(--pad); border-top: 1px solid var(--line); background: var(--soft); }
+.admin-main form.card > .form-actions .hint { display: block; flex: 1 1 240px; margin: 0; font-family: inherit; font-size: 12.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.admin-main form.card > .form-actions > .btn-primary { order: 1; } /* 主要的按钮总在最右边；页面里还是它在前，按回车提交的是它 */
+.admin-main form.card > h2 { margin: 0 0 4px; font: 700 14.5px/1.5 var(--sans); letter-spacing: 0; }
+.admin-main .field label:not(.check), .admin-main .field-label, .admin-main form.card legend { color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.admin-main form.card .hint { font-size: 12.5px; line-height: 1.6; }
+.admin-main form.card input[type="number"] { width: 120px; max-width: 100%; }
+@media (min-width: 760px) {
+  .admin-main :is(form.card, .conf-form) :is(.rules-two, .mail-login, .mail-server, .api-new-top, .inv-new-nums, .review-nums, .access-selects, .access-gate), .admin-main form.card.form-grid { display: block; }
+  .admin-main form.card fieldset > legend + .field, .admin-main form.card fieldset > legend + * > .field:first-child { padding-top: 6px; border-top: 0; }
+  .admin-main :is(form.card, .conf-form) :is(.field, .field-group):not(:where(.logo-pair .field, fieldset)) { display: grid; grid-template-columns: 250px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 30px; align-items: start; margin: 0; padding: 14px 0; border-top: 1px solid var(--line); }
+  .admin-main :is(form.card, .conf-form) > :is(.field, .field-group):first-child, .admin-main :is(form.card, .conf-form) > :first-child:not(.field) > .field:first-child, .admin-main :is(form.card, .conf-form) > h2 + div > .field:first-child { padding-top: 0; border-top: 0; }
+  .admin-main :is(form.card, .conf-form) :is(.field, .field-group):not(:where(.logo-pair .field, fieldset)) > :is(label:not(.check), .field-label, .field-head) { grid-row: 1; grid-column: 1; margin: 0; padding-top: 2px; line-height: 1.5; }
+  .admin-main :is(form.card, .conf-form) :is(.field, .field-group):not(:where(.logo-pair .field, fieldset)) > :is(.hint, .field-err) { grid-row: 2; grid-column: 1; margin: 3px 0 0; }
+  .admin-main :is(form.card, .conf-form) :is(.field, .field-group):not(:where(.logo-pair .field, fieldset)) > :not(label:not(.check), .field-label, .field-head, .hint, .field-err) { grid-row: 1 / span 2; grid-column: 2; margin: 0; }
+}
+/* 只有一个开关的那几行：开关和名字在上，说明在下 */
+.admin-main form.card .field:has(> .check:first-child) { display: block; }
+.admin-main form.card .field:has(> .check:first-child) > .hint { margin: 6px 0 0 46px; }
+/* 开关：打开、关掉一样功能的勾选框 */
+.admin-main :is(.hours-switch, .mail-verify, .conf-check, .check:first-child:has(+ .hint)) > input[type="checkbox"] { position: relative; flex: none; width: 36px; height: 20px; margin: 0; border: 1px solid var(--line-2); border-radius: 10px; background: var(--soft); appearance: none; -webkit-appearance: none; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.admin-main :is(.hours-switch, .mail-verify, .conf-check, .check:first-child:has(+ .hint)) > input[type="checkbox"]::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink-3); transition: transform .15s, background-color .15s; }
+.admin-main :is(.hours-switch, .mail-verify, .conf-check, .check:first-child:has(+ .hint)) > input[type="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
+.admin-main :is(.hours-switch, .mail-verify, .conf-check, .check:first-child:has(+ .hint)) > input[type="checkbox"]:checked::before { background: var(--on-accent); transform: translateX(16px); }
+.admin-main :is(.hours-switch, .mail-verify, .conf-check, .check:first-child:has(+ .hint)) > input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .admin-main form.card:not(.mg, .mg-find) { --pad: 14px; padding-top: 14px; }
 }
 
 /* 一览：账号设置首页、后台首页的"运行状况"。每行一件事和它现在的样子，点了去那一页 */
@@ -2050,7 +2175,11 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .set-list b { flex: none; font-size: 14px; font-weight: 600; }
 .set-now { flex: 1; min-width: 0; color: var(--ink-3); font-size: 13px; text-align: right; overflow-wrap: anywhere; }
 .set-warn { color: var(--p-orange); }
-.check-list { margin-bottom: 8px; }
+.check-list { margin: 0; }
+.check-list a { padding: 10px 16px; }
+.check-what { flex: 1; min-width: 0; }
+.check-what b { display: block; font-size: 13.5px; }
+.check-what .set-now { display: block; font-size: 12.5px; line-height: 1.5; text-align: left; }
 .check-list .mail-dot { margin-top: 0; }
 .mail-dot.check-warn { background: var(--p-orange); box-shadow: none; }
 .mail-dot.check-off { background: var(--ink-3); box-shadow: none; opacity: .5; }
@@ -2751,8 +2880,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .pol-tag-custom { border-color: var(--accent-line); color: var(--accent); }
 .pol-view { margin-left: auto; color: var(--ink-2); font-size: 13px; }
 .pol-view:hover { color: var(--accent); }
-.pol-form textarea { width: 100%; min-height: 260px; margin-bottom: 12px; font-family: var(--mono); font-size: 13px; line-height: 1.7; }
-.pol-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pol-form textarea { width: 100%; min-height: 260px; font-family: var(--mono); font-size: 13px; line-height: 1.7; }
 .pk-meta > * { overflow-wrap: anywhere; }
 @media (max-width: 480px) {
   /* 窄屏上一项一行，免得换行以后行首是个点 */
@@ -4127,8 +4255,8 @@ a.post-edited:hover { color: var(--accent); }
 .note-form { margin-top: 16px; }
 .note-form h2 { margin: 0 0 4px; font-size: 16px; }
 .note-form > .hint { margin: 0 0 14px; }
-.note-limit { max-width: 320px; margin-top: 14px; }
-.note-limit input { max-width: 140px; }
+.note-limit { margin-top: 14px; }
+.note-limit input { width: 120px; }
 .mail-form > .mail-fail { margin: 16px 0 0; overflow-wrap: anywhere; }
 #mail-err { scroll-margin-top: 90px; }
 .mail-fail p { margin: 0; }

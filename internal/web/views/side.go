@@ -15,15 +15,16 @@ type sideItem struct {
 	Mark            templ.Component
 }
 
-// sideGroup 是后台菜单里的一个大类：左边一项，Items 是它下面的几页，第一页就是点开大类看到的。
+// sideGroup 是后台菜单里的一个大类，Items 是它下面的几页，第一页就是点开大类看到的。Gap 是和上面的隔开一点。
 type sideGroup struct {
 	Key, Title string
+	Gap        bool
 	Mark       templ.Component
 	Items      []sideItem
 }
 
-// sideNow 是 here 这一页在哪一类里。
-func sideNow(groups []sideGroup, here string) sideGroup {
+// sideNow 是 here 这一页在哪一类里。"全部功能"那一页不在哪一类。
+func sideNow(ctx context.Context, groups []sideGroup, here string) sideGroup {
 	for _, g := range groups {
 		for _, it := range g.Items {
 			if it.Key == here {
@@ -31,18 +32,18 @@ func sideNow(groups []sideGroup, here string) sideGroup {
 			}
 		}
 	}
-	return groups[0]
+	return sideGroup{Key: "find", Title: i18n.T(ctx, "find.heading")}
 }
 
-// adminGroups 是后台的菜单。每一项是单独的一页，加新的后台页面时在这里加一行；一类最多五六页，再多就排不成一行标签了。
+// adminGroups 是后台的菜单。每一项是单独的一页，加新的后台页面时在这里加一行；一类最多五六页，再多菜单就太长了。加了页也要在 i18n 里写 find.<Key>（"找设置"搜的就是它）。
 func adminGroups(ctx context.Context, p Page) []sideGroup {
 	t := func(key string) string { return i18n.T(ctx, key) }
 	return []sideGroup{
-		{Key: "home", Title: t("admin.overview"), Items: []sideItem{
+		{Key: "home", Title: t("admin.group.home"), Items: []sideItem{
 			{Key: "", URL: "/admin", Label: t("admin.overview")},
 			{Key: "stats", URL: "/admin/stats", Label: t("stats.heading")},
 		}},
-		{Key: "mod", Title: t("admin.group.todo"), Mark: reportCount(p), Items: []sideItem{
+		{Key: "mod", Title: t("admin.group.todo"), Gap: true, Mark: reportCount(p), Items: []sideItem{
 			{Key: "reports", URL: "/admin/reports", Label: t("mod.tab.reports"), Mark: openReports(p)},
 			{Key: "queue", URL: "/admin/review", Label: t("mod.tab.review"), Mark: heldOpen(p)},
 			{Key: "bans", URL: "/admin/bans", Label: t("mod.tab.bans")},
@@ -53,7 +54,7 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "posts", URL: "/admin/posts", Label: t("mod.tab.posts")},
 			{Key: "ip", URL: "/admin/ip", Label: t("ipban.heading")},
 		}},
-		{Key: "content", Title: t("admin.group.content"), Items: []sideItem{
+		{Key: "content", Title: t("admin.group.content"), Gap: true, Items: []sideItem{
 			{Key: "boards", URL: "/admin/boards", Label: t("admin.boards_page")},
 			{Key: "front", URL: "/admin/front", Label: t("admin.front")},
 			{Key: "emoji", URL: "/admin/emoji", Label: t("emoji.admin.heading")},
@@ -78,7 +79,7 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "notice", URL: "/admin/notice", Label: t("notice.heading")},
 			{Key: "policies", URL: "/admin/policies", Label: t("policy.admin_heading")},
 		}},
-		{Key: "system", Title: t("admin.group.system"), Mark: updateDot(p), Items: []sideItem{
+		{Key: "system", Title: t("admin.group.system"), Gap: true, Mark: updateDot(p), Items: []sideItem{
 			{Key: "update", URL: "/admin/update", Label: t("admin.update_page"), Mark: updateDot(p)},
 			{Key: "backup", URL: "/admin/backup", Label: t("admin.backup_page")},
 			{Key: "mail", URL: "/admin/mail", Label: t("admin.mail")},
@@ -86,6 +87,55 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "api", URL: "/admin/api", Label: t("api.heading")},
 		}},
 	}
+}
+
+// AdminFound 是"找设置"找到的一类和里面的几页。
+type AdminFound struct {
+	Title string
+	Icon  string
+	Pages []AdminPageHit
+}
+
+// AdminPageHit 是找到的一页，Text 是这一页能做什么。
+type AdminPageHit struct{ URL, Label, Text string }
+
+// FindAdmin 在后台所有页里找：每个词都要在页名、大类或者说明里出现，中文英文都认。q 是空的就全列出来。
+func FindAdmin(ctx context.Context, q string) []AdminFound {
+	terms := strings.Fields(strings.ToLower(q))
+	langs := make([][]sideGroup, len(i18n.Supported))
+	for i, l := range i18n.Supported {
+		langs[i] = adminGroups(i18n.WithLang(ctx, l.Code), Page{})
+	}
+	var out []AdminFound
+	for i, g := range adminGroups(ctx, Page{}) {
+		f := AdminFound{Title: g.Title, Icon: g.Key}
+		for j, it := range g.Items {
+			text := i18n.T(ctx, findTextKey(it.Key))
+			hay := ""
+			for k, l := range i18n.Supported {
+				lg := langs[k][i]
+				hay += strings.ToLower(lg.Title+" "+lg.Items[j].Label+" "+i18n.T(i18n.WithLang(ctx, l.Code), findTextKey(it.Key))) + "\n"
+			}
+			ok := true
+			for _, w := range terms {
+				ok = ok && strings.Contains(hay, w)
+			}
+			if ok {
+				f.Pages = append(f.Pages, AdminPageHit{URL: it.URL, Label: it.Label, Text: text})
+			}
+		}
+		if len(f.Pages) > 0 {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func findTextKey(page string) string {
+	if page == "" {
+		page = "home"
+	}
+	return "find." + page
 }
 
 // modNavKey 是版务页在后台菜单里的哪一项。

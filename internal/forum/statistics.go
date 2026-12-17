@@ -72,15 +72,6 @@ type BoardCount struct {
 // Total 是主题和回帖加起来。
 func (b BoardCount) Total() int { return b.Threads + b.Replies }
 
-// ActivityToday 是今天到现在的数字，后台概况用。
-func (s *Service) ActivityToday(ctx context.Context) (Totals, error) {
-	now := s.Now().In(s.loc())
-	t, err := s.newBetween(ctx, midnight(now), now)
-	v := s.VisitsToday()
-	t.Views, t.Visitors, t.Members = v.Views, v.Visitors, v.Members
-	return t, err
-}
-
 func midnight(t time.Time) time.Time { return dayAfter(t, 0) }
 
 // dayAfter 是 t 那天过了 n 天的零点。

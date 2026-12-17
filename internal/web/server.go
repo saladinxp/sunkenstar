@@ -84,7 +84,6 @@ type Server struct {
 	// 对谁都一样的数据，大家共用一份（见 cache.go）
 	stats    *cache[struct{}, *forum.Stats]
 	figures  *cache[string, *forum.Statistics] // 后台的数据统计，按时间范围
-	activity *cache[struct{}, *forum.Totals]   // 后台概况上今天的数字
 	hot      *cache[struct{}, []*ent.Thread]   // 潮汐风格侧栏的本周热议
 	ranks    *cache[rankKey, *forum.Rankings]
 	today    *cache[int64, *views.TodayData]   // 首页的"今日看点"，键是今天从哪一刻开始
@@ -178,7 +177,6 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		live:         newLiveHub(cfg.LiveMax),
 		stats:        newCache[struct{}, *forum.Stats](sharedTTL, 10, 1),
 		figures:      newCache[string, *forum.Statistics](sharedTTL, 10, len(forum.Spans)),
-		activity:     newCache[struct{}, *forum.Totals](sharedTTL, 10, 1),
 		hot:          newCache[struct{}, []*ent.Thread](sharedTTL, 10, 1),
 		ranks:        newCache[rankKey, *forum.Rankings](sharedTTL, 10, 8),
 		today:        newCache[int64, *views.TodayData](sharedTTL, 10, 2),

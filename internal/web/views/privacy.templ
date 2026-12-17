@@ -186,7 +186,7 @@ templ PoliciesAdminPage(p Page, d PoliciesData) {
 						}
 						<label class="sr-only" for={ "policy-" + row.Name }>{ i18n.T(ctx, "policy."+row.Name) }</label>
 						<textarea id={ "policy-" + row.Name } name="body" rows="14" placeholder={ i18n.T(ctx, "policy.admin_ph") }>{ row.Body }</textarea>
-						<div class="pol-actions">
+						<div class="form-actions">
 							<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
 							<button class="btn btn-ghost" type="button" hidden data-fill={ "#policy-" + row.Name } data-fill-text={ row.Default }>{ i18n.T(ctx, "policy.admin_start") }</button>
 						</div>

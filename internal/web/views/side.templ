@@ -26,11 +26,12 @@ templ sideItems(items []sideItem, here string) {
 	}
 }
 
-// adminNav 是后台的菜单：左边只有几个大类，现在这一类里的几页排在右边顶上。here 是现在在哪一页（见 adminGroups），"" 是概况。
-// 窄屏上大类收成一条能展开的，写着现在在哪一类。两份里总有一份是 display:none，读屏和键盘只碰得到看得见的那一份。
+// adminNav 是后台的菜单。宽屏在左边：顶上"找设置"，下面几个大类，现在这一类展开着，里面的几页缩进一格。here 是现在在哪一页
+// （见 adminGroups），"" 是概况。窄屏上大类收成一条能展开的，写着现在在哪一类，这一类的几页排成一行标签。
+// 两份里总有一份是 display:none，读屏和键盘只碰得到看得见的那一份。
 templ adminNav(p Page, here string) {
 	{{ groups := adminGroups(ctx, p) }}
-	{{ now := sideNow(groups, here) }}
+	{{ now := sideNow(ctx, groups, here) }}
 	<details class="side-menu">
 		<summary>
 			<span class="side-menu-now">
@@ -39,25 +40,107 @@ templ adminNav(p Page, here string) {
 			</span>
 			<span class="side-menu-all">{ i18n.T(ctx, "side.all") }</span>
 		</summary>
+		@adminFind()
 		<nav class="side-links" aria-label={ i18n.T(ctx, "admin.toc") }>
-			@adminKinds(groups, now.Key)
+			@adminKinds(groups, now.Key, "", false)
 		</nav>
 	</details>
-	<nav class="side-links page-nav admin-nav" aria-label={ i18n.T(ctx, "admin.toc") }>
-		@adminKinds(groups, now.Key)
-	</nav>
-	<nav class="admin-tabs" aria-label={ now.Title }>
-		@sideItems(now.Items, here)
-	</nav>
+	<aside class="card page-nav admin-side">
+		@adminFind()
+		<nav class="side-links admin-nav" aria-label={ i18n.T(ctx, "admin.toc") }>
+			@adminKinds(groups, now.Key, here, true)
+		</nav>
+		<a class="admin-all" href="/admin/find">{ i18n.T(ctx, "find.all") }</a>
+	</aside>
+	if len(now.Items) > 0 {
+		<nav class="admin-tabs" aria-label={ now.Title }>
+			@sideItems(now.Items, here)
+		</nav>
+	}
 }
 
-// adminKinds 是几个大类，点了去这一类的第一页。
-templ adminKinds(groups []sideGroup, here string) {
+// adminFind 是"找设置"：边打边在下面列出来，按回车是单独的一页（没开 JS 时也是）。
+templ adminFind() {
+	<form class="admin-find" method="get" action="/admin/find" role="search">
+		<input
+			type="search"
+			name="q"
+			placeholder={ i18n.T(ctx, "find.placeholder") }
+			aria-label={ i18n.T(ctx, "find.placeholder") }
+			autocomplete="off"
+			spellcheck="false"
+			maxlength="60"
+			hx-get="/admin/find"
+			hx-trigger="input changed delay:120ms, search"
+			hx-target="next .admin-found"
+			hx-swap="innerHTML"
+			hx-sync="this:replace"
+		/>
+	</form>
+	<div class="admin-found" role="status"></div>
+}
+
+// AdminFoundList 是边打边列出来的几页。
+templ AdminFoundList(found []AdminFound) {
+	if len(found) == 0 {
+		<p class="hint">{ i18n.T(ctx, "find.none") }</p>
+	} else {
+		<ul>
+			for _, g := range found {
+				for _, x := range g.Pages {
+					<li>
+						<a href={ templ.SafeURL(x.URL) }>
+							<b>{ x.Label }</b>
+							<small>{ x.Text }</small>
+						</a>
+					</li>
+				}
+			}
+		</ul>
+	}
+}
+
+// AdminFindPage 是"全部功能"：后台每一页能做什么，一类一张卡；找东西时只列找到的。
+templ AdminFindPage(p Page, q string, found []AdminFound) {
+	@adminPage(p, "find", "ALL SETTINGS", i18n.T(ctx, "find.heading"), i18n.T(ctx, "find.intro")) {
+		<form class="card mg-find" method="get" action="/admin/find" role="search">
+			<input type="search" name="q" value={ q } placeholder={ i18n.T(ctx, "find.placeholder") } aria-label={ i18n.T(ctx, "find.placeholder") } autocomplete="off" maxlength="60"/>
+			<button class="btn" type="submit">{ i18n.T(ctx, "manage.find") }</button>
+		</form>
+		if len(found) == 0 {
+			<p class="empty">{ i18n.T(ctx, "find.none") }</p>
+		} else {
+			<div class="find-grid">
+				for _, g := range found {
+					<section class="card find-card">
+						<h2>
+							@adminIcon(g.Icon)
+							{ g.Title }
+						</h2>
+						<ul>
+							for _, x := range g.Pages {
+								<li>
+									<a href={ templ.SafeURL(x.URL) }>
+										<b>{ x.Label }</b>
+										<small>{ x.Text }</small>
+									</a>
+								</li>
+							}
+						</ul>
+					</section>
+				}
+			</div>
+		}
+	}
+}
+
+// adminKinds 是几个大类，点了去这一类的第一页。open 时把现在这一类里的几页也列出来。
+templ adminKinds(groups []sideGroup, now, here string, open bool) {
 	for _, g := range groups {
 		<a
 			href={ templ.SafeURL(g.Items[0].URL) }
-			if g.Key == here {
-				class="on"
+			class={ templ.KV("on", g.Key == now), templ.KV("gap", g.Gap) }
+			if g.Key == now {
 				aria-current="true"
 			}
 		>
@@ -67,6 +150,11 @@ templ adminKinds(groups []sideGroup, here string) {
 				@g.Mark
 			}
 		</a>
+		if open && g.Key == now {
+			<div class="admin-sub">
+				@sideItems(g.Items, here)
+			</div>
+		}
 	}
 }
 
@@ -90,6 +178,9 @@ templ adminIcon(key string) {
 				<path d="M10.5 6.5H20M10.5 12H20M10.5 17.5H20M4 6.5l1.2 1.2L7.5 5.4M4 12l1.2 1.2 2.3-2.3M4 17.5l1.2 1.2 2.3-2.3"></path>
 			case "site":
 				<path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5ZM3.5 9h17M9.5 9v10.5"></path>
+			case "find":
+				<circle cx="11" cy="11" r="6.5"></circle>
+				<path d="m16 16 4 4"></path>
 			case "system":
 				<path d="M5 4.5h14A1.5 1.5 0 0 1 20.5 6v4a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 10V6A1.5 1.5 0 0 1 5 4.5ZM5 12.5h14a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18v-4A1.5 1.5 0 0 1 5 12.5ZM7.2 8h.1M7.2 16h.1M11 8h5.5M11 16h5.5"></path>
 		}

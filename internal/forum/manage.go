@@ -48,6 +48,16 @@ type UserRow struct {
 	IP               string    // 那次的 IP
 }
 
+// LatestThreads 是最新的 n 个主题，不管置顶，每个版块的都有。给管理员看的。
+func (s *Service) LatestThreads(ctx context.Context, n int) ([]*ent.Thread, error) {
+	return s.db.Thread.Query().Where(thread.DeletedAtIsNil()).WithBoard().WithAuthor().Order(thread.ByCreatedAt(sql.OrderDesc()), thread.ByID(sql.OrderDesc())).Limit(n).All(ctx)
+}
+
+// Newcomers 是最近注册的 n 个人，不含机器人和注销了的。
+func (s *Service) Newcomers(ctx context.Context, n int) ([]*ent.User, error) {
+	return s.db.User.Query().Where(user.Bot(false), user.DeletedAtIsNil()).Order(user.ByCreatedAt(sql.OrderDesc()), user.ByID(sql.OrderDesc())).Limit(n).All(ctx)
+}
+
 // FindUsers 找用户，返回这一页和一共多少人。只有管理员能用（看得到邮箱和 IP）。
 func (s *Service) FindUsers(ctx context.Context, actor *ent.User, f UserFilter) ([]UserRow, int, error) {
 	if actor == nil || actor.Role != user.RoleAdmin {

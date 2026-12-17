@@ -93,7 +93,7 @@ func (s *Server) statsPage(w http.ResponseWriter, r *http.Request) {
 	if !slices.Contains(forum.Spans, span) {
 		span = forum.Span30Days
 	}
-	st, err := s.figures.get(ctx, span, func(ctx context.Context) (*forum.Statistics, error) { return s.svc.Statistics(ctx, span) })
+	st, err := s.statistics(ctx, span)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -101,15 +101,7 @@ func (s *Server) statsPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, views.StatsPage(s.page(r, i18n.T(ctx, "stats.heading")), st))
 }
 
-// activityToday 是后台概况上今天的数字，读不出来时不显示。
-func (s *Server) activityToday(ctx context.Context) *forum.Totals {
-	t, err := s.activity.get(ctx, struct{}{}, func(ctx context.Context) (*forum.Totals, error) {
-		t, err := s.svc.ActivityToday(ctx)
-		return &t, err
-	})
-	if err != nil {
-		s.log.Warn("数今天的新帖失败", "err", err)
-		return nil
-	}
-	return t
+// statistics 是一段时间的统计，几个人一起看也只数一遍。
+func (s *Server) statistics(ctx context.Context, span string) (*forum.Statistics, error) {
+	return s.figures.get(ctx, span, func(ctx context.Context) (*forum.Statistics, error) { return s.svc.Statistics(ctx, span) })
 }

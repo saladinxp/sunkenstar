@@ -26,10 +26,41 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.AdminPage(s.page(r, i18n.T(ctx, "admin.heading")), views.AdminData{
-		Stats: *stats, Today: s.activityToday(ctx), Logs: logs, Checks: s.adminChecks(r),
+	d := views.AdminData{
+		Stats: *stats, Logs: logs, Checks: s.adminChecks(r),
 		Welcome: r.URL.Query().Get("welcome") == "1", ConfigFile: s.configFile(),
-	}))
+	}
+	if d.Days, err = s.statistics(ctx, forum.Span30Days); err != nil {
+		s.log.Warn("数后台概况的走势失败", "err", err) // 数字那一排不显示，别的照常
+	}
+	if d.Latest, err = s.svc.LatestThreads(ctx, overviewRows); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.People, err = s.svc.Newcomers(ctx, overviewRows); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, views.AdminPage(s.page(r, i18n.T(ctx, "admin.heading")), d))
+}
+
+// overviewRows 是概况上"最新帖子"、"新来的人"各列几个。
+const overviewRows = 6
+
+// adminFind 是"找设置"。边打边找时只回列表，空着就什么都不列（菜单照常显示）。
+func (s *Server) adminFind(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if isHTMX(r) {
+		w.Header().Set("Vary", "HX-Request")
+		if q == "" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		s.render(w, r, http.StatusOK, views.AdminFoundList(views.FindAdmin(ctx, q)))
+		return
+	}
+	s.render(w, r, http.StatusOK, views.AdminFindPage(s.page(r, i18n.T(ctx, "find.heading")), q, views.FindAdmin(ctx, q)))
 }
 
 // adminChecks 是首页上的"运行状况"：几件站长要心里有数的事，点了去那一页。读不到的那一行不显示，不耽误打开后台。

@@ -193,6 +193,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /mode/{mode}", s.setMode)
 	mux.HandleFunc("GET /density/{density}", s.setDensity)
 
+	mux.HandleFunc("GET /admin/find", s.requireAdmin(s.adminFind))
 	mux.HandleFunc("GET /admin/stats", s.requireAdmin(s.statsPage))
 	mux.HandleFunc("GET /admin", s.requireAdmin(s.admin))
 	mux.HandleFunc("GET /admin/boards", s.requireAdmin(s.boardsAdmin))
