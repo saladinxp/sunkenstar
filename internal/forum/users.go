@@ -134,6 +134,7 @@ func (s *Service) insertUser(ctx context.Context, tx *ent.Tx, n int, username, e
 	if err != nil {
 		return nil, err
 	}
+	s.emit(tx, Event{Kind: EventUser, Users: []int{u.ID}})
 	if n < PioneerCount {
 		if err := s.award(ctx, tx, u.ID, BadgePioneer, 0, now); err != nil {
 			return nil, err

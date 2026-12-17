@@ -1201,6 +1201,19 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .sb-give-row .btn { flex: none; }
 .sb-card .emo-set { margin: 0 -18px; padding: 0 18px; }
 .sb-card .sb-form { padding-top: 14px; }
+.hk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.hk-row .hint { flex: 1 1 14em; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.hk-row form { margin: 0; }
+@media (max-width: 640px) { .hk-row .hint { flex-basis: 100%; } }
+.sb-form .hk-events .api-scope { display: grid; margin: 0; }
+.hk-bad { color: var(--p-red); }
+.hk-off .sb-title { opacity: .6; }
+.hk-note { margin: 12px 0 0; overflow-wrap: anywhere; }
+.hk-help { margin-top: 16px; }
+.hk-help > summary::before, .hk-help[open] > summary::before { content: "?"; }
+.hk-help ul { margin: 0; padding: 0 0 16px 1.3em; color: var(--ink-2); font-size: 13.5px; line-height: 1.75; }
+.sb-form .api-one.hk-secret { grid-template-columns: minmax(0, 1fr) auto; margin-top: 0; }
+.hk-secret input { font: 12.5px var(--mono); }
 .sb-glyphs { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
 .emo-kinds .sb-glyphs label { position: relative; display: grid; place-items: center; margin: 0; padding: 6px; border: 1px solid transparent; border-radius: var(--r-sm); cursor: pointer; }
 .sb-glyphs label:hover { background: var(--soft); }

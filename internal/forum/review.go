@@ -245,8 +245,11 @@ func (s *Service) hold(ctx context.Context, author *ent.User, kind heldpost.Kind
 		if threadID > 0 {
 			c.SetThreadID(threadID)
 		}
-		h, err = c.Save(ctx)
-		return err
+		if h, err = c.Save(ctx); err != nil {
+			return err
+		}
+		s.emit(tx, Event{Kind: EventHeld, ID: h.ID})
+		return nil
 	})
 	if err != nil {
 		return err

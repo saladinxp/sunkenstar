@@ -332,6 +332,9 @@ func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, re
 			SetReason(reason).SetNote(truncate(note, 600)).
 			SetCreatedAt(s.Now()).
 			Save(ctx)
+		if err == nil {
+			s.emit(tx, Event{Kind: EventReport, ID: r.ID})
+		}
 		return err
 	})
 	return r, err
@@ -349,11 +352,15 @@ func (s *Service) autoReport(ctx context.Context, tx *ent.Tx, postID int, words 
 	if err != nil || n > 0 {
 		return err
 	}
-	return tx.Report.Create().
+	r, err := tx.Report.Create().
 		SetPostID(postID).SetReason(report.ReasonWords).
 		SetNote(truncate(strings.Join(words, ", "), 600)).
 		SetCreatedAt(s.Now()).
-		Exec(ctx)
+		Save(ctx)
+	if err == nil {
+		s.emit(tx, Event{Kind: EventReport, ID: r.ID})
+	}
+	return err
 }
 
 // ReportedBy 返回 userID 在这些楼层里举报过、还没处理的那些（楼层页上显示"已举报"）。

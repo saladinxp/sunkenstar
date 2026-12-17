@@ -1,0 +1,139 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// HooksPage 是后台的"群通知"页：一个地址一张卡，最下面加新的。
+templ HooksPage(p Page, d HooksData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "hooks")
+			<div class="admin-main">
+				<p class="chip-mono">WEBHOOK</p>
+				<h1 class="form-title">{ i18n.T(ctx, "hook.heading") }</h1>
+				<p class="emo-admin-intro">{ i18n.T(ctx, "hook.intro") }</p>
+				if d.NoURL {
+					<p class="callout callout-warn">{ i18n.T(ctx, "hook.no_url") }</p>
+				}
+				if d.At == "" && d.Msg != "" {
+					<p class="callout" role="status">{ d.Msg }</p>
+				}
+				for _, w := range d.Items {
+					@hookCard(d, w)
+				}
+				if len(d.Items) < forum.MaxWebhooks {
+					<details class="card sb-new" id="hook-new" open?={ len(d.Items) == 0 || d.bad("") }>
+						<summary>{ i18n.T(ctx, "hook.new") }</summary>
+						@hookForm(d, forum.Webhook{})
+					</details>
+				}
+				<details class="card sb-new hk-help">
+					<summary>{ i18n.T(ctx, "hook.help") }</summary>
+					<ul>
+						<li>{ i18n.T(ctx, "hook.help_cn") }</li>
+						<li>{ i18n.T(ctx, "hook.help_word", d.Site) }</li>
+						<li>{ i18n.T(ctx, "hook.help_en") }</li>
+						<li>{ i18n.T(ctx, "hook.help_dev") }</li>
+					</ul>
+				</details>
+			</div>
+		</div>
+	}
+}
+
+templ hookCard(d HooksData, w forum.Webhook) {
+	{{ id, st := hookDOM(w.ID), d.State[w.ID] }}
+	<section class={ "card", "sb-card", templ.KV("hk-off", w.Off) } id={ id } aria-labelledby={ id + "-h" }>
+		<header class="sb-head">
+			<div class="sb-title">
+				<h2 id={ id + "-h" }>
+					<span>{ w.Name }</span>
+					<span class="tag">{ i18n.T(ctx, "hook.kind."+string(w.Kind())) }</span>
+					if w.Off {
+						<span class="tag">{ i18n.T(ctx, "hook.is_off") }</span>
+					}
+				</h2>
+				<p class="bw-desc">{ hookEvents(ctx, w) }</p>
+			</div>
+			<details class="act-menu emo-del-menu">
+				<summary class="btn btn-ghost btn-sm emo-del-btn">{ i18n.T(ctx, "hook.delete") }</summary>
+				<div class="act-pop">
+					<p class="act-pop-title">{ i18n.T(ctx, "hook.delete_q", w.Name) }</p>
+					<form method="post" action={ templ.SafeURL(hookPost(w.ID, "delete")) }>
+						<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "hook.delete_yes") }</button>
+					</form>
+				</div>
+			</details>
+		</header>
+		if d.At == w.ID && d.Fail != "" {
+			<p class="callout callout-warn hk-note" role="alert">{ d.Fail }</p>
+		} else if d.At == w.ID && d.Msg != "" {
+			<p class="emo-note" role="status">{ d.Msg }</p>
+		}
+		<div class="hk-row">
+			<p class={ "hint", templ.KV("hk-bad", st.Err != "") }>{ hookLast(ctx, st) }</p>
+			<form method="post" action={ templ.SafeURL(hookPost(w.ID, "test")) } data-once>
+				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "hook.test") }</button>
+			</form>
+			<form method="post" action={ templ.SafeURL(hookPost(w.ID, "toggle")) }>
+				<button class="btn btn-ghost btn-sm" type="submit">
+					if w.Off {
+						{ i18n.T(ctx, "hook.turn_on") }
+					} else {
+						{ i18n.T(ctx, "hook.turn_off") }
+					}
+				</button>
+			</form>
+		</div>
+		<details class="emo-set" open?={ d.bad(w.ID) }>
+			<summary>{ i18n.T(ctx, "hook.edit") }</summary>
+			@hookForm(d, w)
+		</details>
+	</section>
+}
+
+templ hookForm(d HooksData, w forum.Webhook) {
+	{{ in, id := d.form(w), hookDOM(w.ID) }}
+	<form method="post" action={ templ.SafeURL(hookPost(w.ID, "")) } class="sb-form" data-once>
+		@field(id+"-name", i18n.T(ctx, "hook.name"), i18n.T(ctx, "hook.name_hint"), d.errAt(ctx, w.ID, "name")) {
+			<input id={ id + "-name" } name="name" type="text" value={ in.Name } required maxlength={ itoa(forum.MaxWebhookName) } autocomplete="off"/>
+		}
+		@field(id+"-url", i18n.T(ctx, "hook.url"), i18n.T(ctx, "hook.url_hint"), d.errAt(ctx, w.ID, "url")) {
+			<input id={ id + "-url" } name="url" type="url" value={ in.URL } required placeholder="https://" autocomplete="off" spellcheck="false"/>
+		}
+		<fieldset class="field api-scopes hk-events">
+			<legend>{ i18n.T(ctx, "hook.events") }</legend>
+			for _, e := range forum.WebhookEvents {
+				<label class="api-scope">
+					<input type="checkbox" name="event" value={ e } checked?={ hookOn(in, e) }/>
+					<span>
+						<b>{ i18n.T(ctx, "hook.event."+e) }</b>
+						<span class="hint">{ i18n.T(ctx, "hook.event."+e+"_hint") }</span>
+					</span>
+				</label>
+			}
+			if e := d.errAt(ctx, w.ID, "events"); e != "" {
+				<p class="field-err">{ e }</p>
+			}
+		</fieldset>
+		if w.ID != "" && !w.Kind().Chat() {
+			<div class="field">
+				<label for={ id + "-secret" }>{ i18n.T(ctx, "hook.secret") }</label>
+				<div class="api-one hk-secret">
+					<input id={ id + "-secret" } type="text" value={ w.Secret } readonly data-select spellcheck="false" autocomplete="off"/>
+					@apiCopy("#"+id+"-secret", "api.copy")
+				</div>
+				<p class="hint">{ i18n.T(ctx, "hook.secret_hint") }</p>
+			</div>
+		}
+		<div class="form-actions">
+			if w.ID == "" {
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "hook.create") }</button>
+			} else {
+				<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+			}
+		</div>
+	</form>
+}

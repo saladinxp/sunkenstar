@@ -465,6 +465,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		if t.VideoURL != "" {
 			s.emit(tx, Event{Kind: EventVideo, ThreadID: t.ID})
 		}
+		s.emit(tx, Event{Kind: EventThread, ThreadID: t.ID, ActorID: author.ID})
 		p, err := tx.Post.Create().
 			SetThreadID(t.ID).SetAuthorID(author.ID).SetFloor(1).
 			SetBody(body).SetBodyHTML(r.html).

@@ -2706,6 +2706,12 @@ func FloorURL(threadID, floor int) string { return floorURL(threadID, floor) }
 // ThreadPageURL 是主题第 page 页的地址（给 web 包重定向用）。
 func ThreadPageURL(threadID, page int) string { return threadPageURL(threadID, page) }
 
+// ThreadURL 是主题的地址。
+func ThreadURL(id int) string { return threadURL(id) }
+
+// AuthorName 是主题 t 里的用户 u 显示的名字：匿名主题里是代号，注销了的是"已注销用户"。
+func AuthorName(ctx context.Context, t *ent.Thread, u *ent.User) string { return who(ctx, t, u).Name }
+
 // UserURL 是个人主页的地址。
 func UserURL(name string) string { return userURL(name) }
 

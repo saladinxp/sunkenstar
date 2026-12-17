@@ -1,0 +1,124 @@
+package forum
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/hook"
+	"sunkenstar/internal/i18n"
+)
+
+// Webhook：有新帖、有人举报时，往站长填的地址发一条，群机器人或者自己写的程序收。
+// 存在设置里（JSON），跟着备份和搬家走。什么时候发、发什么见 web/webhooks.go，各家的格式见 hook 包。
+
+const (
+	webhooksKey = "webhooks"
+
+	MaxWebhooks    = 10
+	MaxWebhookName = 30
+	maxWebhookURL  = 1000
+)
+
+// 能选的几件事。名字也是 JSON 里的 event，别人的程序认它，定了就不改。
+const (
+	HookThread = "thread.created"  // 有新主题
+	HookPost   = "post.created"    // 有新回帖（楼中楼不算）
+	HookUser   = "user.registered" // 有人注册
+	HookReport = "report.created"  // 有人举报，或者敏感词、AI 自动举报
+	HookHeld   = "held.created"    // 有帖子等审核
+	HookPing   = "ping"            // 后台点"试一下"
+)
+
+// WebhookEvents 是能选的几件事，后台按这个顺序列。
+var WebhookEvents = []string{HookThread, HookPost, HookUser, HookReport, HookHeld}
+
+// Webhook 是一个要通知的地方。
+type Webhook struct {
+	ID     string   `json:"id"`
+	Name   string   `json:"name"`
+	URL    string   `json:"url"`
+	Secret string   `json:"secret"` // 签名用的密钥，新建时生成
+	Events []string `json:"events"`
+	Off    bool     `json:"off,omitempty"`
+}
+
+// Kind 是收消息的是哪一家。
+func (w Webhook) Kind() hook.Kind { return hook.KindOf(w.URL) }
+
+// Wants 说明要不要通知它这件事。
+func (w Webhook) Wants(event string) bool { return !w.Off && slices.Contains(w.Events, event) }
+
+// Webhooks 是全部要通知的地方。有缓存，常读也不要紧。
+func (s *Service) Webhooks(ctx context.Context) (ws []Webhook, err error) {
+	err = s.loadJSON(ctx, webhooksKey, &ws)
+	return ws, err
+}
+
+// SaveWebhook 新建（ID 是空的）或者修改一个。密钥只在新建时生成，改的时候留着原来的。只有管理员能做。
+func (s *Service) SaveWebhook(ctx context.Context, actor *ent.User, w Webhook) (Webhook, error) {
+	if actor == nil || actor.Role != user.RoleAdmin {
+		return w, ErrForbidden
+	}
+	ws, err := s.Webhooks(ctx)
+	if err != nil {
+		return w, err
+	}
+	w.Name = strings.Join(strings.Fields(w.Name), " ")
+	w.URL = strings.TrimSpace(w.URL)
+	w.Events = slices.DeleteFunc(slices.Clone(WebhookEvents), func(e string) bool { return !slices.Contains(w.Events, e) })
+	fe := FormError{}
+	if w.Name == "" || utf8.RuneCountInString(w.Name) > MaxWebhookName {
+		fe["name"] = i18n.With("err.hook_name", strconv.Itoa(MaxWebhookName))
+	}
+	if len(w.URL) > maxWebhookURL || !hook.CheckURL(w.URL) {
+		fe["url"] = "err.hook_url"
+	}
+	if len(w.Events) == 0 {
+		fe["events"] = "err.hook_events"
+	}
+	if w.ID == "" && len(ws) >= MaxWebhooks {
+		fe["name"] = i18n.With("err.hook_many", strconv.Itoa(MaxWebhooks))
+	}
+	if len(fe) > 0 {
+		return w, fe
+	}
+	ws = slices.Clone(ws)
+	if w.ID == "" {
+		w.ID, w.Secret = randomHex(6), randomHex(24)
+		ws = append(ws, w)
+	} else {
+		i := slices.IndexFunc(ws, func(x Webhook) bool { return x.ID == w.ID })
+		if i < 0 {
+			return w, ErrNotFound
+		}
+		w.Secret = ws[i].Secret
+		ws[i] = w
+	}
+	return w, s.saveJSON(ctx, actor, webhooksKey, ws, false)
+}
+
+// DeleteWebhook 删掉一个。
+func (s *Service) DeleteWebhook(ctx context.Context, actor *ent.User, id string) error {
+	ws, err := s.Webhooks(ctx)
+	if err != nil {
+		return err
+	}
+	left := slices.DeleteFunc(slices.Clone(ws), func(x Webhook) bool { return x.ID == id })
+	if len(left) == len(ws) {
+		return ErrNotFound
+	}
+	return s.saveJSON(ctx, actor, webhooksKey, left, len(left) == 0)
+}
+
+func randomHex(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b) // 不会失败，系统没有随机数时直接崩掉
+	return hex.EncodeToString(b)
+}

@@ -377,12 +377,13 @@ func (s *Service) judge(ctx context.Context, tx *ent.Tx, t *ent.Thread, p *ent.P
 	if v.Kind != ai.Spam && v.Kind != ai.Rule {
 		return aicheck.StatusOk, nil
 	}
-	err := tx.Report.Create().
+	r, err := tx.Report.Create().
 		SetPostID(p.ID).SetReason(report.ReasonAi).SetNote(truncate(v.Reason, 600)).SetCreatedAt(s.Now()).
-		Exec(ctx)
+		Save(ctx)
 	if err != nil {
 		return "", err
 	}
+	s.emit(tx, Event{Kind: EventReport, ID: r.ID})
 	if v.Kind != ai.Spam || set.Act != AIHide {
 		return aicheck.StatusFlagged, nil
 	}

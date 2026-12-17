@@ -78,6 +78,7 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "site", URL: "/admin/site", Label: t("admin.site_page")},
 			{Key: "links", URL: "/admin/links", Label: t("links.heading")},
 			{Key: "notice", URL: "/admin/notice", Label: t("notice.heading")},
+			{Key: "hooks", URL: "/admin/webhooks", Label: t("hook.heading")},
 			{Key: "policies", URL: "/admin/policies", Label: t("policy.admin_heading")},
 		}},
 		{Key: "system", Title: t("admin.group.system"), Gap: true, Mark: updateDot(p), Items: []sideItem{

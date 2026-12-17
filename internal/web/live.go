@@ -147,6 +147,7 @@ func (s *Server) onEvent(e forum.Event) {
 	case forum.EventCheck:
 		s.kickAI()
 	}
+	s.hooks.offer(e)
 }
 
 // liveStream 是 GET /live?t=主题 ID。游客只能订阅主题；登录的人同时订阅自己的通知。

@@ -1,0 +1,602 @@
+package web
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/hook"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/web/views"
+)
+
+// ---- Webhook：有新帖、有举报时通知别处 ----
+//
+// 业务层的事件（事务提交以后）放进 in，后台一个任务一件件看：有没有人要、内容是什么，再放进每个地址自己的队。
+// 每个地址一个任务，按先后一条条发，一个地址慢或者挂了不耽误别的。没送到的歇一会儿再试；一直送不到的地址，
+// 后面的只试一次，通了再照旧。都在内存里：程序重启时还没发的就不发了，要一条不漏的程序用接口去对。
+//
+// 只说游客看得到的：不是谁都能看的版块里的帖子不发；匿名帖写代号；剧透和回复可见的内容不带。
+
+const (
+	hookIn    = 1000 // 还没看的事件最多攒多少
+	hookQueue = 200  // 一个地址最多攒多少条，满了丢最早的
+	hookText  = 120  // 群消息里带正文开头的多少个字
+	hookLong  = 500  // JSON 里带多少个字
+)
+
+type hookHub struct {
+	in      chan forum.Event
+	client  *http.Client
+	retries []time.Duration               // 没送到时隔多久再试
+	gap     func(hook.Kind) time.Duration // 两条之间隔多久
+	mu      sync.Mutex
+	base    context.Context // StartBackground 给的
+	lines   map[string]*hookLine
+}
+
+// hookLine 是一个地址排着的消息和最近的情况。
+type hookLine struct {
+	wait    []hook.Message
+	running bool
+	bad     bool // 上一条怎么试都没送到
+	state   views.HookState
+}
+
+func newHookHub() *hookHub {
+	return &hookHub{
+		in: make(chan forum.Event, hookIn), client: hook.NewClient(), lines: map[string]*hookLine{},
+		retries: []time.Duration{10 * time.Second, time.Minute}, gap: hook.Kind.Gap,
+	}
+}
+
+// SetHookPace 换掉重试和两条之间隔多久（测试里不用真等）。
+func (s *Server) SetHookPace(retries []time.Duration, gap time.Duration) {
+	s.hooks.retries, s.hooks.gap = retries, func(hook.Kind) time.Duration { return gap }
+}
+
+// offer 收下一件事，不等。攒满了就丢掉：不能让发帖的人等着。
+func (h *hookHub) offer(e forum.Event) {
+	if hookEvent(e.Kind) == "" {
+		return
+	}
+	select {
+	case h.in <- e:
+	default:
+	}
+}
+
+func hookEvent(k forum.EventKind) string {
+	switch k {
+	case forum.EventThread:
+		return forum.HookThread
+	case forum.EventReply:
+		return forum.HookPost
+	case forum.EventUser:
+		return forum.HookUser
+	case forum.EventReport:
+		return forum.HookReport
+	case forum.EventHeld:
+		return forum.HookHeld
+	}
+	return ""
+}
+
+// hookLoop 在后台一件件看有没有人要。
+func (s *Server) hookLoop(ctx context.Context) {
+	h := s.hooks
+	h.mu.Lock()
+	h.base = ctx
+	h.mu.Unlock()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case e := <-h.in:
+			if err := s.hookOne(ctx, e); err != nil && ctx.Err() == nil {
+				s.log.Error("Webhook：读内容失败", "event", hookEvent(e.Kind), "err", err)
+			}
+		}
+	}
+}
+
+func (s *Server) hookOne(ctx context.Context, e forum.Event) error {
+	event := hookEvent(e.Kind)
+	ws, err := s.svc.Webhooks(ctx)
+	if err != nil {
+		return err
+	}
+	ws = slices.DeleteFunc(slices.Clone(ws), func(w forum.Webhook) bool { return !w.Wants(event) })
+	if len(ws) == 0 {
+		return nil
+	}
+	ctx = views.WithAnon(i18n.WithLang(ctx, s.ext().cfg.Lang), nil, s.svc.ThreadAliases)
+	data, text, err := s.hookData(ctx, e)
+	if err != nil || data == nil {
+		return err
+	}
+	m, err := s.hookMessage(ctx, event, data, text)
+	if err != nil {
+		return err
+	}
+	for _, w := range ws {
+		s.hooks.push(s, w.ID, m)
+	}
+	return nil
+}
+
+// 发出去的 JSON。字段定了就只加不改，别人的程序认着它们。
+type (
+	hookBody struct {
+		Event string    `json:"event"`
+		ID    string    `json:"id"`
+		Time  time.Time `json:"time"`
+		Site  hookSite  `json:"site"`
+		Data  any       `json:"data"`
+	}
+	hookSite struct {
+		Name string `json:"name"`
+		URL  string `json:"url"`
+	}
+	hookThing struct {
+		Thread *hookThreadData `json:"thread,omitempty"`
+		Post   *hookPostData   `json:"post,omitempty"`
+		User   *hookUserData   `json:"user,omitempty"`
+		Report *hookReportData `json:"report,omitempty"`
+		Held   *hookHeldData   `json:"held,omitempty"`
+		Ping   string          `json:"ping,omitempty"`
+	}
+	hookThreadData struct {
+		ID        int       `json:"id"`
+		Title     string    `json:"title"`
+		URL       string    `json:"url"`
+		Board     hookBoard `json:"board"`
+		Author    string    `json:"author"`
+		Anonymous bool      `json:"anonymous"`
+		CreatedAt time.Time `json:"created_at"`
+	}
+	hookBoard struct {
+		Slug string `json:"slug"`
+		Name string `json:"name"`
+	}
+	hookPostData struct {
+		ID        int       `json:"id"`
+		Floor     int       `json:"floor"`
+		URL       string    `json:"url"`
+		Author    string    `json:"author"`
+		Excerpt   string    `json:"excerpt"`
+		CreatedAt time.Time `json:"created_at"`
+	}
+	hookUserData struct {
+		ID        int       `json:"id"`
+		Name      string    `json:"name"`
+		URL       string    `json:"url"`
+		CreatedAt time.Time `json:"created_at"`
+	}
+	hookReportData struct {
+		ID     int    `json:"id"`
+		Reason string `json:"reason"` // spam、abuse、illegal、other、words、ai
+		Note   string `json:"note"`
+		URL    string `json:"url"` // 后台处理举报的地方
+	}
+	hookHeldData struct {
+		ID   int    `json:"id"`
+		Kind string `json:"kind"` // thread、reply、comment
+		URL  string `json:"url"`  // 后台审核的地方
+	}
+)
+
+// hookURL 是站内地址 path 的完整地址；没设置对外地址时是空的（这时候没有请求，不知道域名）。
+func (s *Server) hookURL(path string) string {
+	if s.cfg.BaseURL == "" {
+		return ""
+	}
+	return strings.TrimRight(s.cfg.BaseURL, "/") + path
+}
+
+func (s *Server) hookSiteName(ctx context.Context) string {
+	if n := s.site().Name; n != "" {
+		return n
+	}
+	return i18n.T(ctx, "site.name")
+}
+
+func (s *Server) hookMessage(ctx context.Context, event string, data *hookThing, text string) (hook.Message, error) {
+	b := make([]byte, 12)
+	_, _ = rand.Read(b)
+	m := hook.Message{ID: hex.EncodeToString(b), Event: event}
+	site := s.hookSiteName(ctx)
+	js, err := json.Marshal(hookBody{Event: event, ID: m.ID, Time: s.svc.Now().UTC(), Site: hookSite{Name: site, URL: s.hookURL("")}, Data: data})
+	// 钉钉要求消息里有约定的词，每条都以站名开头，站长把站名填成关键词就行。
+	m.JSON, m.Text = js, "【"+site+"】"+text
+	return m, err
+}
+
+// hookData 是一件事的内容和写给人看的一段话。游客看不到的、已经删掉的不说，返回 nil。
+func (s *Server) hookData(ctx context.Context, e forum.Event) (*hookThing, string, error) {
+	gone := func(err error) bool {
+		return errors.Is(err, forum.ErrNotFound) || errors.Is(err, forum.ErrLogin) || errors.Is(err, forum.ErrForbidden) || ent.IsNotFound(err)
+	}
+	switch e.Kind {
+	case forum.EventThread, forum.EventReply:
+		if s.closed(ctx).On {
+			return nil, "", nil // 关站维护时游客什么都看不到
+		}
+		t, err := s.svc.ThreadFor(ctx, e.ThreadID, nil)
+		if gone(err) {
+			return nil, "", nil
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		p, err := s.svc.PostAt(ctx, t.ID, max(e.Floor, 1))
+		if gone(err) || err == nil && p.DeletedAt != nil {
+			return nil, "", nil
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		d := &hookThing{Thread: s.hookThread(ctx, t), Post: s.hookPost(ctx, t, p)}
+		line := i18n.T(ctx, "hook.text.thread", d.Thread.Title, d.Post.Author, d.Thread.Board.Name)
+		if e.Kind == forum.EventReply {
+			line = i18n.T(ctx, "hook.text.post", d.Post.Author, d.Thread.Title, p.Floor)
+		}
+		return d, joinLines(line, views.Excerpt(p.BodyHTML, hookText), d.Post.URL), nil
+
+	case forum.EventUser:
+		u, err := s.svc.DB().User.Get(ctx, e.Users[0])
+		if gone(err) {
+			return nil, "", nil
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		d := &hookThing{User: &hookUserData{ID: u.ID, Name: u.Username, URL: s.hookURL(views.UserURL(u.Username)), CreatedAt: u.CreatedAt}}
+		return d, joinLines(i18n.T(ctx, "hook.text.user", u.Username), d.User.URL), nil
+
+	case forum.EventReport:
+		r, err := s.svc.DB().Report.Get(ctx, e.ID)
+		if gone(err) {
+			return nil, "", nil
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		d := &hookThing{Report: &hookReportData{ID: r.ID, Reason: string(r.Reason), Note: r.Note, URL: s.hookURL("/admin/reports")}}
+		line := i18n.T(ctx, "hook.text.report_hidden")
+		// 不是谁都能看的版块里的、已经删掉的，只说有新举报，不说是哪个帖子。
+		p, t, err := s.svc.PostFor(ctx, r.PostID, nil)
+		if err != nil && !gone(err) {
+			return nil, "", err
+		}
+		if err == nil && t.DeletedAt == nil && p.DeletedAt == nil {
+			d.Thread, d.Post = s.hookThread(ctx, t), s.hookPost(ctx, t, p)
+			line = i18n.T(ctx, "hook.text.report", t.Title, p.Floor)
+		}
+		why := i18n.T(ctx, "report.reason."+string(r.Reason))
+		if r.Reason == report.ReasonOther {
+			why = r.Note
+		} else if r.Note != "" {
+			why = i18n.T(ctx, "hook.text.why", why, r.Note)
+		}
+		return d, joinLines(line, why, d.Report.URL), nil
+
+	case forum.EventHeld:
+		h, err := s.svc.DB().HeldPost.Get(ctx, e.ID)
+		if gone(err) {
+			return nil, "", nil
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		d := &hookThing{Held: &hookHeldData{ID: h.ID, Kind: string(h.Kind), URL: s.hookURL("/admin/review")}}
+		// 内容还没人看过，不往外发：只说是新主题、回帖还是楼中楼，回的是哪个主题。
+		if h.ThreadID != nil {
+			t, err := s.svc.ThreadFor(ctx, *h.ThreadID, nil)
+			if err != nil && !gone(err) {
+				return nil, "", err
+			}
+			if err == nil {
+				d.Thread = s.hookThread(ctx, t)
+			}
+		}
+		line := i18n.T(ctx, "hook.text.held_"+string(h.Kind))
+		if d.Thread != nil {
+			line = i18n.T(ctx, "hook.text.held_in", line, d.Thread.Title)
+		}
+		return d, joinLines(line, d.Held.URL), nil
+	}
+	return nil, "", nil
+}
+
+func (s *Server) hookThread(ctx context.Context, t *ent.Thread) *hookThreadData {
+	d := &hookThreadData{ID: t.ID, Title: t.Title, URL: s.hookURL(views.ThreadURL(t.ID)), Anonymous: t.Anonymous,
+		Author: views.AuthorName(ctx, t, t.Edges.Author), CreatedAt: t.CreatedAt}
+	if b := t.Edges.Board; b != nil {
+		d.Board = hookBoard{Slug: b.Slug, Name: b.Name}
+	}
+	return d
+}
+
+func (s *Server) hookPost(ctx context.Context, t *ent.Thread, p *ent.Post) *hookPostData {
+	u := p.Edges.Author
+	if u == nil {
+		u, _ = s.svc.DB().User.Get(ctx, p.AuthorID)
+	}
+	return &hookPostData{ID: p.ID, Floor: p.Floor, URL: s.hookURL(views.FloorURL(t.ID, p.Floor)),
+		Author: views.AuthorName(ctx, t, u), Excerpt: views.Excerpt(p.BodyHTML, hookLong), CreatedAt: p.CreatedAt}
+}
+
+func joinLines(lines ...string) string {
+	return strings.Join(slices.DeleteFunc(lines, func(l string) bool { return l == "" }), "\n")
+}
+
+// push 把一条放进 id 这个地址的队里，没有任务在发就开一个。
+func (h *hookHub) push(s *Server, id string, m hook.Message) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.base == nil || h.base.Err() != nil {
+		return
+	}
+	l := h.line(id)
+	if len(l.wait) >= hookQueue {
+		l.wait = l.wait[1:]
+		l.state.Dropped++
+	}
+	l.wait = append(l.wait, m)
+	if l.running {
+		return
+	}
+	l.running = true
+	go s.hookRun(h.base, id, l)
+}
+
+func (h *hookHub) line(id string) *hookLine {
+	l := h.lines[id]
+	if l == nil {
+		l = &hookLine{}
+		h.lines[id] = l
+	}
+	return l
+}
+
+// hookRun 把一个地址排着的发完。每次都读一遍现在的设置：发着的时候可能改了地址、停了、删了。
+func (s *Server) hookRun(ctx context.Context, id string, l *hookLine) {
+	h := s.hooks
+	for {
+		ws, err := s.svc.Webhooks(ctx)
+		i := slices.IndexFunc(ws, func(w forum.Webhook) bool { return w.ID == id })
+		h.mu.Lock()
+		if err != nil || i < 0 || ws[i].Off || ctx.Err() != nil {
+			l.wait = nil
+		}
+		if len(l.wait) == 0 {
+			l.wait, l.running = nil, false
+			if err == nil && i < 0 {
+				delete(h.lines, id) // 删掉了
+			}
+			h.mu.Unlock()
+			return
+		}
+		w := ws[i]
+		n := w.Kind().Batch(l.wait)
+		ms := slices.Clone(l.wait[:n])
+		l.wait = l.wait[n:]
+		tries := h.retries
+		if l.bad {
+			tries = nil
+		}
+		h.mu.Unlock()
+
+		err = hook.Send(ctx, h.client, userAgent, w.URL, w.Secret, ms)
+		for _, wait := range tries {
+			var e *hook.Error
+			if err == nil || !errors.As(err, &e) || !e.Retry || !pause(ctx, max(wait, e.Wait)) {
+				break
+			}
+			err = hook.Send(ctx, h.client, userAgent, w.URL, w.Secret, ms)
+		}
+		if ctx.Err() != nil {
+			continue // 要退出了，回到开头收尾
+		}
+		h.note(id, err, n)
+		if err != nil {
+			s.log.Warn("Webhook 没送到", "name", w.Name, "event", ms[0].Event, "err", err)
+		}
+		pause(ctx, h.gap(w.Kind()))
+	}
+}
+
+// note 记下最近一次送到没有，后台那页上看。
+func (h *hookHub) note(id string, err error, n int) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	l := h.line(id)
+	l.bad = err != nil
+	l.state.At, l.state.Err = time.Now(), ""
+	if err != nil {
+		l.state.Err = err.Error()
+	} else {
+		l.state.Sent += n
+	}
+}
+
+// pause 等一会儿，程序要退出时马上返回 false。
+func pause(ctx context.Context, d time.Duration) bool {
+	if d <= 0 {
+		return ctx.Err() == nil
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// ---- 后台的"群通知和 Webhook"页 ----
+
+func (s *Server) hooksAdmin(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	s.renderHooks(w, r, http.StatusOK, func(d *views.HooksData) {
+		d.At = q.Get("at")
+		switch done := q.Get("done"); done {
+		case "new", "save", "delete", "on", "off", "sent":
+			d.Msg = i18n.T(r.Context(), "hook.done_"+done)
+		}
+		if !slices.ContainsFunc(d.Items, func(x forum.Webhook) bool { return x.ID == d.At }) {
+			d.At = ""
+		}
+	})
+}
+
+func (s *Server) renderHooks(w http.ResponseWriter, r *http.Request, status int, fill func(*views.HooksData)) {
+	ctx := r.Context()
+	ws, err := s.svc.Webhooks(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d := views.HooksData{Items: ws, NoURL: s.cfg.BaseURL == "", Site: s.siteName(r), State: map[string]views.HookState{}}
+	s.hooks.mu.Lock()
+	for _, x := range ws {
+		if l := s.hooks.lines[x.ID]; l != nil {
+			st := l.state
+			st.Waiting = len(l.wait)
+			d.State[x.ID] = st
+		}
+	}
+	s.hooks.mu.Unlock()
+	fill(&d)
+	w.Header().Set("Cache-Control", "no-store") // 页面上有密钥
+	s.render(w, r, status, views.HooksPage(s.page(r, i18n.T(ctx, "hook.heading")), d))
+}
+
+func hookDone(w http.ResponseWriter, r *http.Request, id, done string) {
+	q := url.Values{"done": {done}}
+	to := "/admin/webhooks?"
+	if id != "" {
+		q.Set("at", id)
+		http.Redirect(w, r, to+q.Encode()+"#hook-"+id, http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, to+q.Encode(), http.StatusSeeOther)
+}
+
+// hookSave 新建 POST /admin/webhooks，或者修改 POST /admin/webhooks/{id}。
+func (s *Server) hookSave(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	id := r.PathValue("id")
+	in := forum.Webhook{ID: id, Name: r.PostForm.Get("name"), URL: r.PostForm.Get("url"), Events: r.PostForm["event"]}
+	if id != "" {
+		old, ok := s.hookByID(w, r, id)
+		if !ok {
+			return
+		}
+		in.Off = old.Off
+	}
+	x, err := s.svc.SaveWebhook(ctx, currentUser(ctx), in)
+	var fe forum.FormError
+	switch {
+	case errors.As(err, &fe):
+		s.renderHooks(w, r, http.StatusUnprocessableEntity, func(d *views.HooksData) { d.At, d.In, d.Errors = id, in, fe })
+	case err != nil:
+		s.handleErr(w, r, err)
+	default:
+		s.log.Info("管理员改了 Webhook", "user", currentUser(ctx).Username, "name", x.Name, "kind", x.Kind())
+		done := "save"
+		if id == "" {
+			done = "new"
+		}
+		hookDone(w, r, x.ID, done)
+	}
+}
+
+func (s *Server) hookByID(w http.ResponseWriter, r *http.Request, id string) (forum.Webhook, bool) {
+	ws, err := s.svc.Webhooks(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return forum.Webhook{}, false
+	}
+	i := slices.IndexFunc(ws, func(x forum.Webhook) bool { return x.ID == id })
+	if i < 0 {
+		s.notFound(w, r)
+		return forum.Webhook{}, false
+	}
+	return ws[i], true
+}
+
+// hookToggle 停用、启用 POST /admin/webhooks/{id}/toggle。
+func (s *Server) hookToggle(w http.ResponseWriter, r *http.Request) {
+	x, ok := s.hookByID(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	x.Off = !x.Off
+	if _, err := s.svc.SaveWebhook(ctx, currentUser(ctx), x); err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	done := "on"
+	if x.Off {
+		done = "off"
+	}
+	hookDone(w, r, x.ID, done)
+}
+
+// hookTest 马上发一条试试 POST /admin/webhooks/{id}/test，等它回了再说送到没有。
+func (s *Server) hookTest(w http.ResponseWriter, r *http.Request) {
+	x, ok := s.hookByID(w, r, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	text := i18n.T(i18n.WithLang(ctx, s.ext().cfg.Lang), "hook.text.ping")
+	m, err := s.hookMessage(ctx, forum.HookPing, &hookThing{Ping: text}, text)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	err = hook.Send(ctx, s.hooks.client, userAgent, x.URL, x.Secret, []hook.Message{m})
+	s.hooks.note(x.ID, err, 1)
+	if err != nil {
+		s.renderHooks(w, r, http.StatusOK, func(d *views.HooksData) {
+			d.At, d.Fail = x.ID, i18n.T(ctx, "hook.failed", err.Error())
+		})
+		return
+	}
+	hookDone(w, r, x.ID, "sent")
+}
+
+func (s *Server) hookDelete(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id := r.PathValue("id")
+	if err := s.svc.DeleteWebhook(ctx, currentUser(ctx), id); err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	s.hooks.mu.Lock()
+	if l := s.hooks.lines[id]; l != nil && !l.running {
+		delete(s.hooks.lines, id)
+	}
+	s.hooks.mu.Unlock()
+	s.log.Info("管理员删了 Webhook", "user", currentUser(ctx).Username, "id", id)
+	hookDone(w, r, "", "delete")
+}

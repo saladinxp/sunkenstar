@@ -1,0 +1,263 @@
+package web_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/hook"
+)
+
+// hookSink 是收通知的程序，status 是它回什么。
+type hookSink struct {
+	*httptest.Server
+	got    chan hookGot
+	status atomic.Int32
+}
+
+type hookGot struct {
+	head http.Header
+	raw  []byte
+	v    map[string]any
+}
+
+func newHookSink(t *testing.T) *hookSink {
+	k := &hookSink{got: make(chan hookGot, 100)}
+	k.status.Store(200)
+	k.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		g := hookGot{head: r.Header}
+		g.raw, _ = io.ReadAll(r.Body)
+		_ = json.Unmarshal(g.raw, &g.v)
+		w.WriteHeader(int(k.status.Load()))
+		k.got <- g
+	}))
+	t.Cleanup(k.Close)
+	return k
+}
+
+func (k *hookSink) next(t *testing.T, what string) hookGot {
+	t.Helper()
+	select {
+	case g := <-k.got:
+		return g
+	case <-time.After(10 * time.Second):
+		t.Fatalf("%s：没收到通知", what)
+		return hookGot{}
+	}
+}
+
+func (g hookGot) at(path string) any {
+	var v any = g.v
+	for _, k := range strings.Split(path, ".") {
+		m, _ := v.(map[string]any)
+		v = m[k]
+	}
+	return v
+}
+
+func (g hookGot) want(t *testing.T, what string, kv ...any) {
+	t.Helper()
+	for i := 0; i < len(kv); i += 2 {
+		if got := g.at(kv[i].(string)); got != kv[i+1] {
+			t.Errorf("%s：%s 是 %v，应为 %v", what, kv[i], got, kv[i+1])
+		}
+	}
+}
+
+func hookThreadID(t *testing.T, path string) int {
+	t.Helper()
+	id, err := strconv.Atoi(strings.TrimPrefix(path, "/t/"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+var hookIDRe = regexp.MustCompile(`id="hook-([0-9a-f]{12})"`)
+
+func TestWebhooks(t *testing.T) {
+	const site = "http://forum.example.com"
+	e := newEnvArgs(t, "--base-url", site)
+	e.web.SetHookPace([]time.Duration{5 * time.Millisecond, 5 * time.Millisecond}, 0)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	e.web.StartBackground(ctx)
+	k := newHookSink(t)
+	admin, cat := regUser(t, e, "站长"), regUser(t, e, "阿猫")
+
+	res, _ := e.do(cat, "GET", "/admin/webhooks", nil, nil)
+	expect(t, res, 403)
+	res, _ = e.do(cat, "POST", "/admin/webhooks", url.Values{"name": {"x"}, "url": {k.URL}, "event": {forum.HookPost}}, nil)
+	expect(t, res, 403)
+	res, html := e.do(admin, "POST", "/admin/webhooks", url.Values{"name": {"我的程序"}, "url": {"http://example.com/x"}, "event": {forum.HookPost}}, nil)
+	expect(t, res, 422)
+	contains(t, "地址不对", html, "只有本机和内网的可以用 http://", `value="我的程序"`, `value="http://example.com/x"`, `value="post.created" checked`)
+	notContains(t, "留着勾的", html, `value="thread.created" checked`)
+
+	all := url.Values{"name": {"我的程序"}, "url": {k.URL + "/in?key=SECRETKEY"}, "event": forum.WebhookEvents}
+	res, _ = e.do(admin, "POST", "/admin/webhooks", all, nil)
+	expect(t, res, 303)
+	res, html = e.do(admin, "GET", strings.SplitN(res.Header.Get("Location"), "#", 2)[0], nil, nil)
+	expect(t, res, 200)
+	contains(t, "加好了", html, "加好了", "我的程序", "这次启动以来还没发过", "签名密钥")
+	if res.Header.Get("Cache-Control") != "no-store" {
+		t.Error("页面上有密钥，不该让浏览器存")
+	}
+	id := hookIDRe.FindStringSubmatch(html)[1]
+	ws, _ := e.svc.Webhooks(ctx)
+	secret := ws[0].Secret
+
+	// 发一条试试
+	res, _ = e.do(admin, "POST", "/admin/webhooks/"+id+"/test", nil, nil)
+	expect(t, res, 303)
+	g := k.next(t, "试发")
+	g.want(t, "试发", "event", "ping", "site.url", site)
+	if g.head.Get("X-SunkenStar-Signature") != hook.Sign(secret, g.raw) || g.head.Get("X-SunkenStar-Delivery") != g.v["id"] || !strings.HasPrefix(g.head.Get("User-Agent"), "SunkenStar/") {
+		t.Errorf("请求头不对：%v", g.head)
+	}
+	k.status.Store(410)
+	res, html = e.do(admin, "POST", "/admin/webhooks/"+id+"/test", nil, nil)
+	expect(t, res, 200)
+	contains(t, "没送到", html, "没送到：410")
+	k.next(t, "试发没成")
+	k.status.Store(200)
+
+	// 新主题、回帖、注册
+	res, _ = e.do(cat, "POST", "/new", url.Values{"board": {"1"}, "title": {"大家好 <b>"}, "body": {"第一次来 ||剧透的话||"}}, nil)
+	expect(t, res, 303)
+	th := strings.SplitN(res.Header.Get("Location"), "#", 2)[0]
+	g = k.next(t, "新主题")
+	g.want(t, "新主题", "event", "thread.created", "data.thread.title", "大家好 <b>", "data.thread.url", site+th, "data.thread.author", "阿猫", "data.post.floor", 1.0)
+	if s, _ := g.at("data.post.excerpt").(string); !strings.HasPrefix(s, "第一次来") || strings.Contains(s, "剧透的话") {
+		t.Errorf("开头一段：%q", s)
+	}
+	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"欢迎"}}, nil)
+	expect(t, res, 303)
+	k.next(t, "回帖").want(t, "回帖", "event", "post.created", "data.post.author", "站长", "data.post.excerpt", "欢迎", "data.post.floor", 2.0)
+	dog := regUser(t, e, "阿狗")
+	g = k.next(t, "注册")
+	g.want(t, "注册", "event", "user.registered", "data.user.name", "阿狗")
+	if strings.Contains(string(g.raw), "@") {
+		t.Errorf("不能带邮箱：%s", g.raw)
+	}
+
+	// 举报
+	op, _ := e.svc.PostAt(ctx, hookThreadID(t, th), 1)
+	res, _ = e.do(dog, "POST", "/p/"+strconv.Itoa(op.ID)+"/report", url.Values{"reason": {"spam"}, "note": {"像广告"}}, nil)
+	expect(t, res, 303)
+	k.next(t, "举报").want(t, "举报", "event", "report.created", "data.report.reason", "spam", "data.report.note", "像广告", "data.report.url", site+"/admin/reports", "data.thread.title", "大家好 <b>")
+
+	// 匿名版块写代号；只有登录才能看的版块不说
+	for _, b := range []url.Values{
+		{"slug": {"hole"}, "name": {"树洞"}, "color": {"plum"}, "anonymous": {"1"}},
+		{"slug": {"inner"}, "name": {"内部"}, "color": {"plum"}, "view_access": {"members"}},
+	} {
+		res, _ = e.do(admin, "POST", "/admin/boards", b, nil)
+		expect(t, res, 303)
+	}
+	bs, _ := e.svc.Boards(ctx)
+	board := map[string]string{}
+	for _, b := range bs {
+		board[b.Slug] = strconv.Itoa(b.ID)
+	}
+	res, _ = e.do(dog, "POST", "/new", url.Values{"board": {board["inner"]}, "title": {"内部的事"}, "body": {"别往外说"}}, nil)
+	expect(t, res, 303)
+	inner := strings.SplitN(res.Header.Get("Location"), "#", 2)[0]
+	op, _ = e.svc.PostAt(ctx, hookThreadID(t, inner), 1)
+	res, _ = e.do(cat, "POST", "/p/"+strconv.Itoa(op.ID)+"/report", url.Values{"reason": {"abuse"}}, nil)
+	expect(t, res, 303)
+	g = k.next(t, "内部版块里的举报") // 内部的新主题没有通知，下一条就是举报
+	g.want(t, "内部版块里的举报", "event", "report.created", "data.thread", nil, "data.post", nil)
+	if strings.Contains(string(g.raw), "内部") || strings.Contains(string(g.raw), "别往外说") {
+		t.Errorf("内部版块的内容出去了：%s", g.raw)
+	}
+	res, _ = e.do(dog, "POST", "/new", url.Values{"board": {board["hole"]}, "title": {"悄悄说"}, "body": {"一件事"}}, nil)
+	expect(t, res, 303)
+	g = k.next(t, "匿名主题")
+	g.want(t, "匿名主题", "event", "thread.created", "data.thread.anonymous", true)
+	if strings.Contains(string(g.raw), "阿狗") || g.at("data.post.author") == "" {
+		t.Errorf("匿名主题要写代号：%s", g.raw)
+	}
+
+	// 等审核的只说有，不带内容
+	res, _ = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"all"}, "posts": {"3"}, "days": {"0"}}, nil)
+	expect(t, res, 303)
+	res, _ = e.do(cat, "POST", "/new", url.Values{"board": {"1"}, "title": {"没审过的标题"}, "body": {"没审过的正文"}}, nil)
+	expect(t, res, 303)
+	g = k.next(t, "等审核")
+	g.want(t, "等审核", "event", "held.created", "data.held.kind", "thread", "data.held.url", site+"/admin/review")
+	if strings.Contains(string(g.raw), "没审过") {
+		t.Errorf("没审过的内容出去了：%s", g.raw)
+	}
+
+	// 对方出错会再试，编号不变；试完还不行就记下来，后面的只试一次
+	k.status.Store(500)
+	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"对方挂了"}}, nil)
+	expect(t, res, 303)
+	first := k.next(t, "第一次")
+	for range 2 {
+		if g := k.next(t, "再试"); g.v["id"] != first.v["id"] {
+			t.Error("重发的编号变了")
+		}
+	}
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) { // 收到第三次以后，这边记下来要一小会儿
+		if _, html = e.do(admin, "GET", "/admin/webhooks", nil, nil); strings.Contains(html, "没送到：500") {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("页面上应该写着没送到")
+		}
+	}
+	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"还挂着"}}, nil)
+	expect(t, res, 303)
+	k.next(t, "还挂着")
+	k.status.Store(200)
+	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"好了"}}, nil)
+	expect(t, res, 303)
+	k.next(t, "好了").want(t, "好了", "data.post.excerpt", "好了")
+	if logs := e.logs.String(); strings.Contains(logs, "SECRETKEY") || strings.Contains(logs, secret) || !strings.Contains(logs, "Webhook 没送到") {
+		t.Error("日志里不能有地址和密钥，要有没送到")
+	}
+
+	// 停用以后不发，启用又发；改名字不影响密钥；删掉
+	other := newHookSink(t) // 一直开着的另一个：它收到了，说明这件事已经看过了
+	res, _ = e.do(admin, "POST", "/admin/webhooks", url.Values{"name": {"另一个"}, "url": {other.URL}, "event": {forum.HookPost}}, nil)
+	expect(t, res, 303)
+	res, _ = e.do(admin, "POST", "/admin/webhooks/"+id+"/toggle", nil, nil)
+	expect(t, res, 303)
+	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"停用时的"}}, nil)
+	expect(t, res, 303)
+	other.next(t, "停用时的").want(t, "停用时的", "data.post.excerpt", "停用时的")
+	res, _ = e.do(admin, "POST", "/admin/webhooks/"+id, url.Values{"name": {"新名字"}, "url": {k.URL}, "event": {forum.HookPost}}, nil)
+	expect(t, res, 303)
+	_, html = e.do(admin, "GET", "/admin/webhooks", nil, nil)
+	contains(t, "改了名字还是停用的", html, "新名字", "停用中", secret)
+	res, _ = e.do(admin, "POST", "/admin/webhooks/"+id+"/toggle", nil, nil)
+	expect(t, res, 303)
+	res, _ = e.do(admin, "POST", th+"/reply", url.Values{"body": {"又启用了"}}, nil)
+	expect(t, res, 303)
+	k.next(t, "又启用了").want(t, "又启用了", "data.post.excerpt", "又启用了")
+	res, _ = e.do(admin, "POST", "/admin/webhooks/"+id+"/delete", nil, nil)
+	expect(t, res, 303)
+	res, html = e.do(admin, "GET", res.Header.Get("Location"), nil, nil)
+	expect(t, res, 200)
+	contains(t, "删掉了", html, "删掉了。")
+	notContains(t, "删掉了", html, "新名字")
+	res, _ = e.do(admin, "POST", "/admin/webhooks/"+id+"/test", nil, nil)
+	expect(t, res, 404)
+	select {
+	case g := <-k.got:
+		t.Errorf("多发了一条：%s", g.raw)
+	default:
+	}
+}

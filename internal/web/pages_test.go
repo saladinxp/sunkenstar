@@ -46,7 +46,7 @@ func TestAdminMenu(t *testing.T) {
 		}
 		pages = append(pages, tabs...)
 	}
-	if len(pages) != 32 || len(of) != 32 {
+	if len(pages) != 33 || len(of) != 33 {
 		t.Fatalf("一共有 %d 页：%v", len(pages), pages)
 	}
 	for _, p := range pages {
@@ -91,7 +91,7 @@ func TestAdminFind(t *testing.T) {
 	res, html := e.do(admin, "GET", "/admin/find", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "全部功能", html, "<html", "发帖规则", `<a href="/admin/captcha">`, `<a href="/admin/api">`)
-	if n := strings.Count(html, "<small>"); n != 32 {
+	if n := strings.Count(html, "<small>"); n != 33 {
 		t.Errorf("全部功能列了 %d 页", n)
 	}
 	for q, want := range map[string]string{
