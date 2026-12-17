@@ -25,7 +25,7 @@ func (e *env) heroPost(c *http.Client, fields map[string]string, file []byte) (*
 	fw, _ := mw.CreateFormFile("file", map[bool]string{true: "", false: "art.png"}[file == nil])
 	fw.Write(file)
 	// 和浏览器一样，每个字段都发（没填的是空字符串）。
-	for _, k := range []string{"image", "layout", "focus", "credit", "credit_url"} {
+	for _, k := range []string{"image", "layout", "focus", "credit", "credit_url", "tone"} {
 		mw.WriteField(k, fields[k])
 	}
 	mw.Close()
@@ -206,6 +206,31 @@ func TestHeroArtAdmin(t *testing.T) {
 	if _, page = e.do(guest, "GET", "/", nil, nil); !strings.Contains(page, `class="m-art"`) || strings.Contains(page, "m-illust") {
 		t.Fatal("去掉以后首屏应该回到默认图案")
 	}
+	// 底色：默认一直深色；选了跟着白天黑夜，没放插画也管用，去掉插画时留着。
+	if strings.Contains(page, "tone-auto") {
+		t.Fatal("没选过时首屏应该一直是深色")
+	}
+	res, _ = e.heroPost(admin, map[string]string{"tone": "auto"}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if _, page = e.do(guest, "GET", "/", nil, nil); !strings.Contains(page, `class="m-hero tone-auto"`) {
+		t.Fatal("选了跟着白天黑夜，首屏应该带上 tone-auto")
+	}
+	e.heroPost(admin, map[string]string{"image": "https://img.example.com/a.webp", "layout": "side", "focus": "top", "tone": "auto"}, nil)
+	if _, page = e.do(guest, "GET", "/", nil, nil); !strings.Contains(page, `class="m-hero tone-auto has-art art-side focus-top"`) {
+		t.Fatal("有插画时也要带上 tone-auto")
+	}
+	if _, page = e.do(admin, "GET", "/admin/front", nil, nil); !strings.Contains(page, `value="auto" checked`) || !strings.Contains(page, `class="hero-preview art-side focus-top tone-auto"`) {
+		t.Fatal("后台应该显示选着的底色")
+	}
+	e.do(admin, "POST", "/admin/hero/remove", url.Values{}, nil)
+	if art, _ = e.svc.HeroArt(ctx); art.On() || !art.Follow {
+		t.Fatalf("去掉插画时底色应该留着：%+v", art)
+	}
+	e.heroPost(admin, map[string]string{"tone": "dark"}, nil)
+	if art, _ = e.svc.HeroArt(ctx); art.Follow {
+		t.Fatalf("改回一直深色：%+v", art)
+	}
+
 	// 清空地址再保存也是去掉。
 	e.heroPost(admin, map[string]string{"image": "https://img.example.com/a.webp"}, nil)
 	res, _ = e.heroPost(admin, map[string]string{"image": " "}, nil)

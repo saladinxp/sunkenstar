@@ -130,6 +130,8 @@ type HeroArt struct {
 	// Credit 是画师署名，CreditURL 是署名的链接，都可以不填。
 	Credit    string `json:"credit,omitempty"`
 	CreditURL string `json:"credit_url,omitempty"`
+	// Follow 是缪斯首屏的底色跟着白天黑夜变。默认一直是深色的，没放插画时也管用。
+	Follow bool `json:"follow,omitempty"`
 }
 
 // On 表示设置了插画。
@@ -166,7 +168,7 @@ func (s *Service) SetHeroArt(ctx context.Context, actor *ent.User, art HeroArt) 
 		return art, fe
 	}
 	value := ""
-	if art.On() {
+	if art.On() || art.Follow {
 		b, err := json.Marshal(art)
 		if err != nil {
 			return art, err

@@ -352,7 +352,7 @@ templ heroPanel(d HeroForm) {
 			@label("admin.hero", "HERO ART")
 		</div>
 		<div class="card hero-card">
-			<div class={ "hero-preview", templ.KV("art-"+d.Saved.Layout+" focus-"+d.Saved.Focus, d.Saved.On()) }>
+			<div class={ "hero-preview", templ.KV("art-"+d.Saved.Layout+" focus-"+d.Saved.Focus, d.Saved.On()), templ.KV("tone-auto", d.Saved.Follow) }>
 				if d.Saved.On() {
 					<img src={ d.Saved.Image } alt={ i18n.T(ctx, "hero.preview") } decoding="async" referrerpolicy="no-referrer"/>
 				} else {
@@ -399,6 +399,22 @@ templ heroPanel(d HeroForm) {
 					</fieldset>
 				</div>
 				<p class="hint hero-layout-hint">{ i18n.T(ctx, "hero.layout_hint") }</p>
+				<div class="hero-choices">
+					<fieldset class="field">
+						<legend>{ i18n.T(ctx, "hero.tone") }</legend>
+						<div class="seg-radio">
+							<label>
+								<input type="radio" name="tone" value="dark" checked?={ !d.Form.Follow }/>
+								<span>{ i18n.T(ctx, "hero.tone.dark") }</span>
+							</label>
+							<label>
+								<input type="radio" name="tone" value="auto" checked?={ d.Form.Follow }/>
+								<span>{ i18n.T(ctx, "hero.tone.auto") }</span>
+							</label>
+						</div>
+					</fieldset>
+				</div>
+				<p class="hint hero-layout-hint">{ i18n.T(ctx, "hero.tone_hint") }</p>
 				<div class="field-row">
 					@field("hero-credit", i18n.T(ctx, "hero.credit"), "", errText(ctx, d.Errors, "credit")) {
 						<input id="hero-credit" name="credit" type="text" value={ d.Form.Credit } maxlength="60" autocomplete="off"/>

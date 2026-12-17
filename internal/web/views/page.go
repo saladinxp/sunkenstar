@@ -256,8 +256,11 @@ type CheckinNote struct {
 	ErrKey string
 }
 
-// heroClass 是缪斯首屏的类：有插画时加上布局和焦点。
+// heroClass 是缪斯首屏的类：底色跟着白天黑夜时加上 tone-auto，有插画时加上布局和焦点。
 func (d ListData) heroClass(base string) string {
+	if d.Art.Follow {
+		base += " tone-auto"
+	}
 	if !d.Art.On() {
 		return base
 	}

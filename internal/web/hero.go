@@ -43,7 +43,7 @@ func (s *Server) heroSave(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 			switch name := p.FormName(); name {
-			case "image", "layout", "focus", "credit", "credit_url":
+			case "image", "layout", "focus", "credit", "credit_url", "tone":
 				b, err := io.ReadAll(io.LimitReader(p, heroFieldMax))
 				if err != nil {
 					return err
@@ -81,7 +81,7 @@ func (s *Server) heroSave(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, http.ErrNotMultipart):
 		// 不能上传时表单也可能被改成普通的提交方式，照样能用。
 		if err = r.ParseForm(); err == nil {
-			for _, k := range []string{"image", "layout", "focus", "credit", "credit_url"} {
+			for _, k := range []string{"image", "layout", "focus", "credit", "credit_url", "tone"} {
 				vals[k] = r.PostForm.Get(k)
 			}
 		}
@@ -112,6 +112,10 @@ func (s *Server) heroSave(w http.ResponseWriter, r *http.Request) {
 		Focus:     get("focus", cur.Focus),
 		Credit:    get("credit", cur.Credit),
 		CreditURL: get("credit_url", cur.CreditURL),
+		Follow:    cur.Follow,
+	}
+	if v, ok := vals["tone"]; ok {
+		art.Follow = v == "auto"
 	}
 	if img != nil {
 		art.Image = img.URL
@@ -141,7 +145,7 @@ func (s *Server) heroFormError(w http.ResponseWriter, r *http.Request, cur, form
 	})
 }
 
-// heroRemove 去掉首屏插画，布局和焦点留着，下次换图时还是原来的选择。
+// heroRemove 去掉首屏插画，布局、焦点和底色留着，下次换图时还是原来的选择。
 func (s *Server) heroRemove(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(ctx)
@@ -149,7 +153,7 @@ func (s *Server) heroRemove(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.Error("读首屏插画设置失败", "err", err)
 	}
-	if _, err := s.svc.SetHeroArt(ctx, u, forum.HeroArt{Layout: cur.Layout, Focus: cur.Focus}); err != nil {
+	if _, err := s.svc.SetHeroArt(ctx, u, forum.HeroArt{Layout: cur.Layout, Focus: cur.Focus, Follow: cur.Follow}); err != nil {
 		s.handleErr(w, r, err)
 		return
 	}

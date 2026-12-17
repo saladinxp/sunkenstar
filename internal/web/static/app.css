@@ -2383,7 +2383,23 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .mail-res.mail-err { border-color: color-mix(in srgb, var(--p-red) 35%, transparent); background: color-mix(in srgb, var(--p-red) 7%, transparent); }
 .mail-row button.htmx-request, .mail-row button[disabled] { opacity: .6; cursor: progress; }
 
-/* 首屏插画（管理页）：左边预览已经保存的插画，深色底和首页的首屏一样 */
+/* 首屏的底色跟着白天黑夜（后台能选）：首屏只用 --d-* 这一组颜色，白天把它们换成白天的，黑夜不用动 */
+:root[data-mode="light"] .tone-auto {
+  --d-bg: var(--l-bg); --d-card: var(--l-card); --d-soft: var(--l-soft); --d-line: var(--l-line);
+  --d-ink: var(--l-ink); --d-ink-2: var(--l-ink-2); --d-ink-3: var(--l-ink-3);
+  --d-accent: var(--l-accent); --d-accent-2: var(--l-accent-2); --d-on-accent: var(--l-on-accent);
+  --shade: #fff; --glow: 0%;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-mode="auto"] .tone-auto {
+    --d-bg: var(--l-bg); --d-card: var(--l-card); --d-soft: var(--l-soft); --d-line: var(--l-line);
+    --d-ink: var(--l-ink); --d-ink-2: var(--l-ink-2); --d-ink-3: var(--l-ink-3);
+    --d-accent: var(--l-accent); --d-accent-2: var(--l-accent-2); --d-on-accent: var(--l-on-accent);
+    --shade: #fff; --glow: 0%;
+  }
+}
+
+/* 首屏插画（管理页）：左边预览已经保存的插画，底色和首页的首屏一样 */
 .hero-card { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 22px; align-items: start; padding: 18px; }
 .hero-preview {
   position: relative;
@@ -2395,7 +2411,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   border-radius: var(--r-sm);
   background: radial-gradient(120% 90% at 85% 30%, color-mix(in srgb, var(--d-accent) 22%, transparent), transparent 70%), var(--d-bg);
 }
-.hero-preview p { margin: 0; padding: 16px; color: color-mix(in srgb, #fff 62%, transparent); font-size: 12.5px; line-height: 1.6; text-align: center; }
+.hero-preview p { margin: 0; padding: 16px; color: var(--d-ink-2); font-size: 12.5px; line-height: 1.6; text-align: center; }
 .hero-preview img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
 .hero-preview.art-side img { left: auto; width: 78%; -webkit-mask: linear-gradient(90deg, transparent, #000 45%); mask: linear-gradient(90deg, transparent, #000 45%); }
 .hero-preview.focus-center img { object-position: 50% 50%; }
