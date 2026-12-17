@@ -4124,6 +4124,11 @@ a.post-edited:hover { color: var(--accent); }
 .mail-verify > span { display: flex; flex-direction: column; gap: 3px; }
 .mail-verify b { font-weight: 600; }
 .mail-verify .hint { margin: 0; line-height: 1.6; }
+.note-form { margin-top: 16px; }
+.note-form h2 { margin: 0 0 4px; font-size: 16px; }
+.note-form > .hint { margin: 0 0 14px; }
+.note-limit { max-width: 320px; margin-top: 14px; }
+.note-limit input { max-width: 140px; }
 .mail-form > .mail-fail { margin: 16px 0 0; overflow-wrap: anywhere; }
 #mail-err { scroll-margin-top: 90px; }
 .mail-fail p { margin: 0; }

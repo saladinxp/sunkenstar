@@ -1390,6 +1390,7 @@ type SettingsData struct {
 	Tab         SettingsTab // 现在在哪一页
 	Passkeys    []*ent.Passkey
 	Blocked     []*ent.Block // 屏蔽的人（带着被屏蔽的人）
+	NoticeMail  bool         // 站点打开了提醒邮件，这里能选要不要
 	PasskeyOK   bool         // 这个地址上能用 Passkey
 	HasPassword bool         // 有密码：改密码、添加 Passkey 前要输当前密码
 	MaxPasskeys int

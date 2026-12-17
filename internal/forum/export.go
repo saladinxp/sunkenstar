@@ -67,6 +67,7 @@ type exportAccount struct {
 	CheckinTotal  int        `json:"checkin_total"`
 	CheckinStreak int        `json:"checkin_streak"`
 	DMOpen        bool       `json:"dm_open"`
+	NoticeMail    bool       `json:"notice_mail"`
 	HasPassword   bool       `json:"has_password"`
 	Restriction   string     `json:"restriction,omitempty"`
 	RestrictUntil *time.Time `json:"restriction_until,omitempty"`
@@ -211,7 +212,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	acc := exportAccount{
 		ID: u.ID, Username: u.Username, Email: u.Email, EmailVerified: u.EmailVerified, Role: string(u.Role),
 		Bio: u.Bio, Title: u.Title, Exp: u.Exp, Level: LevelOf(u.Exp).N, Coins: u.Coins, Frame: u.Frame, Avatar: u.Avatar,
-		CheckinTotal: u.CheckinTotal, CheckinStreak: u.CheckinStreak, DMOpen: u.DmOpen, HasPassword: u.PasswordHash != "",
+		CheckinTotal: u.CheckinTotal, CheckinStreak: u.CheckinStreak, DMOpen: u.DmOpen, NoticeMail: u.NoticeMail, HasPassword: u.PasswordHash != "",
 		CreatedAt: u.CreatedAt, ExportedAt: now,
 	}
 	if u.BanKind != nil {

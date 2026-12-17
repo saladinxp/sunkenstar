@@ -141,6 +141,11 @@ func (s *Server) policyDefault(r *http.Request, name string) string {
 	if sender := s.ext().sms; sender != nil {
 		more = append(more, i18n.T(ctx, "policy.privacy_sms", i18n.T(ctx, "sms.company."+sender.client.Provider)))
 	}
+	if s.mailer() != nil {
+		if set, err := s.svc.MailNotes(ctx); err == nil && set.On {
+			more = append(more, i18n.T(ctx, "policy.privacy_notes"))
+		}
+	}
 	if c := s.aiNow.Load(); c.client != nil {
 		more = append(more, i18n.T(ctx, "policy.privacy_ai", aiCompany(ctx, c.set)))
 	}

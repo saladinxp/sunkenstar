@@ -847,6 +847,28 @@ var (
 			},
 		},
 	}
+	// MailNotesColumns holds the columns for the "mail_notes" table.
+	MailNotesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "sent_at", Type: field.TypeTime},
+		{Name: "told_until", Type: field.TypeTime, Nullable: true},
+		{Name: "failed", Type: field.TypeBool, Default: false},
+		{Name: "user_id", Type: field.TypeInt, Unique: true},
+	}
+	// MailNotesTable holds the schema information for the "mail_notes" table.
+	MailNotesTable = &schema.Table{
+		Name:       "mail_notes",
+		Columns:    MailNotesColumns,
+		PrimaryKey: []*schema.Column{MailNotesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "mail_notes_users_mail_note",
+				Columns:    []*schema.Column{MailNotesColumns[4]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// MessagesColumns holds the columns for the "messages" table.
 	MessagesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -985,6 +1007,11 @@ var (
 				Name:    "notification_user_id_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{NotificationsColumns[8], NotificationsColumns[5]},
+			},
+			{
+				Name:    "notification_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{NotificationsColumns[5]},
 			},
 		},
 	}
@@ -1779,6 +1806,7 @@ var (
 		{Name: "frame", Type: field.TypeString, Size: 40, Default: ""},
 		{Name: "avatar", Type: field.TypeString, Size: 1024, Default: ""},
 		{Name: "dm_open", Type: field.TypeBool, Default: true},
+		{Name: "notice_mail", Type: field.TypeBool, Default: true},
 		{Name: "webauthn_id", Type: field.TypeString, Unique: true, Nullable: true, Size: 64},
 		{Name: "mod_boards", Type: field.TypeString, Size: 1000, Default: ""},
 		{Name: "invite_id", Type: field.TypeInt, Nullable: true},
@@ -1794,12 +1822,12 @@ var (
 			{
 				Name:    "user_invite_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[28]},
+				Columns: []*schema.Column{UsersColumns[29]},
 			},
 			{
 				Name:    "user_mod_boards",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[27]},
+				Columns: []*schema.Column{UsersColumns[28]},
 			},
 			{
 				Name:    "user_created_at",
@@ -2041,6 +2069,7 @@ var (
 		HeldPostsTable,
 		IdentitiesTable,
 		InvitesTable,
+		MailNotesTable,
 		MessagesTable,
 		ModLogsTable,
 		NotificationsTable,
@@ -2112,6 +2141,7 @@ func init() {
 	}
 	IdentitiesTable.ForeignKeys[0].RefTable = UsersTable
 	InvitesTable.ForeignKeys[0].RefTable = UsersTable
+	MailNotesTable.ForeignKeys[0].RefTable = UsersTable
 	MessagesTable.ForeignKeys[0].RefTable = ConversationsTable
 	MessagesTable.ForeignKeys[1].RefTable = UsersTable
 	ModLogsTable.ForeignKeys[0].RefTable = UsersTable

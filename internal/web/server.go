@@ -273,6 +273,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 	s.kickAI()
 	go s.backfillCovers(ctx)
 	go s.saveVisitsLoop(ctx)
+	go s.sendNotesLoop(ctx)
 	go s.searchIndex(ctx)
 	go func() {
 		// 大站数一遍全站要几秒，先数好，不让重启后第一个来的人等。出错不要紧，有人来时会再数。

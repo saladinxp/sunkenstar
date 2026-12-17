@@ -5,6 +5,7 @@ package ent
 import (
 	"fmt"
 	"strings"
+	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/user"
 	"time"
@@ -68,6 +69,8 @@ type User struct {
 	Avatar string `json:"avatar,omitempty"`
 	// DmOpen holds the value of the "dm_open" field.
 	DmOpen bool `json:"dm_open,omitempty"`
+	// NoticeMail holds the value of the "notice_mail" field.
+	NoticeMail bool `json:"notice_mail,omitempty"`
 	// WebauthnID holds the value of the "webauthn_id" field.
 	WebauthnID *string `json:"webauthn_id,omitempty"`
 	// ModBoards holds the value of the "mod_boards" field.
@@ -168,9 +171,11 @@ type UserEdges struct {
 	Invites []*Invite `json:"invites,omitempty"`
 	// HeldPosts holds the value of the held_posts edge.
 	HeldPosts []*HeldPost `json:"held_posts,omitempty"`
+	// MailNote holds the value of the mail_note edge.
+	MailNote *MailNote `json:"mail_note,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [41]bool
+	loadedTypes [42]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -544,12 +549,23 @@ func (e UserEdges) HeldPostsOrErr() ([]*HeldPost, error) {
 	return nil, &NotLoadedError{edge: "held_posts"}
 }
 
+// MailNoteOrErr returns the MailNote value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e UserEdges) MailNoteOrErr() (*MailNote, error) {
+	if e.MailNote != nil {
+		return e.MailNote, nil
+	} else if e.loadedTypes[41] {
+		return nil, &NotFoundError{label: mailnote.Label}
+	}
+	return nil, &NotLoadedError{edge: "mail_note"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case user.FieldEmailVerified, user.FieldTitleLocked, user.FieldDmOpen, user.FieldBot:
+		case user.FieldEmailVerified, user.FieldTitleLocked, user.FieldDmOpen, user.FieldNoticeMail, user.FieldBot:
 			values[i] = new(sql.NullBool)
 		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel, user.FieldInviteID:
 			values[i] = new(sql.NullInt64)
@@ -732,6 +748,12 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field dm_open", values[i])
 			} else if value.Valid {
 				_m.DmOpen = value.Bool
+			}
+		case user.FieldNoticeMail:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field notice_mail", values[i])
+			} else if value.Valid {
+				_m.NoticeMail = value.Bool
 			}
 		case user.FieldWebauthnID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -984,6 +1006,11 @@ func (_m *User) QueryHeldPosts() *HeldPostQuery {
 	return NewUserClient(_m.config).QueryHeldPosts(_m)
 }
 
+// QueryMailNote queries the "mail_note" edge of the User entity.
+func (_m *User) QueryMailNote() *MailNoteQuery {
+	return NewUserClient(_m.config).QueryMailNote(_m)
+}
+
 // Update returns a builder for updating this User.
 // Note that you need to call User.Unwrap() before calling this method if this User
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -1090,6 +1117,9 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("dm_open=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DmOpen))
+	builder.WriteString(", ")
+	builder.WriteString("notice_mail=")
+	builder.WriteString(fmt.Sprintf("%v", _m.NoticeMail))
 	builder.WriteString(", ")
 	if v := _m.WebauthnID; v != nil {
 		builder.WriteString("webauthn_id=")

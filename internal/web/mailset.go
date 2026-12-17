@@ -90,6 +90,12 @@ func (s *Server) renderMailAdmin(w http.ResponseWriter, r *http.Request, status 
 	}
 	if d.On {
 		d.Server = now.sender.Name()
+		set, err := s.svc.MailNotes(ctx)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		d.Notes = views.MailNotesForm{On: set.On, Used: set.Used, Limit: set.Limit}
 	}
 	if fill != nil {
 		fill(&d)

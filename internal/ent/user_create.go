@@ -21,6 +21,7 @@ import (
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
+	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
@@ -369,6 +370,20 @@ func (_c *UserCreate) SetDmOpen(v bool) *UserCreate {
 func (_c *UserCreate) SetNillableDmOpen(v *bool) *UserCreate {
 	if v != nil {
 		_c.SetDmOpen(*v)
+	}
+	return _c
+}
+
+// SetNoticeMail sets the "notice_mail" field.
+func (_c *UserCreate) SetNoticeMail(v bool) *UserCreate {
+	_c.mutation.SetNoticeMail(v)
+	return _c
+}
+
+// SetNillableNoticeMail sets the "notice_mail" field if the given value is not nil.
+func (_c *UserCreate) SetNillableNoticeMail(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetNoticeMail(*v)
 	}
 	return _c
 }
@@ -1062,6 +1077,25 @@ func (_c *UserCreate) AddHeldPosts(v ...*HeldPost) *UserCreate {
 	return _c.AddHeldPostIDs(ids...)
 }
 
+// SetMailNoteID sets the "mail_note" edge to the MailNote entity by ID.
+func (_c *UserCreate) SetMailNoteID(id int) *UserCreate {
+	_c.mutation.SetMailNoteID(id)
+	return _c
+}
+
+// SetNillableMailNoteID sets the "mail_note" edge to the MailNote entity by ID if the given value is not nil.
+func (_c *UserCreate) SetNillableMailNoteID(id *int) *UserCreate {
+	if id != nil {
+		_c = _c.SetMailNoteID(*id)
+	}
+	return _c
+}
+
+// SetMailNote sets the "mail_note" edge to the MailNote entity.
+func (_c *UserCreate) SetMailNote(v *MailNote) *UserCreate {
+	return _c.SetMailNoteID(v.ID)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_c *UserCreate) Mutation() *UserMutation {
 	return _c.mutation
@@ -1160,6 +1194,10 @@ func (_c *UserCreate) defaults() {
 	if _, ok := _c.mutation.DmOpen(); !ok {
 		v := user.DefaultDmOpen
 		_c.mutation.SetDmOpen(v)
+	}
+	if _, ok := _c.mutation.NoticeMail(); !ok {
+		v := user.DefaultNoticeMail
+		_c.mutation.SetNoticeMail(v)
 	}
 	if _, ok := _c.mutation.ModBoards(); !ok {
 		v := user.DefaultModBoards
@@ -1287,6 +1325,9 @@ func (_c *UserCreate) check() error {
 	}
 	if _, ok := _c.mutation.DmOpen(); !ok {
 		return &ValidationError{Name: "dm_open", err: errors.New(`ent: missing required field "User.dm_open"`)}
+	}
+	if _, ok := _c.mutation.NoticeMail(); !ok {
+		return &ValidationError{Name: "notice_mail", err: errors.New(`ent: missing required field "User.notice_mail"`)}
 	}
 	if v, ok := _c.mutation.WebauthnID(); ok {
 		if err := user.WebauthnIDValidator(v); err != nil {
@@ -1430,6 +1471,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DmOpen(); ok {
 		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)
 		_node.DmOpen = value
+	}
+	if value, ok := _c.mutation.NoticeMail(); ok {
+		_spec.SetField(user.FieldNoticeMail, field.TypeBool, value)
+		_node.NoticeMail = value
 	}
 	if value, ok := _c.mutation.WebauthnID(); ok {
 		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
@@ -2107,6 +2152,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.MailNoteIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.MailNoteTable,
+			Columns: []string{user.MailNoteColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(mailnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
 }
 
@@ -2510,6 +2571,18 @@ func (u *UserUpsert) SetDmOpen(v bool) *UserUpsert {
 // UpdateDmOpen sets the "dm_open" field to the value that was provided on create.
 func (u *UserUpsert) UpdateDmOpen() *UserUpsert {
 	u.SetExcluded(user.FieldDmOpen)
+	return u
+}
+
+// SetNoticeMail sets the "notice_mail" field.
+func (u *UserUpsert) SetNoticeMail(v bool) *UserUpsert {
+	u.Set(user.FieldNoticeMail, v)
+	return u
+}
+
+// UpdateNoticeMail sets the "notice_mail" field to the value that was provided on create.
+func (u *UserUpsert) UpdateNoticeMail() *UserUpsert {
+	u.SetExcluded(user.FieldNoticeMail)
 	return u
 }
 
@@ -3052,6 +3125,20 @@ func (u *UserUpsertOne) SetDmOpen(v bool) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateDmOpen() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateDmOpen()
+	})
+}
+
+// SetNoticeMail sets the "notice_mail" field.
+func (u *UserUpsertOne) SetNoticeMail(v bool) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetNoticeMail(v)
+	})
+}
+
+// UpdateNoticeMail sets the "notice_mail" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateNoticeMail() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateNoticeMail()
 	})
 }
 
@@ -3774,6 +3861,20 @@ func (u *UserUpsertBulk) SetDmOpen(v bool) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateDmOpen() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateDmOpen()
+	})
+}
+
+// SetNoticeMail sets the "notice_mail" field.
+func (u *UserUpsertBulk) SetNoticeMail(v bool) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetNoticeMail(v)
+	})
+}
+
+// UpdateNoticeMail sets the "notice_mail" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateNoticeMail() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateNoticeMail()
 	})
 }
 

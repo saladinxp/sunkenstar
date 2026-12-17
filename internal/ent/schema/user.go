@@ -58,6 +58,8 @@ func (User) Fields() []ent.Field {
 		field.String("avatar").MaxLen(1024).Default(""),
 		// 接不接收私信。关掉以后只有版主、管理员能开新对话；已经有的对话里，他自己说过话的那些对方还能回。
 		field.Bool("dm_open").Default(true),
+		// 要不要提醒邮件：有人回他、@ 他、给他发私信，他一直没来看时发一封。站点在后台打开了才有。
+		field.Bool("notice_mail").Default(true),
 		// webauthn_id 是 Passkey 用的用户句柄：随机 32 字节的 base64url，第一次添加 Passkey 时生成。
 		// 不用数据库 ID，免得通过 Passkey 泄露注册顺序。
 		field.String("webauthn_id").MaxLen(64).Optional().Nillable().Unique(),
@@ -118,6 +120,7 @@ func (User) Edges() []ent.Edge {
 		edge.To("blocked_by", Block.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("invites", Invite.Type),
 		edge.To("held_posts", HeldPost.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("mail_note", MailNote.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

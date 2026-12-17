@@ -46,6 +46,9 @@ templ MailAdminPage(p Page, d MailData) {
 				} else {
 					@mailForm(d)
 				}
+				if d.On {
+					@mailNotes(d)
+				}
 				if d.On && len(d.Locked) == 0 {
 					<details class="tf-more">
 						<summary>{ i18n.T(ctx, "mail.off_title") }</summary>
@@ -58,6 +61,37 @@ templ MailAdminPage(p Page, d MailData) {
 			</div>
 		</div>
 	}
+}
+
+// mailNotes 是提醒邮件的开关和一天最多几封。
+templ mailNotes(d MailData) {
+	<form method="post" action="/admin/mail/notes#notes" class="card mail-form note-form" id="notes" data-once>
+		<h2>{ i18n.T(ctx, "note.heading") }</h2>
+		<p class="hint">{ i18n.T(ctx, "note.admin_intro") }</p>
+		if d.Done == "notes" {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+		}
+		<label class="check mail-verify">
+			<input type="checkbox" name="on" value="1" checked?={ d.Notes.On }/>
+			<span>
+				<b>{ i18n.T(ctx, "note.admin_on") }</b>
+				<span class="hint">{ i18n.T(ctx, "note.admin_rules") }</span>
+			</span>
+		</label>
+		<div class="note-limit">
+			@field("note-limit", i18n.T(ctx, "note.admin_limit"), i18n.T(ctx, "note.admin_limit_hint"), noteErr(ctx, d.NotesErr)) {
+				<input id="note-limit" name="limit" type="text" inputmode="numeric" value={ d.Notes.limit() } maxlength="6" autocomplete="off"/>
+			}
+		</div>
+		<div class="form-actions">
+			if d.Notes.On {
+				<p class="hint">{ i18n.T(ctx, "note.admin_used", d.Notes.Used, d.Notes.Limit) }</p>
+			}
+			<span class="mail-btns">
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+			</span>
+		</div>
+	</form>
 }
 
 // mailForm 是发信设置的表单。每一家要填的不一样，用不上的那几项由 app.css 按选中的 data-kind 收起来。

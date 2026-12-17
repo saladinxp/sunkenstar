@@ -26,8 +26,8 @@ const (
 // ErrSMSLimit 表示今天的短信发完了。
 var ErrSMSLimit = errors.New("forum: daily sms limit reached")
 
-// smsUsed 从 "2026-12-22 17" 里取出 day 这天发了几条，记的是别的日子就是 0。
-func smsUsed(v, day string) int {
+// dayUsed 从 "2026-12-22 17" 里取出 day 这天发了几条，记的是别的日子就是 0。提醒邮件也这样记。
+func dayUsed(v, day string) int {
 	var d string
 	var n int
 	if _, err := fmt.Sscan(v, &d, &n); err != nil || d != day || n < 0 {
@@ -53,7 +53,7 @@ func (s *Service) SMSQuota(ctx context.Context) (used, limit int, err error) {
 	if err != nil {
 		return 0, 0, err
 	}
-	return smsUsed(v, s.day(s.Now())), smsLimit(l), nil
+	return dayUsed(v, s.day(s.Now())), smsLimit(l), nil
 }
 
 // SetSMSLimit 改一天最多发几条，只有管理员能改。
@@ -106,7 +106,7 @@ func (s *Service) countSMS(ctx context.Context, next func(used, limit int) (stri
 		for _, r := range rows {
 			vals[r.Key] = r.Value
 		}
-		v, err := next(smsUsed(vals[smsUsedKey], day), smsLimit(vals[smsLimitKey]))
+		v, err := next(dayUsed(vals[smsUsedKey], day), smsLimit(vals[smsLimitKey]))
 		if err != nil || v == "" {
 			return err
 		}

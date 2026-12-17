@@ -32,6 +32,8 @@ type Message struct {
 	Subject string
 	Text    string // 纯文本正文
 	HTML    string // HTML 正文，可以留空；有它时纯文本作为备选一起发
+	// Unsubscribe 是退订的网址（要能用 POST 退），填了邮箱里会出现"退订"按钮。只有可以不收的信才填。
+	Unsubscribe string
 }
 
 // Sender 能发邮件。
@@ -268,8 +270,8 @@ func IsLocal(host string) bool {
 }
 
 func (m Message) check() error {
-	if strings.ContainsAny(m.To, "\r\n") || strings.ContainsAny(m.Subject, "\r\n") {
-		return errors.New("邮件地址或标题里有换行")
+	if strings.ContainsAny(m.To+m.Subject, "\r\n") || strings.ContainsAny(m.Unsubscribe, "<> \r\n") {
+		return errors.New("邮件地址、标题或退订网址里有不能用的字符")
 	}
 	a, err := netmail.ParseAddress(m.To)
 	if err != nil || a.Address != m.To {
@@ -296,6 +298,10 @@ func Build(from netmail.Address, m Message, now time.Time, id string) ([]byte, e
 	h("MIME-Version", "1.0")
 	// 告诉对方这是程序自动发的，度假自动回复之类的就不会回过来。
 	h("Auto-Submitted", "auto-generated")
+	if m.Unsubscribe != "" {
+		h("List-Unsubscribe", "<"+m.Unsubscribe+">")
+		h("List-Unsubscribe-Post", "List-Unsubscribe=One-Click") // RFC 8058：邮箱自己 POST 一下就退了
+	}
 
 	if m.HTML == "" {
 		h("Content-Type", "text/plain; charset=utf-8")

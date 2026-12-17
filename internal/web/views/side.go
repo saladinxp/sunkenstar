@@ -127,7 +127,7 @@ func SettingsTabOf(sec string) SettingsTab {
 		return SetLogin
 	case "twofactor", "devices":
 		return SetSecurity
-	case "privacy", "blocked":
+	case "privacy", "notice", "blocked":
 		return SetPrivacy
 	case "data", "delete":
 		return SetData
@@ -198,6 +198,11 @@ func (d SettingsData) rows(ctx context.Context, p Page) []settingsRow {
 		settingsRow{Icon: phoneLockIcon(), Label: t("2fa.heading"), Text: pick(d.TwoFactor != nil, t("2fa.on"), t("settings.2fa_unset")), URL: settingsURL("twofactor"), Warn: d.TwoFactor == nil && p.CanMod()},
 		settingsRow{Icon: deviceIcon(false, 18), Label: t("device.heading"), Text: t("settings.devices", len(d.Devices)+d.MoreDevices), URL: settingsURL("devices")},
 		settingsRow{Icon: envelopeIcon(17), Label: t("settings.dm_heading"), Text: pick(p.User.DmOpen, t("settings.dm_open"), t("settings.dm_closed")), URL: settingsURL("privacy")},
+	)
+	if d.NoticeMail {
+		out = append(out, settingsRow{Icon: bellIcon(17), Label: t("note.heading"), Text: pick(p.User.NoticeMail, t("note.row_on"), t("note.row_off")), URL: settingsURL("notice")})
+	}
+	out = append(out,
 		settingsRow{Icon: blockIcon(), Label: t("block.heading"), Text: pick(len(d.Blocked) > 0, t("settings.people", len(d.Blocked)), t("settings.nobody")), URL: settingsURL("blocked")},
 		settingsRow{Icon: boxIcon(), Label: t("data.heading"), Text: t("settings.data_row"), URL: settingsURL("data")},
 	)

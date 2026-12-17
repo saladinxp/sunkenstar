@@ -320,6 +320,8 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 		d.At, d.Notice = "devices", "device.others_done"
 	case q.Get("dm") == "1":
 		d.At, d.Notice = "privacy", "settings.dm_saved"
+	case q.Get("notice") == "1":
+		d.At, d.Notice = "notice", "settings.dm_saved"
 	case q.Get("unblocked") == "1":
 		d.At, d.Notice = "blocked", "block.undone"
 	case q.Get("linked") == forum.Phone:
@@ -375,6 +377,14 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	}
 	if x := currentSession(ctx); x != nil {
 		d.Device = x.ID
+	}
+	if s.mailer() != nil {
+		set, err := s.svc.MailNotes(ctx)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		d.NoticeMail = set.On
 	}
 	d.PasskeyOK = s.webAuthn(r) != nil
 	d.HasPassword = u.PasswordHash != ""

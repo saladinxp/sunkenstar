@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"sunkenstar/internal/config"
+	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/mail"
 )
@@ -120,6 +122,23 @@ type MailData struct {
 	Done    string // 刚做完什么：tested、saved、off
 	Tested  bool   // 刚点了"发测试邮件"（没开脚本时）
 	TestErr string
+
+	Notes    MailNotesForm // 提醒邮件
+	NotesErr string
+}
+
+// MailNotesForm 是后台的"提醒邮件"。
+type MailNotesForm struct {
+	On          bool
+	Used, Limit int
+	Text        string // 填的数量，没填错时是空的
+}
+
+func (f MailNotesForm) limit() string {
+	if f.Text != "" {
+		return f.Text
+	}
+	return strconv.Itoa(f.Limit)
 }
 
 func (d MailData) locked() string { return strings.Join(d.Locked, "、") }
@@ -129,4 +148,36 @@ func (d MailData) passHint(ctx context.Context) string {
 		return i18n.T(ctx, "mail.pass_keep")
 	}
 	return ""
+}
+
+func noteErr(ctx context.Context, key string) string {
+	if key == "" {
+		return ""
+	}
+	return i18n.T(ctx, key)
+}
+
+// NoteLines 是提醒邮件里的清单，一行一件事：谁做了什么、在哪个帖子；然后是谁发了私信。
+func NoteLines(ctx context.Context, n *forum.MailNote) []string {
+	var out []string
+	for _, x := range n.Items {
+		t := x.Edges.Post.Edges.Thread
+		name := who(ctx, t, x.Edges.Actor).Name
+		if x.Kind == notification.KindApproved {
+			name = i18n.T(ctx, "review.notif_who") // 不说是哪个版主
+		}
+		out = append(out, i18n.T(ctx, "mail.note.line", name, i18n.T(ctx, "notif."+string(x.Kind)), t.Title))
+	}
+	for _, u := range n.Chats {
+		out = append(out, i18n.T(ctx, "mail.note.dm", who(ctx, nil, u).Name))
+	}
+	return out
+}
+
+// NoteSubject 是只有一件事时的标题：直接写那件事，太长就截短。
+func NoteSubject(line, site string) string {
+	if r := []rune(line); len(r) > 60 {
+		line = strings.TrimSpace(string(r[:59])) + "…"
+	}
+	return line + " · " + site
 }

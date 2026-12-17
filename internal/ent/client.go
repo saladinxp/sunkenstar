@@ -33,6 +33,7 @@ import (
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
+	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
@@ -119,6 +120,8 @@ type Client struct {
 	Identity *IdentityClient
 	// Invite is the client for interacting with the Invite builders.
 	Invite *InviteClient
+	// MailNote is the client for interacting with the MailNote builders.
+	MailNote *MailNoteClient
 	// Message is the client for interacting with the Message builders.
 	Message *MessageClient
 	// ModLog is the client for interacting with the ModLog builders.
@@ -208,6 +211,7 @@ func (c *Client) init() {
 	c.HeldPost = NewHeldPostClient(c.config)
 	c.Identity = NewIdentityClient(c.config)
 	c.Invite = NewInviteClient(c.config)
+	c.MailNote = NewMailNoteClient(c.config)
 	c.Message = NewMessageClient(c.config)
 	c.ModLog = NewModLogClient(c.config)
 	c.Notification = NewNotificationClient(c.config)
@@ -350,6 +354,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		HeldPost:     NewHeldPostClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		Invite:       NewInviteClient(cfg),
+		MailNote:     NewMailNoteClient(cfg),
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
 		Notification: NewNotificationClient(cfg),
@@ -419,6 +424,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		HeldPost:     NewHeldPostClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		Invite:       NewInviteClient(cfg),
+		MailNote:     NewMailNoteClient(cfg),
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
 		Notification: NewNotificationClient(cfg),
@@ -479,11 +485,11 @@ func (c *Client) Use(hooks ...Hook) {
 		c.AICheck, c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog,
 		c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Draw,
 		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
-		c.Invite, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption,
-		c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section,
-		c.Session, c.Setting, c.Thread, c.ThreadView, c.ThreadWatch, c.Tip,
-		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
-		c.WagerBet, c.WagerOption,
+		c.Invite, c.MailNote, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll,
+		c.PollOption, c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report,
+		c.Salvage, c.Section, c.Session, c.Setting, c.Thread, c.ThreadView,
+		c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
+		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -496,11 +502,11 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.AICheck, c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog,
 		c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Draw,
 		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
-		c.Invite, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll, c.PollOption,
-		c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section,
-		c.Session, c.Setting, c.Thread, c.ThreadView, c.ThreadWatch, c.Tip,
-		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
-		c.WagerBet, c.WagerOption,
+		c.Invite, c.MailNote, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll,
+		c.PollOption, c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report,
+		c.Salvage, c.Section, c.Session, c.Setting, c.Thread, c.ThreadView,
+		c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
+		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -553,6 +559,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Identity.mutate(ctx, m)
 	case *InviteMutation:
 		return c.Invite.mutate(ctx, m)
+	case *MailNoteMutation:
+		return c.MailNote.mutate(ctx, m)
 	case *MessageMutation:
 		return c.Message.mutate(ctx, m)
 	case *ModLogMutation:
@@ -4097,6 +4105,155 @@ func (c *InviteClient) mutate(ctx context.Context, m *InviteMutation) (Value, er
 		return (&InviteDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Invite mutation op: %q", m.Op())
+	}
+}
+
+// MailNoteClient is a client for the MailNote schema.
+type MailNoteClient struct {
+	config
+}
+
+// NewMailNoteClient returns a client for the MailNote from the given config.
+func NewMailNoteClient(c config) *MailNoteClient {
+	return &MailNoteClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `mailnote.Hooks(f(g(h())))`.
+func (c *MailNoteClient) Use(hooks ...Hook) {
+	c.hooks.MailNote = append(c.hooks.MailNote, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `mailnote.Intercept(f(g(h())))`.
+func (c *MailNoteClient) Intercept(interceptors ...Interceptor) {
+	c.inters.MailNote = append(c.inters.MailNote, interceptors...)
+}
+
+// Create returns a builder for creating a MailNote entity.
+func (c *MailNoteClient) Create() *MailNoteCreate {
+	mutation := newMailNoteMutation(c.config, OpCreate)
+	return &MailNoteCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of MailNote entities.
+func (c *MailNoteClient) CreateBulk(builders ...*MailNoteCreate) *MailNoteCreateBulk {
+	return &MailNoteCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *MailNoteClient) MapCreateBulk(slice any, setFunc func(*MailNoteCreate, int)) *MailNoteCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &MailNoteCreateBulk{err: fmt.Errorf("calling to MailNoteClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*MailNoteCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &MailNoteCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for MailNote.
+func (c *MailNoteClient) Update() *MailNoteUpdate {
+	mutation := newMailNoteMutation(c.config, OpUpdate)
+	return &MailNoteUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *MailNoteClient) UpdateOne(_m *MailNote) *MailNoteUpdateOne {
+	mutation := newMailNoteMutation(c.config, OpUpdateOne, withMailNote(_m))
+	return &MailNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *MailNoteClient) UpdateOneID(id int) *MailNoteUpdateOne {
+	mutation := newMailNoteMutation(c.config, OpUpdateOne, withMailNoteID(id))
+	return &MailNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for MailNote.
+func (c *MailNoteClient) Delete() *MailNoteDelete {
+	mutation := newMailNoteMutation(c.config, OpDelete)
+	return &MailNoteDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *MailNoteClient) DeleteOne(_m *MailNote) *MailNoteDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *MailNoteClient) DeleteOneID(id int) *MailNoteDeleteOne {
+	builder := c.Delete().Where(mailnote.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &MailNoteDeleteOne{builder}
+}
+
+// Query returns a query builder for MailNote.
+func (c *MailNoteClient) Query() *MailNoteQuery {
+	return &MailNoteQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeMailNote},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a MailNote entity by its id.
+func (c *MailNoteClient) Get(ctx context.Context, id int) (*MailNote, error) {
+	return c.Query().Where(mailnote.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *MailNoteClient) GetX(ctx context.Context, id int) *MailNote {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a MailNote.
+func (c *MailNoteClient) QueryUser(_m *MailNote) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(mailnote.Table, mailnote.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, mailnote.UserTable, mailnote.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *MailNoteClient) Hooks() []Hook {
+	return c.hooks.MailNote
+}
+
+// Interceptors returns the client interceptors.
+func (c *MailNoteClient) Interceptors() []Interceptor {
+	return c.inters.MailNote
+}
+
+func (c *MailNoteClient) mutate(ctx context.Context, m *MailNoteMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&MailNoteCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&MailNoteUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&MailNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&MailNoteDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown MailNote mutation op: %q", m.Op())
 	}
 }
 
@@ -8537,6 +8694,22 @@ func (c *UserClient) QueryHeldPosts(_m *User) *HeldPostQuery {
 	return query
 }
 
+// QueryMailNote queries the mail_note edge of a User.
+func (c *UserClient) QueryMailNote(_m *User) *MailNoteQuery {
+	query := (&MailNoteClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(mailnote.Table, mailnote.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, user.MailNoteTable, user.MailNoteColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -9541,8 +9714,8 @@ type (
 	hooks struct {
 		AICheck, APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin,
 		CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner, Emoji,
-		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, Message, ModLog,
-		Notification, Passkey, Poll, PollOption, PollVote, Post, PostRevision,
+		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote, Message,
+		ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post, PostRevision,
 		Reaction, Report, Salvage, Section, Session, Setting, Thread, ThreadView,
 		ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken,
 		Wager, WagerBet, WagerOption []ent.Hook
@@ -9550,8 +9723,8 @@ type (
 	inters struct {
 		AICheck, APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin,
 		CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner, Emoji,
-		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, Message, ModLog,
-		Notification, Passkey, Poll, PollOption, PollVote, Post, PostRevision,
+		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote, Message,
+		ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post, PostRevision,
 		Reaction, Report, Salvage, Section, Session, Setting, Thread, ThreadView,
 		ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken,
 		Wager, WagerBet, WagerOption []ent.Interceptor

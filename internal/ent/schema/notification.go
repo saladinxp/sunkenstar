@@ -54,5 +54,6 @@ func (Notification) Indexes() []ent.Index {
 		index.Fields("user_id", "post_id").Unique(),
 		index.Fields("user_id", "read_at"),
 		index.Fields("user_id", "created_at"),
+		index.Fields("created_at"), // 提醒邮件：找最近几天的新通知
 	}
 }

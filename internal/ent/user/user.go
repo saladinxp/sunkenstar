@@ -65,6 +65,8 @@ const (
 	FieldAvatar = "avatar"
 	// FieldDmOpen holds the string denoting the dm_open field in the database.
 	FieldDmOpen = "dm_open"
+	// FieldNoticeMail holds the string denoting the notice_mail field in the database.
+	FieldNoticeMail = "notice_mail"
 	// FieldWebauthnID holds the string denoting the webauthn_id field in the database.
 	FieldWebauthnID = "webauthn_id"
 	// FieldModBoards holds the string denoting the mod_boards field in the database.
@@ -157,6 +159,8 @@ const (
 	EdgeInvites = "invites"
 	// EdgeHeldPosts holds the string denoting the held_posts edge name in mutations.
 	EdgeHeldPosts = "held_posts"
+	// EdgeMailNote holds the string denoting the mail_note edge name in mutations.
+	EdgeMailNote = "mail_note"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -446,6 +450,13 @@ const (
 	HeldPostsInverseTable = "held_posts"
 	// HeldPostsColumn is the table column denoting the held_posts relation/edge.
 	HeldPostsColumn = "author_id"
+	// MailNoteTable is the table that holds the mail_note relation/edge.
+	MailNoteTable = "mail_notes"
+	// MailNoteInverseTable is the table name for the MailNote entity.
+	// It exists in this package in order to avoid circular dependency with the "mailnote" package.
+	MailNoteInverseTable = "mail_notes"
+	// MailNoteColumn is the table column denoting the mail_note relation/edge.
+	MailNoteColumn = "user_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -476,6 +487,7 @@ var Columns = []string{
 	FieldFrame,
 	FieldAvatar,
 	FieldDmOpen,
+	FieldNoticeMail,
 	FieldWebauthnID,
 	FieldModBoards,
 	FieldInviteID,
@@ -544,6 +556,8 @@ var (
 	AvatarValidator func(string) error
 	// DefaultDmOpen holds the default value on creation for the "dm_open" field.
 	DefaultDmOpen bool
+	// DefaultNoticeMail holds the default value on creation for the "notice_mail" field.
+	DefaultNoticeMail bool
 	// WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	WebauthnIDValidator func(string) error
 	// DefaultModBoards holds the default value on creation for the "mod_boards" field.
@@ -735,6 +749,11 @@ func ByAvatar(opts ...sql.OrderTermOption) OrderOption {
 // ByDmOpen orders the results by the dm_open field.
 func ByDmOpen(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDmOpen, opts...).ToFunc()
+}
+
+// ByNoticeMail orders the results by the notice_mail field.
+func ByNoticeMail(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldNoticeMail, opts...).ToFunc()
 }
 
 // ByWebauthnID orders the results by the webauthn_id field.
@@ -1328,6 +1347,13 @@ func ByHeldPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newHeldPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByMailNoteField orders the results by mail_note field.
+func ByMailNoteField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newMailNoteStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -1613,5 +1639,12 @@ func newHeldPostsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(HeldPostsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, HeldPostsTable, HeldPostsColumn),
+	)
+}
+func newMailNoteStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(MailNoteInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, MailNoteTable, MailNoteColumn),
 	)
 }

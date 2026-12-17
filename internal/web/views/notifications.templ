@@ -146,3 +146,8 @@ templ notifItem(n *ent.Notification) {
 		</a>
 	</li>
 }
+
+// bellIcon 是小铃铛。
+templ bellIcon(size int) {
+	<svg viewBox="0 0 24 24" width={ itoa(size) } height={ itoa(size) } aria-hidden="true" focusable="false"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5zM10 21h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+}

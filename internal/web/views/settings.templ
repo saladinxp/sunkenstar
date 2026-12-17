@@ -32,6 +32,9 @@ templ SettingsPage(p Page, d SettingsData) {
 						@settingsDevices(d)
 					case SetPrivacy:
 						@settingsPrivacy(p, d)
+						if d.NoticeMail {
+							@settingsNotice(p, d)
+						}
 						@settingsBlocked(d)
 					case SetData:
 						@settingsData(d)
@@ -171,6 +174,43 @@ templ settingsPrivacy(p Page, d SettingsData) {
 				<span>
 					<b>{ i18n.T(ctx, "settings.dm_closed") }</b>
 					<small>{ i18n.T(ctx, "settings.dm_closed_hint") }</small>
+				</span>
+			</label>
+			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+		</form>
+	</section>
+}
+
+// settingsNotice 是"提醒邮件"一节：有人找他、他一直没来看时，要不要发封邮件。
+templ settingsNotice(p Page, d SettingsData) {
+	<section class="card settings-sec" id="notice">
+		<header class="settings-head">
+			<h2>
+				@bellIcon(17)
+				{ i18n.T(ctx, "note.heading") }
+			</h2>
+			<p>{ i18n.T(ctx, "note.intro") }</p>
+		</header>
+		@settingsMsgs(d, "notice")
+		if p.Unverified {
+			<p class="callout">
+				{ i18n.T(ctx, "note.unverified") }
+				<a href="/verify">{ i18n.T(ctx, "settings.verify_go") }</a>
+			</p>
+		}
+		<form method="post" action="/settings/notice" class="dm-pref">
+			<label class="check dm-pref-opt">
+				<input type="radio" name="notice_mail" value="1" checked?={ p.User.NoticeMail }/>
+				<span>
+					<b>{ i18n.T(ctx, "note.on") }</b>
+					<small>{ i18n.T(ctx, "note.on_hint", p.User.Email) }</small>
+				</span>
+			</label>
+			<label class="check dm-pref-opt">
+				<input type="radio" name="notice_mail" value="0" checked?={ !p.User.NoticeMail }/>
+				<span>
+					<b>{ i18n.T(ctx, "note.off") }</b>
+					<small>{ i18n.T(ctx, "note.off_hint") }</small>
 				</span>
 			</label>
 			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>

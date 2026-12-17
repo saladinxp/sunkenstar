@@ -170,6 +170,11 @@ func DmOpen(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldDmOpen, v))
 }
 
+// NoticeMail applies equality check predicate on the "notice_mail" field. It's identical to NoticeMailEQ.
+func NoticeMail(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldNoticeMail, v))
+}
+
 // WebauthnID applies equality check predicate on the "webauthn_id" field. It's identical to WebauthnIDEQ.
 func WebauthnID(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldWebauthnID, v))
@@ -1365,6 +1370,16 @@ func DmOpenNEQ(v bool) predicate.User {
 	return predicate.User(sql.FieldNEQ(FieldDmOpen, v))
 }
 
+// NoticeMailEQ applies the EQ predicate on the "notice_mail" field.
+func NoticeMailEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldNoticeMail, v))
+}
+
+// NoticeMailNEQ applies the NEQ predicate on the "notice_mail" field.
+func NoticeMailNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldNoticeMail, v))
+}
+
 // WebauthnIDEQ applies the EQ predicate on the "webauthn_id" field.
 func WebauthnIDEQ(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldWebauthnID, v))
@@ -2550,6 +2565,29 @@ func HasHeldPosts() predicate.User {
 func HasHeldPostsWith(preds ...predicate.HeldPost) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newHeldPostsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasMailNote applies the HasEdge predicate on the "mail_note" edge.
+func HasMailNote() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, MailNoteTable, MailNoteColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasMailNoteWith applies the HasEdge predicate on the "mail_note" edge with a given conditions (other predicates).
+func HasMailNoteWith(preds ...predicate.MailNote) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newMailNoteStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

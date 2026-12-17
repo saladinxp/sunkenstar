@@ -401,7 +401,7 @@ func (s *Server) closedSave(w http.ResponseWriter, r *http.Request) {
 // closedOpen 是关站时别人也能打开的地址：样式和图片、登录（管理员要登录进来）、条款、开放接口（令牌是管理员给的）、搬家和健康检查。
 var closedOpen = []string{
 	"/static/", "/site/", "/uploads/", "/captcha/", "/lang/", "/mode/", "/migrate/", apiPrefix,
-	"/login", "/logout", "/oauth/", "/forgot", "/reset/", "/privacy", "/terms", "/healthz", "/favicon.ico", "/robots.txt",
+	"/login", "/logout", "/oauth/", "/forgot", "/reset/", "/mail/off/", "/privacy", "/terms", "/healthz", "/favicon.ico", "/robots.txt",
 }
 
 // closedGuard 在关站时只让管理员进，别人看到一页说明（503，搜索引擎知道是暂时的，不会删掉收录）。

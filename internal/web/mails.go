@@ -27,6 +27,9 @@ type mailBody struct {
 	LinkHint string
 	After    []string
 	Footer   string
+
+	Items            []string // 几段话下面的清单
+	OffText, OffLink string   // 最下面的退订，只有提醒邮件有
 }
 
 // 邮件里只能用内联样式。配色取默认的玫瑰配色，浅色，深色模式的邮箱客户端会自己处理。
@@ -43,11 +46,14 @@ var mailHTML = template.Must(template.New("mail").Parse(`<!DOCTYPE html>
 <div style="background:#fffaf8;border:1px solid #ead8d3;border-radius:14px;padding:26px 24px;">
 <p style="margin:0 0 14px;">{{.Hello}}</p>
 {{range .Paras}}<p style="margin:0 0 14px;">{{.}}</p>
+{{end}}{{if .Items}}<ul style="margin:0 0 14px;padding:0 0 0 20px;">
+{{range .Items}}<li style="margin:0 0 6px;overflow-wrap:anywhere;">{{.}}</li>
+{{end}}</ul>
 {{end}}{{if .Link}}<p style="margin:22px 0;"><a href="{{.Link}}" style="display:inline-block;background:#9a4e58;color:#fffaf8;text-decoration:none;padding:11px 24px;border-radius:9px;font-weight:600;">{{.Button}}</a></p>
 <p style="margin:0 0 14px;font-size:13px;color:#8a6d6f;">{{.LinkHint}}<br><a href="{{.Link}}" style="color:#9a4e58;word-break:break-all;">{{.Link}}</a></p>
 {{end}}{{range .After}}<p style="margin:0 0 14px;color:#6e5053;">{{.}}</p>
 {{end}}</div>
-<p style="margin:16px 4px 0;font-size:12px;color:#8a6d6f;">{{.Footer}} · <a href="{{.SiteURL}}" style="color:#8a6d6f;">{{.SiteHost}}</a></p>
+<p style="margin:16px 4px 0;font-size:12px;color:#8a6d6f;">{{.Footer}} · <a href="{{.SiteURL}}" style="color:#8a6d6f;">{{.SiteHost}}</a>{{if .OffLink}}<br><a href="{{.OffLink}}" style="color:#8a6d6f;">{{.OffText}}</a>{{end}}</p>
 </div>
 </body>
 </html>
@@ -59,6 +65,12 @@ func (b mailBody) text() string {
 	for _, p := range b.Paras {
 		sb.WriteString(p + "\n\n")
 	}
+	for i, x := range b.Items {
+		sb.WriteString("- " + x + "\n")
+		if i == len(b.Items)-1 {
+			sb.WriteString("\n")
+		}
+	}
 	if b.Link != "" {
 		sb.WriteString(b.Link + "\n\n")
 	}
@@ -66,6 +78,9 @@ func (b mailBody) text() string {
 		sb.WriteString(p + "\n\n")
 	}
 	sb.WriteString("-- \n" + b.Footer + "\n" + b.SiteURL + "\n")
+	if b.OffLink != "" {
+		sb.WriteString(b.OffText + "\n" + b.OffLink + "\n")
+	}
 	return sb.String()
 }
 

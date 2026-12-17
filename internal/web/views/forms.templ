@@ -489,6 +489,25 @@ templ VerifyConfirmPage(p Page, d VerifyConfirmData) {
 	}
 }
 
+// UnsubPage 是提醒邮件的退订页：先问一下，点了按钮才退。done 是已经退了。
+templ UnsubPage(p Page, name, action string, done bool) {
+	@Layout(p) {
+		<div class="form-page card hud">
+			<p class="chip-mono">UNSUBSCRIBE</p>
+			<h1 class="form-title">{ i18n.T(ctx, "note.off_heading") }</h1>
+			if done {
+				<p class="form-intro">{ i18n.T(ctx, "note.off_done", name) }</p>
+				<a class="btn btn-primary btn-block" href="/settings/privacy#notice">{ i18n.T(ctx, "note.off_back") }</a>
+			} else {
+				<p class="form-intro">{ i18n.T(ctx, "note.off_ask", name) }</p>
+				<form method="post" action={ templ.SafeURL(action) }>
+					<button class="btn btn-primary btn-block" type="submit" autofocus>{ i18n.T(ctx, "note.off_do") }</button>
+				</form>
+			}
+		</div>
+	}
+}
+
 // VerifyDonePage 是验证好邮箱以后的页面。
 templ VerifyDonePage(p Page) {
 	@Layout(p) {
