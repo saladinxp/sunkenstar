@@ -69,6 +69,9 @@ func TestOnlyView(t *testing.T) {
 
 	// 实时：只取他的新楼层；断线以后问一声有没有他的。
 	res, page = e.do(guest, "GET", tp+"/new?by=1&after=1", nil, hx)
+	if !strings.Contains(page, `id="rc-top"`) || strings.Contains(page, `id="rc-list"`) {
+		t.Fatal("只看某人时没有「全部回复」，只换另外两处回复数")
+	}
 	expect(t, res, http.StatusOK)
 	contains(t, "就地加载", page, `id="f3"`, `id="f5"`, `href="`+tp+`#f5"`)
 	missing(t, "就地加载", page, `id="f1"`, `id="f2"`, `id="f4"`)

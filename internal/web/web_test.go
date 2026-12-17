@@ -247,6 +247,23 @@ func TestForumFlow(t *testing.T) {
 	if !strings.Contains(frag, `id="f2"`) || strings.Contains(frag, "<html") {
 		t.Fatalf("HTMX 回帖应只返回第 2 楼的片段：%.200s", frag)
 	}
+	// 页面上三处回复数跟着换，页面里也真有这三处。
+	for _, s := range []string{`<span id="rc-top" hx-swap-oob="true">1 回复</span>`, `<b id="rc-list" hx-swap-oob="true">1</b>`, `<dd id="rc-side" hx-swap-oob="true">1</dd>`} {
+		if !strings.Contains(frag, s) {
+			t.Fatalf("回帖的回应里应该有 %q", s)
+		}
+	}
+	for _, s := range []string{`<span id="rc-top">0 回复</span>`, `<b id="rc-list">0</b>`, `<dd id="rc-side">0</dd>`} {
+		if strings.Count(html, s) != 1 {
+			t.Fatalf("帖子页应该正好有一处 %q", s)
+		}
+	}
+
+	// 潮汐风格右边没有那张卡片，不带它的回复数。
+	_, tide := e.do(c, "GET", threadPath+"/new?after=1&page=1", nil, map[string]string{"HX-Request": "true", "Cookie": "skin=tide"})
+	if !strings.Contains(tide, `id="rc-list"`) || strings.Contains(tide, `id="rc-side"`) {
+		t.Fatalf("潮汐风格就地加载时回复数不对：%.300s", tide)
+	}
 
 	// 刷新以后 2 楼在回复列表里，1 楼不在；侧栏的参与人数是 1（只有楼主自己）。
 	_, html = e.do(c, "GET", threadPath, nil, nil)

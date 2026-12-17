@@ -180,6 +180,9 @@ func TestLive(t *testing.T) {
 	if n, _ := e.svc.UnreadCount(ctx, au.ID); n != 0 {
 		t.Fatalf("看过新楼层以后未读应该是 0：%d", n)
 	}
+	if n := strconv.Itoa(strings.Count(body, `<li class="post`)); !strings.Contains(body, `<b id="rc-list" hx-swap-oob="true">`+n+`</b>`) {
+		t.Fatalf("就地加载以后回复数应该跟着变成 %s：%.300s", n, body)
+	}
 	if res, _ = e.do(guest, "GET", tp+"/new?after=2&page=1", nil, hx); res.StatusCode != http.StatusNoContent {
 		t.Fatalf("没有更新的楼层时 204：%d", res.StatusCode)
 	}

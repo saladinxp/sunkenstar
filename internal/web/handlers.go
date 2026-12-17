@@ -819,7 +819,7 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		s.render(w, r, http.StatusOK, views.PostItem(t, p, nil, v, views.CommentBlock{}))
+		s.render(w, r, http.StatusOK, views.NewReply(t, p, v))
 		return
 	}
 	redirect(w, r, views.FloorURL(id, p.Floor))

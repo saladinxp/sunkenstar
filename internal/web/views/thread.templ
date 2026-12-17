@@ -151,7 +151,7 @@ templ repliesHead(d ThreadData) {
 		} else {
 			<h2 class="replies-head">
 				<span>{ i18n.T(ctx, "thread.all_replies") }</span>
-				<b>{ fmtNum(ctx, d.Thread.ReplyCount) }</b>
+				<b id="rc-list">{ fmtNum(ctx, d.Thread.ReplyCount) }</b>
 			</h2>
 			if d.Thread.ReplyCount > 0 {
 				<a class="only-link" href={ threadByURL(d.Thread.ID, 1, 1) } rel="nofollow">
@@ -203,7 +203,7 @@ templ topicHero(d ThreadData) {
 					<span title={ i18n.T(ctx, "thread.views_n", fmtExact(n)) }>{ fmtNum(ctx, n) } { i18n.T(ctx, "thread.views") }</span>
 					<span class="sep">·</span>
 				}
-				<span>{ fmtNum(ctx, d.Thread.ReplyCount) } { i18n.T(ctx, "thread.replies") }</span>
+				<span id="rc-top">{ fmtNum(ctx, d.Thread.ReplyCount) } { i18n.T(ctx, "thread.replies") }</span>
 				<span class="sep">·</span>
 				<time datetime={ isoTime(d.Thread.CreatedAt) } title={ fullTime(d.Thread.CreatedAt) }>{ i18n.RelTime(ctx, d.Thread.CreatedAt) }</time>
 			</p>
@@ -365,6 +365,25 @@ templ NewPosts(d ThreadData) {
 	for _, post := range d.Posts {
 		@PostItem(d.Thread, post, d.Reactions[post.ID], d.Viewer, d.Comments[post.ID])
 	}
+	@replyCounts(d.Thread, d.Viewer)
+}
+
+// NewReply 是就地回帖的回应：新的这一层楼追加到末尾，页面上的回复数跟着变。
+templ NewReply(t *ent.Thread, post *ent.Post, v Viewer) {
+	@PostItem(t, post, nil, v, CommentBlock{})
+	@replyCounts(t, v)
+}
+
+// replyCounts 换掉页面上几处回复数：标题下面、"全部回复"后面（只看某人时没有）、右边的卡片（潮汐风格没有）。
+// 页面上没有的不能带，htmx 找不到会报错。
+templ replyCounts(t *ent.Thread, v Viewer) {
+	<span id="rc-top" hx-swap-oob="true">{ fmtNum(ctx, t.ReplyCount) } { i18n.T(ctx, "thread.replies") }</span>
+	if v.By == 0 {
+		<b id="rc-list" hx-swap-oob="true">{ fmtNum(ctx, t.ReplyCount) }</b>
+	}
+	if v.SideCard {
+		<dd id="rc-side" hx-swap-oob="true">{ fmtNum(ctx, t.ReplyCount) }</dd>
+	}
 }
 
 // sideTOC 是长文章的目录：1 楼有三个以上的小标题时，app.js 把它们列在这里；平时藏着。
@@ -414,7 +433,7 @@ templ topicSide(d ThreadData) {
 		<dl class="side-stats">
 			<div>
 				<dt>{ i18n.T(ctx, "thread.replies") }</dt>
-				<dd>{ fmtNum(ctx, d.Thread.ReplyCount) }</dd>
+				<dd id="rc-side">{ fmtNum(ctx, d.Thread.ReplyCount) }</dd>
 			</div>
 			<div>
 				<dt>{ i18n.T(ctx, "card.reactions") }</dt>

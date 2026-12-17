@@ -768,6 +768,7 @@ type Viewer struct {
 	RestAt     time.Time                 // 马上就到休息时间了：什么时候开始，还早时是零值
 	RestIn     time.Duration             // 离休息时间还有多久
 	By         int                       // 正在只看谁（他写过的一层楼），看全部时为 0
+	SideCard   bool                      // 右边有写着回复数的卡片（潮汐风格没有）
 	Help       *forum.HelpView           // 求助帖的情况和看的人能做什么，不是求助帖时为 nil
 	SeesHidden bool                      // 看得到这个主题里回复可见的内容（回过帖、是楼主、是版主）
 	Waiting    bool                      // 回过帖了，还在等审核，通过以后才看得到

@@ -185,7 +185,7 @@ func TestReplyOnlyFlow(t *testing.T) {
 	notContains(t, "第一次回帖", page, "我的回帖在")
 	_, page = e.do(bob, "POST", tp+"/reply", url.Values{"body": {"再顶一下"}, "page": {"1"}}, hx)
 	contains(t, "第二次回帖", page, `id="f3"`)
-	notContains(t, "第二次回帖", page, "hx-swap-oob", "zx81")
+	notContains(t, "第二次回帖", page, `id="reply-opened"`, `class="post-body" id="`, "zx81")
 
 	// 没开 JS：回到 1 楼去看。
 	res, _ = e.do(carol, "POST", tp+"/reply", url.Values{"body": {"求"}, "page": {"1"}}, nil)
