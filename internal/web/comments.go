@@ -16,7 +16,8 @@ import (
 // ---- 楼中楼 ----
 
 // commentBlocks 是帖子页上每层楼的楼中楼：默认是最早的几条，o 里指定的那一层展开到某一页、评论框打开。
-func (s *Server) commentBlocks(ctx context.Context, posts []*ent.Post, o threadOpts) (map[int]views.CommentBlock, error) {
+// held 是看的人自己在各层楼下面等审核的（按楼层的 ID 分好，可以是 nil）。
+func (s *Server) commentBlocks(ctx context.Context, posts []*ent.Post, o threadOpts, held map[int][]views.HeldView) (map[int]views.CommentBlock, error) {
 	var ids []int
 	for _, p := range posts {
 		if p.DeletedAt == nil {
@@ -49,6 +50,12 @@ func (s *Server) commentBlocks(ctx context.Context, posts []*ent.Post, o threadO
 		}
 		m[o.cmForm] = b
 	}
+	for id, hs := range held {
+		if b, ok := m[id]; ok {
+			b.Held = hs
+			m[id] = b
+		}
+	}
 	return m, nil
 }
 
@@ -60,6 +67,34 @@ func (s *Server) commentBlock(ctx context.Context, postID, page int) (views.Comm
 	}
 	cs, total, page, err := s.svc.Comments(ctx, postID, page)
 	return views.CommentBlock{Comments: cs, Total: total, Page: page}, err
+}
+
+// renderComments 返回一层楼的楼中楼（HTMX 片段），后面接着看的人自己在这层楼下面等审核的。
+func (s *Server) renderComments(w http.ResponseWriter, r *http.Request, t *ent.Thread, p *ent.Post, b views.CommentBlock) {
+	ctx := r.Context()
+	_, held, err := s.heldIn(ctx, t.ID, false)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	b.Held = held[p.ID]
+	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(ctx, t)))
+}
+
+// commentHeld 是评论被压下来等审核以后：HTMX 请求换掉这层楼的楼中楼（原来展开到哪一页还是哪一页），
+// 后面多出自己等审核的那条；否则整页跳到那条上。
+func (s *Server) commentHeld(w http.ResponseWriter, r *http.Request, t *ent.Thread, p *ent.Post, h *ent.HeldPost) {
+	if !isHTMX(r) {
+		redirect(w, r, views.HeldCommentURL(t.ID, p.Floor, h.ID))
+		return
+	}
+	b, err := s.commentBlock(r.Context(), p.ID, atoi(r.PostFormValue("page"), 0))
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	b.NewHeld = h.ID
+	s.renderComments(w, r, t, p, b)
 }
 
 // commentViewer 是 HTMX 片段用的 Viewer：只需要知道是谁、能不能发言、屏蔽了谁。
@@ -128,7 +163,7 @@ func (s *Server) comments(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(r.Context(), t)))
+	s.renderComments(w, r, t, p, b)
 }
 
 func (s *Server) addComment(w http.ResponseWriter, r *http.Request) {
@@ -149,7 +184,11 @@ func (s *Server) addComment(w http.ResponseWriter, r *http.Request) {
 	c, err := s.svc.AddComment(ctx, currentUser(ctx), p.ID, body, replyTo)
 	var fe forum.FormError
 	var denied *forum.BoardDenied
+	var held *forum.HeldError
 	switch {
+	case errors.As(err, &held):
+		s.commentHeld(w, r, t, p, held.Item)
+		return
 	case errors.As(err, &denied):
 		s.commentFailed(w, r, t, p, body, replyTo, views.DeniedText(ctx, denied), http.StatusForbidden)
 		return
@@ -186,7 +225,7 @@ func (s *Server) addComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b.NewID = c.ID
-	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(ctx, t)))
+	s.renderComments(w, r, t, p, b)
 }
 
 // commentFailed 显示评论错误：HTMX 请求只把错误文字放进评论框下面，普通请求重新渲染整页，评论框打开、内容保留。
@@ -229,5 +268,5 @@ func (s *Server) deleteComment(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(ctx, t)))
+	s.renderComments(w, r, t, p, b)
 }

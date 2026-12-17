@@ -43,6 +43,8 @@ templ HeldCardItem(c HeldCard) {
 			<span class="report-tags">
 				if heldIsThread(h) {
 					<span class="tag held-kind">{ i18n.T(ctx, "review.kind_thread") }</span>
+				} else if heldIsComment(h) {
+					<span class="tag held-kind">{ i18n.T(ctx, "review.kind_comment") }</span>
 				} else {
 					<span class="tag held-kind">{ i18n.T(ctx, "review.kind_reply") }</span>
 				}
@@ -64,6 +66,9 @@ templ HeldCardItem(c HeldCard) {
 			<span class="muted">
 				if to := forum.HeldReplyTo(h); to > 0 {
 					· { i18n.T(ctx, "post.reply_to", to) }
+				}
+				if n := forum.HeldFloor(h); n > 0 {
+					· { floorLabel(ctx, n) }
 				}
 				if b := boardName(c.Board); b != "" {
 					· { b }
@@ -287,9 +292,16 @@ templ heldMineItem(v HeldView) {
 				if heldIsThread(h) {
 					{ i18n.T(ctx, "held.where_thread", boardName(v.Board)) }
 				} else {
-					{ i18n.T(ctx, "held.where_reply") }
+					if heldIsComment(h) {
+						{ i18n.T(ctx, "held.where_comment") }
+					} else {
+						{ i18n.T(ctx, "held.where_reply") }
+					}
 					if u := heldThreadURL(h); u != "" {
 						<a href={ templ.SafeURL(u) }>{ heldThreadTitle(h) }</a>
+					}
+					if n := forum.HeldFloor(h); n > 0 {
+						· { floorLabel(ctx, n) }
 					}
 				}
 			</span>
@@ -347,6 +359,26 @@ templ heldWithdraw(h *ent.HeldPost, next string) {
 		<input type="hidden" name="next" value={ next }/>
 		<button class="act" type="submit">{ i18n.T(ctx, heldWithdrawKey(h)) }</button>
 	</form>
+}
+
+// heldComment 是楼中楼后面、自己还在等审核（或者被驳回了）的一条，只有自己看得到。flash 是刚压下来的，闪一下。
+templ heldComment(v HeldView, next string, flash bool) {
+	{{ h := v.Item }}
+	<li class={ "cm-item", "cm-held", templ.KV("cm-held-rejected", heldRejected(h)), templ.KV("cm-new", flash) } id={ heldID(h) }>
+		<span class="cm-who"><b class="cm-author">{ heldMeName(v) }</b></span><span class="cm-colon">{ i18n.T(ctx, "cm.colon") }</span>
+		<span class="cm-body">
+			@templ.Raw(v.HTML)
+		</span>
+		<span class="cm-meta">
+			@heldStatus(h)
+			<span>{ i18n.T(ctx, "held.only_you") }</span>
+			<time datetime={ isoTime(h.CreatedAt) } title={ fullTime(h.CreatedAt) }>{ i18n.RelTime(ctx, h.CreatedAt) }</time>
+			@heldWithdraw(h, next)
+		</span>
+		if heldRejected(h) {
+			@heldReason(h)
+		}
+	</li>
 }
 
 // HeldReply 是主题页最后、楼层后面的一张占位卡：自己还在等审核（或者被驳回了）的回帖，只有自己看得到。

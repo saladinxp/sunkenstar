@@ -10,6 +10,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/explog"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
@@ -156,7 +157,13 @@ func (s *Service) Comment(ctx context.Context, id int) (*ent.Comment, error) {
 func normalizeComment(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // AddComment 在第 postID 层楼下面发一条评论。replyTo 是回复的那条评论的 ID（同一层楼的），0 表示不回复谁。
+// 要先审后发时（见 review.go）存进待审核，返回 *HeldError（errors.Is(err, ErrHeld)）。
 func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, body string, replyTo int) (*ent.Comment, error) {
+	return s.addComment(ctx, author, postID, body, replyTo, nil)
+}
+
+// addComment 是发评论和审核通过共用的部分，返回的评论带着它的楼层。ap 不为空时是版主在通过一条待审核的楼中楼。
+func (s *Service) addComment(ctx context.Context, author *ent.User, postID int, body string, replyTo int, ap *approval) (*ent.Comment, error) {
 	if err := s.CheckWrite(author); err != nil {
 		return nil, err
 	}
@@ -167,24 +174,50 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 	case n > CommentMaxRunes:
 		return nil, FormError{"body": "err.comment_long"}
 	}
-	// 敏感词：楼中楼只有禁止和替换，"标记"不起作用（举报针对的是楼层）。
+	// 敏感词：楼中楼没有自动举报（举报针对的是楼层），命中"标记"的词只看要不要先审。
 	fe := FormError{}
-	if s.screen(ctx, author).text(fe, "body", &body); len(fe) > 0 {
+	ws := s.screen(ctx, author)
+	if ws.text(fe, "body", &body); len(fe) > 0 {
 		return nil, fe
 	}
-	if err := s.paceErr(ctx, author, writeReply); err != nil {
+	site, err := s.hoursNow(ctx, ap) // 在事务外面读
+	if err != nil {
 		return nil, err
+	}
+	if ap == nil {
+		if err := s.paceErr(ctx, author, writeReply); err != nil {
+			return nil, err
+		}
+		held, err := s.wouldHold(ctx, author, ws.flagged())
+		if err != nil {
+			return nil, err
+		}
+		if held {
+			// 和回帖一样：先看这层楼在不在、主题锁没锁、让不让他回，过不去的不用压下来让人白等。
+			p, t, err := s.PostFor(ctx, postID, author)
+			if err != nil {
+				return nil, err
+			}
+			if p.DeletedAt != nil || t.DeletedAt != nil {
+				return nil, ErrNotFound
+			}
+			if err := s.replyAllowed(author, t, site); err != nil {
+				return nil, err
+			}
+			if !CanModerateThread(author, t) {
+				return nil, s.hold(ctx, author, heldpost.KindComment, t.BoardID, t.ID, "", body, heldExtra{Post: p.ID, Floor: p.Floor, CommentTo: replyTo}, ws.flagged())
+			}
+		}
 	}
 	r, err := renderInline(ctx, s.db, body)
 	if err != nil {
 		return nil, err
 	}
-	site, err := s.HoursSettings(ctx) // 在事务外面读
-	if err != nil {
-		return nil, err
-	}
 	var c *ent.Comment
 	err = s.tx(ctx, func(tx *ent.Tx) error {
+		if err := ap.claim(ctx, tx); err != nil {
+			return err
+		}
 		p, t, err := s.postAndThread(ctx, tx, postID, author)
 		if err != nil {
 			return err
@@ -228,12 +261,15 @@ func (s *Service) AddComment(ctx context.Context, author *ent.User, postID int, 
 				return err
 			}
 		}
+		if err := s.approvalDone(ctx, tx, ap, t, p, c.ID, now); err != nil {
+			return err
+		}
 		return s.notifyComment(ctx, tx, author.ID, p.ID, c.ID, t, now, to)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return s.db.Comment.Query().Where(comment.ID(c.ID)).WithAuthor().WithReplyToUser().Only(ctx)
+	return s.db.Comment.Query().Where(comment.ID(c.ID)).WithAuthor().WithReplyToUser().WithPost().Only(ctx)
 }
 
 // DeleteComment 删除一条评论（软删除）。版主删别人的写管理日志。返回删掉的评论。

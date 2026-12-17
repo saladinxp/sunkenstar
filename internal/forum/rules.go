@@ -243,7 +243,7 @@ func (s *Service) pace(ctx context.Context, u *ent.User, kind writeKind) (string
 		if err != nil {
 			return "", err
 		}
-		held, err := s.waiting(u.ID, heldpost.KindThread, day).Count(ctx)
+		held, err := s.waiting(u.ID, day, heldpost.KindThread).Count(ctx)
 		if err != nil || n+held < r.Threads {
 			return "", err
 		}
@@ -257,7 +257,7 @@ func (s *Service) pace(ctx context.Context, u *ent.User, kind writeKind) (string
 		if err != nil {
 			return "", err
 		}
-		held, err := s.waiting(u.ID, heldpost.KindReply, day).Count(ctx)
+		held, err := s.waiting(u.ID, day, heldpost.KindReply, heldpost.KindComment).Count(ctx)
 		if err != nil || n+c+held < r.Replies {
 			return "", err
 		}
@@ -266,9 +266,9 @@ func (s *Service) pace(ctx context.Context, u *ent.User, kind writeKind) (string
 	return "", nil
 }
 
-// waiting 是 u 从 since 起提交的、还在等审核的主题或者回帖。
-func (s *Service) waiting(userID int, kind heldpost.Kind, since time.Time) *ent.HeldPostQuery {
-	return s.db.HeldPost.Query().Where(heldpost.AuthorID(userID), heldpost.KindEQ(kind),
+// waiting 是 u 从 since 起提交的、还在等审核的这几种帖子。
+func (s *Service) waiting(userID int, since time.Time, kinds ...heldpost.Kind) *ent.HeldPostQuery {
+	return s.db.HeldPost.Query().Where(heldpost.AuthorID(userID), heldpost.KindIn(kinds...),
 		heldpost.StatusEQ(heldpost.StatusPending), heldpost.CreatedAtGTE(since))
 }
 

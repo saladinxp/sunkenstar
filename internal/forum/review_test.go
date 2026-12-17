@@ -549,3 +549,226 @@ func TestReviewFlagged(t *testing.T) {
 		}
 	})
 }
+
+// TestReviewComment 测楼中楼的先审后发：和主题、回帖一起排队，通过以后照常发出去、通知作者和楼层的作者，
+// 发不出去时这一条还在；通过的楼中楼也算进"发过几篇"；等审核的算进每天的上限；不当成回帖给看回复可见。
+func TestReviewComment(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		alice, bob, carol := register(t, s, "alice"), register(t, s, "bob"), register(t, s, "carol")
+		boards, err := s.Boards(ctx)
+		if err != nil || len(boards) < 2 {
+			t.Fatalf("要两个版块：%v %v", boards, err)
+		}
+		if _, err := s.SetBoardMod(ctx, admin, b.ID, carol, true); err != nil {
+			t.Fatal(err)
+		}
+		carol = reload(t, s, carol)
+		th, _ := s.CreateThread(ctx, alice, b.ID, "alice 的主题", "一楼")
+		p2, err := s.Reply(ctx, alice, th.ID, "二楼", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		first, err := s.AddComment(ctx, alice, p2.ID, "第一条评论", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		setReview(t, s, admin, forum.ReviewSettings{Mode: forum.ReviewNew, Posts: 2})
+
+		// 过不去的不压下来：空的、楼层不在、锁了的主题。
+		_, err = s.AddComment(ctx, bob, p2.ID, "  ", 0)
+		if fe := (forum.FormError{}); !errors.As(err, &fe) || fe["body"] != "err.body_empty" {
+			t.Fatalf("空的评论 %v", err)
+		}
+		if _, err := s.AddComment(ctx, bob, p2.ID+1000, "没有这层楼", 0); !errors.Is(err, forum.ErrNotFound) {
+			t.Fatalf("没有的楼层 %v", err)
+		}
+		if _, err := s.SetLocked(ctx, admin, th.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.AddComment(ctx, bob, p2.ID, "锁了", 0); !errors.Is(err, forum.ErrLocked) {
+			t.Fatalf("锁了的主题 %v", err)
+		}
+		if _, err := s.SetLocked(ctx, admin, th.ID, false); err != nil {
+			t.Fatal(err)
+		}
+		if n, _ := s.DB().HeldPost.Query().Count(ctx); n != 0 {
+			t.Fatalf("过不去的不该压下来，有 %d 条", n)
+		}
+
+		// 版主不审；新人压下来，别人看不到。
+		if _, err := s.AddComment(ctx, carol, p2.ID, "版主说一句", 0); err != nil {
+			t.Fatalf("版块版主 %v", err)
+		}
+		_, err = s.AddComment(ctx, bob, p2.ID, "回复 **alice** 一句", first.ID)
+		h := held(t, err)
+		if h.Kind != heldpost.KindComment || h.ThreadID == nil || *h.ThreadID != th.ID || h.BoardID != b.ID ||
+			forum.HeldPostID(h) != p2.ID || forum.HeldFloor(h) != 2 || forum.HeldReplyTo(h) != 0 {
+			t.Fatalf("压下来的 %+v", h)
+		}
+		if html, err := s.HeldHTML(ctx, h); err != nil || html != "回复 <strong>alice</strong> 一句" {
+			t.Fatalf("预览 %q %v", html, err)
+		}
+		if _, total, _, _ := s.Comments(ctx, p2.ID, 1); total != 2 {
+			t.Fatalf("等审核的不该出现在楼里，有 %d 条", total)
+		}
+		if n, _ := s.DB().Notification.Query().Where(notification.UserID(alice.ID), notification.ActorID(bob.ID)).Count(ctx); n != 0 {
+			t.Fatal("还没发出去就通知了 alice")
+		}
+		if hs, err := s.HeldIn(ctx, bob, th.ID); err != nil || len(hs) != 1 || hs[0].ID != h.ID {
+			t.Fatalf("自己看得到的 %v %v", hs, err)
+		}
+
+		// 队列：管得了这个版块的版主看得到；主题移走以后就不归他了。
+		if n, err := s.HeldCount(ctx, carol); err != nil || n != 1 {
+			t.Fatalf("carol 的队列 %d %v", n, err)
+		}
+		if _, err := s.MoveThread(ctx, admin, th.ID, boards[1].ID); err != nil {
+			t.Fatal(err)
+		}
+		if n, _ := s.HeldCount(ctx, carol); n != 0 {
+			t.Fatal("主题移走了，carol 不该还看得到")
+		}
+		if _, err := s.Approve(ctx, carol, h.ID); !errors.Is(err, forum.ErrNotFound) {
+			t.Fatalf("管不了的通过 %v", err)
+		}
+		if _, err := s.MoveThread(ctx, admin, th.ID, b.ID); err != nil {
+			t.Fatal(err)
+		}
+
+		// 发不出去：主题锁了，这一条还在。
+		if _, err := s.SetLocked(ctx, admin, th.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Approve(ctx, carol, h.ID); !errors.Is(err, forum.ErrLocked) {
+			t.Fatalf("锁了 %v", err)
+		}
+		if _, err := s.SetLocked(ctx, admin, th.ID, false); err != nil {
+			t.Fatal(err)
+		}
+
+		res, err := s.Approve(ctx, carol, h.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := s.Comment(ctx, res.CommentID)
+		if err != nil || res.ThreadID != th.ID || res.Floor != 2 || c.PostID != p2.ID || c.AuthorID != bob.ID ||
+			c.Body != "回复 **alice** 一句" || c.ReplyToUserID == nil || *c.ReplyToUserID != alice.ID {
+			t.Fatalf("通过以后 %+v %+v %v", res, c, err)
+		}
+		if n, _ := s.DB().HeldPost.Query().Count(ctx); n != 0 {
+			t.Fatal("通过以后这一行该删掉")
+		}
+		note := func(u *ent.User) *ent.Notification {
+			t.Helper()
+			n, err := s.DB().Notification.Query().Where(notification.UserID(u.ID), notification.PostID(p2.ID)).Only(ctx)
+			if err != nil {
+				t.Fatalf("%s 的通知 %v", u.Username, err)
+			}
+			return n
+		}
+		if n := note(bob); n.Kind != notification.KindApproved || n.ActorID != carol.ID || n.CommentID == nil || *n.CommentID != c.ID {
+			t.Fatalf("bob 的通知 %+v", n)
+		}
+		if n := note(alice); n.Kind != notification.KindCommentReply || n.ActorID != bob.ID || *n.CommentID != c.ID {
+			t.Fatalf("alice 的通知 %+v", n)
+		}
+		logs, _, _ := s.ModLogs(ctx, 1, 1)
+		if logs[0].Action != modlog.ActionReviewApprove || logs[0].ActorID != carol.ID || *logs[0].ThreadID != th.ID ||
+			*logs[0].Floor != 2 || *logs[0].TargetUserID != bob.ID {
+			t.Fatalf("管理日志 %+v", logs[0])
+		}
+		if _, err := s.Approve(ctx, carol, h.ID); !errors.Is(err, forum.ErrNotFound) {
+			t.Fatalf("再通过一次 %v", err)
+		}
+
+		// 第二条通过以后，bob 的通知更新成最新的一条、重新算未读；两条都是楼中楼，也够 2 篇了，不再审。
+		if _, err := s.DB().Notification.UpdateOneID(note(bob).ID).SetReadAt(s.Now()).Save(ctx); err != nil {
+			t.Fatal(err)
+		}
+		_, err = s.AddComment(ctx, bob, p2.ID, "再来一句", 0)
+		res, err = s.Approve(ctx, carol, held(t, err).ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := note(bob); *n.CommentID != res.CommentID || n.ReadAt != nil {
+			t.Fatalf("第二条以后的通知 %+v", n)
+		}
+		if n, err := s.AuthorPosts(ctx, []int{bob.ID, alice.ID}); err != nil || n[bob.ID] != 2 || n[alice.ID] != 3 {
+			t.Fatalf("发过几篇 %v %v", n, err)
+		}
+		if _, err := s.AddComment(ctx, bob, p2.ID, "不用审了", 0); err != nil {
+			t.Fatalf("发够了以后 %v", err)
+		}
+
+		// 楼层删了：通过不了，可以驳回，日志里记着是哪层楼。
+		dave := register(t, s, "dave")
+		_, err = s.AddComment(ctx, dave, p2.ID, "买东西加我", 0)
+		h = held(t, err)
+		if _, _, err := s.DeletePost(ctx, admin, p2.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Approve(ctx, admin, h.ID); !errors.Is(err, forum.ErrNotFound) {
+			t.Fatalf("楼层删了 %v", err)
+		}
+		if _, err := s.Reject(ctx, admin, h.ID, "广告"); err != nil {
+			t.Fatal(err)
+		}
+		logs, _, _ = s.ModLogs(ctx, 1, 1)
+		if logs[0].Action != modlog.ActionReviewReject || *logs[0].Floor != 2 || logs[0].Detail != "广告 · 买东西加我" {
+			t.Fatalf("驳回的日志 %+v", logs[0])
+		}
+	})
+}
+
+// TestReviewCommentRules 测命中标记词的楼中楼先审、等审核的楼中楼算进每天的回帖数，以及它不算回过帖。
+func TestReviewCommentRules(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		alice, bob := register(t, s, "alice"), register(t, s, "bob")
+		if _, err := s.DB().Board.UpdateOneID(b.ID).SetReplyToView(true).Save(ctx); err != nil {
+			t.Fatal(err)
+		}
+		th, err := s.CreateThread(ctx, alice, b.ID, "回复可见", "看不到吧\n\n:::hide\n藏着的\n:::")
+		if err != nil {
+			t.Fatal(err)
+		}
+		op, _ := s.PostAt(ctx, th.ID, 1)
+		if _, err := s.SetWordRules(ctx, admin, forum.WordRules{Flag: []string{"加微信"}}); err != nil {
+			t.Fatal(err)
+		}
+		// 没开的时候，楼中楼里的标记词不起作用。
+		if _, err := s.AddComment(ctx, bob, op.ID, "加微信聊", 0); err != nil {
+			t.Fatal(err)
+		}
+		setReview(t, s, admin, forum.ReviewSettings{Mode: forum.ReviewOff, Flagged: true})
+		if _, err := s.AddComment(ctx, bob, op.ID, "普通的一句", 0); err != nil {
+			t.Fatalf("没命中的 %v", err)
+		}
+		_, err = s.AddComment(ctx, bob, op.ID, "还是加微信吧", 0)
+		if h := held(t, err); !slices.Equal(forum.HeldFlagged(h), []string{"加微信"}) {
+			t.Fatalf("标记词 %v", forum.HeldFlagged(h))
+		}
+		if n, _ := s.DB().Report.Query().Count(ctx); n != 0 {
+			t.Fatal("楼中楼不该自动举报")
+		}
+		// 等审核的楼中楼不是回帖：看不到回复可见，也不说"还在等审核"。
+		full, err := s.ThreadFor(ctx, th.ID, bob)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sees, waiting, err := s.SeesReplyOnly(ctx, bob, full); err != nil || sees || waiting {
+			t.Fatalf("回复可见 %v %v %v", sees, waiting, err)
+		}
+		// 每天的回帖数：两条发出去的加上等审核的一条，到了 3 条就不让再发。
+		if err := s.SetPostRules(ctx, admin, forum.PostRulesInput{Replies: 3}); err != nil {
+			t.Fatal(err)
+		}
+		_, err = s.AddComment(ctx, bob, op.ID, "第四条", 0)
+		if fe := (forum.FormError{}); !errors.As(err, &fe) || fe["body"] == "" {
+			t.Fatalf("到了上限还能发：%v", err)
+		}
+	})
+}

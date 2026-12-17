@@ -1672,27 +1672,29 @@ func seedWords(ctx context.Context, svc *forum.Service, admin, who *ent.User, la
 }
 
 // 先审后发：放在所有演示内容之后打开（只审新人，发过 3 篇以前），再让一个前天才注册的新人交一个新主题、
-// 一条回帖（都在等审核），还有一条被站长驳回了的推广。用户名和密码和别的演示账号一样，登录他能看到"我的待审核"。
+// 一条回帖、一条楼中楼（都在等审核），还有一条被站长驳回了的推广。用户名和密码和别的演示账号一样，登录他能看到"我的待审核"。
 type reviewSeed struct {
-	name, title, body, reply, spam, reason string
+	name, title, body, reply, comment, spam, reason string
 }
 
 var zhReview = reviewSeed{
-	name:   "初来乍到",
-	title:  "新人报到：从隔壁论坛搬过来的",
-	body:   "潜水了一个多月，今天终于注册了。平时喜欢折腾老相机和胶片，**以后多多指教**。\n\n顺便问一下，版里有没有自己在家扫胶片的经验帖？",
-	reply:  "看了半天终于看懂了，谢谢整理！收藏了，回头照着试一遍。",
-	spam:   "全网最低价，加我领优惠券 → example.com/coupon",
-	reason: "推广链接不能发，有问题可以私信版主。",
+	name:    "初来乍到",
+	title:   "新人报到：从隔壁论坛搬过来的",
+	body:    "潜水了一个多月，今天终于注册了。平时喜欢折腾老相机和胶片，**以后多多指教**。\n\n顺便问一下，版里有没有自己在家扫胶片的经验帖？",
+	reply:   "看了半天终于看懂了，谢谢整理！收藏了，回头照着试一遍。",
+	comment: "请问 **第一步** 之前要准备什么吗？",
+	spam:    "全网最低价，加我领优惠券 → example.com/coupon",
+	reason:  "推广链接不能发，有问题可以私信版主。",
 }
 
 var enReview = reviewSeed{
-	name:   "first_timer",
-	title:  "Hi from a long-time lurker",
-	body:   "Been reading for about a month and finally signed up. I mostly tinker with old film cameras. **Glad to be here.**\n\nIs there a thread about scanning film at home?",
-	reply:  "Took me a while to follow, but it finally clicked. Thanks for writing this up! Saving it to try later.",
-	spam:   "Lowest prices anywhere, DM me for a coupon → example.com/coupon",
-	reason: "No promo links, please. Message a moderator if you have questions.",
+	name:    "first_timer",
+	title:   "Hi from a long-time lurker",
+	body:    "Been reading for about a month and finally signed up. I mostly tinker with old film cameras. **Glad to be here.**\n\nIs there a thread about scanning film at home?",
+	reply:   "Took me a while to follow, but it finally clicked. Thanks for writing this up! Saving it to try later.",
+	comment: "Is there anything to prepare before the **first step**?",
+	spam:    "Lowest prices anywhere, DM me for a coupon → example.com/coupon",
+	reason:  "No promo links, please. Message a moderator if you have questions.",
 }
 
 func seedReview(ctx context.Context, svc *forum.Service, admin *ent.User, lang string, now time.Time) error {
@@ -1758,6 +1760,14 @@ func seedReview(ctx context.Context, svc *forum.Service, admin *ent.User, lang s
 	at(30 * time.Minute)
 	if _, err := svc.Reply(ctx, u, th.ID, rv.reply, 0); held(err) != nil {
 		return fmt.Errorf("%s 回帖：%w", rv.name, held(err))
+	}
+	at(20 * time.Minute)
+	op, err := svc.PostAt(ctx, th.ID, 1)
+	if err != nil {
+		return err
+	}
+	if _, err := svc.AddComment(ctx, u, op.ID, rv.comment, 0); held(err) != nil {
+		return fmt.Errorf("%s 楼中楼：%w", rv.name, held(err))
 	}
 	return nil
 }

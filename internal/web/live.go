@@ -303,7 +303,7 @@ func (s *Server) newPosts(w http.ResponseWriter, r *http.Request) {
 	if only != nil {
 		d.Viewer.By = only.By
 	}
-	if d.Comments, err = s.commentBlocks(ctx, posts, threadOpts{}); err != nil {
+	if d.Comments, err = s.commentBlocks(ctx, posts, threadOpts{}, nil); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

@@ -4158,6 +4158,17 @@ a.post-edited:hover { color: var(--accent); }
 .posts-held:empty { display: none; }
 .posts-held > .post:first-child { border-top: 0; }
 .post-held .post-body { color: var(--ink-2); }
+/* 楼中楼里自己等审核的：接在评论后面，左边一条线 */
+.cm-list + .cm-held-list, .cm-more + .cm-held-list, .cm-pager + .cm-held-list { border-top: 1px dashed var(--line); }
+.cm-held { padding-left: 10px; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--p-blue) 55%, transparent); }
+.cm-held-rejected { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--p-red) 60%, transparent); }
+.cm-held .cm-body { color: var(--ink-2); }
+.cm-item.cm-held > .cm-meta { flex-wrap: wrap; row-gap: 2px; }
+.cm-meta .held-tag { font-size: 11.5px; }
+.cm-meta .held-act { margin: 0; }
+.cm-meta .held-act .act { padding: 0; font-size: 12px; }
+.cm-item > .held-reason { margin: 6px 0 2px; font-size: 13px; }
+.cm-item > .held-reason b { font-size: inherit; }
 .post-held .held-reason { margin: 0 0 10px; }
 .held-note { margin: 0 0 8px; color: var(--ink-3); font-size: 12.5px; }
 .post-held .post-foot { display: flex; }

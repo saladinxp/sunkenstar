@@ -720,6 +720,13 @@ templ CommentBox(t *ent.Thread, post *ent.Post, b CommentBlock, v Viewer) {
 				<a href={ commentsURL(t.ID, post, 0) } rel="nofollow" hx-get={ commentsPart(post.ID, 0) } hx-target={ "#cm" + itoa(post.ID) } hx-swap="outerHTML">{ i18n.T(ctx, "cm.collapse") }</a>
 			</nav>
 		}
+		if len(b.Held) > 0 {
+			<ul class="cm-list cm-held-list">
+				for _, h := range b.Held {
+					@heldComment(h, commentsURL(t.ID, post, b.Page), h.Item.ID == b.NewHeld)
+				}
+			</ul>
+		}
 		if v.showCommentForm(t, post, b) {
 			<form
 				class="cm-form"
@@ -734,6 +741,7 @@ templ CommentBox(t *ent.Thread, post *ent.Post, b CommentBlock, v Viewer) {
 				hidden?={ !b.FormOpen }
 			>
 				<input type="hidden" name="reply_to" value={ b.replyToValue() } class="cm-reply-to"/>
+				<input type="hidden" name="page" value={ itoa(b.Page) }/>
 				<input type="text" name="body" value={ b.Body } maxlength="500" required autocomplete="off" class="cm-input" placeholder={ commentPlaceholder(ctx, t, b) } aria-label={ i18n.T(ctx, "post.comment") }/>
 				<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "cm.submit") }</button>
 				<p class="form-error cm-err" id={ "cerr" + itoa(post.ID) } role="alert">{ b.Err }</p>

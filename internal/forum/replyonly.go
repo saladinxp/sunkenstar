@@ -47,7 +47,7 @@ func (s *Service) SeesReplyOnly(ctx context.Context, u *ent.User, t *ent.Thread)
 		return sees, false, err
 	}
 	waiting, err = s.db.HeldPost.Query().
-		Where(heldpost.AuthorID(u.ID), heldpost.ThreadID(t.ID), heldpost.StatusEQ(heldpost.StatusPending)).
+		Where(heldpost.AuthorID(u.ID), heldpost.ThreadID(t.ID), heldpost.KindEQ(heldpost.KindReply), heldpost.StatusEQ(heldpost.StatusPending)).
 		Exist(ctx)
 	return false, waiting, err
 }

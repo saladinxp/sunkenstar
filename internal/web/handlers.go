@@ -633,7 +633,13 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 			d.ReplyBody = views.Quote(ctx, t, d.ReplyTo)
 		}
 	}
-	if d.Comments, err = s.commentBlocks(ctx, posts, draft); err != nil {
+	// 自己还在等审核（或者被驳回了）的，只给自己看：回帖放在最后一页的楼层后面，楼中楼放在它那层楼下面。
+	var held map[int][]views.HeldView
+	if d.Held, held, err = s.heldIn(ctx, t.ID, page == pages && only == nil); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Comments, err = s.commentBlocks(ctx, posts, draft, held); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -644,17 +650,6 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 	if d.SunkDay, err = s.svc.ThreadSalvage(ctx, t.ID); err != nil {
 		s.serverError(w, r, err)
 		return
-	}
-	// 自己还在等审核（或者被驳回了）的回帖，放在最后一页的楼层后面，只给自己看。
-	if page == pages && v.User != nil && only == nil {
-		hs, err := s.svc.HeldIn(ctx, v.User, t.ID)
-		if err == nil {
-			d.Held, err = s.heldViews(ctx, hs)
-		}
-		if err != nil {
-			s.serverError(w, r, err)
-			return
-		}
 	}
 	if hasOP && t.IsPoll {
 		if d.Poll, err = s.svc.Poll(ctx, t, v.User); err != nil {

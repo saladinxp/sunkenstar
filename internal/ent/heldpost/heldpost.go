@@ -118,8 +118,9 @@ type Kind string
 
 // Kind values.
 const (
-	KindThread Kind = "thread"
-	KindReply  Kind = "reply"
+	KindThread  Kind = "thread"
+	KindReply   Kind = "reply"
+	KindComment Kind = "comment"
 )
 
 func (k Kind) String() string {
@@ -129,7 +130,7 @@ func (k Kind) String() string {
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
 func KindValidator(k Kind) error {
 	switch k {
-	case KindThread, KindReply:
+	case KindThread, KindReply, KindComment:
 		return nil
 	default:
 		return fmt.Errorf("heldpost: invalid enum value for kind field: %q", k)

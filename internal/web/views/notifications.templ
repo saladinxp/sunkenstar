@@ -116,7 +116,7 @@ templ notifItem(n *ent.Notification) {
 								<b>{ w.Name }</b>
 							}
 						}
-						<span class={ "notif-kind", "notif-" + string(n.Kind) }>{ i18n.T(ctx, "notif." + string(n.Kind)) }</span>
+						<span class={ "notif-kind", "notif-" + string(n.Kind) }>{ i18n.T(ctx, notifKindKey(n)) }</span>
 						if k := watchNew(n); k > 1 {
 							<span class="notif-more">{ i18n.T(ctx, "notif.watch_more", k) }</span>
 						}
@@ -133,7 +133,7 @@ templ notifItem(n *ent.Notification) {
 					<span class="notif-title-text">{ n.Edges.Post.Edges.Thread.Title }</span>
 					<span class="notif-floor">{ floorLabel(ctx, n.Edges.Post.Floor) }</span>
 				</span>
-				if short := BountyShort(ctx, "notif", n.BountyWant, n.BountyGot); short != "" {
+				if short := BountyShort(ctx, "notif", n.BountyWant, n.BountyGot); short != "" && n.CommentID == nil {
 					// 自己写的内容不用再看一遍，换成要紧的：悬赏少挂了
 					<span class="notif-excerpt notif-short">{ short }</span>
 				} else {

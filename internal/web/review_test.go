@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"sunkenstar/internal/ent/heldpost"
+	"sunkenstar/internal/ent/post"
 )
 
 // TestReviewSettingsPage 测后台的"先审后发"设置：只有管理员能进、保存以后 PRG、出错 422 留着填的、目录里有链接。
@@ -211,4 +212,109 @@ func TestReviewFlow(t *testing.T) {
 	contains(t, "管理日志", html, "通过审核", "驳回待审核的帖子", "理由和原文", "别灌水 · 我也来回一个")
 	res, html = e.do(admin, "GET", "/admin/review", nil, map[string]string{"Accept-Language": "en"})
 	contains(t, "英文队列", html, "Review", "Nothing waiting for review.")
+}
+
+// TestReviewCommentFlow 走一遍楼中楼的先审后发：压下来以后接在自己看到的那层楼下面，别人看不到，
+// 展开、翻页、别人的操作换掉整块时也还在；审核队列、"我的待审核"、通过、驳回、撤回和通知。
+func TestReviewCommentFlow(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	admin := regUser(t, e, "站长")
+	alice := regUser(t, e, "alice")
+	bob := regUser(t, e, "bob")
+	boards, _ := e.svc.Boards(ctx)
+	res, _ := e.do(admin, "POST", "/new", url.Values{"board": {strconv.Itoa(boards[0].ID)}, "title": {"站长的主题"}, "body": {"一楼"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	loc, _ := url.Parse(res.Header.Get("Location"))
+	threadPath := loc.Path
+	res, _ = e.do(admin, "POST", threadPath+"/reply", url.Values{"body": {"二楼"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	p2, err := e.svc.DB().Post.Query().Where(post.Floor(2)).Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	part := "/p/" + strconv.Itoa(p2.ID) + "/comments"
+	res, _ = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"new"}, "posts": {"1"}, "days": {"0"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	res, html := e.do(admin, "GET", "/admin/review/settings", nil, nil)
+	contains(t, "设置页", html, "新主题、回帖和楼中楼先进", "主题、回帖和楼中楼都算", "私信和编辑不审")
+
+	// HTMX：换掉这层楼的楼中楼，后面多出自己等审核的那条，闪一下；评论框收起来。
+	hx := map[string]string{"HX-Request": "true"}
+	res, html = e.do(alice, "POST", part, url.Values{"body": {"新人来 **评论** 一句"}, "page": {"0"}}, hx)
+	expect(t, res, http.StatusOK)
+	contains(t, "压下来的评论", html, `id="cm`+strconv.Itoa(p2.ID)+`"`, "cm-item cm-held cm-new", "新人来 <strong>评论</strong> 一句", "等待审核", "只有你看得到", ">撤回<")
+	notContains(t, "压下来的评论是片段", html, "<html")
+	// 没开 JS：跳到那一条上。
+	res, _ = e.do(alice, "POST", part, url.Values{"body": {"再评论一句"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	items, err := e.svc.DB().HeldPost.Query().Order(heldpost.ByID()).All(ctx)
+	if err != nil || len(items) != 2 {
+		t.Fatalf("待审核 %v %v", items, err)
+	}
+	h1, h2 := strconv.Itoa(items[0].ID), strconv.Itoa(items[1].ID)
+	if l := res.Header.Get("Location"); l != threadPath+"#held-"+h2 {
+		t.Fatalf("没开 JS 时去 %q", l)
+	}
+	// 主题页和片段里自己都看得到，不在回帖的占位卡里；别人看不到。
+	res, html = e.do(alice, "GET", threadPath, nil, nil)
+	contains(t, "主题页", html, `id="held-`+h1+`"`, `id="held-`+h2+`"`, "再评论一句")
+	notContains(t, "主题页", html, "post post-held")
+	res, html = e.do(alice, "GET", part+"?page=1", nil, hx)
+	contains(t, "展开的片段", html, `id="held-`+h1+`"`, `id="held-`+h2+`"`)
+	res, html = e.do(bob, "GET", threadPath, nil, nil)
+	notContains(t, "别人看主题页", html, "再评论一句", `id="held-`+h1+`"`)
+	res, html = e.do(e.client(false), "GET", part, nil, hx)
+	notContains(t, "没登录看片段", html, "再评论一句")
+
+	// 队列里写着是楼中楼、在哪层楼；"我的待审核"里也是。
+	res, html = e.do(admin, "GET", "/admin/review", nil, nil)
+	contains(t, "审核队列", html, "楼中楼", "站长的主题", "再评论一句", "· 沙发", `href="`+threadPath+`#f2"`)
+	res, html = e.do(alice, "GET", "/pending", nil, nil)
+	contains(t, "我的待审核", html, "楼中楼 ·", "站长的主题", "· 沙发", "再评论一句")
+
+	// 驳回：自己看到理由；页头有提醒。
+	res, html = e.do(admin, "POST", "/admin/review/"+h2+"/reject", url.Values{"reason": {"别灌水"}}, hx)
+	expect(t, res, http.StatusOK)
+	contains(t, "驳回以后", html, "已驳回。")
+	res, html = e.do(alice, "GET", threadPath, nil, nil)
+	contains(t, "驳回了的评论", html, "cm-held-rejected", "别灌水", "没通过", ">删掉<", "held-bar")
+
+	// 楼层删了：说清楚发不出去。
+	res, _ = e.do(admin, "POST", "/p/"+strconv.Itoa(p2.ID)+"/delete", url.Values{}, nil)
+	expect(t, res, http.StatusSeeOther)
+	res, html = e.do(admin, "POST", "/admin/review/"+h1+"/approve", url.Values{}, hx)
+	expect(t, res, http.StatusOK)
+	contains(t, "楼层删了", html, "这层楼或者主题已经删了", "held-error")
+	res, _ = e.do(admin, "POST", "/p/"+strconv.Itoa(p2.ID)+"/restore", url.Values{}, nil)
+	expect(t, res, http.StatusSeeOther)
+
+	// 通过：带着去那条评论的链接；作者的通知说的是评论，点开就是它。
+	res, html = e.do(admin, "POST", "/admin/review/"+h1+"/approve", url.Values{}, hx)
+	expect(t, res, http.StatusOK)
+	c, err := e.svc.DB().Comment.Query().Only(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := threadPath + "?page=1&amp;c=" + strconv.Itoa(c.ID) + "#c" + strconv.Itoa(c.ID)
+	contains(t, "通过以后", html, "已通过，发出来了", `href="`+at+`"`)
+	res, html = e.do(alice, "GET", "/notifications", nil, nil)
+	contains(t, "通过的通知", html, "你的评论通过了审核", "新人来 评论 一句", `href="`+at+`"`)
+	res, html = e.do(bob, "GET", threadPath, nil, nil)
+	contains(t, "通过以后别人看得到", html, "新人来 <strong>评论</strong> 一句")
+
+	// 删掉驳回了的那条：HTMX 什么都不回；没开 JS 时回到那层楼。
+	res, html = e.do(alice, "POST", "/pending/"+h2+"/withdraw", url.Values{"next": {threadPath + "#cm" + strconv.Itoa(p2.ID)}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if l := res.Header.Get("Location"); l != threadPath+"#cm"+strconv.Itoa(p2.ID) {
+		t.Fatalf("删掉以后去 %q", l)
+	}
+	// 通过了一条，够一篇了，不再审。
+	res, html = e.do(alice, "POST", part, url.Values{"body": {"这回直接发"}}, hx)
+	contains(t, "发够了以后", html, "这回直接发", "cm-new")
+	notContains(t, "发够了以后", html, "cm-held")
+
+	// 英文。
+	res, html = e.do(admin, "GET", "/admin/review/settings", nil, map[string]string{"Accept-Language": "en"})
+	contains(t, "英文设置页", html, "threads, replies and comments")
 }

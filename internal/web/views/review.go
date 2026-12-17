@@ -85,8 +85,9 @@ func (d ReviewData) nextURL() string {
 	return "/admin/review?page=" + strconv.Itoa(d.Page+1)
 }
 
-func heldIsThread(h *ent.HeldPost) bool { return h.Kind == heldpost.KindThread }
-func heldRejected(h *ent.HeldPost) bool { return h.Status == heldpost.StatusRejected }
+func heldIsThread(h *ent.HeldPost) bool  { return h.Kind == heldpost.KindThread }
+func heldIsComment(h *ent.HeldPost) bool { return h.Kind == heldpost.KindComment }
+func heldRejected(h *ent.HeldPost) bool  { return h.Status == heldpost.StatusRejected }
 
 func heldID(h *ent.HeldPost) string { return "held-" + itoa(h.ID) }
 
@@ -94,10 +95,13 @@ func heldApproveURL(id int) string  { return "/admin/review/" + itoa(id) + "/app
 func heldRejectURL(id int) string   { return "/admin/review/" + itoa(id) + "/reject" }
 func heldWithdrawURL(id int) string { return "/pending/" + itoa(id) + "/withdraw" }
 
-// heldThreadURL 是待审核的回帖所在的主题，主题没带着时为空。
+// heldThreadURL 是待审核的回帖所在的主题、楼中楼所在的那层楼，主题没带着时为空。
 func heldThreadURL(h *ent.HeldPost) string {
 	if h.ThreadID == nil {
 		return ""
+	}
+	if heldIsComment(h) {
+		return floorURL(*h.ThreadID, forum.HeldFloor(h))
 	}
 	return threadPageURL(*h.ThreadID, 1)
 }

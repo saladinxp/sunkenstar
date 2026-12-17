@@ -21,6 +21,7 @@ import (
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
@@ -477,6 +478,8 @@ type CommentBlock struct {
 	Err      string       // 评论框下面的错误
 	ReplyTo  *ent.Comment // 评论框正在回复的评论
 	NewID    int          // 刚发的评论，闪一下
+	Held     []HeldView   // 看的人自己在这层楼下面等审核（或者被驳回了）的，别人看不到
+	NewHeld  int          // 刚压下来的那条，闪一下
 }
 
 func (b CommentBlock) pages() int { return forum.CommentPages(b.Total) }
@@ -536,6 +539,11 @@ func commentFormURL(threadID int, p *ent.Post, to int) string {
 // CommentURL 是一条评论的地址：帖子页把那一楼的楼中楼展开到它所在的页。
 func CommentURL(threadID, floor, commentID int) string {
 	return fmt.Sprintf("/t/%d?page=%d&c=%d#c%d", threadID, forum.PageOfFloor(floor), commentID, commentID)
+}
+
+// HeldCommentURL 是自己等审核的一条评论在帖子页上的位置。
+func HeldCommentURL(threadID, floor, heldID int) string {
+	return threadPageURL(threadID, forum.PageOfFloor(floor)) + "#held-" + strconv.Itoa(heldID)
 }
 
 // replyToValue 是回复框里隐藏字段 reply_to 的值。
@@ -1155,6 +1163,14 @@ func notifURL(n *ent.Notification) string {
 		return CommentURL(p.ThreadID, p.Floor, c.ID)
 	}
 	return floorURL(p.ThreadID, p.Floor)
+}
+
+// notifKindKey 是"做了什么"的文案：审核通过的是楼中楼时说"评论"。
+func notifKindKey(n *ent.Notification) string {
+	if n.Kind == notification.KindApproved && n.CommentID != nil {
+		return "notif.approved_comment"
+	}
+	return "notif." + string(n.Kind)
 }
 
 // notifExcerpt 是通知里内容的一小段（Markdown 原文，压成一行，剧透盖住）：楼中楼的通知是那条评论，其他是楼层。

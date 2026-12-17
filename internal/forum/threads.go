@@ -501,7 +501,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		if err := s.postBadges(ctx, tx, t, p, rolls, now); err != nil {
 			return err
 		}
-		if err := s.approvalDone(ctx, tx, ap, t, p, now); err != nil {
+		if err := s.approvalDone(ctx, tx, ap, t, p, 0, now); err != nil {
 			return err
 		}
 		to := recipients{}
@@ -693,7 +693,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		if err := s.postBadges(ctx, tx, t, p, rolls, now); err != nil {
 			return err
 		}
-		if err := s.approvalDone(ctx, tx, ap, t, p, now); err != nil {
+		if err := s.approvalDone(ctx, tx, ap, t, p, 0, now); err != nil {
 			return err
 		}
 		if !t.Anonymous {

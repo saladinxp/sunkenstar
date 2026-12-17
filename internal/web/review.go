@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/web/views"
@@ -46,6 +48,33 @@ func (s *Server) heldViews(ctx context.Context, hs []*ent.HeldPost) ([]views.Hel
 		out[i] = views.HeldView{Item: h, Board: boards[h.BoardID], HTML: html, Me: currentUser(ctx)}
 	}
 	return out, nil
+}
+
+// heldIn 是当前登录的人在这个主题里等审核（或者被驳回了）的：回帖（withReplies 时才要），和按楼层的 ID 分好的楼中楼。
+func (s *Server) heldIn(ctx context.Context, threadID int, withReplies bool) (replies []views.HeldView, comments map[int][]views.HeldView, err error) {
+	hs, err := s.svc.HeldIn(ctx, currentUser(ctx), threadID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !withReplies {
+		hs = slices.DeleteFunc(hs, func(h *ent.HeldPost) bool { return h.Kind == heldpost.KindReply })
+	}
+	vs, err := s.heldViews(ctx, hs)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, v := range vs {
+		if v.Item.Kind != heldpost.KindComment {
+			replies = append(replies, v)
+			continue
+		}
+		if comments == nil {
+			comments = map[int][]views.HeldView{}
+		}
+		id := forum.HeldPostID(v.Item)
+		comments[id] = append(comments[id], v)
+	}
+	return replies, comments, nil
 }
 
 // replyHeld 是回帖被压下来以后：草稿清掉；HTMX 请求在最后一页时把占位卡追加到楼层后面，否则整页跳到最后一页的占位卡。
@@ -229,8 +258,8 @@ func (s *Server) reviewGone(w http.ResponseWriter, r *http.Request, id int) {
 	redirect(w, r, "/admin/review?done=gone")
 }
 
-// approveError 把通过时发帖失败的原因翻译成一句话。认不出来的返回空。
-func approveError(ctx context.Context, err error) string {
+// approveError 把通过 h 时发帖失败的原因翻译成一句话。认不出来的返回空。
+func approveError(ctx context.Context, h *ent.HeldPost, err error) string {
 	var fe forum.FormError
 	var denied *forum.BoardDenied
 	switch {
@@ -251,6 +280,8 @@ func approveError(ctx context.Context, err error) string {
 		return i18n.T(ctx, "review.err_unverified")
 	case errors.As(err, &denied):
 		return i18n.T(ctx, "review.err_denied")
+	case errors.Is(err, forum.ErrNotFound) && h.Kind == heldpost.KindComment:
+		return i18n.T(ctx, "review.err_gone_floor")
 	case errors.Is(err, forum.ErrNotFound):
 		return i18n.T(ctx, "review.err_gone_thread")
 	}
@@ -269,10 +300,12 @@ func (s *Server) reviewApprove(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(ctx)
 	// 管不了、已经没有了的先认出来：Approve 的 ErrNotFound 也可能是主题被删了。
-	if _, err := s.svc.HeldItem(ctx, u, id); errors.Is(err, forum.ErrNotFound) {
+	h, err := s.svc.HeldItem(ctx, u, id)
+	if errors.Is(err, forum.ErrNotFound) {
 		s.reviewGone(w, r, id)
 		return
-	} else if err != nil {
+	}
+	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -282,7 +315,7 @@ func (s *Server) reviewApprove(w http.ResponseWriter, r *http.Request) {
 		s.reviewGone(w, r, id)
 		return
 	case err != nil:
-		msg := approveError(ctx, err)
+		msg := approveError(ctx, h, err)
 		if msg == "" {
 			s.handleErr(w, r, err)
 			return
@@ -296,8 +329,12 @@ func (s *Server) reviewApprove(w http.ResponseWriter, r *http.Request) {
 	s.helped.forget() // 可能是求助帖，也可能是勾了"已经解决"的回帖
 	s.log.Info("通过了待审核的帖子", "by", u.Username, "thread", res.ThreadID, "floor", res.Floor)
 	if isHTMX(r) {
+		at := views.FloorURL(res.ThreadID, res.Floor)
+		if res.CommentID > 0 {
+			at = views.CommentURL(res.ThreadID, res.Floor, res.CommentID)
+		}
 		s.render(w, r, http.StatusOK, views.HeldDone(views.HeldCard{
-			Item: &ent.HeldPost{ID: id}, Done: views.HeldApproved, URL: views.FloorURL(res.ThreadID, res.Floor),
+			Item: &ent.HeldPost{ID: id}, Done: views.HeldApproved, URL: at,
 			Note: views.BountyShort(ctx, "review", res.BountyWant, res.BountyGot),
 		}))
 		return

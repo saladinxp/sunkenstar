@@ -769,7 +769,7 @@ var (
 	// HeldPostsColumns holds the columns for the "held_posts" table.
 	HeldPostsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"thread", "reply"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"thread", "reply", "comment"}},
 		{Name: "board_id", Type: field.TypeInt},
 		{Name: "title", Type: field.TypeString, Size: 480, Default: ""},
 		{Name: "body", Type: field.TypeString, Size: 2147483647},

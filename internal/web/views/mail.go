@@ -166,7 +166,7 @@ func NoteLines(ctx context.Context, n *forum.MailNote) []string {
 		if x.Kind == notification.KindApproved {
 			name = i18n.T(ctx, "review.notif_who") // 不说是哪个版主
 		}
-		out = append(out, i18n.T(ctx, "mail.note.line", name, i18n.T(ctx, "notif."+string(x.Kind)), t.Title))
+		out = append(out, i18n.T(ctx, "mail.note.line", name, i18n.T(ctx, notifKindKey(x)), t.Title))
 	}
 	for _, u := range n.Chats {
 		out = append(out, i18n.T(ctx, "mail.note.dm", who(ctx, nil, u).Name))

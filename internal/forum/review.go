@@ -11,6 +11,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
@@ -20,14 +21,14 @@ import (
 	"sunkenstar/internal/ent/user"
 )
 
-// 先审后发：站长在后台打开以后，新人（或者所有人）发的新主题和回帖先压下来（held_posts），
+// 先审后发：站长在后台打开以后，新人（或者所有人）发的新主题、回帖和楼中楼先压下来（held_posts），
 // 版主在"版务 → 待审核"里看过、点了通过才发出去；驳回的留给作者看理由、拿回原文。
 //
 // 规则：
 //   - 方式：关闭（默认）、只管新人（发过的帖子少于几篇，或者注册不满几天）、所有人；
 //     另外可以单独打开"命中标记词的先审"，这时命中敏感词"标记"表的帖子不直接发出去、也不自动举报，而是进审核队列；
 //   - 管理员、全站版主不审；版块版主在自己的版块里不审；
-//   - 只管新主题和回帖。楼中楼、私信、编辑不审（编辑照样过敏感词）；
+//   - 只管新主题、回帖和楼中楼。私信、编辑不审（编辑照样过敏感词）；
 //   - 先做发帖时的所有检查（字数、敏感词禁止表、主题在不在、锁没锁），过了才压下来，不让人白等；
 //   - 一个人同时最多 MaxHeldPerUser 条在等；
 //   - 通过时用现在的时间发出去（楼层按通过的先后排），发帖时的检查再做一遍：这会儿被禁言了、主题锁了、
@@ -38,7 +39,7 @@ import (
 // 审核方式。
 const (
 	ReviewOff = "off" // 不审
-	ReviewNew = "new" // 只审新人：发过的帖子少于 Posts 篇，或者注册不满 Days 天
+	ReviewNew = "new" // 只审新人：发过的帖子（楼中楼也算）少于 Posts 篇，或者注册不满 Days 天
 	ReviewAll = "all" // 都审（管理员和版主除外）
 )
 
@@ -78,7 +79,7 @@ func (e *HeldError) Unwrap() error { return ErrHeld }
 // ReviewSettings 是后台"先审后发"的设置。
 type ReviewSettings struct {
 	Mode    string `json:"mode"`
-	Posts   int    `json:"posts"`             // 只审新人：发过的帖子（主题和回帖，没删的）少于这么多篇的先审，0 表示不看这个
+	Posts   int    `json:"posts"`             // 只审新人：发过的帖子（主题、回帖和楼中楼，没删的）少于这么多篇的先审，0 表示不看这个
 	Days    int    `json:"days"`              // 只审新人：注册不满这么多天的先审，0 表示不看这个
 	Flagged bool   `json:"flagged,omitempty"` // 命中"标记"敏感词的帖子先审
 }
@@ -147,6 +148,10 @@ type heldExtra struct {
 	TopicDay string      `json:"topic_day,omitempty"`
 	ReplyTo  int         `json:"reply_to,omitempty"`
 	Solve    bool        `json:"solve,omitempty"` // 回帖时勾了"同时标为已解决"
+	// 楼中楼：在哪层楼下面（楼层的 ID 和当时的楼层号），回复的是哪条评论（0 表示没有）。
+	Post      int `json:"post,omitempty"`
+	Floor     int `json:"floor,omitempty"`
+	CommentTo int `json:"comment_to,omitempty"`
 }
 
 func (e heldExtra) encode() string {
@@ -185,14 +190,25 @@ func (s *Service) wouldHold(ctx context.Context, author *ent.User, flagged []str
 	case ReviewAll:
 		return true, nil
 	case ReviewNew:
-		return s.isNew(ctx, author, r.Posts, r.Days)
+		fresh, err := s.isNew(ctx, author, r.Posts, r.Days)
+		if err != nil || !fresh || s.youngerThan(author, r.Days) {
+			return fresh, err
+		}
+		// 主题和回帖不够数的，把楼中楼也算上：只爱在楼里聊天的人，通过够了几条以后也不用再审。
+		n, err := s.AuthorPosts(ctx, []int{author.ID})
+		return n[author.ID] < r.Posts, err
 	}
 	return false, nil
 }
 
+// youngerThan 说明 u 注册不满 days 天。填 0 表示不看这个。
+func (s *Service) youngerThan(u *ent.User, days int) bool {
+	return days > 0 && s.Now().Sub(u.CreatedAt) < time.Duration(days)*24*time.Hour
+}
+
 // isNew 说明 u 是不是新人：发过的帖子（主题和回帖，没删的）少于 posts 篇，或者注册不满 days 天。填 0 表示不看那一项。
 func (s *Service) isNew(ctx context.Context, u *ent.User, posts, days int) (bool, error) {
-	if days > 0 && s.Now().Sub(u.CreatedAt) < time.Duration(days)*24*time.Hour {
+	if s.youngerThan(u, days) {
 		return true, nil
 	}
 	if posts <= 0 {
@@ -263,19 +279,25 @@ func (ap *approval) claim(ctx context.Context, tx *ent.Tx) error {
 	return nil
 }
 
-// approvalDone 在发帖事务的最后写管理日志、通知作者（通知挂在发出去的那层楼上）。
-func (s *Service) approvalDone(ctx context.Context, tx *ent.Tx, ap *approval, t *ent.Thread, p *ent.Post, now time.Time) error {
+// approvalDone 在发帖事务的最后写管理日志、通知作者（通知挂在发出去的那层楼上；楼中楼挂在它所在的楼上，带着评论）。
+// commentID 是发出去的楼中楼，主题和回帖是 0。
+func (s *Service) approvalDone(ctx context.Context, tx *ent.Tx, ap *approval, t *ent.Thread, p *ent.Post, commentID int, now time.Time) error {
 	if ap == nil {
 		return nil
 	}
-	if err := s.writeLog(ctx, tx, ap.by, modLog{action: modlog.ActionReviewApprove, thread: t, floor: p.Floor, targetUser: p.AuthorID}); err != nil {
+	if err := s.writeLog(ctx, tx, ap.by, modLog{action: modlog.ActionReviewApprove, thread: t, floor: p.Floor, targetUser: ap.item.AuthorID}); err != nil {
 		return err
 	}
-	if ap.by.ID == p.AuthorID {
+	authorID := ap.item.AuthorID
+	if ap.by.ID == authorID {
 		return nil
 	}
+	if commentID > 0 {
+		// 和别的楼中楼通知一样：一层楼对一个人只有一条，更新成最新的。
+		return s.notifyApproved(ctx, tx, ap.by.ID, authorID, p.ID, commentID, now)
+	}
 	err := tx.Notification.Create().
-		SetUserID(p.AuthorID).SetActorID(ap.by.ID).SetPostID(p.ID).
+		SetUserID(authorID).SetActorID(ap.by.ID).SetPostID(p.ID).
 		SetKind(notification.KindApproved).SetBountyWant(ap.want).SetBountyGot(ap.got).SetCreatedAt(now).
 		OnConflictColumns(notification.FieldUserID, notification.FieldPostID).
 		DoNothing().
@@ -283,14 +305,31 @@ func (s *Service) approvalDone(ctx context.Context, tx *ent.Tx, ap *approval, t 
 	if err != nil {
 		return err
 	}
-	s.emit(tx, Event{Kind: EventNotify, ActorID: ap.by.ID, Users: []int{p.AuthorID}})
+	s.emit(tx, Event{Kind: EventNotify, ActorID: ap.by.ID, Users: []int{authorID}})
+	return nil
+}
+
+// notifyApproved 告诉 userID：他在 postID 这层楼下面的楼中楼通过了审核。
+func (s *Service) notifyApproved(ctx context.Context, tx *ent.Tx, byID, userID, postID, commentID int, now time.Time) error {
+	err := tx.Notification.Create().
+		SetUserID(userID).SetActorID(byID).SetPostID(postID).SetCommentID(commentID).
+		SetKind(notification.KindApproved).SetCreatedAt(now).
+		OnConflictColumns(notification.FieldUserID, notification.FieldPostID).
+		Update(func(u *ent.NotificationUpsert) {
+			u.UpdateActorID().UpdateCommentID().UpdateKind().UpdateCreatedAt().ClearReadAt()
+		}).
+		Exec(ctx)
+	if err != nil {
+		return err
+	}
+	s.emit(tx, Event{Kind: EventNotify, ActorID: byID, Users: []int{userID}})
 	return nil
 }
 
 // ---- 版主 ----
 
 // heldScope 是 viewer 管得了的待审核：全站版主和管理员看全部，版块版主只看自己版块的
-// （新主题看要发到的版块，回帖看主题现在在哪个版块），别人一条也没有。
+// （新主题看要发到的版块，回帖和楼中楼看主题现在在哪个版块），别人一条也没有。
 func heldScope(viewer *ent.User) (predicate.HeldPost, bool) {
 	pending := heldpost.StatusEQ(heldpost.StatusPending)
 	switch {
@@ -300,15 +339,15 @@ func heldScope(viewer *ent.User) (predicate.HeldPost, bool) {
 		ids := ModBoardIDs(viewer)
 		return heldpost.And(pending, heldpost.Or(
 			heldpost.And(heldpost.KindEQ(heldpost.KindThread), heldpost.BoardIDIn(ids...)),
-			heldpost.And(heldpost.KindEQ(heldpost.KindReply), heldpost.HasThreadWith(thread.BoardIDIn(ids...))),
+			heldpost.And(heldpost.KindNEQ(heldpost.KindThread), heldpost.HasThreadWith(thread.BoardIDIn(ids...))),
 		)), true
 	}
 	return nil, false
 }
 
-// HeldBoard 是一条待审核现在算在哪个版块：新主题是要发到的版块，回帖是主题现在所在的版块（要带着主题）。
+// HeldBoard 是一条待审核现在算在哪个版块：新主题是要发到的版块，回帖和楼中楼是主题现在所在的版块（要带着主题）。
 func HeldBoard(h *ent.HeldPost) int {
-	if h.Kind == heldpost.KindReply && h.Edges.Thread != nil {
+	if h.Kind != heldpost.KindThread && h.Edges.Thread != nil {
 		return h.Edges.Thread.BoardID
 	}
 	return h.BoardID
@@ -373,7 +412,7 @@ func (s *Service) HeldItem(ctx context.Context, viewer *ent.User, id int) (*ent.
 	return h, nil
 }
 
-// AuthorPosts 是这些人发过的帖子数（主题和回帖，没删的），审核队列里显示"发过几篇"。
+// AuthorPosts 是这些人发过的帖子数（主题、回帖和楼中楼，没删的）：审核队列里显示"发过几篇"，算新人时也用它。
 func (s *Service) AuthorPosts(ctx context.Context, ids []int) (map[int]int, error) {
 	out := map[int]int{}
 	if len(ids) == 0 {
@@ -394,12 +433,25 @@ func (s *Service) AuthorPosts(ctx context.Context, ids []int) (map[int]int, erro
 	for _, r := range rows {
 		out[r.AuthorID] = r.Count
 	}
+	rows = nil
+	err = s.db.Comment.Query().
+		Where(comment.AuthorIDIn(ids...), comment.DeletedAtIsNil()).
+		GroupBy(comment.FieldAuthorID).
+		Aggregate(ent.Count()).
+		Scan(ctx, &rows)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.AuthorID] += r.Count
+	}
 	return out, nil
 }
 
 // Approved 是通过以后发出去的那层楼在哪。
 type Approved struct {
 	ThreadID, Floor int
+	CommentID       int    // 是楼中楼时不为 0，Floor 是它所在的那层楼
 	TopicDay        string // 是今日话题的帖子时不为空（首页的话题数要刷新）
 	// 求助帖的作者那时星砂不够：填了多少悬赏、实际挂上了多少。够的时候都是 0。
 	BountyWant, BountyGot int
@@ -430,6 +482,13 @@ func (s *Service) Approve(ctx context.Context, actor *ent.User, id int) (Approve
 			return Approved{}, err
 		}
 		return Approved{ThreadID: t.ID, Floor: 1, TopicDay: t.TopicDay, BountyWant: ap.want, BountyGot: ap.got}, nil
+	}
+	if h.Kind == heldpost.KindComment {
+		c, err := s.addComment(ctx, author, extra.Post, h.Body, extra.CommentTo, ap)
+		if err != nil {
+			return Approved{}, err
+		}
+		return Approved{ThreadID: c.Edges.Post.ThreadID, Floor: c.Edges.Post.Floor, CommentID: c.ID}, nil
 	}
 	if h.ThreadID == nil {
 		return Approved{}, ErrNotFound
@@ -480,8 +539,8 @@ func (s *Service) Reject(ctx context.Context, actor *ent.User, id int, reason st
 			return ErrReviewDone
 		}
 		h.Status, h.Reason, h.HandledBy, h.HandledAt = heldpost.StatusRejected, reason, &actor.ID, &now
-		// 新主题记标题，回帖记主题；detail 是理由加上原文（截断）。
-		l := modLog{action: modlog.ActionReviewReject, thread: h.Edges.Thread, targetUser: h.AuthorID, subject: h.Title, detail: h.Body}
+		// 新主题记标题，回帖记主题，楼中楼再记是哪层楼；detail 是理由加上原文（截断）。
+		l := modLog{action: modlog.ActionReviewReject, thread: h.Edges.Thread, floor: HeldFloor(h), targetUser: h.AuthorID, subject: h.Title, detail: h.Body}
 		if reason != "" {
 			l.detail = reason + " · " + h.Body
 		}
@@ -508,7 +567,8 @@ func (s *Service) HeldBy(ctx context.Context, u *ent.User) ([]*ent.HeldPost, err
 		All(ctx)
 }
 
-// HeldIn 是 u 在这个主题里还在等审核、或者被驳回了的回帖，先提交的在前（主题页最后显示给他自己看）。
+// HeldIn 是 u 在这个主题里还在等审核、或者被驳回了的回帖和楼中楼，先提交的在前
+// （回帖显示在主题页最后，楼中楼显示在它那层楼下面，只给他自己看）。
 func (s *Service) HeldIn(ctx context.Context, u *ent.User, threadID int) ([]*ent.HeldPost, error) {
 	if u == nil {
 		return nil, nil
@@ -571,6 +631,10 @@ func (s *Service) Withdraw(ctx context.Context, u *ent.User, id int) error {
 
 // HeldHTML 把待审核的正文渲染成 HTML（预览用，骰子还没掷）。
 func (s *Service) HeldHTML(ctx context.Context, h *ent.HeldPost) (string, error) {
+	if h.Kind == heldpost.KindComment {
+		r, err := renderInline(ctx, s.db, h.Body)
+		return r.html, err
+	}
 	r, err := render(ctx, s.db, h.Body, nil)
 	return r.html, err
 }
@@ -585,6 +649,10 @@ func HeldSolve(h *ent.HeldPost) bool      { return decodeExtra(h.Extra).Solve }
 
 // HeldReplyTo 是待审核的回帖回复的楼层，0 表示没有。
 func HeldReplyTo(h *ent.HeldPost) int { return decodeExtra(h.Extra).ReplyTo }
+
+// HeldPostID 是待审核的楼中楼在哪层楼下面（楼层的 ID），HeldFloor 是它的楼层号。主题和回帖都是 0。
+func HeldPostID(h *ent.HeldPost) int { return decodeExtra(h.Extra).Post }
+func HeldFloor(h *ent.HeldPost) int  { return decodeExtra(h.Extra).Floor }
 
 // HeldFlagged 是提交时命中的标记词。
 func HeldFlagged(h *ent.HeldPost) []string {
