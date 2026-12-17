@@ -1121,7 +1121,7 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 		s.forgetToday()
 	}
 	draftDone(w, r, views.DraftNew())
-	redirect(w, r, views.FloorURL(t.ID, 1))
+	redirect(w, r, "/t/"+strconv.Itoa(t.ID))
 }
 
 // ---- 用户 ----

@@ -333,6 +333,8 @@
       input.addEventListener("change", function () {
         uploadFiles(ta, up, input.files);
         input.remove();
+        // 电脑上回到输入框里，接着就能写；手机上不回，会弹出键盘把刚放进去的图挤走。
+        if (finePointer) { if (veOf(ta)) ta._ve.focus(); else ta.focus({ preventScroll: true }); }
       });
       document.body.appendChild(input);
       input.click();

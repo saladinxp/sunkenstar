@@ -849,11 +849,19 @@
     s.removeAllRanges();
     s.addRange(r);
   };
+  // 光标挪到 r。没在写的时候（刚点了"图片""表情"）只记下来，不抢焦点；页面上还留着的旧选区要去掉，
+  // 不然下一次 sel() 又把它当成现在的位置，接着放的东西就跑到前面去了。
+  P.place = function (r) {
+    if (document.activeElement === this.el) { this.pick(r); return; }
+    var s = getSelection();
+    if (s.rangeCount && this.el.contains(s.anchorNode)) s.removeAllRanges();
+    this.range = r;
+  };
   P.caret = function (n, end) {
     var r = document.createRange();
     r.selectNodeContents(n);
     r.collapse(!end);
-    if (document.activeElement === this.el) this.pick(r); else this.range = r;
+    this.place(r);
   };
   // 挪动元素以后选区还在原来的字上。
   P.keep = function (fn) {
@@ -863,7 +871,7 @@
       var n = document.createRange();
       n.setStart(a, Math.min(i, a.nodeType === 3 ? a.length : a.childNodes.length));
       n.setEnd(b, Math.min(j, b.nodeType === 3 ? b.length : b.childNodes.length));
-      if (this.el.contains(a) && this.el.contains(b)) { if (document.activeElement === this.el) this.pick(n); else this.range = n; }
+      if (this.el.contains(a) && this.el.contains(b)) this.place(n);
     } catch (e) { /* 那段已经没有了 */ }
     return out;
   };
@@ -1185,7 +1193,7 @@
     var r = document.createRange();
     if (n.nodeType === 3) r.setStart(n, n.length); else r.setStartAfter(n);
     r.collapse(true);
-    if (document.activeElement === this.el) this.pick(r); else this.range = r;
+    this.place(r);
   };
   // 不抢焦点地放东西：手机上一聚焦就弹出键盘，把表情面板挤走了。
   P.drop = function (bs, own, focus) {
