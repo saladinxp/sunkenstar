@@ -6,7 +6,7 @@ FROM gcr.io/distroless/static-debian12:nonroot
 ARG TARGETARCH
 LABEL org.opencontainers.image.title="SunkenStar" \
       org.opencontainers.image.source="https://github.com/saladinxp/sunkenstar" \
-      org.opencontainers.image.licenses="AGPL-3.0-only"
+      org.opencontainers.image.licenses="GPL-3.0-only"
 COPY LICENSE THIRD_PARTY_NOTICES.txt /licenses/
 COPY ${TARGETARCH}/sunkenstar /usr/local/bin/sunkenstar
 COPY --chown=nonroot:nonroot data /data

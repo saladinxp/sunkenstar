@@ -1,8 +1,8 @@
 沉星（SunkenStar）用到的第三方组件
 Third-party components in SunkenStar
 
-沉星自己用 AGPL-3.0-only 发布，见 LICENSE。程序里还有下面这些组件，它们各用各的许可证，原文在后面。
-SunkenStar itself is released under AGPL-3.0-only (see LICENSE). It includes the
+沉星自己用 GPL-3.0-only 发布，见 LICENSE。程序里还有下面这些组件，它们各用各的许可证，原文在后面。
+SunkenStar itself is released under GPL-3.0-only (see LICENSE). It includes the
 components below, each under its own license. The full texts follow the list.
 
 Go 组件的源码可以用 go mod download 组件@版本 下载，或者直接打开

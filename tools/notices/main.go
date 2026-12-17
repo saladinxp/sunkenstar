@@ -62,7 +62,7 @@ func (c component) licenses() ([]string, error) {
 		}
 		ids := identify(t.body)
 		if len(ids) == 0 {
-			return nil, fmt.Errorf("%s 的 %s 认不出是什么许可证：先看看能不能和 AGPL-3.0 一起用，再加到 identify 里", c.name, t.file)
+			return nil, fmt.Errorf("%s 的 %s 认不出是什么许可证：先看看能不能和 GPL-3.0 一起用，再加到 identify 里", c.name, t.file)
 		}
 		for _, id := range ids {
 			if !slices.Contains(out, id) {
@@ -77,7 +77,7 @@ func (c component) licenses() ([]string, error) {
 	return out, nil
 }
 
-// known 是认得出的许可证，都能和 AGPL-3.0 的程序编在一起。每种挑一句别的许可证里没有的话来认。
+// known 是认得出的许可证，都能和 GPL-3.0 的程序编在一起。每种挑一句别的许可证里没有的话来认。
 var known = []struct{ id, has string }{
 	{"Apache-2.0", "Apache License Version 2.0"},
 	{"Apache-2.0", "Licensed under the Apache License, Version 2.0"},
@@ -266,8 +266,8 @@ func webComponents(root string) ([]component, error) {
 const intro = `沉星（SunkenStar）用到的第三方组件
 Third-party components in SunkenStar
 
-沉星自己用 AGPL-3.0-only 发布，见 LICENSE。程序里还有下面这些组件，它们各用各的许可证，原文在后面。
-SunkenStar itself is released under AGPL-3.0-only (see LICENSE). It includes the
+沉星自己用 GPL-3.0-only 发布，见 LICENSE。程序里还有下面这些组件，它们各用各的许可证，原文在后面。
+SunkenStar itself is released under GPL-3.0-only (see LICENSE). It includes the
 components below, each under its own license. The full texts follow the list.
 
 Go 组件的源码可以用 go mod download 组件@版本 下载，或者直接打开

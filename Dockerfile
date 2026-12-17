@@ -21,7 +21,7 @@ RUN CGO_ENABLED=0 GOGC=50 go build -p 2 -trimpath \
 
 FROM gcr.io/distroless/static-debian12:nonroot
 LABEL org.opencontainers.image.title="SunkenStar" \
-      org.opencontainers.image.licenses="AGPL-3.0-only"
+      org.opencontainers.image.licenses="GPL-3.0-only"
 COPY LICENSE THIRD_PARTY_NOTICES.txt /licenses/
 COPY --from=build /out/sunkenstar /usr/local/bin/sunkenstar
 COPY --from=build --chown=nonroot:nonroot /out/data /data

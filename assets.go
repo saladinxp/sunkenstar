@@ -13,7 +13,7 @@ var ServiceUnit string
 //go:embed .env.example
 var EnvExample string
 
-// License 是沉星自己的许可证，AGPL-3.0 的原文。
+// License 是沉星自己的许可证，GPL-3.0 的原文。
 //
 //go:embed LICENSE
 var License string
