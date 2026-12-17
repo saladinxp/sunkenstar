@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 )
 
@@ -47,13 +48,24 @@ func TestEvents(t *testing.T) {
 		if err := s.EnsureDefaultBoards(ctx, "zh-CN"); err != nil {
 			t.Fatal(err)
 		}
+		// 每注册一个人发一条“有人注册”，别的没有。
+		ev := take()
+		if len(ev) != 3 {
+			t.Fatalf("三个人注册应该是三条：%+v", ev)
+		}
+		for i, u := range []*ent.User{op, dog, mochi} {
+			if ev[i].Kind != forum.EventUser || !slices.Equal(ev[i].Users, []int{u.ID}) {
+				t.Fatalf("第 %d 个人注册的事件不对：%+v", i+1, ev[i])
+			}
+		}
 		boards, _ := s.Boards(ctx)
 		th, err := s.CreateThread(ctx, op, boards[0].ID, "实时测试", "1 楼")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ev := take(); len(ev) != 0 {
-			t.Fatalf("没 @ 人的新主题不需要推送：%+v", ev)
+		// 没 @ 人的新主题只有“有新主题”这一条，谁的铃铛都不刷新。
+		if ev := take(); len(ev) != 1 || ev[0].Kind != forum.EventThread || ev[0].ThreadID != th.ID || ev[0].ActorID != op.ID {
+			t.Fatalf("没 @ 人的新主题应该只有一条“有新主题”：%+v", ev)
 		}
 
 		// 小狗子回帖并 @Mochi：主题收到新楼层，楼主和 Mochi 的铃铛要刷新。
@@ -61,7 +73,7 @@ func TestEvents(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ev := take()
+		ev = take()
 		if len(ev) != 2 {
 			t.Fatalf("应该有一条新回复、一条通知：%+v", ev)
 		}
