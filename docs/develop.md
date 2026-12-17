@@ -1,0 +1,258 @@
+# 二次开发
+
+想改沉星、给它加东西、把它和别的程序接起来，看这一篇。为什么这样设计写在 [design.md](design.md) 里，这里只说怎么动手。
+
+先看要不要改代码。很多事不用：
+
+| 想做的事 | 办法 |
+|---|---|
+| 换颜色、logo、字体大小、藏掉某一块 | 后台“站名和外观”，里面的“自定义样式”能写 CSS |
+| 有新帖、有举报时通知群里或者别的程序 | [群通知和 Webhook](#webhook) |
+| 用脚本或者 AI 发帖、建版块、处理帖子 | [接口和 MCP](#接口和-mcp) |
+| 改页面上写的字、加页面、加功能 | 改代码，往下看 |
+
+## 跑起来
+
+要 Go 1.26 以上，别的都不用装：数据库默认是 SQLite，页面不用 Node 打包。
+
+```bash
+make seed
+```
+
+```bash
+make run
+```
+
+`make seed` 写进一批演示数据（只能写进空的库），写完会说密码是什么，管理员是 `demo1@example.com`。`make run` 编译并启动，打开 `http://127.0.0.1:8080`。数据都在 `./data`，删掉这个目录就从头来。
+
+改了 `*.templ` 或者 `internal/ent/schema/` 里的文件，先重新生成代码再编译：
+
+```bash
+make generate
+```
+
+## 代码怎么分
+
+一个请求从上往下走：
+
+1. `internal/web/handlers.go` 开头是全部路由，一行一个，写着谁能进：`s.requireUser`（登录的人）、`s.requireAnyMod`（版主）、`s.requireAdmin`（管理员）。
+2. 处理函数在 `internal/web/`，读参数、调业务、出页面，不直接改数据库。
+3. 业务在 `internal/forum/`，都是 `forum.Service` 的方法。权限、积分、通知、敏感词在这里管，网页、接口、MCP 调的是同一个函数。
+4. 数据库用 [Ent](https://entgo.io)，表定义在 `internal/ent/schema/`，那个目录外面的都是生成的，不要手改。
+5. 页面是 [templ](https://templ.guide) 模板，在 `internal/web/views/`。`*_templ.go` 是生成的，不要手改。
+6. 样式在 `internal/web/static/app.css`，四种风格各有一个 `skin-*.css`。脚本是 `app.js` 和 `editor.js`，页面局部刷新用 [HTMX](https://htmx.org)。
+
+别的目录做什么，见 README 的“开发”一节。
+
+## 加一个小功能
+
+首页的“随便逛逛”是最小的例子，三处就够：
+
+- `internal/forum/random.go`：`RandomThread` 挑一个这个人看得到的主题；
+- `internal/web/random.go`：处理函数，算出去哪、跳过去；
+- `internal/web/handlers.go`：一行路由 `mux.HandleFunc("GET /random", s.random)`。
+
+要出页面的话，再加一个 `views/xxx.templ`：
+
+```go
+templ HelloPage(p Page, name string) {
+	@Layout(p) {
+		<h1 class="form-title">{ i18n.T(ctx, "hello.title", name) }</h1>
+	}
+}
+```
+
+处理函数里：
+
+```go
+func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	name := "游客"
+	if u := currentUser(ctx); u != nil {
+		name = u.Username
+	}
+	s.render(w, r, http.StatusOK, views.HelloPage(s.page(r, i18n.T(ctx, "hello.title", name)), name))
+}
+```
+
+**自己的代码放在自己的文件里**，路由那几行单独放一段。以后[跟上游合并](#跟着上游更新)时冲突会少很多。
+
+几条要守的：
+
+- **先想谁能看。** 按编号取帖子用 `s.svc.ThreadFor(ctx, id, currentUser(ctx))`、`PostFor`，不该他看的会返回错误，交给 `s.handleErr(w, r, err)` 就行。直接用 `s.svc.DB()` 查的，要自己管版块权限、删掉的帖子和匿名主题。显示作者用 `views.AuthorName`，匿名主题里会写成代号。
+- **不能有内联的脚本和样式。** 安全策略（CSP）只认本站的文件，`onclick="…"`、`style="…"`、`<script>…</script>` 都不会生效。脚本写进 `app.js`，样式写进 `app.css`。
+- **没有脚本也要能用。** 表单就是普通的 POST，做完跳转；HTMX 只是让它不整页刷新。
+- **跨站请求不用另外防**，全站的中间件管着；但是改数据的一定要用 POST，不要用 GET。
+
+## 加文案
+
+所有字都在 `internal/i18n/messages.go`，中文一张表、英文一张表，键要一样，少一个测试会报错。模板里写 `i18n.T(ctx, "键", 参数…)`。只改几个词也在这里改。
+
+## 加字段、加表
+
+1. 改 `internal/ent/schema/` 里的文件。老数据没有这个字段，所以新字段要给默认值，或者 `Optional()`。
+2. `make generate`。
+3. 启动时自动改表，**只加不删**：删掉、改名的字段在数据库里还留着，要自己处理。
+4. 加的是新表时，在 `internal/backup/sync.go` 的 `entityTables` 加一行，不停机换服务器才会带上它；备份包自动就有。漏了测试会报错。
+
+写数据放在事务里：
+
+```go
+err := s.tx(ctx, func(tx *ent.Tx) error {
+	// 用 tx，不要用 s.db
+	return tx.Thread.UpdateOneID(id).SetTitle(title).Exec(ctx)
+})
+```
+
+只是几个开关的话不用建表，存成一条设置：`s.loadJSON(ctx, "myplugin", &v)` 读，`s.saveJSON(ctx, 管理员, "myplugin", v, false)` 写。有缓存，每次请求都读也不要紧；跟着备份走。
+
+## 加后台页面
+
+1. `handlers.go` 加路由，套上 `s.requireAdmin`；
+2. `views/side.go` 的 `adminGroups` 加一行，一类最多 5 页；
+3. `messages.go` 加 `find.<Key>`，一句话说这页能做什么，“找设置”搜的就是它；
+4. `pages_test.go` 里的页数跟着改。
+
+页面照着 `views/webhooks.templ`（一项一张卡、最下面加新的）写最省事。下载备份、改别人身份这类要紧的操作，路由上再套一层 `s.confirm(…)`，会先让他输密码。
+
+## 有事发生时做点什么
+
+发帖、回帖、注册、举报这些事做成以后（数据库事务提交了），会发一个 `forum.Event`。种类列在 `internal/forum/forum.go`。
+
+网页层在 `internal/web/live.go` 的 `onEvent` 里收。想接自己的，在它最后加一行调你的函数。**它不能等**：发帖的人在等着这个函数返回，慢的事要放到后台去做，写法看 `internal/web/webhooks.go`。
+
+不想改代码，用 Webhook。
+
+## Webhook
+
+后台“站点 → 群通知”里加一个地址，勾上要哪些事。飞书、钉钉、企业微信、Discord、Slack 的群机器人地址会认出来，发一段文字；**别的地址收到的是 JSON**：
+
+```
+POST /你的路径
+Content-Type: application/json; charset=utf-8
+User-Agent: SunkenStar/0.9.2
+X-SunkenStar-Event: thread.created
+X-SunkenStar-Delivery: 5f0c1e0f5d2b4a5e9a7c3d21
+X-SunkenStar-Signature: sha256=…
+```
+
+```json
+{
+  "event": "thread.created",
+  "id": "5f0c1e0f5d2b4a5e9a7c3d21",
+  "time": "2026-12-23T08:00:00Z",
+  "site": {"name": "沉星", "url": "https://forum.example.com"},
+  "data": {
+    "thread": {
+      "id": 12, "title": "周末去哪玩", "url": "https://forum.example.com/t/12",
+      "board": {"slug": "chat", "name": "闲聊灌水"},
+      "author": "阿猫", "anonymous": false, "created_at": "2026-12-23T08:00:00Z"
+    },
+    "post": {
+      "id": 34, "floor": 1, "url": "https://forum.example.com/t/12#f1",
+      "author": "阿猫", "excerpt": "正文开头，最多 500 个字", "created_at": "2026-12-23T08:00:00Z"
+    }
+  }
+}
+```
+
+| 事件 | 什么时候 | `data` 里有 |
+|---|---|---|
+| `thread.created` | 有新主题；先审后发的，通过以后才算 | `thread`、`post`（1 楼） |
+| `post.created` | 有新回帖，楼中楼不算 | `thread`、`post` |
+| `user.registered` | 有人注册 | `user`：`id`、`name`、`url`、`created_at` |
+| `report.created` | 有人举报，或者敏感词、AI 自动举报 | `report`：`id`、`reason`（`spam` `abuse` `illegal` `other` `words` `ai`）、`note`、`url`；帖子是谁都能看的，还有 `thread`、`post` |
+| `held.created` | 有帖子等审核 | `held`：`id`、`kind`（`thread` `reply` `comment`）、`url`；是回帖时还有 `thread` |
+| `ping` | 点了“发一条试试” | `ping`：一句话 |
+
+以后只加字段，不改、不删已经有的；碰到不认识的字段和事件，跳过就行。
+
+- **只有游客看得到的内容。** 要登录或者版主才能看的版块不发，匿名主题写代号，剧透和回复可见的内容换成方块。等审核的只说有，不带内容。
+- **回 2xx 就算收到**，10 秒以内要回。连不上、回 5xx 或者 429，过 10 秒、再过 1 分钟各试一次；还不行就放弃这一条。回别的 4xx 不再试。跳转不跟。
+- **同一条重发时 `id` 不变**，可能收到两次，用它去重。
+- **不保证一条不漏。** 排着的消息只在内存里，论坛重启时没发出去的就没了；一个地址最多攒 200 条。一条都不能漏的，隔一会儿用[接口](#接口和-mcp)的 `GET /api/v1/threads` 对一遍。
+
+核对签名：用后台那页写着的“签名密钥”，对**收到的原始正文**（不要先解析再转回去）算 HMAC-SHA256，和 `X-SunkenStar-Signature` 比。Python 的例子：
+
+```python
+import hashlib, hmac, json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+SECRET = b"后台那页的签名密钥"
+
+class Hook(BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        want = "sha256=" + hmac.new(SECRET, body, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(want, self.headers.get("X-SunkenStar-Signature", "")):
+            self.send_error(401)
+            return
+        self.send_response(204)
+        self.end_headers()
+        m = json.loads(body)
+        if m["event"] == "thread.created":
+            print("新主题：", m["data"]["thread"]["title"], m["data"]["thread"]["url"])
+
+HTTPServer(("127.0.0.1", 9000), Hook).serve_forever()
+```
+
+和论坛在同一台机器上时，地址填 `http://127.0.0.1:9000/`；论坛跑在 Docker 里的话，`127.0.0.1` 是容器自己，要填那个程序的容器名或者内网地址。公网上的必须是 https。
+
+## 接口和 MCP
+
+`GET /api/v1` 是接口说明，直接打开就能看；MCP 在 `/api/mcp`。令牌在后台“API 令牌”里生成，现在只有管理员能生成，能做的是看帖子、发帖、建版块、处理帖子。用法见 README 的“API 令牌”一节。
+
+想加一个接口，在 `internal/web/api_ops.go` 的 `apiOps` 加一项：名字、方法和路径、要什么权限、参数、怎么做。REST 接口、说明和 MCP 工具都从这一项生成。
+
+## 改外观
+
+- **只改自己的站**：后台“站名和外观”里有“自定义样式”，直接写 CSS，不用改代码，升级也不会丢。
+- **颜色**用变量，不要写死，白天黑夜和几套配色才都对：`--bg` `--card` `--soft` `--line` `--ink` `--ink-2` `--ink-3` `--accent` `--on-accent`，要红色用 `--p-red`。定义在 `app.css` 开头。
+- **加一套配色**：`internal/theme/theme.go` 的 `Names` 加名字，`app.css` 照着别的写一组 `--l-*`（白天）和 `--d-*`（黑夜），`messages.go` 加名字。
+- **加一种风格**：`theme.go` 的 `Skins` 加名字，新建 `static/skin-<名字>.css`。风格能换布局：首页、列表这些模板里按 `p.Skin` 分开写，先照着 `skin-clean.css` 改一份看看。
+
+## 提交之前
+
+```bash
+make generate vet test
+```
+
+测试默认用 SQLite。改了数据库查询的，在 PostgreSQL 上也跑一遍（那个库会被清空，要用专门的）：
+
+```bash
+SUNKENSTAR_TEST_PG_DSN='postgres://user:pass@127.0.0.1:5432/sunkenstar_test?sslmode=disable' make test-pg
+```
+
+- 业务的测试用 `forEachDB(t, func(t *testing.T, s *forum.Service) {…})`，两种数据库都会跑。
+- 网页的测试用 `e := newEnv(t)` 起一个临时的站，`e.do(客户端, "POST", "/new", 表单, nil)` 像浏览器那样提交。照着 `internal/web/webhooks_test.go` 写就行。
+- 升级了依赖，跑一下 `make notices`，更新许可证清单。
+
+## 跟着上游更新
+
+把改动放在自己的分支上，上游发了新版就合并那个 tag：
+
+```bash
+git remote add upstream https://github.com/saladinxp/sunkenstar.git
+```
+
+```bash
+git fetch upstream --tags
+```
+
+```bash
+git merge v0.9.2
+```
+
+生成的文件（`*_templ.go`、`internal/ent/` 里 `schema/` 以外的）冲突了不用一行行看，随便留一边，解决完别的，`make generate` 重新生成。
+
+**自己编译的程序不会检查更新**，后台的一键升级用不了，免得把你改过的换成官方的。升级就是合并、编译、换掉程序文件、重启；换之前先在后台点一次备份。
+
+想让自己的几个站也能一键升级，要有自己的签名密钥和更新源：`make keygen` 生成一对密钥，编译时设 `SUNKENSTAR_UPDATE_PUBKEY` 和 `SUNKENSTAR_UPDATE_FEED`，流程见 README 的“发版”一节。
+
+## 许可证
+
+沉星是 [GPL-3.0](../LICENSE)。
+
+- **改了自己开站**：随便改，不用公开。
+- **把改过的程序发给别人**（卖、送、放出来给人下载都算）：要连源码一起给，也用 GPL-3.0。这时把 `internal/version/version.go` 里的 `Repo` 换成你自己的仓库，页脚的源码链接才对得上。
+- 自己写的程序通过 Webhook 或者接口和论坛打交道，不算改沉星，用什么许可证你自己定。
