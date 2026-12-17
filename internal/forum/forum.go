@@ -73,18 +73,21 @@ type Service struct {
 
 	searchIndexed atomic.Bool   // 搜索用的索引建好了（见 search_index.go）
 	searching     chan struct{} // 正在搜索的，满了就排队（见 searchTurn）
+	writing       chan struct{} // SQLite 上正在写的，只有一个位子（见 tx）；PostgreSQL 能一起写，是 nil
 }
 
 // New 创建 Service。dialect 是 "sqlite" 或 "postgres"。
 func New(client *ent.Client, dialect string) *Service {
-	n := 8 // PostgreSQL 一共 20 条连接
+	s := &Service{
+		db: client, dialect: dialect, gate: db.WriteGate(client),
+		searching: make(chan struct{}, 8), // PostgreSQL 一共 20 条连接
+		Now:       func() time.Time { return time.Now().UTC() },
+	}
 	if dialect == "sqlite" {
-		n = 2 // SQLite 一共 4 条
+		s.searching = make(chan struct{}, 2) // SQLite 一共 4 条
+		s.writing = make(chan struct{}, 1)
 	}
-	return &Service{
-		db: client, dialect: dialect, gate: db.WriteGate(client), searching: make(chan struct{}, n),
-		Now: func() time.Time { return time.Now().UTC() },
-	}
+	return s
 }
 
 // Gate 返回写入闸门（同步转移切换时冻结写入）。不是 db.Open 打开的客户端返回 nil，nil 的方法也能调用。
@@ -165,8 +168,27 @@ func (s *Service) emit(tx *ent.Tx, e Event) {
 	})
 }
 
+// writeWait 是 SQLite 上最多排多久的队去写。正常几十毫秒一个，等到这么久一定是哪里卡住了，报错比一直等着好。
+var writeWait = 30 * time.Second
+
 // tx 在事务里执行 fn。所有写操作都应该走这里，这样变更日志和数据变更才能一起提交或回滚。
+// fn 里不能再开一个事务（TestNoNestedTx 看着），要用传进来的 tx。
+//
+// SQLite 同时只能有一个人写。大家先在这里排队，轮到了再拿数据库连接：一共就 4 条连接，
+// 不排队的话会被等着写的人占满，很多人同时发帖时看帖的也要跟着等。
 func (s *Service) tx(ctx context.Context, fn func(tx *ent.Tx) error) (err error) {
+	if s.writing != nil {
+		late := time.NewTimer(writeWait)
+		defer late.Stop()
+		select {
+		case s.writing <- struct{}{}:
+			defer func() { <-s.writing }()
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-late.C:
+			return errors.New("等了太久，前面写数据库的一直没写完")
+		}
+	}
 	tx, err := s.db.Tx(ctx)
 	if err != nil {
 		return err
