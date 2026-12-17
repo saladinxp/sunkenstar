@@ -12,3 +12,15 @@ func (s *Service) SetSearchIndexed(v bool) { s.searchIndexed.Store(v) }
 
 // HotBatch 是重算热度时一批多少个。
 const HotBatch = hotBatch
+
+// HoldSearches 占满所有搜索的位子，返回放开的函数。
+func (s *Service) HoldSearches() func() {
+	for range cap(s.searching) {
+		s.searching <- struct{}{}
+	}
+	return func() {
+		for range cap(s.searching) {
+			<-s.searching
+		}
+	}
+}

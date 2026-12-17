@@ -71,12 +71,20 @@ type Service struct {
 
 	gate *db.Gate // 写入闸门，同步转移切换时冻结
 
-	searchIndexed atomic.Bool // 搜索用的索引建好了（见 search_index.go）
+	searchIndexed atomic.Bool   // 搜索用的索引建好了（见 search_index.go）
+	searching     chan struct{} // 正在搜索的，满了就排队（见 searchTurn）
 }
 
 // New 创建 Service。dialect 是 "sqlite" 或 "postgres"。
 func New(client *ent.Client, dialect string) *Service {
-	return &Service{db: client, dialect: dialect, gate: db.WriteGate(client), Now: func() time.Time { return time.Now().UTC() }}
+	n := 8 // PostgreSQL 一共 20 条连接
+	if dialect == "sqlite" {
+		n = 2 // SQLite 一共 4 条
+	}
+	return &Service{
+		db: client, dialect: dialect, gate: db.WriteGate(client), searching: make(chan struct{}, n),
+		Now: func() time.Time { return time.Now().UTC() },
+	}
 }
 
 // Gate 返回写入闸门（同步转移切换时冻结写入）。不是 db.Open 打开的客户端返回 nil，nil 的方法也能调用。

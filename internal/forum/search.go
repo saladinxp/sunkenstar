@@ -108,12 +108,28 @@ func SearchTerms(q string) []string {
 	return out
 }
 
+// searchTurn 排队等着搜索，搜完调用 done。搜一个很少见的词可能要把所有帖子翻一遍，占着一条数据库连接好几秒；
+// 同时最多让一半左右的连接去搜，剩下的留给看帖、发帖的人，不然几个人一起搜就把整个站拖住了。
+func (s *Service) searchTurn(ctx context.Context) (done func(), err error) {
+	select {
+	case s.searching <- struct{}{}:
+		return func() { <-s.searching }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 // Search 返回匹配的楼层（带主题、版块和作者）和拆出来的关键词。第三个值表示后面还有没有。
 func (s *Service) Search(ctx context.Context, o SearchOptions) ([]*ent.Post, []string, bool, error) {
 	terms := SearchTerms(o.Query)
 	if len(terms) == 0 {
 		return nil, nil, false, nil
 	}
+	done, err := s.searchTurn(ctx)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	defer done()
 	hidden, err := s.hiddenFrom(ctx, o.Viewer)
 	if err != nil {
 		return nil, nil, false, err
@@ -358,6 +374,11 @@ func (s *Service) SearchUsers(ctx context.Context, query string, page, limit int
 	}
 	page = min(max(page, 1), SearchPages)
 	n := utf8.RuneCountInString(key)
+	done, err := s.searchTurn(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	defer done()
 	us, err := s.db.User.Query().Where(user.UsernameKeyContains(key), user.DeletedAtIsNil()).
 		Order(func(q *entsql.Selector) {
 			name := q.C(user.FieldUsernameKey)

@@ -105,11 +105,16 @@ func (Thread) Indexes() []ent.Index {
 		index.Fields("topic_day"),
 		index.Fields("board_id", "featured_at"),
 		index.Fields("featured_at"),
-		// 首页和版块页的三种排序：置顶的在前，再按热度、最后回复、发帖时间。
+		// 首页的三种排序：置顶的在前，再按热度、最后回复、发帖时间。
 		// 顺着索引倒着读一页就够，不用把所有主题排一遍。
 		index.Fields("pinned", "hot_score", "id"),
 		index.Fields("pinned", "last_post_at", "id"),
 		index.Fields("pinned", "created_at", "id"),
+		// 版块页的三种排序。没有的话 SQLite 会把整个版块取出来再排：17 万个主题的版块，一页要 0.8 秒。
+		// 只收没删的：带着"没删"这个条件，两种数据库都会顺着它读。
+		index.Fields("board_id", "pinned", "hot_score", "id").StorageKey("thread_board_hot").Annotations(entsql.IndexWhere("deleted_at IS NULL")),
+		index.Fields("board_id", "pinned", "last_post_at", "id").StorageKey("thread_board_active").Annotations(entsql.IndexWhere("deleted_at IS NULL")),
+		index.Fields("board_id", "pinned", "created_at", "id").StorageKey("thread_board_new").Annotations(entsql.IndexWhere("deleted_at IS NULL")),
 		// "待解决"：只收还没解决的求助帖，别的主题不占地方，回帖时也不用跟着改。第二个给单个版块用，
 		// 带上删除时间，数据库才会挑它：不带的话 SQLite 会去用别的按版块的索引，把整个版块翻一遍。
 		index.Fields("last_post_at", "id").StorageKey("thread_help_open").Annotations(entsql.IndexWhere("help = 1")),

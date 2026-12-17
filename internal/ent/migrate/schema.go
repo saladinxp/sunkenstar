@@ -1602,6 +1602,30 @@ var (
 				Columns: []*schema.Column{ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
 			},
 			{
+				Name:    "thread_board_hot",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[8], ThreadsColumns[7], ThreadsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "deleted_at IS NULL",
+				},
+			},
+			{
+				Name:    "thread_board_active",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[8], ThreadsColumns[12], ThreadsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "deleted_at IS NULL",
+				},
+			},
+			{
+				Name:    "thread_board_new",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "deleted_at IS NULL",
+				},
+			},
+			{
 				Name:    "thread_help_open",
 				Unique:  false,
 				Columns: []*schema.Column{ThreadsColumns[12], ThreadsColumns[0]},

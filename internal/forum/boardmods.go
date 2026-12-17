@@ -83,15 +83,23 @@ func isBoardMod() predicate.User { return user.ModBoardsGT("") }
 
 // BoardMods 是这个版块的版块版主（不算全站版主和管理员），按用户名排。
 func (s *Service) BoardMods(ctx context.Context, boardID int) ([]*ent.User, error) {
-	return s.db.User.Query().Where(isBoardMod(), user.ModBoardsContains(boardKey(boardID))).Order(user.ByUsernameKey()).All(ctx)
+	us, err := s.db.User.Query().Where(isBoardMod(), user.ModBoardsContains(boardKey(boardID))).All(ctx)
+	sortByName(us)
+	return us, err
+}
+
+// sortByName 按用户名排。不让数据库排：SQLite 会顺着用户名的索引把所有人翻一遍，一百万人要 0.3 秒。
+func sortByName(us []*ent.User) {
+	slices.SortFunc(us, func(a, b *ent.User) int { return strings.Compare(a.UsernameKey, b.UsernameKey) })
 }
 
 // AllBoardMods 是每个版块的版块版主（后台的版块列表用）：版块 ID → 版主，按用户名排。
 func (s *Service) AllBoardMods(ctx context.Context) (map[int][]*ent.User, error) {
-	us, err := s.db.User.Query().Where(isBoardMod()).Order(user.ByUsernameKey()).All(ctx)
+	us, err := s.db.User.Query().Where(isBoardMod()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
+	sortByName(us)
 	m := map[int][]*ent.User{}
 	for _, u := range us {
 		for _, id := range ModBoardIDs(u) {

@@ -1,14 +1,18 @@
 package forum
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/thread"
 )
 
@@ -82,6 +86,15 @@ func (s *Service) SitemapThreads(ctx context.Context, chunk int) ([]SitemapEntry
 // FeedLimit 是一个订阅里最多放几条。
 const FeedLimit = 20
 
+// pinnedIs 只要置顶的，或者只要没置顶的。thread.Pinned 写出来是 NOT pinned，SQLite 用不上索引，要写成等于。
+func pinnedIs(on bool) predicate.Thread {
+	return func(s *entsql.Selector) {
+		s.Where(entsql.P(func(b *entsql.Builder) {
+			b.Ident(s.C(thread.FieldPinned)).WriteString(" = " + strings.ToUpper(strconv.FormatBool(on)))
+		}))
+	}
+}
+
 // FeedThreads 返回最新发的 FeedLimit 个主题（不管置顶），带上版块、作者和 1 楼。boardID 为 0 时是全站。
 // 不是谁都能看的版块不进订阅。1 楼被删了的主题照样列出（标题还在），只是没有正文。
 func (s *Service) FeedThreads(ctx context.Context, boardID int) ([]*ent.Thread, map[int]*ent.Post, error) {
@@ -89,13 +102,29 @@ func (s *Service) FeedThreads(ctx context.Context, boardID int) ([]*ent.Thread, 
 	if err != nil {
 		return nil, nil, err
 	}
-	q := s.db.Thread.Query().Where(append(outside(hidden), thread.DeletedAtIsNil())...).WithBoard().WithAuthor()
-	if boardID != 0 {
-		q = q.Where(thread.BoardID(boardID))
+	newest := func(where ...predicate.Thread) ([]*ent.Thread, error) {
+		return s.db.Thread.Query().Where(append(outside(hidden), thread.DeletedAtIsNil())...).Where(where...).WithBoard().WithAuthor().
+			Order(thread.ByCreatedAt(entsql.OrderDesc()), thread.ByID(entsql.OrderDesc())).Limit(FeedLimit).All(ctx)
 	}
-	ts, err := q.Order(thread.ByCreatedAt(entsql.OrderDesc()), thread.ByID(entsql.OrderDesc())).Limit(FeedLimit).All(ctx)
+	var ts []*ent.Thread
+	if boardID == 0 {
+		ts, err = newest()
+	} else {
+		// 版块的索引里置顶的和没置顶的是分开的，各取一段再合起来。一起取的话 SQLite 要把整个版块排一遍。
+		for _, pinned := range []bool{true, false} {
+			var part []*ent.Thread
+			if part, err = newest(thread.BoardID(boardID), pinnedIs(pinned)); err != nil {
+				break
+			}
+			ts = append(ts, part...)
+		}
+		slices.SortFunc(ts, func(a, b *ent.Thread) int {
+			return cmp.Or(b.CreatedAt.Compare(a.CreatedAt), cmp.Compare(b.ID, a.ID))
+		})
+		ts = ts[:min(len(ts), FeedLimit)]
+	}
 	if err != nil || len(ts) == 0 {
-		return ts, nil, err
+		return nil, nil, err
 	}
 	ids := make([]int, len(ts))
 	for i, t := range ts {

@@ -2,6 +2,7 @@ package forum_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -297,6 +298,33 @@ func TestSearchUsers(t *testing.T) {
 			if got, more := find(x.q, x.page, x.limit); got != x.want || more != x.more {
 				t.Errorf("%q 第 %d 页：%q %v，应为 %q %v", x.q, x.page, got, more, x.want, x.more)
 			}
+		}
+	})
+}
+
+// 几个人同时搜得很久时，后面的排队，到点了就算了，不会把连接都占住。
+func TestSearchTurns(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		u, b := setup(t, s)
+		if _, err := s.CreateThread(ctx, u, b.ID, "路由器坏了", "重启也没用"); err != nil {
+			t.Fatal(err)
+		}
+		free := s.HoldSearches()
+		short, cancel := context.WithTimeout(ctx, 30*time.Millisecond)
+		defer cancel()
+		if _, _, _, err := s.Search(short, forum.SearchOptions{Query: "路由器"}); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("位子满了应当等到超时：%v", err)
+		}
+		if _, _, err := s.SearchUsers(short, "tester", 1, 5); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("找人也一样：%v", err)
+		}
+		if ts, _, err := s.ListThreads(ctx, forum.ListOptions{}); err != nil || len(ts) != 1 {
+			t.Errorf("看帖不受影响：%v", err)
+		}
+		free()
+		if ps, _, _, err := s.Search(ctx, forum.SearchOptions{Query: "路由器"}); err != nil || len(ps) != 1 {
+			t.Errorf("空出来以后照常搜：%d %v", len(ps), err)
 		}
 	})
 }
