@@ -94,10 +94,24 @@ func TestExportData(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		pdf, err := s.RecordFile(ctx, alice, "2026/12/"+strings.Repeat("ab", 16)+".pdf", "说明书.pdf", 6)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.RecordFile(ctx, alice, pdf.Key, "另一个名字.pdf", 6); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.RecordFile(ctx, bob, "2026/12/"+strings.Repeat("cd", 16)+".pdf", "bob的.pdf", 6); err != nil {
+			t.Fatal(err)
+		}
+
 		var buf bytes.Buffer
 		open := func(key string) (io.ReadCloser, error) {
-			if key == local {
+			switch key {
+			case local:
 				return io.NopCloser(strings.NewReader("webpimg")), nil
+			case pdf.Key:
+				return io.NopCloser(strings.NewReader("%PDF-x")), nil
 			}
 			return nil, fs.ErrNotExist
 		}
@@ -174,6 +188,12 @@ func TestExportData(t *testing.T) {
 		}
 		if _, ok := files["uploads/"+remote]; ok {
 			t.Fatal("remote image should not be in the zip")
+		}
+		// 附件：一样的文件传了两次只放一份，别人的不带。
+		has("files.json", "说明书.pdf", "另一个名字.pdf", "/files/"+pdf.Code, `"file": "uploads/`+pdf.Key+`"`)
+		lacks("files.json", "bob的.pdf")
+		if got := string(files["uploads/"+pdf.Key]); got != "%PDF-x" {
+			t.Fatalf("attachment = %q", got)
 		}
 
 		// 没有图片读取函数时只记地址。

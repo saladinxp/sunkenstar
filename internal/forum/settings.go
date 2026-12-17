@@ -220,7 +220,7 @@ func cleanHeroArt(a HeroArt) (HeroArt, FormError) {
 // 页面的内容安全策略只允许这两种图片，http 的外链放上去也显示不出来。
 func HeroImageOK(v string) bool {
 	if key, ok := strings.CutPrefix(v, "/uploads/"); ok {
-		return upload.KeyRe.MatchString(key)
+		return upload.IsImage(key)
 	}
 	return webURL(v, maxHeroImage, "https")
 }

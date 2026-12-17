@@ -15,6 +15,9 @@ type APIToken func(*sql.Selector)
 // AnonAlias is the predicate function for anonalias builders.
 type AnonAlias func(*sql.Selector)
 
+// Attachment is the predicate function for attachment builders.
+type Attachment func(*sql.Selector)
+
 // Block is the predicate function for block builders.
 type Block func(*sql.Selector)
 

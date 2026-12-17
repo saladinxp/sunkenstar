@@ -79,22 +79,7 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 	max := s.uploadMax()
 	// 表单里除了图片只有很少的东西，多留 1 MB 足够了。
 	r.Body = http.MaxBytesReader(w, r.Body, max+1<<20)
-	mr, err := r.MultipartReader()
-	if err != nil {
-		s.uploadError(w, r, http.StatusBadRequest, "upload.failed")
-		return
-	}
-	var file io.Reader
-	for range 8 {
-		p, err := mr.NextPart()
-		if err != nil {
-			break
-		}
-		if p.FormName() == "file" {
-			file = p
-			break
-		}
-	}
+	file, _ := filePart(r)
 	if file == nil {
 		s.uploadError(w, r, http.StatusBadRequest, "upload.not_image")
 		return
@@ -229,7 +214,7 @@ func (s *Server) imageHosts(ctx context.Context) map[string]bool {
 // 文件名里带内容哈希，内容永远不变，可以让浏览器和 CDN 一直缓存。
 func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
-	if !upload.KeyRe.MatchString(key) {
+	if !upload.IsImage(key) {
 		http.NotFound(w, r)
 		return
 	}

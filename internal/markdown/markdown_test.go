@@ -30,6 +30,20 @@ func TestRenderLinks(t *testing.T) {
 	}
 }
 
+// 附件的链接带上 class，显示成一块；长得像的不算。
+func TestFileLinks(t *testing.T) {
+	code := strings.Repeat("a1", 13)
+	out, _ := Render(`[资料\_1.zip · 1.2 MB](/files/` + code + `)`)
+	if want := `<a href="/files/` + code + `" rel="nofollow ugc noopener" class="file-link">资料_1.zip · 1.2 MB</a>`; !strings.Contains(out, want) {
+		t.Errorf("附件：%q 里没有 %q", out, want)
+	}
+	for _, link := range []string{"https://evil.example/files/" + code, "/files/" + code + "/x", "/files/short", "/uploads/files/" + code} {
+		if out, _ := Render("[x](" + link + ")"); strings.Contains(out, "file-link") {
+			t.Errorf("%s 不是附件：%q", link, out)
+		}
+	}
+}
+
 func TestImages(t *testing.T) {
 	// 单独的图片包一层指向原图的链接，点开看大图。
 	out, _ := Render("![猫](/uploads/2026/12/0123456789abcdef0123456789abcdef.jpg)")

@@ -10,6 +10,7 @@ import (
 	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
+	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
@@ -126,6 +127,7 @@ func checkColumn(t, c string) error {
 			aicheck.Table:      aicheck.ValidColumn,
 			apitoken.Table:     apitoken.ValidColumn,
 			anonalias.Table:    anonalias.ValidColumn,
+			attachment.Table:   attachment.ValidColumn,
 			block.Table:        block.ValidColumn,
 			board.Table:        board.ValidColumn,
 			bookmark.Table:     bookmark.ValidColumn,

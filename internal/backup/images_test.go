@@ -85,6 +85,12 @@ func TestImageSync(t *testing.T) {
 	for i, month := range []string{"2025/11", "2026/01", "2026/01", "2026/01", "2026/12"} {
 		keys = append(keys, imageAt(t, dir, month, fmt.Sprintf("image %d", i)))
 	}
+	// 最后一个换成帖子里的附件。
+	file := strings.TrimSuffix(keys[4], ".png") + ".pdf"
+	if err := os.Rename(filepath.Join(dir, filepath.FromSlash(keys[4])), filepath.Join(dir, filepath.FromSlash(file))); err != nil {
+		t.Fatal(err)
+	}
+	keys[4] = file
 	os.WriteFile(filepath.Join(dir, "2026", "12", ".tmp-1"), []byte("x"), 0o644)
 	remote := func(key string) string { b, _ := srv.Object("backups/uploads/" + key); return string(b) }
 
@@ -104,6 +110,9 @@ func TestImageSync(t *testing.T) {
 	}
 	if h := srv.Header("backups/uploads/" + keys[0]); h.Get("Content-Type") != "image/png" {
 		t.Fatalf("图片的类型不对：%v", h)
+	}
+	if h := srv.Header("backups/uploads/" + file); h.Get("Content-Type") != "application/octet-stream" {
+		t.Fatalf("附件的类型不对：%v", h)
 	}
 
 	// 备份包的列表不受图片影响，图片也不会被当成旧备份删掉。

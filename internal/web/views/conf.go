@@ -71,8 +71,8 @@ type StorageData struct {
 	Form  ConfForm
 	Where string // 现在存在哪
 	Done  string
-	// MaxLocked、CoversLocked：这两项是用环境变量设的。
-	MaxLocked, CoversLocked string
+	// MaxLocked、FileLocked、CoversLocked：这几项是用环境变量设的。
+	MaxLocked, FileLocked, CoversLocked string
 }
 
 var storageKinds = []string{config.StorageLocal, config.StorageS3, config.StorageImgHost}

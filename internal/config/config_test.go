@@ -26,8 +26,8 @@ func TestUploadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.UploadMaxMB != 10 || c.UploadStorage != StorageLocal {
-		t.Fatalf("默认值不对：%d MB，%s", c.UploadMaxMB, c.UploadStorage)
+	if c.UploadMaxMB != 10 || c.FileMaxMB != 0 || c.UploadStorage != StorageLocal {
+		t.Fatalf("默认值不对：%d MB，附件 %d MB，%s", c.UploadMaxMB, c.FileMaxMB, c.UploadStorage)
 	}
 	st, err := c.UploadStore()
 	if l, ok := st.(upload.Local); err != nil || !ok || l.Dir != c.UploadDir() {

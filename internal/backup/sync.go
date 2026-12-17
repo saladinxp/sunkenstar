@@ -41,6 +41,7 @@ import (
 	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
+	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
@@ -108,6 +109,7 @@ var entityTables = map[string]string{
 	ent.TypeAICheck:      aicheck.Table,
 	ent.TypeAPIToken:     apitoken.Table,
 	ent.TypeAnonAlias:    anonalias.Table,
+	ent.TypeAttachment:   attachment.Table,
 	ent.TypeBoard:        board.Table,
 	ent.TypeBookmark:     bookmark.Table,
 	ent.TypeChangeLog:    changelog.Table,

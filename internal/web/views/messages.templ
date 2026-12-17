@@ -184,7 +184,7 @@ templ DMPage(p Page, d DMData) {
 						<div class="reply-bar">
 							<span class="compose-tools">
 								@emojiButton("#dm-body")
-								@uploadButton(p, "#dm-body")
+								@uploadButton(p, "#dm-body", false)
 								@diceButton("#dm-body")
 								<span class="hint">{ i18n.T(ctx, "dm.hint") }</span>
 								@draftNote()

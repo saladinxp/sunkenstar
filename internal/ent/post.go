@@ -75,9 +75,11 @@ type PostEdges struct {
 	Tips []*Tip `json:"tips,omitempty"`
 	// Revisions holds the value of the revisions edge.
 	Revisions []*PostRevision `json:"revisions,omitempty"`
+	// Attachments holds the value of the attachments edge.
+	Attachments []*Attachment `json:"attachments,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [11]bool
+	loadedTypes [12]bool
 }
 
 // ThreadOrErr returns the Thread value or an error if the edge
@@ -181,6 +183,15 @@ func (e PostEdges) RevisionsOrErr() ([]*PostRevision, error) {
 		return e.Revisions, nil
 	}
 	return nil, &NotLoadedError{edge: "revisions"}
+}
+
+// AttachmentsOrErr returns the Attachments value or an error if the edge
+// was not loaded in eager-loading.
+func (e PostEdges) AttachmentsOrErr() ([]*Attachment, error) {
+	if e.loadedTypes[11] {
+		return e.Attachments, nil
+	}
+	return nil, &NotLoadedError{edge: "attachments"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -363,6 +374,11 @@ func (_m *Post) QueryTips() *TipQuery {
 // QueryRevisions queries the "revisions" edge of the Post entity.
 func (_m *Post) QueryRevisions() *PostRevisionQuery {
 	return NewPostClient(_m.config).QueryRevisions(_m)
+}
+
+// QueryAttachments queries the "attachments" edge of the Post entity.
+func (_m *Post) QueryAttachments() *AttachmentQuery {
+	return NewPostClient(_m.config).QueryAttachments(_m)
 }
 
 // Update returns a builder for updating this Post.

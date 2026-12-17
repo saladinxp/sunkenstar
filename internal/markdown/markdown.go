@@ -4,6 +4,7 @@ package markdown
 
 import (
 	"bytes"
+	"regexp"
 	"strings"
 
 	"github.com/yuin/goldmark"
@@ -153,6 +154,9 @@ type linkAttrs struct{}
 
 const linkRel = "nofollow ugc noopener"
 
+// fileLink 是附件的地址（forum 包 attachments.go），显示成带小图标的一块。
+var fileLink = regexp.MustCompile(`^/files/[0-9a-z]{26}$`)
+
 func (linkAttrs) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
 	var bare []*ast.Image
 	inLink := 0
@@ -161,6 +165,9 @@ func (linkAttrs) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
 		case *ast.Link:
 			if entering {
 				n.SetAttributeString("rel", []byte(linkRel))
+				if fileLink.Match(n.Destination) {
+					n.SetAttributeString("class", []byte("file-link"))
+				}
 				inLink++
 			} else {
 				inLink--

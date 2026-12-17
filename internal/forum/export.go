@@ -12,6 +12,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/apitoken"
+	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/checkin"
@@ -37,17 +38,17 @@ import (
 )
 
 // 导出个人数据：账号设置里点一下，下载一个 ZIP，里面是这个人在本站留下的所有东西（JSON），
-// 加上他上传的、还存在本地的图片。只有他本人能导出自己的。
+// 加上他上传的附件和还存在本地的图片。只有他本人能导出自己的。
 
 // ExportFiles 是导出的 ZIP 里的 JSON 文件，测试用它核对一个不少。
 var ExportFiles = []string{
 	"account.json", "threads.json", "posts.json", "comments.json", "held.json", "messages.json",
 	"reactions.json", "votes.json", "bets.json", "bookmarks.json", "watches.json", "following.json", "blocking.json",
 	"checkins.json", "exp.json", "coins.json", "badges.json",
-	"logins.json", "sessions.json", "uploads.json",
+	"logins.json", "sessions.json", "uploads.json", "files.json",
 }
 
-// OpenUpload 按上传记录的 key 打开本地存的图片。图片不在本地（存在对象存储、图床）时返回 fs.ErrNotExist，
+// OpenUpload 按上传记录的 key 打开本地存的图片和附件。图片不在本地（存在对象存储、图床）时返回 fs.ErrNotExist，
 // 导出的 ZIP 里就只记它的地址。
 type OpenUpload func(key string) (io.ReadCloser, error)
 
@@ -176,7 +177,16 @@ type exportUpload struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// ExportData 把 u 的数据写成 ZIP。uploads 为 nil 时不带图片文件。
+type exportFile struct {
+	Name      string    `json:"name"`
+	URL       string    `json:"url"`
+	File      string    `json:"file,omitempty"` // ZIP 里的文件名
+	Size      int       `json:"size"`
+	PostID    *int      `json:"post_id,omitempty"` // 写着它的那一层楼
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// ExportData 把 u 的数据写成 ZIP。uploads 为 nil 时不带图片和附件。
 // 数据是一张表一张表读的，不在一个事务里：导出的这一会儿又发了帖，可能这个文件里有、那个文件里没有，不要紧。
 func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uploads OpenUpload) error {
 	if u == nil {
@@ -546,17 +556,42 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	if err := put("uploads.json", list); err != nil {
 		return err
 	}
+
+	// 帖子里的附件，也在 uploads/ 目录。同一个文件传过两次的只放一份。
+	atts, err := db.Attachment.Query().Where(attachment.UserID(u.ID)).Order(ent.Asc(attachment.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	files := make([]exportFile, 0, len(atts))
+	inZip := map[string]string{}
+	for _, x := range atts {
+		ef := exportFile{Name: x.Name, URL: FileURL(x), Size: x.Size, PostID: x.PostID, CreatedAt: x.CreatedAt}
+		if uploads != nil {
+			name, ok := inZip[x.Key]
+			if !ok {
+				if name, err = exportImage(z, uploads, x.Key, x.CreatedAt); err != nil {
+					return err
+				}
+				inZip[x.Key] = name
+			}
+			ef.File = name
+		}
+		files = append(files, ef)
+	}
+	if err := put("files.json", files); err != nil {
+		return err
+	}
 	return z.Close()
 }
 
-// exportImage 把一张本地图片原样（已经压缩过，不再压）放进 ZIP，返回 ZIP 里的文件名；不在本地时返回空串。
+// exportImage 把一张本地图片或者一个附件原样（已经压缩过，不再压）放进 ZIP，返回 ZIP 里的文件名；不在本地时返回空串。
 func exportImage(z *zip.Writer, open OpenUpload, key string, at time.Time) (string, error) {
 	f, err := open(key)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("读图片 %s：%w", key, err)
+		return "", fmt.Errorf("读文件 %s：%w", key, err)
 	}
 	defer f.Close()
 	name := "uploads/" + key

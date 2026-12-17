@@ -514,7 +514,7 @@
     return document.createTextNode(x.x);
   }
   var SHELLS = [
-    [function (m) { return m.a ? m.a + "\n" + (m.at || "") : ""; }, function (m) { var a = el("a"); a.setAttribute("href", m.a.charAt(0) === "/" ? app.site(m.a) : m.a); if (m.at) a.title = m.at; return a; }],
+    [function (m) { return m.a ? m.a + "\n" + (m.at || "") : ""; }, function (m) { var a = el("a"); a.setAttribute("href", m.a.charAt(0) === "/" ? app.site(m.a) : m.a); if (m.at) a.title = m.at; if (/^\/files\/[0-9a-z]{26}$/.test(m.a)) a.className = "file-link"; return a; }],
     [function (m) { return m.p || ""; }, function () { return el("span", "ve-sp"); }],
     [function (m) { return [m.c, m.z, m.f].join("|").replace(/^\|\|$/, ""); }, function (m) {
       var f = el("font");
@@ -1207,7 +1207,10 @@
     v.snap();
   };
 
+  // 传好的东西放进来的样子：图片，或者一个附件的链接。
   function imageOf(md) {
+    var f = md.match(/^\[(.*)\]\((\/files\/[0-9a-z]+)\)$/);
+    if (f) return inlineDom([{ x: f[1].replace(/\\([!-\/:-@[-`{-~])/g, "$1"), m: { a: f[2] } }], document.createDocumentFragment(), 0);
     var m = md.match(/^!\[([^\]]*)\]\((.*)\)$/);
     return runDom(m ? { img: m[2].replace(/^<|>$/g, ""), alt: m[1], m: {} } : { x: md, m: {} });
   }

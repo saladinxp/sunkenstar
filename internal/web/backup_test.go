@@ -175,7 +175,7 @@ func TestAdminBackupRemote(t *testing.T) {
 		t.Error("日志里应该记下谁点了上传")
 	}
 	// 再点一次：没有要传的。
-	if strings.Contains(frag, "图片也会传过去") || strings.Contains(frag, "restore remote:images") {
+	if strings.Contains(frag, "图片和附件也会传过去") || strings.Contains(frag, "restore remote:images") {
 		t.Fatalf("还没有人传过图片，不该提图片：%.2500s", frag)
 	}
 	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
@@ -187,14 +187,14 @@ func TestAdminBackupRemote(t *testing.T) {
 		t.Fatalf("上传图片失败：%+v", up)
 	}
 	_, frag = e.do(admin, "GET", "/admin/backup", nil, hx)
-	for _, want := range []string{"图片也会传过去", "sunkenstar restore remote:images"} {
+	for _, want := range []string{"图片和附件也会传过去", "sunkenstar restore remote:images"} {
 		if !strings.Contains(frag, want) {
 			t.Errorf("区块里缺少 %q：%.3000s", want, frag)
 		}
 	}
 	srv.SetFail("PUT /forum/backups/uploads/", http.StatusForbidden)
 	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
-	frag = waitFor("图片没传完，还有 1 张")
+	frag = waitFor("图片和附件没传完，还有 1 个")
 	if !strings.Contains(frag, "HTTP 403") || !strings.Contains(frag, "已经传上去的不用重传") {
 		t.Errorf("应该说清楚原因：%.3000s", frag)
 	}
@@ -202,7 +202,7 @@ func TestAdminBackupRemote(t *testing.T) {
 	contains(t, "没传完时的概况", home, "图片备份", "上次没传完")
 	srv.SetFail("PUT /forum/backups/uploads/", 0)
 	e.do(admin, "POST", "/admin/backup/sync", url.Values{}, hx)
-	waitFor("图片：1 张都在远端")
+	waitFor("图片和附件：1 个都在远端")
 	_, home = e.do(admin, "GET", "/admin", nil, nil)
 	contains(t, "传好以后的概况", home, "图片备份", "新图片每天传到异地")
 	if _, ok := srv.Object("backups" + up.URL); !ok {
@@ -210,7 +210,7 @@ func TestAdminBackupRemote(t *testing.T) {
 	}
 	e.do(admin, "GET", "/lang/en?next=/", nil, nil)
 	_, frag = e.do(admin, "GET", "/admin/backup", nil, hx)
-	if !strings.Contains(frag, "Images stored there: 1, none missing") {
+	if !strings.Contains(frag, "Images and files stored there: 1, none missing") {
 		t.Errorf("英文的结果不对：%.3000s", frag)
 	}
 	e.do(admin, "GET", "/lang/zh-CN?next=/", nil, nil)

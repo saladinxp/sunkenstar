@@ -296,7 +296,7 @@ func (s *Server) turnstileOff(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ---- 图片存储 ----
+// ---- 图片和附件 ----
 
 func (s *Server) storageAdmin(w http.ResponseWriter, r *http.Request) {
 	s.renderStorage(w, r, http.StatusOK, func(d *views.StorageData) { d.Done = r.URL.Query().Get("done") })
@@ -307,7 +307,7 @@ func (s *Server) renderStorage(w http.ResponseWriter, r *http.Request, status in
 	d := views.StorageData{
 		Form: views.ConfForm{
 			V: map[string]string{
-				"max": strconv.Itoa(c.UploadMaxMB), "covers": yes(c.VideoCovers), "kind": c.UploadStorage,
+				"max": strconv.Itoa(c.UploadMaxMB), "file": strconv.Itoa(c.FileMaxMB), "covers": yes(c.VideoCovers), "kind": c.UploadStorage,
 				"endpoint": c.S3Endpoint, "region": c.S3Region, "bucket": c.S3Bucket, "key": c.S3AccessKey,
 				"public": c.S3PublicURL, "vhost": yes(c.S3VirtualHost),
 				"ih_url": c.ImgHostURL, "ih_field": c.ImgHostField, "ih_form": c.ImgHostForm, "ih_result": c.ImgHostResult,
@@ -315,7 +315,7 @@ func (s *Server) renderStorage(w http.ResponseWriter, r *http.Request, status in
 			Has:    map[string]bool{"secret": c.S3SecretKey != "", "ih_header": c.ImgHostHeader != ""},
 			Locked: s.lockedText(config.StorageKeys...),
 		},
-		MaxLocked: s.lockedText(config.KeyUploadMax), CoversLocked: s.lockedText(config.KeyVideoCovers),
+		MaxLocked: s.lockedText(config.KeyUploadMax), FileLocked: s.lockedText(config.KeyFileMax), CoversLocked: s.lockedText(config.KeyVideoCovers),
 	}
 	fill(&d)
 	noStore(w)
@@ -336,7 +336,7 @@ func (s *Server) storageSave(w http.ResponseWriter, r *http.Request) {
 	c := s.ext().cfg
 	in := map[string]string{}
 	errs := map[string]string{}
-	for _, k := range []string{"max", "covers", "kind", "endpoint", "region", "bucket", "key", "secret", "public", "vhost", "ih_url", "ih_field", "ih_form", "ih_header", "ih_result"} {
+	for _, k := range []string{"max", "file", "covers", "kind", "endpoint", "region", "bucket", "key", "secret", "public", "vhost", "ih_url", "ih_field", "ih_form", "ih_header", "ih_result"} {
 		if in[k] = formText(r, k); badText(in[k]) {
 			errs[k] = "err.conf_text"
 		}
@@ -347,6 +347,12 @@ func (s *Server) storageSave(w http.ResponseWriter, r *http.Request) {
 		set = append(set, config.Setting{Key: config.KeyUploadMax, Value: in["max"]})
 	} else {
 		in["max"] = strconv.Itoa(c.UploadMaxMB)
+	}
+	if s.lockedText(config.KeyFileMax) == "" {
+		num(errs, "file", in["file"], 100, "err.upload_max")
+		set = append(set, config.Setting{Key: config.KeyFileMax, Value: in["file"]})
+	} else {
+		in["file"] = strconv.Itoa(c.FileMaxMB)
 	}
 	if s.lockedText(config.KeyVideoCovers) == "" {
 		set = append(set, config.Setting{Key: config.KeyVideoCovers, Value: strconv.FormatBool(in["covers"] == "1")})
@@ -402,7 +408,7 @@ func (s *Server) storageSave(w http.ResponseWriter, r *http.Request) {
 	show := func(status int, fill func(*views.ConfForm)) {
 		s.renderStorage(w, r, status, func(d *views.StorageData) {
 			if d.Form.Locked != "" {
-				in = map[string]string{"max": in["max"], "covers": in["covers"]}
+				in = map[string]string{"max": in["max"], "file": in["file"], "covers": in["covers"]}
 			}
 			d.Form.V = in
 			fill(&d.Form)

@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
+	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/bookmark"
@@ -82,6 +83,8 @@ type Client struct {
 	APIToken *APITokenClient
 	// AnonAlias is the client for interacting with the AnonAlias builders.
 	AnonAlias *AnonAliasClient
+	// Attachment is the client for interacting with the Attachment builders.
+	Attachment *AttachmentClient
 	// Block is the client for interacting with the Block builders.
 	Block *BlockClient
 	// Board is the client for interacting with the Board builders.
@@ -192,6 +195,7 @@ func (c *Client) init() {
 	c.AICheck = NewAICheckClient(c.config)
 	c.APIToken = NewAPITokenClient(c.config)
 	c.AnonAlias = NewAnonAliasClient(c.config)
+	c.Attachment = NewAttachmentClient(c.config)
 	c.Block = NewBlockClient(c.config)
 	c.Board = NewBoardClient(c.config)
 	c.Bookmark = NewBookmarkClient(c.config)
@@ -335,6 +339,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AICheck:      NewAICheckClient(cfg),
 		APIToken:     NewAPITokenClient(cfg),
 		AnonAlias:    NewAnonAliasClient(cfg),
+		Attachment:   NewAttachmentClient(cfg),
 		Block:        NewBlockClient(cfg),
 		Board:        NewBoardClient(cfg),
 		Bookmark:     NewBookmarkClient(cfg),
@@ -405,6 +410,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AICheck:      NewAICheckClient(cfg),
 		APIToken:     NewAPITokenClient(cfg),
 		AnonAlias:    NewAnonAliasClient(cfg),
+		Attachment:   NewAttachmentClient(cfg),
 		Block:        NewBlockClient(cfg),
 		Board:        NewBoardClient(cfg),
 		Bookmark:     NewBookmarkClient(cfg),
@@ -482,14 +488,15 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.AICheck, c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog,
-		c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Draw,
-		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
-		c.Invite, c.MailNote, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll,
-		c.PollOption, c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report,
-		c.Salvage, c.Section, c.Session, c.Setting, c.Thread, c.ThreadView,
-		c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
-		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.AICheck, c.APIToken, c.AnonAlias, c.Attachment, c.Block, c.Board, c.Bookmark,
+		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
+		c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow,
+		c.HeldPost, c.Identity, c.Invite, c.MailNote, c.Message, c.ModLog,
+		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section, c.Session,
+		c.Setting, c.Thread, c.ThreadView, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload,
+		c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
+		c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -499,14 +506,15 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.AICheck, c.APIToken, c.AnonAlias, c.Block, c.Board, c.Bookmark, c.ChangeLog,
-		c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Draw,
-		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
-		c.Invite, c.MailNote, c.Message, c.ModLog, c.Notification, c.Passkey, c.Poll,
-		c.PollOption, c.PollVote, c.Post, c.PostRevision, c.Reaction, c.Report,
-		c.Salvage, c.Section, c.Session, c.Setting, c.Thread, c.ThreadView,
-		c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
-		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.AICheck, c.APIToken, c.AnonAlias, c.Attachment, c.Block, c.Board, c.Bookmark,
+		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
+		c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow,
+		c.HeldPost, c.Identity, c.Invite, c.MailNote, c.Message, c.ModLog,
+		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section, c.Session,
+		c.Setting, c.Thread, c.ThreadView, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload,
+		c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
+		c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -521,6 +529,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.APIToken.mutate(ctx, m)
 	case *AnonAliasMutation:
 		return c.AnonAlias.mutate(ctx, m)
+	case *AttachmentMutation:
+		return c.Attachment.mutate(ctx, m)
 	case *BlockMutation:
 		return c.Block.mutate(ctx, m)
 	case *BoardMutation:
@@ -1098,6 +1108,171 @@ func (c *AnonAliasClient) mutate(ctx context.Context, m *AnonAliasMutation) (Val
 		return (&AnonAliasDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AnonAlias mutation op: %q", m.Op())
+	}
+}
+
+// AttachmentClient is a client for the Attachment schema.
+type AttachmentClient struct {
+	config
+}
+
+// NewAttachmentClient returns a client for the Attachment from the given config.
+func NewAttachmentClient(c config) *AttachmentClient {
+	return &AttachmentClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `attachment.Hooks(f(g(h())))`.
+func (c *AttachmentClient) Use(hooks ...Hook) {
+	c.hooks.Attachment = append(c.hooks.Attachment, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `attachment.Intercept(f(g(h())))`.
+func (c *AttachmentClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Attachment = append(c.inters.Attachment, interceptors...)
+}
+
+// Create returns a builder for creating a Attachment entity.
+func (c *AttachmentClient) Create() *AttachmentCreate {
+	mutation := newAttachmentMutation(c.config, OpCreate)
+	return &AttachmentCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Attachment entities.
+func (c *AttachmentClient) CreateBulk(builders ...*AttachmentCreate) *AttachmentCreateBulk {
+	return &AttachmentCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AttachmentClient) MapCreateBulk(slice any, setFunc func(*AttachmentCreate, int)) *AttachmentCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AttachmentCreateBulk{err: fmt.Errorf("calling to AttachmentClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AttachmentCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AttachmentCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Attachment.
+func (c *AttachmentClient) Update() *AttachmentUpdate {
+	mutation := newAttachmentMutation(c.config, OpUpdate)
+	return &AttachmentUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AttachmentClient) UpdateOne(_m *Attachment) *AttachmentUpdateOne {
+	mutation := newAttachmentMutation(c.config, OpUpdateOne, withAttachment(_m))
+	return &AttachmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AttachmentClient) UpdateOneID(id int) *AttachmentUpdateOne {
+	mutation := newAttachmentMutation(c.config, OpUpdateOne, withAttachmentID(id))
+	return &AttachmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Attachment.
+func (c *AttachmentClient) Delete() *AttachmentDelete {
+	mutation := newAttachmentMutation(c.config, OpDelete)
+	return &AttachmentDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AttachmentClient) DeleteOne(_m *Attachment) *AttachmentDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AttachmentClient) DeleteOneID(id int) *AttachmentDeleteOne {
+	builder := c.Delete().Where(attachment.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AttachmentDeleteOne{builder}
+}
+
+// Query returns a query builder for Attachment.
+func (c *AttachmentClient) Query() *AttachmentQuery {
+	return &AttachmentQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAttachment},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Attachment entity by its id.
+func (c *AttachmentClient) Get(ctx context.Context, id int) (*Attachment, error) {
+	return c.Query().Where(attachment.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AttachmentClient) GetX(ctx context.Context, id int) *Attachment {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a Attachment.
+func (c *AttachmentClient) QueryUser(_m *Attachment) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(attachment.Table, attachment.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, attachment.UserTable, attachment.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryPost queries the post edge of a Attachment.
+func (c *AttachmentClient) QueryPost(_m *Attachment) *PostQuery {
+	query := (&PostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(attachment.Table, attachment.FieldID, id),
+			sqlgraph.To(post.Table, post.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, attachment.PostTable, attachment.PostColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AttachmentClient) Hooks() []Hook {
+	return c.hooks.Attachment
+}
+
+// Interceptors returns the client interceptors.
+func (c *AttachmentClient) Interceptors() []Interceptor {
+	return c.inters.Attachment
+}
+
+func (c *AttachmentClient) mutate(ctx context.Context, m *AttachmentMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AttachmentCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AttachmentUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AttachmentUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AttachmentDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Attachment mutation op: %q", m.Op())
 	}
 }
 
@@ -5728,6 +5903,22 @@ func (c *PostClient) QueryRevisions(_m *Post) *PostRevisionQuery {
 	return query
 }
 
+// QueryAttachments queries the attachments edge of a Post.
+func (c *PostClient) QueryAttachments(_m *Post) *AttachmentQuery {
+	query := (&AttachmentClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, id),
+			sqlgraph.To(attachment.Table, attachment.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.AttachmentsTable, post.AttachmentsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *PostClient) Hooks() []Hook {
 	return c.hooks.Post
@@ -8278,6 +8469,22 @@ func (c *UserClient) QueryUploads(_m *User) *UploadQuery {
 	return query
 }
 
+// QueryAttachments queries the attachments edge of a User.
+func (c *UserClient) QueryAttachments(_m *User) *AttachmentQuery {
+	query := (&AttachmentClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(attachment.Table, attachment.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.AttachmentsTable, user.AttachmentsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryTokens queries the tokens edge of a User.
 func (c *UserClient) QueryTokens(_m *User) *UserTokenQuery {
 	query := (&UserTokenClient{config: c.config}).Query()
@@ -9712,22 +9919,22 @@ func (c *WagerOptionClient) mutate(ctx context.Context, m *WagerOptionMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		AICheck, APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin,
-		CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner, Emoji,
-		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote, Message,
-		ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post, PostRevision,
-		Reaction, Report, Salvage, Section, Session, Setting, Thread, ThreadView,
-		ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken,
-		Wager, WagerBet, WagerOption []ent.Hook
+		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
+		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner,
+		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote,
+		Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
+		PostRevision, Reaction, Report, Salvage, Section, Session, Setting, Thread,
+		ThreadView, ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame,
+		UserToken, Wager, WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
-		AICheck, APIToken, AnonAlias, Block, Board, Bookmark, ChangeLog, Checkin,
-		CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner, Emoji,
-		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote, Message,
-		ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post, PostRevision,
-		Reaction, Report, Salvage, Section, Session, Setting, Thread, ThreadView,
-		ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken,
-		Wager, WagerBet, WagerOption []ent.Interceptor
+		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
+		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner,
+		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote,
+		Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
+		PostRevision, Reaction, Report, Salvage, Section, Session, Setting, Thread,
+		ThreadView, ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame,
+		UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

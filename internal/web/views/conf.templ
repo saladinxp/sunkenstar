@@ -195,7 +195,7 @@ templ turnstileConf(f ConfForm) {
 	}
 }
 
-// StorageAdminPage 是后台的"图片存储"：能不能传图、单张多大、存在哪。
+// StorageAdminPage 是后台的"图片和附件"：能不能传图、传附件，多大，图片存在哪。
 templ StorageAdminPage(p Page, d StorageData) {
 	@adminPage(p, "storage", "IMAGES", i18n.T(ctx, "store.heading"), i18n.T(ctx, "store.intro")) {
 		switch d.Done {
@@ -208,6 +208,7 @@ templ StorageAdminPage(p Page, d StorageData) {
 			@confTop(d.Form)
 			<div class="mail-login">
 				@confNum(d.Form, "st", "max", i18n.T(ctx, "store.max"), i18n.T(ctx, "store.max_hint"), "MB", "100", d.MaxLocked)
+				@confNum(d.Form, "st", "file", i18n.T(ctx, "store.file"), i18n.T(ctx, "store.file_hint", FileExtText()), "MB", "100", d.FileLocked)
 				<div class="field">
 					<span class="field-label">{ i18n.T(ctx, "store.covers_label") }</span>
 					<label class="check"><input type="checkbox" name="covers" value="1" checked?={ d.Form.V["covers"] == "1" } disabled?={ d.CoversLocked != "" }/> { i18n.T(ctx, "store.covers") }</label>

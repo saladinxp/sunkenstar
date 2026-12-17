@@ -69,6 +69,7 @@ type Config struct {
 	DBMaxConns int // 最多开几条 PostgreSQL 连接
 
 	UploadMaxMB   int    // 单张图片最大几 MB；0 表示不能上传图片（帖子里照样能贴外链图片）
+	FileMaxMB     int    // 帖子里一个附件最大几 MB；0（默认）表示不能传附件
 	UploadStorage string // 上传的图片存在哪：local（数据目录，默认）、s3（S3 兼容的对象存储）、imghost（外部图床）
 	VideoCovers   bool   // 去视频网站抓视频帖的封面，和上传的图片存在一起（默认 true）
 
@@ -348,6 +349,7 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	liveMax := fs.String("live-max", env("SUNKENSTAR_LIVE_MAX", "5000"), "最多多少条实时推送的连接，一个打开着的标签页占一条；0 表示不用实时推送 (SUNKENSTAR_LIVE_MAX)")
 	dbConns := fs.String("db-max-conns", env("SUNKENSTAR_DB_MAX_CONNS", strconv.Itoa(db.PostgresConns)), "最多开几条 PostgreSQL 连接 (SUNKENSTAR_DB_MAX_CONNS)")
 	maxMB := fs.String("upload-max-mb", env("SUNKENSTAR_UPLOAD_MAX_MB", "10"), "单张图片最大几 MB；0 表示不能上传图片 (SUNKENSTAR_UPLOAD_MAX_MB)")
+	fileMB := fs.String("file-max-mb", env("SUNKENSTAR_FILE_MAX_MB", "0"), "帖子里一个附件最大几 MB；0 表示不能传附件 (SUNKENSTAR_FILE_MAX_MB)")
 	covers := fs.String("video-covers", env("SUNKENSTAR_VIDEO_COVERS", "true"), "去视频网站抓视频帖的封面，存到本站；false 表示不抓，列表里不显示封面 (SUNKENSTAR_VIDEO_COVERS)")
 	fs.StringVar(&c.UploadStorage, "upload-storage", env("SUNKENSTAR_UPLOAD_STORAGE", StorageLocal), "图片存在哪：local、s3、imghost (SUNKENSTAR_UPLOAD_STORAGE)")
 	fs.StringVar(&c.S3Endpoint, "s3-endpoint", env("SUNKENSTAR_S3_ENDPOINT", ""), "对象存储的接口地址，留空表示 AWS S3 (SUNKENSTAR_S3_ENDPOINT)")
@@ -448,6 +450,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	}
 	if c.UploadMaxMB, err = strconv.Atoi(strings.TrimSpace(*maxMB)); err != nil || c.UploadMaxMB < 0 || c.UploadMaxMB > 100 {
 		return nil, fmt.Errorf("SUNKENSTAR_UPLOAD_MAX_MB 要填 0 到 100 的整数：%q", *maxMB)
+	}
+	if c.FileMaxMB, err = strconv.Atoi(strings.TrimSpace(*fileMB)); err != nil || c.FileMaxMB < 0 || c.FileMaxMB > 100 {
+		return nil, fmt.Errorf("SUNKENSTAR_FILE_MAX_MB 要填 0 到 100 的整数：%q", *fileMB)
 	}
 	if c.S3VirtualHost, err = strconv.ParseBool(strings.TrimSpace(*vhost)); err != nil {
 		return nil, fmt.Errorf("SUNKENSTAR_S3_VIRTUAL_HOST 要填 true 或 false：%q", *vhost)

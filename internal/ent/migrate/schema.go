@@ -143,6 +143,49 @@ var (
 			},
 		},
 	}
+	// AttachmentsColumns holds the columns for the "attachments" table.
+	AttachmentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "code", Type: field.TypeString, Unique: true, Size: 32},
+		{Name: "key", Type: field.TypeString, Size: 64},
+		{Name: "name", Type: field.TypeString, Size: 400},
+		{Name: "size", Type: field.TypeInt},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "post_id", Type: field.TypeInt, Nullable: true},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// AttachmentsTable holds the schema information for the "attachments" table.
+	AttachmentsTable = &schema.Table{
+		Name:       "attachments",
+		Columns:    AttachmentsColumns,
+		PrimaryKey: []*schema.Column{AttachmentsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "attachments_posts_attachments",
+				Columns:    []*schema.Column{AttachmentsColumns[6]},
+				RefColumns: []*schema.Column{PostsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "attachments_users_attachments",
+				Columns:    []*schema.Column{AttachmentsColumns[7]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "attachment_user_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AttachmentsColumns[7], AttachmentsColumns[5]},
+			},
+			{
+				Name:    "attachment_post_id",
+				Unique:  false,
+				Columns: []*schema.Column{AttachmentsColumns[6]},
+			},
+		},
+	}
 	// BlocksColumns holds the columns for the "blocks" table.
 	BlocksColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2050,6 +2093,7 @@ var (
 		AiChecksTable,
 		APITokensTable,
 		AnonAliasTable,
+		AttachmentsTable,
 		BlocksTable,
 		BoardsTable,
 		BookmarksTable,
@@ -2110,6 +2154,8 @@ func init() {
 	APITokensTable.ForeignKeys[1].RefTable = UsersTable
 	AnonAliasTable.ForeignKeys[0].RefTable = ThreadsTable
 	AnonAliasTable.ForeignKeys[1].RefTable = UsersTable
+	AttachmentsTable.ForeignKeys[0].RefTable = PostsTable
+	AttachmentsTable.ForeignKeys[1].RefTable = UsersTable
 	BlocksTable.ForeignKeys[0].RefTable = UsersTable
 	BlocksTable.ForeignKeys[1].RefTable = UsersTable
 	BookmarksTable.ForeignKeys[0].RefTable = ThreadsTable

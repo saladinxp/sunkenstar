@@ -6563,7 +6563,7 @@ func ReplyBox(p Page, d ThreadData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = uploadButton(p, "#reply-body").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = uploadButton(p, "#reply-body", true).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

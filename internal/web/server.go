@@ -53,7 +53,8 @@ type Server struct {
 	reactLimit   *limiter // 表情回应
 	authLimit    *limiter // 登录、注册
 	reportLimit  *limiter // 举报
-	uploadLimit  *limiter // 上传图片
+	uploadLimit  *limiter // 上传图片和附件
+	fileLimit    *limiter // 下载附件
 	searchLimit  *limiter // 搜索（每次都要扫一遍楼层表）
 	passkeyLimit *limiter // 要 Passkey 登录的题目
 	oauthLimit   *limiter // 去第三方网站登录
@@ -158,6 +159,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		authLimit:    newLimiter(rate.Every(10*time.Second), 6),
 		reportLimit:  newUserLimiter(rate.Every(20*time.Second), 5),
 		uploadLimit:  newUserLimiter(rate.Every(5*time.Second), 10),
+		fileLimit:    newUserLimiter(rate.Every(2*time.Second), 30),
 		searchLimit:  newUserLimiter(rate.Every(2*time.Second), 10),
 		passkeyLimit: newLimiter(rate.Every(2*time.Second), 10),
 		oauthLimit:   newLimiter(rate.Every(2*time.Second), 10),
@@ -331,7 +333,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.apiPostLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.apiPostLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.smsLog.cleanup(time.Now())
@@ -470,6 +472,9 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	}
 	if p.User != nil && s.uploadEnabled() {
 		p.UploadMax = s.uploadMax()
+	}
+	if p.User != nil {
+		p.FileMax = s.fileMax()
 	}
 	return p
 }

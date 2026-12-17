@@ -28,12 +28,17 @@ type uploadJSON struct {
 // upload 用 multipart 表单传一个文件，和页面上的脚本一样。
 func (e *env) upload(c *http.Client, name string, data []byte) (*http.Response, uploadJSON) {
 	e.t.Helper()
+	return e.uploadTo(c, "/upload", name, data)
+}
+
+func (e *env) uploadTo(c *http.Client, path, name string, data []byte) (*http.Response, uploadJSON) {
+	e.t.Helper()
 	var body bytes.Buffer
 	boundary := "sunkenstar-test"
 	fmt.Fprintf(&body, "--%s\r\nContent-Disposition: form-data; name=\"file\"; filename=%q\r\nContent-Type: application/octet-stream\r\n\r\n", boundary, name)
 	body.Write(data)
 	fmt.Fprintf(&body, "\r\n--%s--\r\n", boundary)
-	req, _ := http.NewRequest("POST", e.srv.URL+"/upload", &body)
+	req, _ := http.NewRequest("POST", e.srv.URL+path, &body)
 	req.Header.Set("Content-Type", "multipart/form-data; boundary="+boundary)
 	res, err := c.Do(req)
 	if err != nil {
@@ -160,7 +165,7 @@ func TestUploadFlow(t *testing.T) {
 	_, html = e.do(admin, "GET", "/admin/update", nil, nil)
 	_, bak := e.do(admin, "GET", "/admin/backup", nil, nil)
 	if !strings.Contains(html, "存在本地") || !strings.Contains(bak, `name="uploads"`) {
-		t.Fatal("后台应该显示图片存储方式和「包括图片」选项")
+		t.Fatal("后台应该显示图片存储方式和「包括图片和附件」选项")
 	}
 
 	// 关掉上传：接口 404，按钮不见了，已经传的图片照样能看。

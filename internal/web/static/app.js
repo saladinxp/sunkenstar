@@ -320,14 +320,14 @@
       return;
     }
 
-    // 点「图片」：选图上传。
+    // 点「图片」「附件」：选文件上传。
     var up = t.closest && t.closest("[data-upload]");
     if (up) {
       var ta = $(up.getAttribute("data-upload"));
       if (!ta) return;
       var input = document.createElement("input");
       input.type = "file";
-      input.accept = "image/jpeg,image/png,image/gif,image/webp";
+      input.accept = up.getAttribute("data-pick");
       input.multiple = true;
       input.hidden = true;
       input.addEventListener("change", function () {
@@ -355,8 +355,8 @@
     });
   });
 
-  // ---- 上传图片：点按钮选图、往输入框里粘贴、拖进输入框 ----
-  // 一张一张传，先在光标处放一行"上传中"的占位，传好了换成图片的 Markdown。
+  // ---- 上传图片和附件：点按钮选、往输入框里粘贴、拖进输入框 ----
+  // 一个一个传，先在光标处放一行"上传中"的占位，传好了换成图片的 Markdown，附件是一个链接。
 
   var canUpload = !!(window.fetch && window.FormData);
   var uploadSeq = 0;
@@ -449,14 +449,17 @@
   }
 
   function uploadFiles(ta, btn, files) {
+    // 图片和附件一样地选、粘贴、拖进来，看是什么分开传：没有 data-max 是不能传图片，没有 data-exts 是不能传附件。
     var form = ta.form, max = +btn.getAttribute("data-max") || 0, jobs = [], msg = "";
+    var exts = (btn.getAttribute("data-exts") || "").split(" "), fileMax = +btn.getAttribute("data-file-max") || 0;
     for (var i = 0; i < files.length; i++) {
-      var f = files[i];
-      if (!/^image\/(jpeg|png|gif|webp)$/.test(f.type)) { msg = btn.getAttribute("data-not-image"); continue; }
-      if (max && f.size > max) { msg = btn.getAttribute("data-too-large"); continue; }
+      var f = files[i], ext = (/\.([a-z0-9]+)$/i.exec(f.name || "") || ["", ""])[1].toLowerCase();
+      var isImg = max > 0 && /^image\/(jpeg|png|gif|webp)$/.test(f.type);
+      if (!isImg && !(fileMax && ext && exts.indexOf(ext) >= 0)) { msg = btn.getAttribute("data-bad"); continue; }
+      if (f.size > (isImg ? max : fileMax)) { msg = btn.getAttribute(isImg ? "data-too-large" : "data-file-too-large"); continue; }
       var tag = "![" + btn.getAttribute("data-uploading") + " " + (f.name || "image").replace(/[^\p{L}\p{N} .-]/gu, "") + " #" + (++uploadSeq) + "]()";
       if (veOf(ta)) ta._ve.upload(tag); else insertLine(ta, tag);
-      jobs.push({ file: f, tag: tag });
+      jobs.push({ file: f, tag: tag, to: isImg ? "/upload" : "/files" });
     }
     uploadMsg(form, msg);
     if (!jobs.length) return;
@@ -467,7 +470,7 @@
       if (!job) return;
       var fd = new FormData();
       fd.append("file", job.file, job.file.name || "image");
-      fetch(site("/upload"), { method: "POST", body: fd, credentials: "same-origin", headers: { Accept: "application/json" } })
+      fetch(site(job.to), { method: "POST", body: fd, credentials: "same-origin", headers: { Accept: "application/json" } })
         .then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (j) {
             if (!res.ok || !j.markdown) throw { msg: j.error || failed };
@@ -1155,7 +1158,7 @@
     uploadFiles(e.target, btn, e.dataTransfer.files);
   });
 
-  // 图片还没传完时先不发出去，免得帖子里留下"上传中"的占位。
+  // 图片、附件还没传完时先不发出去，免得帖子里留下"上传中"的占位。
   function holdIfUploading(form) {
     if (!form || form.tagName !== "FORM" || !uploadingCount(form)) return false;
     var b = form.querySelector("[data-upload]");

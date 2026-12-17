@@ -115,6 +115,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /upload", s.uploadImage)
 	mux.HandleFunc("GET /emoji/picker", s.emojiPicker)
 	mux.HandleFunc("GET /uploads/{key...}", s.uploadFile)
+	mux.HandleFunc("POST /files", s.uploadAttachment)
+	mux.HandleFunc("GET /files/{code}", s.downloadFile)
 	mux.HandleFunc("GET /captcha/{token}", s.captchaImage)
 	mux.HandleFunc("POST /captcha/check", s.captchaCheck)
 
@@ -1274,6 +1276,7 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 	}
 	d.Moved = r.URL.Query().Get("moved") == "1"
 	d.ForBoard = r.URL.Query().Get("why") == "board"
+	d.ForFile = r.URL.Query().Get("why") == "file"
 	p := s.authPage(r, i18n.T(r.Context(), "auth.login_heading"))
 	s.withCaptcha(w, r, &p, forum.CaptchaLogin)
 	s.render(w, r, http.StatusOK, views.LoginPage(p, d))

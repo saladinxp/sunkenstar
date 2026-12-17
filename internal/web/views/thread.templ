@@ -929,7 +929,7 @@ templ ReplyBox(p Page, d ThreadData) {
 						<div class="reply-bar">
 							<span class="compose-tools">
 								@emojiButton("#reply-body")
-								@uploadButton(p, "#reply-body")
+								@uploadButton(p, "#reply-body", true)
 								@spoilerButton("#reply-body")
 								if canHide(d.Thread, p.User.ID) {
 									@hideButton("#reply-body", true)

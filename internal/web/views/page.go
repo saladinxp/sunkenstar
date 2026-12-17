@@ -63,6 +63,7 @@ type Page struct {
 	Unread      int                // 当前用户的未读通知数
 	DMUnread    int                // 当前用户有几个未读的私信对话
 	UploadMax   int64              // 能上传图片时是单张图片的大小上限（字节），不能上传（没登录、上传关闭）时是 0
+	FileMax     int64              // 能传附件时是一个附件的大小上限（字节），不能传时是 0
 	CanCheckin  bool               // 当前用户今天还没签到：页头显示签到按钮
 	LiveThread  int                // 帖子页的主题 ID：订阅这个主题的新回复
 	LiveOff     bool               // 站长关掉了实时推送
@@ -1345,6 +1346,7 @@ type AuthData struct {
 	Passkey   bool               // 这个地址上能用 Passkey 登录（HTTPS 加域名，或者 localhost）
 	OAuth     []OAuthButton      // 配好了的第三方登录
 	ForBoard  bool               // 游客打开了登录可见的版块：说明登录以后就能看
+	ForFile   bool               // 没登录就来下载附件
 	Moved     bool               // 安装向导刚从旧站搬完数据：提示用原来的账号登录
 	Mode      string             // 注册方式：open、invite、closed，见 forum.RegisterModes
 	Invite    string             // 邀请码：从邀请链接带来的，或者填过的

@@ -53,7 +53,7 @@ var confPosts = []string{
 func TestConfGuards(t *testing.T) {
 	e, admin := confEnv(t)
 	alice := regUser(t, e, "alice")
-	form := vals("id", "1", "secret", "2", "mode", "auto", "lang", "en", "max", "0", "keep", "0")
+	form := vals("id", "1", "secret", "2", "mode", "auto", "lang", "en", "max", "0", "file", "0", "keep", "0")
 	for _, p := range confPosts {
 		for who, c := range map[string]*http.Client{"普通用户": alice, "没登录的": e.client(false)} {
 			if res, _ := e.do(c, "POST", p, form, nil); res.StatusCode != http.StatusForbidden && res.StatusCode != http.StatusNotFound && !strings.HasPrefix(location(res), "/login") {
@@ -185,14 +185,14 @@ func TestConfLocked(t *testing.T) {
 		t.Fatalf("锁住的不该写进文件：\n%s", s)
 	}
 	// 只有一部分锁住：别的照样能改。
-	res, _ := e.do(admin, "POST", "/admin/storage", vals("max", "3", "kind", "s3"), nil)
+	res, _ := e.do(admin, "POST", "/admin/storage", vals("max", "3", "file", "20", "kind", "s3"), nil)
 	goesTo(t, "只改大小", res, "/admin/storage?done=saved")
 	res, _ = e.do(admin, "POST", "/admin/backup/settings", vals("keep", "4", "remote", "1", "bucket", "b"), nil)
 	goesTo(t, "只改份数", res, "/admin/backup?done=saved#bak-set")
 	res, _ = e.do(admin, "POST", "/admin/site/locale", vals("lang", "en"), nil)
 	expect(t, res, http.StatusSeeOther)
 	c := e.reload("--timezone", "UTC")
-	if c.UploadMaxMB != 3 || c.UploadStorage != config.StorageLocal || c.BackupKeep != 4 || c.BackupS3Bucket != "" || c.Lang != "en" {
+	if c.UploadMaxMB != 3 || c.FileMaxMB != 20 || c.UploadStorage != config.StorageLocal || c.BackupKeep != 4 || c.BackupS3Bucket != "" || c.Lang != "en" {
 		t.Fatalf("%+v", c)
 	}
 }
@@ -313,7 +313,7 @@ func TestConfStorage(t *testing.T) {
 
 	const post = "/admin/storage"
 	form := func(kv ...string) url.Values {
-		f := vals("max", "5", "covers", "1", "kind", "s3", "endpoint", bucket.URL, "region", "auto", "bucket", bucket.Bucket,
+		f := vals("max", "5", "file", "0", "covers", "1", "kind", "s3", "endpoint", bucket.URL, "region", "auto", "bucket", bucket.Bucket,
 			"key", bucket.AccessKey, "secret", bucket.SecretKey, "public", public.URL)
 		for i := 0; i < len(kv); i += 2 {
 			f.Set(kv[i], kv[i+1])
@@ -371,7 +371,7 @@ func TestConfStorage(t *testing.T) {
 	see("用着对象存储")
 
 	// 换回本机：桶里的老图片还看得到，设置留着，重启以后也一样。
-	res, _ = e.do(admin, "POST", post, vals("max", "0", "kind", "local"), nil)
+	res, _ = e.do(admin, "POST", post, vals("max", "0", "file", "0", "kind", "local"), nil)
 	goesTo(t, "换回本机", res, "/admin/storage?done=saved")
 	see("换回本机")
 	res, out := e.upload(admin, "c.png", testPNG(t, 20, 20, color.RGBA{7, 7, 7, 255}))
@@ -405,7 +405,7 @@ func TestConfImageHost(t *testing.T) {
 	// 上传用的是普通客户端，不认测试的证书：换一个 http 的接口，返回的地址还是 https 的。
 	api := httptest.NewServer(srv.Config.Handler)
 	t.Cleanup(api.Close)
-	form := vals("max", "5", "kind", "imghost", "ih_url", api.URL, "ih_result", "data.url", "ih_header", "不像请求头")
+	form := vals("max", "5", "file", "0", "kind", "imghost", "ih_url", api.URL, "ih_result", "data.url", "ih_header", "不像请求头")
 	res, html := e.do(admin, "POST", "/admin/storage", form, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "请求头写错", html, "名字: 内容")
@@ -494,7 +494,7 @@ func TestConfBackup(t *testing.T) {
 	srv.SetFail("PUT /", 500)
 	res, _ = e.do(admin, "POST", post, form("keep", "9", "secret", ""), nil)
 	goesTo(t, "只改份数", res, "/admin/backup?done=saved#bak-set")
-	res, html = e.do(admin, "POST", "/admin/storage", vals("max", "5", "kind", "s3", "endpoint", srv.URL, "bucket", srv.Bucket, "key", "k", "secret", "s", "public", "https://img.example.com"), nil)
+	res, html = e.do(admin, "POST", "/admin/storage", vals("max", "5", "file", "0", "kind", "s3", "endpoint", srv.URL, "bucket", srv.Bucket, "key", "k", "secret", "s", "public", "https://img.example.com"), nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "图片放备份的桶", html, "这个桶正在放备份")
 
@@ -513,7 +513,7 @@ func TestConfBackupShared(t *testing.T) {
 	srv := s3test.New()
 	t.Cleanup(srv.Close)
 	e, admin := confEnv(t)
-	res, _ := e.do(admin, "POST", "/admin/storage", vals("max", "5", "kind", "s3", "endpoint", srv.URL, "bucket", "images", "key", srv.AccessKey, "secret", srv.SecretKey, "public", "https://img.example.com", "force", "1"), nil)
+	res, _ := e.do(admin, "POST", "/admin/storage", vals("max", "5", "file", "0", "kind", "s3", "endpoint", srv.URL, "bucket", "images", "key", srv.AccessKey, "secret", srv.SecretKey, "public", "https://img.example.com", "force", "1"), nil)
 	expect(t, res, http.StatusSeeOther)
 	_, html := e.do(admin, "GET", "/admin/backup", nil, nil)
 	contains(t, "备份页", html, "这里只填桶名就行")
@@ -575,7 +575,7 @@ func TestConfWriteFails(t *testing.T) {
 		"/admin/signin/oauth/qq":   {vals("id", "keep-1", "secret", "x"), "keep-1"},
 		"/admin/signin/sms":        {vals("provider", "aliyun", "key_id", "keep-2", "key_secret", "x", "sign", "s"), "keep-2"},
 		"/admin/captcha/turnstile": {vals("site_key", "keep-3", "secret", "x", "force", "1"), "keep-3"},
-		"/admin/storage":           {vals("max", "33", "kind", "local"), `value="33"`},
+		"/admin/storage":           {vals("max", "33", "file", "0", "kind", "local"), `value="33"`},
 		"/admin/backup/settings":   {vals("keep", "44"), `value="44"`},
 		"/admin/site/locale":       {vals("lang", "en", "timezone", "Asia/Tokyo"), `value="Asia/Tokyo" selected`},
 		"/admin/update/mode":       {vals("mode", "auto"), `value="auto" checked`},

@@ -130,6 +130,7 @@
 /* 从上面几个颜色推出来的，和每种风格都可以改的 */
 :root {
   --line-2: color-mix(in srgb, var(--ink) 20%, transparent);
+  --file-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5M12 12v5.5M9.6 15.2l2.4 2.4 2.4-2.4'/%3E%3C/svg%3E");
   --hover: color-mix(in srgb, var(--accent) 6%, transparent);
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 38%, transparent);
@@ -715,6 +716,17 @@ a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--acc
 .post-body > :last-child { margin-bottom: 0; }
 .post-body p { margin: 0 0 .85em; }
 .post-body a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--accent-line); text-underline-offset: 3px; }
+/* 附件的链接：带一个小文件图标的块，长名字自己换行 */
+.post-body a.file-link, .cm-body a.file-link {
+  display: inline-block; position: relative; max-width: 100%; margin: 2px 0; padding: 5px 12px 5px 34px;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); color: var(--ink);
+  font-size: 13.5px; line-height: 1.55; text-decoration: none; vertical-align: middle;
+}
+.post-body a.file-link::before, .cm-body a.file-link::before {
+  content: ""; position: absolute; left: 11px; top: 7.5px; width: 16px; height: 16px; background: var(--accent);
+  -webkit-mask: var(--file-ico) center / contain no-repeat; mask: var(--file-ico) center / contain no-repeat;
+}
+.post-body a.file-link:hover, .cm-body a.file-link:hover { border-color: var(--accent-line); background: var(--accent-soft); }
 .post-body :is(h1, h2, h3, h4, h5, h6) { margin: 1.2em 0 .5em; font-size: 1.05em; line-height: 1.5; scroll-margin-top: calc(var(--head-h) + 18px); }
 .post-body :is(h1, h2) { font-size: 1.16em; }
 .post-body ul, .post-body ol { margin: 0 0 .85em; padding-left: 1.5em; }

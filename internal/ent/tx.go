@@ -20,6 +20,8 @@ type Tx struct {
 	APIToken *APITokenClient
 	// AnonAlias is the client for interacting with the AnonAlias builders.
 	AnonAlias *AnonAliasClient
+	// Attachment is the client for interacting with the Attachment builders.
+	Attachment *AttachmentClient
 	// Block is the client for interacting with the Block builders.
 	Block *BlockClient
 	// Board is the client for interacting with the Board builders.
@@ -250,6 +252,7 @@ func (tx *Tx) init() {
 	tx.AICheck = NewAICheckClient(tx.config)
 	tx.APIToken = NewAPITokenClient(tx.config)
 	tx.AnonAlias = NewAnonAliasClient(tx.config)
+	tx.Attachment = NewAttachmentClient(tx.config)
 	tx.Block = NewBlockClient(tx.config)
 	tx.Board = NewBoardClient(tx.config)
 	tx.Bookmark = NewBookmarkClient(tx.config)

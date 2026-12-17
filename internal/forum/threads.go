@@ -476,6 +476,9 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
 			return err
 		}
+		if err := bindFiles(ctx, tx, p, author.ID); err != nil {
+			return err
+		}
 		if in.Help != nil {
 			got, err := s.newBounty(ctx, tx, t, p.ID, in.Help.Bounty, ap != nil, now)
 			if err != nil {
@@ -672,6 +675,9 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			return err
 		}
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
+			return err
+		}
+		if err := bindFiles(ctx, tx, p, author.ID); err != nil {
 			return err
 		}
 		if ap == nil {

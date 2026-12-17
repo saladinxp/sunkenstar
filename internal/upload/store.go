@@ -16,8 +16,13 @@ import (
 	"sunkenstar/internal/s3"
 )
 
-// KeyRe 是图片路径的格式：年/月/32 位十六进制.扩展名。
-var KeyRe = regexp.MustCompile(`^[0-9]{4}/[0-9]{2}/[0-9a-f]{32}\.(jpg|png|gif|webp)$`)
+// KeyRe 是图片和附件路径的格式：年/月/32 位十六进制.扩展名。
+var KeyRe = regexp.MustCompile(`^[0-9]{4}/[0-9]{2}/[0-9a-f]{32}\.(jpg|png|gif|webp|` + strings.Join(FileExts, "|") + `)$`)
+
+// IsImage 表示这个路径是图片。附件（见 file.go）不能从图片的地址打开。
+func IsImage(key string) bool {
+	return KeyRe.MatchString(key) && strings.HasPrefix(ContentType(key), "image/")
+}
 
 // ContentType 按扩展名返回图片的类型。
 func ContentType(key string) string {
@@ -121,7 +126,7 @@ func Open(dir, key string) (*os.File, error) {
 	return os.OpenInRoot(dir, key)
 }
 
-// Walk 按路径顺序列出目录里所有的图片（不合格式的文件跳过），备份时用。目录不存在时什么也不做。
+// Walk 按路径顺序列出目录里所有的图片和附件（不合格式的文件跳过），备份时用。目录不存在时什么也不做。
 func Walk(dir string, fn func(key string, size int64) error) error {
 	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
 		return nil

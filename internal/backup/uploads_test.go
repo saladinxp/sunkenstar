@@ -32,7 +32,10 @@ func TestUploads(t *testing.T) {
 	fill(t, openSvc(t, "sqlite", dsn))
 	src := t.TempDir()
 	k1 := putImage(t, src, []byte("png-1"))
-	k2 := putImage(t, src, []byte("second image"))
+	k2 := strings.TrimSuffix(putImage(t, src, []byte("second image")), ".png") + ".zip" // 帖子里的附件，和图片放在一起
+	if err := os.Rename(filepath.Join(src, filepath.FromSlash(strings.TrimSuffix(k2, ".zip")+".png")), filepath.Join(src, filepath.FromSlash(k2))); err != nil {
+		t.Fatal(err)
+	}
 	// 不合格式的文件（临时文件、别的东西）不进备份。
 	os.WriteFile(filepath.Join(src, "notes.txt"), []byte("x"), 0o644)
 	os.WriteFile(filepath.Join(src, "2026", "12", ".tmp-123"), []byte("x"), 0o644)

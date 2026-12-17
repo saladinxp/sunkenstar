@@ -46,6 +46,7 @@ func (Post) Edges() []ent.Edge {
 		edge.To("draw_wins", DrawWinner.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("tips", Tip.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("revisions", PostRevision.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("attachments", Attachment.Type).Annotations(entsql.OnDelete(entsql.SetNull)),
 	}
 }
 

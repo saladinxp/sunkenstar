@@ -41,6 +41,7 @@ var (
 
 const (
 	KeyUploadMax     = "SUNKENSTAR_UPLOAD_MAX_MB"
+	KeyFileMax       = "SUNKENSTAR_FILE_MAX_MB"
 	KeyVideoCovers   = "SUNKENSTAR_VIDEO_COVERS"
 	KeyBackupKeep    = "SUNKENSTAR_BACKUP_KEEP"
 	KeyBackupS3Keep  = "SUNKENSTAR_BACKUP_S3_KEEP"
@@ -140,6 +141,7 @@ var liveFields = map[string]liveField{
 	"SUNKENSTAR_TURNSTILE_SECRET":   liveText(func(c *Config) *string { return &c.TurnstileSecret }, ""),
 
 	KeyUploadMax:                      liveNum(func(c *Config) *int { return &c.UploadMaxMB }, 0, 100, "10"),
+	KeyFileMax:                        liveNum(func(c *Config) *int { return &c.FileMaxMB }, 0, 100, "0"),
 	KeyVideoCovers:                    liveBool(func(c *Config) *bool { return &c.VideoCovers }, "true"),
 	"SUNKENSTAR_UPLOAD_STORAGE":       liveText(func(c *Config) *string { return &c.UploadStorage }, StorageLocal),
 	"SUNKENSTAR_S3_ENDPOINT":          liveText(func(c *Config) *string { return &c.S3Endpoint }, ""),
