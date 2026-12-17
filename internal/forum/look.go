@@ -48,19 +48,24 @@ func (s *Service) saveJSON(ctx context.Context, actor *ent.User, key string, v a
 	if actor == nil || actor.Role != user.RoleAdmin {
 		return ErrForbidden
 	}
-	value := ""
-	if !empty {
-		b, err := json.Marshal(v)
-		if err != nil {
-			return err
-		}
-		value = string(b)
+	value, err := encodeJSON(v, empty)
+	if err != nil {
+		return err
 	}
 	if err := s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, key, value) }); err != nil {
 		return err
 	}
 	s.forgetSetting(key)
 	return nil
+}
+
+// encodeJSON 把设置写成 JSON，empty 时是空的（那一行会删掉）。
+func encodeJSON(v any, empty bool) (string, error) {
+	if empty {
+		return "", nil
+	}
+	b, err := json.Marshal(v)
+	return string(b), err
 }
 
 // Look 是站长自己配的外观。

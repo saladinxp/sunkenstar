@@ -810,7 +810,7 @@ func SetupPage(p Page, d SetupData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = lookFields(d.Site.Skin, d.Site.Theme, d.Locked, i18n.T(ctx, "setup.look_hint")).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = lookFields(d.Site.Skin, d.Site.Theme, nil, d.Locked, i18n.T(ctx, "setup.look_hint")).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -27,6 +27,7 @@ import (
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/markdown"
+	"sunkenstar/internal/theme"
 	"sunkenstar/internal/update"
 	"sunkenstar/internal/video"
 )
@@ -45,10 +46,12 @@ type Page struct {
 	Path     string // 当前请求的路径和查询串，用于登录后跳回、切换语言后跳回
 	Version  string
 	User     *ent.User
-	Skin     string // 风格，见 theme.Skins
-	Theme    string // 配色，见 theme.Names
-	Mode     string // auto、light、dark
-	Density  string // 列表密度：comfortable、compact，见 theme.Densities
+	Skin     string       // 风格，见 theme.Skins；用着风格包时是它基于的那一种
+	Pack     *theme.Pack  // 用着的风格包，没有时为 nil
+	Packs    []theme.Pack // 装上的全部风格包，外观菜单里列出来
+	Theme    string       // 配色，见 theme.Names
+	Mode     string       // auto、light、dark
+	Density  string       // 列表密度：comfortable、compact，见 theme.Densities
 
 	UpdateReady bool   // 有新版本（只对管理员为 true，导航栏上显示一个小点）
 	Moving      string // 同步转移："frozen" 正在切换、"moved" 已经搬走（都只读），页头下面显示一条提示

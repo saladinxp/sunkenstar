@@ -1,0 +1,54 @@
+/*
+名字: 纸页
+基于: clean
+作者: 沉星
+版本: 1.0
+说明: 米黄的纸、朱红的印、宋体标题，适合读长文章
+网址: https://github.com/saladinxp/sunkenstar
+*/
+
+/* 这是一个能直接装的风格包，也是样板：改掉上面的名字，再改下面的，存成 .css 传到后台就行。
+
+   上面那段必须在文件最前面。“名字”和“基于”一定要写，别的可以不写。
+   “基于”是盖在哪种自带的风格上面，页面结构跟它一样：
+     muse  缪斯，HUD 风      nano  纳米，卡片阵列
+     clean 简约，左边导航    tide  潮汐，通用论坛
+   名字一样的再传一次就是更新，不一样的是另外一个。
+
+   不能引用别的网站的东西（图片、字体都不行，写在注释里也会拦）：小图写成 data:，大图先传到本站，用 /uploads/ 开头的地址。 */
+
+/* ---------- 颜色 ----------
+   --l-* 是白天，--d-* 是黑夜。写在 [data-theme="rose"] 里只换默认那套配色，访客还能选别的；
+   写在 :root 里就把自带的每一套都换掉（站长自己选的颜色除外）。 */
+[data-theme="rose"] {
+  --l-bg: #f1eadb; --l-card: #fcf8ee; --l-soft: #f5eedf; --l-line: rgba(92, 70, 40, .2);
+  --l-glow-a: rgba(163, 59, 42, .07); --l-glow-b: rgba(120, 92, 50, .1);
+  --l-ink: #2b2620; --l-ink-2: #5b5146; --l-ink-3: #716555;
+  --l-accent: #9c3424; --l-accent-2: #b98a4a; --l-on-accent: #fffaf0;
+
+  --d-bg: #17140f; --d-card: #211d16; --d-soft: #2b261d; --d-line: rgba(226, 205, 165, .16);
+  --d-glow-a: rgba(224, 138, 112, .07); --d-glow-b: rgba(185, 138, 74, .08);
+  --d-ink: #ece3d0; --d-ink-2: #c2b59c; --d-ink-3: #9c8f78;
+  --d-accent: #e39a82; --d-accent-2: #cfa566; --d-on-accent: #24150f;
+}
+
+/* ---------- 圆角和字体 ---------- */
+:root {
+  --r: 3px;      /* 卡片 */
+  --r-sm: 3px;   /* 按钮、输入框、标签 */
+  --display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, Georgia, "Times New Roman", serif;
+}
+
+/* ---------- 细节 ---------- */
+
+/* 背景：淡淡的横格 */
+body::before {
+  background: repeating-linear-gradient(transparent 0 35px, color-mix(in srgb, var(--accent-2) 14%, transparent) 35px 36px);
+  opacity: .55;
+}
+
+h1, h2, .t-title { font-family: var(--display); }
+
+/* 正文行距松一点 */
+.md { line-height: 1.95; }
+.md blockquote { border-left-style: double; border-left-width: 5px; }

@@ -36,6 +36,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /favicon.ico", s.favicon)
 	mux.HandleFunc("GET /site/color.css", s.siteColor)
 	mux.HandleFunc("GET /site/style.css", s.siteStyle)
+	mux.HandleFunc("GET /site/pack/{file}", s.packCSS)
 	mux.HandleFunc("POST /notice/close", s.noticeClose)
 	mux.HandleFunc("GET /robots.txt", s.robots)
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
@@ -222,6 +223,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/site/locale", s.requireAdmin(s.localeSave))
 	mux.HandleFunc("POST /admin/site/logo", s.requireAdmin(s.lookLogo))
 	mux.HandleFunc("POST /admin/site/css", s.requireAdmin(s.lookCSS))
+	mux.HandleFunc("GET /admin/site/packs", s.requireAdmin(s.packsAdmin))
+	mux.HandleFunc("POST /admin/site/packs", s.requireAdmin(s.packInstall))
+	mux.HandleFunc("GET /admin/site/packs/sample.css", s.requireAdmin(s.packSample))
+	mux.HandleFunc("POST /admin/site/packs/{id}/delete", s.requireAdmin(s.packDelete))
 	mux.HandleFunc("GET /admin/links", s.requireAdmin(s.linksAdmin))
 	mux.HandleFunc("POST /admin/links", s.requireAdmin(s.linksSave))
 	mux.HandleFunc("GET /admin/notice", s.requireAdmin(s.noticeAdmin))
@@ -1494,7 +1499,9 @@ func (s *Server) setLang(w http.ResponseWriter, r *http.Request) {
 
 // setSkin 换风格。不同风格的页面结构不一样，所以换风格总是刷新整页。
 func (s *Server) setSkin(w http.ResponseWriter, r *http.Request) {
-	s.setPref(w, r, "skin", r.PathValue("name"), theme.ValidSkin)
+	s.setPref(w, r, "skin", r.PathValue("name"), func(name string) bool {
+		return theme.ValidSkin(name) || theme.FindPack(s.packs(r).Items, name) != nil
+	})
 }
 
 // setTheme 换配色。页面上的 JS 会直接改 Cookie 不刷新页面，这个地址给没开 JS 的访客用。

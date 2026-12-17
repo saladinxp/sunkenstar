@@ -60,6 +60,9 @@ templ Layout(p Page) {
 			}
 			<link rel="stylesheet" href={ AssetURL("app.css") }/>
 			<link rel="stylesheet" href={ AssetURL("skin-" + p.Skin + ".css") }/>
+			if p.Pack != nil && !p.NoStyle {
+				<link rel="stylesheet" href={ p.Pack.CSSURL() }/>
+			}
 			if p.ColorCSS != "" {
 				<link rel="stylesheet" href={ p.ColorCSS } id="color-css"/>
 			}
@@ -289,10 +292,17 @@ templ ThemeMenu(p Page) {
 			@label("skin.label", "STYLE")
 			<div class="skins">
 				for _, sk := range theme.Skins {
-					<a href={ prefURL("skin", sk, p.Path) } class={ "skin-opt", "skin-opt-" + sk, templ.KV("on", sk == p.Skin) } rel="nofollow">
+					<a href={ prefURL("skin", sk, p.Path) } class={ "skin-opt", "skin-opt-" + sk, templ.KV("on", sk == p.Skin && p.Pack == nil) } rel="nofollow">
 						<span class="skin-thumb" aria-hidden="true"><i></i><i></i><i></i></span>
 						<span class="skin-name">{ i18n.T(ctx, "skin."+sk) }</span>
 						<span class="skin-en">{ skinEN(sk) }</span>
+					</a>
+				}
+				for _, k := range p.Packs {
+					<a href={ prefURL("skin", k.ID, p.Path) } class={ "skin-opt", "skin-opt-" + k.Base, templ.KV("on", p.Pack != nil && k.ID == p.Pack.ID) } rel="nofollow">
+						<span class="skin-thumb" aria-hidden="true"><i></i><i></i><i></i></span>
+						<span class="skin-name">{ k.Name }</span>
+						<span class="skin-en">{ skinEN(k.Base) }</span>
 					</a>
 				}
 			</div>

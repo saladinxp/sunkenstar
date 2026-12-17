@@ -112,7 +112,7 @@ templ SetupPage(p Page, d SetupData) {
 							}
 						</select>
 					}
-					@lookFields(d.Site.Skin, d.Site.Theme, d.Locked, i18n.T(ctx, "setup.look_hint"))
+					@lookFields(d.Site.Skin, d.Site.Theme, nil, d.Locked, i18n.T(ctx, "setup.look_hint"))
 				</section>
 				if d.Mode == "new" {
 					<section class="setup-step">

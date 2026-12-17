@@ -1201,6 +1201,14 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .sb-give-row .btn { flex: none; }
 .sb-card .emo-set { margin: 0 -18px; padding: 0 18px; }
 .sb-card .sb-form { padding-top: 14px; }
+.pk-new { padding: 18px; }
+.pk-new h2 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+.pk-back { margin: 16px 0 0; font-size: 13px; }
+.pk-back a, .pk-url a { color: var(--ink-3); }
+.pk-back a:hover, .pk-url a:hover { color: var(--accent); }
+.pk-url { margin: 8px 0 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.pk-link { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 16px 0; padding: 14px 18px; }
+.pk-link a { font-weight: 600; }
 .hk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
 .hk-row .hint { flex: 1 1 14em; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .hk-row form { margin: 0; }

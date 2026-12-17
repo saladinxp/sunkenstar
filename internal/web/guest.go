@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/theme"
 )
 
 // 没登录的人看到的首页和版块页都一样，渲染好以后存十秒（SUNKENSTAR_GUEST_CACHE），十秒里不管来多少人都不再查数据库。
@@ -76,7 +77,11 @@ func (s *Server) guestCached(w http.ResponseWriter, r *http.Request, show http.H
 	site, _ := s.siteURL(r)
 	key := guestKey{
 		uri: r.URL.RequestURI(), origin: site,
-		lang: i18n.Lang(r.Context()), skin: s.skinOf(r), theme: s.themeOf(r), mode: modeOf(r), density: densityOf(r),
+		lang: i18n.Lang(r.Context()), theme: s.themeOf(r), mode: modeOf(r), density: densityOf(r),
+	}
+	var pack *theme.Pack
+	if key.skin, pack = s.styleOf(r); pack != nil {
+		key.skin = pack.CSSURL()
 	}
 	if n := s.noticeFor(r); n != nil {
 		key.notice = n.ID()

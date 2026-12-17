@@ -1,0 +1,77 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/theme"
+)
+
+// PacksPage 是后台"站名和外观"里的"风格包"：装上的一个一张卡，最下面装新的。
+templ PacksPage(p Page, d PacksData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "site")
+			<div class="admin-main">
+				<p class="chip-mono">STYLE</p>
+				<h1 class="form-title">{ i18n.T(ctx, "pack.heading") }</h1>
+				<p class="emo-admin-intro">{ i18n.T(ctx, "pack.intro") }</p>
+				if d.Msg != "" {
+					<p class="callout callout-ok" role="status">{ d.Msg }</p>
+				}
+				for _, k := range d.Packs.Items {
+					@packCard(d, k)
+				}
+				<form method="post" action="/admin/site/packs" enctype="multipart/form-data" class="card pk-new" data-once>
+					<h2>{ i18n.T(ctx, "pack.new") }</h2>
+					if d.Err != "" {
+						<p class="callout callout-warn" role="alert">{ d.Err }</p>
+					}
+					<div class="field">
+						<label for="pack-file">{ i18n.T(ctx, "pack.file") }</label>
+						<input id="pack-file" name="pack" type="file" accept=".css,text/css" required/>
+						<p class="hint">{ i18n.T(ctx, "pack.file_hint", theme.MaxPackCSS/1000, forum.MaxPacks) }</p>
+					</div>
+					<p class="hint">{ i18n.T(ctx, "pack.trust") }</p>
+					<div class="form-actions">
+						<a class="btn btn-ghost" href="/admin/site/packs/sample.css" download>{ i18n.T(ctx, "pack.sample") }</a>
+						<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "pack.install") }</button>
+					</div>
+				</form>
+				<p class="pk-back"><a href="/admin/site">← { i18n.T(ctx, "pack.back") }</a></p>
+			</div>
+		</div>
+	}
+}
+
+templ packCard(d PacksData, k theme.Pack) {
+	<section class="card sb-card" id={ "pack-" + k.ID }>
+		<header class="sb-head">
+			<div class="sb-title">
+				<h2>
+					<span>{ k.Name }</span>
+					if d.Packs.Default == k.ID {
+						<span class="tag">{ i18n.T(ctx, "pack.is_default") }</span>
+					}
+				</h2>
+				<p class="bw-desc">{ packLine(ctx, k) }</p>
+				if k.About != "" {
+					<p class="bw-desc">{ k.About }</p>
+				}
+			</div>
+			<a class="btn btn-ghost btn-sm" href={ prefURL("skin", k.ID, "/") }>{ i18n.T(ctx, "pack.try") }</a>
+			<details class="act-menu emo-del-menu">
+				<summary class="btn btn-ghost btn-sm emo-del-btn">{ i18n.T(ctx, "hook.delete") }</summary>
+				<div class="act-pop">
+					<p class="act-pop-title">{ i18n.T(ctx, "hook.delete_q", k.Name) }</p>
+					<p>{ i18n.T(ctx, "pack.delete_note") }</p>
+					<form method="post" action={ templ.SafeURL(packDeleteURL(k.ID)) }>
+						<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "hook.delete_yes") }</button>
+					</form>
+				</div>
+			</details>
+		</header>
+		if k.URL != "" {
+			<p class="pk-url"><a href={ templ.URL(k.URL) } target="_blank" rel="noopener nofollow">{ k.URL }</a></p>
+		}
+	</section>
+}

@@ -28,10 +28,14 @@ func (s *Server) renderSiteAdmin(w http.ResponseWriter, r *http.Request, status 
 	d := views.SiteData{
 		Form: s.site(), Locked: s.cfg.SiteLocked(), File: s.configFile(),
 		Locale: s.localeData(),
+		Packs:  s.packs(r).Items,
 		Look:   look, Color: look.Color, CSS: look.CSS, Upload: s.uploadEnabled(), MaxMB: s.ext().cfg.UploadMaxMB,
 	}
 	if look.Color != "" {
 		d.Form.Theme = theme.Custom
+	}
+	if p := theme.FindPack(d.Packs, s.packs(r).Default); p != nil && d.Locked["skin"] == "" {
+		d.Form.Skin = p.ID
 	}
 	if fill != nil {
 		fill(&d)
@@ -69,6 +73,11 @@ func (s *Server) siteSave(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// 默认用哪个风格包也存在数据库里；配置文件里写它基于的那一种，删掉这个包以后看着还差不多。
+	pack := ""
+	if p := theme.FindPack(s.packs(r).Items, next.Skin); p != nil && locked["skin"] == "" {
+		pack, next.Skin = p.ID, p.Base
+	}
 	if !theme.ValidSkin(next.Skin) || !theme.Valid(next.Theme) { // 页面上选不出来
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
@@ -96,6 +105,12 @@ func (s *Server) siteSave(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	if locked["skin"] == "" {
+		if err := s.svc.SetDefaultPack(r.Context(), currentUser(r.Context()), pack); err != nil {
+			s.handleErr(w, r, err)
+			return
+		}
+	}
 	s.waCache.Clear() // Passkey 的提示里有站名
 	s.forgetGuest()
 	// 站长自己在页头选过外观的话，看到的还是他自己选的，会以为没存上。
@@ -104,7 +119,7 @@ func (s *Server) siteSave(w http.ResponseWriter, r *http.Request) {
 			http.SetCookie(w, &http.Cookie{Name: name, Path: "/", MaxAge: -1, Secure: client(r.Context()).https, SameSite: http.SameSiteLaxMode})
 		}
 	}
-	s.log.Info("管理员改了站点设置", "user", currentUser(r.Context()).Username, "name", next.Name, "skin", next.Skin, "theme", form.Theme, "color", look.Color)
+	s.log.Info("管理员改了站点设置", "user", currentUser(r.Context()).Username, "name", next.Name, "skin", form.Skin, "theme", form.Theme, "color", look.Color)
 	redirect(w, r, "/admin/site?done=1")
 }
 

@@ -426,11 +426,12 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 		Path:     s.pagePath(r),
 		Version:  version.Version,
 		User:     currentUser(r.Context()),
-		Skin:     s.skinOf(r),
 		Theme:    s.themeOf(r),
 		Mode:     modeOf(r),
 		Density:  densityOf(r),
 	}
+	p.Skin, p.Pack = s.styleOf(r)
+	p.Packs = s.packs(r).Items
 	site, _ := s.siteURL(r)
 	p.Origin = strings.TrimRight(site, "/")
 	p.Base = s.base
@@ -506,14 +507,6 @@ func (s *Server) dmUnread(r *http.Request) int {
 		s.log.Warn("统计未读私信失败", "err", err)
 	}
 	return n
-}
-
-// skinOf 是访客选的风格，没选过就用站点默认风格。
-func (s *Server) skinOf(r *http.Request) string {
-	if c, err := r.Cookie("skin"); err == nil && theme.ValidSkin(c.Value) {
-		return c.Value
-	}
-	return s.site().Skin
 }
 
 // themeOf 是访客选的配色，没选过就用站点默认配色。站长自己选了颜色的话，默认就是那一套。
