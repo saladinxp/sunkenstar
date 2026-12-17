@@ -199,6 +199,10 @@ templ topicHero(d ThreadData) {
 		</h1>
 		<div class="topic-meta-row">
 			<p class="topic-meta">
+				if n := forum.ViewsOf(d.Thread); n > 0 {
+					<span title={ i18n.T(ctx, "thread.views_n", fmtExact(n)) }>{ fmtNum(ctx, n) } { i18n.T(ctx, "thread.views") }</span>
+					<span class="sep">·</span>
+				}
 				<span>{ fmtNum(ctx, d.Thread.ReplyCount) } { i18n.T(ctx, "thread.replies") }</span>
 				<span class="sep">·</span>
 				<time datetime={ isoTime(d.Thread.CreatedAt) } title={ fullTime(d.Thread.CreatedAt) }>{ i18n.RelTime(ctx, d.Thread.CreatedAt) }</time>

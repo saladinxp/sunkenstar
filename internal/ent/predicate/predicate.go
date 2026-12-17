@@ -120,6 +120,9 @@ type Setting func(*sql.Selector)
 // Thread is the predicate function for thread builders.
 type Thread func(*sql.Selector)
 
+// ThreadView is the predicate function for threadview builders.
+type ThreadView func(*sql.Selector)
+
 // ThreadWatch is the predicate function for threadwatch builders.
 type ThreadWatch func(*sql.Selector)
 

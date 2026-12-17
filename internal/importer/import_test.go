@@ -270,6 +270,9 @@ func TestImportDiscuz(t *testing.T) {
 	if t1.LastPosterID == nil || *t1.LastPosterID != 5 || !t1.LastPostAt.Equal(time.Unix(1600001500, 0)) {
 		t.Errorf("主题 1 最后回复：%v %v", t1.LastPosterID, t1.LastPostAt)
 	}
+	if vs, err := c.ThreadView.Query().All(ctx); err != nil || len(vs) != 1 || vs[0].ThreadID != 1 || vs[0].Views != 321 {
+		t.Errorf("看过多少次：%v %v", vs, err)
+	}
 	if t2, _ := c.Thread.Get(ctx, 2); !t2.Locked || t2.BoardID != 3 || t2.FeaturedAt == nil || !t2.FeaturedAt.Equal(time.Unix(1600002000, 0)) || t2.FeaturedBy != nil {
 		t.Errorf("主题 2（锁定、精华）：%+v", t2)
 	}
@@ -386,6 +389,10 @@ func TestImportPhpBB(t *testing.T) {
 	}
 	if banned.BanKind == nil || *banned.BanKind != user.BanKindBan || banned.Role != "member" {
 		t.Errorf("封禁：%v %s", banned.BanKind, banned.Role)
+	}
+
+	if vs, err := c.ThreadView.Query().All(ctx); err != nil || len(vs) != 1 || vs[0].ThreadID != 1 || vs[0].Views != 88 {
+		t.Errorf("看过多少次：%v %v", vs, err)
 	}
 
 	// 版块：分类、链接、只许管理员看的、有密码的都不要

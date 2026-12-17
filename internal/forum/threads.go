@@ -89,7 +89,7 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 	if err != nil {
 		return nil, false, err
 	}
-	q := s.db.Thread.Query().Where(append(outside(hidden), thread.DeletedAtIsNil())...).WithBoard().WithAuthor().WithLastPoster()
+	q := s.db.Thread.Query().Where(append(outside(hidden), thread.DeletedAtIsNil())...).WithBoard().WithAuthor().WithLastPoster().WithView()
 	if o.BoardID != 0 {
 		q = q.Where(thread.BoardID(o.BoardID))
 	}
@@ -159,7 +159,7 @@ func followedBy(viewer int) predicate.Thread {
 
 // Thread 按 ID 取主题，带上版块和作者。
 func (s *Service) Thread(ctx context.Context, id int) (*ent.Thread, error) {
-	t, err := s.db.Thread.Query().Where(thread.ID(id)).WithBoard().WithAuthor().Only(ctx)
+	t, err := s.db.Thread.Query().Where(thread.ID(id)).WithBoard().WithAuthor().WithView().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
 	}

@@ -492,6 +492,11 @@ form.htmx-request .btn-primary { opacity: .6; pointer-events: none; }
 .t-count.zero { opacity: .55; }
 .t-count.hot { color: var(--accent); }
 .t-count.hot b { font-weight: 700; }
+/* 右边两行数字：上面回复数，下面看过多少次（淡一点，不抢回复数） */
+.t-nums { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 56px; }
+.t-nums .t-count { min-width: 0; }
+.t-views { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-3); font: 11.5px var(--mono); white-space: nowrap; }
+.t-views svg { opacity: .75; }
 
 .board-tag {
   display: inline-flex;
@@ -2534,6 +2539,13 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .search-in { display: flex; flex-wrap: wrap; gap: 8px 10px; } /* 两个单选放一起换行 */
 .search-opts select { width: auto; max-width: 100%; padding-top: 5px; padding-bottom: 5px; font-size: 13.5px; }
 /* 搜索结果：一个帖子一张卡片，命中的楼层排在下面，左边是楼层号 */
+.search-tabs { margin-bottom: 12px; }
+/* 搜帖子时上面顺带列的几个人 */
+.search-people { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; padding: 10px 16px; font-size: 13.5px; }
+.sp-label { color: var(--ink-3); font-size: 12.5px; }
+.sp-who { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.sp-more { margin-left: auto; font-size: 12.5px; }
+:is(.search-people, .people) mark { padding: 0 .1em; border-radius: 3px; background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; }
 .search-groups { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .search-group { padding: 0; overflow: hidden; }
 .sg-head { display: grid; gap: 4px; padding: 14px 18px 12px; }
@@ -2943,7 +2955,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   /* 有封面小图就看得出是视频，"▶ 网站名"只留给读屏软件，省出地方给作者和时间 */
   :is(.thread, .tide-row).has-cover .tag-video { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .thread > .av { width: 34px; height: 34px; font-size: 14px; }
-  .t-count { min-width: 0; }
+  .t-nums { min-width: 0; }
   .t-last { display: none; }
 
   .topic-hero { padding: 22px 18px 18px; }

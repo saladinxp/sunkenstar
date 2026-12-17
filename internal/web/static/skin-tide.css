@@ -127,6 +127,7 @@ a.av:hover { color: var(--accent); }
 .tide-row .t-meta .tag { margin: 0; }
 .tide-row .t-meta .sep { margin: 0 -2px; }
 .tide-row .t-author { color: var(--ink-2); }
+.tr-nums { align-items: center; min-width: 0; }
 .tr-count { justify-content: center; min-width: 0; font-size: 13px; }
 .tr-last { display: flex; flex-direction: column; align-items: flex-end; margin: 0; color: var(--ink-3); font-size: 12px; line-height: 1.6; text-align: right; }
 .tr-last a { max-width: 100%; overflow: hidden; color: var(--ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
@@ -360,6 +361,7 @@ a.av:hover { color: var(--accent); }
   .tide-row { grid-template-columns: 6px var(--av) minmax(0, 1fr) auto; gap: 0 11px; }
   .tide-row.has-cover { grid-template-columns: 6px var(--av) minmax(0, 1fr) auto auto; }
   .tr-last { display: none; }
+  .tr-nums { align-items: flex-end; }
   .tr-count { justify-content: flex-end; }
 }
 

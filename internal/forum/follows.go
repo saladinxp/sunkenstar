@@ -112,7 +112,7 @@ func (s *Service) UserWatches(ctx context.Context, userID, page int) ([]*ent.Thr
 	}
 	ws, err := s.db.ThreadWatch.Query().
 		Where(threadwatch.UserID(userID), threadwatch.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
-		WithThread(func(q *ent.ThreadQuery) { q.WithBoard().WithAuthor().WithLastPoster() }).
+		WithThread(func(q *ent.ThreadQuery) { q.WithBoard().WithAuthor().WithLastPoster().WithView() }).
 		Order(threadwatch.ByThreadField(thread.FieldLastPostAt, entsql.OrderDesc()), threadwatch.ByID(entsql.OrderDesc())).
 		Offset((page - 1) * WatchesPerPage).
 		Limit(WatchesPerPage + 1).

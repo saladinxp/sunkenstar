@@ -42,6 +42,7 @@ import (
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/twofactor"
@@ -1283,6 +1284,14 @@ func init() {
 	thread.DefaultTopic = threadDescTopic.Default.(string)
 	// thread.TopicValidator is a validator for the "topic" field. It is called by the builders before save.
 	thread.TopicValidator = threadDescTopic.Validators[0].(func(string) error)
+	threadviewFields := schema.ThreadView{}.Fields()
+	_ = threadviewFields
+	// threadviewDescViews is the schema descriptor for views field.
+	threadviewDescViews := threadviewFields[1].Descriptor()
+	// threadview.DefaultViews holds the default value on creation for the views field.
+	threadview.DefaultViews = threadviewDescViews.Default.(int)
+	// threadview.ViewsValidator is a validator for the "views" field. It is called by the builders before save.
+	threadview.ViewsValidator = threadviewDescViews.Validators[0].(func(int) error)
 	threadwatchFields := schema.ThreadWatch{}.Fields()
 	_ = threadwatchFields
 	// threadwatchDescCreatedAt is the schema descriptor for created_at field.

@@ -258,11 +258,11 @@ func (d *Discuz) Threads(ctx context.Context, fn func(Thread) error) error {
 	if d.classes {
 		typ = "typeid"
 	}
-	return each(ctx, d.DB, "SELECT tid, fid, "+typ+", authorid, subject, dateline, displayorder, closed, digest FROM "+d.t("forum_thread")+" ORDER BY tid", func(r *sql.Rows) error {
+	return each(ctx, d.DB, "SELECT tid, fid, "+typ+", authorid, subject, dateline, displayorder, closed, digest, views FROM "+d.t("forum_thread")+" ORDER BY tid", func(r *sql.Rows) error {
 		var t Thread
 		var dateline int64
 		var order, closed, digest int
-		if err := r.Scan(&t.ID, &t.BoardID, &t.Tag, &t.AuthorID, &t.Title, &dateline, &order, &closed, &digest); err != nil {
+		if err := r.Scan(&t.ID, &t.BoardID, &t.Tag, &t.AuthorID, &t.Title, &dateline, &order, &closed, &digest, &t.Views); err != nil {
 			return err
 		}
 		if order == -4 || closed > 1 {

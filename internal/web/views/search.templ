@@ -12,55 +12,115 @@ templ SearchPage(p Page, d SearchData) {
 		<div class="narrow">
 			<p class="chip-mono">SEARCH</p>
 			<h1 class="form-title">{ i18n.T(ctx, "search.heading") }</h1>
-			<form class="card search-form" method="get" action="/search" role="search">
-				<div class="search-row">
-					<input type="search" name="q" value={ d.Query } maxlength="100" placeholder={ i18n.T(ctx, "search.placeholder") } aria-label={ i18n.T(ctx, "search.heading") } autofocus?={ d.Query == "" }/>
-					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "search.submit") }</button>
-				</div>
-				<div class="search-opts">
-					<select name="board" aria-label={ i18n.T(ctx, "search.board") }>
-						<option value="">{ i18n.T(ctx, "search.all_boards") }</option>
-						@boardSelectGroups(d.groups(), boardOptionOf(d.BoardID))
-					</select>
-					<select name="when" aria-label={ i18n.T(ctx, "search.when") }>
-						<option value="">{ i18n.T(ctx, "search.any_time") }</option>
-						for _, w := range forum.SearchSpans {
-							<option value={ string(w) } selected?={ w == d.When }>{ i18n.T(ctx, "search.when_"+string(w)) }</option>
-						}
-					</select>
-					<span class="search-in">
-						<label class="radio">
-							<input type="radio" name="in" value="" checked?={ !d.TitleOnly }/>
-							<span>{ i18n.T(ctx, "search.in_all") }</span>
-						</label>
-						<label class="radio">
-							<input type="radio" name="in" value="title" checked?={ d.TitleOnly }/>
-							<span>{ i18n.T(ctx, "search.in_title") }</span>
-						</label>
-					</span>
-				</div>
-			</form>
-			if d.Err != "" {
-				<p class="form-error" role="alert">{ d.Err }</p>
-			} else if d.Query == "" {
-				@searchEmpty(i18n.T(ctx, "search.hint"))
-			} else if len(d.Results) == 0 && d.When != "" {
-				@searchEmpty(i18n.T(ctx, "search.none_when", d.Query)) {
-					<a class="btn btn-sm" href={ templ.SafeURL(searchAnyTime(d)) }>{ i18n.T(ctx, "search.again_any") }</a>
-				}
-				@Pager(searchPrev(d), "", i18n.T(ctx, "search.page", d.Page))
-			} else if len(d.Results) == 0 {
-				@searchEmpty(i18n.T(ctx, "search.none", d.Query))
-				@Pager(searchPrev(d), "", i18n.T(ctx, "search.page", d.Page))
+			<nav class="seg search-tabs" aria-label={ i18n.T(ctx, "search.what") }>
+				<a href={ templ.SafeURL(searchTab(d, false)) } class={ templ.KV("on", !d.Users) } { currentAttr(!d.Users)... }>{ i18n.T(ctx, "search.posts") }</a>
+				<a href={ templ.SafeURL(searchTab(d, true)) } class={ templ.KV("on", d.Users) } { currentAttr(d.Users)... }>{ i18n.T(ctx, "search.users") }</a>
+			</nav>
+			if d.Users {
+				@searchUsers(d)
 			} else {
-				<ol class="search-groups">
-					for _, g := range searchGroups(d.Results) {
-						@searchGroupItem(g, d.Terms)
-					}
-				</ol>
-				@Pager(searchPrev(d), searchNext(d), i18n.T(ctx, "search.page", d.Page))
+				@searchPosts(d)
 			}
 		</div>
+	}
+}
+
+// searchUsers 是按用户名找人。
+templ searchUsers(d SearchData) {
+	<form class="card search-form" method="get" action="/search" role="search">
+		<input type="hidden" name="type" value="user"/>
+		<div class="search-row">
+			<input type="search" name="q" value={ d.Query } maxlength="100" placeholder={ i18n.T(ctx, "search.user_ph") } aria-label={ i18n.T(ctx, "search.users") } autofocus?={ d.Query == "" }/>
+			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "search.submit") }</button>
+		</div>
+	</form>
+	if d.Err != "" {
+		<p class="form-error" role="alert">{ d.Err }</p>
+	} else if d.Query == "" {
+		@searchEmpty(i18n.T(ctx, "search.user_hint"))
+	} else if len(d.People) == 0 {
+		@searchEmpty(i18n.T(ctx, "search.user_none", d.Query))
+		@Pager(searchPrev(d), "", i18n.T(ctx, "search.page", d.Page))
+	} else {
+		@peopleRows(d.People, []string{d.Query})
+		@Pager(searchPrev(d), searchNext(d), i18n.T(ctx, "search.page", d.Page))
+	}
+}
+
+// searchPeople 是搜帖子时上面顺带列的几个名字对得上的人。
+templ searchPeople(d SearchData) {
+	if len(d.People) > 0 {
+		<section class="card search-people" aria-label={ i18n.T(ctx, "search.users") }>
+			<span class="sp-label">{ i18n.T(ctx, "search.users") }</span>
+			for _, u := range d.People {
+				<a class="sp-who" href={ templ.SafeURL(userURL(u.Username)) }>
+					<span class={ userAv(u) + " av-xs" } aria-hidden="true">
+						@face(u)
+					</span>
+					<span>
+						@templ.Raw(segHTML(forum.Highlight(u.Username, []string{d.Query})))
+					</span>
+				</a>
+			}
+			if d.MorePeople {
+				<a class="sp-more" href={ templ.SafeURL(searchTab(d, true)) }>{ i18n.T(ctx, "search.user_more") }</a>
+			}
+		</section>
+	}
+}
+
+// searchPosts 是搜帖子：框、条件和结果。
+templ searchPosts(d SearchData) {
+	<form class="card search-form" method="get" action="/search" role="search">
+		<div class="search-row">
+			<input type="search" name="q" value={ d.Query } maxlength="100" placeholder={ i18n.T(ctx, "search.placeholder") } aria-label={ i18n.T(ctx, "search.heading") } autofocus?={ d.Query == "" }/>
+			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "search.submit") }</button>
+		</div>
+		<div class="search-opts">
+			<select name="board" aria-label={ i18n.T(ctx, "search.board") }>
+				<option value="">{ i18n.T(ctx, "search.all_boards") }</option>
+				@boardSelectGroups(d.groups(), boardOptionOf(d.BoardID))
+			</select>
+			<select name="when" aria-label={ i18n.T(ctx, "search.when") }>
+				<option value="">{ i18n.T(ctx, "search.any_time") }</option>
+				for _, w := range forum.SearchSpans {
+					<option value={ string(w) } selected?={ w == d.When }>{ i18n.T(ctx, "search.when_"+string(w)) }</option>
+				}
+			</select>
+			<span class="search-in">
+				<label class="radio">
+					<input type="radio" name="in" value="" checked?={ !d.TitleOnly }/>
+					<span>{ i18n.T(ctx, "search.in_all") }</span>
+				</label>
+				<label class="radio">
+					<input type="radio" name="in" value="title" checked?={ d.TitleOnly }/>
+					<span>{ i18n.T(ctx, "search.in_title") }</span>
+				</label>
+			</span>
+		</div>
+	</form>
+	if d.Err != "" {
+		<p class="form-error" role="alert">{ d.Err }</p>
+	} else if d.Query == "" {
+		@searchEmpty(i18n.T(ctx, "search.hint"))
+	} else if len(d.Results) == 0 && d.When != "" {
+		@searchPeople(d)
+		@searchEmpty(i18n.T(ctx, "search.none_when", d.Query)) {
+			<a class="btn btn-sm" href={ templ.SafeURL(searchAnyTime(d)) }>{ i18n.T(ctx, "search.again_any") }</a>
+		}
+		@Pager(searchPrev(d), "", i18n.T(ctx, "search.page", d.Page))
+	} else if len(d.Results) == 0 {
+		@searchPeople(d)
+		@searchEmpty(i18n.T(ctx, "search.none", d.Query))
+		@Pager(searchPrev(d), "", i18n.T(ctx, "search.page", d.Page))
+	} else {
+		@searchPeople(d)
+		<ol class="search-groups">
+			for _, g := range searchGroups(d.Results) {
+				@searchGroupItem(g, d.Terms)
+			}
+		</ol>
+		@Pager(searchPrev(d), searchNext(d), i18n.T(ctx, "search.page", d.Page))
 	}
 }
 

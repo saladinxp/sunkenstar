@@ -2,6 +2,7 @@ package views
 
 import (
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
 
@@ -110,32 +111,39 @@ templ peopleList(d UserData) {
 	if len(d.People) == 0 {
 		<p class="empty">{ d.peopleEmpty(ctx) }</p>
 	} else {
-		<ul class="card people">
-			for _, u := range d.People {
-				<li>
-					<a class="people-link" href={ templ.SafeURL(userURL(u.Username)) }>
-						<span class={ userAv(u) + frameClass(u) } aria-hidden="true">
-							@face(u)
-						</span>
-						<span class="people-main">
-							<span class="people-name">
-								<b>{ u.Username }</b>
-								@LevelTag(u)
-								if roleKey(u) != "" {
-									<span class="badge">{ i18n.T(ctx, roleKey(u)) }</span>
-								}
-							</span>
-							if u.Bio != "" {
-								<span class="people-bio">{ u.Bio }</span>
-							} else {
-								<span class="people-bio muted">{ joinedText(ctx, u.CreatedAt) }</span>
+		@peopleRows(d.People, nil)
+	}
+}
+
+// peopleRows 是一行一个人：头像、名字、等级、简介。terms 是搜索词，名字里对得上的高亮。
+templ peopleRows(us []*ent.User, terms []string) {
+	<ul class="card people">
+		for _, u := range us {
+			<li>
+				<a class="people-link" href={ templ.SafeURL(userURL(u.Username)) }>
+					<span class={ userAv(u) + frameClass(u) } aria-hidden="true">
+						@face(u)
+					</span>
+					<span class="people-main">
+						<span class="people-name">
+							<b>
+								@templ.Raw(segHTML(forum.Highlight(u.Username, terms)))
+							</b>
+							@LevelTag(u)
+							if roleKey(u) != "" {
+								<span class="badge">{ i18n.T(ctx, roleKey(u)) }</span>
 							}
 						</span>
-					</a>
-				</li>
-			}
-		</ul>
-	}
+						if u.Bio != "" {
+							<span class="people-bio">{ u.Bio }</span>
+						} else {
+							<span class="people-bio muted">{ joinedText(ctx, u.CreatedAt) }</span>
+						}
+					</span>
+				</a>
+			</li>
+		}
+	</ul>
 }
 
 // settingsBlocked 是账号设置里的"屏蔽"一节：屏蔽了谁，每个人后面一个"取消屏蔽"。

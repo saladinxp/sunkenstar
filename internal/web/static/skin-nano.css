@@ -153,6 +153,7 @@ body::after {
 .n-card-sub { display: flex; align-items: center; gap: 6px; margin: 4px 0 12px; color: var(--ink-3); font: 11.5px var(--mono); }
 .n-card-sub a { color: var(--ink-2); }
 .n-card-sub .sep { margin: 0; }
+.n-views { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; }
 .n-mini { display: none; }
 
 .n-meters { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); background: var(--soft); }
@@ -221,6 +222,7 @@ body::after {
   .n-card.has-cover .v-thumb { width: 92px; }
   .n-card.has-cover .n-card-foot { grid-row: 4; }
   .n-mini { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--ink-2); }
+  .n-views + .n-mini { margin-left: 4px; }
   .n-card-foot { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
   .n-dir { gap: 10px; }
   .n-dir .seg { max-width: 100%; }

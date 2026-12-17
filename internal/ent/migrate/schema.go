@@ -1573,6 +1573,26 @@ var (
 			},
 		},
 	}
+	// ThreadViewsColumns holds the columns for the "thread_views" table.
+	ThreadViewsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "views", Type: field.TypeInt, Default: 0},
+		{Name: "thread_id", Type: field.TypeInt, Unique: true},
+	}
+	// ThreadViewsTable holds the schema information for the "thread_views" table.
+	ThreadViewsTable = &schema.Table{
+		Name:       "thread_views",
+		Columns:    ThreadViewsColumns,
+		PrimaryKey: []*schema.Column{ThreadViewsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "thread_views_threads_view",
+				Columns:    []*schema.Column{ThreadViewsColumns[2]},
+				RefColumns: []*schema.Column{ThreadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
 	// ThreadWatchesColumns holds the columns for the "thread_watches" table.
 	ThreadWatchesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2037,6 +2057,7 @@ var (
 		SessionsTable,
 		SettingsTable,
 		ThreadsTable,
+		ThreadViewsTable,
 		ThreadWatchesTable,
 		TipsTable,
 		TwoFactorsTable,
@@ -2119,6 +2140,7 @@ func init() {
 	ThreadsTable.ForeignKeys[0].RefTable = BoardsTable
 	ThreadsTable.ForeignKeys[1].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[2].RefTable = UsersTable
+	ThreadViewsTable.ForeignKeys[0].RefTable = ThreadsTable
 	ThreadWatchesTable.ForeignKeys[0].RefTable = ThreadsTable
 	ThreadWatchesTable.ForeignKeys[1].RefTable = UsersTable
 	TipsTable.ForeignKeys[0].RefTable = PostsTable

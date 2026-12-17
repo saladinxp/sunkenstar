@@ -77,6 +77,7 @@ import (
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/twofactor"
@@ -142,6 +143,7 @@ var entityTables = map[string]string{
 	ent.TypeSession:      session.Table,
 	ent.TypeSetting:      setting.Table,
 	ent.TypeThread:       thread.Table,
+	ent.TypeThreadView:   threadview.Table,
 	ent.TypeTip:          tip.Table,
 	ent.TypeTwoFactor:    twofactor.Table,
 	ent.TypeUpload:       upload.Table,

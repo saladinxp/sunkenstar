@@ -17,6 +17,7 @@ import (
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/wager"
@@ -46,6 +47,7 @@ type ThreadQuery struct {
 	withAnonAliases *AnonAliasQuery
 	withWatches     *ThreadWatchQuery
 	withHeldPosts   *HeldPostQuery
+	withView        *ThreadViewQuery
 	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -347,6 +349,28 @@ func (_q *ThreadQuery) QueryHeldPosts() *HeldPostQuery {
 	return query
 }
 
+// QueryView chains the current query on the "view" edge.
+func (_q *ThreadQuery) QueryView() *ThreadViewQuery {
+	query := (&ThreadViewClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, selector),
+			sqlgraph.To(threadview.Table, threadview.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, thread.ViewTable, thread.ViewColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // First returns the first Thread entity from the query.
 // Returns a *NotFoundError when no Thread was found.
 func (_q *ThreadQuery) First(ctx context.Context) (*Thread, error) {
@@ -551,6 +575,7 @@ func (_q *ThreadQuery) Clone() *ThreadQuery {
 		withAnonAliases: _q.withAnonAliases.Clone(),
 		withWatches:     _q.withWatches.Clone(),
 		withHeldPosts:   _q.withHeldPosts.Clone(),
+		withView:        _q.withView.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -690,6 +715,17 @@ func (_q *ThreadQuery) WithHeldPosts(opts ...func(*HeldPostQuery)) *ThreadQuery 
 	return _q
 }
 
+// WithView tells the query-builder to eager-load the nodes that are connected to
+// the "view" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ThreadQuery) WithView(opts ...func(*ThreadViewQuery)) *ThreadQuery {
+	query := (&ThreadViewClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withView = query
+	return _q
+}
+
 // GroupBy is used to group vertices by one or more fields/columns.
 // It is often used with aggregate functions, like: count, max, mean, min, sum.
 //
@@ -768,7 +804,7 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 	var (
 		nodes       = []*Thread{}
 		_spec       = _q.querySpec()
-		loadedTypes = [12]bool{
+		loadedTypes = [13]bool{
 			_q.withBoard != nil,
 			_q.withAuthor != nil,
 			_q.withLastPoster != nil,
@@ -781,6 +817,7 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 			_q.withAnonAliases != nil,
 			_q.withWatches != nil,
 			_q.withHeldPosts != nil,
+			_q.withView != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -880,6 +917,12 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 		if err := _q.loadHeldPosts(ctx, query, nodes,
 			func(n *Thread) { n.Edges.HeldPosts = []*HeldPost{} },
 			func(n *Thread, e *HeldPost) { n.Edges.HeldPosts = append(n.Edges.HeldPosts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withView; query != nil {
+		if err := _q.loadView(ctx, query, nodes, nil,
+			func(n *Thread, e *ThreadView) { n.Edges.View = e }); err != nil {
 			return nil, err
 		}
 	}
@@ -1238,6 +1281,33 @@ func (_q *ThreadQuery) loadHeldPosts(ctx context.Context, query *HeldPostQuery, 
 		node, ok := nodeids[*fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ThreadQuery) loadView(ctx context.Context, query *ThreadViewQuery, nodes []*Thread, init func(*Thread), assign func(*Thread, *ThreadView)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Thread)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(threadview.FieldThreadID)
+	}
+	query.Where(predicate.ThreadView(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(thread.ViewColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ThreadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
 	}

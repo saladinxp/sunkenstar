@@ -112,6 +112,8 @@ const (
 	EdgeWatches = "watches"
 	// EdgeHeldPosts holds the string denoting the held_posts edge name in mutations.
 	EdgeHeldPosts = "held_posts"
+	// EdgeView holds the string denoting the view edge name in mutations.
+	EdgeView = "view"
 	// Table holds the table name of the thread in the database.
 	Table = "threads"
 	// BoardTable is the table that holds the board relation/edge.
@@ -198,6 +200,13 @@ const (
 	HeldPostsInverseTable = "held_posts"
 	// HeldPostsColumn is the table column denoting the held_posts relation/edge.
 	HeldPostsColumn = "thread_id"
+	// ViewTable is the table that holds the view relation/edge.
+	ViewTable = "thread_views"
+	// ViewInverseTable is the table name for the ThreadView entity.
+	// It exists in this package in order to avoid circular dependency with the "threadview" package.
+	ViewInverseTable = "thread_views"
+	// ViewColumn is the table column denoting the view relation/edge.
+	ViewColumn = "thread_id"
 )
 
 // Columns holds all SQL columns for thread fields.
@@ -664,6 +673,13 @@ func ByHeldPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newHeldPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByViewField orders the results by view field.
+func ByViewField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newViewStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newBoardStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -746,5 +762,12 @@ func newHeldPostsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(HeldPostsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, HeldPostsTable, HeldPostsColumn),
+	)
+}
+func newViewStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ViewInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, ViewTable, ViewColumn),
 	)
 }

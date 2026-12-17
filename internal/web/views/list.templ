@@ -425,6 +425,7 @@ templ threadCard(t *ent.Thread, d ListData) {
 			@whoName(who(ctx, t, t.Edges.Author), "")
 			<span class="sep">·</span>
 			<time datetime={ isoTime(t.CreatedAt) } title={ fullTime(t.CreatedAt) }>{ i18n.RelTime(ctx, t.CreatedAt) }</time>
+			@viewCount(t, "n-views")
 			<span class="n-mini" title={ i18n.T(ctx, "thread.replies") }>
 				<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
 				{ itoa(t.ReplyCount) }
@@ -724,10 +725,13 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 			</p>
 		</div>
 		@videoThumb(t)
-		<a class={ "tr-count", threadCountClass(t) } href={ threadURL(t.ID) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
-			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
-			<b>{ fmtNum(ctx, t.ReplyCount) }</b>
-		</a>
+		<div class="t-nums tr-nums">
+			<a class={ "tr-count", threadCountClass(t) } href={ threadURL(t.ID) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
+				<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+				<b>{ fmtNum(ctx, t.ReplyCount) }</b>
+			</a>
+			@viewCount(t, "t-views")
+		</div>
 		<p class="tr-last">
 			if t.ReplyCount > 0 && t.Edges.LastPoster != nil {
 				@whoName(who(ctx, t, t.Edges.LastPoster), "")
@@ -904,9 +908,23 @@ templ ThreadRow(t *ent.Thread, showBoard bool) {
 			</p>
 		</div>
 		@videoThumb(t)
-		<a class={ threadCountClass(t) } href={ threadURL(t.ID) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
-			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
-			<b>{ fmtNum(ctx, t.ReplyCount) }</b>
-		</a>
+		<div class="t-nums">
+			<a class={ threadCountClass(t) } href={ threadURL(t.ID) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
+				<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
+				<b>{ fmtNum(ctx, t.ReplyCount) }</b>
+			</a>
+			@viewCount(t, "t-views")
+		</div>
 	</li>
+}
+
+// viewCount 是列表里"看过多少次"：一只眼睛加数字，放在回复数旁边。没数过的（升级以前的帖子）不显示。
+templ viewCount(t *ent.Thread, class string) {
+	if n := forum.ViewsOf(t); n > 0 {
+		<span class={ class } title={ i18n.T(ctx, "thread.views_n", fmtExact(n)) }>
+			<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M2.8 12S6.2 5.8 12 5.8 21.2 12 21.2 12 17.8 18.2 12 18.2 2.8 12 2.8 12z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path><circle cx="12" cy="12" r="2.7" fill="none" stroke="currentColor" stroke-width="1.6"></circle></svg>
+			<span class="sr-only">{ i18n.T(ctx, "thread.views") }</span>
+			{ fmtNum(ctx, n) }
+		</span>
+	}
 }

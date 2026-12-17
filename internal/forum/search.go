@@ -4,9 +4,11 @@ import (
 	"context"
 	"html"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	entsql "entgo.io/ent/dialect/sql"
 
@@ -14,6 +16,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/markdown"
 )
 
@@ -344,4 +347,30 @@ func lowerTerms(terms []string) [][]rune {
 		}
 	}
 	return out
+}
+
+// SearchUsers 按用户名找人，返回这一页和后面还有没有。名字一样的在最前面，然后是以它开头的，再按经验从多到少。
+// 注销了的不算。
+func (s *Service) SearchUsers(ctx context.Context, query string, page, limit int) ([]*ent.User, bool, error) {
+	key := strings.ToLower(strings.TrimSpace(query))
+	if key == "" || utf8.RuneCountInString(key) > maxSearchRunes {
+		return nil, false, nil
+	}
+	page = min(max(page, 1), SearchPages)
+	n := utf8.RuneCountInString(key)
+	us, err := s.db.User.Query().Where(user.UsernameKeyContains(key), user.DeletedAtIsNil()).
+		Order(func(q *entsql.Selector) {
+			name := q.C(user.FieldUsernameKey)
+			q.OrderExpr(entsql.ExprFunc(func(b *entsql.Builder) {
+				b.WriteString("CASE WHEN ").Ident(name).WriteString(" = ").Arg(key).
+					WriteString(" THEN 0 WHEN substr(").Ident(name).WriteString(", 1, " + strconv.Itoa(n) + ") = ").Arg(key).
+					WriteString(" THEN 1 ELSE 2 END")
+			}))
+		}, user.ByExp(entsql.OrderDesc()), user.ByID()).
+		Offset((page - 1) * limit).Limit(limit + 1).All(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	more := len(us) > limit
+	return us[:min(len(us), limit)], more && page < SearchPages, nil
 }

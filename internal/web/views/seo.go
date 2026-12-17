@@ -230,6 +230,7 @@ func threadLD(ctx context.Context, p Page, d ThreadData) templ.Component {
 			"interactionStatistic": []ld{
 				{"@type": "InteractionCounter", "interactionType": "https://schema.org/CommentAction", "userInteractionCount": t.ReplyCount},
 				{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": t.ReactionCount},
+				{"@type": "InteractionCounter", "interactionType": "https://schema.org/ViewAction", "userInteractionCount": forum.ViewsOf(t)},
 			},
 		}
 		if op.EditedAt != nil {

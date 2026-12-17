@@ -464,6 +464,18 @@ func (f ThreadFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, erro
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ThreadMutation", m)
 }
 
+// The ThreadViewFunc type is an adapter to allow the use of ordinary
+// function as ThreadView mutator.
+type ThreadViewFunc func(context.Context, *ent.ThreadViewMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ThreadViewFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ThreadViewMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ThreadViewMutation", m)
+}
+
 // The ThreadWatchFunc type is an adapter to allow the use of ordinary
 // function as ThreadWatch mutator.
 type ThreadWatchFunc func(context.Context, *ent.ThreadWatchMutation) (ent.Value, error)

@@ -90,7 +90,7 @@ func (s *Service) UserBookmarks(ctx context.Context, userID, page int) ([]*ent.B
 	}
 	bs, err := s.db.Bookmark.Query().
 		Where(bookmark.UserID(userID), bookmark.HasThreadWith(append(outside(hidden), thread.DeletedAtIsNil())...)).
-		WithThread(func(q *ent.ThreadQuery) { q.WithBoard().WithAuthor().WithLastPoster() }).
+		WithThread(func(q *ent.ThreadQuery) { q.WithBoard().WithAuthor().WithLastPoster().WithView() }).
 		Order(bookmark.ByCreatedAt(entsql.OrderDesc()), bookmark.ByID(entsql.OrderDesc())).
 		Offset((page - 1) * BookmarksPerPage).
 		Limit(BookmarksPerPage + 1).

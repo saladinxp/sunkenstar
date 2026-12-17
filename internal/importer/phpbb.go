@@ -203,11 +203,11 @@ func (b *PhpBB) Threads(ctx context.Context, fn func(Thread) error) error {
 	if b.visibility {
 		vis = "topic_visibility"
 	}
-	return each(ctx, b.DB, "SELECT topic_id, forum_id, topic_poster, topic_title, topic_time, topic_type, topic_status, "+vis+" FROM "+b.t("topics")+" ORDER BY topic_id", func(r *sql.Rows) error {
+	return each(ctx, b.DB, "SELECT topic_id, forum_id, topic_poster, topic_title, topic_time, topic_type, topic_status, topic_views, "+vis+" FROM "+b.t("topics")+" ORDER BY topic_id", func(r *sql.Rows) error {
 		var t Thread
 		var tm int64
 		var typ, status, v int
-		if err := r.Scan(&t.ID, &t.BoardID, &t.AuthorID, &t.Title, &tm, &typ, &status, &v); err != nil {
+		if err := r.Scan(&t.ID, &t.BoardID, &t.AuthorID, &t.Title, &tm, &typ, &status, &t.Views, &v); err != nil {
 			return err
 		}
 		if status == 2 {

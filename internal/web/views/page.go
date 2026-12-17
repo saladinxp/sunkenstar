@@ -354,14 +354,26 @@ type SearchData struct {
 	Page      int
 	Results   []*ent.Post // 楼层，带着主题、版块和作者
 	HasMore   bool
-	Boards    []*ent.Board
-	Sections  []*ent.Section // 版块用到的分区
-	Err       string
+
+	Users      bool        // 在找人，不是找帖子
+	People     []*ent.User // 找到的人；找帖子时是上面顺带列的几个名字对得上的
+	MorePeople bool        // 找帖子时：名字对得上的不止这几个
+
+	Boards   []*ent.Board
+	Sections []*ent.Section // 版块用到的分区
+	Err      string
 }
 
 // searchURL 是搜索结果第 page 页的地址，带着同样的条件。
 func searchURL(d SearchData, page int) string {
 	v := url.Values{"q": {d.Query}}
+	if d.Users {
+		v.Set("type", "user")
+		if page > 1 {
+			v.Set("page", strconv.Itoa(page))
+		}
+		return "/search?" + v.Encode()
+	}
 	if d.BoardID > 0 {
 		v.Set("board", strconv.Itoa(d.BoardID))
 	}
@@ -375,6 +387,18 @@ func searchURL(d SearchData, page int) string {
 		v.Set("page", strconv.Itoa(page))
 	}
 	return "/search?" + v.Encode()
+}
+
+// searchTab 是搜索页上"帖子"、"用户"两个标签的地址，带着现在的搜索词。
+func searchTab(d SearchData, users bool) string {
+	d.Users = users
+	if d.Query == "" {
+		if users {
+			return "/search?type=user"
+		}
+		return "/search"
+	}
+	return searchURL(d, 1)
 }
 
 // searchAnyTime 是去掉时间范围再搜一次的地址，别的条件不变。

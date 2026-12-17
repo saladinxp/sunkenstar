@@ -503,6 +503,7 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 			page, o.open, o.cpage, o.by = forum.PageOfFloor(c.Edges.Post.Floor), c.PostID, cp, 0
 		}
 	}
+	s.see(r, t)
 	s.renderThread(w, r, t, page, o, http.StatusOK)
 }
 

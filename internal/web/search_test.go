@@ -163,3 +163,24 @@ func TestSearchPage(t *testing.T) {
 		t.Fatal("robots.txt 应该禁止 /search")
 	}
 }
+
+func TestSearchUsersPage(t *testing.T) {
+	e := newEnv(t)
+	regUser(t, e, "站长")
+	regUser(t, e, "小猫钓鱼")
+	guest := e.client(false)
+	for _, x := range []struct{ what, path, want, not string }{
+		{"空着", "/search?type=user", "按用户名找人", `class="card people"`},
+		{"找到了", "/search?type=user&q=" + url.QueryEscape("猫"), "小<mark>猫</mark>钓鱼", "站长"},
+		{"没有", "/search?type=user&q=" + url.QueryEscape("狗"), "没有找到名字里有", `class="card people"`},
+		{"换成搜帖子还带着词", "/search?type=user&q=" + url.QueryEscape("猫"), `href="/search?q=%E7%8C%AB"`, ""},
+		{"搜帖子时顺带列出来", "/search?q=" + url.QueryEscape("猫"), `class="sp-who" href="/u/%E5%B0%8F%E7%8C%AB%E9%92%93%E9%B1%BC"`, "更多用户"},
+		{"名字对不上的不列", "/search?q=" + url.QueryEscape("狗"), "没有找到包含", "sp-who"},
+	} {
+		res, body := e.do(guest, "GET", x.path, nil, nil)
+		expect(t, res, http.StatusOK)
+		if !strings.Contains(body, x.want) || x.not != "" && strings.Contains(body, x.not) {
+			t.Errorf("%s：要有 %q，不能有 %q", x.what, x.want, x.not)
+		}
+	}
+}

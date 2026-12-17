@@ -365,6 +365,7 @@ type threadJSON struct {
 	CreatedAt  time.Time `json:"created_at"`
 	LastPostAt time.Time `json:"last_post_at"`
 	Replies    int       `json:"replies"`
+	Views      int       `json:"views"` // 看过多少次，升级以前的帖子数不全时是 0
 	Reactions  int       `json:"reactions"`
 	Pinned     bool      `json:"pinned"`
 	Locked     bool      `json:"locked"`
@@ -476,7 +477,7 @@ func authorOf(c *apiCall, t *ent.Thread, u *ent.User) string {
 func (s *Server) threadOf(c *apiCall, t *ent.Thread) threadJSON {
 	out := threadJSON{
 		ID: t.ID, Title: t.Title, URL: s.absURL(c.r, "/t/"+strconv.Itoa(t.ID)), Author: authorOf(c, t, t.Edges.Author), Anonymous: t.Anonymous,
-		CreatedAt: t.CreatedAt, LastPostAt: t.LastPostAt, Replies: t.ReplyCount, Reactions: t.ReactionCount,
+		CreatedAt: t.CreatedAt, LastPostAt: t.LastPostAt, Replies: t.ReplyCount, Views: forum.ViewsOf(t), Reactions: t.ReactionCount,
 		Pinned: t.Pinned, Locked: t.Locked, Featured: t.FeaturedAt != nil, Poll: t.IsPoll, Deleted: t.DeletedAt != nil,
 		Help: map[int]string{forum.HelpOpen: "open", forum.HelpSolved: "solved", forum.HelpClosed: "closed"}[t.Help],
 	}

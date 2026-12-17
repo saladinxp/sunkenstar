@@ -244,3 +244,59 @@ func TestSearchText(t *testing.T) {
 		t.Errorf("没命中时取开头：%q", got)
 	}
 }
+
+func TestSearchUsers(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		exp := map[string]int{"小猫咪钓鱼": 50, "猫咪": 1, "猫咪粮": 5, "猫咪罐头": 9, "Neko_猫咪": 99, "MOMO": 3, "a_b": 1, "axb": 1, "走了的猫咪": 500}
+		ids := map[string]int{}
+		for name, n := range exp {
+			u, err := s.Register(ctx, name, fmt.Sprintf("u%d@example.com", len(ids)), "password123", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids[name] = u.ID
+			if err := s.DB().User.UpdateOneID(u.ID).SetExp(n).Exec(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.DB().User.UpdateOneID(ids["走了的猫咪"]).SetDeletedAt(s.Now()).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		find := func(q string, page, limit int) (string, bool) {
+			t.Helper()
+			us, more, err := s.SearchUsers(ctx, q, page, limit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var names []string
+			for _, u := range us {
+				names = append(names, u.Username)
+			}
+			return strings.Join(names, " "), more
+		}
+		for _, x := range []struct {
+			q           string
+			page, limit int
+			want        string
+			more        bool
+		}{
+			// 一样的在前，然后是以它开头的，再按经验；注销了的不算
+			{" 猫咪 ", 1, 20, "猫咪 猫咪罐头 猫咪粮 Neko_猫咪 小猫咪钓鱼", false},
+			{"猫咪", 1, 2, "猫咪 猫咪罐头", true},
+			{"猫咪", 3, 2, "小猫咪钓鱼", false},
+			{"咪粮", 1, 20, "猫咪粮", false},
+			{"momo", 1, 20, "MOMO", false},
+			{"NEKO_", 1, 20, "Neko_猫咪", false},
+			{"a_b", 1, 20, "a_b", false}, // _ 和 % 不当通配符
+			{"%", 1, 20, "", false},
+			{"没有这个人", 1, 20, "", false},
+			{"  ", 1, 20, "", false},
+			{strings.Repeat("长", 200), 1, 20, "", false},
+		} {
+			if got, more := find(x.q, x.page, x.limit); got != x.want || more != x.more {
+				t.Errorf("%q 第 %d 页：%q %v，应为 %q %v", x.q, x.page, got, more, x.want, x.more)
+			}
+		}
+	})
+}

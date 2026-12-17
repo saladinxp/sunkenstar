@@ -8,6 +8,7 @@ import (
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/wager"
 	"time"
@@ -127,9 +128,11 @@ type ThreadEdges struct {
 	Watches []*ThreadWatch `json:"watches,omitempty"`
 	// HeldPosts holds the value of the held_posts edge.
 	HeldPosts []*HeldPost `json:"held_posts,omitempty"`
+	// View holds the value of the view edge.
+	View *ThreadView `json:"view,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [12]bool
+	loadedTypes [13]bool
 }
 
 // BoardOrErr returns the Board value or an error if the edge
@@ -248,6 +251,17 @@ func (e ThreadEdges) HeldPostsOrErr() ([]*HeldPost, error) {
 		return e.HeldPosts, nil
 	}
 	return nil, &NotLoadedError{edge: "held_posts"}
+}
+
+// ViewOrErr returns the View value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ThreadEdges) ViewOrErr() (*ThreadView, error) {
+	if e.View != nil {
+		return e.View, nil
+	} else if e.loadedTypes[12] {
+		return nil, &NotFoundError{label: threadview.Label}
+	}
+	return nil, &NotLoadedError{edge: "view"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -588,6 +602,11 @@ func (_m *Thread) QueryWatches() *ThreadWatchQuery {
 // QueryHeldPosts queries the "held_posts" edge of the Thread entity.
 func (_m *Thread) QueryHeldPosts() *HeldPostQuery {
 	return NewThreadClient(_m.config).QueryHeldPosts(_m)
+}
+
+// QueryView queries the "view" edge of the Thread entity.
+func (_m *Thread) QueryView() *ThreadViewQuery {
+	return NewThreadClient(_m.config).QueryView(_m)
 }
 
 // Update returns a builder for updating this Thread.

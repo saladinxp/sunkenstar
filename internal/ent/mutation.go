@@ -45,6 +45,7 @@ import (
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/twofactor"
@@ -110,6 +111,7 @@ const (
 	TypeSession      = "Session"
 	TypeSetting      = "Setting"
 	TypeThread       = "Thread"
+	TypeThreadView   = "ThreadView"
 	TypeThreadWatch  = "ThreadWatch"
 	TypeTip          = "Tip"
 	TypeTwoFactor    = "TwoFactor"
@@ -31449,6 +31451,8 @@ type ThreadMutation struct {
 	held_posts          map[int]struct{}
 	removedheld_posts   map[int]struct{}
 	clearedheld_posts   bool
+	view                *int
+	clearedview         bool
 	done                bool
 	oldValue            func(context.Context) (*Thread, error)
 	predicates          []predicate.Thread
@@ -33802,6 +33806,45 @@ func (m *ThreadMutation) ResetHeldPosts() {
 	m.removedheld_posts = nil
 }
 
+// SetViewID sets the "view" edge to the ThreadView entity by id.
+func (m *ThreadMutation) SetViewID(id int) {
+	m.view = &id
+}
+
+// ClearView clears the "view" edge to the ThreadView entity.
+func (m *ThreadMutation) ClearView() {
+	m.clearedview = true
+}
+
+// ViewCleared reports if the "view" edge to the ThreadView entity was cleared.
+func (m *ThreadMutation) ViewCleared() bool {
+	return m.clearedview
+}
+
+// ViewID returns the "view" edge ID in the mutation.
+func (m *ThreadMutation) ViewID() (id int, exists bool) {
+	if m.view != nil {
+		return *m.view, true
+	}
+	return
+}
+
+// ViewIDs returns the "view" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ViewID instead. It exists only for internal usage by the builders.
+func (m *ThreadMutation) ViewIDs() (ids []int) {
+	if id := m.view; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetView resets all changes to the "view" edge.
+func (m *ThreadMutation) ResetView() {
+	m.view = nil
+	m.clearedview = false
+}
+
 // Where appends a list predicates to the ThreadMutation builder.
 func (m *ThreadMutation) Where(ps ...predicate.Thread) {
 	m.predicates = append(m.predicates, ps...)
@@ -34763,7 +34806,7 @@ func (m *ThreadMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ThreadMutation) AddedEdges() []string {
-	edges := make([]string, 0, 12)
+	edges := make([]string, 0, 13)
 	if m.board != nil {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -34799,6 +34842,9 @@ func (m *ThreadMutation) AddedEdges() []string {
 	}
 	if m.held_posts != nil {
 		edges = append(edges, thread.EdgeHeldPosts)
+	}
+	if m.view != nil {
+		edges = append(edges, thread.EdgeView)
 	}
 	return edges
 }
@@ -34869,13 +34915,17 @@ func (m *ThreadMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case thread.EdgeView:
+		if id := m.view; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ThreadMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 12)
+	edges := make([]string, 0, 13)
 	if m.removedposts != nil {
 		edges = append(edges, thread.EdgePosts)
 	}
@@ -34952,7 +35002,7 @@ func (m *ThreadMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ThreadMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 12)
+	edges := make([]string, 0, 13)
 	if m.clearedboard {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -34989,6 +35039,9 @@ func (m *ThreadMutation) ClearedEdges() []string {
 	if m.clearedheld_posts {
 		edges = append(edges, thread.EdgeHeldPosts)
 	}
+	if m.clearedview {
+		edges = append(edges, thread.EdgeView)
+	}
 	return edges
 }
 
@@ -35020,6 +35073,8 @@ func (m *ThreadMutation) EdgeCleared(name string) bool {
 		return m.clearedwatches
 	case thread.EdgeHeldPosts:
 		return m.clearedheld_posts
+	case thread.EdgeView:
+		return m.clearedview
 	}
 	return false
 }
@@ -35042,6 +35097,9 @@ func (m *ThreadMutation) ClearEdge(name string) error {
 		return nil
 	case thread.EdgeWager:
 		m.ClearWager()
+		return nil
+	case thread.EdgeView:
+		m.ClearView()
 		return nil
 	}
 	return fmt.Errorf("unknown Thread unique edge %s", name)
@@ -35087,8 +35145,481 @@ func (m *ThreadMutation) ResetEdge(name string) error {
 	case thread.EdgeHeldPosts:
 		m.ResetHeldPosts()
 		return nil
+	case thread.EdgeView:
+		m.ResetView()
+		return nil
 	}
 	return fmt.Errorf("unknown Thread edge %s", name)
+}
+
+// ThreadViewMutation represents an operation that mutates the ThreadView nodes in the graph.
+type ThreadViewMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	views         *int
+	addviews      *int
+	clearedFields map[string]struct{}
+	thread        *int
+	clearedthread bool
+	done          bool
+	oldValue      func(context.Context) (*ThreadView, error)
+	predicates    []predicate.ThreadView
+}
+
+var _ ent.Mutation = (*ThreadViewMutation)(nil)
+
+// threadviewOption allows management of the mutation configuration using functional options.
+type threadviewOption func(*ThreadViewMutation)
+
+// newThreadViewMutation creates new mutation for the ThreadView entity.
+func newThreadViewMutation(c config, op Op, opts ...threadviewOption) *ThreadViewMutation {
+	m := &ThreadViewMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeThreadView,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withThreadViewID sets the ID field of the mutation.
+func withThreadViewID(id int) threadviewOption {
+	return func(m *ThreadViewMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ThreadView
+		)
+		m.oldValue = func(ctx context.Context) (*ThreadView, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ThreadView.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withThreadView sets the old ThreadView of the mutation.
+func withThreadView(node *ThreadView) threadviewOption {
+	return func(m *ThreadViewMutation) {
+		m.oldValue = func(context.Context) (*ThreadView, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ThreadViewMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ThreadViewMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ThreadViewMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ThreadViewMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ThreadView.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetThreadID sets the "thread_id" field.
+func (m *ThreadViewMutation) SetThreadID(i int) {
+	m.thread = &i
+}
+
+// ThreadID returns the value of the "thread_id" field in the mutation.
+func (m *ThreadViewMutation) ThreadID() (r int, exists bool) {
+	v := m.thread
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThreadID returns the old "thread_id" field's value of the ThreadView entity.
+// If the ThreadView object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadViewMutation) OldThreadID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThreadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThreadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThreadID: %w", err)
+	}
+	return oldValue.ThreadID, nil
+}
+
+// ResetThreadID resets all changes to the "thread_id" field.
+func (m *ThreadViewMutation) ResetThreadID() {
+	m.thread = nil
+}
+
+// SetViews sets the "views" field.
+func (m *ThreadViewMutation) SetViews(i int) {
+	m.views = &i
+	m.addviews = nil
+}
+
+// Views returns the value of the "views" field in the mutation.
+func (m *ThreadViewMutation) Views() (r int, exists bool) {
+	v := m.views
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldViews returns the old "views" field's value of the ThreadView entity.
+// If the ThreadView object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadViewMutation) OldViews(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldViews is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldViews requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldViews: %w", err)
+	}
+	return oldValue.Views, nil
+}
+
+// AddViews adds i to the "views" field.
+func (m *ThreadViewMutation) AddViews(i int) {
+	if m.addviews != nil {
+		*m.addviews += i
+	} else {
+		m.addviews = &i
+	}
+}
+
+// AddedViews returns the value that was added to the "views" field in this mutation.
+func (m *ThreadViewMutation) AddedViews() (r int, exists bool) {
+	v := m.addviews
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetViews resets all changes to the "views" field.
+func (m *ThreadViewMutation) ResetViews() {
+	m.views = nil
+	m.addviews = nil
+}
+
+// ClearThread clears the "thread" edge to the Thread entity.
+func (m *ThreadViewMutation) ClearThread() {
+	m.clearedthread = true
+	m.clearedFields[threadview.FieldThreadID] = struct{}{}
+}
+
+// ThreadCleared reports if the "thread" edge to the Thread entity was cleared.
+func (m *ThreadViewMutation) ThreadCleared() bool {
+	return m.clearedthread
+}
+
+// ThreadIDs returns the "thread" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ThreadID instead. It exists only for internal usage by the builders.
+func (m *ThreadViewMutation) ThreadIDs() (ids []int) {
+	if id := m.thread; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetThread resets all changes to the "thread" edge.
+func (m *ThreadViewMutation) ResetThread() {
+	m.thread = nil
+	m.clearedthread = false
+}
+
+// Where appends a list predicates to the ThreadViewMutation builder.
+func (m *ThreadViewMutation) Where(ps ...predicate.ThreadView) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ThreadViewMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ThreadViewMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ThreadView, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ThreadViewMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ThreadViewMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ThreadView).
+func (m *ThreadViewMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ThreadViewMutation) Fields() []string {
+	fields := make([]string, 0, 2)
+	if m.thread != nil {
+		fields = append(fields, threadview.FieldThreadID)
+	}
+	if m.views != nil {
+		fields = append(fields, threadview.FieldViews)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ThreadViewMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case threadview.FieldThreadID:
+		return m.ThreadID()
+	case threadview.FieldViews:
+		return m.Views()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ThreadViewMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case threadview.FieldThreadID:
+		return m.OldThreadID(ctx)
+	case threadview.FieldViews:
+		return m.OldViews(ctx)
+	}
+	return nil, fmt.Errorf("unknown ThreadView field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ThreadViewMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case threadview.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThreadID(v)
+		return nil
+	case threadview.FieldViews:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetViews(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ThreadView field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ThreadViewMutation) AddedFields() []string {
+	var fields []string
+	if m.addviews != nil {
+		fields = append(fields, threadview.FieldViews)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ThreadViewMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case threadview.FieldViews:
+		return m.AddedViews()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ThreadViewMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case threadview.FieldViews:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddViews(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ThreadView numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ThreadViewMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ThreadViewMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ThreadViewMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown ThreadView nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ThreadViewMutation) ResetField(name string) error {
+	switch name {
+	case threadview.FieldThreadID:
+		m.ResetThreadID()
+		return nil
+	case threadview.FieldViews:
+		m.ResetViews()
+		return nil
+	}
+	return fmt.Errorf("unknown ThreadView field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ThreadViewMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.thread != nil {
+		edges = append(edges, threadview.EdgeThread)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ThreadViewMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case threadview.EdgeThread:
+		if id := m.thread; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ThreadViewMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ThreadViewMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ThreadViewMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedthread {
+		edges = append(edges, threadview.EdgeThread)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ThreadViewMutation) EdgeCleared(name string) bool {
+	switch name {
+	case threadview.EdgeThread:
+		return m.clearedthread
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ThreadViewMutation) ClearEdge(name string) error {
+	switch name {
+	case threadview.EdgeThread:
+		m.ClearThread()
+		return nil
+	}
+	return fmt.Errorf("unknown ThreadView unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ThreadViewMutation) ResetEdge(name string) error {
+	switch name {
+	case threadview.EdgeThread:
+		m.ResetThread()
+		return nil
+	}
+	return fmt.Errorf("unknown ThreadView edge %s", name)
 }
 
 // ThreadWatchMutation represents an operation that mutates the ThreadWatch nodes in the graph.

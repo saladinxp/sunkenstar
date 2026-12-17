@@ -76,6 +76,7 @@ type Thread struct {
 	Deleted  bool
 	// Featured 是精华帖（Discuz 的 digest）。旧论坛不记加精的时间，导进来时当作发帖时间。
 	Featured bool
+	Views    int // 被看过多少次，不知道是 0
 }
 
 // Post 是旧论坛的一层楼。Order 决定同一个主题里的先后（同样时按 ID），楼层号导入时重新编。
@@ -581,6 +582,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 		{Name: "sections", Columns: []string{"id", "created_at", "updated_at", "name", "position"}},
 		{Name: "boards", Columns: []string{"id", "created_at", "updated_at", "slug", "name", "description", "position", "section_id", "thread_count", "view_access", "tags", "reply_to_view"}},
 		{Name: "threads", Columns: []string{"id", "created_at", "updated_at", "title", "board_id", "author_id", "reply_count", "reaction_count", "hot_score", "pinned", "locked", "last_post_at", "last_poster_id", "deleted_at", "featured_at", "tag"}},
+		{Name: "thread_views", Columns: []string{"id", "thread_id", "views"}},
 		{Name: "posts", Columns: []string{"id", "created_at", "updated_at", "thread_id", "author_id", "floor", "body", "body_html", "edited_at", "deleted_at"}},
 		{Name: "reactions", Columns: []string{"id", "post_id", "user_id", "emoji", "created_at"}},
 		{Name: "settings", Columns: []string{"id", "key", "value", "updated_at"}},
@@ -678,6 +680,19 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 				}
 			}
 			rep.Threads = len(ids)
+		case "thread_views":
+			ids := make([]int, 0, len(threads))
+			for id, t := range threads {
+				if t.Views > 0 {
+					ids = append(ids, id)
+				}
+			}
+			slices.Sort(ids)
+			for i, id := range ids {
+				if err := pw.Row(i+1, id, threads[id].Views); err != nil {
+					return nil, err
+				}
+			}
 		case "posts":
 			n, err := writePosts(ctx, src, x, pw, &opt, authorOf, rep, progress)
 			if err != nil {

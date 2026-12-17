@@ -16,6 +16,7 @@ import (
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/wager"
@@ -825,6 +826,25 @@ func (_u *ThreadUpdate) AddHeldPosts(v ...*HeldPost) *ThreadUpdate {
 	return _u.AddHeldPostIDs(ids...)
 }
 
+// SetViewID sets the "view" edge to the ThreadView entity by ID.
+func (_u *ThreadUpdate) SetViewID(id int) *ThreadUpdate {
+	_u.mutation.SetViewID(id)
+	return _u
+}
+
+// SetNillableViewID sets the "view" edge to the ThreadView entity by ID if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableViewID(id *int) *ThreadUpdate {
+	if id != nil {
+		_u = _u.SetViewID(*id)
+	}
+	return _u
+}
+
+// SetView sets the "view" edge to the ThreadView entity.
+func (_u *ThreadUpdate) SetView(v *ThreadView) *ThreadUpdate {
+	return _u.SetViewID(v.ID)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdate) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -1005,6 +1025,12 @@ func (_u *ThreadUpdate) RemoveHeldPosts(v ...*HeldPost) *ThreadUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveHeldPostIDs(ids...)
+}
+
+// ClearView clears the "view" edge to the ThreadView entity.
+func (_u *ThreadUpdate) ClearView() *ThreadUpdate {
+	_u.mutation.ClearView()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -1764,6 +1790,35 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(heldpost.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ViewCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.ViewTable,
+			Columns: []string{thread.ViewColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadview.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ViewIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.ViewTable,
+			Columns: []string{thread.ViewColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadview.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -2578,6 +2633,25 @@ func (_u *ThreadUpdateOne) AddHeldPosts(v ...*HeldPost) *ThreadUpdateOne {
 	return _u.AddHeldPostIDs(ids...)
 }
 
+// SetViewID sets the "view" edge to the ThreadView entity by ID.
+func (_u *ThreadUpdateOne) SetViewID(id int) *ThreadUpdateOne {
+	_u.mutation.SetViewID(id)
+	return _u
+}
+
+// SetNillableViewID sets the "view" edge to the ThreadView entity by ID if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableViewID(id *int) *ThreadUpdateOne {
+	if id != nil {
+		_u = _u.SetViewID(*id)
+	}
+	return _u
+}
+
+// SetView sets the "view" edge to the ThreadView entity.
+func (_u *ThreadUpdateOne) SetView(v *ThreadView) *ThreadUpdateOne {
+	return _u.SetViewID(v.ID)
+}
+
 // Mutation returns the ThreadMutation object of the builder.
 func (_u *ThreadUpdateOne) Mutation() *ThreadMutation {
 	return _u.mutation
@@ -2758,6 +2832,12 @@ func (_u *ThreadUpdateOne) RemoveHeldPosts(v ...*HeldPost) *ThreadUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveHeldPostIDs(ids...)
+}
+
+// ClearView clears the "view" edge to the ThreadView entity.
+func (_u *ThreadUpdateOne) ClearView() *ThreadUpdateOne {
+	_u.mutation.ClearView()
+	return _u
 }
 
 // Where appends a list predicates to the ThreadUpdate builder.
@@ -3547,6 +3627,35 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(heldpost.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ViewCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.ViewTable,
+			Columns: []string{thread.ViewColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadview.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ViewIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   thread.ViewTable,
+			Columns: []string{thread.ViewColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadview.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

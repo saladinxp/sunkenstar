@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/db"
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/web/views"
@@ -21,9 +22,7 @@ import (
 // 只数真的打开了一页的：接口、图片、页面里局部更新的、出错的、后台的、搜索引擎来抓的都不算。
 func (s *Server) countVisits(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ua := r.UserAgent()
-		if r.Method != http.MethodGet || isHTMX(r) || strings.HasPrefix(r.URL.Path, "/static/") ||
-			r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") || strings.Contains(r.Header.Get("Sec-Purpose"), "prefetch") || isRobot(ua) {
+		if !byPerson(r) || strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -32,12 +31,29 @@ func (s *Server) countVisits(next http.Handler) http.Handler {
 		if ct, _, _ := mime.ParseMediaType(w.Header().Get("Content-Type")); rec.status != http.StatusOK || ct != "text/html" {
 			return
 		}
-		id := 0
-		if u := currentUser(r.Context()); u != nil {
-			id = u.ID
-		}
-		s.svc.Visit(id, ipKey(client(r.Context()).ip)+"\n"+ua)
+		s.svc.Visit(visitor(r))
 	})
+}
+
+// byPerson 看是不是有人打开了一页：页面里局部更新的、浏览器预读的、搜索引擎来抓的都不是。
+func byPerson(r *http.Request) bool {
+	return r.Method == http.MethodGet && !isHTMX(r) && !strings.Contains(r.Header.Get("Sec-Purpose"), "prefetch") && !isRobot(r.UserAgent())
+}
+
+// visitor 是来的人：登录了的账号，和没登录时用来分辨的 IP 加浏览器标识（只算哈希用，不存）。
+func visitor(r *http.Request) (id int, who string) {
+	if u := currentUser(r.Context()); u != nil {
+		id = u.ID
+	}
+	return id, ipKey(client(r.Context()).ip) + "\n" + r.UserAgent()
+}
+
+// see 记一次有人打开了这个主题（怎么数见 forum 包 views.go）。
+func (s *Server) see(r *http.Request, t *ent.Thread) {
+	if byPerson(r) && t.DeletedAt == nil {
+		id, who := visitor(r)
+		s.svc.See(t.ID, id, who)
+	}
 }
 
 // robotMarks 是爬虫的浏览器标识里会有的。"bot" 后面要跟着符号：有个手机牌子叫 CUBOT。
@@ -49,10 +65,12 @@ func isRobot(ua string) bool {
 	return !strings.HasPrefix(low, "mozilla/") || slices.ContainsFunc(robotMarks, func(m string) bool { return strings.Contains(low, m) })
 }
 
-// SaveVisits 把数到的访问写进数据库。每分钟一次，关掉之前再来一次。
+// SaveVisits 把数到的访问、各个主题被看过多少次写进数据库。每分钟一次，关掉之前再来一次。
 func (s *Server) SaveVisits(ctx context.Context) {
-	if err := s.svc.SaveVisits(ctx); err != nil && !errors.Is(err, db.ErrFrozen) && ctx.Err() == nil {
-		s.log.Error("保存访问统计失败", "err", err)
+	for _, save := range []func(context.Context) error{s.svc.SaveVisits, s.svc.SaveViews} {
+		if err := save(ctx); err != nil && !errors.Is(err, db.ErrFrozen) && ctx.Err() == nil {
+			s.log.Error("保存访问统计失败", "err", err)
+		}
 	}
 }
 

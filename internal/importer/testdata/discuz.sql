@@ -56,6 +56,7 @@ CREATE TABLE pre_forum_thread (
   displayorder tinyint(1) NOT NULL DEFAULT '0',
   closed mediumint(8) unsigned NOT NULL DEFAULT '0',
   digest tinyint(1) NOT NULL DEFAULT '0',
+  views int(10) unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (tid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -173,7 +174,7 @@ INSERT INTO pre_forum_thread (tid, fid, posttableid, author, authorid, subject, 
 -- 分类：带颜色的、排在前面的、和别的重名的、别的版块的；第一个主题是"讨论"，子版块的主题记着别的版块的分类
 INSERT INTO pre_forum_threadclass (typeid, fid, name, displayorder, icon, moderators) VALUES
  (11, 2, '<font color="red">讨论</font>', 2, '', 0), (12, 2, '求助 &amp; 提问', 1, '', 0), (13, 2, '讨论', 3, '', 0), (14, 6, '通知', 0, '', 1);
-UPDATE pre_forum_thread SET typeid = 13 WHERE tid = 1;
+UPDATE pre_forum_thread SET typeid = 13, views = 321 WHERE tid = 1;
 UPDATE pre_forum_thread SET typeid = 12 WHERE tid = 2;
 
 INSERT INTO pre_forum_post (pid, fid, tid, first, author, authorid, dateline, message, invisible, anonymous, htmlon, bbcodeoff, attachment, status, position) VALUES

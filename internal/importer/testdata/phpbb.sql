@@ -84,6 +84,7 @@ CREATE TABLE phpbb_topics (
   topic_time int(11) unsigned NOT NULL DEFAULT '0',
   topic_status tinyint(3) NOT NULL DEFAULT '0',
   topic_type tinyint(3) NOT NULL DEFAULT '0',
+  topic_views mediumint(8) unsigned NOT NULL DEFAULT '0',
   topic_first_post_id int(10) unsigned NOT NULL DEFAULT '0',
   topic_moved_id int(10) unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (topic_id)
@@ -160,6 +161,7 @@ INSERT INTO phpbb_topics (topic_id, forum_id, topic_visibility, topic_title, top
  (3, 4, 1, 'Locked topic', 3, 1600003000, 1, 0, 0),
  (4, 2, 1, 'Locked topic', 3, 1600003000, 2, 0, 3),
  (5, 2, 2, 'Deleted topic', 4, 1600004000, 0, 0, 0);
+UPDATE phpbb_topics SET topic_views = 88 WHERE topic_id = 1;
 
 INSERT INTO phpbb_posts (post_id, topic_id, forum_id, poster_id, post_time, post_visibility, enable_bbcode, post_text, bbcode_uid, post_attachment, post_edit_time) VALUES
  (1, 1, 2, 2, 1600001000, 1, 1, '<r><B><s>[b]</s>Hello<e>[/b]</e></B> world <URL url="https://www.phpbb.com/">https://www.phpbb.com/</URL> <E>:)</E><br/>\nSee <URL url="http://bbs.example.com/viewtopic.php?t=3"><s>[url=http://bbs.example.com/viewtopic.php?t=3]</s>topic 3<e>[/url]</e></URL> and <URL url="http://bbs.example.com/viewtopic.php?p=7#p7"><s>[url=http://bbs.example.com/viewtopic.php?p=7#p7]</s>post 7<e>[/url]</e></URL><br/>\n<CODE><s>[code]</s>if (a &lt; b &amp;&amp; c) {}<e>[/code]</e></CODE></r>', 'aaa11111', 0, 1600001500),

@@ -12,11 +12,13 @@ import (
 // 不记录变更的实体：会话和邮件令牌是临时数据，变更日志本身也不记。
 // 通知改动很频繁（每次打开帖子都可能标记已读），又不是什么要紧的数据，也不记；
 // 备份和搬家时通知照样带上，只是以后做增量同步时，同步期间新来的通知不会跟过去。
+// 主题被看过多少次也一样：热门的主题每分钟都在变。
 var skipChangeLog = map[string]bool{
 	ent.TypeChangeLog:    true,
 	ent.TypeSession:      true,
 	ent.TypeUserToken:    true,
 	ent.TypeNotification: true,
+	ent.TypeThreadView:   true,
 }
 
 // changeLogHook 在每次增删改之后写一条 change_logs 记录。

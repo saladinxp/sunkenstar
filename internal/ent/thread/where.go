@@ -2101,6 +2101,29 @@ func HasHeldPostsWith(preds ...predicate.HeldPost) predicate.Thread {
 	})
 }
 
+// HasView applies the HasEdge predicate on the "view" edge.
+func HasView() predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, ViewTable, ViewColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasViewWith applies the HasEdge predicate on the "view" edge with a given conditions (other predicates).
+func HasViewWith(preds ...predicate.ThreadView) predicate.Thread {
+	return predicate.Thread(func(s *sql.Selector) {
+		step := newViewStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.Thread) predicate.Thread {
 	return predicate.Thread(sql.AndPredicates(predicates...))

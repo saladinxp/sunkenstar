@@ -129,9 +129,10 @@ func (j *SyncJob) Verify(ctx context.Context) (*VerifyStats, error) {
 	return st, nil
 }
 
-// volatile 是冻结以后旧站还会写的表：会话（有人在看页面）和通知（标记已读）。
+// volatile 是对不上也不要紧的表：会话（有人在看页面）和通知（标记已读）冻结以后旧站还会写，
+// 主题被看过多少次不记变更日志。
 // 切换时它们最后整段核对一遍，之后的这点改动跟不过去也不要紧。
-var volatile = []string{"sessions", "notifications", "user_tokens"}
+var volatile = []string{"sessions", "notifications", "user_tokens", "thread_views"}
 
 // CutoverStep 是切换的一步，给命令行显示进度。Done 为 false 是开始，true 是做完：
 // freeze 带 Until（旧站最晚什么时候自动恢复写入），pull 带 Count（写入的行数），

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -141,4 +142,43 @@ func mustBoard(t *testing.T, e *env) int {
 		t.Fatal(err)
 	}
 	return bs[0].ID
+}
+
+// 帖子被看过多少次：只数真的打开了帖子页的人，页面和列表里都看得到。
+func TestThreadViewCount(t *testing.T) {
+	e := newEnv(t)
+	op := regUser(t, e, "楼主")
+	th, err := e.svc.CreateThread(context.Background(), mustUser(t, e, "楼主"), mustBoard(t, e), "随便聊聊", "来吧")
+	if err != nil {
+		t.Fatal(err)
+	}
+	guest, ua := e.client(false), map[string]string{"User-Agent": firefox}
+	path := "/t/" + strconv.Itoa(th.ID)
+	for _, h := range []map[string]string{
+		{"User-Agent": "curl/8.5.0"},
+		{"User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"},
+		{"User-Agent": firefox, "Sec-Purpose": "prefetch"},
+		{"User-Agent": firefox, "HX-Request": "true"},
+	} {
+		e.do(guest, "GET", path, nil, h)
+	}
+	e.web.SaveVisits(context.Background())
+	if n := e.db.ThreadView.Query().CountX(context.Background()); n != 0 {
+		t.Fatalf("程序来抓的也算了")
+	}
+	for range 3 {
+		res, body := e.do(guest, "GET", path, nil, ua)
+		expect(t, res, http.StatusOK)
+		if strings.Contains(body, "看过 1 次") {
+			t.Fatal("还没存就有了")
+		}
+	}
+	e.do(guest, "GET", path, nil, map[string]string{"User-Agent": cubot})
+	e.do(op, "GET", path+"?page=1", nil, ua)
+	e.web.SaveVisits(context.Background())
+	for _, p := range []string{path, "/", "/u/" + url.PathEscape("楼主")} {
+		if _, body := e.do(op, "GET", p, nil, ua); !strings.Contains(body, `title="看过 3 次"`) {
+			t.Errorf("%s 上没有写看过 3 次", p)
+		}
+	}
 }
