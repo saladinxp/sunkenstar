@@ -215,7 +215,7 @@ templ museHero(p Page, d ListData) {
 				<p class="m-desc">{ p.desc(ctx) }</p>
 				<div class="m-cta">
 					<a class="btn-arrow" href={ newThreadURL(nil) }>{ i18n.T(ctx, "nav.new") }<span aria-hidden="true">→</span></a>
-					<a class="btn btn-ghost" href={ listURL("/", forum.SortActive, 1) }>{ i18n.T(ctx, "hero.browse") }</a>
+					<a class="btn btn-ghost" href="/random" rel="nofollow" title={ i18n.T(ctx, "hero.browse_tip") }>{ i18n.T(ctx, "hero.browse") }</a>
 				</div>
 			</div>
 			if d.Art.On() {

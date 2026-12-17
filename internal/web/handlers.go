@@ -83,6 +83,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /preview", s.requireUser(s.preview))
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /top", s.top)
+	mux.HandleFunc("GET /random", s.random)
 	mux.HandleFunc("GET /u/{name}", s.userPage)
 	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.confirm("confirm.role", s.setRole)))
 	mux.HandleFunc("POST /u/{name}/title", s.requireUser(s.setTitle))
