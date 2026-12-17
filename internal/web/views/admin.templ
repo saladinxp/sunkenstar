@@ -1040,14 +1040,15 @@ templ ReportsPage(p Page, d ReportsData) {
 			<p class="muted mod-intro">{ d.intro(ctx) }</p>
 			<ol class="report-list">
 				for _, g := range d.Groups {
-					@reportCard(p, g)
+					@reportCard(p, g, d.Page)
 				}
 			</ol>
+			@Pager(d.prev(), d.next(), i18n.T(ctx, "reports.pager", d.Page, d.Pages, d.Total))
 		}
 	}
 }
 
-templ reportCard(p Page, g forum.ReportGroup) {
+templ reportCard(p Page, g forum.ReportGroup, page int) {
 	<li class="card report-card">
 		<header class="report-head">
 			<span class="report-tags">
@@ -1135,6 +1136,9 @@ templ reportCard(p Page, g forum.ReportGroup) {
 			}
 			<span class="report-btns">
 				<form method="post" action={ dismissURL(g.Post.ID) } class="inline">
+					if page > 1 {
+						<input type="hidden" name="page" value={ itoa(page) }/>
+					}
 					<button class="btn btn-ghost btn-sm" type="submit">
 						if g.Hidden() {
 							{ i18n.T(ctx, "aihide.back") }
@@ -1143,7 +1147,7 @@ templ reportCard(p Page, g forum.ReportGroup) {
 						}
 					</button>
 				</form>
-				@deleteMenu(g.Post, true, reportDeleteReason(ctx, g), "/admin/reports")
+				@deleteMenu(g.Post, true, reportDeleteReason(ctx, g), string(ReportsURL(page)))
 			</span>
 		</footer>
 	</li>

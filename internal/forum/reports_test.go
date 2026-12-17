@@ -309,3 +309,67 @@ func TestRestrict(t *testing.T) {
 		wantErr(t, err, forum.ErrForbidden)
 	})
 }
+
+// TestReportPage：举报堆得再多也能翻到最早的；处理完一页以后页数变少，给最后一页。
+func TestReportPage(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		alice, bob, carol := register(t, s, "alice"), register(t, s, "bob"), register(t, s, "carol")
+		if gs, page, total, err := s.ReportPage(ctx, admin, 3, 2); err != nil || len(gs) != 0 || page != 1 || total != 0 {
+			t.Fatalf("空的队列 = %v 第 %d 页 共 %d，%v", gs, page, total, err)
+		}
+		th, err := s.CreateThread(ctx, alice, b.ID, "一个主题", "楼主")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []int
+		for range 5 {
+			p, err := s.Reply(ctx, bob, th.ID, "买买买", 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Report(ctx, alice, p.ID, report.ReasonSpam, ""); err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, p.ID)
+		}
+		// 最早那层又被别人举报了一次：排到最前面，两条举报都在，不会在后面再出现。
+		if _, err := s.Report(ctx, carol, ids[0], report.ReasonAbuse, ""); err != nil {
+			t.Fatal(err)
+		}
+		check := func(page, wantPage, wantTotal int, want ...int) []forum.ReportGroup {
+			t.Helper()
+			gs, got, total, err := s.ReportPage(ctx, admin, page, 2)
+			if err != nil || got != wantPage || total != wantTotal || len(gs) != len(want) {
+				t.Fatalf("第 %d 页：%d 层，第 %d 页，共 %d，%v", page, len(gs), got, total, err)
+			}
+			for i, g := range gs {
+				if g.Post.ID != want[i] || g.Post.Edges.Author == nil || g.Post.Edges.Thread.Edges.Board == nil {
+					t.Fatalf("第 %d 页第 %d 个是 %d，应该是 %d", page, i, g.Post.ID, want[i])
+				}
+			}
+			return gs
+		}
+		if gs := check(1, 1, 5, ids[0], ids[4]); len(gs[0].Reports) != 2 || gs[0].Reports[0].Edges.Reporter.Username != "carol" || len(gs[1].Reports) != 1 {
+			t.Fatalf("举报 = %+v", gs)
+		}
+		check(2, 2, 5, ids[3], ids[2])
+		check(3, 3, 5, ids[1])
+		check(0, 1, 5, ids[0], ids[4])
+		check(99, 3, 5, ids[1])
+
+		// 忽略一条、删掉一条，都不再列出来；原来的第 3 页没有了，给第 2 页。
+		if _, err := s.DismissReports(ctx, admin, ids[1]); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := s.DeletePost(ctx, admin, ids[4], "广告"); err != nil {
+			t.Fatal(err)
+		}
+		check(1, 1, 3, ids[0], ids[3])
+		check(3, 2, 3, ids[2])
+		if _, _, _, err := s.ReportPage(ctx, alice, 1, 2); !errors.Is(err, forum.ErrForbidden) {
+			t.Fatalf("普通会员看队列：%v", err)
+		}
+	})
+}

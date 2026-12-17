@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"sunkenstar/internal/ent/report"
 )
 
 func TestEditDeleteModerate(t *testing.T) {
@@ -350,4 +352,50 @@ func TestReportsAndBans(t *testing.T) {
 			t.Errorf("管理日志里缺少 %q", want)
 		}
 	}
+}
+
+// TestReportsPager：举报多了能翻页，在后面的页上忽略以后还回到那一页。
+func TestReportsPager(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	for _, n := range []string{"阿猫", "alice", "bob"} {
+		e.do(e.client(false), "POST", "/register", url.Values{"username": {n}, "email": {n + "@example.com"}, "password": {"password-" + n}}, nil)
+	}
+	admin := e.client(false)
+	res, _ := e.do(admin, "POST", "/login", url.Values{"login": {"阿猫"}, "password": {"password-阿猫"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	alice, _ := e.svc.UserByName(ctx, "alice")
+	bob, _ := e.svc.UserByName(ctx, "bob")
+	boards, _ := e.svc.Boards(ctx)
+	th, err := e.svc.CreateThread(ctx, alice, boards[0].ID, "一个主题", "一楼")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := 0
+	for i := range 31 {
+		p, err := e.svc.Reply(ctx, bob, th.ID, "第"+strconv.Itoa(i)+"条广告", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.svc.Report(ctx, alice, p.ID, report.ReasonSpam, ""); err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			first = p.ID
+		}
+	}
+	_, html := e.do(admin, "GET", "/admin/reports", nil, nil)
+	contains(t, "第 1 页", html, "第 1 / 2 页，一共 31 层楼等着处理", `href="/admin/reports?page=2"`, "第30条广告")
+	missing(t, "第 1 页", html, "第0条广告", `name="page"`)
+	_, html = e.do(admin, "GET", "/admin/reports?page=2", nil, nil)
+	contains(t, "第 2 页", html, "第0条广告", `<input type="hidden" name="page" value="2">`, `name="next" value="/admin/reports?page=2"`)
+	res, _ = e.do(admin, "POST", "/admin/reports/"+strconv.Itoa(first)+"/dismiss", url.Values{"page": {"2"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	if loc := res.Header.Get("Location"); loc != "/admin/reports?page=2" {
+		t.Fatalf("忽略以后去了 %s", loc)
+	}
+	// 第 2 页已经空了：给第 1 页，不再有翻页。
+	_, html = e.do(admin, "GET", "/admin/reports?page=2", nil, nil)
+	contains(t, "只剩一页", html, "第30条广告", "第1条广告")
+	missing(t, "只剩一页", html, `class="pager"`)
 }

@@ -1328,7 +1328,8 @@
   function draftStore(key, value) {
     try {
       if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value);
-    } catch (e) { /* 隐私模式、存满了：不存就是了 */ }
+      return true;
+    } catch (e) { return false; } // 隐私模式、存满了
   }
   function draftKey(form) { return "draft:" + draftUID + ":" + form.getAttribute("data-draft"); }
 
@@ -1381,7 +1382,10 @@
       var v = fieldValue(el);
       if (v !== fieldDefault(el)) f.push([i, el.name, v]);
     });
-    draftStore(draftKey(form), JSON.stringify({ t: Date.now(), f: f }));
+    if (!draftStore(draftKey(form), JSON.stringify({ t: Date.now(), f: f }))) {
+      draftNote(form, "failed"); // 没存进去要照实说，别让人放心关掉
+      return;
+    }
     // 刚恢复的提示留着（上面有"丢弃草稿"），直到发出去或者丢弃。
     var n = form.querySelector("[data-draft-note]");
     if (!n || n.getAttribute("data-state") !== "restored") draftNote(form, "saved");

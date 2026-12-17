@@ -2178,6 +2178,7 @@ var zh = map[string]string{
 
 	"draft.restored": "已恢复上次没发出去的内容",
 	"draft.saved":    "草稿已存在这台设备上",
+	"draft.failed":   "草稿没存上：浏览器不让存，或者存满了。发出去之前别关这一页",
 	"draft.discard":  "丢弃草稿",
 
 	"boardmod.label":      "版主",
@@ -2213,6 +2214,7 @@ var zh = map[string]string{
 	"reports.intro":         "删掉楼层，它的举报就算处理完了；没问题就点“忽略”。两种都会记进管理日志。",
 	"reports.empty":         "没有待处理的举报，风平浪静。",
 	"reports.more":          "还有 %d 条举报",
+	"reports.pager":         "第 %d / %d 页，一共 %d 层楼等着处理",
 	"reports.view":          "去看看",
 	"reports.author":        "处理作者",
 	"reports.dismiss":       "忽略",
@@ -5560,6 +5562,7 @@ var en = map[string]string{
 
 	"draft.restored": "Restored what you hadn't sent",
 	"draft.saved":    "Draft saved on this device",
+	"draft.failed":   "Draft not saved: this browser blocks storage, or it is full. Keep this page open until you send",
 	"draft.discard":  "Discard draft",
 
 	"boardmod.label":      "Mods",
@@ -5595,6 +5598,7 @@ var en = map[string]string{
 	"reports.intro":         "Deleting a post closes its reports; if the post is fine, dismiss them. Both go into the moderation log.",
 	"reports.empty":         "No open reports. All quiet.",
 	"reports.more":          "%d more reports",
+	"reports.pager":         "Page %d of %d, %d posts waiting",
 	"reports.view":          "View",
 	"reports.author":        "Restrict author",
 	"reports.dismiss":       "Dismiss",

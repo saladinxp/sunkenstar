@@ -1040,7 +1040,31 @@ const (
 
 // ReportsData 是举报队列页。
 type ReportsData struct {
-	Groups []forum.ReportGroup
+	Groups      []forum.ReportGroup
+	Page, Pages int
+	Total       int // 一共几层楼
+}
+
+// ReportsURL 是举报队列第 page 页的地址。
+func ReportsURL(page int) templ.SafeURL {
+	if page <= 1 {
+		return "/admin/reports"
+	}
+	return templ.SafeURL("/admin/reports?page=" + strconv.Itoa(page))
+}
+
+func (d ReportsData) prev() string {
+	if d.Page <= 1 {
+		return ""
+	}
+	return string(ReportsURL(d.Page - 1))
+}
+
+func (d ReportsData) next() string {
+	if d.Page >= d.Pages {
+		return ""
+	}
+	return string(ReportsURL(d.Page + 1))
 }
 
 // anyHidden 表示队列里有 AI 先藏起来的。

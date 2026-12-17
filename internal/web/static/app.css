@@ -3815,15 +3815,21 @@ form.board-mods-add input[type=text] { flex: 1 1 auto; min-width: 0; max-width: 
 .draft-note::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--p-green) 70%, var(--ink-3)); }
 .draft-note[data-state="saved"] .draft-restored,
 .draft-note[data-state="saved"] .draft-discard,
-.draft-note[data-state="restored"] .draft-saved { display: none; }
+.draft-note[data-state="restored"] .draft-saved,
+.draft-note[data-state="failed"] > :not(.draft-failed),
+.draft-note:not([data-state="failed"]) .draft-failed { display: none; }
 .draft-note[data-state="restored"] { color: var(--ink-2); }
 .draft-note[data-state="restored"]::before { background: var(--accent); }
+.draft-note[data-state="failed"] { flex: 1 1 100%; color: var(--p-red); }
+.draft-note[data-state="failed"]::before { background: var(--p-red); }
 .draft-discard { color: var(--accent); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
 .draft-discard:hover { color: var(--ink); }
 /* 手机上工具栏挤成一行、按钮只剩图标：存草稿不提示，恢复了只留"丢弃草稿" */
 @media (max-width: 600px) {
   .draft-note[data-state="saved"], .draft-note .draft-restored { display: none; }
   .draft-note { flex: none; }
+  .compose-tools:has(> .draft-note[data-state="failed"]) { flex-wrap: wrap; }
+  .draft-note[data-state="failed"] { flex: 1 1 100%; }
 }
 
 /* ---- 精华 ---- */

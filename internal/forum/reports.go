@@ -433,47 +433,69 @@ func (g ReportGroup) Reasons() []ReasonCount {
 	return out
 }
 
-// OpenReports 返回 viewer 管得了的举报队列：按楼层分组，最近被举报的在前，最多 limit 层楼。
+// OpenReports 是举报队列最前面的 limit 层楼，见 ReportPage。
 func (s *Service) OpenReports(ctx context.Context, viewer *ent.User, limit int) ([]ReportGroup, error) {
+	groups, _, _, err := s.ReportPage(ctx, viewer, 1, limit)
+	return groups, err
+}
+
+// ReportPage 返回 viewer 管得了的举报队列的一页：按楼层分组，最近被举报的在前，每页 per 层楼。
+// 同时返回实际是第几页（处理完一页以后页数会变少，超过了就给最后一页）和一共有几层楼。
+func (s *Service) ReportPage(ctx context.Context, viewer *ent.User, page, per int) ([]ReportGroup, int, int, error) {
 	where, ok := reportScope(viewer)
 	if !ok {
-		return nil, ErrForbidden
+		return nil, 1, 0, ErrForbidden
 	}
-	reps, err := s.db.Report.Query().
-		Where(where).
-		WithReporter().
-		WithPost(func(q *ent.PostQuery) {
-			q.WithAuthor().WithThread(func(q *ent.ThreadQuery) { q.WithBoard() })
-		}).
-		Order(report.ByID(entsql.OrderDesc())).
-		Limit(1000).
-		All(ctx)
+	type row struct {
+		PostID int `sql:"post_id"`
+		Last   int `sql:"last"`
+	}
+	var rows []row
+	// 有人删掉的不用再处理（举报那时已经一起处理了）；AI 先藏起来的还等着版主看，照样列出来。
+	err := s.db.Report.Query().
+		Where(where, report.HasPostWith(
+			post.Or(post.DeletedAtIsNil(), post.DeletedByIsNil()),
+			post.HasThreadWith(thread.Or(thread.DeletedAtIsNil(), thread.DeletedByIsNil())),
+		)).
+		GroupBy(report.FieldPostID).
+		Aggregate(ent.As(ent.Max(report.FieldID), "last")).
+		Scan(ctx, &rows)
 	if err != nil {
-		return nil, err
+		return nil, 1, 0, err
 	}
-	var groups []ReportGroup
-	at := map[int]int{}
+	total := len(rows)
+	page = max(1, min(page, (total+per-1)/per))
+	slices.SortFunc(rows, func(a, b row) int { return b.Last - a.Last })
+	rows = rows[(page-1)*per : min(page*per, total)]
+	if len(rows) == 0 {
+		return nil, page, total, nil
+	}
+	groups := make([]ReportGroup, len(rows))
+	at := make(map[int]int, len(rows))
+	ids := make([]int, len(rows))
+	for i, r := range rows {
+		at[r.PostID], ids[i] = i, r.PostID
+	}
+	posts, err := s.db.Post.Query().Where(post.IDIn(ids...)).
+		WithAuthor().WithThread(func(q *ent.ThreadQuery) { q.WithBoard() }).All(ctx)
+	if err != nil {
+		return nil, 1, 0, err
+	}
+	for _, p := range posts {
+		groups[at[p.ID]].Post = p
+	}
+	reps, err := s.db.Report.Query().Where(where, report.PostIDIn(ids...)).
+		WithReporter().Order(report.ByID(entsql.OrderDesc())).All(ctx)
+	if err != nil {
+		return nil, 1, 0, err
+	}
 	for _, r := range reps {
-		p := r.Edges.Post
-		if p == nil || p.Edges.Thread == nil {
-			continue
-		}
-		// 有人删掉的不用再处理（举报那时已经一起处理了）；AI 先藏起来的还等着版主看，照样列出来。
-		if t := p.Edges.Thread; p.DeletedAt != nil && p.DeletedBy != nil || t.DeletedAt != nil && t.DeletedBy != nil {
-			continue
-		}
-		i, ok := at[p.ID]
-		if !ok {
-			if len(groups) >= limit {
-				continue
-			}
-			i = len(groups)
-			at[p.ID] = i
-			groups = append(groups, ReportGroup{Post: p})
-		}
-		groups[i].Reports = append(groups[i].Reports, r)
+		g := &groups[at[r.PostID]]
+		g.Reports = append(g.Reports, r)
 	}
-	return groups, nil
+	// 几次查询之间刚被处理掉的不列。
+	groups = slices.DeleteFunc(groups, func(g ReportGroup) bool { return g.Post == nil || g.Post.Edges.Thread == nil || len(g.Reports) == 0 })
+	return groups, page, total, nil
 }
 
 // DismissReports 忽略一层楼上所有没处理的举报（管得了这个版块的版主），返回忽略了几条。

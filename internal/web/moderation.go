@@ -416,15 +416,19 @@ func (s *Server) reportPost(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, views.FloorURL(p.ThreadID, p.Floor))
 }
 
+// reportsPerPage 是举报队列一页几层楼。
+const reportsPerPage = 30
+
 // reports 是举报队列。
 func (s *Server) reports(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	groups, err := s.svc.OpenReports(ctx, currentUser(ctx), 100)
+	groups, page, total, err := s.svc.ReportPage(ctx, currentUser(ctx), atoi(r.URL.Query().Get("page"), 1), reportsPerPage)
 	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, views.ReportsPage(s.page(r, i18n.T(ctx, "mod.tab.reports")), views.ReportsData{Groups: groups}))
+	d := views.ReportsData{Groups: groups, Page: page, Pages: max((total+reportsPerPage-1)/reportsPerPage, 1), Total: total}
+	s.render(w, r, http.StatusOK, views.ReportsPage(s.page(r, i18n.T(ctx, "mod.tab.reports")), d))
 }
 
 // dismissReports 忽略一层楼上的举报，回到队列。
@@ -434,12 +438,15 @@ func (s *Server) dismissReports(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
+	if !s.parseForm(w, r) {
+		return
+	}
 	ctx := r.Context()
 	if _, err := s.svc.DismissReports(ctx, currentUser(ctx), id); err != nil {
 		s.handleErr(w, r, err)
 		return
 	}
-	redirect(w, r, "/admin/reports")
+	redirect(w, r, string(views.ReportsURL(atoi(r.PostFormValue("page"), 1)))) // 回到刚才那一页
 }
 
 // bans 是封禁名单。
