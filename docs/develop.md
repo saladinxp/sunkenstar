@@ -88,6 +88,14 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 
 所有字都在 `internal/i18n/messages.go`，中文一张表、英文一张表，键要一样，少一个测试会报错。模板里写 `i18n.T(ctx, "键", 参数…)`。只改几个词也在这里改。
 
+繁体不用写，从简体生成。改了中文以后跑一下（`make generate` 也会跑），忘了的话测试会提醒：
+
+```bash
+go run ./tools/zhtw
+```
+
+转得不对的词写进 `tools/zhtw/words.go` 再跑一遍，不要直接改 `messages_tw.go`，下次生成会盖掉。
+
 ## 加字段、加表
 
 1. 改 `internal/ent/schema/` 里的文件。老数据没有这个字段，所以新字段要给默认值，或者 `Optional()`。
@@ -270,7 +278,7 @@ git fetch upstream --tags
 git merge v0.9.2
 ```
 
-生成的文件（`*_templ.go`、`internal/ent/` 里 `schema/` 以外的）冲突了不用一行行看，随便留一边，解决完别的，`make generate` 重新生成。
+生成的文件（`*_templ.go`、`internal/ent/` 里 `schema/` 以外的、`internal/i18n/messages_tw.go`）冲突了不用一行行看，随便留一边，解决完别的，`make generate` 重新生成。
 
 **自己编译的程序不会检查更新**，后台的一键升级用不了，免得把你改过的换成官方的。升级就是合并、编译、换掉程序文件、重启；换之前先在后台点一次备份。
 
