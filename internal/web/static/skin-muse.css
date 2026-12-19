@@ -206,7 +206,7 @@ body::after {
 :is(.m-cta a, .m-filter a, .top .btn-primary):focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 
 /* 右边：会醒来的星和几圈刻度 */
-.m-art { position: relative; display: grid; place-items: center; height: 170px; transform: scale(.8); }
+.m-art { position: relative; display: grid; place-items: center; height: 170px; transform: translateX(11%) scale(.8); } /* 往右让一点，不压着船头 */
 .m-art .mark { --dark: 1; position: relative; filter: drop-shadow(0 0 22px color-mix(in srgb, var(--accent) 55%, transparent)); }
 .m-art .orbit-1 { width: 150px; height: 150px; margin: -75px 0 0 -75px; }
 .m-art .orbit-2 { width: 214px; height: 214px; margin: -107px 0 0 -107px; }
@@ -380,7 +380,7 @@ body::after {
 @media (max-width: 960px) {
   .m-grid { grid-template-columns: minmax(0, 1fr); }
   .m-side { display: none; }
-  .m-art { transform: scale(.76); }
+  .m-art { transform: translateX(8%) scale(.76); }
 }
 
 @media (max-width: 820px) {

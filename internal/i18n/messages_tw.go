@@ -216,7 +216,7 @@ var tw = map[string]string{
 	"hero.tone_hint":            "淺色頭髮、淺色衣服的人物在深色上更顯眼。跟著白天黑夜的話，白天是淺底，黑夜是深底；沒放插畫時也管用。",
 	"hero.credit":               "畫師署名",
 	"hero.credit_url":           "署名連結",
-	"hero.where":                "繆斯和納米風格的首頁顯示這張圖，簡潔風格沒有首屏。儲存後馬上生效。",
+	"hero.where":                "繆斯和納米風格的首頁顯示這張圖，簡約和潮汐用自帶的天空和鯨魚。儲存後馬上生效。",
 	"hero.save":                 "儲存",
 	"hero.remove":               "去掉插畫",
 	"err.hero_image":            "要填論壇裡的圖片地址（/uploads/…）或者 https 開頭的完整地址。",
