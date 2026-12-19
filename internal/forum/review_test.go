@@ -722,6 +722,92 @@ func TestReviewComment(t *testing.T) {
 	})
 }
 
+// TestHeldTargets 测审核队列里"回的是谁"：评论、评论里点了回复、写着回复哪一楼的回帖；回复的评论删了按评论楼层算。
+func TestHeldTargets(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		alice, bob, carol, dave := register(t, s, "alice"), register(t, s, "bob"), register(t, s, "carol"), register(t, s, "dave")
+		th, _ := s.CreateThread(ctx, alice, b.ID, "alice 的主题", "一楼")
+		p2, err := s.Reply(ctx, carol, th.ID, "二楼", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c1, err := s.AddComment(ctx, alice, p2.ID, "第一条评论", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c2, err := s.AddComment(ctx, alice, p2.ID, "第二条评论", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// 别的楼里的评论：填了别的楼的 ID 时不算回复它（发出来也不算）。
+		p1, err := s.DB().Post.Query().Where(post.ThreadID(th.ID), post.Floor(1)).Only(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		other, err := s.AddComment(ctx, alice, p1.ID, "一楼的评论", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		setReview(t, s, admin, forum.ReviewSettings{Mode: forum.ReviewAll})
+		_, err = s.CreateThread(ctx, bob, b.ID, "新主题", "正文")
+		hThread := held(t, err)
+		_, err = s.Reply(ctx, bob, th.ID, "普通回帖", 0)
+		hReply := held(t, err)
+		_, err = s.Reply(ctx, bob, th.ID, "回二楼", 2)
+		hFloor := held(t, err)
+		// 一个人同时等着的有上限，换一个人接着来。
+		_, err = s.AddComment(ctx, dave, p2.ID, "评论二楼", 0)
+		hPost := held(t, err)
+		_, err = s.AddComment(ctx, dave, p2.ID, "回第一条", c1.ID)
+		hC1 := held(t, err)
+		_, err = s.AddComment(ctx, dave, p2.ID, "回第二条", c2.ID)
+		hC2 := held(t, err)
+		_, err = s.AddComment(ctx, dave, p2.ID, "串楼", other.ID)
+		hOther := held(t, err)
+		if _, err := s.DeleteComment(ctx, alice, c2.ID); err != nil {
+			t.Fatal(err)
+		}
+		hs, _, err := s.HeldQueue(ctx, admin, 1)
+		if err != nil || len(hs) != 7 {
+			t.Fatalf("队列 %d %v", len(hs), err)
+		}
+		to, err := s.HeldTargets(ctx, hs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, h := range []*ent.HeldPost{hThread, hReply} {
+			if _, ok := to[h.ID]; ok {
+				t.Errorf("%s 不该有回复的人", h.Body)
+			}
+		}
+		for _, c := range []struct {
+			h  *ent.HeldPost
+			by *ent.User
+			to int
+		}{{hFloor, carol, 0}, {hPost, carol, 0}, {hC1, alice, c1.ID}, {hC2, carol, 0}, {hOther, carol, 0}} {
+			got, ok := to[c.h.ID]
+			if !ok || got.Author == nil || got.Author.ID != c.by.ID || got.Post.ID != p2.ID || got.Gone() {
+				t.Errorf("%s 回的是 %+v", c.h.Body, got)
+				continue
+			}
+			if (got.To == nil) != (c.to == 0) || got.To != nil && got.To.ID != c.to {
+				t.Errorf("%s 回的评论 %+v", c.h.Body, got.To)
+			}
+		}
+		if _, _, err := s.DeletePost(ctx, admin, p2.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		if to, err = s.HeldTargets(ctx, []*ent.HeldPost{hC1}); err != nil || !to[hC1.ID].Gone() {
+			t.Fatalf("楼层删了 %+v %v", to, err)
+		}
+		if to, err := s.HeldTargets(ctx, []*ent.HeldPost{hThread}); err != nil || len(to) != 0 {
+			t.Fatalf("只有新主题 %v %v", to, err)
+		}
+	})
+}
+
 // TestReviewCommentRules 测命中标记词的楼中楼先审、等审核的楼中楼算进每天的回帖数，以及它不算回过帖。
 func TestReviewCommentRules(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {

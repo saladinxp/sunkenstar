@@ -28,6 +28,7 @@ type HeldView struct {
 	Board *ent.Board    // 新主题要发到的版块
 	HTML  string        // 渲染好的正文（骰子还没掷）
 	Me    *ent.User     // 作者，就是看的人
+	To    *ent.User     // 楼中楼回复的是谁，没点"回复"、回复自己时为空（发出来以后也是这样显示）
 }
 
 // PendingData 是"我的待审核"页。
@@ -39,10 +40,11 @@ type PendingData struct {
 
 // HeldCard 是审核队列里的一张卡片。
 type HeldCard struct {
-	Item   *ent.HeldPost // 带着作者和主题（主题带着版块）
-	Board  *ent.Board    // 现在算在哪个版块
-	HTML   string        // 渲染好的正文（骰子还没掷）
-	Posts  int           // 作者发过几篇（主题和回帖，没删的）
+	Item   *ent.HeldPost     // 带着作者和主题（主题带着版块）
+	Board  *ent.Board        // 现在算在哪个版块
+	HTML   string            // 渲染好的正文（骰子还没掷）
+	To     *forum.HeldTarget // 回的是谁、原话是什么，新主题和没写回复哪一楼的回帖没有
+	Posts  int               // 作者发过几篇（主题和回帖，没删的）
 	Now    time.Time
 	Viewer *ent.User // 看的版主（"处理作者"按钮要看管不管得了）
 	Error  string    // 通过、驳回不成时的原因，已经翻译好
@@ -111,6 +113,14 @@ func heldThreadTitle(h *ent.HeldPost) string {
 		return h.Edges.Thread.Title
 	}
 	return ""
+}
+
+// heldTargetText 是"回复 某某："后面的原话摘要：评论或者那层楼。
+func heldTargetText(ctx context.Context, t *forum.HeldTarget) string {
+	if t.To != nil {
+		return commentExcerpt(ctx, t.To)
+	}
+	return replyExcerpt(ctx, t.Post)
 }
 
 func boardName(b *ent.Board) string {

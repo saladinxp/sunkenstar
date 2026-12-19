@@ -4,10 +4,16 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/post"
 )
@@ -317,4 +323,93 @@ func TestReviewCommentFlow(t *testing.T) {
 	// 英文。
 	res, html = e.do(admin, "GET", "/admin/review/settings", nil, map[string]string{"Accept-Language": "en"})
 	contains(t, "英文设置页", html, "threads, replies and comments")
+}
+
+// TestReviewReplyTarget 测审核队列里写着回的是谁、原话是什么，作者自己看到的那条写着"回复 某某"；
+// 匿名主题里显示代号，版主旁边看得到是谁，作者看不到。
+func TestReviewReplyTarget(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	admin := regUser(t, e, "站长")
+	alice, bob := regUser(t, e, "alice"), regUser(t, e, "bob")
+	res, _ := e.do(admin, "POST", "/admin/boards", url.Values{"slug": {"hole"}, "name": {"树洞"}, "color": {"plum"}, "anonymous": {"1"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	boards, _ := e.svc.Boards(ctx)
+	hx := map[string]string{"HX-Request": "true"}
+	// 每个版块：站长发主题，bob 评论一楼。返回主题地址、楼中楼的地址、bob 那条评论的 ID。
+	open := func(slug string) (path, part, cid string) {
+		t.Helper()
+		i := slices.IndexFunc(boards, func(b *ent.Board) bool { return (b.Slug == "hole") == (slug == "hole") })
+		res, _ := e.do(admin, "POST", "/new", url.Values{"board": {strconv.Itoa(boards[i].ID)}, "title": {"主题 " + slug}, "body": {"一楼写了**很多**"}}, nil)
+		expect(t, res, http.StatusSeeOther)
+		loc, _ := url.Parse(res.Header.Get("Location"))
+		p, err := e.svc.DB().Post.Query().Order(post.ByID(entsql.OrderDesc())).First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		part = "/p/" + strconv.Itoa(p.ID) + "/comments"
+		res, _ = e.do(bob, "POST", part, url.Values{"body": {"bob 说 ||悄悄话|| 一句"}}, hx)
+		expect(t, res, http.StatusOK)
+		c, err := e.svc.DB().Comment.Query().Order(comment.ByID(entsql.OrderDesc())).First(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return loc.Path, part, strconv.Itoa(c.ID)
+	}
+	path, part, cid := open("open")
+	holePath, holePart, holeCid := open("hole")
+	res, _ = e.do(admin, "POST", "/admin/review/settings", url.Values{"mode": {"all"}, "posts": {"1"}, "days": {"0"}}, nil)
+	expect(t, res, http.StatusSeeOther)
+	queue := func() string {
+		t.Helper()
+		res, html := e.do(admin, "GET", "/admin/review", nil, nil)
+		expect(t, res, http.StatusOK)
+		return html
+	}
+
+	// 评论楼层：队列里是楼主和一楼的摘要；作者那边和发出来以后一样，不写回复谁。
+	res, html := e.do(alice, "POST", part, url.Values{"body": {"评论楼层"}}, hx)
+	expect(t, res, http.StatusOK)
+	contains(t, "评论楼层", html, "评论楼层", "cm-held")
+	notContains(t, "评论楼层", html[strings.Index(html, "cm-held-list"):], `class="cm-to"`)
+	contains(t, "队列：评论楼层", queue(), `class="held-to"`, `<a href="/u/%E7%AB%99%E9%95%BF">站长</a>`, "一楼写了很多")
+	// 回复一条评论：剧透盖住。
+	res, html = e.do(alice, "POST", part, url.Values{"body": {"回复评论"}, "reply_to": {cid}}, hx)
+	expect(t, res, http.StatusOK)
+	contains(t, "回复评论", html[strings.Index(html, "cm-held-list"):], `class="cm-to"`, `href="/u/bob"`)
+	html = queue()
+	contains(t, "队列：回复评论", html, `<a href="/u/bob">bob</a>`, "bob 说")
+	notContains(t, "队列：回复评论", html, "悄悄话")
+	res, html = e.do(alice, "GET", "/pending", nil, nil)
+	contains(t, "我的待审核", html, "· 回复 bob")
+	// 楼层删了：队列里说一声，内容还看得到。
+	p, err := e.svc.DB().Post.Query().Where(post.HasCommentsWith(comment.BodyContains("悄悄话"))).Order(post.ByID()).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply := func(body string) {
+		t.Helper()
+		res, _ := e.do(alice, "POST", path+"/reply", url.Values{"body": {body}, "reply_to": {"1"}}, nil)
+		expect(t, res, http.StatusSeeOther)
+	}
+	reply("回复一楼")
+	contains(t, "队列：回复一楼", queue(), "· 回复 #1", "回复一楼")
+	if err := e.svc.DB().Post.UpdateOneID(p.ID).SetDeletedAt(time.Now()).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	contains(t, "队列：楼层删了", queue(), "这层楼已经删了")
+
+	// 匿名主题：代号；版主看得到后面是谁，作者看不到。
+	res, html = e.do(alice, "POST", holePart, url.Values{"body": {"匿名里回复评论"}, "reply_to": {holeCid}}, hx)
+	expect(t, res, http.StatusOK)
+	mine := html[strings.Index(html, "cm-held-list"):]
+	contains(t, "匿名：自己看", mine, `class="cm-to"`, "anon-name")
+	notContains(t, "匿名：自己看", mine, "bob")
+	res, html = e.do(alice, "GET", holePath, nil, nil)
+	notContains(t, "匿名：主题页", html, `href="/u/bob"`)
+	res, html = e.do(alice, "GET", "/pending", nil, nil)
+	contains(t, "匿名：我的待审核", html, "· 回复 匿名")
+	html = queue()
+	at := strings.Index(html, "主题 hole")
+	contains(t, "匿名：队列", html[at:], "anon-name", "badge-real", `href="/u/bob"`)
 }

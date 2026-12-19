@@ -723,7 +723,7 @@ templ CommentBox(t *ent.Thread, post *ent.Post, b CommentBlock, v Viewer) {
 		if len(b.Held) > 0 {
 			<ul class="cm-list cm-held-list">
 				for _, h := range b.Held {
-					@heldComment(h, commentsURL(t.ID, post, b.Page), h.Item.ID == b.NewHeld)
+					@heldComment(t, h, commentsURL(t.ID, post, b.Page), h.Item.ID == b.NewHeld)
 				}
 			</ul>
 		}

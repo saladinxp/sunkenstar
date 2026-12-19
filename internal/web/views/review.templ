@@ -75,6 +75,9 @@ templ HeldCardItem(c HeldCard) {
 				}
 			</span>
 		</p>
+		if c.To != nil {
+			@heldTo(h.Edges.Thread, c.To)
+		}
 		<div class="report-quote held-quote">
 			<p class="report-author">
 				<span class={ userAv(a) + " av-sm" } aria-hidden="true">
@@ -123,6 +126,22 @@ templ HeldCardItem(c HeldCard) {
 			</form>
 		</footer>
 	</li>
+}
+
+// heldTo 是回帖、楼中楼在回谁："回复 某某：原话"。版主不用点进主题就看得懂在说什么。匿名主题里显示代号。
+templ heldTo(t *ent.Thread, to *forum.HeldTarget) {
+	{{ w := who(ctx, t, to.Author) }}
+	<p class="held-to">
+		<span class="held-to-who">
+			<span class="held-to-k">{ i18n.T(ctx, "review.to") }</span>
+			@whoName(w, "")
+			@whoReal(w)
+		</span>
+		if to.Gone() {
+			<span class="tag tag-warn">{ i18n.T(ctx, "review.to_gone") }</span>
+		}
+		<span class="held-to-text">{ heldTargetText(ctx, to) }</span>
+	</p>
 }
 
 // HeldDone 是处理完以后换上的一行字。
@@ -303,6 +322,9 @@ templ heldMineItem(v HeldView) {
 					if n := forum.HeldFloor(h); n > 0 {
 						· { floorLabel(ctx, n) }
 					}
+					if v.To != nil {
+						· { i18n.T(ctx, "review.to") } { who(ctx, h.Edges.Thread, v.To).Name }
+					}
 				}
 			</span>
 			<time class="held-when" datetime={ isoTime(h.CreatedAt) } title={ fullTime(h.CreatedAt) }>{ i18n.RelTime(ctx, h.CreatedAt) }</time>
@@ -362,10 +384,16 @@ templ heldWithdraw(h *ent.HeldPost, next string) {
 }
 
 // heldComment 是楼中楼后面、自己还在等审核（或者被驳回了）的一条，只有自己看得到。flash 是刚压下来的，闪一下。
-templ heldComment(v HeldView, next string, flash bool) {
+templ heldComment(t *ent.Thread, v HeldView, next string, flash bool) {
 	{{ h := v.Item }}
 	<li class={ "cm-item", "cm-held", templ.KV("cm-held-rejected", heldRejected(h)), templ.KV("cm-new", flash) } id={ heldID(h) }>
-		<span class="cm-who"><b class="cm-author">{ heldMeName(v) }</b></span><span class="cm-colon">{ i18n.T(ctx, "cm.colon") }</span>
+		<span class="cm-who">
+			<b class="cm-author">{ heldMeName(v) }</b>
+			if v.To != nil {
+				<span class="cm-to">{ i18n.T(ctx, "cm.reply_to") }</span>
+				@whoName(who(ctx, t, v.To), "cm-author")
+			}
+		</span><span class="cm-colon">{ i18n.T(ctx, "cm.colon") }</span>
 		<span class="cm-body">
 			@templ.Raw(v.HTML)
 		</span>

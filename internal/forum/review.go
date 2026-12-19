@@ -657,6 +657,81 @@ func HeldReplyTo(h *ent.HeldPost) int { return decodeExtra(h.Extra).ReplyTo }
 func HeldPostID(h *ent.HeldPost) int { return decodeExtra(h.Extra).Post }
 func HeldFloor(h *ent.HeldPost) int  { return decodeExtra(h.Extra).Floor }
 
+// HeldTarget 是一条待审核的回帖、楼中楼在回谁：楼中楼里点了某条评论的"回复"时是那条评论，
+// 直接评论楼层时是那层楼；回帖是它写着"回复 #N"的那层楼。
+type HeldTarget struct {
+	Author *ent.User
+	Post   *ent.Post    // 那层楼，Comment 不为空时是评论所在的那层
+	To     *ent.Comment // 回的是哪条评论，回的是楼层时为空
+}
+
+// Gone 表示那层楼已经删了。
+func (t HeldTarget) Gone() bool { return t.Post.DeletedAt != nil }
+
+// HeldTargets 查这些待审核的在回谁，按待审核的 ID 分好。新主题、没写回复哪一楼的回帖没有。
+// 回复的那条评论删掉了时按直接评论楼层算（通过以后发出来也是这样，见 addComment）。
+func (s *Service) HeldTargets(ctx context.Context, hs []*ent.HeldPost) (map[int]HeldTarget, error) {
+	var posts, comments []int
+	var floors []predicate.Post
+	for _, h := range hs {
+		e := decodeExtra(h.Extra)
+		switch {
+		case h.Kind == heldpost.KindComment:
+			posts = append(posts, e.Post)
+			if e.CommentTo > 0 {
+				comments = append(comments, e.CommentTo)
+			}
+		case h.Kind == heldpost.KindReply && e.ReplyTo > 0 && h.ThreadID != nil:
+			floors = append(floors, post.And(post.ThreadID(*h.ThreadID), post.Floor(e.ReplyTo)))
+		}
+	}
+	if len(posts)+len(floors) == 0 {
+		return nil, nil
+	}
+	if len(posts) > 0 {
+		floors = append(floors, post.IDIn(posts...))
+	}
+	ps, err := s.db.Post.Query().Where(post.Or(floors...)).WithAuthor().All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	type spot struct{ thread, floor int }
+	byID, byFloor := map[int]*ent.Post{}, map[spot]*ent.Post{}
+	for _, p := range ps {
+		byID[p.ID], byFloor[spot{p.ThreadID, p.Floor}] = p, p
+	}
+	byComment := map[int]*ent.Comment{}
+	if len(comments) > 0 {
+		cs, err := s.db.Comment.Query().Where(comment.IDIn(comments...), comment.DeletedAtIsNil()).WithAuthor().All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range cs {
+			byComment[c.ID] = c
+		}
+	}
+	out := map[int]HeldTarget{}
+	for _, h := range hs {
+		e := decodeExtra(h.Extra)
+		var p *ent.Post
+		switch {
+		case h.Kind == heldpost.KindComment:
+			p = byID[e.Post]
+		case h.Kind == heldpost.KindReply && e.ReplyTo > 0 && h.ThreadID != nil:
+			p = byFloor[spot{*h.ThreadID, e.ReplyTo}]
+		}
+		if p == nil {
+			continue
+		}
+		t := HeldTarget{Author: p.Edges.Author, Post: p}
+		if c := byComment[e.CommentTo]; c != nil && c.PostID == p.ID {
+			t.Author, t.To = c.Edges.Author, c
+		}
+		out[h.ID] = t
+	}
+	return out, nil
+}
+
 // HeldFlagged 是提交时命中的标记词。
 func HeldFlagged(h *ent.HeldPost) []string {
 	if h.Flagged == "" {

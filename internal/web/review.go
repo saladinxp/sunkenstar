@@ -39,6 +39,10 @@ func (s *Server) heldViews(ctx context.Context, hs []*ent.HeldPost) ([]views.Hel
 	if err != nil {
 		return nil, err
 	}
+	to, err := s.svc.HeldTargets(ctx, hs)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]views.HeldView, len(hs))
 	for i, h := range hs {
 		html, err := s.svc.HeldHTML(ctx, h)
@@ -46,6 +50,9 @@ func (s *Server) heldViews(ctx context.Context, hs []*ent.HeldPost) ([]views.Hel
 			return nil, err
 		}
 		out[i] = views.HeldView{Item: h, Board: boards[h.BoardID], HTML: html, Me: currentUser(ctx)}
+		if t, ok := to[h.ID]; ok && t.To != nil && t.To.AuthorID != h.AuthorID {
+			out[i].To = t.Author
+		}
 	}
 	return out, nil
 }
@@ -175,6 +182,10 @@ func (s *Server) heldCards(ctx context.Context, hs []*ent.HeldPost) ([]views.Hel
 	if err != nil {
 		return nil, err
 	}
+	to, err := s.svc.HeldTargets(ctx, hs)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]views.HeldCard, len(hs))
 	for i, h := range hs {
 		html, err := s.svc.HeldHTML(ctx, h)
@@ -182,6 +193,9 @@ func (s *Server) heldCards(ctx context.Context, hs []*ent.HeldPost) ([]views.Hel
 			return nil, err
 		}
 		out[i] = views.HeldCard{Item: h, Board: boards[forum.HeldBoard(h)], HTML: html, Posts: posts[h.AuthorID], Now: s.svc.Now(), Viewer: currentUser(ctx)}
+		if t, ok := to[h.ID]; ok {
+			out[i].To = &t
+		}
 	}
 	return out, nil
 }

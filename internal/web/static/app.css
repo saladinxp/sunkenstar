@@ -4163,8 +4163,17 @@ a.post-edited:hover { color: var(--accent); }
 .held-list .held-card { --hc: var(--accent); }
 .held-kind { margin: 0; vertical-align: 0; }
 .held-title { overflow-wrap: anywhere; }
+/* 在回谁、原话是什么：比要审的正文轻，两行放不下就截断 */
+.held-to { display: -webkit-box; margin: 10px 0 0; overflow: hidden; color: var(--ink-3); font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.held-to a { color: var(--ink-2); font-weight: 600; }
+.held-to a:hover { color: var(--accent); }
+.held-to-who { margin-right: 6px; }
+.held-to-k { margin-right: .3em; }
+.held-to-who .badge { margin-left: 4px; }
+.held-to .tag { margin: 0 6px 0 0; vertical-align: 0; }
 .held-quote { max-width: 100%; }
 .held-facts { color: var(--ink-3); font: 400 12px var(--sans); }
+.held-quote .report-author { flex-wrap: wrap; row-gap: 2px; }
 .held-quote .report-author .tag { margin: 0; vertical-align: 0; }
 .held-body { max-height: 26em; margin-top: 8px; overflow: auto; font-size: 14.5px; }
 .held-extra { margin: 8px 0 0; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }

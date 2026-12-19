@@ -4663,7 +4663,7 @@ func CommentBox(t *ent.Thread, post *ent.Post, b CommentBlock, v Viewer) templ.C
 				return templ_7745c5c3_Err
 			}
 			for _, h := range b.Held {
-				templ_7745c5c3_Err = heldComment(h, commentsURL(t.ID, post, b.Page), h.Item.ID == b.NewHeld).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = heldComment(t, h, commentsURL(t.ID, post, b.Page), h.Item.ID == b.NewHeld).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

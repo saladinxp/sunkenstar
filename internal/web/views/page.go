@@ -1178,12 +1178,17 @@ func notifKindKey(n *ent.Notification) string {
 
 // notifExcerpt 是通知里内容的一小段（Markdown 原文，压成一行，剧透盖住）：楼中楼的通知是那条评论，其他是楼层。
 func notifExcerpt(ctx context.Context, n *ent.Notification) string {
-	body := n.Edges.Post.Body
 	if c := n.Edges.Comment; c != nil {
-		body = c.Body
-		if strings.Contains(body, "||") || strings.Contains(body, "]{") { // 可能有剧透、颜色：楼中楼的写法和楼层不完全一样，从渲染好的里面取
-			body = forum.PlainText(c.BodyHTML)
-		}
+		return commentExcerpt(ctx, c)
+	}
+	return forum.NotifyExcerpt(n.Edges.Post.Body, 120, quoteLabels(ctx))
+}
+
+// commentExcerpt 是一条楼中楼的摘要，剧透盖住。
+func commentExcerpt(ctx context.Context, c *ent.Comment) string {
+	body := c.Body
+	if strings.Contains(body, "||") || strings.Contains(body, "]{") { // 可能有剧透、颜色：楼中楼的写法和楼层不完全一样，从渲染好的里面取
+		body = forum.PlainText(c.BodyHTML)
 	}
 	return forum.NotifyExcerpt(body, 120, quoteLabels(ctx))
 }
