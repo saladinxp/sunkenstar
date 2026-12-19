@@ -384,8 +384,8 @@ func TestThemeSwitch(t *testing.T) {
 	// 换风格：页面结构跟着变，配色和模式不变。
 	res, html = e.do(c, "GET", "/skin/nano?next=/", nil, nil)
 	expect(t, res, 200)
-	if !strings.Contains(html, `data-skin="nano"`) || !strings.Contains(html, "skin-nano.css") || !strings.Contains(html, `class="n-top"`) {
-		t.Fatal("换成纳米风格后应加载 skin-nano.css 并显示数字卡片")
+	if !strings.Contains(html, `data-skin="nano"`) || !strings.Contains(html, "skin-nano.css") || !strings.Contains(html, `class="n-top"`) || !strings.Contains(html, `<dl class="n-stats">`) {
+		t.Fatal("换成纳米风格后应加载 skin-nano.css，顶上是带数字的横幅")
 	}
 	if !strings.Contains(html, `data-theme="teal"`) || !strings.Contains(html, `data-mode="dark"`) {
 		t.Fatal("换风格不应改配色和模式")
@@ -538,11 +538,11 @@ func TestBoardHeroAndActs(t *testing.T) {
 	if strings.Contains(html, `class="sec-head"`) || !strings.Contains(html, `class="board-hero-num"><b>1</b>`) || !strings.Contains(html, "在本版发帖") {
 		t.Fatal("缪斯版块页应去掉小节标题，版块头显示主题数和在本版发帖")
 	}
-	// 纳米：版块页没有"主题阵列"标题，发帖按钮在版块头里。
+	// 纳米：版块页没有列表标题，卡片上不再写版块名，发帖按钮只在版块头里。
 	e.do(c, "GET", "/skin/nano?next=/", nil, nil)
 	_, html = e.do(c, "GET", boardPath, nil, nil)
-	if strings.Contains(html, `class="n-dir-title"`) || !strings.Contains(html, "在本版发帖") {
-		t.Fatal("纳米版块页应去掉主题阵列标题，发帖按钮放在版块头")
+	if strings.Contains(html, `class="n-dir-title"`) || strings.Contains(html, `class="n-board"`) || !strings.Contains(html, `class="n-cards"`) || strings.Count(html, "在本版发帖") != 1 {
+		t.Fatal("纳米版块页应去掉列表标题和卡片上的版块名，发帖按钮放在版块头")
 	}
 	// 简约：左栏已经有发帖按钮，版块头只放数字。
 	e.do(c, "GET", "/skin/clean?next=/", nil, nil)

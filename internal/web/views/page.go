@@ -2301,24 +2301,37 @@ func threadCountClass(t *ent.Thread) string {
 // isHot 判断主题算不算"热"：回复或回应够多。
 func isHot(t *ent.Thread) bool { return t.ReplyCount >= 10 || t.ReactionCount >= 15 }
 
-// threadState 是主题的状态：置顶、锁定、热议、等回复、讨论中。
-// 返回状态名（拼 i18n 键和样式类用）和方框里的英文标签。
-func threadState(t *ent.Thread) (state, box string) {
+// stateName 是主题的状态，拼样式类 st-… 和 i18n 键用：锁定、置顶、热议、等回复、讨论中。
+func stateName(t *ent.Thread) string {
 	switch {
 	case t.Locked:
-		return "locked", "LOCKED"
+		return "locked"
 	case t.Pinned:
-		return "pinned", "PINNED"
+		return "pinned"
 	case isHot(t):
-		return "hot", "HOT"
+		return "hot"
 	case t.ReplyCount == 0:
-		return "new", "NEW"
+		return "new"
 	}
-	return "active", "OPEN"
+	return "active"
 }
 
-func stateName(t *ent.Thread) string { s, _ := threadState(t); return s }
-func stateBox(t *ent.Thread) string  { _, b := threadState(t); return b }
+// nanoBox 是纳米卡片标签后面的小字：热议的写 HOT，一天之内发的、还没人回的写 NEW。
+// 放久了没人回的不写：新开的站到处都是 NEW，就等于没写。
+func nanoBox(t *ent.Thread) string {
+	switch stateName(t) {
+	case "hot":
+		return "HOT"
+	case "new":
+		if time.Since(t.CreatedAt) < 24*time.Hour {
+			return "NEW"
+		}
+	}
+	return ""
+}
+
+// nanoOrb 是没有封面的帖子配哪一种星球，样子在 skin-nano.css 里。
+func nanoOrb(id int) string { return "orb-" + strconv.Itoa(id%5) }
 
 // meterClass 把数量换成进度条的档位（lv-0 到 lv-10），满格是 full。
 // 页面的 CSP 不允许行内样式，所以宽度用档位类而不是 style 属性。
@@ -2330,33 +2343,8 @@ func meterClass(n, full int) string {
 	return "meter lv-" + strconv.Itoa(min(step, 10))
 }
 
-// maxReplies 是这一页里最多的回复数，用来给卡片上的进度条定满格。
-func (d ListData) maxReplies() int {
-	m := 10
-	for _, t := range d.Threads {
-		m = max(m, t.ReplyCount)
-	}
-	return m
-}
-
-func (d ListData) maxReactions() int {
-	m := 10
-	for _, t := range d.Threads {
-		m = max(m, t.ReactionCount)
-	}
-	return m
-}
-
 // replies 是回复数（楼层数减去每个主题的首楼）。
 func replies(st *forum.Stats) int { return max(st.Posts-st.Threads, 0) }
-
-// avgReplies 是平均每个主题有几条回复，保留一位小数。
-func avgReplies(st *forum.Stats) string {
-	if st.Threads == 0 {
-		return "0"
-	}
-	return strconv.FormatFloat(float64(replies(st))/float64(st.Threads), 'f', 1, 64)
-}
 
 // brandSplit 把站名切成前后两段，缪斯风格里后一段用强调色：
 // 有空格按最后一个空格切，驼峰按最后一个大写字母切（SunkenStar → Sunken + Star），否则对半切（沉星 → 沉 + 星）。
@@ -2418,7 +2406,7 @@ func skinEN(s string) string {
 	case "muse":
 		return "HUD"
 	case "nano":
-		return "PROBE"
+		return "ORBIT"
 	case "tide":
 		return "FORUM"
 	}

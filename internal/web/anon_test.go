@@ -133,6 +133,12 @@ func TestAnonymousBoardPages(t *testing.T) {
 			t.Errorf("%s 露出了 bob", path)
 		}
 	}
+	// 四种风格的列表各有各的行，作者和最后回复的人都不能露出真名。
+	for _, skin := range []string{"nano", "clean", "tide", "muse"} {
+		_, page = e.do(guest, "GET", "/skin/"+skin+"?next=/", nil, nil)
+		contains(t, skin+" 的列表", page, `data-skin="`+skin+`"`, opName, carolName, `class="tag tag-anon"`)
+		lacksText(t, skin+" 的列表", page, "/u/bob", ">bob<", "/u/carol", ">carol<")
+	}
 	_, page = e.do(guest, "GET", "/b/hole", nil, nil)
 	contains(t, "匿名版块页", page, `<p class="board-anon">`)
 

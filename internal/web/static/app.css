@@ -423,9 +423,11 @@ form.htmx-request .btn-primary { opacity: .6; pointer-events: none; }
 .skin-opt-muse .skin-thumb i:nth-child(1) { inset: 4px 4px auto; height: 5px; background: var(--accent); opacity: .55; }
 .skin-opt-muse .skin-thumb i:nth-child(2) { top: 13px; left: 4px; right: 32%; bottom: 4px; }
 .skin-opt-muse .skin-thumb i:nth-child(3) { top: 13px; left: 72%; right: 4px; bottom: 4px; }
-.skin-opt-nano .skin-thumb i:nth-child(1) { top: 4px; left: 4px; width: calc(33% - 6px); bottom: 4px; }
-.skin-opt-nano .skin-thumb i:nth-child(2) { top: 4px; left: calc(33% + 2px); width: calc(33% - 6px); bottom: 4px; }
-.skin-opt-nano .skin-thumb i:nth-child(3) { top: 4px; left: calc(66% + 0px); right: 4px; bottom: 4px; }
+.skin-opt-nano .skin-thumb { border-radius: 6px; }
+.skin-opt-nano .skin-thumb i { border-radius: 3px; }
+.skin-opt-nano .skin-thumb i:nth-child(1) { inset: 4px 4px auto; height: 13px; background: var(--accent); opacity: .55; }
+.skin-opt-nano .skin-thumb i:nth-child(2) { top: 21px; left: 4px; width: calc(50% - 6px); bottom: 4px; }
+.skin-opt-nano .skin-thumb i:nth-child(3) { top: 21px; right: 4px; width: calc(50% - 6px); bottom: 4px; }
 .skin-opt-clean .skin-thumb i:nth-child(1) { top: 4px; left: 4px; width: 22%; bottom: 4px; }
 .skin-opt-clean .skin-thumb i:nth-child(2) { top: 4px; left: 32%; right: 4px; height: 13px; }
 .skin-opt-clean .skin-thumb i:nth-child(3) { top: 21px; left: 32%; right: 4px; bottom: 4px; }

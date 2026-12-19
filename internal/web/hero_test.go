@@ -114,12 +114,12 @@ func TestHeroArtAdmin(t *testing.T) {
 	if _, page = e.do(guest, "GET", "/b/"+boards[0].Slug, nil, nil); strings.Contains(page, art.Image) {
 		t.Fatal("版块页没有首屏插画")
 	}
-	// 纳米风格：品牌卡右边；简洁风格没有首屏。
+	// 纳米风格：顶上那片夜海里；简洁风格没有首屏。
 	e.do(guest, "GET", "/skin/nano?next=/", nil, nil)
 	_, page = e.do(guest, "GET", "/", nil, nil)
-	if !strings.Contains(page, `class="n-brand has-art art-cover focus-center"`) || !strings.Contains(page, `<div class="n-illust" aria-hidden="true"><img src="`+art.Image) ||
-		!strings.Contains(page, `<p class="n-credit">`) || strings.Contains(page, "n-brand-art") {
-		t.Fatal("纳米风格的品牌卡里应该有插画")
+	if !strings.Contains(page, `class="n-top has-art art-cover focus-center"`) || !strings.Contains(page, `<div class="n-illust" aria-hidden="true"><img src="`+art.Image) ||
+		!strings.Contains(page, `<p class="n-credit">`) || !strings.Contains(page, `<dl class="n-stats">`) {
+		t.Fatal("纳米风格顶上的横幅里应该有插画，站名和数字照样在")
 	}
 	e.do(guest, "GET", "/skin/clean?next=/", nil, nil)
 	_, page = e.do(guest, "GET", "/", nil, nil)
