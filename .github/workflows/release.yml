@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 版本号，比如 v0.9.1。不填就是 CHANGELOG.md 最上面的那个
+        description: 一般不用填，会发 CHANGELOG.md 最上面的那个版本
         required: false
         type: string
 
