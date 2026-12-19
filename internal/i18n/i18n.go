@@ -2,7 +2,7 @@
 // 简体中文和英文写在 messages.go 里；繁体中文（messages_tw.go）照简体生成，不用手写，见 tools/zhtw。
 package i18n
 
-//go:generate go run sunkenstar/tools/zhtw
+//go:generate go run sunkenstar/tools/zhtw ../..
 
 import (
 	"context"

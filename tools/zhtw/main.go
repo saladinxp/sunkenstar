@@ -1,6 +1,6 @@
 // zhtw 从简体的界面文案生成繁体（台湾用词）的那一份：internal/i18n/messages_tw.go。
 //
-//	go run ./tools/zhtw        在仓库根目录跑（go generate ./internal/i18n 也是它）
+//	go run ./tools/zhtw [仓库根目录]        不写就是当前目录；go generate ./internal/i18n 也是它
 //
 // 繁体不用手写：改了 internal/i18n/messages.go 里的中文，跑一遍就好，忘了的话 TestUpToDate 会提醒。
 // 转换用 OpenCC 的词典（s2twp：简体到台湾正体，常用词换成台湾的说法），词典转得不对、不合论坛说法的
@@ -34,9 +34,13 @@ import (
 const File = "internal/i18n/messages_tw.go"
 
 func main() {
-	out, err := build(".")
+	root := "."
+	if len(os.Args) > 1 {
+		root = os.Args[1]
+	}
+	out, err := build(root)
 	if err == nil {
-		err = os.WriteFile(File, out, 0o644)
+		err = os.WriteFile(filepath.Join(root, File), out, 0o644)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "zhtw:", err)
