@@ -1,0 +1,38 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// boardIcon 是版块的图标，只是装饰：旁边一定写着版块名。
+templ boardIcon(b *ent.Board) {
+	@iconSVG(boardIconPath(b))
+}
+
+templ iconSVG(d string) {
+	<svg class="b-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={ d }></path></svg>
+}
+
+// boardIconField 是新建、修改版块时选图标：一格一个，第一个是自动配。
+templ boardIconField(f BoardForm) {
+	<div class="field-group span-2">
+		<p class="field-label" id="icon-label">{ i18n.T(ctx, "admin.icon") }</p>
+		<div class="icon-pick" role="radiogroup" aria-labelledby="icon-label">
+			<label class="icon-auto">
+				<input type="radio" name="icon" value="" checked?={ f.Icon == "" }/>
+				<span>{ i18n.T(ctx, "admin.icon_auto") }</span>
+			</label>
+			for _, name := range forum.BoardIcons {
+				<label title={ i18n.T(ctx, "icon."+name) }>
+					<input type="radio" name="icon" value={ name } checked?={ f.Icon == name } aria-label={ i18n.T(ctx, "icon."+name) }/>
+					<span>
+						@iconSVG(iconPath(name))
+					</span>
+				</label>
+			}
+		</div>
+		<p class="hint">{ i18n.T(ctx, "admin.icon_hint") }</p>
+	</div>
+}

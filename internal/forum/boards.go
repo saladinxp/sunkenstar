@@ -44,6 +44,7 @@ func (s *Service) BoardBySlug(ctx context.Context, slug string) (*ent.Board, err
 // BoardInput 是新建、修改版块时填的东西。修改时不能改 Slug（地址会变，外面的链接就断了）。
 type BoardInput struct {
 	Slug, Name, Description, Color string
+	Icon                           string // 图标（见 boardicon.go），空着是自动配
 	Position                       int
 	Section                        int  // 在哪个分区，0 是没有（见 sections.go）
 	Anonymous                      bool // 匿名版块：之后在这里发的新主题是匿名主题
@@ -66,7 +67,7 @@ type BoardInput struct {
 	hours string // 检查过以后要存进 boards.hours 的
 }
 
-// check 整理并检查名称、简介、颜色，出错的写进 fe。
+// check 整理并检查名称、简介、颜色、图标，出错的写进 fe。
 func (in *BoardInput) check(fe FormError) {
 	in.Name = strings.TrimSpace(in.Name)
 	in.Description = strings.TrimSpace(in.Description)
@@ -78,6 +79,9 @@ func (in *BoardInput) check(fe FormError) {
 	}
 	if !slices.Contains(Palette, in.Color) {
 		in.Color = "ink"
+	}
+	if !slices.Contains(BoardIcons, in.Icon) {
+		in.Icon = ""
 	}
 	in.checkAccess(fe)
 	in.checkHours(fe)
@@ -173,7 +177,7 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 		now := s.Now()
 		var err error
 		b, err = tx.Board.Create().
-			SetSlug(in.Slug).SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).SetSectionID(in.Section).
+			SetSlug(in.Slug).SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetIcon(in.Icon).SetPosition(in.Position).SetSectionID(in.Section).
 			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
 			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
 			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).SetTags(tags).
@@ -206,7 +210,7 @@ func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.
 			upd.SetTags(tags)
 		}
 		b, err = upd.
-			SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetPosition(in.Position).SetSectionID(in.Section).
+			SetName(in.Name).SetDescription(in.Description).SetColor(in.Color).SetIcon(in.Icon).SetPosition(in.Position).SetSectionID(in.Section).
 			SetAnonymous(in.Anonymous).SetHelp(in.Help).SetReplyToView(in.ReplyToView).
 			SetViewAccess(in.View).SetThreadAccess(in.Thread).SetReplyAccess(in.Reply).
 			SetMinLevel(in.MinLevel).SetMinDays(in.MinDays).SetHours(in.hours).

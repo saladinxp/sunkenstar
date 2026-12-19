@@ -50,8 +50,7 @@ templ museList(p Page, d ListData) {
 				@museSecHead(d)
 			}
 			<div class="m-filterbar">
-				<nav class="m-filter">
-					<span class="m-filter-label">FILTER<b>{ i18n.T(ctx, "filter.label") }</b></span>
+				<nav class="m-filter" aria-label={ i18n.T(ctx, "sidebar.boards") }>
 					<a href={ listURL("/", d.Sort, 1) } class={ templ.KV("on", d.Board == nil) }>
 						{ i18n.T(ctx, "board.all") }
 						if d.Stats != nil {
@@ -89,7 +88,9 @@ templ museList(p Page, d ListData) {
 						@sectionHead(g)
 						for _, b := range g.Boards {
 							<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
-								<span class="w-board-bar" aria-hidden="true"></span>
+								<span class="w-board-ico" aria-hidden="true">
+									@boardIcon(b)
+								</span>
 								<span class="w-board-text">
 									<b>
 										{ b.Name }
@@ -159,7 +160,6 @@ templ museList(p Page, d ListData) {
 	</div>
 }
 
-// museHero 是缪斯风格首页的欢迎区，照着博客首页做：状态栏、跑马灯、大日期、站名和一排数字。
 // heroImg 是首屏插画。只是装饰，读屏软件跳过；不让浏览器把来源页告诉外链图床，有些图床会因此拒绝外链。
 templ heroImg(class string, art forum.HeroArt) {
 	<div class={ class } aria-hidden="true">
@@ -181,6 +181,7 @@ templ heroCredit(class string, art forum.HeroArt) {
 	}
 }
 
+// museHero 是缪斯风格首页的欢迎区：状态栏、站名、一排数字，最底下是最新主题的跑马灯（HTML 里排在前面，用 order 挪到底下）。
 templ museHero(p Page, d ListData) {
 	<section class={ d.heroClass("m-hero") }>
 		if d.Art.On() {
@@ -188,8 +189,6 @@ templ museHero(p Page, d ListData) {
 		}
 		<div class="m-status">
 			<span class="m-online"><i class="pulse" aria-hidden="true"></i>SIGNAL ONLINE</span>
-			<span class="hide-sm">FORUM ENGINE</span>
-			<span class="hide-sm">SESSION <b data-session>00:00:00</b></span>
 			<span class="m-clock" data-clock>{ clockText() }</span>
 		</div>
 		<div class="m-ticker">
@@ -207,10 +206,7 @@ templ museHero(p Page, d ListData) {
 		</div>
 		<div class="m-hero-body">
 			<div class="m-hero-text">
-				<p class="m-date" data-date>
-					<span data-d>{ heroDay() }</span><i>{ "//" }</i><span data-m>{ heroMonth() }</span><i>/</i><span data-y>{ heroYear() }</span>
-				</p>
-				<p class="m-kicker"><b>{ p.SiteName }</b><span class="m-kicker-line" aria-hidden="true"></span>{ i18n.T(ctx, "hero.kicker") }</p>
+				<p class="m-kicker"><span class="m-kicker-line" aria-hidden="true"></span>{ i18n.T(ctx, "hero.kicker") }</p>
 				<h1 class="m-title">{ brandHead(p.SiteName) }<wbr/>{ brandTail(p.SiteName) }</h1>
 				<p class="m-desc">{ p.desc(ctx) }</p>
 				<div class="m-cta">
@@ -457,7 +453,7 @@ templ cleanList(p Page, d ListData) {
 			</a>
 			<nav class="side-nav">
 				<a href="/" class={ templ.KV("on", d.Board == nil) }>
-					<span class="side-ico side-ico-all" aria-hidden="true"></span>
+					@iconSVG(iconAll)
 					<span class="side-name">{ i18n.T(ctx, "nav.all") }</span>
 				</a>
 			</nav>
@@ -467,7 +463,7 @@ templ cleanList(p Page, d ListData) {
 					@sectionHead(g)
 					for _, b := range g.Boards {
 						<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
-							<span class="side-ico" aria-hidden="true"></span>
+							@boardIcon(b)
 							<span class="side-name">{ b.Name }</span>
 							@boardLock(b)
 							<span class="num">{ fmtNum(ctx, b.ThreadCount) }</span>
@@ -575,11 +571,19 @@ templ tideList(p Page, d ListData) {
 					}
 				}
 			</nav>
+			if d.Hero && !d.Today.whale() {
+				<header class="tide-sea">
+					<h1>{ p.SiteName }</h1>
+					<p>{ p.desc(ctx) }</p>
+				</header>
+			}
 			@todayStrip(p, d.Today)
 			<section class="tide-panel">
 				if b := d.Board; b != nil {
 					<header class={ "tide-board", boardVar(b.Color) }>
-						<span class="tide-board-ico" aria-hidden="true">{ initial(b.Name) }</span>
+						<span class="tide-board-ico" aria-hidden="true">
+							@boardIcon(b)
+						</span>
 						<div class="tide-board-text">
 							<h1>{ b.Name }</h1>
 							if b.Description != "" {
@@ -625,7 +629,7 @@ templ tideList(p Page, d ListData) {
 				<h2>{ i18n.T(ctx, "sidebar.boards") }</h2>
 				<nav class="tide-boards">
 					<a href="/" class={ templ.KV("on", d.Board == nil) }>
-						<span class="tb-dot tb-all" aria-hidden="true"></span>
+						@iconSVG(iconAll)
 						<span class="tb-name">{ i18n.T(ctx, "nav.all") }</span>
 						if d.Stats != nil {
 							<span class="tb-num">{ fmtNum(ctx, d.Stats.Threads) }</span>
@@ -635,7 +639,7 @@ templ tideList(p Page, d ListData) {
 						@sectionHead(g)
 						for _, b := range g.Boards {
 							<a href={ boardURL(b.Slug) } class={ boardVar(b.Color), templ.KV("on", d.Board != nil && d.Board.ID == b.ID) }>
-								<span class="tb-dot" aria-hidden="true"></span>
+								@boardIcon(b)
 								<span class="tb-name">{ b.Name }</span>
 								@boardLock(b)
 								<span class="tb-num">{ fmtNum(ctx, b.ThreadCount) }</span>
@@ -836,6 +840,9 @@ templ threadRows(d ListData) {
 // denied 是看的人为什么不能在这里发主题：不能发时没有按钮，权限说明里写着要什么条件。
 templ BoardHero(b *ent.Board, mods []*ent.User, denied *forum.BoardDenied, post string) {
 	<section class={ "board-hero", "hud", boardVar(b.Color) }>
+		<span class="board-hero-ico" aria-hidden="true">
+			@boardIcon(b)
+		</span>
 		<div class="board-hero-text">
 			<p class="chip-mono">BOARD / { b.Slug }</p>
 			<h1>{ b.Name }</h1>

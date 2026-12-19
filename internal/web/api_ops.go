@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -29,10 +30,14 @@ var (
 	pBody   = apiParam{name: "body", kind: kindString, required: true, doc: bi{"正文，Markdown", "Body, in Markdown"}}
 )
 
+// iconAuto 是接口里"自动配图标"的写法，库里存的是空的。
+const iconAuto = "auto"
+
 // boardParams 是建版块和改版块都有的参数。
 var boardParams = []apiParam{
 	{name: "description", kind: kindString, doc: bi{"简介，一句话", "One-line description"}},
 	{name: "color", kind: kindString, enum: forum.Palette, doc: bi{"颜色", "Color"}},
+	{name: "icon", kind: kindString, enum: append([]string{iconAuto}, forum.BoardIcons...), doc: bi{"图标，auto 是按地址和名字自动配", "Icon; auto picks one from the slug and name"}},
 	{name: "section_id", kind: kindInt, doc: bi{"放在哪个分区，0 是不放进分区", "Section to put it in, 0 for none"}},
 	{name: "position", kind: kindInt, doc: bi{"排序，小的在前", "Sort order, lower comes first"}},
 	{name: "view_access", kind: kindString, enum: enumOf(forum.ViewAccesses), doc: bi{"谁能看：all 所有人，members 登录的人，staff 只有版主", "Who can read: all, members (signed in), staff (moderators only)"}},
@@ -334,6 +339,7 @@ type boardJSON struct {
 	Description string   `json:"description"`
 	URL         string   `json:"url"`
 	Color       string   `json:"color"`
+	Icon        string   `json:"icon"`
 	SectionID   int      `json:"section_id"`
 	Position    int      `json:"position"`
 	View        string   `json:"view_access"`
@@ -450,7 +456,7 @@ func (s *Server) boardOf(c *apiCall, b *ent.Board) boardJSON {
 	}
 	return boardJSON{
 		Tags: tags, TagRequired: ts.Must,
-		ID: b.ID, Slug: b.Slug, Name: b.Name, Description: b.Description, URL: s.absURL(c.r, "/b/"+b.Slug), Color: b.Color,
+		ID: b.ID, Slug: b.Slug, Name: b.Name, Description: b.Description, URL: s.absURL(c.r, "/b/"+b.Slug), Color: b.Color, Icon: cmp.Or(b.Icon, iconAuto),
 		SectionID: b.SectionID, Position: b.Position,
 		View: string(b.ViewAccess), Thread: string(b.ThreadAccess), Reply: string(b.ReplyAccess), MinLevel: b.MinLevel, MinDays: b.MinDays,
 		Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView, Threads: b.ThreadCount,
@@ -618,6 +624,7 @@ func boardForm(c *apiCall, f views.BoardForm) views.BoardForm {
 	text("name", &f.Name)
 	text("description", &f.Description)
 	text("color", &f.Color)
+	text("icon", &f.Icon)
 	text("view_access", &f.View)
 	text("thread_access", &f.Thread)
 	text("reply_access", &f.Reply)

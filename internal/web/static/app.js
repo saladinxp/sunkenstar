@@ -1966,24 +1966,13 @@
     });
   });
 
-  // 缪斯风格首页：状态栏上的时钟、打开页面多久了，大日期换成访客本地的日期。
-  var clock = $("[data-clock]"), session = $("[data-session]"), date = $("[data-date]");
-  if (clock || session || date) {
+  // 缪斯风格首页状态栏上的时钟：换成访客本地的时间，一秒走一下。
+  var clock = $("[data-clock]");
+  if (clock) {
     var pad = function (n) { return (n < 10 ? "0" : "") + n; };
-    var start = Date.now();
     var tick = function () {
       var now = new Date();
-      if (clock) clock.textContent = now.getFullYear() + "/" + pad(now.getMonth() + 1) + "/" + pad(now.getDate()) + " " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
-      if (session) {
-        var s = Math.floor((Date.now() - start) / 1000);
-        session.textContent = pad(Math.floor(s / 3600)) + ":" + pad(Math.floor(s / 60) % 60) + ":" + pad(s % 60);
-      }
-      if (date) {
-        var d = date.querySelector("[data-d]"), m = date.querySelector("[data-m]"), y = date.querySelector("[data-y]");
-        if (d) d.textContent = pad(now.getDate());
-        if (m) m.textContent = pad(now.getMonth() + 1);
-        if (y) y.textContent = pad(now.getFullYear() % 100);
-      }
+      clock.textContent = now.getFullYear() + "/" + pad(now.getMonth() + 1) + "/" + pad(now.getDate()) + " " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
     };
     tick();
     setInterval(tick, 1000);

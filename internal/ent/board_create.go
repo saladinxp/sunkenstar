@@ -91,6 +91,20 @@ func (_c *BoardCreate) SetNillableColor(v *string) *BoardCreate {
 	return _c
 }
 
+// SetIcon sets the "icon" field.
+func (_c *BoardCreate) SetIcon(v string) *BoardCreate {
+	_c.mutation.SetIcon(v)
+	return _c
+}
+
+// SetNillableIcon sets the "icon" field if the given value is not nil.
+func (_c *BoardCreate) SetNillableIcon(v *string) *BoardCreate {
+	if v != nil {
+		_c.SetIcon(*v)
+	}
+	return _c
+}
+
 // SetPosition sets the "position" field.
 func (_c *BoardCreate) SetPosition(v int) *BoardCreate {
 	_c.mutation.SetPosition(v)
@@ -339,6 +353,10 @@ func (_c *BoardCreate) defaults() {
 		v := board.DefaultColor
 		_c.mutation.SetColor(v)
 	}
+	if _, ok := _c.mutation.Icon(); !ok {
+		v := board.DefaultIcon
+		_c.mutation.SetIcon(v)
+	}
 	if _, ok := _c.mutation.Position(); !ok {
 		v := board.DefaultPosition
 		_c.mutation.SetPosition(v)
@@ -431,6 +449,14 @@ func (_c *BoardCreate) check() error {
 	if v, ok := _c.mutation.Color(); ok {
 		if err := board.ColorValidator(v); err != nil {
 			return &ValidationError{Name: "color", err: fmt.Errorf(`ent: validator failed for field "Board.color": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Icon(); !ok {
+		return &ValidationError{Name: "icon", err: errors.New(`ent: missing required field "Board.icon"`)}
+	}
+	if v, ok := _c.mutation.Icon(); ok {
+		if err := board.IconValidator(v); err != nil {
+			return &ValidationError{Name: "icon", err: fmt.Errorf(`ent: validator failed for field "Board.icon": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Position(); !ok {
@@ -562,6 +588,10 @@ func (_c *BoardCreate) createSpec() (*Board, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Color(); ok {
 		_spec.SetField(board.FieldColor, field.TypeString, value)
 		_node.Color = value
+	}
+	if value, ok := _c.mutation.Icon(); ok {
+		_spec.SetField(board.FieldIcon, field.TypeString, value)
+		_node.Icon = value
 	}
 	if value, ok := _c.mutation.Position(); ok {
 		_spec.SetField(board.FieldPosition, field.TypeInt, value)
@@ -740,6 +770,18 @@ func (u *BoardUpsert) SetColor(v string) *BoardUpsert {
 // UpdateColor sets the "color" field to the value that was provided on create.
 func (u *BoardUpsert) UpdateColor() *BoardUpsert {
 	u.SetExcluded(board.FieldColor)
+	return u
+}
+
+// SetIcon sets the "icon" field.
+func (u *BoardUpsert) SetIcon(v string) *BoardUpsert {
+	u.Set(board.FieldIcon, v)
+	return u
+}
+
+// UpdateIcon sets the "icon" field to the value that was provided on create.
+func (u *BoardUpsert) UpdateIcon() *BoardUpsert {
+	u.SetExcluded(board.FieldIcon)
 	return u
 }
 
@@ -1041,6 +1083,20 @@ func (u *BoardUpsertOne) SetColor(v string) *BoardUpsertOne {
 func (u *BoardUpsertOne) UpdateColor() *BoardUpsertOne {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateColor()
+	})
+}
+
+// SetIcon sets the "icon" field.
+func (u *BoardUpsertOne) SetIcon(v string) *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetIcon(v)
+	})
+}
+
+// UpdateIcon sets the "icon" field to the value that was provided on create.
+func (u *BoardUpsertOne) UpdateIcon() *BoardUpsertOne {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateIcon()
 	})
 }
 
@@ -1539,6 +1595,20 @@ func (u *BoardUpsertBulk) SetColor(v string) *BoardUpsertBulk {
 func (u *BoardUpsertBulk) UpdateColor() *BoardUpsertBulk {
 	return u.Update(func(s *BoardUpsert) {
 		s.UpdateColor()
+	})
+}
+
+// SetIcon sets the "icon" field.
+func (u *BoardUpsertBulk) SetIcon(v string) *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.SetIcon(v)
+	})
+}
+
+// UpdateIcon sets the "icon" field to the value that was provided on create.
+func (u *BoardUpsertBulk) UpdateIcon() *BoardUpsertBulk {
+	return u.Update(func(s *BoardUpsert) {
+		s.UpdateIcon()
 	})
 }
 

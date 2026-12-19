@@ -234,6 +234,7 @@ var (
 		{Name: "name", Type: field.TypeString, Size: 120},
 		{Name: "description", Type: field.TypeString, Size: 600, Default: ""},
 		{Name: "color", Type: field.TypeString, Size: 16, Default: "ink"},
+		{Name: "icon", Type: field.TypeString, Size: 16, Default: ""},
 		{Name: "position", Type: field.TypeInt, Default: 0},
 		{Name: "section_id", Type: field.TypeInt, Default: 0},
 		{Name: "anonymous", Type: field.TypeBool, Default: false},

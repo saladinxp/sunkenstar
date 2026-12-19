@@ -319,7 +319,9 @@ templ tideSide(d ThreadData) {
 	if b := d.Thread.Edges.Board; b != nil {
 		<section class={ "side-card", "tide-boardcard", boardVar(b.Color) }>
 			<a class="tbc-head" href={ boardURL(b.Slug) }>
-				<span class="tb-ico" aria-hidden="true">{ initial(b.Name) }</span>
+				<span class="tb-ico" aria-hidden="true">
+					@boardIcon(b)
+				</span>
 				<b>{ b.Name }</b>
 			</a>
 			if b.Description != "" {

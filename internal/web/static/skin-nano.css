@@ -338,14 +338,6 @@ a.n-who:hover { color: var(--accent-ink); }
   .n-stats > div { gap: 6px; padding: 0 14px; }
   .n-stats dd { font-size: 20px; }
   .n-stats dt { font-size: 11px; }
-  /* 今日看点横着滑，不把帖子挤到两屏以后 */
-  .today { flex-wrap: nowrap; gap: 10px; margin: 0 -14px 14px; padding: 0 14px 6px; overflow-x: auto; scroll-padding-inline: 14px; scroll-snap-type: x proximity; scrollbar-width: none; }
-  .today::-webkit-scrollbar { display: none; }
-  .today > .today-card { flex: 0 0 86%; padding: 12px 15px 13px; scroll-snap-align: start; }
-  .today > .today-card:only-child { flex-basis: 100%; }
-  .today-quote { -webkit-line-clamp: 2; }
-  .today-threads li:nth-child(n + 3) { display: none; }
-  .today-sunk .sunk-stats { display: none; }
   .n-dir { gap: 8px 12px; margin-bottom: 10px; }
   .n-dir-title { font-size: 19px; }
   .n-dir-title .en { display: none; }

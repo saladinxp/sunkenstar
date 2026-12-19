@@ -59,7 +59,7 @@ templ lookFields(skin, palette string, packs []theme.Pack, locked map[string]str
 					<input type="radio" name="skin" value={ sk } checked?={ sk == skin } disabled?={ locked["skin"] != "" }/>
 					<span class="skin-thumb" aria-hidden="true"><i></i><i></i><i></i></span>
 					<span class="skin-name">{ i18n.T(ctx, "skin."+sk) }</span>
-					<span class="skin-en">{ skinEN(sk) }</span>
+					<span class="skin-for">{ i18n.T(ctx, "skin.for."+sk) }</span>
 				</label>
 			}
 			for _, k := range packs {

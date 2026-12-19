@@ -20,6 +20,8 @@ func (Board) Fields() []ent.Field {
 		field.String("description").MaxLen(600).Default(""),
 		// color 是固定色板里的名字（见 static/app.css 的 .c-*），不存任意颜色值，这样不需要内联样式。
 		field.String("color").MaxLen(16).Default("ink"),
+		// icon 是版块的图标，forum.BoardIcons 里的名字；空着是按地址和名字自动配（见 forum/boardicon.go）。
+		field.String("icon").MaxLen(16).Default(""),
 		field.Int("position").Default(0),
 		// section_id 是在哪个分区，0 是没有（见 Section）。
 		field.Int("section_id").Default(0),

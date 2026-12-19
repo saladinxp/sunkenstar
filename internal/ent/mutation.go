@@ -4504,6 +4504,7 @@ type BoardMutation struct {
 	name            *string
 	description     *string
 	color           *string
+	icon            *string
 	position        *int
 	addposition     *int
 	section_id      *int
@@ -4843,6 +4844,42 @@ func (m *BoardMutation) OldColor(ctx context.Context) (v string, err error) {
 // ResetColor resets all changes to the "color" field.
 func (m *BoardMutation) ResetColor() {
 	m.color = nil
+}
+
+// SetIcon sets the "icon" field.
+func (m *BoardMutation) SetIcon(s string) {
+	m.icon = &s
+}
+
+// Icon returns the value of the "icon" field in the mutation.
+func (m *BoardMutation) Icon() (r string, exists bool) {
+	v := m.icon
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIcon returns the old "icon" field's value of the Board entity.
+// If the Board object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BoardMutation) OldIcon(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIcon is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIcon requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIcon: %w", err)
+	}
+	return oldValue.Icon, nil
+}
+
+// ResetIcon resets all changes to the "icon" field.
+func (m *BoardMutation) ResetIcon() {
+	m.icon = nil
 }
 
 // SetPosition sets the "position" field.
@@ -5501,7 +5538,7 @@ func (m *BoardMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BoardMutation) Fields() []string {
-	fields := make([]string, 0, 19)
+	fields := make([]string, 0, 20)
 	if m.created_at != nil {
 		fields = append(fields, board.FieldCreatedAt)
 	}
@@ -5519,6 +5556,9 @@ func (m *BoardMutation) Fields() []string {
 	}
 	if m.color != nil {
 		fields = append(fields, board.FieldColor)
+	}
+	if m.icon != nil {
+		fields = append(fields, board.FieldIcon)
 	}
 	if m.position != nil {
 		fields = append(fields, board.FieldPosition)
@@ -5579,6 +5619,8 @@ func (m *BoardMutation) Field(name string) (ent.Value, bool) {
 		return m.Description()
 	case board.FieldColor:
 		return m.Color()
+	case board.FieldIcon:
+		return m.Icon()
 	case board.FieldPosition:
 		return m.Position()
 	case board.FieldSectionID:
@@ -5626,6 +5668,8 @@ func (m *BoardMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldDescription(ctx)
 	case board.FieldColor:
 		return m.OldColor(ctx)
+	case board.FieldIcon:
+		return m.OldIcon(ctx)
 	case board.FieldPosition:
 		return m.OldPosition(ctx)
 	case board.FieldSectionID:
@@ -5702,6 +5746,13 @@ func (m *BoardMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetColor(v)
+		return nil
+	case board.FieldIcon:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIcon(v)
 		return nil
 	case board.FieldPosition:
 		v, ok := value.(int)
@@ -5923,6 +5974,9 @@ func (m *BoardMutation) ResetField(name string) error {
 		return nil
 	case board.FieldColor:
 		m.ResetColor()
+		return nil
+	case board.FieldIcon:
+		m.ResetIcon()
 		return nil
 	case board.FieldPosition:
 		m.ResetPosition()

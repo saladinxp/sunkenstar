@@ -66,6 +66,7 @@ templ BoardEditPage(p Page, d BoardEditData) {
 							}
 						</select>
 					}
+					@boardIconField(d.Form)
 					@boardSectionField(d.Sections, d.Form.Section, d.Errors)
 					@boardAccessField(d.Form, d.Errors)
 					@boardHoursField(d.Form, d.Errors)

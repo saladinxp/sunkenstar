@@ -346,6 +346,19 @@ func TestAPIBoards(t *testing.T) {
 		t.Error("游客的首页上还没有新建的版块")
 	}
 
+	if at(b, "icon") != "auto" {
+		t.Errorf("没给图标时应该是 auto：%v", at(b, "icon"))
+	}
+	if b = a.call(200, "PATCH", "/boards/movies", obj{"icon": "moon"}); at(b, "icon") != "moon" {
+		t.Error(b)
+	}
+	if b = a.call(200, "PATCH", "/boards/movies", obj{"icon": "auto"}); at(b, "icon") != "auto" {
+		t.Error(b)
+	}
+	if bad := a.call(422, "PATCH", "/boards/movies", obj{"icon": "nope"}); at(bad, "error", "fields", "icon") == nil {
+		t.Error(bad)
+	}
+
 	bad := a.call(422, "POST", "/boards", obj{"slug": "movies", "name": "电影"})
 	if at(bad, "error", "code") != "invalid" || at(bad, "error", "fields", "slug") == nil {
 		t.Error(bad)

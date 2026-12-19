@@ -1582,7 +1582,7 @@ func boardFormOf(b *ent.Board) views.BoardForm {
 		week = forum.DefaultWeek()
 	}
 	return views.BoardForm{
-		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Position: b.Position, Section: b.SectionID, Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView,
+		Slug: b.Slug, Name: b.Name, Description: b.Description, Color: b.Color, Icon: b.Icon, Position: b.Position, Section: b.SectionID, Anonymous: b.Anonymous, Help: b.Help, ReplyToView: b.ReplyToView,
 		View: string(b.ViewAccess), Thread: string(b.ThreadAccess), Reply: string(b.ReplyAccess),
 		MinLevel: b.MinLevel, MinDays: b.MinDays,
 		Hours: mode, Week: forum.WeekText(week),
@@ -1608,6 +1608,7 @@ func readBoardForm(r *http.Request) views.BoardForm {
 		Name:        r.PostFormValue("name"),
 		Description: r.PostFormValue("description"),
 		Color:       r.PostFormValue("color"),
+		Icon:        r.PostFormValue("icon"),
 		Position:    atoi(r.PostFormValue("position"), 0),
 		Section:     atoi(r.PostFormValue("section"), 0),
 		Anonymous:   r.PostFormValue("anonymous") == "1",
@@ -1625,7 +1626,7 @@ func readBoardForm(r *http.Request) views.BoardForm {
 
 func boardInput(f views.BoardForm) forum.BoardInput {
 	return forum.BoardInput{
-		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Position: f.Position, Section: f.Section, Anonymous: f.Anonymous, Help: f.Help, ReplyToView: f.ReplyToView,
+		Slug: f.Slug, Name: f.Name, Description: f.Description, Color: f.Color, Icon: f.Icon, Position: f.Position, Section: f.Section, Anonymous: f.Anonymous, Help: f.Help, ReplyToView: f.ReplyToView,
 		View: board.ViewAccess(f.View), Thread: board.ThreadAccess(f.Thread), Reply: board.ReplyAccess(f.Reply),
 		MinLevel: f.MinLevel, MinDays: f.MinDays,
 		Hours: f.Hours, Week: f.Week,

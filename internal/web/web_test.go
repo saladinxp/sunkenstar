@@ -686,7 +686,7 @@ func TestTideSidebar(t *testing.T) {
 	for _, want := range []string{
 		`id="tide-checkin"`, "<b>签到</b> <span>经验 +5</span>", `hx-target="#tide-checkin"`, "距 Lv2 浮光 还差 13 经验",
 		`class="tide-hot"`, `<a class="th-title" href="` + threadPath + `">这周最热闹的帖子</a>`, "1 条回复",
-		`class="tb-dot"`, `id="checkin-slot"`,
+		`class="b-ico"`, `id="checkin-slot"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("潮汐首页侧栏应有 %s", want)

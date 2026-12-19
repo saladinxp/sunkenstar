@@ -69,3 +69,72 @@ func TestSections(t *testing.T) {
 	res, _ = e.do(admin, "POST", "/admin/sections/"+id+"/delete", url.Values{}, nil)
 	expect(t, res, http.StatusNotFound)
 }
+
+// TestBoardIcon：没选图标的版块自动配一个，站长在后台或者用接口能换，乱填的当作自动。
+func TestBoardIcon(t *testing.T) {
+	e := newEnv(t)
+	admin := regUser(t, e, "阿猫")
+	ctx := context.Background()
+	icon := func() string {
+		t.Helper()
+		b, err := e.svc.BoardBySlug(ctx, "movies")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b.Icon
+	}
+	form := url.Values{"slug": {"movies"}, "name": {"电影"}, "color": {"red"}, "position": {"1"}}
+	res, _ := e.do(admin, "POST", "/admin/boards", form, nil)
+	expect(t, res, http.StatusSeeOther)
+	if icon() != "" {
+		t.Fatalf("没选图标时应该存空的（自动）：%q", icon())
+	}
+	b, _ := e.svc.BoardBySlug(ctx, "movies")
+	edit := "/admin/boards/" + strconv.Itoa(b.ID)
+	_, page := e.do(admin, "GET", edit, nil, nil)
+	contains(t, "修改版块", page, `name="icon" value="" checked`, `name="icon" value="moon"`, `title="月亮"`)
+
+	form.Set("icon", "moon")
+	res, _ = e.do(admin, "POST", edit, form, nil)
+	expect(t, res, http.StatusSeeOther)
+	if icon() != "moon" {
+		t.Fatalf("选了月亮，存的是 %q", icon())
+	}
+	_, page = e.do(admin, "GET", edit, nil, nil)
+	contains(t, "再打开时", page, `name="icon" value="moon" checked`)
+	form.Set("icon", `"><script>`)
+	res, _ = e.do(admin, "POST", edit, form, nil)
+	expect(t, res, http.StatusSeeOther)
+	if icon() != "" {
+		t.Fatalf("乱填的图标应该当作自动：%q", icon())
+	}
+}
+
+// TestTideSea：潮汐首页没有能画鲸鱼的今日卡时，顶上有一条横幅；版块页没有。
+func TestTideSea(t *testing.T) {
+	e := newEnv(t)
+	c := regUser(t, e, "阿猫")
+	ctx := context.Background()
+	admin, err := e.db.User.Query().First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const sea = `class="tide-sea"`
+	set := func(topics ...string) {
+		t.Helper()
+		if err := e.svc.SetDailyTopics(ctx, admin, topics); err != nil {
+			t.Fatal(err)
+		}
+		e.web.ForgetCaches()
+	}
+	set()
+	e.do(c, "GET", "/skin/tide?next=/", nil, nil) // 这个客户端不跟着跳转
+	_, page := e.do(c, "GET", "/", nil, nil)
+	contains(t, "没有今日卡", page, sea)
+	_, page = e.do(c, "GET", "/b/chat", nil, nil)
+	lacksText(t, "版块页", page, sea)
+	set("最近单曲循环的一首歌是什么？")
+	_, page = e.do(c, "GET", "/", nil, nil)
+	contains(t, "只有一张今日话题", page, "today-topic")
+	lacksText(t, "只有一张今日话题时鲸鱼画在那张卡上", page, sea)
+}

@@ -268,6 +268,9 @@ templ BoardsPage(p Page, d BoardsData) {
 						for _, b := range g.Boards {
 							<tr>
 								<td>
+									<span class={ "bd-ico", boardVar(b.Color) }>
+										@boardIcon(b)
+									</span>
 									<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
 									if b.Anonymous {
 										<span class="tag tag-anon">
@@ -326,6 +329,7 @@ templ BoardNewPage(p Page, d BoardsData) {
 					}
 				</select>
 			}
+			@boardIconField(d.Form)
 			@field("position", i18n.T(ctx, "admin.position"), "", "") {
 				<input id="position" name="position" type="number" value={ strconv.Itoa(d.Form.Position) }/>
 			}

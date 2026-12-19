@@ -2044,6 +2044,7 @@ func notesHTML(src string) string {
 // BoardForm 是新建版块表单的值。
 type BoardForm struct {
 	Slug, Name, Description, Color string
+	Icon                           string // 图标，空着是自动配
 	Position                       int
 	Section                        int // 分区，0 是没有
 	Anonymous                      bool
@@ -2364,16 +2365,6 @@ func brandSplit(name string) (head, tail string) {
 
 func brandHead(name string) string { h, _ := brandSplit(name); return h }
 func brandTail(name string) string { _, t := brandSplit(name); return t }
-
-// heroDate 是缪斯风格首页的大日期：日、月、年（两位）。页面上的 JS 会换成访客本地的日期。
-func heroDate() (day, month, year string) {
-	t := time.Now().UTC()
-	return t.Format("02"), t.Format("01"), t.Format("06")
-}
-
-func heroDay() string   { d, _, _ := heroDate(); return d }
-func heroMonth() string { _, m, _ := heroDate(); return m }
-func heroYear() string  { _, _, y := heroDate(); return y }
 
 // clockText 是状态栏上的时间，JS 接手后每秒更新。
 func clockText() string { return time.Now().UTC().Format("2006/01/02 15:04:05") }

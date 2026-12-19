@@ -29,6 +29,8 @@ type Board struct {
 	Description string `json:"description,omitempty"`
 	// Color holds the value of the "color" field.
 	Color string `json:"color,omitempty"`
+	// Icon holds the value of the "icon" field.
+	Icon string `json:"icon,omitempty"`
 	// Position holds the value of the "position" field.
 	Position int `json:"position,omitempty"`
 	// SectionID holds the value of the "section_id" field.
@@ -88,7 +90,7 @@ func (*Board) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case board.FieldID, board.FieldPosition, board.FieldSectionID, board.FieldMinLevel, board.FieldMinDays, board.FieldThreadCount:
 			values[i] = new(sql.NullInt64)
-		case board.FieldSlug, board.FieldName, board.FieldDescription, board.FieldColor, board.FieldViewAccess, board.FieldThreadAccess, board.FieldReplyAccess, board.FieldHours, board.FieldTags:
+		case board.FieldSlug, board.FieldName, board.FieldDescription, board.FieldColor, board.FieldIcon, board.FieldViewAccess, board.FieldThreadAccess, board.FieldReplyAccess, board.FieldHours, board.FieldTags:
 			values[i] = new(sql.NullString)
 		case board.FieldCreatedAt, board.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -148,6 +150,12 @@ func (_m *Board) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field color", values[i])
 			} else if value.Valid {
 				_m.Color = value.String
+			}
+		case board.FieldIcon:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field icon", values[i])
+			} else if value.Valid {
+				_m.Icon = value.String
 			}
 		case board.FieldPosition:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -285,6 +293,9 @@ func (_m *Board) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("color=")
 	builder.WriteString(_m.Color)
+	builder.WriteString(", ")
+	builder.WriteString("icon=")
+	builder.WriteString(_m.Icon)
 	builder.WriteString(", ")
 	builder.WriteString("position=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Position))

@@ -303,52 +303,58 @@ func init() {
 	board.DefaultColor = boardDescColor.Default.(string)
 	// board.ColorValidator is a validator for the "color" field. It is called by the builders before save.
 	board.ColorValidator = boardDescColor.Validators[0].(func(string) error)
+	// boardDescIcon is the schema descriptor for icon field.
+	boardDescIcon := boardFields[4].Descriptor()
+	// board.DefaultIcon holds the default value on creation for the icon field.
+	board.DefaultIcon = boardDescIcon.Default.(string)
+	// board.IconValidator is a validator for the "icon" field. It is called by the builders before save.
+	board.IconValidator = boardDescIcon.Validators[0].(func(string) error)
 	// boardDescPosition is the schema descriptor for position field.
-	boardDescPosition := boardFields[4].Descriptor()
+	boardDescPosition := boardFields[5].Descriptor()
 	// board.DefaultPosition holds the default value on creation for the position field.
 	board.DefaultPosition = boardDescPosition.Default.(int)
 	// boardDescSectionID is the schema descriptor for section_id field.
-	boardDescSectionID := boardFields[5].Descriptor()
+	boardDescSectionID := boardFields[6].Descriptor()
 	// board.DefaultSectionID holds the default value on creation for the section_id field.
 	board.DefaultSectionID = boardDescSectionID.Default.(int)
 	// boardDescAnonymous is the schema descriptor for anonymous field.
-	boardDescAnonymous := boardFields[6].Descriptor()
+	boardDescAnonymous := boardFields[7].Descriptor()
 	// board.DefaultAnonymous holds the default value on creation for the anonymous field.
 	board.DefaultAnonymous = boardDescAnonymous.Default.(bool)
 	// boardDescHelp is the schema descriptor for help field.
-	boardDescHelp := boardFields[7].Descriptor()
+	boardDescHelp := boardFields[8].Descriptor()
 	// board.DefaultHelp holds the default value on creation for the help field.
 	board.DefaultHelp = boardDescHelp.Default.(bool)
 	// boardDescReplyToView is the schema descriptor for reply_to_view field.
-	boardDescReplyToView := boardFields[8].Descriptor()
+	boardDescReplyToView := boardFields[9].Descriptor()
 	// board.DefaultReplyToView holds the default value on creation for the reply_to_view field.
 	board.DefaultReplyToView = boardDescReplyToView.Default.(bool)
 	// boardDescMinLevel is the schema descriptor for min_level field.
-	boardDescMinLevel := boardFields[12].Descriptor()
+	boardDescMinLevel := boardFields[13].Descriptor()
 	// board.DefaultMinLevel holds the default value on creation for the min_level field.
 	board.DefaultMinLevel = boardDescMinLevel.Default.(int)
 	// board.MinLevelValidator is a validator for the "min_level" field. It is called by the builders before save.
 	board.MinLevelValidator = boardDescMinLevel.Validators[0].(func(int) error)
 	// boardDescMinDays is the schema descriptor for min_days field.
-	boardDescMinDays := boardFields[13].Descriptor()
+	boardDescMinDays := boardFields[14].Descriptor()
 	// board.DefaultMinDays holds the default value on creation for the min_days field.
 	board.DefaultMinDays = boardDescMinDays.Default.(int)
 	// board.MinDaysValidator is a validator for the "min_days" field. It is called by the builders before save.
 	board.MinDaysValidator = boardDescMinDays.Validators[0].(func(int) error)
 	// boardDescHours is the schema descriptor for hours field.
-	boardDescHours := boardFields[14].Descriptor()
+	boardDescHours := boardFields[15].Descriptor()
 	// board.DefaultHours holds the default value on creation for the hours field.
 	board.DefaultHours = boardDescHours.Default.(string)
 	// board.HoursValidator is a validator for the "hours" field. It is called by the builders before save.
 	board.HoursValidator = boardDescHours.Validators[0].(func(string) error)
 	// boardDescTags is the schema descriptor for tags field.
-	boardDescTags := boardFields[15].Descriptor()
+	boardDescTags := boardFields[16].Descriptor()
 	// board.DefaultTags holds the default value on creation for the tags field.
 	board.DefaultTags = boardDescTags.Default.(string)
 	// board.TagsValidator is a validator for the "tags" field. It is called by the builders before save.
 	board.TagsValidator = boardDescTags.Validators[0].(func(string) error)
 	// boardDescThreadCount is the schema descriptor for thread_count field.
-	boardDescThreadCount := boardFields[16].Descriptor()
+	boardDescThreadCount := boardFields[17].Descriptor()
 	// board.DefaultThreadCount holds the default value on creation for the thread_count field.
 	board.DefaultThreadCount = boardDescThreadCount.Default.(int)
 	// board.ThreadCountValidator is a validator for the "thread_count" field. It is called by the builders before save.

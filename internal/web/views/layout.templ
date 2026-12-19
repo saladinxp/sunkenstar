@@ -295,7 +295,7 @@ templ ThemeMenu(p Page) {
 					<a href={ prefURL("skin", sk, p.Path) } class={ "skin-opt", "skin-opt-" + sk, templ.KV("on", sk == p.Skin && p.Pack == nil) } rel="nofollow">
 						<span class="skin-thumb" aria-hidden="true"><i></i><i></i><i></i></span>
 						<span class="skin-name">{ i18n.T(ctx, "skin."+sk) }</span>
-						<span class="skin-en">{ skinEN(sk) }</span>
+						<span class="skin-for">{ i18n.T(ctx, "skin.for."+sk) }</span>
 					</a>
 				}
 				for _, k := range p.Packs {

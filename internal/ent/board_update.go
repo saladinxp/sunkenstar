@@ -92,6 +92,20 @@ func (_u *BoardUpdate) SetNillableColor(v *string) *BoardUpdate {
 	return _u
 }
 
+// SetIcon sets the "icon" field.
+func (_u *BoardUpdate) SetIcon(v string) *BoardUpdate {
+	_u.mutation.SetIcon(v)
+	return _u
+}
+
+// SetNillableIcon sets the "icon" field if the given value is not nil.
+func (_u *BoardUpdate) SetNillableIcon(v *string) *BoardUpdate {
+	if v != nil {
+		_u.SetIcon(*v)
+	}
+	return _u
+}
+
 // SetPosition sets the "position" field.
 func (_u *BoardUpdate) SetPosition(v int) *BoardUpdate {
 	_u.mutation.ResetPosition()
@@ -408,6 +422,11 @@ func (_u *BoardUpdate) check() error {
 			return &ValidationError{Name: "color", err: fmt.Errorf(`ent: validator failed for field "Board.color": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Icon(); ok {
+		if err := board.IconValidator(v); err != nil {
+			return &ValidationError{Name: "icon", err: fmt.Errorf(`ent: validator failed for field "Board.icon": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ViewAccess(); ok {
 		if err := board.ViewAccessValidator(v); err != nil {
 			return &ValidationError{Name: "view_access", err: fmt.Errorf(`ent: validator failed for field "Board.view_access": %w`, err)}
@@ -483,6 +502,9 @@ func (_u *BoardUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Color(); ok {
 		_spec.SetField(board.FieldColor, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Icon(); ok {
+		_spec.SetField(board.FieldIcon, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Position(); ok {
 		_spec.SetField(board.FieldPosition, field.TypeInt, value)
@@ -663,6 +685,20 @@ func (_u *BoardUpdateOne) SetColor(v string) *BoardUpdateOne {
 func (_u *BoardUpdateOne) SetNillableColor(v *string) *BoardUpdateOne {
 	if v != nil {
 		_u.SetColor(*v)
+	}
+	return _u
+}
+
+// SetIcon sets the "icon" field.
+func (_u *BoardUpdateOne) SetIcon(v string) *BoardUpdateOne {
+	_u.mutation.SetIcon(v)
+	return _u
+}
+
+// SetNillableIcon sets the "icon" field if the given value is not nil.
+func (_u *BoardUpdateOne) SetNillableIcon(v *string) *BoardUpdateOne {
+	if v != nil {
+		_u.SetIcon(*v)
 	}
 	return _u
 }
@@ -996,6 +1032,11 @@ func (_u *BoardUpdateOne) check() error {
 			return &ValidationError{Name: "color", err: fmt.Errorf(`ent: validator failed for field "Board.color": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Icon(); ok {
+		if err := board.IconValidator(v); err != nil {
+			return &ValidationError{Name: "icon", err: fmt.Errorf(`ent: validator failed for field "Board.icon": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.ViewAccess(); ok {
 		if err := board.ViewAccessValidator(v); err != nil {
 			return &ValidationError{Name: "view_access", err: fmt.Errorf(`ent: validator failed for field "Board.view_access": %w`, err)}
@@ -1088,6 +1129,9 @@ func (_u *BoardUpdateOne) sqlSave(ctx context.Context) (_node *Board, err error)
 	}
 	if value, ok := _u.mutation.Color(); ok {
 		_spec.SetField(board.FieldColor, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.Icon(); ok {
+		_spec.SetField(board.FieldIcon, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Position(); ok {
 		_spec.SetField(board.FieldPosition, field.TypeInt, value)

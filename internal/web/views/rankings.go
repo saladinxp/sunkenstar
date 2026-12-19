@@ -29,6 +29,11 @@ type TodayData struct {
 	Sunk     *forum.Salvaged // 今日沉星，今天没有够格的帖子时为 nil
 }
 
+// whale 说今日看点里有没有能画鲸鱼的卡（潮汐风格）：今日沉星，或者只有一张卡。都没有时首页另外放一条横幅。
+func (d *TodayData) whale() bool {
+	return d != nil && (d.Sunk != nil || d.HasTopic != (d.Best != nil))
+}
+
 // TopicsForm 是后台"每日话题"区块：文本框里的内容（一行一个），已经保存了几个，今天轮到哪个。
 type TopicsForm struct {
 	Text     string
