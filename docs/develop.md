@@ -220,6 +220,8 @@ HTTPServer(("127.0.0.1", 9000), Hook).serve_forever()
 - **加一套配色**：`internal/theme/theme.go` 的 `Names` 加名字，`app.css` 照着别的写一组 `--l-*`（白天）和 `--d-*`（黑夜），`messages.go` 加名字。
 - **加一种风格**：`theme.go` 的 `Skins` 加名字，新建 `static/skin-<名字>.css`。风格能换布局：首页、列表这些模板里按 `p.Skin` 分开写，先照着 `skin-clean.css` 改一份看看。
 
+- **加一个版块图标**：`internal/forum/boardicon.go` 的 `BoardIcons` 加名字，想让它自动配上就在 `iconWords` 里加几个词；`internal/web/views/boardicon.go` 的 `iconPaths` 写 24×24 的描边路径，`messages.go` 加 `icon.<名字>`。
+
 ### 风格包
 
 风格包是盖在自带风格上面的一层样式：一个 `.css` 文件，站长在后台“站名和外观 → 风格包”传上去，访客就能在外观菜单里选，也能设成默认。先在那一页点“下载样板”，那个文件能直接装，照着改就行（源文件是 `internal/theme/sample-pack.css`）。
