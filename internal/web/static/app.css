@@ -3283,6 +3283,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .top .brand { gap: 6px; height: 26px; }
   .top .brand-text { height: 26px; }
   .top .brand > .mark { width: 26px; height: 26px; }
+  .top .brand > .site-logo { height: 26px; }
   .top .brand-name { font-size: 13px; letter-spacing: .05em; }
   .top .nav-link { font-size: 13px; }
   .top .nav { gap: 6px; }
@@ -3303,6 +3304,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .top .brand { gap: 5px; height: 22px; }
   .top .brand-text { height: 22px; }
   .top .brand > .mark { width: 22px; height: 22px; }
+  .top .brand > .site-logo { height: 22px; }
   .top .nav { gap: 4px; }
   .top .icon-btn { width: 30px; height: 30px; }
   .top .nav .btn-sm { padding-left: 8px; padding-right: 8px; }
