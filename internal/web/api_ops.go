@@ -48,7 +48,7 @@ var boardParams = []apiParam{
 }
 
 // pTag 是标签参数，写名字。
-func pTag(zh, en string) apiParam { return apiParam{name: "tag", kind: kindString, doc: bi{zh, en}} }
+func pTag(doc bi) apiParam { return apiParam{name: "tag", kind: kindString, doc: doc} }
 
 func enumOf[T ~string](xs []T) []string {
 	out := make([]string, len(xs))
@@ -141,7 +141,7 @@ var apiOps = []apiOp{
 		doc: bi{"列出主题，一页 30 个。", "List threads, 30 per page."},
 		params: []apiParam{
 			{name: "board", kind: kindString, doc: bi{"只看这个版块：slug 或者编号；不填是全站", "Only this board: slug or ID; all boards by default"}},
-			pTag("只看这个标签的（写名字），要和 board 一起用", "Only threads with this tag (its name); needs board"),
+			pTag(bi{"只看这个标签的（写名字），要和 board 一起用", "Only threads with this tag (its name); needs board"}),
 			{name: "sort", kind: kindString, enum: []string{"active", "new", "hot", "featured", "help", "solved"}, doc: bi{"active 最近有人回的在前（默认），new 新发的在前，hot 热门，featured 精华，help 等着解决的求助，solved 解决了的求助", "active: latest reply first (default); new: newest first; hot; featured; help: open help requests; solved"}},
 			pPage,
 		},
@@ -171,7 +171,7 @@ var apiOps = []apiOp{
 			{name: "board", kind: kindString, required: true, doc: bi{"发在哪个版块：slug 或者编号", "Board: slug or ID"}},
 			{name: "title", kind: kindString, required: true, doc: bi{"标题，2 到 120 个字", "Title, 2 to 120 characters"}},
 			pBody,
-			pTag("标签的名字，list_boards 里每个版块的 tags 是能选的；tag_required 的版块必须选", "Tag name, one of the board's tags in list_boards; required when tag_required is true"),
+			pTag(bi{"标签的名字，list_boards 里每个版块的 tags 是能选的；tag_required 的版块必须选", "Tag name, one of the board's tags in list_boards; required when tag_required is true"}),
 			{name: "help", kind: kindBool, doc: bi{"发成求助帖", "Post it as a help request"}},
 			{name: "poll_question", kind: kindString, doc: bi{"带一个投票：问题", "Attach a poll: the question"}},
 			{name: "poll_options", kind: kindStrings, doc: bi{"投票的选项，一组字符串", "Poll options, an array of strings"}},
@@ -197,7 +197,7 @@ var apiOps = []apiOp{
 			{name: "pinned", kind: kindBool, doc: bi{"置顶", "Pinned"}},
 			{name: "locked", kind: kindBool, doc: bi{"锁定，锁了就不能回", "Locked: no more replies"}},
 			{name: "featured", kind: kindBool, doc: bi{"精华", "Featured"}},
-			pTag("换成哪个标签（写名字），空的是去掉", "Change its tag (by name); empty removes it"),
+			pTag(bi{"换成哪个标签（写名字），空的是去掉", "Change its tag (by name); empty removes it"}),
 			{name: "board", kind: kindString, doc: bi{"移到哪个版块：slug 或者编号。那边有同名的标签就留着，没有就去掉", "Move to this board: slug or ID. The tag is kept only if that board has one with the same name"}},
 		},
 		run: apiUpdateThread,

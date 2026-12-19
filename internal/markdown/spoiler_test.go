@@ -56,6 +56,7 @@ func TestSpoilerBlock(t *testing.T) {
 			"<p>前面</p>\n" + open + "第 3 集 &lt;b&gt;</summary>\n<blockquote>\n<p>引用</p>\n</blockquote>\n<ul>\n<li>a</li>\n</ul>\n</details>\n<p>后面</p>"},
 		{"没有标题、没有结束", ":::spoiler\nx\n\ny", open + "</summary>\n<p>x</p>\n<p>y</p>\n</details>"},
 		{"中文写法", "::: 剧透 结局\nx\n:::", open + "结局</summary>\n<p>x</p>\n</details>"},
+		{"繁体写法", ":::劇透 結局\nx\n:::", open + "結局</summary>\n<p>x</p>\n</details>"},
 		{"套着写，里外一样多", ":::spoiler 外\n:::spoiler 内\nx\n:::\ny\n:::\nz",
 			open + "外</summary>\n" + open + "内</summary>\n<p>x</p>\n</details>\n<p>y</p>\n</details>\n<p>z</p>"},
 		{"套着写，里面忘了结束", "::::spoiler 外\n:::spoiler 内\nx\n::::\nz",

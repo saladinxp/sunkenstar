@@ -473,9 +473,9 @@ templ topicSide(d ThreadData) {
 // ModBar 是版主在帖子页标题区看到的操作：置顶、加精、锁定、移动，收在右上角的"版务"菜单里。删除主题用 1 楼的"删除"。
 templ ModBar(d ThreadData) {
 	<details class="mod-bar act-menu">
-		<summary class="btn btn-ghost btn-sm">
+		<summary class="btn btn-ghost btn-sm" title={ i18n.T(ctx, "mod.bar") }>
 			<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg>
-			{ i18n.T(ctx, "mod.bar") }
+			<span class="mod-bar-t">{ i18n.T(ctx, "mod.bar") }</span>
 		</summary>
 		<div class="mod-pop">
 			<form method="post" action={ modURL(d.Thread.ID) }>

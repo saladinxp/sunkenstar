@@ -768,7 +768,7 @@
     var v = ta.value, sel = selection(ta), from = v.lastIndexOf("\n", sel[0] - 1) + 1, to = v.indexOf("\n", sel[1]);
     if (sel[0] === 0) from = 0;
     if (to < 0) to = v.length;
-    var had = v.slice(0, from).match(/(?:^|\n)(:{3,}(?:center|居中)\n)$/i), end = v.slice(to).match(/^\n:{3,}(?=\n|$)/);
+    var had = v.slice(0, from).match(/(?:^|\n)(:{3,}(?:center|居中|置中)\n)$/i), end = v.slice(to).match(/^\n:{3,}(?=\n|$)/);
     if (had && end) { // 已经居中了：去掉
       replaceRange(ta, from - had[1].length, to + end[0].length, v.slice(from, to), from - had[1].length, to - had[1].length);
       return;

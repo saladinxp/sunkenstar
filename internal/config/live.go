@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/update"
 )
 
@@ -270,8 +271,8 @@ func (c *Config) checkLive() error {
 	if !update.ValidMode(c.Update) {
 		return fmt.Errorf("%s 不支持 %q（可选 %s）", KeyUpdate, c.Update, strings.Join(update.Modes, "、"))
 	}
-	if c.Lang != "zh-CN" && c.Lang != "en" {
-		return fmt.Errorf("不支持的语言 %q（可选 zh-CN 或 en）", c.Lang)
+	if !i18n.Valid(c.Lang) {
+		return fmt.Errorf("不支持的语言 %q（可选 zh-CN、zh-TW 或 en）", c.Lang)
 	}
 	return c.locate()
 }

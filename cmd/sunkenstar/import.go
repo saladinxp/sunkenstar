@@ -92,7 +92,10 @@ func importCmd(args []string) error {
 	}
 
 	opt := importer.Options{Version: version.Version, BaseURL: oldURL, AllBoards: allBoards, Progress: importProgress}
-	if cfg.Lang == "en" {
+	switch cfg.Lang {
+	case "zh-TW":
+		opt.GuestName, opt.FallbackBoard, opt.Untitled, opt.EmptyBody, opt.Attachment = "訪客", "舊帖", "無標題", "（沒有內容）", "附件"
+	case "en":
 		opt.GuestName, opt.FallbackBoard, opt.Untitled, opt.EmptyBody, opt.Attachment = "Guest", "Archive", "Untitled", "(empty)", "Attachment"
 	}
 	fmt.Printf("从 %s 导入（只读，不会改旧库）\n", kind)

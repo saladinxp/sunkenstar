@@ -142,6 +142,9 @@ func TestLiveRefuses(t *testing.T) {
 			t.Errorf("%s：不该通过 %+v", name, n)
 		}
 	}
+	if n, err := c.With([]Setting{{KeyLang, "zh-TW"}}); err != nil || n.Lang != "zh-TW" {
+		t.Errorf("繁体中文：%v", err)
+	}
 	if err := c.Save("SUNKENSTAR_DB_DSN"); err == nil {
 		t.Error("别的设置不能从这里存")
 	}

@@ -255,9 +255,12 @@ func TestPrompt(t *testing.T) {
 	if strings.Contains(p, "<rules>") || strings.Contains(p, `"rule"`) || !strings.Contains(p, "用中文写") {
 		t.Errorf("没写规矩：%s", p)
 	}
-	p = prompt(Rules{Notes: "二手版以外不许卖东西", English: true})
+	p = prompt(Rules{Notes: "二手版以外不许卖东西", Lang: "en"})
 	if !strings.Contains(p, "<rules>\n二手版以外不许卖东西\n</rules>") || !strings.Contains(p, `"rule"`) || !strings.Contains(p, "用英文写") {
 		t.Errorf("写了规矩：%s", p)
+	}
+	if p = prompt(Rules{Lang: "zh-TW"}); !strings.Contains(p, "用繁体中文写") {
+		t.Errorf("繁体的站：%s", p)
 	}
 	long := strings.Repeat("前", 5000) + strings.Repeat("中", 5000) + "结尾的广告"
 	s := shorten(long, maxBody)

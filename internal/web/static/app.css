@@ -147,6 +147,12 @@
   --num: var(--display);   /* 大数字用的字体 */
   --num-weight: 300;
 }
+/* 繁体页面用台湾字形的字体：同一个字两边写法不一样（"骨""角""過"），拿简体字体显示会很别扭 */
+:root:lang(zh-TW) {
+  --sans: "Noto Sans TC", "Inter Tight", Inter, system-ui, -apple-system, "Segoe UI", "PingFang TC", "Hiragino Sans TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans SC", sans-serif;
+  --display: Sora, "Inter Tight", "Noto Sans TC", system-ui, -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", monospace;
+}
 
 /* ---------- 基础 ---------- */
 
@@ -907,6 +913,7 @@ a:hover > .img-held, a:focus-visible > .img-held { border-color: var(--accent); 
 .spoiler-box > summary::-webkit-details-marker { display: none; }
 .spoiler-box > summary::before { content: "Spoiler"; flex: none; padding: 0 7px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 78%, var(--card)); color: var(--card); font-size: 12px; line-height: 1.75; }
 :lang(zh) .spoiler-box > summary::before { content: "剧透"; }
+:lang(zh-TW) .spoiler-box > summary::before { content: "劇透"; }
 .spoiler-box > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 3px 0 auto; border: solid var(--ink-3); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .spoiler-box[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
 .spoiler-box > summary:hover { color: var(--ink); }
@@ -3189,7 +3196,11 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .topic-hero { padding: 22px 18px 18px; }
   .topic-title { font-size: 22px; }
   .post { grid-template-columns: 34px minmax(0, 1fr); gap: 11px; padding: 14px 14px 13px; }
+  /* 手机上"版务"只剩图标，标题上面那行两边也让开：不然会压住版块名和帖子编号（英文的 Moderation 更长） */
   .mod-bar { top: 10px; right: 10px; }
+  .mod-bar > summary { padding: 7px 8px; }
+  .mod-bar-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .topic-hero:has(> .mod-bar) .topic-kicker { padding: 0 24px; }
   .post > .av { width: 34px; height: 34px; font-size: 14px; }
   .reply { padding: 14px; }
   .reply-in { grid-template-columns: minmax(0, 1fr); }

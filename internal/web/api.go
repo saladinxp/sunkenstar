@@ -156,14 +156,14 @@ const (
 	kindStrings apiKind = "array" // 一组字符串
 )
 
-// bi 是一句说明的中文和英文。
+// bi 是一句说明的中文和英文。繁体照中文生成（tools/zhtw），所以要写成写死的文字。
 type bi [2]string
 
 func (b bi) in(ctx context.Context) string {
 	if i18n.Lang(ctx) == i18n.EN {
 		return b[1]
 	}
-	return b[0]
+	return i18n.Text(ctx, b[0])
 }
 
 // apiParam 是一个参数。地址里写着 {名字} 的从地址里取，别的：GET 从问号后面取，其余从请求的 JSON 里取。

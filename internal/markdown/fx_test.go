@@ -13,6 +13,7 @@ func TestFX(t *testing.T) {
 		{"[大]{big red}", `<span class="fx-red fx-big">大</span>`},
 		{"[大]{ 红 特大 彩虹 }", `<span class="fx-red fx-huge fx-rainbow">大</span>`},
 		{"[x]{RED}", `<span class="fx-red">x</span>`},
+		{"[大]{ 紅色 特大 發光 }[粗]{粗體}[線]{底線}", `<span class="fx-red fx-huge fx-glow">大</span><strong>粗</strong><u>線</u>`},
 		{"[x]{red blue}", `<span class="fx-blue">x</span>`}, // 同一组后面的算数
 		{"[**粗** *斜* `a]{red}` ||x||]{blue}", `<span class="fx-blue"><strong>粗</strong> <em>斜</em> <code>a]{red}</code> ` + sp + `x</span></span>`},
 		{"**[x]{red}**", `<strong><span class="fx-red">x</span></strong>`},
@@ -85,6 +86,9 @@ func TestCenter(t *testing.T) {
 	want := "<div class=\"fx-center\">\n<h1>标题</h1>\n<p><span class=\"fx-red\">红</span></p>\n</div>\n<p>后面</p>\n"
 	if err != nil || got != want {
 		t.Errorf("得到 %s\n应为 %s", got, want)
+	}
+	if tw, _ := Render(":::置中\n# 标题\n[红]{紅}\n:::\n后面"); tw != want {
+		t.Errorf("繁体写法得到 %s", tw)
 	}
 	if HasSpoiler(":::居中\nx\n:::") || WritesReplyOnly(":::center\nx\n:::") {
 		t.Error("居中不是剧透，也不是回复可见")

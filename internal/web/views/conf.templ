@@ -274,7 +274,7 @@ templ s3Guide() {
 				<tbody>
 					for _, g := range storageGuide {
 						<tr>
-							<td class="s3-who">{ g[0] }</td>
+							<td class="s3-who">{ i18n.Text(ctx, g[0]) }</td>
 							<td>
 								if g[1] == "" {
 									{ i18n.T(ctx, "s3.empty") }
@@ -354,8 +354,9 @@ templ localeForm(d LocaleData) {
 		<div class="mail-login">
 			@field("lc-lang", i18n.T(ctx, "locale.lang"), confLockHint(ctx, d.LangLocked, i18n.T(ctx, "locale.lang_hint")), errText(ctx, d.Form.Errors, "lang")) {
 				<select id="lc-lang" name="lang" disabled?={ d.LangLocked != "" }>
-					<option value="zh-CN" selected?={ d.Form.V["lang"] != "en" }>中文</option>
-					<option value="en" selected?={ d.Form.V["lang"] == "en" }>English</option>
+					for _, l := range i18n.Supported {
+						<option value={ l.Code } selected?={ l.Code == d.Form.V["lang"] }>{ l.Name }</option>
+					}
 				</select>
 			}
 			@field("lc-zone", i18n.T(ctx, "locale.zone"), confLockHint(ctx, d.ZoneLocked, i18n.T(ctx, "locale.zone_hint", d.Now.Format("01-02 15:04"))), errText(ctx, d.Form.Errors, "timezone")) {

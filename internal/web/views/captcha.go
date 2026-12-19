@@ -2,6 +2,7 @@ package views
 
 import (
 	"context"
+	"strings"
 
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -28,8 +29,5 @@ func captchaKind(kind string) string {
 
 // captchaLang 是验证框用的语言：跟着页面走。
 func captchaLang(ctx context.Context) string {
-	if i18n.Lang(ctx) == "en" {
-		return "en"
-	}
-	return "zh-cn"
+	return strings.ToLower(i18n.Lang(ctx))
 }

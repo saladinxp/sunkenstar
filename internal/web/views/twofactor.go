@@ -75,9 +75,10 @@ func recoveryText(ctx context.Context, p Page, codes []string) string {
 // deviceName 从浏览器标识里认出浏览器和系统，比如"Chrome · Windows"。认不出来的显示"未知设备"。
 func deviceName(ctx context.Context, ua string) string {
 	b, o := matchUA(ua, browsers), matchUA(ua, systems)
-	if en := browsersEN[b]; en != "" && i18n.Lang(ctx) != i18n.ZH {
+	if en := browsersEN[b]; en != "" && !i18n.Chinese(ctx) {
 		b = en
 	}
+	b = i18n.Text(ctx, b)
 	switch {
 	case b != "" && o != "":
 		return b + " · " + o

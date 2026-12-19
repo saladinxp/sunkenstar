@@ -229,17 +229,17 @@ func (s *Service) Board(ctx context.Context, id int) (*ent.Board, error) {
 	return b, err
 }
 
-type defaultBoard struct{ slug, color, zhName, zhDesc, enName, enDesc string }
+type defaultBoard struct{ slug, color, zhName, zhDesc, twName, twDesc, enName, enDesc string }
 
 var defaultBoards = []defaultBoard{
-	{"chat", "red", "闲聊灌水", "想到什么说什么", "Off-topic", "Whatever's on your mind"},
-	{"melon", "green", "吃瓜", "瓜田里的大事小事", "Gossip", "Drama, big and small"},
-	{"games", "blue", "游戏", "开黑、攻略、吐槽", "Games", "Squads, guides and rants"},
-	{"screen", "plum", "影视", "电影、剧集、动画", "Movies & TV", "Films, shows and anime"},
-	{"meta", "ink", "站务", "建议、反馈、公告", "Meta", "Feedback and announcements"},
+	{"chat", "red", "闲聊灌水", "想到什么说什么", "閒聊灌水", "想到什麼說什麼", "Off-topic", "Whatever's on your mind"},
+	{"melon", "green", "吃瓜", "瓜田里的大事小事", "吃瓜", "瓜田裡的大事小事", "Gossip", "Drama, big and small"},
+	{"games", "blue", "游戏", "开黑、攻略、吐槽", "遊戲", "組隊、攻略、吐槽", "Games", "Squads, guides and rants"},
+	{"screen", "plum", "影视", "电影、剧集、动画", "影視", "電影、影集、動畫", "Movies & TV", "Films, shows and anime"},
+	{"meta", "ink", "站务", "建议、反馈、公告", "站務", "建議、回饋、公告", "Meta", "Feedback and announcements"},
 }
 
-// EnsureDefaultBoards 在一个版块都没有时创建默认版块。lang 决定默认版块用中文还是英文。
+// EnsureDefaultBoards 在一个版块都没有时创建默认版块。lang 决定默认版块用简体、繁体还是英文。
 func (s *Service) EnsureDefaultBoards(ctx context.Context, lang string) error {
 	exists, err := s.db.Board.Query().Exist(ctx)
 	if err != nil || exists {
@@ -247,7 +247,10 @@ func (s *Service) EnsureDefaultBoards(ctx context.Context, lang string) error {
 	}
 	for i, d := range defaultBoards {
 		name, desc := d.zhName, d.zhDesc
-		if lang == "en" {
+		switch lang {
+		case "zh-TW":
+			name, desc = d.twName, d.twDesc
+		case "en":
 			name, desc = d.enName, d.enDesc
 		}
 		if _, err := s.CreateBoard(ctx, d.slug, name, desc, d.color, (i+1)*10); err != nil {

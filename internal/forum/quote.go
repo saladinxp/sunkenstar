@@ -29,7 +29,7 @@ var (
 	quoteImageRe   = regexp.MustCompile(`!\[[^\]\n]*\]\([^)\n]*\)`)
 	quoteLinkRe    = regexp.MustCompile(`\[([^\]\n]*)\]\([^)\n]*\)`)
 	quoteHeadingRe = regexp.MustCompile(`^#{1,6}\s+`)
-	quoteFenceRe   = regexp.MustCompile(`^:{3,}\s*(?i:center|居中)?$`) // 居中的一段的头尾（剧透的在 maskedBody 里就没有了）
+	quoteFenceRe   = regexp.MustCompile(`^:{3,}\s*(?i:center|居中|置中)?$`) // 居中的一段的头尾（剧透的在 maskedBody 里就没有了）
 	quoteRuleRe    = regexp.MustCompile(`^(?:[-*_=]\s*){3,}$|^=+$`)
 	quoteTableRe   = regexp.MustCompile(`^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$`)
 )

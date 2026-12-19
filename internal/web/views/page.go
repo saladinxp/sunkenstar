@@ -2253,9 +2253,13 @@ func itoa(n int) string { return strconv.Itoa(n) }
 
 // fmtNum 把大数字缩短：中文 1.2万，英文 1.2k。
 func fmtNum(ctx context.Context, n int) string {
-	if i18n.Lang(ctx) == i18n.ZH {
+	if i18n.Chinese(ctx) {
 		if n >= 10000 {
-			return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/10000), ".0") + "万"
+			wan := "万"
+			if i18n.Lang(ctx) == i18n.TW {
+				wan = "萬"
+			}
+			return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/10000), ".0") + wan
 		}
 		return strconv.Itoa(n)
 	}

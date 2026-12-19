@@ -164,7 +164,7 @@ func choiceText(ctx context.Context, key, q string, opts []string) string {
 	s := strings.Join(opts, " / ")
 	if q != "" {
 		s = q + "：" + s
-		if i18n.Lang(ctx) != "zh-CN" {
+		if !i18n.Chinese(ctx) {
 			s = strings.Replace(s, "：", ": ", 1)
 		}
 	}

@@ -1,6 +1,6 @@
 package i18n
 
-var catalogs = map[string]map[string]string{ZH: zh, EN: en}
+var catalogs = map[string]map[string]string{ZH: zh, TW: tw, EN: en}
 
 var zh = map[string]string{
 	"site.name": "沉星",

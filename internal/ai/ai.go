@@ -114,8 +114,8 @@ type Post struct {
 
 // Rules 是判断时另外要知道的。
 type Rules struct {
-	Notes   string // 站长写的"站里的规矩"，可以没有
-	English bool   // 理由用英文写，不然用中文
+	Notes string // 站长写的"站里的规矩"，可以没有
+	Lang  string // 理由用什么语言写：en 是英文，zh-TW 是繁体，别的都是简体
 }
 
 // 判断的结果。

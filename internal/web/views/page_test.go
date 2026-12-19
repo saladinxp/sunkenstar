@@ -1,11 +1,31 @@
 package views
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/i18n"
 )
+
+func TestFmtNum(t *testing.T) {
+	for _, c := range []struct {
+		n          int
+		zh, tw, en string
+	}{
+		{999, "999", "999", "999"},
+		{1200, "1200", "1200", "1.2k"},
+		{10000, "1万", "1萬", "10k"},
+		{12600, "1.3万", "1.3萬", "12.6k"},
+	} {
+		for lang, want := range map[string]string{i18n.ZH: c.zh, i18n.TW: c.tw, i18n.EN: c.en} {
+			if got := fmtNum(i18n.WithLang(context.Background(), lang), c.n); got != want {
+				t.Errorf("%s 的 %d：%q，应为 %q", lang, c.n, got, want)
+			}
+		}
+	}
+}
 
 func TestBrandSplit(t *testing.T) {
 	for _, c := range []struct{ in, head, tail string }{

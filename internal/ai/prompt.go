@@ -42,8 +42,11 @@ func prompt(r Rules) string {
 		kinds = `"ok"、"spam" 或 "rule"`
 	}
 	lang := "中文"
-	if r.English {
+	switch r.Lang {
+	case "en":
 		lang = "英文"
+	case "zh-TW":
+		lang = "繁体中文"
 	}
 	b.WriteString("\n只回一个 JSON，不要写别的：{\"reason\": \"用" + lang + "写一句话说明为什么，不超过 40 个字\", \"verdict\": " + kinds + "}")
 	return b.String()

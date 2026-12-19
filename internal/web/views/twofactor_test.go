@@ -40,6 +40,10 @@ func TestDeviceName(t *testing.T) {
 			t.Errorf("%q：是不是手机认错了", c.ua)
 		}
 	}
+	// 名字里有中文的，繁体页面上写繁体
+	if got := deviceName(i18n.WithLang(context.Background(), "zh-TW"), "Mozilla/5.0 (Linux; U; Android 14; zh-cn) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/123.0 MQQBrowser/15.0 Mobile Safari/537.36"); got != "QQ 瀏覽器 · Android" {
+		t.Errorf("繁体：%q", got)
+	}
 	for zh := range browsersEN {
 		if !strings.ContainsFunc(zh, func(r rune) bool { return r > 0x2e80 }) {
 			t.Errorf("%q 不用翻译", zh)

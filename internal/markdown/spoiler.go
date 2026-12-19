@@ -121,7 +121,7 @@ func (spoilerParser) Parse(_ ast.Node, block text.Reader, pc parser.Context) ast
 	return d
 }
 
-var spoilerOpen = regexp.MustCompile(`^(:{3,})[ \t]*(?i:(spoiler|剧透)|(center|居中)|hide|回复可见)(?:[ \t]+(.*))?$`)
+var spoilerOpen = regexp.MustCompile(`^(:{3,})[ \t]*(?i:(spoiler|剧透|劇透)|(center|居中|置中)|hide|回复可见|回覆可見)(?:[ \t]+(.*))?$`)
 
 const maxSpoilerDepth = 8 // 折叠块最多套几层，再多的不认：正常用不到，套几千层会把服务器拖慢
 

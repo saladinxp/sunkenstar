@@ -18,6 +18,7 @@ import (
 
 	"sunkenstar/internal/ai"
 	"sunkenstar/internal/db"
+	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/mail"
 	"sunkenstar/internal/s3"
 	"sunkenstar/internal/sms"
@@ -35,7 +36,7 @@ type Config struct {
 	SiteName string
 	SiteDesc string
 	BaseURL  string // 对外访问地址，例如 https://forum.example.com 或装在子路径下的 https://example.com/forum（结尾没有 /）；用于生成链接和跨站请求防护
-	Lang     string // 默认界面语言：zh-CN 或 en
+	Lang     string // 默认界面语言：zh-CN、zh-TW 或 en
 	Skin     string // 默认风格，访客可以自己换
 	Theme    string // 默认配色，访客可以自己换
 
@@ -327,7 +328,7 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	fs.StringVar(&c.SiteName, "site-name", env("SUNKENSTAR_SITE_NAME", ""), "站点名称，留空时按访客语言显示默认名 (SUNKENSTAR_SITE_NAME)")
 	fs.StringVar(&c.SiteDesc, "site-desc", env("SUNKENSTAR_SITE_DESC", ""), "站点简介 (SUNKENSTAR_SITE_DESC)")
 	fs.StringVar(&c.BaseURL, "base-url", env("SUNKENSTAR_BASE_URL", ""), "对外访问地址 (SUNKENSTAR_BASE_URL)")
-	fs.StringVar(&c.Lang, "lang", env("SUNKENSTAR_LANG", "zh-CN"), "默认语言：zh-CN 或 en (SUNKENSTAR_LANG)")
+	fs.StringVar(&c.Lang, "lang", env("SUNKENSTAR_LANG", "zh-CN"), "默认语言：zh-CN、zh-TW（繁体）或 en (SUNKENSTAR_LANG)")
 	fs.StringVar(&c.Skin, "skin", env("SUNKENSTAR_SKIN", theme.DefaultSkin), "默认风格："+strings.Join(theme.Skins, "、")+" (SUNKENSTAR_SKIN)")
 	fs.StringVar(&c.Theme, "theme", env("SUNKENSTAR_THEME", theme.Default), "默认配色："+strings.Join(theme.Names, "、")+" (SUNKENSTAR_THEME)")
 	proxies := fs.String("trusted-proxies", env("SUNKENSTAR_TRUSTED_PROXIES", "127.0.0.1/8,::1/128"), "信任的反向代理地址段，逗号分隔 (SUNKENSTAR_TRUSTED_PROXIES)")
@@ -503,8 +504,8 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 			return nil, fmt.Errorf("SUNKENSTAR_UPDATE_URL 格式不对：%q", c.UpdateURL)
 		}
 	}
-	if c.Lang != "zh-CN" && c.Lang != "en" {
-		return nil, fmt.Errorf("不支持的语言 %q（可选 zh-CN 或 en）", c.Lang)
+	if !i18n.Valid(c.Lang) {
+		return nil, fmt.Errorf("不支持的语言 %q（可选 zh-CN、zh-TW 或 en）", c.Lang)
 	}
 	if c.BaseURL != "" {
 		base, err := ParseBaseURL(c.BaseURL)

@@ -197,7 +197,7 @@ func (s *Server) checkOne(ctx context.Context, conn *aiConn, it *forum.CheckItem
 
 func (s *Server) aiRules(ctx context.Context) (ai.Rules, error) {
 	set, err := s.svc.AISettings(ctx)
-	return ai.Rules{Notes: set.Notes, English: s.ext().cfg.Lang == "en"}, err
+	return ai.Rules{Notes: set.Notes, Lang: s.ext().cfg.Lang}, err
 }
 
 // restAI 是没问到：记下为什么（后台看得到），歇一阵再来。问的时候换了设置的不算，新的那家马上接着问。
@@ -425,7 +425,7 @@ func (s *Server) aiTest(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		rules.English = i18n.Lang(ctx) == i18n.EN
+		rules.Lang = i18n.Lang(ctx)
 		c, cancel := context.WithTimeout(ctx, aiTryTimeout)
 		defer cancel()
 		v, err := conn.client.Check(c, rules, ai.Post{Body: res.Text})
@@ -459,7 +459,7 @@ func (s *Server) tryAI(ctx context.Context, conn *aiConn) string {
 	c, cancel := context.WithTimeout(ctx, aiTryTimeout)
 	defer cancel()
 	for _, x := range aiSamples {
-		v, err := conn.client.Check(c, ai.Rules{English: i18n.Lang(ctx) == i18n.EN}, x.post)
+		v, err := conn.client.Check(c, ai.Rules{Lang: i18n.Lang(ctx)}, x.post)
 		if err != nil {
 			s.log.Warn("试着问 AI 没成功", "provider", conn.set.Provider, "err", err)
 			return aiErr(ctx, err)

@@ -19,10 +19,11 @@ LDFLAGS := -s -w \
 
 all: generate vet test build
 
-## generate：重新生成 templ 模板和 Ent 代码（改了 *.templ 或 ent/schema 之后运行）
+## generate：重新生成 templ 模板、Ent 代码和繁体文案（改了 *.templ、ent/schema 或 messages.go 之后运行）
 generate:
 	go tool templ generate -path internal
 	go generate ./internal/ent
+	go run ./tools/zhtw
 
 ## notices：重新生成第三方组件的许可证清单（升级、增减依赖以后运行）
 notices:
