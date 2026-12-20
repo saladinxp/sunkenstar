@@ -166,7 +166,7 @@ a.av:hover { color: var(--accent); }
 .tr-nums { align-items: center; min-width: 0; }
 .tr-count { justify-content: center; min-width: 0; font-size: 13px; }
 .tr-count:not(.zero) { color: var(--accent-ink); font-weight: 600; }
-.tr-count.zero { color: var(--mute); opacity: .85; }
+.tr-count.zero { color: var(--mute); opacity: 1; }
 .tr-last { display: flex; flex-direction: column; align-items: flex-end; margin: 0; color: var(--mute); font-size: 12px; line-height: 1.6; text-align: right; }
 .tr-last a { max-width: 100%; overflow: hidden; color: var(--ink-2); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 

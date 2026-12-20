@@ -101,7 +101,13 @@ func (s *Server) siteSave(w http.ResponseWriter, r *http.Request) {
 		s.renderSiteAdmin(w, r, http.StatusInternalServerError, func(d *views.SiteData) { d.Form, d.Color, d.SaveErr = form, look.Color, err.Error() })
 		return
 	}
-	if err := s.svc.SetLook(r.Context(), currentUser(r.Context()), look); err != nil {
+	s.lookMu.Lock()
+	color := look.Color
+	look = s.look(r.Context()) // 重新读一遍：前面检查的时候别人可能刚改了 logo、样式
+	look.Color = color
+	err = s.svc.SetLook(r.Context(), currentUser(r.Context()), look)
+	s.lookMu.Unlock()
+	if err != nil {
 		s.handleErr(w, r, err)
 		return
 	}

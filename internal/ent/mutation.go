@@ -33511,6 +33511,12 @@ type ThreadMutation struct {
 	video_title         *string
 	video_author        *string
 	video_cover_for     *string
+	image_url           *string
+	image_thumb         *string
+	image_count         *int
+	addimage_count      *int
+	image_todo          *int
+	addimage_todo       *int
 	is_poll             *bool
 	is_wager            *bool
 	help                *int
@@ -34620,6 +34626,190 @@ func (m *ThreadMutation) OldVideoCoverFor(ctx context.Context) (v string, err er
 // ResetVideoCoverFor resets all changes to the "video_cover_for" field.
 func (m *ThreadMutation) ResetVideoCoverFor() {
 	m.video_cover_for = nil
+}
+
+// SetImageURL sets the "image_url" field.
+func (m *ThreadMutation) SetImageURL(s string) {
+	m.image_url = &s
+}
+
+// ImageURL returns the value of the "image_url" field in the mutation.
+func (m *ThreadMutation) ImageURL() (r string, exists bool) {
+	v := m.image_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageURL returns the old "image_url" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldImageURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageURL: %w", err)
+	}
+	return oldValue.ImageURL, nil
+}
+
+// ResetImageURL resets all changes to the "image_url" field.
+func (m *ThreadMutation) ResetImageURL() {
+	m.image_url = nil
+}
+
+// SetImageThumb sets the "image_thumb" field.
+func (m *ThreadMutation) SetImageThumb(s string) {
+	m.image_thumb = &s
+}
+
+// ImageThumb returns the value of the "image_thumb" field in the mutation.
+func (m *ThreadMutation) ImageThumb() (r string, exists bool) {
+	v := m.image_thumb
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageThumb returns the old "image_thumb" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldImageThumb(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageThumb is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageThumb requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageThumb: %w", err)
+	}
+	return oldValue.ImageThumb, nil
+}
+
+// ResetImageThumb resets all changes to the "image_thumb" field.
+func (m *ThreadMutation) ResetImageThumb() {
+	m.image_thumb = nil
+}
+
+// SetImageCount sets the "image_count" field.
+func (m *ThreadMutation) SetImageCount(i int) {
+	m.image_count = &i
+	m.addimage_count = nil
+}
+
+// ImageCount returns the value of the "image_count" field in the mutation.
+func (m *ThreadMutation) ImageCount() (r int, exists bool) {
+	v := m.image_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageCount returns the old "image_count" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldImageCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageCount: %w", err)
+	}
+	return oldValue.ImageCount, nil
+}
+
+// AddImageCount adds i to the "image_count" field.
+func (m *ThreadMutation) AddImageCount(i int) {
+	if m.addimage_count != nil {
+		*m.addimage_count += i
+	} else {
+		m.addimage_count = &i
+	}
+}
+
+// AddedImageCount returns the value that was added to the "image_count" field in this mutation.
+func (m *ThreadMutation) AddedImageCount() (r int, exists bool) {
+	v := m.addimage_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetImageCount resets all changes to the "image_count" field.
+func (m *ThreadMutation) ResetImageCount() {
+	m.image_count = nil
+	m.addimage_count = nil
+}
+
+// SetImageTodo sets the "image_todo" field.
+func (m *ThreadMutation) SetImageTodo(i int) {
+	m.image_todo = &i
+	m.addimage_todo = nil
+}
+
+// ImageTodo returns the value of the "image_todo" field in the mutation.
+func (m *ThreadMutation) ImageTodo() (r int, exists bool) {
+	v := m.image_todo
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageTodo returns the old "image_todo" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldImageTodo(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageTodo is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageTodo requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageTodo: %w", err)
+	}
+	return oldValue.ImageTodo, nil
+}
+
+// AddImageTodo adds i to the "image_todo" field.
+func (m *ThreadMutation) AddImageTodo(i int) {
+	if m.addimage_todo != nil {
+		*m.addimage_todo += i
+	} else {
+		m.addimage_todo = &i
+	}
+}
+
+// AddedImageTodo returns the value that was added to the "image_todo" field in this mutation.
+func (m *ThreadMutation) AddedImageTodo() (r int, exists bool) {
+	v := m.addimage_todo
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetImageTodo resets all changes to the "image_todo" field.
+func (m *ThreadMutation) ResetImageTodo() {
+	m.image_todo = nil
+	m.addimage_todo = nil
 }
 
 // SetIsPoll sets the "is_poll" field.
@@ -35993,7 +36183,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 37)
+	fields := make([]string, 0, 41)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -36059,6 +36249,18 @@ func (m *ThreadMutation) Fields() []string {
 	}
 	if m.video_cover_for != nil {
 		fields = append(fields, thread.FieldVideoCoverFor)
+	}
+	if m.image_url != nil {
+		fields = append(fields, thread.FieldImageURL)
+	}
+	if m.image_thumb != nil {
+		fields = append(fields, thread.FieldImageThumb)
+	}
+	if m.image_count != nil {
+		fields = append(fields, thread.FieldImageCount)
+	}
+	if m.image_todo != nil {
+		fields = append(fields, thread.FieldImageTodo)
 	}
 	if m.is_poll != nil {
 		fields = append(fields, thread.FieldIsPoll)
@@ -36157,6 +36359,14 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.VideoAuthor()
 	case thread.FieldVideoCoverFor:
 		return m.VideoCoverFor()
+	case thread.FieldImageURL:
+		return m.ImageURL()
+	case thread.FieldImageThumb:
+		return m.ImageThumb()
+	case thread.FieldImageCount:
+		return m.ImageCount()
+	case thread.FieldImageTodo:
+		return m.ImageTodo()
 	case thread.FieldIsPoll:
 		return m.IsPoll()
 	case thread.FieldIsWager:
@@ -36240,6 +36450,14 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldVideoAuthor(ctx)
 	case thread.FieldVideoCoverFor:
 		return m.OldVideoCoverFor(ctx)
+	case thread.FieldImageURL:
+		return m.OldImageURL(ctx)
+	case thread.FieldImageThumb:
+		return m.OldImageThumb(ctx)
+	case thread.FieldImageCount:
+		return m.OldImageCount(ctx)
+	case thread.FieldImageTodo:
+		return m.OldImageTodo(ctx)
 	case thread.FieldIsPoll:
 		return m.OldIsPoll(ctx)
 	case thread.FieldIsWager:
@@ -36433,6 +36651,34 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetVideoCoverFor(v)
 		return nil
+	case thread.FieldImageURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageURL(v)
+		return nil
+	case thread.FieldImageThumb:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageThumb(v)
+		return nil
+	case thread.FieldImageCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageCount(v)
+		return nil
+	case thread.FieldImageTodo:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageTodo(v)
+		return nil
 	case thread.FieldIsPoll:
 		v, ok := value.(bool)
 		if !ok {
@@ -36564,6 +36810,12 @@ func (m *ThreadMutation) AddedFields() []string {
 	if m.addvideo_duration != nil {
 		fields = append(fields, thread.FieldVideoDuration)
 	}
+	if m.addimage_count != nil {
+		fields = append(fields, thread.FieldImageCount)
+	}
+	if m.addimage_todo != nil {
+		fields = append(fields, thread.FieldImageTodo)
+	}
 	if m.addhelp != nil {
 		fields = append(fields, thread.FieldHelp)
 	}
@@ -36605,6 +36857,10 @@ func (m *ThreadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedFeaturedBy()
 	case thread.FieldVideoDuration:
 		return m.AddedVideoDuration()
+	case thread.FieldImageCount:
+		return m.AddedImageCount()
+	case thread.FieldImageTodo:
+		return m.AddedImageTodo()
 	case thread.FieldHelp:
 		return m.AddedHelp()
 	case thread.FieldBounty:
@@ -36669,6 +36925,20 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddVideoDuration(v)
+		return nil
+	case thread.FieldImageCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddImageCount(v)
+		return nil
+	case thread.FieldImageTodo:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddImageTodo(v)
 		return nil
 	case thread.FieldHelp:
 		v, ok := value.(int)
@@ -36868,6 +37138,18 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldVideoCoverFor:
 		m.ResetVideoCoverFor()
+		return nil
+	case thread.FieldImageURL:
+		m.ResetImageURL()
+		return nil
+	case thread.FieldImageThumb:
+		m.ResetImageThumb()
+		return nil
+	case thread.FieldImageCount:
+		m.ResetImageCount()
+		return nil
+	case thread.FieldImageTodo:
+		m.ResetImageTodo()
 		return nil
 	case thread.FieldIsPoll:
 		m.ResetIsPoll()

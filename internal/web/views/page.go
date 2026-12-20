@@ -2616,6 +2616,17 @@ func levelNums() []int {
 	return ns
 }
 
+// howCheckin 说签到能得多少经验。站长把签到的经验关掉了就是空的。
+func howCheckin(ctx context.Context, pts forum.Points) string {
+	switch {
+	case pts.ExpCheckin == 0 && pts.ExpStreak == 0:
+		return ""
+	case pts.ExpStreak == 0:
+		return i18n.T(ctx, "levels.how_once", pts.ExpCheckin)
+	}
+	return i18n.T(ctx, "levels.how_checkin", pts.ExpCheckin, pts.ExpStreak)
+}
+
 // levelPerks 是到了第 n 级能多做什么：设头衔、买或者领头像框。
 func levelPerks(ctx context.Context, n int) []string {
 	var out []string

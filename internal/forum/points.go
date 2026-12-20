@@ -103,6 +103,8 @@ func (s *Service) SetPoints(ctx context.Context, actor *ent.User, p Points) erro
 	if len(fe) > 0 {
 		return fe
 	}
+	s.pointsMu.Lock()
+	defer s.pointsMu.Unlock()
 	if err := s.saveJSON(ctx, actor, pointsKey, p, p == DefaultPoints); err != nil {
 		return err
 	}
@@ -112,15 +114,26 @@ func (s *Service) SetPoints(ctx context.Context, actor *ent.User, p Points) erro
 
 // LoadRules 把每次都要用的几样设置读进内存：经验和星砂给多少，封了哪些 IP。网页层启动时、以后每隔一阵调一次。
 func (s *Service) LoadRules(ctx context.Context) error {
-	p := DefaultPoints
-	if err := s.loadJSON(ctx, pointsKey, &p); err != nil {
+	if err := s.loadPoints(ctx); err != nil {
 		return err
 	}
-	s.points.Store(&p)
+	s.ipMu.Lock()
+	defer s.ipMu.Unlock()
 	bans, err := s.IPBans(ctx)
 	if err != nil {
 		return err
 	}
 	s.setIPBans(bans)
+	return nil
+}
+
+func (s *Service) loadPoints(ctx context.Context) error {
+	s.pointsMu.Lock()
+	defer s.pointsMu.Unlock()
+	p := DefaultPoints
+	if err := s.loadJSON(ctx, pointsKey, &p); err != nil {
+		return err
+	}
+	s.points.Store(&p)
 	return nil
 }

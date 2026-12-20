@@ -73,6 +73,8 @@ func TestQueryPlans(t *testing.T) {
 		"首页 订阅":    func() error { _, _, err := s.FeedThreads(ctx, 0); return err },
 		"版块版主":     func() error { _, err := s.BoardMods(ctx, b.ID); return err },
 		"所有版块版主":   func() error { _, err := s.AllBoardMods(ctx); return err },
+		"还没看过的帖":   func() error { _, err := s.ScanFirstPosts(ctx, 10); return err },
+		"要做的缩略图":   func() error { _, err := s.ThumbTodo(ctx, 99, 10); return err },
 	} {
 		got = nil
 		if err := run(); err != nil {

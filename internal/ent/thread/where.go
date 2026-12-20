@@ -165,6 +165,26 @@ func VideoCoverFor(v string) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldVideoCoverFor, v))
 }
 
+// ImageURL applies equality check predicate on the "image_url" field. It's identical to ImageURLEQ.
+func ImageURL(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldImageURL, v))
+}
+
+// ImageThumb applies equality check predicate on the "image_thumb" field. It's identical to ImageThumbEQ.
+func ImageThumb(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldImageThumb, v))
+}
+
+// ImageCount applies equality check predicate on the "image_count" field. It's identical to ImageCountEQ.
+func ImageCount(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldImageCount, v))
+}
+
+// ImageTodo applies equality check predicate on the "image_todo" field. It's identical to ImageTodoEQ.
+func ImageTodo(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldImageTodo, v))
+}
+
 // IsPoll applies equality check predicate on the "is_poll" field. It's identical to IsPollEQ.
 func IsPoll(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldIsPoll, v))
@@ -1203,6 +1223,216 @@ func VideoCoverForEqualFold(v string) predicate.Thread {
 // VideoCoverForContainsFold applies the ContainsFold predicate on the "video_cover_for" field.
 func VideoCoverForContainsFold(v string) predicate.Thread {
 	return predicate.Thread(sql.FieldContainsFold(FieldVideoCoverFor, v))
+}
+
+// ImageURLEQ applies the EQ predicate on the "image_url" field.
+func ImageURLEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldImageURL, v))
+}
+
+// ImageURLNEQ applies the NEQ predicate on the "image_url" field.
+func ImageURLNEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldImageURL, v))
+}
+
+// ImageURLIn applies the In predicate on the "image_url" field.
+func ImageURLIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldImageURL, vs...))
+}
+
+// ImageURLNotIn applies the NotIn predicate on the "image_url" field.
+func ImageURLNotIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldImageURL, vs...))
+}
+
+// ImageURLGT applies the GT predicate on the "image_url" field.
+func ImageURLGT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldImageURL, v))
+}
+
+// ImageURLGTE applies the GTE predicate on the "image_url" field.
+func ImageURLGTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldImageURL, v))
+}
+
+// ImageURLLT applies the LT predicate on the "image_url" field.
+func ImageURLLT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldImageURL, v))
+}
+
+// ImageURLLTE applies the LTE predicate on the "image_url" field.
+func ImageURLLTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldImageURL, v))
+}
+
+// ImageURLContains applies the Contains predicate on the "image_url" field.
+func ImageURLContains(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContains(FieldImageURL, v))
+}
+
+// ImageURLHasPrefix applies the HasPrefix predicate on the "image_url" field.
+func ImageURLHasPrefix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasPrefix(FieldImageURL, v))
+}
+
+// ImageURLHasSuffix applies the HasSuffix predicate on the "image_url" field.
+func ImageURLHasSuffix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasSuffix(FieldImageURL, v))
+}
+
+// ImageURLEqualFold applies the EqualFold predicate on the "image_url" field.
+func ImageURLEqualFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEqualFold(FieldImageURL, v))
+}
+
+// ImageURLContainsFold applies the ContainsFold predicate on the "image_url" field.
+func ImageURLContainsFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContainsFold(FieldImageURL, v))
+}
+
+// ImageThumbEQ applies the EQ predicate on the "image_thumb" field.
+func ImageThumbEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldImageThumb, v))
+}
+
+// ImageThumbNEQ applies the NEQ predicate on the "image_thumb" field.
+func ImageThumbNEQ(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldImageThumb, v))
+}
+
+// ImageThumbIn applies the In predicate on the "image_thumb" field.
+func ImageThumbIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldImageThumb, vs...))
+}
+
+// ImageThumbNotIn applies the NotIn predicate on the "image_thumb" field.
+func ImageThumbNotIn(vs ...string) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldImageThumb, vs...))
+}
+
+// ImageThumbGT applies the GT predicate on the "image_thumb" field.
+func ImageThumbGT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldImageThumb, v))
+}
+
+// ImageThumbGTE applies the GTE predicate on the "image_thumb" field.
+func ImageThumbGTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldImageThumb, v))
+}
+
+// ImageThumbLT applies the LT predicate on the "image_thumb" field.
+func ImageThumbLT(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldImageThumb, v))
+}
+
+// ImageThumbLTE applies the LTE predicate on the "image_thumb" field.
+func ImageThumbLTE(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldImageThumb, v))
+}
+
+// ImageThumbContains applies the Contains predicate on the "image_thumb" field.
+func ImageThumbContains(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContains(FieldImageThumb, v))
+}
+
+// ImageThumbHasPrefix applies the HasPrefix predicate on the "image_thumb" field.
+func ImageThumbHasPrefix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasPrefix(FieldImageThumb, v))
+}
+
+// ImageThumbHasSuffix applies the HasSuffix predicate on the "image_thumb" field.
+func ImageThumbHasSuffix(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldHasSuffix(FieldImageThumb, v))
+}
+
+// ImageThumbEqualFold applies the EqualFold predicate on the "image_thumb" field.
+func ImageThumbEqualFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldEqualFold(FieldImageThumb, v))
+}
+
+// ImageThumbContainsFold applies the ContainsFold predicate on the "image_thumb" field.
+func ImageThumbContainsFold(v string) predicate.Thread {
+	return predicate.Thread(sql.FieldContainsFold(FieldImageThumb, v))
+}
+
+// ImageCountEQ applies the EQ predicate on the "image_count" field.
+func ImageCountEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldImageCount, v))
+}
+
+// ImageCountNEQ applies the NEQ predicate on the "image_count" field.
+func ImageCountNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldImageCount, v))
+}
+
+// ImageCountIn applies the In predicate on the "image_count" field.
+func ImageCountIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldImageCount, vs...))
+}
+
+// ImageCountNotIn applies the NotIn predicate on the "image_count" field.
+func ImageCountNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldImageCount, vs...))
+}
+
+// ImageCountGT applies the GT predicate on the "image_count" field.
+func ImageCountGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldImageCount, v))
+}
+
+// ImageCountGTE applies the GTE predicate on the "image_count" field.
+func ImageCountGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldImageCount, v))
+}
+
+// ImageCountLT applies the LT predicate on the "image_count" field.
+func ImageCountLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldImageCount, v))
+}
+
+// ImageCountLTE applies the LTE predicate on the "image_count" field.
+func ImageCountLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldImageCount, v))
+}
+
+// ImageTodoEQ applies the EQ predicate on the "image_todo" field.
+func ImageTodoEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldImageTodo, v))
+}
+
+// ImageTodoNEQ applies the NEQ predicate on the "image_todo" field.
+func ImageTodoNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldImageTodo, v))
+}
+
+// ImageTodoIn applies the In predicate on the "image_todo" field.
+func ImageTodoIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldImageTodo, vs...))
+}
+
+// ImageTodoNotIn applies the NotIn predicate on the "image_todo" field.
+func ImageTodoNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldImageTodo, vs...))
+}
+
+// ImageTodoGT applies the GT predicate on the "image_todo" field.
+func ImageTodoGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldImageTodo, v))
+}
+
+// ImageTodoGTE applies the GTE predicate on the "image_todo" field.
+func ImageTodoGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldImageTodo, v))
+}
+
+// ImageTodoLT applies the LT predicate on the "image_todo" field.
+func ImageTodoLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldImageTodo, v))
+}
+
+// ImageTodoLTE applies the LTE predicate on the "image_todo" field.
+func ImageTodoLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldImageTodo, v))
 }
 
 // IsPollEQ applies the EQ predicate on the "is_poll" field.

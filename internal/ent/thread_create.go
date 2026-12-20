@@ -318,6 +318,62 @@ func (_c *ThreadCreate) SetNillableVideoCoverFor(v *string) *ThreadCreate {
 	return _c
 }
 
+// SetImageURL sets the "image_url" field.
+func (_c *ThreadCreate) SetImageURL(v string) *ThreadCreate {
+	_c.mutation.SetImageURL(v)
+	return _c
+}
+
+// SetNillableImageURL sets the "image_url" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableImageURL(v *string) *ThreadCreate {
+	if v != nil {
+		_c.SetImageURL(*v)
+	}
+	return _c
+}
+
+// SetImageThumb sets the "image_thumb" field.
+func (_c *ThreadCreate) SetImageThumb(v string) *ThreadCreate {
+	_c.mutation.SetImageThumb(v)
+	return _c
+}
+
+// SetNillableImageThumb sets the "image_thumb" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableImageThumb(v *string) *ThreadCreate {
+	if v != nil {
+		_c.SetImageThumb(*v)
+	}
+	return _c
+}
+
+// SetImageCount sets the "image_count" field.
+func (_c *ThreadCreate) SetImageCount(v int) *ThreadCreate {
+	_c.mutation.SetImageCount(v)
+	return _c
+}
+
+// SetNillableImageCount sets the "image_count" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableImageCount(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetImageCount(*v)
+	}
+	return _c
+}
+
+// SetImageTodo sets the "image_todo" field.
+func (_c *ThreadCreate) SetImageTodo(v int) *ThreadCreate {
+	_c.mutation.SetImageTodo(v)
+	return _c
+}
+
+// SetNillableImageTodo sets the "image_todo" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableImageTodo(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetImageTodo(*v)
+	}
+	return _c
+}
+
 // SetIsPoll sets the "is_poll" field.
 func (_c *ThreadCreate) SetIsPoll(v bool) *ThreadCreate {
 	_c.mutation.SetIsPoll(v)
@@ -804,6 +860,22 @@ func (_c *ThreadCreate) defaults() {
 		v := thread.DefaultVideoCoverFor
 		_c.mutation.SetVideoCoverFor(v)
 	}
+	if _, ok := _c.mutation.ImageURL(); !ok {
+		v := thread.DefaultImageURL
+		_c.mutation.SetImageURL(v)
+	}
+	if _, ok := _c.mutation.ImageThumb(); !ok {
+		v := thread.DefaultImageThumb
+		_c.mutation.SetImageThumb(v)
+	}
+	if _, ok := _c.mutation.ImageCount(); !ok {
+		v := thread.DefaultImageCount
+		_c.mutation.SetImageCount(v)
+	}
+	if _, ok := _c.mutation.ImageTodo(); !ok {
+		v := thread.DefaultImageTodo
+		_c.mutation.SetImageTodo(v)
+	}
 	if _, ok := _c.mutation.IsPoll(); !ok {
 		v := thread.DefaultIsPoll
 		_c.mutation.SetIsPoll(v)
@@ -955,6 +1027,33 @@ func (_c *ThreadCreate) check() error {
 		if err := thread.VideoCoverForValidator(v); err != nil {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.ImageURL(); !ok {
+		return &ValidationError{Name: "image_url", err: errors.New(`ent: missing required field "Thread.image_url"`)}
+	}
+	if v, ok := _c.mutation.ImageURL(); ok {
+		if err := thread.ImageURLValidator(v); err != nil {
+			return &ValidationError{Name: "image_url", err: fmt.Errorf(`ent: validator failed for field "Thread.image_url": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ImageThumb(); !ok {
+		return &ValidationError{Name: "image_thumb", err: errors.New(`ent: missing required field "Thread.image_thumb"`)}
+	}
+	if v, ok := _c.mutation.ImageThumb(); ok {
+		if err := thread.ImageThumbValidator(v); err != nil {
+			return &ValidationError{Name: "image_thumb", err: fmt.Errorf(`ent: validator failed for field "Thread.image_thumb": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ImageCount(); !ok {
+		return &ValidationError{Name: "image_count", err: errors.New(`ent: missing required field "Thread.image_count"`)}
+	}
+	if v, ok := _c.mutation.ImageCount(); ok {
+		if err := thread.ImageCountValidator(v); err != nil {
+			return &ValidationError{Name: "image_count", err: fmt.Errorf(`ent: validator failed for field "Thread.image_count": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ImageTodo(); !ok {
+		return &ValidationError{Name: "image_todo", err: errors.New(`ent: missing required field "Thread.image_todo"`)}
 	}
 	if _, ok := _c.mutation.IsPoll(); !ok {
 		return &ValidationError{Name: "is_poll", err: errors.New(`ent: missing required field "Thread.is_poll"`)}
@@ -1116,6 +1215,22 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.VideoCoverFor(); ok {
 		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)
 		_node.VideoCoverFor = value
+	}
+	if value, ok := _c.mutation.ImageURL(); ok {
+		_spec.SetField(thread.FieldImageURL, field.TypeString, value)
+		_node.ImageURL = value
+	}
+	if value, ok := _c.mutation.ImageThumb(); ok {
+		_spec.SetField(thread.FieldImageThumb, field.TypeString, value)
+		_node.ImageThumb = value
+	}
+	if value, ok := _c.mutation.ImageCount(); ok {
+		_spec.SetField(thread.FieldImageCount, field.TypeInt, value)
+		_node.ImageCount = value
+	}
+	if value, ok := _c.mutation.ImageTodo(); ok {
+		_spec.SetField(thread.FieldImageTodo, field.TypeInt, value)
+		_node.ImageTodo = value
 	}
 	if value, ok := _c.mutation.IsPoll(); ok {
 		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)
@@ -1743,6 +1858,66 @@ func (u *ThreadUpsert) SetVideoCoverFor(v string) *ThreadUpsert {
 // UpdateVideoCoverFor sets the "video_cover_for" field to the value that was provided on create.
 func (u *ThreadUpsert) UpdateVideoCoverFor() *ThreadUpsert {
 	u.SetExcluded(thread.FieldVideoCoverFor)
+	return u
+}
+
+// SetImageURL sets the "image_url" field.
+func (u *ThreadUpsert) SetImageURL(v string) *ThreadUpsert {
+	u.Set(thread.FieldImageURL, v)
+	return u
+}
+
+// UpdateImageURL sets the "image_url" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateImageURL() *ThreadUpsert {
+	u.SetExcluded(thread.FieldImageURL)
+	return u
+}
+
+// SetImageThumb sets the "image_thumb" field.
+func (u *ThreadUpsert) SetImageThumb(v string) *ThreadUpsert {
+	u.Set(thread.FieldImageThumb, v)
+	return u
+}
+
+// UpdateImageThumb sets the "image_thumb" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateImageThumb() *ThreadUpsert {
+	u.SetExcluded(thread.FieldImageThumb)
+	return u
+}
+
+// SetImageCount sets the "image_count" field.
+func (u *ThreadUpsert) SetImageCount(v int) *ThreadUpsert {
+	u.Set(thread.FieldImageCount, v)
+	return u
+}
+
+// UpdateImageCount sets the "image_count" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateImageCount() *ThreadUpsert {
+	u.SetExcluded(thread.FieldImageCount)
+	return u
+}
+
+// AddImageCount adds v to the "image_count" field.
+func (u *ThreadUpsert) AddImageCount(v int) *ThreadUpsert {
+	u.Add(thread.FieldImageCount, v)
+	return u
+}
+
+// SetImageTodo sets the "image_todo" field.
+func (u *ThreadUpsert) SetImageTodo(v int) *ThreadUpsert {
+	u.Set(thread.FieldImageTodo, v)
+	return u
+}
+
+// UpdateImageTodo sets the "image_todo" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateImageTodo() *ThreadUpsert {
+	u.SetExcluded(thread.FieldImageTodo)
+	return u
+}
+
+// AddImageTodo adds v to the "image_todo" field.
+func (u *ThreadUpsert) AddImageTodo(v int) *ThreadUpsert {
+	u.Add(thread.FieldImageTodo, v)
 	return u
 }
 
@@ -2394,6 +2569,76 @@ func (u *ThreadUpsertOne) SetVideoCoverFor(v string) *ThreadUpsertOne {
 func (u *ThreadUpsertOne) UpdateVideoCoverFor() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateVideoCoverFor()
+	})
+}
+
+// SetImageURL sets the "image_url" field.
+func (u *ThreadUpsertOne) SetImageURL(v string) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetImageURL(v)
+	})
+}
+
+// UpdateImageURL sets the "image_url" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateImageURL() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateImageURL()
+	})
+}
+
+// SetImageThumb sets the "image_thumb" field.
+func (u *ThreadUpsertOne) SetImageThumb(v string) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetImageThumb(v)
+	})
+}
+
+// UpdateImageThumb sets the "image_thumb" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateImageThumb() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateImageThumb()
+	})
+}
+
+// SetImageCount sets the "image_count" field.
+func (u *ThreadUpsertOne) SetImageCount(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetImageCount(v)
+	})
+}
+
+// AddImageCount adds v to the "image_count" field.
+func (u *ThreadUpsertOne) AddImageCount(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddImageCount(v)
+	})
+}
+
+// UpdateImageCount sets the "image_count" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateImageCount() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateImageCount()
+	})
+}
+
+// SetImageTodo sets the "image_todo" field.
+func (u *ThreadUpsertOne) SetImageTodo(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetImageTodo(v)
+	})
+}
+
+// AddImageTodo adds v to the "image_todo" field.
+func (u *ThreadUpsertOne) AddImageTodo(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddImageTodo(v)
+	})
+}
+
+// UpdateImageTodo sets the "image_todo" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateImageTodo() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateImageTodo()
 	})
 }
 
@@ -3252,6 +3497,76 @@ func (u *ThreadUpsertBulk) SetVideoCoverFor(v string) *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) UpdateVideoCoverFor() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateVideoCoverFor()
+	})
+}
+
+// SetImageURL sets the "image_url" field.
+func (u *ThreadUpsertBulk) SetImageURL(v string) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetImageURL(v)
+	})
+}
+
+// UpdateImageURL sets the "image_url" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateImageURL() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateImageURL()
+	})
+}
+
+// SetImageThumb sets the "image_thumb" field.
+func (u *ThreadUpsertBulk) SetImageThumb(v string) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetImageThumb(v)
+	})
+}
+
+// UpdateImageThumb sets the "image_thumb" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateImageThumb() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateImageThumb()
+	})
+}
+
+// SetImageCount sets the "image_count" field.
+func (u *ThreadUpsertBulk) SetImageCount(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetImageCount(v)
+	})
+}
+
+// AddImageCount adds v to the "image_count" field.
+func (u *ThreadUpsertBulk) AddImageCount(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddImageCount(v)
+	})
+}
+
+// UpdateImageCount sets the "image_count" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateImageCount() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateImageCount()
+	})
+}
+
+// SetImageTodo sets the "image_todo" field.
+func (u *ThreadUpsertBulk) SetImageTodo(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetImageTodo(v)
+	})
+}
+
+// AddImageTodo adds v to the "image_todo" field.
+func (u *ThreadUpsertBulk) AddImageTodo(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddImageTodo(v)
+	})
+}
+
+// UpdateImageTodo sets the "image_todo" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateImageTodo() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateImageTodo()
 	})
 }
 

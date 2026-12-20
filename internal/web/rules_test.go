@@ -106,6 +106,8 @@ func TestPointsPage(t *testing.T) {
 	_, html = e.do(admin, "GET", "/", nil, nil)
 	contains(t, "首页能签到", html, "checkin-slot")
 	notContains(t, "首页不写加 0", html, "+0")
+	_, html = e.do(alice, "GET", "/u/alice?tab=levels", nil, nil)
+	notContains(t, "等级页不写给 0 点的", html, "每日签到得", "发主题 0 点", "最多得 0 点")
 	res, html = e.do(admin, "POST", "/checkin", nil, map[string]string{"HX-Request": "true"})
 	expect(t, res, http.StatusOK)
 	contains(t, "签到成功", html, "签到成功")

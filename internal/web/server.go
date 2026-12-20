@@ -72,12 +72,13 @@ type Server struct {
 
 	imgSem chan struct{}                     // 同时处理的图片数
 	hosts  *cache[struct{}, map[string]bool] // 外部图床在哪些网站上（见 imageHosts）
-	covers *coverQueue                       // 后台抓视频封面
+	covers *coverQueue                       // 后台做列表里的封面：视频封面、图片缩略图
 	hooks  *hookHub                          // 有新帖、有举报时通知别处（见 webhooks.go）
 
 	mailNow atomic.Pointer[mailConn]            // 现在用的发信设置，在后台改了就整个换掉（见 mailset.go）
 	siteNow atomic.Pointer[config.SiteSettings] // 站名和默认外观，同 mailNow（见 siteset.go）
 	confMu  sync.Mutex                          // 在后台改配置文件一次一个：都是读出来改几行再写回去
+	lookMu  sync.Mutex                          // 改外观（颜色、logo、自定义样式）也一次一个：几样存在一起
 	mailWG  sync.WaitGroup
 
 	aiNow atomic.Pointer[aiConn] // 现在接着哪一家 AI，同 mailNow（见 aicheck.go）
@@ -259,7 +260,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) { s.handler.ServeHTTP(w, r) }
 
-// StartBackground 启动后台任务：定时重算热度、清理过期会话、邮件令牌、旧通知和限流记录，补抓视频封面。ctx 取消时退出。
+// StartBackground 启动后台任务：定时重算热度、清理过期会话、邮件令牌、旧通知和限流记录，补没做的封面。ctx 取消时退出。
 // ctx 取消时还会断开所有实时推送的长连接，不然关闭服务器时要等它们超时。
 func (s *Server) StartBackground(ctx context.Context) {
 	go func() {

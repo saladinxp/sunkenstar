@@ -45,6 +45,7 @@ func (s *Service) SetVideoCover(ctx context.Context, threadID int, videoURL stri
 			SetVideoCover(c.Cover).SetVideoThumb(c.Thumb).SetVideoDuration(max(c.Duration, 0)).
 			SetVideoTitle(clip(c.Title, 600)).SetVideoAuthor(clip(c.Author, 200)).
 			SetVideoCoverFor(videoURL).
+			Modify(sameUpdatedAt).
 			Save(ctx)
 		return err
 	})

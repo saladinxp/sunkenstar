@@ -44,6 +44,14 @@ func (Thread) Fields() []ent.Field {
 		// video_cover_for 是上面的封面按哪个视频地址处理过（抓到了，或者确定拿不到）。
 		// 和 video_url 不一样时说明还没抓，启动时和每小时会补抓；换了视频时封面跟着清空。
 		field.String("video_cover_for").Default("").MaxLen(2048),
+		// 1 楼的图片（剧透和回复可见里的不算），纳米风格的列表用。image_url 是要拿来做缩略图的那张：
+		// 论坛自己存的第一张，没有就是第一张 https 的外链；image_thumb 是缩好的小图，没有时是空的；image_count 是一共几张。
+		field.String("image_url").Default("").MaxLen(2048),
+		field.String("image_thumb").Default("").MaxLen(2048),
+		field.Int("image_count").Default(0).NonNegative(),
+		// 后台还要做什么（见 forum/images.go）：0 做完了，1 要做缩略图，2 还没看过 1 楼有没有视频和图片。
+		// 默认是 2：升级以前的帖子、从别的论坛搬来的，后台会一批批补上。
+		field.Int("image_todo").Default(2),
 		// 有没有投票（polls 表里有这个主题的一行）。列表里标"投票"用，不用再查一次投票表。
 		field.Bool("is_poll").Default(false),
 		// 有没有竞猜（wagers 表里有这个主题的一行），列表里标"竞猜"用。
@@ -122,6 +130,8 @@ func (Thread) Indexes() []ent.Index {
 		// "已解决"也一样，按解决的时间：回帖不会改它。
 		index.Fields("help_at", "id").StorageKey("thread_solved").Annotations(entsql.IndexWhere("help = 2")),
 		index.Fields("board_id", "deleted_at", "help_at", "id").StorageKey("thread_solved_board").Annotations(entsql.IndexWhere("help = 2")),
+		// 后台要补缩略图的，一般是空的。
+		index.Fields("image_todo", "id").StorageKey("thread_image_todo").Annotations(entsql.IndexWhere("image_todo > 0")),
 		// 版块页只看一个标签时的三种排序。只收有标签的主题，不用标签的站不占地方。
 		index.Fields("board_id", "tag", "deleted_at", "pinned", "hot_score", "id").StorageKey("thread_tag_hot").Annotations(entsql.IndexWhere("tag > 0")),
 		index.Fields("board_id", "tag", "deleted_at", "pinned", "last_post_at", "id").StorageKey("thread_tag_active").Annotations(entsql.IndexWhere("tag > 0")),

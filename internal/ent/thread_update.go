@@ -387,6 +387,76 @@ func (_u *ThreadUpdate) SetNillableVideoCoverFor(v *string) *ThreadUpdate {
 	return _u
 }
 
+// SetImageURL sets the "image_url" field.
+func (_u *ThreadUpdate) SetImageURL(v string) *ThreadUpdate {
+	_u.mutation.SetImageURL(v)
+	return _u
+}
+
+// SetNillableImageURL sets the "image_url" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableImageURL(v *string) *ThreadUpdate {
+	if v != nil {
+		_u.SetImageURL(*v)
+	}
+	return _u
+}
+
+// SetImageThumb sets the "image_thumb" field.
+func (_u *ThreadUpdate) SetImageThumb(v string) *ThreadUpdate {
+	_u.mutation.SetImageThumb(v)
+	return _u
+}
+
+// SetNillableImageThumb sets the "image_thumb" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableImageThumb(v *string) *ThreadUpdate {
+	if v != nil {
+		_u.SetImageThumb(*v)
+	}
+	return _u
+}
+
+// SetImageCount sets the "image_count" field.
+func (_u *ThreadUpdate) SetImageCount(v int) *ThreadUpdate {
+	_u.mutation.ResetImageCount()
+	_u.mutation.SetImageCount(v)
+	return _u
+}
+
+// SetNillableImageCount sets the "image_count" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableImageCount(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetImageCount(*v)
+	}
+	return _u
+}
+
+// AddImageCount adds value to the "image_count" field.
+func (_u *ThreadUpdate) AddImageCount(v int) *ThreadUpdate {
+	_u.mutation.AddImageCount(v)
+	return _u
+}
+
+// SetImageTodo sets the "image_todo" field.
+func (_u *ThreadUpdate) SetImageTodo(v int) *ThreadUpdate {
+	_u.mutation.ResetImageTodo()
+	_u.mutation.SetImageTodo(v)
+	return _u
+}
+
+// SetNillableImageTodo sets the "image_todo" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableImageTodo(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetImageTodo(*v)
+	}
+	return _u
+}
+
+// AddImageTodo adds value to the "image_todo" field.
+func (_u *ThreadUpdate) AddImageTodo(v int) *ThreadUpdate {
+	_u.mutation.AddImageTodo(v)
+	return _u
+}
+
 // SetIsPoll sets the "is_poll" field.
 func (_u *ThreadUpdate) SetIsPoll(v bool) *ThreadUpdate {
 	_u.mutation.SetIsPoll(v)
@@ -1126,6 +1196,21 @@ func (_u *ThreadUpdate) check() error {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ImageURL(); ok {
+		if err := thread.ImageURLValidator(v); err != nil {
+			return &ValidationError{Name: "image_url", err: fmt.Errorf(`ent: validator failed for field "Thread.image_url": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ImageThumb(); ok {
+		if err := thread.ImageThumbValidator(v); err != nil {
+			return &ValidationError{Name: "image_thumb", err: fmt.Errorf(`ent: validator failed for field "Thread.image_thumb": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ImageCount(); ok {
+		if err := thread.ImageCountValidator(v); err != nil {
+			return &ValidationError{Name: "image_count", err: fmt.Errorf(`ent: validator failed for field "Thread.image_count": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Bounty(); ok {
 		if err := thread.BountyValidator(v); err != nil {
 			return &ValidationError{Name: "bounty", err: fmt.Errorf(`ent: validator failed for field "Thread.bounty": %w`, err)}
@@ -1255,6 +1340,24 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.VideoCoverFor(); ok {
 		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ImageURL(); ok {
+		_spec.SetField(thread.FieldImageURL, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ImageThumb(); ok {
+		_spec.SetField(thread.FieldImageThumb, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ImageCount(); ok {
+		_spec.SetField(thread.FieldImageCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedImageCount(); ok {
+		_spec.AddField(thread.FieldImageCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ImageTodo(); ok {
+		_spec.SetField(thread.FieldImageTodo, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedImageTodo(); ok {
+		_spec.AddField(thread.FieldImageTodo, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.IsPoll(); ok {
 		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)
@@ -2194,6 +2297,76 @@ func (_u *ThreadUpdateOne) SetNillableVideoCoverFor(v *string) *ThreadUpdateOne 
 	return _u
 }
 
+// SetImageURL sets the "image_url" field.
+func (_u *ThreadUpdateOne) SetImageURL(v string) *ThreadUpdateOne {
+	_u.mutation.SetImageURL(v)
+	return _u
+}
+
+// SetNillableImageURL sets the "image_url" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableImageURL(v *string) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetImageURL(*v)
+	}
+	return _u
+}
+
+// SetImageThumb sets the "image_thumb" field.
+func (_u *ThreadUpdateOne) SetImageThumb(v string) *ThreadUpdateOne {
+	_u.mutation.SetImageThumb(v)
+	return _u
+}
+
+// SetNillableImageThumb sets the "image_thumb" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableImageThumb(v *string) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetImageThumb(*v)
+	}
+	return _u
+}
+
+// SetImageCount sets the "image_count" field.
+func (_u *ThreadUpdateOne) SetImageCount(v int) *ThreadUpdateOne {
+	_u.mutation.ResetImageCount()
+	_u.mutation.SetImageCount(v)
+	return _u
+}
+
+// SetNillableImageCount sets the "image_count" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableImageCount(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetImageCount(*v)
+	}
+	return _u
+}
+
+// AddImageCount adds value to the "image_count" field.
+func (_u *ThreadUpdateOne) AddImageCount(v int) *ThreadUpdateOne {
+	_u.mutation.AddImageCount(v)
+	return _u
+}
+
+// SetImageTodo sets the "image_todo" field.
+func (_u *ThreadUpdateOne) SetImageTodo(v int) *ThreadUpdateOne {
+	_u.mutation.ResetImageTodo()
+	_u.mutation.SetImageTodo(v)
+	return _u
+}
+
+// SetNillableImageTodo sets the "image_todo" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableImageTodo(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetImageTodo(*v)
+	}
+	return _u
+}
+
+// AddImageTodo adds value to the "image_todo" field.
+func (_u *ThreadUpdateOne) AddImageTodo(v int) *ThreadUpdateOne {
+	_u.mutation.AddImageTodo(v)
+	return _u
+}
+
 // SetIsPoll sets the "is_poll" field.
 func (_u *ThreadUpdateOne) SetIsPoll(v bool) *ThreadUpdateOne {
 	_u.mutation.SetIsPoll(v)
@@ -2946,6 +3119,21 @@ func (_u *ThreadUpdateOne) check() error {
 			return &ValidationError{Name: "video_cover_for", err: fmt.Errorf(`ent: validator failed for field "Thread.video_cover_for": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.ImageURL(); ok {
+		if err := thread.ImageURLValidator(v); err != nil {
+			return &ValidationError{Name: "image_url", err: fmt.Errorf(`ent: validator failed for field "Thread.image_url": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ImageThumb(); ok {
+		if err := thread.ImageThumbValidator(v); err != nil {
+			return &ValidationError{Name: "image_thumb", err: fmt.Errorf(`ent: validator failed for field "Thread.image_thumb": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.ImageCount(); ok {
+		if err := thread.ImageCountValidator(v); err != nil {
+			return &ValidationError{Name: "image_count", err: fmt.Errorf(`ent: validator failed for field "Thread.image_count": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Bounty(); ok {
 		if err := thread.BountyValidator(v); err != nil {
 			return &ValidationError{Name: "bounty", err: fmt.Errorf(`ent: validator failed for field "Thread.bounty": %w`, err)}
@@ -3092,6 +3280,24 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.VideoCoverFor(); ok {
 		_spec.SetField(thread.FieldVideoCoverFor, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ImageURL(); ok {
+		_spec.SetField(thread.FieldImageURL, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ImageThumb(); ok {
+		_spec.SetField(thread.FieldImageThumb, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ImageCount(); ok {
+		_spec.SetField(thread.FieldImageCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedImageCount(); ok {
+		_spec.AddField(thread.FieldImageCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ImageTodo(); ok {
+		_spec.SetField(thread.FieldImageTodo, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedImageTodo(); ok {
+		_spec.AddField(thread.FieldImageTodo, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.IsPoll(); ok {
 		_spec.SetField(thread.FieldIsPoll, field.TypeBool, value)

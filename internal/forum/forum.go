@@ -62,9 +62,11 @@ type Service struct {
 	words    wordCache  // 编译好的敏感词表
 	smsMu    sync.Mutex // 记今天发了几条短信时一次一个
 
-	points  atomic.Pointer[Points]   // 经验和星砂给多少，没读过时是默认的
-	ipRules atomic.Pointer[[]ipRule] // 封掉的 IP
-	ipMu    sync.Mutex
+	points   atomic.Pointer[Points]   // 经验和星砂给多少，没读过时是默认的
+	ipRules  atomic.Pointer[[]ipRule] // 封掉的 IP
+	ipMu     sync.Mutex
+	pointsMu sync.Mutex // 存经验和星砂的数值、定时重读一次一个，不会用旧的盖掉刚存的
+	hookMu   sync.Mutex // 群通知存在一起，改一个要整份读出来再存回去，一次一个
 
 	visits visits      // 今天有多少人来看（见 visits.go）
 	views  threadViews // 主题被看过多少次（见 views.go）
@@ -105,7 +107,7 @@ type EventKind int
 const (
 	EventReply  EventKind = iota + 1 // 有人回帖：ThreadID、Floor、ActorID
 	EventNotify                      // 有人收到了新通知（或者通知更新成了未读）：Users
-	EventVideo                       // 主题成了视频帖或者换了视频，要去抓封面：ThreadID
+	EventCover                       // 主题有了（或者换了）视频、图片，要去做列表里的封面：ThreadID
 	EventBadge                       // 有人拿到了新勋章（铃铛上的数字变了）：Users
 	EventCheck                       // 有新的帖子排着队等 AI 看（见 aicheck.go）
 	EventThread                      // 有新主题：ThreadID、ActorID

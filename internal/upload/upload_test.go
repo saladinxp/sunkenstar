@@ -574,3 +574,59 @@ func TestHostNoRedirect(t *testing.T) {
 		}
 	}
 }
+
+func TestCropThumb(t *testing.T) {
+	// 上半红、下半蓝的竖图，留下的是靠上的一块；横图裁掉两头。
+	tall := image.NewRGBA(image.Rect(0, 0, 720, 4000))
+	for y := range 4000 {
+		c := color.RGBA{220, 20, 20, 255}
+		if y >= 2000 {
+			c = color.RGBA{20, 20, 220, 255}
+		}
+		for x := range 720 {
+			tall.Set(x, y, c)
+		}
+	}
+	im, err := CropThumb(encJPEG(t, tall), 480, 270)
+	if err != nil || im.Format != "jpeg" || im.Width != 480 || im.Height != 270 {
+		t.Fatalf("长截图：%v %+v", err, im)
+	}
+	m, _ := jpeg.Decode(bytes.NewReader(im.Data))
+	if !near(m.At(240, 10), 220, 20) || !near(m.At(240, 260), 220, 20) {
+		t.Fatal("长截图应该留下靠上的一块")
+	}
+	im, err = CropThumb(encJPEG(t, halves(2000, 500)), 480, 270)
+	if err != nil || im.Width != 480 || im.Height != 270 {
+		t.Fatalf("横幅：%v %+v", err, im)
+	}
+	m, _ = jpeg.Decode(bytes.NewReader(im.Data))
+	if !near(m.At(200, 100), 220, 20) || !near(m.At(280, 100), 20, 220) {
+		t.Fatal("横幅应该留下中间的一块")
+	}
+
+	// 不够大的不放大，形状还是 16:9；太小的、坏的不做。
+	if im, err := CropThumb(encJPEG(t, halves(320, 320)), 480, 270); err != nil || im.Width != 320 || im.Height != 180 {
+		t.Fatalf("小图：%v %+v", err, im)
+	}
+	for _, sz := range [][2]int{{64, 64}, {1200, 60}} {
+		if _, err := CropThumb(encJPEG(t, halves(sz[0], sz[1])), 480, 270); !errors.Is(err, ErrSmall) {
+			t.Fatalf("%v：%v，要 ErrSmall", sz, err)
+		}
+	}
+	if _, err := CropThumb([]byte("不是图片"), 480, 270); !errors.Is(err, ErrFormat) {
+		t.Fatalf("不是图片：%v", err)
+	}
+
+	// 透明的地方是浅色。
+	var pb bytes.Buffer
+	if err := png.Encode(&pb, image.NewNRGBA(image.Rect(0, 0, 200, 200))); err != nil {
+		t.Fatal(err)
+	}
+	if im, err = CropThumb(pb.Bytes(), 480, 270); err != nil {
+		t.Fatal(err)
+	}
+	m, _ = jpeg.Decode(bytes.NewReader(im.Data))
+	if !near(m.At(50, 50), 240, 246) {
+		t.Fatalf("透明的地方应该是浅色：%v", m.At(50, 50))
+	}
+}

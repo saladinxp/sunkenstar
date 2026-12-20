@@ -142,7 +142,7 @@ func (s *Server) onEvent(e forum.Event) {
 		for _, id := range e.Users {
 			s.live.publish(userTopic(id), liveMsg{"dm", "{}"})
 		}
-	case forum.EventVideo:
+	case forum.EventCover:
 		s.queueCover(e.ThreadID)
 	case forum.EventCheck:
 		s.kickAI()

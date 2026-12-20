@@ -1502,6 +1502,10 @@ var (
 		{Name: "video_title", Type: field.TypeString, Size: 600, Default: ""},
 		{Name: "video_author", Type: field.TypeString, Size: 200, Default: ""},
 		{Name: "video_cover_for", Type: field.TypeString, Size: 2048, Default: ""},
+		{Name: "image_url", Type: field.TypeString, Size: 2048, Default: ""},
+		{Name: "image_thumb", Type: field.TypeString, Size: 2048, Default: ""},
+		{Name: "image_count", Type: field.TypeInt, Default: 0},
+		{Name: "image_todo", Type: field.TypeInt, Default: 2},
 		{Name: "is_poll", Type: field.TypeBool, Default: false},
 		{Name: "is_wager", Type: field.TypeBool, Default: false},
 		{Name: "help", Type: field.TypeInt, Default: 0},
@@ -1529,19 +1533,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "threads_boards_threads",
-				Columns:    []*schema.Column{ThreadsColumns[35]},
+				Columns:    []*schema.Column{ThreadsColumns[39]},
 				RefColumns: []*schema.Column{BoardsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_threads",
-				Columns:    []*schema.Column{ThreadsColumns[36]},
+				Columns:    []*schema.Column{ThreadsColumns[40]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
 			{
 				Symbol:     "threads_users_last_posted_threads",
-				Columns:    []*schema.Column{ThreadsColumns[37]},
+				Columns:    []*schema.Column{ThreadsColumns[41]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1550,7 +1554,7 @@ var (
 			{
 				Name:    "thread_board_id_last_post_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[12]},
+				Columns: []*schema.Column{ThreadsColumns[39], ThreadsColumns[12]},
 			},
 			{
 				Name:    "thread_hot_score",
@@ -1570,17 +1574,17 @@ var (
 			{
 				Name:    "thread_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[36]},
+				Columns: []*schema.Column{ThreadsColumns[40]},
 			},
 			{
 				Name:    "thread_topic_day",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[31]},
+				Columns: []*schema.Column{ThreadsColumns[35]},
 			},
 			{
 				Name:    "thread_board_id_featured_at",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[10]},
+				Columns: []*schema.Column{ThreadsColumns[39], ThreadsColumns[10]},
 			},
 			{
 				Name:    "thread_featured_at",
@@ -1605,7 +1609,7 @@ var (
 			{
 				Name:    "thread_board_hot",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[8], ThreadsColumns[7], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[39], ThreadsColumns[8], ThreadsColumns[7], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "deleted_at IS NULL",
 				},
@@ -1613,7 +1617,7 @@ var (
 			{
 				Name:    "thread_board_active",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[8], ThreadsColumns[12], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[39], ThreadsColumns[8], ThreadsColumns[12], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "deleted_at IS NULL",
 				},
@@ -1621,7 +1625,7 @@ var (
 			{
 				Name:    "thread_board_new",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[39], ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "deleted_at IS NULL",
 				},
@@ -1637,7 +1641,7 @@ var (
 			{
 				Name:    "thread_help_board",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[33], ThreadsColumns[12], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[39], ThreadsColumns[37], ThreadsColumns[12], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "help = 1",
 				},
@@ -1645,7 +1649,7 @@ var (
 			{
 				Name:    "thread_solved",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[27], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[31], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "help = 2",
 				},
@@ -1653,15 +1657,23 @@ var (
 			{
 				Name:    "thread_solved_board",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[33], ThreadsColumns[27], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[39], ThreadsColumns[37], ThreadsColumns[31], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "help = 2",
 				},
 			},
 			{
+				Name:    "thread_image_todo",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadsColumns[23], ThreadsColumns[0]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "image_todo > 0",
+				},
+			},
+			{
 				Name:    "thread_tag_hot",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[28], ThreadsColumns[33], ThreadsColumns[8], ThreadsColumns[7], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[39], ThreadsColumns[32], ThreadsColumns[37], ThreadsColumns[8], ThreadsColumns[7], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "tag > 0",
 				},
@@ -1669,7 +1681,7 @@ var (
 			{
 				Name:    "thread_tag_active",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[28], ThreadsColumns[33], ThreadsColumns[8], ThreadsColumns[12], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[39], ThreadsColumns[32], ThreadsColumns[37], ThreadsColumns[8], ThreadsColumns[12], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "tag > 0",
 				},
@@ -1677,7 +1689,7 @@ var (
 			{
 				Name:    "thread_tag_new",
 				Unique:  false,
-				Columns: []*schema.Column{ThreadsColumns[35], ThreadsColumns[28], ThreadsColumns[33], ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
+				Columns: []*schema.Column{ThreadsColumns[39], ThreadsColumns[32], ThreadsColumns[37], ThreadsColumns[8], ThreadsColumns[1], ThreadsColumns[0]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "tag > 0",
 				},

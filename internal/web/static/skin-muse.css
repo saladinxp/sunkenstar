@@ -78,7 +78,7 @@ body::after {
 .seg { background: transparent; }
 .seg a.on { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 .btn { letter-spacing: .06em; }
-.btn-primary { background: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 60%, var(--accent-2))); }
+.btn-primary { background: linear-gradient(100deg, var(--accent), color-mix(in srgb, var(--accent) 92%, var(--accent-2))); }
 
 .board-hero-ico { display: grid; flex: none; place-items: center; width: 58px; height: 58px; background: color-mix(in srgb, var(--bc) 13%, transparent); clip-path: var(--cut); }
 .board-hero-ico .b-ico { width: 30px; height: 30px; stroke-width: 1.5; }

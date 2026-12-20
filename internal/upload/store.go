@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -183,6 +184,31 @@ func (s *S3) client() *s3.Client {
 		Endpoint: s.Endpoint, VirtualHost: s.VirtualHost, Region: s.Region, Bucket: s.Bucket,
 		AccessKey: s.AccessKey, SecretKey: s.SecretKey, HTTP: s.Client, Now: s.Now,
 	}
+}
+
+// Get 从对象存储里取一张图片，最多 max 字节。没有这张时返回 fs.ErrNotExist。
+func (s *S3) Get(ctx context.Context, key string, max int64) ([]byte, error) {
+	if !KeyRe.MatchString(key) {
+		return nil, fs.ErrNotExist
+	}
+	rc, _, err := s.client().Get(ctx, key)
+	if s3.NotFound(err) {
+		return nil, fs.ErrNotExist
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	return ReadLimit(rc, max)
+}
+
+// ReadLimit 读完 r，超过 max 字节时返回 ErrTooLarge。
+func ReadLimit(r io.Reader, max int64) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(r, max+1))
+	if err == nil && int64(len(b)) > max {
+		return nil, ErrTooLarge
+	}
+	return b, err
 }
 
 // Delete 从对象存储里删掉一张图片。

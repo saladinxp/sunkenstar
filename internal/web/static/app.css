@@ -47,7 +47,7 @@
 [data-theme="white"] {
   --l-bg: #f5f6f7; --l-glow-a: rgba(120, 128, 140, .10); --l-glow-b: rgba(120, 128, 140, .06);
   --l-card: #ffffff; --l-soft: #f2f3f5; --l-line: rgba(20, 24, 32, .12);
-  --l-ink: #15171a; --l-ink-2: #575c63; --l-ink-3: #6e737a;
+  --l-ink: #15171a; --l-ink-2: #575c63; --l-ink-3: #646970;
   --l-accent: #2e3035; --l-accent-2: #7a8089; --l-on-accent: #ffffff;
 
   --d-bg: #0c0d0f; --d-glow-a: rgba(214, 218, 224, .06); --d-glow-b: rgba(214, 218, 224, .04);
@@ -60,7 +60,7 @@
 [data-theme="nebula"] {
   --l-bg: #f5f5fc; --l-glow-a: rgba(143, 118, 255, .16); --l-glow-b: rgba(37, 207, 238, .11);
   --l-card: #ffffff; --l-soft: #f6f5fe; --l-line: #dcddeb;
-  --l-ink: #292a43; --l-ink-2: #515b76; --l-ink-3: #68728c;
+  --l-ink: #292a43; --l-ink-2: #515b76; --l-ink-3: #626c86;
   --l-accent: #6a48f5; --l-accent-2: #0aa5c8; --l-on-accent: #ffffff;
 
   --d-bg: #0d1020; --d-glow-a: rgba(133, 103, 255, .18); --d-glow-b: rgba(43, 213, 237, .09);
@@ -317,6 +317,10 @@ form.htmx-request .btn-primary { opacity: .6; pointer-events: none; }
 .seg a:hover { color: var(--ink); }
 .seg a.on { background: var(--card); color: var(--accent); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
 /* 排序标签多的时候（待解决、关注都有，或者英文界面），手机上收紧一点，还放不下就左右滑 */
+/* 横着滑的标签还有没露出来的，那一头淡出去（app.js 加的类）。有底色和边框的 .seg 不淡，淡了像坏了 */
+.more-l { --fade-l: 28px; }
+.more-r { --fade-r: 28px; }
+:is(.m-filter, .n-boards, .tide-tabs, .board-strip):is(.more-l, .more-r) { mask: linear-gradient(90deg, transparent, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent); }
 .seg-sort { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .seg-sort a { flex: none; }
 @media (max-width: 480px) { .seg-sort a { padding-inline: 10px; } }
@@ -501,7 +505,7 @@ form.htmx-request .btn-primary { opacity: .6; pointer-events: none; }
 
 .t-count { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 56px; color: var(--ink-3); font: 13px var(--mono); }
 .t-count b { font-weight: 500; }
-.t-count.zero { opacity: .55; }
+.t-count.zero { opacity: .9; }
 .t-count.hot { color: var(--accent); }
 .t-count.hot b { font-weight: 700; }
 /* 右边两行数字：上面回复数，下面看过多少次（淡一点，不抢回复数） */
@@ -517,7 +521,7 @@ form.htmx-request .btn-primary { opacity: .6; pointer-events: none; }
   border: 1px solid color-mix(in srgb, var(--bc) 34%, transparent);
   border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--bc) 11%, transparent);
-  color: color-mix(in srgb, var(--bc) 80%, var(--ink)) !important;
+  color: color-mix(in srgb, var(--bc) 66%, var(--ink)) !important;
   font-size: 11.5px;
   font-weight: 600;
   line-height: 1.75;
@@ -662,7 +666,7 @@ a.av:hover { color: #fff; }
 /* 回复区 */
 .replies { margin-top: 26px; }
 .replies-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; padding: 0 4px; font-size: 15px; font-weight: 600; }
-.replies-head b { color: var(--accent); font-family: var(--num); font-weight: var(--num-weight); font-variant-numeric: tabular-nums; }
+.replies-head b { color: var(--accent-ink, var(--accent)); font-family: var(--num); font-weight: var(--num-weight); font-variant-numeric: tabular-nums; }
 /* 回复区标题那一行：右边是"只看楼主"，正在只看某人时是"看全部" */
 .replies-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; padding: 0 4px; }
 .replies-bar .replies-head { margin: 0; padding: 0; min-width: 0; }
@@ -680,14 +684,15 @@ a.av:hover { color: #fff; }
 /* 楼中楼：楼层下面一块浅底，一条一行，"作者 回复 某某：内容 时间 回复 删除" */
 .cm { margin-top: 10px; padding: 2px 14px; border-radius: var(--r-sm); background: var(--soft); font-size: 13.5px; }
 .cm:not(:has(.cm-item, .cm-more, .cm-form:not([hidden]))) { display: none; }
-.cm-list { margin: 0; padding: 0; list-style: none; }
-.cm-item { padding: 7px 0; border-top: 1px dashed var(--line); line-height: 1.7; overflow-wrap: anywhere; scroll-margin-top: calc(var(--head-h) + 18px); }
+.cm-list { --cm-ink: color-mix(in srgb, var(--ink-3) 45%, var(--ink-2)); margin: 0; padding: 0; list-style: none; }
+/* 楼中楼有一层灰底，时间、"回复"这些小字比外面的深一点 */
+.cm-item { --ink-3: var(--cm-ink); padding: 7px 0; border-top: 1px dashed var(--line); line-height: 1.7; overflow-wrap: anywhere; scroll-margin-top: calc(var(--head-h) + 18px); }
 .cm-item:first-child { border-top: 0; }
 /* 模板在"作者""冒号""内容"之间会留空格，字号设成 0 让这些空格不占地方（中文冒号前后不要空格），"回复"两边用外边距 */
 .cm-item, .cm-item > .cm-who { font-size: 0; }
 .cm-item > :not(.cm-who), .cm-who > * { font-size: 13.5px; }
 .cm-item:target, .cm-item.cm-new { animation: flash 2.6s ease-out; }
-.cm-author { color: var(--accent); font-weight: 500; }
+.cm-author { color: var(--accent-ink, var(--accent)); font-weight: 500; }
 .cm-to { margin: 0 .3em; color: var(--ink-3); }
 .cm-colon { color: var(--ink-3); }
 .cm-body { color: var(--ink); }
@@ -715,10 +720,10 @@ a.cm-act:hover, summary.cm-act:hover, .cm-del[open] > .cm-act { color: var(--acc
 .post-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 6px; color: var(--ink-3); font-size: 12.5px; }
 .post-author { color: var(--ink); font-size: 14.5px; font-weight: 600; }
 .badge { padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); color: var(--ink-2); font-size: 11px; font-weight: 600; line-height: 1.7; }
-.badge-op { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent); }
+.badge-op { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink, var(--accent)); }
 .badge-ok { border-color: color-mix(in srgb, var(--p-green) 40%, transparent); background: color-mix(in srgb, var(--p-green) 10%, transparent); color: color-mix(in srgb, var(--p-green) 70%, var(--ink)); }
 .floor { color: var(--ink-3); font: 11.5px var(--mono); white-space: nowrap; }
-.floor-special { padding: 0 7px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent); font: 600 11.5px/1.75 var(--sans); }
+.floor-special { padding: 0 7px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent-ink, var(--accent)); font: 600 11.5px/1.75 var(--sans); }
 
 .reply-ref { display: inline-block; margin-bottom: 6px; padding-left: 8px; border-left: 2px solid var(--accent-line); color: var(--ink-3); font: 11.5px var(--mono); }
 
@@ -970,6 +975,7 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 /* 发帖框下面的"表情"：点开是一块面板，上面一排表情包，下面是表情。和骰子一样对齐这一排的左边；
    往下弹，不挡住输入框，插进去的代码看得见（app.js 打开时把面板滚进屏幕） */
 .emo-menu > summary { gap: 6px; padding: 5px 10px; color: var(--ink-2); }
+.emo-menu { vertical-align: top; }
 .emo-menu > summary:hover, .emo-menu[open] > summary { color: var(--accent); }
 .emo-menu > summary svg { flex: none; }
 .emo-menu.act-menu { position: static; }
@@ -1462,6 +1468,7 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 :is(.thread, .tide-row, .n-card):hover .v-thumb img { transform: scale(1.05); }
 .v-dur { position: absolute; right: 4px; bottom: 4px; padding: 2px 4px; border-radius: 3px; background: rgb(0 0 0 / .68); color: #fff; font: 10.5px/1.15 var(--mono); font-variant-numeric: tabular-nums; }
 .v-dur-play { padding: 3px 4px 3px 5px; line-height: 0; }
+.v-dur-pics { display: inline-flex; align-items: center; gap: 3px; }
 .thread.has-cover { grid-template-columns: 40px minmax(0, 1fr) auto auto; }
 .post-body table { width: 100%; margin: 0 0 .85em; border-collapse: collapse; border: 1px solid var(--line); font-size: .92em; line-height: 1.65; }
 .post-body :is(th, td) { padding: 8px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -1615,7 +1622,7 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .notice-warn p a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 /* 导航上待处理举报的数字 */
-.nav-count { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--p-red); color: #fff; font: 600 11px/1 var(--sans); letter-spacing: 0; }
+.nav-count { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: #c93b42; color: #fff; font: 600 11px/1 var(--sans); letter-spacing: 0; }
 
 /* 版务页：标签、举报队列、封禁名单 */
 .mod-tabs { max-width: 100%; margin: 0 0 18px; overflow-x: auto; scrollbar-width: none; }
@@ -2765,7 +2772,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   padding: 0 3px;
   border: 2px solid var(--bg);
   border-radius: 10px;
-  background: var(--p-red);
+  background: #c93b42; /* 黑夜里的 --p-red 太亮，上面的白字看不清 */
   color: #fff;
   font: 600 10px/15px var(--sans);
   text-align: center;
@@ -3203,6 +3210,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 
   .board-hero { align-items: flex-end; gap: 14px; padding: 18px 18px; }
   .board-hero h1 { font-size: 24px; }
+  .board-hero-ico { align-self: flex-start; }
   .board-hero-num b { font-size: 24px; }
   /* 手机上右下角有圆形发帖按钮，版块头里的就不放了 */
   .board-hero-side .btn { display: none; }
@@ -3735,7 +3743,7 @@ a.badge-answer:hover { border-color: var(--p-green); color: color-mix(in srgb, v
 .av-anon.av-xs { outline-width: 1px; outline-offset: -2.5px; }
 .av-anon.av-sm { outline-offset: -3px; }
 .anon-name { text-decoration: underline dotted color-mix(in srgb, currentColor 40%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; cursor: default; }
-.badge-me { border-color: var(--accent-line); background: transparent; color: var(--accent); }
+.badge-me { border-color: var(--accent-line); background: transparent; color: var(--accent-ink, var(--accent)); }
 .badge-real { border-style: dashed; background: transparent; color: var(--ink-3); font-weight: 500; }
 a.badge-real:hover { border-color: var(--accent-line); color: var(--accent); }
 .tag-anon { border-color: var(--ink-2); background: var(--ink); color: var(--card); }
@@ -3754,6 +3762,7 @@ a.badge-real:hover { border-color: var(--accent-line); color: var(--accent); }
 /* 版块权限：导航里的小锁、版块页头上的说明、后台的表单 */
 /* relative：里面给读屏软件听的字是绝对定位的，不跟着锁走的话，手机上横着滑的版块条裁不掉它，会把整页撑宽 */
 .board-lock { position: relative; display: inline-flex; flex: none; margin-left: 4px; color: var(--ink-3); vertical-align: -1px; }
+:is(.m-filter, .n-boards, .board-strip) .on .board-lock { color: inherit; }
 .board-access { position: relative; margin: 10px 0 0; padding-left: 21px; color: var(--ink-2); font-size: 13px; line-height: 1.6; }
 .board-access svg { position: absolute; top: 3px; left: 0; color: var(--ink-3); }
 .board-access span + span::before { content: "·"; margin: 0 .5em 0 .2em; color: var(--ink-3); }

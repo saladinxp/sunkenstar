@@ -176,6 +176,8 @@ func (s *Server) lookLogo(w http.ResponseWriter, r *http.Request) {
 		*pic.to = saved.URL
 	}
 	// 图片可能传了好一会儿，传完再读现在的设置，这中间改的颜色、样式不会被盖掉。
+	s.lookMu.Lock()
+	defer s.lookMu.Unlock()
 	next := s.look(ctx)
 	// 去掉的勾和新选的图片都有时，听图片的：选了图片就是想换。
 	if logo != "" || vals["logo_off"] == "1" {
@@ -199,9 +201,11 @@ func (s *Server) lookCSS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	s.lookMu.Lock()
 	next := s.look(ctx)
 	next.CSS = r.PostForm.Get("css")
 	err := s.svc.SetLook(ctx, currentUser(ctx), next)
+	s.lookMu.Unlock()
 	var fe forum.FormError
 	switch {
 	case errors.As(err, &fe):

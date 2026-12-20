@@ -284,19 +284,10 @@ func (s *Service) EditPostIn(ctx context.Context, actor *ent.User, postID int, i
 				return err
 			}
 			// 改 1 楼时重新看是不是视频帖：加了视频就成了视频帖，删了就变回普通帖子。
-			// 换了视频时旧封面不能再用，清掉以后重新抓。
+			// 换了视频、换了第一张图时旧封面不能再用，清掉以后重新做。
 			if p.Floor == 1 {
-				if v := markdown.FirstVideo(body); v != t.VideoURL {
-					err := tx.Thread.UpdateOneID(t.ID).SetVideoURL(v).
-						SetVideoCover("").SetVideoThumb("").SetVideoDuration(0).SetVideoCoverFor("").
-						SetVideoTitle("").SetVideoAuthor("").
-						Exec(ctx)
-					if err != nil {
-						return err
-					}
-					if v != "" {
-						s.emit(tx, Event{Kind: EventVideo, ThreadID: t.ID})
-					}
+				if err := s.updateCover(ctx, tx, t, body); err != nil {
+					return err
 				}
 			}
 			// 作者自己新加的 @ 补发通知；版主改别人的帖子不发，免得通知上写着"作者 @ 了你"。

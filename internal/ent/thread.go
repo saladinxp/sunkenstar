@@ -66,6 +66,14 @@ type Thread struct {
 	VideoAuthor string `json:"video_author,omitempty"`
 	// VideoCoverFor holds the value of the "video_cover_for" field.
 	VideoCoverFor string `json:"video_cover_for,omitempty"`
+	// ImageURL holds the value of the "image_url" field.
+	ImageURL string `json:"image_url,omitempty"`
+	// ImageThumb holds the value of the "image_thumb" field.
+	ImageThumb string `json:"image_thumb,omitempty"`
+	// ImageCount holds the value of the "image_count" field.
+	ImageCount int `json:"image_count,omitempty"`
+	// ImageTodo holds the value of the "image_todo" field.
+	ImageTodo int `json:"image_todo,omitempty"`
 	// IsPoll holds the value of the "is_poll" field.
 	IsPoll bool `json:"is_poll,omitempty"`
 	// IsWager holds the value of the "is_wager" field.
@@ -273,9 +281,9 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case thread.FieldHotScore:
 			values[i] = new(sql.NullFloat64)
-		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldFeaturedBy, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldHelp, thread.FieldBounty, thread.FieldAnswerID, thread.FieldHelpBy, thread.FieldTag, thread.FieldAnonSeq, thread.FieldDeletedBy:
+		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldFeaturedBy, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldImageCount, thread.FieldImageTodo, thread.FieldHelp, thread.FieldBounty, thread.FieldAnswerID, thread.FieldHelpBy, thread.FieldTag, thread.FieldAnonSeq, thread.FieldDeletedBy:
 			values[i] = new(sql.NullInt64)
-		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor, thread.FieldTopicDay, thread.FieldTopic:
+		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor, thread.FieldImageURL, thread.FieldImageThumb, thread.FieldTopicDay, thread.FieldTopic:
 			values[i] = new(sql.NullString)
 		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldFeaturedAt, thread.FieldLastPostAt, thread.FieldBountyUntil, thread.FieldHelpAt, thread.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -434,6 +442,30 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field video_cover_for", values[i])
 			} else if value.Valid {
 				_m.VideoCoverFor = value.String
+			}
+		case thread.FieldImageURL:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field image_url", values[i])
+			} else if value.Valid {
+				_m.ImageURL = value.String
+			}
+		case thread.FieldImageThumb:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field image_thumb", values[i])
+			} else if value.Valid {
+				_m.ImageThumb = value.String
+			}
+		case thread.FieldImageCount:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field image_count", values[i])
+			} else if value.Valid {
+				_m.ImageCount = int(value.Int64)
+			}
+		case thread.FieldImageTodo:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field image_todo", values[i])
+			} else if value.Valid {
+				_m.ImageTodo = int(value.Int64)
 			}
 		case thread.FieldIsPoll:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -703,6 +735,18 @@ func (_m *Thread) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("video_cover_for=")
 	builder.WriteString(_m.VideoCoverFor)
+	builder.WriteString(", ")
+	builder.WriteString("image_url=")
+	builder.WriteString(_m.ImageURL)
+	builder.WriteString(", ")
+	builder.WriteString("image_thumb=")
+	builder.WriteString(_m.ImageThumb)
+	builder.WriteString(", ")
+	builder.WriteString("image_count=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ImageCount))
+	builder.WriteString(", ")
+	builder.WriteString("image_todo=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ImageTodo))
 	builder.WriteString(", ")
 	builder.WriteString("is_poll=")
 	builder.WriteString(fmt.Sprintf("%v", _m.IsPoll))

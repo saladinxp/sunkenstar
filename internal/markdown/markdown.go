@@ -201,3 +201,30 @@ func (linkAttrs) Transform(doc *ast.Document, _ text.Reader, _ parser.Context) {
 		a.AppendChild(a, img)
 	}
 }
+
+// Images 按顺序返回正文里的图片地址。剧透和回复可见里的不算：列表里点不开，不能替人揭开。
+// 自定义表情不是图片语法，也不在里面。
+func Images(src string) []string {
+	if !strings.Contains(src, "![") {
+		return nil
+	}
+	var out []string
+	b := []byte(src)
+	doc := md.Parser().Parse(text.NewReader(b))
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch n.Kind() {
+		case KindSpoiler, KindSpoilerBlock:
+			return ast.WalkSkipChildren, nil
+		case ast.KindImage:
+			if d := n.(*ast.Image).Destination; len(d) > 0 {
+				out = append(out, string(d))
+			}
+			return ast.WalkSkipChildren, nil
+		}
+		return ast.WalkContinue, nil
+	})
+	return out
+}

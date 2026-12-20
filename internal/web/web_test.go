@@ -104,7 +104,12 @@ func newEnvOpts(t *testing.T, mkUpd func(*config.Config) *update.Updater, args [
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(s)
-	t.Cleanup(srv.Close)
+	t.Cleanup(func() {
+		srv.Close()
+		wctx, cancel := context.WithTimeout(ctx, 30*time.Second) // 后台可能还在做封面，等它做完再删目录
+		defer cancel()
+		s.WaitCovers(wctx)
+	})
 	return &env{t: t, srv: srv, svc: svc, cfg: cfg, web: s, logs: logs, db: client}
 }
 

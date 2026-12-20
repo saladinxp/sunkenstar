@@ -66,6 +66,8 @@ func (s *Service) SaveWebhook(ctx context.Context, actor *ent.User, w Webhook) (
 	if actor == nil || actor.Role != user.RoleAdmin {
 		return w, ErrForbidden
 	}
+	s.hookMu.Lock()
+	defer s.hookMu.Unlock()
 	ws, err := s.Webhooks(ctx)
 	if err != nil {
 		return w, err
@@ -106,6 +108,8 @@ func (s *Service) SaveWebhook(ctx context.Context, actor *ent.User, w Webhook) (
 
 // DeleteWebhook 删掉一个。
 func (s *Service) DeleteWebhook(ctx context.Context, actor *ent.User, id string) error {
+	s.hookMu.Lock()
+	defer s.hookMu.Unlock()
 	ws, err := s.Webhooks(ctx)
 	if err != nil {
 		return err

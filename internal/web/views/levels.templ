@@ -201,9 +201,14 @@ templ levelTable(d UserData, pts forum.Points) {
 	<section class="card lv-how">
 		<h2>{ i18n.T(ctx, "levels.how") }</h2>
 		<ul>
-			<li>{ i18n.T(ctx, "levels.how_checkin", pts.ExpCheckin, pts.ExpStreak) }</li>
-			<li>{ i18n.T(ctx, "levels.how_post", pts.ExpThread, pts.ExpReply, pts.ExpComment) }</li>
-			<li>{ i18n.T(ctx, "levels.how_cap", pts.ExpCap) }</li>
+			// 站长把哪样设成 0，就不写哪样
+			if s := howCheckin(ctx, pts); s != "" {
+				<li>{ s }</li>
+			}
+			if pts.ExpCap > 0 && pts.ExpThread+pts.ExpReply+pts.ExpComment > 0 {
+				<li>{ i18n.T(ctx, "levels.how_post", pts.ExpThread, pts.ExpReply, pts.ExpComment) }</li>
+				<li>{ i18n.T(ctx, "levels.how_cap", pts.ExpCap) }</li>
+			}
 			<li>{ i18n.T(ctx, "levels.how_title", forum.TitleMinLevel, levelName(ctx, forum.TitleMinLevel)) }</li>
 		</ul>
 	</section>

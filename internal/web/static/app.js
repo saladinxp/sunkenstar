@@ -956,6 +956,23 @@
     editorDo(e.target, key, tool && tool.getAttribute("data-ph"));
   });
 
+  // ---- 横着滑的一排标签（版块、排序）：选中的那个先滑出来；哪一头还有没露出来的，那一头淡出去 ----
+  document.querySelectorAll(".m-filter, .n-boards, .tide-tabs, .board-strip, .seg-sort, .tag-bar, .mod-tabs, .mg-tabs, .stats-spans, .site-nav .wrap").forEach(function (row) {
+    function mark() {
+      var rest = row.scrollWidth - row.clientWidth, x = Math.abs(row.scrollLeft);
+      row.classList.toggle("more-l", rest > 1 && x > 1);
+      row.classList.toggle("more-r", rest > 1 && x < rest - 1);
+    }
+    var on = row.querySelector(".on");
+    if (on && row.scrollWidth > row.clientWidth) {
+      var a = on.getBoundingClientRect(), b = row.getBoundingClientRect();
+      if (a.left < b.left || a.right > b.right) row.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+    }
+    mark();
+    row.addEventListener("scroll", mark, { passive: true });
+    window.addEventListener("resize", mark);
+  });
+
   // ---- 外链图片点了才加载 ----
   // 私信、匿名主题和待审核里的外链图片是一张卡片（views/media.go）。点一张，这一段里的都加载：
   // 是同一个人放的，加载一张他就知道你的 IP 了。按着 Ctrl 这些键点，还是在新标签页打开原图。

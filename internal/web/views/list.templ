@@ -379,14 +379,17 @@ templ nanoStat(key string, n int) {
 	</div>
 }
 
-// threadCard 是纳米风格的主题卡片，一排两张，一样高：左边是视频封面，没有封面的画一颗版块颜色的星球；
+// threadCard 是纳米风格的主题卡片，一排两张，一样高：左边是视频封面或者 1 楼图片的缩略图，都没有的画一颗版块颜色的星球；
 // 右边三行是版块和标签（行尾是最后回复）、标题、作者和几个数字。置顶的占满窄窄一行，不放封面。
 // 星球长什么样跟着帖子的编号走，翻页、换排序都还是那一颗。
 templ threadCard(t *ent.Thread, showBoard bool) {
 	{{ cover := hasCover(t) && !t.Pinned }}
-	<li class={ "n-card", boardVar(boardColor(t)), templ.KV("pinned", t.Pinned), templ.KV("has-cover", cover) }>
+	{{ pic := !cover && t.ImageThumb != "" && !t.Pinned }}
+	<li class={ "n-card", boardVar(boardColor(t)), templ.KV("pinned", t.Pinned), templ.KV("has-cover", cover || pic) }>
 		if cover {
 			@videoThumb(t)
+		} else if pic {
+			@imageThumb(t)
 		} else {
 			<span class={ "n-orb", nanoOrb(t.ID) } aria-hidden="true"></span>
 		}
@@ -776,6 +779,19 @@ templ videoThumb(t *ent.Thread) {
 			}
 		</a>
 	}
+}
+
+// imageThumb 是纳米卡片里 1 楼图片的缩略图，点了进帖子。不止一张图时右下角写着一共几张。
+templ imageThumb(t *ent.Thread) {
+	<a class="v-thumb" href={ threadURL(t.ID) } tabindex="-1" aria-hidden="true">
+		<img src={ t.ImageThumb } alt="" loading="lazy" decoding="async"/>
+		if t.ImageCount > 1 {
+			<span class="v-dur v-dur-pics">
+				<svg viewBox="0 0 12 12" width="10" height="10" focusable="false"><path d="M3.5 1.2h7.3v7.3M1.2 3.5h7.3v7.3H1.2z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"></path></svg>
+				{ fmtNum(ctx, t.ImageCount) }
+			</span>
+		}
+	</a>
 }
 
 // sortIcon 是潮汐风格排序标签前面的小图标：热门是火苗，最新回复是对话框，新帖是时钟，精华是宝石，求助是举着的手，关注是铃铛。

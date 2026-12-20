@@ -414,6 +414,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		return nil, err
 	}
 	topic, _ := s.topicFor(ctx, in.TopicDay)
+	pic, pics := threadImage(body)
 
 	var t *ent.Thread
 	err = s.tx(ctx, func(tx *ent.Tx) error {
@@ -437,6 +438,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			SetLastPostAt(now).SetLastPosterID(author.ID).
 			SetHotScore(HotScore(0, 0, now, now)).
 			SetVideoURL(markdown.FirstVideo(body)).
+			SetImageURL(pic).SetImageCount(pics).SetImageTodo(imageTodo(pic)).
 			SetIsPoll(poll != nil).
 			SetIsWager(in.Wager != nil).
 			SetHelp(help).SetTag(tag).
@@ -462,8 +464,8 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 				return err
 			}
 		}
-		if t.VideoURL != "" {
-			s.emit(tx, Event{Kind: EventVideo, ThreadID: t.ID})
+		if t.VideoURL != "" || t.ImageTodo == ImageMake {
+			s.emit(tx, Event{Kind: EventCover, ThreadID: t.ID})
 		}
 		s.emit(tx, Event{Kind: EventThread, ThreadID: t.ID, ActorID: author.ID})
 		p, err := tx.Post.Create().

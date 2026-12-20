@@ -58,6 +58,14 @@ const (
 	FieldVideoAuthor = "video_author"
 	// FieldVideoCoverFor holds the string denoting the video_cover_for field in the database.
 	FieldVideoCoverFor = "video_cover_for"
+	// FieldImageURL holds the string denoting the image_url field in the database.
+	FieldImageURL = "image_url"
+	// FieldImageThumb holds the string denoting the image_thumb field in the database.
+	FieldImageThumb = "image_thumb"
+	// FieldImageCount holds the string denoting the image_count field in the database.
+	FieldImageCount = "image_count"
+	// FieldImageTodo holds the string denoting the image_todo field in the database.
+	FieldImageTodo = "image_todo"
 	// FieldIsPoll holds the string denoting the is_poll field in the database.
 	FieldIsPoll = "is_poll"
 	// FieldIsWager holds the string denoting the is_wager field in the database.
@@ -234,6 +242,10 @@ var Columns = []string{
 	FieldVideoTitle,
 	FieldVideoAuthor,
 	FieldVideoCoverFor,
+	FieldImageURL,
+	FieldImageThumb,
+	FieldImageCount,
+	FieldImageTodo,
 	FieldIsPoll,
 	FieldIsWager,
 	FieldHelp,
@@ -318,6 +330,20 @@ var (
 	DefaultVideoCoverFor string
 	// VideoCoverForValidator is a validator for the "video_cover_for" field. It is called by the builders before save.
 	VideoCoverForValidator func(string) error
+	// DefaultImageURL holds the default value on creation for the "image_url" field.
+	DefaultImageURL string
+	// ImageURLValidator is a validator for the "image_url" field. It is called by the builders before save.
+	ImageURLValidator func(string) error
+	// DefaultImageThumb holds the default value on creation for the "image_thumb" field.
+	DefaultImageThumb string
+	// ImageThumbValidator is a validator for the "image_thumb" field. It is called by the builders before save.
+	ImageThumbValidator func(string) error
+	// DefaultImageCount holds the default value on creation for the "image_count" field.
+	DefaultImageCount int
+	// ImageCountValidator is a validator for the "image_count" field. It is called by the builders before save.
+	ImageCountValidator func(int) error
+	// DefaultImageTodo holds the default value on creation for the "image_todo" field.
+	DefaultImageTodo int
 	// DefaultIsPoll holds the default value on creation for the "is_poll" field.
 	DefaultIsPoll bool
 	// DefaultIsWager holds the default value on creation for the "is_wager" field.
@@ -464,6 +490,26 @@ func ByVideoAuthor(opts ...sql.OrderTermOption) OrderOption {
 // ByVideoCoverFor orders the results by the video_cover_for field.
 func ByVideoCoverFor(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVideoCoverFor, opts...).ToFunc()
+}
+
+// ByImageURL orders the results by the image_url field.
+func ByImageURL(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageURL, opts...).ToFunc()
+}
+
+// ByImageThumb orders the results by the image_thumb field.
+func ByImageThumb(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageThumb, opts...).ToFunc()
+}
+
+// ByImageCount orders the results by the image_count field.
+func ByImageCount(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageCount, opts...).ToFunc()
+}
+
+// ByImageTodo orders the results by the image_todo field.
+func ByImageTodo(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageTodo, opts...).ToFunc()
 }
 
 // ByIsPoll orders the results by the is_poll field.
