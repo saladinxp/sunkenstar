@@ -9,6 +9,7 @@ import (
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/user"
 )
 
 // 抽楼层：楼主或版主从回复里随机抽几层（"回复本帖，周五抽三楼送书"）。
@@ -79,7 +80,8 @@ func (s *Service) Draw(ctx context.Context, actor *ent.User, threadID int, in Dr
 			return fe
 		}
 
-		q := tx.Post.Query().Where(post.ThreadID(t.ID), post.FloorGTE(2), post.FloorLTE(maxFloor), post.DeletedAtIsNil())
+		q := tx.Post.Query().Where(post.ThreadID(t.ID), post.FloorGTE(2), post.FloorLTE(maxFloor), post.DeletedAtIsNil(),
+			post.HasAuthorWith(user.DeletedAtIsNil())) // 注销了的人抽中也没用
 		if in.SkipAuthor {
 			q.Where(post.AuthorIDNEQ(t.AuthorID))
 		}

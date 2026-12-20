@@ -12,7 +12,7 @@ func TestLiveSaveAndReload(t *testing.T) {
 	dir := t.TempDir()
 	load := func() *Config {
 		t.Helper()
-		c, err := Load([]string{"--data-dir", dir, "--base-url", "https://forum.example.com"})
+		c, err := Load([]string{"--data-dir", dir})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -23,6 +23,7 @@ func TestLiveSaveAndReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
+		KeyBaseURL:               "https://forum.example.com/bbs",
 		"SUNKENSTAR_OAUTH_QQ_ID": "1", "SUNKENSTAR_OAUTH_QQ_SECRET": "a", "SUNKENSTAR_OAUTH_WECHAT_ID": "2", "SUNKENSTAR_OAUTH_WECHAT_SECRET": "b",
 		"SUNKENSTAR_OAUTH_GITHUB_ID": "3", "SUNKENSTAR_OAUTH_GITHUB_SECRET": `c "#\`, "SUNKENSTAR_OAUTH_GOOGLE_ID": "4", "SUNKENSTAR_OAUTH_GOOGLE_SECRET": "d",
 		"SUNKENSTAR_OAUTH_DISCORD_ID": "5", "SUNKENSTAR_OAUTH_DISCORD_SECRET": "e",

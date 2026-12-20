@@ -46,7 +46,7 @@ func vals(kv ...string) url.Values {
 var confPosts = []string{
 	"/admin/signin/oauth/qq", "/admin/signin/oauth/qq/off", "/admin/signin/sms", "/admin/signin/sms/off",
 	"/admin/captcha/turnstile", "/admin/captcha/turnstile/off", "/admin/storage", "/admin/backup/settings",
-	"/admin/site/locale", "/admin/update/mode",
+	"/admin/site/url", "/admin/site/locale", "/admin/update/mode",
 }
 
 // 只有管理员能改；要紧的几样过了 15 分钟要再输一遍密码。
@@ -148,7 +148,7 @@ func TestConfOAuthNoBase(t *testing.T) {
 	admin := e.client(false)
 	e.do(admin, "POST", "/register", url.Values{"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"password-1"}}, nil)
 	_, html := e.do(admin, "GET", "/admin/signin", nil, nil)
-	contains(t, "没设对外网址", html, "SUNKENSTAR_BASE_URL=https://你的域名")
+	contains(t, "没设对外网址", html, `href="/admin/site#base"`)
 	lacksText(t, "没设对外网址", html, "/admin/signin/oauth/")
 	if e.do(admin, "POST", "/admin/signin/oauth/qq", vals("id", "1", "secret", "2"), nil); e.configFile() != "" {
 		t.Fatal("没设对外网址不能存")

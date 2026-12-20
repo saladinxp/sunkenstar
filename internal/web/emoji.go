@@ -224,10 +224,7 @@ func (s *Server) emojiUpload(w http.ResponseWriter, r *http.Request) {
 				return // 用户取消了
 			}
 			failed = append(failed, i18n.T(ctx, "emoji.admin.file_fail", name, i18n.T(ctx, uerr.key, uerr.args...)))
-			if uerr.key == "upload.too_large" {
-				break // 可能是整个请求超了上限，后面的读不出来了
-			}
-			continue
+			continue // 只是这一张太大的话，后面的照收；整个请求超了上限时，读下一个会出错（见上面）
 		}
 		e, err := s.svc.AddEmoji(ctx, u, id, forum.EmojiInput{
 			Code: strings.TrimSuffix(name, path.Ext(name)), Image: img.URL, Width: img.Width, Height: img.Height,

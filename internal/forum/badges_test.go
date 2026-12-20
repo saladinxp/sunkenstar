@@ -108,7 +108,7 @@ func TestBadges(t *testing.T) {
 				t.Fatalf("第 %d 天：%v", i+1, badgeKeys(t, s, dog))
 			}
 		}
-		prog, err := s.BadgeProgress(ctx, dog.ID)
+		prog, err := s.BadgeProgress(ctx, dog.ID, dog.ID)
 		if err != nil || prog[forum.BadgeStreak30] != 7 || prog[forum.BadgeChatterbox] != 3 {
 			t.Fatalf("进度：%v %v", prog, err)
 		}

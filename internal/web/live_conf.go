@@ -19,7 +19,7 @@ import (
 
 // ---- 后台能改、马上生效的配置 ----
 //
-// 第三方登录、短信、人机验证、图片存储、备份、语言和时区、在线升级的方式。存在 config.env 里（见 config/live.go），
+// 对外网址、第三方登录、短信、人机验证、图片存储、备份、语言和时区、在线升级的方式。存在 config.env 里（见 config/live.go），
 // 密钥不进数据库：备份、搬家的包里没有。
 //
 // 改了就照新的配置把接外面服务的几样东西重新建一份，整个换掉。正在处理的请求照旧用它拿到的那一份，
@@ -36,6 +36,10 @@ type external struct {
 
 // ext 是现在用的那一份。
 func (s *Server) ext() *external { return s.extNow.Load() }
+
+// baseURL 是论坛的对外网址，没设时为空。后台能改（见 siteurl.go），所以别去读 s.cfg 里那份：那是启动时的。
+// 子路径改不了，装在哪个子路径下看 s.base。
+func (s *Server) baseURL() string { return s.ext().cfg.BaseURL }
 
 func (s *Server) newExternal(cfg *config.Config) (*external, error) {
 	x := &external{cfg: cfg, oauth: newOAuthProviders(cfg)}
@@ -113,7 +117,12 @@ func (s *Server) changeConf(set []config.Setting) error {
 	if cfg.Update != old.cfg.Update {
 		s.upd.SetMode(cfg.Update)
 	}
-	if cfg.Lang != old.cfg.Lang { // 没起站名的，发件人写的是默认的名字
+	if o := cfg.Origin(); o != "" && cfg.BaseURL != old.cfg.BaseURL {
+		if err := s.cop.AddTrustedOrigin(o); err != nil { // 和启动时一样，见 New
+			s.log.Error("跨站防护没记下新的对外网址", "err", err)
+		}
+	}
+	if cfg.Lang != old.cfg.Lang || cfg.BaseURL != old.cfg.BaseURL { // 没起站名的，发件人写的是默认的名字；发信要报自己的域名
 		if c, err := s.newMailConn(s.mailNow.Load().set); err == nil {
 			s.useMail(c)
 		}

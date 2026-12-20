@@ -48,7 +48,7 @@ func (s *Server) mailer() mail.Sender {
 
 func (s *Server) newMailConn(set config.MailSettings) (*mailConn, error) {
 	c := &mailConn{set: set}
-	smtp, err := set.SMTP(s.cfg.BaseURL)
+	smtp, err := set.SMTP(s.baseURL())
 	if err != nil || smtp == nil {
 		return c, err
 	}
@@ -84,7 +84,7 @@ func (s *Server) renderMailAdmin(w http.ResponseWriter, r *http.Request, status 
 	}
 	d := views.MailData{
 		On: now.sender != nil, From: now.from, To: currentUser(ctx).Email,
-		NoBase: s.cfg.BaseURL == "", Locked: s.cfg.MailLocked(), VerifyLocked: s.cfg.VerifyLocked(),
+		NoBase: s.baseURL() == "", Locked: s.cfg.MailLocked(), VerifyLocked: s.cfg.VerifyLocked(),
 		File: s.configFile(), Site: s.siteName(r),
 		Form: views.NewMailForm(now.set, first), HasPass: now.set.Password != "",
 	}
@@ -127,7 +127,7 @@ func (s *Server) mailSave(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, "/admin/mail?done=saved")
 		return
 	}
-	if s.cfg.BaseURL == "" {
+	if s.baseURL() == "" {
 		s.renderMailAdmin(w, r, http.StatusUnprocessableEntity, nil)
 		return
 	}

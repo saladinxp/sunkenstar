@@ -90,15 +90,15 @@ func (s *Server) newMail(ctx context.Context, name, subjectKey string) mailBody 
 	if site == "" {
 		site = i18n.T(ctx, "site.name")
 	}
-	host := s.cfg.BaseURL
-	if u, err := url.Parse(s.cfg.BaseURL); err == nil && u.Host != "" {
+	host := s.baseURL()
+	if u, err := url.Parse(s.baseURL()); err == nil && u.Host != "" {
 		host = u.Host
 	}
 	return mailBody{
 		Lang:     i18n.Lang(ctx),
 		Subject:  i18n.T(ctx, subjectKey, site),
 		Site:     site,
-		SiteURL:  s.cfg.BaseURL,
+		SiteURL:  s.baseURL(),
 		SiteHost: host,
 		Hello:    i18n.T(ctx, "mail.hello", name),
 		LinkHint: i18n.T(ctx, "mail.link_hint"),
@@ -119,7 +119,7 @@ func (s *Server) resetMail(ctx context.Context, name, to, token string) (mail.Me
 	b := s.newMail(ctx, name, "mail.reset.subj")
 	b.Paras = []string{i18n.T(ctx, "mail.reset.body", b.Site)}
 	b.Button = i18n.T(ctx, "mail.reset.btn")
-	b.Link = s.cfg.BaseURL + "/reset/" + url.PathEscape(token)
+	b.Link = s.baseURL() + "/reset/" + url.PathEscape(token)
 	b.After = []string{i18n.T(ctx, "mail.reset.skip")}
 	return b.message(to)
 }
@@ -129,7 +129,7 @@ func (s *Server) verifyMail(ctx context.Context, name, to, token string) (mail.M
 	b := s.newMail(ctx, name, "mail.verify.subj")
 	b.Paras = []string{i18n.T(ctx, "mail.verify.body", b.Site)}
 	b.Button = i18n.T(ctx, "mail.verify.btn")
-	b.Link = s.cfg.BaseURL + "/verify/" + url.PathEscape(token)
+	b.Link = s.baseURL() + "/verify/" + url.PathEscape(token)
 	b.After = []string{i18n.T(ctx, "mail.verify.ttl"), i18n.T(ctx, "mail.verify.skip")}
 	return b.message(to)
 }
@@ -139,7 +139,7 @@ func (s *Server) loginLinkMail(ctx context.Context, name, to, token, next string
 	b := s.newMail(ctx, name, "mail.login.subj")
 	b.Paras = []string{i18n.T(ctx, "mail.login.body", b.Site)}
 	b.Button = i18n.T(ctx, "mail.login.btn")
-	b.Link = s.cfg.BaseURL + "/login/email/" + url.PathEscape(token)
+	b.Link = s.baseURL() + "/login/email/" + url.PathEscape(token)
 	if next != "" && next != "/" {
 		b.Link += "?next=" + url.QueryEscape(next)
 	}
@@ -159,7 +159,7 @@ func (s *Server) passwordChangedMail(ctx context.Context, name, to, ip string, a
 		i18n.T(ctx, "mail.pw.warn"),
 	}
 	b.Button = i18n.T(ctx, "mail.pw.btn")
-	b.Link = s.cfg.BaseURL + "/forgot"
+	b.Link = s.baseURL() + "/forgot"
 	return b.message(to)
 }
 
@@ -177,7 +177,7 @@ func (s *Server) securityMailOf(ctx context.Context, name, to, key, ip string, a
 	}
 	b.Paras = append(b.Paras, i18n.T(ctx, "mail.2fa.ok"), i18n.T(ctx, "mail.2fa.warn"))
 	b.Button = i18n.T(ctx, "mail.2fa.btn")
-	b.Link = s.cfg.BaseURL + "/forgot"
+	b.Link = s.baseURL() + "/forgot"
 	return b.message(to)
 }
 

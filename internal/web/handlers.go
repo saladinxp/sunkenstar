@@ -220,6 +220,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/storage", s.requireAdmin(s.confirm("confirm.conf", s.storageSave)))
 	mux.HandleFunc("GET /admin/site", s.requireAdmin(s.siteAdmin))
 	mux.HandleFunc("POST /admin/site", s.requireAdmin(s.siteSave))
+	mux.HandleFunc("POST /admin/site/url", s.requireAdmin(s.confirm("confirm.base", s.baseSave)))
 	mux.HandleFunc("POST /admin/site/locale", s.requireAdmin(s.localeSave))
 	mux.HandleFunc("POST /admin/site/logo", s.requireAdmin(s.lookLogo))
 	mux.HandleFunc("POST /admin/site/css", s.requireAdmin(s.confirmBig("confirm.conf", cssFormBytes, s.lookCSS)))
@@ -1223,7 +1224,7 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		if d.Holders, err = s.svc.BadgeHolders(ctx); err != nil {
 			return d, err
 		}
-		if d.Progress, err = s.svc.BadgeProgress(ctx, u.ID); err != nil {
+		if d.Progress, err = s.svc.BadgeProgress(ctx, u.ID, viewer); err != nil {
 			return d, err
 		}
 	default:
@@ -1803,7 +1804,7 @@ func (s *Server) backupData(r *http.Request) views.BackupData {
 // siteURL 是这个站对外的地址：设置了 SUNKENSTAR_BASE_URL 就用它，否则按当前请求推断。
 // ok 表示能用令牌迁移：令牌只走 HTTPS，本机地址除外（测试用）。
 func (s *Server) siteURL(r *http.Request) (site string, ok bool) {
-	site = s.cfg.BaseURL
+	site = s.baseURL()
 	if site == "" {
 		scheme := "http"
 		if client(r.Context()).https {

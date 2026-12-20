@@ -87,6 +87,13 @@ var storageGuide = [][4]string{
 	{"MinIO", "https://minio.example.com", "us-east-1", ""},
 }
 
+// BaseData 是"对外网址"那一块。
+type BaseData struct {
+	Form   ConfForm
+	Locked string
+	Here   string // 现在打开后台用的域名，和对外网址里的不一样时才有
+}
+
 // LocaleData 是"站名和外观"页上的语言和时区。
 type LocaleData struct {
 	Form                   ConfForm

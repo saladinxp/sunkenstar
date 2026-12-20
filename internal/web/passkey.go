@@ -196,8 +196,8 @@ func newWAUser(u *ent.User, handle []byte, pks []*ent.Passkey) (*waUser, error) 
 // webAuthn 返回这个请求用的 WebAuthn 配置；这个地址上用不了 Passkey 时返回 nil。
 func (s *Server) webAuthn(r *http.Request) *webauthn.WebAuthn {
 	scheme, host := "http", r.Host
-	if s.cfg.BaseURL != "" {
-		u, err := url.Parse(s.cfg.BaseURL)
+	if s.baseURL() != "" {
+		u, err := url.Parse(s.baseURL())
 		if err != nil {
 			return nil
 		}

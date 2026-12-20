@@ -225,7 +225,7 @@ func (s *Server) serveXML(w http.ResponseWriter, r *http.Request, ctype string, 
 	// 没设置对外地址时，里面的地址是按请求的域名写的：不让 CDN、反向代理这些共享缓存存下来，
 	// 免得有人用伪造的域名请求一次，别人就拿到指向那个域名的订阅。
 	scope := "public"
-	if s.cfg.BaseURL == "" {
+	if s.baseURL() == "" {
 		scope = "private"
 	}
 	w.Header().Set("Cache-Control", scope+", max-age="+strconv.Itoa(int(maxAge.Seconds())))

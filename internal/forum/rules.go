@@ -56,6 +56,8 @@ type RegisterRulesInput struct {
 
 // SetRegisterRules 保存注册规则。
 func (s *Service) SetRegisterRules(ctx context.Context, actor *ent.User, in RegisterRulesInput) error {
+	s.rulesMu.Lock()
+	defer s.rulesMu.Unlock()
 	r, err := s.Rules(ctx)
 	if err != nil {
 		return err
@@ -76,6 +78,8 @@ type PostRulesInput struct{ Wait, Gap, Threads, Replies, Edit int }
 
 // SetPostRules 保存发帖限制。
 func (s *Service) SetPostRules(ctx context.Context, actor *ent.User, in PostRulesInput) error {
+	s.rulesMu.Lock()
+	defer s.rulesMu.Unlock()
 	r, err := s.Rules(ctx)
 	if err != nil {
 		return err

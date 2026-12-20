@@ -18,7 +18,8 @@ const (
 
 // Logo 读入一张图片（最多 maxBytes 字节）做成 logo：按比例缩到 LogoMaxW×LogoMaxH 以内（小图不放大），
 // 四周全透明的边裁掉（很多 logo 图留着一圈空白，放到页头会显得很小），存成 PNG。动图只取第一帧。
-func Logo(r io.Reader, maxBytes int64) (*Image, error) {
+func Logo(r io.Reader, maxBytes int64) (out *Image, err error) {
+	defer broken(&err)
 	data, err := readMax(r, maxBytes)
 	if err != nil {
 		return nil, err

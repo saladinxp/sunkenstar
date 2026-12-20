@@ -630,3 +630,23 @@ func TestCropThumb(t *testing.T) {
 		t.Fatalf("透明的地方应该是浅色：%v", m.At(50, 50))
 	}
 }
+
+// 解码库碰到怪图片可能 panic：当成图片坏了，不能带垮整个程序。
+func TestBroken(t *testing.T) {
+	bad := func() (err error) {
+		defer broken(&err)
+		var none []byte
+		_ = none[len(none)]
+		return nil
+	}
+	if err := bad(); !errors.Is(err, ErrBroken) {
+		t.Fatalf("应该算图片坏了：%v", err)
+	}
+	fine := func() (err error) {
+		defer broken(&err)
+		return ErrPixels
+	}
+	if err := fine(); err != ErrPixels {
+		t.Fatalf("没有 panic 时照原来的返回：%v", err)
+	}
+}

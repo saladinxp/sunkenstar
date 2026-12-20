@@ -274,6 +274,18 @@ templ Layout(p Page) {
 			if !p.Bare {
 				@lightbox()
 			}
+			<div
+				class="req-err"
+				id="req-err"
+				role="alert"
+				hidden
+				data-net={ i18n.T(ctx, "req.net") }
+				data-fast={ i18n.T(ctx, "req.fast") }
+				data-down={ i18n.T(ctx, "req.down") }
+				data-denied={ i18n.T(ctx, "req.denied") }
+				data-gone={ i18n.T(ctx, "req.gone") }
+				data-fail={ i18n.T(ctx, "req.fail") }
+			></div>
 		</body>
 	</html>
 }

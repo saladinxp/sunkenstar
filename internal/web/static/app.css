@@ -1744,9 +1744,9 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .ban-sum-text { color: var(--ink-2); font-size: 13.5px; }
 .ban-sum-caret { flex: none; width: 7px; height: 7px; margin-left: auto; border-right: 1.5px solid var(--ink-3); border-bottom: 1.5px solid var(--ink-3); transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
 .ban-box[open] .ban-sum-caret { transform: translateY(2px) rotate(-135deg); }
-.ban-body { display: grid; gap: 16px; padding: 2px 18px 18px; }
+.ban-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 2px 18px 18px; }
 .ban-body > .role-form { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-.ban-sec { display: grid; gap: 12px; }
+.ban-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .ban-sec-title { margin: 0; color: var(--ink-2); font-size: 13px; font-weight: 600; }
 .ban-now { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--p-red) 30%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--p-red) 6%, transparent); }
 .ban-now form { margin: 0; }
@@ -3041,6 +3041,10 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .live-pill:hover { border-color: var(--accent); color: var(--accent); }
 .live-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .live-pill[hidden] { display: none; }
+
+/* 不刷新页面的操作没成功时，底下说一句；点一下、过几秒就收起来 */
+.req-err { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 40; width: max-content; max-width: min(440px, calc(100vw - 28px)); padding: 11px 16px; border: 1px solid color-mix(in srgb, var(--p-red) 45%, var(--line)); border-radius: var(--r-sm); background: var(--card); color: var(--ink); font-size: 13.5px; line-height: 1.55; box-shadow: var(--pop-shadow); cursor: pointer; transform: translateX(-50%); }
+.req-err[hidden] { display: none; }
 @keyframes pill-in { from { opacity: 0; transform: translate(-50%, 10px); } }
 @media (prefers-reduced-motion: reduce) { .live-pill { animation: none; } }
 

@@ -40,7 +40,7 @@ func (s *Server) sendNotesLoop(ctx context.Context) {
 // SendNotes 把现在该发的提醒邮件都发出去。没配邮件、没打开、今天的发完了时什么都不做。
 func (s *Server) SendNotes(ctx context.Context) error {
 	to := s.mailer()
-	if to == nil || s.cfg.BaseURL == "" || s.svc.Gate().Frozen() || s.closed(ctx).On { // 关站维护时叫人回来也进不去
+	if to == nil || s.baseURL() == "" || s.svc.Gate().Frozen() || s.closed(ctx).On { // 关站维护时叫人回来也进不去
 		return nil
 	}
 	set, err := s.svc.MailNotes(ctx)
@@ -110,15 +110,15 @@ func (s *Server) noteMail(ctx context.Context, n *forum.MailNote) (mail.Message,
 		b.Items = append(b.Items, i18n.T(ctx, "mail.note.more", n.More))
 	}
 	b.Button = i18n.T(ctx, "mail.note.btn")
-	b.Link = s.cfg.BaseURL + "/notifications"
+	b.Link = s.baseURL() + "/notifications"
 	if len(n.Items) == 0 {
-		b.Link = s.cfg.BaseURL + "/messages"
+		b.Link = s.baseURL() + "/messages"
 	}
 	token, err := s.svc.UnsubToken(ctx, n.User)
 	if err != nil {
 		return mail.Message{}, err
 	}
-	b.OffText, b.OffLink = i18n.T(ctx, "mail.note.off"), s.cfg.BaseURL+"/mail/off/"+token
+	b.OffText, b.OffLink = i18n.T(ctx, "mail.note.off"), s.baseURL()+"/mail/off/"+token
 	m, err := b.message(n.User.Email)
 	m.Unsubscribe = b.OffLink
 	return m, err

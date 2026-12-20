@@ -42,7 +42,7 @@ templ MailAdminPage(p Page, d MailData) {
 					}
 				</div>
 				if d.NoBase {
-					<p class="callout callout-warn">{ i18n.T(ctx, "mail.no_base", d.File) }</p>
+					@noBase(i18n.T(ctx, "mail.no_base"))
 				} else {
 					@mailForm(d)
 				}

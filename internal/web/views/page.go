@@ -261,6 +261,18 @@ type CheckinNote struct {
 	ErrKey string
 }
 
+// headed 说这一页上有没有看得见的大标题（h1）：版块页是版块的名字，首页第一页是欢迎区里的站名。
+// 都没有的（首页第二页起；潮汐风格的首页画了鲸鱼卡片时）另外放一个只给读屏软件和搜索引擎看的。
+func (d ListData) headed(skin string) bool {
+	if d.Board != nil {
+		return true
+	}
+	if skin == "tide" {
+		return d.Hero && !d.Today.whale()
+	}
+	return d.Hero && d.Stats != nil
+}
+
 // heroClass 是缪斯首屏的类：底色跟着白天黑夜时加上 tone-auto，有插画时加上布局和焦点。
 func (d ListData) heroClass(base string) string {
 	if d.Art.Follow {
@@ -1740,14 +1752,13 @@ func roleLabel(r user.Role) string { return "role." + string(r) }
 
 // AdminData 是后台的首页。
 type AdminData struct {
-	Stats      forum.Stats
-	Days       *forum.Statistics // 最近 30 天每天的数字，读不出来时是 nil
-	Latest     []*ent.Thread     // 最新的几个主题
-	People     []*ent.User       // 最近注册的几个人
-	Checks     []AdminCheck      // 运行状况
-	Logs       []*ent.ModLog     // 最近的管理日志
-	Welcome    bool              // 刚装好：顶部显示接下来可以做什么
-	ConfigFile string            // 配置文件的位置
+	Stats   forum.Stats
+	Days    *forum.Statistics // 最近 30 天每天的数字，读不出来时是 nil
+	Latest  []*ent.Thread     // 最新的几个主题
+	People  []*ent.User       // 最近注册的几个人
+	Checks  []AdminCheck      // 运行状况
+	Logs    []*ent.ModLog     // 最近的管理日志
+	Welcome bool              // 刚装好：顶部显示接下来可以做什么
 }
 
 // BoardsData 是后台的"版块和分区"，新建版块的页面也用它。
@@ -1772,7 +1783,6 @@ type SigninData struct {
 	SMS   SMSData
 	OAuth []OAuthStatus
 	Done  string // 刚存好的是哪个网站，sms 是短信，off 是刚关掉一个
-	File  string // 配置文件在哪
 }
 
 // HeroForm 是管理页"首屏插画"区块。Form 是表单里的值（当前设置，或者刚提交、没通过校验的值），

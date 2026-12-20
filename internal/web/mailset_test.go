@@ -319,7 +319,7 @@ func TestMailSettingsNoBase(t *testing.T) {
 	admin := e.client(true)
 	e.do(admin, "POST", "/register", url.Values{"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"password-1"}}, nil)
 	_, html := e.do(admin, "GET", "/admin/mail", nil, nil)
-	if !strings.Contains(html, "SUNKENSTAR_BASE_URL=") || strings.Contains(html, `id="mail-form"`) {
+	if !strings.Contains(html, `href="/admin/site#base"`) || strings.Contains(html, `id="mail-form"`) {
 		t.Fatal("没设对外网址时该先说清楚")
 	}
 	res, _ := e.do(admin, "POST", "/admin/mail", mailFormFor(fs), nil)

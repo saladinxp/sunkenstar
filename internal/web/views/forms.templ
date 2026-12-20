@@ -29,7 +29,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 			<div class="form-page wide card hud">
 				<p class="chip-mono">NEW THREAD</p>
 				<h1 class="form-title">{ i18n.T(ctx, "new.heading") }</h1>
-				<form method="post" action="/new" data-draft={ DraftNew() }>
+				<form method="post" action="/new" data-draft={ DraftNew() } data-once>
 					if d.Topic != nil {
 						<input type="hidden" name="topic" value={ d.Topic.Day }/>
 						<p class="compose-topic">

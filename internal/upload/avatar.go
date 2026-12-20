@@ -15,7 +15,8 @@ const AvatarSide = 256
 
 // Avatar 读入一张图片（最多 maxBytes 字节）做成头像：按 EXIF 转正，取中间的正方形，缩到 AvatarSide（小图不放大）。
 // 有透明的存成 PNG，别的存成 JPEG；动图只取第一帧。都是重新编码的，原图里的位置之类的信息不会带过来。
-func Avatar(r io.Reader, maxBytes int64) (*Image, error) {
+func Avatar(r io.Reader, maxBytes int64) (out *Image, err error) {
+	defer broken(&err)
 	data, err := readMax(r, maxBytes)
 	if err != nil {
 		return nil, err

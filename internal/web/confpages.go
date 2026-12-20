@@ -72,7 +72,7 @@ func (s *Server) oauthSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	k := config.OAuthKeys(name)
-	if s.cfg.BaseURL == "" || s.lockedText(k...) != "" {
+	if s.baseURL() == "" || s.lockedText(k...) != "" {
 		redirect(w, r, "/admin/signin#oauth")
 		return
 	}

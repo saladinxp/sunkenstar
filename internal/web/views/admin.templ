@@ -32,7 +32,7 @@ templ AdminPage(p Page, d AdminData) {
 							<li><a href="/admin/boards">{ i18n.T(ctx, "admin.welcome_board") }</a></li>
 							<li><a href="/admin/site">{ i18n.T(ctx, "admin.welcome_site") }</a></li>
 							<li><a href="/admin/mail">{ i18n.T(ctx, "admin.welcome_mail") }</a></li>
-							<li>{ i18n.T(ctx, "admin.welcome_more", d.ConfigFile) }</li>
+							<li>{ i18n.T(ctx, "admin.welcome_more") }</li>
 						</ul>
 					</div>
 				}
@@ -325,7 +325,7 @@ templ BoardNewPage(p Page, d BoardsData) {
 			@field("color", i18n.T(ctx, "admin.color"), "", "") {
 				<select id="color" name="color">
 					for _, c := range d.Palette {
-						<option value={ c } selected?={ c == d.Form.Color }>{ c }</option>
+						<option value={ c } selected?={ c == d.Form.Color }>{ i18n.T(ctx, "admin.color."+c) }</option>
 					}
 				</select>
 			}

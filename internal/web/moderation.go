@@ -131,6 +131,9 @@ func (s *Server) deletePost(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, forum.ErrHasReplies):
 		s.errorMsg(w, r, http.StatusConflict, "err.has_replies")
 		return
+	case errors.Is(err, forum.ErrHasBets):
+		s.errorMsg(w, r, http.StatusConflict, "err.has_bets")
+		return
 	case errors.Is(err, forum.ErrAnswerKept):
 		s.errorMsg(w, r, http.StatusConflict, "err.answer_kept")
 		return

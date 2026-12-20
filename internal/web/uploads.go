@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -134,17 +135,45 @@ func (s *Server) saveImage(ctx context.Context, u *ent.User, file io.Reader) (*s
 	return s.saveImageAs(ctx, u, file, upload.Process)
 }
 
+// spool 把传上来的图片收进一个临时文件，最多 max 字节，超过时返回 upload.ErrTooLarge。用完关掉就没了。
+// 不放在内存里：好多人同时慢慢传大图时，内存会被占满。
+func (s *Server) spool(r io.Reader, max int64) (*os.File, error) {
+	f, err := os.CreateTemp(s.cfg.DataDir, ".image-*")
+	if err != nil {
+		return nil, err
+	}
+	_ = os.Remove(f.Name()) // 先把名字删掉，内容等关掉文件才没：程序半路退出也不会留下
+	n, err := io.Copy(f, io.LimitReader(r, max+1))
+	if err == nil && n > max {
+		err = upload.ErrTooLarge
+	}
+	if err == nil {
+		_, err = f.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
 // saveImageAs 和 saveImage 一样，只是图片怎么处理由 process 定（头像要裁成小正方形）。
 func (s *Server) saveImageAs(ctx context.Context, u *ent.User, file io.Reader, process func(io.Reader, int64) (*upload.Image, error)) (*savedImage, *uploadErr) {
 	max := s.uploadMax()
-	// 解码和缩小大图很占内存，同时最多处理两张。
-	select {
-	case s.imgSem <- struct{}{}:
-	case <-ctx.Done():
-		return nil, &uploadErr{}
+	// 先收完再排队处理：边收边处理的话，网慢的（或者故意传一半不动的）人占着位置，别人的图都得等他。
+	whole, err := s.spool(file, max)
+	var im *upload.Image
+	if err == nil {
+		defer whole.Close()
+		// 解码和缩小大图很占内存，同时最多处理两张。
+		select {
+		case s.imgSem <- struct{}{}:
+		case <-ctx.Done():
+			return nil, &uploadErr{}
+		}
+		im, err = process(whole, max)
+		<-s.imgSem
 	}
-	im, err := process(file, max)
-	<-s.imgSem
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		switch {

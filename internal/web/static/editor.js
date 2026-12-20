@@ -1038,8 +1038,8 @@
         case "color": exec("foreColor", val ? colorHex(val) : "#0f0000"); break;
         case "size": exec("fontSize", SIZES[val] || "3"); break;
         case "fx": exec("fontName", val ? "fx-" + val : "fx-none"); break;
-        case "list": exec("insertUnorderedList"); break;
-        case "olist": exec("insertOrderedList"); break;
+        case "list": v.list("insertUnorderedList"); break;
+        case "olist": v.list("insertOrderedList"); break;
         case "head": v.head(+val); break;
         case "quote": v.shell("blockquote", function () { return el("blockquote"); }); break;
         case "center": v.shell(".fx-center", function () { return el("div", "fx-center"); }); break;
@@ -1047,6 +1047,21 @@
         case "clear": v.plain(); break;
       }
     });
+  };
+
+  // 列表：浏览器会换掉文字节点，把光标挪到这一行最前面。按光标前面有几个字放回去。
+  P.list = function (cmd) {
+    var r = this.sel(), x = document.createRange(), w, n;
+    if (!r.collapsed || r.startContainer.nodeType !== 3) { exec(cmd); return; }
+    x.selectNodeContents(this.el);
+    x.setEnd(r.startContainer, r.startOffset);
+    var left = x.toString().length;
+    exec(cmd);
+    w = document.createTreeWalker(this.el, NodeFilter.SHOW_TEXT);
+    while ((n = w.nextNode())) {
+      if (left <= n.length) { x.setStart(n, left); x.collapse(true); this.place(x); return; }
+      left -= n.length;
+    }
   };
 
   // 标题：选中的每一行换成大标题、小标题，已经是了就换回来。0 是正文。
@@ -1092,6 +1107,7 @@
         last = w;
       });
     }
+    while (last.nextSibling && last.nextSibling.nodeType === 3 && !last.nextSibling.data) last.nextSibling.remove(); // 拆开文字时剩下的空节点
     if (!last.nextSibling || last.nextSibling.tagName === "BR") last.after(ZW); // 不然光标出不来，接着打的字都在里面
     var s = document.createRange();
     s.selectNodeContents(last);
@@ -1169,6 +1185,7 @@
     var plainOnly = function () { return bs.map(function (b) { return b.r ? b.r.map(function (x) { return x.x || x.e || ""; }).join("") : b.x || ""; }).join(pre ? "\n" : " "); };
     if (pre && !own || title) {
       n = document.createTextNode(plainOnly());
+      if (pre && !pre.textContent) { pre.textContent = ""; r.selectNodeContents(pre); } // 空代码块里占位的换行
       r.insertNode(n);
       v.after(n);
       return;
@@ -1181,8 +1198,10 @@
       v.after(last);
       return;
     }
-    var cur = v.lineOf(r.startContainer), nodes = build(bs, v.labels), rest = null;
-    if (!li && !pre && cur.nodeType === 1 && /^(DIV|H\d|P)$/.test(cur.tagName) && !has(cur, "ve-dice") && !has(cur, "ve-box")) {
+    var cur = v.lineOf(r.startContainer), nodes = build(bs, v.labels), rest = null, out = false;
+    // 引用、居中、折叠块里的骰子不会掷，只是一行字：放到它们后面。
+    if (bs[0].t === "dice") while (cur.parentNode !== v.el) { cur = cur.parentNode; out = true; }
+    if (!out && !li && !pre && cur.nodeType === 1 && /^(DIV|H\d|P)$/.test(cur.tagName) && !has(cur, "ve-dice") && !has(cur, "ve-box")) {
       var x = document.createRange();
       x.selectNodeContents(cur);
       x.setStart(r.startContainer, r.startOffset);
@@ -1282,11 +1301,22 @@
   // 把别处来的一段放到光标那里：有格式的只留认得的，没有的一行一行放。
   P.insert = function (html, text) {
     var v = this, bs = [];
-    if (html && !v.inside("pre")) bs = read(new DOMParser().parseFromString(html, "text/html").body, { paste: true });
+    text = text.replace(/\r\n?/g, "\n");
+    if (v.inside("pre")) { // 代码块里原样放：空格、制表符一个都不能动
+      if (text) v.run(function () { v.put([{ t: "pre", x: text.replace(/\n+$/, "") }], false); });
+      return;
+    }
+    if (html) {
+      var body = new DOMParser().parseFromString(html, "text/html").body, box = body.children.length === 1 && body.firstElementChild;
+      var css = box && box.getAttribute("style") || "";
+      // 从代码编辑器里复制的几行：外面一层等宽、保留空白的 div。当成代码块，不然缩进全没了。
+      if (/white-space:\s*pre/i.test(css) && /font-family:[^;]*(mono|consol|menlo|courier)/i.test(css) && /\n/.test(text.trim())) bs = [{ t: "pre", x: text.replace(/\s+$/, "") }];
+      else bs = read(body, { paste: true });
+    }
     if (!bs.length) {
       var ls = [];
-      lines([].concat.apply([], text.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n").map(function (l, i) { return (i ? [{ nl: 1 }] : []).concat(l ? [{ x: l, m: {} }] : []); })).concat([{ nl: 1 }]), ls, { ed: true });
-      bs = v.inside("pre") ? ls : norm(ls);
+      lines([].concat.apply([], text.replace(/\n+$/, "").split("\n").map(function (l, i) { return (i ? [{ nl: 1 }] : []).concat(l ? [{ x: l, m: {} }] : []); })).concat([{ nl: 1 }]), ls, { ed: true });
+      bs = norm(ls);
     }
     if (bs.length) v.run(function () { v.put(bs, false); });
   };
@@ -1310,8 +1340,19 @@
       v.cmd(c);
       return;
     }
-    if (k !== "enter" && k !== "backspace") return;
     var r = v.sel();
+    // 刚盖住的字还选中着，按一下右键就到外面：不然接着打的字也盖在里面。
+    if (k === "arrowright" && !e.shiftKey && !e.altKey && !r.collapsed) {
+      var sp = v.inside(".ve-sp, code"), nx = sp && !v.inside("pre") && sp.nextSibling;
+      if (nx && nx.nodeType === 3 && nx.data.charAt(0) === ZW && r.toString() === sp.textContent) {
+        e.preventDefault();
+        r = document.createRange();
+        r.setStart(nx, 1);
+        v.pick(r);
+        return;
+      }
+    }
+    if (k !== "enter" && k !== "backspace") return;
     if (!r.collapsed) return;
     var pre = v.inside("pre"), title = v.inside(".ve-bt"), cur = v.lineOf(r.startContainer), box = cur.parentNode;
     if (k === "enter") {
@@ -1319,19 +1360,24 @@
       if (pre) { // 代码里换行；最后空了一行再按就出来
         e.preventDefault();
         v.run(function () {
-          var all = preText(pre), end = document.createRange();
-          end.selectNodeContents(pre);
-          end.setStart(v.sel().startContainer, v.sel().startOffset);
-          if (!e.shiftKey && !end.toString().trim() && /\n\n?$/.test(all) && all.trim()) {
+          // 光标前面、后面的字要在放换行之前取：范围是活的，放进去以后新的换行也算在后面里了。
+          var all = preText(pre), q = v.sel(), x = document.createRange();
+          x.selectNodeContents(pre);
+          x.setEnd(q.startContainer, q.startOffset);
+          var before = x.toString();
+          x.selectNodeContents(pre);
+          x.setStart(q.startContainer, q.startOffset);
+          var after = x.toString();
+          if (!e.shiftKey && !after.trim() && /\n$/.test(before) && before.trim()) {
             pre.textContent = all.replace(/\n+$/, "");
             var out = pre.nextSibling && pre.nextSibling.tagName === "DIV" && !pre.nextSibling.className ? pre.nextSibling : line();
             if (!out.parentNode) pre.after(out);
             v.caret(out, false);
             return;
           }
-          var nl = document.createTextNode("\n"), q = v.sel();
+          var nl = document.createTextNode("\n");
           q.insertNode(nl);
-          if (!end.toString()) { pre.querySelectorAll("br").forEach(function (b) { b.remove(); }); pre.appendChild(el("br")); }
+          if (!after && (!pre.lastChild || pre.lastChild.tagName !== "BR")) pre.appendChild(el("br")); // 最后的空行要有它才看得见
           v.after(nl);
         });
         return;

@@ -199,10 +199,10 @@ type (
 
 // hookURL 是站内地址 path 的完整地址；没设置对外地址时是空的（这时候没有请求，不知道域名）。
 func (s *Server) hookURL(path string) string {
-	if s.cfg.BaseURL == "" {
+	if s.baseURL() == "" {
 		return ""
 	}
-	return strings.TrimRight(s.cfg.BaseURL, "/") + path
+	return strings.TrimRight(s.baseURL(), "/") + path
 }
 
 func (s *Server) hookSiteName(ctx context.Context) string {
@@ -470,7 +470,7 @@ func (s *Server) renderHooks(w http.ResponseWriter, r *http.Request, status int,
 		s.serverError(w, r, err)
 		return
 	}
-	d := views.HooksData{Items: ws, NoURL: s.cfg.BaseURL == "", Site: s.siteName(r), State: map[string]views.HookState{}}
+	d := views.HooksData{Items: ws, NoURL: s.baseURL() == "", Site: s.siteName(r), State: map[string]views.HookState{}}
 	s.hooks.mu.Lock()
 	for _, x := range ws {
 		if l := s.hooks.lines[x.ID]; l != nil {

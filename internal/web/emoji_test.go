@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -153,12 +154,17 @@ func TestEmojiPages(t *testing.T) {
 		t.Fatalf("应该有两张图，记着宽高：%+v", packs[2].Emojis)
 	}
 	doge2 := packs[2].Emojis[1]
+	// 中间一张太大：说明原因，后面的照样传上去。
+	big := append(slices.Clone(pic), make([]byte, 11<<20)...)
+	res, html = e.emojiUpload(admin, pid, emojiFile{"big.png", big}, emojiFile{"after.png", pic})
+	expect(t, res, http.StatusUnprocessableEntity)
+	contains(t, "一张太大", html, "没传上：big.png（", "传好了 1 张：:after:")
 	res, _ = e.emojiUpload(noFollow, pid, emojiFile{"猫 猫.gif", pic})
 	if want := "/admin/emoji?pack=" + strconv.Itoa(pid) + "&added=1#pack-" + strconv.Itoa(pid); res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != want {
 		t.Fatalf("全都传好了应该跳回去：%d %s", res.StatusCode, res.Header.Get("Location"))
 	}
 	_, html = e.do(admin, "GET", "/admin/emoji?pack="+strconv.Itoa(pid)+"&added=1", nil, nil)
-	contains(t, "传好以后", html, "传好了 1 张。", `value="猫_猫"`, "3 张")
+	contains(t, "传好以后", html, "传好了 1 张。", `value="猫_猫"`, "4 张")
 	res, html = e.emojiUpload(admin, pid)
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "没选文件", html, "先选几张图片。")

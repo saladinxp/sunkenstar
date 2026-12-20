@@ -28,7 +28,7 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	}
 	d := views.AdminData{
 		Stats: *stats, Logs: logs, Checks: s.adminChecks(r),
-		Welcome: r.URL.Query().Get("welcome") == "1", ConfigFile: s.configFile(),
+		Welcome: r.URL.Query().Get("welcome") == "1",
 	}
 	if d.Days, err = s.statistics(ctx, forum.Span30Days); err != nil {
 		s.log.Warn("数后台概况的走势失败", "err", err) // 数字那一排不显示，别的照常
@@ -83,6 +83,10 @@ func (s *Server) adminChecks(r *http.Request) []views.AdminCheck {
 		add(t("admin.version"), "/admin/update", "ok", u.Current)
 	default:
 		add(t("admin.version"), "/admin/update", "ok", u.Current+" · "+t("upd.latest"))
+	}
+
+	if text, bad := s.baseCheck(r); bad {
+		add(t("base.heading"), "/admin/site#base", "warn", text)
 	}
 
 	b := s.bak.Status()
@@ -218,7 +222,7 @@ func (s *Server) signinAdmin(w http.ResponseWriter, r *http.Request) {
 
 // renderSignin 显示"第三方和短信登录"。fill 改动默认的数据，可以为 nil。
 func (s *Server) renderSignin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.SigninData)) {
-	d := views.SigninData{SMS: s.smsData(r), OAuth: s.oauthStatus(), File: s.configFile()}
+	d := views.SigninData{SMS: s.smsData(r), OAuth: s.oauthStatus()}
 	if status == http.StatusOK {
 		if d.Done = r.URL.Query().Get("done"); d.Done != "off" && d.Done != "sms" && !slices.Contains(forum.Providers, d.Done) {
 			d.Done = ""

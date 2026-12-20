@@ -105,6 +105,7 @@ templ inboxRow(d InboxData, c *ent.Conversation) {
 templ DMPage(p Page, d DMData) {
 	@Layout(p) {
 		<div class="dm-room">
+			<h1 class="sr-only">{ i18n.T(ctx, "dm.title", userName(ctx, d.Peer)) }</h1>
 			<header class="card dm-head">
 				<a class="dm-back" href="/messages" title={ i18n.T(ctx, "dm.back") }>
 					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M14.5 6 8.5 12l6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
@@ -175,6 +176,7 @@ templ DMPage(p Page, d DMData) {
 							hx-target="#dm-list"
 							hx-swap="beforeend"
 							data-reset-on-success
+							hx-sync="this:drop"
 						}
 					>
 						<label class="sr-only" for="dm-body">{ i18n.T(ctx, "dm.write_to", d.Peer.Username) }</label>

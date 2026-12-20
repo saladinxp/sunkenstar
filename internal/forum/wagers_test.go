@@ -297,16 +297,39 @@ func TestWagerRefunds(t *testing.T) {
 			t.Fatalf("版主作废应写管理日志：%v", logs[0].Action)
 		}
 
-		// 删掉的主题不能押；封盘以后 14 天没人开奖，自动作废（删掉的主题也算）。
+		// 有别人押着星砂的主题，楼主自己不能删；版主删了，押的马上退回去。
+		th4 := newWager(t, s, host, b.ID, time.Hour, "甲", "乙")
+		v, _ = s.Wager(ctx, th4, nil)
+		if _, err := s.Bet(ctx, alice, th4.ID, v.Options[0].ID, 30); err != nil {
+			t.Fatal(err)
+		}
+		_, err := s.DeleteThread(ctx, host, th4.ID, "")
+		wantErr(t, err, forum.ErrHasBets)
+		if _, err := s.DeleteThread(ctx, mod, th4.ID, "违规"); err != nil {
+			t.Fatal(err)
+		}
+		if coinsOf(t, s, "alice").Coins != 100 {
+			t.Fatal("版主删了主题，押的要马上退回")
+		}
+		if th4, err = s.RestoreThread(ctx, mod, th4.ID); err != nil {
+			t.Fatal(err)
+		}
+		if v, _ = s.Wager(ctx, th4, alice); !v.Void() {
+			t.Fatal("恢复了主题，竞猜还是作废的")
+		}
+		// 作废以后没有别人的回复，楼主就能删了。
+		if _, err := s.DeleteThread(ctx, host, th4.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+
+		// 删掉的主题不能押；封盘以后 14 天没人开奖，自动作废（AI 藏起来的、以前的版本里删掉的也算）。
 		th3 := newWager(t, s, host, b.ID, time.Hour, "甲", "乙")
 		v, _ = s.Wager(ctx, th3, nil)
 		if _, err := s.Bet(ctx, bob, th3.ID, v.Options[0].ID, 40); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.DeleteThread(ctx, host, th3.ID, ""); err != nil {
-			t.Fatal(err)
-		}
-		_, err := s.Bet(ctx, alice, th3.ID, v.Options[0].ID, 1)
+		s.DB().Thread.UpdateOneID(th3.ID).SetDeletedAt(clock).ExecX(ctx)
+		_, err = s.Bet(ctx, alice, th3.ID, v.Options[0].ID, 1)
 		wantErr(t, err, forum.ErrNotFound)
 		wantErr(t, s.SettleWager(ctx, host, th3.ID, v.Options[0].ID), forum.ErrNotFound)
 		clock = clock.Add(forum.WagerVoidAfter)

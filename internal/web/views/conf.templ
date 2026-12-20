@@ -78,7 +78,7 @@ templ oauthPanel(d SigninData) {
 			@label("admin.oauth", "OAUTH")
 		</div>
 		if len(d.OAuth) > 0 && d.OAuth[0].Callback == "" {
-			<p class="callout callout-warn">{ i18n.T(ctx, "oauth.need_base", d.File) }</p>
+			@noBase(i18n.T(ctx, "oauth.need_base"))
 		} else {
 			<div class="card conf-list">
 				for _, o := range d.OAuth {
@@ -342,6 +342,33 @@ templ backupConf(d BackupConfData) {
 			@confButtons(d.Form, "", i18n.T(ctx, "bak.save_hint"), true)
 		</form>
 	</section>
+}
+
+// baseForm 是论坛的对外网址：先用 IP 装、后来绑了域名的，在这里换。
+templ baseForm(d BaseData) {
+	<div class="section-title" id="base">
+		@label("base.heading", "PUBLIC URL")
+	</div>
+	<form method="post" action="/admin/site/url#base" class="card site-form">
+		@confTop(d.Form)
+		if d.Here != "" && d.Locked == "" {
+			<p class="callout callout-warn">{ i18n.T(ctx, "base.here", d.Here) }</p>
+		}
+		@field("base-url", i18n.T(ctx, "setup.base_url"), confLockHint(ctx, d.Locked, i18n.T(ctx, "base.hint")), errText(ctx, d.Form.Errors, "base_url")) {
+			<input id="base-url" name="base_url" type="text" inputmode="url" value={ d.Form.V["base_url"] } maxlength="300" placeholder="https://bbs.example.com" autocomplete="off" spellcheck="false" disabled?={ d.Locked != "" }/>
+		}
+		<p class="hint">{ i18n.T(ctx, "base.after") }</p>
+		if d.Locked == "" {
+			<div class="form-actions">
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+			</div>
+		}
+	</form>
+}
+
+// noBase 说还没设对外网址，所以这里用不了，带上去哪里设。
+templ noBase(msg string) {
+	<p class="callout callout-warn">{ msg } <a href="/admin/site#base">{ i18n.T(ctx, "base.go") }</a></p>
 }
 
 // localeForm 是"站名和外观"页上的默认语言和时区。

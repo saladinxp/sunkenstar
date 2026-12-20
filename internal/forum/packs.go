@@ -48,6 +48,8 @@ func (s *Service) InstallPack(ctx context.Context, actor *ent.User, raw string) 
 	if err != nil {
 		return p, nil, err
 	}
+	s.packMu.Lock()
+	defer s.packMu.Unlock()
 	ps, err := s.Packs(ctx)
 	if err != nil {
 		return p, nil, err
@@ -69,6 +71,8 @@ func (s *Service) DeletePack(ctx context.Context, actor *ent.User, id string) (t
 	if actor == nil || actor.Role != user.RoleAdmin {
 		return theme.Pack{}, ErrForbidden
 	}
+	s.packMu.Lock()
+	defer s.packMu.Unlock()
 	ps, err := s.Packs(ctx)
 	if err != nil {
 		return theme.Pack{}, err
@@ -87,6 +91,8 @@ func (s *Service) DeletePack(ctx context.Context, actor *ent.User, id string) (t
 
 // SetDefaultPack 拿一个风格包当默认风格，id 是空的就不用了。
 func (s *Service) SetDefaultPack(ctx context.Context, actor *ent.User, id string) error {
+	s.packMu.Lock()
+	defer s.packMu.Unlock()
 	ps, err := s.Packs(ctx)
 	if err != nil || ps.Default == id {
 		return err

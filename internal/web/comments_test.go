@@ -48,7 +48,7 @@ func TestCommentsFlow(t *testing.T) {
 			t.Fatalf("帖子页应该有 %q", s)
 		}
 	}
-	closed := `hx-target="#cm` + pid + `" hx-swap="outerHTML" data-placeholder="写评论……" data-tpl="回复 {name}：" hidden>`
+	closed := `hx-target="#cm` + pid + `" hx-swap="outerHTML" hx-sync="this:drop" data-placeholder="写评论……" data-tpl="回复 {name}：" hidden>`
 	if !strings.Contains(page, closed) {
 		t.Fatal("评论框默认收着")
 	}
@@ -58,7 +58,7 @@ func TestCommentsFlow(t *testing.T) {
 	}
 	// 没开 JS：?sub= 打开评论框。
 	_, page = e.do(alice, "GET", tp+"?sub="+pid, nil, nil)
-	if strings.Contains(page, closed) || !strings.Contains(page, `hx-target="#cm`+pid+`" hx-swap="outerHTML" data-placeholder="写评论……" data-tpl="回复 {name}：">`) {
+	if strings.Contains(page, closed) || !strings.Contains(page, `hx-target="#cm`+pid+`" hx-swap="outerHTML" hx-sync="this:drop" data-placeholder="写评论……" data-tpl="回复 {name}：">`) {
 		t.Fatal("?sub= 应该打开评论框")
 	}
 

@@ -66,9 +66,10 @@ type Server struct {
 	pwLimit      *limiter // 密码连着输错（按账号算）
 	migrateLimit *limiter // 迁移令牌、同步密钥不对的请求（对的不限）
 
-	onExternal func(*external)          // 测试里把外面的服务换成假的
-	tryHTTP    *http.Client             // 试着打开图片用的，为空时用默认的；测试里换成认得测试证书的
-	extNow     atomic.Pointer[external] // 按配置建的第三方登录、短信、人机验证、图片存储，在后台改了就整个换掉（见 live_conf.go）
+	onExternal func(*external)             // 测试里把外面的服务换成假的
+	tryHTTP    *http.Client                // 试着打开图片用的，为空时用默认的；测试里换成认得测试证书的
+	cop        *http.CrossOriginProtection // 跨站请求防护
+	extNow     atomic.Pointer[external]    // 按配置建的第三方登录、短信、人机验证、图片存储，在后台改了就整个换掉（见 live_conf.go）
 
 	mux *http.ServeMux // 所有路由，用来看一个地址能不能直接打开（见 pagePath）
 
@@ -226,6 +227,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 
 	// 跨站请求防护（Go 1.25+）：检查 Sec-Fetch-Site 和 Origin，不需要在表单里放令牌。
 	cop := http.NewCrossOriginProtection()
+	s.cop = cop
 	if o := cfg.Origin(); o != "" {
 		// 反向代理没有转发原始 Host 时，Origin 和 Host 对不上，这里显式信任对外地址（不带子路径：Origin 头里没有路径）。
 		if err := cop.AddTrustedOrigin(o); err != nil {

@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
@@ -165,6 +166,10 @@ func hasBadge(ctx context.Context, tx *ent.Tx, userID int, key string) (bool, er
 // 新发的勋章没看过，算进铃铛：提交以后让他的页面刷新铃铛。
 func (s *Service) award(ctx context.Context, tx *ent.Tx, userID int, key string, postID int, now time.Time) error {
 	if has, err := hasBadge(ctx, tx, userID, key); err != nil || has {
+		return err
+	}
+	// 注销了的人留下的楼层还会有人回、有人点赞，不再给他发。
+	if gone, err := deletedUsers(ctx, tx, userID); err != nil || gone[userID] {
 		return err
 	}
 	c := tx.UserBadge.Create().SetUserID(userID).SetBadge(key).SetCreatedAt(now)
@@ -406,15 +411,27 @@ func (s *Service) BadgeHolders(ctx context.Context) (map[string]int, error) {
 
 // BadgeProgress 是 userID 离那些要攒数量的勋章还差多少：键是勋章代号，值是现在攒到的数。
 // 连续签到算的是最长的一次。
-func (s *Service) BadgeProgress(ctx context.Context, userID int) (map[string]int, error) {
+//
+// viewer 是在看的人（游客是 0）。看自己的是真的进度；看别人的不算匿名主题里的，也不算他看不到的版块里的：
+// 不然匿名主题里多一层楼、这里就多一个，对一下就知道是谁发的。
+func (s *Service) BadgeProgress(ctx context.Context, userID, viewer int) (map[string]int, error) {
 	out := map[string]int{}
-	replies, err := s.db.Post.Query().Where(post.AuthorID(userID), post.FloorGT(1), post.DeletedAtIsNil()).Count(ctx)
+	threads := []predicate.Thread{thread.DeletedAtIsNil()}
+	mine := []predicate.Post{post.AuthorID(userID), post.DeletedAtIsNil()}
+	if viewer != userID {
+		var err error
+		if threads, err = s.profileThreads(ctx, userID, viewer); err != nil {
+			return nil, err
+		}
+		mine = append(mine, post.HasThreadWith(threads...))
+	}
+	replies, err := s.db.Post.Query().Where(append(mine, post.FloorGT(1))...).Count(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out[BadgeChatterbox] = replies
 	got, err := s.db.Reaction.Query().
-		Where(reaction.UserIDNEQ(userID), reaction.HasPostWith(post.AuthorID(userID), post.DeletedAtIsNil())).
+		Where(reaction.UserIDNEQ(userID), reaction.HasPostWith(mine...)).
 		Count(ctx)
 	if err != nil {
 		return nil, err
@@ -425,7 +442,7 @@ func (s *Service) BadgeProgress(ctx context.Context, userID int) (map[string]int
 		Max *int `json:"max"`
 	}
 	if err := s.db.Thread.Query().
-		Where(thread.AuthorID(userID), thread.DeletedAtIsNil()).
+		Where(append(threads, thread.AuthorID(userID))...).
 		Aggregate(ent.Max(thread.FieldReplyCount)).Scan(ctx, &hot); err != nil {
 		return nil, err
 	}

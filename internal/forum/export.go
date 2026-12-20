@@ -543,7 +543,21 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 		return err
 	}
 
-	// 上传的图片：本地有的放进 uploads/ 目录。
+	// 上传的图片：本地有的放进 uploads/ 目录。同一个文件传过两次的只放一份，附件也是。
+	inZip := map[string]string{}
+	pack := func(key string, at time.Time) (string, error) {
+		if uploads == nil {
+			return "", nil
+		}
+		if name, ok := inZip[key]; ok {
+			return name, nil
+		}
+		name, err := exportImage(z, uploads, key, at)
+		if err == nil {
+			inZip[key] = name
+		}
+		return name, err
+	}
 	ups, err := db.Upload.Query().Where(upload.UserID(u.ID)).Order(ent.Asc(upload.FieldID)).All(ctx)
 	if err != nil {
 		return err
@@ -551,12 +565,8 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	list := make([]exportUpload, 0, len(ups))
 	for _, x := range ups {
 		eu := exportUpload{URL: x.URL, Size: x.Size, Width: x.Width, Height: x.Height, CreatedAt: x.CreatedAt}
-		if uploads != nil {
-			name, err := exportImage(z, uploads, x.Key, x.CreatedAt)
-			if err != nil {
-				return err
-			}
-			eu.File = name
+		if eu.File, err = pack(x.Key, x.CreatedAt); err != nil {
+			return err
 		}
 		list = append(list, eu)
 	}
@@ -564,24 +574,16 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 		return err
 	}
 
-	// 帖子里的附件，也在 uploads/ 目录。同一个文件传过两次的只放一份。
+	// 帖子里的附件，也在 uploads/ 目录。
 	atts, err := db.Attachment.Query().Where(attachment.UserID(u.ID)).Order(ent.Asc(attachment.FieldID)).All(ctx)
 	if err != nil {
 		return err
 	}
 	files := make([]exportFile, 0, len(atts))
-	inZip := map[string]string{}
 	for _, x := range atts {
 		ef := exportFile{Name: x.Name, URL: FileURL(x), Size: x.Size, PostID: x.PostID, CreatedAt: x.CreatedAt}
-		if uploads != nil {
-			name, ok := inZip[x.Key]
-			if !ok {
-				if name, err = exportImage(z, uploads, x.Key, x.CreatedAt); err != nil {
-					return err
-				}
-				inZip[x.Key] = name
-			}
-			ef.File = name
+		if ef.File, err = pack(x.Key, x.CreatedAt); err != nil {
+			return err
 		}
 		files = append(files, ef)
 	}

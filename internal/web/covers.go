@@ -291,7 +291,7 @@ func (s *Server) thumbThread(ctx context.Context, t *ent.Thread) error {
 // makeThumb 做好 src 的缩略图，返回地址。返回的错误不是 errLater、errMissing 时表示以后也做不成。
 func (s *Server) makeThumb(ctx context.Context, src string) (string, error) {
 	// 从浏览器里复制的图片地址是带域名的。
-	if b := s.cfg.BaseURL; b != "" {
+	if b := s.baseURL(); b != "" {
 		if rest, ok := strings.CutPrefix(src, b+upload.Path("")); ok {
 			src = upload.Path(rest)
 		}

@@ -194,7 +194,7 @@ func TestSetupSQLite(t *testing.T) {
 	}
 	res, body = e.do(c, "GET", "/admin?welcome=1", nil, nil)
 	expect(t, res, http.StatusOK)
-	for _, want := range []string{"装好了，欢迎", "config.env", `href="/admin/boards"`, "星海茶馆"} {
+	for _, want := range []string{"装好了，欢迎", `href="/admin/boards"`, "星海茶馆"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("后台没有 %q", want)
 		}

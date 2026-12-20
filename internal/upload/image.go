@@ -16,6 +16,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"image"
 	"image/draw"
 	"image/gif"
@@ -83,6 +84,14 @@ func Process(r io.Reader, maxBytes int64) (*Image, error) {
 	return process(data)
 }
 
+// broken 把解码、缩小时的 panic 当成"图片坏了"：做封面和缩略图是在后台做的，那里没有别的地方接住，
+// 一张怪图片会让整个程序退出，重启以后补做时又碰到它。
+func broken(err *error) {
+	if v := recover(); v != nil {
+		*err = fmt.Errorf("%w：%v", ErrBroken, v)
+	}
+}
+
 // readMax 读完 r，超过 maxBytes 字节返回 ErrTooLarge。
 func readMax(r io.Reader, maxBytes int64) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
@@ -110,7 +119,8 @@ func sniff(b []byte) string {
 	return ""
 }
 
-func process(data []byte) (*Image, error) {
+func process(data []byte) (out *Image, err error) {
+	defer broken(&err)
 	format := sniff(data)
 	var decodeConfig func(io.Reader) (image.Config, error)
 	switch format {

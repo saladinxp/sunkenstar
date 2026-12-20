@@ -473,6 +473,39 @@ func (s *Service) VoidStaleWagers(ctx context.Context) (int, error) {
 	return n, errors.Join(errs...)
 }
 
+// openBets 是主题 t 里还没开奖的竞猜有谁押了，没有竞猜、结束了的返回空。t 要先锁住。
+func openBets(ctx context.Context, tx *ent.Tx, t *ent.Thread) ([]int, error) {
+	if !t.IsWager {
+		return nil, nil
+	}
+	return tx.WagerBet.Query().
+		Where(wagerbet.HasWagerWith(wager.ThreadID(t.ID), wager.StatusEQ(wager.StatusOpen))).
+		Select(wagerbet.FieldUserID).Ints(ctx)
+}
+
+// voidDeleted 在删掉主题 t 的事务里把它没开奖的竞猜作废，押的退回去。以后恢复了主题，竞猜还是作废的（和悬赏一样）。
+func (s *Service) voidDeleted(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread) error {
+	if !t.IsWager {
+		return nil
+	}
+	w, err := s.lockWager(ctx, tx, t.ID)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil || w.Status != wager.StatusOpen {
+		return err
+	}
+	// 后面还要扣楼主的经验，和押过的人一起按先后锁住（见 locks.go）。
+	ids, err := openBets(ctx, tx, t)
+	if err != nil {
+		return err
+	}
+	if err := s.lockUser(ctx, tx, append(ids, t.AuthorID)...); err != nil {
+		return err
+	}
+	return s.endWager(ctx, tx, w, actor.ID, nil)
+}
+
 // endWager 在事务里结束竞猜：win 不为空是开奖，为空是作废。by 是开奖或作废的人，0 是自动作废。
 // 给每个押过的人发星砂（押中的分彩池；作废或者没人押中时退回押的），记在每一注的 payout 上，发通知。
 // 押过的人后来注销了：不发也不通知（他的余额已经清零，也再不会登录），他那份留在彩池里。

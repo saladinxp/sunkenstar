@@ -42,6 +42,7 @@ templ SiteAdminPage(p Page, d SiteData) {
 				</form>
 				<p class="card pk-link"><a href="/admin/site/packs">{ i18n.T(ctx, "pack.heading") } →</a> <span class="hint">{ i18n.T(ctx, "pack.link_hint") }</span></p>
 				@logoForm(d)
+				@baseForm(d.Base)
 				@localeForm(d.Locale)
 				@cssForm(d)
 			</div>

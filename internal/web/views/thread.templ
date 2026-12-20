@@ -738,6 +738,7 @@ templ CommentBox(t *ent.Thread, post *ent.Post, b CommentBlock, v Viewer) {
 				hx-post={ commentPostURL(post.ID) }
 				hx-target={ "#cm" + itoa(post.ID) }
 				hx-swap="outerHTML"
+				hx-sync="this:drop"
 				data-placeholder={ i18n.T(ctx, "cm.placeholder") }
 				data-tpl={ i18n.T(ctx, "cm.reply_placeholder") }
 				hidden?={ !b.FormOpen }
@@ -922,7 +923,7 @@ templ ReplyBox(p Page, d ThreadData) {
 						@anonReplyNote(d)
 					}
 					@restSoon(d.Viewer)
-					<form method="post" action={ replyURL(d.Thread.ID) } hx-post={ replyURL(d.Thread.ID) } hx-target="#posts" hx-swap="beforeend" data-reset-on-success data-draft={ DraftReply(d.Thread.ID) } class="reply-form">
+					<form method="post" action={ replyURL(d.Thread.ID) } hx-post={ replyURL(d.Thread.ID) } hx-target="#posts" hx-swap="beforeend" data-reset-on-success hx-sync="this:drop" data-draft={ DraftReply(d.Thread.ID) } class="reply-form">
 						<input type="hidden" name="page" value={ itoa(d.replyPage()) }/>
 						<input type="hidden" name="reply_to" value={ d.replyToValue() } id="reply-to"/>
 						<p class="reply-chip" id="reply-chip" data-tpl={ i18n.T(ctx, "reply.to") } hidden?={ d.ReplyTo == nil }>

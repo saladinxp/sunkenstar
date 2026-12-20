@@ -3,6 +3,7 @@ package forum
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -18,6 +19,9 @@ import (
 
 // ErrHasReplies 表示主题里已经有别人的回复，作者不能自己删掉整个主题（会连带删掉别人的内容）。
 var ErrHasReplies = errors.New("forum: thread has replies from others")
+
+// ErrHasBets 表示主题里的竞猜有别人押了星砂、还没开奖，作者不能自己删掉整个主题：押的星砂会跟着不见，要先开奖或者作废。
+var ErrHasBets = errors.New("forum: thread has open bets from others")
 
 // CanModerate 表示能管理所有版块的帖子：全站版主和管理员。只管某几个版块的版块版主见 CanModerateBoard。
 func CanModerate(u *ent.User) bool {
@@ -291,10 +295,17 @@ func (s *Service) EditPostIn(ctx context.Context, actor *ent.User, postID int, i
 				}
 			}
 			// 作者自己新加的 @ 补发通知；版主改别人的帖子不发，免得通知上写着"作者 @ 了你"。
-			if !byOther {
+			// 原来就 @ 过的不再发：通知读过 90 天就清掉了，不能靠"已经有一条"来挡。
+			if !byOther && len(r.mentions) > 0 {
+				was, err := render(ctx, tx.Client(), old, rolls)
+				if err != nil {
+					return err
+				}
 				to := recipients{}
 				for _, id := range r.mentions {
-					to.add(id, notification.KindMention)
+					if !slices.Contains(was.mentions, id) {
+						to.add(id, notification.KindMention)
+					}
 				}
 				if err := s.notify(ctx, tx, p.AuthorID, p.ID, t, now, to); err != nil {
 					return err
@@ -407,6 +418,11 @@ func (s *Service) restorePost(ctx context.Context, tx *ent.Tx, actor *ent.User, 
 	if err != nil {
 		return nil, err
 	}
+	if p.CreatedAt.After(t.LastPostAt) {
+		if err := s.lastPost(ctx, tx, t); err != nil {
+			return nil, err
+		}
+	}
 	if !t.Anonymous {
 		if err := s.restoreExp(ctx, tx, p.ID, s.Now()); err != nil {
 			return nil, err
@@ -419,7 +435,7 @@ func (s *Service) restorePost(ctx context.Context, tx *ent.Tx, actor *ent.User, 
 }
 
 // DeleteThread 删除主题（软删除），版块的主题数减一。
-// 作者自己能删，前提是主题没锁、里面没有别人还在的回复；版主随时能删。AI 先藏起来的，版主再点删除就是确认（同 DeletePost）。
+// 作者自己能删，前提是主题没锁、里面没有别人还在的回复、没有别人押着的星砂；版主随时能删。AI 先藏起来的，版主再点删除就是确认（同 DeletePost）。
 func (s *Service) DeleteThread(ctx context.Context, actor *ent.User, threadID int, reason string) (*ent.Thread, error) {
 	var t *ent.Thread
 	err := s.tx(ctx, func(tx *ent.Tx) error {
@@ -456,6 +472,11 @@ func (s *Service) DeleteThread(ctx context.Context, actor *ent.User, threadID in
 			}
 			if others {
 				return ErrHasReplies
+			}
+			if betted, err := openBets(ctx, tx, t); err != nil {
+				return err
+			} else if slices.ContainsFunc(betted, func(id int) bool { return id != actor.ID }) {
+				return ErrHasBets
 			}
 		}
 		if t, err = s.softDeleteThread(ctx, tx, actor, t); err != nil {

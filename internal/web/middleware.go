@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"sunkenstar/internal/config"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
@@ -161,11 +160,14 @@ func securityHeaders(next http.Handler) http.Handler {
 // withClientInfo 算出真实 IP 和是否 HTTPS。
 // 只有请求来自信任的代理（默认只有本机）时，才看 X-Forwarded-For 和 X-Forwarded-Proto，
 // 否则任何人都能伪造 IP 绕过限流。
-func (s *Server) withClientInfo(next http.Handler) http.Handler { return withClientInfo(s.cfg, next) }
+func (s *Server) withClientInfo(next http.Handler) http.Handler {
+	return withClientInfo(s.cfg.TrustedProxies, func() bool { return s.ext().cfg.HTTPS() }, next)
+}
 
-func withClientInfo(cfg *config.Config, next http.Handler) http.Handler {
+// always 说这个站的对外网址是不是 https：是的话，反向代理没告诉我们访客用的是 HTTPS 也按 HTTPS 算。
+func withClientInfo(proxies []netip.Prefix, always func() bool, next http.Handler) http.Handler {
 	trusted := func(a netip.Addr) bool {
-		for _, p := range cfg.TrustedProxies {
+		for _, p := range proxies {
 			if p.Contains(a) {
 				return true
 			}
@@ -207,7 +209,7 @@ func withClientInfo(cfg *config.Config, next http.Handler) http.Handler {
 		if ip.IsValid() {
 			ipStr = ip.String()
 		}
-		ctx := context.WithValue(r.Context(), keyClient, clientInfo{ip: ipStr, https: https || cfg.HTTPS()})
+		ctx := context.WithValue(r.Context(), keyClient, clientInfo{ip: ipStr, https: https || always()})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

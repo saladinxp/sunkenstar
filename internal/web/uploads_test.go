@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"sunkenstar/internal/forum"
 )
@@ -212,5 +214,59 @@ func TestUploadMuted(t *testing.T) {
 	expect(t, res, http.StatusForbidden)
 	if out.Error == "" {
 		t.Fatal("被禁言时应该有提示")
+	}
+}
+
+// 传得慢的人不占着处理图片的位置：两个人传到一半停住，别人的图照样马上处理。
+func TestUploadSlow(t *testing.T) {
+	e := newEnv(t)
+	alice := e.client(true)
+	e.do(alice, "POST", "/register", url.Values{"username": {"alice"}, "email": {"alice@example.com"}, "password": {"password-2"}}, nil)
+	pic := testPNG(t, 30, 20, color.RGBA{200, 80, 40, 255})
+	head := "--slow\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\n\r\n"
+	var ends []*io.PipeWriter
+	done := make(chan int, 3)
+	for range 3 {
+		pr, pw := io.Pipe()
+		ends = append(ends, pw)
+		req, _ := http.NewRequest("POST", e.srv.URL+"/upload", pr)
+		req.Header.Set("Content-Type", "multipart/form-data; boundary=slow")
+		go func() {
+			res, err := alice.Do(req)
+			if err != nil {
+				done <- 0
+				return
+			}
+			res.Body.Close()
+			done <- res.StatusCode
+		}()
+		pw.Write([]byte(head)) // 写得进去就是已经在读了
+		pw.Write(pic[:len(pic)/2])
+	}
+	ok := make(chan struct{})
+	go func() {
+		defer close(ok)
+		if res, out := e.upload(alice, "b.png", pic); res.StatusCode != http.StatusOK {
+			t.Errorf("别人慢慢传的时候：%d %+v", res.StatusCode, out)
+		}
+	}()
+	select {
+	case <-ok:
+	case <-time.After(10 * time.Second):
+		t.Error("慢慢传的人把别人堵住了")
+	}
+	for _, pw := range ends {
+		pw.Write(pic[len(pic)/2:])
+		pw.Write([]byte("\r\n--slow--\r\n"))
+		pw.Close()
+	}
+	for range ends {
+		if code := <-done; code != http.StatusOK {
+			t.Errorf("慢慢传完的也该成功：%d", code)
+		}
+	}
+	// 收图用的临时文件都没了。
+	if left, _ := filepath.Glob(filepath.Join(e.cfg.DataDir, ".image-*")); len(left) != 0 {
+		t.Errorf("留下了临时文件：%v", left)
 	}
 }

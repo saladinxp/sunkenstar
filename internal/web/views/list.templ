@@ -15,6 +15,9 @@ import (
 //	tide  潮汐：左边列表（带"回复""最后回复"两列），右边版块和社区概况
 templ ListPage(p Page, d ListData) {
 	@Layout(p) {
+		if !d.headed(p.Skin) {
+			<h1 class="sr-only">{ p.SiteName }</h1>
+		}
 		switch p.Skin {
 			case "nano":
 				@nanoList(p, d)

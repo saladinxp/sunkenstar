@@ -5,13 +5,11 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"testing"
-
-	"sunkenstar/internal/config"
 )
 
 func TestCloudflareIP(t *testing.T) {
 	var got string
-	h := withClientInfo(&config.Config{TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}}, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	h := withClientInfo([]netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}, func() bool { return false }, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		got = client(r.Context()).ip
 	}))
 	for _, x := range []struct{ name, remote, xff, cf, want string }{

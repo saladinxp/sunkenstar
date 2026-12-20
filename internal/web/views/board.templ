@@ -62,7 +62,7 @@ templ BoardEditPage(p Page, d BoardEditData) {
 					@field("color", i18n.T(ctx, "admin.color"), "", "") {
 						<select id="color" name="color">
 							for _, c := range d.Palette {
-								<option value={ c } selected?={ c == d.Form.Color }>{ c }</option>
+								<option value={ c } selected?={ c == d.Form.Color }>{ i18n.T(ctx, "admin.color."+c) }</option>
 							}
 						</select>
 					}

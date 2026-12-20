@@ -28,7 +28,8 @@ var (
 // Thumb 把一张图片缩到 maxW×maxH 以内（保持比例，不放大），重新编码成 JPEG。
 // 用来存视频封面这种从别的网站拿来的图片：不管原来是什么格式、带了什么元数据，存下来的都是干净的 JPEG。
 // 透明的地方铺上深色底（和播放器占位一样的颜色）；动图只取第一帧。
-func Thumb(data []byte, maxW, maxH int) (*Image, error) {
+func Thumb(data []byte, maxW, maxH int) (out *Image, err error) {
+	defer broken(&err)
 	src, _, err := decode(data)
 	if err != nil {
 		return nil, err
@@ -91,7 +92,8 @@ var ErrSmall = errors.New("图片太小")
 
 // CropThumb 从图片里裁出 w:h 的一块，缩到 w×h 以内（不放大），重新编码成 JPEG，列表里的缩略图用。
 // 横图裁中间；竖图取靠上的一块：人像的脸、长截图的开头都在上面。动图只取第一帧。
-func CropThumb(data []byte, w, h int) (*Image, error) {
+func CropThumb(data []byte, w, h int) (out *Image, err error) {
+	defer broken(&err)
 	src, _, err := decode(data)
 	if err != nil {
 		return nil, err

@@ -32,19 +32,28 @@
     if (ve) ve.focus(); else ta.focus({ preventScroll: true });
   }
 
+  var finePointer = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches);
+
+  // 把 ta 的 start 到 end 换成 text，选中 from 到 to。正在写的时候走浏览器自己的插入，Ctrl+Z 能撤销；
+  // 手机上点表情这些没在写的时候直接改，不抢焦点：一聚焦就弹出键盘。
+  function putText(ta, start, end, text, from, to) {
+    if (finePointer || document.activeElement === ta) { replaceRange(ta, start, end, text, from, to); return; }
+    ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
+    ta.setSelectionRange(from, to);
+    ta.setAttribute("data-touched", "");
+    grow(ta);
+    draftSoon(ta.form);
+  }
+
   // 把引用放进回复框：输入框点过时放在光标处，否则放在最后，和前后的文字之间空一行。同一段引用不重复放。
   function insertQuote(ta, text) {
     if (veOf(ta)) { ta._ve.quote(text); return; }
     var v = ta.value;
     if (v.indexOf(text.replace(/\s+$/, "")) >= 0) return;
     var at = ta.hasAttribute("data-touched") ? ta.selectionStart : v.length;
-    var before = v.slice(0, at).replace(/\s+$/, ""), after = v.slice(at).replace(/^\s+/, "");
-    var head = (before ? before + "\n\n" : "") + text;
-    ta.value = head + after;
-    ta.setSelectionRange(head.length, head.length);
-    ta.setAttribute("data-touched", "");
-    grow(ta);
-    draftSoon(ta.form);
+    var before = v.slice(0, at).replace(/\s+$/, "").length, after = v.length - v.slice(at).replace(/^\s+/, "").length;
+    text = (before ? "\n\n" : "") + text;
+    putText(ta, before, after, text, before + text.length, before + text.length);
   }
 
   document.addEventListener("input", function (e) { grow(e.target); });
@@ -383,6 +392,10 @@
   function uploadingCount(form, delta) {
     var n = Math.max(0, (+form.getAttribute("data-uploading") || 0) + (delta || 0));
     if (delta) form.setAttribute("data-uploading", n);
+    if (delta && !n) { // 都传完了：点过发布的话，"还没传完"那句收起来
+      var b = form.querySelector("[data-upload]"), el = form.querySelector(".upload-msg");
+      if (b && el && el.textContent === b.getAttribute("data-wait")) uploadMsg(form, "");
+    }
     return n;
   }
 
@@ -392,12 +405,7 @@
     if (ta.hasAttribute("data-touched")) { start = ta.selectionStart; end = ta.selectionEnd; }
     var before = v.slice(0, start), after = v.slice(end);
     var line = (before && !/\n$/.test(before) ? "\n" : "") + text + (after && !/^\n/.test(after) ? "\n" : "");
-    ta.value = before + line + after;
-    var pos = before.length + line.length;
-    ta.setSelectionRange(pos, pos);
-    ta.setAttribute("data-touched", "");
-    grow(ta);
-    draftSoon(ta.form);
+    putText(ta, start, end, line, start + line.length, start + line.length);
   }
 
   // 盖住选中的字：一句话的两边加 ||，一大段的（或者选中的字里有空行）放进 :::spoiler 折叠块。word 是 hide 时放进回复可见。
@@ -423,12 +431,8 @@
       open = (before && !/\n$/.test(before) ? "\n" : "") + fence + (word || "spoiler") + "\n";
       close = "\n" + fence + (after && !/^\n/.test(after) ? "\n" : "");
     }
-    ta.value = before + open + text + close + after;
-    var from = before.length + open.length;
-    ta.setSelectionRange(from, from + text.length);
-    ta.setAttribute("data-touched", "");
-    grow(ta);
-    draftSoon(ta.form);
+    var from = start + open.length;
+    putText(ta, start, end, open + text + close, from, from + text.length);
   }
 
   // 把占位换成 md；md 为空时连同它那一行的换行一起去掉。用户已经删掉了占位就什么都不做。
@@ -499,19 +503,13 @@
 
   // ---- 表情面板 ----
 
-  var finePointer = !!(window.matchMedia && window.matchMedia("(pointer: fine)").matches);
   var recentKey = base + "emoji-recent", recentMax = 16; // 同一个域名下装了几个论坛时各记各的
 
   // 在光标处插入一段文字（表情的代码）；输入框还没点过时加在最后。
   function insertInline(ta, text) {
     var v = ta.value, start = v.length, end = v.length;
     if (ta.hasAttribute("data-touched")) { start = ta.selectionStart; end = ta.selectionEnd; }
-    ta.value = v.slice(0, start) + text + v.slice(end);
-    var pos = start + text.length;
-    ta.setSelectionRange(pos, pos);
-    ta.setAttribute("data-touched", "");
-    grow(ta);
-    draftSoon(ta.form);
+    putText(ta, start, end, text, start + text.length, start + text.length);
   }
 
   function emoTab(picker, id) {
@@ -562,6 +560,17 @@
   }
   document.addEventListener("toggle", function (e) {
     if (e.target.matches && e.target.matches("[data-emoji-menu]") && e.target.open) revealPop(e.target);
+  }, true);
+
+  // 点开的小框（删除、举报、打赏、加表情……）贴着按钮的一边，按钮在哪不一定：窄屏上会有一截在屏幕外面，挪回来。
+  document.addEventListener("toggle", function (e) {
+    var d = e.target, pop = d.open && d.matches && d.matches(".act-menu, .rx-add") && d.querySelector(":scope > .act-pop, :scope > .rx-menu");
+    if (!pop) return;
+    pop.style.translate = "";
+    var r = pop.getBoundingClientRect(), w = document.documentElement.clientWidth, gap = 8;
+    var x = r.right > w - gap ? w - gap - r.right : 0;
+    if (r.left + x < gap) x = gap - r.left;
+    if (x) pop.style.translate = Math.round(x) + "px";
   }, true);
 
   showUploadButtons();
@@ -1632,6 +1641,75 @@
     if (path.indexOf("/new?") < 0) return;
     t.querySelectorAll(":scope > .post").forEach(function (li) { if (floorOf(li) > liveCut) li.remove(); });
   });
+
+  // 楼中楼整块换掉（展开、翻页、有新楼层）时，评论框里没写完的留着。自己发出去的那次不用。
+  var halfDone = [];
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    var t = e.detail.target, by = e.detail.requestConfig && e.detail.requestConfig.elt; // detail.elt 是要换掉的那块，不是发请求的
+    if (!t || !e.detail.shouldSwap || !(t.id === "posts" || /^cm\d+$/.test(t.id))) return;
+    halfDone = [];
+    t.querySelectorAll(".cm-form").forEach(function (f) {
+      var i = f.querySelector(".cm-input");
+      if (f.hidden || f === by || !i.value.trim()) return;
+      halfDone.push({ id: f.id, text: i.value, to: f.querySelector(".cm-reply-to").value, ph: i.placeholder, on: document.activeElement === i });
+    });
+  }, true); // 要赶在上面去掉楼层之前
+  document.addEventListener("htmx:afterSwap", function () {
+    halfDone.splice(0).forEach(function (x) {
+      var f = document.getElementById(x.id), i = f && f.querySelector(".cm-input");
+      if (!i || i.value) return;
+      i.value = x.text;
+      i.placeholder = x.ph;
+      f.querySelector(".cm-reply-to").value = x.to;
+      f.hidden = false;
+      if (x.on) i.focus({ preventScroll: true });
+    });
+  });
+
+  // 按键盘点的按钮（收藏、表情、投票……）换掉以后，光标还在新的那个上，不会掉回页面最前面。
+  var wasOn = "";
+  function sameButton(b) {
+    var f = b.form;
+    return [b.tagName, b.name, b.value, b.getAttribute("href"), b.getAttribute("hx-get"), f && f.getAttribute("action")].join("|");
+  }
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    var a = document.activeElement, t = e.detail.target;
+    wasOn = t && a && !a.id && t.contains(a) && /^(BUTTON|A)$/.test(a.tagName) ? sameButton(a) : "";
+  });
+  document.addEventListener("htmx:afterSettle", function () {
+    if (!wasOn || document.activeElement && document.activeElement !== document.body) { wasOn = ""; return; }
+    Array.prototype.some.call(document.querySelectorAll("button, a[href]"), function (b) {
+      if (sameButton(b) !== wasOn) return false;
+      b.focus({ preventScroll: true });
+      return true;
+    });
+    wasOn = "";
+  });
+
+  // 不刷新页面的操作（回帖、评论、表情、收藏……）没成功时说一声：断网、太快了、站点在维护，页面上本来什么都看不到。
+  var failBox = $("#req-err"), failTimer = 0;
+  function reqFailed(text) {
+    clearTimeout(failTimer);
+    failBox.hidden = !text;
+    failBox.textContent = text || "";
+    if (text) failTimer = setTimeout(function () { reqFailed(""); }, 8000);
+  }
+  if (failBox) {
+    // 页面自己隔一会儿去问的（新通知、升级进度）不算：没人在等它。
+    var say = function (e, k) {
+      var c = e.detail.requestConfig, ev = c && c.triggeringEvent;
+      if (c && c.verb === "get" && !(ev && /^(click|submit|input|change|toggle)$/.test(ev.type))) return;
+      reqFailed(failBox.getAttribute("data-" + k));
+    };
+    document.addEventListener("htmx:sendError", function (e) { say(e, "net"); });
+    document.addEventListener("htmx:timeout", function (e) { say(e, "net"); });
+    document.addEventListener("htmx:responseError", function (e) {
+      var st = e.detail.xhr ? e.detail.xhr.status : 0;
+      say(e, st === 429 ? "fast" : st === 502 || st === 503 || st === 504 ? "down" : st === 401 || st === 403 ? "denied" : st === 404 ? "gone" : "fail");
+    });
+    document.addEventListener("htmx:afterRequest", function (e) { if (e.detail.successful && !failBox.hidden) reqFailed(""); });
+    failBox.addEventListener("click", function () { reqFailed(""); });
+  }
 
   // 回帖被压下来等审核：占位卡追加进来以后，闪一下并滚到它。
   document.addEventListener("htmx:afterSwap", function (e) {

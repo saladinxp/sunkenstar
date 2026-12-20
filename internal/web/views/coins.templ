@@ -92,6 +92,7 @@ templ tipChip(total int) {
 templ WalletPage(p Page, d WalletData) {
 	@Layout(p) {
 		<div class="wallet-page">
+			<h1 class="sr-only">{ i18n.T(ctx, "wallet.title") }</h1>
 			<section class="card wallet-hero">
 				<div class="wallet-bal">
 					<span class="wallet-glyph" aria-hidden="true">

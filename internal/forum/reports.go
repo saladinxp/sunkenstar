@@ -570,10 +570,29 @@ func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.Use
 			return nil, err
 		}
 	}
+	if !p.CreatedAt.Before(t.LastPostAt) {
+		if err := s.lastPost(ctx, tx, t); err != nil {
+			return nil, err
+		}
+	}
 	if actor == nil {
 		return p, nil
 	}
 	return p, s.resolveReports(ctx, tx, actor, post.ID(p.ID))
+}
+
+// lastPost 按还在的楼层重新记主题最后一次有人发言是什么时候、是谁：垃圾广告把一个老帖子顶了上来，
+// 删掉它以后老帖子要回到原来的位置，列表上也不再写着发广告的人。t 要先锁住。
+func (s *Service) lastPost(ctx context.Context, tx *ent.Tx, t *ent.Thread) error {
+	p, err := tx.Post.Query().
+		Where(post.ThreadID(t.ID), post.Or(post.DeletedAtIsNil(), post.Floor(1))).
+		Order(ent.Desc(post.FieldFloor)).
+		Select(post.FieldAuthorID, post.FieldCreatedAt).
+		First(ctx)
+	if err != nil {
+		return err
+	}
+	return tx.Thread.UpdateOneID(t.ID).SetLastPostAt(p.CreatedAt).SetLastPosterID(p.AuthorID).Exec(ctx)
 }
 
 // softDeleteThread 删掉整个主题：版块的主题数减一，主题里所有楼层的举报都算处理了。t 要先锁住（见 threadTx）。
@@ -593,6 +612,12 @@ func (s *Service) softDeleteThread(ctx context.Context, tx *ent.Tx, actor *ent.U
 			return nil, err
 		}
 		if t, err = tx.Thread.UpdateOneID(t.ID).SetBounty(0).ClearBountyUntil().Save(ctx); err != nil {
+			return nil, err
+		}
+	}
+	// 竞猜里押着的星砂也马上退回，不用等封盘以后过两周自动作废。AI 先藏起来的不退：版主还可能放回去。
+	if actor != nil {
+		if err := s.voidDeleted(ctx, tx, actor, t); err != nil {
 			return nil, err
 		}
 	}

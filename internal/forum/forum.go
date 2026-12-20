@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"sunkenstar/internal/db"
@@ -67,6 +68,8 @@ type Service struct {
 	ipMu     sync.Mutex
 	pointsMu sync.Mutex // 存经验和星砂的数值、定时重读一次一个，不会用旧的盖掉刚存的
 	hookMu   sync.Mutex // 群通知存在一起，改一个要整份读出来再存回去，一次一个
+	rulesMu  sync.Mutex // 注册规则和发帖限制存在一起，也是整份读出来再存回去
+	packMu   sync.Mutex // 风格包的名单，一样
 
 	visits visits      // 今天有多少人来看（见 visits.go）
 	views  threadViews // 主题被看过多少次（见 views.go）
@@ -224,10 +227,17 @@ func HotScore(replies, reactions int, created, now time.Time) float64 {
 	return points / math.Pow(hours+2, HotGravity)
 }
 
-// normalizeBody 统一换行、去掉首尾空白。
+// normalizeBody 统一换行、去掉首尾空白。第一段开头的全角空格留着：那是缩进，后面几段都有，只有第一段没有就不齐了。
 func normalizeBody(s string) string {
-	s = strings.ReplaceAll(s, "\r\n", "\n")
-	return strings.TrimSpace(s)
+	s = strings.TrimRightFunc(strings.ReplaceAll(s, "\r\n", "\n"), unicode.IsSpace)
+	for {
+		line, rest, more := strings.Cut(s, "\n")
+		if !more || strings.TrimSpace(line) != "" {
+			break
+		}
+		s = rest
+	}
+	return strings.TrimLeftFunc(s, func(r rune) bool { return unicode.IsSpace(r) && r != '　' })
 }
 
 const (

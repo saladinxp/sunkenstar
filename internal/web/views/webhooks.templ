@@ -15,7 +15,7 @@ templ HooksPage(p Page, d HooksData) {
 				<h1 class="form-title">{ i18n.T(ctx, "hook.heading") }</h1>
 				<p class="emo-admin-intro">{ i18n.T(ctx, "hook.intro") }</p>
 				if d.NoURL {
-					<p class="callout callout-warn">{ i18n.T(ctx, "hook.no_url") }</p>
+					@noBase(i18n.T(ctx, "hook.no_url"))
 				}
 				if d.At == "" && d.Msg != "" {
 					<p class="callout" role="status">{ d.Msg }</p>

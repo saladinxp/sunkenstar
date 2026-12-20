@@ -12,7 +12,7 @@ import (
 	"sunkenstar/internal/update"
 )
 
-// 后台能改、存下来马上换上的几组设置：第三方登录、短信、人机验证、图片存储、备份、语言和时区、在线升级的方式。
+// 后台能改、存下来马上换上的几组设置：对外网址、第三方登录、短信、人机验证、图片存储、备份、语言和时区、在线升级的方式。
 // 一项一项地改（With），改完用启动时的那套规矩检查，再写进配置文件（Save）。
 //
 // 邮件、AI、站名各有自己的结构（mail.go、ai.go、site.go），不走这里。
@@ -41,6 +41,7 @@ var (
 )
 
 const (
+	KeyBaseURL       = "SUNKENSTAR_BASE_URL"
 	KeyUploadMax     = "SUNKENSTAR_UPLOAD_MAX_MB"
 	KeyFileMax       = "SUNKENSTAR_FILE_MAX_MB"
 	KeyVideoCovers   = "SUNKENSTAR_VIDEO_COVERS"
@@ -119,6 +120,19 @@ func liveBool(at func(*Config) *bool, def string) liveField {
 const liveMaxKeep = 100000
 
 var liveFields = map[string]liveField{
+	KeyBaseURL: {
+		get: func(c *Config) string { return c.BaseURL },
+		set: func(c *Config, v string) (err error) {
+			if v != "" {
+				v, err = ParseBaseURL(v)
+			}
+			if err == nil {
+				c.BaseURL = v
+			}
+			return err
+		},
+	},
+
 	"SUNKENSTAR_OAUTH_QQ_ID":          liveText(func(c *Config) *string { return &c.OAuthQQID }, ""),
 	"SUNKENSTAR_OAUTH_QQ_SECRET":      liveText(func(c *Config) *string { return &c.OAuthQQSecret }, ""),
 	"SUNKENSTAR_OAUTH_WECHAT_ID":      liveText(func(c *Config) *string { return &c.OAuthWeChatID }, ""),

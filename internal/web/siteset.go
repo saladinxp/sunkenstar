@@ -28,6 +28,7 @@ func (s *Server) renderSiteAdmin(w http.ResponseWriter, r *http.Request, status 
 	d := views.SiteData{
 		Form: s.site(), Locked: s.cfg.SiteLocked(), File: s.configFile(),
 		Locale: s.localeData(),
+		Base:   s.baseData(r),
 		Packs:  s.packs(r).Items,
 		Look:   look, Color: look.Color, CSS: look.CSS, Upload: s.uploadEnabled(), MaxMB: s.ext().cfg.UploadMaxMB,
 	}

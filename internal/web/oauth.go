@@ -114,9 +114,9 @@ func (s *Server) oauthStatus() []views.OAuthStatus {
 	var out []views.OAuthStatus
 	for _, name := range forum.Providers {
 		o := views.OAuthStatus{Provider: name, On: s.ext().oauth[name] != nil, Form: s.oauthForm(name)}
-		if s.cfg.BaseURL != "" {
-			o.Callback = s.cfg.OAuthCallback(name)
-			if u, err := url.Parse(s.cfg.BaseURL); err == nil && name == forum.WeChat {
+		if s.baseURL() != "" {
+			o.Callback = s.ext().cfg.OAuthCallback(name)
+			if u, err := url.Parse(s.baseURL()); err == nil && name == forum.WeChat {
 				o.Callback = u.Host // 微信那边填的是域名，不是完整的地址
 			}
 		}
