@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"sunkenstar/internal/netguard"
 )
 
 // Host 把图片传到外部图床的上传接口（兰空图床 Lsky Pro、Chevereto、SM.MS、Imgur、Cloudinary……）。
@@ -82,6 +84,7 @@ func (h *Host) Put(ctx context.Context, key string, data []byte) (string, error)
 	if c == nil {
 		// 不跟着跳转：Go 跳到别的主机时只去掉 Authorization，X-API-Key 这类自己填的头会原样带过去。
 		c = &http.Client{
+			Transport:     netguard.Default,
 			Timeout:       60 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}

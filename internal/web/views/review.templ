@@ -83,7 +83,7 @@ templ HeldCardItem(c HeldCard) {
 				<span class={ userAv(a) + " av-sm" } aria-hidden="true">
 					@face(a)
 				</span>
-				<a href={ userURL(authorName(a)) }>{ authorName(a) }</a>
+				@userLink(a)
 				<span class="held-facts">{ heldJoined(ctx, a, c.Now) } · { heldPostsText(ctx, c.Posts) }</span>
 				if a != nil && a.BanKind != nil && forum.RestrictionOf(a, c.Now) != nil {
 					<span class="tag tag-warn">{ i18n.T(ctx, "ban.kind."+string(*a.BanKind)) }</span>

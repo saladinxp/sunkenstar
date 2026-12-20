@@ -9,6 +9,7 @@ import (
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
+	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -46,6 +47,26 @@ func (_u *AttachmentUpdate) SetNillablePostID(v *int) *AttachmentUpdate {
 // ClearPostID clears the value of the "post_id" field.
 func (_u *AttachmentUpdate) ClearPostID() *AttachmentUpdate {
 	_u.mutation.ClearPostID()
+	return _u
+}
+
+// SetLooseAt sets the "loose_at" field.
+func (_u *AttachmentUpdate) SetLooseAt(v time.Time) *AttachmentUpdate {
+	_u.mutation.SetLooseAt(v)
+	return _u
+}
+
+// SetNillableLooseAt sets the "loose_at" field if the given value is not nil.
+func (_u *AttachmentUpdate) SetNillableLooseAt(v *time.Time) *AttachmentUpdate {
+	if v != nil {
+		_u.SetLooseAt(*v)
+	}
+	return _u
+}
+
+// ClearLooseAt clears the value of the "loose_at" field.
+func (_u *AttachmentUpdate) ClearLooseAt() *AttachmentUpdate {
+	_u.mutation.ClearLooseAt()
 	return _u
 }
 
@@ -118,6 +139,12 @@ func (_u *AttachmentUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 			}
 		}
 	}
+	if value, ok := _u.mutation.LooseAt(); ok {
+		_spec.SetField(attachment.FieldLooseAt, field.TypeTime, value)
+	}
+	if _u.mutation.LooseAtCleared() {
+		_spec.ClearField(attachment.FieldLooseAt, field.TypeTime)
+	}
 	if _u.mutation.PostCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.M2O,
@@ -186,6 +213,26 @@ func (_u *AttachmentUpdateOne) SetNillablePostID(v *int) *AttachmentUpdateOne {
 // ClearPostID clears the value of the "post_id" field.
 func (_u *AttachmentUpdateOne) ClearPostID() *AttachmentUpdateOne {
 	_u.mutation.ClearPostID()
+	return _u
+}
+
+// SetLooseAt sets the "loose_at" field.
+func (_u *AttachmentUpdateOne) SetLooseAt(v time.Time) *AttachmentUpdateOne {
+	_u.mutation.SetLooseAt(v)
+	return _u
+}
+
+// SetNillableLooseAt sets the "loose_at" field if the given value is not nil.
+func (_u *AttachmentUpdateOne) SetNillableLooseAt(v *time.Time) *AttachmentUpdateOne {
+	if v != nil {
+		_u.SetLooseAt(*v)
+	}
+	return _u
+}
+
+// ClearLooseAt clears the value of the "loose_at" field.
+func (_u *AttachmentUpdateOne) ClearLooseAt() *AttachmentUpdateOne {
+	_u.mutation.ClearLooseAt()
 	return _u
 }
 
@@ -287,6 +334,12 @@ func (_u *AttachmentUpdateOne) sqlSave(ctx context.Context) (_node *Attachment, 
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.LooseAt(); ok {
+		_spec.SetField(attachment.FieldLooseAt, field.TypeTime, value)
+	}
+	if _u.mutation.LooseAtCleared() {
+		_spec.ClearField(attachment.FieldLooseAt, field.TypeTime)
 	}
 	if _u.mutation.PostCleared() {
 		edge := &sqlgraph.EdgeSpec{

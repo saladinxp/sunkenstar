@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"io"
 	"mime"
@@ -20,6 +21,33 @@ import (
 
 // fileMax 是一个附件的大小上限（字节），0 表示没有开放附件。
 func (s *Server) fileMax() int64 { return int64(s.ext().cfg.FileMaxMB) << 20 }
+
+// removeFile 删掉一个没人用的附件。刚传上来的先不删：同样的内容也许正好又传了一次，还没来得及记下来。
+func (s *Server) removeFile(key string) error {
+	gone, err := upload.RemoveFile(s.cfg.UploadDir(), key, time.Hour)
+	if err == nil && !gone {
+		s.strayFiles.Store(key, true)
+	}
+	return err
+}
+
+// cleanupFiles 每小时清理一次没人用的附件，返回删了几个。
+func (s *Server) cleanupFiles(ctx context.Context) (int, error) {
+	var err error
+	s.strayFiles.Range(func(k, _ any) bool {
+		var used bool
+		if used, err = s.svc.FileUsed(ctx, k.(string)); err != nil {
+			return false
+		}
+		s.strayFiles.Delete(k)
+		if !used {
+			err = s.removeFile(k.(string)) // 还是刚传的就放回去，下次再看
+		}
+		return err == nil
+	})
+	n, e := s.svc.CleanupFiles(ctx, s.removeFile)
+	return n, errors.Join(err, e)
+}
 
 // fileTime 是收一个附件最多等多久：最大能设到 100 MB，家里宽带的上行常常只有几 Mbps。
 const fileTime = 15 * time.Minute
@@ -90,6 +118,9 @@ func (s *Server) uploadAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, err := s.svc.RecordFile(ctx, u, key, name, size)
+	if err != nil {
+		s.strayFiles.Store(key, true) // 没记下来，文件过一会儿删
+	}
 	if errors.Is(err, forum.ErrFileQuota) {
 		// 同时传了好几个，前面检查的时候还没到上限。
 		s.uploadError(w, r, http.StatusTooManyRequests, "file.quota", forum.FilesPerDay)

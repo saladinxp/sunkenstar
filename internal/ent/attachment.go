@@ -31,6 +31,8 @@ type Attachment struct {
 	Size int `json:"size,omitempty"`
 	// PostID holds the value of the "post_id" field.
 	PostID *int `json:"post_id,omitempty"`
+	// LooseAt holds the value of the "loose_at" field.
+	LooseAt *time.Time `json:"loose_at,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -81,7 +83,7 @@ func (*Attachment) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullInt64)
 		case attachment.FieldCode, attachment.FieldKey, attachment.FieldName:
 			values[i] = new(sql.NullString)
-		case attachment.FieldCreatedAt:
+		case attachment.FieldLooseAt, attachment.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -140,6 +142,13 @@ func (_m *Attachment) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.PostID = new(int)
 				*_m.PostID = int(value.Int64)
+			}
+		case attachment.FieldLooseAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field loose_at", values[i])
+			} else if value.Valid {
+				_m.LooseAt = new(time.Time)
+				*_m.LooseAt = value.Time
 			}
 		case attachment.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -211,6 +220,11 @@ func (_m *Attachment) String() string {
 	if v := _m.PostID; v != nil {
 		builder.WriteString("post_id=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.LooseAt; v != nil {
+		builder.WriteString("loose_at=")
+		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")

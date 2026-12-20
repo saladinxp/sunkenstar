@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/heldpost"
@@ -256,6 +257,9 @@ func (s *Service) addComment(ctx context.Context, author *ent.User, postID int, 
 		if c, err = create.Save(ctx); err != nil {
 			return err
 		}
+		if err := claimFiles(ctx, tx, p.ID, body, author.ID); err != nil {
+			return err
+		}
 		if !t.Anonymous { // 匿名主题里不给经验，见 levels.go
 			if err := s.grantExp(ctx, tx, author.ID, explog.ReasonComment, s.Points().ExpComment, 0, c.ID, now); err != nil {
 				return err
@@ -307,6 +311,9 @@ func (s *Service) DeleteComment(ctx context.Context, actor *ent.User, id int) (*
 			return err
 		}
 		c.DeletedAt, c.DeletedBy = &now, &actor.ID
+		if err := dropFiles(ctx, tx, p, now); err != nil {
+			return err
+		}
 		if !t.Anonymous {
 			if err := s.revokeExp(ctx, tx, 0, c.ID, now); err != nil {
 				return err
@@ -339,6 +346,18 @@ func (s *Service) purgeComments(ctx context.Context, tx *ent.Tx, actor, u *ent.U
 	n, err := tx.Comment.Update().Where(comment.IDIn(ids...), comment.DeletedAtIsNil()).SetDeletedAt(now).SetDeletedBy(actor.ID).Save(ctx)
 	if err != nil {
 		return 0, err
+	}
+	// 写在这些评论里的附件不再跟着那层楼。
+	ps, err := tx.Post.Query().Where(
+		post.HasAttachmentsWith(attachment.UserID(u.ID)), post.HasCommentsWith(comment.IDIn(ids...)),
+	).Order(post.ByID()).All(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for _, p := range ps {
+		if err := dropFiles(ctx, tx, p, now); err != nil {
+			return 0, err
+		}
 	}
 	// 匿名主题里的不扣经验（发的时候也没给，见 levels.go）。
 	ids, err = tx.Comment.Query().

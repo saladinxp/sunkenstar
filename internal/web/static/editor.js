@@ -225,18 +225,17 @@
     } else if (t === "PRE") {
       add({ t: "pre", lang: n.getAttribute("data-lang") || "", x: preText(n).replace(/\u200b/g, "").replace(/\n$/, "") });
     } else if (t === "HR") add({ t: "hr" });
-    else if (has(n, "ve-box")) {
+    else if (has(n, "ve-box") && n.firstChild && n.firstChild !== n.lastChild) {
       add({ t: "box", hide: n.getAttribute("data-box") === "hide", title: n.firstChild.textContent.replace(/\s+/g, " ").trim(), kids: norm(blocks(n.lastChild, m, o)) });
     } else if (has(n, "spoiler-box") || has(n, "reply-only")) {
       add({ t: "box", hide: has(n, "reply-only"), title: n.firstElementChild ? n.firstElementChild.textContent.trim() : "", kids: norm(blocks(n, m, o, n.firstElementChild)) });
     } else if (has(n, "fx-center") || t === "CENTER") {
       var k = norm(blocks(n, m, o));
       if (k.length) add({ t: "center", kids: k });
-    } else if (has(n, "dice") || has(n, "ve-dice")) add({ t: "dice", x: n.getAttribute("data-dice") });
-    else if (has(n, "video")) {
-      var v = n.querySelector("a.video-cover, video");
+    } else if ((has(n, "dice") || has(n, "ve-dice")) && n.getAttribute("data-dice")) add({ t: "dice", x: n.getAttribute("data-dice") });
+    else if (has(n, "video") && videoURL(n)) {
       add({ t: "gap" });
-      add({ t: "line", r: [{ x: v.getAttribute("href") || v.getAttribute("src"), m: {} }] });
+      add({ t: "line", r: [{ x: videoURL(n), m: {} }] });
       add({ t: "gap" });
     } else if (o.strict) {
       throw new Unsupported(); // 表格这些
@@ -245,6 +244,12 @@
       kidsOf(n).forEach(function (c) { if (c.nodeType === 1) { var x = oneLine(c, m, o); if (x.length) { if (cells.length) cells.push({ x: " \u00a0 ", m: {} }); cells = cells.concat(x); } } });
       if (cells.length) add({ t: "line", r: cells });
     } else out.push.apply(out, blocks(n, m, o));
+  }
+
+  // 一块视频的网址。粘贴进来的别的网页也会有叫 video 的块，里面没有我们的播放器时是空的。
+  function videoURL(n) {
+    var v = n.querySelector("a.video-cover, video");
+    return v ? v.getAttribute("href") || v.getAttribute("src") || "" : "";
   }
 
   // 空行只在两行字中间才有意思：别的块前后本来就隔开。
@@ -640,11 +645,20 @@
       e.classList.add("drop-on");
     });
     e.addEventListener("dragleave", function () { e.classList.remove("drop-on"); });
+    // 在编辑框里拖一段字换地方，浏览器自己会挪；从别处拖进来的和粘贴一样，只留认得的格式。
+    e.addEventListener("dragstart", function () { v.own = true; });
+    e.addEventListener("dragend", function () { v.own = false; });
     e.addEventListener("drop", function (ev) {
       e.classList.remove("drop-on");
-      if (!v.uploadBtn() || !hasFiles(ev)) return;
+      var own = v.own;
+      v.own = false;
+      if (own || !ev.dataTransfer) return;
       ev.preventDefault();
-      app.uploadFiles(ta, v.uploadBtn(), ev.dataTransfer.files);
+      if (hasFiles(ev) && v.uploadBtn()) { app.uploadFiles(ta, v.uploadBtn(), ev.dataTransfer.files); return; }
+      var html = ev.dataTransfer.getData("text/html"), text = ev.dataTransfer.getData("text/plain");
+      if (!html && !text) return;
+      v.dropAt(ev.clientX, ev.clientY);
+      v.insert(html, text);
     });
   }
   var hasFiles = function (e) { return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0; };
@@ -862,6 +876,16 @@
     r.selectNodeContents(n);
     r.collapse(!end);
     this.place(r);
+  };
+  // 光标放到屏幕上的这一点：拖东西进来，松手的地方。不在编辑框里的不动。
+  P.dropAt = function (x, y) {
+    var r = null, d = document;
+    if (d.caretPositionFromPoint) {
+      var at = d.caretPositionFromPoint(x, y);
+      if (at && at.offsetNode) { r = d.createRange(); r.setStart(at.offsetNode, at.offset); r.collapse(true); }
+    } else if (d.caretRangeFromPoint) r = d.caretRangeFromPoint(x, y);
+    if (r && this.el.contains(r.startContainer) && r.startContainer !== this.el) { this.el.focus({ preventScroll: true }); this.pick(r); }
+    else this.focus();
   };
   // 挪动元素以后选区还在原来的字上。
   P.keep = function (fn) {
@@ -1252,7 +1276,12 @@
     e.preventDefault();
     var html = cd.getData("text/html"), text = cd.getData("text/plain"), btn = v.uploadBtn();
     if (cd.files && cd.files.length && !text && btn) { app.uploadFiles(v.ta, btn, cd.files); return; }
-    var bs = [];
+    v.insert(html, text);
+  };
+
+  // 把别处来的一段放到光标那里：有格式的只留认得的，没有的一行一行放。
+  P.insert = function (html, text) {
+    var v = this, bs = [];
     if (html && !v.inside("pre")) bs = read(new DOMParser().parseFromString(html, "text/html").body, { paste: true });
     if (!bs.length) {
       var ls = [];
@@ -1353,6 +1382,7 @@
     if (!f || f.hidden || !at) return;
     var text = f.querySelector("[data-link-text]").value.trim(), box = f.querySelector("[data-link-url]"), url = box.value.trim();
     if (how === "ok") {
+      if (/^\/\//.test(url)) url = "https:" + url; // //example.com 是别的网站，不是站内的地址
       if (url && !/^(https?:\/\/|mailto:|\/|#)/i.test(url)) url = /^[^\s@/]+@[^\s@/]+$/.test(url) ? "mailto:" + url : "https://" + url;
       if (!/^(https?:\/\/[^\s/]+|mailto:\S|\/|#)/i.test(url)) { box.classList.add("bad"); box.focus(); return; }
     }

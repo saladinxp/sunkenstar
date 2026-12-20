@@ -68,6 +68,20 @@ func (_c *AttachmentCreate) SetNillablePostID(v *int) *AttachmentCreate {
 	return _c
 }
 
+// SetLooseAt sets the "loose_at" field.
+func (_c *AttachmentCreate) SetLooseAt(v time.Time) *AttachmentCreate {
+	_c.mutation.SetLooseAt(v)
+	return _c
+}
+
+// SetNillableLooseAt sets the "loose_at" field if the given value is not nil.
+func (_c *AttachmentCreate) SetNillableLooseAt(v *time.Time) *AttachmentCreate {
+	if v != nil {
+		_c.SetLooseAt(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *AttachmentCreate) SetCreatedAt(v time.Time) *AttachmentCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -219,6 +233,10 @@ func (_c *AttachmentCreate) createSpec() (*Attachment, *sqlgraph.CreateSpec) {
 		_spec.SetField(attachment.FieldSize, field.TypeInt, value)
 		_node.Size = value
 	}
+	if value, ok := _c.mutation.LooseAt(); ok {
+		_spec.SetField(attachment.FieldLooseAt, field.TypeTime, value)
+		_node.LooseAt = &value
+	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(attachment.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -327,6 +345,24 @@ func (u *AttachmentUpsert) ClearPostID() *AttachmentUpsert {
 	return u
 }
 
+// SetLooseAt sets the "loose_at" field.
+func (u *AttachmentUpsert) SetLooseAt(v time.Time) *AttachmentUpsert {
+	u.Set(attachment.FieldLooseAt, v)
+	return u
+}
+
+// UpdateLooseAt sets the "loose_at" field to the value that was provided on create.
+func (u *AttachmentUpsert) UpdateLooseAt() *AttachmentUpsert {
+	u.SetExcluded(attachment.FieldLooseAt)
+	return u
+}
+
+// ClearLooseAt clears the value of the "loose_at" field.
+func (u *AttachmentUpsert) ClearLooseAt() *AttachmentUpsert {
+	u.SetNull(attachment.FieldLooseAt)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -405,6 +441,27 @@ func (u *AttachmentUpsertOne) UpdatePostID() *AttachmentUpsertOne {
 func (u *AttachmentUpsertOne) ClearPostID() *AttachmentUpsertOne {
 	return u.Update(func(s *AttachmentUpsert) {
 		s.ClearPostID()
+	})
+}
+
+// SetLooseAt sets the "loose_at" field.
+func (u *AttachmentUpsertOne) SetLooseAt(v time.Time) *AttachmentUpsertOne {
+	return u.Update(func(s *AttachmentUpsert) {
+		s.SetLooseAt(v)
+	})
+}
+
+// UpdateLooseAt sets the "loose_at" field to the value that was provided on create.
+func (u *AttachmentUpsertOne) UpdateLooseAt() *AttachmentUpsertOne {
+	return u.Update(func(s *AttachmentUpsert) {
+		s.UpdateLooseAt()
+	})
+}
+
+// ClearLooseAt clears the value of the "loose_at" field.
+func (u *AttachmentUpsertOne) ClearLooseAt() *AttachmentUpsertOne {
+	return u.Update(func(s *AttachmentUpsert) {
+		s.ClearLooseAt()
 	})
 }
 
@@ -652,6 +709,27 @@ func (u *AttachmentUpsertBulk) UpdatePostID() *AttachmentUpsertBulk {
 func (u *AttachmentUpsertBulk) ClearPostID() *AttachmentUpsertBulk {
 	return u.Update(func(s *AttachmentUpsert) {
 		s.ClearPostID()
+	})
+}
+
+// SetLooseAt sets the "loose_at" field.
+func (u *AttachmentUpsertBulk) SetLooseAt(v time.Time) *AttachmentUpsertBulk {
+	return u.Update(func(s *AttachmentUpsert) {
+		s.SetLooseAt(v)
+	})
+}
+
+// UpdateLooseAt sets the "loose_at" field to the value that was provided on create.
+func (u *AttachmentUpsertBulk) UpdateLooseAt() *AttachmentUpsertBulk {
+	return u.Update(func(s *AttachmentUpsert) {
+		s.UpdateLooseAt()
+	})
+}
+
+// ClearLooseAt clears the value of the "loose_at" field.
+func (u *AttachmentUpsertBulk) ClearLooseAt() *AttachmentUpsertBulk {
+	return u.Update(func(s *AttachmentUpsert) {
+		s.ClearLooseAt()
 	})
 }
 

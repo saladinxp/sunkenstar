@@ -195,9 +195,12 @@ func (s *Server) lookLogo(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, "/admin/site?done=1")
 }
 
+// cssFormBytes 是自定义样式的表单最大多大：中文注释编码以后会长到三倍。
+const cssFormBytes = 4 * forum.MaxCSS
+
 // lookCSS 保存自定义样式 POST /admin/site/css。
 func (s *Server) lookCSS(w http.ResponseWriter, r *http.Request) {
-	if !s.parseFormLimit(w, r, 4*forum.MaxCSS) { // 中文注释编码以后会长到三倍
+	if !s.parseFormLimit(w, r, cssFormBytes) {
 		return
 	}
 	ctx := r.Context()

@@ -9,9 +9,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/forum"
@@ -195,4 +197,49 @@ func TestFileRate(t *testing.T) {
 		}
 	}
 	t.Fatal("连着下载太多应该被拦一下")
+}
+
+// 没人用的附件连文件一起删；刚传过一样内容的先留着，下次再看。
+func TestFileCleanup(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.FileMaxMB = 1
+	ctx := context.Background()
+	admin := regUser(t, e, "站长")
+	zip := []byte("PK\x03\x04一份资料")
+	up := func() {
+		t.Helper()
+		res, _ := e.uploadTo(admin, "/files", "a.zip", zip)
+		expect(t, res, http.StatusOK)
+	}
+	up()
+	a := e.svc.DB().Attachment.Query().OnlyX(ctx)
+	p := filepath.Join(e.cfg.UploadDir(), filepath.FromSlash(a.Key))
+	age := func() {
+		t.Helper()
+		old := time.Now().Add(-2 * time.Hour)
+		if err := os.Chtimes(p, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clean := func(what string, want int, kept bool) {
+		t.Helper()
+		n, err := e.web.CleanupFiles(ctx)
+		if err != nil || n != want {
+			t.Fatalf("%s：删了 %d 个 %v", what, n, err)
+		}
+		if _, err := os.Stat(p); (err == nil) != kept {
+			t.Fatalf("%s：文件还在不在应该是 %v：%v", what, kept, err)
+		}
+	}
+	loose := func() { e.svc.DB().Attachment.Update().SetLooseAt(time.Now().Add(-2 * forum.FileKeep)).ExecX(ctx) }
+
+	clean("刚传的", 0, true)
+	loose()
+	clean("记录删了，文件是刚写的", 1, true)
+	up() // 又传了一次一样的
+	age()
+	clean("又有人用了", 0, true)
+	loose()
+	clean("没人用了", 1, false)
+	clean("没什么可删的", 0, false)
 }

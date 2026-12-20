@@ -116,3 +116,6 @@ var apiPathRe = regexp.MustCompile(`\{(\w+)\}`)
 
 // BackfillCovers 补一轮没做的封面（平时启动时和每小时一次）。
 func (s *Server) BackfillCovers(ctx context.Context) { s.backfillCovers(ctx) }
+
+// CleanupFiles 马上清理一次没人用的附件，和每小时做的一样。
+func (s *Server) CleanupFiles(ctx context.Context) (int, error) { return s.cleanupFiles(ctx) }

@@ -3158,6 +3158,7 @@ type AttachmentMutation struct {
 	name          *string
 	size          *int
 	addsize       *int
+	loose_at      *time.Time
 	created_at    *time.Time
 	clearedFields map[string]struct{}
 	user          *int
@@ -3516,6 +3517,55 @@ func (m *AttachmentMutation) ResetPostID() {
 	delete(m.clearedFields, attachment.FieldPostID)
 }
 
+// SetLooseAt sets the "loose_at" field.
+func (m *AttachmentMutation) SetLooseAt(t time.Time) {
+	m.loose_at = &t
+}
+
+// LooseAt returns the value of the "loose_at" field in the mutation.
+func (m *AttachmentMutation) LooseAt() (r time.Time, exists bool) {
+	v := m.loose_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLooseAt returns the old "loose_at" field's value of the Attachment entity.
+// If the Attachment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AttachmentMutation) OldLooseAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLooseAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLooseAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLooseAt: %w", err)
+	}
+	return oldValue.LooseAt, nil
+}
+
+// ClearLooseAt clears the value of the "loose_at" field.
+func (m *AttachmentMutation) ClearLooseAt() {
+	m.loose_at = nil
+	m.clearedFields[attachment.FieldLooseAt] = struct{}{}
+}
+
+// LooseAtCleared returns if the "loose_at" field was cleared in this mutation.
+func (m *AttachmentMutation) LooseAtCleared() bool {
+	_, ok := m.clearedFields[attachment.FieldLooseAt]
+	return ok
+}
+
+// ResetLooseAt resets all changes to the "loose_at" field.
+func (m *AttachmentMutation) ResetLooseAt() {
+	m.loose_at = nil
+	delete(m.clearedFields, attachment.FieldLooseAt)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *AttachmentMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -3640,7 +3690,7 @@ func (m *AttachmentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AttachmentMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 8)
 	if m.user != nil {
 		fields = append(fields, attachment.FieldUserID)
 	}
@@ -3658,6 +3708,9 @@ func (m *AttachmentMutation) Fields() []string {
 	}
 	if m.post != nil {
 		fields = append(fields, attachment.FieldPostID)
+	}
+	if m.loose_at != nil {
+		fields = append(fields, attachment.FieldLooseAt)
 	}
 	if m.created_at != nil {
 		fields = append(fields, attachment.FieldCreatedAt)
@@ -3682,6 +3735,8 @@ func (m *AttachmentMutation) Field(name string) (ent.Value, bool) {
 		return m.Size()
 	case attachment.FieldPostID:
 		return m.PostID()
+	case attachment.FieldLooseAt:
+		return m.LooseAt()
 	case attachment.FieldCreatedAt:
 		return m.CreatedAt()
 	}
@@ -3705,6 +3760,8 @@ func (m *AttachmentMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldSize(ctx)
 	case attachment.FieldPostID:
 		return m.OldPostID(ctx)
+	case attachment.FieldLooseAt:
+		return m.OldLooseAt(ctx)
 	case attachment.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	}
@@ -3757,6 +3814,13 @@ func (m *AttachmentMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPostID(v)
+		return nil
+	case attachment.FieldLooseAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLooseAt(v)
 		return nil
 	case attachment.FieldCreatedAt:
 		v, ok := value.(time.Time)
@@ -3813,6 +3877,9 @@ func (m *AttachmentMutation) ClearedFields() []string {
 	if m.FieldCleared(attachment.FieldPostID) {
 		fields = append(fields, attachment.FieldPostID)
 	}
+	if m.FieldCleared(attachment.FieldLooseAt) {
+		fields = append(fields, attachment.FieldLooseAt)
+	}
 	return fields
 }
 
@@ -3829,6 +3896,9 @@ func (m *AttachmentMutation) ClearField(name string) error {
 	switch name {
 	case attachment.FieldPostID:
 		m.ClearPostID()
+		return nil
+	case attachment.FieldLooseAt:
+		m.ClearLooseAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Attachment nullable field %s", name)
@@ -3855,6 +3925,9 @@ func (m *AttachmentMutation) ResetField(name string) error {
 		return nil
 	case attachment.FieldPostID:
 		m.ResetPostID()
+		return nil
+	case attachment.FieldLooseAt:
+		m.ResetLooseAt()
 		return nil
 	case attachment.FieldCreatedAt:
 		m.ResetCreatedAt()

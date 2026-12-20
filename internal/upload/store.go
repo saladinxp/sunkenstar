@@ -2,6 +2,8 @@ package upload
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -117,6 +119,74 @@ func ReplaceFile(dir, key string, data []byte) error {
 		return err
 	}
 	return nil
+}
+
+// ErrMismatch 表示收到的内容和文件名里的哈希对不上：来源那边坏了，或者不是要的那个。
+var ErrMismatch = errors.New("内容和文件名里的校验值对不上")
+
+// ReadError 是收到一半来源那边出错（断网、备份包不完整），和写不进硬盘分开。
+type ReadError struct{ Err error }
+
+func (e *ReadError) Error() string { return e.Err.Error() }
+func (e *ReadError) Unwrap() error { return e.Err }
+
+// Receive 把 r 里的一个文件边收边写进 dir，返回收了多少字节。核对过内容和 key 里的哈希才改名，
+// 对不上返回 ErrMismatch（超过 max 字节也算），什么也不留下。附件能有 100 MB，不能整个读进内存。
+// replace 为假时，已经有的不动，只核对收到的。
+func Receive(dir, key string, r io.Reader, max int64, replace bool) (int64, error) {
+	if !KeyRe.MatchString(key) {
+		return 0, fmt.Errorf("图片路径不对：%q", key)
+	}
+	p := filepath.Join(dir, filepath.FromSlash(key))
+	h := sha256.New()
+	var w io.Writer = h
+	var f *os.File
+	if _, err := os.Stat(p); err != nil || replace {
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return 0, err
+		}
+		if f, err = os.CreateTemp(filepath.Dir(p), ".tmp-*"); err != nil {
+			return 0, err
+		}
+		defer func() {
+			f.Close()
+			os.Remove(f.Name()) // 改过名的已经不在这儿了
+		}()
+		w = io.MultiWriter(f, h)
+	}
+	src := &source{r: io.LimitReader(r, max+1)}
+	n, err := io.Copy(w, src)
+	switch {
+	case src.err != nil:
+		return n, &ReadError{src.err}
+	case err != nil:
+		return n, err
+	case n > max || hex.EncodeToString(h.Sum(nil)[:16]) != HashOf(key):
+		return n, ErrMismatch
+	case f == nil:
+		return n, nil
+	}
+	if err := f.Close(); err != nil {
+		return n, err
+	}
+	if err := os.Chmod(f.Name(), 0o644); err != nil {
+		return n, err
+	}
+	return n, os.Rename(f.Name(), p)
+}
+
+// source 记下读的时候出的错。
+type source struct {
+	r   io.Reader
+	err error
+}
+
+func (s *source) Read(b []byte) (int, error) {
+	n, err := s.r.Read(b)
+	if err != nil && err != io.EOF {
+		s.err = err
+	}
+	return n, err
 }
 
 // Open 打开本地目录里的一张图片。路径不合格式的一律当作不存在，不会读到目录外面去。

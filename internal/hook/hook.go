@@ -12,13 +12,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"sunkenstar/internal/netguard"
 )
 
 // Kind 是收消息的是哪一家，看地址就知道，不用站长选。
@@ -71,14 +72,10 @@ func CheckURL(addr string) bool {
 	if err != nil || u.Host == "" || u.User != nil || u.Fragment != "" || strings.ContainsFunc(addr, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
 		return false
 	}
-	return u.Scheme == "https" || u.Scheme == "http" && local(u.Hostname())
-}
-
-func local(host string) bool {
-	if ip := net.ParseIP(host); ip != nil {
-		return ip.IsLoopback() || ip.IsPrivate()
+	if netguard.BlockedHost(u.Hostname()) {
+		return false
 	}
-	return host == "localhost" || !strings.Contains(host, ".") || strings.HasSuffix(host, ".internal")
+	return u.Scheme == "https" || u.Scheme == "http" && netguard.Local(u.Hostname())
 }
 
 // Message 是要发的一条。JSON 给程序，Text 给群机器人。
@@ -161,9 +158,11 @@ func (e *Error) Error() string {
 	return e.Msg
 }
 
-// NewClient 是往外发用的：10 秒没回算没送到，不跟着跳转走（POST 跳转以后会变成 GET，而且可能跳到内网去）。
+// NewClient 是往外发用的：10 秒没回算没送到，不跟着跳转走（POST 跳转以后会变成 GET，而且可能跳到内网去），
+// 也不连云服务器的元数据地址（见 netguard）。
 func NewClient() *http.Client {
 	return &http.Client{
+		Transport:     netguard.Default,
 		Timeout:       10 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}

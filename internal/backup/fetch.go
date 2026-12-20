@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"sunkenstar/internal/netguard"
 )
 
 // FetchError 是从旧站拉取失败的原因。Code 给调用方换成自己的说法（命令行的中文、网页上的翻译）。
@@ -75,6 +77,8 @@ func Fetch(ctx context.Context, site, token, userAgent string) (io.ReadCloser, e
 	c := &http.Client{
 		Transport: &http.Transport{
 			Proxy:                 http.ProxyFromEnvironment,
+			DialContext:           netguard.DialContext,
+			ForceAttemptHTTP2:     true, // 自己给了 DialContext 时默认不用 HTTP/2
 			TLSHandshakeTimeout:   30 * time.Second,
 			ResponseHeaderTimeout: 10 * time.Minute, // 旧站先做 SQLite 快照才开始传
 		},

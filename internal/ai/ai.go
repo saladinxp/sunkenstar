@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -22,6 +21,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"sunkenstar/internal/netguard"
 )
 
 // 能直接选的几家。
@@ -87,20 +88,13 @@ func Of(key string) (Provider, bool) {
 func CheckURL(s string) (string, error) {
 	s = strings.TrimSpace(s)
 	u, err := url.Parse(s)
-	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && u.Scheme != "http" {
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && u.Scheme != "http" || netguard.BlockedHost(u.Hostname()) {
 		return "", errors.New("地址要写成 https://api.example.com/v1 这样")
 	}
-	if u.Scheme == "http" && !local(u.Hostname()) {
+	if u.Scheme == "http" && !netguard.Local(u.Hostname()) {
 		return "", errors.New("连外面的服务要用 https，不然密钥会明文传出去")
 	}
 	return strings.TrimRight(strings.TrimSuffix(strings.TrimRight(s, "/"), "/chat/completions"), "/"), nil
-}
-
-func local(host string) bool {
-	if ip := net.ParseIP(host); ip != nil {
-		return ip.IsLoopback() || ip.IsPrivate()
-	}
-	return host == "localhost" || !strings.Contains(host, ".") || strings.HasSuffix(host, ".internal")
 }
 
 // Post 是要看的一条帖子。不带作者是谁。
@@ -210,6 +204,7 @@ func New(provider, addr, key, model, agent string) (*Client, error) {
 		return nil, errors.New("没填型号")
 	}
 	return &Client{Provider: p, Key: key, Model: model, Agent: agent, HTTP: &http.Client{
+		Transport: netguard.Default,
 		// 不跟着跳转走：请求里带着密钥。
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil

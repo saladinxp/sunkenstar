@@ -26,6 +26,8 @@ const (
 	FieldSize = "size"
 	// FieldPostID holds the string denoting the post_id field in the database.
 	FieldPostID = "post_id"
+	// FieldLooseAt holds the string denoting the loose_at field in the database.
+	FieldLooseAt = "loose_at"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// EdgeUser holds the string denoting the user edge name in mutations.
@@ -59,6 +61,7 @@ var Columns = []string{
 	FieldName,
 	FieldSize,
 	FieldPostID,
+	FieldLooseAt,
 	FieldCreatedAt,
 }
 
@@ -121,6 +124,11 @@ func BySize(opts ...sql.OrderTermOption) OrderOption {
 // ByPostID orders the results by the post_id field.
 func ByPostID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPostID, opts...).ToFunc()
+}
+
+// ByLooseAt orders the results by the loose_at field.
+func ByLooseAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLooseAt, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

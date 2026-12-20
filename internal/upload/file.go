@@ -5,11 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -104,7 +107,33 @@ func SaveFile(dir string, r io.Reader, ext string, max int64, now time.Time) (ke
 	if err := os.Chmod(f.Name(), 0o644); err != nil {
 		return "", 0, err
 	}
+	filesMu.Lock()
+	defer filesMu.Unlock()
 	return key, size, os.Rename(f.Name(), filepath.Join(dir, filepath.FromSlash(key)))
+}
+
+// filesMu 让存附件最后改名那一下和 RemoveFile 不撞在一起。
+var filesMu sync.Mutex
+
+// RemoveFile 删掉一个没人用的附件。刚存进来不到 fresh 的不删，返回假：同样的内容又传了一次，还没来得及记到数据库里。
+// 本来就没有也算删了。
+func RemoveFile(dir, key string, fresh time.Duration) (bool, error) {
+	if !KeyRe.MatchString(key) || IsImage(key) {
+		return false, fmt.Errorf("附件路径不对：%q", key)
+	}
+	filesMu.Lock()
+	defer filesMu.Unlock()
+	p := filepath.Join(dir, filepath.FromSlash(key))
+	st, err := os.Stat(p)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return true, nil
+	case err != nil:
+		return false, err
+	case time.Since(st.ModTime()) < fresh:
+		return false, nil
+	}
+	return true, os.Remove(p)
 }
 
 const maxFileName = 80 // 文件名最多几个字，不算扩展名

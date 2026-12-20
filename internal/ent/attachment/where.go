@@ -85,6 +85,11 @@ func PostID(v int) predicate.Attachment {
 	return predicate.Attachment(sql.FieldEQ(FieldPostID, v))
 }
 
+// LooseAt applies equality check predicate on the "loose_at" field. It's identical to LooseAtEQ.
+func LooseAt(v time.Time) predicate.Attachment {
+	return predicate.Attachment(sql.FieldEQ(FieldLooseAt, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.Attachment {
 	return predicate.Attachment(sql.FieldEQ(FieldCreatedAt, v))
@@ -373,6 +378,56 @@ func PostIDIsNil() predicate.Attachment {
 // PostIDNotNil applies the NotNil predicate on the "post_id" field.
 func PostIDNotNil() predicate.Attachment {
 	return predicate.Attachment(sql.FieldNotNull(FieldPostID))
+}
+
+// LooseAtEQ applies the EQ predicate on the "loose_at" field.
+func LooseAtEQ(v time.Time) predicate.Attachment {
+	return predicate.Attachment(sql.FieldEQ(FieldLooseAt, v))
+}
+
+// LooseAtNEQ applies the NEQ predicate on the "loose_at" field.
+func LooseAtNEQ(v time.Time) predicate.Attachment {
+	return predicate.Attachment(sql.FieldNEQ(FieldLooseAt, v))
+}
+
+// LooseAtIn applies the In predicate on the "loose_at" field.
+func LooseAtIn(vs ...time.Time) predicate.Attachment {
+	return predicate.Attachment(sql.FieldIn(FieldLooseAt, vs...))
+}
+
+// LooseAtNotIn applies the NotIn predicate on the "loose_at" field.
+func LooseAtNotIn(vs ...time.Time) predicate.Attachment {
+	return predicate.Attachment(sql.FieldNotIn(FieldLooseAt, vs...))
+}
+
+// LooseAtGT applies the GT predicate on the "loose_at" field.
+func LooseAtGT(v time.Time) predicate.Attachment {
+	return predicate.Attachment(sql.FieldGT(FieldLooseAt, v))
+}
+
+// LooseAtGTE applies the GTE predicate on the "loose_at" field.
+func LooseAtGTE(v time.Time) predicate.Attachment {
+	return predicate.Attachment(sql.FieldGTE(FieldLooseAt, v))
+}
+
+// LooseAtLT applies the LT predicate on the "loose_at" field.
+func LooseAtLT(v time.Time) predicate.Attachment {
+	return predicate.Attachment(sql.FieldLT(FieldLooseAt, v))
+}
+
+// LooseAtLTE applies the LTE predicate on the "loose_at" field.
+func LooseAtLTE(v time.Time) predicate.Attachment {
+	return predicate.Attachment(sql.FieldLTE(FieldLooseAt, v))
+}
+
+// LooseAtIsNil applies the IsNil predicate on the "loose_at" field.
+func LooseAtIsNil() predicate.Attachment {
+	return predicate.Attachment(sql.FieldIsNull(FieldLooseAt))
+}
+
+// LooseAtNotNil applies the NotNil predicate on the "loose_at" field.
+func LooseAtNotNil() predicate.Attachment {
+	return predicate.Attachment(sql.FieldNotNull(FieldLooseAt))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

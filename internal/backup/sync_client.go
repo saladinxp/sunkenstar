@@ -3,8 +3,6 @@ package backup
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"sunkenstar/internal/netguard"
 	"sunkenstar/internal/upload"
 )
 
@@ -57,6 +56,8 @@ func NewSyncClient(site, key, userAgent string) (*SyncClient, error) {
 		http: &http.Client{
 			Transport: &http.Transport{
 				Proxy:                 http.ProxyFromEnvironment,
+				DialContext:           netguard.DialContext,
+				ForceAttemptHTTP2:     true, // 自己给了 DialContext 时默认不用 HTTP/2
 				TLSHandshakeTimeout:   30 * time.Second,
 				ResponseHeaderTimeout: 2 * time.Minute,
 			},
@@ -250,20 +251,19 @@ func (c *SyncClient) FetchUploads(ctx context.Context, dir string) (int, int64, 
 		if err != nil {
 			return n, bytes, err
 		}
-		data, err := io.ReadAll(io.LimitReader(resp.Body, maxUpload+1))
+		size, err := upload.Receive(dir, f.Key, resp.Body, maxUpload, true)
 		resp.Body.Close()
-		if err != nil {
-			return n, bytes, &FetchError{Code: "network", Host: c.base.Host, Err: err}
-		}
-		sum := sha256.Sum256(data)
-		if int64(len(data)) > maxUpload || hex.EncodeToString(sum[:16]) != upload.HashOf(f.Key) {
+		var re *upload.ReadError
+		switch {
+		case errors.As(err, &re):
+			return n, bytes, &FetchError{Code: "network", Host: c.base.Host, Err: re.Err}
+		case errors.Is(err, upload.ErrMismatch):
 			return n, bytes, fmt.Errorf("图片 %s 的内容和文件名里的校验值对不上", f.Key)
-		}
-		if err := upload.ReplaceFile(dir, f.Key, data); err != nil {
+		case err != nil:
 			return n, bytes, fmt.Errorf("写入图片 %s：%w", f.Key, err)
 		}
 		n++
-		bytes += int64(len(data))
+		bytes += size
 	}
 	return n, bytes, nil
 }

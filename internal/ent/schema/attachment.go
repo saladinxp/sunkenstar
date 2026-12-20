@@ -21,6 +21,9 @@ func (Attachment) Fields() []ent.Field {
 		field.Int("size").NonNegative().Immutable(),
 		// post_id 是写着它的那一层楼：看得到那层楼的人才能下载。还没发出去、从帖子里删掉了的是空的，只有传的人自己能下载。
 		field.Int("post_id").Optional().Nillable(),
+		// loose_at 是从什么时候起没有哪层楼写着它（post_id 是空的）：传上来还没发、从帖子里删掉了。
+		// 太久没人用的后台会删掉。v0.9.3 以前传的是空的，第一次清理时从那一刻算起。
+		field.Time("loose_at").Optional().Nillable(),
 		field.Time("created_at").Default(now).Immutable(),
 	}
 }

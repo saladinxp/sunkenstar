@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"sunkenstar/internal/netguard"
 )
 
 // EmptyHash 是空请求体的 SHA-256。
@@ -114,7 +116,7 @@ func (c *Client) now() time.Time {
 }
 
 var defaultHTTP = &http.Client{Transport: func() http.RoundTripper {
-	t := http.DefaultTransport.(*http.Transport).Clone()
+	t := netguard.Transport()
 	// 大文件传完以后，服务器在这段时间里要给回应；整个请求的时间由调用方的 ctx 管。
 	t.ResponseHeaderTimeout = 2 * time.Minute
 	// 传图片时几张一起传，默认只留 2 个空闲连接，多出来的每次都要重新握手。

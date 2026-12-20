@@ -479,7 +479,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
 			return err
 		}
-		if err := bindFiles(ctx, tx, p, author.ID); err != nil {
+		if err := bindFiles(ctx, tx, p, author.ID, now); err != nil {
 			return err
 		}
 		if in.Help != nil {
@@ -680,7 +680,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
 			return err
 		}
-		if err := bindFiles(ctx, tx, p, author.ID); err != nil {
+		if err := bindFiles(ctx, tx, p, author.ID, now); err != nil {
 			return err
 		}
 		if ap == nil {

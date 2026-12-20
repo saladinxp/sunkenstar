@@ -35,6 +35,7 @@ func TestCheckURL(t *testing.T) {
 		"https://example.com/hook?key=1": true, "http://127.0.0.1:9000/x": true, "http://localhost/x": true, "http://192.168.1.2/x": true,
 		"http://bot:9000/x": true, "http://[::1]:9/x": true, "http://example.com/hook": false, "http://8.8.8.8/": false, "ftp://example.com/": false,
 		"example.com/hook": false, "https://": false, "": false, "https://a:b@example.com/": false, "https://exa mple.com/": false, "https://example.com/#x": false,
+		"http://169.254.169.254/latest/meta-data": false, "https://169.254.169.254/": false, "https://[fe80::1]/": false, "https://100.100.100.200/": false,
 	} {
 		if got := CheckURL(addr); got != want {
 			t.Errorf("%q：%v，应为 %v", addr, got, want)

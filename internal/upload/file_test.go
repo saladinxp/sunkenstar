@@ -2,8 +2,11 @@ package upload
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -109,5 +112,86 @@ func TestSaveFile(t *testing.T) {
 	// 正好这么大可以。
 	if _, _, err := SaveFile(dir, io.MultiReader(strings.NewReader("PK\x03\x04"), bytes.NewReader(make([]byte, 1<<20-4))), "zip", 1<<20, now); err != nil {
 		t.Errorf("正好 1 MB：%v", err)
+	}
+}
+
+func TestReceive(t *testing.T) {
+	dir := t.TempDir()
+	data := strings.Repeat("一大段内容", 1000)
+	sum := sha256.Sum256([]byte(data))
+	key := "2026/12/" + hex.EncodeToString(sum[:16]) + ".zip"
+	p := filepath.Join(dir, filepath.FromSlash(key))
+	left := func(want int) {
+		t.Helper()
+		es, _ := os.ReadDir(filepath.Dir(p))
+		if len(es) != want {
+			t.Fatalf("目录里应该有 %d 个文件：%v", want, es)
+		}
+	}
+	if _, err := Receive(dir, key, strings.NewReader("别的内容"), 1<<20, false); !errors.Is(err, ErrMismatch) {
+		t.Fatalf("内容不对：%v", err)
+	}
+	if _, err := Receive(dir, key, strings.NewReader(data), 100, false); !errors.Is(err, ErrMismatch) {
+		t.Fatalf("太大：%v", err)
+	}
+	var re *ReadError
+	if _, err := Receive(dir, key, io.MultiReader(strings.NewReader(data[:300]), iotest.ErrReader(io.ErrUnexpectedEOF)), 1<<20, false); !errors.As(err, &re) || !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("断在半路：%v", err)
+	}
+	left(0)
+	if _, err := Receive(dir, "../evil.zip", strings.NewReader(data), 1<<20, false); err == nil {
+		t.Fatal("路径不对的不该收")
+	}
+	n, err := Receive(dir, key, strings.NewReader(data), int64(len(data)), false)
+	if err != nil || n != int64(len(data)) {
+		t.Fatal(n, err)
+	}
+	if got, _ := os.ReadFile(p); string(got) != data {
+		t.Fatal("存的不一样")
+	}
+	if st, _ := os.Stat(p); st.Mode().Perm() != 0o644 {
+		t.Fatal("权限不对", st.Mode())
+	}
+	// 已经有的：不换时只核对，换的时候才写。
+	os.WriteFile(p, []byte("坏了"), 0o644)
+	if _, err := Receive(dir, key, strings.NewReader(data), 1<<20, false); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(p); string(got) != "坏了" {
+		t.Fatal("不该换掉")
+	}
+	if _, err := Receive(dir, key, strings.NewReader(data), 1<<20, true); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(p); string(got) != data {
+		t.Fatal("应该换掉")
+	}
+	left(1)
+}
+
+func TestRemoveFile(t *testing.T) {
+	dir := t.TempDir()
+	key, _, err := SaveFile(dir, strings.NewReader("PK\x03\x04内容"), "zip", 1<<20, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gone, err := RemoveFile(dir, key, time.Hour); gone || err != nil {
+		t.Fatal("刚传的先不删", gone, err)
+	}
+	p := filepath.Join(dir, filepath.FromSlash(key))
+	old := time.Now().Add(-2 * time.Hour)
+	os.Chtimes(p, old, old)
+	for range 2 { // 本来就没有的也算删了
+		if gone, err := RemoveFile(dir, key, time.Hour); !gone || err != nil {
+			t.Fatal(gone, err)
+		}
+	}
+	if _, err := os.Stat(p); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"../../etc/passwd", "2026/12/" + strings.Repeat("0", 32) + ".png"} {
+		if _, err := RemoveFile(dir, k, 0); err == nil {
+			t.Fatalf("%s 不该能删", k)
+		}
 	}
 }

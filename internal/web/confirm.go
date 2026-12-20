@@ -2,6 +2,8 @@ package web
 
 import (
 	"errors"
+	"io"
+	"mime"
 	"net/http"
 	"sort"
 	"strconv"
@@ -69,14 +71,23 @@ func (s *Server) proven(r *http.Request) bool {
 // confirm 包住要紧的操作：管理员没在 15 分钟内证明过是本人时，先回确认页。what 是这件事叫什么（i18n 键）。
 // 不是管理员的直接过，权限由里面的处理函数和 requireAdmin 管。
 func (s *Server) confirm(what string, next http.HandlerFunc) http.HandlerFunc {
+	return s.confirmBig(what, maxFormBytes, next)
+}
+
+// confirmBig 和 confirm 一样，但表单可以比平常大：填的东西要先带到确认页上，输对了密码再接着存。
+func (s *Server) confirmBig(what string, limit int64, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u := currentUser(r.Context())
 		if u == nil || u.Role != user.RoleAdmin || s.proven(r) {
 			next(w, r)
 			return
 		}
-		if !s.parseForm(w, r) {
+		if !s.parseFormLimit(w, r, limit) {
 			return
+		}
+		if t, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); t == "multipart/form-data" {
+			// 带着文件的带不到确认页上，输完密码再选一次。传来的要读完，不然连接会被掐断，浏览器看不到确认页。
+			_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, limit))
 		}
 		if r.Method != http.MethodPost || !r.PostForm.Has(views.ConfirmPassword) {
 			s.renderConfirm(w, r, u, what, http.StatusForbidden, nil)
@@ -157,6 +168,8 @@ func (s *Server) renderConfirm(w http.ResponseWriter, r *http.Request, u *ent.Us
 	switch path := r.URL.EscapedPath(); {
 	case strings.HasPrefix(path, "/admin/backup"): // /admin/backups/… 也回到备份那一页
 		d.Back = "/admin/backup"
+	case strings.HasPrefix(path, "/admin/site/packs"):
+		d.Back = "/admin/site/packs"
 	case strings.HasPrefix(path, "/admin/"): // /admin/api、/admin/mail/off 这些回到那一页
 		page, _, _ := strings.Cut(path[len("/admin/"):], "/")
 		d.Back = "/admin/" + page
@@ -185,6 +198,7 @@ func (s *Server) renderConfirm(w http.ResponseWriter, r *http.Request, u *ent.Us
 	}
 	p := s.page(r, i18n.T(ctx, "confirm.heading"))
 	p.NoIndex = true
+	p.NoStyle = true // 自定义样式写坏了，还能输密码把它改回来；也不让样式在输密码的页面上做手脚
 	s.render(w, r, status, views.ConfirmPage(p, d))
 }
 

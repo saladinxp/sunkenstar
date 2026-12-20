@@ -68,7 +68,7 @@ func (s *Server) packCSS(w http.ResponseWriter, r *http.Request) {
 func (s *Server) packsAdmin(w http.ResponseWriter, r *http.Request) {
 	s.renderPacks(w, r, http.StatusOK, func(d *views.PacksData) {
 		switch done := r.URL.Query().Get("done"); done {
-		case "new", "update", "delete":
+		case "new", "update", "delete", "again":
 			d.Msg = i18n.T(r.Context(), "pack.done_"+done)
 		}
 	})
@@ -94,6 +94,9 @@ func (s *Server) packInstall(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.As(err, &big):
 		fail(http.StatusRequestEntityTooLarge, "err.pack_long", theme.MaxPackCSS/1000)
+		return
+	case errors.Is(err, http.ErrNotMultipart): // 刚在确认页上输完密码：文件带不过去，回来再选一次
+		redirect(w, r, "/admin/site/packs?done=again")
 		return
 	case err != nil:
 		fail(http.StatusUnprocessableEntity, "err.pack_none")

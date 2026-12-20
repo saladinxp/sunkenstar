@@ -241,6 +241,7 @@ func TestCheckURL(t *testing.T) {
 		"ftp://api.example.com":                        "",
 		"https://user:pw@api.example.com/v1":           "",
 		"https://api.example.com/v1?key=1":             "",
+		"https://169.254.169.254/v1":                   "",
 		"":                                             "",
 	} {
 		got, err := CheckURL(in)

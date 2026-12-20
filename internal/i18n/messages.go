@@ -625,6 +625,7 @@ var zh = map[string]string{
 	"pack.link_hint":             "装别人做好的外观，或者自己做一个",
 	"pack.done_new":              "装好了。点“换上看看”先看效果；要让它当默认的，到“站名和外观”里选。",
 	"pack.done_update":           "更新了。",
+	"pack.done_again":            "确认好了，再选一次文件就能装。",
 	"pack.done_delete":           "删掉了。",
 	"err.pack_none":              "先选一个文件。",
 	"err.pack_long":              "太大了，最多 %d KB。大图先传到论坛，用 /uploads/ 开头的地址。",
@@ -3438,6 +3439,8 @@ var zh = map[string]string{
 	"conf.try_failed":  "试了一下没通过，设置还没存。",
 	"conf.try_timeout": "（等太久了，对方一直没回话）",
 	"conf.turned_off":  "关掉了，存着的密钥也从配置文件里删了。",
+	"confirm.hook":     "改群通知",
+	"confirm.pack":     "装风格包",
 	"confirm.conf":     "改这项设置",
 
 	"oauth.need_base":     "还没设对外网址，对方网站登录完不知道该跳回哪里。先在配置文件 %s 里加一行 SUNKENSTAR_BASE_URL=https://你的域名，重启以后再来这里填。",
@@ -4231,6 +4234,7 @@ var en = map[string]string{
 	"pack.link_hint":             "Install a look somebody made, or make your own",
 	"pack.done_new":              "Installed. Choose “Try it on” to see it; to make it the default, pick it under Name and look.",
 	"pack.done_update":           "Updated.",
+	"pack.done_again":            "Confirmed. Choose the file once more to install it.",
 	"pack.done_delete":           "Deleted.",
 	"err.pack_none":              "Choose a file first.",
 	"err.pack_long":              "Too large; the limit is %d KB. Upload big pictures to the forum first and use their /uploads/ address.",
@@ -7044,6 +7048,8 @@ var en = map[string]string{
 	"conf.try_failed":  "The check failed. Nothing is saved yet.",
 	"conf.try_timeout": "(timed out waiting for a reply)",
 	"conf.turned_off":  "Turned off. The saved keys were removed from the config file.",
+	"confirm.hook":     "change the chat alerts",
+	"confirm.pack":     "install a style pack",
 	"confirm.conf":     "change this setting",
 
 	"oauth.need_base":     "The site's public URL isn't set, so other sites wouldn't know where to send people back. Add SUNKENSTAR_BASE_URL=https://your-domain to %s, restart, then come back here.",

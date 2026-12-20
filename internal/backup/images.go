@@ -2,11 +2,8 @@ package backup
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -236,7 +233,7 @@ func (r *Remote) FetchImages(ctx context.Context, dir string, progress func(Imag
 	}
 	update(func() { st.New = len(todo) })
 	file, err := eachImage(ctx, todo, func(ctx context.Context, im image) error {
-		data, err := r.getImage(ctx, im.key)
+		n, err := r.getImage(ctx, dir, im.key)
 		if errors.Is(err, errBadImage) {
 			update(func() { st.Bad, st.BadFile = st.Bad+1, im.key })
 			return nil
@@ -244,10 +241,7 @@ func (r *Remote) FetchImages(ctx context.Context, dir string, progress func(Imag
 		if err != nil {
 			return err
 		}
-		if err := upload.ReplaceFile(dir, im.key, data); err != nil {
-			return err
-		}
-		update(func() { st.Fetched, st.Bytes = st.Fetched+1, st.Bytes+int64(len(data)) })
+		update(func() { st.Fetched, st.Bytes = st.Fetched+1, st.Bytes+n })
 		return nil
 	})
 	if err != nil && file != "" {
@@ -256,21 +250,18 @@ func (r *Remote) FetchImages(ctx context.Context, dir string, progress func(Imag
 	return st, err
 }
 
-func (r *Remote) getImage(ctx context.Context, key string) ([]byte, error) {
+// getImage 取回一张，边收边写进 dir，本地那张大小不对的换掉。
+func (r *Remote) getImage(ctx context.Context, dir, key string) (int64, error) {
 	rc, _, err := r.Client.Get(ctx, r.imagePrefix()+key)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	defer rc.Close()
-	data, err := io.ReadAll(io.LimitReader(rc, maxUpload+1))
-	if err != nil {
-		return nil, err
+	n, err := upload.Receive(dir, key, rc, maxUpload, true)
+	if errors.Is(err, upload.ErrMismatch) {
+		return n, errBadImage
 	}
-	sum := sha256.Sum256(data)
-	if hex.EncodeToString(sum[:16]) != upload.HashOf(key) {
-		return nil, errBadImage
-	}
-	return data, nil
+	return n, err
 }
 
 // eachImage 几张一起把 items 过一遍。网络不通、对象存储忙的时候一张最多试 imageTries 次，还不行就先跳过做下一张；

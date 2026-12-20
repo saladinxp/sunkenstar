@@ -144,6 +144,153 @@ func TestAttachments(t *testing.T) {
 	})
 }
 
+// 楼中楼里贴自己传的附件地址：跟着那层楼，看得到的人能下载；改主楼不影响它，删了评论就不跟着了。
+func TestAttachmentInComment(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		alice, bob, carol := register(t, s, "alice"), register(t, s, "bob"), register(t, s, "carol")
+		must := func(err error) {
+			t.Helper()
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		n := 0
+		file := func(u *ent.User) (*ent.Attachment, string) {
+			t.Helper()
+			n++
+			a, err := s.RecordFile(ctx, u, fmt.Sprintf("2026/12/%032x.zip", n), "资料.zip", 1)
+			must(err)
+			return a, "[资料.zip](" + forum.FileURL(a) + ")"
+		}
+		see := func(what string, a *ent.Attachment, want bool) {
+			t.Helper()
+			if _, err := s.FileFor(ctx, a.Code, carol); (err == nil) != want {
+				t.Fatalf("%s：carol 能不能下载应该是 %v，得到 %v", what, want, err)
+			}
+			got, err := s.DB().Attachment.Get(ctx, a.ID)
+			must(err)
+			if (got.PostID != nil) != want || (got.LooseAt == nil) != want {
+				t.Fatalf("%s：记的不对 %v %v", what, got.PostID, got.LooseAt)
+			}
+		}
+		a, alink := file(alice)
+		th, err := s.CreateThread(ctx, alice, b.ID, "资料", alink)
+		must(err)
+		first, err := s.DB().Post.Query().Where(post.ThreadID(th.ID), post.Floor(1)).Only(ctx)
+		must(err)
+		x, xlink := file(bob)
+		y, ylink := file(bob)
+		see("没发出去", x, false)
+		cx, err := s.AddComment(ctx, bob, first.ID, "补一个 "+xlink, 0)
+		must(err)
+		_, err = s.AddComment(ctx, bob, first.ID, "再补一个 "+ylink, 0)
+		must(err)
+		see("写在楼中楼里", x, true)
+		// 别人抄了地址不算数。
+		z, zlink := file(alice)
+		_, err = s.AddComment(ctx, bob, first.ID, zlink, 0)
+		must(err)
+		see("别人抄的", z, false)
+
+		_, err = s.EditPost(ctx, alice, first.ID, "资料", "不放了")
+		must(err)
+		see("主楼里删掉的", a, false)
+		see("改主楼以后楼中楼里的", x, true)
+		_, err = s.DeleteComment(ctx, bob, cx.ID)
+		must(err)
+		see("评论删了", x, false)
+		see("另一条还在", y, true)
+		_, _, err = s.Restrict(ctx, admin, bob.ID, forum.RestrictInput{Kind: user.BanKindMute, Duration: "1d", Purge: true})
+		must(err)
+		see("处罚时清理了", y, false)
+	})
+}
+
+// 没人用的附件过几天删掉：还跟着楼的、写在待审核帖子里的留着，别人还用着同一个文件的只删记录。
+func TestCleanupFiles(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		alice, bob := register(t, s, "alice"), register(t, s, "bob")
+		now := s.Now()
+		s.Now = func() time.Time { return now }
+		must := func(err error) {
+			t.Helper()
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		key := func(n int) string { return fmt.Sprintf("2026/12/%032x.zip", n) }
+		file := func(u *ent.User, n int) *ent.Attachment {
+			t.Helper()
+			a, err := s.RecordFile(ctx, u, key(n), "资料.zip", 1)
+			must(err)
+			return a
+		}
+		link := func(a *ent.Attachment) string { return "[资料.zip](" + forum.FileURL(a) + ")" }
+		var removed []string
+		clean := func(want int) {
+			t.Helper()
+			removed = nil
+			n, err := s.CleanupFiles(ctx, func(k string) error { removed = append(removed, k); return nil })
+			must(err)
+			if n != want {
+				t.Fatalf("删了 %d 个，应该是 %d 个", n, want)
+			}
+		}
+
+		loose, same, used, held, old, gone := file(alice, 1), file(alice, 2), file(alice, 3), file(alice, 4), file(alice, 5), file(alice, 6)
+		mine := file(bob, 2) // 和 same 内容一样，是同一个文件
+		th, err := s.CreateThread(ctx, alice, b.ID, "资料", link(used)+"\n\n"+link(gone))
+		must(err)
+		_, err = s.Reply(ctx, bob, th.ID, link(mine), 0)
+		must(err)
+		if _, err := s.SetReviewSettings(ctx, admin, forum.ReviewSettings{Mode: forum.ReviewAll}); err != nil {
+			t.Fatal(err)
+		}
+		var h *forum.HeldError
+		if _, err := s.Reply(ctx, alice, th.ID, "等审核 "+link(held), 0); !errors.As(err, &h) {
+			t.Fatal(err)
+		}
+		// 老版本传的：没记过是什么时候没人用的，从第一次清理开始算。
+		must(s.DB().Attachment.UpdateOneID(old.ID).ClearLooseAt().Exec(ctx))
+
+		now = now.Add(forum.FileKeep - time.Hour)
+		clean(0)
+		first, err := s.DB().Post.Query().Where(post.ThreadID(th.ID), post.Floor(1)).Only(ctx)
+		must(err)
+		if _, err := s.EditPost(ctx, admin, first.ID, "资料", link(used)); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(2 * time.Hour)
+		clean(2)
+		if fmt.Sprint(removed) != fmt.Sprint([]string{key(1)}) {
+			t.Fatalf("删的文件不对：%v", removed)
+		}
+		for _, a := range []*ent.Attachment{loose, same} {
+			if _, err := s.DB().Attachment.Get(ctx, a.ID); !ent.IsNotFound(err) {
+				t.Fatalf("%d 该删了：%v", a.ID, err)
+			}
+		}
+		now = now.Add(forum.FileKeep)
+		clean(2) // 老的，和从帖子里删掉的
+		if fmt.Sprint(removed) != fmt.Sprint([]string{key(5), key(6)}) {
+			t.Fatalf("删的文件不对：%v", removed)
+		}
+		// 整层楼删了的不清，还能恢复；审核通过的跟着楼走。
+		if _, err := s.Approve(ctx, admin, h.Item.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.DeleteThread(ctx, admin, th.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(10 * forum.FileKeep)
+		clean(0)
+	})
+}
+
 // 24 小时里能传几个，同时传很多个也不会多。
 func TestAttachmentQuota(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {

@@ -417,15 +417,14 @@ func readUpload(r io.Reader, hdr *tar.Header, dir string, got *uploadSum) error 
 	if dir == "" {
 		return nil // 读下一个文件时 tar 会跳过它的内容
 	}
-	data, err := io.ReadAll(io.LimitReader(r, hdr.Size))
-	if err != nil || int64(len(data)) != hdr.Size {
-		return fmt.Errorf("读备份包里的图片 %s 出错（文件不完整？）：%v", key, err)
-	}
-	sum := sha256.Sum256(data)
-	if hex.EncodeToString(sum[:16]) != upload.HashOf(key) {
+	n, err := upload.Receive(dir, key, r, hdr.Size, false)
+	var re *upload.ReadError
+	switch {
+	case errors.As(err, &re):
+		return fmt.Errorf("读备份包里的图片 %s 出错（文件不完整？）：%v", key, re.Err)
+	case errors.Is(err, upload.ErrMismatch) || err == nil && n != hdr.Size:
 		return fmt.Errorf("图片 %s 的内容和文件名里的校验值对不上：备份包可能损坏了", key)
-	}
-	if err := upload.WriteFile(dir, key, data); err != nil {
+	case err != nil:
 		return fmt.Errorf("写入图片 %s：%w", key, err)
 	}
 	return nil

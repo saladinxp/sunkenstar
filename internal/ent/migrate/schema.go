@@ -150,6 +150,7 @@ var (
 		{Name: "key", Type: field.TypeString, Size: 64},
 		{Name: "name", Type: field.TypeString, Size: 400},
 		{Name: "size", Type: field.TypeInt},
+		{Name: "loose_at", Type: field.TypeTime, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "post_id", Type: field.TypeInt, Nullable: true},
 		{Name: "user_id", Type: field.TypeInt},
@@ -162,13 +163,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "attachments_posts_attachments",
-				Columns:    []*schema.Column{AttachmentsColumns[6]},
+				Columns:    []*schema.Column{AttachmentsColumns[7]},
 				RefColumns: []*schema.Column{PostsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "attachments_users_attachments",
-				Columns:    []*schema.Column{AttachmentsColumns[7]},
+				Columns:    []*schema.Column{AttachmentsColumns[8]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -177,12 +178,12 @@ var (
 			{
 				Name:    "attachment_user_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{AttachmentsColumns[7], AttachmentsColumns[5]},
+				Columns: []*schema.Column{AttachmentsColumns[8], AttachmentsColumns[6]},
 			},
 			{
 				Name:    "attachment_post_id",
 				Unique:  false,
-				Columns: []*schema.Column{AttachmentsColumns[6]},
+				Columns: []*schema.Column{AttachmentsColumns[7]},
 			},
 		},
 	}

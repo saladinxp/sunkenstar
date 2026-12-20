@@ -47,6 +47,8 @@ type Server struct {
 	handler http.Handler
 	sync    *syncServer // 同步转移：冻结、搬走以后的跳转
 
+	strayFiles sync.Map // 存进来了、没记到数据库里的附件，每小时清理一次（见 cleanupFiles）
+
 	// 限流（见 limits.go）。登录了的人做的事按人算，没登录的、和登录有关的按 IP 算。
 	postLimit    *limiter // 发帖、回帖
 	regs         regCounter
@@ -330,6 +332,13 @@ func (s *Server) StartBackground(ctx context.Context) {
 					// 正在切换服务器：不删东西
 				} else if _, err := s.svc.CleanupChecks(ctx); err != nil {
 					s.log.Error("清理 AI 审查的旧记录失败", "err", err)
+				}
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：不删东西
+				} else if n, err := s.cleanupFiles(ctx); err != nil {
+					s.log.Error("清理没人用的附件失败", "err", err)
+				} else if n > 0 {
+					s.log.Info("清理很久没有帖子用的附件", "count", n)
 				}
 				s.kickAI()
 				if n, err := s.svc.CleanupNotifications(ctx); err != nil {
