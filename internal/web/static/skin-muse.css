@@ -131,6 +131,10 @@ body::after {
 }
 /* 有立绘时船往左开一点，船头不会插进头发里 */
 .m-hero.art-side { background-position: 0 0, 0 0, 0 0, -86px 44%, 0 0; }
+/* 往左挪了 86 像素，宽屏上右边就空出来一条，直直的一道边：慢慢暗下去，看不出是哪里断的。窄屏的图本来就比首屏宽 */
+@media (min-width: 721px) {
+  .art-side .m-illust { background: linear-gradient(270deg, var(--bg) 86px, transparent 270px); }
+}
 /* 立绘铺满时让出整个背景，首屏也留高一点，不然人物的脸会被切掉 */
 .m-hero.art-cover { min-height: min(35vw, 440px); background: var(--bg); }
 /* 跟着白天黑夜的首屏，白天给文字留浅色底 */

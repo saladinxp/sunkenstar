@@ -164,6 +164,15 @@ func lineRoll(nodes []ast.Node, src []byte) (string, bool) {
 	return string(m[1]), true
 }
 
+// RollLine 看原文里的一行是不是骰子（单独写着 /roll 2d6），是的话返回掷的是什么。
+func RollLine(line string) (Dice, bool) {
+	m := rollLine.FindStringSubmatch(strings.TrimSpace(line))
+	if m == nil {
+		return Dice{}, false
+	}
+	return ParseDice(m[1])
+}
+
 // diceRenderer 输出骰子块。
 type diceRenderer struct{}
 

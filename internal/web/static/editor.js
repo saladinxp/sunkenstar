@@ -637,7 +637,16 @@
     });
     e.addEventListener("keydown", function (ev) { v.key(ev); });
     e.addEventListener("paste", function (ev) { v.paste(ev); });
-    e.addEventListener("click", function (ev) { if (ev.target.closest("a")) ev.preventDefault(); });
+    e.addEventListener("click", function (ev) {
+      if (ev.target.closest("a")) ev.preventDefault();
+      // 点在图片、骰子上时，浏览器只给焦点、不挪光标：光标还在标题里的话，接着打的字就进了标题。
+      var i = ev.target, r = i.getBoundingClientRect(), x = document.createRange();
+      if (i.tagName === "IMG" && !ev.shiftKey) {
+        if (ev.clientX < r.left + r.width / 2) x.setStartBefore(i); else x.setStartAfter(i);
+        x.collapse(true);
+        v.pick(x);
+      } else if (!e.contains(getSelection().anchorNode)) v.focus();
+    });
     e.addEventListener("focus", function () { v.touched = true; });
     e.addEventListener("dragover", function (ev) {
       if (!v.uploadBtn() || !hasFiles(ev)) return;
@@ -741,10 +750,12 @@
     v.load(was, function (ok, why) {
       if (ok && ta.value !== was) ok = false, why = ""; // 等的时候又打了字：别盖掉
       if (ok) {
+        var here = document.activeElement === ta; // 等的时候已经点进来了：换过来以后光标还在
         v.el.style.minHeight = Math.max(ta.offsetHeight, 120) + "px";
         ta.hidden = true;
         v.el.hidden = false;
         v.on = true;
+        if (here) v.focus();
       }
       done(ok, why);
     });
@@ -783,6 +794,7 @@
     var v = this;
     v.tidyRoot();
     v.empty();
+    v.sel(); // 记下光标：刚打完字就去点标题，回来时还接在后面
     app.editorWhy(v.bar, "");
     var t = performance.now();
     if (v.slow) { clearTimeout(v.timer); v.timer = setTimeout(function () { v.sync(); }, 250); } else {

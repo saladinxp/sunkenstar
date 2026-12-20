@@ -1812,6 +1812,8 @@ button.rx:hover { border-color: var(--accent-line); }
 @media (hover: hover) {
   .rx-add summary { opacity: 0; transition: opacity .15s; }
   .reactions:has(.rx) .rx-add summary, .post:hover .rx-add summary, .rx-add[open] summary, .rx-add summary:focus-visible { opacity: 1; }
+  /* 加号没露出来时，前面那条竖线也不露 */
+  .post:not(:hover, :focus-within) .post-foot > :is(.bm-form, .bm) + .reactions:not(:has(.rx, [open])) { border-left-color: transparent; }
 }
 .rx-menu {
   position: absolute;

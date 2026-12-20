@@ -955,6 +955,14 @@
     editorWhy(bar, "need");
     focusBox(ta);
   }, true);
+  // 标题里按回车：接着写正文，不是把帖子发出去（正文还在，回车一按就发了）。选字时的回车归输入法。
+  document.addEventListener("keydown", function (e) {
+    var t = e.target, ta = t.name === "title" && t.form && t.form.querySelector('textarea[name="body"]');
+    if (!ta || e.key !== "Enter" || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    writeMode(ta);
+    focusBox(ta);
+  });
   // Ctrl/⌘ + B、I、K。
   document.addEventListener("keydown", function (e) {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.isComposing || e.target.tagName !== "TEXTAREA") return;

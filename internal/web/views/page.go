@@ -581,11 +581,11 @@ func replyChip(ctx context.Context, t *ent.Thread, p *ent.Post) string {
 // Quote 是点"引用"时放进回复框的 Markdown：作者、楼层号（链接到那一楼）和原文摘要。
 // 匿名主题里写的是代号（加粗，不带 @，免得变成提到某个真实的用户）；注销了的人写"已注销用户"。
 func Quote(ctx context.Context, t *ent.Thread, p *ent.Post) string {
-	l := quoteLabels(ctx)
+	l, body := quoteLabels(ctx), forum.ShowRolls(p.Body, p.BodyHTML)
 	if w := who(ctx, t, p.Edges.Author); w.Anon || w.Gone {
-		return forum.QuoteTextAnon(w.Name, p.Floor, floorURL(t.ID, p.Floor), p.Body, l)
+		return forum.QuoteTextAnon(w.Name, p.Floor, floorURL(t.ID, p.Floor), body, l)
 	}
-	return forum.QuoteText(authorName(p.Edges.Author), p.Floor, floorURL(t.ID, p.Floor), p.Body, l)
+	return forum.QuoteText(authorName(p.Edges.Author), p.Floor, floorURL(t.ID, p.Floor), body, l)
 }
 
 // replyActURL 是楼层上"回复""引用"的链接，给没开 JS 的浏览器用：打开这一楼所在的页，
@@ -1193,7 +1193,7 @@ func notifExcerpt(ctx context.Context, n *ent.Notification) string {
 	if c := n.Edges.Comment; c != nil {
 		return commentExcerpt(ctx, c)
 	}
-	return forum.NotifyExcerpt(n.Edges.Post.Body, 120, quoteLabels(ctx))
+	return forum.NotifyExcerpt(forum.ShowRolls(n.Edges.Post.Body, n.Edges.Post.BodyHTML), 120, quoteLabels(ctx))
 }
 
 // commentExcerpt 是一条楼中楼的摘要，剧透盖住。
@@ -2702,7 +2702,7 @@ func replyThreadTitle(p *ent.Post) string {
 // replyExcerpt 是个人主页上一条回复的摘要：不带被引用的原文，图片、代码块显示成标记。
 // 整层只有引用时退回到渲染后的纯文字。
 func replyExcerpt(ctx context.Context, p *ent.Post) string {
-	if s := forum.Excerpt(p.Body, quoteLabels(ctx)); s != "" {
+	if s := forum.Excerpt(forum.ShowRolls(p.Body, p.BodyHTML), quoteLabels(ctx)); s != "" {
 		return s
 	}
 	s := forum.PlainText(p.BodyHTML)

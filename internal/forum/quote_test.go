@@ -3,6 +3,8 @@ package forum
 import (
 	"strings"
 	"testing"
+
+	"sunkenstar/internal/markdown"
 )
 
 func TestQuoteText(t *testing.T) {
@@ -74,6 +76,26 @@ func TestExcerpt(t *testing.T) {
 	for _, c := range cases {
 		if got := Excerpt(c.body, l); got != c.want {
 			t.Errorf("Excerpt(%q) = %q, want %q", c.body, got, c.want)
+		}
+	}
+}
+
+// 引用别人掷的骰子：引用里写着几点，不是 /roll 那行命令。对不上时原样不动。
+func TestShowRolls(t *testing.T) {
+	one := markdown.DiceHTML(markdown.Dice{N: 1, Sides: 6}, &markdown.Roll{Dice: markdown.Dice{N: 1, Sides: 6}, Faces: []int{5}})
+	d := markdown.Dice{N: 2, Sides: 6, Mod: -9}
+	sum := markdown.DiceHTML(d, &markdown.Roll{Dice: d, Faces: []int{1, 3}})
+	pending := markdown.DiceHTML(markdown.Dice{N: 1, Sides: 6}, nil)
+	for _, c := range []struct{ name, body, html, want string }{
+		{"一个", "谁洗杯子：\n/roll 1d6", "<p>谁洗杯子：</p>\n" + one, "谁洗杯子：\n🎲 1d6 = 5"},
+		{"加减的总和", "/roll 2d6-9\r\n\r\n输了", sum + "\n<p>输了</p>", "🎲 2d6-9 = -5\n\n输了"},
+		{"两个按顺序", "/roll d6\n中间\n/ROLL 2d6-9", one + "\n<p>中间</p>\n" + sum, "🎲 1d6 = 5\n中间\n🎲 2d6-9 = -5"},
+		{"代码里的不算，对不上就不动", "```\n/roll 1d6\n```\n/roll 1d6", "<pre>/roll 1d6</pre>" + one, "```\n/roll 1d6\n```\n/roll 1d6"},
+		{"还没掷", "/roll 1d6", pending, "/roll 1d6"},
+		{"没有骰子", "/roll 是什么", "<p>/roll 是什么</p>", "/roll 是什么"},
+	} {
+		if got := ShowRolls(c.body, c.html); got != c.want {
+			t.Errorf("%s：得到 %q，应为 %q", c.name, got, c.want)
 		}
 	}
 }

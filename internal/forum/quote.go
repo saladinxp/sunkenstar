@@ -134,6 +134,35 @@ var (
 	quoteVideoRe = regexp.MustCompile(`<figure class="video[^>]*>.*? (?:href|src)="([^"]*)".*?</figure>`)
 )
 
+// 渲染好的骰子块里的写法和结果：有总和的是总和，只掷一个的是那一个的点数，还没掷的是问号（对不上）。
+var rolledRe = regexp.MustCompile(`<div class="dice" data-dice="([^"]*)">.*?(?:<b class="dice-total">(-?\d+)</b>|<span class="die">(\d+)</span></span></div>)`)
+
+// ShowRolls 把原文里的骰子行换成掷出来的结果（"🎲 2d6 = 9"），给引用、摘要用：别人想看的是几点，不是 /roll 2d6。
+// 结果从渲染好的正文里拿，按顺序对；有一个对不上（比如写在列表、代码里的 /roll 只是文字）就整段原样返回。
+func ShowRolls(body, bodyHTML string) string {
+	rolled := rolledRe.FindAllStringSubmatch(bodyHTML, -1)
+	if len(rolled) == 0 {
+		return body
+	}
+	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
+	n := 0
+	for i, line := range lines {
+		d, ok := markdown.RollLine(line)
+		if !ok {
+			continue
+		}
+		if n == len(rolled) || html.UnescapeString(rolled[n][1]) != d.String() {
+			return body
+		}
+		lines[i] = "🎲 " + d.String() + " = " + rolled[n][2] + rolled[n][3]
+		n++
+	}
+	if n != len(rolled) {
+		return body
+	}
+	return strings.Join(lines, "\n")
+}
+
 // maskedBody 把 Markdown 原文里的剧透盖住，给直接拿原文做摘要的地方用；没有剧透时原样返回。
 // 有剧透时不在原文里找（和真正的解析对不上就会漏出来），而是渲染一遍、盖住，再变回一行行的文字：
 // 引用去掉，图片、代码块换成标记，骰子还是 /roll 那一行，视频是它的地址，粗体这些格式没有了。
