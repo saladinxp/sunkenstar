@@ -46,8 +46,7 @@ const (
 
 	manifestName  = "manifest.json"
 	checksumsName = "checksums.json"
-	maxLine       = 64 << 20 // 一行（一条记录）最多多大，防止坏文件把内存吃光
-	batchParams   = 16000    // 一条 INSERT 最多带多少个参数（SQLite 上限 32766，PostgreSQL 65535）
+	batchParams   = 16000 // 一条 INSERT 最多带多少个参数（SQLite 上限 32766，PostgreSQL 65535）
 	batchRows     = 500
 	maxUpload     = 128 << 20 // 一张图片最大多大（上传上限是 100 MB）
 	uploadsPrefix = "uploads/"
@@ -55,6 +54,9 @@ const (
 
 // chunkSize 是每段数据文件大约多大（测试里改小）。
 var chunkSize = 8 << 20
+
+// maxLine 是一行（一条记录）最多多大，防止坏文件把内存吃光。写的时候也看：超过的恢复不了，不能装作备份好了（测试里改小）。
+var maxLine = 64 << 20
 
 // ErrNotEmpty 表示要恢复到的数据库里已经有用户了。
 var ErrNotEmpty = errors.New("目标数据库里已经有用户和帖子了")
@@ -263,6 +265,9 @@ func scanRows(ctx context.Context, q queryer, t *schema.Table, cols []string, wh
 			if id, err = toInt(vals[idCol]); err != nil {
 				return 0, fmt.Errorf("表 %s 的 id：%w", t.Name, err)
 			}
+		}
+		if len(line) > maxLine {
+			return 0, fmt.Errorf("表 %s 里 ID 是 %d 的那一行有 %d MB，超过了 %d MB，存进备份也恢复不出来；是帖子的话，把那一层楼改短再备份", t.Name, id, len(line)>>20, maxLine>>20)
 		}
 		n++
 		if err := fn(id, line); err != nil {

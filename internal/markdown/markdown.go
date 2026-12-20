@@ -4,6 +4,7 @@ package markdown
 
 import (
 	"bytes"
+	"errors"
 	"regexp"
 	"strings"
 
@@ -18,7 +19,7 @@ import (
 )
 
 var md = goldmark.New(
-	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify, extension.Table),
+	goldmark.WithExtensions(extension.Strikethrough, extension.Linkify, tables{}),
 	goldmark.WithParserOptions(
 		parser.WithBlockParsers(util.Prioritized(spoilerBlockParser{}, 750)),
 		parser.WithInlineParsers(util.Prioritized(fxParser{}, 150), util.Prioritized(markParser{}, 450), util.Prioritized(mentionParser{}, 500), util.Prioritized(emojiParser{}, 600), util.Prioritized(spoilerParser{}, 700)),
@@ -141,11 +142,40 @@ func RenderWith(src string, o Options) (string, []string, error) {
 	if len(o.Emoji) > 0 {
 		pc.Set(emojiKey, &emojiState{emoji: o.Emoji})
 	}
-	var buf bytes.Buffer
+	buf := capped{max: maxHTML + 8*len(src)}
 	if err := md.Convert([]byte(src), &buf, parser.WithContext(pc)); err != nil {
+		if buf.full {
+			return asWritten(src), nil, nil
+		}
 		return "", nil, err
 	}
 	return buf.String(), st.found, nil
+}
+
+// maxHTML 是一层楼渲染出来最多多大（再加上正文的 8 倍，正文本来就长的多给一些）。
+//
+// 几个字的写法能变成很长的网页：先定义一个很长的链接，后面写几千遍 [b]，两万字的正文能变成几十 MB，
+// 打开的人浏览器会卡死，备份也会跟着变大。正常的帖子离这个数很远。
+const maxHTML = 1 << 20
+
+// capped 最多收 max 字节，再多就报错，渲染马上停下来。
+type capped struct {
+	bytes.Buffer
+	max  int
+	full bool
+}
+
+func (c *capped) Write(b []byte) (int, error) {
+	if c.Len()+len(b) > c.max {
+		c.full = true
+		return 0, errors.New("markdown: 渲染出来的内容太大了")
+	}
+	return c.Buffer.Write(b)
+}
+
+// asWritten 把原文照原样显示成文字，什么写法都不认。
+func asWritten(src string) string {
+	return "<p>" + strings.ReplaceAll(string(util.EscapeHTML([]byte(strings.TrimSpace(src)))), "\n", "<br>\n") + "</p>\n"
 }
 
 // linkAttrs 给所有链接加上 rel="nofollow ugc noopener"，防止被当成刷外链的地方。

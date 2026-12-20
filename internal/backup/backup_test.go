@@ -503,6 +503,22 @@ func pack(t *testing.T, entries []entry) []byte {
 	return buf.Bytes()
 }
 
+// 一行大得恢复时不收的，备份的时候就要说，不能装作备份好了。
+func TestDumpHugeRow(t *testing.T) {
+	old := maxLine
+	maxLine = 8 << 10
+	defer func() { maxLine = old }()
+	dsn := sqliteDSN(t)
+	svc := openSvc(t, "sqlite", dsn)
+	fill(t, svc)
+	p := svc.DB().Post.Query().FirstX(context.Background())
+	svc.DB().Post.UpdateOne(p).SetBodyHTML(strings.Repeat("x", 9<<10)).ExecX(context.Background())
+	_, err := Dump(context.Background(), Source{Driver: "sqlite", DSN: dsn, Version: "v0.1.0"}, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "posts") || !strings.Contains(err.Error(), fmt.Sprintf("ID 是 %d ", p.ID)) {
+		t.Fatalf("要说清楚是哪张表哪一行：%v", err)
+	}
+}
+
 func TestFormat(t *testing.T) {
 	old := chunkSize
 	chunkSize = 2 << 10 // 2 KB 一段，演示数据里的帖子表会切成好几段

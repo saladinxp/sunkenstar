@@ -133,6 +133,9 @@ func (p *PackageWriter) Row(vals ...any) error {
 	}
 	line = append(line, '}', '\n')
 	p.line = line
+	if len(line) > maxLine {
+		return fmt.Errorf("表 %s 的第 %d 行有 %d MB，超过了 %d MB，存进去也恢复不出来", t.Name, p.rows+1, len(line)>>20, maxLine>>20)
+	}
 	p.h.Write(line)
 	p.rows++
 	return p.chunk.add(line)
