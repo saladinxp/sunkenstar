@@ -52,6 +52,7 @@ import (
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
@@ -160,6 +161,8 @@ type Client struct {
 	SiteBadge *SiteBadgeClient
 	// Thread is the client for interacting with the Thread builders.
 	Thread *ThreadClient
+	// ThreadRead is the client for interacting with the ThreadRead builders.
+	ThreadRead *ThreadReadClient
 	// ThreadView is the client for interacting with the ThreadView builders.
 	ThreadView *ThreadViewClient
 	// ThreadWatch is the client for interacting with the ThreadWatch builders.
@@ -236,6 +239,7 @@ func (c *Client) init() {
 	c.Setting = NewSettingClient(c.config)
 	c.SiteBadge = NewSiteBadgeClient(c.config)
 	c.Thread = NewThreadClient(c.config)
+	c.ThreadRead = NewThreadReadClient(c.config)
 	c.ThreadView = NewThreadViewClient(c.config)
 	c.ThreadWatch = NewThreadWatchClient(c.config)
 	c.Tip = NewTipClient(c.config)
@@ -381,6 +385,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Setting:      NewSettingClient(cfg),
 		SiteBadge:    NewSiteBadgeClient(cfg),
 		Thread:       NewThreadClient(cfg),
+		ThreadRead:   NewThreadReadClient(cfg),
 		ThreadView:   NewThreadViewClient(cfg),
 		ThreadWatch:  NewThreadWatchClient(cfg),
 		Tip:          NewTipClient(cfg),
@@ -453,6 +458,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Setting:      NewSettingClient(cfg),
 		SiteBadge:    NewSiteBadgeClient(cfg),
 		Thread:       NewThreadClient(cfg),
+		ThreadRead:   NewThreadReadClient(cfg),
 		ThreadView:   NewThreadViewClient(cfg),
 		ThreadWatch:  NewThreadWatchClient(cfg),
 		Tip:          NewTipClient(cfg),
@@ -500,9 +506,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.HeldPost, c.Identity, c.Invite, c.MailNote, c.Message, c.ModLog,
 		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section, c.Session,
-		c.Setting, c.SiteBadge, c.Thread, c.ThreadView, c.ThreadWatch, c.Tip,
-		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
-		c.WagerBet, c.WagerOption,
+		c.Setting, c.SiteBadge, c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch,
+		c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken,
+		c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -518,9 +524,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.HeldPost, c.Identity, c.Invite, c.MailNote, c.Message, c.ModLog,
 		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.Reaction, c.Report, c.Salvage, c.Section, c.Session,
-		c.Setting, c.SiteBadge, c.Thread, c.ThreadView, c.ThreadWatch, c.Tip,
-		c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager,
-		c.WagerBet, c.WagerOption,
+		c.Setting, c.SiteBadge, c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch,
+		c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken,
+		c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -611,6 +617,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.SiteBadge.mutate(ctx, m)
 	case *ThreadMutation:
 		return c.Thread.mutate(ctx, m)
+	case *ThreadReadMutation:
+		return c.ThreadRead.mutate(ctx, m)
 	case *ThreadViewMutation:
 		return c.ThreadView.mutate(ctx, m)
 	case *ThreadWatchMutation:
@@ -7428,6 +7436,22 @@ func (c *ThreadClient) QueryHeldPosts(_m *Thread) *HeldPostQuery {
 	return query
 }
 
+// QueryReads queries the reads edge of a Thread.
+func (c *ThreadClient) QueryReads(_m *Thread) *ThreadReadQuery {
+	query := (&ThreadReadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, id),
+			sqlgraph.To(threadread.Table, threadread.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.ReadsTable, thread.ReadsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryView queries the view edge of a Thread.
 func (c *ThreadClient) QueryView(_m *Thread) *ThreadViewQuery {
 	query := (&ThreadViewClient{config: c.config}).Query()
@@ -7466,6 +7490,171 @@ func (c *ThreadClient) mutate(ctx context.Context, m *ThreadMutation) (Value, er
 		return (&ThreadDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Thread mutation op: %q", m.Op())
+	}
+}
+
+// ThreadReadClient is a client for the ThreadRead schema.
+type ThreadReadClient struct {
+	config
+}
+
+// NewThreadReadClient returns a client for the ThreadRead from the given config.
+func NewThreadReadClient(c config) *ThreadReadClient {
+	return &ThreadReadClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `threadread.Hooks(f(g(h())))`.
+func (c *ThreadReadClient) Use(hooks ...Hook) {
+	c.hooks.ThreadRead = append(c.hooks.ThreadRead, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `threadread.Intercept(f(g(h())))`.
+func (c *ThreadReadClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ThreadRead = append(c.inters.ThreadRead, interceptors...)
+}
+
+// Create returns a builder for creating a ThreadRead entity.
+func (c *ThreadReadClient) Create() *ThreadReadCreate {
+	mutation := newThreadReadMutation(c.config, OpCreate)
+	return &ThreadReadCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ThreadRead entities.
+func (c *ThreadReadClient) CreateBulk(builders ...*ThreadReadCreate) *ThreadReadCreateBulk {
+	return &ThreadReadCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ThreadReadClient) MapCreateBulk(slice any, setFunc func(*ThreadReadCreate, int)) *ThreadReadCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ThreadReadCreateBulk{err: fmt.Errorf("calling to ThreadReadClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ThreadReadCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ThreadReadCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ThreadRead.
+func (c *ThreadReadClient) Update() *ThreadReadUpdate {
+	mutation := newThreadReadMutation(c.config, OpUpdate)
+	return &ThreadReadUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ThreadReadClient) UpdateOne(_m *ThreadRead) *ThreadReadUpdateOne {
+	mutation := newThreadReadMutation(c.config, OpUpdateOne, withThreadRead(_m))
+	return &ThreadReadUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ThreadReadClient) UpdateOneID(id int) *ThreadReadUpdateOne {
+	mutation := newThreadReadMutation(c.config, OpUpdateOne, withThreadReadID(id))
+	return &ThreadReadUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ThreadRead.
+func (c *ThreadReadClient) Delete() *ThreadReadDelete {
+	mutation := newThreadReadMutation(c.config, OpDelete)
+	return &ThreadReadDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ThreadReadClient) DeleteOne(_m *ThreadRead) *ThreadReadDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ThreadReadClient) DeleteOneID(id int) *ThreadReadDeleteOne {
+	builder := c.Delete().Where(threadread.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ThreadReadDeleteOne{builder}
+}
+
+// Query returns a query builder for ThreadRead.
+func (c *ThreadReadClient) Query() *ThreadReadQuery {
+	return &ThreadReadQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeThreadRead},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ThreadRead entity by its id.
+func (c *ThreadReadClient) Get(ctx context.Context, id int) (*ThreadRead, error) {
+	return c.Query().Where(threadread.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ThreadReadClient) GetX(ctx context.Context, id int) *ThreadRead {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a ThreadRead.
+func (c *ThreadReadClient) QueryUser(_m *ThreadRead) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(threadread.Table, threadread.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, threadread.UserTable, threadread.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryThread queries the thread edge of a ThreadRead.
+func (c *ThreadReadClient) QueryThread(_m *ThreadRead) *ThreadQuery {
+	query := (&ThreadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(threadread.Table, threadread.FieldID, id),
+			sqlgraph.To(thread.Table, thread.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, threadread.ThreadTable, threadread.ThreadColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ThreadReadClient) Hooks() []Hook {
+	return c.hooks.ThreadRead
+}
+
+// Interceptors returns the client interceptors.
+func (c *ThreadReadClient) Interceptors() []Interceptor {
+	return c.inters.ThreadRead
+}
+
+func (c *ThreadReadClient) mutate(ctx context.Context, m *ThreadReadMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ThreadReadCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ThreadReadUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ThreadReadUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ThreadReadDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ThreadRead mutation op: %q", m.Op())
 	}
 }
 
@@ -8946,6 +9135,22 @@ func (c *UserClient) QueryWatches(_m *User) *ThreadWatchQuery {
 	return query
 }
 
+// QueryReads queries the reads edge of a User.
+func (c *UserClient) QueryReads(_m *User) *ThreadReadQuery {
+	query := (&ThreadReadClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(threadread.Table, threadread.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.ReadsTable, user.ReadsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryFollowing queries the following edge of a User.
 func (c *UserClient) QueryFollowing(_m *User) *FollowQuery {
 	query := (&FollowClient{config: c.config}).Query()
@@ -10065,8 +10270,8 @@ type (
 		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote,
 		Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
 		PostRevision, Reaction, Report, Salvage, Section, Session, Setting, SiteBadge,
-		Thread, ThreadView, ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge,
-		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Hook
+		Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TwoFactor, Upload, User,
+		UserBadge, UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
 		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
@@ -10074,8 +10279,8 @@ type (
 		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote,
 		Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
 		PostRevision, Reaction, Report, Salvage, Section, Session, Setting, SiteBadge,
-		Thread, ThreadView, ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge,
-		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
+		Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TwoFactor, Upload, User,
+		UserBadge, UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

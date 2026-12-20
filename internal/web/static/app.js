@@ -1449,6 +1449,7 @@
     // 退出登录：这个人的草稿都清掉，下一个用这台电脑的人看不到。
     if (draftUID && f.getAttribute && f.getAttribute("action") === site("/logout")) {
       draftEach(function (k) { return k.indexOf("draft:" + draftUID + ":") === 0; });
+      draftStore("read:" + draftUID, null); // 看过哪些帖子也是
     }
   });
 
@@ -1639,6 +1640,95 @@
         .then(function () { liveCut = -1; show(); }, function () { liveCut = -1; show(); });
     });
     return { show: show };
+  })();
+
+  // ---- 读到哪了 ----
+  // 登录的人看帖时记着看到了第几层，告诉服务器，下次点标题接着看。一层楼的正文露到了底、停下来半秒才算看过。
+  // 看过的在浏览器里也留一份（最近的两百个）：看完退回列表时，浏览器拿出来的是原来那一页，照着它把标记改对；
+  // 在别的标签页里看完的也一样。
+  (function () {
+    var uid = document.body.getAttribute("data-uid"), key = "read:" + uid, posts = $("#posts");
+    if (!uid) return;
+    // [[主题, 楼层], …]，刚看的在最后
+    function seen() {
+      try { var a = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+    }
+    function note(id, f) {
+      var a = seen(), had = 0;
+      a = a.filter(function (x) { if (x[0] === id) had = x[1]; return x[0] !== id; });
+      a.push([id, Math.max(had, f)]);
+      draftStore(key, JSON.stringify(a.slice(-200)));
+    }
+
+    // 列表里的一行：看到了第 f 层，去掉"没看过"、改"几条未读"、标题的链接指到下一层。
+    function mark(li, f) {
+      var id = li.getAttribute("data-rd"), last = +li.getAttribute("data-rd-last") || 1;
+      f = Math.min(f, last);
+      if (f <= +li.getAttribute("data-rd-at")) return;
+      li.setAttribute("data-rd-at", f);
+      li.classList.toggle("rd-done", f === last);
+      var dot = li.querySelector(".rd-dot"), n = li.querySelector(".rd-n");
+      if (dot) dot.remove();
+      if (n) {
+        n.hidden = f === last;
+        n.textContent = n.getAttribute("data-tpl").replace("{n}", last - f);
+      }
+      var url = site("/t/" + id), page = Math.floor(f / 30) + 1; // 一页 30 层，下一层在第几页
+      var to = f === last ? url : url + (page > 1 ? "?page=" + page : "") + "#f" + (f + 1);
+      li.querySelectorAll("a[href]").forEach(function (a) {
+        if (a.getAttribute("href").split(/[?#]/)[0] === url) a.setAttribute("href", to);
+      });
+    }
+    function freshen() {
+      var rows = document.querySelectorAll("[data-rd]"), at = {};
+      if (!rows.length) return;
+      seen().forEach(function (x) { at[x[0]] = x[1]; });
+      rows.forEach(function (li) { mark(li, at[li.getAttribute("data-rd")] || 0); });
+    }
+    window.addEventListener("pageshow", freshen);
+    window.addEventListener("storage", function (e) { if (e.key === key) freshen(); });
+
+    if (!posts || !posts.hasAttribute("data-read")) return;
+    var id = posts.getAttribute("data-thread"), per = parseInt(posts.getAttribute("data-per"), 10) || 30;
+    var known = parseInt(posts.getAttribute("data-read"), 10) || 0, sent = known, pause = 0, timer = 0;
+    // 打开这一页，服务器已经记下看到了这一页的第一层
+    note(id, Math.max(known, ((parseInt(posts.getAttribute("data-page"), 10) || 1) - 1) * per + 1));
+
+    function send() {
+      clearTimeout(timer);
+      timer = 0;
+      if (known <= sent) return;
+      var before = sent, body = new URLSearchParams({ to: known });
+      sent = known;
+      // keepalive：页面关掉了也会发完。没发成的下次一起发。
+      fetch(site("/t/" + id + "/read"), { method: "POST", credentials: "same-origin", keepalive: true, body: body })
+        .then(function (r) { if (!r.ok) sent = before; }, function () { sent = before; });
+    }
+    function look() {
+      if (document.hidden) return;
+      var f = known, bottom = window.innerHeight + 4;
+      document.querySelectorAll(".posts > .post[id]").forEach(function (li) {
+        var n = floorOf(li), body = li.querySelector(".post-body");
+        if (n <= f) return;
+        var box = (body && body.offsetHeight ? body : li).getBoundingClientRect(); // 屏蔽的人的正文折着，没有高度
+        if (box.bottom <= bottom) f = n;
+      });
+      if (f <= known) return;
+      known = f;
+      note(id, f);
+      if (!timer) timer = setTimeout(send, 1500);
+    }
+    function soon() {
+      clearTimeout(pause);
+      pause = setTimeout(look, 500);
+    }
+    window.addEventListener("scroll", soon, { passive: true });
+    window.addEventListener("resize", soon);
+    window.addEventListener("load", soon);
+    window.addEventListener("pagehide", send);
+    document.addEventListener("htmx:afterSettle", soon);
+    document.addEventListener("visibilitychange", function () { if (document.hidden) send(); else soon(); });
+    soon();
   })();
 
   // 就地加载新楼层：换进来之前先去掉页面上楼层号更大的楼（刚发的回帖），免得重复、乱序。

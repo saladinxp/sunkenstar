@@ -681,6 +681,40 @@ a.av:hover { color: #fff; }
 .post:target, .post.post-new { animation: flash 2.6s ease-out; }
 @keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
 
+/* 读到哪了：没看过的前面一颗小圆点，没看完的后面写着还有几条，看完了的标题淡一点 */
+.rd-dot { display: inline-block; width: 7px; height: 7px; margin: 0 7px 0 1px; border-radius: 50%; background: var(--accent); vertical-align: .14em; }
+.rd-n { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-ink, var(--accent)); font-family: var(--sans); font-size: 11.5px; font-weight: 600; letter-spacing: 0; line-height: 1.75; vertical-align: .1em; white-space: nowrap; }
+.rd-n[hidden] { display: none; }
+.rd-done :is(.t-title, .n-card-title, .more-title) a { color: var(--ink-3); }
+.replies-acts { display: flex; flex: none; align-items: center; gap: 8px; }
+.read-line { display: flex; align-items: center; gap: 12px; padding: 0 24px; color: var(--accent-ink, var(--accent)); font-size: 12.5px; font-weight: 600; line-height: 34px; }
+.read-line::before, .read-line::after { content: ""; flex: 1; height: 1px; background: var(--accent-line); }
+.post + .read-line { border-top: 1px solid var(--line); }
+.read-line + .post { border-top: 0; scroll-margin-top: calc(var(--head-h) + 46px); }
+.read-px { position: absolute; }
+
+/* 接着看：帖子底下推荐的几个 */
+.more { margin-top: 26px; }
+.more-head { margin: 0 0 10px; padding: 0 4px; font-size: 15px; font-weight: 600; }
+.more-head .en { margin-left: 6px; color: var(--ink-3); font: 500 11.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.more-list { margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); list-style: none; }
+.more-list > li { display: flex; align-items: center; justify-content: space-between; gap: 6px 18px; padding: 12px 20px; border-top: 1px solid var(--line); transition: background-color .15s; }
+.more-list > li:first-child { border-top: 0; }
+.more-list > li:hover { background: var(--hover); }
+.more-title { min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.more-title a:hover { color: var(--accent-ink, var(--accent)); }
+.more-meta { display: flex; flex: none; align-items: center; gap: 4px 10px; margin: 0; color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
+.more-meta .tag { margin: 0; }
+
+/* 发帖时标题下面列出相似的帖子 */
+.sim { margin: -4px 0 18px; padding: 11px 16px 12px; border: 1px solid var(--accent-line); border-radius: var(--r-sm); background: var(--accent-soft); font-size: 14px; }
+.sim-head { margin: 0 0 6px; color: var(--ink-2); font-size: 13px; }
+.sim ul { margin: 0; padding: 0; list-style: none; }
+.sim li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding: 3px 0; line-height: 1.6; }
+.sim li > a { min-width: 0; color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.sim li > a:hover { color: var(--accent-ink, var(--accent)); }
+.sim-meta { color: var(--ink-3); font-size: 12.5px; }
+
 /* 楼中楼：楼层下面一块浅底，一条一行，"作者 回复 某某：内容 时间 回复 删除" */
 .cm { margin-top: 10px; padding: 2px 14px; border-radius: var(--r-sm); background: var(--soft); font-size: 13.5px; }
 .cm:not(:has(.cm-item, .cm-more, .cm-form:not([hidden]))) { display: none; }
@@ -3250,6 +3284,15 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .topic-hero:has(> .mod-bar) .topic-kicker { padding: 0 24px; }
   .post > .av { width: 34px; height: 34px; font-size: 14px; }
   .reply { padding: 14px; }
+  .more-list > li { flex-direction: column; align-items: flex-start; padding: 11px 14px; }
+  .more-meta { flex: 0 1 auto; flex-wrap: wrap; }
+  .read-line { padding: 0 14px; }
+  .only-link { padding: 4px 8px; }
+  /* 两个按钮并排时放不下图标；还是放不下就换到下一行，标题不折 */
+  .replies-bar:has(.read-jump) { flex-wrap: wrap; gap: 6px 12px; }
+  .replies-bar:has(.read-jump) .replies-head { white-space: nowrap; }
+  .replies-acts:has(.read-jump) { gap: 6px; margin-left: auto; }
+  .replies-acts:has(.read-jump) .only-link svg { display: none; }
   .reply-in { grid-template-columns: minmax(0, 1fr); }
   .reply-av { display: none; }
   .posts-op .post { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 12px 11px; padding: 18px 14px 16px; }

@@ -316,6 +316,8 @@ type ThreadData struct {
 	OP         *ent.Post            // 1 楼（没删时），给搜索引擎的结构化数据用；第一页以外也查
 	Held       []HeldView           // 看的人自己在这个主题里等审核、被驳回的回帖（最后一页才查）
 	Only       *OnlyView            // 只看某人；看全部时为 nil
+	ReadAt     int                  // 看的人上次读到了第几层，没打开过、没登录时是 0（见 reads.go）
+	More       []*ent.Thread        // 底下"接着看"推荐的帖子（最后一页才挑）
 }
 
 // OnlyView 是帖子页"只看某人"（?by=楼层号，1 是楼主）：Posts、Page、Pages 都只算他写的楼层。

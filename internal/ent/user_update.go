@@ -34,6 +34,7 @@ import (
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/twofactor"
@@ -1117,6 +1118,21 @@ func (_u *UserUpdate) AddWatches(v ...*ThreadWatch) *UserUpdate {
 	return _u.AddWatchIDs(ids...)
 }
 
+// AddReadIDs adds the "reads" edge to the ThreadRead entity by IDs.
+func (_u *UserUpdate) AddReadIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddReadIDs(ids...)
+	return _u
+}
+
+// AddReads adds the "reads" edges to the ThreadRead entity.
+func (_u *UserUpdate) AddReads(v ...*ThreadRead) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddReadIDs(ids...)
+}
+
 // AddFollowingIDs adds the "following" edge to the Follow entity by IDs.
 func (_u *UserUpdate) AddFollowingIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddFollowingIDs(ids...)
@@ -1970,6 +1986,27 @@ func (_u *UserUpdate) RemoveWatches(v ...*ThreadWatch) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveWatchIDs(ids...)
+}
+
+// ClearReads clears all "reads" edges to the ThreadRead entity.
+func (_u *UserUpdate) ClearReads() *UserUpdate {
+	_u.mutation.ClearReads()
+	return _u
+}
+
+// RemoveReadIDs removes the "reads" edge to ThreadRead entities by IDs.
+func (_u *UserUpdate) RemoveReadIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveReadIDs(ids...)
+	return _u
+}
+
+// RemoveReads removes "reads" edges to ThreadRead entities.
+func (_u *UserUpdate) RemoveReads(v ...*ThreadRead) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveReadIDs(ids...)
 }
 
 // ClearFollowing clears all "following" edges to the Follow entity.
@@ -3967,6 +4004,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.ReadsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReadsTable,
+			Columns: []string{user.ReadsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadread.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedReadsIDs(); len(nodes) > 0 && !_u.mutation.ReadsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReadsTable,
+			Columns: []string{user.ReadsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadread.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReadsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReadsTable,
+			Columns: []string{user.ReadsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadread.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.FollowingCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -5341,6 +5423,21 @@ func (_u *UserUpdateOne) AddWatches(v ...*ThreadWatch) *UserUpdateOne {
 	return _u.AddWatchIDs(ids...)
 }
 
+// AddReadIDs adds the "reads" edge to the ThreadRead entity by IDs.
+func (_u *UserUpdateOne) AddReadIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddReadIDs(ids...)
+	return _u
+}
+
+// AddReads adds the "reads" edges to the ThreadRead entity.
+func (_u *UserUpdateOne) AddReads(v ...*ThreadRead) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddReadIDs(ids...)
+}
+
 // AddFollowingIDs adds the "following" edge to the Follow entity by IDs.
 func (_u *UserUpdateOne) AddFollowingIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddFollowingIDs(ids...)
@@ -6194,6 +6291,27 @@ func (_u *UserUpdateOne) RemoveWatches(v ...*ThreadWatch) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveWatchIDs(ids...)
+}
+
+// ClearReads clears all "reads" edges to the ThreadRead entity.
+func (_u *UserUpdateOne) ClearReads() *UserUpdateOne {
+	_u.mutation.ClearReads()
+	return _u
+}
+
+// RemoveReadIDs removes the "reads" edge to ThreadRead entities by IDs.
+func (_u *UserUpdateOne) RemoveReadIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveReadIDs(ids...)
+	return _u
+}
+
+// RemoveReads removes "reads" edges to ThreadRead entities.
+func (_u *UserUpdateOne) RemoveReads(v ...*ThreadRead) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveReadIDs(ids...)
 }
 
 // ClearFollowing clears all "following" edges to the Follow entity.
@@ -8214,6 +8332,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(threadwatch.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ReadsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReadsTable,
+			Columns: []string{user.ReadsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadread.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedReadsIDs(); len(nodes) > 0 && !_u.mutation.ReadsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReadsTable,
+			Columns: []string{user.ReadsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadread.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReadsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ReadsTable,
+			Columns: []string{user.ReadsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadread.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

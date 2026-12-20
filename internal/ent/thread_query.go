@@ -17,6 +17,7 @@ import (
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/user"
@@ -47,6 +48,7 @@ type ThreadQuery struct {
 	withAnonAliases *AnonAliasQuery
 	withWatches     *ThreadWatchQuery
 	withHeldPosts   *HeldPostQuery
+	withReads       *ThreadReadQuery
 	withView        *ThreadViewQuery
 	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
@@ -349,6 +351,28 @@ func (_q *ThreadQuery) QueryHeldPosts() *HeldPostQuery {
 	return query
 }
 
+// QueryReads chains the current query on the "reads" edge.
+func (_q *ThreadQuery) QueryReads() *ThreadReadQuery {
+	query := (&ThreadReadClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(thread.Table, thread.FieldID, selector),
+			sqlgraph.To(threadread.Table, threadread.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, thread.ReadsTable, thread.ReadsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // QueryView chains the current query on the "view" edge.
 func (_q *ThreadQuery) QueryView() *ThreadViewQuery {
 	query := (&ThreadViewClient{config: _q.config}).Query()
@@ -575,6 +599,7 @@ func (_q *ThreadQuery) Clone() *ThreadQuery {
 		withAnonAliases: _q.withAnonAliases.Clone(),
 		withWatches:     _q.withWatches.Clone(),
 		withHeldPosts:   _q.withHeldPosts.Clone(),
+		withReads:       _q.withReads.Clone(),
 		withView:        _q.withView.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
@@ -715,6 +740,17 @@ func (_q *ThreadQuery) WithHeldPosts(opts ...func(*HeldPostQuery)) *ThreadQuery 
 	return _q
 }
 
+// WithReads tells the query-builder to eager-load the nodes that are connected to
+// the "reads" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ThreadQuery) WithReads(opts ...func(*ThreadReadQuery)) *ThreadQuery {
+	query := (&ThreadReadClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withReads = query
+	return _q
+}
+
 // WithView tells the query-builder to eager-load the nodes that are connected to
 // the "view" edge. The optional arguments are used to configure the query builder of the edge.
 func (_q *ThreadQuery) WithView(opts ...func(*ThreadViewQuery)) *ThreadQuery {
@@ -804,7 +840,7 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 	var (
 		nodes       = []*Thread{}
 		_spec       = _q.querySpec()
-		loadedTypes = [13]bool{
+		loadedTypes = [14]bool{
 			_q.withBoard != nil,
 			_q.withAuthor != nil,
 			_q.withLastPoster != nil,
@@ -817,6 +853,7 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 			_q.withAnonAliases != nil,
 			_q.withWatches != nil,
 			_q.withHeldPosts != nil,
+			_q.withReads != nil,
 			_q.withView != nil,
 		}
 	)
@@ -917,6 +954,13 @@ func (_q *ThreadQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Threa
 		if err := _q.loadHeldPosts(ctx, query, nodes,
 			func(n *Thread) { n.Edges.HeldPosts = []*HeldPost{} },
 			func(n *Thread, e *HeldPost) { n.Edges.HeldPosts = append(n.Edges.HeldPosts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withReads; query != nil {
+		if err := _q.loadReads(ctx, query, nodes,
+			func(n *Thread) { n.Edges.Reads = []*ThreadRead{} },
+			func(n *Thread, e *ThreadRead) { n.Edges.Reads = append(n.Edges.Reads, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1281,6 +1325,36 @@ func (_q *ThreadQuery) loadHeldPosts(ctx context.Context, query *HeldPostQuery, 
 		node, ok := nodeids[*fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ThreadQuery) loadReads(ctx context.Context, query *ThreadReadQuery, nodes []*Thread, init func(*Thread), assign func(*Thread, *ThreadRead)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Thread)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(threadread.FieldThreadID)
+	}
+	query.Where(predicate.ThreadRead(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(thread.ReadsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ThreadID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "thread_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
 	}

@@ -56,7 +56,7 @@ func TestNanoCards(t *testing.T) {
 		expect(t, res, 200)
 	}
 	_, page = e.do(guest, "GET", "/", nil, nil)
-	contains(t, "置顶又锁定的卡片", card(quiet), ` pinned">`, `<span class="n-pin">置顶</span>`, `class="tag tag-lock"`)
+	contains(t, "置顶又锁定的卡片", card(quiet), ` pinned`, `<span class="n-pin">置顶</span>`, `class="tag tag-lock"`)
 	lacksText(t, "置顶又锁定的卡片", card(quiet), "NEW")
 
 	// 英文界面不把 LISTENING 写两遍

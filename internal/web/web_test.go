@@ -240,7 +240,7 @@ func TestForumFlow(t *testing.T) {
 	threadPath := res.Request.URL.Path
 	// 1 楼单独一张卡片，回复列表还是空的，提示抢沙发。
 	if !strings.Contains(html, `<ol class="posts posts-op"><li class="post post-op" id="f1">`) ||
-		!regexp.MustCompile(`<ol class="posts" id="posts" data-thread="\d+" data-page="1" data-per="30" data-last="1"></ol>`).MatchString(html) ||
+		!regexp.MustCompile(`<ol class="posts" id="posts" data-thread="\d+" data-page="1" data-per="30" data-last="1" data-read="0"></ol>`).MatchString(html) ||
 		!strings.Contains(html, `class="replies-empty"`) {
 		t.Fatal("没有回复时应该是 1 楼卡片加空的回复列表和抢沙发提示")
 	}
@@ -272,7 +272,7 @@ func TestForumFlow(t *testing.T) {
 
 	// 刷新以后 2 楼在回复列表里，1 楼不在；侧栏的参与人数是 1（只有楼主自己）。
 	_, html = e.do(c, "GET", threadPath, nil, nil)
-	if !regexp.MustCompile(`<ol class="posts" id="posts"[^>]*><li class="post" id="f2">`).MatchString(html) || strings.Contains(html, `class="replies-empty"`) {
+	if !regexp.MustCompile(`<ol class="posts" id="posts"[^>]*>\s*<li class="post" id="f2">`).MatchString(html) || strings.Contains(html, `class="replies-empty"`) {
 		t.Fatal("回复列表里应该从 2 楼开始，也不再显示抢沙发提示")
 	}
 	if !strings.Contains(html, `<dt>参与</dt><dd>1</dd>`) {
@@ -604,7 +604,7 @@ func TestTideSkin(t *testing.T) {
 	if !strings.Contains(html, `data-skin="tide"`) || !strings.Contains(html, "skin-tide.css") || !strings.Contains(html, `class="top-search"`) {
 		t.Fatal("潮汐风格应加载 skin-tide.css，页头有搜索框")
 	}
-	if !regexp.MustCompile(`class="tide-row [^"]*depth-0"`).MatchString(html) {
+	if !regexp.MustCompile(`class="tide-row [^"]*depth-0[ "]`).MatchString(html) {
 		t.Fatal("刚有人回的帖子应浮在水面（depth-0）")
 	}
 	if !strings.Contains(html, `class="tide-side"`) {
@@ -636,7 +636,7 @@ func TestTideSkin(t *testing.T) {
 		t.Fatal("沉了 40 天的帖子应有捞帖提示")
 	}
 	_, html = e.do(c, "GET", "/", nil, nil)
-	if !regexp.MustCompile(`class="tide-row [^"]*depth-4"`).MatchString(html) {
+	if !regexp.MustCompile(`class="tide-row [^"]*depth-4[ "]`).MatchString(html) {
 		t.Fatal("一个多月没人回的帖子应沉底（depth-4）")
 	}
 

@@ -74,6 +74,9 @@ func TestQueryPlans(t *testing.T) {
 		"版块版主":     func() error { _, err := s.BoardMods(ctx, b.ID); return err },
 		"所有版块版主":   func() error { _, err := s.AllBoardMods(ctx); return err },
 		"还没看过的帖":   func() error { _, err := s.ScanFirstPosts(ctx, 10); return err },
+		"接着看 版块":   func() error { _, err := s.MoreFrom(ctx, b.ID); return err },
+		"接着看 首页":   func() error { _, err := s.MoreFrom(ctx, 0); return err },
+		"读到哪了":     func() error { _, err := s.ReadsOf(ctx, u, th); return err },
 		"要做的缩略图":   func() error { _, err := s.ThumbTodo(ctx, 99, 10); return err },
 	} {
 		got = nil
@@ -82,7 +85,7 @@ func TestQueryPlans(t *testing.T) {
 		}
 		seen := false
 		for _, c := range got {
-			big := strings.Contains(c.q, "FROM `threads`") || strings.Contains(c.q, "FROM `users`")
+			big := strings.Contains(c.q, "FROM `threads`") || strings.Contains(c.q, "FROM `users`") || strings.Contains(c.q, "FROM `thread_reads`")
 			if !big || strings.Contains(c.q, "`users`.`id` ") || strings.Contains(c.q, "`users`.`id` =") {
 				continue // 按编号取作者的
 			}

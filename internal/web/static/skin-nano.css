@@ -204,6 +204,9 @@ body::after, .hud::after { display: none; }
 .n-card-top .tag { max-width: 100%; margin: 0; padding: 0 6px; overflow: hidden; border: 0; border-radius: 5px; font-size: 11px; font-weight: 500; line-height: 1.75; text-overflow: ellipsis; white-space: nowrap; }
 .n-card-top :is(.tag-b, .tag-lock) { background: var(--soft); }
 .n-box { color: var(--accent-ink); font: 500 10px var(--mono); letter-spacing: .08em; }
+/* 看过了就不再写 NEW */
+.n-card[data-rd]:not([data-rd-at="0"]) .n-box-new { display: none; }
+.n-nums .rd-n { margin: 0 0 0 -5px; }
 .n-box-hot { color: color-mix(in srgb, var(--p-red) 82%, var(--ink)); }
 
 .n-card-title { grid-area: 2 / 2 / 3 / -1; display: -webkit-box; margin: 0; overflow: hidden; font-size: 16.5px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; text-wrap: pretty; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

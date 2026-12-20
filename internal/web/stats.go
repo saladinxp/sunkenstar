@@ -65,11 +65,11 @@ func isRobot(ua string) bool {
 	return !strings.HasPrefix(low, "mozilla/") || slices.ContainsFunc(robotMarks, func(m string) bool { return strings.Contains(low, m) })
 }
 
-// SaveVisits 把数到的访问、各个主题被看过多少次写进数据库。每分钟一次，关掉之前再来一次。
+// SaveVisits 把数到的访问、各个主题被看过多少次、各人读到哪了写进数据库。每分钟一次，关掉之前再来一次。
 func (s *Server) SaveVisits(ctx context.Context) {
-	for _, save := range []func(context.Context) error{s.svc.SaveVisits, s.svc.SaveViews} {
+	for _, save := range []func(context.Context) error{s.svc.SaveVisits, s.svc.SaveViews, s.svc.SaveReads} {
 		if err := save(ctx); err != nil && !errors.Is(err, db.ErrFrozen) && ctx.Err() == nil {
-			s.log.Error("保存访问统计失败", "err", err)
+			s.log.Error("保存访问统计、读到哪了失败", "err", err)
 		}
 	}
 }

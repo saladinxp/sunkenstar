@@ -388,7 +388,7 @@ templ nanoStat(key string, n int) {
 templ threadCard(t *ent.Thread, showBoard bool) {
 	{{ cover := hasCover(t) && !t.Pinned }}
 	{{ pic := !cover && t.ImageThumb != "" && !t.Pinned }}
-	<li class={ "n-card", boardVar(boardColor(t)), templ.KV("pinned", t.Pinned), templ.KV("has-cover", cover || pic) }>
+	<li class={ "n-card", boardVar(boardColor(t)), templ.KV("pinned", t.Pinned), templ.KV("has-cover", cover || pic), readClass(ctx, t) } { readAttrs(ctx, t)... }>
 		if cover {
 			@videoThumb(t)
 		} else if pic {
@@ -418,7 +418,8 @@ templ threadCard(t *ent.Thread, showBoard bool) {
 			}
 		</div>
 		<h3 class="n-card-title">
-			<a href={ threadURL(t.ID) }>{ t.Title }</a>
+			@readDot(t)
+			<a href={ openURL(ctx, t) }>{ t.Title }</a>
 		</h3>
 		<p class="n-card-sub">
 			@whoAvatar(who(ctx, t, t.Edges.Author), "av-xs")
@@ -433,6 +434,7 @@ templ threadCard(t *ent.Thread, showBoard bool) {
 				<span class="sr-only">{ i18n.T(ctx, "thread.replies") }</span>
 				{ fmtNum(ctx, t.ReplyCount) }
 			</span>
+			@readCount(t)
 			<span class={ "n-num", "n-num-rx", templ.KV("some", t.ReactionCount > 0) } title={ i18n.T(ctx, "card.reactions") }>
 				<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M12 20S3 14.8 3 8.7C3 3.9 8.8 2 12 6.25 15.2 2 21 3.9 21 8.7 21 14.8 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"></path></svg>
 				<span class="sr-only">{ i18n.T(ctx, "card.reactions") }</span>
@@ -664,7 +666,7 @@ templ tideList(p Page, d ListData) {
 						for i, t := range d.Hot {
 							<li>
 								<span class={ "th-rank", templ.KV("th-top", i < 3) } aria-hidden="true">{ itoa(i + 1) }</span>
-								<a class="th-title" href={ threadURL(t.ID) }>{ t.Title }</a>
+								<a class="th-title" href={ openURL(ctx, t) }>{ t.Title }</a>
 								<span class="th-num" title={ i18n.T(ctx, "tide.hot_replies", t.ReplyCount) }><span aria-hidden="true">{ fmtNum(ctx, t.ReplyCount) }</span><span class="sr-only">{ i18n.T(ctx, "tide.hot_replies", t.ReplyCount) }</span></span>
 							</li>
 						}
@@ -697,11 +699,15 @@ templ tideList(p Page, d ListData) {
 // tideRow 是潮汐风格列表里的一行：最左边一根水柱，星星按多久没人回沉到不同深度；
 // 然后是头像、标题和标签，右边两列是回复数和最后回复的人、时间。
 templ tideRow(t *ent.Thread, showBoard bool) {
-	<li class={ "tide-row", "st-" + stateName(t), depthClass(t), templ.KV("has-cover", hasCover(t)) }>
+	<li class={ "tide-row", "st-" + stateName(t), depthClass(t), templ.KV("has-cover", hasCover(t)), readClass(ctx, t) } { readAttrs(ctx, t)... }>
 		<span class="depth" title={ depthTip(ctx, t) }><i></i><span class="sr-only">{ depthTip(ctx, t) }</span></span>
 		@whoAvatar(who(ctx, t, t.Edges.Author), "")
 		<div class="tr-main">
-			<h3 class="t-title"><a href={ threadURL(t.ID) }>{ t.Title }</a></h3>
+			<h3 class="t-title">
+				@readDot(t)
+				<a href={ openURL(ctx, t) }>{ t.Title }</a>
+				@readCount(t)
+			</h3>
 			<p class="t-meta">
 				if t.Pinned {
 					<span class="tag tag-pin">{ i18n.T(ctx, "thread.pinned") }</span>
@@ -726,7 +732,7 @@ templ tideRow(t *ent.Thread, showBoard bool) {
 		</div>
 		@videoThumb(t)
 		<div class="t-nums tr-nums">
-			<a class={ "tr-count", threadCountClass(t) } href={ threadURL(t.ID) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
+			<a class={ "tr-count", threadCountClass(t) } href={ openURL(ctx, t) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
 				<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
 				<b>{ fmtNum(ctx, t.ReplyCount) }</b>
 			</a>
@@ -773,7 +779,7 @@ templ videoTag(t *ent.Thread) {
 // 读屏软件跳过它：标题和"视频"标记已经说清楚了。
 templ videoThumb(t *ent.Thread) {
 	if hasCover(t) {
-		<a class="v-thumb" href={ threadURL(t.ID) } tabindex="-1" aria-hidden="true">
+		<a class="v-thumb" href={ openURL(ctx, t) } tabindex="-1" aria-hidden="true">
 			<img src={ t.VideoThumb } alt="" loading="lazy" decoding="async"/>
 			if d := video.FormatDuration(t.VideoDuration); d != "" {
 				<span class="v-dur">{ d }</span>
@@ -786,7 +792,7 @@ templ videoThumb(t *ent.Thread) {
 
 // imageThumb 是纳米卡片里 1 楼图片的缩略图，点了进帖子。不止一张图时右下角写着一共几张。
 templ imageThumb(t *ent.Thread) {
-	<a class="v-thumb" href={ threadURL(t.ID) } tabindex="-1" aria-hidden="true">
+	<a class="v-thumb" href={ openURL(ctx, t) } tabindex="-1" aria-hidden="true">
 		<img src={ t.ImageThumb } alt="" loading="lazy" decoding="async"/>
 		if t.ImageCount > 1 {
 			<span class="v-dur v-dur-pics">
@@ -887,11 +893,13 @@ templ BoardHero(b *ent.Board, mods []*ent.User, denied *forum.BoardDenied, post 
 
 // ThreadRow 是列表里的一行主题：头像、标题、版块标签和时间，右边是回复数。
 templ ThreadRow(t *ent.Thread, showBoard bool) {
-	<li class={ "thread", "st-" + stateName(t), boardVar(boardColor(t)), templ.KV("has-cover", hasCover(t)) }>
+	<li class={ "thread", "st-" + stateName(t), boardVar(boardColor(t)), templ.KV("has-cover", hasCover(t)), readClass(ctx, t) } { readAttrs(ctx, t)... }>
 		@whoAvatar(who(ctx, t, t.Edges.Author), "")
 		<div class="t-main">
 			<h3 class="t-title">
-				<a href={ threadURL(t.ID) }>{ t.Title }</a>
+				@readDot(t)
+				<a href={ openURL(ctx, t) }>{ t.Title }</a>
+				@readCount(t)
 			</h3>
 			<p class="t-meta">
 				// 置顶、锁定放在下面这行，和版块标签一起；放在标题前面会挤得标题在怪地方折行
@@ -925,7 +933,7 @@ templ ThreadRow(t *ent.Thread, showBoard bool) {
 		</div>
 		@videoThumb(t)
 		<div class="t-nums">
-			<a class={ threadCountClass(t) } href={ threadURL(t.ID) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
+			<a class={ threadCountClass(t) } href={ openURL(ctx, t) } title={ i18n.T(ctx, "thread.replies") } tabindex="-1">
 				<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
 				<b>{ fmtNum(ctx, t.ReplyCount) }</b>
 			</a>

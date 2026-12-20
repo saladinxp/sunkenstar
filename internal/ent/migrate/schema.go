@@ -1697,6 +1697,46 @@ var (
 			},
 		},
 	}
+	// ThreadReadsColumns holds the columns for the "thread_reads" table.
+	ThreadReadsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "floor", Type: field.TypeInt},
+		{Name: "read_at", Type: field.TypeTime},
+		{Name: "thread_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// ThreadReadsTable holds the schema information for the "thread_reads" table.
+	ThreadReadsTable = &schema.Table{
+		Name:       "thread_reads",
+		Columns:    ThreadReadsColumns,
+		PrimaryKey: []*schema.Column{ThreadReadsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "thread_reads_threads_reads",
+				Columns:    []*schema.Column{ThreadReadsColumns[3]},
+				RefColumns: []*schema.Column{ThreadsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "thread_reads_users_reads",
+				Columns:    []*schema.Column{ThreadReadsColumns[4]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "threadread_user_id_thread_id",
+				Unique:  true,
+				Columns: []*schema.Column{ThreadReadsColumns[4], ThreadReadsColumns[3]},
+			},
+			{
+				Name:    "threadread_read_at",
+				Unique:  false,
+				Columns: []*schema.Column{ThreadReadsColumns[2]},
+			},
+		},
+	}
 	// ThreadViewsColumns holds the columns for the "thread_views" table.
 	ThreadViewsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2185,6 +2225,7 @@ var (
 		SettingsTable,
 		SiteBadgesTable,
 		ThreadsTable,
+		ThreadReadsTable,
 		ThreadViewsTable,
 		ThreadWatchesTable,
 		TipsTable,
@@ -2271,6 +2312,8 @@ func init() {
 	ThreadsTable.ForeignKeys[0].RefTable = BoardsTable
 	ThreadsTable.ForeignKeys[1].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[2].RefTable = UsersTable
+	ThreadReadsTable.ForeignKeys[0].RefTable = ThreadsTable
+	ThreadReadsTable.ForeignKeys[1].RefTable = UsersTable
 	ThreadViewsTable.ForeignKeys[0].RefTable = ThreadsTable
 	ThreadWatchesTable.ForeignKeys[0].RefTable = ThreadsTable
 	ThreadWatchesTable.ForeignKeys[1].RefTable = UsersTable

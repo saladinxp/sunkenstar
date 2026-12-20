@@ -100,7 +100,7 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 		q = q.Where(thread.Anonymous(false))
 	}
 	if len(o.Hide) > 0 {
-		q = q.Where(thread.Not(thread.And(thread.Anonymous(false), thread.AuthorIDIn(o.Hide...))))
+		q = q.Where(notBy(o.Hide))
 	}
 	if o.Sort == SortFollow {
 		q = q.Where(followedBy(o.Viewer))
@@ -143,6 +143,11 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 		threads = threads[:ThreadsPerPage]
 	}
 	return threads, more, nil
+}
+
+// notBy 是不要这几个人发的主题，匿名的照常要：不然少了哪几个就露了身份。
+func notBy(users []int) predicate.Thread {
+	return thread.Not(thread.And(thread.Anonymous(false), thread.AuthorIDIn(users...)))
 }
 
 // followedBy 是 viewer 关注的人发的主题（匿名的不算，不然就露出是谁了）和他关注的主题。
@@ -716,6 +721,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		return nil, err
 	}
 	p.Edges.Author = author
+	s.readOwn(ctx, author, &ent.Thread{ID: threadID, ReplyCount: p.Floor - 1}, p.Floor)
 	return p, nil
 }
 

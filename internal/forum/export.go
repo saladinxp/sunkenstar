@@ -30,6 +30,7 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
@@ -43,7 +44,7 @@ import (
 // ExportFiles 是导出的 ZIP 里的 JSON 文件，测试用它核对一个不少。
 var ExportFiles = []string{
 	"account.json", "threads.json", "posts.json", "comments.json", "held.json", "messages.json",
-	"reactions.json", "votes.json", "bets.json", "bookmarks.json", "watches.json", "following.json", "blocking.json",
+	"reactions.json", "votes.json", "bets.json", "bookmarks.json", "watches.json", "reads.json", "following.json", "blocking.json",
 	"checkins.json", "exp.json", "coins.json", "badges.json",
 	"logins.json", "sessions.json", "uploads.json", "files.json",
 }
@@ -137,6 +138,7 @@ type exportMessage struct {
 type exportRef struct {
 	ThreadID  int       `json:"thread_id,omitempty"`
 	PostID    int       `json:"post_id,omitempty"`
+	Floor     int       `json:"floor,omitempty"`
 	User      string    `json:"user,omitempty"`
 	Value     string    `json:"value,omitempty"`
 	Amount    int       `json:"amount,omitempty"`
@@ -413,6 +415,17 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 		refs = append(refs, exportRef{ThreadID: x.ThreadID, CreatedAt: x.CreatedAt})
 	}
 	if err := put("watches.json", refs); err != nil {
+		return err
+	}
+	rds, err := db.ThreadRead.Query().Where(threadread.UserID(u.ID)).Order(ent.Asc(threadread.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	refs = make([]exportRef, 0, len(rds))
+	for _, x := range rds {
+		refs = append(refs, exportRef{ThreadID: x.ThreadID, Floor: x.Floor, CreatedAt: x.ReadAt})
+	}
+	if err := put("reads.json", refs); err != nil {
 		return err
 	}
 	fs_, err := db.Follow.Query().Where(follow.FollowerID(u.ID)).Order(ent.Asc(follow.FieldID)).All(ctx)

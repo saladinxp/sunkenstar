@@ -96,6 +96,8 @@ type Tx struct {
 	SiteBadge *SiteBadgeClient
 	// Thread is the client for interacting with the Thread builders.
 	Thread *ThreadClient
+	// ThreadRead is the client for interacting with the ThreadRead builders.
+	ThreadRead *ThreadReadClient
 	// ThreadView is the client for interacting with the ThreadView builders.
 	ThreadView *ThreadViewClient
 	// ThreadWatch is the client for interacting with the ThreadWatch builders.
@@ -292,6 +294,7 @@ func (tx *Tx) init() {
 	tx.Setting = NewSettingClient(tx.config)
 	tx.SiteBadge = NewSiteBadgeClient(tx.config)
 	tx.Thread = NewThreadClient(tx.config)
+	tx.ThreadRead = NewThreadReadClient(tx.config)
 	tx.ThreadView = NewThreadViewClient(tx.config)
 	tx.ThreadWatch = NewThreadWatchClient(tx.config)
 	tx.Tip = NewTipClient(tx.config)

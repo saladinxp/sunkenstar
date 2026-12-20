@@ -80,6 +80,7 @@ import (
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
@@ -149,6 +150,7 @@ var entityTables = map[string]string{
 	ent.TypeSetting:      setting.Table,
 	ent.TypeSiteBadge:    sitebadge.Table,
 	ent.TypeThread:       thread.Table,
+	ent.TypeThreadRead:   threadread.Table,
 	ent.TypeThreadView:   threadview.Table,
 	ent.TypeTip:          tip.Table,
 	ent.TypeTwoFactor:    twofactor.Table,

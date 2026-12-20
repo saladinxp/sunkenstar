@@ -48,6 +48,7 @@ import (
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
@@ -117,6 +118,7 @@ const (
 	TypeSetting      = "Setting"
 	TypeSiteBadge    = "SiteBadge"
 	TypeThread       = "Thread"
+	TypeThreadRead   = "ThreadRead"
 	TypeThreadView   = "ThreadView"
 	TypeThreadWatch  = "ThreadWatch"
 	TypeTip          = "Tip"
@@ -33644,6 +33646,9 @@ type ThreadMutation struct {
 	held_posts          map[int]struct{}
 	removedheld_posts   map[int]struct{}
 	clearedheld_posts   bool
+	reads               map[int]struct{}
+	removedreads        map[int]struct{}
+	clearedreads        bool
 	view                *int
 	clearedview         bool
 	done                bool
@@ -36183,6 +36188,60 @@ func (m *ThreadMutation) ResetHeldPosts() {
 	m.removedheld_posts = nil
 }
 
+// AddReadIDs adds the "reads" edge to the ThreadRead entity by ids.
+func (m *ThreadMutation) AddReadIDs(ids ...int) {
+	if m.reads == nil {
+		m.reads = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.reads[ids[i]] = struct{}{}
+	}
+}
+
+// ClearReads clears the "reads" edge to the ThreadRead entity.
+func (m *ThreadMutation) ClearReads() {
+	m.clearedreads = true
+}
+
+// ReadsCleared reports if the "reads" edge to the ThreadRead entity was cleared.
+func (m *ThreadMutation) ReadsCleared() bool {
+	return m.clearedreads
+}
+
+// RemoveReadIDs removes the "reads" edge to the ThreadRead entity by IDs.
+func (m *ThreadMutation) RemoveReadIDs(ids ...int) {
+	if m.removedreads == nil {
+		m.removedreads = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.reads, ids[i])
+		m.removedreads[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedReads returns the removed IDs of the "reads" edge to the ThreadRead entity.
+func (m *ThreadMutation) RemovedReadsIDs() (ids []int) {
+	for id := range m.removedreads {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ReadsIDs returns the "reads" edge IDs in the mutation.
+func (m *ThreadMutation) ReadsIDs() (ids []int) {
+	for id := range m.reads {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetReads resets all changes to the "reads" edge.
+func (m *ThreadMutation) ResetReads() {
+	m.reads = nil
+	m.clearedreads = false
+	m.removedreads = nil
+}
+
 // SetViewID sets the "view" edge to the ThreadView entity by id.
 func (m *ThreadMutation) SetViewID(id int) {
 	m.view = &id
@@ -37275,7 +37334,7 @@ func (m *ThreadMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ThreadMutation) AddedEdges() []string {
-	edges := make([]string, 0, 13)
+	edges := make([]string, 0, 14)
 	if m.board != nil {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -37311,6 +37370,9 @@ func (m *ThreadMutation) AddedEdges() []string {
 	}
 	if m.held_posts != nil {
 		edges = append(edges, thread.EdgeHeldPosts)
+	}
+	if m.reads != nil {
+		edges = append(edges, thread.EdgeReads)
 	}
 	if m.view != nil {
 		edges = append(edges, thread.EdgeView)
@@ -37384,6 +37446,12 @@ func (m *ThreadMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case thread.EdgeReads:
+		ids := make([]ent.Value, 0, len(m.reads))
+		for id := range m.reads {
+			ids = append(ids, id)
+		}
+		return ids
 	case thread.EdgeView:
 		if id := m.view; id != nil {
 			return []ent.Value{*id}
@@ -37394,7 +37462,7 @@ func (m *ThreadMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ThreadMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 13)
+	edges := make([]string, 0, 14)
 	if m.removedposts != nil {
 		edges = append(edges, thread.EdgePosts)
 	}
@@ -37415,6 +37483,9 @@ func (m *ThreadMutation) RemovedEdges() []string {
 	}
 	if m.removedheld_posts != nil {
 		edges = append(edges, thread.EdgeHeldPosts)
+	}
+	if m.removedreads != nil {
+		edges = append(edges, thread.EdgeReads)
 	}
 	return edges
 }
@@ -37465,13 +37536,19 @@ func (m *ThreadMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case thread.EdgeReads:
+		ids := make([]ent.Value, 0, len(m.removedreads))
+		for id := range m.removedreads {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ThreadMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 13)
+	edges := make([]string, 0, 14)
 	if m.clearedboard {
 		edges = append(edges, thread.EdgeBoard)
 	}
@@ -37508,6 +37585,9 @@ func (m *ThreadMutation) ClearedEdges() []string {
 	if m.clearedheld_posts {
 		edges = append(edges, thread.EdgeHeldPosts)
 	}
+	if m.clearedreads {
+		edges = append(edges, thread.EdgeReads)
+	}
 	if m.clearedview {
 		edges = append(edges, thread.EdgeView)
 	}
@@ -37542,6 +37622,8 @@ func (m *ThreadMutation) EdgeCleared(name string) bool {
 		return m.clearedwatches
 	case thread.EdgeHeldPosts:
 		return m.clearedheld_posts
+	case thread.EdgeReads:
+		return m.clearedreads
 	case thread.EdgeView:
 		return m.clearedview
 	}
@@ -37614,11 +37696,638 @@ func (m *ThreadMutation) ResetEdge(name string) error {
 	case thread.EdgeHeldPosts:
 		m.ResetHeldPosts()
 		return nil
+	case thread.EdgeReads:
+		m.ResetReads()
+		return nil
 	case thread.EdgeView:
 		m.ResetView()
 		return nil
 	}
 	return fmt.Errorf("unknown Thread edge %s", name)
+}
+
+// ThreadReadMutation represents an operation that mutates the ThreadRead nodes in the graph.
+type ThreadReadMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	floor         *int
+	addfloor      *int
+	read_at       *time.Time
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	thread        *int
+	clearedthread bool
+	done          bool
+	oldValue      func(context.Context) (*ThreadRead, error)
+	predicates    []predicate.ThreadRead
+}
+
+var _ ent.Mutation = (*ThreadReadMutation)(nil)
+
+// threadreadOption allows management of the mutation configuration using functional options.
+type threadreadOption func(*ThreadReadMutation)
+
+// newThreadReadMutation creates new mutation for the ThreadRead entity.
+func newThreadReadMutation(c config, op Op, opts ...threadreadOption) *ThreadReadMutation {
+	m := &ThreadReadMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeThreadRead,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withThreadReadID sets the ID field of the mutation.
+func withThreadReadID(id int) threadreadOption {
+	return func(m *ThreadReadMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ThreadRead
+		)
+		m.oldValue = func(ctx context.Context) (*ThreadRead, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ThreadRead.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withThreadRead sets the old ThreadRead of the mutation.
+func withThreadRead(node *ThreadRead) threadreadOption {
+	return func(m *ThreadReadMutation) {
+		m.oldValue = func(context.Context) (*ThreadRead, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ThreadReadMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ThreadReadMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ThreadReadMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ThreadReadMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ThreadRead.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *ThreadReadMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *ThreadReadMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the ThreadRead entity.
+// If the ThreadRead object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadReadMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *ThreadReadMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetThreadID sets the "thread_id" field.
+func (m *ThreadReadMutation) SetThreadID(i int) {
+	m.thread = &i
+}
+
+// ThreadID returns the value of the "thread_id" field in the mutation.
+func (m *ThreadReadMutation) ThreadID() (r int, exists bool) {
+	v := m.thread
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThreadID returns the old "thread_id" field's value of the ThreadRead entity.
+// If the ThreadRead object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadReadMutation) OldThreadID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThreadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThreadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThreadID: %w", err)
+	}
+	return oldValue.ThreadID, nil
+}
+
+// ResetThreadID resets all changes to the "thread_id" field.
+func (m *ThreadReadMutation) ResetThreadID() {
+	m.thread = nil
+}
+
+// SetFloor sets the "floor" field.
+func (m *ThreadReadMutation) SetFloor(i int) {
+	m.floor = &i
+	m.addfloor = nil
+}
+
+// Floor returns the value of the "floor" field in the mutation.
+func (m *ThreadReadMutation) Floor() (r int, exists bool) {
+	v := m.floor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFloor returns the old "floor" field's value of the ThreadRead entity.
+// If the ThreadRead object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadReadMutation) OldFloor(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFloor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFloor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFloor: %w", err)
+	}
+	return oldValue.Floor, nil
+}
+
+// AddFloor adds i to the "floor" field.
+func (m *ThreadReadMutation) AddFloor(i int) {
+	if m.addfloor != nil {
+		*m.addfloor += i
+	} else {
+		m.addfloor = &i
+	}
+}
+
+// AddedFloor returns the value that was added to the "floor" field in this mutation.
+func (m *ThreadReadMutation) AddedFloor() (r int, exists bool) {
+	v := m.addfloor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFloor resets all changes to the "floor" field.
+func (m *ThreadReadMutation) ResetFloor() {
+	m.floor = nil
+	m.addfloor = nil
+}
+
+// SetReadAt sets the "read_at" field.
+func (m *ThreadReadMutation) SetReadAt(t time.Time) {
+	m.read_at = &t
+}
+
+// ReadAt returns the value of the "read_at" field in the mutation.
+func (m *ThreadReadMutation) ReadAt() (r time.Time, exists bool) {
+	v := m.read_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReadAt returns the old "read_at" field's value of the ThreadRead entity.
+// If the ThreadRead object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadReadMutation) OldReadAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReadAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReadAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReadAt: %w", err)
+	}
+	return oldValue.ReadAt, nil
+}
+
+// ResetReadAt resets all changes to the "read_at" field.
+func (m *ThreadReadMutation) ResetReadAt() {
+	m.read_at = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *ThreadReadMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[threadread.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *ThreadReadMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *ThreadReadMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *ThreadReadMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// ClearThread clears the "thread" edge to the Thread entity.
+func (m *ThreadReadMutation) ClearThread() {
+	m.clearedthread = true
+	m.clearedFields[threadread.FieldThreadID] = struct{}{}
+}
+
+// ThreadCleared reports if the "thread" edge to the Thread entity was cleared.
+func (m *ThreadReadMutation) ThreadCleared() bool {
+	return m.clearedthread
+}
+
+// ThreadIDs returns the "thread" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ThreadID instead. It exists only for internal usage by the builders.
+func (m *ThreadReadMutation) ThreadIDs() (ids []int) {
+	if id := m.thread; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetThread resets all changes to the "thread" edge.
+func (m *ThreadReadMutation) ResetThread() {
+	m.thread = nil
+	m.clearedthread = false
+}
+
+// Where appends a list predicates to the ThreadReadMutation builder.
+func (m *ThreadReadMutation) Where(ps ...predicate.ThreadRead) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ThreadReadMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ThreadReadMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ThreadRead, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ThreadReadMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ThreadReadMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ThreadRead).
+func (m *ThreadReadMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ThreadReadMutation) Fields() []string {
+	fields := make([]string, 0, 4)
+	if m.user != nil {
+		fields = append(fields, threadread.FieldUserID)
+	}
+	if m.thread != nil {
+		fields = append(fields, threadread.FieldThreadID)
+	}
+	if m.floor != nil {
+		fields = append(fields, threadread.FieldFloor)
+	}
+	if m.read_at != nil {
+		fields = append(fields, threadread.FieldReadAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ThreadReadMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case threadread.FieldUserID:
+		return m.UserID()
+	case threadread.FieldThreadID:
+		return m.ThreadID()
+	case threadread.FieldFloor:
+		return m.Floor()
+	case threadread.FieldReadAt:
+		return m.ReadAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ThreadReadMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case threadread.FieldUserID:
+		return m.OldUserID(ctx)
+	case threadread.FieldThreadID:
+		return m.OldThreadID(ctx)
+	case threadread.FieldFloor:
+		return m.OldFloor(ctx)
+	case threadread.FieldReadAt:
+		return m.OldReadAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown ThreadRead field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ThreadReadMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case threadread.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case threadread.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThreadID(v)
+		return nil
+	case threadread.FieldFloor:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFloor(v)
+		return nil
+	case threadread.FieldReadAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReadAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ThreadRead field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ThreadReadMutation) AddedFields() []string {
+	var fields []string
+	if m.addfloor != nil {
+		fields = append(fields, threadread.FieldFloor)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ThreadReadMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case threadread.FieldFloor:
+		return m.AddedFloor()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ThreadReadMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case threadread.FieldFloor:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFloor(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ThreadRead numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ThreadReadMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ThreadReadMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ThreadReadMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown ThreadRead nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ThreadReadMutation) ResetField(name string) error {
+	switch name {
+	case threadread.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case threadread.FieldThreadID:
+		m.ResetThreadID()
+		return nil
+	case threadread.FieldFloor:
+		m.ResetFloor()
+		return nil
+	case threadread.FieldReadAt:
+		m.ResetReadAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ThreadRead field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ThreadReadMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.user != nil {
+		edges = append(edges, threadread.EdgeUser)
+	}
+	if m.thread != nil {
+		edges = append(edges, threadread.EdgeThread)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ThreadReadMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case threadread.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	case threadread.EdgeThread:
+		if id := m.thread; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ThreadReadMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ThreadReadMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ThreadReadMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.cleareduser {
+		edges = append(edges, threadread.EdgeUser)
+	}
+	if m.clearedthread {
+		edges = append(edges, threadread.EdgeThread)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ThreadReadMutation) EdgeCleared(name string) bool {
+	switch name {
+	case threadread.EdgeUser:
+		return m.cleareduser
+	case threadread.EdgeThread:
+		return m.clearedthread
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ThreadReadMutation) ClearEdge(name string) error {
+	switch name {
+	case threadread.EdgeUser:
+		m.ClearUser()
+		return nil
+	case threadread.EdgeThread:
+		m.ClearThread()
+		return nil
+	}
+	return fmt.Errorf("unknown ThreadRead unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ThreadReadMutation) ResetEdge(name string) error {
+	switch name {
+	case threadread.EdgeUser:
+		m.ResetUser()
+		return nil
+	case threadread.EdgeThread:
+		m.ResetThread()
+		return nil
+	}
+	return fmt.Errorf("unknown ThreadRead edge %s", name)
 }
 
 // ThreadViewMutation represents an operation that mutates the ThreadView nodes in the graph.
@@ -41050,6 +41759,9 @@ type UserMutation struct {
 	watches                    map[int]struct{}
 	removedwatches             map[int]struct{}
 	clearedwatches             bool
+	reads                      map[int]struct{}
+	removedreads               map[int]struct{}
+	clearedreads               bool
 	following                  map[int]struct{}
 	removedfollowing           map[int]struct{}
 	clearedfollowing           bool
@@ -44464,6 +45176,60 @@ func (m *UserMutation) ResetWatches() {
 	m.removedwatches = nil
 }
 
+// AddReadIDs adds the "reads" edge to the ThreadRead entity by ids.
+func (m *UserMutation) AddReadIDs(ids ...int) {
+	if m.reads == nil {
+		m.reads = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.reads[ids[i]] = struct{}{}
+	}
+}
+
+// ClearReads clears the "reads" edge to the ThreadRead entity.
+func (m *UserMutation) ClearReads() {
+	m.clearedreads = true
+}
+
+// ReadsCleared reports if the "reads" edge to the ThreadRead entity was cleared.
+func (m *UserMutation) ReadsCleared() bool {
+	return m.clearedreads
+}
+
+// RemoveReadIDs removes the "reads" edge to the ThreadRead entity by IDs.
+func (m *UserMutation) RemoveReadIDs(ids ...int) {
+	if m.removedreads == nil {
+		m.removedreads = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.reads, ids[i])
+		m.removedreads[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedReads returns the removed IDs of the "reads" edge to the ThreadRead entity.
+func (m *UserMutation) RemovedReadsIDs() (ids []int) {
+	for id := range m.removedreads {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ReadsIDs returns the "reads" edge IDs in the mutation.
+func (m *UserMutation) ReadsIDs() (ids []int) {
+	for id := range m.reads {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetReads resets all changes to the "reads" edge.
+func (m *UserMutation) ResetReads() {
+	m.reads = nil
+	m.clearedreads = false
+	m.removedreads = nil
+}
+
 // AddFollowingIDs adds the "following" edge to the Follow entity by ids.
 func (m *UserMutation) AddFollowingIDs(ids ...int) {
 	if m.following == nil {
@@ -45608,7 +46374,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 43)
+	edges := make([]string, 0, 44)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -45716,6 +46482,9 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.watches != nil {
 		edges = append(edges, user.EdgeWatches)
+	}
+	if m.reads != nil {
+		edges = append(edges, user.EdgeReads)
 	}
 	if m.following != nil {
 		edges = append(edges, user.EdgeFollowing)
@@ -45959,6 +46728,12 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeReads:
+		ids := make([]ent.Value, 0, len(m.reads))
+		for id := range m.reads {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeFollowing:
 		ids := make([]ent.Value, 0, len(m.following))
 		for id := range m.following {
@@ -46005,7 +46780,7 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 43)
+	edges := make([]string, 0, 44)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -46110,6 +46885,9 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedwatches != nil {
 		edges = append(edges, user.EdgeWatches)
+	}
+	if m.removedreads != nil {
+		edges = append(edges, user.EdgeReads)
 	}
 	if m.removedfollowing != nil {
 		edges = append(edges, user.EdgeFollowing)
@@ -46346,6 +47124,12 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeReads:
+		ids := make([]ent.Value, 0, len(m.removedreads))
+		for id := range m.removedreads {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeFollowing:
 		ids := make([]ent.Value, 0, len(m.removedfollowing))
 		for id := range m.removedfollowing {
@@ -46388,7 +47172,7 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 43)
+	edges := make([]string, 0, 44)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -46497,6 +47281,9 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.clearedwatches {
 		edges = append(edges, user.EdgeWatches)
 	}
+	if m.clearedreads {
+		edges = append(edges, user.EdgeReads)
+	}
 	if m.clearedfollowing {
 		edges = append(edges, user.EdgeFollowing)
 	}
@@ -46597,6 +47384,8 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedmessages
 	case user.EdgeWatches:
 		return m.clearedwatches
+	case user.EdgeReads:
+		return m.clearedreads
 	case user.EdgeFollowing:
 		return m.clearedfollowing
 	case user.EdgeFollowers:
@@ -46740,6 +47529,9 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeWatches:
 		m.ResetWatches()
+		return nil
+	case user.EdgeReads:
+		m.ResetReads()
 		return nil
 	case user.EdgeFollowing:
 		m.ResetFollowing()

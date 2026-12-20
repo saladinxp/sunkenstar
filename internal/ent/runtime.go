@@ -45,6 +45,7 @@ import (
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
@@ -1427,6 +1428,16 @@ func init() {
 	thread.DefaultTopic = threadDescTopic.Default.(string)
 	// thread.TopicValidator is a validator for the "topic" field. It is called by the builders before save.
 	thread.TopicValidator = threadDescTopic.Validators[0].(func(string) error)
+	threadreadFields := schema.ThreadRead{}.Fields()
+	_ = threadreadFields
+	// threadreadDescFloor is the schema descriptor for floor field.
+	threadreadDescFloor := threadreadFields[2].Descriptor()
+	// threadread.FloorValidator is a validator for the "floor" field. It is called by the builders before save.
+	threadread.FloorValidator = threadreadDescFloor.Validators[0].(func(int) error)
+	// threadreadDescReadAt is the schema descriptor for read_at field.
+	threadreadDescReadAt := threadreadFields[3].Descriptor()
+	// threadread.DefaultReadAt holds the default value on creation for the read_at field.
+	threadread.DefaultReadAt = threadreadDescReadAt.Default.(func() time.Time)
 	threadviewFields := schema.ThreadView{}.Fields()
 	_ = threadviewFields
 	// threadviewDescViews is the schema descriptor for views field.

@@ -71,8 +71,14 @@ templ ThreadPage(p Page, d ThreadData) {
 								data-by={ itoa(d.Only.By) }
 								data-by-author={ d.Only.Live }
 							}
+							if d.trackRead() {
+								data-read={ itoa(d.ReadAt) }
+							}
 						>
 							for _, post := range d.replies() {
+								if post.Floor == d.readFrom() {
+									@readLine()
+								}
 								@PostItem(d.Thread, post, d.Reactions[post.ID], d.Viewer, d.Comments[post.ID])
 							}
 						</ol>
@@ -102,6 +108,8 @@ templ ThreadPage(p Page, d ThreadData) {
 						}
 					}
 					@ReplyBox(p, d)
+					@MoreThreads(d)
+					@readPixel(d)
 					if p.LiveThread > 0 {
 						<button
 							type="button"
@@ -154,10 +162,13 @@ templ repliesHead(d ThreadData) {
 				<b id="rc-list">{ fmtNum(ctx, d.Thread.ReplyCount) }</b>
 			</h2>
 			if d.Thread.ReplyCount > 0 {
-				<a class="only-link" href={ threadByURL(d.Thread.ID, 1, 1) } rel="nofollow">
-					@onlyIcon()
-					{ i18n.T(ctx, "only.op") }
-				</a>
+				<span class="replies-acts">
+					@readJump(d)
+					<a class="only-link" href={ threadByURL(d.Thread.ID, 1, 1) } rel="nofollow">
+						@onlyIcon()
+						{ i18n.T(ctx, "only.op") }
+					</a>
+				</span>
 			}
 		}
 	</div>

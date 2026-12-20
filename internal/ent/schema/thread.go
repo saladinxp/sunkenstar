@@ -99,6 +99,7 @@ func (Thread) Edges() []ent.Edge {
 		edge.To("anon_aliases", AnonAlias.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("watches", ThreadWatch.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("held_posts", HeldPost.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("reads", ThreadRead.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("view", ThreadView.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }

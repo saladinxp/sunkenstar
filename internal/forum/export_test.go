@@ -70,6 +70,10 @@ func TestExportData(t *testing.T) {
 		if _, err := s.Checkin(ctx, alice); err != nil {
 			t.Fatal(err)
 		}
+		s.MarkRead(alice.ID, th, 1)
+		if err := s.SaveReads(ctx); err != nil {
+			t.Fatal(err)
+		}
 		tfSecret, _ := enable2FA(t, s, alice)
 		if _, err := s.AddPasskey(ctx, alice, "secret-credential-id", "我的手机", []byte(`{"pub":"key-material"}`)); err != nil {
 			t.Fatal(err)
@@ -175,6 +179,7 @@ func TestExportData(t *testing.T) {
 		lacks("messages.json", "清空掉的话", "carol")
 		has("reactions.json", "👍")
 		has("bookmarks.json", `"thread_id"`)
+		has("reads.json", `"thread_id"`, `"floor": 1`)
 		has("following.json", "bob")
 		has("blocking.json", "carol")
 		has("checkins.json", `"created_at"`)

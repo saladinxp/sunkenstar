@@ -61,6 +61,8 @@ type Server struct {
 	passkeyLimit *limiter // 要 Passkey 登录的题目
 	oauthLimit   *limiter // 去第三方网站登录
 	previewLimit *limiter // 发帖前的预览（每次要渲染一遍）
+	similarLimit *limiter // 发帖时找相似的帖子
+	readLimit    *limiter // 说看到了第几层
 	exportLimit  *limiter // 导出个人数据（按人算，打包要读很多表）
 	codeLimit    *limiter // 两步验证的验证码（按人算）
 	pwLimit      *limiter // 密码连着输错（按账号算）
@@ -89,8 +91,10 @@ type Server struct {
 
 	// 对谁都一样的数据，大家共用一份（见 cache.go）
 	stats    *cache[struct{}, *forum.Stats]
-	figures  *cache[string, *forum.Statistics] // 后台的数据统计，按时间范围
-	hot      *cache[struct{}, []*ent.Thread]   // 潮汐风格侧栏的本周热议
+	figures  *cache[string, *forum.Statistics]   // 后台的数据统计，按时间范围
+	hot      *cache[struct{}, []*ent.Thread]     // 潮汐风格侧栏的本周热议
+	more     *cache[int, []*ent.Thread]          // 帖子底下"接着看"的候选，键是版块 ID，0 是所有版块
+	titles   *cache[struct{}, *forum.TitleIndex] // 最近的标题，发帖时找相似的用
 	ranks    *cache[rankKey, *forum.Rankings]
 	today    *cache[int64, *views.TodayData]   // 首页的"今日看点"，键是今天从哪一刻开始
 	best     *cache[struct{}, *forum.BestPost] // "今日看点"里的最佳楼层，算起来最慢，单独存
@@ -169,6 +173,8 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		passkeyLimit: newLimiter(rate.Every(2*time.Second), 10),
 		oauthLimit:   newLimiter(rate.Every(2*time.Second), 10),
 		previewLimit: newUserLimiter(rate.Every(time.Second), 20),
+		similarLimit: newUserLimiter(rate.Every(time.Second), 20),
+		readLimit:    newUserLimiter(rate.Every(time.Second), 60),
 		exportLimit:  newLimiter(rate.Every(10*time.Minute), 3),
 		codeLimit:    newLimiter(rate.Every(3*time.Minute), 10),
 		pwLimit:      newLimiter(rate.Every(2*time.Minute), 10),
@@ -186,6 +192,8 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		stats:        newCache[struct{}, *forum.Stats](sharedTTL, 10, 1),
 		figures:      newCache[string, *forum.Statistics](sharedTTL, 10, len(forum.Spans)),
 		hot:          newCache[struct{}, []*ent.Thread](sharedTTL, 10, 1),
+		more:         newCache[int, []*ent.Thread](sharedTTL, 10, 200),
+		titles:       newCache[struct{}, *forum.TitleIndex](sharedTTL, 10, 1),
 		ranks:        newCache[rankKey, *forum.Rankings](sharedTTL, 10, 8),
 		today:        newCache[int64, *views.TodayData](sharedTTL, 10, 2),
 		people:       newCache[int, int](sharedTTL, 10, 500),
@@ -348,7 +356,12 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理读过的旧通知", "count", n)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.apiPostLimit} {
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：不删东西
+				} else if _, err := s.svc.CleanupReads(ctx); err != nil {
+					s.log.Error("清理很久以前读到哪的记录失败", "err", err)
+				}
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.similarLimit, s.readLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.apiPostLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.smsLog.cleanup(time.Now())

@@ -98,6 +98,7 @@ func (s *Server) forgetLists() {
 	s.today.forget()
 	s.ranks.forget()
 	s.hot.forget()
+	s.more.forget()
 }
 
 // topicForForm 是发帖页带着的话题：只认今天的，别的（过了零点、乱填的）当作没有。

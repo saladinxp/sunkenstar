@@ -35,6 +35,7 @@ import (
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
 	"sunkenstar/internal/ent/twofactor"
@@ -94,6 +95,7 @@ type UserQuery struct {
 	withConversationsB    *ConversationQuery
 	withMessages          *MessageQuery
 	withWatches           *ThreadWatchQuery
+	withReads             *ThreadReadQuery
 	withFollowing         *FollowQuery
 	withFollowers         *FollowQuery
 	withBlocking          *BlockQuery
@@ -930,6 +932,28 @@ func (_q *UserQuery) QueryWatches() *ThreadWatchQuery {
 	return query
 }
 
+// QueryReads chains the current query on the "reads" edge.
+func (_q *UserQuery) QueryReads() *ThreadReadQuery {
+	query := (&ThreadReadClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(threadread.Table, threadread.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.ReadsTable, user.ReadsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // QueryFollowing chains the current query on the "following" edge.
 func (_q *UserQuery) QueryFollowing() *FollowQuery {
 	query := (&FollowClient{config: _q.config}).Query()
@@ -1312,6 +1336,7 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withConversationsB:    _q.withConversationsB.Clone(),
 		withMessages:          _q.withMessages.Clone(),
 		withWatches:           _q.withWatches.Clone(),
+		withReads:             _q.withReads.Clone(),
 		withFollowing:         _q.withFollowing.Clone(),
 		withFollowers:         _q.withFollowers.Clone(),
 		withBlocking:          _q.withBlocking.Clone(),
@@ -1722,6 +1747,17 @@ func (_q *UserQuery) WithWatches(opts ...func(*ThreadWatchQuery)) *UserQuery {
 	return _q
 }
 
+// WithReads tells the query-builder to eager-load the nodes that are connected to
+// the "reads" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithReads(opts ...func(*ThreadReadQuery)) *UserQuery {
+	query := (&ThreadReadClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withReads = query
+	return _q
+}
+
 // WithFollowing tells the query-builder to eager-load the nodes that are connected to
 // the "following" edge. The optional arguments are used to configure the query builder of the edge.
 func (_q *UserQuery) WithFollowing(opts ...func(*FollowQuery)) *UserQuery {
@@ -1877,7 +1913,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [43]bool{
+		loadedTypes = [44]bool{
 			_q.withSessions != nil,
 			_q.withThreads != nil,
 			_q.withLastPostedThreads != nil,
@@ -1914,6 +1950,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withConversationsB != nil,
 			_q.withMessages != nil,
 			_q.withWatches != nil,
+			_q.withReads != nil,
 			_q.withFollowing != nil,
 			_q.withFollowers != nil,
 			_q.withBlocking != nil,
@@ -2192,6 +2229,13 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadWatches(ctx, query, nodes,
 			func(n *User) { n.Edges.Watches = []*ThreadWatch{} },
 			func(n *User, e *ThreadWatch) { n.Edges.Watches = append(n.Edges.Watches, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withReads; query != nil {
+		if err := _q.loadReads(ctx, query, nodes,
+			func(n *User) { n.Edges.Reads = []*ThreadRead{} },
+			func(n *User, e *ThreadRead) { n.Edges.Reads = append(n.Edges.Reads, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -3320,6 +3364,36 @@ func (_q *UserQuery) loadWatches(ctx context.Context, query *ThreadWatchQuery, n
 	}
 	query.Where(predicate.ThreadWatch(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.WatchesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadReads(ctx context.Context, query *ThreadReadQuery, nodes []*User, init func(*User), assign func(*User, *ThreadRead)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(threadread.FieldUserID)
+	}
+	query.Where(predicate.ThreadRead(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.ReadsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

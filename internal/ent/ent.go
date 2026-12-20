@@ -48,6 +48,7 @@ import (
 	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
@@ -166,6 +167,7 @@ func checkColumn(t, c string) error {
 			setting.Table:      setting.ValidColumn,
 			sitebadge.Table:    sitebadge.ValidColumn,
 			thread.Table:       thread.ValidColumn,
+			threadread.Table:   threadread.ValidColumn,
 			threadview.Table:   threadview.ValidColumn,
 			threadwatch.Table:  threadwatch.ValidColumn,
 			tip.Table:          tip.ValidColumn,

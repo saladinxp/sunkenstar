@@ -1,0 +1,106 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// readDot 是标题前面的小圆点：这个帖子还没看过。
+templ readDot(t *ent.Thread) {
+	if readsOf(ctx).Unseen(t) {
+		<i class="rd-dot" title={ i18n.T(ctx, "read.unseen") }><span class="sr-only">{ i18n.T(ctx, "read.unseen") }</span></i>
+	}
+}
+
+// readCount 是标题后面的"3 条未读"。没有时藏着，app.js 可能会用到。
+templ readCount(t *ent.Thread) {
+	if r := readsOf(ctx); r != nil {
+		<span class="rd-n" data-tpl={ i18n.T(ctx, "read.n", "{n}") } hidden?={ r.Unread(t) == 0 }>{ i18n.T(ctx, "read.n", fmtNum(ctx, r.Unread(t))) }</span>
+	}
+}
+
+// readLine 是帖子里"上次读到这里"的分隔线，下面的都没看过。
+templ readLine() {
+	<li class="read-line"><span>{ i18n.T(ctx, "read.here") }</span></li>
+}
+
+// readJump 是回复区标题上"上次读到 12 楼"的链接。
+templ readJump(d ThreadData) {
+	if f := d.readJump(); f > 0 {
+		<a class="only-link read-jump" href={ floorURL(d.Thread.ID, f) }>
+			<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M7 3.8h10a1 1 0 0 1 1 1v15.4l-6-4.4-6 4.4V4.8a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg>
+			{ i18n.T(ctx, "read.jump", d.ReadAt) }
+		</a>
+	}
+}
+
+// readPixel 给没开 JS 的人用：页面脚本不会来说看到了第几层，就当这一页都看过了。
+templ readPixel(d ThreadData) {
+	if d.trackRead() {
+		<noscript><img src={ threadURL(d.Thread.ID) + "/read.gif" } alt="" width="1" height="1" class="read-px"/></noscript>
+	}
+}
+
+// MoreThreads 是帖子底下的"接着看"：同一个版块里没看过的在前（怎么挑见 forum 包 more.go）。
+templ MoreThreads(d ThreadData) {
+	if len(d.More) > 0 {
+		<section class="more" aria-labelledby="more-h">
+			<h2 class="more-head" id="more-h">
+				{ i18n.T(ctx, "more.heading") }
+				if !isEN(ctx) {
+					<span class="en">Next</span>
+				}
+			</h2>
+			<ul class="more-list">
+				for _, t := range d.More {
+					<li class={ boardVar(boardColor(t)) } { readAttrs(ctx, t)... }>
+						<h3 class="more-title">
+							<a href={ openURL(ctx, t) }>{ t.Title }</a>
+							@readCount(t)
+						</h3>
+						<p class="more-meta">
+							if b := boardOf(t); b != nil {
+								<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+							}
+							@helpTag(t)
+							<span class="more-n">{ fmtNum(ctx, t.ReplyCount) } { i18n.T(ctx, "thread.replies") }</span>
+							<time datetime={ isoTime(t.LastPostAt) } title={ fullTime(t.LastPostAt) }>{ i18n.RelTime(ctx, t.LastPostAt) }</time>
+						</p>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}
+
+// similarBox 是发帖页标题下面放相似帖子的地方，写标题时 htmx 去问。
+templ similarBox() {
+	<div id="similar" aria-live="polite"></div>
+}
+
+// SimilarThreads 是标题差不多的帖子，没有时什么都不显示。点开是新的一页，写到一半的不会丢。
+templ SimilarThreads(ts []*ent.Thread) {
+	if len(ts) > 0 {
+		<section class="sim">
+			<p class="sim-head">{ i18n.T(ctx, "similar.heading") }</p>
+			<ul>
+				for _, t := range ts {
+					<li>
+						<a href={ threadURL(t.ID) } target="_blank" rel="noopener">{ t.Title }</a>
+						<span class="sim-meta">
+							if t.Help == forum.HelpSolved {
+								@helpTag(t)
+							}
+							if b := boardOf(t); b != nil {
+								{ b.Name }
+								<span class="sep">·</span>
+							}
+							{ fmtNum(ctx, t.ReplyCount) } { i18n.T(ctx, "thread.replies") }
+						</span>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}

@@ -136,11 +136,13 @@ type ThreadEdges struct {
 	Watches []*ThreadWatch `json:"watches,omitempty"`
 	// HeldPosts holds the value of the held_posts edge.
 	HeldPosts []*HeldPost `json:"held_posts,omitempty"`
+	// Reads holds the value of the reads edge.
+	Reads []*ThreadRead `json:"reads,omitempty"`
 	// View holds the value of the view edge.
 	View *ThreadView `json:"view,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [13]bool
+	loadedTypes [14]bool
 }
 
 // BoardOrErr returns the Board value or an error if the edge
@@ -261,12 +263,21 @@ func (e ThreadEdges) HeldPostsOrErr() ([]*HeldPost, error) {
 	return nil, &NotLoadedError{edge: "held_posts"}
 }
 
+// ReadsOrErr returns the Reads value or an error if the edge
+// was not loaded in eager-loading.
+func (e ThreadEdges) ReadsOrErr() ([]*ThreadRead, error) {
+	if e.loadedTypes[12] {
+		return e.Reads, nil
+	}
+	return nil, &NotLoadedError{edge: "reads"}
+}
+
 // ViewOrErr returns the View value or an error if the edge
 // was not loaded in eager-loading, or loaded but was not found.
 func (e ThreadEdges) ViewOrErr() (*ThreadView, error) {
 	if e.View != nil {
 		return e.View, nil
-	} else if e.loadedTypes[12] {
+	} else if e.loadedTypes[13] {
 		return nil, &NotFoundError{label: threadview.Label}
 	}
 	return nil, &NotLoadedError{edge: "view"}
@@ -634,6 +645,11 @@ func (_m *Thread) QueryWatches() *ThreadWatchQuery {
 // QueryHeldPosts queries the "held_posts" edge of the Thread entity.
 func (_m *Thread) QueryHeldPosts() *HeldPostQuery {
 	return NewThreadClient(_m.config).QueryHeldPosts(_m)
+}
+
+// QueryReads queries the "reads" edge of the Thread entity.
+func (_m *Thread) QueryReads() *ThreadReadQuery {
+	return NewThreadClient(_m.config).QueryReads(_m)
 }
 
 // QueryView queries the "view" edge of the Thread entity.

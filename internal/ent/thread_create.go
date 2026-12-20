@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/user"
@@ -740,6 +741,21 @@ func (_c *ThreadCreate) AddHeldPosts(v ...*HeldPost) *ThreadCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddHeldPostIDs(ids...)
+}
+
+// AddReadIDs adds the "reads" edge to the ThreadRead entity by IDs.
+func (_c *ThreadCreate) AddReadIDs(ids ...int) *ThreadCreate {
+	_c.mutation.AddReadIDs(ids...)
+	return _c
+}
+
+// AddReads adds the "reads" edges to the ThreadRead entity.
+func (_c *ThreadCreate) AddReads(v ...*ThreadRead) *ThreadCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddReadIDs(ids...)
 }
 
 // SetViewID sets the "view" edge to the ThreadView entity by ID.
@@ -1480,6 +1496,22 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(heldpost.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ReadsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   thread.ReadsTable,
+			Columns: []string{thread.ReadsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(threadread.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

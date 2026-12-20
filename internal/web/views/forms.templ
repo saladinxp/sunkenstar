@@ -52,9 +52,22 @@ templ NewThreadPage(p Page, d NewThreadData) {
 							</select>
 						}
 						@field("title", i18n.T(ctx, "new.subject"), "", errText(ctx, d.Errors, "title")) {
-							<input id="title" name="title" type="text" value={ d.Title } required maxlength="120" autocomplete="off"/>
+							<input
+								id="title"
+								name="title"
+								type="text"
+								value={ d.Title }
+								required
+								maxlength="120"
+								autocomplete="off"
+								hx-get="/similar"
+								hx-trigger="input changed delay:600ms"
+								hx-target="#similar"
+								hx-sync="this:replace"
+							/>
 						}
 					</div>
+					@similarBox()
 					@tagCompose(d)
 					if d.anyAnon() {
 						// 选的是匿名版块时显示（app.js 跟着下拉框切换）

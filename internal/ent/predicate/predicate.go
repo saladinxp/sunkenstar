@@ -129,6 +129,9 @@ type SiteBadge func(*sql.Selector)
 // Thread is the predicate function for thread builders.
 type Thread func(*sql.Selector)
 
+// ThreadRead is the predicate function for threadread builders.
+type ThreadRead func(*sql.Selector)
+
 // ThreadView is the predicate function for threadview builders.
 type ThreadView func(*sql.Selector)
 

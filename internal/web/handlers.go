@@ -50,6 +50,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /t/{id}/feed.xml", s.threadFeed)
 	mux.HandleFunc("POST /t/{id}/reply", s.requireUser(s.reply))
 	mux.HandleFunc("GET /t/{id}/new", s.newPosts)
+	mux.HandleFunc("POST /t/{id}/read", s.readTo)
+	mux.HandleFunc("GET /t/{id}/read.gif", s.readPixel)
 	mux.HandleFunc("GET /t/{id}/poll", s.pollCard)
 	mux.HandleFunc("POST /t/{id}/poll", s.requireUser(s.vote))
 	mux.HandleFunc("POST /t/{id}/poll/close", s.requireUser(s.closePoll))
@@ -82,6 +84,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /new", s.requireUser(s.newThreadForm))
 	mux.HandleFunc("POST /new", s.requireUser(s.createThread))
 	mux.HandleFunc("POST /preview", s.requireUser(s.preview))
+	mux.HandleFunc("GET /similar", s.similar)
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /top", s.top)
 	mux.HandleFunc("GET /random", s.random)
@@ -483,7 +486,7 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 	if d.Hero && d.Art.On() {
 		p.Share.Image = d.Art.Image
 	}
-	s.render(w, r, http.StatusOK, views.ListPage(p, d))
+	s.render(w, s.withReads(r, slices.Concat(d.Threads, d.Hot)...), http.StatusOK, views.ListPage(p, d))
 }
 
 // pagedURL 是列表的规范地址：第一页不带页码。排序、密度这些参数不算，搜索引擎只收一份。
@@ -754,6 +757,17 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		} else if n > 0 {
 			p.Unread = s.unread(r)
 		}
+	}
+	if only == nil {
+		d.ReadAt = s.opened(r, t, page)
+	}
+	if only == nil && page == pages && t.DeletedAt == nil {
+		// 看完最后一页才推荐别的。挑不出来时帖子照常显示。
+		var reads *forum.ReadState
+		if d.More, reads, err = s.moreThreads(ctx, t); err != nil {
+			s.log.Warn("挑接着看的帖子失败", "err", err)
+		}
+		r = r.WithContext(views.WithReads(ctx, reads))
 	}
 	s.render(w, r, status, views.ThreadPage(p, d))
 }
@@ -1167,7 +1181,13 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 	if d.Tab == "bookmarks" {
 		p.NoIndex = true // 收藏只有本人看得到
 	}
-	s.render(w, r, http.StatusOK, views.UserPage(p, d))
+	rows := d.Threads
+	for _, b := range d.Bookmarks {
+		if b.Edges.Thread != nil {
+			rows = append(rows, b.Edges.Thread)
+		}
+	}
+	s.render(w, s.withReads(r, rows...), http.StatusOK, views.UserPage(p, d))
 }
 
 // userData 准备个人主页要显示的东西（改头衔出错时也用它重新显示）。
