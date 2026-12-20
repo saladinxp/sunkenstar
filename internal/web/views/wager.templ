@@ -37,7 +37,7 @@ templ WagerCard(t *ent.Thread, wv *forum.WagerView, v Viewer, msg string, isErr 
 			</p>
 		</header>
 		if wv.CanBet {
-			<form class="wager-form" method="post" action={ templ.SafeURL(wagerURL(t.ID)) } hx-post={ wagerURL(t.ID) } hx-target="#wager" hx-swap="outerHTML">
+			<form class="wager-form" method="post" action={ templ.SafeURL(wagerURL(t.ID)) } hx-post={ wagerURL(t.ID) } hx-target="#wager" hx-swap="outerHTML" hx-sync="this:drop">
 				<fieldset>
 					<legend class="sr-only">{ i18n.T(ctx, "wager.pick") }</legend>
 					@wagerOptions(wv, true)

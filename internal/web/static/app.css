@@ -3642,6 +3642,7 @@ label.wo-row { cursor: pointer; }
 .wager-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 14px; margin-top: 14px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 12.5px; }
 .wager-notes { display: grid; gap: 3px; min-width: 0; }
 .wager-notes p { margin: 0; }
+.wager-foot:has(> .wager-notes:only-child:empty) { display: none; } /* 开奖以后、自己没押过：没有要说的 */
 .wager-you { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 600; }
 .wager-you .coin-ico { color: var(--p-gold); }
 .wager-note { color: var(--ink-2); }

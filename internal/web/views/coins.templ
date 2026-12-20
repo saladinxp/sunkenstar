@@ -30,7 +30,7 @@ templ TipBox(t *ent.Thread, p *ent.Post, st TipState) {
 					{ i18n.T(ctx, "tip.balance", st.Balance) }
 				</a>
 			</p>
-			<form method="post" action={ templ.SafeURL(tipURL(p.ID)) } hx-post={ tipURL(p.ID) } hx-target={ "#tip" + itoa(p.ID) } hx-swap="outerHTML" class="tip-amts">
+			<form method="post" action={ templ.SafeURL(tipURL(p.ID)) } hx-post={ tipURL(p.ID) } hx-target={ "#tip" + itoa(p.ID) } hx-swap="outerHTML" hx-sync="this:drop" class="tip-amts">
 				for _, a := range forum.TipAmounts {
 					<button class="tip-amt" type="submit" name="amount" value={ itoa(a) } disabled?={ st.tipOff(a) }>{ itoa(a) }</button>
 				}

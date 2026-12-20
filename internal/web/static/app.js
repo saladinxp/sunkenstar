@@ -2093,6 +2093,14 @@
     setTimeout(function () { if (e.defaultPrevented) sentForm(f, false); }, 0); // 人机验证没做完，被别处拦下了
     setTimeout(function () { sentForm(f, false); }, 20000);
   });
+  // 连点"下注"：第一下很快回来，卡片换成了"加注"，第二下正好点在上面，又押一笔。同一个竞猜 1 秒里只收一次。
+  var lastBet = {};
+  document.addEventListener("submit", function (e) {
+    if (!e.target.matches || !e.target.matches(".wager-form")) return;
+    var k = e.target.getAttribute("action"), now = Date.now();
+    if (now - (lastBet[k] || 0) < 1000) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    lastBet[k] = now;
+  }, true);
   window.addEventListener("pageshow", function (e) {
     if (e.persisted) document.querySelectorAll("form[data-sent]").forEach(function (f) { sentForm(f, false); });
   });
