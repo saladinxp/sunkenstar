@@ -103,50 +103,80 @@ func (f *Flarum) Users(ctx context.Context, fn func(User) error) error {
 }
 
 func (f *Flarum) Boards(ctx context.Context) ([]Board, error) {
+	tags, err := f.boardTags(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []Board
+	for _, t := range tags {
+		out = append(out, t.Board)
+	}
+	return out, nil
+}
+
+// tagBoard 是一个当成版块的标签。
+type tagBoard struct {
+	Board
+	parent int // 上级标签，没有时是 0
+}
+
+// boardTags 是当成版块的标签：主标签按顺序，子标签跟在主标签后面。
+// 次要标签（没有顺序的）一般不要；不公开的例外，也列出来（排在最后）：
+// 站长常用它把某个讨论藏起来，不管的话，那个讨论会跟着主标签进公开的版块。
+func (f *Flarum) boardTags(ctx context.Context) ([]tagBoard, error) {
 	if !f.has(ctx, "tags") {
 		return nil, nil
 	}
-	type tag struct {
-		id, parent int
-		hasParent  bool
-		position   int
-		Board
-	}
-	var tags []tag
-	err := each(ctx, f.DB, "SELECT id, name, slug, COALESCE(description, ''), position, parent_id, is_restricted FROM "+f.t("tags")+
-		" WHERE position IS NOT NULL ORDER BY position, id", func(r *sql.Rows) error {
-		var t tag
-		var parent sql.NullInt64
-		var restricted bool
-		if err := r.Scan(&t.id, &t.Name, &t.Slug, &t.Description, &t.position, &parent, &restricted); err != nil {
+	var all []tagBoard
+	restricted, ordered := map[int]bool{}, map[int]bool{}
+	err := each(ctx, f.DB, "SELECT id, name, slug, COALESCE(description, ''), position IS NOT NULL, COALESCE(parent_id, 0), is_restricted FROM "+f.t("tags")+
+		" ORDER BY position IS NULL, position, id", func(r *sql.Rows) error {
+		var t tagBoard
+		var pos bool
+		if err := r.Scan(&t.ID, &t.Name, &t.Slug, &t.Description, &pos, &t.parent, &t.Private); err != nil {
 			return err
 		}
-		t.ID, t.Private = t.id, restricted
-		t.parent, t.hasParent = int(parent.Int64), parent.Valid
-		tags = append(tags, t)
+		restricted[t.ID], ordered[t.ID] = t.Private, pos
+		all = append(all, t)
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	// 主标签按顺序，子标签跟在主标签后面。
-	var out []Board
+	var tags []tagBoard
+	for _, t := range all {
+		t.Private = t.Private || restricted[t.parent]
+		if ordered[t.ID] || t.Private {
+			tags = append(tags, t)
+		}
+	}
+	var out []tagBoard
+	added := map[int]bool{}
+	add := func(t tagBoard) {
+		if !added[t.ID] {
+			added[t.ID] = true
+			out = append(out, t)
+		}
+	}
 	for _, p := range tags {
-		if p.hasParent {
+		if p.parent != 0 {
 			continue
 		}
-		out = append(out, p.Board)
+		add(p)
 		for _, c := range tags {
-			if c.hasParent && c.parent == p.id {
-				c.Private = c.Private || p.Private
-				out = append(out, c.Board)
+			if c.parent == p.ID {
+				add(c)
 			}
 		}
+	}
+	for _, t := range tags { // 上级没有了、或者上级不当版块的
+		add(t)
 	}
 	return out, nil
 }
 
-// discussionTags 找出每个讨论放进哪个版块：有子标签用子标签，不然用主标签。
+// discussionTags 找出每个讨论放进哪个版块：有不公开的标签就用它（在 Flarum 里，有一个标签不许看，整个讨论就看不到），
+// 不然有子标签用子标签，再不然用排在最前面的主标签。
 func (f *Flarum) discussionTags(ctx context.Context) (map[int]int, error) {
 	if f.tags != nil {
 		return f.tags, nil
@@ -156,14 +186,27 @@ func (f *Flarum) discussionTags(ctx context.Context) (map[int]int, error) {
 		f.tags = out
 		return out, nil
 	}
-	err := each(ctx, f.DB, "SELECT dt.discussion_id, t.id, t.parent_id IS NOT NULL FROM "+f.t("discussion_tag")+" dt JOIN "+f.t("tags")+
-		" t ON t.id = dt.tag_id WHERE t.position IS NOT NULL ORDER BY dt.discussion_id, t.parent_id IS NOT NULL, t.position", func(r *sql.Rows) error {
+	tags, err := f.boardTags(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rank := map[int]int{} // 越大越优先
+	for i, t := range tags {
+		n := len(tags) - i
+		if t.parent != 0 {
+			n += len(tags)
+		}
+		if t.Private {
+			n += 2 * len(tags)
+		}
+		rank[t.ID] = n
+	}
+	err = each(ctx, f.DB, "SELECT discussion_id, tag_id FROM "+f.t("discussion_tag"), func(r *sql.Rows) error {
 		var d, t int
-		var child bool
-		if err := r.Scan(&d, &t, &child); err != nil {
+		if err := r.Scan(&d, &t); err != nil {
 			return err
 		}
-		if _, ok := out[d]; !ok || child {
+		if rank[t] > rank[out[d]] {
 			out[d] = t
 		}
 		return nil

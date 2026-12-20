@@ -91,17 +91,21 @@ INSERT INTO tags (id, name, slug, description, position, parent_id, is_restricte
  (2, 'Dev', 'dev', NULL, 1, NULL, 0),
  (3, 'Go', 'go', 'Go 语言', 0, 2, 0),
  (4, 'Secret', 'secret', NULL, 2, NULL, 1),
- (5, 'random', 'random', NULL, NULL, NULL, 0);
+ (5, 'random', 'random', NULL, NULL, NULL, 0),
+ (6, 'Staff only', 'staff-only', NULL, NULL, NULL, 1);
 
--- 讨论：置顶的、在子标签里锁了的、私信、受限标签里的、没打标签的、藏起来的
+-- 讨论：置顶的、在子标签里锁了的、私信、受限标签里的、没打标签的、藏起来的、
+-- 在公开的子标签里又打了受限的次要标签的、公开和受限的主标签都打了的（在 Flarum 里这两个游客都看不到）
 INSERT INTO discussions (id, title, created_at, user_id, first_post_id, hidden_at, slug, is_private, is_locked, is_sticky) VALUES
  (1, 'Hello <Flarum> & co', '2020-09-13 13:00:00', 1, 1, NULL, 'hello-flarum-co', 0, 0, 1),
  (2, 'Go question', '2020-09-13 14:00:00', 2, 5, NULL, 'go-question', 0, 1, 0),
  (3, 'Private chat', '2020-09-13 15:00:00', 1, 7, NULL, 'private-chat', 1, 0, 0),
  (4, 'Secret stuff', '2020-09-13 16:00:00', 1, 8, NULL, 'secret-stuff', 0, 0, 0),
  (5, 'No tags', '2020-09-13 17:00:00', 3, 9, NULL, 'no-tags', 0, 0, 0),
- (6, 'Hidden', '2020-09-13 18:00:00', 3, 10, '2020-09-14 00:00:00', 'hidden', 0, 0, 0);
-INSERT INTO discussion_tag (discussion_id, tag_id) VALUES (1, 1), (1, 5), (2, 2), (2, 3), (4, 4), (6, 1);
+ (6, 'Hidden', '2020-09-13 18:00:00', 3, 10, '2020-09-14 00:00:00', 'hidden', 0, 0, 0),
+ (7, 'Staff notes', '2020-09-13 19:00:00', 1, 11, NULL, 'staff-notes', 0, 0, 0),
+ (8, 'Half secret', '2020-09-13 20:00:00', 1, 12, NULL, 'half-secret', 0, 0, 0);
+INSERT INTO discussion_tag (discussion_id, tag_id) VALUES (1, 1), (1, 5), (2, 2), (2, 3), (4, 4), (6, 1), (7, 2), (7, 3), (7, 6), (8, 1), (8, 4);
 
 INSERT INTO posts (id, discussion_id, number, created_at, user_id, type, content, edited_at, hidden_at, is_private) VALUES
  (1, 1, 1, '2020-09-13 13:00:00', 1, 'comment', '<r><p><STRONG><s>**</s>粗体<e>**</e></STRONG> <EM><s>*</s>斜体<e>*</e></EM> <C><s>`</s>代码<e>`</e></C> 1 &lt; 2</p>\n\n<p>See <URL url="https://forum.example.com/d/2-go-question/1"><s>[</s>the Go question<e>](https://forum.example.com/d/2-go-question/1)</e></URL></p></r>', '2020-09-13 13:05:00', NULL, 0),
@@ -113,6 +117,8 @@ INSERT INTO posts (id, discussion_id, number, created_at, user_id, type, content
  (7, 3, 1, '2020-09-13 15:00:00', 1, 'comment', '<t><p>私信</p></t>', NULL, NULL, 0),
  (8, 4, 1, '2020-09-13 16:00:00', 1, 'comment', '<t><p>受限的</p></t>', NULL, NULL, 0),
  (9, 5, 1, '2020-09-13 17:00:00', 3, 'comment', '<r><LIST><LI><s>- </s><p>第一</p></LI>\n<LI><s>- </s><p>第二</p></LI></LIST></r>', NULL, NULL, 0),
- (10, 6, 1, '2020-09-13 18:00:00', 3, 'comment', '<t><p>藏起来的讨论</p></t>', NULL, NULL, 0);
+ (10, 6, 1, '2020-09-13 18:00:00', 3, 'comment', '<t><p>藏起来的讨论</p></t>', NULL, NULL, 0),
+ (11, 7, 1, '2020-09-13 19:00:00', 1, 'comment', '<t><p>管理组的话</p></t>', NULL, NULL, 0),
+ (12, 8, 1, '2020-09-13 20:00:00', 1, 'comment', '<t><p>半公开的话</p></t>', NULL, NULL, 0);
 
 INSERT INTO post_likes (post_id, user_id, created_at) VALUES (1, 2, '2020-09-13 13:21:00'), (1, 3, NULL), (3, 1, '2020-09-13 13:25:00'), (7, 2, NULL);

@@ -49,6 +49,7 @@ CREATE TABLE pre_forum_thread (
   fid mediumint(8) unsigned NOT NULL DEFAULT '0',
   posttableid smallint(6) unsigned NOT NULL DEFAULT '0',
   typeid smallint(6) unsigned NOT NULL DEFAULT '0',
+  readperm tinyint(3) unsigned NOT NULL DEFAULT '0',
   author char(15) NOT NULL DEFAULT '',
   authorid mediumint(8) unsigned NOT NULL DEFAULT '0',
   subject char(80) NOT NULL DEFAULT '',
@@ -59,6 +60,14 @@ CREATE TABLE pre_forum_thread (
   views int(10) unsigned NOT NULL DEFAULT '0',
   PRIMARY KEY (tid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 用户组的权限：主题的 readperm 比自己组的 readaccess 大就看不到，7 是游客
+CREATE TABLE pre_common_usergroup_field (
+  groupid smallint(6) unsigned NOT NULL,
+  readaccess tinyint(3) unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (groupid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+INSERT INTO pre_common_usergroup_field (groupid, readaccess) VALUES (1, 200), (7, 1), (10, 10);
 
 -- 主题分类
 CREATE TABLE pre_forum_threadclass (
@@ -169,7 +178,11 @@ INSERT INTO pre_forum_thread (tid, fid, posttableid, author, authorid, subject, 
  (5, 2, 0, '夜猫子', 2, '子版块的主题', 1600002000, 0, 2, 0),
  (6, 2, 0, '夜猫子', 2, '草稿', 1600005000, -4, 0, 0),
  (7, 99, 1, '沉睡者', 5, '版块没了的主题', 1600006000, 0, 0, 0),
- (8, 2, 0, '阿猫', 1, '一层楼都没有', 1600007000, 0, 0, 0);
+ (8, 2, 0, '阿猫', 1, '一层楼都没有', 1600007000, 0, 0, 0),
+ (9, 2, 0, '阿猫', 1, '要一百的阅读权限', 1600008000, 0, 0, 0);
+-- 阅读权限：游客看不到的、游客看得到的（刚好一样）、本来就在不公开的版块里的
+UPDATE pre_forum_thread SET readperm = 100 WHERE tid IN (3, 9);
+UPDATE pre_forum_thread SET readperm = 1 WHERE tid = 1;
 
 -- 分类：带颜色的、排在前面的、和别的重名的、别的版块的；第一个主题是"讨论"，子版块的主题记着别的版块的分类
 INSERT INTO pre_forum_threadclass (typeid, fid, name, displayorder, icon, moderators) VALUES
@@ -188,7 +201,8 @@ INSERT INTO pre_forum_post (pid, fid, tid, first, author, authorid, dateline, me
  (8, 3, 2, 0, '路人甲', 3, 1600002100, '@阿猫 你看 [color=red]红字[/color] [list][*]一[*]二[/list][hide=100]回帖才能看的地址[/hide]', 0, 0, 0, 0, 0, 0, 2),
  (9, 4, 3, 1, '阿猫', 1, 1600003000, '内部的事', 0, 0, 0, 0, 0, 0, 1),
  (10, 6, 4, 1, '阿猫', 1, 1600004000, '删掉的公告', -1, 0, 0, 0, 0, 0, 1),
- (11, 2, 6, 1, '夜猫子', 2, 1600005000, '草稿内容', -3, 0, 0, 0, 0, 0, 1);
+ (11, 2, 6, 1, '夜猫子', 2, 1600005000, '草稿内容', -3, 0, 0, 0, 0, 0, 1),
+ (14, 2, 9, 1, '阿猫', 1, 1600008000, '只给老会员看的', 0, 0, 0, 0, 0, 0, 1);
 INSERT INTO pre_forum_post_1 (pid, fid, tid, first, author, authorid, dateline, message, invisible, anonymous, htmlon, bbcodeoff, attachment, status, position) VALUES
  (12, 99, 7, 1, '沉睡者', 5, 1600006000, '在分表里 [b]不解析[/b]', 0, 0, 0, 1, 0, 0, 1),
  (13, 99, 7, 0, '游客', 0, 1600006100, '游客的回复', 0, 0, 0, 0, 0, 0, 2);

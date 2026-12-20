@@ -183,7 +183,7 @@ func TestImportDiscuz(t *testing.T) {
 	c := s.DB()
 
 	// 用户
-	if rep.Users != 7 || rep.NoPassword != 1 || rep.SkippedThreads != 2 || rep.SkippedPosts != 2 || rep.PlaceholderEmail != 1 || rep.Guest != "游客" {
+	if rep.Users != 7 || rep.NoPassword != 1 || rep.SkippedThreads != 3 || rep.SkippedPosts != 3 || rep.PlaceholderEmail != 1 || rep.Guest != "游客" {
 		t.Errorf("报告：%+v", rep)
 	}
 	if !slices.Equal(rep.Renamed, []string{"bob → bob-6"}) {
@@ -228,7 +228,7 @@ func TestImportDiscuz(t *testing.T) {
 	for _, b := range bs {
 		names = append(names, fmt.Sprintf("%d:%s:%s:%d", b.ID, b.Slug, b.Name, b.ThreadCount))
 	}
-	if want := []string{"6:f6:公告 & 通知:0", "2:f2:灌水乐园:1", "3:f3:子版块:1", "7:imported:旧帖:1"}; !slices.Equal(names, want) {
+	if want := []string{"6:f6:公告 & 通知:0", "2:f2:灌水乐园:1", "3:f3:子版块:1", "8:imported:旧帖:1"}; !slices.Equal(names, want) {
 		t.Errorf("版块：%v\n应为 %v", names, want)
 	}
 	// 主题分类变成版块标签，按原来的顺序，重名的并成一个
@@ -247,7 +247,8 @@ func TestImportDiscuz(t *testing.T) {
 	if b, _ := c.Board.Get(ctx, 2); b == nil || b.Description != "随便聊，什么都行" {
 		t.Errorf("版块介绍：%+v", b)
 	}
-	if !slices.Equal(rep.PrivateBoards, []string{"版主办公室", "隐藏版"}) {
+	// 设了阅读权限、游客看不到的主题也算在不公开的里面，不会跟着原来的版块变成公开的。
+	if !slices.Equal(rep.PrivateBoards, []string{"版主办公室", "隐藏版", "设了阅读权限的主题"}) {
 		t.Errorf("不公开的版块：%v", rep.PrivateBoards)
 	}
 
@@ -282,7 +283,7 @@ func TestImportDiscuz(t *testing.T) {
 	if t4, _ := c.Thread.Get(ctx, 4); t4.DeletedAt == nil {
 		t.Error("回收站里的主题应该是删了的")
 	}
-	if t7, _ := c.Thread.Get(ctx, 7); t7.BoardID != 7 {
+	if t7, _ := c.Thread.Get(ctx, 7); t7.BoardID != 8 {
 		t.Errorf("版块没了的主题放进了 %d", t7.BoardID)
 	}
 
@@ -504,7 +505,7 @@ func TestImportFlarum(t *testing.T) {
 	s, rep := importInto(t, src, Options{BaseURL: "https://forum.example.com"})
 	c := s.DB()
 
-	if rep.Users != 5 || rep.NoPassword != 1 || rep.PlaceholderEmail != 1 || rep.Guest != "游客" || rep.SkippedThreads != 1 || rep.Fallback != "旧帖" {
+	if rep.Users != 5 || rep.NoPassword != 1 || rep.PlaceholderEmail != 1 || rep.Guest != "游客" || rep.SkippedThreads != 3 || rep.Fallback != "旧帖" {
 		t.Errorf("报告：%+v", rep)
 	}
 	admin := login(t, s, "admin")
@@ -522,6 +523,11 @@ func TestImportFlarum(t *testing.T) {
 		t.Errorf("停用：%v %v", sus.BanKind, sus.BanUntil)
 	}
 
+	// 有一个标签不公开，整个讨论就不公开：次要标签也算，同时打了公开的标签也一样。
+	if !slices.Equal(rep.PrivateBoards, []string{"Secret", "Staff only"}) {
+		t.Errorf("不公开的版块：%v", rep.PrivateBoards)
+	}
+
 	// 版块：主标签、子标签跟在后面，受限的和次要标签不要，中文 slug 换成 f1
 	bs, err := c.Board.Query().Order(board.ByPosition()).All(ctx)
 	if err != nil {
@@ -531,7 +537,7 @@ func TestImportFlarum(t *testing.T) {
 	for _, b := range bs {
 		names = append(names, fmt.Sprintf("%d:%s:%s:%d", b.ID, b.Slug, b.Name, b.ThreadCount))
 	}
-	if want := []string{"1:f1:综合:1", "2:dev:Dev:0", "3:go:Go:1", "5:imported:旧帖:1"}; !slices.Equal(names, want) {
+	if want := []string{"1:f1:综合:1", "2:dev:Dev:0", "3:go:Go:1", "7:imported:旧帖:1"}; !slices.Equal(names, want) {
 		t.Errorf("版块：%v\n应为 %v", names, want)
 	}
 	if v, err := c.Setting.Query().Where(setting.Key(SlugsSetting)).Only(ctx); err != nil || v.Value != `{"综合":"f1"}` {
@@ -600,12 +606,21 @@ func TestImportAllBoards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	flarum, err := NewFlarum(ctx, loadFixture(t, "flarum"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, c := range []struct {
 		src     Source
 		private []string
 		section string
 		in      int
-	}{{discuz, []string{"版主办公室", "隐藏版"}, "综合区", 5}, {phpbb, []string{"Staff", "Locked room", "Never"}, "Category", 6}} {
+		threads map[int]string // 这些主题要在哪个版块里
+	}{
+		{discuz, []string{"版主办公室", "隐藏版", "设了阅读权限的主题"}, "综合区", 5, map[int]string{1: "灌水乐园", 3: "版主办公室", 7: "旧帖", 9: "设了阅读权限的主题"}},
+		{phpbb, []string{"Staff", "Locked room", "Never"}, "Category", 6, nil},
+		{flarum, []string{"Secret", "Staff only"}, "", 0, map[int]string{1: "综合", 2: "Go", 4: "Secret", 7: "Staff only", 8: "Secret"}},
+	} {
 		s, rep := importInto(t, c.src, Options{AllBoards: true})
 		if len(rep.PrivateBoards) != 0 {
 			t.Errorf("都导了，不该有没导的：%v", rep.PrivateBoards)
@@ -636,8 +651,14 @@ func TestImportAllBoards(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(secs) != 1 || secs[0].Name != c.section {
+		if c.section == "" && len(secs) != 0 || c.section != "" && (len(secs) != 1 || secs[0].Name != c.section) {
 			t.Errorf("分区：%v", secs)
+		}
+		for id, name := range c.threads {
+			th, err := s.DB().Thread.Query().Where(thread.ID(id)).WithBoard().Only(ctx)
+			if err != nil || th.Edges.Board.Name != name {
+				t.Errorf("主题 %d 该在 %s 里：%+v %v", id, name, th, err)
+			}
 		}
 		in := 0
 		for _, b := range bs {

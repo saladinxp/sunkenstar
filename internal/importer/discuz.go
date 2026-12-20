@@ -26,7 +26,15 @@ type Discuz struct {
 	position bool     // 楼层表有 position 列（X2.5 以后）
 	attach   bool     // 有附件表
 	classes  bool     // 有主题分类表，导成版块标签
+	readperm bool     // 主题能设阅读权限
+
+	readable int          // 游客的阅读权限：主题要求的比它高，游客就看不到
+	locked   int          // 装这些主题的版块（Boards 里加的），没有时是 0
+	forums   map[int]bool // 有哪些版块，值是不是不公开
 }
+
+// lockedBoard 是装"设了阅读权限的主题"的版块。阅读权限按用户组算，这边没有，放进原来的版块就谁都看得到了。
+const lockedBoard = "设了阅读权限的主题"
 
 // NewDiscuz 检查库里的表。prefix 为空时自己找。
 func NewDiscuz(ctx context.Context, db *sql.DB, prefix string, uc *sql.DB, ucPrefix string) (*Discuz, error) {
@@ -67,11 +75,18 @@ func NewDiscuz(ctx context.Context, db *sql.DB, prefix string, uc *sql.DB, ucPre
 	}
 	d.position = cols["position"]
 	d.attach = all[prefix+"forum_attachment"]
-	if all[prefix+"forum_threadclass"] {
-		if cols, err = columns(ctx, db, prefix+"forum_thread"); err != nil {
+	if cols, err = columns(ctx, db, prefix+"forum_thread"); err != nil {
+		return nil, err
+	}
+	d.classes = all[prefix+"forum_threadclass"] && cols["typeid"]
+	d.readperm = cols["readperm"]
+	if d.readperm && all[prefix+"common_usergroup_field"] {
+		err := each(ctx, db, "SELECT readaccess FROM "+d.t("common_usergroup_field")+" WHERE groupid = 7", func(r *sql.Rows) error {
+			return r.Scan(&d.readable)
+		})
+		if err != nil {
 			return nil, err
 		}
-		d.classes = cols["typeid"]
 	}
 	return d, nil
 }
@@ -250,6 +265,27 @@ func (d *Discuz) Boards(ctx context.Context) ([]Board, error) {
 			addForum(f, "", f.typ == "sub" && byID[f.fup].fid != 0 && private(byID[f.fup]))
 		}
 	}
+	d.forums, d.locked = map[int]bool{}, 0
+	last := 0
+	for _, x := range rows {
+		last = max(last, x.fid)
+	}
+	for _, b := range out {
+		d.forums[b.ID] = b.Private
+	}
+	if d.readperm {
+		n := 0
+		err := each(ctx, d.DB, "SELECT COUNT(*) FROM "+d.t("forum_thread")+" WHERE readperm > "+strconv.Itoa(d.readable), func(r *sql.Rows) error {
+			return r.Scan(&n)
+		})
+		if err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			d.locked = last + 1
+			out = append(out, Board{ID: d.locked, Name: lockedBoard, Private: true})
+		}
+	}
 	return out, nil
 }
 
@@ -258,15 +294,27 @@ func (d *Discuz) Threads(ctx context.Context, fn func(Thread) error) error {
 	if d.classes {
 		typ = "typeid"
 	}
-	return each(ctx, d.DB, "SELECT tid, fid, "+typ+", authorid, subject, dateline, displayorder, closed, digest, views FROM "+d.t("forum_thread")+" ORDER BY tid", func(r *sql.Rows) error {
+	perm := "0"
+	if d.readperm {
+		perm = "readperm"
+	}
+	return each(ctx, d.DB, "SELECT tid, fid, "+typ+", authorid, subject, dateline, displayorder, closed, digest, views, "+perm+" FROM "+d.t("forum_thread")+" ORDER BY tid", func(r *sql.Rows) error {
 		var t Thread
 		var dateline int64
-		var order, closed, digest int
-		if err := r.Scan(&t.ID, &t.BoardID, &t.Tag, &t.AuthorID, &t.Title, &dateline, &order, &closed, &digest, &t.Views); err != nil {
+		var order, closed, digest, perm int
+		if err := r.Scan(&t.ID, &t.BoardID, &t.Tag, &t.AuthorID, &t.Title, &dateline, &order, &closed, &digest, &t.Views, &perm); err != nil {
 			return err
 		}
 		if order == -4 || closed > 1 {
 			return nil // 草稿；移动以后留下的跳转（closed 是新主题的 ID）
+		}
+		if private, ok := d.forums[t.BoardID]; !ok {
+			t.BoardID = 0 // 版块没了，编号可能正好和 d.locked 一样
+		} else if private {
+			perm = 0 // 本来就在不公开的版块里
+		}
+		if d.locked > 0 && perm > d.readable {
+			t.BoardID, t.Tag = d.locked, 0
 		}
 		t.Title = html.UnescapeString(t.Title)
 		t.Created = unix(dateline)
