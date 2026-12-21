@@ -132,7 +132,7 @@ func NewSetup(cfg *config.Config, log *slog.Logger, opt SetupOptions) (*Setup, e
 	h = securityHeaders(h)
 	h = logRequests(log, h)
 	h = withClientInfo(cfg.TrustedProxies, cfg.HTTPS, h)
-	s.handler = withBasePath(cfg.BasePath(), h)
+	s.handler = withCompress(withBasePath(cfg.BasePath(), h))
 	return s, nil
 }
 

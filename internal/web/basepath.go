@@ -149,7 +149,7 @@ func (w *basePathWriter) WriteHeader(code int) {
 		}
 		h["Set-Cookie"] = fixed
 	}
-	// 压缩过的正文（论坛现在不压缩，以后加了也不会把压缩的字节当 HTML 改坏）原样发出去。
+	// 已经压缩过的正文原样发出去，不把压缩的字节当 HTML 改坏。网页是在外面那层压的，到这里还没压。
 	enc := h.Get("Content-Encoding")
 	if strings.HasPrefix(h.Get("Content-Type"), "text/html") && (enc == "" || enc == "identity") && !w.head && code != http.StatusNoContent && code != http.StatusNotModified {
 		w.html, w.status = true, code

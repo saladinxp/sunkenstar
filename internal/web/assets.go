@@ -84,6 +84,8 @@ func (a *assets) handler() http.Handler {
 		} else {
 			w.Header().Set("Cache-Control", "public, max-age=3600")
 		}
-		files.ServeHTTP(w, r)
+		if !a.sendGzipped(w, r) {
+			files.ServeHTTP(w, r)
+		}
 	}))
 }

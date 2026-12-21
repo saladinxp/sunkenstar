@@ -256,9 +256,9 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		s.errorPage(w, r, http.StatusForbidden)
 	}))
 
-	// 中间件从外到内：子路径（去掉、加上前缀）→ 恢复 panic → 真实 IP → 日志 → 安全响应头 → 跨站防护 → 语言 →
+	// 中间件从外到内：压缩 → 子路径（去掉、加上前缀）→ 恢复 panic → 真实 IP → 日志 → 安全响应头 → 跨站防护 → 语言 →
 	// 搬家（冻结、跳转）→ 登录用户 → 访问统计 → 封掉的 IP → 关站维护 → 路由。真实 IP 要放在日志外面，日志才记得到访客的 IP。
-	// 子路径放在最外面：里面的一切（日志、令牌打码、路由）看到的都是根路径的写法。
+	// 子路径放在外面：里面的一切（日志、令牌打码、路由）看到的都是根路径的写法。压缩在它外面，它要改没压过的 HTML。
 	mux := s.routes()
 	if err := checkBasePath(mux, s.base); err != nil {
 		return nil, err
@@ -276,7 +276,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	h = s.logRequests(h)
 	h = s.withClientInfo(h)
 	h = s.recoverPanics(h)
-	s.handler = withBasePath(s.base, h)
+	s.handler = withCompress(withBasePath(s.base, h))
 	return s, nil
 }
 

@@ -34,6 +34,8 @@ server {
         # 程序每 25 秒发一次心跳，读超时不能小于 30 秒
         proxy_buffering off;
         proxy_read_timeout 1h;
+
+        # 网页、样式和脚本论坛自己会压缩，这里不用开 gzip；全局开着的也不要紧，压过的会原样转发
     }
 
     # 装在子路径下（比如 https://example.com/forum/，域名根上是别的网站）时，上面的 location / 换成下面这段，
