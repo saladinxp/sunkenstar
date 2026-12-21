@@ -633,6 +633,12 @@ templ tideList(p Page, d ListData) {
 			@Pager(listPrev(d), listNext(d), "")
 		</div>
 		<aside class="tide-side">
+			if p.User == nil {
+				<a class="btn btn-primary btn-block tide-post" href={ d.postURL() }>
+					<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
+					{ i18n.T(ctx, "nav.new") }
+				</a>
+			}
 			<section class="tide-panel tide-side-sec tide-side-boards">
 				<h2>{ i18n.T(ctx, "sidebar.boards") }</h2>
 				<nav class="tide-boards">

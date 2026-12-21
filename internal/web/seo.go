@@ -134,7 +134,7 @@ func (s *Server) feedHead(r *http.Request, page, title string) views.FeedHead {
 	site, _ := s.siteURL(r)
 	return views.FeedHead{
 		Origin: strings.TrimRight(site, "/"), Self: r.URL.Path, Page: page,
-		Title: title, Version: version.Version,
+		Title: title, Version: version.Version, Icon: s.siteIcon(r.Context()).url,
 	}
 }
 

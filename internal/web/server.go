@@ -82,6 +82,9 @@ type Server struct {
 
 	mailNow atomic.Pointer[mailConn]            // 现在用的发信设置，在后台改了就整个换掉（见 mailset.go）
 	siteNow atomic.Pointer[config.SiteSettings] // 站名和默认外观，同 mailNow（见 siteset.go）
+	lights  map[string]theme.Light              // 自带的几套配色白天的颜色（见 look.go 的 light）
+	iconSVG string                              // 默认配色的站标，static/favicon.svg
+	iconNow atomic.Pointer[siteIcon]            // 上次给站标换好的颜色，每打开一页都要用
 	confMu  sync.Mutex                          // 在后台改配置文件一次一个：都是读出来改几行再写回去
 	lookMu  sync.Mutex                          // 改外观（颜色、logo、自定义样式）也一次一个：几样存在一起
 	mailWG  sync.WaitGroup
@@ -150,6 +153,11 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		})
 	}
 
+	lights, icon, err := a.colors()
+	if err != nil {
+		return nil, err
+	}
+
 	liveKey := make([]byte, 32)
 	if _, err := rand.Read(liveKey); err != nil {
 		return nil, err
@@ -163,6 +171,8 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		bak:          bak,
 		log:          log,
 		assets:       a,
+		lights:       lights,
+		iconSVG:      icon,
 		postLimit:    newUserLimiter(rate.Every(3*time.Second), 6),
 		reactLimit:   newUserLimiter(rate.Every(300*time.Millisecond), 20),
 		authLimit:    newLimiter(rate.Every(10*time.Second), 6),

@@ -49,6 +49,7 @@ func TestRandomThreadJump(t *testing.T) {
 		}
 	}
 
+	e.wear(guest, "muse") // 按钮在缪斯的首屏上
 	if _, page := e.do(guest, "GET", "/", nil, nil); !strings.Contains(page, `href="/random" rel="nofollow"`) {
 		t.Fatal("首页的“随便逛逛”应该指向 /random")
 	}

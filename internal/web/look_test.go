@@ -147,7 +147,7 @@ func TestLogoAndCSS(t *testing.T) {
 	expect(t, res, http.StatusSeeOther)
 	_, html := e.do(guest, "GET", "/", nil, nil)
 	_, after, ok := strings.Cut(html, `<img class="site-logo" src="`)
-	if !ok || !strings.Contains(html, `class="brand brand-only"`) || !strings.Contains(html, `rel="apple-touch-icon"`) || strings.Contains(html, "favicon.svg") {
+	if !ok || !strings.Contains(html, `class="brand brand-only"`) || !strings.Contains(html, `rel="apple-touch-icon"`) || strings.Contains(html, "/site/icon.svg") {
 		t.Fatal("首页应该用上 logo 和图标")
 	}
 	link, _, _ := strings.Cut(after, `"`)
@@ -200,7 +200,7 @@ func TestLogoAndCSS(t *testing.T) {
 	// 都去掉。
 	e.sendParts(admin, "/admin/site/logo", map[string]string{"logo_off": "1", "icon_off": "1", "logo_only": "1"}, nil)
 	e.do(admin, "POST", "/admin/site/css", url.Values{"css": {" "}}, nil)
-	if _, html = e.do(guest, "GET", "/", nil, nil); strings.Contains(html, "site-logo") || strings.Contains(html, "brand-only") || strings.Contains(html, "/site/style.css") || !strings.Contains(html, "favicon.svg") {
+	if _, html = e.do(guest, "GET", "/", nil, nil); strings.Contains(html, "site-logo") || strings.Contains(html, "brand-only") || strings.Contains(html, "/site/style.css") || !strings.Contains(html, "/site/icon.svg") {
 		t.Fatal("应该回到沉星自己的")
 	}
 }

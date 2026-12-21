@@ -78,6 +78,7 @@ func TestCheckinAndTitles(t *testing.T) {
 		t.Fatal(err)
 	}
 	tp := "/t/" + strconv.Itoa(th.ID)
+	e.wear(guest, "muse") // 右栏有楼主那张卡
 	if _, page = e.do(guest, "GET", tp, nil, nil); !strings.Contains(page, `title="Lv1 沉星 · 10 经验">Lv1</span>`) || !strings.Contains(page, "楼主 · Lv1 沉星") {
 		t.Fatal("帖子页应该显示等级")
 	}

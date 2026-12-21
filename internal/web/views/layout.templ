@@ -55,6 +55,8 @@ templ Layout(p Page) {
 			if p.Look.Icon != "" {
 				<link rel="icon" href={ p.Look.Icon }/>
 				<link rel="apple-touch-icon" href={ p.Look.Icon }/>
+			} else if p.IconURL != "" {
+				<link rel="icon" href={ p.IconURL } type="image/svg+xml"/>
 			} else {
 				<link rel="icon" href={ AssetURL("favicon.svg") } type="image/svg+xml"/>
 			}

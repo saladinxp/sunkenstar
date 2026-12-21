@@ -4,9 +4,12 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"strings"
+
+	"sunkenstar/internal/theme"
 )
 
 // 静态资源打包进程序，部署时只有一个文件。
@@ -46,6 +49,27 @@ func (a *assets) url(name string) string {
 		return "/static/" + name + "?v=" + h
 	}
 	return "/static/" + name
+}
+
+// colors 从 app.css 里读出自带的几套配色白天的颜色，再带上默认配色的站标：邮件和标签上的小图标用（见 look.go）。
+func (a *assets) colors() (map[string]theme.Light, string, error) {
+	css, err := fs.ReadFile(a.fs, "app.css")
+	if err != nil {
+		return nil, "", err
+	}
+	icon, err := fs.ReadFile(a.fs, "favicon.svg")
+	if err != nil {
+		return nil, "", err
+	}
+	lights := map[string]theme.Light{}
+	for _, name := range theme.Names {
+		l, ok := theme.ParseLight(string(css), name)
+		if !ok {
+			return nil, "", fmt.Errorf("app.css 里配色 %s 不全", name)
+		}
+		lights[name] = l
+	}
+	return lights, string(icon), nil
 }
 
 func (a *assets) handler() http.Handler {

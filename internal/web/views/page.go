@@ -77,6 +77,7 @@ type Page struct {
 	Look     forum.Look
 	ColorCSS string          // 自选颜色的样式地址，没选过是空的
 	StyleCSS string          // 自定义样式的地址，没写过是空的
+	IconURL  string          // 没传网站图标时，跟着站点配色的站标的地址；安装向导里是空的，用 favicon.svg
 	NoStyle  bool            // 这一页不加载自定义样式：在后台改它的那一页，写坏了也改得回来
 	Links    forum.SiteLinks // 导航、页脚加的链接，备案号，友情链接
 	Notice   *forum.Notice   // 现在要显示的公告

@@ -1,4 +1,4 @@
-/* 沉星 · 潮汐风格
+/* 沉星 · 潮汐风格（默认）
    通用的论坛布局：页头直接放搜索框，左边一张列表卡片（"回复""最后回复"两列），右边版块和社区概况。
    盖楼、追最新回复用的，所以"谁最后回的、多久了"单独占一列。
    冰蓝和青碧是海水的颜色，别的配色底色是中性的，只带一点主题色。
@@ -308,7 +308,7 @@ a.av:hover { color: var(--accent); }
 .ts-head svg { color: var(--accent); }
 .ts-n { color: var(--ink-3); font-size: 13px; font-weight: 400; }
 .tide-people .av-stack { gap: 5px; }
-.tide-people .btn-block { gap: 7px; }
+.tide-people .btn-block, .tide-post { gap: 7px; }
 
 /* 楼层深度尺：1 楼在水面，最新一层在最深处；框出这一页，圆点是楼主说话的楼层 */
 .tide-ruler { display: grid; grid-template-columns: 12px minmax(0, 1fr); grid-template-rows: auto minmax(88px, 1fr) auto; column-gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; }
@@ -381,7 +381,7 @@ a.av:hover { color: var(--accent); }
   .tide-grid, .tide-grid.with-checkin { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 14px; }
   .with-checkin > .tide-checkin, .with-checkin > .tide-main, .with-checkin > .tide-side { grid-column: auto; grid-row: auto; }
   /* 窄屏：签到卡收成一条放在列表上面，本周热议放在列表下面；版块在列表上面那排按钮里，社区概况不显示 */
-  .tide-side-boards, .tide-side-stats { display: none; }
+  .tide-post, .tide-side-boards, .tide-side-stats { display: none; }
   /* 页头不放签到按钮：首页和版块页列表上面就是签到条，页头再放一个是重复的，手机页头也挤 */
   .checkin-slot { display: none; }
   .tide-checkin { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 14px; padding: 12px 16px; }

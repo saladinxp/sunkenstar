@@ -77,7 +77,7 @@ func TestPacks(t *testing.T) {
 
 	// 菜单里有，没选的人不加载
 	_, html = e.do(guest, "GET", "/", nil, nil)
-	contains(t, "菜单里有", html, `/skin/`+id, `data-skin="muse"`)
+	contains(t, "菜单里有", html, `/skin/`+id, `data-skin="tide"`)
 	if packLinkRe.MatchString(html) {
 		t.Error("没选的人不该加载")
 	}

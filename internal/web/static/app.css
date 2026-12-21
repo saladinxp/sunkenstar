@@ -17,7 +17,7 @@
 /* ---------- 配色 ----------
    每套配色都有 --l-*（白天）和 --d-*（黑夜）两组颜色，下面再按 data-mode 选用。 */
 
-/* 玫瑰金：博客 HUD 的玫瑰金（默认） */
+/* 玫瑰金：博客 HUD 的玫瑰金 */
 :root, [data-theme="rose"] {
   --l-bg: #f7efec; --l-glow-a: rgba(223, 165, 143, .28); --l-glow-b: rgba(154, 78, 88, .10);
   --l-card: #fffaf8; --l-soft: #fbf3f0; --l-line: rgba(122, 64, 62, .17);
@@ -30,7 +30,7 @@
   --d-accent: #f0bfae; --d-accent-2: #dfa58f; --d-on-accent: #24131a;
 }
 
-/* 冰蓝：博客 HUD 的冰蓝 */
+/* 冰蓝：博客 HUD 的冰蓝（默认） */
 [data-theme="ice"] {
   --l-bg: #e8eff6; --l-glow-a: rgba(126, 184, 224, .32); --l-glow-b: rgba(59, 133, 187, .10);
   --l-card: #fbfdff; --l-soft: #f0f5fa; --l-line: rgba(60, 100, 140, .18);

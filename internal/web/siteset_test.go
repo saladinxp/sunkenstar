@@ -35,12 +35,12 @@ func TestSiteSettings(t *testing.T) {
 	}
 
 	_, html := e.do(guest, "GET", "/", nil, nil) // 存进游客的缓存
-	if !strings.Contains(html, `data-skin="muse" data-theme="rose"`) {
-		t.Fatal("默认是缪斯、玫瑰金")
+	if !strings.Contains(html, `data-skin="tide" data-theme="ice"`) {
+		t.Fatal("默认是潮汐、冰蓝")
 	}
 	res, html := e.do(admin, "GET", "/admin/site", nil, nil)
 	expect(t, res, http.StatusOK)
-	if !strings.Contains(html, `value="rose" checked`) || !strings.Contains(html, `value="muse" checked`) {
+	if !strings.Contains(html, `value="ice" checked`) || !strings.Contains(html, `value="tide" checked`) {
 		t.Fatal("应该选中现在的外观")
 	}
 

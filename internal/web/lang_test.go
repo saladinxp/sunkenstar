@@ -10,6 +10,7 @@ import (
 func TestTraditionalChinese(t *testing.T) {
 	e, admin := confEnv(t, "--lang", "zh-TW")
 	guest := e.client(false)
+	e.wear(guest, "muse") // 首页上写着版块简介的是缪斯
 	_, html := e.do(guest, "GET", "/", nil, nil)
 	contains(t, "默认语言", html, `<html lang="zh-TW"`, "閒聊灌水", "瓜田裡的大事小事", "登入", `class="on" hreflang="zh-TW">繁體中文`, `hreflang="zh-CN">简体中文`)
 

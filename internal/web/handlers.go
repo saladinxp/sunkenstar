@@ -36,6 +36,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /favicon.ico", s.favicon)
 	mux.HandleFunc("GET /site/color.css", s.siteColor)
 	mux.HandleFunc("GET /site/style.css", s.siteStyle)
+	mux.HandleFunc("GET /site/icon.svg", s.iconSVGFile)
 	mux.HandleFunc("GET /site/pack/{file}", s.packCSS)
 	mux.HandleFunc("POST /notice/close", s.noticeClose)
 	mux.HandleFunc("GET /robots.txt", s.robots)

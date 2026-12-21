@@ -33,6 +33,7 @@ func TestFeaturedPages(t *testing.T) {
 	modPath := threadPath + "/mod"
 
 	// 还没有精华：标签在，列表空着时说是版主加的。
+	e.wear(guest, "muse")
 	_, page := e.do(guest, "GET", "/", nil, nil)
 	contains(t, "首页的排序标签", page, `href="/?sort=featured"`, ">精华</a>")
 	_, page = e.do(guest, "GET", "/?sort=featured", nil, nil)

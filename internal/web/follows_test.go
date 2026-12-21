@@ -137,6 +137,7 @@ func TestFollowPages(t *testing.T) {
 	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/login?next=%2F%3Fsort%3Dfollow" {
 		t.Fatalf("游客看关注标签应去登录，得到 %d %s", res.StatusCode, res.Header.Get("Location"))
 	}
+	e.wear(alice, "clean") // 潮汐的右栏还有本周热议，里面什么帖子都可能有
 	_, html = e.do(alice, "GET", "/?sort=follow", nil, nil)
 	contains(t, "alice 的关注标签", html, "bob 的新主题")
 	if strings.Contains(html, "alice 的主题") {

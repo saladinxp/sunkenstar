@@ -123,6 +123,15 @@ func (e *env) client(follow bool) *http.Client {
 	return c
 }
 
+// wear 让 c 用一种风格看：测某种风格自己的版面时明说，不靠默认的是哪一种。
+func (e *env) wear(c *http.Client, skin string) {
+	e.t.Helper()
+	res, _ := e.do(c, "GET", "/skin/"+skin+"?next=/login", nil, nil)
+	if res.StatusCode >= 400 {
+		e.t.Fatalf("换成 %s 风格：%d", skin, res.StatusCode)
+	}
+}
+
 func (e *env) do(c *http.Client, method, path string, form url.Values, headers map[string]string) (*http.Response, string) {
 	e.t.Helper()
 	var body io.Reader
@@ -213,6 +222,7 @@ func TestForumFlow(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	c := e.client(true)
+	e.wear(c, "muse") // 下面看的是缪斯的版面，潮汐的另外换过去看
 
 	// 注册：第一个用户自动成为管理员，注册完直接登录。
 	res, _ := e.do(c, "POST", "/register", url.Values{
@@ -369,9 +379,14 @@ func TestThemeSwitch(t *testing.T) {
 
 	res, html := e.do(c, "GET", "/", nil, nil)
 	expect(t, res, 200)
-	if !strings.Contains(html, `data-skin="muse"`) || !strings.Contains(html, `data-theme="rose"`) || !strings.Contains(html, `data-mode="auto"`) {
-		t.Fatal("默认应是缪斯风格、玫瑰金配色、跟随系统")
+	if !strings.Contains(html, `data-skin="tide"`) || !strings.Contains(html, `data-theme="ice"`) || !strings.Contains(html, `data-mode="auto"`) {
+		t.Fatal("默认应是潮汐风格、冰蓝配色、跟随系统")
 	}
+	if !strings.Contains(html, "skin-tide.css") || !strings.Contains(html, `class="tide-grid"`) {
+		t.Fatal("潮汐风格应加载 skin-tide.css 并显示潮汐的首页")
+	}
+	res, html = e.do(c, "GET", "/skin/muse?next=/", nil, nil)
+	expect(t, res, 200)
 	if !strings.Contains(html, "skin-muse.css") || !strings.Contains(html, `class="m-hero"`) {
 		t.Fatal("缪斯风格应加载 skin-muse.css 并显示状态栏欢迎区")
 	}
@@ -532,6 +547,7 @@ func TestBoardHeroAndActs(t *testing.T) {
 	boardPath := "/b/" + boards[0].Slug
 
 	// 缪斯：首页有"主题列表"小节标题，版块页没有，换成版块头里的数字和发帖按钮。
+	e.wear(c, "muse")
 	_, html := e.do(c, "GET", "/", nil, nil)
 	if !strings.Contains(html, `class="sec-head"`) {
 		t.Fatal("缪斯首页应有主题列表小节标题")
@@ -594,6 +610,7 @@ func TestTideSkin(t *testing.T) {
 	}
 
 	// 别的风格不查楼主发言的楼层，也没有深度尺。
+	e.wear(c, "muse")
 	_, html := e.do(c, "GET", threadPath, nil, nil)
 	if strings.Contains(html, `class="tide-ruler"`) {
 		t.Fatal("缪斯风格不应有楼层深度尺")
@@ -665,6 +682,7 @@ func TestTideSidebar(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	c := e.client(true)
+	e.wear(c, "muse") // 注册完会回首页：潮汐的首页这时就把空的本周热议存一分钟
 	res, _ := e.do(c, "POST", "/register", url.Values{
 		"username": {"阿猫"}, "email": {"cat@example.com"}, "password": {"correct horse"},
 	}, nil)
@@ -681,7 +699,7 @@ func TestTideSidebar(t *testing.T) {
 	res, _ = e.do(c, "POST", threadPath+"/reply", url.Values{"body": {"二楼"}, "page": {"1"}}, nil)
 	expect(t, res, 200)
 
-	// 缪斯风格（默认）没有签到卡和本周热议。
+	// 缪斯风格没有签到卡和本周热议。
 	_, html := e.do(c, "GET", "/", nil, nil)
 	if strings.Contains(html, `id="tide-checkin"`) || strings.Contains(html, `class="tide-hot"`) {
 		t.Fatal("缪斯风格不应有签到卡和本周热议")
@@ -718,6 +736,12 @@ func TestTideSidebar(t *testing.T) {
 	_, html = e.do(guest, "GET", "/skin/tide?next=/b/"+boards[0].Slug, nil, nil)
 	if strings.Contains(html, `id="tide-checkin"`) || !strings.Contains(html, `class="tide-hot"`) || !strings.Contains(html, `<div class="tide-grid">`) {
 		t.Fatal("游客没有签到卡，但能看到本周热议")
+	}
+	if !strings.Contains(html, `<a class="btn btn-primary btn-block tide-post" href="/new?board=`+boards[0].Slug+`">`) {
+		t.Fatal("游客的右栏最上面应该有发新帖，去登录以后接着写")
+	}
+	if _, html = e.do(c, "GET", "/", nil, nil); strings.Contains(html, "tide-post") {
+		t.Fatal("登录以后发新帖在页头，右栏不再放")
 	}
 
 	// 在卡上签到：回一张新卡（已签到、刚签到的提示），顺便拿掉页头的按钮。

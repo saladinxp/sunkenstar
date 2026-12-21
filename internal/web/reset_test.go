@@ -94,6 +94,9 @@ func TestResetFlow(t *testing.T) {
 	if p.Subject != "重置你在 沉星 的密码" || !strings.Contains(p.Text, "alice，你好") || strings.Contains(p.Text, "evil.example") {
 		t.Fatalf("找回密码的邮件不对：%s\n%s", p.Subject, p.Text)
 	}
+	if !strings.Contains(p.HTML, "background:#3679aa;color:#ffffff;") || strings.Contains(p.HTML, "ZgotmplZ") {
+		t.Fatalf("按钮应该是站点配色（默认冰蓝）的颜色：\n%s", p.HTML)
+	}
 	if from, _ := p.Header.AddressList("From"); len(from) != 1 || from[0].Name != "沉星" {
 		t.Fatalf("发件人没写名字时应该用站名：%v", from)
 	}

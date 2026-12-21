@@ -75,6 +75,7 @@ type FeedHead struct {
 	Title    string
 	Subtitle string
 	Version  string
+	Icon     string // 站标的站内路径
 }
 
 func (h FeedHead) atom(ctx context.Context) *Atom {
@@ -88,7 +89,7 @@ func (h FeedHead) atom(ctx context.Context) *Atom {
 			{Rel: "alternate", Type: "text/html", Href: h.Origin + h.Page},
 		},
 		Generator: atomGen{Name: "SunkenStar", Version: h.Version},
-		Icon:      h.Origin + AssetURL("favicon.svg"),
+		Icon:      h.Origin + h.Icon,
 	}
 }
 

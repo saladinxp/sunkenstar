@@ -10,6 +10,7 @@ import (
 
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/mail"
+	"sunkenstar/internal/theme"
 )
 
 // mailBody 是一封通知邮件的内容：称呼、几段话、一个按钮、按钮下面的几段话。
@@ -28,11 +29,13 @@ type mailBody struct {
 	After    []string
 	Footer   string
 
+	Color theme.Light // 跟着站点的默认配色
+
 	Items            []string // 几段话下面的清单
 	OffText, OffLink string   // 最下面的退订，只有提醒邮件有
 }
 
-// 邮件里只能用内联样式。配色取默认的玫瑰配色，浅色，深色模式的邮箱客户端会自己处理。
+// 邮件里只能用内联样式。颜色跟着站点的默认配色，用浅色的那套，深色模式的邮箱客户端会自己处理。
 var mailHTML = template.Must(template.New("mail").Parse(`<!DOCTYPE html>
 <html lang="{{.Lang}}">
 <head>
@@ -40,20 +43,20 @@ var mailHTML = template.Must(template.New("mail").Parse(`<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Subject}}</title>
 </head>
-<body style="margin:0;padding:0;background:#f7efec;">
-<div style="max-width:520px;margin:0 auto;padding:32px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',Roboto,sans-serif;color:#2d1b1e;font-size:15px;line-height:1.75;">
-<p style="margin:0 0 16px;font-size:14px;font-weight:700;letter-spacing:.12em;color:#9a4e58;">{{.Site}}</p>
-<div style="background:#fffaf8;border:1px solid #ead8d3;border-radius:14px;padding:26px 24px;">
+<body style="margin:0;padding:0;background:{{.Color.Bg}};">
+<div style="max-width:520px;margin:0 auto;padding:32px 18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',Roboto,sans-serif;color:{{.Color.Ink}};font-size:15px;line-height:1.75;">
+<p style="margin:0 0 16px;font-size:14px;font-weight:700;letter-spacing:.12em;color:{{.Color.Accent}};">{{.Site}}</p>
+<div style="background:{{.Color.Card}};border:1px solid {{.Color.Line}};border-radius:14px;padding:26px 24px;">
 <p style="margin:0 0 14px;">{{.Hello}}</p>
 {{range .Paras}}<p style="margin:0 0 14px;">{{.}}</p>
 {{end}}{{if .Items}}<ul style="margin:0 0 14px;padding:0 0 0 20px;">
 {{range .Items}}<li style="margin:0 0 6px;overflow-wrap:anywhere;">{{.}}</li>
 {{end}}</ul>
-{{end}}{{if .Link}}<p style="margin:22px 0;"><a href="{{.Link}}" style="display:inline-block;background:#9a4e58;color:#fffaf8;text-decoration:none;padding:11px 24px;border-radius:9px;font-weight:600;">{{.Button}}</a></p>
-<p style="margin:0 0 14px;font-size:13px;color:#8a6d6f;">{{.LinkHint}}<br><a href="{{.Link}}" style="color:#9a4e58;word-break:break-all;">{{.Link}}</a></p>
-{{end}}{{range .After}}<p style="margin:0 0 14px;color:#6e5053;">{{.}}</p>
+{{end}}{{if .Link}}<p style="margin:22px 0;"><a href="{{.Link}}" style="display:inline-block;background:{{.Color.Accent}};color:{{.Color.OnAccent}};text-decoration:none;padding:11px 24px;border-radius:9px;font-weight:600;">{{.Button}}</a></p>
+<p style="margin:0 0 14px;font-size:13px;color:{{.Color.Ink3}};">{{.LinkHint}}<br><a href="{{.Link}}" style="color:{{.Color.Accent}};word-break:break-all;">{{.Link}}</a></p>
+{{end}}{{range .After}}<p style="margin:0 0 14px;color:{{$.Color.Ink2}};">{{.}}</p>
 {{end}}</div>
-<p style="margin:16px 4px 0;font-size:12px;color:#8a6d6f;">{{.Footer}} · <a href="{{.SiteURL}}" style="color:#8a6d6f;">{{.SiteHost}}</a>{{if .OffLink}}<br><a href="{{.OffLink}}" style="color:#8a6d6f;">{{.OffText}}</a>{{end}}</p>
+<p style="margin:16px 4px 0;font-size:12px;color:{{.Color.Ink3}};">{{.Footer}} · <a href="{{.SiteURL}}" style="color:{{.Color.Ink3}};">{{.SiteHost}}</a>{{if .OffLink}}<br><a href="{{.OffLink}}" style="color:{{.Color.Ink3}};">{{.OffText}}</a>{{end}}</p>
 </div>
 </body>
 </html>
@@ -95,6 +98,7 @@ func (s *Server) newMail(ctx context.Context, name, subjectKey string) mailBody 
 		host = u.Host
 	}
 	return mailBody{
+		Color:    s.light(ctx),
 		Lang:     i18n.Lang(ctx),
 		Subject:  i18n.T(ctx, subjectKey, site),
 		Site:     site,

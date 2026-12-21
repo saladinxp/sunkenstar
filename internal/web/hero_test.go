@@ -51,6 +51,7 @@ func TestHeroArtAdmin(t *testing.T) {
 	guest := e.client(true)
 
 	// 还没放插画：首屏是默认的星和刻度，管理页能选文件。
+	e.wear(guest, "muse")
 	_, page := e.do(guest, "GET", "/", nil, nil)
 	if !strings.Contains(page, `class="m-hero"`) || !strings.Contains(page, `class="m-art"`) || strings.Contains(page, "m-illust") {
 		t.Fatal("没设置插画时首屏应该是默认的图案")

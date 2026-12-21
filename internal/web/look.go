@@ -36,6 +36,9 @@ func (s *Server) look(ctx context.Context) forum.Look {
 func (s *Server) dressUp(r *http.Request, p *views.Page) {
 	ctx := r.Context()
 	p.Look = s.look(ctx)
+	if p.Look.Icon == "" {
+		p.IconURL = s.siteIcon(ctx).url
+	}
 	if p.Look.Color != "" {
 		p.ColorCSS = colorURL(p.Look.Color)
 	}
@@ -91,23 +94,65 @@ func (s *Server) siteStyle(w http.ResponseWriter, r *http.Request) {
 }
 
 func sendCSS(w http.ResponseWriter, css string, forever bool) {
-	w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	sendText(w, "text/css; charset=utf-8", css, forever)
+}
+
+func sendText(w http.ResponseWriter, kind, body string, forever bool) {
+	w.Header().Set("Content-Type", kind)
 	if forever {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
 	}
-	_, _ = io.WriteString(w, css)
+	_, _ = io.WriteString(w, body)
 }
 
 // favicon 是有的浏览器和爬虫直接来要的 /favicon.ico。
 func (s *Server) favicon(w http.ResponseWriter, r *http.Request) {
 	to := s.look(r.Context()).Icon
 	if to == "" {
-		to = s.assets.url("favicon.svg")
+		to = s.siteIcon(r.Context()).url
 	}
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	http.Redirect(w, r, to, http.StatusFound)
+}
+
+// light 是站点默认配色白天的颜色，邮件和标签上的小图标用。不看访客自己选的配色。
+func (s *Server) light(ctx context.Context) theme.Light {
+	if c := s.look(ctx).Color; c != "" {
+		if l, ok := theme.ParseLight(theme.CustomCSS(c), theme.Custom); ok {
+			return l
+		}
+	}
+	if l, ok := s.lights[s.site().Theme]; ok {
+		return l
+	}
+	return s.lights[theme.Default]
+}
+
+// siteIcon 是没传网站图标时标签上的那个站标：static/favicon.svg 画的是默认配色，换成站点配色的颜色。
+type siteIcon struct {
+	color theme.Light
+	svg   string
+	url   string // 带版本号，跟着颜色变
+}
+
+func (s *Server) siteIcon(ctx context.Context) *siteIcon {
+	to := s.light(ctx)
+	if p := s.iconNow.Load(); p != nil && p.color == to {
+		return p
+	}
+	from := s.lights[theme.Default]
+	svg := strings.NewReplacer(from.Accent, to.Accent, from.Sea, to.Sea, from.OnAccent, to.OnAccent).Replace(s.iconSVG)
+	p := &siteIcon{color: to, svg: svg, url: "/site/icon.svg?v=" + cssVersion(svg)}
+	s.iconNow.Store(p)
+	return p
+}
+
+// iconSVGFile 是那个站标 GET /site/icon.svg。版本号对得上才让人长期存着，同自定义样式。
+func (s *Server) iconSVGFile(w http.ResponseWriter, r *http.Request) {
+	p := s.siteIcon(r.Context())
+	sendText(w, "image/svg+xml", p.svg, r.URL.Query().Get("v") == cssVersion(p.svg))
 }
 
 // lookLogo 保存 logo 和网站图标 POST /admin/site/logo。表单按顺序一段一段读，图片不存成临时文件。
