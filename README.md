@@ -10,7 +10,7 @@
 |---|---|
 | ![缪斯风格，玫瑰金配色](docs/screenshots/muse.webp) | ![纳米风格，星云配色的黑夜](docs/screenshots/nano.webp) |
 | 首屏是一扇舷窗，外面停着星舰，放上自己的立绘最好看 | 一排两张的大卡片，视频和图片亮出封面，别的配一颗星球 |
-| **简约**：安静看帖 | **潮汐**：盖楼，追最新回复 |
+| **简约**：安静看帖 | **潮汐**（默认）：盖楼，追最新回复 |
 | ![简约风格，冰蓝配色](docs/screenshots/clean.webp) | ![潮汐风格，青碧配色](docs/screenshots/tide.webp) |
 | 左边版块，右边一列标题，帖子页字大、行松 | 谁最后回的、多久没人回，每一行都看得到 |
 
@@ -310,8 +310,8 @@ docker build -t sunkenstar .
 | `SUNKENSTAR_SITE_NAME` / `SUNKENSTAR_SITE_DESC` | | 站名和简介，留空按语言显示默认值 |
 | `SUNKENSTAR_LANG` | `zh-CN` | 默认语言：`zh-CN`、`zh-TW`（繁体）或 `en` |
 | `SUNKENSTAR_TIMEZONE` | 服务器的时区 | 站点时区，比如 `Asia/Shanghai`；签到和"每天的经验上限"按它换日，[发言时段](#发言时段)按它算几点（Docker Compose 里默认 `Asia/Shanghai`） |
-| `SUNKENSTAR_SKIN` | `muse` | 默认风格：`muse`、`nano`、`clean`、`tide` |
-| `SUNKENSTAR_THEME` | `rose` | 默认配色：`rose`、`ice`、`white`、`nebula`、`teal` |
+| `SUNKENSTAR_SKIN` | `tide` | 默认风格：`muse`、`nano`、`clean`、`tide` |
+| `SUNKENSTAR_THEME` | `ice` | 默认配色：`rose`、`ice`、`white`、`nebula`、`teal` |
 | `SUNKENSTAR_TRUSTED_PROXIES` | `127.0.0.1/8,::1/128` | 信任的反向代理地址段 |
 | `SUNKENSTAR_GUEST_CACHE` | `10` | 没登录的人看的首页和版块页缓存几秒，`0` 表示不缓存，见[帖子很多的站](#帖子很多的站) |
 | `SUNKENSTAR_LIVE_MAX` | `5000` | 最多同时给多少个打开的页面实时推送，`0` 表示不用实时推送 |
