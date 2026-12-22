@@ -78,6 +78,20 @@ func (s *Server) ForgetProofs() { s.proofs.cleanup(time.Now().Add(24 * time.Hour
 // ForgetCaches 清掉大家共用的那几份缓存（测试里直接改了数据库以后用）。
 func (s *Server) ForgetCaches() { s.forgetShared() }
 
+// SlowCaches 假装存着的榜单都算了很久，像在很大的站上：过期了也先给旧的，后台重算。返回一共几份。
+func (s *Server) SlowCaches() int {
+	return slowCache(s.best) + slowCache(s.today) + slowCache(s.ranks) + slowCache(s.hot) + slowCache(s.more)
+}
+
+func slowCache[K comparable, V any](c *cache[K, V]) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, e := range c.m {
+		e.cost = 10 * time.Second
+	}
+	return len(c.m)
+}
+
 // APIOp 是开放接口能做的一件事，给测试看的。
 type APIOp struct {
 	Name, Method, Path string

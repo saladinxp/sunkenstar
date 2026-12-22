@@ -183,7 +183,7 @@ func (s *Service) Vote(ctx context.Context, u *ent.User, threadID int, optionIDs
 	if len(optionIDs) == 0 {
 		return FormError{"poll": "err.poll_pick"}
 	}
-	return s.tx(ctx, func(tx *ent.Tx) error {
+	return s.txTurn(ctx, poll.Table, threadID, func(tx *ent.Tx) error {
 		// 先锁住这个投票：同一个人同时投两次也不会多算。
 		id, err := tx.Poll.Query().Where(poll.ThreadID(threadID)).OnlyID(ctx)
 		if ent.IsNotFound(err) {

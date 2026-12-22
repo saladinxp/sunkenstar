@@ -3,8 +3,10 @@ package forum
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -13,11 +15,13 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"sunkenstar/internal/db"
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/user"
 )
 
 // 搜索用的索引（只有 PostgreSQL 有）。
 //
-// 楼层内容和主题标题按"相邻两个字"拆开，建成 GIN 索引："快递站"拆成"快递""递站"，搜"快递"时直接翻到有它的
+// 楼层内容、主题标题和用户名按"相邻两个字"拆开，建成 GIN 索引："快递站"拆成"快递""递站"，搜"快递"时直接翻到有它的
 // 楼层，不用从头扫。不用 pg_trgm：它按三个字拆，中文最常搜的两个字的词用不上，还得装扩展。
 //
 // 两个字拼成一个整数存（每个字的 Unicode 编号占 21 位），比存文字小，建得也快。
@@ -30,6 +34,7 @@ const (
 	gramsFunc  = "sunkenstar_grams"
 	bodyGrams  = "post_body_grams"
 	titleGrams = "thread_title_grams"
+	nameGrams  = "user_name_grams"
 )
 
 // 拆字的规则变了要换个函数名、索引名：已经建好的索引是按老规则拆的。
@@ -63,6 +68,7 @@ const gramsWith = ` WITH (gin_pending_list_limit = 256)`
 var searchIndexes = []struct{ name, create string }{
 	{titleGrams, `CREATE INDEX CONCURRENTLY ` + titleGrams + ` ON threads USING gin (` + gramsFunc + `(title))` + gramsWith},
 	{bodyGrams, `CREATE INDEX CONCURRENTLY ` + bodyGrams + ` ON posts USING gin (` + gramsFunc + `(body))` + gramsWith},
+	{nameGrams, `CREATE INDEX CONCURRENTLY ` + nameGrams + ` ON users USING gin (` + gramsFunc + `(username_key))` + gramsWith},
 }
 
 // searchLock 是建索引时占的数据库锁的编号，随便取的，和别的程序不重就行。
@@ -125,8 +131,11 @@ func (s *Service) EnsureSearchIndex(ctx context.Context, building func()) (bool,
 		if err := ensureIndex(ctx, conn, ix.name, ix.create, &building); err != nil {
 			return false, fmt.Errorf("建搜索索引 %s：%w", ix.name, err)
 		}
+		if ix.name == bodyGrams {
+			s.searchIndexed.Store(true) // 标题和内容都好了，不用等用户名的
+		}
 	}
-	s.searchIndexed.Store(true)
+	s.namesIndexed.Store(true)
 	return true, nil
 }
 
@@ -190,6 +199,7 @@ func (s *Service) searchIDs(ctx context.Context, terms []string, o SearchOptions
 	}
 	// 最近一万楼里有一些、但是不够：按这个密度估一下，再往前多看一些能够的话，比把所有命中都找出来快。
 	// 往前看多少楼就读多少楼；走索引要把全站的命中都读一遍，而且是跳着读，一条算四条的工夫。
+	looked := 0.0
 	if k := len(ids); k > 0 {
 		var total float64
 		if total, err = s.rowCount(ctx, q.table()); err != nil {
@@ -197,6 +207,7 @@ func (s *Service) searchIDs(ctx context.Context, terms []string, o SearchOptions
 		}
 		look := 2 * float64(n) * float64(recentPosts) / float64(k)
 		if look < 4*total*float64(k)/float64(recentPosts) {
+			looked = look
 			if ids, err = s.queryIDs(ctx, q.recent(int(look), n)); err != nil || len(ids) == n {
 				return ids, true, err
 			}
@@ -206,8 +217,68 @@ func (s *Service) searchIDs(ctx context.Context, terms []string, o SearchOptions
 	if !ok {
 		return nil, false, nil
 	}
-	ids, err = s.queryIDs(ctx, all)
+	// 全站有很多、最近却没人提的词（去年的世界杯）：要是命中的多到都读一遍比往前看十倍还费事，就先往前看十倍。
+	if wide := 10 * recentPosts; looked < float64(wide) {
+		hits, err := s.guessHits(ctx, q)
+		if err != nil {
+			return nil, true, err
+		}
+		if 4*hits > float64(wide) {
+			if ids, err = s.queryIDs(ctx, q.recent(wide, n)); err != nil || len(ids) == n {
+				return ids, true, err
+			}
+		}
+	}
+	ids, err = s.queryRoomy(ctx, all)
 	return ids, true, err
+}
+
+// guessHits 是数据库估计用索引会找出多少个，不用真的找。
+func (s *Service) guessHits(ctx context.Context, sq searchSQL) (float64, error) {
+	var q sqlArgs
+	col := "body"
+	if sq.o.TitleOnly {
+		col = "title"
+	}
+	q.text.WriteString("EXPLAIN (FORMAT JSON) SELECT 1 FROM " + sq.table() + " WHERE " + sq.hasGrams(&q)(col, " AND "))
+	var out []struct {
+		Plan struct {
+			Rows float64 `json:"Plan Rows"`
+		}
+	}
+	rows, err := s.db.QueryContext(ctx, q.text.String(), append([]any{pgx.QueryExecModeExec}, q.args...)...)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var plan []byte
+		if err := rows.Scan(&plan); err != nil {
+			return 0, err
+		}
+		if err := json.Unmarshal(plan, &out); err != nil {
+			return 0, err
+		}
+	}
+	if err := rows.Err(); err != nil || len(out) == 0 {
+		return 0, err
+	}
+	return out[0].Plan.Rows, nil
+}
+
+// queryRoomy 和 queryIDs 一样，只是让数据库多用一点内存。命中有几十万个时，默认的 4 MB 记不下是哪几行，只记得在哪几页，
+// 要把那些页上的楼层一个个重新拆字核对：三千万层楼的站上，全站有三十万处的词要 27 秒，放宽以后 2 秒。
+// 用多少拿多少，小站和少见的词不会多占。
+func (s *Service) queryRoomy(ctx context.Context, q sqlArgs) ([]int, error) {
+	tx, err := db.Pool(s.db).BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck // 只读的，没有要提交的
+	if _, err := tx.ExecContext(ctx, "SET LOCAL work_mem = '32MB'"); err != nil {
+		return nil, err
+	}
+	return scanIDs(tx.QueryContext(ctx, q.text.String(), append([]any{pgx.QueryExecModeExec}, q.args...)...))
 }
 
 // rowCount 是数据库估计的 table 有多少行（上次自动整理时的数，不用真的数一遍）。
@@ -229,7 +300,10 @@ func (s *Service) rowCount(ctx context.Context, table string) (float64, error) {
 func (s *Service) queryIDs(ctx context.Context, q sqlArgs) ([]int, error) {
 	// 每次都按这次的关键词重新选执行计划：常见词和少见的词差很多，记住一个通用的计划会选错；
 	// 语句的样子也跟着关键词个数变，不值得都记下来。
-	rows, err := s.db.QueryContext(ctx, q.text.String(), append([]any{pgx.QueryExecModeExec}, q.args...)...)
+	return scanIDs(s.db.QueryContext(ctx, q.text.String(), append([]any{pgx.QueryExecModeExec}, q.args...)...))
+}
+
+func scanIDs(rows *sql.Rows, err error) ([]int, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -352,27 +426,36 @@ func (s searchSQL) recent(look, n int) sqlArgs {
 	return q
 }
 
-// indexed 先用索引找出可能的楼层，再用完整的条件核对。关键词都只有一个字、拆不出两字组时用不上索引，返回 false。
-//
-// 符合条件的楼层只有两种：两个字以上的关键词都在内容里，或者至少有一个在标题里（那它就是 1 楼）。
-// 两种分开找，各用各的索引；合在一起写成"内容里有或者标题里有"，数据库就用不上索引了。
-func (s searchSQL) indexed(n int) (sqlArgs, bool) {
-	var q sqlArgs
-	var long []string // 两个字以上的关键词
+// hasGrams 返回拼"这一列里有这些关键词"的函数，用得上索引的那种写法；几个关键词之间用 sep 接。
+// 只看两个字以上的，一个都没有时返回 nil。
+func (s searchSQL) hasGrams(q *sqlArgs) func(col, sep string) string {
+	var long []string
 	for _, t := range s.terms {
 		if utf8.RuneCountInString(t) >= 2 {
 			long = append(long, gramsFunc+"("+q.arg(t)+")")
 		}
 	}
 	if len(long) == 0 {
-		return q, false
+		return nil
 	}
-	has := func(col, sep string) string {
+	return func(col, sep string) string {
 		out := make([]string, len(long))
 		for i, g := range long {
 			out[i] = gramsFunc + "(" + col + ") @> " + g
 		}
 		return "(" + strings.Join(out, sep) + ")"
+	}
+}
+
+// indexed 先用索引找出可能的楼层，再用完整的条件核对。关键词都只有一个字、拆不出两字组时用不上索引，返回 false。
+//
+// 符合条件的楼层只有两种：两个字以上的关键词都在内容里，或者至少有一个在标题里（那它就是 1 楼）。
+// 两种分开找，各用各的索引；合在一起写成"内容里有或者标题里有"，数据库就用不上索引了。
+func (s searchSQL) indexed(n int) (sqlArgs, bool) {
+	var q sqlArgs
+	has := s.hasGrams(&q)
+	if has == nil {
+		return q, false
 	}
 	likes := s.likes(&q)
 	if s.o.TitleOnly {
@@ -388,4 +471,25 @@ func (s searchSQL) indexed(n int) (sqlArgs, bool) {
 	s.match(&q, likes)
 	q.text.WriteString(") hit ORDER BY created_at DESC, id DESC LIMIT " + strconv.Itoa(n))
 	return q, true
+}
+
+// usersByIndex 和 SearchUsers 一样按用户名找人，用索引找：每次搜索都会顺便找人，从头扫的话三百万个用户要大半秒。key 至少两个字。
+func (s *Service) usersByIndex(ctx context.Context, key string, page, limit int) ([]*ent.User, bool, error) {
+	var q sqlArgs
+	k := q.arg(key)
+	q.text.WriteString("SELECT id FROM users WHERE " + gramsFunc + "(username_key) @> " + gramsFunc + "(" + k + ") AND strpos(username_key, " + k + ") > 0 AND deleted_at IS NULL" +
+		" ORDER BY CASE WHEN username_key = " + k + " THEN 0 WHEN starts_with(username_key, " + k + ") THEN 1 ELSE 2 END, exp DESC, id" +
+		" LIMIT " + strconv.Itoa(limit+1) + " OFFSET " + strconv.Itoa((page-1)*limit))
+	ids, err := s.queryIDs(ctx, q)
+	if err != nil || len(ids) == 0 {
+		return nil, false, err
+	}
+	more := len(ids) > limit
+	ids = ids[:min(len(ids), limit)]
+	us, err := s.db.User.Query().Where(user.IDIn(ids...)).All(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	slices.SortFunc(us, func(a, b *ent.User) int { return slices.Index(ids, a.ID) - slices.Index(ids, b.ID) })
+	return us, more && page < SearchPages, nil
 }

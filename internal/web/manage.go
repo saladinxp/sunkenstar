@@ -220,7 +220,14 @@ func (s *Server) postsManage(w http.ResponseWriter, r *http.Request) {
 		done, skipped, err = s.svc.ManageReplies(ctx, me, ids, action, reason)
 	} else {
 		done, skipped, err = s.svc.ManageThreads(ctx, me, ids, action, reason, atoi(r.PostFormValue("to"), 0))
-		s.forgetShared() // 可能移进了不是谁都能看的版块、清掉了一批广告：公共的榜单马上重算。中途出错的，前面几个也已经改了
+		// 可能移进了不是谁都能看的版块、清掉了一批广告：公共的榜单跟着变。中途出错的，前面几个也已经改了
+		if action == "delete" {
+			s.dropThreads(ids...)
+			s.stats.expire()
+			s.helped.forget()
+		} else {
+			s.forgetShared()
+		}
 	}
 	if key := formKey(err); key != "" {
 		s.renderPostsAdmin(w, r, http.StatusUnprocessableEntity, views.Managed{Err: key})

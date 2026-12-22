@@ -145,10 +145,10 @@ func (s *Server) deletePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if p.Floor == 1 { // 整个主题没了，榜单上别还挂着标题，点开是 404
+		s.dropThreads(t.ID)
 		if forum.CanModerateThread(me, t) {
-			s.forgetShared()
-		} else {
-			s.forgetLists()
+			s.stats.expire()
+			s.helped.forget()
 		}
 	}
 	if next := r.PostFormValue("next"); next != "" {

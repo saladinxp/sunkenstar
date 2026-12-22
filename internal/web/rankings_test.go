@@ -141,3 +141,78 @@ func TestTopicsAndRankings(t *testing.T) {
 		}
 	}
 }
+
+// 很大的站上榜单算得慢，过期了先给旧的。删了的主题也得马上从每一份里消失，不能等后台算好。
+func TestDeletedLeavesSlowLists(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	admin, alice, guest := e.client(false), e.client(false), e.client(true)
+	e.do(admin, "POST", "/register", url.Values{"username": {"站长"}, "email": {"a@example.com"}, "password": {"password-1"}}, nil)
+	e.do(alice, "POST", "/register", url.Values{"username": {"alice"}, "email": {"alice@example.com"}, "password": {"password-2"}}, nil)
+	e.do(admin, "POST", "/admin/topics", url.Values{"topics": {"早餐吃什么"}}, nil)
+	today, _, err := e.svc.TodayTopic(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	boards, _ := e.svc.Boards(ctx)
+	post := func(c *http.Client, title string) (path, first string) {
+		t.Helper()
+		res, _ := e.do(c, "POST", "/new", url.Values{"board": {strconv.Itoa(boards[0].ID)}, "title": {title}, "body": {title + "的一楼"}, "topic": {today.Day}}, nil)
+		path = res.Header.Get("Location")
+		id, _ := strconv.Atoi(strings.TrimPrefix(path, "/t/"))
+		th, err := e.svc.Thread(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ps, _ := e.svc.Posts(ctx, th, 1)
+		return path, "/p/" + strconv.Itoa(ps[0].ID)
+	}
+	stay, first := post(admin, "留着的主题")
+	e.do(alice, "POST", first+"/react", url.Values{"e": {"👍"}}, nil)
+	// 游客的首页另外整页存一小会儿（见 guest.go），作者自己删的不马上清，所以用登录的人看；
+	// 主题页底下的"看看别的"不给登录的人列自己的、看过的，用游客看。
+	see := func(p string) string {
+		who := alice
+		if p == stay {
+			who = guest
+		}
+		_, html := e.do(who, "GET", p, nil, nil)
+		return html
+	}
+	for _, how := range []struct {
+		name string
+		by   *http.Client
+		del  func(path, first string)
+	}{
+		{"作者自己删", alice, func(_, first string) { e.do(alice, "POST", first+"/delete", url.Values{}, nil) }},
+		{"版主删", alice, func(_, first string) { e.do(admin, "POST", first+"/delete", url.Values{"reason": {"广告"}}, nil) }},
+		{"后台一批删", alice, func(path, _ string) {
+			e.do(admin, "POST", "/admin/posts", url.Values{"id": {strings.TrimPrefix(path, "/t/")}, "action": {"delete"}}, nil)
+		}},
+	} {
+		title := how.name + "的主题"
+		path, first := post(how.by, title)
+		e.do(admin, "POST", first+"/react", url.Values{"e": {"👍"}}, nil)
+		e.web.ForgetCaches()
+		pages := []string{"/", "/top", "/top?period=day", stay}
+		for _, p := range pages {
+			if html := see(p); !strings.Contains(html, title) {
+				t.Fatalf("%s：删之前 %s 上应该有", how.name, p)
+			}
+		}
+		if n := e.web.SlowCaches(); n < 5 {
+			t.Fatalf("应该都存着：%d 份", n)
+		}
+		how.del(path, first)
+		for _, p := range pages {
+			html := see(p)
+			if strings.Contains(html, title) {
+				i := strings.Index(html, title)
+				t.Errorf("%s：删了以后 %s 上还有：%s", how.name, p, html[max(0, i-300):i+80])
+			}
+			if !strings.Contains(html, "留着的主题") {
+				t.Errorf("%s：没删的 %s 上应该还在", how.name, p)
+			}
+		}
+	}
+}

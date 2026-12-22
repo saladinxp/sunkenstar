@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/web/views"
@@ -85,14 +87,57 @@ func (s *Server) forgetToday() { s.today.forget() }
 // 不是谁都能看的主题马上从首页、排行榜、今日看点、本周热议里消失，社区数字也跟着变。
 func (s *Server) forgetShared() {
 	s.forgetLists()
-	s.stats.forget()
+	s.stats.expire() // 只是几个数字，大站要数一会儿，数好以前先看旧的
 	s.sitemaps.forget()
 	s.helped.forget()
 	s.forgetGuest()
 }
 
-// forgetLists 只让列着标题的那几份下次重算：作者删了自己的主题时用。社区数字要数全表，
-// 普通会员反复发了又删也能让它一直重算，晚一分钟变就行。
+// dropThreads 把删掉的主题从列着标题的那几份里拿掉，别还挂着标题，点开是 404。只改有它的那几份，别的不动：
+// 大站随时有人删帖，每次都整份重算的话，别人打开首页要多等一秒，排行榜要好几秒，故意反复发了又删还能把全站拖慢。
+func (s *Server) dropThreads(ids ...int) {
+	gone := func(id int) bool { return slices.Contains(ids, id) }
+	keep := func(ts []*ent.Thread) ([]*ent.Thread, bool) {
+		out := slices.DeleteFunc(slices.Clone(ts), func(t *ent.Thread) bool { return gone(t.ID) })
+		return out, len(out) != len(ts)
+	}
+	s.best.edit(func(b *forum.BestPost) (*forum.BestPost, bool) { // 要在 today 前面：today 里带着它
+		if b != nil && gone(b.Post.ThreadID) {
+			return nil, true
+		}
+		return b, false
+	})
+	s.today.edit(func(d *views.TodayData) (*views.TodayData, bool) {
+		if d == nil {
+			return nil, false
+		}
+		v := *d
+		ts, changed := keep(d.Threads)
+		if changed {
+			v.Threads, v.Count = ts, d.Count-(len(d.Threads)-len(ts))
+		}
+		if d.Best != nil && gone(d.Best.Post.ThreadID) {
+			v.Best, changed = nil, true
+		}
+		if d.Sunk != nil && gone(d.Sunk.Thread.ID) {
+			v.Sunk, changed = nil, true
+		}
+		if !v.HasTopic && v.Best == nil && v.Sunk == nil {
+			return nil, changed
+		}
+		return &v, changed
+	})
+	s.ranks.edit(func(r *forum.Rankings) (*forum.Rankings, bool) {
+		v := *r
+		v.Hot = slices.DeleteFunc(slices.Clone(r.Hot), func(x forum.HotEntry) bool { return gone(x.Thread.ID) })
+		v.Best = slices.DeleteFunc(slices.Clone(r.Best), func(x forum.BestPost) bool { return gone(x.Post.ThreadID) })
+		return &v, len(v.Hot) != len(r.Hot) || len(v.Best) != len(r.Best)
+	})
+	s.hot.edit(keep)
+	s.more.edit(keep)
+}
+
+// forgetLists 让列着标题的那几份下次重算：版块谁能看变了这种，不知道是哪几个主题的时候用。只删了几个主题的用 dropThreads。
 func (s *Server) forgetLists() {
 	s.best.forget() // 要在 today 前面：today 里带着它
 	s.today.forget()

@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 )
 
@@ -48,7 +49,7 @@ func (s *Service) ToggleReaction(ctx context.Context, u *ent.User, postID int, e
 		return nil, FormError{"emoji": "err.forbidden"}
 	}
 	var p *ent.Post
-	err := s.tx(ctx, func(tx *ent.Tx) error {
+	err := s.txTurn(ctx, post.Table, postID, func(tx *ent.Tx) error {
 		var t *ent.Thread
 		var err error
 		if p, t, err = s.postAndThread(ctx, tx, postID, u); err != nil {

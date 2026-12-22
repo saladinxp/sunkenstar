@@ -154,7 +154,7 @@ func TestEnsureSearchIndex(t *testing.T) {
 	}
 	valid := func() (n int) {
 		t.Helper()
-		if err := db.Pool(client).QueryRowContext(ctx, `SELECT count(*) FROM pg_index WHERE indisvalid AND indexrelid::regclass::text IN ('post_body_grams', 'thread_title_grams')`).Scan(&n); err != nil {
+		if err := db.Pool(client).QueryRowContext(ctx, `SELECT count(*) FROM pg_index WHERE indisvalid AND indexrelid::regclass::text IN ('post_body_grams', 'thread_title_grams', 'user_name_grams')`).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n
@@ -170,8 +170,8 @@ func TestEnsureSearchIndex(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if valid() != 2 {
-		t.Fatal("两个索引都应该能用")
+	if valid() != 3 {
+		t.Fatal("三个索引都应该能用")
 	}
 
 	// 建到一半关掉程序：有人正在写帖子时索引要等他，这时断开，会留下一个不能用的索引。
@@ -212,14 +212,14 @@ func TestEnsureSearchIndex(t *testing.T) {
 		t.Fatalf("应该留下一个不能用的索引：%v %v", left, err)
 	}
 	started := 0
-	if ok, err := s.EnsureSearchIndex(ctx, func() { started++ }); !ok || err != nil || started != 1 || valid() != 2 {
+	if ok, err := s.EnsureSearchIndex(ctx, func() { started++ }); !ok || err != nil || started != 1 || valid() != 3 {
 		t.Fatalf("重建：%v %v 开始了 %d 次，能用的 %d 个", ok, err, started, valid())
 	}
 	if ok, err := s.EnsureSearchIndex(ctx, func() { t.Error("已经有了，不该再建") }); !ok || err != nil {
 		t.Fatalf("再来一次：%v %v", ok, err)
 	}
 	// 迁移不会动它们。
-	if err := db.Migrate(ctx, client); err != nil || valid() != 2 {
+	if err := db.Migrate(ctx, client); err != nil || valid() != 3 {
 		t.Fatalf("迁移以后：%v，能用的 %d 个", err, valid())
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
@@ -206,22 +207,39 @@ func (s *Service) BestSince(ctx context.Context, since time.Time, limit int) ([]
 	if err != nil {
 		return nil, err
 	}
-	var rows []struct {
-		PostID int `json:"post_id"`
-		Count  int `json:"count"`
-	}
+	// 先只看回应表，挑出点得最多的一批，再连到楼层和主题上细数。一个月里被点过的楼层可能有几十万个，
+	// 都连过去的话，几千万层楼的站要把楼层表整个翻一遍，十几秒。
+	var top []postCount
 	if err := s.db.Reaction.Query().
 		Where(reaction.CreatedAtGTE(since), func(sel *entsql.Selector) {
-			p := entsql.Table(post.Table)
-			sel.Join(p).On(sel.C(reaction.FieldPostID), p.C(post.FieldID))
-			openThreads(sel, p.C(post.FieldThreadID), hidden)
-			sel.Where(entsql.IsNull(p.C(post.FieldDeletedAt))).
-				Where(entsql.ColumnsNEQ(p.C(post.FieldAuthorID), sel.C(reaction.FieldUserID)))
-			sel.OrderExpr(entsql.Expr("COUNT(*) DESC"), entsql.Expr("MIN("+sel.C(reaction.FieldCreatedAt)+")"), entsql.Expr(sel.C(reaction.FieldPostID)))
+			mostFirst(sel)
 		}).
-		Limit(limit).
-		GroupBy(reaction.FieldPostID).Aggregate(ent.Count()).Scan(ctx, &rows); err != nil {
+		Limit(bestPick).
+		GroupBy(reaction.FieldPostID).Aggregate(ent.Count()).Scan(ctx, &top); err != nil || len(top) == 0 {
 		return nil, err
+	}
+	picked, all := make([]int, len(top)), make(map[int]int, len(top))
+	for i, x := range top {
+		picked[i], all[x.PostID] = x.PostID, x.Count
+	}
+	rows, err := s.countBest(ctx, since, limit, hidden, reaction.PostIDIn(picked...))
+	if err != nil {
+		return nil, err
+	}
+	// 会不会漏：细数时去掉自己点的、删了的，名次只会往后掉，没挑进来的不会跑到挑进来的最后一个前面。
+	// 所以够数、而且榜上最后一个还在那一个前面（比它多，或者一个都没去掉、名次没动过）就不会漏。
+	// 不然老老实实全数一遍，很少走到这里。
+	if len(top) == bestPick {
+		sure := len(rows) == limit
+		if sure {
+			last := rows[limit-1]
+			sure = last.Count > top[len(top)-1].Count || last.Count == all[last.PostID]
+		}
+		if !sure {
+			if rows, err = s.countBest(ctx, since, limit, hidden); err != nil {
+				return nil, err
+			}
+		}
 	}
 	ids := make([]int, len(rows))
 	for i, r := range rows {
@@ -242,6 +260,35 @@ func (s *Service) BestSince(ctx context.Context, since time.Time, limit int) ([]
 		}
 	}
 	return out, nil
+}
+
+// bestPick 是最佳楼层先挑多少个出来细数。
+var bestPick = 200 // 测试里会改小
+
+type postCount struct {
+	PostID int `json:"post_id"`
+	Count  int `json:"count"`
+}
+
+// mostFirst 让回应多的在前，一样多的先收到的在前。
+func mostFirst(sel *entsql.Selector) {
+	sel.OrderExpr(entsql.Expr("COUNT(*) DESC"), entsql.Expr("MIN("+sel.C(reaction.FieldCreatedAt)+")"), entsql.Expr(sel.C(reaction.FieldPostID)))
+}
+
+// countBest 数 since 以后每层楼收到几个别人点的回应，最多的在前。only 是只数哪些。
+func (s *Service) countBest(ctx context.Context, since time.Time, limit int, hidden []int, only ...predicate.Reaction) (rows []postCount, err error) {
+	err = s.db.Reaction.Query().Where(only...).
+		Where(reaction.CreatedAtGTE(since), func(sel *entsql.Selector) {
+			p := entsql.Table(post.Table)
+			sel.Join(p).On(sel.C(reaction.FieldPostID), p.C(post.FieldID))
+			openThreads(sel, p.C(post.FieldThreadID), hidden)
+			sel.Where(entsql.IsNull(p.C(post.FieldDeletedAt))).
+				Where(entsql.ColumnsNEQ(p.C(post.FieldAuthorID), sel.C(reaction.FieldUserID)))
+			mostFirst(sel)
+		}).
+		Limit(limit).
+		GroupBy(reaction.FieldPostID).Aggregate(ent.Count()).Scan(ctx, &rows)
+	return rows, err
 }
 
 // TodayBest 是首页的"今日最佳"：最近 24 小时里收到别人回应最多的一层楼，没有时返回 nil。

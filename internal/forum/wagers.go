@@ -254,7 +254,7 @@ func (s *Service) Bet(ctx context.Context, u *ent.User, threadID, optionID, amou
 		return nil, FormError{"wager": "err.wager_amount"}
 	}
 	var out *ent.WagerBet
-	err := s.tx(ctx, func(tx *ent.Tx) error {
+	err := s.txTurn(ctx, wager.Table, threadID, func(tx *ent.Tx) error {
 		w, err := s.lockWagerFor(ctx, tx, threadID, u)
 		if err != nil {
 			return err

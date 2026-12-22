@@ -64,7 +64,7 @@ func TestNoNestedTx(t *testing.T) {
 		return c, sel.Sel.Name
 	}
 	calls := map[string][]string{} // 方法 → 它调用的 s 的方法
-	var bodies []*ast.CallExpr     // 所有 s.tx(…)
+	var bodies []*ast.CallExpr     // 所有 s.tx(…) 和 s.txTurn(…)
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
 			continue
@@ -81,7 +81,7 @@ func TestNoNestedTx(t *testing.T) {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if c, name := call(n); c != nil {
 					calls[fn.Name.Name] = append(calls[fn.Name.Name], name)
-					if name == "tx" {
+					if name == "tx" || name == "txTurn" {
 						bodies = append(bodies, c)
 					}
 				}
@@ -104,7 +104,7 @@ func TestNoNestedTx(t *testing.T) {
 		t.Fatalf("没认出来：%d 处事务，%d 个会开事务的方法", len(bodies), len(opens))
 	}
 	for _, b := range bodies {
-		ast.Inspect(b.Args[1], func(n ast.Node) bool {
+		ast.Inspect(b.Args[len(b.Args)-1], func(n ast.Node) bool {
 			if c, name := call(n); c != nil && opens[name] {
 				t.Errorf("%s 在事务里调用了 s.%s，它自己也要开事务", fset.Position(c.Pos()), name)
 			}

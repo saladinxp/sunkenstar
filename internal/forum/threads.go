@@ -607,7 +607,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 	}
 
 	var p *ent.Post
-	err = s.tx(ctx, func(tx *ent.Tx) error {
+	err = s.txTurn(ctx, thread.Table, threadID, func(tx *ent.Tx) error {
 		if err := ap.claim(ctx, tx); err != nil {
 			return err
 		}

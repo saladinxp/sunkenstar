@@ -78,20 +78,28 @@ type Service struct {
 	gate *db.Gate // 写入闸门，同步转移切换时冻结
 
 	searchIndexed atomic.Bool   // 搜索用的索引建好了（见 search_index.go）
+	namesIndexed  atomic.Bool   // 按用户名找人的索引也建好了
 	searching     chan struct{} // 正在搜索的，满了就排队（见 searchTurn）
-	writing       chan struct{} // SQLite 上正在写的，只有一个位子（见 tx）；PostgreSQL 能一起写，是 nil
+	writing       chan struct{} // 正在写的，满了就排队（见 tx）
+	turns         turns         // 等着写同一样东西的，一个一个来（见 txTurn）
 }
 
 // New 创建 Service。dialect 是 "sqlite" 或 "postgres"。
 func New(client *ent.Client, dialect string) *Service {
+	n := db.PostgresConns
+	if p := db.Pool(client); p != nil && p.Stats().MaxOpenConnections > 0 {
+		n = p.Stats().MaxOpenConnections
+	}
 	s := &Service{
 		db: client, dialect: dialect, gate: db.WriteGate(client),
-		searching: make(chan struct{}, 8), // PostgreSQL 一共 20 条连接
+		// 一共 20 条连接时，最多 8 个人在搜、10 个人在写，看帖的总有得用
+		searching: make(chan struct{}, max(n*2/5, 1)),
+		writing:   make(chan struct{}, max(n/2, 1)),
 		Now:       func() time.Time { return time.Now().UTC() },
 	}
 	if dialect == "sqlite" {
 		s.searching = make(chan struct{}, 2) // SQLite 一共 4 条
-		s.writing = make(chan struct{}, 1)
+		s.writing = make(chan struct{}, 1)   // 同时只能有一个人写
 	}
 	return s
 }
@@ -174,27 +182,95 @@ func (s *Service) emit(tx *ent.Tx, e Event) {
 	})
 }
 
-// writeWait 是 SQLite 上最多排多久的队去写。正常几十毫秒一个，等到这么久一定是哪里卡住了，报错比一直等着好。
+// writeWait 是最多排多久的队去写。正常几十毫秒一个，等到这么久一定是哪里卡住了，报错比一直等着好。
 var writeWait = 30 * time.Second
+
+// takeTurn 在 ch 里占一个位子，满了就排队，先来的先轮到。
+func takeTurn(ctx context.Context, ch chan struct{}) (done func(), err error) {
+	done = func() { <-ch }
+	select {
+	case ch <- struct{}{}:
+		return done, nil
+	default:
+	}
+	late := time.NewTimer(writeWait)
+	defer late.Stop()
+	select {
+	case ch <- struct{}{}:
+		return done, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-late.C:
+		return nil, errors.New("等了太久，前面写数据库的一直没写完")
+	}
+}
+
+// turns 是等着写同一样东西的人排的队，每样一条，没人排了就扔掉。
+type turns struct {
+	mu sync.Mutex
+	m  map[turnKey]*turn
+}
+
+type turnKey struct {
+	what string // 表名
+	id   int
+}
+
+type turn struct {
+	ch chan struct{} // 只有一个位子
+	n  int           // 轮到的和还在排的一共几个
+}
+
+func (q *turns) wait(ctx context.Context, key turnKey) (done func(), err error) {
+	q.mu.Lock()
+	if q.m == nil {
+		q.m = map[turnKey]*turn{}
+	}
+	t := q.m[key]
+	if t == nil {
+		t = &turn{ch: make(chan struct{}, 1)}
+		q.m[key] = t
+	}
+	t.n++
+	q.mu.Unlock()
+	leave := func() {
+		q.mu.Lock()
+		defer q.mu.Unlock()
+		if t.n--; t.n == 0 {
+			delete(q.m, key)
+		}
+	}
+	free, err := takeTurn(ctx, t.ch)
+	if err != nil {
+		leave()
+		return nil, err
+	}
+	return func() { free(); leave() }, nil
+}
+
+// txTurn 和 tx 一样，只是动同一样东西（what 是表名，id 是哪一行）的人先排好队，一个一个来。
+// 很多人可能同时动同一样东西的地方用它：抢楼、点赞、投票、下注。反正都要等同一把锁，在这里等不占连接，也不占写的位子，
+// 几百个人抢一个帖子的楼时，别人照常看帖、在别的帖子里回帖。锁还是在事务里照样加，这里只管排队。
+func (s *Service) txTurn(ctx context.Context, what string, id int, fn func(tx *ent.Tx) error) error {
+	done, err := s.turns.wait(ctx, turnKey{what, id})
+	if err != nil {
+		return err
+	}
+	defer done()
+	return s.tx(ctx, fn)
+}
 
 // tx 在事务里执行 fn。所有写操作都应该走这里，这样变更日志和数据变更才能一起提交或回滚。
 // fn 里不能再开一个事务（TestNoNestedTx 看着），要用传进来的 tx。
 //
-// SQLite 同时只能有一个人写。大家先在这里排队，轮到了再拿数据库连接：一共就 4 条连接，
-// 不排队的话会被等着写的人占满，很多人同时发帖时看帖的也要跟着等。
+// 大家先在这里排队，轮到了再拿数据库连接：SQLite 同时只能有一个人写，PostgreSQL 上最多让一半的连接去写。
+// 不排队的话，连接会被等着写的人（等锁的也算）占满，很多人同时发帖时看帖的也要跟着等。
 func (s *Service) tx(ctx context.Context, fn func(tx *ent.Tx) error) (err error) {
-	if s.writing != nil {
-		late := time.NewTimer(writeWait)
-		defer late.Stop()
-		select {
-		case s.writing <- struct{}{}:
-			defer func() { <-s.writing }()
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-late.C:
-			return errors.New("等了太久，前面写数据库的一直没写完")
-		}
+	done, err := takeTurn(ctx, s.writing)
+	if err != nil {
+		return err
 	}
+	defer done()
 	tx, err := s.db.Tx(ctx)
 	if err != nil {
 		return err

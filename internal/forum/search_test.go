@@ -276,28 +276,39 @@ func TestSearchUsers(t *testing.T) {
 			}
 			return strings.Join(names, " "), more
 		}
-		for _, x := range []struct {
-			q           string
-			page, limit int
-			want        string
-			more        bool
-		}{
-			// 一样的在前，然后是以它开头的，再按经验；注销了的不算
-			{" 猫咪 ", 1, 20, "猫咪 猫咪罐头 猫咪粮 Neko_猫咪 小猫咪钓鱼", false},
-			{"猫咪", 1, 2, "猫咪 猫咪罐头", true},
-			{"猫咪", 3, 2, "小猫咪钓鱼", false},
-			{"咪粮", 1, 20, "猫咪粮", false},
-			{"momo", 1, 20, "MOMO", false},
-			{"NEKO_", 1, 20, "Neko_猫咪", false},
-			{"a_b", 1, 20, "a_b", false}, // _ 和 % 不当通配符
-			{"%", 1, 20, "", false},
-			{"没有这个人", 1, 20, "", false},
-			{"  ", 1, 20, "", false},
-			{strings.Repeat("长", 200), 1, 20, "", false},
-		} {
-			if got, more := find(x.q, x.page, x.limit); got != x.want || more != x.more {
-				t.Errorf("%q 第 %d 页：%q %v，应为 %q %v", x.q, x.page, got, more, x.want, x.more)
+		check := func(how string) {
+			for _, x := range []struct {
+				q           string
+				page, limit int
+				want        string
+				more        bool
+			}{
+				// 一样的在前，然后是以它开头的，再按经验；注销了的不算
+				{" 猫咪 ", 1, 20, "猫咪 猫咪罐头 猫咪粮 Neko_猫咪 小猫咪钓鱼", false},
+				{"猫咪", 1, 2, "猫咪 猫咪罐头", true},
+				{"猫咪", 3, 2, "小猫咪钓鱼", false},
+				{"咪粮", 1, 20, "猫咪粮", false},
+				{"momo", 1, 20, "MOMO", false},
+				{"NEKO_", 1, 20, "Neko_猫咪", false},
+				{"a_b", 1, 20, "a_b", false}, // _ 和 % 不当通配符
+				{"%", 1, 20, "", false},
+				{"没有这个人", 1, 20, "", false},
+				{"鱼", 1, 20, "小猫咪钓鱼", false}, // 一个字的拆不开，用不上索引
+				{"咪猫", 1, 20, "", false},
+				{"  ", 1, 20, "", false},
+				{strings.Repeat("长", 200), 1, 20, "", false},
+			} {
+				if got, more := find(x.q, x.page, x.limit); got != x.want || more != x.more {
+					t.Errorf("%s，%q 第 %d 页：%q %v，应为 %q %v", how, x.q, x.page, got, more, x.want, x.more)
+				}
 			}
+		}
+		check("从头扫")
+		// PostgreSQL 上建好索引以后换一种找法，结果要一样
+		if ok, err := s.EnsureSearchIndex(ctx, nil); err != nil {
+			t.Fatal(err)
+		} else if ok {
+			check("用索引")
 		}
 	})
 }

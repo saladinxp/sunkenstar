@@ -3,11 +3,14 @@ package forum_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math/rand/v2"
 	"strings"
 	"testing"
 	"time"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/forum"
 )
 
@@ -259,6 +262,70 @@ func TestDailyTopics(t *testing.T) {
 		}
 		if _, ok, _ := s.TodayTopic(ctx); ok {
 			t.Fatal("清空以后没有今日话题")
+		}
+	})
+}
+
+// 最佳楼层先挑一批再细数，结果要和老老实实全数一遍的一样：自己点的、删了的、不是谁都能看的都不算。
+func TestBestSincePick(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		if err := s.EnsureDefaultBoards(ctx, "zh-CN"); err != nil {
+			t.Fatal(err)
+		}
+		boards, _ := s.Boards(ctx)
+		if err := s.DB().Board.UpdateOneID(boards[1].ID).SetViewAccess(board.ViewAccessMembers).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+		var us []*ent.User
+		for i := range 8 {
+			us = append(us, register(t, s, fmt.Sprintf("用户%d", i)))
+		}
+		rng := rand.New(rand.NewPCG(1, 2))
+		at := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
+		db := s.DB()
+		var posts []int
+		seen := map[string]bool{}
+		for round := range 60 {
+			th := db.Thread.Create().SetBoardID(boards[rng.IntN(2)].ID).SetAuthorID(us[0].ID).SetTitle("t").SetLastPostAt(at).SetCreatedAt(at)
+			if rng.IntN(8) == 0 {
+				th.SetDeletedAt(at)
+			}
+			id := th.SaveX(ctx).ID
+			for f := range 3 {
+				p := db.Post.Create().SetThreadID(id).SetAuthorID(us[rng.IntN(8)].ID).SetFloor(f + 1).SetBody("x").SetBodyHTML("x").SetCreatedAt(at)
+				if rng.IntN(8) == 0 {
+					p.SetDeletedAt(at)
+				}
+				posts = append(posts, p.SaveX(ctx).ID)
+			}
+			for range 6 {
+				p, u := posts[rng.IntN(len(posts))], us[rng.IntN(8)].ID
+				if k := fmt.Sprint(p, "-", u); !seen[k] {
+					seen[k] = true
+					db.Reaction.Create().SetPostID(p).SetUserID(u).SetEmoji("👍").SetCreatedAt(at.Add(time.Duration(rng.IntN(20)) * time.Hour)).ExecX(ctx)
+				}
+			}
+			since := at.Add(time.Duration(rng.IntN(12)) * time.Hour)
+			best := func(pick int) string {
+				t.Helper()
+				defer forum.SetBestPick(pick)()
+				bs, err := s.BestSince(ctx, since, 5)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var b strings.Builder
+				for _, x := range bs {
+					fmt.Fprintf(&b, "%d×%d ", x.Post.ID, x.Reactions)
+				}
+				return b.String()
+			}
+			want := best(1 << 20)
+			for _, pick := range []int{1, 5, 6, 8, 12, 20, 40} {
+				if got := best(pick); got != want {
+					t.Fatalf("第 %d 轮，先挑 %d 个：\n得到 %s\n应为 %s", round, pick, got, want)
+				}
+			}
 		}
 	})
 }

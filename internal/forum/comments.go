@@ -215,7 +215,7 @@ func (s *Service) addComment(ctx context.Context, author *ent.User, postID int, 
 		return nil, err
 	}
 	var c *ent.Comment
-	err = s.tx(ctx, func(tx *ent.Tx) error {
+	err = s.txTurn(ctx, post.Table, postID, func(tx *ent.Tx) error {
 		if err := ap.claim(ctx, tx); err != nil {
 			return err
 		}

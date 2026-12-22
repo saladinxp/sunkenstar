@@ -6,7 +6,9 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/theme"
@@ -20,7 +22,7 @@ import (
 //
 // 管理员、版主做了什么（删帖、置顶、改设置）马上扔掉重算，见 withUser。
 
-// guestPages 是最多存多少页。一页五十 KB 左右，五百页是 25 MB。
+// guestPages 是最多存多少页。一页六十 KB 左右，加上压好的，五百页是 35 MB。
 const guestPages = 500
 
 // guestKey 是决定页面长什么样的所有东西。
@@ -36,6 +38,7 @@ type guestPage struct {
 	header http.Header
 	status int
 	body   bytes.Buffer
+	gz     func() []byte // 压好的那一份，第一次有人要的时候压；nil 是不压
 }
 
 func (p *guestPage) Header() http.Header { return p.header }
@@ -51,10 +54,20 @@ func (p *guestPage) Write(b []byte) (int, error) {
 	return p.body.Write(b)
 }
 
-func (p *guestPage) send(w http.ResponseWriter) {
+func (p *guestPage) send(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	for k, v := range p.header {
 		h[k] = slices.Clone(v)
+	}
+	if p.gz != nil && acceptsGzip(r) {
+		// 存着的一页只压一次，来多少人都发这一份
+		z := p.gz()
+		h.Add("Vary", "Accept-Encoding")
+		h.Set("Content-Encoding", "gzip")
+		h.Set("Content-Length", strconv.Itoa(len(z)))
+		w.WriteHeader(p.status)
+		_, _ = w.Write(z)
+		return
 	}
 	if p.status != 0 {
 		w.WriteHeader(p.status)
@@ -92,16 +105,23 @@ func (s *Server) guestCached(w http.ResponseWriter, r *http.Request, show http.H
 		if p.status != http.StatusOK || p.header.Get("Set-Cookie") != "" {
 			return nil, notStored{p}
 		}
+		p.gz = sync.OnceValue(func() []byte {
+			if s.base == "" {
+				return gzipBest(p.body.Bytes())
+			}
+			// 压过的那一层改不了里面的地址，先加好子路径
+			return gzipBest((&basePath{prefix: s.base}).html(p.body.Bytes()))
+		})
 		return p, nil
 	})
 	var no notStored
 	switch {
 	case errors.As(err, &no):
-		no.page.send(w)
+		no.page.send(w, r)
 	case err != nil:
 		s.serverError(w, r, err)
 	default:
-		p.send(w)
+		p.send(w, r)
 	}
 }
 

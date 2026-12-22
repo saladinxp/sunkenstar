@@ -24,3 +24,10 @@ func (s *Service) HoldSearches() func() {
 		}
 	}
 }
+
+// SetBestPick 改最佳楼层先挑多少个出来细数，返回改回去的函数。
+func SetBestPick(n int) func() {
+	old := bestPick
+	bestPick = n
+	return func() { bestPick = old }
+}

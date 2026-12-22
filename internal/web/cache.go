@@ -33,10 +33,11 @@ type cached[V any] struct {
 }
 
 type call[V any] struct {
-	done chan struct{}
-	val  V
-	err  error
-	gen  int
+	done  chan struct{}
+	val   V
+	err   error
+	gen   int
+	edits []func(V) (V, bool) // 算的时候有人 edit 过，算完照着改
 }
 
 const (
@@ -125,6 +126,11 @@ func (c *cache[K, V]) start(ctx context.Context, key K, e *cached[V], fn func(co
 			if e.busy == b {
 				e.busy = nil
 			}
+			if b.err == nil {
+				for _, fn := range b.edits {
+					b.val, _ = fn(b.val)
+				}
+			}
 			switch {
 			case b.err == nil && b.gen == c.gen:
 				e.val, e.at, e.cost = b.val, time.Now(), time.Since(start)
@@ -160,6 +166,43 @@ func (c *cache[K, V]) trim() {
 	}
 	if found && len(c.m) >= c.max {
 		delete(c.m, oldest)
+	}
+}
+
+// expire 让所有的都过期：算得快的下次重算；算得慢的先给旧的，后台重算，没有人要等。正在算的算完也不要。
+// 旧的给人看见也不要紧的用它（社区数字）；里面有不该再看到的东西，用 forget。
+func (c *cache[K, V]) expire() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.gen++
+	for _, e := range c.m {
+		c.age(e)
+	}
+}
+
+// age 让 e 刚好过期。调用时要拿着锁。
+func (c *cache[K, V]) age(e *cached[V]) {
+	if at := time.Now().Add(-c.fresh(e)); at.Before(e.at) {
+		e.at = at
+	}
+}
+
+// edit 改存着的每一份：从榜单里拿掉一个删了的主题，不用整份重算。fn 返回改好的和有没有改，
+// 不能动原来那份（可能正有人拿着渲染），要改就复制一份。改了的顺便过期，好把空出来的位置补上；正在算的算完也照着改。
+func (c *cache[K, V]) edit(fn func(V) (V, bool)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, e := range c.m {
+		if e.busy != nil {
+			e.busy.edits = append(e.busy.edits, fn)
+		}
+		if e.at.IsZero() {
+			continue
+		}
+		if v, changed := fn(e.val); changed {
+			e.val = v
+			c.age(e)
+		}
 	}
 }
 

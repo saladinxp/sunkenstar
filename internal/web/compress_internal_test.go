@@ -6,8 +6,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/klauspost/compress/gzip"
 )
@@ -64,7 +67,7 @@ func TestCompressWriter(t *testing.T) {
 	const html = "text/html; charset=utf-8"
 
 	w := run("GET", "gzip, br", send(404, long, "Content-Type", html, "Content-Length", fmt.Sprint(len(long)), "ETag", `"abc"`, "Vary", "HX-Request"))
-	if h := w.Header(); w.Code != 404 || h.Get("Content-Encoding") != "gzip" || h.Get("Content-Length") != "" || h.Get("ETag") != `W/"abc"` || strings.Join(h.Values("Vary"), ",") != "HX-Request,Accept-Encoding" {
+	if h := w.Header(); w.Code != 404 || h.Get("Content-Encoding") != "gzip" || h.Get("Content-Length") != strconv.Itoa(w.Body.Len()) || h.Get("ETag") != `W/"abc"` || strings.Join(h.Values("Vary"), ",") != "HX-Request,Accept-Encoding" {
 		t.Fatalf("该压的响应头：%d %v", w.Code, h)
 	}
 	if got := gunzip(t, w.Body.Bytes()); got != long {
@@ -103,6 +106,12 @@ func TestCompressWriter(t *testing.T) {
 		t.Errorf("304：%d %v", w.Code, w.Header())
 	}
 
+	// 大得离谱的不攒着，原样发
+	huge := strings.Repeat("0123456789", compressMax/10+500)
+	if w := run("GET", "gzip", send(200, huge, "Content-Type", html)); w.Header().Get("Content-Encoding") != "" || w.Body.String() != huge {
+		t.Errorf("太大的：%v，%d 字节", w.Header(), w.Body.Len())
+	}
+
 	// 每次长短不一样，靠长度猜不出内容
 	sizes := map[int]bool{}
 	for range 40 {
@@ -137,8 +146,8 @@ func TestCompressFlush(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Uncompressed != (path == "/big") {
-			t.Errorf("%s 压了没有：%v", path, res.Uncompressed)
+		if res.Uncompressed {
+			t.Errorf("%s 写到一半就要发的不压", path)
 		}
 		var got []byte
 		for one := make([]byte, 4096); !bytes.HasSuffix(got, []byte("第一段")); {
@@ -157,6 +166,54 @@ func TestCompressFlush(t *testing.T) {
 		}
 		res.Body.Close()
 	}
+}
+
+// stuckWriter 是收得很慢的人：写进去就卡住，直到 free 关掉。
+type stuckWriter struct {
+	*httptest.ResponseRecorder
+	at   chan<- bool
+	free <-chan bool
+}
+
+func (w stuckWriter) Write(p []byte) (int, error) {
+	w.at <- true
+	<-w.free
+	return w.ResponseRecorder.Write(p)
+}
+
+// 压完才往外发：再多收得慢的人，也不占着压缩器（一个一兆多内存），不挡着别人。
+func TestCompressSlowReaders(t *testing.T) {
+	page := strings.Repeat("沉在海底的星星，", 400)
+	h := withCompress(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, page)
+	}))
+	n := 4*cap(gzipSlots) + 1
+	at, free := make(chan bool, n), make(chan bool)
+	var wg sync.WaitGroup
+	for range n {
+		wg.Go(func() {
+			r := httptest.NewRequest("GET", "/", nil)
+			r.Header.Set("Accept-Encoding", "gzip")
+			w := stuckWriter{httptest.NewRecorder(), at, free}
+			h.ServeHTTP(w, r)
+			if got := gunzip(t, w.Body.Bytes()); got != page {
+				t.Error("内容不对")
+			}
+		})
+	}
+	for i := range n {
+		select {
+		case <-at:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("只有 %d 个压完了，别的在等压缩器", i)
+		}
+	}
+	if len(gzipSlots) != 0 {
+		t.Errorf("还占着 %d 个", len(gzipSlots))
+	}
+	close(free)
+	wg.Wait()
 }
 
 func BenchmarkCompress(b *testing.B) {

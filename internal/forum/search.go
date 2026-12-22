@@ -379,6 +379,9 @@ func (s *Service) SearchUsers(ctx context.Context, query string, page, limit int
 		return nil, false, err
 	}
 	defer done()
+	if s.namesIndexed.Load() && n >= 2 {
+		return s.usersByIndex(ctx, key, page, limit)
+	}
 	us, err := s.db.User.Query().Where(user.UsernameKeyContains(key), user.DeletedAtIsNil()).
 		Order(func(q *entsql.Selector) {
 			name := q.C(user.FieldUsernameKey)
