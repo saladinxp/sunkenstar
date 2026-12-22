@@ -1,0 +1,361 @@
+# SunkenStar
+
+[简体中文](README.md) | **English**
+
+> **Sunken, not lost.**
+
+SunkenStar is a lightweight, self-hosted community forum. It is one Go binary with SQLite or PostgreSQL behind it. There is no Redis, Node or Python to run, it idles at a few tens of MB of memory, and a 1-core, 1 GB server is enough to start with. A first visit to the home page downloads about 190 KB.
+
+The name means a star resting on the sea floor. Good threads sink too, so every day the forum picks one that has gone quiet and brings it back to the home page.
+
+It ships with four styles, and each visitor can switch between them from the header:
+
+| **Tide** (default): follow the latest replies | **Clean**: read in peace |
+|---|---|
+| ![Tide style in the Ice palette](docs/screenshots/en/tide.webp) | ![Clean style in the Teal palette](docs/screenshots/en/clean.webp) |
+| Every row shows who replied last and how long ago | Boards on the left, one column of titles, larger text inside threads |
+| **Nano**: browse pictures and videos | **Muse**: artwork and atmosphere |
+| ![Nano style in the dark Nebula palette](docs/screenshots/en/nano.webp) | ![Muse style in the Rose gold palette](docs/screenshots/en/muse.webp) |
+| Two cards per row, with covers for video and photo threads | A starship outside a porthole, with room for your own character art |
+
+There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light and a dark version. You can also pick any color of your own, add custom CSS, or upload a style pack.
+
+> [!NOTE]
+> SunkenStar is at version 0.9.x and developed mainly in Chinese. The whole web interface, including the setup wizard and the admin panel, is available in English. The **command-line output, server log, install script and config file comments are still in Chinese**; this page explains the parts you will run into. The [Chinese README](README.md) is longer and covers every setting.
+
+## Contents
+
+- [Features](#features)
+- [Try it in a minute](#try-it-in-a-minute)
+- [Install](#install)
+- [Configuration](#configuration)
+- [Large forums](#large-forums)
+- [Upgrades](#upgrades)
+- [Backups](#backups)
+- [Moving to another database or server](#moving-to-another-database-or-server)
+- [Importing from Discuz, phpBB or Flarum](#importing-from-discuz-phpbb-or-flarum)
+- [API, MCP and webhooks](#api-mcp-and-webhooks)
+- [Development](#development)
+- [License](#license)
+
+## Features
+
+**Reading and posting**
+
+- Numbered replies, short comments under each reply, quotes, @mentions and emoji reactions.
+- New replies appear live without a refresh, and the notification bell updates right away.
+- The forum remembers how far you read in each thread and takes you back there on any device.
+- A visual editor by default, with a Markdown tab beside it. Switching between them loses nothing. Drafts are saved in the browser.
+- Polls, wagers with a virtual currency, dice rolls (`/roll 2d6+3`), random draws among replies, help threads with accepted answers and bounties, spoilers, reply-to-see blocks and anonymous boards.
+- Paste a link from YouTube, Vimeo, Bilibili, TikTok and others to embed the video. The player only loads when someone clicks it.
+- Site-wide search with no database extension to install. It handles Chinese text too.
+- Private messages, following, blocking, saved threads, and RSS (Atom) feeds for the site, each board and each thread.
+
+**Keeping people around**
+
+- Daily check-ins, 20 levels, 17 built-in badges plus your own, avatar frames, leaderboards and a topic of the day. The currency, stardust, is only earned on the site; it can't be bought or cashed out.
+
+**Running it**
+
+- A one-page setup wizard in the browser, and an admin panel with a search box for settings.
+- Moderators for the whole site or for single boards, a report queue, pre-moderation, word filters, posting hours, IP bans, a moderation log, and a recycle bin to restore deleted posts.
+- Per-board rules for who can read, start threads and reply.
+- An optional AI spam check with OpenAI, Claude, DeepSeek, any OpenAI-compatible API or a local Ollama. It hides suspicious posts for a moderator to decide on and never deletes anything.
+- Built-in statistics that store counts only, without cookies or outside services.
+- Members can download their data or delete their account. Default privacy policy and terms pages are included.
+
+**Signing in**
+
+- Passwords (argon2id), passkeys, two-step verification, email sign-in links, and GitHub, Google, Discord, QQ and WeChat accounts.
+- SMS sign-in works with mainland China phone numbers only.
+- A built-in image captcha, or Cloudflare Turnstile if you prefer.
+- Open, invite-only or closed registration.
+
+**Images and files**
+
+- Uploads are stripped of location data, rotated and resized, then kept on disk, in S3-compatible storage (R2, S3, B2, MinIO) or on an image host.
+- File attachments (ZIP, PDF and so on) are off by default.
+
+**Languages**: English, Simplified Chinese and Traditional Chinese, chosen from the browser language.
+
+![The admin panel](docs/screenshots/en/admin.webp)
+
+## Try it in a minute
+
+With Docker, using SQLite and a volume named `sunkenstar-data`:
+
+```bash
+docker run -d --name sunkenstar -p 127.0.0.1:8080:8080 -v sunkenstar-data:/data ghcr.io/saladinxp/sunkenstar
+```
+
+Open http://127.0.0.1:8080 and fill in the setup wizard. It asks for a setup code, which is in the log:
+
+```bash
+docker logs sunkenstar
+```
+
+Look for the line that starts with `安装码` ("setup code"). The link above it opens the wizard with the code already filled in; from another computer, replace `127.0.0.1` with the server's IP or domain:
+
+```text
+================================================================
+  沉星还没安装。在浏览器里打开下面的地址，按提示完成安装：
+
+    http://127.0.0.1:8080/setup?code=XXXX-XXXX-XXXX
+
+  在别的电脑上打开时，把地址里的 127.0.0.1 换成服务器的 IP 或域名。
+  安装码：XXXX-XXXX-XXXX（也写在 /data/setup-code.txt 里）
+================================================================
+```
+
+To look around with sample content instead, skip the wizard, write the English demo data and restart. Every demo account uses the password `demo-password`; `demo1@example.com` is the admin.
+
+```bash
+docker exec sunkenstar sunkenstar seed --lang en
+```
+
+```bash
+docker restart sunkenstar
+```
+
+Don't put a forum with demo accounts on the public internet.
+
+## Install
+
+The forum listens on port 8080 and leaves HTTPS to a reverse proxy. Images and packages are built for x86_64 and arm64 Linux.
+
+### Docker Compose with PostgreSQL
+
+Put [`docker-compose.yml`](docker-compose.yml) in a directory on your server. The defaults work, but the time zone is set to `Asia/Shanghai`, so create a `.env` file beside it with your own:
+
+```bash
+echo 'SUNKENSTAR_TIMEZONE=America/New_York' > .env
+```
+
+```bash
+docker compose up -d
+```
+
+Point your domain at `127.0.0.1:8080` with [Caddy](deploy/Caddyfile.example) or [Nginx](deploy/nginx.conf.example), open the site, and get the setup code with:
+
+```bash
+docker compose logs sunkenstar
+```
+
+The database has no public port, so the default password is fine. If you want to change it, set `POSTGRES_PASSWORD` in `.env` **before** the first start; changing it later locks the forum out of its database.
+
+### A plain VPS with systemd
+
+Point your domain at the server, open ports 80 and 443, then run:
+
+```bash
+curl -fsSL https://github.com/saladinxp/sunkenstar/releases/latest/download/install.sh | sh
+```
+
+The script downloads the package for your CPU, verifies its checksum and asks two questions, in Chinese:
+
+1. **`论坛的域名`: the forum's domain.** Type something like `forum.example.com`, or press Enter if you don't have one yet.
+2. **Whether to install [Caddy](https://caddyserver.com/) too.** Press Enter for yes. It forwards your domain to the forum and takes care of HTTPS certificates. This needs Ubuntu 24.04, Debian 12 or newer, and is skipped when ports 80 or 443 are already in use.
+
+It then starts the forum as a service and prints a link with the setup code in it. To answer the domain question up front, pass it as an option:
+
+```bash
+curl -fsSL https://github.com/saladinxp/sunkenstar/releases/latest/download/install.sh | sh -s -- --domain forum.example.com
+```
+
+Add `--port 8090` if port 8080 is taken. The program is in `/opt/sunkenstar`, its configuration in `/etc/sunkenstar/sunkenstar.env` and its data in `/var/lib/sunkenstar`.
+
+### Panels: Coolify, Dokploy, Easypanel, aaPanel, 1Panel
+
+Use the image `ghcr.io/saladinxp/sunkenstar` with a volume on `/data`, or paste [`docker-compose.yml`](docker-compose.yml) if your panel takes compose files. For the panel's own PostgreSQL, enter the connection in the setup wizard or set `SUNKENSTAR_DB_DRIVER=postgres` and `SUNKENSTAR_DB_DSN`.
+
+### Build the image yourself
+
+This needs at least 2 GB of memory. To use the result with Compose, put `SUNKENSTAR_IMAGE=sunkenstar` in `.env`.
+
+```bash
+docker build -t sunkenstar .
+```
+
+### Behind a reverse proxy
+
+- Live updates use a long-lived connection. In Nginx, turn `proxy_buffering` off and keep `proxy_read_timeout` above 30 seconds, as [the example](deploy/nginx.conf.example) does. If the proxy gets this wrong the forum still works, but new replies only show after a refresh.
+- Behind Cloudflare, use the "Full (strict)" SSL mode and leave Rocket Loader off. Visitor IPs are detected without extra settings.
+- The forum can also run under a path such as `https://example.com/forum/`. Set `SUNKENSTAR_BASE_URL` to that address before the first start. [Details in Chinese](README.md#装在子路径下).
+
+### The setup wizard
+
+Until the forum has its first user, every page leads to the wizard. You enter the setup code, choose SQLite or PostgreSQL (with a button to test the connection), name the site, pick a language and look, and create the admin account. The site is ready as soon as you submit.
+
+The tabs at the top let you move an existing SunkenStar site here or restore a backup instead.
+
+## Configuration
+
+Most settings are in the admin panel and take effect as soon as you save. Email, sign-in providers, storage and backups are tested before they are saved.
+
+The settings below can also come from environment variables, or from `config.env` in the data directory. Command-line flags win over environment variables, which win over `config.env`. A setting that comes from a flag or an environment variable is read-only in the admin panel.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SUNKENSTAR_ADDR` | `:8080` | Listen address |
+| `SUNKENSTAR_BASE_URL` | | Public address, used for links in emails, passkeys, the sitemap and feeds |
+| `SUNKENSTAR_DATA_DIR` | `./data` | Data directory |
+| `SUNKENSTAR_DB_DRIVER` | `sqlite` | `sqlite` or `postgres` |
+| `SUNKENSTAR_DB_DSN` | | PostgreSQL connection string |
+| `SUNKENSTAR_SITE_NAME`, `SUNKENSTAR_SITE_DESC` | | Site name and description |
+| `SUNKENSTAR_LANG` | `zh-CN` | Language for visitors whose browser asks for neither English nor Chinese: `en`, `zh-CN` or `zh-TW`. The setup wizard sets it for you |
+| `SUNKENSTAR_TIMEZONE` | the server's | Time zone that decides when a new day starts, such as `Europe/Berlin` |
+| `SUNKENSTAR_SKIN` | `tide` | Default style: `tide`, `clean`, `nano` or `muse` |
+| `SUNKENSTAR_THEME` | `ice` | Default palette: `rose`, `ice`, `white`, `nebula` or `teal` |
+| `SUNKENSTAR_TRUSTED_PROXIES` | `127.0.0.1/8,::1/128` | Reverse proxies whose `X-Forwarded-For` is trusted |
+| `SUNKENSTAR_LIVE_MAX` | `5000` | How many open pages get live updates at once; `0` turns them off |
+| `SUNKENSTAR_DB_MAX_CONNS` | `20` | Maximum PostgreSQL connections |
+| `SUNKENSTAR_UPLOAD_MAX_MB` | `10` | Largest image in MB; `0` turns uploads off |
+| `SUNKENSTAR_FILE_MAX_MB` | `0` | Largest attachment in MB; `0` turns attachments off |
+| `SUNKENSTAR_BACKUP_KEEP` | `7` | How many daily backups to keep; `0` turns them off |
+| `SUNKENSTAR_UPDATE` | `manual` | Upgrades: `manual`, `auto`, `notify` or `off` (the Docker image uses `notify`) |
+
+[`.env.example`](.env.example) lists the rest, and `sunkenstar serve -h` shows the flags. Secrets can't be passed as flags, because flags are visible in the process list.
+
+Email needs an SMTP server. Without one the forum works, but there is no email verification, no reset emails and no email sign-in. An admin can still create a password reset link on a member's profile. If you lock yourself out, create one with `sunkenstar reset-password NAME`.
+
+### Running commands
+
+Commands on this page are written as `sunkenstar …`. They must run with the same user and configuration as the forum. With Docker Compose, that is:
+
+```bash
+docker compose run --rm sunkenstar reset-password alice
+```
+
+With the systemd install:
+
+```bash
+sudo systemd-run --pty -p User=sunkenstar -p EnvironmentFile=/etc/sunkenstar/sunkenstar.env /opt/sunkenstar/sunkenstar reset-password alice
+```
+
+## Large forums
+
+There is nothing to tune first. We tested with 3 million users, 3 million threads and 30 million posts on one 4-core, 16 GB machine that ran the forum, an untuned PostgreSQL 16 and the load generator together:
+
+| | Result |
+|---|---|
+| Home page, boards and ordinary threads, signed in | 6–9 ms |
+| Any page of a thread with 200,000 replies | 16 ms |
+| Most searches | 0.05–0.15 s |
+| 50 signed-in people clicking without pause | 370–450 pages per second |
+| 200 people posting without pause | 264 replies per second, median wait 0.6 s |
+| Forum memory with 1,000 guests reloading the home page without pause | 150–170 MB |
+
+Some pages are slower the first time after a restart: about 1 to 4 seconds for the home page and up to 6 seconds for the monthly leaderboard. The full numbers and method are in [`docs/design.md`](docs/design.md), section 8 (Chinese).
+
+SQLite is a good choice up to a few hundred thousand posts. We ran it with 10 million; reading and posting stayed fast, but searches for rare words can time out. For a busy or search-heavy site, use PostgreSQL.
+
+## Upgrades
+
+| How you run it | How to upgrade |
+|---|---|
+| systemd | Use the "Upgrade" page in the admin panel, or run the install command again |
+| The binary on its own | Use the "Upgrade" page in the admin panel. The forum's user needs write access to the program's directory |
+| Docker, Compose or a panel | `docker compose pull && docker compose up -d`, or update the image in your panel. The admin panel tells you when there is a new version |
+
+An upgrade from the admin panel checks the release's ed25519 signature, backs up the database, and restarts in place within a second or two. If the new version fails to start, the old one comes back by itself. Database changes are applied when the new version starts.
+
+## Backups
+
+The forum writes a backup to `backups/` in the data directory every night at 3:00 and keeps the last seven. You can make, download and delete backups in the admin panel under "Backup and move".
+
+- A backup is one `.tar.zst` file that doesn't depend on the database: one made on PostgreSQL restores into SQLite, and the other way round.
+- **Nightly backups don't include uploaded images.** "Back up now" can include them.
+- The files sit on the same server, so set up "Off-site copies" too. It sends every backup and all new images to S3-compatible storage. Use a private bucket, because backups contain email addresses and password hashes.
+
+You can also run `sunkenstar backup` [from the command line](#running-commands). To restore, stop the forum, run the restore, then start it again. **This replaces everything in the current database.** With Docker Compose:
+
+```bash
+docker compose stop sunkenstar
+```
+
+```bash
+docker compose run --rm sunkenstar restore /data/backups/FILE.tar.zst --force
+```
+
+```bash
+docker compose start sunkenstar
+```
+
+With off-site copies set up, `restore remote:latest --force` fetches the newest one, images included. Restore into a spare SQLite file now and then to check that your backups work:
+
+```bash
+sunkenstar restore FILE.tar.zst --db-driver sqlite --db-dsn /tmp/restore-test.db
+```
+
+## Moving to another database or server
+
+**Another database.** Stop the forum and run `switch-db`. It backs up first, copies everything, compares every table and leaves the old database as it was. Then set `SUNKENSTAR_DB_DRIVER` and `SUNKENSTAR_DB_DSN` to the new database and start the forum.
+
+```bash
+sunkenstar switch-db --to "postgres://sunkenstar:PASSWORD@127.0.0.1:5432/sunkenstar?sslmode=disable"
+```
+
+**Another server.** Install SunkenStar on the new server and choose "Move from old site" in the setup wizard. On the old site, create a migration token under "Backup and move → Move to a new server", then enter the old address and the token in the wizard. Members keep their accounts and passwords. Secrets such as SMTP passwords are not copied; enter them again.
+
+**Without downtime.** `sunkenstar sync` keeps a new server up to date with the old one until you switch. The old site is read-only for a few seconds to a few tens of seconds. [Details in Chinese](README.md#不停机换服务器).
+
+## Importing from Discuz, phpBB or Flarum
+
+SunkenStar reads the old forum's MySQL or MariaDB database directly and never writes to it, so the old site can stay online while you try. Discuz! X3.x, phpBB 3.0–3.3 and Flarum 1.x are supported.
+
+Install SunkenStar but **don't go through the setup wizard**: the import needs an empty forum. Then run it with `discuz`, `phpbb` or `flarum`:
+
+```bash
+sunkenstar import phpbb --from "mysql://USER:PASSWORD@127.0.0.1:3306/DATABASE" --old-url https://forum.example.com
+```
+
+Start the forum (or restart it if it was waiting in the wizard) and sign in with your old admin account.
+
+- **Comes along**: users, boards, threads, replies, reactions, and pinned, locked and deleted states. BBCode becomes Markdown.
+- **Passwords keep working**, apart from a few unusual hash formats; those members use "Forgot password?".
+- **Old links redirect** (301) to the matching thread, reply, board or profile once the old domain points to the new server.
+- **Attachments stay on the old site**, so keep its attachment directory reachable.
+- **Doesn't come along**: private messages, points, badges, polls and drafts. Private boards are left out unless you add `--all-boards`.
+
+With Docker Compose, [run it in the container](#running-commands). If the old database is on the host, use the host's address on the Docker network instead of `127.0.0.1`. [All options, in Chinese](README.md#从其他论坛导入).
+
+## API, MCP and webhooks
+
+- **API tokens.** Create one in the admin panel and choose what it may do: manage boards, post, or moderate. It can't reach passwords, bans, site settings or backups. The API reference is on your own forum at `/api/v1`.
+- **MCP.** AI tools can connect to `/api/mcp` with the same token. For Claude Code:
+
+  ```bash
+  claude mcp add --transport http sunkenstar https://forum.example.com/api/mcp --header "Authorization: Bearer TOKEN"
+  ```
+
+- **Chat alerts and webhooks.** Send new threads, replies, sign-ups, reports and posts waiting for review to Discord, Slack, Feishu, DingTalk or WeCom, or as signed JSON to your own program. The chat formats follow each service's documentation but haven't been tried in live channels yet, so please [open an issue](https://github.com/saladinxp/sunkenstar/issues) if one doesn't arrive.
+
+## Development
+
+You need Go 1.26 or newer; the right toolchain is downloaded automatically.
+
+```bash
+make run
+```
+
+```bash
+make test
+```
+
+`make seed` fills the database with demo data (in Chinese; use `sunkenstar seed --lang en` for English). Run `make generate` after changing a `*.templ` file or `internal/ent/schema`. The code layout, style packs and webhook format are described in [`docs/develop.md`](docs/develop.md), and the design in [`docs/design.md`](docs/design.md), both in Chinese.
+
+Built with Go's `net/http`, Ent, templ, HTMX 2, server-sent events, goldmark and hand-written CSS.
+
+Bug reports and questions are welcome in English or Chinese in [Issues](https://github.com/saladinxp/sunkenstar/issues).
+
+## License
+
+Copyright (C) 2026 The SunkenStar authors
+
+SunkenStar is released under the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only), without any warranty. In short:
+
+- You can run a forum with it, including a commercial one.
+- You can change the code for your own site without publishing your changes.
+- If you give or sell the program to others, changed or not, you must provide the source and keep it under GPL-3.0.
+
+The license text is what counts. v0.9.1 and earlier were released under AGPL-3.0. Third-party components keep their own licenses, listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
