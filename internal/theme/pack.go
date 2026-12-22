@@ -4,13 +4,14 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
-	"errors"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"sunkenstar/internal/say"
 )
 
 // 风格包：一个 CSS 文件，盖在自带的一种风格上面。最前面的注释里写着名字、基于哪种风格这些，
@@ -41,11 +42,11 @@ var SamplePack string
 
 // 装不上的原因。
 var (
-	ErrPackHead = errors.New("最前面没有写着名字的注释")
-	ErrPackBase = errors.New("没有写基于哪种自带的风格")
-	ErrPackLong = errors.New("太大")
-	ErrPackLink = errors.New("引用了别的网站的东西")
-	ErrPackText = errors.New("不是文字")
+	ErrPackHead = say.New("最前面没有写着名字的注释")
+	ErrPackBase = say.New("没有写基于哪种自带的风格")
+	ErrPackLong = say.New("太大")
+	ErrPackLink = say.New("引用了别的网站的东西")
+	ErrPackText = say.New("不是文字")
 )
 
 var packFields = map[string]string{

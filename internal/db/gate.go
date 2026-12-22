@@ -2,8 +2,6 @@ package db
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"reflect"
 	"sync"
 	"time"
@@ -11,10 +9,11 @@ import (
 	entgo "entgo.io/ent"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/say"
 )
 
 // ErrFrozen 表示论坛正在切换到新服务器（或者已经搬走了），数据库暂时不接受写入。
-var ErrFrozen = errors.New("论坛正在切换服务器，暂时不能写入")
+var ErrFrozen = say.New("论坛正在切换服务器，暂时不能写入")
 
 // Gate 管住通过 Ent 写数据库的操作，同步转移切换时用：冻结以后新的写入直接返回 ErrFrozen，
 // Freeze 等已经开始的写入做完（事务提交或回滚）才返回。这样冻结以后数据库里的内容就不会再变，
@@ -52,7 +51,7 @@ func (g *Gate) Active() int {
 // Freeze 冻结写入，等已经开始的写入做完。ctx 先结束时返回错误，这时仍然是冻结的，由调用方决定要不要 Thaw。
 func (g *Gate) Freeze(ctx context.Context) error {
 	if g == nil {
-		return errors.New("没有写入闸门")
+		return say.New("没有写入闸门")
 	}
 	g.mu.Lock()
 	g.frozen = true
@@ -63,7 +62,7 @@ func (g *Gate) Freeze(ctx context.Context) error {
 		if n := g.Active(); n == 0 {
 			return nil
 		} else if ctx.Err() != nil {
-			return fmt.Errorf("还有 %d 个写入没做完：%w", n, ctx.Err())
+			return say.Errorf("还有 %d 个写入没做完：%w", n, ctx.Err())
 		}
 		select {
 		case <-ctx.Done():

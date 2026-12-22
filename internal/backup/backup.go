@@ -36,6 +36,7 @@ import (
 	"entgo.io/ent/dialect/sql/schema"
 	"github.com/klauspost/compress/zstd"
 
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/upload"
 )
 
@@ -59,7 +60,7 @@ var chunkSize = 8 << 20
 var maxLine = 64 << 20
 
 // ErrNotEmpty 表示要恢复到的数据库里已经有用户了。
-var ErrNotEmpty = errors.New("目标数据库里已经有用户和帖子了")
+var ErrNotEmpty = say.New("目标数据库里已经有用户和帖子了")
 
 // Manifest 描述一个备份包。
 type Manifest struct {
@@ -210,7 +211,7 @@ func scanRows(ctx context.Context, q queryer, t *schema.Table, cols []string, wh
 	for i, c := range cols {
 		col := findColumn(t, c)
 		if col == nil {
-			return 0, fmt.Errorf("表 %s 没有列 %s", t.Name, c)
+			return 0, say.Errorf("表 %s 没有列 %s", t.Name, c)
 		}
 		types[i] = col
 		names[i] = quote(c)
@@ -233,7 +234,7 @@ func scanRows(ctx context.Context, q queryer, t *schema.Table, cols []string, wh
 	}
 	rows, err := q.QueryContext(ctx, query+" ORDER BY "+order, args...)
 	if err != nil {
-		return 0, fmt.Errorf("读取表 %s：%w", t.Name, err)
+		return 0, say.Errorf("读取表 %s：%w", t.Name, err)
 	}
 	defer rows.Close()
 
@@ -246,7 +247,7 @@ func scanRows(ctx context.Context, q queryer, t *schema.Table, cols []string, wh
 	var line []byte
 	for rows.Next() {
 		if err := rows.Scan(ptrs...); err != nil {
-			return 0, fmt.Errorf("读取表 %s：%w", t.Name, err)
+			return 0, say.Errorf("读取表 %s：%w", t.Name, err)
 		}
 		line = append(line[:0], '{')
 		for i := range cols {
@@ -256,18 +257,18 @@ func scanRows(ctx context.Context, q queryer, t *schema.Table, cols []string, wh
 			line = append(line, keys[i]...)
 			line = append(line, ':')
 			if line, err = encodeValue(line, types[i].Type, vals[i]); err != nil {
-				return 0, fmt.Errorf("表 %s 列 %s：%w", t.Name, cols[i], err)
+				return 0, say.Errorf("表 %s 列 %s：%w", t.Name, cols[i], err)
 			}
 		}
 		line = append(line, '}', '\n')
 		var id int64
 		if idCol >= 0 {
 			if id, err = toInt(vals[idCol]); err != nil {
-				return 0, fmt.Errorf("表 %s 的 id：%w", t.Name, err)
+				return 0, say.Errorf("表 %s 的 id：%w", t.Name, err)
 			}
 		}
 		if len(line) > maxLine {
-			return 0, fmt.Errorf("表 %s 里 ID 是 %d 的那一行有 %d MB，超过了 %d MB，存进备份也恢复不出来；是帖子的话，把那一层楼改短再备份", t.Name, id, len(line)>>20, maxLine>>20)
+			return 0, say.Errorf("表 %s 里 ID 是 %d 的那一行有 %d MB，超过了 %d MB，存进备份也恢复不出来；是帖子的话，把那一层楼改短再备份", t.Name, id, len(line)>>20, maxLine>>20)
 		}
 		n++
 		if err := fn(id, line); err != nil {
@@ -275,7 +276,7 @@ func scanRows(ctx context.Context, q queryer, t *schema.Table, cols []string, wh
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return 0, fmt.Errorf("读取表 %s：%w", t.Name, err)
+		return 0, say.Errorf("读取表 %s：%w", t.Name, err)
 	}
 	return n, nil
 }
@@ -343,7 +344,7 @@ func export(ctx context.Context, q queryer, dialect string, tables []*schema.Tab
 				return nil // 导出途中被删掉了
 			}
 			if err != nil {
-				return fmt.Errorf("备份图片 %s：%w", key, err)
+				return say.Errorf("备份图片 %s：%w", key, err)
 			}
 			us.Files++
 			us.Bytes += n
@@ -397,7 +398,7 @@ func writeUpload(tw *tar.Writer, dir, key string, mod time.Time) (int64, error) 
 		return 0, err
 	}
 	if st.Size() > maxUpload {
-		return 0, fmt.Errorf("文件太大（%s）", Size(st.Size()))
+		return 0, say.Errorf("文件太大（%s）", Size(st.Size()))
 	}
 	if err := tw.WriteHeader(&tar.Header{
 		Typeflag: tar.TypeReg, Name: uploadsPrefix + key, Mode: 0o644, Size: st.Size(), ModTime: mod, Format: tar.FormatPAX,
@@ -412,10 +413,10 @@ func writeUpload(tw *tar.Writer, dir, key string, mod time.Time) (int64, error) 
 func readUpload(r io.Reader, hdr *tar.Header, dir string, got *uploadSum) error {
 	key := strings.TrimPrefix(hdr.Name, uploadsPrefix)
 	if !upload.KeyRe.MatchString(key) {
-		return fmt.Errorf("备份包里的图片文件名不对：%s", hdr.Name)
+		return say.Errorf("备份包里的图片文件名不对：%s", hdr.Name)
 	}
 	if hdr.Size < 0 || hdr.Size > maxUpload {
-		return fmt.Errorf("备份包里的图片 %s 太大了", key)
+		return say.Errorf("备份包里的图片 %s 太大了", key)
 	}
 	got.Files++
 	got.Bytes += hdr.Size
@@ -426,11 +427,11 @@ func readUpload(r io.Reader, hdr *tar.Header, dir string, got *uploadSum) error 
 	var re *upload.ReadError
 	switch {
 	case errors.As(err, &re):
-		return fmt.Errorf("读备份包里的图片 %s 出错（文件不完整？）：%v", key, re.Err)
+		return say.Errorf("读备份包里的图片 %s 出错（文件不完整？）：%v", key, re.Err)
 	case errors.Is(err, upload.ErrMismatch) || err == nil && n != hdr.Size:
-		return fmt.Errorf("图片 %s 的内容和文件名里的校验值对不上：备份包可能损坏了", key)
+		return say.Errorf("图片 %s 的内容和文件名里的校验值对不上：备份包可能损坏了", key)
 	case err != nil:
-		return fmt.Errorf("写入图片 %s：%w", key, err)
+		return say.Errorf("写入图片 %s：%w", key, err)
 	}
 	return nil
 }
@@ -479,24 +480,24 @@ func NewReader(r io.Reader) (*Reader, error) {
 	hdr, err := br.tr.Next()
 	if err != nil {
 		zr.Close()
-		return nil, fmt.Errorf("读不出备份包（文件不完整，或者不是沉星的备份包）：%w", err)
+		return nil, say.Errorf("读不出备份包（文件不完整，或者不是沉星的备份包）：%w", err)
 	}
 	if hdr.Name != manifestName {
 		zr.Close()
-		return nil, fmt.Errorf("不是沉星的备份包：第一个文件是 %s", hdr.Name)
+		return nil, say.Errorf("不是沉星的备份包：第一个文件是 %s", hdr.Name)
 	}
 	var m Manifest
 	if err := json.NewDecoder(io.LimitReader(br.tr, 1<<20)).Decode(&m); err != nil {
 		zr.Close()
-		return nil, fmt.Errorf("manifest.json 读不出来（文件不完整或者损坏了）：%w", err)
+		return nil, say.Errorf("manifest.json 读不出来（文件不完整或者损坏了）：%w", err)
 	}
 	if m.Product != Product {
 		zr.Close()
-		return nil, fmt.Errorf("不是沉星的备份包（product=%q）", m.Product)
+		return nil, say.Errorf("不是沉星的备份包（product=%q）", m.Product)
 	}
 	if m.Format > Format {
 		zr.Close()
-		return nil, fmt.Errorf("备份包来自更新的版本 %s（格式 %d），请先升级程序", m.Version, m.Format)
+		return nil, say.Errorf("备份包来自更新的版本 %s（格式 %d），请先升级程序", m.Version, m.Format)
 	}
 	br.Manifest = &m
 	return br, nil
@@ -510,21 +511,21 @@ func (br *Reader) check(tables []*schema.Table) error {
 	seen := map[string]bool{}
 	for _, t := range br.Manifest.Tables {
 		if seen[t.Name] {
-			return fmt.Errorf("manifest.json 里表 %s 出现了两次", t.Name)
+			return say.Errorf("manifest.json 里表 %s 出现了两次", t.Name)
 		}
 		seen[t.Name] = true
 		st := findTable(tables, t.Name)
 		if st == nil {
-			return fmt.Errorf("备份里有表 %s，当前程序不认识：备份来自更新的版本 %s，请先升级程序", t.Name, br.Manifest.Version)
+			return say.Errorf("备份里有表 %s，当前程序不认识：备份来自更新的版本 %s，请先升级程序", t.Name, br.Manifest.Version)
 		}
 		cols := map[string]bool{}
 		for _, c := range t.Columns {
 			if cols[c] {
-				return fmt.Errorf("manifest.json 里表 %s 的列 %s 出现了两次", t.Name, c)
+				return say.Errorf("manifest.json 里表 %s 的列 %s 出现了两次", t.Name, c)
 			}
 			cols[c] = true
 			if findColumn(st, c) == nil {
-				return fmt.Errorf("备份里表 %s 有列 %s，当前程序不认识：备份来自更新的版本 %s，请先升级程序", t.Name, c, br.Manifest.Version)
+				return say.Errorf("备份里表 %s 有列 %s，当前程序不认识：备份来自更新的版本 %s，请先升级程序", t.Name, c, br.Manifest.Version)
 			}
 		}
 	}
@@ -562,10 +563,10 @@ func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables [
 			break
 		}
 		if err != nil {
-			return nil, nil, fmt.Errorf("备份包读到一半出错（文件不完整？）：%w", err)
+			return nil, nil, say.Errorf("备份包读到一半出错（文件不完整？）：%w", err)
 		}
 		if sums != nil {
-			return nil, nil, fmt.Errorf("checksums.json 后面还有文件 %s", hdr.Name)
+			return nil, nil, say.Errorf("checksums.json 后面还有文件 %s", hdr.Name)
 		}
 		if hdr.Name == checksumsName {
 			if err := finish(); err != nil {
@@ -573,7 +574,7 @@ func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables [
 			}
 			sums = &checksums{}
 			if err := json.NewDecoder(io.LimitReader(br.tr, 1<<20)).Decode(sums); err != nil {
-				return nil, nil, fmt.Errorf("checksums.json 格式不对：%w", err)
+				return nil, nil, say.Errorf("checksums.json 格式不对：%w", err)
 			}
 			continue
 		}
@@ -599,11 +600,11 @@ func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables [
 				return nil, nil, err
 			}
 			if done[name] != nil {
-				return nil, nil, fmt.Errorf("表 %s 的数据不连续", name)
+				return nil, nil, say.Errorf("表 %s 的数据不连续", name)
 			}
 			mt := br.Manifest.table(name)
 			if mt == nil {
-				return nil, nil, fmt.Errorf("manifest.json 里没有表 %s", name)
+				return nil, nil, say.Errorf("manifest.json 里没有表 %s", name)
 			}
 			if cur, err = newLoader(tx, dialect, findTable(tables, name), mt.Columns); err != nil {
 				return nil, nil, err
@@ -617,7 +618,7 @@ func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables [
 		return nil, nil, err
 	}
 	if sums == nil {
-		return nil, nil, errors.New("备份包不完整：缺少最后的 checksums.json")
+		return nil, nil, say.New("备份包不完整：缺少最后的 checksums.json")
 	}
 
 	empty := hex.EncodeToString(sha256.New().Sum(nil))
@@ -629,7 +630,7 @@ func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables [
 			}
 		}
 		if want == nil {
-			return nil, nil, fmt.Errorf("checksums.json 里没有表 %s", mt.Name)
+			return nil, nil, say.Errorf("checksums.json 里没有表 %s", mt.Name)
 		}
 		rows, sum := int64(0), empty
 		if l := done[mt.Name]; l != nil {
@@ -638,11 +639,11 @@ func (br *Reader) load(ctx context.Context, tx *sql.Tx, dialect string, tables [
 			progress(mt.Name, 0)
 		}
 		if rows != want.Rows || sum != want.SHA256 {
-			return nil, nil, fmt.Errorf("表 %s 的数据和校验值对不上（%d 行，想要 %d 行）：备份包可能损坏了", mt.Name, rows, want.Rows)
+			return nil, nil, say.Errorf("表 %s 的数据和校验值对不上（%d 行，想要 %d 行）：备份包可能损坏了", mt.Name, rows, want.Rows)
 		}
 	}
 	if sums.Uploads != nil && *sums.Uploads != *got {
-		return nil, nil, fmt.Errorf("备份包里的图片对不上（%d 张 %d 字节，应该是 %d 张 %d 字节）：备份包可能损坏了",
+		return nil, nil, say.Errorf("备份包里的图片对不上（%d 张 %d 字节，应该是 %d 张 %d 字节）：备份包可能损坏了",
 			got.Files, got.Bytes, sums.Uploads.Files, sums.Uploads.Bytes)
 	}
 	return sums, got, nil
@@ -694,13 +695,13 @@ func (l *loader) read(ctx context.Context, r io.Reader) error {
 		line = append(line, chunk...)
 		if err == bufio.ErrBufferFull {
 			if len(line) > maxLine {
-				return fmt.Errorf("表 %s 有一行超过 %d MB", l.table.Name, maxLine>>20)
+				return say.Errorf("表 %s 有一行超过 %d MB", l.table.Name, maxLine>>20)
 			}
 			continue
 		}
 		if err == io.EOF {
 			if len(line) > 0 {
-				return fmt.Errorf("表 %s 的数据文件没有以换行结尾", l.table.Name)
+				return say.Errorf("表 %s 的数据文件没有以换行结尾", l.table.Name)
 			}
 			return nil
 		}
@@ -719,15 +720,15 @@ func (l *loader) add(ctx context.Context, line []byte) error {
 	l.rows++
 	var rec map[string]json.RawMessage
 	if err := json.Unmarshal(line, &rec); err != nil {
-		return fmt.Errorf("表 %s 第 %d 行格式不对：%w", l.table.Name, l.rows, err)
+		return say.Errorf("表 %s 第 %d 行格式不对：%w", l.table.Name, l.rows, err)
 	}
 	if len(rec) != len(l.cols) {
-		return fmt.Errorf("表 %s 第 %d 行的列和 manifest.json 不一致", l.table.Name, l.rows)
+		return say.Errorf("表 %s 第 %d 行的列和 manifest.json 不一致", l.table.Name, l.rows)
 	}
 	for i, c := range l.cols {
 		v, err := decodeValue(l.types[i].Type, rec[c])
 		if err != nil {
-			return fmt.Errorf("表 %s 第 %d 行列 %s：%w", l.table.Name, l.rows, c, err)
+			return say.Errorf("表 %s 第 %d 行列 %s：%w", l.table.Name, l.rows, c, err)
 		}
 		l.pending = append(l.pending, v)
 	}
@@ -774,7 +775,7 @@ func (l *loader) flush(ctx context.Context) error {
 		b.WriteByte(')')
 	}
 	if _, err := l.tx.ExecContext(ctx, b.String(), l.pending...); err != nil {
-		return fmt.Errorf("写入表 %s：%w", l.table.Name, err)
+		return say.Errorf("写入表 %s：%w", l.table.Name, err)
 	}
 	l.pending = l.pending[:0]
 	l.n = 0

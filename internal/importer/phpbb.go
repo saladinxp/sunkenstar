@@ -3,11 +3,12 @@ package importer
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"html"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"sunkenstar/internal/say"
 )
 
 // PhpBB 是 phpBB 3.0 到 3.3 的数据库。
@@ -34,7 +35,7 @@ func NewPhpBB(ctx context.Context, db *sql.DB, prefix string) (*PhpBB, error) {
 	}
 	for _, t := range []string{"users", "forums", "topics", "posts"} {
 		if !all[prefix+t] {
-			return nil, fmt.Errorf("库里没有 %s%s 这张表，不像是 phpBB 的库", prefix, t)
+			return nil, say.Errorf("库里没有 %s%s 这张表，不像是 phpBB 的库", prefix, t)
 		}
 	}
 	cols, err := columns(ctx, db, prefix+"posts")
@@ -42,7 +43,7 @@ func NewPhpBB(ctx context.Context, db *sql.DB, prefix string) (*PhpBB, error) {
 		return nil, err
 	}
 	if !cols["bbcode_uid"] {
-		return nil, fmt.Errorf("%sposts 表没有 bbcode_uid 列，不像是 phpBB 3 的库", prefix)
+		return nil, say.Errorf("%sposts 表没有 bbcode_uid 列，不像是 phpBB 3 的库", prefix)
 	}
 	return &PhpBB{DB: db, Prefix: prefix, visibility: cols["post_visibility"]}, nil
 }

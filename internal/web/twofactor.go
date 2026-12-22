@@ -11,6 +11,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/web/views"
 )
 
@@ -69,7 +70,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request, u *ent.User, nex
 	}
 	key, ok := s.cer.put(&ceremony{kind: "2fa", userID: u.ID, next: next, note: note, pwHash: u.PasswordHash, exp: time.Now().Add(tfTTL)})
 	if !ok {
-		return "", errors.New("没完成的登录太多了，先不收新的")
+		return "", say.New("没完成的登录太多了，先不收新的")
 	}
 	s.setTFCookie(w, r, key)
 	return "/login/2fa", nil

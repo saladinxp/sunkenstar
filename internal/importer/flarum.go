@@ -3,9 +3,10 @@ package importer
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"strconv"
 	"strings"
+
+	"sunkenstar/internal/say"
 )
 
 // Flarum 是 Flarum 1.x 的数据库。
@@ -34,7 +35,7 @@ func NewFlarum(ctx context.Context, db *sql.DB, prefix string) (*Flarum, error) 
 	}
 	for _, t := range []string{"users", "discussions", "posts"} {
 		if !all[prefix+t] {
-			return nil, fmt.Errorf("库里没有 %s%s 这张表，不像是 Flarum 的库", prefix, t)
+			return nil, say.Errorf("库里没有 %s%s 这张表，不像是 Flarum 的库", prefix, t)
 		}
 	}
 	f := &Flarum{DB: db, Prefix: prefix}
@@ -45,7 +46,7 @@ func NewFlarum(ctx context.Context, db *sql.DB, prefix string) (*Flarum, error) 
 		return nil, err
 	}
 	if !f.postCols["number"] || !f.postCols["content"] {
-		return nil, fmt.Errorf("%sposts 表的列不对，只支持 Flarum 1.x", prefix)
+		return nil, say.Errorf("%sposts 表的列不对，只支持 Flarum 1.x", prefix)
 	}
 	return f, nil
 }

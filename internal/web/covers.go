@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/url"
@@ -14,6 +13,7 @@ import (
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/upload"
 	"sunkenstar/internal/video"
 )
@@ -261,8 +261,8 @@ func (s *Server) backfillThumbs(ctx context.Context) {
 }
 
 var (
-	errLater   = errors.New("现在做不了")   // 对象存储连不上这类，过一阵再试
-	errMissing = errors.New("本地没有这张图") // 也要再试：刚搬过来的，图片可能还在路上
+	errLater   = say.New("现在做不了")   // 对象存储连不上这类，过一阵再试
+	errMissing = say.New("本地没有这张图") // 也要再试：刚搬过来的，图片可能还在路上
 )
 
 // thumbThread 给主题 t 做图片的缩略图：只用论坛自己存的图和站长设的外部图床里的图。
@@ -300,14 +300,14 @@ func (s *Server) makeThumb(ctx context.Context, src string) (string, error) {
 	if !own {
 		u, err := url.Parse(src)
 		if err != nil || u.Scheme != "https" {
-			return "", errors.New("地址不对")
+			return "", say.New("地址不对")
 		}
 		hosts := s.imageHosts(ctx)
 		if hosts == nil && s.ext().usesImageHost() {
-			return "", fmt.Errorf("%w：查不到图床在哪个网站", errLater)
+			return "", say.Errorf("%w：查不到图床在哪个网站", errLater)
 		}
 		if !hosts[u.Host] {
-			return "", errors.New("是别的网站的图")
+			return "", say.New("是别的网站的图")
 		}
 		return src, nil // 图床上的直接用原图：看帖子时浏览器本来就会去那里取
 	}
@@ -332,7 +332,7 @@ func (s *Server) makeThumb(ctx context.Context, src string) (string, error) {
 		if ctx.Err() == nil {
 			s.log.Error("保存图片缩略图失败", "storage", x.cfg.UploadStorage, "err", err)
 		}
-		return "", fmt.Errorf("%w：%v", errLater, err)
+		return "", say.Errorf("%w：%v", errLater, err)
 	}
 	return link, nil
 }
@@ -341,13 +341,13 @@ func (s *Server) makeThumb(ctx context.Context, src string) (string, error) {
 // 本地没有时说"以后再试"：刚搬过来、刚从备份恢复的，图片可能还在路上。
 func (s *Server) readImage(ctx context.Context, key string) ([]byte, error) {
 	if !upload.IsImage(key) {
-		return nil, errors.New("地址不对")
+		return nil, say.New("地址不对")
 	}
 	if f, err := upload.Open(s.cfg.UploadDir(), key); err == nil {
 		defer f.Close()
 		b, err := upload.ReadLimit(f, thumbMaxBytes)
 		if err != nil && !errors.Is(err, upload.ErrTooLarge) {
-			return nil, fmt.Errorf("%w：%v", errLater, err)
+			return nil, say.Errorf("%w：%v", errLater, err)
 		}
 		return b, err
 	}
@@ -359,7 +359,7 @@ func (s *Server) readImage(ctx context.Context, key string) ([]byte, error) {
 	defer cancel()
 	b, err := s3.Get(c, key, thumbMaxBytes)
 	if err != nil && !errors.Is(err, upload.ErrTooLarge) && !errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("%w：%v", errLater, err)
+		return nil, say.Errorf("%w：%v", errLater, err)
 	}
 	return b, err
 }
@@ -393,7 +393,7 @@ func (s *Server) coverThread(ctx context.Context, f *video.Fetcher, t *ent.Threa
 	}
 	v, ok := video.Parse(t.VideoURL)
 	if !ok {
-		none(errors.New("地址认不出来"), nil)
+		none(say.New("地址认不出来"), nil)
 		return
 	}
 	c, err := f.Fetch(ctx, v)

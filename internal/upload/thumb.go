@@ -2,7 +2,6 @@ package upload
 
 import (
 	"bytes"
-	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -14,6 +13,8 @@ import (
 
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/webp"
+
+	"sunkenstar/internal/say"
 )
 
 // thumbQuality 是缩略图的 JPEG 质量：列表里的小图看不出 80 和 85 的差别，文件小两成。
@@ -88,7 +89,7 @@ func decode(data []byte) (image.Image, string, error) {
 const minThumbSide = 120
 
 // ErrSmall 表示图片太小，不适合做列表里的缩略图。
-var ErrSmall = errors.New("图片太小")
+var ErrSmall = say.New("图片太小")
 
 // CropThumb 从图片里裁出 w:h 的一块，缩到 w×h 以内（不放大），重新编码成 JPEG，列表里的缩略图用。
 // 横图裁中间；竖图取靠上的一块：人像的脸、长截图的开头都在上面。动图只取第一帧。

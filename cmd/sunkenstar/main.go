@@ -42,6 +42,7 @@ import (
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/seed"
 	"sunkenstar/internal/update"
 	"sunkenstar/internal/version"
@@ -49,6 +50,7 @@ import (
 )
 
 func main() {
+	say.Use(config.PeekLang(os.Args[1:]))
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "sunkenstar:", err)
 		os.Exit(1)
@@ -100,13 +102,13 @@ func run(args []string) error {
 		fmt.Printf("sunkenstar %s (commit %s, built %s)\n", version.Version, version.Commit, version.Date)
 		return nil
 	case "licenses":
-		_, err := fmt.Printf("SunkenStar %s\nCopyright (C) 2026 SunkenStar 作者\n\n%s\n%s", version.Version, sunkenstar.License, sunkenstar.ThirdParty)
+		_, err := fmt.Printf(say.T("SunkenStar %s\nCopyright (C) 2026 SunkenStar 作者\n\n%s\n%s"), version.Version, sunkenstar.License, sunkenstar.ThirdParty)
 		return err
 	case "help", "-h", "--help":
-		fmt.Println("用法：sunkenstar [serve|install|migrate|upgrade|backup|restore|switch-db|sync|import|reset-password|reset-2fa|seed|healthcheck|version|licenses] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
+		say.Println("用法：sunkenstar [serve|install|migrate|upgrade|backup|restore|switch-db|sync|import|reset-password|reset-2fa|seed|healthcheck|version|licenses] [参数]\n运行 sunkenstar serve -h 查看所有参数。")
 		return nil
 	}
-	return fmt.Errorf("未知命令 %q，运行 sunkenstar help 查看用法", cmd)
+	return say.Errorf("未知命令 %q，运行 sunkenstar help 查看用法", cmd)
 }
 
 func newLogger() *slog.Logger {
@@ -114,7 +116,7 @@ func newLogger() *slog.Logger {
 	if strings.EqualFold(os.Getenv("SUNKENSTAR_LOG_LEVEL"), "debug") {
 		level = slog.LevelDebug
 	}
-	return slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
+	return slog.New(say.NewHandler(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
 }
 
 // open 连接数据库并执行迁移。
@@ -128,29 +130,29 @@ func open(ctx context.Context, cfg *config.Config) (*forum.Service, func(), erro
 	}
 	if err := db.Migrate(ctx, client); err != nil {
 		client.Close()
-		return nil, nil, fmt.Errorf("数据库迁移失败：%w", err)
+		return nil, nil, say.Errorf("数据库迁移失败：%w", err)
 	}
 	svc := forum.New(client, cfg.DBDriver)
 	svc.Loc = cfg.Location
 	// 升级到有经验值的版本后第一次打开：按以前发的帖补上经验（只做一次）。
 	if _, err := svc.BackfillExp(ctx); err != nil {
 		client.Close()
-		return nil, nil, fmt.Errorf("补经验值失败：%w", err)
+		return nil, nil, say.Errorf("补经验值失败：%w", err)
 	}
 	// 升级到有勋章的版本后第一次打开：按以前的帖子、签到、抽楼和骰子补发勋章（只做一次）。
 	if _, err := svc.BackfillBadges(ctx); err != nil {
 		client.Close()
-		return nil, nil, fmt.Errorf("补发勋章失败：%w", err)
+		return nil, nil, say.Errorf("补发勋章失败：%w", err)
 	}
 	// 升级到有星砂的版本后第一次打开：按现在的等级补发升级奖励（只做一次）。
 	if _, err := svc.BackfillCoins(ctx); err != nil {
 		client.Close()
-		return nil, nil, fmt.Errorf("补发星砂失败：%w", err)
+		return nil, nil, say.Errorf("补发星砂失败：%w", err)
 	}
 	// 内置的"小星"表情包：没有就写进去，新版本多了表情就补上。
 	if err := svc.EnsureBuiltinEmoji(ctx); err != nil {
 		client.Close()
-		return nil, nil, fmt.Errorf("写入内置表情失败：%w", err)
+		return nil, nil, say.Errorf("写入内置表情失败：%w", err)
 	}
 	return svc, func() { client.Close() }, nil
 }
@@ -218,7 +220,7 @@ func serve(args []string) (err error) {
 	}
 	// 这台服务器正在从旧站同步（sunkenstar sync 还没切换）：数据库只能由 sync 来写，论坛先别开。
 	if _, err := os.Stat(filepath.Join(cfg.DataDir, syncFile)); err == nil {
-		return fmt.Errorf("这台服务器正在从旧站同步数据（%s），切换完再启动论坛。\n"+
+		return say.Errorf("这台服务器正在从旧站同步数据（%s），切换完再启动论坛。\n"+
 			"要接着同步运行 sunkenstar sync；要放弃这次搬家，删掉这个文件", filepath.Join(cfg.DataDir, syncFile))
 	}
 
@@ -234,7 +236,7 @@ func serve(args []string) (err error) {
 				if !boot.Pending() {
 					panic(p)
 				}
-				err = fmt.Errorf("启动时崩溃：%v", p)
+				err = say.Errorf("启动时崩溃：%v", p)
 			}
 			if err != nil && boot.Pending() {
 				log.Error("新版本启动失败，换回旧版本", "to", boot.To(), "err", err)
@@ -242,7 +244,7 @@ func serve(args []string) (err error) {
 			}
 		}()
 		if boot.GaveUp() {
-			return errors.New("新版本已经连续启动失败多次")
+			return say.New("新版本已经连续启动失败多次")
 		}
 	}
 
@@ -281,8 +283,16 @@ func serve(args []string) (err error) {
 		if err := listen(setup); err != nil {
 			return err
 		}
-		printSetup(cfg, setup)
-		log.Warn("论坛还没安装，等待网页安装向导", "addr", ln.Addr().String(), "url", web.SetupURL(cfg, setup.Code()))
+		printSetup(os.Stdout, cfg, setup.Code(), setup.CodeFile(), config.PeekLang(args) == "")
+		waiting := "论坛还没安装，等待网页安装向导"
+		unset := config.PeekLang(args) == "" // 还没人说过用哪种语言
+		if unset {
+			waiting = say.Both(waiting)
+		}
+		log.Warn(waiting, "addr", ln.Addr().String(), "url", web.SetupURL(cfg, setup.Code()))
+		if unset {
+			say.Follow(setup.Lang)
+		}
 		select {
 		case <-setup.Done():
 		case err := <-errc:
@@ -292,8 +302,9 @@ func serve(args []string) (err error) {
 			return shutdown(httpSrv, log)
 		}
 		if cfg, err = config.Load(args); err != nil {
-			return fmt.Errorf("安装好了，但读取新的配置失败：%w", err)
+			return say.Errorf("安装好了，但读取新的配置失败：%w", err)
 		}
+		say.Use(cfg.Lang) // 向导里刚选好的
 	}
 
 	svc, closeDB, err := open(ctx, cfg)
@@ -318,6 +329,7 @@ func serve(args []string) (err error) {
 		return err
 	}
 
+	say.Follow(srv.Lang) // 在后台改了语言，日志跟着变
 	if setup != nil {
 		setup.Handoff(srv)
 	} else if err := listen(srv); err != nil {
@@ -384,14 +396,23 @@ func needSetup(ctx context.Context, cfg *config.Config) (need, choice bool, err 
 }
 
 // printSetup 在启动日志里显眼地写出安装链接和安装码。面板和 docker compose logs 里一眼就能看到。
-func printSetup(cfg *config.Config, s *web.Setup) {
-	u := web.SetupURL(cfg, s.Code())
+// both 是还没人说过用哪种语言：中文说一遍，英文再说一遍。
+func printSetup(w io.Writer, cfg *config.Config, code, file string, both bool) {
 	line := strings.Repeat("=", 64)
-	fmt.Printf("\n%s\n  沉星还没安装。在浏览器里打开下面的地址，按提示完成安装：\n\n    %s\n\n", line, u)
+	fmt.Fprintf(w, "\n%s\n", line)
+	say.Fprintf(w, "  沉星还没安装。在浏览器里打开下面的地址，按提示完成安装：\n\n    %s\n\n", web.SetupURL(cfg, code))
 	if cfg.BaseURL == "" {
-		fmt.Println("  在别的电脑上打开时，把地址里的 127.0.0.1 换成服务器的 IP 或域名。")
+		say.Fprintln(w, "  在别的电脑上打开时，把地址里的 127.0.0.1 换成服务器的 IP 或域名。")
 	}
-	fmt.Printf("  安装码：%s（也写在 %s 里）\n%s\n\n", s.Code(), s.CodeFile(), line)
+	say.Fprintf(w, "  安装码：%s（也写在 %s 里）\n", code, file)
+	if both {
+		fmt.Fprint(w, "\n  SunkenStar is not set up yet. Open the address above in a browser to set it up.\n")
+		if cfg.BaseURL == "" {
+			fmt.Fprint(w, "  From another computer, replace 127.0.0.1 with the server's IP address or domain.\n")
+		}
+		fmt.Fprintf(w, "  Setup code: %s (also in %s)\n", code, file)
+	}
+	fmt.Fprintf(w, "%s\n\n", line)
 }
 
 // finish 等后台还没发完的信（找回密码的邮件）和正在存的视频封面，再存一次访问统计，最多 15 秒。
@@ -433,34 +454,34 @@ func shutdown(s *http.Server, log *slog.Logger) error {
 func upgradeCmd(args []string) error {
 	var checkOnly, yes bool
 	cfg, err := config.Load(args, func(fs *flag.FlagSet) {
-		fs.BoolVar(&checkOnly, "check", false, "只检查有没有新版本，不安装")
-		fs.BoolVar(&yes, "yes", false, "不用确认，直接安装")
+		fs.BoolVar(&checkOnly, "check", false, say.T("只检查有没有新版本，不安装"))
+		fs.BoolVar(&yes, "yes", false, say.T("不用确认，直接安装"))
 	})
 	if err != nil {
 		return err
 	}
-	ctx := context.Background()
+	ctx := i18n.WithLang(context.Background(), say.Lang())
 	upd := newUpdater(cfg, nil, nil)
 	st := upd.Status()
 	if !st.Enabled {
 		return errors.New(i18n.T(ctx, st.Disabled))
 	}
-	fmt.Printf("当前版本 %s，正在检查更新……\n", st.Current)
+	say.Printf("当前版本 %s，正在检查更新……\n", st.Current)
 	if err := upd.Check(ctx); err != nil {
 		return err
 	}
 	st = upd.Status()
 	if !st.Available {
-		fmt.Println("已经是最新版本。")
+		say.Println("已经是最新版本。")
 		return nil
 	}
 	m := st.Latest
-	fmt.Printf("\n发现新版本 %s（%s 发布）\n", m.Version, m.Date.Local().Format("2006-01-02"))
+	say.Printf("\n发现新版本 %s（%s 发布）\n", m.Version, m.Date.Local().Format("2006-01-02"))
 	if notes := strings.TrimSpace(m.Notes); notes != "" {
 		fmt.Printf("\n%s\n", notes)
 	}
 	if m.URL != "" {
-		fmt.Printf("\n详情：%s\n", m.URL)
+		say.Printf("\n详情：%s\n", m.URL)
 	}
 	if checkOnly {
 		return nil
@@ -469,20 +490,20 @@ func upgradeCmd(args []string) error {
 		return errors.New(blockText(ctx, st))
 	}
 	if !yes {
-		fmt.Printf("\n安装 %s？会先备份数据库。[y/N] ", m.Version)
+		say.Printf("\n安装 %s？会先备份数据库。[y/N] ", m.Version)
 		if !confirmed(ctx, os.Stdin) {
-			fmt.Println("已取消。")
+			say.Println("已取消。")
 			return nil
 		}
 	}
-	fmt.Println("正在下载和校验……")
+	say.Println("正在下载和校验……")
 	if err := upd.Install(ctx); err != nil {
 		return err
 	}
 	if rec, _ := update.LoadRecord(cfg.DataDir); rec != nil && rec.Backup != "" {
-		fmt.Printf("数据库已备份到 %s\n", rec.Backup)
+		say.Printf("数据库已备份到 %s\n", rec.Backup)
 	}
-	fmt.Printf("已安装 %s，重启论坛后生效（比如 systemctl restart sunkenstar，或者在面板里重启）。\n", m.Version)
+	say.Printf("已安装 %s，重启论坛后生效（比如 systemctl restart sunkenstar，或者在面板里重启）。\n", m.Version)
 	return nil
 }
 
@@ -504,7 +525,7 @@ func migrate(args []string) error {
 		return err
 	}
 	closeDB()
-	fmt.Println("数据库迁移完成")
+	say.Println("数据库迁移完成")
 	return nil
 }
 
@@ -517,7 +538,7 @@ func resetPasswordCmd(args []string) error {
 		return err
 	}
 	if len(cfg.Args) != 1 {
-		return errors.New("用法：sunkenstar reset-password [参数] <用户名或邮箱>")
+		return say.New("用法：sunkenstar reset-password [参数] <用户名或邮箱>")
 	}
 	svc, closeDB, err := open(ctx, cfg)
 	if err != nil {
@@ -526,7 +547,7 @@ func resetPasswordCmd(args []string) error {
 	defer closeDB()
 	u, token, err := svc.ResetToken(ctx, cfg.Args[0])
 	if errors.Is(err, forum.ErrNotFound) {
-		return fmt.Errorf("没有找到用户 %q", cfg.Args[0])
+		return say.Errorf("没有找到用户 %q", cfg.Args[0])
 	}
 	if err != nil {
 		return err
@@ -535,12 +556,12 @@ func resetPasswordCmd(args []string) error {
 	if cfg.BaseURL != "" {
 		link = cfg.BaseURL + link
 	}
-	fmt.Printf("给 %s 设置新密码的链接（%s 之前有效，只能用一次）：\n\n  %s\n\n",
+	say.Printf("给 %s 设置新密码的链接（%s 之前有效，只能用一次）：\n\n  %s\n\n",
 		u.Username, time.Now().Add(forum.ResetTTL).Format("15:04"), link)
 	if cfg.BaseURL == "" {
-		fmt.Println("没有设置 SUNKENSTAR_BASE_URL：在前面加上论坛的地址再打开，比如 https://forum.example.com/reset/…")
+		say.Println("没有设置 SUNKENSTAR_BASE_URL：在前面加上论坛的地址再打开，比如 https://forum.example.com/reset/…")
 	}
-	fmt.Println("设置新密码以后，这个账号在所有设备上的登录都会退出。链接只发给本人，别贴在公开的地方。")
+	say.Println("设置新密码以后，这个账号在所有设备上的登录都会退出。链接只发给本人，别贴在公开的地方。")
 	return nil
 }
 
@@ -553,7 +574,7 @@ func resetTwoFactorCmd(args []string) error {
 		return err
 	}
 	if len(cfg.Args) != 1 {
-		return errors.New("用法：sunkenstar reset-2fa [参数] <用户名或邮箱>")
+		return say.New("用法：sunkenstar reset-2fa [参数] <用户名或邮箱>")
 	}
 	svc, closeDB, err := open(ctx, cfg)
 	if err != nil {
@@ -563,14 +584,14 @@ func resetTwoFactorCmd(args []string) error {
 	u, err := svc.ResetTwoFactor(ctx, cfg.Args[0])
 	switch {
 	case errors.Is(err, forum.ErrNotFound):
-		return fmt.Errorf("没有找到用户 %q", cfg.Args[0])
+		return say.Errorf("没有找到用户 %q", cfg.Args[0])
 	case errors.Is(err, forum.ErrNoTwoFactor):
-		fmt.Printf("%s 没有打开两步验证，不用关。\n", u.Username)
+		say.Printf("%s 没有打开两步验证，不用关。\n", u.Username)
 		return nil
 	case err != nil:
 		return err
 	}
-	fmt.Printf("关掉了 %s 的两步验证，现在只要密码就能登录。登录以后可以在账号设置里重新打开。\n", u.Username)
+	say.Printf("关掉了 %s 的两步验证，现在只要密码就能登录。登录以后可以在账号设置里重新打开。\n", u.Username)
 	return nil
 }
 
@@ -591,7 +612,7 @@ func seedCmd(args []string) error {
 	if err := seed.Run(ctx, svc, cfg.Lang); err != nil {
 		return err
 	}
-	fmt.Printf("演示数据已写入。所有演示账号的密码都是 %s\n", seed.Password)
+	say.Printf("演示数据已写入。所有演示账号的密码都是 %s\n", seed.Password)
 	return nil
 }
 
@@ -620,7 +641,7 @@ func checkHealth(addr string) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("健康检查失败：HTTP %d", resp.StatusCode)
+		return say.Errorf("健康检查失败：HTTP %d", resp.StatusCode)
 	}
 	return nil
 }
@@ -631,8 +652,8 @@ func backupCmd(args []string) error {
 	var out string
 	var noUploads bool
 	cfg, err := config.Load(args, func(fs *flag.FlagSet) {
-		fs.StringVar(&out, "out", "", "写到这个文件，- 表示写到标准输出；默认放到数据目录的 backups/")
-		fs.BoolVar(&noUploads, "no-uploads", false, "备份包里不带图片，只备份数据库（设置了对象存储的话，新增的图片照样会单独传过去）")
+		fs.StringVar(&out, "out", "", say.T("写到这个文件，- 表示写到标准输出；默认放到数据目录的 backups/"))
+		fs.BoolVar(&noUploads, "no-uploads", false, say.T("备份包里不带图片，只备份数据库（设置了对象存储的话，新增的图片照样会单独传过去）"))
 	})
 	if err != nil {
 		return err
@@ -649,31 +670,31 @@ func backupCmd(args []string) error {
 		var now ticker
 		m := newBackups(cfg, nil, true, func(im backup.ImageSync) {
 			if now.due() {
-				fmt.Printf("  正在上传图片：%d / %d 张（%s）\n", im.Uploaded, im.New, backup.Size(im.Bytes))
+				say.Printf("  正在上传图片：%d / %d 张（%s）\n", im.Uploaded, im.New, backup.Size(im.Bytes))
 			}
 		})
 		if r := backupRemote(cfg); r != nil {
-			fmt.Printf("备份完会传到对象存储：%s/%s\n", r.Client.Name(), r.Prefix)
+			say.Printf("备份完会传到对象存储：%s/%s\n", r.Client.Name(), r.Prefix)
 		}
 		res, err := m.Backup(ctx, !noUploads)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("备份完成：%s（%d 行、%d 张图片，%s）\n", filepath.Join(cfg.BackupDir(), res.File), res.Rows, res.Uploads, backup.Size(res.Size))
+		say.Printf("备份完成：%s（%d 行、%d 张图片，%s）\n", filepath.Join(cfg.BackupDir(), res.File), res.Rows, res.Uploads, backup.Size(res.Size))
 		if cfg.BackupKeep > 0 {
-			fmt.Printf("备份目录里的备份包只保留最近 %d 份（SUNKENSTAR_BACKUP_KEEP）。\n", cfg.BackupKeep)
+			say.Printf("备份目录里的备份包只保留最近 %d 份（SUNKENSTAR_BACKUP_KEEP）。\n", cfg.BackupKeep)
 		}
 		if st := m.Status().Remote; st != nil && st.Last != nil {
 			l := st.Last
 			if l.Err == "" {
-				fmt.Printf("已上传到对象存储：传了 %d 份（%s），删了 %d 份旧的，远端现在有 %d 份。\n", l.Uploaded, backup.Size(l.Bytes), l.Deleted, len(st.Files))
+				say.Printf("已上传到对象存储：传了 %d 份（%s），删了 %d 份旧的，远端现在有 %d 份。\n", l.Uploaded, backup.Size(l.Bytes), l.Deleted, len(st.Files))
 			}
 			imgErr := reportImages(l.Images)
 			if l.Err != "" {
 				if imgErr != nil {
 					fmt.Fprintln(os.Stderr, imgErr)
 				}
-				return fmt.Errorf("本地备份已完成，上传到对象存储失败：%s", syncFailure(l))
+				return say.Errorf("本地备份已完成，上传到对象存储失败：%s", syncFailure(l))
 			}
 			return imgErr
 		}
@@ -683,16 +704,16 @@ func backupCmd(args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(os.Stderr, "备份完成：%d 张表，%d 行，%d 张图片\n", len(m.Tables), m.TotalRows(), m.Uploads)
+		say.Fprintf(os.Stderr, "备份完成：%d 张表，%d 行，%d 张图片\n", len(m.Tables), m.TotalRows(), m.Uploads)
 	default:
 		if !strings.HasSuffix(out, backup.Ext) {
-			fmt.Fprintf(os.Stderr, "提示：备份包一般用 %s 结尾。\n", backup.Ext)
+			say.Fprintf(os.Stderr, "提示：备份包一般用 %s 结尾。\n", backup.Ext)
 		}
 		m, err := backup.WriteFile(ctx, src, out)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("备份完成：%s（%d 张表，%d 行，%d 张图片）\n", out, len(m.Tables), m.TotalRows(), m.Uploads)
+		say.Printf("备份完成：%s（%d 张表，%d 行，%d 张图片）\n", out, len(m.Tables), m.TotalRows(), m.Uploads)
 	}
 	return nil
 }
@@ -723,44 +744,44 @@ func reportImages(im *backup.ImageSync) error {
 		return nil
 	}
 	if im.Bad > 0 {
-		fmt.Fprintf(os.Stderr, "有 %d 张图片在本地已经损坏，没有传，比如 %s。对象存储里有好的那份时，运行 sunkenstar restore remote:images 会换回来。\n", im.Bad, im.BadFile)
+		say.Fprintf(os.Stderr, "有 %d 张图片在本地已经损坏，没有传，比如 %s。对象存储里有好的那份时，运行 sunkenstar restore remote:images 会换回来。\n", im.Bad, im.BadFile)
 	}
 	switch {
 	case im.Timeout:
-		return fmt.Errorf("图片这次没传完：传了 %d 张（%s），还有 %d 张，下次接着传", im.Uploaded, backup.Size(im.Bytes), im.Pending())
+		return say.Errorf("图片这次没传完：传了 %d 张（%s），还有 %d 张，下次接着传", im.Uploaded, backup.Size(im.Bytes), im.Pending())
 	case im.Err != "" && !im.Planned:
-		return fmt.Errorf("图片没有传到对象存储：%s", im.Err)
+		return say.Errorf("图片没有传到对象存储：%s", im.Err)
 	case im.Err != "":
-		return fmt.Errorf("图片没传完：传了 %d 张（%s），还有 %d 张，再运行一次会接着传。原因：%s", im.Uploaded, backup.Size(im.Bytes), im.Pending(), im.Reason())
+		return say.Errorf("图片没传完：传了 %d 张（%s），还有 %d 张，再运行一次会接着传。原因：%s", im.Uploaded, backup.Size(im.Bytes), im.Pending(), im.Reason())
 	case im.Uploaded > 0:
-		fmt.Printf("图片：新传了 %d 张（%s），本地的 %d 张对象存储里都有了。\n", im.Uploaded, backup.Size(im.Bytes), im.Total-im.Bad)
+		say.Printf("图片：新传了 %d 张（%s），本地的 %d 张对象存储里都有了。\n", im.Uploaded, backup.Size(im.Bytes), im.Total-im.Bad)
 	case im.Total > im.Bad:
-		fmt.Printf("图片：本地的 %d 张对象存储里都有，没有要传的。\n", im.Total-im.Bad)
+		say.Printf("图片：本地的 %d 张对象存储里都有，没有要传的。\n", im.Total-im.Bad)
 	}
 	return nil
 }
 
 // fetchImages 从对象存储取回本地没有的图片，写进数据目录的 uploads/。
 func fetchImages(ctx context.Context, cfg *config.Config, r *backup.Remote) error {
-	fmt.Println("正在从对象存储取回图片……")
+	say.Println("正在从对象存储取回图片……")
 	var now ticker
 	st, err := r.FetchImages(ctx, cfg.UploadDir(), func(st backup.ImageFetch) {
 		if now.due() {
-			fmt.Printf("  %d / %d 张（%s）\n", st.Fetched, st.New, backup.Size(st.Bytes))
+			say.Printf("  %d / %d 张（%s）\n", st.Fetched, st.New, backup.Size(st.Bytes))
 		}
 	})
 	if st.Bad > 0 {
-		fmt.Fprintf(os.Stderr, "对象存储里有 %d 张图片已经损坏，没有取回，比如 %s。\n", st.Bad, st.BadFile)
+		say.Fprintf(os.Stderr, "对象存储里有 %d 张图片已经损坏，没有取回，比如 %s。\n", st.Bad, st.BadFile)
 	}
 	switch {
 	case err != nil:
-		return fmt.Errorf("图片没取完：取回了 %d 张（%s），再运行 sunkenstar restore remote:images 会接着取。原因：%w", st.Fetched, backup.Size(st.Bytes), err)
+		return say.Errorf("图片没取完：取回了 %d 张（%s），再运行 sunkenstar restore remote:images 会接着取。原因：%w", st.Fetched, backup.Size(st.Bytes), err)
 	case st.Remote == 0:
-		fmt.Println("图片：对象存储里没有图片。")
+		say.Println("图片：对象存储里没有图片。")
 	case st.New == 0:
-		fmt.Printf("图片：对象存储里的 %d 张本地都有，不用取。\n", st.Remote)
+		say.Printf("图片：对象存储里的 %d 张本地都有，不用取。\n", st.Remote)
 	default:
-		fmt.Printf("图片：取回了 %d 张（%s），写到 %s，对象存储里一共 %d 张。\n", st.Fetched, backup.Size(st.Bytes), cfg.UploadDir(), st.Remote)
+		say.Printf("图片：取回了 %d 张（%s），写到 %s，对象存储里一共 %d 张。\n", st.Fetched, backup.Size(st.Bytes), cfg.UploadDir(), st.Remote)
 	}
 	return nil
 }
@@ -774,9 +795,9 @@ func restoreCmd(args []string) error {
 		src, args = args[0], args[1:]
 	}
 	cfg, err := config.Load(args, func(fs *flag.FlagSet) {
-		fs.StringVar(&token, "token", os.Getenv("SUNKENSTAR_MIGRATE_TOKEN"), "从旧站拉取时用的迁移令牌 (SUNKENSTAR_MIGRATE_TOKEN)")
-		fs.BoolVar(&force, "force", false, "目标数据库里已经有用户时也恢复：现有数据会被清空")
-		fs.BoolVar(&yes, "yes", false, "和 --force 一起用：不用确认")
+		fs.StringVar(&token, "token", os.Getenv("SUNKENSTAR_MIGRATE_TOKEN"), say.T("从旧站拉取时用的迁移令牌 (SUNKENSTAR_MIGRATE_TOKEN)"))
+		fs.BoolVar(&force, "force", false, say.T("目标数据库里已经有用户时也恢复：现有数据会被清空"))
+		fs.BoolVar(&yes, "yes", false, say.T("和 --force 一起用：不用确认"))
 	})
 	if err != nil {
 		return err
@@ -785,10 +806,10 @@ func restoreCmd(args []string) error {
 		src = cfg.Args[0]
 	}
 	if src == "" {
-		return errors.New("用法：sunkenstar restore 备份文件 [--force]\n      sunkenstar restore remote:latest [--force]（对象存储里最新的备份，连同图片）\n      sunkenstar restore remote:images（只取回对象存储里的图片，不动数据库）\n      sunkenstar restore https://旧站地址 --token 迁移令牌")
+		return say.New("用法：sunkenstar restore 备份文件 [--force]\n      sunkenstar restore remote:latest [--force]（对象存储里最新的备份，连同图片）\n      sunkenstar restore remote:images（只取回对象存储里的图片，不动数据库）\n      sunkenstar restore https://旧站地址 --token 迁移令牌")
 	}
 	if src == "-" && force && !yes {
-		return errors.New("从标准输入读备份时没法再问你确认，要覆盖现有数据请同时加上 --yes")
+		return say.New("从标准输入读备份时没法再问你确认，要覆盖现有数据请同时加上 --yes")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -813,25 +834,25 @@ func restoreCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("恢复完成：%d 张表，%d 行，逐表核对一致。\n", len(m.Tables), m.TotalRows())
+	say.Printf("恢复完成：%d 张表，%d 行，逐表核对一致。\n", len(m.Tables), m.TotalRows())
 	if m.Uploads > 0 {
-		fmt.Printf("图片：%d 张（%s），已写到 %s。\n", m.Uploads, backup.Size(m.UploadBytes), cfg.UploadDir())
+		say.Printf("图片：%d 张（%s），已写到 %s。\n", m.Uploads, backup.Size(m.UploadBytes), cfg.UploadDir())
 	}
 	if strings.HasPrefix(src, "remote:") {
 		if err := fetchImages(ctx, cfg, remote); err != nil {
-			return fmt.Errorf("数据库已经恢复好了，%w", err)
+			return say.Errorf("数据库已经恢复好了，%w", err)
 		}
 	} else if m.Uploads == 0 && cfg.UploadStorage == config.StorageLocal {
 		if remote != nil && remote.Images {
-			fmt.Println("这份备份包里没有图片。这台服务器上原来的图片不受影响；换了服务器的话，运行 sunkenstar restore remote:images 从对象存储取回来。")
+			say.Println("这份备份包里没有图片。这台服务器上原来的图片不受影响；换了服务器的话，运行 sunkenstar restore remote:images 从对象存储取回来。")
 		} else {
-			fmt.Printf("这份备份包里没有图片。这台服务器上原来的图片不受影响；换了服务器的话，把原来数据目录里的 uploads 文件夹拷到 %s。\n", cfg.UploadDir())
+			say.Printf("这份备份包里没有图片。这台服务器上原来的图片不受影响；换了服务器的话，把原来数据目录里的 uploads 文件夹拷到 %s。\n", cfg.UploadDir())
 		}
 	}
 	if isURL(src) {
-		fmt.Println("旧站的迁移令牌已经作废。确认新站一切正常以后，再把域名解析到这台服务器。")
+		say.Println("旧站的迁移令牌已经作废。确认新站一切正常以后，再把域名解析到这台服务器。")
 	}
-	fmt.Println("论坛正在运行的话，重启一次。")
+	say.Println("论坛正在运行的话，重启一次。")
 	return nil
 }
 
@@ -841,15 +862,15 @@ func switchDBCmd(args []string) error {
 	var to string
 	var force, yes bool
 	cfg, err := config.Load(args, func(fs *flag.FlagSet) {
-		fs.StringVar(&to, "to", "", "新数据库：postgres://… 连接串，或者 SQLite 文件路径")
-		fs.BoolVar(&force, "force", false, "新数据库里已经有用户时也写入：那些数据会被清空")
-		fs.BoolVar(&yes, "yes", false, "和 --force 一起用：不用确认")
+		fs.StringVar(&to, "to", "", say.T("新数据库：postgres://… 连接串，或者 SQLite 文件路径"))
+		fs.BoolVar(&force, "force", false, say.T("新数据库里已经有用户时也写入：那些数据会被清空"))
+		fs.BoolVar(&yes, "yes", false, say.T("和 --force 一起用：不用确认"))
 	})
 	if err != nil {
 		return err
 	}
 	if to == "" {
-		return errors.New(`用法：sunkenstar switch-db --to "postgres://用户:密码@127.0.0.1:5432/sunkenstar?sslmode=disable"` + "\n      sunkenstar switch-db --to /var/lib/sunkenstar/sunkenstar.db")
+		return say.New(`用法：sunkenstar switch-db --to "postgres://用户:密码@127.0.0.1:5432/sunkenstar?sslmode=disable"` + "\n      sunkenstar switch-db --to /var/lib/sunkenstar/sunkenstar.db")
 	}
 	toDriver, toDSN := "sqlite", to
 	if isPostgresDSN(to) {
@@ -864,20 +885,20 @@ func switchDBCmd(args []string) error {
 		}
 	}
 	if toDriver == cfg.DBDriver && toDSN == cur {
-		return errors.New("新数据库和现在用的是同一个")
+		return say.New("新数据库和现在用的是同一个")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	// 图片不动：换数据库还是同一个数据目录，不用带图片。
-	fmt.Printf("1/2 正在备份现在的数据库（%s）……\n", dbLabel(cfg.DBDriver, cfg.DBDSN))
+	say.Printf("1/2 正在备份现在的数据库（%s）……\n", dbLabel(cfg.DBDriver, cfg.DBDSN))
 	res, err := newBackups(cfg, nil, false, nil).Backup(ctx, false)
 	if err != nil {
 		return err
 	}
 	path := filepath.Join(cfg.BackupDir(), res.File)
-	fmt.Printf("    已备份到 %s\n", path)
-	fmt.Printf("2/2 正在写入新数据库（%s）……\n", dbLabel(toDriver, toDSN))
+	say.Printf("    已备份到 %s\n", path)
+	say.Printf("2/2 正在写入新数据库（%s）……\n", dbLabel(toDriver, toDSN))
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -891,15 +912,15 @@ func switchDBCmd(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("\n完成：%d 张表，%d 行，逐表核对一致。旧数据库原样保留。\n\n", len(m.Tables), m.TotalRows())
-	fmt.Println("现在把配置改成下面这样，然后重启论坛：")
+	say.Printf("\n完成：%d 张表，%d 行，逐表核对一致。旧数据库原样保留。\n\n", len(m.Tables), m.TotalRows())
+	say.Println("现在把配置改成下面这样，然后重启论坛：")
 	fmt.Printf("  SUNKENSTAR_DB_DRIVER=%s\n  SUNKENSTAR_DB_DSN=%s\n\n", toDriver, toDSN)
-	fmt.Println("这次复制以后旧数据库里新增的内容不会出现在新数据库里，所以最好先停掉论坛再换。")
+	say.Println("这次复制以后旧数据库里新增的内容不会出现在新数据库里，所以最好先停掉论坛再换。")
 	return nil
 }
 
 // errCancelled 表示用户在确认时选了"否"。
-var errCancelled = errors.New("已取消，数据库没有改动")
+var errCancelled = say.New("已取消，数据库没有改动")
 
 // confirmed 等用户在终端里回答，只有 y、yes 算同意。等的时候按 Ctrl+C 算不同意：
 // ctx 接管了中断信号，不看它的话按了没有反应，要再按一下回车才退出。
@@ -925,10 +946,10 @@ func restoreInto(ctx context.Context, driver, dsn string, r io.Reader, force, ye
 		Force:   force,
 		Uploads: uploads,
 		Check: func(m *backup.Manifest) error {
-			fmt.Printf("备份来自 %s（%s），创建于 %s，%d 张表\n", m.Version, m.Driver, m.Created.Local().Format("2006-01-02 15:04:05"), len(m.Tables))
-			fmt.Printf("恢复到：%s\n", dbLabel(driver, dsn))
+			say.Printf("备份来自 %s（%s），创建于 %s，%d 张表\n", m.Version, m.Driver, m.Created.Local().Format("2006-01-02 15:04:05"), len(m.Tables))
+			say.Printf("恢复到：%s\n", dbLabel(driver, dsn))
 			if force && !yes {
-				fmt.Print("目标数据库里现有的数据会被清空，换成备份里的内容。继续？[y/N] ")
+				say.Print("目标数据库里现有的数据会被清空，换成备份里的内容。继续？[y/N] ")
 				if !confirmed(ctx, os.Stdin) {
 					return errCancelled
 				}
@@ -936,18 +957,18 @@ func restoreInto(ctx context.Context, driver, dsn string, r io.Reader, force, ye
 			return nil
 		},
 		Progress: func(table string, rows int64) {
-			fmt.Printf("  %-14s %d 行\n", table, rows)
+			say.Printf("  %-14s %d 行\n", table, rows)
 		},
-		Verifying: func() { fmt.Println("正在逐表核对……") },
+		Verifying: func() { say.Println("正在逐表核对……") },
 	})
 	if errors.Is(err, backup.ErrNotEmpty) {
-		return nil, errors.New("目标数据库里已经有用户和帖子了，没有动它。确定要用备份覆盖的话，加上 --force")
+		return nil, say.New("目标数据库里已经有用户和帖子了，没有动它。确定要用备份覆盖的话，加上 --force")
 	}
 	if errors.Is(err, errCancelled) {
 		return nil, err
 	}
 	if err != nil {
-		return nil, fmt.Errorf("恢复失败，数据库没有改动：%w", err)
+		return nil, say.Errorf("恢复失败，数据库没有改动：%w", err)
 	}
 	return m, nil
 }
@@ -956,16 +977,16 @@ func restoreInto(ctx context.Context, driver, dsn string, r io.Reader, force, ye
 func syncFailure(l *backup.SyncResult) string {
 	switch l.Step {
 	case "list":
-		return "读不到远端的备份列表：" + l.Err
+		return say.F("读不到远端的备份列表：%s", l.Err)
 	case "upload":
-		return fmt.Sprintf("上传 %s 失败（还有 %d 份没传）：%s", l.File, l.Pending, l.Err)
+		return say.F("上传 %s 失败（还有 %d 份没传）：%s", l.File, l.Pending, l.Err)
 	case "delete":
-		return fmt.Sprintf("删除远端的旧备份 %s 失败：%s", l.File, l.Err)
+		return say.F("删除远端的旧备份 %s 失败：%s", l.File, l.Err)
 	}
 	return l.Err
 }
 
-var errNoRemote = errors.New("还没有设置对象存储：用 SUNKENSTAR_BACKUP_S3_BUCKET 等设置指明备份放在哪个桶")
+var errNoRemote = say.New("还没有设置对象存储：用 SUNKENSTAR_BACKUP_S3_BUCKET 等设置指明备份放在哪个桶")
 
 // openBackup 打开备份来源：文件、-（标准输入）、旧站地址，或者 remote:文件名（对象存储里的备份，remote:latest 是最新的一份）。
 func openBackup(ctx context.Context, cfg *config.Config, src, token string) (io.ReadCloser, error) {
@@ -981,13 +1002,13 @@ func openBackup(ctx context.Context, cfg *config.Config, src, token string) (io.
 		}
 		rc, f, err := r.Open(ctx, strings.TrimPrefix(src, "remote:"))
 		if err != nil {
-			return nil, fmt.Errorf("从对象存储 %s/%s 下载失败：%w", r.Client.Name(), r.Prefix, err)
+			return nil, say.Errorf("从对象存储 %s/%s 下载失败：%w", r.Client.Name(), r.Prefix, err)
 		}
 		size := ""
 		if f.Size >= 0 {
-			size = "（" + backup.Size(f.Size) + "）"
+			size = say.F("（%s）", backup.Size(f.Size))
 		}
-		fmt.Printf("正在从对象存储下载 %s%s……\n", f.Name, size)
+		say.Printf("正在从对象存储下载 %s%s……\n", f.Name, size)
 		return rc, nil
 	}
 	return os.Open(src)
@@ -998,13 +1019,13 @@ func isURL(s string) bool { return strings.HasPrefix(s, "https://") || strings.H
 // fetchMigration 用迁移令牌从旧站拉取备份包。只走 HTTPS（本机地址除外），令牌不会发到别的主机。
 func fetchMigration(ctx context.Context, site, token string) (io.ReadCloser, error) {
 	if token == "" {
-		return nil, errors.New("从旧站拉取需要迁移令牌：在旧站的「管理 → 备份」里生成，用 --token 传进来")
+		return nil, say.New("从旧站拉取需要迁移令牌：在旧站的「管理 → 备份」里生成，用 --token 传进来")
 	}
 	u, err := backup.MigrateURL(site)
 	if err != nil {
-		return nil, fmt.Errorf("%w：%q", err, site)
+		return nil, say.Errorf("%w：%q", err, site)
 	}
-	fmt.Printf("正在从 %s 拉取数据……\n", u.Host)
+	say.Printf("正在从 %s 拉取数据……\n", u.Host)
 	return backup.Fetch(ctx, site, token, "sunkenstar/"+version.Version)
 }
 

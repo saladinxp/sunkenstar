@@ -23,6 +23,7 @@ import (
 
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/db"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/upload"
 	"sunkenstar/internal/version"
 	"sunkenstar/internal/web/views"
@@ -204,7 +205,7 @@ func (ss *syncServer) source() (*backup.SyncSource, error) {
 // freeze 冻结写入，等正在进行的写入做完；d 以后没切完自动恢复。
 func (ss *syncServer) freeze(ctx context.Context, d time.Duration) (time.Time, error) {
 	if ss.gate == nil {
-		return time.Time{}, errors.New("这个站没有写入闸门")
+		return time.Time{}, say.New("这个站没有写入闸门")
 	}
 	ss.mu.Lock()
 	already := !ss.st.FrozenUntil.IsZero()
@@ -275,12 +276,12 @@ func (ss *syncServer) finish(movedTo string) error {
 	defer ss.mu.Unlock()
 	if ss.st.Moved {
 		if ss.st.MovedTo != movedTo {
-			return errors.New("已经切换过了")
+			return say.New("已经切换过了")
 		}
 		return nil
 	}
 	if ss.st.FrozenUntil.IsZero() {
-		return errors.New("要先冻结写入才能切换")
+		return say.New("要先冻结写入才能切换")
 	}
 	if ss.timer != nil {
 		ss.timer.Stop()
@@ -455,7 +456,7 @@ func (s *Server) syncBegin(w http.ResponseWriter, r *http.Request) {
 }
 
 // syncStream 先发响应头再写返回流；中途出错时在流里写一行错误，新站看得到原因。
-func (s *Server) syncStream(w http.ResponseWriter, r *http.Request, what string, fn func(io.Writer) error) {
+func (s *Server) syncStream(w http.ResponseWriter, r *http.Request, failed string, fn func(io.Writer) error) {
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Time{})
 	w.Header().Set("Content-Type", "application/x-ndjson")
@@ -463,7 +464,7 @@ func (s *Server) syncStream(w http.ResponseWriter, r *http.Request, what string,
 	_ = rc.Flush()
 	if err := fn(w); err != nil {
 		if !errors.Is(err, context.Canceled) {
-			s.log.Error("同步转移："+what+"失败", "err", err)
+			s.log.Error(failed, "err", err)
 		}
 		backup.WriteError(w, err)
 	}
@@ -480,7 +481,7 @@ func (s *Server) syncChanges(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.sync.seen(req.After)
-	s.syncStream(w, r, "读变更", func(w io.Writer) error {
+	s.syncStream(w, r, "同步转移：读变更失败", func(w io.Writer) error {
 		h, err := src.Changes(r.Context(), req, w)
 		if h != nil && err == nil {
 			// 新站写完这一批就追到这里了：后台显示的"落后几条"按这个算。
@@ -504,7 +505,7 @@ func (s *Server) syncSums(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.syncStream(w, r, "算校验值", func(w io.Writer) error { return src.Sums(r.Context(), req, w) })
+	s.syncStream(w, r, "同步转移：算校验值失败", func(w io.Writer) error { return src.Sums(r.Context(), req, w) })
 }
 
 func (s *Server) syncRows(w http.ResponseWriter, r *http.Request) {
@@ -517,7 +518,7 @@ func (s *Server) syncRows(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.syncStream(w, r, "读整段数据", func(w io.Writer) error { return src.Rows(r.Context(), req, w) })
+	s.syncStream(w, r, "同步转移：读整段数据失败", func(w io.Writer) error { return src.Rows(r.Context(), req, w) })
 }
 
 func (s *Server) syncUploads(w http.ResponseWriter, r *http.Request) {

@@ -7,9 +7,10 @@ import (
 	"crypto/subtle"
 	"encoding/base32"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"time"
+
+	"sunkenstar/internal/say"
 )
 
 // 两步验证的验证码（TOTP，RFC 6238）：SHA-1、6 位、30 秒换一次，Google Authenticator、1Password、
@@ -38,7 +39,7 @@ func TOTPStep(t time.Time) int64 { return t.Unix() / totpPeriod }
 func TOTPCode(secret string, step int64) (string, error) {
 	key, err := totpEnc.DecodeString(secret)
 	if err != nil || len(key) == 0 {
-		return "", errors.New("两步验证的密钥格式不对")
+		return "", say.New("两步验证的密钥格式不对")
 	}
 	var msg [8]byte
 	binary.BigEndian.PutUint64(msg[:], uint64(step)) //nolint:gosec // 时间不会是负的

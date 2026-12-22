@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/netguard"
+	"sunkenstar/internal/say"
 )
 
 // EmptyHash 是空请求体的 SHA-256。
@@ -309,7 +310,7 @@ func (c *Client) walk(ctx context.Context, prefix, delimiter string, fn func(pag
 		err = xml.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&r)
 		drain(resp)
 		if err != nil {
-			return fmt.Errorf("对象存储返回的列表看不懂：%w", err)
+			return say.Errorf("对象存储返回的列表看不懂：%w", err)
 		}
 		page := make([]Object, 0, len(r.Contents))
 		for _, o := range r.Contents {
@@ -323,7 +324,7 @@ func (c *Client) walk(ctx context.Context, prefix, delimiter string, fn func(pag
 			return nil
 		}
 		if r.NextContinuationToken == token {
-			return errors.New("对象存储的列表一直翻不到下一页")
+			return say.New("对象存储的列表一直翻不到下一页")
 		}
 		token = r.NextContinuationToken
 	}

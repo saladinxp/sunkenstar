@@ -3,7 +3,6 @@ package backup
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/netguard"
+	"sunkenstar/internal/say"
 )
 
 // FetchError 是从旧站拉取失败的原因。Code 给调用方换成自己的说法（命令行的中文、网页上的翻译）。
@@ -25,21 +25,21 @@ type FetchError struct {
 func (e *FetchError) Error() string {
 	switch e.Code {
 	case "url":
-		return "旧站地址格式不对"
+		return say.T("旧站地址格式不对")
 	case "insecure":
-		return "旧站地址要用 https://，令牌不能明文传输"
+		return say.T("旧站地址要用 https://，令牌不能明文传输")
 	case "redirect":
-		return "旧站把请求转到了别的主机或 http://，为了令牌安全不跟过去；请直接填最终的地址"
+		return say.T("旧站把请求转到了别的主机或 http://，为了令牌安全不跟过去；请直接填最终的地址")
 	case "token":
-		return "旧站说迁移令牌不对或者已经过期（有效期 30 分钟，完整拉取一次就作废），请在旧站重新生成"
+		return say.T("旧站说迁移令牌不对或者已经过期（有效期 30 分钟，完整拉取一次就作废），请在旧站重新生成")
 	case "busy":
-		return "旧站正在导出给另一个请求，等它结束再试"
+		return say.T("旧站正在导出给另一个请求，等它结束再试")
 	case "not_forum":
-		return fmt.Sprintf("%s 不像是沉星论坛（版本太旧，或者地址不对）", e.Host)
+		return say.F("%s 不像是沉星论坛（版本太旧，或者地址不对）", e.Host)
 	case "status":
-		return fmt.Sprintf("旧站返回 HTTP %d", e.Status)
+		return say.F("旧站返回 HTTP %d", e.Status)
 	}
-	return fmt.Sprintf("连不上旧站：%v", e.Err)
+	return say.F("连不上旧站：%v", e.Err)
 }
 
 func (e *FetchError) Unwrap() error { return e.Err }

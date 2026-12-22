@@ -13,6 +13,11 @@ var ServiceUnit string
 //go:embed .env.example
 var EnvExample string
 
+// EnvExampleEN 是同一份，说明写的是英文（sunkenstar install --lang en 用它）。两份的配置项要一样，TestEnvExamples 会对。
+//
+//go:embed .env.example.en
+var EnvExampleEN string
+
 // License 是沉星自己的许可证，GPL-3.0 的原文。
 //
 //go:embed LICENSE

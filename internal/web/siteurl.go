@@ -10,6 +10,7 @@ import (
 
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/web/views"
 )
 
@@ -48,7 +49,7 @@ func (s *Server) baseSave(w http.ResponseWriter, r *http.Request) {
 		show(http.StatusUnprocessableEntity, func(f *views.ConfForm) { f.Errors = map[string]string{"base_url": msg} })
 		return
 	}
-	if s.saveConf(r, "对外网址 "+base, []config.Setting{{Key: config.KeyBaseURL, Value: base}}, func(msg string) {
+	if s.saveConf(r, say.T("对外网址 ")+base, []config.Setting{{Key: config.KeyBaseURL, Value: base}}, func(msg string) {
 		show(http.StatusInternalServerError, func(f *views.ConfForm) { f.SaveErr = msg })
 	}) {
 		redirect(w, r, "/admin/site?done=1")

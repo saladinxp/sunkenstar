@@ -3,7 +3,6 @@ package forum
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -17,6 +16,7 @@ import (
 	"sunkenstar/internal/ent/wager"
 	"sunkenstar/internal/ent/wagerbet"
 	"sunkenstar/internal/ent/wageroption"
+	"sunkenstar/internal/say"
 )
 
 // 竞猜帖：发帖时可以附带一个竞猜（和投票二选一）：问题、几个选项、封盘时间。
@@ -465,7 +465,7 @@ func (s *Service) VoidStaleWagers(ctx context.Context) (int, error) {
 		case ctx.Err() != nil:
 			return n, ctx.Err()
 		case err != nil:
-			errs = append(errs, fmt.Errorf("主题 %d：%w", id, err))
+			errs = append(errs, say.Errorf("主题 %d：%w", id, err))
 		case voided:
 			n++
 		}

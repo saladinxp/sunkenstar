@@ -37,6 +37,9 @@ type external struct {
 // ext 是现在用的那一份。
 func (s *Server) ext() *external { return s.extNow.Load() }
 
+// Lang 是论坛的默认语言，日志也用它。后台能改。
+func (s *Server) Lang() string { return s.ext().cfg.Lang }
+
 // baseURL 是论坛的对外网址，没设时为空。后台能改（见 siteurl.go），所以别去读 s.cfg 里那份：那是启动时的。
 // 子路径改不了，装在哪个子路径下看 s.base。
 func (s *Server) baseURL() string { return s.ext().cfg.BaseURL }

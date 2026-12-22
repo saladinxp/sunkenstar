@@ -3,11 +3,12 @@ package update
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
+
+	"sunkenstar/internal/say"
 )
 
 // 升级记录的状态。
@@ -50,7 +51,7 @@ func LoadRecord(dataDir string) (*Record, error) {
 	}
 	var r Record
 	if err := json.Unmarshal(data, &r); err != nil {
-		return nil, fmt.Errorf("升级记录 %s 格式不对：%w", statePath(dataDir), err)
+		return nil, say.Errorf("升级记录 %s 格式不对：%w", statePath(dataDir), err)
 	}
 	return &r, nil
 }
@@ -142,12 +143,12 @@ func (b *Boot) Rollback(cause error) error {
 	if err := os.Rename(rec.Old, rec.Exe); err != nil {
 		rec.Status = StatusFailed
 		_ = saveRecord(b.dataDir, rec)
-		return fmt.Errorf("%w（新版本 %s 启动失败，旧版本也没能换回来：%v。请手动把 %s 改名为 %s）",
+		return say.Errorf("%w（新版本 %s 启动失败，旧版本也没能换回来：%v。请手动把 %s 改名为 %s）",
 			cause, rec.To, err, rec.Old, rec.Exe)
 	}
 	rec.Status = StatusRolledBack
 	if err := saveRecord(b.dataDir, rec); err != nil {
-		return fmt.Errorf("%w（已换回旧版本 %s，但记录写不进去：%v）", cause, rec.From, err)
+		return say.Errorf("%w（已换回旧版本 %s，但记录写不进去：%v）", cause, rec.From, err)
 	}
 	return &RestartRequest{Exe: rec.Exe, Rollback: true, Cause: cause}
 }
@@ -162,9 +163,9 @@ type RestartRequest struct {
 
 func (r *RestartRequest) Error() string {
 	if r.Rollback {
-		return fmt.Sprintf("新版本启动失败，换回旧版本：%v", r.Cause)
+		return say.F("新版本启动失败，换回旧版本：%v", r.Cause)
 	}
-	return "重启到新版本"
+	return say.T("重启到新版本")
 }
 
 func (r *RestartRequest) Unwrap() error { return r.Cause }

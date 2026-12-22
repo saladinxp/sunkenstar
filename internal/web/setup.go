@@ -62,6 +62,8 @@ type Setup struct {
 
 	job    *setupJob // 正在从旧站或备份文件恢复数据（受 mu 保护）
 	failed *setupJob // 上一次恢复失败了：回到表单时显示原因
+
+	lang atomic.Value // 最近打开安装页的人看的语言
 }
 
 // SetupOptions 是安装向导的选项。
@@ -126,7 +128,11 @@ func NewSetup(cfg *config.Config, log *slog.Logger, opt SetupOptions) (*Setup, e
 
 	var h http.Handler = mux
 	h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mux.ServeHTTP(w, r.WithContext(i18n.WithLang(r.Context(), i18n.Detect(r, cfg.Lang))))
+		lang := i18n.Detect(r, cfg.Lang)
+		if strings.HasPrefix(r.URL.Path, "/setup") {
+			s.lang.Store(lang)
+		}
+		mux.ServeHTTP(w, r.WithContext(i18n.WithLang(r.Context(), lang)))
 	})
 	h = cop.Handler(h)
 	h = securityHeaders(h)
@@ -134,6 +140,14 @@ func NewSetup(cfg *config.Config, log *slog.Logger, opt SetupOptions) (*Setup, e
 	h = withClientInfo(cfg.TrustedProxies, cfg.HTTPS, h)
 	s.handler = withCompress(withBasePath(cfg.BasePath(), h))
 	return s, nil
+}
+
+// Lang 是最近打开安装页的人看的语言，还没人打开时是 cfg 里的。页面上连不上数据库之类的原因跟着它说。
+func (s *Setup) Lang() string {
+	if l, ok := s.lang.Load().(string); ok {
+		return l
+	}
+	return s.cfg.Lang
 }
 
 // Code 是给人看的安装码，比如 7K3M-Q9TX-4HNP。

@@ -19,6 +19,8 @@ import (
 
 	"sunkenstar"
 	"sunkenstar/internal/config"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/version"
 	"sunkenstar/internal/web"
 )
@@ -38,9 +40,13 @@ const (
 // 在终端里运行时先问域名，再问要不要顺便装好 Caddy（见 caddy.go）；不是终端（脚本里）就什么都不问。
 // 装过的再运行一次就是手动升级：换掉程序并重启，配置和数据不动。还没过安装向导的不算装过，照样问，域名填错了重来一次就行。
 func installCmd(args []string) error {
+	if config.PeekLang(args) == "" {
+		say.Use(installedLang())
+	}
 	fs := flag.NewFlagSet("sunkenstar install", flag.ContinueOnError)
-	domain := fs.String("domain", "", "论坛的域名，比如 forum.example.com；装在子路径下写成 example.com/forum。不写的话在终端里会问，也可以以后在安装向导里填")
-	port := fs.Int("port", 8080, "论坛在本机监听的端口，再由 Nginx 或 Caddy 转发过来")
+	domain := fs.String("domain", "", say.T("论坛的域名，比如 forum.example.com；装在子路径下写成 example.com/forum。不写的话在终端里会问，也可以以后在安装向导里填"))
+	port := fs.Int("port", 8080, say.T("论坛在本机监听的端口，再由 Nginx 或 Caddy 转发过来"))
+	lang := fs.String("lang", os.Getenv("SUNKENSTAR_LANG"), say.T("用哪种语言：zh-CN、zh-TW 或 en。这里的提示、论坛的默认语言和日志都用它，论坛的语言以后能在后台改"))
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return nil
@@ -48,10 +54,13 @@ func installCmd(args []string) error {
 		return err
 	}
 	if fs.NArg() > 0 {
-		return fmt.Errorf("不认识的参数 %q，运行 sunkenstar install -h 查看用法", fs.Arg(0))
+		return say.Errorf("不认识的参数 %q，运行 sunkenstar install -h 查看用法", fs.Arg(0))
 	}
 	if *port < 1 || *port > 65535 {
-		return fmt.Errorf("端口不对：%d", *port)
+		return say.Errorf("端口不对：%d", *port)
+	}
+	if *lang != "" && !i18n.Valid(*lang) {
+		return say.Errorf("不支持的语言 %q（可选 zh-CN、zh-TW 或 en）", *lang)
 	}
 	var base string
 	if *domain != "" {
@@ -61,13 +70,13 @@ func installCmd(args []string) error {
 		}
 	}
 	if runtime.GOOS != "linux" {
-		return errors.New("install 只能在 Linux 上用；别的系统直接运行 sunkenstar serve 试用")
+		return say.New("install 只能在 Linux 上用；别的系统直接运行 sunkenstar serve 试用")
 	}
 	if os.Geteuid() != 0 {
-		return errors.New("要用 root 运行：sudo ./sunkenstar install")
+		return say.New("要用 root 运行：sudo ./sunkenstar install")
 	}
 	if _, err := exec.LookPath("systemctl"); err != nil {
-		return errors.New("这台机器没有 systemd，请改用 Docker 或面板安装")
+		return say.New("这台机器没有 systemd，请改用 Docker 或面板安装")
 	}
 	self, err := os.Executable()
 	if err != nil {
@@ -95,7 +104,7 @@ func installCmd(args []string) error {
 			}
 		}
 		if ok, why := canCaddy(base); ok {
-			useCaddy = askYes(ask, os.Stdout, "要不要顺便装好 Caddy？它把域名转发给论坛，自动申请和续期 HTTPS 证书")
+			useCaddy = askYes(ask, os.Stdout, say.T("要不要顺便装好 Caddy？它把域名转发给论坛，自动申请和续期 HTTPS 证书"))
 		} else if why != "" {
 			fmt.Println(why)
 		}
@@ -104,7 +113,7 @@ func installCmd(args []string) error {
 
 	if _, err := user.Lookup(serviceUser); err != nil {
 		if err := runCmd("useradd", "--system", "--home-dir", stateDir, "--shell", "/usr/sbin/nologin", serviceUser); err != nil {
-			return fmt.Errorf("建系统用户 %s：%w", serviceUser, err)
+			return say.Errorf("建系统用户 %s：%w", serviceUser, err)
 		}
 	}
 	u, err := user.Lookup(serviceUser)
@@ -134,7 +143,7 @@ func installCmd(args []string) error {
 			_, err = io.Copy(w, f)
 			return err
 		}); err != nil {
-			return fmt.Errorf("放程序文件：%w", err)
+			return say.Errorf("放程序文件：%w", err)
 		}
 	}
 	if err := link(app, binLink); err != nil {
@@ -146,10 +155,14 @@ func installCmd(args []string) error {
 	}
 	if _, err := os.Stat(envFile); errors.Is(err, os.ErrNotExist) {
 		if err := putFile(envFile, 0o640, 0, gid, func(w io.Writer) error {
-			_, err := io.WriteString(w, firstEnv(sunkenstar.EnvExample, *port, base))
+			example := sunkenstar.EnvExample
+			if say.English() {
+				example = sunkenstar.EnvExampleEN
+			}
+			_, err := io.WriteString(w, firstEnv(example, *port, base))
 			return err
 		}); err != nil {
-			return fmt.Errorf("写配置文件：%w", err)
+			return say.Errorf("写配置文件：%w", err)
 		}
 	} else if err != nil {
 		return err
@@ -162,18 +175,31 @@ func installCmd(args []string) error {
 			_, err := io.WriteString(w, setEnv(string(b), "SUNKENSTAR_BASE_URL", base))
 			return err
 		}); err != nil {
-			return fmt.Errorf("改配置文件：%w", err)
+			return say.Errorf("改配置文件：%w", err)
 		}
 	}
 	if err := putFile(unitFile, 0o644, 0, 0, func(w io.Writer) error {
 		_, err := io.WriteString(w, sunkenstar.ServiceUnit)
 		return err
 	}); err != nil {
-		return fmt.Errorf("写服务配置：%w", err)
+		return say.Errorf("写服务配置：%w", err)
 	}
 	env, err := readEnv(envFile)
 	if err != nil {
 		return err
+	}
+	// 语言写进数据目录里的 config.env，不写进上面那份：那里写死的在安装向导和后台都改不了。
+	if setup && *lang != "" && env["SUNKENSTAR_LANG"] == "" {
+		if err := makeDir(dataDir(env), 0o750, uid, gid); err != nil {
+			return err
+		}
+		path := filepath.Join(dataDir(env), config.FileName)
+		if err := config.SaveFile(path, []config.Setting{{Key: config.KeyLang, Value: *lang}}); err != nil {
+			return err
+		}
+		if err := os.Chown(path, uid, gid); err != nil {
+			return err
+		}
 	}
 	addr := env["SUNKENSTAR_ADDR"]
 	if addr == "" {
@@ -183,7 +209,7 @@ func installCmd(args []string) error {
 	if runCmd("systemctl", "is-active", "--quiet", "sunkenstar") != nil {
 		l, err := net.Listen("tcp", addr)
 		if err != nil {
-			return fmt.Errorf("%s 用不了，可能被别的程序占着（%w）。改 %s 里的 SUNKENSTAR_ADDR 换一个端口，再运行一次", addr, err, envFile)
+			return say.Errorf("%s 用不了，可能被别的程序占着（%w）。改 %s 里的 SUNKENSTAR_ADDR 换一个端口，再运行一次", addr, err, envFile)
 		}
 		l.Close()
 	}
@@ -194,12 +220,12 @@ func installCmd(args []string) error {
 	}
 
 	if !setup && *domain != "" && env["SUNKENSTAR_BASE_URL"] != base {
-		fmt.Printf("以前装过，配置没有动。要换域名，改 %s 里的 SUNKENSTAR_BASE_URL 再运行 systemctl restart sunkenstar。\n", envFile)
+		say.Printf("以前装过，配置没有动。要换域名，改 %s 里的 SUNKENSTAR_BASE_URL 再运行 systemctl restart sunkenstar。\n", envFile)
 	}
 	if err := waitHealthy(addr, 30*time.Second); err != nil {
-		return fmt.Errorf("服务装好了，但是没有起来（%w）。看日志：journalctl -u sunkenstar -n 50", err)
+		return say.Errorf("服务装好了，但是没有起来（%w）。看日志：journalctl -u sunkenstar -n 50", err)
 	}
-	fmt.Printf("沉星 %s 已经在运行，开机会自动启动。\n", version.Version)
+	say.Printf("沉星 %s 已经在运行，开机会自动启动。\n", version.Version)
 	code, err := os.ReadFile(setupCodePath(env))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil // 早就装好了，这次是升级
@@ -213,7 +239,7 @@ func installCmd(args []string) error {
 	forwarded := false
 	if useCaddy {
 		if err := setupCaddy(os.Stdout, have["SUNKENSTAR_BASE_URL"], base, target); err != nil {
-			fmt.Printf("\nCaddy 没弄好，论坛本身不受影响：%v\n", err)
+			say.Printf("\nCaddy 没弄好，论坛本身不受影响：%v\n", err)
 		} else {
 			forwarded = true
 		}
@@ -224,6 +250,23 @@ func installCmd(args []string) error {
 
 // setupCodePath 是安装码文件的位置。过了安装向导它就没了。
 func setupCodePath(env map[string]string) string {
+	return filepath.Join(dataDir(env), web.SetupCodeFile)
+}
+
+// installedLang 是已经装好的论坛用的语言，没装过、没设过时为空。
+func installedLang() string {
+	env, err := readEnv(envFile)
+	if err != nil {
+		return ""
+	}
+	if l := env["SUNKENSTAR_LANG"]; l != "" {
+		return l
+	}
+	return config.PeekLang([]string{"--data-dir", dataDir(env), "--config", env["SUNKENSTAR_CONFIG"]})
+}
+
+// dataDir 是论坛的数据目录。
+func dataDir(env map[string]string) string {
 	data := env["SUNKENSTAR_DATA_DIR"]
 	if data == "" {
 		data = "data"
@@ -231,16 +274,16 @@ func setupCodePath(env map[string]string) string {
 	if !filepath.IsAbs(data) {
 		data = filepath.Join(stateDir, data) // 服务的工作目录
 	}
-	return filepath.Join(data, web.SetupCodeFile)
+	return data
 }
 
 // askDomain 问论坛的域名，直接回车是 cur（没有时是以后再填）。填错了说一声再问。
 func askDomain(in *bufio.Reader, out io.Writer, cur string) (string, error) {
 	for {
 		if cur != "" {
-			fmt.Fprintf(out, "论坛的域名（直接回车还用 %s）：", cur)
+			say.Fprintf(out, "论坛的域名（直接回车还用 %s）：", cur)
 		} else {
-			fmt.Fprint(out, "论坛的域名，比如 forum.example.com（还没有就直接回车，以后再填）：")
+			say.Fprint(out, "论坛的域名，比如 forum.example.com（还没有就直接回车，以后再填）：")
 		}
 		line, err := in.ReadString('\n')
 		if line = strings.TrimSpace(line); line == "" {
@@ -255,7 +298,7 @@ func askDomain(in *bufio.Reader, out io.Writer, cur string) (string, error) {
 		}
 		base, bad := baseFromDomain(line)
 		if bad == nil && !strings.ContainsAny(line, ".:") { // 多半是按错了，比如在这里就答了 y；内网的名字写成 http://nas 也行
-			bad = errors.New("域名要写全，像 forum.example.com 这样")
+			bad = say.New("域名要写全，像 forum.example.com 这样")
 		}
 		if bad == nil {
 			return base, nil
@@ -263,7 +306,7 @@ func askDomain(in *bufio.Reader, out io.Writer, cur string) (string, error) {
 		if err != nil { // 没有下一行了
 			return "", bad
 		}
-		fmt.Fprintf(out, "%v，再填一次。\n", bad)
+		say.Fprintf(out, "%v，再填一次。\n", bad)
 	}
 }
 
@@ -290,18 +333,18 @@ func askYes(in *bufio.Reader, out io.Writer, q string) bool {
 func printNext(w io.Writer, base, target, code string, forwarded bool) {
 	open := base
 	if open == "" {
-		open = "https://你的域名"
+		open = "https://" + say.T("你的域名")
 	}
 	if forwarded {
-		fmt.Fprintf(w, "\n还差一步：用浏览器打开 %s/setup?code=%s ，填站名和管理员账号。\n安装码：%s（装好之前别给别人看）\n", open, code, code)
+		say.Fprintf(w, "\n还差一步：用浏览器打开 %s/setup?code=%s ，填站名和管理员账号。\n安装码：%s（装好之前别给别人看）\n", open, code, code)
 		return
 	}
-	fmt.Fprintf(w, "\n还差两步：\n\n1. 把域名转发到 %s。装了 Caddy 的话，把下面几行加进 %s，再运行 systemctl reload caddy，证书会自动申请：\n\n", target, caddyfile)
+	say.Fprintf(w, "\n还差两步：\n\n1. 把域名转发到 %s。装了 Caddy 的话，把下面几行加进 %s，再运行 systemctl reload caddy，证书会自动申请：\n\n", target, caddyfile)
 	for line := range strings.Lines(caddyBlock(base, target)) {
 		fmt.Fprint(w, "   "+line)
 	}
-	fmt.Fprint(w, "\n   用 Nginx 或者面板的，看 README 的\"安装\"一节。\n")
-	fmt.Fprintf(w, "\n2. 打开 %s/setup?code=%s ，填站名和管理员账号。\n   安装码：%s（装好之前别给别人看）\n", open, code, code)
+	say.Fprint(w, "\n   用 Nginx 或者面板的，看 README 的\"安装\"一节。\n")
+	say.Fprintf(w, "\n2. 打开 %s/setup?code=%s ，填站名和管理员账号。\n   安装码：%s（装好之前别给别人看）\n", open, code, code)
 }
 
 // baseFromDomain 把域名变成对外地址：没写协议的算 https。
@@ -312,7 +355,7 @@ func baseFromDomain(s string) (string, error) {
 	}
 	base, err := config.ParseBaseURL(s)
 	if err != nil {
-		return "", fmt.Errorf("域名不对：%w", err)
+		return "", say.Errorf("域名不对：%w", err)
 	}
 	return base, nil
 }
@@ -419,7 +462,7 @@ func waitHealthy(addr string, limit time.Duration) error {
 func runCmd(name string, args ...string) error {
 	out, err := exec.Command(name, args...).CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("%s %s：%w\n%s", name, strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+		return say.Errorf("%s %s：%w\n%s", name, strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 	}
 	return nil
 }

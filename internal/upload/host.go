@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/netguard"
+	"sunkenstar/internal/say"
 )
 
 // Host 把图片传到外部图床的上传接口（兰空图床 Lsky Pro、Chevereto、SM.MS、Imgur、Cloudinary……）。
@@ -91,24 +91,24 @@ func (h *Host) Put(ctx context.Context, key string, data []byte) (string, error)
 	}
 	resp, err := c.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("上传到图床失败：%w", err)
+		return "", say.Errorf("上传到图床失败：%w", err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if to, err := resp.Location(); err == nil && resp.StatusCode/100 == 3 {
-		return "", fmt.Errorf("上传到图床失败：图床让跳转到 %s://%s%s（HTTP %d），把图床的地址改成跳转以后的再试", to.Scheme, to.Host, to.Path, resp.StatusCode)
+		return "", say.Errorf("上传到图床失败：图床让跳转到 %s://%s%s（HTTP %d），把图床的地址改成跳转以后的再试", to.Scheme, to.Host, to.Path, resp.StatusCode)
 	}
 	if resp.StatusCode/100 != 2 {
-		return "", fmt.Errorf("上传到图床失败：HTTP %d %s", resp.StatusCode, snippet(raw))
+		return "", say.Errorf("上传到图床失败：HTTP %d %s", resp.StatusCode, snippet(raw))
 	}
 	link, err := pick(raw, h.Result)
 	if err != nil {
-		return "", fmt.Errorf("图床返回的结果里找不到图片地址（%s）：%w；返回内容：%s", h.Result, err, snippet(raw))
+		return "", say.Errorf("图床返回的结果里找不到图片地址（%s）：%w；返回内容：%s", h.Result, err, snippet(raw))
 	}
 	// 页面的内容安全策略只允许 https 的外链图片，http 地址放进帖子也显示不出来。
 	u, err := url.Parse(link)
 	if err != nil || u.Scheme != "https" || u.Host == "" {
-		return "", fmt.Errorf("图床返回的图片地址不是 https 开头的完整地址：%q", link)
+		return "", say.Errorf("图床返回的图片地址不是 https 开头的完整地址：%q", link)
 	}
 	return u.String(), nil
 }
@@ -117,28 +117,28 @@ func (h *Host) Put(ctx context.Context, key string, data []byte) (string, error)
 func pick(raw []byte, p string) (string, error) {
 	var v any
 	if err := json.Unmarshal(raw, &v); err != nil {
-		return "", errors.New("不是 JSON")
+		return "", say.New("不是 JSON")
 	}
 	for _, k := range strings.Split(p, ".") {
 		switch x := v.(type) {
 		case map[string]any:
 			var ok bool
 			if v, ok = x[k]; !ok {
-				return "", fmt.Errorf("没有 %q", k)
+				return "", say.Errorf("没有 %q", k)
 			}
 		case []any:
 			i, err := strconv.Atoi(k)
 			if err != nil || i < 0 || i >= len(x) {
-				return "", fmt.Errorf("没有第 %s 个", k)
+				return "", say.Errorf("没有第 %s 个", k)
 			}
 			v = x[i]
 		default:
-			return "", fmt.Errorf("%q 前面不是对象", k)
+			return "", say.Errorf("%q 前面不是对象", k)
 		}
 	}
 	s, ok := v.(string)
 	if !ok || s == "" {
-		return "", errors.New("不是字符串")
+		return "", say.New("不是字符串")
 	}
 	return s, nil
 }
@@ -161,7 +161,7 @@ func ParseHeader(line string) (http.Header, error) {
 	name, value, ok := strings.Cut(line, ":")
 	name, value = strings.TrimSpace(name), strings.TrimSpace(value)
 	if !ok || name == "" || strings.ContainsAny(name, " \t\r\n") || strings.ContainsAny(value, "\r\n") {
-		return nil, fmt.Errorf("请求头要写成 \"名字: 值\"，比如 \"Authorization: Bearer 令牌\"")
+		return nil, say.Errorf("请求头要写成 \"名字: 值\"，比如 \"Authorization: Bearer 令牌\"")
 	}
 	h.Set(name, value)
 	return h, nil

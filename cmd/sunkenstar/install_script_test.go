@@ -78,7 +78,7 @@ func TestInstallScript(t *testing.T) {
 	run := func(env []string, args ...string) (string, error) {
 		cmd := exec.Command("sh", append([]string{"-s", "--"}, args...)...)
 		cmd.Stdin = bytes.NewReader(script)
-		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "TMPDIR="+tmp, "SUNKENSTAR_RELEASES="+srv.URL+"/releases/", "SUNKENSTAR_VERSION=", "NO_PROXY=*")
+		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "TMPDIR="+tmp, "SUNKENSTAR_RELEASES="+srv.URL+"/releases/", "SUNKENSTAR_VERSION=", "SUNKENSTAR_LANG=", "NO_PROXY=*")
 		cmd.Env = append(cmd.Env, env...)
 		out, err := cmd.CombinedOutput()
 		return string(out), err
@@ -95,6 +95,24 @@ func TestInstallScript(t *testing.T) {
 	}
 	if out, err = run([]string{"SUNKENSTAR_VERSION=v9.9.9"}); err == nil || !strings.Contains(out, "下载失败") {
 		t.Fatalf("没有这个版本：%v\n%s", err, out)
+	}
+	// 英文：参数、环境变量都认，传给安装命令的时候只写一遍。
+	for _, c := range []struct {
+		env  []string
+		args []string
+		want string
+	}{
+		{nil, []string{"--lang", "en"}, "0.9.1 参数：install --lang en\n"},
+		{nil, []string{"--port", "9000", "--lang=en"}, "0.9.1 参数：install --port 9000 --lang=en\n"},
+		{[]string{"SUNKENSTAR_LANG=en"}, nil, "0.9.1 参数：install --lang en\n"},
+		{[]string{"SUNKENSTAR_LANG=zh-CN"}, []string{"--lang", "en"}, "0.9.1 参数：install --lang en\n"},
+	} {
+		if out, err = run(c.env, c.args...); err != nil || !strings.Contains(out, c.want) || !strings.Contains(out, "Downloading SunkenStar v0.9.1") || strings.Contains(out, "下载") {
+			t.Fatalf("英文 %v %v：%v\n%s", c.env, c.args, err, out)
+		}
+	}
+	if out, err = run([]string{"SUNKENSTAR_VERSION=v9.9.9"}, "--lang", "en"); err == nil || !strings.Contains(out, "Download failed") {
+		t.Fatalf("英文，没有这个版本：%v\n%s", err, out)
 	}
 	for _, arch := range []string{"amd64", "arm64"} { // 下载坏了
 		files["/releases/download/v0.9.0/sunkenstar_0.9.0_linux_"+arch+".tar.gz"] = pkg("坏的")

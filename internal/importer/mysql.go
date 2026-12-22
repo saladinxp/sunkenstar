@@ -3,13 +3,14 @@ package importer
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
+
+	"sunkenstar/internal/say"
 )
 
 // OpenMySQL 连接旧论坛的 MySQL/MariaDB。dsn 可以写成 mysql://用户:密码@主机:3306/库名，
@@ -31,7 +32,7 @@ func OpenMySQL(dsn, charset string) (*sql.DB, error) {
 		charset = "utf8mb4"
 	}
 	if !prefixRe.MatchString(charset) {
-		return nil, fmt.Errorf("字符集 %q 不对", charset)
+		return nil, say.Errorf("字符集 %q 不对", charset)
 	}
 	if err := cfg.Apply(mysql.Charset(charset, "")); err != nil {
 		return nil, err
@@ -48,7 +49,7 @@ func OpenMySQL(dsn, charset string) (*sql.DB, error) {
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("连不上旧论坛的数据库：%w", err)
+		return nil, say.Errorf("连不上旧论坛的数据库：%w", err)
 	}
 	return db, nil
 }
@@ -57,13 +58,13 @@ func parseMySQLDSN(dsn string) (*mysql.Config, error) {
 	if !strings.HasPrefix(dsn, "mysql://") && !strings.HasPrefix(dsn, "mariadb://") {
 		cfg, err := mysql.ParseDSN(dsn)
 		if err != nil {
-			return nil, fmt.Errorf("数据库地址不对（写成 mysql://用户:密码@主机:3306/库名）：%w", err)
+			return nil, say.Errorf("数据库地址不对（写成 mysql://用户:密码@主机:3306/库名）：%w", err)
 		}
 		return cfg, nil
 	}
 	u, err := url.Parse(dsn)
 	if err != nil {
-		return nil, fmt.Errorf("数据库地址不对：%w", err)
+		return nil, say.Errorf("数据库地址不对：%w", err)
 	}
 	cfg := mysql.NewConfig()
 	cfg.User = u.User.Username()
@@ -78,7 +79,7 @@ func parseMySQLDSN(dsn string) (*mysql.Config, error) {
 	}
 	cfg.DBName = strings.TrimPrefix(u.Path, "/")
 	if cfg.DBName == "" {
-		return nil, fmt.Errorf("数据库地址里没有库名（mysql://用户:密码@主机:3306/库名）")
+		return nil, say.Errorf("数据库地址里没有库名（mysql://用户:密码@主机:3306/库名）")
 	}
 	return cfg, nil
 }
@@ -149,9 +150,9 @@ func DetectPrefix(ctx context.Context, db *sql.DB, marker string, also ...string
 	case 1:
 		return found[0], nil
 	case 0:
-		return "", fmt.Errorf("库里没找到 %s 这张表，是不是连错库了？表名有前缀的话用 --prefix 指定", marker)
+		return "", say.Errorf("库里没找到 %s 这张表，是不是连错库了？表名有前缀的话用 --prefix 指定", marker)
 	}
-	return "", fmt.Errorf("库里有好几套表（前缀 %s），用 --prefix 指定要导哪一套", strings.Join(found, "、"))
+	return "", say.Errorf("库里有好几套表（前缀 %s），用 --prefix 指定要导哪一套", say.List(found))
 }
 
 func quote(name string) string { return "`" + strings.ReplaceAll(name, "`", "``") + "`" }

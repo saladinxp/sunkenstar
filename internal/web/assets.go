@@ -4,11 +4,11 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
-	"fmt"
 	"io/fs"
 	"net/http"
 	"strings"
 
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/theme"
 )
 
@@ -65,7 +65,7 @@ func (a *assets) colors() (map[string]theme.Light, string, error) {
 	for _, name := range theme.Names {
 		l, ok := theme.ParseLight(string(css), name)
 		if !ok {
-			return nil, "", fmt.Errorf("app.css 里配色 %s 不全", name)
+			return nil, "", say.Errorf("app.css 里配色 %s 不全", name)
 		}
 		lights[name] = l
 	}

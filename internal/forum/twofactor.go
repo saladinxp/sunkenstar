@@ -2,7 +2,6 @@ package forum
 
 import (
 	"context"
-	"errors"
 	"net/url"
 	"slices"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/say"
 )
 
 // 两步验证：打开以后，登录时除了密码还要输手机验证器上的 6 位数。
@@ -247,7 +247,7 @@ func (s *Service) ResetTwoFactor(ctx context.Context, login string) (*ent.User, 
 }
 
 // ErrNoTwoFactor 表示这个人没打开两步验证，没有可关的。
-var ErrNoTwoFactor = errors.New("没有打开两步验证")
+var ErrNoTwoFactor = say.New("没有打开两步验证")
 
 func (s *Service) dropTwoFactor(ctx context.Context, u *ent.User, also func(tx *ent.Tx) error) error {
 	return s.tx(ctx, func(tx *ent.Tx) error {

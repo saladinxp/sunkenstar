@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"time"
@@ -36,6 +35,7 @@ import (
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
 	"sunkenstar/internal/ent/wagerbet"
+	"sunkenstar/internal/say"
 )
 
 // 导出个人数据：账号设置里点一下，下载一个 ZIP，里面是这个人在本站留下的所有东西（JSON），
@@ -613,7 +613,7 @@ func exportImage(z *zip.Writer, open OpenUpload, key string, at time.Time) (stri
 		return "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("读文件 %s：%w", key, err)
+		return "", say.Errorf("读文件 %s：%w", key, err)
 	}
 	defer f.Close()
 	name := "uploads/" + key

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -14,6 +13,7 @@ import (
 
 	"sunkenstar/internal/ent/changelog"
 	"sunkenstar/internal/ent/migrate"
+	"sunkenstar/internal/say"
 )
 
 // Applier 把旧站发来的行写进新站的数据库（同步转移用）。
@@ -78,7 +78,7 @@ type RowError struct {
 	Err   string
 }
 
-func (e RowError) String() string { return fmt.Sprintf("%s #%d：%s", e.Table, e.ID, e.Err) }
+func (e RowError) String() string { return say.F("%s #%d：%s", e.Table, e.ID, e.Err) }
 
 // ApplyResult 是写一批数据的结果。
 type ApplyResult struct {
@@ -145,7 +145,7 @@ func (a *Applier) apply(ctx context.Context, r io.Reader, replace map[string][]i
 		}
 		t := findTable(a.tables, l.T)
 		if t == nil {
-			return fmt.Errorf("旧站发来了不认识的表 %q", l.T)
+			return say.Errorf("旧站发来了不认识的表 %q", l.T)
 		}
 		if l.R != nil {
 			row, err := a.decode(t, l.R)
@@ -240,27 +240,27 @@ func (a *Applier) batchSize(t *schema.Table) int {
 func (a *Applier) decode(t *schema.Table, raw json.RawMessage) (pendingRow, error) {
 	var rec map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &rec); err != nil {
-		return pendingRow{}, fmt.Errorf("表 %s 的一行格式不对：%w", t.Name, err)
+		return pendingRow{}, say.Errorf("表 %s 的一行格式不对：%w", t.Name, err)
 	}
 	cols := a.cols[t.Name]
 	if len(rec) != len(cols) {
-		return pendingRow{}, fmt.Errorf("表 %s 的列和本地不一致：两边的版本要一样", t.Name)
+		return pendingRow{}, say.Errorf("表 %s 的列和本地不一致：两边的版本要一样", t.Name)
 	}
 	p := pendingRow{table: t, vals: make([]any, len(cols))}
 	for i, c := range cols {
 		v, ok := rec[c]
 		if !ok {
-			return pendingRow{}, fmt.Errorf("表 %s 的一行缺少列 %s", t.Name, c)
+			return pendingRow{}, say.Errorf("表 %s 的一行缺少列 %s", t.Name, c)
 		}
 		val, err := decodeValue(a.types[t.Name][i].Type, v)
 		if err != nil {
-			return pendingRow{}, fmt.Errorf("表 %s 列 %s：%w", t.Name, c, err)
+			return pendingRow{}, say.Errorf("表 %s 列 %s：%w", t.Name, c, err)
 		}
 		p.vals[i] = val
 	}
 	id, err := toInt(p.vals[0])
 	if err != nil {
-		return pendingRow{}, fmt.Errorf("表 %s 的 id：%w", t.Name, err)
+		return pendingRow{}, say.Errorf("表 %s 的 id：%w", t.Name, err)
 	}
 	p.id = id
 	return p, nil

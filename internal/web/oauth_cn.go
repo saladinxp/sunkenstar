@@ -5,13 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"sunkenstar/internal/forum"
+	"sunkenstar/internal/say"
 )
 
 // QQ 和微信的登录也是授权码流程，但和标准的 OAuth 2.0 差得比较多，所以不走 oauth2 包：
@@ -23,7 +23,7 @@ import (
 func (s *Server) oauthQuery(ctx context.Context, endpoint string, q url.Values, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?"+q.Encode(), nil)
 	if err != nil {
-		return errors.New("接口地址不对")
+		return say.New("接口地址不对")
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "SunkenStar")
@@ -34,12 +34,12 @@ func (s *Server) oauthQuery(ctx context.Context, endpoint string, q url.Values, 
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		return fmt.Errorf("%s：%w", endpoint, err)
+		return say.Errorf("%s：%w", endpoint, err)
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, oauthMaxBody))
 	if err != nil {
-		return fmt.Errorf("%s：%w", endpoint, err)
+		return say.Errorf("%s：%w", endpoint, err)
 	}
 	// QQ 的老接口会把 JSON 包成 callback( {…} );，要了 fmt=json 出错时也可能这样。
 	if i, j := bytes.IndexByte(body, '{'), bytes.LastIndexByte(body, '}'); i >= 0 && j > i {
@@ -49,7 +49,7 @@ func (s *Server) oauthQuery(ctx context.Context, endpoint string, q url.Values, 
 		body, _ = json.Marshal(map[string]string{"access_token": v.Get("access_token")})
 	}
 	if err := json.Unmarshal(body, out); err != nil {
-		return fmt.Errorf("%s 返回 %s，不是 JSON", endpoint, res.Status)
+		return say.Errorf("%s 返回 %s，不是 JSON", endpoint, res.Status)
 	}
 	return nil
 }
@@ -68,7 +68,7 @@ func (s *Server) qqIdentity(ctx context.Context, p *oauthProvider, code string) 
 		return in, "", err
 	}
 	if tok.AccessToken == "" {
-		return in, "", fmt.Errorf("换访问令牌：%v %s", tok.Error, tok.Desc)
+		return in, "", say.Errorf("换访问令牌：%v %s", tok.Error, tok.Desc)
 	}
 	var me struct {
 		OpenID string `json:"openid"`
@@ -79,7 +79,7 @@ func (s *Server) qqIdentity(ctx context.Context, p *oauthProvider, code string) 
 		return in, "", err
 	}
 	if me.OpenID == "" {
-		return in, "", fmt.Errorf("读 openid：%v %s", me.Error, me.Desc)
+		return in, "", say.Errorf("读 openid：%v %s", me.Error, me.Desc)
 	}
 	var qu struct {
 		Ret      int    `json:"ret"`
@@ -92,7 +92,7 @@ func (s *Server) qqIdentity(ctx context.Context, p *oauthProvider, code string) 
 		return in, "", err
 	}
 	if qu.Ret != 0 {
-		return in, "", fmt.Errorf("读用户信息：%d %s", qu.Ret, qu.Msg)
+		return in, "", say.Errorf("读用户信息：%d %s", qu.Ret, qu.Msg)
 	}
 	return forum.Identity{Provider: p.name, Subject: me.OpenID, Login: qu.Nickname}, qu.Nickname, nil
 }
@@ -112,7 +112,7 @@ func (s *Server) wechatIdentity(ctx context.Context, p *oauthProvider, code stri
 		return in, "", err
 	}
 	if tok.AccessToken == "" || tok.OpenID == "" {
-		return in, "", fmt.Errorf("换访问令牌：%d %s", tok.ErrCode, tok.ErrMsg)
+		return in, "", say.Errorf("换访问令牌：%d %s", tok.ErrCode, tok.ErrMsg)
 	}
 	var wu struct {
 		Nickname string `json:"nickname"`
@@ -123,7 +123,7 @@ func (s *Server) wechatIdentity(ctx context.Context, p *oauthProvider, code stri
 		return in, "", err
 	}
 	if wu.ErrCode != 0 {
-		return in, "", fmt.Errorf("读用户信息：%d %s", wu.ErrCode, wu.ErrMsg)
+		return in, "", say.Errorf("读用户信息：%d %s", wu.ErrCode, wu.ErrMsg)
 	}
 	return forum.Identity{Provider: p.name, Subject: tok.OpenID, Login: wu.Nickname}, wu.Nickname, nil
 }

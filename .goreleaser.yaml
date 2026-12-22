@@ -35,6 +35,7 @@ archives:
       - README.md
       - README.en.md
       - .env.example
+      - .env.example.en
       - deploy/*
 
 checksum:

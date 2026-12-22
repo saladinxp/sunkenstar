@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"sunkenstar/internal/say"
 )
 
 // 安装时顺便装好 Caddy：从系统自带的软件源装，把论坛的几行加进它的配置，等证书申请下来。
@@ -35,7 +37,7 @@ func canCaddy(base string) (ok bool, why string) {
 	for _, addr := range []string{":80", ":443"} {
 		l, err := net.Listen("tcp", addr)
 		if err != nil {
-			return false, addr[1:] + " 端口已经有别的程序在用（比如 Nginx、Apache 或者面板），域名要在它那边转发，装完会告诉你转发到哪里。"
+			return false, say.F("%s 端口已经有别的程序在用（比如 Nginx、Apache 或者面板），域名要在它那边转发，装完会告诉你转发到哪里。", addr[1:])
 		}
 		l.Close()
 	}
@@ -56,7 +58,7 @@ func caddyHost(base string) string {
 
 // caddyBlock 是 Caddyfile 里论坛的那几行，和 deploy/Caddyfile.example 一样。base 是空的时候写着"你的域名"。
 func caddyBlock(base, target string) string {
-	site, path := "你的域名", ""
+	site, path := say.T("你的域名"), ""
 	if u, err := url.Parse(base); err == nil && u.Host != "" {
 		site, path = u.Host, strings.Trim(u.Path, "/")
 		if u.Scheme == "http" {
@@ -89,7 +91,7 @@ func addSite(text, old, base, target string) (string, error) {
 	}
 	if hasSite(text, caddyHost(base)) {
 		if !strings.Contains(text, target) {
-			return "", fmt.Errorf("%s 里已经有 %s，转发到了别的地方，没有动它", caddyfile, caddyHost(base))
+			return "", say.Errorf("%s 里已经有 %s，转发到了别的地方，没有动它", caddyfile, caddyHost(base))
 		}
 		return text, nil
 	}
@@ -103,9 +105,9 @@ func addSite(text, old, base, target string) (string, error) {
 func setupCaddy(w io.Writer, old, base, target string) error {
 	host := caddyHost(base)
 	if _, err := exec.LookPath("caddy"); err != nil {
-		fmt.Fprintln(w, "正在装 Caddy，要一两分钟……")
+		say.Fprintln(w, "正在装 Caddy，要一两分钟……")
 		if err := installCaddy(); err != nil {
-			return fmt.Errorf("系统自带的软件源里装不上它（Ubuntu 24.04、Debian 12 或者更新的才有），可以照 https://caddyserver.com/docs/install 装好，再运行一次安装命令。\n%w", err)
+			return say.Errorf("系统自带的软件源里装不上它（Ubuntu 24.04、Debian 12 或者更新的才有），可以照 https://caddyserver.com/docs/install 装好，再运行一次安装命令。\n%w", err)
 		}
 	}
 	was, err := os.ReadFile(caddyfile)
@@ -124,7 +126,7 @@ func setupCaddy(w io.Writer, old, base, target string) error {
 	}
 	if err := reloadCaddy(); err != nil {
 		if text != string(was) {
-			err = fmt.Errorf("加上论坛的配置以后它起不来，已经把 %s 退回原样。\n%w", caddyfile, errors.Join(err, os.WriteFile(caddyfile, was, 0o644)))
+			err = say.Errorf("加上论坛的配置以后它起不来，已经把 %s 退回原样。\n%w", caddyfile, errors.Join(err, os.WriteFile(caddyfile, was, 0o644)))
 		}
 		return err
 	}
@@ -133,15 +135,15 @@ func setupCaddy(w io.Writer, old, base, target string) error {
 	defer cancel()
 	ips, err := net.DefaultResolver.LookupHost(ctx, host)
 	if err != nil {
-		fmt.Fprintf(w, "Caddy 好了，不过 %s 还没有解析。去域名服务商那里加一条 A 记录，指向这台服务器的 IP。\n", host)
+		say.Fprintf(w, "Caddy 好了，不过 %s 还没有解析。去域名服务商那里加一条 A 记录，指向这台服务器的 IP。\n", host)
 	} else {
-		fmt.Fprintf(w, "Caddy 好了，正在等 %s 的证书……\n", host)
+		say.Fprintf(w, "Caddy 好了，正在等 %s 的证书……\n", host)
 		if waitHTTPS(host, "127.0.0.1:443", 45*time.Second) == nil {
 			return nil
 		}
-		fmt.Fprintf(w, "\n证书还没申请下来。看看这两样：\n- %s 现在解析到 %s，是不是这台服务器的 IP；\n- 服务商的防火墙（安全组）有没有放行 80 和 443 端口。\n", host, strings.Join(ips, "、"))
+		say.Fprintf(w, "\n证书还没申请下来。看看这两样：\n- %s 现在解析到 %s，是不是这台服务器的 IP；\n- 服务商的防火墙（安全组）有没有放行 80 和 443 端口。\n", host, say.List(ips))
 	}
-	fmt.Fprintln(w, "弄好以后不用重装，运行 sudo systemctl restart caddy，等一分钟再打开下面的网址。")
+	say.Fprintln(w, "弄好以后不用重装，运行 sudo systemctl restart caddy，等一分钟再打开下面的网址。")
 	return nil
 }
 
@@ -154,7 +156,7 @@ func reloadCaddy() error {
 		return err
 	}
 	if err := runCmd("systemctl", "reload-or-restart", "caddy"); err != nil {
-		return fmt.Errorf("看日志：journalctl -u caddy -n 50\n%w", err)
+		return say.Errorf("看日志：journalctl -u caddy -n 50\n%w", err)
 	}
 	return nil
 }

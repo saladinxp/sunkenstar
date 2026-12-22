@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/s3"
+	"sunkenstar/internal/say"
 )
 
 // KeyRe 是图片和附件路径的格式：年/月/32 位十六进制.扩展名。
@@ -70,7 +70,7 @@ func (l Local) Name() string { return l.Dir }
 
 func (l Local) Put(_ context.Context, key string, data []byte) (string, error) {
 	if !KeyRe.MatchString(key) {
-		return "", fmt.Errorf("图片路径格式不对：%q", key)
+		return "", say.Errorf("图片路径格式不对：%q", key)
 	}
 	return Path(key), WriteFile(l.Dir, key, data)
 }
@@ -79,7 +79,7 @@ func (l Local) Put(_ context.Context, key string, data []byte) (string, error) {
 // 路径不合格式的不写（恢复备份、同步转移时路径是别处来的）。
 func WriteFile(dir, key string, data []byte) error {
 	if !KeyRe.MatchString(key) {
-		return fmt.Errorf("图片路径不对：%q", key)
+		return say.Errorf("图片路径不对：%q", key)
 	}
 	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(key))); err == nil {
 		return nil
@@ -90,7 +90,7 @@ func WriteFile(dir, key string, data []byte) error {
 // ReplaceFile 和 WriteFile 一样，但已经有了也换掉（从备份里取回图片，本地那张大小不对时用）。
 func ReplaceFile(dir, key string, data []byte) error {
 	if !KeyRe.MatchString(key) {
-		return fmt.Errorf("图片路径不对：%q", key)
+		return say.Errorf("图片路径不对：%q", key)
 	}
 	p := filepath.Join(dir, filepath.FromSlash(key))
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -122,7 +122,7 @@ func ReplaceFile(dir, key string, data []byte) error {
 }
 
 // ErrMismatch 表示收到的内容和文件名里的哈希对不上：来源那边坏了，或者不是要的那个。
-var ErrMismatch = errors.New("内容和文件名里的校验值对不上")
+var ErrMismatch = say.New("内容和文件名里的校验值对不上")
 
 // ReadError 是收到一半来源那边出错（断网、备份包不完整），和写不进硬盘分开。
 type ReadError struct{ Err error }
@@ -135,7 +135,7 @@ func (e *ReadError) Unwrap() error { return e.Err }
 // replace 为假时，已经有的不动，只核对收到的。
 func Receive(dir, key string, r io.Reader, max int64, replace bool) (int64, error) {
 	if !KeyRe.MatchString(key) {
-		return 0, fmt.Errorf("图片路径不对：%q", key)
+		return 0, say.Errorf("图片路径不对：%q", key)
 	}
 	p := filepath.Join(dir, filepath.FromSlash(key))
 	h := sha256.New()
@@ -288,7 +288,7 @@ func (s *S3) objectURL(key string) string { return s.client().ObjectURL(key) }
 
 func (s *S3) Put(ctx context.Context, key string, data []byte) (string, error) {
 	if !KeyRe.MatchString(key) {
-		return "", fmt.Errorf("图片路径格式不对：%q", key)
+		return "", say.Errorf("图片路径格式不对：%q", key)
 	}
 	if s.Client == nil {
 		var cancel context.CancelFunc
@@ -297,7 +297,7 @@ func (s *S3) Put(ctx context.Context, key string, data []byte) (string, error) {
 	}
 	h := http.Header{"Content-Type": {ContentType(key)}, "Cache-Control": {CacheControl}}
 	if err := s.client().PutBytes(ctx, key, data, h); err != nil {
-		return "", fmt.Errorf("上传到对象存储失败：%w", err)
+		return "", say.Errorf("上传到对象存储失败：%w", err)
 	}
 	return Path(key), nil
 }

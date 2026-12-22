@@ -4,7 +4,6 @@ import (
 	"archive/tar"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"hash"
 	"io"
 	"slices"
@@ -14,6 +13,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 
 	"sunkenstar/internal/ent/migrate"
+	"sunkenstar/internal/say"
 )
 
 // PackageWriter 用别处来的数据（比如其他论坛的数据库）生成一个备份包，再交给 Restore 写进数据库：
@@ -50,7 +50,7 @@ func newPackageWriter(w io.Writer, driver, version string, schemaTables []*schem
 		}
 		for _, c := range tables[i].Columns {
 			if findColumn(st, c) == nil {
-				return nil, fmt.Errorf("表 %s 没有列 %s", st.Name, c)
+				return nil, say.Errorf("表 %s 没有列 %s", st.Name, c)
 			}
 		}
 		list = append(list, Table{Name: st.Name, Columns: slices.Clone(tables[i].Columns)})
@@ -58,10 +58,10 @@ func newPackageWriter(w io.Writer, driver, version string, schemaTables []*schem
 	if len(list) != len(tables) {
 		for _, t := range tables {
 			if findTable(schemaTables, t.Name) == nil {
-				return nil, fmt.Errorf("没有表 %s", t.Name)
+				return nil, say.Errorf("没有表 %s", t.Name)
 			}
 		}
-		return nil, fmt.Errorf("有表重复了")
+		return nil, say.Errorf("有表重复了")
 	}
 	m := Manifest{Product: Product, Format: Format, Version: version, Driver: driver, Created: time.Now().UTC().Truncate(time.Second), Tables: list}
 	zw, err := zstd.NewWriter(w, zstd.WithEncoderConcurrency(1))
@@ -89,10 +89,10 @@ func (p *PackageWriter) Tables() []string {
 func (p *PackageWriter) Begin(name string) error {
 	i := slices.IndexFunc(p.m.Tables, func(t Table) bool { return t.Name == name })
 	if i < 0 {
-		return fmt.Errorf("开头没有声明表 %s", name)
+		return say.Errorf("开头没有声明表 %s", name)
 	}
 	if i <= p.cur {
-		return fmt.Errorf("表 %s 要在 %s 之前写", name, p.m.Tables[p.cur].Name)
+		return say.Errorf("表 %s 要在 %s 之前写", name, p.m.Tables[p.cur].Name)
 	}
 	if err := p.finish(); err != nil {
 		return err
@@ -113,11 +113,11 @@ func (p *PackageWriter) Begin(name string) error {
 // Row 写一行，值的顺序和声明的列一样。整数用 int 或 int64，时间用 time.Time，可以为空的列用 nil。
 func (p *PackageWriter) Row(vals ...any) error {
 	if p.cur < 0 {
-		return fmt.Errorf("还没有 Begin")
+		return say.Errorf("还没有 Begin")
 	}
 	t := p.m.Tables[p.cur]
 	if len(vals) != len(t.Columns) {
-		return fmt.Errorf("表 %s 一行要 %d 个值，给了 %d 个", t.Name, len(t.Columns), len(vals))
+		return say.Errorf("表 %s 一行要 %d 个值，给了 %d 个", t.Name, len(t.Columns), len(vals))
 	}
 	line := append(p.line[:0], '{')
 	var err error
@@ -128,13 +128,13 @@ func (p *PackageWriter) Row(vals ...any) error {
 		line = append(line, p.keys[i]...)
 		line = append(line, ':')
 		if line, err = encodeValue(line, p.types[i].Type, v); err != nil {
-			return fmt.Errorf("表 %s 列 %s：%w", t.Name, t.Columns[i], err)
+			return say.Errorf("表 %s 列 %s：%w", t.Name, t.Columns[i], err)
 		}
 	}
 	line = append(line, '}', '\n')
 	p.line = line
 	if len(line) > maxLine {
-		return fmt.Errorf("表 %s 的第 %d 行有 %d MB，超过了 %d MB，存进去也恢复不出来", t.Name, p.rows+1, len(line)>>20, maxLine>>20)
+		return say.Errorf("表 %s 的第 %d 行有 %d MB，超过了 %d MB，存进去也恢复不出来", t.Name, p.rows+1, len(line)>>20, maxLine>>20)
 	}
 	p.h.Write(line)
 	p.rows++

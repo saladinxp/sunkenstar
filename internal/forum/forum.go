@@ -17,6 +17,7 @@ import (
 
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/say"
 )
 
 var (
@@ -201,7 +202,7 @@ func takeTurn(ctx context.Context, ch chan struct{}) (done func(), err error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-late.C:
-		return nil, errors.New("等了太久，前面写数据库的一直没写完")
+		return nil, say.New("等了太久，前面写数据库的一直没写完")
 	}
 }
 

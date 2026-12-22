@@ -11,14 +11,14 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"regexp"
 	"runtime"
 	"strings"
 	"time"
 
 	"golang.org/x/mod/semver"
+
+	"sunkenstar/internal/say"
 )
 
 // 这两个值在编译时用 -ldflags 写入（见 .goreleaser.yaml 和 Makefile）：
@@ -63,21 +63,21 @@ var hexSHA256 = regexp.MustCompile(`^[0-9a-f]{64}$`)
 func ParseManifest(data []byte) (*Manifest, error) {
 	var m Manifest
 	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, fmt.Errorf("更新清单格式不对：%w", err)
+		return nil, say.Errorf("更新清单格式不对：%w", err)
 	}
 	if m.Product != Product {
-		return nil, fmt.Errorf("更新清单属于 %q，不是 %s", m.Product, Product)
+		return nil, say.Errorf("更新清单属于 %q，不是 %s", m.Product, Product)
 	}
 	if Canon(m.Version) == "" {
-		return nil, fmt.Errorf("更新清单里的版本号 %q 不对", m.Version)
+		return nil, say.Errorf("更新清单里的版本号 %q 不对", m.Version)
 	}
 	if m.MinVersion != "" && Canon(m.MinVersion) == "" {
-		return nil, fmt.Errorf("更新清单里的最低版本 %q 不对", m.MinVersion)
+		return nil, say.Errorf("更新清单里的最低版本 %q 不对", m.MinVersion)
 	}
 	for k, a := range m.Assets {
 		a.SHA256 = strings.ToLower(a.SHA256)
 		if a.URL == "" || !hexSHA256.MatchString(a.SHA256) || a.Size <= 0 {
-			return nil, fmt.Errorf("更新清单里 %s 的安装包信息不完整", k)
+			return nil, say.Errorf("更新清单里 %s 的安装包信息不完整", k)
 		}
 		m.Assets[k] = a
 	}
@@ -125,7 +125,7 @@ func GenerateKey() (pub, priv string, err error) {
 func PublicKeyOf(priv string) (string, error) {
 	seed, err := base64.StdEncoding.DecodeString(strings.TrimSpace(priv))
 	if err != nil || len(seed) != ed25519.SeedSize {
-		return "", errors.New("私钥格式不对：应该是 base64 编码的 32 字节")
+		return "", say.New("私钥格式不对：应该是 base64 编码的 32 字节")
 	}
 	pub := ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey)
 	return base64.StdEncoding.EncodeToString(pub), nil
@@ -135,7 +135,7 @@ func PublicKeyOf(priv string) (string, error) {
 func Sign(priv string, data []byte) (string, error) {
 	seed, err := base64.StdEncoding.DecodeString(strings.TrimSpace(priv))
 	if err != nil || len(seed) != ed25519.SeedSize {
-		return "", errors.New("私钥格式不对：应该是 base64 编码的 32 字节")
+		return "", say.New("私钥格式不对：应该是 base64 编码的 32 字节")
 	}
 	return base64.StdEncoding.EncodeToString(ed25519.Sign(ed25519.NewKeyFromSeed(seed), data)), nil
 }
@@ -144,14 +144,14 @@ func Sign(priv string, data []byte) (string, error) {
 func Verify(pub string, data []byte, sig string) error {
 	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(pub))
 	if err != nil || len(key) != ed25519.PublicKeySize {
-		return errors.New("内置公钥格式不对")
+		return say.New("内置公钥格式不对")
 	}
 	s, err := base64.StdEncoding.DecodeString(strings.TrimSpace(sig))
 	if err != nil || len(s) != ed25519.SignatureSize {
-		return errors.New("签名格式不对")
+		return say.New("签名格式不对")
 	}
 	if !ed25519.Verify(key, data, s) {
-		return errors.New("签名不对：更新清单可能被篡改，或者不是用配对的私钥签的")
+		return say.New("签名不对：更新清单可能被篡改，或者不是用配对的私钥签的")
 	}
 	return nil
 }

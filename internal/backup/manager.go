@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"sunkenstar/internal/say"
 )
 
 const (
@@ -28,9 +30,9 @@ const (
 )
 
 var (
-	ErrBusy     = errors.New("已经有一个备份在进行")
-	ErrBadToken = errors.New("迁移令牌不对或者已经过期")
-	ErrNotFound = errors.New("没有这个备份文件")
+	ErrBusy     = say.New("已经有一个备份在进行")
+	ErrBadToken = say.New("迁移令牌不对或者已经过期")
+	ErrNotFound = say.New("没有这个备份文件")
 )
 
 // Options 配置 Manager。

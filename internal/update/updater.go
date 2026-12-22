@@ -16,6 +16,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"sunkenstar/internal/say"
 )
 
 // 升级模式（SUNKENSTAR_UPDATE）。
@@ -41,10 +43,10 @@ const (
 )
 
 var (
-	ErrDisabled = errors.New("没有启用在线升级")
-	ErrNoUpdate = errors.New("已经是最新版本")
-	ErrBusy     = errors.New("正在升级，请稍等")
-	ErrBlocked  = errors.New("这种部署方式不能在线安装")
+	ErrDisabled = say.New("没有启用在线升级")
+	ErrNoUpdate = say.New("已经是最新版本")
+	ErrBusy     = say.New("正在升级，请稍等")
+	ErrBlocked  = say.New("这种部署方式不能在线安装")
 )
 
 // Options 是 Updater 的设置。
@@ -328,10 +330,10 @@ func (u *Updater) getBytes(ctx context.Context, target *url.URL, limit int64) ([
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, fmt.Errorf("读取 %s 失败：%w", shortURL(target), err)
+		return nil, say.Errorf("读取 %s 失败：%w", shortURL(target), err)
 	}
 	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("%s 太大了", shortURL(target))
+		return nil, say.Errorf("%s 太大了", shortURL(target))
 	}
 	return data, nil
 }
@@ -351,11 +353,11 @@ func (u *Updater) get(ctx context.Context, target *url.URL) (*http.Response, err
 	}
 	resp, err := u.opt.Client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("连接更新源失败：%w", err)
+		return nil, say.Errorf("连接更新源失败：%w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
 		resp.Body.Close()
-		return nil, fmt.Errorf("请求 %s 失败：HTTP %d", shortURL(target), resp.StatusCode)
+		return nil, say.Errorf("请求 %s 失败：HTTP %d", shortURL(target), resp.StatusCode)
 	}
 	return resp, nil
 }
@@ -469,7 +471,7 @@ func (u *Updater) install(ctx context.Context, m *Manifest) (err error) {
 	if err := saveRecord(u.opt.DataDir, rec); err != nil {
 		// 没有记录，新版本启动失败时就没法自动换回来，所以放弃这次升级。
 		_ = os.Rename(old, u.exe)
-		return fmt.Errorf("写升级记录失败：%w", err)
+		return say.Errorf("写升级记录失败：%w", err)
 	}
 	u.opt.Log.Info("新版本已换好", "to", m.Version, "backup", backup)
 
@@ -502,7 +504,7 @@ func (u *Updater) backup(ctx context.Context) (string, error) {
 	dest := filepath.Join(dir, fmt.Sprintf("pre-upgrade-%s-%s%s", from, u.opt.Now().UTC().Format("20060102-150405"), ext))
 	if err := u.opt.Backup(ctx, dest); err != nil {
 		os.Remove(dest)
-		return "", fmt.Errorf("升级前备份数据库失败：%w", err)
+		return "", say.Errorf("升级前备份数据库失败：%w", err)
 	}
 	matchOwner(dest, u.opt.DataDir)
 	pruneBackups(dir, keepBackups)
@@ -602,12 +604,12 @@ func checkURL(u *url.URL) error {
 	case u.Scheme == "http" && isLoopback(u.Hostname()):
 		return nil
 	}
-	return fmt.Errorf("更新地址必须用 HTTPS：%s", shortURL(u))
+	return say.Errorf("更新地址必须用 HTTPS：%s", shortURL(u))
 }
 
 func checkRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= 10 {
-		return errors.New("跳转次数太多")
+		return say.New("跳转次数太多")
 	}
 	return checkURL(req.URL)
 }

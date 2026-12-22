@@ -3,10 +3,13 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"sunkenstar"
+	"sunkenstar/internal/config"
+	"sunkenstar/internal/say"
 )
 
 // TestFirstEnv：照示例生成的配置只改该改的几项，读回来就是那几个值。
@@ -41,6 +44,43 @@ func TestFirstEnv(t *testing.T) {
 	for _, want := range []string{"ExecStart=" + appDir + "/sunkenstar serve", "EnvironmentFile=-" + envFile, "User=" + serviceUser, "WorkingDirectory=" + stateDir} {
 		if !strings.Contains(sunkenstar.ServiceUnit, want) {
 			t.Errorf("服务文件里没有 %s", want)
+		}
+	}
+}
+
+// TestEnvExamples：中英文两份配置示例只有说明不一样，配置项、默认值和先后都要一样。
+func TestEnvExamples(t *testing.T) {
+	keys := func(text string) (out []string) {
+		for line := range strings.Lines(text) {
+			if line = strings.TrimSpace(line); line != "" && line[0] != '#' {
+				out = append(out, line)
+			}
+		}
+		return out
+	}
+	if zh, en := keys(sunkenstar.EnvExample), keys(sunkenstar.EnvExampleEN); len(zh) < 50 || !slices.Equal(zh, en) {
+		t.Errorf(".env.example 和 .env.example.en 对不上：\n%q\n%q", zh, en)
+	}
+}
+
+// TestPrintSetup：没选过语言时安装提示中英文各说一遍，选过的只说那一种。
+func TestPrintSetup(t *testing.T) {
+	defer say.Use("")
+	cfg := &config.Config{Addr: ":8080"}
+	for _, c := range []struct {
+		lang   string
+		both   bool
+		zh, en bool
+	}{{"", true, true, true}, {"zh-CN", false, true, false}, {"en", false, false, true}} {
+		say.Use(c.lang)
+		var b strings.Builder
+		printSetup(&b, cfg, "AAAA-BBBB-CCCC", "/data/setup-code.txt", c.both)
+		out := b.String()
+		if zh := strings.Contains(out, "安装码：AAAA-BBBB-CCCC"); zh != c.zh {
+			t.Errorf("%q 有没有中文：%v\n%s", c.lang, zh, out)
+		}
+		if en := strings.Contains(out, "Setup code: AAAA-BBBB-CCCC (also in /data/setup-code.txt)"); en != c.en {
+			t.Errorf("%q 有没有英文：%v\n%s", c.lang, en, out)
 		}
 	}
 }

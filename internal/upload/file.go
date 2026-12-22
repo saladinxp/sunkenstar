@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -16,6 +15,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"sunkenstar/internal/say"
 )
 
 // 帖子里的附件（ZIP、PDF 这些）。和图片放在同一个目录里，路径也是 年/月/内容哈希.扩展名，备份、异地备份和搬家都一起带上。
@@ -25,9 +26,9 @@ import (
 var FileExts = []string{"zip", "rar", "7z", "pdf", "txt", "docx", "xlsx", "pptx", "epub"}
 
 var (
-	ErrFileType    = errors.New("不是能传的附件")
-	ErrFileContent = errors.New("文件的内容和扩展名对不上")
-	ErrEmpty       = errors.New("文件是空的")
+	ErrFileType    = say.New("不是能传的附件")
+	ErrFileContent = say.New("文件的内容和扩展名对不上")
+	ErrEmpty       = say.New("文件是空的")
 )
 
 // fileHeads 是每种文件开头的几个字节。txt 没有固定的开头，不能有 0 字节（那是别的文件改了名字），
@@ -119,7 +120,7 @@ var filesMu sync.Mutex
 // 本来就没有也算删了。
 func RemoveFile(dir, key string, fresh time.Duration) (bool, error) {
 	if !KeyRe.MatchString(key) || IsImage(key) {
-		return false, fmt.Errorf("附件路径不对：%q", key)
+		return false, say.Errorf("附件路径不对：%q", key)
 	}
 	filesMu.Lock()
 	defer filesMu.Unlock()

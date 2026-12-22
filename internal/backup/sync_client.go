@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/netguard"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/upload"
 )
 
@@ -34,14 +34,14 @@ type SyncError struct {
 func (e *SyncError) Error() string {
 	switch e.Status {
 	case http.StatusUnauthorized:
-		return "旧站说同步密钥不对或者已经失效：重新在旧站生成迁移令牌，加 --restart 从头同步"
+		return say.T("旧站说同步密钥不对或者已经失效：重新在旧站生成迁移令牌，加 --restart 从头同步")
 	case http.StatusNotFound:
-		return "旧站没有同步接口：先把旧站升级到和新站一样的版本"
+		return say.T("旧站没有同步接口：先把旧站升级到和新站一样的版本")
 	}
 	if e.Msg != "" {
-		return fmt.Sprintf("旧站返回 HTTP %d：%s", e.Status, e.Msg)
+		return say.F("旧站返回 HTTP %d：%s", e.Status, e.Msg)
 	}
-	return fmt.Sprintf("旧站返回 HTTP %d", e.Status)
+	return say.F("旧站返回 HTTP %d", e.Status)
 }
 
 // NewSyncClient 检查旧站地址并创建客户端。key 为空时先调用 Begin。
@@ -123,7 +123,7 @@ func (c *SyncClient) json(ctx context.Context, method, path, auth string, body, 
 		return nil
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(out); err != nil {
-		return fmt.Errorf("旧站返回的内容看不懂：%w", err)
+		return say.Errorf("旧站返回的内容看不懂：%w", err)
 	}
 	return nil
 }
@@ -140,7 +140,7 @@ func (c *SyncClient) Begin(ctx context.Context, token string) (*SyncInfo, error)
 		return nil, err
 	}
 	if info.Key == "" {
-		return nil, errors.New("旧站没有给同步密钥")
+		return nil, say.New("旧站没有给同步密钥")
 	}
 	c.Key = info.Key
 	return &info, nil
@@ -241,7 +241,7 @@ func (c *SyncClient) FetchUploads(ctx context.Context, dir string) (int, int64, 
 			continue // 文件名就是内容的哈希，大小也对就是同一张；大小不对的（比如硬盘满过）重新下载
 		}
 		if !upload.KeyRe.MatchString(f.Key) || f.Size < 0 || f.Size > maxUpload {
-			return n, bytes, fmt.Errorf("旧站的图片 %q 文件名或大小不对", f.Key)
+			return n, bytes, say.Errorf("旧站的图片 %q 文件名或大小不对", f.Key)
 		}
 		resp, err := c.do(ctx, http.MethodGet, "/migrate/sync/upload?k="+url.QueryEscape(f.Key), c.Key, nil)
 		var se *SyncError
@@ -258,9 +258,9 @@ func (c *SyncClient) FetchUploads(ctx context.Context, dir string) (int, int64, 
 		case errors.As(err, &re):
 			return n, bytes, &FetchError{Code: "network", Host: c.base.Host, Err: re.Err}
 		case errors.Is(err, upload.ErrMismatch):
-			return n, bytes, fmt.Errorf("图片 %s 的内容和文件名里的校验值对不上", f.Key)
+			return n, bytes, say.Errorf("图片 %s 的内容和文件名里的校验值对不上", f.Key)
 		case err != nil:
-			return n, bytes, fmt.Errorf("写入图片 %s：%w", f.Key, err)
+			return n, bytes, say.Errorf("写入图片 %s：%w", f.Key, err)
 		}
 		n++
 		bytes += size

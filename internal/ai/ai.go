@@ -23,6 +23,7 @@ import (
 	"unicode/utf8"
 
 	"sunkenstar/internal/netguard"
+	"sunkenstar/internal/say"
 )
 
 // 能直接选的几家。
@@ -89,10 +90,10 @@ func CheckURL(s string) (string, error) {
 	s = strings.TrimSpace(s)
 	u, err := url.Parse(s)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Scheme != "https" && u.Scheme != "http" || netguard.BlockedHost(u.Hostname()) {
-		return "", errors.New("地址要写成 https://api.example.com/v1 这样")
+		return "", say.New("地址要写成 https://api.example.com/v1 这样")
 	}
 	if u.Scheme == "http" && !netguard.Local(u.Hostname()) {
-		return "", errors.New("连外面的服务要用 https，不然密钥会明文传出去")
+		return "", say.New("连外面的服务要用 https，不然密钥会明文传出去")
 	}
 	return strings.TrimRight(strings.TrimSuffix(strings.TrimRight(s, "/"), "/chat/completions"), "/"), nil
 }
@@ -187,7 +188,7 @@ type Client struct {
 func New(provider, addr, key, model, agent string) (*Client, error) {
 	p, ok := Of(provider)
 	if !ok {
-		return nil, fmt.Errorf("不支持 %q（可选 %s）", provider, strings.Join(Keys(), "、"))
+		return nil, say.Errorf("不支持 %q（可选 %s）", provider, say.List(Keys()))
 	}
 	if p.Key == Other {
 		var err error
@@ -195,13 +196,13 @@ func New(provider, addr, key, model, agent string) (*Client, error) {
 			return nil, err
 		}
 	} else if key == "" {
-		return nil, errors.New("没填密钥")
+		return nil, say.New("没填密钥")
 	}
 	if model == "" {
 		model = p.Model
 	}
 	if model == "" {
-		return nil, errors.New("没填型号")
+		return nil, say.New("没填型号")
 	}
 	return &Client{Provider: p, Key: key, Model: model, Agent: agent, HTTP: &http.Client{
 		Transport: netguard.Default,

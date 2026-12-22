@@ -1,15 +1,13 @@
 package config
 
 import (
-	"errors"
-	"fmt"
 	netmail "net/mail"
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 
 	"sunkenstar/internal/mail"
+	"sunkenstar/internal/say"
 )
 
 // MailSettings 是发邮件的设置。启动时从配置里来（Config.Mail），后台的"邮件"页改的也是这几项。
@@ -120,23 +118,23 @@ func (m MailSettings) SMTP(base string) (*mail.SMTP, error) {
 	if base == "" {
 		// 邮件里的链接只按这个地址生成，不按请求的 Host 推断：
 		// 否则别人伪造 Host 请求找回密码，用户收到的链接就指到别人的网站去了。
-		return nil, errors.New("发邮件时要设置 SUNKENSTAR_BASE_URL（邮件里的链接用它生成）")
+		return nil, say.New("发邮件时要设置 SUNKENSTAR_BASE_URL（邮件里的链接用它生成）")
 	}
 	if m.From == "" {
-		return nil, errors.New("发邮件时要设置 SUNKENSTAR_MAIL_FROM（发件人地址，比如 noreply@example.com）")
+		return nil, say.New("发邮件时要设置 SUNKENSTAR_MAIL_FROM（发件人地址，比如 noreply@example.com）")
 	}
 	from, err := netmail.ParseAddress(m.From)
 	if err != nil {
-		return nil, fmt.Errorf("SUNKENSTAR_MAIL_FROM 格式不对，要写成 noreply@example.com 或 \"沉星 <noreply@example.com>\"：%q", m.From)
+		return nil, say.Errorf("SUNKENSTAR_MAIL_FROM 格式不对，要写成 noreply@example.com 或 \"沉星 <noreply@example.com>\"：%q", m.From)
 	}
 	if m.Port < 1 || m.Port > 65535 {
-		return nil, fmt.Errorf("SUNKENSTAR_SMTP_PORT 要填 1 到 65535：%d", m.Port)
+		return nil, say.Errorf("SUNKENSTAR_SMTP_PORT 要填 1 到 65535：%d", m.Port)
 	}
 	if !slices.Contains(mail.Securities, m.Security) {
-		return nil, fmt.Errorf("SUNKENSTAR_SMTP_SECURITY 不支持 %q（可选 %s）", m.Security, strings.Join(mail.Securities, "、"))
+		return nil, say.Errorf("SUNKENSTAR_SMTP_SECURITY 不支持 %q（可选 %s）", m.Security, say.List(mail.Securities))
 	}
 	if m.Security == mail.None && m.User != "" && !mail.IsLocal(m.Host) {
-		return nil, errors.New("SUNKENSTAR_SMTP_SECURITY 是 none 时密码会明文传出去，只能连本机的邮件服务器；连外面的服务器请用 starttls 或 tls")
+		return nil, say.New("SUNKENSTAR_SMTP_SECURITY 是 none 时密码会明文传出去，只能连本机的邮件服务器；连外面的服务器请用 starttls 或 tls")
 	}
 	hello := "localhost"
 	if u, err := url.Parse(base); err == nil && u.Hostname() != "" {

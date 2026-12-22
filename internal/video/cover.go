@@ -16,6 +16,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"sunkenstar/internal/say"
 )
 
 // 封面抓取：服务器替访客去视频网站拿一张封面图，存到本站。列表里显示封面时访客的浏览器不用连视频网站
@@ -27,7 +29,7 @@ import (
 
 // ErrNoCover 表示这个视频拿不到封面，过一阵再试也一样：网站不支持、视频删了或者不公开、没有图。
 // 其他错误（连不上、网站限流、返回 5xx）可以以后再试。
-var ErrNoCover = errors.New("这个视频拿不到封面")
+var ErrNoCover = say.New("这个视频拿不到封面")
 
 // Cover 是抓到的封面，和顺便拿到的视频信息。
 type Cover struct {
@@ -96,7 +98,7 @@ func (f *Fetcher) Fetch(ctx context.Context, v Video) (*Cover, error) {
 	}
 	c := &Cover{Duration: max(info.duration, 0), Title: cleanText(info.title, maxTitle), Author: cleanText(info.author, maxAuthor)}
 	if len(info.images) == 0 {
-		return c, fmt.Errorf("%w：网站没给封面地址", ErrNoCover)
+		return c, say.Errorf("%w：网站没给封面地址", ErrNoCover)
 	}
 	data, err := f.download(ctx, v.Site, info.images)
 	if errors.Is(err, ErrNoCover) {
@@ -192,9 +194,9 @@ func (f *Fetcher) bilibili(ctx context.Context, v Video) (*found, error) {
 	switch r.Code {
 	case 0:
 	case -404, 62002, 62004, 62012: // 视频不存在、不可见、审核中、仅自己可见
-		return nil, fmt.Errorf("%w：哔哩哔哩说 %d %s", ErrNoCover, r.Code, r.Message)
+		return nil, say.Errorf("%w：哔哩哔哩说 %d %s", ErrNoCover, r.Code, r.Message)
 	default: // -412（请求太频繁被拦）等，过一阵再试
-		return nil, fmt.Errorf("哔哩哔哩接口返回 %d %s", r.Code, r.Message)
+		return nil, say.Errorf("哔哩哔哩接口返回 %d %s", r.Code, r.Message)
 	}
 	// 分 P 的视频总时长是各 P 加起来的，链接指的是哪一 P 就用那一 P 的时长。
 	dur := r.Data.Duration
@@ -257,11 +259,11 @@ func (f *Fetcher) niconico(ctx context.Context, v Video) (*found, error) {
 		} `xml:"error"`
 	}
 	if err := xml.Unmarshal(body, &r); err != nil {
-		return nil, fmt.Errorf("niconico 返回的不是 XML：%w", err)
+		return nil, say.Errorf("niconico 返回的不是 XML：%w", err)
 	}
 	if r.Status != "ok" {
 		// DELETED、NOT_FOUND、COMMUNITY（只给社区成员看）都不会变好。
-		return nil, fmt.Errorf("%w：niconico 说 %s", ErrNoCover, r.Error.Code)
+		return nil, say.Errorf("%w：niconico 说 %s", ErrNoCover, r.Error.Code)
 	}
 	// 缩略图加 .L 是大图（不是每个视频都有），加 .M 是中图，都没有就用原来的小图。
 	t := httpsURL(r.Thumb.URL)
@@ -295,7 +297,7 @@ func (f *Fetcher) acfun(ctx context.Context, v Video) (*found, error) {
 	}
 	i := bytes.Index(body, acfunInfo)
 	if i < 0 {
-		return nil, fmt.Errorf("%w：AcFun 页面里没有视频信息", ErrNoCover)
+		return nil, say.Errorf("%w：AcFun 页面里没有视频信息", ErrNoCover)
 	}
 	var r struct {
 		Title    string `json:"title"`
@@ -307,7 +309,7 @@ func (f *Fetcher) acfun(ctx context.Context, v Video) (*found, error) {
 	}
 	// Decoder 只读开头的一个 JSON 值，后面的脚本不管。
 	if err := json.NewDecoder(bytes.NewReader(body[i+len(acfunInfo):])).Decode(&r); err != nil {
-		return nil, fmt.Errorf("%w：AcFun 页面里的视频信息读不出来", ErrNoCover)
+		return nil, say.Errorf("%w：AcFun 页面里的视频信息读不出来", ErrNoCover)
 	}
 	return &found{images: compact(httpsURL(r.Cover)), duration: (r.Duration + 500) / 1000, title: r.Title, author: r.User.Name}, nil
 }
@@ -322,7 +324,7 @@ func (f *Fetcher) download(ctx context.Context, site Site, urls []string) ([]byt
 	for _, raw := range urls {
 		u, ok := allowed(raw, imageHosts[site])
 		if !ok {
-			last = fmt.Errorf("%w：封面地址 %q 不在 %s 的图片主机里", ErrNoCover, raw, site)
+			last = say.Errorf("%w：封面地址 %q 不在 %s 的图片主机里", ErrNoCover, raw, site)
 			continue
 		}
 		data, err := f.fetch(ctx, u, imageHosts[site], max, "image/*")
@@ -344,7 +346,7 @@ func (f *Fetcher) download(ctx context.Context, site Site, urls []string) ([]byt
 	}
 	var se *statusError
 	if errors.As(last, &se) && se.notFound() {
-		return nil, fmt.Errorf("%w：%v", ErrNoCover, last)
+		return nil, say.Errorf("%w：%v", ErrNoCover, last)
 	}
 	return nil, last
 }
@@ -355,7 +357,7 @@ type statusError struct {
 	Status int
 }
 
-func (e *statusError) Error() string { return fmt.Sprintf("%s 返回 HTTP %d", e.URL, e.Status) }
+func (e *statusError) Error() string { return say.F("%s 返回 HTTP %d", e.URL, e.Status) }
 
 func (e *statusError) notFound() bool {
 	return e.Status == http.StatusNotFound || e.Status == http.StatusGone
@@ -379,7 +381,7 @@ func (f *Fetcher) get(ctx context.Context, raw string, max int64) ([]byte, error
 	b, err := f.fetch(ctx, u, []string{u.Hostname()}, max, "")
 	var se *statusError
 	if errors.As(err, &se) && se.permanent() {
-		return nil, fmt.Errorf("%w：%v", ErrNoCover, err)
+		return nil, say.Errorf("%w：%v", ErrNoCover, err)
 	}
 	return b, err
 }
@@ -390,7 +392,7 @@ func (f *Fetcher) getJSON(ctx context.Context, raw string, v any) error {
 		return err
 	}
 	if err := json.Unmarshal(b, v); err != nil {
-		return fmt.Errorf("%s 返回的不是 JSON：%w", hostOf(raw), err)
+		return say.Errorf("%s 返回的不是 JSON：%w", hostOf(raw), err)
 	}
 	return nil
 }
@@ -423,7 +425,7 @@ func (f *Fetcher) fetch(ctx context.Context, u *url.URL, hosts []string, max int
 	}
 	if accept == "image/*" {
 		if ct := strings.ToLower(strings.TrimSpace(res.Header.Get("Content-Type"))); ct != "" && !strings.HasPrefix(ct, "image/") && !strings.HasPrefix(ct, "application/octet-stream") {
-			return nil, fmt.Errorf("%w：%s 返回的不是图片（%s）", ErrNoCover, u.Hostname(), ct)
+			return nil, say.Errorf("%w：%s 返回的不是图片（%s）", ErrNoCover, u.Hostname(), ct)
 		}
 	}
 	b, err := io.ReadAll(io.LimitReader(res.Body, max+1))
@@ -431,7 +433,7 @@ func (f *Fetcher) fetch(ctx context.Context, u *url.URL, hosts []string, max int
 		return nil, err
 	}
 	if int64(len(b)) > max {
-		return nil, fmt.Errorf("%w：%s 返回的内容超过 %d 字节", ErrNoCover, u.Hostname(), max)
+		return nil, say.Errorf("%w：%s 返回的内容超过 %d 字节", ErrNoCover, u.Hostname(), max)
 	}
 	return b, nil
 }
@@ -443,11 +445,11 @@ func (f *Fetcher) client() *http.Client {
 	}
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {
-			return errors.New("跳转太多次")
+			return say.New("跳转太多次")
 		}
 		hosts, _ := req.Context().Value(hostsKey{}).([]string)
 		if _, ok := allowed(req.URL.String(), hosts); !ok {
-			return fmt.Errorf("%w：跳转到了 %s，不跟过去", ErrNoCover, req.URL.Redacted())
+			return say.Errorf("%w：跳转到了 %s，不跟过去", ErrNoCover, req.URL.Redacted())
 		}
 		return nil
 	}

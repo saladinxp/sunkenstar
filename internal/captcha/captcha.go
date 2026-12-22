@@ -10,10 +10,11 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
-	"errors"
 	"strings"
 	"sync"
 	"time"
+
+	"sunkenstar/internal/say"
 )
 
 const (
@@ -29,9 +30,9 @@ const (
 )
 
 var (
-	ErrMissing = errors.New("captcha: 没有填")
-	ErrExpired = errors.New("captcha: 过期或者用过了")
-	ErrWrong   = errors.New("captcha: 填错了")
+	ErrMissing = say.New("captcha: 没有填")
+	ErrExpired = say.New("captcha: 过期或者用过了")
+	ErrWrong   = say.New("captcha: 填错了")
 )
 
 // Maker 签发和核对图形验证码。

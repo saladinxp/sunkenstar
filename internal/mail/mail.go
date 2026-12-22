@@ -11,7 +11,6 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -24,6 +23,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"sunkenstar/internal/say"
 )
 
 // Message 是一封邮件。
@@ -110,7 +111,7 @@ func (e *Error) Error() string {
 	if e.Err == nil {
 		return e.Text
 	}
-	return e.Text + "：" + e.Err.Error()
+	return say.F("%s：%v", e.Text, e.Err)
 }
 
 func (e *Error) Unwrap() error { return e.Err }
@@ -121,9 +122,9 @@ func connErr(step, addr, text string, err error) error {
 	var cert *tls.CertificateVerificationError
 	switch {
 	case errors.As(err, &rec):
-		return &Error{StepPort, addr, "邮件服务器 " + addr + " 不是一连上就加密的，把加密方式设成 starttls，或者换成 465 端口", err}
+		return &Error{StepPort, addr, say.F("邮件服务器 %s 不是一连上就加密的，把加密方式设成 starttls，或者换成 465 端口", addr), err}
 	case errors.As(err, &cert):
-		return &Error{StepCert, addr, "邮件服务器 " + addr + " 的证书不对，不能确认对方是谁", err}
+		return &Error{StepCert, addr, say.F("邮件服务器 %s 的证书不对，不能确认对方是谁", addr), err}
 	}
 	return &Error{step, addr, text, err}
 }
@@ -153,7 +154,7 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 		conn, err = d.DialContext(ctx, "tcp", addr)
 	}
 	if err != nil {
-		return connErr(StepDial, addr, "连不上邮件服务器 "+addr, err)
+		return connErr(StepDial, addr, say.F("连不上邮件服务器 %s", addr), err)
 	}
 	defer conn.Close()
 	if dl, ok := ctx.Deadline(); ok {
@@ -168,7 +169,7 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 		if ctx.Err() != nil {
 			err = ctx.Err() // 到时间断开了，"use of closed network connection" 看不出是怎么回事
 		}
-		return &Error{StepGreet, addr, "邮件服务器 " + addr + " 没有正常应答（加密方式和端口要对上：465 端口用 tls，587 端口用 starttls）", err}
+		return &Error{StepGreet, addr, say.F("邮件服务器 %s 没有正常应答（加密方式和端口要对上：465 端口用 tls，587 端口用 starttls）", addr), err}
 	}
 	defer c.Close()
 	hello := s.Hello
@@ -176,14 +177,14 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 		hello = "localhost"
 	}
 	if err := c.Hello(hello); err != nil {
-		return &Error{StepHello, hello, "邮件服务器拒绝了 EHLO", err}
+		return &Error{StepHello, hello, say.T("邮件服务器拒绝了 EHLO"), err}
 	}
 	if s.Security == StartTLS {
 		if ok, _ := c.Extension("STARTTLS"); !ok {
-			return &Error{StepNoTLS, addr, "邮件服务器 " + addr + " 不支持 STARTTLS；如果它用 465 端口，把加密方式设成 tls", nil}
+			return &Error{StepNoTLS, addr, say.F("邮件服务器 %s 不支持 STARTTLS；如果它用 465 端口，把加密方式设成 tls", addr), nil}
 		}
 		if err := c.StartTLS(s.tlsConfig()); err != nil {
-			return connErr(StepStartTLS, addr, "和邮件服务器建立加密连接失败", err)
+			return connErr(StepStartTLS, addr, say.T("和邮件服务器建立加密连接失败"), err)
 		}
 	}
 	if s.User != "" {
@@ -192,24 +193,24 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 			return err
 		}
 		if err := c.Auth(a); err != nil {
-			return &Error{StepAuth, s.User, "邮件服务器拒绝登录（检查用户名和密码，有的邮箱要用专门的授权码）", err}
+			return &Error{StepAuth, s.User, say.T("邮件服务器拒绝登录（检查用户名和密码，有的邮箱要用专门的授权码）"), err}
 		}
 	}
 	if err := c.Mail(s.From.Address); err != nil {
-		return &Error{StepFrom, s.From.Address, "邮件服务器不接受发件人 " + s.From.Address + "（发件人一般要和登录的账号或者验证过的域名一致）", err}
+		return &Error{StepFrom, s.From.Address, say.F("邮件服务器不接受发件人 %s（发件人一般要和登录的账号或者验证过的域名一致）", s.From.Address), err}
 	}
 	if err := c.Rcpt(m.To); err != nil {
-		return &Error{StepRcpt, m.To, "邮件服务器不接受收件人", err} // 收件人不写进说明：会记到日志里
+		return &Error{StepRcpt, m.To, say.T("邮件服务器不接受收件人"), err} // 收件人不写进说明：会记到日志里
 	}
 	w, err := c.Data()
 	if err != nil {
-		return &Error{StepData, "", "邮件服务器不接受信的内容", err}
+		return &Error{StepData, "", say.T("邮件服务器不接受信的内容"), err}
 	}
 	if _, err := w.Write(msg); err != nil {
-		return &Error{StepData, "", "发送信的内容失败", err}
+		return &Error{StepData, "", say.T("发送信的内容失败"), err}
 	}
 	if err := w.Close(); err != nil {
-		return &Error{StepData, "", "邮件服务器没有收下这封信", err}
+		return &Error{StepData, "", say.T("邮件服务器没有收下这封信"), err}
 	}
 	// 信已经收下了，QUIT 出错不算失败。
 	_ = c.Quit()
@@ -220,7 +221,7 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 func (s *SMTP) auth(c *smtp.Client) (smtp.Auth, error) {
 	ok, params := c.Extension("AUTH")
 	if !ok {
-		return nil, &Error{StepNoAuth, s.Name(), "邮件服务器在这个连接上不提供登录；把用户名留空，或者换一种加密方式", nil}
+		return nil, &Error{StepNoAuth, s.Name(), say.T("邮件服务器在这个连接上不提供登录；把用户名留空，或者换一种加密方式"), nil}
 	}
 	mechs := strings.Fields(strings.ToUpper(params))
 	switch {
@@ -229,7 +230,7 @@ func (s *SMTP) auth(c *smtp.Client) (smtp.Auth, error) {
 	case slices.Contains(mechs, "LOGIN"):
 		return &loginAuth{user: s.User, pass: s.Password, host: s.Host}, nil
 	}
-	return nil, &Error{StepMechs, params, "邮件服务器只支持 " + params + " 登录，沉星支持 PLAIN 和 LOGIN", nil}
+	return nil, &Error{StepMechs, params, say.F("邮件服务器只支持 %s 登录，沉星支持 PLAIN 和 LOGIN", params), nil}
 }
 
 // loginAuth 是 LOGIN 登录方式：服务器先问用户名，再问密码。
@@ -238,10 +239,10 @@ type loginAuth struct{ user, pass, host string }
 func (a *loginAuth) Start(si *smtp.ServerInfo) (string, []byte, error) {
 	// 和 smtp.PlainAuth 一样：不加密的连接上只对本机发密码。
 	if !si.TLS && !IsLocal(si.Name) {
-		return "", nil, errors.New("不加密的连接上不发送密码")
+		return "", nil, say.New("不加密的连接上不发送密码")
 	}
 	if si.Name != a.host {
-		return "", nil, errors.New("服务器名字对不上")
+		return "", nil, say.New("服务器名字对不上")
 	}
 	return "LOGIN", nil, nil
 }
@@ -257,7 +258,7 @@ func (a *loginAuth) Next(from []byte, more bool) ([]byte, error) {
 	case strings.HasPrefix(q, "pass"):
 		return []byte(a.pass), nil
 	}
-	return nil, fmt.Errorf("LOGIN 登录时服务器问了没见过的问题：%q", from)
+	return nil, say.Errorf("LOGIN 登录时服务器问了没见过的问题：%q", from)
 }
 
 // IsLocal 表示 host 是不是本机（不加密时只允许对本机发密码）。
@@ -271,11 +272,11 @@ func IsLocal(host string) bool {
 
 func (m Message) check() error {
 	if strings.ContainsAny(m.To+m.Subject, "\r\n") || strings.ContainsAny(m.Unsubscribe, "<> \r\n") {
-		return errors.New("邮件地址、标题或退订网址里有不能用的字符")
+		return say.New("邮件地址、标题或退订网址里有不能用的字符")
 	}
 	a, err := netmail.ParseAddress(m.To)
 	if err != nil || a.Address != m.To {
-		return fmt.Errorf("收件地址格式不对：%q", m.To)
+		return say.Errorf("收件地址格式不对：%q", m.To)
 	}
 	return nil
 }
@@ -286,7 +287,7 @@ func Build(from netmail.Address, m Message, now time.Time, id string) ([]byte, e
 		return nil, err
 	}
 	if strings.ContainsAny(from.Name+from.Address, "\r\n") {
-		return nil, errors.New("发件人的名字或地址里有换行")
+		return nil, say.New("发件人的名字或地址里有换行")
 	}
 	var b bytes.Buffer
 	h := func(k, v string) { b.WriteString(k + ": " + v + "\r\n") }

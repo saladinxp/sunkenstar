@@ -13,8 +13,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"net/url"
 	"regexp"
@@ -30,6 +28,7 @@ import (
 	"sunkenstar/internal/backup"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/markdown"
+	"sunkenstar/internal/say"
 )
 
 // User 是旧论坛的一个用户。
@@ -307,7 +306,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 	if opt.BaseURL != "" {
 		u, err := url.Parse(strings.TrimRight(opt.BaseURL, "/"))
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return nil, fmt.Errorf("旧站地址 %q 不对，要写成 https://bbs.example.com 这样", opt.BaseURL)
+			return nil, say.Errorf("旧站地址 %q 不对，要写成 https://bbs.example.com 这样", opt.BaseURL)
 		}
 		x.BaseURL = u
 	}
@@ -371,7 +370,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("读用户：%w", err)
+		return nil, say.Errorf("读用户：%w", err)
 	}
 	slices.SortFunc(users, func(a, b *User) int { return cmp.Compare(a.ID, b.ID) })
 	progress("users", len(users))
@@ -379,7 +378,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 	// 2. 版块
 	boards, err := src.Boards(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("读版块：%w", err)
+		return nil, say.Errorf("读版块：%w", err)
 	}
 	type boardRow struct {
 		Board
@@ -467,7 +466,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("读主题：%w", err)
+		return nil, say.Errorf("读主题：%w", err)
 	}
 	if fallback != nil {
 		kept = append(kept, fallback)
@@ -488,7 +487,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("读楼层：%w", err)
+		return nil, say.Errorf("读楼层：%w", err)
 	}
 	progress("scan", len(metas))
 	slices.SortFunc(metas, func(a, b postMeta) int {
@@ -553,7 +552,7 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("读表态：%w", err)
+		return nil, say.Errorf("读表态：%w", err)
 	}
 	seen = nil
 
@@ -775,7 +774,7 @@ func writePosts(ctx context.Context, src Source, x *Index, pw *backup.PackageWri
 		wg.Wait()
 		for i, p := range buf {
 			if res[i].err != nil {
-				return fmt.Errorf("转换楼层 %d：%w", p.ID, res[i].err)
+				return say.Errorf("转换楼层 %d：%w", p.ID, res[i].err)
 			}
 			if markdown.HasReplyOnly(res[i].html) {
 				rep.Hidden++
@@ -807,7 +806,7 @@ func writePosts(ctx context.Context, src Source, x *Index, pw *backup.PackageWri
 			return nil
 		}
 		if p.ID <= last {
-			return errors.New("楼层没有按 ID 从小到大排")
+			return say.New("楼层没有按 ID 从小到大排")
 		}
 		last = p.ID
 		if p.Created.IsZero() {
@@ -845,19 +844,19 @@ func convert(ctx context.Context, src Source, x *Index, opt *Options, p Post) (s
 
 func defaults(o *Options) {
 	if o.GuestName == "" {
-		o.GuestName = "游客"
+		o.GuestName = say.T("游客")
 	}
 	if o.FallbackBoard == "" {
-		o.FallbackBoard = "旧帖"
+		o.FallbackBoard = say.T("旧帖")
 	}
 	if o.Untitled == "" {
-		o.Untitled = "无标题"
+		o.Untitled = say.T("无标题")
 	}
 	if o.EmptyBody == "" {
-		o.EmptyBody = "（没有内容）"
+		o.EmptyBody = say.T("（没有内容）")
 	}
 	if o.Attachment == "" {
-		o.Attachment = "附件"
+		o.Attachment = say.T("附件")
 	}
 }
 

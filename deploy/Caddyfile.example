@@ -1,8 +1,11 @@
 # 沉星（SunkenStar）的 Caddy 反向代理示例。Caddy 会自动申请和续期 HTTPS 证书，
 # 并自动带上 X-Forwarded-For 和 X-Forwarded-Proto。forum.example.com 换成你的域名。
+# Caddy example for SunkenStar. Caddy gets and renews the HTTPS certificate and sets the X-Forwarded headers by itself.
+# Replace forum.example.com with your domain.
 
 forum.example.com {
 	# 实时推送（/live）不压缩：一条只有几十个字节，也免得压缩层攒着不发
+	# live updates (/live) are not compressed, so that they are not held back
 	@compress not path /live
 	encode @compress zstd gzip
 	reverse_proxy 127.0.0.1:8080
@@ -10,6 +13,7 @@ forum.example.com {
 
 # 装在子路径下（比如 https://example.com/forum/，域名根上是别的网站）时写成下面这样，
 # 并把 SUNKENSTAR_BASE_URL 设成 https://example.com/forum。
+# To run the forum under a path, use this instead and set SUNKENSTAR_BASE_URL to https://example.com/forum.
 #
 # example.com {
 # 	redir /forum /forum/
@@ -18,5 +22,5 @@ forum.example.com {
 # 		encode @compress zstd gzip
 # 		reverse_proxy 127.0.0.1:8080
 # 	}
-# 	# 域名根上的网站写在这里
+# 	# 域名根上的网站写在这里 (the site at the root of the domain goes here)
 # }

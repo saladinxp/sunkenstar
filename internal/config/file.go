@@ -4,12 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"sunkenstar/internal/say"
 )
 
 // FileName 是数据目录里配置文件的名字。安装向导把选好的设置写在这里，也可以手动改，改完重启生效。
@@ -52,11 +53,11 @@ func readFile(path string) (map[string]string, error) {
 		return map[string]string{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("读取配置文件失败：%w", err)
+		return nil, say.Errorf("读取配置文件失败：%w", err)
 	}
 	vals, err := parseFile(b)
 	if err != nil {
-		return nil, fmt.Errorf("配置文件 %s %w", path, err)
+		return nil, say.Errorf("配置文件 %s %w", path, err)
 	}
 	return vals, nil
 }
@@ -70,7 +71,7 @@ func parseFile(b []byte) (map[string]string, error) {
 	for n := 1; sc.Scan(); n++ {
 		key, val, ok, err := parseLine(sc.Text())
 		if err != nil {
-			return nil, fmt.Errorf("第 %d 行：%w", n, err)
+			return nil, say.Errorf("第 %d 行：%w", n, err)
 		}
 		if ok {
 			vals[key] = val
@@ -88,7 +89,7 @@ func parseLine(line string) (key, val string, ok bool, err error) {
 	k, v, found := strings.Cut(s, "=")
 	k = strings.TrimSpace(k)
 	if !found || !keyRe.MatchString(k) {
-		return "", "", false, errors.New("要写成 名字=值，比如 SUNKENSTAR_SITE_NAME=沉星")
+		return "", "", false, say.New("要写成 名字=值，比如 SUNKENSTAR_SITE_NAME=沉星")
 	}
 	v = strings.TrimSpace(v)
 	switch {
@@ -115,19 +116,19 @@ func parseLine(line string) (key, val string, ok bool, err error) {
 			out.WriteByte(c)
 		}
 		if i >= len(v) {
-			return "", "", false, errors.New("双引号没有闭合")
+			return "", "", false, say.New("双引号没有闭合")
 		}
 		if rest := strings.TrimSpace(v[i+1:]); rest != "" && !strings.HasPrefix(rest, "#") {
-			return "", "", false, errors.New("引号后面还有别的内容")
+			return "", "", false, say.New("引号后面还有别的内容")
 		}
 		return k, out.String(), true, nil
 	case strings.HasPrefix(v, "'"):
 		end := strings.IndexByte(v[1:], '\'')
 		if end < 0 {
-			return "", "", false, errors.New("单引号没有闭合")
+			return "", "", false, say.New("单引号没有闭合")
 		}
 		if rest := strings.TrimSpace(v[end+2:]); rest != "" && !strings.HasPrefix(rest, "#") {
-			return "", "", false, errors.New("引号后面还有别的内容")
+			return "", "", false, say.New("引号后面还有别的内容")
 		}
 		return k, v[1 : end+1], true, nil
 	}
@@ -165,12 +166,12 @@ const fileHeader = `# 沉星（SunkenStar）的配置文件，安装向导生成
 func SaveFile(path string, settings []Setting) error {
 	for _, s := range settings {
 		if !keyRe.MatchString(s.Key) {
-			return fmt.Errorf("配置项名字不对：%q", s.Key)
+			return say.Errorf("配置项名字不对：%q", s.Key)
 		}
 	}
 	old, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("读取配置文件失败：%w", err)
+		return say.Errorf("读取配置文件失败：%w", err)
 	}
 	want := map[string]string{}
 	for _, s := range settings {
@@ -179,7 +180,7 @@ func SaveFile(path string, settings []Setting) error {
 	done := map[string]bool{}
 	var out bytes.Buffer
 	if len(old) == 0 {
-		out.WriteString(fileHeader)
+		out.WriteString(say.T(fileHeader))
 	}
 	lines := strings.SplitAfter(string(old), "\n")
 	for _, line := range lines {
@@ -211,11 +212,11 @@ func SaveFile(path string, settings []Setting) error {
 func writeAtomic(path string, data []byte, perm fs.FileMode) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return fmt.Errorf("创建目录 %s 失败：%w", dir, err)
+		return say.Errorf("创建目录 %s 失败：%w", dir, err)
 	}
 	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+"-*")
 	if err != nil {
-		return fmt.Errorf("写配置文件失败：%w", err)
+		return say.Errorf("写配置文件失败：%w", err)
 	}
 	tmp := f.Name()
 	defer os.Remove(tmp) // 改名成功以后这里删不到东西
@@ -225,7 +226,7 @@ func writeAtomic(path string, data []byte, perm fs.FileMode) error {
 	}
 	if _, err := f.Write(data); err != nil {
 		f.Close()
-		return fmt.Errorf("写配置文件失败：%w", err)
+		return say.Errorf("写配置文件失败：%w", err)
 	}
 	if err := f.Sync(); err != nil {
 		f.Close()
@@ -235,7 +236,7 @@ func writeAtomic(path string, data []byte, perm fs.FileMode) error {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {
-		return fmt.Errorf("写配置文件失败：%w", err)
+		return say.Errorf("写配置文件失败：%w", err)
 	}
 	return nil
 }

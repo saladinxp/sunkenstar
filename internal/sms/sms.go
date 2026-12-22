@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -17,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"sunkenstar/internal/say"
 )
 
 // 支持的短信服务商。
@@ -69,12 +70,12 @@ func ParseParams(provider, s string) ([]string, error) {
 	for _, p := range strings.Split(s, ",") {
 		p = strings.TrimSpace(p)
 		if (p != ParamCode && p != ParamMin) || slices.Contains(out, p) {
-			return nil, fmt.Errorf("只能写 code 和 min，用逗号隔开，各写一次：%q", s)
+			return nil, say.Errorf("只能写 code 和 min，用逗号隔开，各写一次：%q", s)
 		}
 		out = append(out, p)
 	}
 	if !slices.Contains(out, ParamCode) {
-		return nil, fmt.Errorf("要有 code（验证码）：%q", s)
+		return nil, say.Errorf("要有 code（验证码）：%q", s)
 	}
 	return out, nil
 }
@@ -129,7 +130,7 @@ func (c *Client) Send(ctx context.Context, phone, code string, valid time.Durati
 	case Tencent:
 		req, err = c.tencent(ctx, phone, vals)
 	default:
-		return fmt.Errorf("不认识的短信服务商 %q", c.Provider)
+		return say.Errorf("不认识的短信服务商 %q", c.Provider)
 	}
 	if err != nil {
 		return err
@@ -148,12 +149,12 @@ func (c *Client) Send(ctx context.Context, phone, code string, valid time.Durati
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		return fmt.Errorf("连不上 %s：%w", req.URL.Host, err)
+		return say.Errorf("连不上 %s：%w", req.URL.Host, err)
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 	if err != nil {
-		return fmt.Errorf("读 %s 的回答：%w", req.URL.Host, err)
+		return say.Errorf("读 %s 的回答：%w", req.URL.Host, err)
 	}
 	if c.Provider == Tencent {
 		err = tencentResult(body)
@@ -161,7 +162,7 @@ func (c *Client) Send(ctx context.Context, phone, code string, valid time.Durati
 		err = aliyunResult(body)
 	}
 	if errors.Is(err, errUnknown) {
-		return fmt.Errorf("%s 返回 %s，看不懂它的回答", req.URL.Host, res.Status)
+		return say.Errorf("%s 返回 %s，看不懂它的回答", req.URL.Host, res.Status)
 	}
 	return err
 }

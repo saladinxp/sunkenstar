@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -16,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"sunkenstar/internal/say"
 )
 
 const (
@@ -28,11 +29,11 @@ const (
 // download 下载安装包到数据目录的 upgrade/ 下，边下边算校验值，返回读位置在开头的文件。
 func (u *Updater) download(ctx context.Context, work string, a Asset) (*os.File, error) {
 	if a.Size > maxPackage {
-		return nil, fmt.Errorf("安装包太大（%d 字节）", a.Size)
+		return nil, say.Errorf("安装包太大（%d 字节）", a.Size)
 	}
 	target, err := u.feedURL().Parse(a.URL)
 	if err != nil {
-		return nil, fmt.Errorf("安装包地址不对：%w", err)
+		return nil, say.Errorf("安装包地址不对：%w", err)
 	}
 	resp, err := u.get(ctx, target)
 	if err != nil {
@@ -52,13 +53,13 @@ func (u *Updater) download(ctx context.Context, work string, a Asset) (*os.File,
 	h := sha256.New()
 	n, err := io.Copy(io.MultiWriter(f, h, progressWriter{u}), io.LimitReader(resp.Body, a.Size+1))
 	if err != nil {
-		return fail(fmt.Errorf("下载安装包失败：%w", err))
+		return fail(say.Errorf("下载安装包失败：%w", err))
 	}
 	if n != a.Size {
-		return fail(fmt.Errorf("安装包大小不对：下载到 %d 字节，清单里写的是 %d 字节", n, a.Size))
+		return fail(say.Errorf("安装包大小不对：下载到 %d 字节，清单里写的是 %d 字节", n, a.Size))
 	}
 	if got := hex.EncodeToString(h.Sum(nil)); got != a.SHA256 {
-		return fail(errors.New("安装包的校验值和清单对不上：文件可能损坏或被篡改"))
+		return fail(say.New("安装包的校验值和清单对不上：文件可能损坏或被篡改"))
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return fail(err)
@@ -80,17 +81,17 @@ func (w progressWriter) Write(p []byte) (int, error) {
 func extractBinary(r io.Reader, dir string) (string, error) {
 	gz, err := gzip.NewReader(r)
 	if err != nil {
-		return "", fmt.Errorf("安装包不是 tar.gz：%w", err)
+		return "", say.Errorf("安装包不是 tar.gz：%w", err)
 	}
 	defer gz.Close()
 	tr := tar.NewReader(gz)
 	for {
 		hdr, err := tr.Next()
 		if errors.Is(err, io.EOF) {
-			return "", errors.New("安装包里没有 sunkenstar 程序文件")
+			return "", say.New("安装包里没有 sunkenstar 程序文件")
 		}
 		if err != nil {
-			return "", fmt.Errorf("读取安装包失败：%w", err)
+			return "", say.Errorf("读取安装包失败：%w", err)
 		}
 		// 程序文件在包的最外层，或者包在一层目录里（GoReleaser 的 wrap_in_directory）。
 		parts := strings.Split(strings.TrimPrefix(path.Clean(hdr.Name), "./"), "/")
@@ -98,11 +99,11 @@ func extractBinary(r io.Reader, dir string) (string, error) {
 			continue
 		}
 		if hdr.Size > maxBinary {
-			return "", fmt.Errorf("安装包里的程序文件太大（%d 字节）", hdr.Size)
+			return "", say.Errorf("安装包里的程序文件太大（%d 字节）", hdr.Size)
 		}
 		f, err := os.CreateTemp(dir, ".sunkenstar-new-*")
 		if err != nil {
-			return "", fmt.Errorf("没法在 %s 里写文件：%w", dir, err)
+			return "", say.Errorf("没法在 %s 里写文件：%w", dir, err)
 		}
 		_, err = io.Copy(f, io.LimitReader(tr, maxBinary))
 		if err == nil {
@@ -116,7 +117,7 @@ func extractBinary(r io.Reader, dir string) (string, error) {
 		}
 		if err != nil {
 			os.Remove(f.Name())
-			return "", fmt.Errorf("解压程序文件失败：%w", err)
+			return "", say.Errorf("解压程序文件失败：%w", err)
 		}
 		return f.Name(), nil
 	}
@@ -132,12 +133,12 @@ func runVersion(ctx context.Context, bin, want string) error {
 		text = text[:300]
 	}
 	if err != nil {
-		return fmt.Errorf("新版本在这台机器上运行不了：%v %s", err, text)
+		return say.Errorf("新版本在这台机器上运行不了：%v %s", err, text)
 	}
 	// 输出形如：sunkenstar 0.2.0 (commit abc1234, built ...)
 	f := strings.Fields(text)
 	if len(f) < 2 || f[0] != binaryName || Canon(f[1]) != Canon(want) {
-		return fmt.Errorf("新程序报告的版本和清单不一致：%q", text)
+		return say.Errorf("新程序报告的版本和清单不一致：%q", text)
 	}
 	return nil
 }
@@ -148,11 +149,11 @@ func replaceExe(exe, newBin, old string) error {
 	_ = os.Remove(old)
 	if err := os.Link(exe, old); err != nil {
 		if err := copyFile(exe, old); err != nil {
-			return fmt.Errorf("备份旧程序文件失败：%w", err)
+			return say.Errorf("备份旧程序文件失败：%w", err)
 		}
 	}
 	if err := os.Rename(newBin, exe); err != nil {
-		return fmt.Errorf("替换程序文件失败：%w", err)
+		return say.Errorf("替换程序文件失败：%w", err)
 	}
 	return nil
 }

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"entgo.io/ent/schema/field"
+
+	"sunkenstar/internal/say"
 )
 
 // 备份包里每个值的写法都是固定的，同一份数据不管来自 PostgreSQL 还是 SQLite，写出来的字节都一样，
@@ -50,7 +52,7 @@ func encodeValue(buf []byte, typ field.Type, v any) ([]byte, error) {
 			return nil, err
 		}
 		if math.IsNaN(f) || math.IsInf(f, 0) {
-			return nil, fmt.Errorf("小数 %v 没法写进 JSON", f)
+			return nil, say.Errorf("小数 %v 没法写进 JSON", f)
 		}
 		return strconv.AppendFloat(buf, f, 'g', -1, 64), nil
 	case field.TypeTime:
@@ -87,7 +89,7 @@ func encodeValue(buf []byte, typ field.Type, v any) ([]byte, error) {
 // decodeValue 把备份包里的值换成写数据库用的 Go 值。
 func decodeValue(typ field.Type, raw json.RawMessage) (any, error) {
 	if len(raw) == 0 {
-		return nil, fmt.Errorf("缺少值")
+		return nil, say.Errorf("缺少值")
 	}
 	if string(raw) == "null" {
 		return nil, nil
@@ -124,7 +126,7 @@ func decodeValue(typ field.Type, raw json.RawMessage) (any, error) {
 		return base64.StdEncoding.DecodeString(s)
 	case field.TypeJSON:
 		if !json.Valid(raw) {
-			return nil, fmt.Errorf("不是合法的 JSON")
+			return nil, say.Errorf("不是合法的 JSON")
 		}
 		return string(raw), nil
 	default:
@@ -173,7 +175,7 @@ func toBool(v any) (bool, error) {
 	case string:
 		return strconv.ParseBool(x)
 	}
-	return false, fmt.Errorf("没法把 %T 当成布尔值", v)
+	return false, say.Errorf("没法把 %T 当成布尔值", v)
 }
 
 func toInt(v any) (int64, error) {
@@ -192,12 +194,12 @@ func toInt(v any) (int64, error) {
 		return int64(x), nil
 	case uint64:
 		if x > math.MaxInt64 {
-			return 0, fmt.Errorf("整数 %d 太大", x)
+			return 0, say.Errorf("整数 %d 太大", x)
 		}
 		return int64(x), nil
 	case float64:
 		if x != math.Trunc(x) {
-			return 0, fmt.Errorf("%v 不是整数", x)
+			return 0, say.Errorf("%v 不是整数", x)
 		}
 		return int64(x), nil
 	case bool:
@@ -210,7 +212,7 @@ func toInt(v any) (int64, error) {
 	case string:
 		return strconv.ParseInt(x, 10, 64)
 	}
-	return 0, fmt.Errorf("没法把 %T 当成整数", v)
+	return 0, say.Errorf("没法把 %T 当成整数", v)
 }
 
 func toFloat(v any) (float64, error) {
@@ -230,7 +232,7 @@ func toFloat(v any) (float64, error) {
 	case string:
 		return strconv.ParseFloat(x, 64)
 	}
-	return 0, fmt.Errorf("没法把 %T 当成小数", v)
+	return 0, say.Errorf("没法把 %T 当成小数", v)
 }
 
 // SQLite 把时间存成文本，驱动一般会解析成 time.Time，解析不了时按这些格式自己来。
@@ -256,7 +258,7 @@ func toTime(v any) (time.Time, error) {
 	case int64: // unix 秒
 		return time.Unix(x, 0), nil
 	default:
-		return time.Time{}, fmt.Errorf("没法把 %T 当成时间", v)
+		return time.Time{}, say.Errorf("没法把 %T 当成时间", v)
 	}
 	s = strings.TrimSpace(s)
 	// Go 的 time.String() 会带上单调时钟读数（" m=+0.0001"），去掉它。
@@ -268,7 +270,7 @@ func toTime(v any) (time.Time, error) {
 			return t, nil
 		}
 	}
-	return time.Time{}, fmt.Errorf("没法把 %q 当成时间", s)
+	return time.Time{}, say.Errorf("没法把 %q 当成时间", s)
 }
 
 func toBytes(v any) ([]byte, error) {
@@ -278,7 +280,7 @@ func toBytes(v any) ([]byte, error) {
 	case string:
 		return []byte(x), nil
 	}
-	return nil, fmt.Errorf("没法把 %T 当成二进制", v)
+	return nil, say.Errorf("没法把 %T 当成二进制", v)
 }
 
 func toString(v any) (string, error) {
@@ -298,7 +300,7 @@ func toString(v any) (string, error) {
 	case fmt.Stringer:
 		return x.String(), nil
 	}
-	return "", fmt.Errorf("没法把 %T 当成字符串", v)
+	return "", say.Errorf("没法把 %T 当成字符串", v)
 }
 
 // appendString 把 s 写成 JSON 字符串。和 encoding/json 一样处理控制字符和无效的 UTF-8，但不转义 < > &。
@@ -317,7 +319,7 @@ func appendCanonicalJSON(buf, raw []byte) ([]byte, error) {
 	dec.UseNumber()
 	var v any
 	if err := dec.Decode(&v); err != nil {
-		return nil, fmt.Errorf("不是合法的 JSON：%w", err)
+		return nil, say.Errorf("不是合法的 JSON：%w", err)
 	}
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)

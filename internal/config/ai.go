@@ -1,10 +1,8 @@
 package config
 
 import (
-	"fmt"
-	"strings"
-
 	"sunkenstar/internal/ai"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/version"
 )
 
@@ -56,13 +54,13 @@ func (c *Config) SaveAI(a AISettings) error {
 func (a AISettings) Client() (*ai.Client, error) {
 	if a.Provider == "" {
 		if a.Key+a.URL+a.Model != "" {
-			return nil, fmt.Errorf("填了 AI 的设置，还要在 SUNKENSTAR_AI_PROVIDER 写用的是哪家（可选 %s）", strings.Join(ai.Keys(), "、"))
+			return nil, say.Errorf("填了 AI 的设置，还要在 SUNKENSTAR_AI_PROVIDER 写用的是哪家（可选 %s）", say.List(ai.Keys()))
 		}
 		return nil, nil
 	}
 	c, err := ai.New(a.Provider, a.URL, a.Key, a.Model, "SunkenStar/"+version.Version)
 	if err != nil {
-		return nil, fmt.Errorf("SUNKENSTAR_AI_ 开头的设置不对：%w", err)
+		return nil, say.Errorf("SUNKENSTAR_AI_ 开头的设置不对：%w", err)
 	}
 	return c, nil
 }

@@ -7,10 +7,17 @@
 # 然后打开网站按安装向导填站名和管理员账号（数据库已经在下面指定成 PostgreSQL，向导里不用选）。
 # 论坛只监听本机的 8080 端口，再由面板或 Nginx、Caddy 反向代理出去并加上 HTTPS。
 # 1Panel 用户可以在"容器 → 编排"里直接粘贴这个文件；宝塔 / aaPanel 用户在 Docker 管理器的编排里粘贴。
+#
+# In English: run the two commands above; the second one shows the setup code. Nothing needs to be filled in first.
+# For messages in English, put SUNKENSTAR_LANG=en in a file called .env next to this one before starting. .env.example.en
+# lists everything else you can set there, such as the port and the time zone (Asia/Shanghai unless you set it).
+# Then open the site and follow the setup wizard. The forum only listens on local port 8080; put Nginx, Caddy or a
+# hosting panel in front of it for HTTPS.
 
 services:
   sunkenstar:
     # 自己从源码构建的话：docker build -t sunkenstar . ，再在 .env 里写 SUNKENSTAR_IMAGE=sunkenstar
+    # To build from source: docker build -t sunkenstar . and put SUNKENSTAR_IMAGE=sunkenstar in .env
     image: ${SUNKENSTAR_IMAGE:-ghcr.io/saladinxp/sunkenstar:latest}
     restart: unless-stopped
     env_file:
@@ -22,9 +29,12 @@ services:
       SUNKENSTAR_DATA_DIR: /data
       SUNKENSTAR_ADDR: ":8080"
       # 签到按这个时区换日。容器里默认是 UTC，在 .env 里填 SUNKENSTAR_TIMEZONE 可以改。
+      # A new day for check-ins starts by this time zone. Change it with SUNKENSTAR_TIMEZONE in .env.
       SUNKENSTAR_TIMEZONE: ${SUNKENSTAR_TIMEZONE:-Asia/Shanghai}
       # 反向代理在宿主机上，经过 Docker 网络转发进来时来源是 Docker 网关（私有地址）。
       # 端口只绑定在 127.0.0.1，外面连不进来，所以可以放心信任这些私有地址发来的 X-Forwarded-For。
+      # Requests from a proxy on the host arrive from the Docker gateway, a private address. The port is only open on
+      # 127.0.0.1, so trusting X-Forwarded-For from private addresses is safe.
       SUNKENSTAR_TRUSTED_PROXIES: 127.0.0.1/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7
     ports:
       - "127.0.0.1:${SUNKENSTAR_PORT:-8080}:8080"
@@ -41,6 +51,8 @@ services:
       POSTGRES_USER: sunkenstar
       # 数据库没有对外开端口，只有这个文件里的论坛连得上，所以默认密码就够用。
       # 要换的话在第一次启动前换：数据库建好以后再改这里，论坛就连不上了。
+      # The database has no public port, so the default password is fine. Change it only before the first start:
+      # changing it later locks the forum out of its database.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sunkenstar}
       POSTGRES_DB: sunkenstar
     volumes:

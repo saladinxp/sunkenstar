@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"sunkenstar/internal/netguard"
+	"sunkenstar/internal/say"
 )
 
 // Kind 是收消息的是哪一家，看地址就知道，不用站长选。
@@ -181,7 +182,7 @@ func Send(ctx context.Context, c *http.Client, agent, addr, secret string, ms []
 	body := k.body(ms)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, addr, bytes.NewReader(body))
 	if err != nil {
-		return &Error{Msg: "地址不对"}
+		return &Error{Msg: say.T("地址不对")}
 	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 	req.Header.Set("User-Agent", agent)

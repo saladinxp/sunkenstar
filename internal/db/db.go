@@ -20,6 +20,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/migrate"
+	"sunkenstar/internal/say"
 )
 
 // Open 打开数据库并返回 Ent 客户端。driver 是 "sqlite" 或 "postgres"。
@@ -120,7 +121,7 @@ func OpenSQL(driver, dsn string) (*sql.DB, error) {
 	defer cancel()
 	if err := sdb.PingContext(ctx); err != nil {
 		_ = sdb.Close()
-		return nil, fmt.Errorf("db: 连接失败：%w", err)
+		return nil, say.Errorf("db: 连接失败：%w", err)
 	}
 	return sdb, nil
 }
@@ -145,7 +146,7 @@ func OpenReader(driver, dsn string) (*sql.DB, error) {
 	defer cancel()
 	if err := sdb.PingContext(ctx); err != nil {
 		_ = sdb.Close()
-		return nil, fmt.Errorf("db: 连接失败：%w", err)
+		return nil, say.Errorf("db: 连接失败：%w", err)
 	}
 	return sdb, nil
 }
@@ -221,7 +222,7 @@ func sqliteDSN(dsn string) (string, error) {
 	}
 	if dir := filepath.Dir(dsn); dir != "" {
 		if err := os.MkdirAll(dir, 0o750); err != nil {
-			return "", fmt.Errorf("db: 无法创建数据目录 %s：%w", dir, err)
+			return "", say.Errorf("db: 无法创建数据目录 %s：%w", dir, err)
 		}
 	}
 	q := url.Values{}

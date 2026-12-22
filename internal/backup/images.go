@@ -3,7 +3,6 @@ package backup
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"net/http"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/s3"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/upload"
 )
 
@@ -32,7 +32,7 @@ const (
 var imageBackoff = time.Second
 
 // errBadImage 表示图片的内容和文件名里的哈希对不上：文件坏了。
-var errBadImage = errors.New("图片的内容和文件名里的校验值对不上")
+var errBadImage = say.New("图片的内容和文件名里的校验值对不上")
 
 // image 是一张图片的路径（年/月/哈希.扩展名）和大小。
 type image struct {
@@ -62,7 +62,7 @@ func (s *ImageSync) Pending() int { return max(0, s.New-s.Uploaded-s.Bad) }
 // Reason 是没传完的原因，前面带上出错的图片。
 func (s *ImageSync) Reason() string {
 	if s.File != "" {
-		return s.File + "：" + s.Err
+		return say.F("%s：%s", s.File, s.Err)
 	}
 	return s.Err
 }
@@ -118,7 +118,7 @@ func (m *Manager) syncImages(ctx context.Context, r *Remote) *ImageSync {
 		st.File, st.Err = file, err.Error()
 		st.Timeout = errors.Is(ctx.Err(), context.DeadlineExceeded)
 		if errors.Is(ctx.Err(), context.Canceled) {
-			st.Err = "中途被停下来了" // 按了 Ctrl+C，或者论坛正在关闭
+			st.Err = say.T("中途被停下来了") // 按了 Ctrl+C，或者论坛正在关闭
 		}
 	}
 	return st
@@ -141,7 +141,7 @@ func (r *Remote) planImages(ctx context.Context, dir string) (todo []image, tota
 			return nil
 		})
 		if err != nil {
-			return fmt.Errorf("读远端的图片列表：%w", err)
+			return say.Errorf("读远端的图片列表：%w", err)
 		}
 		for _, im := range month {
 			if size, ok := have[im.key]; !ok || size != im.size {
@@ -226,7 +226,7 @@ func (r *Remote) FetchImages(ctx context.Context, dir string, progress func(Imag
 		return nil
 	})
 	if err != nil {
-		return st, fmt.Errorf("读远端的图片列表：%w", err)
+		return st, say.Errorf("读远端的图片列表：%w", err)
 	}
 	if len(todo) == 0 {
 		return st, nil
@@ -245,7 +245,7 @@ func (r *Remote) FetchImages(ctx context.Context, dir string, progress func(Imag
 		return nil
 	})
 	if err != nil && file != "" {
-		err = fmt.Errorf("%s：%w", file, err)
+		err = say.Errorf("%s：%w", file, err)
 	}
 	return st, err
 }

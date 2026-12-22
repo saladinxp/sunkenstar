@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+
+	"sunkenstar/internal/say"
 )
 
 // 装在子路径下（SUNKENSTAR_BASE_URL 带路径，比如 https://example.com/forum）时，站内的路由、模板、
@@ -227,7 +229,7 @@ func checkBasePath(mux *http.ServeMux, prefix string) error {
 				return err
 			}
 			if _, pat := mux.Handler(r); pat != "" && pat != "/" {
-				return fmt.Errorf("SUNKENSTAR_BASE_URL 的路径 %s 和论坛自己的地址（%s）重了，换一个，比如 /forum", prefix, pat)
+				return say.Errorf("SUNKENSTAR_BASE_URL 的路径 %s 和论坛自己的地址（%s）重了，换一个，比如 /forum", prefix, pat)
 			}
 		}
 	}

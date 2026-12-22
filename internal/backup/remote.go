@@ -3,7 +3,6 @@ package backup
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -12,13 +11,14 @@ import (
 	"time"
 
 	"sunkenstar/internal/s3"
+	"sunkenstar/internal/say"
 )
 
 // RemoteTTL 是后台页面上远端列表的缓存时间。
 const RemoteTTL = 2 * time.Minute
 
 // ErrNoRemote 表示没有设置异地备份。
-var ErrNoRemote = errors.New("没有设置对象存储（SUNKENSTAR_BACKUP_S3_BUCKET）")
+var ErrNoRemote = say.New("没有设置对象存储（SUNKENSTAR_BACKUP_S3_BUCKET）")
 
 // Remote 是异地备份的位置：S3 兼容对象存储（R2、S3、B2、MinIO……）里的一个目录。
 // 每次备份完，把备份包传上去，远端只留最近 Keep 份；本地的图片也补传过去（见 images.go）。
@@ -111,7 +111,7 @@ func (r *Remote) Open(ctx context.Context, name string) (io.ReadCloser, File, er
 			return nil, File{}, err
 		}
 		if len(files) == 0 {
-			return nil, File{}, fmt.Errorf("%s 里还没有备份", r.Client.Name()+"/"+r.Prefix)
+			return nil, File{}, say.Errorf("%s 里还没有备份", r.Client.Name()+"/"+r.Prefix)
 		}
 		name = files[0].Name
 	}
@@ -120,7 +120,7 @@ func (r *Remote) Open(ctx context.Context, name string) (io.ReadCloser, File, er
 	}
 	rc, n, err := r.Client.Get(ctx, r.Prefix+name)
 	if s3.NotFound(err) {
-		return nil, File{}, fmt.Errorf("%w：%s", ErrNotFound, r.Prefix+name)
+		return nil, File{}, say.Errorf("%w：%s", ErrNotFound, r.Prefix+name)
 	}
 	if err != nil {
 		return nil, File{}, err

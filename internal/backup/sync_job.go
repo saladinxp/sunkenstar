@@ -3,9 +3,10 @@ package backup
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"time"
+
+	"sunkenstar/internal/say"
 )
 
 // SyncJob 是新站这一侧的同步：追变更、逐段核对修复、切换。命令行 sunkenstar sync 用它。
@@ -56,7 +57,7 @@ func (j *SyncJob) Pull(ctx context.Context) (*PullStats, error) {
 			return st, err
 		}
 		if res.Header == nil {
-			return st, errors.New("旧站返回的变更缺少开头")
+			return st, say.New("旧站返回的变更缺少开头")
 		}
 		j.Cursor.Advance(res.Header, res.Failed, j.now())
 		st.Upserts += res.Upserts
@@ -106,7 +107,7 @@ func (j *SyncJob) Verify(ctx context.Context) (*VerifyStats, error) {
 	for _, t := range r.sums {
 		l, ok := idx[t.Table]
 		if !ok {
-			return nil, fmt.Errorf("本地没有表 %s", t.Table)
+			return nil, say.Errorf("本地没有表 %s", t.Table)
 		}
 		if d := t.Diff(l); len(d) > 0 {
 			diff[t.Table] = d
@@ -151,16 +152,16 @@ type CutoverStep struct {
 // 冻结以后任何一步失败，都让旧站恢复写入再返回错误，下次可以接着重试。
 func (j *SyncJob) Cutover(ctx context.Context, movedTo string, freeze time.Duration, step func(CutoverStep)) (err error) {
 	const of = 5
-	say := func(s CutoverStep) {
+	tell := func(s CutoverStep) {
 		if step != nil {
 			s.Of = of
 			step(s)
 		}
 	}
-	say(CutoverStep{N: 1, Name: "freeze"})
+	tell(CutoverStep{N: 1, Name: "freeze"})
 	fr, err := j.Client.Freeze(ctx, freeze)
 	if err != nil {
-		return fmt.Errorf("冻结旧站的写入失败：%w", err)
+		return say.Errorf("冻结旧站的写入失败：%w", err)
 	}
 	finished := false
 	defer func() {
@@ -170,12 +171,12 @@ func (j *SyncJob) Cutover(ctx context.Context, movedTo string, freeze time.Durat
 		tctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if terr := j.Client.Thaw(tctx); terr != nil {
-			err = fmt.Errorf("%w（让旧站恢复写入也失败了：%v；旧站会在 %s 自动恢复）", err, terr, fr.Until.Local().Format("15:04"))
+			err = say.Errorf("%w（让旧站恢复写入也失败了：%v；旧站会在 %s 自动恢复）", err, terr, fr.Until.Local().Format("15:04"))
 		}
 	}()
-	say(CutoverStep{N: 1, Name: "freeze", Done: true, Until: fr.Until})
+	tell(CutoverStep{N: 1, Name: "freeze", Done: true, Until: fr.Until})
 
-	say(CutoverStep{N: 2, Name: "pull"})
+	tell(CutoverStep{N: 2, Name: "pull"})
 	ps, err := j.Pull(ctx)
 	if err != nil {
 		return err
@@ -186,9 +187,9 @@ func (j *SyncJob) Cutover(ctx context.Context, movedTo string, freeze time.Durat
 	if err != nil {
 		return err
 	}
-	say(CutoverStep{N: 2, Name: "pull", Done: true, Count: ps.Upserts + ps.Deletes + ps2.Upserts + ps2.Deletes})
+	tell(CutoverStep{N: 2, Name: "pull", Done: true, Count: ps.Upserts + ps.Deletes + ps2.Upserts + ps2.Deletes})
 
-	say(CutoverStep{N: 3, Name: "verify"})
+	tell(CutoverStep{N: 3, Name: "verify"})
 	repaired := 0
 	var last *VerifyStats
 	for round := 0; ; round++ {
@@ -209,28 +210,28 @@ func (j *SyncJob) Cutover(ctx context.Context, movedTo string, freeze time.Durat
 			break // 只有会话、通知又变了一点：刚刚整段核对过
 		}
 		if round >= 2 {
-			msg := fmt.Sprintf("核对了三遍还是对不上：%v", stuck)
+			msg := say.F("核对了三遍还是对不上：%v", stuck)
 			if last != nil && last.Repair != nil && len(last.Repair.Failed) > 0 {
-				msg += "，比如 " + last.Repair.Failed[0].String()
+				msg += say.F("，比如 %s", last.Repair.Failed[0])
 			}
 			return errors.New(msg)
 		}
 		repaired += vs.Segments
 		last = vs
 	}
-	say(CutoverStep{N: 3, Name: "verify", Done: true, Count: repaired})
+	tell(CutoverStep{N: 3, Name: "verify", Done: true, Count: repaired})
 
-	say(CutoverStep{N: 4, Name: "uploads"})
+	tell(CutoverStep{N: 4, Name: "uploads"})
 	n, size, err := j.Client.FetchUploads(ctx, j.Uploads)
 	if err != nil {
-		return fmt.Errorf("补齐图片失败：%w", err)
+		return say.Errorf("补齐图片失败：%w", err)
 	}
 	if err := j.Applier.ResetSequences(ctx); err != nil {
 		return err
 	}
-	say(CutoverStep{N: 4, Name: "uploads", Done: true, Count: n, Bytes: size})
+	tell(CutoverStep{N: 4, Name: "uploads", Done: true, Count: n, Bytes: size})
 
-	say(CutoverStep{N: 5, Name: "finish"})
+	tell(CutoverStep{N: 5, Name: "finish"})
 	// 旧站切换完成可能已经记下了，只是回应丢了：重试一样（同一个新地址再说一次不会出错）。
 	for try := 1; ; try++ {
 		err = j.Client.Finish(ctx, movedTo)
@@ -239,7 +240,7 @@ func (j *SyncJob) Cutover(ctx context.Context, movedTo string, freeze time.Durat
 		}
 		var fe *FetchError
 		if try == 3 || !errors.As(err, &fe) || fe.Code != "network" {
-			return fmt.Errorf("通知旧站切换失败：%w", err)
+			return say.Errorf("通知旧站切换失败：%w", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -248,6 +249,6 @@ func (j *SyncJob) Cutover(ctx context.Context, movedTo string, freeze time.Durat
 		}
 	}
 	finished = true
-	say(CutoverStep{N: 5, Name: "finish", Done: true})
+	tell(CutoverStep{N: 5, Name: "finish", Done: true})
 	return nil
 }

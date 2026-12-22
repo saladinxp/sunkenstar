@@ -1,6 +1,9 @@
 # 沉星（SunkenStar）的 Nginx 反向代理示例。
 # 用 1Panel、宝塔 / aaPanel 的话，在"网站 → 反向代理"里把目标填成 http://127.0.0.1:8080 就行，
 # 下面是手写 Nginx 配置时的参考。forum.example.com 换成你的域名。
+#
+# Nginx example for SunkenStar. Replace forum.example.com with your domain. In a hosting panel, a reverse proxy to
+# http://127.0.0.1:8080 is all you need.
 
 server {
     listen 80;
@@ -12,7 +15,7 @@ server {
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    http2 on;                      # Nginx 1.25 以前的版本改成 listen 443 ssl http2;
+    http2 on;                      # Nginx 1.25 以前的版本改成 listen 443 ssl http2; (use that before Nginx 1.25)
     server_name forum.example.com;
 
     ssl_certificate     /etc/ssl/forum.example.com/fullchain.pem;
@@ -20,6 +23,7 @@ server {
 
     # 上传的大小上限。一张图最多多大由论坛自己管（SUNKENSTAR_UPLOAD_MAX_MB，默认 10 MB），
     # 这里留够后台一次传一批表情（最多 64 MB）和最大的附件（后台最多能设到 100 MB）
+    # Upper limit for uploads. The forum has its own limit per image; this leaves room for emoji packs and attachments
     client_max_body_size 105m;
 
     location / {
@@ -32,14 +36,18 @@ server {
 
         # 实时推送（/live，SSE）要关掉缓冲，程序也会在推送响应里带 X-Accel-Buffering: no。
         # 程序每 25 秒发一次心跳，读超时不能小于 30 秒
+        # Live updates (/live, SSE) need buffering off and a read timeout over 30 seconds
         proxy_buffering off;
         proxy_read_timeout 1h;
 
         # 网页、样式和脚本论坛自己会压缩，这里不用开 gzip；全局开着的也不要紧，压过的会原样转发
+        # The forum compresses its own pages, so gzip is not needed here
     }
 
     # 装在子路径下（比如 https://example.com/forum/，域名根上是别的网站）时，上面的 location / 换成下面这段，
     # 并把 SUNKENSTAR_BASE_URL 设成 https://example.com/forum。proxy_pass 后面不写路径，请求原样转给论坛。
+    # To run the forum under a path, replace the location above with this one and set SUNKENSTAR_BASE_URL to
+    # https://example.com/forum. There is no path after proxy_pass
     # location /forum/ {
     #     proxy_pass http://127.0.0.1:8080;
     #     proxy_http_version 1.1;

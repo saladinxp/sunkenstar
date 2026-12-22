@@ -1,7 +1,6 @@
 package config
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -9,6 +8,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/update"
 )
 
@@ -89,7 +89,7 @@ func liveNum(at func(*Config) *int, lo, hi int, def string) liveField {
 			}
 			n, err := strconv.Atoi(strings.TrimSpace(v))
 			if err != nil || n < lo || n > hi {
-				return fmt.Errorf("要填 %d 到 %d 的整数：%q", lo, hi, v)
+				return say.Errorf("要填 %d 到 %d 的整数：%q", lo, hi, v)
 			}
 			*at(c) = n
 			return nil
@@ -107,7 +107,7 @@ func liveBool(at func(*Config) *bool, def string) liveField {
 			}
 			b, err := strconv.ParseBool(strings.TrimSpace(v))
 			if err != nil {
-				return fmt.Errorf("要填 true 或 false：%q", v)
+				return say.Errorf("要填 true 或 false：%q", v)
 			}
 			*at(c) = b
 			return nil
@@ -184,7 +184,7 @@ var liveFields = map[string]liveField{
 		get: func(c *Config) string { return c.backupVHost },
 		set: func(c *Config, v string) error {
 			if _, err := strconv.ParseBool(v); err != nil && v != "" {
-				return fmt.Errorf("要填 true 或 false：%q", v)
+				return say.Errorf("要填 true 或 false：%q", v)
 			}
 			c.backupVHost = v
 			return nil
@@ -252,7 +252,7 @@ func (c *Config) With(set []Setting) (*Config, error) {
 	for _, x := range set {
 		f, ok := liveFields[x.Key]
 		if !ok {
-			return nil, fmt.Errorf("后台不能改 %s", x.Key)
+			return nil, say.Errorf("后台不能改 %s", x.Key)
 		}
 		if err := f.set(&n, x.Value); err != nil {
 			return nil, fmt.Errorf("%s %w", x.Key, err)
@@ -283,10 +283,10 @@ func (c *Config) checkLive() error {
 		return err
 	}
 	if !update.ValidMode(c.Update) {
-		return fmt.Errorf("%s 不支持 %q（可选 %s）", KeyUpdate, c.Update, strings.Join(update.Modes, "、"))
+		return say.Errorf("%s 不支持 %q（可选 %s）", KeyUpdate, c.Update, say.List(update.Modes))
 	}
 	if !i18n.Valid(c.Lang) {
-		return fmt.Errorf("不支持的语言 %q（可选 zh-CN、zh-TW 或 en）", c.Lang)
+		return say.Errorf("不支持的语言 %q（可选 zh-CN、zh-TW 或 en）", c.Lang)
 	}
 	return c.locate()
 }
@@ -300,7 +300,7 @@ func (c *Config) locate() (err error) {
 	}
 	// 程序里带了时区数据库（time/tzdata），不带 /usr/share/zoneinfo 的最小镜像里也能用。
 	if c.Location, err = time.LoadLocation(c.Timezone); err != nil || c.Timezone == "Local" {
-		return fmt.Errorf("SUNKENSTAR_TIMEZONE 要填 IANA 时区名，比如 Asia/Shanghai、UTC：%q", c.Timezone)
+		return say.Errorf("SUNKENSTAR_TIMEZONE 要填 IANA 时区名，比如 Asia/Shanghai、UTC：%q", c.Timezone)
 	}
 	return nil
 }
@@ -312,7 +312,7 @@ func (c *Config) Save(keys ...string) error {
 	for _, k := range keys {
 		f, ok := liveFields[k]
 		if !ok {
-			return fmt.Errorf("后台不能改 %s", k)
+			return say.Errorf("后台不能改 %s", k)
 		}
 		if c.lockedBy(k) != "" {
 			continue
@@ -327,4 +327,4 @@ func (c *Config) Save(keys ...string) error {
 }
 
 // ErrSameBucket 表示备份要放的桶就是存图片的那个。
-var ErrSameBucket = errors.New("备份不能和图片放在同一个桶里：图片桶是公开的，备份里有用户的邮箱和密码哈希。请另建一个不公开的桶，填到 SUNKENSTAR_BACKUP_S3_BUCKET")
+var ErrSameBucket = say.New("备份不能和图片放在同一个桶里：图片桶是公开的，备份里有用户的邮箱和密码哈希。请另建一个不公开的桶，填到 SUNKENSTAR_BACKUP_S3_BUCKET")

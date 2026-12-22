@@ -14,6 +14,7 @@ import (
 
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent/migrate"
+	"sunkenstar/internal/say"
 )
 
 // Source 是要备份的数据库。
@@ -41,7 +42,7 @@ func dump(ctx context.Context, src Source, tables []*schema.Table, w io.Writer) 
 	case "sqlite":
 		path := db.SQLitePath(src.DSN)
 		if _, err := os.Stat(path); err != nil {
-			return nil, fmt.Errorf("找不到数据库文件：%w", err)
+			return nil, say.Errorf("找不到数据库文件：%w", err)
 		}
 		dir := src.TempDir
 		if dir == "" {
@@ -53,7 +54,7 @@ func dump(ctx context.Context, src Source, tables []*schema.Table, w io.Writer) 
 		}
 		defer removeSQLite(snap)
 		if err := db.BackupSQLite(ctx, src.DSN, snap); err != nil {
-			return nil, fmt.Errorf("给数据库做快照失败：%w", err)
+			return nil, say.Errorf("给数据库做快照失败：%w", err)
 		}
 		sdb, err := db.OpenSQLiteReadOnly(snap)
 		if err != nil {
@@ -74,7 +75,7 @@ func dump(ctx context.Context, src Source, tables []*schema.Table, w io.Writer) 
 		defer tx.Rollback() //nolint:errcheck // 只读事务
 		return export(ctx, tx, "postgres", tables, meta, src.Uploads, w)
 	}
-	return nil, fmt.Errorf("不支持的数据库 %q", src.Driver)
+	return nil, say.Errorf("不支持的数据库 %q", src.Driver)
 }
 
 // snapshotName 在 dir 里挑一个不存在的快照文件名（VACUUM INTO 要求目标不存在）。
@@ -130,7 +131,7 @@ func WriteFile(ctx context.Context, src Source, path string) (*Manifest, error) 
 		return nil, err
 	}
 	if _, err := os.Stat(path); err == nil {
-		return nil, fmt.Errorf("%s 已经存在", path)
+		return nil, say.Errorf("%s 已经存在", path)
 	}
 	if err := os.Rename(tmp, path); err != nil {
 		return nil, err
@@ -184,7 +185,7 @@ func restore(ctx context.Context, driver, dsn string, tables []*schema.Table, r 
 	err = db.Migrate(ctx, client)
 	client.Close()
 	if err != nil {
-		return nil, fmt.Errorf("建表失败：%w", err)
+		return nil, say.Errorf("建表失败：%w", err)
 	}
 
 	sdb, err := db.OpenSQL(driver, dsn)
@@ -211,7 +212,7 @@ func restore(ctx context.Context, driver, dsn string, tables []*schema.Table, r 
 	order := ordered(tables)
 	for i := len(order) - 1; i >= 0; i-- {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+quote(order[i].Name)); err != nil {
-			return nil, fmt.Errorf("清空表 %s：%w", order[i].Name, err)
+			return nil, say.Errorf("清空表 %s：%w", order[i].Name, err)
 		}
 	}
 
@@ -244,7 +245,7 @@ func restore(ctx context.Context, driver, dsn string, tables []*schema.Table, r 
 			return nil, err
 		}
 		if rows != want.Rows || sum != want.SHA256 {
-			return nil, fmt.Errorf("核对失败：表 %s 写进数据库以后和备份不一致（%d 行，备份里 %d 行）", mt.Name, rows, want.Rows)
+			return nil, say.Errorf("核对失败：表 %s 写进数据库以后和备份不一致（%d 行，备份里 %d 行）", mt.Name, rows, want.Rows)
 		}
 		m.Tables[i].Rows, m.Tables[i].SHA256 = rows, sum
 	}
@@ -265,7 +266,7 @@ func resetSequences(ctx context.Context, tx *sql.Tx, tables []*schema.Table) err
 			q := fmt.Sprintf(`SELECT setval(pg_get_serial_sequence('%s', '%s'), GREATEST(COALESCE(MAX(%s), 0), 1), MAX(%s) IS NOT NULL) FROM %s`,
 				quote(t.Name), c.Name, quote(c.Name), quote(c.Name), quote(t.Name))
 			if _, err := tx.ExecContext(ctx, q); err != nil {
-				return fmt.Errorf("重置表 %s 的自增序号：%w", t.Name, err)
+				return say.Errorf("重置表 %s 的自增序号：%w", t.Name, err)
 			}
 		}
 	}

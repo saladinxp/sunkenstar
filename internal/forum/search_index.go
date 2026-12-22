@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/say"
 )
 
 // 搜索用的索引（只有 PostgreSQL 有）。
@@ -124,12 +124,12 @@ func (s *Service) EnsureSearchIndex(ctx context.Context, building func()) (bool,
 	}
 	if !has {
 		if _, err := conn.ExecContext(ctx, createGrams); err != nil {
-			return false, fmt.Errorf("建搜索用的函数：%w", err)
+			return false, say.Errorf("建搜索用的函数：%w", err)
 		}
 	}
 	for _, ix := range searchIndexes {
 		if err := ensureIndex(ctx, conn, ix.name, ix.create, &building); err != nil {
-			return false, fmt.Errorf("建搜索索引 %s：%w", ix.name, err)
+			return false, say.Errorf("建搜索索引 %s：%w", ix.name, err)
 		}
 		if ix.name == bodyGrams {
 			s.searchIndexed.Store(true) // 标题和内容都好了，不用等用户名的
@@ -159,7 +159,7 @@ func ensureIndex(ctx context.Context, conn *sql.Conn, name, create string, build
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			if tries++; tries > 3 {
-				return errors.New("建了几次都没建成")
+				return say.New("建了几次都没建成")
 			}
 			if *building != nil {
 				(*building)()

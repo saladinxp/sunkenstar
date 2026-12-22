@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/markdown"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/upload"
 	"sunkenstar/internal/web/views"
 )
@@ -48,7 +49,7 @@ func (s *Server) exportData(w http.ResponseWriter, r *http.Request) {
 		return f, nil
 	}
 	if err := s.svc.ExportData(ctx, u, f, open); err != nil {
-		s.serverError(w, r, fmt.Errorf("导出个人数据：%w", err))
+		s.serverError(w, r, say.Errorf("导出个人数据：%w", err))
 		return
 	}
 	now := time.Now()

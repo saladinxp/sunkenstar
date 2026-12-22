@@ -3,7 +3,6 @@ package importer
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"html"
 	"regexp"
 	"slices"
@@ -11,6 +10,7 @@ import (
 	"strings"
 
 	"sunkenstar/internal/auth"
+	"sunkenstar/internal/say"
 )
 
 // Discuz 是 Discuz! X（X2.5 到 X5，UTF-8 版）的数据库。
@@ -58,7 +58,7 @@ func NewDiscuz(ctx context.Context, db *sql.DB, prefix string, uc *sql.DB, ucPre
 	}
 	for _, t := range []string{"common_member", "forum_forum", "forum_thread", "forum_post"} {
 		if !all[prefix+t] {
-			return nil, fmt.Errorf("库里没有 %s%s 这张表，不像是 Discuz! X 的库", prefix, t)
+			return nil, say.Errorf("库里没有 %s%s 这张表，不像是 Discuz! X 的库", prefix, t)
 		}
 	}
 	split := regexp.MustCompile(`^` + regexp.QuoteMeta(prefix) + `forum_post_\d+$`)
@@ -120,7 +120,7 @@ func (d *Discuz) Users(ctx context.Context, fn func(User) error) error {
 			return nil
 		})
 		if err != nil {
-			return fmt.Errorf("读 UCenter 的密码：%w", err)
+			return say.Errorf("读 UCenter 的密码：%w", err)
 		}
 	}
 	sel := func(table string) string {
@@ -283,7 +283,7 @@ func (d *Discuz) Boards(ctx context.Context) ([]Board, error) {
 		}
 		if n > 0 {
 			d.locked = last + 1
-			out = append(out, Board{ID: d.locked, Name: lockedBoard, Private: true})
+			out = append(out, Board{ID: d.locked, Name: say.T(lockedBoard), Private: true})
 		}
 	}
 	return out, nil

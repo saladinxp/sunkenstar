@@ -4,7 +4,6 @@ package markdown
 
 import (
 	"bytes"
-	"errors"
 	"regexp"
 	"strings"
 
@@ -16,6 +15,8 @@ import (
 	"github.com/yuin/goldmark/renderer/html"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+
+	"sunkenstar/internal/say"
 )
 
 var md = goldmark.New(
@@ -168,7 +169,7 @@ type capped struct {
 func (c *capped) Write(b []byte) (int, error) {
 	if c.Len()+len(b) > c.max {
 		c.full = true
-		return 0, errors.New("markdown: 渲染出来的内容太大了")
+		return 0, say.New("markdown: 渲染出来的内容太大了")
 	}
 	return c.Buffer.Write(b)
 }

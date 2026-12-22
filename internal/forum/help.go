@@ -3,7 +3,6 @@ package forum
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strconv"
 	"time"
@@ -19,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/say"
 )
 
 // 求助帖：发帖时勾上"求助"（或者在求助版里发），帖子标成"求助"；楼主或版主采纳一层回复，就标成"已解决"。
@@ -560,7 +560,7 @@ func (s *Service) ExpireBounties(ctx context.Context) (int, error) {
 		case ctx.Err() != nil:
 			return n, ctx.Err()
 		case err != nil:
-			errs = append(errs, fmt.Errorf("主题 %d：%w", id, err))
+			errs = append(errs, say.Errorf("主题 %d：%w", id, err))
 		case done:
 			n++
 		}

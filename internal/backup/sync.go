@@ -26,8 +26,6 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"math"
 	"slices"
@@ -93,6 +91,7 @@ import (
 	"sunkenstar/internal/ent/wager"
 	"sunkenstar/internal/ent/wagerbet"
 	"sunkenstar/internal/ent/wageroption"
+	"sunkenstar/internal/say"
 )
 
 const (
@@ -190,7 +189,7 @@ func syncColumns(ctx context.Context, q queryer, dialect string, tables []*schem
 			}
 		}
 		if len(cols) == 0 || cols[0] != "id" {
-			return nil, fmt.Errorf("数据库里的表 %s 和程序对不上（没有这张表，或者第一列不是 id）", t.Name)
+			return nil, say.Errorf("数据库里的表 %s 和程序对不上（没有这张表，或者第一列不是 id）", t.Name)
 		}
 		out[t.Name] = cols
 	}
@@ -214,15 +213,15 @@ func SameSchema(a, b []Table) string {
 	for _, t := range a {
 		cols, ok := idx[t.Name]
 		if !ok {
-			return "表 " + t.Name + " 只有一边有"
+			return say.F("表 %s 只有一边有", t.Name)
 		}
 		if !slices.Equal(t.Columns, cols) {
-			return "表 " + t.Name + " 的列不一样"
+			return say.F("表 %s 的列不一样", t.Name)
 		}
 		delete(idx, t.Name)
 	}
 	for name := range idx {
-		return "表 " + name + " 只有一边有"
+		return say.F("表 %s 只有一边有", name)
 	}
 	return ""
 }
@@ -416,7 +415,7 @@ func (s *SyncSource) changes(ctx context.Context, req ChangesRequest, w io.Write
 	}
 	limit = min(limit, maxChangeLimit)
 	if len(req.Gaps) > MaxGaps {
-		return fmt.Errorf("一次最多补 %d 条中间缺的变更", MaxGaps)
+		return say.Errorf("一次最多补 %d 条中间缺的变更", MaxGaps)
 	}
 	tx, err := readTx(ctx, s.DB, s.Dialect)
 	if err != nil {
@@ -441,7 +440,7 @@ func (s *SyncSource) changes(ctx context.Context, req ChangesRequest, w io.Write
 	rows, err := tx.QueryContext(ctx, `SELECT "id", "entity", "row_id" FROM `+quote(changelog.Table)+
 		` WHERE `+where+` ORDER BY "id" LIMIT `+strconv.Itoa(limit), args...)
 	if err != nil {
-		return fmt.Errorf("读变更日志：%w", err)
+		return say.Errorf("读变更日志：%w", err)
 	}
 	want := map[string]map[int64]bool{}
 	add := func(table string, id int64) {
@@ -462,7 +461,7 @@ func (s *SyncSource) changes(ctx context.Context, req ChangesRequest, w io.Write
 		table, ok := entityTables[entity]
 		if !ok {
 			rows.Close()
-			return fmt.Errorf("变更日志 %d 里的类型 %q 不认识", id, entity)
+			return say.Errorf("变更日志 %d 里的类型 %q 不认识", id, entity)
 		}
 		if s.table(table) != nil {
 			add(table, rowID)
@@ -475,7 +474,7 @@ func (s *SyncSource) changes(ctx context.Context, req ChangesRequest, w io.Write
 	h.More = len(h.Logs) == limit
 	for table, ids := range req.Rows {
 		if s.table(table) == nil {
-			return fmt.Errorf("没有表 %q", table)
+			return say.Errorf("没有表 %q", table)
 		}
 		for _, id := range ids {
 			add(table, id)
@@ -553,7 +552,7 @@ func tableSums(ctx context.Context, q queryer, t *schema.Table, cols []string, s
 
 func checkBucket(size int64) error {
 	if size <= 0 || size > maxBucket {
-		return fmt.Errorf("每段大小 %d 不对", size)
+		return say.Errorf("每段大小 %d 不对", size)
 	}
 	return nil
 }
@@ -565,7 +564,7 @@ func pick(tables []*schema.Table, names []string) ([]*schema.Table, error) {
 	}
 	for _, n := range names {
 		if findTable(tables, n) == nil {
-			return nil, fmt.Errorf("没有表 %q", n)
+			return nil, say.Errorf("没有表 %q", n)
 		}
 	}
 	var out []*schema.Table
@@ -634,11 +633,11 @@ func checkRows(tables []*schema.Table, req RowsRequest) error {
 	}
 	for name, buckets := range req.Tables {
 		if findTable(tables, name) == nil {
-			return fmt.Errorf("没有表 %q", name)
+			return say.Errorf("没有表 %q", name)
 		}
 		for _, b := range buckets {
 			if b < 0 || b > math.MaxInt64/req.Bucket-1 { // 算 ID 范围时会溢出
-				return fmt.Errorf("段号 %d 不对", b)
+				return say.Errorf("段号 %d 不对", b)
 			}
 		}
 	}
@@ -682,7 +681,7 @@ func WriteError(w io.Writer, err error) {
 	_, _ = w.Write(append([]byte("\n"), append(b, '\n')...))
 }
 
-var errTruncated = errors.New("旧站返回的数据不完整（传到一半断了）")
+var errTruncated = say.New("旧站返回的数据不完整（传到一半断了）")
 
 // readLines 一行行读返回流，交给 fn；读到 end 返回 nil，没读到 end 就结束返回 errTruncated。
 func readLines(r io.Reader, fn func(l *syncLine) error) error {
@@ -693,7 +692,7 @@ func readLines(r io.Reader, fn func(l *syncLine) error) error {
 		buf = append(buf, chunk...)
 		if err == bufio.ErrBufferFull {
 			if len(buf) > maxLine {
-				return fmt.Errorf("旧站返回的一行超过 %d MB", maxLine>>20)
+				return say.Errorf("旧站返回的一行超过 %d MB", maxLine>>20)
 			}
 			continue
 		}
@@ -710,10 +709,10 @@ func readLines(r io.Reader, fn func(l *syncLine) error) error {
 		}
 		var l syncLine
 		if err := json.Unmarshal(line, &l); err != nil {
-			return fmt.Errorf("旧站返回的数据格式不对：%w", err)
+			return say.Errorf("旧站返回的数据格式不对：%w", err)
 		}
 		if l.Err != "" {
-			return fmt.Errorf("旧站出错：%s", l.Err)
+			return say.Errorf("旧站出错：%s", l.Err)
 		}
 		if l.End {
 			return nil
@@ -729,7 +728,7 @@ func ReadSums(r io.Reader) ([]TableSums, error) {
 	var out []TableSums
 	err := readLines(r, func(l *syncLine) error {
 		if l.T == "" {
-			return errors.New("旧站返回的校验值格式不对")
+			return say.New("旧站返回的校验值格式不对")
 		}
 		out = append(out, TableSums{Table: l.T, Buckets: l.B})
 		return nil

@@ -5,7 +5,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -18,6 +17,7 @@ import (
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/say"
 	"sunkenstar/internal/web/views"
 )
 
@@ -383,7 +383,7 @@ func (s *Server) finishIdentity(w http.ResponseWriter, r *http.Request, cer *cer
 // oauthIdentity 用授权码换访问令牌，再读出对方网站上的用户。suggest 是推荐用户名用的名字。
 func (s *Server) oauthIdentity(ctx context.Context, p *oauthProvider, code, verifier string) (in forum.Identity, suggest string, err error) {
 	if code == "" {
-		return in, "", errors.New("没有授权码")
+		return in, "", say.New("没有授权码")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -399,7 +399,7 @@ func (s *Server) oauthIdentity(ctx context.Context, p *oauthProvider, code, veri
 		return in, "", err
 	}
 	if in.Subject == "" {
-		return in, "", errors.New("对方没有返回用户 ID")
+		return in, "", say.New("对方没有返回用户 ID")
 	}
 	in.Normalize()
 	return in, suggest, nil
@@ -410,7 +410,7 @@ func (s *Server) oauth2Identity(ctx context.Context, p *oauthProvider, code, ver
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, s.oauthHTTP)
 	tok, err := p.conf.Exchange(ctx, code, oauth2.VerifierOption(verifier))
 	if err != nil {
-		return in, "", fmt.Errorf("换访问令牌：%w", err)
+		return in, "", say.Errorf("换访问令牌：%w", err)
 	}
 	get := func(u string, out any) error { return s.oauthGet(ctx, u, tok, out) }
 	in.Provider = p.name
@@ -496,7 +496,7 @@ func (s *Server) oauthGet(ctx context.Context, u string, tok *oauth2.Token, out 
 		return err
 	}
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s 返回 %s", u, res.Status)
+		return say.Errorf("%s 返回 %s", u, res.Status)
 	}
 	return json.Unmarshal(body, out)
 }

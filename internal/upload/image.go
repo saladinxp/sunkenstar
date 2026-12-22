@@ -15,8 +15,6 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
-	"errors"
-	"fmt"
 	"image"
 	"image/draw"
 	"image/gif"
@@ -28,6 +26,8 @@ import (
 
 	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/webp"
+
+	"sunkenstar/internal/say"
 )
 
 const (
@@ -40,10 +40,10 @@ const (
 )
 
 var (
-	ErrTooLarge = errors.New("图片文件太大")
-	ErrFormat   = errors.New("不是支持的图片格式")
-	ErrPixels   = errors.New("图片尺寸太大")
-	ErrBroken   = errors.New("图片读不出来，可能已经损坏")
+	ErrTooLarge = say.New("图片文件太大")
+	ErrFormat   = say.New("不是支持的图片格式")
+	ErrPixels   = say.New("图片尺寸太大")
+	ErrBroken   = say.New("图片读不出来，可能已经损坏")
 )
 
 // Image 是处理好、可以保存的图片。
@@ -88,7 +88,7 @@ func Process(r io.Reader, maxBytes int64) (*Image, error) {
 // 一张怪图片会让整个程序退出，重启以后补做时又碰到它。
 func broken(err *error) {
 	if v := recover(); v != nil {
-		*err = fmt.Errorf("%w：%v", ErrBroken, v)
+		*err = say.Errorf("%w：%v", ErrBroken, v)
 	}
 }
 
