@@ -236,7 +236,7 @@ var english = map[string]string{
 	"    %d 张表有 %d 段对不上，已经整段重拉（%s）\n":           "    %d tables had %d sections that differed; those were copied again (%s)\n",
 	"    全部对上了": "    everything matches",
 	"    核对一遍用时：%s。切换时旧站大约只读这么久。\n": "    One check takes: %s. The old site will be read-only for about that long.\n",
-	"  %d/%d %s……": "  %d/%d %s...",
+	"  %d/%d %s……": "  %d/%d %s... ",
 	"冻结旧站的写入":      "making the old site read-only",
 	"同步最后的变化":      "copying the last changes",
 	"逐表核对":         "comparing every table",
