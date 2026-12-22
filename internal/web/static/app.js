@@ -10,11 +10,14 @@
   var site = function (p) { return base + p; };
   var cookiePath = base || "/"; // 和服务器设的 Cookie 一样的 Path，不然删不掉、也会和别的论坛串
 
+  // 大屏幕上整页放大了几倍（app.css 的 --z）。getBoundingClientRect、clientX、innerHeight 是屏幕上的像素，写进 style 之前除以它。
+  function pageZoom() { return document.body.currentCSSZoom || 1; }
+
   // 输入框跟着内容长高，最高到屏幕的六成。
   function grow(el) {
     if (!el || el.tagName !== "TEXTAREA" || el.hidden || el.hasAttribute("data-fixed")) return; // 藏着（在看预览）时量不出高度
     el.style.height = "auto";
-    var max = Math.round(window.innerHeight * 0.6);
+    var max = Math.round(window.innerHeight * 0.6 / pageZoom());
     el.style.height = Math.min(el.scrollHeight + 2, max) + "px";
   }
 
@@ -570,7 +573,7 @@
     var r = pop.getBoundingClientRect(), w = document.documentElement.clientWidth, gap = 8;
     var x = r.right > w - gap ? w - gap - r.right : 0;
     if (r.left + x < gap) x = gap - r.left;
-    if (x) pop.style.translate = Math.round(x) + "px";
+    if (x) pop.style.translate = Math.round(x / pageZoom()) + "px";
   }, true);
 
   showUploadButtons();
@@ -983,7 +986,7 @@
     var on = row.querySelector(".on");
     if (on && row.scrollWidth > row.clientWidth) {
       var a = on.getBoundingClientRect(), b = row.getBoundingClientRect();
-      if (a.left < b.left || a.right > b.right) row.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+      if (a.left < b.left || a.right > b.right) row.scrollLeft += (a.left - b.left - (b.width - a.width) / 2) / pageZoom();
     }
     mark();
     row.addEventListener("scroll", mark, { passive: true });

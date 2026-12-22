@@ -165,7 +165,7 @@ body {
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: calc(100vh / var(--z));
   margin: 0;
   background: var(--bg);
   color: var(--ink);
@@ -173,6 +173,21 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+
+.wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+/* 大屏幕（2K 以上）整页放大一点，不然中间窄窄一条、字也小。宽和高都够才放大：很宽但不高的屏幕放大了一屏看不到几行。
+   浏览器自己放大时，窗口的宽高跟着变小，这里就少放大一点，两样不会叠过头。
+   字号、间距都是写死的像素，所以用 zoom 一起放大；认不得 zoom 的浏览器照原来的样子。
+   放大以后 1vh 也跟着变大，用到 vh 的地方要除以 --z；脚本里量出来的位置换成样式里的像素也要除（app.js 的 pageZoom）。 */
+:root { --z: 1; }
+@supports (zoom: 1.2) {
+  body { zoom: var(--z); }
+  @media (min-width: 2000px) and (min-height: 900px) { :root { --z: 1.1; } .wrap { max-width: 1320px; } }
+  @media (min-width: 2300px) and (min-height: 1000px) { :root { --z: 1.2; } }
+  @media (min-width: 2800px) and (min-height: 1400px) { :root { --z: 1.3; } }
+  @media (min-width: 3400px) and (min-height: 1800px) { :root { --z: 1.5; } }
+}
 
 a { color: inherit; text-decoration: none; }
 a:hover { color: var(--accent); }
@@ -186,7 +201,6 @@ code { font-family: var(--mono); font-size: .86em; }
 ::selection { background: var(--accent-soft); }
 [hidden] { display: none !important; }
 
-.wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 .muted { color: var(--ink-2); }
 .small { font-size: 13px; }
 .sep { margin: 0 .45em; color: var(--line-2); }
@@ -619,7 +633,7 @@ a.av:hover { color: #fff; }
 /* 长文章的目录 */
 .side-toc { padding: 0 2px; }
 .side-toc .label { margin-bottom: 8px; }
-.side-toc ol { position: relative; max-height: 42vh; margin: 0; padding: 0; overflow-y: auto; border-left: 1px solid var(--line); list-style: none; scrollbar-width: thin; }
+.side-toc ol { position: relative; max-height: calc(42vh / var(--z)); margin: 0; padding: 0; overflow-y: auto; border-left: 1px solid var(--line); list-style: none; scrollbar-width: thin; }
 .side-toc a { display: block; margin-left: -1px; padding: 4px 0 4px 13px; border-left: 2px solid transparent; color: var(--ink-2); font-size: 13px; line-height: 1.5; }
 .side-toc .sub a { padding-left: 27px; color: var(--ink-3); font-size: 12.5px; }
 .side-toc a:hover { color: var(--accent); }
@@ -845,7 +859,7 @@ a:hover > .img-held, a:focus-visible > .img-held { border-color: var(--accent); 
 .video-cover:hover .video-poster { transform: scale(1.015); }
 .video-play, .video-host { z-index: 2; }
 .video-file { aspect-ratio: auto; background: #000; }
-.video-file video { display: block; width: 100%; max-height: 70vh; }
+.video-file video { display: block; width: 100%; max-height: calc(70vh / var(--z)); }
 /* 视频帖：标题下面的大播放器占满正文那一栏，是一块带框的屏幕，下面一条信息栏：
    视频标题、上传的人、时长（抓封面时一起拿的，拿不到时只有网站名），右边是去原网站看的链接。
    网站名已经写在信息栏里了，屏幕上就不再写。竖屏视频放在一条深色底上，居中 */
@@ -856,7 +870,7 @@ a:hover > .img-held, a:focus-visible > .img-held { border-color: var(--accent); 
 .video-hero-tall .vh-stage { display: flex; justify-content: center; overflow: hidden; }
 /* 竖屏视频两边的深色底：有封面时是封面放大、模糊、压暗 */
 .video-hero-bg { position: absolute; top: -40px; left: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(30px) brightness(.42) saturate(1.3); }
-.video-hero-tall .video { width: auto; max-width: 100%; height: min(72vh, 640px); }
+.video-hero-tall .video { width: auto; max-width: 100%; height: min(72vh / var(--z), 640px); }
 .vh-bar { display: flex; align-items: center; gap: 14px; padding: 11px 14px 12px 16px; border-top: 1px solid var(--line); }
 .vh-text { flex: 1; min-width: 0; }
 .vh-title { margin: 0 0 2px; overflow: hidden; color: var(--ink); font-size: 14.5px; font-weight: 600; line-height: 1.45; white-space: nowrap; text-overflow: ellipsis; }
@@ -1994,7 +2008,7 @@ textarea.ed-wait { color: transparent; }
 }
 
 /* 普通模式的编辑器：和输入框一样的框，里面和帖子正文一个样子。一行一个 <div>，空一行才分段 */
-.ve { position: relative; min-height: 7em; max-height: 62vh; padding: 9px 12px; overflow: auto; border: 1px solid var(--line-2); background: var(--soft); line-height: 1.7; resize: vertical; transition: border-color .15s, background-color .15s; }
+.ve { position: relative; min-height: 7em; max-height: calc(62vh / var(--z)); padding: 9px 12px; overflow: auto; border: 1px solid var(--line-2); background: var(--soft); line-height: 1.7; resize: vertical; transition: border-color .15s, background-color .15s; }
 .ve[hidden] { display: none; }
 .ve:focus { outline: 3px solid var(--accent-soft); outline-offset: 0; border-color: var(--accent); background: var(--card); }
 .ve.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent-line); outline-offset: 2px; background: var(--accent-soft); }
@@ -2022,8 +2036,9 @@ textarea.ed-wait { color: transparent; }
 @keyframes breathe-soft { 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .ve-up { animation: none; } }
 
-/* 点开图片看大图：盖满整个屏幕，图片放在正中间，不超过屏幕，也不会比原图大。四种外观、白天黑夜都是深色底 */
-.lightbox { width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: rgb(9 11 15 / .94); color: #fff; }
+/* 点开图片看大图：盖满整个屏幕，图片放在正中间，不超过屏幕，也不会比原图大。四种外观、白天黑夜都是深色底。
+   大屏幕上整页放大了，这一层缩回来（拖动、放大按屏幕上的位置算），只有按钮跟着大 */
+.lightbox { zoom: calc(1 / var(--z)); width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: rgb(9 11 15 / .94); color: #fff; }
 .lightbox:focus { outline: none; }
 .lightbox::backdrop { background: none; }
 .lightbox[open] { animation: lb-in .16s ease-out; }
@@ -2034,6 +2049,7 @@ textarea.ed-wait { color: transparent; }
 .zoomed .lb-stage img { cursor: inherit; }
 .zoomed .lb-stage:active { cursor: grabbing; }
 .lb-failed { margin: 0; color: rgb(255 255 255 / .7); font-size: 14px; }
+.lb-bar, .lb-btn { zoom: var(--z); }
 .lb-bar { position: absolute; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); left: 0; display: flex; justify-content: center; gap: 10px; margin: 0; pointer-events: none; }
 .lb-n, .lb-open { padding: 5px 11px; border-radius: var(--r-sm); background: rgb(9 11 15 / .72); color: rgb(255 255 255 / .86); font-size: 12.5px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .lb-n:empty { display: none; }
@@ -2163,7 +2179,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .admin-main > :is(.inv-intro, .emo-admin-intro, .mod-intro) { max-width: none; margin: 0 0 20px; color: var(--ink-2); font-size: 13.5px; line-height: 1.75; text-wrap: pretty; }
 .side-menu { display: none; }
 .page-nav { position: sticky; top: calc(var(--head-h) + 24px); }
-.admin-side { max-height: calc(100vh - var(--head-h) - 48px); padding: 10px; overflow-y: auto; scrollbar-width: thin; }
+.admin-side { max-height: calc(100vh / var(--z) - var(--head-h) - 48px); padding: 10px; overflow-y: auto; scrollbar-width: thin; }
 .side-links a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-sm); color: var(--ink-2); font-size: 14px; line-height: 1.5; transition: color .15s, background-color .15s; }
 .side-links a + a { margin-top: 2px; }
 .side-links a > span:not([class]) { flex: 1; min-width: 0; }
@@ -3132,7 +3148,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 
 /* 消息区：自己滚动，底色上撒几颗很淡的小星 */
 .dm-scroll {
-  height: clamp(300px, calc(100dvh - 390px), 720px);
+  height: clamp(300px, calc(100dvh / var(--z) - 390px), 720px);
   padding: 16px 20px 12px;
   overflow-y: auto;
   overscroll-behavior: contain;

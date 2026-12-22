@@ -49,7 +49,7 @@ body::before { background: none; }
 .layout { display: grid; grid-template-columns: 204px minmax(0, 1fr); gap: 26px; align-items: start; }
 
 /* 版块多得一屏放不下时，导航自己能滚 */
-.side { position: sticky; top: calc(var(--head-h) + 22px); display: flex; flex-direction: column; gap: 4px; max-height: calc(100vh - var(--head-h) - 32px); padding: 0 3px 14px; overflow-y: auto; scrollbar-width: thin; }
+.side { position: sticky; top: calc(var(--head-h) + 22px); display: flex; flex-direction: column; gap: 4px; max-height: calc(100vh / var(--z) - var(--head-h) - 32px); padding: 0 3px 14px; overflow-y: auto; scrollbar-width: thin; }
 .side > * { flex: none; }
 .side > .btn-primary {
   gap: 9px;
