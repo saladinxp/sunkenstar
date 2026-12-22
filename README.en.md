@@ -18,7 +18,7 @@ It ships with four styles, and each visitor can switch between them from the hea
 | ![Nano style in the dark Nebula palette](docs/screenshots/en/nano.webp) | ![Muse style in the Rose gold palette](docs/screenshots/en/muse.webp) |
 | Two cards per row, with covers for video and photo threads | A starship outside a porthole, with room for your own character art |
 
-There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light and a dark version. You can also pick any color of your own, add custom CSS, or upload a style pack.
+There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light and a dark version. You can also pick any color of your own, add custom CSS, or upload a style pack. The layout fits phones and desktops alike, and scales up on 2K and 4K screens.
 
 > [!NOTE]
 > SunkenStar is at version 0.9.x and developed mainly in Chinese. The whole web interface, including the setup wizard and the admin panel, is available in English. The **command-line output, server log, install script and config file comments are still in Chinese**; this page explains the parts you will run into. The [Chinese README](README.md) is longer and covers every setting.
