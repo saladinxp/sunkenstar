@@ -21,7 +21,7 @@ It ships with four styles, and each visitor can switch between them from the hea
 There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light and a dark version. You can also pick any color of your own, add custom CSS, or upload a style pack. The layout fits phones and desktops alike, and scales up on 2K and 4K screens.
 
 > [!NOTE]
-> SunkenStar is at version 0.9.x and developed mainly in Chinese. The whole web interface, including the setup wizard and the admin panel, is available in English. The **command-line output, server log, install script and config file comments are still in Chinese**; this page explains the parts you will run into. The [Chinese README](README.md) is longer and covers every setting.
+> SunkenStar is at version 0.9.x and developed mainly in Chinese. The whole web interface, including the setup wizard and the admin panel, is available in English, and so are the install script, the command line and the server log once the language is set to `en`. The [Chinese README](README.md) is longer than this page; [`.env.example.en`](.env.example.en) lists every setting in English.
 
 ## Contents
 
@@ -85,7 +85,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 With Docker, using SQLite and a volume named `sunkenstar-data`:
 
 ```bash
-docker run -d --name sunkenstar -p 127.0.0.1:8080:8080 -v sunkenstar-data:/data ghcr.io/saladinxp/sunkenstar
+docker run -d --name sunkenstar -e SUNKENSTAR_LANG=en -p 127.0.0.1:8080:8080 -v sunkenstar-data:/data ghcr.io/saladinxp/sunkenstar
 ```
 
 Open http://127.0.0.1:8080 and fill in the setup wizard. It asks for a setup code, which is in the log:
@@ -94,16 +94,16 @@ Open http://127.0.0.1:8080 and fill in the setup wizard. It asks for a setup cod
 docker logs sunkenstar
 ```
 
-Look for the line that starts with `安装码` ("setup code"). The link above it opens the wizard with the code already filled in; from another computer, replace `127.0.0.1` with the server's IP or domain:
+The link in the box opens the wizard with the code already filled in. From another computer, replace `127.0.0.1` with the server's IP or domain:
 
 ```text
 ================================================================
-  沉星还没安装。在浏览器里打开下面的地址，按提示完成安装：
+  SunkenStar is not set up yet. Open this address in a browser to set it up:
 
     http://127.0.0.1:8080/setup?code=XXXX-XXXX-XXXX
 
-  在别的电脑上打开时，把地址里的 127.0.0.1 换成服务器的 IP 或域名。
-  安装码：XXXX-XXXX-XXXX（也写在 /data/setup-code.txt 里）
+  From another computer, replace 127.0.0.1 with the server's IP address or domain.
+  Setup code: XXXX-XXXX-XXXX (also in /data/setup-code.txt)
 ================================================================
 ```
 
@@ -125,10 +125,10 @@ The forum listens on port 8080 and leaves HTTPS to a reverse proxy. Images and p
 
 ### Docker Compose with PostgreSQL
 
-Put [`docker-compose.yml`](docker-compose.yml) in a directory on your server. The defaults work, but the time zone is set to `Asia/Shanghai`, so create a `.env` file beside it with your own:
+Put [`docker-compose.yml`](docker-compose.yml) in a directory on your server. The defaults work, but the time zone is `Asia/Shanghai` and the language is Chinese, so create a `.env` file beside it with your own:
 
 ```bash
-echo 'SUNKENSTAR_TIMEZONE=America/New_York' > .env
+printf 'SUNKENSTAR_LANG=en\nSUNKENSTAR_TIMEZONE=America/New_York\n' > .env
 ```
 
 ```bash
@@ -148,18 +148,18 @@ The database has no public port, so the default password is fine. If you want to
 Point your domain at the server, open ports 80 and 443, then run:
 
 ```bash
-curl -fsSL https://github.com/saladinxp/sunkenstar/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/saladinxp/sunkenstar/releases/latest/download/install.sh | sh -s -- --lang en
 ```
 
-The script downloads the package for your CPU, verifies its checksum and asks two questions, in Chinese:
+The script downloads the package for your CPU, verifies its checksum and asks two questions:
 
-1. **`论坛的域名`: the forum's domain.** Type something like `forum.example.com`, or press Enter if you don't have one yet.
+1. **The forum's domain.** Type something like `forum.example.com`, or press Enter if you don't have one yet.
 2. **Whether to install [Caddy](https://caddyserver.com/) too.** Press Enter for yes. It forwards your domain to the forum and takes care of HTTPS certificates. This needs Ubuntu 24.04, Debian 12 or newer, and is skipped when ports 80 or 443 are already in use.
 
 It then starts the forum as a service and prints a link with the setup code in it. To answer the domain question up front, pass it as an option:
 
 ```bash
-curl -fsSL https://github.com/saladinxp/sunkenstar/releases/latest/download/install.sh | sh -s -- --domain forum.example.com
+curl -fsSL https://github.com/saladinxp/sunkenstar/releases/latest/download/install.sh | sh -s -- --lang en --domain forum.example.com
 ```
 
 Add `--port 8090` if port 8080 is taken. The program is in `/opt/sunkenstar`, its configuration in `/etc/sunkenstar/sunkenstar.env` and its data in `/var/lib/sunkenstar`.
@@ -202,7 +202,7 @@ The settings below can also come from environment variables, or from `config.env
 | `SUNKENSTAR_DB_DRIVER` | `sqlite` | `sqlite` or `postgres` |
 | `SUNKENSTAR_DB_DSN` | | PostgreSQL connection string |
 | `SUNKENSTAR_SITE_NAME`, `SUNKENSTAR_SITE_DESC` | | Site name and description |
-| `SUNKENSTAR_LANG` | `zh-CN` | Language for visitors whose browser asks for neither English nor Chinese: `en`, `zh-CN` or `zh-TW`. The setup wizard sets it for you |
+| `SUNKENSTAR_LANG` | `zh-CN` | Language of the log, the command line and visitors whose browser asks for neither English nor Chinese: `en`, `zh-CN` or `zh-TW`. The setup wizard sets it for you |
 | `SUNKENSTAR_TIMEZONE` | the server's | Time zone that decides when a new day starts, such as `Europe/Berlin` |
 | `SUNKENSTAR_SKIN` | `tide` | Default style: `tide`, `clean`, `nano` or `muse` |
 | `SUNKENSTAR_THEME` | `ice` | Default palette: `rose`, `ice`, `white`, `nebula` or `teal` |

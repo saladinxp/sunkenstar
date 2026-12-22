@@ -311,7 +311,7 @@ docker build -t sunkenstar .
 | `SUNKENSTAR_DB_DRIVER` | `sqlite` | `sqlite` 或 `postgres` |
 | `SUNKENSTAR_DB_DSN` | | PostgreSQL 连接串 |
 | `SUNKENSTAR_SITE_NAME` / `SUNKENSTAR_SITE_DESC` | | 站名和简介，留空按语言显示默认值 |
-| `SUNKENSTAR_LANG` | `zh-CN` | 默认语言：`zh-CN`、`zh-TW`（繁体）或 `en` |
+| `SUNKENSTAR_LANG` | `zh-CN` | 默认语言：`zh-CN`、`zh-TW`（繁体）或 `en`。选了 `en`，命令行的输出和日志也是英文 |
 | `SUNKENSTAR_TIMEZONE` | 服务器的时区 | 站点时区，比如 `Asia/Shanghai`；签到和"每天的经验上限"按它换日，[发言时段](#发言时段)按它算几点（Docker Compose 里默认 `Asia/Shanghai`） |
 | `SUNKENSTAR_SKIN` | `tide` | 默认风格：`muse`、`nano`、`clean`、`tide` |
 | `SUNKENSTAR_THEME` | `ice` | 默认配色：`rose`、`ice`、`white`、`nebula`、`teal` |
@@ -1731,6 +1731,7 @@ internal/update/     在线升级：检查、验签、下载、备份、替换�
 internal/backup/     备份包：导出、恢复、核对，定时备份和迁移令牌，不停机同步转移
 internal/importer/   从 Discuz、phpBB、Flarum 导入：读旧库、BBCode 和 s9e 转 Markdown、旧链接跳转
 internal/upload/     图片：检查格式、去掉元数据、转正和缩小，本地、对象存储和图床三种存储
+internal/say/        命令行、日志和报错说中文还是英文
 internal/hook/       群通知和 Webhook：认是哪一家、各家的格式、签名、发出去
 internal/netguard/   往站长填的地址发请求时，不连云服务器的元数据地址
 internal/mail/       用 SMTP 发邮件；mailtest/ 是测试用的假邮件服务器

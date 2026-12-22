@@ -88,6 +88,8 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 
 所有字都在 `internal/i18n/messages.go`，中文一张表、英文一张表，键要一样，少一个测试会报错。模板里写 `i18n.T(ctx, "键", 参数…)`。只改几个词也在这里改。
 
+命令行、日志和报错不走这张表：代码里直接写中文，用 `say.Errorf`、`say.Printf` 这些（和 `fmt` 里的同名函数一样用，日志照常 `log.Info`），再到 `internal/say/english.go` 里加一行英文。漏了，或者 `%s` 对不上，测试会指出来是哪一句。
+
 繁体不用写，从简体生成。改了中文以后跑一下（`make generate` 也会跑），忘了的话测试会提醒：
 
 ```bash
