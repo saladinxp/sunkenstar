@@ -46,7 +46,7 @@ func TestAdminMenu(t *testing.T) {
 		}
 		pages = append(pages, tabs...)
 	}
-	if len(pages) != 33 || len(of) != 33 {
+	if len(pages) != 34 || len(of) != 34 {
 		t.Fatalf("一共有 %d 页：%v", len(pages), pages)
 	}
 	for _, p := range pages {

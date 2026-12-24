@@ -35,7 +35,7 @@ func sideNow(ctx context.Context, groups []sideGroup, here string) sideGroup {
 	return sideGroup{Key: "find", Title: i18n.T(ctx, "find.heading")}
 }
 
-// adminGroups 是后台的菜单。每一项是单独的一页，加新的后台页面时在这里加一行；一类最多五六页，再多菜单就太长了。加了页也要在 i18n 里写 find.<Key>（"找设置"搜的就是它）。
+// adminGroups 是后台的菜单。每一项是单独的一页，加新的后台页面时在这里加一行；一类最多五页（TestAdminMenu 查），再多菜单就太长了。加了页也要在 i18n 里写 find.<Key>（"找设置"搜的就是它）。
 func adminGroups(ctx context.Context, p Page) []sideGroup {
 	t := func(key string) string { return i18n.T(ctx, key) }
 	return []sideGroup{
@@ -48,6 +48,7 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "queue", URL: "/admin/review", Label: t("mod.tab.review"), Mark: heldOpen(p)},
 			{Key: "bans", URL: "/admin/bans", Label: t("mod.tab.bans")},
 			{Key: "log", URL: "/admin/log", Label: t("mod.tab.log")},
+			{Key: "rephide", URL: "/admin/report-hide", Label: t("rephide.heading")},
 		}},
 		{Key: "people", Title: t("admin.group.manage"), Items: []sideItem{
 			{Key: "users", URL: "/admin/users", Label: t("members.heading")},
@@ -71,7 +72,6 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "review", URL: "/admin/review/settings", Label: t("review.heading")},
 			{Key: "ai", URL: "/admin/ai", Label: t("ai.heading")},
 			{Key: "words", URL: "/admin/words", Label: t("words.heading")},
-			{Key: "rephide", URL: "/admin/report-hide", Label: t("rephide.heading")},
 			{Key: "hours", URL: "/admin/hours", Label: t("hours.heading")},
 			{Key: "pace", URL: "/admin/pace", Label: t("rules.pace")},
 		}},
