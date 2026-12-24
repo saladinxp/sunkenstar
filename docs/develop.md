@@ -171,7 +171,7 @@ X-SunkenStar-Signature: sha256=…
 | `thread.created` | 有新主题；先审后发的，通过以后才算 | `thread`、`post`（1 楼） |
 | `post.created` | 有新回帖，楼中楼不算 | `thread`、`post` |
 | `user.registered` | 有人注册 | `user`：`id`、`name`、`url`、`created_at` |
-| `report.created` | 有人举报，或者敏感词、AI 自动举报 | `report`：`id`、`reason`（`spam` `abuse` `illegal` `other` `words` `ai`）、`note`、`url`；帖子是谁都能看的，还有 `thread`、`post` |
+| `report.created` | 有人举报，或者敏感词、AI 自动举报 | `report`：`id`、`reason`（`spam` `abuse` `illegal` `other` `words` `ai`）、`note`、`url`，帖子已经先藏起来、等版主看的还有 `hidden: true`；帖子是谁都能看的，还有 `thread`、`post` |
 | `held.created` | 有帖子等审核 | `held`：`id`、`kind`（`thread` `reply` `comment`）、`url`；是回帖时还有 `thread` |
 | `ping` | 点了“发一条试试” | `ping`：一句话 |
 
