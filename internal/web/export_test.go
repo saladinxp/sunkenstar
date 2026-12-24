@@ -133,3 +133,9 @@ func (s *Server) BackfillCovers(ctx context.Context) { s.backfillCovers(ctx) }
 
 // CleanupFiles 马上清理一次没人用的附件，和每小时做的一样。
 func (s *Server) CleanupFiles(ctx context.Context) (int, error) { return s.cleanupFiles(ctx) }
+
+// SetPush 换掉往外发的客户端和等多久（测试里不用真等、不连外网）。
+func (s *Server) SetPush(rt http.RoundTripper, wait, online time.Duration) {
+	s.push.client = newPushClient(rt)
+	s.push.wait, s.push.online, s.push.every = wait, online, 10*time.Millisecond
+}

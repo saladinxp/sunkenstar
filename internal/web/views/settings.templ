@@ -5,7 +5,7 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// SettingsPage 是账号设置，分成几页：首页是账号卡和一览，登录方式、安全、私信和屏蔽、数据和注销各一页。
+// SettingsPage 是账号设置，分成几页：首页是账号卡和一览，登录方式、安全、通知和私信、数据和注销各一页。
 templ SettingsPage(p Page, d SettingsData) {
 	@Layout(p) {
 		<div class="admin-wrap set-wrap">
@@ -31,10 +31,13 @@ templ SettingsPage(p Page, d SettingsData) {
 						@settingsTwoFactor(d)
 						@settingsDevices(d)
 					case SetPrivacy:
-						@settingsPrivacy(p, d)
+						if d.PushKey != "" {
+							@settingsPush(d)
+						}
 						if d.NoticeMail {
 							@settingsNotice(p, d)
 						}
+						@settingsPrivacy(p, d)
 						@settingsBlocked(d)
 					case SetData:
 						@settingsData(d)

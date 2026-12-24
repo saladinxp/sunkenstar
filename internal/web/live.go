@@ -107,6 +107,13 @@ func (h *liveHub) publish(topic string, m liveMsg) {
 	}
 }
 
+// has 说现在有没有人订阅着这个主题。
+func (h *liveHub) has(topic string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.topics[topic]) > 0
+}
+
 // close 断开所有连接，不再接受新的（关闭服务器、在线升级重启前调用，免得长连接拖住关闭）。
 func (h *liveHub) close() {
 	h.mu.Lock()
@@ -138,10 +145,14 @@ func (s *Server) onEvent(e forum.Event) {
 		for _, id := range e.Users {
 			s.live.publish(userTopic(id), liveMsg{"bell", "{}"})
 		}
+		if e.Kind == forum.EventNotify {
+			s.push.offer(e.Users, time.Now())
+		}
 	case forum.EventDM:
 		for _, id := range e.Users {
 			s.live.publish(userTopic(id), liveMsg{"dm", "{}"})
 		}
+		s.push.offer(e.Users, time.Now())
 	case forum.EventCover:
 		s.queueCover(e.ThreadID)
 	case forum.EventCheck:

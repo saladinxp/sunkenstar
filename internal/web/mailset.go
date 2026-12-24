@@ -97,6 +97,14 @@ func (s *Server) renderMailAdmin(w http.ResponseWriter, r *http.Request, status 
 		}
 		d.Notes = views.MailNotesForm{On: set.On, Used: set.Used, Limit: set.Limit}
 	}
+	var err error
+	if d.PushOn, err = s.svc.PushOn(ctx); err == nil {
+		d.PushCount, err = s.svc.CountPush(ctx, 0)
+	}
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	if fill != nil {
 		fill(&d)
 	}

@@ -31,6 +31,7 @@ import (
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
+	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
@@ -60,6 +61,7 @@ type UserQuery struct {
 	inters                []Interceptor
 	predicates            []predicate.User
 	withSessions          *SessionQuery
+	withPushSubs          *PushSubQuery
 	withThreads           *ThreadQuery
 	withLastPostedThreads *ThreadQuery
 	withPosts             *PostQuery
@@ -155,6 +157,28 @@ func (_q *UserQuery) QuerySessions() *SessionQuery {
 			sqlgraph.From(user.Table, user.FieldID, selector),
 			sqlgraph.To(session.Table, session.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, user.SessionsTable, user.SessionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryPushSubs chains the current query on the "push_subs" edge.
+func (_q *UserQuery) QueryPushSubs() *PushSubQuery {
+	query := (&PushSubClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(pushsub.Table, pushsub.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.PushSubsTable, user.PushSubsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -1301,6 +1325,7 @@ func (_q *UserQuery) Clone() *UserQuery {
 		inters:                append([]Interceptor{}, _q.inters...),
 		predicates:            append([]predicate.User{}, _q.predicates...),
 		withSessions:          _q.withSessions.Clone(),
+		withPushSubs:          _q.withPushSubs.Clone(),
 		withThreads:           _q.withThreads.Clone(),
 		withLastPostedThreads: _q.withLastPostedThreads.Clone(),
 		withPosts:             _q.withPosts.Clone(),
@@ -1359,6 +1384,17 @@ func (_q *UserQuery) WithSessions(opts ...func(*SessionQuery)) *UserQuery {
 		opt(query)
 	}
 	_q.withSessions = query
+	return _q
+}
+
+// WithPushSubs tells the query-builder to eager-load the nodes that are connected to
+// the "push_subs" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithPushSubs(opts ...func(*PushSubQuery)) *UserQuery {
+	query := (&PushSubClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withPushSubs = query
 	return _q
 }
 
@@ -1913,8 +1949,9 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [44]bool{
+		loadedTypes = [45]bool{
 			_q.withSessions != nil,
+			_q.withPushSubs != nil,
 			_q.withThreads != nil,
 			_q.withLastPostedThreads != nil,
 			_q.withPosts != nil,
@@ -1985,6 +2022,13 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadSessions(ctx, query, nodes,
 			func(n *User) { n.Edges.Sessions = []*Session{} },
 			func(n *User, e *Session) { n.Edges.Sessions = append(n.Edges.Sessions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withPushSubs; query != nil {
+		if err := _q.loadPushSubs(ctx, query, nodes,
+			func(n *User) { n.Edges.PushSubs = []*PushSub{} },
+			func(n *User, e *PushSub) { n.Edges.PushSubs = append(n.Edges.PushSubs, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -2305,6 +2349,36 @@ func (_q *UserQuery) loadSessions(ctx context.Context, query *SessionQuery, node
 	}
 	query.Where(predicate.Session(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.SessionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadPushSubs(ctx context.Context, query *PushSubQuery, nodes []*User, init func(*User), assign func(*User, *PushSub)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(pushsub.FieldUserID)
+	}
+	query.Where(predicate.PushSub(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.PushSubsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

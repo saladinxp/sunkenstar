@@ -30,6 +30,7 @@ import (
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
+	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
@@ -587,6 +588,21 @@ func (_u *UserUpdate) AddSessions(v ...*Session) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddSessionIDs(ids...)
+}
+
+// AddPushSubIDs adds the "push_subs" edge to the PushSub entity by IDs.
+func (_u *UserUpdate) AddPushSubIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddPushSubIDs(ids...)
+	return _u
+}
+
+// AddPushSubs adds the "push_subs" edges to the PushSub entity.
+func (_u *UserUpdate) AddPushSubs(v ...*PushSub) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPushSubIDs(ids...)
 }
 
 // AddThreadIDs adds the "threads" edge to the Thread entity by IDs.
@@ -1266,6 +1282,27 @@ func (_u *UserUpdate) RemoveSessions(v ...*Session) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSessionIDs(ids...)
+}
+
+// ClearPushSubs clears all "push_subs" edges to the PushSub entity.
+func (_u *UserUpdate) ClearPushSubs() *UserUpdate {
+	_u.mutation.ClearPushSubs()
+	return _u
+}
+
+// RemovePushSubIDs removes the "push_subs" edge to PushSub entities by IDs.
+func (_u *UserUpdate) RemovePushSubIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemovePushSubIDs(ids...)
+	return _u
+}
+
+// RemovePushSubs removes "push_subs" edges to PushSub entities.
+func (_u *UserUpdate) RemovePushSubs(v ...*PushSub) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePushSubIDs(ids...)
 }
 
 // ClearThreads clears all "threads" edges to the Thread entity.
@@ -2438,6 +2475,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(session.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PushSubsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PushSubsTable,
+			Columns: []string{user.PushSubsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pushsub.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPushSubsIDs(); len(nodes) > 0 && !_u.mutation.PushSubsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PushSubsTable,
+			Columns: []string{user.PushSubsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pushsub.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PushSubsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PushSubsTable,
+			Columns: []string{user.PushSubsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pushsub.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -4894,6 +4976,21 @@ func (_u *UserUpdateOne) AddSessions(v ...*Session) *UserUpdateOne {
 	return _u.AddSessionIDs(ids...)
 }
 
+// AddPushSubIDs adds the "push_subs" edge to the PushSub entity by IDs.
+func (_u *UserUpdateOne) AddPushSubIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddPushSubIDs(ids...)
+	return _u
+}
+
+// AddPushSubs adds the "push_subs" edges to the PushSub entity.
+func (_u *UserUpdateOne) AddPushSubs(v ...*PushSub) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPushSubIDs(ids...)
+}
+
 // AddThreadIDs adds the "threads" edge to the Thread entity by IDs.
 func (_u *UserUpdateOne) AddThreadIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddThreadIDs(ids...)
@@ -5571,6 +5668,27 @@ func (_u *UserUpdateOne) RemoveSessions(v ...*Session) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveSessionIDs(ids...)
+}
+
+// ClearPushSubs clears all "push_subs" edges to the PushSub entity.
+func (_u *UserUpdateOne) ClearPushSubs() *UserUpdateOne {
+	_u.mutation.ClearPushSubs()
+	return _u
+}
+
+// RemovePushSubIDs removes the "push_subs" edge to PushSub entities by IDs.
+func (_u *UserUpdateOne) RemovePushSubIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemovePushSubIDs(ids...)
+	return _u
+}
+
+// RemovePushSubs removes "push_subs" edges to PushSub entities.
+func (_u *UserUpdateOne) RemovePushSubs(v ...*PushSub) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePushSubIDs(ids...)
 }
 
 // ClearThreads clears all "threads" edges to the Thread entity.
@@ -6773,6 +6891,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(session.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PushSubsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PushSubsTable,
+			Columns: []string{user.PushSubsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pushsub.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPushSubsIDs(); len(nodes) > 0 && !_u.mutation.PushSubsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PushSubsTable,
+			Columns: []string{user.PushSubsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pushsub.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PushSubsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PushSubsTable,
+			Columns: []string{user.PushSubsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pushsub.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

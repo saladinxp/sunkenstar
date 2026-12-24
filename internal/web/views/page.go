@@ -74,15 +74,16 @@ type Page struct {
 	LiveMe      string             // 看的人在这个主题里的推送记号（认出自己发的回帖），见 web 包的 liveAuthor
 
 	// 站长在后台配的门面（见 web 包 look.go）。
-	Look     forum.Look
-	ColorCSS string          // 自选颜色的样式地址，没选过是空的
-	StyleCSS string          // 自定义样式的地址，没写过是空的
-	IconURL  string          // 没传网站图标时，跟着站点配色的站标的地址；安装向导里是空的，用 favicon.svg
-	NoStyle  bool            // 这一页不加载自定义样式：在后台改它的那一页，写坏了也改得回来
-	Links    forum.SiteLinks // 导航、页脚加的链接，备案号，友情链接
-	Notice   *forum.Notice   // 现在要显示的公告
-	Closed   bool            // 正在关站维护（只对管理员为 true，别人进不来）
-	Points   forum.Points    // 经验和星砂给多少
+	Look      forum.Look
+	ColorCSS  string          // 自选颜色的样式地址，没选过是空的
+	StyleCSS  string          // 自定义样式的地址，没写过是空的
+	IconURL   string          // 没传网站图标时，跟着站点配色的站标的地址；安装向导里是空的，用 favicon.svg
+	TouchIcon string          // 苹果的"添加到主屏幕"用的图标，没传网站图标时才有
+	NoStyle   bool            // 这一页不加载自定义样式：在后台改它的那一页，写坏了也改得回来
+	Links     forum.SiteLinks // 导航、页脚加的链接，备案号，友情链接
+	Notice    *forum.Notice   // 现在要显示的公告
+	Closed    bool            // 正在关站维护（只对管理员为 true，别人进不来）
+	Points    forum.Points    // 经验和星砂给多少
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 
@@ -1151,6 +1152,7 @@ type NotificationsData struct {
 	Unread  bool                // 只看未读（?filter=unread）
 	Me      string              // 看的人的用户名（"全部勋章"的链接）
 	Badges  []forum.EarnedBadge // 顶上的新勋章（只在第一页）
+	Push    bool                // 能开推送、一台设备都还没开，底下提一句
 }
 
 func notifPrev(d NotificationsData) string {
@@ -1461,6 +1463,8 @@ type SettingsData struct {
 	Passkeys    []*ent.Passkey
 	Blocked     []*ent.Block // 屏蔽的人（带着被屏蔽的人）
 	NoticeMail  bool         // 站点打开了提醒邮件，这里能选要不要
+	PushKey     string       // 开推送要用的公钥，空的是站长关掉了推送
+	PushCount   int          // 有几台设备开着推送
 	PasskeyOK   bool         // 这个地址上能用 Passkey
 	HasPassword bool         // 有密码：改密码、添加 Passkey 前要输当前密码
 	MaxPasskeys int

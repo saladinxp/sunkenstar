@@ -1653,6 +1653,29 @@ func HasSessionsWith(preds ...predicate.Session) predicate.User {
 	})
 }
 
+// HasPushSubs applies the HasEdge predicate on the "push_subs" edge.
+func HasPushSubs() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, PushSubsTable, PushSubsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasPushSubsWith applies the HasEdge predicate on the "push_subs" edge with a given conditions (other predicates).
+func HasPushSubsWith(preds ...predicate.PushSub) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newPushSubsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasThreads applies the HasEdge predicate on the "threads" edge.
 func HasThreads() predicate.User {
 	return predicate.User(func(s *sql.Selector) {

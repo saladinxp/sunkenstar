@@ -6,10 +6,12 @@
 package netguard
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"syscall"
 	"time"
@@ -44,6 +46,96 @@ func Blocked(ip netip.Addr) bool {
 func BlockedHost(host string) bool {
 	ip, err := netip.ParseAddr(host)
 	return err == nil && Blocked(ip)
+}
+
+// ---- 会员填的地址 ----
+//
+// 链接卡片、推送的地址是会员给的，不是站长：只能连公网上的，本机、内网的一概不连，
+// 不然谁都能借服务器去看它旁边的机器。
+
+// ErrPrivate 表示要连的是本机或者内网。
+var ErrPrivate = errors.New("refused to connect to a private address")
+
+// 标准库没算进"内网"、但也不是公网上的几段。198.18.0.0/15 不在里面：家里的服务器常用的透明代理（Clash 的 fake-ip）
+// 把所有域名都解析到那一段，拦了就什么都连不上；真的内网几乎没人用它。
+var reserved = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("100.64.0.0/10"), // 运营商内部、Tailscale
+	netip.MustParsePrefix("192.0.0.0/24"),
+	netip.MustParsePrefix("192.0.2.0/24"),
+	netip.MustParsePrefix("198.51.100.0/24"),
+	netip.MustParsePrefix("203.0.113.0/24"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+	netip.MustParsePrefix("64:ff9b::/96"),   // 里面包着一个 IPv4 地址
+	netip.MustParsePrefix("64:ff9b:1::/48"), // 同上
+	netip.MustParsePrefix("100::/64"),
+	netip.MustParsePrefix("2001::/32"), // 同上
+	netip.MustParsePrefix("2001:db8::/32"),
+	netip.MustParsePrefix("2002::/16"), // 同上
+}
+
+// Private 说明 ip 不是公网上的地址。
+func Private(ip netip.Addr) bool {
+	ip = ip.Unmap().WithZone("")
+	if Blocked(ip) || ip.IsLoopback() || ip.IsPrivate() || !ip.IsGlobalUnicast() {
+		return true
+	}
+	for _, p := range reserved {
+		if p.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// Public 是只连公网的一个 RoundTripper，会员给的地址都用它。跳转的每一步也都要过它，所以要用在 http.Client 里。
+//
+// 服务器自己要走代理出去时（HTTPS_PROXY），域名是代理解析的，这里先自己解析一遍看是不是公网的；解析不了就不连。
+func Public() http.RoundTripper {
+	d := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second, Control: checkPublic}
+	direct := http.DefaultTransport.(*http.Transport).Clone()
+	direct.Proxy, direct.DialContext = nil, d.DialContext
+	return &public{direct: direct, proxied: http.DefaultTransport.(*http.Transport).Clone(), via: http.ProxyFromEnvironment, lookup: net.DefaultResolver.LookupNetIP}
+}
+
+type public struct {
+	direct, proxied *http.Transport
+	via             func(*http.Request) (*url.URL, error)
+	lookup          func(ctx context.Context, network, host string) ([]netip.Addr, error)
+}
+
+func (p *public) RoundTrip(r *http.Request) (*http.Response, error) {
+	to, err := p.via(r)
+	if err != nil {
+		return nil, err
+	}
+	if to == nil {
+		return p.direct.RoundTrip(r)
+	}
+	host := r.URL.Hostname()
+	ips := []netip.Addr{}
+	if ip, err := netip.ParseAddr(host); err == nil {
+		ips = append(ips, ip)
+	} else if ips, err = p.lookup(r.Context(), "ip", host); err != nil {
+		return nil, err
+	}
+	for _, ip := range ips {
+		if Private(ip) {
+			return nil, ErrPrivate
+		}
+	}
+	return p.proxied.RoundTrip(r)
+}
+
+func checkPublic(_, address string, _ syscall.RawConn) error {
+	ap, err := netip.ParseAddrPort(address)
+	if err != nil {
+		return err
+	}
+	if Private(ap.Addr()) {
+		return ErrPrivate
+	}
+	return nil
 }
 
 // Local 说明 host 看着是本机、内网、同一个 Docker 网络里的：发到这里可以用 http。

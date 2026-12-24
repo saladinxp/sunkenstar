@@ -37,7 +37,7 @@ func (s *Server) dressUp(r *http.Request, p *views.Page) {
 	ctx := r.Context()
 	p.Look = s.look(ctx)
 	if p.Look.Icon == "" {
-		p.IconURL = s.siteIcon(ctx).url
+		p.IconURL, p.TouchIcon = s.siteIcon(ctx).url, s.appIconURL(ctx, "app-touch.png")
 	}
 	if p.Look.Color != "" {
 		p.ColorCSS = colorURL(p.Look.Color)
@@ -453,7 +453,7 @@ func (s *Server) closedSave(w http.ResponseWriter, r *http.Request) {
 // closedOpen 是关站时别人也能打开的地址：样式和图片、登录（管理员要登录进来）、条款、开放接口（令牌是管理员给的）、搬家和健康检查。
 var closedOpen = []string{
 	"/static/", "/site/", "/uploads/", "/captcha/", "/lang/", "/mode/", "/migrate/", apiPrefix,
-	"/login", "/logout", "/oauth/", "/forgot", "/reset/", "/mail/off/", "/privacy", "/terms", "/healthz", "/favicon.ico", "/robots.txt",
+	"/login", "/logout", "/oauth/", "/forgot", "/reset/", "/mail/off/", "/privacy", "/terms", "/healthz", "/favicon.ico", "/robots.txt", "/manifest.webmanifest", "/sw.js",
 }
 
 // closedGuard 在关站时只让管理员进，别人看到一页说明（503，搜索引擎知道是暂时的，不会删掉收录）。

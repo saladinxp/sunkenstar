@@ -42,9 +42,11 @@ type Session struct {
 type SessionEdges struct {
 	// User holds the value of the user edge.
 	User *User `json:"user,omitempty"`
+	// PushSubs holds the value of the push_subs edge.
+	PushSubs []*PushSub `json:"push_subs,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // UserOrErr returns the User value or an error if the edge
@@ -56,6 +58,15 @@ func (e SessionEdges) UserOrErr() (*User, error) {
 		return nil, &NotFoundError{label: user.Label}
 	}
 	return nil, &NotLoadedError{edge: "user"}
+}
+
+// PushSubsOrErr returns the PushSubs value or an error if the edge
+// was not loaded in eager-loading.
+func (e SessionEdges) PushSubsOrErr() ([]*PushSub, error) {
+	if e.loadedTypes[1] {
+		return e.PushSubs, nil
+	}
+	return nil, &NotLoadedError{edge: "push_subs"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -149,6 +160,11 @@ func (_m *Session) Value(name string) (ent.Value, error) {
 // QueryUser queries the "user" edge of the Session entity.
 func (_m *Session) QueryUser() *UserQuery {
 	return NewSessionClient(_m.config).QueryUser(_m)
+}
+
+// QueryPushSubs queries the "push_subs" edge of the Session entity.
+func (_m *Session) QueryPushSubs() *PushSubQuery {
+	return NewSessionClient(_m.config).QueryPushSubs(_m)
 }
 
 // Update returns a builder for updating this Session.

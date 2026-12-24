@@ -79,6 +79,8 @@ const (
 	FieldDeletedAt = "deleted_at"
 	// EdgeSessions holds the string denoting the sessions edge name in mutations.
 	EdgeSessions = "sessions"
+	// EdgePushSubs holds the string denoting the push_subs edge name in mutations.
+	EdgePushSubs = "push_subs"
 	// EdgeThreads holds the string denoting the threads edge name in mutations.
 	EdgeThreads = "threads"
 	// EdgeLastPostedThreads holds the string denoting the last_posted_threads edge name in mutations.
@@ -174,6 +176,13 @@ const (
 	SessionsInverseTable = "sessions"
 	// SessionsColumn is the table column denoting the sessions relation/edge.
 	SessionsColumn = "user_id"
+	// PushSubsTable is the table that holds the push_subs relation/edge.
+	PushSubsTable = "push_subs"
+	// PushSubsInverseTable is the table name for the PushSub entity.
+	// It exists in this package in order to avoid circular dependency with the "pushsub" package.
+	PushSubsInverseTable = "push_subs"
+	// PushSubsColumn is the table column denoting the push_subs relation/edge.
+	PushSubsColumn = "user_id"
 	// ThreadsTable is the table that holds the threads relation/edge.
 	ThreadsTable = "threads"
 	// ThreadsInverseTable is the table name for the Thread entity.
@@ -813,6 +822,20 @@ func BySessions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByPushSubsCount orders the results by push_subs count.
+func ByPushSubsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newPushSubsStep(), opts...)
+	}
+}
+
+// ByPushSubs orders the results by push_subs terms.
+func ByPushSubs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPushSubsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByThreadsCount orders the results by threads count.
 func ByThreadsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -1405,6 +1428,13 @@ func newSessionsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(SessionsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, SessionsTable, SessionsColumn),
+	)
+}
+func newPushSubsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PushSubsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, PushSubsTable, PushSubsColumn),
 	)
 }
 func newThreadsStep() *sqlgraph.Step {

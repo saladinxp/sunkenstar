@@ -40,6 +40,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/postrevision"
 	"sunkenstar/internal/ent/predicate"
+	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
@@ -110,6 +111,7 @@ const (
 	TypePollVote     = "PollVote"
 	TypePost         = "Post"
 	TypePostRevision = "PostRevision"
+	TypePushSub      = "PushSub"
 	TypeReaction     = "Reaction"
 	TypeReport       = "Report"
 	TypeSalvage      = "Salvage"
@@ -29383,6 +29385,759 @@ func (m *PostRevisionMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown PostRevision edge %s", name)
 }
 
+// PushSubMutation represents an operation that mutates the PushSub nodes in the graph.
+type PushSubMutation struct {
+	config
+	op             Op
+	typ            string
+	id             *int
+	endpoint       *string
+	key            *[]byte
+	auth           *[]byte
+	lang           *string
+	created_at     *time.Time
+	clearedFields  map[string]struct{}
+	user           *int
+	cleareduser    bool
+	session        *int
+	clearedsession bool
+	done           bool
+	oldValue       func(context.Context) (*PushSub, error)
+	predicates     []predicate.PushSub
+}
+
+var _ ent.Mutation = (*PushSubMutation)(nil)
+
+// pushsubOption allows management of the mutation configuration using functional options.
+type pushsubOption func(*PushSubMutation)
+
+// newPushSubMutation creates new mutation for the PushSub entity.
+func newPushSubMutation(c config, op Op, opts ...pushsubOption) *PushSubMutation {
+	m := &PushSubMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePushSub,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPushSubID sets the ID field of the mutation.
+func withPushSubID(id int) pushsubOption {
+	return func(m *PushSubMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *PushSub
+		)
+		m.oldValue = func(ctx context.Context) (*PushSub, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().PushSub.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPushSub sets the old PushSub of the mutation.
+func withPushSub(node *PushSub) pushsubOption {
+	return func(m *PushSubMutation) {
+		m.oldValue = func(context.Context) (*PushSub, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PushSubMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PushSubMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PushSubMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PushSubMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().PushSub.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *PushSubMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *PushSubMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the PushSub entity.
+// If the PushSub object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PushSubMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *PushSubMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetSessionID sets the "session_id" field.
+func (m *PushSubMutation) SetSessionID(i int) {
+	m.session = &i
+}
+
+// SessionID returns the value of the "session_id" field in the mutation.
+func (m *PushSubMutation) SessionID() (r int, exists bool) {
+	v := m.session
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSessionID returns the old "session_id" field's value of the PushSub entity.
+// If the PushSub object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PushSubMutation) OldSessionID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSessionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSessionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSessionID: %w", err)
+	}
+	return oldValue.SessionID, nil
+}
+
+// ResetSessionID resets all changes to the "session_id" field.
+func (m *PushSubMutation) ResetSessionID() {
+	m.session = nil
+}
+
+// SetEndpoint sets the "endpoint" field.
+func (m *PushSubMutation) SetEndpoint(s string) {
+	m.endpoint = &s
+}
+
+// Endpoint returns the value of the "endpoint" field in the mutation.
+func (m *PushSubMutation) Endpoint() (r string, exists bool) {
+	v := m.endpoint
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEndpoint returns the old "endpoint" field's value of the PushSub entity.
+// If the PushSub object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PushSubMutation) OldEndpoint(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEndpoint is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEndpoint requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEndpoint: %w", err)
+	}
+	return oldValue.Endpoint, nil
+}
+
+// ResetEndpoint resets all changes to the "endpoint" field.
+func (m *PushSubMutation) ResetEndpoint() {
+	m.endpoint = nil
+}
+
+// SetKey sets the "key" field.
+func (m *PushSubMutation) SetKey(b []byte) {
+	m.key = &b
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *PushSubMutation) Key() (r []byte, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the PushSub entity.
+// If the PushSub object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PushSubMutation) OldKey(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *PushSubMutation) ResetKey() {
+	m.key = nil
+}
+
+// SetAuth sets the "auth" field.
+func (m *PushSubMutation) SetAuth(b []byte) {
+	m.auth = &b
+}
+
+// Auth returns the value of the "auth" field in the mutation.
+func (m *PushSubMutation) Auth() (r []byte, exists bool) {
+	v := m.auth
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuth returns the old "auth" field's value of the PushSub entity.
+// If the PushSub object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PushSubMutation) OldAuth(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuth is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuth requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuth: %w", err)
+	}
+	return oldValue.Auth, nil
+}
+
+// ResetAuth resets all changes to the "auth" field.
+func (m *PushSubMutation) ResetAuth() {
+	m.auth = nil
+}
+
+// SetLang sets the "lang" field.
+func (m *PushSubMutation) SetLang(s string) {
+	m.lang = &s
+}
+
+// Lang returns the value of the "lang" field in the mutation.
+func (m *PushSubMutation) Lang() (r string, exists bool) {
+	v := m.lang
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLang returns the old "lang" field's value of the PushSub entity.
+// If the PushSub object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PushSubMutation) OldLang(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLang is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLang requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLang: %w", err)
+	}
+	return oldValue.Lang, nil
+}
+
+// ResetLang resets all changes to the "lang" field.
+func (m *PushSubMutation) ResetLang() {
+	m.lang = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *PushSubMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *PushSubMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the PushSub entity.
+// If the PushSub object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PushSubMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *PushSubMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *PushSubMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[pushsub.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *PushSubMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *PushSubMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *PushSubMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// ClearSession clears the "session" edge to the Session entity.
+func (m *PushSubMutation) ClearSession() {
+	m.clearedsession = true
+	m.clearedFields[pushsub.FieldSessionID] = struct{}{}
+}
+
+// SessionCleared reports if the "session" edge to the Session entity was cleared.
+func (m *PushSubMutation) SessionCleared() bool {
+	return m.clearedsession
+}
+
+// SessionIDs returns the "session" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SessionID instead. It exists only for internal usage by the builders.
+func (m *PushSubMutation) SessionIDs() (ids []int) {
+	if id := m.session; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSession resets all changes to the "session" edge.
+func (m *PushSubMutation) ResetSession() {
+	m.session = nil
+	m.clearedsession = false
+}
+
+// Where appends a list predicates to the PushSubMutation builder.
+func (m *PushSubMutation) Where(ps ...predicate.PushSub) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PushSubMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PushSubMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.PushSub, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PushSubMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PushSubMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (PushSub).
+func (m *PushSubMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PushSubMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.user != nil {
+		fields = append(fields, pushsub.FieldUserID)
+	}
+	if m.session != nil {
+		fields = append(fields, pushsub.FieldSessionID)
+	}
+	if m.endpoint != nil {
+		fields = append(fields, pushsub.FieldEndpoint)
+	}
+	if m.key != nil {
+		fields = append(fields, pushsub.FieldKey)
+	}
+	if m.auth != nil {
+		fields = append(fields, pushsub.FieldAuth)
+	}
+	if m.lang != nil {
+		fields = append(fields, pushsub.FieldLang)
+	}
+	if m.created_at != nil {
+		fields = append(fields, pushsub.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PushSubMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case pushsub.FieldUserID:
+		return m.UserID()
+	case pushsub.FieldSessionID:
+		return m.SessionID()
+	case pushsub.FieldEndpoint:
+		return m.Endpoint()
+	case pushsub.FieldKey:
+		return m.Key()
+	case pushsub.FieldAuth:
+		return m.Auth()
+	case pushsub.FieldLang:
+		return m.Lang()
+	case pushsub.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PushSubMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case pushsub.FieldUserID:
+		return m.OldUserID(ctx)
+	case pushsub.FieldSessionID:
+		return m.OldSessionID(ctx)
+	case pushsub.FieldEndpoint:
+		return m.OldEndpoint(ctx)
+	case pushsub.FieldKey:
+		return m.OldKey(ctx)
+	case pushsub.FieldAuth:
+		return m.OldAuth(ctx)
+	case pushsub.FieldLang:
+		return m.OldLang(ctx)
+	case pushsub.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown PushSub field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PushSubMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case pushsub.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case pushsub.FieldSessionID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSessionID(v)
+		return nil
+	case pushsub.FieldEndpoint:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEndpoint(v)
+		return nil
+	case pushsub.FieldKey:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case pushsub.FieldAuth:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuth(v)
+		return nil
+	case pushsub.FieldLang:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLang(v)
+		return nil
+	case pushsub.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown PushSub field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PushSubMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PushSubMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PushSubMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown PushSub numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PushSubMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PushSubMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PushSubMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown PushSub nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PushSubMutation) ResetField(name string) error {
+	switch name {
+	case pushsub.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case pushsub.FieldSessionID:
+		m.ResetSessionID()
+		return nil
+	case pushsub.FieldEndpoint:
+		m.ResetEndpoint()
+		return nil
+	case pushsub.FieldKey:
+		m.ResetKey()
+		return nil
+	case pushsub.FieldAuth:
+		m.ResetAuth()
+		return nil
+	case pushsub.FieldLang:
+		m.ResetLang()
+		return nil
+	case pushsub.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown PushSub field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PushSubMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.user != nil {
+		edges = append(edges, pushsub.EdgeUser)
+	}
+	if m.session != nil {
+		edges = append(edges, pushsub.EdgeSession)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PushSubMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case pushsub.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	case pushsub.EdgeSession:
+		if id := m.session; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PushSubMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PushSubMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PushSubMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.cleareduser {
+		edges = append(edges, pushsub.EdgeUser)
+	}
+	if m.clearedsession {
+		edges = append(edges, pushsub.EdgeSession)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PushSubMutation) EdgeCleared(name string) bool {
+	switch name {
+	case pushsub.EdgeUser:
+		return m.cleareduser
+	case pushsub.EdgeSession:
+		return m.clearedsession
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PushSubMutation) ClearEdge(name string) error {
+	switch name {
+	case pushsub.EdgeUser:
+		m.ClearUser()
+		return nil
+	case pushsub.EdgeSession:
+		m.ClearSession()
+		return nil
+	}
+	return fmt.Errorf("unknown PushSub unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PushSubMutation) ResetEdge(name string) error {
+	switch name {
+	case pushsub.EdgeUser:
+		m.ResetUser()
+		return nil
+	case pushsub.EdgeSession:
+		m.ResetSession()
+		return nil
+	}
+	return fmt.Errorf("unknown PushSub edge %s", name)
+}
+
 // ReactionMutation represents an operation that mutates the Reaction nodes in the graph.
 type ReactionMutation struct {
 	config
@@ -32067,21 +32822,24 @@ func (m *SectionMutation) ResetEdge(name string) error {
 // SessionMutation represents an operation that mutates the Session nodes in the graph.
 type SessionMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *int
-	token_hash    *string
-	expires_at    *time.Time
-	ip            *string
-	user_agent    *string
-	last_seen_at  *time.Time
-	created_at    *time.Time
-	clearedFields map[string]struct{}
-	user          *int
-	cleareduser   bool
-	done          bool
-	oldValue      func(context.Context) (*Session, error)
-	predicates    []predicate.Session
+	op               Op
+	typ              string
+	id               *int
+	token_hash       *string
+	expires_at       *time.Time
+	ip               *string
+	user_agent       *string
+	last_seen_at     *time.Time
+	created_at       *time.Time
+	clearedFields    map[string]struct{}
+	user             *int
+	cleareduser      bool
+	push_subs        map[int]struct{}
+	removedpush_subs map[int]struct{}
+	clearedpush_subs bool
+	done             bool
+	oldValue         func(context.Context) (*Session, error)
+	predicates       []predicate.Session
 }
 
 var _ ent.Mutation = (*SessionMutation)(nil)
@@ -32474,6 +33232,60 @@ func (m *SessionMutation) ResetUser() {
 	m.cleareduser = false
 }
 
+// AddPushSubIDs adds the "push_subs" edge to the PushSub entity by ids.
+func (m *SessionMutation) AddPushSubIDs(ids ...int) {
+	if m.push_subs == nil {
+		m.push_subs = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.push_subs[ids[i]] = struct{}{}
+	}
+}
+
+// ClearPushSubs clears the "push_subs" edge to the PushSub entity.
+func (m *SessionMutation) ClearPushSubs() {
+	m.clearedpush_subs = true
+}
+
+// PushSubsCleared reports if the "push_subs" edge to the PushSub entity was cleared.
+func (m *SessionMutation) PushSubsCleared() bool {
+	return m.clearedpush_subs
+}
+
+// RemovePushSubIDs removes the "push_subs" edge to the PushSub entity by IDs.
+func (m *SessionMutation) RemovePushSubIDs(ids ...int) {
+	if m.removedpush_subs == nil {
+		m.removedpush_subs = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.push_subs, ids[i])
+		m.removedpush_subs[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedPushSubs returns the removed IDs of the "push_subs" edge to the PushSub entity.
+func (m *SessionMutation) RemovedPushSubsIDs() (ids []int) {
+	for id := range m.removedpush_subs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// PushSubsIDs returns the "push_subs" edge IDs in the mutation.
+func (m *SessionMutation) PushSubsIDs() (ids []int) {
+	for id := range m.push_subs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetPushSubs resets all changes to the "push_subs" edge.
+func (m *SessionMutation) ResetPushSubs() {
+	m.push_subs = nil
+	m.clearedpush_subs = false
+	m.removedpush_subs = nil
+}
+
 // Where appends a list predicates to the SessionMutation builder.
 func (m *SessionMutation) Where(ps ...predicate.Session) {
 	m.predicates = append(m.predicates, ps...)
@@ -32721,9 +33533,12 @@ func (m *SessionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *SessionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.user != nil {
 		edges = append(edges, session.EdgeUser)
+	}
+	if m.push_subs != nil {
+		edges = append(edges, session.EdgePushSubs)
 	}
 	return edges
 }
@@ -32736,27 +33551,47 @@ func (m *SessionMutation) AddedIDs(name string) []ent.Value {
 		if id := m.user; id != nil {
 			return []ent.Value{*id}
 		}
+	case session.EdgePushSubs:
+		ids := make([]ent.Value, 0, len(m.push_subs))
+		for id := range m.push_subs {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *SessionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
+	if m.removedpush_subs != nil {
+		edges = append(edges, session.EdgePushSubs)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *SessionMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case session.EdgePushSubs:
+		ids := make([]ent.Value, 0, len(m.removedpush_subs))
+		for id := range m.removedpush_subs {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *SessionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.cleareduser {
 		edges = append(edges, session.EdgeUser)
+	}
+	if m.clearedpush_subs {
+		edges = append(edges, session.EdgePushSubs)
 	}
 	return edges
 }
@@ -32767,6 +33602,8 @@ func (m *SessionMutation) EdgeCleared(name string) bool {
 	switch name {
 	case session.EdgeUser:
 		return m.cleareduser
+	case session.EdgePushSubs:
+		return m.clearedpush_subs
 	}
 	return false
 }
@@ -32788,6 +33625,9 @@ func (m *SessionMutation) ResetEdge(name string) error {
 	switch name {
 	case session.EdgeUser:
 		m.ResetUser()
+		return nil
+	case session.EdgePushSubs:
+		m.ResetPushSubs()
 		return nil
 	}
 	return fmt.Errorf("unknown Session edge %s", name)
@@ -42030,6 +42870,9 @@ type UserMutation struct {
 	sessions                   map[int]struct{}
 	removedsessions            map[int]struct{}
 	clearedsessions            bool
+	push_subs                  map[int]struct{}
+	removedpush_subs           map[int]struct{}
+	clearedpush_subs           bool
 	threads                    map[int]struct{}
 	removedthreads             map[int]struct{}
 	clearedthreads             bool
@@ -43674,6 +44517,60 @@ func (m *UserMutation) ResetSessions() {
 	m.sessions = nil
 	m.clearedsessions = false
 	m.removedsessions = nil
+}
+
+// AddPushSubIDs adds the "push_subs" edge to the PushSub entity by ids.
+func (m *UserMutation) AddPushSubIDs(ids ...int) {
+	if m.push_subs == nil {
+		m.push_subs = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.push_subs[ids[i]] = struct{}{}
+	}
+}
+
+// ClearPushSubs clears the "push_subs" edge to the PushSub entity.
+func (m *UserMutation) ClearPushSubs() {
+	m.clearedpush_subs = true
+}
+
+// PushSubsCleared reports if the "push_subs" edge to the PushSub entity was cleared.
+func (m *UserMutation) PushSubsCleared() bool {
+	return m.clearedpush_subs
+}
+
+// RemovePushSubIDs removes the "push_subs" edge to the PushSub entity by IDs.
+func (m *UserMutation) RemovePushSubIDs(ids ...int) {
+	if m.removedpush_subs == nil {
+		m.removedpush_subs = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.push_subs, ids[i])
+		m.removedpush_subs[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedPushSubs returns the removed IDs of the "push_subs" edge to the PushSub entity.
+func (m *UserMutation) RemovedPushSubsIDs() (ids []int) {
+	for id := range m.removedpush_subs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// PushSubsIDs returns the "push_subs" edge IDs in the mutation.
+func (m *UserMutation) PushSubsIDs() (ids []int) {
+	for id := range m.push_subs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetPushSubs resets all changes to the "push_subs" edge.
+func (m *UserMutation) ResetPushSubs() {
+	m.push_subs = nil
+	m.clearedpush_subs = false
+	m.removedpush_subs = nil
 }
 
 // AddThreadIDs adds the "threads" edge to the Thread entity by ids.
@@ -46749,9 +47646,12 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 44)
+	edges := make([]string, 0, 45)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
+	}
+	if m.push_subs != nil {
+		edges = append(edges, user.EdgePushSubs)
 	}
 	if m.threads != nil {
 		edges = append(edges, user.EdgeThreads)
@@ -46892,6 +47792,12 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 	case user.EdgeSessions:
 		ids := make([]ent.Value, 0, len(m.sessions))
 		for id := range m.sessions {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgePushSubs:
+		ids := make([]ent.Value, 0, len(m.push_subs))
+		for id := range m.push_subs {
 			ids = append(ids, id)
 		}
 		return ids
@@ -47155,9 +48061,12 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 44)
+	edges := make([]string, 0, 45)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
+	}
+	if m.removedpush_subs != nil {
+		edges = append(edges, user.EdgePushSubs)
 	}
 	if m.removedthreads != nil {
 		edges = append(edges, user.EdgeThreads)
@@ -47292,6 +48201,12 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 	case user.EdgeSessions:
 		ids := make([]ent.Value, 0, len(m.removedsessions))
 		for id := range m.removedsessions {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgePushSubs:
+		ids := make([]ent.Value, 0, len(m.removedpush_subs))
+		for id := range m.removedpush_subs {
 			ids = append(ids, id)
 		}
 		return ids
@@ -47547,9 +48462,12 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 44)
+	edges := make([]string, 0, 45)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
+	}
+	if m.clearedpush_subs {
+		edges = append(edges, user.EdgePushSubs)
 	}
 	if m.clearedthreads {
 		edges = append(edges, user.EdgeThreads)
@@ -47689,6 +48607,8 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 	switch name {
 	case user.EdgeSessions:
 		return m.clearedsessions
+	case user.EdgePushSubs:
+		return m.clearedpush_subs
 	case user.EdgeThreads:
 		return m.clearedthreads
 	case user.EdgeLastPostedThreads:
@@ -47799,6 +48719,9 @@ func (m *UserMutation) ResetEdge(name string) error {
 	switch name {
 	case user.EdgeSessions:
 		m.ResetSessions()
+		return nil
+	case user.EdgePushSubs:
+		m.ResetPushSubs()
 		return nil
 	case user.EdgeThreads:
 		m.ResetThreads()

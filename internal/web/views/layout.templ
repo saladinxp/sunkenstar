@@ -57,8 +57,13 @@ templ Layout(p Page) {
 				<link rel="apple-touch-icon" href={ p.Look.Icon }/>
 			} else if p.IconURL != "" {
 				<link rel="icon" href={ p.IconURL } type="image/svg+xml"/>
+				<link rel="apple-touch-icon" href={ p.TouchIcon }/>
 			} else {
 				<link rel="icon" href={ AssetURL("favicon.svg") } type="image/svg+xml"/>
+			}
+			if p.IconURL != "" || p.Look.Icon != "" {
+				<link rel="manifest" href="/manifest.webmanifest"/>
+				<meta name="apple-mobile-web-app-title" content={ p.SiteName }/>
 			}
 			<link rel="stylesheet" href={ AssetURL("app.css") }/>
 			<link rel="stylesheet" href={ AssetURL("skin-" + p.Skin + ".css") }/>

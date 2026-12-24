@@ -71,6 +71,9 @@ templ NotificationsPage(p Page, d NotificationsData) {
 				</ol>
 			}
 			@Pager(notifPrev(d), notifNext(d), "")
+			if d.Push {
+				<p class="notif-push"><a href={ templ.SafeURL(settingsURL("push")) }>{ i18n.T(ctx, "push.hint") }</a></p>
+			}
 		</div>
 	}
 }

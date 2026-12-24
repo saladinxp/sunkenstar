@@ -44,6 +44,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 
 - Numbered replies, short comments under each reply, quotes, @mentions and emoji reactions.
 - New replies appear live without a refresh, and the notification bell updates right away.
+- Push notifications to phones and computers, even with the site closed, and the forum can be installed as an icon on the home screen or desktop. No app to build and nothing to configure; the site only needs https. On iPhone and iPad, add the forum to the Home Screen first (iOS 16.4 or later).
 - The forum remembers how far you read in each thread and takes you back there on any device.
 - A visual editor by default, with a Markdown tab beside it. Switching between them loses nothing. Drafts are saved in the browser.
 - Polls, wagers with a virtual currency, dice rolls (`/roll 2d6+3`), random draws among replies, help threads with accepted answers and bounties, spoilers, reply-to-see blocks and anonymous boards.

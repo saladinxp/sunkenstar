@@ -404,6 +404,18 @@ func (f PostRevisionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PostRevisionMutation", m)
 }
 
+// The PushSubFunc type is an adapter to allow the use of ordinary
+// function as PushSub mutator.
+type PushSubFunc func(context.Context, *ent.PushSubMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PushSubFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PushSubMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PushSubMutation", m)
+}
+
 // The ReactionFunc type is an adapter to allow the use of ordinary
 // function as Reaction mutator.
 type ReactionFunc func(context.Context, *ent.ReactionMutation) (ent.Value, error)

@@ -36,6 +36,7 @@ import (
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/postrevision"
+	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/salvage"
@@ -1052,6 +1053,30 @@ func init() {
 	postrevisionDescCreatedAt := postrevisionFields[4].Descriptor()
 	// postrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
 	postrevision.DefaultCreatedAt = postrevisionDescCreatedAt.Default.(func() time.Time)
+	pushsubFields := schema.PushSub{}.Fields()
+	_ = pushsubFields
+	// pushsubDescEndpoint is the schema descriptor for endpoint field.
+	pushsubDescEndpoint := pushsubFields[2].Descriptor()
+	// pushsub.EndpointValidator is a validator for the "endpoint" field. It is called by the builders before save.
+	pushsub.EndpointValidator = pushsubDescEndpoint.Validators[0].(func(string) error)
+	// pushsubDescKey is the schema descriptor for key field.
+	pushsubDescKey := pushsubFields[3].Descriptor()
+	// pushsub.KeyValidator is a validator for the "key" field. It is called by the builders before save.
+	pushsub.KeyValidator = pushsubDescKey.Validators[0].(func([]byte) error)
+	// pushsubDescAuth is the schema descriptor for auth field.
+	pushsubDescAuth := pushsubFields[4].Descriptor()
+	// pushsub.AuthValidator is a validator for the "auth" field. It is called by the builders before save.
+	pushsub.AuthValidator = pushsubDescAuth.Validators[0].(func([]byte) error)
+	// pushsubDescLang is the schema descriptor for lang field.
+	pushsubDescLang := pushsubFields[5].Descriptor()
+	// pushsub.DefaultLang holds the default value on creation for the lang field.
+	pushsub.DefaultLang = pushsubDescLang.Default.(string)
+	// pushsub.LangValidator is a validator for the "lang" field. It is called by the builders before save.
+	pushsub.LangValidator = pushsubDescLang.Validators[0].(func(string) error)
+	// pushsubDescCreatedAt is the schema descriptor for created_at field.
+	pushsubDescCreatedAt := pushsubFields[6].Descriptor()
+	// pushsub.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pushsub.DefaultCreatedAt = pushsubDescCreatedAt.Default.(func() time.Time)
 	reactionFields := schema.Reaction{}.Fields()
 	_ = reactionFields
 	// reactionDescEmoji is the schema descriptor for emoji field.

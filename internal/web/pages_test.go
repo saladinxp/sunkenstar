@@ -124,7 +124,7 @@ func TestSettingsPages(t *testing.T) {
 	alice := regUser(t, e, "alice")
 	secs := map[string][]string{
 		"/settings/login": {"password", "passkeys"}, "/settings/security": {"twofactor", "devices"},
-		"/settings/privacy": {"privacy", "blocked"}, "/settings/data": {"data", "delete"},
+		"/settings/privacy": {"push", "privacy", "blocked"}, "/settings/data": {"data", "delete"},
 	}
 	_, home := e.do(alice, "GET", "/settings", nil, nil)
 	notContains(t, "首页", home, "settings-sec")

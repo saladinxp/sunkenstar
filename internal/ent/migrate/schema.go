@@ -1293,6 +1293,49 @@ var (
 			},
 		},
 	}
+	// PushSubsColumns holds the columns for the "push_subs" table.
+	PushSubsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "endpoint", Type: field.TypeString, Unique: true, Size: 2000},
+		{Name: "key", Type: field.TypeBytes, Size: 65},
+		{Name: "auth", Type: field.TypeBytes, Size: 16},
+		{Name: "lang", Type: field.TypeString, Size: 10, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "session_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// PushSubsTable holds the schema information for the "push_subs" table.
+	PushSubsTable = &schema.Table{
+		Name:       "push_subs",
+		Columns:    PushSubsColumns,
+		PrimaryKey: []*schema.Column{PushSubsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "push_subs_sessions_push_subs",
+				Columns:    []*schema.Column{PushSubsColumns[6]},
+				RefColumns: []*schema.Column{SessionsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "push_subs_users_push_subs",
+				Columns:    []*schema.Column{PushSubsColumns[7]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pushsub_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{PushSubsColumns[7]},
+			},
+			{
+				Name:    "pushsub_session_id",
+				Unique:  false,
+				Columns: []*schema.Column{PushSubsColumns[6]},
+			},
+		},
+	}
 	// ReactionsColumns holds the columns for the "reactions" table.
 	ReactionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2229,6 +2272,7 @@ var (
 		PollVotesTable,
 		PostsTable,
 		PostRevisionsTable,
+		PushSubsTable,
 		ReactionsTable,
 		ReportsTable,
 		SalvagesTable,
@@ -2315,6 +2359,11 @@ func init() {
 	PostsTable.ForeignKeys[0].RefTable = ThreadsTable
 	PostsTable.ForeignKeys[1].RefTable = UsersTable
 	PostRevisionsTable.ForeignKeys[0].RefTable = PostsTable
+	PushSubsTable.ForeignKeys[0].RefTable = SessionsTable
+	PushSubsTable.ForeignKeys[1].RefTable = UsersTable
+	PushSubsTable.Annotation = &entsql.Annotation{
+		Table: "push_subs",
+	}
 	ReactionsTable.ForeignKeys[0].RefTable = PostsTable
 	ReactionsTable.ForeignKeys[1].RefTable = UsersTable
 	ReportsTable.ForeignKeys[0].RefTable = PostsTable

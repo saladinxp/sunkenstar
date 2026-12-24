@@ -80,6 +80,7 @@ func (User) Fields() []ent.Field {
 func (User) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.To("sessions", Session.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("push_subs", PushSub.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("threads", Thread.Type),
 		edge.To("last_posted_threads", Thread.Type),
 		edge.To("posts", Post.Type),

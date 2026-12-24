@@ -63,6 +63,7 @@ type Server struct {
 	previewLimit *limiter // 发帖前的预览（每次要渲染一遍）
 	similarLimit *limiter // 发帖时找相似的帖子
 	readLimit    *limiter // 说看到了第几层
+	pushLimit    *limiter // 开、关、试发推送
 	exportLimit  *limiter // 导出个人数据（按人算，打包要读很多表）
 	codeLimit    *limiter // 两步验证的验证码（按人算）
 	pwLimit      *limiter // 密码连着输错（按账号算）
@@ -79,11 +80,13 @@ type Server struct {
 	hosts  *cache[struct{}, map[string]bool] // 外部图床在哪些网站上（见 imageHosts）
 	covers *coverQueue                       // 后台做列表里的封面：视频封面、图片缩略图
 	hooks  *hookHub                          // 有新帖、有举报时通知别处（见 webhooks.go）
+	push   *pushHub                          // 推送到会员的设备上，见 push.go
 
 	mailNow atomic.Pointer[mailConn]            // 现在用的发信设置，在后台改了就整个换掉（见 mailset.go）
 	siteNow atomic.Pointer[config.SiteSettings] // 站名和默认外观，同 mailNow（见 siteset.go）
 	lights  map[string]theme.Light              // 自带的几套配色白天的颜色（见 look.go 的 light）
 	iconSVG string                              // 默认配色的站标，static/favicon.svg
+	appNow  atomic.Pointer[appIconSet]          // 照站点配色画好的桌面图标
 	iconNow atomic.Pointer[siteIcon]            // 上次给站标换好的颜色，每打开一页都要用
 	confMu  sync.Mutex                          // 在后台改配置文件一次一个：都是读出来改几行再写回去
 	lookMu  sync.Mutex                          // 改外观（颜色、logo、自定义样式）也一次一个：几样存在一起
@@ -184,6 +187,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		oauthLimit:   newLimiter(rate.Every(2*time.Second), 10),
 		previewLimit: newUserLimiter(rate.Every(time.Second), 20),
 		similarLimit: newUserLimiter(rate.Every(time.Second), 20),
+		pushLimit:    newUserLimiter(rate.Every(2*time.Second), 20),
 		readLimit:    newUserLimiter(rate.Every(time.Second), 60),
 		exportLimit:  newLimiter(rate.Every(10*time.Minute), 3),
 		codeLimit:    newLimiter(rate.Every(3*time.Minute), 10),
@@ -198,6 +202,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		hosts:        newCache[struct{}, map[string]bool](sharedTTL, 10, 1),
 		covers:       newCoverQueue(cfg.VideoCovers),
 		hooks:        newHookHub(),
+		push:         newPushHub(),
 		live:         newLiveHub(cfg.LiveMax),
 		stats:        newCache[struct{}, *forum.Stats](sharedTTL, 10, 1),
 		figures:      newCache[string, *forum.Statistics](sharedTTL, 10, len(forum.Spans)),
@@ -301,6 +306,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 	go s.saveVisitsLoop(ctx)
 	go s.sendNotesLoop(ctx)
 	go s.hookLoop(ctx)
+	go s.pushLoop(ctx)
 	go s.searchIndex(ctx)
 	go func() {
 		// 大站数一遍全站要几秒，先数好，不让重启后第一个来的人等。出错不要紧，有人来时会再数。

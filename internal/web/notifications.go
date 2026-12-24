@@ -25,6 +25,17 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	if on, err := s.svc.PushOn(ctx); err != nil {
+		s.serverError(w, r, err)
+		return
+	} else if on {
+		n, err := s.svc.CountPush(ctx, u.ID)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		d.Push = n == 0
+	}
 	if d.Page == 1 {
 		bs, err := s.svc.RecentBadges(ctx, u.ID, newBadgesMax)
 		if err != nil {

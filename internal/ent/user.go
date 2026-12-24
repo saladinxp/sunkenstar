@@ -91,6 +91,8 @@ type User struct {
 type UserEdges struct {
 	// Sessions holds the value of the sessions edge.
 	Sessions []*Session `json:"sessions,omitempty"`
+	// PushSubs holds the value of the push_subs edge.
+	PushSubs []*PushSub `json:"push_subs,omitempty"`
 	// Threads holds the value of the threads edge.
 	Threads []*Thread `json:"threads,omitempty"`
 	// LastPostedThreads holds the value of the last_posted_threads edge.
@@ -179,7 +181,7 @@ type UserEdges struct {
 	MailNote *MailNote `json:"mail_note,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [44]bool
+	loadedTypes [45]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -191,10 +193,19 @@ func (e UserEdges) SessionsOrErr() ([]*Session, error) {
 	return nil, &NotLoadedError{edge: "sessions"}
 }
 
+// PushSubsOrErr returns the PushSubs value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) PushSubsOrErr() ([]*PushSub, error) {
+	if e.loadedTypes[1] {
+		return e.PushSubs, nil
+	}
+	return nil, &NotLoadedError{edge: "push_subs"}
+}
+
 // ThreadsOrErr returns the Threads value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ThreadsOrErr() ([]*Thread, error) {
-	if e.loadedTypes[1] {
+	if e.loadedTypes[2] {
 		return e.Threads, nil
 	}
 	return nil, &NotLoadedError{edge: "threads"}
@@ -203,7 +214,7 @@ func (e UserEdges) ThreadsOrErr() ([]*Thread, error) {
 // LastPostedThreadsOrErr returns the LastPostedThreads value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) LastPostedThreadsOrErr() ([]*Thread, error) {
-	if e.loadedTypes[2] {
+	if e.loadedTypes[3] {
 		return e.LastPostedThreads, nil
 	}
 	return nil, &NotLoadedError{edge: "last_posted_threads"}
@@ -212,7 +223,7 @@ func (e UserEdges) LastPostedThreadsOrErr() ([]*Thread, error) {
 // PostsOrErr returns the Posts value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) PostsOrErr() ([]*Post, error) {
-	if e.loadedTypes[3] {
+	if e.loadedTypes[4] {
 		return e.Posts, nil
 	}
 	return nil, &NotLoadedError{edge: "posts"}
@@ -221,7 +232,7 @@ func (e UserEdges) PostsOrErr() ([]*Post, error) {
 // CommentsOrErr returns the Comments value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) CommentsOrErr() ([]*Comment, error) {
-	if e.loadedTypes[4] {
+	if e.loadedTypes[5] {
 		return e.Comments, nil
 	}
 	return nil, &NotLoadedError{edge: "comments"}
@@ -230,7 +241,7 @@ func (e UserEdges) CommentsOrErr() ([]*Comment, error) {
 // CommentRepliesOrErr returns the CommentReplies value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) CommentRepliesOrErr() ([]*Comment, error) {
-	if e.loadedTypes[5] {
+	if e.loadedTypes[6] {
 		return e.CommentReplies, nil
 	}
 	return nil, &NotLoadedError{edge: "comment_replies"}
@@ -239,7 +250,7 @@ func (e UserEdges) CommentRepliesOrErr() ([]*Comment, error) {
 // ReactionsOrErr returns the Reactions value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ReactionsOrErr() ([]*Reaction, error) {
-	if e.loadedTypes[6] {
+	if e.loadedTypes[7] {
 		return e.Reactions, nil
 	}
 	return nil, &NotLoadedError{edge: "reactions"}
@@ -248,7 +259,7 @@ func (e UserEdges) ReactionsOrErr() ([]*Reaction, error) {
 // PollVotesOrErr returns the PollVotes value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) PollVotesOrErr() ([]*PollVote, error) {
-	if e.loadedTypes[7] {
+	if e.loadedTypes[8] {
 		return e.PollVotes, nil
 	}
 	return nil, &NotLoadedError{edge: "poll_votes"}
@@ -257,7 +268,7 @@ func (e UserEdges) PollVotesOrErr() ([]*PollVote, error) {
 // DrawsOrErr returns the Draws value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) DrawsOrErr() ([]*Draw, error) {
-	if e.loadedTypes[8] {
+	if e.loadedTypes[9] {
 		return e.Draws, nil
 	}
 	return nil, &NotLoadedError{edge: "draws"}
@@ -266,7 +277,7 @@ func (e UserEdges) DrawsOrErr() ([]*Draw, error) {
 // DrawWinsOrErr returns the DrawWins value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) DrawWinsOrErr() ([]*DrawWinner, error) {
-	if e.loadedTypes[9] {
+	if e.loadedTypes[10] {
 		return e.DrawWins, nil
 	}
 	return nil, &NotLoadedError{edge: "draw_wins"}
@@ -275,7 +286,7 @@ func (e UserEdges) DrawWinsOrErr() ([]*DrawWinner, error) {
 // ModLogsOrErr returns the ModLogs value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ModLogsOrErr() ([]*ModLog, error) {
-	if e.loadedTypes[10] {
+	if e.loadedTypes[11] {
 		return e.ModLogs, nil
 	}
 	return nil, &NotLoadedError{edge: "mod_logs"}
@@ -284,7 +295,7 @@ func (e UserEdges) ModLogsOrErr() ([]*ModLog, error) {
 // ReportsOrErr returns the Reports value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ReportsOrErr() ([]*Report, error) {
-	if e.loadedTypes[11] {
+	if e.loadedTypes[12] {
 		return e.Reports, nil
 	}
 	return nil, &NotLoadedError{edge: "reports"}
@@ -293,7 +304,7 @@ func (e UserEdges) ReportsOrErr() ([]*Report, error) {
 // NotificationsOrErr returns the Notifications value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) NotificationsOrErr() ([]*Notification, error) {
-	if e.loadedTypes[12] {
+	if e.loadedTypes[13] {
 		return e.Notifications, nil
 	}
 	return nil, &NotLoadedError{edge: "notifications"}
@@ -302,7 +313,7 @@ func (e UserEdges) NotificationsOrErr() ([]*Notification, error) {
 // NotificationsSentOrErr returns the NotificationsSent value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) NotificationsSentOrErr() ([]*Notification, error) {
-	if e.loadedTypes[13] {
+	if e.loadedTypes[14] {
 		return e.NotificationsSent, nil
 	}
 	return nil, &NotLoadedError{edge: "notifications_sent"}
@@ -311,7 +322,7 @@ func (e UserEdges) NotificationsSentOrErr() ([]*Notification, error) {
 // UploadsOrErr returns the Uploads value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) UploadsOrErr() ([]*Upload, error) {
-	if e.loadedTypes[14] {
+	if e.loadedTypes[15] {
 		return e.Uploads, nil
 	}
 	return nil, &NotLoadedError{edge: "uploads"}
@@ -320,7 +331,7 @@ func (e UserEdges) UploadsOrErr() ([]*Upload, error) {
 // AttachmentsOrErr returns the Attachments value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) AttachmentsOrErr() ([]*Attachment, error) {
-	if e.loadedTypes[15] {
+	if e.loadedTypes[16] {
 		return e.Attachments, nil
 	}
 	return nil, &NotLoadedError{edge: "attachments"}
@@ -329,7 +340,7 @@ func (e UserEdges) AttachmentsOrErr() ([]*Attachment, error) {
 // TokensOrErr returns the Tokens value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) TokensOrErr() ([]*UserToken, error) {
-	if e.loadedTypes[16] {
+	if e.loadedTypes[17] {
 		return e.Tokens, nil
 	}
 	return nil, &NotLoadedError{edge: "tokens"}
@@ -338,7 +349,7 @@ func (e UserEdges) TokensOrErr() ([]*UserToken, error) {
 // CheckinsOrErr returns the Checkins value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) CheckinsOrErr() ([]*Checkin, error) {
-	if e.loadedTypes[17] {
+	if e.loadedTypes[18] {
 		return e.Checkins, nil
 	}
 	return nil, &NotLoadedError{edge: "checkins"}
@@ -347,7 +358,7 @@ func (e UserEdges) CheckinsOrErr() ([]*Checkin, error) {
 // ExpLogsOrErr returns the ExpLogs value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ExpLogsOrErr() ([]*ExpLog, error) {
-	if e.loadedTypes[18] {
+	if e.loadedTypes[19] {
 		return e.ExpLogs, nil
 	}
 	return nil, &NotLoadedError{edge: "exp_logs"}
@@ -356,7 +367,7 @@ func (e UserEdges) ExpLogsOrErr() ([]*ExpLog, error) {
 // PasskeysOrErr returns the Passkeys value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) PasskeysOrErr() ([]*Passkey, error) {
-	if e.loadedTypes[19] {
+	if e.loadedTypes[20] {
 		return e.Passkeys, nil
 	}
 	return nil, &NotLoadedError{edge: "passkeys"}
@@ -367,7 +378,7 @@ func (e UserEdges) PasskeysOrErr() ([]*Passkey, error) {
 func (e UserEdges) TwoFactorOrErr() (*TwoFactor, error) {
 	if e.TwoFactor != nil {
 		return e.TwoFactor, nil
-	} else if e.loadedTypes[20] {
+	} else if e.loadedTypes[21] {
 		return nil, &NotFoundError{label: twofactor.Label}
 	}
 	return nil, &NotLoadedError{edge: "two_factor"}
@@ -376,7 +387,7 @@ func (e UserEdges) TwoFactorOrErr() (*TwoFactor, error) {
 // IdentitiesOrErr returns the Identities value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) IdentitiesOrErr() ([]*Identity, error) {
-	if e.loadedTypes[21] {
+	if e.loadedTypes[22] {
 		return e.Identities, nil
 	}
 	return nil, &NotLoadedError{edge: "identities"}
@@ -385,7 +396,7 @@ func (e UserEdges) IdentitiesOrErr() ([]*Identity, error) {
 // APITokensOrErr returns the APITokens value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) APITokensOrErr() ([]*APIToken, error) {
-	if e.loadedTypes[22] {
+	if e.loadedTypes[23] {
 		return e.APITokens, nil
 	}
 	return nil, &NotLoadedError{edge: "api_tokens"}
@@ -394,7 +405,7 @@ func (e UserEdges) APITokensOrErr() ([]*APIToken, error) {
 // PosterTokensOrErr returns the PosterTokens value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) PosterTokensOrErr() ([]*APIToken, error) {
-	if e.loadedTypes[23] {
+	if e.loadedTypes[24] {
 		return e.PosterTokens, nil
 	}
 	return nil, &NotLoadedError{edge: "poster_tokens"}
@@ -403,7 +414,7 @@ func (e UserEdges) PosterTokensOrErr() ([]*APIToken, error) {
 // BadgesOrErr returns the Badges value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) BadgesOrErr() ([]*UserBadge, error) {
-	if e.loadedTypes[24] {
+	if e.loadedTypes[25] {
 		return e.Badges, nil
 	}
 	return nil, &NotLoadedError{edge: "badges"}
@@ -412,7 +423,7 @@ func (e UserEdges) BadgesOrErr() ([]*UserBadge, error) {
 // BookmarksOrErr returns the Bookmarks value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) BookmarksOrErr() ([]*Bookmark, error) {
-	if e.loadedTypes[25] {
+	if e.loadedTypes[26] {
 		return e.Bookmarks, nil
 	}
 	return nil, &NotLoadedError{edge: "bookmarks"}
@@ -421,7 +432,7 @@ func (e UserEdges) BookmarksOrErr() ([]*Bookmark, error) {
 // CoinLogsOrErr returns the CoinLogs value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) CoinLogsOrErr() ([]*CoinLog, error) {
-	if e.loadedTypes[26] {
+	if e.loadedTypes[27] {
 		return e.CoinLogs, nil
 	}
 	return nil, &NotLoadedError{edge: "coin_logs"}
@@ -430,7 +441,7 @@ func (e UserEdges) CoinLogsOrErr() ([]*CoinLog, error) {
 // TipsSentOrErr returns the TipsSent value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) TipsSentOrErr() ([]*Tip, error) {
-	if e.loadedTypes[27] {
+	if e.loadedTypes[28] {
 		return e.TipsSent, nil
 	}
 	return nil, &NotLoadedError{edge: "tips_sent"}
@@ -439,7 +450,7 @@ func (e UserEdges) TipsSentOrErr() ([]*Tip, error) {
 // TipsReceivedOrErr returns the TipsReceived value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) TipsReceivedOrErr() ([]*Tip, error) {
-	if e.loadedTypes[28] {
+	if e.loadedTypes[29] {
 		return e.TipsReceived, nil
 	}
 	return nil, &NotLoadedError{edge: "tips_received"}
@@ -448,7 +459,7 @@ func (e UserEdges) TipsReceivedOrErr() ([]*Tip, error) {
 // FramesOrErr returns the Frames value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) FramesOrErr() ([]*UserFrame, error) {
-	if e.loadedTypes[29] {
+	if e.loadedTypes[30] {
 		return e.Frames, nil
 	}
 	return nil, &NotLoadedError{edge: "frames"}
@@ -457,7 +468,7 @@ func (e UserEdges) FramesOrErr() ([]*UserFrame, error) {
 // WagerBetsOrErr returns the WagerBets value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) WagerBetsOrErr() ([]*WagerBet, error) {
-	if e.loadedTypes[30] {
+	if e.loadedTypes[31] {
 		return e.WagerBets, nil
 	}
 	return nil, &NotLoadedError{edge: "wager_bets"}
@@ -466,7 +477,7 @@ func (e UserEdges) WagerBetsOrErr() ([]*WagerBet, error) {
 // AnonAliasesOrErr returns the AnonAliases value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) AnonAliasesOrErr() ([]*AnonAlias, error) {
-	if e.loadedTypes[31] {
+	if e.loadedTypes[32] {
 		return e.AnonAliases, nil
 	}
 	return nil, &NotLoadedError{edge: "anon_aliases"}
@@ -475,7 +486,7 @@ func (e UserEdges) AnonAliasesOrErr() ([]*AnonAlias, error) {
 // ConversationsAOrErr returns the ConversationsA value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ConversationsAOrErr() ([]*Conversation, error) {
-	if e.loadedTypes[32] {
+	if e.loadedTypes[33] {
 		return e.ConversationsA, nil
 	}
 	return nil, &NotLoadedError{edge: "conversations_a"}
@@ -484,7 +495,7 @@ func (e UserEdges) ConversationsAOrErr() ([]*Conversation, error) {
 // ConversationsBOrErr returns the ConversationsB value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ConversationsBOrErr() ([]*Conversation, error) {
-	if e.loadedTypes[33] {
+	if e.loadedTypes[34] {
 		return e.ConversationsB, nil
 	}
 	return nil, &NotLoadedError{edge: "conversations_b"}
@@ -493,7 +504,7 @@ func (e UserEdges) ConversationsBOrErr() ([]*Conversation, error) {
 // MessagesOrErr returns the Messages value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) MessagesOrErr() ([]*Message, error) {
-	if e.loadedTypes[34] {
+	if e.loadedTypes[35] {
 		return e.Messages, nil
 	}
 	return nil, &NotLoadedError{edge: "messages"}
@@ -502,7 +513,7 @@ func (e UserEdges) MessagesOrErr() ([]*Message, error) {
 // WatchesOrErr returns the Watches value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) WatchesOrErr() ([]*ThreadWatch, error) {
-	if e.loadedTypes[35] {
+	if e.loadedTypes[36] {
 		return e.Watches, nil
 	}
 	return nil, &NotLoadedError{edge: "watches"}
@@ -511,7 +522,7 @@ func (e UserEdges) WatchesOrErr() ([]*ThreadWatch, error) {
 // ReadsOrErr returns the Reads value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ReadsOrErr() ([]*ThreadRead, error) {
-	if e.loadedTypes[36] {
+	if e.loadedTypes[37] {
 		return e.Reads, nil
 	}
 	return nil, &NotLoadedError{edge: "reads"}
@@ -520,7 +531,7 @@ func (e UserEdges) ReadsOrErr() ([]*ThreadRead, error) {
 // FollowingOrErr returns the Following value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) FollowingOrErr() ([]*Follow, error) {
-	if e.loadedTypes[37] {
+	if e.loadedTypes[38] {
 		return e.Following, nil
 	}
 	return nil, &NotLoadedError{edge: "following"}
@@ -529,7 +540,7 @@ func (e UserEdges) FollowingOrErr() ([]*Follow, error) {
 // FollowersOrErr returns the Followers value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) FollowersOrErr() ([]*Follow, error) {
-	if e.loadedTypes[38] {
+	if e.loadedTypes[39] {
 		return e.Followers, nil
 	}
 	return nil, &NotLoadedError{edge: "followers"}
@@ -538,7 +549,7 @@ func (e UserEdges) FollowersOrErr() ([]*Follow, error) {
 // BlockingOrErr returns the Blocking value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) BlockingOrErr() ([]*Block, error) {
-	if e.loadedTypes[39] {
+	if e.loadedTypes[40] {
 		return e.Blocking, nil
 	}
 	return nil, &NotLoadedError{edge: "blocking"}
@@ -547,7 +558,7 @@ func (e UserEdges) BlockingOrErr() ([]*Block, error) {
 // BlockedByOrErr returns the BlockedBy value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) BlockedByOrErr() ([]*Block, error) {
-	if e.loadedTypes[40] {
+	if e.loadedTypes[41] {
 		return e.BlockedBy, nil
 	}
 	return nil, &NotLoadedError{edge: "blocked_by"}
@@ -556,7 +567,7 @@ func (e UserEdges) BlockedByOrErr() ([]*Block, error) {
 // InvitesOrErr returns the Invites value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) InvitesOrErr() ([]*Invite, error) {
-	if e.loadedTypes[41] {
+	if e.loadedTypes[42] {
 		return e.Invites, nil
 	}
 	return nil, &NotLoadedError{edge: "invites"}
@@ -565,7 +576,7 @@ func (e UserEdges) InvitesOrErr() ([]*Invite, error) {
 // HeldPostsOrErr returns the HeldPosts value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) HeldPostsOrErr() ([]*HeldPost, error) {
-	if e.loadedTypes[42] {
+	if e.loadedTypes[43] {
 		return e.HeldPosts, nil
 	}
 	return nil, &NotLoadedError{edge: "held_posts"}
@@ -576,7 +587,7 @@ func (e UserEdges) HeldPostsOrErr() ([]*HeldPost, error) {
 func (e UserEdges) MailNoteOrErr() (*MailNote, error) {
 	if e.MailNote != nil {
 		return e.MailNote, nil
-	} else if e.loadedTypes[43] {
+	} else if e.loadedTypes[44] {
 		return nil, &NotFoundError{label: mailnote.Label}
 	}
 	return nil, &NotLoadedError{edge: "mail_note"}
@@ -826,6 +837,11 @@ func (_m *User) Value(name string) (ent.Value, error) {
 // QuerySessions queries the "sessions" edge of the User entity.
 func (_m *User) QuerySessions() *SessionQuery {
 	return NewUserClient(_m.config).QuerySessions(_m)
+}
+
+// QueryPushSubs queries the "push_subs" edge of the User entity.
+func (_m *User) QueryPushSubs() *PushSubQuery {
+	return NewUserClient(_m.config).QueryPushSubs(_m)
 }
 
 // QueryThreads queries the "threads" edge of the User entity.

@@ -1971,6 +1971,93 @@
     });
   }
 
+  // ---- 装到桌面、推送 ----
+  // 后台脚本（sw.js）只在开推送、或者从桌面图标打开时才装，平时看帖的人用不着它。
+  var installed = navigator.standalone === true || !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  function sw() {
+    return navigator.serviceWorker.register(site("/sw.js?lang=" + document.documentElement.lang), { scope: site("/") }).then(function () { return navigator.serviceWorker.ready; });
+  }
+  if (installed && "serviceWorker" in navigator) sw().catch(function () { /* 没有它也能用 */ });
+  // 装到桌面的，图标上的数字跟着铃铛和信封走。
+  if (installed && navigator.setAppBadge) (function () {
+    var last = -1;
+    function count() {
+      var n = 0;
+      document.querySelectorAll(".bell-count").forEach(function (x) { n += parseInt(x.textContent, 10) || 0; });
+      if (n === last) return;
+      last = n;
+      (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(function () { });
+    }
+    count();
+    document.addEventListener("htmx:afterSettle", count);
+  })();
+  (function () {
+    var box = $("[data-push]");
+    if (!box) return;
+    var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var state = $(".push-state", box), sub = null;
+    var btn = function (k) { return $("[data-push-do=" + k + "]", box); };
+    var say = function (t) { state.textContent = box.getAttribute("data-t-" + t) || t; };
+    function show(k, err) {
+      box.setAttribute("data-state", k);
+      say(err || k);
+      btn("on").hidden = k !== "off";
+      btn("off").hidden = btn("test").hidden = k !== "on";
+    }
+    function post(what, s) {
+      return fetch(site("/push/" + what), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(s) })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (!d.ok) throw { say: d.error }; return d; });
+    }
+    var key = b64url.dec(box.getAttribute("data-push"));
+    // 数据库换过、密钥变了的，以前开的那个用不了，要重新开。
+    function same(s) {
+      var k = s.options && s.options.applicationServerKey;
+      return !k || b64url.enc(k) === box.getAttribute("data-push");
+    }
+    if (!window.isSecureContext) { show("http"); return; }
+    if (!("serviceWorker" in navigator) || !window.PushManager || !window.Notification) { show(ios && !installed ? "ios" : "none"); return; }
+    if (Notification.permission === "denied") { show("denied"); return; }
+    say("wait");
+    navigator.serviceWorker.getRegistration(site("/")).then(function (reg) { return reg ? reg.pushManager.getSubscription() : null; }).then(function (s) {
+      if (!s || !same(s)) return show("off");
+      sub = s;
+      return post("check", s).then(function (d) { show(d.on ? "on" : "off"); });
+    }).catch(function () { show("off"); });
+    function busy(b) { box.querySelectorAll("button").forEach(function (x) { x.disabled = b; }); }
+    btn("on").addEventListener("click", function () {
+      busy(true);
+      say("wait");
+      Notification.requestPermission().then(function (p) {
+        if (p !== "granted") { show(p === "denied" ? "denied" : "off"); return; }
+        return sw().then(function (reg) {
+          return reg.pushManager.getSubscription().then(function (s) {
+            if (s && same(s)) return s;
+            return Promise.resolve(s && s.unsubscribe()).then(function () {
+              return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).catch(function (e) { throw { say: e.name === "AbortError" ? "blocked" : "fail" }; });
+            });
+          });
+        }).then(function (s) { sub = s; return post("on", s); }).then(function () { show("on"); });
+      }).catch(function (e) { show("off", e.say || "fail"); }).then(function () { busy(false); });
+    });
+    btn("off").addEventListener("click", function () {
+      busy(true);
+      post("off", sub).then(function () { return sub.unsubscribe(); }).then(function () { sub = null; show("off"); })
+        .catch(function (e) { say(e.say || "fail"); }).then(function () { busy(false); });
+    });
+    btn("test").addEventListener("click", function () {
+      busy(true);
+      post("test", sub).then(function () { say("sent"); }).catch(function (e) { say(e.say || "fail"); }).then(function () { busy(false); });
+    });
+  })();
+  (function () {
+    var b = $("[data-install]"), ask = null;
+    if (!b) return;
+    if (installed) { $("#install").hidden = true; return; }
+    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); ask = e; b.hidden = false; });
+    b.addEventListener("click", function () { if (ask) { ask.prompt(); ask = null; b.hidden = true; } });
+  })();
+
   // ---- 私信对话页 ----
   // 新消息（自己发的、推送来了去取的）追加在后面，"更早的消息"插在前面。每次换完整理一遍：去掉重复的
   // （发送和推送可能同时取到同一条），乱了序时按 ID 排好；日子分隔线和时间换成访客自己的时区；

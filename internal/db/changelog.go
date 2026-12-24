@@ -16,6 +16,7 @@ import (
 var skipChangeLog = map[string]bool{
 	ent.TypeChangeLog:    true,
 	ent.TypeSession:      true,
+	ent.TypePushSub:      true, // 跟着会话走的
 	ent.TypeUserToken:    true,
 	ent.TypeNotification: true,
 	ent.TypeThreadView:   true,

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/user"
 	"time"
@@ -100,6 +101,21 @@ func (_c *SessionCreate) SetNillableCreatedAt(v *time.Time) *SessionCreate {
 // SetUser sets the "user" edge to the User entity.
 func (_c *SessionCreate) SetUser(v *User) *SessionCreate {
 	return _c.SetUserID(v.ID)
+}
+
+// AddPushSubIDs adds the "push_subs" edge to the PushSub entity by IDs.
+func (_c *SessionCreate) AddPushSubIDs(ids ...int) *SessionCreate {
+	_c.mutation.AddPushSubIDs(ids...)
+	return _c
+}
+
+// AddPushSubs adds the "push_subs" edges to the PushSub entity.
+func (_c *SessionCreate) AddPushSubs(v ...*PushSub) *SessionCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPushSubIDs(ids...)
 }
 
 // Mutation returns the SessionMutation object of the builder.
@@ -255,6 +271,22 @@ func (_c *SessionCreate) createSpec() (*Session, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.UserID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PushSubsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   session.PushSubsTable,
+			Columns: []string{session.PushSubsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pushsub.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

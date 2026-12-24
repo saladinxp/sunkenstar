@@ -386,6 +386,21 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		}
 		d.NoticeMail = set.On
 	}
+	if on, err := s.svc.PushOn(ctx); err != nil {
+		s.serverError(w, r, err)
+		return
+	} else if on {
+		keys, err := s.svc.PushKeys(ctx)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		if d.PushCount, err = s.svc.CountPush(ctx, u.ID); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		d.PushKey = keys.Public()
+	}
 	d.PasskeyOK = s.webAuthn(r) != nil
 	d.HasPassword = u.PasswordHash != ""
 	d.MaxPasskeys = forum.MaxPasskeys

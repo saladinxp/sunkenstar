@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"sunkenstar/internal/config"
-	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/mail"
@@ -125,6 +124,9 @@ type MailData struct {
 
 	Notes    MailNotesForm // 提醒邮件
 	NotesErr string
+
+	PushOn    bool // 推送开着
+	PushCount int  // 全站几台设备开着推送
 }
 
 // MailNotesForm 是后台的"提醒邮件"。
@@ -162,11 +164,7 @@ func NoteLines(ctx context.Context, n *forum.MailNote) []string {
 	var out []string
 	for _, x := range n.Items {
 		t := x.Edges.Post.Edges.Thread
-		name := who(ctx, t, x.Edges.Actor).Name
-		if x.Kind == notification.KindApproved {
-			name = i18n.T(ctx, "review.notif_who") // 不说是哪个版主
-		}
-		out = append(out, i18n.T(ctx, "mail.note.line", name, i18n.T(ctx, notifKindKey(x)), t.Title))
+		out = append(out, i18n.T(ctx, "mail.note.line", notifWho(ctx, x), i18n.T(ctx, notifKindKey(x)), t.Title))
 	}
 	for _, u := range n.Chats {
 		out = append(out, i18n.T(ctx, "mail.note.dm", who(ctx, nil, u).Name))

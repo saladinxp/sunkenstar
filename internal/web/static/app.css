@@ -3245,6 +3245,20 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 
 /* 个人主页上的"发私信"、设置页的"私信"一节 */
 .dm-btn { display: inline-flex; align-items: center; gap: 6px; }
+/* 推送和装到桌面 */
+.push-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); }
+.push-state { flex: 1 1 240px; margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.7; }
+.push-box[data-state="on"] { border-color: color-mix(in srgb, var(--p-green) 45%, var(--line)); background: color-mix(in srgb, var(--p-green) 7%, var(--card)); }
+.push-box[data-state="on"] .push-state { color: var(--ink); }
+.push-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.push-btns:not(:has(button:not([hidden]))) { display: none; }
+.push-install { margin-top: 20px; font-size: 14px; line-height: 1.75; }
+.push-install h3 { margin: 0 0 4px; font-size: 15px; }
+.push-install p { margin: 0 0 10px; color: var(--ink-2); }
+.push-install ul { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; color: var(--ink-2); font-size: 13.5px; list-style: none; }
+.push-install b { color: var(--ink); }
+.notif-push { margin: 16px 0 0; color: var(--ink-3); font-size: 13px; text-align: center; }
+.notif-push a { color: var(--accent-ink, var(--accent)); }
 .dm-pref { display: grid; gap: 10px; }
 .dm-pref-opt { align-items: flex-start; gap: 10px; padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .dm-pref-opt:has(input:checked) { border-color: var(--accent-line); background: var(--accent-soft); }
@@ -4427,8 +4441,8 @@ a.post-edited:hover { color: var(--accent); }
 .held-bar { border-bottom-color: color-mix(in srgb, var(--p-gold) 35%, transparent); background: color-mix(in srgb, var(--p-gold) 9%, var(--bg)); }
 .held-bar a { margin-left: 4px; color: var(--accent); font-weight: 600; white-space: nowrap; }
 .held-callout { border-color: color-mix(in srgb, var(--p-blue) 35%, var(--line)); background: color-mix(in srgb, var(--p-blue) 6%, var(--card)); }
-.notif-moved { display: grid; place-items: center; background: var(--soft); color: var(--ink-2); }
-.notif-moved svg { width: 18px; height: 18px; }
+.av.notif-moved { display: grid; place-items: center; background: var(--soft); color: var(--ink-2); }
+.av.notif-moved svg { width: 18px; height: 18px; }
 .notif-ok { display: grid; place-items: center; background: color-mix(in srgb, var(--p-green) 15%, var(--card)); color: color-mix(in srgb, var(--p-green) 85%, var(--ink)); }
 .notif-ok .held-glyph { width: 18px; height: 18px; }
 @media (max-width: 760px) {

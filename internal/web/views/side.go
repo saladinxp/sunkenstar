@@ -180,7 +180,7 @@ func SettingsTabOf(sec string) SettingsTab {
 		return SetLogin
 	case "twofactor", "devices":
 		return SetSecurity
-	case "privacy", "notice", "blocked":
+	case "privacy", "push", "notice", "blocked":
 		return SetPrivacy
 	case "data", "delete":
 		return SetData
@@ -252,6 +252,13 @@ func (d SettingsData) rows(ctx context.Context, p Page) []settingsRow {
 		settingsRow{Icon: deviceIcon(false, 18), Label: t("device.heading"), Text: t("settings.devices", len(d.Devices)+d.MoreDevices), URL: settingsURL("devices")},
 		settingsRow{Icon: envelopeIcon(17), Label: t("settings.dm_heading"), Text: pick(p.User.DmOpen, t("settings.dm_open"), t("settings.dm_closed")), URL: settingsURL("privacy")},
 	)
+	if d.PushKey != "" {
+		text := t("push.row_off")
+		if d.PushCount > 0 {
+			text = t("push.row_on", d.PushCount)
+		}
+		out = append(out, settingsRow{Icon: phoneIcon(18), Label: t("push.heading"), Text: text, URL: settingsURL("push")})
+	}
 	if d.NoticeMail {
 		out = append(out, settingsRow{Icon: bellIcon(17), Label: t("note.heading"), Text: pick(p.User.NoticeMail, t("note.row_on"), t("note.row_off")), URL: settingsURL("notice")})
 	}

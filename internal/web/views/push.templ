@@ -1,0 +1,48 @@
+package views
+
+import "sunkenstar/internal/i18n"
+
+// settingsPush 是"推送"一节：在这台设备上开、关，试发一条，和怎么装到桌面。
+// 能不能开、开着没有要问浏览器，由 app.js 换掉那句话、亮出该有的按钮。
+templ settingsPush(d SettingsData) {
+	<section class="card settings-sec" id="push">
+		<header class="settings-head">
+			<h2>
+				@phoneIcon(18)
+				{ i18n.T(ctx, "push.heading") }
+			</h2>
+			<p>{ i18n.T(ctx, "push.intro") }</p>
+		</header>
+		<div
+			class="push-box"
+			data-push={ d.PushKey }
+			data-t-on={ i18n.T(ctx, "push.on") }
+			data-t-off={ i18n.T(ctx, "push.off") }
+			data-t-wait={ i18n.T(ctx, "push.wait") }
+			data-t-denied={ i18n.T(ctx, "push.denied") }
+			data-t-none={ i18n.T(ctx, "push.none") }
+			data-t-ios={ i18n.T(ctx, "push.ios") }
+			data-t-http={ i18n.T(ctx, "push.http") }
+			data-t-blocked={ i18n.T(ctx, "push.blocked") }
+			data-t-fail={ i18n.T(ctx, "err.push_fail") }
+			data-t-sent={ i18n.T(ctx, "push.sent") }
+		>
+			<p class="push-state" role="status" aria-live="polite">{ i18n.T(ctx, "push.js") }</p>
+			<span class="push-btns">
+				<button class="btn btn-primary" type="button" data-push-do="on" hidden>{ i18n.T(ctx, "push.do_on") }</button>
+				<button class="btn" type="button" data-push-do="test" hidden>{ i18n.T(ctx, "push.do_test") }</button>
+				<button class="btn btn-ghost" type="button" data-push-do="off" hidden>{ i18n.T(ctx, "push.do_off") }</button>
+			</span>
+		</div>
+		<div class="push-install" id="install">
+			<h3>{ i18n.T(ctx, "pwa.heading") }</h3>
+			<p>{ i18n.T(ctx, "pwa.intro") }</p>
+			<button class="btn" type="button" data-install hidden>{ i18n.T(ctx, "pwa.do") }</button>
+			<ul>
+				<li><b>iPhone、iPad</b>{ i18n.T(ctx, "pwa.ios") }</li>
+				<li><b>{ i18n.T(ctx, "pwa.android") }</b>{ i18n.T(ctx, "pwa.android_how") }</li>
+				<li><b>{ i18n.T(ctx, "pwa.pc") }</b>{ i18n.T(ctx, "pwa.pc_how") }</li>
+			</ul>
+		</div>
+	</section>
+}

@@ -29,6 +29,7 @@ import (
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/pushsub"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
@@ -473,6 +474,21 @@ func (_c *UserCreate) AddSessions(v ...*Session) *UserCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddSessionIDs(ids...)
+}
+
+// AddPushSubIDs adds the "push_subs" edge to the PushSub entity by IDs.
+func (_c *UserCreate) AddPushSubIDs(ids ...int) *UserCreate {
+	_c.mutation.AddPushSubIDs(ids...)
+	return _c
+}
+
+// AddPushSubs adds the "push_subs" edges to the PushSub entity.
+func (_c *UserCreate) AddPushSubs(v ...*PushSub) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPushSubIDs(ids...)
 }
 
 // AddThreadIDs adds the "threads" edge to the Thread entity by IDs.
@@ -1537,6 +1553,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(session.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PushSubsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PushSubsTable,
+			Columns: []string{user.PushSubsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pushsub.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

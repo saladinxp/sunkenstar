@@ -951,6 +951,17 @@ var english = map[string]string{
 	"退订了提醒邮件":    "Unsubscribed from notification emails",
 	"管理员改了提醒邮件":  "An admin changed the notification emails",
 
+	// internal/web/push.go
+	"推送失败":      "Sending push notifications failed",
+	"有一台设备没推到":  "A push notification didn't reach one device",
+	"试发的推送没发出去": "A test push notification wasn't sent",
+	"推送：处理失败":   "Push notifications: handling a request failed",
+	"管理员改了推送":   "An admin changed push notifications",
+
+	// internal/webpush/webpush.go
+	"%s 回了 %d：%s":   "%s answered %d: %s",
+	"推送的内容太长：%d 字节": "The push message is too long: %d bytes",
+
 	// internal/web/mailset.go
 	"保存邮件设置失败":  "Saving the email settings failed",
 	"管理员改了邮件设置": "An admin changed the email settings",

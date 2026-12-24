@@ -105,6 +105,9 @@ type Post func(*sql.Selector)
 // PostRevision is the predicate function for postrevision builders.
 type PostRevision func(*sql.Selector)
 
+// PushSub is the predicate function for pushsub builders.
+type PushSub func(*sql.Selector)
+
 // Reaction is the predicate function for reaction builders.
 type Reaction func(*sql.Selector)
 

@@ -49,6 +49,7 @@ templ MailAdminPage(p Page, d MailData) {
 				if d.On {
 					@mailNotes(d)
 				}
+				@pushAdmin(d)
 				if d.On && len(d.Locked) == 0 {
 					<details class="tf-more">
 						<summary>{ i18n.T(ctx, "mail.off_title") }</summary>
@@ -61,6 +62,30 @@ templ MailAdminPage(p Page, d MailData) {
 			</div>
 		</div>
 	}
+}
+
+// pushAdmin 是推送的开关。
+templ pushAdmin(d MailData) {
+	<form method="post" action="/admin/mail/push#push" class="card mail-form note-form" id="push" data-once>
+		<h2>{ i18n.T(ctx, "push.heading") }</h2>
+		<p class="hint">{ i18n.T(ctx, "push.admin_intro") }</p>
+		if d.Done == "push" {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+		}
+		<label class="check mail-verify">
+			<input type="checkbox" name="on" value="1" checked?={ d.PushOn }/>
+			<span>
+				<b>{ i18n.T(ctx, "push.admin_on") }</b>
+				<span class="hint">{ i18n.T(ctx, "push.admin_rules") }</span>
+			</span>
+		</label>
+		<div class="form-actions">
+			<p class="hint">{ i18n.T(ctx, "push.admin_count", d.PushCount) }</p>
+			<span class="mail-btns">
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+			</span>
+		</div>
+	</form>
 }
 
 // mailNotes 是提醒邮件的开关和一天最多几封。
