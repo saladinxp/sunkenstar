@@ -49,6 +49,8 @@ type Service struct {
 	VerifyEmail atomic.Bool
 	// AIOn 表示后台接了 AI，新人发的帖子要排队让它看（见 aicheck.go）。网页层启动时、后台改设置时设。
 	AIOn atomic.Bool
+	// BuiltinTopics 是自带的每日话题，后台没写过话题时用它。网页层启动时设，用站点的语言；空着就是没有。
+	BuiltinTopics func() []string
 	// Loc 是站点时区，签到和"每天的经验上限"按它换日。为空时用服务器的时区。
 	Loc  *time.Location
 	zone atomic.Pointer[time.Location] // 后台换过的时区，比 Loc 优先

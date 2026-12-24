@@ -77,6 +77,7 @@ type ExpertEntry struct {
 type BestPost struct {
 	Post      *ent.Post
 	Reactions int
+	Days      int // 首页的今日最佳用：是最近几天里最好的
 }
 
 // Rankings 是一个时间段的排行榜。
@@ -291,11 +292,21 @@ func (s *Service) countBest(ctx context.Context, since time.Time, limit int, hid
 	return rows, err
 }
 
-// TodayBest 是首页的"今日最佳"：最近 24 小时里收到别人回应最多的一层楼，没有时返回 nil。
+// bestDays 是首页的今日最佳往前找几天：人少的站一天里常常没人点回应，往前找，找到了就停。
+var bestDays = []int{1, 7, 30}
+
+// TodayBest 是首页的"今日最佳"：最近 24 小时里收到别人回应最多的一层楼。24 小时里没有就看最近一周、
+// 一个月的（Days 写着是几天的），都没有时返回 nil。
 func (s *Service) TodayBest(ctx context.Context) (*BestPost, error) {
-	best, err := s.BestSince(ctx, s.Now().Add(-24*time.Hour), 1)
-	if err != nil || len(best) == 0 {
-		return nil, err
+	for _, days := range bestDays {
+		best, err := s.BestSince(ctx, s.Now().Add(-time.Duration(days)*24*time.Hour), 1)
+		if err != nil {
+			return nil, err
+		}
+		if len(best) > 0 {
+			best[0].Days = days
+			return &best[0], nil
+		}
 	}
-	return &best[0], nil
+	return nil, nil
 }

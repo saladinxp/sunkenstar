@@ -49,6 +49,11 @@ func (s *Server) cachedRankings(ctx context.Context, p forum.Period) (*forum.Ran
 	})
 }
 
+// builtinTopics 是自带的每日话题，用站点的语言，没在后台写过话题的站用它。
+func (s *Server) builtinTopics() []string {
+	return forum.TopicLines(i18n.T(i18n.WithLang(context.Background(), s.ext().cfg.Lang), "topics.default"))
+}
+
 // cachedToday 是首页顶上的"今日看点"：今天的话题（带今天的几个话题帖）、最近 24 小时的最佳楼层和今日沉星。
 // 三样都没有时返回 nil，首页不显示这一块。过了零点马上换成新的一天。
 func (s *Server) cachedToday(ctx context.Context) (*views.TodayData, error) {
@@ -191,12 +196,12 @@ func (s *Server) topicsSave(w http.ResponseWriter, r *http.Request) {
 // topicsForm 是后台"每日话题"区块的初始内容。
 func (s *Server) topicsForm(ctx context.Context) views.TopicsForm {
 	var f views.TopicsForm
-	ts, err := s.svc.DailyTopics(ctx)
+	ts, own, err := s.svc.DailyTopics(ctx)
 	if err != nil {
 		s.log.Error("读每日话题失败", "err", err)
 		return f
 	}
-	f.Text, f.Count = strings.Join(ts, "\n"), len(ts)
+	f.Text, f.Count, f.Own = strings.Join(ts, "\n"), len(ts), own
 	if f.Today, f.HasToday, err = s.svc.TodayTopic(ctx); err != nil {
 		s.log.Error("读今日话题失败", "err", err)
 	}

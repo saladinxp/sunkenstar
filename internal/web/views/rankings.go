@@ -7,6 +7,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/a-h/templ"
+
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -38,9 +40,26 @@ func (d *TodayData) whale() bool {
 type TopicsForm struct {
 	Text     string
 	Count    int
+	Own      bool // 是后台写的，不是自带的
 	Today    forum.Topic
 	HasToday bool
 	Errors   map[string]string
+}
+
+// bestTitle 是最佳楼层那张卡的标题：最近 24 小时里没有、往前找的，不能还叫"今日"。
+func bestTitle(days int) string {
+	if days > 1 {
+		return "today.best_recent"
+	}
+	return "today.best"
+}
+
+// bestMore 是那张卡右上角的"排行榜"：去看得到它的那个时间段。
+func bestMore(days int) templ.SafeURL {
+	if days > 1 { // "本周"从周一算起，前几天的不一定在里面，本月的多半在
+		return templ.SafeURL(topURL(forum.PeriodMonth))
+	}
+	return templ.SafeURL(topURL(forum.PeriodDay))
 }
 
 // topURL 是排行榜某个时间段的地址，本周是默认的，不带参数。

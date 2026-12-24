@@ -138,6 +138,20 @@ func TestRankings(t *testing.T) {
 		if err != nil || best == nil || best.Post.ID != p.ID {
 			t.Fatalf("首页的今日最佳：%+v %v", best, err)
 		}
+		if best.Days != 1 {
+			t.Fatalf("今天就有，不用往前找：%d", best.Days)
+		}
+		// 过了三天没人再点：往前找一周的；再过两周：找一个月的；再久就没有了。
+		now := s.Now
+		for _, x := range [][2]int{{3, 7}, {15, 30}, {60, 0}} {
+			later := now().AddDate(0, 0, x[0])
+			s.Now = func() time.Time { return later }
+			got, err := s.TodayBest(ctx)
+			if err != nil || (got == nil) != (x[1] == 0) || got != nil && got.Days != x[1] {
+				t.Fatalf("过了 %d 天的最佳：%+v %v", x[0], got, err)
+			}
+		}
+		s.Now = now
 
 		// 达人：和经验流水对得上，多的在前。
 		for _, r := range []*forum.Rankings{day, week, month} {
@@ -197,7 +211,14 @@ func TestDailyTopics(t *testing.T) {
 		boards, _ := s.Boards(ctx)
 
 		if _, ok, err := s.TodayTopic(ctx); ok || err != nil {
-			t.Fatalf("没写话题时没有今日话题：%v", err)
+			t.Fatalf("没写话题、也没有自带的，就没有今日话题：%v", err)
+		}
+		s.BuiltinTopics = func() []string { return []string{"自带的话题"} }
+		if tp, ok, err := s.TodayTopic(ctx); !ok || tp.Text != "自带的话题" || err != nil {
+			t.Fatalf("没写过话题时用自带的：%+v %v", tp, err)
+		}
+		if ts, own, err := s.DailyTopics(ctx); len(ts) != 1 || own || err != nil {
+			t.Fatalf("自带的不算后台写的：%v %v %v", ts, own, err)
 		}
 		topics := forum.TopicLines("  你最近在追什么剧？\n\n周末去哪儿了  \n你最近在追什么剧？\n第一份工作是什么")
 		if len(topics) != 3 || topics[1] != "周末去哪儿了" {
@@ -261,7 +282,10 @@ func TestDailyTopics(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, ok, _ := s.TodayTopic(ctx); ok {
-			t.Fatal("清空以后没有今日话题")
+			t.Fatal("清空以后没有今日话题，自带的也不用")
+		}
+		if ts, own, _ := s.DailyTopics(ctx); len(ts) != 0 || !own {
+			t.Fatalf("清空是后台定的：%v %v", ts, own)
 		}
 	})
 }

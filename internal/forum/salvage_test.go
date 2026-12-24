@@ -38,6 +38,7 @@ func TestTodaySalvage(t *testing.T) {
 		good := mk(alice, "沉下去的好帖子")  // 收藏 2 次、回复 1 条：3*2+1 = 7 分
 		better := mk(bob, "更好的帖子")    // 收藏 2 次、表态 1 个、回复 1 条：9 分
 		weak := mk(alice, "没什么人看的帖子") // 回复 1 条：1 分
+		mk(alice, "没人理过的帖子")          // 0 分，放宽了也不捞
 		pinned := mk(admin, "置顶的帖子")
 		for _, th := range []*ent.Thread{good, better, weak, pinned} {
 			if _, err := s.Reply(ctx, admin, th.ID, "顶", 0); err != nil {
@@ -62,8 +63,8 @@ func TestTodaySalvage(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		// 还没沉够 7 天：今天不捞。
-		clock = start.AddDate(0, 0, forum.SalvageSunkDays-1)
+		// 刚沉下去两天，放宽了也不够：今天不捞。
+		clock = start.AddDate(0, 0, forum.SalvageLooseDays-1)
 		if got, err := s.TodaySalvage(ctx); err != nil || got != nil {
 			t.Fatalf("还没沉下去就不该捞：%v %v", got, err)
 		}
@@ -115,17 +116,22 @@ func TestTodaySalvage(t *testing.T) {
 			t.Fatalf("没捞过的应为空，得到 %q", day)
 		}
 
-		// 第二天：捞过的一年里不再捞，轮到 good；weak 分数不够，永远轮不到。
+		// 第二天：捞过的一年里不再捞，轮到 good。没有够 6 分的了，第三天放宽，轮到只有一条回复的 weak；
+		// 再往后只剩置顶的和没人理过的，不捞。
 		clock = clock.AddDate(0, 0, 1)
 		if got, _ := s.TodaySalvage(ctx); got == nil || got.Thread.ID != good.ID {
 			t.Fatalf("第二天应捞 good：%+v", got)
 		}
 		clock = clock.AddDate(0, 0, 1)
+		if got, _ := s.TodaySalvage(ctx); got == nil || got.Thread.ID != weak.ID || got.Score != 1 {
+			t.Fatalf("没有够 6 分的时候放宽，应捞 weak：%+v", got)
+		}
+		clock = clock.AddDate(0, 0, 1)
 		if got, _ := s.TodaySalvage(ctx); got != nil {
-			t.Fatalf("没有够格的帖子时不捞：%+v", got)
+			t.Fatalf("没人理过的帖子不捞：%+v", got)
 		}
 		recent, err := s.RecentSalvaged(ctx, forum.RecentSalvages)
-		if err != nil || len(recent) != 2 || recent[0].Thread.ID != good.ID || recent[1].Thread.ID != better.ID {
+		if err != nil || len(recent) != 3 || recent[0].Thread.ID != weak.ID || recent[1].Thread.ID != good.ID || recent[2].Thread.ID != better.ID {
 			t.Fatalf("往日沉星：%v %v", recent, err)
 		}
 
@@ -160,4 +166,69 @@ func hasBadgeKey(bs []forum.EarnedBadge, key string) bool {
 		}
 	}
 	return false
+}
+
+// 新站、人少的站凑不够 6 分、7 天：放宽到 3 天，有人理过的、加过精华的、管理员和版主发的都算；
+// 有够格的时候还是照老规矩挑，不会被刚沉下去的抢了。
+func TestLooseSalvage(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		alice, bob := register(t, s, "alice"), register(t, s, "bob")
+		start := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+		clock := start
+		s.Now, s.Loc = func() time.Time { return clock }, time.UTC
+		mk := func(u *ent.User, title string) *ent.Thread {
+			t.Helper()
+			th, err := s.CreateThread(ctx, u, b.ID, title, "正文："+title)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return th
+		}
+		pick := func(want *ent.Thread, why string) {
+			t.Helper()
+			got, err := s.TodaySalvage(ctx)
+			if err != nil || (got == nil) != (want == nil) || got != nil && got.Thread.ID != want.ID {
+				t.Fatalf("%s：%+v %v", why, got, err)
+			}
+			clock = clock.AddDate(0, 0, 1)
+		}
+		mk(bob, "新人发的广告，没人理")
+		staff := mk(admin, "站长发的，还没人看见")
+		clock = clock.Add(time.Minute)
+		star := mk(alice, "加过精华的")
+		if _, err := s.SetFeatured(ctx, admin, star.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		liked := mk(alice, "有一个人点过表态的")
+		op, _ := s.PostAt(ctx, liked.ID, 1)
+		if _, err := s.ToggleReaction(ctx, bob, op.ID, "👍"); err != nil {
+			t.Fatal(err)
+		}
+
+		clock = start.AddDate(0, 0, forum.SalvageLooseDays).Add(30 * time.Second)
+		pick(staff, "整三天的只有站长那个（别的晚一分钟）")
+		pick(liked, "有人理过的在前")
+		pick(star, "精华的也捞")
+		pick(nil, "没人理的新人帖不捞")
+
+		// 沉了 7 天又够 6 分的，在分数更高、只沉了 3 天的前面。
+		good := mk(alice, "够格的")
+		for _, u := range []*ent.User{admin, bob} {
+			if _, err := s.SetBookmark(ctx, u, good.ID, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		clock = clock.AddDate(0, 0, 4)
+		hot := mk(alice, "更热闹、刚沉下去的")
+		for _, u := range []*ent.User{admin, bob, alice} {
+			if _, err := s.SetBookmark(ctx, u, hot.ID, true); err != nil {
+				t.Fatal(err)
+			}
+		}
+		clock = clock.AddDate(0, 0, 4)
+		pick(good, "够格的优先")
+		pick(hot, "够格的没有了，再放宽")
+	})
 }

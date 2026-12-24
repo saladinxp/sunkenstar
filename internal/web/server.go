@@ -226,6 +226,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 	svc.Events = s.onEvent
 	site := cfg.Site()
 	s.siteNow.Store(&site)
+	svc.BuiltinTopics = s.builtinTopics
 	mc, err := s.newMailConn(cfg.Mail())
 	if err != nil {
 		return nil, err

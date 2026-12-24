@@ -4,12 +4,17 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/user"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
 )
 
 // 每日话题和排行榜：后台写话题、首页的今日看点、从话题去发帖、帖子页的话题小标、排行榜三个时间段、英文界面。
@@ -24,10 +29,30 @@ func TestTopicsAndRankings(t *testing.T) {
 	boards, _ := e.svc.Boards(ctx)
 	board := strconv.Itoa(boards[0].ID)
 
-	// 还没有话题、也没有人点过表态：首页没有今日看点。
+	// 刚装好、没写过话题：用自带的，首页就有今日话题；后台写着是自带的，都列在框里。清空就关掉。
+	builtin := forum.TopicLines(i18n.T(i18n.WithLang(ctx, "zh-CN"), "topics.default"))
+	if len(builtin) != 30 {
+		t.Fatalf("自带 30 个话题，现在 %d 个", len(builtin))
+	}
+	for _, l := range []string{"zh-CN", "zh-TW", "en"} { // 站长在后台原样点保存也得存得上
+		if err := e.svc.SetDailyTopics(ctx, &ent.User{Role: user.RoleAdmin}, forum.TopicLines(i18n.T(i18n.WithLang(ctx, l), "topics.default"))); err != nil {
+			t.Fatal(l, err)
+		}
+	}
+	e.db.Setting.Delete().ExecX(ctx)
+	e.web.ForgetCaches()
+	first, ok, _ := e.svc.TodayTopic(ctx)
 	_, html := e.do(guest, "GET", "/", nil, nil)
-	if strings.Contains(html, `class="today`) {
-		t.Fatal("没有话题也没有最佳楼层时首页不显示今日看点")
+	if !ok || !slices.Contains(builtin, first.Text) || !strings.Contains(html, "today-topic") || !strings.Contains(html, first.Text) {
+		t.Fatalf("首页应有自带的今日话题：%+v", first)
+	}
+	_, html = e.do(alice, "GET", "/admin/front", nil, nil)
+	if !strings.Contains(html, "自带的这 30 个") || !strings.Contains(html, builtin[29]+"</textarea>") {
+		t.Fatal("后台要写明是自带的，列在框里")
+	}
+	e.do(alice, "POST", "/admin/topics", url.Values{"topics": {" \n"}}, nil)
+	if _, html = e.do(guest, "GET", "/", nil, nil); strings.Contains(html, `class="today`) {
+		t.Fatal("清空以后没有话题，也没有最佳楼层，首页不显示今日看点")
 	}
 
 	// 普通用户改不了话题。
@@ -46,7 +71,7 @@ func TestTopicsAndRankings(t *testing.T) {
 	if res.Request.URL.Path != "/admin/front" {
 		t.Fatalf("保存话题后应回到后台，到了 %s", res.Request.URL)
 	}
-	if ts, _ := e.svc.DailyTopics(ctx); strings.Join(ts, "|") != "早餐吃什么|周末去哪儿" {
+	if ts, _, _ := e.svc.DailyTopics(ctx); strings.Join(ts, "|") != "早餐吃什么|周末去哪儿" {
 		t.Fatalf("话题应为两个，得到 %q", ts)
 	}
 	today, ok, err := e.svc.TodayTopic(ctx)

@@ -81,7 +81,7 @@ templ sunkRecent(list []forum.Salvaged) {
 				<span class="en">SUNKEN STARS</span>
 			}
 		</header>
-		<p class="sunk-lead">{ i18n.T(ctx, "sunk.lead", forum.SalvageSunkDays) }</p>
+		<p class="sunk-lead">{ i18n.T(ctx, "sunk.lead", forum.SalvageSunkDays, forum.SalvageLooseDays) }</p>
 		if len(list) == 0 {
 			<p class="rk-empty">{ i18n.T(ctx, "sunk.empty") }</p>
 		} else {

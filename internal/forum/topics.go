@@ -14,7 +14,7 @@ import (
 	"sunkenstar/internal/ent/user"
 )
 
-// 每日话题：管理员在后台写一串话题（一行一个），每天按日期轮到一个，显示在首页顶上。
+// 每日话题：自带 30 个，管理员在后台能改成自己的（一行一个），每天按日期轮到一个，显示在首页顶上。
 // 从话题点"聊两句"去发帖，标题先填好话题，发出去的主题记着是哪天的哪个话题；首页上能看到今天有几个人在聊。
 
 // 话题的上限。整串话题存成一个设置项，设置的值最长 4000 字节（中文一个字 3 字节），
@@ -29,17 +29,22 @@ const (
 
 const topicsKey = "daily_topics"
 
-// DailyTopics 是后台写的话题列表，没写过时为空。
-func (s *Service) DailyTopics(ctx context.Context) ([]string, error) {
+// DailyTopics 是话题列表：后台写过的用后台的（own 为 true，清空了就是空的），没写过的用自带的（BuiltinTopics）。
+func (s *Service) DailyTopics(ctx context.Context) (ts []string, own bool, err error) {
 	v, err := s.setting(ctx, topicsKey)
-	if err != nil || v == "" {
-		return nil, err
+	if err != nil {
+		return nil, false, err
 	}
-	var ts []string
+	if v == "" {
+		if s.BuiltinTopics != nil {
+			ts = s.BuiltinTopics()
+		}
+		return ts, false, nil
+	}
 	if err := json.Unmarshal([]byte(v), &ts); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return ts, nil
+	return ts, true, nil
 }
 
 // TopicLines 把后台文本框里的话题拆成一行一个：去掉首尾空白、合并中间的空白，空行和重复的不算。
@@ -71,7 +76,7 @@ func (s *Service) SetDailyTopics(ctx context.Context, actor *ent.User, topics []
 			return FormError{"topics": "err.topic_long"}
 		}
 	}
-	value := ""
+	value := "[]" // 空的也要存：没存过的站用自带的话题
 	if len(topics) > 0 {
 		b, err := json.Marshal(topics)
 		if err != nil {
@@ -95,10 +100,10 @@ type Topic struct {
 	Text string
 }
 
-// TodayTopic 是今天的话题：从 1970-01-01 起第几天，对话题个数取余。没写话题时 ok 为 false。
+// TodayTopic 是今天的话题：从 1970-01-01 起第几天，对话题个数取余。话题关着时 ok 为 false。
 // 话题列表改了以后，今天的话题可能跟着变，已经发的话题帖还记着原来的话题。
 func (s *Service) TodayTopic(ctx context.Context) (Topic, bool, error) {
-	ts, err := s.DailyTopics(ctx)
+	ts, _, err := s.DailyTopics(ctx)
 	if err != nil || len(ts) == 0 {
 		return Topic{}, false, err
 	}

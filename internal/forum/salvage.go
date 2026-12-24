@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/salvage"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
@@ -19,13 +20,15 @@ import (
 
 // 今日沉星：论坛叫"沉星"，好帖子沉下去以后就没人看见了。每天从沉下去的帖子里挑一个最好的捞起来，
 // 放到首页今日看点里一整天，楼主收到一条通知，第一次被捞起来时拿一枚"重见天日"勋章。
-// 当天第一次有人打开首页时挑（挑过就记在 salvages 表里，当天不再变）；没有够格的帖子时那天就不捞。
+// 当天第一次有人打开首页时挑（挑过就记在 salvages 表里，当天不再变）；没有够格的就放宽一点再挑（见 looseSalvage），还没有那天就不捞。
 
 const (
 	// SalvageSunkDays 是最后一次回复过了几天才算沉下去了。
 	SalvageSunkDays = 7
 	// SalvageMinScore 是够格被捞的最低分数（见 SalvageScore）。
 	SalvageMinScore = 6
+	// SalvageLooseDays 是没有够格的帖子时放宽到几天。新站、人少的站一直凑不够上面两条，首页就一直没有沉星。
+	SalvageLooseDays = 3
 	// SalvageCooldownDays 是捞过的帖子多少天里不再捞。
 	SalvageCooldownDays = 365
 	// SalvageReplyCap 是打分时回复最多算几条：回复多只说明热闹，表态和收藏才说明好。
@@ -65,7 +68,10 @@ func (s *Service) TodaySalvage(ctx context.Context) (*Salvaged, error) {
 	if err != nil || got != nil || s.gate.Frozen() {
 		return liveSalvage(got), err // 正在切换服务器（写入冻结）时先不挑：解冻后或者到新站再挑
 	}
-	t, err := s.salvageCandidate(ctx, now)
+	t, err := s.salvageCandidate(ctx, now, SalvageSunkDays, goodSalvage)
+	if err == nil && t == nil {
+		t, err = s.salvageCandidate(ctx, now, SalvageLooseDays, looseSalvage)
+	}
 	if err != nil || t == nil {
 		return nil, err
 	}
@@ -110,10 +116,23 @@ func (s *Service) salvageOn(ctx context.Context, day string) (*Salvaged, error) 
 	return &Salvaged{Day: sv.Day, Thread: sv.Edges.Thread, SunkDays: sv.SunkDays, Score: sv.Score}, nil
 }
 
+// goodSalvage 是平时的门槛：分数够 SalvageMinScore。
+func goodSalvage(sel *entsql.Selector) {
+	// 参数要交给构造器写：PostgreSQL 的占位符是 $1，原样的 ? 在那边是个运算符。
+	sel.Where(entsql.P(func(b *entsql.Builder) { b.WriteString(salvageScoreSQL(sel) + " >= ").Arg(SalvageMinScore) }))
+}
+
+// looseSalvage 是放宽以后的门槛：有人理过（回复、表态、收藏有一样就行），或者加过精华、是管理员和版主发的。
+// 没人理的新人帖不捞，免得把没人发现的广告捧上首页。
+var looseSalvage = thread.Or(
+	thread.ReactionCountGT(0), thread.BookmarkCountGT(0), thread.ReplyCountGT(0),
+	thread.FeaturedAtNotNil(),
+	thread.HasAuthorWith(user.RoleIn(user.RoleAdmin, user.RoleModerator)),
+)
+
 // salvageCandidate 挑今天要捞的主题：谁都能看的版块里，没删（1 楼也没删）、没置顶、楼主没被封禁、
-// 最后一次回复在 SalvageSunkDays 天以前、SalvageCooldownDays 天里没捞过、分数够 SalvageMinScore 的主题里
-// 分数最高的；一样高时沉得久的优先。
-func (s *Service) salvageCandidate(ctx context.Context, now time.Time) (*ent.Thread, error) {
+// 最后一次回复在 days 天以前、SalvageCooldownDays 天里没捞过、过得了 bar 的主题里分数最高的；一样高时沉得久的优先。
+func (s *Service) salvageCandidate(ctx context.Context, now time.Time, days int, bar predicate.Thread) (*ent.Thread, error) {
 	hidden, err := s.hiddenFrom(ctx, 0)
 	if err != nil {
 		return nil, err
@@ -123,15 +142,12 @@ func (s *Service) salvageCandidate(ctx context.Context, now time.Time) (*ent.Thr
 		Where(
 			thread.DeletedAtIsNil(),
 			thread.Pinned(false),
-			thread.LastPostAtLT(now.AddDate(0, 0, -SalvageSunkDays)),
+			thread.LastPostAtLT(now.AddDate(0, 0, -days)),
 			thread.Not(thread.HasSalvagesWith(salvage.CreatedAtGT(now.AddDate(0, 0, -SalvageCooldownDays)))),
 			thread.HasPostsWith(post.Floor(1), post.DeletedAtIsNil()),
 			// 被封禁的人的帖子不捞（禁言的可以）
 			thread.Not(thread.HasAuthorWith(user.BanKindEQ(user.BanKindBan), user.Or(user.BanUntilIsNil(), user.BanUntilGT(now)))),
-			func(sel *entsql.Selector) {
-				// 参数要交给构造器写：PostgreSQL 的占位符是 $1，原样的 ? 在那边是个运算符。
-				sel.Where(entsql.P(func(b *entsql.Builder) { b.WriteString(salvageScoreSQL(sel) + " >= ").Arg(SalvageMinScore) }))
-			},
+			bar,
 		).
 		Order(
 			func(sel *entsql.Selector) { sel.OrderExpr(entsql.Expr(salvageScoreSQL(sel) + " DESC")) },

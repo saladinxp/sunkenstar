@@ -455,7 +455,11 @@ templ topicsPanel(d TopicsForm) {
 				if d.HasToday {
 					<p class="topics-now-label">{ i18n.T(ctx, "topics.today") }</p>
 					<p class="topics-now-q">{ d.Today.Text }</p>
-					<p class="hint">{ i18n.T(ctx, "topics.count", d.Count) }</p>
+					if d.Own {
+						<p class="hint">{ i18n.T(ctx, "topics.count", d.Count) }</p>
+					} else {
+						<p class="hint">{ i18n.T(ctx, "topics.own", d.Count) }</p>
+					}
 				} else {
 					<p class="hint">{ i18n.T(ctx, "topics.off") }</p>
 				}

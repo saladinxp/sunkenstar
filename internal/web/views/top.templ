@@ -119,7 +119,7 @@ templ topCardHead(id, key, en, icon string) {
 }
 
 // todayStrip 是首页第一页顶上的"今日看点"：左边今日话题（"聊两句"去发帖，下面列今天的几个话题帖），
-// 右边最近 24 小时的最佳楼层，只有一样时占满一行；下面一整行是今日沉星。
+// 右边最近 24 小时的最佳楼层（没有就是近期的），只有一样时占满一行；下面一整行是今日沉星。
 templ todayStrip(p Page, d *TodayData) {
 	if d != nil {
 		<section class={ "today", templ.KV("today-both", d.HasTopic && d.Best != nil), templ.KV("today-has-sunk", d.Sunk != nil) } aria-label={ i18n.T(ctx, "today.heading") }>
@@ -165,8 +165,8 @@ templ todayStrip(p Page, d *TodayData) {
 						<span class="today-ico" aria-hidden="true">
 							<svg viewBox="0 0 24 24" width="12" height="12" focusable="false"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" fill="currentColor"></path></svg>
 						</span>
-						<span>{ i18n.T(ctx, "today.best") }</span>
-						<a class="today-more" href="/top?period=day">{ i18n.T(ctx, "today.more") } →</a>
+						<span>{ i18n.T(ctx, bestTitle(b.Days)) }</span>
+						<a class="today-more" href={ bestMore(b.Days) }>{ i18n.T(ctx, "today.more") } →</a>
 					</p>
 					<a class="today-quote" href={ floorURL(b.Post.ThreadID, b.Post.Floor) }>{ bestExcerpt(ctx, b.Post) }</a>
 					<p class="today-by">
