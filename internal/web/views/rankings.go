@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/markdown"
 )
 
 // TopData 是排行榜页。
@@ -101,9 +102,16 @@ func sinceText(ctx context.Context, r *forum.Rankings) string {
 	return i18n.T(ctx, "top.since_week", monthDay(ctx, r.Since))
 }
 
+// inTitle 把标题里的书名号换成单的：外面要再套一层书名号，"《《沉星》重制版》"看着像写错了。
+var inTitle = strings.NewReplacer("《", "〈", "》", "〉")
+
 // bestFloor 是最佳楼层的出处："《标题》 3 楼"。
 func bestFloor(ctx context.Context, b forum.BestPost) string {
-	return i18n.T(ctx, "top.best_at", b.Post.Edges.Thread.Title, b.Post.Floor)
+	title := b.Post.Edges.Thread.Title
+	if !isEN(ctx) { // 英文界面外面不套
+		title = inTitle.Replace(title)
+	}
+	return i18n.T(ctx, "top.best_at", title, b.Post.Floor)
 }
 
 // rankClass 是名次的类：前三名显眼一点。
@@ -137,10 +145,11 @@ func newThreadNoTopic(d NewThreadData) string {
 	return "/new"
 }
 
-// bestExcerpt 是最佳楼层的摘要：渲染以后的纯文字（不带 Markdown 记号），跳过引用别人的部分，最多 140 个字。
+// bestExcerpt 是最佳楼层的摘要：渲染以后的纯文字（不带 Markdown 记号），跳过引用别人的部分和视频（不然正文中间
+// 冒出一个"bilibili.com"，那是播放器上写的网站名），最多 140 个字。
 // 整层只有引用或图片时退回到个人主页回复列表的摘要（图片显示成标记）。
 func bestExcerpt(ctx context.Context, p *ent.Post) string {
-	s := forum.PlainText(dropQuotes(p.BodyHTML))
+	s := forum.PlainText(dropVideos(dropQuotes(p.BodyHTML)))
 	if s == "" {
 		return replyExcerpt(ctx, p)
 	}
@@ -148,6 +157,17 @@ func bestExcerpt(ctx context.Context, p *ent.Post) string {
 		return s
 	}
 	return string([]rune(s)[:140]) + "…"
+}
+
+// dropVideos 去掉 HTML 里的视频播放器。
+func dropVideos(h string) string {
+	for {
+		next := markdown.StripFirstVideo(h)
+		if next == h {
+			return h
+		}
+		h = next
+	}
 }
 
 // dropQuotes 去掉 HTML 里的引用块（可能套着好几层）。

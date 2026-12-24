@@ -96,9 +96,13 @@ func ThreadFeed(ctx context.Context, t *ent.Thread) FeedLink {
 	return FeedLink{URL: threadURL(t.ID) + "/feed.xml", Title: i18n.T(ctx, "feed.thread", t.Title), Label: i18n.T(ctx, "feed.label_thread")}
 }
 
-// Excerpt 从渲染好的楼层 HTML 里取开头一段纯文字（最多 n 个字），截掉了加"…"。
+// Excerpt 从渲染好的楼层 HTML 里取开头一段纯文字（最多 n 个字），截掉了加"…"。播放器上写的网站名不算，只有视频时才用它。
 func Excerpt(bodyHTML string, n int) string {
-	r := []rune(forum.PlainText(bodyHTML))
+	s := forum.PlainText(dropVideos(bodyHTML))
+	if s == "" {
+		s = forum.PlainText(bodyHTML)
+	}
+	r := []rune(s)
 	if len(r) <= n {
 		return string(r)
 	}
