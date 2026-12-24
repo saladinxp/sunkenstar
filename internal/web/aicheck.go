@@ -192,6 +192,11 @@ func (s *Server) checkOne(ctx context.Context, conn *aiConn, it *forum.CheckItem
 		s.log.Info("AI 觉得这条帖子有问题", "post", it.PostID, "status", st, "reason", v.Reason)
 		s.forgetGuest()
 	}
+	if st == aicheck.StatusHidden {
+		if p, err := s.svc.DB().Post.Get(ctx, it.PostID); err == nil && p.Floor == 1 {
+			s.dropThreads(p.ThreadID) // 今日看点、热帖这些里别还挂着标题
+		}
+	}
 	return nil
 }
 

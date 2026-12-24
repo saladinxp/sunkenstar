@@ -142,7 +142,7 @@ func (s *Service) SetAISettings(ctx context.Context, actor *ent.User, a AISettin
 
 // ---- 发帖时：排队 ----
 
-// Hidden 表示楼层 p（1 楼就是整个主题 t）是 AI 先藏起来的，还没有人处理。
+// Hidden 表示楼层 p（1 楼就是整个主题 t）是先藏起来的（AI 藏的，或者举报的人够多），还没有人处理。
 func Hidden(t *ent.Thread, p *ent.Post) bool {
 	if p.Floor == 1 {
 		return t != nil && t.DeletedAt != nil && t.DeletedBy == nil
@@ -421,7 +421,7 @@ func (s *Service) countCheck(ctx context.Context, tx *ent.Tx) error {
 
 // ---- 版主处理以后 ----
 
-// checkHandled 记下 AI 藏起来的、标出来的这些楼层，版主看过以后是删掉了还是没问题。
+// checkHandled 记下先藏起来的、AI 标出来的这些楼层，版主看过以后是删掉了还是没问题。
 func (s *Service) checkHandled(ctx context.Context, tx *ent.Tx, actor *ent.User, where predicate.Post, st aicheck.Status) error {
 	return tx.AICheck.Update().
 		Where(aicheck.StatusIn(aicheck.StatusHidden, aicheck.StatusFlagged), aicheck.HasPostWith(where)).
@@ -429,8 +429,8 @@ func (s *Service) checkHandled(ctx context.Context, tx *ent.Tx, actor *ent.User,
 		Exec(ctx)
 }
 
-// putBack 是恢复一层楼时的收尾：AI 藏起来的（或者藏起来以后确认删了、现在又恢复的）记成没问题，以后不再查，
-// AI 那条举报也算处理了，再告诉作者一声。不是 AI 藏的什么也不做。
+// putBack 是恢复一层楼时的收尾：先藏起来的（或者藏起来以后确认删了、现在又恢复的）记成没问题，以后不再查，
+// AI 那条举报也算处理了（因为举报多藏的，那些举报都算处理了），再告诉作者一声。没藏过的什么也不做。
 func (s *Service) putBack(ctx context.Context, tx *ent.Tx, actor *ent.User, postID int) error {
 	c, err := tx.AICheck.Query().
 		Where(aicheck.PostID(postID), aicheck.StatusIn(aicheck.StatusHidden, aicheck.StatusRemoved)).
@@ -448,8 +448,12 @@ func (s *Service) putBack(ctx context.Context, tx *ent.Tx, actor *ent.User, post
 	if err != nil {
 		return err
 	}
+	open := []predicate.Report{report.PostID(postID), report.StatusEQ(report.StatusOpen)}
+	if c.HiddenBy == aicheck.HiddenByAi {
+		open = append(open, report.ReasonEQ(report.ReasonAi))
+	}
 	err = tx.Report.Update().
-		Where(report.PostID(postID), report.ReasonEQ(report.ReasonAi), report.StatusEQ(report.StatusOpen)).
+		Where(open...).
 		SetStatus(report.StatusDismissed).SetHandledBy(actor.ID).SetHandledAt(now).
 		Exec(ctx)
 	if err != nil || c.AuthorID == actor.ID {
@@ -471,7 +475,7 @@ func (s *Service) putBack(ctx context.Context, tx *ent.Tx, actor *ent.User, post
 	return nil
 }
 
-// hiddenOf 是 userID 被 AI 藏起来、还没人处理的楼层（1 楼看主题）。
+// hiddenOf 是 userID 被先藏起来、还没人处理的楼层（1 楼看主题）。
 func hiddenOf(userID int) predicate.Post {
 	return post.And(post.AuthorID(userID), post.Or(
 		post.And(post.DeletedAtNotNil(), post.DeletedByIsNil()),
@@ -479,7 +483,7 @@ func hiddenOf(userID int) predicate.Post {
 	))
 }
 
-// purgeHidden 是清理一个人的帖子时，把 AI 藏起来的那些都确认删掉，不管是什么时候发的。返回有几条。
+// purgeHidden 是清理一个人的帖子时，把先藏起来的那些都确认删掉，不管是什么时候发的。返回有几条。
 func (s *Service) purgeHidden(ctx context.Context, tx *ent.Tx, actor, u *ent.User) (int, error) {
 	ps, err := tx.Post.Query().Where(hiddenOf(u.ID)).WithThread().Order(post.ByID()).All(ctx)
 	if err != nil {
@@ -505,13 +509,19 @@ func (s *Service) purgeHidden(ctx context.Context, tx *ent.Tx, actor, u *ent.Use
 	return len(ps), nil
 }
 
-// HiddenCheck 是一层被 AI 藏起来的楼。
-type HiddenCheck struct {
-	PostID int
-	Reason string // AI 说的理由
+// IsHidden 说明楼层 postID 现在是不是先藏起来的、还等着版主看。
+func (s *Service) IsHidden(ctx context.Context, postID int) (bool, error) {
+	return s.db.AICheck.Query().Where(aicheck.PostID(postID), aicheck.StatusEQ(aicheck.StatusHidden)).Exist(ctx)
 }
 
-// HiddenIn 是主题 t 里现在被 AI 藏着的楼层，键是楼层号（1 就是整个主题）。帖子页上给版主看。
+// HiddenCheck 是一层先藏起来的楼。
+type HiddenCheck struct {
+	PostID  int
+	Reason  string // AI 说的理由
+	Reports int    // 几个人举报以后藏的，0 就是 AI 藏的
+}
+
+// HiddenIn 是主题 t 里现在藏着的楼层，键是楼层号（1 就是整个主题）。帖子页上给版主看。
 func (s *Service) HiddenIn(ctx context.Context, t *ent.Thread) (map[int]HiddenCheck, error) {
 	cs, err := s.db.AICheck.Query().
 		Where(aicheck.StatusEQ(aicheck.StatusHidden), aicheck.HasPostWith(post.ThreadID(t.ID))).
@@ -520,9 +530,32 @@ func (s *Service) HiddenIn(ctx context.Context, t *ent.Thread) (map[int]HiddenCh
 	if err != nil {
 		return nil, err
 	}
+	var many []int
+	for _, c := range cs {
+		if c.HiddenBy == aicheck.HiddenByReports {
+			many = append(many, c.PostID)
+		}
+	}
+	reps := map[int]int{}
+	if len(many) > 0 {
+		ids, err := s.db.Report.Query().
+			Where(report.PostIDIn(many...), report.ReporterIDNotNil(), report.StatusEQ(report.StatusOpen)).
+			Select(report.FieldPostID).
+			Ints(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			reps[id]++
+		}
+	}
 	out := make(map[int]HiddenCheck, len(cs))
 	for _, c := range cs {
-		out[c.Edges.Post.Floor] = HiddenCheck{PostID: c.PostID, Reason: c.Reason}
+		h := HiddenCheck{PostID: c.PostID, Reason: c.Reason}
+		if c.HiddenBy == aicheck.HiddenByReports {
+			h.Reason, h.Reports = "", max(reps[c.PostID], 1) // AI 看过、觉得没事的也写着理由，不给版主看
+		}
+		out[c.Edges.Post.Floor] = h
 	}
 	return out, nil
 }
@@ -537,7 +570,7 @@ func mineHidden(u *ent.User) predicate.AICheck {
 	))
 }
 
-// HiddenBy 是 u 自己被 AI 藏起来的帖子，最新的在前，带着楼层、主题和版块。版主确认删掉的也列出来，HeldKeep 以后不列。
+// HiddenBy 是 u 自己被先藏起来的帖子，最新的在前，带着楼层、主题和版块。版主确认删掉的也列出来，HeldKeep 以后不列。
 func (s *Service) HiddenBy(ctx context.Context, u *ent.User) ([]*ent.AICheck, error) {
 	if u == nil {
 		return nil, nil
@@ -614,12 +647,28 @@ func (s *Service) AIStats(ctx context.Context) (AIStats, error) {
 		In     int            `json:"in"`
 		Out    int            `json:"out"`
 	}
+	// 因为举报多藏的不算 AI 找出来的（它自己也标出来过的才算）；问过 AI 的，算查过、算用掉的 token。
+	recent := aicheck.QueuedAtGT(s.Now().AddDate(0, 0, -AIStatDays))
+	byAI := aicheck.Or(aicheck.HiddenByEQ(aicheck.HiddenByAi), aicheck.HasPostWith(post.HasReportsWith(report.ReasonEQ(report.ReasonAi))))
 	err := s.db.AICheck.Query().
-		Where(aicheck.QueuedAtGT(s.Now().AddDate(0, 0, -AIStatDays))).
+		Where(recent, byAI).
 		GroupBy(aicheck.FieldStatus).
 		Aggregate(ent.As(ent.Count(), "n"), ent.As(ent.Sum(aicheck.FieldInTokens), "in"), ent.As(ent.Sum(aicheck.FieldOutTokens), "out")).
 		Scan(ctx, &rows)
 	var a AIStats
+	if err != nil {
+		return a, err
+	}
+	others, err := s.db.AICheck.Query().
+		Where(recent, aicheck.Not(byAI), aicheck.OutTokensGT(0)).
+		Select(aicheck.FieldInTokens, aicheck.FieldOutTokens).
+		All(ctx)
+	if err != nil {
+		return a, err
+	}
+	for _, c := range others {
+		a.Checked, a.In, a.Out = a.Checked+1, a.In+c.InTokens, a.Out+c.OutTokens
+	}
 	for _, r := range rows {
 		a.In, a.Out = a.In+r.In, a.Out+r.Out
 		switch r.Status {
@@ -638,16 +687,18 @@ func (s *Service) AIStats(ctx context.Context) (AIStats, error) {
 		}
 	}
 	a.Caught = a.Open + a.Removed + a.Restored
-	return a, err
+	return a, nil
 }
 
 // CleanupChecks 删掉太久以前的记录（关掉 AI 时还排着队的也算）。还等着版主看的留着。
 func (s *Service) CleanupChecks(ctx context.Context) (int, error) {
 	n := 0
+	old := s.Now().Add(-CheckKeep)
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		var err error
 		n, err = tx.AICheck.Delete().
-			Where(aicheck.QueuedAtLT(s.Now().Add(-CheckKeep)), aicheck.StatusNotIn(aicheck.StatusHidden, aicheck.StatusFlagged)).
+			Where(aicheck.QueuedAtLT(old), aicheck.StatusNotIn(aicheck.StatusHidden, aicheck.StatusFlagged),
+				aicheck.Or(aicheck.CheckedAtIsNil(), aicheck.CheckedAtLT(old))). // 很久以后才因为举报藏起来的，从那时算
 			Exec(ctx)
 		return err
 	})

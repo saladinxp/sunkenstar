@@ -1672,7 +1672,7 @@ func aiReason(reason string) templ.Component {
 	})
 }
 
-// hiddenMineItem 是"我的待审核"里的一条：发出来以后被 AI 先藏起来的，或者版主看过以后删掉了的。不说 AI 的理由：它不一定对。
+// hiddenMineItem 是"我的待审核"里的一条：发出来以后先藏起来的，或者版主看过以后删掉了的。不说 AI 的理由（它不一定对），也不说是谁、几个人举报的。
 func hiddenMineItem(c *ent.AICheck) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -2019,9 +2019,9 @@ func hiddenMineItem(c *ent.AICheck) templ.Component {
 				}
 			} else {
 				var templ_7745c5c3_Var113 string
-				templ_7745c5c3_Var113, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(ctx, "held.ai_note"))
+				templ_7745c5c3_Var113, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(ctx, hiddenNote(c)))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/views/aicheck.templ`, Line: 288, Col: 34}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/views/aicheck.templ`, Line: 288, Col: 33}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var113))
 				if templ_7745c5c3_Err != nil {

@@ -157,11 +157,7 @@ func (s *Server) deletePost(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.Floor == 1 && !forum.CanModerateThread(me, t) {
 		// 作者删掉了自己的主题，帖子页已经看不到了，回到版块。
-		to := "/"
-		if b, err := s.svc.DB().Board.Get(ctx, t.BoardID); err == nil {
-			to = "/b/" + b.Slug
-		}
-		redirect(w, r, to)
+		redirect(w, r, s.boardPath(ctx, t.BoardID))
 		return
 	}
 	redirect(w, r, views.FloorURL(t.ID, p.Floor))
@@ -381,7 +377,7 @@ func (s *Server) reportPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	p, _, err := s.svc.PostFor(ctx, id, currentUser(ctx))
+	p, t, err := s.svc.PostFor(ctx, id, currentUser(ctx))
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
@@ -412,11 +408,34 @@ func (s *Server) reportPost(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	hidden, err := s.svc.IsHidden(ctx, id)
+	if err != nil {
+		s.log.Warn("看举报的帖子有没有藏起来失败", "err", err)
+	}
+	if hidden {
+		s.log.Info("举报的人够多，先藏起来了", "post", id)
+		s.forgetGuest() // 没登录的人也马上看不到
+		if p.Floor == 1 {
+			s.dropThreads(p.ThreadID)
+		}
+	}
 	if isHTMX(r) {
 		s.render(w, r, http.StatusOK, views.ReportDone())
 		return
 	}
+	if hidden && p.Floor == 1 { // 整个主题看不到了，回到版块
+		redirect(w, r, s.boardPath(ctx, t.BoardID))
+		return
+	}
 	redirect(w, r, views.FloorURL(p.ThreadID, p.Floor))
+}
+
+// boardPath 是版块页的地址，版块没了就是首页。
+func (s *Server) boardPath(ctx context.Context, id int) string {
+	if b, err := s.svc.DB().Board.Get(ctx, id); err == nil {
+		return "/b/" + b.Slug
+	}
+	return "/"
 }
 
 // reportsPerPage 是举报队列一页几层楼。

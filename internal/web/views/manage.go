@@ -145,7 +145,7 @@ type gone struct {
 	At     time.Time
 	By     *ent.User
 	Self   bool // 作者自己删的
-	Hidden bool // AI 藏起来的
+	Hidden bool // 先藏起来的
 }
 
 func (d PostsAdminData) gone(at *time.Time, by *int, author int) *gone {

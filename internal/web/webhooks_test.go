@@ -157,6 +157,18 @@ func TestWebhooks(t *testing.T) {
 	expect(t, res, 303)
 	k.next(t, "举报").want(t, "举报", "event", "report.created", "data.report.reason", "spam", "data.report.note", "像广告", "data.report.url", site+"/admin/reports", "data.thread.title", "大家好 <b>")
 
+	// 举报的人够多，先藏起来了：说一声藏了，不说是哪个帖子
+	res, _ = e.do(admin, "POST", "/admin/report-hide", url.Values{"people": {"2"}, "days": {"0"}}, nil)
+	expect(t, res, 303)
+	pig := regUser(t, e, "阿猪")
+	k.next(t, "注册")
+	res, _ = e.do(pig, "POST", "/p/"+strconv.Itoa(op.ID)+"/report", url.Values{"reason": {"spam"}}, nil)
+	expect(t, res, 303)
+	g = k.next(t, "藏起来了")
+	g.want(t, "藏起来了", "event", "report.created", "data.report.hidden", true, "data.thread", nil, "data.post", nil)
+	res, _ = e.do(admin, "POST", "/admin/reports/"+strconv.Itoa(op.ID)+"/dismiss", nil, nil)
+	expect(t, res, 303)
+
 	// 匿名版块写代号；只有登录才能看的版块不说
 	for _, b := range []url.Values{
 		{"slug": {"hole"}, "name": {"树洞"}, "color": {"plum"}, "anonymous": {"1"}},

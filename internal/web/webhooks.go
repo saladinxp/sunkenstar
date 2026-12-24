@@ -188,7 +188,8 @@ type (
 		ID     int    `json:"id"`
 		Reason string `json:"reason"` // spam、abuse、illegal、other、words、ai
 		Note   string `json:"note"`
-		URL    string `json:"url"` // 后台处理举报的地方
+		URL    string `json:"url"`              // 后台处理举报的地方
+		Hidden bool   `json:"hidden,omitempty"` // 帖子先藏起来了，等版主看
 	}
 	hookHeldData struct {
 		ID   int    `json:"id"`
@@ -283,6 +284,10 @@ func (s *Server) hookData(ctx context.Context, e forum.Event) (*hookThing, strin
 		if err == nil && t.DeletedAt == nil && p.DeletedAt == nil {
 			d.Thread, d.Post = s.hookThread(ctx, t), s.hookPost(ctx, t, p)
 			line = i18n.T(ctx, "hook.text.report", t.Title, p.Floor)
+		} else if d.Report.Hidden, err = s.svc.IsHidden(ctx, r.PostID); err != nil {
+			return nil, "", err
+		} else if d.Report.Hidden {
+			line = i18n.T(ctx, "hook.text.report_held")
 		}
 		why := i18n.T(ctx, "report.reason."+string(r.Reason))
 		if r.Reason == report.ReasonOther {

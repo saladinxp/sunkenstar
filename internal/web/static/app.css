@@ -4331,6 +4331,9 @@ a.post-edited:hover { color: var(--accent); }
 .review-flagged .hint a { margin-left: 2px; color: var(--accent); font-weight: 600; white-space: nowrap; }
 .review-form .form-actions .hint { display: block; flex: 1 1 240px; font-family: inherit; font-size: 12px; line-height: 1.6; }
 .review-form .form-actions { margin-top: 14px; flex-wrap: wrap; }
+.rephide-not { margin: 20px 0 0; color: var(--ink-2); font-size: 14px; }
+.rephide-not h2 { margin: 0 0 6px; font-size: 14px; color: var(--ink); }
+.rephide-not ul { margin: 0; padding-left: 1.2em; line-height: 1.75; }
 .review-queue-link { margin: 16px 0 0; font-size: 14px; }
 .review-queue-link a { display: inline-flex; align-items: center; color: var(--accent); font-weight: 600; }
 /* 作者自己看到的："等待审核"是蓝的，"没通过"是红的 */

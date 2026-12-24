@@ -246,7 +246,7 @@ templ aiReason(reason string) {
 	}
 }
 
-// hiddenMineItem 是"我的待审核"里的一条：发出来以后被 AI 先藏起来的，或者版主看过以后删掉了的。不说 AI 的理由：它不一定对。
+// hiddenMineItem 是"我的待审核"里的一条：发出来以后先藏起来的，或者版主看过以后删掉了的。不说 AI 的理由（它不一定对），也不说是谁、几个人举报的。
 templ hiddenMineItem(c *ent.AICheck) {
 	if c.Edges.Post != nil && c.Edges.Post.Edges.Thread != nil {
 		{{ post, t := c.Edges.Post, c.Edges.Post.Edges.Thread }}
@@ -285,7 +285,7 @@ templ hiddenMineItem(c *ent.AICheck) {
 				if hiddenRemoved(c) {
 					{ i18n.T(ctx, "held.ai_removed") }
 				} else {
-					{ i18n.T(ctx, "held.ai_note") }
+					{ i18n.T(ctx, hiddenNote(c)) }
 				}
 			</p>
 			if hiddenRemoved(c) {

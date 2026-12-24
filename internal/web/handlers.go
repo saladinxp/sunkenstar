@@ -303,6 +303,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/captcha", s.requireAdmin(s.captchaSave))
 	mux.HandleFunc("POST /admin/captcha/turnstile", s.requireAdmin(s.confirm("confirm.conf", s.turnstileSave)))
 	mux.HandleFunc("POST /admin/captcha/turnstile/off", s.requireAdmin(s.confirm("confirm.conf", s.turnstileOff)))
+	mux.HandleFunc("GET /admin/report-hide", s.requireAdmin(s.reportHideAdmin))
+	mux.HandleFunc("POST /admin/report-hide", s.requireAdmin(s.reportHideSave))
 	mux.HandleFunc("GET /admin/hours", s.requireAdmin(s.hoursAdmin))
 	mux.HandleFunc("POST /admin/hours", s.requireAdmin(s.hoursSave))
 	mux.HandleFunc("GET /admin/reports", s.requireAnyMod(s.reports))

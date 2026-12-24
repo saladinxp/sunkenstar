@@ -187,7 +187,7 @@ func punished(u *ent.User, kind user.BanKind, now, until time.Time, limited bool
 }
 
 // purge 删掉 u 在 PurgeWindow 内发的帖子和楼中楼：1 楼连同整个主题一起删，其他楼层单独删；
-// 还在等审核的、AI 藏起来等版主看的也删掉。
+// 还在等审核的、先藏起来等版主看的也删掉。
 func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now time.Time) (int, error) {
 	posts, err := tx.Post.Query().
 		Where(post.AuthorID(u.ID), post.CreatedAtGTE(now.Add(-PurgeWindow)), post.DeletedAtIsNil()).
@@ -291,6 +291,7 @@ var ReportReasons = []report.Reason{report.ReasonSpam, report.ReasonAbuse, repor
 
 // Report 举报一层楼。不能举报自己的、已删除的楼层；理由选"其他"时要写说明。
 // 同一个人对同一层楼已经有一条没处理的举报时，不再新建，直接返回那一条。
+// 站长打开了"多人举报"时，举报的人够多就先藏起来（见 reporthide.go）。
 func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, reason report.Reason, note string) (*ent.Report, error) {
 	if err := s.CheckWrite(reporter); err != nil {
 		return nil, err
@@ -309,8 +310,12 @@ func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, re
 	if len(fe) > 0 {
 		return nil, fe
 	}
+	hide, err := s.ReportHide(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var r *ent.Report
-	err := s.tx(ctx, func(tx *ent.Tx) error {
+	err = s.tx(ctx, func(tx *ent.Tx) error {
 		p, t, err := s.postAndThread(ctx, tx, postID, reporter)
 		if err != nil {
 			return err
@@ -332,10 +337,11 @@ func (s *Service) Report(ctx context.Context, reporter *ent.User, postID int, re
 			SetReason(reason).SetNote(truncate(note, 600)).
 			SetCreatedAt(s.Now()).
 			Save(ctx)
-		if err == nil {
-			s.emit(tx, Event{Kind: EventReport, ID: r.ID})
+		if err != nil {
+			return err
 		}
-		return err
+		s.emit(tx, Event{Kind: EventReport, ID: r.ID})
+		return s.hideReported(ctx, tx, t, p, hide)
 	})
 	return r, err
 }
@@ -420,7 +426,7 @@ type ReasonCount struct {
 	Count  int
 }
 
-// Hidden 表示这层楼现在是被 AI 先藏起来的，等版主决定删掉还是放回去。
+// Hidden 表示这层楼现在是先藏起来的，等版主决定删掉还是放回去。
 func (g ReportGroup) Hidden() bool { return Hidden(g.Post.Edges.Thread, g.Post) }
 
 // Reasons 按 ReportReasons 的顺序（系统自动举报的排在最后：敏感词、AI）统计每种理由的次数，没出现的不返回。
@@ -458,7 +464,7 @@ func (s *Service) ReportPage(ctx context.Context, viewer *ent.User, page, per in
 		Last   int `sql:"last"`
 	}
 	var rows []row
-	// 有人删掉的不用再处理（举报那时已经一起处理了）；AI 先藏起来的还等着版主看，照样列出来。
+	// 有人删掉的不用再处理（举报那时已经一起处理了）；先藏起来的还等着版主看，照样列出来。
 	err := s.db.Report.Query().
 		Where(where, report.HasPostWith(
 			post.Or(post.DeletedAtIsNil(), post.DeletedByIsNil()),
@@ -506,7 +512,7 @@ func (s *Service) ReportPage(ctx context.Context, viewer *ent.User, page, per in
 }
 
 // DismissReports 忽略一层楼上所有没处理的举报（管得了这个版块的版主），返回忽略了几条。
-// 这层楼是 AI 先藏起来的时，看过没问题就是要放回去：一起恢复。
+// 这层楼是先藏起来的时，看过没问题就是要放回去：一起恢复。
 func (s *Service) DismissReports(ctx context.Context, actor *ent.User, postID int) (int, error) {
 	if !IsModerator(actor) {
 		return 0, ErrForbidden
@@ -555,7 +561,7 @@ func (s *Service) resolveReports(ctx context.Context, tx *ent.Tx, actor *ent.Use
 }
 
 // softDeletePost 删掉主题 t 里的一层楼（不是 1 楼），并处理掉它的举报。t 要先锁住（见 threadTx）。
-// actor 为空表示 AI 先藏起来（见 aicheck.go）：不记是谁删的，举报留着等版主处理。
+// actor 为空表示先藏起来（见 aicheck.go、reporthide.go）：不记是谁删的，举报留着等版主处理。
 func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread, p *ent.Post) (*ent.Post, error) {
 	upd := tx.Post.UpdateOneID(p.ID).SetDeletedAt(s.Now())
 	if actor != nil {
@@ -615,7 +621,7 @@ func (s *Service) softDeleteThread(ctx context.Context, tx *ent.Tx, actor *ent.U
 			return nil, err
 		}
 	}
-	// 竞猜里押着的星砂也马上退回，不用等封盘以后过两周自动作废。AI 先藏起来的不退：版主还可能放回去。
+	// 竞猜里押着的星砂也马上退回，不用等封盘以后过两周自动作废。先藏起来的不退：版主还可能放回去。
 	if actor != nil {
 		if err := s.voidDeleted(ctx, tx, actor, t); err != nil {
 			return nil, err
@@ -638,7 +644,7 @@ func (s *Service) softDeleteThread(ctx context.Context, tx *ent.Tx, actor *ent.U
 	return t, s.threadGone(ctx, tx, actor, t)
 }
 
-// threadGone 是主题被人删掉以后的收尾：里面所有楼层的举报都算处理了，AI 藏起来的楼层也不用再看，算这个人删的。
+// threadGone 是主题被人删掉以后的收尾：里面所有楼层的举报都算处理了，藏起来的楼层也不用再看，算这个人删的。
 func (s *Service) threadGone(ctx context.Context, tx *ent.Tx, actor *ent.User, t *ent.Thread) error {
 	err := tx.Post.Update().
 		Where(post.ThreadID(t.ID), post.DeletedAtNotNil(), post.DeletedByIsNil()).

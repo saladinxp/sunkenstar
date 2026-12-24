@@ -14,6 +14,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "author_id", Type: field.TypeInt},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "ok", "hidden", "flagged", "removed", "restored", "skipped", "failed"}, Default: "pending"},
+		{Name: "hidden_by", Type: field.TypeEnum, Enums: []string{"ai", "reports"}, Default: "ai"},
 		{Name: "rev", Type: field.TypeInt, Default: 0},
 		{Name: "tries", Type: field.TypeInt, Default: 0},
 		{Name: "reason", Type: field.TypeString, Size: 600, Default: ""},
@@ -36,7 +37,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "ai_checks_posts_ai_checks",
-				Columns:    []*schema.Column{AiChecksColumns[15]},
+				Columns:    []*schema.Column{AiChecksColumns[16]},
 				RefColumns: []*schema.Column{PostsColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -45,12 +46,12 @@ var (
 			{
 				Name:    "aicheck_post_id",
 				Unique:  true,
-				Columns: []*schema.Column{AiChecksColumns[15]},
+				Columns: []*schema.Column{AiChecksColumns[16]},
 			},
 			{
 				Name:    "aicheck_status_due_at",
 				Unique:  false,
-				Columns: []*schema.Column{AiChecksColumns[2], AiChecksColumns[13]},
+				Columns: []*schema.Column{AiChecksColumns[2], AiChecksColumns[14]},
 			},
 			{
 				Name:    "aicheck_author_id_status",
@@ -60,7 +61,7 @@ var (
 			{
 				Name:    "aicheck_queued_at",
 				Unique:  false,
-				Columns: []*schema.Column{AiChecksColumns[12]},
+				Columns: []*schema.Column{AiChecksColumns[13]},
 			},
 		},
 	}

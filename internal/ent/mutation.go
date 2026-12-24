@@ -142,6 +142,7 @@ type AICheckMutation struct {
 	author_id     *int
 	addauthor_id  *int
 	status        *aicheck.Status
+	hidden_by     *aicheck.HiddenBy
 	rev           *int
 	addrev        *int
 	tries         *int
@@ -391,6 +392,42 @@ func (m *AICheckMutation) OldStatus(ctx context.Context) (v aicheck.Status, err 
 // ResetStatus resets all changes to the "status" field.
 func (m *AICheckMutation) ResetStatus() {
 	m.status = nil
+}
+
+// SetHiddenBy sets the "hidden_by" field.
+func (m *AICheckMutation) SetHiddenBy(ab aicheck.HiddenBy) {
+	m.hidden_by = &ab
+}
+
+// HiddenBy returns the value of the "hidden_by" field in the mutation.
+func (m *AICheckMutation) HiddenBy() (r aicheck.HiddenBy, exists bool) {
+	v := m.hidden_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHiddenBy returns the old "hidden_by" field's value of the AICheck entity.
+// If the AICheck object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AICheckMutation) OldHiddenBy(ctx context.Context) (v aicheck.HiddenBy, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHiddenBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHiddenBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHiddenBy: %w", err)
+	}
+	return oldValue.HiddenBy, nil
+}
+
+// ResetHiddenBy resets all changes to the "hidden_by" field.
+func (m *AICheckMutation) ResetHiddenBy() {
+	m.hidden_by = nil
 }
 
 // SetRev sets the "rev" field.
@@ -1039,7 +1076,7 @@ func (m *AICheckMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AICheckMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.post != nil {
 		fields = append(fields, aicheck.FieldPostID)
 	}
@@ -1048,6 +1085,9 @@ func (m *AICheckMutation) Fields() []string {
 	}
 	if m.status != nil {
 		fields = append(fields, aicheck.FieldStatus)
+	}
+	if m.hidden_by != nil {
+		fields = append(fields, aicheck.FieldHiddenBy)
 	}
 	if m.rev != nil {
 		fields = append(fields, aicheck.FieldRev)
@@ -1099,6 +1139,8 @@ func (m *AICheckMutation) Field(name string) (ent.Value, bool) {
 		return m.AuthorID()
 	case aicheck.FieldStatus:
 		return m.Status()
+	case aicheck.FieldHiddenBy:
+		return m.HiddenBy()
 	case aicheck.FieldRev:
 		return m.Rev()
 	case aicheck.FieldTries:
@@ -1138,6 +1180,8 @@ func (m *AICheckMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldAuthorID(ctx)
 	case aicheck.FieldStatus:
 		return m.OldStatus(ctx)
+	case aicheck.FieldHiddenBy:
+		return m.OldHiddenBy(ctx)
 	case aicheck.FieldRev:
 		return m.OldRev(ctx)
 	case aicheck.FieldTries:
@@ -1191,6 +1235,13 @@ func (m *AICheckMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetStatus(v)
+		return nil
+	case aicheck.FieldHiddenBy:
+		v, ok := value.(aicheck.HiddenBy)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHiddenBy(v)
 		return nil
 	case aicheck.FieldRev:
 		v, ok := value.(int)
@@ -1435,6 +1486,9 @@ func (m *AICheckMutation) ResetField(name string) error {
 		return nil
 	case aicheck.FieldStatus:
 		m.ResetStatus()
+		return nil
+	case aicheck.FieldHiddenBy:
+		m.ResetHiddenBy()
 		return nil
 	case aicheck.FieldRev:
 		m.ResetRev()

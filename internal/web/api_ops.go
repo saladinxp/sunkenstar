@@ -280,7 +280,7 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "list_reports", method: http.MethodGet, path: "/reports", scopes: []string{forum.ScopeModerate},
-		doc: bi{"列出还没处理的举报：哪层楼、举报了几次、什么理由。不说是谁举报的。处理办法：删掉那层楼（举报跟着处理完），或者用 dismiss_reports 忽略。hidden 是论坛的 AI 审查先藏起来的，别人看不到：删除就是确认，忽略就是放回去。", "List open reports: which post, how many times, and why. Reporters are not named. Either delete the post, which resolves them, or call dismiss_reports. hidden means the forum's AI spam check has hidden the post for now: deleting confirms it, dismissing puts it back."},
+		doc: bi{"列出还没处理的举报：哪层楼、举报了几次、什么理由。不说是谁举报的。处理办法：删掉那层楼（举报跟着处理完），或者用 dismiss_reports 忽略。hidden 是论坛先藏起来的（AI 审查藏的，或者举报的人够多），别人看不到：删除就是确认，忽略就是放回去。", "List open reports: which post, how many times, and why. Reporters are not named. Either delete the post, which resolves them, or call dismiss_reports. hidden means the forum has hidden the post for now (the AI spam check did, or enough people reported it): deleting confirms it, dismissing puts it back."},
 		run: apiListReports,
 	},
 	{
@@ -430,7 +430,7 @@ type reportJSON struct {
 	Post    postJSON       `json:"post"`
 	Reasons map[string]int `json:"reasons"`           // 理由 → 几次
 	Notes   []string       `json:"notes,omitempty"`   // 举报的人补充的话
-	Hidden  bool           `json:"hidden,omitempty"`  // 被 AI 先藏起来了，等版主决定
+	Hidden  bool           `json:"hidden,omitempty"`  // 先藏起来了，等版主决定
 	AINote  string         `json:"ai_note,omitempty"` // AI 说的理由
 }
 

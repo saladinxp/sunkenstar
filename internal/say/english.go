@@ -983,6 +983,10 @@ var english = map[string]string{
 	"同步转移完成：论坛已经搬到新服务器":                               "Sync complete: the forum has moved to the new server",
 	"管理员停止了同步转移":                                      "An admin stopped the sync",
 
+	// internal/web/moderation.go
+	"看举报的帖子有没有藏起来失败": "Checking whether the reported post is hidden failed",
+	"举报的人够多，先藏起来了":   "Enough people reported a post, so it is hidden for now",
+
 	// internal/web/oauth.go
 	"第三方登录被对方拒绝":      "The sign-in provider refused the request",
 	"第三方登录失败":         "Signing in with another account failed",
@@ -1047,6 +1051,7 @@ var english = map[string]string{
 	"读取注册规则失败":  "Reading the registration rules failed",
 	"管理员封了 IP":  "An admin banned an IP address",
 	"管理员解开了 IP": "An admin unbanned an IP address",
+	"改了多人举报的设置": "The auto-hide on reports settings were changed",
 
 	// internal/web/server.go
 	"清理会话失败":         "Cleaning up sessions failed",

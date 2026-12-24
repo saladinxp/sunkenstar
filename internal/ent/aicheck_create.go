@@ -49,6 +49,20 @@ func (_c *AICheckCreate) SetNillableStatus(v *aicheck.Status) *AICheckCreate {
 	return _c
 }
 
+// SetHiddenBy sets the "hidden_by" field.
+func (_c *AICheckCreate) SetHiddenBy(v aicheck.HiddenBy) *AICheckCreate {
+	_c.mutation.SetHiddenBy(v)
+	return _c
+}
+
+// SetNillableHiddenBy sets the "hidden_by" field if the given value is not nil.
+func (_c *AICheckCreate) SetNillableHiddenBy(v *aicheck.HiddenBy) *AICheckCreate {
+	if v != nil {
+		_c.SetHiddenBy(*v)
+	}
+	return _c
+}
+
 // SetRev sets the "rev" field.
 func (_c *AICheckCreate) SetRev(v int) *AICheckCreate {
 	_c.mutation.SetRev(v)
@@ -261,6 +275,10 @@ func (_c *AICheckCreate) defaults() {
 		v := aicheck.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
+	if _, ok := _c.mutation.HiddenBy(); !ok {
+		v := aicheck.DefaultHiddenBy
+		_c.mutation.SetHiddenBy(v)
+	}
 	if _, ok := _c.mutation.Rev(); !ok {
 		v := aicheck.DefaultRev
 		_c.mutation.SetRev(v)
@@ -309,6 +327,14 @@ func (_c *AICheckCreate) check() error {
 	if v, ok := _c.mutation.Status(); ok {
 		if err := aicheck.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "AICheck.status": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.HiddenBy(); !ok {
+		return &ValidationError{Name: "hidden_by", err: errors.New(`ent: missing required field "AICheck.hidden_by"`)}
+	}
+	if v, ok := _c.mutation.HiddenBy(); ok {
+		if err := aicheck.HiddenByValidator(v); err != nil {
+			return &ValidationError{Name: "hidden_by", err: fmt.Errorf(`ent: validator failed for field "AICheck.hidden_by": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Rev(); !ok {
@@ -377,6 +403,10 @@ func (_c *AICheckCreate) createSpec() (*AICheck, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(aicheck.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
+	}
+	if value, ok := _c.mutation.HiddenBy(); ok {
+		_spec.SetField(aicheck.FieldHiddenBy, field.TypeEnum, value)
+		_node.HiddenBy = value
 	}
 	if value, ok := _c.mutation.Rev(); ok {
 		_spec.SetField(aicheck.FieldRev, field.TypeInt, value)
@@ -504,6 +534,18 @@ func (u *AICheckUpsert) SetStatus(v aicheck.Status) *AICheckUpsert {
 // UpdateStatus sets the "status" field to the value that was provided on create.
 func (u *AICheckUpsert) UpdateStatus() *AICheckUpsert {
 	u.SetExcluded(aicheck.FieldStatus)
+	return u
+}
+
+// SetHiddenBy sets the "hidden_by" field.
+func (u *AICheckUpsert) SetHiddenBy(v aicheck.HiddenBy) *AICheckUpsert {
+	u.Set(aicheck.FieldHiddenBy, v)
+	return u
+}
+
+// UpdateHiddenBy sets the "hidden_by" field to the value that was provided on create.
+func (u *AICheckUpsert) UpdateHiddenBy() *AICheckUpsert {
+	u.SetExcluded(aicheck.FieldHiddenBy)
 	return u
 }
 
@@ -755,6 +797,20 @@ func (u *AICheckUpsertOne) SetStatus(v aicheck.Status) *AICheckUpsertOne {
 func (u *AICheckUpsertOne) UpdateStatus() *AICheckUpsertOne {
 	return u.Update(func(s *AICheckUpsert) {
 		s.UpdateStatus()
+	})
+}
+
+// SetHiddenBy sets the "hidden_by" field.
+func (u *AICheckUpsertOne) SetHiddenBy(v aicheck.HiddenBy) *AICheckUpsertOne {
+	return u.Update(func(s *AICheckUpsert) {
+		s.SetHiddenBy(v)
+	})
+}
+
+// UpdateHiddenBy sets the "hidden_by" field to the value that was provided on create.
+func (u *AICheckUpsertOne) UpdateHiddenBy() *AICheckUpsertOne {
+	return u.Update(func(s *AICheckUpsert) {
+		s.UpdateHiddenBy()
 	})
 }
 
@@ -1203,6 +1259,20 @@ func (u *AICheckUpsertBulk) SetStatus(v aicheck.Status) *AICheckUpsertBulk {
 func (u *AICheckUpsertBulk) UpdateStatus() *AICheckUpsertBulk {
 	return u.Update(func(s *AICheckUpsert) {
 		s.UpdateStatus()
+	})
+}
+
+// SetHiddenBy sets the "hidden_by" field.
+func (u *AICheckUpsertBulk) SetHiddenBy(v aicheck.HiddenBy) *AICheckUpsertBulk {
+	return u.Update(func(s *AICheckUpsert) {
+		s.SetHiddenBy(v)
+	})
+}
+
+// UpdateHiddenBy sets the "hidden_by" field to the value that was provided on create.
+func (u *AICheckUpsertBulk) UpdateHiddenBy() *AICheckUpsertBulk {
+	return u.Update(func(s *AICheckUpsert) {
+		s.UpdateHiddenBy()
 	})
 }
 

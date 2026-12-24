@@ -11,6 +11,9 @@ import (
 
 // AICheck 是"让 AI 看看是不是广告"的一条记录：新人发的一层楼对应一行，和发帖在同一个事务里建好，后台一条一条拿去问。
 // 帖子内容不抄在这里，问的时候现读；作者改了帖子就重新排队（rev 加一，前一次的回答作废）。规则见 forum/aicheck.go。
+//
+// 举报够多先藏起来的楼层也记在这里（hidden_by 是 reports，见 forum/reporthide.go）：藏起来以后的事和 AI 藏的一样，
+// 没问过 AI 的楼层这时才有这一行。
 type AICheck struct{ ent.Schema }
 
 func (AICheck) Annotations() []schema.Annotation {
@@ -25,6 +28,8 @@ func (AICheck) Fields() []ent.Field {
 		// pending 排着队；ok 没事；hidden 藏起来了、等版主看；flagged 没藏、只放进了举报队列；
 		// removed 版主看过，删掉了；restored 版主看过，没问题；skipped 不用查了（已经删了、放太久、今天查够了）；failed 没查成。
 		field.Enum("status").Values("pending", "ok", "hidden", "flagged", "removed", "restored", "skipped", "failed").Default("pending"),
+		// hidden_by 是谁藏的：ai，或者举报的人够多（reports）。没藏过的都是 ai。
+		field.Enum("hidden_by").Values("ai", "reports").Default("ai"),
 		field.Int("rev").Default(0),
 		field.Int("tries").Default(0),
 		// reason 是 AI 说的理由。

@@ -43,6 +43,20 @@ func (_u *AICheckUpdate) SetNillableStatus(v *aicheck.Status) *AICheckUpdate {
 	return _u
 }
 
+// SetHiddenBy sets the "hidden_by" field.
+func (_u *AICheckUpdate) SetHiddenBy(v aicheck.HiddenBy) *AICheckUpdate {
+	_u.mutation.SetHiddenBy(v)
+	return _u
+}
+
+// SetNillableHiddenBy sets the "hidden_by" field if the given value is not nil.
+func (_u *AICheckUpdate) SetNillableHiddenBy(v *aicheck.HiddenBy) *AICheckUpdate {
+	if v != nil {
+		_u.SetHiddenBy(*v)
+	}
+	return _u
+}
+
 // SetRev sets the "rev" field.
 func (_u *AICheckUpdate) SetRev(v int) *AICheckUpdate {
 	_u.mutation.ResetRev()
@@ -295,6 +309,11 @@ func (_u *AICheckUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "AICheck.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.HiddenBy(); ok {
+		if err := aicheck.HiddenByValidator(v); err != nil {
+			return &ValidationError{Name: "hidden_by", err: fmt.Errorf(`ent: validator failed for field "AICheck.hidden_by": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Reason(); ok {
 		if err := aicheck.ReasonValidator(v); err != nil {
 			return &ValidationError{Name: "reason", err: fmt.Errorf(`ent: validator failed for field "AICheck.reason": %w`, err)}
@@ -326,6 +345,9 @@ func (_u *AICheckUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(aicheck.FieldStatus, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.HiddenBy(); ok {
+		_spec.SetField(aicheck.FieldHiddenBy, field.TypeEnum, value)
 	}
 	if value, ok := _u.mutation.Rev(); ok {
 		_spec.SetField(aicheck.FieldRev, field.TypeInt, value)
@@ -419,6 +441,20 @@ func (_u *AICheckUpdateOne) SetStatus(v aicheck.Status) *AICheckUpdateOne {
 func (_u *AICheckUpdateOne) SetNillableStatus(v *aicheck.Status) *AICheckUpdateOne {
 	if v != nil {
 		_u.SetStatus(*v)
+	}
+	return _u
+}
+
+// SetHiddenBy sets the "hidden_by" field.
+func (_u *AICheckUpdateOne) SetHiddenBy(v aicheck.HiddenBy) *AICheckUpdateOne {
+	_u.mutation.SetHiddenBy(v)
+	return _u
+}
+
+// SetNillableHiddenBy sets the "hidden_by" field if the given value is not nil.
+func (_u *AICheckUpdateOne) SetNillableHiddenBy(v *aicheck.HiddenBy) *AICheckUpdateOne {
+	if v != nil {
+		_u.SetHiddenBy(*v)
 	}
 	return _u
 }
@@ -688,6 +724,11 @@ func (_u *AICheckUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "AICheck.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.HiddenBy(); ok {
+		if err := aicheck.HiddenByValidator(v); err != nil {
+			return &ValidationError{Name: "hidden_by", err: fmt.Errorf(`ent: validator failed for field "AICheck.hidden_by": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Reason(); ok {
 		if err := aicheck.ReasonValidator(v); err != nil {
 			return &ValidationError{Name: "reason", err: fmt.Errorf(`ent: validator failed for field "AICheck.reason": %w`, err)}
@@ -736,6 +777,9 @@ func (_u *AICheckUpdateOne) sqlSave(ctx context.Context) (_node *AICheck, err er
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(aicheck.FieldStatus, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.HiddenBy(); ok {
+		_spec.SetField(aicheck.FieldHiddenBy, field.TypeEnum, value)
 	}
 	if value, ok := _u.mutation.Rev(); ok {
 		_spec.SetField(aicheck.FieldRev, field.TypeInt, value)

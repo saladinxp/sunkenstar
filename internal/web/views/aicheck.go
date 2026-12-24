@@ -140,9 +140,9 @@ func aiTone(kind string) string {
 	return "clean"
 }
 
-// ---- 被 AI 先藏起来的帖子 ----
+// ---- 先藏起来的帖子 ----
 
-// hidden 是主题 t 的第 floor 层现在被 AI 藏着（1 就是整个主题）时的情况，只有版主有（见 viewerFor）。
+// hidden 是主题 t 的第 floor 层现在藏着（1 就是整个主题）时的情况，只有版主有（见 viewerFor）。
 func (v Viewer) hidden(floor int) (forum.HiddenCheck, bool) {
 	h, ok := v.Hidden[floor]
 	return h, ok
@@ -150,6 +150,14 @@ func (v Viewer) hidden(floor int) (forum.HiddenCheck, bool) {
 
 // hiddenRemoved 表示"我的待审核"里的这一条，版主看过以后删掉了。
 func hiddenRemoved(c *ent.AICheck) bool { return c.Status == aicheck.StatusRemoved }
+
+// hiddenNote 是告诉作者为什么藏起来的那句话。
+func hiddenNote(c *ent.AICheck) string {
+	if c.HiddenBy == aicheck.HiddenByReports {
+		return "held.reports_note"
+	}
+	return "held.ai_note"
+}
 
 // hiddenBar 表示页头下面要不要提醒"有帖子先藏起来了"。
 func (p Page) hiddenBar() bool { return p.HiddenNew > 0 && !p.onPending() }

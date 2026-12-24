@@ -21,6 +21,8 @@ const (
 	FieldAuthorID = "author_id"
 	// FieldStatus holds the string denoting the status field in the database.
 	FieldStatus = "status"
+	// FieldHiddenBy holds the string denoting the hidden_by field in the database.
+	FieldHiddenBy = "hidden_by"
 	// FieldRev holds the string denoting the rev field in the database.
 	FieldRev = "rev"
 	// FieldTries holds the string denoting the tries field in the database.
@@ -64,6 +66,7 @@ var Columns = []string{
 	FieldPostID,
 	FieldAuthorID,
 	FieldStatus,
+	FieldHiddenBy,
 	FieldRev,
 	FieldTries,
 	FieldReason,
@@ -141,6 +144,32 @@ func StatusValidator(s Status) error {
 	}
 }
 
+// HiddenBy defines the type for the "hidden_by" enum field.
+type HiddenBy string
+
+// HiddenByAi is the default value of the HiddenBy enum.
+const DefaultHiddenBy = HiddenByAi
+
+// HiddenBy values.
+const (
+	HiddenByAi      HiddenBy = "ai"
+	HiddenByReports HiddenBy = "reports"
+)
+
+func (hb HiddenBy) String() string {
+	return string(hb)
+}
+
+// HiddenByValidator is a validator for the "hidden_by" field enum values. It is called by the builders before save.
+func HiddenByValidator(hb HiddenBy) error {
+	switch hb {
+	case HiddenByAi, HiddenByReports:
+		return nil
+	default:
+		return fmt.Errorf("aicheck: invalid enum value for hidden_by field: %q", hb)
+	}
+}
+
 // OrderOption defines the ordering options for the AICheck queries.
 type OrderOption func(*sql.Selector)
 
@@ -162,6 +191,11 @@ func ByAuthorID(opts ...sql.OrderTermOption) OrderOption {
 // ByStatus orders the results by the status field.
 func ByStatus(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldStatus, opts...).ToFunc()
+}
+
+// ByHiddenBy orders the results by the hidden_by field.
+func ByHiddenBy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldHiddenBy, opts...).ToFunc()
 }
 
 // ByRev orders the results by the rev field.

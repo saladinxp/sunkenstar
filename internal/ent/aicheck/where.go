@@ -205,6 +205,26 @@ func StatusNotIn(vs ...Status) predicate.AICheck {
 	return predicate.AICheck(sql.FieldNotIn(FieldStatus, vs...))
 }
 
+// HiddenByEQ applies the EQ predicate on the "hidden_by" field.
+func HiddenByEQ(v HiddenBy) predicate.AICheck {
+	return predicate.AICheck(sql.FieldEQ(FieldHiddenBy, v))
+}
+
+// HiddenByNEQ applies the NEQ predicate on the "hidden_by" field.
+func HiddenByNEQ(v HiddenBy) predicate.AICheck {
+	return predicate.AICheck(sql.FieldNEQ(FieldHiddenBy, v))
+}
+
+// HiddenByIn applies the In predicate on the "hidden_by" field.
+func HiddenByIn(vs ...HiddenBy) predicate.AICheck {
+	return predicate.AICheck(sql.FieldIn(FieldHiddenBy, vs...))
+}
+
+// HiddenByNotIn applies the NotIn predicate on the "hidden_by" field.
+func HiddenByNotIn(vs ...HiddenBy) predicate.AICheck {
+	return predicate.AICheck(sql.FieldNotIn(FieldHiddenBy, vs...))
+}
+
 // RevEQ applies the EQ predicate on the "rev" field.
 func RevEQ(v int) predicate.AICheck {
 	return predicate.AICheck(sql.FieldEQ(FieldRev, v))

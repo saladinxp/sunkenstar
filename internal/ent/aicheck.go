@@ -24,6 +24,8 @@ type AICheck struct {
 	AuthorID int `json:"author_id,omitempty"`
 	// Status holds the value of the "status" field.
 	Status aicheck.Status `json:"status,omitempty"`
+	// HiddenBy holds the value of the "hidden_by" field.
+	HiddenBy aicheck.HiddenBy `json:"hidden_by,omitempty"`
 	// Rev holds the value of the "rev" field.
 	Rev int `json:"rev,omitempty"`
 	// Tries holds the value of the "tries" field.
@@ -81,7 +83,7 @@ func (*AICheck) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case aicheck.FieldID, aicheck.FieldPostID, aicheck.FieldAuthorID, aicheck.FieldRev, aicheck.FieldTries, aicheck.FieldInTokens, aicheck.FieldOutTokens, aicheck.FieldHandledBy:
 			values[i] = new(sql.NullInt64)
-		case aicheck.FieldStatus, aicheck.FieldReason:
+		case aicheck.FieldStatus, aicheck.FieldHiddenBy, aicheck.FieldReason:
 			values[i] = new(sql.NullString)
 		case aicheck.FieldHandledAt, aicheck.FieldSeenAt, aicheck.FieldCheckedAt, aicheck.FieldQueuedAt, aicheck.FieldDueAt, aicheck.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -123,6 +125,12 @@ func (_m *AICheck) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field status", values[i])
 			} else if value.Valid {
 				_m.Status = aicheck.Status(value.String)
+			}
+		case aicheck.FieldHiddenBy:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field hidden_by", values[i])
+			} else if value.Valid {
+				_m.HiddenBy = aicheck.HiddenBy(value.String)
 			}
 		case aicheck.FieldRev:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -249,6 +257,9 @@ func (_m *AICheck) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))
+	builder.WriteString(", ")
+	builder.WriteString("hidden_by=")
+	builder.WriteString(fmt.Sprintf("%v", _m.HiddenBy))
 	builder.WriteString(", ")
 	builder.WriteString("rev=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Rev))

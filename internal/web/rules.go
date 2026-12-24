@@ -176,6 +176,38 @@ func (s *Server) paceSave(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *Server) reportHideAdmin(w http.ResponseWriter, r *http.Request) {
+	h, err := s.svc.ReportHide(r.Context())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	d := views.NumbersData{Saved: r.URL.Query().Get("saved") == "1", Values: map[string]string{
+		"people": views.Num(h.People), "days": views.Num(h.Days),
+	}}
+	s.render(w, r, http.StatusOK, views.ReportHidePage(s.page(r, i18n.T(r.Context(), "rephide.heading")), d))
+}
+
+func (s *Server) reportHideSave(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	h := forum.ReportHide{People: formNumber(r.PostFormValue("people")), Days: formNumber(r.PostFormValue("days"))}
+	err := s.svc.SetReportHide(ctx, currentUser(ctx), h)
+	var fe forum.FormError
+	switch {
+	case errors.As(err, &fe):
+		d := views.NumbersData{Errors: fe, Values: formValues(r, []string{"people", "days"})}
+		s.render(w, r, http.StatusUnprocessableEntity, views.ReportHidePage(s.page(r, i18n.T(ctx, "rephide.heading")), d))
+	case err != nil:
+		s.handleErr(w, r, err)
+	default:
+		s.log.Info("改了多人举报的设置", "people", h.People, "days", h.Days)
+		redirect(w, r, "/admin/report-hide?saved=1")
+	}
+}
+
 func formValues(r *http.Request, names []string) map[string]string {
 	m := map[string]string{}
 	for _, name := range names {

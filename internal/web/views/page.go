@@ -799,7 +799,7 @@ type Viewer struct {
 	Help       *forum.HelpView           // 求助帖的情况和看的人能做什么，不是求助帖时为 nil
 	SeesHidden bool                      // 看得到这个主题里回复可见的内容（回过帖、是楼主、是版主）
 	Waiting    bool                      // 回过帖了，还在等审核，通过以后才看得到
-	Hidden     map[int]forum.HiddenCheck // 楼层号 → 被 AI 先藏起来的楼层（1 是整个主题），只有版主有
+	Hidden     map[int]forum.HiddenCheck // 楼层号 → 先藏起来的楼层（1 是整个主题），只有版主有
 	Rules      forum.Rules               // 发出去多久以后不能再改
 	Now        time.Time
 }
@@ -919,7 +919,7 @@ func (v Viewer) name(ctx context.Context, id *int) string {
 	return "#" + strconv.Itoa(*id)
 }
 
-// deletedKey 是已删除楼层的提示：作者自己删的，管理员删的，还是 AI 先藏起来、等版主看的。
+// deletedKey 是已删除楼层的提示：作者自己删的，管理员删的，还是先藏起来、等版主看的。
 func deletedKey(p *ent.Post) string {
 	if p.DeletedBy == nil {
 		return "aihide.post"
@@ -1094,7 +1094,7 @@ func (d ReportsData) next() string {
 	return string(ReportsURL(d.Page + 1))
 }
 
-// anyHidden 表示队列里有 AI 先藏起来的。
+// anyHidden 表示队列里有先藏起来的。
 func (d ReportsData) anyHidden() bool { return slices.ContainsFunc(d.Groups, forum.ReportGroup.Hidden) }
 
 func (d ReportsData) intro(ctx context.Context) string {

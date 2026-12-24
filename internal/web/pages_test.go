@@ -91,7 +91,7 @@ func TestAdminFind(t *testing.T) {
 	res, html := e.do(admin, "GET", "/admin/find", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "全部功能", html, "<html", "发帖规则", `<a href="/admin/captcha">`, `<a href="/admin/api">`)
-	if n := strings.Count(html, "<small>"); n != 33 {
+	if n := strings.Count(html, "<small>"); n != 34 {
 		t.Errorf("全部功能列了 %d 页", n)
 	}
 	for q, want := range map[string]string{

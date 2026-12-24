@@ -21,7 +21,11 @@ templ ThreadPage(p Page, d ThreadData) {
 			if h, ok := d.Viewer.hidden(1); ok {
 				<div class="callout callout-row ai-hidden">
 					<p>
-						{ i18n.T(ctx, "aihide.thread") }
+						if h.Reports > 0 {
+							{ i18n.T(ctx, "aihide.thread_reports", h.Reports) }
+						} else {
+							{ i18n.T(ctx, "aihide.thread") }
+						}
 						@aiReason(h.Reason)
 					</p>
 					<span class="ai-hidden-acts">
@@ -598,6 +602,9 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 						if post.DeletedBy == nil {
 							{{ h, _ := v.hidden(post.Floor) }}
 							<span class="post-gone-by">
+								if h.Reports > 0 {
+									<span class="ai-why">{ i18n.T(ctx, "aihide.reports", h.Reports) }</span>
+								}
 								@aiReason(h.Reason)
 							</span>
 							<span class="post-acts">
