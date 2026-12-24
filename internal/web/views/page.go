@@ -802,6 +802,7 @@ type Viewer struct {
 	Hidden     map[int]forum.HiddenCheck // 楼层号 → 先藏起来的楼层（1 是整个主题），只有版主有
 	Rules      forum.Rules               // 发出去多久以后不能再改
 	Now        time.Time
+	Moved      MovedMarks // 挪走、挪来的楼层（见 moveposts.go）
 }
 
 // canOnly 表示楼层上放"只看 TA"：有回复、没在只看某人、没删也没折起来。注销了的人不放（见 forum.FloorAuthor）。

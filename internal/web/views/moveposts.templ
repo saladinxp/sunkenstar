@@ -1,0 +1,179 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/i18n"
+)
+
+// movedRow 是楼层挪走以后留在原处的一行：几楼到几楼、移到了哪里。
+templ movedRow(p *ent.Post, v Viewer) {
+	if r, ok := v.Moved.To[p.ID]; ok {
+		<li class="post-moved" id={ "f" + itoa(r.First) }>
+			@moveGlyph()
+			<span>
+				for f := r.First + 1; f <= r.End; f++ {
+					<i id={ "f" + itoa(f) }></i>
+				}
+				{ movedWhat(ctx, r) }
+				if r.Title != "" {
+					<a href={ templ.SafeURL(PostURL(r.PostID)) }>{ r.Title }</a>
+				} else {
+					{ i18n.T(ctx, "moved.elsewhere") }
+				}
+			</span>
+		</li>
+	}
+}
+
+// movedFrom 是楼层头上的"从哪里移来"。
+templ movedFrom(p *ent.Post, v Viewer) {
+	if r, ok := v.Moved.From[p.ID]; ok {
+		<span class="post-from">
+			@moveGlyph()
+			if r.Merged {
+				<span>{ i18n.T(ctx, "moved.merged", r.Title) }</span>
+			} else {
+				<a href={ threadURL(r.ThreadID) }>{ i18n.T(ctx, "moved.from", r.Title) }</a>
+			}
+		</span>
+	}
+}
+
+templ moveGlyph() {
+	<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path d="M3 3v4.5a2 2 0 0 0 2 2h8M10 6.5l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+}
+
+// MovePage 是拆帖、并帖：挑几层楼挪走，或者把整个帖子并到别的帖子去。
+templ MovePage(p Page, d MoveData) {
+	@Layout(p) {
+		if p.Skin == "tide" {
+			@tideCrumbBar(d.Thread.Edges.Board, d.Thread.Title)
+		}
+		<div class="form-page wide card hud move-page">
+			<p class="chip-mono">MOVE · #{ itoa(d.Thread.ID) }</p>
+			<h1 class="form-title">{ i18n.T(ctx, "split.heading") }</h1>
+			<p class="draw-thread"><a href={ threadURL(d.Thread.ID) }>{ d.Thread.Title }</a></p>
+			if d.Target != nil {
+				@moveConfirm(d)
+			} else {
+				@moveForms(d)
+			}
+		</div>
+	}
+}
+
+// moveConfirm 先认一下要去的是不是这个帖子：编号填错一位就挪到不相干的帖子里去了。
+templ moveConfirm(d MoveData) {
+	<section class="move-target">
+		<p class="move-ask">
+			if d.Merge {
+				{ i18n.T(ctx, "split.ask_merge") }
+			} else {
+				{ i18n.T(ctx, "split.ask", d.Count) }
+			}
+		</p>
+		<div class="move-card">
+			<a class="move-title" href={ threadURL(d.Target.ID) } target="_blank">{ d.Target.Title }</a>
+			<p class="muted">
+				if b := d.Target.Edges.Board; b != nil {
+					{ b.Name } ·
+				}
+				{ i18n.T(ctx, "split.by", authorNameIn(ctx, d.Target)) } · { fmtNum(ctx, d.Target.ReplyCount) } { i18n.T(ctx, "thread.replies") }
+			</p>
+		</div>
+		if d.Merge {
+			<p class="hint">{ i18n.T(ctx, "split.merge_note") }</p>
+		}
+		<form method="post" action={ templ.SafeURL(moveURL(d.Thread.ID)) }>
+			<input type="hidden" name="floors" value={ d.Floors }/>
+			<input type="hidden" name="to" value={ itoa(d.Target.ID) }/>
+			<input type="hidden" name="ok" value={ itoa(d.Target.ID) }/>
+			if d.Merge {
+				<input type="hidden" name="act" value="merge"/>
+			} else {
+				<input type="hidden" name="act" value="old"/>
+			}
+			<div class="form-actions">
+				<span></span>
+				<span class="form-btns">
+					<a class="btn btn-ghost" href={ templ.SafeURL(moveURL(d.Thread.ID)) }>{ i18n.T(ctx, "split.no") }</a>
+					<button class="btn btn-primary" type="submit">
+						if d.Merge {
+							{ i18n.T(ctx, "split.yes_merge") }
+						} else {
+							{ i18n.T(ctx, "split.yes") }
+						}
+					</button>
+				</span>
+			</div>
+		</form>
+	</section>
+}
+
+templ moveForms(d MoveData) {
+	if len(d.Posts) > 0 || d.Pages > 1 {
+		<form method="post" action={ templ.SafeURL(moveURL(d.Thread.ID)) } class="move-form">
+			<h2 class="move-h">{ i18n.T(ctx, "split.part") }</h2>
+			<p class="draw-intro">{ i18n.T(ctx, "split.part_intro") }</p>
+			@field("move-floors", i18n.T(ctx, "split.floors"), i18n.T(ctx, "split.floors_hint"), errText(ctx, d.Errors, "floors")) {
+				<input id="move-floors" name="floors" type="text" value={ d.Floors } placeholder={ i18n.T(ctx, "split.floors_ph") } autocomplete="off"/>
+			}
+			<ol class="move-list" data-pick-range>
+				for _, x := range d.Posts {
+					<li>
+						<label>
+							<input type="checkbox" name="f" value={ itoa(x.Floor) } checked?={ d.Picked[x.Floor] }/>
+							<span class="move-n">{ itoa(x.Floor) }</span>
+							<span class="move-who">{ who(ctx, d.Thread, x.Edges.Author).Name }</span>
+							<span class="move-text">{ moveExcerpt(ctx, x) }</span>
+						</label>
+					</li>
+				}
+			</ol>
+			@Pager(movePrev(d), moveNext(d), i18n.T(ctx, "pager.page", d.Page, d.Pages))
+			<div class="move-where">
+				<fieldset class="seg-radio">
+					<legend class="sr-only">{ i18n.T(ctx, "split.where") }</legend>
+					<label><input type="radio" name="act" value="new" checked?={ !d.Old }/><span>{ i18n.T(ctx, "split.new") }</span></label>
+					<label><input type="radio" name="act" value="old" checked?={ d.Old }/><span>{ i18n.T(ctx, "split.old") }</span></label>
+				</fieldset>
+				<div class="move-new">
+					@field("move-title", i18n.T(ctx, "split.title"), "", errText(ctx, d.Errors, "title")) {
+						<input id="move-title" name="title" type="text" value={ d.Title } maxlength="120" autocomplete="off"/>
+					}
+					@field("move-board", i18n.T(ctx, "new.board"), "", errText(ctx, d.Errors, "board")) {
+						<select id="move-board" name="board">
+							@boardSelectGroups(d.groups(), boardOptionOf(d.BoardID))
+						</select>
+					}
+				</div>
+				<div class="move-old">
+					@field("move-to", i18n.T(ctx, "split.to"), i18n.T(ctx, "split.to_hint"), d.toErr(ctx, false)) {
+						<input id="move-to" name="to" type="text" value={ d.toValue(false) } placeholder={ threadPath(d.Thread.ID) } autocomplete="off"/>
+					}
+				</div>
+			</div>
+			<div class="form-actions">
+				<span></span>
+				<span class="form-btns">
+					<a class="btn btn-ghost" href={ threadURL(d.Thread.ID) }>{ i18n.T(ctx, "draw.back") }</a>
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "split.do") }</button>
+				</span>
+			</div>
+		</form>
+	}
+	<form method="post" action={ templ.SafeURL(moveURL(d.Thread.ID)) } class="move-form move-merge" id="merge">
+		<input type="hidden" name="act" value="merge"/>
+		<h2 class="move-h">{ i18n.T(ctx, "split.merge") }</h2>
+		<p class="draw-intro">{ i18n.T(ctx, "split.merge_intro") }</p>
+		if msg := errText(ctx, d.Errors, "merge"); msg != "" {
+			<p class="callout callout-danger" role="alert">{ msg }</p>
+		}
+		@field("merge-to", i18n.T(ctx, "split.to"), i18n.T(ctx, "split.to_hint"), d.toErr(ctx, true)) {
+			<span class="move-go">
+				<input id="merge-to" name="to" type="text" value={ d.toValue(true) } autocomplete="off"/>
+				<button class="btn" type="submit">{ i18n.T(ctx, "split.merge_do") }</button>
+			</span>
+		}
+	</form>
+}

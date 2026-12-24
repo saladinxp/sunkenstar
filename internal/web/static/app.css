@@ -1164,6 +1164,39 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .draw-past { margin: 26px 0 0; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; }
 .draw-page .draw-list { padding: 0; }
 
+/* 拆帖、并帖的页面 */
+.move-page .draw-thread { margin-bottom: 20px; }
+.move-h { margin: 0 0 6px; font-size: 16px; }
+.move-form .draw-intro { margin-bottom: 14px; }
+.move-list { max-height: 420px; margin: 0 0 14px; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); list-style: none; }
+.move-list li + li { border-top: 1px solid var(--line); }
+.move-list label { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 12px; color: var(--ink-2); font-size: 13.5px; font-weight: 400; cursor: pointer; }
+.move-list label:hover { background: var(--hover); }
+.move-list label:has(input:checked) { background: var(--accent-soft); color: var(--ink); }
+.move-list input { flex: none; margin: 0; accent-color: var(--accent); }
+.move-n { flex: none; min-width: 26px; color: var(--ink-3); font: 12px var(--mono); }
+.move-who { flex: none; max-width: 110px; overflow: hidden; color: var(--ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.move-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.move-where { margin-top: 18px; }
+.move-where .seg-radio { margin-bottom: 14px; }
+.move-where .seg-radio label { margin: 0; font-weight: 400; }
+.move-new { display: grid; grid-template-columns: 2fr 1fr; gap: 0 14px; }
+.move-form:has(input[name="act"][value="old"]:checked) .move-new,
+.move-form:has(input[name="act"][value="new"]:checked) .move-old { display: none; }
+.move-merge { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
+.move-merge:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+.move-go { display: flex; gap: 8px; }
+.move-go input { flex: 1; min-width: 0; }
+.move-go .btn { flex: none; }
+.move-ask { margin: 18px 0 10px; font-size: 15px; }
+.move-card { margin-bottom: 12px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--soft); }
+.move-card p { margin: 4px 0 0; font-size: 13px; }
+.move-title { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .move-new { grid-template-columns: 1fr; }
+  .move-who { max-width: 72px; }
+}
+
 /* 勋章：六边形的珐琅章。--mc 是成色（铜、银、金），左半边一道高光像切面；没拿到的是灰色虚线框 */
 .md { flex: none; display: block; overflow: visible; --mc: var(--p-bronze); }
 .md-silver { --mc: var(--p-silver); }
@@ -1601,6 +1634,14 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .post-del .post-head { opacity: .75; }
 .post-gone { margin: 0; padding: 8px 12px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); color: var(--ink-3); font-size: 14px; }
 .post-gone-src { margin-top: 8px; }
+/* 楼层挪走以后留在原处的一行，和挪过来的楼层头上写的来处 */
+.post-moved { display: flex; align-items: center; gap: 8px; padding: 10px 24px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; line-height: 1.6; scroll-margin-top: calc(var(--head-h) + 12px); }
+.post-moved > svg { flex: none; }
+.post-moved a { color: var(--accent-ink, var(--accent)); overflow-wrap: anywhere; }
+.post-from { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--ink-3); font-size: 12px; }
+.post-from > svg { flex: none; }
+.post-from :is(a, span) { max-width: 260px; overflow: hidden; color: inherit; text-overflow: ellipsis; white-space: nowrap; }
+.post-from a:hover { color: var(--accent); }
 .post-gone-src > summary { color: var(--ink-3); font-size: 12.5px; cursor: pointer; }
 .post-gone-src > .post-body { margin-top: 8px; padding-left: 12px; border-left: 2px solid var(--line-2); opacity: .8; }
 .post-gone-by { color: var(--ink-3); font-size: 12.5px; }
@@ -1627,6 +1668,7 @@ button.act { padding: 0; border: 0; background: none; cursor: pointer; }
 .mod-pop form { margin: 0; }
 .mod-item { width: 100%; padding: 7px 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font-size: 13.5px; text-align: left; cursor: pointer; }
 .mod-item:hover { background: var(--hover); color: var(--accent); }
+a.mod-item { display: block; }
 .mod-pop .mod-move { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; padding: 8px 4px 2px; border-top: 1px solid var(--line); }
 .mod-move label { display: block; width: 100%; margin: 0 0 0 6px; color: var(--ink-3); font-size: 12px; }
 .mod-move select { flex: 1; min-width: 0; }
@@ -3303,6 +3345,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .more-list > li { flex-direction: column; align-items: flex-start; padding: 11px 14px; }
   .more-meta { flex: 0 1 auto; flex-wrap: wrap; }
   .read-line { padding: 0 14px; }
+  .post-moved { padding: 10px 14px; }
   .only-link { padding: 4px 8px; }
   /* 两个按钮并排时放不下图标；还是放不下就换到下一行，标题不折 */
   .replies-bar:has(.read-jump) { flex-wrap: wrap; gap: 6px 12px; }
@@ -4384,6 +4427,8 @@ a.post-edited:hover { color: var(--accent); }
 .held-bar { border-bottom-color: color-mix(in srgb, var(--p-gold) 35%, transparent); background: color-mix(in srgb, var(--p-gold) 9%, var(--bg)); }
 .held-bar a { margin-left: 4px; color: var(--accent); font-weight: 600; white-space: nowrap; }
 .held-callout { border-color: color-mix(in srgb, var(--p-blue) 35%, var(--line)); background: color-mix(in srgb, var(--p-blue) 6%, var(--card)); }
+.notif-moved { display: grid; place-items: center; background: var(--soft); color: var(--ink-2); }
+.notif-moved svg { width: 18px; height: 18px; }
 .notif-ok { display: grid; place-items: center; background: color-mix(in srgb, var(--p-green) 15%, var(--card)); color: color-mix(in srgb, var(--p-green) 85%, var(--ink)); }
 .notif-ok .held-glyph { width: 18px; height: 18px; }
 @media (max-width: 760px) {

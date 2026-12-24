@@ -110,6 +110,16 @@ func DeletedBy(v int) predicate.Post {
 	return predicate.Post(sql.FieldEQ(FieldDeletedBy, v))
 }
 
+// MovedTo applies equality check predicate on the "moved_to" field. It's identical to MovedToEQ.
+func MovedTo(v int) predicate.Post {
+	return predicate.Post(sql.FieldEQ(FieldMovedTo, v))
+}
+
+// MovedFrom applies equality check predicate on the "moved_from" field. It's identical to MovedFromEQ.
+func MovedFrom(v int) predicate.Post {
+	return predicate.Post(sql.FieldEQ(FieldMovedFrom, v))
+}
+
 // TipTotal applies equality check predicate on the "tip_total" field. It's identical to TipTotalEQ.
 func TipTotal(v int) predicate.Post {
 	return predicate.Post(sql.FieldEQ(FieldTipTotal, v))
@@ -608,6 +618,106 @@ func DeletedByIsNil() predicate.Post {
 // DeletedByNotNil applies the NotNil predicate on the "deleted_by" field.
 func DeletedByNotNil() predicate.Post {
 	return predicate.Post(sql.FieldNotNull(FieldDeletedBy))
+}
+
+// MovedToEQ applies the EQ predicate on the "moved_to" field.
+func MovedToEQ(v int) predicate.Post {
+	return predicate.Post(sql.FieldEQ(FieldMovedTo, v))
+}
+
+// MovedToNEQ applies the NEQ predicate on the "moved_to" field.
+func MovedToNEQ(v int) predicate.Post {
+	return predicate.Post(sql.FieldNEQ(FieldMovedTo, v))
+}
+
+// MovedToIn applies the In predicate on the "moved_to" field.
+func MovedToIn(vs ...int) predicate.Post {
+	return predicate.Post(sql.FieldIn(FieldMovedTo, vs...))
+}
+
+// MovedToNotIn applies the NotIn predicate on the "moved_to" field.
+func MovedToNotIn(vs ...int) predicate.Post {
+	return predicate.Post(sql.FieldNotIn(FieldMovedTo, vs...))
+}
+
+// MovedToGT applies the GT predicate on the "moved_to" field.
+func MovedToGT(v int) predicate.Post {
+	return predicate.Post(sql.FieldGT(FieldMovedTo, v))
+}
+
+// MovedToGTE applies the GTE predicate on the "moved_to" field.
+func MovedToGTE(v int) predicate.Post {
+	return predicate.Post(sql.FieldGTE(FieldMovedTo, v))
+}
+
+// MovedToLT applies the LT predicate on the "moved_to" field.
+func MovedToLT(v int) predicate.Post {
+	return predicate.Post(sql.FieldLT(FieldMovedTo, v))
+}
+
+// MovedToLTE applies the LTE predicate on the "moved_to" field.
+func MovedToLTE(v int) predicate.Post {
+	return predicate.Post(sql.FieldLTE(FieldMovedTo, v))
+}
+
+// MovedToIsNil applies the IsNil predicate on the "moved_to" field.
+func MovedToIsNil() predicate.Post {
+	return predicate.Post(sql.FieldIsNull(FieldMovedTo))
+}
+
+// MovedToNotNil applies the NotNil predicate on the "moved_to" field.
+func MovedToNotNil() predicate.Post {
+	return predicate.Post(sql.FieldNotNull(FieldMovedTo))
+}
+
+// MovedFromEQ applies the EQ predicate on the "moved_from" field.
+func MovedFromEQ(v int) predicate.Post {
+	return predicate.Post(sql.FieldEQ(FieldMovedFrom, v))
+}
+
+// MovedFromNEQ applies the NEQ predicate on the "moved_from" field.
+func MovedFromNEQ(v int) predicate.Post {
+	return predicate.Post(sql.FieldNEQ(FieldMovedFrom, v))
+}
+
+// MovedFromIn applies the In predicate on the "moved_from" field.
+func MovedFromIn(vs ...int) predicate.Post {
+	return predicate.Post(sql.FieldIn(FieldMovedFrom, vs...))
+}
+
+// MovedFromNotIn applies the NotIn predicate on the "moved_from" field.
+func MovedFromNotIn(vs ...int) predicate.Post {
+	return predicate.Post(sql.FieldNotIn(FieldMovedFrom, vs...))
+}
+
+// MovedFromGT applies the GT predicate on the "moved_from" field.
+func MovedFromGT(v int) predicate.Post {
+	return predicate.Post(sql.FieldGT(FieldMovedFrom, v))
+}
+
+// MovedFromGTE applies the GTE predicate on the "moved_from" field.
+func MovedFromGTE(v int) predicate.Post {
+	return predicate.Post(sql.FieldGTE(FieldMovedFrom, v))
+}
+
+// MovedFromLT applies the LT predicate on the "moved_from" field.
+func MovedFromLT(v int) predicate.Post {
+	return predicate.Post(sql.FieldLT(FieldMovedFrom, v))
+}
+
+// MovedFromLTE applies the LTE predicate on the "moved_from" field.
+func MovedFromLTE(v int) predicate.Post {
+	return predicate.Post(sql.FieldLTE(FieldMovedFrom, v))
+}
+
+// MovedFromIsNil applies the IsNil predicate on the "moved_from" field.
+func MovedFromIsNil() predicate.Post {
+	return predicate.Post(sql.FieldIsNull(FieldMovedFrom))
+}
+
+// MovedFromNotNil applies the NotNil predicate on the "moved_from" field.
+func MovedFromNotNil() predicate.Post {
+	return predicate.Post(sql.FieldNotNull(FieldMovedFrom))
 }
 
 // TipTotalEQ applies the EQ predicate on the "tip_total" field.

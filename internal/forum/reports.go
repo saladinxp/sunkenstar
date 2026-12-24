@@ -589,10 +589,11 @@ func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.Use
 
 // lastPost 按还在的楼层重新记主题最后一次有人发言是什么时候、是谁：垃圾广告把一个老帖子顶了上来，
 // 删掉它以后老帖子要回到原来的位置，列表上也不再写着发广告的人。t 要先锁住。
+// 按发言的时间找，不按楼层号：从别的主题挪过来的楼层接在最后面，发言的时间可能更早（见 moveposts.go）。
 func (s *Service) lastPost(ctx context.Context, tx *ent.Tx, t *ent.Thread) error {
 	p, err := tx.Post.Query().
 		Where(post.ThreadID(t.ID), post.Or(post.DeletedAtIsNil(), post.Floor(1))).
-		Order(ent.Desc(post.FieldFloor)).
+		Order(ent.Desc(post.FieldCreatedAt), ent.Desc(post.FieldFloor)).
 		Select(post.FieldAuthorID, post.FieldCreatedAt).
 		First(ctx)
 	if err != nil {

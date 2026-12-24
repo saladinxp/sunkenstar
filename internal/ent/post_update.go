@@ -218,6 +218,60 @@ func (_u *PostUpdate) ClearDeletedBy() *PostUpdate {
 	return _u
 }
 
+// SetMovedTo sets the "moved_to" field.
+func (_u *PostUpdate) SetMovedTo(v int) *PostUpdate {
+	_u.mutation.ResetMovedTo()
+	_u.mutation.SetMovedTo(v)
+	return _u
+}
+
+// SetNillableMovedTo sets the "moved_to" field if the given value is not nil.
+func (_u *PostUpdate) SetNillableMovedTo(v *int) *PostUpdate {
+	if v != nil {
+		_u.SetMovedTo(*v)
+	}
+	return _u
+}
+
+// AddMovedTo adds value to the "moved_to" field.
+func (_u *PostUpdate) AddMovedTo(v int) *PostUpdate {
+	_u.mutation.AddMovedTo(v)
+	return _u
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (_u *PostUpdate) ClearMovedTo() *PostUpdate {
+	_u.mutation.ClearMovedTo()
+	return _u
+}
+
+// SetMovedFrom sets the "moved_from" field.
+func (_u *PostUpdate) SetMovedFrom(v int) *PostUpdate {
+	_u.mutation.ResetMovedFrom()
+	_u.mutation.SetMovedFrom(v)
+	return _u
+}
+
+// SetNillableMovedFrom sets the "moved_from" field if the given value is not nil.
+func (_u *PostUpdate) SetNillableMovedFrom(v *int) *PostUpdate {
+	if v != nil {
+		_u.SetMovedFrom(*v)
+	}
+	return _u
+}
+
+// AddMovedFrom adds value to the "moved_from" field.
+func (_u *PostUpdate) AddMovedFrom(v int) *PostUpdate {
+	_u.mutation.AddMovedFrom(v)
+	return _u
+}
+
+// ClearMovedFrom clears the value of the "moved_from" field.
+func (_u *PostUpdate) ClearMovedFrom() *PostUpdate {
+	_u.mutation.ClearMovedFrom()
+	return _u
+}
+
 // SetTipTotal sets the "tip_total" field.
 func (_u *PostUpdate) SetTipTotal(v int) *PostUpdate {
 	_u.mutation.ResetTipTotal()
@@ -766,6 +820,24 @@ func (_u *PostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.DeletedByCleared() {
 		_spec.ClearField(post.FieldDeletedBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.MovedTo(); ok {
+		_spec.SetField(post.FieldMovedTo, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMovedTo(); ok {
+		_spec.AddField(post.FieldMovedTo, field.TypeInt, value)
+	}
+	if _u.mutation.MovedToCleared() {
+		_spec.ClearField(post.FieldMovedTo, field.TypeInt)
+	}
+	if value, ok := _u.mutation.MovedFrom(); ok {
+		_spec.SetField(post.FieldMovedFrom, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMovedFrom(); ok {
+		_spec.AddField(post.FieldMovedFrom, field.TypeInt, value)
+	}
+	if _u.mutation.MovedFromCleared() {
+		_spec.ClearField(post.FieldMovedFrom, field.TypeInt)
 	}
 	if value, ok := _u.mutation.TipTotal(); ok {
 		_spec.SetField(post.FieldTipTotal, field.TypeInt, value)
@@ -1486,6 +1558,60 @@ func (_u *PostUpdateOne) ClearDeletedBy() *PostUpdateOne {
 	return _u
 }
 
+// SetMovedTo sets the "moved_to" field.
+func (_u *PostUpdateOne) SetMovedTo(v int) *PostUpdateOne {
+	_u.mutation.ResetMovedTo()
+	_u.mutation.SetMovedTo(v)
+	return _u
+}
+
+// SetNillableMovedTo sets the "moved_to" field if the given value is not nil.
+func (_u *PostUpdateOne) SetNillableMovedTo(v *int) *PostUpdateOne {
+	if v != nil {
+		_u.SetMovedTo(*v)
+	}
+	return _u
+}
+
+// AddMovedTo adds value to the "moved_to" field.
+func (_u *PostUpdateOne) AddMovedTo(v int) *PostUpdateOne {
+	_u.mutation.AddMovedTo(v)
+	return _u
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (_u *PostUpdateOne) ClearMovedTo() *PostUpdateOne {
+	_u.mutation.ClearMovedTo()
+	return _u
+}
+
+// SetMovedFrom sets the "moved_from" field.
+func (_u *PostUpdateOne) SetMovedFrom(v int) *PostUpdateOne {
+	_u.mutation.ResetMovedFrom()
+	_u.mutation.SetMovedFrom(v)
+	return _u
+}
+
+// SetNillableMovedFrom sets the "moved_from" field if the given value is not nil.
+func (_u *PostUpdateOne) SetNillableMovedFrom(v *int) *PostUpdateOne {
+	if v != nil {
+		_u.SetMovedFrom(*v)
+	}
+	return _u
+}
+
+// AddMovedFrom adds value to the "moved_from" field.
+func (_u *PostUpdateOne) AddMovedFrom(v int) *PostUpdateOne {
+	_u.mutation.AddMovedFrom(v)
+	return _u
+}
+
+// ClearMovedFrom clears the value of the "moved_from" field.
+func (_u *PostUpdateOne) ClearMovedFrom() *PostUpdateOne {
+	_u.mutation.ClearMovedFrom()
+	return _u
+}
+
 // SetTipTotal sets the "tip_total" field.
 func (_u *PostUpdateOne) SetTipTotal(v int) *PostUpdateOne {
 	_u.mutation.ResetTipTotal()
@@ -2064,6 +2190,24 @@ func (_u *PostUpdateOne) sqlSave(ctx context.Context) (_node *Post, err error) {
 	}
 	if _u.mutation.DeletedByCleared() {
 		_spec.ClearField(post.FieldDeletedBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.MovedTo(); ok {
+		_spec.SetField(post.FieldMovedTo, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMovedTo(); ok {
+		_spec.AddField(post.FieldMovedTo, field.TypeInt, value)
+	}
+	if _u.mutation.MovedToCleared() {
+		_spec.ClearField(post.FieldMovedTo, field.TypeInt)
+	}
+	if value, ok := _u.mutation.MovedFrom(); ok {
+		_spec.SetField(post.FieldMovedFrom, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMovedFrom(); ok {
+		_spec.AddField(post.FieldMovedFrom, field.TypeInt, value)
+	}
+	if _u.mutation.MovedFromCleared() {
+		_spec.ClearField(post.FieldMovedFrom, field.TypeInt)
 	}
 	if value, ok := _u.mutation.TipTotal(); ok {
 		_spec.SetField(post.FieldTipTotal, field.TypeInt, value)

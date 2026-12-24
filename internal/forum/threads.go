@@ -224,13 +224,14 @@ func (s *Service) FloorAuthor(ctx context.Context, t *ent.Thread, floor int) (*e
 	return u, nil
 }
 
-// postsBy 是一个人在主题里写的楼层。删掉的只有版主看得到（withDeleted），别人看只会多出一堆空位。
+// postsBy 是一个人在主题里写的楼层。删掉的只有版主看得到（withDeleted），别人看只会多出一堆空位；
+// 挪走以后留下的空位谁都不用看。
 func postsBy(t *ent.Thread, userID int, withDeleted bool) []predicate.Post {
 	where := []predicate.Post{post.ThreadID(t.ID), post.AuthorID(userID)}
-	if !withDeleted {
-		where = append(where, post.DeletedAtIsNil())
+	if withDeleted {
+		return append(where, post.MovedToIsNil())
 	}
-	return where
+	return append(where, post.DeletedAtIsNil())
 }
 
 // CountPostsBy 是 userID 在主题里写了几层楼。

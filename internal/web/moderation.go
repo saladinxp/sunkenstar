@@ -291,6 +291,9 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 	if v.Badges, err = s.svc.BadgeIcons(ctx, authors, views.PostBadges); err != nil {
 		return v, err
 	}
+	if v.Moved, err = s.markMoved(r, posts); err != nil {
+		return v, err
+	}
 	if v.Help, err = s.svc.Help(ctx, t, v.User); err != nil {
 		return v, err
 	}

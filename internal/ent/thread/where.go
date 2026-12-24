@@ -260,6 +260,11 @@ func DeletedBy(v int) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldDeletedBy, v))
 }
 
+// MovedTo applies equality check predicate on the "moved_to" field. It's identical to MovedToEQ.
+func MovedTo(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldMovedTo, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldCreatedAt, v))
@@ -2053,6 +2058,56 @@ func DeletedByIsNil() predicate.Thread {
 // DeletedByNotNil applies the NotNil predicate on the "deleted_by" field.
 func DeletedByNotNil() predicate.Thread {
 	return predicate.Thread(sql.FieldNotNull(FieldDeletedBy))
+}
+
+// MovedToEQ applies the EQ predicate on the "moved_to" field.
+func MovedToEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldMovedTo, v))
+}
+
+// MovedToNEQ applies the NEQ predicate on the "moved_to" field.
+func MovedToNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldMovedTo, v))
+}
+
+// MovedToIn applies the In predicate on the "moved_to" field.
+func MovedToIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldMovedTo, vs...))
+}
+
+// MovedToNotIn applies the NotIn predicate on the "moved_to" field.
+func MovedToNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldMovedTo, vs...))
+}
+
+// MovedToGT applies the GT predicate on the "moved_to" field.
+func MovedToGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldMovedTo, v))
+}
+
+// MovedToGTE applies the GTE predicate on the "moved_to" field.
+func MovedToGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldMovedTo, v))
+}
+
+// MovedToLT applies the LT predicate on the "moved_to" field.
+func MovedToLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldMovedTo, v))
+}
+
+// MovedToLTE applies the LTE predicate on the "moved_to" field.
+func MovedToLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldMovedTo, v))
+}
+
+// MovedToIsNil applies the IsNil predicate on the "moved_to" field.
+func MovedToIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldMovedTo))
+}
+
+// MovedToNotNil applies the NotNil predicate on the "moved_to" field.
+func MovedToNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldMovedTo))
 }
 
 // HasBoard applies the HasEdge predicate on the "board" edge.

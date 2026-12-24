@@ -252,7 +252,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	}
 
 	// 楼层（1 楼就是主题的正文）
-	ps, err := db.Post.Query().Where(post.AuthorID(u.ID)).WithThread(func(q *ent.ThreadQuery) { q.Select(thread.FieldTitle) }).
+	ps, err := db.Post.Query().Where(post.AuthorID(u.ID), post.MovedToIsNil()).WithThread(func(q *ent.ThreadQuery) { q.Select(thread.FieldTitle) }).
 		Order(ent.Asc(post.FieldID)).All(ctx)
 	if err != nil {
 		return err

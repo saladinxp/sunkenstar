@@ -27,6 +27,10 @@ func (Post) Fields() []ent.Field {
 		// deleted_by 是删除的人（作者自己或版主），不建外键，用户本来就不会被删除。
 		field.Time("deleted_at").Optional().Nillable(),
 		field.Int("deleted_by").Optional().Nillable(),
+		// 挪楼层（见 forum/moveposts.go）。moved_to 不为空的一行是挪走以后留在原处的空位：它自己没有内容，算删掉的，
+		// 记着挪走的是哪层楼（楼层 ID，以后再挪也找得到）。moved_from 是从哪个主题挪过来的。都不建外键。
+		field.Int("moved_to").Optional().Nillable(),
+		field.Int("moved_from").Optional().Nillable(),
 		// 收到的打赏：一共多少星砂、打赏了几次（tips 表的和，楼层底部直接显示）。
 		field.Int("tip_total").Default(0),
 		field.Int("tip_count").Default(0),
@@ -57,5 +61,7 @@ func (Post) Indexes() []ent.Index {
 		index.Fields("created_at"), // 排行榜：一段时间里的新回复
 		// 后台的回收站按删掉的先后排
 		index.Fields("deleted_at", "id").StorageKey("post_bin").Annotations(entsql.IndexWhere("deleted_at IS NOT NULL")),
+		// 挪回来的时候找原来的空位
+		index.Fields("moved_to").StorageKey("post_moved_to").Annotations(entsql.IndexWhere("moved_to IS NOT NULL")),
 	}
 }

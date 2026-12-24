@@ -41,6 +41,10 @@ type Post struct {
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// DeletedBy holds the value of the "deleted_by" field.
 	DeletedBy *int `json:"deleted_by,omitempty"`
+	// MovedTo holds the value of the "moved_to" field.
+	MovedTo *int `json:"moved_to,omitempty"`
+	// MovedFrom holds the value of the "moved_from" field.
+	MovedFrom *int `json:"moved_from,omitempty"`
 	// TipTotal holds the value of the "tip_total" field.
 	TipTotal int `json:"tip_total,omitempty"`
 	// TipCount holds the value of the "tip_count" field.
@@ -199,7 +203,7 @@ func (*Post) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case post.FieldID, post.FieldThreadID, post.FieldAuthorID, post.FieldFloor, post.FieldReplyToFloor, post.FieldDeletedBy, post.FieldTipTotal, post.FieldTipCount:
+		case post.FieldID, post.FieldThreadID, post.FieldAuthorID, post.FieldFloor, post.FieldReplyToFloor, post.FieldDeletedBy, post.FieldMovedTo, post.FieldMovedFrom, post.FieldTipTotal, post.FieldTipCount:
 			values[i] = new(sql.NullInt64)
 		case post.FieldBody, post.FieldBodyHTML:
 			values[i] = new(sql.NullString)
@@ -295,6 +299,20 @@ func (_m *Post) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DeletedBy = new(int)
 				*_m.DeletedBy = int(value.Int64)
+			}
+		case post.FieldMovedTo:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field moved_to", values[i])
+			} else if value.Valid {
+				_m.MovedTo = new(int)
+				*_m.MovedTo = int(value.Int64)
+			}
+		case post.FieldMovedFrom:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field moved_from", values[i])
+			} else if value.Valid {
+				_m.MovedFrom = new(int)
+				*_m.MovedFrom = int(value.Int64)
 			}
 		case post.FieldTipTotal:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -442,6 +460,16 @@ func (_m *Post) String() string {
 	builder.WriteString(", ")
 	if v := _m.DeletedBy; v != nil {
 		builder.WriteString("deleted_by=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.MovedTo; v != nil {
+		builder.WriteString("moved_to=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.MovedFrom; v != nil {
+		builder.WriteString("moved_from=")
 		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteString(", ")

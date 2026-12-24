@@ -82,6 +82,9 @@ func (Thread) Fields() []ent.Field {
 		// 删除主题也是软删除：列表里不再出现，版主和管理员还能看到、能恢复。
 		field.Time("deleted_at").Optional().Nillable(),
 		field.Int("deleted_by").Optional().Nillable(),
+		// 整个并到别的主题去了（见 forum/moveposts.go）：原来的 1 楼现在的楼层 ID 没变，按它找到现在在哪。
+		// 这样的主题算删掉的，不能恢复，打开它的地址会转过去。
+		field.Int("moved_to").Optional().Nillable(),
 	}
 }
 

@@ -148,6 +148,34 @@ func (_c *PostCreate) SetNillableDeletedBy(v *int) *PostCreate {
 	return _c
 }
 
+// SetMovedTo sets the "moved_to" field.
+func (_c *PostCreate) SetMovedTo(v int) *PostCreate {
+	_c.mutation.SetMovedTo(v)
+	return _c
+}
+
+// SetNillableMovedTo sets the "moved_to" field if the given value is not nil.
+func (_c *PostCreate) SetNillableMovedTo(v *int) *PostCreate {
+	if v != nil {
+		_c.SetMovedTo(*v)
+	}
+	return _c
+}
+
+// SetMovedFrom sets the "moved_from" field.
+func (_c *PostCreate) SetMovedFrom(v int) *PostCreate {
+	_c.mutation.SetMovedFrom(v)
+	return _c
+}
+
+// SetNillableMovedFrom sets the "moved_from" field if the given value is not nil.
+func (_c *PostCreate) SetNillableMovedFrom(v *int) *PostCreate {
+	if v != nil {
+		_c.SetMovedFrom(*v)
+	}
+	return _c
+}
+
 // SetTipTotal sets the "tip_total" field.
 func (_c *PostCreate) SetTipTotal(v int) *PostCreate {
 	_c.mutation.SetTipTotal(v)
@@ -496,6 +524,14 @@ func (_c *PostCreate) createSpec() (*Post, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DeletedBy(); ok {
 		_spec.SetField(post.FieldDeletedBy, field.TypeInt, value)
 		_node.DeletedBy = &value
+	}
+	if value, ok := _c.mutation.MovedTo(); ok {
+		_spec.SetField(post.FieldMovedTo, field.TypeInt, value)
+		_node.MovedTo = &value
+	}
+	if value, ok := _c.mutation.MovedFrom(); ok {
+		_spec.SetField(post.FieldMovedFrom, field.TypeInt, value)
+		_node.MovedFrom = &value
 	}
 	if value, ok := _c.mutation.TipTotal(); ok {
 		_spec.SetField(post.FieldTipTotal, field.TypeInt, value)
@@ -913,6 +949,54 @@ func (u *PostUpsert) ClearDeletedBy() *PostUpsert {
 	return u
 }
 
+// SetMovedTo sets the "moved_to" field.
+func (u *PostUpsert) SetMovedTo(v int) *PostUpsert {
+	u.Set(post.FieldMovedTo, v)
+	return u
+}
+
+// UpdateMovedTo sets the "moved_to" field to the value that was provided on create.
+func (u *PostUpsert) UpdateMovedTo() *PostUpsert {
+	u.SetExcluded(post.FieldMovedTo)
+	return u
+}
+
+// AddMovedTo adds v to the "moved_to" field.
+func (u *PostUpsert) AddMovedTo(v int) *PostUpsert {
+	u.Add(post.FieldMovedTo, v)
+	return u
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (u *PostUpsert) ClearMovedTo() *PostUpsert {
+	u.SetNull(post.FieldMovedTo)
+	return u
+}
+
+// SetMovedFrom sets the "moved_from" field.
+func (u *PostUpsert) SetMovedFrom(v int) *PostUpsert {
+	u.Set(post.FieldMovedFrom, v)
+	return u
+}
+
+// UpdateMovedFrom sets the "moved_from" field to the value that was provided on create.
+func (u *PostUpsert) UpdateMovedFrom() *PostUpsert {
+	u.SetExcluded(post.FieldMovedFrom)
+	return u
+}
+
+// AddMovedFrom adds v to the "moved_from" field.
+func (u *PostUpsert) AddMovedFrom(v int) *PostUpsert {
+	u.Add(post.FieldMovedFrom, v)
+	return u
+}
+
+// ClearMovedFrom clears the value of the "moved_from" field.
+func (u *PostUpsert) ClearMovedFrom() *PostUpsert {
+	u.SetNull(post.FieldMovedFrom)
+	return u
+}
+
 // SetTipTotal sets the "tip_total" field.
 func (u *PostUpsert) SetTipTotal(v int) *PostUpsert {
 	u.Set(post.FieldTipTotal, v)
@@ -1180,6 +1264,62 @@ func (u *PostUpsertOne) UpdateDeletedBy() *PostUpsertOne {
 func (u *PostUpsertOne) ClearDeletedBy() *PostUpsertOne {
 	return u.Update(func(s *PostUpsert) {
 		s.ClearDeletedBy()
+	})
+}
+
+// SetMovedTo sets the "moved_to" field.
+func (u *PostUpsertOne) SetMovedTo(v int) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.SetMovedTo(v)
+	})
+}
+
+// AddMovedTo adds v to the "moved_to" field.
+func (u *PostUpsertOne) AddMovedTo(v int) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.AddMovedTo(v)
+	})
+}
+
+// UpdateMovedTo sets the "moved_to" field to the value that was provided on create.
+func (u *PostUpsertOne) UpdateMovedTo() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateMovedTo()
+	})
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (u *PostUpsertOne) ClearMovedTo() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.ClearMovedTo()
+	})
+}
+
+// SetMovedFrom sets the "moved_from" field.
+func (u *PostUpsertOne) SetMovedFrom(v int) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.SetMovedFrom(v)
+	})
+}
+
+// AddMovedFrom adds v to the "moved_from" field.
+func (u *PostUpsertOne) AddMovedFrom(v int) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.AddMovedFrom(v)
+	})
+}
+
+// UpdateMovedFrom sets the "moved_from" field to the value that was provided on create.
+func (u *PostUpsertOne) UpdateMovedFrom() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateMovedFrom()
+	})
+}
+
+// ClearMovedFrom clears the value of the "moved_from" field.
+func (u *PostUpsertOne) ClearMovedFrom() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.ClearMovedFrom()
 	})
 }
 
@@ -1622,6 +1762,62 @@ func (u *PostUpsertBulk) UpdateDeletedBy() *PostUpsertBulk {
 func (u *PostUpsertBulk) ClearDeletedBy() *PostUpsertBulk {
 	return u.Update(func(s *PostUpsert) {
 		s.ClearDeletedBy()
+	})
+}
+
+// SetMovedTo sets the "moved_to" field.
+func (u *PostUpsertBulk) SetMovedTo(v int) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.SetMovedTo(v)
+	})
+}
+
+// AddMovedTo adds v to the "moved_to" field.
+func (u *PostUpsertBulk) AddMovedTo(v int) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.AddMovedTo(v)
+	})
+}
+
+// UpdateMovedTo sets the "moved_to" field to the value that was provided on create.
+func (u *PostUpsertBulk) UpdateMovedTo() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateMovedTo()
+	})
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (u *PostUpsertBulk) ClearMovedTo() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.ClearMovedTo()
+	})
+}
+
+// SetMovedFrom sets the "moved_from" field.
+func (u *PostUpsertBulk) SetMovedFrom(v int) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.SetMovedFrom(v)
+	})
+}
+
+// AddMovedFrom adds v to the "moved_from" field.
+func (u *PostUpsertBulk) AddMovedFrom(v int) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.AddMovedFrom(v)
+	})
+}
+
+// UpdateMovedFrom sets the "moved_from" field to the value that was provided on create.
+func (u *PostUpsertBulk) UpdateMovedFrom() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdateMovedFrom()
+	})
+}
+
+// ClearMovedFrom clears the value of the "moved_from" field.
+func (u *PostUpsertBulk) ClearMovedFrom() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.ClearMovedFrom()
 	})
 }
 

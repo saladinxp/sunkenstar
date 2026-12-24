@@ -253,7 +253,7 @@ func (s *Service) pace(ctx context.Context, u *ent.User, kind writeKind) (string
 		}
 		return i18n.With("err.pace_threads", strconv.Itoa(r.Threads)), nil
 	case kind == writeReply && r.Replies > 0:
-		n, err := s.db.Post.Query().Where(post.AuthorID(u.ID), post.CreatedAtGTE(day), post.FloorGT(1)).Count(ctx)
+		n, err := s.db.Post.Query().Where(post.AuthorID(u.ID), post.CreatedAtGTE(day), post.FloorGT(1), post.MovedToIsNil()).Count(ctx)
 		if err != nil {
 			return "", err
 		}
@@ -279,7 +279,7 @@ func (s *Service) waiting(userID int, since time.Time, kinds ...heldpost.Kind) *
 // lastWrote 是 u 在 since 以后最近一次发帖、回帖或者楼中楼的时间（等审核的也算），没有时是零值。
 func (s *Service) lastWrote(ctx context.Context, userID int, since time.Time) (time.Time, error) {
 	var last time.Time
-	p, err := s.db.Post.Query().Where(post.AuthorID(userID), post.CreatedAtGT(since)).
+	p, err := s.db.Post.Query().Where(post.AuthorID(userID), post.CreatedAtGT(since), post.MovedToIsNil()).
 		Order(post.ByCreatedAt(entsql.OrderDesc())).Select(post.FieldID, post.FieldCreatedAt).First(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return last, err

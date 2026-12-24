@@ -26400,6 +26400,10 @@ type PostMutation struct {
 	deleted_at           *time.Time
 	deleted_by           *int
 	adddeleted_by        *int
+	moved_to             *int
+	addmoved_to          *int
+	moved_from           *int
+	addmoved_from        *int
 	tip_total            *int
 	addtip_total         *int
 	tip_count            *int
@@ -27050,6 +27054,146 @@ func (m *PostMutation) ResetDeletedBy() {
 	m.deleted_by = nil
 	m.adddeleted_by = nil
 	delete(m.clearedFields, post.FieldDeletedBy)
+}
+
+// SetMovedTo sets the "moved_to" field.
+func (m *PostMutation) SetMovedTo(i int) {
+	m.moved_to = &i
+	m.addmoved_to = nil
+}
+
+// MovedTo returns the value of the "moved_to" field in the mutation.
+func (m *PostMutation) MovedTo() (r int, exists bool) {
+	v := m.moved_to
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMovedTo returns the old "moved_to" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldMovedTo(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMovedTo is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMovedTo requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMovedTo: %w", err)
+	}
+	return oldValue.MovedTo, nil
+}
+
+// AddMovedTo adds i to the "moved_to" field.
+func (m *PostMutation) AddMovedTo(i int) {
+	if m.addmoved_to != nil {
+		*m.addmoved_to += i
+	} else {
+		m.addmoved_to = &i
+	}
+}
+
+// AddedMovedTo returns the value that was added to the "moved_to" field in this mutation.
+func (m *PostMutation) AddedMovedTo() (r int, exists bool) {
+	v := m.addmoved_to
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (m *PostMutation) ClearMovedTo() {
+	m.moved_to = nil
+	m.addmoved_to = nil
+	m.clearedFields[post.FieldMovedTo] = struct{}{}
+}
+
+// MovedToCleared returns if the "moved_to" field was cleared in this mutation.
+func (m *PostMutation) MovedToCleared() bool {
+	_, ok := m.clearedFields[post.FieldMovedTo]
+	return ok
+}
+
+// ResetMovedTo resets all changes to the "moved_to" field.
+func (m *PostMutation) ResetMovedTo() {
+	m.moved_to = nil
+	m.addmoved_to = nil
+	delete(m.clearedFields, post.FieldMovedTo)
+}
+
+// SetMovedFrom sets the "moved_from" field.
+func (m *PostMutation) SetMovedFrom(i int) {
+	m.moved_from = &i
+	m.addmoved_from = nil
+}
+
+// MovedFrom returns the value of the "moved_from" field in the mutation.
+func (m *PostMutation) MovedFrom() (r int, exists bool) {
+	v := m.moved_from
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMovedFrom returns the old "moved_from" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldMovedFrom(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMovedFrom is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMovedFrom requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMovedFrom: %w", err)
+	}
+	return oldValue.MovedFrom, nil
+}
+
+// AddMovedFrom adds i to the "moved_from" field.
+func (m *PostMutation) AddMovedFrom(i int) {
+	if m.addmoved_from != nil {
+		*m.addmoved_from += i
+	} else {
+		m.addmoved_from = &i
+	}
+}
+
+// AddedMovedFrom returns the value that was added to the "moved_from" field in this mutation.
+func (m *PostMutation) AddedMovedFrom() (r int, exists bool) {
+	v := m.addmoved_from
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMovedFrom clears the value of the "moved_from" field.
+func (m *PostMutation) ClearMovedFrom() {
+	m.moved_from = nil
+	m.addmoved_from = nil
+	m.clearedFields[post.FieldMovedFrom] = struct{}{}
+}
+
+// MovedFromCleared returns if the "moved_from" field was cleared in this mutation.
+func (m *PostMutation) MovedFromCleared() bool {
+	_, ok := m.clearedFields[post.FieldMovedFrom]
+	return ok
+}
+
+// ResetMovedFrom resets all changes to the "moved_from" field.
+func (m *PostMutation) ResetMovedFrom() {
+	m.moved_from = nil
+	m.addmoved_from = nil
+	delete(m.clearedFields, post.FieldMovedFrom)
 }
 
 // SetTipTotal sets the "tip_total" field.
@@ -27792,7 +27936,7 @@ func (m *PostMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PostMutation) Fields() []string {
-	fields := make([]string, 0, 13)
+	fields := make([]string, 0, 15)
 	if m.created_at != nil {
 		fields = append(fields, post.FieldCreatedAt)
 	}
@@ -27825,6 +27969,12 @@ func (m *PostMutation) Fields() []string {
 	}
 	if m.deleted_by != nil {
 		fields = append(fields, post.FieldDeletedBy)
+	}
+	if m.moved_to != nil {
+		fields = append(fields, post.FieldMovedTo)
+	}
+	if m.moved_from != nil {
+		fields = append(fields, post.FieldMovedFrom)
 	}
 	if m.tip_total != nil {
 		fields = append(fields, post.FieldTipTotal)
@@ -27862,6 +28012,10 @@ func (m *PostMutation) Field(name string) (ent.Value, bool) {
 		return m.DeletedAt()
 	case post.FieldDeletedBy:
 		return m.DeletedBy()
+	case post.FieldMovedTo:
+		return m.MovedTo()
+	case post.FieldMovedFrom:
+		return m.MovedFrom()
 	case post.FieldTipTotal:
 		return m.TipTotal()
 	case post.FieldTipCount:
@@ -27897,6 +28051,10 @@ func (m *PostMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldDeletedAt(ctx)
 	case post.FieldDeletedBy:
 		return m.OldDeletedBy(ctx)
+	case post.FieldMovedTo:
+		return m.OldMovedTo(ctx)
+	case post.FieldMovedFrom:
+		return m.OldMovedFrom(ctx)
 	case post.FieldTipTotal:
 		return m.OldTipTotal(ctx)
 	case post.FieldTipCount:
@@ -27987,6 +28145,20 @@ func (m *PostMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDeletedBy(v)
 		return nil
+	case post.FieldMovedTo:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMovedTo(v)
+		return nil
+	case post.FieldMovedFrom:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMovedFrom(v)
+		return nil
 	case post.FieldTipTotal:
 		v, ok := value.(int)
 		if !ok {
@@ -28018,6 +28190,12 @@ func (m *PostMutation) AddedFields() []string {
 	if m.adddeleted_by != nil {
 		fields = append(fields, post.FieldDeletedBy)
 	}
+	if m.addmoved_to != nil {
+		fields = append(fields, post.FieldMovedTo)
+	}
+	if m.addmoved_from != nil {
+		fields = append(fields, post.FieldMovedFrom)
+	}
 	if m.addtip_total != nil {
 		fields = append(fields, post.FieldTipTotal)
 	}
@@ -28038,6 +28216,10 @@ func (m *PostMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedReplyToFloor()
 	case post.FieldDeletedBy:
 		return m.AddedDeletedBy()
+	case post.FieldMovedTo:
+		return m.AddedMovedTo()
+	case post.FieldMovedFrom:
+		return m.AddedMovedFrom()
 	case post.FieldTipTotal:
 		return m.AddedTipTotal()
 	case post.FieldTipCount:
@@ -28071,6 +28253,20 @@ func (m *PostMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddDeletedBy(v)
+		return nil
+	case post.FieldMovedTo:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMovedTo(v)
+		return nil
+	case post.FieldMovedFrom:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMovedFrom(v)
 		return nil
 	case post.FieldTipTotal:
 		v, ok := value.(int)
@@ -28106,6 +28302,12 @@ func (m *PostMutation) ClearedFields() []string {
 	if m.FieldCleared(post.FieldDeletedBy) {
 		fields = append(fields, post.FieldDeletedBy)
 	}
+	if m.FieldCleared(post.FieldMovedTo) {
+		fields = append(fields, post.FieldMovedTo)
+	}
+	if m.FieldCleared(post.FieldMovedFrom) {
+		fields = append(fields, post.FieldMovedFrom)
+	}
 	return fields
 }
 
@@ -28131,6 +28333,12 @@ func (m *PostMutation) ClearField(name string) error {
 		return nil
 	case post.FieldDeletedBy:
 		m.ClearDeletedBy()
+		return nil
+	case post.FieldMovedTo:
+		m.ClearMovedTo()
+		return nil
+	case post.FieldMovedFrom:
+		m.ClearMovedFrom()
 		return nil
 	}
 	return fmt.Errorf("unknown Post nullable field %s", name)
@@ -28172,6 +28380,12 @@ func (m *PostMutation) ResetField(name string) error {
 		return nil
 	case post.FieldDeletedBy:
 		m.ResetDeletedBy()
+		return nil
+	case post.FieldMovedTo:
+		m.ResetMovedTo()
+		return nil
+	case post.FieldMovedFrom:
+		m.ResetMovedFrom()
 		return nil
 	case post.FieldTipTotal:
 		m.ResetTipTotal()
@@ -33668,6 +33882,8 @@ type ThreadMutation struct {
 	deleted_at          *time.Time
 	deleted_by          *int
 	adddeleted_by       *int
+	moved_to            *int
+	addmoved_to         *int
 	clearedFields       map[string]struct{}
 	board               *int
 	clearedboard        bool
@@ -35705,6 +35921,76 @@ func (m *ThreadMutation) ResetDeletedBy() {
 	delete(m.clearedFields, thread.FieldDeletedBy)
 }
 
+// SetMovedTo sets the "moved_to" field.
+func (m *ThreadMutation) SetMovedTo(i int) {
+	m.moved_to = &i
+	m.addmoved_to = nil
+}
+
+// MovedTo returns the value of the "moved_to" field in the mutation.
+func (m *ThreadMutation) MovedTo() (r int, exists bool) {
+	v := m.moved_to
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMovedTo returns the old "moved_to" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldMovedTo(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMovedTo is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMovedTo requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMovedTo: %w", err)
+	}
+	return oldValue.MovedTo, nil
+}
+
+// AddMovedTo adds i to the "moved_to" field.
+func (m *ThreadMutation) AddMovedTo(i int) {
+	if m.addmoved_to != nil {
+		*m.addmoved_to += i
+	} else {
+		m.addmoved_to = &i
+	}
+}
+
+// AddedMovedTo returns the value that was added to the "moved_to" field in this mutation.
+func (m *ThreadMutation) AddedMovedTo() (r int, exists bool) {
+	v := m.addmoved_to
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (m *ThreadMutation) ClearMovedTo() {
+	m.moved_to = nil
+	m.addmoved_to = nil
+	m.clearedFields[thread.FieldMovedTo] = struct{}{}
+}
+
+// MovedToCleared returns if the "moved_to" field was cleared in this mutation.
+func (m *ThreadMutation) MovedToCleared() bool {
+	_, ok := m.clearedFields[thread.FieldMovedTo]
+	return ok
+}
+
+// ResetMovedTo resets all changes to the "moved_to" field.
+func (m *ThreadMutation) ResetMovedTo() {
+	m.moved_to = nil
+	m.addmoved_to = nil
+	delete(m.clearedFields, thread.FieldMovedTo)
+}
+
 // ClearBoard clears the "board" edge to the Board entity.
 func (m *ThreadMutation) ClearBoard() {
 	m.clearedboard = true
@@ -36369,7 +36655,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 41)
+	fields := make([]string, 0, 42)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -36493,6 +36779,9 @@ func (m *ThreadMutation) Fields() []string {
 	if m.deleted_by != nil {
 		fields = append(fields, thread.FieldDeletedBy)
 	}
+	if m.moved_to != nil {
+		fields = append(fields, thread.FieldMovedTo)
+	}
 	return fields
 }
 
@@ -36583,6 +36872,8 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.DeletedAt()
 	case thread.FieldDeletedBy:
 		return m.DeletedBy()
+	case thread.FieldMovedTo:
+		return m.MovedTo()
 	}
 	return nil, false
 }
@@ -36674,6 +36965,8 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldDeletedAt(ctx)
 	case thread.FieldDeletedBy:
 		return m.OldDeletedBy(ctx)
+	case thread.FieldMovedTo:
+		return m.OldMovedTo(ctx)
 	}
 	return nil, fmt.Errorf("unknown Thread field %s", name)
 }
@@ -36970,6 +37263,13 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetDeletedBy(v)
 		return nil
+	case thread.FieldMovedTo:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMovedTo(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Thread field %s", name)
 }
@@ -37023,6 +37323,9 @@ func (m *ThreadMutation) AddedFields() []string {
 	if m.adddeleted_by != nil {
 		fields = append(fields, thread.FieldDeletedBy)
 	}
+	if m.addmoved_to != nil {
+		fields = append(fields, thread.FieldMovedTo)
+	}
 	return fields
 }
 
@@ -37061,6 +37364,8 @@ func (m *ThreadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedAnonSeq()
 	case thread.FieldDeletedBy:
 		return m.AddedDeletedBy()
+	case thread.FieldMovedTo:
+		return m.AddedMovedTo()
 	}
 	return nil, false
 }
@@ -37175,6 +37480,13 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddDeletedBy(v)
 		return nil
+	case thread.FieldMovedTo:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMovedTo(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Thread numeric field %s", name)
 }
@@ -37209,6 +37521,9 @@ func (m *ThreadMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(thread.FieldDeletedBy) {
 		fields = append(fields, thread.FieldDeletedBy)
+	}
+	if m.FieldCleared(thread.FieldMovedTo) {
+		fields = append(fields, thread.FieldMovedTo)
 	}
 	return fields
 }
@@ -37250,6 +37565,9 @@ func (m *ThreadMutation) ClearField(name string) error {
 		return nil
 	case thread.FieldDeletedBy:
 		m.ClearDeletedBy()
+		return nil
+	case thread.FieldMovedTo:
+		m.ClearMovedTo()
 		return nil
 	}
 	return fmt.Errorf("unknown Thread nullable field %s", name)
@@ -37381,6 +37699,9 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldDeletedBy:
 		m.ResetDeletedBy()
+		return nil
+	case thread.FieldMovedTo:
+		m.ResetMovedTo()
 		return nil
 	}
 	return fmt.Errorf("unknown Thread field %s", name)

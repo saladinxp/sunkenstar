@@ -20,7 +20,8 @@ import (
 // 求助帖挂的悬赏那时余额不够，bounty_want 是想挂多少，bounty_got 是实际挂上了多少，够的时候都是 0）。
 // 或者他的回复被采纳了（accepted，挂在被采纳的那层楼上），
 // 或者版主替他把求助标成已解决（solved，挂在采纳的那层楼上）、结束了他的求助（help_closed，挂在 1 楼上），
-// 或者他挂的悬赏到期退回了（bounty_back，挂在 1 楼上，触发的人记成他自己）。
+// 或者他挂的悬赏到期退回了（bounty_back，挂在 1 楼上，触发的人记成他自己），
+// 或者版主把他的楼层挪到了别的主题（moved，一次挪了好几层时挂在最前面的那层上）。
 // 一层楼对同一个人最多一条通知（几种情况同时满足时只留最重要的一种）；楼中楼的通知会更新成最新的一条、重新算未读。
 // 楼层、主题或评论被删掉后通知不显示，所以这里不存标题和摘要，显示时现查。
 type Notification struct{ ent.Schema }
@@ -32,7 +33,7 @@ func (Notification) Fields() []ent.Field {
 		field.Int("post_id").Immutable(),
 		field.Int("comment_id").Optional().Nillable(),
 		field.Enum("kind").Values("reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread", "featured", "approved",
-			"accepted", "solved", "help_closed", "bounty_back"),
+			"accepted", "solved", "help_closed", "bounty_back", "moved"),
 		field.Int("bounty_want").Default(0).Immutable(),
 		field.Int("bounty_got").Default(0).Immutable(),
 		field.Time("read_at").Optional().Nillable(),

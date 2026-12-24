@@ -96,6 +96,8 @@ const (
 	FieldDeletedAt = "deleted_at"
 	// FieldDeletedBy holds the string denoting the deleted_by field in the database.
 	FieldDeletedBy = "deleted_by"
+	// FieldMovedTo holds the string denoting the moved_to field in the database.
+	FieldMovedTo = "moved_to"
 	// EdgeBoard holds the string denoting the board edge name in mutations.
 	EdgeBoard = "board"
 	// EdgeAuthor holds the string denoting the author edge name in mutations.
@@ -270,6 +272,7 @@ var Columns = []string{
 	FieldTopic,
 	FieldDeletedAt,
 	FieldDeletedBy,
+	FieldMovedTo,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -594,6 +597,11 @@ func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByDeletedBy orders the results by the deleted_by field.
 func ByDeletedBy(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeletedBy, opts...).ToFunc()
+}
+
+// ByMovedTo orders the results by the moved_to field.
+func ByMovedTo(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMovedTo, opts...).ToFunc()
 }
 
 // ByBoardField orders the results by board field.

@@ -36,6 +36,10 @@ const (
 	FieldDeletedAt = "deleted_at"
 	// FieldDeletedBy holds the string denoting the deleted_by field in the database.
 	FieldDeletedBy = "deleted_by"
+	// FieldMovedTo holds the string denoting the moved_to field in the database.
+	FieldMovedTo = "moved_to"
+	// FieldMovedFrom holds the string denoting the moved_from field in the database.
+	FieldMovedFrom = "moved_from"
 	// FieldTipTotal holds the string denoting the tip_total field in the database.
 	FieldTipTotal = "tip_total"
 	// FieldTipCount holds the string denoting the tip_count field in the database.
@@ -166,6 +170,8 @@ var Columns = []string{
 	FieldEditedAt,
 	FieldDeletedAt,
 	FieldDeletedBy,
+	FieldMovedTo,
+	FieldMovedFrom,
 	FieldTipTotal,
 	FieldTipCount,
 }
@@ -258,6 +264,16 @@ func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByDeletedBy orders the results by the deleted_by field.
 func ByDeletedBy(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeletedBy, opts...).ToFunc()
+}
+
+// ByMovedTo orders the results by the moved_to field.
+func ByMovedTo(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMovedTo, opts...).ToFunc()
+}
+
+// ByMovedFrom orders the results by the moved_from field.
+func ByMovedFrom(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMovedFrom, opts...).ToFunc()
 }
 
 // ByTipTotal orders the results by the tip_total field.

@@ -1033,11 +1033,11 @@ func init() {
 	// post.BodyValidator is a validator for the "body" field. It is called by the builders before save.
 	post.BodyValidator = postDescBody.Validators[0].(func(string) error)
 	// postDescTipTotal is the schema descriptor for tip_total field.
-	postDescTipTotal := postFields[9].Descriptor()
+	postDescTipTotal := postFields[11].Descriptor()
 	// post.DefaultTipTotal holds the default value on creation for the tip_total field.
 	post.DefaultTipTotal = postDescTipTotal.Default.(int)
 	// postDescTipCount is the schema descriptor for tip_count field.
-	postDescTipCount := postFields[10].Descriptor()
+	postDescTipCount := postFields[12].Descriptor()
 	// post.DefaultTipCount holds the default value on creation for the tip_count field.
 	post.DefaultTipCount = postDescTipCount.Default.(int)
 	postrevisionFields := schema.PostRevision{}.Fields()

@@ -71,6 +71,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /p/{id}/tip", s.requireUser(s.tip))
 	mux.HandleFunc("GET /wallet", s.requireUser(s.wallet))
 	mux.HandleFunc("POST /wallet/frame", s.requireUser(s.walletFrame))
+	mux.HandleFunc("GET /p/{id}", s.postLink)
+	mux.HandleFunc("GET /t/{id}/move", s.requireAnyMod(s.movePage))
+	mux.HandleFunc("POST /t/{id}/move", s.requireAnyMod(s.movePosts))
 	mux.HandleFunc("GET /p/{id}/edit", s.requireUser(s.editForm))
 	mux.HandleFunc("POST /p/{id}/edit", s.requireUser(s.editPost))
 	mux.HandleFunc("GET /p/{id}/history", s.requireUser(s.postHistory))
@@ -510,7 +513,9 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := s.svc.ThreadFor(r.Context(), id, currentUser(r.Context()))
 	if err != nil {
-		s.handleErr(w, r, err)
+		if !errors.Is(err, forum.ErrNotFound) || !s.mergedAway(w, r, id) {
+			s.handleErr(w, r, err)
+		}
 		return
 	}
 	q := r.URL.Query()

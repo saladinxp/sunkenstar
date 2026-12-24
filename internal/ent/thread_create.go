@@ -585,6 +585,20 @@ func (_c *ThreadCreate) SetNillableDeletedBy(v *int) *ThreadCreate {
 	return _c
 }
 
+// SetMovedTo sets the "moved_to" field.
+func (_c *ThreadCreate) SetMovedTo(v int) *ThreadCreate {
+	_c.mutation.SetMovedTo(v)
+	return _c
+}
+
+// SetNillableMovedTo sets the "moved_to" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableMovedTo(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetMovedTo(*v)
+	}
+	return _c
+}
+
 // SetBoard sets the "board" edge to the Board entity.
 func (_c *ThreadCreate) SetBoard(v *Board) *ThreadCreate {
 	return _c.SetBoardID(v.ID)
@@ -1307,6 +1321,10 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DeletedBy(); ok {
 		_spec.SetField(thread.FieldDeletedBy, field.TypeInt, value)
 		_node.DeletedBy = &value
+	}
+	if value, ok := _c.mutation.MovedTo(); ok {
+		_spec.SetField(thread.FieldMovedTo, field.TypeInt, value)
+		_node.MovedTo = &value
 	}
 	if nodes := _c.mutation.BoardIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -2199,6 +2217,30 @@ func (u *ThreadUpsert) ClearDeletedBy() *ThreadUpsert {
 	return u
 }
 
+// SetMovedTo sets the "moved_to" field.
+func (u *ThreadUpsert) SetMovedTo(v int) *ThreadUpsert {
+	u.Set(thread.FieldMovedTo, v)
+	return u
+}
+
+// UpdateMovedTo sets the "moved_to" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateMovedTo() *ThreadUpsert {
+	u.SetExcluded(thread.FieldMovedTo)
+	return u
+}
+
+// AddMovedTo adds v to the "moved_to" field.
+func (u *ThreadUpsert) AddMovedTo(v int) *ThreadUpsert {
+	u.Add(thread.FieldMovedTo, v)
+	return u
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (u *ThreadUpsert) ClearMovedTo() *ThreadUpsert {
+	u.SetNull(thread.FieldMovedTo)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -2958,6 +3000,34 @@ func (u *ThreadUpsertOne) UpdateDeletedBy() *ThreadUpsertOne {
 func (u *ThreadUpsertOne) ClearDeletedBy() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearDeletedBy()
+	})
+}
+
+// SetMovedTo sets the "moved_to" field.
+func (u *ThreadUpsertOne) SetMovedTo(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetMovedTo(v)
+	})
+}
+
+// AddMovedTo adds v to the "moved_to" field.
+func (u *ThreadUpsertOne) AddMovedTo(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddMovedTo(v)
+	})
+}
+
+// UpdateMovedTo sets the "moved_to" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateMovedTo() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateMovedTo()
+	})
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (u *ThreadUpsertOne) ClearMovedTo() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearMovedTo()
 	})
 }
 
@@ -3886,6 +3956,34 @@ func (u *ThreadUpsertBulk) UpdateDeletedBy() *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) ClearDeletedBy() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.ClearDeletedBy()
+	})
+}
+
+// SetMovedTo sets the "moved_to" field.
+func (u *ThreadUpsertBulk) SetMovedTo(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetMovedTo(v)
+	})
+}
+
+// AddMovedTo adds v to the "moved_to" field.
+func (u *ThreadUpsertBulk) AddMovedTo(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddMovedTo(v)
+	})
+}
+
+// UpdateMovedTo sets the "moved_to" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateMovedTo() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateMovedTo()
+	})
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (u *ThreadUpsertBulk) ClearMovedTo() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearMovedTo()
 	})
 }
 

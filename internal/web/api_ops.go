@@ -208,6 +208,33 @@ var apiOps = []apiOp{
 		run: apiUpdateThread,
 	},
 	{
+		name: "move_posts", method: http.MethodPost, path: "/threads/{thread_id}/move", scopes: []string{forum.ScopeModerate}, shared: true,
+		doc: bi{"把几层楼移走：填 to 是移到已有的主题最后面，不填 to 就用 title 和 board 拆成新主题。原处留一行“移到了哪里”，别的楼层号不变，移回来会回到原位。1 楼不能单独移。返回去处的主题。", "Move replies out of a thread: with to, they go to the end of that thread; without it, title and board make a new one. A line stays behind saying where they went, other floors keep their numbers, and moving them back puts them where they were. Floor 1 can't be moved on its own. Returns the destination thread."},
+		params: []apiParam{
+			pThread,
+			{name: "floors", kind: kindString, required: true, doc: bi{"第几楼，像 3, 5-8；20- 是 20 楼到最后", "Floor numbers, like 3, 5-8; 20- is from 20 to the end"}},
+			{name: "to", kind: kindInt, doc: bi{"移到哪个主题（编号）", "Thread ID to move them to"}},
+			{name: "title", kind: kindString, doc: bi{"新主题的标题", "Title of the new thread"}},
+			{name: "board", kind: kindString, doc: bi{"新主题放哪个版块：slug 或者编号，不填是原来的版块", "Board for the new thread: slug or ID; the current board by default"}},
+		},
+		run: apiMovePosts,
+	},
+	{
+		name: "merge_thread", method: http.MethodPost, path: "/threads/{thread_id}/merge", scopes: []string{forum.ScopeModerate}, destroys: true, shared: true,
+		doc: bi{"把整个主题并到另一个主题的最后面，标题写在它原来的 1 楼最前面，它的地址以后自动转过去。不能一键撤销。返回并到的那个主题。", "Merge a whole thread into the end of another one. Its title is written at the top of its first post, and its address leads to the other thread from then on. There is no one-step undo. Returns the thread it was merged into."},
+		params: []apiParam{
+			pThread,
+			{name: "to", kind: kindInt, required: true, doc: bi{"并到哪个主题（编号）", "Thread ID to merge into"}},
+		},
+		run: func(s *Server, c *apiCall) (any, error) {
+			to, _, err := s.svc.MergeThread(c.ctx, c.me, c.num("thread_id", 0), c.num("to", 0))
+			if err != nil {
+				return nil, err
+			}
+			return s.apiThread(c, to.ID)
+		},
+	},
+	{
 		name: "delete_thread", method: http.MethodDelete, path: "/threads/{thread_id}", scopes: []string{forum.ScopePost, forum.ScopeModerate}, destroys: true, shared: true,
 		doc:    bi{"删除整个主题。能用 restore_thread 恢复。别人发的要有版务权限。", "Delete a whole thread. restore_thread brings it back. Other people's threads need the moderation permission."},
 		params: []apiParam{pThread, pReason},
@@ -392,6 +419,7 @@ type postJSON struct {
 	CreatedAt time.Time  `json:"created_at"`
 	EditedAt  *time.Time `json:"edited_at,omitempty"`
 	Deleted   bool       `json:"deleted,omitempty"`
+	MovedTo   int        `json:"moved_to_post,omitempty"` // 这里是空位：楼层移到别的主题去了，这是它现在的编号
 	Body      string     `json:"body"`
 }
 
@@ -506,6 +534,9 @@ func (s *Server) postOf(c *apiCall, t *ent.Thread, p *ent.Post) postJSON {
 	}
 	if p.ReplyToFloor != nil {
 		out.ReplyTo = *p.ReplyToFloor
+	}
+	if p.MovedTo != nil {
+		out.MovedTo = *p.MovedTo
 	}
 	return out
 }
@@ -867,6 +898,30 @@ func apiUpdateThread(s *Server, c *apiCall) (any, error) {
 		}
 	}
 	return s.apiThread(c, id)
+}
+
+func apiMovePosts(s *Server, c *apiCall) (any, error) {
+	t, err := s.svc.ThreadFor(c.ctx, c.num("thread_id", 0), c.me)
+	if err != nil {
+		return nil, err
+	}
+	b, err := s.boardArg(c, "board")
+	if err != nil {
+		return nil, err
+	}
+	in := forum.MoveInput{To: c.num("to", 0), Title: c.str("title"), BoardID: t.BoardID}
+	if b != nil {
+		in.BoardID = b.ID
+	}
+	var ok bool
+	if in.Floors, ok = forum.ParseFloors(c.str("floors"), t.ReplyCount+1); !ok {
+		return nil, forum.FormError{"floors": "err.move_floors"}
+	}
+	to, _, err := s.svc.MovePosts(c.ctx, c.me, t.ID, in)
+	if err != nil {
+		return nil, err
+	}
+	return s.apiThread(c, to.ID)
 }
 
 func apiEditPost(s *Server, c *apiCall) (any, error) {

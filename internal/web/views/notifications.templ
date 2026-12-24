@@ -89,6 +89,11 @@ templ notifItem(n *ent.Notification) {
 				<span class="av notif-ok" aria-hidden="true">
 					@heldGlyph("ok")
 				</span>
+			} else if n.Kind == notification.KindMoved {
+				// 楼层被挪走也不说是哪个版主
+				<span class="av notif-moved" aria-hidden="true">
+					@moveGlyph()
+				</span>
 			} else if n.Kind == notification.KindBountyBack {
 				// 悬赏到期退回也不是谁做的，头像换成星砂
 				<span class="av notif-bounty" aria-hidden="true">
@@ -107,6 +112,8 @@ templ notifItem(n *ent.Notification) {
 							<b>{ i18n.T(ctx, "sunk.today") }</b>
 						} else if n.Kind == notification.KindApproved {
 							<b>{ i18n.T(ctx, "review.notif_who") }</b>
+						} else if n.Kind == notification.KindMoved {
+							<b>{ i18n.T(ctx, "mod.bar") }</b>
 						} else if n.Kind == notification.KindBountyBack {
 							<b>{ i18n.T(ctx, "help.bounty") }</b>
 						} else {

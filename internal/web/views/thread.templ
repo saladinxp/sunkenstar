@@ -538,6 +538,9 @@ templ ModBar(d ThreadData) {
 					<button class="btn btn-sm" type="submit">{ i18n.T(ctx, "tag.mod_do") }</button>
 				</form>
 			}
+			if d.Viewer.canSplit(d.Thread) {
+				<a class="mod-item" href={ templ.SafeURL(moveURL(d.Thread.ID)) }>{ i18n.T(ctx, "split.heading") }</a>
+			}
 			if len(d.Boards) > 1 {
 				<form method="post" action={ modURL(d.Thread.ID) } class="mod-move">
 					<input type="hidden" name="action" value="move"/>
@@ -555,7 +558,11 @@ templ ModBar(d ThreadData) {
 // PostItem 是一层楼，cm 是它下面的楼中楼。回帖成功后 HTMX 也用它渲染新楼层，追加到列表末尾。
 // 删除的楼层保留位置（楼层号连续），只显示提示；版主还能展开原文、恢复。
 templ PostItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v Viewer, cm CommentBlock) {
-	@postItem(t, post, reactions, v, cm, nil, false, nil, nil)
+	if forum.Vacant(post) {
+		@movedRow(post, v)
+	} else {
+		@postItem(t, post, reactions, v, cm, nil, false, nil, nil)
+	}
 }
 
 // postItem 是 PostItem 的内容；1 楼还可能带着投票卡（pv 不为空，revote 是点了"改投"）、竞猜卡（wv）和抽楼结果（draws）。
@@ -581,6 +588,7 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				@whoReal(w)
 				@answerBadge(t, post)
 				@drawnBadge(t, post, v)
+				@movedFrom(post, v)
 				<time class="post-time" datetime={ isoTime(post.CreatedAt) } title={ fullTime(post.CreatedAt) }>{ i18n.RelTime(ctx, post.CreatedAt) }</time>
 				if post.EditedAt != nil && post.DeletedAt == nil {
 					if forum.CanSeeHistory(v.User, t, post) {
@@ -681,6 +689,9 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 							}
 							if v.canDelete(t, post) {
 								@deleteMenu(post, v.deleteNeedsReason(t, post), "", "")
+							}
+							if v.canMove(t, post) {
+								<a href={ templ.SafeURL(moveFloorURL(t.ID, post.Floor)) } rel="nofollow" class="act act-move">{ i18n.T(ctx, "split.act") }</a>
 							}
 							if v.Reported[post.ID] {
 								<span class="act act-done">{ i18n.T(ctx, "report.done") }</span>

@@ -32,6 +32,7 @@ func (ModLog) Fields() []ent.Field {
 			"review_approve", "review_reject",
 			"help_open", "help_accept", "help_close", "help_drop", "thread_tag",
 			"user_avatar", "user_avatar_off", "user_add", "user_email", "badge_give", "badge_take",
+			"post_move", "thread_merge",
 		).Immutable(),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.Int("floor").Optional().Nillable().Immutable(),

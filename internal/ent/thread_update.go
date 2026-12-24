@@ -739,6 +739,33 @@ func (_u *ThreadUpdate) ClearDeletedBy() *ThreadUpdate {
 	return _u
 }
 
+// SetMovedTo sets the "moved_to" field.
+func (_u *ThreadUpdate) SetMovedTo(v int) *ThreadUpdate {
+	_u.mutation.ResetMovedTo()
+	_u.mutation.SetMovedTo(v)
+	return _u
+}
+
+// SetNillableMovedTo sets the "moved_to" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableMovedTo(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetMovedTo(*v)
+	}
+	return _u
+}
+
+// AddMovedTo adds value to the "moved_to" field.
+func (_u *ThreadUpdate) AddMovedTo(v int) *ThreadUpdate {
+	_u.mutation.AddMovedTo(v)
+	return _u
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (_u *ThreadUpdate) ClearMovedTo() *ThreadUpdate {
+	_u.mutation.ClearMovedTo()
+	return _u
+}
+
 // SetBoard sets the "board" edge to the Board entity.
 func (_u *ThreadUpdate) SetBoard(v *Board) *ThreadUpdate {
 	return _u.SetBoardID(v.ID)
@@ -1476,6 +1503,15 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.DeletedByCleared() {
 		_spec.ClearField(thread.FieldDeletedBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.MovedTo(); ok {
+		_spec.SetField(thread.FieldMovedTo, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMovedTo(); ok {
+		_spec.AddField(thread.FieldMovedTo, field.TypeInt, value)
+	}
+	if _u.mutation.MovedToCleared() {
+		_spec.ClearField(thread.FieldMovedTo, field.TypeInt)
 	}
 	if _u.mutation.BoardCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -2730,6 +2766,33 @@ func (_u *ThreadUpdateOne) ClearDeletedBy() *ThreadUpdateOne {
 	return _u
 }
 
+// SetMovedTo sets the "moved_to" field.
+func (_u *ThreadUpdateOne) SetMovedTo(v int) *ThreadUpdateOne {
+	_u.mutation.ResetMovedTo()
+	_u.mutation.SetMovedTo(v)
+	return _u
+}
+
+// SetNillableMovedTo sets the "moved_to" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableMovedTo(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetMovedTo(*v)
+	}
+	return _u
+}
+
+// AddMovedTo adds value to the "moved_to" field.
+func (_u *ThreadUpdateOne) AddMovedTo(v int) *ThreadUpdateOne {
+	_u.mutation.AddMovedTo(v)
+	return _u
+}
+
+// ClearMovedTo clears the value of the "moved_to" field.
+func (_u *ThreadUpdateOne) ClearMovedTo() *ThreadUpdateOne {
+	_u.mutation.ClearMovedTo()
+	return _u
+}
+
 // SetBoard sets the "board" edge to the Board entity.
 func (_u *ThreadUpdateOne) SetBoard(v *Board) *ThreadUpdateOne {
 	return _u.SetBoardID(v.ID)
@@ -3497,6 +3560,15 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if _u.mutation.DeletedByCleared() {
 		_spec.ClearField(thread.FieldDeletedBy, field.TypeInt)
+	}
+	if value, ok := _u.mutation.MovedTo(); ok {
+		_spec.SetField(thread.FieldMovedTo, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMovedTo(); ok {
+		_spec.AddField(thread.FieldMovedTo, field.TypeInt, value)
+	}
+	if _u.mutation.MovedToCleared() {
+		_spec.ClearField(thread.FieldMovedTo, field.TypeInt)
 	}
 	if _u.mutation.BoardCleared() {
 		edge := &sqlgraph.EdgeSpec{

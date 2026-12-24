@@ -58,7 +58,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 **Running it**
 
 - A one-page setup wizard in the browser, and an admin panel with a search box for settings.
-- Moderators for the whole site or for single boards, a report queue, optional auto-hiding of posts several people have reported, pre-moderation, word filters, posting hours, IP bans, a moderation log, and a recycle bin to restore deleted posts.
+- Moderators for the whole site or for single boards, a report queue, splitting and merging threads, optional auto-hiding of posts several people have reported, pre-moderation, word filters, posting hours, IP bans, a moderation log, and a recycle bin to restore deleted posts.
 - Per-board rules for who can read, start threads and reply.
 - An optional AI spam check with OpenAI, Claude, DeepSeek, any OpenAI-compatible API or a local Ollama. It hides suspicious posts for a moderator to decide on and never deletes anything.
 - Built-in statistics that store counts only, without cookies or outside services.

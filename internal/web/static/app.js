@@ -976,6 +976,22 @@
     editorDo(e.target, key, tool && tool.getAttribute("data-ph"));
   });
 
+  // ---- 拆帖时勾楼层：按住 Shift 点，中间的一起勾上或者取消 ----
+  (function () {
+    var list = $("[data-pick-range]"), last = null;
+    if (!list) return;
+    list.addEventListener("click", function (e) {
+      var box = e.target;
+      if (box.type !== "checkbox") return;
+      var all = Array.prototype.slice.call(list.querySelectorAll("input[type=checkbox]"));
+      if (e.shiftKey && last && last !== box) {
+        var a = all.indexOf(last), b = all.indexOf(box);
+        all.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(function (x) { x.checked = box.checked; });
+      }
+      last = box;
+    });
+  })();
+
   // ---- 横着滑的一排标签（版块、排序）：选中的那个先滑出来；哪一头还有没露出来的，那一头淡出去 ----
   document.querySelectorAll(".m-filter, .n-boards, .tide-tabs, .board-strip, .seg-sort, .tag-bar, .mod-tabs, .mg-tabs, .stats-spans, .site-nav .wrap").forEach(function (row) {
     function mark() {

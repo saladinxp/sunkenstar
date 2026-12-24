@@ -110,13 +110,17 @@ func (s *Service) threadTx(ctx context.Context, tx *ent.Tx, id int, viewer *ent.
 	if err != nil {
 		return nil, err
 	}
+	if Merged(t) {
+		return nil, ErrNotFound // 并到别的主题去了，里面什么都没有了（见 moveposts.go）
+	}
 	if err := seeThread(ctx, tx.Client(), viewer, t); err != nil {
 		return nil, err
 	}
 	return t, nil
 }
 
-// postAndThread 在事务里锁住楼层所在的主题，再把楼层和主题读出来。viewer 看不到时和 threadTx 一样当作没有。
+// postAndThread 在事务里锁住楼层所在的主题，再把楼层和主题读出来。viewer 看不到时和 threadTx 一样当作没有，
+// 楼层挪走以后留下的空位也是。
 func (s *Service) postAndThread(ctx context.Context, tx *ent.Tx, postID int, viewer *ent.User) (*ent.Post, *ent.Thread, error) {
 	p, err := tx.Post.Get(ctx, postID)
 	if ent.IsNotFound(err) {
@@ -134,6 +138,12 @@ func (s *Service) postAndThread(ctx context.Context, tx *ent.Tx, postID int, vie
 		if p, err = tx.Post.Get(ctx, postID); err != nil {
 			return nil, nil, err
 		}
+		if p.ThreadID != t.ID {
+			return s.postAndThread(ctx, tx, postID, viewer) // 等锁的时候被挪到别的主题去了，锁那边的
+		}
+	}
+	if Vacant(p) {
+		return nil, nil, ErrNotFound
 	}
 	return p, t, nil
 }
