@@ -60,6 +60,8 @@ type Tx struct {
 	Identity *IdentityClient
 	// Invite is the client for interacting with the Invite builders.
 	Invite *InviteClient
+	// LinkCard is the client for interacting with the LinkCard builders.
+	LinkCard *LinkCardClient
 	// MailNote is the client for interacting with the MailNote builders.
 	MailNote *MailNoteClient
 	// Message is the client for interacting with the Message builders.
@@ -278,6 +280,7 @@ func (tx *Tx) init() {
 	tx.HeldPost = NewHeldPostClient(tx.config)
 	tx.Identity = NewIdentityClient(tx.config)
 	tx.Invite = NewInviteClient(tx.config)
+	tx.LinkCard = NewLinkCardClient(tx.config)
 	tx.MailNote = NewMailNoteClient(tx.config)
 	tx.Message = NewMessageClient(tx.config)
 	tx.ModLog = NewModLogClient(tx.config)

@@ -59,6 +59,7 @@ import (
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
+	"sunkenstar/internal/ent/linkcard"
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/migrate"
@@ -132,6 +133,7 @@ var entityTables = map[string]string{
 	ent.TypeExpLog:       explog.Table,
 	ent.TypeIdentity:     identity.Table,
 	ent.TypeInvite:       invite.Table,
+	ent.TypeLinkCard:     linkcard.Table,
 	ent.TypeMailNote:     mailnote.Table,
 	ent.TypeMessage:      message.Table,
 	ent.TypeModLog:       modlog.Table,

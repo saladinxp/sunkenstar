@@ -75,6 +75,9 @@ type Identity func(*sql.Selector)
 // Invite is the predicate function for invite builders.
 type Invite func(*sql.Selector)
 
+// LinkCard is the predicate function for linkcard builders.
+type LinkCard func(*sql.Selector)
+
 // MailNote is the predicate function for mailnote builders.
 type MailNote func(*sql.Selector)
 

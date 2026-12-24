@@ -259,6 +259,26 @@ templ StorageAdminPage(p Page, d StorageData) {
 			@confFail(d.Form)
 			@confButtons(d.Form, "", i18n.T(ctx, "store.save_hint"), true)
 		</form>
+		<form method="post" action="/admin/storage/cards#cards" class="card mail-form note-form" id="cards" data-once>
+			<h2>{ i18n.T(ctx, "cards.heading") }</h2>
+			<p class="hint">{ i18n.T(ctx, "cards.intro") }</p>
+			if d.Done == "cards" {
+				<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+			}
+			<label class="check mail-verify">
+				<input type="checkbox" name="on" value="1" checked?={ d.CardsOn }/>
+				<span>
+					<b>{ i18n.T(ctx, "cards.on") }</b>
+					<span class="hint">{ i18n.T(ctx, "cards.rules") }</span>
+				</span>
+			</label>
+			<div class="form-actions">
+				<p class="hint">{ i18n.T(ctx, "cards.ip") }</p>
+				<span class="mail-btns">
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+				</span>
+			</div>
+		</form>
 	}
 }
 

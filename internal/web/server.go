@@ -79,6 +79,7 @@ type Server struct {
 	imgSem chan struct{}                     // 同时处理的图片数
 	hosts  *cache[struct{}, map[string]bool] // 外部图床在哪些网站上（见 imageHosts）
 	covers *coverQueue                       // 后台做列表里的封面：视频封面、图片缩略图
+	cards  *cardHub                          // 去抓网址的标题和图，见 linkcards.go
 	hooks  *hookHub                          // 有新帖、有举报时通知别处（见 webhooks.go）
 	push   *pushHub                          // 推送到会员的设备上，见 push.go
 
@@ -203,6 +204,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		covers:       newCoverQueue(cfg.VideoCovers),
 		hooks:        newHookHub(),
 		push:         newPushHub(),
+		cards:        newCardHub(cfg.Lang),
 		live:         newLiveHub(cfg.LiveMax),
 		stats:        newCache[struct{}, *forum.Stats](sharedTTL, 10, 1),
 		figures:      newCache[string, *forum.Statistics](sharedTTL, 10, len(forum.Spans)),
@@ -307,6 +309,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 	go s.sendNotesLoop(ctx)
 	go s.hookLoop(ctx)
 	go s.pushLoop(ctx)
+	s.cardLoop(ctx)
 	go s.searchIndex(ctx)
 	go func() {
 		// 大站数一遍全站要几秒，先数好，不让重启后第一个来的人等。出错不要紧，有人来时会再数。
@@ -424,6 +427,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, c te
 	var buf bytes.Buffer
 	// 匿名主题里的人在渲染时按需查代号（见 views/anon.go），这里把看的人和查代号的办法放进去。
 	ctx := views.WithAnon(r.Context(), currentUser(r.Context()), s.svc.ThreadAliases)
+	ctx = views.WithCards(ctx, s.linkCards(r))
 	if err := c.Render(ctx, &buf); err != nil {
 		s.serverError(w, r, err)
 		return

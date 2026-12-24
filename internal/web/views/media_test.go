@@ -47,10 +47,10 @@ func TestHoldImages(t *testing.T) {
 		}
 	}
 	// 平常的主题照旧，匿名主题才换；订阅里只留文字。
-	if bodyHTML(ctx, &ent.Thread{}, h) != h || feedBody(ctx, &ent.Thread{}, h) != h {
+	if bodyHTML(ctx, &ent.Thread{}, &ent.Post{ID: 1}, h) != h || feedBody(ctx, &ent.Thread{}, h) != h {
 		t.Error("平常的主题不该动")
 	}
-	if bodyHTML(ctx, &ent.Thread{Anonymous: true}, h) != out {
+	if bodyHTML(ctx, &ent.Thread{Anonymous: true}, &ent.Post{ID: 1}, h) != out {
 		t.Error("匿名主题应该换")
 	}
 	if f := feedBody(ctx, &ent.Thread{Anonymous: true}, h); strings.Contains(f, `<img src="https`) || strings.Contains(f, `<img src="//`) || !strings.Contains(f, "[外链图片 · img.example.com · 图]") {

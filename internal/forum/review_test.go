@@ -13,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
@@ -74,7 +75,7 @@ func TestReviewSettings(t *testing.T) {
 			t.Fatalf("存进去 %+v 读出来 %+v", want, r)
 		}
 		setReview(t, s, admin, forum.ReviewSettings{Mode: forum.ReviewOff, Posts: forum.ReviewPostsDefault})
-		if n, _ := s.DB().Setting.Query().Count(ctx); n != 0 {
+		if n, _ := s.DB().Setting.Query().Where(setting.KeyNEQ("links.cards")).Count(ctx); n != 0 { // 链接卡片那行是新装的站自带的
 			t.Fatalf("改回默认以后还有 %d 行设置", n)
 		}
 	})

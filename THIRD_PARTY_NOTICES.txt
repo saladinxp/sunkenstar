@@ -131,6 +131,9 @@ https://proxy.golang.org/component/@v/version.zip. Unless noted, they are unmodi
 * golang.org/x/mod v0.43.0
   BSD-3-Clause
   https://pkg.go.dev/golang.org/x/mod@v0.43.0
+* golang.org/x/net v0.65.0
+  BSD-3-Clause
+  https://pkg.go.dev/golang.org/x/net@v0.65.0
 * golang.org/x/oauth2 v0.38.0
   BSD-3-Clause
   https://pkg.go.dev/golang.org/x/oauth2@v0.38.0
@@ -289,6 +292,7 @@ Go (LICENSE)
 golang.org/x/crypto (LICENSE)
 golang.org/x/image (LICENSE)
 golang.org/x/mod (LICENSE)
+golang.org/x/net (LICENSE)
 golang.org/x/oauth2 (LICENSE)
 golang.org/x/sync (LICENSE)
 golang.org/x/sys (LICENSE)
@@ -330,6 +334,7 @@ Go (PATENTS)
 golang.org/x/crypto (PATENTS)
 golang.org/x/image (PATENTS)
 golang.org/x/mod (PATENTS)
+golang.org/x/net (PATENTS)
 golang.org/x/sync (PATENTS)
 golang.org/x/sys (PATENTS)
 golang.org/x/term (PATENTS)

@@ -26,6 +26,7 @@ import (
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
+	"sunkenstar/internal/ent/linkcard"
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
@@ -856,6 +857,42 @@ func init() {
 	inviteDescCreatedAt := inviteFields[7].Descriptor()
 	// invite.DefaultCreatedAt holds the default value on creation for the created_at field.
 	invite.DefaultCreatedAt = inviteDescCreatedAt.Default.(func() time.Time)
+	linkcardFields := schema.LinkCard{}.Fields()
+	_ = linkcardFields
+	// linkcardDescHash is the schema descriptor for hash field.
+	linkcardDescHash := linkcardFields[0].Descriptor()
+	// linkcard.HashValidator is a validator for the "hash" field. It is called by the builders before save.
+	linkcard.HashValidator = linkcardDescHash.Validators[0].(func(string) error)
+	// linkcardDescTitle is the schema descriptor for title field.
+	linkcardDescTitle := linkcardFields[2].Descriptor()
+	// linkcard.DefaultTitle holds the default value on creation for the title field.
+	linkcard.DefaultTitle = linkcardDescTitle.Default.(string)
+	// linkcard.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	linkcard.TitleValidator = linkcardDescTitle.Validators[0].(func(string) error)
+	// linkcardDescAbout is the schema descriptor for about field.
+	linkcardDescAbout := linkcardFields[3].Descriptor()
+	// linkcard.DefaultAbout holds the default value on creation for the about field.
+	linkcard.DefaultAbout = linkcardDescAbout.Default.(string)
+	// linkcard.AboutValidator is a validator for the "about" field. It is called by the builders before save.
+	linkcard.AboutValidator = linkcardDescAbout.Validators[0].(func(string) error)
+	// linkcardDescImage is the schema descriptor for image field.
+	linkcardDescImage := linkcardFields[4].Descriptor()
+	// linkcard.DefaultImage holds the default value on creation for the image field.
+	linkcard.DefaultImage = linkcardDescImage.Default.(string)
+	// linkcard.ImageValidator is a validator for the "image" field. It is called by the builders before save.
+	linkcard.ImageValidator = linkcardDescImage.Validators[0].(func(string) error)
+	// linkcardDescTries is the schema descriptor for tries field.
+	linkcardDescTries := linkcardFields[5].Descriptor()
+	// linkcard.DefaultTries holds the default value on creation for the tries field.
+	linkcard.DefaultTries = linkcardDescTries.Default.(int)
+	// linkcardDescCreatedAt is the schema descriptor for created_at field.
+	linkcardDescCreatedAt := linkcardFields[7].Descriptor()
+	// linkcard.DefaultCreatedAt holds the default value on creation for the created_at field.
+	linkcard.DefaultCreatedAt = linkcardDescCreatedAt.Default.(func() time.Time)
+	// linkcardDescUpdatedAt is the schema descriptor for updated_at field.
+	linkcardDescUpdatedAt := linkcardFields[8].Descriptor()
+	// linkcard.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	linkcard.DefaultUpdatedAt = linkcardDescUpdatedAt.Default.(func() time.Time)
 	mailnoteFields := schema.MailNote{}.Fields()
 	_ = mailnoteFields
 	// mailnoteDescFailed is the schema descriptor for failed field.

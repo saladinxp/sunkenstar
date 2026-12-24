@@ -85,12 +85,12 @@ func holdImages(ctx context.Context, h string) string {
 	})
 }
 
-// bodyHTML 是帖子页上显示的正文：匿名主题里的外链图片点了才加载。
-func bodyHTML(ctx context.Context, t *ent.Thread, h string) string {
+// bodyHTML 是帖子页上显示的正文 h（post 的，或者其中一段）：匿名主题里的外链图片点了才加载，单独一行的网址换成卡片。
+func bodyHTML(ctx context.Context, t *ent.Thread, post *ent.Post, h string) string {
 	if t.Anonymous {
-		return holdImages(ctx, h)
+		h = holdImages(ctx, h)
 	}
-	return h
+	return withCards(ctx, h, post.ID)
 }
 
 // feedBody 是订阅里的正文：匿名主题里的外链图片只留一个指向它的链接，不然阅读器一收到就去取图。

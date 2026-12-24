@@ -96,7 +96,7 @@ func (f *Fetcher) Fetch(ctx context.Context, v Video) (*Cover, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Cover{Duration: max(info.duration, 0), Title: cleanText(info.title, maxTitle), Author: cleanText(info.author, maxAuthor)}
+	c := &Cover{Duration: max(info.duration, 0), Title: CleanText(info.title, maxTitle), Author: CleanText(info.author, maxAuthor)}
 	if len(info.images) == 0 {
 		return c, say.Errorf("%w：网站没给封面地址", ErrNoCover)
 	}
@@ -529,8 +529,8 @@ func FormatDuration(sec int) string {
 	return fmt.Sprintf("%d:%02d", m, s)
 }
 
-// cleanText 整理网站给的标题、名字：去掉控制字符和看不见的格式字符，空白合成一个空格，最多留 n 个字（超了加省略号）。
-func cleanText(s string, n int) string {
+// CleanText 整理网站给的标题、名字：去掉控制字符和看不见的格式字符，空白合成一个空格，最多留 n 个字（超了加省略号）。
+func CleanText(s string, n int) string {
 	var b strings.Builder
 	space := false
 	count := 0

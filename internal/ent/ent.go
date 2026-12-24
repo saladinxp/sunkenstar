@@ -30,6 +30,7 @@ import (
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
+	"sunkenstar/internal/ent/linkcard"
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
@@ -150,6 +151,7 @@ func checkColumn(t, c string) error {
 			heldpost.Table:     heldpost.ValidColumn,
 			identity.Table:     identity.ValidColumn,
 			invite.Table:       invite.ValidColumn,
+			linkcard.Table:     linkcard.ValidColumn,
 			mailnote.Table:     mailnote.ValidColumn,
 			message.Table:      message.ValidColumn,
 			modlog.Table:       modlog.ValidColumn,

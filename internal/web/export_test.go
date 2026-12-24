@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"time"
+
+	"sunkenstar/internal/linkcard"
 )
 
 // fake 把外面的服务换成假的，以后在后台改了设置也还是假的。
@@ -138,4 +140,11 @@ func (s *Server) CleanupFiles(ctx context.Context) (int, error) { return s.clean
 func (s *Server) SetPush(rt http.RoundTripper, wait, online time.Duration) {
 	s.push.client = newPushClient(rt)
 	s.push.wait, s.push.online, s.push.every = wait, online, 10*time.Millisecond
+}
+
+// SetCardNet 换掉抓网址用的网络（测试里换成假的）。
+func (s *Server) SetCardNet(rt http.RoundTripper) {
+	s.cards.mu.Lock()
+	s.cards.fetch = linkcard.New(userAgent, "zh-CN", rt)
+	s.cards.mu.Unlock()
 }

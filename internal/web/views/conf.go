@@ -73,6 +73,7 @@ type StorageData struct {
 	Done  string
 	// MaxLocked、FileLocked、CoversLocked：这几项是用环境变量设的。
 	MaxLocked, FileLocked, CoversLocked string
+	CardsOn                             bool // 网址显示成卡片
 }
 
 var storageKinds = []string{config.StorageLocal, config.StorageS3, config.StorageImgHost}

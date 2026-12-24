@@ -128,7 +128,7 @@ func (s *Server) policyPage(name string) http.HandlerFunc {
 }
 
 // policyDefault 是自带的默认文本（填上站名）。用着 Cloudflare 的人机验证、能用手机号登录时，隐私政策在最后一节（"变更"）前面
-// 各加一节，说明那几个页面会连 Cloudflare、手机号会交给短信服务商：访客的信息交给了第三方，要写明。推送、提醒邮件、AI 审核开着时也一样。
+// 各加一节，说明那几个页面会连 Cloudflare、手机号会交给短信服务商：访客的信息交给了第三方，要写明。推送、链接卡片、提醒邮件、AI 审核开着时也一样。
 func (s *Server) policyDefault(r *http.Request, name string) string {
 	ctx := r.Context()
 	src := i18n.T(ctx, "policy."+name+"_default", s.siteName(r))
@@ -144,6 +144,9 @@ func (s *Server) policyDefault(r *http.Request, name string) string {
 	}
 	if on, err := s.svc.PushOn(ctx); err == nil && on {
 		more = append(more, i18n.T(ctx, "policy.privacy_push"))
+	}
+	if on, err := s.svc.LinkCardsOn(ctx); err == nil && on {
+		more = append(more, i18n.T(ctx, "policy.privacy_cards"))
 	}
 	if s.mailer() != nil {
 		if set, err := s.svc.MailNotes(ctx); err == nil && set.On {

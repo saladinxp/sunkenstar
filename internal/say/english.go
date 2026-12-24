@@ -951,6 +951,17 @@ var english = map[string]string{
 	"退订了提醒邮件":    "Unsubscribed from notification emails",
 	"管理员改了提醒邮件":  "An admin changed the notification emails",
 
+	// internal/linkcard/linkcard.go
+	"这个网页做不成卡片": "this page can't be turned into a card",
+	"%s 回了 %d":  "%s answered %d",
+
+	// internal/web/linkcards.go
+	"查链接卡片失败":     "Looking up link cards failed",
+	"网址没连上，过一阵再试": "A posted link couldn't be reached; trying again later",
+	"记链接卡片失败":     "Saving a link card failed",
+	"保存链接卡片的图失败":  "Saving a link card's picture failed",
+	"管理员改了链接卡片":   "An admin changed link cards",
+
 	// internal/web/push.go
 	"推送失败":      "Sending push notifications failed",
 	"有一台设备没推到":  "A push notification didn't reach one device",

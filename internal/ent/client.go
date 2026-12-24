@@ -34,6 +34,7 @@ import (
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/identity"
 	"sunkenstar/internal/ent/invite"
+	"sunkenstar/internal/ent/linkcard"
 	"sunkenstar/internal/ent/mailnote"
 	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
@@ -126,6 +127,8 @@ type Client struct {
 	Identity *IdentityClient
 	// Invite is the client for interacting with the Invite builders.
 	Invite *InviteClient
+	// LinkCard is the client for interacting with the LinkCard builders.
+	LinkCard *LinkCardClient
 	// MailNote is the client for interacting with the MailNote builders.
 	MailNote *MailNoteClient
 	// Message is the client for interacting with the Message builders.
@@ -224,6 +227,7 @@ func (c *Client) init() {
 	c.HeldPost = NewHeldPostClient(c.config)
 	c.Identity = NewIdentityClient(c.config)
 	c.Invite = NewInviteClient(c.config)
+	c.LinkCard = NewLinkCardClient(c.config)
 	c.MailNote = NewMailNoteClient(c.config)
 	c.Message = NewMessageClient(c.config)
 	c.ModLog = NewModLogClient(c.config)
@@ -371,6 +375,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		HeldPost:     NewHeldPostClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		Invite:       NewInviteClient(cfg),
+		LinkCard:     NewLinkCardClient(cfg),
 		MailNote:     NewMailNoteClient(cfg),
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
@@ -445,6 +450,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		HeldPost:     NewHeldPostClient(cfg),
 		Identity:     NewIdentityClient(cfg),
 		Invite:       NewInviteClient(cfg),
+		LinkCard:     NewLinkCardClient(cfg),
 		MailNote:     NewMailNoteClient(cfg),
 		Message:      NewMessageClient(cfg),
 		ModLog:       NewModLogClient(cfg),
@@ -509,7 +515,7 @@ func (c *Client) Use(hooks ...Hook) {
 		c.AICheck, c.APIToken, c.AnonAlias, c.Attachment, c.Block, c.Board, c.Bookmark,
 		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
 		c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow,
-		c.HeldPost, c.Identity, c.Invite, c.MailNote, c.Message, c.ModLog,
+		c.HeldPost, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
 		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.SiteBadge, c.Thread, c.ThreadRead, c.ThreadView,
@@ -527,7 +533,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.AICheck, c.APIToken, c.AnonAlias, c.Attachment, c.Block, c.Board, c.Bookmark,
 		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
 		c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow,
-		c.HeldPost, c.Identity, c.Invite, c.MailNote, c.Message, c.ModLog,
+		c.HeldPost, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
 		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.SiteBadge, c.Thread, c.ThreadRead, c.ThreadView,
@@ -587,6 +593,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Identity.mutate(ctx, m)
 	case *InviteMutation:
 		return c.Invite.mutate(ctx, m)
+	case *LinkCardMutation:
+		return c.LinkCard.mutate(ctx, m)
 	case *MailNoteMutation:
 		return c.MailNote.mutate(ctx, m)
 	case *MessageMutation:
@@ -4304,6 +4312,139 @@ func (c *InviteClient) mutate(ctx context.Context, m *InviteMutation) (Value, er
 		return (&InviteDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Invite mutation op: %q", m.Op())
+	}
+}
+
+// LinkCardClient is a client for the LinkCard schema.
+type LinkCardClient struct {
+	config
+}
+
+// NewLinkCardClient returns a client for the LinkCard from the given config.
+func NewLinkCardClient(c config) *LinkCardClient {
+	return &LinkCardClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `linkcard.Hooks(f(g(h())))`.
+func (c *LinkCardClient) Use(hooks ...Hook) {
+	c.hooks.LinkCard = append(c.hooks.LinkCard, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `linkcard.Intercept(f(g(h())))`.
+func (c *LinkCardClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LinkCard = append(c.inters.LinkCard, interceptors...)
+}
+
+// Create returns a builder for creating a LinkCard entity.
+func (c *LinkCardClient) Create() *LinkCardCreate {
+	mutation := newLinkCardMutation(c.config, OpCreate)
+	return &LinkCardCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LinkCard entities.
+func (c *LinkCardClient) CreateBulk(builders ...*LinkCardCreate) *LinkCardCreateBulk {
+	return &LinkCardCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LinkCardClient) MapCreateBulk(slice any, setFunc func(*LinkCardCreate, int)) *LinkCardCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LinkCardCreateBulk{err: fmt.Errorf("calling to LinkCardClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LinkCardCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LinkCardCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LinkCard.
+func (c *LinkCardClient) Update() *LinkCardUpdate {
+	mutation := newLinkCardMutation(c.config, OpUpdate)
+	return &LinkCardUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LinkCardClient) UpdateOne(_m *LinkCard) *LinkCardUpdateOne {
+	mutation := newLinkCardMutation(c.config, OpUpdateOne, withLinkCard(_m))
+	return &LinkCardUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LinkCardClient) UpdateOneID(id int) *LinkCardUpdateOne {
+	mutation := newLinkCardMutation(c.config, OpUpdateOne, withLinkCardID(id))
+	return &LinkCardUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LinkCard.
+func (c *LinkCardClient) Delete() *LinkCardDelete {
+	mutation := newLinkCardMutation(c.config, OpDelete)
+	return &LinkCardDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LinkCardClient) DeleteOne(_m *LinkCard) *LinkCardDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LinkCardClient) DeleteOneID(id int) *LinkCardDeleteOne {
+	builder := c.Delete().Where(linkcard.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LinkCardDeleteOne{builder}
+}
+
+// Query returns a query builder for LinkCard.
+func (c *LinkCardClient) Query() *LinkCardQuery {
+	return &LinkCardQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLinkCard},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LinkCard entity by its id.
+func (c *LinkCardClient) Get(ctx context.Context, id int) (*LinkCard, error) {
+	return c.Query().Where(linkcard.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LinkCardClient) GetX(ctx context.Context, id int) *LinkCard {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *LinkCardClient) Hooks() []Hook {
+	return c.hooks.LinkCard
+}
+
+// Interceptors returns the client interceptors.
+func (c *LinkCardClient) Interceptors() []Interceptor {
+	return c.inters.LinkCard
+}
+
+func (c *LinkCardClient) mutate(ctx context.Context, m *LinkCardMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LinkCardCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LinkCardUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LinkCardUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LinkCardDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LinkCard mutation op: %q", m.Op())
 	}
 }
 
@@ -10472,20 +10613,21 @@ type (
 	hooks struct {
 		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
 		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner,
-		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote,
-		Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
-		PostRevision, PushSub, Reaction, Report, Salvage, Section, Session, Setting,
-		SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TwoFactor, Upload,
-		User, UserBadge, UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Hook
+		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard,
+		MailNote, Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
+		Post, PostRevision, PushSub, Reaction, Report, Salvage, Section, Session,
+		Setting, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
+		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		WagerOption []ent.Hook
 	}
 	inters struct {
 		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
 		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner,
-		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, MailNote,
-		Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote, Post,
-		PostRevision, PushSub, Reaction, Report, Salvage, Section, Session, Setting,
-		SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip, TwoFactor, Upload,
-		User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard,
+		MailNote, Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
+		Post, PostRevision, PushSub, Reaction, Report, Salvage, Section, Session,
+		Setting, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
+		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
 		WagerOption []ent.Interceptor
 	}
 )

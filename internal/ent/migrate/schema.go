@@ -893,6 +893,25 @@ var (
 			},
 		},
 	}
+	// LinkCardsColumns holds the columns for the "link_cards" table.
+	LinkCardsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "hash", Type: field.TypeString, Unique: true, Size: 64},
+		{Name: "url", Type: field.TypeString, Size: 2147483647},
+		{Name: "title", Type: field.TypeString, Size: 600, Default: ""},
+		{Name: "about", Type: field.TypeString, Size: 1200, Default: ""},
+		{Name: "image", Type: field.TypeString, Size: 600, Default: ""},
+		{Name: "tries", Type: field.TypeInt, Default: 0},
+		{Name: "next_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// LinkCardsTable holds the schema information for the "link_cards" table.
+	LinkCardsTable = &schema.Table{
+		Name:       "link_cards",
+		Columns:    LinkCardsColumns,
+		PrimaryKey: []*schema.Column{LinkCardsColumns[0]},
+	}
 	// MailNotesColumns holds the columns for the "mail_notes" table.
 	MailNotesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2262,6 +2281,7 @@ var (
 		HeldPostsTable,
 		IdentitiesTable,
 		InvitesTable,
+		LinkCardsTable,
 		MailNotesTable,
 		MessagesTable,
 		ModLogsTable,

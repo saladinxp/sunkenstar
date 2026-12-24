@@ -15,20 +15,25 @@ templ postBody(t *ent.Thread, post *ent.Post, v Viewer) {
 		</div>
 	} else {
 		<div class="post-body">
-			@templ.Raw(bodyHTML(ctx, t, post.BodyHTML))
+			@templ.Raw(bodyHTML(ctx, t, post, post.BodyHTML))
 		</div>
 	}
 }
 
+// PostBody 是一层楼的正文单独拿出来：里面的网址抓到了，就地换成卡片。
+templ PostBody(t *ent.Thread, post *ent.Post, v Viewer) {
+	@postBody(t, shownPost(t, post), v)
+}
+
 templ replyOnlyBody(t *ent.Thread, post *ent.Post, v Viewer) {
 	if v.seesHidden(t, post) {
-		@templ.Raw(replyOnlyHTML(ctx, t, bodyHTML(ctx, t, post.BodyHTML)))
+		@templ.Raw(replyOnlyHTML(ctx, t, bodyHTML(ctx, t, post, post.BodyHTML)))
 	} else {
 		for _, part := range markdown.SplitReplyOnly(post.BodyHTML) {
 			if part.Hidden {
 				@replyLock(t, post, part.Title, v)
 			} else {
-				@templ.Raw(bodyHTML(ctx, t, part.HTML))
+				@templ.Raw(bodyHTML(ctx, t, post, part.HTML))
 			}
 		}
 	}

@@ -336,8 +336,8 @@ func TestCleanText(t *testing.T) {
 		{"ab cd ef", 5, "ab cd…"},
 		{"", 5, ""},
 	} {
-		if got := cleanText(tc.in, tc.n); got != tc.want {
-			t.Errorf("cleanText(%q, %d) = %q，要 %q", tc.in, tc.n, got, tc.want)
+		if got := CleanText(tc.in, tc.n); got != tc.want {
+			t.Errorf("CleanText(%q, %d) = %q，要 %q", tc.in, tc.n, got, tc.want)
 		}
 	}
 }

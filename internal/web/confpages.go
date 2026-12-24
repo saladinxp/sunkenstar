@@ -319,6 +319,11 @@ func (s *Server) renderStorage(w http.ResponseWriter, r *http.Request, status in
 		MaxLocked: s.lockedText(config.KeyUploadMax), FileLocked: s.lockedText(config.KeyFileMax), CoversLocked: s.lockedText(config.KeyVideoCovers),
 	}
 	fill(&d)
+	var err error
+	if d.CardsOn, err = s.svc.LinkCardsOn(r.Context()); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	noStore(w)
 	s.render(w, r, status, views.StorageAdminPage(s.page(r, i18n.T(r.Context(), "store.heading")), d))
 }

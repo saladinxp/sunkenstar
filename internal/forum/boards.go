@@ -261,5 +261,6 @@ func (s *Service) EnsureDefaultBoards(ctx context.Context, lang string) error {
 			return err
 		}
 	}
-	return nil
+	// 新装的站，贴的网址直接显示成卡片。老站升级上来的不替站长打开：服务器会去连会员贴的网址，见 linkcards.go。
+	return s.tx(ctx, func(tx *ent.Tx) error { return s.putSetting(ctx, tx, linkCardsKey, "1") })
 }
