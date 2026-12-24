@@ -485,7 +485,7 @@ a.av:hover { color: var(--accent); }
 .today-topic { overflow: hidden; }
 .today-topic::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 30%, transparent)); }
 
-/* 夜海里的鲸鱼：有今日沉星就画在那张卡上，只有一张今日卡就画在它上面；都不是时首页最上面有一条矮的（.tide-sea） */
+/* 夜海里的鲸鱼：有今日沉星就画在那张卡上，只有一张今日卡就画在它上面；都不是时在两张今日卡下面有一条矮的（.tide-sea），位置和沉星卡一样 */
 .today > :is(.today-sunk, :only-child), .tide-sea {
   --ink: #ffffff; --ink-2: #d4e7f3; --ink-3: #b8d2e3;
   --accent: var(--sea-lite); --accent-ink: var(--sea-lite); --on-accent: #04202f;

@@ -110,7 +110,7 @@ func TestBoardIcon(t *testing.T) {
 	}
 }
 
-// TestTideSea：潮汐首页没有能画鲸鱼的今日卡时，顶上有一条横幅；版块页没有。
+// TestTideSea：潮汐首页没有能画鲸鱼的今日卡时有一条横幅，排在今日话题、今日最佳下面（沉星卡的位置）；版块页没有。
 func TestTideSea(t *testing.T) {
 	e := newEnv(t)
 	c := regUser(t, e, "阿猫")
@@ -137,4 +137,20 @@ func TestTideSea(t *testing.T) {
 	_, page = e.do(c, "GET", "/", nil, nil)
 	contains(t, "只有一张今日话题", page, "today-topic")
 	lacksText(t, "只有一张今日话题时鲸鱼画在那张卡上", page, sea)
+
+	bob := regUser(t, e, "bob")
+	res, _ := e.do(bob, "POST", "/new", url.Values{"board": {"1"}, "title": {"有人喜欢的帖子"}, "body": {"正文"}}, nil)
+	op, err := e.svc.PostAt(ctx, mustAtoi(t, strings.TrimPrefix(res.Header.Get("Location"), "/t/")), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.ToggleReaction(ctx, admin, op.ID, "👍"); err != nil {
+		t.Fatal(err)
+	}
+	e.web.ForgetCaches()
+	_, page = e.do(c, "GET", "/", nil, nil)
+	topic, best, whale, list := strings.Index(page, "today-topic"), strings.Index(page, "today-best"), strings.Index(page, sea), strings.Index(page, `class="tide-panel"`)
+	if topic < 0 || best < topic || whale < best || list < whale {
+		t.Fatalf("鲸鱼横幅要在两张今日卡下面、列表上面：话题 %d，最佳 %d，鲸鱼 %d，列表 %d", topic, best, whale, list)
+	}
 }

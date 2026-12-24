@@ -579,13 +579,14 @@ templ tideList(p Page, d ListData) {
 					}
 				}
 			</nav>
+			@todayStrip(p, d.Today)
+			// 放在今日话题、今日最佳下面，和有今日沉星那天的鲸鱼卡同一个位置：有没有沉星，首页都长一个样。
 			if d.Hero && !d.Today.whale() {
 				<header class="tide-sea">
 					<h1>{ p.SiteName }</h1>
 					<p>{ p.desc(ctx) }</p>
 				</header>
 			}
-			@todayStrip(p, d.Today)
 			<section class="tide-panel">
 				if b := d.Board; b != nil {
 					<header class={ "tide-board", boardVar(b.Color) }>
