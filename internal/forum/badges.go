@@ -16,6 +16,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/reaction"
+	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/ent/userbadge"
@@ -468,14 +469,22 @@ func (s *Service) UnseenBadges(ctx context.Context, userID int) (int, error) {
 	return s.db.UserBadge.Query().Where(userbadge.UserID(userID), userbadge.SeenAtIsNil()).Count(ctx)
 }
 
-// BellCount 是铃铛上的数字：未读通知加上没看过的新勋章。
+// BellCount 是铃铛上的数字：未读通知，加上没看过的新勋章和应用发来的。
 func (s *Service) BellCount(ctx context.Context, userID int) (int, error) {
 	n, err := s.UnreadCount(ctx, userID)
 	if err != nil {
 		return 0, err
 	}
 	b, err := s.UnseenBadges(ctx, userID)
-	return n + b, err
+	if err != nil {
+		return 0, err
+	}
+	a, err := s.UnreadAppNotes(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	o, err := s.db.ShopOrder.Query().Where(shoporder.UserID(userID), shoporder.Unseen(true)).Count(ctx)
+	return n + b + a + o, err
 }
 
 // RecentBadges 是通知页顶上的"新勋章"：没看过的，加上最近 BadgeRecent 里拿到的，最新的在前，最多 limit 枚。

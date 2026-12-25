@@ -44,6 +44,54 @@ func (f AnonAliasFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, e
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AnonAliasMutation", m)
 }
 
+// The AppFunc type is an adapter to allow the use of ordinary
+// function as App mutator.
+type AppFunc func(context.Context, *ent.AppMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AppFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AppMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AppMutation", m)
+}
+
+// The AppCoinFunc type is an adapter to allow the use of ordinary
+// function as AppCoin mutator.
+type AppCoinFunc func(context.Context, *ent.AppCoinMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AppCoinFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AppCoinMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AppCoinMutation", m)
+}
+
+// The AppGrantFunc type is an adapter to allow the use of ordinary
+// function as AppGrant mutator.
+type AppGrantFunc func(context.Context, *ent.AppGrantMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AppGrantFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AppGrantMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AppGrantMutation", m)
+}
+
+// The AppNoteFunc type is an adapter to allow the use of ordinary
+// function as AppNote mutator.
+type AppNoteFunc func(context.Context, *ent.AppNoteMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AppNoteFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AppNoteMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AppNoteMutation", m)
+}
+
 // The AttachmentFunc type is an adapter to allow the use of ordinary
 // function as Attachment mutator.
 type AttachmentFunc func(context.Context, *ent.AttachmentMutation) (ent.Value, error)
@@ -522,6 +570,42 @@ func (f SettingFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, err
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SettingMutation", m)
+}
+
+// The ShopCodeFunc type is an adapter to allow the use of ordinary
+// function as ShopCode mutator.
+type ShopCodeFunc func(context.Context, *ent.ShopCodeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ShopCodeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ShopCodeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ShopCodeMutation", m)
+}
+
+// The ShopItemFunc type is an adapter to allow the use of ordinary
+// function as ShopItem mutator.
+type ShopItemFunc func(context.Context, *ent.ShopItemMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ShopItemFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ShopItemMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ShopItemMutation", m)
+}
+
+// The ShopOrderFunc type is an adapter to allow the use of ordinary
+// function as ShopOrder mutator.
+type ShopOrderFunc func(context.Context, *ent.ShopOrderMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ShopOrderFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ShopOrderMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ShopOrderMutation", m)
 }
 
 // The SiteBadgeFunc type is an adapter to allow the use of ordinary

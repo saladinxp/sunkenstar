@@ -184,9 +184,21 @@ type UserEdges struct {
 	MailNote *MailNote `json:"mail_note,omitempty"`
 	// Digest holds the value of the digest edge.
 	Digest *Digest `json:"digest,omitempty"`
+	// Apps holds the value of the apps edge.
+	Apps []*App `json:"apps,omitempty"`
+	// PosterApps holds the value of the poster_apps edge.
+	PosterApps []*App `json:"poster_apps,omitempty"`
+	// AppGrants holds the value of the app_grants edge.
+	AppGrants []*AppGrant `json:"app_grants,omitempty"`
+	// AppCoins holds the value of the app_coins edge.
+	AppCoins []*AppCoin `json:"app_coins,omitempty"`
+	// AppNotes holds the value of the app_notes edge.
+	AppNotes []*AppNote `json:"app_notes,omitempty"`
+	// ShopOrders holds the value of the shop_orders edge.
+	ShopOrders []*ShopOrder `json:"shop_orders,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [46]bool
+	loadedTypes [52]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -607,6 +619,60 @@ func (e UserEdges) DigestOrErr() (*Digest, error) {
 		return nil, &NotFoundError{label: digest.Label}
 	}
 	return nil, &NotLoadedError{edge: "digest"}
+}
+
+// AppsOrErr returns the Apps value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) AppsOrErr() ([]*App, error) {
+	if e.loadedTypes[46] {
+		return e.Apps, nil
+	}
+	return nil, &NotLoadedError{edge: "apps"}
+}
+
+// PosterAppsOrErr returns the PosterApps value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) PosterAppsOrErr() ([]*App, error) {
+	if e.loadedTypes[47] {
+		return e.PosterApps, nil
+	}
+	return nil, &NotLoadedError{edge: "poster_apps"}
+}
+
+// AppGrantsOrErr returns the AppGrants value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) AppGrantsOrErr() ([]*AppGrant, error) {
+	if e.loadedTypes[48] {
+		return e.AppGrants, nil
+	}
+	return nil, &NotLoadedError{edge: "app_grants"}
+}
+
+// AppCoinsOrErr returns the AppCoins value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) AppCoinsOrErr() ([]*AppCoin, error) {
+	if e.loadedTypes[49] {
+		return e.AppCoins, nil
+	}
+	return nil, &NotLoadedError{edge: "app_coins"}
+}
+
+// AppNotesOrErr returns the AppNotes value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) AppNotesOrErr() ([]*AppNote, error) {
+	if e.loadedTypes[50] {
+		return e.AppNotes, nil
+	}
+	return nil, &NotLoadedError{edge: "app_notes"}
+}
+
+// ShopOrdersOrErr returns the ShopOrders value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) ShopOrdersOrErr() ([]*ShopOrder, error) {
+	if e.loadedTypes[51] {
+		return e.ShopOrders, nil
+	}
+	return nil, &NotLoadedError{edge: "shop_orders"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -1085,6 +1151,36 @@ func (_m *User) QueryMailNote() *MailNoteQuery {
 // QueryDigest queries the "digest" edge of the User entity.
 func (_m *User) QueryDigest() *DigestQuery {
 	return NewUserClient(_m.config).QueryDigest(_m)
+}
+
+// QueryApps queries the "apps" edge of the User entity.
+func (_m *User) QueryApps() *AppQuery {
+	return NewUserClient(_m.config).QueryApps(_m)
+}
+
+// QueryPosterApps queries the "poster_apps" edge of the User entity.
+func (_m *User) QueryPosterApps() *AppQuery {
+	return NewUserClient(_m.config).QueryPosterApps(_m)
+}
+
+// QueryAppGrants queries the "app_grants" edge of the User entity.
+func (_m *User) QueryAppGrants() *AppGrantQuery {
+	return NewUserClient(_m.config).QueryAppGrants(_m)
+}
+
+// QueryAppCoins queries the "app_coins" edge of the User entity.
+func (_m *User) QueryAppCoins() *AppCoinQuery {
+	return NewUserClient(_m.config).QueryAppCoins(_m)
+}
+
+// QueryAppNotes queries the "app_notes" edge of the User entity.
+func (_m *User) QueryAppNotes() *AppNoteQuery {
+	return NewUserClient(_m.config).QueryAppNotes(_m)
+}
+
+// QueryShopOrders queries the "shop_orders" edge of the User entity.
+func (_m *User) QueryShopOrders() *ShopOrderQuery {
+	return NewUserClient(_m.config).QueryShopOrders(_m)
 }
 
 // Update returns a builder for updating this User.

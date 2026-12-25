@@ -162,3 +162,75 @@ func TestWebhookEvents(t *testing.T) {
 		take("通过以后才算新主题", forum.EventThread)
 	})
 }
+
+// 只给 Webhook 用的事：没做成的、撤回的不说。
+func TestWebhookTells(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		cat := register(t, s, "阿猫")
+		th, err := s.CreateThreadIn(ctx, cat, forum.ThreadInput{BoardID: b.ID, Title: "求助", Body: "怎么办", Help: &forum.HelpInput{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := s.Reply(ctx, admin, th.ID, "这么办", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []forum.Event
+		s.Events = func(e forum.Event) {
+			if e.Kind == forum.EventHook {
+				got = append(got, e)
+			}
+		}
+		take := func(what string, want ...string) []forum.Event {
+			t.Helper()
+			es := got
+			got = nil
+			ns := make([]string, len(es))
+			for i, e := range es {
+				ns[i] = e.Name
+			}
+			if !slices.Equal(ns, want) {
+				t.Fatalf("%s：%v，应为 %v", what, ns, want)
+			}
+			return es
+		}
+		if _, err := s.Tip(ctx, cat, p.ID, 100000); err == nil {
+			t.Fatal("没有这么多星砂")
+		}
+		take("没打赏成")
+		if _, _, err := s.AcceptAnswer(ctx, cat, p.ID); err != nil {
+			t.Fatal(err)
+		}
+		if e := take("采纳", forum.HookAccept)[0]; e.Floor != 2 || e.ActorID != cat.ID {
+			t.Errorf("采纳：%+v", e)
+		}
+		if _, err := s.DB().User.UpdateOneID(cat.ID).SetExp(forum.LevelMin(2) - 1).Save(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Checkin(ctx, cat); err != nil {
+			t.Fatal(err)
+		}
+		if es := take("签到升级", forum.HookCheckin, forum.HookLevel); es[0].N != 1 || es[1].N != 2 || es[1].Users[0] != cat.ID {
+			t.Errorf("签到升级：%+v", es)
+		}
+		if _, err := s.Checkin(ctx, cat); err == nil {
+			t.Fatal("今天签过了")
+		}
+		take("没签成")
+		if _, err := s.EditPost(ctx, cat, first(t, s, th.ID), "求助", "怎么办"); err != nil {
+			t.Fatal(err)
+		}
+		take("没改动")
+	})
+}
+
+func first(t *testing.T, s *forum.Service, threadID int) int {
+	t.Helper()
+	p, err := s.PostAt(context.Background(), threadID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p.ID
+}

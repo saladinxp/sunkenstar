@@ -24,6 +24,7 @@ type ctxKey int
 
 const (
 	keyUser ctxKey = iota
+	keyApp         // 接口：来的是哪个外接应用
 	keyClient
 	keySession
 )

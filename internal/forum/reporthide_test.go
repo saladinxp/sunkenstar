@@ -199,6 +199,9 @@ func TestReportHide(t *testing.T) {
 		// 回帖：主题还在。版主在队列里忽略就是放回去。
 		th2 := e.thread(e.us[7], "闲聊")
 		p := e.reply(e.author, th2, "代开发票")
+		e.must(s.DB().User.UpdateOneID(e.us[7].ID).SetCoins(5).Exec(e.ctx))
+		_, err = s.Tip(e.ctx, e.us[7], p.ID, 1) // 作者已经有一条这层楼的通知，放回去照样要成
+		e.must(err)
 		e.report(p.ID, e.us[:3]...)
 		e.hidden(p.ID, true, "回帖")
 		if _, err := s.ThreadFor(e.ctx, th2.ID, e.us[0]); err != nil {

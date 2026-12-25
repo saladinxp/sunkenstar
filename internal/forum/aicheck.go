@@ -462,12 +462,12 @@ func (s *Service) putBack(ctx context.Context, tx *ent.Tx, actor *ent.User, post
 	if gone, err := deletedUsers(ctx, tx, c.AuthorID); err != nil || gone[c.AuthorID] {
 		return err
 	}
-	err = tx.Notification.Create().
+	err = ignoreConflict(tx.Notification.Create().
 		SetUserID(c.AuthorID).SetActorID(actor.ID).SetPostID(postID).
 		SetKind(notification.KindApproved).SetCreatedAt(now).
 		OnConflictColumns(notification.FieldUserID, notification.FieldPostID).
 		DoNothing().
-		Exec(ctx)
+		Exec(ctx))
 	if err != nil {
 		return err
 	}

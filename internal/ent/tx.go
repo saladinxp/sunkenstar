@@ -20,6 +20,14 @@ type Tx struct {
 	APIToken *APITokenClient
 	// AnonAlias is the client for interacting with the AnonAlias builders.
 	AnonAlias *AnonAliasClient
+	// App is the client for interacting with the App builders.
+	App *AppClient
+	// AppCoin is the client for interacting with the AppCoin builders.
+	AppCoin *AppCoinClient
+	// AppGrant is the client for interacting with the AppGrant builders.
+	AppGrant *AppGrantClient
+	// AppNote is the client for interacting with the AppNote builders.
+	AppNote *AppNoteClient
 	// Attachment is the client for interacting with the Attachment builders.
 	Attachment *AttachmentClient
 	// Block is the client for interacting with the Block builders.
@@ -100,6 +108,12 @@ type Tx struct {
 	Session *SessionClient
 	// Setting is the client for interacting with the Setting builders.
 	Setting *SettingClient
+	// ShopCode is the client for interacting with the ShopCode builders.
+	ShopCode *ShopCodeClient
+	// ShopItem is the client for interacting with the ShopItem builders.
+	ShopItem *ShopItemClient
+	// ShopOrder is the client for interacting with the ShopOrder builders.
+	ShopOrder *ShopOrderClient
 	// SiteBadge is the client for interacting with the SiteBadge builders.
 	SiteBadge *SiteBadgeClient
 	// Thread is the client for interacting with the Thread builders.
@@ -264,6 +278,10 @@ func (tx *Tx) init() {
 	tx.AICheck = NewAICheckClient(tx.config)
 	tx.APIToken = NewAPITokenClient(tx.config)
 	tx.AnonAlias = NewAnonAliasClient(tx.config)
+	tx.App = NewAppClient(tx.config)
+	tx.AppCoin = NewAppCoinClient(tx.config)
+	tx.AppGrant = NewAppGrantClient(tx.config)
+	tx.AppNote = NewAppNoteClient(tx.config)
 	tx.Attachment = NewAttachmentClient(tx.config)
 	tx.Block = NewBlockClient(tx.config)
 	tx.Board = NewBoardClient(tx.config)
@@ -304,6 +322,9 @@ func (tx *Tx) init() {
 	tx.Section = NewSectionClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.Setting = NewSettingClient(tx.config)
+	tx.ShopCode = NewShopCodeClient(tx.config)
+	tx.ShopItem = NewShopItemClient(tx.config)
+	tx.ShopOrder = NewShopOrderClient(tx.config)
 	tx.SiteBadge = NewSiteBadgeClient(tx.config)
 	tx.Thread = NewThreadClient(tx.config)
 	tx.ThreadRead = NewThreadReadClient(tx.config)

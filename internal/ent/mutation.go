@@ -9,6 +9,10 @@ import (
 	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
+	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcoin"
+	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
@@ -50,6 +54,9 @@ import (
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
+	"sunkenstar/internal/ent/shopcode"
+	"sunkenstar/internal/ent/shopitem"
+	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
@@ -84,6 +91,10 @@ const (
 	TypeAICheck      = "AICheck"
 	TypeAPIToken     = "APIToken"
 	TypeAnonAlias    = "AnonAlias"
+	TypeApp          = "App"
+	TypeAppCoin      = "AppCoin"
+	TypeAppGrant     = "AppGrant"
+	TypeAppNote      = "AppNote"
 	TypeAttachment   = "Attachment"
 	TypeBlock        = "Block"
 	TypeBoard        = "Board"
@@ -124,6 +135,9 @@ const (
 	TypeSection      = "Section"
 	TypeSession      = "Session"
 	TypeSetting      = "Setting"
+	TypeShopCode     = "ShopCode"
+	TypeShopItem     = "ShopItem"
+	TypeShopOrder    = "ShopOrder"
 	TypeSiteBadge    = "SiteBadge"
 	TypeThread       = "Thread"
 	TypeThreadRead   = "ThreadRead"
@@ -3209,6 +3223,3882 @@ func (m *AnonAliasMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown AnonAlias edge %s", name)
+}
+
+// AppMutation represents an operation that mutates the App nodes in the graph.
+type AppMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	name          *string
+	about         *string
+	home_url      *string
+	callbacks     *string
+	client_id     *string
+	key_hash      *string
+	tail          *string
+	scopes        *string
+	coin_cap      *int
+	addcoin_cap   *int
+	badges        *string
+	disabled      *bool
+	created_at    *time.Time
+	last_used_at  *time.Time
+	last_ip       *string
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	poster        *int
+	clearedposter bool
+	grants        map[int]struct{}
+	removedgrants map[int]struct{}
+	clearedgrants bool
+	coins         map[int]struct{}
+	removedcoins  map[int]struct{}
+	clearedcoins  bool
+	notes         map[int]struct{}
+	removednotes  map[int]struct{}
+	clearednotes  bool
+	done          bool
+	oldValue      func(context.Context) (*App, error)
+	predicates    []predicate.App
+}
+
+var _ ent.Mutation = (*AppMutation)(nil)
+
+// appOption allows management of the mutation configuration using functional options.
+type appOption func(*AppMutation)
+
+// newAppMutation creates new mutation for the App entity.
+func newAppMutation(c config, op Op, opts ...appOption) *AppMutation {
+	m := &AppMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeApp,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAppID sets the ID field of the mutation.
+func withAppID(id int) appOption {
+	return func(m *AppMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *App
+		)
+		m.oldValue = func(ctx context.Context) (*App, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().App.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withApp sets the old App of the mutation.
+func withApp(node *App) appOption {
+	return func(m *AppMutation) {
+		m.oldValue = func(context.Context) (*App, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AppMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AppMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AppMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AppMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().App.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *AppMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *AppMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *AppMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetPosterID sets the "poster_id" field.
+func (m *AppMutation) SetPosterID(i int) {
+	m.poster = &i
+}
+
+// PosterID returns the value of the "poster_id" field in the mutation.
+func (m *AppMutation) PosterID() (r int, exists bool) {
+	v := m.poster
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosterID returns the old "poster_id" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldPosterID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosterID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosterID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosterID: %w", err)
+	}
+	return oldValue.PosterID, nil
+}
+
+// ClearPosterID clears the value of the "poster_id" field.
+func (m *AppMutation) ClearPosterID() {
+	m.poster = nil
+	m.clearedFields[app.FieldPosterID] = struct{}{}
+}
+
+// PosterIDCleared returns if the "poster_id" field was cleared in this mutation.
+func (m *AppMutation) PosterIDCleared() bool {
+	_, ok := m.clearedFields[app.FieldPosterID]
+	return ok
+}
+
+// ResetPosterID resets all changes to the "poster_id" field.
+func (m *AppMutation) ResetPosterID() {
+	m.poster = nil
+	delete(m.clearedFields, app.FieldPosterID)
+}
+
+// SetName sets the "name" field.
+func (m *AppMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *AppMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *AppMutation) ResetName() {
+	m.name = nil
+}
+
+// SetAbout sets the "about" field.
+func (m *AppMutation) SetAbout(s string) {
+	m.about = &s
+}
+
+// About returns the value of the "about" field in the mutation.
+func (m *AppMutation) About() (r string, exists bool) {
+	v := m.about
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAbout returns the old "about" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldAbout(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAbout is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAbout requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAbout: %w", err)
+	}
+	return oldValue.About, nil
+}
+
+// ResetAbout resets all changes to the "about" field.
+func (m *AppMutation) ResetAbout() {
+	m.about = nil
+}
+
+// SetHomeURL sets the "home_url" field.
+func (m *AppMutation) SetHomeURL(s string) {
+	m.home_url = &s
+}
+
+// HomeURL returns the value of the "home_url" field in the mutation.
+func (m *AppMutation) HomeURL() (r string, exists bool) {
+	v := m.home_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHomeURL returns the old "home_url" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldHomeURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHomeURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHomeURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHomeURL: %w", err)
+	}
+	return oldValue.HomeURL, nil
+}
+
+// ResetHomeURL resets all changes to the "home_url" field.
+func (m *AppMutation) ResetHomeURL() {
+	m.home_url = nil
+}
+
+// SetCallbacks sets the "callbacks" field.
+func (m *AppMutation) SetCallbacks(s string) {
+	m.callbacks = &s
+}
+
+// Callbacks returns the value of the "callbacks" field in the mutation.
+func (m *AppMutation) Callbacks() (r string, exists bool) {
+	v := m.callbacks
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCallbacks returns the old "callbacks" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldCallbacks(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCallbacks is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCallbacks requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCallbacks: %w", err)
+	}
+	return oldValue.Callbacks, nil
+}
+
+// ResetCallbacks resets all changes to the "callbacks" field.
+func (m *AppMutation) ResetCallbacks() {
+	m.callbacks = nil
+}
+
+// SetClientID sets the "client_id" field.
+func (m *AppMutation) SetClientID(s string) {
+	m.client_id = &s
+}
+
+// ClientID returns the value of the "client_id" field in the mutation.
+func (m *AppMutation) ClientID() (r string, exists bool) {
+	v := m.client_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientID returns the old "client_id" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldClientID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientID: %w", err)
+	}
+	return oldValue.ClientID, nil
+}
+
+// ResetClientID resets all changes to the "client_id" field.
+func (m *AppMutation) ResetClientID() {
+	m.client_id = nil
+}
+
+// SetKeyHash sets the "key_hash" field.
+func (m *AppMutation) SetKeyHash(s string) {
+	m.key_hash = &s
+}
+
+// KeyHash returns the value of the "key_hash" field in the mutation.
+func (m *AppMutation) KeyHash() (r string, exists bool) {
+	v := m.key_hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKeyHash returns the old "key_hash" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldKeyHash(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKeyHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKeyHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKeyHash: %w", err)
+	}
+	return oldValue.KeyHash, nil
+}
+
+// ResetKeyHash resets all changes to the "key_hash" field.
+func (m *AppMutation) ResetKeyHash() {
+	m.key_hash = nil
+}
+
+// SetTail sets the "tail" field.
+func (m *AppMutation) SetTail(s string) {
+	m.tail = &s
+}
+
+// Tail returns the value of the "tail" field in the mutation.
+func (m *AppMutation) Tail() (r string, exists bool) {
+	v := m.tail
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTail returns the old "tail" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldTail(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTail is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTail requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTail: %w", err)
+	}
+	return oldValue.Tail, nil
+}
+
+// ResetTail resets all changes to the "tail" field.
+func (m *AppMutation) ResetTail() {
+	m.tail = nil
+}
+
+// SetScopes sets the "scopes" field.
+func (m *AppMutation) SetScopes(s string) {
+	m.scopes = &s
+}
+
+// Scopes returns the value of the "scopes" field in the mutation.
+func (m *AppMutation) Scopes() (r string, exists bool) {
+	v := m.scopes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScopes returns the old "scopes" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldScopes(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScopes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScopes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScopes: %w", err)
+	}
+	return oldValue.Scopes, nil
+}
+
+// ResetScopes resets all changes to the "scopes" field.
+func (m *AppMutation) ResetScopes() {
+	m.scopes = nil
+}
+
+// SetCoinCap sets the "coin_cap" field.
+func (m *AppMutation) SetCoinCap(i int) {
+	m.coin_cap = &i
+	m.addcoin_cap = nil
+}
+
+// CoinCap returns the value of the "coin_cap" field in the mutation.
+func (m *AppMutation) CoinCap() (r int, exists bool) {
+	v := m.coin_cap
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCoinCap returns the old "coin_cap" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldCoinCap(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCoinCap is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCoinCap requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCoinCap: %w", err)
+	}
+	return oldValue.CoinCap, nil
+}
+
+// AddCoinCap adds i to the "coin_cap" field.
+func (m *AppMutation) AddCoinCap(i int) {
+	if m.addcoin_cap != nil {
+		*m.addcoin_cap += i
+	} else {
+		m.addcoin_cap = &i
+	}
+}
+
+// AddedCoinCap returns the value that was added to the "coin_cap" field in this mutation.
+func (m *AppMutation) AddedCoinCap() (r int, exists bool) {
+	v := m.addcoin_cap
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCoinCap resets all changes to the "coin_cap" field.
+func (m *AppMutation) ResetCoinCap() {
+	m.coin_cap = nil
+	m.addcoin_cap = nil
+}
+
+// SetBadges sets the "badges" field.
+func (m *AppMutation) SetBadges(s string) {
+	m.badges = &s
+}
+
+// Badges returns the value of the "badges" field in the mutation.
+func (m *AppMutation) Badges() (r string, exists bool) {
+	v := m.badges
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBadges returns the old "badges" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldBadges(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBadges is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBadges requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBadges: %w", err)
+	}
+	return oldValue.Badges, nil
+}
+
+// ResetBadges resets all changes to the "badges" field.
+func (m *AppMutation) ResetBadges() {
+	m.badges = nil
+}
+
+// SetDisabled sets the "disabled" field.
+func (m *AppMutation) SetDisabled(b bool) {
+	m.disabled = &b
+}
+
+// Disabled returns the value of the "disabled" field in the mutation.
+func (m *AppMutation) Disabled() (r bool, exists bool) {
+	v := m.disabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDisabled returns the old "disabled" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldDisabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDisabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDisabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDisabled: %w", err)
+	}
+	return oldValue.Disabled, nil
+}
+
+// ResetDisabled resets all changes to the "disabled" field.
+func (m *AppMutation) ResetDisabled() {
+	m.disabled = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AppMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AppMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AppMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetLastUsedAt sets the "last_used_at" field.
+func (m *AppMutation) SetLastUsedAt(t time.Time) {
+	m.last_used_at = &t
+}
+
+// LastUsedAt returns the value of the "last_used_at" field in the mutation.
+func (m *AppMutation) LastUsedAt() (r time.Time, exists bool) {
+	v := m.last_used_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastUsedAt returns the old "last_used_at" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldLastUsedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastUsedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastUsedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastUsedAt: %w", err)
+	}
+	return oldValue.LastUsedAt, nil
+}
+
+// ClearLastUsedAt clears the value of the "last_used_at" field.
+func (m *AppMutation) ClearLastUsedAt() {
+	m.last_used_at = nil
+	m.clearedFields[app.FieldLastUsedAt] = struct{}{}
+}
+
+// LastUsedAtCleared returns if the "last_used_at" field was cleared in this mutation.
+func (m *AppMutation) LastUsedAtCleared() bool {
+	_, ok := m.clearedFields[app.FieldLastUsedAt]
+	return ok
+}
+
+// ResetLastUsedAt resets all changes to the "last_used_at" field.
+func (m *AppMutation) ResetLastUsedAt() {
+	m.last_used_at = nil
+	delete(m.clearedFields, app.FieldLastUsedAt)
+}
+
+// SetLastIP sets the "last_ip" field.
+func (m *AppMutation) SetLastIP(s string) {
+	m.last_ip = &s
+}
+
+// LastIP returns the value of the "last_ip" field in the mutation.
+func (m *AppMutation) LastIP() (r string, exists bool) {
+	v := m.last_ip
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastIP returns the old "last_ip" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldLastIP(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastIP is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastIP requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastIP: %w", err)
+	}
+	return oldValue.LastIP, nil
+}
+
+// ResetLastIP resets all changes to the "last_ip" field.
+func (m *AppMutation) ResetLastIP() {
+	m.last_ip = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *AppMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[app.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *AppMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *AppMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *AppMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// ClearPoster clears the "poster" edge to the User entity.
+func (m *AppMutation) ClearPoster() {
+	m.clearedposter = true
+	m.clearedFields[app.FieldPosterID] = struct{}{}
+}
+
+// PosterCleared reports if the "poster" edge to the User entity was cleared.
+func (m *AppMutation) PosterCleared() bool {
+	return m.PosterIDCleared() || m.clearedposter
+}
+
+// PosterIDs returns the "poster" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PosterID instead. It exists only for internal usage by the builders.
+func (m *AppMutation) PosterIDs() (ids []int) {
+	if id := m.poster; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPoster resets all changes to the "poster" edge.
+func (m *AppMutation) ResetPoster() {
+	m.poster = nil
+	m.clearedposter = false
+}
+
+// AddGrantIDs adds the "grants" edge to the AppGrant entity by ids.
+func (m *AppMutation) AddGrantIDs(ids ...int) {
+	if m.grants == nil {
+		m.grants = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.grants[ids[i]] = struct{}{}
+	}
+}
+
+// ClearGrants clears the "grants" edge to the AppGrant entity.
+func (m *AppMutation) ClearGrants() {
+	m.clearedgrants = true
+}
+
+// GrantsCleared reports if the "grants" edge to the AppGrant entity was cleared.
+func (m *AppMutation) GrantsCleared() bool {
+	return m.clearedgrants
+}
+
+// RemoveGrantIDs removes the "grants" edge to the AppGrant entity by IDs.
+func (m *AppMutation) RemoveGrantIDs(ids ...int) {
+	if m.removedgrants == nil {
+		m.removedgrants = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.grants, ids[i])
+		m.removedgrants[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedGrants returns the removed IDs of the "grants" edge to the AppGrant entity.
+func (m *AppMutation) RemovedGrantsIDs() (ids []int) {
+	for id := range m.removedgrants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// GrantsIDs returns the "grants" edge IDs in the mutation.
+func (m *AppMutation) GrantsIDs() (ids []int) {
+	for id := range m.grants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetGrants resets all changes to the "grants" edge.
+func (m *AppMutation) ResetGrants() {
+	m.grants = nil
+	m.clearedgrants = false
+	m.removedgrants = nil
+}
+
+// AddCoinIDs adds the "coins" edge to the AppCoin entity by ids.
+func (m *AppMutation) AddCoinIDs(ids ...int) {
+	if m.coins == nil {
+		m.coins = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.coins[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCoins clears the "coins" edge to the AppCoin entity.
+func (m *AppMutation) ClearCoins() {
+	m.clearedcoins = true
+}
+
+// CoinsCleared reports if the "coins" edge to the AppCoin entity was cleared.
+func (m *AppMutation) CoinsCleared() bool {
+	return m.clearedcoins
+}
+
+// RemoveCoinIDs removes the "coins" edge to the AppCoin entity by IDs.
+func (m *AppMutation) RemoveCoinIDs(ids ...int) {
+	if m.removedcoins == nil {
+		m.removedcoins = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.coins, ids[i])
+		m.removedcoins[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCoins returns the removed IDs of the "coins" edge to the AppCoin entity.
+func (m *AppMutation) RemovedCoinsIDs() (ids []int) {
+	for id := range m.removedcoins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CoinsIDs returns the "coins" edge IDs in the mutation.
+func (m *AppMutation) CoinsIDs() (ids []int) {
+	for id := range m.coins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCoins resets all changes to the "coins" edge.
+func (m *AppMutation) ResetCoins() {
+	m.coins = nil
+	m.clearedcoins = false
+	m.removedcoins = nil
+}
+
+// AddNoteIDs adds the "notes" edge to the AppNote entity by ids.
+func (m *AppMutation) AddNoteIDs(ids ...int) {
+	if m.notes == nil {
+		m.notes = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.notes[ids[i]] = struct{}{}
+	}
+}
+
+// ClearNotes clears the "notes" edge to the AppNote entity.
+func (m *AppMutation) ClearNotes() {
+	m.clearednotes = true
+}
+
+// NotesCleared reports if the "notes" edge to the AppNote entity was cleared.
+func (m *AppMutation) NotesCleared() bool {
+	return m.clearednotes
+}
+
+// RemoveNoteIDs removes the "notes" edge to the AppNote entity by IDs.
+func (m *AppMutation) RemoveNoteIDs(ids ...int) {
+	if m.removednotes == nil {
+		m.removednotes = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.notes, ids[i])
+		m.removednotes[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedNotes returns the removed IDs of the "notes" edge to the AppNote entity.
+func (m *AppMutation) RemovedNotesIDs() (ids []int) {
+	for id := range m.removednotes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// NotesIDs returns the "notes" edge IDs in the mutation.
+func (m *AppMutation) NotesIDs() (ids []int) {
+	for id := range m.notes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetNotes resets all changes to the "notes" edge.
+func (m *AppMutation) ResetNotes() {
+	m.notes = nil
+	m.clearednotes = false
+	m.removednotes = nil
+}
+
+// Where appends a list predicates to the AppMutation builder.
+func (m *AppMutation) Where(ps ...predicate.App) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AppMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AppMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.App, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AppMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AppMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (App).
+func (m *AppMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AppMutation) Fields() []string {
+	fields := make([]string, 0, 16)
+	if m.user != nil {
+		fields = append(fields, app.FieldUserID)
+	}
+	if m.poster != nil {
+		fields = append(fields, app.FieldPosterID)
+	}
+	if m.name != nil {
+		fields = append(fields, app.FieldName)
+	}
+	if m.about != nil {
+		fields = append(fields, app.FieldAbout)
+	}
+	if m.home_url != nil {
+		fields = append(fields, app.FieldHomeURL)
+	}
+	if m.callbacks != nil {
+		fields = append(fields, app.FieldCallbacks)
+	}
+	if m.client_id != nil {
+		fields = append(fields, app.FieldClientID)
+	}
+	if m.key_hash != nil {
+		fields = append(fields, app.FieldKeyHash)
+	}
+	if m.tail != nil {
+		fields = append(fields, app.FieldTail)
+	}
+	if m.scopes != nil {
+		fields = append(fields, app.FieldScopes)
+	}
+	if m.coin_cap != nil {
+		fields = append(fields, app.FieldCoinCap)
+	}
+	if m.badges != nil {
+		fields = append(fields, app.FieldBadges)
+	}
+	if m.disabled != nil {
+		fields = append(fields, app.FieldDisabled)
+	}
+	if m.created_at != nil {
+		fields = append(fields, app.FieldCreatedAt)
+	}
+	if m.last_used_at != nil {
+		fields = append(fields, app.FieldLastUsedAt)
+	}
+	if m.last_ip != nil {
+		fields = append(fields, app.FieldLastIP)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AppMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case app.FieldUserID:
+		return m.UserID()
+	case app.FieldPosterID:
+		return m.PosterID()
+	case app.FieldName:
+		return m.Name()
+	case app.FieldAbout:
+		return m.About()
+	case app.FieldHomeURL:
+		return m.HomeURL()
+	case app.FieldCallbacks:
+		return m.Callbacks()
+	case app.FieldClientID:
+		return m.ClientID()
+	case app.FieldKeyHash:
+		return m.KeyHash()
+	case app.FieldTail:
+		return m.Tail()
+	case app.FieldScopes:
+		return m.Scopes()
+	case app.FieldCoinCap:
+		return m.CoinCap()
+	case app.FieldBadges:
+		return m.Badges()
+	case app.FieldDisabled:
+		return m.Disabled()
+	case app.FieldCreatedAt:
+		return m.CreatedAt()
+	case app.FieldLastUsedAt:
+		return m.LastUsedAt()
+	case app.FieldLastIP:
+		return m.LastIP()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AppMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case app.FieldUserID:
+		return m.OldUserID(ctx)
+	case app.FieldPosterID:
+		return m.OldPosterID(ctx)
+	case app.FieldName:
+		return m.OldName(ctx)
+	case app.FieldAbout:
+		return m.OldAbout(ctx)
+	case app.FieldHomeURL:
+		return m.OldHomeURL(ctx)
+	case app.FieldCallbacks:
+		return m.OldCallbacks(ctx)
+	case app.FieldClientID:
+		return m.OldClientID(ctx)
+	case app.FieldKeyHash:
+		return m.OldKeyHash(ctx)
+	case app.FieldTail:
+		return m.OldTail(ctx)
+	case app.FieldScopes:
+		return m.OldScopes(ctx)
+	case app.FieldCoinCap:
+		return m.OldCoinCap(ctx)
+	case app.FieldBadges:
+		return m.OldBadges(ctx)
+	case app.FieldDisabled:
+		return m.OldDisabled(ctx)
+	case app.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case app.FieldLastUsedAt:
+		return m.OldLastUsedAt(ctx)
+	case app.FieldLastIP:
+		return m.OldLastIP(ctx)
+	}
+	return nil, fmt.Errorf("unknown App field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case app.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case app.FieldPosterID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosterID(v)
+		return nil
+	case app.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case app.FieldAbout:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAbout(v)
+		return nil
+	case app.FieldHomeURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHomeURL(v)
+		return nil
+	case app.FieldCallbacks:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCallbacks(v)
+		return nil
+	case app.FieldClientID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientID(v)
+		return nil
+	case app.FieldKeyHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKeyHash(v)
+		return nil
+	case app.FieldTail:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTail(v)
+		return nil
+	case app.FieldScopes:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScopes(v)
+		return nil
+	case app.FieldCoinCap:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCoinCap(v)
+		return nil
+	case app.FieldBadges:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBadges(v)
+		return nil
+	case app.FieldDisabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDisabled(v)
+		return nil
+	case app.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case app.FieldLastUsedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastUsedAt(v)
+		return nil
+	case app.FieldLastIP:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastIP(v)
+		return nil
+	}
+	return fmt.Errorf("unknown App field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AppMutation) AddedFields() []string {
+	var fields []string
+	if m.addcoin_cap != nil {
+		fields = append(fields, app.FieldCoinCap)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AppMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case app.FieldCoinCap:
+		return m.AddedCoinCap()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case app.FieldCoinCap:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCoinCap(v)
+		return nil
+	}
+	return fmt.Errorf("unknown App numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AppMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(app.FieldPosterID) {
+		fields = append(fields, app.FieldPosterID)
+	}
+	if m.FieldCleared(app.FieldLastUsedAt) {
+		fields = append(fields, app.FieldLastUsedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AppMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AppMutation) ClearField(name string) error {
+	switch name {
+	case app.FieldPosterID:
+		m.ClearPosterID()
+		return nil
+	case app.FieldLastUsedAt:
+		m.ClearLastUsedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown App nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AppMutation) ResetField(name string) error {
+	switch name {
+	case app.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case app.FieldPosterID:
+		m.ResetPosterID()
+		return nil
+	case app.FieldName:
+		m.ResetName()
+		return nil
+	case app.FieldAbout:
+		m.ResetAbout()
+		return nil
+	case app.FieldHomeURL:
+		m.ResetHomeURL()
+		return nil
+	case app.FieldCallbacks:
+		m.ResetCallbacks()
+		return nil
+	case app.FieldClientID:
+		m.ResetClientID()
+		return nil
+	case app.FieldKeyHash:
+		m.ResetKeyHash()
+		return nil
+	case app.FieldTail:
+		m.ResetTail()
+		return nil
+	case app.FieldScopes:
+		m.ResetScopes()
+		return nil
+	case app.FieldCoinCap:
+		m.ResetCoinCap()
+		return nil
+	case app.FieldBadges:
+		m.ResetBadges()
+		return nil
+	case app.FieldDisabled:
+		m.ResetDisabled()
+		return nil
+	case app.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case app.FieldLastUsedAt:
+		m.ResetLastUsedAt()
+		return nil
+	case app.FieldLastIP:
+		m.ResetLastIP()
+		return nil
+	}
+	return fmt.Errorf("unknown App field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AppMutation) AddedEdges() []string {
+	edges := make([]string, 0, 5)
+	if m.user != nil {
+		edges = append(edges, app.EdgeUser)
+	}
+	if m.poster != nil {
+		edges = append(edges, app.EdgePoster)
+	}
+	if m.grants != nil {
+		edges = append(edges, app.EdgeGrants)
+	}
+	if m.coins != nil {
+		edges = append(edges, app.EdgeCoins)
+	}
+	if m.notes != nil {
+		edges = append(edges, app.EdgeNotes)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AppMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case app.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	case app.EdgePoster:
+		if id := m.poster; id != nil {
+			return []ent.Value{*id}
+		}
+	case app.EdgeGrants:
+		ids := make([]ent.Value, 0, len(m.grants))
+		for id := range m.grants {
+			ids = append(ids, id)
+		}
+		return ids
+	case app.EdgeCoins:
+		ids := make([]ent.Value, 0, len(m.coins))
+		for id := range m.coins {
+			ids = append(ids, id)
+		}
+		return ids
+	case app.EdgeNotes:
+		ids := make([]ent.Value, 0, len(m.notes))
+		for id := range m.notes {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AppMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 5)
+	if m.removedgrants != nil {
+		edges = append(edges, app.EdgeGrants)
+	}
+	if m.removedcoins != nil {
+		edges = append(edges, app.EdgeCoins)
+	}
+	if m.removednotes != nil {
+		edges = append(edges, app.EdgeNotes)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AppMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case app.EdgeGrants:
+		ids := make([]ent.Value, 0, len(m.removedgrants))
+		for id := range m.removedgrants {
+			ids = append(ids, id)
+		}
+		return ids
+	case app.EdgeCoins:
+		ids := make([]ent.Value, 0, len(m.removedcoins))
+		for id := range m.removedcoins {
+			ids = append(ids, id)
+		}
+		return ids
+	case app.EdgeNotes:
+		ids := make([]ent.Value, 0, len(m.removednotes))
+		for id := range m.removednotes {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AppMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 5)
+	if m.cleareduser {
+		edges = append(edges, app.EdgeUser)
+	}
+	if m.clearedposter {
+		edges = append(edges, app.EdgePoster)
+	}
+	if m.clearedgrants {
+		edges = append(edges, app.EdgeGrants)
+	}
+	if m.clearedcoins {
+		edges = append(edges, app.EdgeCoins)
+	}
+	if m.clearednotes {
+		edges = append(edges, app.EdgeNotes)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AppMutation) EdgeCleared(name string) bool {
+	switch name {
+	case app.EdgeUser:
+		return m.cleareduser
+	case app.EdgePoster:
+		return m.clearedposter
+	case app.EdgeGrants:
+		return m.clearedgrants
+	case app.EdgeCoins:
+		return m.clearedcoins
+	case app.EdgeNotes:
+		return m.clearednotes
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AppMutation) ClearEdge(name string) error {
+	switch name {
+	case app.EdgeUser:
+		m.ClearUser()
+		return nil
+	case app.EdgePoster:
+		m.ClearPoster()
+		return nil
+	}
+	return fmt.Errorf("unknown App unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AppMutation) ResetEdge(name string) error {
+	switch name {
+	case app.EdgeUser:
+		m.ResetUser()
+		return nil
+	case app.EdgePoster:
+		m.ResetPoster()
+		return nil
+	case app.EdgeGrants:
+		m.ResetGrants()
+		return nil
+	case app.EdgeCoins:
+		m.ResetCoins()
+		return nil
+	case app.EdgeNotes:
+		m.ResetNotes()
+		return nil
+	}
+	return fmt.Errorf("unknown App edge %s", name)
+}
+
+// AppCoinMutation represents an operation that mutates the AppCoin nodes in the graph.
+type AppCoinMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	key           *string
+	amount        *int
+	addamount     *int
+	balance       *int
+	addbalance    *int
+	day           *string
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	app           *int
+	clearedapp    bool
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*AppCoin, error)
+	predicates    []predicate.AppCoin
+}
+
+var _ ent.Mutation = (*AppCoinMutation)(nil)
+
+// appcoinOption allows management of the mutation configuration using functional options.
+type appcoinOption func(*AppCoinMutation)
+
+// newAppCoinMutation creates new mutation for the AppCoin entity.
+func newAppCoinMutation(c config, op Op, opts ...appcoinOption) *AppCoinMutation {
+	m := &AppCoinMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAppCoin,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAppCoinID sets the ID field of the mutation.
+func withAppCoinID(id int) appcoinOption {
+	return func(m *AppCoinMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AppCoin
+		)
+		m.oldValue = func(ctx context.Context) (*AppCoin, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AppCoin.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAppCoin sets the old AppCoin of the mutation.
+func withAppCoin(node *AppCoin) appcoinOption {
+	return func(m *AppCoinMutation) {
+		m.oldValue = func(context.Context) (*AppCoin, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AppCoinMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AppCoinMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AppCoinMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AppCoinMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AppCoin.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAppID sets the "app_id" field.
+func (m *AppCoinMutation) SetAppID(i int) {
+	m.app = &i
+}
+
+// AppID returns the value of the "app_id" field in the mutation.
+func (m *AppCoinMutation) AppID() (r int, exists bool) {
+	v := m.app
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppID returns the old "app_id" field's value of the AppCoin entity.
+// If the AppCoin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCoinMutation) OldAppID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppID: %w", err)
+	}
+	return oldValue.AppID, nil
+}
+
+// ResetAppID resets all changes to the "app_id" field.
+func (m *AppCoinMutation) ResetAppID() {
+	m.app = nil
+}
+
+// SetUserID sets the "user_id" field.
+func (m *AppCoinMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *AppCoinMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the AppCoin entity.
+// If the AppCoin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCoinMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *AppCoinMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetKey sets the "key" field.
+func (m *AppCoinMutation) SetKey(s string) {
+	m.key = &s
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *AppCoinMutation) Key() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the AppCoin entity.
+// If the AppCoin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCoinMutation) OldKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *AppCoinMutation) ResetKey() {
+	m.key = nil
+}
+
+// SetAmount sets the "amount" field.
+func (m *AppCoinMutation) SetAmount(i int) {
+	m.amount = &i
+	m.addamount = nil
+}
+
+// Amount returns the value of the "amount" field in the mutation.
+func (m *AppCoinMutation) Amount() (r int, exists bool) {
+	v := m.amount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmount returns the old "amount" field's value of the AppCoin entity.
+// If the AppCoin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCoinMutation) OldAmount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmount: %w", err)
+	}
+	return oldValue.Amount, nil
+}
+
+// AddAmount adds i to the "amount" field.
+func (m *AppCoinMutation) AddAmount(i int) {
+	if m.addamount != nil {
+		*m.addamount += i
+	} else {
+		m.addamount = &i
+	}
+}
+
+// AddedAmount returns the value that was added to the "amount" field in this mutation.
+func (m *AppCoinMutation) AddedAmount() (r int, exists bool) {
+	v := m.addamount
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmount resets all changes to the "amount" field.
+func (m *AppCoinMutation) ResetAmount() {
+	m.amount = nil
+	m.addamount = nil
+}
+
+// SetBalance sets the "balance" field.
+func (m *AppCoinMutation) SetBalance(i int) {
+	m.balance = &i
+	m.addbalance = nil
+}
+
+// Balance returns the value of the "balance" field in the mutation.
+func (m *AppCoinMutation) Balance() (r int, exists bool) {
+	v := m.balance
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBalance returns the old "balance" field's value of the AppCoin entity.
+// If the AppCoin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCoinMutation) OldBalance(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBalance is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBalance requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBalance: %w", err)
+	}
+	return oldValue.Balance, nil
+}
+
+// AddBalance adds i to the "balance" field.
+func (m *AppCoinMutation) AddBalance(i int) {
+	if m.addbalance != nil {
+		*m.addbalance += i
+	} else {
+		m.addbalance = &i
+	}
+}
+
+// AddedBalance returns the value that was added to the "balance" field in this mutation.
+func (m *AppCoinMutation) AddedBalance() (r int, exists bool) {
+	v := m.addbalance
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBalance resets all changes to the "balance" field.
+func (m *AppCoinMutation) ResetBalance() {
+	m.balance = nil
+	m.addbalance = nil
+}
+
+// SetDay sets the "day" field.
+func (m *AppCoinMutation) SetDay(s string) {
+	m.day = &s
+}
+
+// Day returns the value of the "day" field in the mutation.
+func (m *AppCoinMutation) Day() (r string, exists bool) {
+	v := m.day
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDay returns the old "day" field's value of the AppCoin entity.
+// If the AppCoin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCoinMutation) OldDay(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDay is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDay requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDay: %w", err)
+	}
+	return oldValue.Day, nil
+}
+
+// ResetDay resets all changes to the "day" field.
+func (m *AppCoinMutation) ResetDay() {
+	m.day = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AppCoinMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AppCoinMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AppCoin entity.
+// If the AppCoin object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppCoinMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AppCoinMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearApp clears the "app" edge to the App entity.
+func (m *AppCoinMutation) ClearApp() {
+	m.clearedapp = true
+	m.clearedFields[appcoin.FieldAppID] = struct{}{}
+}
+
+// AppCleared reports if the "app" edge to the App entity was cleared.
+func (m *AppCoinMutation) AppCleared() bool {
+	return m.clearedapp
+}
+
+// AppIDs returns the "app" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AppID instead. It exists only for internal usage by the builders.
+func (m *AppCoinMutation) AppIDs() (ids []int) {
+	if id := m.app; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetApp resets all changes to the "app" edge.
+func (m *AppCoinMutation) ResetApp() {
+	m.app = nil
+	m.clearedapp = false
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *AppCoinMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[appcoin.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *AppCoinMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *AppCoinMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *AppCoinMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the AppCoinMutation builder.
+func (m *AppCoinMutation) Where(ps ...predicate.AppCoin) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AppCoinMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AppCoinMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AppCoin, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AppCoinMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AppCoinMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AppCoin).
+func (m *AppCoinMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AppCoinMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.app != nil {
+		fields = append(fields, appcoin.FieldAppID)
+	}
+	if m.user != nil {
+		fields = append(fields, appcoin.FieldUserID)
+	}
+	if m.key != nil {
+		fields = append(fields, appcoin.FieldKey)
+	}
+	if m.amount != nil {
+		fields = append(fields, appcoin.FieldAmount)
+	}
+	if m.balance != nil {
+		fields = append(fields, appcoin.FieldBalance)
+	}
+	if m.day != nil {
+		fields = append(fields, appcoin.FieldDay)
+	}
+	if m.created_at != nil {
+		fields = append(fields, appcoin.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AppCoinMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case appcoin.FieldAppID:
+		return m.AppID()
+	case appcoin.FieldUserID:
+		return m.UserID()
+	case appcoin.FieldKey:
+		return m.Key()
+	case appcoin.FieldAmount:
+		return m.Amount()
+	case appcoin.FieldBalance:
+		return m.Balance()
+	case appcoin.FieldDay:
+		return m.Day()
+	case appcoin.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AppCoinMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case appcoin.FieldAppID:
+		return m.OldAppID(ctx)
+	case appcoin.FieldUserID:
+		return m.OldUserID(ctx)
+	case appcoin.FieldKey:
+		return m.OldKey(ctx)
+	case appcoin.FieldAmount:
+		return m.OldAmount(ctx)
+	case appcoin.FieldBalance:
+		return m.OldBalance(ctx)
+	case appcoin.FieldDay:
+		return m.OldDay(ctx)
+	case appcoin.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown AppCoin field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppCoinMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case appcoin.FieldAppID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppID(v)
+		return nil
+	case appcoin.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case appcoin.FieldKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case appcoin.FieldAmount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmount(v)
+		return nil
+	case appcoin.FieldBalance:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBalance(v)
+		return nil
+	case appcoin.FieldDay:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDay(v)
+		return nil
+	case appcoin.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AppCoin field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AppCoinMutation) AddedFields() []string {
+	var fields []string
+	if m.addamount != nil {
+		fields = append(fields, appcoin.FieldAmount)
+	}
+	if m.addbalance != nil {
+		fields = append(fields, appcoin.FieldBalance)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AppCoinMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case appcoin.FieldAmount:
+		return m.AddedAmount()
+	case appcoin.FieldBalance:
+		return m.AddedBalance()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppCoinMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case appcoin.FieldAmount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmount(v)
+		return nil
+	case appcoin.FieldBalance:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBalance(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AppCoin numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AppCoinMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AppCoinMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AppCoinMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown AppCoin nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AppCoinMutation) ResetField(name string) error {
+	switch name {
+	case appcoin.FieldAppID:
+		m.ResetAppID()
+		return nil
+	case appcoin.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case appcoin.FieldKey:
+		m.ResetKey()
+		return nil
+	case appcoin.FieldAmount:
+		m.ResetAmount()
+		return nil
+	case appcoin.FieldBalance:
+		m.ResetBalance()
+		return nil
+	case appcoin.FieldDay:
+		m.ResetDay()
+		return nil
+	case appcoin.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AppCoin field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AppCoinMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.app != nil {
+		edges = append(edges, appcoin.EdgeApp)
+	}
+	if m.user != nil {
+		edges = append(edges, appcoin.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AppCoinMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case appcoin.EdgeApp:
+		if id := m.app; id != nil {
+			return []ent.Value{*id}
+		}
+	case appcoin.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AppCoinMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AppCoinMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AppCoinMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedapp {
+		edges = append(edges, appcoin.EdgeApp)
+	}
+	if m.cleareduser {
+		edges = append(edges, appcoin.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AppCoinMutation) EdgeCleared(name string) bool {
+	switch name {
+	case appcoin.EdgeApp:
+		return m.clearedapp
+	case appcoin.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AppCoinMutation) ClearEdge(name string) error {
+	switch name {
+	case appcoin.EdgeApp:
+		m.ClearApp()
+		return nil
+	case appcoin.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown AppCoin unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AppCoinMutation) ResetEdge(name string) error {
+	switch name {
+	case appcoin.EdgeApp:
+		m.ResetApp()
+		return nil
+	case appcoin.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown AppCoin edge %s", name)
+}
+
+// AppGrantMutation represents an operation that mutates the AppGrant nodes in the graph.
+type AppGrantMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	scopes        *string
+	created_at    *time.Time
+	used_at       *time.Time
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	app           *int
+	clearedapp    bool
+	done          bool
+	oldValue      func(context.Context) (*AppGrant, error)
+	predicates    []predicate.AppGrant
+}
+
+var _ ent.Mutation = (*AppGrantMutation)(nil)
+
+// appgrantOption allows management of the mutation configuration using functional options.
+type appgrantOption func(*AppGrantMutation)
+
+// newAppGrantMutation creates new mutation for the AppGrant entity.
+func newAppGrantMutation(c config, op Op, opts ...appgrantOption) *AppGrantMutation {
+	m := &AppGrantMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAppGrant,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAppGrantID sets the ID field of the mutation.
+func withAppGrantID(id int) appgrantOption {
+	return func(m *AppGrantMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AppGrant
+		)
+		m.oldValue = func(ctx context.Context) (*AppGrant, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AppGrant.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAppGrant sets the old AppGrant of the mutation.
+func withAppGrant(node *AppGrant) appgrantOption {
+	return func(m *AppGrantMutation) {
+		m.oldValue = func(context.Context) (*AppGrant, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AppGrantMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AppGrantMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AppGrantMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AppGrantMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AppGrant.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *AppGrantMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *AppGrantMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the AppGrant entity.
+// If the AppGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppGrantMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *AppGrantMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetAppID sets the "app_id" field.
+func (m *AppGrantMutation) SetAppID(i int) {
+	m.app = &i
+}
+
+// AppID returns the value of the "app_id" field in the mutation.
+func (m *AppGrantMutation) AppID() (r int, exists bool) {
+	v := m.app
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppID returns the old "app_id" field's value of the AppGrant entity.
+// If the AppGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppGrantMutation) OldAppID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppID: %w", err)
+	}
+	return oldValue.AppID, nil
+}
+
+// ResetAppID resets all changes to the "app_id" field.
+func (m *AppGrantMutation) ResetAppID() {
+	m.app = nil
+}
+
+// SetScopes sets the "scopes" field.
+func (m *AppGrantMutation) SetScopes(s string) {
+	m.scopes = &s
+}
+
+// Scopes returns the value of the "scopes" field in the mutation.
+func (m *AppGrantMutation) Scopes() (r string, exists bool) {
+	v := m.scopes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScopes returns the old "scopes" field's value of the AppGrant entity.
+// If the AppGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppGrantMutation) OldScopes(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScopes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScopes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScopes: %w", err)
+	}
+	return oldValue.Scopes, nil
+}
+
+// ResetScopes resets all changes to the "scopes" field.
+func (m *AppGrantMutation) ResetScopes() {
+	m.scopes = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AppGrantMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AppGrantMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AppGrant entity.
+// If the AppGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppGrantMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AppGrantMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUsedAt sets the "used_at" field.
+func (m *AppGrantMutation) SetUsedAt(t time.Time) {
+	m.used_at = &t
+}
+
+// UsedAt returns the value of the "used_at" field in the mutation.
+func (m *AppGrantMutation) UsedAt() (r time.Time, exists bool) {
+	v := m.used_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUsedAt returns the old "used_at" field's value of the AppGrant entity.
+// If the AppGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppGrantMutation) OldUsedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUsedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUsedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUsedAt: %w", err)
+	}
+	return oldValue.UsedAt, nil
+}
+
+// ResetUsedAt resets all changes to the "used_at" field.
+func (m *AppGrantMutation) ResetUsedAt() {
+	m.used_at = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *AppGrantMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[appgrant.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *AppGrantMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *AppGrantMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *AppGrantMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// ClearApp clears the "app" edge to the App entity.
+func (m *AppGrantMutation) ClearApp() {
+	m.clearedapp = true
+	m.clearedFields[appgrant.FieldAppID] = struct{}{}
+}
+
+// AppCleared reports if the "app" edge to the App entity was cleared.
+func (m *AppGrantMutation) AppCleared() bool {
+	return m.clearedapp
+}
+
+// AppIDs returns the "app" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AppID instead. It exists only for internal usage by the builders.
+func (m *AppGrantMutation) AppIDs() (ids []int) {
+	if id := m.app; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetApp resets all changes to the "app" edge.
+func (m *AppGrantMutation) ResetApp() {
+	m.app = nil
+	m.clearedapp = false
+}
+
+// Where appends a list predicates to the AppGrantMutation builder.
+func (m *AppGrantMutation) Where(ps ...predicate.AppGrant) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AppGrantMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AppGrantMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AppGrant, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AppGrantMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AppGrantMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AppGrant).
+func (m *AppGrantMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AppGrantMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.user != nil {
+		fields = append(fields, appgrant.FieldUserID)
+	}
+	if m.app != nil {
+		fields = append(fields, appgrant.FieldAppID)
+	}
+	if m.scopes != nil {
+		fields = append(fields, appgrant.FieldScopes)
+	}
+	if m.created_at != nil {
+		fields = append(fields, appgrant.FieldCreatedAt)
+	}
+	if m.used_at != nil {
+		fields = append(fields, appgrant.FieldUsedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AppGrantMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case appgrant.FieldUserID:
+		return m.UserID()
+	case appgrant.FieldAppID:
+		return m.AppID()
+	case appgrant.FieldScopes:
+		return m.Scopes()
+	case appgrant.FieldCreatedAt:
+		return m.CreatedAt()
+	case appgrant.FieldUsedAt:
+		return m.UsedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AppGrantMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case appgrant.FieldUserID:
+		return m.OldUserID(ctx)
+	case appgrant.FieldAppID:
+		return m.OldAppID(ctx)
+	case appgrant.FieldScopes:
+		return m.OldScopes(ctx)
+	case appgrant.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case appgrant.FieldUsedAt:
+		return m.OldUsedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown AppGrant field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppGrantMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case appgrant.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case appgrant.FieldAppID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppID(v)
+		return nil
+	case appgrant.FieldScopes:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScopes(v)
+		return nil
+	case appgrant.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case appgrant.FieldUsedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUsedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AppGrant field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AppGrantMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AppGrantMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppGrantMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown AppGrant numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AppGrantMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AppGrantMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AppGrantMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown AppGrant nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AppGrantMutation) ResetField(name string) error {
+	switch name {
+	case appgrant.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case appgrant.FieldAppID:
+		m.ResetAppID()
+		return nil
+	case appgrant.FieldScopes:
+		m.ResetScopes()
+		return nil
+	case appgrant.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case appgrant.FieldUsedAt:
+		m.ResetUsedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AppGrant field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AppGrantMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.user != nil {
+		edges = append(edges, appgrant.EdgeUser)
+	}
+	if m.app != nil {
+		edges = append(edges, appgrant.EdgeApp)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AppGrantMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case appgrant.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	case appgrant.EdgeApp:
+		if id := m.app; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AppGrantMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AppGrantMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AppGrantMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.cleareduser {
+		edges = append(edges, appgrant.EdgeUser)
+	}
+	if m.clearedapp {
+		edges = append(edges, appgrant.EdgeApp)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AppGrantMutation) EdgeCleared(name string) bool {
+	switch name {
+	case appgrant.EdgeUser:
+		return m.cleareduser
+	case appgrant.EdgeApp:
+		return m.clearedapp
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AppGrantMutation) ClearEdge(name string) error {
+	switch name {
+	case appgrant.EdgeUser:
+		m.ClearUser()
+		return nil
+	case appgrant.EdgeApp:
+		m.ClearApp()
+		return nil
+	}
+	return fmt.Errorf("unknown AppGrant unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AppGrantMutation) ResetEdge(name string) error {
+	switch name {
+	case appgrant.EdgeUser:
+		m.ResetUser()
+		return nil
+	case appgrant.EdgeApp:
+		m.ResetApp()
+		return nil
+	}
+	return fmt.Errorf("unknown AppGrant edge %s", name)
+}
+
+// AppNoteMutation represents an operation that mutates the AppNote nodes in the graph.
+type AppNoteMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	key           *string
+	text          *string
+	link          *string
+	day           *string
+	read_at       *time.Time
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	app           *int
+	clearedapp    bool
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*AppNote, error)
+	predicates    []predicate.AppNote
+}
+
+var _ ent.Mutation = (*AppNoteMutation)(nil)
+
+// appnoteOption allows management of the mutation configuration using functional options.
+type appnoteOption func(*AppNoteMutation)
+
+// newAppNoteMutation creates new mutation for the AppNote entity.
+func newAppNoteMutation(c config, op Op, opts ...appnoteOption) *AppNoteMutation {
+	m := &AppNoteMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAppNote,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAppNoteID sets the ID field of the mutation.
+func withAppNoteID(id int) appnoteOption {
+	return func(m *AppNoteMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AppNote
+		)
+		m.oldValue = func(ctx context.Context) (*AppNote, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AppNote.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAppNote sets the old AppNote of the mutation.
+func withAppNote(node *AppNote) appnoteOption {
+	return func(m *AppNoteMutation) {
+		m.oldValue = func(context.Context) (*AppNote, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AppNoteMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AppNoteMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AppNoteMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AppNoteMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AppNote.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAppID sets the "app_id" field.
+func (m *AppNoteMutation) SetAppID(i int) {
+	m.app = &i
+}
+
+// AppID returns the value of the "app_id" field in the mutation.
+func (m *AppNoteMutation) AppID() (r int, exists bool) {
+	v := m.app
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppID returns the old "app_id" field's value of the AppNote entity.
+// If the AppNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppNoteMutation) OldAppID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppID: %w", err)
+	}
+	return oldValue.AppID, nil
+}
+
+// ResetAppID resets all changes to the "app_id" field.
+func (m *AppNoteMutation) ResetAppID() {
+	m.app = nil
+}
+
+// SetUserID sets the "user_id" field.
+func (m *AppNoteMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *AppNoteMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the AppNote entity.
+// If the AppNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppNoteMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *AppNoteMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetKey sets the "key" field.
+func (m *AppNoteMutation) SetKey(s string) {
+	m.key = &s
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *AppNoteMutation) Key() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the AppNote entity.
+// If the AppNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppNoteMutation) OldKey(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ClearKey clears the value of the "key" field.
+func (m *AppNoteMutation) ClearKey() {
+	m.key = nil
+	m.clearedFields[appnote.FieldKey] = struct{}{}
+}
+
+// KeyCleared returns if the "key" field was cleared in this mutation.
+func (m *AppNoteMutation) KeyCleared() bool {
+	_, ok := m.clearedFields[appnote.FieldKey]
+	return ok
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *AppNoteMutation) ResetKey() {
+	m.key = nil
+	delete(m.clearedFields, appnote.FieldKey)
+}
+
+// SetText sets the "text" field.
+func (m *AppNoteMutation) SetText(s string) {
+	m.text = &s
+}
+
+// Text returns the value of the "text" field in the mutation.
+func (m *AppNoteMutation) Text() (r string, exists bool) {
+	v := m.text
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldText returns the old "text" field's value of the AppNote entity.
+// If the AppNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppNoteMutation) OldText(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldText is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldText requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldText: %w", err)
+	}
+	return oldValue.Text, nil
+}
+
+// ResetText resets all changes to the "text" field.
+func (m *AppNoteMutation) ResetText() {
+	m.text = nil
+}
+
+// SetLink sets the "link" field.
+func (m *AppNoteMutation) SetLink(s string) {
+	m.link = &s
+}
+
+// Link returns the value of the "link" field in the mutation.
+func (m *AppNoteMutation) Link() (r string, exists bool) {
+	v := m.link
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLink returns the old "link" field's value of the AppNote entity.
+// If the AppNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppNoteMutation) OldLink(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLink is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLink requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLink: %w", err)
+	}
+	return oldValue.Link, nil
+}
+
+// ResetLink resets all changes to the "link" field.
+func (m *AppNoteMutation) ResetLink() {
+	m.link = nil
+}
+
+// SetDay sets the "day" field.
+func (m *AppNoteMutation) SetDay(s string) {
+	m.day = &s
+}
+
+// Day returns the value of the "day" field in the mutation.
+func (m *AppNoteMutation) Day() (r string, exists bool) {
+	v := m.day
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDay returns the old "day" field's value of the AppNote entity.
+// If the AppNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppNoteMutation) OldDay(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDay is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDay requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDay: %w", err)
+	}
+	return oldValue.Day, nil
+}
+
+// ResetDay resets all changes to the "day" field.
+func (m *AppNoteMutation) ResetDay() {
+	m.day = nil
+}
+
+// SetReadAt sets the "read_at" field.
+func (m *AppNoteMutation) SetReadAt(t time.Time) {
+	m.read_at = &t
+}
+
+// ReadAt returns the value of the "read_at" field in the mutation.
+func (m *AppNoteMutation) ReadAt() (r time.Time, exists bool) {
+	v := m.read_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReadAt returns the old "read_at" field's value of the AppNote entity.
+// If the AppNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppNoteMutation) OldReadAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReadAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReadAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReadAt: %w", err)
+	}
+	return oldValue.ReadAt, nil
+}
+
+// ClearReadAt clears the value of the "read_at" field.
+func (m *AppNoteMutation) ClearReadAt() {
+	m.read_at = nil
+	m.clearedFields[appnote.FieldReadAt] = struct{}{}
+}
+
+// ReadAtCleared returns if the "read_at" field was cleared in this mutation.
+func (m *AppNoteMutation) ReadAtCleared() bool {
+	_, ok := m.clearedFields[appnote.FieldReadAt]
+	return ok
+}
+
+// ResetReadAt resets all changes to the "read_at" field.
+func (m *AppNoteMutation) ResetReadAt() {
+	m.read_at = nil
+	delete(m.clearedFields, appnote.FieldReadAt)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AppNoteMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AppNoteMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AppNote entity.
+// If the AppNote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppNoteMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AppNoteMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearApp clears the "app" edge to the App entity.
+func (m *AppNoteMutation) ClearApp() {
+	m.clearedapp = true
+	m.clearedFields[appnote.FieldAppID] = struct{}{}
+}
+
+// AppCleared reports if the "app" edge to the App entity was cleared.
+func (m *AppNoteMutation) AppCleared() bool {
+	return m.clearedapp
+}
+
+// AppIDs returns the "app" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AppID instead. It exists only for internal usage by the builders.
+func (m *AppNoteMutation) AppIDs() (ids []int) {
+	if id := m.app; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetApp resets all changes to the "app" edge.
+func (m *AppNoteMutation) ResetApp() {
+	m.app = nil
+	m.clearedapp = false
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *AppNoteMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[appnote.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *AppNoteMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *AppNoteMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *AppNoteMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the AppNoteMutation builder.
+func (m *AppNoteMutation) Where(ps ...predicate.AppNote) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AppNoteMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AppNoteMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AppNote, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AppNoteMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AppNoteMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AppNote).
+func (m *AppNoteMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AppNoteMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.app != nil {
+		fields = append(fields, appnote.FieldAppID)
+	}
+	if m.user != nil {
+		fields = append(fields, appnote.FieldUserID)
+	}
+	if m.key != nil {
+		fields = append(fields, appnote.FieldKey)
+	}
+	if m.text != nil {
+		fields = append(fields, appnote.FieldText)
+	}
+	if m.link != nil {
+		fields = append(fields, appnote.FieldLink)
+	}
+	if m.day != nil {
+		fields = append(fields, appnote.FieldDay)
+	}
+	if m.read_at != nil {
+		fields = append(fields, appnote.FieldReadAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, appnote.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AppNoteMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case appnote.FieldAppID:
+		return m.AppID()
+	case appnote.FieldUserID:
+		return m.UserID()
+	case appnote.FieldKey:
+		return m.Key()
+	case appnote.FieldText:
+		return m.Text()
+	case appnote.FieldLink:
+		return m.Link()
+	case appnote.FieldDay:
+		return m.Day()
+	case appnote.FieldReadAt:
+		return m.ReadAt()
+	case appnote.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AppNoteMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case appnote.FieldAppID:
+		return m.OldAppID(ctx)
+	case appnote.FieldUserID:
+		return m.OldUserID(ctx)
+	case appnote.FieldKey:
+		return m.OldKey(ctx)
+	case appnote.FieldText:
+		return m.OldText(ctx)
+	case appnote.FieldLink:
+		return m.OldLink(ctx)
+	case appnote.FieldDay:
+		return m.OldDay(ctx)
+	case appnote.FieldReadAt:
+		return m.OldReadAt(ctx)
+	case appnote.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown AppNote field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppNoteMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case appnote.FieldAppID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppID(v)
+		return nil
+	case appnote.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case appnote.FieldKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case appnote.FieldText:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetText(v)
+		return nil
+	case appnote.FieldLink:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLink(v)
+		return nil
+	case appnote.FieldDay:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDay(v)
+		return nil
+	case appnote.FieldReadAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReadAt(v)
+		return nil
+	case appnote.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AppNote field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AppNoteMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AppNoteMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppNoteMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown AppNote numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AppNoteMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(appnote.FieldKey) {
+		fields = append(fields, appnote.FieldKey)
+	}
+	if m.FieldCleared(appnote.FieldReadAt) {
+		fields = append(fields, appnote.FieldReadAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AppNoteMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AppNoteMutation) ClearField(name string) error {
+	switch name {
+	case appnote.FieldKey:
+		m.ClearKey()
+		return nil
+	case appnote.FieldReadAt:
+		m.ClearReadAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AppNote nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AppNoteMutation) ResetField(name string) error {
+	switch name {
+	case appnote.FieldAppID:
+		m.ResetAppID()
+		return nil
+	case appnote.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case appnote.FieldKey:
+		m.ResetKey()
+		return nil
+	case appnote.FieldText:
+		m.ResetText()
+		return nil
+	case appnote.FieldLink:
+		m.ResetLink()
+		return nil
+	case appnote.FieldDay:
+		m.ResetDay()
+		return nil
+	case appnote.FieldReadAt:
+		m.ResetReadAt()
+		return nil
+	case appnote.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AppNote field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AppNoteMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.app != nil {
+		edges = append(edges, appnote.EdgeApp)
+	}
+	if m.user != nil {
+		edges = append(edges, appnote.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AppNoteMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case appnote.EdgeApp:
+		if id := m.app; id != nil {
+			return []ent.Value{*id}
+		}
+	case appnote.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AppNoteMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AppNoteMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AppNoteMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedapp {
+		edges = append(edges, appnote.EdgeApp)
+	}
+	if m.cleareduser {
+		edges = append(edges, appnote.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AppNoteMutation) EdgeCleared(name string) bool {
+	switch name {
+	case appnote.EdgeApp:
+		return m.clearedapp
+	case appnote.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AppNoteMutation) ClearEdge(name string) error {
+	switch name {
+	case appnote.EdgeApp:
+		m.ClearApp()
+		return nil
+	case appnote.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown AppNote unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AppNoteMutation) ResetEdge(name string) error {
+	switch name {
+	case appnote.EdgeApp:
+		m.ResetApp()
+		return nil
+	case appnote.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown AppNote edge %s", name)
 }
 
 // AttachmentMutation represents an operation that mutates the Attachment nodes in the graph.
@@ -37180,6 +41070,3085 @@ func (m *SettingMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Setting edge %s", name)
 }
 
+// ShopCodeMutation represents an operation that mutates the ShopCode nodes in the graph.
+type ShopCodeMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	code          *string
+	clearedFields map[string]struct{}
+	item          *int
+	cleareditem   bool
+	done          bool
+	oldValue      func(context.Context) (*ShopCode, error)
+	predicates    []predicate.ShopCode
+}
+
+var _ ent.Mutation = (*ShopCodeMutation)(nil)
+
+// shopcodeOption allows management of the mutation configuration using functional options.
+type shopcodeOption func(*ShopCodeMutation)
+
+// newShopCodeMutation creates new mutation for the ShopCode entity.
+func newShopCodeMutation(c config, op Op, opts ...shopcodeOption) *ShopCodeMutation {
+	m := &ShopCodeMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeShopCode,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withShopCodeID sets the ID field of the mutation.
+func withShopCodeID(id int) shopcodeOption {
+	return func(m *ShopCodeMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ShopCode
+		)
+		m.oldValue = func(ctx context.Context) (*ShopCode, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ShopCode.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withShopCode sets the old ShopCode of the mutation.
+func withShopCode(node *ShopCode) shopcodeOption {
+	return func(m *ShopCodeMutation) {
+		m.oldValue = func(context.Context) (*ShopCode, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ShopCodeMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ShopCodeMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ShopCodeMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ShopCodeMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ShopCode.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetItemID sets the "item_id" field.
+func (m *ShopCodeMutation) SetItemID(i int) {
+	m.item = &i
+}
+
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *ShopCodeMutation) ItemID() (r int, exists bool) {
+	v := m.item
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemID returns the old "item_id" field's value of the ShopCode entity.
+// If the ShopCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopCodeMutation) OldItemID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
+	}
+	return oldValue.ItemID, nil
+}
+
+// ResetItemID resets all changes to the "item_id" field.
+func (m *ShopCodeMutation) ResetItemID() {
+	m.item = nil
+}
+
+// SetCode sets the "code" field.
+func (m *ShopCodeMutation) SetCode(s string) {
+	m.code = &s
+}
+
+// Code returns the value of the "code" field in the mutation.
+func (m *ShopCodeMutation) Code() (r string, exists bool) {
+	v := m.code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCode returns the old "code" field's value of the ShopCode entity.
+// If the ShopCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopCodeMutation) OldCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCode: %w", err)
+	}
+	return oldValue.Code, nil
+}
+
+// ResetCode resets all changes to the "code" field.
+func (m *ShopCodeMutation) ResetCode() {
+	m.code = nil
+}
+
+// ClearItem clears the "item" edge to the ShopItem entity.
+func (m *ShopCodeMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[shopcode.FieldItemID] = struct{}{}
+}
+
+// ItemCleared reports if the "item" edge to the ShopItem entity was cleared.
+func (m *ShopCodeMutation) ItemCleared() bool {
+	return m.cleareditem
+}
+
+// ItemIDs returns the "item" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *ShopCodeMutation) ItemIDs() (ids []int) {
+	if id := m.item; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItem resets all changes to the "item" edge.
+func (m *ShopCodeMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
+}
+
+// Where appends a list predicates to the ShopCodeMutation builder.
+func (m *ShopCodeMutation) Where(ps ...predicate.ShopCode) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ShopCodeMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ShopCodeMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ShopCode, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ShopCodeMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ShopCodeMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ShopCode).
+func (m *ShopCodeMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ShopCodeMutation) Fields() []string {
+	fields := make([]string, 0, 2)
+	if m.item != nil {
+		fields = append(fields, shopcode.FieldItemID)
+	}
+	if m.code != nil {
+		fields = append(fields, shopcode.FieldCode)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ShopCodeMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case shopcode.FieldItemID:
+		return m.ItemID()
+	case shopcode.FieldCode:
+		return m.Code()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ShopCodeMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case shopcode.FieldItemID:
+		return m.OldItemID(ctx)
+	case shopcode.FieldCode:
+		return m.OldCode(ctx)
+	}
+	return nil, fmt.Errorf("unknown ShopCode field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ShopCodeMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case shopcode.FieldItemID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemID(v)
+		return nil
+	case shopcode.FieldCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCode(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ShopCode field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ShopCodeMutation) AddedFields() []string {
+	var fields []string
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ShopCodeMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ShopCodeMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown ShopCode numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ShopCodeMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ShopCodeMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ShopCodeMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown ShopCode nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ShopCodeMutation) ResetField(name string) error {
+	switch name {
+	case shopcode.FieldItemID:
+		m.ResetItemID()
+		return nil
+	case shopcode.FieldCode:
+		m.ResetCode()
+		return nil
+	}
+	return fmt.Errorf("unknown ShopCode field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ShopCodeMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.item != nil {
+		edges = append(edges, shopcode.EdgeItem)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ShopCodeMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case shopcode.EdgeItem:
+		if id := m.item; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ShopCodeMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ShopCodeMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ShopCodeMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareditem {
+		edges = append(edges, shopcode.EdgeItem)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ShopCodeMutation) EdgeCleared(name string) bool {
+	switch name {
+	case shopcode.EdgeItem:
+		return m.cleareditem
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ShopCodeMutation) ClearEdge(name string) error {
+	switch name {
+	case shopcode.EdgeItem:
+		m.ClearItem()
+		return nil
+	}
+	return fmt.Errorf("unknown ShopCode unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ShopCodeMutation) ResetEdge(name string) error {
+	switch name {
+	case shopcode.EdgeItem:
+		m.ResetItem()
+		return nil
+	}
+	return fmt.Errorf("unknown ShopCode edge %s", name)
+}
+
+// ShopItemMutation represents an operation that mutates the ShopItem nodes in the graph.
+type ShopItemMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	kind          *shopitem.Kind
+	name          *string
+	about         *string
+	badge         *int
+	addbadge      *int
+	price         *int
+	addprice      *int
+	stock         *int
+	addstock      *int
+	per_user      *int
+	addper_user   *int
+	min_level     *int
+	addmin_level  *int
+	ask           *string
+	sold          *int
+	addsold       *int
+	off           *bool
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	codes         map[int]struct{}
+	removedcodes  map[int]struct{}
+	clearedcodes  bool
+	orders        map[int]struct{}
+	removedorders map[int]struct{}
+	clearedorders bool
+	done          bool
+	oldValue      func(context.Context) (*ShopItem, error)
+	predicates    []predicate.ShopItem
+}
+
+var _ ent.Mutation = (*ShopItemMutation)(nil)
+
+// shopitemOption allows management of the mutation configuration using functional options.
+type shopitemOption func(*ShopItemMutation)
+
+// newShopItemMutation creates new mutation for the ShopItem entity.
+func newShopItemMutation(c config, op Op, opts ...shopitemOption) *ShopItemMutation {
+	m := &ShopItemMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeShopItem,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withShopItemID sets the ID field of the mutation.
+func withShopItemID(id int) shopitemOption {
+	return func(m *ShopItemMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ShopItem
+		)
+		m.oldValue = func(ctx context.Context) (*ShopItem, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ShopItem.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withShopItem sets the old ShopItem of the mutation.
+func withShopItem(node *ShopItem) shopitemOption {
+	return func(m *ShopItemMutation) {
+		m.oldValue = func(context.Context) (*ShopItem, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ShopItemMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ShopItemMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ShopItemMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ShopItemMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ShopItem.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetKind sets the "kind" field.
+func (m *ShopItemMutation) SetKind(s shopitem.Kind) {
+	m.kind = &s
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *ShopItemMutation) Kind() (r shopitem.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldKind(ctx context.Context) (v shopitem.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *ShopItemMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetName sets the "name" field.
+func (m *ShopItemMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *ShopItemMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *ShopItemMutation) ResetName() {
+	m.name = nil
+}
+
+// SetAbout sets the "about" field.
+func (m *ShopItemMutation) SetAbout(s string) {
+	m.about = &s
+}
+
+// About returns the value of the "about" field in the mutation.
+func (m *ShopItemMutation) About() (r string, exists bool) {
+	v := m.about
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAbout returns the old "about" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldAbout(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAbout is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAbout requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAbout: %w", err)
+	}
+	return oldValue.About, nil
+}
+
+// ResetAbout resets all changes to the "about" field.
+func (m *ShopItemMutation) ResetAbout() {
+	m.about = nil
+}
+
+// SetBadge sets the "badge" field.
+func (m *ShopItemMutation) SetBadge(i int) {
+	m.badge = &i
+	m.addbadge = nil
+}
+
+// Badge returns the value of the "badge" field in the mutation.
+func (m *ShopItemMutation) Badge() (r int, exists bool) {
+	v := m.badge
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBadge returns the old "badge" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldBadge(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBadge is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBadge requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBadge: %w", err)
+	}
+	return oldValue.Badge, nil
+}
+
+// AddBadge adds i to the "badge" field.
+func (m *ShopItemMutation) AddBadge(i int) {
+	if m.addbadge != nil {
+		*m.addbadge += i
+	} else {
+		m.addbadge = &i
+	}
+}
+
+// AddedBadge returns the value that was added to the "badge" field in this mutation.
+func (m *ShopItemMutation) AddedBadge() (r int, exists bool) {
+	v := m.addbadge
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBadge resets all changes to the "badge" field.
+func (m *ShopItemMutation) ResetBadge() {
+	m.badge = nil
+	m.addbadge = nil
+}
+
+// SetPrice sets the "price" field.
+func (m *ShopItemMutation) SetPrice(i int) {
+	m.price = &i
+	m.addprice = nil
+}
+
+// Price returns the value of the "price" field in the mutation.
+func (m *ShopItemMutation) Price() (r int, exists bool) {
+	v := m.price
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPrice returns the old "price" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldPrice(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPrice is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPrice requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPrice: %w", err)
+	}
+	return oldValue.Price, nil
+}
+
+// AddPrice adds i to the "price" field.
+func (m *ShopItemMutation) AddPrice(i int) {
+	if m.addprice != nil {
+		*m.addprice += i
+	} else {
+		m.addprice = &i
+	}
+}
+
+// AddedPrice returns the value that was added to the "price" field in this mutation.
+func (m *ShopItemMutation) AddedPrice() (r int, exists bool) {
+	v := m.addprice
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPrice resets all changes to the "price" field.
+func (m *ShopItemMutation) ResetPrice() {
+	m.price = nil
+	m.addprice = nil
+}
+
+// SetStock sets the "stock" field.
+func (m *ShopItemMutation) SetStock(i int) {
+	m.stock = &i
+	m.addstock = nil
+}
+
+// Stock returns the value of the "stock" field in the mutation.
+func (m *ShopItemMutation) Stock() (r int, exists bool) {
+	v := m.stock
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStock returns the old "stock" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldStock(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStock is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStock requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStock: %w", err)
+	}
+	return oldValue.Stock, nil
+}
+
+// AddStock adds i to the "stock" field.
+func (m *ShopItemMutation) AddStock(i int) {
+	if m.addstock != nil {
+		*m.addstock += i
+	} else {
+		m.addstock = &i
+	}
+}
+
+// AddedStock returns the value that was added to the "stock" field in this mutation.
+func (m *ShopItemMutation) AddedStock() (r int, exists bool) {
+	v := m.addstock
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStock resets all changes to the "stock" field.
+func (m *ShopItemMutation) ResetStock() {
+	m.stock = nil
+	m.addstock = nil
+}
+
+// SetPerUser sets the "per_user" field.
+func (m *ShopItemMutation) SetPerUser(i int) {
+	m.per_user = &i
+	m.addper_user = nil
+}
+
+// PerUser returns the value of the "per_user" field in the mutation.
+func (m *ShopItemMutation) PerUser() (r int, exists bool) {
+	v := m.per_user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPerUser returns the old "per_user" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldPerUser(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPerUser is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPerUser requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPerUser: %w", err)
+	}
+	return oldValue.PerUser, nil
+}
+
+// AddPerUser adds i to the "per_user" field.
+func (m *ShopItemMutation) AddPerUser(i int) {
+	if m.addper_user != nil {
+		*m.addper_user += i
+	} else {
+		m.addper_user = &i
+	}
+}
+
+// AddedPerUser returns the value that was added to the "per_user" field in this mutation.
+func (m *ShopItemMutation) AddedPerUser() (r int, exists bool) {
+	v := m.addper_user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPerUser resets all changes to the "per_user" field.
+func (m *ShopItemMutation) ResetPerUser() {
+	m.per_user = nil
+	m.addper_user = nil
+}
+
+// SetMinLevel sets the "min_level" field.
+func (m *ShopItemMutation) SetMinLevel(i int) {
+	m.min_level = &i
+	m.addmin_level = nil
+}
+
+// MinLevel returns the value of the "min_level" field in the mutation.
+func (m *ShopItemMutation) MinLevel() (r int, exists bool) {
+	v := m.min_level
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMinLevel returns the old "min_level" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldMinLevel(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMinLevel is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMinLevel requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMinLevel: %w", err)
+	}
+	return oldValue.MinLevel, nil
+}
+
+// AddMinLevel adds i to the "min_level" field.
+func (m *ShopItemMutation) AddMinLevel(i int) {
+	if m.addmin_level != nil {
+		*m.addmin_level += i
+	} else {
+		m.addmin_level = &i
+	}
+}
+
+// AddedMinLevel returns the value that was added to the "min_level" field in this mutation.
+func (m *ShopItemMutation) AddedMinLevel() (r int, exists bool) {
+	v := m.addmin_level
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMinLevel resets all changes to the "min_level" field.
+func (m *ShopItemMutation) ResetMinLevel() {
+	m.min_level = nil
+	m.addmin_level = nil
+}
+
+// SetAsk sets the "ask" field.
+func (m *ShopItemMutation) SetAsk(s string) {
+	m.ask = &s
+}
+
+// Ask returns the value of the "ask" field in the mutation.
+func (m *ShopItemMutation) Ask() (r string, exists bool) {
+	v := m.ask
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAsk returns the old "ask" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldAsk(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAsk is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAsk requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAsk: %w", err)
+	}
+	return oldValue.Ask, nil
+}
+
+// ResetAsk resets all changes to the "ask" field.
+func (m *ShopItemMutation) ResetAsk() {
+	m.ask = nil
+}
+
+// SetSold sets the "sold" field.
+func (m *ShopItemMutation) SetSold(i int) {
+	m.sold = &i
+	m.addsold = nil
+}
+
+// Sold returns the value of the "sold" field in the mutation.
+func (m *ShopItemMutation) Sold() (r int, exists bool) {
+	v := m.sold
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSold returns the old "sold" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldSold(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSold is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSold requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSold: %w", err)
+	}
+	return oldValue.Sold, nil
+}
+
+// AddSold adds i to the "sold" field.
+func (m *ShopItemMutation) AddSold(i int) {
+	if m.addsold != nil {
+		*m.addsold += i
+	} else {
+		m.addsold = &i
+	}
+}
+
+// AddedSold returns the value that was added to the "sold" field in this mutation.
+func (m *ShopItemMutation) AddedSold() (r int, exists bool) {
+	v := m.addsold
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSold resets all changes to the "sold" field.
+func (m *ShopItemMutation) ResetSold() {
+	m.sold = nil
+	m.addsold = nil
+}
+
+// SetOff sets the "off" field.
+func (m *ShopItemMutation) SetOff(b bool) {
+	m.off = &b
+}
+
+// Off returns the value of the "off" field in the mutation.
+func (m *ShopItemMutation) Off() (r bool, exists bool) {
+	v := m.off
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOff returns the old "off" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldOff(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOff is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOff requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOff: %w", err)
+	}
+	return oldValue.Off, nil
+}
+
+// ResetOff resets all changes to the "off" field.
+func (m *ShopItemMutation) ResetOff() {
+	m.off = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *ShopItemMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ShopItemMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ShopItemMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// AddCodeIDs adds the "codes" edge to the ShopCode entity by ids.
+func (m *ShopItemMutation) AddCodeIDs(ids ...int) {
+	if m.codes == nil {
+		m.codes = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.codes[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCodes clears the "codes" edge to the ShopCode entity.
+func (m *ShopItemMutation) ClearCodes() {
+	m.clearedcodes = true
+}
+
+// CodesCleared reports if the "codes" edge to the ShopCode entity was cleared.
+func (m *ShopItemMutation) CodesCleared() bool {
+	return m.clearedcodes
+}
+
+// RemoveCodeIDs removes the "codes" edge to the ShopCode entity by IDs.
+func (m *ShopItemMutation) RemoveCodeIDs(ids ...int) {
+	if m.removedcodes == nil {
+		m.removedcodes = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.codes, ids[i])
+		m.removedcodes[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCodes returns the removed IDs of the "codes" edge to the ShopCode entity.
+func (m *ShopItemMutation) RemovedCodesIDs() (ids []int) {
+	for id := range m.removedcodes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CodesIDs returns the "codes" edge IDs in the mutation.
+func (m *ShopItemMutation) CodesIDs() (ids []int) {
+	for id := range m.codes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCodes resets all changes to the "codes" edge.
+func (m *ShopItemMutation) ResetCodes() {
+	m.codes = nil
+	m.clearedcodes = false
+	m.removedcodes = nil
+}
+
+// AddOrderIDs adds the "orders" edge to the ShopOrder entity by ids.
+func (m *ShopItemMutation) AddOrderIDs(ids ...int) {
+	if m.orders == nil {
+		m.orders = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.orders[ids[i]] = struct{}{}
+	}
+}
+
+// ClearOrders clears the "orders" edge to the ShopOrder entity.
+func (m *ShopItemMutation) ClearOrders() {
+	m.clearedorders = true
+}
+
+// OrdersCleared reports if the "orders" edge to the ShopOrder entity was cleared.
+func (m *ShopItemMutation) OrdersCleared() bool {
+	return m.clearedorders
+}
+
+// RemoveOrderIDs removes the "orders" edge to the ShopOrder entity by IDs.
+func (m *ShopItemMutation) RemoveOrderIDs(ids ...int) {
+	if m.removedorders == nil {
+		m.removedorders = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.orders, ids[i])
+		m.removedorders[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedOrders returns the removed IDs of the "orders" edge to the ShopOrder entity.
+func (m *ShopItemMutation) RemovedOrdersIDs() (ids []int) {
+	for id := range m.removedorders {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// OrdersIDs returns the "orders" edge IDs in the mutation.
+func (m *ShopItemMutation) OrdersIDs() (ids []int) {
+	for id := range m.orders {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetOrders resets all changes to the "orders" edge.
+func (m *ShopItemMutation) ResetOrders() {
+	m.orders = nil
+	m.clearedorders = false
+	m.removedorders = nil
+}
+
+// Where appends a list predicates to the ShopItemMutation builder.
+func (m *ShopItemMutation) Where(ps ...predicate.ShopItem) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ShopItemMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ShopItemMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ShopItem, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ShopItemMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ShopItemMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ShopItem).
+func (m *ShopItemMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ShopItemMutation) Fields() []string {
+	fields := make([]string, 0, 12)
+	if m.kind != nil {
+		fields = append(fields, shopitem.FieldKind)
+	}
+	if m.name != nil {
+		fields = append(fields, shopitem.FieldName)
+	}
+	if m.about != nil {
+		fields = append(fields, shopitem.FieldAbout)
+	}
+	if m.badge != nil {
+		fields = append(fields, shopitem.FieldBadge)
+	}
+	if m.price != nil {
+		fields = append(fields, shopitem.FieldPrice)
+	}
+	if m.stock != nil {
+		fields = append(fields, shopitem.FieldStock)
+	}
+	if m.per_user != nil {
+		fields = append(fields, shopitem.FieldPerUser)
+	}
+	if m.min_level != nil {
+		fields = append(fields, shopitem.FieldMinLevel)
+	}
+	if m.ask != nil {
+		fields = append(fields, shopitem.FieldAsk)
+	}
+	if m.sold != nil {
+		fields = append(fields, shopitem.FieldSold)
+	}
+	if m.off != nil {
+		fields = append(fields, shopitem.FieldOff)
+	}
+	if m.created_at != nil {
+		fields = append(fields, shopitem.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ShopItemMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case shopitem.FieldKind:
+		return m.Kind()
+	case shopitem.FieldName:
+		return m.Name()
+	case shopitem.FieldAbout:
+		return m.About()
+	case shopitem.FieldBadge:
+		return m.Badge()
+	case shopitem.FieldPrice:
+		return m.Price()
+	case shopitem.FieldStock:
+		return m.Stock()
+	case shopitem.FieldPerUser:
+		return m.PerUser()
+	case shopitem.FieldMinLevel:
+		return m.MinLevel()
+	case shopitem.FieldAsk:
+		return m.Ask()
+	case shopitem.FieldSold:
+		return m.Sold()
+	case shopitem.FieldOff:
+		return m.Off()
+	case shopitem.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ShopItemMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case shopitem.FieldKind:
+		return m.OldKind(ctx)
+	case shopitem.FieldName:
+		return m.OldName(ctx)
+	case shopitem.FieldAbout:
+		return m.OldAbout(ctx)
+	case shopitem.FieldBadge:
+		return m.OldBadge(ctx)
+	case shopitem.FieldPrice:
+		return m.OldPrice(ctx)
+	case shopitem.FieldStock:
+		return m.OldStock(ctx)
+	case shopitem.FieldPerUser:
+		return m.OldPerUser(ctx)
+	case shopitem.FieldMinLevel:
+		return m.OldMinLevel(ctx)
+	case shopitem.FieldAsk:
+		return m.OldAsk(ctx)
+	case shopitem.FieldSold:
+		return m.OldSold(ctx)
+	case shopitem.FieldOff:
+		return m.OldOff(ctx)
+	case shopitem.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown ShopItem field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ShopItemMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case shopitem.FieldKind:
+		v, ok := value.(shopitem.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case shopitem.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case shopitem.FieldAbout:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAbout(v)
+		return nil
+	case shopitem.FieldBadge:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBadge(v)
+		return nil
+	case shopitem.FieldPrice:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPrice(v)
+		return nil
+	case shopitem.FieldStock:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStock(v)
+		return nil
+	case shopitem.FieldPerUser:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPerUser(v)
+		return nil
+	case shopitem.FieldMinLevel:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMinLevel(v)
+		return nil
+	case shopitem.FieldAsk:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAsk(v)
+		return nil
+	case shopitem.FieldSold:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSold(v)
+		return nil
+	case shopitem.FieldOff:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOff(v)
+		return nil
+	case shopitem.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ShopItem field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ShopItemMutation) AddedFields() []string {
+	var fields []string
+	if m.addbadge != nil {
+		fields = append(fields, shopitem.FieldBadge)
+	}
+	if m.addprice != nil {
+		fields = append(fields, shopitem.FieldPrice)
+	}
+	if m.addstock != nil {
+		fields = append(fields, shopitem.FieldStock)
+	}
+	if m.addper_user != nil {
+		fields = append(fields, shopitem.FieldPerUser)
+	}
+	if m.addmin_level != nil {
+		fields = append(fields, shopitem.FieldMinLevel)
+	}
+	if m.addsold != nil {
+		fields = append(fields, shopitem.FieldSold)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ShopItemMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case shopitem.FieldBadge:
+		return m.AddedBadge()
+	case shopitem.FieldPrice:
+		return m.AddedPrice()
+	case shopitem.FieldStock:
+		return m.AddedStock()
+	case shopitem.FieldPerUser:
+		return m.AddedPerUser()
+	case shopitem.FieldMinLevel:
+		return m.AddedMinLevel()
+	case shopitem.FieldSold:
+		return m.AddedSold()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ShopItemMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case shopitem.FieldBadge:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBadge(v)
+		return nil
+	case shopitem.FieldPrice:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPrice(v)
+		return nil
+	case shopitem.FieldStock:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStock(v)
+		return nil
+	case shopitem.FieldPerUser:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPerUser(v)
+		return nil
+	case shopitem.FieldMinLevel:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMinLevel(v)
+		return nil
+	case shopitem.FieldSold:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSold(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ShopItem numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ShopItemMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ShopItemMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ShopItemMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown ShopItem nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ShopItemMutation) ResetField(name string) error {
+	switch name {
+	case shopitem.FieldKind:
+		m.ResetKind()
+		return nil
+	case shopitem.FieldName:
+		m.ResetName()
+		return nil
+	case shopitem.FieldAbout:
+		m.ResetAbout()
+		return nil
+	case shopitem.FieldBadge:
+		m.ResetBadge()
+		return nil
+	case shopitem.FieldPrice:
+		m.ResetPrice()
+		return nil
+	case shopitem.FieldStock:
+		m.ResetStock()
+		return nil
+	case shopitem.FieldPerUser:
+		m.ResetPerUser()
+		return nil
+	case shopitem.FieldMinLevel:
+		m.ResetMinLevel()
+		return nil
+	case shopitem.FieldAsk:
+		m.ResetAsk()
+		return nil
+	case shopitem.FieldSold:
+		m.ResetSold()
+		return nil
+	case shopitem.FieldOff:
+		m.ResetOff()
+		return nil
+	case shopitem.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ShopItem field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ShopItemMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.codes != nil {
+		edges = append(edges, shopitem.EdgeCodes)
+	}
+	if m.orders != nil {
+		edges = append(edges, shopitem.EdgeOrders)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ShopItemMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case shopitem.EdgeCodes:
+		ids := make([]ent.Value, 0, len(m.codes))
+		for id := range m.codes {
+			ids = append(ids, id)
+		}
+		return ids
+	case shopitem.EdgeOrders:
+		ids := make([]ent.Value, 0, len(m.orders))
+		for id := range m.orders {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ShopItemMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.removedcodes != nil {
+		edges = append(edges, shopitem.EdgeCodes)
+	}
+	if m.removedorders != nil {
+		edges = append(edges, shopitem.EdgeOrders)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ShopItemMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case shopitem.EdgeCodes:
+		ids := make([]ent.Value, 0, len(m.removedcodes))
+		for id := range m.removedcodes {
+			ids = append(ids, id)
+		}
+		return ids
+	case shopitem.EdgeOrders:
+		ids := make([]ent.Value, 0, len(m.removedorders))
+		for id := range m.removedorders {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ShopItemMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedcodes {
+		edges = append(edges, shopitem.EdgeCodes)
+	}
+	if m.clearedorders {
+		edges = append(edges, shopitem.EdgeOrders)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ShopItemMutation) EdgeCleared(name string) bool {
+	switch name {
+	case shopitem.EdgeCodes:
+		return m.clearedcodes
+	case shopitem.EdgeOrders:
+		return m.clearedorders
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ShopItemMutation) ClearEdge(name string) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown ShopItem unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ShopItemMutation) ResetEdge(name string) error {
+	switch name {
+	case shopitem.EdgeCodes:
+		m.ResetCodes()
+		return nil
+	case shopitem.EdgeOrders:
+		m.ResetOrders()
+		return nil
+	}
+	return fmt.Errorf("unknown ShopItem edge %s", name)
+}
+
+// ShopOrderMutation represents an operation that mutates the ShopOrder nodes in the graph.
+type ShopOrderMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	key           *string
+	kind          *shoporder.Kind
+	name          *string
+	price         *int
+	addprice      *int
+	badge         *int
+	addbadge      *int
+	code          *string
+	input         *string
+	status        *shoporder.Status
+	reply         *string
+	handled_by    *int
+	addhandled_by *int
+	handled_at    *time.Time
+	unseen        *bool
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	item          *int
+	cleareditem   bool
+	done          bool
+	oldValue      func(context.Context) (*ShopOrder, error)
+	predicates    []predicate.ShopOrder
+}
+
+var _ ent.Mutation = (*ShopOrderMutation)(nil)
+
+// shoporderOption allows management of the mutation configuration using functional options.
+type shoporderOption func(*ShopOrderMutation)
+
+// newShopOrderMutation creates new mutation for the ShopOrder entity.
+func newShopOrderMutation(c config, op Op, opts ...shoporderOption) *ShopOrderMutation {
+	m := &ShopOrderMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeShopOrder,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withShopOrderID sets the ID field of the mutation.
+func withShopOrderID(id int) shoporderOption {
+	return func(m *ShopOrderMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ShopOrder
+		)
+		m.oldValue = func(ctx context.Context) (*ShopOrder, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ShopOrder.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withShopOrder sets the old ShopOrder of the mutation.
+func withShopOrder(node *ShopOrder) shoporderOption {
+	return func(m *ShopOrderMutation) {
+		m.oldValue = func(context.Context) (*ShopOrder, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ShopOrderMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ShopOrderMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ShopOrderMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ShopOrderMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ShopOrder.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *ShopOrderMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *ShopOrderMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *ShopOrderMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetItemID sets the "item_id" field.
+func (m *ShopOrderMutation) SetItemID(i int) {
+	m.item = &i
+}
+
+// ItemID returns the value of the "item_id" field in the mutation.
+func (m *ShopOrderMutation) ItemID() (r int, exists bool) {
+	v := m.item
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldItemID returns the old "item_id" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldItemID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldItemID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldItemID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldItemID: %w", err)
+	}
+	return oldValue.ItemID, nil
+}
+
+// ClearItemID clears the value of the "item_id" field.
+func (m *ShopOrderMutation) ClearItemID() {
+	m.item = nil
+	m.clearedFields[shoporder.FieldItemID] = struct{}{}
+}
+
+// ItemIDCleared returns if the "item_id" field was cleared in this mutation.
+func (m *ShopOrderMutation) ItemIDCleared() bool {
+	_, ok := m.clearedFields[shoporder.FieldItemID]
+	return ok
+}
+
+// ResetItemID resets all changes to the "item_id" field.
+func (m *ShopOrderMutation) ResetItemID() {
+	m.item = nil
+	delete(m.clearedFields, shoporder.FieldItemID)
+}
+
+// SetKey sets the "key" field.
+func (m *ShopOrderMutation) SetKey(s string) {
+	m.key = &s
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *ShopOrderMutation) Key() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *ShopOrderMutation) ResetKey() {
+	m.key = nil
+}
+
+// SetKind sets the "kind" field.
+func (m *ShopOrderMutation) SetKind(s shoporder.Kind) {
+	m.kind = &s
+}
+
+// Kind returns the value of the "kind" field in the mutation.
+func (m *ShopOrderMutation) Kind() (r shoporder.Kind, exists bool) {
+	v := m.kind
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKind returns the old "kind" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldKind(ctx context.Context) (v shoporder.Kind, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKind is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKind requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKind: %w", err)
+	}
+	return oldValue.Kind, nil
+}
+
+// ResetKind resets all changes to the "kind" field.
+func (m *ShopOrderMutation) ResetKind() {
+	m.kind = nil
+}
+
+// SetName sets the "name" field.
+func (m *ShopOrderMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *ShopOrderMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *ShopOrderMutation) ResetName() {
+	m.name = nil
+}
+
+// SetPrice sets the "price" field.
+func (m *ShopOrderMutation) SetPrice(i int) {
+	m.price = &i
+	m.addprice = nil
+}
+
+// Price returns the value of the "price" field in the mutation.
+func (m *ShopOrderMutation) Price() (r int, exists bool) {
+	v := m.price
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPrice returns the old "price" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldPrice(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPrice is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPrice requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPrice: %w", err)
+	}
+	return oldValue.Price, nil
+}
+
+// AddPrice adds i to the "price" field.
+func (m *ShopOrderMutation) AddPrice(i int) {
+	if m.addprice != nil {
+		*m.addprice += i
+	} else {
+		m.addprice = &i
+	}
+}
+
+// AddedPrice returns the value that was added to the "price" field in this mutation.
+func (m *ShopOrderMutation) AddedPrice() (r int, exists bool) {
+	v := m.addprice
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPrice resets all changes to the "price" field.
+func (m *ShopOrderMutation) ResetPrice() {
+	m.price = nil
+	m.addprice = nil
+}
+
+// SetBadge sets the "badge" field.
+func (m *ShopOrderMutation) SetBadge(i int) {
+	m.badge = &i
+	m.addbadge = nil
+}
+
+// Badge returns the value of the "badge" field in the mutation.
+func (m *ShopOrderMutation) Badge() (r int, exists bool) {
+	v := m.badge
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBadge returns the old "badge" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldBadge(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBadge is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBadge requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBadge: %w", err)
+	}
+	return oldValue.Badge, nil
+}
+
+// AddBadge adds i to the "badge" field.
+func (m *ShopOrderMutation) AddBadge(i int) {
+	if m.addbadge != nil {
+		*m.addbadge += i
+	} else {
+		m.addbadge = &i
+	}
+}
+
+// AddedBadge returns the value that was added to the "badge" field in this mutation.
+func (m *ShopOrderMutation) AddedBadge() (r int, exists bool) {
+	v := m.addbadge
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBadge resets all changes to the "badge" field.
+func (m *ShopOrderMutation) ResetBadge() {
+	m.badge = nil
+	m.addbadge = nil
+}
+
+// SetCode sets the "code" field.
+func (m *ShopOrderMutation) SetCode(s string) {
+	m.code = &s
+}
+
+// Code returns the value of the "code" field in the mutation.
+func (m *ShopOrderMutation) Code() (r string, exists bool) {
+	v := m.code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCode returns the old "code" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCode: %w", err)
+	}
+	return oldValue.Code, nil
+}
+
+// ResetCode resets all changes to the "code" field.
+func (m *ShopOrderMutation) ResetCode() {
+	m.code = nil
+}
+
+// SetInput sets the "input" field.
+func (m *ShopOrderMutation) SetInput(s string) {
+	m.input = &s
+}
+
+// Input returns the value of the "input" field in the mutation.
+func (m *ShopOrderMutation) Input() (r string, exists bool) {
+	v := m.input
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInput returns the old "input" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldInput(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInput is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInput requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInput: %w", err)
+	}
+	return oldValue.Input, nil
+}
+
+// ResetInput resets all changes to the "input" field.
+func (m *ShopOrderMutation) ResetInput() {
+	m.input = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *ShopOrderMutation) SetStatus(s shoporder.Status) {
+	m.status = &s
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *ShopOrderMutation) Status() (r shoporder.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldStatus(ctx context.Context) (v shoporder.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *ShopOrderMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetReply sets the "reply" field.
+func (m *ShopOrderMutation) SetReply(s string) {
+	m.reply = &s
+}
+
+// Reply returns the value of the "reply" field in the mutation.
+func (m *ShopOrderMutation) Reply() (r string, exists bool) {
+	v := m.reply
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReply returns the old "reply" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldReply(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReply is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReply requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReply: %w", err)
+	}
+	return oldValue.Reply, nil
+}
+
+// ResetReply resets all changes to the "reply" field.
+func (m *ShopOrderMutation) ResetReply() {
+	m.reply = nil
+}
+
+// SetHandledBy sets the "handled_by" field.
+func (m *ShopOrderMutation) SetHandledBy(i int) {
+	m.handled_by = &i
+	m.addhandled_by = nil
+}
+
+// HandledBy returns the value of the "handled_by" field in the mutation.
+func (m *ShopOrderMutation) HandledBy() (r int, exists bool) {
+	v := m.handled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHandledBy returns the old "handled_by" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldHandledBy(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHandledBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHandledBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHandledBy: %w", err)
+	}
+	return oldValue.HandledBy, nil
+}
+
+// AddHandledBy adds i to the "handled_by" field.
+func (m *ShopOrderMutation) AddHandledBy(i int) {
+	if m.addhandled_by != nil {
+		*m.addhandled_by += i
+	} else {
+		m.addhandled_by = &i
+	}
+}
+
+// AddedHandledBy returns the value that was added to the "handled_by" field in this mutation.
+func (m *ShopOrderMutation) AddedHandledBy() (r int, exists bool) {
+	v := m.addhandled_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearHandledBy clears the value of the "handled_by" field.
+func (m *ShopOrderMutation) ClearHandledBy() {
+	m.handled_by = nil
+	m.addhandled_by = nil
+	m.clearedFields[shoporder.FieldHandledBy] = struct{}{}
+}
+
+// HandledByCleared returns if the "handled_by" field was cleared in this mutation.
+func (m *ShopOrderMutation) HandledByCleared() bool {
+	_, ok := m.clearedFields[shoporder.FieldHandledBy]
+	return ok
+}
+
+// ResetHandledBy resets all changes to the "handled_by" field.
+func (m *ShopOrderMutation) ResetHandledBy() {
+	m.handled_by = nil
+	m.addhandled_by = nil
+	delete(m.clearedFields, shoporder.FieldHandledBy)
+}
+
+// SetHandledAt sets the "handled_at" field.
+func (m *ShopOrderMutation) SetHandledAt(t time.Time) {
+	m.handled_at = &t
+}
+
+// HandledAt returns the value of the "handled_at" field in the mutation.
+func (m *ShopOrderMutation) HandledAt() (r time.Time, exists bool) {
+	v := m.handled_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHandledAt returns the old "handled_at" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldHandledAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHandledAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHandledAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHandledAt: %w", err)
+	}
+	return oldValue.HandledAt, nil
+}
+
+// ClearHandledAt clears the value of the "handled_at" field.
+func (m *ShopOrderMutation) ClearHandledAt() {
+	m.handled_at = nil
+	m.clearedFields[shoporder.FieldHandledAt] = struct{}{}
+}
+
+// HandledAtCleared returns if the "handled_at" field was cleared in this mutation.
+func (m *ShopOrderMutation) HandledAtCleared() bool {
+	_, ok := m.clearedFields[shoporder.FieldHandledAt]
+	return ok
+}
+
+// ResetHandledAt resets all changes to the "handled_at" field.
+func (m *ShopOrderMutation) ResetHandledAt() {
+	m.handled_at = nil
+	delete(m.clearedFields, shoporder.FieldHandledAt)
+}
+
+// SetUnseen sets the "unseen" field.
+func (m *ShopOrderMutation) SetUnseen(b bool) {
+	m.unseen = &b
+}
+
+// Unseen returns the value of the "unseen" field in the mutation.
+func (m *ShopOrderMutation) Unseen() (r bool, exists bool) {
+	v := m.unseen
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUnseen returns the old "unseen" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldUnseen(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUnseen is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUnseen requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUnseen: %w", err)
+	}
+	return oldValue.Unseen, nil
+}
+
+// ResetUnseen resets all changes to the "unseen" field.
+func (m *ShopOrderMutation) ResetUnseen() {
+	m.unseen = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *ShopOrderMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ShopOrderMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ShopOrderMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *ShopOrderMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[shoporder.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *ShopOrderMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *ShopOrderMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *ShopOrderMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// ClearItem clears the "item" edge to the ShopItem entity.
+func (m *ShopOrderMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[shoporder.FieldItemID] = struct{}{}
+}
+
+// ItemCleared reports if the "item" edge to the ShopItem entity was cleared.
+func (m *ShopOrderMutation) ItemCleared() bool {
+	return m.ItemIDCleared() || m.cleareditem
+}
+
+// ItemIDs returns the "item" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *ShopOrderMutation) ItemIDs() (ids []int) {
+	if id := m.item; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItem resets all changes to the "item" edge.
+func (m *ShopOrderMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
+}
+
+// Where appends a list predicates to the ShopOrderMutation builder.
+func (m *ShopOrderMutation) Where(ps ...predicate.ShopOrder) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ShopOrderMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ShopOrderMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ShopOrder, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ShopOrderMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ShopOrderMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ShopOrder).
+func (m *ShopOrderMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ShopOrderMutation) Fields() []string {
+	fields := make([]string, 0, 15)
+	if m.user != nil {
+		fields = append(fields, shoporder.FieldUserID)
+	}
+	if m.item != nil {
+		fields = append(fields, shoporder.FieldItemID)
+	}
+	if m.key != nil {
+		fields = append(fields, shoporder.FieldKey)
+	}
+	if m.kind != nil {
+		fields = append(fields, shoporder.FieldKind)
+	}
+	if m.name != nil {
+		fields = append(fields, shoporder.FieldName)
+	}
+	if m.price != nil {
+		fields = append(fields, shoporder.FieldPrice)
+	}
+	if m.badge != nil {
+		fields = append(fields, shoporder.FieldBadge)
+	}
+	if m.code != nil {
+		fields = append(fields, shoporder.FieldCode)
+	}
+	if m.input != nil {
+		fields = append(fields, shoporder.FieldInput)
+	}
+	if m.status != nil {
+		fields = append(fields, shoporder.FieldStatus)
+	}
+	if m.reply != nil {
+		fields = append(fields, shoporder.FieldReply)
+	}
+	if m.handled_by != nil {
+		fields = append(fields, shoporder.FieldHandledBy)
+	}
+	if m.handled_at != nil {
+		fields = append(fields, shoporder.FieldHandledAt)
+	}
+	if m.unseen != nil {
+		fields = append(fields, shoporder.FieldUnseen)
+	}
+	if m.created_at != nil {
+		fields = append(fields, shoporder.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ShopOrderMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case shoporder.FieldUserID:
+		return m.UserID()
+	case shoporder.FieldItemID:
+		return m.ItemID()
+	case shoporder.FieldKey:
+		return m.Key()
+	case shoporder.FieldKind:
+		return m.Kind()
+	case shoporder.FieldName:
+		return m.Name()
+	case shoporder.FieldPrice:
+		return m.Price()
+	case shoporder.FieldBadge:
+		return m.Badge()
+	case shoporder.FieldCode:
+		return m.Code()
+	case shoporder.FieldInput:
+		return m.Input()
+	case shoporder.FieldStatus:
+		return m.Status()
+	case shoporder.FieldReply:
+		return m.Reply()
+	case shoporder.FieldHandledBy:
+		return m.HandledBy()
+	case shoporder.FieldHandledAt:
+		return m.HandledAt()
+	case shoporder.FieldUnseen:
+		return m.Unseen()
+	case shoporder.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ShopOrderMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case shoporder.FieldUserID:
+		return m.OldUserID(ctx)
+	case shoporder.FieldItemID:
+		return m.OldItemID(ctx)
+	case shoporder.FieldKey:
+		return m.OldKey(ctx)
+	case shoporder.FieldKind:
+		return m.OldKind(ctx)
+	case shoporder.FieldName:
+		return m.OldName(ctx)
+	case shoporder.FieldPrice:
+		return m.OldPrice(ctx)
+	case shoporder.FieldBadge:
+		return m.OldBadge(ctx)
+	case shoporder.FieldCode:
+		return m.OldCode(ctx)
+	case shoporder.FieldInput:
+		return m.OldInput(ctx)
+	case shoporder.FieldStatus:
+		return m.OldStatus(ctx)
+	case shoporder.FieldReply:
+		return m.OldReply(ctx)
+	case shoporder.FieldHandledBy:
+		return m.OldHandledBy(ctx)
+	case shoporder.FieldHandledAt:
+		return m.OldHandledAt(ctx)
+	case shoporder.FieldUnseen:
+		return m.OldUnseen(ctx)
+	case shoporder.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown ShopOrder field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ShopOrderMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case shoporder.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case shoporder.FieldItemID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetItemID(v)
+		return nil
+	case shoporder.FieldKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case shoporder.FieldKind:
+		v, ok := value.(shoporder.Kind)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKind(v)
+		return nil
+	case shoporder.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case shoporder.FieldPrice:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPrice(v)
+		return nil
+	case shoporder.FieldBadge:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBadge(v)
+		return nil
+	case shoporder.FieldCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCode(v)
+		return nil
+	case shoporder.FieldInput:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInput(v)
+		return nil
+	case shoporder.FieldStatus:
+		v, ok := value.(shoporder.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case shoporder.FieldReply:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReply(v)
+		return nil
+	case shoporder.FieldHandledBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHandledBy(v)
+		return nil
+	case shoporder.FieldHandledAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHandledAt(v)
+		return nil
+	case shoporder.FieldUnseen:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUnseen(v)
+		return nil
+	case shoporder.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ShopOrder field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ShopOrderMutation) AddedFields() []string {
+	var fields []string
+	if m.addprice != nil {
+		fields = append(fields, shoporder.FieldPrice)
+	}
+	if m.addbadge != nil {
+		fields = append(fields, shoporder.FieldBadge)
+	}
+	if m.addhandled_by != nil {
+		fields = append(fields, shoporder.FieldHandledBy)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ShopOrderMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case shoporder.FieldPrice:
+		return m.AddedPrice()
+	case shoporder.FieldBadge:
+		return m.AddedBadge()
+	case shoporder.FieldHandledBy:
+		return m.AddedHandledBy()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ShopOrderMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case shoporder.FieldPrice:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPrice(v)
+		return nil
+	case shoporder.FieldBadge:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBadge(v)
+		return nil
+	case shoporder.FieldHandledBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHandledBy(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ShopOrder numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ShopOrderMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(shoporder.FieldItemID) {
+		fields = append(fields, shoporder.FieldItemID)
+	}
+	if m.FieldCleared(shoporder.FieldHandledBy) {
+		fields = append(fields, shoporder.FieldHandledBy)
+	}
+	if m.FieldCleared(shoporder.FieldHandledAt) {
+		fields = append(fields, shoporder.FieldHandledAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ShopOrderMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ShopOrderMutation) ClearField(name string) error {
+	switch name {
+	case shoporder.FieldItemID:
+		m.ClearItemID()
+		return nil
+	case shoporder.FieldHandledBy:
+		m.ClearHandledBy()
+		return nil
+	case shoporder.FieldHandledAt:
+		m.ClearHandledAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ShopOrder nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ShopOrderMutation) ResetField(name string) error {
+	switch name {
+	case shoporder.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case shoporder.FieldItemID:
+		m.ResetItemID()
+		return nil
+	case shoporder.FieldKey:
+		m.ResetKey()
+		return nil
+	case shoporder.FieldKind:
+		m.ResetKind()
+		return nil
+	case shoporder.FieldName:
+		m.ResetName()
+		return nil
+	case shoporder.FieldPrice:
+		m.ResetPrice()
+		return nil
+	case shoporder.FieldBadge:
+		m.ResetBadge()
+		return nil
+	case shoporder.FieldCode:
+		m.ResetCode()
+		return nil
+	case shoporder.FieldInput:
+		m.ResetInput()
+		return nil
+	case shoporder.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case shoporder.FieldReply:
+		m.ResetReply()
+		return nil
+	case shoporder.FieldHandledBy:
+		m.ResetHandledBy()
+		return nil
+	case shoporder.FieldHandledAt:
+		m.ResetHandledAt()
+		return nil
+	case shoporder.FieldUnseen:
+		m.ResetUnseen()
+		return nil
+	case shoporder.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ShopOrder field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ShopOrderMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.user != nil {
+		edges = append(edges, shoporder.EdgeUser)
+	}
+	if m.item != nil {
+		edges = append(edges, shoporder.EdgeItem)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ShopOrderMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case shoporder.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	case shoporder.EdgeItem:
+		if id := m.item; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ShopOrderMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ShopOrderMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ShopOrderMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.cleareduser {
+		edges = append(edges, shoporder.EdgeUser)
+	}
+	if m.cleareditem {
+		edges = append(edges, shoporder.EdgeItem)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ShopOrderMutation) EdgeCleared(name string) bool {
+	switch name {
+	case shoporder.EdgeUser:
+		return m.cleareduser
+	case shoporder.EdgeItem:
+		return m.cleareditem
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ShopOrderMutation) ClearEdge(name string) error {
+	switch name {
+	case shoporder.EdgeUser:
+		m.ClearUser()
+		return nil
+	case shoporder.EdgeItem:
+		m.ClearItem()
+		return nil
+	}
+	return fmt.Errorf("unknown ShopOrder unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ShopOrderMutation) ResetEdge(name string) error {
+	switch name {
+	case shoporder.EdgeUser:
+		m.ResetUser()
+		return nil
+	case shoporder.EdgeItem:
+		m.ResetItem()
+		return nil
+	}
+	return fmt.Errorf("unknown ShopOrder edge %s", name)
+}
+
 // SiteBadgeMutation represents an operation that mutates the SiteBadge nodes in the graph.
 type SiteBadgeMutation struct {
 	config
@@ -46456,6 +53425,24 @@ type UserMutation struct {
 	clearedmail_note           bool
 	digest                     *int
 	cleareddigest              bool
+	apps                       map[int]struct{}
+	removedapps                map[int]struct{}
+	clearedapps                bool
+	poster_apps                map[int]struct{}
+	removedposter_apps         map[int]struct{}
+	clearedposter_apps         bool
+	app_grants                 map[int]struct{}
+	removedapp_grants          map[int]struct{}
+	clearedapp_grants          bool
+	app_coins                  map[int]struct{}
+	removedapp_coins           map[int]struct{}
+	clearedapp_coins           bool
+	app_notes                  map[int]struct{}
+	removedapp_notes           map[int]struct{}
+	clearedapp_notes           bool
+	shop_orders                map[int]struct{}
+	removedshop_orders         map[int]struct{}
+	clearedshop_orders         bool
 	done                       bool
 	oldValue                   func(context.Context) (*User, error)
 	predicates                 []predicate.User
@@ -50409,6 +57396,330 @@ func (m *UserMutation) ResetDigest() {
 	m.cleareddigest = false
 }
 
+// AddAppIDs adds the "apps" edge to the App entity by ids.
+func (m *UserMutation) AddAppIDs(ids ...int) {
+	if m.apps == nil {
+		m.apps = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.apps[ids[i]] = struct{}{}
+	}
+}
+
+// ClearApps clears the "apps" edge to the App entity.
+func (m *UserMutation) ClearApps() {
+	m.clearedapps = true
+}
+
+// AppsCleared reports if the "apps" edge to the App entity was cleared.
+func (m *UserMutation) AppsCleared() bool {
+	return m.clearedapps
+}
+
+// RemoveAppIDs removes the "apps" edge to the App entity by IDs.
+func (m *UserMutation) RemoveAppIDs(ids ...int) {
+	if m.removedapps == nil {
+		m.removedapps = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.apps, ids[i])
+		m.removedapps[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedApps returns the removed IDs of the "apps" edge to the App entity.
+func (m *UserMutation) RemovedAppsIDs() (ids []int) {
+	for id := range m.removedapps {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AppsIDs returns the "apps" edge IDs in the mutation.
+func (m *UserMutation) AppsIDs() (ids []int) {
+	for id := range m.apps {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetApps resets all changes to the "apps" edge.
+func (m *UserMutation) ResetApps() {
+	m.apps = nil
+	m.clearedapps = false
+	m.removedapps = nil
+}
+
+// AddPosterAppIDs adds the "poster_apps" edge to the App entity by ids.
+func (m *UserMutation) AddPosterAppIDs(ids ...int) {
+	if m.poster_apps == nil {
+		m.poster_apps = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.poster_apps[ids[i]] = struct{}{}
+	}
+}
+
+// ClearPosterApps clears the "poster_apps" edge to the App entity.
+func (m *UserMutation) ClearPosterApps() {
+	m.clearedposter_apps = true
+}
+
+// PosterAppsCleared reports if the "poster_apps" edge to the App entity was cleared.
+func (m *UserMutation) PosterAppsCleared() bool {
+	return m.clearedposter_apps
+}
+
+// RemovePosterAppIDs removes the "poster_apps" edge to the App entity by IDs.
+func (m *UserMutation) RemovePosterAppIDs(ids ...int) {
+	if m.removedposter_apps == nil {
+		m.removedposter_apps = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.poster_apps, ids[i])
+		m.removedposter_apps[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedPosterApps returns the removed IDs of the "poster_apps" edge to the App entity.
+func (m *UserMutation) RemovedPosterAppsIDs() (ids []int) {
+	for id := range m.removedposter_apps {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// PosterAppsIDs returns the "poster_apps" edge IDs in the mutation.
+func (m *UserMutation) PosterAppsIDs() (ids []int) {
+	for id := range m.poster_apps {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetPosterApps resets all changes to the "poster_apps" edge.
+func (m *UserMutation) ResetPosterApps() {
+	m.poster_apps = nil
+	m.clearedposter_apps = false
+	m.removedposter_apps = nil
+}
+
+// AddAppGrantIDs adds the "app_grants" edge to the AppGrant entity by ids.
+func (m *UserMutation) AddAppGrantIDs(ids ...int) {
+	if m.app_grants == nil {
+		m.app_grants = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.app_grants[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAppGrants clears the "app_grants" edge to the AppGrant entity.
+func (m *UserMutation) ClearAppGrants() {
+	m.clearedapp_grants = true
+}
+
+// AppGrantsCleared reports if the "app_grants" edge to the AppGrant entity was cleared.
+func (m *UserMutation) AppGrantsCleared() bool {
+	return m.clearedapp_grants
+}
+
+// RemoveAppGrantIDs removes the "app_grants" edge to the AppGrant entity by IDs.
+func (m *UserMutation) RemoveAppGrantIDs(ids ...int) {
+	if m.removedapp_grants == nil {
+		m.removedapp_grants = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.app_grants, ids[i])
+		m.removedapp_grants[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAppGrants returns the removed IDs of the "app_grants" edge to the AppGrant entity.
+func (m *UserMutation) RemovedAppGrantsIDs() (ids []int) {
+	for id := range m.removedapp_grants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AppGrantsIDs returns the "app_grants" edge IDs in the mutation.
+func (m *UserMutation) AppGrantsIDs() (ids []int) {
+	for id := range m.app_grants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAppGrants resets all changes to the "app_grants" edge.
+func (m *UserMutation) ResetAppGrants() {
+	m.app_grants = nil
+	m.clearedapp_grants = false
+	m.removedapp_grants = nil
+}
+
+// AddAppCoinIDs adds the "app_coins" edge to the AppCoin entity by ids.
+func (m *UserMutation) AddAppCoinIDs(ids ...int) {
+	if m.app_coins == nil {
+		m.app_coins = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.app_coins[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAppCoins clears the "app_coins" edge to the AppCoin entity.
+func (m *UserMutation) ClearAppCoins() {
+	m.clearedapp_coins = true
+}
+
+// AppCoinsCleared reports if the "app_coins" edge to the AppCoin entity was cleared.
+func (m *UserMutation) AppCoinsCleared() bool {
+	return m.clearedapp_coins
+}
+
+// RemoveAppCoinIDs removes the "app_coins" edge to the AppCoin entity by IDs.
+func (m *UserMutation) RemoveAppCoinIDs(ids ...int) {
+	if m.removedapp_coins == nil {
+		m.removedapp_coins = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.app_coins, ids[i])
+		m.removedapp_coins[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAppCoins returns the removed IDs of the "app_coins" edge to the AppCoin entity.
+func (m *UserMutation) RemovedAppCoinsIDs() (ids []int) {
+	for id := range m.removedapp_coins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AppCoinsIDs returns the "app_coins" edge IDs in the mutation.
+func (m *UserMutation) AppCoinsIDs() (ids []int) {
+	for id := range m.app_coins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAppCoins resets all changes to the "app_coins" edge.
+func (m *UserMutation) ResetAppCoins() {
+	m.app_coins = nil
+	m.clearedapp_coins = false
+	m.removedapp_coins = nil
+}
+
+// AddAppNoteIDs adds the "app_notes" edge to the AppNote entity by ids.
+func (m *UserMutation) AddAppNoteIDs(ids ...int) {
+	if m.app_notes == nil {
+		m.app_notes = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.app_notes[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAppNotes clears the "app_notes" edge to the AppNote entity.
+func (m *UserMutation) ClearAppNotes() {
+	m.clearedapp_notes = true
+}
+
+// AppNotesCleared reports if the "app_notes" edge to the AppNote entity was cleared.
+func (m *UserMutation) AppNotesCleared() bool {
+	return m.clearedapp_notes
+}
+
+// RemoveAppNoteIDs removes the "app_notes" edge to the AppNote entity by IDs.
+func (m *UserMutation) RemoveAppNoteIDs(ids ...int) {
+	if m.removedapp_notes == nil {
+		m.removedapp_notes = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.app_notes, ids[i])
+		m.removedapp_notes[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAppNotes returns the removed IDs of the "app_notes" edge to the AppNote entity.
+func (m *UserMutation) RemovedAppNotesIDs() (ids []int) {
+	for id := range m.removedapp_notes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AppNotesIDs returns the "app_notes" edge IDs in the mutation.
+func (m *UserMutation) AppNotesIDs() (ids []int) {
+	for id := range m.app_notes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAppNotes resets all changes to the "app_notes" edge.
+func (m *UserMutation) ResetAppNotes() {
+	m.app_notes = nil
+	m.clearedapp_notes = false
+	m.removedapp_notes = nil
+}
+
+// AddShopOrderIDs adds the "shop_orders" edge to the ShopOrder entity by ids.
+func (m *UserMutation) AddShopOrderIDs(ids ...int) {
+	if m.shop_orders == nil {
+		m.shop_orders = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.shop_orders[ids[i]] = struct{}{}
+	}
+}
+
+// ClearShopOrders clears the "shop_orders" edge to the ShopOrder entity.
+func (m *UserMutation) ClearShopOrders() {
+	m.clearedshop_orders = true
+}
+
+// ShopOrdersCleared reports if the "shop_orders" edge to the ShopOrder entity was cleared.
+func (m *UserMutation) ShopOrdersCleared() bool {
+	return m.clearedshop_orders
+}
+
+// RemoveShopOrderIDs removes the "shop_orders" edge to the ShopOrder entity by IDs.
+func (m *UserMutation) RemoveShopOrderIDs(ids ...int) {
+	if m.removedshop_orders == nil {
+		m.removedshop_orders = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.shop_orders, ids[i])
+		m.removedshop_orders[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedShopOrders returns the removed IDs of the "shop_orders" edge to the ShopOrder entity.
+func (m *UserMutation) RemovedShopOrdersIDs() (ids []int) {
+	for id := range m.removedshop_orders {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ShopOrdersIDs returns the "shop_orders" edge IDs in the mutation.
+func (m *UserMutation) ShopOrdersIDs() (ids []int) {
+	for id := range m.shop_orders {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetShopOrders resets all changes to the "shop_orders" edge.
+func (m *UserMutation) ResetShopOrders() {
+	m.shop_orders = nil
+	m.clearedshop_orders = false
+	m.removedshop_orders = nil
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -51213,7 +58524,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 46)
+	edges := make([]string, 0, 52)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -51351,6 +58662,24 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.digest != nil {
 		edges = append(edges, user.EdgeDigest)
+	}
+	if m.apps != nil {
+		edges = append(edges, user.EdgeApps)
+	}
+	if m.poster_apps != nil {
+		edges = append(edges, user.EdgePosterApps)
+	}
+	if m.app_grants != nil {
+		edges = append(edges, user.EdgeAppGrants)
+	}
+	if m.app_coins != nil {
+		edges = append(edges, user.EdgeAppCoins)
+	}
+	if m.app_notes != nil {
+		edges = append(edges, user.EdgeAppNotes)
+	}
+	if m.shop_orders != nil {
+		edges = append(edges, user.EdgeShopOrders)
 	}
 	return edges
 }
@@ -51629,13 +58958,49 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 		if id := m.digest; id != nil {
 			return []ent.Value{*id}
 		}
+	case user.EdgeApps:
+		ids := make([]ent.Value, 0, len(m.apps))
+		for id := range m.apps {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgePosterApps:
+		ids := make([]ent.Value, 0, len(m.poster_apps))
+		for id := range m.poster_apps {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeAppGrants:
+		ids := make([]ent.Value, 0, len(m.app_grants))
+		for id := range m.app_grants {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeAppCoins:
+		ids := make([]ent.Value, 0, len(m.app_coins))
+		for id := range m.app_coins {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeAppNotes:
+		ids := make([]ent.Value, 0, len(m.app_notes))
+		for id := range m.app_notes {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeShopOrders:
+		ids := make([]ent.Value, 0, len(m.shop_orders))
+		for id := range m.shop_orders {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 46)
+	edges := make([]string, 0, 52)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -51764,6 +59129,24 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedheld_posts != nil {
 		edges = append(edges, user.EdgeHeldPosts)
+	}
+	if m.removedapps != nil {
+		edges = append(edges, user.EdgeApps)
+	}
+	if m.removedposter_apps != nil {
+		edges = append(edges, user.EdgePosterApps)
+	}
+	if m.removedapp_grants != nil {
+		edges = append(edges, user.EdgeAppGrants)
+	}
+	if m.removedapp_coins != nil {
+		edges = append(edges, user.EdgeAppCoins)
+	}
+	if m.removedapp_notes != nil {
+		edges = append(edges, user.EdgeAppNotes)
+	}
+	if m.removedshop_orders != nil {
+		edges = append(edges, user.EdgeShopOrders)
 	}
 	return edges
 }
@@ -52030,13 +59413,49 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeApps:
+		ids := make([]ent.Value, 0, len(m.removedapps))
+		for id := range m.removedapps {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgePosterApps:
+		ids := make([]ent.Value, 0, len(m.removedposter_apps))
+		for id := range m.removedposter_apps {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeAppGrants:
+		ids := make([]ent.Value, 0, len(m.removedapp_grants))
+		for id := range m.removedapp_grants {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeAppCoins:
+		ids := make([]ent.Value, 0, len(m.removedapp_coins))
+		for id := range m.removedapp_coins {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeAppNotes:
+		ids := make([]ent.Value, 0, len(m.removedapp_notes))
+		for id := range m.removedapp_notes {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeShopOrders:
+		ids := make([]ent.Value, 0, len(m.removedshop_orders))
+		for id := range m.removedshop_orders {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 46)
+	edges := make([]string, 0, 52)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -52175,6 +59594,24 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.cleareddigest {
 		edges = append(edges, user.EdgeDigest)
 	}
+	if m.clearedapps {
+		edges = append(edges, user.EdgeApps)
+	}
+	if m.clearedposter_apps {
+		edges = append(edges, user.EdgePosterApps)
+	}
+	if m.clearedapp_grants {
+		edges = append(edges, user.EdgeAppGrants)
+	}
+	if m.clearedapp_coins {
+		edges = append(edges, user.EdgeAppCoins)
+	}
+	if m.clearedapp_notes {
+		edges = append(edges, user.EdgeAppNotes)
+	}
+	if m.clearedshop_orders {
+		edges = append(edges, user.EdgeShopOrders)
+	}
 	return edges
 }
 
@@ -52274,6 +59711,18 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedmail_note
 	case user.EdgeDigest:
 		return m.cleareddigest
+	case user.EdgeApps:
+		return m.clearedapps
+	case user.EdgePosterApps:
+		return m.clearedposter_apps
+	case user.EdgeAppGrants:
+		return m.clearedapp_grants
+	case user.EdgeAppCoins:
+		return m.clearedapp_coins
+	case user.EdgeAppNotes:
+		return m.clearedapp_notes
+	case user.EdgeShopOrders:
+		return m.clearedshop_orders
 	}
 	return false
 }
@@ -52436,6 +59885,24 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeDigest:
 		m.ResetDigest()
+		return nil
+	case user.EdgeApps:
+		m.ResetApps()
+		return nil
+	case user.EdgePosterApps:
+		m.ResetPosterApps()
+		return nil
+	case user.EdgeAppGrants:
+		m.ResetAppGrants()
+		return nil
+	case user.EdgeAppCoins:
+		m.ResetAppCoins()
+		return nil
+	case user.EdgeAppNotes:
+		m.ResetAppNotes()
+		return nil
+	case user.EdgeShopOrders:
+		m.ResetShopOrders()
 		return nil
 	}
 	return fmt.Errorf("unknown User edge %s", name)

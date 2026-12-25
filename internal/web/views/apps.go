@@ -1,0 +1,137 @@
+package views
+
+import (
+	"context"
+	"net/url"
+	"slices"
+	"strings"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// AppsData 是后台的"外接应用"页。
+type AppsData struct {
+	Rows   []forum.AppRow
+	Badges []forum.Badge // 能选"只能发这几枚"
+	Site   string        // 论坛地址，教人怎么填
+	HTTPS  bool
+
+	Key string // 刚生成的密钥，只在这一次的页面上显示
+	At  int    // 说的是哪一个，0 是新的那个
+	Msg string
+	In  forum.AppInput // 没存上时填的
+
+	Errors map[string]string
+}
+
+func (d AppsData) bad(id int) bool { return d.At == id && len(d.Errors) > 0 }
+
+func (d AppsData) errAt(ctx context.Context, id int, field string) string {
+	if d.At != id {
+		return ""
+	}
+	return errText(ctx, d.Errors, field)
+}
+
+// form 是表单里显示的：没存上时是刚填的，不然是存着的。
+func (d AppsData) form(a *ent.App) forum.AppInput {
+	switch {
+	case d.bad(appID(a)):
+		return d.In
+	case a == nil:
+		return forum.AppInput{}
+	}
+	return forum.AppInput{
+		Name: a.Name, About: a.About, HomeURL: a.HomeURL, Callbacks: a.Callbacks,
+		Scopes: forum.AppScopesOf(a), CoinCap: a.CoinCap, Badges: forum.AppBadges(a),
+	}
+}
+
+func appID(a *ent.App) int {
+	if a == nil {
+		return 0
+	}
+	return a.ID
+}
+
+func appDOM(id int) string {
+	if id == 0 {
+		return "app-new"
+	}
+	return "app-" + itoa(id)
+}
+
+func appPost(id int, act string) string {
+	u := "/admin/apps"
+	if id != 0 {
+		u += "/" + itoa(id)
+	}
+	if act != "" {
+		u += "/" + act
+	}
+	return u
+}
+
+// appCan 是应用能做的事，一句话。
+func appCan(ctx context.Context, a *ent.App) string {
+	var out []string
+	if a.Callbacks != "" {
+		out = append(out, i18n.T(ctx, "app.can_login"))
+	}
+	for _, x := range forum.AppScopesOf(a) {
+		out = append(out, i18n.T(ctx, ScopeKey(x)))
+	}
+	if len(out) == 0 {
+		return i18n.T(ctx, "app.can_none")
+	}
+	return strings.Join(out, i18n.T(ctx, "hook.sep"))
+}
+
+// ScopeKey 是一样权限的名字（i18n 键）。API 令牌也有的那几样，外接应用用同一个说法。
+func ScopeKey(scope string) string {
+	if slices.Contains(forum.APIScopes, scope) {
+		return "api.scope." + scope
+	}
+	return "app.scope." + scope
+}
+
+func appHost(a *ent.App) string {
+	u, err := url.Parse(a.HomeURL)
+	if err != nil {
+		return a.HomeURL
+	}
+	return u.Host
+}
+
+func hasScope(in forum.AppInput, k string) bool { return slices.Contains(in.Scopes, k) }
+
+func hasBadgeID(in forum.AppInput, id int) bool { return slices.Contains(in.Badges, id) }
+
+// ConnectData 是"用论坛账号登录某某应用"的同意页。
+type ConnectData struct {
+	App    *ent.App
+	Again  bool // 以前同意过，应用现在多要了东西
+	Site   string
+	Fields [][2]string
+}
+
+// grantCan 是会员同意过让应用做的事，一句话。
+func grantCan(ctx context.Context, g *ent.AppGrant) string {
+	out := []string{i18n.T(ctx, "grant.profile")}
+	for _, x := range forum.GrantScopes {
+		if forum.GrantHas(g, x) {
+			out = append(out, i18n.T(ctx, "grant."+x))
+		}
+	}
+	return strings.Join(out, i18n.T(ctx, "hook.sep"))
+}
+
+// TitleOf 是一个人的头衔：自己取的，没有就是等级的名字。
+func TitleOf(ctx context.Context, u *ent.User) string {
+	if u.Title != "" {
+		return u.Title
+	}
+	return levelName(ctx, forum.LevelOf(u.Exp).N)
+}

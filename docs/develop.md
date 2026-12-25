@@ -172,8 +172,19 @@ X-SunkenStar-Signature: sha256=…
 | `post.created` | 有新回帖，楼中楼不算 | `thread`、`post` |
 | `user.registered` | 有人注册 | `user`：`id`、`name`、`url`、`created_at` |
 | `report.created` | 有人举报，或者敏感词、AI 自动举报 | `report`：`id`、`reason`（`spam` `abuse` `illegal` `other` `words` `ai`）、`note`、`url`，帖子已经先藏起来、等版主看的还有 `hidden: true`；帖子是谁都能看的，还有 `thread`、`post` |
+| `post.updated` | 改了帖子（1 楼也算）；只换标签不算 | `thread`、`post`、`by`：谁改的 |
+| `post.deleted` | 删了，或者先藏起来了 | `deleted`：`thread_id`，删的是一层楼时还有 `post_id`、`floor`。不带内容 |
+| `post.reacted` | 有人点表情，取消不算 | `thread`、`post`、`by`、`reaction`：哪个表情 |
+| `post.tipped` | 有人打赏 | `thread`、`post`、`by`、`amount` |
+| `thread.featured` | 加了精华 | `thread`、`post`、`by` |
+| `post.accepted` | 求助帖采纳了一层 | `thread`、`post`（采纳的那一层）、`by` |
+| `user.checkin` | 有人签到 | `user`、`streak`：连续几天 |
+| `user.level` | 有人升级 | `user`、`level` |
+| `shop.ordered` | 有人在商城换东西 | `user`、`order`：`id`、`name`、`kind`（`badge` `code` `manual`）、`price`、`status`（`wait` 是等管理员处理）、`url`。不带兑换码和会员填的话 |
 | `held.created` | 有帖子等审核 | `held`：`id`、`kind`（`thread` `reply` `comment`）、`url`；是回帖时还有 `thread` |
 | `ping` | 点了“发一条试试” | `ping`：一句话 |
+
+`thread`、`post` 里的 `author_id` 是会员编号，和[外接应用](#外接应用)登录时拿到的 `sub` 是同一个，匿名主题里没有。`by` 和 `user` 一样，匿名主题里也不写。
 
 以后只加字段，不改、不删已经有的；碰到不认识的字段和事件，跳过就行。
 
@@ -213,6 +224,49 @@ HTTPServer(("127.0.0.1", 9000), Hook).serve_forever()
 `GET /api/v1` 是接口说明，直接打开就能看；MCP 在 `/api/mcp`。令牌在后台“API 令牌”里生成，现在只有管理员能生成，能做的是看帖子、发帖、建版块、处理帖子。用法见 README 的“API 令牌”一节。
 
 想加一个接口，在 `internal/web/api_ops.go` 的 `apiOps` 加一项：名字、方法和路径、要什么权限、参数、怎么做。REST 接口、说明和 MCP 工具都从这一项生成。
+
+## 外接应用
+
+想让会员用论坛账号登录你的程序，或者加减星砂、发勋章、发通知，不用改论坛的代码，也不用装进来：管理员在后台“插件 → 外接应用”接上，拿到 `client_id` 和 `ssapp_` 开头的密钥，程序在自己的服务器上跑。
+
+**先看能跑的例子**：[`examples/lucky-draw`](../examples/lucky-draw)，一个 Python 文件，登录、扣星砂、发奖、退款、发通知都有，断在半路也不会多扣多发。
+
+**用论坛账号登录**是标准的 OAuth 2.0 授权码方式，大多数语言有现成的库，填上这几个：
+
+| | |
+|---|---|
+| 授权地址 | `https://你的论坛/oauth/authorize` |
+| 换令牌 | `https://你的论坛/oauth/token`（密钥放 Basic 认证或者表单里都行） |
+| 用户信息 | `https://你的论坛/oauth/userinfo` |
+| 会员编号在哪 | `sub`。名字会改，别用名字认人 |
+
+- 跳回的地址要和后台登记的一个字都不差，不然不跳。`state` 要自己核对；支持 PKCE（S256）。
+- `scope` 不用写，能做什么是后台勾的。会员同意了几样，看 `userinfo` 里的 `allowed`。
+- 访问令牌只能问“来的是谁”，一小时过期，没有刷新令牌。别的事都用应用自己的密钥去做，会员同意过就行，他不在线也可以。
+
+**别的事**是普通的 HTTP 接口，密钥放在请求头 `Authorization: Bearer ssapp_…`。比如扣 5 星砂：
+
+```bash
+curl https://你的论坛/api/v1/members/12/coins -H "Authorization: Bearer ssapp_…" \
+  -d '{"amount":-5,"key":"order-1001","reason":"买贴纸"}'
+```
+
+- **`key` 是你给这一笔起的编号**，同一个只算一次。没收到回应、收到 5xx 或者 429，用同一个 `key` 原样再发，不会扣两次。先把编号记下来再发，断电了也接得上。
+- 扣错了、东西发不出去，用 `POST /members/{id}/refund` 退，不算在每天加星砂的上限里。
+- 常见的回应：`409 not_enough` 星砂不够，一点没扣；`403 not_allowed` 会员没同意过或者取消了，请他重新登录一次；`403 coin_cap` 今天加的到上限了。
+- 平均每秒 10 次，能攒 120 次。全部接口看论坛的 `/api/v1`。
+- 想马上知道论坛里发生了什么，用 [Webhook](#webhook)，不用一直来问。
+
+## 官方插件
+
+论坛自带、默认关着、站长按需打开的功能。自己加功能时，不想每个站都看到，也可以这么做：
+
+1. 在 `internal/forum/plugins.go` 的 `Plugins` 里登记一个代号，比如 `vip`；文案加 `plugin.vip` 和 `plugin.vip_hint`，中英文都要。后台“官方插件”页就会多一张卡和一个开关，不用写页面。
+2. 会员看的页面开头问一句 `s.svc.PluginOn(ctx, forum.PluginVIP)`，没开就 404；菜单入口也看它。可以照着 `internal/web/shop.go` 写。
+3. 要设置的，后台页放在 `/admin/plugins/<代号>`，并且不看开关：站长要能先设好再打开。
+4. 关掉不删数据。
+
+它和论坛是同一个程序，权限、事务、加表、注销和导出这些规矩都和[别的功能](#加一个小功能)一样。
 
 ## 改外观
 

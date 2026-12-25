@@ -6,6 +6,10 @@ import (
 	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
+	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcoin"
+	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
@@ -47,6 +51,9 @@ import (
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
+	"sunkenstar/internal/ent/shopcode"
+	"sunkenstar/internal/ent/shopitem"
+	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
@@ -175,6 +182,238 @@ func init() {
 	anonaliasDescCreatedAt := anonaliasFields[3].Descriptor()
 	// anonalias.DefaultCreatedAt holds the default value on creation for the created_at field.
 	anonalias.DefaultCreatedAt = anonaliasDescCreatedAt.Default.(func() time.Time)
+	appFields := schema.App{}.Fields()
+	_ = appFields
+	// appDescName is the schema descriptor for name field.
+	appDescName := appFields[2].Descriptor()
+	// app.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	app.NameValidator = func() func(string) error {
+		validators := appDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appDescAbout is the schema descriptor for about field.
+	appDescAbout := appFields[3].Descriptor()
+	// app.DefaultAbout holds the default value on creation for the about field.
+	app.DefaultAbout = appDescAbout.Default.(string)
+	// app.AboutValidator is a validator for the "about" field. It is called by the builders before save.
+	app.AboutValidator = appDescAbout.Validators[0].(func(string) error)
+	// appDescHomeURL is the schema descriptor for home_url field.
+	appDescHomeURL := appFields[4].Descriptor()
+	// app.HomeURLValidator is a validator for the "home_url" field. It is called by the builders before save.
+	app.HomeURLValidator = func() func(string) error {
+		validators := appDescHomeURL.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(home_url string) error {
+			for _, fn := range fns {
+				if err := fn(home_url); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appDescCallbacks is the schema descriptor for callbacks field.
+	appDescCallbacks := appFields[5].Descriptor()
+	// app.DefaultCallbacks holds the default value on creation for the callbacks field.
+	app.DefaultCallbacks = appDescCallbacks.Default.(string)
+	// app.CallbacksValidator is a validator for the "callbacks" field. It is called by the builders before save.
+	app.CallbacksValidator = appDescCallbacks.Validators[0].(func(string) error)
+	// appDescClientID is the schema descriptor for client_id field.
+	appDescClientID := appFields[6].Descriptor()
+	// app.ClientIDValidator is a validator for the "client_id" field. It is called by the builders before save.
+	app.ClientIDValidator = func() func(string) error {
+		validators := appDescClientID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(client_id string) error {
+			for _, fn := range fns {
+				if err := fn(client_id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appDescKeyHash is the schema descriptor for key_hash field.
+	appDescKeyHash := appFields[7].Descriptor()
+	// app.KeyHashValidator is a validator for the "key_hash" field. It is called by the builders before save.
+	app.KeyHashValidator = func() func(string) error {
+		validators := appDescKeyHash.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(key_hash string) error {
+			for _, fn := range fns {
+				if err := fn(key_hash); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appDescTail is the schema descriptor for tail field.
+	appDescTail := appFields[8].Descriptor()
+	// app.DefaultTail holds the default value on creation for the tail field.
+	app.DefaultTail = appDescTail.Default.(string)
+	// app.TailValidator is a validator for the "tail" field. It is called by the builders before save.
+	app.TailValidator = appDescTail.Validators[0].(func(string) error)
+	// appDescScopes is the schema descriptor for scopes field.
+	appDescScopes := appFields[9].Descriptor()
+	// app.DefaultScopes holds the default value on creation for the scopes field.
+	app.DefaultScopes = appDescScopes.Default.(string)
+	// app.ScopesValidator is a validator for the "scopes" field. It is called by the builders before save.
+	app.ScopesValidator = appDescScopes.Validators[0].(func(string) error)
+	// appDescCoinCap is the schema descriptor for coin_cap field.
+	appDescCoinCap := appFields[10].Descriptor()
+	// app.DefaultCoinCap holds the default value on creation for the coin_cap field.
+	app.DefaultCoinCap = appDescCoinCap.Default.(int)
+	// appDescBadges is the schema descriptor for badges field.
+	appDescBadges := appFields[11].Descriptor()
+	// app.DefaultBadges holds the default value on creation for the badges field.
+	app.DefaultBadges = appDescBadges.Default.(string)
+	// app.BadgesValidator is a validator for the "badges" field. It is called by the builders before save.
+	app.BadgesValidator = appDescBadges.Validators[0].(func(string) error)
+	// appDescDisabled is the schema descriptor for disabled field.
+	appDescDisabled := appFields[12].Descriptor()
+	// app.DefaultDisabled holds the default value on creation for the disabled field.
+	app.DefaultDisabled = appDescDisabled.Default.(bool)
+	// appDescCreatedAt is the schema descriptor for created_at field.
+	appDescCreatedAt := appFields[13].Descriptor()
+	// app.DefaultCreatedAt holds the default value on creation for the created_at field.
+	app.DefaultCreatedAt = appDescCreatedAt.Default.(func() time.Time)
+	// appDescLastIP is the schema descriptor for last_ip field.
+	appDescLastIP := appFields[15].Descriptor()
+	// app.DefaultLastIP holds the default value on creation for the last_ip field.
+	app.DefaultLastIP = appDescLastIP.Default.(string)
+	// app.LastIPValidator is a validator for the "last_ip" field. It is called by the builders before save.
+	app.LastIPValidator = appDescLastIP.Validators[0].(func(string) error)
+	appcoinFields := schema.AppCoin{}.Fields()
+	_ = appcoinFields
+	// appcoinDescKey is the schema descriptor for key field.
+	appcoinDescKey := appcoinFields[2].Descriptor()
+	// appcoin.KeyValidator is a validator for the "key" field. It is called by the builders before save.
+	appcoin.KeyValidator = func() func(string) error {
+		validators := appcoinDescKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(key string) error {
+			for _, fn := range fns {
+				if err := fn(key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appcoinDescDay is the schema descriptor for day field.
+	appcoinDescDay := appcoinFields[5].Descriptor()
+	// appcoin.DayValidator is a validator for the "day" field. It is called by the builders before save.
+	appcoin.DayValidator = func() func(string) error {
+		validators := appcoinDescDay.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(day string) error {
+			for _, fn := range fns {
+				if err := fn(day); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appcoinDescCreatedAt is the schema descriptor for created_at field.
+	appcoinDescCreatedAt := appcoinFields[6].Descriptor()
+	// appcoin.DefaultCreatedAt holds the default value on creation for the created_at field.
+	appcoin.DefaultCreatedAt = appcoinDescCreatedAt.Default.(func() time.Time)
+	appgrantFields := schema.AppGrant{}.Fields()
+	_ = appgrantFields
+	// appgrantDescScopes is the schema descriptor for scopes field.
+	appgrantDescScopes := appgrantFields[2].Descriptor()
+	// appgrant.DefaultScopes holds the default value on creation for the scopes field.
+	appgrant.DefaultScopes = appgrantDescScopes.Default.(string)
+	// appgrant.ScopesValidator is a validator for the "scopes" field. It is called by the builders before save.
+	appgrant.ScopesValidator = appgrantDescScopes.Validators[0].(func(string) error)
+	// appgrantDescCreatedAt is the schema descriptor for created_at field.
+	appgrantDescCreatedAt := appgrantFields[3].Descriptor()
+	// appgrant.DefaultCreatedAt holds the default value on creation for the created_at field.
+	appgrant.DefaultCreatedAt = appgrantDescCreatedAt.Default.(func() time.Time)
+	// appgrantDescUsedAt is the schema descriptor for used_at field.
+	appgrantDescUsedAt := appgrantFields[4].Descriptor()
+	// appgrant.DefaultUsedAt holds the default value on creation for the used_at field.
+	appgrant.DefaultUsedAt = appgrantDescUsedAt.Default.(func() time.Time)
+	appnoteFields := schema.AppNote{}.Fields()
+	_ = appnoteFields
+	// appnoteDescKey is the schema descriptor for key field.
+	appnoteDescKey := appnoteFields[2].Descriptor()
+	// appnote.KeyValidator is a validator for the "key" field. It is called by the builders before save.
+	appnote.KeyValidator = appnoteDescKey.Validators[0].(func(string) error)
+	// appnoteDescText is the schema descriptor for text field.
+	appnoteDescText := appnoteFields[3].Descriptor()
+	// appnote.TextValidator is a validator for the "text" field. It is called by the builders before save.
+	appnote.TextValidator = func() func(string) error {
+		validators := appnoteDescText.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(text string) error {
+			for _, fn := range fns {
+				if err := fn(text); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appnoteDescLink is the schema descriptor for link field.
+	appnoteDescLink := appnoteFields[4].Descriptor()
+	// appnote.DefaultLink holds the default value on creation for the link field.
+	appnote.DefaultLink = appnoteDescLink.Default.(string)
+	// appnote.LinkValidator is a validator for the "link" field. It is called by the builders before save.
+	appnote.LinkValidator = appnoteDescLink.Validators[0].(func(string) error)
+	// appnoteDescDay is the schema descriptor for day field.
+	appnoteDescDay := appnoteFields[5].Descriptor()
+	// appnote.DayValidator is a validator for the "day" field. It is called by the builders before save.
+	appnote.DayValidator = func() func(string) error {
+		validators := appnoteDescDay.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(day string) error {
+			for _, fn := range fns {
+				if err := fn(day); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appnoteDescCreatedAt is the schema descriptor for created_at field.
+	appnoteDescCreatedAt := appnoteFields[7].Descriptor()
+	// appnote.DefaultCreatedAt holds the default value on creation for the created_at field.
+	appnote.DefaultCreatedAt = appnoteDescCreatedAt.Default.(func() time.Time)
 	attachmentFields := schema.Attachment{}.Fields()
 	_ = attachmentFields
 	// attachmentDescCode is the schema descriptor for code field.
@@ -1349,6 +1588,158 @@ func init() {
 	setting.DefaultUpdatedAt = settingDescUpdatedAt.Default.(func() time.Time)
 	// setting.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	setting.UpdateDefaultUpdatedAt = settingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	shopcodeFields := schema.ShopCode{}.Fields()
+	_ = shopcodeFields
+	// shopcodeDescCode is the schema descriptor for code field.
+	shopcodeDescCode := shopcodeFields[1].Descriptor()
+	// shopcode.CodeValidator is a validator for the "code" field. It is called by the builders before save.
+	shopcode.CodeValidator = func() func(string) error {
+		validators := shopcodeDescCode.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(code string) error {
+			for _, fn := range fns {
+				if err := fn(code); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	shopitemFields := schema.ShopItem{}.Fields()
+	_ = shopitemFields
+	// shopitemDescName is the schema descriptor for name field.
+	shopitemDescName := shopitemFields[1].Descriptor()
+	// shopitem.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	shopitem.NameValidator = func() func(string) error {
+		validators := shopitemDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// shopitemDescAbout is the schema descriptor for about field.
+	shopitemDescAbout := shopitemFields[2].Descriptor()
+	// shopitem.DefaultAbout holds the default value on creation for the about field.
+	shopitem.DefaultAbout = shopitemDescAbout.Default.(string)
+	// shopitem.AboutValidator is a validator for the "about" field. It is called by the builders before save.
+	shopitem.AboutValidator = shopitemDescAbout.Validators[0].(func(string) error)
+	// shopitemDescBadge is the schema descriptor for badge field.
+	shopitemDescBadge := shopitemFields[3].Descriptor()
+	// shopitem.DefaultBadge holds the default value on creation for the badge field.
+	shopitem.DefaultBadge = shopitemDescBadge.Default.(int)
+	// shopitemDescPrice is the schema descriptor for price field.
+	shopitemDescPrice := shopitemFields[4].Descriptor()
+	// shopitem.DefaultPrice holds the default value on creation for the price field.
+	shopitem.DefaultPrice = shopitemDescPrice.Default.(int)
+	// shopitemDescStock is the schema descriptor for stock field.
+	shopitemDescStock := shopitemFields[5].Descriptor()
+	// shopitem.DefaultStock holds the default value on creation for the stock field.
+	shopitem.DefaultStock = shopitemDescStock.Default.(int)
+	// shopitemDescPerUser is the schema descriptor for per_user field.
+	shopitemDescPerUser := shopitemFields[6].Descriptor()
+	// shopitem.DefaultPerUser holds the default value on creation for the per_user field.
+	shopitem.DefaultPerUser = shopitemDescPerUser.Default.(int)
+	// shopitemDescMinLevel is the schema descriptor for min_level field.
+	shopitemDescMinLevel := shopitemFields[7].Descriptor()
+	// shopitem.DefaultMinLevel holds the default value on creation for the min_level field.
+	shopitem.DefaultMinLevel = shopitemDescMinLevel.Default.(int)
+	// shopitemDescAsk is the schema descriptor for ask field.
+	shopitemDescAsk := shopitemFields[8].Descriptor()
+	// shopitem.DefaultAsk holds the default value on creation for the ask field.
+	shopitem.DefaultAsk = shopitemDescAsk.Default.(string)
+	// shopitem.AskValidator is a validator for the "ask" field. It is called by the builders before save.
+	shopitem.AskValidator = shopitemDescAsk.Validators[0].(func(string) error)
+	// shopitemDescSold is the schema descriptor for sold field.
+	shopitemDescSold := shopitemFields[9].Descriptor()
+	// shopitem.DefaultSold holds the default value on creation for the sold field.
+	shopitem.DefaultSold = shopitemDescSold.Default.(int)
+	// shopitemDescOff is the schema descriptor for off field.
+	shopitemDescOff := shopitemFields[10].Descriptor()
+	// shopitem.DefaultOff holds the default value on creation for the off field.
+	shopitem.DefaultOff = shopitemDescOff.Default.(bool)
+	// shopitemDescCreatedAt is the schema descriptor for created_at field.
+	shopitemDescCreatedAt := shopitemFields[11].Descriptor()
+	// shopitem.DefaultCreatedAt holds the default value on creation for the created_at field.
+	shopitem.DefaultCreatedAt = shopitemDescCreatedAt.Default.(func() time.Time)
+	shoporderFields := schema.ShopOrder{}.Fields()
+	_ = shoporderFields
+	// shoporderDescKey is the schema descriptor for key field.
+	shoporderDescKey := shoporderFields[2].Descriptor()
+	// shoporder.KeyValidator is a validator for the "key" field. It is called by the builders before save.
+	shoporder.KeyValidator = func() func(string) error {
+		validators := shoporderDescKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(key string) error {
+			for _, fn := range fns {
+				if err := fn(key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// shoporderDescName is the schema descriptor for name field.
+	shoporderDescName := shoporderFields[4].Descriptor()
+	// shoporder.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	shoporder.NameValidator = func() func(string) error {
+		validators := shoporderDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// shoporderDescBadge is the schema descriptor for badge field.
+	shoporderDescBadge := shoporderFields[6].Descriptor()
+	// shoporder.DefaultBadge holds the default value on creation for the badge field.
+	shoporder.DefaultBadge = shoporderDescBadge.Default.(int)
+	// shoporderDescCode is the schema descriptor for code field.
+	shoporderDescCode := shoporderFields[7].Descriptor()
+	// shoporder.DefaultCode holds the default value on creation for the code field.
+	shoporder.DefaultCode = shoporderDescCode.Default.(string)
+	// shoporder.CodeValidator is a validator for the "code" field. It is called by the builders before save.
+	shoporder.CodeValidator = shoporderDescCode.Validators[0].(func(string) error)
+	// shoporderDescInput is the schema descriptor for input field.
+	shoporderDescInput := shoporderFields[8].Descriptor()
+	// shoporder.DefaultInput holds the default value on creation for the input field.
+	shoporder.DefaultInput = shoporderDescInput.Default.(string)
+	// shoporder.InputValidator is a validator for the "input" field. It is called by the builders before save.
+	shoporder.InputValidator = shoporderDescInput.Validators[0].(func(string) error)
+	// shoporderDescReply is the schema descriptor for reply field.
+	shoporderDescReply := shoporderFields[10].Descriptor()
+	// shoporder.DefaultReply holds the default value on creation for the reply field.
+	shoporder.DefaultReply = shoporderDescReply.Default.(string)
+	// shoporder.ReplyValidator is a validator for the "reply" field. It is called by the builders before save.
+	shoporder.ReplyValidator = shoporderDescReply.Validators[0].(func(string) error)
+	// shoporderDescUnseen is the schema descriptor for unseen field.
+	shoporderDescUnseen := shoporderFields[13].Descriptor()
+	// shoporder.DefaultUnseen holds the default value on creation for the unseen field.
+	shoporder.DefaultUnseen = shoporderDescUnseen.Default.(bool)
+	// shoporderDescCreatedAt is the schema descriptor for created_at field.
+	shoporderDescCreatedAt := shoporderFields[14].Descriptor()
+	// shoporder.DefaultCreatedAt holds the default value on creation for the created_at field.
+	shoporder.DefaultCreatedAt = shoporderDescCreatedAt.Default.(func() time.Time)
 	sitebadgeFields := schema.SiteBadge{}.Fields()
 	_ = sitebadgeFields
 	// sitebadgeDescName is the schema descriptor for name field.

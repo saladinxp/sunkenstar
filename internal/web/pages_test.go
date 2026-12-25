@@ -27,7 +27,7 @@ func TestAdminMenu(t *testing.T) {
 		return urls
 	}
 	kinds := links(html, "side-links") // 窄屏的那一份只有大类
-	if len(kinds) != 8 {               // 再多就又是一长条了
+	if len(kinds) != 9 {               // 再多就又是一长条了
 		t.Fatalf("左边有 %d 类：%v", len(kinds), kinds)
 	}
 	of := map[string]string{} // 每一页在哪一类
@@ -46,7 +46,7 @@ func TestAdminMenu(t *testing.T) {
 		}
 		pages = append(pages, tabs...)
 	}
-	if len(pages) != 34 || len(of) != 34 {
+	if len(pages) != 36 || len(of) != 36 {
 		t.Fatalf("一共有 %d 页：%v", len(pages), pages)
 	}
 	for _, p := range pages {
@@ -91,7 +91,7 @@ func TestAdminFind(t *testing.T) {
 	res, html := e.do(admin, "GET", "/admin/find", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "全部功能", html, "<html", "发帖规则", `<a href="/admin/captcha">`, `<a href="/admin/api">`)
-	if n := strings.Count(html, "<small>"); n != 34 {
+	if n := strings.Count(html, "<small>"); n != 36 {
 		t.Errorf("全部功能列了 %d 页", n)
 	}
 	for q, want := range map[string]string{

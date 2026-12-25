@@ -316,6 +316,8 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
 		d.At, d.Notice = "twofactor", "2fa.recovery_used"
 	case q.Get("device") == "out":
 		d.At, d.Notice = "devices", "device.out_done"
+	case q.Get("app") == "out":
+		d.At, d.Notice = "apps", "grant.dropped"
 	case q.Get("device") == "others":
 		d.At, d.Notice = "devices", "device.others_done"
 	case q.Get("dm") == "1":
@@ -377,6 +379,10 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 	}
 	if x := currentSession(ctx); x != nil {
 		d.Device = x.ID
+	}
+	if d.Grants, err = s.svc.Grants(ctx, u.ID); err != nil {
+		s.serverError(w, r, err)
+		return
 	}
 	if s.mailer() != nil {
 		set, err := s.svc.MailNotes(ctx)

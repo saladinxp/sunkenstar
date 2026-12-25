@@ -39,6 +39,10 @@ import (
 	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
+	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcoin"
+	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
@@ -80,6 +84,9 @@ import (
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
+	"sunkenstar/internal/ent/shopcode"
+	"sunkenstar/internal/ent/shopitem"
+	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
@@ -114,6 +121,10 @@ var entityTables = map[string]string{
 	ent.TypeAICheck:      aicheck.Table,
 	ent.TypeAPIToken:     apitoken.Table,
 	ent.TypeAnonAlias:    anonalias.Table,
+	ent.TypeApp:          app.Table,
+	ent.TypeAppCoin:      appcoin.Table,
+	ent.TypeAppGrant:     appgrant.Table,
+	ent.TypeAppNote:      appnote.Table,
 	ent.TypeAttachment:   attachment.Table,
 	ent.TypeBoard:        board.Table,
 	ent.TypeBookmark:     bookmark.Table,
@@ -155,6 +166,9 @@ var entityTables = map[string]string{
 	ent.TypeSection:      section.Table,
 	ent.TypeSession:      session.Table,
 	ent.TypeSetting:      setting.Table,
+	ent.TypeShopCode:     shopcode.Table,
+	ent.TypeShopItem:     shopitem.Table,
+	ent.TypeShopOrder:    shoporder.Table,
 	ent.TypeSiteBadge:    sitebadge.Table,
 	ent.TypeThread:       thread.Table,
 	ent.TypeThreadRead:   threadread.Table,

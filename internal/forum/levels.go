@@ -268,6 +268,8 @@ func (s *Service) Checkin(ctx context.Context, u *ent.User) (CheckinResult, erro
 		}
 		res = CheckinResult{Exp: exp, Streak: streak, Total: after.CheckinTotal, Level: LevelOf(after.Exp), Coins: pts.CheckinCoins(streak) + lv, Balance: bal}
 		res.LevelUp = res.Level.N > LevelOf(cur.Exp).N
+		s.tell(tx, HookCheckin, Event{Users: []int{u.ID}, N: streak})
+		s.tellLevel(tx, u.ID, cur.Exp, after.Exp)
 		u.Exp, u.CheckinDay, u.CheckinStreak, u.CheckinTotal = after.Exp, after.CheckinDay, after.CheckinStreak, after.CheckinTotal
 		u.Coins = bal
 		return nil
@@ -320,6 +322,7 @@ func (s *Service) addExp(ctx context.Context, tx *ent.Tx, userID int, reason exp
 	if err != nil || amount <= 0 {
 		return err
 	}
+	s.tellLevel(tx, userID, after.Exp-amount, after.Exp)
 	_, err = s.levelCoins(ctx, tx, userID, after.Exp, now) // 升级了就发星砂
 	return err
 }

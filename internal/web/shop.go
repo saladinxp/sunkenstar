@@ -1,0 +1,375 @@
+package web
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"sunkenstar/internal/auth"
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/web/views"
+)
+
+// ---- 官方插件 ----
+
+// pluginOn 表示官方插件 key 开着。读不到设置时当作没开。
+func (s *Server) pluginOn(ctx context.Context, key string) bool {
+	on, err := s.svc.PluginOn(ctx, key)
+	if err != nil {
+		s.log.Warn("读插件的开关失败", "plugin", key, "err", err)
+	}
+	return on
+}
+
+func (s *Server) pluginsAdmin(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	d := views.PluginsData{At: r.URL.Query().Get("at")}
+	switch r.URL.Query().Get("done") {
+	case "on":
+		d.Msg = i18n.T(ctx, "plugin.done_on")
+	case "off":
+		d.Msg = i18n.T(ctx, "plugin.done_off")
+	}
+	for _, k := range forum.Plugins {
+		row := views.PluginRow{Key: k, On: s.pluginOn(ctx, k)}
+		if k == forum.PluginShop {
+			row.URL = "/admin/plugins/shop"
+			n, err := s.svc.ShopWaiting(ctx)
+			if err != nil {
+				s.serverError(w, r, err)
+				return
+			}
+			if n > 0 {
+				row.Todo = i18n.T(ctx, "shop.waiting", n)
+			}
+		}
+		d.Rows = append(d.Rows, row)
+	}
+	s.render(w, r, http.StatusOK, views.PluginsPage(s.page(r, i18n.T(ctx, "plugin.heading")), d))
+}
+
+// pluginToggle 打开或者关掉一个官方插件 POST /admin/plugins/{key}/toggle（on=1 是打开）。
+func (s *Server) pluginToggle(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	u, key, on := currentUser(r.Context()), r.PathValue("key"), r.PostFormValue("on") == "1"
+	if err := s.svc.SetPlugin(r.Context(), u, key, on); err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	s.log.Info("管理员打开或者关掉了官方插件", "user", u.Username, "plugin", key, "on", on)
+	done := "off"
+	if on {
+		done = "on"
+	}
+	redirect(w, r, "/admin/plugins?done="+done+"&at="+key+"#plugin-"+key)
+}
+
+// ---- 星砂商城：会员 ----
+
+func (s *Server) shop(w http.ResponseWriter, r *http.Request) {
+	s.renderShop(w, r, http.StatusOK, func(*views.ShopData) {})
+}
+
+func (s *Server) renderShop(w http.ResponseWriter, r *http.Request, status int, fill func(*views.ShopData)) {
+	ctx := r.Context()
+	if !s.pluginOn(ctx, forum.PluginShop) {
+		s.notFound(w, r)
+		return
+	}
+	d := views.ShopData{Have: map[int]bool{}}
+	var err error
+	if d.Rows, err = s.svc.ShopItems(ctx, false); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if u := currentUser(ctx); u != nil {
+		if d.Owned, err = s.svc.ShopOwned(ctx, u.ID); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		mine, err := s.svc.UserBadges(ctx, u.ID)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		for _, row := range d.Rows {
+			for _, b := range mine {
+				if row.Emblem.Site > 0 && b.Site == row.Emblem.Site {
+					d.Have[row.ID] = true
+				}
+			}
+		}
+		d.Key, _ = auth.NewToken()
+		d.Key = d.Key[:min(len(d.Key), 24)]
+		if s.svc.NeedsVerify(u) {
+			d.Reason = i18n.T(ctx, "shop.verify")
+		}
+	}
+	fill(&d)
+	p := s.page(r, i18n.T(ctx, "nav.shop"))
+	p.Canonical = "/shop"
+	s.render(w, r, status, views.ShopPage(p, d))
+}
+
+// shopBuy 换一件 POST /shop/{id}。换好了去"我换过的"，兑换码在那里。
+func (s *Server) shopBuy(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	u, input := currentUser(ctx), r.PostFormValue("input")
+	o, err := s.svc.BuyShopItem(ctx, u, id, input, r.PostFormValue("key"))
+	if err == nil {
+		s.log.Info("会员在商城换了东西", "user", u.Username, "order", o.ID, "item", o.Name, "price", o.Price)
+		redirect(w, r, "/shop/orders?ok="+strconv.Itoa(o.ID)+"#o"+strconv.Itoa(o.ID))
+		return
+	}
+	var fe forum.FormError
+	msg := ""
+	switch {
+	case errors.As(err, &fe):
+		msg = i18n.T(ctx, fe["input"])
+	case errors.Is(err, forum.ErrShopGone):
+		msg = i18n.T(ctx, "shop.err_gone")
+	case errors.Is(err, forum.ErrShopLimit):
+		msg = i18n.T(ctx, "shop.err_enough")
+	case errors.Is(err, forum.ErrShopHave):
+		msg = i18n.T(ctx, "shop.err_have")
+	case errors.Is(err, forum.ErrShopLevel):
+		msg = i18n.T(ctx, "shop.err_level")
+	case errors.Is(err, forum.ErrCoins):
+		msg = i18n.T(ctx, "tip.poor")
+	default:
+		s.handleErr(w, r, err)
+		return
+	}
+	s.renderShop(w, r, http.StatusUnprocessableEntity, func(d *views.ShopData) { d.At, d.Err, d.Input = id, msg, input })
+}
+
+func (s *Server) shopOrders(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	if !s.pluginOn(ctx, forum.PluginShop) {
+		s.notFound(w, r)
+		return
+	}
+	q, u := r.URL.Query(), currentUser(ctx)
+	d := views.ShopOrdersData{Page: max(atoi(q.Get("page"), 1), 1), At: atoi(q.Get("ok"), 0)}
+	var err error
+	if d.Rows, d.More, err = s.svc.ShopOrdersOf(ctx, u.ID, d.Page); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store") // 有兑换码
+	s.render(w, r, http.StatusOK, views.ShopOrdersPage(s.page(r, i18n.T(ctx, "shop.mine")), d))
+}
+
+// ---- 星砂商城：后台 ----
+
+func (s *Server) shopAdmin(w http.ResponseWriter, r *http.Request) {
+	s.renderShopAdmin(w, r, http.StatusOK, func(d *views.ShopAdminData) {
+		q := r.URL.Query()
+		d.At = atoi(q.Get("item"), 0)
+		switch n := atoi(q.Get("n"), 0); q.Get("done") {
+		case "save":
+			d.Msg = i18n.T(r.Context(), "settings.saved")
+			if n > 0 {
+				d.Msg = i18n.T(r.Context(), "shop.codes_added", n)
+			}
+		case "clear":
+			d.Msg = i18n.T(r.Context(), "shop.cleared", n)
+		case "deleted":
+			d.Msg = i18n.T(r.Context(), "shop.deleted")
+		}
+	})
+}
+
+func (s *Server) renderShopAdmin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.ShopAdminData)) {
+	ctx := r.Context()
+	d := views.ShopAdminData{On: s.pluginOn(ctx, forum.PluginShop)}
+	var err error
+	if d.Rows, err = s.svc.ShopItems(ctx, true); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Badges, err = s.svc.SiteBadges(ctx); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Waiting, err = s.svc.ShopWaiting(ctx); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	fill(&d)
+	s.render(w, r, status, views.ShopAdminPage(s.page(r, i18n.T(ctx, "plugin.shop")), d))
+}
+
+// shopInput 是表单里填的。数字框空着是不限；填得不像数字的当成 -9，交给 forum 包去说不对。
+func shopInput(r *http.Request) forum.ShopInput {
+	num := func(name string, blank int) int {
+		v := strings.TrimSpace(r.PostFormValue(name))
+		if v == "" {
+			return blank
+		}
+		return max(atoi(v, -9), -9)
+	}
+	in := forum.ShopInput{
+		Kind: r.PostFormValue("kind"), Name: r.PostFormValue("name"), About: r.PostFormValue("about"), Ask: r.PostFormValue("ask"),
+		Badge: num("badge", 0), Price: num("price", 0), Stock: num("stock", -1), PerUser: num("per_user", 0), MinLevel: num("min_level", 0),
+		Codes: r.PostFormValue("codes"),
+	}
+	if in.Stock == -1 && strings.TrimSpace(r.PostFormValue("stock")) != "" {
+		in.Stock = -9 // 自己填了个 -1，也不对
+	}
+	return in
+}
+
+func (s *Server) shopSave(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	id := 0
+	if r.PathValue("id") != "" {
+		var ok bool
+		if id, ok = pathID(r); !ok {
+			s.notFound(w, r)
+			return
+		}
+	}
+	u, in := currentUser(ctx), shopInput(r)
+	it, n, err := s.svc.SaveShopItem(ctx, u, id, in)
+	var fe forum.FormError
+	if errors.As(err, &fe) {
+		s.renderShopAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.ShopAdminData) {
+			for _, row := range d.Rows {
+				if row.ID == id {
+					in.Kind = string(row.Kind)
+				}
+			}
+			d.At, d.In, d.Errors = id, in, fe
+		})
+		return
+	}
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	s.log.Info("管理员上架或者改了商城的东西", "user", u.Username, "item", it.Name, "price", it.Price, "codes", n)
+	x := strconv.Itoa(it.ID)
+	redirect(w, r, "/admin/plugins/shop?done=save&item="+x+"&n="+strconv.Itoa(n)+"#item-"+x)
+}
+
+// shopItemDo 是卡片上的几个按钮 POST /admin/plugins/shop/items/{id}/{do}：上架下架、清掉没发出去的码、删掉。
+func (s *Server) shopItemDo(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	u, do, x := currentUser(ctx), r.PathValue("do"), strconv.Itoa(id)
+	to, n := "/admin/plugins/shop?done=save&item="+x+"#item-"+x, 0
+	var it *ent.ShopItem
+	var err error
+	switch do {
+	case "toggle":
+		if it, err = s.svc.DB().ShopItem.Get(ctx, id); err == nil {
+			_, err = s.svc.SetShopItemOff(ctx, u, id, !it.Off)
+		}
+	case "clear":
+		n, err = s.svc.ClearShopCodes(ctx, u, id)
+		to = "/admin/plugins/shop?done=clear&item=" + x + "&n=" + strconv.Itoa(n) + "#item-" + x
+	case "delete":
+		_, err = s.svc.DeleteShopItem(ctx, u, id)
+		to = "/admin/plugins/shop?done=deleted"
+	default:
+		err = forum.ErrNotFound
+	}
+	if err != nil {
+		s.handleErr(w, r, err)
+		return
+	}
+	s.log.Info("管理员动了商城的东西", "user", u.Username, "item", id, "do", do, "codes", n)
+	redirect(w, r, to)
+}
+
+func (s *Server) shopOrdersAdmin(w http.ResponseWriter, r *http.Request) {
+	s.renderShopOrders(w, r, http.StatusOK, func(d *views.ShopOrdersData) {
+		switch r.URL.Query().Get("done") {
+		case "done":
+			d.Msg = i18n.T(r.Context(), "shop.done_done")
+		case "refund":
+			d.Msg = i18n.T(r.Context(), "shop.done_refund")
+		}
+	})
+}
+
+func (s *Server) renderShopOrders(w http.ResponseWriter, r *http.Request, status int, fill func(*views.ShopOrdersData)) {
+	w.Header().Set("Cache-Control", "no-store") // 有兑换码和会员填的地址
+	ctx, q := r.Context(), r.URL.Query()
+	d := views.ShopOrdersData{Page: max(atoi(q.Get("page"), 1), 1), All: q.Get("all") == "1"}
+	var err error
+	if d.Rows, d.More, err = s.svc.ShopOrders(ctx, !d.All, d.Page); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	n, err := s.svc.ShopWaiting(ctx)
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	fill(&d)
+	s.render(w, r, status, views.ShopOrdersAdminPage(s.page(r, i18n.T(ctx, "plugin.shop")), d, n))
+}
+
+// shopOrderDo 处理一单 POST /admin/plugins/shop/orders/{id}（do=done 处理好了，do=refund 退掉）。
+func (s *Server) shopOrderDo(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	if !s.parseForm(w, r) {
+		return
+	}
+	ctx := r.Context()
+	u, do, reply := currentUser(ctx), r.PostFormValue("do"), r.PostFormValue("reply")
+	var o *ent.ShopOrder
+	var err error
+	switch do {
+	case "done":
+		o, err = s.svc.FinishShopOrder(ctx, u, id, reply)
+	case "refund":
+		o, err = s.svc.RefundShopOrder(ctx, u, id, reply)
+	default:
+		err = forum.ErrNotFound
+	}
+	var fe forum.FormError
+	msg := ""
+	switch {
+	case errors.As(err, &fe):
+		msg = i18n.T(ctx, fe["reply"])
+	case errors.Is(err, forum.ErrShopDone):
+		msg = i18n.T(ctx, "shop.err_done")
+	case err != nil:
+		s.handleErr(w, r, err)
+		return
+	}
+	if msg != "" {
+		s.renderShopOrders(w, r, http.StatusUnprocessableEntity, func(d *views.ShopOrdersData) { d.At, d.Err, d.Text = id, msg, reply })
+		return
+	}
+	s.log.Info("管理员处理了商城的一单", "user", u.Username, "order", id, "item", o.Name, "do", do)
+	redirect(w, r, "/admin/plugins/shop/orders?done="+do)
+}

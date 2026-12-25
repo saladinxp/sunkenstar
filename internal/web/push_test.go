@@ -194,7 +194,7 @@ func TestPush(t *testing.T) {
 	if b := v["b"].(string); !strings.HasPrefix(b, "猫 <b>粮</b> 怎么选\n买贵的") || strings.Contains(b, "便宜") {
 		t.Fatalf("正文要有帖子标题和说了什么，剧透盖住：%q", b)
 	}
-	if u := v["u"].(string); !strings.HasPrefix(u, "/") || !strings.Contains(u, strconv.Itoa(id)) || v["n"] != 1.0 || !strings.HasPrefix(v["i"].(string), "/site/app-192.png?v=") {
+	if u := v["u"].(string); !strings.HasPrefix(u, "/") || !strings.Contains(u, strconv.Itoa(id)) || v["n"] != onIcon(t, e, "阿猫") || !strings.HasPrefix(v["i"].(string), "/site/app-192.png?v=") {
 		t.Fatalf("%v", v)
 	}
 	phone.none("只推一次")
@@ -202,7 +202,7 @@ func TestPush(t *testing.T) {
 	// 私信只说是谁，不带内容
 	e.do(dog, "POST", "/messages/"+url.PathEscape("阿猫"), url.Values{"body": {"这句话不能出现在锁屏上"}}, nil)
 	v = phone.next("私信")
-	if b, _ := json.Marshal(v); strings.Contains(string(b), "锁屏") || v["t"] != "小狗子 给你发了私信" || v["u"] != "/messages/"+url.PathEscape("小狗子") || v["n"] != 2.0 {
+	if b, _ := json.Marshal(v); strings.Contains(string(b), "锁屏") || v["t"] != "小狗子 给你发了私信" || v["u"] != "/messages/"+url.PathEscape("小狗子") || v["n"] != onIcon(t, e, "阿猫") {
 		t.Fatalf("%v", v)
 	}
 
@@ -259,6 +259,21 @@ func TestPush(t *testing.T) {
 	phone.none("退出登录以后")
 }
 
+// onIcon 是装到桌面以后图标上该有的数字：铃铛加信封，跟打开网页看到的一样（新勋章也算）。
+func onIcon(t *testing.T, e *env, name string) float64 {
+	t.Helper()
+	ctx, u := context.Background(), mustUser(t, e, name)
+	bell, err := e.svc.BellCount(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dms, err := e.svc.DMUnread(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return float64(bell + dms)
+}
+
 // 几件事挤在一起合成一条，每台设备都收到，字是那台设备开的时候的语言。
 func TestPushMany(t *testing.T) {
 	e := newEnv(t)
@@ -273,7 +288,7 @@ func TestPushMany(t *testing.T) {
 		e.do(dog, "POST", "/t/"+strconv.Itoa(id)+"/reply", url.Values{"body": {b}}, nil)
 	}
 	v := phone.next("合成一条")
-	if v["t"] != "沉星：4 条新消息" || strings.Count(v["b"].(string), "\n") != 2 || v["u"] != "/notifications" || v["n"] != 4.0 {
+	if v["t"] != "沉星：4 条新消息" || strings.Count(v["b"].(string), "\n") != 2 || v["u"] != "/notifications" || v["n"] != onIcon(t, e, "阿猫") {
 		t.Fatalf("%v", v)
 	}
 	if v = laptop.next("另一台"); v["t"] != "SunkenStar: 4 new" {

@@ -19,7 +19,8 @@ import (
 
 // 接口能做的事，一行一件。加一件只要在这里加一行：REST 接口、说明书和 MCP 工具都跟着有。
 //
-// 故意没有的：用户资料和密码、设置、备份、升级、封禁、星砂。令牌丢了最多动到帖子和版块，拿不走账号，也停不了站。
+// API 令牌故意没有的：用户资料和密码、设置、备份、升级、封禁、星砂。令牌丢了最多动到帖子和版块，拿不走账号，也停不了站。
+// 会员和星砂只有外接应用能碰，要管理员一样一样勾，见 api_members.go。
 
 var (
 	pThread = apiParam{name: "thread_id", kind: kindInt, required: true, doc: bi{"主题编号，就是帖子地址 /t/ 后面的数字", "Thread ID: the number after /t/ in its address"}}
@@ -354,6 +355,7 @@ type meJSON struct {
 	ExpiresAt *time.Time `json:"expires_at"`
 	Site      string     `json:"site"`
 	URL       string     `json:"url"`
+	App       *appJSON   `json:"app,omitempty"` // 来的是外接应用时才有
 }
 
 type sectionJSON struct {
@@ -636,7 +638,7 @@ func apiWhoami(s *Server, c *apiCall) (any, error) {
 	}
 	return meJSON{
 		User: c.me.Username, Role: string(c.me.Role), Token: c.tok.Name, PostsAs: c.as.Username, Scopes: scopes, ExpiresAt: c.tok.ExpiresAt,
-		Site: s.siteName(c.r), URL: s.absURL(c.r, "/"),
+		Site: s.siteName(c.r), URL: s.absURL(c.r, "/"), App: appOf(c.app),
 	}, nil
 }
 

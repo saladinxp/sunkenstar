@@ -311,6 +311,7 @@ func (s *Service) accept(ctx context.Context, tx *ent.Tx, actor *ent.User, t *en
 	if err != nil {
 		return nil, err
 	}
+	s.tell(tx, HookAccept, Event{ThreadID: t.ID, Floor: p.Floor, ActorID: actor.ID})
 	if p.AuthorID != actor.ID && p.AuthorID != t.AuthorID {
 		if err := s.helpNotify(ctx, tx, p.AuthorID, actor.ID, p.ID, notification.KindAccepted, now); err != nil {
 			return nil, err

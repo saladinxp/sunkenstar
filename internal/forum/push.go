@@ -9,6 +9,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/pushsub"
@@ -184,6 +185,7 @@ func (s *Service) PushSubs(ctx context.Context, users []int) (map[int][]*ent.Pus
 type PushNews struct {
 	Items  []*ent.Notification // 新的在前，最多 pushItems 条，带着触发的人、楼层和主题
 	Chats  []*ent.User         // 新发来私信的人，最多 pushItems 个
+	Apps   []*ent.AppNote      // 应用发来的，新的在前，最多 pushItems 条，带着是哪个应用
 	Total  int                 // 一共几件新的
 	Unread int                 // 铃铛和信封上一共有多少没看的
 	Mark   PushMark            // 推到哪了，下次从这以后算
@@ -193,6 +195,7 @@ type PushNews struct {
 type PushMark struct {
 	Note int
 	Chat time.Time
+	App  int
 }
 
 // PushNews 看 userID 从 since 起、last 以后有什么还没看的，没有返回 nil。封禁、注销了的人没有。
@@ -242,10 +245,22 @@ func (s *Service) PushNews(ctx context.Context, userID int, since time.Time, las
 		}
 		out.Chats = append(out.Chats, peer)
 	}
+	apps := s.db.AppNote.Query().Where(appnote.UserID(userID), appnote.ReadAtIsNil(), appnote.CreatedAtGTE(since), appnote.IDGT(last.App))
+	n, err := apps.Clone().Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if n > 0 {
+		out.Total += n
+		if out.Apps, err = apps.WithApp().Order(appnote.ByID(entsql.OrderDesc())).Limit(pushItems).All(ctx); err != nil {
+			return nil, err
+		}
+		out.Mark.App = out.Apps[0].ID
+	}
 	if out.Total == 0 {
 		return nil, nil
 	}
-	if out.Unread, err = s.UnreadCount(ctx, userID); err != nil {
+	if out.Unread, err = s.BellCount(ctx, userID); err != nil {
 		return nil, err
 	}
 	dms, err := s.DMUnread(ctx, userID)

@@ -10,6 +10,10 @@ import (
 	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
+	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcoin"
+	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
@@ -50,6 +54,9 @@ import (
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
+	"sunkenstar/internal/ent/shopcode"
+	"sunkenstar/internal/ent/shopitem"
+	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
@@ -133,6 +140,10 @@ func checkColumn(t, c string) error {
 			aicheck.Table:      aicheck.ValidColumn,
 			apitoken.Table:     apitoken.ValidColumn,
 			anonalias.Table:    anonalias.ValidColumn,
+			app.Table:          app.ValidColumn,
+			appcoin.Table:      appcoin.ValidColumn,
+			appgrant.Table:     appgrant.ValidColumn,
+			appnote.Table:      appnote.ValidColumn,
 			attachment.Table:   attachment.ValidColumn,
 			block.Table:        block.ValidColumn,
 			board.Table:        board.ValidColumn,
@@ -173,6 +184,9 @@ func checkColumn(t, c string) error {
 			section.Table:      section.ValidColumn,
 			session.Table:      session.ValidColumn,
 			setting.Table:      setting.ValidColumn,
+			shopcode.Table:     shopcode.ValidColumn,
+			shopitem.Table:     shopitem.ValidColumn,
+			shoporder.Table:    shoporder.ValidColumn,
 			sitebadge.Table:    sitebadge.ValidColumn,
 			thread.Table:       thread.ValidColumn,
 			threadread.Table:   threadread.ValidColumn,

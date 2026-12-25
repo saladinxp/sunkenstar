@@ -171,6 +171,18 @@ const (
 	EdgeMailNote = "mail_note"
 	// EdgeDigest holds the string denoting the digest edge name in mutations.
 	EdgeDigest = "digest"
+	// EdgeApps holds the string denoting the apps edge name in mutations.
+	EdgeApps = "apps"
+	// EdgePosterApps holds the string denoting the poster_apps edge name in mutations.
+	EdgePosterApps = "poster_apps"
+	// EdgeAppGrants holds the string denoting the app_grants edge name in mutations.
+	EdgeAppGrants = "app_grants"
+	// EdgeAppCoins holds the string denoting the app_coins edge name in mutations.
+	EdgeAppCoins = "app_coins"
+	// EdgeAppNotes holds the string denoting the app_notes edge name in mutations.
+	EdgeAppNotes = "app_notes"
+	// EdgeShopOrders holds the string denoting the shop_orders edge name in mutations.
+	EdgeShopOrders = "shop_orders"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -495,6 +507,48 @@ const (
 	DigestInverseTable = "digests"
 	// DigestColumn is the table column denoting the digest relation/edge.
 	DigestColumn = "user_id"
+	// AppsTable is the table that holds the apps relation/edge.
+	AppsTable = "apps"
+	// AppsInverseTable is the table name for the App entity.
+	// It exists in this package in order to avoid circular dependency with the "app" package.
+	AppsInverseTable = "apps"
+	// AppsColumn is the table column denoting the apps relation/edge.
+	AppsColumn = "user_id"
+	// PosterAppsTable is the table that holds the poster_apps relation/edge.
+	PosterAppsTable = "apps"
+	// PosterAppsInverseTable is the table name for the App entity.
+	// It exists in this package in order to avoid circular dependency with the "app" package.
+	PosterAppsInverseTable = "apps"
+	// PosterAppsColumn is the table column denoting the poster_apps relation/edge.
+	PosterAppsColumn = "poster_id"
+	// AppGrantsTable is the table that holds the app_grants relation/edge.
+	AppGrantsTable = "app_grants"
+	// AppGrantsInverseTable is the table name for the AppGrant entity.
+	// It exists in this package in order to avoid circular dependency with the "appgrant" package.
+	AppGrantsInverseTable = "app_grants"
+	// AppGrantsColumn is the table column denoting the app_grants relation/edge.
+	AppGrantsColumn = "user_id"
+	// AppCoinsTable is the table that holds the app_coins relation/edge.
+	AppCoinsTable = "app_coins"
+	// AppCoinsInverseTable is the table name for the AppCoin entity.
+	// It exists in this package in order to avoid circular dependency with the "appcoin" package.
+	AppCoinsInverseTable = "app_coins"
+	// AppCoinsColumn is the table column denoting the app_coins relation/edge.
+	AppCoinsColumn = "user_id"
+	// AppNotesTable is the table that holds the app_notes relation/edge.
+	AppNotesTable = "app_notes"
+	// AppNotesInverseTable is the table name for the AppNote entity.
+	// It exists in this package in order to avoid circular dependency with the "appnote" package.
+	AppNotesInverseTable = "app_notes"
+	// AppNotesColumn is the table column denoting the app_notes relation/edge.
+	AppNotesColumn = "user_id"
+	// ShopOrdersTable is the table that holds the shop_orders relation/edge.
+	ShopOrdersTable = "shop_orders"
+	// ShopOrdersInverseTable is the table name for the ShopOrder entity.
+	// It exists in this package in order to avoid circular dependency with the "shoporder" package.
+	ShopOrdersInverseTable = "shop_orders"
+	// ShopOrdersColumn is the table column denoting the shop_orders relation/edge.
+	ShopOrdersColumn = "user_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -1447,6 +1501,90 @@ func ByDigestField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newDigestStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByAppsCount orders the results by apps count.
+func ByAppsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAppsStep(), opts...)
+	}
+}
+
+// ByApps orders the results by apps terms.
+func ByApps(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAppsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByPosterAppsCount orders the results by poster_apps count.
+func ByPosterAppsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newPosterAppsStep(), opts...)
+	}
+}
+
+// ByPosterApps orders the results by poster_apps terms.
+func ByPosterApps(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPosterAppsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByAppGrantsCount orders the results by app_grants count.
+func ByAppGrantsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAppGrantsStep(), opts...)
+	}
+}
+
+// ByAppGrants orders the results by app_grants terms.
+func ByAppGrants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAppGrantsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByAppCoinsCount orders the results by app_coins count.
+func ByAppCoinsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAppCoinsStep(), opts...)
+	}
+}
+
+// ByAppCoins orders the results by app_coins terms.
+func ByAppCoins(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAppCoinsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByAppNotesCount orders the results by app_notes count.
+func ByAppNotesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAppNotesStep(), opts...)
+	}
+}
+
+// ByAppNotes orders the results by app_notes terms.
+func ByAppNotes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAppNotesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByShopOrdersCount orders the results by shop_orders count.
+func ByShopOrdersCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newShopOrdersStep(), opts...)
+	}
+}
+
+// ByShopOrders orders the results by shop_orders terms.
+func ByShopOrders(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newShopOrdersStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -1767,5 +1905,47 @@ func newDigestStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(DigestInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2O, false, DigestTable, DigestColumn),
+	)
+}
+func newAppsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AppsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AppsTable, AppsColumn),
+	)
+}
+func newPosterAppsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PosterAppsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, PosterAppsTable, PosterAppsColumn),
+	)
+}
+func newAppGrantsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AppGrantsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AppGrantsTable, AppGrantsColumn),
+	)
+}
+func newAppCoinsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AppCoinsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AppCoinsTable, AppCoinsColumn),
+	)
+}
+func newAppNotesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AppNotesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AppNotesTable, AppNotesColumn),
+	)
+}
+func newShopOrdersStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ShopOrdersInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ShopOrdersTable, ShopOrdersColumn),
 	)
 }

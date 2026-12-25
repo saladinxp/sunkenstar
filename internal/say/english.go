@@ -1182,10 +1182,23 @@ var english = map[string]string{
 	"验证了邮箱":        "Email address verified",
 
 	// internal/web/webhooks.go
-	"Webhook：读内容失败": "Webhook: reading content failed",
-	"Webhook 没送到":   "Webhook not delivered",
-	"管理员改了 Webhook": "An admin changed a webhook",
-	"管理员删了 Webhook": "An admin deleted a webhook",
+	"Webhook：读内容失败":  "Webhook: reading content failed",
+	"会员同意了用论坛账号登录应用": "A member allowed an app to sign them in",
+	"查外接应用失败":        "Looking up connected apps failed",
+	"管理员接了一个外接应用":    "An admin connected an app",
+	"管理员改了外接应用":      "An admin changed a connected app",
+	"管理员给外接应用换了密钥":   "An admin replaced the key of a connected app",
+	"管理员停用或者启用了外接应用": "An admin turned a connected app on or off",
+	"管理员删了外接应用":      "An admin removed a connected app",
+	"管理员打开或者关掉了官方插件": "An admin turned an official plugin on or off",
+	"读插件的开关失败":       "Reading a plugin switch failed",
+	"会员在商城换了东西":      "A member bought something in the shop",
+	"管理员上架或者改了商城的东西": "An admin added or changed a shop item",
+	"管理员动了商城的东西":     "An admin changed a shop item",
+	"管理员处理了商城的一单":    "An admin handled a shop order",
+	"Webhook 没送到":    "Webhook not delivered",
+	"管理员改了 Webhook":  "An admin changed a webhook",
+	"管理员删了 Webhook":  "An admin deleted a webhook",
 
 	// internal/web/words.go
 	"改了敏感词表": "The word filter was changed",

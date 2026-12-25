@@ -10,6 +10,9 @@ import (
 	"strings"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/appcoin"
+	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/checkin"
@@ -23,6 +26,7 @@ import (
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
 	"sunkenstar/internal/ent/session"
+	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/twofactor"
@@ -132,6 +136,10 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			func() (int, error) { return tx.HeldPost.Delete().Where(heldpost.AuthorID(id)).Exec(ctx) },
 			func() (int, error) { return tx.MailNote.Delete().Where(mailnote.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.Digest.Delete().Where(digest.UserID(id)).Exec(ctx) },
+			func() (int, error) { return tx.AppNote.Delete().Where(appnote.UserID(id)).Exec(ctx) },
+			func() (int, error) { return tx.AppCoin.Delete().Where(appcoin.UserID(id)).Exec(ctx) },
+			func() (int, error) { return tx.AppGrant.Delete().Where(appgrant.UserID(id)).Exec(ctx) },
+			func() (int, error) { return tx.ShopOrder.Delete().Where(shoporder.UserID(id)).Exec(ctx) },
 		}
 		for _, del := range dels {
 			if _, err := del(); err != nil {

@@ -10,7 +10,7 @@ import (
 )
 
 // notifications 是"我的通知"页。打开这一页不会把通知标为已读：点进楼层、或者点"全部标为已读"才算。
-// 新勋章不一样：第一页顶上列出来，打开就算看过了（铃铛上的数字随之减掉）。
+// 新勋章和应用发来的不一样：第一页顶上列出来，打开就算看过了（铃铛上的数字随之减掉）。
 func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(ctx)
@@ -52,6 +52,22 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
+		if d.Apps, err = s.svc.AppNotesOf(ctx, u.ID, d.Unread); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		if err := s.svc.MarkAppNotesRead(ctx, u.ID); err != nil && !errors.Is(err, db.ErrFrozen) {
+			s.serverError(w, r, err)
+			return
+		}
+		if d.Orders, err = s.svc.UnseenShopOrders(ctx, u.ID); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		if err := s.svc.MarkShopSeen(ctx, u.ID); err != nil && !errors.Is(err, db.ErrFrozen) {
+			s.serverError(w, r, err)
+			return
+		}
 	}
 	s.render(w, r, http.StatusOK, views.NotificationsPage(s.page(r, i18n.T(ctx, "notif.heading")), d))
 }
@@ -63,6 +79,10 @@ const newBadgesMax = 6
 func (s *Server) readAllNotifications(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if _, err := s.svc.MarkAllRead(ctx, currentUser(ctx).ID); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if err := s.svc.MarkAppNotesRead(ctx, currentUser(ctx).ID); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

@@ -139,7 +139,7 @@ func apiErrOf(ctx context.Context, err error) *apiError {
 	case errors.Is(err, db.ErrFrozen):
 		return no(http.StatusServiceUnavailable, "moving", "move.frozen_body")
 	}
-	return nil
+	return apiAppErr(err)
 }
 
 // apiFieldNames 是业务层表单字段和接口参数名字不一样的那几个。
@@ -199,6 +199,7 @@ type apiCall struct {
 	me   *ent.User // 令牌的主人，权限看他的
 	as   *ent.User // 用谁的名字发帖，见 forum.TokenPoster
 	tok  *ent.APIToken
+	app  *ent.App       // 来的是外接应用时才有，这时 tok 是照着它在内存里造的（见 forum.AppToken）
 	args map[string]any // 只有给了的参数，值是 string、int、bool、[]string 里的一种
 }
 
@@ -236,7 +237,10 @@ func (c *apiCall) need(scope string) error {
 func scopeError(ctx context.Context, scopes []string) *apiError {
 	var names []string
 	for _, x := range scopes {
-		names = append(names, i18n.T(ctx, "api.scope."+x))
+		if !slices.Contains(forum.APIScopes, x) && appOfCtx(ctx) == nil {
+			return &apiError{status: http.StatusForbidden, code: "scope", key: "api.err.app_only"}
+		}
+		names = append(names, i18n.T(ctx, views.ScopeKey(x)))
 	}
 	return &apiError{status: http.StatusForbidden, code: "scope", message: i18n.T(ctx, "api.err.scope", strings.Join(names, i18n.T(ctx, "api.or")))}
 }
@@ -350,7 +354,13 @@ func (s *Server) apiAuth(r *http.Request) (*http.Request, *ent.APIToken, *apiErr
 	if tok == "" {
 		return r, nil, &apiError{status: http.StatusUnauthorized, code: "unauthorized", key: "api.err.no_token"}
 	}
+	var a *ent.App
 	x, err := s.svc.APITokenOf(ctx, tok)
+	if err == nil && x == nil {
+		if a, err = s.svc.AppOfKey(ctx, tok); a != nil {
+			x = forum.AppToken(a)
+		}
+	}
 	if err != nil {
 		s.log.Error("查 API 令牌失败", "err", err)
 		return r, nil, &apiError{status: http.StatusInternalServerError, code: "server", key: "error.500.body"}
@@ -361,13 +371,29 @@ func (s *Server) apiAuth(r *http.Request) (*http.Request, *ent.APIToken, *apiErr
 		}
 		return r, nil, &apiError{status: http.StatusUnauthorized, code: "unauthorized", key: "api.err.bad_token"}
 	}
-	if !s.apiLimit.allow("t" + strconv.Itoa(x.ID)) {
+	l := s.apiLimit
+	if a != nil {
+		l = s.appLimit
+	}
+	if !l.allow("t" + strconv.Itoa(x.ID)) {
 		return r, nil, rateError()
 	}
-	if err := s.svc.TouchAPIToken(ctx, x, client(ctx).ip); err != nil && ctx.Err() == nil {
+	if a != nil {
+		err = s.svc.TouchApp(ctx, a, client(ctx).ip)
+		ctx = context.WithValue(ctx, keyApp, a)
+	} else {
+		err = s.svc.TouchAPIToken(ctx, x, client(ctx).ip)
+	}
+	if err != nil && ctx.Err() == nil {
 		s.log.Warn("记录 API 令牌的上次使用失败", "err", err) // 不影响这次调用
 	}
 	return r.WithContext(context.WithValue(ctx, keyUser, x.Edges.User)), x, nil
+}
+
+// appOfCtx 是这次请求来自哪个外接应用，API 令牌来的是 nil。
+func appOfCtx(ctx context.Context) *ent.App {
+	a, _ := ctx.Value(keyApp).(*ent.App)
+	return a
 }
 
 func rateError() *apiError {
@@ -378,7 +404,7 @@ func rateError() *apiError {
 // 返回要给对方的东西和状态码。
 func (s *Server) apiDo(r *http.Request, tok *ent.APIToken, op *apiOp, raw map[string]any) (any, int, *apiError) {
 	ctx := r.Context()
-	c := &apiCall{ctx: ctx, r: r, me: tok.Edges.User, as: forum.TokenPoster(tok), tok: tok}
+	c := &apiCall{ctx: ctx, r: r, me: tok.Edges.User, as: forum.TokenPoster(tok), tok: tok, app: appOfCtx(ctx)}
 	if len(op.scopes) > 0 && !slices.ContainsFunc(op.scopes, c.may) {
 		return nil, 0, scopeError(ctx, op.scopes)
 	}

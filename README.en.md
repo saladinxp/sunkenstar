@@ -34,7 +34,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 - [Backups](#backups)
 - [Moving to another database or server](#moving-to-another-database-or-server)
 - [Importing from Discuz, phpBB or Flarum](#importing-from-discuz-phpbb-or-flarum)
-- [API, MCP and webhooks](#api-mcp-and-webhooks)
+- [API, connected apps, MCP and webhooks](#api-connected-apps-mcp-and-webhooks)
 - [Development](#development)
 - [License](#license)
 
@@ -56,7 +56,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 
 **Keeping people around**
 
-- Daily check-ins, 20 levels, 17 built-in badges plus your own, avatar frames, leaderboards and a topic of the day. The currency, stardust, is only earned on the site; it can't be bought or cashed out.
+- Daily check-ins, 20 levels, 17 built-in badges plus your own, avatar frames, leaderboards and a topic of the day. The currency, stardust, is only earned on the site; it can't be bought or cashed out. Turn on the optional shop and members can spend it on badges, redeem codes or things you hand out yourself.
 
 **Running it**
 
@@ -322,16 +322,17 @@ Start the forum (or restart it if it was waiting in the wizard) and sign in with
 
 With Docker Compose, [run it in the container](#running-commands). If the old database is on the host, use the host's address on the Docker network instead of `127.0.0.1`. [All options, in Chinese](README.md#从其他论坛导入).
 
-## API, MCP and webhooks
+## API, connected apps, MCP and webhooks
 
 - **API tokens.** Create one in the admin panel and choose what it may do: manage boards, post, or moderate. It can't reach passwords, bans, site settings or backups. The API reference is on your own forum at `/api/v1`.
+- **Connected apps.** Programs that deal with members, such as a lucky draw or a sync bot, run on their own server and talk to the forum with a key. Members can sign in to them with their forum account (standard OAuth 2.0), and the app can change stardust, give badges, send notifications or mute people, limited to what you tick. Taking stardust, sending notifications and seeing an email address also need the member's consent. There is a runnable sample in [`examples/lucky-draw`](examples/lucky-draw).
 - **MCP.** AI tools can connect to `/api/mcp` with the same token. For Claude Code:
 
   ```bash
   claude mcp add --transport http sunkenstar https://forum.example.com/api/mcp --header "Authorization: Bearer TOKEN"
   ```
 
-- **Chat alerts and webhooks.** Send new threads, replies, sign-ups, reports and posts waiting for review to Discord, Slack, Feishu, DingTalk or WeCom, or as signed JSON to your own program. The chat formats follow each service's documentation but haven't been tried in live channels yet, so please [open an issue](https://github.com/saladinxp/sunkenstar/issues) if one doesn't arrive.
+- **Chat alerts and webhooks.** Send new threads, replies, sign-ups, reports, posts waiting for review, edits, tips, check-ins, shop orders and more to Discord, Slack, Feishu, DingTalk or WeCom, or as signed JSON to your own program. The chat formats follow each service's documentation but haven't been tried in live channels yet, so please [open an issue](https://github.com/saladinxp/sunkenstar/issues) if one doesn't arrive.
 
 ## Development
 
@@ -345,7 +346,7 @@ make run
 make test
 ```
 
-`make seed` fills the database with demo data (in Chinese; use `sunkenstar seed --lang en` for English). Run `make generate` after changing a `*.templ` file or `internal/ent/schema`. The code layout, style packs and webhook format are described in [`docs/develop.md`](docs/develop.md), and the design in [`docs/design.md`](docs/design.md), both in Chinese.
+`make seed` fills the database with demo data (in Chinese; use `sunkenstar seed --lang en` for English). Run `make generate` after changing a `*.templ` file or `internal/ent/schema`. The code layout, style packs, connected apps and webhook format are described in [`docs/develop.md`](docs/develop.md), and the design in [`docs/design.md`](docs/design.md), both in Chinese.
 
 Built with Go's `net/http`, Ent, templ, HTMX 2, server-sent events, goldmark and hand-written CSS.
 

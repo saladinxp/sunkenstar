@@ -300,12 +300,12 @@ func (s *Service) approvalDone(ctx context.Context, tx *ent.Tx, ap *approval, t 
 		// 和别的楼中楼通知一样：一层楼对一个人只有一条，更新成最新的。
 		return s.notifyApproved(ctx, tx, ap.by.ID, authorID, p.ID, commentID, now)
 	}
-	err := tx.Notification.Create().
+	err := ignoreConflict(tx.Notification.Create().
 		SetUserID(authorID).SetActorID(ap.by.ID).SetPostID(p.ID).
 		SetKind(notification.KindApproved).SetBountyWant(ap.want).SetBountyGot(ap.got).SetCreatedAt(now).
 		OnConflictColumns(notification.FieldUserID, notification.FieldPostID).
 		DoNothing().
-		Exec(ctx)
+		Exec(ctx))
 	if err != nil {
 		return err
 	}

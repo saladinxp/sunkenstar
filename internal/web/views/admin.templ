@@ -39,6 +39,9 @@ templ AdminPage(p Page, d AdminData) {
 				<div class="ov-todo">
 					@ovTodo("/admin/reports", "flag", i18n.T(ctx, "ov.reports"), p.OpenReports)
 					@ovTodo("/admin/review", "held", i18n.T(ctx, "ov.review"), p.HeldOpen)
+					if p.Shop && d.Orders > 0 {
+						@ovTodo("/admin/plugins/shop/orders", "shop", i18n.T(ctx, "ov.orders"), d.Orders)
+					}
 					@ovTodo("#checks", "watch", i18n.T(ctx, "ov.watch"), d.warnings())
 				</div>
 				if d.Days != nil {
@@ -156,6 +159,8 @@ templ ovIcon(key string) {
 			case "held":
 				<circle cx="12" cy="12" r="8"></circle>
 				<path d="M12 7.5V12l3 2"></path>
+			case "shop":
+				<path d="M4.5 11.5h15v8h-15zM3.5 7.5h17v4h-17zM12 7.5v12M12 7.5S11 3.5 8.4 3.9C6 4.3 7 7.5 12 7.5zM12 7.5s1-4 3.6-3.6C18 4.3 17 7.5 12 7.5z"></path>
 			default:
 				<path d="M12 4 3.5 19h17ZM12 10v4M12 16.6v.1"></path>
 		}

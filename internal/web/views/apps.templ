@@ -1,0 +1,323 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// AppsPage 是后台的"外接应用"：别人写的、在论坛外面跑的程序。一个应用一张卡，最下面接新的。
+templ AppsPage(p Page, d AppsData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "apps")
+			<div class="admin-main api-admin">
+				<p class="chip-mono">APPS</p>
+				<h1 class="form-title">{ i18n.T(ctx, "app.heading") }</h1>
+				<p class="emo-admin-intro">{ i18n.T(ctx, "app.intro") }</p>
+				if !d.HTTPS {
+					<p class="callout callout-warn">{ i18n.T(ctx, "app.no_https") }</p>
+				}
+				if d.At == 0 && d.Msg != "" {
+					<p class="callout" role="status">{ d.Msg }</p>
+				}
+				for _, a := range d.Rows {
+					@appCard(d, a)
+				}
+				if len(d.Rows) < forum.MaxApps {
+					<details class="card sb-new" id="app-new" open?={ len(d.Rows) == 0 || d.bad(0) }>
+						<summary>{ i18n.T(ctx, "app.new") }</summary>
+						@appForm(d, nil)
+					</details>
+				}
+				<details class="card sb-new hk-help">
+					<summary>{ i18n.T(ctx, "app.help") }</summary>
+					<ul>
+						<li>{ i18n.T(ctx, "app.help_what") }</li>
+						<li>{ i18n.T(ctx, "app.help_ask") }</li>
+						<li>{ i18n.T(ctx, "app.help_lost") }</li>
+						<li>
+							{ i18n.T(ctx, "app.help_dev") }
+							<a href="/api/v1" class="link-btn" target="_blank" rel="noopener">{ i18n.T(ctx, "api.doc") }</a>
+						</li>
+					</ul>
+				</details>
+			</div>
+		</div>
+	}
+}
+
+templ appCard(d AppsData, a forum.AppRow) {
+	{{ id := appDOM(a.ID) }}
+	<section class={ "card", "sb-card", templ.KV("hk-off", a.Disabled) } id={ id } aria-labelledby={ id + "-h" }>
+		<header class="sb-head">
+			<div class="sb-title">
+				<h2 id={ id + "-h" }>
+					<span>{ a.Name }</span>
+					if a.Disabled {
+						<span class="tag">{ i18n.T(ctx, "hook.is_off") }</span>
+					}
+				</h2>
+				<p class="bw-desc">{ appHost(a.App) } · { appCan(ctx, a.App) }</p>
+			</div>
+			<details class="act-menu emo-del-menu">
+				<summary class="btn btn-ghost btn-sm emo-del-btn">{ i18n.T(ctx, "hook.delete") }</summary>
+				<div class="act-pop">
+					<p class="act-pop-title">{ i18n.T(ctx, "app.delete_q", a.Name) }</p>
+					<p class="hint">{ i18n.T(ctx, "app.delete_hint") }</p>
+					<form method="post" action={ templ.SafeURL(appPost(a.ID, "delete")) }>
+						<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "hook.delete_yes") }</button>
+					</form>
+				</div>
+			</details>
+		</header>
+		if d.At == a.ID && d.Msg != "" {
+			<p class="emo-note" role="status">{ d.Msg }</p>
+		}
+		if d.At == a.ID && d.Key != "" {
+			@appFresh(d, a.App)
+		} else if a.Tail == "" {
+			<p class="callout callout-warn hk-note" role="alert">{ i18n.T(ctx, "app.key_lost") }</p>
+		}
+		<div class="hk-row">
+			<p class="hint">
+				if a.LastUsedAt == nil {
+					{ i18n.T(ctx, "app.unused") }
+				} else {
+					{ i18n.T(ctx, "app.used", bakTime(*a.LastUsedAt), a.LastIP) }
+				}
+				if a.Callbacks != "" {
+					{ i18n.T(ctx, "app.members", a.Members) }
+				}
+				if a.Added > 0 || a.Taken > 0 {
+					{ i18n.T(ctx, "app.today", a.Added, a.Taken) }
+				}
+			</p>
+			<form method="post" action={ templ.SafeURL(appPost(a.ID, "toggle")) }>
+				<button class="btn btn-ghost btn-sm" type="submit">
+					if a.Disabled {
+						{ i18n.T(ctx, "hook.turn_on") }
+					} else {
+						{ i18n.T(ctx, "hook.turn_off") }
+					}
+				</button>
+			</form>
+		</div>
+		<details class="emo-set" open?={ d.bad(a.ID) }>
+			<summary>{ i18n.T(ctx, "hook.edit") }</summary>
+			@appForm(d, a.App)
+		</details>
+		<details class="emo-set">
+			<summary>{ i18n.T(ctx, "app.key") }</summary>
+			<div class="sb-form">
+				<div class="field">
+					<label for={ id + "-client" }>client_id</label>
+					<div class="api-one hk-secret">
+						<input id={ id + "-client" } type="text" value={ a.ClientID } readonly data-select spellcheck="false" autocomplete="off"/>
+						@apiCopy("#"+id+"-client", "api.copy")
+					</div>
+				</div>
+				<p class="hint">
+					if a.Tail != "" {
+						{ i18n.T(ctx, "app.key_tail", a.Tail, userName(ctx, a.Edges.User)) }
+					}
+					{ i18n.T(ctx, "app.rotate_hint") }
+				</p>
+				<form method="post" action={ templ.SafeURL(appPost(a.ID, "key")) }>
+					<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "app.rotate") }</button>
+				</form>
+			</div>
+		</details>
+	</section>
+}
+
+// appFresh 显示刚生成的密钥，只有这一次。
+templ appFresh(d AppsData, a *ent.App) {
+	<div class="inv-fresh" role="status">
+		<p>{ i18n.T(ctx, "app.fresh") }</p>
+		<div class="api-one">
+			<label for="app-key">{ i18n.T(ctx, "app.key") }</label>
+			<input id="app-key" type="text" value={ d.Key } readonly data-select spellcheck="false" autocomplete="off"/>
+			@apiCopy("#app-key", "api.copy")
+		</div>
+		<div class="api-one">
+			<label for="app-client">client_id</label>
+			<input id="app-client" type="text" value={ a.ClientID } readonly data-select spellcheck="false" autocomplete="off"/>
+			@apiCopy("#app-client", "api.copy")
+		</div>
+	</div>
+}
+
+templ appForm(d AppsData, a *ent.App) {
+	{{ in, n := d.form(a), appID(a) }}
+	{{ id := appDOM(n) }}
+	<form method="post" action={ templ.SafeURL(appPost(n, "")) } class="sb-form" data-once>
+		@field(id+"-name", i18n.T(ctx, "app.name"), i18n.T(ctx, "app.name_hint"), d.errAt(ctx, n, "name")) {
+			<input id={ id + "-name" } name="name" type="text" value={ in.Name } required maxlength={ itoa(forum.MaxAppName) } autocomplete="off"/>
+		}
+		@field(id+"-about", i18n.T(ctx, "app.about"), i18n.T(ctx, "app.about_hint"), d.errAt(ctx, n, "about")) {
+			<input id={ id + "-about" } name="about" type="text" value={ in.About } maxlength={ itoa(forum.MaxAppAbout) } autocomplete="off"/>
+		}
+		@field(id+"-home", i18n.T(ctx, "app.home"), i18n.T(ctx, "app.home_hint"), d.errAt(ctx, n, "home")) {
+			<input id={ id + "-home" } name="home" type="url" value={ in.HomeURL } required placeholder="https://" autocomplete="off" spellcheck="false"/>
+		}
+		@field(id+"-callbacks", i18n.T(ctx, "app.callbacks"), i18n.T(ctx, "app.callbacks_hint"), d.errAt(ctx, n, "callbacks")) {
+			<textarea id={ id + "-callbacks" } name="callbacks" rows="2" spellcheck="false" autocomplete="off" placeholder="https://">{ in.Callbacks }</textarea>
+		}
+		<fieldset class="field api-scopes hk-events">
+			<legend>{ i18n.T(ctx, "app.scopes") }</legend>
+			for _, k := range forum.AppScopes {
+				<label class="api-scope">
+					<input type="checkbox" name="scope" value={ k } checked?={ hasScope(in, k) }/>
+					<span>
+						<b>{ i18n.T(ctx, ScopeKey(k)) }</b>
+						<span class="hint">{ i18n.T(ctx, ScopeKey(k) + "_hint") }</span>
+					</span>
+				</label>
+			}
+		</fieldset>
+		@field(id+"-cap", i18n.T(ctx, "app.cap"), i18n.T(ctx, "app.cap_hint"), d.errAt(ctx, n, "cap")) {
+			<input id={ id + "-cap" } name="cap" type="number" min="0" max={ itoa(forum.MaxAppCoinCap) } step="1" value={ itoa(in.CoinCap) }/>
+		}
+		if len(d.Badges) > 0 {
+			<fieldset class="field api-scopes hk-events">
+				<legend>{ i18n.T(ctx, "app.badges") }</legend>
+				for _, b := range d.Badges {
+					<label class="api-scope">
+						<input type="checkbox" name="badge" value={ itoa(b.Site) } checked?={ hasBadgeID(in, b.Site) }/>
+						<span><b>{ b.Name }</b></span>
+					</label>
+				}
+				<p class="hint">{ i18n.T(ctx, "app.badges_hint") }</p>
+			</fieldset>
+		}
+		<div class="form-actions">
+			if a == nil {
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "app.create") }</button>
+			} else {
+				<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+			}
+		</div>
+	</form>
+}
+
+// ConnectPage 问会员愿不愿意用论坛账号登录这个应用，它会知道什么、能做什么都写清楚。
+templ ConnectPage(p Page, d ConnectData) {
+	@Layout(p) {
+		<div class="form-page card hud">
+			<p class="chip-mono">CONNECT</p>
+			<h1 class="form-title">{ i18n.T(ctx, "connect.title", d.App.Name) }</h1>
+			<p class="form-intro">
+				if d.Again {
+					{ i18n.T(ctx, "connect.again") }
+				} else if d.App.About != "" {
+					{ d.App.About }
+				}
+			</p>
+			<p class="cn-to">{ i18n.T(ctx, "connect.where", appHost(d.App)) }</p>
+			<ul class="cn-list">
+				<li>
+					<b>{ i18n.T(ctx, "connect.profile", p.User.Username) }</b>
+					<span class="hint">{ i18n.T(ctx, "connect.profile_hint") }</span>
+				</li>
+				for _, k := range forum.GrantNeeds(d.App) {
+					<li>
+						<b>{ i18n.T(ctx, "connect."+k) }</b>
+						<span class="hint">{ i18n.T(ctx, "connect."+k+"_hint") }</span>
+					</li>
+				}
+			</ul>
+			<form method="post" action="/oauth/authorize" class="tf-act" data-once>
+				for _, f := range d.Fields {
+					<input type="hidden" name={ f[0] } value={ f[1] }/>
+				}
+				<button class="btn btn-primary" type="submit" name="do" value="allow">{ i18n.T(ctx, "connect.allow") }</button>
+				<button class="btn btn-ghost" type="submit" name="do" value="deny">{ i18n.T(ctx, "connect.deny") }</button>
+			</form>
+			<p class="hint tf-after">{ i18n.T(ctx, "connect.hint", d.Site) }</p>
+		</div>
+	}
+}
+
+// ConnectBack 是跳回应用的那一下。
+templ ConnectBack(p Page, name, to string) {
+	<!DOCTYPE html>
+	<html lang={ i18n.Lang(ctx) }>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="color-scheme" content="light dark"/>
+			<meta name="robots" content="noindex"/>
+			<meta http-equiv="refresh" content={ "0;url=" + to }/>
+			<title>{ p.SiteName }</title>
+		</head>
+		<body>
+			<p><a href={ templ.SafeURL(to) }>{ i18n.T(ctx, "connect.back", name) }</a></p>
+		</body>
+	</html>
+}
+
+// settingsApps 是"用论坛账号登录过的应用"一节，没登录过就不显示。
+templ settingsApps(d SettingsData) {
+	if len(d.Grants) > 0 {
+		<section class="card settings-sec" id="apps">
+			<header class="settings-head">
+				<h2>{ i18n.T(ctx, "grant.heading") }</h2>
+				<p>{ i18n.T(ctx, "grant.intro") }</p>
+			</header>
+			@settingsMsgs(d, "apps")
+			<ul class="pk-list">
+				for _, g := range d.Grants {
+					<li class="pk-item">
+						<span class="pk-text">
+							<b>{ g.Edges.App.Name }</b>
+							<span class="pk-meta">
+								<span>{ appHost(g.Edges.App) }</span>
+								<span class="sep">·</span>
+								<span>{ grantCan(ctx, g) }</span>
+								<span class="sep">·</span>
+								<time datetime={ isoTime(g.UsedAt) } title={ fullTime(g.UsedAt) }>{ i18n.T(ctx, "device.seen", i18n.RelTime(ctx, g.UsedAt)) }</time>
+							</span>
+						</span>
+						<form method="post" action={ templ.SafeURL("/settings/apps/" + itoa(g.AppID) + "/delete") }>
+							<button class="btn btn-ghost btn-sm" type="submit" aria-label={ i18n.T(ctx, "grant.drop_named", g.Edges.App.Name) }>{ i18n.T(ctx, "grant.drop") }</button>
+						</form>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}
+
+// appNotes 是通知页顶上应用发来的那几条。
+templ appNotes(ns []*ent.AppNote) {
+	if len(ns) > 0 {
+		<section class="nb card" aria-labelledby="an-title">
+			<header class="nb-head">
+				<h2 class="nb-title" id="an-title">{ i18n.T(ctx, "notif.apps") }</h2>
+				<a class="nb-all" href={ templ.SafeURL(settingsURL("apps")) }>{ i18n.T(ctx, "notif.apps_manage") } →</a>
+			</header>
+			<ul class="nb-list">
+				for _, n := range ns {
+					<li class="nb-item">
+						<div class="nb-text">
+							<p class="nb-name">
+								{ n.Edges.App.Name }
+								if n.ReadAt == nil {
+									<span class="nb-tag">{ i18n.T(ctx, "badge.new") }</span>
+								}
+							</p>
+							<p class="nb-desc">
+								{ n.Text }
+								if n.Link != "" {
+									<a href={ templ.URL(n.Link) } rel="noopener">{ i18n.T(ctx, "notif.apps_open") }</a>
+								}
+							</p>
+						</div>
+						<time class="nb-time" datetime={ isoTime(n.CreatedAt) } title={ fullTime(n.CreatedAt) }>{ i18n.RelTime(ctx, n.CreatedAt) }</time>
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}

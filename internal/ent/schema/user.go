@@ -127,6 +127,12 @@ func (User) Edges() []ent.Edge {
 		edge.To("held_posts", HeldPost.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("mail_note", MailNote.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("digest", Digest.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("apps", App.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("poster_apps", App.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("app_grants", AppGrant.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("app_coins", AppCoin.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("app_notes", AppNote.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("shop_orders", ShopOrder.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

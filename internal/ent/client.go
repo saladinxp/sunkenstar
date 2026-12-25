@@ -14,6 +14,10 @@ import (
 	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
+	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcoin"
+	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
@@ -54,6 +58,9 @@ import (
 	"sunkenstar/internal/ent/section"
 	"sunkenstar/internal/ent/session"
 	"sunkenstar/internal/ent/setting"
+	"sunkenstar/internal/ent/shopcode"
+	"sunkenstar/internal/ent/shopitem"
+	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/sitebadge"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
@@ -89,6 +96,14 @@ type Client struct {
 	APIToken *APITokenClient
 	// AnonAlias is the client for interacting with the AnonAlias builders.
 	AnonAlias *AnonAliasClient
+	// App is the client for interacting with the App builders.
+	App *AppClient
+	// AppCoin is the client for interacting with the AppCoin builders.
+	AppCoin *AppCoinClient
+	// AppGrant is the client for interacting with the AppGrant builders.
+	AppGrant *AppGrantClient
+	// AppNote is the client for interacting with the AppNote builders.
+	AppNote *AppNoteClient
 	// Attachment is the client for interacting with the Attachment builders.
 	Attachment *AttachmentClient
 	// Block is the client for interacting with the Block builders.
@@ -169,6 +184,12 @@ type Client struct {
 	Session *SessionClient
 	// Setting is the client for interacting with the Setting builders.
 	Setting *SettingClient
+	// ShopCode is the client for interacting with the ShopCode builders.
+	ShopCode *ShopCodeClient
+	// ShopItem is the client for interacting with the ShopItem builders.
+	ShopItem *ShopItemClient
+	// ShopOrder is the client for interacting with the ShopOrder builders.
+	ShopOrder *ShopOrderClient
 	// SiteBadge is the client for interacting with the SiteBadge builders.
 	SiteBadge *SiteBadgeClient
 	// Thread is the client for interacting with the Thread builders.
@@ -213,6 +234,10 @@ func (c *Client) init() {
 	c.AICheck = NewAICheckClient(c.config)
 	c.APIToken = NewAPITokenClient(c.config)
 	c.AnonAlias = NewAnonAliasClient(c.config)
+	c.App = NewAppClient(c.config)
+	c.AppCoin = NewAppCoinClient(c.config)
+	c.AppGrant = NewAppGrantClient(c.config)
+	c.AppNote = NewAppNoteClient(c.config)
 	c.Attachment = NewAttachmentClient(c.config)
 	c.Block = NewBlockClient(c.config)
 	c.Board = NewBoardClient(c.config)
@@ -253,6 +278,9 @@ func (c *Client) init() {
 	c.Section = NewSectionClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.Setting = NewSettingClient(c.config)
+	c.ShopCode = NewShopCodeClient(c.config)
+	c.ShopItem = NewShopItemClient(c.config)
+	c.ShopOrder = NewShopOrderClient(c.config)
 	c.SiteBadge = NewSiteBadgeClient(c.config)
 	c.Thread = NewThreadClient(c.config)
 	c.ThreadRead = NewThreadReadClient(c.config)
@@ -363,6 +391,10 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AICheck:      NewAICheckClient(cfg),
 		APIToken:     NewAPITokenClient(cfg),
 		AnonAlias:    NewAnonAliasClient(cfg),
+		App:          NewAppClient(cfg),
+		AppCoin:      NewAppCoinClient(cfg),
+		AppGrant:     NewAppGrantClient(cfg),
+		AppNote:      NewAppNoteClient(cfg),
 		Attachment:   NewAttachmentClient(cfg),
 		Block:        NewBlockClient(cfg),
 		Board:        NewBoardClient(cfg),
@@ -403,6 +435,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Section:      NewSectionClient(cfg),
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
+		ShopCode:     NewShopCodeClient(cfg),
+		ShopItem:     NewShopItemClient(cfg),
+		ShopOrder:    NewShopOrderClient(cfg),
 		SiteBadge:    NewSiteBadgeClient(cfg),
 		Thread:       NewThreadClient(cfg),
 		ThreadRead:   NewThreadReadClient(cfg),
@@ -440,6 +475,10 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AICheck:      NewAICheckClient(cfg),
 		APIToken:     NewAPITokenClient(cfg),
 		AnonAlias:    NewAnonAliasClient(cfg),
+		App:          NewAppClient(cfg),
+		AppCoin:      NewAppCoinClient(cfg),
+		AppGrant:     NewAppGrantClient(cfg),
+		AppNote:      NewAppNoteClient(cfg),
 		Attachment:   NewAttachmentClient(cfg),
 		Block:        NewBlockClient(cfg),
 		Board:        NewBoardClient(cfg),
@@ -480,6 +519,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Section:      NewSectionClient(cfg),
 		Session:      NewSessionClient(cfg),
 		Setting:      NewSettingClient(cfg),
+		ShopCode:     NewShopCodeClient(cfg),
+		ShopItem:     NewShopItemClient(cfg),
+		ShopOrder:    NewShopOrderClient(cfg),
 		SiteBadge:    NewSiteBadgeClient(cfg),
 		Thread:       NewThreadClient(cfg),
 		ThreadRead:   NewThreadReadClient(cfg),
@@ -524,15 +566,16 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.AICheck, c.APIToken, c.AnonAlias, c.Attachment, c.Block, c.Board, c.Bookmark,
-		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
-		c.DiceRoll, c.Digest, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog,
-		c.Follow, c.HeldPost, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message,
-		c.ModLog, c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote,
-		c.Post, c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
-		c.Session, c.Setting, c.SiteBadge, c.Thread, c.ThreadRead, c.ThreadView,
-		c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
-		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.AICheck, c.APIToken, c.AnonAlias, c.App, c.AppCoin, c.AppGrant, c.AppNote,
+		c.Attachment, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
+		c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draw,
+		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
+		c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog, c.Notification,
+		c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision,
+		c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting,
+		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.Thread, c.ThreadRead,
+		c.ThreadView, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge,
+		c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -542,15 +585,16 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.AICheck, c.APIToken, c.AnonAlias, c.Attachment, c.Block, c.Board, c.Bookmark,
-		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
-		c.DiceRoll, c.Digest, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog,
-		c.Follow, c.HeldPost, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message,
-		c.ModLog, c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote,
-		c.Post, c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
-		c.Session, c.Setting, c.SiteBadge, c.Thread, c.ThreadRead, c.ThreadView,
-		c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
-		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.AICheck, c.APIToken, c.AnonAlias, c.App, c.AppCoin, c.AppGrant, c.AppNote,
+		c.Attachment, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
+		c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draw,
+		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
+		c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog, c.Notification,
+		c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision,
+		c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting,
+		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.Thread, c.ThreadRead,
+		c.ThreadView, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge,
+		c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -565,6 +609,14 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.APIToken.mutate(ctx, m)
 	case *AnonAliasMutation:
 		return c.AnonAlias.mutate(ctx, m)
+	case *AppMutation:
+		return c.App.mutate(ctx, m)
+	case *AppCoinMutation:
+		return c.AppCoin.mutate(ctx, m)
+	case *AppGrantMutation:
+		return c.AppGrant.mutate(ctx, m)
+	case *AppNoteMutation:
+		return c.AppNote.mutate(ctx, m)
 	case *AttachmentMutation:
 		return c.Attachment.mutate(ctx, m)
 	case *BlockMutation:
@@ -645,6 +697,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Session.mutate(ctx, m)
 	case *SettingMutation:
 		return c.Setting.mutate(ctx, m)
+	case *ShopCodeMutation:
+		return c.ShopCode.mutate(ctx, m)
+	case *ShopItemMutation:
+		return c.ShopItem.mutate(ctx, m)
+	case *ShopOrderMutation:
+		return c.ShopOrder.mutate(ctx, m)
 	case *SiteBadgeMutation:
 		return c.SiteBadge.mutate(ctx, m)
 	case *ThreadMutation:
@@ -1156,6 +1214,714 @@ func (c *AnonAliasClient) mutate(ctx context.Context, m *AnonAliasMutation) (Val
 		return (&AnonAliasDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AnonAlias mutation op: %q", m.Op())
+	}
+}
+
+// AppClient is a client for the App schema.
+type AppClient struct {
+	config
+}
+
+// NewAppClient returns a client for the App from the given config.
+func NewAppClient(c config) *AppClient {
+	return &AppClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `app.Hooks(f(g(h())))`.
+func (c *AppClient) Use(hooks ...Hook) {
+	c.hooks.App = append(c.hooks.App, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `app.Intercept(f(g(h())))`.
+func (c *AppClient) Intercept(interceptors ...Interceptor) {
+	c.inters.App = append(c.inters.App, interceptors...)
+}
+
+// Create returns a builder for creating a App entity.
+func (c *AppClient) Create() *AppCreate {
+	mutation := newAppMutation(c.config, OpCreate)
+	return &AppCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of App entities.
+func (c *AppClient) CreateBulk(builders ...*AppCreate) *AppCreateBulk {
+	return &AppCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AppClient) MapCreateBulk(slice any, setFunc func(*AppCreate, int)) *AppCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AppCreateBulk{err: fmt.Errorf("calling to AppClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AppCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AppCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for App.
+func (c *AppClient) Update() *AppUpdate {
+	mutation := newAppMutation(c.config, OpUpdate)
+	return &AppUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AppClient) UpdateOne(_m *App) *AppUpdateOne {
+	mutation := newAppMutation(c.config, OpUpdateOne, withApp(_m))
+	return &AppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AppClient) UpdateOneID(id int) *AppUpdateOne {
+	mutation := newAppMutation(c.config, OpUpdateOne, withAppID(id))
+	return &AppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for App.
+func (c *AppClient) Delete() *AppDelete {
+	mutation := newAppMutation(c.config, OpDelete)
+	return &AppDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AppClient) DeleteOne(_m *App) *AppDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AppClient) DeleteOneID(id int) *AppDeleteOne {
+	builder := c.Delete().Where(app.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AppDeleteOne{builder}
+}
+
+// Query returns a query builder for App.
+func (c *AppClient) Query() *AppQuery {
+	return &AppQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeApp},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a App entity by its id.
+func (c *AppClient) Get(ctx context.Context, id int) (*App, error) {
+	return c.Query().Where(app.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AppClient) GetX(ctx context.Context, id int) *App {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a App.
+func (c *AppClient) QueryUser(_m *App) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(app.Table, app.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, app.UserTable, app.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryPoster queries the poster edge of a App.
+func (c *AppClient) QueryPoster(_m *App) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(app.Table, app.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, app.PosterTable, app.PosterColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryGrants queries the grants edge of a App.
+func (c *AppClient) QueryGrants(_m *App) *AppGrantQuery {
+	query := (&AppGrantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(app.Table, app.FieldID, id),
+			sqlgraph.To(appgrant.Table, appgrant.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, app.GrantsTable, app.GrantsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCoins queries the coins edge of a App.
+func (c *AppClient) QueryCoins(_m *App) *AppCoinQuery {
+	query := (&AppCoinClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(app.Table, app.FieldID, id),
+			sqlgraph.To(appcoin.Table, appcoin.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, app.CoinsTable, app.CoinsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryNotes queries the notes edge of a App.
+func (c *AppClient) QueryNotes(_m *App) *AppNoteQuery {
+	query := (&AppNoteClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(app.Table, app.FieldID, id),
+			sqlgraph.To(appnote.Table, appnote.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, app.NotesTable, app.NotesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AppClient) Hooks() []Hook {
+	return c.hooks.App
+}
+
+// Interceptors returns the client interceptors.
+func (c *AppClient) Interceptors() []Interceptor {
+	return c.inters.App
+}
+
+func (c *AppClient) mutate(ctx context.Context, m *AppMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AppCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AppUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AppUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AppDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown App mutation op: %q", m.Op())
+	}
+}
+
+// AppCoinClient is a client for the AppCoin schema.
+type AppCoinClient struct {
+	config
+}
+
+// NewAppCoinClient returns a client for the AppCoin from the given config.
+func NewAppCoinClient(c config) *AppCoinClient {
+	return &AppCoinClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `appcoin.Hooks(f(g(h())))`.
+func (c *AppCoinClient) Use(hooks ...Hook) {
+	c.hooks.AppCoin = append(c.hooks.AppCoin, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `appcoin.Intercept(f(g(h())))`.
+func (c *AppCoinClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AppCoin = append(c.inters.AppCoin, interceptors...)
+}
+
+// Create returns a builder for creating a AppCoin entity.
+func (c *AppCoinClient) Create() *AppCoinCreate {
+	mutation := newAppCoinMutation(c.config, OpCreate)
+	return &AppCoinCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AppCoin entities.
+func (c *AppCoinClient) CreateBulk(builders ...*AppCoinCreate) *AppCoinCreateBulk {
+	return &AppCoinCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AppCoinClient) MapCreateBulk(slice any, setFunc func(*AppCoinCreate, int)) *AppCoinCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AppCoinCreateBulk{err: fmt.Errorf("calling to AppCoinClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AppCoinCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AppCoinCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AppCoin.
+func (c *AppCoinClient) Update() *AppCoinUpdate {
+	mutation := newAppCoinMutation(c.config, OpUpdate)
+	return &AppCoinUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AppCoinClient) UpdateOne(_m *AppCoin) *AppCoinUpdateOne {
+	mutation := newAppCoinMutation(c.config, OpUpdateOne, withAppCoin(_m))
+	return &AppCoinUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AppCoinClient) UpdateOneID(id int) *AppCoinUpdateOne {
+	mutation := newAppCoinMutation(c.config, OpUpdateOne, withAppCoinID(id))
+	return &AppCoinUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AppCoin.
+func (c *AppCoinClient) Delete() *AppCoinDelete {
+	mutation := newAppCoinMutation(c.config, OpDelete)
+	return &AppCoinDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AppCoinClient) DeleteOne(_m *AppCoin) *AppCoinDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AppCoinClient) DeleteOneID(id int) *AppCoinDeleteOne {
+	builder := c.Delete().Where(appcoin.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AppCoinDeleteOne{builder}
+}
+
+// Query returns a query builder for AppCoin.
+func (c *AppCoinClient) Query() *AppCoinQuery {
+	return &AppCoinQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAppCoin},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AppCoin entity by its id.
+func (c *AppCoinClient) Get(ctx context.Context, id int) (*AppCoin, error) {
+	return c.Query().Where(appcoin.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AppCoinClient) GetX(ctx context.Context, id int) *AppCoin {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryApp queries the app edge of a AppCoin.
+func (c *AppCoinClient) QueryApp(_m *AppCoin) *AppQuery {
+	query := (&AppClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(appcoin.Table, appcoin.FieldID, id),
+			sqlgraph.To(app.Table, app.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, appcoin.AppTable, appcoin.AppColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryUser queries the user edge of a AppCoin.
+func (c *AppCoinClient) QueryUser(_m *AppCoin) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(appcoin.Table, appcoin.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, appcoin.UserTable, appcoin.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AppCoinClient) Hooks() []Hook {
+	return c.hooks.AppCoin
+}
+
+// Interceptors returns the client interceptors.
+func (c *AppCoinClient) Interceptors() []Interceptor {
+	return c.inters.AppCoin
+}
+
+func (c *AppCoinClient) mutate(ctx context.Context, m *AppCoinMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AppCoinCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AppCoinUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AppCoinUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AppCoinDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AppCoin mutation op: %q", m.Op())
+	}
+}
+
+// AppGrantClient is a client for the AppGrant schema.
+type AppGrantClient struct {
+	config
+}
+
+// NewAppGrantClient returns a client for the AppGrant from the given config.
+func NewAppGrantClient(c config) *AppGrantClient {
+	return &AppGrantClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `appgrant.Hooks(f(g(h())))`.
+func (c *AppGrantClient) Use(hooks ...Hook) {
+	c.hooks.AppGrant = append(c.hooks.AppGrant, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `appgrant.Intercept(f(g(h())))`.
+func (c *AppGrantClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AppGrant = append(c.inters.AppGrant, interceptors...)
+}
+
+// Create returns a builder for creating a AppGrant entity.
+func (c *AppGrantClient) Create() *AppGrantCreate {
+	mutation := newAppGrantMutation(c.config, OpCreate)
+	return &AppGrantCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AppGrant entities.
+func (c *AppGrantClient) CreateBulk(builders ...*AppGrantCreate) *AppGrantCreateBulk {
+	return &AppGrantCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AppGrantClient) MapCreateBulk(slice any, setFunc func(*AppGrantCreate, int)) *AppGrantCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AppGrantCreateBulk{err: fmt.Errorf("calling to AppGrantClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AppGrantCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AppGrantCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AppGrant.
+func (c *AppGrantClient) Update() *AppGrantUpdate {
+	mutation := newAppGrantMutation(c.config, OpUpdate)
+	return &AppGrantUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AppGrantClient) UpdateOne(_m *AppGrant) *AppGrantUpdateOne {
+	mutation := newAppGrantMutation(c.config, OpUpdateOne, withAppGrant(_m))
+	return &AppGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AppGrantClient) UpdateOneID(id int) *AppGrantUpdateOne {
+	mutation := newAppGrantMutation(c.config, OpUpdateOne, withAppGrantID(id))
+	return &AppGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AppGrant.
+func (c *AppGrantClient) Delete() *AppGrantDelete {
+	mutation := newAppGrantMutation(c.config, OpDelete)
+	return &AppGrantDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AppGrantClient) DeleteOne(_m *AppGrant) *AppGrantDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AppGrantClient) DeleteOneID(id int) *AppGrantDeleteOne {
+	builder := c.Delete().Where(appgrant.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AppGrantDeleteOne{builder}
+}
+
+// Query returns a query builder for AppGrant.
+func (c *AppGrantClient) Query() *AppGrantQuery {
+	return &AppGrantQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAppGrant},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AppGrant entity by its id.
+func (c *AppGrantClient) Get(ctx context.Context, id int) (*AppGrant, error) {
+	return c.Query().Where(appgrant.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AppGrantClient) GetX(ctx context.Context, id int) *AppGrant {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a AppGrant.
+func (c *AppGrantClient) QueryUser(_m *AppGrant) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(appgrant.Table, appgrant.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, appgrant.UserTable, appgrant.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryApp queries the app edge of a AppGrant.
+func (c *AppGrantClient) QueryApp(_m *AppGrant) *AppQuery {
+	query := (&AppClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(appgrant.Table, appgrant.FieldID, id),
+			sqlgraph.To(app.Table, app.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, appgrant.AppTable, appgrant.AppColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AppGrantClient) Hooks() []Hook {
+	return c.hooks.AppGrant
+}
+
+// Interceptors returns the client interceptors.
+func (c *AppGrantClient) Interceptors() []Interceptor {
+	return c.inters.AppGrant
+}
+
+func (c *AppGrantClient) mutate(ctx context.Context, m *AppGrantMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AppGrantCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AppGrantUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AppGrantUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AppGrantDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AppGrant mutation op: %q", m.Op())
+	}
+}
+
+// AppNoteClient is a client for the AppNote schema.
+type AppNoteClient struct {
+	config
+}
+
+// NewAppNoteClient returns a client for the AppNote from the given config.
+func NewAppNoteClient(c config) *AppNoteClient {
+	return &AppNoteClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `appnote.Hooks(f(g(h())))`.
+func (c *AppNoteClient) Use(hooks ...Hook) {
+	c.hooks.AppNote = append(c.hooks.AppNote, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `appnote.Intercept(f(g(h())))`.
+func (c *AppNoteClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AppNote = append(c.inters.AppNote, interceptors...)
+}
+
+// Create returns a builder for creating a AppNote entity.
+func (c *AppNoteClient) Create() *AppNoteCreate {
+	mutation := newAppNoteMutation(c.config, OpCreate)
+	return &AppNoteCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AppNote entities.
+func (c *AppNoteClient) CreateBulk(builders ...*AppNoteCreate) *AppNoteCreateBulk {
+	return &AppNoteCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AppNoteClient) MapCreateBulk(slice any, setFunc func(*AppNoteCreate, int)) *AppNoteCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AppNoteCreateBulk{err: fmt.Errorf("calling to AppNoteClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AppNoteCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AppNoteCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AppNote.
+func (c *AppNoteClient) Update() *AppNoteUpdate {
+	mutation := newAppNoteMutation(c.config, OpUpdate)
+	return &AppNoteUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AppNoteClient) UpdateOne(_m *AppNote) *AppNoteUpdateOne {
+	mutation := newAppNoteMutation(c.config, OpUpdateOne, withAppNote(_m))
+	return &AppNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AppNoteClient) UpdateOneID(id int) *AppNoteUpdateOne {
+	mutation := newAppNoteMutation(c.config, OpUpdateOne, withAppNoteID(id))
+	return &AppNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AppNote.
+func (c *AppNoteClient) Delete() *AppNoteDelete {
+	mutation := newAppNoteMutation(c.config, OpDelete)
+	return &AppNoteDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AppNoteClient) DeleteOne(_m *AppNote) *AppNoteDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AppNoteClient) DeleteOneID(id int) *AppNoteDeleteOne {
+	builder := c.Delete().Where(appnote.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AppNoteDeleteOne{builder}
+}
+
+// Query returns a query builder for AppNote.
+func (c *AppNoteClient) Query() *AppNoteQuery {
+	return &AppNoteQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAppNote},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AppNote entity by its id.
+func (c *AppNoteClient) Get(ctx context.Context, id int) (*AppNote, error) {
+	return c.Query().Where(appnote.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AppNoteClient) GetX(ctx context.Context, id int) *AppNote {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryApp queries the app edge of a AppNote.
+func (c *AppNoteClient) QueryApp(_m *AppNote) *AppQuery {
+	query := (&AppClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(appnote.Table, appnote.FieldID, id),
+			sqlgraph.To(app.Table, app.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, appnote.AppTable, appnote.AppColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryUser queries the user edge of a AppNote.
+func (c *AppNoteClient) QueryUser(_m *AppNote) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(appnote.Table, appnote.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, appnote.UserTable, appnote.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AppNoteClient) Hooks() []Hook {
+	return c.hooks.AppNote
+}
+
+// Interceptors returns the client interceptors.
+func (c *AppNoteClient) Interceptors() []Interceptor {
+	return c.inters.AppNote
+}
+
+func (c *AppNoteClient) mutate(ctx context.Context, m *AppNoteMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AppNoteCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AppNoteUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AppNoteUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AppNoteDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AppNote mutation op: %q", m.Op())
 	}
 }
 
@@ -7663,6 +8429,485 @@ func (c *SettingClient) mutate(ctx context.Context, m *SettingMutation) (Value, 
 	}
 }
 
+// ShopCodeClient is a client for the ShopCode schema.
+type ShopCodeClient struct {
+	config
+}
+
+// NewShopCodeClient returns a client for the ShopCode from the given config.
+func NewShopCodeClient(c config) *ShopCodeClient {
+	return &ShopCodeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `shopcode.Hooks(f(g(h())))`.
+func (c *ShopCodeClient) Use(hooks ...Hook) {
+	c.hooks.ShopCode = append(c.hooks.ShopCode, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `shopcode.Intercept(f(g(h())))`.
+func (c *ShopCodeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ShopCode = append(c.inters.ShopCode, interceptors...)
+}
+
+// Create returns a builder for creating a ShopCode entity.
+func (c *ShopCodeClient) Create() *ShopCodeCreate {
+	mutation := newShopCodeMutation(c.config, OpCreate)
+	return &ShopCodeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ShopCode entities.
+func (c *ShopCodeClient) CreateBulk(builders ...*ShopCodeCreate) *ShopCodeCreateBulk {
+	return &ShopCodeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ShopCodeClient) MapCreateBulk(slice any, setFunc func(*ShopCodeCreate, int)) *ShopCodeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ShopCodeCreateBulk{err: fmt.Errorf("calling to ShopCodeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ShopCodeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ShopCodeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ShopCode.
+func (c *ShopCodeClient) Update() *ShopCodeUpdate {
+	mutation := newShopCodeMutation(c.config, OpUpdate)
+	return &ShopCodeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ShopCodeClient) UpdateOne(_m *ShopCode) *ShopCodeUpdateOne {
+	mutation := newShopCodeMutation(c.config, OpUpdateOne, withShopCode(_m))
+	return &ShopCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ShopCodeClient) UpdateOneID(id int) *ShopCodeUpdateOne {
+	mutation := newShopCodeMutation(c.config, OpUpdateOne, withShopCodeID(id))
+	return &ShopCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ShopCode.
+func (c *ShopCodeClient) Delete() *ShopCodeDelete {
+	mutation := newShopCodeMutation(c.config, OpDelete)
+	return &ShopCodeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ShopCodeClient) DeleteOne(_m *ShopCode) *ShopCodeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ShopCodeClient) DeleteOneID(id int) *ShopCodeDeleteOne {
+	builder := c.Delete().Where(shopcode.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ShopCodeDeleteOne{builder}
+}
+
+// Query returns a query builder for ShopCode.
+func (c *ShopCodeClient) Query() *ShopCodeQuery {
+	return &ShopCodeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeShopCode},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ShopCode entity by its id.
+func (c *ShopCodeClient) Get(ctx context.Context, id int) (*ShopCode, error) {
+	return c.Query().Where(shopcode.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ShopCodeClient) GetX(ctx context.Context, id int) *ShopCode {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryItem queries the item edge of a ShopCode.
+func (c *ShopCodeClient) QueryItem(_m *ShopCode) *ShopItemQuery {
+	query := (&ShopItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(shopcode.Table, shopcode.FieldID, id),
+			sqlgraph.To(shopitem.Table, shopitem.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, shopcode.ItemTable, shopcode.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ShopCodeClient) Hooks() []Hook {
+	return c.hooks.ShopCode
+}
+
+// Interceptors returns the client interceptors.
+func (c *ShopCodeClient) Interceptors() []Interceptor {
+	return c.inters.ShopCode
+}
+
+func (c *ShopCodeClient) mutate(ctx context.Context, m *ShopCodeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ShopCodeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ShopCodeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ShopCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ShopCodeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ShopCode mutation op: %q", m.Op())
+	}
+}
+
+// ShopItemClient is a client for the ShopItem schema.
+type ShopItemClient struct {
+	config
+}
+
+// NewShopItemClient returns a client for the ShopItem from the given config.
+func NewShopItemClient(c config) *ShopItemClient {
+	return &ShopItemClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `shopitem.Hooks(f(g(h())))`.
+func (c *ShopItemClient) Use(hooks ...Hook) {
+	c.hooks.ShopItem = append(c.hooks.ShopItem, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `shopitem.Intercept(f(g(h())))`.
+func (c *ShopItemClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ShopItem = append(c.inters.ShopItem, interceptors...)
+}
+
+// Create returns a builder for creating a ShopItem entity.
+func (c *ShopItemClient) Create() *ShopItemCreate {
+	mutation := newShopItemMutation(c.config, OpCreate)
+	return &ShopItemCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ShopItem entities.
+func (c *ShopItemClient) CreateBulk(builders ...*ShopItemCreate) *ShopItemCreateBulk {
+	return &ShopItemCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ShopItemClient) MapCreateBulk(slice any, setFunc func(*ShopItemCreate, int)) *ShopItemCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ShopItemCreateBulk{err: fmt.Errorf("calling to ShopItemClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ShopItemCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ShopItemCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ShopItem.
+func (c *ShopItemClient) Update() *ShopItemUpdate {
+	mutation := newShopItemMutation(c.config, OpUpdate)
+	return &ShopItemUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ShopItemClient) UpdateOne(_m *ShopItem) *ShopItemUpdateOne {
+	mutation := newShopItemMutation(c.config, OpUpdateOne, withShopItem(_m))
+	return &ShopItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ShopItemClient) UpdateOneID(id int) *ShopItemUpdateOne {
+	mutation := newShopItemMutation(c.config, OpUpdateOne, withShopItemID(id))
+	return &ShopItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ShopItem.
+func (c *ShopItemClient) Delete() *ShopItemDelete {
+	mutation := newShopItemMutation(c.config, OpDelete)
+	return &ShopItemDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ShopItemClient) DeleteOne(_m *ShopItem) *ShopItemDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ShopItemClient) DeleteOneID(id int) *ShopItemDeleteOne {
+	builder := c.Delete().Where(shopitem.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ShopItemDeleteOne{builder}
+}
+
+// Query returns a query builder for ShopItem.
+func (c *ShopItemClient) Query() *ShopItemQuery {
+	return &ShopItemQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeShopItem},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ShopItem entity by its id.
+func (c *ShopItemClient) Get(ctx context.Context, id int) (*ShopItem, error) {
+	return c.Query().Where(shopitem.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ShopItemClient) GetX(ctx context.Context, id int) *ShopItem {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryCodes queries the codes edge of a ShopItem.
+func (c *ShopItemClient) QueryCodes(_m *ShopItem) *ShopCodeQuery {
+	query := (&ShopCodeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(shopitem.Table, shopitem.FieldID, id),
+			sqlgraph.To(shopcode.Table, shopcode.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, shopitem.CodesTable, shopitem.CodesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryOrders queries the orders edge of a ShopItem.
+func (c *ShopItemClient) QueryOrders(_m *ShopItem) *ShopOrderQuery {
+	query := (&ShopOrderClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(shopitem.Table, shopitem.FieldID, id),
+			sqlgraph.To(shoporder.Table, shoporder.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, shopitem.OrdersTable, shopitem.OrdersColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ShopItemClient) Hooks() []Hook {
+	return c.hooks.ShopItem
+}
+
+// Interceptors returns the client interceptors.
+func (c *ShopItemClient) Interceptors() []Interceptor {
+	return c.inters.ShopItem
+}
+
+func (c *ShopItemClient) mutate(ctx context.Context, m *ShopItemMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ShopItemCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ShopItemUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ShopItemUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ShopItemDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ShopItem mutation op: %q", m.Op())
+	}
+}
+
+// ShopOrderClient is a client for the ShopOrder schema.
+type ShopOrderClient struct {
+	config
+}
+
+// NewShopOrderClient returns a client for the ShopOrder from the given config.
+func NewShopOrderClient(c config) *ShopOrderClient {
+	return &ShopOrderClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `shoporder.Hooks(f(g(h())))`.
+func (c *ShopOrderClient) Use(hooks ...Hook) {
+	c.hooks.ShopOrder = append(c.hooks.ShopOrder, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `shoporder.Intercept(f(g(h())))`.
+func (c *ShopOrderClient) Intercept(interceptors ...Interceptor) {
+	c.inters.ShopOrder = append(c.inters.ShopOrder, interceptors...)
+}
+
+// Create returns a builder for creating a ShopOrder entity.
+func (c *ShopOrderClient) Create() *ShopOrderCreate {
+	mutation := newShopOrderMutation(c.config, OpCreate)
+	return &ShopOrderCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of ShopOrder entities.
+func (c *ShopOrderClient) CreateBulk(builders ...*ShopOrderCreate) *ShopOrderCreateBulk {
+	return &ShopOrderCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *ShopOrderClient) MapCreateBulk(slice any, setFunc func(*ShopOrderCreate, int)) *ShopOrderCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &ShopOrderCreateBulk{err: fmt.Errorf("calling to ShopOrderClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*ShopOrderCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &ShopOrderCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for ShopOrder.
+func (c *ShopOrderClient) Update() *ShopOrderUpdate {
+	mutation := newShopOrderMutation(c.config, OpUpdate)
+	return &ShopOrderUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *ShopOrderClient) UpdateOne(_m *ShopOrder) *ShopOrderUpdateOne {
+	mutation := newShopOrderMutation(c.config, OpUpdateOne, withShopOrder(_m))
+	return &ShopOrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *ShopOrderClient) UpdateOneID(id int) *ShopOrderUpdateOne {
+	mutation := newShopOrderMutation(c.config, OpUpdateOne, withShopOrderID(id))
+	return &ShopOrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for ShopOrder.
+func (c *ShopOrderClient) Delete() *ShopOrderDelete {
+	mutation := newShopOrderMutation(c.config, OpDelete)
+	return &ShopOrderDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *ShopOrderClient) DeleteOne(_m *ShopOrder) *ShopOrderDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *ShopOrderClient) DeleteOneID(id int) *ShopOrderDeleteOne {
+	builder := c.Delete().Where(shoporder.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &ShopOrderDeleteOne{builder}
+}
+
+// Query returns a query builder for ShopOrder.
+func (c *ShopOrderClient) Query() *ShopOrderQuery {
+	return &ShopOrderQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeShopOrder},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a ShopOrder entity by its id.
+func (c *ShopOrderClient) Get(ctx context.Context, id int) (*ShopOrder, error) {
+	return c.Query().Where(shoporder.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *ShopOrderClient) GetX(ctx context.Context, id int) *ShopOrder {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a ShopOrder.
+func (c *ShopOrderClient) QueryUser(_m *ShopOrder) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(shoporder.Table, shoporder.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, shoporder.UserTable, shoporder.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItem queries the item edge of a ShopOrder.
+func (c *ShopOrderClient) QueryItem(_m *ShopOrder) *ShopItemQuery {
+	query := (&ShopItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(shoporder.Table, shoporder.FieldID, id),
+			sqlgraph.To(shopitem.Table, shopitem.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, shoporder.ItemTable, shoporder.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *ShopOrderClient) Hooks() []Hook {
+	return c.hooks.ShopOrder
+}
+
+// Interceptors returns the client interceptors.
+func (c *ShopOrderClient) Interceptors() []Interceptor {
+	return c.inters.ShopOrder
+}
+
+func (c *ShopOrderClient) mutate(ctx context.Context, m *ShopOrderMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&ShopOrderCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&ShopOrderUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&ShopOrderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&ShopOrderDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown ShopOrder mutation op: %q", m.Op())
+	}
+}
+
 // SiteBadgeClient is a client for the SiteBadge schema.
 type SiteBadgeClient struct {
 	config
@@ -9955,6 +11200,102 @@ func (c *UserClient) QueryDigest(_m *User) *DigestQuery {
 	return query
 }
 
+// QueryApps queries the apps edge of a User.
+func (c *UserClient) QueryApps(_m *User) *AppQuery {
+	query := (&AppClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(app.Table, app.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.AppsTable, user.AppsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryPosterApps queries the poster_apps edge of a User.
+func (c *UserClient) QueryPosterApps(_m *User) *AppQuery {
+	query := (&AppClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(app.Table, app.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.PosterAppsTable, user.PosterAppsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAppGrants queries the app_grants edge of a User.
+func (c *UserClient) QueryAppGrants(_m *User) *AppGrantQuery {
+	query := (&AppGrantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(appgrant.Table, appgrant.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.AppGrantsTable, user.AppGrantsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAppCoins queries the app_coins edge of a User.
+func (c *UserClient) QueryAppCoins(_m *User) *AppCoinQuery {
+	query := (&AppCoinClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(appcoin.Table, appcoin.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.AppCoinsTable, user.AppCoinsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAppNotes queries the app_notes edge of a User.
+func (c *UserClient) QueryAppNotes(_m *User) *AppNoteQuery {
+	query := (&AppNoteClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(appnote.Table, appnote.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.AppNotesTable, user.AppNotesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryShopOrders queries the shop_orders edge of a User.
+func (c *UserClient) QueryShopOrders(_m *User) *ShopOrderQuery {
+	query := (&ShopOrderClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(shoporder.Table, shoporder.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.ShopOrdersTable, user.ShopOrdersColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -10957,24 +12298,26 @@ func (c *WagerOptionClient) mutate(ctx context.Context, m *WagerOptionMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
-		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Digest, Draw,
-		DrawWinner, Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite,
-		LinkCard, MailNote, Message, ModLog, Notification, Passkey, Pic, Poll,
-		PollOption, PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage,
-		Section, Session, Setting, SiteBadge, Thread, ThreadRead, ThreadView,
-		ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken,
-		Wager, WagerBet, WagerOption []ent.Hook
+		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, Attachment,
+		Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, Conversation,
+		DayStat, DiceRoll, Digest, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
+		HeldPost, Identity, Invite, LinkCard, MailNote, Message, ModLog, Notification,
+		Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision, PushSub,
+		Reaction, Report, Salvage, Section, Session, Setting, ShopCode, ShopItem,
+		ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
+		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		WagerOption []ent.Hook
 	}
 	inters struct {
-		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
-		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Digest, Draw,
-		DrawWinner, Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite,
-		LinkCard, MailNote, Message, ModLog, Notification, Passkey, Pic, Poll,
-		PollOption, PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage,
-		Section, Session, Setting, SiteBadge, Thread, ThreadRead, ThreadView,
-		ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken,
-		Wager, WagerBet, WagerOption []ent.Interceptor
+		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, Attachment,
+		Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, Conversation,
+		DayStat, DiceRoll, Digest, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
+		HeldPost, Identity, Invite, LinkCard, MailNote, Message, ModLog, Notification,
+		Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision, PushSub,
+		Reaction, Report, Salvage, Section, Session, Setting, ShopCode, ShopItem,
+		ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
+		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
+		WagerOption []ent.Interceptor
 	}
 )
 

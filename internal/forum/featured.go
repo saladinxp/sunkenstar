@@ -51,6 +51,7 @@ func (s *Service) SetFeatured(ctx context.Context, actor *ent.User, threadID int
 		if err := s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionThreadFeature, thread: t, targetUser: t.AuthorID}); err != nil {
 			return err
 		}
+		s.tell(tx, HookFeatured, Event{ThreadID: t.ID, Floor: 1, ActorID: actor.ID})
 		if actor.ID == t.AuthorID {
 			return nil
 		}

@@ -245,8 +245,20 @@ func (s *Service) purge(ctx context.Context, tx *ent.Tx, actor, u *ent.User, now
 
 // Unrestrict 解除处罚。
 func (s *Service) Unrestrict(ctx context.Context, actor *ent.User, userID int) (*ent.User, error) {
+	return s.unrestrict(ctx, actor, userID, false)
+}
+
+// Unmute 只解除禁言，封禁着的返回 ErrForbidden（外接应用用）。
+func (s *Service) Unmute(ctx context.Context, actor *ent.User, userID int) (*ent.User, error) {
+	return s.unrestrict(ctx, actor, userID, true)
+}
+
+func (s *Service) unrestrict(ctx context.Context, actor *ent.User, userID int, muteOnly bool) (*ent.User, error) {
 	var u *ent.User
 	err := s.tx(ctx, func(tx *ent.Tx) error {
+		if err := s.lockUser(ctx, tx, userID); err != nil {
+			return err
+		}
 		var err error
 		u, err = tx.User.Get(ctx, userID)
 		if ent.IsNotFound(err) {
@@ -262,6 +274,9 @@ func (s *Service) Unrestrict(ctx context.Context, actor *ent.User, userID int) (
 			return nil
 		}
 		active := RestrictionOf(u, s.Now())
+		if muteOnly && active.Ban() {
+			return ErrForbidden
+		}
 		if u, err = tx.User.UpdateOneID(u.ID).
 			ClearBanKind().ClearBanUntil().ClearBanAt().ClearBanBy().SetBanReason("").
 			Save(ctx); err != nil {
@@ -581,6 +596,7 @@ func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.Use
 			return nil, err
 		}
 	}
+	s.tell(tx, HookDelete, Event{ThreadID: t.ID, Floor: p.Floor, ID: p.ID})
 	if actor == nil {
 		return p, nil
 	}
@@ -639,6 +655,7 @@ func (s *Service) softDeleteThread(ctx context.Context, tx *ent.Tx, actor *ent.U
 	if err := tx.Board.UpdateOneID(t.BoardID).AddThreadCount(-1).Exec(ctx); err != nil {
 		return nil, err
 	}
+	s.tell(tx, HookDelete, Event{ThreadID: t.ID})
 	if actor == nil {
 		return t, nil
 	}

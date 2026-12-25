@@ -33,6 +33,10 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	if d.Days, err = s.statistics(ctx, forum.Span30Days); err != nil {
 		s.log.Warn("数后台概况的走势失败", "err", err) // 数字那一排不显示，别的照常
 	}
+	if d.Orders, err = s.svc.ShopWaiting(ctx); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	if d.Latest, err = s.svc.LatestThreads(ctx, overviewRows); err != nil {
 		s.serverError(w, r, err)
 		return

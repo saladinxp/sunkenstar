@@ -8,6 +8,10 @@ import (
 	"fmt"
 	"sunkenstar/internal/ent/anonalias"
 	"sunkenstar/internal/ent/apitoken"
+	"sunkenstar/internal/ent/app"
+	"sunkenstar/internal/ent/appcoin"
+	"sunkenstar/internal/ent/appgrant"
+	"sunkenstar/internal/ent/appnote"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/bookmark"
@@ -34,6 +38,7 @@ import (
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/session"
+	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadwatch"
@@ -1178,6 +1183,96 @@ func (_c *UserCreate) SetDigest(v *Digest) *UserCreate {
 	return _c.SetDigestID(v.ID)
 }
 
+// AddAppIDs adds the "apps" edge to the App entity by IDs.
+func (_c *UserCreate) AddAppIDs(ids ...int) *UserCreate {
+	_c.mutation.AddAppIDs(ids...)
+	return _c
+}
+
+// AddApps adds the "apps" edges to the App entity.
+func (_c *UserCreate) AddApps(v ...*App) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAppIDs(ids...)
+}
+
+// AddPosterAppIDs adds the "poster_apps" edge to the App entity by IDs.
+func (_c *UserCreate) AddPosterAppIDs(ids ...int) *UserCreate {
+	_c.mutation.AddPosterAppIDs(ids...)
+	return _c
+}
+
+// AddPosterApps adds the "poster_apps" edges to the App entity.
+func (_c *UserCreate) AddPosterApps(v ...*App) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPosterAppIDs(ids...)
+}
+
+// AddAppGrantIDs adds the "app_grants" edge to the AppGrant entity by IDs.
+func (_c *UserCreate) AddAppGrantIDs(ids ...int) *UserCreate {
+	_c.mutation.AddAppGrantIDs(ids...)
+	return _c
+}
+
+// AddAppGrants adds the "app_grants" edges to the AppGrant entity.
+func (_c *UserCreate) AddAppGrants(v ...*AppGrant) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAppGrantIDs(ids...)
+}
+
+// AddAppCoinIDs adds the "app_coins" edge to the AppCoin entity by IDs.
+func (_c *UserCreate) AddAppCoinIDs(ids ...int) *UserCreate {
+	_c.mutation.AddAppCoinIDs(ids...)
+	return _c
+}
+
+// AddAppCoins adds the "app_coins" edges to the AppCoin entity.
+func (_c *UserCreate) AddAppCoins(v ...*AppCoin) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAppCoinIDs(ids...)
+}
+
+// AddAppNoteIDs adds the "app_notes" edge to the AppNote entity by IDs.
+func (_c *UserCreate) AddAppNoteIDs(ids ...int) *UserCreate {
+	_c.mutation.AddAppNoteIDs(ids...)
+	return _c
+}
+
+// AddAppNotes adds the "app_notes" edges to the AppNote entity.
+func (_c *UserCreate) AddAppNotes(v ...*AppNote) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAppNoteIDs(ids...)
+}
+
+// AddShopOrderIDs adds the "shop_orders" edge to the ShopOrder entity by IDs.
+func (_c *UserCreate) AddShopOrderIDs(ids ...int) *UserCreate {
+	_c.mutation.AddShopOrderIDs(ids...)
+	return _c
+}
+
+// AddShopOrders adds the "shop_orders" edges to the ShopOrder entity.
+func (_c *UserCreate) AddShopOrders(v ...*ShopOrder) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddShopOrderIDs(ids...)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_c *UserCreate) Mutation() *UserMutation {
 	return _c.mutation
@@ -2311,6 +2406,102 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(digest.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AppsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppsTable,
+			Columns: []string{user.AppsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(app.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PosterAppsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.PosterAppsTable,
+			Columns: []string{user.PosterAppsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(app.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AppGrantsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppGrantsTable,
+			Columns: []string{user.AppGrantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appgrant.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AppCoinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppCoinsTable,
+			Columns: []string{user.AppCoinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appcoin.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AppNotesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppNotesTable,
+			Columns: []string{user.AppNotesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ShopOrdersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.ShopOrdersTable,
+			Columns: []string{user.ShopOrdersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(shoporder.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

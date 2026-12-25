@@ -472,6 +472,12 @@ templ cleanList(p Page, d ListData) {
 						<span class="side-name">{ i18n.T(ctx, "nav.pics") }</span>
 					</a>
 				}
+				if p.Shop {
+					<a href="/shop">
+						@pluginIcon(forum.PluginShop, "17")
+						<span class="side-name">{ i18n.T(ctx, "nav.shop") }</span>
+					</a>
+				}
 			</nav>
 			@label("sidebar.boards", "BOARDS")
 			<nav class="side-nav">
@@ -664,6 +670,12 @@ templ tideList(p Page, d ListData) {
 						<a href="/pics">
 							@picsIcon("17")
 							<span class="tb-name">{ i18n.T(ctx, "nav.pics") }</span>
+						</a>
+					}
+					if p.Shop {
+						<a href="/shop">
+							@pluginIcon(forum.PluginShop, "17")
+							<span class="tb-name">{ i18n.T(ctx, "nav.shop") }</span>
 						</a>
 					}
 					for _, g := range d.groups() {

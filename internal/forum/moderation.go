@@ -324,6 +324,7 @@ func (s *Service) EditPostIn(ctx context.Context, actor *ent.User, postID int, i
 				return err
 			}
 		}
+		s.tell(tx, HookEdit, Event{ThreadID: t.ID, Floor: p.Floor, ActorID: actor.ID})
 		if !byOther && checksIn(actor, t.Edges.Board) {
 			if err := s.recheck(ctx, tx, p, check); err != nil {
 				return err

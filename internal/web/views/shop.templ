@@ -1,0 +1,615 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/shoporder"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// PluginsPage 是后台的"官方插件"：论坛自带、默认关着的功能，一个一张卡，一个开关。
+templ PluginsPage(p Page, d PluginsData) {
+	@adminPage(p, "plugins", "PLUGINS", i18n.T(ctx, "plugin.heading"), i18n.T(ctx, "plugin.intro")) {
+		for _, x := range d.Rows {
+			<section class={ "card", "sb-card", templ.KV("hk-off", !x.On) } id={ "plugin-" + x.Key } aria-labelledby={ "plugin-" + x.Key + "-h" }>
+				<header class="sb-head">
+					<span class="pl-ico" aria-hidden="true">
+						@pluginIcon(x.Key, "24")
+					</span>
+					<div class="sb-title">
+						<h2 id={ "plugin-" + x.Key + "-h" }>
+							<span>{ i18n.T(ctx, "plugin."+x.Key) }</span>
+							if x.On {
+								<span class="tag tag-on">{ i18n.T(ctx, "plugin.is_on") }</span>
+							} else {
+								<span class="tag">{ i18n.T(ctx, "plugin.is_off") }</span>
+							}
+						</h2>
+						<p class="bw-desc">{ i18n.T(ctx, "plugin."+x.Key+"_hint") }</p>
+					</div>
+				</header>
+				if d.At == x.Key && d.Msg != "" {
+					<p class="emo-note" role="status">{ d.Msg }</p>
+				}
+				<div class="hk-row">
+					<p class="hint">
+						if x.Todo != "" {
+							<b class="hk-bad">{ x.Todo }</b>
+						}
+					</p>
+					if x.URL != "" {
+						<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(x.URL) }>{ i18n.T(ctx, "plugin.setup") }</a>
+					}
+					<form method="post" action={ templ.SafeURL("/admin/plugins/" + x.Key + "/toggle") }>
+						if x.On {
+							<button class="btn btn-ghost btn-sm" type="submit" name="on" value="0">{ i18n.T(ctx, "plugin.turn_off") }</button>
+						} else {
+							<button class="btn btn-primary btn-sm" type="submit" name="on" value="1">{ i18n.T(ctx, "plugin.turn_on") }</button>
+						}
+					</form>
+				</div>
+			</section>
+		}
+		<p class="hint pl-more">
+			{ i18n.T(ctx, "plugin.more") }
+			<a href="/admin/apps" class="link-btn">{ i18n.T(ctx, "app.heading") }</a>
+		</p>
+	}
+}
+
+templ pluginIcon(key, size string) {
+	<svg viewBox="0 0 24 24" width={ size } height={ size } aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+		switch key {
+			case forum.PluginShop:
+				<path d="M4 9.5 5.6 4.5h12.8L20 9.5M4 9.5h16M4 9.5a2.67 2.67 0 0 0 5.33 0 2.67 2.67 0 0 0 5.34 0 2.67 2.67 0 0 0 5.33 0M5.5 12.5V19.5h13V12.5M10 19.5v-4h4v4"></path>
+		}
+	</svg>
+}
+
+// shopKindIcon 是没有勋章可画的那两种：礼物盒和券。
+templ shopKindIcon(kind, size string) {
+	<svg viewBox="0 0 24 24" width={ size } height={ size } aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+		if kind == forum.ShopCodes {
+			<path d="M4 6.5h16v3.6a1.9 1.9 0 0 0 0 3.8v3.6H4v-3.6a1.9 1.9 0 0 0 0-3.8zM14 6.5v2M14 11v2M14 15.5v2"></path>
+		} else {
+			<path d="M4.5 11.5h15v8h-15zM3.5 7.5h17v4h-17zM12 7.5v12M12 7.5S11 3.5 8.4 3.9C6 4.3 7 7.5 12 7.5zM12 7.5s1-4 3.6-3.6C18 4.3 17 7.5 12 7.5z"></path>
+		}
+	</svg>
+}
+
+// ShopPage 是会员看的商城：上面是有多少星砂，下面一件一张卡。
+templ ShopPage(p Page, d ShopData) {
+	@Layout(p) {
+		<div class="wallet-page">
+			@shopTop(p, "shop")
+			if d.Reason != "" {
+				<p class="callout callout-warn">{ d.Reason }</p>
+			}
+			if len(d.Rows) == 0 {
+				<section class="card">
+					<p class="empty">{ i18n.T(ctx, "shop.empty") }</p>
+				</section>
+			} else {
+				<ul class="fr-grid sh-grid">
+					for _, r := range d.Rows {
+						@shopCard(p, d, r)
+					}
+				</ul>
+			}
+		</div>
+	}
+}
+
+// shopTop 是商城和"我换过的"共用的一条：标题、余额、两页来回切。
+templ shopTop(p Page, here string) {
+	<header class="sh-top">
+		<div>
+			<h1>{ i18n.T(ctx, "nav.shop") }</h1>
+			if p.User == nil {
+				<p class="muted">
+					{ i18n.T(ctx, "shop.lead") }
+					<a href={ loginURL("/shop") }>{ i18n.T(ctx, "nav.login") }</a>
+				</p>
+			} else {
+				<p class="sh-bal">
+					<a href="/wallet">
+						@coinGlyph("16")
+						<b>{ fmtNum(ctx, p.User.Coins) }</b>
+						{ i18n.T(ctx, "shop.balance") }
+					</a>
+				</p>
+			}
+		</div>
+		if p.User != nil {
+			<nav class="seg" aria-label={ i18n.T(ctx, "nav.shop") }>
+				<a
+					href="/shop"
+					if here == "shop" {
+						class="on"
+						aria-current="page"
+					}
+				>{ i18n.T(ctx, "shop.goods") }</a>
+				<a
+					href="/shop/orders"
+					if here == "orders" {
+						class="on"
+						aria-current="page"
+					}
+				>{ i18n.T(ctx, "shop.mine") }</a>
+			</nav>
+		}
+	</header>
+}
+
+templ shopCard(p Page, d ShopData, r forum.ShopRow) {
+	{{ lock := d.shopLock(ctx, p.User, r) }}
+	<li class={ "fr-card", "sh-card", templ.KV("sh-out", r.Lost || r.Left == 0) } id={ shopDOM(r.ID) }>
+		<span class={ "sh-art", "sh-" + string(r.Kind) } aria-hidden="true">
+			if string(r.Kind) == forum.ShopBadge && !r.Lost {
+				@medal(r.Emblem, 64, true)
+			} else {
+				@shopKindIcon(string(r.Kind), "34")
+			}
+		</span>
+		<div class="fr-text">
+			<h2 class="fr-name"><b>{ r.Name }</b></h2>
+			if r.About != "" {
+				<p class="fr-desc sh-about">{ r.About }</p>
+			}
+			if fs := shopFacts(ctx, r); len(fs) > 0 {
+				<p class="sh-facts">
+					for _, f := range fs {
+						<span>{ f }</span>
+					}
+				</p>
+			}
+		</div>
+		if d.At == r.ID && d.Err != "" {
+			<p class="form-error fr-err" role="alert">{ d.Err }</p>
+		}
+		<div class="fr-act">
+			if p.User == nil {
+				if lock != "" {
+					<span class="fr-lock">{ lock }</span>
+				} else {
+					<a class="btn btn-sm fr-buy" href={ loginURL("/shop") }>
+						@shopPrice(r.Price)
+					</a>
+				}
+			} else if lock != "" {
+				<span class="fr-lock">
+					if d.showPrice(r) {
+						@coinGlyph("11")
+						{ itoa(r.Price) } ·
+					}
+					{ lock }
+				</span>
+			} else if d.Reason == "" {
+				<details class="sh-buy" open?={ d.At == r.ID && d.Err != "" }>
+					<summary class="btn btn-primary btn-sm fr-buy">
+						@shopPrice(r.Price)
+					</summary>
+					<form method="post" action={ templ.SafeURL("/shop/" + itoa(r.ID)) } data-once>
+						<input type="hidden" name="key" value={ d.Key }/>
+						if r.Ask != "" {
+							<label for={ "ask-" + itoa(r.ID) }>{ r.Ask }</label>
+							<textarea id={ "ask-" + itoa(r.ID) } name="input" rows="2" required maxlength={ itoa(forum.MaxShopText) }>{ d.typed(r.ID) }</textarea>
+						}
+						<button class="btn btn-primary btn-sm btn-block" type="submit">
+							if r.Price > 0 {
+								{ i18n.T(ctx, "shop.sure", r.Price) }
+							} else {
+								{ i18n.T(ctx, "shop.sure_free") }
+							}
+						</button>
+					</form>
+				</details>
+			}
+		</div>
+	</li>
+}
+
+templ shopPrice(n int) {
+	if n > 0 {
+		@coinGlyph("12")
+		{ i18n.T(ctx, "shop.buy", n) }
+	} else {
+		{ i18n.T(ctx, "shop.free") }
+	}
+}
+
+// ShopOrdersPage 是"我换过的"：换到的兑换码在这里，管理员处理完写的话也在这里。
+templ ShopOrdersPage(p Page, d ShopOrdersData) {
+	@Layout(p) {
+		<div class="wallet-page">
+			@shopTop(p, "orders")
+			<section class="card wallet-logs">
+				if len(d.Rows) == 0 {
+					<p class="empty">{ i18n.T(ctx, "shop.none") }</p>
+				} else {
+					<ol class="sh-orders">
+						for _, o := range d.Rows {
+							@shopOrder(o, d.At == o.ID)
+						}
+					</ol>
+				}
+				@Pager(d.prev("/shop/orders"), d.next("/shop/orders"), "")
+			</section>
+		</div>
+	}
+}
+
+templ shopOrder(o *ent.ShopOrder, fresh bool) {
+	<li class={ "sh-order", templ.KV("sh-fresh", fresh) } id={ shopOrderDOM(o.ID) }>
+		<div class="sh-order-head">
+			<b>{ o.Name }</b>
+			@shopTag(o)
+			<span class="sh-order-price">
+				@coinGlyph("11")
+				{ itoa(o.Price) }
+			</span>
+			<time datetime={ isoTime(o.CreatedAt) } title={ fullTime(o.CreatedAt) }>{ i18n.RelTime(ctx, o.CreatedAt) }</time>
+		</div>
+		if fresh {
+			<p class="sh-got" role="status">
+				switch o.Kind {
+					case shoporder.KindCode:
+						{ i18n.T(ctx, "shop.got_code") }
+					case shoporder.KindBadge:
+						{ i18n.T(ctx, "shop.got_badge") }
+					default:
+						{ i18n.T(ctx, "shop.got_manual") }
+				}
+			</p>
+		}
+		if o.Code != "" {
+			<div class="api-one hk-secret">
+				<input id={ "code-" + itoa(o.ID) } type="text" value={ o.Code } readonly data-select spellcheck="false" autocomplete="off" aria-label={ i18n.T(ctx, "shop.code") }/>
+				@apiCopy("#code-"+itoa(o.ID), "api.copy")
+			</div>
+		}
+		if o.Input != "" {
+			<p class="sh-say">
+				<span>{ i18n.T(ctx, "shop.you_wrote") }</span>
+				{ o.Input }
+			</p>
+		}
+		if o.Reply != "" {
+			<p class="sh-say">
+				<span>{ i18n.T(ctx, "shop.reply") }</span>
+				{ o.Reply }
+			</p>
+		}
+	</li>
+}
+
+templ shopTag(o *ent.ShopOrder) {
+	<span class={ "tag", templ.KV("tag-on", shopWaits(o)) }>{ shopStatus(ctx, o) }</span>
+}
+
+// shopNotes 是通知页顶上"商城处理好了"的几条。
+templ shopNotes(os []*ent.ShopOrder) {
+	if len(os) > 0 {
+		<section class="nb card" aria-labelledby="sn-title">
+			<header class="nb-head">
+				<h2 class="nb-title" id="sn-title">{ i18n.T(ctx, "nav.shop") }</h2>
+				<a class="nb-all" href="/shop/orders">{ i18n.T(ctx, "shop.mine") } →</a>
+			</header>
+			<ul class="nb-list">
+				for _, o := range os {
+					<li class="nb-item">
+						<div class="nb-text">
+							<p class="nb-name">
+								if shopRefunded(o) {
+									{ i18n.T(ctx, "shop.note_refund", o.Name, o.Price) }
+								} else {
+									{ i18n.T(ctx, "shop.note_done", o.Name) }
+								}
+							</p>
+							if o.Reply != "" {
+								<p class="nb-desc sh-reply">{ o.Reply }</p>
+							}
+						</div>
+						if o.HandledAt != nil {
+							<time class="nb-time" datetime={ isoTime(*o.HandledAt) } title={ fullTime(*o.HandledAt) }>{ i18n.RelTime(ctx, *o.HandledAt) }</time>
+						}
+					</li>
+				}
+			</ul>
+		</section>
+	}
+}
+
+// ---- 后台 ----
+templ shopAdminTop(waiting int, here string) {
+	<div class="sh-admin-top">
+		<nav class="seg" aria-label={ i18n.T(ctx, "plugin.shop") }>
+			@shopTab("/admin/plugins/shop", i18n.T(ctx, "shop.goods"), 0, here == "items")
+			@shopTab("/admin/plugins/shop/orders", i18n.T(ctx, "shop.status.wait"), waiting, here == "wait")
+			@shopTab("/admin/plugins/shop/orders?all=1", i18n.T(ctx, "shop.orders_all"), 0, here == "all")
+		</nav>
+		<a class="link-btn" href="/admin/plugins">← { i18n.T(ctx, "plugin.heading") }</a>
+	</div>
+}
+
+templ shopTab(url, name string, n int, on bool) {
+	<a
+		href={ templ.SafeURL(url) }
+		if on {
+			class="on"
+			aria-current="page"
+		}
+	>
+		{ name }
+		if n > 0 {
+			<b class="sh-n">{ itoa(n) }</b>
+		}
+	</a>
+}
+
+// ShopAdminPage 是商城的商品：一件一张卡，最下面上架新的。
+templ ShopAdminPage(p Page, d ShopAdminData) {
+	@adminPage(p, "plugins", "SHOP", i18n.T(ctx, "plugin.shop"), i18n.T(ctx, "shop.admin_intro")) {
+		@shopAdminTop(d.Waiting, "items")
+		if !d.On {
+			<p class="callout">{ i18n.T(ctx, "shop.is_off") }</p>
+		}
+		if d.At == 0 && d.Msg != "" {
+			<p class="callout" role="status">{ d.Msg }</p>
+		}
+		for _, r := range d.Rows {
+			@shopItemCard(d, r)
+		}
+		if len(d.Rows) < forum.MaxShopItems {
+			<details class="card sb-new" id="item-new" open?={ len(d.Rows) == 0 || d.bad(0) }>
+				<summary>{ i18n.T(ctx, "shop.new") }</summary>
+				@shopForm(d, nil)
+			</details>
+		}
+	}
+}
+
+templ shopItemCard(d ShopAdminData, r forum.ShopRow) {
+	{{ id := shopDOM(r.ID) }}
+	<section class={ "card", "sb-card", templ.KV("hk-off", r.Off) } id={ id } aria-labelledby={ id + "-h" }>
+		<header class="sb-head">
+			<span class="pl-ico" aria-hidden="true">
+				if string(r.Kind) == forum.ShopBadge && !r.Lost {
+					@medal(r.Emblem, 40, true)
+				} else {
+					@shopKindIcon(string(r.Kind), "24")
+				}
+			</span>
+			<div class="sb-title">
+				<h2 id={ id + "-h" }>
+					<span>{ r.Name }</span>
+					if r.Off {
+						<span class="tag">{ i18n.T(ctx, "shop.off") }</span>
+					}
+				</h2>
+				<p class="bw-desc">{ shopAdminFacts(ctx, r) }</p>
+			</div>
+			<details class="act-menu emo-del-menu">
+				<summary class="btn btn-ghost btn-sm emo-del-btn">{ i18n.T(ctx, "hook.delete") }</summary>
+				<div class="act-pop">
+					<p class="act-pop-title">{ i18n.T(ctx, "shop.delete_q", r.Name) }</p>
+					<p class="hint">{ i18n.T(ctx, "shop.delete_hint") }</p>
+					<form method="post" action={ templ.SafeURL(shopPost(r.ID, "delete")) }>
+						<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "hook.delete_yes") }</button>
+					</form>
+				</div>
+			</details>
+		</header>
+		if d.At == r.ID && d.Msg != "" {
+			<p class="emo-note" role="status">{ d.Msg }</p>
+		}
+		<div class="hk-row">
+			<p class="hint">
+				if r.Waiting > 0 {
+					<a href="/admin/plugins/shop/orders" class="link-btn">{ i18n.T(ctx, "shop.waiting", r.Waiting) }</a>
+				} else if r.About != "" {
+					{ r.About }
+				}
+			</p>
+			<form method="post" action={ templ.SafeURL(shopPost(r.ID, "toggle")) }>
+				<button class="btn btn-ghost btn-sm" type="submit">
+					if r.Off {
+						{ i18n.T(ctx, "shop.put_on") }
+					} else {
+						{ i18n.T(ctx, "shop.put_off") }
+					}
+				</button>
+			</form>
+		</div>
+		<details class="emo-set" open?={ d.bad(r.ID) }>
+			<summary>{ i18n.T(ctx, "hook.edit") }</summary>
+			@shopForm(d, &r)
+		</details>
+	</section>
+}
+
+templ shopForm(d ShopAdminData, r *forum.ShopRow) {
+	{{ in, n := d.form(r), shopID(r) }}
+	{{ id := shopDOM(n) }}
+	<form method="post" action={ templ.SafeURL(shopPost(n, "")) } class={ "sb-form", "sh-form", "sh-is-" + in.Kind } data-once>
+		if r == nil {
+			<fieldset class="field api-scopes hk-events">
+				<legend>{ i18n.T(ctx, "shop.kind") }</legend>
+				for _, k := range forum.ShopKinds {
+					<label class="api-scope">
+						<input type="radio" name="kind" value={ k } checked?={ in.Kind == k } required/>
+						<span>
+							<b>{ i18n.T(ctx, "shop.kind."+k) }</b>
+							<span class="hint">{ i18n.T(ctx, "shop.kind."+k+"_hint") }</span>
+						</span>
+					</label>
+				}
+				if e := d.errAt(ctx, n, "kind"); e != "" {
+					<p class="field-err">{ e }</p>
+				}
+			</fieldset>
+		}
+		@field(id+"-name", i18n.T(ctx, "shop.name"), "", d.errAt(ctx, n, "name")) {
+			<input id={ id + "-name" } name="name" type="text" value={ in.Name } required maxlength={ itoa(forum.MaxShopName) } autocomplete="off"/>
+		}
+		@field(id+"-about", i18n.T(ctx, "shop.about"), i18n.T(ctx, "shop.about_hint"), d.errAt(ctx, n, "about")) {
+			<textarea id={ id + "-about" } name="about" rows="2" maxlength={ itoa(forum.MaxShopAbout) }>{ in.About }</textarea>
+		}
+		if r == nil || in.Kind == forum.ShopBadge {
+			<div class="sh-only-badge">
+				@field(id+"-badge", i18n.T(ctx, "shop.badge"), i18n.T(ctx, "shop.badge_hint"), d.errAt(ctx, n, "badge")) {
+					<select id={ id + "-badge" } name="badge">
+						if len(d.Badges) == 0 {
+							<option value="0">{ i18n.T(ctx, "shop.no_badges") }</option>
+						}
+						for _, b := range d.Badges {
+							<option value={ itoa(b.Site) } selected?={ in.Badge == b.Site }>{ b.Name }</option>
+						}
+					</select>
+				}
+			</div>
+		}
+		if r == nil || in.Kind == forum.ShopCodes {
+			<div class="sh-only-code">
+				@field(id+"-codes", i18n.T(ctx, shopCodesLabel(r)), i18n.T(ctx, "shop.codes_hint", forum.MaxShopPaste), d.errAt(ctx, n, "codes")) {
+					<textarea id={ id + "-codes" } name="codes" rows="4" spellcheck="false" autocomplete="off">{ in.Codes }</textarea>
+				}
+			</div>
+		}
+		if r == nil || in.Kind == forum.ShopManual {
+			<div class="sh-only-manual">
+				@field(id+"-ask", i18n.T(ctx, "shop.ask"), i18n.T(ctx, "shop.ask_hint"), d.errAt(ctx, n, "ask")) {
+					<input id={ id + "-ask" } name="ask" type="text" value={ in.Ask } maxlength={ itoa(forum.MaxShopAsk) } autocomplete="off"/>
+				}
+			</div>
+		}
+		<div class="sh-nums">
+			@field(id+"-price", i18n.T(ctx, "shop.price"), i18n.T(ctx, "shop.price_hint"), d.errAt(ctx, n, "price")) {
+				<input id={ id + "-price" } name="price" type="number" min="0" max={ itoa(forum.MaxShopPrice) } step="1" required value={ itoa(in.Price) }/>
+			}
+			if in.Kind != forum.ShopCodes || r == nil {
+				<div class="sh-not-code">
+					@field(id+"-stock", i18n.T(ctx, "shop.stock"), i18n.T(ctx, "shop.blank"), d.errAt(ctx, n, "stock")) {
+						<input id={ id + "-stock" } name="stock" type="number" min="0" max={ itoa(forum.MaxShopStock) } step="1" value={ numOr(in.Stock, -1) }/>
+					}
+				</div>
+			}
+			if in.Kind != forum.ShopBadge || r == nil {
+				<div class="sh-not-badge">
+					@field(id+"-per", i18n.T(ctx, "shop.per"), i18n.T(ctx, "shop.blank"), d.errAt(ctx, n, "per_user")) {
+						<input id={ id + "-per" } name="per_user" type="number" min="1" max={ itoa(forum.MaxShopStock) } step="1" value={ numOr(in.PerUser, 0) }/>
+					}
+				</div>
+			}
+			@field(id+"-level", i18n.T(ctx, "shop.level_min"), i18n.T(ctx, "shop.blank"), d.errAt(ctx, n, "min_level")) {
+				<input id={ id + "-level" } name="min_level" type="number" min="1" max={ itoa(forum.MaxLevel) } step="1" value={ numOr(in.MinLevel, 0) }/>
+			}
+		</div>
+		<div class="form-actions">
+			if r == nil {
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "shop.create") }</button>
+			} else {
+				<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+				if in.Kind == forum.ShopCodes && r.Left > 0 {
+					<button class="btn btn-ghost btn-sm" type="submit" formaction={ shopPost(r.ID, "clear") } formnovalidate>{ i18n.T(ctx, "shop.clear", r.Left) }</button>
+				}
+			}
+		</div>
+	</form>
+}
+
+// ShopOrdersAdminPage 是后台的订单：默认只列等处理的，先来的在前。
+templ ShopOrdersAdminPage(p Page, d ShopOrdersData, waiting int) {
+	@adminPage(p, "plugins", "SHOP", i18n.T(ctx, "plugin.shop"), d.intro(ctx)) {
+		if d.All {
+			@shopAdminTop(waiting, "all")
+		} else {
+			@shopAdminTop(waiting, "wait")
+		}
+		if d.Msg != "" {
+			<p class="callout" role="status">{ d.Msg }</p>
+		}
+		<section class="card wallet-logs">
+			if len(d.Rows) == 0 {
+				<p class="empty">
+					if d.All {
+						{ i18n.T(ctx, "shop.orders_none") }
+					} else {
+						{ i18n.T(ctx, "shop.wait_none") }
+					}
+				</p>
+			} else {
+				<ol class="sh-orders">
+					for _, o := range d.Rows {
+						@shopAdminOrder(d, o)
+					}
+				</ol>
+			}
+			@Pager(d.prev("/admin/plugins/shop/orders"), d.next("/admin/plugins/shop/orders"), "")
+		</section>
+	}
+}
+
+templ shopAdminOrder(d ShopOrdersData, o *ent.ShopOrder) {
+	<li class={ "sh-order", templ.KV("sh-fresh", d.At == o.ID) } id={ shopOrderDOM(o.ID) }>
+		<div class="sh-order-head">
+			<b>{ o.Name }</b>
+			@shopTag(o)
+			if u := o.Edges.User; u != nil {
+				<a class="sh-who" href={ userURL(u.Username) }>
+					<span class={ userAv(u) + " av-xs" } aria-hidden="true">
+						@face(u)
+					</span>
+					{ userName(ctx, u) }
+				</a>
+			}
+			<span class="sh-order-price">
+				@coinGlyph("11")
+				{ itoa(o.Price) }
+			</span>
+			<time datetime={ isoTime(o.CreatedAt) } title={ fullTime(o.CreatedAt) }>{ i18n.RelTime(ctx, o.CreatedAt) }</time>
+		</div>
+		if o.Input != "" {
+			<p class="sh-say">
+				<span>{ i18n.T(ctx, "shop.they_wrote") }</span>
+				{ o.Input }
+			</p>
+		}
+		if o.Code != "" {
+			<p class="sh-say">
+				<span>{ i18n.T(ctx, "shop.code") }</span>
+				<code>{ o.Code }</code>
+			</p>
+		}
+		if o.Reply != "" {
+			<p class="sh-say">
+				<span>{ i18n.T(ctx, "shop.reply") }</span>
+				{ o.Reply }
+			</p>
+		}
+		if d.At == o.ID && d.Err != "" {
+			<p class="form-error" role="alert">{ d.Err }</p>
+		}
+		if !shopRefunded(o) {
+			<details class="sh-do" open?={ shopWaits(o) && d.At == o.ID && d.Err != "" }>
+				<summary class="link-btn">
+					if shopWaits(o) {
+						{ i18n.T(ctx, "shop.handle") }
+					} else {
+						{ i18n.T(ctx, "shop.refund") }
+					}
+				</summary>
+				<form method="post" action={ templ.SafeURL("/admin/plugins/shop/orders/" + itoa(o.ID)) } data-once>
+					<label for={ "reply-" + itoa(o.ID) }>{ i18n.T(ctx, "shop.reply_label") }</label>
+					<textarea id={ "reply-" + itoa(o.ID) } name="reply" rows="2" maxlength={ itoa(forum.MaxShopText) } placeholder={ i18n.T(ctx, "shop.reply_ph") }>{ d.typed(o.ID) }</textarea>
+					<div class="sh-do-row">
+						if shopWaits(o) {
+							<button class="btn btn-primary btn-sm" type="submit" name="do" value="done">{ i18n.T(ctx, "shop.finish") }</button>
+						}
+						<button class="btn btn-ghost btn-sm" type="submit" name="do" value="refund">{ i18n.T(ctx, "shop.refund_do", o.Price) }</button>
+					</div>
+				</form>
+			</details>
+		}
+	</li>
+}

@@ -201,17 +201,14 @@ func APITokenExpired(x *ent.APIToken, now time.Time) bool {
 	return x.ExpiresAt != nil && !x.ExpiresAt.After(now)
 }
 
-// TokenScopes 是令牌能做的事，按 APIScopes 的顺序。
+// TokenScopes 是令牌能做的事，按 allScopes 的顺序。
 func TokenScopes(x *ent.APIToken) []string {
-	var out []string
-	have := strings.Split(x.Scopes, ",")
-	for _, k := range APIScopes {
-		if slices.Contains(have, k) {
-			out = append(out, k)
-		}
-	}
-	return out
+	return pick(allScopes, strings.Split(x.Scopes, ","))
 }
+
+// allScopes 是全部能勾的事。外接应用在接口那边也当作一个令牌（见 AppToken），所以它独有的几样也在里面；
+// 真的令牌生成时只认 APIScopes，勾不到那几样。
+var allScopes = slices.Compact(append(slices.Clone(APIScopes), ScopeMembers, ScopeCoins, ScopeBadges, ScopeNotify, ScopeMute, ScopeEmail))
 
 // TouchAPIToken 记下令牌刚刚用过。和登录设备一样，离上次记不到十分钟的不写，换了 IP 除外。
 func (s *Service) TouchAPIToken(ctx context.Context, x *ent.APIToken, ip string) error {
@@ -224,8 +221,10 @@ func (s *Service) TouchAPIToken(ctx context.Context, x *ent.APIToken, ip string)
 	})
 }
 
-// dropAPITokens 作废一个人所有的令牌：不再是管理员、用邮件找回了密码、注销时。
+// dropAPITokens 作废一个人所有的令牌和他生成的应用密钥：不再是管理员、用邮件找回了密码、注销时。
 func dropAPITokens(ctx context.Context, tx *ent.Tx, userID int) error {
-	_, err := tx.APIToken.Delete().Where(apitoken.UserID(userID)).Exec(ctx)
-	return err
+	if _, err := tx.APIToken.Delete().Where(apitoken.UserID(userID)).Exec(ctx); err != nil {
+		return err
+	}
+	return dropAppKeys(ctx, tx, userID)
 }

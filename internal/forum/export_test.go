@@ -114,6 +114,17 @@ func TestExportData(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		if err := s.SetPlugin(ctx, alice, forum.PluginShop, true); err != nil {
+			t.Fatal(err)
+		}
+		it, _, err := s.SaveShopItem(ctx, alice, 0, forum.ShopInput{Kind: forum.ShopManual, Name: "贴纸", Ask: "地址", Stock: -1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.BuyShopItem(ctx, alice, it.ID, "火星 1 号", "k"); err != nil {
+			t.Fatal(err)
+		}
+
 		var buf bytes.Buffer
 		open := func(key string) (io.ReadCloser, error) {
 			switch key {
@@ -189,6 +200,7 @@ func TestExportData(t *testing.T) {
 		has("blocking.json", "carol")
 		has("checkins.json", `"created_at"`)
 		has("coins.json", `"amount"`)
+		has("orders.json", "贴纸", "火星 1 号")
 		has("logins.json", "我的手机", "passkey", "two_factor")
 		lacks("logins.json", tfSecret)
 		has("sessions.json", "203.0.113.7", "TestBrowser/1.0", `"last_seen_at"`)

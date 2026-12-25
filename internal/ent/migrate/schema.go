@@ -144,6 +144,184 @@ var (
 			},
 		},
 	}
+	// AppsColumns holds the columns for the "apps" table.
+	AppsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "name", Type: field.TypeString, Size: 120},
+		{Name: "about", Type: field.TypeString, Size: 300, Default: ""},
+		{Name: "home_url", Type: field.TypeString, Size: 500},
+		{Name: "callbacks", Type: field.TypeString, Size: 2600, Default: ""},
+		{Name: "client_id", Type: field.TypeString, Unique: true, Size: 40},
+		{Name: "key_hash", Type: field.TypeString, Unique: true, Size: 64},
+		{Name: "tail", Type: field.TypeString, Size: 8, Default: ""},
+		{Name: "scopes", Type: field.TypeString, Size: 200, Default: ""},
+		{Name: "coin_cap", Type: field.TypeInt, Default: 0},
+		{Name: "badges", Type: field.TypeString, Size: 600, Default: ""},
+		{Name: "disabled", Type: field.TypeBool, Default: false},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "last_used_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_ip", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "user_id", Type: field.TypeInt},
+		{Name: "poster_id", Type: field.TypeInt, Nullable: true},
+	}
+	// AppsTable holds the schema information for the "apps" table.
+	AppsTable = &schema.Table{
+		Name:       "apps",
+		Columns:    AppsColumns,
+		PrimaryKey: []*schema.Column{AppsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "apps_users_apps",
+				Columns:    []*schema.Column{AppsColumns[15]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "apps_users_poster_apps",
+				Columns:    []*schema.Column{AppsColumns[16]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
+	// AppCoinsColumns holds the columns for the "app_coins" table.
+	AppCoinsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "key", Type: field.TypeString, Size: 80},
+		{Name: "amount", Type: field.TypeInt},
+		{Name: "balance", Type: field.TypeInt},
+		{Name: "day", Type: field.TypeString, Size: 10},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "app_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// AppCoinsTable holds the schema information for the "app_coins" table.
+	AppCoinsTable = &schema.Table{
+		Name:       "app_coins",
+		Columns:    AppCoinsColumns,
+		PrimaryKey: []*schema.Column{AppCoinsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "app_coins_apps_coins",
+				Columns:    []*schema.Column{AppCoinsColumns[6]},
+				RefColumns: []*schema.Column{AppsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "app_coins_users_app_coins",
+				Columns:    []*schema.Column{AppCoinsColumns[7]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "appcoin_app_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{AppCoinsColumns[6], AppCoinsColumns[1]},
+			},
+			{
+				Name:    "appcoin_app_id_day",
+				Unique:  false,
+				Columns: []*schema.Column{AppCoinsColumns[6], AppCoinsColumns[4]},
+			},
+			{
+				Name:    "appcoin_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{AppCoinsColumns[7]},
+			},
+		},
+	}
+	// AppGrantsColumns holds the columns for the "app_grants" table.
+	AppGrantsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "scopes", Type: field.TypeString, Size: 200, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "used_at", Type: field.TypeTime},
+		{Name: "app_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// AppGrantsTable holds the schema information for the "app_grants" table.
+	AppGrantsTable = &schema.Table{
+		Name:       "app_grants",
+		Columns:    AppGrantsColumns,
+		PrimaryKey: []*schema.Column{AppGrantsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "app_grants_apps_grants",
+				Columns:    []*schema.Column{AppGrantsColumns[4]},
+				RefColumns: []*schema.Column{AppsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "app_grants_users_app_grants",
+				Columns:    []*schema.Column{AppGrantsColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "appgrant_user_id_app_id",
+				Unique:  true,
+				Columns: []*schema.Column{AppGrantsColumns[5], AppGrantsColumns[4]},
+			},
+			{
+				Name:    "appgrant_app_id",
+				Unique:  false,
+				Columns: []*schema.Column{AppGrantsColumns[4]},
+			},
+		},
+	}
+	// AppNotesColumns holds the columns for the "app_notes" table.
+	AppNotesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "key", Type: field.TypeString, Nullable: true, Size: 80},
+		{Name: "text", Type: field.TypeString, Size: 1200},
+		{Name: "link", Type: field.TypeString, Size: 1000, Default: ""},
+		{Name: "day", Type: field.TypeString, Size: 10},
+		{Name: "read_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "app_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// AppNotesTable holds the schema information for the "app_notes" table.
+	AppNotesTable = &schema.Table{
+		Name:       "app_notes",
+		Columns:    AppNotesColumns,
+		PrimaryKey: []*schema.Column{AppNotesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "app_notes_apps_notes",
+				Columns:    []*schema.Column{AppNotesColumns[7]},
+				RefColumns: []*schema.Column{AppsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "app_notes_users_app_notes",
+				Columns:    []*schema.Column{AppNotesColumns[8]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "appnote_app_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{AppNotesColumns[7], AppNotesColumns[1]},
+			},
+			{
+				Name:    "appnote_user_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{AppNotesColumns[8], AppNotesColumns[6]},
+			},
+			{
+				Name:    "appnote_user_id_read_at",
+				Unique:  false,
+				Columns: []*schema.Column{AppNotesColumns[8], AppNotesColumns[5]},
+			},
+		},
+	}
 	// AttachmentsColumns holds the columns for the "attachments" table.
 	AttachmentsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -367,7 +545,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "amount", Type: field.TypeInt},
 		{Name: "balance", Type: field.TypeInt},
-		{Name: "reason", Type: field.TypeEnum, Enums: []string{"checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin", "bet", "bet_win", "bet_refund", "featured", "bounty", "bounty_in", "bounty_refund"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin", "bet", "bet_win", "bet_refund", "featured", "bounty", "bounty_in", "bounty_refund", "app", "shop"}},
 		{Name: "post_id", Type: field.TypeInt, Nullable: true},
 		{Name: "other_id", Type: field.TypeInt, Nullable: true},
 		{Name: "note", Type: field.TypeString, Size: 600, Default: ""},
@@ -1634,6 +1812,111 @@ var (
 		Columns:    SettingsColumns,
 		PrimaryKey: []*schema.Column{SettingsColumns[0]},
 	}
+	// ShopCodesColumns holds the columns for the "shop_codes" table.
+	ShopCodesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "code", Type: field.TypeString, Size: 800},
+		{Name: "item_id", Type: field.TypeInt},
+	}
+	// ShopCodesTable holds the schema information for the "shop_codes" table.
+	ShopCodesTable = &schema.Table{
+		Name:       "shop_codes",
+		Columns:    ShopCodesColumns,
+		PrimaryKey: []*schema.Column{ShopCodesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "shop_codes_shop_items_codes",
+				Columns:    []*schema.Column{ShopCodesColumns[2]},
+				RefColumns: []*schema.Column{ShopItemsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "shopcode_item_id_code",
+				Unique:  true,
+				Columns: []*schema.Column{ShopCodesColumns[2], ShopCodesColumns[1]},
+			},
+		},
+	}
+	// ShopItemsColumns holds the columns for the "shop_items" table.
+	ShopItemsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"badge", "code", "manual"}},
+		{Name: "name", Type: field.TypeString, Size: 180},
+		{Name: "about", Type: field.TypeString, Size: 1200, Default: ""},
+		{Name: "badge", Type: field.TypeInt, Default: 0},
+		{Name: "price", Type: field.TypeInt, Default: 0},
+		{Name: "stock", Type: field.TypeInt, Default: -1},
+		{Name: "per_user", Type: field.TypeInt, Default: 0},
+		{Name: "min_level", Type: field.TypeInt, Default: 0},
+		{Name: "ask", Type: field.TypeString, Size: 400, Default: ""},
+		{Name: "sold", Type: field.TypeInt, Default: 0},
+		{Name: "off", Type: field.TypeBool, Default: false},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// ShopItemsTable holds the schema information for the "shop_items" table.
+	ShopItemsTable = &schema.Table{
+		Name:       "shop_items",
+		Columns:    ShopItemsColumns,
+		PrimaryKey: []*schema.Column{ShopItemsColumns[0]},
+	}
+	// ShopOrdersColumns holds the columns for the "shop_orders" table.
+	ShopOrdersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "key", Type: field.TypeString, Size: 40},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"badge", "code", "manual"}},
+		{Name: "name", Type: field.TypeString, Size: 180},
+		{Name: "price", Type: field.TypeInt},
+		{Name: "badge", Type: field.TypeInt, Default: 0},
+		{Name: "code", Type: field.TypeString, Size: 800, Default: ""},
+		{Name: "input", Type: field.TypeString, Size: 1200, Default: ""},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"wait", "done", "refunded"}, Default: "done"},
+		{Name: "reply", Type: field.TypeString, Size: 1200, Default: ""},
+		{Name: "handled_by", Type: field.TypeInt, Nullable: true},
+		{Name: "handled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "unseen", Type: field.TypeBool, Default: false},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "item_id", Type: field.TypeInt, Nullable: true},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// ShopOrdersTable holds the schema information for the "shop_orders" table.
+	ShopOrdersTable = &schema.Table{
+		Name:       "shop_orders",
+		Columns:    ShopOrdersColumns,
+		PrimaryKey: []*schema.Column{ShopOrdersColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "shop_orders_shop_items_orders",
+				Columns:    []*schema.Column{ShopOrdersColumns[14]},
+				RefColumns: []*schema.Column{ShopItemsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "shop_orders_users_shop_orders",
+				Columns:    []*schema.Column{ShopOrdersColumns[15]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "shoporder_user_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{ShopOrdersColumns[15], ShopOrdersColumns[1]},
+			},
+			{
+				Name:    "shoporder_status_id",
+				Unique:  false,
+				Columns: []*schema.Column{ShopOrdersColumns[8], ShopOrdersColumns[0]},
+			},
+			{
+				Name:    "shoporder_item_id",
+				Unique:  false,
+				Columns: []*schema.Column{ShopOrdersColumns[14]},
+			},
+		},
+	}
 	// SiteBadgesColumns holds the columns for the "site_badges" table.
 	SiteBadgesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2370,6 +2653,10 @@ var (
 		AiChecksTable,
 		APITokensTable,
 		AnonAliasTable,
+		AppsTable,
+		AppCoinsTable,
+		AppGrantsTable,
+		AppNotesTable,
 		AttachmentsTable,
 		BlocksTable,
 		BoardsTable,
@@ -2410,6 +2697,9 @@ var (
 		SectionsTable,
 		SessionsTable,
 		SettingsTable,
+		ShopCodesTable,
+		ShopItemsTable,
+		ShopOrdersTable,
 		SiteBadgesTable,
 		ThreadsTable,
 		ThreadReadsTable,
@@ -2437,6 +2727,14 @@ func init() {
 	APITokensTable.ForeignKeys[1].RefTable = UsersTable
 	AnonAliasTable.ForeignKeys[0].RefTable = ThreadsTable
 	AnonAliasTable.ForeignKeys[1].RefTable = UsersTable
+	AppsTable.ForeignKeys[0].RefTable = UsersTable
+	AppsTable.ForeignKeys[1].RefTable = UsersTable
+	AppCoinsTable.ForeignKeys[0].RefTable = AppsTable
+	AppCoinsTable.ForeignKeys[1].RefTable = UsersTable
+	AppGrantsTable.ForeignKeys[0].RefTable = AppsTable
+	AppGrantsTable.ForeignKeys[1].RefTable = UsersTable
+	AppNotesTable.ForeignKeys[0].RefTable = AppsTable
+	AppNotesTable.ForeignKeys[1].RefTable = UsersTable
 	AttachmentsTable.ForeignKeys[0].RefTable = PostsTable
 	AttachmentsTable.ForeignKeys[1].RefTable = UsersTable
 	BlocksTable.ForeignKeys[0].RefTable = UsersTable
@@ -2503,6 +2801,9 @@ func init() {
 	ReportsTable.ForeignKeys[1].RefTable = UsersTable
 	SalvagesTable.ForeignKeys[0].RefTable = ThreadsTable
 	SessionsTable.ForeignKeys[0].RefTable = UsersTable
+	ShopCodesTable.ForeignKeys[0].RefTable = ShopItemsTable
+	ShopOrdersTable.ForeignKeys[0].RefTable = ShopItemsTable
+	ShopOrdersTable.ForeignKeys[1].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[0].RefTable = BoardsTable
 	ThreadsTable.ForeignKeys[1].RefTable = UsersTable
 	ThreadsTable.ForeignKeys[2].RefTable = UsersTable

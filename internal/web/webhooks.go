@@ -15,6 +15,8 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/shoporder"
+	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/hook"
 	"sunkenstar/internal/i18n"
@@ -68,7 +70,7 @@ func (s *Server) SetHookPace(retries []time.Duration, gap time.Duration) {
 
 // offer 收下一件事，不等。攒满了就丢掉：不能让发帖的人等着。
 func (h *hookHub) offer(e forum.Event) {
-	if hookEvent(e.Kind) == "" {
+	if hookEvent(e) == "" {
 		return
 	}
 	select {
@@ -77,8 +79,10 @@ func (h *hookHub) offer(e forum.Event) {
 	}
 }
 
-func hookEvent(k forum.EventKind) string {
-	switch k {
+func hookEvent(e forum.Event) string {
+	switch e.Kind {
+	case forum.EventHook:
+		return e.Name
 	case forum.EventThread:
 		return forum.HookThread
 	case forum.EventReply:
@@ -105,14 +109,14 @@ func (s *Server) hookLoop(ctx context.Context) {
 			return
 		case e := <-h.in:
 			if err := s.hookOne(ctx, e); err != nil && ctx.Err() == nil {
-				s.log.Error("Webhook：读内容失败", "event", hookEvent(e.Kind), "err", err)
+				s.log.Error("Webhook：读内容失败", "event", hookEvent(e), "err", err)
 			}
 		}
 	}
 }
 
 func (s *Server) hookOne(ctx context.Context, e forum.Event) error {
-	event := hookEvent(e.Kind)
+	event := hookEvent(e)
 	ws, err := s.svc.Webhooks(ctx)
 	if err != nil {
 		return err
@@ -156,6 +160,31 @@ type (
 		Report *hookReportData `json:"report,omitempty"`
 		Held   *hookHeldData   `json:"held,omitempty"`
 		Ping   string          `json:"ping,omitempty"`
+
+		By       *hookUserData `json:"by,omitempty"`       // 谁做的（点表情、打赏、改帖、加精、采纳）；匿名主题里不写
+		Deleted  *hookGoneData `json:"deleted,omitempty"`  // post.deleted
+		Reaction string        `json:"reaction,omitempty"` // post.reacted：点的哪个表情
+		Amount   int           `json:"amount,omitempty"`   // post.tipped：打赏了多少
+		Streak   int           `json:"streak,omitempty"`   // user.checkin：连续签到几天
+		Level    int           `json:"level,omitempty"`    // user.level：升到几级
+
+		Order *hookOrderData `json:"order,omitempty"` // shop.ordered
+	}
+	// 会员填的话（收货地址）和兑换码不发出去，去后台看。
+	hookOrderData struct {
+		ID        int       `json:"id"`
+		Name      string    `json:"name"`
+		Kind      string    `json:"kind"` // badge、code、manual
+		Price     int       `json:"price"`
+		Status    string    `json:"status"` // wait 是等管理员处理
+		URL       string    `json:"url"`
+		CreatedAt time.Time `json:"created_at"`
+	}
+	// 删掉的只说编号，不说内容。
+	hookGoneData struct {
+		Thread int `json:"thread_id"`
+		Post   int `json:"post_id,omitempty"` // 删的是一层楼时才有，整个主题删掉时没有
+		Floor  int `json:"floor,omitempty"`
 	}
 	hookThreadData struct {
 		ID        int       `json:"id"`
@@ -163,6 +192,7 @@ type (
 		URL       string    `json:"url"`
 		Board     hookBoard `json:"board"`
 		Author    string    `json:"author"`
+		AuthorID  int       `json:"author_id,omitempty"` // 匿名主题里不写
 		Anonymous bool      `json:"anonymous"`
 		CreatedAt time.Time `json:"created_at"`
 	}
@@ -175,6 +205,7 @@ type (
 		Floor     int       `json:"floor"`
 		URL       string    `json:"url"`
 		Author    string    `json:"author"`
+		AuthorID  int       `json:"author_id,omitempty"`
 		Excerpt   string    `json:"excerpt"`
 		CreatedAt time.Time `json:"created_at"`
 	}
@@ -229,11 +260,64 @@ func (s *Server) hookData(ctx context.Context, e forum.Event) (*hookThing, strin
 	gone := func(err error) bool {
 		return errors.Is(err, forum.ErrNotFound) || errors.Is(err, forum.ErrLogin) || errors.Is(err, forum.ErrForbidden) || ent.IsNotFound(err)
 	}
-	switch e.Kind {
-	case forum.EventThread, forum.EventReply:
-		if s.closed(ctx).On {
-			return nil, "", nil // 关站维护时游客什么都看不到
+	userOf := func(id int) (*hookUserData, error) {
+		u, err := s.svc.DB().User.Get(ctx, id)
+		if gone(err) || err == nil && forum.IsDeleted(u) {
+			return nil, nil
 		}
+		if err != nil {
+			return nil, err
+		}
+		return &hookUserData{ID: u.ID, Name: u.Username, URL: s.hookURL(views.UserURL(u.Username)), CreatedAt: u.CreatedAt}, nil
+	}
+	if s.closed(ctx).On && (e.Kind == forum.EventThread || e.Kind == forum.EventReply || e.Kind == forum.EventHook) {
+		return nil, "", nil // 关站维护时游客什么都看不到
+	}
+	if e.Kind == forum.EventHook && e.Name == forum.HookDelete {
+		t, err := s.svc.DB().Thread.Query().Where(thread.ID(e.ThreadID)).WithBoard().Only(ctx)
+		if gone(err) || err == nil && !forum.CanViewBoard(nil, t.Edges.Board) {
+			return nil, "", nil
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		d := &hookThing{Deleted: &hookGoneData{Thread: t.ID, Post: e.ID, Floor: e.Floor}}
+		if e.ID == 0 {
+			return d, i18n.T(ctx, "hook.text.deleted_thread", t.ID), nil
+		}
+		return d, i18n.T(ctx, "hook.text.deleted_post", t.ID, e.Floor), nil
+	}
+	if e.Kind == forum.EventHook && e.Name == forum.HookOrder {
+		o, err := s.svc.DB().ShopOrder.Get(ctx, e.ID)
+		if gone(err) {
+			return nil, "", nil
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		u, err := userOf(o.UserID)
+		if err != nil || u == nil {
+			return nil, "", err
+		}
+		d := &hookThing{User: u, Order: &hookOrderData{ID: o.ID, Name: o.Name, Kind: string(o.Kind), Price: o.Price, Status: string(o.Status), URL: s.hookURL("/admin/plugins/shop/orders"), CreatedAt: o.CreatedAt}}
+		if o.Kind == shoporder.KindManual {
+			return d, joinLines(i18n.T(ctx, "hook.text.order_wait", u.Name, o.Price, o.Name), d.Order.URL), nil
+		}
+		return d, i18n.T(ctx, "hook.text.order", u.Name, o.Price, o.Name), nil
+	}
+	if e.Kind == forum.EventHook && len(e.Users) > 0 {
+		u, err := userOf(e.Users[0])
+		if err != nil || u == nil {
+			return nil, "", err
+		}
+		d, key := &hookThing{User: u, Streak: e.N}, "hook.text.checkin"
+		if e.Name == forum.HookLevel {
+			d, key = &hookThing{User: u, Level: e.N}, "hook.text.level"
+		}
+		return d, joinLines(i18n.T(ctx, key, u.Name, e.N), u.URL), nil
+	}
+	switch e.Kind {
+	case forum.EventThread, forum.EventReply, forum.EventHook:
 		t, err := s.svc.ThreadFor(ctx, e.ThreadID, nil)
 		if gone(err) {
 			return nil, "", nil
@@ -253,18 +337,42 @@ func (s *Server) hookData(ctx context.Context, e forum.Event) (*hookThing, strin
 		if e.Kind == forum.EventReply {
 			line = i18n.T(ctx, "hook.text.post", d.Post.Author, d.Thread.Title, p.Floor)
 		}
-		return d, joinLines(line, views.Excerpt(p.BodyHTML, hookText), d.Post.URL), nil
+		if e.Kind != forum.EventHook {
+			return d, joinLines(line, views.Excerpt(p.BodyHTML, hookText), d.Post.URL), nil
+		}
+		who := d.Post.Author
+		if !t.Anonymous {
+			if d.By, err = userOf(e.ActorID); err != nil {
+				return nil, "", err
+			}
+			if d.By != nil {
+				who = d.By.Name
+			}
+		} else if e.Name != forum.HookEdit {
+			who = i18n.T(ctx, "hook.text.someone")
+		}
+		switch e.Name {
+		case forum.HookReact:
+			d.Reaction = e.Text
+			line = i18n.T(ctx, "hook.text.react", who, e.Text, t.Title, p.Floor)
+		case forum.HookTip:
+			d.Amount = e.N
+			line = i18n.T(ctx, "hook.text.tip", who, e.N, t.Title, p.Floor)
+		case forum.HookFeatured:
+			line = i18n.T(ctx, "hook.text.featured", t.Title)
+		case forum.HookAccept:
+			line = i18n.T(ctx, "hook.text.accept", t.Title, d.Post.Author, p.Floor)
+		default:
+			line = i18n.T(ctx, "hook.text.edit", who, t.Title, p.Floor)
+		}
+		return d, joinLines(line, d.Post.URL), nil
 
 	case forum.EventUser:
-		u, err := s.svc.DB().User.Get(ctx, e.Users[0])
-		if gone(err) {
-			return nil, "", nil
-		}
-		if err != nil {
+		u, err := userOf(e.Users[0])
+		if err != nil || u == nil {
 			return nil, "", err
 		}
-		d := &hookThing{User: &hookUserData{ID: u.ID, Name: u.Username, URL: s.hookURL(views.UserURL(u.Username)), CreatedAt: u.CreatedAt}}
-		return d, joinLines(i18n.T(ctx, "hook.text.user", u.Username), d.User.URL), nil
+		return &hookThing{User: u}, joinLines(i18n.T(ctx, "hook.text.user", u.Name), u.URL), nil
 
 	case forum.EventReport:
 		r, err := s.svc.DB().Report.Get(ctx, e.ID)
@@ -328,6 +436,9 @@ func (s *Server) hookData(ctx context.Context, e forum.Event) (*hookThing, strin
 func (s *Server) hookThread(ctx context.Context, t *ent.Thread) *hookThreadData {
 	d := &hookThreadData{ID: t.ID, Title: t.Title, URL: s.hookURL(views.ThreadURL(t.ID)), Anonymous: t.Anonymous,
 		Author: views.AuthorName(ctx, t, t.Edges.Author), CreatedAt: t.CreatedAt}
+	if !t.Anonymous {
+		d.AuthorID = t.AuthorID
+	}
 	if b := t.Edges.Board; b != nil {
 		d.Board = hookBoard{Slug: b.Slug, Name: b.Name}
 	}
@@ -339,8 +450,12 @@ func (s *Server) hookPost(ctx context.Context, t *ent.Thread, p *ent.Post) *hook
 	if u == nil {
 		u, _ = s.svc.DB().User.Get(ctx, p.AuthorID)
 	}
-	return &hookPostData{ID: p.ID, Floor: p.Floor, URL: s.hookURL(views.FloorURL(t.ID, p.Floor)),
+	d := &hookPostData{ID: p.ID, Floor: p.Floor, URL: s.hookURL(views.FloorURL(t.ID, p.Floor)),
 		Author: views.AuthorName(ctx, t, u), Excerpt: views.Excerpt(p.BodyHTML, hookLong), CreatedAt: p.CreatedAt}
+	if !t.Anonymous {
+		d.AuthorID = p.AuthorID
+	}
+	return d
 }
 
 func joinLines(lines ...string) string {

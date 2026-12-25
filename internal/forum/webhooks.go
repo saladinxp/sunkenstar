@@ -33,11 +33,38 @@ const (
 	HookUser   = "user.registered" // 有人注册
 	HookReport = "report.created"  // 有人举报，或者敏感词、AI 自动举报
 	HookHeld   = "held.created"    // 有帖子等审核
-	HookPing   = "ping"            // 后台点"试一下"
+
+	HookEdit     = "post.updated"    // 改了帖子
+	HookDelete   = "post.deleted"    // 删了（或者先藏起来了）一层楼、整个主题
+	HookReact    = "post.reacted"    // 点了表情
+	HookTip      = "post.tipped"     // 打赏了星砂
+	HookFeatured = "thread.featured" // 加了精华
+	HookAccept   = "post.accepted"   // 求助帖采纳了回答
+	HookCheckin  = "user.checkin"    // 签到
+	HookLevel    = "user.level"      // 升级
+	HookOrder    = "shop.ordered"    // 有人在商城换了东西（见 shop.go）
+
+	HookPing = "ping" // 后台点"试一下"
 )
 
 // WebhookEvents 是能选的几件事，后台按这个顺序列。
-var WebhookEvents = []string{HookThread, HookPost, HookUser, HookReport, HookHeld}
+var WebhookEvents = []string{
+	HookThread, HookPost, HookUser, HookReport, HookHeld,
+	HookEdit, HookDelete, HookReact, HookTip, HookFeatured, HookAccept, HookCheckin, HookLevel, HookOrder,
+}
+
+// tell 是一件只有 Webhook 关心的事。
+func (s *Service) tell(tx *ent.Tx, name string, e Event) {
+	e.Kind, e.Name = EventHook, name
+	s.emit(tx, e)
+}
+
+// tellLevel 在经验从 was 涨到 now、升了级时说一声。
+func (s *Service) tellLevel(tx *ent.Tx, userID, was, now int) {
+	if n := LevelOf(now).N; n > LevelOf(was).N {
+		s.tell(tx, HookLevel, Event{Users: []int{userID}, N: n})
+	}
+}
 
 // Webhook 是一个要通知的地方。
 type Webhook struct {

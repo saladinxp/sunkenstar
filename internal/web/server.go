@@ -114,10 +114,13 @@ type Server struct {
 	live    *liveHub // 实时推送的连接
 	liveKey []byte   // 推送里"谁发的回帖"用的密钥（每次启动随机生成），见 liveAuthor
 
-	cer     ceremonies // 没完成的 Passkey 操作
-	waCache sync.Map   // 对外地址 → WebAuthn 配置
-	waMu    sync.Mutex
-	waHosts int
+	cer ceremonies // 没完成的 Passkey 操作
+
+	connectCodes  passes[connectPass] // 外接应用登录：还没用的授权码
+	connectTokens passes[connectPass] // 外接应用登录：访问令牌
+	waCache       sync.Map            // 对外地址 → WebAuthn 配置
+	waMu          sync.Mutex
+	waHosts       int
 
 	proofs proofs // 哪些会话刚证明过是本人（见 confirm.go）
 
@@ -127,6 +130,7 @@ type Server struct {
 	smsLimit *limiter // 发短信（按 IP）
 
 	apiLimit     *limiter // 开放接口：对的令牌按令牌算，不对的按 IP 算
+	appLimit     *limiter // 外接应用的：后面是很多会员在用，比一个人的令牌宽
 	apiPostLimit *limiter // 用接口发帖、回帖（按令牌算）
 
 	cfDown   atomic.Int64   // 到什么时候为止不放 Cloudflare 的验证框（核对不了以后），UnixNano
@@ -199,6 +203,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		smsLimit:     newLimiter(rate.Every(3*time.Minute), 10), // 手机上网的人常常好多人共用一个 IP，不能太紧
 		migrateLimit: newLimiter(rate.Every(6*time.Second), 20),
 		apiLimit:     newLimiter(rate.Every(500*time.Millisecond), 60),
+		appLimit:     newLimiter(10, 120),
 		apiPostLimit: newLimiter(rate.Every(5*time.Second), 30),
 		imgSem:       make(chan struct{}, 2),
 		hosts:        newCache[struct{}, map[string]bool](sharedTTL, 10, 1),
@@ -384,11 +389,13 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if _, err := s.svc.CleanupReads(ctx); err != nil {
 					s.log.Error("清理很久以前读到哪的记录失败", "err", err)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.similarLimit, s.readLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.apiPostLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.similarLimit, s.readLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.appLimit, s.apiPostLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.smsLog.cleanup(time.Now())
 				s.cer.cleanup()
+				s.connectCodes.cleanup()
+				s.connectTokens.cleanup()
 				if err := s.svc.LoadRules(ctx); err != nil {
 					s.log.Error("读取封掉的 IP 失败", "err", err)
 				}
@@ -521,6 +528,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	p.CanCheckin = s.svc.CanCheckin(p.User)
 	p.Points = s.svc.Points()
 	p.Pics, p.PicsNav = s.picsOn(r.Context()), s.picsReady(r.Context())
+	p.Shop = s.pluginOn(r.Context(), forum.PluginShop)
 	if p.User == nil {
 		mode, _ := s.svc.RegisterMode(r.Context())
 		p.RegisterClosed = mode == forum.RegisterClosed

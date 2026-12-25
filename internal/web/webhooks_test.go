@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/hook"
 )
@@ -151,8 +152,10 @@ func TestWebhooks(t *testing.T) {
 		t.Errorf("不能带邮箱：%s", g.raw)
 	}
 
-	// 举报
 	op, _ := e.svc.PostAt(ctx, hookThreadID(t, th), 1)
+	hookMore(t, e, k, th, op)
+
+	// 举报
 	res, _ = e.do(dog, "POST", "/p/"+strconv.Itoa(op.ID)+"/report", url.Values{"reason": {"spam"}, "note": {"像广告"}}, nil)
 	expect(t, res, 303)
 	k.next(t, "举报").want(t, "举报", "event", "report.created", "data.report.reason", "spam", "data.report.note", "像广告", "data.report.url", site+"/admin/reports", "data.thread.title", "大家好 <b>")
@@ -166,6 +169,7 @@ func TestWebhooks(t *testing.T) {
 	expect(t, res, 303)
 	g = k.next(t, "藏起来了")
 	g.want(t, "藏起来了", "event", "report.created", "data.report.hidden", true, "data.thread", nil, "data.post", nil)
+	k.next(t, "藏起来也算删了").want(t, "藏起来也算删了", "event", "post.deleted", "data.deleted.thread_id", float64(op.ThreadID), "data.deleted.post_id", nil)
 	res, _ = e.do(admin, "POST", "/admin/reports/"+strconv.Itoa(op.ID)+"/dismiss", nil, nil)
 	expect(t, res, 303)
 
@@ -271,5 +275,46 @@ func TestWebhooks(t *testing.T) {
 	case g := <-k.got:
 		t.Errorf("多发了一条：%s", g.raw)
 	default:
+	}
+}
+
+// hookMore 看改帖、点表情、打赏、签到、升级、加精、删帖、采纳各发一条。th 是阿猫发的主题。
+func hookMore(t *testing.T, e *env, k *hookSink, th string, op *ent.Post) {
+	t.Helper()
+	ctx := context.Background()
+	boss, cat := mustUser(t, e, "站长"), mustUser(t, e, "阿猫")
+	do := func(what string, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(what, err)
+		}
+	}
+	_, err := e.svc.EditPost(ctx, cat, op.ID, "大家好 <b>", "改过的正文")
+	do("改帖", err)
+	k.next(t, "改帖").want(t, "改帖", "event", "post.updated", "data.post.excerpt", "改过的正文", "data.by.name", "阿猫", "data.post.author_id", float64(cat.ID), "data.thread.author_id", float64(cat.ID))
+	_, err = e.svc.ToggleReaction(ctx, boss, op.ID, "👍")
+	do("点表情", err)
+	k.next(t, "点表情").want(t, "点表情", "event", "post.reacted", "data.reaction", "👍", "data.by.name", "站长", "data.post.floor", 1.0)
+	_, err = e.svc.ToggleReaction(ctx, boss, op.ID, "👍") // 取消不发
+	do("取消表情", err)
+	_, err = e.svc.Checkin(ctx, boss)
+	do("签到", err)
+	k.next(t, "签到").want(t, "签到", "event", "user.checkin", "data.user.name", "站长", "data.streak", 1.0)
+	_, err = e.svc.Tip(ctx, boss, op.ID, 5)
+	do("打赏", err)
+	k.next(t, "打赏").want(t, "打赏", "event", "post.tipped", "data.amount", 5.0, "data.by.id", float64(boss.ID))
+	_, err = e.svc.SetFeatured(ctx, boss, op.ThreadID, true)
+	do("加精", err)
+	k.next(t, "加精").want(t, "加精", "event", "thread.featured", "data.thread.title", "大家好 <b>")
+	_, err = e.svc.SetFeatured(ctx, boss, op.ThreadID, false) // 取消不发；精华帖被举报也不会先藏起来，后面要测
+	do("取消加精", err)
+	p, err := e.svc.PostAt(ctx, op.ThreadID, 2)
+	do("二楼", err)
+	_, _, err = e.svc.DeletePost(ctx, boss, p.ID, "")
+	do("删楼", err)
+	g := k.next(t, "删楼")
+	g.want(t, "删楼", "event", "post.deleted", "data.deleted.thread_id", float64(op.ThreadID), "data.deleted.post_id", float64(p.ID), "data.deleted.floor", 2.0, "data.post", nil, "data.thread", nil)
+	if strings.Contains(string(g.raw), "欢迎") || strings.Contains(string(g.raw), "大家好") {
+		t.Errorf("删掉的内容出去了：%s", g.raw)
 	}
 }

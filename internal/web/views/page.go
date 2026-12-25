@@ -87,6 +87,7 @@ type Page struct {
 	Points    forum.Points    // 经验和星砂给多少
 	Pics      bool            // 星图开着：发帖时能选不放
 	PicsNav   bool            // 图够多了，放"看图"的入口
+	Shop      bool            // 星砂商城开着，放它的入口
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 
@@ -1160,6 +1161,8 @@ type NotificationsData struct {
 	Unread  bool                // 只看未读（?filter=unread）
 	Me      string              // 看的人的用户名（"全部勋章"的链接）
 	Badges  []forum.EarnedBadge // 顶上的新勋章（只在第一页）
+	Apps    []*ent.AppNote      // 顶上应用发来的（只在第一页）
+	Orders  []*ent.ShopOrder    // 顶上商城处理好了、还没看过的（只在第一页）
 	Push    bool                // 能开推送、一台设备都还没开，底下提一句
 	Loc     *time.Location      // 站点时区，按天分段用
 }
@@ -1509,6 +1512,7 @@ type SettingsData struct {
 	Devices     []*ent.Session       // 还登录着的设备，最近用过的在前
 	MoreDevices int                  // 太多了没列出来的有几个
 	Device      int                  // 哪个是这台
+	Grants      []*ent.AppGrant      // 同意用论坛账号登录的应用
 	Name        string               // 没开 JS 提交时保留填的 Passkey 名字
 
 	At            string // Notice 和 Errors 属于哪一节：password、twofactor、passkeys、phone、oauth、devices……
@@ -1804,6 +1808,7 @@ type AdminData struct {
 	Checks  []AdminCheck      // 运行状况
 	Logs    []*ent.ModLog     // 最近的管理日志
 	Welcome bool              // 刚装好：顶部显示接下来可以做什么
+	Orders  int               // 商城有几单等着处理
 }
 
 // BoardsData 是后台的"版块和分区"，新建版块的页面也用它。
@@ -2440,6 +2445,8 @@ func navKey(p Page) string {
 		return "top"
 	case p.Path == "/pics" || strings.HasPrefix(p.Path, "/pics?"):
 		return "pics"
+	case p.Path == "/shop" || strings.HasPrefix(p.Path, "/shop/") || strings.HasPrefix(p.Path, "/shop?"):
+		return "shop"
 	case strings.HasPrefix(p.Path, "/admin/reports"), strings.HasPrefix(p.Path, "/admin/bans"), strings.HasPrefix(p.Path, "/admin/log"):
 		return "mod"
 	case strings.HasPrefix(p.Path, "/admin"):

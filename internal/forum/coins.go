@@ -288,6 +288,7 @@ func (s *Service) Tip(ctx context.Context, u *ent.User, postID, amount int) (*en
 		if err := s.tipNotify(ctx, tx, cur.AuthorID, u.ID, postID, t.Anonymous, now); err != nil {
 			return err
 		}
+		s.tell(tx, HookTip, Event{ThreadID: t.ID, Floor: cur.Floor, ActorID: u.ID, N: amount})
 		u.Coins = bal
 		return nil
 	})

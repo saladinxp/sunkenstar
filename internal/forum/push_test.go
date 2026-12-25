@@ -139,12 +139,16 @@ func TestPushNews(t *testing.T) {
 			return n
 		}
 		start := r.now
+		base, err := s.BellCount(ctx, r.cat.ID) // 发帖得的勋章也在铃铛上
+		if err != nil {
+			t.Fatal(err)
+		}
 		if news(start) != nil {
 			t.Fatal("什么都没有")
 		}
 		r.pass(time.Minute)
 		r.reply("第一条")
-		if n := news(start); n == nil || n.Total != 1 || n.Unread != 1 || n.Items[0].Edges.Actor.ID != r.dog.ID || n.Items[0].Edges.Post.Edges.Thread.ID != r.thread.ID {
+		if n := news(start); n == nil || n.Total != 1 || n.Unread != base+1 || n.Items[0].Edges.Actor.ID != r.dog.ID || n.Items[0].Edges.Post.Edges.Thread.ID != r.thread.ID {
 			t.Fatalf("%+v", n)
 		}
 		r.pass(time.Minute)
@@ -154,7 +158,7 @@ func TestPushNews(t *testing.T) {
 			t.Fatal(err)
 		}
 		// 早先那条推过了，这次只说私信；图标上的数字还是一共几条
-		if n := news(later); n == nil || n.Total != 1 || len(n.Items) != 0 || len(n.Chats) != 1 || n.Chats[0].ID != r.dog.ID || n.Unread != 2 {
+		if n := news(later); n == nil || n.Total != 1 || len(n.Items) != 0 || len(n.Chats) != 1 || n.Chats[0].ID != r.dog.ID || n.Unread != base+2 {
 			t.Fatalf("%+v", n)
 		}
 		n := news(start)

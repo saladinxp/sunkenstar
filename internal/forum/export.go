@@ -28,6 +28,7 @@ import (
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/session"
+	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/threadread"
 	"sunkenstar/internal/ent/threadwatch"
@@ -45,7 +46,7 @@ import (
 var ExportFiles = []string{
 	"account.json", "threads.json", "posts.json", "comments.json", "held.json", "messages.json",
 	"reactions.json", "votes.json", "bets.json", "bookmarks.json", "watches.json", "reads.json", "following.json", "blocking.json",
-	"checkins.json", "exp.json", "coins.json", "badges.json",
+	"checkins.json", "exp.json", "coins.json", "orders.json", "badges.json",
 	"logins.json", "sessions.json", "uploads.json", "files.json",
 }
 
@@ -147,6 +148,17 @@ type exportRef struct {
 
 	RemindAt   *time.Time `json:"remind_at,omitempty"` // 收藏的提醒定在什么时候，和写的备注
 	RemindNote string     `json:"remind_note,omitempty"`
+}
+
+// exportOrder 是在商城换的一件。
+type exportOrder struct {
+	Name      string    `json:"name"`
+	Price     int       `json:"price"`
+	Status    string    `json:"status"`
+	Code      string    `json:"code,omitempty"`
+	Input     string    `json:"input,omitempty"`
+	Reply     string    `json:"reply,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type exportLedger struct {
@@ -490,6 +502,17 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	if err := put("coins.json", ledger); err != nil {
 		return err
 	}
+	sos, err := db.ShopOrder.Query().Where(shoporder.UserID(u.ID)).Order(ent.Asc(shoporder.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	orders := make([]exportOrder, 0, len(sos))
+	for _, o := range sos {
+		orders = append(orders, exportOrder{Name: o.Name, Price: o.Price, Status: string(o.Status), Code: o.Code, Input: o.Input, Reply: o.Reply, CreatedAt: o.CreatedAt})
+	}
+	if err := put("orders.json", orders); err != nil {
+		return err
+	}
 	bgs, err := db.UserBadge.Query().Where(userbadge.UserID(u.ID)).Order(ent.Asc(userbadge.FieldID)).All(ctx)
 	if err != nil {
 		return err
@@ -544,6 +567,13 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	}
 	for _, x := range toks {
 		logins = append(logins, exportLogin{Kind: "api_token", Name: x.Name, IP: x.LastIP, CreatedAt: x.CreatedAt, LastUsed: x.LastUsedAt})
+	}
+	gs, err := s.Grants(ctx, u.ID)
+	if err != nil {
+		return err
+	}
+	for _, g := range gs {
+		logins = append(logins, exportLogin{Kind: "app", Name: g.Edges.App.Name, CreatedAt: g.CreatedAt, LastUsed: &g.UsedAt})
 	}
 	if err := put("logins.json", logins); err != nil {
 		return err

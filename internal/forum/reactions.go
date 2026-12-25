@@ -83,6 +83,7 @@ func (s *Service) ToggleReaction(ctx context.Context, u *ent.User, postID int, e
 			if err := s.reactionBadges(ctx, tx, p, userID); err != nil {
 				return err
 			}
+			s.tell(tx, HookReact, Event{ThreadID: t.ID, Floor: p.Floor, ActorID: userID, Text: emoji})
 		}
 		return tx.Thread.UpdateOneID(t.ID).
 			AddReactionCount(delta).

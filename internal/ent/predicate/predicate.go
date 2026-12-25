@@ -15,6 +15,18 @@ type APIToken func(*sql.Selector)
 // AnonAlias is the predicate function for anonalias builders.
 type AnonAlias func(*sql.Selector)
 
+// App is the predicate function for app builders.
+type App func(*sql.Selector)
+
+// AppCoin is the predicate function for appcoin builders.
+type AppCoin func(*sql.Selector)
+
+// AppGrant is the predicate function for appgrant builders.
+type AppGrant func(*sql.Selector)
+
+// AppNote is the predicate function for appnote builders.
+type AppNote func(*sql.Selector)
+
 // Attachment is the predicate function for attachment builders.
 type Attachment func(*sql.Selector)
 
@@ -134,6 +146,15 @@ type Session func(*sql.Selector)
 
 // Setting is the predicate function for setting builders.
 type Setting func(*sql.Selector)
+
+// ShopCode is the predicate function for shopcode builders.
+type ShopCode func(*sql.Selector)
+
+// ShopItem is the predicate function for shopitem builders.
+type ShopItem func(*sql.Selector)
+
+// ShopOrder is the predicate function for shoporder builders.
+type ShopOrder func(*sql.Selector)
 
 // SiteBadge is the predicate function for sitebadge builders.
 type SiteBadge func(*sql.Selector)

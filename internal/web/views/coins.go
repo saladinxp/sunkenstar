@@ -130,6 +130,10 @@ func coinLogText(ctx context.Context, l *ent.CoinLog, users map[int]*ent.User, a
 		return i18n.T(ctx, "coinlog.frame", frameName(ctx, l.Note))
 	case coinlog.ReasonBet, coinlog.ReasonBetWin:
 		return i18n.T(ctx, "coinlog."+string(l.Reason), l.Note)
+	case coinlog.ReasonShop:
+		if l.Amount > 0 {
+			return i18n.T(ctx, "coinlog.shop_back")
+		}
 	}
 	return i18n.T(ctx, "coinlog."+string(l.Reason))
 }

@@ -47,6 +47,10 @@ func PushText(ctx context.Context, n *forum.PushNews, site string) PushNote {
 		u := n.Chats[0]
 		return PushNote{Title: i18n.T(ctx, "mail.note.dm", who(ctx, nil, u).Name), Body: site, URL: dmURL(u.Username), Tag: "dm" + strconv.Itoa(u.ID)}
 	}
+	if n.Total == 1 && len(n.Apps) == 1 {
+		x := n.Apps[0]
+		return PushNote{Title: x.Edges.App.Name, Body: x.Text, URL: "/notifications", Tag: "app" + strconv.Itoa(x.AppID)}
+	}
 	var lines []string
 	for _, u := range n.Chats {
 		lines = append(lines, i18n.T(ctx, "mail.note.dm", who(ctx, nil, u).Name))
@@ -54,8 +58,11 @@ func PushText(ctx context.Context, n *forum.PushNews, site string) PushNote {
 	for _, x := range n.Items {
 		lines = append(lines, i18n.T(ctx, "mail.note.line", notifWho(ctx, x), i18n.T(ctx, notifKindKey(x)), x.Edges.Post.Edges.Thread.Title))
 	}
+	for _, x := range n.Apps {
+		lines = append(lines, i18n.T(ctx, "notif.app_line", x.Edges.App.Name, x.Text))
+	}
 	to := "/notifications"
-	if len(n.Items) == 0 {
+	if len(n.Items)+len(n.Apps) == 0 {
 		to = "/messages"
 	}
 	return PushNote{Title: i18n.T(ctx, "push.many", site, n.Total), Body: strings.Join(lines[:min(len(lines), 3)], "\n"), URL: to, Tag: "all"}

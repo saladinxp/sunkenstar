@@ -83,6 +83,10 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "hooks", URL: "/admin/webhooks", Label: t("hook.heading")},
 			{Key: "policies", URL: "/admin/policies", Label: t("policy.admin_heading")},
 		}},
+		{Key: "plugins", Title: t("admin.group.plugins"), Items: []sideItem{
+			{Key: "plugins", URL: "/admin/plugins", Label: t("plugin.heading")},
+			{Key: "apps", URL: "/admin/apps", Label: t("app.heading")},
+		}},
 		{Key: "system", Title: t("admin.group.system"), Gap: true, Mark: updateDot(p), Items: []sideItem{
 			{Key: "update", URL: "/admin/update", Label: t("admin.update_page"), Mark: updateDot(p)},
 			{Key: "backup", URL: "/admin/backup", Label: t("admin.backup_page")},
@@ -179,7 +183,7 @@ func SettingsTabOf(sec string) SettingsTab {
 	switch sec {
 	case "password", "passkeys", "phone", "oauth":
 		return SetLogin
-	case "twofactor", "devices":
+	case "twofactor", "devices", "apps":
 		return SetSecurity
 	case "privacy", "push", "notice", "blocked":
 		return SetPrivacy
