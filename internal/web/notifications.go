@@ -15,7 +15,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(ctx)
 	q := r.URL.Query()
-	d := views.NotificationsData{Page: min(max(atoi(q.Get("page"), 1), 1), 10000), Unread: q.Get("filter") == "unread", Me: u.Username}
+	d := views.NotificationsData{Page: min(max(atoi(q.Get("page"), 1), 1), 10000), Unread: q.Get("filter") == "unread", Me: u.Username, Loc: s.svc.Zone()}
 	list := s.svc.Notifications
 	if d.Unread {
 		list = s.svc.UnreadNotifications

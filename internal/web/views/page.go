@@ -1156,6 +1156,27 @@ type NotificationsData struct {
 	Me      string              // 看的人的用户名（"全部勋章"的链接）
 	Badges  []forum.EarnedBadge // 顶上的新勋章（只在第一页）
 	Push    bool                // 能开推送、一台设备都还没开，底下提一句
+	Loc     *time.Location      // 站点时区，按天分段用
+}
+
+// notifDay 是通知页上的一天。
+type notifDay struct {
+	Label string // 今天、昨天、12月20日
+	Items []*ent.Notification
+}
+
+// days 把这一页的通知按天分开，顺序不变（新的在前）。
+func (d NotificationsData) days(ctx context.Context) []notifDay {
+	var out []notifDay
+	last := ""
+	for _, n := range d.Items {
+		if k := dmDay(n.CreatedAt, d.Loc); k != last {
+			out, last = append(out, notifDay{Label: dmDayLabel(ctx, n.CreatedAt, d.Loc)}), k
+		}
+		g := &out[len(out)-1]
+		g.Items = append(g.Items, n)
+	}
+	return out
 }
 
 func notifPrev(d NotificationsData) string {

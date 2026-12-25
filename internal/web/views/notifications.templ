@@ -64,11 +64,14 @@ templ NotificationsPage(p Page, d NotificationsData) {
 			} else if len(d.Items) == 0 {
 				<p class="empty">{ i18n.T(ctx, "notif.empty") }</p>
 			} else {
-				<ol class="card notif-list">
-					for _, n := range d.Items {
-						@notifItem(n)
-					}
-				</ol>
+				for _, g := range d.days(ctx) {
+					<h2 class="notif-day">{ g.Label }</h2>
+					<ol class="notif-list">
+						for _, n := range g.Items {
+							@notifItem(n)
+						}
+					</ol>
+				}
 			}
 			@Pager(notifPrev(d), notifNext(d), "")
 			if d.Push {
@@ -80,7 +83,7 @@ templ NotificationsPage(p Page, d NotificationsData) {
 
 templ notifItem(n *ent.Notification) {
 	{{ w := who(ctx, n.Edges.Post.Edges.Thread, n.Edges.Actor) }}
-	<li class={ "notif", templ.KV("notif-new", n.ReadAt == nil) }>
+	<li class={ "card", "notif", templ.KV("notif-new", n.ReadAt == nil) }>
 		<a class="notif-link" href={ templ.SafeURL(notifURL(n)) }>
 			if n.Kind == notification.KindSalvage {
 				// 沉星通知不是谁做的，头像换成沉星的小图

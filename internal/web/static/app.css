@@ -2964,13 +2964,18 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .notif-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; margin-bottom: 16px; }
 .notif-tabs { margin-bottom: 12px; }
 .notif-head .form-title { margin: 0; }
-.notif-list { margin: 0; padding: 0; overflow: hidden; list-style: none; }
-.notif + .notif { border-top: 1px solid var(--line); }
-.notif-link { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; padding: 14px 18px; color: var(--ink); }
-.notif-link:hover { background: var(--soft); color: var(--ink); }
+/* 按天分段，一条一张卡：没看过的亮，看过的淡下去 */
+.notif-day { margin: 24px 4px 8px; color: var(--ink-2); font-size: 13px; font-weight: 600; line-height: 1.5; }
+.notif-tabs + .notif-day { margin-top: 18px; }
+.notif-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.notif { min-width: 0; }
+.notif:not(.notif-new) { background: color-mix(in srgb, var(--card) 55%, transparent); box-shadow: none; }
+.notif:not(.notif-new) :is(.notif-title-text, .notif-what b) { font-weight: 400; }
+.notif.notif-new { border-color: color-mix(in srgb, var(--accent) 24%, var(--line)); background: var(--card); }
+.notif.card:hover { border-color: var(--accent-line); }
+.notif-link { display: grid; grid-template-columns: 36px minmax(0, 1fr) 8px; gap: 12px; padding: 14px 18px; border-radius: inherit; color: var(--ink); }
+.notif-link:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); color: var(--ink); }
 .notif-link > .av { width: 36px; height: 36px; font-size: 14px; }
-.notif-new .notif-link { background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
-.notif-new .notif-link:hover { background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
 .notif-main { display: grid; gap: 2px; min-width: 0; }
 .notif-line { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; }
 /* 名字和做了什么连着排，放不下就换行，不挤掉名字；时间一直在右上角 */
@@ -3508,7 +3513,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
   .foot-links, .foot-legal, .foot-friends { justify-content: center; }
   .foot-friends { padding-right: 16px; padding-left: 16px; }
   .logo-pair { grid-template-columns: minmax(0, 1fr); }
-  .notif-link { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; padding: 12px 14px; }
+  .notif-link { grid-template-columns: 32px minmax(0, 1fr) 8px; gap: 10px; padding: 12px 14px; }
   .notif-link > .av { width: 32px; height: 32px; font-size: 13px; }
 }
 

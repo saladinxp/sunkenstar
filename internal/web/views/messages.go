@@ -155,7 +155,7 @@ func dmClock(t time.Time, loc *time.Location) string {
 	return t.In(loc).Format("15:04")
 }
 
-// dmDayLabel 是日子分隔线上的字：今天、昨天，今年的只写月日，往年的带上年份。
+// dmDayLabel 是日子分隔线上的字（通知页按天分段也用它）：今天、昨天，今年的只写月日，往年的带上年份。
 func dmDayLabel(ctx context.Context, t time.Time, loc *time.Location) string {
 	if loc == nil {
 		loc = time.Local

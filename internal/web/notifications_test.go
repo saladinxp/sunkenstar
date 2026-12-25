@@ -79,7 +79,7 @@ func TestNotificationsFlow(t *testing.T) {
 
 	res, html = e.do(bob, "GET", "/notifications", nil, nil)
 	expect(t, res, http.StatusOK)
-	for _, s := range []string{`class="notif notif-new"`, "<b>alice</b>", "在帖子里提到了你", "叫人来看", `href="` + threadPath + `#f1"`, "@bob 快来看", "全部标为已读"} {
+	for _, s := range []string{`class="card notif notif-new"`, "<b>alice</b>", "在帖子里提到了你", "叫人来看", `href="` + threadPath + `#f1"`, "@bob 快来看", "全部标为已读"} {
 		if !strings.Contains(html, s) {
 			t.Fatalf("通知页应该有 %q", s)
 		}
@@ -106,7 +106,7 @@ func TestNotificationsFlow(t *testing.T) {
 	}
 	// 未读筛选：只列未读的，翻页保留筛选；标签上是未读数。
 	_, html = e.do(alice, "GET", "/notifications?filter=unread", nil, nil)
-	if !strings.Contains(html, `<a href="/notifications?filter=unread" class="on" aria-current="page">`) || !strings.Contains(html, `<span class="num">2</span>`) || strings.Count(html, `class="notif notif-new"`) != 2 {
+	if !strings.Contains(html, `<a href="/notifications?filter=unread" class="on" aria-current="page">`) || !strings.Contains(html, `<span class="num">2</span>`) || strings.Count(html, `class="card notif notif-new"`) != 2 {
 		t.Fatal("未读筛选应高亮、带着未读数、列出两条未读")
 	}
 	res, html = e.do(alice, "POST", "/notifications/read-all", url.Values{}, nil)
@@ -120,7 +120,7 @@ func TestNotificationsFlow(t *testing.T) {
 		t.Fatal("全部读过以后未读筛选应是空状态")
 	}
 	_, html = e.do(alice, "GET", "/notifications", nil, nil)
-	if !strings.Contains(html, `<a href="/notifications" class="on" aria-current="page">全部</a>`) || strings.Count(html, `class="notif"`) != 2 {
+	if !strings.Contains(html, `<a href="/notifications" class="on" aria-current="page">全部</a>`) || strings.Count(html, `class="card notif"`) != 2 {
 		t.Fatal("全部标签里读过的通知还在")
 	}
 
