@@ -60,6 +60,7 @@ templ museList(p Page, d ListData) {
 							<span class="num">{ itoa(d.Stats.Threads) }</span>
 						}
 					</a>
+					@picsChip(p)
 					for _, g := range d.groups() {
 						@sectionHead(g)
 						for _, b := range g.Boards {
@@ -346,6 +347,7 @@ templ nanoList(p Page, d ListData) {
 		}
 		<nav class="seg n-boards" aria-label={ i18n.T(ctx, "sidebar.boards") }>
 			<a href={ listURL("/", d.Sort, 1) } class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
+			@picsChip(p)
 			for _, g := range d.groups() {
 				@sectionHead(g)
 				for _, b := range g.Boards {
@@ -464,6 +466,12 @@ templ cleanList(p Page, d ListData) {
 					@iconSVG(iconAll)
 					<span class="side-name">{ i18n.T(ctx, "nav.all") }</span>
 				</a>
+				if p.PicsNav {
+					<a href="/pics">
+						@picsIcon()
+						<span class="side-name">{ i18n.T(ctx, "nav.pics") }</span>
+					</a>
+				}
 			</nav>
 			@label("sidebar.boards", "BOARDS")
 			<nav class="side-nav">
@@ -490,6 +498,7 @@ templ cleanList(p Page, d ListData) {
 			}
 			<nav class="board-strip">
 				<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
+				@picsChip(p)
 				for _, g := range d.groups() {
 					@sectionHead(g)
 					for _, b := range g.Boards {
@@ -569,6 +578,7 @@ templ tideList(p Page, d ListData) {
 		<div class="tide-main">
 			<nav class="board-strip" aria-label={ i18n.T(ctx, "sidebar.boards") }>
 				<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "nav.all") }</a>
+				@picsChip(p)
 				for _, g := range d.groups() {
 					@sectionHead(g)
 					for _, b := range g.Boards {
@@ -650,6 +660,12 @@ templ tideList(p Page, d ListData) {
 							<span class="tb-num">{ fmtNum(ctx, d.Stats.Threads) }</span>
 						}
 					</a>
+					if p.PicsNav {
+						<a href="/pics">
+							@picsIcon()
+							<span class="tb-name">{ i18n.T(ctx, "nav.pics") }</span>
+						</a>
+					}
 					for _, g := range d.groups() {
 						@sectionHead(g)
 						for _, b := range g.Boards {

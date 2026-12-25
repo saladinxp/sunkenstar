@@ -81,7 +81,8 @@
 
   // 换配色、换白天 / 黑夜、换列表密度：直接改 <html> 上的属性并记进 Cookie，不刷新页面。
   function setPref(name, value, attr, sel) {
-    document.documentElement.setAttribute(attr, value);
+    var root = document.documentElement;
+    if (attr !== "data-mode" || !root.hasAttribute("data-night")) root.setAttribute(attr, value); // 星图总是夜空，到别的页再换
     document.cookie = name + "=" + value + "; path=" + cookiePath + "; max-age=31536000; samesite=lax" + (location.protocol === "https:" ? "; secure" : "");
     document.querySelectorAll(sel).forEach(function (a) {
       a.classList.toggle("on", a.getAttribute(attr.replace("data-", "data-set-")) === value);
@@ -2539,6 +2540,244 @@
       if (id) box.setAttribute("data-widget", id);
     });
   };
+
+  // ---- 星图：每天的图拼满、滑到了才下载、一块块升上来、快到底时接着取 ----
+  // 一次只下载看得见的和下面一屏的图。
+  // 自动接着取几批就停下，等人点"再看一些"：不然页脚永远够不着，流量也没个头。
+  (function () {
+    var box = $("#pics"), more = $("#pics-more");
+    if (!box || !more) return;
+    var list = function (el, sel) { return Array.prototype.slice.call(el.querySelectorAll(sel)); };
+    var tiles = function () { return list(box, ".pic"); };
+    var pic = function (t) { return t.querySelector(".pic-img[data-src]"); };
+    var url = function (src) { return src.charAt(0) === "/" ? site(src) : src; };
+    // 大格子用大一号的图；手机上的大格子也不宽，小的够清楚；开了省流量模式的全用小的
+    var src = function (t) {
+      var img = pic(t), wide = t.offsetWidth > 320 && !(navigator.connection || {}).saveData;
+      var big = wide && t.classList.contains("big") && img.getAttribute("data-big");
+      return url(big || img.getAttribute("data-src"));
+    };
+    var load = function (t) {
+      var img = pic(t);
+      if (!img || img.src) return;
+      var done = function () { img.classList.add("ready"); };
+      img.addEventListener("load", done);
+      img.addEventListener("error", done);
+      img.src = src(t);
+    };
+    if (!window.IntersectionObserver || !window.fetch || !window.CSS || !CSS.supports("width", "1cqw")) {
+      tiles().forEach(function (t) { pic(t).loading = "lazy"; load(t); });
+      return;
+    }
+
+    var AUTO = 4, left = AUTO, busy = false, n = 0;
+    var num = function (name) { return parseFloat(getComputedStyle(box.querySelector(".pics")).getPropertyValue(name)) || 0; };
+
+    // 拼图：两格高算一条，一条里从左到右排几组，刚好排满 n 格宽，所以整块没有洞。一组是下面的一种：
+    //   大 2×2；高 1×2；叠 上下两张小的；宽 上下两张 2×1 的；混 上面一张 2×1，下面两张小的
+    // 每条用哪几组、哪张图放哪格，挑裁掉最少的；从后往前算，最后一条也能刚好排满。
+    var KIND = { big: [2, 1], tall: [1, 1], pair: [1, 2], wide: [2, 2], mix: [2, 3] }; // [占几格宽, 用几张]
+    var mixes = {}; // 列数 -> 所有的搭配
+    function combos(n) {
+      if (mixes[n]) return mixes[n];
+      var out = [], names = Object.keys(KIND);
+      (function go(at, room, c, k) {
+        if (at === names.length) { if (k) out.push({ c: c, k: k, room: room }); return; }
+        var kd = KIND[names[at]];
+        for (var i = 0; i * kd[0] <= room; i++) go(at + 1, room - i * kd[0], c.concat(i), k + i * kd[1]);
+      })(0, n, [], 0);
+      return (mixes[n] = out);
+    }
+    var lost = function (r, want) { return 1 - Math.min(r / want, want / r); }; // 裁掉多少
+    // 把从 at 开始的 c.k 张分到 c 的格子里：最高的放高格，最扁的放宽格，剩下的里挑合适的放大格
+    function deal(ps, at, c, cell) {
+      var big = c.c[0], tall = c.c[1], wide = c.c[3] * 2 + c.c[4];
+      var by = ps.slice(at, at + c.k).sort(function (a, b) { return a.r - b.r || a.i - b.i; });
+      var out = { tall: by.splice(0, tall), wide: wide ? by.splice(-wide) : [], cost: 0 };
+      var bad = function (p) { return lost(p.r, cell) * .8 + (p.big ? 0 : .9) + (p.i - at) * .02; };
+      by.sort(function (a, b) { return bad(a) - bad(b); });
+      out.big = by.splice(0, big);
+      out.small = by;
+      out.big.forEach(function (p) { out.cost += lost(p.r, cell) * 1.8 + (p.big ? 0 : .9); });
+      out.tall.forEach(function (p) { out.cost += lost(p.r, cell / 2) * 1.15; });
+      out.wide.forEach(function (p) { out.cost += lost(p.r, cell * 2) * 1.4 + .1; });
+      out.small.forEach(function (p) { out.cost += lost(p.r, cell); });
+      return out;
+    }
+    function pack(grid) {
+      var ts = list(grid, ".pic"), m = ts.length, cell = 1 / (num("--c") || 1), all = combos(n), best = [], i;
+      var ps = ts.map(function (t, i) {
+        var img = pic(t);
+        return { t: t, i: i, r: img.getAttribute("width") / img.getAttribute("height"), big: !!img.getAttribute("data-big") };
+      });
+      best[m] = { sum: 0 };
+      for (i = m - 1; i >= 0; i--) {
+        all.forEach(function (c) {
+          if (i + c.k > m || (c.room && i + c.k < m)) return; // 只有最后一条可以不满
+          var d = deal(ps, i, c, cell);
+          var sum = d.cost + best[i + c.k].sum + c.room * 1.5 + Math.pow(c.k - n - 1, 2) * .08 + (c.c[0] ? 0 : i ? .35 : 1.2);
+          if (!best[i] || sum < best[i].sum) best[i] = { sum: sum, c: c, d: d };
+        });
+      }
+      var band = 0;
+      var put = function (p, row, col, h, w) {
+        p.t.style.gridArea = row + " / " + col + " / span " + h + " / span " + w;
+        p.t.classList.toggle("big", h === 2 && w === 2);
+        p.t.firstElementChild.firstElementChild.style.backgroundColor = p.t.getAttribute("data-tone");
+      };
+      for (i = 0; i < m; i += best[i].c.k, band++) {
+        var b = best[i], row = band * 2 + 1, col = 1, groups = [];
+        ["big", "wide", "mix", "tall", "pair"].forEach(function (name) {
+          for (var k = b.c.c[Object.keys(KIND).indexOf(name)]; k > 0; k--) groups.push(name);
+        });
+        // 大图一条在左、一条在右、一条在中间
+        if (band % 3 === 1) groups.reverse();
+        if (band % 3 === 2 && groups.length > 2) groups.unshift(groups.pop());
+        ["big", "tall", "wide", "small"].forEach(function (k) { b.d[k].sort(function (x, y) { return x.i - y.i; }); });
+        groups.forEach(function (g) {
+          if (g === "big") put(b.d.big.shift(), row, col, 2, 2);
+          else if (g === "tall") put(b.d.tall.shift(), row, col, 2, 1);
+          else if (g === "pair") { put(b.d.small.shift(), row, col, 1, 1); put(b.d.small.shift(), row + 1, col, 1, 1); }
+          else {
+            put(b.d.wide.shift(), row, col, 1, 2);
+            if (g === "wide") put(b.d.wide.shift(), row + 1, col, 1, 2);
+            else { put(b.d.small.shift(), row + 1, col, 1, 1); put(b.d.small.shift(), row + 1, col + 1, 1, 1); }
+          }
+          col += KIND[g][0];
+        });
+      }
+    }
+    function layout() {
+      n = num("--n") || 3;
+      list(box, ".pics").forEach(pack);
+      tiles().forEach(function (t) { // 小格子变成大格子的，换成大一号的图
+        var img = pic(t), want = t.classList.contains("big") && img.src && src(t);
+        if (!want || want === url(img.getAttribute("data-src")) || img.src.slice(-want.length) === want) return;
+        var im = new Image();
+        im.onload = function () { img.src = want; };
+        im.src = want;
+      });
+    }
+
+    var near = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { near.unobserve(e.target); load(e.target); } });
+    }, { rootMargin: "60% 0px 100% 0px" });
+    var seen = new IntersectionObserver(function (es) {
+      es = es.filter(function (e) { return e.isIntersecting; });
+      es.sort(function (a, b) { return a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left; });
+      es.forEach(function (e, i) {
+        seen.unobserve(e.target);
+        e.target.style.setProperty("--d", Math.min(i * 45, 270) + "ms");
+        e.target.classList.add("in");
+      });
+    }, { rootMargin: "0px 0px -5% 0px" });
+    var end = new IntersectionObserver(function (es) {
+      if (es[es.length - 1].isIntersecting && left > 0) next();
+    }, { rootMargin: "0px 0px 100% 0px" });
+    var watch = function (ts) { ts.forEach(function (t) { near.observe(t); seen.observe(t); }); };
+
+    function add(html) {
+      var doc = new DOMParser().parseFromString(html, "text/html");
+      var fresh = [], grids = [];
+      list(doc, ".pics-day").forEach(function (g) {
+        var ts = list(g, ".pic"), prev = box.lastElementChild, day = g.getAttribute("data-from");
+        if (prev && day && day === g.getAttribute("data-to") && day === prev.getAttribute("data-to")) {
+          list(g, ".pics-body").forEach(function (b) { prev.appendChild(document.adoptNode(b)); }); // 还是上一批最后那天，接着放
+        } else box.appendChild(document.adoptNode(g));
+        fresh = fresh.concat(ts);
+        ts.forEach(function (t) { if (grids.indexOf(t.parentNode) < 0) grids.push(t.parentNode); });
+      });
+      if (n) grids.forEach(pack);
+      var bar = doc.querySelector("#pics-more");
+      more.replaceChildren.apply(more, bar ? Array.prototype.slice.call(bar.childNodes) : []);
+      if (window.htmx) fresh.forEach(function (t) { window.htmx.process(t); });
+      return fresh;
+    }
+    function next() {
+      var a = more.querySelector("a");
+      if (!a || busy) return;
+      busy = true;
+      left--;
+      a.setAttribute("aria-busy", "true");
+      fetch(a.href + "&part=1", { credentials: "same-origin" }).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.text();
+      }).then(function (html) {
+        watch(add(html));
+        busy = false;
+        end.unobserve(more); // 还在屏幕附近的话，重新看一次才会再叫
+        end.observe(more);
+      }).catch(function () {
+        busy = false;
+        left = 0; // 断网了：留着按钮，点一下整页打开
+        a.removeAttribute("aria-busy");
+        a.setAttribute("data-plain", "");
+      });
+    }
+    more.addEventListener("click", function (e) {
+      var a = e.target.closest("a");
+      if (!a || a.hasAttribute("data-plain") || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      left = AUTO;
+      next();
+    });
+
+    // 版主拿掉的：这层楼的几张一起拿走，剩下的重新排。
+    box.addEventListener("htmx:afterRequest", function (e) {
+      var t = e.target.closest && e.target.closest(".pic");
+      if (!t || !e.detail.successful) return;
+      tiles().forEach(function (o) {
+        if (o.getAttribute("data-post") !== t.getAttribute("data-post")) return;
+        var grid = o.parentNode, day = o.closest(".pics-day");
+        o.remove();
+        if (grid.firstElementChild) return;
+        grid.parentNode.remove();
+        if (!day.querySelector(".pic")) day.remove();
+      });
+      if (box.querySelector(".pics")) layout();
+    });
+
+    // 点进帖子再退回来：翻过的都还在，停在原来的地方。浏览器自己留着整页时不用管，没留着时用存下来的。
+    var key = "pics:" + location.pathname + location.search;
+    window.addEventListener("pagehide", function () {
+      var keep = box.cloneNode(true);
+      keep.querySelectorAll("[style]").forEach(function (el) { el.removeAttribute("style"); });
+      keep.querySelectorAll(".pic").forEach(function (t) { t.className = "pic"; });
+      keep.querySelectorAll(".pic-img[data-src]").forEach(function (i) { i.className = "pic-img"; i.removeAttribute("src"); });
+      try { sessionStorage.setItem(key, JSON.stringify({ html: keep.innerHTML, more: more.outerHTML, y: window.scrollY, left: left })); } catch (err) { /* 存不下就算了 */ }
+    });
+    var nav = window.performance && performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+    var old = null;
+    try { old = nav && nav.type === "back_forward" ? JSON.parse(sessionStorage.getItem(key)) : null; } catch (err) { /* 坏了当没有 */ }
+    if (old) {
+      box.replaceChildren();
+      add(old.html + old.more);
+      left = old.left;
+    }
+    if (!box.querySelector(".pics")) return end.observe(more);
+    box.classList.add("on");
+    layout();
+    if (old) {
+      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+      window.scrollTo(0, old.y);
+      var bottom = window.innerHeight;
+      tiles().forEach(function (t) { if (t.getBoundingClientRect().top < bottom) t.classList.add("still", "in"); });
+    }
+    watch(tiles());
+    end.observe(more);
+    if (window.ResizeObserver) new ResizeObserver(function () { if (box.querySelector(".pics") && num("--n") !== n) layout(); }).observe(box);
+  })();
+
+  // 发帖框下面的"不放进星图"：正文里有图了才露出来。
+  document.querySelectorAll("[data-pics-no]").forEach(function (row) {
+    var ta = $(row.getAttribute("data-pics-no"));
+    if (!ta) return;
+    var show = function () { row.hidden = ta.value.indexOf("![") < 0 && !row.querySelector("input").checked; };
+    ta.addEventListener("input", show);
+    ta.form.addEventListener("reset", function () { setTimeout(show); });
+    row._show = show;
+    show();
+  });
 
   // editor.js（发帖框的普通模式）要用的。
   window.ssApp = {

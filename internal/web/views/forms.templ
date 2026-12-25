@@ -82,6 +82,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 						@editorPreview()
 					}
 					@uploadMsg(p)
+					@noPicsBox(p, "#body", d.NoPics)
 					@helpCompose(p, d)
 					@pollCompose(d)
 					@wagerCompose(d)

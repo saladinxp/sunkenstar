@@ -322,6 +322,7 @@ type ThreadInput struct {
 	Tag         int         // 版块标签的编号，0 是没选（见 boardtags.go）
 	// TopicDay 是从首页"今日话题"点进来发帖时带着的日期；是今天的话题时主题记下这个话题，否则不管它。
 	TopicDay string
+	NoPics   bool // 图不放进星图（见 pics.go）
 }
 
 // CreateThreadIn 发帖。投票或竞猜填得不对时和标题、正文的错误一起返回。
@@ -404,7 +405,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 			return nil, err
 		}
 		if held && !CanModerateBoard(author, boardID) {
-			extra := heldExtra{Poll: poll, Wager: in.Wager, Help: in.Help, Tag: tag, TopicDay: in.TopicDay}
+			extra := heldExtra{Poll: poll, Wager: in.Wager, Help: in.Help, Tag: tag, TopicDay: in.TopicDay, NoPics: in.NoPics}
 			return nil, s.hold(ctx, author, heldpost.KindThread, boardID, 0, title, body, extra, ws.flagged())
 		}
 	}
@@ -476,10 +477,13 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		s.emit(tx, Event{Kind: EventThread, ThreadID: t.ID, ActorID: author.ID})
 		p, err := tx.Post.Create().
 			SetThreadID(t.ID).SetAuthorID(author.ID).SetFloor(1).
-			SetBody(body).SetBodyHTML(r.html).
+			SetBody(body).SetBodyHTML(r.html).SetPicsOff(noPics(in.NoPics)).
 			SetCreatedAt(now).SetUpdatedAt(now).
 			Save(ctx)
 		if err != nil {
+			return err
+		}
+		if err := s.savePics(ctx, tx, p.ID, body, true); err != nil {
 			return err
 		}
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
@@ -540,17 +544,30 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 // 不会出现重复楼层。
 // 要先审后发时（见 review.go）存进待审核，返回 *HeldError（errors.Is(err, ErrHeld)）。
 func (s *Service) Reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int) (*ent.Post, error) {
-	return s.reply(ctx, author, threadID, body, replyTo, false, nil)
+	return s.reply(ctx, author, threadID, body, ReplyInput{ReplyTo: replyTo}, nil)
+}
+
+// ReplyInput 是回帖时正文以外的东西。
+type ReplyInput struct {
+	ReplyTo int  // 回复哪层楼，0 是没有
+	Solve   bool // 同时标为已解决，见 ReplySolve
+	NoPics  bool // 图不放进星图（见 pics.go）
+}
+
+// ReplyIn 和 Reply 一样回帖，多几样可以选的。
+func (s *Service) ReplyIn(ctx context.Context, author *ent.User, threadID int, body string, in ReplyInput) (*ent.Post, error) {
+	return s.reply(ctx, author, threadID, body, in, nil)
 }
 
 // ReplySolve 和 Reply 一样回帖，同时把求助标为已解决，采纳的就是这层回复：版主来补上、楼主自己解决了的时候用。
 // 不能这样标的时候（已经有人先标了、挂着悬赏而且有别人回过、不是楼主也不是版主）照常回帖，不标。
 func (s *Service) ReplySolve(ctx context.Context, author *ent.User, threadID int, body string, replyTo int) (*ent.Post, error) {
-	return s.reply(ctx, author, threadID, body, replyTo, true, nil)
+	return s.reply(ctx, author, threadID, body, ReplyInput{ReplyTo: replyTo, Solve: true}, nil)
 }
 
-// reply 是回帖和审核通过共用的部分。solve 见 ReplySolve；ap 不为空时是版主在通过一条待审核的回帖。
-func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, body string, replyTo int, solve bool, ap *approval) (*ent.Post, error) {
+// reply 是回帖和审核通过共用的部分。ap 不为空时是版主在通过一条待审核的回帖。
+func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, body string, in ReplyInput, ap *approval) (*ent.Post, error) {
+	replyTo, solve := in.ReplyTo, in.Solve
 	if err := s.CheckWrite(author); err != nil {
 		return nil, err
 	}
@@ -594,7 +611,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 				return nil, err
 			}
 			if !CanModerateThread(author, t) {
-				return nil, s.hold(ctx, author, heldpost.KindReply, t.BoardID, t.ID, "", body, heldExtra{ReplyTo: replyTo, Solve: solve}, ws.flagged())
+				return nil, s.hold(ctx, author, heldpost.KindReply, t.BoardID, t.ID, "", body, heldExtra{ReplyTo: replyTo, Solve: solve, NoPics: in.NoPics}, ws.flagged())
 			}
 		}
 	}
@@ -663,7 +680,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		}
 		c := tx.Post.Create().
 			SetThreadID(threadID).SetAuthorID(author.ID).SetFloor(floor).
-			SetBody(body).SetBodyHTML(r.html).
+			SetBody(body).SetBodyHTML(r.html).SetPicsOff(noPics(in.NoPics)).
 			SetCreatedAt(now).SetUpdatedAt(now)
 		to := recipients{}
 		to.add(t.AuthorID, notification.KindThreadReply)
@@ -687,6 +704,9 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			return err
 		}
 		if p, err = c.Save(ctx); err != nil {
+			return err
+		}
+		if err := s.savePics(ctx, tx, p.ID, body, true); err != nil {
 			return err
 		}
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {

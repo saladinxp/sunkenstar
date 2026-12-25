@@ -91,11 +91,12 @@ func (s *Server) SetVideoFetcher(f *video.Fetcher) {
 	s.covers.mu.Unlock()
 }
 
-// WaitCovers 等后台正在做的封面，最多等到 ctx 结束。
+// WaitCovers 等后台正在做的封面和星图的小图，最多等到 ctx 结束。
 func (s *Server) WaitCovers(ctx context.Context) {
 	done := make(chan struct{})
 	go func() {
 		s.covers.wg.Wait()
+		s.wall.wg.Wait()
 		close(done)
 	}()
 	select {
@@ -288,26 +289,38 @@ func (s *Server) thumbThread(ctx context.Context, t *ent.Thread) error {
 	return nil
 }
 
-// makeThumb 做好 src 的缩略图，返回地址。返回的错误不是 errLater、errMissing 时表示以后也做不成。
-func (s *Server) makeThumb(ctx context.Context, src string) (string, error) {
-	// 从浏览器里复制的图片地址是带域名的。
+// ownImage 从地址里认出论坛自己存的图，返回它的 key。从浏览器里复制的图片地址是带域名的，也认。
+func (s *Server) ownImage(src string) (key string, ok bool) {
 	if b := s.baseURL(); b != "" {
 		if rest, ok := strings.CutPrefix(src, b+upload.Path("")); ok {
-			src = upload.Path(rest)
+			return rest, true
 		}
 	}
-	key, own := strings.CutPrefix(src, upload.Path(""))
+	return strings.CutPrefix(src, upload.Path(""))
+}
+
+// hostedImage 检查 src 是不是在站长设的外部图床上。别的网站的不行。
+func (s *Server) hostedImage(ctx context.Context, src string) (*url.URL, error) {
+	u, err := url.Parse(src)
+	if err != nil || u.Scheme != "https" {
+		return nil, say.New("地址不对")
+	}
+	hosts := s.imageHosts(ctx)
+	if hosts == nil && s.ext().usesImageHost() {
+		return nil, say.Errorf("%w：查不到图床在哪个网站", errLater)
+	}
+	if !hosts[u.Host] {
+		return nil, say.New("是别的网站的图")
+	}
+	return u, nil
+}
+
+// makeThumb 做好 src 的缩略图，返回地址。返回的错误不是 errLater、errMissing 时表示以后也做不成。
+func (s *Server) makeThumb(ctx context.Context, src string) (string, error) {
+	key, own := s.ownImage(src)
 	if !own {
-		u, err := url.Parse(src)
-		if err != nil || u.Scheme != "https" {
-			return "", say.New("地址不对")
-		}
-		hosts := s.imageHosts(ctx)
-		if hosts == nil && s.ext().usesImageHost() {
-			return "", say.Errorf("%w：查不到图床在哪个网站", errLater)
-		}
-		if !hosts[u.Host] {
-			return "", say.New("是别的网站的图")
+		if _, err := s.hostedImage(ctx, src); err != nil {
+			return "", err
 		}
 		return src, nil // 图床上的直接用原图：看帖子时浏览器本来就会去那里取
 	}

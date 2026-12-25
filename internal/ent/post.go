@@ -49,6 +49,8 @@ type Post struct {
 	TipTotal int `json:"tip_total,omitempty"`
 	// TipCount holds the value of the "tip_count" field.
 	TipCount int `json:"tip_count,omitempty"`
+	// PicsOff holds the value of the "pics_off" field.
+	PicsOff int `json:"pics_off,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the PostQuery when eager-loading is set.
 	Edges        PostEdges `json:"edges"`
@@ -79,11 +81,13 @@ type PostEdges struct {
 	Tips []*Tip `json:"tips,omitempty"`
 	// Revisions holds the value of the revisions edge.
 	Revisions []*PostRevision `json:"revisions,omitempty"`
+	// Pics holds the value of the pics edge.
+	Pics []*Pic `json:"pics,omitempty"`
 	// Attachments holds the value of the attachments edge.
 	Attachments []*Attachment `json:"attachments,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [12]bool
+	loadedTypes [13]bool
 }
 
 // ThreadOrErr returns the Thread value or an error if the edge
@@ -189,10 +193,19 @@ func (e PostEdges) RevisionsOrErr() ([]*PostRevision, error) {
 	return nil, &NotLoadedError{edge: "revisions"}
 }
 
+// PicsOrErr returns the Pics value or an error if the edge
+// was not loaded in eager-loading.
+func (e PostEdges) PicsOrErr() ([]*Pic, error) {
+	if e.loadedTypes[11] {
+		return e.Pics, nil
+	}
+	return nil, &NotLoadedError{edge: "pics"}
+}
+
 // AttachmentsOrErr returns the Attachments value or an error if the edge
 // was not loaded in eager-loading.
 func (e PostEdges) AttachmentsOrErr() ([]*Attachment, error) {
-	if e.loadedTypes[11] {
+	if e.loadedTypes[12] {
 		return e.Attachments, nil
 	}
 	return nil, &NotLoadedError{edge: "attachments"}
@@ -203,7 +216,7 @@ func (*Post) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case post.FieldID, post.FieldThreadID, post.FieldAuthorID, post.FieldFloor, post.FieldReplyToFloor, post.FieldDeletedBy, post.FieldMovedTo, post.FieldMovedFrom, post.FieldTipTotal, post.FieldTipCount:
+		case post.FieldID, post.FieldThreadID, post.FieldAuthorID, post.FieldFloor, post.FieldReplyToFloor, post.FieldDeletedBy, post.FieldMovedTo, post.FieldMovedFrom, post.FieldTipTotal, post.FieldTipCount, post.FieldPicsOff:
 			values[i] = new(sql.NullInt64)
 		case post.FieldBody, post.FieldBodyHTML:
 			values[i] = new(sql.NullString)
@@ -326,6 +339,12 @@ func (_m *Post) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.TipCount = int(value.Int64)
 			}
+		case post.FieldPicsOff:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field pics_off", values[i])
+			} else if value.Valid {
+				_m.PicsOff = int(value.Int64)
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -392,6 +411,11 @@ func (_m *Post) QueryTips() *TipQuery {
 // QueryRevisions queries the "revisions" edge of the Post entity.
 func (_m *Post) QueryRevisions() *PostRevisionQuery {
 	return NewPostClient(_m.config).QueryRevisions(_m)
+}
+
+// QueryPics queries the "pics" edge of the Post entity.
+func (_m *Post) QueryPics() *PicQuery {
+	return NewPostClient(_m.config).QueryPics(_m)
 }
 
 // QueryAttachments queries the "attachments" edge of the Post entity.
@@ -478,6 +502,9 @@ func (_m *Post) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("tip_count=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TipCount))
+	builder.WriteString(", ")
+	builder.WriteString("pics_off=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PicsOff))
 	builder.WriteByte(')')
 	return builder.String()
 }

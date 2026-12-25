@@ -22,6 +22,7 @@ var skipChangeLog = map[string]bool{
 	ent.TypeThreadView:   true,
 	ent.TypeThreadRead:   true,
 	ent.TypeLinkCard:     true, // 丢了会再抓
+	ent.TypePic:          true, // 丢了会从正文里再找出来
 }
 
 // changeLogHook 在每次增删改之后写一条 change_logs 记录。

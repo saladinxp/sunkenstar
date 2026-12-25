@@ -72,6 +72,8 @@ type Tx struct {
 	Notification *NotificationClient
 	// Passkey is the client for interacting with the Passkey builders.
 	Passkey *PasskeyClient
+	// Pic is the client for interacting with the Pic builders.
+	Pic *PicClient
 	// Poll is the client for interacting with the Poll builders.
 	Poll *PollClient
 	// PollOption is the client for interacting with the PollOption builders.
@@ -286,6 +288,7 @@ func (tx *Tx) init() {
 	tx.ModLog = NewModLogClient(tx.config)
 	tx.Notification = NewNotificationClient(tx.config)
 	tx.Passkey = NewPasskeyClient(tx.config)
+	tx.Pic = NewPicClient(tx.config)
 	tx.Poll = NewPollClient(tx.config)
 	tx.PollOption = NewPollOptionClient(tx.config)
 	tx.PollVote = NewPollVoteClient(tx.config)

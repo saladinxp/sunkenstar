@@ -650,3 +650,38 @@ func TestBroken(t *testing.T) {
 		t.Fatalf("没有 panic 时照原来的返回：%v", err)
 	}
 }
+
+func TestFitTile(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		w, h       int
+		outW, outH int
+		err        error
+	}{
+		{"大图", 1920, 1080, 480, 270, nil},
+		{"竖图", 900, 1200, 480, 640, nil},
+		{"不放大", 300, 300, 300, 300, nil},
+		{"很长的只留上面一段", 500, 1500, 480, 816, nil},
+		{"太小", 600, 200, 0, 0, ErrSmall},
+		{"长截图", 500, 2100, 0, 0, ErrShape},
+		{"横幅", 1600, 400, 0, 0, ErrShape},
+	} {
+		im, err := FitTile(encJPEG(t, halves(tc.w, tc.h)), 480, 900)
+		if !errors.Is(err, tc.err) {
+			t.Errorf("%s：%v", tc.name, err)
+			continue
+		}
+		if err != nil {
+			continue
+		}
+		if im.Format != "jpeg" || im.Width != tc.outW || im.Height != tc.outH || im.Moving || len(im.Tone) != 7 || im.Tone[0] != '#' {
+			t.Errorf("%s：得到 %s %d×%d %s", tc.name, im.Format, im.Width, im.Height, im.Tone)
+		}
+		if big := min(tc.w, 900); (im.Big != nil) != (big > 600) || im.Big != nil && im.Big.Width != big {
+			t.Errorf("%s：大一号的不对：%+v", tc.name, im.Big)
+		}
+	}
+	if _, err := FitTile([]byte("不是图片"), 480, 900); err == nil {
+		t.Error("不是图片也做出来了")
+	}
+}

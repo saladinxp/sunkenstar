@@ -144,16 +144,28 @@ func (f *Fetcher) get(ctx context.Context, u *url.URL, accept string) (*http.Res
 
 // image 取图片，取不到就不要图。
 func (f *Fetcher) image(ctx context.Context, u *url.URL) []byte {
+	b, _ := f.Image(ctx, u)
+	return b
+}
+
+// Image 取一张图片，原样的字节。取不到、以后也取不到的返回 ErrNone。
+func (f *Fetcher) Image(ctx context.Context, u *url.URL) ([]byte, error) {
+	if !Fetchable(u) {
+		return nil, ErrNone
+	}
 	res, err := f.get(ctx, u, "image/webp,image/png,image/jpeg,image/gif;q=0.9")
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	defer res.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(res.Body, maxImage+1))
-	if err != nil || len(b) > maxImage {
-		return nil
+	if err != nil {
+		return nil, err
 	}
-	return bytes.Clone(b)
+	if len(b) > maxImage {
+		return nil, ErrNone
+	}
+	return bytes.Clone(b), nil
 }
 
 // meta 是网页开头写着的东西，键是 og:title 这些。同一个写了几遍的用第一个。

@@ -695,6 +695,7 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 							if v.canDelete(t, post) {
 								@deleteMenu(post, v.deleteNeedsReason(t, post), "", "")
 							}
+							@PicsSwitch(post, v, t)
 							if v.canMove(t, post) {
 								<a href={ templ.SafeURL(moveFloorURL(t.ID, post.Floor)) } rel="nofollow" class="act act-move">{ i18n.T(ctx, "split.act") }</a>
 							}
@@ -970,6 +971,7 @@ templ ReplyBox(p Page, d ThreadData) {
 						@editorPreview()
 						<p class="form-error" id="reply-error" role="alert">{ d.ReplyError }</p>
 						@uploadMsg(p)
+						@noPicsBox(p, "#reply-body", d.ReplyNoPics)
 						@replySolve(d)
 						<p id="reply-opened" hidden></p>
 						<div class="reply-bar">

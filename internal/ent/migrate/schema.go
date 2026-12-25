@@ -988,7 +988,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop", "thread_tag", "user_avatar", "user_avatar_off", "user_add", "user_email", "badge_give", "badge_take", "post_move", "thread_merge", "thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop", "thread_tag", "user_avatar", "user_avatar_off", "user_add", "user_email", "badge_give", "badge_take", "post_move", "thread_merge", "thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock", "pics_off", "pics_on"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -1115,6 +1115,60 @@ var (
 			},
 		},
 	}
+	// PicsColumns holds the columns for the "pics" table.
+	PicsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "n", Type: field.TypeInt},
+		{Name: "total", Type: field.TypeInt, Default: 1},
+		{Name: "src", Type: field.TypeString, Size: 2147483647},
+		{Name: "state", Type: field.TypeInt, Default: 0},
+		{Name: "thumb", Type: field.TypeString, Size: 1024, Default: ""},
+		{Name: "big", Type: field.TypeString, Size: 1024, Default: ""},
+		{Name: "hash", Type: field.TypeString, Size: 32, Default: ""},
+		{Name: "width", Type: field.TypeInt, Default: 0},
+		{Name: "height", Type: field.TypeInt, Default: 0},
+		{Name: "tone", Type: field.TypeString, Size: 7, Default: ""},
+		{Name: "moving", Type: field.TypeBool, Default: false},
+		{Name: "shuffle", Type: field.TypeInt},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "post_id", Type: field.TypeInt},
+	}
+	// PicsTable holds the schema information for the "pics" table.
+	PicsTable = &schema.Table{
+		Name:       "pics",
+		Columns:    PicsColumns,
+		PrimaryKey: []*schema.Column{PicsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "pics_posts_pics",
+				Columns:    []*schema.Column{PicsColumns[14]},
+				RefColumns: []*schema.Column{PostsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pic_post_id_n",
+				Unique:  true,
+				Columns: []*schema.Column{PicsColumns[14], PicsColumns[1]},
+			},
+			{
+				Name:    "pic_state_post_id",
+				Unique:  false,
+				Columns: []*schema.Column{PicsColumns[4], PicsColumns[14]},
+			},
+			{
+				Name:    "pic_state_shuffle",
+				Unique:  false,
+				Columns: []*schema.Column{PicsColumns[4], PicsColumns[12]},
+			},
+			{
+				Name:    "pic_hash",
+				Unique:  false,
+				Columns: []*schema.Column{PicsColumns[7]},
+			},
+		},
+	}
 	// PollsColumns holds the columns for the "polls" table.
 	PollsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -1237,6 +1291,7 @@ var (
 		{Name: "moved_from", Type: field.TypeInt, Nullable: true},
 		{Name: "tip_total", Type: field.TypeInt, Default: 0},
 		{Name: "tip_count", Type: field.TypeInt, Default: 0},
+		{Name: "pics_off", Type: field.TypeInt, Default: 0},
 		{Name: "thread_id", Type: field.TypeInt},
 		{Name: "author_id", Type: field.TypeInt},
 	}
@@ -1248,13 +1303,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "posts_threads_posts",
-				Columns:    []*schema.Column{PostsColumns[14]},
+				Columns:    []*schema.Column{PostsColumns[15]},
 				RefColumns: []*schema.Column{ThreadsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "posts_users_posts",
-				Columns:    []*schema.Column{PostsColumns[15]},
+				Columns:    []*schema.Column{PostsColumns[16]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -1263,12 +1318,12 @@ var (
 			{
 				Name:    "post_thread_id_floor",
 				Unique:  true,
-				Columns: []*schema.Column{PostsColumns[14], PostsColumns[3]},
+				Columns: []*schema.Column{PostsColumns[15], PostsColumns[3]},
 			},
 			{
 				Name:    "post_author_id",
 				Unique:  false,
-				Columns: []*schema.Column{PostsColumns[15]},
+				Columns: []*schema.Column{PostsColumns[16]},
 			},
 			{
 				Name:    "post_created_at",
@@ -2310,6 +2365,7 @@ var (
 		ModLogsTable,
 		NotificationsTable,
 		PasskeysTable,
+		PicsTable,
 		PollsTable,
 		PollOptionsTable,
 		PollVotesTable,
@@ -2394,6 +2450,7 @@ func init() {
 	NotificationsTable.ForeignKeys[2].RefTable = UsersTable
 	NotificationsTable.ForeignKeys[3].RefTable = UsersTable
 	PasskeysTable.ForeignKeys[0].RefTable = UsersTable
+	PicsTable.ForeignKeys[0].RefTable = PostsTable
 	PollsTable.ForeignKeys[0].RefTable = ThreadsTable
 	PollOptionsTable.ForeignKeys[0].RefTable = PollsTable
 	PollVotesTable.ForeignKeys[0].RefTable = PollsTable

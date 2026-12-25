@@ -129,6 +129,7 @@ const (
 	EventUser                        // 有人注册：Users
 	EventReport                      // 有新举报（人举报的，或者系统自动举报的）：ID 是举报的编号
 	EventHeld                        // 有帖子等审核：ID 是待审核的编号
+	EventPics                        // 楼层里有图要做星图的小图（见 pics.go）：ID 是楼层的编号
 	EventDM                          // 有人收到或发出了新私信，或者在别处读了、删了对话（对话页要刷新、信封上的数字可能变了）：Users、ActorID（发私信的人）
 )
 

@@ -100,6 +100,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /search", s.search)
 	mux.HandleFunc("GET /top", s.top)
 	mux.HandleFunc("GET /random", s.random)
+	mux.HandleFunc("GET /pics", s.picsPage)
+	mux.HandleFunc("POST /p/{id}/pics", s.requireUser(s.picsOff))
 	mux.HandleFunc("GET /u/{name}", s.userPage)
 	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.confirm("confirm.role", s.setRole)))
 	mux.HandleFunc("POST /u/{name}/title", s.requireUser(s.setTitle))
@@ -234,6 +236,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/storage", s.requireAdmin(s.storageAdmin))
 	mux.HandleFunc("POST /admin/storage", s.requireAdmin(s.confirm("confirm.conf", s.storageSave)))
 	mux.HandleFunc("POST /admin/storage/cards", s.requireAdmin(s.cardsAdmin))
+	mux.HandleFunc("POST /admin/storage/pics", s.requireAdmin(s.picsSave))
 	mux.HandleFunc("GET /admin/site", s.requireAdmin(s.siteAdmin))
 	mux.HandleFunc("POST /admin/site", s.requireAdmin(s.siteSave))
 	mux.HandleFunc("POST /admin/site/url", s.requireAdmin(s.confirm("confirm.base", s.baseSave)))
@@ -558,6 +561,7 @@ func (s *Server) thread(w http.ResponseWriter, r *http.Request) {
 type threadOpts struct {
 	body, err string
 	solve     bool // "同时标为已解决"是勾着的
+	noPics    bool // "不放进星图"是勾着的
 	to        int  // 回复框回复哪一楼，0 表示不回复某一楼
 	quote     bool // 回复框里放进那一楼的引用（没开 JS 时点"引用"）
 
@@ -659,7 +663,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 	d := views.ThreadData{
 		Thread: t, Posts: posts, Reactions: rx,
 		Page: page, Pages: pages,
-		ReplyBody: draft.body, ReplyError: draft.err, ReplySolve: draft.solve,
+		ReplyBody: draft.body, ReplyError: draft.err, ReplySolve: draft.solve, ReplyNoPics: draft.noPics,
 		Viewer: v, Draws: draws, Only: only,
 	}
 	if draft.to > 0 && v.User != nil && !v.Muted {
@@ -808,13 +812,8 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 	}
 	// 版主来补上、楼主自己解决了时，回帖的同时标为已解决（见 forum.ReplySolve）。
 	solve := r.PostFormValue("solve") == "1"
-	var p *ent.Post
-	var err error
-	if solve {
-		p, err = s.svc.ReplySolve(ctx, currentUser(ctx), id, body, replyTo)
-	} else {
-		p, err = s.svc.Reply(ctx, currentUser(ctx), id, body, replyTo)
-	}
+	in := forum.ReplyInput{ReplyTo: replyTo, Solve: solve, NoPics: r.PostFormValue("no_pics") == "1"}
+	p, err := s.svc.ReplyIn(ctx, currentUser(ctx), id, body, in)
 	var fe forum.FormError
 	var held *forum.HeldError
 	var denied *forum.BoardDenied
@@ -916,7 +915,7 @@ func (s *Server) replyFailed(w http.ResponseWriter, r *http.Request, threadID in
 		s.handleErr(w, r, err)
 		return
 	}
-	s.renderThread(w, r, t, forum.Pages(t), threadOpts{body: body, err: msg, to: replyTo, solve: r.PostFormValue("solve") == "1"}, status)
+	s.renderThread(w, r, t, forum.Pages(t), threadOpts{body: body, err: msg, to: replyTo, solve: r.PostFormValue("solve") == "1", noPics: r.PostFormValue("no_pics") == "1"}, status)
 }
 
 func (s *Server) react(w http.ResponseWriter, r *http.Request) {
@@ -1087,6 +1086,7 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 
 		Help:   r.PostFormValue("help") == "1",
 		Bounty: r.PostFormValue("bounty"),
+		NoPics: r.PostFormValue("no_pics") == "1",
 	}
 	d.Tag = forum.ParseTagValue(d.BoardID, r.PostFormValue("tag"))
 	if t, ok := s.topicForForm(ctx, r.PostFormValue("topic")); ok {
@@ -1123,7 +1123,7 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 	} else if msg, code := s.checkThreadCaptcha(r, me); msg != "" {
 		err, status = forum.FormError{"captcha": msg}, code
 	} else {
-		in := forum.ThreadInput{BoardID: d.BoardID, Title: d.Title, Body: d.Body, Poll: poll, Wager: wager, Help: help, Tag: d.Tag}
+		in := forum.ThreadInput{BoardID: d.BoardID, Title: d.Title, Body: d.Body, Poll: poll, Wager: wager, Help: help, Tag: d.Tag, NoPics: d.NoPics}
 		if d.Topic != nil {
 			in.TopicDay = d.Topic.Day
 		}

@@ -34,6 +34,8 @@ func (Post) Fields() []ent.Field {
 		// 收到的打赏：一共多少星砂、打赏了几次（tips 表的和，楼层底部直接显示）。
 		field.Int("tip_total").Default(0),
 		field.Int("tip_count").Default(0),
+		// 图片放不放进星图（见 forum/pics.go）：0 照常放，1 作者不让放，2 版主拿掉的（作者放不回来）。
+		field.Int("pics_off").Default(0),
 	}
 }
 
@@ -50,6 +52,7 @@ func (Post) Edges() []ent.Edge {
 		edge.To("draw_wins", DrawWinner.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("tips", Tip.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("revisions", PostRevision.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("pics", Pic.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("attachments", Attachment.Type).Annotations(entsql.OnDelete(entsql.SetNull)),
 	}
 }

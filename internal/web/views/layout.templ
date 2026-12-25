@@ -18,7 +18,12 @@ templ Layout(p Page) {
 		lang={ i18n.Lang(ctx) }
 		data-skin={ p.Skin }
 		data-theme={ p.Theme }
-		data-mode={ p.Mode }
+		if p.Night {
+			data-mode="dark"
+			data-night
+		} else {
+			data-mode={ p.Mode }
+		}
 		data-density={ p.density() }
 		if p.Base != "" {
 			data-base={ p.Base }
@@ -110,6 +115,9 @@ templ Layout(p Page) {
 							<a href={ listURL("/", forum.SortActive, 1) } class={ templ.KV("on", navKey(p) == "active") }>{ i18n.T(ctx, "sort.active") }</a>
 							<a href={ listURL("/", forum.SortNew, 1) } class={ templ.KV("on", navKey(p) == "new") }>{ i18n.T(ctx, "sort.new") }</a>
 							<a href="/top" class={ templ.KV("on", navKey(p) == "top") }>{ i18n.T(ctx, "nav.top") }</a>
+							if p.PicsNav {
+								<a href="/pics" class={ templ.KV("on", navKey(p) == "pics") }>{ i18n.T(ctx, "nav.pics") }</a>
+							}
 							if p.CanMod() {
 								<a href="/admin/reports" class={ templ.KV("on", navKey(p) == "mod") }>
 									{ i18n.T(ctx, "nav.mod") }

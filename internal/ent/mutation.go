@@ -35,6 +35,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
@@ -108,6 +109,7 @@ const (
 	TypeModLog       = "ModLog"
 	TypeNotification = "Notification"
 	TypePasskey      = "Passkey"
+	TypePic          = "Pic"
 	TypePoll         = "Poll"
 	TypePollOption   = "PollOption"
 	TypePollVote     = "PollVote"
@@ -25017,6 +25019,1289 @@ func (m *PasskeyMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Passkey edge %s", name)
 }
 
+// PicMutation represents an operation that mutates the Pic nodes in the graph.
+type PicMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	n             *int
+	addn          *int
+	total         *int
+	addtotal      *int
+	src           *string
+	state         *int
+	addstate      *int
+	thumb         *string
+	big           *string
+	hash          *string
+	width         *int
+	addwidth      *int
+	height        *int
+	addheight     *int
+	tone          *string
+	moving        *bool
+	shuffle       *int
+	addshuffle    *int
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	post          *int
+	clearedpost   bool
+	done          bool
+	oldValue      func(context.Context) (*Pic, error)
+	predicates    []predicate.Pic
+}
+
+var _ ent.Mutation = (*PicMutation)(nil)
+
+// picOption allows management of the mutation configuration using functional options.
+type picOption func(*PicMutation)
+
+// newPicMutation creates new mutation for the Pic entity.
+func newPicMutation(c config, op Op, opts ...picOption) *PicMutation {
+	m := &PicMutation{
+		config:        c,
+		op:            op,
+		typ:           TypePic,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withPicID sets the ID field of the mutation.
+func withPicID(id int) picOption {
+	return func(m *PicMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Pic
+		)
+		m.oldValue = func(ctx context.Context) (*Pic, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Pic.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withPic sets the old Pic of the mutation.
+func withPic(node *Pic) picOption {
+	return func(m *PicMutation) {
+		m.oldValue = func(context.Context) (*Pic, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m PicMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m PicMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *PicMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *PicMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Pic.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetPostID sets the "post_id" field.
+func (m *PicMutation) SetPostID(i int) {
+	m.post = &i
+}
+
+// PostID returns the value of the "post_id" field in the mutation.
+func (m *PicMutation) PostID() (r int, exists bool) {
+	v := m.post
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPostID returns the old "post_id" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldPostID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPostID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPostID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPostID: %w", err)
+	}
+	return oldValue.PostID, nil
+}
+
+// ResetPostID resets all changes to the "post_id" field.
+func (m *PicMutation) ResetPostID() {
+	m.post = nil
+}
+
+// SetN sets the "n" field.
+func (m *PicMutation) SetN(i int) {
+	m.n = &i
+	m.addn = nil
+}
+
+// N returns the value of the "n" field in the mutation.
+func (m *PicMutation) N() (r int, exists bool) {
+	v := m.n
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldN returns the old "n" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldN(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldN is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldN requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldN: %w", err)
+	}
+	return oldValue.N, nil
+}
+
+// AddN adds i to the "n" field.
+func (m *PicMutation) AddN(i int) {
+	if m.addn != nil {
+		*m.addn += i
+	} else {
+		m.addn = &i
+	}
+}
+
+// AddedN returns the value that was added to the "n" field in this mutation.
+func (m *PicMutation) AddedN() (r int, exists bool) {
+	v := m.addn
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetN resets all changes to the "n" field.
+func (m *PicMutation) ResetN() {
+	m.n = nil
+	m.addn = nil
+}
+
+// SetTotal sets the "total" field.
+func (m *PicMutation) SetTotal(i int) {
+	m.total = &i
+	m.addtotal = nil
+}
+
+// Total returns the value of the "total" field in the mutation.
+func (m *PicMutation) Total() (r int, exists bool) {
+	v := m.total
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTotal returns the old "total" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldTotal(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTotal is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTotal requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTotal: %w", err)
+	}
+	return oldValue.Total, nil
+}
+
+// AddTotal adds i to the "total" field.
+func (m *PicMutation) AddTotal(i int) {
+	if m.addtotal != nil {
+		*m.addtotal += i
+	} else {
+		m.addtotal = &i
+	}
+}
+
+// AddedTotal returns the value that was added to the "total" field in this mutation.
+func (m *PicMutation) AddedTotal() (r int, exists bool) {
+	v := m.addtotal
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTotal resets all changes to the "total" field.
+func (m *PicMutation) ResetTotal() {
+	m.total = nil
+	m.addtotal = nil
+}
+
+// SetSrc sets the "src" field.
+func (m *PicMutation) SetSrc(s string) {
+	m.src = &s
+}
+
+// Src returns the value of the "src" field in the mutation.
+func (m *PicMutation) Src() (r string, exists bool) {
+	v := m.src
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSrc returns the old "src" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldSrc(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSrc is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSrc requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSrc: %w", err)
+	}
+	return oldValue.Src, nil
+}
+
+// ResetSrc resets all changes to the "src" field.
+func (m *PicMutation) ResetSrc() {
+	m.src = nil
+}
+
+// SetState sets the "state" field.
+func (m *PicMutation) SetState(i int) {
+	m.state = &i
+	m.addstate = nil
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *PicMutation) State() (r int, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldState(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// AddState adds i to the "state" field.
+func (m *PicMutation) AddState(i int) {
+	if m.addstate != nil {
+		*m.addstate += i
+	} else {
+		m.addstate = &i
+	}
+}
+
+// AddedState returns the value that was added to the "state" field in this mutation.
+func (m *PicMutation) AddedState() (r int, exists bool) {
+	v := m.addstate
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *PicMutation) ResetState() {
+	m.state = nil
+	m.addstate = nil
+}
+
+// SetThumb sets the "thumb" field.
+func (m *PicMutation) SetThumb(s string) {
+	m.thumb = &s
+}
+
+// Thumb returns the value of the "thumb" field in the mutation.
+func (m *PicMutation) Thumb() (r string, exists bool) {
+	v := m.thumb
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThumb returns the old "thumb" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldThumb(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThumb is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThumb requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThumb: %w", err)
+	}
+	return oldValue.Thumb, nil
+}
+
+// ResetThumb resets all changes to the "thumb" field.
+func (m *PicMutation) ResetThumb() {
+	m.thumb = nil
+}
+
+// SetBig sets the "big" field.
+func (m *PicMutation) SetBig(s string) {
+	m.big = &s
+}
+
+// Big returns the value of the "big" field in the mutation.
+func (m *PicMutation) Big() (r string, exists bool) {
+	v := m.big
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBig returns the old "big" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldBig(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBig is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBig requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBig: %w", err)
+	}
+	return oldValue.Big, nil
+}
+
+// ResetBig resets all changes to the "big" field.
+func (m *PicMutation) ResetBig() {
+	m.big = nil
+}
+
+// SetHash sets the "hash" field.
+func (m *PicMutation) SetHash(s string) {
+	m.hash = &s
+}
+
+// Hash returns the value of the "hash" field in the mutation.
+func (m *PicMutation) Hash() (r string, exists bool) {
+	v := m.hash
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHash returns the old "hash" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldHash(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHash is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHash requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHash: %w", err)
+	}
+	return oldValue.Hash, nil
+}
+
+// ResetHash resets all changes to the "hash" field.
+func (m *PicMutation) ResetHash() {
+	m.hash = nil
+}
+
+// SetWidth sets the "width" field.
+func (m *PicMutation) SetWidth(i int) {
+	m.width = &i
+	m.addwidth = nil
+}
+
+// Width returns the value of the "width" field in the mutation.
+func (m *PicMutation) Width() (r int, exists bool) {
+	v := m.width
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWidth returns the old "width" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldWidth(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWidth is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWidth requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWidth: %w", err)
+	}
+	return oldValue.Width, nil
+}
+
+// AddWidth adds i to the "width" field.
+func (m *PicMutation) AddWidth(i int) {
+	if m.addwidth != nil {
+		*m.addwidth += i
+	} else {
+		m.addwidth = &i
+	}
+}
+
+// AddedWidth returns the value that was added to the "width" field in this mutation.
+func (m *PicMutation) AddedWidth() (r int, exists bool) {
+	v := m.addwidth
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetWidth resets all changes to the "width" field.
+func (m *PicMutation) ResetWidth() {
+	m.width = nil
+	m.addwidth = nil
+}
+
+// SetHeight sets the "height" field.
+func (m *PicMutation) SetHeight(i int) {
+	m.height = &i
+	m.addheight = nil
+}
+
+// Height returns the value of the "height" field in the mutation.
+func (m *PicMutation) Height() (r int, exists bool) {
+	v := m.height
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHeight returns the old "height" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldHeight(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHeight is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHeight requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHeight: %w", err)
+	}
+	return oldValue.Height, nil
+}
+
+// AddHeight adds i to the "height" field.
+func (m *PicMutation) AddHeight(i int) {
+	if m.addheight != nil {
+		*m.addheight += i
+	} else {
+		m.addheight = &i
+	}
+}
+
+// AddedHeight returns the value that was added to the "height" field in this mutation.
+func (m *PicMutation) AddedHeight() (r int, exists bool) {
+	v := m.addheight
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetHeight resets all changes to the "height" field.
+func (m *PicMutation) ResetHeight() {
+	m.height = nil
+	m.addheight = nil
+}
+
+// SetTone sets the "tone" field.
+func (m *PicMutation) SetTone(s string) {
+	m.tone = &s
+}
+
+// Tone returns the value of the "tone" field in the mutation.
+func (m *PicMutation) Tone() (r string, exists bool) {
+	v := m.tone
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTone returns the old "tone" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldTone(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTone is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTone requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTone: %w", err)
+	}
+	return oldValue.Tone, nil
+}
+
+// ResetTone resets all changes to the "tone" field.
+func (m *PicMutation) ResetTone() {
+	m.tone = nil
+}
+
+// SetMoving sets the "moving" field.
+func (m *PicMutation) SetMoving(b bool) {
+	m.moving = &b
+}
+
+// Moving returns the value of the "moving" field in the mutation.
+func (m *PicMutation) Moving() (r bool, exists bool) {
+	v := m.moving
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMoving returns the old "moving" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldMoving(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMoving is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMoving requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMoving: %w", err)
+	}
+	return oldValue.Moving, nil
+}
+
+// ResetMoving resets all changes to the "moving" field.
+func (m *PicMutation) ResetMoving() {
+	m.moving = nil
+}
+
+// SetShuffle sets the "shuffle" field.
+func (m *PicMutation) SetShuffle(i int) {
+	m.shuffle = &i
+	m.addshuffle = nil
+}
+
+// Shuffle returns the value of the "shuffle" field in the mutation.
+func (m *PicMutation) Shuffle() (r int, exists bool) {
+	v := m.shuffle
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldShuffle returns the old "shuffle" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldShuffle(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldShuffle is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldShuffle requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldShuffle: %w", err)
+	}
+	return oldValue.Shuffle, nil
+}
+
+// AddShuffle adds i to the "shuffle" field.
+func (m *PicMutation) AddShuffle(i int) {
+	if m.addshuffle != nil {
+		*m.addshuffle += i
+	} else {
+		m.addshuffle = &i
+	}
+}
+
+// AddedShuffle returns the value that was added to the "shuffle" field in this mutation.
+func (m *PicMutation) AddedShuffle() (r int, exists bool) {
+	v := m.addshuffle
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetShuffle resets all changes to the "shuffle" field.
+func (m *PicMutation) ResetShuffle() {
+	m.shuffle = nil
+	m.addshuffle = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *PicMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *PicMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *PicMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearPost clears the "post" edge to the Post entity.
+func (m *PicMutation) ClearPost() {
+	m.clearedpost = true
+	m.clearedFields[pic.FieldPostID] = struct{}{}
+}
+
+// PostCleared reports if the "post" edge to the Post entity was cleared.
+func (m *PicMutation) PostCleared() bool {
+	return m.clearedpost
+}
+
+// PostIDs returns the "post" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// PostID instead. It exists only for internal usage by the builders.
+func (m *PicMutation) PostIDs() (ids []int) {
+	if id := m.post; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetPost resets all changes to the "post" edge.
+func (m *PicMutation) ResetPost() {
+	m.post = nil
+	m.clearedpost = false
+}
+
+// Where appends a list predicates to the PicMutation builder.
+func (m *PicMutation) Where(ps ...predicate.Pic) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the PicMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *PicMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Pic, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *PicMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *PicMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Pic).
+func (m *PicMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *PicMutation) Fields() []string {
+	fields := make([]string, 0, 14)
+	if m.post != nil {
+		fields = append(fields, pic.FieldPostID)
+	}
+	if m.n != nil {
+		fields = append(fields, pic.FieldN)
+	}
+	if m.total != nil {
+		fields = append(fields, pic.FieldTotal)
+	}
+	if m.src != nil {
+		fields = append(fields, pic.FieldSrc)
+	}
+	if m.state != nil {
+		fields = append(fields, pic.FieldState)
+	}
+	if m.thumb != nil {
+		fields = append(fields, pic.FieldThumb)
+	}
+	if m.big != nil {
+		fields = append(fields, pic.FieldBig)
+	}
+	if m.hash != nil {
+		fields = append(fields, pic.FieldHash)
+	}
+	if m.width != nil {
+		fields = append(fields, pic.FieldWidth)
+	}
+	if m.height != nil {
+		fields = append(fields, pic.FieldHeight)
+	}
+	if m.tone != nil {
+		fields = append(fields, pic.FieldTone)
+	}
+	if m.moving != nil {
+		fields = append(fields, pic.FieldMoving)
+	}
+	if m.shuffle != nil {
+		fields = append(fields, pic.FieldShuffle)
+	}
+	if m.created_at != nil {
+		fields = append(fields, pic.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *PicMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case pic.FieldPostID:
+		return m.PostID()
+	case pic.FieldN:
+		return m.N()
+	case pic.FieldTotal:
+		return m.Total()
+	case pic.FieldSrc:
+		return m.Src()
+	case pic.FieldState:
+		return m.State()
+	case pic.FieldThumb:
+		return m.Thumb()
+	case pic.FieldBig:
+		return m.Big()
+	case pic.FieldHash:
+		return m.Hash()
+	case pic.FieldWidth:
+		return m.Width()
+	case pic.FieldHeight:
+		return m.Height()
+	case pic.FieldTone:
+		return m.Tone()
+	case pic.FieldMoving:
+		return m.Moving()
+	case pic.FieldShuffle:
+		return m.Shuffle()
+	case pic.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *PicMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case pic.FieldPostID:
+		return m.OldPostID(ctx)
+	case pic.FieldN:
+		return m.OldN(ctx)
+	case pic.FieldTotal:
+		return m.OldTotal(ctx)
+	case pic.FieldSrc:
+		return m.OldSrc(ctx)
+	case pic.FieldState:
+		return m.OldState(ctx)
+	case pic.FieldThumb:
+		return m.OldThumb(ctx)
+	case pic.FieldBig:
+		return m.OldBig(ctx)
+	case pic.FieldHash:
+		return m.OldHash(ctx)
+	case pic.FieldWidth:
+		return m.OldWidth(ctx)
+	case pic.FieldHeight:
+		return m.OldHeight(ctx)
+	case pic.FieldTone:
+		return m.OldTone(ctx)
+	case pic.FieldMoving:
+		return m.OldMoving(ctx)
+	case pic.FieldShuffle:
+		return m.OldShuffle(ctx)
+	case pic.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Pic field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PicMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case pic.FieldPostID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPostID(v)
+		return nil
+	case pic.FieldN:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetN(v)
+		return nil
+	case pic.FieldTotal:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTotal(v)
+		return nil
+	case pic.FieldSrc:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSrc(v)
+		return nil
+	case pic.FieldState:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case pic.FieldThumb:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThumb(v)
+		return nil
+	case pic.FieldBig:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBig(v)
+		return nil
+	case pic.FieldHash:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHash(v)
+		return nil
+	case pic.FieldWidth:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWidth(v)
+		return nil
+	case pic.FieldHeight:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHeight(v)
+		return nil
+	case pic.FieldTone:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTone(v)
+		return nil
+	case pic.FieldMoving:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMoving(v)
+		return nil
+	case pic.FieldShuffle:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetShuffle(v)
+		return nil
+	case pic.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Pic field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *PicMutation) AddedFields() []string {
+	var fields []string
+	if m.addn != nil {
+		fields = append(fields, pic.FieldN)
+	}
+	if m.addtotal != nil {
+		fields = append(fields, pic.FieldTotal)
+	}
+	if m.addstate != nil {
+		fields = append(fields, pic.FieldState)
+	}
+	if m.addwidth != nil {
+		fields = append(fields, pic.FieldWidth)
+	}
+	if m.addheight != nil {
+		fields = append(fields, pic.FieldHeight)
+	}
+	if m.addshuffle != nil {
+		fields = append(fields, pic.FieldShuffle)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *PicMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case pic.FieldN:
+		return m.AddedN()
+	case pic.FieldTotal:
+		return m.AddedTotal()
+	case pic.FieldState:
+		return m.AddedState()
+	case pic.FieldWidth:
+		return m.AddedWidth()
+	case pic.FieldHeight:
+		return m.AddedHeight()
+	case pic.FieldShuffle:
+		return m.AddedShuffle()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *PicMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case pic.FieldN:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddN(v)
+		return nil
+	case pic.FieldTotal:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTotal(v)
+		return nil
+	case pic.FieldState:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddState(v)
+		return nil
+	case pic.FieldWidth:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddWidth(v)
+		return nil
+	case pic.FieldHeight:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddHeight(v)
+		return nil
+	case pic.FieldShuffle:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddShuffle(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Pic numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *PicMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *PicMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *PicMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown Pic nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *PicMutation) ResetField(name string) error {
+	switch name {
+	case pic.FieldPostID:
+		m.ResetPostID()
+		return nil
+	case pic.FieldN:
+		m.ResetN()
+		return nil
+	case pic.FieldTotal:
+		m.ResetTotal()
+		return nil
+	case pic.FieldSrc:
+		m.ResetSrc()
+		return nil
+	case pic.FieldState:
+		m.ResetState()
+		return nil
+	case pic.FieldThumb:
+		m.ResetThumb()
+		return nil
+	case pic.FieldBig:
+		m.ResetBig()
+		return nil
+	case pic.FieldHash:
+		m.ResetHash()
+		return nil
+	case pic.FieldWidth:
+		m.ResetWidth()
+		return nil
+	case pic.FieldHeight:
+		m.ResetHeight()
+		return nil
+	case pic.FieldTone:
+		m.ResetTone()
+		return nil
+	case pic.FieldMoving:
+		m.ResetMoving()
+		return nil
+	case pic.FieldShuffle:
+		m.ResetShuffle()
+		return nil
+	case pic.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Pic field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *PicMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.post != nil {
+		edges = append(edges, pic.EdgePost)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *PicMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case pic.EdgePost:
+		if id := m.post; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *PicMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *PicMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *PicMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedpost {
+		edges = append(edges, pic.EdgePost)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *PicMutation) EdgeCleared(name string) bool {
+	switch name {
+	case pic.EdgePost:
+		return m.clearedpost
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *PicMutation) ClearEdge(name string) error {
+	switch name {
+	case pic.EdgePost:
+		m.ClearPost()
+		return nil
+	}
+	return fmt.Errorf("unknown Pic unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *PicMutation) ResetEdge(name string) error {
+	switch name {
+	case pic.EdgePost:
+		m.ResetPost()
+		return nil
+	}
+	return fmt.Errorf("unknown Pic edge %s", name)
+}
+
 // PollMutation represents an operation that mutates the Poll nodes in the graph.
 type PollMutation struct {
 	config
@@ -27412,6 +28697,8 @@ type PostMutation struct {
 	addtip_total         *int
 	tip_count            *int
 	addtip_count         *int
+	pics_off             *int
+	addpics_off          *int
 	clearedFields        map[string]struct{}
 	thread               *int
 	clearedthread        bool
@@ -27444,6 +28731,9 @@ type PostMutation struct {
 	revisions            map[int]struct{}
 	removedrevisions     map[int]struct{}
 	clearedrevisions     bool
+	pics                 map[int]struct{}
+	removedpics          map[int]struct{}
+	clearedpics          bool
 	attachments          map[int]struct{}
 	removedattachments   map[int]struct{}
 	clearedattachments   bool
@@ -28312,6 +29602,62 @@ func (m *PostMutation) ResetTipCount() {
 	m.addtip_count = nil
 }
 
+// SetPicsOff sets the "pics_off" field.
+func (m *PostMutation) SetPicsOff(i int) {
+	m.pics_off = &i
+	m.addpics_off = nil
+}
+
+// PicsOff returns the value of the "pics_off" field in the mutation.
+func (m *PostMutation) PicsOff() (r int, exists bool) {
+	v := m.pics_off
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPicsOff returns the old "pics_off" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldPicsOff(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPicsOff is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPicsOff requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPicsOff: %w", err)
+	}
+	return oldValue.PicsOff, nil
+}
+
+// AddPicsOff adds i to the "pics_off" field.
+func (m *PostMutation) AddPicsOff(i int) {
+	if m.addpics_off != nil {
+		*m.addpics_off += i
+	} else {
+		m.addpics_off = &i
+	}
+}
+
+// AddedPicsOff returns the value that was added to the "pics_off" field in this mutation.
+func (m *PostMutation) AddedPicsOff() (r int, exists bool) {
+	v := m.addpics_off
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPicsOff resets all changes to the "pics_off" field.
+func (m *PostMutation) ResetPicsOff() {
+	m.pics_off = nil
+	m.addpics_off = nil
+}
+
 // ClearThread clears the "thread" edge to the Thread entity.
 func (m *PostMutation) ClearThread() {
 	m.clearedthread = true
@@ -28852,6 +30198,60 @@ func (m *PostMutation) ResetRevisions() {
 	m.removedrevisions = nil
 }
 
+// AddPicIDs adds the "pics" edge to the Pic entity by ids.
+func (m *PostMutation) AddPicIDs(ids ...int) {
+	if m.pics == nil {
+		m.pics = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.pics[ids[i]] = struct{}{}
+	}
+}
+
+// ClearPics clears the "pics" edge to the Pic entity.
+func (m *PostMutation) ClearPics() {
+	m.clearedpics = true
+}
+
+// PicsCleared reports if the "pics" edge to the Pic entity was cleared.
+func (m *PostMutation) PicsCleared() bool {
+	return m.clearedpics
+}
+
+// RemovePicIDs removes the "pics" edge to the Pic entity by IDs.
+func (m *PostMutation) RemovePicIDs(ids ...int) {
+	if m.removedpics == nil {
+		m.removedpics = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.pics, ids[i])
+		m.removedpics[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedPics returns the removed IDs of the "pics" edge to the Pic entity.
+func (m *PostMutation) RemovedPicsIDs() (ids []int) {
+	for id := range m.removedpics {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// PicsIDs returns the "pics" edge IDs in the mutation.
+func (m *PostMutation) PicsIDs() (ids []int) {
+	for id := range m.pics {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetPics resets all changes to the "pics" edge.
+func (m *PostMutation) ResetPics() {
+	m.pics = nil
+	m.clearedpics = false
+	m.removedpics = nil
+}
+
 // AddAttachmentIDs adds the "attachments" edge to the Attachment entity by ids.
 func (m *PostMutation) AddAttachmentIDs(ids ...int) {
 	if m.attachments == nil {
@@ -28940,7 +30340,7 @@ func (m *PostMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PostMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.created_at != nil {
 		fields = append(fields, post.FieldCreatedAt)
 	}
@@ -28986,6 +30386,9 @@ func (m *PostMutation) Fields() []string {
 	if m.tip_count != nil {
 		fields = append(fields, post.FieldTipCount)
 	}
+	if m.pics_off != nil {
+		fields = append(fields, post.FieldPicsOff)
+	}
 	return fields
 }
 
@@ -29024,6 +30427,8 @@ func (m *PostMutation) Field(name string) (ent.Value, bool) {
 		return m.TipTotal()
 	case post.FieldTipCount:
 		return m.TipCount()
+	case post.FieldPicsOff:
+		return m.PicsOff()
 	}
 	return nil, false
 }
@@ -29063,6 +30468,8 @@ func (m *PostMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldTipTotal(ctx)
 	case post.FieldTipCount:
 		return m.OldTipCount(ctx)
+	case post.FieldPicsOff:
+		return m.OldPicsOff(ctx)
 	}
 	return nil, fmt.Errorf("unknown Post field %s", name)
 }
@@ -29177,6 +30584,13 @@ func (m *PostMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTipCount(v)
 		return nil
+	case post.FieldPicsOff:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPicsOff(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Post field %s", name)
 }
@@ -29206,6 +30620,9 @@ func (m *PostMutation) AddedFields() []string {
 	if m.addtip_count != nil {
 		fields = append(fields, post.FieldTipCount)
 	}
+	if m.addpics_off != nil {
+		fields = append(fields, post.FieldPicsOff)
+	}
 	return fields
 }
 
@@ -29228,6 +30645,8 @@ func (m *PostMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedTipTotal()
 	case post.FieldTipCount:
 		return m.AddedTipCount()
+	case post.FieldPicsOff:
+		return m.AddedPicsOff()
 	}
 	return nil, false
 }
@@ -29285,6 +30704,13 @@ func (m *PostMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddTipCount(v)
+		return nil
+	case post.FieldPicsOff:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPicsOff(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Post numeric field %s", name)
@@ -29397,13 +30823,16 @@ func (m *PostMutation) ResetField(name string) error {
 	case post.FieldTipCount:
 		m.ResetTipCount()
 		return nil
+	case post.FieldPicsOff:
+		m.ResetPicsOff()
+		return nil
 	}
 	return fmt.Errorf("unknown Post field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *PostMutation) AddedEdges() []string {
-	edges := make([]string, 0, 12)
+	edges := make([]string, 0, 13)
 	if m.thread != nil {
 		edges = append(edges, post.EdgeThread)
 	}
@@ -29436,6 +30865,9 @@ func (m *PostMutation) AddedEdges() []string {
 	}
 	if m.revisions != nil {
 		edges = append(edges, post.EdgeRevisions)
+	}
+	if m.pics != nil {
+		edges = append(edges, post.EdgePics)
 	}
 	if m.attachments != nil {
 		edges = append(edges, post.EdgeAttachments)
@@ -29509,6 +30941,12 @@ func (m *PostMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case post.EdgePics:
+		ids := make([]ent.Value, 0, len(m.pics))
+		for id := range m.pics {
+			ids = append(ids, id)
+		}
+		return ids
 	case post.EdgeAttachments:
 		ids := make([]ent.Value, 0, len(m.attachments))
 		for id := range m.attachments {
@@ -29521,7 +30959,7 @@ func (m *PostMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *PostMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 12)
+	edges := make([]string, 0, 13)
 	if m.removedreactions != nil {
 		edges = append(edges, post.EdgeReactions)
 	}
@@ -29548,6 +30986,9 @@ func (m *PostMutation) RemovedEdges() []string {
 	}
 	if m.removedrevisions != nil {
 		edges = append(edges, post.EdgeRevisions)
+	}
+	if m.removedpics != nil {
+		edges = append(edges, post.EdgePics)
 	}
 	if m.removedattachments != nil {
 		edges = append(edges, post.EdgeAttachments)
@@ -29613,6 +31054,12 @@ func (m *PostMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case post.EdgePics:
+		ids := make([]ent.Value, 0, len(m.removedpics))
+		for id := range m.removedpics {
+			ids = append(ids, id)
+		}
+		return ids
 	case post.EdgeAttachments:
 		ids := make([]ent.Value, 0, len(m.removedattachments))
 		for id := range m.removedattachments {
@@ -29625,7 +31072,7 @@ func (m *PostMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *PostMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 12)
+	edges := make([]string, 0, 13)
 	if m.clearedthread {
 		edges = append(edges, post.EdgeThread)
 	}
@@ -29659,6 +31106,9 @@ func (m *PostMutation) ClearedEdges() []string {
 	if m.clearedrevisions {
 		edges = append(edges, post.EdgeRevisions)
 	}
+	if m.clearedpics {
+		edges = append(edges, post.EdgePics)
+	}
 	if m.clearedattachments {
 		edges = append(edges, post.EdgeAttachments)
 	}
@@ -29691,6 +31141,8 @@ func (m *PostMutation) EdgeCleared(name string) bool {
 		return m.clearedtips
 	case post.EdgeRevisions:
 		return m.clearedrevisions
+	case post.EdgePics:
+		return m.clearedpics
 	case post.EdgeAttachments:
 		return m.clearedattachments
 	}
@@ -29747,6 +31199,9 @@ func (m *PostMutation) ResetEdge(name string) error {
 		return nil
 	case post.EdgeRevisions:
 		m.ResetRevisions()
+		return nil
+	case post.EdgePics:
+		m.ResetPics()
 		return nil
 	case post.EdgeAttachments:
 		m.ResetAttachments()

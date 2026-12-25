@@ -130,6 +130,11 @@ func TipCount(v int) predicate.Post {
 	return predicate.Post(sql.FieldEQ(FieldTipCount, v))
 }
 
+// PicsOff applies equality check predicate on the "pics_off" field. It's identical to PicsOffEQ.
+func PicsOff(v int) predicate.Post {
+	return predicate.Post(sql.FieldEQ(FieldPicsOff, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Post {
 	return predicate.Post(sql.FieldEQ(FieldCreatedAt, v))
@@ -800,6 +805,46 @@ func TipCountLTE(v int) predicate.Post {
 	return predicate.Post(sql.FieldLTE(FieldTipCount, v))
 }
 
+// PicsOffEQ applies the EQ predicate on the "pics_off" field.
+func PicsOffEQ(v int) predicate.Post {
+	return predicate.Post(sql.FieldEQ(FieldPicsOff, v))
+}
+
+// PicsOffNEQ applies the NEQ predicate on the "pics_off" field.
+func PicsOffNEQ(v int) predicate.Post {
+	return predicate.Post(sql.FieldNEQ(FieldPicsOff, v))
+}
+
+// PicsOffIn applies the In predicate on the "pics_off" field.
+func PicsOffIn(vs ...int) predicate.Post {
+	return predicate.Post(sql.FieldIn(FieldPicsOff, vs...))
+}
+
+// PicsOffNotIn applies the NotIn predicate on the "pics_off" field.
+func PicsOffNotIn(vs ...int) predicate.Post {
+	return predicate.Post(sql.FieldNotIn(FieldPicsOff, vs...))
+}
+
+// PicsOffGT applies the GT predicate on the "pics_off" field.
+func PicsOffGT(v int) predicate.Post {
+	return predicate.Post(sql.FieldGT(FieldPicsOff, v))
+}
+
+// PicsOffGTE applies the GTE predicate on the "pics_off" field.
+func PicsOffGTE(v int) predicate.Post {
+	return predicate.Post(sql.FieldGTE(FieldPicsOff, v))
+}
+
+// PicsOffLT applies the LT predicate on the "pics_off" field.
+func PicsOffLT(v int) predicate.Post {
+	return predicate.Post(sql.FieldLT(FieldPicsOff, v))
+}
+
+// PicsOffLTE applies the LTE predicate on the "pics_off" field.
+func PicsOffLTE(v int) predicate.Post {
+	return predicate.Post(sql.FieldLTE(FieldPicsOff, v))
+}
+
 // HasThread applies the HasEdge predicate on the "thread" edge.
 func HasThread() predicate.Post {
 	return predicate.Post(func(s *sql.Selector) {
@@ -1045,6 +1090,29 @@ func HasRevisions() predicate.Post {
 func HasRevisionsWith(preds ...predicate.PostRevision) predicate.Post {
 	return predicate.Post(func(s *sql.Selector) {
 		step := newRevisionsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasPics applies the HasEdge predicate on the "pics" edge.
+func HasPics() predicate.Post {
+	return predicate.Post(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, PicsTable, PicsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasPicsWith applies the HasEdge predicate on the "pics" edge with a given conditions (other predicates).
+func HasPicsWith(preds ...predicate.Pic) predicate.Post {
+	return predicate.Post(func(s *sql.Selector) {
+		step := newPicsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

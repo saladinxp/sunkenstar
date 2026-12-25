@@ -259,3 +259,29 @@ func Images(src string) []string {
 	})
 	return out
 }
+
+// Pics 按顺序返回正文里能放进星图的图片地址。和 Images 比，引用里的不算（那是别人的图）；
+// 正文里有回复可见的内容时一张都不算：有限制的帖子，外面的图也不往别处放。
+func Pics(src string) []string {
+	if !strings.Contains(src, "![") || WritesReplyOnly(src) {
+		return nil
+	}
+	var out []string
+	doc := md.Parser().Parse(text.NewReader([]byte(src)))
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch n.Kind() {
+		case KindSpoiler, KindSpoilerBlock, ast.KindBlockquote:
+			return ast.WalkSkipChildren, nil
+		case ast.KindImage:
+			if d := n.(*ast.Image).Destination; len(d) > 0 {
+				out = append(out, string(d))
+			}
+			return ast.WalkSkipChildren, nil
+		}
+		return ast.WalkContinue, nil
+	})
+	return out
+}

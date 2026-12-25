@@ -55,6 +55,12 @@ func newCardHub(lang string) *cardHub {
 	return &cardHub{queue: make(chan string, cardQueue), fetch: linkcard.New(userAgent, lang, nil), seen: map[string]seenCard{}, pending: map[string]time.Time{}}
 }
 
+func (h *cardHub) fetcher() *linkcard.Fetcher {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.fetch
+}
+
 func (h *cardHub) get(hash string) (*ent.LinkCard, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -74,10 +80,13 @@ func (h *cardHub) put(hash string, c *ent.LinkCard) {
 	h.seen[hash] = seenCard{c, time.Now()}
 }
 
-// ask 排队去抓。返回要不要让页面等着：排得太久了就不等，下次打开再看。
-func (h *cardHub) ask(hash, link string) bool {
+// ask 排队去抓。old 是刚才查到的（没有是 nil）。返回要不要让页面等着：排得太久了就不等，下次打开再看。
+func (h *cardHub) ask(hash, link string, old *ent.LinkCard) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if x, ok := h.seen[hash]; ok && x.card != old {
+		return true // 查完到现在这一会儿里刚好抓完了，页面再来问就有
+	}
 	if at, ok := h.pending[hash]; ok {
 		return time.Since(at) < cardWait
 	}
@@ -144,7 +153,7 @@ func (s *Server) linkCards(r *http.Request) views.CardLookup {
 				u, _ := url.Parse(l)
 				out[l] = views.LinkCard{Title: c.Title, About: c.About, Image: c.Image, Host: strings.TrimPrefix(u.Hostname(), "www.")}
 			case start && s.svc.LinkRefetch(c) && !s.svc.Gate().Frozen():
-				if s.cards.ask(forum.LinkHash(l), l) {
+				if s.cards.ask(forum.LinkHash(l), l, c) {
 					out[l] = views.LinkCard{Wait: true}
 				}
 			}
@@ -214,9 +223,7 @@ func (s *Server) fetchCard(base context.Context, link string) {
 	defer s.cards.done(hash)
 	ctx, cancel := context.WithTimeout(base, time.Minute)
 	defer cancel()
-	s.cards.mu.Lock()
-	f := s.cards.fetch
-	s.cards.mu.Unlock()
+	f := s.cards.fetcher()
 	var c *ent.LinkCard
 	p, err := f.Fetch(ctx, link)
 	switch {

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/config"
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/sms"
@@ -74,6 +75,10 @@ type StorageData struct {
 	// MaxLocked、FileLocked、CoversLocked：这几项是用环境变量设的。
 	MaxLocked, FileLocked, CoversLocked string
 	CardsOn                             bool // 网址显示成卡片
+	Pics                                forum.PicSettings
+	PicBoards                           []*ent.Board // 能选参不参加星图的版块
+	PicsGood                            int          // 做好了多少张小图
+	PicsBusy                            bool         // 正在补以前的
 }
 
 var storageKinds = []string{config.StorageLocal, config.StorageS3, config.StorageImgHost}

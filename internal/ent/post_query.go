@@ -13,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/postrevision"
 	"sunkenstar/internal/ent/predicate"
@@ -46,6 +47,7 @@ type PostQuery struct {
 	withDrawWins      *DrawWinnerQuery
 	withTips          *TipQuery
 	withRevisions     *PostRevisionQuery
+	withPics          *PicQuery
 	withAttachments   *AttachmentQuery
 	modifiers         []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
@@ -326,6 +328,28 @@ func (_q *PostQuery) QueryRevisions() *PostRevisionQuery {
 	return query
 }
 
+// QueryPics chains the current query on the "pics" edge.
+func (_q *PostQuery) QueryPics() *PicQuery {
+	query := (&PicClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, selector),
+			sqlgraph.To(pic.Table, pic.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.PicsTable, post.PicsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // QueryAttachments chains the current query on the "attachments" edge.
 func (_q *PostQuery) QueryAttachments() *AttachmentQuery {
 	query := (&AttachmentClient{config: _q.config}).Query()
@@ -551,6 +575,7 @@ func (_q *PostQuery) Clone() *PostQuery {
 		withDrawWins:      _q.withDrawWins.Clone(),
 		withTips:          _q.withTips.Clone(),
 		withRevisions:     _q.withRevisions.Clone(),
+		withPics:          _q.withPics.Clone(),
 		withAttachments:   _q.withAttachments.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
@@ -680,6 +705,17 @@ func (_q *PostQuery) WithRevisions(opts ...func(*PostRevisionQuery)) *PostQuery 
 	return _q
 }
 
+// WithPics tells the query-builder to eager-load the nodes that are connected to
+// the "pics" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *PostQuery) WithPics(opts ...func(*PicQuery)) *PostQuery {
+	query := (&PicClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withPics = query
+	return _q
+}
+
 // WithAttachments tells the query-builder to eager-load the nodes that are connected to
 // the "attachments" edge. The optional arguments are used to configure the query builder of the edge.
 func (_q *PostQuery) WithAttachments(opts ...func(*AttachmentQuery)) *PostQuery {
@@ -769,7 +805,7 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 	var (
 		nodes       = []*Post{}
 		_spec       = _q.querySpec()
-		loadedTypes = [12]bool{
+		loadedTypes = [13]bool{
 			_q.withThread != nil,
 			_q.withAuthor != nil,
 			_q.withReactions != nil,
@@ -781,6 +817,7 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 			_q.withDrawWins != nil,
 			_q.withTips != nil,
 			_q.withRevisions != nil,
+			_q.withPics != nil,
 			_q.withAttachments != nil,
 		}
 	)
@@ -877,6 +914,13 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 		if err := _q.loadRevisions(ctx, query, nodes,
 			func(n *Post) { n.Edges.Revisions = []*PostRevision{} },
 			func(n *Post, e *PostRevision) { n.Edges.Revisions = append(n.Edges.Revisions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withPics; query != nil {
+		if err := _q.loadPics(ctx, query, nodes,
+			func(n *Post) { n.Edges.Pics = []*Pic{} },
+			func(n *Post, e *Pic) { n.Edges.Pics = append(n.Edges.Pics, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1203,6 +1247,36 @@ func (_q *PostQuery) loadRevisions(ctx context.Context, query *PostRevisionQuery
 	}
 	query.Where(predicate.PostRevision(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(post.RevisionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.PostID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "post_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *PostQuery) loadPics(ctx context.Context, query *PicQuery, nodes []*Post, init func(*Post), assign func(*Post, *Pic)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*Post)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(pic.FieldPostID)
+	}
+	query.Where(predicate.Pic(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(post.PicsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

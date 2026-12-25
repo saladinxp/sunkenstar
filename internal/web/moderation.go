@@ -276,7 +276,7 @@ func (s *Server) modLog(w http.ResponseWriter, r *http.Request) {
 // viewerFor 准备帖子页的 Viewer：楼层作者的小勋章；普通成员要知道自己举报过哪些楼层，版主要知道删除楼层的人叫什么。
 func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (views.Viewer, error) {
 	ctx := r.Context()
-	v := views.Viewer{User: currentUser(ctx), SideCard: s.skinOf(r) != "tide"}
+	v := views.Viewer{User: currentUser(ctx), SideCard: s.skinOf(r) != "tide", Pics: s.picsOn(ctx)}
 	site, err := s.svc.HoursSettings(ctx)
 	if err != nil {
 		return v, err

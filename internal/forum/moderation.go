@@ -287,6 +287,9 @@ func (s *Service) EditPostIn(ctx context.Context, actor *ent.User, postID int, i
 			if err := bindFiles(ctx, tx, p, actor.ID, now); err != nil {
 				return err
 			}
+			if err := s.savePics(ctx, tx, p.ID, body, false); err != nil {
+				return err
+			}
 			// 改 1 楼时重新看是不是视频帖：加了视频就成了视频帖，删了就变回普通帖子。
 			// 换了视频、换了第一张图时旧封面不能再用，清掉以后重新做。
 			if p.Floor == 1 {

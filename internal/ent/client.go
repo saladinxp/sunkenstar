@@ -40,6 +40,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
@@ -139,6 +140,8 @@ type Client struct {
 	Notification *NotificationClient
 	// Passkey is the client for interacting with the Passkey builders.
 	Passkey *PasskeyClient
+	// Pic is the client for interacting with the Pic builders.
+	Pic *PicClient
 	// Poll is the client for interacting with the Poll builders.
 	Poll *PollClient
 	// PollOption is the client for interacting with the PollOption builders.
@@ -233,6 +236,7 @@ func (c *Client) init() {
 	c.ModLog = NewModLogClient(c.config)
 	c.Notification = NewNotificationClient(c.config)
 	c.Passkey = NewPasskeyClient(c.config)
+	c.Pic = NewPicClient(c.config)
 	c.Poll = NewPollClient(c.config)
 	c.PollOption = NewPollOptionClient(c.config)
 	c.PollVote = NewPollVoteClient(c.config)
@@ -381,6 +385,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ModLog:       NewModLogClient(cfg),
 		Notification: NewNotificationClient(cfg),
 		Passkey:      NewPasskeyClient(cfg),
+		Pic:          NewPicClient(cfg),
 		Poll:         NewPollClient(cfg),
 		PollOption:   NewPollOptionClient(cfg),
 		PollVote:     NewPollVoteClient(cfg),
@@ -456,6 +461,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ModLog:       NewModLogClient(cfg),
 		Notification: NewNotificationClient(cfg),
 		Passkey:      NewPasskeyClient(cfg),
+		Pic:          NewPicClient(cfg),
 		Poll:         NewPollClient(cfg),
 		PollOption:   NewPollOptionClient(cfg),
 		PollVote:     NewPollVoteClient(cfg),
@@ -516,7 +522,7 @@ func (c *Client) Use(hooks ...Hook) {
 		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
 		c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow,
 		c.HeldPost, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
-		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.SiteBadge, c.Thread, c.ThreadRead, c.ThreadView,
 		c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
@@ -534,7 +540,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
 		c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow,
 		c.HeldPost, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
-		c.Notification, c.Passkey, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
 		c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.SiteBadge, c.Thread, c.ThreadRead, c.ThreadView,
 		c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
@@ -605,6 +611,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Notification.mutate(ctx, m)
 	case *PasskeyMutation:
 		return c.Passkey.mutate(ctx, m)
+	case *PicMutation:
+		return c.Pic.mutate(ctx, m)
 	case *PollMutation:
 		return c.Poll.mutate(ctx, m)
 	case *PollOptionMutation:
@@ -5257,6 +5265,155 @@ func (c *PasskeyClient) mutate(ctx context.Context, m *PasskeyMutation) (Value, 
 	}
 }
 
+// PicClient is a client for the Pic schema.
+type PicClient struct {
+	config
+}
+
+// NewPicClient returns a client for the Pic from the given config.
+func NewPicClient(c config) *PicClient {
+	return &PicClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pic.Hooks(f(g(h())))`.
+func (c *PicClient) Use(hooks ...Hook) {
+	c.hooks.Pic = append(c.hooks.Pic, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pic.Intercept(f(g(h())))`.
+func (c *PicClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Pic = append(c.inters.Pic, interceptors...)
+}
+
+// Create returns a builder for creating a Pic entity.
+func (c *PicClient) Create() *PicCreate {
+	mutation := newPicMutation(c.config, OpCreate)
+	return &PicCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Pic entities.
+func (c *PicClient) CreateBulk(builders ...*PicCreate) *PicCreateBulk {
+	return &PicCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PicClient) MapCreateBulk(slice any, setFunc func(*PicCreate, int)) *PicCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PicCreateBulk{err: fmt.Errorf("calling to PicClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PicCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PicCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Pic.
+func (c *PicClient) Update() *PicUpdate {
+	mutation := newPicMutation(c.config, OpUpdate)
+	return &PicUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PicClient) UpdateOne(_m *Pic) *PicUpdateOne {
+	mutation := newPicMutation(c.config, OpUpdateOne, withPic(_m))
+	return &PicUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PicClient) UpdateOneID(id int) *PicUpdateOne {
+	mutation := newPicMutation(c.config, OpUpdateOne, withPicID(id))
+	return &PicUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Pic.
+func (c *PicClient) Delete() *PicDelete {
+	mutation := newPicMutation(c.config, OpDelete)
+	return &PicDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PicClient) DeleteOne(_m *Pic) *PicDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PicClient) DeleteOneID(id int) *PicDeleteOne {
+	builder := c.Delete().Where(pic.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PicDeleteOne{builder}
+}
+
+// Query returns a query builder for Pic.
+func (c *PicClient) Query() *PicQuery {
+	return &PicQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePic},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Pic entity by its id.
+func (c *PicClient) Get(ctx context.Context, id int) (*Pic, error) {
+	return c.Query().Where(pic.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PicClient) GetX(ctx context.Context, id int) *Pic {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryPost queries the post edge of a Pic.
+func (c *PicClient) QueryPost(_m *Pic) *PostQuery {
+	query := (&PostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(pic.Table, pic.FieldID, id),
+			sqlgraph.To(post.Table, post.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, pic.PostTable, pic.PostColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *PicClient) Hooks() []Hook {
+	return c.hooks.Pic
+}
+
+// Interceptors returns the client interceptors.
+func (c *PicClient) Interceptors() []Interceptor {
+	return c.inters.Pic
+}
+
+func (c *PicClient) mutate(ctx context.Context, m *PicMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PicCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PicUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PicUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PicDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Pic mutation op: %q", m.Op())
+	}
+}
+
 // PollClient is a client for the Poll schema.
 type PollClient struct {
 	config
@@ -6061,6 +6218,22 @@ func (c *PostClient) QueryRevisions(_m *Post) *PostRevisionQuery {
 			sqlgraph.From(post.Table, post.FieldID, id),
 			sqlgraph.To(postrevision.Table, postrevision.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, post.RevisionsTable, post.RevisionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryPics queries the pics edge of a Post.
+func (c *PostClient) QueryPics(_m *Post) *PicQuery {
+	query := (&PicClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(post.Table, post.FieldID, id),
+			sqlgraph.To(pic.Table, pic.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, post.PicsTable, post.PicsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -10614,9 +10787,9 @@ type (
 		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
 		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner,
 		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard,
-		MailNote, Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
-		Post, PostRevision, PushSub, Reaction, Report, Salvage, Section, Session,
-		Setting, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
+		MailNote, Message, ModLog, Notification, Passkey, Pic, Poll, PollOption,
+		PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage, Section,
+		Session, Setting, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
 		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
 		WagerOption []ent.Hook
 	}
@@ -10624,9 +10797,9 @@ type (
 		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
 		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner,
 		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard,
-		MailNote, Message, ModLog, Notification, Passkey, Poll, PollOption, PollVote,
-		Post, PostRevision, PushSub, Reaction, Report, Salvage, Section, Session,
-		Setting, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
+		MailNote, Message, ModLog, Notification, Passkey, Pic, Poll, PollOption,
+		PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage, Section,
+		Session, Setting, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
 		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
 		WagerOption []ent.Interceptor
 	}

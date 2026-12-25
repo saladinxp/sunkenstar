@@ -1,0 +1,194 @@
+package views
+
+import (
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// PicsPage 是星图：各个帖子里的图按天分段，有大有小拼在一起，点了去那层楼。整页总是夜空（Page.Night）。
+// 有脚本时由 app.js 的星图那段拼满、往下滑时一块块升上来、接着取下一批；没有脚本时用 CSS 网格，点"再看一些"翻页。
+templ PicsPage(p Page, d PicsData) {
+	@Layout(p) {
+		<div class="pics-page">
+			<header class="pics-head">
+				<span class="pics-chart" aria-hidden="true"></span>
+				<h1>{ i18n.T(ctx, "pics.title") }</h1>
+				<p class="pics-lead">{ i18n.T(ctx, "pics.lead") }</p>
+				<nav class="pics-tabs" aria-label={ i18n.T(ctx, "pics.title") }>
+					<a href="/pics" class={ templ.KV("on", !d.At.Mix) } { currentAttr(!d.At.Mix)... }>{ i18n.T(ctx, "pics.new") }</a>
+					<a href="/pics?by=mix" class={ templ.KV("on", d.At.Mix) } { currentAttr(d.At.Mix)... } title={ i18n.T(ctx, "pics.mix_tip") }>{ i18n.T(ctx, "pics.mix") }</a>
+				</nav>
+			</header>
+			if len(d.Days) == 0 && d.Next == nil {
+				<p class="pics-none">{ i18n.T(ctx, "pics.empty") }</p>
+			} else {
+				<div class={ "pics-days", templ.KV("pics-mix", d.At.Mix) } id="pics">
+					@picDays(d)
+				</div>
+				@picsMore(d)
+			}
+		</div>
+	}
+}
+
+// PicsPart 是往下滑时脚本取的下一批。
+templ PicsPart(d PicsData) {
+	@picDays(d)
+	@picsMore(d)
+}
+
+templ picDays(d PicsData) {
+	for _, g := range d.Days {
+		if d.At.Mix {
+			<section class="pics-day">
+				@picGrid(d, g)
+			</section>
+		} else {
+			{{ big, sub, note := g.label(ctx) }}
+			<section class="pics-day" data-from={ g.from() } data-to={ g.to() }>
+				<h2 class="pics-date">
+					<b class={ rangeClass(big) }>{ big }</b>
+					if sub != "" {
+						<span>{ sub }</span>
+					}
+					if note != "" {
+						<span>{ note }</span>
+					}
+				</h2>
+				@picGrid(d, g)
+			</section>
+		}
+	}
+}
+
+templ picGrid(d PicsData, g PicDay) {
+	<div class="pics-body">
+		<div class="pics" role="list">
+			for _, it := range g.Items {
+				@picCard(d, it)
+			}
+		</div>
+	</div>
+}
+
+templ picsMore(d PicsData) {
+	<p class="pics-more" id="pics-more">
+		if d.Next != nil {
+			<a href={ picsURL(*d.Next) } rel="nofollow">{ i18n.T(ctx, "pics.more") }</a>
+		} else {
+			<span class="pics-end">{ i18n.T(ctx, "pics.end") }</span>
+		}
+	</p>
+}
+
+// picCard 是一块图。图片的地址写在 data-src 里，快滑到时脚本才放进 src。
+templ picCard(d PicsData, it forum.PicItem) {
+	{{ t := it.Post.Edges.Thread }}
+	<article class={ "pic", templ.KV("pic-tall", it.Height*10 > it.Width*11) } role="listitem" data-post={ itoa(it.PostID) } data-tone={ it.Tone }>
+		<a class="pic-a" href={ floorURL(t.ID, it.Post.Floor) }>
+			<span class="pic-frame">
+				<img class="pic-img" data-src={ it.Thumb } data-big={ it.Big } width={ itoa(it.Width) } height={ itoa(it.Height) } alt="" decoding="async"/>
+				if !d.Part {
+					<noscript><img class="pic-img" src={ it.Thumb } width={ itoa(it.Width) } height={ itoa(it.Height) } alt="" loading="lazy" decoding="async"/></noscript>
+				}
+				if it.Moving {
+					<span class="v-dur pic-tag">GIF</span>
+				} else if it.Total > 1 {
+					<span class="v-dur v-dur-pics pic-tag" title={ i18n.T(ctx, "pics.total", it.Total) }>
+						<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M3.5 1.2h7.3v7.3M1.2 3.5h7.3v7.3H1.2z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"></path></svg>
+						{ itoa(it.Total) }
+					</span>
+				}
+			</span>
+			<span class="pic-cap">
+				<span class="pic-title">{ t.Title }</span>
+				<span class="pic-by">{ userName(ctx, it.Post.Edges.Author) } · { i18n.RelTime(ctx, it.Post.CreatedAt) }</span>
+			</span>
+		</a>
+		if forum.CanModerateThread(d.User, t) {
+			<form class="pic-off" method="post" action={ picsOffURL(it.PostID) } hx-post={ picsOffURL(it.PostID) } hx-swap="none">
+				<input type="hidden" name="off" value="1"/>
+				<input type="hidden" name="from" value="pics"/>
+				<button type="submit" title={ i18n.T(ctx, "pics.off_tip") }>{ i18n.T(ctx, "pics.off_short") }</button>
+			</form>
+		}
+	</article>
+}
+
+// PicsSwitch 是楼层菜单里的"不放进星图""放回星图"。
+templ PicsSwitch(post *ent.Post, v Viewer, t *ent.Thread) {
+	if v.canPics(t, post) {
+		<form class="inline act-pics" method="post" action={ picsOffURL(post.ID) } hx-post={ picsOffURL(post.ID) } hx-swap="outerHTML">
+			if post.PicsOff == forum.PicsOn {
+				<input type="hidden" name="off" value="1"/>
+				<button class="act" type="submit" title={ i18n.T(ctx, "pics.off_tip") }>{ i18n.T(ctx, "pics.off") }</button>
+			} else {
+				<button class="act" type="submit">{ i18n.T(ctx, "pics.on") }</button>
+			}
+		</form>
+	}
+}
+
+// noPicsBox 是发帖框下面的"不放进星图"。有脚本时正文里有图了才露出来（app.js 的 picsBox）。
+templ noPicsBox(p Page, target string, on bool) {
+	if p.Pics {
+		<label class="check pics-no" data-pics-no={ target }>
+			<input type="checkbox" name="no_pics" value="1" checked?={ on }/>
+			<span>{ i18n.T(ctx, "pics.no") } <span class="hint">{ i18n.T(ctx, "pics.no_hint") }</span></span>
+		</label>
+	}
+}
+
+// picsChip 是首页版块那一排里的星图。
+templ picsChip(p Page) {
+	if p.PicsNav {
+		<a href="/pics" class="pics-chip">
+			@picsIcon()
+			{ i18n.T(ctx, "nav.pics") }
+		</a>
+	}
+}
+
+templ picsIcon() {
+	<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"></path></svg>
+}
+
+// picsForm 是后台"图片和附件"页的星图那张卡。
+templ picsForm(d StorageData) {
+	<form method="post" action="/admin/storage/pics#pics" class="card mail-form note-form" id="pics" data-once>
+		<h2>{ i18n.T(ctx, "pics.title") }</h2>
+		<p class="muted">{ i18n.T(ctx, "pics.intro") }</p>
+		if d.Done == "pics" {
+			<p class="callout callout-ok" role="status">{ i18n.T(ctx, "mail.saved") }</p>
+		}
+		<label class="check mail-verify">
+			<input type="checkbox" name="on" value="1" checked?={ d.Pics.On }/>
+			<span>
+				<b>{ i18n.T(ctx, "pics.enable") }</b>
+				<span class="hint">{ i18n.T(ctx, "pics.rules") }</span>
+			</span>
+		</label>
+		<fieldset class="pics-boards">
+			<legend>{ i18n.T(ctx, "pics.boards") }</legend>
+			for _, b := range d.PicBoards {
+				<label class="check"><input type="checkbox" name="board" value={ itoa(b.ID) } checked?={ !d.Pics.Skips(b.ID) }/> { b.Name }</label>
+			}
+		</fieldset>
+		<div class="form-actions">
+			<p class="hint">
+				if d.Pics.On {
+					{ i18n.T(ctx, "pics.count", d.PicsGood) }
+					if d.PicsBusy {
+						{ i18n.T(ctx, "pics.busy") }
+					}
+				} else {
+					{ i18n.T(ctx, "pics.old") }
+				}
+			</p>
+			<span class="mail-btns">
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+			</span>
+		</div>
+	</form>
+}

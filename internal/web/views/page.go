@@ -51,6 +51,7 @@ type Page struct {
 	Packs    []theme.Pack // 装上的全部风格包，外观菜单里列出来
 	Theme    string       // 配色，见 theme.Names
 	Mode     string       // auto、light、dark
+	Night    bool         // 这一页总是夜空（星图），不管选的是白天还是黑夜
 	Density  string       // 列表密度：comfortable、compact，见 theme.Densities
 
 	UpdateReady bool   // 有新版本（只对管理员为 true，导航栏上显示一个小点）
@@ -84,6 +85,8 @@ type Page struct {
 	Notice    *forum.Notice   // 现在要显示的公告
 	Closed    bool            // 正在关站维护（只对管理员为 true，别人进不来）
 	Points    forum.Points    // 经验和星砂给多少
+	Pics      bool            // 星图开着：发帖时能选不放
+	PicsNav   bool            // 图够多了，放"看图"的入口
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 
@@ -295,31 +298,32 @@ func (d ListData) base() string {
 
 // ThreadData 是帖子页。
 type ThreadData struct {
-	Thread     *ent.Thread
-	Posts      []*ent.Post
-	Reactions  map[int][]forum.ReactionCount
-	Page       int
-	Pages      int
-	ReplyBody  string
-	ReplyError string
-	ReplySolve bool // 回帖出错重新显示时，"同时标为已解决"是勾着的
-	Viewer     Viewer
-	Boards     []*ent.Board         // 版主移动主题时选版块用，其他人为空
-	Sections   []*ent.Section       // 上面这些版块用到的分区
-	People     int                  // 发过言的人数（楼主也算）
-	ReplyTo    *ent.Post            // 回复框正在回复的楼层（没开 JS 时点"回复""引用"，或者回帖出错重新显示时）
-	Comments   map[int]CommentBlock // 楼层 ID → 楼中楼
-	OPFloors   []int                // 楼主发过言的楼层，只有潮汐风格查（侧栏的楼层深度尺用）
-	Poll       *forum.PollView      // 投票帖的投票，显示在 1 楼正文下面
-	Wager      *forum.WagerView     // 竞猜帖的竞猜，也在 1 楼正文下面
-	Revote     bool                 // 没开 JS 时点了"改投"（?revote=1），投票卡显示成表单
-	Draws      []*ent.Draw          // 抽过的楼（第一页才查），显示在 1 楼正文下面
-	SunkDay    string               // 最近一次被"今日沉星"捞起来是哪天，没捞过为空
-	OP         *ent.Post            // 1 楼（没删时），给搜索引擎的结构化数据用；第一页以外也查
-	Held       []HeldView           // 看的人自己在这个主题里等审核、被驳回的回帖（最后一页才查）
-	Only       *OnlyView            // 只看某人；看全部时为 nil
-	ReadAt     int                  // 看的人上次读到了第几层，没打开过、没登录时是 0（见 reads.go）
-	More       []*ent.Thread        // 底下"接着看"推荐的帖子（最后一页才挑）
+	Thread      *ent.Thread
+	Posts       []*ent.Post
+	Reactions   map[int][]forum.ReactionCount
+	Page        int
+	Pages       int
+	ReplyBody   string
+	ReplyError  string
+	ReplySolve  bool // 回帖出错重新显示时，"同时标为已解决"是勾着的
+	ReplyNoPics bool // 同上，"不放进星图"
+	Viewer      Viewer
+	Boards      []*ent.Board         // 版主移动主题时选版块用，其他人为空
+	Sections    []*ent.Section       // 上面这些版块用到的分区
+	People      int                  // 发过言的人数（楼主也算）
+	ReplyTo     *ent.Post            // 回复框正在回复的楼层（没开 JS 时点"回复""引用"，或者回帖出错重新显示时）
+	Comments    map[int]CommentBlock // 楼层 ID → 楼中楼
+	OPFloors    []int                // 楼主发过言的楼层，只有潮汐风格查（侧栏的楼层深度尺用）
+	Poll        *forum.PollView      // 投票帖的投票，显示在 1 楼正文下面
+	Wager       *forum.WagerView     // 竞猜帖的竞猜，也在 1 楼正文下面
+	Revote      bool                 // 没开 JS 时点了"改投"（?revote=1），投票卡显示成表单
+	Draws       []*ent.Draw          // 抽过的楼（第一页才查），显示在 1 楼正文下面
+	SunkDay     string               // 最近一次被"今日沉星"捞起来是哪天，没捞过为空
+	OP          *ent.Post            // 1 楼（没删时），给搜索引擎的结构化数据用；第一页以外也查
+	Held        []HeldView           // 看的人自己在这个主题里等审核、被驳回的回帖（最后一页才查）
+	Only        *OnlyView            // 只看某人；看全部时为 nil
+	ReadAt      int                  // 看的人上次读到了第几层，没打开过、没登录时是 0（见 reads.go）
+	More        []*ent.Thread        // 底下"接着看"推荐的帖子（最后一页才挑）
 }
 
 // OnlyView 是帖子页"只看某人"（?by=楼层号，1 是楼主）：Posts、Page、Pages 都只算他写的楼层。
@@ -805,6 +809,7 @@ type Viewer struct {
 	Now        time.Time
 	Moved      MovedMarks // 挪走、挪来的楼层（见 moveposts.go）
 	Pace       forum.Pace // 慢速模式和定时锁定（见 slowmode.go）
+	Pics       bool       // 星图开着：楼层菜单里能选放不放（见 pics.go）
 }
 
 // canOnly 表示楼层上放"只看 TA"：有回复、没在只看某人、没删也没折起来。注销了的人不放（见 forum.FloorAuthor）。
@@ -890,7 +895,7 @@ func (v Viewer) canReport(t *ent.Thread, p *ent.Post) bool {
 
 // hasActs 表示楼层底部要不要显示操作区。
 func (v Viewer) hasActs(t *ent.Thread, p *ent.Post) bool {
-	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p) || v.canDrawAt(t, p) || v.canTip(t, p) || v.canOnly(t, p) || v.canContext(p) || v.canAccept(t, p)
+	return v.canDelete(t, p) || v.canReply(t) || v.canReport(t, p) || v.canDrawAt(t, p) || v.canTip(t, p) || v.canOnly(t, p) || v.canContext(p) || v.canAccept(t, p) || v.canPics(t, p)
 }
 
 // canDraw 表示能在这个主题里抽楼（楼主或版主；被禁言了不行）。
@@ -904,7 +909,7 @@ func (v Viewer) canDrawAt(t *ent.Thread, p *ent.Post) bool {
 // hasMoreActs 表示这层楼有没有平时收起来的操作（编辑、删除、举报、引用）。
 // 触屏上它们收在"⋯"后面，有才显示"⋯"。
 func (v Viewer) hasMoreActs(t *ent.Thread, p *ent.Post) bool {
-	return v.canEdit(t, p) || v.canDelete(t, p) || v.canReply(t) || (!v.Reported[p.ID] && v.canReport(t, p)) || v.canDrawAt(t, p) || v.canOnly(t, p)
+	return v.canEdit(t, p) || v.canDelete(t, p) || v.canReply(t) || (!v.Reported[p.ID] && v.canReport(t, p)) || v.canDrawAt(t, p) || v.canOnly(t, p) || v.canPics(t, p)
 }
 
 // deleteNeedsReason 表示删除时要不要填原因：版主删别人的帖子会写管理日志。
@@ -1362,7 +1367,8 @@ type NewThreadData struct {
 	Help   bool
 	Bounty string
 	// 从今日话题点进来时是今天的话题，发出去算话题帖
-	Topic *forum.Topic
+	Topic  *forum.Topic
+	NoPics bool // 勾了"不放进星图"
 }
 
 // DrawData 是抽楼层的页面。出错重新显示时把填过的带回来。
@@ -2431,6 +2437,8 @@ func navKey(p Page) string {
 		return "new"
 	case p.Path == "/top" || strings.HasPrefix(p.Path, "/top?"):
 		return "top"
+	case p.Path == "/pics" || strings.HasPrefix(p.Path, "/pics?"):
+		return "pics"
 	case strings.HasPrefix(p.Path, "/admin/reports"), strings.HasPrefix(p.Path, "/admin/bans"), strings.HasPrefix(p.Path, "/admin/log"):
 		return "mod"
 	case strings.HasPrefix(p.Path, "/admin"):

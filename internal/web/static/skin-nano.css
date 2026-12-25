@@ -301,19 +301,23 @@ a.n-who:hover { color: var(--accent-ink); }
 
 .nav-admin { display: none; }
 
-@media (max-width: 960px) {
+@media (max-width: 1080px) {
   .top-in { display: flex; }
   .brand { margin-right: auto; }
   .nav-main { display: none; }
   .nav-admin { display: inline-flex; }
 }
 
+/* 页头有"星图"了，版块那一排就不再放一个 */
+@media (min-width: 1081px) { .n-boards .pics-chip { display: none; } }
+
 /* 英文的导航长得多，早一点收起来 */
-@media (max-width: 1150px) {
+@media (max-width: 1350px) {
   :lang(en) .top-in { display: flex; }
   :lang(en) .brand { margin-right: auto; }
   :lang(en) .nav-main { display: none; }
   :lang(en) .nav-admin { display: inline-flex; }
+  :lang(en) .n-boards .pics-chip { display: inline-flex; }
 }
 
 @media (max-width: 900px) {

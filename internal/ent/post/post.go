@@ -44,6 +44,8 @@ const (
 	FieldTipTotal = "tip_total"
 	// FieldTipCount holds the string denoting the tip_count field in the database.
 	FieldTipCount = "tip_count"
+	// FieldPicsOff holds the string denoting the pics_off field in the database.
+	FieldPicsOff = "pics_off"
 	// EdgeThread holds the string denoting the thread edge name in mutations.
 	EdgeThread = "thread"
 	// EdgeAuthor holds the string denoting the author edge name in mutations.
@@ -66,6 +68,8 @@ const (
 	EdgeTips = "tips"
 	// EdgeRevisions holds the string denoting the revisions edge name in mutations.
 	EdgeRevisions = "revisions"
+	// EdgePics holds the string denoting the pics edge name in mutations.
+	EdgePics = "pics"
 	// EdgeAttachments holds the string denoting the attachments edge name in mutations.
 	EdgeAttachments = "attachments"
 	// Table holds the table name of the post in the database.
@@ -147,6 +151,13 @@ const (
 	RevisionsInverseTable = "post_revisions"
 	// RevisionsColumn is the table column denoting the revisions relation/edge.
 	RevisionsColumn = "post_id"
+	// PicsTable is the table that holds the pics relation/edge.
+	PicsTable = "pics"
+	// PicsInverseTable is the table name for the Pic entity.
+	// It exists in this package in order to avoid circular dependency with the "pic" package.
+	PicsInverseTable = "pics"
+	// PicsColumn is the table column denoting the pics relation/edge.
+	PicsColumn = "post_id"
 	// AttachmentsTable is the table that holds the attachments relation/edge.
 	AttachmentsTable = "attachments"
 	// AttachmentsInverseTable is the table name for the Attachment entity.
@@ -174,6 +185,7 @@ var Columns = []string{
 	FieldMovedFrom,
 	FieldTipTotal,
 	FieldTipCount,
+	FieldPicsOff,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -201,6 +213,8 @@ var (
 	DefaultTipTotal int
 	// DefaultTipCount holds the default value on creation for the "tip_count" field.
 	DefaultTipCount int
+	// DefaultPicsOff holds the default value on creation for the "pics_off" field.
+	DefaultPicsOff int
 )
 
 // OrderOption defines the ordering options for the Post queries.
@@ -284,6 +298,11 @@ func ByTipTotal(opts ...sql.OrderTermOption) OrderOption {
 // ByTipCount orders the results by the tip_count field.
 func ByTipCount(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTipCount, opts...).ToFunc()
+}
+
+// ByPicsOff orders the results by the pics_off field.
+func ByPicsOff(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPicsOff, opts...).ToFunc()
 }
 
 // ByThreadField orders the results by thread field.
@@ -426,6 +445,20 @@ func ByRevisions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByPicsCount orders the results by pics count.
+func ByPicsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newPicsStep(), opts...)
+	}
+}
+
+// ByPics orders the results by pics terms.
+func ByPics(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPicsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByAttachmentsCount orders the results by attachments count.
 func ByAttachmentsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -514,6 +547,13 @@ func newRevisionsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(RevisionsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, RevisionsTable, RevisionsColumn),
+	)
+}
+func newPicsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PicsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, PicsTable, PicsColumn),
 	)
 }
 func newAttachmentsStep() *sqlgraph.Step {

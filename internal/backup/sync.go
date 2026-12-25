@@ -66,6 +66,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
@@ -139,6 +140,7 @@ var entityTables = map[string]string{
 	ent.TypeModLog:       modlog.Table,
 	ent.TypeNotification: notification.Table,
 	ent.TypePasskey:      passkey.Table,
+	ent.TypePic:          pic.Table,
 	ent.TypePoll:         poll.Table,
 	ent.TypePollOption:   polloption.Table,
 	ent.TypePollVote:     pollvote.Table,

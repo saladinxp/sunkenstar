@@ -44,7 +44,7 @@ func TestCaptchaSettings(t *testing.T) {
 		if err := s.SetCaptchaSettings(ctx, admin, forum.CaptchaSettings{Register: true, Forgot: true}); err != nil {
 			t.Fatal(err)
 		}
-		if n, _ := s.DB().Setting.Query().Where(setting.KeyNEQ("links.cards")).Count(ctx); n != 0 { // 链接卡片那行是新装的站自带的
+		if n, _ := s.DB().Setting.Query().Where(setting.KeyNotIn("links.cards", "pics")).Count(ctx); n != 0 { // 链接卡片、星图这两行是新装的站自带的
 			t.Errorf("改回默认还占着 %d 行", n)
 		}
 		if got := forum.CaptchaSettingsOf([]string{"login", "reply", "thread", "login"}); got != (forum.CaptchaSettings{Login: true, Thread: true}) {

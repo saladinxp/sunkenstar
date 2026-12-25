@@ -80,6 +80,7 @@ type Server struct {
 	hosts  *cache[struct{}, map[string]bool] // 外部图床在哪些网站上（见 imageHosts）
 	covers *coverQueue                       // 后台做列表里的封面：视频封面、图片缩略图
 	cards  *cardHub                          // 去抓网址的标题和图，见 linkcards.go
+	wall   picHub                            // 后台做星图的小图，见 pics.go
 	hooks  *hookHub                          // 有新帖、有举报时通知别处（见 webhooks.go）
 	push   *pushHub                          // 推送到会员的设备上，见 push.go
 
@@ -305,6 +306,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 	s.aiq.mu.Unlock()
 	s.kickAI()
 	go s.backfillCovers(ctx)
+	s.startPics(ctx)
 	go s.saveVisitsLoop(ctx)
 	go s.sendNotesLoop(ctx)
 	go s.hookLoop(ctx)
@@ -392,6 +394,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				}
 				s.proofs.cleanup(s.svc.Now())
 				go s.backfillCovers(ctx)
+				s.startPics(ctx)
 			}
 		}
 	}()
@@ -517,6 +520,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	p.DMUnread = s.dmUnread(r)
 	p.CanCheckin = s.svc.CanCheckin(p.User)
 	p.Points = s.svc.Points()
+	p.Pics, p.PicsNav = s.picsOn(r.Context()), s.picsReady(r.Context())
 	if p.User == nil {
 		mode, _ := s.svc.RegisterMode(r.Context())
 		p.RegisterClosed = mode == forum.RegisterClosed

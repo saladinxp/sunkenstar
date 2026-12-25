@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/postrevision"
 	"sunkenstar/internal/ent/reaction"
@@ -204,6 +205,20 @@ func (_c *PostCreate) SetNillableTipCount(v *int) *PostCreate {
 	return _c
 }
 
+// SetPicsOff sets the "pics_off" field.
+func (_c *PostCreate) SetPicsOff(v int) *PostCreate {
+	_c.mutation.SetPicsOff(v)
+	return _c
+}
+
+// SetNillablePicsOff sets the "pics_off" field if the given value is not nil.
+func (_c *PostCreate) SetNillablePicsOff(v *int) *PostCreate {
+	if v != nil {
+		_c.SetPicsOff(*v)
+	}
+	return _c
+}
+
 // SetThread sets the "thread" edge to the Thread entity.
 func (_c *PostCreate) SetThread(v *Thread) *PostCreate {
 	return _c.SetThreadID(v.ID)
@@ -349,6 +364,21 @@ func (_c *PostCreate) AddRevisions(v ...*PostRevision) *PostCreate {
 	return _c.AddRevisionIDs(ids...)
 }
 
+// AddPicIDs adds the "pics" edge to the Pic entity by IDs.
+func (_c *PostCreate) AddPicIDs(ids ...int) *PostCreate {
+	_c.mutation.AddPicIDs(ids...)
+	return _c
+}
+
+// AddPics adds the "pics" edges to the Pic entity.
+func (_c *PostCreate) AddPics(v ...*Pic) *PostCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPicIDs(ids...)
+}
+
 // AddAttachmentIDs adds the "attachments" edge to the Attachment entity by IDs.
 func (_c *PostCreate) AddAttachmentIDs(ids ...int) *PostCreate {
 	_c.mutation.AddAttachmentIDs(ids...)
@@ -415,6 +445,10 @@ func (_c *PostCreate) defaults() {
 		v := post.DefaultTipCount
 		_c.mutation.SetTipCount(v)
 	}
+	if _, ok := _c.mutation.PicsOff(); !ok {
+		v := post.DefaultPicsOff
+		_c.mutation.SetPicsOff(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -455,6 +489,9 @@ func (_c *PostCreate) check() error {
 	}
 	if _, ok := _c.mutation.TipCount(); !ok {
 		return &ValidationError{Name: "tip_count", err: errors.New(`ent: missing required field "Post.tip_count"`)}
+	}
+	if _, ok := _c.mutation.PicsOff(); !ok {
+		return &ValidationError{Name: "pics_off", err: errors.New(`ent: missing required field "Post.pics_off"`)}
 	}
 	if len(_c.mutation.ThreadIDs()) == 0 {
 		return &ValidationError{Name: "thread", err: errors.New(`ent: missing required edge "Post.thread"`)}
@@ -540,6 +577,10 @@ func (_c *PostCreate) createSpec() (*Post, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.TipCount(); ok {
 		_spec.SetField(post.FieldTipCount, field.TypeInt, value)
 		_node.TipCount = value
+	}
+	if value, ok := _c.mutation.PicsOff(); ok {
+		_spec.SetField(post.FieldPicsOff, field.TypeInt, value)
+		_node.PicsOff = value
 	}
 	if nodes := _c.mutation.ThreadIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -712,6 +753,22 @@ func (_c *PostCreate) createSpec() (*Post, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(postrevision.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PicsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.PicsTable,
+			Columns: []string{post.PicsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pic.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1030,6 +1087,24 @@ func (u *PostUpsert) UpdateTipCount() *PostUpsert {
 // AddTipCount adds v to the "tip_count" field.
 func (u *PostUpsert) AddTipCount(v int) *PostUpsert {
 	u.Add(post.FieldTipCount, v)
+	return u
+}
+
+// SetPicsOff sets the "pics_off" field.
+func (u *PostUpsert) SetPicsOff(v int) *PostUpsert {
+	u.Set(post.FieldPicsOff, v)
+	return u
+}
+
+// UpdatePicsOff sets the "pics_off" field to the value that was provided on create.
+func (u *PostUpsert) UpdatePicsOff() *PostUpsert {
+	u.SetExcluded(post.FieldPicsOff)
+	return u
+}
+
+// AddPicsOff adds v to the "pics_off" field.
+func (u *PostUpsert) AddPicsOff(v int) *PostUpsert {
+	u.Add(post.FieldPicsOff, v)
 	return u
 }
 
@@ -1362,6 +1437,27 @@ func (u *PostUpsertOne) AddTipCount(v int) *PostUpsertOne {
 func (u *PostUpsertOne) UpdateTipCount() *PostUpsertOne {
 	return u.Update(func(s *PostUpsert) {
 		s.UpdateTipCount()
+	})
+}
+
+// SetPicsOff sets the "pics_off" field.
+func (u *PostUpsertOne) SetPicsOff(v int) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.SetPicsOff(v)
+	})
+}
+
+// AddPicsOff adds v to the "pics_off" field.
+func (u *PostUpsertOne) AddPicsOff(v int) *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.AddPicsOff(v)
+	})
+}
+
+// UpdatePicsOff sets the "pics_off" field to the value that was provided on create.
+func (u *PostUpsertOne) UpdatePicsOff() *PostUpsertOne {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdatePicsOff()
 	})
 }
 
@@ -1860,6 +1956,27 @@ func (u *PostUpsertBulk) AddTipCount(v int) *PostUpsertBulk {
 func (u *PostUpsertBulk) UpdateTipCount() *PostUpsertBulk {
 	return u.Update(func(s *PostUpsert) {
 		s.UpdateTipCount()
+	})
+}
+
+// SetPicsOff sets the "pics_off" field.
+func (u *PostUpsertBulk) SetPicsOff(v int) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.SetPicsOff(v)
+	})
+}
+
+// AddPicsOff adds v to the "pics_off" field.
+func (u *PostUpsertBulk) AddPicsOff(v int) *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.AddPicsOff(v)
+	})
+}
+
+// UpdatePicsOff sets the "pics_off" field to the value that was provided on create.
+func (u *PostUpsertBulk) UpdatePicsOff() *PostUpsertBulk {
+	return u.Update(func(s *PostUpsert) {
+		s.UpdatePicsOff()
 	})
 }
 

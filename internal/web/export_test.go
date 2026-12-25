@@ -148,3 +148,9 @@ func (s *Server) SetCardNet(rt http.RoundTripper) {
 	s.cards.fetch = linkcard.New(userAgent, "zh-CN", rt)
 	s.cards.mu.Unlock()
 }
+
+// WaitPics 等后台正在做的星图小图。
+func (s *Server) WaitPics() { s.wall.wg.Wait() }
+
+// BackfillPics 补一轮星图的小图（平时启动时和每小时一次）。
+func (s *Server) BackfillPics(ctx context.Context) { s.backfillPics(ctx) }

@@ -155,6 +155,8 @@ func (s *Server) onEvent(e forum.Event) {
 		s.push.offer(e.Users, time.Now())
 	case forum.EventCover:
 		s.queueCover(e.ThreadID)
+	case forum.EventPics:
+		s.queuePics(e.ID)
 	case forum.EventCheck:
 		s.kickAI()
 	}

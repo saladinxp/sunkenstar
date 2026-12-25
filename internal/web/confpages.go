@@ -324,6 +324,10 @@ func (s *Server) renderStorage(w http.ResponseWriter, r *http.Request, status in
 		s.serverError(w, r, err)
 		return
 	}
+	if err = s.fillPics(r.Context(), &d); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
 	noStore(w)
 	s.render(w, r, status, views.StorageAdminPage(s.page(r, i18n.T(r.Context(), "store.heading")), d))
 }

@@ -46,6 +46,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 - New replies appear live without a refresh, and the notification bell updates right away.
 - Push notifications to phones and computers, even with the site closed, and the forum can be installed as an icon on the home screen or desktop. No app to build and nothing to configure; the site only needs https. On iPhone and iPad, add the forum to the Home Screen first (iOS 16.4 or later).
 - A web address on its own line becomes a card with the page's title, description and picture. New sites have this on. Your server connects to the addresses members post, so turn it off (Images and files in the admin panel) if you hide the server's IP behind a CDN.
+- A gallery page puts the pictures from every thread together on a night sky, grouped by day, large and small tiles packed edge to edge. It leaves out anonymous threads, restricted boards, spoilers and reply-to-see threads, and members can keep their own pictures out. New sites have this on; sites upgraded from an older version start with it off (Images and files in the admin panel).
 - The forum remembers how far you read in each thread and takes you back there on any device.
 - A visual editor by default, with a Markdown tab beside it. Switching between them loses nothing. Drafts are saved in the browser.
 - Polls, wagers with a virtual currency, dice rolls (`/roll 2d6+3`), random draws among replies, help threads with accepted answers and bounties, spoilers, reply-to-see blocks and anonymous boards.

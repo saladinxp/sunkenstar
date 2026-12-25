@@ -368,9 +368,19 @@ body::after {
 
 .nav-admin { display: none; }
 
+/* 页头有"星图"了，版块那一排就不再放一个 */
+@media (min-width: 1081px) { .m-filter .pics-chip { display: none; } }
+
 @media (max-width: 1080px) {
   .nav-main { display: none; }
   .nav-admin { display: inline-flex; }
+}
+
+/* 英文的导航长得多，早一点收起来 */
+@media (max-width: 1240px) {
+  :lang(en) .nav-main { display: none; }
+  :lang(en) .nav-admin { display: inline-flex; }
+  :lang(en) .m-filter .pics-chip { display: inline-flex; }
 }
 
 @media (max-width: 1100px) {

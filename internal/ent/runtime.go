@@ -32,6 +32,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
 	"sunkenstar/internal/ent/passkey"
+	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/poll"
 	"sunkenstar/internal/ent/polloption"
 	"sunkenstar/internal/ent/pollvote"
@@ -991,6 +992,60 @@ func init() {
 	passkeyDescCreatedAt := passkeyFields[4].Descriptor()
 	// passkey.DefaultCreatedAt holds the default value on creation for the created_at field.
 	passkey.DefaultCreatedAt = passkeyDescCreatedAt.Default.(func() time.Time)
+	picFields := schema.Pic{}.Fields()
+	_ = picFields
+	// picDescN is the schema descriptor for n field.
+	picDescN := picFields[1].Descriptor()
+	// pic.NValidator is a validator for the "n" field. It is called by the builders before save.
+	pic.NValidator = picDescN.Validators[0].(func(int) error)
+	// picDescTotal is the schema descriptor for total field.
+	picDescTotal := picFields[2].Descriptor()
+	// pic.DefaultTotal holds the default value on creation for the total field.
+	pic.DefaultTotal = picDescTotal.Default.(int)
+	// picDescState is the schema descriptor for state field.
+	picDescState := picFields[4].Descriptor()
+	// pic.DefaultState holds the default value on creation for the state field.
+	pic.DefaultState = picDescState.Default.(int)
+	// picDescThumb is the schema descriptor for thumb field.
+	picDescThumb := picFields[5].Descriptor()
+	// pic.DefaultThumb holds the default value on creation for the thumb field.
+	pic.DefaultThumb = picDescThumb.Default.(string)
+	// pic.ThumbValidator is a validator for the "thumb" field. It is called by the builders before save.
+	pic.ThumbValidator = picDescThumb.Validators[0].(func(string) error)
+	// picDescBig is the schema descriptor for big field.
+	picDescBig := picFields[6].Descriptor()
+	// pic.DefaultBig holds the default value on creation for the big field.
+	pic.DefaultBig = picDescBig.Default.(string)
+	// pic.BigValidator is a validator for the "big" field. It is called by the builders before save.
+	pic.BigValidator = picDescBig.Validators[0].(func(string) error)
+	// picDescHash is the schema descriptor for hash field.
+	picDescHash := picFields[7].Descriptor()
+	// pic.DefaultHash holds the default value on creation for the hash field.
+	pic.DefaultHash = picDescHash.Default.(string)
+	// pic.HashValidator is a validator for the "hash" field. It is called by the builders before save.
+	pic.HashValidator = picDescHash.Validators[0].(func(string) error)
+	// picDescWidth is the schema descriptor for width field.
+	picDescWidth := picFields[8].Descriptor()
+	// pic.DefaultWidth holds the default value on creation for the width field.
+	pic.DefaultWidth = picDescWidth.Default.(int)
+	// picDescHeight is the schema descriptor for height field.
+	picDescHeight := picFields[9].Descriptor()
+	// pic.DefaultHeight holds the default value on creation for the height field.
+	pic.DefaultHeight = picDescHeight.Default.(int)
+	// picDescTone is the schema descriptor for tone field.
+	picDescTone := picFields[10].Descriptor()
+	// pic.DefaultTone holds the default value on creation for the tone field.
+	pic.DefaultTone = picDescTone.Default.(string)
+	// pic.ToneValidator is a validator for the "tone" field. It is called by the builders before save.
+	pic.ToneValidator = picDescTone.Validators[0].(func(string) error)
+	// picDescMoving is the schema descriptor for moving field.
+	picDescMoving := picFields[11].Descriptor()
+	// pic.DefaultMoving holds the default value on creation for the moving field.
+	pic.DefaultMoving = picDescMoving.Default.(bool)
+	// picDescCreatedAt is the schema descriptor for created_at field.
+	picDescCreatedAt := picFields[13].Descriptor()
+	// pic.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pic.DefaultCreatedAt = picDescCreatedAt.Default.(func() time.Time)
 	pollFields := schema.Poll{}.Fields()
 	_ = pollFields
 	// pollDescQuestion is the schema descriptor for question field.
@@ -1086,6 +1141,10 @@ func init() {
 	postDescTipCount := postFields[12].Descriptor()
 	// post.DefaultTipCount holds the default value on creation for the tip_count field.
 	post.DefaultTipCount = postDescTipCount.Default.(int)
+	// postDescPicsOff is the schema descriptor for pics_off field.
+	postDescPicsOff := postFields[13].Descriptor()
+	// post.DefaultPicsOff holds the default value on creation for the pics_off field.
+	post.DefaultPicsOff = postDescPicsOff.Default.(int)
 	postrevisionFields := schema.PostRevision{}.Fields()
 	_ = postrevisionFields
 	// postrevisionDescTitle is the schema descriptor for title field.

@@ -25,7 +25,7 @@ var robotsDisallow = []string{
 	"/admin", "/new", "/login", "/register", "/forgot", "/reset/", "/mail/off/", "/verify", "/settings",
 	"/notifications", "/messages", "/wallet", "/search", "/random", "/files/", "/oauth/", "/setup", "/migrate/", "/upload", "/live", "/api/",
 	"/lang/", "/skin/", "/theme/", "/mode/", "/density/", "/emoji/",
-	"/p/", "/t/*/new", "/t/*/poll", "/t/*/draw", "/t/*?by=", "/preview",
+	"/p/", "/t/*/new", "/t/*/poll", "/t/*/draw", "/t/*?by=", "/preview", "/pics?",
 }
 
 func (s *Server) robots(w http.ResponseWriter, r *http.Request) {
@@ -94,6 +94,9 @@ func (s *Server) sitemap(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		set := urlSet{NS: sitemapNS, URLs: []sitemapLoc{{Loc: site + "/"}, {Loc: site + "/top"}, {Loc: site + "/privacy"}, {Loc: site + "/terms"}}}
+		if s.picsReady(ctx) {
+			set.URLs = append(set.URLs, sitemapLoc{Loc: site + "/pics"})
+		}
 		for _, b := range boards {
 			set.URLs = append(set.URLs, sitemapLoc{Loc: site + "/b/" + b.Slug})
 		}

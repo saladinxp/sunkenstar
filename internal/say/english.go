@@ -779,7 +779,8 @@ var english = map[string]string{
 	"上传到对象存储失败：%w":   "uploading to object storage failed: %w",
 
 	// internal/upload/thumb.go
-	"图片太小": "the image is too small",
+	"图片太小":     "the image is too small",
+	"图片太长或者太宽": "the image is too tall or too wide",
 
 	// internal/video/cover.go
 	"这个视频拿不到封面":               "there is no cover for this video",
@@ -961,6 +962,14 @@ var english = map[string]string{
 	"记链接卡片失败":     "Saving a link card failed",
 	"保存链接卡片的图失败":  "Saving a link card's picture failed",
 	"管理员改了链接卡片":   "An admin changed link cards",
+
+	// internal/web/pics.go
+	"看旧帖子里的图片失败":    "Looking for pictures in older posts failed",
+	"给以前的帖子做了星图的小图": "Made gallery pictures for older posts",
+	"这张图不放进星图":      "This picture stays out of the gallery",
+	"保存星图的小图失败":     "Saving a gallery picture failed",
+	"数星图有几张图失败":     "Counting gallery pictures failed",
+	"管理员改了星图":       "An admin changed the gallery",
 
 	// internal/web/push.go
 	"推送失败":      "Sending push notifications failed",

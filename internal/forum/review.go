@@ -148,6 +148,7 @@ type heldExtra struct {
 	TopicDay string      `json:"topic_day,omitempty"`
 	ReplyTo  int         `json:"reply_to,omitempty"`
 	Solve    bool        `json:"solve,omitempty"` // 回帖时勾了"同时标为已解决"
+	NoPics   bool        `json:"no_pics,omitempty"`
 	// 楼中楼：在哪层楼下面（楼层的 ID 和当时的楼层号），回复的是哪条评论（0 表示没有）。
 	Post      int `json:"post,omitempty"`
 	Floor     int `json:"floor,omitempty"`
@@ -479,7 +480,7 @@ func (s *Service) Approve(ctx context.Context, actor *ent.User, id int) (Approve
 	if h.Kind == heldpost.KindThread {
 		t, err := s.createThread(ctx, author, ThreadInput{
 			BoardID: h.BoardID, Title: h.Title, Body: h.Body,
-			Poll: extra.Poll, Wager: extra.Wager, Help: extra.Help, Tag: extra.Tag, TopicDay: extra.TopicDay,
+			Poll: extra.Poll, Wager: extra.Wager, Help: extra.Help, Tag: extra.Tag, TopicDay: extra.TopicDay, NoPics: extra.NoPics,
 		}, ap)
 		if err != nil {
 			return Approved{}, err
@@ -496,7 +497,7 @@ func (s *Service) Approve(ctx context.Context, actor *ent.User, id int) (Approve
 	if h.ThreadID == nil {
 		return Approved{}, ErrNotFound
 	}
-	p, err := s.reply(ctx, author, *h.ThreadID, h.Body, extra.ReplyTo, extra.Solve, ap)
+	p, err := s.reply(ctx, author, *h.ThreadID, h.Body, ReplyInput{ReplyTo: extra.ReplyTo, Solve: extra.Solve, NoPics: extra.NoPics}, ap)
 	if err != nil {
 		return Approved{}, err
 	}

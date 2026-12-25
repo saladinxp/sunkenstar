@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/postrevision"
 	"sunkenstar/internal/ent/predicate"
@@ -314,6 +315,27 @@ func (_u *PostUpdate) AddTipCount(v int) *PostUpdate {
 	return _u
 }
 
+// SetPicsOff sets the "pics_off" field.
+func (_u *PostUpdate) SetPicsOff(v int) *PostUpdate {
+	_u.mutation.ResetPicsOff()
+	_u.mutation.SetPicsOff(v)
+	return _u
+}
+
+// SetNillablePicsOff sets the "pics_off" field if the given value is not nil.
+func (_u *PostUpdate) SetNillablePicsOff(v *int) *PostUpdate {
+	if v != nil {
+		_u.SetPicsOff(*v)
+	}
+	return _u
+}
+
+// AddPicsOff adds value to the "pics_off" field.
+func (_u *PostUpdate) AddPicsOff(v int) *PostUpdate {
+	_u.mutation.AddPicsOff(v)
+	return _u
+}
+
 // SetThread sets the "thread" edge to the Thread entity.
 func (_u *PostUpdate) SetThread(v *Thread) *PostUpdate {
 	return _u.SetThreadID(v.ID)
@@ -457,6 +479,21 @@ func (_u *PostUpdate) AddRevisions(v ...*PostRevision) *PostUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.AddRevisionIDs(ids...)
+}
+
+// AddPicIDs adds the "pics" edge to the Pic entity by IDs.
+func (_u *PostUpdate) AddPicIDs(ids ...int) *PostUpdate {
+	_u.mutation.AddPicIDs(ids...)
+	return _u
+}
+
+// AddPics adds the "pics" edges to the Pic entity.
+func (_u *PostUpdate) AddPics(v ...*Pic) *PostUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPicIDs(ids...)
 }
 
 // AddAttachmentIDs adds the "attachments" edge to the Attachment entity by IDs.
@@ -680,6 +717,27 @@ func (_u *PostUpdate) RemoveRevisions(v ...*PostRevision) *PostUpdate {
 	return _u.RemoveRevisionIDs(ids...)
 }
 
+// ClearPics clears all "pics" edges to the Pic entity.
+func (_u *PostUpdate) ClearPics() *PostUpdate {
+	_u.mutation.ClearPics()
+	return _u
+}
+
+// RemovePicIDs removes the "pics" edge to Pic entities by IDs.
+func (_u *PostUpdate) RemovePicIDs(ids ...int) *PostUpdate {
+	_u.mutation.RemovePicIDs(ids...)
+	return _u
+}
+
+// RemovePics removes "pics" edges to Pic entities.
+func (_u *PostUpdate) RemovePics(v ...*Pic) *PostUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePicIDs(ids...)
+}
+
 // ClearAttachments clears all "attachments" edges to the Attachment entity.
 func (_u *PostUpdate) ClearAttachments() *PostUpdate {
 	_u.mutation.ClearAttachments()
@@ -850,6 +908,12 @@ func (_u *PostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedTipCount(); ok {
 		_spec.AddField(post.FieldTipCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.PicsOff(); ok {
+		_spec.SetField(post.FieldPicsOff, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPicsOff(); ok {
+		_spec.AddField(post.FieldPicsOff, field.TypeInt, value)
 	}
 	if _u.mutation.ThreadCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -1307,6 +1371,51 @@ func (_u *PostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(postrevision.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PicsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.PicsTable,
+			Columns: []string{post.PicsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pic.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPicsIDs(); len(nodes) > 0 && !_u.mutation.PicsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.PicsTable,
+			Columns: []string{post.PicsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pic.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PicsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.PicsTable,
+			Columns: []string{post.PicsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pic.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -1654,6 +1763,27 @@ func (_u *PostUpdateOne) AddTipCount(v int) *PostUpdateOne {
 	return _u
 }
 
+// SetPicsOff sets the "pics_off" field.
+func (_u *PostUpdateOne) SetPicsOff(v int) *PostUpdateOne {
+	_u.mutation.ResetPicsOff()
+	_u.mutation.SetPicsOff(v)
+	return _u
+}
+
+// SetNillablePicsOff sets the "pics_off" field if the given value is not nil.
+func (_u *PostUpdateOne) SetNillablePicsOff(v *int) *PostUpdateOne {
+	if v != nil {
+		_u.SetPicsOff(*v)
+	}
+	return _u
+}
+
+// AddPicsOff adds value to the "pics_off" field.
+func (_u *PostUpdateOne) AddPicsOff(v int) *PostUpdateOne {
+	_u.mutation.AddPicsOff(v)
+	return _u
+}
+
 // SetThread sets the "thread" edge to the Thread entity.
 func (_u *PostUpdateOne) SetThread(v *Thread) *PostUpdateOne {
 	return _u.SetThreadID(v.ID)
@@ -1797,6 +1927,21 @@ func (_u *PostUpdateOne) AddRevisions(v ...*PostRevision) *PostUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.AddRevisionIDs(ids...)
+}
+
+// AddPicIDs adds the "pics" edge to the Pic entity by IDs.
+func (_u *PostUpdateOne) AddPicIDs(ids ...int) *PostUpdateOne {
+	_u.mutation.AddPicIDs(ids...)
+	return _u
+}
+
+// AddPics adds the "pics" edges to the Pic entity.
+func (_u *PostUpdateOne) AddPics(v ...*Pic) *PostUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPicIDs(ids...)
 }
 
 // AddAttachmentIDs adds the "attachments" edge to the Attachment entity by IDs.
@@ -2020,6 +2165,27 @@ func (_u *PostUpdateOne) RemoveRevisions(v ...*PostRevision) *PostUpdateOne {
 	return _u.RemoveRevisionIDs(ids...)
 }
 
+// ClearPics clears all "pics" edges to the Pic entity.
+func (_u *PostUpdateOne) ClearPics() *PostUpdateOne {
+	_u.mutation.ClearPics()
+	return _u
+}
+
+// RemovePicIDs removes the "pics" edge to Pic entities by IDs.
+func (_u *PostUpdateOne) RemovePicIDs(ids ...int) *PostUpdateOne {
+	_u.mutation.RemovePicIDs(ids...)
+	return _u
+}
+
+// RemovePics removes "pics" edges to Pic entities.
+func (_u *PostUpdateOne) RemovePics(v ...*Pic) *PostUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePicIDs(ids...)
+}
+
 // ClearAttachments clears all "attachments" edges to the Attachment entity.
 func (_u *PostUpdateOne) ClearAttachments() *PostUpdateOne {
 	_u.mutation.ClearAttachments()
@@ -2220,6 +2386,12 @@ func (_u *PostUpdateOne) sqlSave(ctx context.Context) (_node *Post, err error) {
 	}
 	if value, ok := _u.mutation.AddedTipCount(); ok {
 		_spec.AddField(post.FieldTipCount, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.PicsOff(); ok {
+		_spec.SetField(post.FieldPicsOff, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedPicsOff(); ok {
+		_spec.AddField(post.FieldPicsOff, field.TypeInt, value)
 	}
 	if _u.mutation.ThreadCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -2677,6 +2849,51 @@ func (_u *PostUpdateOne) sqlSave(ctx context.Context) (_node *Post, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(postrevision.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PicsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.PicsTable,
+			Columns: []string{post.PicsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pic.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPicsIDs(); len(nodes) > 0 && !_u.mutation.PicsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.PicsTable,
+			Columns: []string{post.PicsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pic.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PicsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   post.PicsTable,
+			Columns: []string{post.PicsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(pic.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
