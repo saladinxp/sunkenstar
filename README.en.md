@@ -57,6 +57,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 **Keeping people around**
 
 - Daily check-ins, 20 levels, 17 built-in badges plus your own, avatar frames, leaderboards and a topic of the day. The currency, stardust, is earned on the site and can never be cashed out. Turn on the optional shop and members can spend it on badges, redeem codes or things you hand out yourself. By default it can't be bought either; if you want to sell it, turn on top-up codes: generate a batch, sell them wherever you like, and members enter a code in their wallet. The forum takes no payments, and wagers stop while top-ups are on, since betting with bought currency is gambling in many places.
+- Optional premium membership, off by default. Give it any name you like. Members get it for stardust in the shop or from you directly, for as many days as you set, and it ends by itself with a reminder three days before. Premium boards show their titles to everyone, but posts and pictures open only for premium members: every picture is checked each time it's opened, so passing its address around doesn't work (pictures kept on an external image host are the exception).
 
 **Running it**
 

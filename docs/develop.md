@@ -180,11 +180,11 @@ X-SunkenStar-Signature: sha256=…
 | `post.accepted` | 求助帖采纳了一层 | `thread`、`post`（采纳的那一层）、`by` |
 | `user.checkin` | 有人签到 | `user`、`streak`：连续几天 |
 | `user.level` | 有人升级 | `user`、`level` |
-| `shop.ordered` | 有人在商城换东西 | `user`、`order`：`id`、`name`、`kind`（`badge` `code` `manual`）、`price`、`status`（`wait` 是等管理员处理）、`url`。不带兑换码和会员填的话 |
+| `shop.ordered` | 有人在商城换东西 | `user`、`order`：`id`、`name`、`kind`（`badge` `code` `manual` `vip`）、`price`、`status`（`wait` 是等管理员处理）、`url`。不带兑换码和用户填的话 |
 | `held.created` | 有帖子等审核 | `held`：`id`、`kind`（`thread` `reply` `comment`）、`url`；是回帖时还有 `thread` |
 | `ping` | 点了“发一条试试” | `ping`：一句话 |
 
-`thread`、`post` 里的 `author_id` 是会员编号，和[外接应用](#外接应用)登录时拿到的 `sub` 是同一个，匿名主题里没有。`by` 和 `user` 一样，匿名主题里也不写。
+`thread`、`post` 里的 `author_id` 是用户编号，和[外接应用](#外接应用)登录时拿到的 `sub` 是同一个，匿名主题里没有。`by` 和 `user` 一样，匿名主题里也不写。
 
 以后只加字段，不改、不删已经有的；碰到不认识的字段和事件，跳过就行。
 
@@ -227,7 +227,7 @@ HTTPServer(("127.0.0.1", 9000), Hook).serve_forever()
 
 ## 外接应用
 
-想让会员用论坛账号登录你的程序，或者加减星砂、发勋章、发通知，不用改论坛的代码，也不用装进来：管理员在后台“插件 → 外接应用”接上，拿到 `client_id` 和 `ssapp_` 开头的密钥，程序在自己的服务器上跑。
+想让用户用论坛账号登录你的程序，或者加减星砂、发勋章、发通知，不用改论坛的代码，也不用装进来：管理员在后台“插件 → 外接应用”接上，拿到 `client_id` 和 `ssapp_` 开头的密钥，程序在自己的服务器上跑。
 
 **先看能跑的例子**：[`examples/lucky-draw`](../examples/lucky-draw)，一个 Python 文件，登录、扣星砂、发奖、退款、发通知都有，断在半路也不会多扣多发。
 
@@ -238,11 +238,11 @@ HTTPServer(("127.0.0.1", 9000), Hook).serve_forever()
 | 授权地址 | `https://你的论坛/oauth/authorize` |
 | 换令牌 | `https://你的论坛/oauth/token`（密钥放 Basic 认证或者表单里都行） |
 | 用户信息 | `https://你的论坛/oauth/userinfo` |
-| 会员编号在哪 | `sub`。名字会改，别用名字认人 |
+| 用户编号在哪 | `sub`。名字会改，别用名字认人 |
 
 - 跳回的地址要和后台登记的一个字都不差，不然不跳。`state` 要自己核对；支持 PKCE（S256）。
-- `scope` 不用写，能做什么是后台勾的。会员同意了几样，看 `userinfo` 里的 `allowed`。
-- 访问令牌只能问“来的是谁”，一小时过期，没有刷新令牌。别的事都用应用自己的密钥去做，会员同意过就行，他不在线也可以。
+- `scope` 不用写，能做什么是后台勾的。用户同意了几样，看 `userinfo` 里的 `allowed`。
+- 访问令牌只能问“来的是谁”，一小时过期，没有刷新令牌。别的事都用应用自己的密钥去做，用户同意过就行，他不在线也可以。
 
 **别的事**是普通的 HTTP 接口，密钥放在请求头 `Authorization: Bearer ssapp_…`。比如扣 5 星砂：
 
@@ -253,7 +253,7 @@ curl https://你的论坛/api/v1/members/12/coins -H "Authorization: Bearer ssap
 
 - **`key` 是你给这一笔起的编号**，同一个只算一次。没收到回应、收到 5xx 或者 429，用同一个 `key` 原样再发，不会扣两次。先把编号记下来再发，断电了也接得上。
 - 扣错了、东西发不出去，用 `POST /members/{id}/refund` 退，不算在每天加星砂的上限里。
-- 常见的回应：`409 not_enough` 星砂不够，一点没扣；`403 not_allowed` 会员没同意过或者取消了，请他重新登录一次；`403 coin_cap` 今天加的到上限了。
+- 常见的回应：`409 not_enough` 星砂不够，一点没扣；`403 not_allowed` 用户没同意过或者取消了，请他重新登录一次；`403 coin_cap` 今天加的到上限了。
 - 平均每秒 10 次，能攒 120 次。全部接口看论坛的 `/api/v1`。
 - 想马上知道论坛里发生了什么，用 [Webhook](#webhook)，不用一直来问。
 
@@ -261,8 +261,8 @@ curl https://你的论坛/api/v1/members/12/coins -H "Authorization: Bearer ssap
 
 论坛自带、默认关着、站长按需打开的功能。自己加功能时，不想每个站都看到，也可以这么做：
 
-1. 在 `internal/forum/plugins.go` 的 `Plugins` 里登记一个代号，比如 `vip`；文案加 `plugin.vip` 和 `plugin.vip_hint`，中英文都要。后台“官方插件”页就会多一张卡和一个开关，不用写页面。
-2. 会员看的页面开头问一句 `s.svc.PluginOn(ctx, forum.PluginVIP)`，没开就 404；菜单入口也看它。可以照着 `internal/web/shop.go` 写。
+1. 在 `internal/forum/plugins.go` 的 `Plugins` 里登记一个代号，比如 `quiz`；文案加 `plugin.quiz` 和 `plugin.quiz_hint`，中英文都要。后台“官方插件”页就会多一张卡和一个开关，不用写页面。
+2. 大家看的页面开头问一句 `s.svc.PluginOn(ctx, forum.PluginQuiz)`，没开就 404；菜单入口也看它。可以照着 `internal/web/shop.go`、`internal/web/vip.go` 写。
 3. 要设置的，后台页放在 `/admin/plugins/<代号>`，并且不看开关：站长要能先设好再打开。
 4. 关掉不删数据。
 
