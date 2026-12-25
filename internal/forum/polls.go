@@ -199,7 +199,7 @@ func (s *Service) Vote(ctx context.Context, u *ent.User, threadID int, optionIDs
 		if err != nil {
 			return err
 		}
-		if err := seeThread(ctx, tx.Client(), u, p.Edges.Thread); err != nil {
+		if err := s.seeThread(ctx, tx.Client(), u, p.Edges.Thread); err != nil {
 			return err
 		}
 		if p.Edges.Thread.DeletedAt != nil {

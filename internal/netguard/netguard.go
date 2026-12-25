@@ -48,9 +48,9 @@ func BlockedHost(host string) bool {
 	return err == nil && Blocked(ip)
 }
 
-// ---- 会员填的地址 ----
+// ---- 用户填的地址 ----
 //
-// 链接卡片、推送的地址是会员给的，不是站长：只能连公网上的，本机、内网的一概不连，
+// 链接卡片、推送的地址是用户给的，不是站长：只能连公网上的，本机、内网的一概不连，
 // 不然谁都能借服务器去看它旁边的机器。
 
 // ErrPrivate 表示要连的是本机或者内网。
@@ -88,7 +88,7 @@ func Private(ip netip.Addr) bool {
 	return false
 }
 
-// Public 是只连公网的一个 RoundTripper，会员给的地址都用它。跳转的每一步也都要过它，所以要用在 http.Client 里。
+// Public 是只连公网的一个 RoundTripper，用户给的地址都用它。跳转的每一步也都要过它，所以要用在 http.Client 里。
 //
 // 服务器自己要走代理出去时（HTTPS_PROXY），域名是代理解析的，这里先自己解析一遍看是不是公网的；解析不了就不连。
 func Public() http.RoundTripper {

@@ -173,6 +173,9 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			SetCheckinDay("").
 			SetCheckinStreak(0).
 			SetCheckinTotal(0).
+			ClearVipUntil().
+			SetVipStage(0).
+			SetVipNote("").
 			SetDmOpen(false).
 			SetNoticeMail(false).
 			ClearDigestMail().

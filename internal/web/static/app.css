@@ -3761,13 +3761,75 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .sh-admin-top .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .sh-n { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: var(--p-red); color: #fff; font: 600 11px/18px var(--mono); text-align: center; }
 .sh-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 14px; }
-.sh-form:has([name="kind"][value="manual"]:checked) :is(.sh-only-code, .sh-only-badge),
-.sh-form:has([name="kind"][value="code"]:checked) :is(.sh-only-manual, .sh-only-badge, .sh-not-code),
-.sh-form:has([name="kind"][value="badge"]:checked) :is(.sh-only-manual, .sh-only-code, .sh-not-badge) { display: none; }
+.sh-form:has([name="kind"][value="manual"]:checked) :is(.sh-only-code, .sh-only-badge, .sh-only-vip),
+.sh-form:has([name="kind"][value="code"]:checked) :is(.sh-only-manual, .sh-only-badge, .sh-only-vip, .sh-not-code),
+.sh-form:has([name="kind"][value="badge"]:checked) :is(.sh-only-manual, .sh-only-code, .sh-only-vip, .sh-not-badge),
+.sh-form:has([name="kind"][value="vip"]:checked) :is(.sh-only-manual, .sh-only-code, .sh-only-badge) { display: none; }
 .pl-ico { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: var(--accent-soft); color: var(--accent); }
 .pl-ico:has(.md) { background: none; }
 .hk-off .pl-ico { background: var(--soft); color: var(--ink-3); }
 .pl-more { margin-top: 18px; }
+
+/* 会员：名字旁边的标志、"会员才能看"、会员页、后台 */
+:root { --vip: color-mix(in srgb, var(--p-gold) 72%, var(--ink)); }
+.vip-tag { display: inline-flex; flex: none; align-items: center; gap: 3px; max-width: 12em; padding: 0 6px 0 5px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--p-gold) 55%, transparent); border-radius: var(--r-sm); background: color-mix(in srgb, var(--p-gold) 12%, transparent); color: var(--vip); font-size: 11px; font-weight: 600; line-height: 1.7; white-space: nowrap; }
+.vip-tag .vip-glyph { flex: none; }
+.profile h1 .vip-tag { font-size: 12.5px; letter-spacing: .02em; }
+.vip-seal { display: grid; flex: none; place-items: center; width: 64px; height: 64px; border: 1px solid color-mix(in srgb, var(--p-gold) 45%, transparent); border-radius: 50%; background: color-mix(in srgb, var(--p-gold) 10%, transparent); color: var(--vip); }
+.vip-gate { padding: 34px 0 20px; }
+.vip-door { display: grid; justify-items: center; gap: 10px; padding: 38px 28px 34px; text-align: center; }
+.vip-door h1 { margin: 0; font-size: 22px; line-height: 1.45; overflow-wrap: anywhere; }
+.vip-only { margin: 4px 0 0; color: var(--vip); font-size: 13.5px; font-weight: 600; }
+.vip-from { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; margin: 0; color: var(--ink-3); font-size: 13px; }
+.vip-why { max-width: 34em; margin: 8px 0 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.7; }
+.vip-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 12px; }
+.vip-bar { margin: 0 0 14px; }
+.tide-panel > .vip-bar { margin: 4px 24px 6px; }
+.vip-bar .vip-glyph { margin-right: 4px; color: var(--vip); vertical-align: -1px; }
+.vip-hero { display: flex; align-items: center; gap: 18px; padding: 24px 26px; }
+.vip-hero h1 { margin: 0; font-size: 22px; }
+.vip-hero p { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; }
+.vip-hero.vip-on { border-color: color-mix(in srgb, var(--p-gold) 45%, var(--line)); }
+.vip-perks { padding: 20px 26px 22px; }
+.vip-perks h2, .vip-set h2 { margin: 0 0 10px; font-size: 16px; }
+.vip-perks dl { display: grid; gap: 0; margin: 0; }
+.vip-perks dl > div { display: grid; grid-template-columns: minmax(8em, 12em) minmax(0, 1fr); gap: 6px 16px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+.vip-perks dt { color: var(--ink-2); font-size: 14px; }
+.vip-perks dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; color: var(--ink-3); font-size: 14px; }
+.vip-about { margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; white-space: pre-line; }
+.vip-set { margin: 0 0 14px; padding: 18px 22px; scroll-margin-top: 76px; }
+.vip-ways { margin: 0; padding: 0; list-style: none; }
+.vip-ways li { display: grid; grid-template-columns: 7em minmax(0, 1fr) auto; gap: 6px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.vip-ways b { font-weight: 600; }
+.vip-ways span { color: var(--ink-2); font-size: 13.5px; line-height: 1.65; overflow-wrap: anywhere; }
+.vip-ways em { display: block; color: var(--ink-3); font-style: normal; }
+.vip-ways .board-tag { margin-right: 6px; }
+.vip-give { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, .8fr) auto; gap: 0 14px; align-items: start; }
+.vip-give .field { margin: 0; }
+.vip-give > .btn { min-height: 42px; margin-top: 29px; }
+.vip-give > .hint { grid-column: 1 / -1; margin: 10px 0 0; }
+.vip-list { margin: 0; padding: 0; list-style: none; }
+.vip-list li + li { border-top: 1px solid var(--line); }
+.vip-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 0; }
+.vip-list .sh-who { flex: 1 1 10em; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.vip-when { color: var(--ink-2); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.vip-when small { margin-left: 6px; color: var(--ink-3); font-size: 12.5px; }
+.vip-list .act-pop { right: 0; left: auto; }
+.vip-list .act-pop .hint { margin: 0 0 10px; }
+@media (max-width: 640px) {
+  .vip-gate { padding: 14px 0; }
+  .tide-panel > .vip-bar { margin: 4px 16px 6px; }
+  .vip-door { padding: 30px 18px 26px; }
+  .vip-door h1 { font-size: 19px; }
+  .vip-hero { padding: 18px; }
+  .vip-seal { width: 54px; height: 54px; }
+  .vip-perks, .vip-set { padding: 16px; }
+  .vip-perks dl > div { grid-template-columns: minmax(0, 1fr); }
+  .vip-ways li { grid-template-columns: minmax(0, 1fr) auto; }
+  .vip-ways li > span { grid-column: 1 / -1; grid-row: 2; }
+  .vip-give { grid-template-columns: minmax(0, 1fr) auto; }
+  .vip-give .field:first-child { grid-column: 1 / -1; margin-bottom: 10px; }
+}
 
 /* 用论坛账号登录别的应用：同意页 */
 .cn-to { margin: 14px 0 0; padding: 9px 12px; border-radius: var(--r-sm); background: var(--soft); color: var(--ink-2); font-size: 13.5px; overflow-wrap: anywhere; }

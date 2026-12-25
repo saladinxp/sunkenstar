@@ -25,6 +25,8 @@ type ShopItem struct {
 	About string `json:"about,omitempty"`
 	// Badge holds the value of the "badge" field.
 	Badge int `json:"badge,omitempty"`
+	// Days holds the value of the "days" field.
+	Days int `json:"days,omitempty"`
 	// Price holds the value of the "price" field.
 	Price int `json:"price,omitempty"`
 	// Stock holds the value of the "stock" field.
@@ -83,7 +85,7 @@ func (*ShopItem) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case shopitem.FieldOff:
 			values[i] = new(sql.NullBool)
-		case shopitem.FieldID, shopitem.FieldBadge, shopitem.FieldPrice, shopitem.FieldStock, shopitem.FieldPerUser, shopitem.FieldMinLevel, shopitem.FieldSold:
+		case shopitem.FieldID, shopitem.FieldBadge, shopitem.FieldDays, shopitem.FieldPrice, shopitem.FieldStock, shopitem.FieldPerUser, shopitem.FieldMinLevel, shopitem.FieldSold:
 			values[i] = new(sql.NullInt64)
 		case shopitem.FieldKind, shopitem.FieldName, shopitem.FieldAbout, shopitem.FieldAsk:
 			values[i] = new(sql.NullString)
@@ -133,6 +135,12 @@ func (_m *ShopItem) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field badge", values[i])
 			} else if value.Valid {
 				_m.Badge = int(value.Int64)
+			}
+		case shopitem.FieldDays:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field days", values[i])
+			} else if value.Valid {
+				_m.Days = int(value.Int64)
 			}
 		case shopitem.FieldPrice:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -239,6 +247,9 @@ func (_m *ShopItem) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("badge=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Badge))
+	builder.WriteString(", ")
+	builder.WriteString("days=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Days))
 	builder.WriteString(", ")
 	builder.WriteString("price=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Price))

@@ -58,6 +58,7 @@ templ NotificationsPage(p Page, d NotificationsData) {
 					<a class="btn btn-sm" href="/pending">{ i18n.T(ctx, "held.bar_link") }</a>
 				</p>
 			}
+			@vipNote(p, d.VIP)
 			@newBadges(d.Me, d.Badges)
 			@shopNotes(d.Orders)
 			@appNotes(d.Apps)

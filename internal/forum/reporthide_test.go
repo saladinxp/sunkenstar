@@ -18,7 +18,7 @@ import (
 	"sunkenstar/internal/forum"
 )
 
-// rhEnv 是测"多人举报"用的一站：AI 没接，n 个注册了很久的会员 u1、u2……，够 3 个人举报就藏。
+// rhEnv 是测"多人举报"用的一站：AI 没接，n 个注册了很久的用户 u1、u2……，够 3 个人举报就藏。
 type rhEnv struct {
 	*aiEnv
 	author *ent.User

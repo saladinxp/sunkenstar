@@ -56,6 +56,12 @@ func (User) Fields() []ent.Field {
 		field.String("frame").MaxLen(40).Default(""),
 		// 头像图片的地址：本地和对象存储是 /uploads/…，外部图床是图床给的地址。空表示没传过，显示名字的第一个字。
 		field.String("avatar").MaxLen(1024).Default(""),
+		// 会员（官方插件，见 forum 包 vip.go）到什么时候。空的是没开通过，或者被收回了；过了这个时间自动不算，不用定时任务去清。
+		field.Time("vip_until").Optional().Nillable(),
+		// 这一期提醒到哪一步了：0 还没提醒，1 快到期说过了，2 到期说过了。续上以后回到 0。
+		field.Int("vip_stage").Default(0),
+		// 还没看过的那一条提醒，算进铃铛：given 站长给他开通了，soon 快到期，ended 到期了，taken 被收回了。看过就清空。
+		field.String("vip_note").MaxLen(10).Default(""),
 		// 接不接收私信。关掉以后只有版主、管理员能开新对话；已经有的对话里，他自己说过话的那些对方还能回。
 		field.Bool("dm_open").Default(true),
 		// 要不要提醒邮件：有人回他、@ 他、给他发私信，他一直没来看时发一封。站点在后台打开了才有。
@@ -141,5 +147,6 @@ func (User) Indexes() []ent.Index {
 		index.Fields("invite_id"),  // 后台的邀请码列表：每个邀请码谁用过
 		index.Fields("mod_boards"), // 版块页列出这个版块的版主：不用把所有用户看一遍
 		index.Fields("created_at"), // 数据统计：一段时间里注册的人
+		index.Fields("vip_until"),  // 后台的会员名单，和每小时看一次谁快到期了
 	}
 }

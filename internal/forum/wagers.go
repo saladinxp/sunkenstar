@@ -231,7 +231,7 @@ func (s *Service) lockWagerFor(ctx context.Context, tx *ent.Tx, threadID int, vi
 	if err != nil {
 		return nil, err
 	}
-	if err := seeThread(ctx, tx.Client(), viewer, w.Edges.Thread); err != nil {
+	if err := s.seeThread(ctx, tx.Client(), viewer, w.Edges.Thread); err != nil {
 		return nil, err
 	}
 	return w, nil

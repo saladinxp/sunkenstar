@@ -29,7 +29,7 @@ func waitVisits(t *testing.T, e *env, what string, views, visitors, members int)
 		time.Sleep(10 * time.Millisecond)
 	}
 	if got.Views != views || got.Visitors != visitors || got.Members != members {
-		t.Fatalf("%s：打开 %d 次、访客 %d、会员 %d，应为 %d、%d、%d", what, got.Views, got.Visitors, got.Members, views, visitors, members)
+		t.Fatalf("%s：打开 %d 次、访客 %d、用户 %d，应为 %d、%d、%d", what, got.Views, got.Visitors, got.Members, views, visitors, members)
 	}
 }
 
@@ -76,7 +76,7 @@ func TestCountVisits(t *testing.T) {
 		t.Fatal("登录不该成功")
 	}
 
-	// 游客第一次打开和拿到存着的那一页都算；同一个人算一位，换个浏览器是另一位；会员按账号算。
+	// 游客第一次打开和拿到存着的那一页都算；同一个人算一位，换个浏览器是另一位；用户按账号算。
 	for range 3 {
 		res, _ := e.do(guest, "GET", "/", nil, ua)
 		expect(t, res, http.StatusOK)

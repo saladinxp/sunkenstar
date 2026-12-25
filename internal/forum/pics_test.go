@@ -202,7 +202,7 @@ func TestPicsLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 		if err := s.SetPics(ctx, r.cat, forum.PicSettings{}); !errors.Is(err, forum.ErrForbidden) {
-			t.Fatalf("会员改了站长的设置：%v", err)
+			t.Fatalf("用户改了站长的设置：%v", err)
 		}
 		r.must(s.SetPics(ctx, r.boss, forum.PicSettings{On: true, Skip: []int{open.ID}}))
 		r.want("站长勾掉了版块", "/uploads/login.jpg")

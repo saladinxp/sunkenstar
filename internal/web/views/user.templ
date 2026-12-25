@@ -213,6 +213,9 @@ templ modBox(d UserData) {
 				@coinsSection(d)
 			}
 			if d.CanRoles {
+				@vipSection(d.Profile)
+			}
+			if d.CanRoles {
 				<div class="ban-sec">
 					<p class="ban-sec-title">{ i18n.T(ctx, "badge.heading") }</p>
 					<div class="reset-row">

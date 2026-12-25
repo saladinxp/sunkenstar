@@ -113,7 +113,7 @@ func TestPushKeysAndSwitch(t *testing.T) {
 			t.Fatalf("默认该开着：%v %v", on, err)
 		}
 		if err := s.SetPushOn(ctx, r.cat, false); !errors.Is(err, forum.ErrForbidden) {
-			t.Fatalf("会员改了站长的开关：%v", err)
+			t.Fatalf("用户改了站长的开关：%v", err)
 		}
 		for _, want := range []bool{false, true} {
 			if err := s.SetPushOn(ctx, r.boss, want); err != nil {

@@ -306,15 +306,12 @@ func (s *Service) UserByNameAny(ctx context.Context, name string) (*ent.User, er
 // profileThreads 是 viewer（游客是 0）看 userID 的个人主页时算进去的主题：没删的、他看得到的版块里的，
 // 看别人的主页时再去掉匿名主题。
 func (s *Service) profileThreads(ctx context.Context, userID, viewer int) ([]predicate.Thread, error) {
+	if viewer == userID {
+		ps, err := s.ownScope(ctx, viewer)
+		return append(ps, thread.DeletedAtIsNil()), err
+	}
 	hidden, err := s.hiddenFrom(ctx, viewer)
-	if err != nil {
-		return nil, err
-	}
-	ps := append(outside(hidden), thread.DeletedAtIsNil())
-	if viewer != userID {
-		ps = append(ps, thread.Anonymous(false))
-	}
-	return ps, nil
+	return append(outside(hidden), thread.DeletedAtIsNil(), thread.Anonymous(false)), err
 }
 
 // UserStats 是个人主页上的几个数字。已删除的主题和楼层不算。

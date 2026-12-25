@@ -20,7 +20,7 @@ import (
 // 接口能做的事，一行一件。加一件只要在这里加一行：REST 接口、说明书和 MCP 工具都跟着有。
 //
 // API 令牌故意没有的：用户资料和密码、设置、备份、升级、封禁、星砂。令牌丢了最多动到帖子和版块，拿不走账号，也停不了站。
-// 会员和星砂只有外接应用能碰，要管理员一样一样勾，见 api_members.go。
+// 用户和星砂只有外接应用能碰，要管理员一样一样勾，见 api_members.go。
 
 var (
 	pThread = apiParam{name: "thread_id", kind: kindInt, required: true, doc: bi{"主题编号，就是帖子地址 /t/ 后面的数字", "Thread ID: the number after /t/ in its address"}}
@@ -41,7 +41,7 @@ var boardParams = []apiParam{
 	{name: "icon", kind: kindString, enum: append([]string{iconAuto}, forum.BoardIcons...), doc: bi{"图标，auto 是按地址和名字自动配", "Icon; auto picks one from the slug and name"}},
 	{name: "section_id", kind: kindInt, doc: bi{"放在哪个分区，0 是不放进分区", "Section to put it in, 0 for none"}},
 	{name: "position", kind: kindInt, doc: bi{"排序，小的在前", "Sort order, lower comes first"}},
-	{name: "view_access", kind: kindString, enum: enumOf(forum.ViewAccesses), doc: bi{"谁能看：all 所有人，members 登录的人，staff 只有版主", "Who can read: all, members (signed in), staff (moderators only)"}},
+	{name: "view_access", kind: kindString, enum: enumOf(forum.ViewAccesses), doc: bi{"谁能看：all 所有人，members 登录的人，vip 会员（要打开“会员”插件），staff 只有版主", "Who can read: all, members (signed in), vip (premium members, needs the Premium plugin), staff (moderators only)"}},
 	{name: "thread_access", kind: kindString, enum: enumOf(forum.ThreadAccesses), doc: bi{"谁能发主题：all 登录的人，trusted 达到门槛的人，staff 只有版主（适合公告）", "Who can start threads: all, trusted (meets min_level / min_days), staff (good for announcements)"}},
 	{name: "reply_access", kind: kindString, enum: enumOf(forum.ReplyAccesses), doc: bi{"谁能回帖，写法同上", "Who can reply, same values"}},
 	{name: "min_level", kind: kindInt, doc: bi{"trusted 的门槛：要达到几级", "Level required by trusted"}},

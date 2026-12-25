@@ -30,7 +30,7 @@ import (
 //
 // 跳回的地址只认站长登记过的，要一个字都不差；对不上时只显示错误，绝不跳过去。
 // 授权码和访问令牌只记在内存里：授权码一分钟，访问令牌一小时，论坛重启了就再登录一次。
-// 访问令牌只能看这个人是谁；加减星砂这些事用应用自己的密钥去调接口，会员同意过就行，不用一直留着他的令牌。
+// 访问令牌只能看这个人是谁；加减星砂这些事用应用自己的密钥去调接口，用户同意过就行，不用一直留着他的令牌。
 
 const (
 	connectCodeTTL  = time.Minute
@@ -230,7 +230,7 @@ func (s *Server) connectDo(w http.ResponseWriter, r *http.Request) {
 		s.connectBack(w, r, x, url.Values{"error": {"access_denied"}})
 		return
 	}
-	s.log.Info("会员同意了用论坛账号登录应用", "user", currentUser(r.Context()).Username, "app", x.app.Name)
+	s.log.Info("用户同意了用论坛账号登录应用", "user", currentUser(r.Context()).Username, "app", x.app.Name)
 	s.connectAllow(w, r, x)
 }
 
@@ -265,7 +265,7 @@ func (s *Server) connectToken(w http.ResponseWriter, r *http.Request) {
 		connectErr(w, http.StatusInternalServerError, "server_error", "try again")
 		return
 	}
-	// 密钥对的按应用算（会员都是从它那一台服务器来的），不对的按 IP 算。
+	// 密钥对的按应用算（用户都是从它那一台服务器来的），不对的按 IP 算。
 	good := a != nil && subtle.ConstantTimeCompare([]byte(a.ClientID), []byte(id)) == 1
 	if good && !s.appLimit.allow("t"+strconv.Itoa(-a.ID)) || !good && !s.allow(s.oauthLimit, r) {
 		w.Header().Set("Retry-After", "5")
@@ -305,7 +305,7 @@ func (s *Server) connectToken(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// connectUser 是 GET /oauth/userinfo：来的是谁。会员取消了同意、应用停用了，访问令牌马上失效。
+// connectUser 是 GET /oauth/userinfo：来的是谁。用户取消了同意、应用停用了，访问令牌马上失效。
 func (s *Server) connectUser(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	fail := func() {
@@ -357,7 +357,7 @@ func (s *Server) connectUser(w http.ResponseWriter, r *http.Request) {
 	apiJSON(w, http.StatusOK, out)
 }
 
-// memberJSON 是会员的公开资料，和个人主页上谁都看得到的一样多。
+// memberJSON 是用户的公开资料，和个人主页上谁都看得到的一样多。
 type memberJSON struct {
 	ID        int       `json:"id"`
 	Name      string    `json:"name"`

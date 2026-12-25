@@ -20,7 +20,7 @@ import (
 
 // 星砂充值（官方插件，默认关闭）：星砂可以买。
 //
-// 论坛自己不收钱：站长在后台生成一批充值码，在外面卖（发卡网、店铺、私聊都行），会员在钱包里输码，星砂马上到账。
+// 论坛自己不收钱：站长在后台生成一批充值码，在外面卖（发卡网、店铺、私聊都行），用户在钱包里输码，星砂马上到账。
 // 星砂还是不能换回钱。
 //
 // 开着的时候竞猜停用（见 wagers.go）：花钱买来的星砂押输赢，就是赌博。不能发新的竞猜帖，还没封盘的不能再押，
@@ -38,7 +38,7 @@ const (
 	topupCodeLen = 16 // 32 个字母里选 16 个，80 位，猜不到
 
 	topupURLKey  = "topup_url"  // 去哪买
-	topupNoteKey = "topup_note" // 怎么买，写给会员看的
+	topupNoteKey = "topup_note" // 怎么买，写给用户看的
 )
 
 var (
@@ -364,7 +364,7 @@ func (s *Service) Topup(ctx context.Context, u *ent.User, code string) (int, err
 	return got, err
 }
 
-// TopupShop 是告诉会员去哪买的：一个链接和一句话，都可以不填。
+// TopupShop 是告诉用户去哪买的：一个链接和一句话，都可以不填。
 type TopupShop struct{ URL, Note string }
 
 func (s *Service) TopupShop(ctx context.Context) (t TopupShop, err error) {

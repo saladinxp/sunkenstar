@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-// lookEnv 起一个论坛：阿猫是管理员，alice 是普通会员，guest 没登录。
+// lookEnv 起一个论坛：阿猫是管理员，alice 是普通用户，guest 没登录。
 func lookEnv(t *testing.T) (e *env, admin, alice, guest *http.Client) {
 	e = newEnvArgs(t, "--base-url", "https://forum.example.com")
 	admin, alice, guest = e.client(false), e.client(false), e.client(false)

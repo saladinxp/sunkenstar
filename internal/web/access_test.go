@@ -12,7 +12,7 @@ import (
 	"sunkenstar/internal/forum"
 )
 
-// TestBoardAccessPages 把一个有内容的版块改成登录可见、仅版主可见，游客、普通会员、楼主、版主把每个地址都走一遍。
+// TestBoardAccessPages 把一个有内容的版块改成登录可见、仅版主可见，游客、普通用户、楼主、版主把每个地址都走一遍。
 func TestBoardAccessPages(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
@@ -110,11 +110,11 @@ func TestBoardAccessPages(t *testing.T) {
 	notContains(t, "站点地图", body, "/b/chat")
 	res, body = e.do(bob, "GET", tp, nil, nil)
 	expect(t, res, 200)
-	contains(t, "会员看登录可见的帖子", body, "暗号正文", "登录可见", `name="robots" content="noindex`)
+	contains(t, "用户看登录可见的帖子", body, "暗号正文", "登录可见", `name="robots" content="noindex`)
 	notContains(t, "没有订阅链接", body, tp+"/feed.xml")
 	res, body = e.do(bob, "GET", "/b/chat", nil, nil)
 	expect(t, res, 200)
-	contains(t, "会员看登录可见的版块", body, "暗号标题", "登录以后才能看")
+	contains(t, "用户看登录可见的版块", body, "暗号标题", "登录以后才能看")
 	notContains(t, "没有订阅链接", body, "/b/chat/feed.xml")
 	if l := e.live(guest, "/live?t="+strconv.Itoa(th.ID)); l.res.StatusCode != http.StatusForbidden {
 		t.Errorf("游客连实时推送：%d", l.res.StatusCode)

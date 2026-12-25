@@ -76,6 +76,8 @@ type ListOptions struct {
 	HideAnon bool
 	// Viewer 是看列表的人（游客为 0）：他看不到的版块里的主题不列出来（见 access.go）。Sort 是 SortFollow 时列出他关注的人发的主题（不算匿名的）和他关注的主题。
 	Viewer int
+	// Locked 是给不是会员的人看会员版块 BoardID 里有哪些主题：只给列标题的页面用，页面上不能带内容和图（见 vip.go）。
+	Locked bool
 	// Hide 是不想看到的作者（看的人屏蔽的人）。匿名主题不按这个藏，不然藏起来的那几个就露了身份。
 	Hide []int
 }
@@ -85,11 +87,11 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 	if o.Page < 1 {
 		o.Page = 1
 	}
-	hidden, err := s.hiddenFrom(ctx, o.Viewer)
+	scope, err := s.listScope(ctx, o)
 	if err != nil {
 		return nil, false, err
 	}
-	q := s.db.Thread.Query().Where(append(outside(hidden), thread.DeletedAtIsNil())...).WithBoard().WithAuthor().WithLastPoster().WithView()
+	q := s.db.Thread.Query().Where(append(scope, thread.DeletedAtIsNil())...).WithBoard().WithAuthor().WithLastPoster().WithView()
 	if o.BoardID != 0 {
 		q = q.Where(thread.BoardID(o.BoardID))
 	}
@@ -143,6 +145,21 @@ func (s *Service) ListThreads(ctx context.Context, o ListOptions) ([]*ent.Thread
 		threads = threads[:ThreadsPerPage]
 	}
 	return threads, more, nil
+}
+
+// listScope 是列表里能有哪些版块的主题。
+func (s *Service) listScope(ctx context.Context, o ListOptions) ([]predicate.Thread, error) {
+	if o.AuthorID != 0 && o.AuthorID == o.Viewer {
+		return s.ownScope(ctx, o.Viewer)
+	}
+	bs, err := s.hiddenBoards(ctx, o.Viewer)
+	var hidden []int
+	for _, b := range bs {
+		if !(o.Locked && b.ID == o.BoardID && IsVIPBoard(b)) {
+			hidden = append(hidden, b.ID)
+		}
+	}
+	return outside(hidden), err
 }
 
 // notBy 是不要这几个人发的主题，匿名的照常要：不然少了哪几个就露了身份。

@@ -25,8 +25,9 @@ templ boardLock(b *ent.Board) {
 }
 
 // boardAccessNote 是版块页顶上的权限说明。不能发主题的人再告诉他自己现在多少级、注册几天了。
+// 会员版块给不是会员的人看时不写：下面那一条已经说了（见 vipLockBar）。
 templ boardAccessNote(b *ent.Board, denied *forum.BoardDenied) {
-	if notes := accessNotes(ctx, b); len(notes) > 0 {
+	if notes := accessNotes(ctx, b); len(notes) > 0 && (denied == nil || !denied.VIP) {
 		<p class="board-access">
 			@padlock(14)
 			for _, s := range notes {
@@ -68,8 +69,8 @@ templ boardAccessField(f BoardForm, errs map[string]string) {
 		<div class="access-selects">
 			@field("view_access", i18n.T(ctx, "access.view"), "", errText(ctx, errs, "view_access")) {
 				<select id="view_access" name="view_access">
-					for _, v := range forum.ViewAccesses {
-						<option value={ string(v) } selected?={ string(v) == f.View }>{ i18n.T(ctx, accessKey(string(v))) }</option>
+					for _, v := range viewOptions(ctx, f.View) {
+						<option value={ v } selected?={ v == f.View }>{ viewLabel(ctx, v) }</option>
 					}
 				</select>
 			}

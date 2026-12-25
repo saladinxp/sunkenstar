@@ -249,7 +249,7 @@ func TestBoardViewAccess(t *testing.T) {
 		if st.Threads != 3 {
 			t.Errorf("登录可见的版块算进社区数字：%+v", st)
 		}
-		if !forum.CanViewBoard(alice, mb) || forum.CanViewBoard(nil, mb) || forum.BoardPublic(mb) {
+		if !s.CanView(alice, mb) || s.CanView(nil, mb) || forum.BoardPublic(mb) {
 			t.Error("CanViewBoard 不对")
 		}
 

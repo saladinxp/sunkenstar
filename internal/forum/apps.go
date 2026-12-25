@@ -25,32 +25,32 @@ import (
 
 // 外接应用：站长接上的外部程序（商城、抽奖、同步机器人）。它在论坛外面跑，只有两样东西可用：
 //
-//   - 一把密钥，拿着它调用 /api/v1 的接口。除了 API 令牌能做的发帖和版务，还能碰会员：查资料、加减星砂、发勋章、发通知、禁言；
-//   - 用论坛账号登录：会员点了同意，它就知道来的是谁（见 web 包 connect.go）。
+//   - 一把密钥，拿着它调用 /api/v1 的接口。除了 API 令牌能做的发帖和版务，还能碰用户：查资料、加减星砂、发勋章、发通知、禁言；
+//   - 用论坛账号登录：用户点了同意，它就知道来的是谁（见 web 包 connect.go）。
 //
 // 不在程序里跑别人的代码：装进来的插件和论坛共用一份内存和数据库，一个坏插件就能拿走整站，论坛升级也会被它卡住。
 //
 // 密钥丢了也要兜得住，所以：
 //
 //   - 每样权限单独勾，默认都不给；密码、设置、管理员账号没有接口；
-//   - 扣星砂、发通知，要会员自己点过同意；他在设置里取消，马上就不行了；
+//   - 扣星砂、发通知，要用户自己点过同意；他在设置里取消，马上就不行了；
 //   - 加星砂每天有上限，默认是 0，只能扣；
 //   - 加减星砂都带一个 key，同一个 key 只算一次，网络断了放心重试。
 
 // 只有外接应用能勾的事，API 令牌没有。
 const (
-	ScopeMembers = "members" // 查会员：公开的资料
+	ScopeMembers = "members" // 查用户：公开的资料
 	ScopeCoins   = "coins"   // 加减星砂
 	ScopeBadges  = "badges"  // 发和收本站的勋章
-	ScopeNotify  = "notify"  // 给会员发通知
+	ScopeNotify  = "notify"  // 给用户发通知
 	ScopeMute    = "mute"    // 禁言
-	ScopeEmail   = "email"   // 会员登录时能看到他的邮箱
+	ScopeEmail   = "email"   // 用户登录时能看到他的邮箱
 )
 
 var (
 	// AppScopes 是后台勾选的顺序。
 	AppScopes = []string{ScopeMembers, ScopeCoins, ScopeBadges, ScopeNotify, ScopeMute, ScopeEmail, ScopePost, ScopeModerate}
-	// GrantScopes 是要会员自己同意的几样，登录时列给他看。
+	// GrantScopes 是要用户自己同意的几样，登录时列给他看。
 	GrantScopes = []string{ScopeCoins, ScopeNotify, ScopeEmail}
 )
 
@@ -256,7 +256,7 @@ func (s *Service) changeApp(ctx context.Context, actor *ent.User, id int, f func
 	return s.App(ctx, id)
 }
 
-// UpdateApp 改一个应用。密钥不变；多要了会员同意的东西，会员下次登录时重新问。
+// UpdateApp 改一个应用。密钥不变；多要了用户同意的东西，用户下次登录时重新问。
 func (s *Service) UpdateApp(ctx context.Context, actor *ent.User, id int, in AppInput) (*ent.App, error) {
 	if fe := in.check(); len(fe) > 0 {
 		return nil, fe
@@ -287,14 +287,14 @@ func (s *Service) RotateApp(ctx context.Context, actor *ent.User, id int) (strin
 	return key, a, err
 }
 
-// SetAppOff 停用、启用一个应用。停用以后接口和登录都不能用，会员的同意留着。
+// SetAppOff 停用、启用一个应用。停用以后接口和登录都不能用，用户的同意留着。
 func (s *Service) SetAppOff(ctx context.Context, actor *ent.User, id int, off bool) (*ent.App, error) {
 	return s.changeApp(ctx, actor, id, func(tx *ent.Tx, a *ent.App) error {
 		return tx.App.UpdateOne(a).SetDisabled(off).Exec(ctx)
 	})
 }
 
-// DeleteApp 拿掉一个应用，连同会员给它的同意、它发的通知。会员流水里的那几笔还在，勋章也还在。
+// DeleteApp 拿掉一个应用，连同用户给它的同意、它发的通知。用户流水里的那几笔还在，勋章也还在。
 func (s *Service) DeleteApp(ctx context.Context, actor *ent.User, id int) (*ent.App, error) {
 	a, err := s.App(ctx, id)
 	if err != nil {
@@ -317,7 +317,7 @@ func (s *Service) DeleteApp(ctx context.Context, actor *ent.User, id int) (*ent.
 	})
 }
 
-// dropAppKeys 作废一个人生成的密钥：不再是管理员、用邮件找回了密码、注销时。应用和会员的同意都留着，别的管理员换一把就能接着用。
+// dropAppKeys 作废一个人生成的密钥：不再是管理员、用邮件找回了密码、注销时。应用和用户的同意都留着，别的管理员换一把就能接着用。
 func dropAppKeys(ctx context.Context, tx *ent.Tx, userID int) error {
 	as, err := tx.App.Query().Where(app.UserID(userID)).All(ctx)
 	if err != nil {
@@ -343,7 +343,7 @@ func (s *Service) App(ctx context.Context, id int) (*ent.App, error) {
 // AppRow 是后台列出来的一个应用。
 type AppRow struct {
 	*ent.App
-	Members int // 有几个会员同意过
+	Members int // 有几个用户同意过
 	Added   int // 今天加了多少星砂
 	Taken   int // 今天扣了多少
 }
@@ -404,7 +404,7 @@ func (s *Service) AppOfKey(ctx context.Context, key string) (*ent.App, error) {
 	return a, nil
 }
 
-// AppByClient 找到 client_id 是哪个应用，会员来登录时用。停用的、没有能用的密钥的、没填跳回地址的返回 nil, nil。
+// AppByClient 找到 client_id 是哪个应用，用户来登录时用。停用的、没有能用的密钥的、没填跳回地址的返回 nil, nil。
 func (s *Service) AppByClient(ctx context.Context, clientID string) (*ent.App, error) {
 	a, err := s.db.App.Query().Where(app.ClientID(clientID)).WithUser().Only(ctx)
 	if ent.IsNotFound(err) {
@@ -434,9 +434,9 @@ func (s *Service) TouchApp(ctx context.Context, a *ent.App, ip string) error {
 	})
 }
 
-// ---- 会员的同意 ----
+// ---- 用户的同意 ----
 
-// GrantNeeds 是会员登录这个应用时要同意的几样，除了公开的资料。
+// GrantNeeds 是用户登录这个应用时要同意的几样，除了公开的资料。
 func GrantNeeds(a *ent.App) []string { return pick(GrantScopes, strings.Split(a.Scopes, ",")) }
 
 // GrantHas 说明这份同意里有没有 scope。
@@ -480,7 +480,7 @@ func (s *Service) AllowApp(ctx context.Context, u *ent.User, a *ent.App) error {
 	})
 }
 
-// DropGrant 是会员在设置里取消同意。已经做了的不会退回来，以后它不能再扣他的星砂、给他发通知。
+// DropGrant 是用户在设置里取消同意。已经做了的不会退回来，以后它不能再扣他的星砂、给他发通知。
 func (s *Service) DropGrant(ctx context.Context, userID, appID int) error {
 	return s.tx(ctx, func(tx *ent.Tx) error {
 		n, err := tx.AppGrant.Delete().Where(appgrant.UserID(userID), appgrant.AppID(appID)).Exec(ctx)
@@ -497,9 +497,9 @@ func (s *Service) Grants(ctx context.Context, userID int) ([]*ent.AppGrant, erro
 		Order(appgrant.ByUsedAt(entsql.OrderDesc()), appgrant.ByID(entsql.OrderDesc())).All(ctx)
 }
 
-// ---- 会员 ----
+// ---- 用户 ----
 
-// Member 按编号找会员。注销了的、机器人账号当作没有。
+// Member 按编号找用户。注销了的、机器人账号当作没有。
 func (s *Service) Member(ctx context.Context, id int) (*ent.User, error) {
 	u, err := s.db.User.Get(ctx, id)
 	if ent.IsNotFound(err) || err == nil && (IsDeleted(u) || u.Bot) {

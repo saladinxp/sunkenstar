@@ -35,7 +35,7 @@ func TestApps(t *testing.T) {
 		bob := register(t, s, "bob")
 
 		if _, _, err := s.CreateApp(ctx, bob, appIn()); !errors.Is(err, forum.ErrForbidden) {
-			t.Fatal("普通会员也能接应用", err)
+			t.Fatal("普通用户也能接应用", err)
 		}
 		for field, in := range map[string]forum.AppInput{
 			"name":      {HomeURL: "https://a.example"},
@@ -96,7 +96,7 @@ func TestApps(t *testing.T) {
 			t.Fatal("换密钥不对", err)
 		}
 
-		// 生成密钥的人不再是管理员：密钥作废，应用和会员的同意还在，别的管理员换一把接着用。
+		// 生成密钥的人不再是管理员：密钥作废，应用和用户的同意还在，别的管理员换一把接着用。
 		if err := s.AllowApp(ctx, bob, a); err != nil {
 			t.Fatal(err)
 		}
@@ -119,7 +119,7 @@ func TestApps(t *testing.T) {
 			t.Fatal(err)
 		}
 		if g, _ := s.Grant(ctx, bob.ID, a.ID); !forum.GrantHas(g, forum.ScopeCoins) {
-			t.Fatal("会员的同意没了")
+			t.Fatal("用户的同意没了")
 		}
 
 		if _, err := s.DeleteApp(ctx, boss, a.ID); err != nil {
@@ -319,7 +319,7 @@ func TestAppNotes(t *testing.T) {
 	})
 }
 
-// 应用后来多要了一样，会员登录时要重新问；少要了的不用。
+// 应用后来多要了一样，用户登录时要重新问；少要了的不用。
 func TestAppGrantCovers(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()

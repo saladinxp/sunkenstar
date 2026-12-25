@@ -37,6 +37,9 @@ func DeniedText(ctx context.Context, d *forum.BoardDenied) string {
 	if d.Reply {
 		what = "reply"
 	}
+	if d.VIP {
+		return i18n.T(ctx, "vip.no_"+what, VIPName(ctx))
+	}
 	if d.Staff {
 		return i18n.T(ctx, "access.no_"+what+"_staff")
 	}
@@ -58,6 +61,8 @@ func accessNotes(ctx context.Context, b *ent.Board) []string {
 	switch b.ViewAccess {
 	case board.ViewAccessMembers:
 		out = append(out, i18n.T(ctx, "access.note_members"))
+	case board.ViewAccessVip:
+		out = append(out, i18n.T(ctx, "vip.board_note", VIPName(ctx)))
 	case board.ViewAccessStaff:
 		return append(out, i18n.T(ctx, "access.note_staff")) // 别人都进不来，发帖、回帖不用再说
 	}
@@ -85,6 +90,8 @@ func lockTitle(ctx context.Context, b *ent.Board) string {
 	switch b.ViewAccess {
 	case board.ViewAccessMembers:
 		return i18n.T(ctx, "access.members")
+	case board.ViewAccessVip:
+		return i18n.T(ctx, "vip.board", VIPName(ctx))
 	case board.ViewAccessStaff:
 		return i18n.T(ctx, "access.staff")
 	}
@@ -113,6 +120,9 @@ func (d NewThreadData) option(ctx context.Context, b *ent.Board) string {
 	}
 	if no.Resting {
 		return i18n.T(ctx, "hours.option_rest", b.Name, hoursWhen(ctx, no.Now, no.Opens))
+	}
+	if no.VIP {
+		return b.Name + " · " + i18n.T(ctx, "vip.board", VIPName(ctx))
 	}
 	if no.Staff {
 		return i18n.T(ctx, "access.option_staff", b.Name)

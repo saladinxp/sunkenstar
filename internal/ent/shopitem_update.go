@@ -79,6 +79,27 @@ func (_u *ShopItemUpdate) AddBadge(v int) *ShopItemUpdate {
 	return _u
 }
 
+// SetDays sets the "days" field.
+func (_u *ShopItemUpdate) SetDays(v int) *ShopItemUpdate {
+	_u.mutation.ResetDays()
+	_u.mutation.SetDays(v)
+	return _u
+}
+
+// SetNillableDays sets the "days" field if the given value is not nil.
+func (_u *ShopItemUpdate) SetNillableDays(v *int) *ShopItemUpdate {
+	if v != nil {
+		_u.SetDays(*v)
+	}
+	return _u
+}
+
+// AddDays adds value to the "days" field.
+func (_u *ShopItemUpdate) AddDays(v int) *ShopItemUpdate {
+	_u.mutation.AddDays(v)
+	return _u
+}
+
 // SetPrice sets the "price" field.
 func (_u *ShopItemUpdate) SetPrice(v int) *ShopItemUpdate {
 	_u.mutation.ResetPrice()
@@ -366,6 +387,12 @@ func (_u *ShopItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedBadge(); ok {
 		_spec.AddField(shopitem.FieldBadge, field.TypeInt, value)
 	}
+	if value, ok := _u.mutation.Days(); ok {
+		_spec.SetField(shopitem.FieldDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedDays(); ok {
+		_spec.AddField(shopitem.FieldDays, field.TypeInt, value)
+	}
 	if value, ok := _u.mutation.Price(); ok {
 		_spec.SetField(shopitem.FieldPrice, field.TypeInt, value)
 	}
@@ -560,6 +587,27 @@ func (_u *ShopItemUpdateOne) SetNillableBadge(v *int) *ShopItemUpdateOne {
 // AddBadge adds value to the "badge" field.
 func (_u *ShopItemUpdateOne) AddBadge(v int) *ShopItemUpdateOne {
 	_u.mutation.AddBadge(v)
+	return _u
+}
+
+// SetDays sets the "days" field.
+func (_u *ShopItemUpdateOne) SetDays(v int) *ShopItemUpdateOne {
+	_u.mutation.ResetDays()
+	_u.mutation.SetDays(v)
+	return _u
+}
+
+// SetNillableDays sets the "days" field if the given value is not nil.
+func (_u *ShopItemUpdateOne) SetNillableDays(v *int) *ShopItemUpdateOne {
+	if v != nil {
+		_u.SetDays(*v)
+	}
+	return _u
+}
+
+// AddDays adds value to the "days" field.
+func (_u *ShopItemUpdateOne) AddDays(v int) *ShopItemUpdateOne {
+	_u.mutation.AddDays(v)
 	return _u
 }
 
@@ -879,6 +927,12 @@ func (_u *ShopItemUpdateOne) sqlSave(ctx context.Context) (_node *ShopItem, err 
 	}
 	if value, ok := _u.mutation.AddedBadge(); ok {
 		_spec.AddField(shopitem.FieldBadge, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Days(); ok {
+		_spec.SetField(shopitem.FieldDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedDays(); ok {
+		_spec.AddField(shopitem.FieldDays, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.Price(); ok {
 		_spec.SetField(shopitem.FieldPrice, field.TypeInt, value)

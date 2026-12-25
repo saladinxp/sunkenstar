@@ -44,7 +44,7 @@ func TestVisits(t *testing.T) {
 			t.Fatal("没人来就不用写")
 		}
 
-		// 三个访客、两个会员，各开了几次；会员换了网络还是一个人。
+		// 三个访客、两个用户，各开了几次；用户换了网络还是一个人。
 		for i := range 3 {
 			for range 4 {
 				s.Visit(0, fmt.Sprintf("198.51.100.%d Firefox", i))

@@ -77,12 +77,13 @@ type Server struct {
 	mux *http.ServeMux // 所有路由，用来看一个地址能不能直接打开（见 pagePath）
 
 	imgSem chan struct{}                     // 同时处理的图片数
+	picSem chan struct{}                     // 同时从对象存储取回来转发的图片数（见 vip.go）
 	hosts  *cache[struct{}, map[string]bool] // 外部图床在哪些网站上（见 imageHosts）
 	covers *coverQueue                       // 后台做列表里的封面：视频封面、图片缩略图
 	cards  *cardHub                          // 去抓网址的标题和图，见 linkcards.go
 	wall   picHub                            // 后台做星图的小图，见 pics.go
 	hooks  *hookHub                          // 有新帖、有举报时通知别处（见 webhooks.go）
-	push   *pushHub                          // 推送到会员的设备上，见 push.go
+	push   *pushHub                          // 推送到用户的设备上，见 push.go
 
 	mailNow atomic.Pointer[mailConn]            // 现在用的发信设置，在后台改了就整个换掉（见 mailset.go）
 	siteNow atomic.Pointer[config.SiteSettings] // 站名和默认外观，同 mailNow（见 siteset.go）
@@ -130,7 +131,7 @@ type Server struct {
 	smsLimit *limiter // 发短信（按 IP）
 
 	apiLimit     *limiter // 开放接口：对的令牌按令牌算，不对的按 IP 算
-	appLimit     *limiter // 外接应用的：后面是很多会员在用，比一个人的令牌宽
+	appLimit     *limiter // 外接应用的：后面是很多用户在用，比一个人的令牌宽
 	apiPostLimit *limiter // 用接口发帖、回帖（按令牌算）
 
 	cfDown     atomic.Int64   // 到什么时候为止不放 Cloudflare 的验证框（核对不了以后），UnixNano
@@ -208,6 +209,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		appLimit:     newLimiter(10, 120),
 		apiPostLimit: newLimiter(rate.Every(5*time.Second), 30),
 		imgSem:       make(chan struct{}, 2),
+		picSem:       make(chan struct{}, 8),
 		hosts:        newCache[struct{}, map[string]bool](sharedTTL, 10, 1),
 		covers:       newCoverQueue(cfg.VideoCovers),
 		hooks:        newHookHub(),
@@ -380,6 +382,13 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if n > 0 {
 					s.log.Info("清理很久没有帖子用的附件", "count", n)
 				}
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：切完了新站会提醒
+				} else if soon, over, err := s.svc.SweepVIP(ctx); err != nil {
+					s.log.Error("提醒会员到期失败", "err", err)
+				} else if soon+over > 0 {
+					s.log.Info("提醒了快到期和到期的会员", "soon", soon, "ended", over)
+				}
 				s.kickAI()
 				if n, err := s.svc.CleanupNotifications(ctx); err != nil {
 					s.log.Error("清理旧通知失败", "err", err)
@@ -531,6 +540,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	p.Points = s.svc.Points()
 	p.Pics, p.PicsNav = s.picsOn(r.Context()), s.picsReady(r.Context())
 	p.Shop, p.Topup = s.pluginOn(r.Context(), forum.PluginShop), s.pluginOn(r.Context(), forum.PluginTopup)
+	p.VIP = s.pluginOn(r.Context(), forum.PluginVIP)
 	if p.User == nil {
 		mode, _ := s.svc.RegisterMode(r.Context())
 		p.RegisterClosed = mode == forum.RegisterClosed
@@ -700,7 +710,10 @@ func (s *Server) serverError(w http.ResponseWriter, r *http.Request, err error) 
 // handleErr 把业务错误映射成合适的错误页。
 func (s *Server) handleErr(w http.ResponseWriter, r *http.Request, err error) {
 	var denied *forum.BoardDenied
+	var gate *forum.VIPError
 	switch {
+	case errors.As(err, &gate): // 要在 ErrNotFound 前面：它也算 ErrNotFound
+		s.vipGate(w, r, gate)
 	case errors.Is(err, forum.ErrUserGone):
 		// 注销了的账号：个人主页和它下面的页面都说"已注销"（410），不当成从来没有过这个人。
 		s.errorPageWith(w, r, http.StatusGone, "user.gone_title", "user.gone_body")

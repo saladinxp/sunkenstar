@@ -65,7 +65,7 @@ func TestRandomThread(t *testing.T) {
 			t.Fatal(err)
 		}
 		same("游客", draw(0, nil), a1, b1)
-		same("普通会员", draw(alice.ID, nil), a1, b1)
+		same("普通用户", draw(alice.ID, nil), a1, b1)
 		same("站长", draw(admin.ID, nil), a1, b1, inner)
 		same("屏蔽了 bob", draw(alice.ID, []int{bob.ID}), a1)
 		// 匿名发的照常抽，不然屏蔽的人能看出来是谁发的。

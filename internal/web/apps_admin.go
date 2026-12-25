@@ -145,7 +145,7 @@ func (s *Server) appDelete(w http.ResponseWriter, r *http.Request, a *ent.App) {
 	redirect(w, r, "/admin/apps?done=deleted")
 }
 
-// grantDrop 是会员在设置里取消对应用的同意 POST /settings/apps/{id}/delete。
+// grantDrop 是用户在设置里取消对应用的同意 POST /settings/apps/{id}/delete。
 func (s *Server) grantDrop(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	if !ok {

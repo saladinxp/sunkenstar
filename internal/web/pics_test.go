@@ -100,7 +100,7 @@ func TestPicsPage(t *testing.T) {
 	e.web.WaitPics()
 	_, html = e.do(bob, "GET", "/pics", nil, nil)
 	contains(t, "页面", html, "不放的帖子")
-	notContains(t, "页面", html, "拿掉") // 会员没有
+	notContains(t, "页面", html, "拿掉") // 用户没有
 
 	// 回帖勾了不放：没发出去时勾还在
 	res, html = e.do(bob, "POST", fmt.Sprintf("/t/%d/reply", id), url.Values{"body": {""}, "no_pics": {"1"}}, nil)
@@ -193,7 +193,7 @@ func TestPicsPage(t *testing.T) {
 	}
 	res, _ = e.do(bob, "POST", "/admin/storage/pics", url.Values{"on": {"1"}}, nil)
 	if res.StatusCode != http.StatusForbidden && res.StatusCode != http.StatusNotFound {
-		t.Fatalf("会员打开了星图：%d", res.StatusCode)
+		t.Fatalf("用户打开了星图：%d", res.StatusCode)
 	}
 }
 

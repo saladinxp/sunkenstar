@@ -7,7 +7,7 @@ import (
 	"entgo.io/ent/schema/index"
 )
 
-// Digest 记着一个会员上次是什么时候来的、他不在的时候发过几封热帖邮件（见 forum 包 digest.go）。
+// Digest 记着一个用户上次是什么时候来的、他不在的时候发过几封热帖邮件（见 forum 包 digest.go）。
 // 站长打开热帖邮件时才有，关掉就全部删掉。
 type Digest struct{ ent.Schema }
 

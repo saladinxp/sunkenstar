@@ -13,7 +13,7 @@ import (
 func TestUsersAdmin(t *testing.T) {
 	e, admin, alice, guest := lookEnv(t)
 	if res, _ := e.do(alice, "GET", "/admin/users", nil, nil); res.StatusCode != http.StatusForbidden {
-		t.Fatal("普通会员进不来", res.StatusCode)
+		t.Fatal("普通用户进不来", res.StatusCode)
 	}
 	if res, _ := e.do(alice, "POST", "/admin/users", url.Values{"id": {"1"}, "action": {"ban"}}, nil); res.StatusCode != http.StatusForbidden {
 		t.Fatal(res.StatusCode)

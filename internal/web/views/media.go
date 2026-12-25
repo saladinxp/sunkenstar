@@ -85,11 +85,13 @@ func holdImages(ctx context.Context, h string) string {
 	})
 }
 
-// bodyHTML 是帖子页上显示的正文 h（post 的，或者其中一段）：匿名主题里的外链图片点了才加载，单独一行的网址换成卡片。
+// bodyHTML 是帖子页上显示的正文 h（post 的，或者其中一段）：匿名主题里的外链图片点了才加载，
+// 会员版块里的图换成要查过才给的地址（见 vip.go），单独一行的网址换成卡片。
 func bodyHTML(ctx context.Context, t *ent.Thread, post *ent.Post, h string) string {
 	if t.Anonymous {
 		h = holdImages(ctx, h)
 	}
+	h = guardBody(t, post, h)
 	return withCards(ctx, h, post.ID)
 }
 

@@ -151,7 +151,7 @@ func TestConnectFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 访问令牌只能看这个人是谁，进不了接口；应用的密钥、会员的 Cookie 也换不了身份。
+	// 访问令牌只能看这个人是谁，进不了接口；应用的密钥、用户的 Cookie 也换不了身份。
 	who.call(401, "GET", "/me", nil)
 	if res, _ := (apiClient{e, key}).raw("GET", "/oauth/userinfo", ""); res.StatusCode != 401 {
 		t.Fatal("应用的密钥能看 userinfo：", res.StatusCode)
@@ -169,7 +169,7 @@ func TestConnectFlow(t *testing.T) {
 		t.Fatal("跳回地址不对也行", err)
 	}
 
-	// 会员在设置里看得到，取消以后访问令牌马上失效，下次重新问。
+	// 用户在设置里看得到，取消以后访问令牌马上失效，下次重新问。
 	res, page = e.do(c, "GET", "/settings/security", nil, nil)
 	expect(t, res, http.StatusOK)
 	contains(t, "设置", page, "用论坛账号登录过的应用", "小卖部", "扣星砂、看邮箱")
@@ -233,7 +233,7 @@ func TestConnectBad(t *testing.T) {
 	}
 }
 
-// 会员接口：每样都要勾了才行，扣星砂和通知还要会员同意过。
+// 用户接口：每样都要勾了才行，扣星砂和通知还要用户同意过。
 func TestAppAPI(t *testing.T) {
 	e := newEnvArgs(t, "--base-url", "https://forum.example.com")
 	ctx := context.Background()
@@ -321,7 +321,7 @@ func TestAppAPI(t *testing.T) {
 	a.call(200, "DELETE", m+"/mute", nil)
 	a.call(403, "POST", "/members/"+strconv.Itoa(boss.ID)+"/mute", obj{"duration": "1d"})
 
-	// 没勾的做不了；API 令牌做不了会员的事；接口里没有发帖以外能提升身份的东西。
+	// 没勾的做不了；API 令牌做不了用户的事；接口里没有发帖以外能提升身份的东西。
 	if got = a.call(403, "POST", "/threads", obj{"board": "chat", "title": "标题", "body": "正文"}); at(got, "error", "code") != "scope" {
 		t.Fatal(got)
 	}
@@ -391,7 +391,7 @@ func TestAppsAdmin(t *testing.T) {
 	expect(t, res, http.StatusForbidden)
 }
 
-// 应用的会员都从它那一台服务器来：密钥对的一口气换很多次也行，乱试密钥的很快就被拦下。
+// 应用的用户都从它那一台服务器来：密钥对的一口气换很多次也行，乱试密钥的很快就被拦下。
 func TestConnectLimit(t *testing.T) {
 	e := newEnv(t)
 	regUser(t, e, "阿猫")

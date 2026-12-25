@@ -63,6 +63,12 @@ const (
 	FieldFrame = "frame"
 	// FieldAvatar holds the string denoting the avatar field in the database.
 	FieldAvatar = "avatar"
+	// FieldVipUntil holds the string denoting the vip_until field in the database.
+	FieldVipUntil = "vip_until"
+	// FieldVipStage holds the string denoting the vip_stage field in the database.
+	FieldVipStage = "vip_stage"
+	// FieldVipNote holds the string denoting the vip_note field in the database.
+	FieldVipNote = "vip_note"
 	// FieldDmOpen holds the string denoting the dm_open field in the database.
 	FieldDmOpen = "dm_open"
 	// FieldNoticeMail holds the string denoting the notice_mail field in the database.
@@ -578,6 +584,9 @@ var Columns = []string{
 	FieldCoinLevel,
 	FieldFrame,
 	FieldAvatar,
+	FieldVipUntil,
+	FieldVipStage,
+	FieldVipNote,
 	FieldDmOpen,
 	FieldNoticeMail,
 	FieldDigestMail,
@@ -647,6 +656,12 @@ var (
 	DefaultAvatar string
 	// AvatarValidator is a validator for the "avatar" field. It is called by the builders before save.
 	AvatarValidator func(string) error
+	// DefaultVipStage holds the default value on creation for the "vip_stage" field.
+	DefaultVipStage int
+	// DefaultVipNote holds the default value on creation for the "vip_note" field.
+	DefaultVipNote string
+	// VipNoteValidator is a validator for the "vip_note" field. It is called by the builders before save.
+	VipNoteValidator func(string) error
 	// DefaultDmOpen holds the default value on creation for the "dm_open" field.
 	DefaultDmOpen bool
 	// DefaultNoticeMail holds the default value on creation for the "notice_mail" field.
@@ -837,6 +852,21 @@ func ByFrame(opts ...sql.OrderTermOption) OrderOption {
 // ByAvatar orders the results by the avatar field.
 func ByAvatar(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAvatar, opts...).ToFunc()
+}
+
+// ByVipUntil orders the results by the vip_until field.
+func ByVipUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVipUntil, opts...).ToFunc()
+}
+
+// ByVipStage orders the results by the vip_stage field.
+func ByVipStage(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVipStage, opts...).ToFunc()
+}
+
+// ByVipNote orders the results by the vip_note field.
+func ByVipNote(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVipNote, opts...).ToFunc()
 }
 
 // ByDmOpen orders the results by the dm_open field.

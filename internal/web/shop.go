@@ -50,6 +50,9 @@ func (s *Server) pluginsAdmin(w http.ResponseWriter, r *http.Request) {
 		if k == forum.PluginTopup {
 			row.URL = "/admin/plugins/topup"
 		}
+		if k == forum.PluginVIP {
+			row.URL = "/admin/plugins/vip"
+		}
 		d.Rows = append(d.Rows, row)
 	}
 	s.render(w, r, http.StatusOK, views.PluginsPage(s.page(r, i18n.T(ctx, "plugin.heading")), d))
@@ -73,7 +76,7 @@ func (s *Server) pluginToggle(w http.ResponseWriter, r *http.Request) {
 	redirect(w, r, "/admin/plugins?done="+done+"&at="+key+"#plugin-"+key)
 }
 
-// ---- 星砂商城：会员 ----
+// ---- 星砂商城：大家看的 ----
 
 func (s *Server) shop(w http.ResponseWriter, r *http.Request) {
 	s.renderShop(w, r, http.StatusOK, func(*views.ShopData) {})
@@ -85,21 +88,31 @@ func (s *Server) renderShop(w http.ResponseWriter, r *http.Request, status int, 
 		s.notFound(w, r)
 		return
 	}
-	d := views.ShopData{Have: map[int]bool{}}
-	var err error
-	if d.Rows, err = s.svc.ShopItems(ctx, false); err != nil {
+	d, err := s.shopData(r)
+	if err != nil {
 		s.serverError(w, r, err)
 		return
 	}
+	fill(&d)
+	p := s.page(r, i18n.T(ctx, "nav.shop"))
+	p.Canonical = "/shop"
+	s.render(w, r, status, views.ShopPage(p, d))
+}
+
+// shopData 是商城里现在能看到的东西，和看的人换得了哪些。
+func (s *Server) shopData(r *http.Request) (views.ShopData, error) {
+	ctx, d := r.Context(), views.ShopData{Have: map[int]bool{}}
+	var err error
+	if d.Rows, err = s.svc.ShopItems(ctx, false); err != nil {
+		return d, err
+	}
 	if u := currentUser(ctx); u != nil {
 		if d.Owned, err = s.svc.ShopOwned(ctx, u.ID); err != nil {
-			s.serverError(w, r, err)
-			return
+			return d, err
 		}
 		mine, err := s.svc.UserBadges(ctx, u.ID)
 		if err != nil {
-			s.serverError(w, r, err)
-			return
+			return d, err
 		}
 		for _, row := range d.Rows {
 			for _, b := range mine {
@@ -114,10 +127,7 @@ func (s *Server) renderShop(w http.ResponseWriter, r *http.Request, status int, 
 			d.Reason = i18n.T(ctx, "shop.verify")
 		}
 	}
-	fill(&d)
-	p := s.page(r, i18n.T(ctx, "nav.shop"))
-	p.Canonical = "/shop"
-	s.render(w, r, status, views.ShopPage(p, d))
+	return d, nil
 }
 
 // shopBuy 换一件 POST /shop/{id}。换好了去"我换过的"，兑换码在那里。
@@ -134,7 +144,7 @@ func (s *Server) shopBuy(w http.ResponseWriter, r *http.Request) {
 	u, input := currentUser(ctx), r.PostFormValue("input")
 	o, err := s.svc.BuyShopItem(ctx, u, id, input, r.PostFormValue("key"))
 	if err == nil {
-		s.log.Info("会员在商城换了东西", "user", u.Username, "order", o.ID, "item", o.Name, "price", o.Price)
+		s.log.Info("用户在商城换了东西", "user", u.Username, "order", o.ID, "item", o.Name, "price", o.Price)
 		redirect(w, r, "/shop/orders?ok="+strconv.Itoa(o.ID)+"#o"+strconv.Itoa(o.ID))
 		return
 	}
@@ -151,6 +161,8 @@ func (s *Server) shopBuy(w http.ResponseWriter, r *http.Request) {
 		msg = i18n.T(ctx, "shop.err_have")
 	case errors.Is(err, forum.ErrShopLevel):
 		msg = i18n.T(ctx, "shop.err_level")
+	case errors.Is(err, forum.ErrVIPEnough):
+		msg = i18n.T(ctx, "vip.err_enough")
 	case errors.Is(err, forum.ErrCoins):
 		msg = i18n.T(ctx, "tip.poor")
 	default:
@@ -228,7 +240,7 @@ func shopInput(r *http.Request) forum.ShopInput {
 	}
 	in := forum.ShopInput{
 		Kind: r.PostFormValue("kind"), Name: r.PostFormValue("name"), About: r.PostFormValue("about"), Ask: r.PostFormValue("ask"),
-		Badge: num("badge", 0), Price: num("price", 0), Stock: num("stock", -1), PerUser: num("per_user", 0), MinLevel: num("min_level", 0),
+		Badge: num("badge", 0), Days: num("days", 0), Price: num("price", 0), Stock: num("stock", -1), PerUser: num("per_user", 0), MinLevel: num("min_level", 0),
 		Codes: r.PostFormValue("codes"),
 	}
 	if in.Stock == -1 && strings.TrimSpace(r.PostFormValue("stock")) != "" {
@@ -319,7 +331,7 @@ func (s *Server) shopOrdersAdmin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renderShopOrders(w http.ResponseWriter, r *http.Request, status int, fill func(*views.ShopOrdersData)) {
-	w.Header().Set("Cache-Control", "no-store") // 有兑换码和会员填的地址
+	w.Header().Set("Cache-Control", "no-store") // 有兑换码和别人填的地址
 	ctx, q := r.Context(), r.URL.Query()
 	d := views.ShopOrdersData{Page: max(atoi(q.Get("page"), 1), 1), All: q.Get("all") == "1"}
 	var err error

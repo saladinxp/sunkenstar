@@ -5,13 +5,14 @@ import (
 	"database/sql"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 )
 
 // Stats 是管理页和首页的社区数字，不算已删除的主题和楼层，也不算注销了的人。
-// 谁看都是同一份：登录才能看的版块算进去，只有版主能看的版块不算（别人看不到那里有多少帖子）。
+// 谁看都是同一份：登录才能看的、会员版块算进去，只有版主能看的版块不算（别人看不到那里有多少帖子）。
 type Stats struct {
 	Users, Threads, Posts int
 }
@@ -22,7 +23,13 @@ func (s *Service) Stats(ctx context.Context) (Stats, error) {
 	if err != nil {
 		return st, err
 	}
-	live := append(outside(hiddenIn(bs, &ent.User{})), thread.DeletedAtIsNil())
+	var hidden []int
+	for _, b := range bs {
+		if b.ViewAccess != board.ViewAccessMembers && !IsVIPBoard(b) {
+			hidden = append(hidden, b.ID)
+		}
+	}
+	live := append(outside(hidden), thread.DeletedAtIsNil())
 	if st.Users, err = s.db.User.Query().Where(user.DeletedAtIsNil(), user.Bot(false)).Count(ctx); err != nil {
 		return st, err
 	}

@@ -12,7 +12,7 @@ import (
 	"sunkenstar/internal/web/views"
 )
 
-// ---- 星砂充值（官方插件）：会员 ----
+// ---- 星砂充值（官方插件）：大家用的 ----
 
 // topupBox 是钱包页上"充值"那一块，插件没开时是 nil。
 func (s *Server) topupBox(r *http.Request) (*views.TopupBox, error) {
@@ -57,7 +57,7 @@ func (s *Server) walletTopup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if msg == "" {
-		s.log.Info("会员用了一个充值码", "user", me.Username, "coins", n)
+		s.log.Info("用户用了一个充值码", "user", me.Username, "coins", n)
 		redirect(w, r, "/wallet?ok=topup#topup")
 		return
 	}

@@ -68,6 +68,12 @@ type User struct {
 	Frame string `json:"frame,omitempty"`
 	// Avatar holds the value of the "avatar" field.
 	Avatar string `json:"avatar,omitempty"`
+	// VipUntil holds the value of the "vip_until" field.
+	VipUntil *time.Time `json:"vip_until,omitempty"`
+	// VipStage holds the value of the "vip_stage" field.
+	VipStage int `json:"vip_stage,omitempty"`
+	// VipNote holds the value of the "vip_note" field.
+	VipNote string `json:"vip_note,omitempty"`
 	// DmOpen holds the value of the "dm_open" field.
 	DmOpen bool `json:"dm_open,omitempty"`
 	// NoticeMail holds the value of the "notice_mail" field.
@@ -682,11 +688,11 @@ func (*User) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case user.FieldEmailVerified, user.FieldTitleLocked, user.FieldDmOpen, user.FieldNoticeMail, user.FieldDigestMail, user.FieldBot:
 			values[i] = new(sql.NullBool)
-		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel, user.FieldInviteID:
+		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel, user.FieldVipStage, user.FieldInviteID:
 			values[i] = new(sql.NullInt64)
-		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldFrame, user.FieldAvatar, user.FieldWebauthnID, user.FieldModBoards:
+		case user.FieldUsername, user.FieldUsernameKey, user.FieldEmail, user.FieldPasswordHash, user.FieldRole, user.FieldBio, user.FieldBanKind, user.FieldBanReason, user.FieldTitle, user.FieldCheckinDay, user.FieldFrame, user.FieldAvatar, user.FieldVipNote, user.FieldWebauthnID, user.FieldModBoards:
 			values[i] = new(sql.NullString)
-		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldBanUntil, user.FieldBanAt, user.FieldDeletedAt:
+		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldBanUntil, user.FieldBanAt, user.FieldVipUntil, user.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -857,6 +863,25 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field avatar", values[i])
 			} else if value.Valid {
 				_m.Avatar = value.String
+			}
+		case user.FieldVipUntil:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field vip_until", values[i])
+			} else if value.Valid {
+				_m.VipUntil = new(time.Time)
+				*_m.VipUntil = value.Time
+			}
+		case user.FieldVipStage:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field vip_stage", values[i])
+			} else if value.Valid {
+				_m.VipStage = int(value.Int64)
+			}
+		case user.FieldVipNote:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field vip_note", values[i])
+			} else if value.Valid {
+				_m.VipNote = value.String
 			}
 		case user.FieldDmOpen:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -1286,6 +1311,17 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("avatar=")
 	builder.WriteString(_m.Avatar)
+	builder.WriteString(", ")
+	if v := _m.VipUntil; v != nil {
+		builder.WriteString("vip_until=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("vip_stage=")
+	builder.WriteString(fmt.Sprintf("%v", _m.VipStage))
+	builder.WriteString(", ")
+	builder.WriteString("vip_note=")
+	builder.WriteString(_m.VipNote)
 	builder.WriteString(", ")
 	builder.WriteString("dm_open=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DmOpen))

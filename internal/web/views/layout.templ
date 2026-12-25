@@ -119,6 +119,9 @@ templ Layout(p Page) {
 							if p.Shop {
 								<a href="/shop" class={ templ.KV("on", navKey(p) == "shop") }>{ i18n.T(ctx, "nav.shop") }</a>
 							}
+							if p.VIP {
+								<a href="/vip" class={ templ.KV("on", navKey(p) == "vip") }>{ VIPName(ctx) }</a>
+							}
 							if p.CanMod() {
 								<a href="/admin/reports" class={ templ.KV("on", navKey(p) == "mod") }>
 									{ i18n.T(ctx, "nav.mod") }

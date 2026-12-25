@@ -1,6 +1,7 @@
 package views
 
 import (
+	"cmp"
 	"context"
 	"strconv"
 
@@ -25,7 +26,7 @@ type PluginRow struct {
 	Todo string // 有事等着处理时说一声（翻好的文字）
 }
 
-// ShopData 是会员看的商城。
+// ShopData 是大家看的商城。
 type ShopData struct {
 	Rows  []forum.ShopRow
 	Owned map[int]int // 每一件换过几回
@@ -36,7 +37,10 @@ type ShopData struct {
 	Err    string
 	Input  string
 	Reason string // 现在都换不了的原因（邮箱没验证）
+	Here   string // 这几张卡放在哪一页，登录以后回来；空的是商城
 }
+
+func (d ShopData) here() string { return cmp.Or(d.Here, "/shop") }
 
 // shopLock 是这一件他现在换不了的原因（翻好的文字），换得了时为空。
 func (d ShopData) shopLock(ctx context.Context, u *ent.User, r forum.ShopRow) string {
@@ -65,6 +69,9 @@ func (d ShopData) showPrice(r forum.ShopRow) bool {
 // shopFacts 是名字下面那行小字：还剩几件、每人几件、几级才能换。
 func shopFacts(ctx context.Context, r forum.ShopRow) []string {
 	var out []string
+	if string(r.Kind) == forum.ShopVIP {
+		out = append(out, i18n.T(ctx, "vip.adds", r.Days))
+	}
 	if r.Left > 0 {
 		out = append(out, i18n.T(ctx, "shop.left", r.Left))
 	}
@@ -159,11 +166,11 @@ func (d ShopAdminData) form(r *forum.ShopRow) forum.ShopInput {
 	case d.bad(shopID(r)):
 		return d.In
 	case r == nil:
-		return forum.ShopInput{Kind: forum.ShopKinds[0], Stock: -1}
+		return forum.ShopInput{Kind: forum.ShopKinds[0], Stock: -1, Days: 30}
 	}
 	return forum.ShopInput{
 		Kind: string(r.Kind), Name: r.Name, About: r.About, Ask: r.Ask, Badge: r.ShopItem.Badge,
-		Price: r.Price, Stock: r.Stock, PerUser: r.PerUser, MinLevel: r.MinLevel,
+		Days: r.Days, Price: r.Price, Stock: r.Stock, PerUser: r.PerUser, MinLevel: r.MinLevel,
 	}
 }
 
@@ -206,12 +213,18 @@ func shopAdminFacts(ctx context.Context, r forum.ShopRow) string {
 	switch {
 	case r.Lost:
 		left = i18n.T(ctx, "shop.lost")
+	case r.Asleep:
+		left = i18n.T(ctx, "vip.shop_asleep")
 	case r.Left < 0:
 		left = i18n.T(ctx, "shop.no_limit")
 	case r.Left == 0:
 		left = i18n.T(ctx, "shop.gone")
 	}
-	return i18n.T(ctx, "shop.kind."+string(r.Kind)) + " · " + i18n.T(ctx, "shop.price_n", r.Price) + " · " + left + " · " + i18n.T(ctx, "shop.sold", r.Sold)
+	kind := i18n.T(ctx, "shop.kind."+string(r.Kind))
+	if string(r.Kind) == forum.ShopVIP {
+		kind += " · " + i18n.T(ctx, "vip.adds", r.Days)
+	}
+	return kind + " · " + i18n.T(ctx, "shop.price_n", r.Price) + " · " + left + " · " + i18n.T(ctx, "shop.sold", r.Sold)
 }
 
 // typed 是没换成时填的那段话，再显示一次免得重打。

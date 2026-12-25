@@ -41522,6 +41522,8 @@ type ShopItemMutation struct {
 	about         *string
 	badge         *int
 	addbadge      *int
+	days          *int
+	adddays       *int
 	price         *int
 	addprice      *int
 	stock         *int
@@ -41807,6 +41809,62 @@ func (m *ShopItemMutation) AddedBadge() (r int, exists bool) {
 func (m *ShopItemMutation) ResetBadge() {
 	m.badge = nil
 	m.addbadge = nil
+}
+
+// SetDays sets the "days" field.
+func (m *ShopItemMutation) SetDays(i int) {
+	m.days = &i
+	m.adddays = nil
+}
+
+// Days returns the value of the "days" field in the mutation.
+func (m *ShopItemMutation) Days() (r int, exists bool) {
+	v := m.days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDays returns the old "days" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldDays(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDays is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDays requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDays: %w", err)
+	}
+	return oldValue.Days, nil
+}
+
+// AddDays adds i to the "days" field.
+func (m *ShopItemMutation) AddDays(i int) {
+	if m.adddays != nil {
+		*m.adddays += i
+	} else {
+		m.adddays = &i
+	}
+}
+
+// AddedDays returns the value that was added to the "days" field in this mutation.
+func (m *ShopItemMutation) AddedDays() (r int, exists bool) {
+	v := m.adddays
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDays resets all changes to the "days" field.
+func (m *ShopItemMutation) ResetDays() {
+	m.days = nil
+	m.adddays = nil
 }
 
 // SetPrice sets the "price" field.
@@ -42339,7 +42397,7 @@ func (m *ShopItemMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ShopItemMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.kind != nil {
 		fields = append(fields, shopitem.FieldKind)
 	}
@@ -42351,6 +42409,9 @@ func (m *ShopItemMutation) Fields() []string {
 	}
 	if m.badge != nil {
 		fields = append(fields, shopitem.FieldBadge)
+	}
+	if m.days != nil {
+		fields = append(fields, shopitem.FieldDays)
 	}
 	if m.price != nil {
 		fields = append(fields, shopitem.FieldPrice)
@@ -42392,6 +42453,8 @@ func (m *ShopItemMutation) Field(name string) (ent.Value, bool) {
 		return m.About()
 	case shopitem.FieldBadge:
 		return m.Badge()
+	case shopitem.FieldDays:
+		return m.Days()
 	case shopitem.FieldPrice:
 		return m.Price()
 	case shopitem.FieldStock:
@@ -42425,6 +42488,8 @@ func (m *ShopItemMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldAbout(ctx)
 	case shopitem.FieldBadge:
 		return m.OldBadge(ctx)
+	case shopitem.FieldDays:
+		return m.OldDays(ctx)
 	case shopitem.FieldPrice:
 		return m.OldPrice(ctx)
 	case shopitem.FieldStock:
@@ -42477,6 +42542,13 @@ func (m *ShopItemMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetBadge(v)
+		return nil
+	case shopitem.FieldDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDays(v)
 		return nil
 	case shopitem.FieldPrice:
 		v, ok := value.(int)
@@ -42545,6 +42617,9 @@ func (m *ShopItemMutation) AddedFields() []string {
 	if m.addbadge != nil {
 		fields = append(fields, shopitem.FieldBadge)
 	}
+	if m.adddays != nil {
+		fields = append(fields, shopitem.FieldDays)
+	}
 	if m.addprice != nil {
 		fields = append(fields, shopitem.FieldPrice)
 	}
@@ -42570,6 +42645,8 @@ func (m *ShopItemMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case shopitem.FieldBadge:
 		return m.AddedBadge()
+	case shopitem.FieldDays:
+		return m.AddedDays()
 	case shopitem.FieldPrice:
 		return m.AddedPrice()
 	case shopitem.FieldStock:
@@ -42595,6 +42672,13 @@ func (m *ShopItemMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddBadge(v)
+		return nil
+	case shopitem.FieldDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDays(v)
 		return nil
 	case shopitem.FieldPrice:
 		v, ok := value.(int)
@@ -42669,6 +42753,9 @@ func (m *ShopItemMutation) ResetField(name string) error {
 		return nil
 	case shopitem.FieldBadge:
 		m.ResetBadge()
+		return nil
+	case shopitem.FieldDays:
+		m.ResetDays()
 		return nil
 	case shopitem.FieldPrice:
 		m.ResetPrice()
@@ -42821,6 +42908,8 @@ type ShopOrderMutation struct {
 	addprice      *int
 	badge         *int
 	addbadge      *int
+	days          *int
+	adddays       *int
 	code          *string
 	input         *string
 	status        *shoporder.Status
@@ -43241,6 +43330,62 @@ func (m *ShopOrderMutation) AddedBadge() (r int, exists bool) {
 func (m *ShopOrderMutation) ResetBadge() {
 	m.badge = nil
 	m.addbadge = nil
+}
+
+// SetDays sets the "days" field.
+func (m *ShopOrderMutation) SetDays(i int) {
+	m.days = &i
+	m.adddays = nil
+}
+
+// Days returns the value of the "days" field in the mutation.
+func (m *ShopOrderMutation) Days() (r int, exists bool) {
+	v := m.days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDays returns the old "days" field's value of the ShopOrder entity.
+// If the ShopOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopOrderMutation) OldDays(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDays is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDays requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDays: %w", err)
+	}
+	return oldValue.Days, nil
+}
+
+// AddDays adds i to the "days" field.
+func (m *ShopOrderMutation) AddDays(i int) {
+	if m.adddays != nil {
+		*m.adddays += i
+	} else {
+		m.adddays = &i
+	}
+}
+
+// AddedDays returns the value that was added to the "days" field in this mutation.
+func (m *ShopOrderMutation) AddedDays() (r int, exists bool) {
+	v := m.adddays
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDays resets all changes to the "days" field.
+func (m *ShopOrderMutation) ResetDays() {
+	m.days = nil
+	m.adddays = nil
 }
 
 // SetCode sets the "code" field.
@@ -43666,7 +43811,7 @@ func (m *ShopOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ShopOrderMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.user != nil {
 		fields = append(fields, shoporder.FieldUserID)
 	}
@@ -43687,6 +43832,9 @@ func (m *ShopOrderMutation) Fields() []string {
 	}
 	if m.badge != nil {
 		fields = append(fields, shoporder.FieldBadge)
+	}
+	if m.days != nil {
+		fields = append(fields, shoporder.FieldDays)
 	}
 	if m.code != nil {
 		fields = append(fields, shoporder.FieldCode)
@@ -43734,6 +43882,8 @@ func (m *ShopOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.Price()
 	case shoporder.FieldBadge:
 		return m.Badge()
+	case shoporder.FieldDays:
+		return m.Days()
 	case shoporder.FieldCode:
 		return m.Code()
 	case shoporder.FieldInput:
@@ -43773,6 +43923,8 @@ func (m *ShopOrderMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldPrice(ctx)
 	case shoporder.FieldBadge:
 		return m.OldBadge(ctx)
+	case shoporder.FieldDays:
+		return m.OldDays(ctx)
 	case shoporder.FieldCode:
 		return m.OldCode(ctx)
 	case shoporder.FieldInput:
@@ -43847,6 +43999,13 @@ func (m *ShopOrderMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetBadge(v)
 		return nil
+	case shoporder.FieldDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDays(v)
+		return nil
 	case shoporder.FieldCode:
 		v, ok := value.(string)
 		if !ok {
@@ -43917,6 +44076,9 @@ func (m *ShopOrderMutation) AddedFields() []string {
 	if m.addbadge != nil {
 		fields = append(fields, shoporder.FieldBadge)
 	}
+	if m.adddays != nil {
+		fields = append(fields, shoporder.FieldDays)
+	}
 	if m.addhandled_by != nil {
 		fields = append(fields, shoporder.FieldHandledBy)
 	}
@@ -43932,6 +44094,8 @@ func (m *ShopOrderMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedPrice()
 	case shoporder.FieldBadge:
 		return m.AddedBadge()
+	case shoporder.FieldDays:
+		return m.AddedDays()
 	case shoporder.FieldHandledBy:
 		return m.AddedHandledBy()
 	}
@@ -43956,6 +44120,13 @@ func (m *ShopOrderMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddBadge(v)
+		return nil
+	case shoporder.FieldDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDays(v)
 		return nil
 	case shoporder.FieldHandledBy:
 		v, ok := value.(int)
@@ -44032,6 +44203,9 @@ func (m *ShopOrderMutation) ResetField(name string) error {
 		return nil
 	case shoporder.FieldBadge:
 		m.ResetBadge()
+		return nil
+	case shoporder.FieldDays:
+		m.ResetDays()
 		return nil
 	case shoporder.FieldCode:
 		m.ResetCode()
@@ -54771,6 +54945,10 @@ type UserMutation struct {
 	addcoin_level              *int
 	frame                      *string
 	avatar                     *string
+	vip_until                  *time.Time
+	vip_stage                  *int
+	addvip_stage               *int
+	vip_note                   *string
 	dm_open                    *bool
 	notice_mail                *bool
 	digest_mail                *bool
@@ -56085,6 +56263,147 @@ func (m *UserMutation) OldAvatar(ctx context.Context) (v string, err error) {
 // ResetAvatar resets all changes to the "avatar" field.
 func (m *UserMutation) ResetAvatar() {
 	m.avatar = nil
+}
+
+// SetVipUntil sets the "vip_until" field.
+func (m *UserMutation) SetVipUntil(t time.Time) {
+	m.vip_until = &t
+}
+
+// VipUntil returns the value of the "vip_until" field in the mutation.
+func (m *UserMutation) VipUntil() (r time.Time, exists bool) {
+	v := m.vip_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVipUntil returns the old "vip_until" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldVipUntil(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVipUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVipUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVipUntil: %w", err)
+	}
+	return oldValue.VipUntil, nil
+}
+
+// ClearVipUntil clears the value of the "vip_until" field.
+func (m *UserMutation) ClearVipUntil() {
+	m.vip_until = nil
+	m.clearedFields[user.FieldVipUntil] = struct{}{}
+}
+
+// VipUntilCleared returns if the "vip_until" field was cleared in this mutation.
+func (m *UserMutation) VipUntilCleared() bool {
+	_, ok := m.clearedFields[user.FieldVipUntil]
+	return ok
+}
+
+// ResetVipUntil resets all changes to the "vip_until" field.
+func (m *UserMutation) ResetVipUntil() {
+	m.vip_until = nil
+	delete(m.clearedFields, user.FieldVipUntil)
+}
+
+// SetVipStage sets the "vip_stage" field.
+func (m *UserMutation) SetVipStage(i int) {
+	m.vip_stage = &i
+	m.addvip_stage = nil
+}
+
+// VipStage returns the value of the "vip_stage" field in the mutation.
+func (m *UserMutation) VipStage() (r int, exists bool) {
+	v := m.vip_stage
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVipStage returns the old "vip_stage" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldVipStage(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVipStage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVipStage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVipStage: %w", err)
+	}
+	return oldValue.VipStage, nil
+}
+
+// AddVipStage adds i to the "vip_stage" field.
+func (m *UserMutation) AddVipStage(i int) {
+	if m.addvip_stage != nil {
+		*m.addvip_stage += i
+	} else {
+		m.addvip_stage = &i
+	}
+}
+
+// AddedVipStage returns the value that was added to the "vip_stage" field in this mutation.
+func (m *UserMutation) AddedVipStage() (r int, exists bool) {
+	v := m.addvip_stage
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVipStage resets all changes to the "vip_stage" field.
+func (m *UserMutation) ResetVipStage() {
+	m.vip_stage = nil
+	m.addvip_stage = nil
+}
+
+// SetVipNote sets the "vip_note" field.
+func (m *UserMutation) SetVipNote(s string) {
+	m.vip_note = &s
+}
+
+// VipNote returns the value of the "vip_note" field in the mutation.
+func (m *UserMutation) VipNote() (r string, exists bool) {
+	v := m.vip_note
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVipNote returns the old "vip_note" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldVipNote(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVipNote is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVipNote requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVipNote: %w", err)
+	}
+	return oldValue.VipNote, nil
+}
+
+// ResetVipNote resets all changes to the "vip_note" field.
+func (m *UserMutation) ResetVipNote() {
+	m.vip_note = nil
 }
 
 // SetDmOpen sets the "dm_open" field.
@@ -59245,7 +59564,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 32)
+	fields := make([]string, 0, 35)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -59317,6 +59636,15 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.avatar != nil {
 		fields = append(fields, user.FieldAvatar)
+	}
+	if m.vip_until != nil {
+		fields = append(fields, user.FieldVipUntil)
+	}
+	if m.vip_stage != nil {
+		fields = append(fields, user.FieldVipStage)
+	}
+	if m.vip_note != nil {
+		fields = append(fields, user.FieldVipNote)
 	}
 	if m.dm_open != nil {
 		fields = append(fields, user.FieldDmOpen)
@@ -59398,6 +59726,12 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.Frame()
 	case user.FieldAvatar:
 		return m.Avatar()
+	case user.FieldVipUntil:
+		return m.VipUntil()
+	case user.FieldVipStage:
+		return m.VipStage()
+	case user.FieldVipNote:
+		return m.VipNote()
 	case user.FieldDmOpen:
 		return m.DmOpen()
 	case user.FieldNoticeMail:
@@ -59471,6 +59805,12 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldFrame(ctx)
 	case user.FieldAvatar:
 		return m.OldAvatar(ctx)
+	case user.FieldVipUntil:
+		return m.OldVipUntil(ctx)
+	case user.FieldVipStage:
+		return m.OldVipStage(ctx)
+	case user.FieldVipNote:
+		return m.OldVipNote(ctx)
 	case user.FieldDmOpen:
 		return m.OldDmOpen(ctx)
 	case user.FieldNoticeMail:
@@ -59664,6 +60004,27 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetAvatar(v)
 		return nil
+	case user.FieldVipUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVipUntil(v)
+		return nil
+	case user.FieldVipStage:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVipStage(v)
+		return nil
+	case user.FieldVipNote:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVipNote(v)
+		return nil
 	case user.FieldDmOpen:
 		v, ok := value.(bool)
 		if !ok {
@@ -59746,6 +60107,9 @@ func (m *UserMutation) AddedFields() []string {
 	if m.addcoin_level != nil {
 		fields = append(fields, user.FieldCoinLevel)
 	}
+	if m.addvip_stage != nil {
+		fields = append(fields, user.FieldVipStage)
+	}
 	if m.addinvite_id != nil {
 		fields = append(fields, user.FieldInviteID)
 	}
@@ -59769,6 +60133,8 @@ func (m *UserMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedCoins()
 	case user.FieldCoinLevel:
 		return m.AddedCoinLevel()
+	case user.FieldVipStage:
+		return m.AddedVipStage()
 	case user.FieldInviteID:
 		return m.AddedInviteID()
 	}
@@ -59822,6 +60188,13 @@ func (m *UserMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddCoinLevel(v)
 		return nil
+	case user.FieldVipStage:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVipStage(v)
+		return nil
 	case user.FieldInviteID:
 		v, ok := value.(int)
 		if !ok {
@@ -59851,6 +60224,9 @@ func (m *UserMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(user.FieldEmailVerified) {
 		fields = append(fields, user.FieldEmailVerified)
+	}
+	if m.FieldCleared(user.FieldVipUntil) {
+		fields = append(fields, user.FieldVipUntil)
 	}
 	if m.FieldCleared(user.FieldDigestMail) {
 		fields = append(fields, user.FieldDigestMail)
@@ -59892,6 +60268,9 @@ func (m *UserMutation) ClearField(name string) error {
 		return nil
 	case user.FieldEmailVerified:
 		m.ClearEmailVerified()
+		return nil
+	case user.FieldVipUntil:
+		m.ClearVipUntil()
 		return nil
 	case user.FieldDigestMail:
 		m.ClearDigestMail()
@@ -59984,6 +60363,15 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldAvatar:
 		m.ResetAvatar()
+		return nil
+	case user.FieldVipUntil:
+		m.ResetVipUntil()
+		return nil
+	case user.FieldVipStage:
+		m.ResetVipStage()
+		return nil
+	case user.FieldVipNote:
+		m.ResetVipNote()
 		return nil
 	case user.FieldDmOpen:
 		m.ResetDmOpen()

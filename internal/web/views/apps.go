@@ -117,7 +117,7 @@ type ConnectData struct {
 	Fields [][2]string
 }
 
-// grantCan 是会员同意过让应用做的事，一句话。
+// grantCan 是用户同意过让应用做的事，一句话。
 func grantCan(ctx context.Context, g *ent.AppGrant) string {
 	out := []string{i18n.T(ctx, "grant.profile")}
 	for _, x := range forum.GrantScopes {

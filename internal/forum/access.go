@@ -15,7 +15,8 @@ import (
 
 // 版块权限：每个版块能单独设谁能看、谁能发主题、谁能回帖（楼中楼跟着回帖走）。默认都是所有人。
 //
-//   - 谁能看：所有人、登录的人、只有版主。看不到的版块当作不存在（404），登录就能看的让游客先登录；
+//   - 谁能看：所有人、登录的人、会员、只有版主。看不到的版块当作不存在（404），登录就能看的让游客先登录，
+//     会员版块列得出标题，点进去说"会员才能看"（见 vip.go）；
 //   - 谁能发主题、谁能回帖：所有人、达到门槛的人（等级、注册天数）、只有版主。公告版就是"主题只有版主能发"；
 //   - 版主指管理员、全站版主和这个版块的版块版主，他们在这个版块里什么限制都没有；
 //   - 不是所有人都能看的版块不进订阅、站点地图、排行榜、今日看点和沉星（这些对谁都是同一份），
@@ -32,7 +33,7 @@ var ErrLogin = errors.New("forum: login required")
 
 // 版块权限的选项，后台表单按这个顺序列。
 var (
-	ViewAccesses   = []board.ViewAccess{board.ViewAccessAll, board.ViewAccessMembers, board.ViewAccessStaff}
+	ViewAccesses   = []board.ViewAccess{board.ViewAccessAll, board.ViewAccessMembers, board.ViewAccessVip, board.ViewAccessStaff}
 	ThreadAccesses = []board.ThreadAccess{board.ThreadAccessAll, board.ThreadAccessTrusted, board.ThreadAccessStaff}
 	ReplyAccesses  = []board.ReplyAccess{board.ReplyAccessAll, board.ReplyAccessTrusted, board.ReplyAccessStaff}
 )
@@ -44,6 +45,7 @@ const MaxBoardDays = 3650
 type BoardDenied struct {
 	Reply    bool // 说的是回帖（楼中楼也算），不然是发主题
 	Staff    bool // 只有版主能发；不然是没到下面的门槛
+	VIP      bool // 会员版块，他不是会员（或者到期了）
 	MinLevel int  // 要达到的等级，0 表示不看
 	MinDays  int  // 要注册满的天数，0 表示不看
 	Level    int  // 这个人现在的等级，游客是 0
@@ -61,35 +63,63 @@ func (d *BoardDenied) Error() string {
 	if d.Resting {
 		return "forum: outside posting hours"
 	}
+	if d.VIP {
+		return "forum: only premium members can post in this board"
+	}
 	if d.Staff {
 		return "forum: only moderators can post in this board"
 	}
 	return "forum: below the threshold of this board"
 }
 
-// CanViewBoard 表示 u（游客是 nil）看不看得到版块 b。
-func CanViewBoard(u *ent.User, b *ent.Board) bool {
+// CanViewBoard 表示 u（游客是 nil）在 now 这个时候看不看得到版块 b。会员会到期，所以要看时间。
+func CanViewBoard(u *ent.User, b *ent.Board, now time.Time) bool {
 	switch b.ViewAccess {
 	case board.ViewAccessAll:
 		return true
 	case board.ViewAccessMembers:
 		return u != nil
+	case board.ViewAccessVip:
+		if IsVIP(u, now) {
+			return true
+		}
 	}
 	return CanModerateBoard(u, b.ID)
 }
 
-// BoardPublic 表示谁都能看这个版块（游客也行）：能进订阅、站点地图这些对谁都一样的地方。
-func BoardPublic(b *ent.Board) bool { return b != nil && CanViewBoard(nil, b) }
+// CanView 表示 u（游客是 nil）现在看不看得到版块 b。
+func (s *Service) CanView(u *ent.User, b *ent.Board) bool { return CanViewBoard(u, b, s.Now()) }
 
-// viewErr 是看不到版块 b 时该返回的错误，看得到时是 nil。
-func viewErr(u *ent.User, b *ent.Board) error {
+// BoardPublic 表示谁都能看这个版块（游客也行）：能进订阅、站点地图这些对谁都一样的地方。
+func BoardPublic(b *ent.Board) bool { return b != nil && b.ViewAccess == board.ViewAccessAll }
+
+// viewErr 是看不到版块 b 时该返回的错误，看得到时是 nil。会员版块返回 *VIPError。
+func (s *Service) viewErr(u *ent.User, b *ent.Board) error {
 	switch {
-	case CanViewBoard(u, b):
+	case s.CanView(u, b):
 		return nil
 	case u == nil && b.ViewAccess == board.ViewAccessMembers:
 		return ErrLogin
+	case IsVIPBoard(b):
+		return &VIPError{Board: b}
 	}
 	return ErrNotFound
+}
+
+// threadErr 和 viewErr 一样，看的是主题 t（带着版块）。自己在会员版块里开的主题，会员到期以后也看得到。
+func (s *Service) threadErr(u *ent.User, t *ent.Thread) error {
+	b := t.Edges.Board
+	if IsVIPBoard(b) && u != nil && t.AuthorID == u.ID {
+		return nil
+	}
+	err := s.viewErr(u, b)
+	if v, ok := err.(*VIPError); ok {
+		if t.DeletedAt != nil {
+			return ErrNotFound // 列表里已经没有了，标题也不能再露出来
+		}
+		v.Thread = t
+	}
+	return err
 }
 
 // ThreadDenied 说明 u 现在为什么不能在版块 b 发主题，能发时返回 nil。游客按没到门槛算。
@@ -111,10 +141,13 @@ func (s *Service) ReplyDenied(u *ent.User, b *ent.Board, site HoursSettings) *Bo
 
 // CanMoveTo 表示 u 能把主题移到版块 b：看得到，也能在那里发主题。移动不算发言，不看发言时段。
 func (s *Service) CanMoveTo(u *ent.User, b *ent.Board) bool {
-	return CanViewBoard(u, b) && s.ThreadDenied(u, b, anyTime) == nil
+	return s.CanView(u, b) && s.ThreadDenied(u, b, anyTime) == nil
 }
 
 func (s *Service) denied(u *ent.User, b *ent.Board, access string, reply bool) *BoardDenied {
+	if IsVIPBoard(b) && !s.CanView(u, b) {
+		return &BoardDenied{Reply: reply, VIP: true}
+	}
 	if access == string(board.ThreadAccessAll) || CanModerateBoard(u, b.ID) {
 		return nil
 	}
@@ -134,26 +167,26 @@ func (s *Service) denied(u *ent.User, b *ent.Board, access string, reply bool) *
 	return d
 }
 
-// BoardFor 按路径查版块给 u 看。看不到时返回 ErrLogin 或 ErrNotFound。
+// BoardFor 按路径查版块给 u 看。看不到时返回 ErrLogin、ErrNotFound 或者 *VIPError（带着版块）。
 func (s *Service) BoardFor(ctx context.Context, slug string, u *ent.User) (*ent.Board, error) {
 	b, err := s.BoardBySlug(ctx, slug)
 	if err != nil {
 		return nil, err
 	}
-	if err := viewErr(u, b); err != nil {
+	if err := s.viewErr(u, b); err != nil {
 		return nil, err
 	}
 	return b, nil
 }
 
-// BoardsFor 是导航里给 u 列出来的版块：看得到的，加上登录以后就能看的（游客点了会让他登录）。
+// BoardsFor 是导航里给 u 列出来的版块：看得到的，加上登录以后就能看的（游客点了会让他登录）和会员版块。
 // 只有版主能看的版块，别人连名字都看不到。
 func (s *Service) BoardsFor(ctx context.Context, u *ent.User) ([]*ent.Board, error) {
 	bs, err := s.Boards(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(bs, func(b *ent.Board) bool { return errors.Is(viewErr(u, b), ErrNotFound) }), nil
+	return slices.DeleteFunc(bs, func(b *ent.Board) bool { return s.viewErr(u, b) == ErrNotFound }), nil
 }
 
 // ViewableBoards 是 u 现在就能看的版块（搜索的版块下拉框、把主题移到哪里用）。
@@ -162,40 +195,60 @@ func (s *Service) ViewableBoards(ctx context.Context, u *ent.User) ([]*ent.Board
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(bs, func(b *ent.Board) bool { return !CanViewBoard(u, b) }), nil
+	return slices.DeleteFunc(bs, func(b *ent.Board) bool { return !s.CanView(u, b) }), nil
 }
 
 // hiddenFrom 是 viewer（用户 ID，游客是 0）看不到的版块。大多数站一个受限的版块都没有，这时只查一次。
 func (s *Service) hiddenFrom(ctx context.Context, viewer int) ([]int, error) {
+	bs, err := s.hiddenBoards(ctx, viewer)
+	var ids []int
+	for _, b := range bs {
+		ids = append(ids, b.ID)
+	}
+	return ids, err
+}
+
+// hiddenBoards 和 hiddenFrom 一样，返回的是版块（只带着 ID 和谁能看）。
+func (s *Service) hiddenBoards(ctx context.Context, viewer int) ([]*ent.Board, error) {
 	bs, err := s.restrictedBoards(ctx)
 	if err != nil || len(bs) == 0 {
 		return nil, err
 	}
 	var u *ent.User
 	if viewer > 0 {
-		u, err = s.db.User.Query().Where(user.ID(viewer)).Select(user.FieldID, user.FieldRole, user.FieldModBoards).Only(ctx)
+		u, err = s.db.User.Query().Where(user.ID(viewer)).Select(viewerFields...).Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			return nil, err
 		}
 	}
-	return hiddenIn(bs, u), nil
+	return slices.DeleteFunc(bs, func(b *ent.Board) bool { return s.CanView(u, b) }), nil
+}
+
+// viewerFields 是看一个人看得到哪些版块要用的几列。
+var viewerFields = []string{user.FieldID, user.FieldRole, user.FieldModBoards, user.FieldVipUntil, user.FieldDeletedAt}
+
+// ownScope 是 viewer 看自己发过的东西时的条件：看得到的版块里的，加上自己在会员版块里开的主题（到期了也打得开，见 threadErr）。
+func (s *Service) ownScope(ctx context.Context, viewer int) ([]predicate.Thread, error) {
+	bs, err := s.hiddenBoards(ctx, viewer)
+	if err != nil {
+		return nil, err
+	}
+	var ids, vip []int
+	for _, b := range bs {
+		if ids = append(ids, b.ID); IsVIPBoard(b) {
+			vip = append(vip, b.ID)
+		}
+	}
+	if len(vip) == 0 {
+		return outside(ids), nil
+	}
+	return []predicate.Thread{thread.Or(thread.BoardIDNotIn(ids...), thread.And(thread.BoardIDIn(vip...), thread.AuthorID(viewer)))}, nil
 }
 
 // restrictedBoards 是不是谁都能看的版块，只带着 ID 和谁能看。
 func (s *Service) restrictedBoards(ctx context.Context) ([]*ent.Board, error) {
 	return s.db.Board.Query().Where(board.ViewAccessNEQ(board.ViewAccessAll)).
 		Select(board.FieldID, board.FieldViewAccess).All(ctx)
-}
-
-// hiddenIn 是 bs 里 u 看不到的版块的 ID。
-func hiddenIn(bs []*ent.Board, u *ent.User) []int {
-	var ids []int
-	for _, b := range bs {
-		if !CanViewBoard(u, b) {
-			ids = append(ids, b.ID)
-		}
-	}
-	return ids
 }
 
 // outside 是"不在这些版块里"的主题条件，一个版块都没有时没有条件。
@@ -206,9 +259,9 @@ func outside(boards []int) []predicate.Thread {
 	return []predicate.Thread{thread.BoardIDNotIn(boards...)}
 }
 
-// seeThread 检查 u 看不看得到主题 t 所在的版块，看不到时返回 ErrLogin 或 ErrNotFound（当作没有这个主题）。
+// seeThread 检查 u 看不看得到主题 t，看不到时返回 ErrLogin、*VIPError 或 ErrNotFound（当作没有这个主题）。
 // 顺便把版块装进 t.Edges.Board。c 是要用的客户端，在事务里传事务的。
-func seeThread(ctx context.Context, c *ent.Client, u *ent.User, t *ent.Thread) error {
+func (s *Service) seeThread(ctx context.Context, c *ent.Client, u *ent.User, t *ent.Thread) error {
 	if t.Edges.Board == nil {
 		b, err := c.Board.Get(ctx, t.BoardID)
 		if err != nil {
@@ -216,7 +269,7 @@ func seeThread(ctx context.Context, c *ent.Client, u *ent.User, t *ent.Thread) e
 		}
 		t.Edges.Board = b
 	}
-	return viewErr(u, t.Edges.Board)
+	return s.threadErr(u, t)
 }
 
 // replyAllowed 检查 u 现在能不能在主题 t 里回帖、发楼中楼：主题锁没锁，版块让不让，是不是发言时段。
@@ -240,7 +293,7 @@ func (s *Service) threadBoard(ctx context.Context, c *ent.Client, u *ent.User, b
 	if err != nil {
 		return nil, err
 	}
-	if !CanViewBoard(u, b) {
+	if !s.CanView(u, b) && !IsVIPBoard(b) { // 会员版块大家都看得到名字，下面会说清楚为什么
 		return nil, FormError{"board": "err.board_missing"}
 	}
 	if d := s.ThreadDenied(u, b, site); d != nil {
@@ -250,7 +303,7 @@ func (s *Service) threadBoard(ctx context.Context, c *ent.Client, u *ent.User, b
 }
 
 // dropHidden 从通知名单里去掉看不到版块 boardID 的人。登录就能看的版块不用管：收通知的都是有账号的人。
-func dropHidden(ctx context.Context, tx *ent.Tx, boardID int, to recipients) error {
+func (s *Service) dropHidden(ctx context.Context, tx *ent.Tx, boardID int, to recipients) error {
 	if len(to) == 0 {
 		return nil
 	}
@@ -258,7 +311,7 @@ func dropHidden(ctx context.Context, tx *ent.Tx, boardID int, to recipients) err
 	if err != nil {
 		return err
 	}
-	if b.ViewAccess != board.ViewAccessStaff {
+	if b.ViewAccess == board.ViewAccessAll || b.ViewAccess == board.ViewAccessMembers {
 		return nil
 	}
 	ids := make([]int, 0, len(to))
@@ -267,12 +320,12 @@ func dropHidden(ctx context.Context, tx *ent.Tx, boardID int, to recipients) err
 	}
 	slices.Sort(ids)
 	for part := range slices.Chunk(ids, notifyChunk) {
-		us, err := tx.User.Query().Where(user.IDIn(part...)).Select(user.FieldID, user.FieldRole, user.FieldModBoards).All(ctx)
+		us, err := tx.User.Query().Where(user.IDIn(part...)).Select(viewerFields...).All(ctx)
 		if err != nil {
 			return err
 		}
 		for _, u := range us {
-			if !CanViewBoard(u, b) {
+			if !s.CanView(u, b) {
 				delete(to, u.ID)
 			}
 		}

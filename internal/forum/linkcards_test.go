@@ -17,7 +17,7 @@ func TestLinkCards(t *testing.T) {
 			t.Fatalf("新装的站默认开着：%v %v", on, err)
 		}
 		if err := s.SetLinkCards(ctx, r.cat, false); !errors.Is(err, forum.ErrForbidden) {
-			t.Fatalf("会员改了站长的开关：%v", err)
+			t.Fatalf("用户改了站长的开关：%v", err)
 		}
 		if err := s.SetLinkCards(ctx, r.boss, false); err != nil {
 			t.Fatal(err)

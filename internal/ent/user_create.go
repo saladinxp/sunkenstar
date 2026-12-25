@@ -369,6 +369,48 @@ func (_c *UserCreate) SetNillableAvatar(v *string) *UserCreate {
 	return _c
 }
 
+// SetVipUntil sets the "vip_until" field.
+func (_c *UserCreate) SetVipUntil(v time.Time) *UserCreate {
+	_c.mutation.SetVipUntil(v)
+	return _c
+}
+
+// SetNillableVipUntil sets the "vip_until" field if the given value is not nil.
+func (_c *UserCreate) SetNillableVipUntil(v *time.Time) *UserCreate {
+	if v != nil {
+		_c.SetVipUntil(*v)
+	}
+	return _c
+}
+
+// SetVipStage sets the "vip_stage" field.
+func (_c *UserCreate) SetVipStage(v int) *UserCreate {
+	_c.mutation.SetVipStage(v)
+	return _c
+}
+
+// SetNillableVipStage sets the "vip_stage" field if the given value is not nil.
+func (_c *UserCreate) SetNillableVipStage(v *int) *UserCreate {
+	if v != nil {
+		_c.SetVipStage(*v)
+	}
+	return _c
+}
+
+// SetVipNote sets the "vip_note" field.
+func (_c *UserCreate) SetVipNote(v string) *UserCreate {
+	_c.mutation.SetVipNote(v)
+	return _c
+}
+
+// SetNillableVipNote sets the "vip_note" field if the given value is not nil.
+func (_c *UserCreate) SetNillableVipNote(v *string) *UserCreate {
+	if v != nil {
+		_c.SetVipNote(*v)
+	}
+	return _c
+}
+
 // SetDmOpen sets the "dm_open" field.
 func (_c *UserCreate) SetDmOpen(v bool) *UserCreate {
 	_c.mutation.SetDmOpen(v)
@@ -1368,6 +1410,14 @@ func (_c *UserCreate) defaults() {
 		v := user.DefaultAvatar
 		_c.mutation.SetAvatar(v)
 	}
+	if _, ok := _c.mutation.VipStage(); !ok {
+		v := user.DefaultVipStage
+		_c.mutation.SetVipStage(v)
+	}
+	if _, ok := _c.mutation.VipNote(); !ok {
+		v := user.DefaultVipNote
+		_c.mutation.SetVipNote(v)
+	}
 	if _, ok := _c.mutation.DmOpen(); !ok {
 		v := user.DefaultDmOpen
 		_c.mutation.SetDmOpen(v)
@@ -1498,6 +1548,17 @@ func (_c *UserCreate) check() error {
 	if v, ok := _c.mutation.Avatar(); ok {
 		if err := user.AvatarValidator(v); err != nil {
 			return &ValidationError{Name: "avatar", err: fmt.Errorf(`ent: validator failed for field "User.avatar": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.VipStage(); !ok {
+		return &ValidationError{Name: "vip_stage", err: errors.New(`ent: missing required field "User.vip_stage"`)}
+	}
+	if _, ok := _c.mutation.VipNote(); !ok {
+		return &ValidationError{Name: "vip_note", err: errors.New(`ent: missing required field "User.vip_note"`)}
+	}
+	if v, ok := _c.mutation.VipNote(); ok {
+		if err := user.VipNoteValidator(v); err != nil {
+			return &ValidationError{Name: "vip_note", err: fmt.Errorf(`ent: validator failed for field "User.vip_note": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.DmOpen(); !ok {
@@ -1644,6 +1705,18 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Avatar(); ok {
 		_spec.SetField(user.FieldAvatar, field.TypeString, value)
 		_node.Avatar = value
+	}
+	if value, ok := _c.mutation.VipUntil(); ok {
+		_spec.SetField(user.FieldVipUntil, field.TypeTime, value)
+		_node.VipUntil = &value
+	}
+	if value, ok := _c.mutation.VipStage(); ok {
+		_spec.SetField(user.FieldVipStage, field.TypeInt, value)
+		_node.VipStage = value
+	}
+	if value, ok := _c.mutation.VipNote(); ok {
+		_spec.SetField(user.FieldVipNote, field.TypeString, value)
+		_node.VipNote = value
 	}
 	if value, ok := _c.mutation.DmOpen(); ok {
 		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)
@@ -2903,6 +2976,54 @@ func (u *UserUpsert) UpdateAvatar() *UserUpsert {
 	return u
 }
 
+// SetVipUntil sets the "vip_until" field.
+func (u *UserUpsert) SetVipUntil(v time.Time) *UserUpsert {
+	u.Set(user.FieldVipUntil, v)
+	return u
+}
+
+// UpdateVipUntil sets the "vip_until" field to the value that was provided on create.
+func (u *UserUpsert) UpdateVipUntil() *UserUpsert {
+	u.SetExcluded(user.FieldVipUntil)
+	return u
+}
+
+// ClearVipUntil clears the value of the "vip_until" field.
+func (u *UserUpsert) ClearVipUntil() *UserUpsert {
+	u.SetNull(user.FieldVipUntil)
+	return u
+}
+
+// SetVipStage sets the "vip_stage" field.
+func (u *UserUpsert) SetVipStage(v int) *UserUpsert {
+	u.Set(user.FieldVipStage, v)
+	return u
+}
+
+// UpdateVipStage sets the "vip_stage" field to the value that was provided on create.
+func (u *UserUpsert) UpdateVipStage() *UserUpsert {
+	u.SetExcluded(user.FieldVipStage)
+	return u
+}
+
+// AddVipStage adds v to the "vip_stage" field.
+func (u *UserUpsert) AddVipStage(v int) *UserUpsert {
+	u.Add(user.FieldVipStage, v)
+	return u
+}
+
+// SetVipNote sets the "vip_note" field.
+func (u *UserUpsert) SetVipNote(v string) *UserUpsert {
+	u.Set(user.FieldVipNote, v)
+	return u
+}
+
+// UpdateVipNote sets the "vip_note" field to the value that was provided on create.
+func (u *UserUpsert) UpdateVipNote() *UserUpsert {
+	u.SetExcluded(user.FieldVipNote)
+	return u
+}
+
 // SetDmOpen sets the "dm_open" field.
 func (u *UserUpsert) SetDmOpen(v bool) *UserUpsert {
 	u.Set(user.FieldDmOpen, v)
@@ -3470,6 +3591,62 @@ func (u *UserUpsertOne) SetAvatar(v string) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateAvatar() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateAvatar()
+	})
+}
+
+// SetVipUntil sets the "vip_until" field.
+func (u *UserUpsertOne) SetVipUntil(v time.Time) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetVipUntil(v)
+	})
+}
+
+// UpdateVipUntil sets the "vip_until" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateVipUntil() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateVipUntil()
+	})
+}
+
+// ClearVipUntil clears the value of the "vip_until" field.
+func (u *UserUpsertOne) ClearVipUntil() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearVipUntil()
+	})
+}
+
+// SetVipStage sets the "vip_stage" field.
+func (u *UserUpsertOne) SetVipStage(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetVipStage(v)
+	})
+}
+
+// AddVipStage adds v to the "vip_stage" field.
+func (u *UserUpsertOne) AddVipStage(v int) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.AddVipStage(v)
+	})
+}
+
+// UpdateVipStage sets the "vip_stage" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateVipStage() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateVipStage()
+	})
+}
+
+// SetVipNote sets the "vip_note" field.
+func (u *UserUpsertOne) SetVipNote(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetVipNote(v)
+	})
+}
+
+// UpdateVipNote sets the "vip_note" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateVipNote() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateVipNote()
 	})
 }
 
@@ -4227,6 +4404,62 @@ func (u *UserUpsertBulk) SetAvatar(v string) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateAvatar() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateAvatar()
+	})
+}
+
+// SetVipUntil sets the "vip_until" field.
+func (u *UserUpsertBulk) SetVipUntil(v time.Time) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetVipUntil(v)
+	})
+}
+
+// UpdateVipUntil sets the "vip_until" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateVipUntil() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateVipUntil()
+	})
+}
+
+// ClearVipUntil clears the value of the "vip_until" field.
+func (u *UserUpsertBulk) ClearVipUntil() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearVipUntil()
+	})
+}
+
+// SetVipStage sets the "vip_stage" field.
+func (u *UserUpsertBulk) SetVipStage(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetVipStage(v)
+	})
+}
+
+// AddVipStage adds v to the "vip_stage" field.
+func (u *UserUpsertBulk) AddVipStage(v int) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.AddVipStage(v)
+	})
+}
+
+// UpdateVipStage sets the "vip_stage" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateVipStage() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateVipStage()
+	})
+}
+
+// SetVipNote sets the "vip_note" field.
+func (u *UserUpsertBulk) SetVipNote(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetVipNote(v)
+	})
+}
+
+// UpdateVipNote sets the "vip_note" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateVipNote() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateVipNote()
 	})
 }
 

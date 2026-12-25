@@ -19,11 +19,12 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// 星砂商城（官方插件，默认关闭）：管理员上架东西，会员拿星砂换。三种东西：
+// 星砂商城（官方插件，默认关闭）：管理员上架东西，大家拿星砂换。四种东西：
 //
 //   - 本站的勋章：换到马上戴上；
 //   - 兑换码：先贴进来一批，一人发一个，发完就没了；
-//   - 要管理员动手的：寄东西、改头衔……会员换的时候能填一句话，管理员处理完写一句回复，铃铛会响。
+//   - 要管理员动手的：寄东西、改头衔……换的时候能填一句话，管理员处理完写一句回复，铃铛会响；
+//   - 会员：换到马上开通几天，没到期再换就往后加（要打开"会员"插件，见 vip.go）。
 //
 // 扣星砂、减库存、发东西在一个事务里，不会扣了没给，也不会多卖。
 
@@ -32,7 +33,7 @@ const (
 	MaxShopName   = 30
 	MaxShopAbout  = 200
 	MaxShopAsk    = 60
-	MaxShopText   = 200 // 会员填的、管理员回的最多多少个字
+	MaxShopText   = 200 // 换的人填的、管理员回的最多多少个字
 	MaxShopPrice  = 1000000
 	MaxShopStock  = 100000
 	MaxShopPaste  = 1000 // 一次最多贴几个码
@@ -41,15 +42,16 @@ const (
 	maxShopKey    = 40
 )
 
-// 三种东西，和表里的 kind 一样。
+// 几种东西，和表里的 kind 一样。
 const (
 	ShopBadge  = "badge"
 	ShopCodes  = "code"
 	ShopManual = "manual"
+	ShopVIP    = "vip"
 )
 
 // ShopKinds 是上架时选的先后。
-var ShopKinds = []string{ShopManual, ShopCodes, ShopBadge}
+var ShopKinds = []string{ShopManual, ShopCodes, ShopBadge, ShopVIP}
 
 var (
 	ErrShopGone  = errors.New("forum: shop item sold out")
@@ -62,8 +64,9 @@ var (
 // ShopInput 是上架、改一件时填的。Kind 只有上架时看。
 type ShopInput struct {
 	Kind, Name, About string
-	Ask               string // manual：让会员填什么，空的是不用填
+	Ask               string // manual：让人填什么，空的是不用填
 	Badge             int
+	Days              int // vip：开通几天
 	Price             int
 	Stock             int // -1 是不限；兑换码不看它
 	PerUser, MinLevel int
@@ -77,10 +80,11 @@ type ShopRow struct {
 	Waiting int   // 有几单等着处理
 	Emblem  Badge // 是勋章时
 	Lost    bool  // 勋章被删了，换不了
+	Asleep  bool  // 是会员，可是"会员"插件没开，换不了
 }
 
-// CanSell 表示现在换得到：没下架、还有、勋章还在。
-func (r ShopRow) CanSell() bool { return !r.Off && !r.Lost && r.Left != 0 }
+// CanSell 表示现在换得到：没下架、还有、勋章还在、插件开着。
+func (r ShopRow) CanSell() bool { return !r.Off && !r.Lost && !r.Asleep && r.Left != 0 }
 
 func withN(key string, n int) string { return i18n.With(key, strconv.Itoa(n)) }
 
@@ -135,11 +139,18 @@ func shopCodes(text string) ([]string, string) {
 	return out, ""
 }
 
-// ShopItems 列出商城里的东西：便宜的在前，换完了的、下架的排后面。all 连下架的也列（后台用）。
+// ShopItems 列出商城里的东西：便宜的在前，换完了的、下架的排后面。all 连下架的、因为插件没开换不了的也列（后台用）。
 func (s *Service) ShopItems(ctx context.Context, all bool) ([]ShopRow, error) {
+	vip, err := s.PluginOn(ctx, PluginVIP)
+	if err != nil {
+		return nil, err
+	}
 	q := s.db.ShopItem.Query()
 	if !all {
 		q.Where(shopitem.Off(false))
+		if !vip {
+			q.Where(shopitem.KindNEQ(shopitem.KindVip))
+		}
 	}
 	items, err := q.Order(ent.Asc(shopitem.FieldPrice, shopitem.FieldID)).All(ctx)
 	if err != nil || len(items) == 0 {
@@ -185,6 +196,8 @@ func (s *Service) ShopItems(ctx context.Context, all bool) ([]ShopRow, error) {
 		case shopitem.KindBadge:
 			b, ok := badges[it.Badge]
 			r.Emblem, r.Lost = b, !ok
+		case shopitem.KindVip:
+			r.Asleep = !vip
 		}
 		out[i] = r
 	}
@@ -241,17 +254,22 @@ func (s *Service) SaveShopItem(ctx context.Context, actor *ent.User, id int, in 
 		} else if err != nil {
 			return err
 		}
+		if kind != ShopVIP {
+			in.Days = 0
+		} else if bad := vipDays(in.Days); bad != "" {
+			return FormError{"days": bad}
+		}
 		if kind == ShopCodes {
 			in.Stock = -1
 		} else {
 			codes = nil
 		}
 		if id == 0 {
-			it, err = tx.ShopItem.Create().SetKind(shopitem.Kind(kind)).SetName(in.Name).SetAbout(in.About).SetBadge(in.Badge).
+			it, err = tx.ShopItem.Create().SetKind(shopitem.Kind(kind)).SetName(in.Name).SetAbout(in.About).SetBadge(in.Badge).SetDays(in.Days).
 				SetPrice(in.Price).SetStock(in.Stock).SetPerUser(in.PerUser).SetMinLevel(in.MinLevel).SetAsk(in.Ask).
 				SetCreatedAt(s.Now()).Save(ctx)
 		} else {
-			it, err = tx.ShopItem.UpdateOneID(id).SetName(in.Name).SetAbout(in.About).SetBadge(in.Badge).
+			it, err = tx.ShopItem.UpdateOneID(id).SetName(in.Name).SetAbout(in.About).SetBadge(in.Badge).SetDays(in.Days).
 				SetPrice(in.Price).SetStock(in.Stock).SetPerUser(in.PerUser).SetMinLevel(in.MinLevel).SetAsk(in.Ask).
 				Save(ctx)
 		}
@@ -347,7 +365,7 @@ func (s *Service) DeleteShopItem(ctx context.Context, actor *ent.User, id int) (
 }
 
 // BuyShopItem 拿星砂换一件，返回这一单（兑换码在里面）。key 是那个"确定"按钮带的，同一个 key 再来一次给的还是原来那一单。
-// 错误：ErrShopGone 换完了、ErrShopLimit 换够了、ErrShopHave 已经有这枚勋章、ErrShopLevel 等级不够、ErrCoins 星砂不够。
+// 错误：ErrShopGone 换完了、ErrShopLimit 换够了、ErrShopHave 已经有这枚勋章、ErrShopLevel 等级不够、ErrCoins 星砂不够、ErrVIPEnough 会员已经够长了。
 func (s *Service) BuyShopItem(ctx context.Context, u *ent.User, id int, input, key string) (*ent.ShopOrder, error) {
 	if u == nil {
 		return nil, ErrForbidden
@@ -364,10 +382,14 @@ func (s *Service) BuyShopItem(ctx context.Context, u *ent.User, id int, input, k
 	if utf8.RuneCountInString(input) > MaxShopText {
 		return nil, FormError{"input": withN("err.shop_long", MaxShopText)}
 	}
+	vip, err := s.PluginOn(ctx, PluginVIP)
+	if err != nil {
+		return nil, err
+	}
 	var o *ent.ShopOrder
-	coins := u.Coins
+	coins, until := u.Coins, u.VipUntil
 	// 先锁这一件，再锁人（见 locks.go）：两个人抢最后一件时一个一个来。
-	err := s.tx(ctx, func(tx *ent.Tx) error {
+	err = s.tx(ctx, func(tx *ent.Tx) error {
 		it, err := s.lockShopItem(ctx, tx, id)
 		if err != nil {
 			return err
@@ -379,7 +401,7 @@ func (s *Service) BuyShopItem(ctx context.Context, u *ent.User, id int, input, k
 		if err == nil || !ent.IsNotFound(err) {
 			return err // 连点了两下：上一下已经换好了
 		}
-		if it.Off {
+		if it.Off || it.Kind == shopitem.KindVip && !vip {
 			return ErrNotFound
 		}
 		cur, err := tx.User.Get(ctx, u.ID)
@@ -438,6 +460,12 @@ func (s *Service) BuyShopItem(ctx context.Context, u *ent.User, id int, input, k
 				return err
 			}
 			code = c.Code
+		case shopitem.KindVip:
+			to, err := s.extendVIP(ctx, tx, cur, it.Days, "", now)
+			if err != nil {
+				return err
+			}
+			until = &to
 		default:
 			status = shoporder.StatusWait
 		}
@@ -455,7 +483,7 @@ func (s *Service) BuyShopItem(ctx context.Context, u *ent.User, id int, input, k
 			return err
 		}
 		o, err = tx.ShopOrder.Create().SetUserID(u.ID).SetItemID(id).SetKey(key).SetKind(shoporder.Kind(it.Kind)).
-			SetName(it.Name).SetPrice(it.Price).SetBadge(it.Badge).SetCode(code).SetInput(input).SetStatus(status).
+			SetName(it.Name).SetPrice(it.Price).SetBadge(it.Badge).SetDays(it.Days).SetCode(code).SetInput(input).SetStatus(status).
 			SetCreatedAt(now).Save(ctx)
 		if err != nil {
 			return err
@@ -466,11 +494,11 @@ func (s *Service) BuyShopItem(ctx context.Context, u *ent.User, id int, input, k
 	if err != nil {
 		return nil, err
 	}
-	u.Coins = coins
+	u.Coins, u.VipUntil = coins, until
 	return o, nil
 }
 
-// shopText 收拾会员填的、管理员回的一段话：留着换行，去掉看不见的控制字符。
+// shopText 收拾换的人填的、管理员回的一段话：留着换行，去掉看不见的控制字符。
 func shopText(v string) string {
 	v = strings.ToValidUTF8(strings.ReplaceAll(v, "\r\n", "\n"), "")
 	return strings.TrimSpace(strings.Map(func(r rune) rune {
@@ -481,7 +509,7 @@ func shopText(v string) string {
 	}, v))
 }
 
-// FinishShopOrder 把等处理的一单标成处理好了，reply 是告诉会员的一句话（快递单号、怎么用），会响他的铃铛。
+// FinishShopOrder 把等处理的一单标成处理好了，reply 是告诉他的一句话（快递单号、怎么用），会响他的铃铛。
 func (s *Service) FinishShopOrder(ctx context.Context, actor *ent.User, id int, reply string) (*ent.ShopOrder, error) {
 	return s.closeShopOrder(ctx, actor, id, reply, func(ctx context.Context, tx *ent.Tx, o *ent.ShopOrder) error {
 		if o.Status != shoporder.StatusWait {
@@ -491,7 +519,7 @@ func (s *Service) FinishShopOrder(ctx context.Context, actor *ent.User, id int, 
 	})
 }
 
-// RefundShopOrder 退掉一单：星砂还给他，库存加回去，勋章收回来。兑换码他已经看到了，不放回去再发给别人。
+// RefundShopOrder 退掉一单：星砂还给他，库存加回去，勋章收回来，会员减掉那几天。兑换码他已经看到了，不放回去再发给别人。
 func (s *Service) RefundShopOrder(ctx context.Context, actor *ent.User, id int, reply string) (*ent.ShopOrder, error) {
 	return s.closeShopOrder(ctx, actor, id, reply, func(ctx context.Context, tx *ent.Tx, o *ent.ShopOrder) error {
 		if o.Status == shoporder.StatusRefunded {
@@ -506,6 +534,11 @@ func (s *Service) RefundShopOrder(ctx context.Context, actor *ent.User, id int, 
 		if o.Kind == shoporder.KindBadge {
 			_, err := tx.UserBadge.Delete().Where(userbadge.UserID(o.UserID), userbadge.Badge(siteBadge(&ent.SiteBadge{ID: o.Badge}).Key)).Exec(ctx)
 			if err != nil {
+				return err
+			}
+		}
+		if o.Kind == shoporder.KindVip {
+			if err := s.shortenVIP(ctx, tx, o.UserID, o.Days, s.Now()); err != nil {
 				return err
 			}
 		}
@@ -614,7 +647,7 @@ func (s *Service) ShopWaiting(ctx context.Context) (int, error) {
 	return s.db.ShopOrder.Query().Where(shoporder.StatusEQ(shoporder.StatusWait)).Count(ctx)
 }
 
-// UnseenShopOrders 是处理完了、会员还没看过的几单，算进铃铛。商城关了也照样告诉他。
+// UnseenShopOrders 是处理完了、本人还没看过的几单，算进铃铛。商城关了也照样告诉他。
 func (s *Service) UnseenShopOrders(ctx context.Context, userID int) ([]*ent.ShopOrder, error) {
 	return s.db.ShopOrder.Query().Where(shoporder.UserID(userID), shoporder.Unseen(true)).Order(ent.Desc(shoporder.FieldHandledAt)).Limit(ShopOrderPage).All(ctx)
 }

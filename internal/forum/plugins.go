@@ -19,10 +19,11 @@ import (
 const (
 	PluginShop  = "shop"  // 星砂商城（见 shop.go）
 	PluginTopup = "topup" // 星砂充值：星砂可以买（见 topup.go）
+	PluginVIP   = "vip"   // 会员：会员版块和名字旁边的标志（见 vip.go）
 )
 
 // Plugins 是全部官方插件，后台按这个顺序列。
-var Plugins = []string{PluginShop, PluginTopup}
+var Plugins = []string{PluginShop, PluginTopup, PluginVIP}
 
 const pluginKey = "plugin." // 后面跟代号，值是 "1" 就是开着
 

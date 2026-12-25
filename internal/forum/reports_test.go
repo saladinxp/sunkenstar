@@ -369,7 +369,7 @@ func TestReportPage(t *testing.T) {
 		check(1, 1, 3, ids[0], ids[3])
 		check(3, 2, 3, ids[2])
 		if _, _, _, err := s.ReportPage(ctx, alice, 1, 2); !errors.Is(err, forum.ErrForbidden) {
-			t.Fatalf("普通会员看队列：%v", err)
+			t.Fatalf("普通用户看队列：%v", err)
 		}
 	})
 }

@@ -29,6 +29,8 @@ const (
 	FieldPrice = "price"
 	// FieldBadge holds the string denoting the badge field in the database.
 	FieldBadge = "badge"
+	// FieldDays holds the string denoting the days field in the database.
+	FieldDays = "days"
 	// FieldCode holds the string denoting the code field in the database.
 	FieldCode = "code"
 	// FieldInput holds the string denoting the input field in the database.
@@ -77,6 +79,7 @@ var Columns = []string{
 	FieldName,
 	FieldPrice,
 	FieldBadge,
+	FieldDays,
 	FieldCode,
 	FieldInput,
 	FieldStatus,
@@ -104,6 +107,8 @@ var (
 	NameValidator func(string) error
 	// DefaultBadge holds the default value on creation for the "badge" field.
 	DefaultBadge int
+	// DefaultDays holds the default value on creation for the "days" field.
+	DefaultDays int
 	// DefaultCode holds the default value on creation for the "code" field.
 	DefaultCode string
 	// CodeValidator is a validator for the "code" field. It is called by the builders before save.
@@ -130,6 +135,7 @@ const (
 	KindBadge  Kind = "badge"
 	KindCode   Kind = "code"
 	KindManual Kind = "manual"
+	KindVip    Kind = "vip"
 )
 
 func (k Kind) String() string {
@@ -139,7 +145,7 @@ func (k Kind) String() string {
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
 func KindValidator(k Kind) error {
 	switch k {
-	case KindBadge, KindCode, KindManual:
+	case KindBadge, KindCode, KindManual, KindVip:
 		return nil
 	default:
 		return fmt.Errorf("shoporder: invalid enum value for kind field: %q", k)
@@ -214,6 +220,11 @@ func ByPrice(opts ...sql.OrderTermOption) OrderOption {
 // ByBadge orders the results by the badge field.
 func ByBadge(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBadge, opts...).ToFunc()
+}
+
+// ByDays orders the results by the days field.
+func ByDays(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDays, opts...).ToFunc()
 }
 
 // ByCode orders the results by the code field.

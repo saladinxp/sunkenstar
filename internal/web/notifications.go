@@ -37,6 +37,11 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 		d.Push = n == 0
 	}
 	if d.Page == 1 {
+		d.VIP = views.VIPNoteText(ctx, u)
+		if err := s.svc.MarkVIPSeen(ctx, u); err != nil && !errors.Is(err, db.ErrFrozen) {
+			s.serverError(w, r, err)
+			return
+		}
 		bs, err := s.svc.RecentBadges(ctx, u.ID, newBadgesMax)
 		if err != nil {
 			s.serverError(w, r, err)

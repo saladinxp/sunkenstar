@@ -233,7 +233,7 @@ func TestPush(t *testing.T) {
 	}
 	pushPost(e, cat, "on", phone.json())
 	if res, _ := e.do(cat, "POST", "/admin/mail/push", url.Values{}, nil); res.StatusCode < 400 {
-		t.Fatalf("会员改了后台的开关：%d", res.StatusCode)
+		t.Fatalf("用户改了后台的开关：%d", res.StatusCode)
 	}
 	if res, html := e.do(boss, "POST", "/admin/mail/push", url.Values{}, nil); res.StatusCode != 200 || !strings.Contains(html, "存好了，已经生效") {
 		t.Fatalf("%d", res.StatusCode)

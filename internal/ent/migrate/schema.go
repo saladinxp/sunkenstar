@@ -420,7 +420,7 @@ var (
 		{Name: "anonymous", Type: field.TypeBool, Default: false},
 		{Name: "help", Type: field.TypeBool, Default: false},
 		{Name: "reply_to_view", Type: field.TypeBool, Default: false},
-		{Name: "view_access", Type: field.TypeEnum, Enums: []string{"all", "members", "staff"}, Default: "all"},
+		{Name: "view_access", Type: field.TypeEnum, Enums: []string{"all", "members", "vip", "staff"}, Default: "all"},
 		{Name: "thread_access", Type: field.TypeEnum, Enums: []string{"all", "trusted", "staff"}, Default: "all"},
 		{Name: "reply_access", Type: field.TypeEnum, Enums: []string{"all", "trusted", "staff"}, Default: "all"},
 		{Name: "min_level", Type: field.TypeInt, Default: 0},
@@ -1196,7 +1196,7 @@ var (
 	// ModLogsColumns holds the columns for the "mod_logs" table.
 	ModLogsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop", "thread_tag", "user_avatar", "user_avatar_off", "user_add", "user_email", "badge_give", "badge_take", "post_move", "thread_merge", "thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock", "pics_off", "pics_on"}},
+		{Name: "action", Type: field.TypeEnum, Enums: []string{"thread_pin", "thread_unpin", "thread_lock", "thread_unlock", "thread_move", "thread_delete", "thread_restore", "thread_edit", "post_delete", "post_restore", "post_edit", "user_role", "user_mute", "user_ban", "user_unban", "user_purge", "report_dismiss", "user_reset_link", "user_verify", "comment_delete", "user_title", "poll_close", "user_coins", "user_2fa_off", "wager_close", "wager_settle", "wager_void", "board_mod_add", "board_mod_remove", "thread_feature", "thread_unfeature", "review_approve", "review_reject", "help_open", "help_accept", "help_close", "help_drop", "thread_tag", "user_avatar", "user_avatar_off", "user_add", "user_email", "badge_give", "badge_take", "post_move", "thread_merge", "thread_slow", "thread_slow_off", "thread_timer", "thread_timer_off", "thread_auto_lock", "thread_auto_unlock", "pics_off", "pics_on", "vip_give", "vip_take"}},
 		{Name: "thread_id", Type: field.TypeInt, Nullable: true},
 		{Name: "floor", Type: field.TypeInt, Nullable: true},
 		{Name: "target_user_id", Type: field.TypeInt, Nullable: true},
@@ -1842,10 +1842,11 @@ var (
 	// ShopItemsColumns holds the columns for the "shop_items" table.
 	ShopItemsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"badge", "code", "manual"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"badge", "code", "manual", "vip"}},
 		{Name: "name", Type: field.TypeString, Size: 180},
 		{Name: "about", Type: field.TypeString, Size: 1200, Default: ""},
 		{Name: "badge", Type: field.TypeInt, Default: 0},
+		{Name: "days", Type: field.TypeInt, Default: 0},
 		{Name: "price", Type: field.TypeInt, Default: 0},
 		{Name: "stock", Type: field.TypeInt, Default: -1},
 		{Name: "per_user", Type: field.TypeInt, Default: 0},
@@ -1865,10 +1866,11 @@ var (
 	ShopOrdersColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "key", Type: field.TypeString, Size: 40},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"badge", "code", "manual"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"badge", "code", "manual", "vip"}},
 		{Name: "name", Type: field.TypeString, Size: 180},
 		{Name: "price", Type: field.TypeInt},
 		{Name: "badge", Type: field.TypeInt, Default: 0},
+		{Name: "days", Type: field.TypeInt, Default: 0},
 		{Name: "code", Type: field.TypeString, Size: 800, Default: ""},
 		{Name: "input", Type: field.TypeString, Size: 1200, Default: ""},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"wait", "done", "refunded"}, Default: "done"},
@@ -1888,13 +1890,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "shop_orders_shop_items_orders",
-				Columns:    []*schema.Column{ShopOrdersColumns[14]},
+				Columns:    []*schema.Column{ShopOrdersColumns[15]},
 				RefColumns: []*schema.Column{ShopItemsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "shop_orders_users_shop_orders",
-				Columns:    []*schema.Column{ShopOrdersColumns[15]},
+				Columns:    []*schema.Column{ShopOrdersColumns[16]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1903,17 +1905,17 @@ var (
 			{
 				Name:    "shoporder_user_id_key",
 				Unique:  true,
-				Columns: []*schema.Column{ShopOrdersColumns[15], ShopOrdersColumns[1]},
+				Columns: []*schema.Column{ShopOrdersColumns[16], ShopOrdersColumns[1]},
 			},
 			{
 				Name:    "shoporder_status_id",
 				Unique:  false,
-				Columns: []*schema.Column{ShopOrdersColumns[8], ShopOrdersColumns[0]},
+				Columns: []*schema.Column{ShopOrdersColumns[9], ShopOrdersColumns[0]},
 			},
 			{
 				Name:    "shoporder_item_id",
 				Unique:  false,
-				Columns: []*schema.Column{ShopOrdersColumns[14]},
+				Columns: []*schema.Column{ShopOrdersColumns[15]},
 			},
 		},
 	}
@@ -2453,6 +2455,9 @@ var (
 		{Name: "coin_level", Type: field.TypeInt, Default: 1},
 		{Name: "frame", Type: field.TypeString, Size: 40, Default: ""},
 		{Name: "avatar", Type: field.TypeString, Size: 1024, Default: ""},
+		{Name: "vip_until", Type: field.TypeTime, Nullable: true},
+		{Name: "vip_stage", Type: field.TypeInt, Default: 0},
+		{Name: "vip_note", Type: field.TypeString, Size: 10, Default: ""},
 		{Name: "dm_open", Type: field.TypeBool, Default: true},
 		{Name: "notice_mail", Type: field.TypeBool, Default: true},
 		{Name: "digest_mail", Type: field.TypeBool, Nullable: true},
@@ -2471,17 +2476,22 @@ var (
 			{
 				Name:    "user_invite_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[30]},
+				Columns: []*schema.Column{UsersColumns[33]},
 			},
 			{
 				Name:    "user_mod_boards",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[29]},
+				Columns: []*schema.Column{UsersColumns[32]},
 			},
 			{
 				Name:    "user_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{UsersColumns[1]},
+			},
+			{
+				Name:    "user_vip_until",
+				Unique:  false,
+				Columns: []*schema.Column{UsersColumns[25]},
 			},
 		},
 	}

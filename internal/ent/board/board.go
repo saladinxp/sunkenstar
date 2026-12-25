@@ -168,6 +168,7 @@ const DefaultViewAccess = ViewAccessAll
 const (
 	ViewAccessAll     ViewAccess = "all"
 	ViewAccessMembers ViewAccess = "members"
+	ViewAccessVip     ViewAccess = "vip"
 	ViewAccessStaff   ViewAccess = "staff"
 )
 
@@ -178,7 +179,7 @@ func (va ViewAccess) String() string {
 // ViewAccessValidator is a validator for the "view_access" field enum values. It is called by the builders before save.
 func ViewAccessValidator(va ViewAccess) error {
 	switch va {
-	case ViewAccessAll, ViewAccessMembers, ViewAccessStaff:
+	case ViewAccessAll, ViewAccessMembers, ViewAccessVip, ViewAccessStaff:
 		return nil
 	default:
 		return fmt.Errorf("board: invalid enum value for view_access field: %q", va)

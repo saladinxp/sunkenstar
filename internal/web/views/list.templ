@@ -48,6 +48,9 @@ templ museList(p Page, d ListData) {
 		<section class="m-main">
 			if d.Board != nil {
 				@BoardHero(d.Board, d.Mods, d.Denied, d.postURL())
+				if d.Locked {
+					@vipLockBar(p)
+				}
 			} else {
 				@todayStrip(p, d.Today)
 				@museSecHead(d)
@@ -334,6 +337,9 @@ templ nanoList(p Page, d ListData) {
 	@todayStrip(p, d.Today)
 	if d.Board != nil {
 		@BoardHero(d.Board, d.Mods, d.Denied, d.postURL())
+		if d.Locked {
+			@vipLockBar(p)
+		}
 	}
 	<div class={ "n-dir", templ.KV("n-dir-board", d.Board != nil) }>
 		if d.Board == nil {
@@ -478,6 +484,12 @@ templ cleanList(p Page, d ListData) {
 						<span class="side-name">{ i18n.T(ctx, "nav.shop") }</span>
 					</a>
 				}
+				if p.VIP {
+					<a href="/vip">
+						@pluginIcon(forum.PluginVIP, "17")
+						<span class="side-name">{ VIPName(ctx) }</span>
+					</a>
+				}
 			</nav>
 			@label("sidebar.boards", "BOARDS")
 			<nav class="side-nav">
@@ -501,6 +513,9 @@ templ cleanList(p Page, d ListData) {
 			@todayStrip(p, d.Today)
 			if d.Board != nil {
 				@BoardHero(d.Board, d.Mods, d.Denied, "")
+				if d.Locked {
+					@vipLockBar(p)
+				}
 			}
 			<nav class="board-strip">
 				<a href="/" class={ templ.KV("on", d.Board == nil) }>{ i18n.T(ctx, "board.all") }</a>
@@ -620,6 +635,9 @@ templ tideList(p Page, d ListData) {
 							@boardModsLine(d.Mods)
 						</div>
 					</header>
+					if d.Locked {
+						@vipLockBar(p)
+					}
 				}
 				<div class="tide-head">
 					<nav class="tide-tabs">
@@ -676,6 +694,12 @@ templ tideList(p Page, d ListData) {
 						<a href="/shop">
 							@pluginIcon(forum.PluginShop, "17")
 							<span class="tb-name">{ i18n.T(ctx, "nav.shop") }</span>
+						</a>
+					}
+					if p.VIP {
+						<a href="/vip">
+							@pluginIcon(forum.PluginVIP, "17")
+							<span class="tb-name">{ VIPName(ctx) }</span>
 						</a>
 					}
 					for _, g := range d.groups() {
@@ -815,7 +839,7 @@ templ videoTag(t *ent.Thread) {
 templ videoThumb(t *ent.Thread) {
 	if hasCover(t) {
 		<a class="v-thumb" href={ openURL(ctx, t) } tabindex="-1" aria-hidden="true">
-			<img src={ t.VideoThumb } alt="" loading="lazy" decoding="async"/>
+			<img src={ threadPic(t, t.VideoThumb) } alt="" loading="lazy" decoding="async"/>
 			if d := video.FormatDuration(t.VideoDuration); d != "" {
 				<span class="v-dur">{ d }</span>
 			} else {
@@ -828,7 +852,7 @@ templ videoThumb(t *ent.Thread) {
 // imageThumb 是纳米卡片里 1 楼图片的缩略图，点了进帖子。不止一张图时右下角写着一共几张。
 templ imageThumb(t *ent.Thread) {
 	<a class="v-thumb" href={ openURL(ctx, t) } tabindex="-1" aria-hidden="true">
-		<img src={ t.ImageThumb } alt="" loading="lazy" decoding="async"/>
+		<img src={ threadPic(t, t.ImageThumb) } alt="" loading="lazy" decoding="async"/>
 		if t.ImageCount > 1 {
 			<span class="v-dur v-dur-pics">
 				<svg viewBox="0 0 12 12" width="10" height="10" focusable="false"><path d="M3.5 1.2h7.3v7.3M1.2 3.5h7.3v7.3H1.2z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"></path></svg>

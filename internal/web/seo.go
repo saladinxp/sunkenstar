@@ -164,12 +164,18 @@ func (s *Server) siteFeed(w http.ResponseWriter, r *http.Request) {
 	s.serveXML(w, r, "application/atom+xml; charset=utf-8", a, a.Modified, 5*time.Minute)
 }
 
+// noFeed 表示那里要登录、要会员才能看：订阅阅读器登录不了，当作没有。
+func noFeed(err error) bool {
+	var gate *forum.VIPError
+	return errors.Is(err, forum.ErrLogin) || errors.As(err, &gate)
+}
+
 func (s *Server) boardFeed(w http.ResponseWriter, r *http.Request) {
 	r = s.feedCtx(r)
 	ctx := r.Context()
 	b, err := s.svc.BoardFor(ctx, r.PathValue("slug"), nil)
-	if errors.Is(err, forum.ErrLogin) {
-		err = forum.ErrNotFound // 订阅阅读器登录不了：登录可见的版块没有订阅
+	if noFeed(err) {
+		err = forum.ErrNotFound
 	}
 	if err != nil {
 		s.handleErr(w, r, err)
@@ -195,7 +201,7 @@ func (s *Server) threadFeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t, err := s.svc.ThreadFor(ctx, id, nil) // 按游客看：删掉的、不是谁都能看的一律当作没有
-	if errors.Is(err, forum.ErrLogin) {
+	if noFeed(err) {
 		err = forum.ErrNotFound
 	}
 	if err != nil {

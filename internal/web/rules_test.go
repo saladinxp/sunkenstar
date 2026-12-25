@@ -153,7 +153,7 @@ func TestIPBanPage(t *testing.T) {
 		t.Fatal("别的 IP 不受影响", res.StatusCode)
 	}
 	if res, _ = e.do(alice, "GET", "/", nil, from("198.51.100.7")); res.StatusCode != http.StatusForbidden {
-		t.Fatal("登录了的会员也打不开", res.StatusCode)
+		t.Fatal("登录了的用户也打不开", res.StatusCode)
 	}
 	if res, _ = e.do(admin, "GET", "/", nil, from("198.51.100.7")); res.StatusCode != http.StatusOK {
 		t.Fatal("管理员不受限制", res.StatusCode)

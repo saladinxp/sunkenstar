@@ -11,15 +11,15 @@ import (
 	"sunkenstar/internal/forum"
 )
 
-// 只有外接应用能做的事（见 forum.CreateApp）：查会员、加减星砂、发勋章、发通知、禁言。API 令牌勾不到这些。
+// 只有外接应用能做的事（见 forum.CreateApp）：查用户、加减星砂、发勋章、发通知、禁言。API 令牌勾不到这些。
 //
-// 还是故意没有的：密码、邮箱（会员登录应用时自己同意给看的除外）、封禁、站点设置、备份和升级。
+// 还是故意没有的：密码、邮箱（用户登录应用时自己同意给看的除外）、封禁、站点设置、备份和升级。
 
 var (
-	pMember = apiParam{name: "member_id", kind: kindInt, required: true, doc: bi{"会员编号：登录时 userinfo 里的 id，或者 find_member 查到的", "Member ID, from id in userinfo or from find_member"}}
+	pMember = apiParam{name: "member_id", kind: kindInt, required: true, doc: bi{"用户编号：登录时 userinfo 里的 id，或者 find_member 查到的", "Member ID, from id in userinfo or from find_member"}}
 	pBadge  = apiParam{name: "badge_id", kind: kindInt, required: true, doc: bi{"勋章编号，见 list_badges", "Badge ID, from list_badges"}}
 	pKey    = apiParam{name: "key", kind: kindString, required: true, doc: bi{"这一笔的编号，比如你的订单号，最多 64 个英文字符，不能有空格。同一个编号只算一次：没收到回应时原样再发一遍，不会多扣", "Your own ID for this entry, such as an order number: up to 64 printable ASCII characters, no spaces. Each key counts once, so if you get no answer, send the same request again"}}
-	pWhy    = apiParam{name: "reason", kind: kindString, required: true, doc: bi{"原因，会员在星砂流水里看得到，最多 100 个字", "Reason, shown in the member's stardust history, up to 100 characters"}}
+	pWhy    = apiParam{name: "reason", kind: kindString, required: true, doc: bi{"原因，用户在星砂流水里看得到，最多 100 个字", "Reason, shown in the member's stardust history, up to 100 characters"}}
 )
 
 // muteDurations 是应用能禁言多久。没有永久：那是管理员的事。
@@ -30,8 +30,8 @@ func init() { apiOps = append(apiOps, memberOps...) }
 var memberOps = []apiOp{
 	{
 		name: "find_member", method: http.MethodGet, path: "/members", scopes: []string{forum.ScopeMembers},
-		doc:    bi{"按名字找会员，要写全名，不分大小写。", "Find a member by full name, case-insensitive."},
-		params: []apiParam{{name: "name", kind: kindString, required: true, doc: bi{"会员的名字", "Member name"}}},
+		doc:    bi{"按名字找用户，要写全名，不分大小写。", "Find a member by full name, case-insensitive."},
+		params: []apiParam{{name: "name", kind: kindString, required: true, doc: bi{"用户的名字", "Member name"}}},
 		run: func(s *Server, c *apiCall) (any, error) {
 			u, err := s.svc.UserByName(c.ctx, c.str("name"))
 			if err != nil {
@@ -45,7 +45,7 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "get_member", method: http.MethodGet, path: "/members/{member_id}", scopes: []string{forum.ScopeMembers},
-		doc:    bi{"看一个会员的公开资料：名字、头像、等级、头衔、身份、注册时间，还有他同意过让你做什么（allowed）。", "A member's public profile: name, avatar, level, title, role, join date, and what they have allowed your app to do (allowed)."},
+		doc:    bi{"看一个用户的公开资料：名字、头像、等级、头衔、身份、注册时间，还有他同意过让你做什么（allowed）。", "A member's public profile: name, avatar, level, title, role, join date, and what they have allowed your app to do (allowed)."},
 		params: []apiParam{pMember},
 		run: func(s *Server, c *apiCall) (any, error) {
 			u, err := s.svc.Member(c.ctx, c.num("member_id", 0))
@@ -57,7 +57,7 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "change_coins", method: http.MethodPost, path: "/members/{member_id}/coins", scopes: []string{forum.ScopeCoins},
-		doc: bi{"加（正数）或者扣（负数）星砂。扣的时候要会员登录过你的应用、同意了这一项，余额不够就一点也不扣。加的时候每天有上限，在后台设。", "Add (positive) or take (negative) stardust. Taking requires that the member has signed in to your app and allowed it, and fails without taking anything if they don't have enough. Adding is limited per day by the admin."},
+		doc: bi{"加（正数）或者扣（负数）星砂。扣的时候要用户登录过你的应用、同意了这一项，余额不够就一点也不扣。加的时候每天有上限，在后台设。", "Add (positive) or take (negative) stardust. Taking requires that the member has signed in to your app and allowed it, and fails without taking anything if they don't have enough. Adding is limited per day by the admin."},
 		params: []apiParam{
 			pMember,
 			{name: "amount", kind: kindInt, required: true, doc: bi{"多少，不能是 0；负数是扣", "How much, not 0; negative takes"}},
@@ -100,7 +100,7 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "give_badge", method: http.MethodPost, path: "/members/{member_id}/badges", scopes: []string{forum.ScopeBadges},
-		doc:    bi{"给会员发一枚勋章，他会收到通知。已经有了的再发一次没有影响。", "Give a member a badge; they are notified. Giving one they already have does nothing."},
+		doc:    bi{"给用户发一枚勋章，他会收到通知。已经有了的再发一次没有影响。", "Give a member a badge; they are notified. Giving one they already have does nothing."},
 		params: []apiParam{pMember, pBadge},
 		run:    func(s *Server, c *apiCall) (any, error) { return apiBadge(s, c, true) },
 	},
@@ -112,7 +112,7 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "notify_member", method: http.MethodPost, path: "/members/{member_id}/notifications", scopes: []string{forum.ScopeNotify},
-		doc: bi{"给会员发一条通知，出现在他的铃铛里，写着是你的应用发的。要他登录过你的应用、同意了这一项；一个人一天最多 10 条。", "Send a member a notification. It shows under their bell with your app's name. They must have signed in to your app and allowed it; up to 10 a day per member."},
+		doc: bi{"给用户发一条通知，出现在他的铃铛里，写着是你的应用发的。要他登录过你的应用、同意了这一项；一个人一天最多 10 条。", "Send a member a notification. It shows under their bell with your app's name. They must have signed in to your app and allowed it; up to 10 a day per member."},
 		params: []apiParam{
 			pMember,
 			{name: "text", kind: kindString, required: true, doc: bi{"内容，纯文字，最多 200 个字", "Plain text, up to 200 characters"}},
@@ -192,7 +192,7 @@ func coinOf(x *ent.AppCoin, again bool) coinJSON {
 	return coinJSON{ID: x.ID, Member: x.UserID, Amount: x.Amount, Balance: x.Balance, Key: x.Key, CreatedAt: x.CreatedAt, Again: again}
 }
 
-// appMember 是应用看到的会员：公开资料，加上他同意过什么。
+// appMember 是应用看到的用户：公开资料，加上他同意过什么。
 func (s *Server) appMember(c *apiCall, u *ent.User) (any, error) {
 	g, err := s.svc.Grant(c.ctx, u.ID, c.app.ID)
 	if err != nil {

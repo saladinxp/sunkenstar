@@ -81,7 +81,7 @@ func (s *Service) SetWatch(ctx context.Context, u *ent.User, threadID int, on bo
 			return err
 		})
 	}
-	if err := seeThread(ctx, s.db, u, t); err != nil {
+	if err := s.seeThread(ctx, s.db, u, t); err != nil {
 		return err
 	}
 	if t.DeletedAt != nil {

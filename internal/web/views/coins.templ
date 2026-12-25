@@ -114,6 +114,9 @@ templ WalletPage(p Page, d WalletData) {
 					if p.Shop {
 						<a href="/shop" class="link-btn">{ i18n.T(ctx, "shop.go") }</a>
 					}
+					if p.VIP {
+						<a href="/vip" class="link-btn">{ VIPName(ctx) }</a>
+					}
 				</p>
 				<div class="wallet-earn">
 					<h2>{ i18n.T(ctx, "wallet.earn") }</h2>

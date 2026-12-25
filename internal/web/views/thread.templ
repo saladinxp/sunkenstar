@@ -245,9 +245,9 @@ templ videoHero(d ThreadData) {
 		<figure class={ "video-hero", "tv-" + string(v.Site), templ.KV("video-hero-tall", v.Tall) }>
 			<div class="vh-stage">
 				if v.Tall && d.Thread.VideoCover != "" {
-					<img class="video-hero-bg" src={ d.Thread.VideoCover } alt="" aria-hidden="true" decoding="async"/>
+					<img class="video-hero-bg" src={ threadPic(d.Thread, d.Thread.VideoCover) } alt="" aria-hidden="true" decoding="async"/>
 				}
-				@templ.Raw(markdown.VideoPosterHTML(v, d.Thread.VideoCover))
+				@templ.Raw(markdown.VideoPosterHTML(v, threadPic(d.Thread, d.Thread.VideoCover)))
 			</div>
 			<figcaption class="vh-bar">
 				<div class="vh-text">

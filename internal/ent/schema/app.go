@@ -8,7 +8,7 @@ import (
 	"entgo.io/ent/schema/index"
 )
 
-// App 是站长接上的一个外部程序：商城、抽奖、同步机器人。它在外面跑，只能靠一把密钥调用接口、让会员用论坛账号登录它，
+// App 是站长接上的一个外部程序：商城、抽奖、同步机器人。它在外面跑，只能靠一把密钥调用接口、让用户用论坛账号登录它，
 // 碰不到数据库。能做什么、每天最多加多少星砂，都是站长定的（见 forum/apps.go）。
 // 密钥只在生成时显示一次，库里只存 SHA-256；作废以后 key_hash 换成一个对不上任何密钥的值，tail 是空的，换一把就能接着用。
 type App struct{ ent.Schema }
@@ -18,7 +18,7 @@ func (App) Fields() []ent.Field {
 		field.Int("user_id"),                         // 管它的管理员，密钥是谁生成的就是谁
 		field.Int("poster_id").Optional().Nillable(), // 勾了发帖时，用哪个机器人账号发
 		field.String("name").MaxLen(120).NotEmpty(),
-		field.String("about").MaxLen(300).Default(""), // 会员点同意之前看到的一句话
+		field.String("about").MaxLen(300).Default(""), // 用户点同意之前看到的一句话
 		field.String("home_url").MaxLen(500).NotEmpty(),
 		field.String("callbacks").MaxLen(2600).Default(""), // 登录完跳回哪些地址，一行一个；空的是不能用论坛账号登录
 		field.String("client_id").MaxLen(40).NotEmpty().Unique().Immutable(),
@@ -44,7 +44,7 @@ func (App) Edges() []ent.Edge {
 	}
 }
 
-// AppGrant 是一个会员同意了用论坛账号登录这个应用，scopes 是他同意的另外几样（扣星砂、发通知、看邮箱）。
+// AppGrant 是一个用户同意了用论坛账号登录这个应用，scopes 是他同意的另外几样（扣星砂、发通知、看邮箱）。
 // 应用后来多要了一样，下次登录要重新问；他在设置里取消，这一行就删掉。
 type AppGrant struct{ ent.Schema }
 
@@ -73,7 +73,7 @@ func (AppGrant) Indexes() []ent.Index {
 }
 
 // AppCoin 是应用加减的一笔星砂。key 是应用给这一笔起的名字：同一个 key 再来一次不重复算，原样说上次的结果。
-// 会员看的流水照样写在 coin_logs 里，和这一行在同一个事务。
+// 用户看的流水照样写在 coin_logs 里，和这一行在同一个事务。
 type AppCoin struct{ ent.Schema }
 
 func (AppCoin) Fields() []ent.Field {
@@ -103,7 +103,7 @@ func (AppCoin) Indexes() []ent.Index {
 	}
 }
 
-// AppNote 是应用发给会员的一条通知。它和帖子没有关系，所以不放在 notifications 里（那里一条对着一层楼）。
+// AppNote 是应用发给用户的一条通知。它和帖子没有关系，所以不放在 notifications 里（那里一条对着一层楼）。
 type AppNote struct{ ent.Schema }
 
 func (AppNote) Fields() []ent.Field {

@@ -113,9 +113,9 @@ func (c LinkCard) html(u string) string {
 
 // InsideCard 是站内一个主题的卡片：标题、在哪个版块、有几条回复。floor 不是 0、1 时写上是几楼。
 func InsideCard(ctx context.Context, t *ent.Thread, floor int) LinkCard {
-	c := LinkCard{Title: t.Title, Inside: true, Image: t.ImageThumb}
+	c := LinkCard{Title: t.Title, Inside: true, Image: threadPic(t, t.ImageThumb)}
 	if c.Image == "" {
-		c.Image = t.VideoThumb
+		c.Image = threadPic(t, t.VideoThumb)
 	}
 	var at []string
 	if t.Edges.Board != nil {

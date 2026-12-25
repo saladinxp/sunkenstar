@@ -165,6 +165,21 @@ func Avatar(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldAvatar, v))
 }
 
+// VipUntil applies equality check predicate on the "vip_until" field. It's identical to VipUntilEQ.
+func VipUntil(v time.Time) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldVipUntil, v))
+}
+
+// VipStage applies equality check predicate on the "vip_stage" field. It's identical to VipStageEQ.
+func VipStage(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldVipStage, v))
+}
+
+// VipNote applies equality check predicate on the "vip_note" field. It's identical to VipNoteEQ.
+func VipNote(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldVipNote, v))
+}
+
 // DmOpen applies equality check predicate on the "dm_open" field. It's identical to DmOpenEQ.
 func DmOpen(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldDmOpen, v))
@@ -1363,6 +1378,161 @@ func AvatarEqualFold(v string) predicate.User {
 // AvatarContainsFold applies the ContainsFold predicate on the "avatar" field.
 func AvatarContainsFold(v string) predicate.User {
 	return predicate.User(sql.FieldContainsFold(FieldAvatar, v))
+}
+
+// VipUntilEQ applies the EQ predicate on the "vip_until" field.
+func VipUntilEQ(v time.Time) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldVipUntil, v))
+}
+
+// VipUntilNEQ applies the NEQ predicate on the "vip_until" field.
+func VipUntilNEQ(v time.Time) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldVipUntil, v))
+}
+
+// VipUntilIn applies the In predicate on the "vip_until" field.
+func VipUntilIn(vs ...time.Time) predicate.User {
+	return predicate.User(sql.FieldIn(FieldVipUntil, vs...))
+}
+
+// VipUntilNotIn applies the NotIn predicate on the "vip_until" field.
+func VipUntilNotIn(vs ...time.Time) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldVipUntil, vs...))
+}
+
+// VipUntilGT applies the GT predicate on the "vip_until" field.
+func VipUntilGT(v time.Time) predicate.User {
+	return predicate.User(sql.FieldGT(FieldVipUntil, v))
+}
+
+// VipUntilGTE applies the GTE predicate on the "vip_until" field.
+func VipUntilGTE(v time.Time) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldVipUntil, v))
+}
+
+// VipUntilLT applies the LT predicate on the "vip_until" field.
+func VipUntilLT(v time.Time) predicate.User {
+	return predicate.User(sql.FieldLT(FieldVipUntil, v))
+}
+
+// VipUntilLTE applies the LTE predicate on the "vip_until" field.
+func VipUntilLTE(v time.Time) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldVipUntil, v))
+}
+
+// VipUntilIsNil applies the IsNil predicate on the "vip_until" field.
+func VipUntilIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldVipUntil))
+}
+
+// VipUntilNotNil applies the NotNil predicate on the "vip_until" field.
+func VipUntilNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldVipUntil))
+}
+
+// VipStageEQ applies the EQ predicate on the "vip_stage" field.
+func VipStageEQ(v int) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldVipStage, v))
+}
+
+// VipStageNEQ applies the NEQ predicate on the "vip_stage" field.
+func VipStageNEQ(v int) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldVipStage, v))
+}
+
+// VipStageIn applies the In predicate on the "vip_stage" field.
+func VipStageIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldIn(FieldVipStage, vs...))
+}
+
+// VipStageNotIn applies the NotIn predicate on the "vip_stage" field.
+func VipStageNotIn(vs ...int) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldVipStage, vs...))
+}
+
+// VipStageGT applies the GT predicate on the "vip_stage" field.
+func VipStageGT(v int) predicate.User {
+	return predicate.User(sql.FieldGT(FieldVipStage, v))
+}
+
+// VipStageGTE applies the GTE predicate on the "vip_stage" field.
+func VipStageGTE(v int) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldVipStage, v))
+}
+
+// VipStageLT applies the LT predicate on the "vip_stage" field.
+func VipStageLT(v int) predicate.User {
+	return predicate.User(sql.FieldLT(FieldVipStage, v))
+}
+
+// VipStageLTE applies the LTE predicate on the "vip_stage" field.
+func VipStageLTE(v int) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldVipStage, v))
+}
+
+// VipNoteEQ applies the EQ predicate on the "vip_note" field.
+func VipNoteEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldVipNote, v))
+}
+
+// VipNoteNEQ applies the NEQ predicate on the "vip_note" field.
+func VipNoteNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldVipNote, v))
+}
+
+// VipNoteIn applies the In predicate on the "vip_note" field.
+func VipNoteIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldVipNote, vs...))
+}
+
+// VipNoteNotIn applies the NotIn predicate on the "vip_note" field.
+func VipNoteNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldVipNote, vs...))
+}
+
+// VipNoteGT applies the GT predicate on the "vip_note" field.
+func VipNoteGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldVipNote, v))
+}
+
+// VipNoteGTE applies the GTE predicate on the "vip_note" field.
+func VipNoteGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldVipNote, v))
+}
+
+// VipNoteLT applies the LT predicate on the "vip_note" field.
+func VipNoteLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldVipNote, v))
+}
+
+// VipNoteLTE applies the LTE predicate on the "vip_note" field.
+func VipNoteLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldVipNote, v))
+}
+
+// VipNoteContains applies the Contains predicate on the "vip_note" field.
+func VipNoteContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldVipNote, v))
+}
+
+// VipNoteHasPrefix applies the HasPrefix predicate on the "vip_note" field.
+func VipNoteHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldVipNote, v))
+}
+
+// VipNoteHasSuffix applies the HasSuffix predicate on the "vip_note" field.
+func VipNoteHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldVipNote, v))
+}
+
+// VipNoteEqualFold applies the EqualFold predicate on the "vip_note" field.
+func VipNoteEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldVipNote, v))
+}
+
+// VipNoteContainsFold applies the ContainsFold predicate on the "vip_note" field.
+func VipNoteContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldVipNote, v))
 }
 
 // DmOpenEQ applies the EQ predicate on the "dm_open" field.

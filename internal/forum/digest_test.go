@@ -271,7 +271,7 @@ func TestDigestSwitch(t *testing.T) {
 			t.Fatalf("只有登录着的 cat：%+v", row)
 		}
 		if err := s.SetDigest(ctx, r.cat, 0); !errors.Is(err, forum.ErrForbidden) {
-			t.Fatal("会员改不了")
+			t.Fatal("用户改不了")
 		}
 		r.set(30)
 		if d, _ := s.DigestDays(ctx); d != 30 || count() != 1 {

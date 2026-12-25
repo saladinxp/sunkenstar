@@ -170,7 +170,7 @@ func (s *Service) notifyComment(ctx context.Context, tx *ent.Tx, actorID, postID
 // 返回排好序的名单，并排好提交后的铃铛推送。
 func (s *Service) notifyList(ctx context.Context, tx *ent.Tx, actorID int, t *ent.Thread, to recipients) ([]int, error) {
 	delete(to, actorID)
-	if err := dropHidden(ctx, tx, t.BoardID, to); err != nil {
+	if err := s.dropHidden(ctx, tx, t.BoardID, to); err != nil {
 		return nil, err
 	}
 	if !t.Anonymous {

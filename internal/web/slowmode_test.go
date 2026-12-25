@@ -47,8 +47,8 @@ func TestSlowPage(t *testing.T) {
 	}
 	contains(t, "版主的帖子页", html, "慢速模式：每个人隔 10 分钟才能再回一条，楼中楼也算。", "开到明天 04:00。", "你是版主，不受限制。")
 	_, html = e.do(alice, "GET", path, nil, nil)
-	contains(t, "会员的帖子页", html, "慢速模式：每个人隔 10 分钟")
-	notContains(t, "会员的帖子页", html, "你还要等", "不受限制")
+	contains(t, "用户的帖子页", html, "慢速模式：每个人隔 10 分钟")
+	notContains(t, "用户的帖子页", html, "你还要等", "不受限制")
 	_, html = e.do(guest, "GET", path, nil, nil)
 	contains(t, "游客的帖子页", html, ">慢速</span>")
 
@@ -101,7 +101,7 @@ func TestSlowPage(t *testing.T) {
 	_, html = e.do(admin, "POST", path+"/slow", url.Values{"act": {"lock"}, "do": {"lock"}, "when": {"at"}, "at": {"2026-12-03T08:30:00"}}, nil)
 	contains(t, "定好以后", html, "这个帖子星期四 08:30 自动锁定。")
 	_, html = e.do(alice, "GET", path, nil, nil)
-	contains(t, "会员看到的", html, "这个帖子星期四 08:30 自动锁定。")
+	contains(t, "用户看到的", html, "这个帖子星期四 08:30 自动锁定。")
 	_, html = e.do(admin, "GET", path+"/slow", nil, nil)
 	contains(t, "设置页上的定时", html, "这个帖子星期四 08:30 自动锁定。", `name="act" value="clear"`)
 	// 取消：按钮和表单里别的一起交上来。
@@ -110,12 +110,12 @@ func TestSlowPage(t *testing.T) {
 		t.Fatal("没取消")
 	}
 
-	// 现在就锁，到时候解开。会员看到什么时候解开，到了整页刷新就能回。
+	// 现在就锁，到时候解开。用户看到什么时候解开，到了整页刷新就能回。
 	_, html = e.do(admin, "POST", path+"/slow", url.Values{"act": {"lock"}, "do": {"until"}, "when": {"60"}}, nil)
 	contains(t, "版主看锁着的", html, "已锁定，只有版主能回。", "今天 05:10 自动解开。", `id="reply-body"`)
 	_, html = e.do(alice, "GET", path, nil, nil)
-	contains(t, "会员看锁着的", html, "这个帖子已锁定，不能再回复。", "今天 05:10 自动解开。", `data-opens-in="3602"`, "帖子解开了")
-	notContains(t, "会员看锁着的", html, `id="reply-body"`)
+	contains(t, "用户看锁着的", html, "这个帖子已锁定，不能再回复。", "今天 05:10 自动解开。", `data-opens-in="3602"`, "帖子解开了")
+	notContains(t, "用户看锁着的", html, `id="reply-body"`)
 	_, html = e.do(admin, "GET", path+"/slow", nil, nil)
 	contains(t, "锁着时的设置页", html, "这个帖子现在锁着", `type="hidden" name="do" value="until"`)
 	notContains(t, "锁着时的设置页", html, "到时候锁上")

@@ -89,6 +89,7 @@ type Page struct {
 	PicsNav   bool            // 图够多了，放"看图"的入口
 	Shop      bool            // 星砂商城开着，放它的入口
 	Topup     bool            // 星砂能买：钱包里能充值，竞猜停用
+	VIP       bool            // 会员插件开着，放它的入口
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 
@@ -208,6 +209,7 @@ func pageTitle(p Page) string {
 // ListData 是首页和版块页的主题列表。
 type ListData struct {
 	Board    *ent.Board  // 首页为 nil
+	Locked   bool        // 会员版块给不是会员的人看：只有标题，点进去才拦
 	Mods     []*ent.User // 版块页：这个版块的版块版主
 	Boards   []*ent.Board
 	Sections []*ent.Section // 版块用到的分区
@@ -1001,6 +1003,10 @@ func logDetail(ctx context.Context, l *ent.ModLog) string {
 		if n, err := strconv.Atoi(l.Detail); err == nil {
 			return i18n.T(ctx, "log.purged", n)
 		}
+	case modlog.ActionVipGive:
+		if n, err := strconv.Atoi(l.Detail); err == nil {
+			return i18n.T(ctx, "vip.adds", n)
+		}
 	case modlog.ActionThreadSlow, modlog.ActionThreadTimer:
 		return paceLogText(ctx, l)
 	case modlog.ActionReportDismiss:
@@ -1164,6 +1170,7 @@ type NotificationsData struct {
 	Badges  []forum.EarnedBadge // 顶上的新勋章（只在第一页）
 	Apps    []*ent.AppNote      // 顶上应用发来的（只在第一页）
 	Orders  []*ent.ShopOrder    // 顶上商城处理好了、还没看过的（只在第一页）
+	VIP     string              // 顶上会员的提醒：开通了、快到期、到期了（只在第一页）
 	Push    bool                // 能开推送、一台设备都还没开，底下提一句
 	Loc     *time.Location      // 站点时区，按天分段用
 }
@@ -2448,6 +2455,8 @@ func navKey(p Page) string {
 		return "pics"
 	case p.Path == "/shop" || strings.HasPrefix(p.Path, "/shop/") || strings.HasPrefix(p.Path, "/shop?"):
 		return "shop"
+	case p.Path == "/vip" || strings.HasPrefix(p.Path, "/vip?"):
+		return "vip"
 	case strings.HasPrefix(p.Path, "/admin/reports"), strings.HasPrefix(p.Path, "/admin/bans"), strings.HasPrefix(p.Path, "/admin/log"):
 		return "mod"
 	case strings.HasPrefix(p.Path, "/admin"):

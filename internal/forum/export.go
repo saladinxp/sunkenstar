@@ -73,6 +73,7 @@ type exportAccount struct {
 	NoticeMail    bool       `json:"notice_mail"`
 	DigestMail    bool       `json:"digest_mail"`
 	HasPassword   bool       `json:"has_password"`
+	VIPUntil      *time.Time `json:"vip_until,omitempty"` // 会员到什么时候，没开通过是空的
 	Restriction   string     `json:"restriction,omitempty"`
 	RestrictUntil *time.Time `json:"restriction_until,omitempty"`
 	RestrictWhy   string     `json:"restriction_reason,omitempty"`
@@ -154,6 +155,7 @@ type exportRef struct {
 type exportOrder struct {
 	Name      string    `json:"name"`
 	Price     int       `json:"price"`
+	Days      int       `json:"days,omitempty"` // 换的是会员时开通了几天
 	Status    string    `json:"status"`
 	Code      string    `json:"code,omitempty"`
 	Input     string    `json:"input,omitempty"`
@@ -240,7 +242,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	acc := exportAccount{
 		ID: u.ID, Username: u.Username, Email: u.Email, EmailVerified: u.EmailVerified, Role: string(u.Role),
 		Bio: u.Bio, Title: u.Title, Exp: u.Exp, Level: LevelOf(u.Exp).N, Coins: u.Coins, Frame: u.Frame, Avatar: u.Avatar,
-		CheckinTotal: u.CheckinTotal, CheckinStreak: u.CheckinStreak, DMOpen: u.DmOpen, NoticeMail: u.NoticeMail, DigestMail: WantsDigest(u), HasPassword: u.PasswordHash != "",
+		CheckinTotal: u.CheckinTotal, CheckinStreak: u.CheckinStreak, DMOpen: u.DmOpen, NoticeMail: u.NoticeMail, DigestMail: WantsDigest(u), HasPassword: u.PasswordHash != "", VIPUntil: u.VipUntil,
 		CreatedAt: u.CreatedAt, ExportedAt: now,
 	}
 	if u.BanKind != nil {
@@ -508,7 +510,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	}
 	orders := make([]exportOrder, 0, len(sos))
 	for _, o := range sos {
-		orders = append(orders, exportOrder{Name: o.Name, Price: o.Price, Status: string(o.Status), Code: o.Code, Input: o.Input, Reply: o.Reply, CreatedAt: o.CreatedAt})
+		orders = append(orders, exportOrder{Name: o.Name, Price: o.Price, Days: o.Days, Status: string(o.Status), Code: o.Code, Input: o.Input, Reply: o.Reply, CreatedAt: o.CreatedAt})
 	}
 	if err := put("orders.json", orders); err != nil {
 		return err

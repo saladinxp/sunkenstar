@@ -64,6 +64,20 @@ func (_c *ShopItemCreate) SetNillableBadge(v *int) *ShopItemCreate {
 	return _c
 }
 
+// SetDays sets the "days" field.
+func (_c *ShopItemCreate) SetDays(v int) *ShopItemCreate {
+	_c.mutation.SetDays(v)
+	return _c
+}
+
+// SetNillableDays sets the "days" field if the given value is not nil.
+func (_c *ShopItemCreate) SetNillableDays(v *int) *ShopItemCreate {
+	if v != nil {
+		_c.SetDays(*v)
+	}
+	return _c
+}
+
 // SetPrice sets the "price" field.
 func (_c *ShopItemCreate) SetPrice(v int) *ShopItemCreate {
 	_c.mutation.SetPrice(v)
@@ -249,6 +263,10 @@ func (_c *ShopItemCreate) defaults() {
 		v := shopitem.DefaultBadge
 		_c.mutation.SetBadge(v)
 	}
+	if _, ok := _c.mutation.Days(); !ok {
+		v := shopitem.DefaultDays
+		_c.mutation.SetDays(v)
+	}
 	if _, ok := _c.mutation.Price(); !ok {
 		v := shopitem.DefaultPrice
 		_c.mutation.SetPrice(v)
@@ -311,6 +329,9 @@ func (_c *ShopItemCreate) check() error {
 	}
 	if _, ok := _c.mutation.Badge(); !ok {
 		return &ValidationError{Name: "badge", err: errors.New(`ent: missing required field "ShopItem.badge"`)}
+	}
+	if _, ok := _c.mutation.Days(); !ok {
+		return &ValidationError{Name: "days", err: errors.New(`ent: missing required field "ShopItem.days"`)}
 	}
 	if _, ok := _c.mutation.Price(); !ok {
 		return &ValidationError{Name: "price", err: errors.New(`ent: missing required field "ShopItem.price"`)}
@@ -383,6 +404,10 @@ func (_c *ShopItemCreate) createSpec() (*ShopItem, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Badge(); ok {
 		_spec.SetField(shopitem.FieldBadge, field.TypeInt, value)
 		_node.Badge = value
+	}
+	if value, ok := _c.mutation.Days(); ok {
+		_spec.SetField(shopitem.FieldDays, field.TypeInt, value)
+		_node.Days = value
 	}
 	if value, ok := _c.mutation.Price(); ok {
 		_spec.SetField(shopitem.FieldPrice, field.TypeInt, value)
@@ -539,6 +564,24 @@ func (u *ShopItemUpsert) UpdateBadge() *ShopItemUpsert {
 // AddBadge adds v to the "badge" field.
 func (u *ShopItemUpsert) AddBadge(v int) *ShopItemUpsert {
 	u.Add(shopitem.FieldBadge, v)
+	return u
+}
+
+// SetDays sets the "days" field.
+func (u *ShopItemUpsert) SetDays(v int) *ShopItemUpsert {
+	u.Set(shopitem.FieldDays, v)
+	return u
+}
+
+// UpdateDays sets the "days" field to the value that was provided on create.
+func (u *ShopItemUpsert) UpdateDays() *ShopItemUpsert {
+	u.SetExcluded(shopitem.FieldDays)
+	return u
+}
+
+// AddDays adds v to the "days" field.
+func (u *ShopItemUpsert) AddDays(v int) *ShopItemUpsert {
+	u.Add(shopitem.FieldDays, v)
 	return u
 }
 
@@ -750,6 +793,27 @@ func (u *ShopItemUpsertOne) AddBadge(v int) *ShopItemUpsertOne {
 func (u *ShopItemUpsertOne) UpdateBadge() *ShopItemUpsertOne {
 	return u.Update(func(s *ShopItemUpsert) {
 		s.UpdateBadge()
+	})
+}
+
+// SetDays sets the "days" field.
+func (u *ShopItemUpsertOne) SetDays(v int) *ShopItemUpsertOne {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.SetDays(v)
+	})
+}
+
+// AddDays adds v to the "days" field.
+func (u *ShopItemUpsertOne) AddDays(v int) *ShopItemUpsertOne {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.AddDays(v)
+	})
+}
+
+// UpdateDays sets the "days" field to the value that was provided on create.
+func (u *ShopItemUpsertOne) UpdateDays() *ShopItemUpsertOne {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.UpdateDays()
 	})
 }
 
@@ -1146,6 +1210,27 @@ func (u *ShopItemUpsertBulk) AddBadge(v int) *ShopItemUpsertBulk {
 func (u *ShopItemUpsertBulk) UpdateBadge() *ShopItemUpsertBulk {
 	return u.Update(func(s *ShopItemUpsert) {
 		s.UpdateBadge()
+	})
+}
+
+// SetDays sets the "days" field.
+func (u *ShopItemUpsertBulk) SetDays(v int) *ShopItemUpsertBulk {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.SetDays(v)
+	})
+}
+
+// AddDays adds v to the "days" field.
+func (u *ShopItemUpsertBulk) AddDays(v int) *ShopItemUpsertBulk {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.AddDays(v)
+	})
+}
+
+// UpdateDays sets the "days" field to the value that was provided on create.
+func (u *ShopItemUpsertBulk) UpdateDays() *ShopItemUpsertBulk {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.UpdateDays()
 	})
 }
 

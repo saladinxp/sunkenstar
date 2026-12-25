@@ -1,0 +1,230 @@
+package views
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// 会员（官方插件，见 forum 包 vip.go）在页面上的样子。
+
+type vipKey struct{}
+
+// VIPLook 是渲染时要知道的：站长给会员起的名字（空的是没起），插件开没开。
+type VIPLook struct {
+	Name string
+	On   bool
+	Zone *time.Location // 到期日期按站点时区写
+}
+
+// WithVIP 放进 context：名字在很多小地方都要用（版块的小锁、名字旁边的标志），不一个个传。
+func WithVIP(ctx context.Context, f func(context.Context) VIPLook) context.Context {
+	return context.WithValue(ctx, vipKey{}, f)
+}
+
+func vipLook(ctx context.Context) VIPLook {
+	if f, ok := ctx.Value(vipKey{}).(func(context.Context) VIPLook); ok {
+		return f(ctx)
+	}
+	return VIPLook{}
+}
+
+// VIPName 是会员在这个站叫什么。
+func VIPName(ctx context.Context) string {
+	if n := vipLook(ctx).Name; n != "" {
+		return n
+	}
+	return i18n.T(ctx, "vip.name")
+}
+
+// vipDate 是到哪一天。
+func vipDate(ctx context.Context, t time.Time) string {
+	if z := vipLook(ctx).Zone; z != nil {
+		t = t.In(z)
+	}
+	return t.Format("2006-01-02")
+}
+
+// VIPUntil 是"到期：哪一天"，或者"一直有效"。
+func VIPUntil(ctx context.Context, t, now time.Time) string {
+	if forum.VIPForever(t, now) {
+		return i18n.T(ctx, "vip.forever")
+	}
+	return i18n.T(ctx, "vip.until", vipDate(ctx, t))
+}
+
+// vipLeft 是还剩多久：不到一天的说不到一天。
+func vipLeft(ctx context.Context, t, now time.Time) string {
+	n := int(t.Sub(now) / (24 * time.Hour))
+	switch {
+	case forum.VIPForever(t, now):
+		return ""
+	case n < 1:
+		return i18n.T(ctx, "vip.left_today")
+	}
+	return i18n.T(ctx, "vip.left", n)
+}
+
+// VIPNoteText 是通知页顶上那条提醒，没有要说的时是空的。
+func VIPNoteText(ctx context.Context, u *ent.User) string {
+	if u == nil || u.VipNote == "" {
+		return ""
+	}
+	name, now := VIPName(ctx), time.Now()
+	switch u.VipNote {
+	case forum.VIPGiven, forum.VIPSoon:
+		// 说的时候已经到期了的（隔了很久才来看），不再说"快到期"。
+		if !forum.IsVIP(u, now) {
+			return i18n.T(ctx, "vip.note_ended", name)
+		}
+		if forum.VIPForever(*u.VipUntil, now) {
+			return i18n.T(ctx, "vip.note_given_long", name)
+		}
+		return i18n.T(ctx, "vip.note_"+u.VipNote, name, vipDate(ctx, *u.VipUntil))
+	case forum.VIPOver, forum.VIPTaken:
+		return i18n.T(ctx, "vip.note_"+u.VipNote, name)
+	}
+	return ""
+}
+
+// ---- 会员版块里的图 ----
+//
+// 图片的地址（/uploads/年/月/哈希.png）谁拿到都能打开，还会被 CDN 一直存着，在原地址上加检查没有用。
+// 所以会员版块的页面上不出现原来的地址，换成 /p/{楼层}/img/{记号}：每次打开都查一遍看不看得到那层楼。
+// 记号是原地址的哈希，从它推不出原地址。
+
+var (
+	// storedPicRe 是论坛自己存的图片的地址：站内的，或者从浏览器里复制来带着域名的。
+	storedPicRe = regexp.MustCompile(`(?:https?://[A-Za-z0-9.:\[\]-]+)?(?:/[A-Za-z0-9._~-]+)*/uploads/[0-9]{4}/[0-9]{2}/[0-9a-f]{32}\.(?:jpg|png|gif|webp)`)
+	// guardRe 前半段是表情、贴纸：全站共用的，不用换。
+	guardRe = regexp.MustCompile(`<img class="(?:emoji|sticker)"[^>]*>|` + storedPicRe.String())
+)
+
+// picToken 是图片地址 src 的记号。
+func picToken(src string) string {
+	sum := sha256.Sum256([]byte(src))
+	return hex.EncodeToString(sum[:12])
+}
+
+// guarded 表示主题 t 里的图要换地址。不知道它在哪个版块时也换：多查一遍，不会漏。
+func guarded(t *ent.Thread) bool {
+	return t != nil && (t.Edges.Board == nil || forum.IsVIPBoard(t.Edges.Board))
+}
+
+// guardBody 把正文 h 里论坛自己存的图换成 post 这层楼要查过才给的地址。
+func guardBody(t *ent.Thread, post *ent.Post, h string) string {
+	if !guarded(t) || !strings.Contains(h, "/uploads/") {
+		return h
+	}
+	return guardRe.ReplaceAllStringFunc(h, func(m string) string {
+		if m[0] == '<' {
+			return m
+		}
+		return "/p/" + strconv.Itoa(post.ID) + "/img/" + picToken(m)
+	})
+}
+
+// threadPic 是主题 t 的封面、缩略图 src 在页面上的地址。
+func threadPic(t *ent.Thread, src string) string {
+	if !guarded(t) || storedPicRe.FindString(src) != src || src == "" {
+		return src
+	}
+	return "/t/" + strconv.Itoa(t.ID) + "/img/" + picToken(src)
+}
+
+// FindPic 在正文 h 里找记号是 token 的那张图，返回原来的地址，没有时是空的。
+func FindPic(h, token string) string {
+	for _, m := range guardRe.FindAllString(h, -1) {
+		if m[0] != '<' && picToken(m) == token {
+			return m
+		}
+	}
+	return ""
+}
+
+// FindThreadPic 和 FindPic 一样，找的是主题的封面和缩略图。
+func FindThreadPic(t *ent.Thread, token string) string {
+	for _, src := range []string{t.VideoCover, t.VideoThumb, t.ImageThumb} {
+		if src != "" && picToken(src) == token {
+			return src
+		}
+	}
+	return ""
+}
+
+// ---- 页面 ----
+
+// VIPGateData 是"会员才能看"那一页。
+type VIPGateData struct {
+	Board  *ent.Board
+	Thread *ent.Thread // 打开的不是主题时是空的
+	Now    time.Time
+}
+
+// ended 表示他以前是会员，已经到期了。
+func (d VIPGateData) ended(u *ent.User) bool {
+	return u != nil && u.VipUntil != nil && !forum.IsVIP(u, d.Now)
+}
+
+// VIPData 是"会员"页。
+type VIPData struct {
+	Set    forum.VIPSettings
+	Boards []*ent.Board // 会员版块
+	Shop   ShopData     // 只有会员那几件；商城没开时是空的
+	Now    time.Time
+}
+
+// VIPAdminData 是后台的"会员"。
+type VIPAdminData struct {
+	On     bool
+	Set    forum.VIPSettings
+	Users  []*ent.User
+	Total  int
+	Page   int
+	More   bool
+	Boards []*ent.Board
+	Items  []forum.ShopRow // 商城里能换会员的
+	Shop   bool            // 商城开着
+	Hosted bool            // 图存在（或者存过）外部图床上，那些图挡不住
+	Now    time.Time
+
+	Msg    string
+	To     string // 给谁开通，从个人主页点过来时填好
+	Days   string
+	Errors map[string]string
+}
+
+func (d VIPAdminData) prev() string { return topupPage(vipAdminURL, d.Page-1, d.Page > 1) }
+func (d VIPAdminData) next() string { return topupPage(vipAdminURL, d.Page+1, d.More) }
+
+const vipAdminURL = "/admin/plugins/vip"
+
+func vipGiveURL(name string) string { return vipAdminURL + "?to=" + url.QueryEscape(name) + "#give" }
+
+// viewOptions 是版块"谁能看"能选的：会员插件没开时不列会员，本来就是会员版块的除外。
+func viewOptions(ctx context.Context, now string) []string {
+	var out []string
+	for _, v := range forum.ViewAccesses {
+		if string(v) != "vip" || now == "vip" || vipLook(ctx).On {
+			out = append(out, string(v))
+		}
+	}
+	return out
+}
+
+// viewLabel 是"谁能看"里一个选项写的字。
+func viewLabel(ctx context.Context, v string) string {
+	if v == "vip" {
+		return i18n.T(ctx, "vip.board_opt", VIPName(ctx))
+	}
+	return i18n.T(ctx, accessKey(v))
+}

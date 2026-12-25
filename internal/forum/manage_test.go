@@ -37,7 +37,7 @@ func TestFindAndManageUsers(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, _, err := s.FindUsers(ctx, ann, forum.UserFilter{}); err != forum.ErrForbidden {
-			t.Fatal("普通会员看不了", err)
+			t.Fatal("普通用户看不了", err)
 		}
 		find := func(f forum.UserFilter, want ...string) []forum.UserRow {
 			t.Helper()

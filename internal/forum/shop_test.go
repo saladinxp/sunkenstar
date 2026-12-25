@@ -240,7 +240,7 @@ func TestShop(t *testing.T) {
 		_, err = e.buy(dog, mail, "地址")
 		wantErr(t, err, forum.ErrNotFound)
 		if rs, _ := s.ShopItems(e.ctx, false); len(rs) != 3 {
-			t.Errorf("会员看到 %d 件", len(rs))
+			t.Errorf("用户看到 %d 件", len(rs))
 		}
 		_, err = s.DeleteShopItem(e.ctx, e.admin, mail.ID)
 		e.must(err)

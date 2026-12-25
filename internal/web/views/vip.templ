@@ -1,0 +1,325 @@
+package views
+
+import (
+	"time"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// vipGlyph 是会员的小标：一颗四角星，外面一圈。
+templ vipGlyph(size string) {
+	<svg class="vip-glyph" viewBox="0 0 16 16" width={ size } height={ size } aria-hidden="true" focusable="false"><path d="M8 1.2c.7 4 2.3 5.8 6.8 6.8-4.5 1-6.1 2.8-6.8 6.8C7.3 10.8 5.7 9 1.2 8 5.7 7 7.3 5.2 8 1.2z" fill="currentColor"></path></svg>
+}
+
+// vipTag 是名字旁边的会员标志，不是会员的没有。
+templ vipTag(u *ent.User) {
+	if forum.IsVIP(u, time.Now()) {
+		<span class="vip-tag">
+			@vipGlyph("9")
+			{ VIPName(ctx) }
+		</span>
+	}
+}
+
+// VIPGatePage 是不是会员的人打开会员版块里的帖子时看到的：是哪个帖子、怎么开通。不说是谁发的，也没有内容。
+templ VIPGatePage(p Page, d VIPGateData) {
+	@Layout(p) {
+		<div class="narrow vip-gate">
+			<section class="card vip-door">
+				<span class="vip-seal" aria-hidden="true">
+					@vipGlyph("30")
+				</span>
+				<p class="vip-only">{ i18n.T(ctx, "vip.only", VIPName(ctx)) }</p>
+				if d.Thread != nil {
+					<h1>{ d.Thread.Title }</h1>
+				} else {
+					<h1>{ d.Board.Name }</h1>
+				}
+				<p class="vip-from">
+					<a class={ "board-tag", boardVar(d.Board.Color) } href={ boardURL(d.Board.Slug) }>{ d.Board.Name }</a>
+					if d.Thread != nil {
+						<span>{ i18n.T(ctx, "posts.replies", d.Thread.ReplyCount) }</span>
+					}
+				</p>
+				if !p.VIP {
+					<p class="vip-why">{ i18n.T(ctx, "vip.gate_closed", VIPName(ctx)) }</p>
+				} else if d.ended(p.User) {
+					<p class="vip-why">{ i18n.T(ctx, "vip.gate_ended", VIPName(ctx), vipDate(ctx, *p.User.VipUntil)) }</p>
+				} else {
+					<p class="vip-why">{ i18n.T(ctx, "vip.gate_text", VIPName(ctx)) }</p>
+				}
+				<div class="vip-acts">
+					if p.VIP {
+						<a class="btn btn-primary" href="/vip">{ i18n.T(ctx, "vip.how") }</a>
+					}
+					if p.User == nil {
+						<a class="btn btn-ghost" href={ loginURL(p.Path) }>{ i18n.T(ctx, "vip.gate_login") }</a>
+					}
+					<a class="btn btn-ghost" href={ boardURL(d.Board.Slug) }>{ i18n.T(ctx, "vip.gate_back") }</a>
+				</div>
+			</section>
+		</div>
+	}
+}
+
+// vipLockBar 是不是会员的人在会员版块顶上看到的一句：标题看得到，点进去要会员。
+templ vipLockBar(p Page) {
+	<p class="callout callout-row vip-bar">
+		<span>
+			@vipGlyph("13")
+			{ i18n.T(ctx, "vip.board_locked", VIPName(ctx)) }
+		</span>
+		if p.VIP {
+			<a class="btn btn-primary btn-sm" href="/vip">{ i18n.T(ctx, "vip.how") }</a>
+		}
+	</p>
+}
+
+// VIPPage 是"会员"页：我的到什么时候、有什么用、拿什么换。
+templ VIPPage(p Page, d VIPData) {
+	@Layout(p) {
+		<div class="wallet-page vip-page">
+			<section class={ "card", "vip-hero", templ.KV("vip-on", forum.IsVIP(p.User, d.Now)) }>
+				<span class="vip-seal" aria-hidden="true">
+					@vipGlyph("30")
+				</span>
+				<div class="vip-hero-text">
+					<h1>{ VIPName(ctx) }</h1>
+					if p.User == nil {
+						<p>
+							{ i18n.T(ctx, "vip.guest") }
+							<a class="link-btn" href={ loginURL("/vip") }>{ i18n.T(ctx, "nav.login") }</a>
+						</p>
+					} else if forum.IsVIP(p.User, d.Now) {
+						if forum.VIPForever(*p.User.VipUntil, d.Now) {
+							<p>{ i18n.T(ctx, "vip.mine_long") }</p>
+						} else {
+							<p>{ i18n.T(ctx, "vip.mine", vipDate(ctx, *p.User.VipUntil)) } · { vipLeft(ctx, *p.User.VipUntil, d.Now) }</p>
+						}
+					} else if p.User.VipUntil != nil {
+						<p>{ i18n.T(ctx, "vip.mine_ended", vipDate(ctx, *p.User.VipUntil)) }</p>
+					} else {
+						<p>{ i18n.T(ctx, "vip.mine_none") }</p>
+					}
+				</div>
+			</section>
+			<section class="card vip-perks" aria-labelledby="vip-perks-h">
+				<h2 id="vip-perks-h">{ i18n.T(ctx, "vip.perks") }</h2>
+				<dl>
+					<div>
+						<dt>{ i18n.T(ctx, "vip.perk_board") }</dt>
+						<dd>
+							if len(d.Boards) == 0 {
+								{ i18n.T(ctx, "vip.perk_board_none") }
+							} else {
+								for _, b := range d.Boards {
+									<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
+								}
+							}
+						</dd>
+					</div>
+					<div>
+						<dt>{ i18n.T(ctx, "vip.perk_tag") }</dt>
+						<dd>
+							<span class="vip-tag">
+								@vipGlyph("9")
+								{ VIPName(ctx) }
+							</span>
+						</dd>
+					</div>
+				</dl>
+				if d.Set.About != "" {
+					<p class="vip-about">{ d.Set.About }</p>
+				}
+			</section>
+			if len(d.Shop.Rows) > 0 {
+				<section class="wallet-frames">
+					<header class="sec-head">
+						<h2>{ i18n.T(ctx, "vip.goods") }</h2>
+						<p class="muted">{ i18n.T(ctx, "vip.goods_lead") }</p>
+					</header>
+					if d.Shop.Reason != "" {
+						<p class="callout callout-warn">{ d.Shop.Reason }</p>
+					}
+					<ul class="fr-grid sh-grid">
+						for _, r := range d.Shop.Rows {
+							@shopCard(p, d.Shop, r)
+						}
+					</ul>
+				</section>
+			} else {
+				<section class="card">
+					<p class="empty">{ i18n.T(ctx, "vip.no_goods") }</p>
+				</section>
+			}
+		</div>
+	}
+}
+
+// vipNote 是通知页顶上会员的提醒。
+templ vipNote(p Page, text string) {
+	if text != "" {
+		<section class="nb card" aria-labelledby="vn-title">
+			<header class="nb-head">
+				<h2 class="nb-title" id="vn-title">{ VIPName(ctx) }</h2>
+				if p.VIP {
+					<a class="nb-all" href="/vip">{ i18n.T(ctx, "vip.look") } →</a>
+				}
+			</header>
+			<ul class="nb-list">
+				<li class="nb-item">
+					<div class="nb-text">
+						<p class="nb-name">{ text }</p>
+					</div>
+				</li>
+			</ul>
+		</section>
+	}
+}
+
+// vipSection 是个人主页版务卡里会员的那一格：到什么时候，去后台开通或者收回。
+templ vipSection(u *ent.User) {
+	if vipLook(ctx).On || forum.IsVIP(u, time.Now()) {
+		<div class="ban-sec">
+			<p class="ban-sec-title">{ VIPName(ctx) }</p>
+			<div class="reset-row">
+				<p class="hint">
+					if forum.IsVIP(u, time.Now()) {
+						{ VIPUntil(ctx, *u.VipUntil, time.Now()) }
+					} else {
+						{ i18n.T(ctx, "vip.not_yet") }
+					}
+				</p>
+				<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(vipGiveURL(u.Username)) }>{ i18n.T(ctx, "vip.manage") }</a>
+			</div>
+		</div>
+	}
+}
+
+// ---- 后台 ----
+
+// VIPAdminPage 是后台"会员"：叫什么、给谁开通、现在有哪些会员、哪些版块只给会员看。
+templ VIPAdminPage(p Page, d VIPAdminData) {
+	@adminPage(p, "plugins", "PREMIUM", i18n.T(ctx, "plugin.vip"), i18n.T(ctx, "vip.admin_intro")) {
+		<p class="tu-back"><a class="link-btn" href="/admin/plugins">← { i18n.T(ctx, "plugin.heading") }</a></p>
+		if !d.On {
+			<p class="callout">
+				{ i18n.T(ctx, "vip.is_off") }
+				if len(d.Boards) > 0 || d.Total > 0 {
+					{ i18n.T(ctx, "vip.is_off_still") }
+				}
+			</p>
+		}
+		if d.Hosted {
+			<p class="callout callout-warn">{ i18n.T(ctx, "vip.hosted") }</p>
+		}
+		if d.Msg != "" {
+			<p class="callout" role="status">{ d.Msg }</p>
+		}
+		<section class="card vip-set" aria-labelledby="vip-ways-h">
+			<h2 id="vip-ways-h">{ i18n.T(ctx, "vip.ways") }</h2>
+			<ul class="vip-ways">
+				<li>
+					<b>{ i18n.T(ctx, "vip.way_board") }</b>
+					<span>
+						if len(d.Boards) == 0 {
+							{ i18n.T(ctx, "vip.way_board_none") }
+						}
+						for _, b := range d.Boards {
+							<a class={ "board-tag", boardVar(b.Color) } href={ templ.SafeURL("/admin/boards/" + itoa(b.ID)) }>{ b.Name }</a>
+						}
+					</span>
+					<a class="btn btn-ghost btn-sm" href="/admin/boards">{ i18n.T(ctx, "admin.boards_page") }</a>
+				</li>
+				<li>
+					<b>{ i18n.T(ctx, "vip.way_shop") }</b>
+					<span>
+						if len(d.Items) == 0 {
+							{ i18n.T(ctx, "vip.way_shop_none") }
+						} else {
+							for i, r := range d.Items {
+								if i > 0 {
+									{ i18n.T(ctx, "settings.comma") }
+								}
+								{ i18n.T(ctx, "vip.item", r.Name, r.Days, r.Price) }
+								if r.Off {
+									{ i18n.T(ctx, "vip.item_off") }
+								}
+							}
+						}
+						if !d.Shop {
+							<em>{ i18n.T(ctx, "vip.way_shop_off") }</em>
+						}
+					</span>
+					<a class="btn btn-ghost btn-sm" href="/admin/plugins/shop">{ i18n.T(ctx, "plugin.shop") }</a>
+				</li>
+			</ul>
+		</section>
+		<section class="card vip-set" id="give" aria-labelledby="vip-give-h">
+			<h2 id="vip-give-h">{ i18n.T(ctx, "vip.give") }</h2>
+			<form method="post" action="/admin/plugins/vip/give" class="vip-give" data-once>
+				@field("vip-to", i18n.T(ctx, "vip.give_to"), "", errText(ctx, d.Errors, "to")) {
+					<input id="vip-to" name="to" type="text" value={ d.To } required maxlength="60" autocomplete="off" spellcheck="false"/>
+				}
+				@field("vip-days", i18n.T(ctx, "vip.give_days"), "", errText(ctx, d.Errors, "days")) {
+					<input id="vip-days" name="days" type="number" inputmode="numeric" min="1" max={ itoa(forum.MaxVIPDays) } value={ d.Days } required/>
+				}
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "vip.give_do") }</button>
+				<p class="hint">{ i18n.T(ctx, "vip.give_hint", forum.MaxVIPDays) }</p>
+			</form>
+		</section>
+		<section class="card vip-set" id="list" aria-labelledby="vip-list-h">
+			<h2 id="vip-list-h">{ i18n.T(ctx, "vip.list", d.Total) }</h2>
+			if len(d.Users) == 0 {
+				<p class="empty">{ i18n.T(ctx, "vip.list_none") }</p>
+			} else {
+				<ul class="vip-list">
+					for _, u := range d.Users {
+						<li>
+							<a class="sh-who" href={ userURL(u.Username) }>
+								<span class={ userAv(u) + " av-xs" } aria-hidden="true">
+									@face(u)
+								</span>
+								{ u.Username }
+							</a>
+							<span class="vip-when">
+								{ VIPUntil(ctx, *u.VipUntil, d.Now) }
+								if left := vipLeft(ctx, *u.VipUntil, d.Now); left != "" {
+									<small>{ left }</small>
+								}
+							</span>
+							<details class="act-menu emo-del-menu">
+								<summary class="btn btn-ghost btn-sm emo-del-btn">{ i18n.T(ctx, "vip.take") }</summary>
+								<div class="act-pop">
+									<p class="act-pop-title">{ i18n.T(ctx, "vip.take_q", u.Username) }</p>
+									<p class="hint">{ i18n.T(ctx, "vip.take_hint") }</p>
+									<form method="post" action="/admin/plugins/vip/take">
+										<input type="hidden" name="to" value={ u.Username }/>
+										<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "vip.take_yes") }</button>
+									</form>
+								</div>
+							</details>
+						</li>
+					}
+				</ul>
+				@Pager(d.prev(), d.next(), "")
+			}
+		</section>
+		<details class="card sb-new tu-new" id="set" open?={ d.Errors["name"] != "" || d.Errors["about"] != "" }>
+			<summary>{ i18n.T(ctx, "vip.set") }</summary>
+			<form method="post" action="/admin/plugins/vip" class="sb-form">
+				@field("vip-name", i18n.T(ctx, "vip.set_name"), i18n.T(ctx, "vip.set_name_hint"), errText(ctx, d.Errors, "name")) {
+					<input id="vip-name" name="name" type="text" value={ d.Set.Name } maxlength={ itoa(forum.MaxVIPName) } autocomplete="off" placeholder={ i18n.T(ctx, "vip.name") }/>
+				}
+				@field("vip-about", i18n.T(ctx, "vip.set_about"), i18n.T(ctx, "vip.set_about_hint"), errText(ctx, d.Errors, "about")) {
+					<textarea id="vip-about" name="about" rows="4" maxlength={ itoa(forum.MaxVIPAbout) }>{ d.Set.About }</textarea>
+				}
+				<div class="form-actions">
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+				</div>
+			</form>
+		</details>
+	}
+}

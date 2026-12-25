@@ -79,6 +79,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /wallet/topup", s.requireUser(s.walletTopup))
 	mux.HandleFunc("GET /shop", s.shop)
 	mux.HandleFunc("GET /shop/orders", s.requireUser(s.shopOrders))
+	mux.HandleFunc("GET /vip", s.vipPage)
+	mux.HandleFunc("GET /p/{id}/img/{token}", s.postPic)
+	mux.HandleFunc("GET /t/{id}/img/{token}", s.threadPic)
 	mux.HandleFunc("POST /shop/{id}", s.requireUser(s.shopBuy))
 	mux.HandleFunc("GET /p/{id}", s.postLink)
 	mux.HandleFunc("GET /p/{id}/body", s.postBody)
@@ -303,6 +306,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /admin/plugins/topup/{id}", s.requireAdmin(s.topupBatch))
 	mux.HandleFunc("GET /admin/plugins/topup/{id}/codes.txt", s.requireAdmin(s.topupCodes))
 	mux.HandleFunc("POST /admin/plugins/topup/{id}/{do}", s.requireAdmin(s.topupDo))
+	mux.HandleFunc("GET /admin/plugins/vip", s.requireAdmin(s.vipAdmin))
+	mux.HandleFunc("POST /admin/plugins/vip", s.requireAdmin(s.vipSet))
+	mux.HandleFunc("POST /admin/plugins/vip/give", s.requireAdmin(s.vipGive))
+	mux.HandleFunc("POST /admin/plugins/vip/take", s.requireAdmin(s.vipTake))
 	mux.HandleFunc("GET /admin/plugins/shop", s.requireAdmin(s.shopAdmin))
 	mux.HandleFunc("POST /admin/plugins/shop/items", s.requireAdmin(s.shopSave))
 	mux.HandleFunc("POST /admin/plugins/shop/items/{id}", s.requireAdmin(s.shopSave))
@@ -424,30 +431,35 @@ func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
 // ---- 列表 ----
 
 func (s *Server) home(w http.ResponseWriter, r *http.Request) {
-	s.guestCached(w, r, func(w http.ResponseWriter, r *http.Request) { s.list(w, r, nil) })
+	s.guestCached(w, r, func(w http.ResponseWriter, r *http.Request) { s.list(w, r, nil, false) })
 }
 
 func (s *Server) board(w http.ResponseWriter, r *http.Request) { s.guestCached(w, r, s.boardPage) }
 
 func (s *Server) boardPage(w http.ResponseWriter, r *http.Request) {
 	b, err := s.svc.BoardFor(r.Context(), r.PathValue("slug"), currentUser(r.Context()))
-	if err != nil {
+	var gate *forum.VIPError
+	locked := errors.As(err, &gate)
+	if locked {
+		b = gate.Board // 不是会员：标题看得到，点进去才拦
+	} else if err != nil {
 		s.handleErr(w, r, err)
 		return
 	}
-	s.list(w, r, b)
+	s.list(w, r, b, locked)
 }
 
-func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
+// list 是首页和版块页（b 不为空）。locked 是会员版块给不是会员的人看：只列标题。
+func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board, locked bool) {
 	ctx := r.Context()
 	q := r.URL.Query()
-	d := views.ListData{Board: b, Sort: forum.ParseSort(q.Get("sort")), Page: min(max(atoi(q.Get("page"), 1), 1), 1000)}
+	d := views.ListData{Board: b, Locked: locked, Sort: forum.ParseSort(q.Get("sort")), Page: min(max(atoi(q.Get("page"), 1), 1), 1000)}
 	me := currentUser(ctx)
 	if d.Sort == forum.SortFollow && me == nil {
 		redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()))
 		return
 	}
-	opts := forum.ListOptions{Sort: d.Sort, Page: d.Page}
+	opts := forum.ListOptions{Sort: d.Sort, Page: d.Page, Locked: locked}
 	title := ""
 	var err error
 	if b != nil {
@@ -486,6 +498,9 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 	if d.Threads, d.HasMore, err = s.svc.ListThreads(ctx, opts); err != nil {
 		s.serverError(w, r, err)
 		return
+	}
+	if locked {
+		lockedList(d.Threads)
 	}
 	if d.HelpTab, err = s.helpTab(ctx, b, d.Sort, opts.Viewer); err != nil {
 		s.serverError(w, r, err)
@@ -535,7 +550,11 @@ func (s *Server) list(w http.ResponseWriter, r *http.Request, b *ent.Board) {
 	if d.Hero && d.Art.On() {
 		p.Share.Image = d.Art.Image
 	}
-	s.render(w, s.withReads(r, slices.Concat(d.Threads, d.Hot)...), http.StatusOK, views.ListPage(p, d))
+	mine := slices.Concat(d.Threads, d.Hot)
+	if locked {
+		mine = d.Hot // 打不开的帖子不标有没有新回复
+	}
+	s.render(w, s.withReads(r, mine...), http.StatusOK, views.ListPage(p, d))
 }
 
 // pagedURL 是列表的规范地址：第一页不带页码。排序、密度这些参数不算，搜索引擎只收一份。
@@ -778,6 +797,9 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		if p.Share.Image == "" {
 			p.Share.Image = views.FirstImage(d.OP.BodyHTML)
 		}
+	}
+	if forum.IsVIPBoard(t.Edges.Board) {
+		p.Share.Image = "" // 会员版块的页面上不出现图片原来的地址（见 views/vip.go）
 	}
 	if t.DeletedAt != nil {
 		p.NoIndex = true // 删掉的主题只有版主看得到
@@ -1325,7 +1347,7 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		return d, err
 	}
 	// 只有版主能看的版块，别人连名字都看不到。
-	d.ModOf = slices.DeleteFunc(d.ModOf, func(b *ent.Board) bool { return !forum.CanViewBoard(me, b) })
+	d.ModOf = slices.DeleteFunc(d.ModOf, func(b *ent.Board) bool { return !s.svc.CanView(me, b) })
 	d.Checkin = s.svc.CheckinStateOf(u)
 	if self {
 		d.IsSelf = true

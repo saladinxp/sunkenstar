@@ -1640,38 +1640,42 @@ func init() {
 	shopitemDescBadge := shopitemFields[3].Descriptor()
 	// shopitem.DefaultBadge holds the default value on creation for the badge field.
 	shopitem.DefaultBadge = shopitemDescBadge.Default.(int)
+	// shopitemDescDays is the schema descriptor for days field.
+	shopitemDescDays := shopitemFields[4].Descriptor()
+	// shopitem.DefaultDays holds the default value on creation for the days field.
+	shopitem.DefaultDays = shopitemDescDays.Default.(int)
 	// shopitemDescPrice is the schema descriptor for price field.
-	shopitemDescPrice := shopitemFields[4].Descriptor()
+	shopitemDescPrice := shopitemFields[5].Descriptor()
 	// shopitem.DefaultPrice holds the default value on creation for the price field.
 	shopitem.DefaultPrice = shopitemDescPrice.Default.(int)
 	// shopitemDescStock is the schema descriptor for stock field.
-	shopitemDescStock := shopitemFields[5].Descriptor()
+	shopitemDescStock := shopitemFields[6].Descriptor()
 	// shopitem.DefaultStock holds the default value on creation for the stock field.
 	shopitem.DefaultStock = shopitemDescStock.Default.(int)
 	// shopitemDescPerUser is the schema descriptor for per_user field.
-	shopitemDescPerUser := shopitemFields[6].Descriptor()
+	shopitemDescPerUser := shopitemFields[7].Descriptor()
 	// shopitem.DefaultPerUser holds the default value on creation for the per_user field.
 	shopitem.DefaultPerUser = shopitemDescPerUser.Default.(int)
 	// shopitemDescMinLevel is the schema descriptor for min_level field.
-	shopitemDescMinLevel := shopitemFields[7].Descriptor()
+	shopitemDescMinLevel := shopitemFields[8].Descriptor()
 	// shopitem.DefaultMinLevel holds the default value on creation for the min_level field.
 	shopitem.DefaultMinLevel = shopitemDescMinLevel.Default.(int)
 	// shopitemDescAsk is the schema descriptor for ask field.
-	shopitemDescAsk := shopitemFields[8].Descriptor()
+	shopitemDescAsk := shopitemFields[9].Descriptor()
 	// shopitem.DefaultAsk holds the default value on creation for the ask field.
 	shopitem.DefaultAsk = shopitemDescAsk.Default.(string)
 	// shopitem.AskValidator is a validator for the "ask" field. It is called by the builders before save.
 	shopitem.AskValidator = shopitemDescAsk.Validators[0].(func(string) error)
 	// shopitemDescSold is the schema descriptor for sold field.
-	shopitemDescSold := shopitemFields[9].Descriptor()
+	shopitemDescSold := shopitemFields[10].Descriptor()
 	// shopitem.DefaultSold holds the default value on creation for the sold field.
 	shopitem.DefaultSold = shopitemDescSold.Default.(int)
 	// shopitemDescOff is the schema descriptor for off field.
-	shopitemDescOff := shopitemFields[10].Descriptor()
+	shopitemDescOff := shopitemFields[11].Descriptor()
 	// shopitem.DefaultOff holds the default value on creation for the off field.
 	shopitem.DefaultOff = shopitemDescOff.Default.(bool)
 	// shopitemDescCreatedAt is the schema descriptor for created_at field.
-	shopitemDescCreatedAt := shopitemFields[11].Descriptor()
+	shopitemDescCreatedAt := shopitemFields[12].Descriptor()
 	// shopitem.DefaultCreatedAt holds the default value on creation for the created_at field.
 	shopitem.DefaultCreatedAt = shopitemDescCreatedAt.Default.(func() time.Time)
 	shoporderFields := schema.ShopOrder{}.Fields()
@@ -1716,30 +1720,34 @@ func init() {
 	shoporderDescBadge := shoporderFields[6].Descriptor()
 	// shoporder.DefaultBadge holds the default value on creation for the badge field.
 	shoporder.DefaultBadge = shoporderDescBadge.Default.(int)
+	// shoporderDescDays is the schema descriptor for days field.
+	shoporderDescDays := shoporderFields[7].Descriptor()
+	// shoporder.DefaultDays holds the default value on creation for the days field.
+	shoporder.DefaultDays = shoporderDescDays.Default.(int)
 	// shoporderDescCode is the schema descriptor for code field.
-	shoporderDescCode := shoporderFields[7].Descriptor()
+	shoporderDescCode := shoporderFields[8].Descriptor()
 	// shoporder.DefaultCode holds the default value on creation for the code field.
 	shoporder.DefaultCode = shoporderDescCode.Default.(string)
 	// shoporder.CodeValidator is a validator for the "code" field. It is called by the builders before save.
 	shoporder.CodeValidator = shoporderDescCode.Validators[0].(func(string) error)
 	// shoporderDescInput is the schema descriptor for input field.
-	shoporderDescInput := shoporderFields[8].Descriptor()
+	shoporderDescInput := shoporderFields[9].Descriptor()
 	// shoporder.DefaultInput holds the default value on creation for the input field.
 	shoporder.DefaultInput = shoporderDescInput.Default.(string)
 	// shoporder.InputValidator is a validator for the "input" field. It is called by the builders before save.
 	shoporder.InputValidator = shoporderDescInput.Validators[0].(func(string) error)
 	// shoporderDescReply is the schema descriptor for reply field.
-	shoporderDescReply := shoporderFields[10].Descriptor()
+	shoporderDescReply := shoporderFields[11].Descriptor()
 	// shoporder.DefaultReply holds the default value on creation for the reply field.
 	shoporder.DefaultReply = shoporderDescReply.Default.(string)
 	// shoporder.ReplyValidator is a validator for the "reply" field. It is called by the builders before save.
 	shoporder.ReplyValidator = shoporderDescReply.Validators[0].(func(string) error)
 	// shoporderDescUnseen is the schema descriptor for unseen field.
-	shoporderDescUnseen := shoporderFields[13].Descriptor()
+	shoporderDescUnseen := shoporderFields[14].Descriptor()
 	// shoporder.DefaultUnseen holds the default value on creation for the unseen field.
 	shoporder.DefaultUnseen = shoporderDescUnseen.Default.(bool)
 	// shoporderDescCreatedAt is the schema descriptor for created_at field.
-	shoporderDescCreatedAt := shoporderFields[14].Descriptor()
+	shoporderDescCreatedAt := shoporderFields[15].Descriptor()
 	// shoporder.DefaultCreatedAt holds the default value on creation for the created_at field.
 	shoporder.DefaultCreatedAt = shoporderDescCreatedAt.Default.(func() time.Time)
 	sitebadgeFields := schema.SiteBadge{}.Fields()
@@ -2298,26 +2306,36 @@ func init() {
 	user.DefaultAvatar = userDescAvatar.Default.(string)
 	// user.AvatarValidator is a validator for the "avatar" field. It is called by the builders before save.
 	user.AvatarValidator = userDescAvatar.Validators[0].(func(string) error)
+	// userDescVipStage is the schema descriptor for vip_stage field.
+	userDescVipStage := userFields[23].Descriptor()
+	// user.DefaultVipStage holds the default value on creation for the vip_stage field.
+	user.DefaultVipStage = userDescVipStage.Default.(int)
+	// userDescVipNote is the schema descriptor for vip_note field.
+	userDescVipNote := userFields[24].Descriptor()
+	// user.DefaultVipNote holds the default value on creation for the vip_note field.
+	user.DefaultVipNote = userDescVipNote.Default.(string)
+	// user.VipNoteValidator is a validator for the "vip_note" field. It is called by the builders before save.
+	user.VipNoteValidator = userDescVipNote.Validators[0].(func(string) error)
 	// userDescDmOpen is the schema descriptor for dm_open field.
-	userDescDmOpen := userFields[22].Descriptor()
+	userDescDmOpen := userFields[25].Descriptor()
 	// user.DefaultDmOpen holds the default value on creation for the dm_open field.
 	user.DefaultDmOpen = userDescDmOpen.Default.(bool)
 	// userDescNoticeMail is the schema descriptor for notice_mail field.
-	userDescNoticeMail := userFields[23].Descriptor()
+	userDescNoticeMail := userFields[26].Descriptor()
 	// user.DefaultNoticeMail holds the default value on creation for the notice_mail field.
 	user.DefaultNoticeMail = userDescNoticeMail.Default.(bool)
 	// userDescWebauthnID is the schema descriptor for webauthn_id field.
-	userDescWebauthnID := userFields[25].Descriptor()
+	userDescWebauthnID := userFields[28].Descriptor()
 	// user.WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	user.WebauthnIDValidator = userDescWebauthnID.Validators[0].(func(string) error)
 	// userDescModBoards is the schema descriptor for mod_boards field.
-	userDescModBoards := userFields[26].Descriptor()
+	userDescModBoards := userFields[29].Descriptor()
 	// user.DefaultModBoards holds the default value on creation for the mod_boards field.
 	user.DefaultModBoards = userDescModBoards.Default.(string)
 	// user.ModBoardsValidator is a validator for the "mod_boards" field. It is called by the builders before save.
 	user.ModBoardsValidator = userDescModBoards.Validators[0].(func(string) error)
 	// userDescBot is the schema descriptor for bot field.
-	userDescBot := userFields[28].Descriptor()
+	userDescBot := userFields[31].Descriptor()
 	// user.DefaultBot holds the default value on creation for the bot field.
 	user.DefaultBot = userDescBot.Default.(bool)
 	userbadgeFields := schema.UserBadge{}.Fields()

@@ -56,7 +56,7 @@ func TestPrivate(t *testing.T) {
 	}
 }
 
-// 会员给的地址连不到本机，跳转过去的也不行。
+// 用户给的地址连不到本机，跳转过去的也不行。
 func TestPublic(t *testing.T) {
 	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"} {
 		t.Setenv(k, "")

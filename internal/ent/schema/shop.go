@@ -13,16 +13,18 @@ type ShopItem struct{ ent.Schema }
 
 func (ShopItem) Fields() []ent.Field {
 	return []ent.Field{
-		// badge 本站的勋章，换到马上戴上；code 一人一个的兑换码，换到马上给；manual 要管理员动手的（寄东西、改头衔）。
-		field.Enum("kind").Values("badge", "code", "manual").Immutable(),
+		// badge 本站的勋章，换到马上戴上；code 一人一个的兑换码，换到马上给；manual 要管理员动手的（寄东西、改头衔）；
+		// vip 会员，换到马上开通（官方插件，见 forum/vip.go）。
+		field.Enum("kind").Values("badge", "code", "manual", "vip").Immutable(),
 		field.String("name").MaxLen(180).NotEmpty(),
 		field.String("about").MaxLen(1200).Default(""),
 		field.Int("badge").Default(0),               // kind 是 badge 时：site_badges 的 ID，不建外键，勋章删了这件就换不了
+		field.Int("days").Default(0),                // kind 是 vip 时：开通几天
 		field.Int("price").Default(0),               // 多少星砂，0 是免费领
 		field.Int("stock").Default(-1),              // 还剩几件，-1 是不限；code 不看它，看还有几个码没发出去
 		field.Int("per_user").Default(0),            // 每人最多换几件，0 是不限（勋章总是一枚）
 		field.Int("min_level").Default(0),           // 几级才能换
-		field.String("ask").MaxLen(400).Default(""), // manual：换的时候让会员填什么（收货地址、想要的头衔）
+		field.String("ask").MaxLen(400).Default(""), // manual：换的时候让人填什么（收货地址、想要的头衔）
 		field.Int("sold").Default(0),                // 换出去几件，退掉的不算
 		field.Bool("off").Default(false),            // 下架了
 		field.Time("created_at").Default(now).Immutable(),
@@ -58,7 +60,7 @@ func (ShopCode) Indexes() []ent.Index {
 	}
 }
 
-// ShopOrder 是会员换的一件。名字、价钱都抄一份：东西以后改了、删了，这一单还看得明白。
+// ShopOrder 是一个人换的一件。名字、价钱都抄一份：东西以后改了、删了，这一单还看得明白。
 type ShopOrder struct{ ent.Schema }
 
 func (ShopOrder) Fields() []ent.Field {
@@ -66,18 +68,19 @@ func (ShopOrder) Fields() []ent.Field {
 		field.Int("user_id").Immutable(),
 		field.Int("item_id").Optional().Nillable(),
 		field.String("key").MaxLen(40).NotEmpty().Immutable(), // 点一次确定一个，连点两下只算一次
-		field.Enum("kind").Values("badge", "code", "manual").Immutable(),
+		field.Enum("kind").Values("badge", "code", "manual", "vip").Immutable(),
 		field.String("name").MaxLen(180).NotEmpty().Immutable(),
 		field.Int("price").Immutable(),
 		field.Int("badge").Default(0).Immutable(),
+		field.Int("days").Default(0).Immutable(), // 会员开通了几天，退的时候照着减
 		field.String("code").MaxLen(800).Default("").Immutable(),
-		field.String("input").MaxLen(1200).Default("").Immutable(), // 会员填的
+		field.String("input").MaxLen(1200).Default("").Immutable(), // 换的人填的
 		field.Enum("status").Values("wait", "done", "refunded").Default("done"),
 		field.String("reply").MaxLen(1200).Default(""), // 管理员处理时写的
 		// 哪个管理员处理的。不建外键：注销的人留着。
 		field.Int("handled_by").Optional().Nillable(),
 		field.Time("handled_at").Optional().Nillable(),
-		field.Bool("unseen").Default(false), // 处理完了会员还没看过，算进铃铛
+		field.Bool("unseen").Default(false), // 处理完了本人还没看过，算进铃铛
 		field.Time("created_at").Default(now).Immutable(),
 	}
 }

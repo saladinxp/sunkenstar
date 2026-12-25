@@ -2,6 +2,7 @@ package forum
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -131,7 +132,7 @@ func (s *Service) moveTarget(ctx context.Context, tx *ent.Tx, actor *ent.User, f
 	}
 	to, err := s.threadTx(ctx, tx, id, actor)
 	if err != nil {
-		if ent.IsNotFound(err) || err == ErrNotFound || err == ErrLogin {
+		if ent.IsNotFound(err) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrLogin) {
 			return nil, FormError{"to": "err.move_gone"}
 		}
 		return nil, err
@@ -604,7 +605,7 @@ func (s *Service) MovedTo(ctx context.Context, viewer *ent.User, postIDs []int) 
 		return nil, err
 	}
 	for _, p := range ps {
-		if t := p.Edges.Thread; t != nil && t.DeletedAt == nil && CanViewBoard(viewer, t.Edges.Board) {
+		if t := p.Edges.Thread; t != nil && t.DeletedAt == nil && s.threadErr(viewer, t) == nil {
 			out[p.ID] = MovedRef{ThreadID: t.ID, Floor: p.Floor, Title: t.Title}
 		}
 	}
@@ -622,7 +623,7 @@ func (s *Service) MovedFrom(ctx context.Context, viewer *ent.User, threadIDs []i
 		return nil, err
 	}
 	for _, t := range ts {
-		if CanViewBoard(viewer, t.Edges.Board) && (t.DeletedAt == nil || Merged(t)) {
+		if s.threadErr(viewer, t) == nil && (t.DeletedAt == nil || Merged(t)) {
 			out[t.ID] = MovedRef{ThreadID: t.ID, Title: t.Title, Merged: Merged(t)}
 		}
 	}

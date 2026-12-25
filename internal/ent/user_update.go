@@ -458,6 +458,61 @@ func (_u *UserUpdate) SetNillableAvatar(v *string) *UserUpdate {
 	return _u
 }
 
+// SetVipUntil sets the "vip_until" field.
+func (_u *UserUpdate) SetVipUntil(v time.Time) *UserUpdate {
+	_u.mutation.SetVipUntil(v)
+	return _u
+}
+
+// SetNillableVipUntil sets the "vip_until" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableVipUntil(v *time.Time) *UserUpdate {
+	if v != nil {
+		_u.SetVipUntil(*v)
+	}
+	return _u
+}
+
+// ClearVipUntil clears the value of the "vip_until" field.
+func (_u *UserUpdate) ClearVipUntil() *UserUpdate {
+	_u.mutation.ClearVipUntil()
+	return _u
+}
+
+// SetVipStage sets the "vip_stage" field.
+func (_u *UserUpdate) SetVipStage(v int) *UserUpdate {
+	_u.mutation.ResetVipStage()
+	_u.mutation.SetVipStage(v)
+	return _u
+}
+
+// SetNillableVipStage sets the "vip_stage" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableVipStage(v *int) *UserUpdate {
+	if v != nil {
+		_u.SetVipStage(*v)
+	}
+	return _u
+}
+
+// AddVipStage adds value to the "vip_stage" field.
+func (_u *UserUpdate) AddVipStage(v int) *UserUpdate {
+	_u.mutation.AddVipStage(v)
+	return _u
+}
+
+// SetVipNote sets the "vip_note" field.
+func (_u *UserUpdate) SetVipNote(v string) *UserUpdate {
+	_u.mutation.SetVipNote(v)
+	return _u
+}
+
+// SetNillableVipNote sets the "vip_note" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableVipNote(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetVipNote(*v)
+	}
+	return _u
+}
+
 // SetDmOpen sets the "dm_open" field.
 func (_u *UserUpdate) SetDmOpen(v bool) *UserUpdate {
 	_u.mutation.SetDmOpen(v)
@@ -2538,6 +2593,11 @@ func (_u *UserUpdate) check() error {
 			return &ValidationError{Name: "avatar", err: fmt.Errorf(`ent: validator failed for field "User.avatar": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.VipNote(); ok {
+		if err := user.VipNoteValidator(v); err != nil {
+			return &ValidationError{Name: "vip_note", err: fmt.Errorf(`ent: validator failed for field "User.vip_note": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.WebauthnID(); ok {
 		if err := user.WebauthnIDValidator(v); err != nil {
 			return &ValidationError{Name: "webauthn_id", err: fmt.Errorf(`ent: validator failed for field "User.webauthn_id": %w`, err)}
@@ -2670,6 +2730,21 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Avatar(); ok {
 		_spec.SetField(user.FieldAvatar, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.VipUntil(); ok {
+		_spec.SetField(user.FieldVipUntil, field.TypeTime, value)
+	}
+	if _u.mutation.VipUntilCleared() {
+		_spec.ClearField(user.FieldVipUntil, field.TypeTime)
+	}
+	if value, ok := _u.mutation.VipStage(); ok {
+		_spec.SetField(user.FieldVipStage, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedVipStage(); ok {
+		_spec.AddField(user.FieldVipStage, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.VipNote(); ok {
+		_spec.SetField(user.FieldVipNote, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.DmOpen(); ok {
 		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)
@@ -5410,6 +5485,61 @@ func (_u *UserUpdateOne) SetNillableAvatar(v *string) *UserUpdateOne {
 	return _u
 }
 
+// SetVipUntil sets the "vip_until" field.
+func (_u *UserUpdateOne) SetVipUntil(v time.Time) *UserUpdateOne {
+	_u.mutation.SetVipUntil(v)
+	return _u
+}
+
+// SetNillableVipUntil sets the "vip_until" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableVipUntil(v *time.Time) *UserUpdateOne {
+	if v != nil {
+		_u.SetVipUntil(*v)
+	}
+	return _u
+}
+
+// ClearVipUntil clears the value of the "vip_until" field.
+func (_u *UserUpdateOne) ClearVipUntil() *UserUpdateOne {
+	_u.mutation.ClearVipUntil()
+	return _u
+}
+
+// SetVipStage sets the "vip_stage" field.
+func (_u *UserUpdateOne) SetVipStage(v int) *UserUpdateOne {
+	_u.mutation.ResetVipStage()
+	_u.mutation.SetVipStage(v)
+	return _u
+}
+
+// SetNillableVipStage sets the "vip_stage" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableVipStage(v *int) *UserUpdateOne {
+	if v != nil {
+		_u.SetVipStage(*v)
+	}
+	return _u
+}
+
+// AddVipStage adds value to the "vip_stage" field.
+func (_u *UserUpdateOne) AddVipStage(v int) *UserUpdateOne {
+	_u.mutation.AddVipStage(v)
+	return _u
+}
+
+// SetVipNote sets the "vip_note" field.
+func (_u *UserUpdateOne) SetVipNote(v string) *UserUpdateOne {
+	_u.mutation.SetVipNote(v)
+	return _u
+}
+
+// SetNillableVipNote sets the "vip_note" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableVipNote(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetVipNote(*v)
+	}
+	return _u
+}
+
 // SetDmOpen sets the "dm_open" field.
 func (_u *UserUpdateOne) SetDmOpen(v bool) *UserUpdateOne {
 	_u.mutation.SetDmOpen(v)
@@ -7503,6 +7633,11 @@ func (_u *UserUpdateOne) check() error {
 			return &ValidationError{Name: "avatar", err: fmt.Errorf(`ent: validator failed for field "User.avatar": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.VipNote(); ok {
+		if err := user.VipNoteValidator(v); err != nil {
+			return &ValidationError{Name: "vip_note", err: fmt.Errorf(`ent: validator failed for field "User.vip_note": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.WebauthnID(); ok {
 		if err := user.WebauthnIDValidator(v); err != nil {
 			return &ValidationError{Name: "webauthn_id", err: fmt.Errorf(`ent: validator failed for field "User.webauthn_id": %w`, err)}
@@ -7652,6 +7787,21 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.Avatar(); ok {
 		_spec.SetField(user.FieldAvatar, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.VipUntil(); ok {
+		_spec.SetField(user.FieldVipUntil, field.TypeTime, value)
+	}
+	if _u.mutation.VipUntilCleared() {
+		_spec.ClearField(user.FieldVipUntil, field.TypeTime)
+	}
+	if value, ok := _u.mutation.VipStage(); ok {
+		_spec.SetField(user.FieldVipStage, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedVipStage(); ok {
+		_spec.AddField(user.FieldVipStage, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.VipNote(); ok {
+		_spec.SetField(user.FieldVipNote, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.DmOpen(); ok {
 		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)

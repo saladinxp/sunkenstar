@@ -41,7 +41,7 @@ func TestThreadViews(t *testing.T) {
 			}
 		}
 
-		// 三个游客、一个会员，各刷新了几次；会员换了网络还是一个人。
+		// 三个游客、一个用户，各刷新了几次；用户换了网络还是一个人。
 		for i := range 3 {
 			for range 4 {
 				s.See(ids[0], 0, fmt.Sprint("198.51.100.", i))

@@ -156,6 +156,9 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 	if len(fe) > 0 {
 		return nil, fe
 	}
+	if err := s.checkVIPBoard(ctx, in.View, ""); err != nil {
+		return nil, err
+	}
 	var b *ent.Board
 	err := s.tx(ctx, func(tx *ent.Tx) error {
 		if taken, err := tx.Board.Query().Where(board.Slug(in.Slug)).Exist(ctx); err != nil {
@@ -196,8 +199,15 @@ func (s *Service) UpdateBoard(ctx context.Context, id int, in BoardInput) (*ent.
 	if len(fe) > 0 {
 		return nil, fe
 	}
+	old, err := s.Board(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkVIPBoard(ctx, in.View, old.ViewAccess); err != nil {
+		return nil, err
+	}
 	var b *ent.Board
-	err := s.tx(ctx, func(tx *ent.Tx) (err error) {
+	err = s.tx(ctx, func(tx *ent.Tx) (err error) {
 		if err := sectionExists(ctx, tx, in.Section); err != nil {
 			return err
 		}
@@ -262,7 +272,7 @@ func (s *Service) EnsureDefaultBoards(ctx context.Context, lang string) error {
 		}
 	}
 	// 新装的站，贴的网址直接显示成卡片，也有星图。老站升级上来的不替站长打开：
-	// 卡片要服务器去连会员贴的网址（见 linkcards.go）；星图会把以前发的图都放到一起，会员不一定愿意（见 pics.go）。
+	// 卡片要服务器去连用户贴的网址（见 linkcards.go）；星图会把以前发的图都放到一起，用户不一定愿意（见 pics.go）。
 	return s.tx(ctx, func(tx *ent.Tx) error {
 		if err := s.putSetting(ctx, tx, picsKey, PicSettings{On: true}.encode()); err != nil {
 			return err

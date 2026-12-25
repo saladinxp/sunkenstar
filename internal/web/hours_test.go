@@ -107,7 +107,7 @@ func TestHoursAdmin(t *testing.T) {
 	contains(t, "英文", html, "Posting hours", "At any time", "Mon–Tue 18:00 to 02:00 the next day")
 }
 
-// TestRestingPages 测休息时间里每个页面：普通会员、游客看到说明，没有发言的按钮；提交回 403，写的东西留着；版主照常。
+// TestRestingPages 测休息时间里每个页面：普通用户、游客看到说明，没有发言的按钮；提交回 403，写的东西留着；版主照常。
 func TestRestingPages(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

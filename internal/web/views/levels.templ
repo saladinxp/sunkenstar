@@ -6,13 +6,14 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// LevelTag 是名字旁边的等级标记（Lv6）和头衔。
+// LevelTag 是名字旁边的等级标记（Lv6）、头衔和会员标志。
 templ LevelTag(u *ent.User) {
 	if u != nil {
 		<span class={ levelClass(forum.UserLevel(u)) } title={ levelTip(ctx, u) }>{ "Lv" + itoa(forum.UserLevel(u).N) }</span>
 		if u.Title != "" {
 			<span class="user-title">{ u.Title }</span>
 		}
+		@vipTag(u)
 	}
 }
 

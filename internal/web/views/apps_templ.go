@@ -1385,7 +1385,7 @@ func appForm(d AppsData, a *ent.App) templ.Component {
 	})
 }
 
-// ConnectPage 问会员愿不愿意用论坛账号登录这个应用，它会知道什么、能做什么都写清楚。
+// ConnectPage 问用户愿不愿意用论坛账号登录这个应用，它会知道什么、能做什么都写清楚。
 func ConnectPage(p Page, d ConnectData) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context

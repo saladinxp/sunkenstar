@@ -64,22 +64,26 @@ templ pluginIcon(key, size string) {
 				<path d="M4 9.5 5.6 4.5h12.8L20 9.5M4 9.5h16M4 9.5a2.67 2.67 0 0 0 5.33 0 2.67 2.67 0 0 0 5.34 0 2.67 2.67 0 0 0 5.33 0M5.5 12.5V19.5h13V12.5M10 19.5v-4h4v4"></path>
 			case forum.PluginTopup:
 				<path d="M12 4.5c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7zM19 16.5v4M17 18.5h4"></path>
+			case forum.PluginVIP:
+				<path d="M4.5 7.5 8.4 11 12 5l3.6 6 3.9-3.5-1.7 9.5H6.2zM6.2 19.5h11.6"></path>
 		}
 	</svg>
 }
 
-// shopKindIcon 是没有勋章可画的那两种：礼物盒和券。
+// shopKindIcon 是没有勋章可画的那几种：礼物盒、券和会员的星。
 templ shopKindIcon(kind, size string) {
 	<svg viewBox="0 0 24 24" width={ size } height={ size } aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
 		if kind == forum.ShopCodes {
 			<path d="M4 6.5h16v3.6a1.9 1.9 0 0 0 0 3.8v3.6H4v-3.6a1.9 1.9 0 0 0 0-3.8zM14 6.5v2M14 11v2M14 15.5v2"></path>
+		} else if kind == forum.ShopVIP {
+			<path d="M12 3.5c1 5.6 3 7.6 8.5 8.5-5.5.9-7.5 2.9-8.5 8.5-1-5.6-3-7.6-8.5-8.5 5.5-.9 7.5-2.9 8.5-8.5z"></path>
 		} else {
 			<path d="M4.5 11.5h15v8h-15zM3.5 7.5h17v4h-17zM12 7.5v12M12 7.5S11 3.5 8.4 3.9C6 4.3 7 7.5 12 7.5zM12 7.5s1-4 3.6-3.6C18 4.3 17 7.5 12 7.5z"></path>
 		}
 	</svg>
 }
 
-// ShopPage 是会员看的商城：上面是有多少星砂，下面一件一张卡。
+// ShopPage 是大家看的商城：上面是有多少星砂，下面一件一张卡。
 templ ShopPage(p Page, d ShopData) {
 	@Layout(p) {
 		<div class="wallet-page">
@@ -177,7 +181,7 @@ templ shopCard(p Page, d ShopData, r forum.ShopRow) {
 				if lock != "" {
 					<span class="fr-lock">{ lock }</span>
 				} else {
-					<a class="btn btn-sm fr-buy" href={ loginURL("/shop") }>
+					<a class="btn btn-sm fr-buy" href={ loginURL(d.here()) }>
 						@shopPrice(r.Price)
 					</a>
 				}
@@ -262,6 +266,8 @@ templ shopOrder(o *ent.ShopOrder, fresh bool) {
 						{ i18n.T(ctx, "shop.got_code") }
 					case shoporder.KindBadge:
 						{ i18n.T(ctx, "shop.got_badge") }
+					case shoporder.KindVip:
+						{ i18n.T(ctx, "vip.got", VIPName(ctx), o.Days) }
 					default:
 						{ i18n.T(ctx, "shop.got_manual") }
 				}
@@ -485,6 +491,13 @@ templ shopForm(d ShopAdminData, r *forum.ShopRow) {
 			<div class="sh-only-manual">
 				@field(id+"-ask", i18n.T(ctx, "shop.ask"), i18n.T(ctx, "shop.ask_hint"), d.errAt(ctx, n, "ask")) {
 					<input id={ id + "-ask" } name="ask" type="text" value={ in.Ask } maxlength={ itoa(forum.MaxShopAsk) } autocomplete="off"/>
+				}
+			</div>
+		}
+		if r == nil || in.Kind == forum.ShopVIP {
+			<div class="sh-only-vip">
+				@field(id+"-days", i18n.T(ctx, "vip.item_days"), i18n.T(ctx, "vip.item_days_hint"), d.errAt(ctx, n, "days")) {
+					<input id={ id + "-days" } name="days" type="number" min="1" max={ itoa(forum.MaxShopVIPDays) } step="1" value={ itoa(in.Days) }/>
 				}
 			</div>
 		}

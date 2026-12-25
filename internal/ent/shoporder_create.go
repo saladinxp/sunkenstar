@@ -82,6 +82,20 @@ func (_c *ShopOrderCreate) SetNillableBadge(v *int) *ShopOrderCreate {
 	return _c
 }
 
+// SetDays sets the "days" field.
+func (_c *ShopOrderCreate) SetDays(v int) *ShopOrderCreate {
+	_c.mutation.SetDays(v)
+	return _c
+}
+
+// SetNillableDays sets the "days" field if the given value is not nil.
+func (_c *ShopOrderCreate) SetNillableDays(v *int) *ShopOrderCreate {
+	if v != nil {
+		_c.SetDays(*v)
+	}
+	return _c
+}
+
 // SetCode sets the "code" field.
 func (_c *ShopOrderCreate) SetCode(v string) *ShopOrderCreate {
 	_c.mutation.SetCode(v)
@@ -243,6 +257,10 @@ func (_c *ShopOrderCreate) defaults() {
 		v := shoporder.DefaultBadge
 		_c.mutation.SetBadge(v)
 	}
+	if _, ok := _c.mutation.Days(); !ok {
+		v := shoporder.DefaultDays
+		_c.mutation.SetDays(v)
+	}
 	if _, ok := _c.mutation.Code(); !ok {
 		v := shoporder.DefaultCode
 		_c.mutation.SetCode(v)
@@ -303,6 +321,9 @@ func (_c *ShopOrderCreate) check() error {
 	}
 	if _, ok := _c.mutation.Badge(); !ok {
 		return &ValidationError{Name: "badge", err: errors.New(`ent: missing required field "ShopOrder.badge"`)}
+	}
+	if _, ok := _c.mutation.Days(); !ok {
+		return &ValidationError{Name: "days", err: errors.New(`ent: missing required field "ShopOrder.days"`)}
 	}
 	if _, ok := _c.mutation.Code(); !ok {
 		return &ValidationError{Name: "code", err: errors.New(`ent: missing required field "ShopOrder.code"`)}
@@ -391,6 +412,10 @@ func (_c *ShopOrderCreate) createSpec() (*ShopOrder, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Badge(); ok {
 		_spec.SetField(shoporder.FieldBadge, field.TypeInt, value)
 		_node.Badge = value
+	}
+	if value, ok := _c.mutation.Days(); ok {
+		_spec.SetField(shoporder.FieldDays, field.TypeInt, value)
+		_node.Days = value
 	}
 	if value, ok := _c.mutation.Code(); ok {
 		_spec.SetField(shoporder.FieldCode, field.TypeString, value)
@@ -634,6 +659,9 @@ func (u *ShopOrderUpsertOne) UpdateNewValues() *ShopOrderUpsertOne {
 		}
 		if _, exists := u.create.mutation.Badge(); exists {
 			s.SetIgnore(shoporder.FieldBadge)
+		}
+		if _, exists := u.create.mutation.Days(); exists {
+			s.SetIgnore(shoporder.FieldDays)
 		}
 		if _, exists := u.create.mutation.Code(); exists {
 			s.SetIgnore(shoporder.FieldCode)
@@ -980,6 +1008,9 @@ func (u *ShopOrderUpsertBulk) UpdateNewValues() *ShopOrderUpsertBulk {
 			}
 			if _, exists := b.mutation.Badge(); exists {
 				s.SetIgnore(shoporder.FieldBadge)
+			}
+			if _, exists := b.mutation.Days(); exists {
+				s.SetIgnore(shoporder.FieldDays)
 			}
 			if _, exists := b.mutation.Code(); exists {
 				s.SetIgnore(shoporder.FieldCode)

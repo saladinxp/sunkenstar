@@ -28,7 +28,7 @@ func TestShopPages(t *testing.T) {
 	expect(t, res, 200)
 	notContains(t, "关着时没有入口", html, `href="/shop"`)
 
-	// 后台：会员进不来；没打开也能先上架
+	// 后台：用户进不来；没打开也能先上架
 	for _, u := range []string{"/admin/plugins", "/admin/plugins/shop", "/admin/plugins/shop/orders"} {
 		res, _ = e.do(cat, "GET", u, nil, nil)
 		expect(t, res, 403)
@@ -57,7 +57,7 @@ func TestShopPages(t *testing.T) {
 	res, html = e.do(admin, "GET", res.Header.Get("Location"), nil, nil)
 	contains(t, "打开了", html, "打开了", "星砂商城", `value="0"`)
 
-	// 会员
+	// 用户
 	res, html = e.do(cat, "GET", "/", nil, nil)
 	contains(t, "有入口了", html, `href="/shop"`)
 	res, html = e.do(guest, "GET", "/shop", nil, nil)
@@ -159,7 +159,7 @@ func TestShopPages(t *testing.T) {
 	}
 }
 
-// 有人换东西时发 Webhook，不带会员填的和兑换码。
+// 有人换东西时发 Webhook，不带用户填的和兑换码。
 func TestShopWebhook(t *testing.T) {
 	e := newEnvArgs(t, "--base-url", "http://forum.example.com")
 	ctx, cancel := context.WithCancel(context.Background())

@@ -170,7 +170,7 @@ type (
 
 		Order *hookOrderData `json:"order,omitempty"` // shop.ordered
 	}
-	// 会员填的话（收货地址）和兑换码不发出去，去后台看。
+	// 用户填的话（收货地址）和兑换码不发出去，去后台看。
 	hookOrderData struct {
 		ID        int       `json:"id"`
 		Name      string    `json:"name"`
@@ -275,7 +275,7 @@ func (s *Server) hookData(ctx context.Context, e forum.Event) (*hookThing, strin
 	}
 	if e.Kind == forum.EventHook && e.Name == forum.HookDelete {
 		t, err := s.svc.DB().Thread.Query().Where(thread.ID(e.ThreadID)).WithBoard().Only(ctx)
-		if gone(err) || err == nil && !forum.CanViewBoard(nil, t.Edges.Board) {
+		if gone(err) || err == nil && !forum.BoardPublic(t.Edges.Board) {
 			return nil, "", nil
 		}
 		if err != nil {

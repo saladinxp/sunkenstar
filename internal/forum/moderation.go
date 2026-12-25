@@ -54,7 +54,7 @@ func (s *Service) ThreadFor(ctx context.Context, id int, viewer *ent.User) (*ent
 	if Merged(t) || t.DeletedAt != nil && !CanModerateThread(viewer, t) {
 		return nil, ErrNotFound
 	}
-	if err := viewErr(viewer, t.Edges.Board); err != nil {
+	if err := s.threadErr(viewer, t); err != nil {
 		return nil, err
 	}
 	return t, nil
@@ -66,7 +66,7 @@ func (s *Service) PostFor(ctx context.Context, id int, viewer *ent.User) (*ent.P
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := viewErr(viewer, t.Edges.Board); err != nil {
+	if err := s.threadErr(viewer, t); err != nil {
 		return nil, nil, err
 	}
 	return p, t, nil
