@@ -88,6 +88,7 @@ type Page struct {
 	Pics      bool            // 星图开着：发帖时能选不放
 	PicsNav   bool            // 图够多了，放"看图"的入口
 	Shop      bool            // 星砂商城开着，放它的入口
+	Topup     bool            // 星砂能买：钱包里能充值，竞猜停用
 
 	Bare bool // 安装向导：页头只有站标，没有导航和外观菜单
 

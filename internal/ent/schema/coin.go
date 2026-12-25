@@ -8,7 +8,7 @@ import (
 )
 
 // CoinLog 是星砂（站内虚拟币）的流水：每次加减一条，用户表上的 coins 是它们的和。
-// 星砂只能在站里挣、在站里花，不能充值也不能提现。
+// 星砂在站里挣、在站里花，不能换回钱。开了"星砂充值"插件的站还能用充值码买（见 topup.go）。
 type CoinLog struct{ ent.Schema }
 
 func (CoinLog) Fields() []ent.Field {
@@ -20,8 +20,9 @@ func (CoinLog) Fields() []ent.Field {
 		// tip_in 收到打赏；tip_out 打赏别人；frame 买头像框；admin 管理员调整；
 		// bet 竞猜下注；bet_win 竞猜押中分到的；bet_refund 竞猜作废或没人押中退回的；featured 主题第一次被别人加精；
 		// bounty 给求助帖挂悬赏；bounty_in 回复被采纳得的悬赏；bounty_refund 悬赏退回；
-		// app 外接应用加减的（note 是应用的名字和它说的原因）；shop 在商城换东西，正的是退回来的（note 是换的什么）。
-		field.Enum("reason").Values("checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin", "bet", "bet_win", "bet_refund", "featured", "bounty", "bounty_in", "bounty_refund", "app", "shop").Immutable(),
+		// app 外接应用加减的（note 是应用的名字和它说的原因）；shop 在商城换东西，正的是退回来的（note 是换的什么）；
+		// topup 用充值码充的（note 是码的最后四位）。
+		field.Enum("reason").Values("checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin", "bet", "bet_win", "bet_refund", "featured", "bounty", "bounty_in", "bounty_refund", "app", "shop", "topup").Immutable(),
 		// 打赏、沉星记着哪层楼；不建外键，楼层只做软删除。
 		field.Int("post_id").Optional().Nillable().Immutable(),
 		// 打赏的另一方，管理员调整时是哪个管理员。不建外键：注销的人留着流水。

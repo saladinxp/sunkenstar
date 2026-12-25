@@ -106,6 +106,11 @@ templ WalletPage(p Page, d WalletData) {
 				</div>
 				<p class="wallet-lead">
 					{ i18n.T(ctx, "wallet.lead") }
+					if d.Topup != nil {
+						{ i18n.T(ctx, "wallet.lead_topup") }
+					} else {
+						{ i18n.T(ctx, "wallet.lead_closed") }
+					}
 					if p.Shop {
 						<a href="/shop" class="link-btn">{ i18n.T(ctx, "shop.go") }</a>
 					}
@@ -147,10 +152,12 @@ templ WalletPage(p Page, d WalletData) {
 							<dt>{ i18n.T(ctx, "wallet.earn_tip") }</dt>
 							<dd>{ i18n.T(ctx, "wallet.earn_tip_n") }</dd>
 						</div>
-						<div>
-							<dt>{ i18n.T(ctx, "wallet.earn_bet") }</dt>
-							<dd>{ i18n.T(ctx, "wallet.earn_bet_n") }</dd>
-						</div>
+						if d.Topup == nil {
+							<div>
+								<dt>{ i18n.T(ctx, "wallet.earn_bet") }</dt>
+								<dd>{ i18n.T(ctx, "wallet.earn_bet_n") }</dd>
+							</div>
+						}
 						<div>
 							<dt>{ i18n.T(ctx, "wallet.earn_bounty") }</dt>
 							<dd>{ i18n.T(ctx, "wallet.earn_bounty_n") }</dd>
@@ -158,6 +165,9 @@ templ WalletPage(p Page, d WalletData) {
 					</dl>
 				</div>
 			</section>
+			if d.Topup != nil {
+				@topupCard(*d.Topup)
+			}
 			<section class="wallet-frames" id="frames">
 				<header class="sec-head">
 					<h2>{ i18n.T(ctx, "wallet.frames") }</h2>
@@ -241,7 +251,7 @@ templ coinLogRow(d WalletData, l *ent.CoinLog) {
 			<span>{ coinLogText(ctx, l, d.Users, d.Anon) }</span>
 			if p := d.coinLogPost(l); p != nil {
 				<a class="cl-post" href={ floorURL(p.ThreadID, p.Floor) }>{ p.Edges.Thread.Title } · { floorLabel(ctx, p.Floor) }</a>
-			} else if (l.Reason == "admin" || l.Reason == "app" || l.Reason == "shop") && l.Note != "" {
+			} else if (l.Reason == "admin" || l.Reason == "app" || l.Reason == "shop" || l.Reason == "topup") && l.Note != "" {
 				<span class="cl-post">{ l.Note }</span>
 			}
 		</p>

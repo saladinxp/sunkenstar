@@ -63,6 +63,8 @@ import (
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
+	"sunkenstar/internal/ent/topupbatch"
+	"sunkenstar/internal/ent/topupcode"
 	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
@@ -193,6 +195,8 @@ func checkColumn(t, c string) error {
 			threadview.Table:   threadview.ValidColumn,
 			threadwatch.Table:  threadwatch.ValidColumn,
 			tip.Table:          tip.ValidColumn,
+			topupbatch.Table:   topupbatch.ValidColumn,
+			topupcode.Table:    topupcode.ValidColumn,
 			twofactor.Table:    twofactor.ValidColumn,
 			upload.Table:       upload.ValidColumn,
 			user.Table:         user.ValidColumn,

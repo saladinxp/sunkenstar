@@ -126,6 +126,10 @@ type Tx struct {
 	ThreadWatch *ThreadWatchClient
 	// Tip is the client for interacting with the Tip builders.
 	Tip *TipClient
+	// TopupBatch is the client for interacting with the TopupBatch builders.
+	TopupBatch *TopupBatchClient
+	// TopupCode is the client for interacting with the TopupCode builders.
+	TopupCode *TopupCodeClient
 	// TwoFactor is the client for interacting with the TwoFactor builders.
 	TwoFactor *TwoFactorClient
 	// Upload is the client for interacting with the Upload builders.
@@ -331,6 +335,8 @@ func (tx *Tx) init() {
 	tx.ThreadView = NewThreadViewClient(tx.config)
 	tx.ThreadWatch = NewThreadWatchClient(tx.config)
 	tx.Tip = NewTipClient(tx.config)
+	tx.TopupBatch = NewTopupBatchClient(tx.config)
+	tx.TopupCode = NewTopupCodeClient(tx.config)
 	tx.TwoFactor = NewTwoFactorClient(tx.config)
 	tx.Upload = NewUploadClient(tx.config)
 	tx.User = NewUserClient(tx.config)

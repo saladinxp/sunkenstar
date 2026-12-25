@@ -85,7 +85,9 @@ templ NewThreadPage(p Page, d NewThreadData) {
 					@noPicsBox(p, "#body", d.NoPics)
 					@helpCompose(p, d)
 					@pollCompose(d)
-					@wagerCompose(d)
+					if !p.Topup || wagerErr(d.Errors) {
+						@wagerCompose(d)
+					}
 					@captchaBox(p, forum.CaptchaThread, errText(ctx, d.Errors, "captcha"))
 					<div class="form-actions">
 						<span class="compose-tools">

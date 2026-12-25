@@ -3670,6 +3670,45 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .fr-err { margin: -4px 0 0; }
 
 /* 商城：卡片借头像框那一格的样子 */
+/* 充值：钱包里那一块，后台的一批批充值码 */
+.tu-box, .tu-codes, .tu-list { padding: 18px 22px; }
+.tu-box { scroll-margin-top: 76px; }
+.tu-codes, .tu-list, .tu-new { margin: 0 0 14px; }
+.tu-codes textarea { max-height: 23em; }
+.tu-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.tu-head h2, .tu-list h2 { margin: 0; font-size: 16px; }
+.tu-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.tu-note { margin: 6px 0 0; color: var(--ink-2); font-size: 13.5px; overflow-wrap: anywhere; }
+.tu-box .wallet-flash, .tu-box .callout { margin: 12px 0 0; }
+.tu-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.tu-form label { flex: 0 0 100%; margin: 0; color: var(--ink-2); font-size: 13px; }
+.tu-form input { flex: 1 1 14em; min-width: 0; max-width: 24em; font-family: var(--mono); letter-spacing: .04em; text-transform: uppercase; }
+.tu-form input::placeholder { opacity: .55; }
+.field .tu-form { margin-top: 0; }
+.tu-box .form-error { margin: 8px 0 0; }
+.tu-back { margin: 0 0 12px; font-size: 13.5px; }
+.tu-codes .tu-head { margin-bottom: 10px; }
+.tu-codes .hk-row { margin-bottom: 0; }
+.tu-found { padding: 0 0 16px; font-size: 14px; }
+.tu-found p { margin: 0 0 4px; }
+.tu-list ul, .tu-uses { margin: 8px 0 0; padding: 0; list-style: none; }
+.tu-list li + li { border-top: 1px solid var(--line); }
+.tu-list li > a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; padding: 11px 0; color: inherit; }
+.tu-list li > a:hover b { color: var(--accent); }
+.tu-what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; font-size: 14.5px; overflow-wrap: anywhere; }
+.tu-what > span:not(.tag) { color: var(--ink-2); font-size: 13.5px; }
+.tu-meta { grid-column: 1; color: var(--ink-3); font-size: 12.5px; }
+.tu-used { grid-row: 1 / span 2; grid-column: 2; color: var(--ink-2); font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tu-uses li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 16px; align-items: baseline; padding: 8px 0; font-size: 13.5px; }
+.tu-uses code { font: 12.5px var(--mono); }
+.tu-by { overflow-wrap: anywhere; }
+.tu-uses time { color: var(--ink-3); font-size: 12.5px; }
+.sh-bal .link-btn { margin-left: 8px; }
+@media (max-width: 640px) {
+  .tu-box, .tu-codes, .tu-list { padding: 16px; }
+  .tu-uses li { grid-template-columns: minmax(0, 1fr) auto; }
+  .tu-uses code { grid-column: 1 / -1; }
+}
 .sh-top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 20px; }
 .sh-top h1 { margin: 0; font-size: 22px; }
 .sh-top p { margin: 4px 0 0; font-size: 13.5px; }

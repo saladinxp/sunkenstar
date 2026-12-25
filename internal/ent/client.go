@@ -67,6 +67,8 @@ import (
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
+	"sunkenstar/internal/ent/topupbatch"
+	"sunkenstar/internal/ent/topupcode"
 	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
@@ -202,6 +204,10 @@ type Client struct {
 	ThreadWatch *ThreadWatchClient
 	// Tip is the client for interacting with the Tip builders.
 	Tip *TipClient
+	// TopupBatch is the client for interacting with the TopupBatch builders.
+	TopupBatch *TopupBatchClient
+	// TopupCode is the client for interacting with the TopupCode builders.
+	TopupCode *TopupCodeClient
 	// TwoFactor is the client for interacting with the TwoFactor builders.
 	TwoFactor *TwoFactorClient
 	// Upload is the client for interacting with the Upload builders.
@@ -287,6 +293,8 @@ func (c *Client) init() {
 	c.ThreadView = NewThreadViewClient(c.config)
 	c.ThreadWatch = NewThreadWatchClient(c.config)
 	c.Tip = NewTipClient(c.config)
+	c.TopupBatch = NewTopupBatchClient(c.config)
+	c.TopupCode = NewTopupCodeClient(c.config)
 	c.TwoFactor = NewTwoFactorClient(c.config)
 	c.Upload = NewUploadClient(c.config)
 	c.User = NewUserClient(c.config)
@@ -444,6 +452,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		ThreadView:   NewThreadViewClient(cfg),
 		ThreadWatch:  NewThreadWatchClient(cfg),
 		Tip:          NewTipClient(cfg),
+		TopupBatch:   NewTopupBatchClient(cfg),
+		TopupCode:    NewTopupCodeClient(cfg),
 		TwoFactor:    NewTwoFactorClient(cfg),
 		Upload:       NewUploadClient(cfg),
 		User:         NewUserClient(cfg),
@@ -528,6 +538,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		ThreadView:   NewThreadViewClient(cfg),
 		ThreadWatch:  NewThreadWatchClient(cfg),
 		Tip:          NewTipClient(cfg),
+		TopupBatch:   NewTopupBatchClient(cfg),
+		TopupCode:    NewTopupCodeClient(cfg),
 		TwoFactor:    NewTwoFactorClient(cfg),
 		Upload:       NewUploadClient(cfg),
 		User:         NewUserClient(cfg),
@@ -574,8 +586,9 @@ func (c *Client) Use(hooks ...Hook) {
 		c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision,
 		c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting,
 		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.Thread, c.ThreadRead,
-		c.ThreadView, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge,
-		c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch, c.TopupCode, c.TwoFactor,
+		c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
+		c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -593,8 +606,9 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision,
 		c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting,
 		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.Thread, c.ThreadRead,
-		c.ThreadView, c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge,
-		c.UserFrame, c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
+		c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch, c.TopupCode, c.TwoFactor,
+		c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
+		c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -715,6 +729,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.ThreadWatch.mutate(ctx, m)
 	case *TipMutation:
 		return c.Tip.mutate(ctx, m)
+	case *TopupBatchMutation:
+		return c.TopupBatch.mutate(ctx, m)
+	case *TopupCodeMutation:
+		return c.TopupCode.mutate(ctx, m)
 	case *TwoFactorMutation:
 		return c.TwoFactor.mutate(ctx, m)
 	case *UploadMutation:
@@ -10058,6 +10076,304 @@ func (c *TipClient) mutate(ctx context.Context, m *TipMutation) (Value, error) {
 	}
 }
 
+// TopupBatchClient is a client for the TopupBatch schema.
+type TopupBatchClient struct {
+	config
+}
+
+// NewTopupBatchClient returns a client for the TopupBatch from the given config.
+func NewTopupBatchClient(c config) *TopupBatchClient {
+	return &TopupBatchClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `topupbatch.Hooks(f(g(h())))`.
+func (c *TopupBatchClient) Use(hooks ...Hook) {
+	c.hooks.TopupBatch = append(c.hooks.TopupBatch, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `topupbatch.Intercept(f(g(h())))`.
+func (c *TopupBatchClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TopupBatch = append(c.inters.TopupBatch, interceptors...)
+}
+
+// Create returns a builder for creating a TopupBatch entity.
+func (c *TopupBatchClient) Create() *TopupBatchCreate {
+	mutation := newTopupBatchMutation(c.config, OpCreate)
+	return &TopupBatchCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TopupBatch entities.
+func (c *TopupBatchClient) CreateBulk(builders ...*TopupBatchCreate) *TopupBatchCreateBulk {
+	return &TopupBatchCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TopupBatchClient) MapCreateBulk(slice any, setFunc func(*TopupBatchCreate, int)) *TopupBatchCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TopupBatchCreateBulk{err: fmt.Errorf("calling to TopupBatchClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TopupBatchCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TopupBatchCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TopupBatch.
+func (c *TopupBatchClient) Update() *TopupBatchUpdate {
+	mutation := newTopupBatchMutation(c.config, OpUpdate)
+	return &TopupBatchUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TopupBatchClient) UpdateOne(_m *TopupBatch) *TopupBatchUpdateOne {
+	mutation := newTopupBatchMutation(c.config, OpUpdateOne, withTopupBatch(_m))
+	return &TopupBatchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TopupBatchClient) UpdateOneID(id int) *TopupBatchUpdateOne {
+	mutation := newTopupBatchMutation(c.config, OpUpdateOne, withTopupBatchID(id))
+	return &TopupBatchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TopupBatch.
+func (c *TopupBatchClient) Delete() *TopupBatchDelete {
+	mutation := newTopupBatchMutation(c.config, OpDelete)
+	return &TopupBatchDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TopupBatchClient) DeleteOne(_m *TopupBatch) *TopupBatchDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TopupBatchClient) DeleteOneID(id int) *TopupBatchDeleteOne {
+	builder := c.Delete().Where(topupbatch.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TopupBatchDeleteOne{builder}
+}
+
+// Query returns a query builder for TopupBatch.
+func (c *TopupBatchClient) Query() *TopupBatchQuery {
+	return &TopupBatchQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTopupBatch},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TopupBatch entity by its id.
+func (c *TopupBatchClient) Get(ctx context.Context, id int) (*TopupBatch, error) {
+	return c.Query().Where(topupbatch.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TopupBatchClient) GetX(ctx context.Context, id int) *TopupBatch {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryCodes queries the codes edge of a TopupBatch.
+func (c *TopupBatchClient) QueryCodes(_m *TopupBatch) *TopupCodeQuery {
+	query := (&TopupCodeClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(topupbatch.Table, topupbatch.FieldID, id),
+			sqlgraph.To(topupcode.Table, topupcode.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, topupbatch.CodesTable, topupbatch.CodesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TopupBatchClient) Hooks() []Hook {
+	return c.hooks.TopupBatch
+}
+
+// Interceptors returns the client interceptors.
+func (c *TopupBatchClient) Interceptors() []Interceptor {
+	return c.inters.TopupBatch
+}
+
+func (c *TopupBatchClient) mutate(ctx context.Context, m *TopupBatchMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TopupBatchCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TopupBatchUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TopupBatchUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TopupBatchDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TopupBatch mutation op: %q", m.Op())
+	}
+}
+
+// TopupCodeClient is a client for the TopupCode schema.
+type TopupCodeClient struct {
+	config
+}
+
+// NewTopupCodeClient returns a client for the TopupCode from the given config.
+func NewTopupCodeClient(c config) *TopupCodeClient {
+	return &TopupCodeClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `topupcode.Hooks(f(g(h())))`.
+func (c *TopupCodeClient) Use(hooks ...Hook) {
+	c.hooks.TopupCode = append(c.hooks.TopupCode, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `topupcode.Intercept(f(g(h())))`.
+func (c *TopupCodeClient) Intercept(interceptors ...Interceptor) {
+	c.inters.TopupCode = append(c.inters.TopupCode, interceptors...)
+}
+
+// Create returns a builder for creating a TopupCode entity.
+func (c *TopupCodeClient) Create() *TopupCodeCreate {
+	mutation := newTopupCodeMutation(c.config, OpCreate)
+	return &TopupCodeCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of TopupCode entities.
+func (c *TopupCodeClient) CreateBulk(builders ...*TopupCodeCreate) *TopupCodeCreateBulk {
+	return &TopupCodeCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *TopupCodeClient) MapCreateBulk(slice any, setFunc func(*TopupCodeCreate, int)) *TopupCodeCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &TopupCodeCreateBulk{err: fmt.Errorf("calling to TopupCodeClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*TopupCodeCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &TopupCodeCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for TopupCode.
+func (c *TopupCodeClient) Update() *TopupCodeUpdate {
+	mutation := newTopupCodeMutation(c.config, OpUpdate)
+	return &TopupCodeUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *TopupCodeClient) UpdateOne(_m *TopupCode) *TopupCodeUpdateOne {
+	mutation := newTopupCodeMutation(c.config, OpUpdateOne, withTopupCode(_m))
+	return &TopupCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *TopupCodeClient) UpdateOneID(id int) *TopupCodeUpdateOne {
+	mutation := newTopupCodeMutation(c.config, OpUpdateOne, withTopupCodeID(id))
+	return &TopupCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for TopupCode.
+func (c *TopupCodeClient) Delete() *TopupCodeDelete {
+	mutation := newTopupCodeMutation(c.config, OpDelete)
+	return &TopupCodeDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *TopupCodeClient) DeleteOne(_m *TopupCode) *TopupCodeDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *TopupCodeClient) DeleteOneID(id int) *TopupCodeDeleteOne {
+	builder := c.Delete().Where(topupcode.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &TopupCodeDeleteOne{builder}
+}
+
+// Query returns a query builder for TopupCode.
+func (c *TopupCodeClient) Query() *TopupCodeQuery {
+	return &TopupCodeQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeTopupCode},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a TopupCode entity by its id.
+func (c *TopupCodeClient) Get(ctx context.Context, id int) (*TopupCode, error) {
+	return c.Query().Where(topupcode.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *TopupCodeClient) GetX(ctx context.Context, id int) *TopupCode {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryBatch queries the batch edge of a TopupCode.
+func (c *TopupCodeClient) QueryBatch(_m *TopupCode) *TopupBatchQuery {
+	query := (&TopupBatchClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(topupcode.Table, topupcode.FieldID, id),
+			sqlgraph.To(topupbatch.Table, topupbatch.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, topupcode.BatchTable, topupcode.BatchColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *TopupCodeClient) Hooks() []Hook {
+	return c.hooks.TopupCode
+}
+
+// Interceptors returns the client interceptors.
+func (c *TopupCodeClient) Interceptors() []Interceptor {
+	return c.inters.TopupCode
+}
+
+func (c *TopupCodeClient) mutate(ctx context.Context, m *TopupCodeMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&TopupCodeCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&TopupCodeUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&TopupCodeUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&TopupCodeDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown TopupCode mutation op: %q", m.Op())
+	}
+}
+
 // TwoFactorClient is a client for the TwoFactor schema.
 type TwoFactorClient struct {
 	config
@@ -12305,8 +12621,8 @@ type (
 		Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision, PushSub,
 		Reaction, Report, Salvage, Section, Session, Setting, ShopCode, ShopItem,
 		ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
-		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
-		WagerOption []ent.Hook
+		TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
+		UserToken, Wager, WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
 		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, Attachment,
@@ -12316,8 +12632,8 @@ type (
 		Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision, PushSub,
 		Reaction, Report, Salvage, Section, Session, Setting, ShopCode, ShopItem,
 		ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
-		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
-		WagerOption []ent.Interceptor
+		TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
+		UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

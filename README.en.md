@@ -56,7 +56,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 
 **Keeping people around**
 
-- Daily check-ins, 20 levels, 17 built-in badges plus your own, avatar frames, leaderboards and a topic of the day. The currency, stardust, is only earned on the site; it can't be bought or cashed out. Turn on the optional shop and members can spend it on badges, redeem codes or things you hand out yourself.
+- Daily check-ins, 20 levels, 17 built-in badges plus your own, avatar frames, leaderboards and a topic of the day. The currency, stardust, is earned on the site and can never be cashed out. Turn on the optional shop and members can spend it on badges, redeem codes or things you hand out yourself. By default it can't be bought either; if you want to sell it, turn on top-up codes: generate a batch, sell them wherever you like, and members enter a code in their wallet. The forum takes no payments, and wagers stop while top-ups are on, since betting with bought currency is gambling in many places.
 
 **Running it**
 

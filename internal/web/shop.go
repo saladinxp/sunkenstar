@@ -47,6 +47,9 @@ func (s *Server) pluginsAdmin(w http.ResponseWriter, r *http.Request) {
 				row.Todo = i18n.T(ctx, "shop.waiting", n)
 			}
 		}
+		if k == forum.PluginTopup {
+			row.URL = "/admin/plugins/topup"
+		}
 		d.Rows = append(d.Rows, row)
 	}
 	s.render(w, r, http.StatusOK, views.PluginsPage(s.page(r, i18n.T(ctx, "plugin.heading")), d))

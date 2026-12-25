@@ -680,6 +680,30 @@ func (f TipFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) 
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TipMutation", m)
 }
 
+// The TopupBatchFunc type is an adapter to allow the use of ordinary
+// function as TopupBatch mutator.
+type TopupBatchFunc func(context.Context, *ent.TopupBatchMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TopupBatchFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TopupBatchMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TopupBatchMutation", m)
+}
+
+// The TopupCodeFunc type is an adapter to allow the use of ordinary
+// function as TopupCode mutator.
+type TopupCodeFunc func(context.Context, *ent.TopupCodeMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f TopupCodeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.TopupCodeMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.TopupCodeMutation", m)
+}
+
 // The TwoFactorFunc type is an adapter to allow the use of ordinary
 // function as TwoFactor mutator.
 type TwoFactorFunc func(context.Context, *ent.TwoFactorMutation) (ent.Value, error)

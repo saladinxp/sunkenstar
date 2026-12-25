@@ -60,6 +60,8 @@ import (
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
+	"sunkenstar/internal/ent/topupbatch"
+	"sunkenstar/internal/ent/topupcode"
 	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
@@ -2017,6 +2019,50 @@ func init() {
 	tipDescCreatedAt := tipFields[5].Descriptor()
 	// tip.DefaultCreatedAt holds the default value on creation for the created_at field.
 	tip.DefaultCreatedAt = tipDescCreatedAt.Default.(func() time.Time)
+	topupbatchFields := schema.TopupBatch{}.Fields()
+	_ = topupbatchFields
+	// topupbatchDescName is the schema descriptor for name field.
+	topupbatchDescName := topupbatchFields[0].Descriptor()
+	// topupbatch.DefaultName holds the default value on creation for the name field.
+	topupbatch.DefaultName = topupbatchDescName.Default.(string)
+	// topupbatch.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	topupbatch.NameValidator = topupbatchDescName.Validators[0].(func(string) error)
+	// topupbatchDescAmount is the schema descriptor for amount field.
+	topupbatchDescAmount := topupbatchFields[1].Descriptor()
+	// topupbatch.AmountValidator is a validator for the "amount" field. It is called by the builders before save.
+	topupbatch.AmountValidator = topupbatchDescAmount.Validators[0].(func(int) error)
+	// topupbatchDescCount is the schema descriptor for count field.
+	topupbatchDescCount := topupbatchFields[2].Descriptor()
+	// topupbatch.CountValidator is a validator for the "count" field. It is called by the builders before save.
+	topupbatch.CountValidator = topupbatchDescCount.Validators[0].(func(int) error)
+	// topupbatchDescOff is the schema descriptor for off field.
+	topupbatchDescOff := topupbatchFields[3].Descriptor()
+	// topupbatch.DefaultOff holds the default value on creation for the off field.
+	topupbatch.DefaultOff = topupbatchDescOff.Default.(bool)
+	// topupbatchDescCreatedAt is the schema descriptor for created_at field.
+	topupbatchDescCreatedAt := topupbatchFields[6].Descriptor()
+	// topupbatch.DefaultCreatedAt holds the default value on creation for the created_at field.
+	topupbatch.DefaultCreatedAt = topupbatchDescCreatedAt.Default.(func() time.Time)
+	topupcodeFields := schema.TopupCode{}.Fields()
+	_ = topupcodeFields
+	// topupcodeDescCode is the schema descriptor for code field.
+	topupcodeDescCode := topupcodeFields[1].Descriptor()
+	// topupcode.CodeValidator is a validator for the "code" field. It is called by the builders before save.
+	topupcode.CodeValidator = func() func(string) error {
+		validators := topupcodeDescCode.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(code string) error {
+			for _, fn := range fns {
+				if err := fn(code); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	twofactorFields := schema.TwoFactor{}.Fields()
 	_ = twofactorFields
 	// twofactorDescSecret is the schema descriptor for secret field.

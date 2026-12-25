@@ -545,7 +545,7 @@ var (
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "amount", Type: field.TypeInt},
 		{Name: "balance", Type: field.TypeInt},
-		{Name: "reason", Type: field.TypeEnum, Enums: []string{"checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin", "bet", "bet_win", "bet_refund", "featured", "bounty", "bounty_in", "bounty_refund", "app", "shop"}},
+		{Name: "reason", Type: field.TypeEnum, Enums: []string{"checkin", "streak", "level", "salvage", "tip_in", "tip_out", "frame", "admin", "bet", "bet_win", "bet_refund", "featured", "bounty", "bounty_in", "bounty_refund", "app", "shop", "topup"}},
 		{Name: "post_id", Type: field.TypeInt, Nullable: true},
 		{Name: "other_id", Type: field.TypeInt, Nullable: true},
 		{Name: "note", Type: field.TypeString, Size: 600, Default: ""},
@@ -2319,6 +2319,52 @@ var (
 			},
 		},
 	}
+	// TopupBatchesColumns holds the columns for the "topup_batches" table.
+	TopupBatchesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "name", Type: field.TypeString, Size: 180, Default: ""},
+		{Name: "amount", Type: field.TypeInt},
+		{Name: "count", Type: field.TypeInt},
+		{Name: "off", Type: field.TypeBool, Default: false},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_by", Type: field.TypeInt},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// TopupBatchesTable holds the schema information for the "topup_batches" table.
+	TopupBatchesTable = &schema.Table{
+		Name:       "topup_batches",
+		Columns:    TopupBatchesColumns,
+		PrimaryKey: []*schema.Column{TopupBatchesColumns[0]},
+	}
+	// TopupCodesColumns holds the columns for the "topup_codes" table.
+	TopupCodesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "code", Type: field.TypeString, Unique: true, Size: 32},
+		{Name: "used_by", Type: field.TypeInt, Nullable: true},
+		{Name: "used_at", Type: field.TypeTime, Nullable: true},
+		{Name: "batch_id", Type: field.TypeInt},
+	}
+	// TopupCodesTable holds the schema information for the "topup_codes" table.
+	TopupCodesTable = &schema.Table{
+		Name:       "topup_codes",
+		Columns:    TopupCodesColumns,
+		PrimaryKey: []*schema.Column{TopupCodesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "topup_codes_topup_batches_codes",
+				Columns:    []*schema.Column{TopupCodesColumns[4]},
+				RefColumns: []*schema.Column{TopupBatchesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "topupcode_batch_id_used_at",
+				Unique:  false,
+				Columns: []*schema.Column{TopupCodesColumns[4], TopupCodesColumns[3]},
+			},
+		},
+	}
 	// TwoFactorsColumns holds the columns for the "two_factors" table.
 	TwoFactorsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2706,6 +2752,8 @@ var (
 		ThreadViewsTable,
 		ThreadWatchesTable,
 		TipsTable,
+		TopupBatchesTable,
+		TopupCodesTable,
 		TwoFactorsTable,
 		UploadsTable,
 		UsersTable,
@@ -2815,6 +2863,7 @@ func init() {
 	TipsTable.ForeignKeys[0].RefTable = PostsTable
 	TipsTable.ForeignKeys[1].RefTable = UsersTable
 	TipsTable.ForeignKeys[2].RefTable = UsersTable
+	TopupCodesTable.ForeignKeys[0].RefTable = TopupBatchesTable
 	TwoFactorsTable.ForeignKeys[0].RefTable = UsersTable
 	TwoFactorsTable.Annotation = &entsql.Annotation{
 		Table: "two_factors",

@@ -133,9 +133,10 @@ type Server struct {
 	appLimit     *limiter // 外接应用的：后面是很多会员在用，比一个人的令牌宽
 	apiPostLimit *limiter // 用接口发帖、回帖（按令牌算）
 
-	cfDown   atomic.Int64   // 到什么时候为止不放 Cloudflare 的验证框（核对不了以后），UnixNano
-	pics     *captcha.Maker // 自带的图形验证码
-	picLimit *limiter       // 看图、换一张、先核对一下（按 IP）
+	cfDown     atomic.Int64   // 到什么时候为止不放 Cloudflare 的验证框（核对不了以后），UnixNano
+	pics       *captcha.Maker // 自带的图形验证码
+	picLimit   *limiter       // 看图、换一张、先核对一下（按 IP）
+	topupLimit *limiter       // 输充值码
 }
 
 // New 创建 Server。upd 为 nil 时不提供在线升级；bak 为 nil 时不自动备份，后台仍然可以手动备份。
@@ -200,6 +201,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		pwLimit:      newLimiter(rate.Every(2*time.Minute), 10),
 		pics:         captcha.New(),
 		picLimit:     newLimiter(rate.Every(time.Second), 40),
+		topupLimit:   newUserLimiter(rate.Every(2*time.Second), 20),
 		smsLimit:     newLimiter(rate.Every(3*time.Minute), 10), // 手机上网的人常常好多人共用一个 IP，不能太紧
 		migrateLimit: newLimiter(rate.Every(6*time.Second), 20),
 		apiLimit:     newLimiter(rate.Every(500*time.Millisecond), 60),
@@ -389,7 +391,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if _, err := s.svc.CleanupReads(ctx); err != nil {
 					s.log.Error("清理很久以前读到哪的记录失败", "err", err)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.similarLimit, s.readLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.appLimit, s.apiPostLimit} {
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.similarLimit, s.readLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pushLimit, s.topupLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.appLimit, s.apiPostLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.smsLog.cleanup(time.Now())
@@ -528,7 +530,7 @@ func (s *Server) page(r *http.Request, title string) views.Page {
 	p.CanCheckin = s.svc.CanCheckin(p.User)
 	p.Points = s.svc.Points()
 	p.Pics, p.PicsNav = s.picsOn(r.Context()), s.picsReady(r.Context())
-	p.Shop = s.pluginOn(r.Context(), forum.PluginShop)
+	p.Shop, p.Topup = s.pluginOn(r.Context(), forum.PluginShop), s.pluginOn(r.Context(), forum.PluginTopup)
 	if p.User == nil {
 		mode, _ := s.svc.RegisterMode(r.Context())
 		p.RegisterClosed = mode == forum.RegisterClosed

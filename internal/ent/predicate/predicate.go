@@ -174,6 +174,12 @@ type ThreadWatch func(*sql.Selector)
 // Tip is the predicate function for tip builders.
 type Tip func(*sql.Selector)
 
+// TopupBatch is the predicate function for topupbatch builders.
+type TopupBatch func(*sql.Selector)
+
+// TopupCode is the predicate function for topupcode builders.
+type TopupCode func(*sql.Selector)
+
 // TwoFactor is the predicate function for twofactor builders.
 type TwoFactor func(*sql.Selector)
 

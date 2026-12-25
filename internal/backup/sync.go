@@ -93,6 +93,8 @@ import (
 	"sunkenstar/internal/ent/threadview"
 	"sunkenstar/internal/ent/threadwatch"
 	"sunkenstar/internal/ent/tip"
+	"sunkenstar/internal/ent/topupbatch"
+	"sunkenstar/internal/ent/topupcode"
 	"sunkenstar/internal/ent/twofactor"
 	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
@@ -174,6 +176,8 @@ var entityTables = map[string]string{
 	ent.TypeThreadRead:   threadread.Table,
 	ent.TypeThreadView:   threadview.Table,
 	ent.TypeTip:          tip.Table,
+	ent.TypeTopupBatch:   topupbatch.Table,
+	ent.TypeTopupCode:    topupcode.Table,
 	ent.TypeTwoFactor:    twofactor.Table,
 	ent.TypeUpload:       upload.Table,
 	ent.TypeUser:         user.Table,

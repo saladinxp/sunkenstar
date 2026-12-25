@@ -16,11 +16,13 @@ import (
 // 加一个新的：在 Plugins 里登记代号，配上 plugin.<代号> 和 plugin.<代号>_hint 两段文案；
 // 它的页面自己看 PluginOn，没开就当没有这一页；要设置的，后台放在 /admin/plugins/<代号>。
 
-// PluginShop 是星砂商城（见 shop.go）。
-const PluginShop = "shop"
+const (
+	PluginShop  = "shop"  // 星砂商城（见 shop.go）
+	PluginTopup = "topup" // 星砂充值：星砂可以买（见 topup.go）
+)
 
 // Plugins 是全部官方插件，后台按这个顺序列。
-var Plugins = []string{PluginShop}
+var Plugins = []string{PluginShop, PluginTopup}
 
 const pluginKey = "plugin." // 后面跟代号，值是 "1" 就是开着
 

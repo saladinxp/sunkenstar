@@ -1,0 +1,262 @@
+package views
+
+import (
+	"strings"
+	"time"
+
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// topupCard 是钱包页上的"充值"：输码，去哪买。
+templ topupCard(d TopupBox) {
+	<section class="card tu-box" id="topup" aria-labelledby="topup-h">
+		<header class="tu-head">
+			<h2 id="topup-h">{ i18n.T(ctx, "topup.heading") }</h2>
+			if d.Shop.URL != "" {
+				<a
+					class="btn btn-ghost btn-sm"
+					href={ templ.SafeURL(d.Shop.URL) }
+					if d.Shop.URL[0] != '/' {
+						target="_blank"
+						rel="noopener noreferrer nofollow"
+					}
+				>{ i18n.T(ctx, "topup.buy") }</a>
+			}
+		</header>
+		if d.Shop.Note != "" {
+			<p class="tu-note">{ d.Shop.Note }</p>
+		}
+		if d.Msg != "" {
+			<p class="wallet-flash" role="status">{ d.Msg }</p>
+		}
+		if d.Verify {
+			<p class="callout callout-warn">{ i18n.T(ctx, "topup.verify") }</p>
+		} else {
+			<form method="post" action="/wallet/topup" class="tu-form" data-once>
+				<label for="topup-code">{ i18n.T(ctx, "topup.code") }</label>
+				<input id="topup-code" name="code" type="text" value={ d.Code } required maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"/>
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "topup.do") }</button>
+			</form>
+			if d.Err != "" {
+				<p class="form-error" role="alert">{ d.Err }</p>
+			}
+		}
+	</section>
+}
+
+// ---- 后台 ----
+
+// TopupAdminPage 是后台"星砂充值"：生成一批、已经生成的、查一个码、去哪买。
+templ TopupAdminPage(p Page, d TopupAdminData) {
+	@adminPage(p, "plugins", "TOP-UP", i18n.T(ctx, "plugin.topup"), i18n.T(ctx, "topup.intro")) {
+		<p class="tu-back"><a class="link-btn" href="/admin/plugins">← { i18n.T(ctx, "plugin.heading") }</a></p>
+		if !d.On {
+			<p class="callout">{ i18n.T(ctx, "topup.is_off") }</p>
+		}
+		<p class="callout callout-warn">{ i18n.T(ctx, "topup.no_bets") }</p>
+		if d.Msg != "" {
+			<p class="callout" role="status">{ d.Msg }</p>
+		}
+		<details class="card sb-new tu-new" id="new" open?={ len(d.Rows) == 0 || d.Form != nil }>
+			<summary>{ i18n.T(ctx, "topup.new") }</summary>
+			<form method="post" action="/admin/plugins/topup/batches" class="sb-form" data-once>
+				<div class="inv-new-nums">
+					@field("tu-amount", i18n.T(ctx, "topup.amount"), i18n.T(ctx, "topup.amount_hint"), errText(ctx, d.Errors, "amount")) {
+						<input id="tu-amount" name="amount" type="number" inputmode="numeric" min="1" max={ itoa(forum.MaxTopupAmount) } value={ d.typed("amount", "100") } required/>
+					}
+					@field("tu-count", i18n.T(ctx, "topup.count"), i18n.T(ctx, "topup.count_hint", forum.MaxTopupCount), errText(ctx, d.Errors, "count")) {
+						<input id="tu-count" name="count" type="number" inputmode="numeric" min="1" max={ itoa(forum.MaxTopupCount) } value={ d.typed("count", "50") } required/>
+					}
+					@field("tu-days", i18n.T(ctx, "topup.days"), i18n.T(ctx, "topup.days_hint"), errText(ctx, d.Errors, "days")) {
+						<input id="tu-days" name="days" type="number" inputmode="numeric" min="0" max={ itoa(forum.MaxTopupDays) } value={ d.typed("days", "") }/>
+					}
+				</div>
+				@field("tu-name", i18n.T(ctx, "topup.name"), i18n.T(ctx, "topup.name_hint"), errText(ctx, d.Errors, "name")) {
+					<input id="tu-name" name="name" type="text" value={ d.typed("name", "") } maxlength={ itoa(forum.MaxTopupName) } autocomplete="off"/>
+				}
+				<div class="form-actions">
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "topup.make") }</button>
+				</div>
+			</form>
+		</details>
+		if len(d.Rows) > 0 {
+			<section class="card tu-list" aria-labelledby="tu-list-h">
+				<h2 id="tu-list-h">{ i18n.T(ctx, "topup.batches") }</h2>
+				<ul>
+					for _, r := range d.Rows {
+						<li>
+							<a href={ templ.SafeURL(topupURL(r.ID)) }>
+								<span class="tu-what">
+									<b>{ i18n.T(ctx, "topup.batch", fmtNum(ctx, r.Amount), r.Count) }</b>
+									if r.Name != "" {
+										<span>{ r.Name }</span>
+									}
+									@topupTag(r, d.Now)
+								</span>
+								<span class="tu-meta">{ topupFacts(ctx, r) }</span>
+								<span class="tu-used">{ i18n.T(ctx, "topup.of", r.Used, r.Count) }</span>
+							</a>
+						</li>
+					}
+				</ul>
+				@Pager(d.prev(), d.next(), "")
+			</section>
+		}
+		<details class="card sb-new tu-new" id="find" open?={ d.Find != nil }>
+			<summary>{ i18n.T(ctx, "topup.find") }</summary>
+			<form method="post" action="/admin/plugins/topup/find#find" class="sb-form">
+				if d.Find == nil {
+					@topupFindField("")
+				} else {
+					@topupFindField(d.Find.Code)
+				}
+			</form>
+			if f := d.Find; f != nil {
+				<div class="tu-found" role="status">
+					if f.Use == nil {
+						<p>{ i18n.T(ctx, "topup.find_none") }</p>
+					} else {
+						<p>
+							if f.Use.UsedAt != nil {
+								{ i18n.T(ctx, "topup.find_used", bakTime(*f.Use.UsedAt)) }
+								@topupUser(*f.Use)
+							} else if topupState(*f.Batch, d.Now) != "" {
+								{ i18n.T(ctx, "topup.find_dead") }
+							} else {
+								{ i18n.T(ctx, "topup.find_ok") }
+							}
+						</p>
+						<p>
+							<a class="link-btn" href={ templ.SafeURL(topupURL(f.Batch.ID)) }>
+								{ i18n.T(ctx, "topup.batch", fmtNum(ctx, f.Batch.Amount), f.Batch.Count) }
+								if f.Batch.Name != "" {
+									· { f.Batch.Name }
+								}
+							</a>
+						</p>
+					}
+				</div>
+			}
+		</details>
+		<details class="card sb-new tu-new" id="where" open?={ d.Shop == (forum.TopupShop{}) || d.Errors["url"] != "" || d.Errors["note"] != "" }>
+			<summary>{ i18n.T(ctx, "topup.where") }</summary>
+			<form method="post" action="/admin/plugins/topup/shop" class="sb-form">
+				@field("tu-url", i18n.T(ctx, "topup.url"), i18n.T(ctx, "topup.url_hint"), errText(ctx, d.Errors, "url")) {
+					<input id="tu-url" name="url" type="text" inputmode="url" value={ d.Shop.URL } maxlength="500" autocomplete="off" placeholder="https://"/>
+				}
+				@field("tu-note", i18n.T(ctx, "topup.note"), i18n.T(ctx, "topup.note_hint"), errText(ctx, d.Errors, "note")) {
+					<textarea id="tu-note" name="note" rows="2" maxlength={ itoa(forum.MaxTopupNote) }>{ d.Shop.Note }</textarea>
+				}
+				<div class="form-actions">
+					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "topup.save") }</button>
+				</div>
+			</form>
+		</details>
+	}
+}
+
+templ topupFindField(code string) {
+	<div class="field">
+		<label for="tu-find">{ i18n.T(ctx, "topup.code") }</label>
+		<div class="tu-form">
+			<input id="tu-find" name="code" type="text" value={ code } required maxlength="40" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX"/>
+			<button class="btn btn-ghost" type="submit">{ i18n.T(ctx, "topup.find_do") }</button>
+		</div>
+		<p class="hint">{ i18n.T(ctx, "topup.find_hint") }</p>
+	</div>
+}
+
+templ topupTag(r forum.TopupRow, now time.Time) {
+	if st := topupState(r, now); st != "" {
+		<span class="tag">{ i18n.T(ctx, "topup.state."+st) }</span>
+	}
+}
+
+templ topupUser(u forum.TopupUse) {
+	if u.User == nil {
+		{ i18n.T(ctx, "coinlog.someone") }
+	} else if forum.IsDeleted(u.User) {
+		{ userName(ctx, u.User) }
+	} else {
+		<a href={ userURL(u.User.Username) }>{ u.User.Username }</a>
+	}
+}
+
+// TopupBatchPage 是一批：没用过的码（抄走、下载），用过的是谁用的。
+templ TopupBatchPage(p Page, d TopupBatchData) {
+	@adminPage(p, "plugins", "TOP-UP", i18n.T(ctx, "topup.batch", fmtNum(ctx, d.Row.Amount), d.Row.Count), d.Row.Name) {
+		<p class="tu-back"><a class="link-btn" href="/admin/plugins/topup">← { i18n.T(ctx, "plugin.topup") }</a></p>
+		if d.Msg != "" {
+			<p class="callout" role="status">{ d.Msg }</p>
+		}
+		if d.Err != "" {
+			<p class="callout callout-warn" role="alert">{ d.Err }</p>
+		}
+		<section class="card tu-codes" aria-labelledby="tu-fresh-h">
+			<header class="tu-head">
+				<h2 id="tu-fresh-h">
+					{ i18n.T(ctx, "topup.fresh", len(d.Fresh)) }
+					@topupTag(d.Row, d.Now)
+				</h2>
+				if len(d.Fresh) > 0 {
+					<div class="tu-acts">
+						@apiCopy("#tu-fresh", "inv.copy_all")
+						<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(topupURL(d.Row.ID) + "/codes.txt") }>{ i18n.T(ctx, "topup.download") }</a>
+					</div>
+				}
+			</header>
+			if len(d.Fresh) > 0 {
+				<textarea id="tu-fresh" class="inv-fresh-links" rows={ itoa(min(len(d.Fresh), 12)) } readonly data-select spellcheck="false" aria-label={ i18n.T(ctx, "topup.fresh", len(d.Fresh)) }>{ strings.Join(d.Fresh, "\n") }</textarea>
+				<p class="hint">{ i18n.T(ctx, "topup.fresh_hint") }</p>
+			}
+			<div class="hk-row">
+				<p class="hint">{ topupFacts(ctx, d.Row) }</p>
+				if len(d.Fresh) > 0 {
+					if d.Row.Off {
+						<form method="post" action={ templ.SafeURL(topupURL(d.Row.ID) + "/on") }>
+							<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "topup.turn_on") }</button>
+						</form>
+					} else {
+						<form method="post" action={ templ.SafeURL(topupURL(d.Row.ID) + "/off") }>
+							<button class="btn btn-ghost btn-sm" type="submit" title={ i18n.T(ctx, "topup.turn_off_hint") }>{ i18n.T(ctx, "topup.turn_off") }</button>
+						</form>
+					}
+				}
+				if d.Row.Used == 0 {
+					<details class="act-menu emo-del-menu">
+						<summary class="btn btn-ghost btn-sm emo-del-btn">{ i18n.T(ctx, "hook.delete") }</summary>
+						<div class="act-pop">
+							<p class="act-pop-title">{ i18n.T(ctx, "topup.delete_q") }</p>
+							<p class="hint">{ i18n.T(ctx, "topup.delete_hint") }</p>
+							<form method="post" action={ templ.SafeURL(topupURL(d.Row.ID) + "/delete") }>
+								<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "hook.delete_yes") }</button>
+							</form>
+						</div>
+					</details>
+				}
+			</div>
+		</section>
+		<section class="card tu-list" aria-labelledby="tu-used-h">
+			<h2 id="tu-used-h">{ i18n.T(ctx, "topup.used", d.Row.Used) }</h2>
+			if len(d.Used) == 0 {
+				<p class="empty">{ i18n.T(ctx, "topup.used_none") }</p>
+			} else {
+				<ol class="tu-uses">
+					for _, u := range d.Used {
+						<li>
+							<code>{ forum.FormatTopup(u.Code) }</code>
+							<span class="tu-by">
+								@topupUser(u)
+							</span>
+							if u.UsedAt != nil {
+								<time datetime={ isoTime(*u.UsedAt) }>{ bakTime(*u.UsedAt) }</time>
+							}
+						</li>
+					}
+				</ol>
+				@Pager(d.prev(), d.next(), "")
+			}
+		</section>
+	}
+}

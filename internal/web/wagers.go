@@ -56,6 +56,8 @@ func wagerErrKey(err error) string {
 		return "wager.bettor_note"
 	case errors.Is(err, forum.ErrWagerOpen):
 		return "wager.open_err"
+	case errors.Is(err, forum.ErrWagerOff):
+		return "wager.off"
 	case errors.Is(err, forum.ErrWagerDone):
 		return "wager.ended"
 	case errors.Is(err, forum.ErrMuted):

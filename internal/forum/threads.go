@@ -353,7 +353,15 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		poll.check(fe)
 	}
 	if in.Wager != nil {
-		if poll != nil {
+		off, err := s.WagersOff(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if off && ap != nil {
+			in.Wager = nil // 送审以后竞猜才停用的：帖子照样放行，竞猜不要了
+		} else if off {
+			fe["wager_options"] = "err.wager_off"
+		} else if poll != nil {
 			fe["wager_options"] = "err.wager_and_poll"
 		} else {
 			in.Wager.check(fe, s.Now(), s.loc())

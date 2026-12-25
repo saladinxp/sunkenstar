@@ -24,6 +24,8 @@ import (
 // 封盘以后楼主或版主开奖，押中的人按押的多少分掉整个彩池（彩池分成：押中的人押得越少，赔率越高）；
 // 没人押中时全部退回。楼主或版主也可以作废，押的星砂全退回。押过的人不能开奖、不能作废，免得自己给自己判。
 // 封盘以后 WagerVoidAfter 还没开奖的，每小时的后台任务自动作废退回。
+//
+// 星砂能买的站（开了"星砂充值"插件，见 topup.go）停用：不能发新的，开着的不能再押，押过的照常开奖、作废。
 
 const (
 	MinWagerOptions = 2
@@ -45,6 +47,7 @@ var (
 	ErrWagerOwner  = errors.New("forum: cannot bet on own wager")
 	ErrWagerSide   = errors.New("forum: already bet on another option")
 	ErrWagerBettor = errors.New("forum: bettors cannot settle")
+	ErrWagerOff    = errors.New("forum: wagers are off while stardust is for sale")
 )
 
 // WagerInput 是发帖时填的竞猜。
@@ -124,6 +127,7 @@ type WagerView struct {
 	Options []*ent.WagerOption // 按发帖时的顺序
 	Winner  *ent.WagerOption   // 开过奖时押中的选项
 	Mine    *ent.WagerBet      // 看的人押的注，没押时为空
+	Stopped bool               // 本来还在收注，因为星砂能买停了（见 WagersOff）
 	Taking  bool               // 还在收注：没开奖、没作废、没到封盘时间、主题没锁也没删
 	Owner   bool               // 看的人是楼主或版主
 	CanBet  bool               // 看的人现在能押（登录了、能发言、不是楼主、还在收注、还能再押）
@@ -168,6 +172,12 @@ func (s *Service) Wager(ctx context.Context, t *ent.Thread, viewer *ent.User) (*
 	v := &WagerView{
 		Wager: w, Options: w.Edges.Options, Taking: s.wagerTaking(w, t),
 		Closes: w.ClosesAt.In(s.loc()), VoidAt: w.ClosesAt.Add(WagerVoidAfter).In(s.loc()),
+	}
+	if v.Taking {
+		if v.Stopped, err = s.WagersOff(ctx); err != nil {
+			return nil, err
+		}
+		v.Taking = !v.Stopped
 	}
 	if w.WinnerID != nil {
 		for _, o := range v.Options {
@@ -252,6 +262,11 @@ func (s *Service) Bet(ctx context.Context, u *ent.User, threadID, optionID, amou
 	}
 	if amount < 1 || amount > WagerMaxBet {
 		return nil, FormError{"wager": "err.wager_amount"}
+	}
+	if off, err := s.WagersOff(ctx); err != nil {
+		return nil, err
+	} else if off {
+		return nil, ErrWagerOff
 	}
 	var out *ent.WagerBet
 	err := s.txTurn(ctx, wager.Table, threadID, func(tx *ent.Tx) error {

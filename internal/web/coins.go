@@ -130,6 +130,9 @@ func (s *Server) walletData(r *http.Request, page int) (views.WalletData, error)
 	for _, b := range earned {
 		d.Badges[b.Key] = true
 	}
+	if d.Topup, err = s.topupBox(r); err != nil {
+		return d, err
+	}
 	d.Tipped, err = s.svc.TippedToday(ctx, me.ID)
 	return d, err
 }
@@ -146,6 +149,8 @@ func (s *Server) wallet(w http.ResponseWriter, r *http.Request) {
 	}
 	f, known := forum.FrameOf(q.Get("frame"))
 	switch ok := q.Get("ok"); {
+	case ok == "topup":
+		s.topupFlash(r, &d)
 	case ok == "off":
 		d.Notice = i18n.T(ctx, "frame.done_off")
 	case (ok == "buy" || ok == "wear") && known:

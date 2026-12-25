@@ -79,10 +79,11 @@ type WalletData struct {
 	Posts  map[int]*ent.Post // 流水里提到的楼层（带主题），删掉的不在
 	More   bool
 	Page   int
-	Tipped int    // 今天打赏出去多少
-	Notice string // 刚做完的事（翻好的文字）
-	Err    string // 出错的原因（翻好的文字）
-	ErrAt  string // 出错的是哪个头像框
+	Tipped int       // 今天打赏出去多少
+	Notice string    // 刚做完的事（翻好的文字）
+	Err    string    // 出错的原因（翻好的文字）
+	ErrAt  string    // 出错的是哪个头像框
+	Topup  *TopupBox // "充值"那一块，插件没开时是空的
 }
 
 // frameLock 是这个头像框还不能买的原因（翻好的文字），能买时为空。

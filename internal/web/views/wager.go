@@ -41,6 +41,8 @@ func wagerStatus(ctx context.Context, wv *forum.WagerView) string {
 		return i18n.T(ctx, "wager.void")
 	case wv.Taking:
 		return i18n.T(ctx, "wager.left", wagerTime(ctx, wv.Closes))
+	case wv.Stopped:
+		return i18n.T(ctx, "wager.paused")
 	}
 	return i18n.T(ctx, "wager.closed")
 }
@@ -107,6 +109,8 @@ func wagerNote(ctx context.Context, wv *forum.WagerView, v Viewer, t *ent.Thread
 		return i18n.T(ctx, "wager.void_note")
 	case wv.Settled() && wv.Winner != nil && wv.Winner.Pool == 0:
 		return i18n.T(ctx, "wager.no_winner")
+	case wv.Stopped:
+		return i18n.T(ctx, "wager.off")
 	case !wv.Taking || wv.CanBet:
 		return ""
 	case v.User == nil:

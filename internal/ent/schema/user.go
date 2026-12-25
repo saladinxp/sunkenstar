@@ -47,7 +47,7 @@ func (User) Fields() []ent.Field {
 		field.String("checkin_day").MaxLen(10).Default(""),
 		field.Int("checkin_streak").Default(0),
 		field.Int("checkin_total").Default(0),
-		// 星砂：站内虚拟币，星砂流水（coin_logs）的和。只能在站里挣、在站里花，不能充值也不能提现。
+		// 星砂：站内虚拟币，星砂流水（coin_logs）的和。在站里挣、在站里花，不能换回钱。
 		// 扣的时候用"余额够才扣"的条件更新，不会扣成负数。
 		field.Int("coins").Default(0),
 		// 升级奖励发到第几级了（Lv1 没有奖励，所以从 1 开始）。只往上走：删帖掉了级再升回来不重复发。
