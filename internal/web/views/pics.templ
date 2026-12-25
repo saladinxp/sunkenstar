@@ -144,14 +144,14 @@ templ noPicsBox(p Page, target string, on bool) {
 templ picsChip(p Page) {
 	if p.PicsNav {
 		<a href="/pics" class="pics-chip">
-			@picsIcon()
+			@picsIcon("15")
 			{ i18n.T(ctx, "nav.pics") }
 		</a>
 	}
 }
 
-templ picsIcon() {
-	<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"></path></svg>
+templ picsIcon(size string) {
+	<svg viewBox="0 0 24 24" width={ size } height={ size } aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"></path></svg>
 }
 
 // picsForm 是后台"图片和附件"页的星图那张卡。
