@@ -387,6 +387,9 @@ func (s *Server) fillPics(ctx context.Context, d *views.StorageData) (err error)
 	s.wall.mu.Lock()
 	d.PicsBusy = s.wall.filling
 	s.wall.mu.Unlock()
+	if d.Pics.On && !s.picsReady(ctx) {
+		d.PicsFew = picsNeed
+	}
 	d.PicsGood, err = s.svc.PicCount(ctx)
 	return err
 }

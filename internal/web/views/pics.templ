@@ -182,6 +182,10 @@ templ picsForm(d StorageData) {
 					if d.PicsBusy {
 						{ i18n.T(ctx, "pics.busy") }
 					}
+					if d.PicsFew > 0 {
+						{ i18n.T(ctx, "pics.few", d.PicsFew) }
+					}
+					<a href="/pics">{ i18n.T(ctx, "pics.go") }</a>
 				} else {
 					{ i18n.T(ctx, "pics.old") }
 				}

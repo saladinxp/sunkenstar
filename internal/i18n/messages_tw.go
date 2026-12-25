@@ -945,6 +945,8 @@ var tw = map[string]string{
 	"pics.boards":                     "哪些版塊的圖放進去",
 	"pics.count":                      "放進去了 %d 張。每張另存一小一大兩份縮小的，加起來大約 100 KB。",
 	"pics.busy":                       "正在看以前的帖子，還會變多。",
+	"pics.few":                        "圖不到 %d 張時，首頁先不放入口，免得點進去空蕩蕩的。",
+	"pics.go":                         "去星圖看看",
 	"pics.old":                        "開啟以後，以前帖子裡的圖也會慢慢放進去。",
 	"top.title":                       "排行榜",
 	"top.periods":                     "時間段",

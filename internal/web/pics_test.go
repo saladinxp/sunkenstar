@@ -173,7 +173,8 @@ func TestPicsPage(t *testing.T) {
 
 	// 勾掉所有版块就都不放了；关了没有这一页，哪里都不提
 	_, html = e.do(admin, "GET", "/admin/storage", nil, nil)
-	contains(t, "页面", html, `id="pics"`, "放进去了 ")
+	contains(t, "页面", html, `id="pics"`, "放进去了 ", `<a href="/pics">去星图看看</a>`)
+	notContains(t, "页面", html, "首页先不放入口") // 图够了
 	_, html = e.do(admin, "GET", "/admin/find?q="+url.QueryEscape("瀑布流"), nil, nil)
 	contains(t, "页面", html, "/admin/storage")
 	res, _ = e.do(admin, "POST", "/admin/storage/pics", url.Values{"on": {"1"}}, nil)
@@ -181,6 +182,8 @@ func TestPicsPage(t *testing.T) {
 	e.web.WaitPics()
 	_, html = e.do(bob, "GET", "/pics", nil, nil)
 	contains(t, "页面", html, "还没有图")
+	_, html = e.do(admin, "GET", "/admin/storage", nil, nil)
+	contains(t, "页面", html, "图不到 12 张时，首页先不放入口")
 	e.do(admin, "POST", "/admin/storage/pics", url.Values{}, nil)
 	res, _ = e.do(bob, "GET", "/pics", nil, nil)
 	expect(t, res, http.StatusNotFound)
