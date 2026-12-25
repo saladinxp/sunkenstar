@@ -20,6 +20,10 @@ const (
 	FieldThreadID = "thread_id"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
+	// FieldRemindAt holds the string denoting the remind_at field in the database.
+	FieldRemindAt = "remind_at"
+	// FieldRemindNote holds the string denoting the remind_note field in the database.
+	FieldRemindNote = "remind_note"
 	// EdgeUser holds the string denoting the user edge name in mutations.
 	EdgeUser = "user"
 	// EdgeThread holds the string denoting the thread edge name in mutations.
@@ -48,6 +52,8 @@ var Columns = []string{
 	FieldUserID,
 	FieldThreadID,
 	FieldCreatedAt,
+	FieldRemindAt,
+	FieldRemindNote,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -63,6 +69,8 @@ func ValidColumn(column string) bool {
 var (
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
+	// DefaultRemindNote holds the default value on creation for the "remind_note" field.
+	DefaultRemindNote string
 )
 
 // OrderOption defines the ordering options for the Bookmark queries.
@@ -86,6 +94,16 @@ func ByThreadID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByRemindAt orders the results by the remind_at field.
+func ByRemindAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRemindAt, opts...).ToFunc()
+}
+
+// ByRemindNote orders the results by the remind_note field.
+func ByRemindNote(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRemindNote, opts...).ToFunc()
 }
 
 // ByUserField orders the results by user field.

@@ -1573,11 +1573,59 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .bm.on { border-color: color-mix(in srgb, var(--p-gold) 50%, var(--line)); background: color-mix(in srgb, var(--p-gold) 11%, transparent); color: var(--ink); }
 .bm.on .bm-ico { color: var(--p-gold); fill: var(--p-gold); }
 .bm.on .bm-n { color: var(--ink-2); }
-.post-foot > :is(.bm-form, .bm) + .reactions:has(.rx, .rx-add) { padding-left: 10px; border-left: 1px solid var(--line); }
+.post-foot > :is(.bm-box, .bm-form, .bm) + .reactions:has(.rx, .rx-add) { padding-left: 10px; border-left: 1px solid var(--line); }
 .bm-note { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; color: var(--ink-3); font-size: 12.5px; }
 .bm-note .bm-ico { color: var(--p-gold); fill: var(--p-gold); }
 .bm-empty p { margin: 0; }
 .bm-empty .muted { margin-top: 6px; font-size: 13px; }
+
+/* 收藏的提醒：收藏了以后旁边多一个钟，点开挑时间；定了的写着什么时候。个人主页收藏标签最上面列着还没到点的 */
+.bm-box { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.bm-remind > svg { flex: none; }
+.bm-remind.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--ink); }
+.bm-remind.on > svg { color: var(--accent); }
+.remind-menu[open] > .bm-remind { border-color: var(--accent-line); }
+.act-pop.remind-pop { top: calc(100% + 8px); right: auto; bottom: auto; left: 0; gap: 8px; scroll-margin: 12px; width: min(286px, calc(100vw - 28px)); max-width: none; padding: 12px; text-align: left; white-space: normal; }
+.remind-pop form { margin: 0; }
+.act-pop .remind-picks { margin: 0 -6px; }
+.remind-now { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.remind-now p { min-width: 0; }
+.remind-now b { display: block; color: var(--ink); font-weight: 600; }
+.remind-now .btn { flex: none; }
+.remind-said { display: block; color: var(--ink-3); font-size: 12.5px; overflow-wrap: anywhere; }
+.remind-picks { display: grid; }
+.remind-picks button { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.remind-picks button:is(:hover, :focus-visible) { background: var(--accent-soft); }
+.remind-when { color: var(--ink-3); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.remind-own { padding-top: 8px; border-top: 1px solid var(--line); }
+.remind-own > summary { color: var(--accent); cursor: pointer; }
+.remind-own form { display: grid; gap: 8px; margin-top: 10px; }
+.act-pop .remind-own input { width: 100%; font-size: 13px; }
+.remind-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.remind-foot .hint { margin: 0; font-size: 12px; }
+.remind-list { margin-bottom: 16px; padding: 14px 18px 6px; }
+.remind-list h2 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
+.remind-list h2 svg { color: var(--accent); }
+.remind-list h2 .num { color: var(--ink-3); font: 12px var(--mono); }
+.remind-list ol { margin: 6px 0 0; padding: 0; list-style: none; }
+.remind-list li { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 9px 0; }
+.remind-list li + li { border-top: 1px solid var(--line); }
+.remind-list time { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.remind-what > a { color: var(--ink); overflow-wrap: anywhere; }
+.remind-what > a:hover { color: var(--accent); }
+.av.notif-remind { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+@media (max-width: 700px) {
+  /* 框从这一行的最左边弹出来，不从按钮下面：按钮靠右时框会伸到屏幕外面，把整页撑宽 */
+  .remind-menu.act-menu { position: static; }
+  .post-foot:has(.remind-menu), .topic-meta-row:has(.remind-menu) { position: relative; }
+}
+@media (max-width: 600px) {
+  /* 多了"提醒我"，加表情的"+"排到下一行，前面不要竖线 */
+  .post-foot > .bm-box:has(.bm-remind) ~ .reactions:has(.rx, .rx-add) { padding-left: 0; border-left: 0; }
+  .remind-list { padding: 12px 14px 4px; }
+  .remind-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .remind-list time { grid-column: 1 / -1; }
+}
 
 /* 列表里视频帖的封面小图：放在标题右边，有封面和没封面的行标题照样对齐。16:9，竖屏视频裁中间；右下角是时长 */
 .v-thumb { position: relative; display: block; flex: none; width: 96px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r-sm); background: #0c0e13; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
@@ -1939,7 +1987,7 @@ button.rx:hover { border-color: var(--accent-line); }
   .rx-add summary { opacity: 0; transition: opacity .15s; }
   .reactions:has(.rx) .rx-add summary, .post:hover .rx-add summary, .rx-add[open] summary, .rx-add summary:focus-visible { opacity: 1; }
   /* 加号没露出来时，前面那条竖线也不露 */
-  .post:not(:hover, :focus-within) .post-foot > :is(.bm-form, .bm) + .reactions:not(:has(.rx, [open])) { border-left-color: transparent; }
+  .post:not(:hover, :focus-within) .post-foot > :is(.bm-box, .bm-form, .bm) + .reactions:not(:has(.rx, [open])) { border-left-color: transparent; }
 }
 .rx-menu {
   position: absolute;
@@ -3979,7 +4027,8 @@ a.badge-real:hover { border-color: var(--accent-line); color: var(--accent); }
 /* 关注主题：帖子页的小铃铛和收藏星星排在一起，关注了以后铃铛填上主题色 */
 .bm-watch.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--ink); }
 .bm-watch.on .bm-ico { color: var(--accent); fill: var(--accent); }
-.topic-meta-row > .bm-form + .bm-form { margin-left: -8px; }
+.topic-meta-row > .bm-box + .bm-form { margin-left: -8px; }
+@media (max-width: 600px) { .topic-meta-row > .bm-box:has(.bm-remind) + .bm-form { margin-left: 0; } } /* "关注"换到下一行了，和上面左边对齐 */
 
 /* 关注用户：资料卡上的关注数和粉丝数，别人主页上的关注按钮（已关注时鼠标移上去变成取消关注） */
 .profile .profile-follow { display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 6px; font-size: 13px; }

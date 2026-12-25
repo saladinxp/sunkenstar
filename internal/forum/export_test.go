@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
@@ -59,6 +60,10 @@ func TestExportData(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := s.SetBookmark(ctx, alice, th.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		note := "回来看看"
+		if err := s.SetReminder(ctx, alice, th.ID, s.Now().Add(time.Hour), &note); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.SetFollow(ctx, alice, bob, true); err != nil {
@@ -178,7 +183,7 @@ func TestExportData(t *testing.T) {
 		has("messages.json", `"with": "bob"`, "你好呀", "嗨，好久不见")
 		lacks("messages.json", "清空掉的话", "carol")
 		has("reactions.json", "👍")
-		has("bookmarks.json", `"thread_id"`)
+		has("bookmarks.json", `"thread_id"`, `"remind_at": "20`, `"remind_note": "回来看看"`)
 		has("reads.json", `"thread_id"`, `"floor": 1`)
 		has("following.json", "bob")
 		has("blocking.json", "carol")

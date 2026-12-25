@@ -224,7 +224,7 @@ templ topicHero(d ThreadData) {
 				<time datetime={ isoTime(d.Thread.CreatedAt) } title={ fullTime(d.Thread.CreatedAt) }>{ i18n.RelTime(ctx, d.Thread.CreatedAt) }</time>
 			</p>
 			if d.bookmarkInHero() {
-				@BookmarkButton(d.Thread, d.Viewer.Bookmarked, d.Viewer.LoggedIn(), d.Page)
+				@BookmarkButton(d.Thread, d.Viewer.Mark, d.Viewer.LoggedIn(), d.Page)
 				if d.Viewer.canWatch(d.Thread) {
 					@WatchButton(d.Thread, d.Viewer.Watching, d.Page)
 				}
@@ -666,7 +666,7 @@ templ postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v
 				@drawsCard(t, draws, v)
 				<footer class="post-foot">
 					if post.Floor == 1 {
-						@BookmarkButton(t, v.Bookmarked, v.LoggedIn(), v.Page)
+						@BookmarkButton(t, v.Mark, v.LoggedIn(), v.Page)
 						if v.canWatch(t) {
 							@WatchButton(t, v.Watching, v.Page)
 						}

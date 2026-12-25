@@ -368,6 +368,10 @@ func init() {
 	bookmarkDescCreatedAt := bookmarkFields[2].Descriptor()
 	// bookmark.DefaultCreatedAt holds the default value on creation for the created_at field.
 	bookmark.DefaultCreatedAt = bookmarkDescCreatedAt.Default.(func() time.Time)
+	// bookmarkDescRemindNote is the schema descriptor for remind_note field.
+	bookmarkDescRemindNote := bookmarkFields[4].Descriptor()
+	// bookmark.DefaultRemindNote holds the default value on creation for the remind_note field.
+	bookmark.DefaultRemindNote = bookmarkDescRemindNote.Default.(string)
 	changelogFields := schema.ChangeLog{}.Fields()
 	_ = changelogFields
 	// changelogDescEntity is the schema descriptor for entity field.
@@ -925,16 +929,20 @@ func init() {
 	modlog.DefaultCreatedAt = modlogDescCreatedAt.Default.(func() time.Time)
 	notificationFields := schema.Notification{}.Fields()
 	_ = notificationFields
+	// notificationDescNote is the schema descriptor for note field.
+	notificationDescNote := notificationFields[5].Descriptor()
+	// notification.DefaultNote holds the default value on creation for the note field.
+	notification.DefaultNote = notificationDescNote.Default.(string)
 	// notificationDescBountyWant is the schema descriptor for bounty_want field.
-	notificationDescBountyWant := notificationFields[5].Descriptor()
+	notificationDescBountyWant := notificationFields[6].Descriptor()
 	// notification.DefaultBountyWant holds the default value on creation for the bounty_want field.
 	notification.DefaultBountyWant = notificationDescBountyWant.Default.(int)
 	// notificationDescBountyGot is the schema descriptor for bounty_got field.
-	notificationDescBountyGot := notificationFields[6].Descriptor()
+	notificationDescBountyGot := notificationFields[7].Descriptor()
 	// notification.DefaultBountyGot holds the default value on creation for the bounty_got field.
 	notification.DefaultBountyGot = notificationDescBountyGot.Default.(int)
 	// notificationDescCreatedAt is the schema descriptor for created_at field.
-	notificationDescCreatedAt := notificationFields[8].Descriptor()
+	notificationDescCreatedAt := notificationFields[9].Descriptor()
 	// notification.DefaultCreatedAt holds the default value on creation for the created_at field.
 	notification.DefaultCreatedAt = notificationDescCreatedAt.Default.(func() time.Time)
 	passkeyFields := schema.Passkey{}.Fields()

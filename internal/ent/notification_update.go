@@ -79,6 +79,20 @@ func (_u *NotificationUpdate) SetNillableKind(v *notification.Kind) *Notificatio
 	return _u
 }
 
+// SetNote sets the "note" field.
+func (_u *NotificationUpdate) SetNote(v string) *NotificationUpdate {
+	_u.mutation.SetNote(v)
+	return _u
+}
+
+// SetNillableNote sets the "note" field if the given value is not nil.
+func (_u *NotificationUpdate) SetNillableNote(v *string) *NotificationUpdate {
+	if v != nil {
+		_u.SetNote(*v)
+	}
+	return _u
+}
+
 // SetReadAt sets the "read_at" field.
 func (_u *NotificationUpdate) SetReadAt(v time.Time) *NotificationUpdate {
 	_u.mutation.SetReadAt(v)
@@ -206,6 +220,9 @@ func (_u *NotificationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(notification.FieldKind, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.Note(); ok {
+		_spec.SetField(notification.FieldNote, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.ReadAt(); ok {
 		_spec.SetField(notification.FieldReadAt, field.TypeTime, value)
@@ -340,6 +357,20 @@ func (_u *NotificationUpdateOne) SetKind(v notification.Kind) *NotificationUpdat
 func (_u *NotificationUpdateOne) SetNillableKind(v *notification.Kind) *NotificationUpdateOne {
 	if v != nil {
 		_u.SetKind(*v)
+	}
+	return _u
+}
+
+// SetNote sets the "note" field.
+func (_u *NotificationUpdateOne) SetNote(v string) *NotificationUpdateOne {
+	_u.mutation.SetNote(v)
+	return _u
+}
+
+// SetNillableNote sets the "note" field if the given value is not nil.
+func (_u *NotificationUpdateOne) SetNillableNote(v *string) *NotificationUpdateOne {
+	if v != nil {
+		_u.SetNote(*v)
 	}
 	return _u
 }
@@ -501,6 +532,9 @@ func (_u *NotificationUpdateOne) sqlSave(ctx context.Context) (_node *Notificati
 	}
 	if value, ok := _u.mutation.Kind(); ok {
 		_spec.SetField(notification.FieldKind, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.Note(); ok {
+		_spec.SetField(notification.FieldNote, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.ReadAt(); ok {
 		_spec.SetField(notification.FieldReadAt, field.TypeTime, value)

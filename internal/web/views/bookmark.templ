@@ -2,29 +2,33 @@ package views
 
 import (
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
 
-// BookmarkButton 是帖子页的收藏按钮：一颗星、"收藏"或"已收藏"，有人收藏时后面跟着收藏数。
+// BookmarkButton 是帖子页的收藏按钮：一颗星、"收藏"或"已收藏"，有人收藏时后面跟着收藏数；收藏了的旁边多一个"提醒我"。
 // 第一页放在 1 楼底部表态旁边，后面几页放在标题下面那行。
-// 登录了是一个表单（提交想要的状态，连点两下不会来回翻），开了 JS 时只换掉按钮自己；
+// 登录了是一个表单（提交想要的状态，连点两下不会来回翻），开了 JS 时只换掉这一小块；
 // 游客点了去登录，登录完回到这个帖子。已删除的主题只给已经收藏的人留着"取消收藏"。
-templ BookmarkButton(t *ent.Thread, on bool, loggedIn bool, page int) {
-	if t.DeletedAt == nil || on {
+templ BookmarkButton(t *ent.Thread, m SavedMark, loggedIn bool, page int) {
+	if t.DeletedAt == nil || m.On {
 		if loggedIn {
-			<form method="post" action={ bookmarkURL(t.ID) } hx-post={ bookmarkURL(t.ID) } hx-target="this" hx-swap="outerHTML" class="inline bm-form">
-				<input type="hidden" name="on" value={ bookmarkNext(on) }/>
-				if page > 1 {
-					<input type="hidden" name="page" value={ itoa(page) }/>
+			<div class="bm-box">
+				<form method="post" action={ bookmarkURL(t.ID) } hx-post={ bookmarkURL(t.ID) } hx-target="closest .bm-box" hx-swap="outerHTML" class="inline bm-form">
+					<input type="hidden" name="on" value={ bookmarkNext(m.On) }/>
+					@pageField(page)
+					<button type="submit" class={ "bm", templ.KV("on", m.On) } aria-pressed={ boolAttr(m.On) } title={ bookmarkTitle(ctx, m) }>
+						@bookmarkStar()
+						<span class="bm-label">{ bookmarkLabel(ctx, m.On) }</span>
+						if t.BookmarkCount > 0 {
+							<span class="bm-n">{ fmtNum(ctx, t.BookmarkCount) }</span>
+						}
+					</button>
+				</form>
+				if m.On && t.DeletedAt == nil {
+					@remindMenu(t, m, page)
 				}
-				<button type="submit" class={ "bm", templ.KV("on", on) } aria-pressed={ boolAttr(on) } title={ bookmarkTitle(ctx, on) }>
-					@bookmarkStar()
-					<span class="bm-label">{ bookmarkLabel(ctx, on) }</span>
-					if t.BookmarkCount > 0 {
-						<span class="bm-n">{ fmtNum(ctx, t.BookmarkCount) }</span>
-					}
-				</button>
-			</form>
+			</div>
 		} else {
 			<a class="bm" href={ templ.SafeURL(loginURL(threadPageURL(t.ID, page))) } rel="nofollow" title={ i18n.T(ctx, "bookmark.login") }>
 				@bookmarkStar()
@@ -37,12 +41,72 @@ templ BookmarkButton(t *ent.Thread, on bool, loggedIn bool, page int) {
 	}
 }
 
+// pageField 记着现在在第几页：没开 JS 时提交完回到这一页。
+templ pageField(page int) {
+	if page > 1 {
+		<input type="hidden" name="page" value={ itoa(page) }/>
+	}
+}
+
+// remindMenu 是收藏旁边的"提醒我"：点开挑一个时间就定好了，也能自己选时间、写一句备注。
+// 定了以后按钮上写着什么时候提醒。里面的时间都是写死的（"2026-12-26T09:00"），看到的是哪个点，定的就是哪个点。
+templ remindMenu(t *ent.Thread, m SavedMark, page int) {
+	<details class="act-menu remind-menu" open?={ m.Err != "" }>
+		<summary class={ "bm", "bm-remind", templ.KV("on", !m.Remind.IsZero()) } title={ i18n.T(ctx, "remind.title") }>
+			@clockIcon(15)
+			<span class="bm-label">{ m.label(ctx) }</span>
+		</summary>
+		<div class="act-pop remind-pop">
+			if !m.Remind.IsZero() {
+				<form method="post" action={ remindURL(t.ID) } hx-post={ remindURL(t.ID) } hx-target="closest .bm-box" hx-swap="outerHTML" class="remind-now">
+					@pageField(page)
+					<p>
+						<b>{ i18n.T(ctx, "remind.at", remindWhen(ctx, m.Now, m.Remind)) }</b>
+						if m.Note != "" {
+							<span class="remind-said">{ m.Note }</span>
+						}
+					</p>
+					<button class="btn btn-sm" type="submit" name="act" value="clear">{ i18n.T(ctx, "remind.clear") }</button>
+				</form>
+			}
+			<p class="act-pop-title">{ m.heading(ctx) }</p>
+			<form method="post" action={ remindURL(t.ID) } hx-post={ remindURL(t.ID) } hx-target="closest .bm-box" hx-swap="outerHTML" class="remind-picks">
+				@pageField(page)
+				for _, p := range m.picks() {
+					<button type="submit" name="pick" value={ p.At.Format(LockTimeForm) }>
+						<span>{ i18n.T(ctx, p.Key) }</span>
+						<span class="remind-when">{ remindTime(ctx, m.Now, p.At) }</span>
+					</button>
+				}
+			</form>
+			<details class="remind-own" open?={ m.Err != "" }>
+				<summary>{ i18n.T(ctx, "remind.own") }</summary>
+				<form method="post" action={ remindURL(t.ID) } hx-post={ remindURL(t.ID) } hx-target="closest .bm-box" hx-swap="outerHTML">
+					@pageField(page)
+					<input type="datetime-local" name="at" value={ m.ownAt() } aria-label={ i18n.T(ctx, "remind.at_label") } required/>
+					<input type="text" name="note" value={ m.ownNote() } maxlength={ itoa(forum.MaxRemindNote) } placeholder={ i18n.T(ctx, "remind.note_ph") } aria-label={ i18n.T(ctx, "remind.note") } autocomplete="off"/>
+					if m.Err != "" {
+						<p class="form-error" role="alert">{ i18n.T(ctx, m.Err) }</p>
+					}
+					<div class="remind-foot">
+						<span class="hint">{ i18n.T(ctx, "remind.clock", m.Now.Format("01-02 15:04")) }</span>
+						<button class="btn btn-sm btn-primary" type="submit">{ i18n.T(ctx, "remind.set") }</button>
+					</div>
+				</form>
+			</details>
+		</div>
+	</details>
+}
+
 templ bookmarkStar() {
 	<svg class="bm-ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path></svg>
 }
 
-// bookmarkList 是个人主页"收藏"标签（只有本人看得到）：收藏的主题，最近收藏的在前。
+// bookmarkList 是个人主页"收藏"标签（只有本人看得到）：还没到点的提醒，下面是收藏的主题，最近收藏的在前。
 templ bookmarkList(d UserData) {
+	if len(d.Reminders) > 0 {
+		@reminderList(d)
+	}
 	if len(d.Bookmarks) == 0 {
 		<div class="empty bm-empty">
 			<p>{ i18n.T(ctx, "bookmark.empty") }</p>
@@ -61,4 +125,35 @@ templ bookmarkList(d UserData) {
 			}
 		</ol>
 	}
+}
+
+// reminderList 是还没到点的提醒，先到的在前。改时间到帖子里改，这里能取消。
+templ reminderList(d UserData) {
+	<section class="card remind-list">
+		<h2>
+			@clockIcon(15)
+			{ i18n.T(ctx, "remind.list") }
+			<span class="num">{ itoa(len(d.Reminders)) }</span>
+		</h2>
+		<ol>
+			for _, b := range d.Reminders {
+				if b.Edges.Thread != nil && b.RemindAt != nil {
+					<li>
+						{{ at := b.RemindAt.In(d.Now.Location()) }}
+						<time datetime={ isoTime(at) } title={ fullTime(at) }>{ remindTime(ctx, d.Now, at) }</time>
+						<span class="remind-what">
+							<a href={ openURL(ctx, b.Edges.Thread) }>{ b.Edges.Thread.Title }</a>
+							if b.RemindNote != "" {
+								<span class="remind-said">{ b.RemindNote }</span>
+							}
+						</span>
+						<form method="post" action={ remindURL(b.ThreadID) }>
+							<input type="hidden" name="from" value="list"/>
+							<button class="btn btn-sm" type="submit" name="act" value="clear" aria-label={ i18n.T(ctx, "remind.clear_of", b.Edges.Thread.Title) }>{ i18n.T(ctx, "remind.clear") }</button>
+						</form>
+					</li>
+				}
+			}
+		</ol>
+	</section>
 }

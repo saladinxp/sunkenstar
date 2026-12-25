@@ -71,6 +71,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /live", s.liveStream)
 	mux.HandleFunc("POST /p/{id}/react", s.requireUser(s.react))
 	mux.HandleFunc("POST /t/{id}/bookmark", s.requireUser(s.bookmark))
+	mux.HandleFunc("POST /t/{id}/remind", s.requireUser(s.remind))
 	mux.HandleFunc("POST /t/{id}/watch", s.requireUser(s.watch))
 	mux.HandleFunc("POST /p/{id}/tip", s.requireUser(s.tip))
 	mux.HandleFunc("GET /wallet", s.requireUser(s.wallet))
@@ -635,7 +636,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 	if only != nil {
 		v.By, v.Page = only.By, 1 // 没开 JS 时点收藏、关注，回到 1 楼那一页
 	}
-	if v.Bookmarked, err = s.svc.Bookmarked(ctx, viewer, t.ID); err != nil {
+	if v.Mark, err = s.markOf(ctx, viewer, t.ID); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -989,7 +990,12 @@ func (s *Server) bookmark(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		t.BookmarkCount = n
-		s.render(w, r, http.StatusOK, views.BookmarkButton(t, on, true, page))
+		m, err := s.markOf(ctx, currentUser(ctx).ID, id)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		s.render(w, r, http.StatusOK, views.BookmarkButton(t, m, true, page))
 		return
 	}
 	redirect(w, r, views.ThreadPageURL(id, page))
@@ -1204,6 +1210,11 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 			rows = append(rows, b.Edges.Thread)
 		}
 	}
+	for _, b := range d.Reminders {
+		if b.Edges.Thread != nil {
+			rows = append(rows, b.Edges.Thread)
+		}
+	}
 	s.render(w, s.withReads(r, rows...), http.StatusOK, views.UserPage(p, d))
 }
 
@@ -1244,6 +1255,11 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		d.Tab = "bookmarks"
 		if d.Bookmarks, d.HasMore, err = s.svc.UserBookmarks(ctx, u.ID, d.Page); err != nil {
 			return d, err
+		}
+		if d.Now = s.svc.LocalNow(); d.Page == 1 {
+			if d.Reminders, err = s.svc.UserReminders(ctx, u.ID); err != nil {
+				return d, err
+			}
 		}
 	case "replies":
 		d.Tab = "replies"

@@ -25,6 +25,8 @@ const (
 	FieldCommentID = "comment_id"
 	// FieldKind holds the string denoting the kind field in the database.
 	FieldKind = "kind"
+	// FieldNote holds the string denoting the note field in the database.
+	FieldNote = "note"
 	// FieldBountyWant holds the string denoting the bounty_want field in the database.
 	FieldBountyWant = "bounty_want"
 	// FieldBountyGot holds the string denoting the bounty_got field in the database.
@@ -81,6 +83,7 @@ var Columns = []string{
 	FieldPostID,
 	FieldCommentID,
 	FieldKind,
+	FieldNote,
 	FieldBountyWant,
 	FieldBountyGot,
 	FieldReadAt,
@@ -98,6 +101,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultNote holds the default value on creation for the "note" field.
+	DefaultNote string
 	// DefaultBountyWant holds the default value on creation for the "bounty_want" field.
 	DefaultBountyWant int
 	// DefaultBountyGot holds the default value on creation for the "bounty_got" field.
@@ -132,6 +137,7 @@ const (
 	KindHelpClosed     Kind = "help_closed"
 	KindBountyBack     Kind = "bounty_back"
 	KindMoved          Kind = "moved"
+	KindRemind         Kind = "remind"
 )
 
 func (k Kind) String() string {
@@ -141,7 +147,7 @@ func (k Kind) String() string {
 // KindValidator is a validator for the "kind" field enum values. It is called by the builders before save.
 func KindValidator(k Kind) error {
 	switch k {
-	case KindReply, KindThreadReply, KindMention, KindComment, KindCommentReply, KindCommentMention, KindDraw, KindSalvage, KindTip, KindWagerWin, KindWagerLose, KindWagerRefund, KindWatch, KindFollowThread, KindFeatured, KindApproved, KindAccepted, KindSolved, KindHelpClosed, KindBountyBack, KindMoved:
+	case KindReply, KindThreadReply, KindMention, KindComment, KindCommentReply, KindCommentMention, KindDraw, KindSalvage, KindTip, KindWagerWin, KindWagerLose, KindWagerRefund, KindWatch, KindFollowThread, KindFeatured, KindApproved, KindAccepted, KindSolved, KindHelpClosed, KindBountyBack, KindMoved, KindRemind:
 		return nil
 	default:
 		return fmt.Errorf("notification: invalid enum value for kind field: %q", k)
@@ -179,6 +185,11 @@ func ByCommentID(opts ...sql.OrderTermOption) OrderOption {
 // ByKind orders the results by the kind field.
 func ByKind(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldKind, opts...).ToFunc()
+}
+
+// ByNote orders the results by the note field.
+func ByNote(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldNote, opts...).ToFunc()
 }
 
 // ByBountyWant orders the results by the bounty_want field.

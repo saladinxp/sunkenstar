@@ -995,11 +995,37 @@ var tw = map[string]string{
 	"bookmark.on":                "已收藏",
 	"bookmark.add_title":         "收藏這個帖子，以後在個人主頁的「收藏」裡找到它",
 	"bookmark.remove":            "取消收藏",
+	"bookmark.remove_both":       "取消收藏，定的提醒也一起取消",
 	"bookmark.login":             "登入以後才能收藏",
 	"bookmark.tab":               "收藏",
 	"bookmark.empty":             "還沒有收藏帖子",
 	"bookmark.empty_hint":        "看到想留著的帖子，點 1 樓下面的「收藏」，以後就在這裡找到它。",
 	"bookmark.private":           "只有你自己看得到收藏了哪些帖子，別人只看到收藏數。",
+	"remind.add":                 "提醒我",
+	"remind.title":               "到時間提醒我回來看這個帖子",
+	"remind.when":                "什麼時候提醒你",
+	"remind.change":              "換個時間",
+	"remind.at":                  "%s 提醒你",
+	"remind.soon":                "3 小時後",
+	"remind.morning":             "早上",
+	"remind.tonight":             "今晚",
+	"remind.tomorrow":            "明早",
+	"remind.weekend":             "週末",
+	"remind.monday":              "下週一",
+	"remind.month":               "一個月後",
+	"remind.own":                 "自己選時間、寫備註",
+	"remind.at_label":            "提醒的時間",
+	"remind.note":                "備註",
+	"remind.note_ph":             "備註，可以不寫",
+	"remind.clock":               "站點時間現在是 %s",
+	"remind.set":                 "定好",
+	"remind.clear":               "取消提醒",
+	"remind.clear_of":            "取消提醒：%s",
+	"remind.list":                "等著提醒你的",
+	"remind.who":                 "收藏提醒",
+	"notif.remind":               "到你定的時間了",
+	"remind.failed":              "提醒沒定上",
+	"err.remind_note":            "備註最多 %s 個字。",
 	"sunk.today":                 "今日沉星",
 	"sunk.more":                  "往日沉星",
 	"sunk.days":                  "天",
@@ -2789,7 +2815,7 @@ var tw = map[string]string{
 - **帳號**：使用者名稱、信箱，以及密碼的雜湊值（不存密碼本身）。用 Passkey 登入的存公鑰，開啟了兩步驗證的存和驗證器共用的金鑰，用第三方帳號登入的存對方網站給的帳號 ID 和名字。
 - **你發的東西**：主題、回覆、樓中樓、私訊、表態、投票、競猜，以及上傳的圖片和頭像。
 - **登入著的裝置**：IP 位址、瀏覽器標識和上次活動的時間。用來防止濫用，你能在**帳號設定 → 登入裝置**裡看到，也能讓它登出。
-- **站內記錄**：簽到、經驗、星砂流水、勳章、收藏、關注和封鎖。
+- **站內記錄**：簽到、經驗、星砂流水、勳章、收藏（和給自己定的提醒）、關注和封鎖。
 - **看到哪了**：登入著看帖時，記下每個帖子看到了第幾層，用來接著上次的地方看、標出沒看過的。只有你自己用得到，一年沒再開啟的帖子就刪掉這一條。
 - **每天的訪問人數**：只有數字，不記是誰、從哪來。
 

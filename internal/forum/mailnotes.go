@@ -60,11 +60,11 @@ const (
 // ErrMailNoteLimit 表示今天的提醒邮件发完了。
 var ErrMailNoteLimit = errors.New("forum: daily reminder mail limit reached")
 
-// noteKinds 是值得发邮件的通知：有人找他，或者他在等的结果。加精、打赏、竞猜这些等他来了再看。
+// noteKinds 是值得发邮件的通知：有人找他，他在等的结果，或者他自己定的提醒。加精、打赏、竞猜这些等他来了再看。
 var noteKinds = []notification.Kind{
 	notification.KindReply, notification.KindThreadReply, notification.KindMention,
 	notification.KindComment, notification.KindCommentReply, notification.KindCommentMention,
-	notification.KindWatch, notification.KindAccepted, notification.KindApproved,
+	notification.KindWatch, notification.KindAccepted, notification.KindApproved, notification.KindRemind,
 }
 
 // MailNoteSettings 是后台的提醒邮件设置，和今天发了几封。

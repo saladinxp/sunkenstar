@@ -576,6 +576,12 @@
     if (x) pop.style.translate = Math.round(x / pageZoom()) + "px";
   }, true);
 
+  // "提醒我"的框往下弹，展开"自己选时间"还会长一截：底下露不出来时跟着滚一点。
+  document.addEventListener("toggle", function (e) {
+    var menu = e.target.open && e.target.closest && e.target.closest(".remind-menu[open]");
+    if (menu) menu.querySelector(".remind-pop").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, true);
+
   showUploadButtons();
   showDiceMenus();
   document.addEventListener("htmx:load", function (e) { showUploadButtons(e.detail.elt); showDiceMenus(e.detail.elt); labelVideos(e.detail.elt); coverSpoilers(e.detail.elt); });

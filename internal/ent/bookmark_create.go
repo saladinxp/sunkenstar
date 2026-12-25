@@ -50,6 +50,34 @@ func (_c *BookmarkCreate) SetNillableCreatedAt(v *time.Time) *BookmarkCreate {
 	return _c
 }
 
+// SetRemindAt sets the "remind_at" field.
+func (_c *BookmarkCreate) SetRemindAt(v time.Time) *BookmarkCreate {
+	_c.mutation.SetRemindAt(v)
+	return _c
+}
+
+// SetNillableRemindAt sets the "remind_at" field if the given value is not nil.
+func (_c *BookmarkCreate) SetNillableRemindAt(v *time.Time) *BookmarkCreate {
+	if v != nil {
+		_c.SetRemindAt(*v)
+	}
+	return _c
+}
+
+// SetRemindNote sets the "remind_note" field.
+func (_c *BookmarkCreate) SetRemindNote(v string) *BookmarkCreate {
+	_c.mutation.SetRemindNote(v)
+	return _c
+}
+
+// SetNillableRemindNote sets the "remind_note" field if the given value is not nil.
+func (_c *BookmarkCreate) SetNillableRemindNote(v *string) *BookmarkCreate {
+	if v != nil {
+		_c.SetRemindNote(*v)
+	}
+	return _c
+}
+
 // SetUser sets the "user" edge to the User entity.
 func (_c *BookmarkCreate) SetUser(v *User) *BookmarkCreate {
 	return _c.SetUserID(v.ID)
@@ -99,6 +127,10 @@ func (_c *BookmarkCreate) defaults() {
 		v := bookmark.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	if _, ok := _c.mutation.RemindNote(); !ok {
+		v := bookmark.DefaultRemindNote
+		_c.mutation.SetRemindNote(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -111,6 +143,9 @@ func (_c *BookmarkCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Bookmark.created_at"`)}
+	}
+	if _, ok := _c.mutation.RemindNote(); !ok {
+		return &ValidationError{Name: "remind_note", err: errors.New(`ent: missing required field "Bookmark.remind_note"`)}
 	}
 	if len(_c.mutation.UserIDs()) == 0 {
 		return &ValidationError{Name: "user", err: errors.New(`ent: missing required edge "Bookmark.user"`)}
@@ -148,6 +183,14 @@ func (_c *BookmarkCreate) createSpec() (*Bookmark, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(bookmark.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.RemindAt(); ok {
+		_spec.SetField(bookmark.FieldRemindAt, field.TypeTime, value)
+		_node.RemindAt = &value
+	}
+	if value, ok := _c.mutation.RemindNote(); ok {
+		_spec.SetField(bookmark.FieldRemindNote, field.TypeString, value)
+		_node.RemindNote = value
 	}
 	if nodes := _c.mutation.UserIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -235,6 +278,36 @@ type (
 	}
 )
 
+// SetRemindAt sets the "remind_at" field.
+func (u *BookmarkUpsert) SetRemindAt(v time.Time) *BookmarkUpsert {
+	u.Set(bookmark.FieldRemindAt, v)
+	return u
+}
+
+// UpdateRemindAt sets the "remind_at" field to the value that was provided on create.
+func (u *BookmarkUpsert) UpdateRemindAt() *BookmarkUpsert {
+	u.SetExcluded(bookmark.FieldRemindAt)
+	return u
+}
+
+// ClearRemindAt clears the value of the "remind_at" field.
+func (u *BookmarkUpsert) ClearRemindAt() *BookmarkUpsert {
+	u.SetNull(bookmark.FieldRemindAt)
+	return u
+}
+
+// SetRemindNote sets the "remind_note" field.
+func (u *BookmarkUpsert) SetRemindNote(v string) *BookmarkUpsert {
+	u.Set(bookmark.FieldRemindNote, v)
+	return u
+}
+
+// UpdateRemindNote sets the "remind_note" field to the value that was provided on create.
+func (u *BookmarkUpsert) UpdateRemindNote() *BookmarkUpsert {
+	u.SetExcluded(bookmark.FieldRemindNote)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -284,6 +357,41 @@ func (u *BookmarkUpsertOne) Update(set func(*BookmarkUpsert)) *BookmarkUpsertOne
 		set(&BookmarkUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetRemindAt sets the "remind_at" field.
+func (u *BookmarkUpsertOne) SetRemindAt(v time.Time) *BookmarkUpsertOne {
+	return u.Update(func(s *BookmarkUpsert) {
+		s.SetRemindAt(v)
+	})
+}
+
+// UpdateRemindAt sets the "remind_at" field to the value that was provided on create.
+func (u *BookmarkUpsertOne) UpdateRemindAt() *BookmarkUpsertOne {
+	return u.Update(func(s *BookmarkUpsert) {
+		s.UpdateRemindAt()
+	})
+}
+
+// ClearRemindAt clears the value of the "remind_at" field.
+func (u *BookmarkUpsertOne) ClearRemindAt() *BookmarkUpsertOne {
+	return u.Update(func(s *BookmarkUpsert) {
+		s.ClearRemindAt()
+	})
+}
+
+// SetRemindNote sets the "remind_note" field.
+func (u *BookmarkUpsertOne) SetRemindNote(v string) *BookmarkUpsertOne {
+	return u.Update(func(s *BookmarkUpsert) {
+		s.SetRemindNote(v)
+	})
+}
+
+// UpdateRemindNote sets the "remind_note" field to the value that was provided on create.
+func (u *BookmarkUpsertOne) UpdateRemindNote() *BookmarkUpsertOne {
+	return u.Update(func(s *BookmarkUpsert) {
+		s.UpdateRemindNote()
+	})
 }
 
 // Exec executes the query.
@@ -501,6 +609,41 @@ func (u *BookmarkUpsertBulk) Update(set func(*BookmarkUpsert)) *BookmarkUpsertBu
 		set(&BookmarkUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetRemindAt sets the "remind_at" field.
+func (u *BookmarkUpsertBulk) SetRemindAt(v time.Time) *BookmarkUpsertBulk {
+	return u.Update(func(s *BookmarkUpsert) {
+		s.SetRemindAt(v)
+	})
+}
+
+// UpdateRemindAt sets the "remind_at" field to the value that was provided on create.
+func (u *BookmarkUpsertBulk) UpdateRemindAt() *BookmarkUpsertBulk {
+	return u.Update(func(s *BookmarkUpsert) {
+		s.UpdateRemindAt()
+	})
+}
+
+// ClearRemindAt clears the value of the "remind_at" field.
+func (u *BookmarkUpsertBulk) ClearRemindAt() *BookmarkUpsertBulk {
+	return u.Update(func(s *BookmarkUpsert) {
+		s.ClearRemindAt()
+	})
+}
+
+// SetRemindNote sets the "remind_note" field.
+func (u *BookmarkUpsertBulk) SetRemindNote(v string) *BookmarkUpsertBulk {
+	return u.Update(func(s *BookmarkUpsert) {
+		s.SetRemindNote(v)
+	})
+}
+
+// UpdateRemindNote sets the "remind_note" field to the value that was provided on create.
+func (u *BookmarkUpsertBulk) UpdateRemindNote() *BookmarkUpsertBulk {
+	return u.Update(func(s *BookmarkUpsert) {
+		s.UpdateRemindNote()
+	})
 }
 
 // Exec executes the query.

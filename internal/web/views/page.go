@@ -785,7 +785,7 @@ type Viewer struct {
 	Reported   map[int]bool              // 自己举报过、还没处理的楼层
 	Drawn      map[int]bool              // 这一页里抽楼时被抽中过的楼层（不只是看的人自己的）
 	Badges     map[int][]forum.Badge     // 楼层作者 ID → 楼层头部显示的小勋章（银和金，最多 PostBadges 枚）
-	Bookmarked bool                      // 看的人收藏了这个主题
+	Mark       SavedMark                 // 看的人对这个主题的收藏和定的提醒
 	Watching   bool                      // 看的人关注了这个主题
 	Blocked    map[int]bool              // 看的人屏蔽的人：他们的楼层、楼中楼折起来（匿名主题除外）
 	Page       int                       // 正在看第几页（收藏按钮没开 JS 时提交完回到这一页）
@@ -1197,10 +1197,14 @@ func notifKindKey(n *ent.Notification) string {
 	return "notif." + string(n.Kind)
 }
 
-// notifExcerpt 是通知里内容的一小段（Markdown 原文，压成一行，剧透盖住）：楼中楼的通知是那条评论，其他是楼层。
+// notifExcerpt 是通知里内容的一小段（Markdown 原文，压成一行，剧透盖住）：楼中楼的通知是那条评论，
+// 收藏的提醒是自己写的备注（写了的话），其他是楼层。
 func notifExcerpt(ctx context.Context, n *ent.Notification) string {
 	if c := n.Edges.Comment; c != nil {
 		return commentExcerpt(ctx, c)
+	}
+	if n.Kind == notification.KindRemind && n.Note != "" {
+		return n.Note
 	}
 	return forum.NotifyExcerpt(forum.ShowRolls(n.Edges.Post.Body, n.Edges.Post.BodyHTML), 120, quoteLabels(ctx))
 }
@@ -1700,6 +1704,8 @@ type UserData struct {
 
 	Bookmarks     []*ent.Bookmark // 收藏标签里的收藏（带主题），只有看自己的主页时有
 	BookmarkCount int             // 收藏标签上的数字，只有看自己的主页时有
+	Reminders     []*ent.Bookmark // 收藏标签第一页最上面：还没到点的提醒（带主题）
+	Now           time.Time       // 站点时区的现在，写提醒的时间用
 	Page          int
 	HasMore       bool
 	IsSelf        bool

@@ -261,6 +261,8 @@ var (
 	BookmarksColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "created_at", Type: field.TypeTime},
+		{Name: "remind_at", Type: field.TypeTime, Nullable: true},
+		{Name: "remind_note", Type: field.TypeString, Default: ""},
 		{Name: "thread_id", Type: field.TypeInt},
 		{Name: "user_id", Type: field.TypeInt},
 	}
@@ -272,13 +274,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "bookmarks_threads_bookmarks",
-				Columns:    []*schema.Column{BookmarksColumns[2]},
+				Columns:    []*schema.Column{BookmarksColumns[4]},
 				RefColumns: []*schema.Column{ThreadsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "bookmarks_users_bookmarks",
-				Columns:    []*schema.Column{BookmarksColumns[3]},
+				Columns:    []*schema.Column{BookmarksColumns[5]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -287,17 +289,25 @@ var (
 			{
 				Name:    "bookmark_user_id_thread_id",
 				Unique:  true,
-				Columns: []*schema.Column{BookmarksColumns[3], BookmarksColumns[2]},
+				Columns: []*schema.Column{BookmarksColumns[5], BookmarksColumns[4]},
 			},
 			{
 				Name:    "bookmark_user_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{BookmarksColumns[3], BookmarksColumns[1]},
+				Columns: []*schema.Column{BookmarksColumns[5], BookmarksColumns[1]},
 			},
 			{
 				Name:    "bookmark_thread_id",
 				Unique:  false,
+				Columns: []*schema.Column{BookmarksColumns[4]},
+			},
+			{
+				Name:    "bookmark_remind_at",
+				Unique:  false,
 				Columns: []*schema.Column{BookmarksColumns[2]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "remind_at IS NOT NULL",
+				},
 			},
 		},
 	}
@@ -1016,7 +1026,8 @@ var (
 	// NotificationsColumns holds the columns for the "notifications" table.
 	NotificationsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread", "featured", "approved", "accepted", "solved", "help_closed", "bounty_back", "moved"}},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"reply", "thread_reply", "mention", "comment", "comment_reply", "comment_mention", "draw", "salvage", "tip", "wager_win", "wager_lose", "wager_refund", "watch", "follow_thread", "featured", "approved", "accepted", "solved", "help_closed", "bounty_back", "moved", "remind"}},
+		{Name: "note", Type: field.TypeString, Default: ""},
 		{Name: "bounty_want", Type: field.TypeInt, Default: 0},
 		{Name: "bounty_got", Type: field.TypeInt, Default: 0},
 		{Name: "read_at", Type: field.TypeTime, Nullable: true},
@@ -1034,25 +1045,25 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "notifications_comments_notifications",
-				Columns:    []*schema.Column{NotificationsColumns[6]},
+				Columns:    []*schema.Column{NotificationsColumns[7]},
 				RefColumns: []*schema.Column{CommentsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "notifications_posts_notifications",
-				Columns:    []*schema.Column{NotificationsColumns[7]},
+				Columns:    []*schema.Column{NotificationsColumns[8]},
 				RefColumns: []*schema.Column{PostsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "notifications_users_notifications",
-				Columns:    []*schema.Column{NotificationsColumns[8]},
+				Columns:    []*schema.Column{NotificationsColumns[9]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "notifications_users_notifications_sent",
-				Columns:    []*schema.Column{NotificationsColumns[9]},
+				Columns:    []*schema.Column{NotificationsColumns[10]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1061,22 +1072,22 @@ var (
 			{
 				Name:    "notification_user_id_post_id",
 				Unique:  true,
-				Columns: []*schema.Column{NotificationsColumns[8], NotificationsColumns[7]},
+				Columns: []*schema.Column{NotificationsColumns[9], NotificationsColumns[8]},
 			},
 			{
 				Name:    "notification_user_id_read_at",
 				Unique:  false,
-				Columns: []*schema.Column{NotificationsColumns[8], NotificationsColumns[4]},
+				Columns: []*schema.Column{NotificationsColumns[9], NotificationsColumns[5]},
 			},
 			{
 				Name:    "notification_user_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{NotificationsColumns[8], NotificationsColumns[5]},
+				Columns: []*schema.Column{NotificationsColumns[9], NotificationsColumns[6]},
 			},
 			{
 				Name:    "notification_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{NotificationsColumns[5]},
+				Columns: []*schema.Column{NotificationsColumns[6]},
 			},
 		},
 	}

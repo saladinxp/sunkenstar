@@ -51,7 +51,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 - Polls, wagers with a virtual currency, dice rolls (`/roll 2d6+3`), random draws among replies, help threads with accepted answers and bounties, spoilers, reply-to-see blocks and anonymous boards.
 - Paste a link from YouTube, Vimeo, Bilibili, TikTok and others to embed the video. The player only loads when someone clicks it.
 - Site-wide search with no database extension to install. It handles Chinese text too.
-- Private messages, following, blocking, saved threads, and RSS (Atom) feeds for the site, each board and each thread.
+- Private messages, following, blocking, bookmarks that can remind you to come back at a set time, and RSS (Atom) feeds for the site, each board and each thread.
 
 **Keeping people around**
 

@@ -1226,7 +1226,7 @@ func topicHero(d ThreadData) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if d.bookmarkInHero() {
-			templ_7745c5c3_Err = BookmarkButton(d.Thread, d.Viewer.Bookmarked, d.Viewer.LoggedIn(), d.Page).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = BookmarkButton(d.Thread, d.Viewer.Mark, d.Viewer.LoggedIn(), d.Page).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -4065,7 +4065,7 @@ func postItem(t *ent.Thread, post *ent.Post, reactions []forum.ReactionCount, v 
 				return templ_7745c5c3_Err
 			}
 			if post.Floor == 1 {
-				templ_7745c5c3_Err = BookmarkButton(t, v.Bookmarked, v.LoggedIn(), v.Page).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = BookmarkButton(t, v.Mark, v.LoggedIn(), v.Page).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

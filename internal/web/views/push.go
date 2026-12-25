@@ -14,7 +14,7 @@ import (
 // PushNote 是推送里显示的字，和点了去哪。
 type PushNote struct{ Title, Body, URL, Tag string }
 
-// notifWho 是通知里"谁"的那几个字。版主放行、移走楼层不说是哪个版主；捞沉、悬赏到期不是谁做的。
+// notifWho 是通知里"谁"的那几个字。版主放行、移走楼层不说是哪个版主；捞沉、悬赏到期、收藏的提醒不是谁做的。
 func notifWho(ctx context.Context, n *ent.Notification) string {
 	switch n.Kind {
 	case notification.KindApproved:
@@ -25,6 +25,8 @@ func notifWho(ctx context.Context, n *ent.Notification) string {
 		return i18n.T(ctx, "sunk.today")
 	case notification.KindBountyBack:
 		return i18n.T(ctx, "help.bounty")
+	case notification.KindRemind:
+		return i18n.T(ctx, "remind.who")
 	}
 	return who(ctx, n.Edges.Post.Edges.Thread, n.Edges.Actor).Name
 }

@@ -143,6 +143,9 @@ type exportRef struct {
 	Value     string    `json:"value,omitempty"`
 	Amount    int       `json:"amount,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+
+	RemindAt   *time.Time `json:"remind_at,omitempty"` // 收藏的提醒定在什么时候，和写的备注
+	RemindNote string     `json:"remind_note,omitempty"`
 }
 
 type exportLedger struct {
@@ -401,7 +404,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	}
 	refs = make([]exportRef, 0, len(bms))
 	for _, b := range bms {
-		refs = append(refs, exportRef{ThreadID: b.ThreadID, CreatedAt: b.CreatedAt})
+		refs = append(refs, exportRef{ThreadID: b.ThreadID, CreatedAt: b.CreatedAt, RemindAt: b.RemindAt, RemindNote: b.RemindNote})
 	}
 	if err := put("bookmarks.json", refs); err != nil {
 		return err

@@ -102,6 +102,11 @@ templ notifItem(n *ent.Notification) {
 				<span class="av notif-bounty" aria-hidden="true">
 					@coinGlyph("18")
 				</span>
+			} else if n.Kind == notification.KindRemind {
+				// 自己定的提醒，头像换成一个钟
+				<span class="av notif-remind" aria-hidden="true">
+					@clockIcon(18)
+				</span>
 			} else {
 				<span class={ w.avClass("") } aria-hidden="true">
 					@w.face()
@@ -119,6 +124,8 @@ templ notifItem(n *ent.Notification) {
 							<b>{ i18n.T(ctx, "mod.bar") }</b>
 						} else if n.Kind == notification.KindBountyBack {
 							<b>{ i18n.T(ctx, "help.bounty") }</b>
+						} else if n.Kind == notification.KindRemind {
+							<b>{ i18n.T(ctx, "remind.who") }</b>
 						} else {
 							if w.Anon {
 								<b class="anon-name">{ w.Name }</b>

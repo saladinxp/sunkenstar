@@ -6245,6 +6245,8 @@ type BookmarkMutation struct {
 	typ           string
 	id            *int
 	created_at    *time.Time
+	remind_at     *time.Time
+	remind_note   *string
 	clearedFields map[string]struct{}
 	user          *int
 	cleareduser   bool
@@ -6461,6 +6463,91 @@ func (m *BookmarkMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// SetRemindAt sets the "remind_at" field.
+func (m *BookmarkMutation) SetRemindAt(t time.Time) {
+	m.remind_at = &t
+}
+
+// RemindAt returns the value of the "remind_at" field in the mutation.
+func (m *BookmarkMutation) RemindAt() (r time.Time, exists bool) {
+	v := m.remind_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemindAt returns the old "remind_at" field's value of the Bookmark entity.
+// If the Bookmark object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BookmarkMutation) OldRemindAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemindAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemindAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemindAt: %w", err)
+	}
+	return oldValue.RemindAt, nil
+}
+
+// ClearRemindAt clears the value of the "remind_at" field.
+func (m *BookmarkMutation) ClearRemindAt() {
+	m.remind_at = nil
+	m.clearedFields[bookmark.FieldRemindAt] = struct{}{}
+}
+
+// RemindAtCleared returns if the "remind_at" field was cleared in this mutation.
+func (m *BookmarkMutation) RemindAtCleared() bool {
+	_, ok := m.clearedFields[bookmark.FieldRemindAt]
+	return ok
+}
+
+// ResetRemindAt resets all changes to the "remind_at" field.
+func (m *BookmarkMutation) ResetRemindAt() {
+	m.remind_at = nil
+	delete(m.clearedFields, bookmark.FieldRemindAt)
+}
+
+// SetRemindNote sets the "remind_note" field.
+func (m *BookmarkMutation) SetRemindNote(s string) {
+	m.remind_note = &s
+}
+
+// RemindNote returns the value of the "remind_note" field in the mutation.
+func (m *BookmarkMutation) RemindNote() (r string, exists bool) {
+	v := m.remind_note
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRemindNote returns the old "remind_note" field's value of the Bookmark entity.
+// If the Bookmark object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *BookmarkMutation) OldRemindNote(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRemindNote is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRemindNote requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRemindNote: %w", err)
+	}
+	return oldValue.RemindNote, nil
+}
+
+// ResetRemindNote resets all changes to the "remind_note" field.
+func (m *BookmarkMutation) ResetRemindNote() {
+	m.remind_note = nil
+}
+
 // ClearUser clears the "user" edge to the User entity.
 func (m *BookmarkMutation) ClearUser() {
 	m.cleareduser = true
@@ -6549,7 +6636,7 @@ func (m *BookmarkMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *BookmarkMutation) Fields() []string {
-	fields := make([]string, 0, 3)
+	fields := make([]string, 0, 5)
 	if m.user != nil {
 		fields = append(fields, bookmark.FieldUserID)
 	}
@@ -6558,6 +6645,12 @@ func (m *BookmarkMutation) Fields() []string {
 	}
 	if m.created_at != nil {
 		fields = append(fields, bookmark.FieldCreatedAt)
+	}
+	if m.remind_at != nil {
+		fields = append(fields, bookmark.FieldRemindAt)
+	}
+	if m.remind_note != nil {
+		fields = append(fields, bookmark.FieldRemindNote)
 	}
 	return fields
 }
@@ -6573,6 +6666,10 @@ func (m *BookmarkMutation) Field(name string) (ent.Value, bool) {
 		return m.ThreadID()
 	case bookmark.FieldCreatedAt:
 		return m.CreatedAt()
+	case bookmark.FieldRemindAt:
+		return m.RemindAt()
+	case bookmark.FieldRemindNote:
+		return m.RemindNote()
 	}
 	return nil, false
 }
@@ -6588,6 +6685,10 @@ func (m *BookmarkMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldThreadID(ctx)
 	case bookmark.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
+	case bookmark.FieldRemindAt:
+		return m.OldRemindAt(ctx)
+	case bookmark.FieldRemindNote:
+		return m.OldRemindNote(ctx)
 	}
 	return nil, fmt.Errorf("unknown Bookmark field %s", name)
 }
@@ -6617,6 +6718,20 @@ func (m *BookmarkMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCreatedAt(v)
+		return nil
+	case bookmark.FieldRemindAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemindAt(v)
+		return nil
+	case bookmark.FieldRemindNote:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRemindNote(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Bookmark field %s", name)
@@ -6650,7 +6765,11 @@ func (m *BookmarkMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *BookmarkMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(bookmark.FieldRemindAt) {
+		fields = append(fields, bookmark.FieldRemindAt)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -6663,6 +6782,11 @@ func (m *BookmarkMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *BookmarkMutation) ClearField(name string) error {
+	switch name {
+	case bookmark.FieldRemindAt:
+		m.ClearRemindAt()
+		return nil
+	}
 	return fmt.Errorf("unknown Bookmark nullable field %s", name)
 }
 
@@ -6678,6 +6802,12 @@ func (m *BookmarkMutation) ResetField(name string) error {
 		return nil
 	case bookmark.FieldCreatedAt:
 		m.ResetCreatedAt()
+		return nil
+	case bookmark.FieldRemindAt:
+		m.ResetRemindAt()
+		return nil
+	case bookmark.FieldRemindNote:
+		m.ResetRemindNote()
 		return nil
 	}
 	return fmt.Errorf("unknown Bookmark field %s", name)
@@ -23105,6 +23235,7 @@ type NotificationMutation struct {
 	typ            string
 	id             *int
 	kind           *notification.Kind
+	note           *string
 	bounty_want    *int
 	addbounty_want *int
 	bounty_got     *int
@@ -23414,6 +23545,42 @@ func (m *NotificationMutation) OldKind(ctx context.Context) (v notification.Kind
 // ResetKind resets all changes to the "kind" field.
 func (m *NotificationMutation) ResetKind() {
 	m.kind = nil
+}
+
+// SetNote sets the "note" field.
+func (m *NotificationMutation) SetNote(s string) {
+	m.note = &s
+}
+
+// Note returns the value of the "note" field in the mutation.
+func (m *NotificationMutation) Note() (r string, exists bool) {
+	v := m.note
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNote returns the old "note" field's value of the Notification entity.
+// If the Notification object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *NotificationMutation) OldNote(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNote is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNote requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNote: %w", err)
+	}
+	return oldValue.Note, nil
+}
+
+// ResetNote resets all changes to the "note" field.
+func (m *NotificationMutation) ResetNote() {
+	m.note = nil
 }
 
 // SetBountyWant sets the "bounty_want" field.
@@ -23755,7 +23922,7 @@ func (m *NotificationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *NotificationMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 10)
 	if m.user != nil {
 		fields = append(fields, notification.FieldUserID)
 	}
@@ -23770,6 +23937,9 @@ func (m *NotificationMutation) Fields() []string {
 	}
 	if m.kind != nil {
 		fields = append(fields, notification.FieldKind)
+	}
+	if m.note != nil {
+		fields = append(fields, notification.FieldNote)
 	}
 	if m.bounty_want != nil {
 		fields = append(fields, notification.FieldBountyWant)
@@ -23801,6 +23971,8 @@ func (m *NotificationMutation) Field(name string) (ent.Value, bool) {
 		return m.CommentID()
 	case notification.FieldKind:
 		return m.Kind()
+	case notification.FieldNote:
+		return m.Note()
 	case notification.FieldBountyWant:
 		return m.BountyWant()
 	case notification.FieldBountyGot:
@@ -23828,6 +24000,8 @@ func (m *NotificationMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldCommentID(ctx)
 	case notification.FieldKind:
 		return m.OldKind(ctx)
+	case notification.FieldNote:
+		return m.OldNote(ctx)
 	case notification.FieldBountyWant:
 		return m.OldBountyWant(ctx)
 	case notification.FieldBountyGot:
@@ -23879,6 +24053,13 @@ func (m *NotificationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetKind(v)
+		return nil
+	case notification.FieldNote:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNote(v)
 		return nil
 	case notification.FieldBountyWant:
 		v, ok := value.(int)
@@ -24013,6 +24194,9 @@ func (m *NotificationMutation) ResetField(name string) error {
 		return nil
 	case notification.FieldKind:
 		m.ResetKind()
+		return nil
+	case notification.FieldNote:
+		m.ResetNote()
 		return nil
 	case notification.FieldBountyWant:
 		m.ResetBountyWant()

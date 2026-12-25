@@ -1,7 +1,6 @@
 package web
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -122,23 +121,4 @@ func trimSeconds(v string) string {
 		return v[:len(views.LockTimeForm)]
 	}
 	return v
-}
-
-// lockLoop 每到整分钟把定好时间的帖子锁上、解开；刚启动时先看一遍，停机时到点的补上。
-func (s *Server) lockLoop(ctx context.Context) {
-	for {
-		if !s.svc.Gate().Frozen() { // 正在切换服务器：先不动，等冻结解除（或者交给新站）
-			if n, err := s.svc.TurnLocks(ctx); err != nil && ctx.Err() == nil {
-				s.log.Error("定时锁定失败", "err", err)
-			} else if n > 0 {
-				s.log.Info("定时锁定、解锁的主题", "count", n)
-			}
-		}
-		now := time.Now()
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(now.Truncate(time.Minute).Add(time.Minute + 50*time.Millisecond).Sub(now)):
-		}
-	}
 }

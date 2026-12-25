@@ -25,6 +25,10 @@ type Bookmark struct {
 	ThreadID int `json:"thread_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
+	// RemindAt holds the value of the "remind_at" field.
+	RemindAt *time.Time `json:"remind_at,omitempty"`
+	// RemindNote holds the value of the "remind_note" field.
+	RemindNote string `json:"remind_note,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the BookmarkQuery when eager-loading is set.
 	Edges        BookmarkEdges `json:"edges"`
@@ -71,7 +75,9 @@ func (*Bookmark) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case bookmark.FieldID, bookmark.FieldUserID, bookmark.FieldThreadID:
 			values[i] = new(sql.NullInt64)
-		case bookmark.FieldCreatedAt:
+		case bookmark.FieldRemindNote:
+			values[i] = new(sql.NullString)
+		case bookmark.FieldCreatedAt, bookmark.FieldRemindAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -111,6 +117,19 @@ func (_m *Bookmark) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
 			} else if value.Valid {
 				_m.CreatedAt = value.Time
+			}
+		case bookmark.FieldRemindAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field remind_at", values[i])
+			} else if value.Valid {
+				_m.RemindAt = new(time.Time)
+				*_m.RemindAt = value.Time
+			}
+		case bookmark.FieldRemindNote:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field remind_note", values[i])
+			} else if value.Valid {
+				_m.RemindNote = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -166,6 +185,14 @@ func (_m *Bookmark) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.RemindAt; v != nil {
+		builder.WriteString("remind_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("remind_note=")
+	builder.WriteString(_m.RemindNote)
 	builder.WriteByte(')')
 	return builder.String()
 }

@@ -72,14 +72,6 @@ func (s *Service) SetBookmark(ctx context.Context, u *ent.User, threadID int, on
 	return count, err
 }
 
-// Bookmarked 表示 userID 收藏了这个主题没有。游客（userID 为 0）总是没有。
-func (s *Service) Bookmarked(ctx context.Context, userID, threadID int) (bool, error) {
-	if userID == 0 {
-		return false, nil
-	}
-	return s.db.Bookmark.Query().Where(bookmark.UserID(userID), bookmark.ThreadID(threadID)).Exist(ctx)
-}
-
 // UserBookmarks 返回一个人收藏的主题，最近收藏的在前，带版块、作者和最后回复的人。
 // 收藏以后被删掉的主题不显示（恢复以后又会出现），自己看不到的版块里的也不显示。第二个值表示后面还有没有。
 func (s *Service) UserBookmarks(ctx context.Context, userID, page int) ([]*ent.Bookmark, bool, error) {

@@ -75,6 +75,11 @@ func CommentID(v int) predicate.Notification {
 	return predicate.Notification(sql.FieldEQ(FieldCommentID, v))
 }
 
+// Note applies equality check predicate on the "note" field. It's identical to NoteEQ.
+func Note(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldEQ(FieldNote, v))
+}
+
 // BountyWant applies equality check predicate on the "bounty_want" field. It's identical to BountyWantEQ.
 func BountyWant(v int) predicate.Notification {
 	return predicate.Notification(sql.FieldEQ(FieldBountyWant, v))
@@ -203,6 +208,71 @@ func KindIn(vs ...Kind) predicate.Notification {
 // KindNotIn applies the NotIn predicate on the "kind" field.
 func KindNotIn(vs ...Kind) predicate.Notification {
 	return predicate.Notification(sql.FieldNotIn(FieldKind, vs...))
+}
+
+// NoteEQ applies the EQ predicate on the "note" field.
+func NoteEQ(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldEQ(FieldNote, v))
+}
+
+// NoteNEQ applies the NEQ predicate on the "note" field.
+func NoteNEQ(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldNEQ(FieldNote, v))
+}
+
+// NoteIn applies the In predicate on the "note" field.
+func NoteIn(vs ...string) predicate.Notification {
+	return predicate.Notification(sql.FieldIn(FieldNote, vs...))
+}
+
+// NoteNotIn applies the NotIn predicate on the "note" field.
+func NoteNotIn(vs ...string) predicate.Notification {
+	return predicate.Notification(sql.FieldNotIn(FieldNote, vs...))
+}
+
+// NoteGT applies the GT predicate on the "note" field.
+func NoteGT(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldGT(FieldNote, v))
+}
+
+// NoteGTE applies the GTE predicate on the "note" field.
+func NoteGTE(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldGTE(FieldNote, v))
+}
+
+// NoteLT applies the LT predicate on the "note" field.
+func NoteLT(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldLT(FieldNote, v))
+}
+
+// NoteLTE applies the LTE predicate on the "note" field.
+func NoteLTE(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldLTE(FieldNote, v))
+}
+
+// NoteContains applies the Contains predicate on the "note" field.
+func NoteContains(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldContains(FieldNote, v))
+}
+
+// NoteHasPrefix applies the HasPrefix predicate on the "note" field.
+func NoteHasPrefix(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldHasPrefix(FieldNote, v))
+}
+
+// NoteHasSuffix applies the HasSuffix predicate on the "note" field.
+func NoteHasSuffix(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldHasSuffix(FieldNote, v))
+}
+
+// NoteEqualFold applies the EqualFold predicate on the "note" field.
+func NoteEqualFold(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldEqualFold(FieldNote, v))
+}
+
+// NoteContainsFold applies the ContainsFold predicate on the "note" field.
+func NoteContainsFold(v string) predicate.Notification {
+	return predicate.Notification(sql.FieldContainsFold(FieldNote, v))
 }
 
 // BountyWantEQ applies the EQ predicate on the "bounty_want" field.

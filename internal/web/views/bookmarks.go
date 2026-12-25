@@ -32,8 +32,11 @@ func bookmarkLabel(ctx context.Context, on bool) string {
 	return i18n.T(ctx, "bookmark.add")
 }
 
-func bookmarkTitle(ctx context.Context, on bool) string {
-	if on {
+func bookmarkTitle(ctx context.Context, m SavedMark) string {
+	switch {
+	case m.On && !m.Remind.IsZero():
+		return i18n.T(ctx, "bookmark.remove_both")
+	case m.On:
 		return i18n.T(ctx, "bookmark.remove")
 	}
 	return i18n.T(ctx, "bookmark.add_title")

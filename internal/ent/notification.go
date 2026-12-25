@@ -30,6 +30,8 @@ type Notification struct {
 	CommentID *int `json:"comment_id,omitempty"`
 	// Kind holds the value of the "kind" field.
 	Kind notification.Kind `json:"kind,omitempty"`
+	// Note holds the value of the "note" field.
+	Note string `json:"note,omitempty"`
 	// BountyWant holds the value of the "bounty_want" field.
 	BountyWant int `json:"bounty_want,omitempty"`
 	// BountyGot holds the value of the "bounty_got" field.
@@ -110,7 +112,7 @@ func (*Notification) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case notification.FieldID, notification.FieldUserID, notification.FieldActorID, notification.FieldPostID, notification.FieldCommentID, notification.FieldBountyWant, notification.FieldBountyGot:
 			values[i] = new(sql.NullInt64)
-		case notification.FieldKind:
+		case notification.FieldKind, notification.FieldNote:
 			values[i] = new(sql.NullString)
 		case notification.FieldReadAt, notification.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -165,6 +167,12 @@ func (_m *Notification) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field kind", values[i])
 			} else if value.Valid {
 				_m.Kind = notification.Kind(value.String)
+			}
+		case notification.FieldNote:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field note", values[i])
+			} else if value.Valid {
+				_m.Note = value.String
 			}
 		case notification.FieldBountyWant:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -263,6 +271,9 @@ func (_m *Notification) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("kind=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Kind))
+	builder.WriteString(", ")
+	builder.WriteString("note=")
+	builder.WriteString(_m.Note)
 	builder.WriteString(", ")
 	builder.WriteString("bounty_want=")
 	builder.WriteString(fmt.Sprintf("%v", _m.BountyWant))

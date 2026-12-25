@@ -63,6 +63,20 @@ func (_c *NotificationCreate) SetKind(v notification.Kind) *NotificationCreate {
 	return _c
 }
 
+// SetNote sets the "note" field.
+func (_c *NotificationCreate) SetNote(v string) *NotificationCreate {
+	_c.mutation.SetNote(v)
+	return _c
+}
+
+// SetNillableNote sets the "note" field if the given value is not nil.
+func (_c *NotificationCreate) SetNillableNote(v *string) *NotificationCreate {
+	if v != nil {
+		_c.SetNote(*v)
+	}
+	return _c
+}
+
 // SetBountyWant sets the "bounty_want" field.
 func (_c *NotificationCreate) SetBountyWant(v int) *NotificationCreate {
 	_c.mutation.SetBountyWant(v)
@@ -174,6 +188,10 @@ func (_c *NotificationCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *NotificationCreate) defaults() {
+	if _, ok := _c.mutation.Note(); !ok {
+		v := notification.DefaultNote
+		_c.mutation.SetNote(v)
+	}
 	if _, ok := _c.mutation.BountyWant(); !ok {
 		v := notification.DefaultBountyWant
 		_c.mutation.SetBountyWant(v)
@@ -206,6 +224,9 @@ func (_c *NotificationCreate) check() error {
 		if err := notification.KindValidator(v); err != nil {
 			return &ValidationError{Name: "kind", err: fmt.Errorf(`ent: validator failed for field "Notification.kind": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.Note(); !ok {
+		return &ValidationError{Name: "note", err: errors.New(`ent: missing required field "Notification.note"`)}
 	}
 	if _, ok := _c.mutation.BountyWant(); !ok {
 		return &ValidationError{Name: "bounty_want", err: errors.New(`ent: missing required field "Notification.bounty_want"`)}
@@ -255,6 +276,10 @@ func (_c *NotificationCreate) createSpec() (*Notification, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.Kind(); ok {
 		_spec.SetField(notification.FieldKind, field.TypeEnum, value)
 		_node.Kind = value
+	}
+	if value, ok := _c.mutation.Note(); ok {
+		_spec.SetField(notification.FieldNote, field.TypeString, value)
+		_node.Note = value
 	}
 	if value, ok := _c.mutation.BountyWant(); ok {
 		_spec.SetField(notification.FieldBountyWant, field.TypeInt, value)
@@ -434,6 +459,18 @@ func (u *NotificationUpsert) UpdateKind() *NotificationUpsert {
 	return u
 }
 
+// SetNote sets the "note" field.
+func (u *NotificationUpsert) SetNote(v string) *NotificationUpsert {
+	u.Set(notification.FieldNote, v)
+	return u
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *NotificationUpsert) UpdateNote() *NotificationUpsert {
+	u.SetExcluded(notification.FieldNote)
+	return u
+}
+
 // SetReadAt sets the "read_at" field.
 func (u *NotificationUpsert) SetReadAt(v time.Time) *NotificationUpsert {
 	u.Set(notification.FieldReadAt, v)
@@ -564,6 +601,20 @@ func (u *NotificationUpsertOne) SetKind(v notification.Kind) *NotificationUpsert
 func (u *NotificationUpsertOne) UpdateKind() *NotificationUpsertOne {
 	return u.Update(func(s *NotificationUpsert) {
 		s.UpdateKind()
+	})
+}
+
+// SetNote sets the "note" field.
+func (u *NotificationUpsertOne) SetNote(v string) *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetNote(v)
+	})
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *NotificationUpsertOne) UpdateNote() *NotificationUpsertOne {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateNote()
 	})
 }
 
@@ -868,6 +919,20 @@ func (u *NotificationUpsertBulk) SetKind(v notification.Kind) *NotificationUpser
 func (u *NotificationUpsertBulk) UpdateKind() *NotificationUpsertBulk {
 	return u.Update(func(s *NotificationUpsert) {
 		s.UpdateKind()
+	})
+}
+
+// SetNote sets the "note" field.
+func (u *NotificationUpsertBulk) SetNote(v string) *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.SetNote(v)
+	})
+}
+
+// UpdateNote sets the "note" field to the value that was provided on create.
+func (u *NotificationUpsertBulk) UpdateNote() *NotificationUpsertBulk {
+	return u.Update(func(s *NotificationUpsert) {
+		s.UpdateNote()
 	})
 }
 

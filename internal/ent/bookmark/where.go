@@ -70,6 +70,16 @@ func CreatedAt(v time.Time) predicate.Bookmark {
 	return predicate.Bookmark(sql.FieldEQ(FieldCreatedAt, v))
 }
 
+// RemindAt applies equality check predicate on the "remind_at" field. It's identical to RemindAtEQ.
+func RemindAt(v time.Time) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldEQ(FieldRemindAt, v))
+}
+
+// RemindNote applies equality check predicate on the "remind_note" field. It's identical to RemindNoteEQ.
+func RemindNote(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldEQ(FieldRemindNote, v))
+}
+
 // UserIDEQ applies the EQ predicate on the "user_id" field.
 func UserIDEQ(v int) predicate.Bookmark {
 	return predicate.Bookmark(sql.FieldEQ(FieldUserID, v))
@@ -148,6 +158,121 @@ func CreatedAtLT(v time.Time) predicate.Bookmark {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.Bookmark {
 	return predicate.Bookmark(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// RemindAtEQ applies the EQ predicate on the "remind_at" field.
+func RemindAtEQ(v time.Time) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldEQ(FieldRemindAt, v))
+}
+
+// RemindAtNEQ applies the NEQ predicate on the "remind_at" field.
+func RemindAtNEQ(v time.Time) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldNEQ(FieldRemindAt, v))
+}
+
+// RemindAtIn applies the In predicate on the "remind_at" field.
+func RemindAtIn(vs ...time.Time) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldIn(FieldRemindAt, vs...))
+}
+
+// RemindAtNotIn applies the NotIn predicate on the "remind_at" field.
+func RemindAtNotIn(vs ...time.Time) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldNotIn(FieldRemindAt, vs...))
+}
+
+// RemindAtGT applies the GT predicate on the "remind_at" field.
+func RemindAtGT(v time.Time) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldGT(FieldRemindAt, v))
+}
+
+// RemindAtGTE applies the GTE predicate on the "remind_at" field.
+func RemindAtGTE(v time.Time) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldGTE(FieldRemindAt, v))
+}
+
+// RemindAtLT applies the LT predicate on the "remind_at" field.
+func RemindAtLT(v time.Time) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldLT(FieldRemindAt, v))
+}
+
+// RemindAtLTE applies the LTE predicate on the "remind_at" field.
+func RemindAtLTE(v time.Time) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldLTE(FieldRemindAt, v))
+}
+
+// RemindAtIsNil applies the IsNil predicate on the "remind_at" field.
+func RemindAtIsNil() predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldIsNull(FieldRemindAt))
+}
+
+// RemindAtNotNil applies the NotNil predicate on the "remind_at" field.
+func RemindAtNotNil() predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldNotNull(FieldRemindAt))
+}
+
+// RemindNoteEQ applies the EQ predicate on the "remind_note" field.
+func RemindNoteEQ(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldEQ(FieldRemindNote, v))
+}
+
+// RemindNoteNEQ applies the NEQ predicate on the "remind_note" field.
+func RemindNoteNEQ(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldNEQ(FieldRemindNote, v))
+}
+
+// RemindNoteIn applies the In predicate on the "remind_note" field.
+func RemindNoteIn(vs ...string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldIn(FieldRemindNote, vs...))
+}
+
+// RemindNoteNotIn applies the NotIn predicate on the "remind_note" field.
+func RemindNoteNotIn(vs ...string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldNotIn(FieldRemindNote, vs...))
+}
+
+// RemindNoteGT applies the GT predicate on the "remind_note" field.
+func RemindNoteGT(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldGT(FieldRemindNote, v))
+}
+
+// RemindNoteGTE applies the GTE predicate on the "remind_note" field.
+func RemindNoteGTE(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldGTE(FieldRemindNote, v))
+}
+
+// RemindNoteLT applies the LT predicate on the "remind_note" field.
+func RemindNoteLT(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldLT(FieldRemindNote, v))
+}
+
+// RemindNoteLTE applies the LTE predicate on the "remind_note" field.
+func RemindNoteLTE(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldLTE(FieldRemindNote, v))
+}
+
+// RemindNoteContains applies the Contains predicate on the "remind_note" field.
+func RemindNoteContains(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldContains(FieldRemindNote, v))
+}
+
+// RemindNoteHasPrefix applies the HasPrefix predicate on the "remind_note" field.
+func RemindNoteHasPrefix(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldHasPrefix(FieldRemindNote, v))
+}
+
+// RemindNoteHasSuffix applies the HasSuffix predicate on the "remind_note" field.
+func RemindNoteHasSuffix(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldHasSuffix(FieldRemindNote, v))
+}
+
+// RemindNoteEqualFold applies the EqualFold predicate on the "remind_note" field.
+func RemindNoteEqualFold(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldEqualFold(FieldRemindNote, v))
+}
+
+// RemindNoteContainsFold applies the ContainsFold predicate on the "remind_note" field.
+func RemindNoteContainsFold(v string) predicate.Bookmark {
+	return predicate.Bookmark(sql.FieldContainsFold(FieldRemindNote, v))
 }
 
 // HasUser applies the HasEdge predicate on the "user" edge.

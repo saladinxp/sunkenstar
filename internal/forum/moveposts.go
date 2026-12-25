@@ -525,7 +525,7 @@ func titled(ctx context.Context, tx *ent.Tx, p *ent.Post, title string) (*ent.Po
 	return tx.Post.UpdateOneID(p.ID).SetBody(body).SetBodyHTML(r.html).SetUpdatedAt(p.UpdatedAt).Save(ctx)
 }
 
-// moveFans 把收藏、关注主题 from 的人改成收藏、关注 to。两边都收藏了的只留一份。
+// moveFans 把收藏（和定的提醒）、关注主题 from 的人改成收藏、关注 to。两边都收藏了的只留一份。
 func (s *Service) moveFans(ctx context.Context, tx *ent.Tx, from, to int) error {
 	marks, err := tx.Bookmark.Query().Where(bookmark.ThreadID(from)).Order(bookmark.ByID()).All(ctx)
 	if err != nil {
@@ -533,7 +533,16 @@ func (s *Service) moveFans(ctx context.Context, tx *ent.Tx, from, to int) error 
 	}
 	for _, m := range marks {
 		if err := ignoreConflict(tx.Bookmark.Create().SetUserID(m.UserID).SetThreadID(to).SetCreatedAt(m.CreatedAt).
+			SetNillableRemindAt(m.RemindAt).SetRemindNote(m.RemindNote).
 			OnConflictColumns(bookmark.FieldUserID, bookmark.FieldThreadID).DoNothing().Exec(ctx)); err != nil {
+			return err
+		}
+		if m.RemindAt == nil {
+			continue
+		}
+		// 那边也收藏了、但是没定提醒的，把这边的提醒带过去。
+		if err := tx.Bookmark.Update().Where(bookmark.UserID(m.UserID), bookmark.ThreadID(to), bookmark.RemindAtIsNil()).
+			SetRemindAt(*m.RemindAt).SetRemindNote(m.RemindNote).Exec(ctx); err != nil {
 			return err
 		}
 	}

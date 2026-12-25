@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/predicate"
+	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -25,6 +26,40 @@ type BookmarkUpdate struct {
 // Where appends a list predicates to the BookmarkUpdate builder.
 func (_u *BookmarkUpdate) Where(ps ...predicate.Bookmark) *BookmarkUpdate {
 	_u.mutation.Where(ps...)
+	return _u
+}
+
+// SetRemindAt sets the "remind_at" field.
+func (_u *BookmarkUpdate) SetRemindAt(v time.Time) *BookmarkUpdate {
+	_u.mutation.SetRemindAt(v)
+	return _u
+}
+
+// SetNillableRemindAt sets the "remind_at" field if the given value is not nil.
+func (_u *BookmarkUpdate) SetNillableRemindAt(v *time.Time) *BookmarkUpdate {
+	if v != nil {
+		_u.SetRemindAt(*v)
+	}
+	return _u
+}
+
+// ClearRemindAt clears the value of the "remind_at" field.
+func (_u *BookmarkUpdate) ClearRemindAt() *BookmarkUpdate {
+	_u.mutation.ClearRemindAt()
+	return _u
+}
+
+// SetRemindNote sets the "remind_note" field.
+func (_u *BookmarkUpdate) SetRemindNote(v string) *BookmarkUpdate {
+	_u.mutation.SetRemindNote(v)
+	return _u
+}
+
+// SetNillableRemindNote sets the "remind_note" field if the given value is not nil.
+func (_u *BookmarkUpdate) SetNillableRemindNote(v *string) *BookmarkUpdate {
+	if v != nil {
+		_u.SetRemindNote(*v)
+	}
 	return _u
 }
 
@@ -89,6 +124,15 @@ func (_u *BookmarkUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.RemindAt(); ok {
+		_spec.SetField(bookmark.FieldRemindAt, field.TypeTime, value)
+	}
+	if _u.mutation.RemindAtCleared() {
+		_spec.ClearField(bookmark.FieldRemindAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.RemindNote(); ok {
+		_spec.SetField(bookmark.FieldRemindNote, field.TypeString, value)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -109,6 +153,40 @@ type BookmarkUpdateOne struct {
 	hooks     []Hook
 	mutation  *BookmarkMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetRemindAt sets the "remind_at" field.
+func (_u *BookmarkUpdateOne) SetRemindAt(v time.Time) *BookmarkUpdateOne {
+	_u.mutation.SetRemindAt(v)
+	return _u
+}
+
+// SetNillableRemindAt sets the "remind_at" field if the given value is not nil.
+func (_u *BookmarkUpdateOne) SetNillableRemindAt(v *time.Time) *BookmarkUpdateOne {
+	if v != nil {
+		_u.SetRemindAt(*v)
+	}
+	return _u
+}
+
+// ClearRemindAt clears the value of the "remind_at" field.
+func (_u *BookmarkUpdateOne) ClearRemindAt() *BookmarkUpdateOne {
+	_u.mutation.ClearRemindAt()
+	return _u
+}
+
+// SetRemindNote sets the "remind_note" field.
+func (_u *BookmarkUpdateOne) SetRemindNote(v string) *BookmarkUpdateOne {
+	_u.mutation.SetRemindNote(v)
+	return _u
+}
+
+// SetNillableRemindNote sets the "remind_note" field if the given value is not nil.
+func (_u *BookmarkUpdateOne) SetNillableRemindNote(v *string) *BookmarkUpdateOne {
+	if v != nil {
+		_u.SetRemindNote(*v)
+	}
+	return _u
 }
 
 // Mutation returns the BookmarkMutation object of the builder.
@@ -201,6 +279,15 @@ func (_u *BookmarkUpdateOne) sqlSave(ctx context.Context) (_node *Bookmark, err 
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.RemindAt(); ok {
+		_spec.SetField(bookmark.FieldRemindAt, field.TypeTime, value)
+	}
+	if _u.mutation.RemindAtCleared() {
+		_spec.ClearField(bookmark.FieldRemindAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.RemindNote(); ok {
+		_spec.SetField(bookmark.FieldRemindNote, field.TypeString, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Bookmark{config: _u.config}

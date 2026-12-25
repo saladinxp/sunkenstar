@@ -319,7 +319,7 @@ func (s *Service) tipNotify(ctx context.Context, tx *ent.Tx, to, from, postID in
 			Exec(ctx)
 	case err != nil:
 		return err
-	case old.ReadAt == nil && (old.Kind == notification.KindDraw || old.Kind == notification.KindSalvage || old.Kind == notification.KindFeatured):
+	case old.ReadAt == nil && (old.Kind == notification.KindDraw || old.Kind == notification.KindSalvage || old.Kind == notification.KindFeatured || old.Kind == notification.KindRemind):
 		return nil
 	default:
 		err = tx.Notification.UpdateOne(old).

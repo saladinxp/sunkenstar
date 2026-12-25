@@ -43,10 +43,10 @@ func TestBookmarks(t *testing.T) {
 		if n, _ := s.SetBookmark(ctx, alice, t2.ID, true); n != 1 {
 			t.Fatalf("n=%d", n)
 		}
-		if ok, _ := s.Bookmarked(ctx, alice.ID, t1.ID); !ok {
+		if b, _ := s.BookmarkOf(ctx, alice.ID, t1.ID); b == nil {
 			t.Fatal("alice 收藏了 t1")
 		}
-		if ok, _ := s.Bookmarked(ctx, 0, t1.ID); ok {
+		if b, _ := s.BookmarkOf(ctx, 0, t1.ID); b != nil {
 			t.Fatal("游客没有收藏")
 		}
 		th, _ := s.Thread(ctx, t1.ID)
