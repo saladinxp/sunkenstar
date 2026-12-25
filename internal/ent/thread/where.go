@@ -110,6 +110,26 @@ func Locked(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldLocked, v))
 }
 
+// Slow applies equality check predicate on the "slow" field. It's identical to SlowEQ.
+func Slow(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldSlow, v))
+}
+
+// SlowUntil applies equality check predicate on the "slow_until" field. It's identical to SlowUntilEQ.
+func SlowUntil(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldSlowUntil, v))
+}
+
+// TurnAt applies equality check predicate on the "turn_at" field. It's identical to TurnAtEQ.
+func TurnAt(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTurnAt, v))
+}
+
+// TurnBy applies equality check predicate on the "turn_by" field. It's identical to TurnByEQ.
+func TurnBy(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTurnBy, v))
+}
+
 // FeaturedAt applies equality check predicate on the "featured_at" field. It's identical to FeaturedAtEQ.
 func FeaturedAt(v time.Time) predicate.Thread {
 	return predicate.Thread(sql.FieldEQ(FieldFeaturedAt, v))
@@ -628,6 +648,196 @@ func LockedEQ(v bool) predicate.Thread {
 // LockedNEQ applies the NEQ predicate on the "locked" field.
 func LockedNEQ(v bool) predicate.Thread {
 	return predicate.Thread(sql.FieldNEQ(FieldLocked, v))
+}
+
+// SlowEQ applies the EQ predicate on the "slow" field.
+func SlowEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldSlow, v))
+}
+
+// SlowNEQ applies the NEQ predicate on the "slow" field.
+func SlowNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldSlow, v))
+}
+
+// SlowIn applies the In predicate on the "slow" field.
+func SlowIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldSlow, vs...))
+}
+
+// SlowNotIn applies the NotIn predicate on the "slow" field.
+func SlowNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldSlow, vs...))
+}
+
+// SlowGT applies the GT predicate on the "slow" field.
+func SlowGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldSlow, v))
+}
+
+// SlowGTE applies the GTE predicate on the "slow" field.
+func SlowGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldSlow, v))
+}
+
+// SlowLT applies the LT predicate on the "slow" field.
+func SlowLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldSlow, v))
+}
+
+// SlowLTE applies the LTE predicate on the "slow" field.
+func SlowLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldSlow, v))
+}
+
+// SlowUntilEQ applies the EQ predicate on the "slow_until" field.
+func SlowUntilEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldSlowUntil, v))
+}
+
+// SlowUntilNEQ applies the NEQ predicate on the "slow_until" field.
+func SlowUntilNEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldSlowUntil, v))
+}
+
+// SlowUntilIn applies the In predicate on the "slow_until" field.
+func SlowUntilIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldSlowUntil, vs...))
+}
+
+// SlowUntilNotIn applies the NotIn predicate on the "slow_until" field.
+func SlowUntilNotIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldSlowUntil, vs...))
+}
+
+// SlowUntilGT applies the GT predicate on the "slow_until" field.
+func SlowUntilGT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldSlowUntil, v))
+}
+
+// SlowUntilGTE applies the GTE predicate on the "slow_until" field.
+func SlowUntilGTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldSlowUntil, v))
+}
+
+// SlowUntilLT applies the LT predicate on the "slow_until" field.
+func SlowUntilLT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldSlowUntil, v))
+}
+
+// SlowUntilLTE applies the LTE predicate on the "slow_until" field.
+func SlowUntilLTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldSlowUntil, v))
+}
+
+// SlowUntilIsNil applies the IsNil predicate on the "slow_until" field.
+func SlowUntilIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldSlowUntil))
+}
+
+// SlowUntilNotNil applies the NotNil predicate on the "slow_until" field.
+func SlowUntilNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldSlowUntil))
+}
+
+// TurnAtEQ applies the EQ predicate on the "turn_at" field.
+func TurnAtEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTurnAt, v))
+}
+
+// TurnAtNEQ applies the NEQ predicate on the "turn_at" field.
+func TurnAtNEQ(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldTurnAt, v))
+}
+
+// TurnAtIn applies the In predicate on the "turn_at" field.
+func TurnAtIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldTurnAt, vs...))
+}
+
+// TurnAtNotIn applies the NotIn predicate on the "turn_at" field.
+func TurnAtNotIn(vs ...time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldTurnAt, vs...))
+}
+
+// TurnAtGT applies the GT predicate on the "turn_at" field.
+func TurnAtGT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldTurnAt, v))
+}
+
+// TurnAtGTE applies the GTE predicate on the "turn_at" field.
+func TurnAtGTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldTurnAt, v))
+}
+
+// TurnAtLT applies the LT predicate on the "turn_at" field.
+func TurnAtLT(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldTurnAt, v))
+}
+
+// TurnAtLTE applies the LTE predicate on the "turn_at" field.
+func TurnAtLTE(v time.Time) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldTurnAt, v))
+}
+
+// TurnAtIsNil applies the IsNil predicate on the "turn_at" field.
+func TurnAtIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldTurnAt))
+}
+
+// TurnAtNotNil applies the NotNil predicate on the "turn_at" field.
+func TurnAtNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldTurnAt))
+}
+
+// TurnByEQ applies the EQ predicate on the "turn_by" field.
+func TurnByEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldEQ(FieldTurnBy, v))
+}
+
+// TurnByNEQ applies the NEQ predicate on the "turn_by" field.
+func TurnByNEQ(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldNEQ(FieldTurnBy, v))
+}
+
+// TurnByIn applies the In predicate on the "turn_by" field.
+func TurnByIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldIn(FieldTurnBy, vs...))
+}
+
+// TurnByNotIn applies the NotIn predicate on the "turn_by" field.
+func TurnByNotIn(vs ...int) predicate.Thread {
+	return predicate.Thread(sql.FieldNotIn(FieldTurnBy, vs...))
+}
+
+// TurnByGT applies the GT predicate on the "turn_by" field.
+func TurnByGT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGT(FieldTurnBy, v))
+}
+
+// TurnByGTE applies the GTE predicate on the "turn_by" field.
+func TurnByGTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldGTE(FieldTurnBy, v))
+}
+
+// TurnByLT applies the LT predicate on the "turn_by" field.
+func TurnByLT(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLT(FieldTurnBy, v))
+}
+
+// TurnByLTE applies the LTE predicate on the "turn_by" field.
+func TurnByLTE(v int) predicate.Thread {
+	return predicate.Thread(sql.FieldLTE(FieldTurnBy, v))
+}
+
+// TurnByIsNil applies the IsNil predicate on the "turn_by" field.
+func TurnByIsNil() predicate.Thread {
+	return predicate.Thread(sql.FieldIsNull(FieldTurnBy))
+}
+
+// TurnByNotNil applies the NotNil predicate on the "turn_by" field.
+func TurnByNotNil() predicate.Thread {
+	return predicate.Thread(sql.FieldNotNull(FieldTurnBy))
 }
 
 // FeaturedAtEQ applies the EQ predicate on the "featured_at" field.

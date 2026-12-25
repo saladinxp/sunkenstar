@@ -205,6 +205,9 @@ func (s *Service) addComment(ctx context.Context, author *ent.User, postID int, 
 			if err := s.replyAllowed(author, t, site); err != nil {
 				return nil, err
 			}
+			if err := s.slowErr(ctx, s.db, author, t); err != nil {
+				return nil, err
+			}
 			if !CanModerateThread(author, t) {
 				return nil, s.hold(ctx, author, heldpost.KindComment, t.BoardID, t.ID, "", body, heldExtra{Post: p.ID, Floor: p.Floor, CommentTo: replyTo}, ws.flagged())
 			}
@@ -228,6 +231,11 @@ func (s *Service) addComment(ctx context.Context, author *ent.User, postID int, 
 		}
 		if err := s.replyAllowed(author, t, site); err != nil {
 			return err
+		}
+		if ap == nil {
+			if err := s.slowErr(ctx, tx.Client(), author, t); err != nil {
+				return err
+			}
 		}
 		if _, err := ensureAlias(ctx, tx, t, author.ID); err != nil {
 			return err

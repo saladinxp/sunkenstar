@@ -804,6 +804,7 @@ type Viewer struct {
 	Rules      forum.Rules               // 发出去多久以后不能再改
 	Now        time.Time
 	Moved      MovedMarks // 挪走、挪来的楼层（见 moveposts.go）
+	Pace       forum.Pace // 慢速模式和定时锁定（见 slowmode.go）
 }
 
 // canOnly 表示楼层上放"只看 TA"：有回复、没在只看某人、没删也没折起来。注销了的人不放（见 forum.FloorAuthor）。
@@ -993,6 +994,8 @@ func logDetail(ctx context.Context, l *ent.ModLog) string {
 		if n, err := strconv.Atoi(l.Detail); err == nil {
 			return i18n.T(ctx, "log.purged", n)
 		}
+	case modlog.ActionThreadSlow, modlog.ActionThreadTimer:
+		return paceLogText(ctx, l)
 	case modlog.ActionReportDismiss:
 		if n, err := strconv.Atoi(l.Detail); err == nil {
 			return i18n.T(ctx, "log.dismissed", n)

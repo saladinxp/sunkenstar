@@ -303,6 +303,9 @@ func (s *Server) viewerFor(r *http.Request, t *ent.Thread, posts []*ent.Post) (v
 			return v, err
 		}
 	}
+	if v.Pace, err = s.svc.PaceOf(ctx, v.User, t); err != nil {
+		return v, err
+	}
 	if v.User == nil {
 		return v, nil
 	}

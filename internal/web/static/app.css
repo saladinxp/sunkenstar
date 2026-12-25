@@ -1181,6 +1181,25 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .draw-past { margin: 26px 0 0; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; }
 .draw-page .draw-list { padding: 0; }
 
+/* 慢速模式、定时锁定：版主设的页面，回复框上面的说明 */
+.pace-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 14px; }
+.pace-row .field { min-width: 190px; margin-bottom: 14px; }
+.pace-row .btn { margin-bottom: 14px; }
+.pace-form .seg-radio { margin-bottom: 14px; }
+.pace-form .seg-radio label { margin: 0; font-weight: 400; }
+.pace-row:has(#pace-slow option[value="0"]:checked) .pace-for,
+.pace-row:not(:has(#pace-when option[value="at"]:checked)) .pace-at { display: none; }
+.pace-now { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 14px; }
+.pace-now svg { flex: none; color: var(--ink-3); }
+.pace-now .btn { margin-left: auto; }
+.pace-clock { margin: 0; }
+.slow-wait { color: var(--ink); font-weight: 600; }
+.slow-wait [data-left] { font-variant-numeric: tabular-nums; }
+.slow-wait[hidden] { display: none; }
+@media (max-width: 640px) {
+  .pace-row > *, .pace-row .field { width: 100%; }
+}
+
 /* 拆帖、并帖的页面 */
 .move-page .draw-thread { margin-bottom: 20px; }
 .move-h { margin: 0 0 6px; font-size: 16px; }

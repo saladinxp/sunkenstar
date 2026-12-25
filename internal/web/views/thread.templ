@@ -208,6 +208,7 @@ templ topicHero(d ThreadData) {
 			if d.Thread.Locked {
 				<span class="tag">{ i18n.T(ctx, "thread.locked") }</span>
 			}
+			@slowTag(d.Viewer)
 			@featuredTag(d.Thread)
 			@helpTag(d.Thread)
 			{ d.Thread.Title }
@@ -389,6 +390,7 @@ templ NewPosts(d ThreadData) {
 templ NewReply(t *ent.Thread, post *ent.Post, v Viewer) {
 	@PostItem(t, post, nil, v, CommentBlock{})
 	@replyCounts(t, v)
+	@paceNotes(t, v, true)
 }
 
 // replyCounts 换掉页面上几处回复数：标题下面、"全部回复"后面（只看某人时没有）、右边的卡片（潮汐风格没有）。
@@ -528,6 +530,9 @@ templ ModBar(d ThreadData) {
 					<button class="mod-item" type="submit">{ i18n.T(ctx, "mod.lock") }</button>
 				}
 			</form>
+			if d.Thread.DeletedAt == nil {
+				<a class="mod-item" href={ templ.SafeURL(slowURL(d.Thread.ID)) }>{ i18n.T(ctx, "slow.heading") }</a>
+			}
 			if b := d.Thread.Edges.Board; b != nil && len(forum.TagsOf(b).List) > 0 {
 				<form method="post" action={ modURL(d.Thread.ID) } class="mod-move">
 					<input type="hidden" name="action" value="tag"/>
@@ -916,7 +921,7 @@ templ ReplyBox(p Page, d ThreadData) {
 		} else if d.Thread.DeletedAt != nil {
 			<p class="notice">{ i18n.T(ctx, "thread.deleted_notice") }</p>
 		} else if d.Thread.Locked && !d.Viewer.modIn(d.Thread) {
-			<p class="notice">{ i18n.T(ctx, "thread.locked_notice") }</p>
+			@lockedNotice(d)
 		} else if p.Ban != nil {
 			<p class="notice">{ banNotice(ctx, p.Ban) }</p>
 		} else if p.Unverified {
@@ -952,6 +957,7 @@ templ ReplyBox(p Page, d ThreadData) {
 						@anonReplyNote(d)
 					}
 					@restSoon(d.Viewer)
+					@paceNotes(d.Thread, d.Viewer, false)
 					<form method="post" action={ replyURL(d.Thread.ID) } hx-post={ replyURL(d.Thread.ID) } hx-target="#posts" hx-swap="beforeend" data-reset-on-success hx-sync="this:drop" data-draft={ DraftReply(d.Thread.ID) } class="reply-form">
 						<input type="hidden" name="page" value={ itoa(d.replyPage()) }/>
 						<input type="hidden" name="reply_to" value={ d.replyToValue() } id="reply-to"/>

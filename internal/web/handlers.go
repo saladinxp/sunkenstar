@@ -79,6 +79,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /p/{id}/body", s.postBody)
 	mux.HandleFunc("GET /t/{id}/move", s.requireAnyMod(s.movePage))
 	mux.HandleFunc("POST /t/{id}/move", s.requireAnyMod(s.movePosts))
+	mux.HandleFunc("GET /t/{id}/slow", s.requireAnyMod(s.slowPage))
+	mux.HandleFunc("POST /t/{id}/slow", s.requireAnyMod(s.slowSave))
 	mux.HandleFunc("GET /p/{id}/edit", s.requireUser(s.editForm))
 	mux.HandleFunc("POST /p/{id}/edit", s.requireUser(s.editPost))
 	mux.HandleFunc("GET /p/{id}/history", s.requireUser(s.postHistory))

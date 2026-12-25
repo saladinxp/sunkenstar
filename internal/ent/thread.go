@@ -44,6 +44,14 @@ type Thread struct {
 	Pinned bool `json:"pinned,omitempty"`
 	// Locked holds the value of the "locked" field.
 	Locked bool `json:"locked,omitempty"`
+	// Slow holds the value of the "slow" field.
+	Slow int `json:"slow,omitempty"`
+	// SlowUntil holds the value of the "slow_until" field.
+	SlowUntil *time.Time `json:"slow_until,omitempty"`
+	// TurnAt holds the value of the "turn_at" field.
+	TurnAt *time.Time `json:"turn_at,omitempty"`
+	// TurnBy holds the value of the "turn_by" field.
+	TurnBy *int `json:"turn_by,omitempty"`
 	// FeaturedAt holds the value of the "featured_at" field.
 	FeaturedAt *time.Time `json:"featured_at,omitempty"`
 	// FeaturedBy holds the value of the "featured_by" field.
@@ -294,11 +302,11 @@ func (*Thread) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case thread.FieldHotScore:
 			values[i] = new(sql.NullFloat64)
-		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldFeaturedBy, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldImageCount, thread.FieldImageTodo, thread.FieldHelp, thread.FieldBounty, thread.FieldAnswerID, thread.FieldHelpBy, thread.FieldTag, thread.FieldAnonSeq, thread.FieldDeletedBy, thread.FieldMovedTo:
+		case thread.FieldID, thread.FieldBoardID, thread.FieldAuthorID, thread.FieldReplyCount, thread.FieldReactionCount, thread.FieldBookmarkCount, thread.FieldSlow, thread.FieldTurnBy, thread.FieldFeaturedBy, thread.FieldLastPosterID, thread.FieldVideoDuration, thread.FieldImageCount, thread.FieldImageTodo, thread.FieldHelp, thread.FieldBounty, thread.FieldAnswerID, thread.FieldHelpBy, thread.FieldTag, thread.FieldAnonSeq, thread.FieldDeletedBy, thread.FieldMovedTo:
 			values[i] = new(sql.NullInt64)
 		case thread.FieldTitle, thread.FieldVideoURL, thread.FieldVideoCover, thread.FieldVideoThumb, thread.FieldVideoTitle, thread.FieldVideoAuthor, thread.FieldVideoCoverFor, thread.FieldImageURL, thread.FieldImageThumb, thread.FieldTopicDay, thread.FieldTopic:
 			values[i] = new(sql.NullString)
-		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldFeaturedAt, thread.FieldLastPostAt, thread.FieldBountyUntil, thread.FieldHelpAt, thread.FieldDeletedAt:
+		case thread.FieldCreatedAt, thread.FieldUpdatedAt, thread.FieldSlowUntil, thread.FieldTurnAt, thread.FieldFeaturedAt, thread.FieldLastPostAt, thread.FieldBountyUntil, thread.FieldHelpAt, thread.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -386,6 +394,33 @@ func (_m *Thread) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field locked", values[i])
 			} else if value.Valid {
 				_m.Locked = value.Bool
+			}
+		case thread.FieldSlow:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field slow", values[i])
+			} else if value.Valid {
+				_m.Slow = int(value.Int64)
+			}
+		case thread.FieldSlowUntil:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field slow_until", values[i])
+			} else if value.Valid {
+				_m.SlowUntil = new(time.Time)
+				*_m.SlowUntil = value.Time
+			}
+		case thread.FieldTurnAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field turn_at", values[i])
+			} else if value.Valid {
+				_m.TurnAt = new(time.Time)
+				*_m.TurnAt = value.Time
+			}
+		case thread.FieldTurnBy:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field turn_by", values[i])
+			} else if value.Valid {
+				_m.TurnBy = new(int)
+				*_m.TurnBy = int(value.Int64)
 			}
 		case thread.FieldFeaturedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -721,6 +756,24 @@ func (_m *Thread) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("locked=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Locked))
+	builder.WriteString(", ")
+	builder.WriteString("slow=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Slow))
+	builder.WriteString(", ")
+	if v := _m.SlowUntil; v != nil {
+		builder.WriteString("slow_until=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.TurnAt; v != nil {
+		builder.WriteString("turn_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.TurnBy; v != nil {
+		builder.WriteString("turn_by=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	if v := _m.FeaturedAt; v != nil {
 		builder.WriteString("featured_at=")

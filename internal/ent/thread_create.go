@@ -165,6 +165,62 @@ func (_c *ThreadCreate) SetNillableLocked(v *bool) *ThreadCreate {
 	return _c
 }
 
+// SetSlow sets the "slow" field.
+func (_c *ThreadCreate) SetSlow(v int) *ThreadCreate {
+	_c.mutation.SetSlow(v)
+	return _c
+}
+
+// SetNillableSlow sets the "slow" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableSlow(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetSlow(*v)
+	}
+	return _c
+}
+
+// SetSlowUntil sets the "slow_until" field.
+func (_c *ThreadCreate) SetSlowUntil(v time.Time) *ThreadCreate {
+	_c.mutation.SetSlowUntil(v)
+	return _c
+}
+
+// SetNillableSlowUntil sets the "slow_until" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableSlowUntil(v *time.Time) *ThreadCreate {
+	if v != nil {
+		_c.SetSlowUntil(*v)
+	}
+	return _c
+}
+
+// SetTurnAt sets the "turn_at" field.
+func (_c *ThreadCreate) SetTurnAt(v time.Time) *ThreadCreate {
+	_c.mutation.SetTurnAt(v)
+	return _c
+}
+
+// SetNillableTurnAt sets the "turn_at" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableTurnAt(v *time.Time) *ThreadCreate {
+	if v != nil {
+		_c.SetTurnAt(*v)
+	}
+	return _c
+}
+
+// SetTurnBy sets the "turn_by" field.
+func (_c *ThreadCreate) SetTurnBy(v int) *ThreadCreate {
+	_c.mutation.SetTurnBy(v)
+	return _c
+}
+
+// SetNillableTurnBy sets the "turn_by" field if the given value is not nil.
+func (_c *ThreadCreate) SetNillableTurnBy(v *int) *ThreadCreate {
+	if v != nil {
+		_c.SetTurnBy(*v)
+	}
+	return _c
+}
+
 // SetFeaturedAt sets the "featured_at" field.
 func (_c *ThreadCreate) SetFeaturedAt(v time.Time) *ThreadCreate {
 	_c.mutation.SetFeaturedAt(v)
@@ -858,6 +914,10 @@ func (_c *ThreadCreate) defaults() {
 		v := thread.DefaultLocked
 		_c.mutation.SetLocked(v)
 	}
+	if _, ok := _c.mutation.Slow(); !ok {
+		v := thread.DefaultSlow
+		_c.mutation.SetSlow(v)
+	}
 	if _, ok := _c.mutation.LastPostAt(); !ok {
 		v := thread.DefaultLastPostAt()
 		_c.mutation.SetLastPostAt(v)
@@ -998,6 +1058,14 @@ func (_c *ThreadCreate) check() error {
 	}
 	if _, ok := _c.mutation.Locked(); !ok {
 		return &ValidationError{Name: "locked", err: errors.New(`ent: missing required field "Thread.locked"`)}
+	}
+	if _, ok := _c.mutation.Slow(); !ok {
+		return &ValidationError{Name: "slow", err: errors.New(`ent: missing required field "Thread.slow"`)}
+	}
+	if v, ok := _c.mutation.Slow(); ok {
+		if err := thread.SlowValidator(v); err != nil {
+			return &ValidationError{Name: "slow", err: fmt.Errorf(`ent: validator failed for field "Thread.slow": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.LastPostAt(); !ok {
 		return &ValidationError{Name: "last_post_at", err: errors.New(`ent: missing required field "Thread.last_post_at"`)}
@@ -1205,6 +1273,22 @@ func (_c *ThreadCreate) createSpec() (*Thread, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Locked(); ok {
 		_spec.SetField(thread.FieldLocked, field.TypeBool, value)
 		_node.Locked = value
+	}
+	if value, ok := _c.mutation.Slow(); ok {
+		_spec.SetField(thread.FieldSlow, field.TypeInt, value)
+		_node.Slow = value
+	}
+	if value, ok := _c.mutation.SlowUntil(); ok {
+		_spec.SetField(thread.FieldSlowUntil, field.TypeTime, value)
+		_node.SlowUntil = &value
+	}
+	if value, ok := _c.mutation.TurnAt(); ok {
+		_spec.SetField(thread.FieldTurnAt, field.TypeTime, value)
+		_node.TurnAt = &value
+	}
+	if value, ok := _c.mutation.TurnBy(); ok {
+		_spec.SetField(thread.FieldTurnBy, field.TypeInt, value)
+		_node.TurnBy = &value
 	}
 	if value, ok := _c.mutation.FeaturedAt(); ok {
 		_spec.SetField(thread.FieldFeaturedAt, field.TypeTime, value)
@@ -1746,6 +1830,84 @@ func (u *ThreadUpsert) SetLocked(v bool) *ThreadUpsert {
 // UpdateLocked sets the "locked" field to the value that was provided on create.
 func (u *ThreadUpsert) UpdateLocked() *ThreadUpsert {
 	u.SetExcluded(thread.FieldLocked)
+	return u
+}
+
+// SetSlow sets the "slow" field.
+func (u *ThreadUpsert) SetSlow(v int) *ThreadUpsert {
+	u.Set(thread.FieldSlow, v)
+	return u
+}
+
+// UpdateSlow sets the "slow" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateSlow() *ThreadUpsert {
+	u.SetExcluded(thread.FieldSlow)
+	return u
+}
+
+// AddSlow adds v to the "slow" field.
+func (u *ThreadUpsert) AddSlow(v int) *ThreadUpsert {
+	u.Add(thread.FieldSlow, v)
+	return u
+}
+
+// SetSlowUntil sets the "slow_until" field.
+func (u *ThreadUpsert) SetSlowUntil(v time.Time) *ThreadUpsert {
+	u.Set(thread.FieldSlowUntil, v)
+	return u
+}
+
+// UpdateSlowUntil sets the "slow_until" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateSlowUntil() *ThreadUpsert {
+	u.SetExcluded(thread.FieldSlowUntil)
+	return u
+}
+
+// ClearSlowUntil clears the value of the "slow_until" field.
+func (u *ThreadUpsert) ClearSlowUntil() *ThreadUpsert {
+	u.SetNull(thread.FieldSlowUntil)
+	return u
+}
+
+// SetTurnAt sets the "turn_at" field.
+func (u *ThreadUpsert) SetTurnAt(v time.Time) *ThreadUpsert {
+	u.Set(thread.FieldTurnAt, v)
+	return u
+}
+
+// UpdateTurnAt sets the "turn_at" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateTurnAt() *ThreadUpsert {
+	u.SetExcluded(thread.FieldTurnAt)
+	return u
+}
+
+// ClearTurnAt clears the value of the "turn_at" field.
+func (u *ThreadUpsert) ClearTurnAt() *ThreadUpsert {
+	u.SetNull(thread.FieldTurnAt)
+	return u
+}
+
+// SetTurnBy sets the "turn_by" field.
+func (u *ThreadUpsert) SetTurnBy(v int) *ThreadUpsert {
+	u.Set(thread.FieldTurnBy, v)
+	return u
+}
+
+// UpdateTurnBy sets the "turn_by" field to the value that was provided on create.
+func (u *ThreadUpsert) UpdateTurnBy() *ThreadUpsert {
+	u.SetExcluded(thread.FieldTurnBy)
+	return u
+}
+
+// AddTurnBy adds v to the "turn_by" field.
+func (u *ThreadUpsert) AddTurnBy(v int) *ThreadUpsert {
+	u.Add(thread.FieldTurnBy, v)
+	return u
+}
+
+// ClearTurnBy clears the value of the "turn_by" field.
+func (u *ThreadUpsert) ClearTurnBy() *ThreadUpsert {
+	u.SetNull(thread.FieldTurnBy)
 	return u
 }
 
@@ -2454,6 +2616,97 @@ func (u *ThreadUpsertOne) SetLocked(v bool) *ThreadUpsertOne {
 func (u *ThreadUpsertOne) UpdateLocked() *ThreadUpsertOne {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateLocked()
+	})
+}
+
+// SetSlow sets the "slow" field.
+func (u *ThreadUpsertOne) SetSlow(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetSlow(v)
+	})
+}
+
+// AddSlow adds v to the "slow" field.
+func (u *ThreadUpsertOne) AddSlow(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddSlow(v)
+	})
+}
+
+// UpdateSlow sets the "slow" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateSlow() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateSlow()
+	})
+}
+
+// SetSlowUntil sets the "slow_until" field.
+func (u *ThreadUpsertOne) SetSlowUntil(v time.Time) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetSlowUntil(v)
+	})
+}
+
+// UpdateSlowUntil sets the "slow_until" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateSlowUntil() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateSlowUntil()
+	})
+}
+
+// ClearSlowUntil clears the value of the "slow_until" field.
+func (u *ThreadUpsertOne) ClearSlowUntil() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearSlowUntil()
+	})
+}
+
+// SetTurnAt sets the "turn_at" field.
+func (u *ThreadUpsertOne) SetTurnAt(v time.Time) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTurnAt(v)
+	})
+}
+
+// UpdateTurnAt sets the "turn_at" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateTurnAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTurnAt()
+	})
+}
+
+// ClearTurnAt clears the value of the "turn_at" field.
+func (u *ThreadUpsertOne) ClearTurnAt() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearTurnAt()
+	})
+}
+
+// SetTurnBy sets the "turn_by" field.
+func (u *ThreadUpsertOne) SetTurnBy(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTurnBy(v)
+	})
+}
+
+// AddTurnBy adds v to the "turn_by" field.
+func (u *ThreadUpsertOne) AddTurnBy(v int) *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddTurnBy(v)
+	})
+}
+
+// UpdateTurnBy sets the "turn_by" field to the value that was provided on create.
+func (u *ThreadUpsertOne) UpdateTurnBy() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTurnBy()
+	})
+}
+
+// ClearTurnBy clears the value of the "turn_by" field.
+func (u *ThreadUpsertOne) ClearTurnBy() *ThreadUpsertOne {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearTurnBy()
 	})
 }
 
@@ -3410,6 +3663,97 @@ func (u *ThreadUpsertBulk) SetLocked(v bool) *ThreadUpsertBulk {
 func (u *ThreadUpsertBulk) UpdateLocked() *ThreadUpsertBulk {
 	return u.Update(func(s *ThreadUpsert) {
 		s.UpdateLocked()
+	})
+}
+
+// SetSlow sets the "slow" field.
+func (u *ThreadUpsertBulk) SetSlow(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetSlow(v)
+	})
+}
+
+// AddSlow adds v to the "slow" field.
+func (u *ThreadUpsertBulk) AddSlow(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddSlow(v)
+	})
+}
+
+// UpdateSlow sets the "slow" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateSlow() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateSlow()
+	})
+}
+
+// SetSlowUntil sets the "slow_until" field.
+func (u *ThreadUpsertBulk) SetSlowUntil(v time.Time) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetSlowUntil(v)
+	})
+}
+
+// UpdateSlowUntil sets the "slow_until" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateSlowUntil() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateSlowUntil()
+	})
+}
+
+// ClearSlowUntil clears the value of the "slow_until" field.
+func (u *ThreadUpsertBulk) ClearSlowUntil() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearSlowUntil()
+	})
+}
+
+// SetTurnAt sets the "turn_at" field.
+func (u *ThreadUpsertBulk) SetTurnAt(v time.Time) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTurnAt(v)
+	})
+}
+
+// UpdateTurnAt sets the "turn_at" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateTurnAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTurnAt()
+	})
+}
+
+// ClearTurnAt clears the value of the "turn_at" field.
+func (u *ThreadUpsertBulk) ClearTurnAt() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearTurnAt()
+	})
+}
+
+// SetTurnBy sets the "turn_by" field.
+func (u *ThreadUpsertBulk) SetTurnBy(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.SetTurnBy(v)
+	})
+}
+
+// AddTurnBy adds v to the "turn_by" field.
+func (u *ThreadUpsertBulk) AddTurnBy(v int) *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.AddTurnBy(v)
+	})
+}
+
+// UpdateTurnBy sets the "turn_by" field to the value that was provided on create.
+func (u *ThreadUpsertBulk) UpdateTurnBy() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.UpdateTurnBy()
+	})
+}
+
+// ClearTurnBy clears the value of the "turn_by" field.
+func (u *ThreadUpsertBulk) ClearTurnBy() *ThreadUpsertBulk {
+	return u.Update(func(s *ThreadUpsert) {
+		s.ClearTurnBy()
 	})
 }
 

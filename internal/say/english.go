@@ -1083,6 +1083,8 @@ var english = map[string]string{
 	"作废封盘太久没开奖的竞猜":   "Voided bets that were closed long ago but never settled",
 	"退回到期的悬赏失败":      "Refunding expired bounties failed",
 	"退回到期没采纳的悬赏":     "Refunded expired bounties without an accepted answer",
+	"定时锁定失败":         "Timed lock failed",
+	"定时锁定、解锁的主题":     "Threads locked or unlocked by timer",
 	"清理驳回的帖子失败":      "Cleaning up rejected posts failed",
 	"清理驳回太久的帖子":      "Cleaned up posts rejected long ago",
 	"清理 AI 审查的旧记录失败": "Cleaning up old AI check records failed",

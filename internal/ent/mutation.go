@@ -35500,6 +35500,12 @@ type ThreadMutation struct {
 	addhot_score        *float64
 	pinned              *bool
 	locked              *bool
+	slow                *int
+	addslow             *int
+	slow_until          *time.Time
+	turn_at             *time.Time
+	turn_by             *int
+	addturn_by          *int
 	featured_at         *time.Time
 	featured_by         *int
 	addfeatured_by      *int
@@ -36156,6 +36162,230 @@ func (m *ThreadMutation) OldLocked(ctx context.Context) (v bool, err error) {
 // ResetLocked resets all changes to the "locked" field.
 func (m *ThreadMutation) ResetLocked() {
 	m.locked = nil
+}
+
+// SetSlow sets the "slow" field.
+func (m *ThreadMutation) SetSlow(i int) {
+	m.slow = &i
+	m.addslow = nil
+}
+
+// Slow returns the value of the "slow" field in the mutation.
+func (m *ThreadMutation) Slow() (r int, exists bool) {
+	v := m.slow
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlow returns the old "slow" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldSlow(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlow is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlow requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlow: %w", err)
+	}
+	return oldValue.Slow, nil
+}
+
+// AddSlow adds i to the "slow" field.
+func (m *ThreadMutation) AddSlow(i int) {
+	if m.addslow != nil {
+		*m.addslow += i
+	} else {
+		m.addslow = &i
+	}
+}
+
+// AddedSlow returns the value that was added to the "slow" field in this mutation.
+func (m *ThreadMutation) AddedSlow() (r int, exists bool) {
+	v := m.addslow
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSlow resets all changes to the "slow" field.
+func (m *ThreadMutation) ResetSlow() {
+	m.slow = nil
+	m.addslow = nil
+}
+
+// SetSlowUntil sets the "slow_until" field.
+func (m *ThreadMutation) SetSlowUntil(t time.Time) {
+	m.slow_until = &t
+}
+
+// SlowUntil returns the value of the "slow_until" field in the mutation.
+func (m *ThreadMutation) SlowUntil() (r time.Time, exists bool) {
+	v := m.slow_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSlowUntil returns the old "slow_until" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldSlowUntil(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSlowUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSlowUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSlowUntil: %w", err)
+	}
+	return oldValue.SlowUntil, nil
+}
+
+// ClearSlowUntil clears the value of the "slow_until" field.
+func (m *ThreadMutation) ClearSlowUntil() {
+	m.slow_until = nil
+	m.clearedFields[thread.FieldSlowUntil] = struct{}{}
+}
+
+// SlowUntilCleared returns if the "slow_until" field was cleared in this mutation.
+func (m *ThreadMutation) SlowUntilCleared() bool {
+	_, ok := m.clearedFields[thread.FieldSlowUntil]
+	return ok
+}
+
+// ResetSlowUntil resets all changes to the "slow_until" field.
+func (m *ThreadMutation) ResetSlowUntil() {
+	m.slow_until = nil
+	delete(m.clearedFields, thread.FieldSlowUntil)
+}
+
+// SetTurnAt sets the "turn_at" field.
+func (m *ThreadMutation) SetTurnAt(t time.Time) {
+	m.turn_at = &t
+}
+
+// TurnAt returns the value of the "turn_at" field in the mutation.
+func (m *ThreadMutation) TurnAt() (r time.Time, exists bool) {
+	v := m.turn_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTurnAt returns the old "turn_at" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldTurnAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTurnAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTurnAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTurnAt: %w", err)
+	}
+	return oldValue.TurnAt, nil
+}
+
+// ClearTurnAt clears the value of the "turn_at" field.
+func (m *ThreadMutation) ClearTurnAt() {
+	m.turn_at = nil
+	m.clearedFields[thread.FieldTurnAt] = struct{}{}
+}
+
+// TurnAtCleared returns if the "turn_at" field was cleared in this mutation.
+func (m *ThreadMutation) TurnAtCleared() bool {
+	_, ok := m.clearedFields[thread.FieldTurnAt]
+	return ok
+}
+
+// ResetTurnAt resets all changes to the "turn_at" field.
+func (m *ThreadMutation) ResetTurnAt() {
+	m.turn_at = nil
+	delete(m.clearedFields, thread.FieldTurnAt)
+}
+
+// SetTurnBy sets the "turn_by" field.
+func (m *ThreadMutation) SetTurnBy(i int) {
+	m.turn_by = &i
+	m.addturn_by = nil
+}
+
+// TurnBy returns the value of the "turn_by" field in the mutation.
+func (m *ThreadMutation) TurnBy() (r int, exists bool) {
+	v := m.turn_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTurnBy returns the old "turn_by" field's value of the Thread entity.
+// If the Thread object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ThreadMutation) OldTurnBy(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTurnBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTurnBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTurnBy: %w", err)
+	}
+	return oldValue.TurnBy, nil
+}
+
+// AddTurnBy adds i to the "turn_by" field.
+func (m *ThreadMutation) AddTurnBy(i int) {
+	if m.addturn_by != nil {
+		*m.addturn_by += i
+	} else {
+		m.addturn_by = &i
+	}
+}
+
+// AddedTurnBy returns the value that was added to the "turn_by" field in this mutation.
+func (m *ThreadMutation) AddedTurnBy() (r int, exists bool) {
+	v := m.addturn_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearTurnBy clears the value of the "turn_by" field.
+func (m *ThreadMutation) ClearTurnBy() {
+	m.turn_by = nil
+	m.addturn_by = nil
+	m.clearedFields[thread.FieldTurnBy] = struct{}{}
+}
+
+// TurnByCleared returns if the "turn_by" field was cleared in this mutation.
+func (m *ThreadMutation) TurnByCleared() bool {
+	_, ok := m.clearedFields[thread.FieldTurnBy]
+	return ok
+}
+
+// ResetTurnBy resets all changes to the "turn_by" field.
+func (m *ThreadMutation) ResetTurnBy() {
+	m.turn_by = nil
+	m.addturn_by = nil
+	delete(m.clearedFields, thread.FieldTurnBy)
 }
 
 // SetFeaturedAt sets the "featured_at" field.
@@ -38313,7 +38543,7 @@ func (m *ThreadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ThreadMutation) Fields() []string {
-	fields := make([]string, 0, 42)
+	fields := make([]string, 0, 46)
 	if m.created_at != nil {
 		fields = append(fields, thread.FieldCreatedAt)
 	}
@@ -38346,6 +38576,18 @@ func (m *ThreadMutation) Fields() []string {
 	}
 	if m.locked != nil {
 		fields = append(fields, thread.FieldLocked)
+	}
+	if m.slow != nil {
+		fields = append(fields, thread.FieldSlow)
+	}
+	if m.slow_until != nil {
+		fields = append(fields, thread.FieldSlowUntil)
+	}
+	if m.turn_at != nil {
+		fields = append(fields, thread.FieldTurnAt)
+	}
+	if m.turn_by != nil {
+		fields = append(fields, thread.FieldTurnBy)
 	}
 	if m.featured_at != nil {
 		fields = append(fields, thread.FieldFeaturedAt)
@@ -38470,6 +38712,14 @@ func (m *ThreadMutation) Field(name string) (ent.Value, bool) {
 		return m.Pinned()
 	case thread.FieldLocked:
 		return m.Locked()
+	case thread.FieldSlow:
+		return m.Slow()
+	case thread.FieldSlowUntil:
+		return m.SlowUntil()
+	case thread.FieldTurnAt:
+		return m.TurnAt()
+	case thread.FieldTurnBy:
+		return m.TurnBy()
 	case thread.FieldFeaturedAt:
 		return m.FeaturedAt()
 	case thread.FieldFeaturedBy:
@@ -38563,6 +38813,14 @@ func (m *ThreadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldPinned(ctx)
 	case thread.FieldLocked:
 		return m.OldLocked(ctx)
+	case thread.FieldSlow:
+		return m.OldSlow(ctx)
+	case thread.FieldSlowUntil:
+		return m.OldSlowUntil(ctx)
+	case thread.FieldTurnAt:
+		return m.OldTurnAt(ctx)
+	case thread.FieldTurnBy:
+		return m.OldTurnBy(ctx)
 	case thread.FieldFeaturedAt:
 		return m.OldFeaturedAt(ctx)
 	case thread.FieldFeaturedBy:
@@ -38710,6 +38968,34 @@ func (m *ThreadMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLocked(v)
+		return nil
+	case thread.FieldSlow:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlow(v)
+		return nil
+	case thread.FieldSlowUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSlowUntil(v)
+		return nil
+	case thread.FieldTurnAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTurnAt(v)
+		return nil
+	case thread.FieldTurnBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTurnBy(v)
 		return nil
 	case thread.FieldFeaturedAt:
 		v, ok := value.(time.Time)
@@ -38948,6 +39234,12 @@ func (m *ThreadMutation) AddedFields() []string {
 	if m.addhot_score != nil {
 		fields = append(fields, thread.FieldHotScore)
 	}
+	if m.addslow != nil {
+		fields = append(fields, thread.FieldSlow)
+	}
+	if m.addturn_by != nil {
+		fields = append(fields, thread.FieldTurnBy)
+	}
 	if m.addfeatured_by != nil {
 		fields = append(fields, thread.FieldFeaturedBy)
 	}
@@ -39000,6 +39292,10 @@ func (m *ThreadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedBookmarkCount()
 	case thread.FieldHotScore:
 		return m.AddedHotScore()
+	case thread.FieldSlow:
+		return m.AddedSlow()
+	case thread.FieldTurnBy:
+		return m.AddedTurnBy()
 	case thread.FieldFeaturedBy:
 		return m.AddedFeaturedBy()
 	case thread.FieldVideoDuration:
@@ -39060,6 +39356,20 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddHotScore(v)
+		return nil
+	case thread.FieldSlow:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSlow(v)
+		return nil
+	case thread.FieldTurnBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTurnBy(v)
 		return nil
 	case thread.FieldFeaturedBy:
 		v, ok := value.(int)
@@ -39153,6 +39463,15 @@ func (m *ThreadMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *ThreadMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(thread.FieldSlowUntil) {
+		fields = append(fields, thread.FieldSlowUntil)
+	}
+	if m.FieldCleared(thread.FieldTurnAt) {
+		fields = append(fields, thread.FieldTurnAt)
+	}
+	if m.FieldCleared(thread.FieldTurnBy) {
+		fields = append(fields, thread.FieldTurnBy)
+	}
 	if m.FieldCleared(thread.FieldFeaturedAt) {
 		fields = append(fields, thread.FieldFeaturedAt)
 	}
@@ -39197,6 +39516,15 @@ func (m *ThreadMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *ThreadMutation) ClearField(name string) error {
 	switch name {
+	case thread.FieldSlowUntil:
+		m.ClearSlowUntil()
+		return nil
+	case thread.FieldTurnAt:
+		m.ClearTurnAt()
+		return nil
+	case thread.FieldTurnBy:
+		m.ClearTurnBy()
+		return nil
 	case thread.FieldFeaturedAt:
 		m.ClearFeaturedAt()
 		return nil
@@ -39267,6 +39595,18 @@ func (m *ThreadMutation) ResetField(name string) error {
 		return nil
 	case thread.FieldLocked:
 		m.ResetLocked()
+		return nil
+	case thread.FieldSlow:
+		m.ResetSlow()
+		return nil
+	case thread.FieldSlowUntil:
+		m.ResetSlowUntil()
+		return nil
+	case thread.FieldTurnAt:
+		m.ResetTurnAt()
+		return nil
+	case thread.FieldTurnBy:
+		m.ResetTurnBy()
 		return nil
 	case thread.FieldFeaturedAt:
 		m.ResetFeaturedAt()

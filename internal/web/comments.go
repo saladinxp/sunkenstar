@@ -78,7 +78,17 @@ func (s *Server) renderComments(w http.ResponseWriter, r *http.Request, t *ent.T
 		return
 	}
 	b.Held = held[p.ID]
-	s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, s.commentViewer(ctx, t)))
+	v := s.commentViewer(ctx, t)
+	if b.NewID == 0 && b.NewHeld == 0 {
+		s.render(w, r, http.StatusOK, views.CommentBox(t, p, b, v))
+		return
+	}
+	// 刚发了一条：慢速模式的帖子里，回复框上面写的"还要等多久"跟着换。
+	if v.Pace, err = s.svc.PaceOf(ctx, v.User, t); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, views.NewComment(t, p, b, v))
 }
 
 // commentHeld 是评论被压下来等审核以后：HTMX 请求换掉这层楼的楼中楼（原来展开到哪一页还是哪一页），

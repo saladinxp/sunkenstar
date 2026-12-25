@@ -540,25 +540,37 @@ func (s *Service) restoreThread(ctx context.Context, tx *ent.Tx, actor *ent.User
 
 // SetPinned 置顶或取消置顶（版主）。
 func (s *Service) SetPinned(ctx context.Context, actor *ent.User, threadID int, on bool) (*ent.Thread, error) {
-	action := modlog.ActionThreadUnpin
+	l := modLog{action: modlog.ActionThreadUnpin}
 	if on {
-		action = modlog.ActionThreadPin
+		l.action = modlog.ActionThreadPin
 	}
-	return s.setFlag(ctx, actor, threadID, action, func(t *ent.Thread) bool { return t.Pinned == on },
-		func(u *ent.ThreadUpdateOne) *ent.ThreadUpdateOne { return u.SetPinned(on) })
+	return s.modThread(ctx, actor, threadID, func(t *ent.Thread, u *ent.ThreadUpdateOne) (*modLog, error) {
+		if t.Pinned == on {
+			return nil, nil
+		}
+		u.SetPinned(on)
+		return &l, nil
+	})
 }
 
 // SetLocked 锁定或解锁（版主）。锁定后不能回复，作者也不能再编辑、删除；版主不受限制。
+// 自己动手锁了、解了，定好的时间就作废（见 slowmode.go）。
 func (s *Service) SetLocked(ctx context.Context, actor *ent.User, threadID int, on bool) (*ent.Thread, error) {
-	action := modlog.ActionThreadUnlock
+	l := modLog{action: modlog.ActionThreadUnlock}
 	if on {
-		action = modlog.ActionThreadLock
+		l.action = modlog.ActionThreadLock
 	}
-	return s.setFlag(ctx, actor, threadID, action, func(t *ent.Thread) bool { return t.Locked == on },
-		func(u *ent.ThreadUpdateOne) *ent.ThreadUpdateOne { return u.SetLocked(on) })
+	return s.modThread(ctx, actor, threadID, func(t *ent.Thread, u *ent.ThreadUpdateOne) (*modLog, error) {
+		if t.Locked == on {
+			return nil, nil
+		}
+		u.SetLocked(on).ClearTurnAt().ClearTurnBy()
+		return &l, nil
+	})
 }
 
-func (s *Service) setFlag(ctx context.Context, actor *ent.User, threadID int, action modlog.Action, same func(*ent.Thread) bool, set func(*ent.ThreadUpdateOne) *ent.ThreadUpdateOne) (*ent.Thread, error) {
+// modThread 是版主改主题的一项设置：锁住主题、看他管不管得了，change 说要改什么、记什么日志，返回空的就是不用改。
+func (s *Service) modThread(ctx context.Context, actor *ent.User, threadID int, change func(*ent.Thread, *ent.ThreadUpdateOne) (*modLog, error)) (*ent.Thread, error) {
 	if !IsModerator(actor) {
 		return nil, ErrForbidden
 	}
@@ -571,14 +583,17 @@ func (s *Service) setFlag(ctx context.Context, actor *ent.User, threadID int, ac
 		if !CanModerateThread(actor, t) {
 			return ErrForbidden
 		}
-		if same(t) {
-			return nil
-		}
-		// 置顶和锁定不算内容更新，updated_at 保持不变。
-		if t, err = set(tx.Thread.UpdateOneID(t.ID)).SetUpdatedAt(t.UpdatedAt).Save(ctx); err != nil {
+		// 不算内容更新，updated_at 保持不变。
+		u := tx.Thread.UpdateOneID(t.ID).SetUpdatedAt(t.UpdatedAt)
+		l, err := change(t, u)
+		if err != nil || l == nil {
 			return err
 		}
-		return s.writeLog(ctx, tx, actor, modLog{action: action, thread: t, targetUser: t.AuthorID})
+		if t, err = u.Save(ctx); err != nil {
+			return err
+		}
+		l.thread, l.targetUser = t, t.AuthorID
+		return s.writeLog(ctx, tx, actor, *l)
 	})
 	return t, err
 }

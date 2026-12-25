@@ -309,6 +309,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 	go s.sendNotesLoop(ctx)
 	go s.hookLoop(ctx)
 	go s.pushLoop(ctx)
+	go s.lockLoop(ctx)
 	s.cardLoop(ctx)
 	go s.searchIndex(ctx)
 	go func() {

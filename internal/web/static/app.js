@@ -1281,9 +1281,22 @@
     var left = el._due - Date.now();
     el.hidden = left <= 0;
     if (el.nextElementSibling) el.nextElementSibling.hidden = left > 0;
-    if (left > 0) el._restTimer = setTimeout(function () { restCheck(el); }, left);
+    // 慢速模式的"还要等多久"（[data-left]）每秒走一下，别的等到点再看。
+    var b = left > 0 && el.isConnected && el.querySelector("[data-left]");
+    if (b) b.textContent = clockLeft(Math.ceil(left / 1000));
+    if (left > 0) el._restTimer = setTimeout(function () { restCheck(el); }, b ? left % 1000 || 1000 : Math.min(left, 864e5)); // 太久的定时器会马上到点，最多等一天再看
   }
-  document.querySelectorAll("[data-opens-in]").forEach(function (el) { restUntil(el, +el.getAttribute("data-opens-in") || 0); });
+  function clockLeft(n) { // 还有几秒写成 04:59、2:04:59
+    var two = function (x) { return (x < 10 ? "0" : "") + x; }, h = Math.floor(n / 3600);
+    return (h ? h + ":" : "") + two(Math.floor(n / 60) % 60) + ":" + two(n % 60);
+  }
+  function restStart(root) {
+    root.querySelectorAll("[data-opens-in]").forEach(function (el) {
+      if (el._due == null) restUntil(el, +el.getAttribute("data-opens-in") || 0);
+    });
+  }
+  restStart(document);
+  document.addEventListener("htmx:load", function (e) { restStart(e.detail.elt); }); // 回了一条以后换上来的
   document.addEventListener("visibilitychange", function () { // 电脑睡过去时定时器不走，回来再看一眼
     document.querySelectorAll("[data-opens-in]").forEach(restCheck);
   });

@@ -25,6 +25,12 @@ func (Thread) Fields() []ent.Field {
 		field.Float("hot_score").Default(0),
 		field.Bool("pinned").Default(false),
 		field.Bool("locked").Default(false),
+		// 慢速模式（见 forum/slowmode.go）：每个人隔几分钟才能再回一条，0 是没开；过了 slow_until 就算关了，空的是一直开着。
+		field.Int("slow").Default(0).NonNegative(),
+		field.Time("slow_until").Optional().Nillable(),
+		// 定时锁定：到了 turn_at，开着的锁上，锁着的解开，都清空。turn_by 是谁定的。
+		field.Time("turn_at").Optional().Nillable(),
+		field.Int("turn_by").Optional().Nillable(),
 		// 精华：版主加精的时间和是谁加的。featured_at 不为空就是精华帖，取消精华时两个都清空。
 		// 版块页和首页的"精华"标签按 featured_at 从新到旧排。
 		field.Time("featured_at").Optional().Nillable(),
@@ -134,6 +140,8 @@ func (Thread) Indexes() []ent.Index {
 		// "已解决"也一样，按解决的时间：回帖不会改它。
 		index.Fields("help_at", "id").StorageKey("thread_solved").Annotations(entsql.IndexWhere("help = 2")),
 		index.Fields("board_id", "deleted_at", "help_at", "id").StorageKey("thread_solved_board").Annotations(entsql.IndexWhere("help = 2")),
+		// 定了时间要锁上、解开的，每分钟看一眼，一般是空的。
+		index.Fields("turn_at", "id").StorageKey("thread_turn_at").Annotations(entsql.IndexWhere("turn_at IS NOT NULL")),
 		// 后台要补缩略图的，一般是空的。
 		index.Fields("image_todo", "id").StorageKey("thread_image_todo").Annotations(entsql.IndexWhere("image_todo > 0")),
 		// 版块页只看一个标签时的三种排序。只收有标签的主题，不用标签的站不占地方。

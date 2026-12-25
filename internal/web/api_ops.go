@@ -201,6 +201,9 @@ var apiOps = []apiOp{
 			pThread,
 			{name: "pinned", kind: kindBool, doc: bi{"置顶", "Pinned"}},
 			{name: "locked", kind: kindBool, doc: bi{"锁定，锁了就不能回", "Locked: no more replies"}},
+			{name: "slow", kind: kindInt, doc: bi{"慢速模式：每个人隔几分钟才能再回一条，最多 1440，0 是关掉", "Slow mode: minutes each member has to wait between replies here, up to 1440; 0 turns it off"}},
+			{name: "lock_at", kind: kindString, doc: bi{"到这个时间自动锁上，写成 2026-12-26T15:00:00+08:00；空的是取消定好的时间", "Lock it automatically at this time, like 2026-12-26T15:00:00+08:00; empty cancels the timer"}},
+			{name: "unlock_at", kind: kindString, doc: bi{"现在就锁上，到这个时间自动解开", "Lock it now and unlock it automatically at this time"}},
 			{name: "featured", kind: kindBool, doc: bi{"精华", "Featured"}},
 			pTag(bi{"换成哪个标签（写名字），空的是去掉", "Change its tag (by name); empty removes it"}),
 			{name: "board", kind: kindString, doc: bi{"移到哪个版块：slug 或者编号。那边有同名的标签就留着，没有就去掉", "Move to this board: slug or ID. The tag is kept only if that board has one with the same name"}},
@@ -402,6 +405,9 @@ type threadJSON struct {
 	Reactions  int       `json:"reactions"`
 	Pinned     bool      `json:"pinned"`
 	Locked     bool      `json:"locked"`
+	Slow       int       `json:"slow,omitempty"`      // 慢速模式：每个人隔几分钟才能再回，没开时不写
+	LockAt     string    `json:"lock_at,omitempty"`   // 什么时候自动锁上
+	UnlockAt   string    `json:"unlock_at,omitempty"` // 什么时候自动解开
 	Featured   bool      `json:"featured"`
 	Help       string    `json:"help,omitempty"` // open、solved、closed，不是求助帖时不写
 	Poll       bool      `json:"poll,omitempty"`
@@ -514,6 +520,14 @@ func (s *Server) threadOf(c *apiCall, t *ent.Thread) threadJSON {
 		CreatedAt: t.CreatedAt, LastPostAt: t.LastPostAt, Replies: t.ReplyCount, Views: forum.ViewsOf(t), Reactions: t.ReactionCount,
 		Pinned: t.Pinned, Locked: t.Locked, Featured: t.FeaturedAt != nil, Poll: t.IsPoll, Deleted: t.DeletedAt != nil,
 		Help: map[int]string{forum.HelpOpen: "open", forum.HelpSolved: "solved", forum.HelpClosed: "closed"}[t.Help],
+	}
+	out.Slow = int(forum.SlowGap(t, s.svc.Now()) / time.Minute)
+	if t.TurnAt != nil {
+		if at := t.TurnAt.UTC().Format(time.RFC3339); t.Locked {
+			out.UnlockAt = at
+		} else {
+			out.LockAt = at
+		}
 	}
 	if t.Edges.Board != nil {
 		out.Board = t.Edges.Board.Slug
@@ -897,7 +911,43 @@ func apiUpdateThread(s *Server, c *apiCall) (any, error) {
 			return nil, err
 		}
 	}
+	if c.has("slow") {
+		if _, err := s.svc.SetSlow(c.ctx, c.me, id, c.num("slow", 0), time.Time{}); err != nil {
+			return nil, err
+		}
+	}
+	for _, name := range []string{"lock_at", "unlock_at"} {
+		if !c.has(name) {
+			continue
+		}
+		if err := s.apiLockTimer(c, id, name); err != nil {
+			return nil, err
+		}
+	}
 	return s.apiThread(c, id)
+}
+
+// apiLockTimer 定什么时候自动锁上（lock_at）或者解开（unlock_at），空的是取消。
+func (s *Server) apiLockTimer(c *apiCall, id int, name string) error {
+	v := strings.TrimSpace(c.str(name))
+	if v == "" {
+		_, err := s.svc.ClearTurn(c.ctx, c.me, id)
+		return err
+	}
+	at, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		return forum.FormError{name: "err.lock_time"}
+	}
+	if name == "lock_at" {
+		_, err = s.svc.LockAt(c.ctx, c.me, id, at)
+	} else {
+		_, err = s.svc.LockUntil(c.ctx, c.me, id, at)
+	}
+	var fe forum.FormError
+	if errors.As(err, &fe) && fe["at"] != "" {
+		return forum.FormError{name: fe["at"]}
+	}
+	return err
 }
 
 func apiMovePosts(s *Server, c *apiCall) (any, error) {

@@ -102,7 +102,12 @@ func (s *Server) replyHeld(w http.ResponseWriter, r *http.Request, threadID int,
 		}
 		w.Header().Set("HX-Retarget", views.HeldListTarget)
 		w.Header().Set("HX-Reswap", "beforeend")
-		s.render(w, r, http.StatusOK, views.HeldReply(vs[0], views.ThreadPageURL(threadID, last)))
+		v := views.Viewer{User: currentUser(ctx)}
+		if v.Pace, err = s.svc.PaceOf(ctx, v.User, t); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		s.render(w, r, http.StatusOK, views.NewHeldReply(t, vs[0], views.ThreadPageURL(threadID, last), v))
 		return
 	}
 	redirect(w, r, views.ThreadPageURL(threadID, last)+"#held-"+strconv.Itoa(h.ID))

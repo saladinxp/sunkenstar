@@ -66,6 +66,7 @@ templ ReplyUnlocked(t *ent.Thread, post *ent.Post, here bool, v Viewer, opened [
 		@PostItem(t, post, nil, v, CommentBlock{})
 	}
 	@replyCounts(t, v)
+	@paceNotes(t, v, true)
 	for _, p := range opened {
 		<div class="post-body" id={ postBodyID(p) } hx-swap-oob="true">
 			@replyOnlyBody(t, shownPost(t, p), v)

@@ -36,6 +36,14 @@ const (
 	FieldPinned = "pinned"
 	// FieldLocked holds the string denoting the locked field in the database.
 	FieldLocked = "locked"
+	// FieldSlow holds the string denoting the slow field in the database.
+	FieldSlow = "slow"
+	// FieldSlowUntil holds the string denoting the slow_until field in the database.
+	FieldSlowUntil = "slow_until"
+	// FieldTurnAt holds the string denoting the turn_at field in the database.
+	FieldTurnAt = "turn_at"
+	// FieldTurnBy holds the string denoting the turn_by field in the database.
+	FieldTurnBy = "turn_by"
 	// FieldFeaturedAt holds the string denoting the featured_at field in the database.
 	FieldFeaturedAt = "featured_at"
 	// FieldFeaturedBy holds the string denoting the featured_by field in the database.
@@ -242,6 +250,10 @@ var Columns = []string{
 	FieldHotScore,
 	FieldPinned,
 	FieldLocked,
+	FieldSlow,
+	FieldSlowUntil,
+	FieldTurnAt,
+	FieldTurnBy,
 	FieldFeaturedAt,
 	FieldFeaturedBy,
 	FieldLastPostAt,
@@ -312,6 +324,10 @@ var (
 	DefaultPinned bool
 	// DefaultLocked holds the default value on creation for the "locked" field.
 	DefaultLocked bool
+	// DefaultSlow holds the default value on creation for the "slow" field.
+	DefaultSlow int
+	// SlowValidator is a validator for the "slow" field. It is called by the builders before save.
+	SlowValidator func(int) error
 	// DefaultLastPostAt holds the default value on creation for the "last_post_at" field.
 	DefaultLastPostAt func() time.Time
 	// DefaultVideoURL holds the default value on creation for the "video_url" field.
@@ -447,6 +463,26 @@ func ByPinned(opts ...sql.OrderTermOption) OrderOption {
 // ByLocked orders the results by the locked field.
 func ByLocked(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLocked, opts...).ToFunc()
+}
+
+// BySlow orders the results by the slow field.
+func BySlow(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSlow, opts...).ToFunc()
+}
+
+// BySlowUntil orders the results by the slow_until field.
+func BySlowUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSlowUntil, opts...).ToFunc()
+}
+
+// ByTurnAt orders the results by the turn_at field.
+func ByTurnAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTurnAt, opts...).ToFunc()
+}
+
+// ByTurnBy orders the results by the turn_by field.
+func ByTurnBy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTurnBy, opts...).ToFunc()
 }
 
 // ByFeaturedAt orders the results by the featured_at field.

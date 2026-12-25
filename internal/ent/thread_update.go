@@ -202,6 +202,94 @@ func (_u *ThreadUpdate) SetNillableLocked(v *bool) *ThreadUpdate {
 	return _u
 }
 
+// SetSlow sets the "slow" field.
+func (_u *ThreadUpdate) SetSlow(v int) *ThreadUpdate {
+	_u.mutation.ResetSlow()
+	_u.mutation.SetSlow(v)
+	return _u
+}
+
+// SetNillableSlow sets the "slow" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableSlow(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetSlow(*v)
+	}
+	return _u
+}
+
+// AddSlow adds value to the "slow" field.
+func (_u *ThreadUpdate) AddSlow(v int) *ThreadUpdate {
+	_u.mutation.AddSlow(v)
+	return _u
+}
+
+// SetSlowUntil sets the "slow_until" field.
+func (_u *ThreadUpdate) SetSlowUntil(v time.Time) *ThreadUpdate {
+	_u.mutation.SetSlowUntil(v)
+	return _u
+}
+
+// SetNillableSlowUntil sets the "slow_until" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableSlowUntil(v *time.Time) *ThreadUpdate {
+	if v != nil {
+		_u.SetSlowUntil(*v)
+	}
+	return _u
+}
+
+// ClearSlowUntil clears the value of the "slow_until" field.
+func (_u *ThreadUpdate) ClearSlowUntil() *ThreadUpdate {
+	_u.mutation.ClearSlowUntil()
+	return _u
+}
+
+// SetTurnAt sets the "turn_at" field.
+func (_u *ThreadUpdate) SetTurnAt(v time.Time) *ThreadUpdate {
+	_u.mutation.SetTurnAt(v)
+	return _u
+}
+
+// SetNillableTurnAt sets the "turn_at" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableTurnAt(v *time.Time) *ThreadUpdate {
+	if v != nil {
+		_u.SetTurnAt(*v)
+	}
+	return _u
+}
+
+// ClearTurnAt clears the value of the "turn_at" field.
+func (_u *ThreadUpdate) ClearTurnAt() *ThreadUpdate {
+	_u.mutation.ClearTurnAt()
+	return _u
+}
+
+// SetTurnBy sets the "turn_by" field.
+func (_u *ThreadUpdate) SetTurnBy(v int) *ThreadUpdate {
+	_u.mutation.ResetTurnBy()
+	_u.mutation.SetTurnBy(v)
+	return _u
+}
+
+// SetNillableTurnBy sets the "turn_by" field if the given value is not nil.
+func (_u *ThreadUpdate) SetNillableTurnBy(v *int) *ThreadUpdate {
+	if v != nil {
+		_u.SetTurnBy(*v)
+	}
+	return _u
+}
+
+// AddTurnBy adds value to the "turn_by" field.
+func (_u *ThreadUpdate) AddTurnBy(v int) *ThreadUpdate {
+	_u.mutation.AddTurnBy(v)
+	return _u
+}
+
+// ClearTurnBy clears the value of the "turn_by" field.
+func (_u *ThreadUpdate) ClearTurnBy() *ThreadUpdate {
+	_u.mutation.ClearTurnBy()
+	return _u
+}
+
 // SetFeaturedAt sets the "featured_at" field.
 func (_u *ThreadUpdate) SetFeaturedAt(v time.Time) *ThreadUpdate {
 	_u.mutation.SetFeaturedAt(v)
@@ -1225,6 +1313,11 @@ func (_u *ThreadUpdate) check() error {
 			return &ValidationError{Name: "bookmark_count", err: fmt.Errorf(`ent: validator failed for field "Thread.bookmark_count": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Slow(); ok {
+		if err := thread.SlowValidator(v); err != nil {
+			return &ValidationError{Name: "slow", err: fmt.Errorf(`ent: validator failed for field "Thread.slow": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.VideoURL(); ok {
 		if err := thread.VideoURLValidator(v); err != nil {
 			return &ValidationError{Name: "video_url", err: fmt.Errorf(`ent: validator failed for field "Thread.video_url": %w`, err)}
@@ -1362,6 +1455,33 @@ func (_u *ThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Locked(); ok {
 		_spec.SetField(thread.FieldLocked, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Slow(); ok {
+		_spec.SetField(thread.FieldSlow, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedSlow(); ok {
+		_spec.AddField(thread.FieldSlow, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.SlowUntil(); ok {
+		_spec.SetField(thread.FieldSlowUntil, field.TypeTime, value)
+	}
+	if _u.mutation.SlowUntilCleared() {
+		_spec.ClearField(thread.FieldSlowUntil, field.TypeTime)
+	}
+	if value, ok := _u.mutation.TurnAt(); ok {
+		_spec.SetField(thread.FieldTurnAt, field.TypeTime, value)
+	}
+	if _u.mutation.TurnAtCleared() {
+		_spec.ClearField(thread.FieldTurnAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.TurnBy(); ok {
+		_spec.SetField(thread.FieldTurnBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTurnBy(); ok {
+		_spec.AddField(thread.FieldTurnBy, field.TypeInt, value)
+	}
+	if _u.mutation.TurnByCleared() {
+		_spec.ClearField(thread.FieldTurnBy, field.TypeInt)
 	}
 	if value, ok := _u.mutation.FeaturedAt(); ok {
 		_spec.SetField(thread.FieldFeaturedAt, field.TypeTime, value)
@@ -2226,6 +2346,94 @@ func (_u *ThreadUpdateOne) SetNillableLocked(v *bool) *ThreadUpdateOne {
 	if v != nil {
 		_u.SetLocked(*v)
 	}
+	return _u
+}
+
+// SetSlow sets the "slow" field.
+func (_u *ThreadUpdateOne) SetSlow(v int) *ThreadUpdateOne {
+	_u.mutation.ResetSlow()
+	_u.mutation.SetSlow(v)
+	return _u
+}
+
+// SetNillableSlow sets the "slow" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableSlow(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetSlow(*v)
+	}
+	return _u
+}
+
+// AddSlow adds value to the "slow" field.
+func (_u *ThreadUpdateOne) AddSlow(v int) *ThreadUpdateOne {
+	_u.mutation.AddSlow(v)
+	return _u
+}
+
+// SetSlowUntil sets the "slow_until" field.
+func (_u *ThreadUpdateOne) SetSlowUntil(v time.Time) *ThreadUpdateOne {
+	_u.mutation.SetSlowUntil(v)
+	return _u
+}
+
+// SetNillableSlowUntil sets the "slow_until" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableSlowUntil(v *time.Time) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetSlowUntil(*v)
+	}
+	return _u
+}
+
+// ClearSlowUntil clears the value of the "slow_until" field.
+func (_u *ThreadUpdateOne) ClearSlowUntil() *ThreadUpdateOne {
+	_u.mutation.ClearSlowUntil()
+	return _u
+}
+
+// SetTurnAt sets the "turn_at" field.
+func (_u *ThreadUpdateOne) SetTurnAt(v time.Time) *ThreadUpdateOne {
+	_u.mutation.SetTurnAt(v)
+	return _u
+}
+
+// SetNillableTurnAt sets the "turn_at" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableTurnAt(v *time.Time) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetTurnAt(*v)
+	}
+	return _u
+}
+
+// ClearTurnAt clears the value of the "turn_at" field.
+func (_u *ThreadUpdateOne) ClearTurnAt() *ThreadUpdateOne {
+	_u.mutation.ClearTurnAt()
+	return _u
+}
+
+// SetTurnBy sets the "turn_by" field.
+func (_u *ThreadUpdateOne) SetTurnBy(v int) *ThreadUpdateOne {
+	_u.mutation.ResetTurnBy()
+	_u.mutation.SetTurnBy(v)
+	return _u
+}
+
+// SetNillableTurnBy sets the "turn_by" field if the given value is not nil.
+func (_u *ThreadUpdateOne) SetNillableTurnBy(v *int) *ThreadUpdateOne {
+	if v != nil {
+		_u.SetTurnBy(*v)
+	}
+	return _u
+}
+
+// AddTurnBy adds value to the "turn_by" field.
+func (_u *ThreadUpdateOne) AddTurnBy(v int) *ThreadUpdateOne {
+	_u.mutation.AddTurnBy(v)
+	return _u
+}
+
+// ClearTurnBy clears the value of the "turn_by" field.
+func (_u *ThreadUpdateOne) ClearTurnBy() *ThreadUpdateOne {
+	_u.mutation.ClearTurnBy()
 	return _u
 }
 
@@ -3265,6 +3473,11 @@ func (_u *ThreadUpdateOne) check() error {
 			return &ValidationError{Name: "bookmark_count", err: fmt.Errorf(`ent: validator failed for field "Thread.bookmark_count": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Slow(); ok {
+		if err := thread.SlowValidator(v); err != nil {
+			return &ValidationError{Name: "slow", err: fmt.Errorf(`ent: validator failed for field "Thread.slow": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.VideoURL(); ok {
 		if err := thread.VideoURLValidator(v); err != nil {
 			return &ValidationError{Name: "video_url", err: fmt.Errorf(`ent: validator failed for field "Thread.video_url": %w`, err)}
@@ -3419,6 +3632,33 @@ func (_u *ThreadUpdateOne) sqlSave(ctx context.Context) (_node *Thread, err erro
 	}
 	if value, ok := _u.mutation.Locked(); ok {
 		_spec.SetField(thread.FieldLocked, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Slow(); ok {
+		_spec.SetField(thread.FieldSlow, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedSlow(); ok {
+		_spec.AddField(thread.FieldSlow, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.SlowUntil(); ok {
+		_spec.SetField(thread.FieldSlowUntil, field.TypeTime, value)
+	}
+	if _u.mutation.SlowUntilCleared() {
+		_spec.ClearField(thread.FieldSlowUntil, field.TypeTime)
+	}
+	if value, ok := _u.mutation.TurnAt(); ok {
+		_spec.SetField(thread.FieldTurnAt, field.TypeTime, value)
+	}
+	if _u.mutation.TurnAtCleared() {
+		_spec.ClearField(thread.FieldTurnAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.TurnBy(); ok {
+		_spec.SetField(thread.FieldTurnBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedTurnBy(); ok {
+		_spec.AddField(thread.FieldTurnBy, field.TypeInt, value)
+	}
+	if _u.mutation.TurnByCleared() {
+		_spec.ClearField(thread.FieldTurnBy, field.TypeInt)
 	}
 	if value, ok := _u.mutation.FeaturedAt(); ok {
 		_spec.SetField(thread.FieldFeaturedAt, field.TypeTime, value)

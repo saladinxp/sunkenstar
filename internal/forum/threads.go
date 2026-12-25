@@ -590,6 +590,9 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 			if err := checkReplyOnly(t, author.ID, body, ""); err != nil {
 				return nil, err
 			}
+			if err := s.slowErr(ctx, s.db, author, t); err != nil {
+				return nil, err
+			}
 			if !CanModerateThread(author, t) {
 				return nil, s.hold(ctx, author, heldpost.KindReply, t.BoardID, t.ID, "", body, heldExtra{ReplyTo: replyTo, Solve: solve}, ws.flagged())
 			}
@@ -624,6 +627,9 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		}
 		if ap == nil {
 			if err := checkReplyOnly(t, author.ID, body, ""); err != nil {
+				return err
+			}
+			if err := s.slowErr(ctx, tx.Client(), author, t); err != nil {
 				return err
 			}
 		}
