@@ -4849,28 +4849,50 @@ input.tf-code::placeholder { letter-spacing: .12em; }
 }
 
 /* ---------- 星图 ----------
-   整页是夜空，选了白天模式也一样（html 上的 data-night）。图按天分段，左边是日期，一条线把每天连起来。
+   黑夜是夜空，白天是印在纸上的星图：配色的底色上用主题色画线（html 上的 data-sky）。图按天分段，左边是日期，一条线把每天连起来。
    有脚本时每块图放哪一格由 app.js 定，拼满不留洞；没有脚本时浏览器自己往格子里填。 */
-:root[data-night] body { background: #060b18; }
-:root[data-night] body::before { background: linear-gradient(180deg, #0c2040 0, #081428 480px, #060b18 1000px); }
-:root[data-night] body::after { display: block; background: url("stars.svg") calc(50% - 26px) 0; opacity: .85; -webkit-mask-image: none; mask-image: none; }
-.pics-page { --n-ink: #f3f8ff; --n-ink-2: #a8bfd6; --n-star: #bfe3ff; position: relative; color: var(--n-ink); }
+:root[data-sky] {
+  --n-bg: var(--bg); --n-dots: none;
+  --n-sky: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, var(--bg)) 0, color-mix(in srgb, var(--accent) 4%, var(--bg)) 420px, var(--bg) 900px);
+  --n-star: color-mix(in srgb, var(--accent) 82%, var(--ink)); --n-on: var(--n-star); --n-line: var(--n-star);
+  --n-ink: color-mix(in srgb, var(--accent) 16%, var(--ink)); --n-ink-2: color-mix(in srgb, var(--ink-2) 72%, var(--ink)); --n-frame: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  --n-chart: linear-gradient(var(--n-star), var(--n-star)); --n-mask: url("star-chart.svg");
+}
+:root[data-sky][data-mode="dark"] {
+  --n-bg: #060b18; --n-sky: linear-gradient(180deg, #0c2040 0, #081428 480px, #060b18 1000px); --n-dots: url("stars.svg");
+  --n-ink: #f3f8ff; --n-ink-2: #a8bfd6; --n-star: #bfe3ff; --n-on: #8fd0ff; --n-line: #7fb8e6; --n-frame: #12233a;
+  --n-chart: url("star-chart.svg"); --n-mask: linear-gradient(#000, #000);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-sky][data-mode="auto"] {
+    --n-bg: #060b18; --n-sky: linear-gradient(180deg, #0c2040 0, #081428 480px, #060b18 1000px); --n-dots: url("stars.svg");
+    --n-ink: #f3f8ff; --n-ink-2: #a8bfd6; --n-star: #bfe3ff; --n-on: #8fd0ff; --n-line: #7fb8e6; --n-frame: #12233a;
+    --n-chart: url("star-chart.svg"); --n-mask: linear-gradient(#000, #000);
+  }
+}
+:root[data-sky] body { background: var(--n-bg); }
+:root[data-sky] body::before { background: var(--n-sky); }
+:root[data-sky] body::after { display: block; background: var(--n-dots) calc(50% - 26px) 0; opacity: .85; -webkit-mask-image: none; mask-image: none; }
+.pics-page { position: relative; color: var(--n-ink); }
 .pics-head { position: relative; padding: 18px 0 44px; }
-.pics-chart { position: absolute; top: -76px; right: -24px; bottom: 8px; width: 452px; background: url("star-chart.svg") 0 0 / 452px 452px no-repeat; pointer-events: none; }
+.pics-chart {
+  --s: 452px; position: absolute; top: -76px; right: -24px; bottom: 8px; width: 452px; pointer-events: none;
+  background: var(--n-chart) 0 0 / var(--s) var(--s) no-repeat; -webkit-mask: var(--n-mask) 0 0 / var(--s) var(--s) no-repeat; mask: var(--n-mask) 0 0 / var(--s) var(--s) no-repeat;
+}
 .pics-head h1 { position: relative; margin: 0; color: var(--n-ink); font-size: 60px; font-weight: 300; line-height: 1.2; letter-spacing: .2em; }
 .pics-head h1:lang(en) { letter-spacing: .04em; }
 .pics-lead { position: relative; margin: 14px 0 0; color: var(--n-ink-2); font-size: 15px; }
 .pics-tabs { position: relative; display: flex; gap: 28px; margin-top: 26px; }
 .pics-tabs a { display: inline-flex; align-items: center; gap: 7px; padding: 4px 0 8px; border-bottom: 1.5px solid transparent; color: var(--n-ink-2); font-size: 15px; text-decoration: none; }
 .pics-tabs a:hover { color: var(--n-ink); }
-.pics-tabs .on { border-color: #8fd0ff; color: var(--n-ink); font-weight: 600; }
+.pics-tabs .on { border-color: var(--n-on); color: var(--n-ink); font-weight: 600; }
 .pics-tabs .on::before, .pics-date::before { content: ""; background: var(--n-star); clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); }
 .pics-tabs .on::before { width: 11px; height: 11px; }
 .pics-none { margin: 0; padding: 40px 0 80px; color: var(--n-ink-2); }
 
 .pics-day { position: relative; display: grid; grid-template-columns: 118px minmax(0, 1fr); padding-bottom: 34px; }
-.pics-day::before { content: ""; position: absolute; top: 14px; bottom: -6px; left: 7px; width: 1px; background: linear-gradient(rgb(127 184 230 / .8), rgb(127 184 230 / .22)); }
-.pics-day:last-child::before { bottom: 34px; background: linear-gradient(rgb(127 184 230 / .8), transparent); }
+.pics-day::before { content: ""; position: absolute; top: 14px; bottom: -6px; left: 7px; width: 1px; background: linear-gradient(color-mix(in srgb, var(--n-line) 80%, transparent), color-mix(in srgb, var(--n-line) 22%, transparent)); }
+.pics-day:last-child::before { bottom: 34px; background: linear-gradient(color-mix(in srgb, var(--n-line) 80%, transparent), transparent); }
 .pics-date { position: sticky; top: calc(var(--head-h) + 18px); align-self: start; grid-row: 1 / span 99; margin: 0; padding: 0 8px 0 28px; color: var(--n-ink-2); font-size: 13px; font-weight: 400; line-height: 1.7; }
 .pics-date::before { position: absolute; top: 6px; left: 0; width: 15px; height: 15px; }
 .pics-date b { display: block; margin-bottom: 8px; color: var(--n-ink); font-size: 34px; font-weight: 300; line-height: 1; letter-spacing: -.01em; white-space: nowrap; }
@@ -4889,7 +4911,7 @@ input.tf-code::placeholder { letter-spacing: .12em; }
 .pics-days:not(.on) .pic-tall { grid-row: span 2; }
 .pic { position: relative; min-width: 0; }
 .pic-a { display: block; height: 100%; color: inherit; text-decoration: none; }
-.pic-frame { position: relative; display: block; overflow: hidden; height: 100%; border-radius: 8px; background: #12233a; }
+.pic-frame { position: relative; display: block; overflow: hidden; height: 100%; border-radius: 8px; background: var(--n-frame); }
 .pic-img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pics-days:not(.on) .pic-img:not([src]) { display: none; } /* 没有脚本时只看 noscript 里的 */
 .pics-days.on .pic-img { opacity: 0; transition: opacity .3s, transform .6s cubic-bezier(.2, .75, .25, 1); }
@@ -4912,13 +4934,13 @@ input.tf-code::placeholder { letter-spacing: .12em; }
 }
 .pic-a:focus-visible { outline: none; }
 .pic-a:focus-visible .pic-cap { opacity: 1; }
-.pic-a:focus-visible .pic-frame { outline: 2px solid #8fd0ff; outline-offset: 2px; }
+.pic-a:focus-visible .pic-frame { outline: 2px solid var(--n-on); outline-offset: 2px; }
 .pic-off { position: absolute; top: 8px; left: 8px; margin: 0; }
 .pic-off button { padding: 3px 9px; border: 0; border-radius: 99px; background: rgb(0 0 0 / .62); color: #fff; font-size: 12px; line-height: 1.5; cursor: pointer; }
 .pic-off button:hover { background: rgb(0 0 0 / .85); }
 .pics-more { display: flex; justify-content: center; margin: 10px 0 0; }
-.pics-more a { padding: 9px 26px; border: 1px solid rgb(143 208 255 / .45); border-radius: 99px; color: var(--n-ink); font-size: 14.5px; text-decoration: none; }
-.pics-more a:hover { border-color: #8fd0ff; background: rgb(143 208 255 / .1); }
+.pics-more a { padding: 9px 26px; border: 1px solid color-mix(in srgb, var(--n-on) 45%, transparent); border-radius: 99px; color: var(--n-ink); font-size: 14.5px; text-decoration: none; }
+.pics-more a:hover { border-color: var(--n-on); background: color-mix(in srgb, var(--n-on) 10%, transparent); }
 .pics-end { color: var(--n-ink-2); font-size: 13px; }
 
 @media (max-width: 700px) {
@@ -4926,8 +4948,8 @@ input.tf-code::placeholder { letter-spacing: .12em; }
   .pics-head h1 { font-size: 40px; }
   .pics-lead { max-width: 15em; font-size: 14px; line-height: 1.7; }
   .pics-tabs { margin-top: 18px; }
-  :root[data-night] body::after { background-position: 0 0; }
-  .pics-chart { top: -40px; right: -14px; bottom: -44px; width: 160px; background-size: 300px 300px; }
+  :root[data-sky] body::after { background-position: 0 0; }
+  .pics-chart { top: -40px; right: -14px; bottom: -44px; --s: 300px; width: 160px; }
   .pics-day { display: block; padding-bottom: 26px; }
   .pics-day::before { display: none; }
   .pics-date { position: relative; top: 0; display: flex; align-items: baseline; gap: 10px; padding: 0 0 12px 24px; line-height: 1.3; }

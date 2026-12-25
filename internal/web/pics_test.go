@@ -67,14 +67,14 @@ func TestPicsPage(t *testing.T) {
 			t.Fatalf("缩小的图：%v %+v", err, c)
 		}
 	}
-	// 选了白天，这一页也是夜空；别的页不变
+	// 白天是浅色的，黑夜是夜空，底是这一页自己的；别的页没有
 	res, _ = e.do(bob, "GET", "/mode/light?next=/pics", nil, nil)
 	expect(t, res, http.StatusSeeOther)
 	_, html = e.do(bob, "GET", "/pics", nil, nil)
-	contains(t, "页面", html, `data-mode="dark" data-night`, `<section class="pics-day"`, "今天")
+	contains(t, "页面", html, `data-mode="light" data-sky`, `<section class="pics-day"`, "今天")
 	_, html = e.do(bob, "GET", "/", nil, nil)
 	contains(t, "页面", html, `data-mode="light"`)
-	notContains(t, "页面", html, "data-night")
+	notContains(t, "页面", html, "data-sky")
 
 	// 发帖时勾了不放；楼层菜单里能改，别人没有这个按钮
 	res, _ = e.do(alice, "POST", "/new", url.Values{"board": {boardID(t, e)}, "title": {"不放的帖子"}, "body": {"![](" + pic(600, 600) + ")"}, "no_pics": {"1"}}, nil)

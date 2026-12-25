@@ -51,7 +51,7 @@ type Page struct {
 	Packs    []theme.Pack // 装上的全部风格包，外观菜单里列出来
 	Theme    string       // 配色，见 theme.Names
 	Mode     string       // auto、light、dark
-	Night    bool         // 这一页总是夜空（星图），不管选的是白天还是黑夜
+	Sky      bool         // 这一页是星图：黑夜的底是夜空，白天的底是纸
 	Density  string       // 列表密度：comfortable、compact，见 theme.Densities
 
 	UpdateReady bool   // 有新版本（只对管理员为 true，导航栏上显示一个小点）

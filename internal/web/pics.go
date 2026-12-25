@@ -302,7 +302,7 @@ func (s *Server) picsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := s.page(r, i18n.T(ctx, "pics.title"))
-	p.Canonical, p.Night = "/pics", true
+	p.Canonical, p.Sky = "/pics", true
 	s.render(w, r, http.StatusOK, views.PicsPage(p, d))
 }
 

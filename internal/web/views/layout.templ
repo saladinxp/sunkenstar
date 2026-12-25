@@ -18,11 +18,9 @@ templ Layout(p Page) {
 		lang={ i18n.Lang(ctx) }
 		data-skin={ p.Skin }
 		data-theme={ p.Theme }
-		if p.Night {
-			data-mode="dark"
-			data-night
-		} else {
-			data-mode={ p.Mode }
+		data-mode={ p.Mode }
+		if p.Sky {
+			data-sky
 		}
 		data-density={ p.density() }
 		if p.Base != "" {

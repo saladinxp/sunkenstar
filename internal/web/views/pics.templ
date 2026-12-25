@@ -6,7 +6,7 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// PicsPage 是星图：各个帖子里的图按天分段，有大有小拼在一起，点了去那层楼。整页总是夜空（Page.Night）。
+// PicsPage 是星图：各个帖子里的图按天分段，有大有小拼在一起，点了去那层楼。整页的底另外画（Page.Sky）。
 // 有脚本时由 app.js 的星图那段拼满、往下滑时一块块升上来、接着取下一批；没有脚本时用 CSS 网格，点"再看一些"翻页。
 templ PicsPage(p Page, d PicsData) {
 	@Layout(p) {
