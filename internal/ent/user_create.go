@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
+	"sunkenstar/internal/ent/digest"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
@@ -387,6 +388,20 @@ func (_c *UserCreate) SetNoticeMail(v bool) *UserCreate {
 func (_c *UserCreate) SetNillableNoticeMail(v *bool) *UserCreate {
 	if v != nil {
 		_c.SetNoticeMail(*v)
+	}
+	return _c
+}
+
+// SetDigestMail sets the "digest_mail" field.
+func (_c *UserCreate) SetDigestMail(v bool) *UserCreate {
+	_c.mutation.SetDigestMail(v)
+	return _c
+}
+
+// SetNillableDigestMail sets the "digest_mail" field if the given value is not nil.
+func (_c *UserCreate) SetNillableDigestMail(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetDigestMail(*v)
 	}
 	return _c
 }
@@ -1144,6 +1159,25 @@ func (_c *UserCreate) SetMailNote(v *MailNote) *UserCreate {
 	return _c.SetMailNoteID(v.ID)
 }
 
+// SetDigestID sets the "digest" edge to the Digest entity by ID.
+func (_c *UserCreate) SetDigestID(id int) *UserCreate {
+	_c.mutation.SetDigestID(id)
+	return _c
+}
+
+// SetNillableDigestID sets the "digest" edge to the Digest entity by ID if the given value is not nil.
+func (_c *UserCreate) SetNillableDigestID(id *int) *UserCreate {
+	if id != nil {
+		_c = _c.SetDigestID(*id)
+	}
+	return _c
+}
+
+// SetDigest sets the "digest" edge to the Digest entity.
+func (_c *UserCreate) SetDigest(v *Digest) *UserCreate {
+	return _c.SetDigestID(v.ID)
+}
+
 // Mutation returns the UserMutation object of the builder.
 func (_c *UserCreate) Mutation() *UserMutation {
 	return _c.mutation
@@ -1523,6 +1557,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.NoticeMail(); ok {
 		_spec.SetField(user.FieldNoticeMail, field.TypeBool, value)
 		_node.NoticeMail = value
+	}
+	if value, ok := _c.mutation.DigestMail(); ok {
+		_spec.SetField(user.FieldDigestMail, field.TypeBool, value)
+		_node.DigestMail = &value
 	}
 	if value, ok := _c.mutation.WebauthnID(); ok {
 		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
@@ -2264,6 +2302,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.DigestIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.DigestTable,
+			Columns: []string{user.DigestColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(digest.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
 }
 
@@ -2679,6 +2733,24 @@ func (u *UserUpsert) SetNoticeMail(v bool) *UserUpsert {
 // UpdateNoticeMail sets the "notice_mail" field to the value that was provided on create.
 func (u *UserUpsert) UpdateNoticeMail() *UserUpsert {
 	u.SetExcluded(user.FieldNoticeMail)
+	return u
+}
+
+// SetDigestMail sets the "digest_mail" field.
+func (u *UserUpsert) SetDigestMail(v bool) *UserUpsert {
+	u.Set(user.FieldDigestMail, v)
+	return u
+}
+
+// UpdateDigestMail sets the "digest_mail" field to the value that was provided on create.
+func (u *UserUpsert) UpdateDigestMail() *UserUpsert {
+	u.SetExcluded(user.FieldDigestMail)
+	return u
+}
+
+// ClearDigestMail clears the value of the "digest_mail" field.
+func (u *UserUpsert) ClearDigestMail() *UserUpsert {
+	u.SetNull(user.FieldDigestMail)
 	return u
 }
 
@@ -3235,6 +3307,27 @@ func (u *UserUpsertOne) SetNoticeMail(v bool) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateNoticeMail() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateNoticeMail()
+	})
+}
+
+// SetDigestMail sets the "digest_mail" field.
+func (u *UserUpsertOne) SetDigestMail(v bool) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetDigestMail(v)
+	})
+}
+
+// UpdateDigestMail sets the "digest_mail" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateDigestMail() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateDigestMail()
+	})
+}
+
+// ClearDigestMail clears the value of the "digest_mail" field.
+func (u *UserUpsertOne) ClearDigestMail() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearDigestMail()
 	})
 }
 
@@ -3971,6 +4064,27 @@ func (u *UserUpsertBulk) SetNoticeMail(v bool) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateNoticeMail() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateNoticeMail()
+	})
+}
+
+// SetDigestMail sets the "digest_mail" field.
+func (u *UserUpsertBulk) SetDigestMail(v bool) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetDigestMail(v)
+	})
+}
+
+// UpdateDigestMail sets the "digest_mail" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateDigestMail() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateDigestMail()
+	})
+}
+
+// ClearDigestMail clears the value of the "digest_mail" field.
+func (u *UserUpsertBulk) ClearDigestMail() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearDigestMail()
 	})
 }
 

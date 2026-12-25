@@ -31,9 +31,13 @@ type mailBody struct {
 
 	Color theme.Light // 跟着站点的默认配色
 
-	Items            []string // 几段话下面的清单
-	OffText, OffLink string   // 最下面的退订，只有提醒邮件有
+	Items            []string   // 几段话下面的清单
+	Links            []mailLink // 几个帖子，一个一行，点标题去看
+	OffText, OffLink string     // 最下面的退订，只有提醒邮件、热帖邮件有
 }
+
+// mailLink 是信里的一个帖子，Note 是标题下面的小字。
+type mailLink struct{ Text, Note, URL string }
 
 // 邮件里只能用内联样式。颜色跟着站点的默认配色，用浅色的那套，深色模式的邮箱客户端会自己处理。
 var mailHTML = template.Must(template.New("mail").Parse(`<!DOCTYPE html>
@@ -52,6 +56,7 @@ var mailHTML = template.Must(template.New("mail").Parse(`<!DOCTYPE html>
 {{end}}{{if .Items}}<ul style="margin:0 0 14px;padding:0 0 0 20px;">
 {{range .Items}}<li style="margin:0 0 6px;overflow-wrap:anywhere;">{{.}}</li>
 {{end}}</ul>
+{{end}}{{range $i, $x := .Links}}<p style="margin:0;padding:12px 0;{{if $i}}border-top:1px solid {{$.Color.Line}};{{end}}line-height:1.6;overflow-wrap:anywhere;"><a href="{{.URL}}" style="color:{{$.Color.Ink}};font-weight:600;text-decoration:none;">{{.Text}}</a><br><span style="font-size:13px;color:{{$.Color.Ink3}};">{{.Note}}</span></p>
 {{end}}{{if .Link}}<p style="margin:22px 0;"><a href="{{.Link}}" style="display:inline-block;background:{{.Color.Accent}};color:{{.Color.OnAccent}};text-decoration:none;padding:11px 24px;border-radius:9px;font-weight:600;">{{.Button}}</a></p>
 <p style="margin:0 0 14px;font-size:13px;color:{{.Color.Ink3}};">{{.LinkHint}}<br><a href="{{.Link}}" style="color:{{.Color.Accent}};word-break:break-all;">{{.Link}}</a></p>
 {{end}}{{range .After}}<p style="margin:0 0 14px;color:{{$.Color.Ink2}};">{{.}}</p>
@@ -74,7 +79,13 @@ func (b mailBody) text() string {
 			sb.WriteString("\n")
 		}
 	}
+	for _, x := range b.Links {
+		sb.WriteString(x.Text + "\n" + x.Note + "\n" + x.URL + "\n\n")
+	}
 	if b.Link != "" {
+		if len(b.Links) > 0 { // 上面已经有一排链接了，写明白这个是去哪的
+			sb.WriteString(b.Button + "\n")
+		}
 		sb.WriteString(b.Link + "\n\n")
 	}
 	for _, p := range b.After {

@@ -384,7 +384,12 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 			s.serverError(w, r, err)
 			return
 		}
-		d.NoticeMail = set.On
+		days, err := s.svc.DigestDays(ctx)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		d.NoticeMail, d.DigestDays = set.On, days
 	}
 	if on, err := s.svc.PushOn(ctx); err != nil {
 		s.serverError(w, r, err)

@@ -1497,6 +1497,7 @@ type SettingsData struct {
 	Passkeys    []*ent.Passkey
 	Blocked     []*ent.Block // 屏蔽的人（带着被屏蔽的人）
 	NoticeMail  bool         // 站点打开了提醒邮件，这里能选要不要
+	DigestDays  int          // 站点打开了热帖邮件：多少天没来才发，0 是没打开
 	PushKey     string       // 开推送要用的公钥，空的是站长关掉了推送
 	PushCount   int          // 有几台设备开着推送
 	PasskeyOK   bool         // 这个地址上能用 Passkey

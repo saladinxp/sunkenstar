@@ -67,6 +67,8 @@ const (
 	FieldDmOpen = "dm_open"
 	// FieldNoticeMail holds the string denoting the notice_mail field in the database.
 	FieldNoticeMail = "notice_mail"
+	// FieldDigestMail holds the string denoting the digest_mail field in the database.
+	FieldDigestMail = "digest_mail"
 	// FieldWebauthnID holds the string denoting the webauthn_id field in the database.
 	FieldWebauthnID = "webauthn_id"
 	// FieldModBoards holds the string denoting the mod_boards field in the database.
@@ -167,6 +169,8 @@ const (
 	EdgeHeldPosts = "held_posts"
 	// EdgeMailNote holds the string denoting the mail_note edge name in mutations.
 	EdgeMailNote = "mail_note"
+	// EdgeDigest holds the string denoting the digest edge name in mutations.
+	EdgeDigest = "digest"
 	// Table holds the table name of the user in the database.
 	Table = "users"
 	// SessionsTable is the table that holds the sessions relation/edge.
@@ -484,6 +488,13 @@ const (
 	MailNoteInverseTable = "mail_notes"
 	// MailNoteColumn is the table column denoting the mail_note relation/edge.
 	MailNoteColumn = "user_id"
+	// DigestTable is the table that holds the digest relation/edge.
+	DigestTable = "digests"
+	// DigestInverseTable is the table name for the Digest entity.
+	// It exists in this package in order to avoid circular dependency with the "digest" package.
+	DigestInverseTable = "digests"
+	// DigestColumn is the table column denoting the digest relation/edge.
+	DigestColumn = "user_id"
 )
 
 // Columns holds all SQL columns for user fields.
@@ -515,6 +526,7 @@ var Columns = []string{
 	FieldAvatar,
 	FieldDmOpen,
 	FieldNoticeMail,
+	FieldDigestMail,
 	FieldWebauthnID,
 	FieldModBoards,
 	FieldInviteID,
@@ -781,6 +793,11 @@ func ByDmOpen(opts ...sql.OrderTermOption) OrderOption {
 // ByNoticeMail orders the results by the notice_mail field.
 func ByNoticeMail(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldNoticeMail, opts...).ToFunc()
+}
+
+// ByDigestMail orders the results by the digest_mail field.
+func ByDigestMail(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDigestMail, opts...).ToFunc()
 }
 
 // ByWebauthnID orders the results by the webauthn_id field.
@@ -1423,6 +1440,13 @@ func ByMailNoteField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newMailNoteStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByDigestField orders the results by digest field.
+func ByDigestField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDigestStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newSessionsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -1736,5 +1760,12 @@ func newMailNoteStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(MailNoteInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2O, false, MailNoteTable, MailNoteColumn),
+	)
+}
+func newDigestStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DigestInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, DigestTable, DigestColumn),
 	)
 }

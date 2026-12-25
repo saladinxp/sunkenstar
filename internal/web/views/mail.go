@@ -132,6 +132,7 @@ type MailData struct {
 // MailNotesForm 是后台的"提醒邮件"。
 type MailNotesForm struct {
 	On          bool
+	Digest      int // 热帖邮件：多少天没来才发，0 是没打开
 	Used, Limit int
 	Text        string // 填的数量，没填错时是空的
 }
@@ -141,6 +142,14 @@ func (f MailNotesForm) limit() string {
 		return f.Text
 	}
 	return strconv.Itoa(f.Limit)
+}
+
+// days 是"多久没来"那个下拉框选着的。
+func (f MailNotesForm) days() int {
+	if f.Digest == 0 {
+		return forum.DigestDaysDefault
+	}
+	return f.Digest
 }
 
 func (d MailData) locked() string { return strings.Join(d.Locked, "、") }

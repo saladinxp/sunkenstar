@@ -254,7 +254,11 @@ func (s *Service) CreateSession(ctx context.Context, userID int, ip, userAgent s
 		SetCreatedAt(now).
 		SetLastSeenAt(now).
 		Save(ctx)
-	return token, exp, err
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	_ = s.digestVisit(ctx, userID) // 没记上不要紧，别耽误登录；过一会儿翻页时还会记
+	return token, exp, nil
 }
 
 // UserBySession 根据令牌找到登录用户。令牌无效、过期或者用户被封禁时返回 nil, nil。

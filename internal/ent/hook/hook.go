@@ -176,6 +176,18 @@ func (f DiceRollFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DiceRollMutation", m)
 }
 
+// The DigestFunc type is an adapter to allow the use of ordinary
+// function as Digest mutator.
+type DigestFunc func(context.Context, *ent.DigestMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f DigestFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.DigestMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.DigestMutation", m)
+}
+
 // The DrawFunc type is an adapter to allow the use of ordinary
 // function as Draw mutator.
 type DrawFunc func(context.Context, *ent.DrawMutation) (ent.Value, error)

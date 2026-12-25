@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
+	"sunkenstar/internal/ent/digest"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
@@ -477,6 +478,26 @@ func (_u *UserUpdate) SetNillableNoticeMail(v *bool) *UserUpdate {
 	if v != nil {
 		_u.SetNoticeMail(*v)
 	}
+	return _u
+}
+
+// SetDigestMail sets the "digest_mail" field.
+func (_u *UserUpdate) SetDigestMail(v bool) *UserUpdate {
+	_u.mutation.SetDigestMail(v)
+	return _u
+}
+
+// SetNillableDigestMail sets the "digest_mail" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableDigestMail(v *bool) *UserUpdate {
+	if v != nil {
+		_u.SetDigestMail(*v)
+	}
+	return _u
+}
+
+// ClearDigestMail clears the value of the "digest_mail" field.
+func (_u *UserUpdate) ClearDigestMail() *UserUpdate {
+	_u.mutation.ClearDigestMail()
 	return _u
 }
 
@@ -1256,6 +1277,25 @@ func (_u *UserUpdate) SetNillableMailNoteID(id *int) *UserUpdate {
 // SetMailNote sets the "mail_note" edge to the MailNote entity.
 func (_u *UserUpdate) SetMailNote(v *MailNote) *UserUpdate {
 	return _u.SetMailNoteID(v.ID)
+}
+
+// SetDigestID sets the "digest" edge to the Digest entity by ID.
+func (_u *UserUpdate) SetDigestID(id int) *UserUpdate {
+	_u.mutation.SetDigestID(id)
+	return _u
+}
+
+// SetNillableDigestID sets the "digest" edge to the Digest entity by ID if the given value is not nil.
+func (_u *UserUpdate) SetNillableDigestID(id *int) *UserUpdate {
+	if id != nil {
+		_u = _u.SetDigestID(*id)
+	}
+	return _u
+}
+
+// SetDigest sets the "digest" edge to the Digest entity.
+func (_u *UserUpdate) SetDigest(v *Digest) *UserUpdate {
+	return _u.SetDigestID(v.ID)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -2178,6 +2218,12 @@ func (_u *UserUpdate) ClearMailNote() *UserUpdate {
 	return _u
 }
 
+// ClearDigest clears the "digest" edge to the Digest entity.
+func (_u *UserUpdate) ClearDigest() *UserUpdate {
+	_u.mutation.ClearDigest()
+	return _u
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UserUpdate) Save(ctx context.Context) (int, error) {
 	_u.defaults()
@@ -2409,6 +2455,12 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.NoticeMail(); ok {
 		_spec.SetField(user.FieldNoticeMail, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DigestMail(); ok {
+		_spec.SetField(user.FieldDigestMail, field.TypeBool, value)
+	}
+	if _u.mutation.DigestMailCleared() {
+		_spec.ClearField(user.FieldDigestMail, field.TypeBool)
 	}
 	if value, ok := _u.mutation.WebauthnID(); ok {
 		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
@@ -4430,6 +4482,35 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.DigestCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.DigestTable,
+			Columns: []string{user.DigestColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(digest.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DigestIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.DigestTable,
+			Columns: []string{user.DigestColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(digest.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -4863,6 +4944,26 @@ func (_u *UserUpdateOne) SetNillableNoticeMail(v *bool) *UserUpdateOne {
 	if v != nil {
 		_u.SetNoticeMail(*v)
 	}
+	return _u
+}
+
+// SetDigestMail sets the "digest_mail" field.
+func (_u *UserUpdateOne) SetDigestMail(v bool) *UserUpdateOne {
+	_u.mutation.SetDigestMail(v)
+	return _u
+}
+
+// SetNillableDigestMail sets the "digest_mail" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableDigestMail(v *bool) *UserUpdateOne {
+	if v != nil {
+		_u.SetDigestMail(*v)
+	}
+	return _u
+}
+
+// ClearDigestMail clears the value of the "digest_mail" field.
+func (_u *UserUpdateOne) ClearDigestMail() *UserUpdateOne {
+	_u.mutation.ClearDigestMail()
 	return _u
 }
 
@@ -5642,6 +5743,25 @@ func (_u *UserUpdateOne) SetNillableMailNoteID(id *int) *UserUpdateOne {
 // SetMailNote sets the "mail_note" edge to the MailNote entity.
 func (_u *UserUpdateOne) SetMailNote(v *MailNote) *UserUpdateOne {
 	return _u.SetMailNoteID(v.ID)
+}
+
+// SetDigestID sets the "digest" edge to the Digest entity by ID.
+func (_u *UserUpdateOne) SetDigestID(id int) *UserUpdateOne {
+	_u.mutation.SetDigestID(id)
+	return _u
+}
+
+// SetNillableDigestID sets the "digest" edge to the Digest entity by ID if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableDigestID(id *int) *UserUpdateOne {
+	if id != nil {
+		_u = _u.SetDigestID(*id)
+	}
+	return _u
+}
+
+// SetDigest sets the "digest" edge to the Digest entity.
+func (_u *UserUpdateOne) SetDigest(v *Digest) *UserUpdateOne {
+	return _u.SetDigestID(v.ID)
 }
 
 // Mutation returns the UserMutation object of the builder.
@@ -6564,6 +6684,12 @@ func (_u *UserUpdateOne) ClearMailNote() *UserUpdateOne {
 	return _u
 }
 
+// ClearDigest clears the "digest" edge to the Digest entity.
+func (_u *UserUpdateOne) ClearDigest() *UserUpdateOne {
+	_u.mutation.ClearDigest()
+	return _u
+}
+
 // Where appends a list predicates to the UserUpdate builder.
 func (_u *UserUpdateOne) Where(ps ...predicate.User) *UserUpdateOne {
 	_u.mutation.Where(ps...)
@@ -6825,6 +6951,12 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.NoticeMail(); ok {
 		_spec.SetField(user.FieldNoticeMail, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.DigestMail(); ok {
+		_spec.SetField(user.FieldDigestMail, field.TypeBool, value)
+	}
+	if _u.mutation.DigestMailCleared() {
+		_spec.ClearField(user.FieldDigestMail, field.TypeBool)
 	}
 	if value, ok := _u.mutation.WebauthnID(); ok {
 		_spec.SetField(user.FieldWebauthnID, field.TypeString, value)
@@ -8839,6 +8971,35 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(mailnote.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DigestCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.DigestTable,
+			Columns: []string{user.DigestColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(digest.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DigestIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   user.DigestTable,
+			Columns: []string{user.DigestColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(digest.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

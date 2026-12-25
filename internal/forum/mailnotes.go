@@ -142,10 +142,10 @@ func (s *Service) SetNoticeMail(ctx context.Context, userID int, on bool) error 
 	})
 }
 
-// canMailNote 看能不能给这个人发提醒：他要收、邮箱不是还等着验证的、没有被封、邮箱不是导入时编的。
-func (s *Service) canMailNote(u *ent.User) bool {
+// canMail 看能不能给这个人发提醒和热帖邮件：邮箱不是还等着验证的、没有被封、邮箱不是导入时编的。他要不要收另外看。
+func (s *Service) canMail(u *ent.User) bool {
 	banned := u.BanKind != nil && *u.BanKind == user.BanKindBan && (u.BanUntil == nil || u.BanUntil.After(s.Now()))
-	return u.NoticeMail && !u.Bot && !IsDeleted(u) && !banned && (u.EmailVerified == nil || *u.EmailVerified) && !strings.HasSuffix(u.Email, ".invalid")
+	return !u.Bot && !IsDeleted(u) && !banned && (u.EmailVerified == nil || *u.EmailVerified) && !strings.HasSuffix(u.Email, ".invalid")
 }
 
 // DueMailNotes 返回现在可能要发提醒的人，顺序是打乱的：一天的数量不够分时，不会总是同样几个人先收到。
@@ -199,7 +199,7 @@ func (s *Service) TakeMailNote(ctx context.Context, userID int) (*MailNote, erro
 	if ent.IsNotFound(err) {
 		return nil, nil
 	}
-	if err != nil || !s.canMailNote(u) {
+	if err != nil || !u.NoticeMail || !s.canMail(u) {
 		return nil, err
 	}
 	now := s.Now()
@@ -281,6 +281,17 @@ func (s *Service) TakeMailNote(ctx context.Context, userID int) (*MailNote, erro
 
 // claimMailNote 在发信以前记下来：万一发到一半程序停了，重启以后不会马上又发一封。
 func (s *Service) claimMailNote(ctx context.Context, userID, limit int) error {
+	return s.claimMail(ctx, limit, func(tx *ent.Tx) error {
+		k, err := tx.MailNote.Update().Where(mailnote.UserID(userID)).SetSentAt(s.Now()).Save(ctx)
+		if err != nil || k > 0 {
+			return err
+		}
+		return tx.MailNote.Create().SetUserID(userID).SetSentAt(s.Now()).Exec(ctx)
+	})
+}
+
+// claimMail 给今天发的数量加一，在同一个事务里做 mark。已经有 limit 封了返回 ErrMailNoteLimit。提醒和热帖邮件一起算。
+func (s *Service) claimMail(ctx context.Context, limit int, mark func(tx *ent.Tx) error) error {
 	day := s.day(s.Now())
 	if err := s.tx(ctx, func(tx *ent.Tx) error {
 		used, err := tx.Setting.Query().Where(setting.Key(noteUsedKey)).All(ctx)
@@ -297,11 +308,7 @@ func (s *Service) claimMailNote(ctx context.Context, userID, limit int) error {
 		if err := s.putSetting(ctx, tx, noteUsedKey, day+" "+strconv.Itoa(n+1)); err != nil {
 			return err
 		}
-		k, err := tx.MailNote.Update().Where(mailnote.UserID(userID)).SetSentAt(s.Now()).Save(ctx)
-		if err != nil || k > 0 {
-			return err
-		}
-		return tx.MailNote.Create().SetUserID(userID).SetSentAt(s.Now()).Exec(ctx)
+		return mark(tx)
 	}); err != nil {
 		return err
 	}
@@ -325,38 +332,54 @@ func (s *Service) MailNoteFailed(ctx context.Context, n *MailNote) error {
 
 // ---- 退订链接 ----
 
+// 退订链接能退的两种信。
+const (
+	UnsubNote   = "unsub"  // 提醒邮件
+	UnsubDigest = "digest" // 热帖邮件
+)
+
+const digestMark = "d" // 热帖邮件的退订链接在用户 ID 前面多这个字母
+
 // UnsubToken 是退订链接里的那一段："用户 ID.签名"。签名里带着邮箱：换了邮箱以后，发到旧邮箱的链接就不能用了。
-// 不过期，同一个人每封信里的都一样。
-func (s *Service) UnsubToken(ctx context.Context, u *ent.User) (string, error) {
-	mac, err := s.unsubMAC(ctx, u)
-	return strconv.Itoa(u.ID) + "." + mac, err
+// 不过期，同一个人同一种信里的都一样。
+func (s *Service) UnsubToken(ctx context.Context, u *ent.User, kind string) (string, error) {
+	mac, err := s.unsubMAC(ctx, u, kind)
+	head := strconv.Itoa(u.ID) + "." + mac
+	if kind == UnsubDigest {
+		head = digestMark + head
+	}
+	return head, err
 }
 
-// UserByUnsub 找到退订链接是谁的，链接不对返回 ErrNotFound。
-func (s *Service) UserByUnsub(ctx context.Context, token string) (*ent.User, error) {
+// UserByUnsub 找到退订链接是谁的、退哪一种，链接不对返回 ErrNotFound。
+func (s *Service) UserByUnsub(ctx context.Context, token string) (*ent.User, string, error) {
+	kind := UnsubNote
+	if rest, ok := strings.CutPrefix(token, digestMark); ok {
+		kind, token = UnsubDigest, rest
+	}
 	head, mac, _ := strings.Cut(token, ".")
 	id, err := strconv.Atoi(head)
 	if err != nil || strconv.Itoa(id) != head {
-		return nil, ErrNotFound
+		return nil, "", ErrNotFound
 	}
 	u, err := s.db.User.Get(ctx, id)
 	if ent.IsNotFound(err) || err == nil && IsDeleted(u) {
-		return nil, ErrNotFound
+		return nil, "", ErrNotFound
 	}
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	want, err := s.unsubMAC(ctx, u)
+	want, err := s.unsubMAC(ctx, u, kind)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if !hmac.Equal([]byte(mac), []byte(want)) {
-		return nil, ErrNotFound
+		return nil, "", ErrNotFound
 	}
-	return u, nil
+	return u, kind, nil
 }
 
-func (s *Service) unsubMAC(ctx context.Context, u *ent.User) (string, error) {
+func (s *Service) unsubMAC(ctx context.Context, u *ent.User, kind string) (string, error) {
 	key, err := s.setting(ctx, noteSecretKey)
 	if err != nil {
 		return "", err
@@ -381,6 +404,6 @@ func (s *Service) unsubMAC(ctx context.Context, u *ent.User) (string, error) {
 		s.forgetSetting(noteSecretKey)
 	}
 	h := hmac.New(sha256.New, []byte(key))
-	fmt.Fprintf(h, "unsub\n%d\n%s", u.ID, strings.ToLower(u.Email))
+	fmt.Fprintf(h, "%s\n%d\n%s", kind, u.ID, strings.ToLower(u.Email))
 	return base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:16]), nil
 }

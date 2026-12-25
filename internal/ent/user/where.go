@@ -175,6 +175,11 @@ func NoticeMail(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldNoticeMail, v))
 }
 
+// DigestMail applies equality check predicate on the "digest_mail" field. It's identical to DigestMailEQ.
+func DigestMail(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldDigestMail, v))
+}
+
 // WebauthnID applies equality check predicate on the "webauthn_id" field. It's identical to WebauthnIDEQ.
 func WebauthnID(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldWebauthnID, v))
@@ -1378,6 +1383,26 @@ func NoticeMailEQ(v bool) predicate.User {
 // NoticeMailNEQ applies the NEQ predicate on the "notice_mail" field.
 func NoticeMailNEQ(v bool) predicate.User {
 	return predicate.User(sql.FieldNEQ(FieldNoticeMail, v))
+}
+
+// DigestMailEQ applies the EQ predicate on the "digest_mail" field.
+func DigestMailEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldDigestMail, v))
+}
+
+// DigestMailNEQ applies the NEQ predicate on the "digest_mail" field.
+func DigestMailNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldDigestMail, v))
+}
+
+// DigestMailIsNil applies the IsNil predicate on the "digest_mail" field.
+func DigestMailIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldDigestMail))
+}
+
+// DigestMailNotNil applies the NotNil predicate on the "digest_mail" field.
+func DigestMailNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldDigestMail))
 }
 
 // WebauthnIDEQ applies the EQ predicate on the "webauthn_id" field.
@@ -2657,6 +2682,29 @@ func HasMailNote() predicate.User {
 func HasMailNoteWith(preds ...predicate.MailNote) predicate.User {
 	return predicate.User(func(s *sql.Selector) {
 		step := newMailNoteStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasDigest applies the HasEdge predicate on the "digest" edge.
+func HasDigest() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, DigestTable, DigestColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDigestWith applies the HasEdge predicate on the "digest" edge with a given conditions (other predicates).
+func HasDigestWith(preds ...predicate.Digest) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newDigestStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

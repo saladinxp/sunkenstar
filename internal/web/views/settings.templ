@@ -2,6 +2,7 @@ package views
 
 import (
 	"strconv"
+	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
 
@@ -34,7 +35,7 @@ templ SettingsPage(p Page, d SettingsData) {
 						if d.PushKey != "" {
 							@settingsPush(d)
 						}
-						if d.NoticeMail {
+						if d.NoticeMail || d.DigestDays > 0 {
 							@settingsNotice(p, d)
 						}
 						@settingsPrivacy(p, d)
@@ -184,7 +185,7 @@ templ settingsPrivacy(p Page, d SettingsData) {
 	</section>
 }
 
-// settingsNotice 是"提醒邮件"一节：有人找他、他一直没来看时，要不要发封邮件。
+// settingsNotice 是"提醒邮件"一节：有人找他、他一直没来看时，要不要发封邮件；很久没来时要不要热帖。站长打开了哪种就有哪种。
 templ settingsNotice(p Page, d SettingsData) {
 	<section class="card settings-sec" id="notice">
 		<header class="settings-head">
@@ -192,7 +193,11 @@ templ settingsNotice(p Page, d SettingsData) {
 				@bellIcon(17)
 				{ i18n.T(ctx, "note.heading") }
 			</h2>
-			<p>{ i18n.T(ctx, "note.intro") }</p>
+			if d.NoticeMail {
+				<p>{ i18n.T(ctx, "note.intro") }</p>
+			} else {
+				<p>{ i18n.T(ctx, "digest.intro") }</p>
+			}
 		</header>
 		@settingsMsgs(d, "notice")
 		if p.Unverified {
@@ -202,20 +207,32 @@ templ settingsNotice(p Page, d SettingsData) {
 			</p>
 		}
 		<form method="post" action="/settings/notice" class="dm-pref">
-			<label class="check dm-pref-opt">
-				<input type="radio" name="notice_mail" value="1" checked?={ p.User.NoticeMail }/>
-				<span>
-					<b>{ i18n.T(ctx, "note.on") }</b>
-					<small>{ i18n.T(ctx, "note.on_hint", p.User.Email) }</small>
-				</span>
-			</label>
-			<label class="check dm-pref-opt">
-				<input type="radio" name="notice_mail" value="0" checked?={ !p.User.NoticeMail }/>
-				<span>
-					<b>{ i18n.T(ctx, "note.off") }</b>
-					<small>{ i18n.T(ctx, "note.off_hint") }</small>
-				</span>
-			</label>
+			if d.NoticeMail {
+				<label class="check dm-pref-opt">
+					<input type="radio" name="notice_mail" value="1" checked?={ p.User.NoticeMail }/>
+					<span>
+						<b>{ i18n.T(ctx, "note.on") }</b>
+						<small>{ i18n.T(ctx, "note.on_hint", p.User.Email) }</small>
+					</span>
+				</label>
+				<label class="check dm-pref-opt">
+					<input type="radio" name="notice_mail" value="0" checked?={ !p.User.NoticeMail }/>
+					<span>
+						<b>{ i18n.T(ctx, "note.off") }</b>
+						<small>{ i18n.T(ctx, "note.off_hint") }</small>
+					</span>
+				</label>
+			}
+			if d.DigestDays > 0 {
+				<label class="check dm-pref-opt">
+					<input type="checkbox" name="digest_mail" value="1" checked?={ forum.WantsDigest(p.User) }/>
+					<span>
+						<b>{ i18n.T(ctx, "digest.on") }</b>
+						<small>{ i18n.T(ctx, "digest.on_hint", d.DigestDays, forum.DigestMax) }</small>
+					</span>
+				</label>
+				<input type="hidden" name="digest_mail" value="0"/>
+			}
 			<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
 		</form>
 	</section>

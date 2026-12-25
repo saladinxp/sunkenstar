@@ -60,6 +60,8 @@ func (User) Fields() []ent.Field {
 		field.Bool("dm_open").Default(true),
 		// 要不要提醒邮件：有人回他、@ 他、给他发私信，他一直没来看时发一封。站点在后台打开了才有。
 		field.Bool("notice_mail").Default(true),
+		// 很久没来时要不要热帖邮件。空的是没选过：跟着 notice_mail，以前退订了提醒的人不会收到另一种信。
+		field.Bool("digest_mail").Optional().Nillable(),
 		// webauthn_id 是 Passkey 用的用户句柄：随机 32 字节的 base64url，第一次添加 Passkey 时生成。
 		// 不用数据库 ID，免得通过 Passkey 泄露注册顺序。
 		field.String("webauthn_id").MaxLen(64).Optional().Nillable().Unique(),
@@ -124,6 +126,7 @@ func (User) Edges() []ent.Edge {
 		edge.To("invites", Invite.Type),
 		edge.To("held_posts", HeldPost.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("mail_note", MailNote.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("digest", Digest.Type).Unique().Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

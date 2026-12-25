@@ -42,6 +42,8 @@ type Tx struct {
 	DayStat *DayStatClient
 	// DiceRoll is the client for interacting with the DiceRoll builders.
 	DiceRoll *DiceRollClient
+	// Digest is the client for interacting with the Digest builders.
+	Digest *DigestClient
 	// Draw is the client for interacting with the Draw builders.
 	Draw *DrawClient
 	// DrawWinner is the client for interacting with the DrawWinner builders.
@@ -273,6 +275,7 @@ func (tx *Tx) init() {
 	tx.Conversation = NewConversationClient(tx.config)
 	tx.DayStat = NewDayStatClient(tx.config)
 	tx.DiceRoll = NewDiceRollClient(tx.config)
+	tx.Digest = NewDigestClient(tx.config)
 	tx.Draw = NewDrawClient(tx.config)
 	tx.DrawWinner = NewDrawWinnerClient(tx.config)
 	tx.Emoji = NewEmojiClient(tx.config)

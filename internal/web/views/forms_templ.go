@@ -3364,8 +3364,8 @@ func VerifyConfirmPage(p Page, d VerifyConfirmData) templ.Component {
 	})
 }
 
-// UnsubPage 是提醒邮件的退订页：先问一下，点了按钮才退。done 是已经退了。
-func UnsubPage(p Page, name, action string, done bool) templ.Component {
+// UnsubPage 是提醒邮件（key 是 note）、热帖邮件（digest）的退订页：先问一下，点了按钮才退。done 是已经退了。
+func UnsubPage(p Page, key, name, action string, done bool) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -3399,7 +3399,7 @@ func UnsubPage(p Page, name, action string, done bool) templ.Component {
 				return templ_7745c5c3_Err
 			}
 			var templ_7745c5c3_Var176 string
-			templ_7745c5c3_Var176, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(ctx, "note.off_heading"))
+			templ_7745c5c3_Var176, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(ctx, key+".off_heading"))
 			if templ_7745c5c3_Err != nil {
 				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/views/forms.templ`, Line: 511, Col: 59}
 			}
@@ -3417,7 +3417,7 @@ func UnsubPage(p Page, name, action string, done bool) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var177 string
-				templ_7745c5c3_Var177, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(ctx, "note.off_done", name))
+				templ_7745c5c3_Var177, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(ctx, key+".off_done", name))
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/views/forms.templ`, Line: 513, Col: 62}
 				}
@@ -3448,7 +3448,7 @@ func UnsubPage(p Page, name, action string, done bool) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var179 string
-				templ_7745c5c3_Var179, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(ctx, "note.off_ask", name))
+				templ_7745c5c3_Var179, templ_7745c5c3_Err = templ.JoinStringErrs(i18n.T(ctx, key+".off_ask", name))
 				if templ_7745c5c3_Err != nil {
 					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/views/forms.templ`, Line: 516, Col: 61}
 				}

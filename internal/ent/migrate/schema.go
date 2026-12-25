@@ -554,6 +554,36 @@ var (
 			},
 		},
 	}
+	// DigestsColumns holds the columns for the "digests" table.
+	DigestsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "seen_at", Type: field.TypeTime},
+		{Name: "tried_at", Type: field.TypeTime, Nullable: true},
+		{Name: "times", Type: field.TypeInt, Default: 0},
+		{Name: "skipped", Type: field.TypeBool, Default: false},
+		{Name: "user_id", Type: field.TypeInt, Unique: true},
+	}
+	// DigestsTable holds the schema information for the "digests" table.
+	DigestsTable = &schema.Table{
+		Name:       "digests",
+		Columns:    DigestsColumns,
+		PrimaryKey: []*schema.Column{DigestsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "digests_users_digest",
+				Columns:    []*schema.Column{DigestsColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "digest_seen_at",
+				Unique:  false,
+				Columns: []*schema.Column{DigestsColumns[1]},
+			},
+		},
+	}
 	// DrawsColumns holds the columns for the "draws" table.
 	DrawsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2096,6 +2126,7 @@ var (
 		{Name: "avatar", Type: field.TypeString, Size: 1024, Default: ""},
 		{Name: "dm_open", Type: field.TypeBool, Default: true},
 		{Name: "notice_mail", Type: field.TypeBool, Default: true},
+		{Name: "digest_mail", Type: field.TypeBool, Nullable: true},
 		{Name: "webauthn_id", Type: field.TypeString, Unique: true, Nullable: true, Size: 64},
 		{Name: "mod_boards", Type: field.TypeString, Size: 1000, Default: ""},
 		{Name: "invite_id", Type: field.TypeInt, Nullable: true},
@@ -2111,12 +2142,12 @@ var (
 			{
 				Name:    "user_invite_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[29]},
+				Columns: []*schema.Column{UsersColumns[30]},
 			},
 			{
 				Name:    "user_mod_boards",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[28]},
+				Columns: []*schema.Column{UsersColumns[29]},
 			},
 			{
 				Name:    "user_created_at",
@@ -2350,6 +2381,7 @@ var (
 		ConversationsTable,
 		DayStatsTable,
 		DiceRollsTable,
+		DigestsTable,
 		DrawsTable,
 		DrawWinnersTable,
 		EmojisTable,
@@ -2422,6 +2454,7 @@ func init() {
 	ConversationsTable.ForeignKeys[0].RefTable = UsersTable
 	ConversationsTable.ForeignKeys[1].RefTable = UsersTable
 	DiceRollsTable.ForeignKeys[0].RefTable = PostsTable
+	DigestsTable.ForeignKeys[0].RefTable = UsersTable
 	DrawsTable.ForeignKeys[0].RefTable = ThreadsTable
 	DrawsTable.ForeignKeys[1].RefTable = UsersTable
 	DrawWinnersTable.ForeignKeys[0].RefTable = DrawsTable

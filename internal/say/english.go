@@ -950,6 +950,8 @@ var english = map[string]string{
 	"今天的提醒邮件发完了": "Today's limit for notification emails is reached",
 	"发邮件失败":      "Sending an email failed",
 	"发了提醒邮件":     "Notification email sent",
+	"发了热帖邮件":     "Busy-thread emails sent",
+	"退订了热帖邮件":    "Unsubscribed from busy-thread emails",
 	"退订了提醒邮件":    "Unsubscribed from notification emails",
 	"管理员改了提醒邮件":  "An admin changed the notification emails",
 

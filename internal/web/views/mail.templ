@@ -1,6 +1,9 @@
 package views
 
-import "sunkenstar/internal/i18n"
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
 
 // MailAdminPage 是后台的"邮件"：选一家、填邮箱和授权码，试着发一封，发出去了就存下来，马上生效。
 templ MailAdminPage(p Page, d MailData) {
@@ -103,13 +106,27 @@ templ mailNotes(d MailData) {
 				<span class="hint">{ i18n.T(ctx, "note.admin_rules") }</span>
 			</span>
 		</label>
+		<label class="check mail-verify">
+			<input type="checkbox" name="digest" value="1" checked?={ d.Notes.Digest > 0 }/>
+			<span>
+				<b>{ i18n.T(ctx, "digest.admin_on") }</b>
+				<span class="hint">{ i18n.T(ctx, "digest.admin_rules", forum.DigestMax) }</span>
+			</span>
+		</label>
 		<div class="note-limit">
+			@field("digest-days", i18n.T(ctx, "digest.admin_days"), "", "") {
+				<select id="digest-days" name="days">
+					for _, n := range forum.DigestChoices {
+						<option value={ itoa(n) } selected?={ n == d.Notes.days() }>{ i18n.T(ctx, "digest.days", n) }</option>
+					}
+				</select>
+			}
 			@field("note-limit", i18n.T(ctx, "note.admin_limit"), i18n.T(ctx, "note.admin_limit_hint"), noteErr(ctx, d.NotesErr)) {
 				<input id="note-limit" name="limit" type="text" inputmode="numeric" value={ d.Notes.limit() } maxlength="6" autocomplete="off"/>
 			}
 		</div>
 		<div class="form-actions">
-			if d.Notes.On {
+			if d.Notes.On || d.Notes.Digest > 0 {
 				<p class="hint">{ i18n.T(ctx, "note.admin_used", d.Notes.Used, d.Notes.Limit) }</p>
 			}
 			<span class="mail-btns">

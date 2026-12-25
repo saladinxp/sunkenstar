@@ -25,6 +25,7 @@ import (
 	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/daystat"
 	"sunkenstar/internal/ent/diceroll"
+	"sunkenstar/internal/ent/digest"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/emoji"
@@ -110,6 +111,8 @@ type Client struct {
 	DayStat *DayStatClient
 	// DiceRoll is the client for interacting with the DiceRoll builders.
 	DiceRoll *DiceRollClient
+	// Digest is the client for interacting with the Digest builders.
+	Digest *DigestClient
 	// Draw is the client for interacting with the Draw builders.
 	Draw *DrawClient
 	// DrawWinner is the client for interacting with the DrawWinner builders.
@@ -221,6 +224,7 @@ func (c *Client) init() {
 	c.Conversation = NewConversationClient(c.config)
 	c.DayStat = NewDayStatClient(c.config)
 	c.DiceRoll = NewDiceRollClient(c.config)
+	c.Digest = NewDigestClient(c.config)
 	c.Draw = NewDrawClient(c.config)
 	c.DrawWinner = NewDrawWinnerClient(c.config)
 	c.Emoji = NewEmojiClient(c.config)
@@ -370,6 +374,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		Conversation: NewConversationClient(cfg),
 		DayStat:      NewDayStatClient(cfg),
 		DiceRoll:     NewDiceRollClient(cfg),
+		Digest:       NewDigestClient(cfg),
 		Draw:         NewDrawClient(cfg),
 		DrawWinner:   NewDrawWinnerClient(cfg),
 		Emoji:        NewEmojiClient(cfg),
@@ -446,6 +451,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		Conversation: NewConversationClient(cfg),
 		DayStat:      NewDayStatClient(cfg),
 		DiceRoll:     NewDiceRollClient(cfg),
+		Digest:       NewDigestClient(cfg),
 		Draw:         NewDrawClient(cfg),
 		DrawWinner:   NewDrawWinnerClient(cfg),
 		Emoji:        NewEmojiClient(cfg),
@@ -520,10 +526,10 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AICheck, c.APIToken, c.AnonAlias, c.Attachment, c.Block, c.Board, c.Bookmark,
 		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
-		c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow,
-		c.HeldPost, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
-		c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
+		c.DiceRoll, c.Digest, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog,
+		c.Follow, c.HeldPost, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message,
+		c.ModLog, c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote,
+		c.Post, c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.SiteBadge, c.Thread, c.ThreadRead, c.ThreadView,
 		c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
 		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
@@ -538,10 +544,10 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AICheck, c.APIToken, c.AnonAlias, c.Attachment, c.Block, c.Board, c.Bookmark,
 		c.ChangeLog, c.Checkin, c.CoinLog, c.Comment, c.Conversation, c.DayStat,
-		c.DiceRoll, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow,
-		c.HeldPost, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
-		c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
-		c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
+		c.DiceRoll, c.Digest, c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog,
+		c.Follow, c.HeldPost, c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message,
+		c.ModLog, c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote,
+		c.Post, c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
 		c.Session, c.Setting, c.SiteBadge, c.Thread, c.ThreadRead, c.ThreadView,
 		c.ThreadWatch, c.Tip, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
 		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
@@ -581,6 +587,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.DayStat.mutate(ctx, m)
 	case *DiceRollMutation:
 		return c.DiceRoll.mutate(ctx, m)
+	case *DigestMutation:
+		return c.Digest.mutate(ctx, m)
 	case *DrawMutation:
 		return c.Draw.mutate(ctx, m)
 	case *DrawWinnerMutation:
@@ -2883,6 +2891,155 @@ func (c *DiceRollClient) mutate(ctx context.Context, m *DiceRollMutation) (Value
 		return (&DiceRollDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown DiceRoll mutation op: %q", m.Op())
+	}
+}
+
+// DigestClient is a client for the Digest schema.
+type DigestClient struct {
+	config
+}
+
+// NewDigestClient returns a client for the Digest from the given config.
+func NewDigestClient(c config) *DigestClient {
+	return &DigestClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `digest.Hooks(f(g(h())))`.
+func (c *DigestClient) Use(hooks ...Hook) {
+	c.hooks.Digest = append(c.hooks.Digest, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `digest.Intercept(f(g(h())))`.
+func (c *DigestClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Digest = append(c.inters.Digest, interceptors...)
+}
+
+// Create returns a builder for creating a Digest entity.
+func (c *DigestClient) Create() *DigestCreate {
+	mutation := newDigestMutation(c.config, OpCreate)
+	return &DigestCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Digest entities.
+func (c *DigestClient) CreateBulk(builders ...*DigestCreate) *DigestCreateBulk {
+	return &DigestCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DigestClient) MapCreateBulk(slice any, setFunc func(*DigestCreate, int)) *DigestCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DigestCreateBulk{err: fmt.Errorf("calling to DigestClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DigestCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DigestCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Digest.
+func (c *DigestClient) Update() *DigestUpdate {
+	mutation := newDigestMutation(c.config, OpUpdate)
+	return &DigestUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DigestClient) UpdateOne(_m *Digest) *DigestUpdateOne {
+	mutation := newDigestMutation(c.config, OpUpdateOne, withDigest(_m))
+	return &DigestUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DigestClient) UpdateOneID(id int) *DigestUpdateOne {
+	mutation := newDigestMutation(c.config, OpUpdateOne, withDigestID(id))
+	return &DigestUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Digest.
+func (c *DigestClient) Delete() *DigestDelete {
+	mutation := newDigestMutation(c.config, OpDelete)
+	return &DigestDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DigestClient) DeleteOne(_m *Digest) *DigestDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DigestClient) DeleteOneID(id int) *DigestDeleteOne {
+	builder := c.Delete().Where(digest.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DigestDeleteOne{builder}
+}
+
+// Query returns a query builder for Digest.
+func (c *DigestClient) Query() *DigestQuery {
+	return &DigestQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDigest},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Digest entity by its id.
+func (c *DigestClient) Get(ctx context.Context, id int) (*Digest, error) {
+	return c.Query().Where(digest.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DigestClient) GetX(ctx context.Context, id int) *Digest {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a Digest.
+func (c *DigestClient) QueryUser(_m *Digest) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(digest.Table, digest.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, digest.UserTable, digest.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DigestClient) Hooks() []Hook {
+	return c.hooks.Digest
+}
+
+// Interceptors returns the client interceptors.
+func (c *DigestClient) Interceptors() []Interceptor {
+	return c.inters.Digest
+}
+
+func (c *DigestClient) mutate(ctx context.Context, m *DigestMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DigestCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DigestUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DigestUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DigestDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Digest mutation op: %q", m.Op())
 	}
 }
 
@@ -9782,6 +9939,22 @@ func (c *UserClient) QueryMailNote(_m *User) *MailNoteQuery {
 	return query
 }
 
+// QueryDigest queries the digest edge of a User.
+func (c *UserClient) QueryDigest(_m *User) *DigestQuery {
+	query := (&DigestClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(digest.Table, digest.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, user.DigestTable, user.DigestColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
 	return c.hooks.User
@@ -10785,23 +10958,23 @@ func (c *WagerOptionClient) mutate(ctx context.Context, m *WagerOptionMutation) 
 type (
 	hooks struct {
 		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
-		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner,
-		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard,
-		MailNote, Message, ModLog, Notification, Passkey, Pic, Poll, PollOption,
-		PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage, Section,
-		Session, Setting, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
-		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
-		WagerOption []ent.Hook
+		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Digest, Draw,
+		DrawWinner, Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite,
+		LinkCard, MailNote, Message, ModLog, Notification, Passkey, Pic, Poll,
+		PollOption, PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage,
+		Section, Session, Setting, SiteBadge, Thread, ThreadRead, ThreadView,
+		ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken,
+		Wager, WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
 		AICheck, APIToken, AnonAlias, Attachment, Block, Board, Bookmark, ChangeLog,
-		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Draw, DrawWinner,
-		Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard,
-		MailNote, Message, ModLog, Notification, Passkey, Pic, Poll, PollOption,
-		PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage, Section,
-		Session, Setting, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
-		TwoFactor, Upload, User, UserBadge, UserFrame, UserToken, Wager, WagerBet,
-		WagerOption []ent.Interceptor
+		Checkin, CoinLog, Comment, Conversation, DayStat, DiceRoll, Digest, Draw,
+		DrawWinner, Emoji, EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite,
+		LinkCard, MailNote, Message, ModLog, Notification, Passkey, Pic, Poll,
+		PollOption, PollVote, Post, PostRevision, PushSub, Reaction, Report, Salvage,
+		Section, Session, Setting, SiteBadge, Thread, ThreadRead, ThreadView,
+		ThreadWatch, Tip, TwoFactor, Upload, User, UserBadge, UserFrame, UserToken,
+		Wager, WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

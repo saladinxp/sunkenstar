@@ -21,6 +21,7 @@ import (
 	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/daystat"
 	"sunkenstar/internal/ent/diceroll"
+	"sunkenstar/internal/ent/digest"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/emoji"
@@ -143,6 +144,7 @@ func checkColumn(t, c string) error {
 			conversation.Table: conversation.ValidColumn,
 			daystat.Table:      daystat.ValidColumn,
 			diceroll.Table:     diceroll.ValidColumn,
+			digest.Table:       digest.ValidColumn,
 			draw.Table:         draw.ValidColumn,
 			drawwinner.Table:   drawwinner.ValidColumn,
 			emoji.Table:        emoji.ValidColumn,

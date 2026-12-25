@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/coinlog"
+	"sunkenstar/internal/ent/digest"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/heldpost"
@@ -130,6 +131,7 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			func() (int, error) { return tx.UserFrame.Delete().Where(userframe.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.HeldPost.Delete().Where(heldpost.AuthorID(id)).Exec(ctx) },
 			func() (int, error) { return tx.MailNote.Delete().Where(mailnote.UserID(id)).Exec(ctx) },
+			func() (int, error) { return tx.Digest.Delete().Where(digest.UserID(id)).Exec(ctx) },
 		}
 		for _, del := range dels {
 			if _, err := del(); err != nil {
@@ -165,6 +167,7 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			SetCheckinTotal(0).
 			SetDmOpen(false).
 			SetNoticeMail(false).
+			ClearDigestMail().
 			SetDeletedAt(now).
 			SetUpdatedAt(now).
 			Exec(ctx)

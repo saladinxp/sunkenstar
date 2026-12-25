@@ -4647,6 +4647,7 @@ a.post-edited:hover { color: var(--accent); }
 .mail-login { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
 .mail-server input, #mail-user, #mail-pass, #mail-from { font-family: var(--mono); font-size: 13.5px; }
 .mail-verify { align-items: flex-start; margin: 2px 0 0; color: var(--ink); }
+.mail-verify + .mail-verify { margin-top: 10px; }
 .mail-verify input { margin-top: 3px; }
 .mail-verify > span { display: flex; flex-direction: column; gap: 3px; }
 .mail-verify b { font-weight: 600; }

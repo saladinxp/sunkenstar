@@ -48,6 +48,9 @@ type DayStat func(*sql.Selector)
 // DiceRoll is the predicate function for diceroll builders.
 type DiceRoll func(*sql.Selector)
 
+// Digest is the predicate function for digest builders.
+type Digest func(*sql.Selector)
+
 // Draw is the predicate function for draw builders.
 type Draw func(*sql.Selector)
 

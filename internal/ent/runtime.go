@@ -17,6 +17,7 @@ import (
 	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/daystat"
 	"sunkenstar/internal/ent/diceroll"
+	"sunkenstar/internal/ent/digest"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/emoji"
@@ -596,6 +597,16 @@ func init() {
 	dicerollDescCreatedAt := dicerollFields[4].Descriptor()
 	// diceroll.DefaultCreatedAt holds the default value on creation for the created_at field.
 	diceroll.DefaultCreatedAt = dicerollDescCreatedAt.Default.(func() time.Time)
+	digestFields := schema.Digest{}.Fields()
+	_ = digestFields
+	// digestDescTimes is the schema descriptor for times field.
+	digestDescTimes := digestFields[3].Descriptor()
+	// digest.DefaultTimes holds the default value on creation for the times field.
+	digest.DefaultTimes = digestDescTimes.Default.(int)
+	// digestDescSkipped is the schema descriptor for skipped field.
+	digestDescSkipped := digestFields[4].Descriptor()
+	// digest.DefaultSkipped holds the default value on creation for the skipped field.
+	digest.DefaultSkipped = digestDescSkipped.Default.(bool)
 	drawFields := schema.Draw{}.Fields()
 	_ = drawFields
 	// drawDescCount is the schema descriptor for count field.
@@ -1859,17 +1870,17 @@ func init() {
 	// user.DefaultNoticeMail holds the default value on creation for the notice_mail field.
 	user.DefaultNoticeMail = userDescNoticeMail.Default.(bool)
 	// userDescWebauthnID is the schema descriptor for webauthn_id field.
-	userDescWebauthnID := userFields[24].Descriptor()
+	userDescWebauthnID := userFields[25].Descriptor()
 	// user.WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	user.WebauthnIDValidator = userDescWebauthnID.Validators[0].(func(string) error)
 	// userDescModBoards is the schema descriptor for mod_boards field.
-	userDescModBoards := userFields[25].Descriptor()
+	userDescModBoards := userFields[26].Descriptor()
 	// user.DefaultModBoards holds the default value on creation for the mod_boards field.
 	user.DefaultModBoards = userDescModBoards.Default.(string)
 	// user.ModBoardsValidator is a validator for the "mod_boards" field. It is called by the builders before save.
 	user.ModBoardsValidator = userDescModBoards.Validators[0].(func(string) error)
 	// userDescBot is the schema descriptor for bot field.
-	userDescBot := userFields[27].Descriptor()
+	userDescBot := userFields[28].Descriptor()
 	// user.DefaultBot holds the default value on creation for the bot field.
 	user.DefaultBot = userDescBot.Default.(bool)
 	userbadgeFields := schema.UserBadge{}.Fields()

@@ -20,6 +20,7 @@ import (
 	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/daystat"
 	"sunkenstar/internal/ent/diceroll"
+	"sunkenstar/internal/ent/digest"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/emoji"
@@ -94,6 +95,7 @@ const (
 	TypeConversation = "Conversation"
 	TypeDayStat      = "DayStat"
 	TypeDiceRoll     = "DiceRoll"
+	TypeDigest       = "Digest"
 	TypeDraw         = "Draw"
 	TypeDrawWinner   = "DrawWinner"
 	TypeEmoji        = "Emoji"
@@ -12779,6 +12781,660 @@ func (m *DiceRollMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown DiceRoll edge %s", name)
+}
+
+// DigestMutation represents an operation that mutates the Digest nodes in the graph.
+type DigestMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	seen_at       *time.Time
+	tried_at      *time.Time
+	times         *int
+	addtimes      *int
+	skipped       *bool
+	clearedFields map[string]struct{}
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*Digest, error)
+	predicates    []predicate.Digest
+}
+
+var _ ent.Mutation = (*DigestMutation)(nil)
+
+// digestOption allows management of the mutation configuration using functional options.
+type digestOption func(*DigestMutation)
+
+// newDigestMutation creates new mutation for the Digest entity.
+func newDigestMutation(c config, op Op, opts ...digestOption) *DigestMutation {
+	m := &DigestMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDigest,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDigestID sets the ID field of the mutation.
+func withDigestID(id int) digestOption {
+	return func(m *DigestMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Digest
+		)
+		m.oldValue = func(ctx context.Context) (*Digest, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Digest.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDigest sets the old Digest of the mutation.
+func withDigest(node *Digest) digestOption {
+	return func(m *DigestMutation) {
+		m.oldValue = func(context.Context) (*Digest, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DigestMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DigestMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DigestMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DigestMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Digest.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *DigestMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *DigestMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the Digest entity.
+// If the Digest object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DigestMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *DigestMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetSeenAt sets the "seen_at" field.
+func (m *DigestMutation) SetSeenAt(t time.Time) {
+	m.seen_at = &t
+}
+
+// SeenAt returns the value of the "seen_at" field in the mutation.
+func (m *DigestMutation) SeenAt() (r time.Time, exists bool) {
+	v := m.seen_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSeenAt returns the old "seen_at" field's value of the Digest entity.
+// If the Digest object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DigestMutation) OldSeenAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSeenAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSeenAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSeenAt: %w", err)
+	}
+	return oldValue.SeenAt, nil
+}
+
+// ResetSeenAt resets all changes to the "seen_at" field.
+func (m *DigestMutation) ResetSeenAt() {
+	m.seen_at = nil
+}
+
+// SetTriedAt sets the "tried_at" field.
+func (m *DigestMutation) SetTriedAt(t time.Time) {
+	m.tried_at = &t
+}
+
+// TriedAt returns the value of the "tried_at" field in the mutation.
+func (m *DigestMutation) TriedAt() (r time.Time, exists bool) {
+	v := m.tried_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTriedAt returns the old "tried_at" field's value of the Digest entity.
+// If the Digest object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DigestMutation) OldTriedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTriedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTriedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTriedAt: %w", err)
+	}
+	return oldValue.TriedAt, nil
+}
+
+// ClearTriedAt clears the value of the "tried_at" field.
+func (m *DigestMutation) ClearTriedAt() {
+	m.tried_at = nil
+	m.clearedFields[digest.FieldTriedAt] = struct{}{}
+}
+
+// TriedAtCleared returns if the "tried_at" field was cleared in this mutation.
+func (m *DigestMutation) TriedAtCleared() bool {
+	_, ok := m.clearedFields[digest.FieldTriedAt]
+	return ok
+}
+
+// ResetTriedAt resets all changes to the "tried_at" field.
+func (m *DigestMutation) ResetTriedAt() {
+	m.tried_at = nil
+	delete(m.clearedFields, digest.FieldTriedAt)
+}
+
+// SetTimes sets the "times" field.
+func (m *DigestMutation) SetTimes(i int) {
+	m.times = &i
+	m.addtimes = nil
+}
+
+// Times returns the value of the "times" field in the mutation.
+func (m *DigestMutation) Times() (r int, exists bool) {
+	v := m.times
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTimes returns the old "times" field's value of the Digest entity.
+// If the Digest object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DigestMutation) OldTimes(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTimes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTimes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTimes: %w", err)
+	}
+	return oldValue.Times, nil
+}
+
+// AddTimes adds i to the "times" field.
+func (m *DigestMutation) AddTimes(i int) {
+	if m.addtimes != nil {
+		*m.addtimes += i
+	} else {
+		m.addtimes = &i
+	}
+}
+
+// AddedTimes returns the value that was added to the "times" field in this mutation.
+func (m *DigestMutation) AddedTimes() (r int, exists bool) {
+	v := m.addtimes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTimes resets all changes to the "times" field.
+func (m *DigestMutation) ResetTimes() {
+	m.times = nil
+	m.addtimes = nil
+}
+
+// SetSkipped sets the "skipped" field.
+func (m *DigestMutation) SetSkipped(b bool) {
+	m.skipped = &b
+}
+
+// Skipped returns the value of the "skipped" field in the mutation.
+func (m *DigestMutation) Skipped() (r bool, exists bool) {
+	v := m.skipped
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSkipped returns the old "skipped" field's value of the Digest entity.
+// If the Digest object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DigestMutation) OldSkipped(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSkipped is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSkipped requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSkipped: %w", err)
+	}
+	return oldValue.Skipped, nil
+}
+
+// ResetSkipped resets all changes to the "skipped" field.
+func (m *DigestMutation) ResetSkipped() {
+	m.skipped = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *DigestMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[digest.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *DigestMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *DigestMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *DigestMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the DigestMutation builder.
+func (m *DigestMutation) Where(ps ...predicate.Digest) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DigestMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DigestMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Digest, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DigestMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DigestMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Digest).
+func (m *DigestMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DigestMutation) Fields() []string {
+	fields := make([]string, 0, 5)
+	if m.user != nil {
+		fields = append(fields, digest.FieldUserID)
+	}
+	if m.seen_at != nil {
+		fields = append(fields, digest.FieldSeenAt)
+	}
+	if m.tried_at != nil {
+		fields = append(fields, digest.FieldTriedAt)
+	}
+	if m.times != nil {
+		fields = append(fields, digest.FieldTimes)
+	}
+	if m.skipped != nil {
+		fields = append(fields, digest.FieldSkipped)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DigestMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case digest.FieldUserID:
+		return m.UserID()
+	case digest.FieldSeenAt:
+		return m.SeenAt()
+	case digest.FieldTriedAt:
+		return m.TriedAt()
+	case digest.FieldTimes:
+		return m.Times()
+	case digest.FieldSkipped:
+		return m.Skipped()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DigestMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case digest.FieldUserID:
+		return m.OldUserID(ctx)
+	case digest.FieldSeenAt:
+		return m.OldSeenAt(ctx)
+	case digest.FieldTriedAt:
+		return m.OldTriedAt(ctx)
+	case digest.FieldTimes:
+		return m.OldTimes(ctx)
+	case digest.FieldSkipped:
+		return m.OldSkipped(ctx)
+	}
+	return nil, fmt.Errorf("unknown Digest field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DigestMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case digest.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case digest.FieldSeenAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSeenAt(v)
+		return nil
+	case digest.FieldTriedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTriedAt(v)
+		return nil
+	case digest.FieldTimes:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTimes(v)
+		return nil
+	case digest.FieldSkipped:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSkipped(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Digest field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DigestMutation) AddedFields() []string {
+	var fields []string
+	if m.addtimes != nil {
+		fields = append(fields, digest.FieldTimes)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DigestMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case digest.FieldTimes:
+		return m.AddedTimes()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DigestMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case digest.FieldTimes:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTimes(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Digest numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DigestMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(digest.FieldTriedAt) {
+		fields = append(fields, digest.FieldTriedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DigestMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DigestMutation) ClearField(name string) error {
+	switch name {
+	case digest.FieldTriedAt:
+		m.ClearTriedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Digest nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DigestMutation) ResetField(name string) error {
+	switch name {
+	case digest.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case digest.FieldSeenAt:
+		m.ResetSeenAt()
+		return nil
+	case digest.FieldTriedAt:
+		m.ResetTriedAt()
+		return nil
+	case digest.FieldTimes:
+		m.ResetTimes()
+		return nil
+	case digest.FieldSkipped:
+		m.ResetSkipped()
+		return nil
+	}
+	return fmt.Errorf("unknown Digest field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DigestMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.user != nil {
+		edges = append(edges, digest.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DigestMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case digest.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DigestMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DigestMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DigestMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareduser {
+		edges = append(edges, digest.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DigestMutation) EdgeCleared(name string) bool {
+	switch name {
+	case digest.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DigestMutation) ClearEdge(name string) error {
+	switch name {
+	case digest.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown Digest unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DigestMutation) ResetEdge(name string) error {
+	switch name {
+	case digest.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown Digest edge %s", name)
 }
 
 // DrawMutation represents an operation that mutates the Draw nodes in the graph.
@@ -45657,6 +46313,7 @@ type UserMutation struct {
 	avatar                     *string
 	dm_open                    *bool
 	notice_mail                *bool
+	digest_mail                *bool
 	webauthn_id                *string
 	mod_boards                 *string
 	invite_id                  *int
@@ -45797,6 +46454,8 @@ type UserMutation struct {
 	clearedheld_posts          bool
 	mail_note                  *int
 	clearedmail_note           bool
+	digest                     *int
+	cleareddigest              bool
 	done                       bool
 	oldValue                   func(context.Context) (*User, error)
 	predicates                 []predicate.User
@@ -47020,6 +47679,55 @@ func (m *UserMutation) OldNoticeMail(ctx context.Context) (v bool, err error) {
 // ResetNoticeMail resets all changes to the "notice_mail" field.
 func (m *UserMutation) ResetNoticeMail() {
 	m.notice_mail = nil
+}
+
+// SetDigestMail sets the "digest_mail" field.
+func (m *UserMutation) SetDigestMail(b bool) {
+	m.digest_mail = &b
+}
+
+// DigestMail returns the value of the "digest_mail" field in the mutation.
+func (m *UserMutation) DigestMail() (r bool, exists bool) {
+	v := m.digest_mail
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDigestMail returns the old "digest_mail" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldDigestMail(ctx context.Context) (v *bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDigestMail is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDigestMail requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDigestMail: %w", err)
+	}
+	return oldValue.DigestMail, nil
+}
+
+// ClearDigestMail clears the value of the "digest_mail" field.
+func (m *UserMutation) ClearDigestMail() {
+	m.digest_mail = nil
+	m.clearedFields[user.FieldDigestMail] = struct{}{}
+}
+
+// DigestMailCleared returns if the "digest_mail" field was cleared in this mutation.
+func (m *UserMutation) DigestMailCleared() bool {
+	_, ok := m.clearedFields[user.FieldDigestMail]
+	return ok
+}
+
+// ResetDigestMail resets all changes to the "digest_mail" field.
+func (m *UserMutation) ResetDigestMail() {
+	m.digest_mail = nil
+	delete(m.clearedFields, user.FieldDigestMail)
 }
 
 // SetWebauthnID sets the "webauthn_id" field.
@@ -49662,6 +50370,45 @@ func (m *UserMutation) ResetMailNote() {
 	m.clearedmail_note = false
 }
 
+// SetDigestID sets the "digest" edge to the Digest entity by id.
+func (m *UserMutation) SetDigestID(id int) {
+	m.digest = &id
+}
+
+// ClearDigest clears the "digest" edge to the Digest entity.
+func (m *UserMutation) ClearDigest() {
+	m.cleareddigest = true
+}
+
+// DigestCleared reports if the "digest" edge to the Digest entity was cleared.
+func (m *UserMutation) DigestCleared() bool {
+	return m.cleareddigest
+}
+
+// DigestID returns the "digest" edge ID in the mutation.
+func (m *UserMutation) DigestID() (id int, exists bool) {
+	if m.digest != nil {
+		return *m.digest, true
+	}
+	return
+}
+
+// DigestIDs returns the "digest" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DigestID instead. It exists only for internal usage by the builders.
+func (m *UserMutation) DigestIDs() (ids []int) {
+	if id := m.digest; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDigest resets all changes to the "digest" edge.
+func (m *UserMutation) ResetDigest() {
+	m.digest = nil
+	m.cleareddigest = false
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -49696,7 +50443,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 31)
+	fields := make([]string, 0, 32)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -49775,6 +50522,9 @@ func (m *UserMutation) Fields() []string {
 	if m.notice_mail != nil {
 		fields = append(fields, user.FieldNoticeMail)
 	}
+	if m.digest_mail != nil {
+		fields = append(fields, user.FieldDigestMail)
+	}
 	if m.webauthn_id != nil {
 		fields = append(fields, user.FieldWebauthnID)
 	}
@@ -49850,6 +50600,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.DmOpen()
 	case user.FieldNoticeMail:
 		return m.NoticeMail()
+	case user.FieldDigestMail:
+		return m.DigestMail()
 	case user.FieldWebauthnID:
 		return m.WebauthnID()
 	case user.FieldModBoards:
@@ -49921,6 +50673,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldDmOpen(ctx)
 	case user.FieldNoticeMail:
 		return m.OldNoticeMail(ctx)
+	case user.FieldDigestMail:
+		return m.OldDigestMail(ctx)
 	case user.FieldWebauthnID:
 		return m.OldWebauthnID(ctx)
 	case user.FieldModBoards:
@@ -50122,6 +50876,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetNoticeMail(v)
 		return nil
+	case user.FieldDigestMail:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDigestMail(v)
+		return nil
 	case user.FieldWebauthnID:
 		v, ok := value.(string)
 		if !ok {
@@ -50289,6 +51050,9 @@ func (m *UserMutation) ClearedFields() []string {
 	if m.FieldCleared(user.FieldEmailVerified) {
 		fields = append(fields, user.FieldEmailVerified)
 	}
+	if m.FieldCleared(user.FieldDigestMail) {
+		fields = append(fields, user.FieldDigestMail)
+	}
 	if m.FieldCleared(user.FieldWebauthnID) {
 		fields = append(fields, user.FieldWebauthnID)
 	}
@@ -50326,6 +51090,9 @@ func (m *UserMutation) ClearField(name string) error {
 		return nil
 	case user.FieldEmailVerified:
 		m.ClearEmailVerified()
+		return nil
+	case user.FieldDigestMail:
+		m.ClearDigestMail()
 		return nil
 	case user.FieldWebauthnID:
 		m.ClearWebauthnID()
@@ -50422,6 +51189,9 @@ func (m *UserMutation) ResetField(name string) error {
 	case user.FieldNoticeMail:
 		m.ResetNoticeMail()
 		return nil
+	case user.FieldDigestMail:
+		m.ResetDigestMail()
+		return nil
 	case user.FieldWebauthnID:
 		m.ResetWebauthnID()
 		return nil
@@ -50443,7 +51213,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 45)
+	edges := make([]string, 0, 46)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -50578,6 +51348,9 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.mail_note != nil {
 		edges = append(edges, user.EdgeMailNote)
+	}
+	if m.digest != nil {
+		edges = append(edges, user.EdgeDigest)
 	}
 	return edges
 }
@@ -50852,13 +51625,17 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 		if id := m.mail_note; id != nil {
 			return []ent.Value{*id}
 		}
+	case user.EdgeDigest:
+		if id := m.digest; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 45)
+	edges := make([]string, 0, 46)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -51259,7 +52036,7 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 45)
+	edges := make([]string, 0, 46)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -51395,6 +52172,9 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.clearedmail_note {
 		edges = append(edges, user.EdgeMailNote)
 	}
+	if m.cleareddigest {
+		edges = append(edges, user.EdgeDigest)
+	}
 	return edges
 }
 
@@ -51492,6 +52272,8 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedheld_posts
 	case user.EdgeMailNote:
 		return m.clearedmail_note
+	case user.EdgeDigest:
+		return m.cleareddigest
 	}
 	return false
 }
@@ -51505,6 +52287,9 @@ func (m *UserMutation) ClearEdge(name string) error {
 		return nil
 	case user.EdgeMailNote:
 		m.ClearMailNote()
+		return nil
+	case user.EdgeDigest:
+		m.ClearDigest()
 		return nil
 	}
 	return fmt.Errorf("unknown User unique edge %s", name)
@@ -51648,6 +52433,9 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeMailNote:
 		m.ResetMailNote()
+		return nil
+	case user.EdgeDigest:
+		m.ResetDigest()
 		return nil
 	}
 	return fmt.Errorf("unknown User edge %s", name)

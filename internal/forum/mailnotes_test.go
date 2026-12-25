@@ -316,30 +316,30 @@ func TestUnsubToken(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		r := newNoteRig(t, s)
 		ctx := context.Background()
-		tok, err := r.s.UnsubToken(ctx, r.cat)
+		tok, err := r.s.UnsubToken(ctx, r.cat, forum.UnsubNote)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if u, err := r.s.UserByUnsub(ctx, tok); err != nil || u.ID != r.cat.ID {
+		if u, kind, err := r.s.UserByUnsub(ctx, tok); err != nil || u.ID != r.cat.ID || kind != forum.UnsubNote {
 			t.Fatalf("%v %v", u, err)
 		}
-		if again, _ := r.s.UnsubToken(ctx, r.cat); again != tok {
+		if again, _ := r.s.UnsubToken(ctx, r.cat, forum.UnsubNote); again != tok {
 			t.Fatal("同一个人的链接应该一直一样")
 		}
 		_, mac, _ := strings.Cut(tok, ".")
-		dog, _ := r.s.UnsubToken(ctx, r.dog)
+		dog, _ := r.s.UnsubToken(ctx, r.dog, forum.UnsubNote)
 		for _, bad := range []string{"", ".", mac, "1." + mac, "0" + tok, tok + "x", "99999." + mac, strings.SplitN(dog, ".", 2)[0] + "." + mac} {
 			if bad == tok {
 				continue
 			}
-			if _, err := r.s.UserByUnsub(ctx, bad); !errors.Is(err, forum.ErrNotFound) {
+			if _, _, err := r.s.UserByUnsub(ctx, bad); !errors.Is(err, forum.ErrNotFound) {
 				t.Errorf("%q 应该不能用：%v", bad, err)
 			}
 		}
 		if err := r.s.DB().User.UpdateOne(r.cat).SetEmail("new@example.com").Exec(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := r.s.UserByUnsub(ctx, tok); !errors.Is(err, forum.ErrNotFound) {
+		if _, _, err := r.s.UserByUnsub(ctx, tok); !errors.Is(err, forum.ErrNotFound) {
 			t.Fatal("换了邮箱以后，旧邮箱里的链接不能再用")
 		}
 	})
