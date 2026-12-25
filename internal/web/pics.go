@@ -257,8 +257,11 @@ func (s *Server) picsReady(ctx context.Context) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	ttl := picsFresh
-	if h.filling && !h.ready {
-		ttl = 10 * time.Second // 正在补以前的，很快就够了
+	if !h.ready {
+		ttl = time.Minute // 还没够：够了以后入口早点出来
+		if h.filling {
+			ttl = 10 * time.Second // 正在补以前的，很快就够了
+		}
 	}
 	if !h.seen.IsZero() && time.Since(h.seen) < ttl {
 		return h.ready
