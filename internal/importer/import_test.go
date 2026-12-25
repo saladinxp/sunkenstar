@@ -671,3 +671,78 @@ func TestImportAllBoards(t *testing.T) {
 		}
 	}
 }
+
+// X5 的库：楼层表多了 content 列，新编辑器发的帖子正文在里面，message 只有一句摘要；老主题存档在 forum_thread_1 里。
+// content 的样子是从真的 X5.0 库里抄的。
+func TestImportDiscuzX5(t *testing.T) {
+	ctx := context.Background()
+	mdb := loadFixture(t, "discuz")
+	wrap := func(ext string, blocks string) string {
+		in, err := json.Marshal(`{"time":1,"blocks":[` + blocks + `],"version":"2.31.7"}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return `{"type": "json", "editor": "jsonEditor", "extend": ` + ext + `, "content": ` + string(in) + `}`
+	}
+	locked := wrap("[]", `{"type":"paragraph","data":{"text":"都能看 a[b]c"}},{"type":"paragraph","data":{"text":"密码 5678"},"tunes":{"hideTune":{"hide":true}}},{"type":"paragraph","data":{"text":"付费 9999"},"tunes":{"payTune":{"pay":true,"credits":5}}}`)
+	for _, q := range []struct {
+		sql  string
+		args []any
+	}{
+		{"ALTER TABLE pre_forum_post ADD content JSON DEFAULT NULL", nil},
+		{"ALTER TABLE pre_common_member ADD loginname char(50) NOT NULL DEFAULT ''", nil},
+		{"UPDATE pre_common_member SET loginname = IF(uid = 2, 'yemaozi', username)", nil},
+		{"CREATE TABLE pre_common_setting (skey varchar(255) NOT NULL DEFAULT '', svalue text NOT NULL, PRIMARY KEY (skey))", nil},
+		{"INSERT INTO pre_common_setting VALUES ('ftp', ?)", []any{`a:3:{s:2:"on";s:1:"1";s:9:"attachurl";s:23:"https://oss.example.com";s:7:"hideurl";s:1:"0";}`}},
+		{"INSERT INTO pre_forum_attachment (aid, tid, pid, uid, tableid) VALUES (900, 50, 503, 1, 3)", nil},
+		{"INSERT INTO pre_forum_attachment_3 (aid, tid, pid, uid, filename, attachment, remote, isimage) VALUES (900, 50, 503, 1, '图.png', '202612/25/a.png', 1, 1)", nil},
+		{"INSERT INTO pre_forum_post (pid, fid, tid, first, author, authorid, dateline, message, content, position) VALUES (503, 2, 50, 0, '阿猫', 1, 1500000300, '', ?, 4)", []any{wrap("[]", `{"type":"image","data":{"file":{"aid":900,"remote":1,"directory":"forum","url":"202612/25/a.png"},"caption":"说明"}},{"type":"columns","data":{"cols":[{"blocks":[{"type":"attaches","data":{"title":"资料","file":{"aid":901,"remote":0,"directory":"forum","url":"202612/25/b.zip"}}}]}]}}`)}},
+		{"CREATE TABLE pre_forum_thread_1 LIKE pre_forum_thread", nil},
+		{"INSERT INTO pre_forum_thread_1 (tid, fid, posttableid, author, authorid, subject, dateline, displayorder, closed, digest) VALUES (50, 2, 0, '阿猫', 1, '存档了的老主题', 1500000000, 0, 0, 0)", nil},
+		{"INSERT INTO pre_forum_post (pid, fid, tid, first, author, authorid, dateline, message, content, position) VALUES (500, 2, 50, 1, '阿猫', 1, 1500000000, ?, ?, 1)", []any{"都能看;密码 5678;付费 9999;", locked}},
+		{"INSERT INTO pre_forum_post (pid, fid, tid, first, author, authorid, dateline, message, content, position) VALUES (501, 2, 50, 0, '阿猫', 1, 1500000100, ?, ?, 2)", []any{"", wrap(`{"quote_default":"[quote]引用的话[/quote]"}`, `{"type":"paragraph","data":{"text":"新的回帖"}}`)}},
+		{"INSERT INTO pre_forum_post (pid, fid, tid, first, author, authorid, dateline, message, content, position) VALUES (502, 2, 50, 0, '阿猫', 1, 1500000200, ?, ?, 3)", []any{"[b]老编辑器[/b]\x00\x00\x00插件的数据", `{"type": "text", "editor": "default", "extend": [], "content": "{}"}`}},
+	} {
+		if _, err := mdb.Exec(q.sql, q.args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src, err := NewDiscuz(ctx, mdb, "", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, rep := importInto(t, src, Options{BaseURL: "https://bbs.example.com"})
+	if rep.OldLogin != 1 {
+		t.Errorf("登录名和名字不一样的有 1 个，报告写的是 %d", rep.OldLogin)
+	}
+	if got := floors(t, s.DB(), 50); !slices.Equal(got, []string{"500:阿猫", "501:阿猫", "502:阿猫", "503:阿猫"}) {
+		t.Fatalf("存档了的主题：%v", got)
+	}
+	// 第一遍就要认得出哪几层有藏着的内容，写法不一样的也认
+	hidden := map[int]bool{}
+	for i, v := range []string{"false", "0", "true", "1", `"1"`} {
+		if _, err := mdb.Exec("INSERT INTO pre_forum_post (pid, fid, tid, first, author, authorid, dateline, message, content, position) VALUES (?, 2, 50, 0, '阿猫', 1, 1500000400, '', ?, ?)", 510+i, wrap("[]", `{"type":"paragraph","data":{"text":"字"},"tunes":{"hideTune":{"hide":`+v+`}}}`), 10+i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := src.Posts(ctx, false, func(p Post) error { hidden[p.ID] = p.Hide; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if !hidden[500] || hidden[501] || hidden[502] || hidden[510] || hidden[511] || !hidden[512] || !hidden[513] || !hidden[514] {
+		t.Errorf("有没有藏着的内容：%v", hidden)
+	}
+	for id, want := range map[int]string{
+		500: "都能看 a\\[b\\]c\n\n:::hide\n密码 5678\n:::\n\n:::hide\n付费 9999\n:::",
+		501: "> 引用的话\n\n新的回帖",
+		502: "**老编辑器**",
+		503: "![](https://oss.example.com/forum/202612/25/a.png)\n说明\n\n[b.zip](https://bbs.example.com/data/attachment/forum/202612/25/b.zip)",
+	} {
+		if md, _ := body(t, s.DB(), id); md != want {
+			t.Errorf("楼层 %d：\n%s\n应该是\n%s", id, md, want)
+		}
+	}
+	th := s.DB().Thread.GetX(ctx, 50)
+	if b := s.DB().Board.GetX(ctx, th.BoardID); !b.ReplyToView {
+		t.Error("有藏起来的内容，版块要打开回复可见")
+	}
+}

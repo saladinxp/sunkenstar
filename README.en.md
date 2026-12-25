@@ -304,7 +304,7 @@ sunkenstar switch-db --to "postgres://sunkenstar:PASSWORD@127.0.0.1:5432/sunkens
 
 ## Importing from Discuz, phpBB or Flarum
 
-SunkenStar reads the old forum's MySQL or MariaDB database directly and never writes to it, so the old site can stay online while you try. Discuz! X3.x, phpBB 3.0–3.3 and Flarum 1.x are supported.
+SunkenStar reads the old forum's MySQL or MariaDB database directly and never writes to it, so the old site can stay online while you try. Discuz! X3.1–X5.0, phpBB 3.0–3.3 and Flarum 1.x are supported. Discuz needs v0.9.5 or newer: earlier versions stop with `Unknown column 'dateline'`.
 
 Install SunkenStar but **don't go through the setup wizard**: the import needs an empty forum. Then run it with `discuz`, `phpbb` or `flarum`:
 

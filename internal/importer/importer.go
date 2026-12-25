@@ -35,6 +35,7 @@ import (
 type User struct {
 	ID       int
 	Name     string
+	Login    string // 登录用的名字，和显示的不分开的旧论坛空着
 	Email    string
 	Hash     string // 原来的密码哈希，auth.Supported 认得的写法；认不得的导入后要用找回密码
 	Role     string // member、moderator、admin
@@ -143,6 +144,7 @@ type Report struct {
 	SkippedPosts                             int      // 所在主题没导入的楼层
 	NoPassword                               int      // 密码导不过来的用户，要用找回密码设一个
 	Renamed                                  []string // 用户名重复改了名的："原名 → 新名"
+	OldLogin                                 int      // 原来登录名和显示的名字不一样的用户，以后要用显示的名字
 	PlaceholderEmail                         int      // 没有邮箱或者邮箱重复、换成占位邮箱的用户
 	Guest                                    string   // 游客帖子算在谁名下，没有游客帖子时为空
 	Fallback                                 string   // 没有版块的主题放进了哪个版块，没有时为空
@@ -340,6 +342,9 @@ func Write(ctx context.Context, src Source, opt Options, w io.Writer) (*Report, 
 		}
 		if name != strings.TrimSpace(u.Name) {
 			rep.Renamed = append(rep.Renamed, u.Name+" → "+name)
+		}
+		if u.Login != "" && !strings.EqualFold(u.Login, u.Name) {
+			rep.OldLogin++
 		}
 		keys[strings.ToLower(name)] = true
 		u.Name = name

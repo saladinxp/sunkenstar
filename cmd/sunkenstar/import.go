@@ -203,6 +203,9 @@ func printImportReport(rep *importer.Report) {
 		}
 		say.Printf("用户名重复（不分大小写），改了名：%s%s\n", say.List(list), more)
 	}
+	if rep.OldLogin > 0 {
+		say.Printf("%d 个用户原来的登录名和显示的名字不一样，以后用显示的名字或者邮箱登录。\n", rep.OldLogin)
+	}
 	if rep.PlaceholderEmail > 0 {
 		say.Printf("%d 个用户没有邮箱或者邮箱重复，换成了占位邮箱（…@imported.invalid），他们登录后可以在设置里改。\n", rep.PlaceholderEmail)
 	}

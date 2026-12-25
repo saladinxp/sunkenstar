@@ -50,6 +50,7 @@ var english = map[string]string{
 	"游客、匿名和已删除用户的帖子算在「%s」名下。\n":                                                "Posts by guests, anonymous and deleted users now belong to \"%s\".\n",
 	" 等 %d 个": " and others, %d in total",
 	"用户名重复（不分大小写），改了名：%s%s\n":                                      "Duplicate usernames (ignoring case) were renamed: %s%s\n",
+	"%d 个用户原来的登录名和显示的名字不一样，以后用显示的名字或者邮箱登录。\n":                      "%d users used to sign in with a name different from the one shown. From now on they sign in with the shown name or their email address.\n",
 	"%d 个用户没有邮箱或者邮箱重复，换成了占位邮箱（…@imported.invalid），他们登录后可以在设置里改。\n": "%d users have no email address or share one. They got a placeholder (…@imported.invalid) and can change it in their settings after signing in.\n",
 	"%d 个用户的密码带不过来，要用「忘记密码」重新设一个（先在后台配好发信）。\n":                     "The passwords of %d users can't be carried over. They need to set a new one with \"Forgot password?\" (set up email in the admin panel first).\n",
 	"其他用户用原来的密码就能登录，第一次登录后会换成更安全的哈希。":                              "Everyone else can sign in with their old password. It is rehashed with a stronger algorithm the first time they sign in.",

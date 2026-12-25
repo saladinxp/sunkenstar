@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"html"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -15,18 +16,21 @@ import (
 
 // Discuz 是 Discuz! X（X2.5 到 X5，UTF-8 版）的数据库。
 // 用户在 common_member（和不活跃用户的 common_member_archive），密码在 UCenter 的 members 表里，
-// 版块在 forum_forum，主题在 forum_thread，楼层在 forum_post（帖子分表时还有 forum_post_1……）。
+// 版块在 forum_forum，主题在 forum_thread（存档了的在 forum_thread_1……），楼层在 forum_post（帖子分表时还有 forum_post_1……）。
 type Discuz struct {
 	DB       *sql.DB
 	Prefix   string  // 表名前缀，一般是 pre_
 	UC       *sql.DB // UCenter 的库，为空时和论坛同一个库
 	UCPrefix string  // UCenter 的表名前缀，默认是前缀加 ucenter_
 
-	posts    []string // 楼层表
-	position bool     // 楼层表有 position 列（X2.5 以后）
-	attach   bool     // 有附件表
-	classes  bool     // 有主题分类表，导成版块标签
-	readperm bool     // 主题能设阅读权限
+	threads  []string        // 主题表
+	posts    []string        // 楼层表
+	position bool            // 楼层表有 position 列（X2.5 以后）
+	content  map[string]bool // 哪些楼层表有 content 列（X5 的新编辑器）；从老版本升上来的，分表不一定有
+	attach   bool            // 有附件表
+	classes  bool            // 有主题分类表，导成版块标签
+	readperm bool            // 主题能设阅读权限
+	remote   string          // 远程附件的地址，结尾带斜杠；没开过的是空的
 
 	readable int          // 游客的阅读权限：主题要求的比它高，游客就看不到
 	locked   int          // 装这些主题的版块（Boards 里加的），没有时是 0
@@ -61,24 +65,51 @@ func NewDiscuz(ctx context.Context, db *sql.DB, prefix string, uc *sql.DB, ucPre
 			return nil, say.Errorf("库里没有 %s%s 这张表，不像是 Discuz! X 的库", prefix, t)
 		}
 	}
-	split := regexp.MustCompile(`^` + regexp.QuoteMeta(prefix) + `forum_post_\d+$`)
-	d.posts = []string{prefix + "forum_post"}
-	for t := range all {
-		if split.MatchString(t) {
-			d.posts = append(d.posts, t)
+	split := func(name string) []string { // 主表和分出去的 name_1、name_2……
+		re := regexp.MustCompile(`^` + regexp.QuoteMeta(prefix+name) + `_\d+$`)
+		out := []string{prefix + name}
+		for t := range all {
+			if re.MatchString(t) {
+				out = append(out, t)
+			}
 		}
+		slices.Sort(out[1:])
+		return out
 	}
-	slices.Sort(d.posts[1:])
+	d.threads, d.posts = split("forum_thread"), split("forum_post")
 	cols, err := columns(ctx, db, prefix+"forum_post")
 	if err != nil {
 		return nil, err
 	}
-	d.position = cols["position"]
+	d.position, d.content = cols["position"], map[string]bool{}
+	for _, t := range d.posts {
+		c, err := columns(ctx, db, t)
+		if err != nil {
+			return nil, err
+		}
+		d.content[t] = c["content"]
+	}
 	d.attach = all[prefix+"forum_attachment"]
 	if cols, err = columns(ctx, db, prefix+"forum_thread"); err != nil {
 		return nil, err
 	}
 	d.classes = all[prefix+"forum_threadclass"] && cols["typeid"]
+	if all[prefix+"common_setting"] {
+		// 远程附件（FTP、对象存储）的设置，是 PHP 序列化的一串
+		err := each(ctx, db, "SELECT svalue FROM "+d.t("common_setting")+" WHERE skey = 'ftp'", func(r *sql.Rows) error {
+			var v sql.NullString
+			if err := r.Scan(&v); err != nil {
+				return err
+			}
+			if m := dzRemoteRe.FindStringSubmatch(v.String); m != nil {
+				d.remote = strings.TrimRight(m[1], "/") + "/"
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
 	d.readperm = cols["readperm"]
 	if d.readperm && all[prefix+"common_usergroup_field"] {
 		err := each(ctx, db, "SELECT readaccess FROM "+d.t("common_usergroup_field")+" WHERE groupid = 7", func(r *sql.Rows) error {
@@ -123,19 +154,35 @@ func (d *Discuz) Users(ctx context.Context, fn func(User) error) error {
 			return say.Errorf("读 UCenter 的密码：%w", err)
 		}
 	}
-	sel := func(table string) string {
-		q := "SELECT m.uid, m.username, m.email, m.regdate, m.adminid, m.groupid, m.groupexpiry, m.emailstatus, "
+	sel := func(table string) (string, error) {
+		// X5 的登录名和显示的名字分开存
+		cols, err := columns(ctx, d.DB, d.Prefix+table)
+		if err != nil {
+			return "", err
+		}
+		login := "''"
+		if cols["loginname"] {
+			login = "m.loginname"
+		}
+		q := "SELECT m.uid, m.username, " + login + ", m.email, m.regdate, m.adminid, m.groupid, m.groupexpiry, m.emailstatus, "
 		if hasUC && d.UC == d.DB {
 			q += "COALESCE(uc.password, ''), COALESCE(uc.salt, '') FROM " + d.t(table) + " m LEFT JOIN " + quote(d.UCPrefix+"members") + " uc ON uc.uid = m.uid"
 		} else {
 			q += "'', '' FROM " + d.t(table) + " m"
 		}
-		return q
+		return q, nil
 	}
-	query := sel("common_member")
+	query, err := sel("common_member")
+	if err != nil {
+		return err
+	}
 	if all[d.Prefix+"common_member_archive"] {
 		// 很久没登录的用户被 Discuz 挪到了归档表里。
-		query += " UNION ALL " + sel("common_member_archive")
+		q, err := sel("common_member_archive")
+		if err != nil {
+			return err
+		}
+		query += " UNION ALL " + q
 	}
 	query += " ORDER BY 1"
 	return each(ctx, d.DB, query, func(r *sql.Rows) error {
@@ -143,14 +190,14 @@ func (d *Discuz) Users(ctx context.Context, fn func(User) error) error {
 		var regdate, expiry int64
 		var adminid, groupid, emailstatus int
 		var pass, salt string
-		if err := r.Scan(&u.ID, &u.Name, &u.Email, &regdate, &adminid, &groupid, &expiry, &emailstatus, &pass, &salt); err != nil {
+		if err := r.Scan(&u.ID, &u.Name, &u.Login, &u.Email, &regdate, &adminid, &groupid, &expiry, &emailstatus, &pass, &salt); err != nil {
 			return err
 		}
 		if pw != nil {
 			p := pw[u.ID]
 			pass, salt = p[0], p[1]
 		}
-		u.Name = html.UnescapeString(u.Name)
+		u.Name, u.Login = html.UnescapeString(u.Name), html.UnescapeString(u.Login)
 		u.Created = unix(regdate)
 		u.Verified = emailstatus == 1
 		switch adminid {
@@ -275,11 +322,16 @@ func (d *Discuz) Boards(ctx context.Context) ([]Board, error) {
 	}
 	if d.readperm {
 		n := 0
-		err := each(ctx, d.DB, "SELECT COUNT(*) FROM "+d.t("forum_thread")+" WHERE readperm > "+strconv.Itoa(d.readable), func(r *sql.Rows) error {
-			return r.Scan(&n)
-		})
-		if err != nil {
-			return nil, err
+		for _, t := range d.threads {
+			err := each(ctx, d.DB, "SELECT COUNT(*) FROM "+quote(t)+" WHERE readperm > "+strconv.Itoa(d.readable), func(r *sql.Rows) error {
+				var k int
+				err := r.Scan(&k)
+				n += k
+				return err
+			})
+			if err != nil {
+				return nil, err
+			}
 		}
 		if n > 0 {
 			d.locked = last + 1
@@ -298,7 +350,11 @@ func (d *Discuz) Threads(ctx context.Context, fn func(Thread) error) error {
 	if d.readperm {
 		perm = "readperm"
 	}
-	return each(ctx, d.DB, "SELECT tid, fid, "+typ+", authorid, subject, dateline, displayorder, closed, digest, views, "+perm+" FROM "+d.t("forum_thread")+" ORDER BY tid", func(r *sql.Rows) error {
+	var parts []string
+	for _, t := range d.threads {
+		parts = append(parts, "SELECT tid, fid, "+typ+", authorid, subject, dateline, displayorder, closed, digest, views, "+perm+" FROM "+quote(t))
+	}
+	return each(ctx, d.DB, strings.Join(parts, " UNION ALL ")+" ORDER BY 1", func(r *sql.Rows) error {
 		var t Thread
 		var dateline int64
 		var order, closed, digest, perm int
@@ -331,24 +387,29 @@ func (d *Discuz) Posts(ctx context.Context, body bool, fn func(Post) error) erro
 	if d.position {
 		order = "position"
 	}
-	msg := hideCol("message")
+	msg, content := hideCol("message"), dzHideCol("content")
 	if body {
-		msg = "message"
+		msg, content = "message", "COALESCE(content, '')"
 	}
 	var parts []string
 	for _, t := range d.posts {
-		parts = append(parts, "SELECT pid, tid, authorid, anonymous, "+order+", dateline, invisible, status, htmlon, bbcodeoff, attachment, "+msg+" FROM "+quote(t))
+		c := content
+		if !d.content[t] {
+			c = "''"
+		}
+		parts = append(parts, "SELECT pid, tid, authorid, anonymous, "+order+", dateline, invisible, status, htmlon, bbcodeoff, attachment, "+msg+", "+c+" FROM "+quote(t))
 	}
 	query := strings.Join(parts, " UNION ALL ") + " ORDER BY 1"
 	return each(ctx, d.DB, query, func(r *sql.Rows) error {
 		var p Post
 		var anonymous, invisible, status, htmlon, bbcodeoff, attachment int
 		var dateline int64
-		if err := r.Scan(&p.ID, &p.ThreadID, &p.AuthorID, &anonymous, &p.Order, &dateline, &invisible, &status, &htmlon, &bbcodeoff, &attachment, &p.Body); err != nil {
+		var content string
+		if err := r.Scan(&p.ID, &p.ThreadID, &p.AuthorID, &anonymous, &p.Order, &dateline, &invisible, &status, &htmlon, &bbcodeoff, &attachment, &p.Body, &content); err != nil {
 			return err
 		}
 		if !body {
-			p.Hide, p.Body = p.Body == "1", ""
+			p.Hide, p.Body = p.Body == "1" || content == "1", ""
 		}
 		if anonymous == 1 {
 			p.AuthorID = 0 // 匿名发的：不能把是谁带过来
@@ -364,6 +425,11 @@ func (d *Discuz) Posts(ctx context.Context, body bool, fn func(Post) error) erro
 		}
 		if attachment > 0 {
 			flags = append(flags, "attach")
+		}
+		// 有的插件在正文后面接三个 0 字节，再放自己的数据
+		p.Body, _, _ = strings.Cut(p.Body, "\x00\x00\x00")
+		if s, ok := dzBlocksBBCode(content); ok {
+			p.Body, flags = s, append(slices.DeleteFunc(flags, func(f string) bool { return f != "attach" }), "json")
 		}
 		p.BodyExtra = strings.Join(flags, " ")
 		return fn(p)
@@ -394,15 +460,21 @@ func (d *Discuz) Reactions(ctx context.Context, fn func(Reaction) error) error {
 		}
 	}
 	if all[d.Prefix+"forum_hotreply_member"] {
-		return each(ctx, d.DB, "SELECT pid, uid, dateline FROM "+d.t("forum_hotreply_member")+" WHERE attitude = 1", func(r *sql.Rows) error {
-			var x Reaction
-			var dateline int64
-			if err := r.Scan(&x.PostID, &x.UserID, &dateline); err != nil {
+		// 这张表里没有记时间，用那一楼的。
+		for _, t := range d.posts {
+			err := each(ctx, d.DB, "SELECT p.pid, h.uid, p.dateline FROM "+d.t("forum_hotreply_member")+" h JOIN "+quote(t)+" p ON p.pid = h.pid WHERE h.attitude = 1", func(r *sql.Rows) error {
+				var x Reaction
+				var dateline int64
+				if err := r.Scan(&x.PostID, &x.UserID, &dateline); err != nil {
+					return err
+				}
+				x.Emoji, x.Created = "👍", unix(dateline)
+				return fn(x)
+			})
+			if err != nil {
 				return err
 			}
-			x.Emoji, x.Created = "👍", unix(dateline)
-			return fn(x)
-		})
+		}
 	}
 	return nil
 }
@@ -415,7 +487,8 @@ var (
 	dzQuoteHead = regexp.MustCompile(`(?s)\[quote\]\s*\[size=2\]\s*\[url=[^\]]*?pid=(\d+)[^\]]*\]\s*\[color=[^\]]*\](.+?) (?:发表于|發表於|posted on) [^\[]*\[/color\]\s*\[/url\]\s*\[/size\]\s*`)
 	// 回复某层时的提示：[b]回复 [url=…pid=12…]2#[/url] [i]阿猫[/i] [/b]
 	dzReplyHead = regexp.MustCompile(`(?s)^\s*\[b\]\s*(?:回复|回復|Reply)\s*\[url=[^\]]*?pid=(\d+)[^\]]*\][^\[]*\[/url\]\s*\[i\](.*?)\[/i\]\s*\[/b\]\s*`)
-	dzAttachRe  = regexp.MustCompile(`\[attach(?:img)?\](\d+)\[/attach(?:img)?\]`)
+	dzAttachRe  = regexp.MustCompile(`\[attach(?:img)?(?:=[^\]]*)?\](\d+)\[/attach(?:img)?\]`)
+	dzRemoteRe  = regexp.MustCompile(`"attachurl";s:\d+:"(https?://[^"]+)"`)
 )
 
 func (d *Discuz) Markdown(ctx context.Context, p Post, x *Index) (string, error) {
@@ -454,7 +527,10 @@ func (d *Discuz) Markdown(ctx context.Context, p Post, x *Index) (string, error)
 			aid, _ := strconv.Atoi(strings.TrimSpace(text))
 			f, ok := files[aid]
 			if !ok {
-				return ""
+				if attr == "" {
+					return ""
+				}
+				f = d.pathFile(attr)
 			}
 			used[aid] = true
 			return f.markdown(x)
@@ -462,6 +538,9 @@ func (d *Discuz) Markdown(ctx context.Context, p Post, x *Index) (string, error)
 		Quote: func(a map[string]string) string { return quoteHead(x, a) },
 	}
 	md := reply + c.ToMarkdown(src)
+	if slices.Contains(flags, "json") {
+		md = strings.NewReplacer(dzBracket, "\\[", dzCodeBracket, "[").Replace(md)
+	}
 	// 没有插进正文的附件，Discuz 显示在楼层下面：接在最后。
 	var rest []string
 	for _, aid := range sortedKeys(files) {
@@ -479,10 +558,14 @@ func (d *Discuz) Markdown(ctx context.Context, p Post, x *Index) (string, error)
 type dzFile struct {
 	name, path string
 	image      bool
+	remote     string // 存在别处的，那边的地址
 }
 
 func (f dzFile) markdown(x *Index) string {
 	u := x.OldURL("data/attachment/forum/" + f.path)
+	if f.remote != "" {
+		u = f.remote + "forum/" + f.path
+	}
 	name := strings.NewReplacer("[", "", "]", "", "\n", " ").Replace(f.name)
 	switch {
 	case u == "":
@@ -511,17 +594,34 @@ func (d *Discuz) attachments(ctx context.Context, p Post, flags []string) (map[i
 		return nil, nil
 	}
 	out := map[int]dzFile{}
-	err = each(ctx, d.DB, "SELECT aid, filename, attachment, isimage FROM "+d.t("forum_attachment_"+strconv.Itoa(tid))+" WHERE pid = ?", func(r *sql.Rows) error {
-		var aid, isimage int
+	err = each(ctx, d.DB, "SELECT aid, filename, attachment, isimage, remote FROM "+d.t("forum_attachment_"+strconv.Itoa(tid))+" WHERE pid = ?", func(r *sql.Rows) error {
+		var aid, isimage, remote int
 		var f dzFile
-		if err := r.Scan(&aid, &f.name, &f.path, &isimage); err != nil {
+		if err := r.Scan(&aid, &f.name, &f.path, &isimage, &remote); err != nil {
 			return err
 		}
 		f.image = isimage != 0
+		if remote != 0 {
+			f.remote = d.remote
+		}
 		out[aid] = f
 		return nil
 	}, p.ID)
 	return out, err
+}
+
+// pathFile 是新编辑器写在正文里的文件：附件表里没有记在这层楼下（Discuz 漏了分栏里的）时用。
+func (d *Discuz) pathFile(s string) dzFile {
+	remote, file := strings.HasPrefix(s, "remote:"), strings.TrimPrefix(strings.TrimPrefix(s, "remote:"), "forum/")
+	f := dzFile{name: path.Base(file), path: file}
+	switch strings.ToLower(path.Ext(file)) {
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp":
+		f.image = true
+	}
+	if remote {
+		f.remote = d.remote
+	}
+	return f
 }
 
 // quoteHead 是引用块的第一行：@作者，知道原楼层时再链过去。

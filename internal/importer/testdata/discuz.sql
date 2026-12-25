@@ -137,8 +137,8 @@ CREATE TABLE pre_forum_hotreply_member (
   tid mediumint(8) unsigned NOT NULL,
   pid int(10) unsigned NOT NULL,
   uid mediumint(8) unsigned NOT NULL DEFAULT '0',
-  attitude tinyint(3) unsigned NOT NULL DEFAULT '0',
-  dateline int(10) unsigned NOT NULL DEFAULT '0'
+  attitude tinyint(1) NOT NULL DEFAULT '0',
+  PRIMARY KEY (pid, uid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 用户：管理员、版主、被禁言的（新版 UCenter 的 bcrypt）、邮箱重复没有密码的、归档表里的、只差大小写重名的
@@ -214,4 +214,4 @@ INSERT INTO pre_forum_attachment_3 (aid, tid, pid, uid, dateline, filename, file
 
 INSERT INTO pre_forum_memberrecommend (tid, recommenduid, dateline) VALUES (1, 2, 1600001100), (1, 2, 1600001101), (1, 6, 1600001102),
  (7, 3, 1600006200); -- 楼层在分表里的主题
-INSERT INTO pre_forum_hotreply_member (tid, pid, uid, attitude, dateline) VALUES (1, 2, 1, 1, 1600001200), (1, 2, 3, 0, 1600001200);
+INSERT INTO pre_forum_hotreply_member (tid, pid, uid, attitude) VALUES (1, 2, 1, 1), (1, 2, 3, 0);
