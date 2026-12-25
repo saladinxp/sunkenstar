@@ -272,6 +272,6 @@ func (s *Server) topupFlash(r *http.Request, d *views.WalletData) {
 		return
 	}
 	if l := d.Logs[0]; l.Reason == "topup" && s.svc.Now().Sub(l.CreatedAt) < 5*time.Minute {
-		d.Topup.Msg = i18n.T(r.Context(), "topup.got", l.Amount)
+		d.Topup.Msg = i18n.T(r.Context(), "topup.got", l.Amount, currentUser(r.Context()).Coins)
 	}
 }

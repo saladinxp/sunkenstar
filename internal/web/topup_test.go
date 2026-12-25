@@ -103,7 +103,7 @@ func TestTopupPages(t *testing.T) {
 	if n != 303 {
 		t.Fatal(n, html)
 	}
-	contains(t, "到账了", html, "到账 300 星砂", "+300", "充值码", "····"+codes[0][15:])
+	contains(t, "到账了", html, "到账 300 星砂，现在有 "+strconv.Itoa(mustUser(t, e, "阿猫").Coins)+"。", "+300", "充值码", "····"+codes[0][15:])
 	notContains(t, "流水里不写全", html, codes[0])
 	if n, html = send(codes[0], "阿猫"); n != 422 || !strings.Contains(html, "你已经用过了") {
 		t.Error(n, "自己再输一次")

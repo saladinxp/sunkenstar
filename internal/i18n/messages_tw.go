@@ -1899,7 +1899,7 @@ var tw = map[string]string{
 	"topup.code":                   "儲值碼",
 	"topup.do":                     "儲值",
 	"topup.buy":                    "去買儲值碼",
-	"topup.got":                    "到帳 %d 星砂",
+	"topup.got":                    "到帳 %d 星砂，現在有 %d。",
 	"topup.verify":                 "先驗證信箱，再來儲值。",
 	"topup.err_code":               "沒有這個儲值碼，核對一下有沒有抄錯",
 	"topup.err_used":               "這個儲值碼已經被用過了。剛買來的話，找賣家問一下",
