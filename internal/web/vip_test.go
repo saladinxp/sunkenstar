@@ -75,7 +75,8 @@ func TestVIPPages(t *testing.T) {
 	res, _ = e.do(admin, "POST", page, url.Values{"name": {"星友"}, "about": {"<b>找站长买</b>"}}, nil)
 	expect(t, res, 303)
 	_, html = e.do(admin, "GET", res.Header.Get("Location"), nil, nil)
-	contains(t, "存好了", html, `value="星友"`)
+	contains(t, "存好了", html, `value="星友"`, "保存好了，马上生效")
+	notContains(t, "提示是一句话，不是代号", html, "settings.saved", "rules.saved")
 
 	res, html = e.do(admin, "POST", page+"/give", url.Values{"to": {"没这个人"}, "days": {"30"}}, nil)
 	expect(t, res, 422)

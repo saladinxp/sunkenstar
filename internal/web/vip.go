@@ -84,7 +84,7 @@ func (s *Server) vipAdmin(w http.ResponseWriter, r *http.Request) {
 		d.To = q.Get("to")
 		switch name := q.Get("who"); q.Get("done") {
 		case "set":
-			d.Msg = i18n.T(ctx, "settings.saved")
+			d.Msg = i18n.T(ctx, "rules.saved")
 		case "give":
 			d.Msg = i18n.T(ctx, "vip.done_give", name)
 			if u, err := s.svc.UserByName(ctx, name); err == nil && forum.IsVIP(u, d.Now) {
