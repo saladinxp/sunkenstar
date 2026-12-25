@@ -13,7 +13,7 @@
 | ![缪斯风格，玫瑰金配色](docs/screenshots/muse.webp) | ![纳米风格，星云配色的黑夜](docs/screenshots/nano.webp) |
 | 首屏是一扇舷窗，外面停着星舰，放上自己的立绘最好看 | 一排两张的大卡片，视频和图片亮出封面，别的配一颗星球 |
 | **简约**：安静看帖 | **潮汐**（默认）：盖楼，追最新回复 |
-| ![简约风格，冰蓝配色](docs/screenshots/clean.webp) | ![潮汐风格，青碧配色](docs/screenshots/tide.webp) |
+| ![简约风格，青碧配色](docs/screenshots/clean.webp) | ![潮汐风格，冰蓝配色](docs/screenshots/tide.webp) |
 | 左边版块，右边一列标题，帖子页字大、行松 | 谁最后回的、多久没人回，每一行都看得到 |
 
 ## 特点
