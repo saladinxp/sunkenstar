@@ -336,15 +336,22 @@ func (s *Server) connectUser(w http.ResponseWriter, r *http.Request) {
 		fail()
 		return
 	}
+	// 站长勾着、他也同意过的才算：站长取消勾选以后，早先发出去的令牌也看不到了。
+	allowed := []string{}
+	for _, x := range forum.GrantNeeds(a) {
+		if forum.GrantHas(g, x) {
+			allowed = append(allowed, x)
+		}
+	}
 	m := s.memberOf(ctx, r, u)
 	out := map[string]any{
 		"sub": strconv.Itoa(u.ID), "preferred_username": u.Username, "picture": m.Avatar, "profile": m.URL,
-		"id": m.ID, "name": m.Name, "level": m.Level, "title": m.Title, "role": m.Role, "created_at": m.CreatedAt,
+		"id": m.ID, "name": m.Name, "level": m.Level, "title": m.Title, "role": m.Role, "created_at": m.CreatedAt, "allowed": allowed,
 	}
-	if forum.GrantHas(g, forum.ScopeEmail) && !strings.HasSuffix(u.Email, ".invalid") {
+	if slices.Contains(allowed, forum.ScopeEmail) && !strings.HasSuffix(u.Email, ".invalid") {
 		out["email"], out["email_verified"] = u.Email, u.EmailVerified != nil && *u.EmailVerified
 	}
-	if forum.GrantHas(g, forum.ScopeCoins) {
+	if slices.Contains(allowed, forum.ScopeCoins) {
 		out["coins"] = u.Coins
 	}
 	apiJSON(w, http.StatusOK, out)

@@ -136,7 +136,20 @@ func TestConnectFlow(t *testing.T) {
 	res, body := who.raw("GET", "/oauth/userinfo", "")
 	expect(t, res, http.StatusOK)
 	bob := mustUser(t, e, "bob")
-	contains(t, "userinfo", body, fmt.Sprintf(`"sub":"%d"`, bob.ID), `"name":"bob"`, `"email":"bob@example.com"`, `"picture":"https://forum.example.com/u/bob/avatar"`, `"level":1`, `"coins":`)
+	contains(t, "userinfo", body, fmt.Sprintf(`"sub":"%d"`, bob.ID), `"name":"bob"`, `"email":"bob@example.com"`, `"picture":"https://forum.example.com/u/bob/avatar"`, `"level":1`, `"coins":`, `"allowed":["coins","email"]`)
+
+	// 站长不让它看邮箱了：早先发出去的访问令牌也看不到。
+	in := forum.AppInput{Name: "小卖部", HomeURL: "https://shop.example", Callbacks: shopCB, Scopes: []string{forum.ScopeCoins}}
+	if _, err := e.svc.UpdateApp(ctx, mustUser(t, e, "阿猫"), a.ID, in); err != nil {
+		t.Fatal(err)
+	}
+	_, body = who.raw("GET", "/oauth/userinfo", "")
+	contains(t, "不给看邮箱", body, `"allowed":["coins"]`)
+	notContains(t, "不给看邮箱", body, "bob@example.com")
+	in.Scopes = append(in.Scopes, forum.ScopeEmail)
+	if _, err := e.svc.UpdateApp(ctx, mustUser(t, e, "阿猫"), a.ID, in); err != nil {
+		t.Fatal(err)
+	}
 
 	// 访问令牌只能看这个人是谁，进不了接口；应用的密钥、会员的 Cookie 也换不了身份。
 	who.call(401, "GET", "/me", nil)
