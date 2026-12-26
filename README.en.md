@@ -71,6 +71,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 **Signing in**
 
 - Passwords (argon2id), passkeys, two-step verification, email sign-in links, and GitHub, Google, Discord, QQ and WeChat accounts.
+- Single sign-on with your company's or school's own accounts over OpenID Connect: Keycloak, Authentik, Casdoor, Zitadel, Microsoft Entra ID and others. Enter the address, ID and secret in the admin panel, and the connection is checked before it's saved. You can let these people in while sign-ups are closed to everyone else.
 - SMS sign-in works with mainland China phone numbers only.
 - A built-in image captcha, or Cloudflare Turnstile if you prefer.
 - Open, invite-only or closed registration.
