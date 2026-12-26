@@ -116,7 +116,7 @@ templ SlowPage(p Page, d SlowData) {
 					<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "slow.save") }</button>
 				</div>
 			</form>
-			<form method="post" action={ templ.SafeURL(slowURL(d.Thread.ID)) } class="pace-form move-merge" id="lock">
+			<form method="post" action={ templ.SafeURL(slowURL(d.Thread.ID)) } class="pace-form move-more" id="lock">
 				<input type="hidden" name="act" value="lock"/>
 				<h2 class="move-h">{ i18n.T(ctx, "slow.lock") }</h2>
 				if d.Thread.Locked {

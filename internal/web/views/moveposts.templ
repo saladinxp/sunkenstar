@@ -30,8 +30,8 @@ templ movedFrom(p *ent.Post, v Viewer) {
 	if r, ok := v.Moved.From[p.ID]; ok {
 		<span class="post-from">
 			@moveGlyph()
-			if r.Merged {
-				<span>{ i18n.T(ctx, "moved.merged", r.Title) }</span>
+			if r.Gone {
+				<span>{ i18n.T(ctx, "moved.from", r.Title) }</span>
 			} else {
 				<a href={ threadURL(r.ThreadID) }>{ i18n.T(ctx, "moved.from", r.Title) }</a>
 			}
@@ -43,7 +43,7 @@ templ moveGlyph() {
 	<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path d="M3 3v4.5a2 2 0 0 0 2 2h8M10 6.5l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
 }
 
-// MovePage 是拆帖、并帖：挑几层楼挪走，或者把整个帖子并到别的帖子去。
+// MovePage 是拆帖：挑几层楼挪走；这个帖子是拆出来的，能整个放回去。
 templ MovePage(p Page, d MoveData) {
 	@Layout(p) {
 		if p.Skin == "tide" {
@@ -66,11 +66,7 @@ templ MovePage(p Page, d MoveData) {
 templ moveConfirm(d MoveData) {
 	<section class="move-target">
 		<p class="move-ask">
-			if d.Merge {
-				{ i18n.T(ctx, "split.ask_merge") }
-			} else {
-				{ i18n.T(ctx, "split.ask", d.Count) }
-			}
+			{ i18n.T(ctx, "split.ask", d.Count) }
 		</p>
 		<div class="move-card">
 			<a class="move-title" href={ threadURL(d.Target.ID) } target="_blank">{ d.Target.Title }</a>
@@ -81,28 +77,17 @@ templ moveConfirm(d MoveData) {
 				{ i18n.T(ctx, "split.by", authorNameIn(ctx, d.Target)) } · { fmtNum(ctx, d.Target.ReplyCount) } { i18n.T(ctx, "thread.replies") }
 			</p>
 		</div>
-		if d.Merge {
-			<p class="hint">{ i18n.T(ctx, "split.merge_note") }</p>
-		}
 		<form method="post" action={ templ.SafeURL(moveURL(d.Thread.ID)) }>
 			<input type="hidden" name="floors" value={ d.Floors }/>
 			<input type="hidden" name="to" value={ itoa(d.Target.ID) }/>
 			<input type="hidden" name="ok" value={ itoa(d.Target.ID) }/>
-			if d.Merge {
-				<input type="hidden" name="act" value="merge"/>
-			} else {
-				<input type="hidden" name="act" value="old"/>
-			}
+			<input type="hidden" name="act" value="old"/>
 			<div class="form-actions">
 				<span></span>
 				<span class="form-btns">
 					<a class="btn btn-ghost" href={ templ.SafeURL(moveURL(d.Thread.ID)) }>{ i18n.T(ctx, "split.no") }</a>
 					<button class="btn btn-primary" type="submit">
-						if d.Merge {
-							{ i18n.T(ctx, "split.yes_merge") }
-						} else {
-							{ i18n.T(ctx, "split.yes") }
-						}
+						{ i18n.T(ctx, "split.yes") }
 					</button>
 				</span>
 			</div>
@@ -148,8 +133,8 @@ templ moveForms(d MoveData) {
 					}
 				</div>
 				<div class="move-old">
-					@field("move-to", i18n.T(ctx, "split.to"), i18n.T(ctx, "split.to_hint"), d.toErr(ctx, false)) {
-						<input id="move-to" name="to" type="text" value={ d.toValue(false) } placeholder={ threadPath(d.Thread.ID) } autocomplete="off"/>
+					@field("move-to", i18n.T(ctx, "split.to"), i18n.T(ctx, "split.to_hint"), errText(ctx, d.Errors, "to")) {
+						<input id="move-to" name="to" type="text" value={ d.To } placeholder={ threadPath(d.Thread.ID) } autocomplete="off"/>
 					}
 				</div>
 			</div>
@@ -161,19 +146,34 @@ templ moveForms(d MoveData) {
 				</span>
 			</div>
 		</form>
+	} else {
+		<p class="move-none">{ i18n.T(ctx, "split.none") }</p>
 	}
-	<form method="post" action={ templ.SafeURL(moveURL(d.Thread.ID)) } class="move-form move-merge" id="merge">
-		<input type="hidden" name="act" value="merge"/>
-		<h2 class="move-h">{ i18n.T(ctx, "split.merge") }</h2>
-		<p class="draw-intro">{ i18n.T(ctx, "split.merge_intro") }</p>
-		if msg := errText(ctx, d.Errors, "merge"); msg != "" {
+	if d.From != nil {
+		@moveBack(d)
+	}
+}
+
+// moveBack 是拆错了整个放回去。有人在这里回了新的就只说明为什么不行。
+templ moveBack(d MoveData) {
+	<form method="post" action={ templ.SafeURL(moveURL(d.Thread.ID)) } class="move-form move-more">
+		<input type="hidden" name="act" value="back"/>
+		<h2 class="move-h">{ i18n.T(ctx, "split.back") }</h2>
+		if msg := errText(ctx, d.Errors, "back"); msg != "" {
 			<p class="callout callout-danger" role="alert">{ msg }</p>
 		}
-		@field("merge-to", i18n.T(ctx, "split.to"), i18n.T(ctx, "split.to_hint"), d.toErr(ctx, true)) {
-			<span class="move-go">
-				<input id="merge-to" name="to" type="text" value={ d.toValue(true) } autocomplete="off"/>
-				<button class="btn" type="submit">{ i18n.T(ctx, "split.merge_do") }</button>
-			</span>
+		<div class="move-card">
+			<a class="move-title" href={ threadURL(d.From.ID) } target="_blank">{ d.From.Title }</a>
+			<p class="muted">
+				if d.Grown {
+					{ i18n.T(ctx, "split.back_grown") }
+				} else {
+					{ i18n.T(ctx, "split.back_intro") }
+				}
+			</p>
+		</div>
+		if !d.Grown {
+			<button class="btn" type="submit">{ i18n.T(ctx, "split.back_do") }</button>
 		}
 	</form>
 }

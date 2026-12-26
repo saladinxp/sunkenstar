@@ -111,7 +111,7 @@ func (s *Service) threadTx(ctx context.Context, tx *ent.Tx, id int, viewer *ent.
 		return nil, err
 	}
 	if Merged(t) {
-		return nil, ErrNotFound // 并到别的主题去了，里面什么都没有了（见 moveposts.go）
+		return nil, ErrNotFound // 放回原来的主题去了，里面什么都没有了（见 moveposts.go）
 	}
 	if err := s.seeThread(ctx, tx.Client(), viewer, t); err != nil {
 		return nil, err

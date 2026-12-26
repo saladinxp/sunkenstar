@@ -29,7 +29,7 @@ func (Draft) Edges() []ent.Edge {
 
 func (Draft) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("key", "user_id").Unique(), // 并帖时按 key 找
+		index.Fields("key", "user_id").Unique(), // 拆出来的主题放回去时按 key 找
 		index.Fields("user_id", "updated_at"),   // 草稿箱按时间倒序
 		index.Fields("updated_at"),              // 清理很久没动过的
 	}

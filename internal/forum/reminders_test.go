@@ -174,22 +174,26 @@ func TestReminders(t *testing.T) {
 	})
 }
 
-// TestReminderMerge 帖子并走了，提醒跟着过去；那边也定了的，留那边的。
-func TestReminderMerge(t *testing.T) {
+// TestReminderPutBack 拆出来的帖子放回去了，提醒跟着过去；那边也定了的，留那边的。
+func TestReminderPutBack(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()
 		admin, b := setup(t, s)
 		us := []*ent.User{register(t, s, "alice"), register(t, s, "bob"), register(t, s, "carol")}
 		now := time.Date(2026, 12, 1, 4, 0, 0, 0, time.UTC)
 		s.Now = func() time.Time { return now }
-		var ids [2]int
-		for i, title := range []string{"原来的", "并到这里"} {
-			th, err := s.CreateThread(ctx, admin, b.ID, title, "如题")
-			if err != nil {
-				t.Fatal(err)
-			}
-			ids[i] = th.ID
+		th, err := s.CreateThread(ctx, admin, b.ID, "原来的", "如题")
+		if err != nil {
+			t.Fatal(err)
 		}
+		if _, err := s.Reply(ctx, admin, th.ID, "聊歪了", 0); err != nil {
+			t.Fatal(err)
+		}
+		nt, _, err := s.MovePosts(ctx, admin, th.ID, forum.MoveInput{Floors: []int{2}, Title: "拆出来的", BoardID: b.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := [2]int{nt.ID, th.ID}
 		set := func(u *ent.User, id, hours int, note string) {
 			t.Helper()
 			if err := s.SetReminder(ctx, u, id, now.Add(time.Duration(hours)*time.Hour), &note); err != nil {
@@ -203,7 +207,7 @@ func TestReminderMerge(t *testing.T) {
 		}
 		set(us[2], ids[0], 1, "两边都定了")
 		set(us[2], ids[1], 5, "留这个")
-		if _, _, err := s.MergeThread(ctx, admin, ids[0], ids[1]); err != nil {
+		if _, _, err := s.PutBack(ctx, admin, ids[0]); err != nil {
 			t.Fatal(err)
 		}
 		for i, want := range []struct {

@@ -245,108 +245,149 @@ func TestMovePosts(t *testing.T) {
 	})
 }
 
-func TestMergeThread(t *testing.T) {
+// 拆出来的能整个放回去，和没拆过一样；有人回了新的就不能放了，不相干的帖子更放不过去。
+func TestPutBack(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()
 		admin, b := setup(t, s)
 		alice, bob := register(t, s, "alice"), register(t, s, "bob")
-		mk := func(u *ent.User, title, body string) *ent.Thread {
-			t.Helper()
-			th, err := s.CreateThread(ctx, u, b.ID, title, body)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return th
-		}
-		to, from := mk(alice, "《沉星》怎么装", "求教程"), mk(bob, "怎么安装 *沉星*", "如题")
-		for i := range 3 {
-			if _, err := s.Reply(ctx, alice, from.ID, fmt.Sprintf("第 %d 步", i+1), 0); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if _, err := s.Reply(ctx, bob, to.ID, "看文档", 0); err != nil {
-			t.Fatal(err)
-		}
-		gone := postsOf(t, s, from.ID)[2]
-		if _, _, err := s.DeletePost(ctx, admin, gone.ID, ""); err != nil {
-			t.Fatal(err)
-		}
-		for _, x := range []struct {
-			u  *ent.User
-			id int
-		}{{alice, from.ID}, {alice, to.ID}, {bob, from.ID}} {
-			if _, err := s.SetBookmark(ctx, x.u, x.id, true); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := s.SetWatch(ctx, bob, from.ID, true); err != nil {
-			t.Fatal(err)
-		}
-
-		_, _, err := s.MergeThread(ctx, bob, from.ID, to.ID)
-		wantErr(t, err, forum.ErrForbidden)
-		_, _, err = s.MergeThread(ctx, admin, from.ID, from.ID)
-		formErr(t, err, "to", "err.move_same")
-
-		got, first, err := s.MergeThread(ctx, admin, from.ID, to.ID)
+		th, err := s.CreateThread(ctx, alice, b.ID, "周末去哪玩", "求推荐")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.ID != to.ID || first.Floor != 3 || got.ReplyCount != 5 || got.BookmarkCount != 2 {
-			t.Fatalf("并过去：%+v %+v", got, first)
+		reply := func(u *ent.User, id int, body string) *ent.Post {
+			t.Helper()
+			p, err := s.Reply(ctx, u, id, body, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return p
 		}
-		if !strings.HasPrefix(first.BodyHTML, "<p><strong>怎么安装 *沉星*</strong></p>") || !strings.Contains(first.BodyHTML, "如题") {
-			t.Fatalf("原来的标题要留着：%s", first.BodyHTML)
+		for i := range 5 {
+			reply([]*ent.User{alice, bob}[i%2], th.ID, fmt.Sprintf("第 %d 条", i+1))
 		}
-		if ps := postsOf(t, s, to.ID); len(ps) != 6 || ps[4].ID != gone.ID || ps[4].DeletedAt == nil {
-			t.Fatalf("楼层：%v", ps)
+		before := postsOf(t, s, th.ID)
+		split := func() *ent.Thread {
+			t.Helper()
+			nt, _, err := s.MovePosts(ctx, admin, th.ID, forum.MoveInput{Floors: []int{3, 5}, Title: "先拆出去", BoardID: b.ID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return nt
 		}
-		if on, _ := s.Watching(ctx, bob.ID, to.ID); !on {
+		from := func(id int, want int, grown bool) {
+			t.Helper()
+			x, err := s.Thread(ctx, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, g, err := s.SplitFrom(ctx, admin, x)
+			if err != nil || g != grown || (got == nil) != (want == 0) || got != nil && got.ID != want {
+				t.Fatalf("从哪拆出来的：%+v %v %v，应该是 %d %v", got, g, err, want, grown)
+			}
+		}
+		same := func() {
+			t.Helper()
+			after := postsOf(t, s, th.ID)
+			for i, p := range before {
+				q := after[i]
+				if p.ID != q.ID || p.Body != q.Body || q.MovedFrom != nil || q.DeletedAt != nil {
+					t.Fatalf("%d 楼不一样了：\n%+v\n%+v", i+1, p, q)
+				}
+			}
+		}
+
+		nt := split()
+		from(nt.ID, th.ID, false)
+		from(th.ID, 0, false)
+		if x, _, err := s.SplitFrom(ctx, bob, nt); err != nil || x != nil {
+			t.Fatalf("管不了的人不该看到：%+v %v", x, err)
+		}
+		_, _, err = s.PutBack(ctx, bob, nt.ID)
+		wantErr(t, err, forum.ErrForbidden)
+		if _, err := s.SetBookmark(ctx, alice, nt.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetWatch(ctx, bob, nt.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		got, first, err := s.PutBack(ctx, admin, nt.ID)
+		if err != nil || got.ID != th.ID || first.Floor != 3 || got.ReplyCount != 5 || got.BookmarkCount != 1 {
+			t.Fatalf("放回去：%+v %+v %v", got, first, err)
+		}
+		same()
+		if on, _ := s.Watching(ctx, bob.ID, th.ID); !on {
 			t.Fatal("关注没跟着过来")
 		}
 		if bd, _ := s.Board(ctx, b.ID); bd.ThreadCount != 1 {
 			t.Fatalf("版块主题数 = %d", bd.ThreadCount)
 		}
-		// 原来的主题打不开、恢复不了、不在回收站里，知道去哪了。
-		_, err = s.ThreadFor(ctx, from.ID, admin)
-		wantErr(t, err, forum.ErrNotFound)
-		_, err = s.RestoreThread(ctx, admin, from.ID)
-		wantErr(t, err, forum.ErrNotFound)
-		if id, err := s.MergedInto(ctx, from.ID); err != nil || id != first.ID {
-			t.Fatalf("去处：%d %v", id, err)
-		}
-		if id, _ := s.MergedInto(ctx, to.ID); id != 0 {
-			t.Fatalf("没并走的不该有去处：%d", id)
-		}
-		if bin, _, err := s.FindThreads(ctx, admin, forum.PostFilter{Deleted: true}); err != nil || len(bin) != 0 {
-			t.Fatalf("回收站里不该有并走的主题：%v %v", bin, err)
-		}
-		_, _, err = s.MergeThread(ctx, admin, to.ID, from.ID)
-		formErr(t, err, "to", "err.move_gone")
-		if l := logs(t, s)[0]; l.Action != modlog.ActionThreadMerge || *l.ThreadID != from.ID || l.Detail != fmt.Sprintf("→ 《沉星》怎么装 (/t/%d)", to.ID) {
+		if l := logs(t, s)[0]; l.Action != modlog.ActionPostMove || *l.ThreadID != nt.ID || l.Detail != fmt.Sprintf("#1-2 → 周末去哪玩 (/t/%d)", th.ID) {
 			t.Fatalf("管理日志：%+v", l)
 		}
+		// 拆出来的那个打不开、恢复不了、不在回收站里，知道去哪了；不能再放一次。
+		_, err = s.ThreadFor(ctx, nt.ID, admin)
+		wantErr(t, err, forum.ErrNotFound)
+		_, err = s.RestoreThread(ctx, admin, nt.ID)
+		wantErr(t, err, forum.ErrNotFound)
+		_, _, err = s.PutBack(ctx, admin, nt.ID)
+		wantErr(t, err, forum.ErrNotFound)
+		if id, err := s.MergedInto(ctx, nt.ID); err != nil || id != first.ID {
+			t.Fatalf("去处：%d %v", id, err)
+		}
+		if id, _ := s.MergedInto(ctx, th.ID); id != 0 {
+			t.Fatalf("还在的不该有去处：%d", id)
+		}
+		if bin, _, err := s.FindThreads(ctx, admin, forum.PostFilter{Deleted: true}); err != nil || len(bin) != 0 {
+			t.Fatalf("回收站里不该有放回去的主题：%v %v", bin, err)
+		}
 
-		// 拆出去再整个并回来，和没拆过一样。
-		before := postsOf(t, s, to.ID)
-		nt, _, err := s.MovePosts(ctx, admin, to.ID, forum.MoveInput{Floors: []int{3, 4}, Title: "先拆出去", BoardID: b.ID})
+		// 有人在拆出来的帖子里回了新的：不能整个放回去，那条删了就行。
+		nt = split()
+		p := reply(bob, nt.ID, "专门来回这个帖子的")
+		from(nt.ID, th.ID, true)
+		_, _, err = s.PutBack(ctx, admin, nt.ID)
+		formErr(t, err, "back", "err.back_grown")
+		if _, _, err := s.DeletePost(ctx, bob, p.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err = s.PutBack(ctx, admin, nt.ID); err != nil {
+			t.Fatal(err)
+		}
+		same()
+
+		// 从别的帖子移进来的也算新的；抽过楼的、原来的帖子删了的放不回去；两个不相干的帖子没有"放回去"。
+		other, err := s.CreateThread(ctx, bob, b.ID, "不相干的帖子", "如题")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, first, err = s.MergeThread(ctx, admin, nt.ID, to.ID); err != nil || first.Floor != 3 {
-			t.Fatalf("并回来：%+v %v", first, err)
+		reply(alice, other.ID, "发错地方了")
+		_, _, err = s.PutBack(ctx, admin, other.ID)
+		formErr(t, err, "back", "err.back_gone")
+		nt = split()
+		if _, _, err := s.MovePosts(ctx, admin, other.ID, forum.MoveInput{Floors: []int{2}, To: nt.ID}); err != nil {
+			t.Fatal(err)
 		}
-		after := postsOf(t, s, to.ID)
-		for i, p := range before {
-			q := after[i]
-			if p.ID != q.ID || p.Body != q.Body || (p.MovedFrom == nil) != (q.MovedFrom == nil) {
-				t.Fatalf("%d 楼不一样了：\n%+v\n%+v", i+1, p, q)
-			}
+		_, _, err = s.PutBack(ctx, admin, nt.ID)
+		formErr(t, err, "back", "err.back_grown")
+		if _, _, err := s.MovePosts(ctx, admin, nt.ID, forum.MoveInput{Floors: []int{3}, To: other.ID}); err != nil {
+			t.Fatal(err)
 		}
+		if _, err := s.Draw(ctx, admin, nt.ID, forum.DrawInput{Count: 1}); err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = s.PutBack(ctx, admin, nt.ID)
+		formErr(t, err, "back", "err.back_draw")
+		if _, err := s.DeleteThread(ctx, admin, th.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		from(nt.ID, 0, false)
+		_, _, err = s.PutBack(ctx, admin, nt.ID)
+		formErr(t, err, "back", "err.move_gone")
 	})
 }
 
-// 带着投票、悬赏、抽楼结果的不能并，匿名的不能拆也不能并，版块版主只能在自己的版块之间挪。
+// 匿名的不能挪出去也不能挪进来，抽中的、采纳的楼层不能挪，版块版主只能在自己的版块之间挪。
 func TestMoveLimits(t *testing.T) {
 	forEachDB(t, func(t *testing.T, s *forum.Service) {
 		ctx := context.Background()
@@ -377,7 +418,6 @@ func TestMoveLimits(t *testing.T) {
 		plain := mk(forum.ThreadInput{BoardID: b.ID, Title: "普通的帖子"})
 		far := mk(forum.ThreadInput{BoardID: b2.ID, Title: "别的版块的"})
 		hole := mk(forum.ThreadInput{BoardID: anon.ID, Title: "匿名的帖子"})
-		poll := mk(forum.ThreadInput{BoardID: b.ID, Title: "投票的帖子", Poll: &forum.PollInput{Options: []string{"甲", "乙"}, MaxChoices: 1}})
 		drawn := mk(forum.ThreadInput{BoardID: b.ID, Title: "抽过楼的"})
 		if _, err := s.Draw(ctx, alice, drawn.ID, forum.DrawInput{Count: 1}); err != nil {
 			t.Fatal(err)
@@ -387,21 +427,15 @@ func TestMoveLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		merge := func(from, to int, field, key string) {
-			t.Helper()
-			_, _, err := s.MergeThread(ctx, admin, from, to)
-			formErr(t, err, field, key)
-		}
-		merge(hole.ID, plain.ID, "merge", "err.move_anon")
-		merge(plain.ID, hole.ID, "to", "err.move_anon")
-		merge(poll.ID, plain.ID, "merge", "err.merge_poll")
-		merge(drawn.ID, plain.ID, "merge", "err.merge_draw")
 		move := func(from int, in forum.MoveInput, field, key string) {
 			t.Helper()
 			_, _, err := s.MovePosts(ctx, admin, from, in)
 			formErr(t, err, field, key)
 		}
 		move(hole.ID, forum.MoveInput{Floors: []int{2}, To: plain.ID}, "floors", "err.move_anon")
+		move(plain.ID, forum.MoveInput{Floors: []int{2}, To: hole.ID}, "to", "err.move_anon")
+		move(plain.ID, forum.MoveInput{Floors: []int{2}, To: plain.ID}, "to", "err.move_same")
+		move(plain.ID, forum.MoveInput{Floors: []int{1}, To: far.ID}, "floors", "err.move_first")
 		move(drawn.ID, forum.MoveInput{Floors: []int{2}, To: plain.ID}, "floors", "err.move_drawn")
 		move(help.ID, forum.MoveInput{Floors: []int{2}, To: plain.ID}, "floors", "err.move_answer")
 
@@ -413,9 +447,19 @@ func TestMoveLimits(t *testing.T) {
 		if bob, err = s.SetBoardMod(ctx, admin, b.ID, bob, true); err != nil {
 			t.Fatal(err)
 		}
-		_, _, err = s.MergeThread(ctx, bob, plain.ID, far.ID)
+		if _, err := s.Reply(ctx, bob, plain.ID, "再回一个", 0); err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = s.MovePosts(ctx, bob, plain.ID, forum.MoveInput{Floors: []int{3}, To: far.ID})
 		formErr(t, err, "to", "err.move_not_yours")
-		_, _, err = s.MergeThread(ctx, bob, far.ID, plain.ID)
+		_, _, err = s.MovePosts(ctx, bob, far.ID, forum.MoveInput{Floors: []int{2}, To: plain.ID})
 		wantErr(t, err, forum.ErrForbidden)
+		// 从管不了的版块拆过来的，放不回去。
+		nt, _, err := s.MovePosts(ctx, admin, far.ID, forum.MoveInput{Floors: []int{2}, Title: "拆到这边来", BoardID: b.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = s.PutBack(ctx, bob, nt.ID)
+		formErr(t, err, "back", "err.move_not_yours")
 	})
 }

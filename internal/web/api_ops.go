@@ -224,21 +224,6 @@ var apiOps = []apiOp{
 		run: apiMovePosts,
 	},
 	{
-		name: "merge_thread", method: http.MethodPost, path: "/threads/{thread_id}/merge", scopes: []string{forum.ScopeModerate}, destroys: true, shared: true,
-		doc: bi{"把整个主题并到另一个主题的最后面，标题写在它原来的 1 楼最前面，它的地址以后自动转过去。不能一键撤销。返回并到的那个主题。", "Merge a whole thread into the end of another one. Its title is written at the top of its first post, and its address leads to the other thread from then on. There is no one-step undo. Returns the thread it was merged into."},
-		params: []apiParam{
-			pThread,
-			{name: "to", kind: kindInt, required: true, doc: bi{"并到哪个主题（编号）", "Thread ID to merge into"}},
-		},
-		run: func(s *Server, c *apiCall) (any, error) {
-			to, _, err := s.svc.MergeThread(c.ctx, c.me, c.num("thread_id", 0), c.num("to", 0))
-			if err != nil {
-				return nil, err
-			}
-			return s.apiThread(c, to.ID)
-		},
-	},
-	{
 		name: "delete_thread", method: http.MethodDelete, path: "/threads/{thread_id}", scopes: []string{forum.ScopePost, forum.ScopeModerate}, destroys: true, shared: true,
 		doc:    bi{"删除整个主题。能用 restore_thread 恢复。别人发的要有版务权限。", "Delete a whole thread. restore_thread brings it back. Other people's threads need the moderation permission."},
 		params: []apiParam{pThread, pReason},

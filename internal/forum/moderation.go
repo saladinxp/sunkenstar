@@ -45,7 +45,7 @@ func CanEdit(u *ent.User, t *ent.Thread, p *ent.Post) bool {
 }
 
 // ThreadFor 按 ID 取主题给 viewer（游客是 nil）看。看不到这个版块的当作不存在，登录就能看的返回 ErrLogin（见 access.go）；
-// 已删除的主题只有管得了这个版块的版主和管理员能看到，其他人也当作不存在。并到别的主题去了的谁都看不到，去处见 MergedInto。
+// 已删除的主题只有管得了这个版块的版主和管理员能看到，其他人也当作不存在。放回原来的主题、并到别的主题去了的谁都看不到，去处见 MergedInto。
 func (s *Service) ThreadFor(ctx context.Context, id int, viewer *ent.User) (*ent.Thread, error) {
 	t, err := s.Thread(ctx, id)
 	if err != nil {

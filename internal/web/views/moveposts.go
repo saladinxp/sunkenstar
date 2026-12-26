@@ -9,7 +9,7 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// MoveData 是拆帖、并帖那一页（见 forum/moveposts.go）。
+// MoveData 是拆帖那一页（见 forum/moveposts.go）。
 type MoveData struct {
 	Thread   *ent.Thread
 	Posts    []*ent.Post // 能挑的楼层：没删的，1 楼不算
@@ -26,10 +26,12 @@ type MoveData struct {
 	BoardID int
 	To      string // 帖子的地址或者编号
 
-	// 要挪到、并到已有的帖子时先认一下是不是它，点了才动。
+	// 要挪到已有的帖子时先认一下是不是它，点了才动。
 	Target *ent.Thread
-	Merge  bool // 是把整个帖子并过去
-	Count  int  // 挪几层
+	Count  int // 挪几层
+
+	From  *ent.Thread // 从哪个帖子拆出来的，拆错了能整个放回去
+	Grown bool        // 拆出来以后有人回了新的，不能整个放回去了
 
 	Errors map[string]string
 }
@@ -118,24 +120,9 @@ func (v Viewer) canMove(t *ent.Thread, p *ent.Post) bool {
 	return p.Floor > 1 && p.DeletedAt == nil && v.canSplit(t)
 }
 
-// canSplit 表示"版务"里放"拆帖、并帖"。匿名主题不能拆也不能并。
+// canSplit 表示"版务"里放"拆帖"。匿名主题不能拆。
 func (v Viewer) canSplit(t *ent.Thread) bool {
 	return t.DeletedAt == nil && !t.Anonymous && v.modIn(t)
-}
-
-// toErr、toValue：两个表单都有"哪个帖子"这一栏，填错的只写在提交的那个上面。
-func (d MoveData) toErr(ctx context.Context, merge bool) string {
-	if d.Merge != merge {
-		return ""
-	}
-	return errText(ctx, d.Errors, "to")
-}
-
-func (d MoveData) toValue(merge bool) string {
-	if d.Merge != merge {
-		return ""
-	}
-	return d.To
 }
 
 func threadPath(id int) string { return "/t/" + strconv.Itoa(id) }

@@ -1200,7 +1200,7 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
   .pace-row > *, .pace-row .field { width: 100%; }
 }
 
-/* 拆帖、并帖的页面 */
+/* 拆帖的页面 */
 .move-page .draw-thread { margin-bottom: 20px; }
 .move-h { margin: 0 0 6px; font-size: 16px; }
 .move-form .draw-intro { margin-bottom: 14px; }
@@ -1219,13 +1219,12 @@ img.sticker { display: block; width: auto; height: auto; max-width: min(160px, 7
 .move-new { display: grid; grid-template-columns: 2fr 1fr; gap: 0 14px; }
 .move-form:has(input[name="act"][value="old"]:checked) .move-new,
 .move-form:has(input[name="act"][value="new"]:checked) .move-old { display: none; }
-.move-merge { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
-.move-merge:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
-.move-go { display: flex; gap: 8px; }
-.move-go input { flex: 1; min-width: 0; }
-.move-go .btn { flex: none; }
+.move-more { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
+.move-more:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+.move-none { margin: 18px 0 0; color: var(--ink-2); }
 .move-ask { margin: 18px 0 10px; font-size: 15px; }
 .move-card { margin-bottom: 12px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--soft); }
+.move-h + .move-card { margin-top: 12px; }
 .move-card p { margin: 4px 0 0; font-size: 13px; }
 .move-title { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 640px) {

@@ -318,7 +318,7 @@ func (s *Service) FindThreads(ctx context.Context, actor *ent.User, f PostFilter
 	}
 	order := []thread.OrderOption{thread.ByCreatedAt(sql.OrderDesc()), thread.ByID(sql.OrderDesc())}
 	if f.Deleted {
-		where = append(where, thread.DeletedAtNotNil(), thread.MovedToIsNil()) // 并走了的不能恢复
+		where = append(where, thread.DeletedAtNotNil(), thread.MovedToIsNil()) // 放回去了的、并走了的不能恢复
 		order = []thread.OrderOption{thread.ByDeletedAt(sql.OrderDesc()), thread.ByID(sql.OrderDesc())}
 	} else {
 		where = append(where, thread.DeletedAtIsNil())

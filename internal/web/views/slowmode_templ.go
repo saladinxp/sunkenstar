@@ -831,7 +831,7 @@ func SlowPage(p Page, d SlowData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "\" class=\"pace-form move-merge\" id=\"lock\"><input type=\"hidden\" name=\"act\" value=\"lock\"><h2 class=\"move-h\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 72, "\" class=\"pace-form move-more\" id=\"lock\"><input type=\"hidden\" name=\"act\" value=\"lock\"><h2 class=\"move-h\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

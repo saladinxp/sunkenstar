@@ -239,7 +239,11 @@ func TestDraftBox(t *testing.T) {
 		}
 		reply := func(th *ent.Thread) string { return forum.DraftKey(forum.DraftReply, th.ID) }
 
-		mine, a, c := mk(me, "我的帖子"), mk(admin, "甲帖"), mk(admin, "乙帖")
+		mine, c := mk(me, "我的帖子"), mk(admin, "乙帖")
+		_, err := s.Reply(ctx, admin, c.ID, "聊歪了", 0)
+		must(err)
+		a, _, err := s.MovePosts(ctx, admin, c.ID, forum.MoveInput{Floors: []int{2}, Title: "甲帖", BoardID: b.ID}) // 从乙帖拆出来的
+		must(err)
 		op := postsOf(t, s, mine.ID)[0]
 		theirs := postsOf(t, s, a.ID)[0]
 		must(save(me, "new", forum.DraftField{Name: "board", Text: strconv.Itoa(b.ID)}, forum.DraftField{Name: "title", Text: " 新帖标题 "}, forum.DraftField{Name: "poll_options", Text: "一\n二"}, forum.DraftField{Name: "help", Check: true, On: true}))
@@ -282,9 +286,9 @@ func TestDraftBox(t *testing.T) {
 		wantErr(t, save(me, reply(a), draftBody("x")...), forum.ErrNotFound)
 		must(s.DB().Board.UpdateOneID(b.ID).SetViewAccess(board.DefaultViewAccess).Exec(ctx))
 
-		// 甲并到乙：两边都写了的不动（甲的那份说看不到了），只在甲写了的跟过去
+		// 甲放回乙：两边都写了的不动（甲的那份说看不到了），只在甲写了的跟过去
 		must(save(other, reply(a), draftBody("只在甲写了")...))
-		if _, _, err := s.MergeThread(ctx, admin, a.ID, c.ID); err != nil {
+		if _, _, err := s.PutBack(ctx, admin, a.ID); err != nil {
 			t.Fatal(err)
 		}
 		if st, err := s.Draft(ctx, other.ID, reply(c)); err != nil || len(st.Fields) != 1 || st.Fields[0].Text != "只在甲写了" {

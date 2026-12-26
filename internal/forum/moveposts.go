@@ -22,7 +22,8 @@ import (
 	"sunkenstar/internal/markdown"
 )
 
-// 拆帖、并帖（版主）：把几层楼挪到新主题或者已有的主题（MovePosts），把整个主题并进另一个主题（MergeThread）。
+// 拆帖（版主）：把几层楼挪到新主题或者已有的主题（MovePosts），拆错了整个放回去（PutBack）。
+// 两个不相干的主题不能并成一个：那等于把其中一个人的帖子弄没了。v0.9.4 能并，已经并走的旧地址照样转过去（MergedInto）。
 //
 // 楼层号是连续的，分页、回复第几楼、别人贴出去的地址都靠它，所以别的楼层一律不重新编号：
 //   - 挪走的那一行（连同表态、楼中楼、打赏、举报、编辑历史，它们都跟着楼层 ID）改成新主题里的楼层；
@@ -30,7 +31,7 @@ import (
 //   - 挪到已有的主题时接在最后面，按原来的先后；发言时间不变。
 //
 // 挪错了再挪回去，会回到原来的空位上，和没挪过一样。
-// 匿名主题不能拆也不能并：代号是按主题分的，挪出去就露出名字了。
+// 匿名主题的楼层不能挪出去也不能挪进来：代号是按主题分的，挪了就露出名字了。
 
 // MaxMove 是一次最多挪多少层楼：SQLite 写的时候别人都要等。
 const MaxMove = 1000
@@ -38,7 +39,7 @@ const MaxMove = 1000
 // Vacant 表示这一行是楼层挪走以后留下的空位。
 func Vacant(p *ent.Post) bool { return p != nil && p.MovedTo != nil }
 
-// Merged 表示主题整个并到别的主题里去了。
+// Merged 表示主题整个去了别的主题：拆出来又放回去的（PutBack），或者 v0.9.4 并走的。
 func Merged(t *ent.Thread) bool { return t != nil && t.MovedTo != nil }
 
 // MoveInput 是挪楼层时填的东西。To 为 0 时新开一个主题。
@@ -415,47 +416,98 @@ func (s *Service) movedNotes(ctx context.Context, tx *ent.Tx, actor *ent.User, t
 	return nil
 }
 
-// MergeThread 把主题 fromID 整个并进 toID（管得了两边的版主），返回那个主题和原来的 1 楼现在的楼层。
-// 原来的标题写在那层楼的最前面。原来的主题算删掉的，打开它的地址会转过去；收藏、关注它的人改成收藏、关注那边。
-// 带着投票、竞猜、抽楼结果、悬赏的不能并：它们是跟着主题走的，并过去就没了。
-func (s *Service) MergeThread(ctx context.Context, actor *ent.User, fromID, toID int) (*ent.Thread, *ent.Post, error) {
+// SplitFrom 是主题 t 从哪个主题拆出来的，没有、已经不在了、viewer 管不了那边时返回 nil。
+// grown 表示拆出来以后有人在这里回了新的：不能再整个放回去，不然他们回的这个帖子就没了。
+func (s *Service) SplitFrom(ctx context.Context, viewer *ent.User, t *ent.Thread) (from *ent.Thread, grown bool, err error) {
+	id, err := splitFrom(ctx, s.db, t.ID)
+	if err != nil || id == 0 {
+		return nil, false, err
+	}
+	from, err = s.db.Thread.Query().Where(thread.ID(id)).WithBoard().Only(ctx)
+	if ent.IsNotFound(err) || err == nil && movable(viewer, from) != nil {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	grown, err = grownSince(ctx, s.db, t.ID, id)
+	return from, grown, err
+}
+
+// splitFrom 是主题 id 的 1 楼从哪个主题挪来的（那边还给它留着空位），不是拆出来的返回 0。
+func splitFrom(ctx context.Context, db *ent.Client, id int) (int, error) {
+	op, err := db.Post.Query().Where(post.ThreadID(id), post.Floor(1)).Only(ctx)
+	if ent.IsNotFound(err) || err == nil && op.MovedFrom == nil {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	kept, err := db.Post.Query().Where(post.ThreadID(*op.MovedFrom), post.MovedTo(op.ID)).Exist(ctx)
+	if err != nil || !kept {
+		return 0, err
+	}
+	return *op.MovedFrom, nil
+}
+
+// grownSince 看主题 id 里有没有不是从主题 from 挪来的楼层（删掉的不算）。
+func grownSince(ctx context.Context, db *ent.Client, id, from int) (bool, error) {
+	return db.Post.Query().Where(post.ThreadID(id), post.DeletedAtIsNil(), post.Or(post.MovedFromIsNil(), post.MovedFromNEQ(from))).Exist(ctx)
+}
+
+// PutBack 把拆出来的主题 id 整个放回原来的主题（管得了两边的版主），每层回到原来的楼层，返回那个主题和这里的 1 楼现在的楼层。
+// 这个主题算删掉的，打开它的地址会转过去；收藏、关注它的人改成收藏、关注那边。
+func (s *Service) PutBack(ctx context.Context, actor *ent.User, id int) (*ent.Thread, *ent.Post, error) {
 	if !IsModerator(actor) {
 		return nil, nil, ErrForbidden
 	}
 	var to *ent.Thread
 	var first *ent.Post
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		if err := s.lockRows(ctx, tx, thread.Table, forNoKeyUpdate, fromID, toID); err != nil {
+		home, err := splitFrom(ctx, tx.Client(), id)
+		if err != nil {
 			return err
 		}
-		from, err := s.threadTx(ctx, tx, fromID, actor)
+		if err := s.lockRows(ctx, tx, thread.Table, forNoKeyUpdate, id, home); err != nil {
+			return err
+		}
+		from, err := s.threadTx(ctx, tx, id, actor)
 		if err != nil {
 			return err
 		}
 		if err := movable(actor, from); err != nil {
 			return err
 		}
-		if err := s.mergeable(ctx, tx, from); err != nil {
+		if home == 0 {
+			return FormError{"back": "err.back_gone"}
+		}
+		if to, err = s.moveTarget(ctx, tx, actor, from, home); err != nil {
+			var fe FormError
+			if errors.As(err, &fe) {
+				return FormError{"back": fe["to"]}
+			}
 			return err
 		}
-		if to, err = s.moveTarget(ctx, tx, actor, from, toID); err != nil {
+		if err := s.canPutBack(ctx, tx, from, home); err != nil {
 			return err
 		}
-		// 空位留在原来的主题里就行；删掉的楼层跟着走，版主还能看到、能恢复。
+		// 这里的空位留着就行；删掉的楼层跟着走，版主还能看到、能恢复。
 		ps, err := tx.Post.Query().Where(post.ThreadID(from.ID), post.MovedToIsNil()).Order(post.ByFloor()).All(ctx)
 		if err != nil {
 			return err
 		}
-		if len(ps) == 0 || ps[0].Floor != 1 {
+		switch {
+		case len(ps) == 0 || ps[0].Floor != 1:
 			return ErrNotFound
+		case len(ps) > MaxMove:
+			return FormError{"back": "err.move_many"}
+		}
+		floors := make([]int, len(ps))
+		for i, p := range ps {
+			floors[i] = p.Floor
 		}
 		if ps, err = s.relocate(ctx, tx, actor, from, to, ps, to.ReplyCount+2, false); err != nil {
 			return err
-		}
-		if ps[0].MovedFrom != nil && *ps[0].MovedFrom == from.ID {
-			if ps[0], err = titled(ctx, tx, ps[0], from.Title); err != nil {
-				return err
-			}
 		}
 		first = ps[0]
 		now := s.Now()
@@ -477,8 +529,8 @@ func (s *Service) MergeThread(ctx context.Context, actor *ent.User, fromID, toID
 		if err := tx.Board.UpdateOneID(from.BoardID).AddThreadCount(-1).Exec(ctx); err != nil {
 			return err
 		}
-		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionThreadMerge, thread: from, targetUser: from.AuthorID,
-			detail: "→ " + to.Title + " (/t/" + strconv.Itoa(to.ID) + ")"})
+		return s.writeLog(ctx, tx, actor, modLog{action: modlog.ActionPostMove, thread: from, targetUser: from.AuthorID, floor: 1,
+			detail: FloorsText(floors) + " → " + to.Title + " (/t/" + strconv.Itoa(to.ID) + ")"})
 	})
 	if err != nil {
 		return nil, nil, err
@@ -486,44 +538,28 @@ func (s *Service) MergeThread(ctx context.Context, actor *ent.User, fromID, toID
 	return to, first, nil
 }
 
-// mergeable 检查主题 t 能不能并进别的主题。
-func (s *Service) mergeable(ctx context.Context, tx *ent.Tx, t *ent.Thread) error {
-	switch {
-	case t.Anonymous:
-		return FormError{"merge": "err.move_anon"}
-	case t.IsPoll || t.IsWager:
-		return FormError{"merge": "err.merge_poll"}
-	case t.Help == HelpOpen && t.Bounty > 0:
-		return FormError{"merge": "err.merge_bounty"}
-	case t.ReplyCount >= MaxMove:
-		return FormError{"merge": "err.merge_big"}
+// canPutBack 检查拆出来的主题 t（已经锁住了）现在还能不能整个放回主题 home。
+func (s *Service) canPutBack(ctx context.Context, tx *ent.Tx, t *ent.Thread, home int) error {
+	if t.AnswerID != nil {
+		return FormError{"back": "err.move_answer"}
+	}
+	if grown, err := grownSince(ctx, tx.Client(), t.ID, home); err != nil {
+		return err
+	} else if grown {
+		return FormError{"back": "err.back_grown"}
 	}
 	if drawn, err := tx.Draw.Query().Where(draw.ThreadID(t.ID)).Exist(ctx); err != nil {
 		return err
 	} else if drawn {
-		return FormError{"merge": "err.merge_draw"}
+		return FormError{"back": "err.back_draw"}
 	}
-	// 等审核的回帖记着的是这个主题，并走以后就通不过了。
+	// 等审核的回帖记着的是这个主题，放回去以后就通不过了。
 	if held, err := tx.HeldPost.Query().Where(heldpost.ThreadID(t.ID), heldpost.StatusEQ(heldpost.StatusPending)).Exist(ctx); err != nil {
 		return err
 	} else if held {
-		return FormError{"merge": "err.merge_held"}
+		return FormError{"back": "err.back_held"}
 	}
 	return nil
-}
-
-// titled 把原来的主题标题写在楼层 p 的最前面：很多人正文只写"如题"，丢了标题就看不懂了。
-func titled(ctx context.Context, tx *ent.Tx, p *ent.Post, title string) (*ent.Post, error) {
-	rolls, err := postRolls(ctx, tx.Client(), p.ID)
-	if err != nil {
-		return nil, err
-	}
-	body := "**" + markdown.EscapeText(title) + "**\n\n" + p.Body
-	r, err := render(ctx, tx.Client(), body, rolls)
-	if err != nil {
-		return nil, err
-	}
-	return tx.Post.UpdateOneID(p.ID).SetBody(body).SetBodyHTML(r.html).SetUpdatedAt(p.UpdatedAt).Save(ctx)
 }
 
 // moveFans 把收藏（和定的提醒）、关注主题 from 的人改成收藏、关注 to，写到一半的回帖也跟过去。两边都收藏了的只留一份。
@@ -576,7 +612,7 @@ func (s *Service) moveFans(ctx context.Context, tx *ent.Tx, from, to int) error 
 	return moveDrafts(ctx, tx, from, to)
 }
 
-// MergedInto 是主题 id 并走以后原来的 1 楼现在的楼层 ID。没有并走时返回 0。
+// MergedInto 是主题 id 放回去（或者 v0.9.4 并走）以后原来的 1 楼现在的楼层 ID。还在的返回 0。
 func (s *Service) MergedInto(ctx context.Context, id int) (int, error) {
 	t, err := s.db.Thread.Query().Where(thread.ID(id), thread.MovedToNotNil()).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -592,7 +628,7 @@ func (s *Service) MergedInto(ctx context.Context, id int) (int, error) {
 type MovedRef struct {
 	ThreadID, Floor int
 	Title           string
-	Merged          bool // 那个主题已经并到这边来了，没有地址可以去
+	Gone            bool // 那个主题放回去了、并走了（见 Merged），没有地址可以去
 }
 
 // MovedTo 查空位指着的那些楼层现在在哪：楼层 ID → 去处。
@@ -626,7 +662,7 @@ func (s *Service) MovedFrom(ctx context.Context, viewer *ent.User, threadIDs []i
 	}
 	for _, t := range ts {
 		if s.threadErr(viewer, t) == nil && (t.DeletedAt == nil || Merged(t)) {
-			out[t.ID] = MovedRef{ThreadID: t.ID, Title: t.Title, Merged: Merged(t)}
+			out[t.ID] = MovedRef{ThreadID: t.ID, Title: t.Title, Gone: Merged(t)}
 		}
 	}
 	return out, nil
@@ -648,8 +684,8 @@ func (s *Service) MoveList(ctx context.Context, t *ent.Thread, page int) ([]*ent
 	return ps, pages, err
 }
 
-// CheckMove 看能不能这样挪、这样并（merge），不动手；行的话返回要去的主题，带版块和作者，给版主认一下是不是它。
-func (s *Service) CheckMove(ctx context.Context, actor *ent.User, threadID int, in MoveInput, merge bool) (*ent.Thread, error) {
+// CheckMove 看能不能这样挪到 in.To，不动手；行的话返回要去的主题，带版块和作者，给版主认一下是不是它。
+func (s *Service) CheckMove(ctx context.Context, actor *ent.User, threadID int, in MoveInput) (*ent.Thread, error) {
 	if !IsModerator(actor) {
 		return nil, ErrForbidden
 	}
@@ -665,14 +701,10 @@ func (s *Service) CheckMove(ctx context.Context, actor *ent.User, threadID int, 
 		if err := movable(actor, from); err != nil {
 			return err
 		}
-		if merge {
-			err = s.mergeable(ctx, tx, from)
-		} else if from.Anonymous {
-			err = FormError{"floors": "err.move_anon"}
-		} else {
-			_, err = s.pickPosts(ctx, tx, from, in.Floors)
+		if from.Anonymous {
+			return FormError{"floors": "err.move_anon"}
 		}
-		if err != nil {
+		if _, err := s.pickPosts(ctx, tx, from, in.Floors); err != nil {
 			return err
 		}
 		to, err = s.moveTarget(ctx, tx, actor, from, in.To)

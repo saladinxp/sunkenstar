@@ -281,7 +281,7 @@ func (s *Service) CleanupDrafts(ctx context.Context) (n int, err error) {
 	return n, err
 }
 
-// moveDrafts 把在主题 from 里写到一半的回帖改到 to 名下（from 并过去了）。在 to 里也写了一半的不动：两份都留在草稿箱里。
+// moveDrafts 把在主题 from 里写到一半的回帖改到 to 名下（from 是从 to 拆出来的，放回去了）。在 to 里也写了一半的不动：两份都留在草稿箱里。
 func moveDrafts(ctx context.Context, tx *ent.Tx, from, to int) error {
 	ds, err := tx.Draft.Query().Where(draft.Key(DraftKey(DraftReply, from))).Order(draft.ByID()).All(ctx)
 	if err != nil {
@@ -314,7 +314,7 @@ type DraftItem struct {
 	Post      *ent.Post   // 编辑的那层楼
 }
 
-// Lost 说明原来写它的地方已经没有了：主题删了、并走了，或者看不到那个版块了。
+// Lost 说明原来写它的地方已经没有了：主题删了、放回原来的主题去了，或者看不到那个版块了。
 func (d DraftItem) Lost() bool { return d.Kind != DraftNew && d.Thread == nil }
 
 // DraftCount 是 userID 有几份草稿。
