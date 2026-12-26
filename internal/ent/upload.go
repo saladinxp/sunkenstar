@@ -32,6 +32,8 @@ type Upload struct {
 	Width int `json:"width,omitempty"`
 	// Height holds the value of the "height" field.
 	Height int `json:"height,omitempty"`
+	// TokenID holds the value of the "token_id" field.
+	TokenID *int `json:"token_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -65,7 +67,7 @@ func (*Upload) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case upload.FieldID, upload.FieldUserID, upload.FieldSize, upload.FieldWidth, upload.FieldHeight:
+		case upload.FieldID, upload.FieldUserID, upload.FieldSize, upload.FieldWidth, upload.FieldHeight, upload.FieldTokenID:
 			values[i] = new(sql.NullInt64)
 		case upload.FieldKey, upload.FieldHash, upload.FieldURL:
 			values[i] = new(sql.NullString)
@@ -134,6 +136,13 @@ func (_m *Upload) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Height = int(value.Int64)
 			}
+		case upload.FieldTokenID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field token_id", values[i])
+			} else if value.Valid {
+				_m.TokenID = new(int)
+				*_m.TokenID = int(value.Int64)
+			}
 		case upload.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
@@ -201,6 +210,11 @@ func (_m *Upload) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("height=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Height))
+	builder.WriteString(", ")
+	if v := _m.TokenID; v != nil {
+		builder.WriteString("token_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

@@ -90,6 +90,11 @@ func Height(v int) predicate.Upload {
 	return predicate.Upload(sql.FieldEQ(FieldHeight, v))
 }
 
+// TokenID applies equality check predicate on the "token_id" field. It's identical to TokenIDEQ.
+func TokenID(v int) predicate.Upload {
+	return predicate.Upload(sql.FieldEQ(FieldTokenID, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.Upload {
 	return predicate.Upload(sql.FieldEQ(FieldCreatedAt, v))
@@ -428,6 +433,56 @@ func HeightLT(v int) predicate.Upload {
 // HeightLTE applies the LTE predicate on the "height" field.
 func HeightLTE(v int) predicate.Upload {
 	return predicate.Upload(sql.FieldLTE(FieldHeight, v))
+}
+
+// TokenIDEQ applies the EQ predicate on the "token_id" field.
+func TokenIDEQ(v int) predicate.Upload {
+	return predicate.Upload(sql.FieldEQ(FieldTokenID, v))
+}
+
+// TokenIDNEQ applies the NEQ predicate on the "token_id" field.
+func TokenIDNEQ(v int) predicate.Upload {
+	return predicate.Upload(sql.FieldNEQ(FieldTokenID, v))
+}
+
+// TokenIDIn applies the In predicate on the "token_id" field.
+func TokenIDIn(vs ...int) predicate.Upload {
+	return predicate.Upload(sql.FieldIn(FieldTokenID, vs...))
+}
+
+// TokenIDNotIn applies the NotIn predicate on the "token_id" field.
+func TokenIDNotIn(vs ...int) predicate.Upload {
+	return predicate.Upload(sql.FieldNotIn(FieldTokenID, vs...))
+}
+
+// TokenIDGT applies the GT predicate on the "token_id" field.
+func TokenIDGT(v int) predicate.Upload {
+	return predicate.Upload(sql.FieldGT(FieldTokenID, v))
+}
+
+// TokenIDGTE applies the GTE predicate on the "token_id" field.
+func TokenIDGTE(v int) predicate.Upload {
+	return predicate.Upload(sql.FieldGTE(FieldTokenID, v))
+}
+
+// TokenIDLT applies the LT predicate on the "token_id" field.
+func TokenIDLT(v int) predicate.Upload {
+	return predicate.Upload(sql.FieldLT(FieldTokenID, v))
+}
+
+// TokenIDLTE applies the LTE predicate on the "token_id" field.
+func TokenIDLTE(v int) predicate.Upload {
+	return predicate.Upload(sql.FieldLTE(FieldTokenID, v))
+}
+
+// TokenIDIsNil applies the IsNil predicate on the "token_id" field.
+func TokenIDIsNil() predicate.Upload {
+	return predicate.Upload(sql.FieldIsNull(FieldTokenID))
+}
+
+// TokenIDNotNil applies the NotNil predicate on the "token_id" field.
+func TokenIDNotNil() predicate.Upload {
+	return predicate.Upload(sql.FieldNotNull(FieldTokenID))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

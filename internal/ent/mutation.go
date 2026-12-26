@@ -54665,6 +54665,8 @@ type UploadMutation struct {
 	addwidth      *int
 	height        *int
 	addheight     *int
+	token_id      *int
+	addtoken_id   *int
 	created_at    *time.Time
 	clearedFields map[string]struct{}
 	user          *int
@@ -55084,6 +55086,76 @@ func (m *UploadMutation) ResetHeight() {
 	m.addheight = nil
 }
 
+// SetTokenID sets the "token_id" field.
+func (m *UploadMutation) SetTokenID(i int) {
+	m.token_id = &i
+	m.addtoken_id = nil
+}
+
+// TokenID returns the value of the "token_id" field in the mutation.
+func (m *UploadMutation) TokenID() (r int, exists bool) {
+	v := m.token_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTokenID returns the old "token_id" field's value of the Upload entity.
+// If the Upload object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UploadMutation) OldTokenID(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTokenID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTokenID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTokenID: %w", err)
+	}
+	return oldValue.TokenID, nil
+}
+
+// AddTokenID adds i to the "token_id" field.
+func (m *UploadMutation) AddTokenID(i int) {
+	if m.addtoken_id != nil {
+		*m.addtoken_id += i
+	} else {
+		m.addtoken_id = &i
+	}
+}
+
+// AddedTokenID returns the value that was added to the "token_id" field in this mutation.
+func (m *UploadMutation) AddedTokenID() (r int, exists bool) {
+	v := m.addtoken_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearTokenID clears the value of the "token_id" field.
+func (m *UploadMutation) ClearTokenID() {
+	m.token_id = nil
+	m.addtoken_id = nil
+	m.clearedFields[upload.FieldTokenID] = struct{}{}
+}
+
+// TokenIDCleared returns if the "token_id" field was cleared in this mutation.
+func (m *UploadMutation) TokenIDCleared() bool {
+	_, ok := m.clearedFields[upload.FieldTokenID]
+	return ok
+}
+
+// ResetTokenID resets all changes to the "token_id" field.
+func (m *UploadMutation) ResetTokenID() {
+	m.token_id = nil
+	m.addtoken_id = nil
+	delete(m.clearedFields, upload.FieldTokenID)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *UploadMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -55181,7 +55253,7 @@ func (m *UploadMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UploadMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.user != nil {
 		fields = append(fields, upload.FieldUserID)
 	}
@@ -55202,6 +55274,9 @@ func (m *UploadMutation) Fields() []string {
 	}
 	if m.height != nil {
 		fields = append(fields, upload.FieldHeight)
+	}
+	if m.token_id != nil {
+		fields = append(fields, upload.FieldTokenID)
 	}
 	if m.created_at != nil {
 		fields = append(fields, upload.FieldCreatedAt)
@@ -55228,6 +55303,8 @@ func (m *UploadMutation) Field(name string) (ent.Value, bool) {
 		return m.Width()
 	case upload.FieldHeight:
 		return m.Height()
+	case upload.FieldTokenID:
+		return m.TokenID()
 	case upload.FieldCreatedAt:
 		return m.CreatedAt()
 	}
@@ -55253,6 +55330,8 @@ func (m *UploadMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldWidth(ctx)
 	case upload.FieldHeight:
 		return m.OldHeight(ctx)
+	case upload.FieldTokenID:
+		return m.OldTokenID(ctx)
 	case upload.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	}
@@ -55313,6 +55392,13 @@ func (m *UploadMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetHeight(v)
 		return nil
+	case upload.FieldTokenID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTokenID(v)
+		return nil
 	case upload.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -55337,6 +55423,9 @@ func (m *UploadMutation) AddedFields() []string {
 	if m.addheight != nil {
 		fields = append(fields, upload.FieldHeight)
 	}
+	if m.addtoken_id != nil {
+		fields = append(fields, upload.FieldTokenID)
+	}
 	return fields
 }
 
@@ -55351,6 +55440,8 @@ func (m *UploadMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedWidth()
 	case upload.FieldHeight:
 		return m.AddedHeight()
+	case upload.FieldTokenID:
+		return m.AddedTokenID()
 	}
 	return nil, false
 }
@@ -55381,6 +55472,13 @@ func (m *UploadMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddHeight(v)
 		return nil
+	case upload.FieldTokenID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTokenID(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Upload numeric field %s", name)
 }
@@ -55388,7 +55486,11 @@ func (m *UploadMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *UploadMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(upload.FieldTokenID) {
+		fields = append(fields, upload.FieldTokenID)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -55401,6 +55503,11 @@ func (m *UploadMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *UploadMutation) ClearField(name string) error {
+	switch name {
+	case upload.FieldTokenID:
+		m.ClearTokenID()
+		return nil
+	}
 	return fmt.Errorf("unknown Upload nullable field %s", name)
 }
 
@@ -55428,6 +55535,9 @@ func (m *UploadMutation) ResetField(name string) error {
 		return nil
 	case upload.FieldHeight:
 		m.ResetHeight()
+		return nil
+	case upload.FieldTokenID:
+		m.ResetTokenID()
 		return nil
 	case upload.FieldCreatedAt:
 		m.ResetCreatedAt()

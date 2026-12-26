@@ -2,6 +2,7 @@ package schema
 
 import (
 	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -23,6 +24,8 @@ func (Upload) Fields() []ent.Field {
 		field.Int("size").NonNegative().Immutable(),
 		field.Int("width").NonNegative().Immutable(),
 		field.Int("height").NonNegative().Immutable(),
+		// token_id 是用哪个 API 令牌传的，外接应用是负的编号（见 forum.AppToken）；网页上传的是空的。用来数它一天传了几张。
+		field.Int("token_id").Optional().Nillable().Immutable(),
 		field.Time("created_at").Default(now).Immutable(),
 	}
 }
@@ -37,5 +40,6 @@ func (Upload) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("user_id", "created_at"),
 		index.Fields("hash"),
+		index.Fields("token_id", "created_at").StorageKey("upload_token").Annotations(entsql.IndexWhere("token_id IS NOT NULL")),
 	}
 }

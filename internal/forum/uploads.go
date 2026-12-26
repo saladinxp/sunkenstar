@@ -15,28 +15,43 @@ import (
 // UploadsPerDay 是普通成员 24 小时内最多能传几张图片。版主和管理员不限。
 const UploadsPerDay = 50
 
+// APIUploadsPerDay 是一个 API 令牌、一个外接应用 24 小时内最多能传几张图片。令牌都是管理员的，照人算就等于不限；
+// 没用上的图不会自己清掉，令牌丢了硬盘能被塞满，所以另外数。
+const APIUploadsPerDay = 200
+
 // ErrUploadQuota 表示 24 小时内传的图片到上限了。
 var ErrUploadQuota = errors.New("forum: upload quota reached")
 
 // CheckUpload 检查 u 现在能不能传图片：被禁言的、还没验证邮箱的不能，24 小时内传满 UploadsPerDay 张的也不能。
 // 在处理图片之前调用，免得白白处理一遍。
 func (s *Service) CheckUpload(ctx context.Context, u *ent.User) error {
+	return s.CheckUploadBy(ctx, u, 0)
+}
+
+// CheckUploadBy 和 CheckUpload 一样，token 是用哪个 API 令牌传（外接应用是负的，见 AppToken），这时数的是这个令牌传了几张。
+func (s *Service) CheckUploadBy(ctx context.Context, u *ent.User, token int) error {
 	if err := s.CheckWrite(u); err != nil {
 		return err
 	}
-	if CanModerate(u) {
-		return nil
-	}
-	return s.uploadQuota(ctx, s.db.Upload.Query(), u)
+	return s.uploadQuota(ctx, s.db.Upload.Query(), u, token)
 }
 
-// uploadQuota 看 u 最近 24 小时传的图到上限没有。
-func (s *Service) uploadQuota(ctx context.Context, q *ent.UploadQuery, u *ent.User) error {
-	n, err := q.Where(upload.UserID(u.ID), upload.CreatedAtGT(s.Now().Add(-24*time.Hour))).Count(ctx)
+// uploadQuota 看 u（或者令牌 token）最近 24 小时传的图到上限没有。
+func (s *Service) uploadQuota(ctx context.Context, q *ent.UploadQuery, u *ent.User, token int) error {
+	max := UploadsPerDay
+	switch {
+	case token != 0:
+		q, max = q.Where(upload.TokenID(token)), APIUploadsPerDay
+	case CanModerate(u):
+		return nil
+	default:
+		q = q.Where(upload.UserID(u.ID), upload.TokenIDIsNil())
+	}
+	n, err := q.Where(upload.CreatedAtGT(s.Now().Add(-24 * time.Hour))).Count(ctx)
 	if err != nil {
 		return err
 	}
-	if n >= UploadsPerDay {
+	if n >= max {
 		return ErrUploadQuota
 	}
 	return nil
@@ -78,23 +93,28 @@ type UploadInfo struct {
 	URL           string
 	Size          int
 	Width, Height int
+	Token         int // 用哪个 API 令牌传的（见 CheckUploadBy），网页上传的是 0
 }
 
-// RecordUpload 记下 u 传的一张图片。在事务里再数一遍：同时传很多张时，CheckUpload 都看不到别的，
+// RecordUpload 记下 u 传的一张图片。在事务里再数一遍：同时传很多张时，CheckUploadBy 都看不到别的，
 // 超过上限的到这里返回 ErrUploadQuota。
 func (s *Service) RecordUpload(ctx context.Context, u *ent.User, in UploadInfo) (*ent.Upload, error) {
 	var rec *ent.Upload
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		if !CanModerate(u) {
-			if err := s.lockUser(ctx, tx, u.ID); err != nil {
+		if in.Token != 0 || !CanModerate(u) {
+			if err := s.lockUser(ctx, tx, u.ID); err != nil { // 一个令牌用的是同一个名字，锁住这个人就行
 				return err
 			}
-			if err := s.uploadQuota(ctx, tx.Upload.Query(), u); err != nil {
+			if err := s.uploadQuota(ctx, tx.Upload.Query(), u, in.Token); err != nil {
 				return err
 			}
 		}
+		var token *int
+		if in.Token != 0 {
+			token = &in.Token
+		}
 		var err error
-		rec, err = tx.Upload.Create().
+		rec, err = tx.Upload.Create().SetNillableTokenID(token).
 			SetUserID(u.ID).SetKey(in.Key).SetHash(in.Hash).SetURL(in.URL).
 			SetSize(in.Size).SetWidth(in.Width).SetHeight(in.Height).
 			SetCreatedAt(s.Now()).

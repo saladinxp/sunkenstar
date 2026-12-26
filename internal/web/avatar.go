@@ -61,7 +61,7 @@ func (s *Server) avatarSave(w http.ResponseWriter, r *http.Request) {
 		fail(http.StatusTooManyRequests, "upload.rate")
 		return
 	}
-	if uerr := s.checkUpload(ctx, me); uerr != nil {
+	if uerr := s.checkUpload(ctx, me, 0); uerr != nil {
 		fail(uerr.status, uerr.key)
 		return
 	}

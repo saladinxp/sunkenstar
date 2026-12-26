@@ -74,7 +74,8 @@ func (s *Server) apiMCP(w http.ResponseWriter, r *http.Request) {
 		s.apiFail(w, r, &apiError{status: http.StatusMethodNotAllowed, code: "method", key: "api.err.mcp_post"})
 		return
 	}
-	r, tok, e := s.apiAuth(r)
+	key := bearer(r)
+	r, tok, e := s.apiAuth(r, key)
 	if e != nil {
 		s.apiFail(w, r, e)
 		return
@@ -147,7 +148,7 @@ func (s *Server) apiMCP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		res = s.mcpCall(r, tok, &apiOps[i], raw)
+		res = s.mcpCall(r, key, tok, &apiOps[i], raw)
 	default:
 		rpcFail(w, mcpStatus(modern, http.StatusNotFound), q.ID, rpcError{Code: rpcNoMethod, Message: "method not found: " + q.Method})
 		return
@@ -256,8 +257,12 @@ func mcpTools(r *http.Request, tok *ent.APIToken) []map[string]any {
 		if len(required) > 0 {
 			schema["required"] = required
 		}
+		doc := op.doc
+		if op.tool != (bi{}) {
+			doc = op.tool
+		}
 		out = append(out, map[string]any{
-			"name": op.name, "description": op.doc.in(ctx), "inputSchema": schema,
+			"name": op.name, "description": doc.in(ctx), "inputSchema": schema,
 			"annotations": map[string]any{"readOnlyHint": op.reads(), "destructiveHint": op.destroys, "openWorldHint": false},
 		})
 	}
@@ -265,8 +270,8 @@ func mcpTools(r *http.Request, tok *ent.APIToken) []map[string]any {
 }
 
 // mcpCall 用一个工具。办不成也是正常的回答（isError），原因写在里面，AI 看了能改了再来。
-func (s *Server) mcpCall(r *http.Request, tok *ent.APIToken, op *apiOp, raw map[string]any) map[string]any {
-	out, _, e := s.apiDo(r, tok, op, raw)
+func (s *Server) mcpCall(r *http.Request, key string, tok *ent.APIToken, op *apiOp, raw map[string]any) map[string]any {
+	out, _, e := s.apiDo(nil, r, key, tok, op, raw)
 	var v any = out
 	if e != nil {
 		v = e.body(r.Context())

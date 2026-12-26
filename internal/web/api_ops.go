@@ -245,6 +245,18 @@ var apiOps = []apiOp{
 		run: apiMovePosts,
 	},
 	{
+		name: "upload_image", method: http.MethodPost, path: "/images", scopes: []string{forum.ScopePost}, file: true,
+		doc: bi{
+			"传一张图片：JPG、PNG、GIF 或 WebP。不是 JSON，图片文件放在 multipart 表单的 file 里（或者请求体直接就是图片）。会去掉拍摄地点这些信息，太大的会缩小。返回的 markdown 写进主题、回帖的正文就能显示，楼中楼放不了图；url 是完整的地址，给别处用。最大多少 MB 看 GET /me 里的 image_max_mb，0 是这个站关了上传。一个令牌或者应用平均 5 秒一张，能连着传 10 张，24 小时最多 200 张。",
+			"Upload an image: JPG, PNG, GIF or WebP. The body is not JSON: send the file as the file field of a multipart form, or as the raw request body. Location and other metadata are removed and very large images are scaled down. Put the returned markdown in the body of a thread or reply to show it; comments can't hold images. url is the full address for use elsewhere. image_max_mb in GET /me is the size limit in MB, 0 when uploads are turned off. Each token or app gets one image every 5 seconds on average, 10 in a row and 200 in 24 hours.",
+		},
+		tool: bi{
+			"传图片。工具里传不了文件，所以这里给你一条 10 分钟内有效的上传命令：在能运行命令、有图片文件的电脑上运行它，把 photo.jpg 换成图片的路径，几张图片可以用同一条。每传一张会返回一段 markdown，写进主题、回帖的正文就能显示，楼中楼放不了图。只收 JPG、PNG、GIF、WebP。运行不了命令的话传不了，正文里可以用 ![](https://…) 写网上的图片地址。",
+			"Upload images. A tool call can't carry a file, so this returns an upload command that works for 10 minutes. Run it on a machine that has the image, replacing photo.jpg with its path; the same command works for several images. Each upload returns a piece of markdown to put in the body of a thread or reply; comments can't hold images. JPG, PNG, GIF and WebP only. If you can't run commands, use ![](https://…) with an image that is already on the web.",
+		},
+		run: apiUploadImage,
+	},
+	{
 		name: "delete_thread", method: http.MethodDelete, path: "/threads/{thread_id}", scopes: []string{forum.ScopePost, forum.ScopeModerate}, destroys: true, shared: true,
 		doc:    bi{"删除整个主题。能用 restore_thread 恢复。别人发的要有版务权限。", "Delete a whole thread. restore_thread brings it back. Other people's threads need the moderation permission."},
 		params: []apiParam{pThread, pReason},
@@ -407,6 +419,7 @@ type meJSON struct {
 	PostsAsID int        `json:"posts_as_id"` // 和别处的 author_id 比，看是不是自己发的
 	Scopes    []string   `json:"scopes"`
 	ExpiresAt *time.Time `json:"expires_at"`
+	ImageMax  int        `json:"image_max_mb"` // 一张图片最大多少 MB，0 是不能传
 	Site      string     `json:"site"`
 	URL       string     `json:"url"`
 	App       *appJSON   `json:"app,omitempty"` // 来的是外接应用时才有
@@ -850,7 +863,7 @@ func apiWhoami(s *Server, c *apiCall) (any, error) {
 	}
 	return meJSON{
 		User: c.me.Username, Role: string(c.me.Role), Token: c.tok.Name, PostsAs: c.as.Username, PostsAsID: c.as.ID, Scopes: scopes, ExpiresAt: c.tok.ExpiresAt,
-		Site: s.siteName(c.r), URL: s.absURL(c.r, "/"), App: appOf(c.app),
+		ImageMax: max(s.ext().cfg.UploadMaxMB, 0), Site: s.siteName(c.r), URL: s.absURL(c.r, "/"), App: appOf(c.app),
 	}, nil
 }
 

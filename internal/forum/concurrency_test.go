@@ -17,6 +17,7 @@ import (
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/thread"
+	"sunkenstar/internal/ent/upload"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 )
@@ -411,6 +412,20 @@ func TestConcurrentLimits(t *testing.T) {
 		}
 		if _, err := s.RecordUpload(ctx, admin, forum.UploadInfo{Key: "k", Hash: "h", URL: "/uploads/y", Size: 1}); err != nil {
 			t.Fatalf("管理员不限张数：%v", err)
+		}
+		// 用令牌传的，管理员也有上限。
+		up := func(i int) error {
+			_, err := s.RecordUpload(ctx, admin, forum.UploadInfo{Key: fmt.Sprintf("2026/12/%032x.png", i), Hash: fmt.Sprintf("%032x", i), URL: "/uploads/x", Size: 1, Token: 3})
+			return err
+		}
+		for i := range forum.APIUploadsPerDay - 8 {
+			if err := up(i); err != nil {
+				t.Fatal(err)
+			}
+		}
+		noErrs(t, together(times(20, up)...), forum.ErrUploadQuota)
+		if n := s.DB().Upload.Query().Where(upload.TokenID(3)).CountX(ctx); n != forum.APIUploadsPerDay {
+			t.Fatalf("同时用令牌传图传了 %d 张，上限是 %d", n, forum.APIUploadsPerDay)
 		}
 
 		setReview(t, s, admin, forum.ReviewSettings{Mode: forum.ReviewAll})

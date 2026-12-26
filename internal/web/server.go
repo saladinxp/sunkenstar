@@ -56,6 +56,7 @@ type Server struct {
 	authLimit    *limiter // 登录、注册
 	reportLimit  *limiter // 举报
 	uploadLimit  *limiter // 上传图片和附件
+	tickets      tickets  // MCP 里给出去的传图片用的临时钥匙
 	fileLimit    *limiter // 下载附件
 	searchLimit  *limiter // 搜索（每次都要扫一遍楼层表）
 	passkeyLimit *limiter // 要 Passkey 登录的题目

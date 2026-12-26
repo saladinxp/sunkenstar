@@ -71,7 +71,7 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 		s.uploadError(w, r, http.StatusTooManyRequests, "upload.rate")
 		return
 	}
-	if uerr := s.checkUpload(ctx, u); uerr != nil {
+	if uerr := s.checkUpload(ctx, u, 0); uerr != nil {
 		s.uploadError(w, r, uerr.status, uerr.key)
 		return
 	}
@@ -99,9 +99,9 @@ func (s *Server) uploadImage(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// checkUpload 看 u 现在能不能传图：被禁言、没验证邮箱、今天传满了的不能。
-func (s *Server) checkUpload(ctx context.Context, u *ent.User) *uploadErr {
-	err := s.svc.CheckUpload(ctx, u)
+// checkUpload 看 u 现在能不能传图：被禁言、没验证邮箱、今天传满了的不能。token 是用哪个 API 令牌传，网页上是 0。
+func (s *Server) checkUpload(ctx context.Context, u *ent.User, token int) *uploadErr {
+	err := s.svc.CheckUploadBy(ctx, u, token)
 	switch {
 	case err == nil:
 		return nil
@@ -159,6 +159,11 @@ func (s *Server) spool(r io.Reader, max int64) (*os.File, error) {
 
 // saveImageAs 和 saveImage 一样，只是图片怎么处理由 process 定（头像要裁成小正方形）。
 func (s *Server) saveImageAs(ctx context.Context, u *ent.User, file io.Reader, process func(io.Reader, int64) (*upload.Image, error)) (*savedImage, *uploadErr) {
+	return s.saveImageBy(ctx, u, 0, file, process)
+}
+
+// saveImageBy 和 saveImageAs 一样，token 是用哪个 API 令牌传的，网页上是 0。
+func (s *Server) saveImageBy(ctx context.Context, u *ent.User, token int, file io.Reader, process func(io.Reader, int64) (*upload.Image, error)) (*savedImage, *uploadErr) {
 	max := s.uploadMax()
 	// 先收完再排队处理：边收边处理的话，网慢的（或者故意传一半不动的）人占着位置，别人的图都得等他。
 	whole, err := s.spool(file, max)
@@ -213,7 +218,7 @@ func (s *Server) saveImageAs(ctx context.Context, u *ent.User, file io.Reader, p
 		}
 	}
 	if _, err := s.svc.RecordUpload(ctx, u, forum.UploadInfo{
-		Key: key, Hash: hash, URL: link, Size: len(im.Data), Width: im.Width, Height: im.Height,
+		Key: key, Hash: hash, URL: link, Size: len(im.Data), Width: im.Width, Height: im.Height, Token: token,
 	}); errors.Is(err, forum.ErrUploadQuota) {
 		// 同时传了很多张，前面检查的时候还没到上限。图已经存下了，没有记录，也没人知道地址。
 		return nil, &uploadErr{status: http.StatusTooManyRequests, key: "upload.quota"}

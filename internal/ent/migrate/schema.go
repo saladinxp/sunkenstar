@@ -2439,6 +2439,7 @@ var (
 		{Name: "size", Type: field.TypeInt},
 		{Name: "width", Type: field.TypeInt},
 		{Name: "height", Type: field.TypeInt},
+		{Name: "token_id", Type: field.TypeInt, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "user_id", Type: field.TypeInt},
 	}
@@ -2450,7 +2451,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "uploads_users_uploads",
-				Columns:    []*schema.Column{UploadsColumns[8]},
+				Columns:    []*schema.Column{UploadsColumns[9]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -2459,12 +2460,20 @@ var (
 			{
 				Name:    "upload_user_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{UploadsColumns[8], UploadsColumns[7]},
+				Columns: []*schema.Column{UploadsColumns[9], UploadsColumns[8]},
 			},
 			{
 				Name:    "upload_hash",
 				Unique:  false,
 				Columns: []*schema.Column{UploadsColumns[2]},
+			},
+			{
+				Name:    "upload_token",
+				Unique:  false,
+				Columns: []*schema.Column{UploadsColumns[7], UploadsColumns[8]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "token_id IS NOT NULL",
+				},
 			},
 		},
 	}

@@ -41,6 +41,35 @@ func TestUploads(t *testing.T) {
 		if err := s.CheckUpload(ctx, admin); err != nil {
 			t.Fatalf("管理员不该受数量限制：%v", err)
 		}
+		// 用 API 令牌传的按令牌算：管理员的也有上限，一个令牌满了不影响别的，也不占网页上的张数。
+		for i := range forum.APIUploadsPerDay {
+			in := info(5000 + i)
+			in.Token = 7
+			if _, err := s.RecordUpload(ctx, admin, in); err != nil {
+				t.Fatalf("令牌的第 %d 张：%v", i+1, err)
+			}
+		}
+		in := info(9000)
+		in.Token = 7
+		_, err := s.RecordUpload(ctx, admin, in)
+		wantErr(t, err, forum.ErrUploadQuota)
+		wantErr(t, s.CheckUploadBy(ctx, admin, 7), forum.ErrUploadQuota)
+		for _, tok := range []int{0, 8, -7} {
+			if err := s.CheckUploadBy(ctx, admin, tok); err != nil {
+				t.Fatalf("令牌 %d 不该受影响：%v", tok, err)
+			}
+		}
+		bob := register(t, s, "bob")
+		for i := range forum.UploadsPerDay {
+			in := info(7000 + i)
+			in.Token = 8
+			if _, err := s.RecordUpload(ctx, bob, in); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.CheckUpload(ctx, bob); err != nil {
+			t.Fatalf("令牌传的不该占网页上的张数：%v", err)
+		}
 		// 过了 24 小时又能传了。
 		now = now.Add(24*time.Hour + time.Second)
 		if err := s.CheckUpload(ctx, alice); err != nil {

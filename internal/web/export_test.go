@@ -111,6 +111,9 @@ func APIOps(bad func(string)) []APIOp {
 		if op.doc[0] == "" || op.doc[1] == "" {
 			bad(op.name + " 没有说明")
 		}
+		if (op.tool[0] == "") != (op.tool[1] == "") {
+			bad(op.name + " 给 MCP 的说明少了一种语言")
+		}
 		if !op.reads() && len(op.scopes) == 0 {
 			bad(op.name + " 会改东西，却不要权限")
 		}

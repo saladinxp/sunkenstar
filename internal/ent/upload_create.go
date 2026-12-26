@@ -65,6 +65,20 @@ func (_c *UploadCreate) SetHeight(v int) *UploadCreate {
 	return _c
 }
 
+// SetTokenID sets the "token_id" field.
+func (_c *UploadCreate) SetTokenID(v int) *UploadCreate {
+	_c.mutation.SetTokenID(v)
+	return _c
+}
+
+// SetNillableTokenID sets the "token_id" field if the given value is not nil.
+func (_c *UploadCreate) SetNillableTokenID(v *int) *UploadCreate {
+	if v != nil {
+		_c.SetTokenID(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *UploadCreate) SetCreatedAt(v time.Time) *UploadCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -235,6 +249,10 @@ func (_c *UploadCreate) createSpec() (*Upload, *sqlgraph.CreateSpec) {
 		_spec.SetField(upload.FieldHeight, field.TypeInt, value)
 		_node.Height = value
 	}
+	if value, ok := _c.mutation.TokenID(); ok {
+		_spec.SetField(upload.FieldTokenID, field.TypeInt, value)
+		_node.TokenID = &value
+	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(upload.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -339,6 +357,9 @@ func (u *UploadUpsertOne) UpdateNewValues() *UploadUpsertOne {
 		}
 		if _, exists := u.create.mutation.Height(); exists {
 			s.SetIgnore(upload.FieldHeight)
+		}
+		if _, exists := u.create.mutation.TokenID(); exists {
+			s.SetIgnore(upload.FieldTokenID)
 		}
 		if _, exists := u.create.mutation.CreatedAt(); exists {
 			s.SetIgnore(upload.FieldCreatedAt)
@@ -570,6 +591,9 @@ func (u *UploadUpsertBulk) UpdateNewValues() *UploadUpsertBulk {
 			}
 			if _, exists := b.mutation.Height(); exists {
 				s.SetIgnore(upload.FieldHeight)
+			}
+			if _, exists := b.mutation.TokenID(); exists {
+				s.SetIgnore(upload.FieldTokenID)
 			}
 			if _, exists := b.mutation.CreatedAt(); exists {
 				s.SetIgnore(upload.FieldCreatedAt)

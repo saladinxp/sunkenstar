@@ -2174,7 +2174,7 @@ func init() {
 	// upload.HeightValidator is a validator for the "height" field. It is called by the builders before save.
 	upload.HeightValidator = uploadDescHeight.Validators[0].(func(int) error)
 	// uploadDescCreatedAt is the schema descriptor for created_at field.
-	uploadDescCreatedAt := uploadFields[7].Descriptor()
+	uploadDescCreatedAt := uploadFields[8].Descriptor()
 	// upload.DefaultCreatedAt holds the default value on creation for the created_at field.
 	upload.DefaultCreatedAt = uploadDescCreatedAt.Default.(func() time.Time)
 	userMixin := schema.User{}.Mixin()

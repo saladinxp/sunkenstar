@@ -183,6 +183,8 @@ type apiOp struct {
 	post         bool     // 会发出新帖子，另外限流
 	destroys     bool     // 删东西，MCP 客户端可以据此多问一句
 	shared       bool     // 改了公共的榜单、统计也要重算的东西
+	file         bool     // 收的是一个文件，不是 JSON。MCP 里传不了文件，apiCall.w 是空的，要另想办法
+	tool         bi       // MCP 里的说明，空着就和 doc 一样
 	doc          bi
 	params       []apiParam
 	run          func(s *Server, c *apiCall) (any, error)
@@ -194,6 +196,8 @@ func (op *apiOp) inPath(name string) bool { return strings.Contains(op.path, "{"
 
 // apiCall 是一次调用：谁的令牌、整理好的参数。
 type apiCall struct {
+	w    http.ResponseWriter // 收文件的才用得上，从 MCP 来的是空的
+	key  string              // 请求里带的那个令牌（没有加密的）
 	ctx  context.Context
 	r    *http.Request
 	me   *ent.User // 令牌的主人，权限看他的
@@ -347,10 +351,9 @@ func apiRead(w http.ResponseWriter, r *http.Request, v any) *apiError {
 
 // ---- 认人、执行 ----
 
-// apiAuth 认出令牌，返回带着它的主人的请求。不对的时候返回错误。登录的 Cookie 不管用（见 withUser）。
-func (s *Server) apiAuth(r *http.Request) (*http.Request, *ent.APIToken, *apiError) {
+// apiAuth 认出令牌 tok，返回带着它的主人的请求。不对的时候返回错误。登录的 Cookie 不管用（见 withUser）。
+func (s *Server) apiAuth(r *http.Request, tok string) (*http.Request, *ent.APIToken, *apiError) {
 	ctx := r.Context()
-	tok := bearer(r)
 	if tok == "" {
 		return r, nil, &apiError{status: http.StatusUnauthorized, code: "unauthorized", key: "api.err.no_token"}
 	}
@@ -401,10 +404,10 @@ func rateError() *apiError {
 }
 
 // apiDo 执行一件事：看令牌够不够格、检查参数、限流、做完清掉旧的页面缓存、记日志。
-// 返回要给对方的东西和状态码。
-func (s *Server) apiDo(r *http.Request, tok *ent.APIToken, op *apiOp, raw map[string]any) (any, int, *apiError) {
+// 返回要给对方的东西和状态码。w 只有收文件的才用得上（见 apiOp.file），从 MCP 来的是空的。
+func (s *Server) apiDo(w http.ResponseWriter, r *http.Request, key string, tok *ent.APIToken, op *apiOp, raw map[string]any) (any, int, *apiError) {
 	ctx := r.Context()
-	c := &apiCall{ctx: ctx, r: r, me: tok.Edges.User, as: forum.TokenPoster(tok), tok: tok, app: appOfCtx(ctx)}
+	c := &apiCall{w: w, key: key, ctx: ctx, r: r, me: tok.Edges.User, as: forum.TokenPoster(tok), tok: tok, app: appOfCtx(ctx)}
 	if len(op.scopes) > 0 && !slices.ContainsFunc(op.scopes, c.may) {
 		return nil, 0, scopeError(ctx, op.scopes)
 	}
@@ -449,7 +452,11 @@ func (s *Server) apiDo(r *http.Request, tok *ent.APIToken, op *apiOp, raw map[st
 // apiREST 是一件事的 REST 接口。
 func (s *Server) apiREST(op *apiOp) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		r, tok, e := s.apiAuth(r)
+		key := bearer(r)
+		if op.file {
+			key = s.tickets.swap(key, s.svc.Now())
+		}
+		r, tok, e := s.apiAuth(r, key)
 		if e != nil {
 			s.apiFail(w, r, e)
 			return
@@ -460,7 +467,7 @@ func (s *Server) apiREST(op *apiOp) http.HandlerFunc {
 				raw[k] = v[0]
 			}
 		}
-		if !op.reads() {
+		if !op.reads() && !op.file {
 			if e := apiRead(w, r, &raw); e != nil {
 				s.apiFail(w, r, e)
 				return
@@ -474,7 +481,7 @@ func (s *Server) apiREST(op *apiOp) http.HandlerFunc {
 				raw[n] = r.PathValue(n)
 			}
 		}
-		out, status, e := s.apiDo(r, tok, op, raw)
+		out, status, e := s.apiDo(w, r, key, tok, op, raw)
 		if e != nil {
 			s.apiFail(w, r, e)
 			return
