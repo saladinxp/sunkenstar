@@ -18,7 +18,7 @@ It ships with four styles, and each visitor can switch between them from the hea
 | ![Nano style in the dark Nebula palette](docs/screenshots/en/nano.webp) | ![Muse style in the Rose gold palette](docs/screenshots/en/muse.webp) |
 | Two cards per row, with covers for video and photo threads | A starship outside a porthole, with room for your own character art |
 
-There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light and a dark version. You can also pick any color of your own, add custom CSS, or upload a style pack. The layout fits phones and desktops alike, and scales up on 2K and 4K screens.
+There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light and a dark version. You can also pick any color of your own, add custom CSS, or upload a style pack ([making one](docs/themes.en.md) takes one CSS file). The layout fits phones and desktops alike, and scales up on 2K and 4K screens.
 
 > [!NOTE]
 > SunkenStar is at version 0.9.x and developed mainly in Chinese. The whole web interface, including the setup wizard and the admin panel, is available in English, and so are the install script, the command line and the server log once the language is set to `en`. The [Chinese README](README.md) is longer than this page; [`.env.example.en`](.env.example.en) lists every setting in English.
@@ -348,7 +348,7 @@ make run
 make test
 ```
 
-`make seed` fills the database with demo data (in Chinese; use `sunkenstar seed --lang en` for English). Run `make generate` after changing a `*.templ` file or `internal/ent/schema`. The code layout, style packs, connected apps and webhook format are described in [`docs/develop.md`](docs/develop.md), and the design in [`docs/design.md`](docs/design.md), both in Chinese.
+`make seed` fills the database with demo data (in Chinese; use `sunkenstar seed --lang en` for English). Run `make generate` after changing a `*.templ` file or `internal/ent/schema`. The code layout, connected apps and webhook format are described in [`docs/develop.md`](docs/develop.md), and the design in [`docs/design.md`](docs/design.md), both in Chinese. Themes have [a guide in English](docs/themes.en.md).
 
 Built with Go's `net/http`, Ent, templ, HTMX 2, server-sent events, goldmark and hand-written CSS.
 
