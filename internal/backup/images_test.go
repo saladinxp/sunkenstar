@@ -208,8 +208,16 @@ func TestImageSyncFailures(t *testing.T) {
 			t.Fatalf("失败够多就该停下，却试了 %d 次", n)
 		}
 		srv.SetFail(put, 0)
-		if im := run().Images; im.Err != "" || im.Uploaded != 60 {
-			t.Fatalf("恢复以后应该接着传：%+v", im)
+		// 停下时还在路上的几个请求，可能等到不失败了才到，也就传上去了：下次要传的会少几张，但是合起来一张不少。
+		im = run().Images
+		have := 0
+		for _, k := range srv.Keys() {
+			if strings.HasPrefix(k, "backups/uploads/") {
+				have++
+			}
+		}
+		if im.Err != "" || im.New < 60-imageWorkers || im.Uploaded != im.New || have != 60 {
+			t.Fatalf("恢复以后应该接着传：%+v，远端有 %d 张", im, have)
 		}
 	})
 	t.Run("有几张传不上去，别的照样传", func(t *testing.T) {
