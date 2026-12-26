@@ -41,6 +41,17 @@ var errAlreadyReacted = errors.New("already reacted")
 
 // ToggleReaction 点或取消表情回应，返回这层楼。
 func (s *Service) ToggleReaction(ctx context.Context, u *ent.User, postID int, emoji string) (*ent.Post, error) {
+	return s.react(ctx, u, postID, emoji, nil)
+}
+
+// SetReaction 点上（on）或者取消一个表情回应，已经是这样时什么都不变。接口用它：程序没收到回应会原样再发一遍，
+// 用 ToggleReaction 的话第二遍就变成取消了。
+func (s *Service) SetReaction(ctx context.Context, u *ent.User, postID int, emoji string, on bool) (*ent.Post, error) {
+	return s.react(ctx, u, postID, emoji, &on)
+}
+
+// react 是上面两个共用的部分。want 是空的表示换成相反的。
+func (s *Service) react(ctx context.Context, u *ent.User, postID int, emoji string, want *bool) (*ent.Post, error) {
 	if err := s.CheckWrite(u); err != nil {
 		return nil, err
 	}
@@ -61,14 +72,19 @@ func (s *Service) ToggleReaction(ctx context.Context, u *ent.User, postID int, e
 		existing, err := tx.Reaction.Query().
 			Where(reaction.PostID(postID), reaction.UserID(userID), reaction.Emoji(emoji)).
 			Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if want != nil && *want == (err == nil) {
+			return nil // 已经是这样了
+		}
 		delta := 1
-		switch {
-		case err == nil:
+		if err == nil {
 			if err := tx.Reaction.DeleteOne(existing).Exec(ctx); err != nil {
 				return err
 			}
 			delta = -1
-		case ent.IsNotFound(err):
+		} else {
 			err := tx.Reaction.Create().SetPostID(postID).SetUserID(userID).SetEmoji(emoji).SetCreatedAt(s.Now()).Exec(ctx)
 			if ent.IsConstraintError(err) {
 				return errAlreadyReacted // 连点两下时的并发情况，当作已经点过
@@ -76,8 +92,6 @@ func (s *Service) ToggleReaction(ctx context.Context, u *ent.User, postID int, e
 			if err != nil {
 				return err
 			}
-		default:
-			return err
 		}
 		if delta > 0 {
 			if err := s.reactionBadges(ctx, tx, p, userID); err != nil {

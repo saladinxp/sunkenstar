@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/ent/thread"
@@ -161,12 +162,13 @@ type (
 		Held   *hookHeldData   `json:"held,omitempty"`
 		Ping   string          `json:"ping,omitempty"`
 
-		By       *hookUserData `json:"by,omitempty"`       // 谁做的（点表情、打赏、改帖、加精、采纳）；匿名主题里不写
-		Deleted  *hookGoneData `json:"deleted,omitempty"`  // post.deleted
-		Reaction string        `json:"reaction,omitempty"` // post.reacted：点的哪个表情
-		Amount   int           `json:"amount,omitempty"`   // post.tipped：打赏了多少
-		Streak   int           `json:"streak,omitempty"`   // user.checkin：连续签到几天
-		Level    int           `json:"level,omitempty"`    // user.level：升到几级
+		Comment  *hookCommentData `json:"comment,omitempty"`  // comment.created，挂在 post 那层楼下面
+		By       *hookUserData    `json:"by,omitempty"`       // 谁做的（点表情、打赏、改帖、加精、采纳）；匿名主题里不写
+		Deleted  *hookGoneData    `json:"deleted,omitempty"`  // post.deleted、comment.deleted
+		Reaction string           `json:"reaction,omitempty"` // post.reacted：点的哪个表情
+		Amount   int              `json:"amount,omitempty"`   // post.tipped：打赏了多少
+		Streak   int              `json:"streak,omitempty"`   // user.checkin：连续签到几天
+		Level    int              `json:"level,omitempty"`    // user.level：升到几级
 
 		Order *hookOrderData `json:"order,omitempty"` // shop.ordered
 	}
@@ -182,9 +184,10 @@ type (
 	}
 	// 删掉的只说编号，不说内容。
 	hookGoneData struct {
-		Thread int `json:"thread_id"`
-		Post   int `json:"post_id,omitempty"` // 删的是一层楼时才有，整个主题删掉时没有
-		Floor  int `json:"floor,omitempty"`
+		Thread  int `json:"thread_id"`
+		Post    int `json:"post_id,omitempty"` // 删的是一层楼时才有，整个主题删掉时没有
+		Floor   int `json:"floor,omitempty"`
+		Comment int `json:"comment_id,omitempty"` // 删的是那层楼下面的一条楼中楼
 	}
 	hookThreadData struct {
 		ID        int       `json:"id"`
@@ -206,6 +209,15 @@ type (
 		URL       string    `json:"url"`
 		Author    string    `json:"author"`
 		AuthorID  int       `json:"author_id,omitempty"`
+		Excerpt   string    `json:"excerpt"`
+		CreatedAt time.Time `json:"created_at"`
+	}
+	hookCommentData struct {
+		ID        int       `json:"id"`
+		URL       string    `json:"url"`
+		Author    string    `json:"author"`
+		AuthorID  int       `json:"author_id,omitempty"`
+		ReplyTo   string    `json:"reply_to_author,omitempty"` // 回复的是谁，直接评论那层楼时没有
 		Excerpt   string    `json:"excerpt"`
 		CreatedAt time.Time `json:"created_at"`
 	}
@@ -255,11 +267,14 @@ func (s *Server) hookMessage(ctx context.Context, event string, data *hookThing,
 	return m, err
 }
 
+// hookGone 说明 err 是没有这个东西，或者游客看不到。
+func hookGone(err error) bool {
+	return errors.Is(err, forum.ErrNotFound) || errors.Is(err, forum.ErrLogin) || errors.Is(err, forum.ErrForbidden) || ent.IsNotFound(err)
+}
+
 // hookData 是一件事的内容和写给人看的一段话。游客看不到的、已经删掉的不说，返回 nil。
 func (s *Server) hookData(ctx context.Context, e forum.Event) (*hookThing, string, error) {
-	gone := func(err error) bool {
-		return errors.Is(err, forum.ErrNotFound) || errors.Is(err, forum.ErrLogin) || errors.Is(err, forum.ErrForbidden) || ent.IsNotFound(err)
-	}
+	gone := hookGone
 	userOf := func(id int) (*hookUserData, error) {
 		u, err := s.svc.DB().User.Get(ctx, id)
 		if gone(err) || err == nil && forum.IsDeleted(u) {
@@ -286,6 +301,12 @@ func (s *Server) hookData(ctx context.Context, e forum.Event) (*hookThing, strin
 			return d, i18n.T(ctx, "hook.text.deleted_thread", t.ID), nil
 		}
 		return d, i18n.T(ctx, "hook.text.deleted_post", t.ID, e.Floor), nil
+	}
+	if e.Kind == forum.EventHook && e.Name == forum.HookComment {
+		return s.hookComment(ctx, e.ID)
+	}
+	if e.Kind == forum.EventHook && e.Name == forum.HookUncomment {
+		return s.hookUncomment(ctx, e.ID)
 	}
 	if e.Kind == forum.EventHook && e.Name == forum.HookOrder {
 		o, err := s.svc.DB().ShopOrder.Get(ctx, e.ID)
@@ -456,6 +477,48 @@ func (s *Server) hookPost(ctx context.Context, t *ent.Thread, p *ent.Post) *hook
 		d.AuthorID = p.AuthorID
 	}
 	return d
+}
+
+// hookComment 是 comment.created 的内容：主题、那层楼、这条楼中楼。
+func (s *Server) hookComment(ctx context.Context, id int) (*hookThing, string, error) {
+	c, err := s.svc.Comment(ctx, id)
+	if hookGone(err) {
+		return nil, "", nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	p, t, err := s.svc.PostFor(ctx, c.PostID, nil)
+	if hookGone(err) {
+		return nil, "", nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	x := &hookCommentData{ID: c.ID, URL: s.hookURL(views.CommentURL(t.ID, p.Floor, c.ID)), Author: views.AuthorName(ctx, t, c.Edges.Author),
+		Excerpt: views.Excerpt(c.BodyHTML, hookLong), CreatedAt: c.CreatedAt}
+	if !t.Anonymous {
+		x.AuthorID = c.AuthorID
+	}
+	if u := c.Edges.ReplyToUser; u != nil {
+		x.ReplyTo = views.AuthorName(ctx, t, u)
+	}
+	d := &hookThing{Thread: s.hookThread(ctx, t), Post: s.hookPost(ctx, t, p), Comment: x}
+	return d, joinLines(i18n.T(ctx, "hook.text.comment", x.Author, t.Title, p.Floor), views.Excerpt(c.BodyHTML, hookText), x.URL), nil
+}
+
+// hookUncomment 是 comment.deleted 的内容，和删楼一样只说编号。
+func (s *Server) hookUncomment(ctx context.Context, id int) (*hookThing, string, error) {
+	p, err := s.svc.DB().Comment.Query().Where(comment.ID(id)).QueryPost().
+		WithThread(func(q *ent.ThreadQuery) { q.WithBoard() }).Only(ctx)
+	if hookGone(err) || err == nil && !forum.BoardPublic(p.Edges.Thread.Edges.Board) {
+		return nil, "", nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	d := &hookThing{Deleted: &hookGoneData{Thread: p.ThreadID, Post: p.ID, Floor: p.Floor, Comment: id}}
+	return d, i18n.T(ctx, "hook.text.deleted_comment", p.ThreadID, p.Floor), nil
 }
 
 func joinLines(lines ...string) string {

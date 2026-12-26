@@ -190,6 +190,13 @@ func TestWebhooks(t *testing.T) {
 	expect(t, res, 303)
 	inner := strings.SplitN(res.Header.Get("Location"), "#", 2)[0]
 	op, _ = e.svc.PostAt(ctx, hookThreadID(t, inner), 1)
+	in, err := e.svc.AddComment(ctx, mustUser(t, e, "阿狗"), op.ID, "也别往外说", 0) // 内部的楼中楼，发了删了都没有通知
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.DeleteComment(ctx, mustUser(t, e, "阿狗"), in.ID); err != nil {
+		t.Fatal(err)
+	}
 	res, _ = e.do(cat, "POST", "/p/"+strconv.Itoa(op.ID)+"/report", url.Values{"reason": {"abuse"}}, nil)
 	expect(t, res, 303)
 	g = k.next(t, "内部版块里的举报") // 内部的新主题没有通知，下一条就是举报
@@ -203,6 +210,19 @@ func TestWebhooks(t *testing.T) {
 	g.want(t, "匿名主题", "event", "thread.created", "data.thread.anonymous", true)
 	if strings.Contains(string(g.raw), "阿狗") || g.at("data.post.author") == "" {
 		t.Errorf("匿名主题要写代号：%s", g.raw)
+	}
+	op, _ = e.svc.PostAt(ctx, int(g.at("data.thread.id").(float64)), 1)
+	if in, err = e.svc.AddComment(ctx, mustUser(t, e, "阿狗"), op.ID, "补一句", 0); err != nil {
+		t.Fatal(err)
+	}
+	k.next(t, "匿名的楼中楼")
+	if _, err = e.svc.AddComment(ctx, mustUser(t, e, "阿猪"), op.ID, "抱抱", in.ID); err != nil {
+		t.Fatal(err)
+	}
+	g = k.next(t, "回匿名的楼中楼")
+	g.want(t, "回匿名的楼中楼", "event", "comment.created", "data.comment.excerpt", "抱抱", "data.comment.author_id", nil, "data.comment.reply_to_author", g.at("data.thread.author"))
+	if strings.Contains(string(g.raw), "阿狗") || strings.Contains(string(g.raw), "阿猪") || g.at("data.comment.author") == "" || g.at("data.comment.author") == g.at("data.thread.author") {
+		t.Errorf("匿名的楼中楼要写代号：%s", g.raw)
 	}
 
 	// 等审核的只说有，不带内容
@@ -278,7 +298,7 @@ func TestWebhooks(t *testing.T) {
 	}
 }
 
-// hookMore 看改帖、点表情、打赏、签到、升级、加精、删帖、采纳各发一条。th 是阿猫发的主题。
+// hookMore 看改帖、点表情、楼中楼、打赏、签到、升级、加精、删帖、采纳各发一条。th 是阿猫发的主题。
 func hookMore(t *testing.T, e *env, k *hookSink, th string, op *ent.Post) {
 	t.Helper()
 	ctx := context.Background()
@@ -297,6 +317,22 @@ func hookMore(t *testing.T, e *env, k *hookSink, th string, op *ent.Post) {
 	k.next(t, "点表情").want(t, "点表情", "event", "post.reacted", "data.reaction", "👍", "data.by.name", "站长", "data.post.floor", 1.0)
 	_, err = e.svc.ToggleReaction(ctx, boss, op.ID, "👍") // 取消不发
 	do("取消表情", err)
+	c, err := e.svc.AddComment(ctx, boss, op.ID, "写得好 @阿猫", 0)
+	do("楼中楼", err)
+	k.next(t, "楼中楼").want(t, "楼中楼", "event", "comment.created", "data.comment.id", float64(c.ID), "data.comment.author", "站长", "data.comment.author_id", float64(boss.ID),
+		"data.comment.excerpt", "写得好 @阿猫", "data.comment.reply_to_author", nil, "data.comment.url", "http://forum.example.com"+th+"?page=1&c="+strconv.Itoa(c.ID)+"#c"+strconv.Itoa(c.ID),
+		"data.post.id", float64(op.ID), "data.post.author", "阿猫", "data.thread.title", "大家好 <b>", "data.by", nil)
+	back, err := e.svc.AddComment(ctx, cat, op.ID, "谢谢", c.ID)
+	do("回楼中楼", err)
+	k.next(t, "回楼中楼").want(t, "回楼中楼", "data.comment.author", "阿猫", "data.comment.reply_to_author", "站长")
+	_, err = e.svc.DeleteComment(ctx, boss, back.ID)
+	do("删楼中楼", err)
+	x := k.next(t, "删楼中楼")
+	x.want(t, "删楼中楼", "event", "comment.deleted", "data.deleted.comment_id", float64(back.ID), "data.deleted.post_id", float64(op.ID), "data.deleted.thread_id", float64(op.ThreadID),
+		"data.deleted.floor", 1.0, "data.comment", nil, "data.post", nil)
+	if strings.Contains(string(x.raw), "谢谢") || strings.Contains(string(x.raw), "阿猫") {
+		t.Errorf("删掉的内容出去了：%s", x.raw)
+	}
 	_, err = e.svc.Checkin(ctx, boss)
 	do("签到", err)
 	k.next(t, "签到").want(t, "签到", "event", "user.checkin", "data.user.name", "站长", "data.streak", 1.0)

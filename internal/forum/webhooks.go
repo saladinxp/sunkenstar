@@ -29,20 +29,22 @@ const (
 // 能选的几件事。名字也是 JSON 里的 event，别人的程序认它，定了就不改。
 const (
 	HookThread = "thread.created"  // 有新主题
-	HookPost   = "post.created"    // 有新回帖（楼中楼不算）
+	HookPost   = "post.created"    // 有新回帖（楼中楼不算，见 HookComment）
 	HookUser   = "user.registered" // 有人注册
 	HookReport = "report.created"  // 有人举报，或者敏感词、AI 自动举报
 	HookHeld   = "held.created"    // 有帖子等审核
 
-	HookEdit     = "post.updated"    // 改了帖子
-	HookDelete   = "post.deleted"    // 删了（或者先藏起来了）一层楼、整个主题
-	HookReact    = "post.reacted"    // 点了表情
-	HookTip      = "post.tipped"     // 打赏了星砂
-	HookFeatured = "thread.featured" // 加了精华
-	HookAccept   = "post.accepted"   // 求助帖采纳了回答
-	HookCheckin  = "user.checkin"    // 签到
-	HookLevel    = "user.level"      // 升级
-	HookOrder    = "shop.ordered"    // 有人在商城换了东西（见 shop.go）
+	HookEdit      = "post.updated"    // 改了帖子
+	HookDelete    = "post.deleted"    // 删了（或者先藏起来了）一层楼、整个主题
+	HookComment   = "comment.created" // 有新的楼中楼
+	HookUncomment = "comment.deleted" // 删了一条楼中楼
+	HookReact     = "post.reacted"    // 点了表情
+	HookTip       = "post.tipped"     // 打赏了星砂
+	HookFeatured  = "thread.featured" // 加了精华
+	HookAccept    = "post.accepted"   // 求助帖采纳了回答
+	HookCheckin   = "user.checkin"    // 签到
+	HookLevel     = "user.level"      // 升级
+	HookOrder     = "shop.ordered"    // 有人在商城换了东西（见 shop.go）
 
 	HookPing = "ping" // 后台点"试一下"
 )
@@ -50,7 +52,7 @@ const (
 // WebhookEvents 是能选的几件事，后台按这个顺序列。
 var WebhookEvents = []string{
 	HookThread, HookPost, HookUser, HookReport, HookHeld,
-	HookEdit, HookDelete, HookReact, HookTip, HookFeatured, HookAccept, HookCheckin, HookLevel, HookOrder,
+	HookEdit, HookDelete, HookComment, HookUncomment, HookReact, HookTip, HookFeatured, HookAccept, HookCheckin, HookLevel, HookOrder,
 }
 
 // tell 是一件只有 Webhook 关心的事。

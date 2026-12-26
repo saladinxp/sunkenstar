@@ -2,6 +2,8 @@ package forum
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,11 +44,11 @@ func CanDeleteComment(u *ent.User, t *ent.Thread, c *ent.Comment) bool {
 	return u != nil && c.DeletedAt == nil && (c.AuthorID == u.ID || CanModerateThread(u, t))
 }
 
-// CommentPreviews 返回这些楼层各自最早的 CommentsPreview 条评论（带作者和被回复的人），以及每层的评论总数。
-func (s *Service) CommentPreviews(ctx context.Context, postIDs []int) (map[int][]*ent.Comment, map[int]int, error) {
+// CommentCounts 返回这些楼层各有几条评论，没有的不在里面。
+func (s *Service) CommentCounts(ctx context.Context, postIDs []int) (map[int]int, error) {
 	counts := map[int]int{}
 	if len(postIDs) == 0 {
-		return nil, counts, nil
+		return counts, nil
 	}
 	var rows []struct {
 		PostID int `json:"post_id"`
@@ -57,16 +59,21 @@ func (s *Service) CommentPreviews(ctx context.Context, postIDs []int) (map[int][
 		GroupBy(comment.FieldPostID).
 		Aggregate(ent.Count()).
 		Scan(ctx, &rows); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	var busy []int
 	for _, r := range rows {
 		counts[r.PostID] = r.Count
-		busy = append(busy, r.PostID)
 	}
-	if len(busy) == 0 {
-		return nil, counts, nil
+	return counts, nil
+}
+
+// CommentPreviews 返回这些楼层各自最早的 CommentsPreview 条评论（带作者和被回复的人），以及每层的评论总数。
+func (s *Service) CommentPreviews(ctx context.Context, postIDs []int) (map[int][]*ent.Comment, map[int]int, error) {
+	counts, err := s.CommentCounts(ctx, postIDs)
+	if err != nil || len(counts) == 0 {
+		return nil, counts, err
 	}
+	busy := slices.Sorted(maps.Keys(counts))
 	// 每层楼取前几条用窗口函数，一条查询拿完（PostgreSQL 和 SQLite 3.25 以后都支持）。
 	ph := make([]string, len(busy))
 	args := make([]any, len(busy))
@@ -135,12 +142,13 @@ func (s *Service) CommentPage(ctx context.Context, c *ent.Comment) (int, error) 
 	return n/CommentsPerPage + 1, err
 }
 
-// Comment 返回一条没删除的评论，带着它的楼层和主题（主题已删除时也当作没有）。
+// Comment 返回一条没删除的评论，带着作者、回复的是谁、它的楼层和主题（主题已删除时也当作没有）。
+// 不管谁看得到，要给人看的先用 PostFor 看看那层楼。
 func (s *Service) Comment(ctx context.Context, id int) (*ent.Comment, error) {
 	c, err := s.db.Comment.Query().
 		Where(comment.ID(id), comment.DeletedAtIsNil()).
 		WithPost(func(q *ent.PostQuery) { q.WithThread() }).
-		WithAuthor().
+		WithAuthor().WithReplyToUser().
 		Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
@@ -276,6 +284,7 @@ func (s *Service) addComment(ctx context.Context, author *ent.User, postID int, 
 		if err := s.approvalDone(ctx, tx, ap, t, p, c.ID, now); err != nil {
 			return err
 		}
+		s.tell(tx, HookComment, Event{ThreadID: t.ID, Floor: p.Floor, ActorID: author.ID, ID: c.ID})
 		return s.notifyComment(ctx, tx, author.ID, p.ID, c.ID, t, now, to)
 	})
 	if err != nil {
@@ -327,6 +336,7 @@ func (s *Service) DeleteComment(ctx context.Context, actor *ent.User, id int) (*
 				return err
 			}
 		}
+		s.tell(tx, HookUncomment, Event{ThreadID: t.ID, Floor: p.Floor, ID: c.ID})
 		if c.AuthorID == actor.ID {
 			return nil
 		}
@@ -345,11 +355,21 @@ func (s *Service) DeleteComment(ctx context.Context, actor *ent.User, id int) (*
 
 // purgeComments 删掉 u 在 since 以后发的评论（处罚时顺便清理），扣回它们得的经验，返回删了几条。
 func (s *Service) purgeComments(ctx context.Context, tx *ent.Tx, actor, u *ent.User, since, now time.Time) (int, error) {
-	ids, err := tx.Comment.Query().
+	cs, err := tx.Comment.Query().
 		Where(comment.AuthorID(u.ID), comment.CreatedAtGTE(since), comment.DeletedAtIsNil()).
-		IDs(ctx)
-	if err != nil || len(ids) == 0 {
+		WithPost(func(q *ent.PostQuery) { q.WithThread() }).
+		Order(comment.ByID()).
+		All(ctx)
+	if err != nil || len(cs) == 0 {
 		return 0, err
+	}
+	ids := make([]int, len(cs))
+	for i, c := range cs {
+		ids[i] = c.ID
+		// 楼层、主题已经删掉的，删的时候说过了，不再一条条说。
+		if p := c.Edges.Post; p.DeletedAt == nil && p.Edges.Thread.DeletedAt == nil {
+			s.tell(tx, HookUncomment, Event{ThreadID: p.ThreadID, Floor: p.Floor, ID: c.ID})
+		}
 	}
 	n, err := tx.Comment.Update().Where(comment.IDIn(ids...), comment.DeletedAtIsNil()).SetDeletedAt(now).SetDeletedBy(actor.ID).Save(ctx)
 	if err != nil {

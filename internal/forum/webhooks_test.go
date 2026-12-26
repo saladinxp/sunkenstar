@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
@@ -223,6 +225,147 @@ func TestWebhookTells(t *testing.T) {
 			t.Fatal(err)
 		}
 		take("没改动")
+	})
+}
+
+// 楼中楼发了、删了各说一次：压下来的等通过了才说，处罚时一起清掉的也说，跟着楼层没了的不重复说。
+func TestCommentTells(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		cat := register(t, s, "阿猫")
+		th, err := s.CreateThread(ctx, admin, b.ID, "标题", "正文")
+		if err != nil {
+			t.Fatal(err)
+		}
+		op := first(t, s, th.ID)
+		p, err := s.Reply(ctx, admin, th.ID, "二楼", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []forum.Event
+		s.Events = func(e forum.Event) {
+			if e.Kind == forum.EventHook && (e.Name == forum.HookComment || e.Name == forum.HookUncomment) {
+				got = append(got, e)
+			}
+		}
+		take := func(what, name string, floors ...int) []forum.Event {
+			t.Helper()
+			es := got
+			got = nil
+			at := make([]int, len(es))
+			for i, e := range es {
+				if at[i] = e.Floor; e.Name != name || e.ThreadID != th.ID || e.ID == 0 {
+					t.Errorf("%s：%+v", what, e)
+				}
+			}
+			if !slices.Equal(at, floors) {
+				t.Fatalf("%s：说了 %v 楼，应为 %v", what, at, floors)
+			}
+			return es
+		}
+		add := func(u *ent.User, postID int, body string) *ent.Comment {
+			t.Helper()
+			c, err := s.AddComment(ctx, u, postID, body, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return c
+		}
+		c := add(cat, p.ID, "第一条")
+		if e := take("发了", forum.HookComment, 2)[0]; e.ID != c.ID || e.ActorID != cat.ID {
+			t.Errorf("发了：%+v", e)
+		}
+		if _, err := s.AddComment(ctx, cat, p.ID, "  ", 0); err == nil {
+			t.Fatal("空的")
+		}
+		take("没发成", "")
+		if _, err := s.DeleteComment(ctx, cat, c.ID); err != nil {
+			t.Fatal(err)
+		}
+		if e := take("自己删的", forum.HookUncomment, 2)[0]; e.ID != c.ID {
+			t.Errorf("自己删的：%+v", e)
+		}
+		if _, err := s.DeleteComment(ctx, cat, c.ID); !errors.Is(err, forum.ErrNotFound) {
+			t.Fatal(err)
+		}
+		take("删第二遍", "")
+
+		if _, err := s.SetReviewSettings(ctx, admin, forum.ReviewSettings{Mode: forum.ReviewAll}); err != nil {
+			t.Fatal(err)
+		}
+		_, err = s.AddComment(ctx, cat, op, "先审", 0)
+		var held *forum.HeldError
+		if !errors.As(err, &held) {
+			t.Fatalf("应该压下来：%v", err)
+		}
+		take("压下来的", "")
+		if _, err := s.Approve(ctx, admin, held.Item.ID); err != nil {
+			t.Fatal(err)
+		}
+		take("通过了", forum.HookComment, 1)
+		if _, err := s.SetReviewSettings(ctx, admin, forum.ReviewSettings{Mode: forum.ReviewOff}); err != nil {
+			t.Fatal(err)
+		}
+
+		add(cat, p.ID, "跟着二楼一起没")
+		add(cat, op, "会被清掉")
+		take("又发两条", forum.HookComment, 2, 1)
+		if _, _, err := s.DeletePost(ctx, admin, p.ID, ""); err != nil {
+			t.Fatal(err)
+		}
+		take("删二楼", "")
+		if _, n, err := s.Restrict(ctx, admin, cat.ID, forum.RestrictInput{Kind: user.BanKindMute, Duration: "1d", Purge: true}); err != nil || n != 3 {
+			t.Fatal(n, err)
+		}
+		take("禁言时清掉", forum.HookUncomment, 1, 1)
+	})
+}
+
+// 程序没收到回应会再发一遍：点上两次还是点着，取消两次还是没点，Webhook 也只说一次。
+func TestSetReaction(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin, b := setup(t, s)
+		cat := register(t, s, "阿猫")
+		th, err := s.CreateThread(ctx, admin, b.ID, "标题", "正文")
+		if err != nil {
+			t.Fatal(err)
+		}
+		op := first(t, s, th.ID)
+		told := 0
+		s.Events = func(e forum.Event) {
+			if e.Kind == forum.EventHook && e.Name == forum.HookReact {
+				told++
+			}
+		}
+		for i, c := range []struct {
+			on          bool
+			count, told int
+		}{{false, 0, 0}, {true, 1, 1}, {true, 1, 1}, {false, 0, 1}, {false, 0, 1}, {true, 1, 2}} {
+			if _, err := s.SetReaction(ctx, cat, op, "🍉", c.on); err != nil {
+				t.Fatal(i, err)
+			}
+			rx, err := s.ReactionSummary(ctx, []int{op}, cat.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			n := 0
+			if len(rx[op]) > 0 {
+				if n = rx[op][0].Count; !rx[op][0].Mine {
+					t.Errorf("第 %d 步：应该是自己点的", i)
+				}
+			}
+			if all := s.DB().Thread.GetX(ctx, th.ID).ReactionCount; n != c.count || all != c.count || told != c.told {
+				t.Errorf("第 %d 步：%d 个，主题上记的 %d 个，说了 %d 次，应为 %+v", i, n, all, told, c)
+			}
+		}
+		if _, err := s.SetReaction(ctx, cat, op, "🦄", true); err == nil {
+			t.Error("没有这个表情")
+		}
+		if _, err := s.SetReaction(ctx, cat, 99999, "🍉", true); !errors.Is(err, forum.ErrNotFound) {
+			t.Error(err)
+		}
 	})
 }
 

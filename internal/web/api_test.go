@@ -529,6 +529,188 @@ func TestAPIPosts(t *testing.T) {
 	}
 }
 
+// 楼中楼：看、发、回、删，谁能删谁的，删掉的楼层看不到。
+func TestAPIComments(t *testing.T) {
+	e := newEnvArgs(t, "--base-url", "https://forum.example.com")
+	regUser(t, e, "阿猫")
+	bobc := regUser(t, e, "bob")
+	ctx := context.Background()
+	bob := mustUser(t, e, "bob")
+	b, err := e.svc.CreateBoardIn(ctx, forum.BoardInput{Slug: "chat2", Name: "聊天"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, err := e.svc.CreateThread(ctx, bob, b.ID, "标题", "正文")
+	if err != nil {
+		t.Fatal(err)
+	}
+	op, err := e.svc.PostAt(ctx, th.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p2, err := e.svc.Reply(ctx, bob, th.ID, "二楼", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok, _, err := e.svc.CreateAPIToken(ctx, mustUser(t, e, "阿猫"), forum.APITokenInput{Name: "小助手", Scopes: []string{forum.ScopePost}, Days: 7, OwnName: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := apiClient{e, tok}
+	mod, read := newToken(t, e, "阿猫", forum.ScopeModerate), newToken(t, e, "阿猫")
+	at1, at2 := "/posts/"+strconv.Itoa(op.ID)+"/comments", "/posts/"+strconv.Itoa(p2.ID)+"/comments"
+
+	if x := read.call(200, "GET", at1, nil); fmt.Sprint(at(x, "comments")) != "[]" || idOf(x, "total") != 0 || idOf(x, "pages") != 1 {
+		t.Fatal(x)
+	}
+	read.call(403, "POST", at1, obj{"body": "没有权限"})
+	theirs, err := e.svc.AddComment(ctx, bob, op.ID, "自己先占一个", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := a.call(201, "POST", at1, obj{"body": "  第一行\n第二行 @bob ", "reply_to_comment": theirs.ID})
+	id := idOf(x, "id")
+	if at(x, "author") != "小助手" || at(x, "body") != "第一行 第二行 @bob" || at(x, "reply_to_author") != "bob" || idOf(x, "post_id") != op.ID || at(x, "by_op") != nil ||
+		at(x, "url") != fmt.Sprintf("https://forum.example.com/t/%d?page=1&c=%d#c%d", th.ID, id, id) {
+		t.Fatal(x)
+	}
+	_, page := e.do(bobc, "GET", "/t/"+strconv.Itoa(th.ID), nil, nil)
+	contains(t, "帖子页", page, "第一行 第二行", "小助手", `id="c`+strconv.Itoa(id)+`"`)
+	_, page = e.do(bobc, "GET", "/notifications", nil, nil)
+	contains(t, "通知", page, "小助手")
+	x = read.call(200, "GET", at1, nil)
+	if idOf(x, "total") != 2 || idOf(x, "comments", "0", "id") != theirs.ID || at(x, "comments", "0", "by_op") != true || at(x, "comments", "0", "reply_to_author") != nil || idOf(x, "comments", "1", "id") != id {
+		t.Fatal(x)
+	}
+	if x = read.call(200, "GET", "/threads/"+strconv.Itoa(th.ID), nil); idOf(x, "posts", "0", "comments") != 2 || at(x, "posts", "1", "comments") != 0.0 {
+		t.Fatal(x)
+	}
+
+	// 参数不对的说清楚是哪个。
+	for want, args := range map[string]obj{
+		"body":             {"body": " \n "},
+		"reply_to_comment": {"body": "x", "reply_to_comment": 99999},
+		"reply_to":         {"body": "x", "reply_to": theirs.ID},
+	} {
+		if x := a.call(422, "POST", at1, args); at(x, "error", "fields", want) == nil {
+			t.Errorf("%s：%v", want, x)
+		}
+	}
+	if x := a.call(422, "POST", at2, obj{"body": "x", "reply_to_comment": theirs.ID}); at(x, "error", "fields", "reply_to_comment") == nil {
+		t.Errorf("别的楼层下面的：%v", x)
+	}
+	a.call(422, "POST", at1, obj{"body": strings.Repeat("长", forum.CommentMaxRunes+1)})
+	a.call(404, "POST", "/posts/99999/comments", obj{"body": "x"})
+
+	// 自己发的能删，别人的要版务权限。
+	if x := a.call(403, "DELETE", "/comments/"+strconv.Itoa(theirs.ID), nil); at(x, "error", "code") != "scope" {
+		t.Error(x)
+	}
+	a.call(200, "DELETE", "/comments/"+strconv.Itoa(id), nil)
+	a.call(404, "DELETE", "/comments/"+strconv.Itoa(id), nil)
+	mod.call(200, "DELETE", "/comments/"+strconv.Itoa(theirs.ID), nil)
+	logs, _, err := e.svc.ModLogs(ctx, 1, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v := fmt.Sprint(logs); !strings.Contains(v, "自己先占一个") || strings.Contains(v, "第二行") {
+		t.Error("版务日志里只该有删别人的那条：", v)
+	}
+
+	// 翻页：翻过头是空的，不会一直给最后一页。
+	for i := range forum.CommentsPerPage + 1 {
+		if _, err := e.svc.AddComment(ctx, bob, p2.ID, "第"+strconv.Itoa(i)+"条", 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for p, n := range map[int]int{1: forum.CommentsPerPage, 2: 1, 3: 0} {
+		x := read.call(200, "GET", at2+"?page="+strconv.Itoa(p), nil)
+		if l, _ := at(x, "comments").([]any); len(l) != n || idOf(x, "page") != p || idOf(x, "pages") != 2 || idOf(x, "total") != forum.CommentsPerPage+1 {
+			t.Errorf("第 %d 页：%v", p, x)
+		}
+	}
+
+	// 机器人和主人一样，全站都审时也不用审；楼层删掉以后都没有了。
+	if _, err := e.svc.SetReviewSettings(ctx, mustUser(t, e, "阿猫"), forum.ReviewSettings{Mode: forum.ReviewAll}); err != nil {
+		t.Fatal(err)
+	}
+	last, err := e.svc.DB().Comment.Query().Count(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x := a.call(201, "POST", at2, obj{"body": "不用审"}); idOf(x, "id") <= last {
+		t.Error(x)
+	}
+	if _, _, err := e.svc.DeletePost(ctx, bob, p2.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	read.call(404, "GET", at2, nil)
+	a.call(404, "POST", at2, obj{"body": "x"})
+	if x = read.call(200, "GET", "/threads/"+strconv.Itoa(th.ID), nil); at(x, "posts", "1", "deleted") != true || at(x, "posts", "1", "comments") != 0.0 {
+		t.Error(x)
+	}
+}
+
+// 点表情：重发一遍不会变成取消，名字和表情两种写法都认，不说是谁点的。
+func TestAPIReactions(t *testing.T) {
+	e := newEnv(t)
+	regUser(t, e, "阿猫")
+	regUser(t, e, "secretfan")
+	ctx := context.Background()
+	b, err := e.svc.CreateBoardIn(ctx, forum.BoardInput{Slug: "chat2", Name: "聊天"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	th, err := e.svc.CreateThread(ctx, mustUser(t, e, "阿猫"), b.ID, "标题", "正文")
+	if err != nil {
+		t.Fatal(err)
+	}
+	op, err := e.svc.PostAt(ctx, th.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.ToggleReaction(ctx, mustUser(t, e, "secretfan"), op.ID, "🔥"); err != nil {
+		t.Fatal(err)
+	}
+	a, read := newToken(t, e, "阿猫", forum.ScopePost), newToken(t, e, "阿猫")
+	rp := "/posts/" + strconv.Itoa(op.ID) + "/reactions"
+	is := func(what string, x any, want string) {
+		t.Helper()
+		b, _ := json.Marshal(x)
+		if string(b) != want {
+			t.Errorf("%s：%s，应为 %s", what, b, want)
+		}
+	}
+	const (
+		like = `{"count":1,"emoji":"👍","mine":true,"name":"like"}`
+		fire = `{"count":1,"emoji":"🔥","mine":false,"name":"fire"}`
+		both = `{"count":2,"emoji":"🔥","mine":true,"name":"fire"}`
+	)
+	for _, w := range []string{"like", "👍", "like"} {
+		is("点 "+w, a.call(200, "POST", rp, obj{"emoji": w})["reactions"], "["+like+","+fire+"]")
+	}
+	is("点别人点过的", a.call(200, "POST", rp, obj{"emoji": "fire"})["reactions"], "["+like+","+both+"]")
+	is("帖子里", at(a.call(200, "GET", "/threads/"+strconv.Itoa(th.ID), nil), "posts", "0", "reactions"), "["+like+","+both+"]")
+	is("改完帖子返回的", a.call(200, "PATCH", "/posts/"+strconv.Itoa(op.ID), obj{"body": "改过"})["reactions"], "["+like+","+both+"]")
+	is("搜索里", at(a.call(200, "GET", "/search?q="+url.QueryEscape("改过"), nil), "results", "0", "post", "reactions"), "["+like+","+both+"]")
+	is("取消", a.call(200, "DELETE", rp+"/fire", nil)["reactions"], "["+like+","+fire+"]")
+	is("再取消一遍", a.call(200, "DELETE", rp+"/"+url.PathEscape("🔥"), nil)["reactions"], "["+like+","+fire+"]")
+	a.call(200, "DELETE", rp+"/like", nil)
+	_, body := a.raw("GET", "/api/v1/threads/"+strconv.Itoa(th.ID), "")
+	lacksText(t, "帖子", body, "secretfan")
+
+	if x := a.call(422, "POST", rp, obj{"emoji": "🦄"}); at(x, "error", "fields", "emoji") == nil {
+		t.Error(x)
+	}
+	a.call(422, "DELETE", rp+"/nope", nil)
+	a.call(404, "POST", "/posts/99999/reactions", obj{"emoji": "like"})
+	read.call(403, "POST", rp, obj{"emoji": "like"})
+	if _, _, err := e.svc.DeletePost(ctx, mustUser(t, e, "阿猫"), op.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	a.call(404, "POST", rp, obj{"emoji": "like"})
+}
+
 func mustReplyThread(t *testing.T, e *env, boardID int) int {
 	t.Helper()
 	x, err := e.svc.CreateThread(context.Background(), mustUser(t, e, "阿猫"), boardID, "随便聊聊", "来吧")
@@ -560,10 +742,18 @@ func TestAPIAnonymous(t *testing.T) {
 	if _, err := e.svc.Report(ctx, mustUser(t, e, "阿猫"), p.ID, report.ReasonOther, "看看"); err != nil {
 		t.Fatal(err)
 	}
+	cm, err := e.svc.AddComment(ctx, u, p.ID, "小声说一个秘密", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.AddComment(ctx, u, p.ID, "再小声一点", cm.ID); err != nil {
+		t.Fatal(err)
+	}
 	a := newToken(t, e, "阿猫", forum.APIScopes...)
-	id := strconv.Itoa(x.ID)
+	id, cp := strconv.Itoa(x.ID), "/posts/"+strconv.Itoa(p.ID)+"/comments"
 	for _, c := range [][3]string{
 		{"GET", "/threads?board=hole"}, {"GET", "/threads/" + id}, {"GET", "/search?q=" + url.QueryEscape("秘密")}, {"GET", "/reports"},
+		{"GET", cp}, {"POST", "/posts/" + strconv.Itoa(p.ID) + "/reactions", `{"emoji":"like"}`},
 		{"PATCH", "/threads/" + id, `{"pinned":true}`}, {"PATCH", "/posts/" + strconv.Itoa(p.ID), `{"body":"改过的秘密"}`},
 		{"DELETE", "/posts/" + strconv.Itoa(p.ID)}, {"POST", "/posts/" + strconv.Itoa(p.ID) + "/restore"},
 	} {
@@ -572,6 +762,13 @@ func TestAPIAnonymous(t *testing.T) {
 		lacksText(t, c[0]+" "+c[1], body, "secretperson")
 	}
 	if y := a.call(200, "GET", "/threads/"+id, nil); at(y, "thread", "anonymous") != true || at(y, "thread", "author") != nil {
+		t.Error(y)
+	}
+	y := a.call(201, "POST", cp, obj{"body": "抱抱", "reply_to_comment": cm.ID})
+	if s := fmt.Sprint(y); strings.Contains(s, "secretperson") || strings.Contains(s, "阿猫") || at(y, "author") != nil || at(y, "reply_to_author") != nil {
+		t.Error(y)
+	}
+	if y = a.call(200, "GET", cp, nil); at(y, "comments", "0", "by_op") != true || at(y, "comments", "2", "by_op") != nil {
 		t.Error(y)
 	}
 }

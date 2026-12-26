@@ -29,7 +29,17 @@ var (
 	pPage   = apiParam{name: "page", kind: kindInt, doc: bi{"第几页，不填是第 1 页", "Page number, 1 by default"}}
 	pReason = apiParam{name: "reason", kind: kindString, doc: bi{"为什么删，写进版务日志", "Why, written to the moderation log"}}
 	pBody   = apiParam{name: "body", kind: kindString, required: true, doc: bi{"正文，Markdown", "Body, in Markdown"}}
+	pEmoji  = apiParam{name: "emoji", kind: kindString, required: true, enum: reactionWords(), doc: bi{"哪个表情，写名字或者写表情都行：like 是 👍，lol 是 😂，melon 是 🍉，fire 是 🔥，wow 是 😮", "Which one, by name or as the emoji itself: like is 👍, lol 😂, melon 🍉, fire 🔥, wow 😮"}}
 )
+
+// reactionWords 是 emoji 参数认的写法：名字和表情本身。
+func reactionWords() []string {
+	var names, faces []string
+	for _, k := range forum.ReactionKinds {
+		names, faces = append(names, k.Key), append(faces, k.Emoji)
+	}
+	return append(names, faces...)
+}
 
 // iconAuto 是接口里"自动配图标"的写法，库里存的是空的。
 const iconAuto = "auto"
@@ -166,7 +176,7 @@ var apiOps = []apiOp{
 	},
 	{
 		name: "get_thread", method: http.MethodGet, path: "/threads/{thread_id}",
-		doc:    bi{"看一个主题和里面的楼层（正文是 Markdown 原文），一页 30 层。楼层下面的评论不在里面；匿名主题不写是谁发的。", "Read a thread and its posts (bodies as Markdown source), 30 per page. Comments under posts are not included, and anonymous threads have no author names."},
+		doc:    bi{"看一个主题和里面的楼层（正文是 Markdown 原文），一页 30 层。每层带着各种表情有几个（reactions，mine 是你点过）、下面有几条楼中楼（comments），楼中楼写了什么用 list_comments 看。匿名主题不写是谁发的。", "Read a thread and its posts (bodies as Markdown source), 30 per page. Each post has its reactions (mine: you reacted) and how many comments are under it; read those with list_comments. Anonymous threads have no author names."},
 		params: []apiParam{pThread, pPage},
 		run:    apiGetThread,
 	},
@@ -295,6 +305,53 @@ var apiOps = []apiOp{
 		},
 	},
 	{
+		name: "list_comments", method: http.MethodGet, path: "/posts/{post_id}/comments",
+		doc:    bi{"看一层楼下面的楼中楼（挂在那层楼下面的一行短评论），先发的在前，一页 20 条，total 是一共几条。匿名主题不写是谁发的。", "List the comments under a post (one-line replies attached to it), oldest first, 20 per page; total counts them all. Anonymous threads have no author names."},
+		params: []apiParam{pPost, pPage},
+		run:    apiListComments,
+	},
+	{
+		name: "create_comment", method: http.MethodPost, path: "/posts/{post_id}/comments", scopes: []string{forum.ScopePost}, post: true,
+		doc: bi{"在一层楼下面发一条楼中楼。那层楼的作者会收到通知。发出去就不能改了，只能删。", "Comment under a post. The post's author is notified. A comment can't be edited, only deleted."},
+		params: []apiParam{
+			pPost,
+			{name: "body", kind: kindString, required: true, doc: bi{"写什么，最多 500 个字，只有一行（换行会变成空格），加粗、链接这些行内的 Markdown 和 @ 能用", "What to say: one line (line breaks become spaces), up to 500 characters. Inline Markdown and @mentions work"}},
+			{name: "reply_to_comment", kind: kindInt, doc: bi{"回复这层楼下面的哪一条楼中楼（它的编号），对方会收到通知；不填是直接评论这层楼", "Comment ID being replied to, under the same post; its author is notified. Omit it to comment on the post itself"}},
+		},
+		run: apiCreateComment,
+	},
+	{
+		name: "delete_comment", method: http.MethodDelete, path: "/comments/{comment_id}", scopes: []string{forum.ScopePost, forum.ScopeModerate}, destroys: true,
+		doc:    bi{"删除一条楼中楼，删了不能恢复。别人写的要有版务权限。", "Delete a comment. It can't be restored. Other people's comments need the moderation permission."},
+		params: []apiParam{{name: "comment_id", kind: kindInt, required: true, doc: bi{"楼中楼的编号，见 list_comments", "Comment ID, from list_comments"}}},
+		run: func(s *Server, c *apiCall) (any, error) {
+			x, err := s.svc.Comment(c.ctx, c.num("comment_id", 0))
+			if err != nil {
+				return nil, err
+			}
+			who, err := c.owns(x.AuthorID)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := s.svc.DeleteComment(c.ctx, who, x.ID); err != nil {
+				return nil, err
+			}
+			return okJSON{OK: true}, nil
+		},
+	},
+	{
+		name: "add_reaction", method: http.MethodPost, path: "/posts/{post_id}/reactions", scopes: []string{forum.ScopePost},
+		doc:    bi{"给一层楼点一个表情，用的是发帖的那个名字。点过了再点还是点着，不会取消。返回这层楼现在的表情。", "React to a post, under the name you post as. Reacting twice with the same one changes nothing. Returns the post's reactions."},
+		params: []apiParam{pPost, pEmoji},
+		run:    func(s *Server, c *apiCall) (any, error) { return s.apiReact(c, true) },
+	},
+	{
+		name: "remove_reaction", method: http.MethodDelete, path: "/posts/{post_id}/reactions/{emoji}", scopes: []string{forum.ScopePost},
+		doc:    bi{"取消自己点的一个表情，没点过也算成功。返回这层楼现在的表情。", "Take back your reaction; fine if there was none. Returns the post's reactions."},
+		params: []apiParam{pPost, pEmoji},
+		run:    func(s *Server, c *apiCall) (any, error) { return s.apiReact(c, false) },
+	},
+	{
 		name: "list_reports", method: http.MethodGet, path: "/reports", scopes: []string{forum.ScopeModerate},
 		doc: bi{"列出还没处理的举报：哪层楼、举报了几次、什么理由。不说是谁举报的。处理办法：删掉那层楼（举报跟着处理完），或者用 dismiss_reports 忽略。hidden 是论坛先藏起来的（AI 审查藏的，或者举报的人够多），别人看不到：删除就是确认，忽略就是放回去。", "List open reports: which post, how many times, and why. Reporters are not named. Either delete the post, which resolves them, or call dismiss_reports. hidden means the forum has hidden the post for now (the AI spam check did, or enough people reported it): deleting confirms it, dismissing puts it back."},
 		run: apiListReports,
@@ -414,6 +471,39 @@ type postJSON struct {
 	Deleted   bool       `json:"deleted,omitempty"`
 	MovedTo   int        `json:"moved_to_post,omitempty"` // 这里是空位：楼层移到别的主题去了，这是它现在的编号
 	Body      string     `json:"body"`
+
+	Reactions []reactionJSON `json:"reactions"` // 点过的才列出来，没人点是空的
+	Comments  int            `json:"comments"`  // 下面有几条楼中楼
+}
+
+// reactionJSON 是一层楼上一种表情有几个。谁点的不说，网页上也看不到。
+type reactionJSON struct {
+	Emoji string `json:"emoji"`
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+	Mine  bool   `json:"mine"`
+}
+
+type reactionsJSON struct {
+	Reactions []reactionJSON `json:"reactions"`
+}
+
+type commentJSON struct {
+	ID        int       `json:"id"`
+	Post      int       `json:"post_id"`
+	URL       string    `json:"url"`
+	Author    string    `json:"author,omitempty"`          // 匿名主题不写
+	ByOP      bool      `json:"by_op,omitempty"`           // 楼主写的
+	ReplyTo   string    `json:"reply_to_author,omitempty"` // 回复的是谁；匿名主题不写
+	CreatedAt time.Time `json:"created_at"`
+	Body      string    `json:"body"`
+}
+
+type commentsJSON struct {
+	Comments []commentJSON `json:"comments"`
+	Total    int           `json:"total"`
+	Page     int           `json:"page"`
+	Pages    int           `json:"pages"`
 }
 
 type threadsJSON struct {
@@ -528,7 +618,7 @@ func (s *Server) threadOf(c *apiCall, t *ent.Thread) threadJSON {
 func (s *Server) postOf(c *apiCall, t *ent.Thread, p *ent.Post) postJSON {
 	out := postJSON{
 		ID: p.ID, Floor: p.Floor, URL: s.absURL(c.r, views.FloorURL(t.ID, p.Floor)), Author: authorOf(c, t, p.Edges.Author), ByOP: p.AuthorID == t.AuthorID,
-		CreatedAt: p.CreatedAt, EditedAt: p.EditedAt, Deleted: p.DeletedAt != nil, Body: p.Body,
+		CreatedAt: p.CreatedAt, EditedAt: p.EditedAt, Deleted: p.DeletedAt != nil, Body: p.Body, Reactions: []reactionJSON{},
 	}
 	if p.Floor == 1 {
 		out.Title = t.Title
@@ -540,6 +630,46 @@ func (s *Server) postOf(c *apiCall, t *ent.Thread, p *ent.Post) postJSON {
 		out.MovedTo = *p.MovedTo
 	}
 	return out
+}
+
+// tally 给 n 层楼写上每种表情有几个、下面有几条楼中楼，一次查完；at 给出第 i 层。
+// 删掉的不写：楼层没了，下面的楼中楼也跟着看不到了。
+func (s *Server) tally(c *apiCall, n int, at func(i int) *postJSON) error {
+	var ids []int
+	for i := range n {
+		if p := at(i); !p.Deleted {
+			ids = append(ids, p.ID)
+		}
+	}
+	rx, err := s.svc.ReactionSummary(c.ctx, ids, c.as.ID)
+	if err != nil {
+		return err
+	}
+	cs, err := s.svc.CommentCounts(c.ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range n {
+		p := at(i)
+		p.Reactions, p.Comments = reactionsOf(rx[p.ID]), cs[p.ID]
+	}
+	return nil
+}
+
+func reactionsOf(rs []forum.ReactionCount) []reactionJSON {
+	out := make([]reactionJSON, len(rs))
+	for i, r := range rs {
+		out[i] = reactionJSON{Emoji: r.Emoji, Name: r.Key, Count: r.Count, Mine: r.Mine}
+	}
+	return out
+}
+
+// commentOf 是一条楼中楼，x 要带着作者和回复的人。
+func (s *Server) commentOf(c *apiCall, t *ent.Thread, p *ent.Post, x *ent.Comment) commentJSON {
+	return commentJSON{
+		ID: x.ID, Post: p.ID, URL: s.absURL(c.r, views.CommentURL(t.ID, p.Floor, x.ID)), Author: authorOf(c, t, x.Edges.Author),
+		ByOP: x.AuthorID == t.AuthorID, ReplyTo: authorOf(c, t, x.Edges.ReplyToUser), CreatedAt: x.CreatedAt, Body: x.Body,
+	}
 }
 
 // apiThread 重新读一遍主题再返回，改完以后用。
@@ -562,7 +692,20 @@ func (s *Server) apiPost(c *apiCall, id int) (any, error) {
 			return nil, err
 		}
 	}
-	return s.postOf(c, t, p), nil
+	out := s.postOf(c, t, p)
+	if err := s.tally(c, 1, func(int) *postJSON { return &out }); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// apiLivePost 是 post_id 参数说的那层楼和它的主题，删掉的当作没有：楼中楼和表情跟着楼层，楼层删了就都看不到了。
+func (s *Server) apiLivePost(c *apiCall) (*ent.Post, *ent.Thread, error) {
+	p, t, err := s.svc.PostFor(c.ctx, c.num("post_id", 0), c.me)
+	if err == nil && (p.DeletedAt != nil || t.DeletedAt != nil) {
+		err = forum.ErrNotFound
+	}
+	return p, t, err
 }
 
 // boardArg 找到 name 参数说的版块：slug 或者编号。没填时返回 nil。
@@ -766,6 +909,9 @@ func apiSearch(s *Server, c *apiCall) (any, error) {
 		hit.Post.Body = clip(hit.Post.Body, 500)
 		out.Results = append(out.Results, hit)
 	}
+	if err := s.tally(c, len(out.Results), func(i int) *postJSON { return &out.Results[i].Post }); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -789,6 +935,9 @@ func apiGetThread(s *Server, c *apiCall) (any, error) {
 	}
 	for _, p := range ps {
 		out.Posts = append(out.Posts, s.postOf(c, t, p))
+	}
+	if err := s.tally(c, len(out.Posts), func(i int) *postJSON { return &out.Posts[i] }); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -849,6 +998,69 @@ func apiReply(s *Server, c *apiCall) (any, error) {
 		return nil, err
 	}
 	return created{out}, nil
+}
+
+func apiListComments(s *Server, c *apiCall) (any, error) {
+	p, t, err := s.apiLivePost(c)
+	if err != nil {
+		return nil, err
+	}
+	page := max(1, c.num("page", 1))
+	cs, total, got, err := s.svc.Comments(c.ctx, p.ID, page)
+	if err != nil {
+		return nil, err
+	}
+	if got != page {
+		cs = nil // 翻过头了。网页上回到最后一页，这里给空的：一页页往后翻的程序靠它知道翻完了
+	}
+	out := commentsJSON{Comments: make([]commentJSON, len(cs)), Total: total, Page: page, Pages: forum.CommentPages(total)}
+	for i, x := range cs {
+		out.Comments[i] = s.commentOf(c, t, p, x)
+	}
+	return out, nil
+}
+
+func apiCreateComment(s *Server, c *apiCall) (any, error) {
+	p, t, err := s.apiLivePost(c)
+	if err != nil {
+		return nil, err
+	}
+	to := c.num("reply_to_comment", 0)
+	if c.has("reply_to_comment") {
+		// 网页上回复的那条刚被删掉时，照样发出去，只是不写回复谁；接口要说清楚编号不对。
+		if x, err := s.svc.Comment(c.ctx, to); errors.Is(err, forum.ErrNotFound) || err == nil && x.PostID != p.ID {
+			return nil, forum.FormError{"reply_to_comment": "api.err.comment"}
+		} else if err != nil {
+			return nil, err
+		}
+	}
+	x, err := s.svc.AddComment(c.ctx, c.as, p.ID, c.str("body"), to)
+	if out, ok := held(c, err); ok {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return created{s.commentOf(c, t, p, x)}, nil
+}
+
+// apiReact 点上或者取消一个表情，返回这层楼现在的表情。
+func (s *Server) apiReact(c *apiCall, on bool) (any, error) {
+	emoji := c.str("emoji")
+	for _, k := range forum.ReactionKinds {
+		if k.Key == emoji {
+			emoji = k.Emoji
+		}
+	}
+	p, err := s.svc.SetReaction(c.ctx, c.as, c.num("post_id", 0), emoji, on)
+	if err != nil {
+		return nil, err
+	}
+	rx, err := s.svc.ReactionSummary(c.ctx, []int{p.ID}, c.as.ID)
+	if err != nil {
+		return nil, err
+	}
+	return reactionsJSON{Reactions: reactionsOf(rx[p.ID])}, nil
 }
 
 func apiUpdateThread(s *Server, c *apiCall) (any, error) {
@@ -1006,6 +1218,9 @@ func apiListReports(s *Server, c *apiCall) (any, error) {
 			}
 		}
 		out.Reports = append(out.Reports, x)
+	}
+	if err := s.tally(c, len(out.Reports), func(i int) *postJSON { return &out.Reports[i].Post }); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
