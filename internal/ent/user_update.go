@@ -20,6 +20,7 @@ import (
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/digest"
+	"sunkenstar/internal/ent/draft"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
@@ -1230,6 +1231,21 @@ func (_u *UserUpdate) AddReads(v ...*ThreadRead) *UserUpdate {
 	return _u.AddReadIDs(ids...)
 }
 
+// AddDraftIDs adds the "drafts" edge to the Draft entity by IDs.
+func (_u *UserUpdate) AddDraftIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddDraftIDs(ids...)
+	return _u
+}
+
+// AddDrafts adds the "drafts" edges to the Draft entity.
+func (_u *UserUpdate) AddDrafts(v ...*Draft) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDraftIDs(ids...)
+}
+
 // AddFollowingIDs adds the "following" edge to the Follow entity by IDs.
 func (_u *UserUpdate) AddFollowingIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddFollowingIDs(ids...)
@@ -2234,6 +2250,27 @@ func (_u *UserUpdate) RemoveReads(v ...*ThreadRead) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveReadIDs(ids...)
+}
+
+// ClearDrafts clears all "drafts" edges to the Draft entity.
+func (_u *UserUpdate) ClearDrafts() *UserUpdate {
+	_u.mutation.ClearDrafts()
+	return _u
+}
+
+// RemoveDraftIDs removes the "drafts" edge to Draft entities by IDs.
+func (_u *UserUpdate) RemoveDraftIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveDraftIDs(ids...)
+	return _u
+}
+
+// RemoveDrafts removes "drafts" edges to Draft entities.
+func (_u *UserUpdate) RemoveDrafts(v ...*Draft) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDraftIDs(ids...)
 }
 
 // ClearFollowing clears all "following" edges to the Follow entity.
@@ -4479,6 +4516,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.DraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DraftsTable,
+			Columns: []string{user.DraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draft.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDraftsIDs(); len(nodes) > 0 && !_u.mutation.DraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DraftsTable,
+			Columns: []string{user.DraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draft.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DraftsTable,
+			Columns: []string{user.DraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draft.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.FollowingCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -6257,6 +6339,21 @@ func (_u *UserUpdateOne) AddReads(v ...*ThreadRead) *UserUpdateOne {
 	return _u.AddReadIDs(ids...)
 }
 
+// AddDraftIDs adds the "drafts" edge to the Draft entity by IDs.
+func (_u *UserUpdateOne) AddDraftIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddDraftIDs(ids...)
+	return _u
+}
+
+// AddDrafts adds the "drafts" edges to the Draft entity.
+func (_u *UserUpdateOne) AddDrafts(v ...*Draft) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDraftIDs(ids...)
+}
+
 // AddFollowingIDs adds the "following" edge to the Follow entity by IDs.
 func (_u *UserUpdateOne) AddFollowingIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddFollowingIDs(ids...)
@@ -7261,6 +7358,27 @@ func (_u *UserUpdateOne) RemoveReads(v ...*ThreadRead) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveReadIDs(ids...)
+}
+
+// ClearDrafts clears all "drafts" edges to the Draft entity.
+func (_u *UserUpdateOne) ClearDrafts() *UserUpdateOne {
+	_u.mutation.ClearDrafts()
+	return _u
+}
+
+// RemoveDraftIDs removes the "drafts" edge to Draft entities by IDs.
+func (_u *UserUpdateOne) RemoveDraftIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveDraftIDs(ids...)
+	return _u
+}
+
+// RemoveDrafts removes "drafts" edges to Draft entities.
+func (_u *UserUpdateOne) RemoveDrafts(v ...*Draft) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDraftIDs(ids...)
 }
 
 // ClearFollowing clears all "following" edges to the Follow entity.
@@ -9529,6 +9647,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(threadread.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.DraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DraftsTable,
+			Columns: []string{user.DraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draft.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDraftsIDs(); len(nodes) > 0 && !_u.mutation.DraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DraftsTable,
+			Columns: []string{user.DraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draft.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DraftsTable,
+			Columns: []string{user.DraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draft.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

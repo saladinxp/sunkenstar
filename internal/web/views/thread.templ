@@ -959,7 +959,7 @@ templ ReplyBox(p Page, d ThreadData) {
 					}
 					@restSoon(d.Viewer)
 					@paceNotes(d.Thread, d.Viewer, false)
-					<form method="post" action={ replyURL(d.Thread.ID) } hx-post={ replyURL(d.Thread.ID) } hx-target="#posts" hx-swap="beforeend" data-reset-on-success hx-sync="this:drop" data-draft={ DraftReply(d.Thread.ID) } class="reply-form">
+					<form method="post" action={ replyURL(d.Thread.ID) } hx-post={ replyURL(d.Thread.ID) } hx-target="#posts" hx-swap="beforeend" data-reset-on-success hx-sync="this:drop" { draftAttrs(ctx, DraftReply(d.Thread.ID))... } class="reply-form">
 						<input type="hidden" name="page" value={ itoa(d.replyPage()) }/>
 						<input type="hidden" name="reply_to" value={ d.replyToValue() } id="reply-to"/>
 						<p class="reply-chip" id="reply-chip" data-tpl={ i18n.T(ctx, "reply.to") } hidden?={ d.ReplyTo == nil }>

@@ -1758,14 +1758,16 @@ type SetupSite struct {
 // UserData 是个人主页。
 type UserData struct {
 	Profile *ent.User
-	Tab     string // "replies" 是回复标签，"bookmarks" 是收藏标签（只有本人），"levels" 是等级标签，"badges" 是勋章标签，"following"、"followers" 是关注的人和粉丝，空着是主题标签
+	Tab     string // "replies" 是回复标签，"bookmarks" 是收藏标签、"drafts" 是草稿标签（只有本人），"levels" 是等级标签，"badges" 是勋章标签，"following"、"followers" 是关注的人和粉丝，空着是主题标签
 	Threads []*ent.Thread
 	Replies []*ent.Post // 回复标签里的楼层（带主题和版块）
 
-	Bookmarks     []*ent.Bookmark // 收藏标签里的收藏（带主题），只有看自己的主页时有
-	BookmarkCount int             // 收藏标签上的数字，只有看自己的主页时有
-	Reminders     []*ent.Bookmark // 收藏标签第一页最上面：还没到点的提醒（带主题）
-	Now           time.Time       // 站点时区的现在，写提醒的时间用
+	Bookmarks     []*ent.Bookmark   // 收藏标签里的收藏（带主题），只有看自己的主页时有
+	BookmarkCount int               // 收藏标签上的数字，只有看自己的主页时有
+	Reminders     []*ent.Bookmark   // 收藏标签第一页最上面：还没到点的提醒（带主题）
+	Now           time.Time         // 站点时区的现在，写提醒的时间用
+	Drafts        []forum.DraftItem // 草稿标签里没发出去的，只有看自己的主页时有
+	DraftCount    int               // 草稿标签上的数字，只有看自己的主页时有
 	Page          int
 	HasMore       bool
 	IsSelf        bool

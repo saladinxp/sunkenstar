@@ -87,7 +87,7 @@ func (s *Server) heldIn(ctx context.Context, threadID int, withReplies bool) (re
 // replyHeld 是回帖被压下来以后：草稿清掉；HTMX 请求在最后一页时把占位卡追加到楼层后面，否则整页跳到最后一页的占位卡。
 func (s *Server) replyHeld(w http.ResponseWriter, r *http.Request, threadID int, h *ent.HeldPost) {
 	ctx := r.Context()
-	draftDone(w, r, views.DraftReply(threadID))
+	s.draftDone(w, r, views.DraftReply(threadID))
 	t, err := s.svc.ThreadFor(ctx, threadID, currentUser(ctx))
 	if err != nil {
 		s.handleErr(w, r, err)

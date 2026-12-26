@@ -29,7 +29,7 @@ templ NewThreadPage(p Page, d NewThreadData) {
 			<div class="form-page wide card hud">
 				<p class="chip-mono">NEW THREAD</p>
 				<h1 class="form-title">{ i18n.T(ctx, "new.heading") }</h1>
-				<form method="post" action="/new" data-draft={ DraftNew() } data-once>
+				<form method="post" action="/new" { draftAttrs(ctx, DraftNew())... } data-once>
 					if d.Topic != nil {
 						<input type="hidden" name="topic" value={ d.Topic.Day }/>
 						<p class="compose-topic">
@@ -127,14 +127,25 @@ templ uploadButton(p Page, target string, files bool) {
 	}
 }
 
-// draftNote 是发帖框下面工具栏里的一小段字：恢复了上次没发出去的内容时说一声，带"丢弃草稿"；
-// 平时存过草稿以后写"草稿已存在这台设备上"。先隐藏，app.js 看情况显示（没开 JS 时没有草稿）。
+// draftNote 是发帖框下面工具栏里的一小段字，说草稿怎么样了。先隐藏，app.js 看情况挑一句显示（data-state，没开 JS 时没有草稿）：
+//
+//	saved    存在这台设备上了            synced  服务器上也有了
+//	restored 恢复了上次没发出去的内容，带"丢弃草稿"    failed  没存上
+//	gone     别处发出去了，或者删掉了
+//	newer    别处有更新的，换不换由写的人来选    other   还有一份不一样的，刚打开时两边对不上
 templ draftNote() {
 	<span class="draft-note" data-draft-note role="status" aria-live="polite" hidden>
-		<span class="draft-restored">{ i18n.T(ctx, "draft.restored") }</span>
-		<span class="draft-saved">{ i18n.T(ctx, "draft.saved") }</span>
-		<span class="draft-failed">{ i18n.T(ctx, "draft.failed") }</span>
-		<button type="button" class="linkish draft-discard" data-draft-discard>{ i18n.T(ctx, "draft.discard") }</button>
+		<span data-on="restored">{ i18n.T(ctx, "draft.restored") }</span>
+		<span data-on="saved">{ i18n.T(ctx, "draft.saved") }</span>
+		<span data-on="synced">{ i18n.T(ctx, "draft.synced") }</span>
+		<span data-on="failed">{ i18n.T(ctx, "draft.failed") }</span>
+		<span data-on="gone">{ i18n.T(ctx, "draft.gone") }</span>
+		<span data-on="newer">{ i18n.T(ctx, "draft.newer") }</span>
+		<span data-on="other">{ i18n.T(ctx, "draft.other") }</span>
+		<button type="button" class="linkish draft-act" data-on="newer other" data-draft-swap>{ i18n.T(ctx, "draft.swap") }</button>
+		<button type="button" class="linkish draft-act" data-on="newer" data-draft-keep>{ i18n.T(ctx, "draft.keep") }</button>
+		<button type="button" class="linkish draft-act" data-on="other" data-draft-keep>{ i18n.T(ctx, "draft.other_no") }</button>
+		<button type="button" class="linkish draft-act" data-on="restored gone" data-draft-discard>{ i18n.T(ctx, "draft.discard") }</button>
 	</span>
 }
 
@@ -559,7 +570,7 @@ templ EditPostPage(p Page, d EditData) {
 			if d.ByMod {
 				<p class="callout">{ i18n.T(ctx, "edit.mod_notice") }</p>
 			}
-			<form method="post" action={ editURL(d.Post.ID) } data-draft={ DraftEdit(d.Post.ID) }>
+			<form method="post" action={ editURL(d.Post.ID) } { draftAttrs(ctx, DraftEdit(d.Post.ID))... }>
 				if d.Post.Floor == 1 {
 					@field("title", i18n.T(ctx, "new.subject"), "", errText(ctx, d.Errors, "title")) {
 						<input id="title" name="title" type="text" value={ d.Title } required maxlength="120" autocomplete="off"/>

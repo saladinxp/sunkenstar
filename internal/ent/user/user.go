@@ -161,6 +161,8 @@ const (
 	EdgeWatches = "watches"
 	// EdgeReads holds the string denoting the reads edge name in mutations.
 	EdgeReads = "reads"
+	// EdgeDrafts holds the string denoting the drafts edge name in mutations.
+	EdgeDrafts = "drafts"
 	// EdgeFollowing holds the string denoting the following edge name in mutations.
 	EdgeFollowing = "following"
 	// EdgeFollowers holds the string denoting the followers edge name in mutations.
@@ -457,6 +459,13 @@ const (
 	ReadsInverseTable = "thread_reads"
 	// ReadsColumn is the table column denoting the reads relation/edge.
 	ReadsColumn = "user_id"
+	// DraftsTable is the table that holds the drafts relation/edge.
+	DraftsTable = "drafts"
+	// DraftsInverseTable is the table name for the Draft entity.
+	// It exists in this package in order to avoid circular dependency with the "draft" package.
+	DraftsInverseTable = "drafts"
+	// DraftsColumn is the table column denoting the drafts relation/edge.
+	DraftsColumn = "user_id"
 	// FollowingTable is the table that holds the following relation/edge.
 	FollowingTable = "follows"
 	// FollowingInverseTable is the table name for the Follow entity.
@@ -1434,6 +1443,20 @@ func ByReads(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByDraftsCount orders the results by drafts count.
+func ByDraftsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDraftsStep(), opts...)
+	}
+}
+
+// ByDrafts orders the results by drafts terms.
+func ByDrafts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDraftsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByFollowingCount orders the results by following count.
 func ByFollowingCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -1879,6 +1902,13 @@ func newReadsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ReadsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ReadsTable, ReadsColumn),
+	)
+}
+func newDraftsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DraftsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DraftsTable, DraftsColumn),
 	)
 }
 func newFollowingStep() *sqlgraph.Step {

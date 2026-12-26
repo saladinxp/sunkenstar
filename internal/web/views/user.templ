@@ -107,6 +107,10 @@ templ UserPage(p Page, d UserData) {
 							{ i18n.T(ctx, "bookmark.tab") }
 							<span class="num">{ fmtNum(ctx, d.BookmarkCount) }</span>
 						</a>
+						<a href={ templ.SafeURL(userURL(d.Profile.Username) + "?tab=drafts") } class={ templ.KV("on", d.draftsTab()) } { currentAttr(d.draftsTab())... }>
+							{ i18n.T(ctx, "draft.tab") }
+							<span class="num">{ itoa(d.DraftCount) }</span>
+						</a>
 					}
 					<a href={ templ.SafeURL(userURL(d.Profile.Username) + "?tab=levels") } class={ templ.KV("on", d.levelsTab()) } { currentAttr(d.levelsTab())... }>
 						{ i18n.T(ctx, "user.tab_levels") }
@@ -125,6 +129,8 @@ templ UserPage(p Page, d UserData) {
 					@badgeWall(d)
 				} else if d.bookmarksTab() {
 					@bookmarkList(d)
+				} else if d.draftsTab() {
+					@draftList(d)
 				} else if d.repliesTab() {
 					if len(d.Replies) == 0 {
 						<p class="empty">{ i18n.T(ctx, "user.no_replies") }</p>

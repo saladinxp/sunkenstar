@@ -77,7 +77,7 @@ func (s *Server) editForm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) renderEdit(w http.ResponseWriter, r *http.Request, d views.EditData, status int) {
 	d.ByMod = currentUser(r.Context()).ID != d.Post.AuthorID
 	d.CanAsk = !d.ByMod && d.Post.Floor == 1 && d.Thread.Help == 0
-	s.render(w, r, status, views.EditPostPage(s.page(r, i18n.T(r.Context(), "edit.heading")), d))
+	s.render(w, s.withDraft(r, views.DraftEdit(d.Post.ID), len(d.Errors) > 0), status, views.EditPostPage(s.page(r, i18n.T(r.Context(), "edit.heading")), d))
 }
 
 func (s *Server) editPost(w http.ResponseWriter, r *http.Request) {
@@ -111,7 +111,7 @@ func (s *Server) editPost(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	draftDone(w, r, views.DraftEdit(p.ID))
+	s.draftDone(w, r, views.DraftEdit(p.ID))
 	redirect(w, r, views.FloorURL(t.ID, p.Floor))
 }
 

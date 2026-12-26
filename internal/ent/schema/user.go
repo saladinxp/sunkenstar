@@ -125,6 +125,7 @@ func (User) Edges() []ent.Edge {
 		edge.To("messages", Message.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("watches", ThreadWatch.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("reads", ThreadRead.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("drafts", Draft.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("following", Follow.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("followers", Follow.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("blocking", Block.Type).Annotations(entsql.OnDelete(entsql.Cascade)),

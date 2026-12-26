@@ -63,6 +63,9 @@ type DiceRoll func(*sql.Selector)
 // Digest is the predicate function for digest builders.
 type Digest func(*sql.Selector)
 
+// Draft is the predicate function for draft builders.
+type Draft func(*sql.Selector)
+
 // Draw is the predicate function for draw builders.
 type Draw func(*sql.Selector)
 

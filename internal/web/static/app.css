@@ -4334,28 +4334,50 @@ form.board-mods-add input[type=text] { flex: 1 1 auto; min-width: 0; max-width: 
 .board-tags .btn { margin-top: 12px; }
 .tide-board .board-mods-line { margin-top: 8px; }
 
-/* 草稿：发帖框工具栏里一小段字。存过以后写"草稿已存在这台设备上"，恢复了写"已恢复……"和"丢弃草稿" */
-.draft-note { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink-3); font-size: 12px; line-height: 1.4; }
+/* 草稿：发帖框工具栏里一小段字，data-state 说现在是哪一句（见 forms.templ 的 draftNote） */
+.draft-note { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; color: var(--ink-3); font-size: 12px; line-height: 1.4; }
 .draft-note[hidden] { display: none; }
 .draft-note::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--p-green) 70%, var(--ink-3)); }
-.draft-note[data-state="saved"] .draft-restored,
-.draft-note[data-state="saved"] .draft-discard,
-.draft-note[data-state="restored"] .draft-saved,
-.draft-note[data-state="failed"] > :not(.draft-failed),
-.draft-note:not([data-state="failed"]) .draft-failed { display: none; }
-.draft-note[data-state="restored"] { color: var(--ink-2); }
-.draft-note[data-state="restored"]::before { background: var(--accent); }
-.draft-note[data-state="failed"] { flex: 1 1 100%; color: var(--p-red); }
+.draft-note > [data-on] { display: none; }
+.draft-note[data-state="saved"] > [data-on~="saved"],
+.draft-note[data-state="synced"] > [data-on~="synced"],
+.draft-note[data-state="restored"] > [data-on~="restored"],
+.draft-note[data-state="failed"] > [data-on~="failed"],
+.draft-note[data-state="gone"] > [data-on~="gone"],
+.draft-note[data-state="newer"] > [data-on~="newer"],
+.draft-note[data-state="other"] > [data-on~="other"] { display: inline; }
+.draft-note:is([data-state="restored"], [data-state="gone"], [data-state="newer"], [data-state="other"]) { color: var(--ink-2); }
+.draft-note:is([data-state="restored"], [data-state="gone"], [data-state="newer"], [data-state="other"])::before { background: var(--accent); }
+.draft-note:is([data-state="failed"], [data-state="gone"], [data-state="newer"], [data-state="other"]) { flex: 1 1 100%; }
+.draft-note[data-state="failed"] { color: var(--p-red); }
 .draft-note[data-state="failed"]::before { background: var(--p-red); }
-.draft-discard { color: var(--accent); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
-.draft-discard:hover { color: var(--ink); }
-/* 手机上工具栏挤成一行、按钮只剩图标：存草稿不提示，恢复了只留"丢弃草稿" */
+.draft-act { color: var(--accent); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.draft-act:hover { color: var(--ink); }
+/* 手机上工具栏挤成一行、按钮只剩图标：存好了不提示，恢复了只留"丢弃草稿"，要人看的占一整行 */
 @media (max-width: 600px) {
-  .draft-note[data-state="saved"], .draft-note .draft-restored { display: none; }
+  .draft-note:is([data-state="saved"], [data-state="synced"]), .draft-note[data-state="restored"] > span[data-on] { display: none; }
   .draft-note { flex: none; }
-  .compose-tools:has(> .draft-note[data-state="failed"]) { flex-wrap: wrap; }
-  .draft-note[data-state="failed"] { flex: 1 1 100%; }
+  .compose-tools:has(> .draft-note:is([data-state="failed"], [data-state="gone"], [data-state="newer"], [data-state="other"])) { flex-wrap: wrap; }
 }
+
+/* 草稿箱：个人主页的"草稿"标签，和"回复"标签一个样子 */
+.draft-list .badge { flex: none; }
+.draft-list a.u-reply-thread { color: var(--ink); font-weight: 600; }
+.draft-floor { flex: none; color: var(--ink-3); font-size: 12px; }
+.draft-list .u-reply-meta { flex-wrap: wrap; gap: 4px 14px; }
+.draft-list .draft-go { color: var(--accent); }
+.draft-more > summary { width: fit-content; cursor: pointer; list-style: none; }
+.draft-more > summary::-webkit-details-marker { display: none; }
+.draft-more > summary:hover, .draft-more[open] > summary { color: var(--accent); }
+.draft-more[open] { flex: 1 1 100%; }
+.draft-more > form { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+/* 点开以后那几个字原地不动，内容在下面占一行。旧浏览器整个换到下一行 */
+@supports selector(::details-content) {
+  .draft-more { display: contents; }
+  .draft-more::details-content { flex: 1 1 100%; order: 1; min-width: 0; }
+  .draft-more:not([open])::details-content { display: none; }
+}
+.draft-text { max-height: 50vh; margin: 6px 0 0; padding: 10px 12px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--soft); color: var(--ink); font: inherit; font-size: 13.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---- 精华 ---- */
 /* 精华帖的标记：橙色描边加一颗小宝石，和置顶（实心强调色）、竞猜（金色）、红色的版块标签分得开 */

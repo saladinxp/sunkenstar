@@ -1,0 +1,61 @@
+package views
+
+import (
+	"sunkenstar/internal/forum"
+	"sunkenstar/internal/i18n"
+)
+
+// draftList 是个人主页的"草稿"标签：没发出去的新帖、回帖和编辑，点标题回到原来的地方接着写。只有看自己的主页才有。
+templ draftList(d UserData) {
+	if len(d.Drafts) == 0 {
+		<div class="empty bm-empty">
+			<p>{ i18n.T(ctx, "draft.empty") }</p>
+			<p class="muted">{ i18n.T(ctx, "draft.empty_hint") }</p>
+		</div>
+	} else {
+		<p class="bm-note">{ i18n.T(ctx, "draft.note", int(forum.DraftKeep.Hours()/24), forum.MaxDrafts) }</p>
+		<ol class="u-replies draft-list card">
+			for _, x := range d.Drafts {
+				@draftRow(x)
+			}
+		</ol>
+	}
+}
+
+templ draftRow(x forum.DraftItem) {
+	<li class="u-reply">
+		<p class="u-reply-head">
+			<span class="badge">{ draftKind(ctx, x) }</span>
+			if x.Lost() {
+				<span class="u-reply-thread">{ draftTitle(ctx, x) }</span>
+			} else {
+				<a class="u-reply-thread" href={ draftURL(x) }>{ draftTitle(ctx, x) }</a>
+				if x.Post != nil && x.Post.Floor > 1 {
+					<span class="draft-floor">{ floorLabel(ctx, x.Post.Floor) }</span>
+				}
+			}
+		</p>
+		if x.Body != "" {
+			<p class="u-reply-body">{ draftExcerpt(ctx, x) }</p>
+		}
+		<div class="u-reply-meta">
+			<time datetime={ isoTime(x.At) } title={ fullTime(x.At) }>{ i18n.RelTime(ctx, x.At) }</time>
+			if !x.Lost() {
+				<a class="draft-go" href={ draftURL(x) }>{ i18n.T(ctx, "draft.go") }</a>
+			}
+			<details class="draft-more">
+				<summary>{ i18n.T(ctx, "draft.drop") }</summary>
+				<form method="post" action={ draftDropURL(x.Key) }>
+					<span>{ i18n.T(ctx, "draft.drop_ask") }</span>
+					<button class="btn btn-sm btn-ghost btn-danger-ghost" type="submit">{ i18n.T(ctx, "draft.drop_yes") }</button>
+				</form>
+			</details>
+			if draftFull(ctx, x) {
+				<details class="draft-more">
+					<summary>{ i18n.T(ctx, "draft.full") }</summary>
+					<pre class="draft-text">{ x.Body }</pre>
+				</details>
+			}
+		</div>
+	</li>
+}

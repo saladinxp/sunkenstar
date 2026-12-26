@@ -55,6 +55,7 @@ import (
 	"sunkenstar/internal/ent/daystat"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/digest"
+	"sunkenstar/internal/ent/draft"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/emoji"
@@ -142,6 +143,7 @@ var entityTables = map[string]string{
 	ent.TypeDayStat:      daystat.Table,
 	ent.TypeDiceRoll:     diceroll.Table,
 	ent.TypeDigest:       digest.Table,
+	ent.TypeDraft:        draft.Table,
 	ent.TypeDraw:         draw.Table,
 	ent.TypeDrawWinner:   drawwinner.Table,
 	ent.TypeEmoji:        emoji.Table,

@@ -18,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
+	"sunkenstar/internal/ent/draft"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/heldpost"
@@ -45,7 +46,7 @@ import (
 // ExportFiles 是导出的 ZIP 里的 JSON 文件，测试用它核对一个不少。
 var ExportFiles = []string{
 	"account.json", "threads.json", "posts.json", "comments.json", "held.json", "messages.json",
-	"reactions.json", "votes.json", "bets.json", "bookmarks.json", "watches.json", "reads.json", "following.json", "blocking.json",
+	"reactions.json", "votes.json", "bets.json", "bookmarks.json", "watches.json", "reads.json", "drafts.json", "following.json", "blocking.json",
 	"checkins.json", "exp.json", "coins.json", "orders.json", "badges.json",
 	"logins.json", "sessions.json", "uploads.json", "files.json",
 }
@@ -204,6 +205,15 @@ type exportFile struct {
 	Size      int       `json:"size"`
 	PostID    *int      `json:"post_id,omitempty"` // 写着它的那一层楼
 	CreatedAt time.Time `json:"created_at"`
+}
+
+// exportDraft 是写到一半、没发出去的东西：new 是发新帖，reply 是在哪个主题里回帖，edit 是编辑哪层楼。
+type exportDraft struct {
+	Kind      string         `json:"kind"`
+	ThreadID  *int           `json:"thread_id,omitempty"`
+	PostID    *int           `json:"post_id,omitempty"`
+	Fields    map[string]any `json:"fields"` // 输入框的名字 → 写了什么
+	UpdatedAt time.Time      `json:"updated_at"`
 }
 
 // ExportData 把 u 的数据写成 ZIP。uploads 为 nil 时不带图片和附件。
@@ -444,6 +454,37 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 		refs = append(refs, exportRef{ThreadID: x.ThreadID, Floor: x.Floor, CreatedAt: x.ReadAt})
 	}
 	if err := put("reads.json", refs); err != nil {
+		return err
+	}
+	// 没发出去的草稿
+	dfs, err := db.Draft.Query().Where(draft.UserID(u.ID)).Order(ent.Asc(draft.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	drafts := make([]exportDraft, 0, len(dfs))
+	for _, d := range dfs {
+		x := exportDraft{UpdatedAt: d.UpdatedAt, Fields: map[string]any{}}
+		var id int
+		switch x.Kind, id, _ = ParseDraftKey(d.Key); x.Kind {
+		case DraftReply:
+			x.ThreadID = &id
+		case DraftEdit:
+			x.PostID = &id
+		}
+		st, err := draftState(d)
+		if err != nil {
+			return err
+		}
+		for _, f := range st.Fields {
+			if f.Check {
+				x.Fields[f.Name] = f.On
+			} else {
+				x.Fields[f.Name] = f.Text
+			}
+		}
+		drafts = append(drafts, x)
+	}
+	if err := put("drafts.json", drafts); err != nil {
 		return err
 	}
 	fs_, err := db.Follow.Query().Where(follow.FollowerID(u.ID)).Order(ent.Asc(follow.FieldID)).All(ctx)

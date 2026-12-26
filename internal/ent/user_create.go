@@ -20,6 +20,7 @@ import (
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/digest"
+	"sunkenstar/internal/ent/draft"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
@@ -1095,6 +1096,21 @@ func (_c *UserCreate) AddReads(v ...*ThreadRead) *UserCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddReadIDs(ids...)
+}
+
+// AddDraftIDs adds the "drafts" edge to the Draft entity by IDs.
+func (_c *UserCreate) AddDraftIDs(ids ...int) *UserCreate {
+	_c.mutation.AddDraftIDs(ids...)
+	return _c
+}
+
+// AddDrafts adds the "drafts" edges to the Draft entity.
+func (_c *UserCreate) AddDrafts(v ...*Draft) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDraftIDs(ids...)
 }
 
 // AddFollowingIDs adds the "following" edge to the Follow entity by IDs.
@@ -2351,6 +2367,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(threadread.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.DraftsTable,
+			Columns: []string{user.DraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(draft.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

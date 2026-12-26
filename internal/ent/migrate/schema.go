@@ -762,6 +762,46 @@ var (
 			},
 		},
 	}
+	// DraftsColumns holds the columns for the "drafts" table.
+	DraftsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "key", Type: field.TypeString},
+		{Name: "rev", Type: field.TypeString},
+		{Name: "content", Type: field.TypeString, Size: 2147483647},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// DraftsTable holds the schema information for the "drafts" table.
+	DraftsTable = &schema.Table{
+		Name:       "drafts",
+		Columns:    DraftsColumns,
+		PrimaryKey: []*schema.Column{DraftsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "drafts_users_drafts",
+				Columns:    []*schema.Column{DraftsColumns[5]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "draft_key_user_id",
+				Unique:  true,
+				Columns: []*schema.Column{DraftsColumns[1], DraftsColumns[5]},
+			},
+			{
+				Name:    "draft_user_id_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{DraftsColumns[5], DraftsColumns[4]},
+			},
+			{
+				Name:    "draft_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{DraftsColumns[4]},
+			},
+		},
+	}
 	// DrawsColumns holds the columns for the "draws" table.
 	DrawsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
@@ -2725,6 +2765,7 @@ var (
 		DayStatsTable,
 		DiceRollsTable,
 		DigestsTable,
+		DraftsTable,
 		DrawsTable,
 		DrawWinnersTable,
 		EmojisTable,
@@ -2811,6 +2852,7 @@ func init() {
 	ConversationsTable.ForeignKeys[1].RefTable = UsersTable
 	DiceRollsTable.ForeignKeys[0].RefTable = PostsTable
 	DigestsTable.ForeignKeys[0].RefTable = UsersTable
+	DraftsTable.ForeignKeys[0].RefTable = UsersTable
 	DrawsTable.ForeignKeys[0].RefTable = ThreadsTable
 	DrawsTable.ForeignKeys[1].RefTable = UsersTable
 	DrawWinnersTable.ForeignKeys[0].RefTable = DrawsTable

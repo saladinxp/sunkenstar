@@ -57,6 +57,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /t/{id}/new", s.newPosts)
 	mux.HandleFunc("POST /t/{id}/read", s.readTo)
 	mux.HandleFunc("GET /t/{id}/read.gif", s.readPixel)
+	mux.HandleFunc("GET /drafts/{key}", s.getDraft)
+	mux.HandleFunc("POST /drafts/{key}", s.putDraft)
+	mux.HandleFunc("POST /drafts/{key}/drop", s.requireUser(s.dropDraft))
 	mux.HandleFunc("GET /t/{id}/poll", s.pollCard)
 	mux.HandleFunc("POST /t/{id}/poll", s.requireUser(s.vote))
 	mux.HandleFunc("POST /t/{id}/poll/close", s.requireUser(s.closePoll))
@@ -844,7 +847,7 @@ func (s *Server) renderThread(w http.ResponseWriter, r *http.Request, t *ent.Thr
 		}
 		r = r.WithContext(views.WithReads(ctx, reads))
 	}
-	s.render(w, r, status, views.ThreadPage(p, d))
+	s.render(w, s.withDraft(r, views.DraftReply(t.ID), draft.body != ""), status, views.ThreadPage(p, d))
 }
 
 func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
@@ -894,7 +897,7 @@ func (s *Server) reply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	draftDone(w, r, views.DraftReply(id))
+	s.draftDone(w, r, views.DraftReply(id))
 	if solve {
 		s.helped.forget()
 	}
@@ -1089,7 +1092,7 @@ func (s *Server) newThreadForm(w http.ResponseWriter, r *http.Request) {
 	if !captchaExempt(p.User) {
 		s.withCaptcha(w, r, &p, forum.CaptchaThread)
 	}
-	s.render(w, r, http.StatusOK, views.NewThreadPage(p, d))
+	s.render(w, s.withDraft(r, views.DraftNew(), false), http.StatusOK, views.NewThreadPage(p, d))
 }
 
 // boardsToPost 给发帖页装上版块：看得到的都列出来，不能发主题的选不了。
@@ -1206,12 +1209,12 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 		if !captchaExempt(me) {
 			s.withCaptcha(w, r, &p, forum.CaptchaThread)
 		}
-		s.render(w, r, status, views.NewThreadPage(p, d))
+		s.render(w, s.withDraft(r, views.DraftNew(), true), status, views.NewThreadPage(p, d))
 		return
 	}
 	if errors.Is(err, forum.ErrHeld) {
 		// 压下来等审核了：草稿照样清掉，去"我的待审核"看它。
-		draftDone(w, r, views.DraftNew())
+		s.draftDone(w, r, views.DraftNew())
 		redirect(w, r, "/pending?sent=1")
 		return
 	}
@@ -1225,7 +1228,7 @@ func (s *Server) createThread(w http.ResponseWriter, r *http.Request) {
 	if t.TopicDay != "" {
 		s.forgetToday()
 	}
-	draftDone(w, r, views.DraftNew())
+	s.draftDone(w, r, views.DraftNew())
 	redirect(w, r, "/t/"+strconv.Itoa(t.ID))
 }
 
@@ -1254,8 +1257,8 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 		}
 		p.Canonical += "?" + q.Encode()
 	}
-	if d.Tab == "bookmarks" {
-		p.NoIndex = true // 收藏只有本人看得到
+	if d.Tab == "bookmarks" || d.Tab == "drafts" {
+		p.NoIndex = true // 收藏、草稿只有本人看得到
 	}
 	rows := d.Threads
 	for _, b := range d.Bookmarks {
@@ -1282,8 +1285,8 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		viewer = me.ID
 	}
 	tab := r.URL.Query().Get("tab")
-	if tab == "bookmarks" && !self {
-		tab = "" // 收藏只有本人看得到，别人打开这个地址看到的是主题标签
+	if (tab == "bookmarks" || tab == "drafts") && !self {
+		tab = "" // 收藏、草稿只有本人看得到，别人打开这个地址看到的是主题标签
 	}
 	var err error
 	if d.Following, d.Followers, err = s.svc.FollowCounts(ctx, u.ID); err != nil {
@@ -1313,6 +1316,11 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 			if d.Reminders, err = s.svc.UserReminders(ctx, u.ID); err != nil {
 				return d, err
 			}
+		}
+	case "drafts":
+		d.Tab, d.Page = "drafts", 1
+		if d.Drafts, err = s.svc.Drafts(ctx, me); err != nil {
+			return d, err
 		}
 	case "replies":
 		d.Tab = "replies"
@@ -1353,6 +1361,9 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 	if self {
 		d.IsSelf = true
 		if d.BookmarkCount, err = s.svc.BookmarkCountOf(ctx, u.ID); err != nil {
+			return d, err
+		}
+		if d.DraftCount, err = s.svc.DraftCount(ctx, u.ID); err != nil {
 			return d, err
 		}
 		d.CanCheckin = s.svc.CanCheckin(me)

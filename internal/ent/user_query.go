@@ -21,6 +21,7 @@ import (
 	"sunkenstar/internal/ent/comment"
 	"sunkenstar/internal/ent/conversation"
 	"sunkenstar/internal/ent/digest"
+	"sunkenstar/internal/ent/draft"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/explog"
@@ -104,6 +105,7 @@ type UserQuery struct {
 	withMessages          *MessageQuery
 	withWatches           *ThreadWatchQuery
 	withReads             *ThreadReadQuery
+	withDrafts            *DraftQuery
 	withFollowing         *FollowQuery
 	withFollowers         *FollowQuery
 	withBlocking          *BlockQuery
@@ -991,6 +993,28 @@ func (_q *UserQuery) QueryReads() *ThreadReadQuery {
 	return query
 }
 
+// QueryDrafts chains the current query on the "drafts" edge.
+func (_q *UserQuery) QueryDrafts() *DraftQuery {
+	query := (&DraftClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, selector),
+			sqlgraph.To(draft.Table, draft.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.DraftsTable, user.DraftsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // QueryFollowing chains the current query on the "following" edge.
 func (_q *UserQuery) QueryFollowing() *FollowQuery {
 	query := (&FollowClient{config: _q.config}).Query()
@@ -1529,6 +1553,7 @@ func (_q *UserQuery) Clone() *UserQuery {
 		withMessages:          _q.withMessages.Clone(),
 		withWatches:           _q.withWatches.Clone(),
 		withReads:             _q.withReads.Clone(),
+		withDrafts:            _q.withDrafts.Clone(),
 		withFollowing:         _q.withFollowing.Clone(),
 		withFollowers:         _q.withFollowers.Clone(),
 		withBlocking:          _q.withBlocking.Clone(),
@@ -1968,6 +1993,17 @@ func (_q *UserQuery) WithReads(opts ...func(*ThreadReadQuery)) *UserQuery {
 	return _q
 }
 
+// WithDrafts tells the query-builder to eager-load the nodes that are connected to
+// the "drafts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *UserQuery) WithDrafts(opts ...func(*DraftQuery)) *UserQuery {
+	query := (&DraftClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDrafts = query
+	return _q
+}
+
 // WithFollowing tells the query-builder to eager-load the nodes that are connected to
 // the "following" edge. The optional arguments are used to configure the query builder of the edge.
 func (_q *UserQuery) WithFollowing(opts ...func(*FollowQuery)) *UserQuery {
@@ -2200,7 +2236,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 	var (
 		nodes       = []*User{}
 		_spec       = _q.querySpec()
-		loadedTypes = [52]bool{
+		loadedTypes = [53]bool{
 			_q.withSessions != nil,
 			_q.withPushSubs != nil,
 			_q.withThreads != nil,
@@ -2239,6 +2275,7 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 			_q.withMessages != nil,
 			_q.withWatches != nil,
 			_q.withReads != nil,
+			_q.withDrafts != nil,
 			_q.withFollowing != nil,
 			_q.withFollowers != nil,
 			_q.withBlocking != nil,
@@ -2538,6 +2575,13 @@ func (_q *UserQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*User, e
 		if err := _q.loadReads(ctx, query, nodes,
 			func(n *User) { n.Edges.Reads = []*ThreadRead{} },
 			func(n *User, e *ThreadRead) { n.Edges.Reads = append(n.Edges.Reads, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDrafts; query != nil {
+		if err := _q.loadDrafts(ctx, query, nodes,
+			func(n *User) { n.Edges.Drafts = []*Draft{} },
+			func(n *User, e *Draft) { n.Edges.Drafts = append(n.Edges.Drafts, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -3774,6 +3818,36 @@ func (_q *UserQuery) loadReads(ctx context.Context, query *ThreadReadQuery, node
 	}
 	query.Where(predicate.ThreadRead(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(user.ReadsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.UserID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "user_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *UserQuery) loadDrafts(ctx context.Context, query *DraftQuery, nodes []*User, init func(*User), assign func(*User, *Draft)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*User)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(draft.FieldUserID)
+	}
+	query.Where(predicate.Draft(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(user.DraftsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

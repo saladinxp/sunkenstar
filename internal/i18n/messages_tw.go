@@ -2994,8 +2994,29 @@ var tw = map[string]string{
 	"log.board_mod_remove":         "撤銷版塊版主",
 	"draft.restored":               "已恢復上次沒發出去的內容",
 	"draft.saved":                  "草稿已存在這台裝置上",
+	"draft.synced":                 "草稿已存好，換台裝置也能接著寫",
 	"draft.failed":                 "草稿沒存上：瀏覽器不讓存，或者存滿了。發出去之前別關這一頁",
+	"draft.gone":                   "這份草稿在別處發出去了，或者刪掉了",
+	"draft.newer":                  "另一台裝置或另一個頁面上有更新的草稿",
+	"draft.other":                  "還有一份不一樣的草稿",
+	"draft.swap":                   "換成那份",
+	"draft.keep":                   "留著這份",
+	"draft.other_no":               "不用了",
 	"draft.discard":                "丟棄草稿",
+	"draft.tab":                    "草稿",
+	"draft.empty":                  "沒有寫到一半的東西",
+	"draft.empty_hint":             "發帖、回帖、編輯寫到一半離開，寫的會自動存到這裡，換台裝置也能接著寫。",
+	"draft.note":                   "只有你自己看得到。%d 天沒動過就自動刪掉，最多留 %d 份。沒發出去的私訊不在這裡，只在寫它的那台裝置上。",
+	"draft.kind_new":               "新帖",
+	"draft.kind_reply":             "回覆",
+	"draft.kind_edit":              "編輯",
+	"draft.untitled":               "還沒寫標題",
+	"draft.lost":                   "原來的帖子已經看不到了",
+	"draft.go":                     "接著寫",
+	"draft.full":                   "看全文",
+	"draft.drop":                   "刪掉",
+	"draft.drop_ask":               "刪了就找不回來了。",
+	"draft.drop_yes":               "確定刪掉",
 	"boardmod.label":               "版主",
 	"boardmod.profile":             "管理",
 	"boardmod.more":                "共 %d 人",
@@ -3229,6 +3250,7 @@ var tw = map[string]string{
 	"data.m_account":               "帳號資料",
 	"data.m_posts":                 "主題、回覆和樓中樓",
 	"data.m_messages":              "私訊（兩邊說的都在）",
+	"data.m_drafts":                "沒發出去的草稿",
 	"data.m_reactions":             "表態、投票和競猜",
 	"data.m_follow":                "收藏、關注的帖子和人、封鎖",
 	"data.m_progress":              "簽到、經驗、星砂流水和勳章",
@@ -3249,7 +3271,7 @@ var tw = map[string]string{
 	"delete.keep":                  "留下",
 	"delete.keep_text":             "你發的主題、回覆、樓中樓和私訊，作者改成「已註銷使用者」，不再鏈到你的主頁。",
 	"delete.drop":                  "刪掉",
-	"delete.drop_text":             "頭像、簡介、頭銜、信箱、密碼和所有登入方式，收藏、關注、封鎖、通知、經驗、星砂和勳章。",
+	"delete.drop_text":             "頭像、簡介、頭銜、信箱、密碼和所有登入方式，草稿、收藏、關注、封鎖、通知、經驗、星砂和勳章。",
 	"delete.name":                  "名字",
 	"delete.name_text":             "原來的使用者名稱空出來，以後別人可以註冊。",
 	"delete.start":                 "我要註銷",
@@ -3270,6 +3292,7 @@ var tw = map[string]string{
 - **登入著的裝置**：IP 位址、瀏覽器標識和上次活動的時間。用來防止濫用，你能在**帳號設定 → 登入裝置**裡看到，也能讓它登出。
 - **站內記錄**：簽到、經驗、星砂流水、勳章、收藏（和給自己定的提醒）、關注和封鎖。
 - **看到哪了**：登入著看帖時，記下每個帖子看到了第幾層，用來接著上次的地方看、標出沒看過的。只有你自己用得到，一年沒再開啟的帖子就刪掉這一條。
+- **沒發出去的草稿**：發帖、回帖、編輯寫到一半時，自動存一份在伺服器上，換台裝置能接著寫。頁面上只有你自己看得到，發出去就刪，30 天沒動過也刪。沒發出去的私訊不存，只留在你寫它的那台裝置上。
 - **每天的訪問人數**：只有數字，不記是誰、從哪來。
 
 ## 拿來做什麼

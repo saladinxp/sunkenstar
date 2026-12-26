@@ -174,6 +174,8 @@ type UserEdges struct {
 	Watches []*ThreadWatch `json:"watches,omitempty"`
 	// Reads holds the value of the reads edge.
 	Reads []*ThreadRead `json:"reads,omitempty"`
+	// Drafts holds the value of the drafts edge.
+	Drafts []*Draft `json:"drafts,omitempty"`
 	// Following holds the value of the following edge.
 	Following []*Follow `json:"following,omitempty"`
 	// Followers holds the value of the followers edge.
@@ -204,7 +206,7 @@ type UserEdges struct {
 	ShopOrders []*ShopOrder `json:"shop_orders,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [52]bool
+	loadedTypes [53]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -551,10 +553,19 @@ func (e UserEdges) ReadsOrErr() ([]*ThreadRead, error) {
 	return nil, &NotLoadedError{edge: "reads"}
 }
 
+// DraftsOrErr returns the Drafts value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) DraftsOrErr() ([]*Draft, error) {
+	if e.loadedTypes[38] {
+		return e.Drafts, nil
+	}
+	return nil, &NotLoadedError{edge: "drafts"}
+}
+
 // FollowingOrErr returns the Following value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) FollowingOrErr() ([]*Follow, error) {
-	if e.loadedTypes[38] {
+	if e.loadedTypes[39] {
 		return e.Following, nil
 	}
 	return nil, &NotLoadedError{edge: "following"}
@@ -563,7 +574,7 @@ func (e UserEdges) FollowingOrErr() ([]*Follow, error) {
 // FollowersOrErr returns the Followers value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) FollowersOrErr() ([]*Follow, error) {
-	if e.loadedTypes[39] {
+	if e.loadedTypes[40] {
 		return e.Followers, nil
 	}
 	return nil, &NotLoadedError{edge: "followers"}
@@ -572,7 +583,7 @@ func (e UserEdges) FollowersOrErr() ([]*Follow, error) {
 // BlockingOrErr returns the Blocking value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) BlockingOrErr() ([]*Block, error) {
-	if e.loadedTypes[40] {
+	if e.loadedTypes[41] {
 		return e.Blocking, nil
 	}
 	return nil, &NotLoadedError{edge: "blocking"}
@@ -581,7 +592,7 @@ func (e UserEdges) BlockingOrErr() ([]*Block, error) {
 // BlockedByOrErr returns the BlockedBy value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) BlockedByOrErr() ([]*Block, error) {
-	if e.loadedTypes[41] {
+	if e.loadedTypes[42] {
 		return e.BlockedBy, nil
 	}
 	return nil, &NotLoadedError{edge: "blocked_by"}
@@ -590,7 +601,7 @@ func (e UserEdges) BlockedByOrErr() ([]*Block, error) {
 // InvitesOrErr returns the Invites value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) InvitesOrErr() ([]*Invite, error) {
-	if e.loadedTypes[42] {
+	if e.loadedTypes[43] {
 		return e.Invites, nil
 	}
 	return nil, &NotLoadedError{edge: "invites"}
@@ -599,7 +610,7 @@ func (e UserEdges) InvitesOrErr() ([]*Invite, error) {
 // HeldPostsOrErr returns the HeldPosts value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) HeldPostsOrErr() ([]*HeldPost, error) {
-	if e.loadedTypes[43] {
+	if e.loadedTypes[44] {
 		return e.HeldPosts, nil
 	}
 	return nil, &NotLoadedError{edge: "held_posts"}
@@ -610,7 +621,7 @@ func (e UserEdges) HeldPostsOrErr() ([]*HeldPost, error) {
 func (e UserEdges) MailNoteOrErr() (*MailNote, error) {
 	if e.MailNote != nil {
 		return e.MailNote, nil
-	} else if e.loadedTypes[44] {
+	} else if e.loadedTypes[45] {
 		return nil, &NotFoundError{label: mailnote.Label}
 	}
 	return nil, &NotLoadedError{edge: "mail_note"}
@@ -621,7 +632,7 @@ func (e UserEdges) MailNoteOrErr() (*MailNote, error) {
 func (e UserEdges) DigestOrErr() (*Digest, error) {
 	if e.Digest != nil {
 		return e.Digest, nil
-	} else if e.loadedTypes[45] {
+	} else if e.loadedTypes[46] {
 		return nil, &NotFoundError{label: digest.Label}
 	}
 	return nil, &NotLoadedError{edge: "digest"}
@@ -630,7 +641,7 @@ func (e UserEdges) DigestOrErr() (*Digest, error) {
 // AppsOrErr returns the Apps value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) AppsOrErr() ([]*App, error) {
-	if e.loadedTypes[46] {
+	if e.loadedTypes[47] {
 		return e.Apps, nil
 	}
 	return nil, &NotLoadedError{edge: "apps"}
@@ -639,7 +650,7 @@ func (e UserEdges) AppsOrErr() ([]*App, error) {
 // PosterAppsOrErr returns the PosterApps value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) PosterAppsOrErr() ([]*App, error) {
-	if e.loadedTypes[47] {
+	if e.loadedTypes[48] {
 		return e.PosterApps, nil
 	}
 	return nil, &NotLoadedError{edge: "poster_apps"}
@@ -648,7 +659,7 @@ func (e UserEdges) PosterAppsOrErr() ([]*App, error) {
 // AppGrantsOrErr returns the AppGrants value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) AppGrantsOrErr() ([]*AppGrant, error) {
-	if e.loadedTypes[48] {
+	if e.loadedTypes[49] {
 		return e.AppGrants, nil
 	}
 	return nil, &NotLoadedError{edge: "app_grants"}
@@ -657,7 +668,7 @@ func (e UserEdges) AppGrantsOrErr() ([]*AppGrant, error) {
 // AppCoinsOrErr returns the AppCoins value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) AppCoinsOrErr() ([]*AppCoin, error) {
-	if e.loadedTypes[49] {
+	if e.loadedTypes[50] {
 		return e.AppCoins, nil
 	}
 	return nil, &NotLoadedError{edge: "app_coins"}
@@ -666,7 +677,7 @@ func (e UserEdges) AppCoinsOrErr() ([]*AppCoin, error) {
 // AppNotesOrErr returns the AppNotes value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) AppNotesOrErr() ([]*AppNote, error) {
-	if e.loadedTypes[50] {
+	if e.loadedTypes[51] {
 		return e.AppNotes, nil
 	}
 	return nil, &NotLoadedError{edge: "app_notes"}
@@ -675,7 +686,7 @@ func (e UserEdges) AppNotesOrErr() ([]*AppNote, error) {
 // ShopOrdersOrErr returns the ShopOrders value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ShopOrdersOrErr() ([]*ShopOrder, error) {
-	if e.loadedTypes[51] {
+	if e.loadedTypes[52] {
 		return e.ShopOrders, nil
 	}
 	return nil, &NotLoadedError{edge: "shop_orders"}
@@ -1136,6 +1147,11 @@ func (_m *User) QueryWatches() *ThreadWatchQuery {
 // QueryReads queries the "reads" edge of the User entity.
 func (_m *User) QueryReads() *ThreadReadQuery {
 	return NewUserClient(_m.config).QueryReads(_m)
+}
+
+// QueryDrafts queries the "drafts" edge of the User entity.
+func (_m *User) QueryDrafts() *DraftQuery {
+	return NewUserClient(_m.config).QueryDrafts(_m)
 }
 
 // QueryFollowing queries the "following" edge of the User entity.

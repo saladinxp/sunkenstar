@@ -18,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/checkin"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/digest"
+	"sunkenstar/internal/ent/draft"
 	"sunkenstar/internal/ent/explog"
 	"sunkenstar/internal/ent/follow"
 	"sunkenstar/internal/ent/heldpost"
@@ -119,6 +120,7 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			func() (int, error) { return tx.Bookmark.Delete().Where(bookmark.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.ThreadWatch.Delete().Where(threadwatch.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.ThreadRead.Delete().Where(threadread.UserID(id)).Exec(ctx) },
+			func() (int, error) { return tx.Draft.Delete().Where(draft.UserID(id)).Exec(ctx) },
 			func() (int, error) {
 				return tx.Follow.Delete().Where(follow.Or(follow.FollowerID(id), follow.FolloweeID(id))).Exec(ctx)
 			},

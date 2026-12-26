@@ -12,6 +12,7 @@ var dataManifest = []struct{ Key, Files string }{
 	{"data.m_account", "account"},
 	{"data.m_posts", "threads · posts · comments"},
 	{"data.m_messages", "messages"},
+	{"data.m_drafts", "drafts"},
 	{"data.m_reactions", "reactions · votes · bets"},
 	{"data.m_follow", "bookmarks · watches · following · blocking"},
 	{"data.m_progress", "checkins · exp · coins · badges"},

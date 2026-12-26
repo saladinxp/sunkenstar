@@ -526,7 +526,7 @@ func titled(ctx context.Context, tx *ent.Tx, p *ent.Post, title string) (*ent.Po
 	return tx.Post.UpdateOneID(p.ID).SetBody(body).SetBodyHTML(r.html).SetUpdatedAt(p.UpdatedAt).Save(ctx)
 }
 
-// moveFans 把收藏（和定的提醒）、关注主题 from 的人改成收藏、关注 to。两边都收藏了的只留一份。
+// moveFans 把收藏（和定的提醒）、关注主题 from 的人改成收藏、关注 to，写到一半的回帖也跟过去。两边都收藏了的只留一份。
 func (s *Service) moveFans(ctx context.Context, tx *ent.Tx, from, to int) error {
 	marks, err := tx.Bookmark.Query().Where(bookmark.ThreadID(from)).Order(bookmark.ByID()).All(ctx)
 	if err != nil {
@@ -570,8 +570,10 @@ func (s *Service) moveFans(ctx context.Context, tx *ent.Tx, from, to int) error 
 			return err
 		}
 	}
-	_, err = tx.ThreadWatch.Delete().Where(threadwatch.ThreadID(from)).Exec(ctx)
-	return err
+	if _, err := tx.ThreadWatch.Delete().Where(threadwatch.ThreadID(from)).Exec(ctx); err != nil {
+		return err
+	}
+	return moveDrafts(ctx, tx, from, to)
 }
 
 // MergedInto 是主题 id 并走以后原来的 1 楼现在的楼层 ID。没有并走时返回 0。

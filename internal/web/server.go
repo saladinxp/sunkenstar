@@ -63,6 +63,7 @@ type Server struct {
 	previewLimit *limiter // 发帖前的预览（每次要渲染一遍）
 	similarLimit *limiter // 发帖时找相似的帖子
 	readLimit    *limiter // 说看到了第几层
+	draftLimit   *limiter // 存草稿、问草稿
 	pushLimit    *limiter // 开、关、试发推送
 	exportLimit  *limiter // 导出个人数据（按人算，打包要读很多表）
 	codeLimit    *limiter // 两步验证的验证码（按人算）
@@ -197,6 +198,7 @@ func New(cfg *config.Config, svc *forum.Service, log *slog.Logger, upd *update.U
 		similarLimit: newUserLimiter(rate.Every(time.Second), 20),
 		pushLimit:    newUserLimiter(rate.Every(2*time.Second), 20),
 		readLimit:    newUserLimiter(rate.Every(time.Second), 60),
+		draftLimit:   newUserLimiter(rate.Every(2*time.Second), 60),
 		exportLimit:  newLimiter(rate.Every(10*time.Minute), 3),
 		codeLimit:    newLimiter(rate.Every(3*time.Minute), 10),
 		pwLimit:      newLimiter(rate.Every(2*time.Minute), 10),
@@ -400,7 +402,14 @@ func (s *Server) StartBackground(ctx context.Context) {
 				} else if _, err := s.svc.CleanupReads(ctx); err != nil {
 					s.log.Error("清理很久以前读到哪的记录失败", "err", err)
 				}
-				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.similarLimit, s.readLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pushLimit, s.topupLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.appLimit, s.apiPostLimit} {
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：不删东西
+				} else if n, err := s.svc.CleanupDrafts(ctx); err != nil {
+					s.log.Error("清理很久没动过的草稿失败", "err", err)
+				} else if n > 0 {
+					s.log.Info("清理很久没动过的草稿", "count", n)
+				}
+				for _, l := range []*limiter{s.postLimit, s.reactLimit, s.authLimit, s.reportLimit, s.uploadLimit, s.fileLimit, s.searchLimit, s.passkeyLimit, s.oauthLimit, s.previewLimit, s.similarLimit, s.readLimit, s.draftLimit, s.exportLimit, s.codeLimit, s.picLimit, s.pushLimit, s.topupLimit, s.pwLimit, s.migrateLimit, s.smsLimit, s.apiLimit, s.appLimit, s.apiPostLimit} {
 					l.cleanup(time.Hour)
 				}
 				s.smsLog.cleanup(time.Now())

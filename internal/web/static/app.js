@@ -950,7 +950,7 @@
   });
   // 下面那一排（表情、图片、剧透、骰子）和楼层上的"回复""引用"也要往输入框里放东西。
   document.addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest("[data-upload], [data-dice-insert], [data-spoiler-insert], [data-emoji-target], [data-reply-floor], [data-draft-discard]");
+    var b = e.target.closest && e.target.closest("[data-upload], [data-dice-insert], [data-spoiler-insert], [data-emoji-target], [data-reply-floor], [data-draft-discard], [data-draft-swap]");
     if (!b) return;
     var form = b.closest("form") || $("#reply form");
     writeMode(form && form.querySelector("textarea"));
@@ -1398,6 +1398,14 @@
   // 发出去以后删掉：HTMX 发的看响应成功没有；整页提交的，服务器在成功时发一个一分钟的 draft_done Cookie，
   // 值是草稿的名字，下一页打开时删掉那份草稿。出错重新显示表单时没有这个 Cookie，草稿留着。
   // 退出登录时清掉这个人的所有草稿；七天没动过的也删掉。
+  //
+  // 除了私信，再存一份到服务器（data-draft-sync），换台设备打开同一个地方能接着写。每存一次换一个版本号（rev），
+  // 存的时候说是接着哪一版写的；服务器上的不是那一版，说明别处写过，它不改，回 409 和那一份。
+  // 眼前的字不动，说一声"有更新的草稿"，点一下才换。没选之前（hold）不往服务器上存，那一份丢不了。
+  //
+  // 每个表单的情况放在 form._draft：f 写了什么，t 什么时候改的，s 服务器上那一版是什么时候改的（和 t 一样就是都存好了），
+  // rev 服务器上那一版的版本号，p 发出去了、还没等到回话的几版 [[版本号, t], ...]，at 服务器上次回话时它的时间。
+  // 这几样和内容一起存在 localStorage 里：关页面时最后发的那次等不到回话，下次打开靠 p 认出来是自己存的。
   var draftUID = document.body.getAttribute("data-uid"), draftTTL = 7 * 24 * 3600 * 1000;
   if (draftUID && base) draftUID = base + ":" + draftUID; // 同一个域名下的几个论坛各存各的
 
@@ -1408,13 +1416,15 @@
     } catch (e) { return false; } // 隐私模式、存满了
   }
   function draftKey(form) { return "draft:" + draftUID + ":" + form.getAttribute("data-draft"); }
+  function draftForms(fn) { document.querySelectorAll("form[data-draft]").forEach(fn); }
+  function draftSynced(form) { return form.hasAttribute("data-draft-sync"); }
 
-  // 要存的输入框：有名字的文字框、多行框、下拉框、勾选框；隐藏字段、文件、密码不存。
+  // 要存的输入框：有名字的文字框、多行框、下拉框、勾选框；隐藏字段、文件、密码、验证码不存。
+  function draftField(el) {
+    return !!el.name && !/^(hidden|file|password|submit|button|reset|image)$/.test(el.type) && el.name.indexOf("captcha") !== 0;
+  }
   function draftFields(form) {
-    return Array.prototype.filter.call(form.elements, function (el) {
-      if (!el.name || el.disabled) return false;
-      return !/^(hidden|file|password|submit|button|reset|image)$/.test(el.type);
-    });
+    return Array.prototype.filter.call(form.elements, function (el) { return draftField(el) && !el.disabled; });
   }
   function isCheck(el) { return el.type === "checkbox" || el.type === "radio"; }
   function fieldValue(el) { return isCheck(el) ? el.checked : el.value; }
@@ -1429,10 +1439,47 @@
   }
   function isText(el) { return el.tagName === "TEXTAREA" || /^(text|search|url|email|number|datetime-local|date|time)$/.test(el.type); }
 
-  // 写了东西才算草稿：有一个文字框不空、而且和页面打开时不一样。只换了版块、只勾了一下不算。
-  function draftWorth(form) {
-    return draftFields(form).some(function (el) {
-      return isText(el) && el.value.trim() !== "" && el.value !== el.defaultValue;
+  // 现在写了什么：[[同名的第几个, 名字, 值], ...]，没写东西是空的。
+  // 有一个文字框不空、而且和页面打开时不一样才算写了，只换了版块、只勾了一下不算。
+  // 只要改过的输入框：没动过的下次照样用页面给的，比如从版块页点进来预选的版块、竞猜默认的截止时间。
+  // _draftKept 是提交出错、服务器带回来的那几格：和页面打开时一样也算写的。
+  function draftNow(form) {
+    var n = {}, out = [], worth = false;
+    draftFields(form).forEach(function (el) {
+      var i = n[el.name] = (n[el.name] + 1) || 0, v = fieldValue(el), mine = v !== fieldDefault(el) || el._draftKept;
+      if (!mine) return;
+      out.push([i, el.name, v]);
+      if (isText(el) && v.trim() !== "") worth = true;
+    });
+    return worth ? out : [];
+  }
+
+  // 把写的东西填进表单，返回改了几格。表单换了样子、找不到的不填。
+  function draftFill(form, f) {
+    var hit = 0;
+    f.forEach(function (x) {
+      var el = Array.prototype.filter.call(form.elements, function (e) { return draftField(e) && e.name === x[1]; })[x[0]];
+      if (!el || fieldValue(el) === x[2]) return;
+      if (isCheck(el)) el.checked = !!x[2]; else el.value = String(x[2]);
+      hit++;
+      grow(el);
+      // 投票、竞猜的输入框收在折叠块里，填回了内容时展开。
+      var det = el.closest("details");
+      if (det && isText(el) && el.value.trim()) det.open = true;
+      if (el.tagName === "SELECT") el.dispatchEvent(new Event("change", { bubbles: true }));
+      if (el._ve) el._ve.reload();
+    });
+    return hit;
+  }
+  // 输入框回到页面打开时的样子。
+  function draftReset(form) {
+    form.reset();
+    draftFields(form).forEach(function (el) {
+      if (el._draftKept && isText(el)) el.value = "";
+      el._draftKept = false;
+      grow(el);
+      if (el.tagName === "SELECT") el.dispatchEvent(new Event("change", { bubbles: true }));
+      if (el._ve) el._ve.reload();
     });
   }
 
@@ -1442,29 +1489,59 @@
     n.hidden = !state;
     n.setAttribute("data-state", state || "");
   }
+  // 要写的人看一眼、点一下的几句（恢复了、别处有更新的……）留着，别的跟着存没存好变。
+  function draftNoteSoft(form, state) {
+    var n = form.querySelector("[data-draft-note]");
+    if (n && /^(saved|synced|failed)?$/.test(n.getAttribute("data-state") || "")) draftNote(form, state);
+  }
+
+  function draftState(form) {
+    return form._draft || (form._draft = { f: [], json: "[]", t: 0, s: 0, rev: "", p: [], at: 0, busy: 0, fails: 0, seq: 0, since: 0, asked: Date.now() });
+  }
+  function draftSet(d, f) { d.f = f; d.json = JSON.stringify(f); }
+
+  // 读这台设备上的一份。以前的版本存的没有版本号，输入框按在表单里的第几个记，换成按同名的第几个。
+  function draftRead(key) {
+    var d = null;
+    try { d = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { d = null; }
+    if (!d || !Array.isArray(d.f) || !(Date.now() - d.t < draftTTL)) return null;
+    if (d.v === 2) return d;
+    var n = {};
+    return {
+      v: 2, t: d.t, s: 0, rev: "", p: [], at: 0,
+      f: d.f.filter(function (x) { return String(x[1]).indexOf("captcha") !== 0; }).map(function (x) { return [n[x[1]] = (n[x[1]] + 1) || 0, x[1], x[2]]; })
+    };
+  }
+  function draftWrite(form) {
+    var d = form._draft;
+    if (!draftUID) return false;
+    return draftStore(draftKey(form), d.f.length ? JSON.stringify({ v: 2, t: d.t, s: d.s, rev: d.rev, p: d.p, at: d.at, f: d.f }) : null);
+  }
+  // 内容没变，只是知道了服务器上怎么样。另一个页面刚存过别的内容时不去盖它。
+  function draftMark(form) {
+    var r = draftRead(draftKey(form));
+    if (r ? r.t === form._draft.t : !form._draft.f.length) draftWrite(form);
+  }
 
   function draftSave(form) {
     if (!draftUID || !form.isConnected) return;
     clearTimeout(form._draftTimer);
     form._draftTimer = 0;
-    if (!draftWorth(form)) {
-      draftStore(draftKey(form), null);
-      draftNote(form, "");
-      return;
-    }
-    // 只存改过的输入框（第几个、名字、值）：没动过的下次照样用页面给的，比如从版块页点进来预选的版块、竞猜默认的截止时间。
-    var f = [];
-    draftFields(form).forEach(function (el, i) {
-      var v = fieldValue(el);
-      if (v !== fieldDefault(el)) f.push([i, el.name, v]);
-    });
-    if (!draftStore(draftKey(form), JSON.stringify({ t: Date.now(), f: f }))) {
-      draftNote(form, "failed"); // 没存进去要照实说，别让人放心关掉
-      return;
-    }
-    // 刚恢复的提示留着（上面有"丢弃草稿"），直到发出去或者丢弃。
+    var d = draftState(form), f = draftNow(form);
+    if (JSON.stringify(f) === d.json) return;
+    draftSet(d, f);
+    d.t = Date.now();
+    d.bad = !draftWrite(form);
+    if (d.bad) d.json = ""; // 没存上，下次再试
+    // 没存进去要照实说，别让人放心关掉。还要往服务器上存的，等存完再说。
+    if (!f.length) draftNoteSoft(form, "");
+    else if (d.bad) { if (!draftSynced(form) || d.off || d.fails) draftNoteSoft(form, "failed"); }
+    else if (!draftNoteIs(form, "synced")) draftNoteSoft(form, "saved");
+    draftUp(form);
+  }
+  function draftNoteIs(form, state) {
     var n = form.querySelector("[data-draft-note]");
-    if (!n || n.getAttribute("data-state") !== "restored") draftNote(form, "saved");
+    return !!n && n.getAttribute("data-state") === state;
   }
 
   // 输入以后停半秒再存，免得每个字都写一次。
@@ -1476,19 +1553,236 @@
   document.addEventListener("input", function (e) { draftSoon(e.target.form); });
   document.addEventListener("change", function (e) { draftSoon(e.target.form); });
 
+  // ---- 草稿：往服务器上存 ----
+
+  function draftRev() {
+    var a = new Uint32Array(3);
+    crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (n) { return ("0000000" + n.toString(16)).slice(-8); }).join("");
+  }
+  // 刚点了发表，还不知道成没成：先不存，不然发出去以后服务器上又多出一份。
+  function draftSending(form) { return Date.now() - (form._draftSent || 0) < 60000; }
+
+  // 停手三秒存一次；一直在写的，隔十五秒也存一次。
+  function draftUp(form, wait) {
+    var d = form._draft;
+    if (!draftSynced(form) || d.off || d.hold) return;
+    clearTimeout(d.up);
+    d.since = d.since || Date.now();
+    d.up = setTimeout(function () { draftPush(form); }, wait || Math.max(0, Math.min(3000, d.since + 15000 - Date.now())));
+  }
+
+  function draftPost(name, body, leaving) {
+    var o = { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: body };
+    // 关页面时带 keepalive 才发得完，但是最多 64 KB。再大的照普通的发，没发完也不要紧，这台设备上有，下次打开再传。
+    if (leaving && new Blob([body]).size < 60000) o.keepalive = true;
+    return fetch(site("/drafts/" + name), o).then(function (r) {
+      if (r.status !== 200 && r.status !== 409) throw r.status;
+      return r.json().then(function (c) { c.stale = r.status === 409; return c; });
+    });
+  }
+  function draftBody(d, rev) { return JSON.stringify({ rev: rev, base: [d.rev].concat(d.p.map(function (x) { return x[0]; })), f: d.f }); }
+  // 再试也没用的：帖子没了、登录过期了。
+  function draftRefused(st) { return st >= 400 && st < 500 && st !== 408 && st !== 429; }
+
+  function draftPush(form, leaving) {
+    var d = form._draft;
+    if (!draftUID || !d || !draftSynced(form) || !form.isConnected) return;
+    clearTimeout(d.up);
+    d.up = 0;
+    if (d.off || d.hold || d.t === d.s || d.busy && !leaving) return; // 前一次还没回来的，回来以后接着存
+    if (draftSending(form)) { draftUp(form, 5000); return; }
+    d.since = 0;
+    if (!d.f.length && !d.rev && !d.p.length) { d.s = d.t; return; } // 服务器上本来就没有
+    var name = form.getAttribute("data-draft"), rev = draftRev(), t = d.t, body = draftBody(d, rev);
+    d.p = d.p.concat([[rev, t]]).slice(-6);
+    draftWrite(form); // 先记下发出去了哪一版
+    d.busy++;
+    draftPost(name, body, leaving).then(function (c) {
+      d.busy--;
+      if (form._draft !== d) {
+        // 等着的时候已经发出去了：这一次要是后到的，服务器上又会多出一份，再删一次。
+        if (!c.stale && c.rev === rev) draftPost(name, JSON.stringify({ rev: draftRev(), base: [rev], f: [] })).catch(function () {});
+        return;
+      }
+      d.fails = 0;
+      if (c.stale) { draftMeet(form, c); return; }
+      d.seq++;
+      d.rev = c.rev;
+      d.s = t;
+      d.at = c.now;
+      d.p = d.p.filter(function (x) { return x[1] > t; });
+      draftMark(form);
+      draftNoteSoft(form, d.f.length ? "synced" : "");
+      if (d.t !== d.s) draftUp(form);
+    }, function (st) {
+      d.busy--;
+      if (form._draft !== d) return;
+      if (draftRefused(st)) d.off = true; else draftUp(form, Math.min(300000, 15000 * Math.pow(2, d.fails)));
+      d.fails++;
+      if (d.f.length) draftNoteSoft(form, d.bad ? "failed" : "saved");
+    });
+  }
+
+  // 服务器上的是不是这边存的那一版：上次知道的，或者发出去了、没等到回话的。
+  function draftMine(d, c) {
+    if (!c.rev) return false;
+    if (c.rev === d.rev) return true;
+    for (var i = d.p.length - 1; i >= 0; i--) {
+      if (d.p[i][0] !== c.rev) continue;
+      d.rev = c.rev;
+      d.s = d.p[i][1];
+      d.p = d.p.slice(i + 1);
+      return true;
+    }
+    return false;
+  }
+  function draftSame(a, b) { return JSON.stringify(a || []) === JSON.stringify(b || []); }
+
+  // 别处那份还没选要不要：先不往服务器上存，免得盖掉它。这时候就发出去的话，也让服务器留着它（draft_keep）。
+  function draftHold(form, on) {
+    var k = form.querySelector('input[name="draft_keep"]');
+    form._draft.hold = on;
+    if (on && !k) {
+      k = document.createElement("input");
+      k.type = "hidden";
+      k.name = "draft_keep";
+      k.value = "1";
+      form.appendChild(k);
+    } else if (!on && k) k.remove();
+  }
+
+  // 把服务器上的那份填进来。keep 是先不动这台设备上存着的。
+  function draftTake(form, c, keep) {
+    var d = form._draft, hit = draftFill(form, c.f || []);
+    draftSet(d, draftNow(form));
+    d.rev = c.rev;
+    d.p = [];
+    d.t = d.s = Date.now() - c.age;
+    if (!keep) draftWrite(form);
+    draftNote(form, hit ? "restored" : "");
+  }
+
+  // 页面开着的时候，服务器说它那里是 c：存的时候对不上，或者回到这一页时去问的。眼前的字不动。
+  function draftMeet(form, c) {
+    var d = form._draft, clean = d.t === d.s;
+    d.seq++;
+    d.at = c.now;
+    if (draftMine(d, c)) { if (d.hold) draftHold(form, false); }
+    else if (!c.rev) {
+      if (d.hold) { draftHold(form, false); d.other = null; draftNote(form, d.f.length ? "saved" : ""); }
+      d.rev = "";
+      d.p = [];
+      if (!d.f.length) d.s = d.t;
+      else if (clean) draftNote(form, "gone"); // 在别处发出去了、删掉了。接着写的话当新的存
+    } else if (draftSame(c.f, d.f)) {
+      if (d.hold) { draftHold(form, false); d.other = null; draftNote(form, "synced"); }
+      d.rev = c.rev;
+      d.s = d.t;
+      d.p = [];
+    } else if (!d.t && !draftNow(form).length) draftTake(form, c); // 这边还没写过，直接填
+    else if (!d.hold || d.top !== c.rev) {
+      d.other = { f: c.f || [], t: Date.now() - c.age };
+      d.top = c.rev;
+      draftHold(form, true);
+      draftNote(form, "newer");
+    }
+    draftMark(form);
+    if (!d.hold && d.t !== d.s) draftUp(form);
+  }
+
+  // 回到这一页时去问一声：刚才可能在另一台设备上接着写了，或者发出去了。
+  function draftCheck(form, now) {
+    var d = form._draft;
+    if (!draftUID || !d || !draftSynced(form) || d.off || d.busy || draftSending(form) || !now && Date.now() - d.asked < 10000) return;
+    d.asked = Date.now();
+    var seq = d.seq;
+    fetch(site("/drafts/" + form.getAttribute("data-draft")), { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw r.status;
+      return r.json();
+    }).then(function (c) {
+      if (form._draft === d && d.seq === seq && !d.busy && !draftSending(form)) draftMeet(form, c);
+    }).catch(function () {});
+  }
+
+  // "换成那份"：和眼前的对调，点错了还能换回来。
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-draft-swap], [data-draft-keep]"), form = b && b.closest("form[data-draft]");
+    var d = form && form._draft, o = d && d.other;
+    if (!o) return;
+    if (b.hasAttribute("data-draft-swap")) {
+      var had = draftNow(form), t = d.t, held = d.hold;
+      draftReset(form);
+      draftFill(form, o.f);
+      draftSet(d, draftNow(form));
+      if (held) {
+        d.rev = d.top;
+        d.p = [];
+        d.t = d.s = o.t;
+        draftHold(form, false);
+      } else d.t = Date.now();
+      d.other = had.length ? { f: had, t: t } : null;
+      draftNote(form, d.other ? "other" : "restored");
+      draftWrite(form);
+      draftUp(form);
+    } else {
+      d.other = null;
+      if (d.hold) {
+        d.rev = d.top;
+        d.p = [];
+        d.t = Date.now();
+        draftHold(form, false);
+      }
+      draftNote(form, d.f.length ? "saved" : "");
+      draftWrite(form);
+      if (d.t === d.s) draftNoteSoft(form, d.f.length ? "synced" : ""); else draftPush(form);
+    }
+    var ta = form.querySelector("textarea");
+    if (ta && finePointer) focusBox(ta);
+  });
+
   // 离开页面、切到后台、提交时把还没存的马上存下（提交失败、断网时还在）。
   function draftFlush() {
-    document.querySelectorAll("form[data-draft]").forEach(function (f) { if (f._draftTimer) draftSave(f); });
+    draftForms(function (f) {
+      if (f._draftTimer) draftSave(f);
+      if (f._draft && f._draft.t !== f._draft.s) draftPush(f, true);
+    });
   }
+  function draftCheckAll() { draftForms(function (f) { draftCheck(f); }); }
   window.addEventListener("pagehide", draftFlush);
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") draftFlush(); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") draftFlush(); else draftCheckAll(); });
+  window.addEventListener("focus", draftCheckAll);
+  window.addEventListener("online", function () {
+    draftForms(function (f) { if (f._draft && f._draft.t !== f._draft.s) draftPush(f); });
+  });
+  // 点浏览器的后退、整页原样拿出来：刚才发出去了的（下一页已经把这台设备上的删了），不能再存一遍。
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted) return;
+    draftForms(function (f) {
+      var d = f._draft;
+      if (!d) return;
+      if (f._draftSent && d.f.length && !draftRead(draftKey(f))) {
+        d.s = d.t;
+        d.rev = "";
+        d.p = [];
+        draftNote(f, "gone");
+      }
+      f._draftSent = 0;
+      draftCheck(f, true);
+    });
+  });
   document.addEventListener("submit", function (e) {
     var f = e.target;
-    if (f.hasAttribute && f.hasAttribute("data-draft") && f._draftTimer) draftSave(f);
-    // 退出登录：这个人的草稿都清掉，下一个用这台电脑的人看不到。
+    if (f.hasAttribute && f.hasAttribute("data-draft")) {
+      if (f._draftTimer) draftSave(f);
+      if (!e.defaultPrevented || f.hasAttribute("hx-post")) f._draftSent = Date.now();
+    }
+    // 退出登录：这个人的草稿都清掉，下一个用这台电脑的人看不到。服务器上的留着，下次登录还在。
     if (draftUID && f.getAttribute && f.getAttribute("action") === site("/logout")) {
+      draftFlush();
       draftEach(function (k) { return k.indexOf("draft:" + draftUID + ":") === 0; });
       draftStore("read:" + draftUID, null); // 看过哪些帖子也是
+      draftUID = null; // 页面关掉时别又存回来
     }
   });
 
@@ -1512,49 +1806,145 @@
     if (draftUID) draftStore("draft:" + draftUID + ":" + m[1], null);
   }
 
-  // 打开页面时把草稿填回去。和输入框里现在的内容一样（比如出错以后服务器原样带回来了）就什么都不说。
-  function draftRestore(form) {
+  // 打开页面时把草稿填回去：这台设备上的和服务器上的（页面带着，data-draft-cloud）对一对，用新的那份。
+  // 和输入框里现在的内容一样就什么都不说。
+  function draftOpen(form) {
     if (!draftUID) return;
-    var d = null;
-    try { d = JSON.parse(localStorage.getItem(draftKey(form)) || "null"); } catch (e) { d = null; }
-    if (!d || !Array.isArray(d.f) || !(Date.now() - d.t < draftTTL)) return;
-    var fs = draftFields(form), hit = [];
-    d.f.forEach(function (p) {
-      var el = fs[p[0]];
-      // 表单换了样子（比如投票的输入框多了一个），名字对不上的不填。
-      if (el && el.name === p[1] && fieldValue(el) !== p[2]) hit.push([el, p[2]]);
-    });
-    if (!hit.length) return;
-    hit.forEach(function (h) {
-      var el = h[0];
-      if (isCheck(el)) el.checked = !!h[1]; else el.value = String(h[1]);
-      grow(el);
-      // 投票、竞猜的输入框收在折叠块里，填回了内容时展开。
-      var det = el.closest("details");
-      if (det && isText(el) && el.value.trim()) det.open = true;
-      if (el.tagName === "SELECT") el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    draftNote(form, "restored");
+    var d = draftState(form), key = draftKey(form), rec = draftRead(key), sync = draftSynced(form), c = null;
+    if (rec) {
+      draftSet(d, rec.f);
+      d.t = rec.t;
+      d.s = rec.s;
+      d.rev = rec.rev;
+      d.p = rec.p;
+      d.at = rec.at;
+    }
+    try { c = sync ? JSON.parse(form.getAttribute("data-draft-cloud") || "null") : null; } catch (e) { c = null; }
+    // 把这台设备上的填回去。填不进去的、和页面上一样的不算。
+    function back() {
+      var hit = draftFill(form, d.f);
+      draftSet(d, draftNow(form));
+      if (!d.f.length) draftStore(key, null);
+      if (hit) draftNote(form, "restored");
+    }
+
+    // 点后退、恢复标签页时，浏览器给的可能是以前的页面，带着的也是以前的草稿。
+    var nav = window.performance && performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
+    var past = !!nav && nav.type === "back_forward";
+    // 提交出错，服务器把刚写的带回来了。
+    if (form.hasAttribute("data-draft-back")) {
+      d.f.concat(c && c.f || [], [[0, "board"], [0, "title"], [0, "body"]]).forEach(function (x) {
+        var el = form.elements[x[1]];
+        if (el && el.type && draftField(el)) el._draftKept = true;
+      });
+      if (!past) { // 眼前的最新
+        draftSave(form);
+        if (c) draftMeet(form, c);
+        else if (sync) draftCheck(form, true);
+        return;
+      }
+    }
+    // 是以前的页面：先用这台设备上的，再去问。这台设备上没有，多半是后来发出去了，页面上留着的字不能又当成没发的存起来。
+    if (!c || c.now < d.at || past) {
+      if (rec) back();
+      else if (past) setTimeout(function () { // 等浏览器把以前写的字填回来
+        if (form._draft !== d || d.t) return;
+        draftSet(d, draftNow(form));
+        if (d.f.length) d.t = d.s = Date.now();
+        clearTimeout(form._draftTimer);
+        form._draftTimer = 0;
+        if (sync) draftCheck(form, true);
+      }, 0);
+      if (sync && (rec || !past)) draftCheck(form, true);
+      return;
+    }
+
+    var clean = d.t === d.s, at = Date.now() - c.age;
+    d.at = c.now;
+    if (draftMine(d, c)) back();
+    else if (!c.rev && clean) { // 没有，或者已经在别处发出去、删掉了
+      if (rec) draftStore(key, null);
+      form._draft = null;
+      draftState(form);
+      return;
+    } else if (!c.rev) {
+      var gone = !!d.rev;
+      d.rev = "";
+      d.p = [];
+      back();
+      if (gone && d.f.length) draftNote(form, "gone");
+    } else if (clean) draftTake(form, c);
+    else if (draftSame(c.f, d.f)) {
+      d.rev = c.rev;
+      d.s = d.t;
+      d.p = [];
+      back();
+    } else if (at > d.t) { // 两边都写过，别处的新
+      var old = { f: d.f, t: d.t };
+      draftTake(form, c, true);
+      d.other = old;
+      draftNote(form, "other");
+    } else {
+      back();
+      d.other = { f: c.f || [], t: at };
+      d.top = c.rev;
+      draftHold(form, true);
+      draftNote(form, "other");
+    }
+    if (rec && !d.other) draftMark(form);
+    if (d.t !== d.s) draftUp(form);
   }
 
-  // "丢弃草稿"：输入框回到页面打开时的样子。
+  // 别的地方写到一半、没存到服务器上的（断网时写的，以前的版本存的）：补存一次，换台设备也能看到。
+  // 刚写的不管，可能正在另一个页面里写着。对不上的记个记号，等打开那个地方时再说。
+  function draftBacklog() {
+    var pre = "draft:" + draftUID + ":", todo = [], here = {};
+    if (!draftUID) return;
+    draftForms(function (f) { here[f.getAttribute("data-draft")] = true; });
+    draftEach(function (k) {
+      var name = k.slice(pre.length), r = k.indexOf(pre) === 0 && /^(new|(reply|edit)-\d+)$/.test(name) && !here[name] ? draftRead(k) : null;
+      if (r && r.f.length && r.t !== r.s && !r.no && Date.now() - r.t > 600000) todo.push([k, name, r]);
+      return false;
+    });
+    todo.slice(0, 5).forEach(function (x) {
+      var k = x[0], r = x[2], rev = draftRev(), body = draftBody(r, rev), t = r.t;
+      r.p = r.p.concat([[rev, t]]).slice(-6);
+      draftStore(k, JSON.stringify(r));
+      function done(fn) {
+        var now = draftUID && draftRead(k);
+        if (!now || now.t !== t) return; // 又写过了，或者发出去了
+        fn(now);
+        draftStore(k, JSON.stringify(now));
+      }
+      draftPost(x[1], body).then(function (c) {
+        done(function (now) {
+          now.at = c.now;
+          if (!c.stale) { now.rev = c.rev; now.s = t; now.p = []; } else if (!draftMine(now, c)) now.no = 1;
+        });
+      }, function (st) { if (draftRefused(st)) done(function (now) { now.no = 1; }); });
+    });
+  }
+
+  // "丢弃草稿"：输入框回到页面打开时的样子，服务器上的也删掉。
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-draft-discard]");
     var form = b && b.closest("form[data-draft]");
     if (!form) return;
-    clearTimeout(form._draftTimer);
-    form._draftTimer = 0;
-    form.reset();
-    draftFields(form).forEach(function (el) {
-      grow(el);
-      if (el.tagName === "SELECT") el.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    draftReset(form);
     clearTimeout(form._draftTimer); // 上面的 change 会排一次保存，这里不需要
     form._draftTimer = 0;
-    draftStore(draftKey(form), null);
-    draftNote(form, "");
+    var d = draftState(form);
+    draftSet(d, []);
+    d.t = Date.now();
+    draftWrite(form);
+    // 别处那份更新的还没选要不要：丢掉的只是眼前这份。
+    if (d.hold) draftNote(form, "other");
+    else {
+      d.other = null;
+      draftNote(form, "");
+      draftPush(form);
+    }
     var ta = form.querySelector("textarea");
-    if (ta && ta._ve) ta._ve.reload();
     if (ta) focusBox(ta);
   });
 
@@ -1562,19 +1952,31 @@
   document.addEventListener("htmx:afterRequest", function (e) {
     var form = e.detail.elt;
     if (!form || !form.hasAttribute || !form.hasAttribute("data-draft")) return;
-    if (requestFailed(e)) return;
+    var had = draftState(form);
+    form._draftSent = 0;
+    if (requestFailed(e)) { if (had.t !== had.s) draftUp(form); return; }
     clearTimeout(form._draftTimer);
     form._draftTimer = 0;
+    clearTimeout(had.up);
     draftDone();
     if (draftUID) draftStore(draftKey(form), null);
-    draftNote(form, "");
+    form._draft = null;
+    var d = draftState(form);
+    if (had.hold) { // 别处那份更新的服务器留着呢
+      d.other = had.other;
+      d.top = had.top;
+      d.hold = true;
+      d.t = Date.now();
+    }
+    draftNote(form, had.hold ? "other" : "");
   });
 
   draftDone();
   draftEach(function (k, v) {
     try { return !(Date.now() - JSON.parse(v).t < draftTTL); } catch (e) { return true; }
   });
-  document.querySelectorAll("form[data-draft]").forEach(draftRestore);
+  draftForms(draftOpen);
+  if (draftUID) setTimeout(draftBacklog, 3000);
 
   // ---- 实时推送：别人回帖时提示"有 N 条新回复"，有新通知时马上刷新铃铛 ----
   // <body data-live> 是推送地址（帖子页订阅这个主题，登录了还订阅自己的通知）。浏览器不支持、

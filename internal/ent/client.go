@@ -30,6 +30,7 @@ import (
 	"sunkenstar/internal/ent/daystat"
 	"sunkenstar/internal/ent/diceroll"
 	"sunkenstar/internal/ent/digest"
+	"sunkenstar/internal/ent/draft"
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/drawwinner"
 	"sunkenstar/internal/ent/emoji"
@@ -130,6 +131,8 @@ type Client struct {
 	DiceRoll *DiceRollClient
 	// Digest is the client for interacting with the Digest builders.
 	Digest *DigestClient
+	// Draft is the client for interacting with the Draft builders.
+	Draft *DraftClient
 	// Draw is the client for interacting with the Draw builders.
 	Draw *DrawClient
 	// DrawWinner is the client for interacting with the DrawWinner builders.
@@ -256,6 +259,7 @@ func (c *Client) init() {
 	c.DayStat = NewDayStatClient(c.config)
 	c.DiceRoll = NewDiceRollClient(c.config)
 	c.Digest = NewDigestClient(c.config)
+	c.Draft = NewDraftClient(c.config)
 	c.Draw = NewDrawClient(c.config)
 	c.DrawWinner = NewDrawWinnerClient(c.config)
 	c.Emoji = NewEmojiClient(c.config)
@@ -415,6 +419,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		DayStat:      NewDayStatClient(cfg),
 		DiceRoll:     NewDiceRollClient(cfg),
 		Digest:       NewDigestClient(cfg),
+		Draft:        NewDraftClient(cfg),
 		Draw:         NewDrawClient(cfg),
 		DrawWinner:   NewDrawWinnerClient(cfg),
 		Emoji:        NewEmojiClient(cfg),
@@ -501,6 +506,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		DayStat:      NewDayStatClient(cfg),
 		DiceRoll:     NewDiceRollClient(cfg),
 		Digest:       NewDigestClient(cfg),
+		Draft:        NewDraftClient(cfg),
 		Draw:         NewDrawClient(cfg),
 		DrawWinner:   NewDrawWinnerClient(cfg),
 		Emoji:        NewEmojiClient(cfg),
@@ -580,7 +586,7 @@ func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AICheck, c.APIToken, c.AnonAlias, c.App, c.AppCoin, c.AppGrant, c.AppNote,
 		c.Attachment, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
-		c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draw,
+		c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draft, c.Draw,
 		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
 		c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog, c.Notification,
 		c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision,
@@ -600,7 +606,7 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AICheck, c.APIToken, c.AnonAlias, c.App, c.AppCoin, c.AppGrant, c.AppNote,
 		c.Attachment, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
-		c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draw,
+		c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draft, c.Draw,
 		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
 		c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog, c.Notification,
 		c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision,
@@ -655,6 +661,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.DiceRoll.mutate(ctx, m)
 	case *DigestMutation:
 		return c.Digest.mutate(ctx, m)
+	case *DraftMutation:
+		return c.Draft.mutate(ctx, m)
 	case *DrawMutation:
 		return c.Draw.mutate(ctx, m)
 	case *DrawWinnerMutation:
@@ -3824,6 +3832,155 @@ func (c *DigestClient) mutate(ctx context.Context, m *DigestMutation) (Value, er
 		return (&DigestDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Digest mutation op: %q", m.Op())
+	}
+}
+
+// DraftClient is a client for the Draft schema.
+type DraftClient struct {
+	config
+}
+
+// NewDraftClient returns a client for the Draft from the given config.
+func NewDraftClient(c config) *DraftClient {
+	return &DraftClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `draft.Hooks(f(g(h())))`.
+func (c *DraftClient) Use(hooks ...Hook) {
+	c.hooks.Draft = append(c.hooks.Draft, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `draft.Intercept(f(g(h())))`.
+func (c *DraftClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Draft = append(c.inters.Draft, interceptors...)
+}
+
+// Create returns a builder for creating a Draft entity.
+func (c *DraftClient) Create() *DraftCreate {
+	mutation := newDraftMutation(c.config, OpCreate)
+	return &DraftCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Draft entities.
+func (c *DraftClient) CreateBulk(builders ...*DraftCreate) *DraftCreateBulk {
+	return &DraftCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *DraftClient) MapCreateBulk(slice any, setFunc func(*DraftCreate, int)) *DraftCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &DraftCreateBulk{err: fmt.Errorf("calling to DraftClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*DraftCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &DraftCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Draft.
+func (c *DraftClient) Update() *DraftUpdate {
+	mutation := newDraftMutation(c.config, OpUpdate)
+	return &DraftUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *DraftClient) UpdateOne(_m *Draft) *DraftUpdateOne {
+	mutation := newDraftMutation(c.config, OpUpdateOne, withDraft(_m))
+	return &DraftUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *DraftClient) UpdateOneID(id int) *DraftUpdateOne {
+	mutation := newDraftMutation(c.config, OpUpdateOne, withDraftID(id))
+	return &DraftUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Draft.
+func (c *DraftClient) Delete() *DraftDelete {
+	mutation := newDraftMutation(c.config, OpDelete)
+	return &DraftDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *DraftClient) DeleteOne(_m *Draft) *DraftDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *DraftClient) DeleteOneID(id int) *DraftDeleteOne {
+	builder := c.Delete().Where(draft.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &DraftDeleteOne{builder}
+}
+
+// Query returns a query builder for Draft.
+func (c *DraftClient) Query() *DraftQuery {
+	return &DraftQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeDraft},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Draft entity by its id.
+func (c *DraftClient) Get(ctx context.Context, id int) (*Draft, error) {
+	return c.Query().Where(draft.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *DraftClient) GetX(ctx context.Context, id int) *Draft {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryUser queries the user edge of a Draft.
+func (c *DraftClient) QueryUser(_m *Draft) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(draft.Table, draft.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, draft.UserTable, draft.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *DraftClient) Hooks() []Hook {
+	return c.hooks.Draft
+}
+
+// Interceptors returns the client interceptors.
+func (c *DraftClient) Interceptors() []Interceptor {
+	return c.inters.Draft
+}
+
+func (c *DraftClient) mutate(ctx context.Context, m *DraftMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&DraftCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&DraftUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&DraftUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&DraftDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Draft mutation op: %q", m.Op())
 	}
 }
 
@@ -11388,6 +11545,22 @@ func (c *UserClient) QueryReads(_m *User) *ThreadReadQuery {
 	return query
 }
 
+// QueryDrafts queries the drafts edge of a User.
+func (c *UserClient) QueryDrafts(_m *User) *DraftQuery {
+	query := (&DraftClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(draft.Table, draft.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.DraftsTable, user.DraftsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryFollowing queries the following edge of a User.
 func (c *UserClient) QueryFollowing(_m *User) *FollowQuery {
 	query := (&FollowClient{config: c.config}).Query()
@@ -12616,23 +12789,23 @@ type (
 	hooks struct {
 		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, Attachment,
 		Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, Conversation,
-		DayStat, DiceRoll, Digest, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
-		HeldPost, Identity, Invite, LinkCard, MailNote, Message, ModLog, Notification,
-		Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision, PushSub,
-		Reaction, Report, Salvage, Section, Session, Setting, ShopCode, ShopItem,
-		ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
-		TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
+		DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner, Emoji, EmojiPack, ExpLog,
+		Follow, HeldPost, Identity, Invite, LinkCard, MailNote, Message, ModLog,
+		Notification, Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision,
+		PushSub, Reaction, Report, Salvage, Section, Session, Setting, ShopCode,
+		ShopItem, ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch,
+		Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
 		UserToken, Wager, WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
 		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, Attachment,
 		Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, Conversation,
-		DayStat, DiceRoll, Digest, Draw, DrawWinner, Emoji, EmojiPack, ExpLog, Follow,
-		HeldPost, Identity, Invite, LinkCard, MailNote, Message, ModLog, Notification,
-		Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision, PushSub,
-		Reaction, Report, Salvage, Section, Session, Setting, ShopCode, ShopItem,
-		ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch, Tip,
-		TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
+		DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner, Emoji, EmojiPack, ExpLog,
+		Follow, HeldPost, Identity, Invite, LinkCard, MailNote, Message, ModLog,
+		Notification, Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision,
+		PushSub, Reaction, Report, Salvage, Section, Session, Setting, ShopCode,
+		ShopItem, ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch,
+		Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
 		UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
 	}
 )

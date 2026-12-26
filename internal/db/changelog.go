@@ -12,7 +12,7 @@ import (
 // 不记录变更的实体：会话和邮件令牌是临时数据，变更日志本身也不记。
 // 通知改动很频繁（每次打开帖子都可能标记已读），又不是什么要紧的数据，也不记；
 // 备份和搬家时通知照样带上，只是以后做增量同步时，同步期间新来的通知不会跟过去。
-// 主题被看过多少次、各人读到第几层也一样：每分钟都在变。
+// 主题被看过多少次、各人读到第几层、没发出去的草稿也一样：一直在变。
 var skipChangeLog = map[string]bool{
 	ent.TypeChangeLog:    true,
 	ent.TypeSession:      true,
@@ -21,6 +21,7 @@ var skipChangeLog = map[string]bool{
 	ent.TypeNotification: true,
 	ent.TypeThreadView:   true,
 	ent.TypeThreadRead:   true,
+	ent.TypeDraft:        true, // 写的时候几秒存一次
 	ent.TypeLinkCard:     true, // 丢了会再抓
 	ent.TypePic:          true, // 丢了会从正文里再找出来
 }
