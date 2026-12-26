@@ -18,8 +18,9 @@
   --sea-tint: color-mix(in srgb, var(--accent) 62%, transparent);
 }
 
-/* 中性的纸面：在配色原来的颜色上压掉大部分色相，只留一点点 */
-:root[data-skin="tide"] {
+/* 中性的纸面：在配色原来的颜色上压掉大部分色相，只留一点点。
+   用 :where 是为了不压过风格包，站长自己选的颜色单独写重一点，道理见 skin-clean.css 开头 */
+:where([data-skin="tide"])[data-theme], [data-skin="tide"][data-theme="custom"] {
   --l-bg: color-mix(in srgb, #f5f4f3 95%, var(--l-accent));
   --l-card: color-mix(in srgb, #ffffff 98.5%, var(--l-accent));
   --l-soft: color-mix(in srgb, #f3f2f1 95%, var(--l-accent));
@@ -29,7 +30,7 @@
   --d-soft: color-mix(in srgb, #222228 94%, var(--d-accent));
   --d-line: rgba(255, 255, 255, .09);
 }
-:root[data-skin="tide"]:is([data-theme="ice"], [data-theme="teal"]) {
+:where([data-skin="tide"]):is([data-theme="ice"], [data-theme="teal"]) {
   --l-bg: color-mix(in srgb, #f0f6fa 94%, var(--l-accent));
   --l-card: color-mix(in srgb, #ffffff 99%, var(--l-accent));
   --l-soft: color-mix(in srgb, #f6fafc 94%, var(--l-accent));

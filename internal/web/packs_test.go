@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -160,5 +161,31 @@ func TestPackLocked(t *testing.T) {
 	contains(t, "锁着的听启动参数", html, `data-skin="nano"`)
 	if packLinkRe.MatchString(html) {
 		t.Error("不该加载风格包")
+	}
+}
+
+// 风格包把颜色写在 :root 里就要管用：自带风格改配色的那几条不能比它重，站长自己选的颜色除外。
+func TestPackColorsWin(t *testing.T) {
+	rule := regexp.MustCompile(`(?m)^([^\n{}/]+)\{([^{}]*)\}`)
+	for _, skin := range theme.Skins {
+		css, err := os.ReadFile("static/skin-" + skin + ".css")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range rule.FindAllStringSubmatch(string(css), -1) {
+			if !strings.Contains(m[2], "--l-") && !strings.Contains(m[2], "--d-") || !regexp.MustCompile(`--[ld]-[a-z0-9-]+:`).MatchString(m[2]) {
+				continue
+			}
+			for sel := range strings.SplitSeq(regexp.MustCompile(`:is\([^)]*\)`).ReplaceAllString(m[1], "[data-theme]"), ",") {
+				sel = strings.TrimSpace(sel)
+				rest := regexp.MustCompile(`:where\(.*?\)`).ReplaceAllString(sel, "")
+				if !strings.Contains(sel, `"custom"`) && strings.Count(rest, "[")+strings.Count(rest, ".")+strings.Count(rest, ":") > 1 {
+					t.Errorf("%s 里的 %q 压过了风格包的 :root", skin, sel)
+				}
+			}
+		}
+	}
+	if !strings.Contains(theme.SamplePack, ":root {\n  --l-bg:") {
+		t.Error("样板的颜色要写在 :root 里：换了默认配色也看得到")
 	}
 }
