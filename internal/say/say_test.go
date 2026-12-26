@@ -25,6 +25,7 @@ var skipFiles = []string{
 	"internal/web/views/",     // 网页，按访客的语言
 	"internal/mail/mailtest/", // 只有测试用
 	"internal/s3/s3test/",
+	"internal/oidc/oidctest/",
 	"internal/ai/prompt.go",       // 给 AI 的提示词
 	"internal/forum/boardicon.go", // 按版块名字里的字配图标
 	"internal/forum/boards.go",    // 默认版块的名字

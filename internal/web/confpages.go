@@ -16,10 +16,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/oidc"
 	"sunkenstar/internal/say"
 	"sunkenstar/internal/sms"
 	"sunkenstar/internal/turnstile"
@@ -115,6 +117,9 @@ func (s *Server) oauthOff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	k := config.OAuthKeys(name)
+	if name == forum.OIDC {
+		k = config.OIDCKeys
+	}
 	if s.lockedText(k...) != "" {
 		redirect(w, r, "/admin/signin#oauth")
 		return
@@ -130,6 +135,90 @@ func (s *Server) oauthOff(w http.ResponseWriter, r *http.Request) {
 	}) {
 		redirect(w, r, "/admin/signin?done=off")
 	}
+}
+
+// ---- 统一登录 ----
+
+func (s *Server) oidcForm() views.ConfForm {
+	c := s.ext().cfg
+	return views.ConfForm{
+		V:   map[string]string{"url": c.OIDCURL, "id": c.OIDCID, "name": c.OIDCName, "signup": yes(c.OIDCSignup)},
+		Has: map[string]bool{"secret": c.OIDCSecret != ""}, Locked: s.lockedText(config.OIDCKeys...), On: c.OIDCURL != "",
+	}
+}
+
+// oidcSave 保存统一登录。地址、ID、密钥变了就先去对方那里试一次，force 是没试成也要存。
+func (s *Server) oidcSave(w http.ResponseWriter, r *http.Request) {
+	if !s.parseForm(w, r) {
+		return
+	}
+	if s.baseURL() == "" || s.lockedText(config.OIDCKeys...) != "" {
+		redirect(w, r, "/admin/signin#oauth")
+		return
+	}
+	c := s.ext().cfg
+	in := map[string]string{}
+	errs := map[string]string{}
+	for _, k := range []string{"url", "id", "secret", "name", "signup"} {
+		if in[k] = formText(r, k); badText(in[k]) {
+			errs[k] = "err.conf_text"
+		}
+	}
+	addr, err := oidc.CheckURL(in["url"])
+	if err != nil {
+		errs["url"] = "err.oidc_url"
+	}
+	if in["id"] == "" {
+		errs["id"] = "err.oauth_id"
+	}
+	if utf8.RuneCountInString(in["name"]) > config.MaxOIDCName {
+		errs["name"] = "err.oidc_name"
+	}
+	was, _ := oidc.CheckURL(c.OIDCURL)
+	secret, bad := keepSecret(in["secret"], c.OIDCSecret, addr == was && in["id"] == c.OIDCID)
+	if bad != "" {
+		errs["secret"] = bad
+	}
+	show := func(status int, fill func(*views.ConfForm)) {
+		s.renderSignin(w, r, status, func(d *views.SigninData) {
+			for i := range d.OAuth {
+				if f := &d.OAuth[i].Form; d.OAuth[i].Provider == forum.OIDC {
+					f.V = in
+					fill(f)
+				}
+			}
+		})
+	}
+	if len(errs) > 0 {
+		show(http.StatusUnprocessableEntity, func(f *views.ConfForm) { f.Errors = errs })
+		return
+	}
+	set := pairs(config.OIDCKeys, addr, in["id"], secret, in["name"], strconv.FormatBool(in["signup"] == "1"))
+	if r.PostForm.Get("force") != "1" && (addr != was || in["id"] != c.OIDCID || secret != c.OIDCSecret) {
+		if err := s.tryConf(r, set, func(ctx context.Context, x *external) error { return x.oauth[forum.OIDC].oidc.Check(ctx) }); err != nil {
+			s.log.Warn("试统一登录没成功", "err", err)
+			show(http.StatusUnprocessableEntity, func(f *views.ConfForm) { f.Fail = oidcText(r.Context(), err) })
+			return
+		}
+	}
+	if s.saveConf(r, say.T("第三方登录 ")+forum.OIDC, set, func(msg string) {
+		show(http.StatusInternalServerError, func(f *views.ConfForm) { f.SaveErr = msg })
+	}) {
+		redirect(w, r, "/admin/signin?done="+forum.OIDC)
+	}
+}
+
+// oidcText 把没接上的原因写给站长看：哪里不对，怎么改。
+func oidcText(ctx context.Context, err error) string {
+	var e *oidc.Error
+	if !errors.As(err, &e) {
+		return err.Error()
+	}
+	switch e.Why {
+	case oidc.WhyNone, oidc.WhyAlg:
+		return i18n.T(ctx, "oidc.try_"+e.Why)
+	}
+	return i18n.T(ctx, "oidc.try_"+e.Why, e.Msg)
 }
 
 // ---- 短信 ----

@@ -235,7 +235,7 @@ func (d SettingsData) rows(ctx context.Context, p Page) []settingsRow {
 	if len(d.OAuth) > 0 {
 		var names []string
 		for _, row := range d.OAuth {
-			if row.Linked != nil {
+			if row.Linked != nil && !row.Moved {
 				names = append(names, ProviderLabel(ctx, row.Provider))
 			}
 		}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"sunkenstar/internal/mail"
+	"sunkenstar/internal/oidc"
 	"sunkenstar/internal/upload"
 )
 
@@ -486,6 +487,45 @@ func TestTimezone(t *testing.T) {
 		if _, err := load(t, nil, "--timezone", bad); err == nil {
 			t.Errorf("--timezone %s 应该报错", bad)
 		}
+	}
+}
+
+func TestOIDC(t *testing.T) {
+	c, err := load(t, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x, err := c.OIDC(); x != nil || err != nil || c.OIDCSignup {
+		t.Fatalf("默认不开统一登录：%+v %v", x, err)
+	}
+	set := func(kv ...string) map[string]string {
+		m := map[string]string{
+			"SUNKENSTAR_BASE_URL": "https://forum.example.com", "SUNKENSTAR_OAUTH_OIDC_URL": " https://sso.example.com/application/o/forum/ ",
+			"SUNKENSTAR_OAUTH_OIDC_ID": " forum ", "SUNKENSTAR_OAUTH_OIDC_SECRET": "s\n", "SUNKENSTAR_OAUTH_OIDC_NAME": " 公司账号 ", "SUNKENSTAR_OAUTH_OIDC_SIGNUP": "1",
+		}
+		for i := 0; i < len(kv); i += 2 {
+			m["SUNKENSTAR_"+kv[i]] = kv[i+1]
+		}
+		return m
+	}
+	c, err = load(t, set())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := oidc.Config{Issuer: "https://sso.example.com/application/o/forum", ID: "forum", Secret: "s", Callback: "https://forum.example.com/oauth/oidc/callback"}
+	if x, err := c.OIDC(); err != nil || *x != want || c.OIDCName != "公司账号" || !c.OIDCSignup {
+		t.Fatalf("%+v %v", x, err)
+	}
+	for name, x := range map[string][2]string{
+		"没有对外网址": {"BASE_URL", ""}, "没有 ID": {"OAUTH_OIDC_ID", ""}, "没有密钥": {"OAUTH_OIDC_SECRET", ""}, "没有地址": {"OAUTH_OIDC_URL", ""},
+		"地址是外面的 http": {"OAUTH_OIDC_URL", "http://sso.example.com"}, "名字太长": {"OAUTH_OIDC_NAME", strings.Repeat("长", 21)}, "不是真假值": {"OAUTH_OIDC_SIGNUP", "也许"},
+	} {
+		if _, err := load(t, set(x[0], x[1])); err == nil || !strings.Contains(err.Error(), "SUNKENSTAR_"+x[0]) {
+			t.Errorf("%s：%v", name, err)
+		}
+	}
+	if _, err := load(t, nil, "--oauth-oidc-secret", "x"); err == nil {
+		t.Error("命令行里不能写密钥")
 	}
 }
 

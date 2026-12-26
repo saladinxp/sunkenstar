@@ -242,6 +242,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/boards/{id}/mods", s.requireAdmin(s.boardMods))
 	mux.HandleFunc("POST /admin/boards/{id}/tags", s.requireAdmin(s.boardTags))
 	mux.HandleFunc("POST /admin/signin/oauth/{provider}", s.requireAdmin(s.confirm("confirm.conf", s.oauthSave)))
+	mux.HandleFunc("POST /admin/signin/oauth/oidc", s.requireAdmin(s.confirm("confirm.conf", s.oidcSave)))
 	mux.HandleFunc("POST /admin/signin/oauth/{provider}/off", s.requireAdmin(s.confirm("confirm.conf", s.oauthOff)))
 	mux.HandleFunc("POST /admin/signin/sms", s.requireAdmin(s.confirm("confirm.conf", s.smsSave)))
 	mux.HandleFunc("POST /admin/signin/sms/off", s.requireAdmin(s.confirm("confirm.conf", s.smsOff)))
@@ -1477,9 +1478,9 @@ func (s *Server) registerForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := views.AuthData{Next: next, FirstUser: first, Mode: mode, Invite: pendingInvite(w, r)}
+	d.OAuth = s.registerButtons(mode, first, next)
 	p := s.authPage(r, i18n.T(ctx, "auth.register_heading"))
 	if first || mode != forum.RegisterClosed {
-		d.OAuth = s.oauthButtons(next)
 		s.withCaptcha(w, r, &p, forum.CaptchaRegister)
 	}
 	s.render(w, r, http.StatusOK, views.RegisterPage(p, d))
@@ -1500,9 +1501,9 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		d.Errors = errs
 		d.FirstUser, _ = s.svc.IsFirstUser(ctx)
 		d.Mode, _ = s.svc.RegisterMode(ctx)
+		d.OAuth = s.registerButtons(d.Mode, d.FirstUser, d.Next)
 		p := s.authPage(r, i18n.T(ctx, "auth.register_heading"))
 		if d.FirstUser || d.Mode != forum.RegisterClosed {
-			d.OAuth = s.oauthButtons(d.Next)
 			s.withCaptcha(w, r, &p, forum.CaptchaRegister)
 		}
 		s.render(w, r, status, views.RegisterPage(p, d))

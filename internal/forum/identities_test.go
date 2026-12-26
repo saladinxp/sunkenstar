@@ -3,6 +3,7 @@ package forum_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"sunkenstar/internal/ent/user"
@@ -146,6 +147,76 @@ func TestIdentities(t *testing.T) {
 		}
 		if err := s.DeletePasskey(ctx, u, pk.ID); err != nil {
 			t.Fatalf("有密码时能删最后一个 Passkey：%v", err)
+		}
+	})
+}
+
+// 统一登录的用户 ID 只在那一家里不重复：换了一家，新那家的 1 号不能登进旧那家 1 号的账号。
+func TestOIDCIdentity(t *testing.T) {
+	forEachDB(t, func(t *testing.T, s *forum.Service) {
+		ctx := context.Background()
+		admin := register(t, s, "boss")
+		const a, b = "https://a.example.com/realms/x", "https://b.example.com"
+		at := func(issuer, id string) forum.Identity {
+			return forum.Identity{Provider: forum.OIDC, Subject: forum.OIDCSubject(issuer, id), Login: "li"}
+		}
+		if forum.OIDCSubject(a, "1") != forum.OIDCSubject(a+"/", "1") {
+			t.Error("地址末尾有没有斜杠是同一家")
+		}
+		// 太长的、带怪字符的 ID 也存得下，不同的人不会撞上。
+		seen := map[string]bool{}
+		for _, id := range []string{strings.Repeat("x", 230), strings.Repeat("x", 231), strings.Repeat("x", 300), "a\x00b", "a\x00c", "a\xffb", "张三", "a:b"} {
+			sub := forum.OIDCSubject(a, id)
+			if len(sub) > 255 || seen[sub] || !strings.HasPrefix(sub, forum.OIDCSubject(a, "")) {
+				t.Errorf("%q：%q", id, sub)
+			}
+			seen[sub] = true
+			if _, err := s.IdentityLogin(ctx, at(a, id)); !errors.Is(err, forum.ErrNoIdentity) {
+				t.Errorf("%q：%v", id, err)
+			}
+		}
+
+		li, err := s.RegisterIdentity(ctx, at(a, "1"), "li", "li@example.com", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if u, err := s.IdentityLogin(ctx, at(a, "1")); err != nil || u.ID != li.ID {
+			t.Fatalf("原来那家：%v", err)
+		}
+		if _, err := s.IdentityLogin(ctx, at(b, "1")); !errors.Is(err, forum.ErrNoIdentity) {
+			t.Fatalf("换了一家，同一个 ID：%v", err)
+		}
+		// 同一家的另一个账号要先解绑；换了一家的直接换，不然没有密码的人解绑不了，就卡住了。
+		formErr(t, s.LinkIdentity(ctx, li, at(a, "2")), "form", "err.oauth_has")
+		if err := s.LinkIdentity(ctx, li, at(b, "7")); err != nil {
+			t.Fatalf("换成新那家的：%v", err)
+		}
+		ids, _ := s.Identities(ctx, li.ID)
+		if len(ids) != 1 || forum.OIDCMoved(ids[0].Subject, b) || !forum.OIDCMoved(ids[0].Subject, a) {
+			t.Fatalf("%+v", ids)
+		}
+		if _, err := s.IdentityLogin(ctx, at(a, "1")); !errors.Is(err, forum.ErrNoIdentity) {
+			t.Fatalf("旧的不能再用：%v", err)
+		}
+		// 别人已经绑了的抢不走。
+		formErr(t, s.LinkIdentity(ctx, admin, at(b, "7")), "form", "err.oauth_taken")
+
+		// 不开放注册：站长开了口子的能进，不用邀请码；没开的照旧不行。
+		for i, mode := range []string{forum.RegisterClosed, forum.RegisterInvite} {
+			if err := s.SetRegisterMode(ctx, admin, mode); err != nil {
+				t.Fatal(err)
+			}
+			in, name := at(b, "new-"+mode), "new"+mode
+			if _, err := s.RegisterIdentity(ctx, in, name, name+"@example.com", ""); err == nil {
+				t.Errorf("%s：没开口子也进来了", mode)
+			}
+			in.Open = true
+			if u, err := s.RegisterIdentity(ctx, in, name, name+"@example.com", "NOPE"); err != nil || u.Role != user.RoleMember {
+				t.Errorf("%d %s：%v", i, mode, err)
+			}
+			if _, err := s.Register(ctx, "out"+mode, "out"+mode+"@example.com", "password-1", ""); err == nil {
+				t.Errorf("%s：外面的人注册进来了", mode)
+			}
 		}
 	})
 }

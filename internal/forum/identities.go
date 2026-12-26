@@ -2,6 +2,8 @@ package forum
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"strconv"
 	"strings"
@@ -32,13 +34,14 @@ const (
 	GitHub  = "github"
 	Google  = "google"
 	Discord = "discord"
+	OIDC    = "oidc" // 站长自己的统一登录（OpenID Connect），见 internal/oidc
 )
 
 // Phone 是手机号（短信验证码登录）。它不是网站，不在 Providers 里。
 const Phone = "phone"
 
-// Providers 是支持的第三方网站，按登录页上的顺序。
-var Providers = []string{QQ, WeChat, GitHub, Google, Discord}
+// Providers 是支持的第三方网站，按登录页上的顺序（统一登录在登录页上排最前，后台里排最后）。
+var Providers = []string{QQ, WeChat, GitHub, Google, Discord, OIDC}
 
 // Identity 是第三方网站告诉我们的用户信息。
 type Identity struct {
@@ -47,6 +50,35 @@ type Identity struct {
 	Login    string // 对方网站上的名字（显示用，也用来推荐用户名）
 	Email    string // 对方给的邮箱，没给时为空
 	EmailOK  bool   // 对方确认过这个邮箱是这个人的
+	Open     bool   // 注册时：不开放注册也让他进，不用邀请码（站长给统一登录开的，见 config.OIDCSignup）
+}
+
+// OIDCSubject 是统一登录的用户 ID 在这里怎么存：前面带上是哪一家的。
+// 对方给的 ID 只在它自己那里不重复，站长换了一家以后，新那家的 1 号不能登进旧那家 1 号的账号。
+func OIDCSubject(issuer, id string) string {
+	// 太长的、带着怪字符的存不进数据库，换成哈希。规范里是 255 个以内的 ASCII 字符。
+	if len(id) > 230 || !utf8.ValidString(id) || strings.ContainsFunc(id, unicode.IsControl) {
+		id = "sha256:" + hashHex(id, sha256.Size)
+	}
+	return oidcHome(issuer) + ":" + id
+}
+
+// oidcHome 是哪一家，按地址算（末尾有没有斜杠都一样）。
+func oidcHome(issuer string) string { return hashHex(strings.TrimRight(issuer, "/"), 8) }
+
+func hashHex(s string, n int) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:n])
+}
+
+// OIDCMoved 说明存着的统一登录账号 subject 是以前接的那一家的，现在接的是 issuer，用它已经登不进来了。
+func OIDCMoved(subject, issuer string) bool { return !strings.HasPrefix(subject, oidcHome(issuer)+":") }
+
+// oidcSame 说明两个统一登录账号是同一家的。
+func oidcSame(a, b string) bool {
+	x, _, _ := strings.Cut(a, ":")
+	y, _, _ := strings.Cut(b, ":")
+	return x == y
 }
 
 // ErrNoIdentity 表示这个第三方账号还没绑定任何用户。
@@ -109,8 +141,8 @@ func (s *Service) Identities(ctx context.Context, userID int) ([]*ent.Identity, 
 }
 
 // LinkIdentity 把第三方账号绑定到用户。这个账号已经绑定了别人时返回 form=err.oauth_taken；
-// 这个人在这个网站已经绑了另一个账号时返回 form=err.oauth_has，手机号则直接换成新的（旧号码多半已经不用了）。
-// 再绑一次同一个账号不算错。
+// 这个人在这个网站已经绑了另一个账号时返回 form=err.oauth_has，手机号则直接换成新的（旧号码多半已经不用了），
+// 统一登录绑的是以前那一家的也直接换。再绑一次同一个账号不算错。
 func (s *Service) LinkIdentity(ctx context.Context, u *ent.User, in Identity) error {
 	in.Normalize()
 	return s.tx(ctx, func(tx *ent.Tx) error {
@@ -131,7 +163,7 @@ func (s *Service) LinkIdentity(ctx context.Context, u *ent.User, in Identity) er
 		case ent.IsNotFound(err):
 		case err != nil:
 			return err
-		case in.Provider != Phone:
+		case in.Provider != Phone && (in.Provider != OIDC || oidcSame(old.Subject, in.Subject)):
 			return FormError{"form": "err.oauth_has"}
 		default:
 			if err := tx.Identity.DeleteOne(old).Exec(ctx); err != nil {
@@ -229,7 +261,7 @@ func (s *Service) RegisterIdentity(ctx context.Context, in Identity, username, e
 			return FormError{"form": "err.oauth_taken"}
 		}
 		var err error
-		u, err = s.newUser(ctx, tx, username, email, "", in.EmailOK, invite)
+		u, err = s.newUser(ctx, tx, username, email, "", in.EmailOK, invite, in.Open)
 		var fe FormError
 		if errors.As(err, &fe) && fe["email"] != "" && in.EmailOK {
 			// 邮箱是对方给的，用户改不了：说清楚该怎么办。

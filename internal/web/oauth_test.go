@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -124,7 +125,8 @@ func TestOAuth(t *testing.T) {
 		t.Fatalf("没配置的网站：%d", res.StatusCode)
 	}
 
-	for _, p := range forum.Providers {
+	sites := slices.DeleteFunc(slices.Clone(forum.Providers), func(p string) bool { return p == forum.OIDC }) // 统一登录另有测试
+	for _, p := range sites {
 		t.Setenv("SUNKENSTAR_OAUTH_"+strings.ToUpper(p)+"_SECRET", p+"-secret")
 	}
 	e := newEnvArgs(t, "--base-url", "http://forum.test",
@@ -151,7 +153,7 @@ func TestOAuth(t *testing.T) {
 
 	// 登录页、注册页有三个按钮，带着 next。
 	_, page := e.do(e.client(false), "GET", "/login?next=%2Fb%2Ftalk", nil, nil)
-	for _, p := range forum.Providers {
+	for _, p := range sites {
 		if !strings.Contains(page, `href="/oauth/`+p+`?next=%2Fb%2Ftalk"`) {
 			t.Fatalf("登录页缺 %s 按钮", p)
 		}

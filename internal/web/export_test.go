@@ -26,6 +26,9 @@ func (s *Server) fake(f func(*external)) {
 func (s *Server) SetOAuthBase(base string) {
 	s.fake(func(x *external) {
 		for name, p := range x.oauth {
+			if p.oidc != nil {
+				continue // 地址是配置里填的，测试直接填假的服务器
+			}
 			p.conf.Endpoint.AuthURL = base + "/" + name + "/authorize"
 			p.conf.Endpoint.TokenURL = base + "/" + name + "/token"
 			p.userURL = base + "/" + name + "/user"

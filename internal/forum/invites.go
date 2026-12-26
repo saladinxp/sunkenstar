@@ -282,14 +282,17 @@ func (s *Service) useInvite(ctx context.Context, tx *ent.Tx, code string) (int, 
 }
 
 // registerGate 在建新用户的事务里按注册方式把关，返回用的邀请码（没用时为 nil）。
-// existing 是已经有几个用户：0 表示这是第一个（站长），不受限制。
-func (s *Service) registerGate(ctx context.Context, tx *ent.Tx, existing int, code string) (*int, error) {
+// existing 是已经有几个用户：0 表示这是第一个（站长），不受限制。open 表示这个人不管注册方式都能进，当成开放注册。
+func (s *Service) registerGate(ctx context.Context, tx *ent.Tx, existing int, code string, open bool) (*int, error) {
 	if existing == 0 {
 		return nil, nil
 	}
 	mode, err := s.RegisterMode(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if open {
+		mode = RegisterOpen
 	}
 	switch mode {
 	case RegisterClosed:

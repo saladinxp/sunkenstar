@@ -15,11 +15,13 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata"
+	"unicode/utf8"
 
 	"sunkenstar/internal/ai"
 	"sunkenstar/internal/db"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/mail"
+	"sunkenstar/internal/oidc"
 	"sunkenstar/internal/s3"
 	"sunkenstar/internal/say"
 	"sunkenstar/internal/sms"
@@ -111,6 +113,13 @@ type Config struct {
 	OAuthQQSecret      string
 	OAuthWeChatID      string // 微信开放平台网站应用的 AppID 和 AppSecret
 	OAuthWeChatSecret  string
+
+	// 统一登录（OpenID Connect）：接公司、学校自己的那套账号，见 OIDC。
+	OIDCURL    string // 对方的地址，整理过的
+	OIDCID     string
+	OIDCSecret string
+	OIDCName   string // 按钮上写什么，空的写"统一登录"
+	OIDCSignup bool   // 不开放注册时，用它第一次来的人也能进
 
 	// 短信登录：填好服务商、密钥和签名就打开了，见 SMS。密钥只从环境变量或配置文件读。
 	AIProvider string // 接哪家 AI 看帖子是不是广告，见 ai.Providers
@@ -249,6 +258,33 @@ func (c *Config) oauthAll() []OAuthApp {
 	}
 }
 
+// MaxOIDCName 是统一登录的按钮上最多写几个字：和别的按钮排一行，长了放不下。
+const MaxOIDCName = 20
+
+// OIDC 返回统一登录的配置，没设置时返回 nil。
+func (c *Config) OIDC() (*oidc.Config, error) {
+	if c.OIDCURL+c.OIDCID+c.OIDCSecret == "" {
+		return nil, nil
+	}
+	var miss []string
+	for _, n := range [][2]string{{"URL", c.OIDCURL}, {"ID", c.OIDCID}, {"SECRET", c.OIDCSecret}} {
+		if n[1] == "" {
+			miss = append(miss, "SUNKENSTAR_OAUTH_OIDC_"+n[0])
+		}
+	}
+	if len(miss) > 0 {
+		return nil, say.Errorf("用统一登录还要设置 %s", say.List(miss))
+	}
+	addr, err := oidc.CheckURL(c.OIDCURL)
+	if err != nil {
+		return nil, fmt.Errorf("SUNKENSTAR_OAUTH_OIDC_URL %w", err)
+	}
+	if utf8.RuneCountInString(c.OIDCName) > MaxOIDCName {
+		return nil, say.Errorf("SUNKENSTAR_OAUTH_OIDC_NAME 最多 %d 个字", MaxOIDCName)
+	}
+	return &oidc.Config{Issuer: addr, ID: c.OIDCID, Secret: c.OIDCSecret, Callback: c.OAuthCallback("oidc")}, nil
+}
+
 // OAuthCallback 是第三方网站登录完跳回来的地址，在对方网站上建应用时要填它。
 func (c *Config) OAuthCallback(provider string) string {
 	return c.BaseURL + "/oauth/" + provider + "/callback"
@@ -314,7 +350,11 @@ func (c *Config) checkOAuth() error {
 			return say.Errorf("用第三方账号登录还要设置 SUNKENSTAR_BASE_URL：对方网站登录完跳回来的地址（比如 https://forum.example.com/oauth/%s/callback）按它生成", a.Provider)
 		}
 	}
-	return nil
+	x, err := c.OIDC()
+	if err == nil && x != nil && c.BaseURL == "" {
+		err = say.Errorf("用第三方账号登录还要设置 SUNKENSTAR_BASE_URL：对方网站登录完跳回来的地址（比如 https://forum.example.com/oauth/%s/callback）按它生成", "oidc")
+	}
+	return err
 }
 
 // Load 解析参数和环境变量。args 不含程序名。
@@ -382,6 +422,11 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	c.OAuthGitHubSecret = os.Getenv("SUNKENSTAR_OAUTH_GITHUB_SECRET")
 	c.OAuthGoogleSecret = os.Getenv("SUNKENSTAR_OAUTH_GOOGLE_SECRET")
 	c.OAuthDiscordSecret = os.Getenv("SUNKENSTAR_OAUTH_DISCORD_SECRET")
+	fs.StringVar(&c.OIDCURL, "oauth-oidc-url", env("SUNKENSTAR_OAUTH_OIDC_URL", ""), say.T("统一登录（OpenID Connect）的地址，和 ID、密钥一起设置就能用公司、学校自己的那套账号登录 (SUNKENSTAR_OAUTH_OIDC_URL)"))
+	fs.StringVar(&c.OIDCID, "oauth-oidc-id", env("SUNKENSTAR_OAUTH_OIDC_ID", ""), say.T("统一登录里给论坛建的应用的 Client ID (SUNKENSTAR_OAUTH_OIDC_ID)"))
+	fs.StringVar(&c.OIDCName, "oauth-oidc-name", env("SUNKENSTAR_OAUTH_OIDC_NAME", ""), say.F("统一登录的按钮上写什么，最多 %d 个字 (SUNKENSTAR_OAUTH_OIDC_NAME)", MaxOIDCName))
+	oidcSignup := fs.String("oauth-oidc-signup", env("SUNKENSTAR_OAUTH_OIDC_SIGNUP", "false"), say.T("关闭注册或者凭邀请码注册时，用统一登录第一次来的人也能进：true 或 false (SUNKENSTAR_OAUTH_OIDC_SIGNUP)"))
+	c.OIDCSecret = os.Getenv("SUNKENSTAR_OAUTH_OIDC_SECRET")
 	fs.StringVar(&c.SMSProvider, "sms-provider", env("SUNKENSTAR_SMS_PROVIDER", ""), say.F("用哪家发短信验证码：%s，留空表示没有短信登录 (SUNKENSTAR_SMS_PROVIDER)", say.List(sms.Providers)))
 	fs.StringVar(&c.SMSSign, "sms-sign", env("SUNKENSTAR_SMS_SIGN", ""), say.T("短信签名 (SUNKENSTAR_SMS_SIGN)"))
 	fs.StringVar(&c.SMSTemplate, "sms-template", env("SUNKENSTAR_SMS_TEMPLATE", ""), say.F("短信模板的编号，aliyun 留空时用 %s (SUNKENSTAR_SMS_TEMPLATE)", sms.GiftTemplate))
@@ -491,6 +536,9 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	if c.VerifyEmail, err = strconv.ParseBool(strings.TrimSpace(*verify)); err != nil {
 		return nil, say.Errorf("SUNKENSTAR_VERIFY_EMAIL 要填 true 或 false：%q", *verify)
 	}
+	if c.OIDCSignup, err = strconv.ParseBool(strings.TrimSpace(*oidcSignup)); err != nil {
+		return nil, say.Errorf("SUNKENSTAR_OAUTH_OIDC_SIGNUP 要填 true 或 false：%q", *oidcSignup)
+	}
 	c.SMTPSecurity = strings.ToLower(strings.TrimSpace(c.SMTPSecurity))
 	if c.SMTPSecurity == "" {
 		c.SMTPSecurity = AutoSecurity(c.SMTPPort)
@@ -521,7 +569,8 @@ func Load(args []string, extra ...func(*flag.FlagSet)) (*Config, error) {
 	if _, err := c.Mailer(); err != nil {
 		return nil, err
 	}
-	for _, p := range []*string{&c.OAuthQQID, &c.OAuthQQSecret, &c.OAuthWeChatID, &c.OAuthWeChatSecret, &c.OAuthGitHubID, &c.OAuthGitHubSecret, &c.OAuthGoogleID, &c.OAuthGoogleSecret, &c.OAuthDiscordID, &c.OAuthDiscordSecret, &c.TurnstileSiteKey, &c.TurnstileSecret,
+	for _, p := range []*string{&c.OAuthQQID, &c.OAuthQQSecret, &c.OAuthWeChatID, &c.OAuthWeChatSecret, &c.OAuthGitHubID, &c.OAuthGitHubSecret, &c.OAuthGoogleID, &c.OAuthGoogleSecret, &c.OAuthDiscordID, &c.OAuthDiscordSecret,
+		&c.OIDCURL, &c.OIDCID, &c.OIDCSecret, &c.OIDCName, &c.TurnstileSiteKey, &c.TurnstileSecret,
 		&c.AIProvider, &c.AIURL, &c.AIKey, &c.AIModel, &c.SMSProvider, &c.SMSKeyID, &c.SMSKeySecret, &c.SMSSign, &c.SMSTemplate, &c.SMSAppID, &c.SMSParams,
 		&c.S3AccessKey, &c.S3SecretKey, &c.BackupS3AccessKey, &c.BackupS3SecretKey} {
 		*p = strings.TrimSpace(*p)
@@ -606,6 +655,7 @@ func (c *Config) applyFile(fs *flag.FlagSet, known map[string]bool, path string)
 		"SUNKENSTAR_OAUTH_GITHUB_SECRET":         &c.OAuthGitHubSecret,
 		"SUNKENSTAR_OAUTH_GOOGLE_SECRET":         &c.OAuthGoogleSecret,
 		"SUNKENSTAR_OAUTH_DISCORD_SECRET":        &c.OAuthDiscordSecret,
+		"SUNKENSTAR_OAUTH_OIDC_SECRET":           &c.OIDCSecret,
 		"SUNKENSTAR_AI_KEY":                      &c.AIKey,
 		"SUNKENSTAR_SMS_KEY_ID":                  &c.SMSKeyID,
 		"SUNKENSTAR_SMS_KEY_SECRET":              &c.SMSKeySecret,

@@ -61,7 +61,7 @@ func (s *Service) Register(ctx context.Context, username, email, password, invit
 	}
 	var u *ent.User
 	err = s.tx(ctx, func(tx *ent.Tx) error {
-		u, err = s.newUser(ctx, tx, username, email, hash, false, invite)
+		u, err = s.newUser(ctx, tx, username, email, hash, false, invite, false)
 		return err
 	})
 	return u, err
@@ -70,7 +70,7 @@ func (s *Service) Register(ctx context.Context, username, email, password, invit
 // newUser 在事务里建用户，username 和 email 要先检查过格式。第一个用户是管理员。
 // hash 为空表示没有密码（用第三方账号注册）。emailOK 表示邮箱已经确认过（第三方网站验证过的邮箱）；
 // 否则要求验证邮箱时（见 Service.VerifyEmail），除了第一个用户，新账号要先验证邮箱才能发帖。
-func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash string, emailOK bool, invite string) (*ent.User, error) {
+func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash string, emailOK bool, invite string, open bool) (*ent.User, error) {
 	if err := freeName(ctx, tx, username, email); err != nil {
 		return nil, err
 	}
@@ -87,7 +87,7 @@ func (s *Service) newUser(ctx context.Context, tx *ent.Tx, username, email, hash
 			return nil, err
 		}
 	}
-	inviteID, err := s.registerGate(ctx, tx, n, invite)
+	inviteID, err := s.registerGate(ctx, tx, n, invite, open)
 	if err != nil {
 		return nil, err
 	}

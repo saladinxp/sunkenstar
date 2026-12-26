@@ -622,7 +622,7 @@ func TestPhoneAdmin(t *testing.T) {
 	}
 }
 
-// TestPhoneTexts 看每句带第三方网站名的话都有手机号的说法（providerText 里在键后面加 _phone）。
+// TestPhoneTexts 看每句带第三方网站名的话都有手机号和统一登录的说法（providerText 里在键后面加 _phone、_oidc）。
 func TestPhoneTexts(t *testing.T) {
 	src, err := os.ReadFile("../i18n/messages.go")
 	if err != nil {
@@ -640,13 +640,17 @@ func TestPhoneTexts(t *testing.T) {
 			keys[m[1]] = true
 		}
 	}
-	delete(keys, "oauth.email_from") // 手机号没有邮箱
-	if len(keys) < 9 {
+	if len(keys) < 10 {
 		t.Fatalf("只找到 %v", keys)
 	}
 	for k := range keys {
-		if n := strings.Count(string(src), `"`+k+`_phone"`); n != 2 {
-			t.Errorf("%s_phone 有 %d 处，要中英文各一处", k, n)
+		for _, as := range []string{"_phone", "_oidc"} {
+			if k == "oauth.email_from" && as == "_phone" {
+				continue // 手机号没有邮箱
+			}
+			if n := strings.Count(string(src), `"`+k+as+`"`); n != 2 {
+				t.Errorf("%s%s 有 %d 处，要中英文各一处", k, as, n)
+			}
 		}
 	}
 }

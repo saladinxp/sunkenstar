@@ -59,6 +59,12 @@ func OAuthKeys(provider string) []string {
 	return []string{k + "_ID", k + "_SECRET"}
 }
 
+// OIDCKeys 是统一登录的几项。
+var OIDCKeys = []string{
+	"SUNKENSTAR_OAUTH_OIDC_URL", "SUNKENSTAR_OAUTH_OIDC_ID", "SUNKENSTAR_OAUTH_OIDC_SECRET",
+	"SUNKENSTAR_OAUTH_OIDC_NAME", "SUNKENSTAR_OAUTH_OIDC_SIGNUP",
+}
+
 // liveField 是能在后台改的一项：怎么读、怎么改、默认是什么。写进配置文件时，和默认一样的不写。
 type liveField struct {
 	get func(*Config) string
@@ -143,6 +149,11 @@ var liveFields = map[string]liveField{
 	"SUNKENSTAR_OAUTH_GOOGLE_SECRET":  liveText(func(c *Config) *string { return &c.OAuthGoogleSecret }, ""),
 	"SUNKENSTAR_OAUTH_DISCORD_ID":     liveText(func(c *Config) *string { return &c.OAuthDiscordID }, ""),
 	"SUNKENSTAR_OAUTH_DISCORD_SECRET": liveText(func(c *Config) *string { return &c.OAuthDiscordSecret }, ""),
+	"SUNKENSTAR_OAUTH_OIDC_URL":       liveText(func(c *Config) *string { return &c.OIDCURL }, ""),
+	"SUNKENSTAR_OAUTH_OIDC_ID":        liveText(func(c *Config) *string { return &c.OIDCID }, ""),
+	"SUNKENSTAR_OAUTH_OIDC_SECRET":    liveText(func(c *Config) *string { return &c.OIDCSecret }, ""),
+	"SUNKENSTAR_OAUTH_OIDC_NAME":      liveText(func(c *Config) *string { return &c.OIDCName }, ""),
+	"SUNKENSTAR_OAUTH_OIDC_SIGNUP":    liveBool(func(c *Config) *bool { return &c.OIDCSignup }, "false"),
 
 	"SUNKENSTAR_SMS_PROVIDER":   liveText(func(c *Config) *string { return &c.SMSProvider }, ""),
 	"SUNKENSTAR_SMS_KEY_ID":     liveText(func(c *Config) *string { return &c.SMSKeyID }, ""),

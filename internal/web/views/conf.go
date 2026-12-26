@@ -56,6 +56,14 @@ func oauthNames(provider string) (id, secret string) {
 	return "Client ID", "Client secret"
 }
 
+// oidcURLHint 是统一登录的地址下面的说明，开着时多说一句换一家会怎样。
+func oidcURLHint(ctx context.Context, o OAuthStatus) string {
+	if o.On {
+		return i18n.T(ctx, "oidc.url_hint") + i18n.T(ctx, "oidc.url_move")
+	}
+	return i18n.T(ctx, "oidc.url_hint")
+}
+
 // oauthConsole 是去哪里建应用。
 var oauthConsole = map[string]string{
 	forum.QQ:      "https://connect.qq.com/manage.html",
@@ -63,6 +71,15 @@ var oauthConsole = map[string]string{
 	forum.GitHub:  "https://github.com/settings/developers",
 	forum.Google:  "https://console.cloud.google.com/apis/credentials",
 	forum.Discord: "https://discord.com/developers/applications",
+}
+
+// oidcGuide 是各家统一登录的地址长什么样。
+var oidcGuide = [][2]string{
+	{"Keycloak", "https://sso.example.com/realms/<realm>"},
+	{"Authentik", "https://sso.example.com/application/o/<slug>/"},
+	{"Casdoor", "https://sso.example.com"},
+	{"Zitadel", "https://sso.example.com"},
+	{"Microsoft Entra ID", "https://login.microsoftonline.com/<tenant-id>/v2.0"},
 }
 
 func smsProviders() []string { return sms.Providers }

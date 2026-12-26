@@ -307,6 +307,10 @@ templ registerClosed(d AuthData) {
 		if d.Invite != "" {
 			<p class="hint">{ i18n.T(ctx, "reg.closed_invite") }</p>
 		}
+		if len(d.OAuth) > 0 {
+			<p class="hint">{ i18n.T(ctx, "reg.closed_oidc", ProviderLabel(ctx, forum.OIDC)) }</p>
+			@oauthButtons(d.OAuth, "oauth.login")
+		}
 		<a class="btn btn-primary btn-block" href={ loginURL(d.Next) }>{ i18n.T(ctx, "nav.login") }</a>
 	</div>
 }

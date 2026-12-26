@@ -17,11 +17,13 @@ import (
 	"sunkenstar/internal/config"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/oidc"
 	"sunkenstar/internal/say"
 	"sunkenstar/internal/web/views"
 )
 
-// 用第三方账号（QQ、微信、GitHub、Google、Discord）登录，OAuth 2.0 授权码流程加 PKCE（QQ 和微信没有 PKCE，见 oauth_cn.go）：
+// 用第三方账号（QQ、微信、GitHub、Google、Discord，和站长自己的统一登录）登录，OAuth 2.0 授权码流程加 PKCE
+// （QQ 和微信没有 PKCE，见 oauth_cn.go；统一登录走 OpenID Connect，见 internal/oidc）：
 //
 //  1. GET /oauth/{provider}：出一个随机的 state 和 PKCE 的 code_verifier，记在内存里，
 //     用 Cookie 对上这个浏览器，然后跳到对方网站；
@@ -49,11 +51,15 @@ type oauthProvider struct {
 	openIDURL string // QQ：读 openid 的接口
 	emailsURL string // GitHub：读邮箱列表的接口（用户信息里的邮箱可能不公开）
 	extra     []oauth2.AuthCodeOption
+	oidc      *oidc.Client // 统一登录只有这一样，上面的几项都从对方那里读
 }
 
 // newOAuthProviders 按配置建第三方登录。
 func newOAuthProviders(cfg *config.Config) map[string]*oauthProvider {
 	out := map[string]*oauthProvider{}
+	if x, err := cfg.OIDC(); err == nil && x != nil { // 配置读进来的时候检查过，不会出错
+		out[forum.OIDC] = &oauthProvider{name: forum.OIDC, oidc: oidc.New(*x, userAgent)}
+	}
 	for _, a := range cfg.OAuthApps() {
 		p := &oauthProvider{name: a.Provider, conf: &oauth2.Config{
 			ClientID:     a.ID,
@@ -95,25 +101,59 @@ func newOAuthProviders(cfg *config.Config) map[string]*oauthProvider {
 	return out
 }
 
-// oauthButtons 是登录页、注册页上的第三方登录按钮，配好了短信时最前面是手机号。
+// oauthButtons 是登录页、注册页上的第三方登录按钮：最前面是站长自己的统一登录，再是手机号，再是别的网站。
 func (s *Server) oauthButtons(next string) []views.OAuthButton {
-	var out []views.OAuthButton
-	if s.ext().sms != nil {
+	x := s.ext()
+	out := oidcButton(x, next)
+	if x.sms != nil {
 		out = append(out, views.OAuthButton{Provider: forum.Phone, URL: views.PhonePath(false) + "?next=" + url.QueryEscape(next)})
 	}
 	for _, name := range forum.Providers {
-		if s.ext().oauth[name] != nil {
-			out = append(out, views.OAuthButton{Provider: name, URL: "/oauth/" + name + "?next=" + url.QueryEscape(next)})
+		if name != forum.OIDC && x.oauth[name] != nil {
+			out = append(out, oauthButton(name, next))
 		}
 	}
 	return out
+}
+
+func oauthButton(name, next string) views.OAuthButton {
+	return views.OAuthButton{Provider: name, URL: "/oauth/" + name + "?next=" + url.QueryEscape(next)}
+}
+
+// oidcButton 是统一登录的按钮，没接的时候是空的。
+func oidcButton(x *external, next string) []views.OAuthButton {
+	if x.oauth[forum.OIDC] == nil {
+		return nil
+	}
+	return []views.OAuthButton{oauthButton(forum.OIDC, next)}
+}
+
+// registerButtons 是注册页上的按钮。关闭了注册时一般没有，站长让统一登录的人照样能进的话只有它。
+func (s *Server) registerButtons(mode string, first bool, next string) []views.OAuthButton {
+	switch {
+	case first || mode != forum.RegisterClosed:
+		return s.oauthButtons(next)
+	case s.openSignup(forum.OIDC):
+		return oidcButton(s.ext(), next)
+	}
+	return nil
+}
+
+// openSignup 说明用这一家第一次来的人，不开放注册也能进。只有统一登录能打开：那边的账号是站长自己发的。
+func (s *Server) openSignup(provider string) bool {
+	return provider == forum.OIDC && s.ext().cfg.OIDCSignup
 }
 
 // oauthStatus 是管理页上第三方登录的状态。
 func (s *Server) oauthStatus() []views.OAuthStatus {
 	var out []views.OAuthStatus
 	for _, name := range forum.Providers {
-		o := views.OAuthStatus{Provider: name, On: s.ext().oauth[name] != nil, Form: s.oauthForm(name)}
+		o := views.OAuthStatus{Provider: name, On: s.ext().oauth[name] != nil}
+		if name == forum.OIDC {
+			o.Form = s.oidcForm()
+		} else {
+			o.Form = s.oauthForm(name)
+		}
 		if s.baseURL() != "" {
 			o.Callback = s.ext().cfg.OAuthCallback(name)
 			if u, err := url.Parse(s.baseURL()); err == nil && name == forum.WeChat {
@@ -227,6 +267,9 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cer := &ceremony{kind: "oauth", provider: p.name, verifier: oauth2.GenerateVerifier(), next: next, exp: time.Now().Add(oauthTTL)}
+	if p.oidc != nil {
+		cer.nonce = oauth2.GenerateVerifier() // 也是一串随机的字符
+	}
 	if u != nil {
 		cer.userID = u.ID
 	}
@@ -240,6 +283,15 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	var to string
 	switch p.name {
+	case forum.OIDC:
+		var err error
+		if to, err = p.oidc.AuthURL(r.Context(), state, cer.nonce, cer.verifier); err != nil {
+			s.log.Warn("第三方登录失败", "provider", p.name, "err", err)
+			s.cer.take(state)
+			s.setOAuthCookie(w, r, "", 0)
+			oauthBack(w, r, u != nil, next, "failed")
+			return
+		}
 	case forum.QQ:
 		to = p.conf.AuthCodeURL(state) // 是不是手机 QQ 自己认得出来，不用带 display
 	case forum.WeChat:
@@ -293,7 +345,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request) {
 		oauthBack(w, r, link, cer.next, "cancelled")
 		return
 	}
-	in, suggest, err := s.oauthIdentity(ctx, p, q.Get("code"), cer.verifier)
+	in, suggest, err := s.oauthIdentity(ctx, p, q.Get("code"), cer)
 	if err != nil {
 		s.log.Warn("第三方登录失败", "provider", p.name, "err", err)
 		oauthBack(w, r, link, cer.next, "failed")
@@ -346,11 +398,11 @@ func (s *Server) finishIdentity(w http.ResponseWriter, r *http.Request, cer *cer
 		d := views.AuthData{Next: cer.next, Banned: banned, Passkey: s.webAuthn(r) != nil, OAuth: s.oauthButtons(cer.next)}
 		s.render(w, r, http.StatusForbidden, views.LoginPage(s.authPage(r, i18n.T(ctx, "auth.login_heading")), d))
 	case errors.Is(err, forum.ErrNoIdentity):
-		// 关闭了注册：没绑定过的第三方账号进不来，已经绑定的照常登录（上面那条）。
+		// 关闭了注册：没绑定过的第三方账号进不来（站长给统一登录开了口子的除外），已经绑定的照常登录（上面那条）。
 		if mode, err := s.svc.RegisterMode(ctx); err != nil {
 			s.serverError(w, r, err)
 			return
-		} else if mode == forum.RegisterClosed {
+		} else if mode == forum.RegisterClosed && !s.openSignup(in.Provider) {
 			fail(false, cer.next, "closed")
 			return
 		}
@@ -381,19 +433,21 @@ func (s *Server) finishIdentity(w http.ResponseWriter, r *http.Request, cer *cer
 }
 
 // oauthIdentity 用授权码换访问令牌，再读出对方网站上的用户。suggest 是推荐用户名用的名字。
-func (s *Server) oauthIdentity(ctx context.Context, p *oauthProvider, code, verifier string) (in forum.Identity, suggest string, err error) {
+func (s *Server) oauthIdentity(ctx context.Context, p *oauthProvider, code string, cer *ceremony) (in forum.Identity, suggest string, err error) {
 	if code == "" {
 		return in, "", say.New("没有授权码")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	switch p.name {
+	case forum.OIDC:
+		in, suggest, err = s.oidcIdentity(ctx, p, code, cer)
 	case forum.QQ:
 		in, suggest, err = s.qqIdentity(ctx, p, code)
 	case forum.WeChat:
 		in, suggest, err = s.wechatIdentity(ctx, p, code)
 	default:
-		in, suggest, err = s.oauth2Identity(ctx, p, code, verifier)
+		in, suggest, err = s.oauth2Identity(ctx, p, code, cer.verifier)
 	}
 	if err != nil {
 		return in, "", err
@@ -402,6 +456,30 @@ func (s *Server) oauthIdentity(ctx context.Context, p *oauthProvider, code, veri
 		return in, "", say.New("对方没有返回用户 ID")
 	}
 	in.Normalize()
+	return in, suggest, nil
+}
+
+// oidcIdentity 是站长自己的统一登录。
+func (s *Server) oidcIdentity(ctx context.Context, p *oauthProvider, code string, cer *ceremony) (in forum.Identity, suggest string, err error) {
+	u, err := p.oidc.Finish(ctx, code, cer.nonce, cer.verifier)
+	if err != nil {
+		return in, "", err
+	}
+	if u.InfoErr != nil {
+		s.log.Warn("读统一登录的用户信息失败", "err", u.InfoErr)
+	}
+	in = forum.Identity{Provider: p.name, Subject: forum.OIDCSubject(p.oidc.Issuer, u.Subject), Email: u.Email, EmailOK: u.EmailOK}
+	for _, v := range []string{u.Username, u.Email, u.Name, u.Subject} { // 有的只给一个 ID，也得有个能认出来的
+		if in.Login == "" {
+			in.Login = v
+		}
+	}
+	// 登录名有的是邮箱的样子（Microsoft Entra），推荐用户名时只要前半截。
+	for _, v := range []string{u.Username, u.Name, u.Email} {
+		if suggest == "" {
+			suggest, _, _ = strings.Cut(v, "@")
+		}
+	}
 	return in, suggest, nil
 }
 
@@ -526,7 +604,7 @@ func (s *Server) renderSignup(w http.ResponseWriter, r *http.Request, status int
 		s.serverError(w, r, err)
 		return
 	}
-	d.NeedInvite = mode == forum.RegisterInvite
+	d.NeedInvite = mode == forum.RegisterInvite && !s.openSignup(cer.provider)
 	if in.EmailOK {
 		d.Email = in.Email
 	} else {
@@ -571,11 +649,15 @@ func (s *Server) oauthSignup(w http.ResponseWriter, r *http.Request) {
 		s.renderSignup(w, r, http.StatusTooManyRequests, cer, username, email, invite, map[string]string{"form": "err.rate_limited"})
 		return
 	}
-	if s.regsFull(r) {
+	// 同一个公司、学校的人往往是同一个 IP，站长开了口子的就不按 IP 数。
+	open := s.openSignup(cer.provider)
+	if !open && s.regsFull(r) {
 		s.renderSignup(w, r, http.StatusTooManyRequests, cer, username, email, invite, map[string]string{"form": "err.reg_ip"})
 		return
 	}
-	u, err := s.svc.RegisterIdentity(ctx, *cer.ident, username, email, invite)
+	in := *cer.ident
+	in.Open = open // 按现在的设置算：填表的时候站长可能关了
+	u, err := s.svc.RegisterIdentity(ctx, in, username, email, invite)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
 		if fe["form"] == "err.register_closed" {

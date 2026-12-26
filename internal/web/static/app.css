@@ -4541,6 +4541,7 @@ a.post-edited:hover { color: var(--accent); }
 .reg-closed-title { margin: 0 0 6px; font-size: 16px; font-weight: 650; }
 .reg-closed-text { max-width: 34ch; margin: 0 auto 18px; color: var(--ink-2); font-size: 13.5px; line-height: 1.7; }
 .reg-closed .hint { margin: -10px 0 16px; }
+.reg-closed .oauth-btns { margin-bottom: 10px; }
 
 @media (max-width: 760px) {
   .inv-mode-list { grid-template-columns: 1fr; }
@@ -5005,6 +5006,7 @@ input.tf-code::placeholder { letter-spacing: .12em; }
 .s3-guide .table { font-size: 12.5px; }
 .s3-guide code { font: 12px/1.5 var(--mono); }
 .s3-who { white-space: nowrap; }
+.oidc-guide code { overflow-wrap: anywhere; } /* 两列的表，手机上地址折行就放得下 */
 /* 只显示选中的那一种要填的；太旧的浏览器不认 :has，每一项都显示，服务器只看用得上的 */
 .mail-presets:has([value="local"]:checked) .mail-tip[data-p="local"],
 .mail-presets:has([value="s3"]:checked) .mail-tip[data-p="s3"],

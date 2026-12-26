@@ -1451,6 +1451,7 @@ type OAuthRow struct {
 	Provider string
 	Enabled  bool          // 站点配着这个网站的登录（没配了只能解绑）
 	Linked   *ent.Identity // 绑定的账号，没绑时为 nil
+	Moved    bool          // 统一登录：绑的是站长以前接的那一家，现在登不进来，要重新绑
 }
 
 // OAuthSignupData 是用第三方账号注册的页面。
@@ -1467,9 +1468,24 @@ type OAuthSignupData struct {
 	Invite     string // 从邀请链接带来的，或者填过的
 }
 
-// ProviderLabel 是第三方网站的名字（品牌名，只有微信在英文界面里叫 WeChat）。
+type oidcKey struct{}
+
+// WithOIDC 在渲染前放进统一登录叫什么（站长起的，按钮上写的就是它）。
+func WithOIDC(ctx context.Context, name string) context.Context {
+	if name == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, oidcKey{}, name)
+}
+
+// ProviderLabel 是第三方网站的名字（品牌名，只有微信在英文界面里叫 WeChat）。统一登录是站长起的名字，没起就写"统一登录"。
 func ProviderLabel(ctx context.Context, p string) string {
 	switch p {
+	case forum.OIDC:
+		if name, ok := ctx.Value(oidcKey{}).(string); ok {
+			return name
+		}
+		return i18n.T(ctx, "oauth.oidc")
 	case forum.QQ:
 		return "QQ"
 	case forum.WeChat:
@@ -1488,10 +1504,14 @@ func ProviderLabel(ctx context.Context, p string) string {
 
 // providerText 是带着网站名的一句话，网站名是第一个参数。
 // 中文文案里网站名两边留着空格（"用 GitHub 登录"），名字是汉字时去掉（"用微信登录"）。
-// 手机号不是网站，套不进这些句子，用键后面加 _phone 的另一句。
+// 手机号不是网站，套不进这些句子，用键后面加 _phone 的另一句。统一登录的名字是站长起的（"公司账号"、"统一认证"），
+// 也套不进去（"用统一登录登录"、"绑定公司账号账号"），用加 _oidc 的另一句，名字放在引号里。
 func providerText(ctx context.Context, key, provider string, args ...any) string {
 	if provider == forum.Phone {
 		return i18n.T(ctx, key+"_phone", args...)
+	}
+	if provider == forum.OIDC {
+		return i18n.T(ctx, key+"_oidc", append([]any{ProviderLabel(ctx, provider)}, args...)...)
 	}
 	const mark = "\x00"
 	out := i18n.T(ctx, key, append([]any{mark}, args...)...)

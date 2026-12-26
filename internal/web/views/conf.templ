@@ -1,7 +1,9 @@
 package views
 
 import (
+	"strconv"
 	"sunkenstar/internal/config"
+	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"time"
 )
@@ -82,7 +84,11 @@ templ oauthPanel(d SigninData) {
 		} else {
 			<div class="card conf-list">
 				for _, o := range d.OAuth {
-					@oauthSite(o)
+					if o.Provider == forum.OIDC {
+						@oidcSite(o)
+					} else {
+						@oauthSite(o)
+					}
 				}
 			</div>
 			<p class="hint conf-note">{ i18n.T(ctx, "oauth.off_note") }</p>
@@ -90,28 +96,95 @@ templ oauthPanel(d SigninData) {
 	</section>
 }
 
+// oauthHead 是一个网站收起来时的那一行。
+templ oauthHead(o OAuthStatus, name string) {
+	<summary>
+		<span class={ "mail-status", templ.KV("mail-off", !o.On) }>
+			<span class="mail-dot" aria-hidden="true"></span>
+			<b>{ name }</b>
+			if o.On {
+				<span>{ i18n.T(ctx, "admin.oauth_on") }</span>
+			} else {
+				<span>{ i18n.T(ctx, "admin.check_off") }</span>
+			}
+		</span>
+		<span class="conf-set">{ i18n.T(ctx, "conf.set") }</span>
+	</summary>
+}
+
+// oauthLocked 是用环境变量设的，这里改不了，只给回调地址。
+templ oauthLocked(o OAuthStatus) {
+	<div class="callout">
+		<p>{ i18n.T(ctx, "conf.locked", o.Form.Locked) }</p>
+		<p>
+			{ i18n.T(ctx, "oauth.step2", i18n.T(ctx, o.callbackKey())) }
+			<code class="conf-copy">{ o.Callback }</code>
+		</p>
+	</div>
+}
+
+// oidcSite 是站长自己的统一登录（OpenID Connect）。
+templ oidcSite(o OAuthStatus) {
+	<details class="conf-item" id="oauth-oidc" name="oauth" open?={ o.Form.broken() }>
+		@oauthHead(o, i18n.T(ctx, "oidc.heading"))
+		if o.Form.Locked != "" {
+			@oauthLocked(o)
+		} else {
+			<form method="post" action="/admin/signin/oauth/oidc#oauth-oidc" class="conf-form" data-once autocomplete="off">
+				@confTop(o.Form)
+				<p class="hint">{ i18n.T(ctx, "oidc.intro") }</p>
+				<ol class="conf-steps">
+					<li>{ i18n.T(ctx, "oidc.step1") }</li>
+					<li>
+						{ i18n.T(ctx, "oauth.step2", i18n.T(ctx, o.callbackKey())) }
+						<code class="conf-copy">{ o.Callback }</code>
+					</li>
+					<li>{ i18n.T(ctx, "oidc.step3") }</li>
+				</ol>
+				@confText(o.Form, "oa-oidc", "url", i18n.T(ctx, "oidc.url"), oidcURLHint(ctx, o), "https://")
+				@oidcGuideTable()
+				<div class="mail-login">
+					@confText(o.Form, "oa-oidc", "id", "Client ID", "", "")
+					@confSecret(o.Form, "oa-oidc", "secret", "Client secret", "")
+				</div>
+				@field("oa-oidc-name", i18n.T(ctx, "oidc.name"), i18n.T(ctx, "oidc.name_hint", config.MaxOIDCName), errText(ctx, o.Form.Errors, "name")) {
+					<input id="oa-oidc-name" name="name" type="text" value={ o.Form.V["name"] } maxlength={ strconv.Itoa(config.MaxOIDCName) } placeholder={ i18n.T(ctx, "oauth.oidc") } autocomplete="off"/>
+				}
+				<div class="field">
+					<label class="check conf-check"><input type="checkbox" name="signup" value="1" checked?={ o.Form.V["signup"] == "1" }/> { i18n.T(ctx, "oidc.signup") }</label>
+					<p class="hint">{ i18n.T(ctx, "oidc.signup_hint") }</p>
+				</div>
+				@confFail(o.Form)
+				@confButtons(o.Form, "/admin/signin/oauth/oidc/off", i18n.T(ctx, "oidc.try_hint"), true)
+			</form>
+		}
+	</details>
+}
+
+// oidcGuideTable 是各家的地址怎么写。
+templ oidcGuideTable() {
+	<details class="tf-more s3-guide oidc-guide">
+		<summary>{ i18n.T(ctx, "oidc.guide") }</summary>
+		<div class="table-wrap">
+			<table class="table">
+				<tbody>
+					for _, g := range oidcGuide {
+						<tr>
+							<td class="s3-who">{ g[0] }</td>
+							<td><code>{ g[1] }</code></td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</details>
+}
+
 templ oauthSite(o OAuthStatus) {
 	<details class="conf-item" id={ "oauth-" + o.Provider } name="oauth" open?={ o.Form.broken() }>
-		<summary>
-			<span class={ "mail-status", templ.KV("mail-off", !o.On) }>
-				<span class="mail-dot" aria-hidden="true"></span>
-				<b>{ ProviderLabel(ctx, o.Provider) }</b>
-				if o.On {
-					<span>{ i18n.T(ctx, "admin.oauth_on") }</span>
-				} else {
-					<span>{ i18n.T(ctx, "admin.check_off") }</span>
-				}
-			</span>
-			<span class="conf-set">{ i18n.T(ctx, "conf.set") }</span>
-		</summary>
+		@oauthHead(o, ProviderLabel(ctx, o.Provider))
 		if o.Form.Locked != "" {
-			<div class="callout">
-				<p>{ i18n.T(ctx, "conf.locked", o.Form.Locked) }</p>
-				<p>
-					{ i18n.T(ctx, "oauth.step2", i18n.T(ctx, o.callbackKey())) }
-					<code class="conf-copy">{ o.Callback }</code>
-				</p>
-			</div>
+			@oauthLocked(o)
 		} else {
 			<form method="post" action={ templ.SafeURL("/admin/signin/oauth/" + o.Provider + "#oauth-" + o.Provider) } class="conf-form" autocomplete="off">
 				@confTop(o.Form)

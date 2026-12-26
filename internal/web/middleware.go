@@ -215,12 +215,14 @@ func withClientInfo(proxies []netip.Prefix, always func() bool, next http.Handle
 	})
 }
 
-// withLang 选择界面语言，顺便放进渲染时要用的图床地址（见 views/media.go）和会员叫什么（见 views/vip.go）。
+// withLang 选择界面语言，顺便放进渲染时要用的图床地址（见 views/media.go）、会员叫什么（见 views/vip.go）
+// 和统一登录叫什么（见 views/page.go 的 ProviderLabel）。
 func (s *Server) withLang(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := i18n.WithLang(r.Context(), i18n.Detect(r, s.ext().cfg.Lang))
 		ctx = views.WithImageHosts(ctx, func() map[string]bool { return s.imageHosts(r.Context()) })
 		ctx = views.WithVIP(ctx, s.vipLook)
+		ctx = views.WithOIDC(ctx, s.ext().cfg.OIDCName)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

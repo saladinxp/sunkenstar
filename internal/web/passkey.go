@@ -54,6 +54,7 @@ type ceremony struct {
 
 	provider string          // 第三方网站
 	verifier string          // PKCE 的 code_verifier
+	nonce    string          // 统一登录：ID Token 里要带着它，证明是这一次登录的
 	ident    *forum.Identity // 注册时：对方网站给的用户信息
 
 	secret string // 两步验证：给他扫的密钥，还没存
@@ -432,6 +433,9 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 		for _, id := range ids {
 			if id.Provider == name {
 				row.Linked = id
+				if x, err := s.ext().cfg.OIDC(); name == forum.OIDC && err == nil && x != nil {
+					row.Moved = forum.OIDCMoved(id.Subject, x.Issuer)
+				}
 			}
 		}
 		if row.Enabled || row.Linked != nil {
