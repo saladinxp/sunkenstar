@@ -94,11 +94,15 @@ func TestEvents(t *testing.T) {
 			t.Fatalf("自己回自己只有新回复事件：%+v", ev)
 		}
 
-		// 楼中楼：只刷新被评论的人的铃铛，不算新楼层。
-		if _, err := s.AddComment(ctx, mochi, f2.ID, "同意", 0); err != nil {
+		// 楼中楼：给 Webhook 说一声，再刷新被评论的人的铃铛，不算新楼层。
+		c, err := s.AddComment(ctx, mochi, f2.ID, "同意", 0)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if ev := take(); len(ev) != 1 || ev[0].Kind != forum.EventNotify || !slices.Equal(ev[0].Users, []int{dog.ID}) {
+		if ev = take(); len(ev) != 2 || ev[0].Kind != forum.EventHook || ev[0].Name != forum.HookComment || ev[0].ID != c.ID {
+			t.Fatalf("应该先说有新楼中楼：%+v", ev)
+		}
+		if ev[1].Kind != forum.EventNotify || !slices.Equal(ev[1].Users, []int{dog.ID}) {
 			t.Fatalf("楼中楼应该只通知 2 楼作者：%+v", ev)
 		}
 
