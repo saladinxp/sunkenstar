@@ -327,7 +327,7 @@ With Docker Compose, [run it in the container](#running-commands). If the old da
 ## API, connected apps, MCP and webhooks
 
 - **API tokens.** Create one in the admin panel and choose what it may do: manage boards, post (replies, images, comments and reactions included), or moderate. It can't reach passwords, bans, site settings or backups. The API reference is on your own forum at `/api/v1`.
-- **Connected apps.** Programs that deal with members, such as a lucky draw or a sync bot, run on their own server and talk to the forum with a key. Members can sign in to them with their forum account (standard OAuth 2.0), and the app can change stardust, give badges, send notifications or mute people, limited to what you tick. Taking stardust, sending notifications and seeing an email address also need the member's consent. There is a runnable sample in [`examples/lucky-draw`](examples/lucky-draw).
+- **Connected apps.** Programs that deal with members, such as a lucky draw or a sync bot, run on their own server and talk to the forum with a key. Members can sign in to them with their forum account (standard OAuth 2.0), and the app can change stardust, give premium days (with a daily limit you set, 0 by default), give badges, send notifications or mute people, limited to what you tick. Taking stardust, sending notifications and seeing an email address also need the member's consent. There is a runnable sample in [`examples/lucky-draw`](examples/lucky-draw).
 - **MCP.** AI tools can connect to `/api/mcp` with the same token. For Claude Code:
 
   ```bash
