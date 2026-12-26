@@ -224,7 +224,7 @@ HTTPServer(("127.0.0.1", 9000), Hook).serve_forever()
 
 ## 接口和 MCP
 
-`GET /api/v1` 是接口说明，直接打开就能看；MCP 在 `/api/mcp`。令牌在后台“API 令牌”里生成，现在只有管理员能生成，能做的是看帖子、查一个人发过什么、发帖、发楼中楼、点表情、建版块、处理帖子。用法见 README 的“API 令牌”一节。
+`GET /api/v1` 是接口说明，直接打开就能看；MCP 在 `/api/mcp`。令牌在后台“API 令牌”里生成，现在只有管理员能生成，能做的是看帖子、查一个人发过什么、发帖、传图片、发楼中楼、点表情、建版块、处理帖子。用法见 README 的“API 令牌”一节。
 
 楼中楼和点表情这样调（外接应用勾了“发帖、回帖”也能用，请求头换成它的密钥）：
 
@@ -240,6 +240,15 @@ curl -X DELETE https://你的论坛/api/v1/posts/34/reactions/like -H "Authoriza
 
 `34` 是楼层编号（`GET /threads/{id}` 返回的 `posts` 里的 `id`），不是第几楼。点表情重发一遍还是点着，不会变成取消；楼中楼重发一遍就是两条，没收到回应时先看一眼有没有发出去。
 
+传图片发的是文件，不是 JSON，放在表单的 `file` 里，或者请求体直接就是图片：
+
+```bash
+curl https://你的论坛/api/v1/images -H "Authorization: Bearer 令牌" -F "file=@photo.jpg"
+# {"url":"https://你的论坛/uploads/2026/12/….jpg","markdown":"![](/uploads/2026/12/….jpg)","width":1920,"height":2560}
+```
+
+写进正文用 `markdown` 那一段，方括号里可以填图片的说明；`url` 给别处用。最大多少 MB 看 `GET /me` 里的 `image_max_mb`，0 是站长关了上传。每个令牌、每个应用 24 小时最多 200 张（满了回 `429 daily_limit`），平均 5 秒一张，能连着传 10 张。同一张图传几遍都是一个地址，没收到回应就再传一遍。
+
 查一个人发过什么，API 令牌和外接应用都行，不用勾权限：
 
 ```bash
@@ -250,7 +259,7 @@ curl "https://你的论坛/api/v1/members/bob/posts?only=threads" -H "Authorizat
 
 返回的 `total` 是一共几条，`pages` 是几页。编号就是别处的 `author_id`；中文名字放在地址里要转码，名字全是数字的前面加 `@`。匿名发的不在里面，也不算进总数。
 
-想加一个接口，在 `internal/web/api_ops.go` 的 `apiOps` 加一项：名字、方法和路径、要什么权限、参数、怎么做。REST 接口、说明和 MCP 工具都从这一项生成。
+想加一个接口，在 `internal/web/api_ops.go` 的 `apiOps` 加一项：名字、方法和路径、要什么权限、参数、怎么做。REST 接口、说明和 MCP 工具都从这一项生成。收文件的加上 `file: true`，照 `internal/web/api_images.go` 写：MCP 的工具收不了文件，要另外给个办法。
 
 ## 外接应用
 
