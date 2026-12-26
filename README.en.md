@@ -48,7 +48,7 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 - A web address on its own line becomes a card with the page's title, description and picture. New sites have this on. Your server connects to the addresses members post, so turn it off (Images and files in the admin panel) if you hide the server's IP behind a CDN.
 - A gallery page puts the pictures from every thread together on a star chart (a night sky in dark mode, ink on paper in light mode), grouped by day, large and small tiles packed edge to edge. It leaves out anonymous threads, restricted boards, spoilers and reply-to-see threads, and members can keep their own pictures out. New sites have this on; sites upgraded from an older version start with it off (Images and files in the admin panel).
 - The forum remembers how far you read in each thread and takes you back there on any device.
-- A visual editor by default, with a Markdown tab beside it. Switching between them loses nothing. Drafts are saved in the browser.
+- A visual editor by default, with a Markdown tab beside it. Switching between them loses nothing. Drafts are saved as you type and follow your account, so you can start a post on your phone and finish it on a computer.
 - Polls, wagers with a virtual currency, dice rolls (`/roll 2d6+3`), random draws among replies, help threads with accepted answers and bounties, spoilers, reply-to-see blocks and anonymous boards.
 - Paste a link from YouTube, Vimeo, Bilibili, TikTok and others to embed the video. The player only loads when someone clicks it.
 - Site-wide search with no database extension to install. It handles Chinese text too.
