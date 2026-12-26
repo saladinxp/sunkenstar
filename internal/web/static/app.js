@@ -1459,6 +1459,7 @@
     var hit = 0;
     f.forEach(function (x) {
       var el = Array.prototype.filter.call(form.elements, function (e) { return draftField(e) && e.name === x[1]; })[x[0]];
+      if (el && form.hasAttribute("data-draft-back")) el._draftKept = true; // 和带回来的一样也是写的
       if (!el || fieldValue(el) === x[2]) return;
       if (isCheck(el)) el.checked = !!x[2]; else el.value = String(x[2]);
       hit++;
