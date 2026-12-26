@@ -74,13 +74,33 @@ func vipLeft(ctx context.Context, t, now time.Time) string {
 	return i18n.T(ctx, "vip.left", n)
 }
 
-// VIPNoteText 是通知页顶上那条提醒，没有要说的时是空的。
-func VIPNoteText(ctx context.Context, u *ent.User) string {
+// VIPNoteText 是通知页顶上那条提醒，没有要说的时是空的。app 是哪个外接应用做的（见 forum.VIPNoteApp）。
+func VIPNoteText(ctx context.Context, u *ent.User, app string) string {
 	if u == nil || u.VipNote == "" {
 		return ""
 	}
 	name, now := VIPName(ctx), time.Now()
-	switch u.VipNote {
+	note := u.VipNote
+	if app == "" && note == forum.VIPByApp {
+		note = forum.VIPGiven // 应用已经删了
+	}
+	switch note {
+	case forum.VIPAppBack:
+		switch {
+		case app == "":
+			return ""
+		case !forum.IsVIP(u, now):
+			return i18n.T(ctx, "vip.note_back_over", app, name)
+		case forum.VIPForever(*u.VipUntil, now):
+			return i18n.T(ctx, "vip.note_back_long", app, name)
+		}
+		return i18n.T(ctx, "vip.note_back", app, name, vipDate(ctx, *u.VipUntil))
+	case forum.VIPByApp:
+		if forum.IsVIP(u, now) && !forum.VIPForever(*u.VipUntil, now) {
+			return i18n.T(ctx, "vip.note_app", app, name, vipDate(ctx, *u.VipUntil))
+		}
+		note = forum.VIPGiven
+		fallthrough
 	case forum.VIPGiven, forum.VIPSoon:
 		// 说的时候已经到期了的（隔了很久才来看），不再说"快到期"。
 		if !forum.IsVIP(u, now) {
@@ -89,9 +109,9 @@ func VIPNoteText(ctx context.Context, u *ent.User) string {
 		if forum.VIPForever(*u.VipUntil, now) {
 			return i18n.T(ctx, "vip.note_given_long", name)
 		}
-		return i18n.T(ctx, "vip.note_"+u.VipNote, name, vipDate(ctx, *u.VipUntil))
+		return i18n.T(ctx, "vip.note_"+note, name, vipDate(ctx, *u.VipUntil))
 	case forum.VIPOver, forum.VIPTaken:
-		return i18n.T(ctx, "vip.note_"+u.VipNote, name)
+		return i18n.T(ctx, "vip.note_"+note, name)
 	}
 	return ""
 }

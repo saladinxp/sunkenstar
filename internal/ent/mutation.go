@@ -13,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
 	"sunkenstar/internal/ent/appnote"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
@@ -98,6 +99,7 @@ const (
 	TypeAppCoin      = "AppCoin"
 	TypeAppGrant     = "AppGrant"
 	TypeAppNote      = "AppNote"
+	TypeAppVIP       = "AppVIP"
 	TypeAttachment   = "Attachment"
 	TypeBlock        = "Block"
 	TypeBoard        = "Board"
@@ -3247,6 +3249,8 @@ type AppMutation struct {
 	scopes        *string
 	coin_cap      *int
 	addcoin_cap   *int
+	vip_cap       *int
+	addvip_cap    *int
 	badges        *string
 	disabled      *bool
 	created_at    *time.Time
@@ -3263,6 +3267,9 @@ type AppMutation struct {
 	coins         map[int]struct{}
 	removedcoins  map[int]struct{}
 	clearedcoins  bool
+	vips          map[int]struct{}
+	removedvips   map[int]struct{}
+	clearedvips   bool
 	notes         map[int]struct{}
 	removednotes  map[int]struct{}
 	clearednotes  bool
@@ -3798,6 +3805,62 @@ func (m *AppMutation) ResetCoinCap() {
 	m.addcoin_cap = nil
 }
 
+// SetVipCap sets the "vip_cap" field.
+func (m *AppMutation) SetVipCap(i int) {
+	m.vip_cap = &i
+	m.addvip_cap = nil
+}
+
+// VipCap returns the value of the "vip_cap" field in the mutation.
+func (m *AppMutation) VipCap() (r int, exists bool) {
+	v := m.vip_cap
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVipCap returns the old "vip_cap" field's value of the App entity.
+// If the App object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppMutation) OldVipCap(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVipCap is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVipCap requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVipCap: %w", err)
+	}
+	return oldValue.VipCap, nil
+}
+
+// AddVipCap adds i to the "vip_cap" field.
+func (m *AppMutation) AddVipCap(i int) {
+	if m.addvip_cap != nil {
+		*m.addvip_cap += i
+	} else {
+		m.addvip_cap = &i
+	}
+}
+
+// AddedVipCap returns the value that was added to the "vip_cap" field in this mutation.
+func (m *AppMutation) AddedVipCap() (r int, exists bool) {
+	v := m.addvip_cap
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetVipCap resets all changes to the "vip_cap" field.
+func (m *AppMutation) ResetVipCap() {
+	m.vip_cap = nil
+	m.addvip_cap = nil
+}
+
 // SetBadges sets the "badges" field.
 func (m *AppMutation) SetBadges(s string) {
 	m.badges = &s
@@ -4153,6 +4216,60 @@ func (m *AppMutation) ResetCoins() {
 	m.removedcoins = nil
 }
 
+// AddVipIDs adds the "vips" edge to the AppVIP entity by ids.
+func (m *AppMutation) AddVipIDs(ids ...int) {
+	if m.vips == nil {
+		m.vips = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.vips[ids[i]] = struct{}{}
+	}
+}
+
+// ClearVips clears the "vips" edge to the AppVIP entity.
+func (m *AppMutation) ClearVips() {
+	m.clearedvips = true
+}
+
+// VipsCleared reports if the "vips" edge to the AppVIP entity was cleared.
+func (m *AppMutation) VipsCleared() bool {
+	return m.clearedvips
+}
+
+// RemoveVipIDs removes the "vips" edge to the AppVIP entity by IDs.
+func (m *AppMutation) RemoveVipIDs(ids ...int) {
+	if m.removedvips == nil {
+		m.removedvips = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.vips, ids[i])
+		m.removedvips[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedVips returns the removed IDs of the "vips" edge to the AppVIP entity.
+func (m *AppMutation) RemovedVipsIDs() (ids []int) {
+	for id := range m.removedvips {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// VipsIDs returns the "vips" edge IDs in the mutation.
+func (m *AppMutation) VipsIDs() (ids []int) {
+	for id := range m.vips {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetVips resets all changes to the "vips" edge.
+func (m *AppMutation) ResetVips() {
+	m.vips = nil
+	m.clearedvips = false
+	m.removedvips = nil
+}
+
 // AddNoteIDs adds the "notes" edge to the AppNote entity by ids.
 func (m *AppMutation) AddNoteIDs(ids ...int) {
 	if m.notes == nil {
@@ -4241,7 +4358,7 @@ func (m *AppMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AppMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 17)
 	if m.user != nil {
 		fields = append(fields, app.FieldUserID)
 	}
@@ -4274,6 +4391,9 @@ func (m *AppMutation) Fields() []string {
 	}
 	if m.coin_cap != nil {
 		fields = append(fields, app.FieldCoinCap)
+	}
+	if m.vip_cap != nil {
+		fields = append(fields, app.FieldVipCap)
 	}
 	if m.badges != nil {
 		fields = append(fields, app.FieldBadges)
@@ -4320,6 +4440,8 @@ func (m *AppMutation) Field(name string) (ent.Value, bool) {
 		return m.Scopes()
 	case app.FieldCoinCap:
 		return m.CoinCap()
+	case app.FieldVipCap:
+		return m.VipCap()
 	case app.FieldBadges:
 		return m.Badges()
 	case app.FieldDisabled:
@@ -4361,6 +4483,8 @@ func (m *AppMutation) OldField(ctx context.Context, name string) (ent.Value, err
 		return m.OldScopes(ctx)
 	case app.FieldCoinCap:
 		return m.OldCoinCap(ctx)
+	case app.FieldVipCap:
+		return m.OldVipCap(ctx)
 	case app.FieldBadges:
 		return m.OldBadges(ctx)
 	case app.FieldDisabled:
@@ -4457,6 +4581,13 @@ func (m *AppMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCoinCap(v)
 		return nil
+	case app.FieldVipCap:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVipCap(v)
+		return nil
 	case app.FieldBadges:
 		v, ok := value.(string)
 		if !ok {
@@ -4503,6 +4634,9 @@ func (m *AppMutation) AddedFields() []string {
 	if m.addcoin_cap != nil {
 		fields = append(fields, app.FieldCoinCap)
 	}
+	if m.addvip_cap != nil {
+		fields = append(fields, app.FieldVipCap)
+	}
 	return fields
 }
 
@@ -4513,6 +4647,8 @@ func (m *AppMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case app.FieldCoinCap:
 		return m.AddedCoinCap()
+	case app.FieldVipCap:
+		return m.AddedVipCap()
 	}
 	return nil, false
 }
@@ -4528,6 +4664,13 @@ func (m *AppMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddCoinCap(v)
+		return nil
+	case app.FieldVipCap:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddVipCap(v)
 		return nil
 	}
 	return fmt.Errorf("unknown App numeric field %s", name)
@@ -4604,6 +4747,9 @@ func (m *AppMutation) ResetField(name string) error {
 	case app.FieldCoinCap:
 		m.ResetCoinCap()
 		return nil
+	case app.FieldVipCap:
+		m.ResetVipCap()
+		return nil
 	case app.FieldBadges:
 		m.ResetBadges()
 		return nil
@@ -4625,7 +4771,7 @@ func (m *AppMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AppMutation) AddedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.user != nil {
 		edges = append(edges, app.EdgeUser)
 	}
@@ -4637,6 +4783,9 @@ func (m *AppMutation) AddedEdges() []string {
 	}
 	if m.coins != nil {
 		edges = append(edges, app.EdgeCoins)
+	}
+	if m.vips != nil {
+		edges = append(edges, app.EdgeVips)
 	}
 	if m.notes != nil {
 		edges = append(edges, app.EdgeNotes)
@@ -4668,6 +4817,12 @@ func (m *AppMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case app.EdgeVips:
+		ids := make([]ent.Value, 0, len(m.vips))
+		for id := range m.vips {
+			ids = append(ids, id)
+		}
+		return ids
 	case app.EdgeNotes:
 		ids := make([]ent.Value, 0, len(m.notes))
 		for id := range m.notes {
@@ -4680,12 +4835,15 @@ func (m *AppMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AppMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.removedgrants != nil {
 		edges = append(edges, app.EdgeGrants)
 	}
 	if m.removedcoins != nil {
 		edges = append(edges, app.EdgeCoins)
+	}
+	if m.removedvips != nil {
+		edges = append(edges, app.EdgeVips)
 	}
 	if m.removednotes != nil {
 		edges = append(edges, app.EdgeNotes)
@@ -4709,6 +4867,12 @@ func (m *AppMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case app.EdgeVips:
+		ids := make([]ent.Value, 0, len(m.removedvips))
+		for id := range m.removedvips {
+			ids = append(ids, id)
+		}
+		return ids
 	case app.EdgeNotes:
 		ids := make([]ent.Value, 0, len(m.removednotes))
 		for id := range m.removednotes {
@@ -4721,7 +4885,7 @@ func (m *AppMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AppMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 5)
+	edges := make([]string, 0, 6)
 	if m.cleareduser {
 		edges = append(edges, app.EdgeUser)
 	}
@@ -4733,6 +4897,9 @@ func (m *AppMutation) ClearedEdges() []string {
 	}
 	if m.clearedcoins {
 		edges = append(edges, app.EdgeCoins)
+	}
+	if m.clearedvips {
+		edges = append(edges, app.EdgeVips)
 	}
 	if m.clearednotes {
 		edges = append(edges, app.EdgeNotes)
@@ -4752,6 +4919,8 @@ func (m *AppMutation) EdgeCleared(name string) bool {
 		return m.clearedgrants
 	case app.EdgeCoins:
 		return m.clearedcoins
+	case app.EdgeVips:
+		return m.clearedvips
 	case app.EdgeNotes:
 		return m.clearednotes
 	}
@@ -4787,6 +4956,9 @@ func (m *AppMutation) ResetEdge(name string) error {
 		return nil
 	case app.EdgeCoins:
 		m.ResetCoins()
+		return nil
+	case app.EdgeVips:
+		m.ResetVips()
 		return nil
 	case app.EdgeNotes:
 		m.ResetNotes()
@@ -7105,6 +7277,941 @@ func (m *AppNoteMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown AppNote edge %s", name)
+}
+
+// AppVIPMutation represents an operation that mutates the AppVIP nodes in the graph.
+type AppVIPMutation struct {
+	config
+	op            Op
+	typ           string
+	id            *int
+	key           *string
+	days          *int
+	adddays       *int
+	until         *time.Time
+	starts_at     *time.Time
+	ends_at       *time.Time
+	day           *string
+	created_at    *time.Time
+	clearedFields map[string]struct{}
+	app           *int
+	clearedapp    bool
+	user          *int
+	cleareduser   bool
+	done          bool
+	oldValue      func(context.Context) (*AppVIP, error)
+	predicates    []predicate.AppVIP
+}
+
+var _ ent.Mutation = (*AppVIPMutation)(nil)
+
+// appvipOption allows management of the mutation configuration using functional options.
+type appvipOption func(*AppVIPMutation)
+
+// newAppVIPMutation creates new mutation for the AppVIP entity.
+func newAppVIPMutation(c config, op Op, opts ...appvipOption) *AppVIPMutation {
+	m := &AppVIPMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeAppVIP,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withAppVIPID sets the ID field of the mutation.
+func withAppVIPID(id int) appvipOption {
+	return func(m *AppVIPMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *AppVIP
+		)
+		m.oldValue = func(ctx context.Context) (*AppVIP, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().AppVIP.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withAppVIP sets the old AppVIP of the mutation.
+func withAppVIP(node *AppVIP) appvipOption {
+	return func(m *AppVIPMutation) {
+		m.oldValue = func(context.Context) (*AppVIP, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m AppVIPMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m AppVIPMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *AppVIPMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *AppVIPMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().AppVIP.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetAppID sets the "app_id" field.
+func (m *AppVIPMutation) SetAppID(i int) {
+	m.app = &i
+}
+
+// AppID returns the value of the "app_id" field in the mutation.
+func (m *AppVIPMutation) AppID() (r int, exists bool) {
+	v := m.app
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAppID returns the old "app_id" field's value of the AppVIP entity.
+// If the AppVIP object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppVIPMutation) OldAppID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAppID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAppID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAppID: %w", err)
+	}
+	return oldValue.AppID, nil
+}
+
+// ResetAppID resets all changes to the "app_id" field.
+func (m *AppVIPMutation) ResetAppID() {
+	m.app = nil
+}
+
+// SetUserID sets the "user_id" field.
+func (m *AppVIPMutation) SetUserID(i int) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *AppVIPMutation) UserID() (r int, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the AppVIP entity.
+// If the AppVIP object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppVIPMutation) OldUserID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *AppVIPMutation) ResetUserID() {
+	m.user = nil
+}
+
+// SetKey sets the "key" field.
+func (m *AppVIPMutation) SetKey(s string) {
+	m.key = &s
+}
+
+// Key returns the value of the "key" field in the mutation.
+func (m *AppVIPMutation) Key() (r string, exists bool) {
+	v := m.key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldKey returns the old "key" field's value of the AppVIP entity.
+// If the AppVIP object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppVIPMutation) OldKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldKey: %w", err)
+	}
+	return oldValue.Key, nil
+}
+
+// ResetKey resets all changes to the "key" field.
+func (m *AppVIPMutation) ResetKey() {
+	m.key = nil
+}
+
+// SetDays sets the "days" field.
+func (m *AppVIPMutation) SetDays(i int) {
+	m.days = &i
+	m.adddays = nil
+}
+
+// Days returns the value of the "days" field in the mutation.
+func (m *AppVIPMutation) Days() (r int, exists bool) {
+	v := m.days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDays returns the old "days" field's value of the AppVIP entity.
+// If the AppVIP object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppVIPMutation) OldDays(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDays is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDays requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDays: %w", err)
+	}
+	return oldValue.Days, nil
+}
+
+// AddDays adds i to the "days" field.
+func (m *AppVIPMutation) AddDays(i int) {
+	if m.adddays != nil {
+		*m.adddays += i
+	} else {
+		m.adddays = &i
+	}
+}
+
+// AddedDays returns the value that was added to the "days" field in this mutation.
+func (m *AppVIPMutation) AddedDays() (r int, exists bool) {
+	v := m.adddays
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetDays resets all changes to the "days" field.
+func (m *AppVIPMutation) ResetDays() {
+	m.days = nil
+	m.adddays = nil
+}
+
+// SetUntil sets the "until" field.
+func (m *AppVIPMutation) SetUntil(t time.Time) {
+	m.until = &t
+}
+
+// Until returns the value of the "until" field in the mutation.
+func (m *AppVIPMutation) Until() (r time.Time, exists bool) {
+	v := m.until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUntil returns the old "until" field's value of the AppVIP entity.
+// If the AppVIP object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppVIPMutation) OldUntil(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUntil: %w", err)
+	}
+	return oldValue.Until, nil
+}
+
+// ResetUntil resets all changes to the "until" field.
+func (m *AppVIPMutation) ResetUntil() {
+	m.until = nil
+}
+
+// SetStartsAt sets the "starts_at" field.
+func (m *AppVIPMutation) SetStartsAt(t time.Time) {
+	m.starts_at = &t
+}
+
+// StartsAt returns the value of the "starts_at" field in the mutation.
+func (m *AppVIPMutation) StartsAt() (r time.Time, exists bool) {
+	v := m.starts_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartsAt returns the old "starts_at" field's value of the AppVIP entity.
+// If the AppVIP object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppVIPMutation) OldStartsAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartsAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartsAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartsAt: %w", err)
+	}
+	return oldValue.StartsAt, nil
+}
+
+// ClearStartsAt clears the value of the "starts_at" field.
+func (m *AppVIPMutation) ClearStartsAt() {
+	m.starts_at = nil
+	m.clearedFields[appvip.FieldStartsAt] = struct{}{}
+}
+
+// StartsAtCleared returns if the "starts_at" field was cleared in this mutation.
+func (m *AppVIPMutation) StartsAtCleared() bool {
+	_, ok := m.clearedFields[appvip.FieldStartsAt]
+	return ok
+}
+
+// ResetStartsAt resets all changes to the "starts_at" field.
+func (m *AppVIPMutation) ResetStartsAt() {
+	m.starts_at = nil
+	delete(m.clearedFields, appvip.FieldStartsAt)
+}
+
+// SetEndsAt sets the "ends_at" field.
+func (m *AppVIPMutation) SetEndsAt(t time.Time) {
+	m.ends_at = &t
+}
+
+// EndsAt returns the value of the "ends_at" field in the mutation.
+func (m *AppVIPMutation) EndsAt() (r time.Time, exists bool) {
+	v := m.ends_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEndsAt returns the old "ends_at" field's value of the AppVIP entity.
+// If the AppVIP object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppVIPMutation) OldEndsAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEndsAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEndsAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEndsAt: %w", err)
+	}
+	return oldValue.EndsAt, nil
+}
+
+// ClearEndsAt clears the value of the "ends_at" field.
+func (m *AppVIPMutation) ClearEndsAt() {
+	m.ends_at = nil
+	m.clearedFields[appvip.FieldEndsAt] = struct{}{}
+}
+
+// EndsAtCleared returns if the "ends_at" field was cleared in this mutation.
+func (m *AppVIPMutation) EndsAtCleared() bool {
+	_, ok := m.clearedFields[appvip.FieldEndsAt]
+	return ok
+}
+
+// ResetEndsAt resets all changes to the "ends_at" field.
+func (m *AppVIPMutation) ResetEndsAt() {
+	m.ends_at = nil
+	delete(m.clearedFields, appvip.FieldEndsAt)
+}
+
+// SetDay sets the "day" field.
+func (m *AppVIPMutation) SetDay(s string) {
+	m.day = &s
+}
+
+// Day returns the value of the "day" field in the mutation.
+func (m *AppVIPMutation) Day() (r string, exists bool) {
+	v := m.day
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDay returns the old "day" field's value of the AppVIP entity.
+// If the AppVIP object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppVIPMutation) OldDay(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDay is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDay requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDay: %w", err)
+	}
+	return oldValue.Day, nil
+}
+
+// ResetDay resets all changes to the "day" field.
+func (m *AppVIPMutation) ResetDay() {
+	m.day = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *AppVIPMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *AppVIPMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the AppVIP entity.
+// If the AppVIP object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppVIPMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *AppVIPMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearApp clears the "app" edge to the App entity.
+func (m *AppVIPMutation) ClearApp() {
+	m.clearedapp = true
+	m.clearedFields[appvip.FieldAppID] = struct{}{}
+}
+
+// AppCleared reports if the "app" edge to the App entity was cleared.
+func (m *AppVIPMutation) AppCleared() bool {
+	return m.clearedapp
+}
+
+// AppIDs returns the "app" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AppID instead. It exists only for internal usage by the builders.
+func (m *AppVIPMutation) AppIDs() (ids []int) {
+	if id := m.app; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetApp resets all changes to the "app" edge.
+func (m *AppVIPMutation) ResetApp() {
+	m.app = nil
+	m.clearedapp = false
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *AppVIPMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[appvip.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *AppVIPMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *AppVIPMutation) UserIDs() (ids []int) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *AppVIPMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the AppVIPMutation builder.
+func (m *AppVIPMutation) Where(ps ...predicate.AppVIP) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the AppVIPMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *AppVIPMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.AppVIP, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *AppVIPMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *AppVIPMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (AppVIP).
+func (m *AppVIPMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *AppVIPMutation) Fields() []string {
+	fields := make([]string, 0, 9)
+	if m.app != nil {
+		fields = append(fields, appvip.FieldAppID)
+	}
+	if m.user != nil {
+		fields = append(fields, appvip.FieldUserID)
+	}
+	if m.key != nil {
+		fields = append(fields, appvip.FieldKey)
+	}
+	if m.days != nil {
+		fields = append(fields, appvip.FieldDays)
+	}
+	if m.until != nil {
+		fields = append(fields, appvip.FieldUntil)
+	}
+	if m.starts_at != nil {
+		fields = append(fields, appvip.FieldStartsAt)
+	}
+	if m.ends_at != nil {
+		fields = append(fields, appvip.FieldEndsAt)
+	}
+	if m.day != nil {
+		fields = append(fields, appvip.FieldDay)
+	}
+	if m.created_at != nil {
+		fields = append(fields, appvip.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *AppVIPMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case appvip.FieldAppID:
+		return m.AppID()
+	case appvip.FieldUserID:
+		return m.UserID()
+	case appvip.FieldKey:
+		return m.Key()
+	case appvip.FieldDays:
+		return m.Days()
+	case appvip.FieldUntil:
+		return m.Until()
+	case appvip.FieldStartsAt:
+		return m.StartsAt()
+	case appvip.FieldEndsAt:
+		return m.EndsAt()
+	case appvip.FieldDay:
+		return m.Day()
+	case appvip.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *AppVIPMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case appvip.FieldAppID:
+		return m.OldAppID(ctx)
+	case appvip.FieldUserID:
+		return m.OldUserID(ctx)
+	case appvip.FieldKey:
+		return m.OldKey(ctx)
+	case appvip.FieldDays:
+		return m.OldDays(ctx)
+	case appvip.FieldUntil:
+		return m.OldUntil(ctx)
+	case appvip.FieldStartsAt:
+		return m.OldStartsAt(ctx)
+	case appvip.FieldEndsAt:
+		return m.OldEndsAt(ctx)
+	case appvip.FieldDay:
+		return m.OldDay(ctx)
+	case appvip.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown AppVIP field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppVIPMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case appvip.FieldAppID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAppID(v)
+		return nil
+	case appvip.FieldUserID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case appvip.FieldKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetKey(v)
+		return nil
+	case appvip.FieldDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDays(v)
+		return nil
+	case appvip.FieldUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUntil(v)
+		return nil
+	case appvip.FieldStartsAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartsAt(v)
+		return nil
+	case appvip.FieldEndsAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEndsAt(v)
+		return nil
+	case appvip.FieldDay:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDay(v)
+		return nil
+	case appvip.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AppVIP field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *AppVIPMutation) AddedFields() []string {
+	var fields []string
+	if m.adddays != nil {
+		fields = append(fields, appvip.FieldDays)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *AppVIPMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case appvip.FieldDays:
+		return m.AddedDays()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *AppVIPMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case appvip.FieldDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddDays(v)
+		return nil
+	}
+	return fmt.Errorf("unknown AppVIP numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *AppVIPMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(appvip.FieldStartsAt) {
+		fields = append(fields, appvip.FieldStartsAt)
+	}
+	if m.FieldCleared(appvip.FieldEndsAt) {
+		fields = append(fields, appvip.FieldEndsAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *AppVIPMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *AppVIPMutation) ClearField(name string) error {
+	switch name {
+	case appvip.FieldStartsAt:
+		m.ClearStartsAt()
+		return nil
+	case appvip.FieldEndsAt:
+		m.ClearEndsAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AppVIP nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *AppVIPMutation) ResetField(name string) error {
+	switch name {
+	case appvip.FieldAppID:
+		m.ResetAppID()
+		return nil
+	case appvip.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case appvip.FieldKey:
+		m.ResetKey()
+		return nil
+	case appvip.FieldDays:
+		m.ResetDays()
+		return nil
+	case appvip.FieldUntil:
+		m.ResetUntil()
+		return nil
+	case appvip.FieldStartsAt:
+		m.ResetStartsAt()
+		return nil
+	case appvip.FieldEndsAt:
+		m.ResetEndsAt()
+		return nil
+	case appvip.FieldDay:
+		m.ResetDay()
+		return nil
+	case appvip.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown AppVIP field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *AppVIPMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.app != nil {
+		edges = append(edges, appvip.EdgeApp)
+	}
+	if m.user != nil {
+		edges = append(edges, appvip.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *AppVIPMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case appvip.EdgeApp:
+		if id := m.app; id != nil {
+			return []ent.Value{*id}
+		}
+	case appvip.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *AppVIPMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *AppVIPMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *AppVIPMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.clearedapp {
+		edges = append(edges, appvip.EdgeApp)
+	}
+	if m.cleareduser {
+		edges = append(edges, appvip.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *AppVIPMutation) EdgeCleared(name string) bool {
+	switch name {
+	case appvip.EdgeApp:
+		return m.clearedapp
+	case appvip.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *AppVIPMutation) ClearEdge(name string) error {
+	switch name {
+	case appvip.EdgeApp:
+		m.ClearApp()
+		return nil
+	case appvip.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown AppVIP unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *AppVIPMutation) ResetEdge(name string) error {
+	switch name {
+	case appvip.EdgeApp:
+		m.ResetApp()
+		return nil
+	case appvip.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown AppVIP edge %s", name)
 }
 
 // AttachmentMutation represents an operation that mutates the Attachment nodes in the graph.
@@ -55820,6 +56927,9 @@ type UserMutation struct {
 	app_coins                  map[int]struct{}
 	removedapp_coins           map[int]struct{}
 	clearedapp_coins           bool
+	app_vips                   map[int]struct{}
+	removedapp_vips            map[int]struct{}
+	clearedapp_vips            bool
 	app_notes                  map[int]struct{}
 	removedapp_notes           map[int]struct{}
 	clearedapp_notes           bool
@@ -60190,6 +61300,60 @@ func (m *UserMutation) ResetAppCoins() {
 	m.removedapp_coins = nil
 }
 
+// AddAppVipIDs adds the "app_vips" edge to the AppVIP entity by ids.
+func (m *UserMutation) AddAppVipIDs(ids ...int) {
+	if m.app_vips == nil {
+		m.app_vips = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.app_vips[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAppVips clears the "app_vips" edge to the AppVIP entity.
+func (m *UserMutation) ClearAppVips() {
+	m.clearedapp_vips = true
+}
+
+// AppVipsCleared reports if the "app_vips" edge to the AppVIP entity was cleared.
+func (m *UserMutation) AppVipsCleared() bool {
+	return m.clearedapp_vips
+}
+
+// RemoveAppVipIDs removes the "app_vips" edge to the AppVIP entity by IDs.
+func (m *UserMutation) RemoveAppVipIDs(ids ...int) {
+	if m.removedapp_vips == nil {
+		m.removedapp_vips = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.app_vips, ids[i])
+		m.removedapp_vips[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAppVips returns the removed IDs of the "app_vips" edge to the AppVIP entity.
+func (m *UserMutation) RemovedAppVipsIDs() (ids []int) {
+	for id := range m.removedapp_vips {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AppVipsIDs returns the "app_vips" edge IDs in the mutation.
+func (m *UserMutation) AppVipsIDs() (ids []int) {
+	for id := range m.app_vips {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAppVips resets all changes to the "app_vips" edge.
+func (m *UserMutation) ResetAppVips() {
+	m.app_vips = nil
+	m.clearedapp_vips = false
+	m.removedapp_vips = nil
+}
+
 // AddAppNoteIDs adds the "app_notes" edge to the AppNote entity by ids.
 func (m *UserMutation) AddAppNoteIDs(ids ...int) {
 	if m.app_notes == nil {
@@ -61171,7 +62335,7 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 53)
+	edges := make([]string, 0, 54)
 	if m.sessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -61324,6 +62488,9 @@ func (m *UserMutation) AddedEdges() []string {
 	}
 	if m.app_coins != nil {
 		edges = append(edges, user.EdgeAppCoins)
+	}
+	if m.app_vips != nil {
+		edges = append(edges, user.EdgeAppVips)
 	}
 	if m.app_notes != nil {
 		edges = append(edges, user.EdgeAppNotes)
@@ -61638,6 +62805,12 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeAppVips:
+		ids := make([]ent.Value, 0, len(m.app_vips))
+		for id := range m.app_vips {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeAppNotes:
 		ids := make([]ent.Value, 0, len(m.app_notes))
 		for id := range m.app_notes {
@@ -61656,7 +62829,7 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 53)
+	edges := make([]string, 0, 54)
 	if m.removedsessions != nil {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -61800,6 +62973,9 @@ func (m *UserMutation) RemovedEdges() []string {
 	}
 	if m.removedapp_coins != nil {
 		edges = append(edges, user.EdgeAppCoins)
+	}
+	if m.removedapp_vips != nil {
+		edges = append(edges, user.EdgeAppVips)
 	}
 	if m.removedapp_notes != nil {
 		edges = append(edges, user.EdgeAppNotes)
@@ -62102,6 +63278,12 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case user.EdgeAppVips:
+		ids := make([]ent.Value, 0, len(m.removedapp_vips))
+		for id := range m.removedapp_vips {
+			ids = append(ids, id)
+		}
+		return ids
 	case user.EdgeAppNotes:
 		ids := make([]ent.Value, 0, len(m.removedapp_notes))
 		for id := range m.removedapp_notes {
@@ -62120,7 +63302,7 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 53)
+	edges := make([]string, 0, 54)
 	if m.clearedsessions {
 		edges = append(edges, user.EdgeSessions)
 	}
@@ -62274,6 +63456,9 @@ func (m *UserMutation) ClearedEdges() []string {
 	if m.clearedapp_coins {
 		edges = append(edges, user.EdgeAppCoins)
 	}
+	if m.clearedapp_vips {
+		edges = append(edges, user.EdgeAppVips)
+	}
 	if m.clearedapp_notes {
 		edges = append(edges, user.EdgeAppNotes)
 	}
@@ -62389,6 +63574,8 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedapp_grants
 	case user.EdgeAppCoins:
 		return m.clearedapp_coins
+	case user.EdgeAppVips:
+		return m.clearedapp_vips
 	case user.EdgeAppNotes:
 		return m.clearedapp_notes
 	case user.EdgeShopOrders:
@@ -62570,6 +63757,9 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeAppCoins:
 		m.ResetAppCoins()
+		return nil
+	case user.EdgeAppVips:
+		m.ResetAppVips()
 		return nil
 	case user.EdgeAppNotes:
 		m.ResetAppNotes()

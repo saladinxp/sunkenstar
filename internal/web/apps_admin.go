@@ -45,7 +45,7 @@ func appInput(r *http.Request) forum.AppInput {
 	f := r.PostForm
 	in := forum.AppInput{
 		Name: f.Get("name"), About: f.Get("about"), HomeURL: f.Get("home"), Callbacks: strings.ReplaceAll(f.Get("callbacks"), "\r\n", "\n"),
-		Scopes: f["scope"], CoinCap: atoi(f.Get("cap"), 0),
+		Scopes: f["scope"], CoinCap: atoi(f.Get("cap"), 0), VIPCap: atoi(f.Get("vip_cap"), 0),
 	}
 	for _, x := range f["badge"] {
 		if id := atoi(x, 0); id > 0 {
@@ -84,10 +84,10 @@ func (s *Server) appSave(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.handleErr(w, r, err)
 	case id == 0:
-		s.log.Info("管理员接了一个外接应用", "user", u.Username, "app", a.Name, "scopes", a.Scopes, "coin_cap", a.CoinCap)
+		s.log.Info("管理员接了一个外接应用", "user", u.Username, "app", a.Name, "scopes", a.Scopes, "coin_cap", a.CoinCap, "vip_cap", a.VipCap)
 		s.appKeyPage(w, r, key, a)
 	default:
-		s.log.Info("管理员改了外接应用", "user", u.Username, "app", a.Name, "scopes", a.Scopes, "coin_cap", a.CoinCap)
+		s.log.Info("管理员改了外接应用", "user", u.Username, "app", a.Name, "scopes", a.Scopes, "coin_cap", a.CoinCap, "vip_cap", a.VipCap)
 		redirect(w, r, "/admin/apps?done=save&app="+r.PathValue("id")+"#app-"+r.PathValue("id"))
 	}
 }

@@ -43,6 +43,7 @@ import (
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
 	"sunkenstar/internal/ent/appnote"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
@@ -128,6 +129,7 @@ var entityTables = map[string]string{
 	ent.TypeAppCoin:      appcoin.Table,
 	ent.TypeAppGrant:     appgrant.Table,
 	ent.TypeAppNote:      appnote.Table,
+	ent.TypeAppVIP:       appvip.Table,
 	ent.TypeAttachment:   attachment.Table,
 	ent.TypeBoard:        board.Table,
 	ent.TypeBookmark:     bookmark.Table,

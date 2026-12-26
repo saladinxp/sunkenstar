@@ -200,13 +200,15 @@ type UserEdges struct {
 	AppGrants []*AppGrant `json:"app_grants,omitempty"`
 	// AppCoins holds the value of the app_coins edge.
 	AppCoins []*AppCoin `json:"app_coins,omitempty"`
+	// AppVips holds the value of the app_vips edge.
+	AppVips []*AppVIP `json:"app_vips,omitempty"`
 	// AppNotes holds the value of the app_notes edge.
 	AppNotes []*AppNote `json:"app_notes,omitempty"`
 	// ShopOrders holds the value of the shop_orders edge.
 	ShopOrders []*ShopOrder `json:"shop_orders,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [53]bool
+	loadedTypes [54]bool
 }
 
 // SessionsOrErr returns the Sessions value or an error if the edge
@@ -674,10 +676,19 @@ func (e UserEdges) AppCoinsOrErr() ([]*AppCoin, error) {
 	return nil, &NotLoadedError{edge: "app_coins"}
 }
 
+// AppVipsOrErr returns the AppVips value or an error if the edge
+// was not loaded in eager-loading.
+func (e UserEdges) AppVipsOrErr() ([]*AppVIP, error) {
+	if e.loadedTypes[51] {
+		return e.AppVips, nil
+	}
+	return nil, &NotLoadedError{edge: "app_vips"}
+}
+
 // AppNotesOrErr returns the AppNotes value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) AppNotesOrErr() ([]*AppNote, error) {
-	if e.loadedTypes[51] {
+	if e.loadedTypes[52] {
 		return e.AppNotes, nil
 	}
 	return nil, &NotLoadedError{edge: "app_notes"}
@@ -686,7 +697,7 @@ func (e UserEdges) AppNotesOrErr() ([]*AppNote, error) {
 // ShopOrdersOrErr returns the ShopOrders value or an error if the edge
 // was not loaded in eager-loading.
 func (e UserEdges) ShopOrdersOrErr() ([]*ShopOrder, error) {
-	if e.loadedTypes[52] {
+	if e.loadedTypes[53] {
 		return e.ShopOrders, nil
 	}
 	return nil, &NotLoadedError{edge: "shop_orders"}
@@ -1212,6 +1223,11 @@ func (_m *User) QueryAppGrants() *AppGrantQuery {
 // QueryAppCoins queries the "app_coins" edge of the User entity.
 func (_m *User) QueryAppCoins() *AppCoinQuery {
 	return NewUserClient(_m.config).QueryAppCoins(_m)
+}
+
+// QueryAppVips queries the "app_vips" edge of the User entity.
+func (_m *User) QueryAppVips() *AppVIPQuery {
+	return NewUserClient(_m.config).QueryAppVips(_m)
 }
 
 // QueryAppNotes queries the "app_notes" edge of the User entity.

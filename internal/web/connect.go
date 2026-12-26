@@ -367,15 +367,18 @@ type memberJSON struct {
 	Title     string    `json:"title"` // 头衔
 	Role      string    `json:"role"`  // member、moderator、admin
 	CreatedAt time.Time `json:"created_at"`
+	VIP       bool      `json:"vip"`             // 现在是不是会员，名字旁边本来就有标志
 	Muted     bool      `json:"muted,omitempty"` // 现在被禁言或者封禁着
 	Allowed   []string  `json:"allowed"`         // 他同意过让这个应用做的事，没同意过是空的
 	Coins     *int      `json:"coins,omitempty"` // 有多少星砂，同意过 coins 的才写
+
+	VIPUntil *time.Time `json:"vip_until,omitempty"` // 会员到什么时候，应用能给会员天数的才写
 }
 
 func (s *Server) memberOf(ctx context.Context, r *http.Request, u *ent.User) memberJSON {
 	return memberJSON{
 		ID: u.ID, Name: u.Username, URL: s.absURL(r, views.UserURL(u.Username)), Avatar: s.absURL(r, views.AvatarURL(u.Username)),
 		Level: forum.LevelOf(u.Exp).N, Title: views.TitleOf(ctx, u), Role: string(u.Role),
-		CreatedAt: u.CreatedAt, Muted: s.svc.Restriction(u) != nil, Allowed: []string{},
+		CreatedAt: u.CreatedAt, VIP: forum.IsVIP(u, s.svc.Now()), Muted: s.svc.Restriction(u) != nil, Allowed: []string{},
 	}
 }

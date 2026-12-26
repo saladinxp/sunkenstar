@@ -36,6 +36,8 @@ const (
 	FieldScopes = "scopes"
 	// FieldCoinCap holds the string denoting the coin_cap field in the database.
 	FieldCoinCap = "coin_cap"
+	// FieldVipCap holds the string denoting the vip_cap field in the database.
+	FieldVipCap = "vip_cap"
 	// FieldBadges holds the string denoting the badges field in the database.
 	FieldBadges = "badges"
 	// FieldDisabled holds the string denoting the disabled field in the database.
@@ -54,6 +56,8 @@ const (
 	EdgeGrants = "grants"
 	// EdgeCoins holds the string denoting the coins edge name in mutations.
 	EdgeCoins = "coins"
+	// EdgeVips holds the string denoting the vips edge name in mutations.
+	EdgeVips = "vips"
 	// EdgeNotes holds the string denoting the notes edge name in mutations.
 	EdgeNotes = "notes"
 	// Table holds the table name of the app in the database.
@@ -86,6 +90,13 @@ const (
 	CoinsInverseTable = "app_coins"
 	// CoinsColumn is the table column denoting the coins relation/edge.
 	CoinsColumn = "app_id"
+	// VipsTable is the table that holds the vips relation/edge.
+	VipsTable = "app_vips"
+	// VipsInverseTable is the table name for the AppVIP entity.
+	// It exists in this package in order to avoid circular dependency with the "appvip" package.
+	VipsInverseTable = "app_vips"
+	// VipsColumn is the table column denoting the vips relation/edge.
+	VipsColumn = "app_id"
 	// NotesTable is the table that holds the notes relation/edge.
 	NotesTable = "app_notes"
 	// NotesInverseTable is the table name for the AppNote entity.
@@ -109,6 +120,7 @@ var Columns = []string{
 	FieldTail,
 	FieldScopes,
 	FieldCoinCap,
+	FieldVipCap,
 	FieldBadges,
 	FieldDisabled,
 	FieldCreatedAt,
@@ -153,6 +165,8 @@ var (
 	ScopesValidator func(string) error
 	// DefaultCoinCap holds the default value on creation for the "coin_cap" field.
 	DefaultCoinCap int
+	// DefaultVipCap holds the default value on creation for the "vip_cap" field.
+	DefaultVipCap int
 	// DefaultBadges holds the default value on creation for the "badges" field.
 	DefaultBadges string
 	// BadgesValidator is a validator for the "badges" field. It is called by the builders before save.
@@ -230,6 +244,11 @@ func ByCoinCap(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCoinCap, opts...).ToFunc()
 }
 
+// ByVipCap orders the results by the vip_cap field.
+func ByVipCap(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldVipCap, opts...).ToFunc()
+}
+
 // ByBadges orders the results by the badges field.
 func ByBadges(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBadges, opts...).ToFunc()
@@ -297,6 +316,20 @@ func ByCoins(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByVipsCount orders the results by vips count.
+func ByVipsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newVipsStep(), opts...)
+	}
+}
+
+// ByVips orders the results by vips terms.
+func ByVips(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newVipsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByNotesCount orders the results by notes count.
 func ByNotesCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -336,6 +369,13 @@ func newCoinsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(CoinsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, CoinsTable, CoinsColumn),
+	)
+}
+func newVipsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(VipsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, VipsTable, VipsColumn),
 	)
 }
 func newNotesStep() *sqlgraph.Step {

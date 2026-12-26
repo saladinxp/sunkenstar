@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
 	"sunkenstar/internal/ent/appnote"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/bookmark"
@@ -1301,6 +1302,21 @@ func (_c *UserCreate) AddAppCoins(v ...*AppCoin) *UserCreate {
 	return _c.AddAppCoinIDs(ids...)
 }
 
+// AddAppVipIDs adds the "app_vips" edge to the AppVIP entity by IDs.
+func (_c *UserCreate) AddAppVipIDs(ids ...int) *UserCreate {
+	_c.mutation.AddAppVipIDs(ids...)
+	return _c
+}
+
+// AddAppVips adds the "app_vips" edges to the AppVIP entity.
+func (_c *UserCreate) AddAppVips(v ...*AppVIP) *UserCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAppVipIDs(ids...)
+}
+
 // AddAppNoteIDs adds the "app_notes" edge to the AppNote entity by IDs.
 func (_c *UserCreate) AddAppNoteIDs(ids ...int) *UserCreate {
 	_c.mutation.AddAppNoteIDs(ids...)
@@ -2575,6 +2591,22 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(appcoin.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AppVipsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppVipsTable,
+			Columns: []string{user.AppVipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appvip.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

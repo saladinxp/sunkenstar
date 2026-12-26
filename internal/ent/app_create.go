@@ -10,6 +10,7 @@ import (
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
 	"sunkenstar/internal/ent/appnote"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/user"
 	"time"
 
@@ -140,6 +141,20 @@ func (_c *AppCreate) SetNillableCoinCap(v *int) *AppCreate {
 	return _c
 }
 
+// SetVipCap sets the "vip_cap" field.
+func (_c *AppCreate) SetVipCap(v int) *AppCreate {
+	_c.mutation.SetVipCap(v)
+	return _c
+}
+
+// SetNillableVipCap sets the "vip_cap" field if the given value is not nil.
+func (_c *AppCreate) SetNillableVipCap(v *int) *AppCreate {
+	if v != nil {
+		_c.SetVipCap(*v)
+	}
+	return _c
+}
+
 // SetBadges sets the "badges" field.
 func (_c *AppCreate) SetBadges(v string) *AppCreate {
 	_c.mutation.SetBadges(v)
@@ -250,6 +265,21 @@ func (_c *AppCreate) AddCoins(v ...*AppCoin) *AppCreate {
 	return _c.AddCoinIDs(ids...)
 }
 
+// AddVipIDs adds the "vips" edge to the AppVIP entity by IDs.
+func (_c *AppCreate) AddVipIDs(ids ...int) *AppCreate {
+	_c.mutation.AddVipIDs(ids...)
+	return _c
+}
+
+// AddVips adds the "vips" edges to the AppVIP entity.
+func (_c *AppCreate) AddVips(v ...*AppVIP) *AppCreate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddVipIDs(ids...)
+}
+
 // AddNoteIDs adds the "notes" edge to the AppNote entity by IDs.
 func (_c *AppCreate) AddNoteIDs(ids ...int) *AppCreate {
 	_c.mutation.AddNoteIDs(ids...)
@@ -319,6 +349,10 @@ func (_c *AppCreate) defaults() {
 	if _, ok := _c.mutation.CoinCap(); !ok {
 		v := app.DefaultCoinCap
 		_c.mutation.SetCoinCap(v)
+	}
+	if _, ok := _c.mutation.VipCap(); !ok {
+		v := app.DefaultVipCap
+		_c.mutation.SetVipCap(v)
 	}
 	if _, ok := _c.mutation.Badges(); !ok {
 		v := app.DefaultBadges
@@ -410,6 +444,9 @@ func (_c *AppCreate) check() error {
 	if _, ok := _c.mutation.CoinCap(); !ok {
 		return &ValidationError{Name: "coin_cap", err: errors.New(`ent: missing required field "App.coin_cap"`)}
 	}
+	if _, ok := _c.mutation.VipCap(); !ok {
+		return &ValidationError{Name: "vip_cap", err: errors.New(`ent: missing required field "App.vip_cap"`)}
+	}
 	if _, ok := _c.mutation.Badges(); !ok {
 		return &ValidationError{Name: "badges", err: errors.New(`ent: missing required field "App.badges"`)}
 	}
@@ -498,6 +535,10 @@ func (_c *AppCreate) createSpec() (*App, *sqlgraph.CreateSpec) {
 		_spec.SetField(app.FieldCoinCap, field.TypeInt, value)
 		_node.CoinCap = value
 	}
+	if value, ok := _c.mutation.VipCap(); ok {
+		_spec.SetField(app.FieldVipCap, field.TypeInt, value)
+		_node.VipCap = value
+	}
 	if value, ok := _c.mutation.Badges(); ok {
 		_spec.SetField(app.FieldBadges, field.TypeString, value)
 		_node.Badges = value
@@ -577,6 +618,22 @@ func (_c *AppCreate) createSpec() (*App, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(appcoin.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.VipsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   app.VipsTable,
+			Columns: []string{app.VipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appvip.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {
@@ -781,6 +838,24 @@ func (u *AppUpsert) UpdateCoinCap() *AppUpsert {
 // AddCoinCap adds v to the "coin_cap" field.
 func (u *AppUpsert) AddCoinCap(v int) *AppUpsert {
 	u.Add(app.FieldCoinCap, v)
+	return u
+}
+
+// SetVipCap sets the "vip_cap" field.
+func (u *AppUpsert) SetVipCap(v int) *AppUpsert {
+	u.Set(app.FieldVipCap, v)
+	return u
+}
+
+// UpdateVipCap sets the "vip_cap" field to the value that was provided on create.
+func (u *AppUpsert) UpdateVipCap() *AppUpsert {
+	u.SetExcluded(app.FieldVipCap)
+	return u
+}
+
+// AddVipCap adds v to the "vip_cap" field.
+func (u *AppUpsert) AddVipCap(v int) *AppUpsert {
+	u.Add(app.FieldVipCap, v)
 	return u
 }
 
@@ -1037,6 +1112,27 @@ func (u *AppUpsertOne) AddCoinCap(v int) *AppUpsertOne {
 func (u *AppUpsertOne) UpdateCoinCap() *AppUpsertOne {
 	return u.Update(func(s *AppUpsert) {
 		s.UpdateCoinCap()
+	})
+}
+
+// SetVipCap sets the "vip_cap" field.
+func (u *AppUpsertOne) SetVipCap(v int) *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.SetVipCap(v)
+	})
+}
+
+// AddVipCap adds v to the "vip_cap" field.
+func (u *AppUpsertOne) AddVipCap(v int) *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.AddVipCap(v)
+	})
+}
+
+// UpdateVipCap sets the "vip_cap" field to the value that was provided on create.
+func (u *AppUpsertOne) UpdateVipCap() *AppUpsertOne {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdateVipCap()
 	})
 }
 
@@ -1468,6 +1564,27 @@ func (u *AppUpsertBulk) AddCoinCap(v int) *AppUpsertBulk {
 func (u *AppUpsertBulk) UpdateCoinCap() *AppUpsertBulk {
 	return u.Update(func(s *AppUpsert) {
 		s.UpdateCoinCap()
+	})
+}
+
+// SetVipCap sets the "vip_cap" field.
+func (u *AppUpsertBulk) SetVipCap(v int) *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.SetVipCap(v)
+	})
+}
+
+// AddVipCap adds v to the "vip_cap" field.
+func (u *AppUpsertBulk) AddVipCap(v int) *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.AddVipCap(v)
+	})
+}
+
+// UpdateVipCap sets the "vip_cap" field to the value that was provided on create.
+func (u *AppUpsertBulk) UpdateVipCap() *AppUpsertBulk {
+	return u.Update(func(s *AppUpsert) {
+		s.UpdateVipCap()
 	})
 }
 

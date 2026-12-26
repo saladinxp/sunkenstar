@@ -10,6 +10,7 @@ import (
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
 	"sunkenstar/internal/ent/appnote"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
@@ -286,22 +287,26 @@ func init() {
 	appDescCoinCap := appFields[10].Descriptor()
 	// app.DefaultCoinCap holds the default value on creation for the coin_cap field.
 	app.DefaultCoinCap = appDescCoinCap.Default.(int)
+	// appDescVipCap is the schema descriptor for vip_cap field.
+	appDescVipCap := appFields[11].Descriptor()
+	// app.DefaultVipCap holds the default value on creation for the vip_cap field.
+	app.DefaultVipCap = appDescVipCap.Default.(int)
 	// appDescBadges is the schema descriptor for badges field.
-	appDescBadges := appFields[11].Descriptor()
+	appDescBadges := appFields[12].Descriptor()
 	// app.DefaultBadges holds the default value on creation for the badges field.
 	app.DefaultBadges = appDescBadges.Default.(string)
 	// app.BadgesValidator is a validator for the "badges" field. It is called by the builders before save.
 	app.BadgesValidator = appDescBadges.Validators[0].(func(string) error)
 	// appDescDisabled is the schema descriptor for disabled field.
-	appDescDisabled := appFields[12].Descriptor()
+	appDescDisabled := appFields[13].Descriptor()
 	// app.DefaultDisabled holds the default value on creation for the disabled field.
 	app.DefaultDisabled = appDescDisabled.Default.(bool)
 	// appDescCreatedAt is the schema descriptor for created_at field.
-	appDescCreatedAt := appFields[13].Descriptor()
+	appDescCreatedAt := appFields[14].Descriptor()
 	// app.DefaultCreatedAt holds the default value on creation for the created_at field.
 	app.DefaultCreatedAt = appDescCreatedAt.Default.(func() time.Time)
 	// appDescLastIP is the schema descriptor for last_ip field.
-	appDescLastIP := appFields[15].Descriptor()
+	appDescLastIP := appFields[16].Descriptor()
 	// app.DefaultLastIP holds the default value on creation for the last_ip field.
 	app.DefaultLastIP = appDescLastIP.Default.(string)
 	// app.LastIPValidator is a validator for the "last_ip" field. It is called by the builders before save.
@@ -416,6 +421,48 @@ func init() {
 	appnoteDescCreatedAt := appnoteFields[7].Descriptor()
 	// appnote.DefaultCreatedAt holds the default value on creation for the created_at field.
 	appnote.DefaultCreatedAt = appnoteDescCreatedAt.Default.(func() time.Time)
+	appvipFields := schema.AppVIP{}.Fields()
+	_ = appvipFields
+	// appvipDescKey is the schema descriptor for key field.
+	appvipDescKey := appvipFields[2].Descriptor()
+	// appvip.KeyValidator is a validator for the "key" field. It is called by the builders before save.
+	appvip.KeyValidator = func() func(string) error {
+		validators := appvipDescKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(key string) error {
+			for _, fn := range fns {
+				if err := fn(key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appvipDescDay is the schema descriptor for day field.
+	appvipDescDay := appvipFields[7].Descriptor()
+	// appvip.DayValidator is a validator for the "day" field. It is called by the builders before save.
+	appvip.DayValidator = func() func(string) error {
+		validators := appvipDescDay.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(day string) error {
+			for _, fn := range fns {
+				if err := fn(day); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// appvipDescCreatedAt is the schema descriptor for created_at field.
+	appvipDescCreatedAt := appvipFields[8].Descriptor()
+	// appvip.DefaultCreatedAt holds the default value on creation for the created_at field.
+	appvip.DefaultCreatedAt = appvipDescCreatedAt.Default.(func() time.Time)
 	attachmentFields := schema.Attachment{}.Fields()
 	_ = attachmentFields
 	// attachmentDescCode is the schema descriptor for code field.

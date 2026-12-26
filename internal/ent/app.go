@@ -40,6 +40,8 @@ type App struct {
 	Scopes string `json:"scopes,omitempty"`
 	// CoinCap holds the value of the "coin_cap" field.
 	CoinCap int `json:"coin_cap,omitempty"`
+	// VipCap holds the value of the "vip_cap" field.
+	VipCap int `json:"vip_cap,omitempty"`
 	// Badges holds the value of the "badges" field.
 	Badges string `json:"badges,omitempty"`
 	// Disabled holds the value of the "disabled" field.
@@ -66,11 +68,13 @@ type AppEdges struct {
 	Grants []*AppGrant `json:"grants,omitempty"`
 	// Coins holds the value of the coins edge.
 	Coins []*AppCoin `json:"coins,omitempty"`
+	// Vips holds the value of the vips edge.
+	Vips []*AppVIP `json:"vips,omitempty"`
 	// Notes holds the value of the notes edge.
 	Notes []*AppNote `json:"notes,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [5]bool
+	loadedTypes [6]bool
 }
 
 // UserOrErr returns the User value or an error if the edge
@@ -113,10 +117,19 @@ func (e AppEdges) CoinsOrErr() ([]*AppCoin, error) {
 	return nil, &NotLoadedError{edge: "coins"}
 }
 
+// VipsOrErr returns the Vips value or an error if the edge
+// was not loaded in eager-loading.
+func (e AppEdges) VipsOrErr() ([]*AppVIP, error) {
+	if e.loadedTypes[4] {
+		return e.Vips, nil
+	}
+	return nil, &NotLoadedError{edge: "vips"}
+}
+
 // NotesOrErr returns the Notes value or an error if the edge
 // was not loaded in eager-loading.
 func (e AppEdges) NotesOrErr() ([]*AppNote, error) {
-	if e.loadedTypes[4] {
+	if e.loadedTypes[5] {
 		return e.Notes, nil
 	}
 	return nil, &NotLoadedError{edge: "notes"}
@@ -129,7 +142,7 @@ func (*App) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case app.FieldDisabled:
 			values[i] = new(sql.NullBool)
-		case app.FieldID, app.FieldUserID, app.FieldPosterID, app.FieldCoinCap:
+		case app.FieldID, app.FieldUserID, app.FieldPosterID, app.FieldCoinCap, app.FieldVipCap:
 			values[i] = new(sql.NullInt64)
 		case app.FieldName, app.FieldAbout, app.FieldHomeURL, app.FieldCallbacks, app.FieldClientID, app.FieldKeyHash, app.FieldTail, app.FieldScopes, app.FieldBadges, app.FieldLastIP:
 			values[i] = new(sql.NullString)
@@ -223,6 +236,12 @@ func (_m *App) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CoinCap = int(value.Int64)
 			}
+		case app.FieldVipCap:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field vip_cap", values[i])
+			} else if value.Valid {
+				_m.VipCap = int(value.Int64)
+			}
 		case app.FieldBadges:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field badges", values[i])
@@ -287,6 +306,11 @@ func (_m *App) QueryCoins() *AppCoinQuery {
 	return NewAppClient(_m.config).QueryCoins(_m)
 }
 
+// QueryVips queries the "vips" edge of the App entity.
+func (_m *App) QueryVips() *AppVIPQuery {
+	return NewAppClient(_m.config).QueryVips(_m)
+}
+
 // QueryNotes queries the "notes" edge of the App entity.
 func (_m *App) QueryNotes() *AppNoteQuery {
 	return NewAppClient(_m.config).QueryNotes(_m)
@@ -349,6 +373,9 @@ func (_m *App) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("coin_cap=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CoinCap))
+	builder.WriteString(", ")
+	builder.WriteString("vip_cap=")
+	builder.WriteString(fmt.Sprintf("%v", _m.VipCap))
 	builder.WriteString(", ")
 	builder.WriteString("badges=")
 	builder.WriteString(_m.Badges)

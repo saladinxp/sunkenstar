@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
 	"sunkenstar/internal/ent/appnote"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/bookmark"
@@ -1434,6 +1435,21 @@ func (_u *UserUpdate) AddAppCoins(v ...*AppCoin) *UserUpdate {
 	return _u.AddAppCoinIDs(ids...)
 }
 
+// AddAppVipIDs adds the "app_vips" edge to the AppVIP entity by IDs.
+func (_u *UserUpdate) AddAppVipIDs(ids ...int) *UserUpdate {
+	_u.mutation.AddAppVipIDs(ids...)
+	return _u
+}
+
+// AddAppVips adds the "app_vips" edges to the AppVIP entity.
+func (_u *UserUpdate) AddAppVips(v ...*AppVIP) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAppVipIDs(ids...)
+}
+
 // AddAppNoteIDs adds the "app_notes" edge to the AppNote entity by IDs.
 func (_u *UserUpdate) AddAppNoteIDs(ids ...int) *UserUpdate {
 	_u.mutation.AddAppNoteIDs(ids...)
@@ -2493,6 +2509,27 @@ func (_u *UserUpdate) RemoveAppCoins(v ...*AppCoin) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveAppCoinIDs(ids...)
+}
+
+// ClearAppVips clears all "app_vips" edges to the AppVIP entity.
+func (_u *UserUpdate) ClearAppVips() *UserUpdate {
+	_u.mutation.ClearAppVips()
+	return _u
+}
+
+// RemoveAppVipIDs removes the "app_vips" edge to AppVIP entities by IDs.
+func (_u *UserUpdate) RemoveAppVipIDs(ids ...int) *UserUpdate {
+	_u.mutation.RemoveAppVipIDs(ids...)
+	return _u
+}
+
+// RemoveAppVips removes "app_vips" edges to AppVIP entities.
+func (_u *UserUpdate) RemoveAppVips(v ...*AppVIP) *UserUpdate {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAppVipIDs(ids...)
 }
 
 // ClearAppNotes clears all "app_notes" edges to the AppNote entity.
@@ -5069,6 +5106,51 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.AppVipsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppVipsTable,
+			Columns: []string{user.AppVipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appvip.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAppVipsIDs(); len(nodes) > 0 && !_u.mutation.AppVipsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppVipsTable,
+			Columns: []string{user.AppVipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appvip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AppVipsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppVipsTable,
+			Columns: []string{user.AppVipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appvip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	if _u.mutation.AppNotesCleared() {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -6542,6 +6624,21 @@ func (_u *UserUpdateOne) AddAppCoins(v ...*AppCoin) *UserUpdateOne {
 	return _u.AddAppCoinIDs(ids...)
 }
 
+// AddAppVipIDs adds the "app_vips" edge to the AppVIP entity by IDs.
+func (_u *UserUpdateOne) AddAppVipIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.AddAppVipIDs(ids...)
+	return _u
+}
+
+// AddAppVips adds the "app_vips" edges to the AppVIP entity.
+func (_u *UserUpdateOne) AddAppVips(v ...*AppVIP) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAppVipIDs(ids...)
+}
+
 // AddAppNoteIDs adds the "app_notes" edge to the AppNote entity by IDs.
 func (_u *UserUpdateOne) AddAppNoteIDs(ids ...int) *UserUpdateOne {
 	_u.mutation.AddAppNoteIDs(ids...)
@@ -7601,6 +7698,27 @@ func (_u *UserUpdateOne) RemoveAppCoins(v ...*AppCoin) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveAppCoinIDs(ids...)
+}
+
+// ClearAppVips clears all "app_vips" edges to the AppVIP entity.
+func (_u *UserUpdateOne) ClearAppVips() *UserUpdateOne {
+	_u.mutation.ClearAppVips()
+	return _u
+}
+
+// RemoveAppVipIDs removes the "app_vips" edge to AppVIP entities by IDs.
+func (_u *UserUpdateOne) RemoveAppVipIDs(ids ...int) *UserUpdateOne {
+	_u.mutation.RemoveAppVipIDs(ids...)
+	return _u
+}
+
+// RemoveAppVips removes "app_vips" edges to AppVIP entities.
+func (_u *UserUpdateOne) RemoveAppVips(v ...*AppVIP) *UserUpdateOne {
+	ids := make([]int, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAppVipIDs(ids...)
 }
 
 // ClearAppNotes clears all "app_notes" edges to the AppNote entity.
@@ -10200,6 +10318,51 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(appcoin.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AppVipsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppVipsTable,
+			Columns: []string{user.AppVipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appvip.FieldID, field.TypeInt),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAppVipsIDs(); len(nodes) > 0 && !_u.mutation.AppVipsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppVipsTable,
+			Columns: []string{user.AppVipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appvip.FieldID, field.TypeInt),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AppVipsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.AppVipsTable,
+			Columns: []string{user.AppVipsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(appvip.FieldID, field.TypeInt),
 			},
 		}
 		for _, k := range nodes {

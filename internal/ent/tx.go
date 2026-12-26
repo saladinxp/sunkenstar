@@ -28,6 +28,8 @@ type Tx struct {
 	AppGrant *AppGrantClient
 	// AppNote is the client for interacting with the AppNote builders.
 	AppNote *AppNoteClient
+	// AppVIP is the client for interacting with the AppVIP builders.
+	AppVIP *AppVIPClient
 	// Attachment is the client for interacting with the Attachment builders.
 	Attachment *AttachmentClient
 	// Block is the client for interacting with the Block builders.
@@ -288,6 +290,7 @@ func (tx *Tx) init() {
 	tx.AppCoin = NewAppCoinClient(tx.config)
 	tx.AppGrant = NewAppGrantClient(tx.config)
 	tx.AppNote = NewAppNoteClient(tx.config)
+	tx.AppVIP = NewAppVIPClient(tx.config)
 	tx.Attachment = NewAttachmentClient(tx.config)
 	tx.Block = NewBlockClient(tx.config)
 	tx.Board = NewBoardClient(tx.config)

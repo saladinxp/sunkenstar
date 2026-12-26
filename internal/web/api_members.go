@@ -11,7 +11,7 @@ import (
 	"sunkenstar/internal/forum"
 )
 
-// 只有外接应用能做的事（见 forum.CreateApp）：查用户、加减星砂、发勋章、发通知、禁言。API 令牌勾不到这些。
+// 只有外接应用能做的事（见 forum.CreateApp）：查用户、加减星砂、给会员天数、发勋章、发通知、禁言。API 令牌勾不到这些。
 //
 // 还是故意没有的：密码、邮箱（用户登录应用时自己同意给看的除外）、封禁、站点设置、备份和升级。
 
@@ -45,7 +45,7 @@ var memberOps = []apiOp{
 	},
 	{
 		name: "get_member", method: http.MethodGet, path: "/members/{member_id}", scopes: []string{forum.ScopeMembers},
-		doc:    bi{"看一个用户的公开资料：名字、头像、等级、头衔、身份、注册时间，还有他同意过让你做什么（allowed）。", "A member's public profile: name, avatar, level, title, role, join date, and what they have allowed your app to do (allowed)."},
+		doc:    bi{"看一个用户的公开资料：名字、头像、等级、头衔、身份、注册时间、是不是会员（vip），还有他同意过让你做什么（allowed）。有“给会员天数”权限的，还有会员到什么时候（vip_until）。", "A member's public profile: name, avatar, level, title, role, join date, whether they are a premium member (vip), and what they have allowed your app to do (allowed). With the vip permission, also when their premium ends (vip_until)."},
 		params: []apiParam{pMember},
 		run: func(s *Server, c *apiCall) (any, error) {
 			u, err := s.svc.Member(c.ctx, c.num("member_id", 0))
@@ -79,6 +79,28 @@ var memberOps = []apiOp{
 		run: func(s *Server, c *apiCall) (any, error) {
 			x, again, err := s.svc.AppRefund(c.ctx, c.app, c.num("member_id", 0), c.str("key"), c.str("reason"))
 			return coinOf(x, again), err
+		},
+	},
+	{
+		name: "give_vip", method: http.MethodPost, path: "/members/{member_id}/vip", scopes: []string{forum.ScopeVIP},
+		doc: bi{"给用户开通会员，没到期的往后加。他会收到通知，写着是你的应用给的。每天一共最多给几天在后台设；会员插件没打开时给不了。", "Give a member premium days; if they already have premium, the days are added after its end. They are notified, with your app's name. The admin sets how many days you may give per day in total. Fails while the premium plugin is off."},
+		params: []apiParam{
+			pMember,
+			{name: "days", kind: kindInt, required: true, doc: bi{"几天，1 到 3650", "How many days, 1 to 3650"}},
+			pKey,
+		},
+		run: func(s *Server, c *apiCall) (any, error) {
+			x, again, err := s.svc.AppGiveVIP(c.ctx, c.app, c.num("member_id", 0), c.num("days", 0), c.str("key"))
+			return vipOf(x, again), err
+		},
+	},
+	{
+		name: "refund_vip", method: http.MethodPost, path: "/members/{member_id}/vip/refund", scopes: []string{forum.ScopeVIP}, destroys: true,
+		doc:    bi{"退掉你给过的一笔会员，收回那一笔里还没用完的天数，别处来的（管理员给的、商城换的、别的应用给的）不动。返回的 days 是负数，收回了几天，不满一天的算一天；已经用完了就是 0。同一笔只退一次，退掉的不还给今天的额度。", "Take back one of your grants: only its unused days. Days from anywhere else (the admin, the shop, other apps) stay. days in the response is negative, how many were taken back, with part of a day counted as one, or 0 if all were used. Each grant can be refunded once, and refunds don't free up today's limit."},
+		params: []apiParam{pMember, {name: "key", kind: kindString, required: true, doc: bi{"给的那一笔的 key", "The key of the grant"}}},
+		run: func(s *Server, c *apiCall) (any, error) {
+			x, again, err := s.svc.AppTakeVIP(c.ctx, c.app, c.num("member_id", 0), c.str("key"))
+			return vipOf(x, again), err
 		},
 	},
 	{
@@ -175,6 +197,24 @@ type coinJSON struct {
 	Again     bool      `json:"repeated,omitempty"` // 这个 key 以前做过了，返回的是那一次的结果
 }
 
+// vipJSON 是给会员天数的一笔。
+type vipJSON struct {
+	ID        int       `json:"id"`
+	Member    int       `json:"member_id"`
+	Days      int       `json:"days"`
+	Until     time.Time `json:"until"` // 做完这一笔，他的会员到什么时候
+	Key       string    `json:"key"`
+	CreatedAt time.Time `json:"created_at"`
+	Again     bool      `json:"repeated,omitempty"`
+}
+
+func vipOf(x *ent.AppVIP, again bool) vipJSON {
+	if x == nil {
+		return vipJSON{}
+	}
+	return vipJSON{ID: x.ID, Member: x.UserID, Days: x.Days, Until: x.Until, Key: x.Key, CreatedAt: x.CreatedAt, Again: again}
+}
+
 type badgeJSON struct {
 	ID          int    `json:"id"`
 	Name        string `json:"name"`
@@ -207,6 +247,9 @@ func (s *Server) appMember(c *apiCall, u *ent.User) (any, error) {
 	if slices.Contains(m.Allowed, forum.ScopeCoins) {
 		m.Coins = &u.Coins
 	}
+	if m.VIP && c.may(forum.ScopeVIP) {
+		m.VIPUntil = u.VipUntil
+	}
 	return m, nil
 }
 
@@ -232,6 +275,10 @@ func apiAppErr(err error) *apiError {
 		{forum.ErrAppGrant, http.StatusForbidden, "not_allowed", "api.err.grant"},
 		{forum.ErrAppKey, http.StatusConflict, "key_used", "api.err.key"},
 		{forum.ErrAppCap, http.StatusForbidden, "coin_cap", "api.err.cap"},
+		{forum.ErrAppVIPCap, http.StatusForbidden, "vip_cap", "api.err.vip_cap"},
+		{forum.ErrAppVIPOff, http.StatusForbidden, "vip_off", "api.err.vip_off"},
+		{forum.ErrVIPEnough, http.StatusConflict, "vip_full", "api.err.vip_full"},
+		{forum.ErrAppVIPRefund, http.StatusNotFound, "not_found", "api.err.vip_refund"},
 		{forum.ErrAppNotes, http.StatusTooManyRequests, "note_limit", "api.err.notes"},
 		{forum.ErrAppBadge, http.StatusForbidden, "badge", "api.err.badge"},
 		{forum.ErrAppRefund, http.StatusNotFound, "not_found", "api.err.refund"},
@@ -247,6 +294,7 @@ func apiAppErr(err error) *apiError {
 type appJSON struct {
 	ClientID  string   `json:"client_id"`
 	CoinCap   int      `json:"coin_cap_per_day"`
+	VIPCap    int      `json:"vip_cap_per_day"` // 每天最多给几天会员
 	Callbacks []string `json:"redirect_uris"`
 }
 
@@ -254,5 +302,5 @@ func appOf(a *ent.App) *appJSON {
 	if a == nil {
 		return nil
 	}
-	return &appJSON{ClientID: a.ClientID, CoinCap: a.CoinCap, Callbacks: append([]string{}, forum.AppCallbacks(a)...)}
+	return &appJSON{ClientID: a.ClientID, CoinCap: a.CoinCap, VIPCap: a.VipCap, Callbacks: append([]string{}, forum.AppCallbacks(a)...)}
 }

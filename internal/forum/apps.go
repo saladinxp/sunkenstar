@@ -18,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
 	"sunkenstar/internal/ent/appnote"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/coinlog"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/hook"
@@ -41,6 +42,7 @@ import (
 const (
 	ScopeMembers = "members" // 查用户：公开的资料
 	ScopeCoins   = "coins"   // 加减星砂
+	ScopeVIP     = "vip"     // 给会员天数
 	ScopeBadges  = "badges"  // 发和收本站的勋章
 	ScopeNotify  = "notify"  // 给用户发通知
 	ScopeMute    = "mute"    // 禁言
@@ -49,7 +51,7 @@ const (
 
 var (
 	// AppScopes 是后台勾选的顺序。
-	AppScopes = []string{ScopeMembers, ScopeCoins, ScopeBadges, ScopeNotify, ScopeMute, ScopeEmail, ScopePost, ScopeModerate}
+	AppScopes = []string{ScopeMembers, ScopeCoins, ScopeVIP, ScopeBadges, ScopeNotify, ScopeMute, ScopeEmail, ScopePost, ScopeModerate}
 	// GrantScopes 是要用户自己同意的几样，登录时列给他看。
 	GrantScopes = []string{ScopeCoins, ScopeNotify, ScopeEmail}
 )
@@ -88,6 +90,7 @@ type AppInput struct {
 	Callbacks   string // 一行一个
 	Scopes      []string
 	CoinCap     int
+	VIPCap      int   // 每天最多给几天会员
 	Badges      []int // 只能发这几枚，空的是都能发
 }
 
@@ -127,6 +130,9 @@ func (in *AppInput) check() FormError {
 	in.Scopes = pick(AppScopes, in.Scopes)
 	if in.CoinCap < 0 || in.CoinCap > MaxAppCoinCap {
 		fe["cap"] = "err.app_cap"
+	}
+	if in.VIPCap < 0 || in.VIPCap > MaxAppVIPCap {
+		fe["vip_cap"] = withN("err.app_vip_cap", MaxAppVIPCap)
 	}
 	return fe
 }
@@ -175,6 +181,7 @@ type appSetter[T any] interface {
 	SetCallbacks(string) T
 	SetScopes(string) T
 	SetCoinCap(int) T
+	SetVipCap(int) T
 	SetBadges(string) T
 }
 
@@ -184,7 +191,7 @@ func setApp[T appSetter[T]](c T, in AppInput) {
 		ids[i] = strconv.Itoa(id)
 	}
 	c.SetName(in.Name).SetAbout(in.About).SetHomeURL(in.HomeURL).SetCallbacks(in.Callbacks).
-		SetScopes(strings.Join(in.Scopes, ",")).SetCoinCap(in.CoinCap).SetBadges(strings.Join(ids, ","))
+		SetScopes(strings.Join(in.Scopes, ",")).SetCoinCap(in.CoinCap).SetVipCap(in.VIPCap).SetBadges(strings.Join(ids, ","))
 }
 
 // appPoster 是勾了发帖的应用用的机器人账号，名字和应用一样。
@@ -310,6 +317,9 @@ func (s *Service) DeleteApp(ctx context.Context, actor *ent.User, id int) (*ent.
 		if _, err := tx.AppCoin.Delete().Where(appcoin.AppID(id)).Exec(ctx); err != nil {
 			return err
 		}
+		if _, err := tx.AppVIP.Delete().Where(appvip.AppID(id)).Exec(ctx); err != nil {
+			return err
+		}
 		if _, err := tx.AppGrant.Delete().Where(appgrant.AppID(id)).Exec(ctx); err != nil {
 			return err
 		}
@@ -346,6 +356,7 @@ type AppRow struct {
 	Members int // 有几个用户同意过
 	Added   int // 今天加了多少星砂
 	Taken   int // 今天扣了多少
+	VIPDays int // 今天给了几天会员
 }
 
 // Apps 是接上的全部应用，先接的在前。
@@ -368,6 +379,9 @@ func (s *Service) Apps(ctx context.Context) ([]AppRow, error) {
 			return nil, err
 		}
 		r.Taken = -r.Taken
+		if r.VIPDays, err = sumVIPDays(ctx, s.db.AppVIP.Query().Where(appvip.AppID(a.ID), appvip.Day(s.Today()), appvip.DaysGT(0))); err != nil {
+			return nil, err
+		}
 		out[i] = r
 	}
 	return out, nil

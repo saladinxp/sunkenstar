@@ -110,6 +110,11 @@ func CoinCap(v int) predicate.App {
 	return predicate.App(sql.FieldEQ(FieldCoinCap, v))
 }
 
+// VipCap applies equality check predicate on the "vip_cap" field. It's identical to VipCapEQ.
+func VipCap(v int) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldVipCap, v))
+}
+
 // Badges applies equality check predicate on the "badges" field. It's identical to BadgesEQ.
 func Badges(v string) predicate.App {
 	return predicate.App(sql.FieldEQ(FieldBadges, v))
@@ -745,6 +750,46 @@ func CoinCapLTE(v int) predicate.App {
 	return predicate.App(sql.FieldLTE(FieldCoinCap, v))
 }
 
+// VipCapEQ applies the EQ predicate on the "vip_cap" field.
+func VipCapEQ(v int) predicate.App {
+	return predicate.App(sql.FieldEQ(FieldVipCap, v))
+}
+
+// VipCapNEQ applies the NEQ predicate on the "vip_cap" field.
+func VipCapNEQ(v int) predicate.App {
+	return predicate.App(sql.FieldNEQ(FieldVipCap, v))
+}
+
+// VipCapIn applies the In predicate on the "vip_cap" field.
+func VipCapIn(vs ...int) predicate.App {
+	return predicate.App(sql.FieldIn(FieldVipCap, vs...))
+}
+
+// VipCapNotIn applies the NotIn predicate on the "vip_cap" field.
+func VipCapNotIn(vs ...int) predicate.App {
+	return predicate.App(sql.FieldNotIn(FieldVipCap, vs...))
+}
+
+// VipCapGT applies the GT predicate on the "vip_cap" field.
+func VipCapGT(v int) predicate.App {
+	return predicate.App(sql.FieldGT(FieldVipCap, v))
+}
+
+// VipCapGTE applies the GTE predicate on the "vip_cap" field.
+func VipCapGTE(v int) predicate.App {
+	return predicate.App(sql.FieldGTE(FieldVipCap, v))
+}
+
+// VipCapLT applies the LT predicate on the "vip_cap" field.
+func VipCapLT(v int) predicate.App {
+	return predicate.App(sql.FieldLT(FieldVipCap, v))
+}
+
+// VipCapLTE applies the LTE predicate on the "vip_cap" field.
+func VipCapLTE(v int) predicate.App {
+	return predicate.App(sql.FieldLTE(FieldVipCap, v))
+}
+
 // BadgesEQ applies the EQ predicate on the "badges" field.
 func BadgesEQ(v string) predicate.App {
 	return predicate.App(sql.FieldEQ(FieldBadges, v))
@@ -1059,6 +1104,29 @@ func HasCoins() predicate.App {
 func HasCoinsWith(preds ...predicate.AppCoin) predicate.App {
 	return predicate.App(func(s *sql.Selector) {
 		step := newCoinsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasVips applies the HasEdge predicate on the "vips" edge.
+func HasVips() predicate.App {
+	return predicate.App(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, VipsTable, VipsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasVipsWith applies the HasEdge predicate on the "vips" edge with a given conditions (other predicates).
+func HasVipsWith(preds ...predicate.AppVIP) predicate.App {
+	return predicate.App(func(s *sql.Selector) {
+		step := newVipsStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

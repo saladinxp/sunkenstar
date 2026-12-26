@@ -2998,6 +2998,29 @@ func HasAppCoinsWith(preds ...predicate.AppCoin) predicate.User {
 	})
 }
 
+// HasAppVips applies the HasEdge predicate on the "app_vips" edge.
+func HasAppVips() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, AppVipsTable, AppVipsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAppVipsWith applies the HasEdge predicate on the "app_vips" edge with a given conditions (other predicates).
+func HasAppVipsWith(preds ...predicate.AppVIP) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newAppVipsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasAppNotes applies the HasEdge predicate on the "app_notes" edge.
 func HasAppNotes() predicate.User {
 	return predicate.User(func(s *sql.Selector) {

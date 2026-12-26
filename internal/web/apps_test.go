@@ -349,7 +349,7 @@ func TestAppsAdmin(t *testing.T) {
 	contains(t, "空的", page, "外接应用", "接一个应用", `value="coins"`, `value="email"`)
 	lacksText(t, "空的", page, " checked")
 
-	form := url.Values{"name": {"抽奖"}, "home": {"https://draw.example"}, "callbacks": {"https://draw.example/a\r\nhttps://draw.example/b"}, "scope": {"coins"}, "cap": {"5"}}
+	form := url.Values{"name": {"抽奖"}, "home": {"https://draw.example"}, "callbacks": {"https://draw.example/a\r\nhttps://draw.example/b"}, "scope": {"coins", "vip"}, "cap": {"5"}, "vip_cap": {"300"}}
 	e.web.ForgetProofs()
 	res, page = e.do(admin, "POST", "/admin/apps", form, nil)
 	expect(t, res, http.StatusForbidden)
@@ -363,19 +363,24 @@ func TestAppsAdmin(t *testing.T) {
 	}
 	(apiClient{e, m[1]}).call(200, "GET", "/me", nil)
 	rows, err := e.svc.Apps(context.Background())
-	if err != nil || len(rows) != 1 || rows[0].CoinCap != 5 || len(forum.AppCallbacks(rows[0].App)) != 2 {
+	if err != nil || len(rows) != 1 || rows[0].CoinCap != 5 || rows[0].VipCap != 300 || len(forum.AppCallbacks(rows[0].App)) != 2 {
 		t.Fatal(rows, err)
 	}
 	at := "/admin/apps/" + strconv.Itoa(rows[0].ID)
 	_, page = e.do(admin, "GET", "/admin/apps", nil, nil)
 	lacksText(t, "再打开", page, m[1])
-	contains(t, "再打开", page, "draw.example · 用论坛账号登录、加减星砂", rows[0].ClientID)
+	contains(t, "再打开", page, "draw.example · 用论坛账号登录、加减星砂、给会员天数", rows[0].ClientID)
 
 	form.Set("home", "ftp://x")
 	res, page = e.do(admin, "POST", at, form, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
 	contains(t, "填错了", page, "https:// 开头的完整地址", `value="ftp://x"`)
 	form.Set("home", "https://draw.example")
+	form.Set("vip_cap", "100001")
+	res, page = e.do(admin, "POST", at, form, nil)
+	expect(t, res, http.StatusUnprocessableEntity)
+	contains(t, "会员天数填多了", page, "填 0 到 100000 之间的数", `value="100001"`)
+	form.Set("vip_cap", "0")
 	form.Set("scope", "notify")
 	res, _ = e.do(admin, "POST", at, form, nil)
 	goesTo(t, "改", res, "/admin/apps?done=save&app="+strconv.Itoa(rows[0].ID)+"#app-"+strconv.Itoa(rows[0].ID))
@@ -419,4 +424,95 @@ func TestConnectLimit(t *testing.T) {
 	if n := try(key); n != http.StatusBadRequest {
 		t.Errorf("别人乱试，连累了对的：%d", n)
 	}
+}
+
+// 给会员天数：开通、续、重发、超上限、退单，铃铛和管理日志里写着是哪个应用。
+func TestAppVIPAPI(t *testing.T) {
+	e := newEnvArgs(t, "--base-url", "https://forum.example.com")
+	ctx := context.Background()
+	admin := regUser(t, e, "阿猫")
+	bobc := regUser(t, e, "bob")
+	boss, bob := mustUser(t, e, "阿猫"), mustUser(t, e, "bob")
+	key, app, err := e.svc.CreateApp(ctx, boss, forum.AppInput{Name: "小卖部", HomeURL: "https://shop.example", Scopes: []string{forum.ScopeMembers, forum.ScopeVIP}, VIPCap: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := apiClient{e, key}
+	m := "/members/" + strconv.Itoa(bob.ID)
+	if me := a.call(200, "GET", "/me", nil); at(me, "app", "vip_cap_per_day") != float64(60) || fmt.Sprint(at(me, "scopes")) != "[members vip]" {
+		t.Fatal(me)
+	}
+	buy := obj{"days": 30, "key": "order-1"}
+	if got := a.call(403, "POST", m+"/vip", buy); at(got, "error", "code") != "vip_off" {
+		t.Fatal(got)
+	}
+	if err := e.svc.SetPlugin(ctx, boss, forum.PluginVIP, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.call(200, "GET", m, nil); at(got, "vip") != false || got["vip_until"] != nil {
+		t.Fatal(got)
+	}
+	// 不用他先同意。
+	got := a.call(200, "POST", m+"/vip", buy)
+	if at(got, "days") != float64(30) || at(got, "member_id") != float64(bob.ID) || got["repeated"] != nil {
+		t.Fatal(got)
+	}
+	until := at(got, "until")
+	if got = a.call(200, "POST", m+"/vip", buy); at(got, "repeated") != true || at(got, "until") != until {
+		t.Fatal(got)
+	}
+	if got = a.call(200, "GET", m, nil); at(got, "vip") != true || at(got, "vip_until") != until {
+		t.Fatal(got, until)
+	}
+	for want, x := range map[string]struct {
+		status int
+		args   obj
+	}{
+		"key_used": {409, obj{"days": 31, "key": "order-1"}},
+		"vip_cap":  {403, obj{"days": 31, "key": "order-2"}},
+		"invalid":  {422, obj{"days": 0, "key": "order-2"}},
+	} {
+		if got = a.call(x.status, "POST", m+"/vip", x.args); at(got, "error", "code") != want {
+			t.Errorf("%s：%v", want, got)
+		}
+	}
+	a.call(404, "POST", "/members/99999/vip", obj{"days": 1, "key": "order-2"})
+	a.call(404, "POST", m+"/vip/refund", obj{"key": "nope"})
+
+	_, page := e.do(bobc, "GET", "/notifications", nil, nil)
+	contains(t, "通知页", page, "小卖部 给你开通了会员，")
+	_, page = e.do(admin, "GET", "/admin/apps", nil, nil)
+	contains(t, "后台", page, "今天给了 30 天会员", `name="vip_cap" type="number" min="0" max="100000" step="1" value="60"`)
+	if got = a.call(200, "POST", m+"/vip/refund", obj{"key": "order-1"}); at(got, "days") != float64(-30) {
+		t.Fatal(got)
+	}
+	if got = a.call(200, "GET", m, nil); at(got, "vip") != false || got["vip_until"] != nil {
+		t.Fatal(got)
+	}
+	_, page = e.do(bobc, "GET", "/notifications", nil, nil)
+	contains(t, "通知页", page, "小卖部 退掉了一笔会员，已经到期了。")
+	a.call(200, "POST", m+"/vip", obj{"days": 19, "key": "order-3"})
+	a.call(200, "POST", m+"/vip", obj{"days": 10, "key": "order-4"})
+	a.call(200, "POST", m+"/vip/refund", obj{"key": "order-3"})
+	_, page = e.do(bobc, "GET", "/notifications", nil, nil)
+	contains(t, "通知页", page, "小卖部 退掉了一笔会员，现在到 ")
+	_, page = e.do(admin, "GET", "/admin/log", nil, nil)
+	contains(t, "管理日志", page, "30 天 · 小卖部", "19 天 · 小卖部")
+
+	// 应用删了：通知里不再提它。
+	a.call(200, "POST", m+"/vip", obj{"days": 1, "key": "order-1b"})
+	if _, err := e.svc.DeleteApp(ctx, boss, app.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, page = e.do(bobc, "GET", "/notifications", nil, nil)
+	contains(t, "通知页", page, "会员已经开通，")
+	lacksText(t, "通知页", page, "小卖部")
+
+	// 没勾的给不了，API 令牌也给不了；没勾这一项的看不到到期时间。
+	few, _ := newWebApp(t, e, "阿猫", 0, forum.ScopeMembers, forum.ScopeCoins)
+	(apiClient{e, few}).call(403, "POST", m+"/vip", buy)
+	if got = (apiClient{e, few}).call(200, "GET", m, nil); at(got, "vip") != true || got["vip_until"] != nil {
+		t.Fatal(got)
+	}
+	newToken(t, e, "阿猫", forum.ScopeModerate).call(403, "POST", m+"/vip", buy)
 }

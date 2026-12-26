@@ -187,6 +187,8 @@ const (
 	EdgeAppGrants = "app_grants"
 	// EdgeAppCoins holds the string denoting the app_coins edge name in mutations.
 	EdgeAppCoins = "app_coins"
+	// EdgeAppVips holds the string denoting the app_vips edge name in mutations.
+	EdgeAppVips = "app_vips"
 	// EdgeAppNotes holds the string denoting the app_notes edge name in mutations.
 	EdgeAppNotes = "app_notes"
 	// EdgeShopOrders holds the string denoting the shop_orders edge name in mutations.
@@ -550,6 +552,13 @@ const (
 	AppCoinsInverseTable = "app_coins"
 	// AppCoinsColumn is the table column denoting the app_coins relation/edge.
 	AppCoinsColumn = "user_id"
+	// AppVipsTable is the table that holds the app_vips relation/edge.
+	AppVipsTable = "app_vips"
+	// AppVipsInverseTable is the table name for the AppVIP entity.
+	// It exists in this package in order to avoid circular dependency with the "appvip" package.
+	AppVipsInverseTable = "app_vips"
+	// AppVipsColumn is the table column denoting the app_vips relation/edge.
+	AppVipsColumn = "user_id"
 	// AppNotesTable is the table that holds the app_notes relation/edge.
 	AppNotesTable = "app_notes"
 	// AppNotesInverseTable is the table name for the AppNote entity.
@@ -1611,6 +1620,20 @@ func ByAppCoins(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByAppVipsCount orders the results by app_vips count.
+func ByAppVipsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAppVipsStep(), opts...)
+	}
+}
+
+// ByAppVips orders the results by app_vips terms.
+func ByAppVips(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAppVipsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // ByAppNotesCount orders the results by app_notes count.
 func ByAppNotesCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -1993,6 +2016,13 @@ func newAppCoinsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(AppCoinsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, AppCoinsTable, AppCoinsColumn),
+	)
+}
+func newAppVipsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AppVipsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AppVipsTable, AppVipsColumn),
 	)
 }
 func newAppNotesStep() *sqlgraph.Step {

@@ -156,6 +156,7 @@ var (
 		{Name: "tail", Type: field.TypeString, Size: 8, Default: ""},
 		{Name: "scopes", Type: field.TypeString, Size: 200, Default: ""},
 		{Name: "coin_cap", Type: field.TypeInt, Default: 0},
+		{Name: "vip_cap", Type: field.TypeInt, Default: 0},
 		{Name: "badges", Type: field.TypeString, Size: 600, Default: ""},
 		{Name: "disabled", Type: field.TypeBool, Default: false},
 		{Name: "created_at", Type: field.TypeTime},
@@ -172,13 +173,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "apps_users_apps",
-				Columns:    []*schema.Column{AppsColumns[15]},
+				Columns:    []*schema.Column{AppsColumns[16]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "apps_users_poster_apps",
-				Columns:    []*schema.Column{AppsColumns[16]},
+				Columns:    []*schema.Column{AppsColumns[17]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -319,6 +320,56 @@ var (
 				Name:    "appnote_user_id_read_at",
 				Unique:  false,
 				Columns: []*schema.Column{AppNotesColumns[8], AppNotesColumns[5]},
+			},
+		},
+	}
+	// AppVipsColumns holds the columns for the "app_vips" table.
+	AppVipsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt, Increment: true},
+		{Name: "key", Type: field.TypeString, Size: 80},
+		{Name: "days", Type: field.TypeInt},
+		{Name: "until", Type: field.TypeTime},
+		{Name: "starts_at", Type: field.TypeTime, Nullable: true},
+		{Name: "ends_at", Type: field.TypeTime, Nullable: true},
+		{Name: "day", Type: field.TypeString, Size: 10},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "app_id", Type: field.TypeInt},
+		{Name: "user_id", Type: field.TypeInt},
+	}
+	// AppVipsTable holds the schema information for the "app_vips" table.
+	AppVipsTable = &schema.Table{
+		Name:       "app_vips",
+		Columns:    AppVipsColumns,
+		PrimaryKey: []*schema.Column{AppVipsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "app_vips_apps_vips",
+				Columns:    []*schema.Column{AppVipsColumns[8]},
+				RefColumns: []*schema.Column{AppsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+			{
+				Symbol:     "app_vips_users_app_vips",
+				Columns:    []*schema.Column{AppVipsColumns[9]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "appvip_app_id_key",
+				Unique:  true,
+				Columns: []*schema.Column{AppVipsColumns[8], AppVipsColumns[1]},
+			},
+			{
+				Name:    "appvip_app_id_day",
+				Unique:  false,
+				Columns: []*schema.Column{AppVipsColumns[8], AppVipsColumns[6]},
+			},
+			{
+				Name:    "appvip_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{AppVipsColumns[9]},
 			},
 		},
 	}
@@ -2762,6 +2813,7 @@ var (
 		AppCoinsTable,
 		AppGrantsTable,
 		AppNotesTable,
+		AppVipsTable,
 		AttachmentsTable,
 		BlocksTable,
 		BoardsTable,
@@ -2843,6 +2895,11 @@ func init() {
 	AppGrantsTable.ForeignKeys[1].RefTable = UsersTable
 	AppNotesTable.ForeignKeys[0].RefTable = AppsTable
 	AppNotesTable.ForeignKeys[1].RefTable = UsersTable
+	AppVipsTable.ForeignKeys[0].RefTable = AppsTable
+	AppVipsTable.ForeignKeys[1].RefTable = UsersTable
+	AppVipsTable.Annotation = &entsql.Annotation{
+		Table: "app_vips",
+	}
 	AttachmentsTable.ForeignKeys[0].RefTable = PostsTable
 	AttachmentsTable.ForeignKeys[1].RefTable = UsersTable
 	BlocksTable.ForeignKeys[0].RefTable = UsersTable

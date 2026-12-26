@@ -37,7 +37,12 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 		d.Push = n == 0
 	}
 	if d.Page == 1 {
-		d.VIP = views.VIPNoteText(ctx, u)
+		app, err := s.svc.VIPNoteApp(ctx, u)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		d.VIP = views.VIPNoteText(ctx, u, app)
 		if err := s.svc.MarkVIPSeen(ctx, u); err != nil && !errors.Is(err, db.ErrFrozen) {
 			s.serverError(w, r, err)
 			return

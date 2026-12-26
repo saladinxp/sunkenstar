@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/predicate"
@@ -16,7 +17,7 @@ import (
 
 // 会员（官方插件，默认关闭）。叫什么由站长定，不填就是"会员"。
 //
-//   - 怎么当上：拿星砂在商城换（商品里多一种"会员"，见 shop.go），或者站长手动给。没到期再开就往后加；
+//   - 怎么当上：拿星砂在商城换（商品里多一种"会员"，见 shop.go），站长手动给，或者外接应用给（见 appvip.go）。没到期再开就往后加；
 //   - 有什么用：进得去只给会员看的版块，名字旁边有个标志；
 //   - 不是会员的人进会员版块，看得到标题，点进去是一页"会员才能看"（见 VIPError）；内容和图都不给；
 //   - 到期前 3 天在铃铛里说一声，到期自动不算。自己在会员版块里开的主题到期以后还打得开，不能再回。
@@ -49,6 +50,9 @@ const (
 	VIPSoon  = "soon"
 	VIPOver  = "ended"
 	VIPTaken = "taken"
+	// 下面两种是外接应用做的，是哪个应用看 VIPNoteApp。
+	VIPByApp   = "app"
+	VIPAppBack = "back"
 )
 
 var (
@@ -144,8 +148,17 @@ func (s *Service) extendVIP(ctx context.Context, tx *ent.Tx, cur *ent.User, days
 	return until, tx.User.UpdateOneID(cur.ID).SetVipUntil(until).SetVipStage(stage).SetVipNote(note).Exec(ctx)
 }
 
-// shortenVIP 退掉一单会员时减掉那几天，减完最早到现在为止。处理结果由订单那边告诉他，这里不另外提醒。
-func (s *Service) shortenVIP(ctx context.Context, tx *ent.Tx, userID, days int, now time.Time) error {
+// cutVIP 把 cur（锁住以后读的会员）的到期时间往前挪 by，最早到现在为止，返回挪到了什么时候。
+func (s *Service) cutVIP(ctx context.Context, tx *ent.Tx, cur *ent.User, by time.Duration, note string, now time.Time) (time.Time, error) {
+	until, stage := cur.VipUntil.Add(-by), cur.VipStage
+	if !until.After(now) {
+		until, stage = now, vipEnded
+	}
+	return until, tx.User.UpdateOneID(cur.ID).SetVipUntil(until).SetVipStage(stage).SetVipNote(note).Exec(ctx)
+}
+
+// shortenVIP 退掉 since 那时候在商城换的一单，减掉那几天。处理结果由订单那边告诉他，这里不另外提醒。
+func (s *Service) shortenVIP(ctx context.Context, tx *ent.Tx, userID, days int, since, now time.Time) error {
 	cur, err := tx.User.Get(ctx, userID)
 	if err != nil {
 		return err
@@ -153,11 +166,11 @@ func (s *Service) shortenVIP(ctx context.Context, tx *ent.Tx, userID, days int, 
 	if !IsVIP(cur, now) {
 		return nil
 	}
-	until, stage := cur.VipUntil.Add(-time.Duration(days)*vipDay), cur.VipStage
-	if !until.After(now) {
-		until, stage = now, vipEnded
+	until, err := s.cutVIP(ctx, tx, cur, time.Duration(days)*vipDay, "", now)
+	if err != nil {
+		return err
 	}
-	return tx.User.UpdateOneID(userID).SetVipUntil(until).SetVipStage(stage).SetVipNote("").Exec(ctx)
+	return moveAppVIPs(ctx, tx, userID, cur.VipUntil.Sub(until), now, appvip.CreatedAtGTE(since))
 }
 
 // GiveVIP 是站长给 target 开通（或者加）days 天，记进管理日志，铃铛里告诉他。返回到什么时候。
@@ -215,6 +228,9 @@ func (s *Service) TakeVIP(ctx context.Context, actor, target *ent.User) error {
 			return ErrVIPNone
 		}
 		if err := tx.User.UpdateOneID(cur.ID).ClearVipUntil().SetVipStage(vipFresh).SetVipNote(VIPTaken).Exec(ctx); err != nil {
+			return err
+		}
+		if err := endAppVIPs(ctx, tx, cur.ID, s.Now()); err != nil {
 			return err
 		}
 		s.emit(tx, Event{Kind: EventBadge, Users: []int{cur.ID}})

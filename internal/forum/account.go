@@ -13,6 +13,7 @@ import (
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
 	"sunkenstar/internal/ent/appnote"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/bookmark"
 	"sunkenstar/internal/ent/checkin"
@@ -140,6 +141,7 @@ func (s *Service) DeleteAccount(ctx context.Context, u *ent.User, confirm, passw
 			func() (int, error) { return tx.Digest.Delete().Where(digest.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.AppNote.Delete().Where(appnote.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.AppCoin.Delete().Where(appcoin.UserID(id)).Exec(ctx) },
+			func() (int, error) { return tx.AppVIP.Delete().Where(appvip.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.AppGrant.Delete().Where(appgrant.UserID(id)).Exec(ctx) },
 			func() (int, error) { return tx.ShopOrder.Delete().Where(shoporder.UserID(id)).Exec(ctx) },
 		}

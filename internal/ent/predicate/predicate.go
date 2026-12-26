@@ -27,6 +27,9 @@ type AppGrant func(*sql.Selector)
 // AppNote is the predicate function for appnote builders.
 type AppNote func(*sql.Selector)
 
+// AppVIP is the predicate function for appvip builders.
+type AppVIP func(*sql.Selector)
+
 // Attachment is the predicate function for attachment builders.
 type Attachment func(*sql.Selector)
 

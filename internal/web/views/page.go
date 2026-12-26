@@ -1003,8 +1003,13 @@ func logDetail(ctx context.Context, l *ent.ModLog) string {
 		if n, err := strconv.Atoi(l.Detail); err == nil {
 			return i18n.T(ctx, "log.purged", n)
 		}
-	case modlog.ActionVipGive:
-		if n, err := strconv.Atoi(l.Detail); err == nil {
+	case modlog.ActionVipGive, modlog.ActionVipTake:
+		// 外接应用给的、退的，后面跟着是哪个应用。
+		days, app, byApp := strings.Cut(l.Detail, " · ")
+		if n, err := strconv.Atoi(days); err == nil {
+			if byApp {
+				return i18n.T(ctx, "vip.adds", n) + " · " + app
+			}
 			return i18n.T(ctx, "vip.adds", n)
 		}
 	case modlog.ActionThreadSlow, modlog.ActionThreadTimer:

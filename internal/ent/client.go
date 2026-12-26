@@ -18,6 +18,7 @@ import (
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
 	"sunkenstar/internal/ent/appnote"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
@@ -107,6 +108,8 @@ type Client struct {
 	AppGrant *AppGrantClient
 	// AppNote is the client for interacting with the AppNote builders.
 	AppNote *AppNoteClient
+	// AppVIP is the client for interacting with the AppVIP builders.
+	AppVIP *AppVIPClient
 	// Attachment is the client for interacting with the Attachment builders.
 	Attachment *AttachmentClient
 	// Block is the client for interacting with the Block builders.
@@ -247,6 +250,7 @@ func (c *Client) init() {
 	c.AppCoin = NewAppCoinClient(c.config)
 	c.AppGrant = NewAppGrantClient(c.config)
 	c.AppNote = NewAppNoteClient(c.config)
+	c.AppVIP = NewAppVIPClient(c.config)
 	c.Attachment = NewAttachmentClient(c.config)
 	c.Block = NewBlockClient(c.config)
 	c.Board = NewBoardClient(c.config)
@@ -407,6 +411,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AppCoin:      NewAppCoinClient(cfg),
 		AppGrant:     NewAppGrantClient(cfg),
 		AppNote:      NewAppNoteClient(cfg),
+		AppVIP:       NewAppVIPClient(cfg),
 		Attachment:   NewAttachmentClient(cfg),
 		Block:        NewBlockClient(cfg),
 		Board:        NewBoardClient(cfg),
@@ -494,6 +499,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AppCoin:      NewAppCoinClient(cfg),
 		AppGrant:     NewAppGrantClient(cfg),
 		AppNote:      NewAppNoteClient(cfg),
+		AppVIP:       NewAppVIPClient(cfg),
 		Attachment:   NewAttachmentClient(cfg),
 		Block:        NewBlockClient(cfg),
 		Board:        NewBoardClient(cfg),
@@ -585,16 +591,16 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AICheck, c.APIToken, c.AnonAlias, c.App, c.AppCoin, c.AppGrant, c.AppNote,
-		c.Attachment, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
-		c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draft, c.Draw,
-		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
-		c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog, c.Notification,
-		c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision,
-		c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting,
-		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.Thread, c.ThreadRead,
-		c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch, c.TopupCode, c.TwoFactor,
-		c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
-		c.WagerOption,
+		c.AppVIP, c.Attachment, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin,
+		c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draft,
+		c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost,
+		c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
+		c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
+		c.Session, c.Setting, c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge,
+		c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch,
+		c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
+		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Use(hooks...)
 	}
@@ -605,16 +611,16 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AICheck, c.APIToken, c.AnonAlias, c.App, c.AppCoin, c.AppGrant, c.AppNote,
-		c.Attachment, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin, c.CoinLog,
-		c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draft, c.Draw,
-		c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost, c.Identity,
-		c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog, c.Notification,
-		c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post, c.PostRevision,
-		c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section, c.Session, c.Setting,
-		c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge, c.Thread, c.ThreadRead,
-		c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch, c.TopupCode, c.TwoFactor,
-		c.Upload, c.User, c.UserBadge, c.UserFrame, c.UserToken, c.Wager, c.WagerBet,
-		c.WagerOption,
+		c.AppVIP, c.Attachment, c.Block, c.Board, c.Bookmark, c.ChangeLog, c.Checkin,
+		c.CoinLog, c.Comment, c.Conversation, c.DayStat, c.DiceRoll, c.Digest, c.Draft,
+		c.Draw, c.DrawWinner, c.Emoji, c.EmojiPack, c.ExpLog, c.Follow, c.HeldPost,
+		c.Identity, c.Invite, c.LinkCard, c.MailNote, c.Message, c.ModLog,
+		c.Notification, c.Passkey, c.Pic, c.Poll, c.PollOption, c.PollVote, c.Post,
+		c.PostRevision, c.PushSub, c.Reaction, c.Report, c.Salvage, c.Section,
+		c.Session, c.Setting, c.ShopCode, c.ShopItem, c.ShopOrder, c.SiteBadge,
+		c.Thread, c.ThreadRead, c.ThreadView, c.ThreadWatch, c.Tip, c.TopupBatch,
+		c.TopupCode, c.TwoFactor, c.Upload, c.User, c.UserBadge, c.UserFrame,
+		c.UserToken, c.Wager, c.WagerBet, c.WagerOption,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -637,6 +643,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AppGrant.mutate(ctx, m)
 	case *AppNoteMutation:
 		return c.AppNote.mutate(ctx, m)
+	case *AppVIPMutation:
+		return c.AppVIP.mutate(ctx, m)
 	case *AttachmentMutation:
 		return c.Attachment.mutate(ctx, m)
 	case *BlockMutation:
@@ -1415,6 +1423,22 @@ func (c *AppClient) QueryCoins(_m *App) *AppCoinQuery {
 	return query
 }
 
+// QueryVips queries the vips edge of a App.
+func (c *AppClient) QueryVips(_m *App) *AppVIPQuery {
+	query := (&AppVIPClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(app.Table, app.FieldID, id),
+			sqlgraph.To(appvip.Table, appvip.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, app.VipsTable, app.VipsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryNotes queries the notes edge of a App.
 func (c *AppClient) QueryNotes(_m *App) *AppNoteQuery {
 	query := (&AppNoteClient{config: c.config}).Query()
@@ -1948,6 +1972,171 @@ func (c *AppNoteClient) mutate(ctx context.Context, m *AppNoteMutation) (Value, 
 		return (&AppNoteDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown AppNote mutation op: %q", m.Op())
+	}
+}
+
+// AppVIPClient is a client for the AppVIP schema.
+type AppVIPClient struct {
+	config
+}
+
+// NewAppVIPClient returns a client for the AppVIP from the given config.
+func NewAppVIPClient(c config) *AppVIPClient {
+	return &AppVIPClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `appvip.Hooks(f(g(h())))`.
+func (c *AppVIPClient) Use(hooks ...Hook) {
+	c.hooks.AppVIP = append(c.hooks.AppVIP, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `appvip.Intercept(f(g(h())))`.
+func (c *AppVIPClient) Intercept(interceptors ...Interceptor) {
+	c.inters.AppVIP = append(c.inters.AppVIP, interceptors...)
+}
+
+// Create returns a builder for creating a AppVIP entity.
+func (c *AppVIPClient) Create() *AppVIPCreate {
+	mutation := newAppVIPMutation(c.config, OpCreate)
+	return &AppVIPCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of AppVIP entities.
+func (c *AppVIPClient) CreateBulk(builders ...*AppVIPCreate) *AppVIPCreateBulk {
+	return &AppVIPCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AppVIPClient) MapCreateBulk(slice any, setFunc func(*AppVIPCreate, int)) *AppVIPCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AppVIPCreateBulk{err: fmt.Errorf("calling to AppVIPClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AppVIPCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AppVIPCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for AppVIP.
+func (c *AppVIPClient) Update() *AppVIPUpdate {
+	mutation := newAppVIPMutation(c.config, OpUpdate)
+	return &AppVIPUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AppVIPClient) UpdateOne(_m *AppVIP) *AppVIPUpdateOne {
+	mutation := newAppVIPMutation(c.config, OpUpdateOne, withAppVIP(_m))
+	return &AppVIPUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AppVIPClient) UpdateOneID(id int) *AppVIPUpdateOne {
+	mutation := newAppVIPMutation(c.config, OpUpdateOne, withAppVIPID(id))
+	return &AppVIPUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for AppVIP.
+func (c *AppVIPClient) Delete() *AppVIPDelete {
+	mutation := newAppVIPMutation(c.config, OpDelete)
+	return &AppVIPDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AppVIPClient) DeleteOne(_m *AppVIP) *AppVIPDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AppVIPClient) DeleteOneID(id int) *AppVIPDeleteOne {
+	builder := c.Delete().Where(appvip.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AppVIPDeleteOne{builder}
+}
+
+// Query returns a query builder for AppVIP.
+func (c *AppVIPClient) Query() *AppVIPQuery {
+	return &AppVIPQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAppVIP},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a AppVIP entity by its id.
+func (c *AppVIPClient) Get(ctx context.Context, id int) (*AppVIP, error) {
+	return c.Query().Where(appvip.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AppVIPClient) GetX(ctx context.Context, id int) *AppVIP {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryApp queries the app edge of a AppVIP.
+func (c *AppVIPClient) QueryApp(_m *AppVIP) *AppQuery {
+	query := (&AppClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(appvip.Table, appvip.FieldID, id),
+			sqlgraph.To(app.Table, app.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, appvip.AppTable, appvip.AppColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryUser queries the user edge of a AppVIP.
+func (c *AppVIPClient) QueryUser(_m *AppVIP) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(appvip.Table, appvip.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, appvip.UserTable, appvip.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *AppVIPClient) Hooks() []Hook {
+	return c.hooks.AppVIP
+}
+
+// Interceptors returns the client interceptors.
+func (c *AppVIPClient) Interceptors() []Interceptor {
+	return c.inters.AppVIP
+}
+
+func (c *AppVIPClient) mutate(ctx context.Context, m *AppVIPMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AppVIPCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AppVIPUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AppVIPUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AppVIPDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown AppVIP mutation op: %q", m.Op())
 	}
 }
 
@@ -11753,6 +11942,22 @@ func (c *UserClient) QueryAppCoins(_m *User) *AppCoinQuery {
 	return query
 }
 
+// QueryAppVips queries the app_vips edge of a User.
+func (c *UserClient) QueryAppVips(_m *User) *AppVIPQuery {
+	query := (&AppVIPClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(appvip.Table, appvip.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.AppVipsTable, user.AppVipsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryAppNotes queries the app_notes edge of a User.
 func (c *UserClient) QueryAppNotes(_m *User) *AppNoteQuery {
 	query := (&AppNoteClient{config: c.config}).Query()
@@ -12787,26 +12992,26 @@ func (c *WagerOptionClient) mutate(ctx context.Context, m *WagerOptionMutation) 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, Attachment,
-		Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, Conversation,
-		DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner, Emoji, EmojiPack, ExpLog,
-		Follow, HeldPost, Identity, Invite, LinkCard, MailNote, Message, ModLog,
-		Notification, Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision,
-		PushSub, Reaction, Report, Salvage, Section, Session, Setting, ShopCode,
-		ShopItem, ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch,
-		Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
-		UserToken, Wager, WagerBet, WagerOption []ent.Hook
+		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, AppVIP,
+		Attachment, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
+		Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner, Emoji,
+		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard, MailNote,
+		Message, ModLog, Notification, Passkey, Pic, Poll, PollOption, PollVote, Post,
+		PostRevision, PushSub, Reaction, Report, Salvage, Section, Session, Setting,
+		ShopCode, ShopItem, ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView,
+		ThreadWatch, Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge,
+		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Hook
 	}
 	inters struct {
-		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, Attachment,
-		Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment, Conversation,
-		DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner, Emoji, EmojiPack, ExpLog,
-		Follow, HeldPost, Identity, Invite, LinkCard, MailNote, Message, ModLog,
-		Notification, Passkey, Pic, Poll, PollOption, PollVote, Post, PostRevision,
-		PushSub, Reaction, Report, Salvage, Section, Session, Setting, ShopCode,
-		ShopItem, ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView, ThreadWatch,
-		Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge, UserFrame,
-		UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
+		AICheck, APIToken, AnonAlias, App, AppCoin, AppGrant, AppNote, AppVIP,
+		Attachment, Block, Board, Bookmark, ChangeLog, Checkin, CoinLog, Comment,
+		Conversation, DayStat, DiceRoll, Digest, Draft, Draw, DrawWinner, Emoji,
+		EmojiPack, ExpLog, Follow, HeldPost, Identity, Invite, LinkCard, MailNote,
+		Message, ModLog, Notification, Passkey, Pic, Poll, PollOption, PollVote, Post,
+		PostRevision, PushSub, Reaction, Report, Salvage, Section, Session, Setting,
+		ShopCode, ShopItem, ShopOrder, SiteBadge, Thread, ThreadRead, ThreadView,
+		ThreadWatch, Tip, TopupBatch, TopupCode, TwoFactor, Upload, User, UserBadge,
+		UserFrame, UserToken, Wager, WagerBet, WagerOption []ent.Interceptor
 	}
 )
 

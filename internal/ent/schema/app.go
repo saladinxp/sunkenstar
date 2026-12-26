@@ -3,6 +3,7 @@ package schema
 import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
+	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -26,6 +27,7 @@ func (App) Fields() []ent.Field {
 		field.String("tail").MaxLen(8).Default(""),
 		field.String("scopes").MaxLen(200).Default(""), // 能做哪些事，逗号分开
 		field.Int("coin_cap").Default(0),               // 每天最多加多少星砂，0 是只能扣
+		field.Int("vip_cap").Default(0),                // 每天最多给几天会员，所有人加起来，0 是给不了
 		field.String("badges").MaxLen(600).Default(""), // 只能发这几枚勋章（site_badges 的 ID，逗号分开），空的是都能发
 		field.Bool("disabled").Default(false),
 		field.Time("created_at").Default(now).Immutable(),
@@ -40,6 +42,7 @@ func (App) Edges() []ent.Edge {
 		edge.From("poster", User.Type).Ref("poster_apps").Field("poster_id").Unique(),
 		edge.To("grants", AppGrant.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("coins", AppCoin.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("vips", AppVIP.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("notes", AppNote.Type).Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
@@ -96,6 +99,45 @@ func (AppCoin) Edges() []ent.Edge {
 }
 
 func (AppCoin) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("app_id", "key").Unique(),
+		index.Fields("app_id", "day"),
+		index.Fields("user_id"),
+	}
+}
+
+// AppVIP 是应用给的一笔会员天数，或者退掉的一笔（days 是负数或者 0）。key 和 AppCoin 的一样。
+//
+// starts_at 到 ends_at 是给的这几天排在什么时候：会员是一笔接一笔往后排的，退的时候只收得回这一段里没用完的，
+// 别的应用、商城、站长给的都不动。前面有一笔退掉了，排在后面的要跟着往前挪（见 forum/appvip.go）。
+type AppVIP struct{ ent.Schema }
+
+func (AppVIP) Annotations() []schema.Annotation {
+	return []schema.Annotation{entsql.Table("app_vips")}
+}
+
+func (AppVIP) Fields() []ent.Field {
+	return []ent.Field{
+		field.Int("app_id").Immutable(),
+		field.Int("user_id").Immutable(),
+		field.String("key").MaxLen(80).NotEmpty().Immutable(),
+		field.Int("days").Immutable(),
+		field.Time("until").Immutable(), // 做完这一笔，他的会员到什么时候
+		field.Time("starts_at").Optional().Nillable(),
+		field.Time("ends_at").Optional().Nillable(),
+		field.String("day").MaxLen(10).NotEmpty().Immutable(),
+		field.Time("created_at").Default(now).Immutable(),
+	}
+}
+
+func (AppVIP) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("app", App.Type).Ref("vips").Field("app_id").Unique().Required().Immutable(),
+		edge.From("user", User.Type).Ref("app_vips").Field("user_id").Unique().Required().Immutable(),
+	}
+}
+
+func (AppVIP) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("app_id", "key").Unique(),
 		index.Fields("app_id", "day"),

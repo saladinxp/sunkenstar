@@ -92,6 +92,9 @@ templ appCard(d AppsData, a forum.AppRow) {
 				if a.Added > 0 || a.Taken > 0 {
 					{ i18n.T(ctx, "app.today", a.Added, a.Taken) }
 				}
+				if a.VIPDays > 0 {
+					{ i18n.T(ctx, "app.today_vip", a.VIPDays) }
+				}
 			</p>
 			<form method="post" action={ templ.SafeURL(appPost(a.ID, "toggle")) }>
 				<button class="btn btn-ghost btn-sm" type="submit">
@@ -178,6 +181,9 @@ templ appForm(d AppsData, a *ent.App) {
 		</fieldset>
 		@field(id+"-cap", i18n.T(ctx, "app.cap"), i18n.T(ctx, "app.cap_hint"), d.errAt(ctx, n, "cap")) {
 			<input id={ id + "-cap" } name="cap" type="number" min="0" max={ itoa(forum.MaxAppCoinCap) } step="1" value={ itoa(in.CoinCap) }/>
+		}
+		@field(id+"-vip-cap", i18n.T(ctx, "app.vip_cap"), i18n.T(ctx, "app.vip_cap_hint"), d.errAt(ctx, n, "vip_cap")) {
+			<input id={ id + "-vip-cap" } name="vip_cap" type="number" min="0" max={ itoa(forum.MaxAppVIPCap) } step="1" value={ itoa(in.VIPCap) }/>
 		}
 		if len(d.Badges) > 0 {
 			<fieldset class="field api-scopes hk-events">

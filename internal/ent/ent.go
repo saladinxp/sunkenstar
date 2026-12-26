@@ -14,6 +14,7 @@ import (
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
 	"sunkenstar/internal/ent/appnote"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/attachment"
 	"sunkenstar/internal/ent/block"
 	"sunkenstar/internal/ent/board"
@@ -147,6 +148,7 @@ func checkColumn(t, c string) error {
 			appcoin.Table:      appcoin.ValidColumn,
 			appgrant.Table:     appgrant.ValidColumn,
 			appnote.Table:      appnote.ValidColumn,
+			appvip.Table:       appvip.ValidColumn,
 			attachment.Table:   attachment.ValidColumn,
 			block.Table:        block.ValidColumn,
 			board.Table:        board.ValidColumn,

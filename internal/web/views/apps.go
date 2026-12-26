@@ -45,7 +45,7 @@ func (d AppsData) form(a *ent.App) forum.AppInput {
 	}
 	return forum.AppInput{
 		Name: a.Name, About: a.About, HomeURL: a.HomeURL, Callbacks: a.Callbacks,
-		Scopes: forum.AppScopesOf(a), CoinCap: a.CoinCap, Badges: forum.AppBadges(a),
+		Scopes: forum.AppScopesOf(a), CoinCap: a.CoinCap, VIPCap: a.VipCap, Badges: forum.AppBadges(a),
 	}
 }
 

@@ -538,7 +538,7 @@ func (s *Service) RefundShopOrder(ctx context.Context, actor *ent.User, id int, 
 			}
 		}
 		if o.Kind == shoporder.KindVip {
-			if err := s.shortenVIP(ctx, tx, o.UserID, o.Days, s.Now()); err != nil {
+			if err := s.shortenVIP(ctx, tx, o.UserID, o.Days, o.CreatedAt, s.Now()); err != nil {
 				return err
 			}
 		}

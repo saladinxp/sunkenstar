@@ -11,6 +11,7 @@ import (
 	"sunkenstar/internal/ent/appcoin"
 	"sunkenstar/internal/ent/appgrant"
 	"sunkenstar/internal/ent/appnote"
+	"sunkenstar/internal/ent/appvip"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/user"
 
@@ -31,6 +32,7 @@ type AppQuery struct {
 	withPoster *UserQuery
 	withGrants *AppGrantQuery
 	withCoins  *AppCoinQuery
+	withVips   *AppVIPQuery
 	withNotes  *AppNoteQuery
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
@@ -150,6 +152,28 @@ func (_q *AppQuery) QueryCoins() *AppCoinQuery {
 			sqlgraph.From(app.Table, app.FieldID, selector),
 			sqlgraph.To(appcoin.Table, appcoin.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, app.CoinsTable, app.CoinsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryVips chains the current query on the "vips" edge.
+func (_q *AppQuery) QueryVips() *AppVIPQuery {
+	query := (&AppVIPClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(app.Table, app.FieldID, selector),
+			sqlgraph.To(appvip.Table, appvip.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, app.VipsTable, app.VipsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -375,6 +399,7 @@ func (_q *AppQuery) Clone() *AppQuery {
 		withPoster: _q.withPoster.Clone(),
 		withGrants: _q.withGrants.Clone(),
 		withCoins:  _q.withCoins.Clone(),
+		withVips:   _q.withVips.Clone(),
 		withNotes:  _q.withNotes.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
@@ -424,6 +449,17 @@ func (_q *AppQuery) WithCoins(opts ...func(*AppCoinQuery)) *AppQuery {
 		opt(query)
 	}
 	_q.withCoins = query
+	return _q
+}
+
+// WithVips tells the query-builder to eager-load the nodes that are connected to
+// the "vips" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AppQuery) WithVips(opts ...func(*AppVIPQuery)) *AppQuery {
+	query := (&AppVIPClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withVips = query
 	return _q
 }
 
@@ -516,11 +552,12 @@ func (_q *AppQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*App, err
 	var (
 		nodes       = []*App{}
 		_spec       = _q.querySpec()
-		loadedTypes = [5]bool{
+		loadedTypes = [6]bool{
 			_q.withUser != nil,
 			_q.withPoster != nil,
 			_q.withGrants != nil,
 			_q.withCoins != nil,
+			_q.withVips != nil,
 			_q.withNotes != nil,
 		}
 	)
@@ -568,6 +605,13 @@ func (_q *AppQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*App, err
 		if err := _q.loadCoins(ctx, query, nodes,
 			func(n *App) { n.Edges.Coins = []*AppCoin{} },
 			func(n *App, e *AppCoin) { n.Edges.Coins = append(n.Edges.Coins, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withVips; query != nil {
+		if err := _q.loadVips(ctx, query, nodes,
+			func(n *App) { n.Edges.Vips = []*AppVIP{} },
+			func(n *App, e *AppVIP) { n.Edges.Vips = append(n.Edges.Vips, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -687,6 +731,36 @@ func (_q *AppQuery) loadCoins(ctx context.Context, query *AppCoinQuery, nodes []
 	}
 	query.Where(predicate.AppCoin(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(app.CoinsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AppID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "app_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AppQuery) loadVips(ctx context.Context, query *AppVIPQuery, nodes []*App, init func(*App), assign func(*App, *AppVIP)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[int]*App)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(appvip.FieldAppID)
+	}
+	query.Where(predicate.AppVIP(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(app.VipsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {
