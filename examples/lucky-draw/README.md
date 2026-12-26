@@ -31,6 +31,7 @@
 - **登录**（`/login`、`/back`）：标准的 OAuth 2.0 授权码，用现成的库也行。`state` 要核对，不然别人能让会员登成另一个号。认人用 `sub`（会员编号），名字会改。
 - **扣星砂、发奖**（`spin`）：每一笔带一个自己起的 `key`。先把这一把记下来再扣，没收到回应就用同一个 `key` 原样再发，不会扣两次；发不出奖就用 refund 退回去。
 - **密钥**只放在服务器上，别写进网页、手机应用和公开的仓库。丢了就在后台换一把。
+- **名字**（`AGENT`）：请求头 `User-Agent` 写上你自己程序的名字。论坛放在 Cloudflare 后面时，Python 自带的那个名字默认会被它拦下，登录时就报 403。
 - 会员随时能在账号设置里取消同意，之后扣星砂和发通知会返回 403，请他重新登录一次就好。
 - 如果你的论坛里星砂能用钱买到，别开这种碰运气的玩法，很多地方当赌博管。
 
@@ -57,6 +58,8 @@ A connected app runs on its own server and talks to the forum with a secret key.
 3. Open `http://127.0.0.1:9100`.
 
 To put it online, run it behind Caddy or Nginx with https, set `SELF_URL` to its address, and register the same addresses in the forum. `PORT` and `DB` change the port and the database file.
+
+Set `AGENT` to your own app's name. It is sent as the `User-Agent`; if the forum is behind Cloudflare, Python's default one is blocked with a 403 before it reaches the forum.
 
 Things to keep when you adapt it:
 

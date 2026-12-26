@@ -28,6 +28,7 @@ SECRET = os.environ.get("CLIENT_SECRET", "")  # ssapp_ 开头的那一串，只�
 SELF = os.environ.get("SELF_URL", "http://127.0.0.1:9100").rstrip("/")  # 这个程序自己的网址
 PORT = int(os.environ.get("PORT", "9100"))
 DB = os.environ.get("DB", "lucky.db")
+AGENT = "lucky-draw/1.0"  # 报上自己的名字，换成你的。不写就是 Python-urllib，Cloudflare 默认会把它拦在论坛外面
 
 COST = 5  # 转一次多少
 PRIZES = [(55, 0), (30, 5), (12, 10), (3, 50)]  # (多大机会, 中多少星砂)。平均每次发出去 4.2，比收的少，星砂不会越来越多
@@ -51,7 +52,7 @@ class Refused(Exception):
 
 def call(method, path, body=None, token=SECRET, form=False):
     """调论坛的接口。密钥当令牌一样放在请求头里。"""
-    req = urllib.request.Request(FORUM + path, method=method, headers={"Accept": "application/json"})
+    req = urllib.request.Request(FORUM + path, method=method, headers={"Accept": "application/json", "User-Agent": AGENT})
     if form:  # 只有换令牌那一步是表单，用 client_id 和密钥做 Basic 认证
         basic = base64.b64encode(f"{CLIENT_ID}:{SECRET}".encode()).decode()
         req.add_header("Authorization", "Basic " + basic)
@@ -69,7 +70,7 @@ def call(method, path, body=None, token=SECRET, form=False):
             err = json.load(e)["error"]
             code, text = (err["code"], err["message"]) if isinstance(err, dict) else (err, err)
         except (ValueError, KeyError):
-            code, text = "http", f"HTTP {e.code}"
+            code, text = "http", f"HTTP {e.code}，回话的可能不是论坛，是它前面的 Cloudflare 或者别的防火墙"
         if e.code >= 500 or e.code == 429:
             raise OSError(text) from e  # 论坛出了错或者说太快了，跟没连上一样：以前那一笔做没做过不知道，留着原样再发
         raise Refused(code, text) from e
