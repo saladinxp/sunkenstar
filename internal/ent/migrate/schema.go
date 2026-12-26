@@ -1942,6 +1942,8 @@ var (
 		{Name: "stock", Type: field.TypeInt, Default: -1},
 		{Name: "per_user", Type: field.TypeInt, Default: 0},
 		{Name: "min_level", Type: field.TypeInt, Default: 0},
+		{Name: "image", Type: field.TypeString, Size: 500, Default: ""},
+		{Name: "image_full", Type: field.TypeBool, Default: false},
 		{Name: "ask", Type: field.TypeString, Size: 400, Default: ""},
 		{Name: "sold", Type: field.TypeInt, Default: 0},
 		{Name: "off", Type: field.TypeBool, Default: false},

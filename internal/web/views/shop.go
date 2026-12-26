@@ -3,9 +3,14 @@ package views
 import (
 	"cmp"
 	"context"
+	"slices"
 	"strconv"
+	"strings"
+
+	"github.com/a-h/templ"
 
 	"sunkenstar/internal/ent"
+	"sunkenstar/internal/ent/shopitem"
 	"sunkenstar/internal/ent/shoporder"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
@@ -163,11 +168,124 @@ type ShopAdminData struct {
 	At      int // 说的是哪一件，0 是新的那件
 	Msg     string
 	In      forum.ShopInput // 没存上时填的
+	Upload  bool            // 能传图
+	MaxMB   int
 
 	Errors map[string]string
+	PicErr string // 图没收下的原因（翻好的文字）
+	Cut    bool   // 图太大，后面填的没收到，In 不能用
 }
 
-func (d ShopAdminData) bad(id int) bool { return d.At == id && len(d.Errors) > 0 }
+// 图怎么放，表单里 pic 的三种。
+const (
+	ShopPicNone = "none" // 自带的图案
+	ShopPicIcon = "icon" // 自己的图放中间
+	ShopPicFull = "full" // 自己的图铺满上半块
+)
+
+func shopPicOf(r forum.ShopRow) string {
+	switch {
+	case r.Image == "":
+		return ShopPicNone
+	case r.ImageFull:
+		return ShopPicFull
+	}
+	return ShopPicIcon
+}
+
+// shopArtClass 是放图的那一块：每种东西底色不一样，图铺满时不画底纹。
+func shopArtClass(r forum.ShopRow) string {
+	c := "sh-art sh-" + string(r.Kind)
+	if shopPicOf(r) == ShopPicFull {
+		c += " sh-full"
+	}
+	return c
+}
+
+// shopLooks 是要画的几种样子：上架新的时还没定是哪一种，四种都画上，选了哪种显示哪种（app.css 的 .sh-only-…）。
+func shopLooks(r forum.ShopRow, fresh bool) []forum.ShopRow {
+	if !fresh {
+		return []forum.ShopRow{r}
+	}
+	out := make([]forum.ShopRow, len(forum.ShopKinds))
+	for i, k := range forum.ShopKinds {
+		it := *r.ShopItem
+		it.Kind = shopitem.Kind(k)
+		out[i] = r
+		out[i].ShopItem = &it
+	}
+	return out
+}
+
+func shopOnly(r forum.ShopRow, fresh bool) string {
+	if fresh {
+		return " sh-only-" + string(r.Kind)
+	}
+	return ""
+}
+
+// shopSeenClass 是"商城里看到的"那块图：自带的图案和自己的图都在里面，sh-mine 时显示自己的。
+func shopSeenClass(r forum.ShopRow, fresh bool) string {
+	c := shopArtClass(r) + shopOnly(r, fresh)
+	if r.Image != "" {
+		c += " sh-mine"
+	}
+	return c
+}
+
+// shopOptClass 是选图时一格里的样子，how 是这一格的放法。
+func shopOptClass(r forum.ShopRow, how string, fresh bool) string {
+	c := "sh-art sh-" + string(r.Kind) + shopOnly(r, fresh)
+	if how == ShopPicFull {
+		c += " sh-full"
+	}
+	return c
+}
+
+// seen 把表单里的 in 变成商城里的一件，好画"商城里看到的"。
+func (d ShopAdminData) seen(in forum.ShopInput, r *forum.ShopRow) forum.ShopRow {
+	out := forum.ShopRow{Left: in.Stock, ShopItem: &ent.ShopItem{
+		Kind: shopitem.Kind(in.Kind), Name: in.Name, About: in.About, Days: in.Days, Price: in.Price,
+		PerUser: in.PerUser, MinLevel: in.MinLevel, Image: in.Image, ImageFull: in.ImageFull,
+	}}
+	if in.Kind == forum.ShopCodes {
+		out.Left = -1
+		if r != nil {
+			out.Left = r.Left
+		}
+	}
+	for i, b := range d.Badges {
+		if b.Site == in.Badge || i == 0 && in.Badge == 0 {
+			out.Emblem = b
+		}
+	}
+	return out
+}
+
+// shopFormAttrs 是给脚本用的几句话，填着数字时"商城里看到的"跟着变。
+func shopFormAttrs(ctx context.Context, r forum.ShopRow) templ.Attributes {
+	return templ.Attributes{
+		"data-kind": string(r.Kind), "data-pic": shopPicOf(r), "data-codes": strconv.Itoa(r.Left),
+		"data-days": i18n.T(ctx, "vip.adds"), "data-left": i18n.T(ctx, "shop.left"),
+		"data-per": i18n.T(ctx, "shop.per_user"), "data-level": i18n.T(ctx, "shop.min_level"),
+	}
+}
+
+func (d ShopAdminData) bad(id int) bool { return d.At == id && (len(d.Errors) > 0 || d.PicErr != "") }
+
+// wrong 是没存上时表单最上面说的那句：哪几样填得不对。图的事写在选图那里，就在它下面。
+func (d ShopAdminData) wrong(ctx context.Context, id int) string {
+	if !d.bad(id) {
+		return ""
+	}
+	var out []string
+	for _, k := range []string{"kind", "image", "name", "about", "badge", "codes", "ask", "days", "price", "stock", "per_user", "min_level"} {
+		if x := errText(ctx, d.Errors, k); x != "" && !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	return strings.Join(out, " ")
+}
 
 func (d ShopAdminData) errAt(ctx context.Context, id int, field string) string {
 	if d.At != id {
@@ -179,7 +297,7 @@ func (d ShopAdminData) errAt(ctx context.Context, id int, field string) string {
 // form 是表单里显示的：没存上时是刚填的，不然是存着的。
 func (d ShopAdminData) form(r *forum.ShopRow) forum.ShopInput {
 	switch {
-	case d.bad(shopID(r)):
+	case d.bad(shopID(r)) && !d.Cut:
 		return d.In
 	case r == nil:
 		return forum.ShopInput{Kind: forum.ShopKinds[0], Stock: -1, Days: 30}
@@ -187,6 +305,7 @@ func (d ShopAdminData) form(r *forum.ShopRow) forum.ShopInput {
 	return forum.ShopInput{
 		Kind: string(r.Kind), Name: r.Name, About: r.About, Ask: r.Ask, Badge: r.ShopItem.Badge,
 		Days: r.Days, Price: r.Price, Stock: r.Stock, PerUser: r.PerUser, MinLevel: r.MinLevel,
+		Image: r.Image, ImageFull: r.ImageFull,
 	}
 }
 
@@ -223,24 +342,48 @@ func numOr(n, none int) string {
 	return strconv.Itoa(n)
 }
 
-// shopAdminFacts 是后台卡片上那行小字。
-func shopAdminFacts(ctx context.Context, r forum.ShopRow) string {
-	left := i18n.T(ctx, "shop.left", r.Left)
-	switch {
-	case r.Lost:
-		left = i18n.T(ctx, "shop.lost")
-	case r.Asleep:
-		left = i18n.T(ctx, "vip.shop_asleep")
-	case r.Left < 0:
-		left = i18n.T(ctx, "shop.no_limit")
-	case r.Left == 0:
-		left = i18n.T(ctx, "shop.gone")
-	}
+// shopKindTags 是后台一行里的小标签：哪一种、还剩几件。
+func shopKindTags(ctx context.Context, r forum.ShopRow) []string {
 	kind := i18n.T(ctx, "shop.kind."+string(r.Kind))
 	if string(r.Kind) == forum.ShopVIP {
-		kind += " · " + i18n.T(ctx, "vip.adds", r.Days)
+		kind += " " + i18n.T(ctx, "vip.adds", r.Days)
 	}
-	return kind + " · " + i18n.T(ctx, "shop.price_n", r.Price) + " · " + left + " · " + i18n.T(ctx, "shop.sold", r.Sold)
+	out := []string{kind}
+	switch {
+	case r.Left < 0:
+		out = append(out, i18n.T(ctx, "shop.no_limit"))
+	case r.Left > 0:
+		out = append(out, i18n.T(ctx, "shop.left", r.Left))
+	}
+	if r.PerUser > 0 && string(r.Kind) != forum.ShopBadge {
+		out = append(out, i18n.T(ctx, "shop.per_user", r.PerUser))
+	}
+	if r.MinLevel > 0 {
+		out = append(out, i18n.T(ctx, "shop.min_level", r.MinLevel))
+	}
+	return out
+}
+
+// shopBroken 是现在谁都换不了的原因，换得了时为空。
+func shopBroken(ctx context.Context, r forum.ShopRow) string {
+	switch {
+	case r.Lost:
+		return i18n.T(ctx, "shop.lost")
+	case r.Asleep:
+		return i18n.T(ctx, "vip.shop_asleep")
+	case r.Left == 0:
+		return i18n.T(ctx, "shop.gone")
+	}
+	return ""
+}
+
+// shopOrderRow 是订单上那一件，画小图用：东西删了、换了图的按现在的来，删了就用自带的图案。
+func shopOrderRow(o *ent.ShopOrder) forum.ShopRow {
+	it := &ent.ShopItem{Kind: shopitem.Kind(o.Kind)}
+	if x := o.Edges.Item; x != nil {
+		it.Image, it.ImageFull = x.Image, x.ImageFull
+	}
+	return forum.ShopRow{ShopItem: it}
 }
 
 // typed 是没换成时填的那段话，再显示一次免得重打。

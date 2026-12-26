@@ -55,7 +55,7 @@ body::after {
 }
 
 .nav-main { display: flex; align-items: center; gap: 4px; margin-right: 10px; font-size: 14px; }
-.nav-main a { position: relative; padding: 6px 12px; color: var(--ink-2); }
+.nav-main a { position: relative; padding: 6px 12px; color: var(--ink-2); white-space: nowrap; }
 .nav-main a:hover { color: var(--ink); }
 .nav-main a.on { color: var(--ink); font-weight: 600; }
 .nav-main a.on::after {
@@ -368,6 +368,15 @@ body::after {
 
 .nav-admin { display: none; }
 
+/* 商城、会员都开了，导航就长了：版务和管理收到右边，变成一个图标 */
+.nav-main:has(> a:nth-child(7)) > .nav-staff { display: none; }
+.nav-main:has(> a:nth-child(7)) { gap: 0; margin-right: 4px; }
+.nav-main:has(> a:nth-child(7)) > a { padding: 6px 9px; }
+.nav-main:has(> a:nth-child(7)) > a.on::after { right: 9px; left: 9px; }
+.nav-main:has(> a:nth-child(7)) ~ .nav .nav-admin { display: inline-flex; }
+.nav-main:has(> a:nth-child(7)) ~ .nav .nav-admin-icon { display: block; }
+.nav-main:has(> a:nth-child(7)) ~ .nav .nav-admin-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 /* 页头有"星图"了，版块那一排就不再放一个 */
 @media (min-width: 1081px) { .m-filter .pics-chip { display: none; } }
 
@@ -375,6 +384,8 @@ body::after {
   .nav-main { display: none; }
   .nav-admin { display: inline-flex; }
 }
+
+@media (max-width: 860px) { .brand-sys { display: none; } }
 
 /* 英文的导航长得多，早一点收起来 */
 @media (max-width: 1240px) {

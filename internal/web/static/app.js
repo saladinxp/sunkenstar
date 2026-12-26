@@ -3185,6 +3185,104 @@
     show();
   });
 
+  // 商城后台：填着名字、价钱，选了图，"商城里看到的"马上跟着变。图只在这台设备上看，点了保存才传上去。
+  document.querySelectorAll("[data-shop-form]").forEach(function (form) {
+    var first = form.querySelector("[data-shop-pic] .sh-pic"), kept = first ? first.getAttribute("src") : ""; // 存着的那张
+    var pic = kept, picked = form.querySelector("[data-shop-picked]"), file = form.querySelector("[data-shop-file]");
+    var label = form.querySelector("[data-shop-file-name]"), was = label && label.textContent;
+    function each(sel, fn) { form.querySelectorAll(sel).forEach(fn); }
+    function val(n) { var i = form.elements[n]; return i ? i.value.trim() : ""; }
+    function num(n, none) { var v = val(n); return v === "" || isNaN(v) ? none : +v; }
+    function say(k, n) { return form.getAttribute("data-" + k).replace("%d", n); }
+    function text(sel, v) { each(sel, function (e) { e.textContent = v; if (!e.hasAttribute("data-empty")) e.hidden = !v; }); }
+    function draw() {
+      var kind = val("kind") || form.getAttribute("data-kind"), price = num("price", 0), how = val("pic"), f = [];
+      text("[data-shop-name]", val("name"));
+      text("[data-shop-about]", val("about"));
+      text("[data-shop-price]", price);
+      each("[data-shop-paid]", function (e) { e.hidden = price <= 0; });
+      each("[data-shop-free]", function (e) { e.hidden = price > 0; });
+      // 和 shopFacts 一样：几天、还剩几件、每人几件、几级起，最要紧的写在图上
+      var left = kind === "code" ? +form.getAttribute("data-codes") : num("stock", -1);
+      if (kind === "vip") f.push(say("days", num("days", 0)));
+      if (left > 0) f.push(say("left", left));
+      if (kind !== "badge" && num("per_user", 0) > 0) f.push(say("per", num("per_user", 0)));
+      if (num("min_level", 0) > 0) f.push(say("level", num("min_level", 0)));
+      text("[data-shop-chip]", f[0] || "");
+      each("[data-shop-facts]", function (e) {
+        e.textContent = "";
+        f.slice(1).forEach(function (x) { var i = document.createElement("span"); i.textContent = x; e.appendChild(i); });
+        e.hidden = f.length < 2;
+      });
+      each("[data-shop-art]", function (e) {
+        e.classList.toggle("sh-mine", how !== "none" && !!pic);
+        e.classList.toggle("sh-full", how === "full" && !!pic);
+      });
+      var medals = $("#shop-medals"), m = medals && medals.content.querySelector('[data-badge="' + num("badge", 0) + '"]');
+      if (m) each(".sh-art.sh-badge > .sh-own, .sh-opt .sh-art.sh-badge", function (e) {
+        if (e.querySelector(".sh-pic") || e.hasAttribute("data-shop-pic")) return;
+        e.textContent = "";
+        Array.prototype.forEach.call(m.children, function (c) { e.appendChild(c.cloneNode(true)); });
+      });
+    }
+    // show 换成 src 这张；空的是没有图，只剩自带的图案。
+    function show(src, how) {
+      pic = src;
+      each("[data-shop-art], [data-shop-pic]", function (e) {
+        var i = e.querySelector(".sh-pic");
+        if (!src) { if (i) i.remove(); return; }
+        if (!i) { i = document.createElement("img"); i.className = "sh-pic"; i.alt = ""; e.insertBefore(i, e.querySelector(".sh-chip")); }
+        i.src = src;
+      });
+      each('.sh-opt [name="pic"]', function (i) {
+        if (i.value !== "none") i.closest(".sh-opt").hidden = !src;
+        i.checked = i.value === how;
+      });
+      draw();
+    }
+    // 和服务器上的 upload.ShopPic 一样：裁掉四周的空白，还有百分之一以上是透明的就是图标。返回裁好的图；不是图标的返回空的。
+    function iconOf(im) {
+      var k = Math.min(1, 120 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+      var w = c.width = Math.max(1, Math.round(im.naturalWidth * k)), h = c.height = Math.max(1, Math.round(im.naturalHeight * k)), x, y, a, n = 0;
+      var g = c.getContext("2d");
+      g.drawImage(im, 0, 0, w, h);
+      var d = g.getImageData(0, 0, w, h).data, x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) { a = d[(y * w + x) * 4 + 3]; if (a < 128) n++; }
+      if (n * 100 < (x1 - x0 + 1) * (y1 - y0 + 1)) return "";
+      var sx = x0 / k, sy = y0 / k, sw = (x1 - x0 + 1) / k, sh = (y1 - y0 + 1) / k, q = Math.min(1, 480 / Math.max(sw, sh));
+      c.width = Math.max(1, Math.round(sw * q)); c.height = Math.max(1, Math.round(sh * q));
+      c.getContext("2d").drawImage(im, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      return c.toDataURL();
+    }
+    form.addEventListener("input", draw);
+    form.addEventListener("change", function (e) {
+      if (e.target.name === "pic" && file && file.files.length) picked.value = "1";
+      if (e.target !== file) draw();
+    });
+    if (file) file.addEventListener("change", function () {
+      var f = file.files[0], big = f && f.size > +file.getAttribute("data-max");
+      file.setCustomValidity(big ? file.getAttribute("data-too-large") : "");
+      if (big) file.reportValidity();
+      label.textContent = f ? f.name : was;
+      picked.value = "";
+      if (!f || big) return show(kept, form.getAttribute("data-pic"));
+      var r = new FileReader();
+      r.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          var icon = "";
+          try { icon = iconOf(im); } catch (e) { /* 有的浏览器不让读，当照片，站长自己能改 */ }
+          if (file.files[0] !== f) return; // 又换了一张
+          picked.value = "1";
+          show(icon || r.result, icon ? "icon" : "full");
+        };
+        im.src = r.result; // 浏览器认不出的，保存时由服务器说
+      };
+      r.readAsDataURL(f);
+    });
+  });
+
   // editor.js（发帖框的普通模式）要用的。
   window.ssApp = {
     site: site, draftSoon: draftSoon, uploadFiles: uploadFiles, uploadButtonFor: uploadButtonFor, insertQuote: insertQuote,

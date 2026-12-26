@@ -104,6 +104,23 @@ func TestShop(t *testing.T) {
 		_, _, err = s.SaveShopItem(e.ctx, cat, 0, forum.ShopInput{Kind: forum.ShopManual, Name: "贴纸"})
 		wantErr(t, err, forum.ErrForbidden)
 
+		// 换图：只收论坛自己的图和 https 的；没有图就谈不上铺满
+		for _, u := range []string{"javascript:alert(1)", "http://example.com/a.png", "/uploads/../x.png", "/logo.png"} {
+			if _, _, err := s.SaveShopItem(e.ctx, e.admin, 0, forum.ShopInput{Kind: forum.ShopManual, Name: "贴纸", Image: u}); !errors.As(err, &fe) || fe["image"] == "" {
+				t.Fatalf("%s 不该收：%v", u, err)
+			}
+		}
+		pic := e.add(forum.ShopInput{Kind: forum.ShopManual, Name: "带图的", Price: 999, Image: "https://img.example.com/a.png", ImageFull: true})
+		if pic.Image != "https://img.example.com/a.png" || !pic.ImageFull {
+			t.Fatalf("图没存上：%+v", pic)
+		}
+		pic, _, err = s.SaveShopItem(e.ctx, e.admin, pic.ID, forum.ShopInput{Kind: forum.ShopManual, Name: "带图的", Price: 999, ImageFull: true})
+		if e.must(err); pic.Image != "" || pic.ImageFull {
+			t.Fatalf("换回自带的图案：%+v", pic)
+		}
+		_, err = s.DeleteShopItem(e.ctx, e.admin, pic.ID)
+		e.must(err)
+
 		// 兑换码：一人发一个，发完就没了
 		codes := e.add(forum.ShopInput{Kind: forum.ShopCodes, Name: "视频会员 7 天", Price: 30, Codes: "AAA-1\n\n BBB-2 \r\nAAA-1\n"})
 		row := func(id int) forum.ShopRow {

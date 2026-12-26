@@ -18,12 +18,15 @@ func (ShopItem) Fields() []ent.Field {
 		field.Enum("kind").Values("badge", "code", "manual", "vip").Immutable(),
 		field.String("name").MaxLen(180).NotEmpty(),
 		field.String("about").MaxLen(1200).Default(""),
-		field.Int("badge").Default(0),               // kind 是 badge 时：site_badges 的 ID，不建外键，勋章删了这件就换不了
-		field.Int("days").Default(0),                // kind 是 vip 时：开通几天
-		field.Int("price").Default(0),               // 多少星砂，0 是免费领
-		field.Int("stock").Default(-1),              // 还剩几件，-1 是不限；code 不看它，看还有几个码没发出去
-		field.Int("per_user").Default(0),            // 每人最多换几件，0 是不限（勋章总是一枚）
-		field.Int("min_level").Default(0),           // 几级才能换
+		field.Int("badge").Default(0),     // kind 是 badge 时：site_badges 的 ID，不建外键，勋章删了这件就换不了
+		field.Int("days").Default(0),      // kind 是 vip 时：开通几天
+		field.Int("price").Default(0),     // 多少星砂，0 是免费领
+		field.Int("stock").Default(-1),    // 还剩几件，-1 是不限；code 不看它，看还有几个码没发出去
+		field.Int("per_user").Default(0),  // 每人最多换几件，0 是不限（勋章总是一枚）
+		field.Int("min_level").Default(0), // 几级才能换
+		// 自己传的图，空的是用自带的图案。image_full 为真时铺满卡片的上半块（照片），不然当图标放在中间。
+		field.String("image").MaxLen(500).Default(""),
+		field.Bool("image_full").Default(false),
 		field.String("ask").MaxLen(400).Default(""), // manual：换的时候让人填什么（收货地址、想要的头衔）
 		field.Int("sold").Default(0),                // 换出去几件，退掉的不算
 		field.Bool("off").Default(false),            // 下架了

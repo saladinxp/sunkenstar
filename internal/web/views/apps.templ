@@ -125,7 +125,7 @@ templ appFresh(d AppsData, a *ent.App) {
 templ appForm(d AppsData, a *ent.App) {
 	{{ in, n := d.form(a), appID(a) }}
 	{{ id := appDOM(n) }}
-	<form method="post" action={ templ.SafeURL(appPost(n, "")) } class="ap-form" data-once>
+	<form method="post" action={ templ.SafeURL(appPost(n, "") + "#" + id) } class="ap-form" data-once>
 		if x := d.wrong(ctx, n); x != "" {
 			<p class="form-error" role="alert">{ x }</p>
 		}

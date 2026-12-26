@@ -33,6 +33,10 @@ const (
 	FieldPerUser = "per_user"
 	// FieldMinLevel holds the string denoting the min_level field in the database.
 	FieldMinLevel = "min_level"
+	// FieldImage holds the string denoting the image field in the database.
+	FieldImage = "image"
+	// FieldImageFull holds the string denoting the image_full field in the database.
+	FieldImageFull = "image_full"
 	// FieldAsk holds the string denoting the ask field in the database.
 	FieldAsk = "ask"
 	// FieldSold holds the string denoting the sold field in the database.
@@ -75,6 +79,8 @@ var Columns = []string{
 	FieldStock,
 	FieldPerUser,
 	FieldMinLevel,
+	FieldImage,
+	FieldImageFull,
 	FieldAsk,
 	FieldSold,
 	FieldOff,
@@ -110,6 +116,12 @@ var (
 	DefaultPerUser int
 	// DefaultMinLevel holds the default value on creation for the "min_level" field.
 	DefaultMinLevel int
+	// DefaultImage holds the default value on creation for the "image" field.
+	DefaultImage string
+	// ImageValidator is a validator for the "image" field. It is called by the builders before save.
+	ImageValidator func(string) error
+	// DefaultImageFull holds the default value on creation for the "image_full" field.
+	DefaultImageFull bool
 	// DefaultAsk holds the default value on creation for the "ask" field.
 	DefaultAsk string
 	// AskValidator is a validator for the "ask" field. It is called by the builders before save.
@@ -198,6 +210,16 @@ func ByPerUser(opts ...sql.OrderTermOption) OrderOption {
 // ByMinLevel orders the results by the min_level field.
 func ByMinLevel(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldMinLevel, opts...).ToFunc()
+}
+
+// ByImage orders the results by the image field.
+func ByImage(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImage, opts...).ToFunc()
+}
+
+// ByImageFull orders the results by the image_full field.
+func ByImageFull(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldImageFull, opts...).ToFunc()
 }
 
 // ByAsk orders the results by the ask field.

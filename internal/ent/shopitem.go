@@ -35,6 +35,10 @@ type ShopItem struct {
 	PerUser int `json:"per_user,omitempty"`
 	// MinLevel holds the value of the "min_level" field.
 	MinLevel int `json:"min_level,omitempty"`
+	// Image holds the value of the "image" field.
+	Image string `json:"image,omitempty"`
+	// ImageFull holds the value of the "image_full" field.
+	ImageFull bool `json:"image_full,omitempty"`
 	// Ask holds the value of the "ask" field.
 	Ask string `json:"ask,omitempty"`
 	// Sold holds the value of the "sold" field.
@@ -83,11 +87,11 @@ func (*ShopItem) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case shopitem.FieldOff:
+		case shopitem.FieldImageFull, shopitem.FieldOff:
 			values[i] = new(sql.NullBool)
 		case shopitem.FieldID, shopitem.FieldBadge, shopitem.FieldDays, shopitem.FieldPrice, shopitem.FieldStock, shopitem.FieldPerUser, shopitem.FieldMinLevel, shopitem.FieldSold:
 			values[i] = new(sql.NullInt64)
-		case shopitem.FieldKind, shopitem.FieldName, shopitem.FieldAbout, shopitem.FieldAsk:
+		case shopitem.FieldKind, shopitem.FieldName, shopitem.FieldAbout, shopitem.FieldImage, shopitem.FieldAsk:
 			values[i] = new(sql.NullString)
 		case shopitem.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -165,6 +169,18 @@ func (_m *ShopItem) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field min_level", values[i])
 			} else if value.Valid {
 				_m.MinLevel = int(value.Int64)
+			}
+		case shopitem.FieldImage:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field image", values[i])
+			} else if value.Valid {
+				_m.Image = value.String
+			}
+		case shopitem.FieldImageFull:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field image_full", values[i])
+			} else if value.Valid {
+				_m.ImageFull = value.Bool
 			}
 		case shopitem.FieldAsk:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -262,6 +278,12 @@ func (_m *ShopItem) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("min_level=")
 	builder.WriteString(fmt.Sprintf("%v", _m.MinLevel))
+	builder.WriteString(", ")
+	builder.WriteString("image=")
+	builder.WriteString(_m.Image)
+	builder.WriteString(", ")
+	builder.WriteString("image_full=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ImageFull))
 	builder.WriteString(", ")
 	builder.WriteString("ask=")
 	builder.WriteString(_m.Ask)

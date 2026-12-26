@@ -123,13 +123,13 @@ templ Layout(p Page) {
 								<a href="/vip" class={ templ.KV("on", navKey(p) == "vip") }>{ VIPName(ctx) }</a>
 							}
 							if p.CanMod() {
-								<a href="/admin/reports" class={ templ.KV("on", navKey(p) == "mod") }>
+								<a href="/admin/reports" class={ "nav-staff", templ.KV("on", navKey(p) == "mod") }>
 									{ i18n.T(ctx, "nav.mod") }
 									@reportCount(p)
 								</a>
 							}
 							if p.IsAdmin() {
-								<a href="/admin" class={ templ.KV("on", navKey(p) == "admin") }>
+								<a href="/admin" class={ "nav-staff", templ.KV("on", navKey(p) == "admin") }>
 									{ i18n.T(ctx, "nav.admin") }
 									@updateDot(p)
 								</a>

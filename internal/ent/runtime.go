@@ -1707,22 +1707,32 @@ func init() {
 	shopitemDescMinLevel := shopitemFields[8].Descriptor()
 	// shopitem.DefaultMinLevel holds the default value on creation for the min_level field.
 	shopitem.DefaultMinLevel = shopitemDescMinLevel.Default.(int)
+	// shopitemDescImage is the schema descriptor for image field.
+	shopitemDescImage := shopitemFields[9].Descriptor()
+	// shopitem.DefaultImage holds the default value on creation for the image field.
+	shopitem.DefaultImage = shopitemDescImage.Default.(string)
+	// shopitem.ImageValidator is a validator for the "image" field. It is called by the builders before save.
+	shopitem.ImageValidator = shopitemDescImage.Validators[0].(func(string) error)
+	// shopitemDescImageFull is the schema descriptor for image_full field.
+	shopitemDescImageFull := shopitemFields[10].Descriptor()
+	// shopitem.DefaultImageFull holds the default value on creation for the image_full field.
+	shopitem.DefaultImageFull = shopitemDescImageFull.Default.(bool)
 	// shopitemDescAsk is the schema descriptor for ask field.
-	shopitemDescAsk := shopitemFields[9].Descriptor()
+	shopitemDescAsk := shopitemFields[11].Descriptor()
 	// shopitem.DefaultAsk holds the default value on creation for the ask field.
 	shopitem.DefaultAsk = shopitemDescAsk.Default.(string)
 	// shopitem.AskValidator is a validator for the "ask" field. It is called by the builders before save.
 	shopitem.AskValidator = shopitemDescAsk.Validators[0].(func(string) error)
 	// shopitemDescSold is the schema descriptor for sold field.
-	shopitemDescSold := shopitemFields[10].Descriptor()
+	shopitemDescSold := shopitemFields[12].Descriptor()
 	// shopitem.DefaultSold holds the default value on creation for the sold field.
 	shopitem.DefaultSold = shopitemDescSold.Default.(int)
 	// shopitemDescOff is the schema descriptor for off field.
-	shopitemDescOff := shopitemFields[11].Descriptor()
+	shopitemDescOff := shopitemFields[13].Descriptor()
 	// shopitem.DefaultOff holds the default value on creation for the off field.
 	shopitem.DefaultOff = shopitemDescOff.Default.(bool)
 	// shopitemDescCreatedAt is the schema descriptor for created_at field.
-	shopitemDescCreatedAt := shopitemFields[12].Descriptor()
+	shopitemDescCreatedAt := shopitemFields[14].Descriptor()
 	// shopitem.DefaultCreatedAt holds the default value on creation for the created_at field.
 	shopitem.DefaultCreatedAt = shopitemDescCreatedAt.Default.(func() time.Time)
 	shoporderFields := schema.ShopOrder{}.Fields()

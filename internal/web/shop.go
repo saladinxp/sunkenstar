@@ -3,7 +3,10 @@ package web
 import (
 	"context"
 	"errors"
+	"io"
+	"mime"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -11,6 +14,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"sunkenstar/internal/upload"
 	"sunkenstar/internal/web/views"
 )
 
@@ -211,7 +215,7 @@ func (s *Server) shopAdmin(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) renderShopAdmin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.ShopAdminData)) {
 	ctx := r.Context()
-	d := views.ShopAdminData{On: s.pluginOn(ctx, forum.PluginShop)}
+	d := views.ShopAdminData{On: s.pluginOn(ctx, forum.PluginShop), Upload: s.uploadEnabled(), MaxMB: s.ext().cfg.UploadMaxMB}
 	var err error
 	if d.Rows, err = s.svc.ShopItems(ctx, true); err != nil {
 		s.serverError(w, r, err)
@@ -249,31 +253,145 @@ func shopInput(r *http.Request) forum.ShopInput {
 	return in
 }
 
-func (s *Server) shopSave(w http.ResponseWriter, r *http.Request) {
-	if !s.parseForm(w, r) {
-		return
+// shopPic 是跟着表单传上来的那张图。
+type shopPic struct {
+	url    string
+	icon   bool // 透明底的，该放中间
+	status int  // 没收下时回什么
+	err    string
+	cut    bool // 图太大，连接断了，后面填的没收到
+}
+
+// shopParts 一段一段读带图的表单，图处理好存起来，别的字段放进 r.PostForm。图不行的时候也把别的读完，填的字不丢。
+func (s *Server) shopParts(w http.ResponseWriter, r *http.Request) (pic shopPic, ok bool) {
+	ctx := r.Context()
+	limit := int64(maxFormBytes + 64<<10)
+	if s.uploadEnabled() {
+		limit = s.uploadMax() + 32<<20 // 图超过了也接着读一段，好收到后面填的
+		slowBody(w, uploadTime)
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return pic, false
+	}
+	no := func(status int, msg string) { pic.status, pic.err = status, msg }
+	r.PostForm = url.Values{}
+	r.Form = r.PostForm
+	for left := maxFormBytes; ; {
+		p, err := mr.NextPart()
+		var big *http.MaxBytesError
+		switch {
+		case err == io.EOF:
+			return pic, true
+		case errors.As(err, &big):
+			no(http.StatusRequestEntityTooLarge, i18n.T(ctx, "upload.too_large", s.ext().cfg.UploadMaxMB))
+			pic.cut = true
+			return pic, true
+		case err != nil:
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return pic, false
+		}
+		if p.FormName() != "image" {
+			b, err := io.ReadAll(io.LimitReader(p, int64(left)+1))
+			if left -= len(b); err != nil || left < 0 {
+				http.Error(w, "bad request", http.StatusBadRequest)
+				return pic, false
+			}
+			r.PostForm.Add(p.FormName(), string(b))
+			continue
+		}
+		// 没选图；前面已经有一张了；选了图又点回自带的图案。
+		if p.FileName() == "" || pic.url != "" || pic.status != 0 || r.PostForm.Get("picked") == "1" && r.PostForm.Get("pic") == views.ShopPicNone {
+			continue
+		}
+		if !s.uploadEnabled() {
+			no(http.StatusNotFound, i18n.T(ctx, "upload.disabled"))
+			continue
+		}
+		saved, uerr := s.saveImageAs(ctx, currentUser(ctx), p, func(f io.Reader, max int64) (*upload.Image, error) {
+			im, icon, err := upload.ShopPic(f, max)
+			pic.icon = icon
+			return im, err
+		})
+		switch {
+		case uerr == nil:
+			pic.url = saved.URL
+		case uerr.status == 0:
+			return pic, false
+		default:
+			no(uerr.status, i18n.T(ctx, uerr.key, uerr.args...))
+		}
+	}
+}
+
+func (s *Server) shopSave(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := 0
+	old := &ent.ShopItem{}
 	if r.PathValue("id") != "" {
 		var ok bool
 		if id, ok = pathID(r); !ok {
 			s.notFound(w, r)
 			return
 		}
+		var err error
+		if old, err = s.svc.DB().ShopItem.Get(ctx, id); ent.IsNotFound(err) {
+			s.notFound(w, r)
+			return
+		} else if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
 	}
+	var pic shopPic
+	if t, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); t == "multipart/form-data" {
+		var ok bool
+		if pic, ok = s.shopParts(w, r); !ok {
+			return
+		}
+	} else if !s.parseForm(w, r) {
+		return
+	}
+
 	u, in := currentUser(ctx), shopInput(r)
+	in.Image, in.ImageFull = old.Image, old.ImageFull
+	picked := r.PostFormValue("picked") == "1" // 在页面上看着样子点过的；没有脚本的浏览器点不了
+	switch how := r.PostFormValue("pic"); {
+	case pic.url != "" && !(picked && how == views.ShopPicNone):
+		in.Image, in.ImageFull = pic.url, !pic.icon
+		if picked {
+			in.ImageFull = how == views.ShopPicFull
+		}
+	case how == views.ShopPicNone:
+		in.Image = ""
+	case how != "":
+		in.ImageFull = how == views.ShopPicFull
+	}
+	fail := func(status int, fe forum.FormError, msg string) {
+		s.renderShopAdmin(w, r, status, func(d *views.ShopAdminData) {
+			if id > 0 {
+				in.Kind = string(old.Kind)
+			}
+			if pic.url != "" { // 刚传的没存进去，要重新选
+				in.Image, in.ImageFull = old.Image, old.ImageFull
+			}
+			d.At, d.In, d.Errors, d.PicErr, d.Cut = id, in, fe, msg, pic.cut
+		})
+	}
+	if pic.status != 0 {
+		fail(pic.status, nil, pic.err)
+		return
+	}
 	it, n, err := s.svc.SaveShopItem(ctx, u, id, in)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
-		s.renderShopAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.ShopAdminData) {
-			for _, row := range d.Rows {
-				if row.ID == id {
-					in.Kind = string(row.Kind)
-				}
-			}
-			d.At, d.In, d.Errors = id, in, fe
-		})
+		msg := ""
+		if pic.url != "" {
+			msg = i18n.T(ctx, "shop.pic_again")
+		}
+		fail(http.StatusUnprocessableEntity, fe, msg)
 		return
 	}
 	if err != nil {

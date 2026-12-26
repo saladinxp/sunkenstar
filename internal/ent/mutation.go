@@ -43240,6 +43240,8 @@ type ShopItemMutation struct {
 	addper_user   *int
 	min_level     *int
 	addmin_level  *int
+	image         *string
+	image_full    *bool
 	ask           *string
 	sold          *int
 	addsold       *int
@@ -43799,6 +43801,78 @@ func (m *ShopItemMutation) ResetMinLevel() {
 	m.addmin_level = nil
 }
 
+// SetImage sets the "image" field.
+func (m *ShopItemMutation) SetImage(s string) {
+	m.image = &s
+}
+
+// Image returns the value of the "image" field in the mutation.
+func (m *ShopItemMutation) Image() (r string, exists bool) {
+	v := m.image
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImage returns the old "image" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldImage(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImage: %w", err)
+	}
+	return oldValue.Image, nil
+}
+
+// ResetImage resets all changes to the "image" field.
+func (m *ShopItemMutation) ResetImage() {
+	m.image = nil
+}
+
+// SetImageFull sets the "image_full" field.
+func (m *ShopItemMutation) SetImageFull(b bool) {
+	m.image_full = &b
+}
+
+// ImageFull returns the value of the "image_full" field in the mutation.
+func (m *ShopItemMutation) ImageFull() (r bool, exists bool) {
+	v := m.image_full
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldImageFull returns the old "image_full" field's value of the ShopItem entity.
+// If the ShopItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ShopItemMutation) OldImageFull(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldImageFull is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldImageFull requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldImageFull: %w", err)
+	}
+	return oldValue.ImageFull, nil
+}
+
+// ResetImageFull resets all changes to the "image_full" field.
+func (m *ShopItemMutation) ResetImageFull() {
+	m.image_full = nil
+}
+
 // SetAsk sets the "ask" field.
 func (m *ShopItemMutation) SetAsk(s string) {
 	m.ask = &s
@@ -44105,7 +44179,7 @@ func (m *ShopItemMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ShopItemMutation) Fields() []string {
-	fields := make([]string, 0, 13)
+	fields := make([]string, 0, 15)
 	if m.kind != nil {
 		fields = append(fields, shopitem.FieldKind)
 	}
@@ -44132,6 +44206,12 @@ func (m *ShopItemMutation) Fields() []string {
 	}
 	if m.min_level != nil {
 		fields = append(fields, shopitem.FieldMinLevel)
+	}
+	if m.image != nil {
+		fields = append(fields, shopitem.FieldImage)
+	}
+	if m.image_full != nil {
+		fields = append(fields, shopitem.FieldImageFull)
 	}
 	if m.ask != nil {
 		fields = append(fields, shopitem.FieldAsk)
@@ -44171,6 +44251,10 @@ func (m *ShopItemMutation) Field(name string) (ent.Value, bool) {
 		return m.PerUser()
 	case shopitem.FieldMinLevel:
 		return m.MinLevel()
+	case shopitem.FieldImage:
+		return m.Image()
+	case shopitem.FieldImageFull:
+		return m.ImageFull()
 	case shopitem.FieldAsk:
 		return m.Ask()
 	case shopitem.FieldSold:
@@ -44206,6 +44290,10 @@ func (m *ShopItemMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldPerUser(ctx)
 	case shopitem.FieldMinLevel:
 		return m.OldMinLevel(ctx)
+	case shopitem.FieldImage:
+		return m.OldImage(ctx)
+	case shopitem.FieldImageFull:
+		return m.OldImageFull(ctx)
 	case shopitem.FieldAsk:
 		return m.OldAsk(ctx)
 	case shopitem.FieldSold:
@@ -44285,6 +44373,20 @@ func (m *ShopItemMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetMinLevel(v)
+		return nil
+	case shopitem.FieldImage:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImage(v)
+		return nil
+	case shopitem.FieldImageFull:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetImageFull(v)
 		return nil
 	case shopitem.FieldAsk:
 		v, ok := value.(string)
@@ -44476,6 +44578,12 @@ func (m *ShopItemMutation) ResetField(name string) error {
 		return nil
 	case shopitem.FieldMinLevel:
 		m.ResetMinLevel()
+		return nil
+	case shopitem.FieldImage:
+		m.ResetImage()
+		return nil
+	case shopitem.FieldImageFull:
+		m.ResetImageFull()
 		return nil
 	case shopitem.FieldAsk:
 		m.ResetAsk()

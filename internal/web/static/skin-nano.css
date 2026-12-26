@@ -33,7 +33,7 @@ body::after, .hud::after { display: none; }
 .brand-tag { margin-top: 6px; font-size: 8.5px; letter-spacing: .28em; }
 
 .nav-main { display: flex; align-self: stretch; justify-content: center; gap: 4px; }
-.nav-main a { position: relative; display: flex; align-items: center; padding: 0 18px; color: var(--ink-2); font-size: 14.5px; }
+.nav-main a { position: relative; display: flex; align-items: center; padding: 0 18px; color: var(--ink-2); font-size: 14.5px; white-space: nowrap; }
 .nav-main a:hover { color: var(--ink); }
 .nav-main a.on { color: var(--ink); font-weight: 500; }
 .nav-main a.on::after { content: ""; position: absolute; right: 16px; bottom: -1px; left: 16px; height: 2px; border-radius: 2px; background: var(--accent); }
@@ -301,11 +301,26 @@ a.n-who:hover { color: var(--accent-ink); }
 
 .nav-admin { display: none; }
 
+/* 商城、会员都开了，导航就长了：版务和管理收到右边，变成一个图标 */
+.nav-main:has(> a:nth-child(7)) > .nav-staff { display: none; }
+.nav-main:has(> a:nth-child(7)) > a { padding: 0 11px; }
+.nav-main:has(> a:nth-child(7)) > a.on::after { right: 9px; left: 9px; }
+.nav-main:has(> a:nth-child(7)) ~ .nav .nav-admin { display: inline-flex; }
+.nav-main:has(> a:nth-child(7)) ~ .nav .nav-admin-icon { display: block; }
+.nav-main:has(> a:nth-child(7)) ~ .nav .nav-admin-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
 @media (max-width: 1080px) {
   .top-in { display: flex; }
   .brand { margin-right: auto; }
   .nav-main { display: none; }
   .nav-admin { display: inline-flex; }
+}
+
+@media (max-width: 1130px) {
+  .nav-main a { padding: 0 14px; }
+  .top-in:has(.nav-main > a:nth-child(7)) { display: flex; }
+  .top-in:has(.nav-main > a:nth-child(7)) .brand { margin-right: auto; }
+  .nav-main:has(> a:nth-child(7)) { display: none; }
 }
 
 /* 页头有"星图"了，版块那一排就不再放一个 */

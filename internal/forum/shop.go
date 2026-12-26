@@ -70,6 +70,8 @@ type ShopInput struct {
 	Price             int
 	Stock             int // -1 是不限；兑换码不看它
 	PerUser, MinLevel int
+	Image             string // 自己传的图，空的是用自带的图案
+	ImageFull         bool   // 图铺满上半块，不然当图标放中间
 	Codes             string // 兑换码，一行一个；改的时候是再加这些
 }
 
@@ -115,6 +117,11 @@ func (in *ShopInput) check() FormError {
 	}
 	if in.MinLevel < 0 || in.MinLevel > MaxLevel {
 		fe["min_level"] = withN("err.shop_num", MaxLevel)
+	}
+	if in.Image == "" {
+		in.ImageFull = false
+	} else if !HeroImageOK(in.Image) {
+		fe["image"] = "err.hero_image"
 	}
 	return fe
 }
@@ -267,11 +274,11 @@ func (s *Service) SaveShopItem(ctx context.Context, actor *ent.User, id int, in 
 		if id == 0 {
 			it, err = tx.ShopItem.Create().SetKind(shopitem.Kind(kind)).SetName(in.Name).SetAbout(in.About).SetBadge(in.Badge).SetDays(in.Days).
 				SetPrice(in.Price).SetStock(in.Stock).SetPerUser(in.PerUser).SetMinLevel(in.MinLevel).SetAsk(in.Ask).
-				SetCreatedAt(s.Now()).Save(ctx)
+				SetImage(in.Image).SetImageFull(in.ImageFull).SetCreatedAt(s.Now()).Save(ctx)
 		} else {
 			it, err = tx.ShopItem.UpdateOneID(id).SetName(in.Name).SetAbout(in.About).SetBadge(in.Badge).SetDays(in.Days).
 				SetPrice(in.Price).SetStock(in.Stock).SetPerUser(in.PerUser).SetMinLevel(in.MinLevel).SetAsk(in.Ask).
-				Save(ctx)
+				SetImage(in.Image).SetImageFull(in.ImageFull).Save(ctx)
 		}
 		if err != nil || len(codes) == 0 {
 			return err
@@ -606,9 +613,9 @@ func (s *Service) ShopOrdersOf(ctx context.Context, userID, page int) (rows []*e
 	return shopPage(ctx, s.db.ShopOrder.Query().Where(shoporder.UserID(userID)).Order(ent.Desc(shoporder.FieldID)), page)
 }
 
-// ShopOrders 是后台的单子（带是谁换的）。wait 只要等处理的，先来的在前；不然是全部，新的在前。
+// ShopOrders 是后台的单子（带是谁换的、换的那一件，删掉的没有）。wait 只要等处理的，先来的在前；不然是全部，新的在前。
 func (s *Service) ShopOrders(ctx context.Context, wait bool, page int) (rows []*ent.ShopOrder, more bool, err error) {
-	q := s.db.ShopOrder.Query().WithUser()
+	q := s.db.ShopOrder.Query().WithUser().WithItem()
 	if wait {
 		return shopPage(ctx, q.Where(shoporder.StatusEQ(shoporder.StatusWait)).Order(ent.Asc(shoporder.FieldID)), page)
 	}

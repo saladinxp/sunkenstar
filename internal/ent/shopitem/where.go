@@ -95,6 +95,16 @@ func MinLevel(v int) predicate.ShopItem {
 	return predicate.ShopItem(sql.FieldEQ(FieldMinLevel, v))
 }
 
+// Image applies equality check predicate on the "image" field. It's identical to ImageEQ.
+func Image(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldEQ(FieldImage, v))
+}
+
+// ImageFull applies equality check predicate on the "image_full" field. It's identical to ImageFullEQ.
+func ImageFull(v bool) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldEQ(FieldImageFull, v))
+}
+
 // Ask applies equality check predicate on the "ask" field. It's identical to AskEQ.
 func Ask(v string) predicate.ShopItem {
 	return predicate.ShopItem(sql.FieldEQ(FieldAsk, v))
@@ -503,6 +513,81 @@ func MinLevelLT(v int) predicate.ShopItem {
 // MinLevelLTE applies the LTE predicate on the "min_level" field.
 func MinLevelLTE(v int) predicate.ShopItem {
 	return predicate.ShopItem(sql.FieldLTE(FieldMinLevel, v))
+}
+
+// ImageEQ applies the EQ predicate on the "image" field.
+func ImageEQ(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldEQ(FieldImage, v))
+}
+
+// ImageNEQ applies the NEQ predicate on the "image" field.
+func ImageNEQ(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldNEQ(FieldImage, v))
+}
+
+// ImageIn applies the In predicate on the "image" field.
+func ImageIn(vs ...string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldIn(FieldImage, vs...))
+}
+
+// ImageNotIn applies the NotIn predicate on the "image" field.
+func ImageNotIn(vs ...string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldNotIn(FieldImage, vs...))
+}
+
+// ImageGT applies the GT predicate on the "image" field.
+func ImageGT(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldGT(FieldImage, v))
+}
+
+// ImageGTE applies the GTE predicate on the "image" field.
+func ImageGTE(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldGTE(FieldImage, v))
+}
+
+// ImageLT applies the LT predicate on the "image" field.
+func ImageLT(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldLT(FieldImage, v))
+}
+
+// ImageLTE applies the LTE predicate on the "image" field.
+func ImageLTE(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldLTE(FieldImage, v))
+}
+
+// ImageContains applies the Contains predicate on the "image" field.
+func ImageContains(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldContains(FieldImage, v))
+}
+
+// ImageHasPrefix applies the HasPrefix predicate on the "image" field.
+func ImageHasPrefix(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldHasPrefix(FieldImage, v))
+}
+
+// ImageHasSuffix applies the HasSuffix predicate on the "image" field.
+func ImageHasSuffix(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldHasSuffix(FieldImage, v))
+}
+
+// ImageEqualFold applies the EqualFold predicate on the "image" field.
+func ImageEqualFold(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldEqualFold(FieldImage, v))
+}
+
+// ImageContainsFold applies the ContainsFold predicate on the "image" field.
+func ImageContainsFold(v string) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldContainsFold(FieldImage, v))
+}
+
+// ImageFullEQ applies the EQ predicate on the "image_full" field.
+func ImageFullEQ(v bool) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldEQ(FieldImageFull, v))
+}
+
+// ImageFullNEQ applies the NEQ predicate on the "image_full" field.
+func ImageFullNEQ(v bool) predicate.ShopItem {
+	return predicate.ShopItem(sql.FieldNEQ(FieldImageFull, v))
 }
 
 // AskEQ applies the EQ predicate on the "ask" field.

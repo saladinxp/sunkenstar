@@ -184,6 +184,34 @@ func (_u *ShopItemUpdate) AddMinLevel(v int) *ShopItemUpdate {
 	return _u
 }
 
+// SetImage sets the "image" field.
+func (_u *ShopItemUpdate) SetImage(v string) *ShopItemUpdate {
+	_u.mutation.SetImage(v)
+	return _u
+}
+
+// SetNillableImage sets the "image" field if the given value is not nil.
+func (_u *ShopItemUpdate) SetNillableImage(v *string) *ShopItemUpdate {
+	if v != nil {
+		_u.SetImage(*v)
+	}
+	return _u
+}
+
+// SetImageFull sets the "image_full" field.
+func (_u *ShopItemUpdate) SetImageFull(v bool) *ShopItemUpdate {
+	_u.mutation.SetImageFull(v)
+	return _u
+}
+
+// SetNillableImageFull sets the "image_full" field if the given value is not nil.
+func (_u *ShopItemUpdate) SetNillableImageFull(v *bool) *ShopItemUpdate {
+	if v != nil {
+		_u.SetImageFull(*v)
+	}
+	return _u
+}
+
 // SetAsk sets the "ask" field.
 func (_u *ShopItemUpdate) SetAsk(v string) *ShopItemUpdate {
 	_u.mutation.SetAsk(v)
@@ -349,6 +377,11 @@ func (_u *ShopItemUpdate) check() error {
 			return &ValidationError{Name: "about", err: fmt.Errorf(`ent: validator failed for field "ShopItem.about": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Image(); ok {
+		if err := shopitem.ImageValidator(v); err != nil {
+			return &ValidationError{Name: "image", err: fmt.Errorf(`ent: validator failed for field "ShopItem.image": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Ask(); ok {
 		if err := shopitem.AskValidator(v); err != nil {
 			return &ValidationError{Name: "ask", err: fmt.Errorf(`ent: validator failed for field "ShopItem.ask": %w`, err)}
@@ -416,6 +449,12 @@ func (_u *ShopItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedMinLevel(); ok {
 		_spec.AddField(shopitem.FieldMinLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Image(); ok {
+		_spec.SetField(shopitem.FieldImage, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ImageFull(); ok {
+		_spec.SetField(shopitem.FieldImageFull, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Ask(); ok {
 		_spec.SetField(shopitem.FieldAsk, field.TypeString, value)
@@ -695,6 +734,34 @@ func (_u *ShopItemUpdateOne) AddMinLevel(v int) *ShopItemUpdateOne {
 	return _u
 }
 
+// SetImage sets the "image" field.
+func (_u *ShopItemUpdateOne) SetImage(v string) *ShopItemUpdateOne {
+	_u.mutation.SetImage(v)
+	return _u
+}
+
+// SetNillableImage sets the "image" field if the given value is not nil.
+func (_u *ShopItemUpdateOne) SetNillableImage(v *string) *ShopItemUpdateOne {
+	if v != nil {
+		_u.SetImage(*v)
+	}
+	return _u
+}
+
+// SetImageFull sets the "image_full" field.
+func (_u *ShopItemUpdateOne) SetImageFull(v bool) *ShopItemUpdateOne {
+	_u.mutation.SetImageFull(v)
+	return _u
+}
+
+// SetNillableImageFull sets the "image_full" field if the given value is not nil.
+func (_u *ShopItemUpdateOne) SetNillableImageFull(v *bool) *ShopItemUpdateOne {
+	if v != nil {
+		_u.SetImageFull(*v)
+	}
+	return _u
+}
+
 // SetAsk sets the "ask" field.
 func (_u *ShopItemUpdateOne) SetAsk(v string) *ShopItemUpdateOne {
 	_u.mutation.SetAsk(v)
@@ -873,6 +940,11 @@ func (_u *ShopItemUpdateOne) check() error {
 			return &ValidationError{Name: "about", err: fmt.Errorf(`ent: validator failed for field "ShopItem.about": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Image(); ok {
+		if err := shopitem.ImageValidator(v); err != nil {
+			return &ValidationError{Name: "image", err: fmt.Errorf(`ent: validator failed for field "ShopItem.image": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Ask(); ok {
 		if err := shopitem.AskValidator(v); err != nil {
 			return &ValidationError{Name: "ask", err: fmt.Errorf(`ent: validator failed for field "ShopItem.ask": %w`, err)}
@@ -957,6 +1029,12 @@ func (_u *ShopItemUpdateOne) sqlSave(ctx context.Context) (_node *ShopItem, err 
 	}
 	if value, ok := _u.mutation.AddedMinLevel(); ok {
 		_spec.AddField(shopitem.FieldMinLevel, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Image(); ok {
+		_spec.SetField(shopitem.FieldImage, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.ImageFull(); ok {
+		_spec.SetField(shopitem.FieldImageFull, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.Ask(); ok {
 		_spec.SetField(shopitem.FieldAsk, field.TypeString, value)

@@ -134,6 +134,34 @@ func (_c *ShopItemCreate) SetNillableMinLevel(v *int) *ShopItemCreate {
 	return _c
 }
 
+// SetImage sets the "image" field.
+func (_c *ShopItemCreate) SetImage(v string) *ShopItemCreate {
+	_c.mutation.SetImage(v)
+	return _c
+}
+
+// SetNillableImage sets the "image" field if the given value is not nil.
+func (_c *ShopItemCreate) SetNillableImage(v *string) *ShopItemCreate {
+	if v != nil {
+		_c.SetImage(*v)
+	}
+	return _c
+}
+
+// SetImageFull sets the "image_full" field.
+func (_c *ShopItemCreate) SetImageFull(v bool) *ShopItemCreate {
+	_c.mutation.SetImageFull(v)
+	return _c
+}
+
+// SetNillableImageFull sets the "image_full" field if the given value is not nil.
+func (_c *ShopItemCreate) SetNillableImageFull(v *bool) *ShopItemCreate {
+	if v != nil {
+		_c.SetImageFull(*v)
+	}
+	return _c
+}
+
 // SetAsk sets the "ask" field.
 func (_c *ShopItemCreate) SetAsk(v string) *ShopItemCreate {
 	_c.mutation.SetAsk(v)
@@ -283,6 +311,14 @@ func (_c *ShopItemCreate) defaults() {
 		v := shopitem.DefaultMinLevel
 		_c.mutation.SetMinLevel(v)
 	}
+	if _, ok := _c.mutation.Image(); !ok {
+		v := shopitem.DefaultImage
+		_c.mutation.SetImage(v)
+	}
+	if _, ok := _c.mutation.ImageFull(); !ok {
+		v := shopitem.DefaultImageFull
+		_c.mutation.SetImageFull(v)
+	}
 	if _, ok := _c.mutation.Ask(); !ok {
 		v := shopitem.DefaultAsk
 		_c.mutation.SetAsk(v)
@@ -344,6 +380,17 @@ func (_c *ShopItemCreate) check() error {
 	}
 	if _, ok := _c.mutation.MinLevel(); !ok {
 		return &ValidationError{Name: "min_level", err: errors.New(`ent: missing required field "ShopItem.min_level"`)}
+	}
+	if _, ok := _c.mutation.Image(); !ok {
+		return &ValidationError{Name: "image", err: errors.New(`ent: missing required field "ShopItem.image"`)}
+	}
+	if v, ok := _c.mutation.Image(); ok {
+		if err := shopitem.ImageValidator(v); err != nil {
+			return &ValidationError{Name: "image", err: fmt.Errorf(`ent: validator failed for field "ShopItem.image": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.ImageFull(); !ok {
+		return &ValidationError{Name: "image_full", err: errors.New(`ent: missing required field "ShopItem.image_full"`)}
 	}
 	if _, ok := _c.mutation.Ask(); !ok {
 		return &ValidationError{Name: "ask", err: errors.New(`ent: missing required field "ShopItem.ask"`)}
@@ -424,6 +471,14 @@ func (_c *ShopItemCreate) createSpec() (*ShopItem, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.MinLevel(); ok {
 		_spec.SetField(shopitem.FieldMinLevel, field.TypeInt, value)
 		_node.MinLevel = value
+	}
+	if value, ok := _c.mutation.Image(); ok {
+		_spec.SetField(shopitem.FieldImage, field.TypeString, value)
+		_node.Image = value
+	}
+	if value, ok := _c.mutation.ImageFull(); ok {
+		_spec.SetField(shopitem.FieldImageFull, field.TypeBool, value)
+		_node.ImageFull = value
 	}
 	if value, ok := _c.mutation.Ask(); ok {
 		_spec.SetField(shopitem.FieldAsk, field.TypeString, value)
@@ -654,6 +709,30 @@ func (u *ShopItemUpsert) UpdateMinLevel() *ShopItemUpsert {
 // AddMinLevel adds v to the "min_level" field.
 func (u *ShopItemUpsert) AddMinLevel(v int) *ShopItemUpsert {
 	u.Add(shopitem.FieldMinLevel, v)
+	return u
+}
+
+// SetImage sets the "image" field.
+func (u *ShopItemUpsert) SetImage(v string) *ShopItemUpsert {
+	u.Set(shopitem.FieldImage, v)
+	return u
+}
+
+// UpdateImage sets the "image" field to the value that was provided on create.
+func (u *ShopItemUpsert) UpdateImage() *ShopItemUpsert {
+	u.SetExcluded(shopitem.FieldImage)
+	return u
+}
+
+// SetImageFull sets the "image_full" field.
+func (u *ShopItemUpsert) SetImageFull(v bool) *ShopItemUpsert {
+	u.Set(shopitem.FieldImageFull, v)
+	return u
+}
+
+// UpdateImageFull sets the "image_full" field to the value that was provided on create.
+func (u *ShopItemUpsert) UpdateImageFull() *ShopItemUpsert {
+	u.SetExcluded(shopitem.FieldImageFull)
 	return u
 }
 
@@ -898,6 +977,34 @@ func (u *ShopItemUpsertOne) AddMinLevel(v int) *ShopItemUpsertOne {
 func (u *ShopItemUpsertOne) UpdateMinLevel() *ShopItemUpsertOne {
 	return u.Update(func(s *ShopItemUpsert) {
 		s.UpdateMinLevel()
+	})
+}
+
+// SetImage sets the "image" field.
+func (u *ShopItemUpsertOne) SetImage(v string) *ShopItemUpsertOne {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.SetImage(v)
+	})
+}
+
+// UpdateImage sets the "image" field to the value that was provided on create.
+func (u *ShopItemUpsertOne) UpdateImage() *ShopItemUpsertOne {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.UpdateImage()
+	})
+}
+
+// SetImageFull sets the "image_full" field.
+func (u *ShopItemUpsertOne) SetImageFull(v bool) *ShopItemUpsertOne {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.SetImageFull(v)
+	})
+}
+
+// UpdateImageFull sets the "image_full" field to the value that was provided on create.
+func (u *ShopItemUpsertOne) UpdateImageFull() *ShopItemUpsertOne {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.UpdateImageFull()
 	})
 }
 
@@ -1315,6 +1422,34 @@ func (u *ShopItemUpsertBulk) AddMinLevel(v int) *ShopItemUpsertBulk {
 func (u *ShopItemUpsertBulk) UpdateMinLevel() *ShopItemUpsertBulk {
 	return u.Update(func(s *ShopItemUpsert) {
 		s.UpdateMinLevel()
+	})
+}
+
+// SetImage sets the "image" field.
+func (u *ShopItemUpsertBulk) SetImage(v string) *ShopItemUpsertBulk {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.SetImage(v)
+	})
+}
+
+// UpdateImage sets the "image" field to the value that was provided on create.
+func (u *ShopItemUpsertBulk) UpdateImage() *ShopItemUpsertBulk {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.UpdateImage()
+	})
+}
+
+// SetImageFull sets the "image_full" field.
+func (u *ShopItemUpsertBulk) SetImageFull(v bool) *ShopItemUpsertBulk {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.SetImageFull(v)
+	})
+}
+
+// UpdateImageFull sets the "image_full" field to the value that was provided on create.
+func (u *ShopItemUpsertBulk) UpdateImageFull() *ShopItemUpsertBulk {
+	return u.Update(func(s *ShopItemUpsert) {
+		s.UpdateImageFull()
 	})
 }
 
