@@ -312,7 +312,7 @@ curl https://你的论坛/api/v1/members/12/vip -H "Authorization: Bearer ssapp_
 
 论坛自带、默认关着、站长按需打开的功能。自己加功能时，不想每个站都看到，也可以这么做：
 
-1. 在 `internal/forum/plugins.go` 的 `Plugins` 里登记一个代号，比如 `quiz`；文案加 `plugin.quiz` 和 `plugin.quiz_hint`，中英文都要。后台“官方插件”页就会多一张卡和一个开关，不用写页面。
+1. 在 `internal/forum/plugins.go` 的 `Plugins` 里登记一个代号，比如 `quiz`；文案加 `plugin.quiz` 和 `plugin.quiz_hint`，中英文都要。后台“官方插件”页就会多一行和一个开关，不用写页面。
 2. 大家看的页面开头问一句 `s.svc.PluginOn(ctx, forum.PluginQuiz)`，没开就 404；菜单入口也看它。可以照着 `internal/web/shop.go`、`internal/web/vip.go` 写。
 3. 要设置的，后台页放在 `/admin/plugins/<代号>`，并且不看开关：站长要能先设好再打开。
 4. 关掉不删数据。
