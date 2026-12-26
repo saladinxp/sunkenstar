@@ -13,7 +13,10 @@ templ draftList(d UserData) {
 			<p class="muted">{ i18n.T(ctx, "draft.empty_hint") }</p>
 		</div>
 	} else {
-		<p class="bm-note">{ i18n.T(ctx, "draft.note", int(forum.DraftKeep.Hours()/24), forum.MaxDrafts) }</p>
+		<p class="bm-note">
+			<svg class="draft-ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="m4.5 19.5 1-4.2L16.6 4.2a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.7 18.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path></svg>
+			{ i18n.T(ctx, "draft.note", int(forum.DraftKeep.Hours()/24)) }
+		</p>
 		<ol class="u-replies draft-list card">
 			for _, x := range d.Drafts {
 				@draftRow(x)
@@ -22,40 +25,51 @@ templ draftList(d UserData) {
 	}
 }
 
+// draftRow 是草稿箱里的一份，和"回复"标签的一条一个样子（见 userReplyRow），右边多两个按钮。
 templ draftRow(x forum.DraftItem) {
 	<li class="u-reply">
 		<p class="u-reply-head">
-			<span class="badge">{ draftKind(ctx, x) }</span>
+			if x.Board != nil {
+				<a class={ "board-tag", boardVar(x.Board.Color) } href={ boardURL(x.Board.Slug) }>{ x.Board.Name }</a>
+			}
 			if x.Lost() {
 				<span class="u-reply-thread">{ draftTitle(ctx, x) }</span>
 			} else {
 				<a class="u-reply-thread" href={ draftURL(x) }>{ draftTitle(ctx, x) }</a>
-				if x.Post != nil && x.Post.Floor > 1 {
-					<span class="draft-floor">{ floorLabel(ctx, x.Post.Floor) }</span>
-				}
 			}
 		</p>
 		if x.Body != "" {
-			<p class="u-reply-body">{ draftExcerpt(ctx, x) }</p>
+			if x.Lost() {
+				<p class="u-reply-body">{ draftExcerpt(ctx, x) }</p>
+			} else {
+				<a class="u-reply-body" href={ draftURL(x) }>{ draftExcerpt(ctx, x) }</a>
+			}
 		}
-		<div class="u-reply-meta">
-			<time datetime={ isoTime(x.At) } title={ fullTime(x.At) }>{ i18n.RelTime(ctx, x.At) }</time>
-			if !x.Lost() {
-				<a class="draft-go" href={ draftURL(x) }>{ i18n.T(ctx, "draft.go") }</a>
-			}
-			<details class="draft-more">
-				<summary>{ i18n.T(ctx, "draft.drop") }</summary>
-				<form method="post" action={ draftDropURL(x.Key) }>
-					<span>{ i18n.T(ctx, "draft.drop_ask") }</span>
-					<button class="btn btn-sm btn-ghost btn-danger-ghost" type="submit">{ i18n.T(ctx, "draft.drop_yes") }</button>
-				</form>
+		if draftFull(ctx, x) {
+			<details class="draft-full">
+				<summary>{ i18n.T(ctx, "draft.full") }</summary>
+				<pre class="draft-text">{ x.Body }</pre>
 			</details>
-			if draftFull(ctx, x) {
-				<details class="draft-more">
-					<summary>{ i18n.T(ctx, "draft.full") }</summary>
-					<pre class="draft-text">{ x.Body }</pre>
-				</details>
+		}
+		<p class="u-reply-meta">
+			{ draftWhat(ctx, x) }
+			<span class="sep">·</span>
+			<time datetime={ isoTime(x.At) } title={ fullTime(x.At) }>{ i18n.RelTime(ctx, x.At) }</time>
+		</p>
+		<div class="draft-btns">
+			if !x.Lost() {
+				<a class="btn btn-sm" href={ draftURL(x) } aria-label={ i18n.T(ctx, "draft.go_of", draftTitle(ctx, x)) }>{ i18n.T(ctx, "draft.go") }</a>
 			}
+			<details class="act-menu emo-del-menu">
+				<summary class="btn btn-ghost btn-sm emo-del-btn">{ i18n.T(ctx, "draft.drop") }</summary>
+				<div class="act-pop">
+					<p class="act-pop-title">{ i18n.T(ctx, "draft.drop_q") }</p>
+					<p>{ i18n.T(ctx, "draft.drop_ask") }</p>
+					<form method="post" action={ draftDropURL(x.Key) }>
+						<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "draft.drop_yes") }</button>
+					</form>
+				</div>
+			</details>
 		</div>
 	</li>
 }

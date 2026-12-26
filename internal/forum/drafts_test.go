@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -241,7 +242,7 @@ func TestDraftBox(t *testing.T) {
 		mine, a, c := mk(me, "我的帖子"), mk(admin, "甲帖"), mk(admin, "乙帖")
 		op := postsOf(t, s, mine.ID)[0]
 		theirs := postsOf(t, s, a.ID)[0]
-		must(save(me, "new", forum.DraftField{Name: "title", Text: " 新帖标题 "}, forum.DraftField{Name: "poll_options", Text: "一\n二"}, forum.DraftField{Name: "help", Check: true, On: true}))
+		must(save(me, "new", forum.DraftField{Name: "board", Text: strconv.Itoa(b.ID)}, forum.DraftField{Name: "title", Text: " 新帖标题 "}, forum.DraftField{Name: "poll_options", Text: "一\n二"}, forum.DraftField{Name: "help", Check: true, On: true}))
 		must(save(me, reply(a), draftBody("回甲")...))
 		must(save(me, reply(c), draftBody("回乙")...))
 		must(save(me, forum.DraftKey(forum.DraftEdit, op.ID), draftBody("改一改")...))
@@ -253,6 +254,11 @@ func TestDraftBox(t *testing.T) {
 			ds[1].Body != "回乙" || ds[1].Thread.ID != c.ID || ds[2].Thread.ID != a.ID ||
 			ds[3].Kind != forum.DraftNew || ds[3].Title != "新帖标题" || ds[3].Body != "一\n二" || ds[3].Lost() {
 			t.Fatalf("刚写过的在前：%+v", ds)
+		}
+		for _, d := range ds {
+			if d.Board == nil || d.Board.ID != b.ID {
+				t.Fatalf("要说是哪个版块的：%+v", d)
+			}
 		}
 
 		// 锁了的还能存（写到一半锁的），草稿箱里还在
@@ -268,6 +274,9 @@ func TestDraftBox(t *testing.T) {
 		for _, d := range box() {
 			if d.Kind != forum.DraftNew && (!d.Lost() || d.Thread != nil || d.Post != nil || d.Body == "") {
 				t.Fatalf("看不到的帖子露出来了：%+v", d)
+			}
+			if d.Board != nil {
+				t.Fatalf("看不到的版块露出来了：%+v", d)
 			}
 		}
 		wantErr(t, save(me, reply(a), draftBody("x")...), forum.ErrNotFound)

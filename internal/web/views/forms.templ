@@ -142,10 +142,10 @@ templ draftNote() {
 		<span data-on="gone">{ i18n.T(ctx, "draft.gone") }</span>
 		<span data-on="newer">{ i18n.T(ctx, "draft.newer") }</span>
 		<span data-on="other">{ i18n.T(ctx, "draft.other") }</span>
-		<button type="button" class="linkish draft-act" data-on="newer other" data-draft-swap>{ i18n.T(ctx, "draft.swap") }</button>
-		<button type="button" class="linkish draft-act" data-on="newer" data-draft-keep>{ i18n.T(ctx, "draft.keep") }</button>
-		<button type="button" class="linkish draft-act" data-on="other" data-draft-keep>{ i18n.T(ctx, "draft.other_no") }</button>
-		<button type="button" class="linkish draft-act" data-on="restored gone" data-draft-discard>{ i18n.T(ctx, "draft.discard") }</button>
+		<button type="button" class="btn btn-sm" data-on="newer other" data-draft-swap>{ i18n.T(ctx, "draft.swap") }</button>
+		<button type="button" class="btn btn-sm btn-ghost" data-on="newer" data-draft-keep>{ i18n.T(ctx, "draft.keep") }</button>
+		<button type="button" class="btn btn-sm btn-ghost" data-on="other" data-draft-keep>{ i18n.T(ctx, "draft.other_no") }</button>
+		<button type="button" class="btn btn-sm btn-ghost" data-on="restored gone" data-draft-discard>{ i18n.T(ctx, "draft.discard") }</button>
 	</span>
 }
 

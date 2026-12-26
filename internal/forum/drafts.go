@@ -309,6 +309,7 @@ type DraftItem struct {
 	Title     string // 写的标题：发新帖、编辑 1 楼时有
 	Body      string // 写的正文；没写正文的是别的文字框里的（比如投票的选项）
 	At        time.Time
+	Board     *ent.Board  // 发在哪个版块。看不到的、以前的版本没记下来的是 nil
 	Thread    *ent.Thread // 回帖、编辑的那个主题。已经不在了、看不到了是 nil，标题也不能露出来
 	Post      *ent.Post   // 编辑的那层楼
 }
@@ -359,6 +360,10 @@ func (s *Service) Drafts(ctx context.Context, u *ent.User) ([]DraftItem, error) 
 			threads[t.ID] = t
 		}
 	}
+	boards, err := s.ViewableBoards(ctx, u)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]DraftItem, 0, len(ds))
 	for _, d := range ds {
 		st, err := draftState(d)
@@ -378,6 +383,9 @@ func (s *Service) Drafts(ctx context.Context, u *ent.User) ([]DraftItem, error) 
 				it.Thread, it.Post = p.Edges.Thread, p
 			}
 		}
+		if it.Thread != nil {
+			it.Board = it.Thread.Edges.Board
+		}
 		var rest []string
 		for _, f := range st.Fields {
 			switch text := strings.TrimSpace(f.Text); {
@@ -386,6 +394,10 @@ func (s *Service) Drafts(ctx context.Context, u *ent.User) ([]DraftItem, error) 
 				it.Title = text
 			case f.Name == "body":
 				it.Body = text
+			case f.Name == "board" && it.Kind == DraftNew:
+				if i := slices.IndexFunc(boards, func(b *ent.Board) bool { return strconv.Itoa(b.ID) == text }); i >= 0 {
+					it.Board = boards[i]
+				}
 			case strings.HasSuffix(f.Name, "_question"), strings.HasSuffix(f.Name, "_options"):
 				rest = append(rest, text)
 			}

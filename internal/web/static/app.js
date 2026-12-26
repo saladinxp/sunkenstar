@@ -1441,13 +1441,14 @@
 
   // 现在写了什么：[[同名的第几个, 名字, 值], ...]，没写东西是空的。
   // 有一个文字框不空、而且和页面打开时不一样才算写了，只换了版块、只勾了一下不算。
-  // 只要改过的输入框：没动过的下次照样用页面给的，比如从版块页点进来预选的版块、竞猜默认的截止时间。
+  // 只要改过的输入框：没动过的下次照样用页面给的，比如竞猜默认的截止时间。
   // _draftKept 是提交出错、服务器带回来的那几格：和页面打开时一样也算写的。
+  // 发新帖的版块和标签是例外，没动过也记：不记的话，从草稿箱接着写时就换成别的版块了。
   function draftNow(form) {
-    var n = {}, out = [], worth = false;
+    var n = {}, out = [], worth = false, fresh = form.getAttribute("data-draft") === "new";
     draftFields(form).forEach(function (el) {
       var i = n[el.name] = (n[el.name] + 1) || 0, v = fieldValue(el), mine = v !== fieldDefault(el) || el._draftKept;
-      if (!mine) return;
+      if (!mine && !(fresh && (el.id === "board" && v || el.id === "tag"))) return;
       out.push([i, el.name, v]);
       if (isText(el) && v.trim() !== "") worth = true;
     });
@@ -1461,6 +1462,8 @@
       var el = Array.prototype.filter.call(form.elements, function (e) { return draftField(e) && e.name === x[1]; })[x[0]];
       if (el && form.hasAttribute("data-draft-back")) el._draftKept = true; // 和带回来的一样也是写的
       if (!el || fieldValue(el) === x[2]) return;
+      // 那个版块删了、现在不能发了：留着页面给的，别变成空白。
+      if (el.tagName === "SELECT" && !Array.prototype.some.call(el.options, function (o) { return o.value === String(x[2]) && !o.disabled; })) return;
       if (isCheck(el)) el.checked = !!x[2]; else el.value = String(x[2]);
       hit++;
       grow(el);

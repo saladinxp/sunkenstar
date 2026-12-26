@@ -82,9 +82,13 @@ func (d UserData) draftsTab() bool { return d.Tab == "drafts" }
 
 func draftDropURL(key string) templ.SafeURL { return templ.SafeURL("/drafts/" + key + "/drop") }
 
-// draftKind 是一份草稿前面的小标签。
-func draftKind(ctx context.Context, d forum.DraftItem) string {
-	return i18n.T(ctx, "draft.kind_"+d.Kind)
+// draftWhat 说这是写什么的：新帖、回复，还是编辑几楼。
+func draftWhat(ctx context.Context, d forum.DraftItem) string {
+	s := i18n.T(ctx, "draft.kind_"+d.Kind)
+	if d.Post != nil && d.Post.Floor > 1 {
+		s += " " + floorLabel(ctx, d.Post.Floor)
+	}
+	return s
 }
 
 // draftURL 是接着写的地方。

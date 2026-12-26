@@ -216,9 +216,12 @@ func TestDraftSync(t *testing.T) {
 	put(alice, "reply-99999", `{"rev":"cccccccc","base":[""],"f":[[0,"body","x"]]}`, http.StatusNotFound)
 
 	// 草稿箱
-	put(alice, "new", `{"rev":"dddddddd","base":[""],"f":[[0,"title","新帖标题"],[0,"body","新帖正文"]]}`, http.StatusOK)
+	put(alice, "new", `{"rev":"dddddddd","base":[""],"f":[[0,"board","`+board+`"],[0,"title","新帖标题"],[0,"body","新帖正文"]]}`, http.StatusOK)
 	_, page = e.do(alice, "GET", "/u/alice?tab=drafts", nil, nil)
 	contains(t, "草稿箱", page, "新帖标题", "新帖正文", "别人的帖子", "另一台", `href="/t/`+tid+`#reply"`, `href="/new"`, `action="/drafts/`+key+`/drop"`, `<meta name="robots" content="noindex`)
+	if n := strings.Count(page, `<a class="board-tag`); n != 2 {
+		t.Fatalf("新帖、回复都要有版块标签，有 %d 个", n)
+	}
 	for who, c := range map[string]*http.Client{"bob": bob, "游客": guest} {
 		if _, page = e.do(c, "GET", "/u/alice?tab=drafts", nil, nil); strings.Contains(page, "新帖正文") || strings.Contains(page, "tab=drafts\"") {
 			t.Fatal(who + "看到了别人的草稿箱")
