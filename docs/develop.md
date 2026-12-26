@@ -255,6 +255,7 @@ curl https://你的论坛/api/v1/members/12/coins -H "Authorization: Bearer ssap
 - 扣错了、东西发不出去，用 `POST /members/{id}/refund` 退，不算在每天加星砂的上限里。
 - 常见的回应：`409 not_enough` 星砂不够，一点没扣；`403 not_allowed` 用户没同意过或者取消了，请他重新登录一次；`403 coin_cap` 今天加的到上限了。
 - 平均每秒 10 次，能攒 120 次。全部接口看论坛的 `/api/v1`。
+- 请求头 `User-Agent` 写上你自己程序的名字，比如 `my-app/1.0`。论坛放在 Cloudflare 后面时，不写名字的 Python 程序（`Python-urllib`）默认会被它拦下，回 403，正文是 `error code: 1010`。
 - 想马上知道论坛里发生了什么，用 [Webhook](#webhook)，不用一直来问。
 
 ## 官方插件
