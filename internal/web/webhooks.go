@@ -195,7 +195,7 @@ type (
 		URL       string    `json:"url"`
 		Board     hookBoard `json:"board"`
 		Author    string    `json:"author"`
-		AuthorID  int       `json:"author_id,omitempty"` // 匿名主题里不写
+		AuthorID  int       `json:"author_id,omitempty"` // 匿名主题、注销了的人不写，和接口一样（见 authorOf）
 		Anonymous bool      `json:"anonymous"`
 		CreatedAt time.Time `json:"created_at"`
 	}
@@ -457,7 +457,7 @@ func (s *Server) hookData(ctx context.Context, e forum.Event) (*hookThing, strin
 func (s *Server) hookThread(ctx context.Context, t *ent.Thread) *hookThreadData {
 	d := &hookThreadData{ID: t.ID, Title: t.Title, URL: s.hookURL(views.ThreadURL(t.ID)), Anonymous: t.Anonymous,
 		Author: views.AuthorName(ctx, t, t.Edges.Author), CreatedAt: t.CreatedAt}
-	if !t.Anonymous {
+	if !t.Anonymous && !forum.IsDeleted(t.Edges.Author) {
 		d.AuthorID = t.AuthorID
 	}
 	if b := t.Edges.Board; b != nil {
@@ -473,7 +473,7 @@ func (s *Server) hookPost(ctx context.Context, t *ent.Thread, p *ent.Post) *hook
 	}
 	d := &hookPostData{ID: p.ID, Floor: p.Floor, URL: s.hookURL(views.FloorURL(t.ID, p.Floor)),
 		Author: views.AuthorName(ctx, t, u), Excerpt: views.Excerpt(p.BodyHTML, hookLong), CreatedAt: p.CreatedAt}
-	if !t.Anonymous {
+	if !t.Anonymous && !forum.IsDeleted(u) {
 		d.AuthorID = p.AuthorID
 	}
 	return d
@@ -497,7 +497,7 @@ func (s *Server) hookComment(ctx context.Context, id int) (*hookThing, string, e
 	}
 	x := &hookCommentData{ID: c.ID, URL: s.hookURL(views.CommentURL(t.ID, p.Floor, c.ID)), Author: views.AuthorName(ctx, t, c.Edges.Author),
 		Excerpt: views.Excerpt(c.BodyHTML, hookLong), CreatedAt: c.CreatedAt}
-	if !t.Anonymous {
+	if !t.Anonymous && !forum.IsDeleted(c.Edges.Author) {
 		x.AuthorID = c.AuthorID
 	}
 	if u := c.Edges.ReplyToUser; u != nil {

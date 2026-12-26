@@ -753,13 +753,23 @@ func TestAPIAnonymous(t *testing.T) {
 	id, cp := strconv.Itoa(x.ID), "/posts/"+strconv.Itoa(p.ID)+"/comments"
 	for _, c := range [][3]string{
 		{"GET", "/threads?board=hole"}, {"GET", "/threads/" + id}, {"GET", "/search?q=" + url.QueryEscape("秘密")}, {"GET", "/reports"},
+		{"GET", "/members/" + strconv.Itoa(u.ID) + "/posts"},
 		{"GET", cp}, {"POST", "/posts/" + strconv.Itoa(p.ID) + "/reactions", `{"emoji":"like"}`},
 		{"PATCH", "/threads/" + id, `{"pinned":true}`}, {"PATCH", "/posts/" + strconv.Itoa(p.ID), `{"body":"改过的秘密"}`},
 		{"DELETE", "/posts/" + strconv.Itoa(p.ID)}, {"POST", "/posts/" + strconv.Itoa(p.ID) + "/restore"},
 	} {
 		res, body := a.raw(c[0], "/api/v1"+c[1], c[2])
 		expect(t, res, http.StatusOK)
-		lacksText(t, c[0]+" "+c[1], body, "secretperson")
+		lacksText(t, c[0]+" "+c[1], body, "secretperson", `"author_id"`)
+	}
+	// 查他发过的，匿名的一条都不给，连有几条也不说；令牌的主人查自己也一样。
+	if _, err := e.svc.CreateThread(ctx, mustUser(t, e, "阿猫"), b.ID, "我也说一个", "站长的秘密"); err != nil {
+		t.Fatal(err)
+	}
+	for _, who := range []string{"secretperson", "阿猫"} {
+		if y := a.call(200, "GET", "/members/"+url.PathEscape(who)+"/posts", nil); idOf(y, "total") != 0 || fmt.Sprint(at(y, "results")) != "[]" || idOf(y, "pages") != 1 {
+			t.Errorf("%s 发过的：%v", who, y)
+		}
 	}
 	if y := a.call(200, "GET", "/threads/"+id, nil); at(y, "thread", "anonymous") != true || at(y, "thread", "author") != nil {
 		t.Error(y)
@@ -770,6 +780,138 @@ func TestAPIAnonymous(t *testing.T) {
 	}
 	if y = a.call(200, "GET", cp, nil); at(y, "comments", "0", "by_op") != true || at(y, "comments", "2", "by_op") != nil {
 		t.Error(y)
+	}
+}
+
+func TestAPIMemberPosts(t *testing.T) {
+	e := newEnvArgs(t, "--base-url", "https://forum.example.com")
+	regUser(t, e, "阿猫")
+	regUser(t, e, "Bob")
+	ctx := context.Background()
+	cat, bob := mustUser(t, e, "阿猫"), mustUser(t, e, "Bob")
+	b, err := e.svc.CreateBoardIn(ctx, forum.BoardInput{Slug: "chat2", Name: "聊天"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner, err := e.svc.CreateBoardIn(ctx, forum.BoardInput{Slug: "inner", Name: "内部", View: board.ViewAccessStaff})
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs, err := e.svc.CreateThread(ctx, cat, b.ID, "阿猫的主题", "正文")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CreateThread(ctx, cat, inner.ID, "内部的主题", "正文"); err != nil {
+		t.Fatal(err)
+	}
+	mine, err := e.svc.CreateThread(ctx, bob, b.ID, "Bob 的主题", strings.Repeat("长", 600))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := e.svc.Reply(ctx, bob, theirs.ID, "回一句", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.AddComment(ctx, cat, p.ID, "嗯", 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.ToggleReaction(ctx, cat, p.ID, "👍"); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 5 {
+		e.svc.See(theirs.ID, 0, "游客"+strconv.Itoa(i))
+	}
+	if err := e.svc.SaveViews(ctx); err != nil {
+		t.Fatal(err)
+	}
+	a := newToken(t, e, "阿猫") // 一样权限都没勾，和看帖子一样能用
+
+	// 编号、名字都认，名字不分大小写。
+	for _, who := range []string{strconv.Itoa(bob.ID), "Bob", "bob", "@BOB"} {
+		x := a.call(200, "GET", "/members/"+who+"/posts", nil)
+		if idOf(x, "member_id") != bob.ID || idOf(x, "total") != 2 || idOf(x, "page") != 1 || idOf(x, "pages") != 1 {
+			t.Fatalf("%s：%v", who, x)
+		}
+		if at(x, "results", "0", "post", "body") != "回一句" || idOf(x, "results", "0", "post", "author_id") != bob.ID || at(x, "results", "0", "post", "comments") != 1.0 ||
+			at(x, "results", "0", "post", "reactions", "0", "name") != "like" || at(x, "results", "0", "post", "url") != fmt.Sprintf("https://forum.example.com/t/%d#f2", theirs.ID) {
+			t.Errorf("回帖：%v", at(x, "results", "0", "post"))
+		}
+		if at(x, "results", "0", "thread", "title") != "阿猫的主题" || at(x, "results", "0", "thread", "author") != "阿猫" || idOf(x, "results", "0", "thread", "author_id") != cat.ID || at(x, "results", "0", "thread", "board") != "chat2" || at(x, "results", "0", "thread", "views") != 5.0 {
+			t.Errorf("回在哪里：%v", at(x, "results", "0", "thread"))
+		}
+		if idOf(x, "results", "1", "thread", "id") != mine.ID || at(x, "results", "1", "post", "title") != "Bob 的主题" || at(x, "results", "1", "post", "body") != strings.Repeat("长", 500)+"…" {
+			t.Errorf("主题：%v", at(x, "results", "1"))
+		}
+	}
+	for only, want := range map[string]int{"threads": mine.ID, "replies": theirs.ID} {
+		if x := a.call(200, "GET", "/members/bob/posts?only="+only, nil); idOf(x, "total") != 1 || idOf(x, "results", "0", "thread", "id") != want {
+			t.Errorf("只要 %s：%v", only, x)
+		}
+	}
+	if x := a.call(200, "GET", "/members/bob/posts?page=2", nil); idOf(x, "total") != 2 || fmt.Sprint(at(x, "results")) != "[]" {
+		t.Errorf("翻过头：%v", x)
+	}
+	if x := a.call(422, "GET", "/members/bob/posts?only=all", nil); at(x, "error", "fields", "only") == nil {
+		t.Error(x)
+	}
+	// 看得到的和令牌的主人一样多：站长的令牌看得到内部版块。
+	if x := a.call(200, "GET", "/members/阿猫/posts", nil); idOf(x, "total") != 2 {
+		t.Errorf("内部版块：%v", x)
+	}
+	for _, who := range []string{"99999", "-1", "@", "@" + strconv.Itoa(bob.ID), "没有这个人", "99999999999999999999999"} {
+		if x := a.call(404, "GET", "/members/"+url.PathEscape(who)+"/posts", nil); at(x, "error", "code") != "not_found" {
+			t.Errorf("%s：%v", who, x)
+		}
+	}
+
+	// 名字全是数字、正好又是别人的编号：数字是编号，加 @ 是名字。
+	num := "0" + strconv.Itoa(bob.ID) // "02"
+	regUser(t, e, num)
+	if x := a.call(200, "GET", "/members/"+num+"/posts", nil); idOf(x, "member_id") != bob.ID {
+		t.Error(x)
+	}
+	if x := a.call(200, "GET", "/members/@"+num+"/posts", nil); idOf(x, "member_id") != mustUser(t, e, num).ID || idOf(x, "total") != 0 {
+		t.Error(x)
+	}
+
+	// 别的接口也带着作者的编号，拿来就能查；用机器人的名字发的查得到自己。
+	raw, _, err := e.svc.CreateAPIToken(ctx, cat, forum.APITokenInput{Name: "小助手", Scopes: []string{forum.ScopePost}, Days: 7, OwnName: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := apiClient{e, raw}
+	me := w.call(200, "GET", "/me", nil)
+	w.call(201, "POST", "/threads/"+strconv.Itoa(theirs.ID)+"/replies", obj{"body": "机器人来了"})
+	x := a.call(200, "GET", "/threads/"+strconv.Itoa(theirs.ID), nil)
+	if idOf(x, "thread", "author_id") != cat.ID || idOf(x, "posts", "1", "author_id") != bob.ID || idOf(x, "posts", "2", "author_id") != idOf(me, "posts_as_id") || at(x, "posts", "2", "author") != at(me, "posts_as") {
+		t.Errorf("作者的编号：%v，自己是 %v", x, me)
+	}
+	if x := a.call(200, "GET", "/members/"+strconv.Itoa(idOf(me, "posts_as_id"))+"/posts", nil); idOf(x, "total") != 1 || at(x, "results", "0", "post", "body") != "机器人来了" {
+		t.Errorf("机器人发过的：%v", x)
+	}
+	if x := a.call(200, "GET", "/posts/"+strconv.Itoa(p.ID)+"/comments", nil); idOf(x, "comments", "0", "author_id") != cat.ID {
+		t.Errorf("楼中楼的作者：%v", x)
+	}
+	// 搜索到别人主题里的回帖，也说得出主题是谁发的。
+	if x := a.call(200, "GET", "/search?q="+url.QueryEscape("回一句"), nil); at(x, "results", "0", "thread", "author") != "阿猫" || idOf(x, "results", "0", "post", "author_id") != bob.ID || at(x, "results", "0", "thread", "views") != 5.0 {
+		t.Errorf("搜索：%v", x)
+	}
+
+	if _, err := e.svc.Report(ctx, cat, p.ID, report.ReasonOther, "看看"); err != nil {
+		t.Fatal(err)
+	}
+	if x := newToken(t, e, "阿猫", forum.ScopeModerate).call(200, "GET", "/reports", nil); at(x, "reports", "0", "thread", "views") != 5.0 || idOf(x, "reports", "0", "thread", "author_id") != cat.ID || idOf(x, "reports", "0", "post", "author_id") != bob.ID {
+		t.Errorf("举报：%v", x)
+	}
+
+	// 注销了的：查不到，别处也不给编号，不然能把他写的连起来。
+	if err := e.svc.DeleteAccount(ctx, bob, "Bob", "password-Bob"); err != nil {
+		t.Fatal(err)
+	}
+	a.call(404, "GET", "/members/"+strconv.Itoa(bob.ID)+"/posts", nil)
+	a.call(404, "GET", "/members/bob/posts", nil)
+	if x := a.call(200, "GET", "/threads/"+strconv.Itoa(theirs.ID), nil); at(x, "posts", "1", "author_id") != nil || at(x, "posts", "1", "author") != "已注销用户" {
+		t.Errorf("注销了的：%v", at(x, "posts", "1"))
 	}
 }
 

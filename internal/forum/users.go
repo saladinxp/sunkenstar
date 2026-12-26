@@ -350,6 +350,47 @@ func (s *Service) UserReplies(ctx context.Context, userID, page, viewer int) ([]
 	return ps, more, nil
 }
 
+// UserPostsPerPage 是 UserPosts 一页几条。
+const UserPostsPerPage = 20
+
+// UserPostsOptions 是查一个人发过什么的条件。
+type UserPostsOptions struct {
+	UserID int
+	Viewer int // 谁在看（游客是 0）：他看不到的版块里的不要
+	Page   int
+	Only   string // OnlyThreads、OnlyReplies，空的是两样都要
+}
+
+const (
+	OnlyThreads = "threads"
+	OnlyReplies = "replies"
+)
+
+// UserPosts 返回一个人发过的主题（1 楼）和回帖，最新的在前，带作者，还有一共几条；翻过头了是空的。
+// 给接口用：拿到的东西会去到别处，所以匿名主题里的一律不要，本人看自己的也不要，这一点和个人主页不一样。
+func (s *Service) UserPosts(ctx context.Context, o UserPostsOptions) ([]*ent.Post, int, error) {
+	threads, err := s.profileThreads(ctx, o.UserID, o.Viewer)
+	if err != nil {
+		return nil, 0, err
+	}
+	where := []predicate.Post{post.AuthorID(o.UserID), post.DeletedAtIsNil(), post.HasThreadWith(append(threads, thread.Anonymous(false))...)}
+	switch o.Only {
+	case OnlyThreads:
+		where = append(where, post.Floor(1))
+	case OnlyReplies:
+		where = append(where, post.FloorGT(1))
+	}
+	total, err := s.db.Post.Query().Where(where...).Count(ctx)
+	skip := (max(o.Page, 1) - 1) * UserPostsPerPage
+	if err != nil || skip >= total {
+		return nil, total, err
+	}
+	ps, err := s.db.Post.Query().Where(where...).WithAuthor().
+		Order(post.ByCreatedAt(entsql.OrderDesc()), post.ByID(entsql.OrderDesc())).
+		Offset(skip).Limit(UserPostsPerPage).All(ctx)
+	return ps, total, err
+}
+
 // UserStatsOf 统计一个人的主题数、回帖数和收到的回应数给 viewer（游客是 0）看。别人看的时候匿名主题里的不算，
 // 他看不到的版块里的也不算，免得数字和列表对不上、露出他在那里发过多少。
 func (s *Service) UserStatsOf(ctx context.Context, userID, viewer int) (UserStats, error) {

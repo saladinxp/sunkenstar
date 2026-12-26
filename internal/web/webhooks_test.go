@@ -354,3 +354,38 @@ func hookMore(t *testing.T, e *env, k *hookSink, th string, op *ent.Post) {
 		t.Errorf("删掉的内容出去了：%s", g.raw)
 	}
 }
+
+// 注销了的人写的帖子还会有人回、有人点表情，推出去的不带他的编号：带了就能把他写的连起来。
+func TestWebhookGone(t *testing.T) {
+	e := newEnvArgs(t, "--base-url", "http://forum.example.com")
+	e.web.SetHookPace([]time.Duration{5 * time.Millisecond}, 0)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	e.web.StartBackground(ctx)
+	k := newHookSink(t)
+	regUser(t, e, "站长")
+	regUser(t, e, "阿猫")
+	boss, cat := mustUser(t, e, "站长"), mustUser(t, e, "阿猫")
+	th, err := e.svc.CreateThread(ctx, cat, 1, "要走的人", "再见")
+	if err != nil {
+		t.Fatal(err)
+	}
+	op, err := e.svc.PostAt(ctx, th.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.DeleteAccount(ctx, cat, "阿猫", "password-阿猫"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SaveWebhook(ctx, boss, forum.Webhook{Name: "我的程序", URL: k.URL, Events: []string{forum.HookReact, forum.HookComment}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.ToggleReaction(ctx, boss, op.ID, "👍"); err != nil {
+		t.Fatal(err)
+	}
+	k.next(t, "点表情").want(t, "点表情", "event", "post.reacted", "data.post.author", "已注销用户", "data.post.author_id", nil, "data.thread.author_id", nil, "data.by.id", float64(boss.ID))
+	if _, err := e.svc.AddComment(ctx, boss, op.ID, "保重", 0); err != nil {
+		t.Fatal(err)
+	}
+	k.next(t, "楼中楼").want(t, "楼中楼", "data.comment.author_id", float64(boss.ID), "data.post.author_id", nil, "data.thread.author_id", nil)
+}

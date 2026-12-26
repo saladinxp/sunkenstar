@@ -135,6 +135,18 @@ func TestBoardViewAccess(t *testing.T) {
 			st, err = s.UserStatsOf(ctx, bob.ID, id(viewer))
 			must(err)
 			out["个人主页的回帖数"] = st.Replies - 1
+			for _, u := range []*ent.User{alice, bob} {
+				ps, n, err := s.UserPosts(ctx, forum.UserPostsOptions{UserID: u.ID, Viewer: id(viewer)})
+				must(err)
+				if n != len(ps) {
+					t.Errorf("%s 发过的：总数 %d，列出 %d", u.Username, n, len(ps))
+				}
+				for _, p := range ps {
+					if p.ThreadID != open.ID {
+						out["接口查发过的"]++
+					}
+				}
+			}
 			for _, x := range []*ent.Thread{th, wt} {
 				if _, err := s.ThreadFor(ctx, x.ID, viewer); err == nil {
 					out["打开主题"]++
@@ -177,7 +189,7 @@ func TestBoardViewAccess(t *testing.T) {
 			out["站点地图"] = len(es) - 1
 			return out
 		}
-		all := map[string]int{"列表": 2, "个人主页的主题": 2, "搜索": 3, "个人主页的回帖": 1, "个人主页的主题数": 2, "个人主页的回帖数": 1, "打开主题": 2, "打开楼层": 1}
+		all := map[string]int{"列表": 2, "个人主页的主题": 2, "搜索": 3, "个人主页的回帖": 1, "个人主页的主题数": 2, "个人主页的回帖数": 1, "接口查发过的": 3, "打开主题": 2, "打开楼层": 1}
 		public := map[string]int{"本周热议": 1, "热帖榜": 1, "最佳楼层": 1, "今日最佳": 1, "订阅": 2, "站点地图": 2}
 		check := func(what string, got, want map[string]int) {
 			t.Helper()

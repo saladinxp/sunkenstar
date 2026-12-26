@@ -12,6 +12,7 @@ import (
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/report"
+	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 	"sunkenstar/internal/web/views"
@@ -173,6 +174,16 @@ var apiOps = []apiOp{
 			pPage,
 		},
 		run: apiSearch,
+	},
+	{
+		name: "list_member_posts", method: http.MethodGet, path: "/members/{member}/posts",
+		doc: bi{"看一个人发过的主题和回帖，新的在前，一页 20 条，total 是一共几条。写法和 search 一样，每条带着它在哪个主题里；正文只给前 500 个字，全文用 get_thread 看。看得到的和令牌的主人一样多；匿名发的、删掉的、楼中楼不算。", "List the threads and replies a member has posted, newest first, 20 per page; total counts them all. Same shape as search: each one comes with its thread, and bodies are cut to 500 characters (use get_thread for the full text). Covers what the token's owner can see, without anonymous posts, deleted posts and comments."},
+		params: []apiParam{
+			{name: "member", kind: kindString, required: true, doc: bi{"哪个人：用户编号（别的接口里的 author_id），或者完整的名字，不分大小写。名字全是数字的，前面加 @，比如 @2026", "Which member: ID (author_id in other results) or full name, case-insensitive. If the name is all digits, put @ in front, like @2026"}},
+			{name: "only", kind: kindString, enum: []string{forum.OnlyThreads, forum.OnlyReplies}, doc: bi{"threads 只要主题，replies 只要回帖；不填是两样都要", "threads or replies only; both by default"}},
+			pPage,
+		},
+		run: apiMemberPosts,
 	},
 	{
 		name: "get_thread", method: http.MethodGet, path: "/threads/{thread_id}",
@@ -393,6 +404,7 @@ type meJSON struct {
 	Role      string     `json:"role"`
 	Token     string     `json:"token_name"`
 	PostsAs   string     `json:"posts_as"`
+	PostsAsID int        `json:"posts_as_id"` // 和别处的 author_id 比，看是不是自己发的
 	Scopes    []string   `json:"scopes"`
 	ExpiresAt *time.Time `json:"expires_at"`
 	Site      string     `json:"site"`
@@ -440,7 +452,8 @@ type threadJSON struct {
 	URL        string    `json:"url"`
 	Board      string    `json:"board"`
 	Tag        string    `json:"tag,omitempty"`
-	Author     string    `json:"author,omitempty"` // 匿名主题不写
+	Author     string    `json:"author,omitempty"`    // 匿名主题不写
+	AuthorID   int       `json:"author_id,omitempty"` // 匿名主题、注销了的人不写
 	Anonymous  bool      `json:"anonymous,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 	LastPostAt time.Time `json:"last_post_at"`
@@ -463,8 +476,9 @@ type postJSON struct {
 	Floor     int        `json:"floor"`
 	Title     string     `json:"title,omitempty"` // 主题标题，只有 1 楼写
 	URL       string     `json:"url"`
-	Author    string     `json:"author,omitempty"` // 匿名主题不写
-	ByOP      bool       `json:"by_op,omitempty"`  // 楼主写的
+	Author    string     `json:"author,omitempty"`    // 匿名主题不写
+	AuthorID  int        `json:"author_id,omitempty"` // 匿名主题、注销了的人不写
+	ByOP      bool       `json:"by_op,omitempty"`     // 楼主写的
 	ReplyTo   int        `json:"reply_to_floor,omitempty"`
 	CreatedAt time.Time  `json:"created_at"`
 	EditedAt  *time.Time `json:"edited_at,omitempty"`
@@ -493,6 +507,7 @@ type commentJSON struct {
 	Post      int       `json:"post_id"`
 	URL       string    `json:"url"`
 	Author    string    `json:"author,omitempty"`          // 匿名主题不写
+	AuthorID  int       `json:"author_id,omitempty"`       // 匿名主题、注销了的人不写
 	ByOP      bool      `json:"by_op,omitempty"`           // 楼主写的
 	ReplyTo   string    `json:"reply_to_author,omitempty"` // 回复的是谁；匿名主题不写
 	CreatedAt time.Time `json:"created_at"`
@@ -534,6 +549,14 @@ type searchJSON struct {
 	Results []searchHit `json:"results"`
 	Page    int         `json:"page"`
 	More    bool        `json:"has_more"`
+}
+
+type memberPostsJSON struct {
+	Member  int         `json:"member_id"`
+	Results []searchHit `json:"results"`
+	Total   int         `json:"total"`
+	Page    int         `json:"page"`
+	Pages   int         `json:"pages"`
 }
 
 type reportJSON struct {
@@ -580,24 +603,26 @@ func (s *Server) absURL(r *http.Request, path string) string {
 	return strings.TrimRight(site, "/") + path
 }
 
-// authorOf 是作者的名字。匿名主题里不说是谁：接口拿到的东西会去到别处，不能把真名带出去。
-func authorOf(c *apiCall, t *ent.Thread, u *ent.User) string {
+// authorOf 是作者的名字和编号。匿名主题里不说是谁：接口拿到的东西会去到别处，不能把真名带出去。
+// 注销了的人不给编号：都叫"已注销用户"，给了编号就能把他写了哪几层连起来。
+func authorOf(c *apiCall, t *ent.Thread, u *ent.User) (string, int) {
 	switch {
 	case t.Anonymous || u == nil:
-		return ""
+		return "", 0
 	case forum.IsDeleted(u):
-		return i18n.T(c.ctx, "user.gone")
+		return i18n.T(c.ctx, "user.gone"), 0
 	}
-	return u.Username
+	return u.Username, u.ID
 }
 
 func (s *Server) threadOf(c *apiCall, t *ent.Thread) threadJSON {
 	out := threadJSON{
-		ID: t.ID, Title: t.Title, URL: s.absURL(c.r, "/t/"+strconv.Itoa(t.ID)), Author: authorOf(c, t, t.Edges.Author), Anonymous: t.Anonymous,
+		ID: t.ID, Title: t.Title, URL: s.absURL(c.r, "/t/"+strconv.Itoa(t.ID)), Anonymous: t.Anonymous,
 		CreatedAt: t.CreatedAt, LastPostAt: t.LastPostAt, Replies: t.ReplyCount, Views: forum.ViewsOf(t), Reactions: t.ReactionCount,
 		Pinned: t.Pinned, Locked: t.Locked, Featured: t.FeaturedAt != nil, Poll: t.IsPoll, Deleted: t.DeletedAt != nil,
 		Help: map[int]string{forum.HelpOpen: "open", forum.HelpSolved: "solved", forum.HelpClosed: "closed"}[t.Help],
 	}
+	out.Author, out.AuthorID = authorOf(c, t, t.Edges.Author)
 	out.Slow = int(forum.SlowGap(t, s.svc.Now()) / time.Minute)
 	if t.TurnAt != nil {
 		if at := t.TurnAt.UTC().Format(time.RFC3339); t.Locked {
@@ -617,9 +642,10 @@ func (s *Server) threadOf(c *apiCall, t *ent.Thread) threadJSON {
 
 func (s *Server) postOf(c *apiCall, t *ent.Thread, p *ent.Post) postJSON {
 	out := postJSON{
-		ID: p.ID, Floor: p.Floor, URL: s.absURL(c.r, views.FloorURL(t.ID, p.Floor)), Author: authorOf(c, t, p.Edges.Author), ByOP: p.AuthorID == t.AuthorID,
+		ID: p.ID, Floor: p.Floor, URL: s.absURL(c.r, views.FloorURL(t.ID, p.Floor)), ByOP: p.AuthorID == t.AuthorID,
 		CreatedAt: p.CreatedAt, EditedAt: p.EditedAt, Deleted: p.DeletedAt != nil, Body: p.Body, Reactions: []reactionJSON{},
 	}
+	out.Author, out.AuthorID = authorOf(c, t, p.Edges.Author)
 	if p.Floor == 1 {
 		out.Title = t.Title
 	}
@@ -666,10 +692,50 @@ func reactionsOf(rs []forum.ReactionCount) []reactionJSON {
 
 // commentOf 是一条楼中楼，x 要带着作者和回复的人。
 func (s *Server) commentOf(c *apiCall, t *ent.Thread, p *ent.Post, x *ent.Comment) commentJSON {
-	return commentJSON{
-		ID: x.ID, Post: p.ID, URL: s.absURL(c.r, views.CommentURL(t.ID, p.Floor, x.ID)), Author: authorOf(c, t, x.Edges.Author),
-		ByOP: x.AuthorID == t.AuthorID, ReplyTo: authorOf(c, t, x.Edges.ReplyToUser), CreatedAt: x.CreatedAt, Body: x.Body,
+	out := commentJSON{
+		ID: x.ID, Post: p.ID, URL: s.absURL(c.r, views.CommentURL(t.ID, p.Floor, x.ID)),
+		ByOP: x.AuthorID == t.AuthorID, CreatedAt: x.CreatedAt, Body: x.Body,
 	}
+	out.Author, out.AuthorID = authorOf(c, t, x.Edges.Author)
+	out.ReplyTo, _ = authorOf(c, t, x.Edges.ReplyToUser)
+	return out
+}
+
+// fillThreads 把这些楼层带着的主题换成齐全的（版块、作者、看过多少次都有），一次查完。
+func (s *Server) fillThreads(c *apiCall, ps []*ent.Post) error {
+	if len(ps) == 0 {
+		return nil
+	}
+	ids := make([]int, len(ps))
+	for i, p := range ps {
+		ids[i] = p.ThreadID
+	}
+	ts, err := s.svc.DB().Thread.Query().Where(thread.IDIn(ids...)).WithBoard().WithAuthor().WithView().All(c.ctx)
+	if err != nil {
+		return err
+	}
+	at := make(map[int]*ent.Thread, len(ts))
+	for _, t := range ts {
+		at[t.ID] = t
+	}
+	for _, p := range ps {
+		p.Edges.Thread = at[p.ThreadID]
+	}
+	return nil
+}
+
+// hitsOf 是一串来自不同主题的楼层，每层带着它的主题，正文太长的截短。
+func (s *Server) hitsOf(c *apiCall, ps []*ent.Post) ([]searchHit, error) {
+	if err := s.fillThreads(c, ps); err != nil {
+		return nil, err
+	}
+	out := make([]searchHit, len(ps))
+	for i, p := range ps {
+		t := p.Edges.Thread
+		out[i] = searchHit{Thread: s.threadOf(c, t), Post: s.postOf(c, t, p)}
+		out[i].Post.Body = clip(out[i].Post.Body, 500)
+	}
+	return out, s.tally(c, len(out), func(i int) *postJSON { return &out[i].Post })
 }
 
 // apiThread 重新读一遍主题再返回，改完以后用。
@@ -726,6 +792,24 @@ func (s *Server) boardArg(c *apiCall, name string) (*ent.Board, error) {
 	return b, err
 }
 
+// memberArg 找到 member 参数说的人：编号，或者名字。名字可以全是数字，所以只有数字的当编号，前面加了 @ 的一定是名字。
+// 机器人账号也算（程序要查自己发过什么），注销了的当作没有。
+func (s *Server) memberArg(c *apiCall) (*ent.User, error) {
+	v := strings.TrimSpace(c.str("member"))
+	if v == "" || strings.Trim(v, "0123456789") != "" {
+		return s.svc.UserByName(c.ctx, strings.TrimPrefix(v, "@"))
+	}
+	id, err := strconv.Atoi(v)
+	if err != nil {
+		return nil, forum.ErrNotFound
+	}
+	u, err := s.svc.DB().User.Get(c.ctx, id)
+	if ent.IsNotFound(err) || err == nil && forum.IsDeleted(u) {
+		return nil, forum.ErrNotFound
+	}
+	return u, err
+}
+
 // tagArg 找到 tag 参数说的标签，返回编号；没填时是 0。b 是在哪个版块里找。
 func tagArg(c *apiCall, b *ent.Board) (int, error) {
 	if strings.TrimSpace(c.str("tag")) == "" {
@@ -765,7 +849,7 @@ func apiWhoami(s *Server, c *apiCall) (any, error) {
 		scopes = []string{}
 	}
 	return meJSON{
-		User: c.me.Username, Role: string(c.me.Role), Token: c.tok.Name, PostsAs: c.as.Username, Scopes: scopes, ExpiresAt: c.tok.ExpiresAt,
+		User: c.me.Username, Role: string(c.me.Role), Token: c.tok.Name, PostsAs: c.as.Username, PostsAsID: c.as.ID, Scopes: scopes, ExpiresAt: c.tok.ExpiresAt,
 		Site: s.siteName(c.r), URL: s.absURL(c.r, "/"), App: appOf(c.app),
 	}, nil
 }
@@ -899,20 +983,28 @@ func apiSearch(s *Server, c *apiCall) (any, error) {
 		}
 		return nil, err
 	}
-	out := searchJSON{Results: []searchHit{}, Page: o.Page, More: more}
-	for _, p := range ps {
-		t := p.Edges.Thread
-		hit := searchHit{Thread: s.threadOf(c, t), Post: s.postOf(c, t, p)}
-		if t.Edges.Author == nil && p.AuthorID == t.AuthorID {
-			hit.Thread.Author = hit.Post.Author // 搜索不带主题的作者，这一层就是楼主写的时顺手填上
-		}
-		hit.Post.Body = clip(hit.Post.Body, 500)
-		out.Results = append(out.Results, hit)
-	}
-	if err := s.tally(c, len(out.Results), func(i int) *postJSON { return &out.Results[i].Post }); err != nil {
+	hits, err := s.hitsOf(c, ps)
+	if err != nil {
 		return nil, err
 	}
-	return out, nil
+	return searchJSON{Results: hits, Page: o.Page, More: more}, nil
+}
+
+func apiMemberPosts(s *Server, c *apiCall) (any, error) {
+	u, err := s.memberArg(c)
+	if err != nil {
+		return nil, err
+	}
+	o := forum.UserPostsOptions{UserID: u.ID, Viewer: c.me.ID, Page: max(1, c.num("page", 1)), Only: c.str("only")}
+	ps, total, err := s.svc.UserPosts(c.ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	hits, err := s.hitsOf(c, ps)
+	if err != nil {
+		return nil, err
+	}
+	return memberPostsJSON{Member: u.ID, Results: hits, Total: total, Page: o.Page, Pages: max(1, (total+forum.UserPostsPerPage-1)/forum.UserPostsPerPage)}, nil
 }
 
 // clip 把太长的文字截到 n 个字。
@@ -1201,6 +1293,13 @@ func apiEditPost(s *Server, c *apiCall) (any, error) {
 func apiListReports(s *Server, c *apiCall) (any, error) {
 	gs, err := s.svc.OpenReports(c.ctx, c.me, 50)
 	if err != nil {
+		return nil, err
+	}
+	ps := make([]*ent.Post, len(gs))
+	for i, g := range gs {
+		ps[i] = g.Post
+	}
+	if err := s.fillThreads(c, ps); err != nil {
 		return nil, err
 	}
 	out := reportsJSON{Reports: []reportJSON{}}
