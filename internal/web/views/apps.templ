@@ -6,132 +6,103 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// AppsPage 是后台的"外接应用"：别人写的、在论坛外面跑的程序。一个应用一张卡，最下面接新的。
+// AppsPage 是后台的"外接应用"：别人写的、在论坛外面跑的程序。一个应用一行，点开改；最下面接新的。
 templ AppsPage(p Page, d AppsData) {
-	@Layout(p) {
-		<div class="admin-wrap">
-			@adminNav(p, "apps")
-			<div class="admin-main api-admin">
-				<p class="chip-mono">APPS</p>
-				<h1 class="form-title">{ i18n.T(ctx, "app.heading") }</h1>
-				<p class="emo-admin-intro">{ i18n.T(ctx, "app.intro") }</p>
-				if !d.HTTPS {
-					<p class="callout callout-warn">{ i18n.T(ctx, "app.no_https") }</p>
-				}
-				if d.At == 0 && d.Msg != "" {
-					<p class="callout" role="status">{ d.Msg }</p>
-				}
+	@adminPage(p, "apps", "APPS", i18n.T(ctx, "app.heading"), i18n.T(ctx, "app.intro")) {
+		if !d.HTTPS {
+			<p class="callout callout-warn">{ i18n.T(ctx, "app.no_https") }</p>
+		}
+		if d.At == 0 && d.Msg != "" {
+			<p class="callout" role="status">{ d.Msg }</p>
+		}
+		if len(d.Rows) > 0 {
+			<ul class="card ap-list">
 				for _, a := range d.Rows {
-					@appCard(d, a)
+					@appItem(d, a)
 				}
-				if len(d.Rows) < forum.MaxApps {
-					<details class="card sb-new" id="app-new" open?={ len(d.Rows) == 0 || d.bad(0) }>
-						<summary>{ i18n.T(ctx, "app.new") }</summary>
-						@appForm(d, nil)
-					</details>
-				}
-				<details class="card sb-new hk-help">
-					<summary>{ i18n.T(ctx, "app.help") }</summary>
-					<ul>
-						<li>{ i18n.T(ctx, "app.help_what") }</li>
-						<li>{ i18n.T(ctx, "app.help_ask") }</li>
-						<li>{ i18n.T(ctx, "app.help_lost") }</li>
-						<li>
-							{ i18n.T(ctx, "app.help_dev") }
-							<a href="/api/v1" class="link-btn" target="_blank" rel="noopener">{ i18n.T(ctx, "api.doc") }</a>
-						</li>
-					</ul>
-				</details>
-			</div>
-		</div>
+			</ul>
+		}
+		if len(d.Rows) < forum.MaxApps {
+			<details class="ap-add" id="app-new" open?={ len(d.Rows) == 0 || d.bad(0) }>
+				<summary>{ i18n.T(ctx, "app.new") }</summary>
+				@appForm(d, nil)
+			</details>
+		}
+		<details class="ap-add ap-help">
+			<summary>{ i18n.T(ctx, "app.help") }</summary>
+			<ul>
+				<li>{ i18n.T(ctx, "app.help_what") }</li>
+				<li>{ i18n.T(ctx, "app.help_ask") }</li>
+				<li>{ i18n.T(ctx, "app.help_lost") }</li>
+				<li>
+					{ i18n.T(ctx, "app.help_dev") }
+					<a href="/api/v1" class="link-btn" target="_blank" rel="noopener">{ i18n.T(ctx, "api.doc") }</a>
+				</li>
+			</ul>
+		</details>
 	}
 }
 
-templ appCard(d AppsData, a forum.AppRow) {
+// appItem 是一个应用。换密钥、停用、删掉的三张空表单放在最外面：表单里不能再套表单，下面那排按钮用 form= 各交各的。
+templ appItem(d AppsData, a forum.AppRow) {
 	{{ id := appDOM(a.ID) }}
-	<section class={ "card", "sb-card", templ.KV("hk-off", a.Disabled) } id={ id } aria-labelledby={ id + "-h" }>
-		<header class="sb-head">
-			<div class="sb-title">
-				<h2 id={ id + "-h" }>
-					<span>{ a.Name }</span>
-					if a.Disabled {
-						<span class="tag">{ i18n.T(ctx, "hook.is_off") }</span>
-					}
-				</h2>
-				<p class="bw-desc">{ appHost(a.App) } · { appCan(ctx, a.App) }</p>
-			</div>
-			<details class="act-menu emo-del-menu">
-				<summary class="btn btn-ghost btn-sm emo-del-btn">{ i18n.T(ctx, "hook.delete") }</summary>
-				<div class="act-pop">
-					<p class="act-pop-title">{ i18n.T(ctx, "app.delete_q", a.Name) }</p>
-					<p class="hint">{ i18n.T(ctx, "app.delete_hint") }</p>
-					<form method="post" action={ templ.SafeURL(appPost(a.ID, "delete")) }>
-						<button class="btn btn-sm btn-danger" type="submit">{ i18n.T(ctx, "hook.delete_yes") }</button>
-					</form>
-				</div>
-			</details>
-		</header>
+	<li class={ "ap-item", templ.KV("ap-off", a.Disabled) } id={ id }>
 		if d.At == a.ID && d.Msg != "" {
 			<p class="emo-note" role="status">{ d.Msg }</p>
 		}
 		if d.At == a.ID && d.Key != "" {
 			@appFresh(d, a.App)
 		} else if a.Tail == "" {
-			<p class="callout callout-warn hk-note" role="alert">{ i18n.T(ctx, "app.key_lost") }</p>
-		}
-		<div class="hk-row">
-			<p class="hint">
-				if a.LastUsedAt == nil {
-					{ i18n.T(ctx, "app.unused") }
-				} else {
-					{ i18n.T(ctx, "app.used", bakTime(*a.LastUsedAt), a.LastIP) }
-				}
-				if a.Callbacks != "" {
-					{ i18n.T(ctx, "app.members", a.Members) }
-				}
-				if a.Added > 0 || a.Taken > 0 {
-					{ i18n.T(ctx, "app.today", a.Added, a.Taken) }
-				}
-				if a.VIPDays > 0 {
-					{ i18n.T(ctx, "app.today_vip", a.VIPDays) }
-				}
+			<p class="callout callout-warn" role="alert">
+				{ i18n.T(ctx, "app.key_lost") }
+				<button class="btn btn-sm" type="submit" form={ id + "-key" }>{ i18n.T(ctx, "app.rotate") }</button>
 			</p>
-			<form method="post" action={ templ.SafeURL(appPost(a.ID, "toggle")) }>
-				<button class="btn btn-ghost btn-sm" type="submit">
-					if a.Disabled {
-						{ i18n.T(ctx, "hook.turn_on") }
+		}
+		<details open?={ d.bad(a.ID) }>
+			<summary class="ap-row">
+				<span class={ "ap-logo", appColor(a.Name) } aria-hidden="true">{ initial(a.Name) }</span>
+				<span class="ap-main">
+					<span class="ap-name">
+						<b>{ a.Name }</b>
+						<i class={ "ap-dot", templ.KV("ap-dot-bad", a.Tail == "") } aria-hidden="true"></i>
+						<small>{ appHost(a.App) }</small>
+					</span>
+					<span class="ap-tags">
+						for _, x := range appCan(ctx, a.App) {
+							<span>{ x }</span>
+						}
+					</span>
+				</span>
+				<span class="ap-use">
+					{{ big, small := appUse(ctx, a) }}
+					<b>{ big }</b>
+					{ small }
+				</span>
+			</summary>
+			<div class="ap-open">
+				<p class="hint ap-stat">
+					if a.LastUsedAt == nil {
+						{ i18n.T(ctx, "app.unused") }
 					} else {
-						{ i18n.T(ctx, "hook.turn_off") }
+						{ i18n.T(ctx, "app.used", bakTime(*a.LastUsedAt), a.LastIP) }
 					}
-				</button>
-			</form>
-		</div>
-		<details class="emo-set" open?={ d.bad(a.ID) }>
-			<summary>{ i18n.T(ctx, "hook.edit") }</summary>
-			@appForm(d, a.App)
-		</details>
-		<details class="emo-set">
-			<summary>{ i18n.T(ctx, "app.key") }</summary>
-			<div class="sb-form">
-				<div class="field">
-					<label for={ id + "-client" }>client_id</label>
-					<div class="api-one hk-secret">
-						<input id={ id + "-client" } type="text" value={ a.ClientID } readonly data-select spellcheck="false" autocomplete="off"/>
-						@apiCopy("#"+id+"-client", "api.copy")
-					</div>
-				</div>
-				<p class="hint">
-					if a.Tail != "" {
-						{ i18n.T(ctx, "app.key_tail", a.Tail, userName(ctx, a.Edges.User)) }
+					if a.Callbacks != "" {
+						{ i18n.T(ctx, "app.members", a.Members) }
 					}
-					{ i18n.T(ctx, "app.rotate_hint") }
+					if a.Added > 0 || a.Taken > 0 {
+						{ i18n.T(ctx, "app.today", a.Added, a.Taken) }
+					}
+					if a.VIPDays > 0 {
+						{ i18n.T(ctx, "app.today_vip", a.VIPDays) }
+					}
 				</p>
-				<form method="post" action={ templ.SafeURL(appPost(a.ID, "key")) }>
-					<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "app.rotate") }</button>
-				</form>
+				@appForm(d, a.App)
 			</div>
 		</details>
-	</section>
+		<form method="post" action={ templ.SafeURL(appPost(a.ID, "key")) } id={ id + "-key" }></form>
+		<form method="post" action={ templ.SafeURL(appPost(a.ID, "toggle")) } id={ id + "-toggle" }></form>
+		<form method="post" action={ templ.SafeURL(appPost(a.ID, "delete")) } id={ id + "-delete" }></form>
+	</li>
 }
 
 // appFresh 显示刚生成的密钥，只有这一次。
@@ -154,57 +125,157 @@ templ appFresh(d AppsData, a *ent.App) {
 templ appForm(d AppsData, a *ent.App) {
 	{{ in, n := d.form(a), appID(a) }}
 	{{ id := appDOM(n) }}
-	<form method="post" action={ templ.SafeURL(appPost(n, "")) } class="sb-form" data-once>
-		@field(id+"-name", i18n.T(ctx, "app.name"), i18n.T(ctx, "app.name_hint"), d.errAt(ctx, n, "name")) {
-			<input id={ id + "-name" } name="name" type="text" value={ in.Name } required maxlength={ itoa(forum.MaxAppName) } autocomplete="off"/>
+	<form method="post" action={ templ.SafeURL(appPost(n, "")) } class="ap-form" data-once>
+		if x := d.wrong(ctx, n); x != "" {
+			<p class="form-error" role="alert">{ x }</p>
 		}
-		@field(id+"-about", i18n.T(ctx, "app.about"), i18n.T(ctx, "app.about_hint"), d.errAt(ctx, n, "about")) {
-			<input id={ id + "-about" } name="about" type="text" value={ in.About } maxlength={ itoa(forum.MaxAppAbout) } autocomplete="off"/>
-		}
-		@field(id+"-home", i18n.T(ctx, "app.home"), i18n.T(ctx, "app.home_hint"), d.errAt(ctx, n, "home")) {
-			<input id={ id + "-home" } name="home" type="url" value={ in.HomeURL } required placeholder="https://" autocomplete="off" spellcheck="false"/>
-		}
-		@field(id+"-callbacks", i18n.T(ctx, "app.callbacks"), i18n.T(ctx, "app.callbacks_hint"), d.errAt(ctx, n, "callbacks")) {
-			<textarea id={ id + "-callbacks" } name="callbacks" rows="2" spellcheck="false" autocomplete="off" placeholder="https://">{ in.Callbacks }</textarea>
-		}
-		<fieldset class="field api-scopes hk-events">
+		<fieldset>
 			<legend>{ i18n.T(ctx, "app.scopes") }</legend>
-			for _, k := range forum.AppScopes {
-				<label class="api-scope">
-					<input type="checkbox" name="scope" value={ k } checked?={ hasScope(in, k) }/>
-					<span>
-						<b>{ i18n.T(ctx, ScopeKey(k)) }</b>
-						<span class="hint">{ i18n.T(ctx, ScopeKey(k) + "_hint") }</span>
-					</span>
-				</label>
-			}
-		</fieldset>
-		@field(id+"-cap", i18n.T(ctx, "app.cap"), i18n.T(ctx, "app.cap_hint"), d.errAt(ctx, n, "cap")) {
-			<input id={ id + "-cap" } name="cap" type="number" min="0" max={ itoa(forum.MaxAppCoinCap) } step="1" value={ itoa(in.CoinCap) }/>
-		}
-		@field(id+"-vip-cap", i18n.T(ctx, "app.vip_cap"), i18n.T(ctx, "app.vip_cap_hint"), d.errAt(ctx, n, "vip_cap")) {
-			<input id={ id + "-vip-cap" } name="vip_cap" type="number" min="0" max={ itoa(forum.MaxAppVIPCap) } step="1" value={ itoa(in.VIPCap) }/>
-		}
-		if len(d.Badges) > 0 {
-			<fieldset class="field api-scopes hk-events">
-				<legend>{ i18n.T(ctx, "app.badges") }</legend>
-				for _, b := range d.Badges {
-					<label class="api-scope">
-						<input type="checkbox" name="badge" value={ itoa(b.Site) } checked?={ hasBadgeID(in, b.Site) }/>
-						<span><b>{ b.Name }</b></span>
-					</label>
+			<div class="ap-cans">
+				for _, col := range appCols() {
+					<div>
+						for _, k := range col {
+							@appCanCard(d, in, n, k)
+						}
+					</div>
 				}
-				<p class="hint">{ i18n.T(ctx, "app.badges_hint") }</p>
-			</fieldset>
-		}
-		<div class="form-actions">
-			if a == nil {
+			</div>
+		</fieldset>
+		<fieldset>
+			<legend>{ i18n.T(ctx, "app.about_it") }</legend>
+			<div class="ap-two">
+				@field(id+"-name", i18n.T(ctx, "app.name"), i18n.T(ctx, "app.name_hint"), d.errAt(ctx, n, "name")) {
+					<input id={ id + "-name" } name="name" type="text" value={ in.Name } required maxlength={ itoa(forum.MaxAppName) } autocomplete="off"/>
+				}
+				@field(id+"-home", i18n.T(ctx, "app.home"), i18n.T(ctx, "app.home_hint"), d.errAt(ctx, n, "home")) {
+					<input id={ id + "-home" } name="home" type="url" value={ in.HomeURL } required placeholder="https://" autocomplete="off" spellcheck="false"/>
+				}
+				@field(id+"-about", i18n.T(ctx, "app.about"), i18n.T(ctx, "app.about_hint"), d.errAt(ctx, n, "about")) {
+					<input id={ id + "-about" } name="about" type="text" value={ in.About } maxlength={ itoa(forum.MaxAppAbout) } autocomplete="off"/>
+				}
+				@field(id+"-callbacks", i18n.T(ctx, "app.callbacks"), i18n.T(ctx, "app.callbacks_hint"), d.errAt(ctx, n, "callbacks")) {
+					<textarea id={ id + "-callbacks" } name="callbacks" rows="2" spellcheck="false" autocomplete="off" placeholder="https://">{ in.Callbacks }</textarea>
+				}
+			</div>
+		</fieldset>
+		if a == nil {
+			<div class="ap-end">
 				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "app.create") }</button>
-			} else {
-				<button class="btn btn-primary btn-sm" type="submit">{ i18n.T(ctx, "settings.save") }</button>
-			}
-		</div>
+			</div>
+		} else {
+			<div class="ap-key">
+				<div>
+					<label for={ id + "-client" }>client_id</label>
+					<input id={ id + "-client" } type="text" value={ a.ClientID } readonly data-select spellcheck="false" autocomplete="off"/>
+					@apiCopy("#"+id+"-client", "api.copy")
+				</div>
+				<p class="hint">
+					if a.Tail != "" {
+						{ i18n.T(ctx, "app.key_tail", a.Tail, userName(ctx, a.Edges.User)) }
+					}
+					{ i18n.T(ctx, "app.rotate_hint") }
+				</p>
+				<button class="btn btn-sm" type="submit" form={ id + "-key" }>{ i18n.T(ctx, "app.rotate") }</button>
+			</div>
+			<div class="ap-end">
+				<button class="btn btn-primary" type="submit">{ i18n.T(ctx, "settings.save") }</button>
+				<button class="btn" type="submit" form={ id + "-toggle" }>
+					if a.Disabled {
+						{ i18n.T(ctx, "hook.turn_on") }
+					} else {
+						{ i18n.T(ctx, "hook.turn_off") }
+					}
+				</button>
+				<details class="act-menu">
+					<summary class="btn ap-del">{ i18n.T(ctx, "hook.delete") }</summary>
+					<div class="act-pop">
+						<p class="act-pop-title">{ i18n.T(ctx, "app.delete_q", a.Name) }</p>
+						<p class="hint">{ i18n.T(ctx, "app.delete_hint") }</p>
+						<button class="btn btn-sm btn-danger" type="submit" form={ id + "-delete" }>{ i18n.T(ctx, "hook.delete_yes") }</button>
+					</div>
+				</details>
+			</div>
+		}
 	</form>
+}
+
+// appCanCard 是能做的一样事，一格一个开关。有上限、要挑勋章的，打开以后就在这一格里填。
+templ appCanCard(d AppsData, in forum.AppInput, n int, k string) {
+	{{ id := appDOM(n) }}
+	<div class="ap-can">
+		<label>
+			<span class="ap-ico" aria-hidden="true">
+				@scopeIcon(k)
+			</span>
+			<span class="ap-what">
+				<b>{ i18n.T(ctx, ScopeKey(k)) }</b>
+				<span class="hint">{ i18n.T(ctx, ScopeKey(k)+"_hint") }</span>
+			</span>
+			<input class="tgl" type="checkbox" name="scope" value={ k } checked?={ hasScope(in, k) }/>
+		</label>
+		switch k {
+			case forum.ScopeCoins:
+				<div class="ap-cap">
+					<label for={ id + "-cap" }>{ i18n.T(ctx, "app.cap") }</label>
+					<input id={ id + "-cap" } name="cap" type="number" min="0" max={ itoa(forum.MaxAppCoinCap) } step="1" value={ itoa(in.CoinCap) }/>
+					<span>{ i18n.T(ctx, "shop.balance") }</span>
+					@appCapNote(i18n.T(ctx, "app.cap_hint"), d.errAt(ctx, n, "cap"))
+				</div>
+			case forum.ScopeVIP:
+				<div class="ap-cap">
+					<label for={ id + "-vip-cap" }>{ i18n.T(ctx, "app.vip_cap") }</label>
+					<input id={ id + "-vip-cap" } name="vip_cap" type="number" min="0" max={ itoa(forum.MaxAppVIPCap) } step="1" value={ itoa(in.VIPCap) }/>
+					<span>{ i18n.T(ctx, "vip.left_b") }</span>
+					@appCapNote(i18n.T(ctx, "app.vip_cap_hint"), d.errAt(ctx, n, "vip_cap"))
+				</div>
+			case forum.ScopeBadges:
+				if len(d.Badges) > 0 {
+					<div class="ap-cap ap-pick" role="group" aria-label={ i18n.T(ctx, "app.badges") }>
+						<span>{ i18n.T(ctx, "app.badges") }</span>
+						for _, b := range d.Badges {
+							<label class="ap-chip"><input type="checkbox" name="badge" value={ itoa(b.Site) } checked?={ hasBadgeID(in, b.Site) }/><span>{ b.Name }</span></label>
+						}
+						@appCapNote(i18n.T(ctx, "app.badges_hint"), "")
+					</div>
+				}
+		}
+	</div>
+}
+
+templ appCapNote(hint, err string) {
+	if err != "" {
+		<p class="field-err">{ err }</p>
+	}
+	<p class="hint">{ hint }</p>
+}
+
+templ scopeIcon(k string) {
+	<svg viewBox="0 0 24 24" width="18" height="18" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+		switch k {
+			case forum.ScopeMembers:
+				<circle cx="12" cy="8" r="4"></circle>
+				<path d="M4 20c1-4 4-6 8-6s7 2 8 6"></path>
+			case forum.ScopeCoins:
+				<path d="M11 3.500c.6 4.300 2.700 6.400 7 7-4.300.6-6.400 2.700-7 7-.6-4.300-2.700-6.400-7-7 4.300-.6 6.400-2.700 7-7zM18.500 16.500v4M16.500 18.500h4"></path>
+			case forum.ScopeVIP:
+				<path d="M4.500 7.500 8.400 11 12 5l3.600 6 3.900-3.500-1.700 9.500H6.200zM6.200 20h11.600"></path>
+			case forum.ScopeBadges:
+				<path d="M12 3l7.500 4.300v8.700L12 20.300 4.500 16V7.300z"></path>
+				<path d="M12 8.500l1.100 2.200 2.400.4-1.700 1.700.4 2.400-2.200-1.100-2.200 1.100.4-2.400-1.700-1.700 2.400-.4z"></path>
+			case forum.ScopeNotify:
+				<path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 21h4"></path>
+			case forum.ScopeMute:
+				<path d="M4 9.500v5h3.500l5 4v-13l-5 4zM16.500 9.500l4 5M20.500 9.500l-4 5"></path>
+			case forum.ScopeEmail:
+				<rect x="3" y="5" width="18" height="14" rx="2"></rect>
+				<path d="M4 7l8 6 8-6"></path>
+			case forum.ScopePost:
+				<path d="M4 20l1-4L16 5l3 3L8 19z"></path>
+			case forum.ScopeModerate:
+				<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"></path>
+				<path d="M9 12l2 2 4-4"></path>
+		}
+	</svg>
 }
 
 // ConnectPage 问用户愿不愿意用论坛账号登录这个应用，它会知道什么、能做什么都写清楚。

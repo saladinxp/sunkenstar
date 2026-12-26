@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"sunkenstar/internal/ent"
@@ -33,6 +34,20 @@ func (d AppsData) errAt(ctx context.Context, id int, field string) string {
 		return ""
 	}
 	return errText(ctx, d.Errors, field)
+}
+
+// wrong 是填错的几处合起来的一句，放在表单最上面：填错的那格可能在很下面，不滚下去看不到。
+func (d AppsData) wrong(ctx context.Context, id int) string {
+	if !d.bad(id) {
+		return ""
+	}
+	var out []string
+	for _, k := range []string{"cap", "vip_cap", "name", "home", "about", "callbacks"} {
+		if x := errText(ctx, d.Errors, k); x != "" && !slices.Contains(out, x) {
+			out = append(out, x)
+		}
+	}
+	return strings.Join(out, " ")
 }
 
 // form 是表单里显示的：没存上时是刚填的，不然是存着的。
@@ -74,8 +89,8 @@ func appPost(id int, act string) string {
 	return u
 }
 
-// appCan 是应用能做的事，一句话。
-func appCan(ctx context.Context, a *ent.App) string {
+// appCan 是应用能做的事，一样一个。
+func appCan(ctx context.Context, a *ent.App) []string {
 	var out []string
 	if a.Callbacks != "" {
 		out = append(out, i18n.T(ctx, "app.can_login"))
@@ -84,10 +99,43 @@ func appCan(ctx context.Context, a *ent.App) string {
 		out = append(out, i18n.T(ctx, ScopeKey(x)))
 	}
 	if len(out) == 0 {
-		return i18n.T(ctx, "app.can_none")
+		return []string{i18n.T(ctx, "app.can_none")}
 	}
-	return strings.Join(out, i18n.T(ctx, "hook.sep"))
+	return out
 }
+
+// appUse 是一行最右边写的：停用了、今天给了多少，都没有就写上次什么时候用的。
+func appUse(ctx context.Context, a forum.AppRow) (big, small string) {
+	switch {
+	case a.Disabled:
+		return i18n.T(ctx, "hook.is_off"), appLast(ctx, a.App)
+	case a.VIPDays > 0:
+		return i18n.T(ctx, "app.use_vip_n", a.VIPDays, a.VipCap), i18n.T(ctx, "app.use_vip")
+	case a.Added > 0 || a.Taken > 0:
+		return "+" + strconv.Itoa(a.Added) + " / −" + strconv.Itoa(a.Taken), i18n.T(ctx, "app.use_coins")
+	case a.LastUsedAt == nil:
+		return "—", i18n.T(ctx, "app.use_never")
+	}
+	return i18n.RelTime(ctx, *a.LastUsedAt), i18n.T(ctx, "app.use_last")
+}
+
+func appLast(ctx context.Context, a *ent.App) string {
+	if a.LastUsedAt == nil {
+		return i18n.T(ctx, "app.use_never")
+	}
+	return i18n.T(ctx, "app.use_ago", i18n.RelTime(ctx, *a.LastUsedAt))
+}
+
+// appCols 把能做的事分成两列，各排各的：有的打开以后多出几行，另一列不跟着空一块。
+func appCols() (out [2][]string) {
+	for i, k := range forum.AppScopes {
+		out[i%2] = append(out[i%2], k)
+	}
+	return out
+}
+
+// appColor 是应用那个字头的颜色，和头像一样按名字定。
+func appColor(name string) string { return strings.TrimPrefix(avatarClass(name), "av ") }
 
 // ScopeKey 是一样权限的名字（i18n 键）。API 令牌也有的那几样，外接应用用同一个说法。
 func ScopeKey(scope string) string {

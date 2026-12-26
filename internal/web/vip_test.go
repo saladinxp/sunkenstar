@@ -92,7 +92,7 @@ func TestVIPPages(t *testing.T) {
 	// 会员页：还没开通、没有能换的。
 	res, html = e.do(cat, "GET", "/vip", nil, nil)
 	expect(t, res, 200)
-	contains(t, "会员页", html, "星友", "你还没有开通", "闲聊灌水", "&lt;b&gt;找站长买&lt;/b&gt;", "现在不能自己换")
+	contains(t, "会员页", html, "星友", "你还没有星友。", "闲聊灌水", "&lt;b&gt;找站长买&lt;/b&gt;", "现在不能自己换")
 	_, html = e.do(guest, "GET", "/vip", nil, nil)
 	contains(t, "游客看会员页", html, "登录以后能看到自己什么时候到期", "/login?next=%2Fvip")
 	for _, skin := range []string{"muse", "nano", "clean", "tide"} {
@@ -105,13 +105,13 @@ func TestVIPPages(t *testing.T) {
 	res, _ = e.do(admin, "POST", page+"/give", url.Values{"to": {" 阿猫 "}, "days": {"30"}}, nil)
 	expect(t, res, 303)
 	_, html = e.do(admin, "GET", res.Header.Get("Location"), nil, nil)
-	contains(t, "名单", html, "给 阿猫 开通了，到期：", "现在的会员（1）", "还有 29 天", "收回 阿猫 的会员？")
+	contains(t, "名单", html, "给 阿猫 开通了，到期：", "现在的会员（1）", "还有 30 天", "收回 阿猫 的会员？")
 	_, html = e.do(cat, "GET", "/notifications", nil, nil)
 	contains(t, "通知", html, "星友已经开通，")
 	_, html = e.do(cat, "GET", "/notifications", nil, nil)
 	notContains(t, "看过一次就没了", html, "星友已经开通")
 	_, html = e.do(cat, "GET", "/vip", nil, nil)
-	contains(t, "会员页写到什么时候", html, " 到期 · 还有 29 天")
+	contains(t, "会员页写到什么时候", html, " 到期</p>", `<b>30</b> 天`, `<svg class="vp-gauge"`)
 	_, html = e.do(guest, "GET", "/u/"+url.PathEscape("阿猫"), nil, nil)
 	contains(t, "名字旁边的标志", html, `class="vip-tag"`)
 	notContains(t, "什么时候到期不给别人看", html, "到期")
@@ -133,9 +133,9 @@ func TestVIPPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, html = e.do(guest, "GET", "/vip", nil, nil)
-	contains(t, "游客登录以后回会员页", html, "一个月", "30 天", `class="btn btn-sm fr-buy" href="/login?next=%2Fvip"`)
+	contains(t, "游客登录以后回会员页", html, "一个月", "<b>30</b> 天", `class="btn btn-primary btn-sm" href="/login?next=%2Fvip"`)
 	_, html = e.do(cat, "GET", "/vip", nil, nil)
-	contains(t, "会员页上能换", html, "一个月")
+	contains(t, "会员页上能换", html, "一个月", "续期往后加", "你有 50 星砂")
 	key := shopKeyRe.FindStringSubmatch(html)
 	act := regexp.MustCompile(`action="(/shop/[^"]+)"`).FindStringSubmatch(html)
 	if key == nil || act == nil {

@@ -7,49 +7,51 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// PluginsPage 是后台的"官方插件"：论坛自带、默认关着的功能，一个一张卡，一个开关。
+// PluginsPage 是后台的"官方插件"：论坛自带、默认关着的功能，一个一行，右边直接开关。
 templ PluginsPage(p Page, d PluginsData) {
 	@adminPage(p, "plugins", "PLUGINS", i18n.T(ctx, "plugin.heading"), i18n.T(ctx, "plugin.intro")) {
-		for _, x := range d.Rows {
-			<section class={ "card", "sb-card", templ.KV("hk-off", !x.On) } id={ "plugin-" + x.Key } aria-labelledby={ "plugin-" + x.Key + "-h" }>
-				<header class="sb-head">
-					<span class="pl-ico" aria-hidden="true">
-						@pluginIcon(x.Key, "24")
-					</span>
-					<div class="sb-title">
-						<h2 id={ "plugin-" + x.Key + "-h" }>
-							<span>{ i18n.T(ctx, "plugin."+x.Key) }</span>
-							if x.On {
-								<span class="tag tag-on">{ i18n.T(ctx, "plugin.is_on") }</span>
-							} else {
-								<span class="tag">{ i18n.T(ctx, "plugin.is_off") }</span>
-							}
-						</h2>
-						<p class="bw-desc">{ i18n.T(ctx, "plugin."+x.Key+"_hint") }</p>
-					</div>
-				</header>
-				if d.At == x.Key && d.Msg != "" {
-					<p class="emo-note" role="status">{ d.Msg }</p>
-				}
-				<div class="hk-row">
-					<p class="hint">
-						if x.Todo != "" {
-							<b class="hk-bad">{ x.Todo }</b>
-						}
-					</p>
-					if x.URL != "" {
-						<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(x.URL) }>{ i18n.T(ctx, "plugin.setup") }</a>
+		<ul class="card ap-list">
+			for _, x := range d.Rows {
+				<li class={ "ap-item", templ.KV("ap-off", !x.On) } id={ "plugin-" + x.Key }>
+					if d.At == x.Key && d.Msg != "" {
+						<p class="emo-note" role="status">{ d.Msg }</p>
 					}
-					<form method="post" action={ templ.SafeURL("/admin/plugins/" + x.Key + "/toggle") }>
-						if x.On {
-							<button class="btn btn-ghost btn-sm" type="submit" name="on" value="0">{ i18n.T(ctx, "plugin.turn_off") }</button>
-						} else {
-							<button class="btn btn-primary btn-sm" type="submit" name="on" value="1">{ i18n.T(ctx, "plugin.turn_on") }</button>
+					<div class="ap-row pl-row">
+						<span class="ap-logo" aria-hidden="true">
+							@pluginIcon(x.Key, "22")
+						</span>
+						<div class="ap-main">
+							<h2 class="ap-name" id={ "plugin-" + x.Key + "-h" }>{ i18n.T(ctx, "plugin."+x.Key) }</h2>
+							<p class="pl-desc">{ i18n.T(ctx, "plugin."+x.Key+"_hint") }</p>
+							if x.Todo != "" {
+								<p class="pl-todo">{ x.Todo }</p>
+							}
+						</div>
+						if x.URL != "" {
+							<a class="btn btn-sm" href={ templ.SafeURL(x.URL) } aria-describedby={ "plugin-" + x.Key + "-h" }>{ i18n.T(ctx, "plugin.setup") }</a>
 						}
-					</form>
-				</div>
-			</section>
-		}
+						<form method="post" action={ templ.SafeURL("/admin/plugins/" + x.Key + "/toggle") }>
+							<button
+								class="tgl"
+								type="submit"
+								role="switch"
+								name="on"
+								aria-labelledby={ "plugin-" + x.Key + "-h" }
+								if x.On {
+									value="0"
+									aria-checked="true"
+									title={ i18n.T(ctx, "plugin.turn_off") }
+								} else {
+									value="1"
+									aria-checked="false"
+									title={ i18n.T(ctx, "plugin.turn_on") }
+								}
+							></button>
+						</form>
+					</div>
+				</li>
+			}
+		</ul>
 		<p class="hint pl-more">
 			{ i18n.T(ctx, "plugin.more") }
 			<a href="/admin/apps" class="link-btn">{ i18n.T(ctx, "app.heading") }</a>
@@ -96,7 +98,7 @@ templ ShopPage(p Page, d ShopData) {
 					<p class="empty">{ i18n.T(ctx, "shop.empty") }</p>
 				</section>
 			} else {
-				<ul class="fr-grid sh-grid">
+				<ul class="sh-grid">
 					for _, r := range d.Rows {
 						@shopCard(p, d, r)
 					}
@@ -106,124 +108,133 @@ templ ShopPage(p Page, d ShopData) {
 	}
 }
 
-// shopTop 是商城和"我换过的"共用的一条：标题、余额、两页来回切。
+// shopTop 是商城和"我换过的"共用的横幅：有多少星砂，去另一页、看流水、充值。
 templ shopTop(p Page, here string) {
-	<header class="sh-top">
+	<header class="sea sh-top">
 		<div>
-			<h1>{ i18n.T(ctx, "nav.shop") }</h1>
-			if p.User == nil {
-				<p class="muted">
-					{ i18n.T(ctx, "shop.lead") }
-					<a href={ loginURL("/shop") }>{ i18n.T(ctx, "nav.login") }</a>
-				</p>
+			if here == "orders" {
+				<h1>{ i18n.T(ctx, "shop.mine") }</h1>
 			} else {
-				<p class="sh-bal">
-					<a href="/wallet">
-						@coinGlyph("16")
-						<b>{ fmtNum(ctx, p.User.Coins) }</b>
-						{ i18n.T(ctx, "shop.balance") }
-					</a>
-					if p.Topup {
-						<a class="link-btn" href="/wallet#topup">{ i18n.T(ctx, "topup.heading") }</a>
-					}
-				</p>
+				<h1>{ i18n.T(ctx, "nav.shop") }</h1>
+			}
+			if p.User == nil {
+				<p class="sea-dim">{ i18n.T(ctx, "shop.lead") }</p>
+			} else {
+				<p class="sh-bal"><b>{ fmtNum(ctx, p.User.Coins) }</b> { i18n.T(ctx, "shop.balance") }</p>
 			}
 		</div>
-		if p.User != nil {
-			<nav class="seg" aria-label={ i18n.T(ctx, "nav.shop") }>
-				<a
-					href="/shop"
-					if here == "shop" {
-						class="on"
-						aria-current="page"
-					}
-				>{ i18n.T(ctx, "shop.goods") }</a>
-				<a
-					href="/shop/orders"
-					if here == "orders" {
-						class="on"
-						aria-current="page"
-					}
-				>{ i18n.T(ctx, "shop.mine") }</a>
-			</nav>
-		}
+		<nav class="sea-acts" aria-label={ i18n.T(ctx, "nav.shop") }>
+			if p.User == nil {
+				<a class="sea-btn sea-gold" href={ loginURL("/shop") }>{ i18n.T(ctx, "nav.login") }</a>
+			} else {
+				if here == "orders" {
+					<a class="sea-btn" href="/shop">{ i18n.T(ctx, "nav.shop") }</a>
+				} else {
+					<a class="sea-btn" href="/shop/orders">{ i18n.T(ctx, "shop.mine") }</a>
+				}
+				<a class="sea-btn" href="/wallet#logs">{ i18n.T(ctx, "wallet.logs") }</a>
+				if p.Topup {
+					<a class="sea-btn sea-gold" href="/wallet#topup">{ i18n.T(ctx, "topup.heading") }</a>
+				}
+			}
+		</nav>
 	</header>
 }
 
+// shopCard 是一件东西：上半块是图，角上写最要紧的一样（几天、还剩几件），底下是价钱和"换"。
 templ shopCard(p Page, d ShopData, r forum.ShopRow) {
-	{{ lock := d.shopLock(ctx, p.User, r) }}
-	<li class={ "fr-card", "sh-card", templ.KV("sh-out", r.Lost || r.Left == 0) } id={ shopDOM(r.ID) }>
-		<span class={ "sh-art", "sh-" + string(r.Kind) } aria-hidden="true">
-			if string(r.Kind) == forum.ShopBadge && !r.Lost {
-				@medal(r.Emblem, 64, true)
-			} else {
-				@shopKindIcon(string(r.Kind), "34")
+	{{ facts := shopFacts(ctx, r) }}
+	<li class={ "card", "sh-card", templ.KV("sh-out", r.Lost || r.Left == 0) } id={ shopDOM(r.ID) }>
+		<div class={ "sh-art", "sh-" + string(r.Kind) }>
+			@shopArt(r)
+			if len(facts) > 0 {
+				<span class="sh-chip">{ facts[0] }</span>
 			}
-		</span>
-		<div class="fr-text">
-			<h2 class="fr-name"><b>{ r.Name }</b></h2>
+		</div>
+		<div class="sh-text">
+			<h2>{ r.Name }</h2>
 			if r.About != "" {
-				<p class="fr-desc sh-about">{ r.About }</p>
+				<p class="sh-about">{ r.About }</p>
 			}
-			if fs := shopFacts(ctx, r); len(fs) > 0 {
+			if len(facts) > 1 {
 				<p class="sh-facts">
-					for _, f := range fs {
+					for _, f := range facts[1:] {
 						<span>{ f }</span>
 					}
 				</p>
 			}
 		</div>
 		if d.At == r.ID && d.Err != "" {
-			<p class="form-error fr-err" role="alert">{ d.Err }</p>
+			<p class="form-error" role="alert">{ d.Err }</p>
 		}
-		<div class="fr-act">
-			if p.User == nil {
-				if lock != "" {
-					<span class="fr-lock">{ lock }</span>
-				} else {
-					<a class="btn btn-sm fr-buy" href={ loginURL(d.here()) }>
-						@shopPrice(r.Price)
-					</a>
-				}
-			} else if lock != "" {
-				<span class="fr-lock">
-					if d.showPrice(r) {
-						@coinGlyph("11")
-						{ itoa(r.Price) } ·
-					}
-					{ lock }
-				</span>
-			} else if d.Reason == "" {
-				<details class="sh-buy" open?={ d.At == r.ID && d.Err != "" }>
-					<summary class="btn btn-primary btn-sm fr-buy">
-						@shopPrice(r.Price)
-					</summary>
-					<form method="post" action={ templ.SafeURL("/shop/" + itoa(r.ID)) } data-once>
-						<input type="hidden" name="key" value={ d.Key }/>
-						if r.Ask != "" {
-							<label for={ "ask-" + itoa(r.ID) }>{ r.Ask }</label>
-							<textarea id={ "ask-" + itoa(r.ID) } name="input" rows="2" required maxlength={ itoa(forum.MaxShopText) }>{ d.typed(r.ID) }</textarea>
-						}
-						<button class="btn btn-primary btn-sm btn-block" type="submit">
-							if r.Price > 0 {
-								{ i18n.T(ctx, "shop.sure", r.Price) }
-							} else {
-								{ i18n.T(ctx, "shop.sure_free") }
-							}
-						</button>
-					</form>
-				</details>
-			}
-		</div>
+		if d.canBuy(ctx, p.User, r) {
+			<details class="sh-buy" open?={ d.At == r.ID && d.Err != "" }>
+				<summary class="sh-foot">
+					@shopPrice(r.Price)
+					<span class="btn btn-primary btn-sm">{ shopGet(ctx, r) }</span>
+				</summary>
+				@shopSure(d, r)
+			</details>
+		} else {
+			<div class="sh-foot">
+				@shopPrice(r.Price)
+				@shopWhyNot(p, d, r)
+			</div>
+		}
 	</li>
 }
 
-templ shopPrice(n int) {
-	if n > 0 {
-		@coinGlyph("12")
-		{ i18n.T(ctx, "shop.buy", n) }
+// shopArt 是一件东西的图：勋章画勋章，别的按种类画。
+templ shopArt(r forum.ShopRow) {
+	if string(r.Kind) == forum.ShopBadge && !r.Lost {
+		@medal(r.Emblem, 72, true)
 	} else {
-		{ i18n.T(ctx, "shop.free") }
+		@shopKindIcon(string(r.Kind), "54")
+	}
+}
+
+templ shopPrice(n int) {
+	<span class="sh-price">
+		if n > 0 {
+			@coinGlyph("15")
+			{ itoa(n) }
+			<span class="sr-only">{ i18n.T(ctx, "shop.balance") }</span>
+		} else {
+			{ i18n.T(ctx, "shop.zero") }
+		}
+	</span>
+}
+
+// shopSure 是点开以后的确认：要填的在这里填。
+templ shopSure(d ShopData, r forum.ShopRow) {
+	<form method="post" action={ templ.SafeURL("/shop/" + itoa(r.ID)) } class="sh-sure" data-once>
+		<input type="hidden" name="key" value={ d.Key }/>
+		if r.Ask != "" {
+			<label for={ "ask-" + itoa(r.ID) }>{ r.Ask }</label>
+			<textarea id={ "ask-" + itoa(r.ID) } name="input" rows="2" required maxlength={ itoa(forum.MaxShopText) }>{ d.typed(r.ID) }</textarea>
+		}
+		<button class="btn btn-primary btn-sm btn-block" type="submit">
+			if r.Price > 0 {
+				{ i18n.T(ctx, "shop.sure", r.Price) }
+			} else {
+				{ i18n.T(ctx, "shop.sure_free") }
+			}
+		</button>
+	</form>
+}
+
+// shopWhyNot 是现在换不了的那几种：没登录的去登录，星砂不够的看还差多少，别的说一句为什么。
+templ shopWhyNot(p Page, d ShopData, r forum.ShopRow) {
+	{{ lock := d.shopLock(ctx, p.User, r) }}
+	if n := d.short(p.User, r); n > 0 {
+		<span class="sh-short">
+			<progress max={ itoa(r.Price) } value={ itoa(p.User.Coins) } aria-hidden="true"></progress>
+			{ lock }
+		</span>
+	} else if lock != "" {
+		<span class="fr-lock">{ lock }</span>
+	} else if p.User == nil {
+		<a class="btn btn-primary btn-sm" href={ loginURL(d.here()) }>{ shopGet(ctx, r) }</a>
 	}
 }
 

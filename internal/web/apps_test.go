@@ -369,7 +369,7 @@ func TestAppsAdmin(t *testing.T) {
 	at := "/admin/apps/" + strconv.Itoa(rows[0].ID)
 	_, page = e.do(admin, "GET", "/admin/apps", nil, nil)
 	lacksText(t, "再打开", page, m[1])
-	contains(t, "再打开", page, "draw.example · 用论坛账号登录、加减星砂、给会员天数", rows[0].ClientID)
+	contains(t, "再打开", page, "<small>draw.example</small>", "<span>用论坛账号登录</span>", "<span>加减星砂</span>", "<span>给会员天数</span>", "上次使用", rows[0].ClientID)
 
 	form.Set("home", "ftp://x")
 	res, page = e.do(admin, "POST", at, form, nil)
@@ -379,7 +379,7 @@ func TestAppsAdmin(t *testing.T) {
 	form.Set("vip_cap", "100001")
 	res, page = e.do(admin, "POST", at, form, nil)
 	expect(t, res, http.StatusUnprocessableEntity)
-	contains(t, "会员天数填多了", page, "填 0 到 100000 之间的数", `value="100001"`)
+	contains(t, "会员天数填多了", page, `<p class="form-error" role="alert">`, "填 0 到 100000 之间的数", `value="100001"`)
 	form.Set("vip_cap", "0")
 	form.Set("scope", "notify")
 	res, _ = e.do(admin, "POST", at, form, nil)

@@ -61,12 +61,28 @@ func (d ShopData) shopLock(ctx context.Context, u *ent.User, r forum.ShopRow) st
 	return ""
 }
 
-// showPrice 表示换不了的那句话前面还写价钱：差多少、差几级时要看，已经有了、换完了就不用了。
-func (d ShopData) showPrice(r forum.ShopRow) bool {
-	return r.Price > 0 && r.CanSell() && !d.Have[r.ID] && (r.PerUser == 0 || d.Owned[r.ID] < r.PerUser)
+// canBuy 表示他现在就能换这一件。
+func (d ShopData) canBuy(ctx context.Context, u *ent.User, r forum.ShopRow) bool {
+	return u != nil && d.Reason == "" && d.shopLock(ctx, u, r) == ""
 }
 
-// shopFacts 是名字下面那行小字：还剩几件、每人几件、几级才能换。
+// short 是只差星砂时还差多少，别的原因换不了的是 0。
+func (d ShopData) short(u *ent.User, r forum.ShopRow) int {
+	if u == nil || r.Lost || r.Left == 0 || d.Have[r.ID] || r.PerUser > 0 && d.Owned[r.ID] >= r.PerUser || forum.UserLevel(u).N < r.MinLevel {
+		return 0
+	}
+	return max(r.Price-u.Coins, 0)
+}
+
+// shopGet 是那个按钮上写的：要花星砂的是"换"，免费的是"领"。
+func shopGet(ctx context.Context, r forum.ShopRow) string {
+	if r.Price > 0 {
+		return i18n.T(ctx, "shop.get")
+	}
+	return i18n.T(ctx, "shop.take")
+}
+
+// shopFacts 是图角上和名字下面的小字：开通几天、还剩几件、每人几件、几级才能换。最要紧的在前。
 func shopFacts(ctx context.Context, r forum.ShopRow) []string {
 	var out []string
 	if string(r.Kind) == forum.ShopVIP {

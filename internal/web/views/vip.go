@@ -62,16 +62,66 @@ func VIPUntil(ctx context.Context, t, now time.Time) string {
 	return i18n.T(ctx, "vip.until", vipDate(ctx, t))
 }
 
-// vipLeft 是还剩多久：不到一天的说不到一天。
-func vipLeft(ctx context.Context, t, now time.Time) string {
-	n := int(t.Sub(now) / (24 * time.Hour))
-	switch {
-	case forum.VIPForever(t, now):
-		return ""
-	case n < 1:
-		return i18n.T(ctx, "vip.left_today")
+// vipDays 是到期那天离今天几天，按站点时区的日子算，和写出来的日期对得上：今天到期的是 0。
+func vipDays(ctx context.Context, t, now time.Time) int {
+	z := vipLook(ctx).Zone
+	if z == nil {
+		z = time.UTC
 	}
-	return i18n.T(ctx, "vip.left", n)
+	day := func(t time.Time) time.Time {
+		y, m, d := t.In(z).Date()
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+	return int(day(t).Sub(day(now)) / (24 * time.Hour))
+}
+
+// vipLeft 是还剩多久：今天就到期的说不到一天。
+func vipLeft(ctx context.Context, t, now time.Time) string {
+	if forum.VIPForever(t, now) {
+		return ""
+	}
+	if n := vipDays(ctx, t, now); n > 0 {
+		return i18n.T(ctx, "vip.left", n)
+	}
+	return i18n.T(ctx, "vip.left_today")
+}
+
+// vipGaugeData 是会员卡上那把尺：全长 Span 天，星星停在第 Days 天。
+type vipGaugeData struct {
+	Days, Span int
+	Pct        float64
+	Date       string // 到期那天，一年以内的不写年份
+}
+
+func vipGaugeOf(ctx context.Context, until, now time.Time) vipGaugeData {
+	g := vipGaugeData{Days: vipDays(ctx, until, now), Date: vipDate(ctx, until)}
+	for _, g.Span = range []int{30, 90, 180, 365, 730, 1095, 1825, 3650, g.Days} {
+		if g.Days <= g.Span {
+			break
+		}
+	}
+	if g.Days < 365 {
+		g.Date = g.Date[len("2006-"):]
+	}
+	g.Pct = max(float64(g.Days)*100/float64(max(g.Span, 1)), 2)
+	return g
+}
+
+func svgPct(n float64) string { return strconv.FormatFloat(n, 'f', 2, 64) + "%" }
+
+func (vipGaugeData) tick(i int) string { return svgPct(float64(i) * 100 / 30) }
+
+func (g vipGaugeData) at() string { return svgPct(g.Pct) }
+
+// anchor 让星星底下的字不伸到卡片外面去。
+func (g vipGaugeData) anchor() string {
+	switch {
+	case g.Pct > 86:
+		return "end"
+	case g.Pct < 14:
+		return "start"
+	}
+	return "middle"
 }
 
 // VIPNoteText 是通知页顶上那条提醒，没有要说的时是空的。app 是哪个外接应用做的（见 forum.VIPNoteApp）。
@@ -201,6 +251,29 @@ type VIPData struct {
 	Boards []*ent.Board // 会员版块
 	Shop   ShopData     // 只有会员那几件；商城没开时是空的
 	Now    time.Time
+}
+
+// vipNext 是现在换最便宜的一档，会从哪天算到哪天。
+type vipNext struct {
+	Renew    bool // 还没到期，往后加
+	From, To string
+}
+
+// next 没有能换的、一直有效的时是空的。
+func (d VIPData) next(ctx context.Context, u *ent.User) *vipNext {
+	if len(d.Shop.Rows) == 0 || u != nil && u.VipUntil != nil && forum.VIPForever(*u.VipUntil, d.Now) {
+		return nil
+	}
+	x, from := &vipNext{Renew: forum.IsVIP(u, d.Now)}, d.Now
+	if x.Renew {
+		from = *u.VipUntil
+	}
+	to := from.AddDate(0, 0, d.Shop.Rows[0].Days)
+	x.From, x.To = vipDate(ctx, from), vipDate(ctx, to)
+	if to.Sub(d.Now) < 360*24*time.Hour { // 一年以内的不写年份
+		x.From, x.To = x.From[len("2006-"):], x.To[len("2006-"):]
+	}
+	return x
 }
 
 // VIPAdminData 是后台的"会员"。

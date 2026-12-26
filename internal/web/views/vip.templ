@@ -1,6 +1,7 @@
 package views
 
 import (
+	"strings"
 	"time"
 
 	"sunkenstar/internal/ent"
@@ -77,75 +78,82 @@ templ vipLockBar(p Page) {
 	</p>
 }
 
-// VIPPage 是"会员"页：我的到什么时候、有什么用、拿什么换。
+// VIPPage 是"会员"页：最上面是我的会员卡，下面是有什么用、拿什么换。
 templ VIPPage(p Page, d VIPData) {
 	@Layout(p) {
 		<div class="wallet-page vip-page">
-			<section class={ "card", "vip-hero", templ.KV("vip-on", forum.IsVIP(p.User, d.Now)) }>
-				<span class="vip-seal" aria-hidden="true">
-					@vipGlyph("30")
-				</span>
-				<div class="vip-hero-text">
-					<h1>{ VIPName(ctx) }</h1>
-					if p.User == nil {
-						<p>
-							{ i18n.T(ctx, "vip.guest") }
-							<a class="link-btn" href={ loginURL("/vip") }>{ i18n.T(ctx, "nav.login") }</a>
-						</p>
-					} else if forum.IsVIP(p.User, d.Now) {
-						if forum.VIPForever(*p.User.VipUntil, d.Now) {
-							<p>{ i18n.T(ctx, "vip.mine_long") }</p>
-						} else {
-							<p>{ i18n.T(ctx, "vip.mine", vipDate(ctx, *p.User.VipUntil)) } · { vipLeft(ctx, *p.User.VipUntil, d.Now) }</p>
-						}
-					} else if p.User.VipUntil != nil {
-						<p>{ i18n.T(ctx, "vip.mine_ended", vipDate(ctx, *p.User.VipUntil)) }</p>
+			@vipCard(p, d)
+			<ul class="vp-perks">
+				<li class="card">
+					<h2><span class="vp-ico" aria-hidden="true">@vpIcon("board")</span>{ i18n.T(ctx, "vip.perk_board") }</h2>
+					if len(d.Boards) == 0 {
+						<p class="vp-in vp-none">{ i18n.T(ctx, "vip.perk_board_none") }</p>
 					} else {
-						<p>{ i18n.T(ctx, "vip.mine_none") }</p>
-					}
-				</div>
-			</section>
-			<section class="card vip-perks" aria-labelledby="vip-perks-h">
-				<h2 id="vip-perks-h">{ i18n.T(ctx, "vip.perks") }</h2>
-				<dl>
-					<div>
-						<dt>{ i18n.T(ctx, "vip.perk_board") }</dt>
-						<dd>
-							if len(d.Boards) == 0 {
-								{ i18n.T(ctx, "vip.perk_board_none") }
-							} else {
-								for _, b := range d.Boards {
-									<a class={ "board-tag", boardVar(b.Color) } href={ boardURL(b.Slug) }>{ b.Name }</a>
-								}
+						<div class="vp-boards">
+							for _, b := range d.Boards {
+								<a class="vp-in" href={ boardURL(b.Slug) }><b>{ b.Name }</b><small>{ i18n.T(ctx, "tag.count", b.ThreadCount) }</small></a>
 							}
-						</dd>
-					</div>
-					<div>
-						<dt>{ i18n.T(ctx, "vip.perk_tag") }</dt>
-						<dd>
-							<span class="vip-tag">
-								@vipGlyph("9")
-								{ VIPName(ctx) }
+						</div>
+					}
+					<p class="vp-hint">{ i18n.T(ctx, "vip.perk_board_hint", VIPName(ctx)) }</p>
+				</li>
+				<li class="card">
+					<h2><span class="vp-ico" aria-hidden="true">@vipGlyph("15")</span>{ i18n.T(ctx, "vip.perk_tag") }</h2>
+					<p class="vp-in">
+						if p.User != nil {
+							<span class={ userAv(p.User) + " av-xs" } aria-hidden="true">
+								@face(p.User)
 							</span>
-						</dd>
-					</div>
-				</dl>
-				if d.Set.About != "" {
-					<p class="vip-about">{ d.Set.About }</p>
+							<b>{ p.User.Username }</b>
+						}
+						<span class="vip-tag">
+							@vipGlyph("9")
+							{ VIPName(ctx) }
+						</span>
+					</p>
+					<p class="vp-hint">{ i18n.T(ctx, "vip.perk_tag_hint") }</p>
+				</li>
+				if x := d.next(ctx, p.User); x != nil {
+					<li class="card">
+						<h2>
+							<span class="vp-ico" aria-hidden="true">@vpIcon("clock")</span>
+							if x.Renew {
+								{ i18n.T(ctx, "vip.perk_renew") }
+							} else {
+								{ i18n.T(ctx, "vip.perk_now") }
+							}
+						</h2>
+						<p class="vp-in vp-dates">{ x.From } → { x.To }</p>
+						<p class="vp-hint">
+							if x.Renew {
+								{ i18n.T(ctx, "vip.perk_renew_hint") }
+							} else {
+								{ i18n.T(ctx, "vip.perk_now_hint") }
+							}
+						</p>
+					</li>
 				}
-			</section>
+			</ul>
+			if d.Set.About != "" {
+				<section class="card vip-about">{ d.Set.About }</section>
+			}
 			if len(d.Shop.Rows) > 0 {
-				<section class="wallet-frames">
-					<header class="sec-head">
-						<h2>{ i18n.T(ctx, "vip.goods") }</h2>
-						<p class="muted">{ i18n.T(ctx, "vip.goods_lead") }</p>
+				<section class="vp-shop" aria-labelledby="vp-shop-h">
+					<header class="vp-head">
+						<h2 id="vp-shop-h">{ i18n.T(ctx, "vip.goods") }</h2>
+						if p.User != nil {
+							<p>{ i18n.T(ctx, "vip.have", fmtNum(ctx, p.User.Coins)) }</p>
+							if p.Topup {
+								<a href="/wallet#topup">{ i18n.T(ctx, "vip.topup") } →</a>
+							}
+						}
 					</header>
 					if d.Shop.Reason != "" {
 						<p class="callout callout-warn">{ d.Shop.Reason }</p>
 					}
-					<ul class="fr-grid sh-grid">
+					<ul class="card vp-rows">
 						for _, r := range d.Shop.Rows {
-							@shopCard(p, d.Shop, r)
+							@vipRow(p, d.Shop, r)
 						}
 					</ul>
 				</section>
@@ -156,6 +164,134 @@ templ VIPPage(p Page, d VIPData) {
 			}
 		</div>
 	}
+}
+
+// vipCard 是我的会员卡：是谁、到哪一天、还有几天。没开通的写怎么回事。
+templ vipCard(p Page, d VIPData) {
+	{{ on := forum.IsVIP(p.User, d.Now) }}
+	<header class={ "sea", "vp-card", templ.KV("vp-on", on) }>
+		<div class="vp-me">
+			if p.User == nil {
+				<span class="vp-seal" aria-hidden="true">
+					@vipGlyph("26")
+				</span>
+				<div>
+					<h1>{ VIPName(ctx) }</h1>
+					<p class="sea-dim">{ i18n.T(ctx, "vip.guest") }</p>
+				</div>
+			} else {
+				<span class={ userAv(p.User) + " vp-av" } aria-hidden="true">
+					@face(p.User)
+				</span>
+				<div>
+					<h1 class="sr-only">{ VIPName(ctx) }</h1>
+					<p class="vp-name">
+						{ p.User.Username }
+						if on {
+							<span class="vp-tag">
+								@vipGlyph("10")
+								{ VIPName(ctx) }
+							</span>
+						}
+					</p>
+					<p class="sea-dim">
+						if on && forum.VIPForever(*p.User.VipUntil, d.Now) {
+							{ i18n.T(ctx, "vip.mine_long") }
+						} else if on {
+							{ i18n.T(ctx, "vip.mine", vipDate(ctx, *p.User.VipUntil)) }
+						} else if p.User.VipUntil != nil {
+							{ i18n.T(ctx, "vip.mine_over", VIPName(ctx), vipDate(ctx, *p.User.VipUntil)) }
+						} else {
+							{ i18n.T(ctx, "vip.mine_none", VIPName(ctx)) }
+						}
+					</p>
+				</div>
+			}
+		</div>
+		if p.User == nil {
+			<div class="sea-acts">
+				<a class="sea-btn sea-gold" href={ loginURL("/vip") }>{ i18n.T(ctx, "nav.login") }</a>
+			</div>
+		}
+		if on && !forum.VIPForever(*p.User.VipUntil, d.Now) {
+			{{ g := vipGaugeOf(ctx, *p.User.VipUntil, d.Now) }}
+			<p class={ "vp-left", templ.KV("vp-last", g.Days < 1) }>
+				if g.Days < 1 {
+					<b>{ i18n.T(ctx, "vip.left_today") }</b>
+				} else {
+					{ i18n.T(ctx, "vip.left_a") } <b>{ itoa(g.Days) }</b> { i18n.T(ctx, "vip.left_b") }
+				}
+			</p>
+			@vipGauge(g)
+		}
+	</header>
+}
+
+// vipGauge 是会员卡上的尺：左边是今天，星星停在到期那天。
+templ vipGauge(g vipGaugeData) {
+	<svg class="vp-gauge" width="100%" height="48" aria-hidden="true" focusable="false">
+		for i := range 31 {
+			<line class="vp-tick" x1={ g.tick(i) } x2={ g.tick(i) } y1="7" y2="19"></line>
+		}
+		<line class="vp-rail" x1="0" x2="100%" y1="13" y2="13"></line>
+		<rect class="vp-run" x="0" y="11.5" width={ g.at() } height="3" rx="1.5"></rect>
+		<svg x={ g.at() } y="13" overflow="visible"><path class="vp-star" d="M0-12c.8 6.400 4.500 10.900 12 12-7.500 1.100-11.200 5.600-12 12-.8-6.400-4.500-10.900-12-12 7.500-1.100 11.200-5.600 12-12z"></path></svg>
+		if g.Pct > 26 {
+			<text x="0" y="42">{ i18n.T(ctx, "vip.today") }</text>
+		}
+		<text class="vp-end" x={ g.at() } y="42" text-anchor={ g.anchor() }>{ i18n.T(ctx, "vip.mine", g.Date) }</text>
+		if g.Pct < 70 {
+			<text x="100%" y="42" text-anchor="end">{ i18n.T(ctx, "vip.adds", g.Span) }</text>
+		}
+	</svg>
+}
+
+templ vpIcon(k string) {
+	<svg viewBox="0 0 24 24" width="16" height="16" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+		if k == "clock" {
+			<circle cx="12" cy="12" r="8.500"></circle>
+			<path d="M12 7v5l3 2"></path>
+		} else {
+			<path d="M4 5h16v11H9l-5 4z"></path>
+		}
+	</svg>
+}
+
+// vipRow 是拿星砂换的一档：几天、价钱，整行都能点开。
+templ vipRow(p Page, d ShopData, r forum.ShopRow) {
+	<li class={ "vp-row", templ.KV("sh-out", r.Left == 0) } id={ shopDOM(r.ID) }>
+		if d.At == r.ID && d.Err != "" {
+			<p class="form-error" role="alert">{ d.Err }</p>
+		}
+		if d.canBuy(ctx, p.User, r) {
+			<details class="sh-buy">
+				<summary class="vp-line">
+					@vipRowText(r)
+					<span class="btn btn-primary btn-sm">{ shopGet(ctx, r) }</span>
+				</summary>
+				@shopSure(d, r)
+			</details>
+		} else {
+			<div class="vp-line">
+				@vipRowText(r)
+				@shopWhyNot(p, d, r)
+			</div>
+		}
+	</li>
+}
+
+templ vipRowText(r forum.ShopRow) {
+	<span class="vp-days"><b>{ itoa(r.Days) }</b> { i18n.T(ctx, "vip.left_b") }</span>
+	<span class="vp-what">
+		<b>{ r.Name }</b>
+		if r.About != "" {
+			<span>{ r.About }</span>
+		}
+		if fs := shopFacts(ctx, r); len(fs) > 1 {
+			<small>{ strings.Join(fs[1:], " · ") }</small>
+		}
+	</span>
+	@shopPrice(r.Price)
 }
 
 // vipNote 是通知页顶上会员的提醒。
