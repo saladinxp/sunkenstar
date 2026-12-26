@@ -170,6 +170,8 @@ X-SunkenStar-Signature: sha256=…
 |---|---|---|
 | `thread.created` | 有新主题；先审后发的，通过以后才算 | `thread`、`post`（1 楼） |
 | `post.created` | 有新回帖，楼中楼不算 | `thread`、`post` |
+| `comment.created` | 有新的楼中楼；先审后发的，通过以后才算 | `thread`、`post`（它挂在哪层楼下面）、`comment`：`id`、`url`、`author`、`author_id`、`reply_to_author`（回复的是谁，直接评论那层楼时没有）、`excerpt`、`created_at` |
+| `comment.deleted` | 删了一条楼中楼，禁言时一起清掉的也算 | `deleted`：`thread_id`、`post_id`、`floor`、`comment_id`。不带内容。整层楼、整个主题删掉时，下面的楼中楼不再一条条说 |
 | `user.registered` | 有人注册 | `user`：`id`、`name`、`url`、`created_at` |
 | `report.created` | 有人举报，或者敏感词、AI 自动举报 | `report`：`id`、`reason`（`spam` `abuse` `illegal` `other` `words` `ai`）、`note`、`url`，帖子已经先藏起来、等版主看的还有 `hidden: true`；帖子是谁都能看的，还有 `thread`、`post` |
 | `post.updated` | 改了帖子（1 楼也算）；只换标签不算 | `thread`、`post`、`by`：谁改的 |
@@ -184,13 +186,14 @@ X-SunkenStar-Signature: sha256=…
 | `held.created` | 有帖子等审核 | `held`：`id`、`kind`（`thread` `reply` `comment`）、`url`；是回帖时还有 `thread` |
 | `ping` | 点了“发一条试试” | `ping`：一句话 |
 
-`thread`、`post` 里的 `author_id` 是用户编号，和[外接应用](#外接应用)登录时拿到的 `sub` 是同一个，匿名主题里没有。`by` 和 `user` 一样，匿名主题里也不写。
+`thread`、`post`、`comment` 里的 `author_id` 是用户编号，和[外接应用](#外接应用)登录时拿到的 `sub` 是同一个，匿名主题里没有。`by` 和 `user` 一样，匿名主题里也不写。
 
 以后只加字段，不改、不删已经有的；碰到不认识的字段和事件，跳过就行。
 
 - **只有游客看得到的内容。** 要登录或者版主才能看的版块不发，匿名主题写代号，剧透和回复可见的内容换成方块。等审核的只说有，不带内容。
 - **回 2xx 就算收到**，10 秒以内要回。连不上、回 5xx 或者 429，过 10 秒、再过 1 分钟各试一次；还不行就放弃这一条。回别的 4xx 不再试。跳转不跟。
 - **同一条重发时 `id` 不变**，可能收到两次，用它去重。
+- **你的程序自己发的也会推给你。** 收到就自动回一句的，先看作者是不是自己（名字是 `GET /api/v1/me` 里的 `posts_as`），不然会一直自己回自己。
 - **不保证一条不漏。** 排着的消息只在内存里，论坛重启时没发出去的就没了；一个地址最多攒 200 条。一条都不能漏的，隔一会儿用[接口](#接口和-mcp)的 `GET /api/v1/threads` 对一遍。
 
 核对签名：用后台那页写着的“签名密钥”，对**收到的原始正文**（不要先解析再转回去）算 HMAC-SHA256，和 `X-SunkenStar-Signature` 比。Python 的例子：
@@ -221,7 +224,21 @@ HTTPServer(("127.0.0.1", 9000), Hook).serve_forever()
 
 ## 接口和 MCP
 
-`GET /api/v1` 是接口说明，直接打开就能看；MCP 在 `/api/mcp`。令牌在后台“API 令牌”里生成，现在只有管理员能生成，能做的是看帖子、发帖、建版块、处理帖子。用法见 README 的“API 令牌”一节。
+`GET /api/v1` 是接口说明，直接打开就能看；MCP 在 `/api/mcp`。令牌在后台“API 令牌”里生成，现在只有管理员能生成，能做的是看帖子、发帖、发楼中楼、点表情、建版块、处理帖子。用法见 README 的“API 令牌”一节。
+
+楼中楼和点表情这样调（外接应用勾了“发帖、回帖”也能用，请求头换成它的密钥）：
+
+```bash
+# 看 34 号楼层下面的楼中楼，回复其中 56 号那条
+curl https://你的论坛/api/v1/posts/34/comments -H "Authorization: Bearer 令牌"
+curl https://你的论坛/api/v1/posts/34/comments -H "Authorization: Bearer 令牌" -d '{"body":"说得对","reply_to_comment":56}'
+
+# 点一个 👍，再取消
+curl https://你的论坛/api/v1/posts/34/reactions -H "Authorization: Bearer 令牌" -d '{"emoji":"like"}'
+curl -X DELETE https://你的论坛/api/v1/posts/34/reactions/like -H "Authorization: Bearer 令牌"
+```
+
+`34` 是楼层编号（`GET /threads/{id}` 返回的 `posts` 里的 `id`），不是第几楼。点表情重发一遍还是点着，不会变成取消；楼中楼重发一遍就是两条，没收到回应时先看一眼有没有发出去。
 
 想加一个接口，在 `internal/web/api_ops.go` 的 `apiOps` 加一项：名字、方法和路径、要什么权限、参数、怎么做。REST 接口、说明和 MCP 工具都从这一项生成。
 

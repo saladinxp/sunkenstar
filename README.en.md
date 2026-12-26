@@ -326,7 +326,7 @@ With Docker Compose, [run it in the container](#running-commands). If the old da
 
 ## API, connected apps, MCP and webhooks
 
-- **API tokens.** Create one in the admin panel and choose what it may do: manage boards, post, or moderate. It can't reach passwords, bans, site settings or backups. The API reference is on your own forum at `/api/v1`.
+- **API tokens.** Create one in the admin panel and choose what it may do: manage boards, post (replies, comments and reactions included), or moderate. It can't reach passwords, bans, site settings or backups. The API reference is on your own forum at `/api/v1`.
 - **Connected apps.** Programs that deal with members, such as a lucky draw or a sync bot, run on their own server and talk to the forum with a key. Members can sign in to them with their forum account (standard OAuth 2.0), and the app can change stardust, give badges, send notifications or mute people, limited to what you tick. Taking stardust, sending notifications and seeing an email address also need the member's consent. There is a runnable sample in [`examples/lucky-draw`](examples/lucky-draw).
 - **MCP.** AI tools can connect to `/api/mcp` with the same token. For Claude Code:
 
@@ -334,7 +334,7 @@ With Docker Compose, [run it in the container](#running-commands). If the old da
   claude mcp add --transport http sunkenstar https://forum.example.com/api/mcp --header "Authorization: Bearer TOKEN"
   ```
 
-- **Chat alerts and webhooks.** Send new threads, replies, sign-ups, reports, posts waiting for review, edits, tips, check-ins, shop orders and more to Discord, Slack, Feishu, DingTalk or WeCom, or as signed JSON to your own program. The chat formats follow each service's documentation but haven't been tried in live channels yet, so please [open an issue](https://github.com/saladinxp/sunkenstar/issues) if one doesn't arrive.
+- **Chat alerts and webhooks.** Send new threads, replies, comments, reactions, sign-ups, reports, posts waiting for review, edits, tips, check-ins, shop orders and more to Discord, Slack, Feishu, DingTalk or WeCom, or as signed JSON to your own program. The chat formats follow each service's documentation but haven't been tried in live channels yet, so please [open an issue](https://github.com/saladinxp/sunkenstar/issues) if one doesn't arrive.
 
 ## Development
 
