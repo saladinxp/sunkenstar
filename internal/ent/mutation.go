@@ -15152,6 +15152,8 @@ type ConversationMutation struct {
 	adda_cleared       *int
 	b_cleared          *int
 	addb_cleared       *int
+	welcome_by         *int
+	addwelcome_by      *int
 	clearedFields      map[string]struct{}
 	peer_a             *int
 	clearedpeer_a      bool
@@ -15835,6 +15837,76 @@ func (m *ConversationMutation) ResetBCleared() {
 	m.addb_cleared = nil
 }
 
+// SetWelcomeBy sets the "welcome_by" field.
+func (m *ConversationMutation) SetWelcomeBy(i int) {
+	m.welcome_by = &i
+	m.addwelcome_by = nil
+}
+
+// WelcomeBy returns the value of the "welcome_by" field in the mutation.
+func (m *ConversationMutation) WelcomeBy() (r int, exists bool) {
+	v := m.welcome_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldWelcomeBy returns the old "welcome_by" field's value of the Conversation entity.
+// If the Conversation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ConversationMutation) OldWelcomeBy(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldWelcomeBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldWelcomeBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldWelcomeBy: %w", err)
+	}
+	return oldValue.WelcomeBy, nil
+}
+
+// AddWelcomeBy adds i to the "welcome_by" field.
+func (m *ConversationMutation) AddWelcomeBy(i int) {
+	if m.addwelcome_by != nil {
+		*m.addwelcome_by += i
+	} else {
+		m.addwelcome_by = &i
+	}
+}
+
+// AddedWelcomeBy returns the value that was added to the "welcome_by" field in this mutation.
+func (m *ConversationMutation) AddedWelcomeBy() (r int, exists bool) {
+	v := m.addwelcome_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearWelcomeBy clears the value of the "welcome_by" field.
+func (m *ConversationMutation) ClearWelcomeBy() {
+	m.welcome_by = nil
+	m.addwelcome_by = nil
+	m.clearedFields[conversation.FieldWelcomeBy] = struct{}{}
+}
+
+// WelcomeByCleared returns if the "welcome_by" field was cleared in this mutation.
+func (m *ConversationMutation) WelcomeByCleared() bool {
+	_, ok := m.clearedFields[conversation.FieldWelcomeBy]
+	return ok
+}
+
+// ResetWelcomeBy resets all changes to the "welcome_by" field.
+func (m *ConversationMutation) ResetWelcomeBy() {
+	m.welcome_by = nil
+	m.addwelcome_by = nil
+	delete(m.clearedFields, conversation.FieldWelcomeBy)
+}
+
 // SetPeerAID sets the "peer_a" edge to the User entity by id.
 func (m *ConversationMutation) SetPeerAID(id int) {
 	m.peer_a = &id
@@ -16003,7 +16075,7 @@ func (m *ConversationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ConversationMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.created_at != nil {
 		fields = append(fields, conversation.FieldCreatedAt)
 	}
@@ -16040,6 +16112,9 @@ func (m *ConversationMutation) Fields() []string {
 	if m.b_cleared != nil {
 		fields = append(fields, conversation.FieldBCleared)
 	}
+	if m.welcome_by != nil {
+		fields = append(fields, conversation.FieldWelcomeBy)
+	}
 	return fields
 }
 
@@ -16072,6 +16147,8 @@ func (m *ConversationMutation) Field(name string) (ent.Value, bool) {
 		return m.ACleared()
 	case conversation.FieldBCleared:
 		return m.BCleared()
+	case conversation.FieldWelcomeBy:
+		return m.WelcomeBy()
 	}
 	return nil, false
 }
@@ -16105,6 +16182,8 @@ func (m *ConversationMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldACleared(ctx)
 	case conversation.FieldBCleared:
 		return m.OldBCleared(ctx)
+	case conversation.FieldWelcomeBy:
+		return m.OldWelcomeBy(ctx)
 	}
 	return nil, fmt.Errorf("unknown Conversation field %s", name)
 }
@@ -16198,6 +16277,13 @@ func (m *ConversationMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetBCleared(v)
 		return nil
+	case conversation.FieldWelcomeBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetWelcomeBy(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Conversation field %s", name)
 }
@@ -16227,6 +16313,9 @@ func (m *ConversationMutation) AddedFields() []string {
 	if m.addb_cleared != nil {
 		fields = append(fields, conversation.FieldBCleared)
 	}
+	if m.addwelcome_by != nil {
+		fields = append(fields, conversation.FieldWelcomeBy)
+	}
 	return fields
 }
 
@@ -16249,6 +16338,8 @@ func (m *ConversationMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedACleared()
 	case conversation.FieldBCleared:
 		return m.AddedBCleared()
+	case conversation.FieldWelcomeBy:
+		return m.AddedWelcomeBy()
 	}
 	return nil, false
 }
@@ -16307,6 +16398,13 @@ func (m *ConversationMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddBCleared(v)
 		return nil
+	case conversation.FieldWelcomeBy:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddWelcomeBy(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Conversation numeric field %s", name)
 }
@@ -16314,7 +16412,11 @@ func (m *ConversationMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *ConversationMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(conversation.FieldWelcomeBy) {
+		fields = append(fields, conversation.FieldWelcomeBy)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -16327,6 +16429,11 @@ func (m *ConversationMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *ConversationMutation) ClearField(name string) error {
+	switch name {
+	case conversation.FieldWelcomeBy:
+		m.ClearWelcomeBy()
+		return nil
+	}
 	return fmt.Errorf("unknown Conversation nullable field %s", name)
 }
 
@@ -16369,6 +16476,9 @@ func (m *ConversationMutation) ResetField(name string) error {
 		return nil
 	case conversation.FieldBCleared:
 		m.ResetBCleared()
+		return nil
+	case conversation.FieldWelcomeBy:
+		m.ResetWelcomeBy()
 		return nil
 	}
 	return fmt.Errorf("unknown Conversation field %s", name)

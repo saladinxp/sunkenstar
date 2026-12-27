@@ -158,6 +158,7 @@ func (s *Server) loginLinkUse(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
+	s.greet(r, u.ID) // 点了链接顺便算验证过邮箱
 	to, err := s.signIn(w, r, u, d.Next, "")
 	if err != nil {
 		s.serverError(w, r, err)

@@ -50,7 +50,7 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, status, views.InboxPage(p, d))
 }
 
-// dmPeer 找出地址里的对方。找不到时显示 404；是自己时回到列表；大小写和用户名不一样时跳到正规的地址。
+// dmPeer 找出地址里的对方。找不到时显示 404；是自己时回到列表（"先发给我看看"的欢迎私信除外）；大小写和用户名不一样时跳到正规的地址。
 func (s *Server) dmPeer(w http.ResponseWriter, r *http.Request) (*ent.User, bool) {
 	ctx := r.Context()
 	name := r.PathValue("name")
@@ -59,9 +59,16 @@ func (s *Server) dmPeer(w http.ResponseWriter, r *http.Request) (*ent.User, bool
 		s.handleErr(w, r, err)
 		return nil, false
 	}
-	if peer.ID == currentUser(ctx).ID {
-		redirect(w, r, "/messages")
-		return nil, false
+	if me := currentUser(ctx).ID; peer.ID == me {
+		c, err := s.svc.ConversationWith(ctx, me, me)
+		if err != nil {
+			s.serverError(w, r, err)
+			return nil, false
+		}
+		if c == nil {
+			redirect(w, r, "/messages")
+			return nil, false
+		}
 	}
 	if name != peer.Username && r.Method == http.MethodGet {
 		u := views.DMURL(peer.Username)
@@ -141,6 +148,10 @@ func (s *Server) dmSend(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	me := currentUser(ctx)
+	if peer.ID == me.ID {
+		redirect(w, r, "/messages")
+		return
+	}
 	body := r.PostFormValue("body")
 	if !s.allowMe(s.postLimit, r) {
 		s.dmFailed(w, r, peer, body, "err.rate_limited", http.StatusTooManyRequests)

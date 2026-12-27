@@ -176,6 +176,33 @@ func (_u *ConversationUpdate) AddBCleared(v int) *ConversationUpdate {
 	return _u
 }
 
+// SetWelcomeBy sets the "welcome_by" field.
+func (_u *ConversationUpdate) SetWelcomeBy(v int) *ConversationUpdate {
+	_u.mutation.ResetWelcomeBy()
+	_u.mutation.SetWelcomeBy(v)
+	return _u
+}
+
+// SetNillableWelcomeBy sets the "welcome_by" field if the given value is not nil.
+func (_u *ConversationUpdate) SetNillableWelcomeBy(v *int) *ConversationUpdate {
+	if v != nil {
+		_u.SetWelcomeBy(*v)
+	}
+	return _u
+}
+
+// AddWelcomeBy adds value to the "welcome_by" field.
+func (_u *ConversationUpdate) AddWelcomeBy(v int) *ConversationUpdate {
+	_u.mutation.AddWelcomeBy(v)
+	return _u
+}
+
+// ClearWelcomeBy clears the value of the "welcome_by" field.
+func (_u *ConversationUpdate) ClearWelcomeBy() *ConversationUpdate {
+	_u.mutation.ClearWelcomeBy()
+	return _u
+}
+
 // AddMessageIDs adds the "messages" edge to the Message entity by IDs.
 func (_u *ConversationUpdate) AddMessageIDs(ids ...int) *ConversationUpdate {
 	_u.mutation.AddMessageIDs(ids...)
@@ -323,6 +350,15 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	}
 	if value, ok := _u.mutation.AddedBCleared(); ok {
 		_spec.AddField(conversation.FieldBCleared, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.WelcomeBy(); ok {
+		_spec.SetField(conversation.FieldWelcomeBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedWelcomeBy(); ok {
+		_spec.AddField(conversation.FieldWelcomeBy, field.TypeInt, value)
+	}
+	if _u.mutation.WelcomeByCleared() {
+		_spec.ClearField(conversation.FieldWelcomeBy, field.TypeInt)
 	}
 	if _u.mutation.MessagesCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -537,6 +573,33 @@ func (_u *ConversationUpdateOne) AddBCleared(v int) *ConversationUpdateOne {
 	return _u
 }
 
+// SetWelcomeBy sets the "welcome_by" field.
+func (_u *ConversationUpdateOne) SetWelcomeBy(v int) *ConversationUpdateOne {
+	_u.mutation.ResetWelcomeBy()
+	_u.mutation.SetWelcomeBy(v)
+	return _u
+}
+
+// SetNillableWelcomeBy sets the "welcome_by" field if the given value is not nil.
+func (_u *ConversationUpdateOne) SetNillableWelcomeBy(v *int) *ConversationUpdateOne {
+	if v != nil {
+		_u.SetWelcomeBy(*v)
+	}
+	return _u
+}
+
+// AddWelcomeBy adds value to the "welcome_by" field.
+func (_u *ConversationUpdateOne) AddWelcomeBy(v int) *ConversationUpdateOne {
+	_u.mutation.AddWelcomeBy(v)
+	return _u
+}
+
+// ClearWelcomeBy clears the value of the "welcome_by" field.
+func (_u *ConversationUpdateOne) ClearWelcomeBy() *ConversationUpdateOne {
+	_u.mutation.ClearWelcomeBy()
+	return _u
+}
+
 // AddMessageIDs adds the "messages" edge to the Message entity by IDs.
 func (_u *ConversationUpdateOne) AddMessageIDs(ids ...int) *ConversationUpdateOne {
 	_u.mutation.AddMessageIDs(ids...)
@@ -714,6 +777,15 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 	}
 	if value, ok := _u.mutation.AddedBCleared(); ok {
 		_spec.AddField(conversation.FieldBCleared, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.WelcomeBy(); ok {
+		_spec.SetField(conversation.FieldWelcomeBy, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedWelcomeBy(); ok {
+		_spec.AddField(conversation.FieldWelcomeBy, field.TypeInt, value)
+	}
+	if _u.mutation.WelcomeByCleared() {
+		_spec.ClearField(conversation.FieldWelcomeBy, field.TypeInt)
 	}
 	if _u.mutation.MessagesCleared() {
 		edge := &sqlgraph.EdgeSpec{

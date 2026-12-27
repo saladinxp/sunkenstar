@@ -152,6 +152,7 @@ func (s *Server) verifyConfirm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("验证了邮箱", "user", u.Username)
+	s.greet(r, u.ID)
 	// 跳到新页面再显示结果：这样页头读到的是验证以后的账号，不会还挂着"请验证邮箱"。
 	http.Redirect(w, r, "/verify/done", http.StatusSeeOther)
 }
@@ -168,9 +169,11 @@ func (s *Server) adminVerify(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
-	if _, err := s.svc.AdminVerify(ctx, currentUser(ctx), target.ID); err != nil {
+	u, err := s.svc.AdminVerify(ctx, currentUser(ctx), target.ID)
+	if err != nil {
 		s.handleErr(w, r, err)
 		return
 	}
+	s.greet(r, u.ID)
 	redirect(w, r, "/u/"+url.PathEscape(target.Username)+"#ban")
 }

@@ -156,7 +156,7 @@ func (s *Service) DueMailNotes(ctx context.Context) ([]int, error) {
 			q.Where(entsql.And(entsql.ColumnsGT(last, q.C(read)), entsql.ColumnsGT(last, q.C(cleared))))
 		})
 	}
-	when := conversation.And(conversation.LastMessageAtGT(lo), conversation.LastMessageAtLTE(hi))
+	when := conversation.And(conversation.LastMessageAtGT(lo), conversation.LastMessageAtLTE(hi), someoneWrote())
 	ids, err := s.db.User.Query().Where(
 		user.NoticeMail(true), user.Bot(false), user.DeletedAtIsNil(),
 		user.Or(user.EmailVerifiedIsNil(), user.EmailVerified(true)),
@@ -250,7 +250,7 @@ func (s *Service) TakeMailNote(ctx context.Context, userID int) (*MailNote, erro
 		return nil, err
 	}
 	out.More = total - len(out.Items)
-	cs, err := s.db.Conversation.Query().Where(mine(userID), unreadBy(userID), conversation.LastMessageAtGT(lo), conversation.LastMessageAtLTE(hi)).
+	cs, err := s.db.Conversation.Query().Where(mine(userID), unreadBy(userID), conversation.LastMessageAtGT(lo), conversation.LastMessageAtLTE(hi), someoneWrote()).
 		WithPeerA().WithPeerB().
 		Order(conversation.ByLastMessageAt(entsql.OrderDesc()), conversation.ByID(entsql.OrderDesc())).All(ctx)
 	if err != nil {

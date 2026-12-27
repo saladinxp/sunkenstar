@@ -690,6 +690,7 @@ func (s *Server) oauthSignup(w http.ResponseWriter, r *http.Request) {
 	if err := s.sendVerifyMail(r, u); err != nil {
 		s.log.Error("生成验证邮件失败", "user", u.Username, "err", err)
 	}
+	s.greet(r, u.ID)
 	http.Redirect(w, r, cer.next, http.StatusSeeOther)
 }
 

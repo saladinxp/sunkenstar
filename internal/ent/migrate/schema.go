@@ -693,6 +693,7 @@ var (
 		{Name: "b_read", Type: field.TypeInt, Default: 0},
 		{Name: "a_cleared", Type: field.TypeInt, Default: 0},
 		{Name: "b_cleared", Type: field.TypeInt, Default: 0},
+		{Name: "welcome_by", Type: field.TypeInt, Nullable: true},
 		{Name: "user_a", Type: field.TypeInt},
 		{Name: "user_b", Type: field.TypeInt},
 	}
@@ -704,13 +705,13 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "conversations_users_conversations_a",
-				Columns:    []*schema.Column{ConversationsColumns[11]},
+				Columns:    []*schema.Column{ConversationsColumns[12]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
 			{
 				Symbol:     "conversations_users_conversations_b",
-				Columns:    []*schema.Column{ConversationsColumns[12]},
+				Columns:    []*schema.Column{ConversationsColumns[13]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -719,22 +720,30 @@ var (
 			{
 				Name:    "conversation_user_a_user_b",
 				Unique:  true,
-				Columns: []*schema.Column{ConversationsColumns[11], ConversationsColumns[12]},
+				Columns: []*schema.Column{ConversationsColumns[12], ConversationsColumns[13]},
 			},
 			{
 				Name:    "conversation_user_a_last_message_at",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[11], ConversationsColumns[5]},
+				Columns: []*schema.Column{ConversationsColumns[12], ConversationsColumns[5]},
 			},
 			{
 				Name:    "conversation_user_b_last_message_at",
 				Unique:  false,
-				Columns: []*schema.Column{ConversationsColumns[12], ConversationsColumns[5]},
+				Columns: []*schema.Column{ConversationsColumns[13], ConversationsColumns[5]},
 			},
 			{
 				Name:    "conversation_starter_id_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{ConversationsColumns[3], ConversationsColumns[1]},
+			},
+			{
+				Name:    "conversation_welcome",
+				Unique:  false,
+				Columns: []*schema.Column{ConversationsColumns[11]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "welcome_by IS NOT NULL",
+				},
 			},
 		},
 	}

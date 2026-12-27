@@ -383,6 +383,9 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/users/delete", s.requireAdmin(s.confirm("confirm.remove_user", s.usersRemove)))
 	mux.HandleFunc("GET /admin/posts", s.requireMod(s.postsAdmin))
 	mux.HandleFunc("POST /admin/posts", s.requireMod(s.postsManage))
+	mux.HandleFunc("GET /admin/welcome", s.requireAdmin(s.welcomePage))
+	mux.HandleFunc("POST /admin/welcome", s.requireAdmin(s.welcomeSave))
+	mux.HandleFunc("POST /admin/welcome/preview", s.requireAdmin(s.welcomePreview))
 	mux.HandleFunc("GET /admin/notify", s.requireAdmin(s.notifyPage))
 	mux.HandleFunc("GET /admin/notify/count", s.requireAdmin(s.notifyCount))
 	mux.HandleFunc("POST /admin/notify", s.requireAdmin(s.confirm("confirm.notify", s.notifySend)))
@@ -1610,6 +1613,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	if err := s.sendVerifyMail(r, u); err != nil {
 		s.log.Error("生成验证邮件失败", "user", u.Username, "err", err)
 	}
+	s.greet(r, u.ID)
 	http.Redirect(w, r, d.Next, http.StatusSeeOther)
 }
 

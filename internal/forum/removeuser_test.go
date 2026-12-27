@@ -254,7 +254,7 @@ func TestRemoveUserKnowsTables(t *testing.T) {
 		bookmarks.user_id thread_watches.user_id thread_reads.user_id drafts.user_id follows.follower_id follows.followee_id blocks.user_id blocks.blocked_id
 		notifications.user_id notifications.actor_id checkins.user_id exp_logs.user_id coin_logs.user_id user_badges.user_id user_frames.user_id
 		held_posts.author_id mail_notes.user_id digests.user_id app_notes.user_id app_grants.user_id
-		anon_alias.user_id attachments.user_id uploads.user_id`)
+		anon_alias.user_id attachments.user_id uploads.user_id old_names.user_id site_note_tos.user_id`)
 	for _, c := range userColumns() {
 		if !slices.Contains(known, c) {
 			t.Errorf("%s 引用了用户：删账号时怎么办？", c)

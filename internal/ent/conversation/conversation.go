@@ -38,6 +38,8 @@ const (
 	FieldACleared = "a_cleared"
 	// FieldBCleared holds the string denoting the b_cleared field in the database.
 	FieldBCleared = "b_cleared"
+	// FieldWelcomeBy holds the string denoting the welcome_by field in the database.
+	FieldWelcomeBy = "welcome_by"
 	// EdgePeerA holds the string denoting the peer_a edge name in mutations.
 	EdgePeerA = "peer_a"
 	// EdgePeerB holds the string denoting the peer_b edge name in mutations.
@@ -84,6 +86,7 @@ var Columns = []string{
 	FieldBRead,
 	FieldACleared,
 	FieldBCleared,
+	FieldWelcomeBy,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -185,6 +188,11 @@ func ByACleared(opts ...sql.OrderTermOption) OrderOption {
 // ByBCleared orders the results by the b_cleared field.
 func ByBCleared(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBCleared, opts...).ToFunc()
+}
+
+// ByWelcomeBy orders the results by the welcome_by field.
+func ByWelcomeBy(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldWelcomeBy, opts...).ToFunc()
 }
 
 // ByPeerAField orders the results by peer_a field.

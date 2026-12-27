@@ -21,6 +21,7 @@ import (
 	"sunkenstar/internal/ent/draw"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/invite"
+	"sunkenstar/internal/ent/message"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/pollvote"
 	"sunkenstar/internal/ent/post"
@@ -62,32 +63,36 @@ const (
 // ErrHasPosts 是要删的人发过东西，不能删。它也算 ErrForbidden。
 var ErrHasPosts = fmt.Errorf("%w: account has posts", ErrForbidden)
 
+// talked 是真的说过话的对话：只收到一条自动发的欢迎私信、没回过的不算。用谁的名义发的，对谁还是算。
+const talked = "(welcome_by IS NULL OR message_count > 1 OR welcome_by = "
+
 // traces 是哪些表里有他就算发过东西。加了新的表、记的是别人也看得到的东西或者钱，要加进来。
 // 打赏只看给出去的：收到打赏的一定发过楼层。indexed 是那一列有没有索引，见 untouched。
 var traces = []struct {
 	why        RemoveWhy
 	table, col string
 	indexed    bool
+	cond       string // 还要满足什么才算
 }{
-	{RemovePosts, thread.Table, thread.FieldAuthorID, true},
-	{RemovePosts, post.Table, post.FieldAuthorID, true},
-	{RemovePosts, comment.Table, comment.FieldAuthorID, true},
-	{RemoveChats, conversation.Table, conversation.FieldUserA, true},
-	{RemoveChats, conversation.Table, conversation.FieldUserB, true},
-	{RemovePaid, topupcode.Table, topupcode.FieldUsedBy, false},
-	{RemovePaid, shoporder.Table, shoporder.FieldUserID, true},
-	{RemovePaid, appcoin.Table, appcoin.FieldUserID, true},
-	{RemovePaid, appvip.Table, appvip.FieldUserID, true},
-	{RemoveActs, reaction.Table, reaction.FieldUserID, false},
-	{RemoveActs, pollvote.Table, pollvote.FieldUserID, true},
-	{RemoveActs, wagerbet.Table, wagerbet.FieldUserID, true},
-	{RemoveActs, tip.Table, tip.FieldFromID, true},
-	{RemoveActs, report.Table, report.FieldReporterID, true},
-	{RemoveStaff, modlog.Table, modlog.FieldActorID, false},
-	{RemoveStaff, draw.Table, draw.FieldUserID, false},
-	{RemoveStaff, invite.Table, invite.FieldCreatedBy, false},
-	{RemoveStaff, app.Table, app.FieldUserID, false},
-	{RemoveStaff, topupbatch.Table, topupbatch.FieldCreatedBy, false},
+	{RemovePosts, thread.Table, thread.FieldAuthorID, true, ""},
+	{RemovePosts, post.Table, post.FieldAuthorID, true, ""},
+	{RemovePosts, comment.Table, comment.FieldAuthorID, true, ""},
+	{RemoveChats, conversation.Table, conversation.FieldUserA, true, talked + conversation.FieldUserA + ")"},
+	{RemoveChats, conversation.Table, conversation.FieldUserB, true, talked + conversation.FieldUserB + ")"},
+	{RemovePaid, topupcode.Table, topupcode.FieldUsedBy, false, ""},
+	{RemovePaid, shoporder.Table, shoporder.FieldUserID, true, ""},
+	{RemovePaid, appcoin.Table, appcoin.FieldUserID, true, ""},
+	{RemovePaid, appvip.Table, appvip.FieldUserID, true, ""},
+	{RemoveActs, reaction.Table, reaction.FieldUserID, false, ""},
+	{RemoveActs, pollvote.Table, pollvote.FieldUserID, true, ""},
+	{RemoveActs, wagerbet.Table, wagerbet.FieldUserID, true, ""},
+	{RemoveActs, tip.Table, tip.FieldFromID, true, ""},
+	{RemoveActs, report.Table, report.FieldReporterID, true, ""},
+	{RemoveStaff, modlog.Table, modlog.FieldActorID, false, ""},
+	{RemoveStaff, draw.Table, draw.FieldUserID, false, ""},
+	{RemoveStaff, invite.Table, invite.FieldCreatedBy, false, ""},
+	{RemoveStaff, app.Table, app.FieldUserID, false, ""},
+	{RemoveStaff, topupbatch.Table, topupbatch.FieldCreatedBy, false, ""},
 }
 
 // queryer 是能直接查一句 SQL 的：数据库，或者一个事务。
@@ -121,7 +126,11 @@ func tracesIn(ctx context.Context, db queryer, list string, indexed bool, out ma
 	var parts []string
 	for i, t := range traces {
 		if t.indexed == indexed {
-			parts = append(parts, fmt.Sprintf("SELECT DISTINCT %d AS n, %s AS id FROM %s WHERE %s IN (%s)", i, t.col, t.table, t.col, list))
+			q := fmt.Sprintf("SELECT DISTINCT %d AS n, %s AS id FROM %s WHERE %s IN (%s)", i, t.col, t.table, t.col, list)
+			if t.cond != "" {
+				q += " AND " + t.cond
+			}
+			parts = append(parts, q)
 		}
 	}
 	rows, err := db.QueryContext(ctx, strings.Join(parts, " UNION ALL "))
@@ -149,7 +158,11 @@ func (s *Service) untouched() predicate.User {
 		q.Where(sql.And(sql.NEQ(q.C(user.FieldRole), user.RoleAdmin), sql.EQ(q.C(user.FieldBot), false)))
 		for _, t := range traces {
 			if t.indexed || s.dialect == "postgres" {
-				q.Where(sql.ExprP(fmt.Sprintf("NOT EXISTS (SELECT 1 FROM %s WHERE %s.%s = %s)", t.table, t.table, t.col, id)))
+				and := ""
+				if t.cond != "" {
+					and = " AND " + t.cond
+				}
+				q.Where(sql.ExprP(fmt.Sprintf("NOT EXISTS (SELECT 1 FROM %s WHERE %s.%s = %s%s)", t.table, t.table, t.col, id, and)))
 			} else {
 				// SQLite 里没有索引的列，一个人一个人地找要把整张表翻一遍又一遍，先把有谁列出来。
 				q.Where(sql.ExprP(fmt.Sprintf("%s NOT IN (SELECT DISTINCT %s FROM %s WHERE %s IS NOT NULL)", id, t.col, t.table, t.col)))
@@ -303,6 +316,17 @@ func (s *Service) removeUser(ctx context.Context, actor *ent.User, id int) (name
 			return err
 		}
 		if _, err := tx.Attachment.Delete().Where(attachment.UserID(id)).Exec(ctx); err != nil {
+			return err
+		}
+		// 到这里还有的对话只能是没回过的欢迎私信。
+		cs, err := tx.Conversation.Query().Where(conversation.Or(conversation.UserA(id), conversation.UserB(id))).IDs(ctx)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Message.Delete().Where(message.ConversationIDIn(cs...)).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.Conversation.Delete().Where(conversation.IDIn(cs...)).Exec(ctx); err != nil {
 			return err
 		}
 		if _, err := tx.Upload.Delete().Where(upload.UserID(id)).Exec(ctx); err != nil {

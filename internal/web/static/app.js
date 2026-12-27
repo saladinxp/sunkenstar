@@ -3652,6 +3652,17 @@
     draw();
   });
 
+  // [data-put] 的按钮把一段字放进 [data-into] 指的输入框里光标那里（"欢迎私信"的"＋ 名字"）。
+  document.querySelectorAll("[data-put]").forEach(function (b) {
+    var ta = document.getElementById(b.getAttribute("data-into"));
+    if (!ta) return;
+    ta.addEventListener("focus", function () { ta.setAttribute("data-touched", ""); });
+    b.addEventListener("click", function () {
+      var at = selection(ta), text = b.getAttribute("data-put"), end = at[0] + text.length;
+      replaceRange(ta, at[0], at[1], text, end, end);
+    });
+  });
+
   // editor.js（发帖框的普通模式）要用的。
   window.ssApp = {
     site: site, draftSoon: draftSoon, uploadFiles: uploadFiles, uploadButtonFor: uploadButtonFor, insertQuote: insertQuote,

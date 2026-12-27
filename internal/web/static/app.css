@@ -2031,6 +2031,9 @@ fieldset > .sx-h { float: left; width: 100%; }
 .sx-f .pills { clear: both; margin: 0; }
 .sx-f .hint, .sx-f .field-err { margin: 0; }
 .sx-f textarea { min-height: 92px; }
+.sx-f .sx-tall { min-height: 216px; }
+.sx-as { display: flex; align-items: center; gap: 11px; }
+.sx-as input { flex: 1; min-width: 0; }
 .sx-f:not(:has(input[value="some"]:checked)) > .sx-names { display: none; }
 .sx-blank { opacity: .5; }
 .sx-end { display: flex; align-items: center; gap: 12px; padding: 16px 22px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r) var(--r); background: var(--soft); }
@@ -2044,6 +2047,8 @@ fieldset > .sx-h { float: left; width: 100%; }
 .sx-ph-top svg { color: var(--ink-3); }
 .sx-ph-in { display: grid; gap: 10px; margin: 0; padding: 14px 13px 0; list-style: none; }
 .sx-ph .notif { margin: 0; }
+.sx-ph-who { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.sx-ph a { pointer-events: none; }
 .sx-ph .notif-link { pointer-events: none; }
 .sx-dimrow { opacity: .45; }
 .sx-art { display: flex; align-items: center; align-self: center; gap: 13px; margin: 0; color: #f3cf6b; }

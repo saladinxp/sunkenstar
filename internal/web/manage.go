@@ -82,6 +82,9 @@ func (s *Server) usersManage(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	if action == "verify" {
+		s.greet(r, ids...)
+	}
 	s.managedBack(w, r, "/admin/users", done, skipped)
 }
 
@@ -141,6 +144,7 @@ func (s *Server) userAdd(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	s.greet(r, u.ID)
 	_, token, err := s.svc.AdminResetToken(ctx, me, u.ID)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -170,6 +174,7 @@ func (s *Server) adminEmail(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	s.greet(r, u.ID) // 改了就算验证过
 	redirect(w, r, "/u/"+url.PathEscape(u.Username)+"#ban")
 }
 

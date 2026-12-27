@@ -89,6 +89,10 @@ func mine(me int) predicate.Conversation {
 			entsql.And(entsql.EQ(s.C(conversation.FieldUserA), me), entsql.ColumnsGT(s.C(conversation.FieldLastMessageID), s.C(conversation.FieldACleared))),
 			entsql.And(entsql.EQ(s.C(conversation.FieldUserB), me), entsql.ColumnsGT(s.C(conversation.FieldLastMessageID), s.C(conversation.FieldBCleared))),
 		))
+		// 用他的名义自动发的欢迎私信，对方还没回的不列，不然新来一个人就多一行。
+		s.Where(entsql.Or(
+			entsql.IsNull(s.C(conversation.FieldWelcomeBy)), entsql.NEQ(s.C(conversation.FieldWelcomeBy), me), entsql.GT(s.C(conversation.FieldMessageCount), 1),
+		))
 	})
 }
 

@@ -42,6 +42,8 @@ type Conversation struct {
 	ACleared int `json:"a_cleared,omitempty"`
 	// BCleared holds the value of the "b_cleared" field.
 	BCleared int `json:"b_cleared,omitempty"`
+	// WelcomeBy holds the value of the "welcome_by" field.
+	WelcomeBy *int `json:"welcome_by,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the ConversationQuery when eager-loading is set.
 	Edges        ConversationEdges `json:"edges"`
@@ -97,7 +99,7 @@ func (*Conversation) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case conversation.FieldID, conversation.FieldUserA, conversation.FieldUserB, conversation.FieldStarterID, conversation.FieldLastMessageID, conversation.FieldMessageCount, conversation.FieldARead, conversation.FieldBRead, conversation.FieldACleared, conversation.FieldBCleared:
+		case conversation.FieldID, conversation.FieldUserA, conversation.FieldUserB, conversation.FieldStarterID, conversation.FieldLastMessageID, conversation.FieldMessageCount, conversation.FieldARead, conversation.FieldBRead, conversation.FieldACleared, conversation.FieldBCleared, conversation.FieldWelcomeBy:
 			values[i] = new(sql.NullInt64)
 		case conversation.FieldCreatedAt, conversation.FieldUpdatedAt, conversation.FieldLastMessageAt:
 			values[i] = new(sql.NullTime)
@@ -194,6 +196,13 @@ func (_m *Conversation) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.BCleared = int(value.Int64)
 			}
+		case conversation.FieldWelcomeBy:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field welcome_by", values[i])
+			} else if value.Valid {
+				_m.WelcomeBy = new(int)
+				*_m.WelcomeBy = int(value.Int64)
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -280,6 +289,11 @@ func (_m *Conversation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("b_cleared=")
 	builder.WriteString(fmt.Sprintf("%v", _m.BCleared))
+	builder.WriteString(", ")
+	if v := _m.WelcomeBy; v != nil {
+		builder.WriteString("welcome_by=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

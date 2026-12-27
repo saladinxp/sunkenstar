@@ -90,6 +90,8 @@ func (d DMData) lastID() int {
 // sendNote 是不能发时输入框位置显示的话。
 func (d DMData) sendNote(ctx context.Context) string {
 	switch {
+	case errors.Is(d.Send, forum.ErrDMSelf):
+		return i18n.T(ctx, "dm.self")
 	case errors.Is(d.Send, forum.ErrDMGone):
 		return i18n.T(ctx, "dm.gone")
 	case errors.Is(d.Send, forum.ErrDMClosed):
@@ -112,6 +114,8 @@ func DMErrKey(err error) string {
 	switch {
 	case errors.As(err, &fe):
 		return fe["body"]
+	case errors.Is(err, forum.ErrDMSelf):
+		return "dm.self"
 	case errors.Is(err, forum.ErrDMGone):
 		return "dm.gone"
 	case errors.Is(err, forum.ErrDMClosed):
@@ -188,7 +192,7 @@ const dmGroupGap = 5 * time.Minute
 func (d DMItems) steps() []dmStep {
 	out := make([]dmStep, len(d.Messages))
 	for i, m := range d.Messages {
-		st := dmStep{M: m, Mine: m.SenderID == d.Me.ID, Day: true}
+		st := dmStep{M: m, Mine: m.SenderID == d.Me.ID && d.Peer.ID != d.Me.ID, Day: true}
 		if i > 0 {
 			prev := d.Messages[i-1]
 			st.Day = dmDay(prev.CreatedAt, d.Loc) != dmDay(m.CreatedAt, d.Loc)

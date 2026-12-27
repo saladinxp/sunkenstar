@@ -168,6 +168,20 @@ func (_c *ConversationCreate) SetNillableBCleared(v *int) *ConversationCreate {
 	return _c
 }
 
+// SetWelcomeBy sets the "welcome_by" field.
+func (_c *ConversationCreate) SetWelcomeBy(v int) *ConversationCreate {
+	_c.mutation.SetWelcomeBy(v)
+	return _c
+}
+
+// SetNillableWelcomeBy sets the "welcome_by" field if the given value is not nil.
+func (_c *ConversationCreate) SetNillableWelcomeBy(v *int) *ConversationCreate {
+	if v != nil {
+		_c.SetWelcomeBy(*v)
+	}
+	return _c
+}
+
 // SetPeerAID sets the "peer_a" edge to the User entity by ID.
 func (_c *ConversationCreate) SetPeerAID(id int) *ConversationCreate {
 	_c.mutation.SetPeerAID(id)
@@ -388,6 +402,10 @@ func (_c *ConversationCreate) createSpec() (*Conversation, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.BCleared(); ok {
 		_spec.SetField(conversation.FieldBCleared, field.TypeInt, value)
 		_node.BCleared = value
+	}
+	if value, ok := _c.mutation.WelcomeBy(); ok {
+		_spec.SetField(conversation.FieldWelcomeBy, field.TypeInt, value)
+		_node.WelcomeBy = &value
 	}
 	if nodes := _c.mutation.PeerAIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -623,6 +641,30 @@ func (u *ConversationUpsert) AddBCleared(v int) *ConversationUpsert {
 	return u
 }
 
+// SetWelcomeBy sets the "welcome_by" field.
+func (u *ConversationUpsert) SetWelcomeBy(v int) *ConversationUpsert {
+	u.Set(conversation.FieldWelcomeBy, v)
+	return u
+}
+
+// UpdateWelcomeBy sets the "welcome_by" field to the value that was provided on create.
+func (u *ConversationUpsert) UpdateWelcomeBy() *ConversationUpsert {
+	u.SetExcluded(conversation.FieldWelcomeBy)
+	return u
+}
+
+// AddWelcomeBy adds v to the "welcome_by" field.
+func (u *ConversationUpsert) AddWelcomeBy(v int) *ConversationUpsert {
+	u.Add(conversation.FieldWelcomeBy, v)
+	return u
+}
+
+// ClearWelcomeBy clears the value of the "welcome_by" field.
+func (u *ConversationUpsert) ClearWelcomeBy() *ConversationUpsert {
+	u.SetNull(conversation.FieldWelcomeBy)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create.
 // Using this option is equivalent to using:
 //
@@ -828,6 +870,34 @@ func (u *ConversationUpsertOne) AddBCleared(v int) *ConversationUpsertOne {
 func (u *ConversationUpsertOne) UpdateBCleared() *ConversationUpsertOne {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateBCleared()
+	})
+}
+
+// SetWelcomeBy sets the "welcome_by" field.
+func (u *ConversationUpsertOne) SetWelcomeBy(v int) *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetWelcomeBy(v)
+	})
+}
+
+// AddWelcomeBy adds v to the "welcome_by" field.
+func (u *ConversationUpsertOne) AddWelcomeBy(v int) *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.AddWelcomeBy(v)
+	})
+}
+
+// UpdateWelcomeBy sets the "welcome_by" field to the value that was provided on create.
+func (u *ConversationUpsertOne) UpdateWelcomeBy() *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateWelcomeBy()
+	})
+}
+
+// ClearWelcomeBy clears the value of the "welcome_by" field.
+func (u *ConversationUpsertOne) ClearWelcomeBy() *ConversationUpsertOne {
+	return u.Update(func(s *ConversationUpsert) {
+		s.ClearWelcomeBy()
 	})
 }
 
@@ -1202,6 +1272,34 @@ func (u *ConversationUpsertBulk) AddBCleared(v int) *ConversationUpsertBulk {
 func (u *ConversationUpsertBulk) UpdateBCleared() *ConversationUpsertBulk {
 	return u.Update(func(s *ConversationUpsert) {
 		s.UpdateBCleared()
+	})
+}
+
+// SetWelcomeBy sets the "welcome_by" field.
+func (u *ConversationUpsertBulk) SetWelcomeBy(v int) *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.SetWelcomeBy(v)
+	})
+}
+
+// AddWelcomeBy adds v to the "welcome_by" field.
+func (u *ConversationUpsertBulk) AddWelcomeBy(v int) *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.AddWelcomeBy(v)
+	})
+}
+
+// UpdateWelcomeBy sets the "welcome_by" field to the value that was provided on create.
+func (u *ConversationUpsertBulk) UpdateWelcomeBy() *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.UpdateWelcomeBy()
+	})
+}
+
+// ClearWelcomeBy clears the value of the "welcome_by" field.
+func (u *ConversationUpsertBulk) ClearWelcomeBy() *ConversationUpsertBulk {
+	return u.Update(func(s *ConversationUpsert) {
+		s.ClearWelcomeBy()
 	})
 }
 

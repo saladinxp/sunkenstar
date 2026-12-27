@@ -1132,6 +1132,8 @@ var english = map[string]string{
 	"清理很久以前站长发的通知失败": "Cleaning up old admin notifications failed",
 	"清理没用上的图":        "Cleaned up unused images",
 	"清理没用上的图失败":      "Failed to clean up unused images",
+	"发了欢迎私信":         "Sent a welcome message",
+	"欢迎私信没发出去":       "Failed to send the welcome message",
 	"没用上的图删不掉":       "Could not delete an unused image",
 	"管理员改了自动清图":      "An admin changed the cleanup of unused images",
 	"清理很久以前站长发的通知":   "Cleaned up old admin notifications",

@@ -115,6 +115,11 @@ func BCleared(v int) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldBCleared, v))
 }
 
+// WelcomeBy applies equality check predicate on the "welcome_by" field. It's identical to WelcomeByEQ.
+func WelcomeBy(v int) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldWelcomeBy, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.Conversation {
 	return predicate.Conversation(sql.FieldEQ(FieldCreatedAt, v))
@@ -553,6 +558,56 @@ func BClearedLT(v int) predicate.Conversation {
 // BClearedLTE applies the LTE predicate on the "b_cleared" field.
 func BClearedLTE(v int) predicate.Conversation {
 	return predicate.Conversation(sql.FieldLTE(FieldBCleared, v))
+}
+
+// WelcomeByEQ applies the EQ predicate on the "welcome_by" field.
+func WelcomeByEQ(v int) predicate.Conversation {
+	return predicate.Conversation(sql.FieldEQ(FieldWelcomeBy, v))
+}
+
+// WelcomeByNEQ applies the NEQ predicate on the "welcome_by" field.
+func WelcomeByNEQ(v int) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNEQ(FieldWelcomeBy, v))
+}
+
+// WelcomeByIn applies the In predicate on the "welcome_by" field.
+func WelcomeByIn(vs ...int) predicate.Conversation {
+	return predicate.Conversation(sql.FieldIn(FieldWelcomeBy, vs...))
+}
+
+// WelcomeByNotIn applies the NotIn predicate on the "welcome_by" field.
+func WelcomeByNotIn(vs ...int) predicate.Conversation {
+	return predicate.Conversation(sql.FieldNotIn(FieldWelcomeBy, vs...))
+}
+
+// WelcomeByGT applies the GT predicate on the "welcome_by" field.
+func WelcomeByGT(v int) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGT(FieldWelcomeBy, v))
+}
+
+// WelcomeByGTE applies the GTE predicate on the "welcome_by" field.
+func WelcomeByGTE(v int) predicate.Conversation {
+	return predicate.Conversation(sql.FieldGTE(FieldWelcomeBy, v))
+}
+
+// WelcomeByLT applies the LT predicate on the "welcome_by" field.
+func WelcomeByLT(v int) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLT(FieldWelcomeBy, v))
+}
+
+// WelcomeByLTE applies the LTE predicate on the "welcome_by" field.
+func WelcomeByLTE(v int) predicate.Conversation {
+	return predicate.Conversation(sql.FieldLTE(FieldWelcomeBy, v))
+}
+
+// WelcomeByIsNil applies the IsNil predicate on the "welcome_by" field.
+func WelcomeByIsNil() predicate.Conversation {
+	return predicate.Conversation(sql.FieldIsNull(FieldWelcomeBy))
+}
+
+// WelcomeByNotNil applies the NotNil predicate on the "welcome_by" field.
+func WelcomeByNotNil() predicate.Conversation {
+	return predicate.Conversation(sql.FieldNotNull(FieldWelcomeBy))
 }
 
 // HasPeerA applies the HasEdge predicate on the "peer_a" edge.

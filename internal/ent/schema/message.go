@@ -27,6 +27,8 @@ func (Conversation) Fields() []ent.Field {
 		field.Int("b_read").Default(0),
 		field.Int("a_cleared").Default(0),
 		field.Int("b_cleared").Default(0),
+		// welcome_by 是自动发的欢迎私信用的是谁的名义（见 forum 包 welcome.go），空的是没发过。对方回话以前，不在他的收件箱里列出来。
+		field.Int("welcome_by").Optional().Nillable(),
 	}
 }
 
@@ -44,6 +46,7 @@ func (Conversation) Indexes() []ent.Index {
 		index.Fields("user_a", "last_message_at"), // 收件箱按最后一条消息倒序
 		index.Fields("user_b", "last_message_at"),
 		index.Fields("starter_id", "created_at"), // 每天开新对话的次数限制
+		index.Fields("welcome_by").StorageKey("conversation_welcome").Annotations(entsql.IndexWhere("welcome_by IS NOT NULL")),
 	}
 }
 

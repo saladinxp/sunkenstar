@@ -67,6 +67,7 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 		{Key: "join", Title: t("admin.group.join"), Items: []sideItem{
 			{Key: "invites", URL: "/admin/invites", Label: t("inv.heading")},
 			{Key: "register", URL: "/admin/register", Label: t("rules.register")},
+			{Key: "welcome", URL: "/admin/welcome", Label: t("welcome.heading")},
 			{Key: "signin", URL: "/admin/signin", Label: t("admin.signin")},
 			{Key: "captcha", URL: "/admin/captcha", Label: t("captcha.heading")},
 		}},
