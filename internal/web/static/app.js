@@ -3636,6 +3636,22 @@
     });
   });
 
+  // 后台"发通知""欢迎私信"：填的字写进右边的预览（[data-show] 是那一块的 id），顺便数写了几个字（写进 [data-len] 指的那一块）。
+  // 没填时预览里是原来的占位字。
+  document.querySelectorAll("[data-show], [data-len]").forEach(function (el) {
+    var out = document.getElementById(el.getAttribute("data-show") || ""), n = document.getElementById(el.getAttribute("data-len") || ""), blank = out && out.getAttribute("data-blank");
+    function draw() {
+      var v = el.value.trim().replace(/\s+/g, " ");
+      if (out) {
+        out.textContent = v || blank;
+        out.classList.toggle("sx-blank", !v);
+      }
+      if (n) n.textContent = Array.from(el.value).length + " / " + n.getAttribute("data-max");
+    }
+    el.addEventListener("input", draw);
+    draw();
+  });
+
   // editor.js（发帖框的普通模式）要用的。
   window.ssApp = {
     site: site, draftSoon: draftSoon, uploadFiles: uploadFiles, uploadButtonFor: uploadButtonFor, insertQuote: insertQuote,

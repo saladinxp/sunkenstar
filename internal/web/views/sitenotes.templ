@@ -4,53 +4,241 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
+	"time"
 )
 
-// siteNotes 是通知页最上面站长发来的那几条。
-templ siteNotes(ns []*ent.SiteNoteTo) {
-	if len(ns) > 0 {
-		<section class="nb card sx-news" aria-labelledby="sn-title">
-			<header class="nb-head">
-				<h2 class="nb-title" id="sn-title">
-					@hornIcon(16)
-					{ i18n.T(ctx, "notif.site") }
-				</h2>
-			</header>
-			<ul class="nb-list">
-				for _, x := range ns {
-					{{ n := x.Edges.Note }}
-					<li class="nb-item">
-						<div class="nb-text">
-							<p class="nb-name">
-								if forum.IsRenameNote(n) {
-									{ i18n.T(ctx, "rename.note") }
-								} else {
-									{ n.Title }
-								}
-								if x.ReadAt == nil {
-									<span class="nb-tag">{ i18n.T(ctx, "badge.new") }</span>
-								}
-							</p>
-							if forum.IsRenameNote(n) {
-								<p class="nb-desc">{ i18n.T(ctx, "rename.note_more", n.Body, n.Title) }</p>
-							} else if n.Body != "" || n.Link != "" {
-								<p class="nb-desc">
-									{ n.Body }
-									if n.Link != "" {
-										<a href={ templ.URL(n.Link) } rel="noopener">{ i18n.T(ctx, "notif.apps_open") }</a>
-									}
-								</p>
-							}
-						</div>
-						<time class="nb-time" datetime={ isoTime(n.CreatedAt) } title={ fullTime(n.CreatedAt) }>{ i18n.RelTime(ctx, n.CreatedAt) }</time>
-					</li>
-				}
-			</ul>
-		</section>
+// siteNoteItem 是通知页上站长发来的一条，和别的通知一个样子，头像换成一颗星。
+templ siteNoteItem(site string, x *ent.SiteNoteTo) {
+	{{ n := x.Edges.Note }}
+	<li class={ "card", "notif", "notif-site", templ.KV("notif-new", x.ReadAt == nil) }>
+		if n.Link != "" {
+			<a class="notif-link" href={ templ.URL(n.Link) } rel="noopener">
+				@siteNoteBody(site, x)
+			</a>
+		} else {
+			<div class="notif-link">
+				@siteNoteBody(site, x)
+			</div>
+		}
+	</li>
+}
+
+templ siteNoteBody(site string, x *ent.SiteNoteTo) {
+	{{ n := x.Edges.Note }}
+	<span class="av" aria-hidden="true">
+		@starGlyph(18)
+	</span>
+	<span class="notif-main">
+		@siteNoteLine(site, n.CreatedAt)
+		if forum.IsRenameNote(n) {
+			<span class="notif-title"><span class="notif-title-text">{ i18n.T(ctx, "rename.note") }</span></span>
+			<span class="notif-excerpt">{ i18n.T(ctx, "rename.note_more", n.Body, n.Title) }</span>
+		} else {
+			<span class="notif-title"><span class="notif-title-text">{ n.Title }</span></span>
+			if n.Body != "" {
+				<span class="notif-excerpt">{ n.Body }</span>
+			}
+		}
+	</span>
+	if x.ReadAt == nil {
+		<span class="notif-dot" title={ i18n.T(ctx, "notif.unread") }><span class="sr-only">{ i18n.T(ctx, "notif.unread") }</span></span>
 	}
 }
 
-// hornIcon 是小喇叭。
-templ hornIcon(size int) {
-	@lineIcon("M4 10v4h3l6.5 4V6L7 10zM17 9.2a4 4 0 0 1 0 5.6M19.6 6.8a7.6 7.6 0 0 1 0 10.4", size)
+templ siteNoteLine(site string, at time.Time) {
+	<span class="notif-line">
+		<span class="notif-what">
+			<b>{ site }</b>
+			<span class="notif-kind">{ i18n.T(ctx, "note.kind") }</span>
+		</span>
+		<time class="notif-time" datetime={ isoTime(at) } title={ fullTime(at) }>{ i18n.RelTime(ctx, at) }</time>
+	</span>
+}
+
+// starGlyph 是一颗四角的星。
+templ starGlyph(size int) {
+	<svg viewBox="0 0 16 16" width={ itoa(size) } height={ itoa(size) } aria-hidden="true"><path d="M8 1.2c.7 4 2.3 5.8 6.8 6.8-4.5 1-6.1 2.8-6.8 6.8C7.3 10.8 5.7 9 1.2 8 5.7 7 7.3 5.2 8 1.2z" fill="currentColor"></path></svg>
+}
+
+// NotifyPage 是后台的"发通知"：左边写，右边是对方看到的样子，下面是发过的。
+templ NotifyPage(p Page, d NotifyData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "notify")
+			<div class="admin-main">
+				@seaHead(i18n.T(ctx, "note.heading"), i18n.T(ctx, "note.intro"), d.nums()) {
+					if len(d.Faces) > 0 {
+						<p class="sx-art" aria-hidden="true">
+							@starGlyph(34)
+							<i></i>
+							for _, u := range d.Faces {
+								<span class={ userAv(u) }>
+									@face(u)
+								</span>
+							}
+						</p>
+					}
+				}
+				if d.Notice != "" {
+					<p class="callout callout-ok" role="status">{ d.Notice }</p>
+				}
+				<div class="sx-row2">
+					<form method="post" action="/admin/notify" class="card sx-card" data-once>
+						<fieldset
+							class="sx-f"
+							hx-get="/admin/notify/count"
+							hx-trigger="change, input delay:400ms"
+							hx-target="#sx-count"
+							hx-swap="outerHTML"
+							hx-include="this"
+							hx-sync="this:replace"
+						>
+							<legend class="sx-h">{ i18n.T(ctx, "note.to") }</legend>
+							<div class="pills">
+								for _, a := range forum.NoteAudiences {
+									<label class="pill">
+										<input type="radio" name="to" value={ a } checked?={ a == d.In.Audience }/>
+										<span>{ i18n.T(ctx, "note.to."+a) }</span>
+									</label>
+								}
+							</div>
+							<input class="sx-names" type="text" name="names" value={ d.In.Names } maxlength="2000" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder={ i18n.T(ctx, "note.names") } aria-label={ i18n.T(ctx, "note.names") }/>
+							@notifyErr(d, "names")
+						</fieldset>
+						<div class="sx-f">
+							<label class="sx-h" for="sx-title">
+								{ i18n.T(ctx, "note.title") }
+								<small class="sx-n" id="sx-title-n" data-max={ itoa(forum.MaxNoteTitle) }></small>
+							</label>
+							<input id="sx-title" type="text" name="title" value={ d.In.Title } maxlength={ itoa(forum.MaxNoteTitle) } required autocomplete="off" data-show="sx-see-title" data-len="sx-title-n"/>
+							@notifyErr(d, "title")
+						</div>
+						<div class="sx-f">
+							<label class="sx-h" for="sx-body">
+								{ i18n.T(ctx, "note.body") }
+								<small>{ i18n.T(ctx, "note.optional") }</small>
+								<small class="sx-n" id="sx-body-n" data-max={ itoa(forum.MaxNoteBody) }></small>
+							</label>
+							<textarea id="sx-body" name="body" maxlength={ itoa(forum.MaxNoteBody) } data-show="sx-see-body" data-len="sx-body-n">{ d.In.Body }</textarea>
+							@notifyErr(d, "body")
+						</div>
+						<div class="sx-f">
+							<label class="sx-h" for="sx-link">
+								{ i18n.T(ctx, "note.link") }
+								<small>{ i18n.T(ctx, "note.optional") }</small>
+							</label>
+							<input id="sx-link" type="text" name="link" value={ d.In.Link } maxlength="1000" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder={ i18n.T(ctx, "note.link_ph") }/>
+							@notifyErr(d, "link")
+						</div>
+						<div class="sx-end">
+							@NotifyCount(d.Count)
+							<button class="btn btn-ghost" type="submit" name="do" value="test">{ i18n.T(ctx, "note.test") }</button>
+							<button class="btn btn-primary" type="submit" name="do" value="send">{ i18n.T(ctx, "note.send") }</button>
+						</div>
+					</form>
+					<aside class="sx-see" aria-hidden="true">
+						<h2>
+							@bellIcon(16)
+							{ i18n.T(ctx, "note.see") }
+						</h2>
+						<div class="sx-ph">
+							<div class="sx-ph-top">
+								{ i18n.T(ctx, "notif.heading") }
+								@bellIcon(17)
+							</div>
+							<ol class="sx-ph-in">
+								<li class="card notif notif-site notif-new">
+									<div class="notif-link">
+										<span class="av">
+											@starGlyph(18)
+										</span>
+										<span class="notif-main">
+											@siteNoteLine(p.SiteName, d.Now)
+											<span class="notif-title"><span class="notif-title-text" id="sx-see-title" data-blank={ i18n.T(ctx, "note.ph_title") }>{ orText(d.In.Title, i18n.T(ctx, "note.ph_title")) }</span></span>
+											<span class="notif-excerpt" id="sx-see-body" data-blank={ i18n.T(ctx, "note.ph_body") }>{ orText(d.In.Body, i18n.T(ctx, "note.ph_body")) }</span>
+										</span>
+										<span class="notif-dot"></span>
+									</div>
+								</li>
+								if len(d.Faces) > 0 {
+									<li class="card notif sx-dimrow">
+										<div class="notif-link">
+											<span class={ userAv(d.Faces[0]) }>
+												@face(d.Faces[0])
+											</span>
+											<span class="notif-main">
+												<span class="notif-line">
+													<span class="notif-what">
+														<b>{ d.Faces[0].Username }</b>
+														<span class="notif-kind">{ i18n.T(ctx, "note.like_kind") }</span>
+													</span>
+													<span class="notif-time">{ i18n.RelTime(ctx, d.Now.Add(-time.Hour)) }</span>
+												</span>
+												<span class="notif-title"><span class="notif-title-text">{ i18n.T(ctx, "note.like_title") }</span></span>
+												<span class="notif-excerpt">{ i18n.T(ctx, "note.like_body") }</span>
+											</span>
+										</div>
+									</li>
+								}
+							</ol>
+						</div>
+					</aside>
+				</div>
+				<h2 class="pg-h" id="sent">
+					{ i18n.T(ctx, "note.list") }
+					if len(d.Notes) > 0 {
+						<small>{ i18n.T(ctx, "note.list_hint") }</small>
+					}
+				</h2>
+				if len(d.Notes) == 0 {
+					<p class="card pg-none">{ i18n.T(ctx, "note.none") }</p>
+				} else {
+					<ul class="card sx-hist">
+						for _, n := range d.Notes {
+							@sentNote(d, n)
+						}
+					</ul>
+				}
+				@Pager(d.pageURL(d.Page-1), d.pageURL(d.Page+1), "")
+			</div>
+		</div>
+	}
+}
+
+templ sentNote(d NotifyData, n *ent.SiteNote) {
+	<li>
+		<div>
+			<b>{ n.Title }</b>
+			<small>{ d.who(ctx, n) }</small>
+		</div>
+		<p class="sx-read">
+			<span><b>{ itoa(n.Seen) }</b> / { i18n.T(ctx, "note.read", n.Total) }</span>
+			<progress max={ itoa(max(n.Total, 1)) } value={ itoa(n.Seen) } aria-hidden="true"></progress>
+		</p>
+		<time datetime={ isoTime(n.CreatedAt) } title={ fullTime(n.CreatedAt) }>{ i18n.RelTime(ctx, n.CreatedAt) }</time>
+		if n.RecalledAt != nil {
+			<span class="sx-all">{ i18n.T(ctx, "note.recalled") }</span>
+		} else if n.DoneAt != nil && n.Seen >= n.Total {
+			<span class="sx-all">{ i18n.T(ctx, "note.all_seen") }</span>
+		} else {
+			<form method="post" action={ templ.SafeURL("/admin/notify/" + itoa(n.ID) + "/recall") }>
+				<button class="btn btn-ghost btn-sm" type="submit">{ i18n.T(ctx, "note.recall") }</button>
+			</form>
+		}
+	</li>
+}
+
+// NotifyCount 是"会发给几个人"，换了发给谁就重新取。
+templ NotifyCount(n int) {
+	<p id="sx-count" role="status">
+		{ i18n.T(ctx, "note.count_a") }
+		<b>{ itoa(n) }</b>
+		{ i18n.T(ctx, "note.count_b") }
+	</p>
+}
+
+templ notifyErr(d NotifyData, key string) {
+	if e := d.Errors[key]; e != "" {
+		<p class="field-err" role="alert">{ i18n.T(ctx, e) }</p>
+	}
 }

@@ -182,7 +182,7 @@ func testAdminRename(t *testing.T, s *forum.Service) {
 	if n := val[int](t)(s.UnreadSiteNotes(ctx, amy.ID)); n != 2 {
 		t.Errorf("铃铛 %d", n)
 	}
-	ns := val[[]*ent.SiteNoteTo](t)(s.SiteNotesOf(ctx, amy.ID, true))
+	ns := val[[]*ent.SiteNoteTo](t)(s.FreshSiteNotes(ctx, amy.ID))
 	if len(ns) != 2 || !forum.IsRenameNote(ns[0].Edges.Note) || ns[0].Edges.Note.Title != "艾米" || ns[0].Edges.Note.Body != "官方客服" {
 		t.Errorf("通知 %+v", ns)
 	}

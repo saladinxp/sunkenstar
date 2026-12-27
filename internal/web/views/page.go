@@ -1071,7 +1071,8 @@ type NotificationsData struct {
 	Me      string              // 看的人的用户名（"全部勋章"的链接）
 	Badges  []forum.EarnedBadge // 顶上的新勋章（只在第一页）
 	Apps    []*ent.AppNote      // 顶上应用发来的（只在第一页）
-	Site    []*ent.SiteNoteTo   // 顶上站长发来的（只在第一页）
+	Site    []*ent.SiteNoteTo   // 顶上站长发来的、没看过的（只在第一页）
+	SiteOld []*ent.SiteNoteTo   // 看过的，按时间和别的通知排在一起
 	Orders  []*ent.ShopOrder    // 顶上商城处理好了、还没看过的（只在第一页）
 	VIP     string              // 顶上会员的提醒：开通了、快到期、到期了（只在第一页）
 	Push    bool                // 能开推送、一台设备都还没开，底下提一句
@@ -1081,16 +1082,37 @@ type NotificationsData struct {
 // notifDay 是通知页上的一天。
 type notifDay struct {
 	Label string // 今天、昨天、12月20日
-	Items []*ent.Notification
+	Items []notifRow
+}
+
+// notifRow 是通知页上的一条：论坛里的事，或者站长发来的（site）。
+type notifRow struct {
+	n    *ent.Notification
+	site *ent.SiteNoteTo
+}
+
+func (r notifRow) at() time.Time {
+	if r.site != nil {
+		return r.site.CreatedAt
+	}
+	return r.n.CreatedAt
 }
 
 // days 把这一页的通知按天分开，顺序不变（新的在前）。
 func (d NotificationsData) days(ctx context.Context) []notifDay {
 	var out []notifDay
 	last := ""
+	rows := make([]notifRow, 0, len(d.Items)+len(d.SiteOld))
 	for _, n := range d.Items {
-		if k := dmDay(n.CreatedAt, d.Loc); k != last {
-			out, last = append(out, notifDay{Label: dmDayLabel(ctx, n.CreatedAt, d.Loc)}), k
+		rows = append(rows, notifRow{n: n})
+	}
+	for _, n := range d.SiteOld {
+		rows = append(rows, notifRow{site: n})
+	}
+	slices.SortStableFunc(rows, func(a, b notifRow) int { return b.at().Compare(a.at()) })
+	for _, n := range rows {
+		if k := dmDay(n.at(), d.Loc); k != last {
+			out, last = append(out, notifDay{Label: dmDayLabel(ctx, n.at(), d.Loc)}), k
 		}
 		g := &out[len(out)-1]
 		g.Items = append(g.Items, n)

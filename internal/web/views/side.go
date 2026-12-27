@@ -55,6 +55,7 @@ func adminGroups(ctx context.Context, p Page) []sideGroup {
 			{Key: "users", URL: "/admin/users", Label: t("members.heading")},
 			{Key: "posts", URL: "/admin/posts", Label: t("mod.tab.posts")},
 			{Key: "ip", URL: "/admin/ip", Label: t("ipban.heading")},
+			{Key: "notify", URL: "/admin/notify", Label: t("note.heading")},
 		}},
 		{Key: "content", Title: t("admin.group.content"), Gap: true, Items: []sideItem{
 			{Key: "boards", URL: "/admin/boards", Label: t("admin.boards_page")},

@@ -58,21 +58,32 @@ templ NotificationsPage(p Page, d NotificationsData) {
 					<a class="btn btn-sm" href="/pending">{ i18n.T(ctx, "held.bar_link") }</a>
 				</p>
 			}
-			@siteNotes(d.Site)
+			if len(d.Site) > 0 {
+				<ol class="notif-list notif-site-new">
+					for _, n := range d.Site {
+						@siteNoteItem(p.SiteName, n)
+					}
+				</ol>
+			}
 			@vipNote(p, d.VIP)
 			@newBadges(d.Me, d.Badges)
 			@shopNotes(d.Orders)
 			@appNotes(d.Apps)
-			if len(d.Items) == 0 && d.Unread {
+			{{ days := d.days(ctx) }}
+			if len(days) == 0 && len(d.Site) == 0 && d.Unread {
 				<p class="empty">{ i18n.T(ctx, "notif.empty_unread") }</p>
-			} else if len(d.Items) == 0 {
+			} else if len(days) == 0 && len(d.Site) == 0 {
 				<p class="empty">{ i18n.T(ctx, "notif.empty") }</p>
 			} else {
-				for _, g := range d.days(ctx) {
+				for _, g := range days {
 					<h2 class="notif-day">{ g.Label }</h2>
 					<ol class="notif-list">
 						for _, n := range g.Items {
-							@notifItem(n)
+							if n.site != nil {
+								@siteNoteItem(p.SiteName, n.site)
+							} else {
+								@notifItem(n.n)
+							}
 						}
 					</ol>
 				}

@@ -16,6 +16,7 @@ type bigNum struct {
 	Key string // 文案的键
 	N   int
 	Bad bool
+	Of  string // 数字后面跟着的小字，比如 %
 }
 
 // TopupBox 是钱包页上"充值"那一块。

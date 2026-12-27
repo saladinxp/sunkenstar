@@ -21,7 +21,7 @@ func (SiteNote) Fields() []ent.Field {
 		field.String("body").MaxLen(1000).Default("").Immutable(),
 		field.String("link").MaxLen(1000).Default("").Immutable(),
 		field.String("audience").MaxLen(20).Default("").Immutable(), // 发给谁：all、vip、mods、recent、some
-		field.String("names").MaxLen(4000).Default("").Immutable(),  // 指定几个人时填的名字
+		field.String("names").MaxLen(4200).Default("").Immutable(),  // 指定几个人时填的名字
 		// 人多时一批一批地写，upto 是写到第几个用户了，done_at 是写完的时间：中途重启了接着写。
 		field.Int("upto").Default(0),
 		field.Int("total").Default(0), // 发给了几个人

@@ -225,7 +225,11 @@ func (s *Service) UnreadNotifications(ctx context.Context, userID, page int) ([]
 }
 
 func (s *Service) notificationList(ctx context.Context, userID, page int, unread bool) ([]*ent.Notification, bool, error) {
-	page = max(page, 1)
+	return s.notificationPage(ctx, userID, (max(page, 1)-1)*NotificationsPerPage, NotificationsPerPage, unread)
+}
+
+// notificationPage 从第 from 条开始取 n 条，后面还有的话第二个值是 true。
+func (s *Service) notificationPage(ctx context.Context, userID, from, n int, unread bool) ([]*ent.Notification, bool, error) {
 	hidden, err := s.hiddenFrom(ctx, userID)
 	if err != nil {
 		return nil, false, err
@@ -239,15 +243,15 @@ func (s *Service) notificationList(ctx context.Context, userID, page int, unread
 		WithPost(func(q *ent.PostQuery) { q.WithThread() }).
 		WithComment().
 		Order(notification.ByCreatedAt(entsql.OrderDesc()), notification.ByID(entsql.OrderDesc())).
-		Offset((page - 1) * NotificationsPerPage).
-		Limit(NotificationsPerPage + 1).
+		Offset(from).
+		Limit(n + 1).
 		All(ctx)
 	if err != nil {
 		return nil, false, err
 	}
-	more := len(ns) > NotificationsPerPage
+	more := len(ns) > n
 	if more {
-		ns = ns[:NotificationsPerPage]
+		ns = ns[:n]
 	}
 	return ns, more, nil
 }

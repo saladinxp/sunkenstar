@@ -33,9 +33,10 @@ const (
 	MaxNoteNames  = 50 // 指定几个人时最多几个
 	SiteNotesPage = 10
 
-	noteBatch      = 500 // 一批发给几个人
-	noteDays       = 30  // 看过的在通知页上留多少天；"来过的"也是看这么多天
-	noteNewsShown  = 5   // 通知页上最多列几条
+	noteBatch      = 500                   // 一批发给几个人
+	noteDays       = 30                    // "来过的"是看最近多少天
+	noteRest       = 20 * time.Millisecond // 两批中间歇多久
+	noteNewsShown  = 10                    // 通知页顶上没看过的最多列几条
 	noteKindRename = "name"
 	noteKindTest   = "test"
 )
@@ -226,27 +227,34 @@ func noteLogDetail(audience string, names []string) string {
 	return audience + " " + strings.Join(names, " ")
 }
 
-// DeliverSiteNotes 把还没发完的都发完。most 大于 0 时最多发这么多批，返回还有没有剩的。
+// DeliverSiteNotes 把还没发完的接着发。most 大于 0 时最多发这么多批，返回还有没有剩的。
+// 两处一起发也不要紧：一批一批轮着来，不会发重。
 func (s *Service) DeliverSiteNotes(ctx context.Context, most int) (more bool, err error) {
-	s.noteMu.Lock()
-	defer s.noteMu.Unlock()
-	for i := 0; most == 0 || i < most; i++ {
+	for i := 0; ; i++ {
 		id, err := s.db.SiteNote.Query().Where(sitenote.DoneAtIsNil(), sitenote.RecalledAtIsNil()).Order(ent.Asc(sitenote.FieldID)).FirstID(ctx)
 		if ent.IsNotFound(err) {
 			return false, nil
 		}
-		if err != nil {
+		if err != nil || most > 0 && i == most {
 			return true, err
+		}
+		if i > 0 { // 歇一下，别人要写数据库
+			select {
+			case <-ctx.Done():
+				return true, ctx.Err()
+			case <-time.After(noteRest):
+			}
 		}
 		if err := s.deliverNote(ctx, id); err != nil {
 			return true, err
 		}
 	}
-	return s.db.SiteNote.Query().Where(sitenote.DoneAtIsNil(), sitenote.RecalledAtIsNil()).Exist(ctx)
 }
 
 // deliverNote 发一批。
 func (s *Service) deliverNote(ctx context.Context, id int) error {
+	s.noteMu.Lock()
+	defer s.noteMu.Unlock()
 	return s.tx(ctx, func(tx *ent.Tx) error {
 		if err := s.lockRows(ctx, tx, sitenote.Table, forNoKeyUpdate, id); err != nil {
 			return err
@@ -332,6 +340,11 @@ func (s *Service) dropNotes(ctx context.Context, where ...predicate.SiteNoteTo) 
 	}
 }
 
+// NoteFaces 是几个新来的人，横幅上画着玩。
+func (s *Service) NoteFaces(ctx context.Context) ([]*ent.User, error) {
+	return s.db.User.Query().Where(noteWho("all", nil, s.Now())...).Order(ent.Desc(user.FieldID)).Limit(5).All(ctx)
+}
+
 // SiteNotes 是"发过的"，新的在前，第二个值是后面还有没有。
 func (s *Service) SiteNotes(ctx context.Context, page int) ([]*ent.SiteNote, bool, error) {
 	ns, err := s.db.SiteNote.Query().Where(sitenote.Kind("")).Order(ent.Desc(sitenote.FieldCreatedAt, sitenote.FieldID)).
@@ -372,13 +385,25 @@ func freshNotes(userID int) []predicate.SiteNoteTo {
 	return []predicate.SiteNoteTo{sitenoteto.UserID(userID), sitenoteto.ReadAtIsNil(), sitenoteto.HasNoteWith(sitenote.RecalledAtIsNil())}
 }
 
-// SiteNotesOf 是通知页上站长发来的那几条：没看过的，加上最近一个月的，新的在前。
-func (s *Service) SiteNotesOf(ctx context.Context, userID int, unread bool) ([]*ent.SiteNoteTo, error) {
-	where := sitenoteto.And(freshNotes(userID)...)
-	if !unread {
-		where = sitenoteto.Or(where, sitenoteto.And(sitenoteto.UserID(userID), sitenoteto.ReadAtNotNil(), sitenoteto.CreatedAtGT(s.Now().AddDate(0, 0, -noteDays))))
+// FreshSiteNotes 是站长发来的、还没看过的，新的在前。通知页第一页顶上列着，看过一次就按时间排到下面去。
+func (s *Service) FreshSiteNotes(ctx context.Context, userID int) ([]*ent.SiteNoteTo, error) {
+	return s.db.SiteNoteTo.Query().Where(freshNotes(userID)...).WithNote().Order(ent.Desc(sitenoteto.FieldID)).Limit(noteNewsShown).All(ctx)
+}
+
+// SeenSiteNotes 是看过的里面该排在通知页第 page 页的：ns 是这一页的别的通知，more 是后面还有没有。
+func (s *Service) SeenSiteNotes(ctx context.Context, userID, page int, ns []*ent.Notification, more bool) ([]*ent.SiteNoteTo, error) {
+	q := s.db.SiteNoteTo.Query().Where(sitenoteto.UserID(userID), sitenoteto.ReadAtNotNil())
+	if more && len(ns) > 0 {
+		q = q.Where(sitenoteto.CreatedAtGTE(ns[len(ns)-1].CreatedAt))
 	}
-	return s.db.SiteNoteTo.Query().Where(where).WithNote().Order(ent.Desc(sitenoteto.FieldID)).Limit(noteNewsShown).All(ctx)
+	if page > 1 { // 从上一页最后一条的下面开始
+		up, _, err := s.notificationPage(ctx, userID, (page-1)*NotificationsPerPage-1, 1, false)
+		if err != nil || len(up) == 0 {
+			return nil, err
+		}
+		q = q.Where(sitenoteto.CreatedAtLT(up[0].CreatedAt))
+	}
+	return q.WithNote().Order(ent.Desc(sitenoteto.FieldCreatedAt, sitenoteto.FieldID)).Limit(NotificationsPerPage).All(ctx)
 }
 
 // UnreadSiteNotes 是站长发来的、没看过的有几条，算进铃铛。

@@ -10,7 +10,7 @@ import (
 )
 
 // notifications 是"我的通知"页。打开这一页不会把通知标为已读：点进楼层、或者点"全部标为已读"才算。
-// 新勋章和应用发来的不一样：第一页顶上列出来，打开就算看过了（铃铛上的数字随之减掉）。
+// 新勋章、应用和站长发来的不一样：第一页顶上列出来，打开就算看过了（铃铛上的数字随之减掉）。
 func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := currentUser(ctx)
@@ -35,6 +35,12 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d.Push = n == 0
+	}
+	if !d.Unread {
+		if d.SiteOld, err = s.svc.SeenSiteNotes(ctx, u.ID, d.Page, d.Items, d.HasMore); err != nil {
+			s.serverError(w, r, err)
+			return
+		}
 	}
 	if d.Page == 1 {
 		app, err := s.svc.VIPNoteApp(ctx, u)
@@ -70,7 +76,7 @@ func (s *Server) notifications(w http.ResponseWriter, r *http.Request) {
 			s.serverError(w, r, err)
 			return
 		}
-		if d.Site, err = s.svc.SiteNotesOf(ctx, u.ID, d.Unread); err != nil {
+		if d.Site, err = s.svc.FreshSiteNotes(ctx, u.ID); err != nil {
 			s.serverError(w, r, err)
 			return
 		}

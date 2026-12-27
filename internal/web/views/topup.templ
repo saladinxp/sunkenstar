@@ -59,7 +59,11 @@ templ seaHead(title, intro string, nums []bigNum) {
 				for _, n := range nums {
 					<div class={ templ.KV("pg-num-bad", n.Bad && n.N > 0) }>
 						<dt>{ i18n.T(ctx, n.Key) }</dt>
-						<dd>{ itoa(n.N) }</dd>
+						if n.Of != "" {
+							<dd>{ itoa(n.N) }<small>{ n.Of }</small></dd>
+						} else {
+							<dd>{ itoa(n.N) }</dd>
+						}
 					</div>
 				}
 			</dl>

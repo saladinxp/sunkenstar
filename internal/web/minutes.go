@@ -19,6 +19,10 @@ func (s *Server) minuteLoop(ctx context.Context) {
 			} else if n > 0 {
 				s.log.Info("发了收藏的提醒", "count", n)
 			}
+			// 站长的通知发到一半重启了的，接着发；平时发的人当时就发完了
+			if _, err := s.svc.DeliverSiteNotes(ctx, 0); err != nil && ctx.Err() == nil {
+				s.log.Error("站长的通知没发完", "err", err)
+			}
 		}
 		now := time.Now()
 		select {

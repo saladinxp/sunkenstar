@@ -400,6 +400,13 @@ func (s *Server) StartBackground(ctx context.Context) {
 				}
 				if s.svc.Gate().Frozen() {
 					// 正在切换服务器：不删东西
+				} else if n, err := s.svc.CleanupSiteNotes(ctx); err != nil {
+					s.log.Error("清理很久以前站长发的通知失败", "err", err)
+				} else if n > 0 {
+					s.log.Info("清理很久以前站长发的通知", "count", n)
+				}
+				if s.svc.Gate().Frozen() {
+					// 正在切换服务器：不删东西
 				} else if _, err := s.svc.CleanupReads(ctx); err != nil {
 					s.log.Error("清理很久以前读到哪的记录失败", "err", err)
 				}

@@ -2100,7 +2100,7 @@ var (
 		{Name: "body", Type: field.TypeString, Size: 1000, Default: ""},
 		{Name: "link", Type: field.TypeString, Size: 1000, Default: ""},
 		{Name: "audience", Type: field.TypeString, Size: 20, Default: ""},
-		{Name: "names", Type: field.TypeString, Size: 4000, Default: ""},
+		{Name: "names", Type: field.TypeString, Size: 4200, Default: ""},
 		{Name: "upto", Type: field.TypeInt, Default: 0},
 		{Name: "total", Type: field.TypeInt, Default: 0},
 		{Name: "seen", Type: field.TypeInt, Default: 0},
