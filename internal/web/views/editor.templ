@@ -301,6 +301,7 @@ templ edSVG(d string) {
 // 没开 JS、浏览器太旧时用不上，点图片照旧在新标签页打开原图。
 templ lightbox() {
 	<dialog class="lightbox" id="lightbox" tabindex="-1" aria-label={ i18n.T(ctx, "lightbox.label") } data-failed={ i18n.T(ctx, "lightbox.failed") }>
+		<img class="lb-glow" data-lb-glow alt="" aria-hidden="true"/>
 		<div class="lb-stage" data-lb-stage></div>
 		<p class="lb-bar">
 			<span class="lb-n" data-lb-n aria-live="polite"></span>
@@ -312,6 +313,11 @@ templ lightbox() {
 		<button type="button" class="lb-btn lb-next" data-lb="next" title={ i18n.T(ctx, "lightbox.next") } aria-label={ i18n.T(ctx, "lightbox.next") }>
 			<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false"><path d="m9.5 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
 		</button>
+		// 只有从星图点开时才有，内容是 PicSide，由脚本取来
+		<aside class="lb-side" data-lb-side data-gone={ i18n.T(ctx, "pics.gone") }>
+			<div data-lb-about></div>
+			<p class="lb-raw"><a data-lb-raw target="_blank" rel="nofollow ugc noopener">{ i18n.T(ctx, "lightbox.original") }</a></p>
+		</aside>
 		<button type="button" class="lb-btn lb-close" data-lb="close" title={ i18n.T(ctx, "lightbox.close") } aria-label={ i18n.T(ctx, "lightbox.close") }>
 			<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>
 		</button>

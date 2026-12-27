@@ -64,6 +64,8 @@ func (User) Fields() []ent.Field {
 		field.String("vip_note").MaxLen(10).Default(""),
 		// 接不接收私信。关掉以后只有版主、管理员能开新对话；已经有的对话里，他自己说过话的那些对方还能回。
 		field.Bool("dm_open").Default(true),
+		// pics_hidden 表示个人主页上的星图不给别人看。
+		field.Bool("pics_hidden").Default(false),
 		// 要不要提醒邮件：有人回他、@ 他、给他发私信，他一直没来看时发一封。站点在后台打开了才有。
 		field.Bool("notice_mail").Default(true),
 		// 很久没来时要不要热帖邮件。空的是没选过：跟着 notice_mail，以前退订了提醒的人不会收到另一种信。

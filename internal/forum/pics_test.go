@@ -39,14 +39,21 @@ func (r *picRig) make() int {
 		jobs, next, err := r.s.PicTodo(ctx, before)
 		r.must(err)
 		for _, j := range jobs {
+			have := j.Have()
 			for _, p := range j.Pics {
 				if p.State != 0 {
 					continue
 				}
 				r.seq++
-				_, err := r.s.SavePic(ctx, p.ID, &forum.PicTile{Thumb: "/uploads/s" + p.Src, Hash: "h" + p.Src, Width: 480, Height: 300 + r.seq, Tone: "#112233"})
+				tile := &forum.PicTile{Thumb: "/uploads/s" + p.Src, Hash: "h" + p.Src, Width: 480, Height: 300 + r.seq, Tone: "#112233"}
+				if have == forum.PicsShown { // 放够了，和 web 包的 tilePost 一样
+					tile = nil
+				}
+				good, err := r.s.SavePic(ctx, p.ID, tile)
 				r.must(err)
-				n++
+				if n++; good {
+					have++
+				}
 			}
 		}
 		if before = next; next == 0 {

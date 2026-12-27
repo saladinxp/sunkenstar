@@ -15,6 +15,7 @@ import (
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/reaction"
 	"sunkenstar/internal/ent/thread"
@@ -355,6 +356,9 @@ func (s *Service) relocate(ctx context.Context, tx *ent.Tx, actor *ent.User, fro
 			return nil, err
 		}
 		n += k
+		if err := s.movePics(ctx, tx, to, pic.PostIDIn(part...)); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Thread.UpdateOneID(from.ID).SetReactionCount(max(from.ReactionCount-n, 0)).SetUpdatedAt(from.UpdatedAt).Exec(ctx); err != nil {
 		return nil, err

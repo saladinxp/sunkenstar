@@ -1036,9 +1036,15 @@
   // ---- 点图片看大图 ----
   // 正文里的图片都包着一层指向原图的链接（a.img-link）。点开以后放在 <dialog> 里看，左右键翻这一页上别的图；
   // 滚轮、双指、双击放大，拖着看。按着 Ctrl、⌘、Shift 点，或者浏览器没有 <dialog>，还是在新标签页打开原图。
+  //
+  // 星图里点开的也是它（bigWall）：右边多一栏写谁发的、说了什么、去帖子；翻到头了接着取下一批，两头不绕回来；
+  // 按后退是关掉，从帖子里退回来时还开着。src 是从哪翻：items() 是现在有的图，more() 是后面还有没有，load(cb) 接着取。
+  var bigWall = null;
   (function () {
     var box = $("#lightbox");
     if (!box || !box.showModal) return;
+    var glow = box.querySelector("[data-lb-glow]"), side = box.querySelector("[data-lb-side]"), about = box.querySelector("[data-lb-about]"), raw = box.querySelector("[data-lb-raw]");
+    var wall = null, back = null, away = false, told = {}, tap = 0;
     var stage = box.querySelector("[data-lb-stage]"), count = box.querySelector("[data-lb-n]"), open = box.querySelector("[data-lb-open]");
     var prev = box.querySelector('[data-lb="prev"]'), next = box.querySelector('[data-lb="next"]');
     var list = [], at = 0, img = null, z = 1, x = 0, y = 0, moved = false, points = {}, start = null, lastTap = 0;
@@ -1064,29 +1070,154 @@
       place();
     }
 
-    function show(i) {
-      at = (i + list.length) % list.length;
-      var a = list[at], from = a.querySelector("img");
+    function failed(text) {
+      var p = document.createElement("p");
+      p.className = "lb-failed";
+      p.textContent = text;
+      stage.textContent = "";
+      stage.appendChild(p);
+    }
+    function draw(src, alt) {
       z = 1; x = 0; y = 0; points = {}; start = null;
       box.classList.remove("zoomed");
       stage.textContent = "";
-      img = document.createElement("img");
-      img.alt = from.alt;
-      img.draggable = false;
-      img.addEventListener("error", function () {
-        var p = document.createElement("p");
-        p.className = "lb-failed";
-        p.textContent = box.getAttribute("data-failed");
-        stage.textContent = "";
-        stage.appendChild(p);
-      });
-      img.src = a.href;
-      stage.appendChild(img);
-      open.href = a.href;
+      var im = img = document.createElement("img");
+      im.alt = alt;
+      im.draggable = false;
+      im.addEventListener("load", function () { im.classList.add("ready"); });
+      im.addEventListener("error", function () { if (im === img) failed(box.getAttribute("data-failed")); });
+      im.src = src;
+      if (im.complete) im.classList.add("ready");
+      stage.appendChild(im);
+      open.href = raw.href = src;
+    }
+    function show(i) {
+      if (wall) return showWall(i);
+      at = (i + list.length) % list.length;
+      var a = list[at];
+      draw(a.href, a.querySelector("img").alt);
       // "3 / 8 · 5 楼"：翻到别的楼层的图时知道是谁发的。
       var post = a.closest(".post"), floor = post && post.querySelector(".floor");
       count.textContent = [list.length > 1 ? (at + 1) + " / " + list.length : "", floor ? floor.textContent : ""].filter(Boolean).join(" · ");
       prev.hidden = next.hidden = list.length < 2;
+    }
+
+    // ---- 星图的 ----
+    function ends() {
+      prev.hidden = at === 0 && !away;
+      next.hidden = at === list.length - 1 && !wall.more();
+      count.textContent = wall.total ? (at + 1) + " / " + wall.total : "";
+    }
+    // 接着取下一批，取到了叫 then。
+    function more(then) {
+      var w = wall;
+      w.then = then || w.then;
+      if (w.busy) return;
+      w.busy = true;
+      w.load(function () {
+        w.busy = false;
+        if (w !== wall) return;
+        list = w.items();
+        ends();
+        var f = w.then;
+        w.then = null;
+        if (f) f();
+      });
+    }
+    function showWall(i) {
+      if (away && i < at) i = at; // 看了一眼这层楼没放进星图的，往回是原来那张
+      if (i < 0 || i >= list.length) {
+        if (img && img.isConnected) place();
+        if (i > 0 && wall.more()) more(function () { if (i < list.length) showWall(i); });
+        return;
+      }
+      at = i;
+      away = false;
+      var it = list[at];
+      draw(it.src, it.title);
+      glow.src = it.thumb;
+      ends();
+      tell(it, it.pic);
+      if (history.state && history.state.pic) history.replaceState({ pic: wall.from || it.pic, open: history.state.open }, "");
+      if (list.length - at < 5 && wall.more()) more();
+      // 先把下一张取来，翻的时候不用等
+      var n = list[at + 1];
+      if (n && !(navigator.connection || {}).saveData) setTimeout(function () { if (wall && list[at] === it) { new Image().src = n.src; ask(n.post); } }, 300);
+    }
+    // 旁边那一栏按楼层取，取过的记着。
+    function ask(post) {
+      return told[post] || (told[post] = fetch(site("/p/" + post + "/pics"), { credentials: "same-origin" }).then(function (r) {
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error(r.status);
+        return r.text();
+      }).catch(function (err) { delete told[post]; throw err; }));
+    }
+    function tell(it, pic) {
+      var mark = function () {
+        about.querySelectorAll("[data-lb-pic]").forEach(function (b) {
+          var on = b.getAttribute("data-lb-pic") === pic;
+          b.classList.toggle("on", on);
+          if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+        });
+      };
+      if (about.getAttribute("data-post") === it.post) return mark();
+      // 还没取来：先写上图块上就有的名字和标题
+      var hold = setTimeout(function () {
+        about.innerHTML = '<div class="lb-who"><span><b class="lb-name"></b><small>&nbsp;</small></span></div><h2></h2>';
+        about.querySelector("b").textContent = it.by;
+        about.querySelector("h2").textContent = it.title;
+        about.removeAttribute("data-post");
+      }, 60);
+      var here = function () { clearTimeout(hold); return wall && list[at] === it; };
+      ask(it.post).then(function (html) {
+        if (!here()) return;
+        side.scrollTop = 0;
+        if (html === null) {
+          about.textContent = "";
+          about.removeAttribute("data-post");
+          return failed(side.getAttribute("data-gone"));
+        }
+        about.innerHTML = html;
+        about.setAttribute("data-post", it.post);
+        mark();
+      }).catch(here);
+    }
+    bigWall = function (src, i, from, quiet) {
+      wall = src;
+      wall.from = from;
+      list = src.items();
+      told = {};
+      about.textContent = "";
+      about.removeAttribute("data-post");
+      box.classList.add("lb-wall");
+      box.classList.remove("lb-plain");
+      // 关掉时要后退一步，别让浏览器把页面滚回打开时的地方：先说好再加这一步，两步都算
+      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+      if (!quiet) history.pushState({ pic: from || list[i].pic, open: from || list[i].pic }, "");
+      // 打开时点的是哪块，没翻过就关掉时页面不动；从帖子退回来的也算
+      wall.here = history.state && history.state.open === history.state.pic ? src.origin || list[i].el : null;
+      showWall(i);
+      box.showModal();
+      box.focus();
+    };
+    window.addEventListener("popstate", function (e) {
+      if (e.state && e.state.pic) return;
+      if (wall) { back = true; box.close(); }
+      if ("scrollRestoration" in history) setTimeout(function () { history.scrollRestoration = "auto"; }, 50);
+    });
+    function closeWall() {
+      var w = wall, it = list[at], el = w.origin || it && it.el;
+      wall = null;
+      list = [];
+      box.classList.remove("lb-wall", "lb-plain");
+      glow.removeAttribute("src");
+      about.textContent = "";
+      if (!back && history.state && history.state.pic) history.back();
+      back = null;
+      if (!el || !el.isConnected) return;
+      var a = el.querySelector("a"), r = el.getBoundingClientRect(), top = $(".top");
+      if (a) a.focus({ preventScroll: true });
+      if (el !== w.here && (r.top < (top ? top.offsetHeight : 0) || r.bottom > window.innerHeight)) el.scrollIntoView({ block: "center", behavior: "instant" });
     }
 
     document.addEventListener("click", function (e) {
@@ -1101,6 +1232,7 @@
 
     box.addEventListener("close", function () {
       stage.textContent = "";
+      if (wall) return closeWall();
       // 翻到别的图了：关上以后停在那一张那里，焦点也在它上面。
       var a = list[at];
       if (a && a.isConnected) {
@@ -1110,7 +1242,16 @@
       list = [];
     });
     box.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-lb]"), k = b && b.getAttribute("data-lb");
+      var b = e.target.closest("[data-lb]"), k = b && b.getAttribute("data-lb"), one = wall && e.target.closest("[data-lb-pic]");
+      if (one) { // 这层楼别的图：墙上有的翻过去，没有的（自己发过两次的）就在这里看
+        var id = one.getAttribute("data-lb-pic"), n = list.findIndex(function (it) { return it.pic === id; });
+        if (n >= 0) return showWall(n);
+        away = true;
+        draw(wall.url(one.getAttribute("data-full")), list[at].title);
+        glow.src = one.querySelector("img").src;
+        ends();
+        return tell(list[at], id);
+      }
       if (k === "prev") show(at - 1);
       else if (k === "next") show(at + 1);
       else if (k === "close") box.close();
@@ -1121,13 +1262,17 @@
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         if (list.length > 1) show(at + (e.key === "ArrowLeft" ? -1 : 1));
       } else if (e.key === "+" || e.key === "=" || e.key === "-") {
-        zoom(z * (e.key === "-" ? 1 / 1.5 : 1.5), window.innerWidth / 2, window.innerHeight / 2);
+        var r = stage.getBoundingClientRect();
+        zoom(z * (e.key === "-" ? 1 / 1.5 : 1.5), r.left + r.width / 2, r.top + r.height / 2);
+      } else if (wall && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+        side.scrollTop += e.key === "ArrowUp" ? -60 : 60;
       } else if (!/^(Arrow|Page)|^(Home|End)$/.test(e.key)) {
         return;
       }
       e.preventDefault(); // 后面的页面别跟着滚
     });
     box.addEventListener("wheel", function (e) {
+      if (wall && side.contains(e.target)) return; // 旁边那一栏自己滚
       e.preventDefault();
       if (img && img.isConnected) zoom(z * Math.exp(-(e.deltaMode ? e.deltaY * 30 : e.deltaY) * 0.0022), e.clientX, e.clientY);
     }, { passive: false });
@@ -1182,7 +1327,11 @@
       if (!on) return;
       moved = true; // 点在图片上，不关
       var now = Date.now();
-      if (now - lastTap < 320) { zoom(z > 1 ? 1 : 2.5, e.clientX, e.clientY); lastTap = 0; } else lastTap = now;
+      clearTimeout(tap);
+      if (now - lastTap < 320) { zoom(z > 1 ? 1 : 2.5, e.clientX, e.clientY); lastTap = 0; return; }
+      lastTap = now;
+      // 手机上字压在图上：点一下只看图，再点一下字回来
+      if (wall && z === 1 && window.matchMedia("(max-width: 700px)").matches) tap = setTimeout(function () { box.classList.toggle("lb-plain"); }, 330);
     }
     stage.addEventListener("pointerup", end);
     stage.addEventListener("pointercancel", end);
@@ -3031,6 +3180,7 @@
         p.t.classList.toggle("big", h === 2 && w === 2);
         p.t.firstElementChild.firstElementChild.style.backgroundColor = p.t.getAttribute("data-tone");
       };
+      var said = {};
       for (i = 0; i < m; i += best[i].c.k, band++) {
         var b = best[i], row = band * 2 + 1, col = 1, groups = [];
         ["big", "wide", "mix", "tall", "pair"].forEach(function (name) {
@@ -3052,6 +3202,11 @@
           col += KIND[g][0];
         });
       }
+      ts.forEach(function (t) { // 同一层楼有两张大的，标题只写一次
+        var big = t.classList.contains("big"), post = t.getAttribute("data-post");
+        t.classList.toggle("again", big && !!said[post]);
+        if (big) said[post] = true;
+      });
     }
     function layout() {
       n = num("--n") || 3;
@@ -3086,9 +3241,9 @@
       var doc = new DOMParser().parseFromString(html, "text/html");
       var fresh = [], grids = [];
       list(doc, ".pics-day").forEach(function (g) {
-        var ts = list(g, ".pic"), prev = box.lastElementChild, day = g.getAttribute("data-from");
-        if (prev && day && day === g.getAttribute("data-to") && day === prev.getAttribute("data-to")) {
-          list(g, ".pics-body").forEach(function (b) { prev.appendChild(document.adoptNode(b)); }); // 还是上一批最后那天，接着放
+        var ts = list(g, ".pic"), prev = box.lastElementChild, day = g.getAttribute("data-from"), to = g.getAttribute("data-to");
+        if (prev && day && to === prev.getAttribute("data-to") && (day === to || day === prev.getAttribute("data-from"))) {
+          list(g, ".pics-body").forEach(function (b) { prev.appendChild(document.adoptNode(b)); }); // 还是上一批最后那一段，接着放
         } else box.appendChild(document.adoptNode(g));
         fresh = fresh.concat(ts);
         ts.forEach(function (t) { if (grids.indexOf(t.parentNode) < 0) grids.push(t.parentNode); });
@@ -3099,9 +3254,14 @@
       if (window.htmx) fresh.forEach(function (t) { window.htmx.process(t); });
       return fresh;
     }
-    function next() {
+    // waits 是看大图时翻到头了，等着这一批的。
+    var waits = [];
+    var told = function () { waits.splice(0).forEach(function (f) { f(); }); };
+    function next(then) {
       var a = more.querySelector("a");
-      if (!a || busy) return;
+      if (then) waits.push(then);
+      if (!a) return told();
+      if (busy) return;
       busy = true;
       left--;
       a.setAttribute("aria-busy", "true");
@@ -3113,13 +3273,86 @@
         busy = false;
         end.unobserve(more); // 还在屏幕附近的话，重新看一次才会再叫
         end.observe(more);
+        told();
       }).catch(function () {
         busy = false;
         left = 0; // 断网了：留着按钮，点一下整页打开
         a.removeAttribute("aria-busy");
         a.setAttribute("data-plain", "");
+        told();
       });
     }
+
+    // 点图先看大图，接着翻的是墙上的下一张；盖着"+56"的那张，接着翻的是那个帖子里更早的。
+    var item = function (t) {
+      var text = function (sel) { var el = t.querySelector(sel); return el ? el.textContent.trim().replace(/\s+/g, " ") : ""; };
+      var who = text(".pic-by").split(" · ");
+      return { el: t, pic: t.getAttribute("data-pic"), post: t.getAttribute("data-post"), src: url(t.getAttribute("data-full")), thumb: url(pic(t).getAttribute("data-src")), title: text(".pic-title"), by: who.length > 1 ? who[0] : "" }; // 个人星图的图块上只写了时间
+    };
+    var whole = function () {
+      return {
+        url: url,
+        items: function () { return tiles().map(item); },
+        more: function () { var a = more.querySelector("a"); return !!a && !a.hasAttribute("data-plain"); },
+        load: next
+      };
+    };
+    var chain = function (t) {
+      var got = [item(t)], link = t.getAttribute("data-rest"), first = got[0].pic;
+      return {
+        url: url,
+        origin: t,
+        total: 1 + parseInt(t.getAttribute("data-rest-n"), 10),
+        items: function () { return got; },
+        more: function () { return !!link; },
+        load: function (then) {
+          fetch(site(link) + "&part=1", { credentials: "same-origin" }).then(function (r) {
+            if (!r.ok) throw new Error(r.status);
+            return r.text();
+          }).then(function (html) {
+            var doc = new DOMParser().parseFromString(html, "text/html"), a = doc.querySelector("#pics-more a");
+            var fresh = list(doc, ".pic").map(item), i = first ? fresh.findIndex(function (it) { return it.pic === first; }) : -1;
+            first = "";
+            got = got.concat(fresh.slice(i + 1));
+            link = a ? a.getAttribute("href").slice(site("").length) : "";
+          }).catch(function () { link = ""; }).then(then);
+        }
+      };
+    };
+    var open = function (t, quiet) {
+      if (quiet || !t.getAttribute("data-rest")) return bigWall(whole(), tiles().indexOf(t), "", quiet);
+      bigWall(chain(t), 0, t.getAttribute("data-pic"));
+    };
+    box.addEventListener("click", function (e) {
+      var a = e.target.closest(".pic-a");
+      if (!a || !bigWall || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      open(a.parentNode);
+    });
+    // 从帖子里退回来、按前进：大图还开着
+    var reopen = function (state) {
+      if (!state || !state.pic || !bigWall || $("#lightbox").open) return;
+      var t = tiles().filter(function (t) { return t.getAttribute("data-pic") === state.pic; })[0];
+      if (t) return open(t, true);
+      // 开着大图时刷新，那张又在后面几批里：当成没开着，不然再点开别的，按后退关不掉
+      history.replaceState(null, "");
+      if ("scrollRestoration" in history) history.scrollRestoration = "auto";
+    };
+    window.addEventListener("popstate", function (e) { reopen(e.state); });
+
+    // 个人星图上面的时间线：那个月已经在下面了就滚过去，不在的才重新打开
+    var line = $("#wall");
+    if (line) line.addEventListener("click", function (e) {
+      var a = e.target.closest("[data-month]"), m = a && a.getAttribute("data-month");
+      if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      var day = list(box, ".pics-day").filter(function (d) { return d.getAttribute("data-to") <= m && m <= d.getAttribute("data-from"); })[0];
+      if (!day) return;
+      e.preventDefault();
+      day.querySelector(".pics-date").scrollIntoView({ block: "start" });
+    });
+    // 按版块看的那一排在手机上左右滑，正看着的那个滚到看得见的地方
+    var on = $(".pics-row a.on");
+    if (on && on.offsetLeft + on.offsetWidth > on.parentNode.clientWidth) on.parentNode.scrollLeft = on.offsetLeft - 60; // 选中的在右边看不见时才滑过去
     more.addEventListener("click", function (e) {
       var a = e.target.closest("a");
       if (!a || a.hasAttribute("data-plain") || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -3171,6 +3404,7 @@
     }
     watch(tiles());
     end.observe(more);
+    reopen(history.state);
     if (window.ResizeObserver) new ResizeObserver(function () { if (box.querySelector(".pics") && num("--n") !== n) layout(); }).observe(box);
   })();
 

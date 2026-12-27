@@ -185,6 +185,11 @@ func DmOpen(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldDmOpen, v))
 }
 
+// PicsHidden applies equality check predicate on the "pics_hidden" field. It's identical to PicsHiddenEQ.
+func PicsHidden(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldPicsHidden, v))
+}
+
 // NoticeMail applies equality check predicate on the "notice_mail" field. It's identical to NoticeMailEQ.
 func NoticeMail(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldNoticeMail, v))
@@ -1543,6 +1548,16 @@ func DmOpenEQ(v bool) predicate.User {
 // DmOpenNEQ applies the NEQ predicate on the "dm_open" field.
 func DmOpenNEQ(v bool) predicate.User {
 	return predicate.User(sql.FieldNEQ(FieldDmOpen, v))
+}
+
+// PicsHiddenEQ applies the EQ predicate on the "pics_hidden" field.
+func PicsHiddenEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldPicsHidden, v))
+}
+
+// PicsHiddenNEQ applies the NEQ predicate on the "pics_hidden" field.
+func PicsHiddenNEQ(v bool) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldPicsHidden, v))
 }
 
 // NoticeMailEQ applies the EQ predicate on the "notice_mail" field.

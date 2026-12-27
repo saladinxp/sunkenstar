@@ -427,6 +427,20 @@ func (_c *UserCreate) SetNillableDmOpen(v *bool) *UserCreate {
 	return _c
 }
 
+// SetPicsHidden sets the "pics_hidden" field.
+func (_c *UserCreate) SetPicsHidden(v bool) *UserCreate {
+	_c.mutation.SetPicsHidden(v)
+	return _c
+}
+
+// SetNillablePicsHidden sets the "pics_hidden" field if the given value is not nil.
+func (_c *UserCreate) SetNillablePicsHidden(v *bool) *UserCreate {
+	if v != nil {
+		_c.SetPicsHidden(*v)
+	}
+	return _c
+}
+
 // SetNoticeMail sets the "notice_mail" field.
 func (_c *UserCreate) SetNoticeMail(v bool) *UserCreate {
 	_c.mutation.SetNoticeMail(v)
@@ -1454,6 +1468,10 @@ func (_c *UserCreate) defaults() {
 		v := user.DefaultDmOpen
 		_c.mutation.SetDmOpen(v)
 	}
+	if _, ok := _c.mutation.PicsHidden(); !ok {
+		v := user.DefaultPicsHidden
+		_c.mutation.SetPicsHidden(v)
+	}
 	if _, ok := _c.mutation.NoticeMail(); !ok {
 		v := user.DefaultNoticeMail
 		_c.mutation.SetNoticeMail(v)
@@ -1595,6 +1613,9 @@ func (_c *UserCreate) check() error {
 	}
 	if _, ok := _c.mutation.DmOpen(); !ok {
 		return &ValidationError{Name: "dm_open", err: errors.New(`ent: missing required field "User.dm_open"`)}
+	}
+	if _, ok := _c.mutation.PicsHidden(); !ok {
+		return &ValidationError{Name: "pics_hidden", err: errors.New(`ent: missing required field "User.pics_hidden"`)}
 	}
 	if _, ok := _c.mutation.NoticeMail(); !ok {
 		return &ValidationError{Name: "notice_mail", err: errors.New(`ent: missing required field "User.notice_mail"`)}
@@ -1753,6 +1774,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DmOpen(); ok {
 		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)
 		_node.DmOpen = value
+	}
+	if value, ok := _c.mutation.PicsHidden(); ok {
+		_spec.SetField(user.FieldPicsHidden, field.TypeBool, value)
+		_node.PicsHidden = value
 	}
 	if value, ok := _c.mutation.NoticeMail(); ok {
 		_spec.SetField(user.FieldNoticeMail, field.TypeBool, value)
@@ -3100,6 +3125,18 @@ func (u *UserUpsert) UpdateDmOpen() *UserUpsert {
 	return u
 }
 
+// SetPicsHidden sets the "pics_hidden" field.
+func (u *UserUpsert) SetPicsHidden(v bool) *UserUpsert {
+	u.Set(user.FieldPicsHidden, v)
+	return u
+}
+
+// UpdatePicsHidden sets the "pics_hidden" field to the value that was provided on create.
+func (u *UserUpsert) UpdatePicsHidden() *UserUpsert {
+	u.SetExcluded(user.FieldPicsHidden)
+	return u
+}
+
 // SetNoticeMail sets the "notice_mail" field.
 func (u *UserUpsert) SetNoticeMail(v bool) *UserUpsert {
 	u.Set(user.FieldNoticeMail, v)
@@ -3725,6 +3762,20 @@ func (u *UserUpsertOne) SetDmOpen(v bool) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateDmOpen() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateDmOpen()
+	})
+}
+
+// SetPicsHidden sets the "pics_hidden" field.
+func (u *UserUpsertOne) SetPicsHidden(v bool) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetPicsHidden(v)
+	})
+}
+
+// UpdatePicsHidden sets the "pics_hidden" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdatePicsHidden() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdatePicsHidden()
 	})
 }
 
@@ -4538,6 +4589,20 @@ func (u *UserUpsertBulk) SetDmOpen(v bool) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateDmOpen() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateDmOpen()
+	})
+}
+
+// SetPicsHidden sets the "pics_hidden" field.
+func (u *UserUpsertBulk) SetPicsHidden(v bool) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetPicsHidden(v)
+	})
+}
+
+// UpdatePicsHidden sets the "pics_hidden" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdatePicsHidden() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdatePicsHidden()
 	})
 }
 

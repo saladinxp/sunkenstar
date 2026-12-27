@@ -15,9 +15,13 @@ func (Pic) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int("post_id").Immutable(),
 		field.Int("n").NonNegative().Immutable(), // 这层楼的第几张，从 0 起
-		field.Int("total").Default(1),            // 这层楼一共几张
-		field.Text("src").Immutable(),            // 正文里写的地址
-		// state：0 还没做小图，1 能放，2 不能放（太小、太长、坏了、是别的网站的、和别处的重复）。
+		// 谁发的、在哪个主题、哪个版块：按人、按帖子、按版块看时用。移版、拆帖时跟着改；0 是老版本记的，还没补（见 FillPics）。
+		field.Int("author_id").Default(0),
+		field.Int("thread_id").Default(0),
+		field.Int("board_id").Default(0),
+		field.Int("total").Default(1), // 这层楼一共几张
+		field.Text("src").Immutable(), // 正文里写的地址
+		// state：0 还没做小图，1 能放，2 不能放（太小、太长、坏了、是别的网站的），3 和别处的一样，那张不在了就由它顶上。
 		field.Int("state").Default(0),
 		field.String("thumb").MaxLen(1024).Default(""),
 		field.String("big").MaxLen(1024).Default(""), // 大一号的，放在大格子里；原图不够大时是空的
@@ -43,5 +47,9 @@ func (Pic) Indexes() []ent.Index {
 		index.Fields("state", "post_id"),
 		index.Fields("state", "shuffle"),
 		index.Fields("hash"),
+		index.Fields("author_id", "state", "post_id"),
+		index.Fields("thread_id", "state", "post_id"),
+		index.Fields("board_id", "state", "post_id"),
+		index.Fields("board_id", "state", "shuffle"),
 	}
 }

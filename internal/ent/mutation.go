@@ -31285,6 +31285,12 @@ type PicMutation struct {
 	id            *int
 	n             *int
 	addn          *int
+	author_id     *int
+	addauthor_id  *int
+	thread_id     *int
+	addthread_id  *int
+	board_id      *int
+	addboard_id   *int
 	total         *int
 	addtotal      *int
 	src           *string
@@ -31498,6 +31504,174 @@ func (m *PicMutation) AddedN() (r int, exists bool) {
 func (m *PicMutation) ResetN() {
 	m.n = nil
 	m.addn = nil
+}
+
+// SetAuthorID sets the "author_id" field.
+func (m *PicMutation) SetAuthorID(i int) {
+	m.author_id = &i
+	m.addauthor_id = nil
+}
+
+// AuthorID returns the value of the "author_id" field in the mutation.
+func (m *PicMutation) AuthorID() (r int, exists bool) {
+	v := m.author_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAuthorID returns the old "author_id" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldAuthorID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAuthorID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAuthorID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAuthorID: %w", err)
+	}
+	return oldValue.AuthorID, nil
+}
+
+// AddAuthorID adds i to the "author_id" field.
+func (m *PicMutation) AddAuthorID(i int) {
+	if m.addauthor_id != nil {
+		*m.addauthor_id += i
+	} else {
+		m.addauthor_id = &i
+	}
+}
+
+// AddedAuthorID returns the value that was added to the "author_id" field in this mutation.
+func (m *PicMutation) AddedAuthorID() (r int, exists bool) {
+	v := m.addauthor_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAuthorID resets all changes to the "author_id" field.
+func (m *PicMutation) ResetAuthorID() {
+	m.author_id = nil
+	m.addauthor_id = nil
+}
+
+// SetThreadID sets the "thread_id" field.
+func (m *PicMutation) SetThreadID(i int) {
+	m.thread_id = &i
+	m.addthread_id = nil
+}
+
+// ThreadID returns the value of the "thread_id" field in the mutation.
+func (m *PicMutation) ThreadID() (r int, exists bool) {
+	v := m.thread_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldThreadID returns the old "thread_id" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldThreadID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldThreadID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldThreadID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldThreadID: %w", err)
+	}
+	return oldValue.ThreadID, nil
+}
+
+// AddThreadID adds i to the "thread_id" field.
+func (m *PicMutation) AddThreadID(i int) {
+	if m.addthread_id != nil {
+		*m.addthread_id += i
+	} else {
+		m.addthread_id = &i
+	}
+}
+
+// AddedThreadID returns the value that was added to the "thread_id" field in this mutation.
+func (m *PicMutation) AddedThreadID() (r int, exists bool) {
+	v := m.addthread_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetThreadID resets all changes to the "thread_id" field.
+func (m *PicMutation) ResetThreadID() {
+	m.thread_id = nil
+	m.addthread_id = nil
+}
+
+// SetBoardID sets the "board_id" field.
+func (m *PicMutation) SetBoardID(i int) {
+	m.board_id = &i
+	m.addboard_id = nil
+}
+
+// BoardID returns the value of the "board_id" field in the mutation.
+func (m *PicMutation) BoardID() (r int, exists bool) {
+	v := m.board_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBoardID returns the old "board_id" field's value of the Pic entity.
+// If the Pic object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PicMutation) OldBoardID(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBoardID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBoardID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBoardID: %w", err)
+	}
+	return oldValue.BoardID, nil
+}
+
+// AddBoardID adds i to the "board_id" field.
+func (m *PicMutation) AddBoardID(i int) {
+	if m.addboard_id != nil {
+		*m.addboard_id += i
+	} else {
+		m.addboard_id = &i
+	}
+}
+
+// AddedBoardID returns the value that was added to the "board_id" field in this mutation.
+func (m *PicMutation) AddedBoardID() (r int, exists bool) {
+	v := m.addboard_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBoardID resets all changes to the "board_id" field.
+func (m *PicMutation) ResetBoardID() {
+	m.board_id = nil
+	m.addboard_id = nil
 }
 
 // SetTotal sets the "total" field.
@@ -32093,12 +32267,21 @@ func (m *PicMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PicMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 17)
 	if m.post != nil {
 		fields = append(fields, pic.FieldPostID)
 	}
 	if m.n != nil {
 		fields = append(fields, pic.FieldN)
+	}
+	if m.author_id != nil {
+		fields = append(fields, pic.FieldAuthorID)
+	}
+	if m.thread_id != nil {
+		fields = append(fields, pic.FieldThreadID)
+	}
+	if m.board_id != nil {
+		fields = append(fields, pic.FieldBoardID)
 	}
 	if m.total != nil {
 		fields = append(fields, pic.FieldTotal)
@@ -32148,6 +32331,12 @@ func (m *PicMutation) Field(name string) (ent.Value, bool) {
 		return m.PostID()
 	case pic.FieldN:
 		return m.N()
+	case pic.FieldAuthorID:
+		return m.AuthorID()
+	case pic.FieldThreadID:
+		return m.ThreadID()
+	case pic.FieldBoardID:
+		return m.BoardID()
 	case pic.FieldTotal:
 		return m.Total()
 	case pic.FieldSrc:
@@ -32185,6 +32374,12 @@ func (m *PicMutation) OldField(ctx context.Context, name string) (ent.Value, err
 		return m.OldPostID(ctx)
 	case pic.FieldN:
 		return m.OldN(ctx)
+	case pic.FieldAuthorID:
+		return m.OldAuthorID(ctx)
+	case pic.FieldThreadID:
+		return m.OldThreadID(ctx)
+	case pic.FieldBoardID:
+		return m.OldBoardID(ctx)
 	case pic.FieldTotal:
 		return m.OldTotal(ctx)
 	case pic.FieldSrc:
@@ -32231,6 +32426,27 @@ func (m *PicMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetN(v)
+		return nil
+	case pic.FieldAuthorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAuthorID(v)
+		return nil
+	case pic.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetThreadID(v)
+		return nil
+	case pic.FieldBoardID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBoardID(v)
 		return nil
 	case pic.FieldTotal:
 		v, ok := value.(int)
@@ -32327,6 +32543,15 @@ func (m *PicMutation) AddedFields() []string {
 	if m.addn != nil {
 		fields = append(fields, pic.FieldN)
 	}
+	if m.addauthor_id != nil {
+		fields = append(fields, pic.FieldAuthorID)
+	}
+	if m.addthread_id != nil {
+		fields = append(fields, pic.FieldThreadID)
+	}
+	if m.addboard_id != nil {
+		fields = append(fields, pic.FieldBoardID)
+	}
 	if m.addtotal != nil {
 		fields = append(fields, pic.FieldTotal)
 	}
@@ -32352,6 +32577,12 @@ func (m *PicMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case pic.FieldN:
 		return m.AddedN()
+	case pic.FieldAuthorID:
+		return m.AddedAuthorID()
+	case pic.FieldThreadID:
+		return m.AddedThreadID()
+	case pic.FieldBoardID:
+		return m.AddedBoardID()
 	case pic.FieldTotal:
 		return m.AddedTotal()
 	case pic.FieldState:
@@ -32377,6 +32608,27 @@ func (m *PicMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddN(v)
+		return nil
+	case pic.FieldAuthorID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAuthorID(v)
+		return nil
+	case pic.FieldThreadID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddThreadID(v)
+		return nil
+	case pic.FieldBoardID:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBoardID(v)
 		return nil
 	case pic.FieldTotal:
 		v, ok := value.(int)
@@ -32445,6 +32697,15 @@ func (m *PicMutation) ResetField(name string) error {
 		return nil
 	case pic.FieldN:
 		m.ResetN()
+		return nil
+	case pic.FieldAuthorID:
+		m.ResetAuthorID()
+		return nil
+	case pic.FieldThreadID:
+		m.ResetThreadID()
+		return nil
+	case pic.FieldBoardID:
+		m.ResetBoardID()
 		return nil
 	case pic.FieldTotal:
 		m.ResetTotal()
@@ -57356,6 +57617,7 @@ type UserMutation struct {
 	addvip_stage               *int
 	vip_note                   *string
 	dm_open                    *bool
+	pics_hidden                *bool
 	notice_mail                *bool
 	digest_mail                *bool
 	webauthn_id                *string
@@ -58852,6 +59114,42 @@ func (m *UserMutation) OldDmOpen(ctx context.Context) (v bool, err error) {
 // ResetDmOpen resets all changes to the "dm_open" field.
 func (m *UserMutation) ResetDmOpen() {
 	m.dm_open = nil
+}
+
+// SetPicsHidden sets the "pics_hidden" field.
+func (m *UserMutation) SetPicsHidden(b bool) {
+	m.pics_hidden = &b
+}
+
+// PicsHidden returns the value of the "pics_hidden" field in the mutation.
+func (m *UserMutation) PicsHidden() (r bool, exists bool) {
+	v := m.pics_hidden
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPicsHidden returns the old "pics_hidden" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldPicsHidden(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPicsHidden is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPicsHidden requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPicsHidden: %w", err)
+	}
+	return oldValue.PicsHidden, nil
+}
+
+// ResetPicsHidden resets all changes to the "pics_hidden" field.
+func (m *UserMutation) ResetPicsHidden() {
+	m.pics_hidden = nil
 }
 
 // SetNoticeMail sets the "notice_mail" field.
@@ -62084,7 +62382,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 35)
+	fields := make([]string, 0, 36)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -62168,6 +62466,9 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.dm_open != nil {
 		fields = append(fields, user.FieldDmOpen)
+	}
+	if m.pics_hidden != nil {
+		fields = append(fields, user.FieldPicsHidden)
 	}
 	if m.notice_mail != nil {
 		fields = append(fields, user.FieldNoticeMail)
@@ -62254,6 +62555,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.VipNote()
 	case user.FieldDmOpen:
 		return m.DmOpen()
+	case user.FieldPicsHidden:
+		return m.PicsHidden()
 	case user.FieldNoticeMail:
 		return m.NoticeMail()
 	case user.FieldDigestMail:
@@ -62333,6 +62636,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldVipNote(ctx)
 	case user.FieldDmOpen:
 		return m.OldDmOpen(ctx)
+	case user.FieldPicsHidden:
+		return m.OldPicsHidden(ctx)
 	case user.FieldNoticeMail:
 		return m.OldNoticeMail(ctx)
 	case user.FieldDigestMail:
@@ -62551,6 +62856,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDmOpen(v)
+		return nil
+	case user.FieldPicsHidden:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPicsHidden(v)
 		return nil
 	case user.FieldNoticeMail:
 		v, ok := value.(bool)
@@ -62895,6 +63207,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldDmOpen:
 		m.ResetDmOpen()
+		return nil
+	case user.FieldPicsHidden:
+		m.ResetPicsHidden()
 		return nil
 	case user.FieldNoticeMail:
 		m.ResetNoticeMail()

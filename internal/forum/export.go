@@ -71,6 +71,7 @@ type exportAccount struct {
 	CheckinTotal  int        `json:"checkin_total"`
 	CheckinStreak int        `json:"checkin_streak"`
 	DMOpen        bool       `json:"dm_open"`
+	PicsHidden    bool       `json:"pics_hidden"` // 个人主页上的星图不给别人看
 	NoticeMail    bool       `json:"notice_mail"`
 	DigestMail    bool       `json:"digest_mail"`
 	HasPassword   bool       `json:"has_password"`
@@ -253,7 +254,7 @@ func (s *Service) ExportData(ctx context.Context, u *ent.User, w io.Writer, uplo
 	acc := exportAccount{
 		ID: u.ID, Username: u.Username, Email: u.Email, EmailVerified: u.EmailVerified, Role: string(u.Role),
 		Bio: u.Bio, Title: u.Title, Exp: u.Exp, Level: LevelOf(u.Exp).N, Coins: u.Coins, Frame: u.Frame, Avatar: u.Avatar,
-		CheckinTotal: u.CheckinTotal, CheckinStreak: u.CheckinStreak, DMOpen: u.DmOpen, NoticeMail: u.NoticeMail, DigestMail: WantsDigest(u), HasPassword: u.PasswordHash != "", VIPUntil: u.VipUntil,
+		CheckinTotal: u.CheckinTotal, CheckinStreak: u.CheckinStreak, DMOpen: u.DmOpen, PicsHidden: u.PicsHidden, NoticeMail: u.NoticeMail, DigestMail: WantsDigest(u), HasPassword: u.PasswordHash != "", VIPUntil: u.VipUntil,
 		CreatedAt: u.CreatedAt, ExportedAt: now,
 	}
 	if u.BanKind != nil {

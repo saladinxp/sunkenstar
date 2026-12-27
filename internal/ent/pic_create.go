@@ -35,6 +35,48 @@ func (_c *PicCreate) SetN(v int) *PicCreate {
 	return _c
 }
 
+// SetAuthorID sets the "author_id" field.
+func (_c *PicCreate) SetAuthorID(v int) *PicCreate {
+	_c.mutation.SetAuthorID(v)
+	return _c
+}
+
+// SetNillableAuthorID sets the "author_id" field if the given value is not nil.
+func (_c *PicCreate) SetNillableAuthorID(v *int) *PicCreate {
+	if v != nil {
+		_c.SetAuthorID(*v)
+	}
+	return _c
+}
+
+// SetThreadID sets the "thread_id" field.
+func (_c *PicCreate) SetThreadID(v int) *PicCreate {
+	_c.mutation.SetThreadID(v)
+	return _c
+}
+
+// SetNillableThreadID sets the "thread_id" field if the given value is not nil.
+func (_c *PicCreate) SetNillableThreadID(v *int) *PicCreate {
+	if v != nil {
+		_c.SetThreadID(*v)
+	}
+	return _c
+}
+
+// SetBoardID sets the "board_id" field.
+func (_c *PicCreate) SetBoardID(v int) *PicCreate {
+	_c.mutation.SetBoardID(v)
+	return _c
+}
+
+// SetNillableBoardID sets the "board_id" field if the given value is not nil.
+func (_c *PicCreate) SetNillableBoardID(v *int) *PicCreate {
+	if v != nil {
+		_c.SetBoardID(*v)
+	}
+	return _c
+}
+
 // SetTotal sets the "total" field.
 func (_c *PicCreate) SetTotal(v int) *PicCreate {
 	_c.mutation.SetTotal(v)
@@ -227,6 +269,18 @@ func (_c *PicCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *PicCreate) defaults() {
+	if _, ok := _c.mutation.AuthorID(); !ok {
+		v := pic.DefaultAuthorID
+		_c.mutation.SetAuthorID(v)
+	}
+	if _, ok := _c.mutation.ThreadID(); !ok {
+		v := pic.DefaultThreadID
+		_c.mutation.SetThreadID(v)
+	}
+	if _, ok := _c.mutation.BoardID(); !ok {
+		v := pic.DefaultBoardID
+		_c.mutation.SetBoardID(v)
+	}
 	if _, ok := _c.mutation.Total(); !ok {
 		v := pic.DefaultTotal
 		_c.mutation.SetTotal(v)
@@ -281,6 +335,15 @@ func (_c *PicCreate) check() error {
 		if err := pic.NValidator(v); err != nil {
 			return &ValidationError{Name: "n", err: fmt.Errorf(`ent: validator failed for field "Pic.n": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.AuthorID(); !ok {
+		return &ValidationError{Name: "author_id", err: errors.New(`ent: missing required field "Pic.author_id"`)}
+	}
+	if _, ok := _c.mutation.ThreadID(); !ok {
+		return &ValidationError{Name: "thread_id", err: errors.New(`ent: missing required field "Pic.thread_id"`)}
+	}
+	if _, ok := _c.mutation.BoardID(); !ok {
+		return &ValidationError{Name: "board_id", err: errors.New(`ent: missing required field "Pic.board_id"`)}
 	}
 	if _, ok := _c.mutation.Total(); !ok {
 		return &ValidationError{Name: "total", err: errors.New(`ent: missing required field "Pic.total"`)}
@@ -371,6 +434,18 @@ func (_c *PicCreate) createSpec() (*Pic, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.N(); ok {
 		_spec.SetField(pic.FieldN, field.TypeInt, value)
 		_node.N = value
+	}
+	if value, ok := _c.mutation.AuthorID(); ok {
+		_spec.SetField(pic.FieldAuthorID, field.TypeInt, value)
+		_node.AuthorID = value
+	}
+	if value, ok := _c.mutation.ThreadID(); ok {
+		_spec.SetField(pic.FieldThreadID, field.TypeInt, value)
+		_node.ThreadID = value
+	}
+	if value, ok := _c.mutation.BoardID(); ok {
+		_spec.SetField(pic.FieldBoardID, field.TypeInt, value)
+		_node.BoardID = value
 	}
 	if value, ok := _c.mutation.Total(); ok {
 		_spec.SetField(pic.FieldTotal, field.TypeInt, value)
@@ -488,6 +563,60 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetAuthorID sets the "author_id" field.
+func (u *PicUpsert) SetAuthorID(v int) *PicUpsert {
+	u.Set(pic.FieldAuthorID, v)
+	return u
+}
+
+// UpdateAuthorID sets the "author_id" field to the value that was provided on create.
+func (u *PicUpsert) UpdateAuthorID() *PicUpsert {
+	u.SetExcluded(pic.FieldAuthorID)
+	return u
+}
+
+// AddAuthorID adds v to the "author_id" field.
+func (u *PicUpsert) AddAuthorID(v int) *PicUpsert {
+	u.Add(pic.FieldAuthorID, v)
+	return u
+}
+
+// SetThreadID sets the "thread_id" field.
+func (u *PicUpsert) SetThreadID(v int) *PicUpsert {
+	u.Set(pic.FieldThreadID, v)
+	return u
+}
+
+// UpdateThreadID sets the "thread_id" field to the value that was provided on create.
+func (u *PicUpsert) UpdateThreadID() *PicUpsert {
+	u.SetExcluded(pic.FieldThreadID)
+	return u
+}
+
+// AddThreadID adds v to the "thread_id" field.
+func (u *PicUpsert) AddThreadID(v int) *PicUpsert {
+	u.Add(pic.FieldThreadID, v)
+	return u
+}
+
+// SetBoardID sets the "board_id" field.
+func (u *PicUpsert) SetBoardID(v int) *PicUpsert {
+	u.Set(pic.FieldBoardID, v)
+	return u
+}
+
+// UpdateBoardID sets the "board_id" field to the value that was provided on create.
+func (u *PicUpsert) UpdateBoardID() *PicUpsert {
+	u.SetExcluded(pic.FieldBoardID)
+	return u
+}
+
+// AddBoardID adds v to the "board_id" field.
+func (u *PicUpsert) AddBoardID(v int) *PicUpsert {
+	u.Add(pic.FieldBoardID, v)
+	return u
+}
 
 // SetTotal sets the "total" field.
 func (u *PicUpsert) SetTotal(v int) *PicUpsert {
@@ -676,6 +805,69 @@ func (u *PicUpsertOne) Update(set func(*PicUpsert)) *PicUpsertOne {
 		set(&PicUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetAuthorID sets the "author_id" field.
+func (u *PicUpsertOne) SetAuthorID(v int) *PicUpsertOne {
+	return u.Update(func(s *PicUpsert) {
+		s.SetAuthorID(v)
+	})
+}
+
+// AddAuthorID adds v to the "author_id" field.
+func (u *PicUpsertOne) AddAuthorID(v int) *PicUpsertOne {
+	return u.Update(func(s *PicUpsert) {
+		s.AddAuthorID(v)
+	})
+}
+
+// UpdateAuthorID sets the "author_id" field to the value that was provided on create.
+func (u *PicUpsertOne) UpdateAuthorID() *PicUpsertOne {
+	return u.Update(func(s *PicUpsert) {
+		s.UpdateAuthorID()
+	})
+}
+
+// SetThreadID sets the "thread_id" field.
+func (u *PicUpsertOne) SetThreadID(v int) *PicUpsertOne {
+	return u.Update(func(s *PicUpsert) {
+		s.SetThreadID(v)
+	})
+}
+
+// AddThreadID adds v to the "thread_id" field.
+func (u *PicUpsertOne) AddThreadID(v int) *PicUpsertOne {
+	return u.Update(func(s *PicUpsert) {
+		s.AddThreadID(v)
+	})
+}
+
+// UpdateThreadID sets the "thread_id" field to the value that was provided on create.
+func (u *PicUpsertOne) UpdateThreadID() *PicUpsertOne {
+	return u.Update(func(s *PicUpsert) {
+		s.UpdateThreadID()
+	})
+}
+
+// SetBoardID sets the "board_id" field.
+func (u *PicUpsertOne) SetBoardID(v int) *PicUpsertOne {
+	return u.Update(func(s *PicUpsert) {
+		s.SetBoardID(v)
+	})
+}
+
+// AddBoardID adds v to the "board_id" field.
+func (u *PicUpsertOne) AddBoardID(v int) *PicUpsertOne {
+	return u.Update(func(s *PicUpsert) {
+		s.AddBoardID(v)
+	})
+}
+
+// UpdateBoardID sets the "board_id" field to the value that was provided on create.
+func (u *PicUpsertOne) UpdateBoardID() *PicUpsertOne {
+	return u.Update(func(s *PicUpsert) {
+		s.UpdateBoardID()
+	})
 }
 
 // SetTotal sets the "total" field.
@@ -1053,6 +1245,69 @@ func (u *PicUpsertBulk) Update(set func(*PicUpsert)) *PicUpsertBulk {
 		set(&PicUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetAuthorID sets the "author_id" field.
+func (u *PicUpsertBulk) SetAuthorID(v int) *PicUpsertBulk {
+	return u.Update(func(s *PicUpsert) {
+		s.SetAuthorID(v)
+	})
+}
+
+// AddAuthorID adds v to the "author_id" field.
+func (u *PicUpsertBulk) AddAuthorID(v int) *PicUpsertBulk {
+	return u.Update(func(s *PicUpsert) {
+		s.AddAuthorID(v)
+	})
+}
+
+// UpdateAuthorID sets the "author_id" field to the value that was provided on create.
+func (u *PicUpsertBulk) UpdateAuthorID() *PicUpsertBulk {
+	return u.Update(func(s *PicUpsert) {
+		s.UpdateAuthorID()
+	})
+}
+
+// SetThreadID sets the "thread_id" field.
+func (u *PicUpsertBulk) SetThreadID(v int) *PicUpsertBulk {
+	return u.Update(func(s *PicUpsert) {
+		s.SetThreadID(v)
+	})
+}
+
+// AddThreadID adds v to the "thread_id" field.
+func (u *PicUpsertBulk) AddThreadID(v int) *PicUpsertBulk {
+	return u.Update(func(s *PicUpsert) {
+		s.AddThreadID(v)
+	})
+}
+
+// UpdateThreadID sets the "thread_id" field to the value that was provided on create.
+func (u *PicUpsertBulk) UpdateThreadID() *PicUpsertBulk {
+	return u.Update(func(s *PicUpsert) {
+		s.UpdateThreadID()
+	})
+}
+
+// SetBoardID sets the "board_id" field.
+func (u *PicUpsertBulk) SetBoardID(v int) *PicUpsertBulk {
+	return u.Update(func(s *PicUpsert) {
+		s.SetBoardID(v)
+	})
+}
+
+// AddBoardID adds v to the "board_id" field.
+func (u *PicUpsertBulk) AddBoardID(v int) *PicUpsertBulk {
+	return u.Update(func(s *PicUpsert) {
+		s.AddBoardID(v)
+	})
+}
+
+// UpdateBoardID sets the "board_id" field to the value that was provided on create.
+func (u *PicUpsertBulk) UpdateBoardID() *PicUpsertBulk {
+	return u.Update(func(s *PicUpsert) {
+		s.UpdateBoardID()
+	})
 }
 
 // SetTotal sets the "total" field.

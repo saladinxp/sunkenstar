@@ -22,6 +22,12 @@ type Pic struct {
 	PostID int `json:"post_id,omitempty"`
 	// N holds the value of the "n" field.
 	N int `json:"n,omitempty"`
+	// AuthorID holds the value of the "author_id" field.
+	AuthorID int `json:"author_id,omitempty"`
+	// ThreadID holds the value of the "thread_id" field.
+	ThreadID int `json:"thread_id,omitempty"`
+	// BoardID holds the value of the "board_id" field.
+	BoardID int `json:"board_id,omitempty"`
 	// Total holds the value of the "total" field.
 	Total int `json:"total,omitempty"`
 	// Src holds the value of the "src" field.
@@ -79,7 +85,7 @@ func (*Pic) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case pic.FieldMoving:
 			values[i] = new(sql.NullBool)
-		case pic.FieldID, pic.FieldPostID, pic.FieldN, pic.FieldTotal, pic.FieldState, pic.FieldWidth, pic.FieldHeight, pic.FieldShuffle:
+		case pic.FieldID, pic.FieldPostID, pic.FieldN, pic.FieldAuthorID, pic.FieldThreadID, pic.FieldBoardID, pic.FieldTotal, pic.FieldState, pic.FieldWidth, pic.FieldHeight, pic.FieldShuffle:
 			values[i] = new(sql.NullInt64)
 		case pic.FieldSrc, pic.FieldThumb, pic.FieldBig, pic.FieldHash, pic.FieldTone:
 			values[i] = new(sql.NullString)
@@ -117,6 +123,24 @@ func (_m *Pic) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field n", values[i])
 			} else if value.Valid {
 				_m.N = int(value.Int64)
+			}
+		case pic.FieldAuthorID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field author_id", values[i])
+			} else if value.Valid {
+				_m.AuthorID = int(value.Int64)
+			}
+		case pic.FieldThreadID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field thread_id", values[i])
+			} else if value.Valid {
+				_m.ThreadID = int(value.Int64)
+			}
+		case pic.FieldBoardID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field board_id", values[i])
+			} else if value.Valid {
+				_m.BoardID = int(value.Int64)
 			}
 		case pic.FieldTotal:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -236,6 +260,15 @@ func (_m *Pic) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("n=")
 	builder.WriteString(fmt.Sprintf("%v", _m.N))
+	builder.WriteString(", ")
+	builder.WriteString("author_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AuthorID))
+	builder.WriteString(", ")
+	builder.WriteString("thread_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ThreadID))
+	builder.WriteString(", ")
+	builder.WriteString("board_id=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BoardID))
 	builder.WriteString(", ")
 	builder.WriteString("total=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Total))

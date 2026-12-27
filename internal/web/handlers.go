@@ -112,6 +112,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /top", s.top)
 	mux.HandleFunc("GET /random", s.random)
 	mux.HandleFunc("GET /pics", s.picsPage)
+	mux.HandleFunc("GET /p/{id}/pics", s.picSide)
 	mux.HandleFunc("POST /p/{id}/pics", s.requireUser(s.picsOff))
 	mux.HandleFunc("GET /u/{name}", s.userPage)
 	mux.HandleFunc("POST /u/{name}/role", s.requireAdmin(s.confirm("confirm.role", s.setRole)))
@@ -183,6 +184,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /settings/apps/{id}/delete", s.requireUser(s.grantDrop))
 	mux.HandleFunc("POST /settings/devices/others", s.requireUser(s.devicesOthers))
 	mux.HandleFunc("POST /settings/dm", s.requireUser(s.setDMOpen))
+	mux.HandleFunc("POST /settings/pics", s.requireUser(s.setPicsHidden))
 	mux.HandleFunc("POST /settings/notice", s.requireUser(s.setNoticeMail))
 	mux.HandleFunc("GET /mail/off/{token}", s.unsubPage)
 	mux.HandleFunc("POST /mail/off/{token}", s.unsubDo)
@@ -1250,6 +1252,10 @@ func (s *Server) userPage(w http.ResponseWriter, r *http.Request) {
 		s.handleErr(w, r, err)
 		return
 	}
+	if q := r.URL.Query(); q.Get("tab") == "pics" && q.Get("part") == "1" {
+		s.userWallPart(w, r, u)
+		return
+	}
 	d, err := s.userData(r, u)
 	if err != nil {
 		s.serverError(w, r, err)
@@ -1310,7 +1316,20 @@ func (s *Server) userData(r *http.Request, u *ent.User) (views.UserData, error) 
 		}
 		d.CanBlock = d.Blocking || !forum.CanModerate(u)
 	}
+	pics, err := s.userPics(ctx, u, self)
+	if err != nil {
+		return d, err
+	}
+	if d.PicCount = len(pics); tab == "pics" && d.PicCount == 0 {
+		tab = "" // 没有图，或者他不给别人看
+	}
 	switch tab {
+	case "pics":
+		d.Tab, d.Page = "pics", 1
+		if d.Wall, err = s.userWall(r, u, pics); err != nil {
+			return d, err
+		}
+		d.Wall.Own, d.Wall.Hidden = self, u.PicsHidden
 	case "following", "followers":
 		d.Tab = tab
 		if d.People, d.HasMore, err = s.svc.FollowList(ctx, u.ID, tab == "followers", d.Page); err != nil {

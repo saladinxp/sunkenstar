@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/modlog"
 	"sunkenstar/internal/ent/notification"
+	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/markdown"
@@ -287,7 +288,7 @@ func (s *Service) EditPostIn(ctx context.Context, actor *ent.User, postID int, i
 			if err := bindFiles(ctx, tx, p, actor.ID, now); err != nil {
 				return err
 			}
-			if err := s.savePics(ctx, tx, p.ID, body, false); err != nil {
+			if err := s.savePics(ctx, tx, p, t.BoardID, body, false); err != nil {
 				return err
 			}
 			// 改 1 楼时重新看是不是视频帖：加了视频就成了视频帖，删了就变回普通帖子。
@@ -636,6 +637,9 @@ func (s *Service) MoveThread(ctx context.Context, actor *ent.User, threadID, boa
 			return FormError{"board": "err.move_denied"}
 		}
 		if t, err = tx.Thread.UpdateOneID(t.ID).SetBoardID(to.ID).SetTag(movedTag(t, from, to)).SetUpdatedAt(t.UpdatedAt).Save(ctx); err != nil {
+			return err
+		}
+		if err := s.movePics(ctx, tx, t, pic.ThreadID(t.ID)); err != nil {
 			return err
 		}
 		if t.DeletedAt == nil {

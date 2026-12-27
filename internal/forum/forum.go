@@ -120,18 +120,19 @@ func (s *Service) Dialect() string { return s.dialect }
 type EventKind int
 
 const (
-	EventReply  EventKind = iota + 1 // 有人回帖：ThreadID、Floor、ActorID
-	EventNotify                      // 有人收到了新通知（或者通知更新成了未读）：Users
-	EventCover                       // 主题有了（或者换了）视频、图片，要去做列表里的封面：ThreadID
-	EventBadge                       // 有人拿到了新勋章（铃铛上的数字变了）：Users
-	EventCheck                       // 有新的帖子排着队等 AI 看（见 aicheck.go）
-	EventThread                      // 有新主题：ThreadID、ActorID
-	EventUser                        // 有人注册：Users
-	EventReport                      // 有新举报（人举报的，或者系统自动举报的）：ID 是举报的编号
-	EventHeld                        // 有帖子等审核：ID 是待审核的编号
-	EventPics                        // 楼层里有图要做星图的小图（见 pics.go）：ID 是楼层的编号
-	EventHook                        // 只给 Webhook 用的事（改帖、删帖、打赏……）：Name 是哪件（见 webhooks.go），别的看是什么事
-	EventDM                          // 有人收到或发出了新私信，或者在别处读了、删了对话（对话页要刷新、信封上的数字可能变了）：Users、ActorID（发私信的人）
+	EventReply    EventKind = iota + 1 // 有人回帖：ThreadID、Floor、ActorID
+	EventNotify                        // 有人收到了新通知（或者通知更新成了未读）：Users
+	EventCover                         // 主题有了（或者换了）视频、图片，要去做列表里的封面：ThreadID
+	EventBadge                         // 有人拿到了新勋章（铃铛上的数字变了）：Users
+	EventCheck                         // 有新的帖子排着队等 AI 看（见 aicheck.go）
+	EventThread                        // 有新主题：ThreadID、ActorID
+	EventUser                          // 有人注册：Users
+	EventReport                        // 有新举报（人举报的，或者系统自动举报的）：ID 是举报的编号
+	EventHeld                          // 有帖子等审核：ID 是待审核的编号
+	EventPics                          // 楼层里有图要做星图的小图（见 pics.go）：ID 是楼层的编号
+	EventPicsFree                      // 星图上有图不在了，别处一样的可以顶上（见 picsof.go）：Text 是小图的哈希，空格隔开
+	EventHook                          // 只给 Webhook 用的事（改帖、删帖、打赏……）：Name 是哪件（见 webhooks.go），别的看是什么事
+	EventDM                            // 有人收到或发出了新私信，或者在别处读了、删了对话（对话页要刷新、信封上的数字可能变了）：Users、ActorID（发私信的人）
 )
 
 // Event 是推给网页层的实时事件。
@@ -145,7 +146,7 @@ type Event struct {
 
 	Name string // EventHook：哪件事
 	N    int    // EventHook：打赏多少、升到几级、连续签到几天
-	Text string // EventHook：点的哪个表情
+	Text string // EventHook：点的哪个表情；EventPicsFree：小图的哈希
 }
 
 // emit 在事务提交成功以后发出事件：没提交的数据不能先让别人看到，回滚了也不该发。

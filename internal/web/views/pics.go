@@ -3,9 +3,13 @@ package views
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/a-h/templ"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
@@ -19,7 +23,34 @@ type PicsData struct {
 	Next *forum.PicAt // 下一批从哪开始，没有了是 nil
 	User *ent.User
 	Part bool // 只要图块（往下滑时脚本来取）
+	Mine bool // 个人主页上的：图块上不写是谁发的，也没有版主的"拿掉"
+
+	Board  *ent.Board // 只看这个版块的，看全部时是 nil
+	Boards []PicBoard // 有图的版块，图多的在前
 }
+
+// PicBoard 是星图上面那一排里的一个版块。
+type PicBoard struct {
+	*ent.Board
+	N int // 有几张图
+}
+
+// picsBoards 是那一排最多直接放几个，再多的收进"更多"。
+const picsBoards = 12
+
+// row 是直接放出来的版块和收起来的。正在看的那个总是放出来。
+func (d PicsData) row() (show, more []PicBoard) {
+	if len(d.Boards) <= picsBoards+1 { // 只多一个就不收了
+		return d.Boards, nil
+	}
+	show, more = slices.Clone(d.Boards[:picsBoards]), slices.Clone(d.Boards[picsBoards:])
+	if i := slices.IndexFunc(more, d.on); i >= 0 {
+		show, more = append(show, more[i]), slices.Delete(more, i, i+1)
+	}
+	return show, more
+}
+
+func (d PicsData) on(b PicBoard) bool { return d.Board != nil && d.Board.ID == b.ID }
 
 // picsDay 是一段至少几张：发图少的站一天只有一两张，挨着的几天合成一段，不然满页都是日期。
 const picsDay = 5
@@ -60,7 +91,8 @@ func NewPics(at forum.PicAt, items []forum.PicItem, next *forum.PicAt, loc *time
 	if n := len(d.Days); next != nil && n > 1 && len(d.Days[n-1].Items) < picsDay {
 		d.Days = d.Days[:n-1]
 		kept := d.Days[n-2].Items
-		d.Next = &forum.PicAt{Before: kept[len(kept)-1].PostID}
+		at.Before = kept[len(kept)-1].PostID
+		d.Next = &at
 	}
 	return d
 }
@@ -114,11 +146,49 @@ func (d PicDay) label(ctx context.Context) (big, sub, note string) {
 	return big, sub, note
 }
 
-func picsURL(at forum.PicAt) string {
-	if at.Mix {
-		return fmt.Sprintf("/pics?by=mix&at=%d&to=%d", at.At, at.To)
+// tabURL 是"最新""随手翻"的地址，选着的版块带过去。
+func (d PicsData) tabURL(mix bool) string { return picsURL(d.Board, mix) }
+
+// picsURL 是星图的地址，b 是 nil 时看全部版块。
+func picsURL(b *ent.Board, mix bool) string {
+	q := url.Values{}
+	if b != nil {
+		q.Set("b", b.Slug)
 	}
-	return fmt.Sprintf("/pics?before=%d", at.Before)
+	if mix {
+		q.Set("by", "mix")
+	}
+	if len(q) == 0 {
+		return "/pics"
+	}
+	return "/pics?" + q.Encode()
+}
+
+// nextURL 是下一批的地址，总带着参数（脚本在后面接 &part=1）。
+func (d PicsData) nextURL() string {
+	var pre string
+	switch {
+	case d.Next.Thread > 0:
+		pre = fmt.Sprintf("t=%d&", d.Next.Thread)
+	case d.Board != nil:
+		pre = "b=" + d.Board.Slug + "&"
+	}
+	if d.Next.Mix {
+		return fmt.Sprintf("/pics?%sby=mix&at=%d&to=%d", pre, d.Next.At, d.Next.To)
+	}
+	return fmt.Sprintf("/pics?%sbefore=%d", pre, d.Next.Before)
+}
+
+// restURL 是从图 it 起、往旧翻这个帖子的图。
+func restURL(it forum.PicItem) string {
+	return fmt.Sprintf("/pics?t=%d&before=%d", it.Post.ThreadID, it.PostID+1)
+}
+
+func restAttr(it forum.PicItem) templ.Attributes {
+	if it.Rest == 0 {
+		return nil
+	}
+	return templ.Attributes{"data-rest": restURL(it), "data-rest-n": itoa(it.Rest)}
 }
 
 func picsOffURL(postID int) string { return fmt.Sprintf("/p/%d/pics", postID) }

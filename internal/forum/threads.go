@@ -510,7 +510,7 @@ func (s *Service) createThread(ctx context.Context, author *ent.User, in ThreadI
 		if err != nil {
 			return err
 		}
-		if err := s.savePics(ctx, tx, p.ID, body, true); err != nil {
+		if err := s.savePics(ctx, tx, p, b.ID, body, true); err != nil {
 			return err
 		}
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {
@@ -733,7 +733,7 @@ func (s *Service) reply(ctx context.Context, author *ent.User, threadID int, bod
 		if p, err = c.Save(ctx); err != nil {
 			return err
 		}
-		if err := s.savePics(ctx, tx, p.ID, body, true); err != nil {
+		if err := s.savePics(ctx, tx, p, t.BoardID, body, true); err != nil {
 			return err
 		}
 		if err := saveRolls(ctx, tx, p.ID, rolls, now); err != nil {

@@ -1418,6 +1418,9 @@ var (
 	PicsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeInt, Increment: true},
 		{Name: "n", Type: field.TypeInt},
+		{Name: "author_id", Type: field.TypeInt, Default: 0},
+		{Name: "thread_id", Type: field.TypeInt, Default: 0},
+		{Name: "board_id", Type: field.TypeInt, Default: 0},
 		{Name: "total", Type: field.TypeInt, Default: 1},
 		{Name: "src", Type: field.TypeString, Size: 2147483647},
 		{Name: "state", Type: field.TypeInt, Default: 0},
@@ -1440,7 +1443,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "pics_posts_pics",
-				Columns:    []*schema.Column{PicsColumns[14]},
+				Columns:    []*schema.Column{PicsColumns[17]},
 				RefColumns: []*schema.Column{PostsColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -1449,22 +1452,42 @@ var (
 			{
 				Name:    "pic_post_id_n",
 				Unique:  true,
-				Columns: []*schema.Column{PicsColumns[14], PicsColumns[1]},
+				Columns: []*schema.Column{PicsColumns[17], PicsColumns[1]},
 			},
 			{
 				Name:    "pic_state_post_id",
 				Unique:  false,
-				Columns: []*schema.Column{PicsColumns[4], PicsColumns[14]},
+				Columns: []*schema.Column{PicsColumns[7], PicsColumns[17]},
 			},
 			{
 				Name:    "pic_state_shuffle",
 				Unique:  false,
-				Columns: []*schema.Column{PicsColumns[4], PicsColumns[12]},
+				Columns: []*schema.Column{PicsColumns[7], PicsColumns[15]},
 			},
 			{
 				Name:    "pic_hash",
 				Unique:  false,
-				Columns: []*schema.Column{PicsColumns[7]},
+				Columns: []*schema.Column{PicsColumns[10]},
+			},
+			{
+				Name:    "pic_author_id_state_post_id",
+				Unique:  false,
+				Columns: []*schema.Column{PicsColumns[2], PicsColumns[7], PicsColumns[17]},
+			},
+			{
+				Name:    "pic_thread_id_state_post_id",
+				Unique:  false,
+				Columns: []*schema.Column{PicsColumns[3], PicsColumns[7], PicsColumns[17]},
+			},
+			{
+				Name:    "pic_board_id_state_post_id",
+				Unique:  false,
+				Columns: []*schema.Column{PicsColumns[4], PicsColumns[7], PicsColumns[17]},
+			},
+			{
+				Name:    "pic_board_id_state_shuffle",
+				Unique:  false,
+				Columns: []*schema.Column{PicsColumns[4], PicsColumns[7], PicsColumns[15]},
 			},
 		},
 	}
@@ -2551,6 +2574,7 @@ var (
 		{Name: "vip_stage", Type: field.TypeInt, Default: 0},
 		{Name: "vip_note", Type: field.TypeString, Size: 10, Default: ""},
 		{Name: "dm_open", Type: field.TypeBool, Default: true},
+		{Name: "pics_hidden", Type: field.TypeBool, Default: false},
 		{Name: "notice_mail", Type: field.TypeBool, Default: true},
 		{Name: "digest_mail", Type: field.TypeBool, Nullable: true},
 		{Name: "webauthn_id", Type: field.TypeString, Unique: true, Nullable: true, Size: 64},
@@ -2568,12 +2592,12 @@ var (
 			{
 				Name:    "user_invite_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[33]},
+				Columns: []*schema.Column{UsersColumns[34]},
 			},
 			{
 				Name:    "user_mod_boards",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[32]},
+				Columns: []*schema.Column{UsersColumns[33]},
 			},
 			{
 				Name:    "user_created_at",

@@ -65,6 +65,21 @@ func N(v int) predicate.Pic {
 	return predicate.Pic(sql.FieldEQ(FieldN, v))
 }
 
+// AuthorID applies equality check predicate on the "author_id" field. It's identical to AuthorIDEQ.
+func AuthorID(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldEQ(FieldAuthorID, v))
+}
+
+// ThreadID applies equality check predicate on the "thread_id" field. It's identical to ThreadIDEQ.
+func ThreadID(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldEQ(FieldThreadID, v))
+}
+
+// BoardID applies equality check predicate on the "board_id" field. It's identical to BoardIDEQ.
+func BoardID(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldEQ(FieldBoardID, v))
+}
+
 // Total applies equality check predicate on the "total" field. It's identical to TotalEQ.
 func Total(v int) predicate.Pic {
 	return predicate.Pic(sql.FieldEQ(FieldTotal, v))
@@ -183,6 +198,126 @@ func NLT(v int) predicate.Pic {
 // NLTE applies the LTE predicate on the "n" field.
 func NLTE(v int) predicate.Pic {
 	return predicate.Pic(sql.FieldLTE(FieldN, v))
+}
+
+// AuthorIDEQ applies the EQ predicate on the "author_id" field.
+func AuthorIDEQ(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldEQ(FieldAuthorID, v))
+}
+
+// AuthorIDNEQ applies the NEQ predicate on the "author_id" field.
+func AuthorIDNEQ(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldNEQ(FieldAuthorID, v))
+}
+
+// AuthorIDIn applies the In predicate on the "author_id" field.
+func AuthorIDIn(vs ...int) predicate.Pic {
+	return predicate.Pic(sql.FieldIn(FieldAuthorID, vs...))
+}
+
+// AuthorIDNotIn applies the NotIn predicate on the "author_id" field.
+func AuthorIDNotIn(vs ...int) predicate.Pic {
+	return predicate.Pic(sql.FieldNotIn(FieldAuthorID, vs...))
+}
+
+// AuthorIDGT applies the GT predicate on the "author_id" field.
+func AuthorIDGT(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldGT(FieldAuthorID, v))
+}
+
+// AuthorIDGTE applies the GTE predicate on the "author_id" field.
+func AuthorIDGTE(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldGTE(FieldAuthorID, v))
+}
+
+// AuthorIDLT applies the LT predicate on the "author_id" field.
+func AuthorIDLT(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldLT(FieldAuthorID, v))
+}
+
+// AuthorIDLTE applies the LTE predicate on the "author_id" field.
+func AuthorIDLTE(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldLTE(FieldAuthorID, v))
+}
+
+// ThreadIDEQ applies the EQ predicate on the "thread_id" field.
+func ThreadIDEQ(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldEQ(FieldThreadID, v))
+}
+
+// ThreadIDNEQ applies the NEQ predicate on the "thread_id" field.
+func ThreadIDNEQ(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldNEQ(FieldThreadID, v))
+}
+
+// ThreadIDIn applies the In predicate on the "thread_id" field.
+func ThreadIDIn(vs ...int) predicate.Pic {
+	return predicate.Pic(sql.FieldIn(FieldThreadID, vs...))
+}
+
+// ThreadIDNotIn applies the NotIn predicate on the "thread_id" field.
+func ThreadIDNotIn(vs ...int) predicate.Pic {
+	return predicate.Pic(sql.FieldNotIn(FieldThreadID, vs...))
+}
+
+// ThreadIDGT applies the GT predicate on the "thread_id" field.
+func ThreadIDGT(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldGT(FieldThreadID, v))
+}
+
+// ThreadIDGTE applies the GTE predicate on the "thread_id" field.
+func ThreadIDGTE(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldGTE(FieldThreadID, v))
+}
+
+// ThreadIDLT applies the LT predicate on the "thread_id" field.
+func ThreadIDLT(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldLT(FieldThreadID, v))
+}
+
+// ThreadIDLTE applies the LTE predicate on the "thread_id" field.
+func ThreadIDLTE(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldLTE(FieldThreadID, v))
+}
+
+// BoardIDEQ applies the EQ predicate on the "board_id" field.
+func BoardIDEQ(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldEQ(FieldBoardID, v))
+}
+
+// BoardIDNEQ applies the NEQ predicate on the "board_id" field.
+func BoardIDNEQ(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldNEQ(FieldBoardID, v))
+}
+
+// BoardIDIn applies the In predicate on the "board_id" field.
+func BoardIDIn(vs ...int) predicate.Pic {
+	return predicate.Pic(sql.FieldIn(FieldBoardID, vs...))
+}
+
+// BoardIDNotIn applies the NotIn predicate on the "board_id" field.
+func BoardIDNotIn(vs ...int) predicate.Pic {
+	return predicate.Pic(sql.FieldNotIn(FieldBoardID, vs...))
+}
+
+// BoardIDGT applies the GT predicate on the "board_id" field.
+func BoardIDGT(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldGT(FieldBoardID, v))
+}
+
+// BoardIDGTE applies the GTE predicate on the "board_id" field.
+func BoardIDGTE(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldGTE(FieldBoardID, v))
+}
+
+// BoardIDLT applies the LT predicate on the "board_id" field.
+func BoardIDLT(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldLT(FieldBoardID, v))
+}
+
+// BoardIDLTE applies the LTE predicate on the "board_id" field.
+func BoardIDLTE(v int) predicate.Pic {
+	return predicate.Pic(sql.FieldLTE(FieldBoardID, v))
 }
 
 // TotalEQ applies the EQ predicate on the "total" field.

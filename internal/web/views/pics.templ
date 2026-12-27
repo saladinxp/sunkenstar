@@ -6,7 +6,7 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// PicsPage 是星图：各个帖子里的图按天分段，有大有小拼在一起，点了去那层楼。整页的底另外画（Page.Sky）。
+// PicsPage 是星图：各个帖子里的图按天分段，有大有小拼在一起，点了先看大图（没有脚本时直接去那层楼）。整页的底另外画（Page.Sky）。
 // 有脚本时由 app.js 的星图那段拼满、往下滑时一块块升上来、接着取下一批；没有脚本时用 CSS 网格，点"再看一些"翻页。
 templ PicsPage(p Page, d PicsData) {
 	@Layout(p) {
@@ -14,14 +14,28 @@ templ PicsPage(p Page, d PicsData) {
 			<header class="pics-head">
 				<span class="pics-chart" aria-hidden="true"></span>
 				<h1>{ i18n.T(ctx, "pics.title") }</h1>
-				<p class="pics-lead">{ i18n.T(ctx, "pics.lead") }</p>
+				if d.Board == nil {
+					<p class="pics-lead">{ i18n.T(ctx, "pics.lead") }</p>
+				} else {
+					<p class="pics-lead">
+						{ i18n.T(ctx, "pics.lead_board", d.Board.Name) }
+						<a href={ templ.SafeURL(boardURL(d.Board.Slug)) }>{ i18n.T(ctx, "pics.to_board") } →</a>
+					</p>
+				}
 				<nav class="pics-tabs" aria-label={ i18n.T(ctx, "pics.title") }>
-					<a href="/pics" class={ templ.KV("on", !d.At.Mix) } { currentAttr(!d.At.Mix)... }>{ i18n.T(ctx, "pics.new") }</a>
-					<a href="/pics?by=mix" class={ templ.KV("on", d.At.Mix) } { currentAttr(d.At.Mix)... } title={ i18n.T(ctx, "pics.mix_tip") }>{ i18n.T(ctx, "pics.mix") }</a>
+					<a href={ templ.SafeURL(d.tabURL(false)) } class={ templ.KV("on", !d.At.Mix) } { currentAttr(!d.At.Mix)... }>{ i18n.T(ctx, "pics.new") }</a>
+					<a href={ templ.SafeURL(d.tabURL(true)) } class={ templ.KV("on", d.At.Mix) } { currentAttr(d.At.Mix)... } title={ i18n.T(ctx, "pics.mix_tip") }>{ i18n.T(ctx, "pics.mix") }</a>
 				</nav>
+				@picsRow(d)
 			</header>
 			if len(d.Days) == 0 && d.Next == nil {
-				<p class="pics-none">{ i18n.T(ctx, "pics.empty") }</p>
+				<p class="pics-none">
+					if d.Board == nil {
+						{ i18n.T(ctx, "pics.empty") }
+					} else {
+						{ i18n.T(ctx, "pics.empty_board") }
+					}
+				</p>
 			} else {
 				<div class={ "pics-days", templ.KV("pics-mix", d.At.Mix) } id="pics">
 					@picDays(d)
@@ -30,6 +44,37 @@ templ PicsPage(p Page, d PicsData) {
 			}
 		</div>
 	}
+}
+
+// picsRow 是按版块看的那一排。只有一个版块有图时不用选。
+templ picsRow(d PicsData) {
+	if len(d.Boards) > 1 || d.Board != nil {
+		{{ show, more := d.row() }}
+		<nav class="pics-row" aria-label={ i18n.T(ctx, "pics.by_board") }>
+			<a href={ templ.SafeURL(picsURL(nil, d.At.Mix)) } class={ templ.KV("on", d.Board == nil) } { currentAttr(d.Board == nil)... }>{ i18n.T(ctx, "pics.all") }</a>
+			for _, b := range show {
+				@picsBoard(d, b)
+			}
+			if len(more) > 0 {
+				<details class="pics-rest">
+					<summary>{ i18n.T(ctx, "pics.more_boards") }</summary>
+					<div>
+						for _, b := range more {
+							@picsBoard(d, b)
+						}
+					</div>
+				</details>
+			}
+		</nav>
+	}
+}
+
+templ picsBoard(d PicsData, b PicBoard) {
+	<a href={ templ.SafeURL(picsURL(b.Board, d.At.Mix)) } class={ templ.KV("on", d.on(b)) } { currentAttr(d.on(b))... }>
+		@boardIcon(b.Board)
+		{ b.Name }
+		<span class="num">{ fmtNum(ctx, b.N) }</span>
+	</a>
 }
 
 // PicsPart 是往下滑时脚本取的下一批。
@@ -75,24 +120,27 @@ templ picGrid(d PicsData, g PicDay) {
 templ picsMore(d PicsData) {
 	<p class="pics-more" id="pics-more">
 		if d.Next != nil {
-			<a href={ picsURL(*d.Next) } rel="nofollow">{ i18n.T(ctx, "pics.more") }</a>
+			<a href={ templ.SafeURL(d.nextURL()) } rel="nofollow">{ i18n.T(ctx, "pics.more") }</a>
 		} else {
 			<span class="pics-end">{ i18n.T(ctx, "pics.end") }</span>
 		}
 	</p>
 }
 
-// picCard 是一块图。图片的地址写在 data-src 里，快滑到时脚本才放进 src。
+// picCard 是一块图。图片的地址写在 data-src 里，快滑到时脚本才放进 src；data-full 是原图，点开看大图时用。
+// 一个帖子的图太多、这一批放不下时，最后一张盖着"+56"，点开在大图里从它往旧翻（data-rest）。
 templ picCard(d PicsData, it forum.PicItem) {
 	{{ t := it.Post.Edges.Thread }}
-	<article class={ "pic", templ.KV("pic-tall", it.Height*10 > it.Width*11) } role="listitem" data-post={ itoa(it.PostID) } data-tone={ it.Tone }>
+	<article class={ "pic", templ.KV("pic-tall", it.Height*10 > it.Width*11) } role="listitem" data-pic={ itoa(it.ID) } data-post={ itoa(it.PostID) } data-tone={ it.Tone } data-full={ it.Src } { restAttr(it)... }>
 		<a class="pic-a" href={ floorURL(t.ID, it.Post.Floor) }>
 			<span class="pic-frame">
 				<img class="pic-img" data-src={ it.Thumb } data-big={ it.Big } width={ itoa(it.Width) } height={ itoa(it.Height) } alt="" decoding="async"/>
 				if !d.Part {
 					<noscript><img class="pic-img" src={ it.Thumb } width={ itoa(it.Width) } height={ itoa(it.Height) } alt="" loading="lazy" decoding="async"/></noscript>
 				}
-				if it.Moving {
+				if it.Rest > 0 {
+					<span class="pic-rest"><b>{ "+" + fmtNum(ctx, it.Rest) }</b>{ i18n.T(ctx, "pics.rest") }</span>
+				} else if it.Moving {
 					<span class="v-dur pic-tag">GIF</span>
 				} else if it.Total > 1 {
 					<span class="v-dur v-dur-pics pic-tag" title={ i18n.T(ctx, "pics.total", it.Total) }>
@@ -103,10 +151,15 @@ templ picCard(d PicsData, it forum.PicItem) {
 			</span>
 			<span class="pic-cap">
 				<span class="pic-title">{ t.Title }</span>
-				<span class="pic-by">{ userName(ctx, it.Post.Edges.Author) } · { i18n.RelTime(ctx, it.Post.CreatedAt) }</span>
+				<span class="pic-by">
+					if !d.Mine {
+						{ userName(ctx, it.Post.Edges.Author) } ·
+					}
+					{ i18n.RelTime(ctx, it.Post.CreatedAt) }
+				</span>
 			</span>
 		</a>
-		if forum.CanModerateThread(d.User, t) {
+		if !d.Mine && forum.CanModerateThread(d.User, t) {
 			<form class="pic-off" method="post" action={ picsOffURL(it.PostID) } hx-post={ picsOffURL(it.PostID) } hx-swap="none">
 				<input type="hidden" name="off" value="1"/>
 				<input type="hidden" name="from" value="pics"/>

@@ -28,6 +28,69 @@ func (_u *PicUpdate) Where(ps ...predicate.Pic) *PicUpdate {
 	return _u
 }
 
+// SetAuthorID sets the "author_id" field.
+func (_u *PicUpdate) SetAuthorID(v int) *PicUpdate {
+	_u.mutation.ResetAuthorID()
+	_u.mutation.SetAuthorID(v)
+	return _u
+}
+
+// SetNillableAuthorID sets the "author_id" field if the given value is not nil.
+func (_u *PicUpdate) SetNillableAuthorID(v *int) *PicUpdate {
+	if v != nil {
+		_u.SetAuthorID(*v)
+	}
+	return _u
+}
+
+// AddAuthorID adds value to the "author_id" field.
+func (_u *PicUpdate) AddAuthorID(v int) *PicUpdate {
+	_u.mutation.AddAuthorID(v)
+	return _u
+}
+
+// SetThreadID sets the "thread_id" field.
+func (_u *PicUpdate) SetThreadID(v int) *PicUpdate {
+	_u.mutation.ResetThreadID()
+	_u.mutation.SetThreadID(v)
+	return _u
+}
+
+// SetNillableThreadID sets the "thread_id" field if the given value is not nil.
+func (_u *PicUpdate) SetNillableThreadID(v *int) *PicUpdate {
+	if v != nil {
+		_u.SetThreadID(*v)
+	}
+	return _u
+}
+
+// AddThreadID adds value to the "thread_id" field.
+func (_u *PicUpdate) AddThreadID(v int) *PicUpdate {
+	_u.mutation.AddThreadID(v)
+	return _u
+}
+
+// SetBoardID sets the "board_id" field.
+func (_u *PicUpdate) SetBoardID(v int) *PicUpdate {
+	_u.mutation.ResetBoardID()
+	_u.mutation.SetBoardID(v)
+	return _u
+}
+
+// SetNillableBoardID sets the "board_id" field if the given value is not nil.
+func (_u *PicUpdate) SetNillableBoardID(v *int) *PicUpdate {
+	if v != nil {
+		_u.SetBoardID(*v)
+	}
+	return _u
+}
+
+// AddBoardID adds value to the "board_id" field.
+func (_u *PicUpdate) AddBoardID(v int) *PicUpdate {
+	_u.mutation.AddBoardID(v)
+	return _u
+}
+
 // SetTotal sets the "total" field.
 func (_u *PicUpdate) SetTotal(v int) *PicUpdate {
 	_u.mutation.ResetTotal()
@@ -260,6 +323,24 @@ func (_u *PicUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.AuthorID(); ok {
+		_spec.SetField(pic.FieldAuthorID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedAuthorID(); ok {
+		_spec.AddField(pic.FieldAuthorID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ThreadID(); ok {
+		_spec.SetField(pic.FieldThreadID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedThreadID(); ok {
+		_spec.AddField(pic.FieldThreadID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.BoardID(); ok {
+		_spec.SetField(pic.FieldBoardID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBoardID(); ok {
+		_spec.AddField(pic.FieldBoardID, field.TypeInt, value)
+	}
 	if value, ok := _u.mutation.Total(); ok {
 		_spec.SetField(pic.FieldTotal, field.TypeInt, value)
 	}
@@ -319,6 +400,69 @@ type PicUpdateOne struct {
 	hooks     []Hook
 	mutation  *PicMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetAuthorID sets the "author_id" field.
+func (_u *PicUpdateOne) SetAuthorID(v int) *PicUpdateOne {
+	_u.mutation.ResetAuthorID()
+	_u.mutation.SetAuthorID(v)
+	return _u
+}
+
+// SetNillableAuthorID sets the "author_id" field if the given value is not nil.
+func (_u *PicUpdateOne) SetNillableAuthorID(v *int) *PicUpdateOne {
+	if v != nil {
+		_u.SetAuthorID(*v)
+	}
+	return _u
+}
+
+// AddAuthorID adds value to the "author_id" field.
+func (_u *PicUpdateOne) AddAuthorID(v int) *PicUpdateOne {
+	_u.mutation.AddAuthorID(v)
+	return _u
+}
+
+// SetThreadID sets the "thread_id" field.
+func (_u *PicUpdateOne) SetThreadID(v int) *PicUpdateOne {
+	_u.mutation.ResetThreadID()
+	_u.mutation.SetThreadID(v)
+	return _u
+}
+
+// SetNillableThreadID sets the "thread_id" field if the given value is not nil.
+func (_u *PicUpdateOne) SetNillableThreadID(v *int) *PicUpdateOne {
+	if v != nil {
+		_u.SetThreadID(*v)
+	}
+	return _u
+}
+
+// AddThreadID adds value to the "thread_id" field.
+func (_u *PicUpdateOne) AddThreadID(v int) *PicUpdateOne {
+	_u.mutation.AddThreadID(v)
+	return _u
+}
+
+// SetBoardID sets the "board_id" field.
+func (_u *PicUpdateOne) SetBoardID(v int) *PicUpdateOne {
+	_u.mutation.ResetBoardID()
+	_u.mutation.SetBoardID(v)
+	return _u
+}
+
+// SetNillableBoardID sets the "board_id" field if the given value is not nil.
+func (_u *PicUpdateOne) SetNillableBoardID(v *int) *PicUpdateOne {
+	if v != nil {
+		_u.SetBoardID(*v)
+	}
+	return _u
+}
+
+// AddBoardID adds value to the "board_id" field.
+func (_u *PicUpdateOne) AddBoardID(v int) *PicUpdateOne {
+	_u.mutation.AddBoardID(v)
+	return _u
 }
 
 // SetTotal sets the "total" field.
@@ -582,6 +726,24 @@ func (_u *PicUpdateOne) sqlSave(ctx context.Context) (_node *Pic, err error) {
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.AuthorID(); ok {
+		_spec.SetField(pic.FieldAuthorID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedAuthorID(); ok {
+		_spec.AddField(pic.FieldAuthorID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.ThreadID(); ok {
+		_spec.SetField(pic.FieldThreadID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedThreadID(); ok {
+		_spec.AddField(pic.FieldThreadID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.BoardID(); ok {
+		_spec.SetField(pic.FieldBoardID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBoardID(); ok {
+		_spec.AddField(pic.FieldBoardID, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.Total(); ok {
 		_spec.SetField(pic.FieldTotal, field.TypeInt, value)

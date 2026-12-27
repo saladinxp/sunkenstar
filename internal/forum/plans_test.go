@@ -59,6 +59,9 @@ func TestQueryPlans(t *testing.T) {
 	list := func(o forum.ListOptions) func() error {
 		return func() error { _, _, err := s.ListThreads(ctx, o); return err }
 	}
+	pics := func(at forum.PicAt) func() error {
+		return func() error { _, _, err := s.Pics(ctx, at, nil); return err }
+	}
 	for name, run := range map[string]func() error{
 		"版块 热门":    list(forum.ListOptions{BoardID: b.ID, Sort: forum.SortHot}),
 		"版块 最新回复":  list(forum.ListOptions{BoardID: b.ID, Sort: forum.SortActive, Viewer: u.ID}),
@@ -79,6 +82,14 @@ func TestQueryPlans(t *testing.T) {
 		"接着看 首页":   func() error { _, err := s.MoreFrom(ctx, 0); return err },
 		"读到哪了":     func() error { _, err := s.ReadsOf(ctx, u, th); return err },
 		"要做的缩略图":   func() error { _, err := s.ThumbTodo(ctx, 99, 10); return err },
+		"星图":       pics(forum.PicAt{}),
+		"星图 翻页":    pics(forum.PicAt{Before: 9}),
+		"星图 版块":    pics(forum.PicAt{Board: b.ID, Before: 9}),
+		"星图 主题":    pics(forum.PicAt{Thread: th.ID, Before: 9}),
+		"星图 随手翻":   pics(forum.PicAt{Mix: true}),
+		"星图 版块随手翻": pics(forum.PicAt{Mix: true, Board: b.ID}),
+		"星图 数版块":   func() error { _, err := s.BoardPics(ctx); return err },
+		"星图 一个人的":  func() error { _, err := s.UserPics(ctx, u.ID); return err },
 	} {
 		got = nil
 		if err := run(); err != nil {
@@ -86,7 +97,7 @@ func TestQueryPlans(t *testing.T) {
 		}
 		seen := false
 		for _, c := range got {
-			big := strings.Contains(c.q, "FROM `threads`") || strings.Contains(c.q, "FROM `users`") || strings.Contains(c.q, "FROM `thread_reads`")
+			big := strings.Contains(c.q, "FROM `threads`") || strings.Contains(c.q, "FROM `users`") || strings.Contains(c.q, "FROM `thread_reads`") || strings.Contains(c.q, "FROM `pics`")
 			if !big || strings.Contains(c.q, "`users`.`id` ") || strings.Contains(c.q, "`users`.`id` =") {
 				continue // 按编号取作者的
 			}
@@ -102,7 +113,7 @@ func TestQueryPlans(t *testing.T) {
 					t.Fatal(err)
 				}
 				scan := strings.HasPrefix(step, "SCAN") && (!strings.Contains(c.q, "LIMIT") || !strings.Contains(step, "USING INDEX"))
-				if scan || strings.Contains(step, "TEMP B-TREE") {
+				if scan || strings.Contains(step, "TEMP B-TREE") && !strings.Contains(step, "LAST TERM") { // 只把一层楼的几张图再排一下的不算
 					t.Errorf("%s 要翻很多行：%s\n%.300s", name, step, c.q)
 				}
 			}

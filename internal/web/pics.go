@@ -19,7 +19,8 @@ import (
 	"sunkenstar/internal/web/views"
 )
 
-// 星图（/pics）：各个帖子里的图放成一面墙，点了去那层楼。哪些图能放见 forum/pics.go。
+// 星图（/pics）：各个帖子里的图放成一面墙，点开先看大图。哪些图能放见 forum/pics.go；按版块数张数、个人主页上的
+// 星图、看大图时旁边那一栏见 picsof.go。
 //
 // 省流量靠三样：页面上只有缩小的图（480 像素宽，一张二三十 KB，只有大格子里的才用 900 像素宽的）；
 // 图块一批三十来个，快翻到底才取下一批；图片只下载看得见的和下面一屏的（app.js 的星图那段）。
@@ -41,6 +42,8 @@ type picHub struct {
 	ready   bool      // 图够不够放入口
 	seen    time.Time // 什么时候数的
 	wg      sync.WaitGroup
+	boards  slowly[map[int]int]              // 每个版块有几张
+	people  map[int]*slowly[[]forum.UserPic] // 图特别多的人，见 userPics
 }
 
 // queuePics 在后台做楼层 id 的小图，不等它做完。
@@ -48,9 +51,7 @@ func (s *Server) queuePics(id int) {
 	if s.svc.Gate().Frozen() {
 		return // 冻结解除后补
 	}
-	s.covers.mu.Lock()
-	base := s.covers.base
-	s.covers.mu.Unlock()
+	base := s.background()
 	s.wall.wg.Add(1)
 	go func() {
 		defer s.wall.wg.Done()
@@ -99,17 +100,22 @@ func (s *Server) backfillPics(ctx context.Context) {
 		h.filling, h.seen = false, time.Time{}
 		h.mu.Unlock()
 	}()
-	for more := true; more; {
-		var err error
-		if more, err = s.svc.ScanPics(ctx); err != nil {
-			if ctx.Err() == nil && !errors.Is(err, db.ErrFrozen) {
-				s.log.Error("看旧帖子里的图片失败", "err", err)
+	for _, step := range []func(context.Context) (bool, error){s.svc.FillPics, s.svc.ScanPics} {
+		for more := true; more; {
+			var err error
+			if more, err = step(ctx); err != nil {
+				if ctx.Err() == nil && !errors.Is(err, db.ErrFrozen) {
+					s.log.Error("看旧帖子里的图片失败", "err", err)
+				}
+				return
 			}
-			return
+			if !rest(ctx, 30*time.Millisecond) { // 让别的写入插得进来
+				return
+			}
 		}
-		if !rest(ctx, 30*time.Millisecond) { // 让别的写入插得进来
-			return
-		}
+	}
+	if err := s.svc.SettlePics(ctx); err != nil && ctx.Err() == nil && !errors.Is(err, db.ErrFrozen) {
+		s.log.Error("理星图上一样的图失败", "err", err)
 	}
 	made, failed := 0, 0
 	for before := 0; made < picsRound; {
@@ -275,7 +281,8 @@ func (s *Server) picsReady(ctx context.Context) bool {
 	return h.ready
 }
 
-// picsPage 是 GET /pics。?by=mix 是随手翻；before、at、to 是翻到哪了；part=1 只要图块（往下翻时脚本来取）。
+// picsPage 是 GET /pics。?b=版块 只看那个版块的；by=mix 是随手翻；before、at、to 是翻到哪了；part=1 只要图块
+// （往下翻时脚本来取）；t=主题 只给脚本用：看大图时接着翻一个帖子的。
 func (s *Server) picsPage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	if !s.picsOn(ctx) {
@@ -284,8 +291,28 @@ func (s *Server) picsPage(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	at := forum.PicAt{Mix: q.Get("by") == "mix", Before: atoi(q.Get("before"), 0), At: max(atoi(q.Get("at"), 0), 0), To: max(atoi(q.Get("to"), 0), 0)}
+	part := q.Get("part") == "1"
+	if at.Thread = max(atoi(q.Get("t"), 0), 0); at.Thread > 0 && !part {
+		http.Redirect(w, r, views.ThreadURL(at.Thread), http.StatusSeeOther)
+		return
+	}
 	var hide []int
+	var bs []views.PicBoard
+	var on *ent.Board
 	var err error
+	if at.Thread == 0 {
+		var ok bool
+		if bs, on, ok, err = s.picsBoards(ctx, q.Get("b")); err != nil {
+			s.serverError(w, r, err)
+			return
+		} else if !ok {
+			s.notFound(w, r)
+			return
+		}
+		if on != nil {
+			at.Board = on.ID
+		}
+	}
 	me := currentUser(ctx)
 	if me != nil {
 		if hide, err = s.svc.BlockedIDs(ctx, me.ID); err != nil {
@@ -299,13 +326,17 @@ func (s *Server) picsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := views.NewPics(at, items, next, s.svc.Zone())
-	d.User, d.Part = me, q.Get("part") == "1"
+	d.User, d.Part, d.Board, d.Boards = me, part, on, bs
 	if d.Part {
 		s.render(w, r, http.StatusOK, views.PicsPart(d))
 		return
 	}
-	p := s.page(r, i18n.T(ctx, "pics.title"))
-	p.Canonical, p.Sky = "/pics", true
+	title, link := i18n.T(ctx, "pics.title"), "/pics"
+	if on != nil {
+		title, link = on.Name+" · "+title, "/pics?b="+on.Slug
+	}
+	p := s.page(r, title)
+	p.Canonical, p.Sky = link, true
 	s.render(w, r, http.StatusOK, views.PicsPage(p, d))
 }
 
@@ -371,10 +402,7 @@ func (s *Server) picsSave(w http.ResponseWriter, r *http.Request) {
 	s.wall.seen = time.Time{}
 	s.wall.mu.Unlock()
 	if set.On {
-		s.covers.mu.Lock()
-		base := s.covers.base
-		s.covers.mu.Unlock()
-		s.startPics(base)
+		s.startPics(s.background())
 	}
 	redirect(w, r, "/admin/storage?done=pics#pics")
 }

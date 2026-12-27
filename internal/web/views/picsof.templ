@@ -1,0 +1,159 @@
+package views
+
+import "sunkenstar/internal/i18n"
+
+// userWall 是个人主页上的星图：一条时间线，下面按月分段。图块和公共星图的一样，也由 app.js 拼满、接着取下一批。
+templ userWall(w UserWall) {
+	<div class="wall" id="wall">
+		<section class="sky">
+			<div class="sky-top">
+				<h2>{ i18n.T(ctx, "pics.title") }</h2>
+				<p>{ w.sum(ctx) }</p>
+				if w.Own {
+					@WallSwitch(w.Hidden)
+				}
+			</div>
+			@skyLine(w, newSky(skyWide, w.Months))
+			@skyLine(w, newSky(skySlim, w.Months))
+			if w.Own {
+				<p class="sky-note">{ i18n.T(ctx, "pics.own_note") }</p>
+			}
+		</section>
+		if w.Back {
+			<p class="wall-back"><a href={ templ.SafeURL(userWallURL(w.Name, nil) + "#wall") }>↑ { i18n.T(ctx, "pics.newest") }</a></p>
+		}
+		<div class="pics-days" id="pics">
+			@wallParts(w)
+		</div>
+		@wallMore(w)
+	</div>
+}
+
+// UserWallPart 是往下滑时脚本取的下一批。
+templ UserWallPart(w UserWall) {
+	@wallParts(w)
+	@wallMore(w)
+}
+
+templ wallParts(w UserWall) {
+	for _, g := range w.Parts {
+		{{ big, year := g.label(ctx) }}
+		<section class="pics-day" data-from={ monthKey(g.From) } data-to={ monthKey(g.To) }>
+			<h3 class="pics-date">
+				<b>{ big }</b>
+				<span>{ year }</span>
+				<em>{ i18n.T(ctx, "pics.n", g.N) }</em>
+			</h3>
+			<div class="pics-body">
+				<div class="pics" role="list">
+					for _, it := range g.Items {
+						@picCard(PicsData{Part: w.Part, Mine: true}, it)
+					}
+				</div>
+			</div>
+		</section>
+	}
+}
+
+templ wallMore(w UserWall) {
+	<p class="pics-more" id="pics-more">
+		if w.Next != "" {
+			<a href={ templ.SafeURL(w.Next) } rel="nofollow">{ i18n.T(ctx, "pics.more") }</a>
+		} else {
+			<span class="pics-end">{ i18n.T(ctx, "pics.end") }</span>
+		}
+	</p>
+}
+
+// WallSwitch 是"别人看得到"的开关，只有本人有。
+templ WallSwitch(hidden bool) {
+	<form class="sky-own" method="post" action="/settings/pics" hx-post="/settings/pics" hx-swap="outerHTML">
+		if hidden {
+			<span id="sky-own">{ i18n.T(ctx, "pics.unseen") }</span>
+			<button class="tgl" type="submit" role="switch" name="show" value="1" aria-checked="false" aria-labelledby="sky-own" title={ i18n.T(ctx, "pics.show_tip") }></button>
+		} else {
+			<span id="sky-own">{ i18n.T(ctx, "pics.seen") }</span>
+			<button class="tgl" type="submit" role="switch" name="show" value="0" aria-checked="true" aria-labelledby="sky-own" title={ i18n.T(ctx, "pics.hide_tip") }></button>
+		}
+	</form>
+}
+
+// skyLine 是时间线：一个月一颗星，点一下跳到那个月。
+templ skyLine(w UserWall, c skyChart) {
+	if len(c.Stars) > 1 {
+		{{ hot := c.hot() }}
+		<svg class={ "sky-line", c.Class } viewBox={ "0 0 " + num1(c.W) + " " + num1(c.H) } role="group" aria-label={ i18n.T(ctx, "pics.line") }>
+			<g aria-hidden="true">
+				for _, r := range c.rings() {
+					<circle class="ring" cx={ num1(hot.X) } cy={ num1(hot.Y) } r={ r }></circle>
+				}
+				for _, y := range c.Years {
+					<path class="tick" d={ "M" + num1(y.X) + " " + num1(c.Base+4) + "v5" }></path>
+					<text x={ num1(y.X + 5) } y={ num1(c.H - 11) }>{ itoa(y.Year) }</text>
+				}
+				<path class="ln" d={ c.Line }></path>
+				<circle class="halo" cx={ num1(hot.X) } cy={ num1(hot.Y) } r={ num1(hot.R + c.Halo) }></circle>
+				<text class="now" text-anchor="end" x={ num1(c.W - 2) } y={ num1(c.LabelY) }>{ i18n.T(ctx, "pics.now", monthSpan(ctx, hot.From, hot.To), hot.N) }</text>
+			</g>
+			for _, s := range c.Stars {
+				<a href={ templ.SafeURL(s.url(w.Name)) } data-month={ monthKey(s.From) } rel="nofollow" class={ templ.KV("hot", s.Hot) } aria-label={ s.tip(ctx) }>
+					<title>{ s.tip(ctx) }</title>
+					<circle class="hit" cx={ num1(s.X) } cy={ num1(s.Y) } r={ num1(s.Hit) }></circle>
+					<path class="st" d={ s.Path }></path>
+				</a>
+			}
+		</svg>
+	}
+}
+
+// PicSide 是看大图时旁边那一栏：谁发的、说了什么、去帖子、这层楼别的图。
+templ PicSide(d PicSideData) {
+	{{ p, t := d.Post, d.Post.Edges.Thread }}
+	{{ w := who(ctx, t, p.Edges.Author) }}
+	<div class="lb-who">
+		@whoAvatar(w, "")
+		<span>
+			@whoName(w, "lb-name")
+			<small>
+				<time datetime={ isoTime(p.CreatedAt) } title={ fullTime(p.CreatedAt) }>{ i18n.RelTime(ctx, p.CreatedAt) }</time>
+				·
+				{ t.Edges.Board.Name }
+				if p.Floor > 1 {
+					· { i18n.T(ctx, "floor.n", p.Floor) }
+				}
+			</small>
+		</span>
+	</div>
+	<h2>{ t.Title }</h2>
+	if s := d.text(ctx); s != "" {
+		<p class="lb-text">{ s }</p>
+	}
+	<div class="lb-row">
+		<p class="lb-counts">
+			if faces, n := d.likes(); n > 0 {
+				<span>{ faces } { fmtNum(ctx, n) }</span>
+			}
+			<span>
+				<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M4 5h16v11H11l-4 4v-4H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
+				{ i18n.T(ctx, "tide.hot_replies", t.ReplyCount) }
+			</span>
+		</p>
+		<a class="lb-go" href={ templ.SafeURL(floorURL(t.ID, p.Floor)) }>
+			{ i18n.T(ctx, "pics.to_thread") }
+			<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+		</a>
+	</div>
+	if len(d.Pics) > 1 || d.left() > 0 {
+		<div class="lb-same">
+			<p>{ i18n.T(ctx, "pics.total", d.Pics[0].Total) }</p>
+			<div>
+				for i, it := range d.Pics {
+					<button type="button" data-lb-pic={ itoa(it.ID) } data-full={ it.Src } data-src={ it.Thumb } aria-label={ i18n.T(ctx, "pics.nth", i+1) }><img src={ it.Thumb } alt="" loading="lazy" decoding="async"/></button>
+				}
+				if n := d.left(); n > 0 {
+					<a href={ templ.SafeURL(floorURL(t.ID, p.Floor)) } title={ i18n.T(ctx, "pics.left_tip") }>{ "+" + itoa(n) }</a>
+				}
+			</div>
+		</div>
+	}
+}

@@ -1297,52 +1297,64 @@ func init() {
 	picDescN := picFields[1].Descriptor()
 	// pic.NValidator is a validator for the "n" field. It is called by the builders before save.
 	pic.NValidator = picDescN.Validators[0].(func(int) error)
+	// picDescAuthorID is the schema descriptor for author_id field.
+	picDescAuthorID := picFields[2].Descriptor()
+	// pic.DefaultAuthorID holds the default value on creation for the author_id field.
+	pic.DefaultAuthorID = picDescAuthorID.Default.(int)
+	// picDescThreadID is the schema descriptor for thread_id field.
+	picDescThreadID := picFields[3].Descriptor()
+	// pic.DefaultThreadID holds the default value on creation for the thread_id field.
+	pic.DefaultThreadID = picDescThreadID.Default.(int)
+	// picDescBoardID is the schema descriptor for board_id field.
+	picDescBoardID := picFields[4].Descriptor()
+	// pic.DefaultBoardID holds the default value on creation for the board_id field.
+	pic.DefaultBoardID = picDescBoardID.Default.(int)
 	// picDescTotal is the schema descriptor for total field.
-	picDescTotal := picFields[2].Descriptor()
+	picDescTotal := picFields[5].Descriptor()
 	// pic.DefaultTotal holds the default value on creation for the total field.
 	pic.DefaultTotal = picDescTotal.Default.(int)
 	// picDescState is the schema descriptor for state field.
-	picDescState := picFields[4].Descriptor()
+	picDescState := picFields[7].Descriptor()
 	// pic.DefaultState holds the default value on creation for the state field.
 	pic.DefaultState = picDescState.Default.(int)
 	// picDescThumb is the schema descriptor for thumb field.
-	picDescThumb := picFields[5].Descriptor()
+	picDescThumb := picFields[8].Descriptor()
 	// pic.DefaultThumb holds the default value on creation for the thumb field.
 	pic.DefaultThumb = picDescThumb.Default.(string)
 	// pic.ThumbValidator is a validator for the "thumb" field. It is called by the builders before save.
 	pic.ThumbValidator = picDescThumb.Validators[0].(func(string) error)
 	// picDescBig is the schema descriptor for big field.
-	picDescBig := picFields[6].Descriptor()
+	picDescBig := picFields[9].Descriptor()
 	// pic.DefaultBig holds the default value on creation for the big field.
 	pic.DefaultBig = picDescBig.Default.(string)
 	// pic.BigValidator is a validator for the "big" field. It is called by the builders before save.
 	pic.BigValidator = picDescBig.Validators[0].(func(string) error)
 	// picDescHash is the schema descriptor for hash field.
-	picDescHash := picFields[7].Descriptor()
+	picDescHash := picFields[10].Descriptor()
 	// pic.DefaultHash holds the default value on creation for the hash field.
 	pic.DefaultHash = picDescHash.Default.(string)
 	// pic.HashValidator is a validator for the "hash" field. It is called by the builders before save.
 	pic.HashValidator = picDescHash.Validators[0].(func(string) error)
 	// picDescWidth is the schema descriptor for width field.
-	picDescWidth := picFields[8].Descriptor()
+	picDescWidth := picFields[11].Descriptor()
 	// pic.DefaultWidth holds the default value on creation for the width field.
 	pic.DefaultWidth = picDescWidth.Default.(int)
 	// picDescHeight is the schema descriptor for height field.
-	picDescHeight := picFields[9].Descriptor()
+	picDescHeight := picFields[12].Descriptor()
 	// pic.DefaultHeight holds the default value on creation for the height field.
 	pic.DefaultHeight = picDescHeight.Default.(int)
 	// picDescTone is the schema descriptor for tone field.
-	picDescTone := picFields[10].Descriptor()
+	picDescTone := picFields[13].Descriptor()
 	// pic.DefaultTone holds the default value on creation for the tone field.
 	pic.DefaultTone = picDescTone.Default.(string)
 	// pic.ToneValidator is a validator for the "tone" field. It is called by the builders before save.
 	pic.ToneValidator = picDescTone.Validators[0].(func(string) error)
 	// picDescMoving is the schema descriptor for moving field.
-	picDescMoving := picFields[11].Descriptor()
+	picDescMoving := picFields[14].Descriptor()
 	// pic.DefaultMoving holds the default value on creation for the moving field.
 	pic.DefaultMoving = picDescMoving.Default.(bool)
 	// picDescCreatedAt is the schema descriptor for created_at field.
-	picDescCreatedAt := picFields[13].Descriptor()
+	picDescCreatedAt := picFields[16].Descriptor()
 	// pic.DefaultCreatedAt holds the default value on creation for the created_at field.
 	pic.DefaultCreatedAt = picDescCreatedAt.Default.(func() time.Time)
 	pollFields := schema.Poll{}.Fields()
@@ -2391,22 +2403,26 @@ func init() {
 	userDescDmOpen := userFields[25].Descriptor()
 	// user.DefaultDmOpen holds the default value on creation for the dm_open field.
 	user.DefaultDmOpen = userDescDmOpen.Default.(bool)
+	// userDescPicsHidden is the schema descriptor for pics_hidden field.
+	userDescPicsHidden := userFields[26].Descriptor()
+	// user.DefaultPicsHidden holds the default value on creation for the pics_hidden field.
+	user.DefaultPicsHidden = userDescPicsHidden.Default.(bool)
 	// userDescNoticeMail is the schema descriptor for notice_mail field.
-	userDescNoticeMail := userFields[26].Descriptor()
+	userDescNoticeMail := userFields[27].Descriptor()
 	// user.DefaultNoticeMail holds the default value on creation for the notice_mail field.
 	user.DefaultNoticeMail = userDescNoticeMail.Default.(bool)
 	// userDescWebauthnID is the schema descriptor for webauthn_id field.
-	userDescWebauthnID := userFields[28].Descriptor()
+	userDescWebauthnID := userFields[29].Descriptor()
 	// user.WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
 	user.WebauthnIDValidator = userDescWebauthnID.Validators[0].(func(string) error)
 	// userDescModBoards is the schema descriptor for mod_boards field.
-	userDescModBoards := userFields[29].Descriptor()
+	userDescModBoards := userFields[30].Descriptor()
 	// user.DefaultModBoards holds the default value on creation for the mod_boards field.
 	user.DefaultModBoards = userDescModBoards.Default.(string)
 	// user.ModBoardsValidator is a validator for the "mod_boards" field. It is called by the builders before save.
 	user.ModBoardsValidator = userDescModBoards.Validators[0].(func(string) error)
 	// userDescBot is the schema descriptor for bot field.
-	userDescBot := userFields[31].Descriptor()
+	userDescBot := userFields[32].Descriptor()
 	// user.DefaultBot holds the default value on creation for the bot field.
 	user.DefaultBot = userDescBot.Default.(bool)
 	userbadgeFields := schema.UserBadge{}.Fields()

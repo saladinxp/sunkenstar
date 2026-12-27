@@ -71,6 +71,8 @@ const (
 	FieldVipNote = "vip_note"
 	// FieldDmOpen holds the string denoting the dm_open field in the database.
 	FieldDmOpen = "dm_open"
+	// FieldPicsHidden holds the string denoting the pics_hidden field in the database.
+	FieldPicsHidden = "pics_hidden"
 	// FieldNoticeMail holds the string denoting the notice_mail field in the database.
 	FieldNoticeMail = "notice_mail"
 	// FieldDigestMail holds the string denoting the digest_mail field in the database.
@@ -606,6 +608,7 @@ var Columns = []string{
 	FieldVipStage,
 	FieldVipNote,
 	FieldDmOpen,
+	FieldPicsHidden,
 	FieldNoticeMail,
 	FieldDigestMail,
 	FieldWebauthnID,
@@ -682,6 +685,8 @@ var (
 	VipNoteValidator func(string) error
 	// DefaultDmOpen holds the default value on creation for the "dm_open" field.
 	DefaultDmOpen bool
+	// DefaultPicsHidden holds the default value on creation for the "pics_hidden" field.
+	DefaultPicsHidden bool
 	// DefaultNoticeMail holds the default value on creation for the "notice_mail" field.
 	DefaultNoticeMail bool
 	// WebauthnIDValidator is a validator for the "webauthn_id" field. It is called by the builders before save.
@@ -890,6 +895,11 @@ func ByVipNote(opts ...sql.OrderTermOption) OrderOption {
 // ByDmOpen orders the results by the dm_open field.
 func ByDmOpen(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDmOpen, opts...).ToFunc()
+}
+
+// ByPicsHidden orders the results by the pics_hidden field.
+func ByPicsHidden(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPicsHidden, opts...).ToFunc()
 }
 
 // ByNoticeMail orders the results by the notice_mail field.

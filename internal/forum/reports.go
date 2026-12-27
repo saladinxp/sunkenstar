@@ -16,6 +16,7 @@ import (
 	"sunkenstar/internal/ent/aicheck"
 	"sunkenstar/internal/ent/heldpost"
 	"sunkenstar/internal/ent/modlog"
+	"sunkenstar/internal/ent/pic"
 	"sunkenstar/internal/ent/post"
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/report"
@@ -597,6 +598,9 @@ func (s *Service) softDeletePost(ctx context.Context, tx *ent.Tx, actor *ent.Use
 		}
 	}
 	s.tell(tx, HookDelete, Event{ThreadID: t.ID, Floor: p.Floor, ID: p.ID})
+	if err := s.freePics(ctx, tx, pic.PostID(p.ID)); err != nil {
+		return nil, err
+	}
 	if actor == nil {
 		return p, nil
 	}
@@ -662,6 +666,9 @@ func (s *Service) softDeleteThread(ctx context.Context, tx *ent.Tx, actor *ent.U
 		return nil, err
 	}
 	s.tell(tx, HookDelete, Event{ThreadID: t.ID})
+	if err := s.freePics(ctx, tx, pic.ThreadID(t.ID)); err != nil {
+		return nil, err
+	}
 	if actor == nil {
 		return t, nil
 	}

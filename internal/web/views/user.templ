@@ -102,6 +102,12 @@ templ UserPage(p Page, d UserData) {
 						{ i18n.T(ctx, "user.stat_replies") }
 						<span class="num">{ fmtNum(ctx, d.Stats.Replies) }</span>
 					</a>
+					if d.PicCount > 0 {
+						<a href={ templ.SafeURL(userWallURL(d.Profile.Username, nil)) } class={ templ.KV("on", d.picsTab()) } { currentAttr(d.picsTab())... }>
+							{ i18n.T(ctx, "pics.title") }
+							<span class="num">{ fmtNum(ctx, d.PicCount) }</span>
+						</a>
+					}
 					if d.IsSelf {
 						<a href={ templ.SafeURL(userURL(d.Profile.Username) + "?tab=bookmarks") } class={ templ.KV("on", d.bookmarksTab()) } { currentAttr(d.bookmarksTab())... }>
 							{ i18n.T(ctx, "bookmark.tab") }
@@ -121,7 +127,9 @@ templ UserPage(p Page, d UserData) {
 						<span class="num">{ itoa(len(d.Badges)) }</span>
 					</a>
 				</nav>
-				if d.peopleTab() {
+				if d.picsTab() {
+					@userWall(d.Wall)
+				} else if d.peopleTab() {
 					@peopleList(d)
 				} else if d.levelsTab() {
 					@levelTable(d, p.Points)

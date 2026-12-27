@@ -18,6 +18,12 @@ const (
 	FieldPostID = "post_id"
 	// FieldN holds the string denoting the n field in the database.
 	FieldN = "n"
+	// FieldAuthorID holds the string denoting the author_id field in the database.
+	FieldAuthorID = "author_id"
+	// FieldThreadID holds the string denoting the thread_id field in the database.
+	FieldThreadID = "thread_id"
+	// FieldBoardID holds the string denoting the board_id field in the database.
+	FieldBoardID = "board_id"
 	// FieldTotal holds the string denoting the total field in the database.
 	FieldTotal = "total"
 	// FieldSrc holds the string denoting the src field in the database.
@@ -60,6 +66,9 @@ var Columns = []string{
 	FieldID,
 	FieldPostID,
 	FieldN,
+	FieldAuthorID,
+	FieldThreadID,
+	FieldBoardID,
 	FieldTotal,
 	FieldSrc,
 	FieldState,
@@ -87,6 +96,12 @@ func ValidColumn(column string) bool {
 var (
 	// NValidator is a validator for the "n" field. It is called by the builders before save.
 	NValidator func(int) error
+	// DefaultAuthorID holds the default value on creation for the "author_id" field.
+	DefaultAuthorID int
+	// DefaultThreadID holds the default value on creation for the "thread_id" field.
+	DefaultThreadID int
+	// DefaultBoardID holds the default value on creation for the "board_id" field.
+	DefaultBoardID int
 	// DefaultTotal holds the default value on creation for the "total" field.
 	DefaultTotal int
 	// DefaultState holds the default value on creation for the "state" field.
@@ -133,6 +148,21 @@ func ByPostID(opts ...sql.OrderTermOption) OrderOption {
 // ByN orders the results by the n field.
 func ByN(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldN, opts...).ToFunc()
+}
+
+// ByAuthorID orders the results by the author_id field.
+func ByAuthorID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAuthorID, opts...).ToFunc()
+}
+
+// ByThreadID orders the results by the thread_id field.
+func ByThreadID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldThreadID, opts...).ToFunc()
+}
+
+// ByBoardID orders the results by the board_id field.
+func ByBoardID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBoardID, opts...).ToFunc()
 }
 
 // ByTotal orders the results by the total field.

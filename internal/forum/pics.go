@@ -19,11 +19,12 @@ import (
 	"sunkenstar/internal/ent/predicate"
 	"sunkenstar/internal/ent/report"
 	"sunkenstar/internal/ent/setting"
+	"sunkenstar/internal/ent/thread"
 	"sunkenstar/internal/ent/user"
 	"sunkenstar/internal/markdown"
 )
 
-// 星图（/pics）：各个帖子里的图按天放在一起，点了去那层楼。
+// 星图（/pics）：各个帖子里的图按天放在一起，点开先看大图，再去那层楼。按版块看、一个人的星图见 picsof.go。
 //
 // pics 表一层楼一张图一行，发帖、改帖时跟着写；小图在后台做（web 包 pics.go）。以前的帖子从新到旧慢慢补。
 //
@@ -56,6 +57,7 @@ const (
 	picTodo = 0
 	picGood = 1
 	picBad  = 2
+	picSame = 3 // 和别处放着的一样；小图留着，那张不在了由它顶上，也放在自己的个人星图里
 )
 
 // post.pics_off 的值。
@@ -124,13 +126,15 @@ func picSrcs(body string) (srcs []string, total int) {
 	return srcs, total
 }
 
-func newPic(tx *ent.Tx, postID, n, total int, src string) *ent.PicCreate {
-	return tx.Pic.Create().SetPostID(postID).SetN(n).SetTotal(total).SetSrc(src).SetShuffle(int(rand.Int32()))
+func newPic(tx *ent.Tx, p *ent.Post, boardID, n, total int, src string) *ent.PicCreate {
+	return tx.Pic.Create().SetPostID(p.ID).SetAuthorID(p.AuthorID).SetThreadID(p.ThreadID).SetBoardID(boardID).
+		SetN(n).SetTotal(total).SetSrc(src).SetShuffle(int(rand.Int32()))
 }
 
-// savePics 在发帖、改帖的事务里记下楼层 postID 的图。born 表示是新楼层，不用看原来有没有。
+// savePics 在发帖、改帖的事务里记下版块 boardID 里的楼层 p 的图。born 表示是新楼层，不用看原来有没有。
 // 没变的图留着做好的小图。
-func (s *Service) savePics(ctx context.Context, tx *ent.Tx, postID int, body string, born bool) error {
+func (s *Service) savePics(ctx context.Context, tx *ent.Tx, p *ent.Post, boardID int, body string, born bool) error {
+	postID := p.ID
 	srcs, total := picSrcs(body)
 	var old []*ent.Pic
 	if !born {
@@ -143,6 +147,9 @@ func (s *Service) savePics(ctx context.Context, tx *ent.Tx, postID int, body str
 			return nil
 		}
 		if len(old) > 0 {
+			if err := s.freePics(ctx, tx, pic.PostID(postID), pic.SrcNotIn(srcs...)); err != nil {
+				return err
+			}
 			if _, err := tx.Pic.Delete().Where(pic.PostID(postID)).Exec(ctx); err != nil {
 				return err
 			}
@@ -153,8 +160,8 @@ func (s *Service) savePics(ctx context.Context, tx *ent.Tx, postID int, body str
 	}
 	todo := false
 	for n, src := range srcs {
-		c := newPic(tx, postID, n, total, src)
-		if i := slices.IndexFunc(old, func(p *ent.Pic) bool { return p.Src == src }); i >= 0 && old[i].State == picGood {
+		c := newPic(tx, p, boardID, n, total, src)
+		if i := slices.IndexFunc(old, func(p *ent.Pic) bool { return p.Src == src }); i >= 0 && (old[i].State == picGood || old[i].State == picSame) {
 			o := old[i]
 			c.SetState(o.State).SetThumb(o.Thumb).SetBig(o.Big).SetHash(o.Hash).SetWidth(o.Width).SetHeight(o.Height).
 				SetTone(o.Tone).SetMoving(o.Moving).SetShuffle(o.Shuffle)
@@ -180,7 +187,8 @@ func (s *Service) ScanPics(ctx context.Context) (more bool, err error) {
 	low := max(at-picsWindow, 0)
 	ps, err := s.db.Post.Query().
 		Where(post.IDLT(at), post.IDGTE(low), post.BodyContains("!["), post.MovedToIsNil(), post.Not(post.HasPics())).
-		Select(post.FieldID, post.FieldBody).All(ctx)
+		WithThread(func(q *ent.ThreadQuery) { q.Select(thread.FieldID, thread.FieldBoardID) }).
+		Select(post.FieldID, post.FieldBody, post.FieldAuthorID, post.FieldThreadID).All(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -193,7 +201,7 @@ func (s *Service) ScanPics(ctx context.Context) (more bool, err error) {
 		for _, p := range ps {
 			srcs, total := picSrcs(p.Body)
 			for n, src := range srcs {
-				add = append(add, newPic(tx, p.ID, n, total, src))
+				add = append(add, newPic(tx, p, p.Edges.Thread.BoardID, n, total, src))
 			}
 		}
 		for part := range slices.Chunk(add, 200) {
@@ -302,10 +310,13 @@ type PicTile struct {
 	Moving        bool
 }
 
-// SavePic 记下图 id 的小图；t 为 nil 表示不能放，以后不再试。别处已经放着一样的图时也不放，返回 false。
+// SavePic 记下图 id 的小图；t 为 nil 表示不能放，以后不再试。别处已经放着一样的图时先不放，返回 false。
 func (s *Service) SavePic(ctx context.Context, id int, t *PicTile) (bool, error) {
-	good := t != nil
-	if good && t.Hash != "" {
+	to := picBad
+	if t != nil {
+		to = picGood
+	}
+	if t != nil && t.Hash != "" {
 		same, err := s.db.Pic.Query().Where(pic.Hash(t.Hash), pic.State(picGood), pic.IDNEQ(id)).Limit(picsRows).
 			Select(pic.FieldPostID).Ints(ctx)
 		if err != nil {
@@ -315,18 +326,23 @@ func (s *Service) SavePic(ctx context.Context, id int, t *PicTile) (bool, error)
 		if err != nil {
 			return false, err
 		}
-		good = len(open) == 0
+		if len(open) > 0 {
+			to = picSame
+		}
 	}
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		u := tx.Pic.Update().Where(pic.ID(id), pic.State(picTodo))
-		if good {
-			u.SetState(picGood).SetThumb(t.Thumb).SetBig(t.Big).SetHash(t.Hash).SetWidth(t.Width).SetHeight(t.Height).SetTone(t.Tone).SetMoving(t.Moving)
-		} else {
-			u.SetState(picBad)
+		if to == picGood && t.Hash != "" { // 现在不能放的那几张让出来，以后又能放了也不会放两次
+			if err := tx.Pic.Update().Where(pic.Hash(t.Hash), pic.State(picGood), pic.IDNEQ(id)).SetState(picSame).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		u := tx.Pic.Update().Where(pic.ID(id), pic.State(picTodo)).SetState(to)
+		if t != nil {
+			u.SetThumb(t.Thumb).SetBig(t.Big).SetHash(t.Hash).SetWidth(t.Width).SetHeight(t.Height).SetTone(t.Tone).SetMoving(t.Moving)
 		}
 		return u.Exec(ctx)
 	})
-	return good && err == nil, err
+	return to == picGood && err == nil, err
 }
 
 // openPosts 从楼层 ids 里挑出图片现在能给所有人看的，带着主题、版块和作者，不带正文。
@@ -391,20 +407,47 @@ func (s *Service) openPosts(ctx context.Context, ids []int) (map[int]*ent.Post, 
 //
 //   - 最新的在前：Before 是上一批最后一层楼的编号，0 是从头；
 //   - 随手翻（Mix）：按图的随机数从小到大，从 At 往后翻到头，再从 0 翻到 To。零值会随机挑一个开始的地方。
+//
+// Board 不是 0 时只看那个版块的，Thread 不是 0 时只看那个主题的。
 type PicAt struct {
-	Mix    bool
-	Before int
-	At, To int
+	Mix           bool
+	Before        int
+	At, To        int
+	Board, Thread int
 }
 
 // PicItem 是星图上的一张图。
 type PicItem struct {
 	*ent.Pic
 	Post *ent.Post // 带着主题、版块、作者
+	Rest int       // 这个帖子在这一批里放够了，后面还有几张没放出来（只写在它的最后一张上）
 }
 
 // Pics 是星图的一批。hide 是看的人屏蔽的人。next 是下一批从哪开始，后面没有了是 nil。
-func (s *Service) Pics(ctx context.Context, at PicAt, hide []int) (items []PicItem, next *PicAt, err error) {
+//
+// 一个主题在一批里最多 picsThread 张，免得满屏都是一个接龙帖；多出来的不会再出现在后面，所以在它的最后一张上
+// 写明还有几张，点开能接着翻。随手翻每次从别的地方开始，跳过的下次能碰到，不用写。
+func (s *Service) Pics(ctx context.Context, at PicAt, hide []int) ([]PicItem, *PicAt, error) {
+	items, next, cut, err := s.pickPics(ctx, at, hide)
+	if err != nil || at.Mix {
+		return items, next, err
+	}
+	for id := range cut {
+		for i := len(items) - 1; i >= 0; i-- {
+			if items[i].Post.ThreadID == id {
+				if items[i].Rest, err = s.picsAfter(ctx, items[i], hide); err != nil {
+					return nil, nil, err
+				}
+				break
+			}
+		}
+	}
+	return items, next, nil
+}
+
+// pickPics 挑出一批，cut 是有图放不下的主题。
+func (s *Service) pickPics(ctx context.Context, at PicAt, hide []int) (items []PicItem, next *PicAt, cut map[int]bool, err error) {
+	cut = map[int]bool{}
 	if at.Mix && at.At == 0 && at.To == 0 {
 		at.To = 1 + int(rand.Int32N(1<<31-2))
 		at.At = at.To
@@ -413,7 +456,7 @@ func (s *Service) Pics(ctx context.Context, at PicAt, hide []int) (items []PicIt
 	for range picsRounds {
 		rows, end, err := s.picRows(ctx, at)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		ids := make([]int, len(rows))
 		for i, p := range rows {
@@ -421,35 +464,45 @@ func (s *Service) Pics(ctx context.Context, at PicAt, hide []int) (items []PicIt
 		}
 		open, err := s.openPosts(ctx, slices.Compact(ids))
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		for _, r := range rows {
 			// 到数了。同一层楼的不拆开，下一批从后面一层楼开始。
 			if len(items) >= PicsBatch && (at.Mix || r.PostID != at.Before) {
-				return items, &at, nil
+				return items, &at, cut, nil
 			}
 			at.Before, at.At = r.PostID, r.Shuffle+1
 			p := open[r.PostID]
-			if p == nil || slices.Contains(hide, p.AuthorID) || perThread[p.ThreadID] >= picsThread {
+			if p == nil || slices.Contains(hide, p.AuthorID) || at.Board > 0 && p.Edges.Thread.BoardID != at.Board {
+				continue
+			}
+			if perThread[p.ThreadID] >= picsThread && at.Thread == 0 {
+				cut[p.ThreadID] = true
 				continue
 			}
 			perThread[p.ThreadID]++
-			items = append(items, PicItem{r, p})
+			items = append(items, PicItem{Pic: r, Post: p})
 		}
 		if !end {
 			continue
 		}
 		if !at.Mix || at.At < at.To {
-			return items, nil, nil
+			return items, nil, cut, nil
 		}
 		at.At = 0 // 翻到头了，从头接着翻到开始的地方
 	}
-	return items, &at, nil
+	return items, &at, cut, nil
 }
 
 // picRows 取一段做好的小图，end 表示这一头取完了。
 func (s *Service) picRows(ctx context.Context, at PicAt) (rows []*ent.Pic, end bool, err error) {
 	q := s.db.Pic.Query().Where(pic.State(picGood)).Limit(picsRows)
+	if at.Board > 0 {
+		q.Where(pic.BoardID(at.Board))
+	}
+	if at.Thread > 0 {
+		q.Where(pic.ThreadID(at.Thread))
+	}
 	if at.Mix {
 		q.Where(pic.ShuffleGTE(at.At)).Order(pic.ByShuffle(), pic.ByID())
 		if at.At < at.To {
@@ -520,6 +573,8 @@ func (s *Service) SetPicsOff(ctx context.Context, actor *ent.User, postID int, o
 		}
 		if !off {
 			s.emit(tx, Event{Kind: EventPics, ID: p.ID})
+		} else if err := s.freePics(ctx, tx, pic.PostID(p.ID)); err != nil {
+			return err
 		}
 		if p.AuthorID == actor.ID {
 			return nil

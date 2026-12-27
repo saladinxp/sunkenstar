@@ -76,6 +76,8 @@ type User struct {
 	VipNote string `json:"vip_note,omitempty"`
 	// DmOpen holds the value of the "dm_open" field.
 	DmOpen bool `json:"dm_open,omitempty"`
+	// PicsHidden holds the value of the "pics_hidden" field.
+	PicsHidden bool `json:"pics_hidden,omitempty"`
 	// NoticeMail holds the value of the "notice_mail" field.
 	NoticeMail bool `json:"notice_mail,omitempty"`
 	// DigestMail holds the value of the "digest_mail" field.
@@ -708,7 +710,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case user.FieldEmailVerified, user.FieldTitleLocked, user.FieldDmOpen, user.FieldNoticeMail, user.FieldDigestMail, user.FieldBot:
+		case user.FieldEmailVerified, user.FieldTitleLocked, user.FieldDmOpen, user.FieldPicsHidden, user.FieldNoticeMail, user.FieldDigestMail, user.FieldBot:
 			values[i] = new(sql.NullBool)
 		case user.FieldID, user.FieldBanBy, user.FieldExp, user.FieldCheckinStreak, user.FieldCheckinTotal, user.FieldCoins, user.FieldCoinLevel, user.FieldVipStage, user.FieldInviteID:
 			values[i] = new(sql.NullInt64)
@@ -910,6 +912,12 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field dm_open", values[i])
 			} else if value.Valid {
 				_m.DmOpen = value.Bool
+			}
+		case user.FieldPicsHidden:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field pics_hidden", values[i])
+			} else if value.Valid {
+				_m.PicsHidden = value.Bool
 			}
 		case user.FieldNoticeMail:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -1357,6 +1365,9 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("dm_open=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DmOpen))
+	builder.WriteString(", ")
+	builder.WriteString("pics_hidden=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PicsHidden))
 	builder.WriteString(", ")
 	builder.WriteString("notice_mail=")
 	builder.WriteString(fmt.Sprintf("%v", _m.NoticeMail))

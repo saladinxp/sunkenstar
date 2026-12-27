@@ -10,6 +10,7 @@ import (
 	mrand "math/rand/v2"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -157,6 +158,8 @@ func (s *Server) onEvent(e forum.Event) {
 		s.queueCover(e.ThreadID)
 	case forum.EventPics:
 		s.queuePics(e.ID)
+	case forum.EventPicsFree:
+		s.settlePics(strings.Fields(e.Text))
 	case forum.EventCheck:
 		s.kickAI()
 	}

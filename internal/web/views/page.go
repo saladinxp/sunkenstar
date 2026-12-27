@@ -1764,7 +1764,7 @@ type SetupSite struct {
 // UserData 是个人主页。
 type UserData struct {
 	Profile *ent.User
-	Tab     string // "replies" 是回复标签，"bookmarks" 是收藏标签、"drafts" 是草稿标签（只有本人），"levels" 是等级标签，"badges" 是勋章标签，"following"、"followers" 是关注的人和粉丝，空着是主题标签
+	Tab     string // "replies" 是回复标签，"bookmarks" 是收藏标签、"drafts" 是草稿标签（只有本人），"levels" 是等级标签，"badges" 是勋章标签，"pics" 是星图，"following"、"followers" 是关注的人和粉丝，空着是主题标签
 	Threads []*ent.Thread
 	Replies []*ent.Post // 回复标签里的楼层（带主题和版块）
 
@@ -1774,6 +1774,8 @@ type UserData struct {
 	Now           time.Time         // 站点时区的现在，写提醒的时间用
 	Drafts        []forum.DraftItem // 草稿标签里没发出去的，只有看自己的主页时有
 	DraftCount    int               // 草稿标签上的数字，只有看自己的主页时有
+	PicCount      int               // 星图标签上的数字，0 就没有这一栏
+	Wall          UserWall          // 星图标签
 	Page          int
 	HasMore       bool
 	IsSelf        bool
@@ -2724,6 +2726,9 @@ func userPageURL(d UserData, page int) string {
 
 // repliesTab 表示个人主页正在看"回复"标签。
 func (d UserData) repliesTab() bool { return d.Tab == "replies" }
+
+// picsTab 表示个人主页正在看"星图"标签。
+func (d UserData) picsTab() bool { return d.Tab == "pics" }
 
 // levelsTab 表示个人主页正在看"等级"标签；threadsTab 是默认的"主题"标签。
 func (d UserData) levelsTab() bool  { return d.Tab == "levels" }

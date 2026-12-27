@@ -529,6 +529,20 @@ func (_u *UserUpdate) SetNillableDmOpen(v *bool) *UserUpdate {
 	return _u
 }
 
+// SetPicsHidden sets the "pics_hidden" field.
+func (_u *UserUpdate) SetPicsHidden(v bool) *UserUpdate {
+	_u.mutation.SetPicsHidden(v)
+	return _u
+}
+
+// SetNillablePicsHidden sets the "pics_hidden" field if the given value is not nil.
+func (_u *UserUpdate) SetNillablePicsHidden(v *bool) *UserUpdate {
+	if v != nil {
+		_u.SetPicsHidden(*v)
+	}
+	return _u
+}
+
 // SetNoticeMail sets the "notice_mail" field.
 func (_u *UserUpdate) SetNoticeMail(v bool) *UserUpdate {
 	_u.mutation.SetNoticeMail(v)
@@ -2822,6 +2836,9 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.DmOpen(); ok {
 		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.PicsHidden(); ok {
+		_spec.SetField(user.FieldPicsHidden, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.NoticeMail(); ok {
 		_spec.SetField(user.FieldNoticeMail, field.TypeBool, value)
@@ -5718,6 +5735,20 @@ func (_u *UserUpdateOne) SetNillableDmOpen(v *bool) *UserUpdateOne {
 	return _u
 }
 
+// SetPicsHidden sets the "pics_hidden" field.
+func (_u *UserUpdateOne) SetPicsHidden(v bool) *UserUpdateOne {
+	_u.mutation.SetPicsHidden(v)
+	return _u
+}
+
+// SetNillablePicsHidden sets the "pics_hidden" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillablePicsHidden(v *bool) *UserUpdateOne {
+	if v != nil {
+		_u.SetPicsHidden(*v)
+	}
+	return _u
+}
+
 // SetNoticeMail sets the "notice_mail" field.
 func (_u *UserUpdateOne) SetNoticeMail(v bool) *UserUpdateOne {
 	_u.mutation.SetNoticeMail(v)
@@ -8041,6 +8072,9 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.DmOpen(); ok {
 		_spec.SetField(user.FieldDmOpen, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.PicsHidden(); ok {
+		_spec.SetField(user.FieldPicsHidden, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.NoticeMail(); ok {
 		_spec.SetField(user.FieldNoticeMail, field.TypeBool, value)
