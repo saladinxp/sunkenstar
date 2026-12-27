@@ -1931,6 +1931,70 @@ a.mod-item { display: block; }
 .um-foot .muted { margin-left: auto; }
 .um-foot .mg-all { gap: 14px; }
 
+/* 版块和分区：一行一个版块 */
+.bdx { margin: 0; padding: 0; list-style: none; }
+.bdx-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) 118px 62px 58px auto; align-items: center; gap: 4px 16px; min-height: 82px; padding: 15px 22px; border-top: 1px solid var(--line); }
+.bdx > li:first-child { border-top: 0; }
+.bdx-sec { padding: 11px 22px 10px; border-top: 1px solid var(--line); background: var(--soft); color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.bdx > li:first-child { border-radius: var(--r) var(--r) 0 0; }
+.bdx > li:last-child { border-radius: 0 0 var(--r) var(--r); }
+.bdx-ico { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: min(var(--r), 12px); background: color-mix(in srgb, var(--bc) 14%, var(--card)); color: var(--bc); }
+.bdx-ico .b-ico { display: block; width: 20px; height: 20px; }
+.bdx-main { min-width: 0; }
+.bdx-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 15px; }
+.bdx-name > a { min-width: 0; color: var(--ink); font-weight: 650; overflow-wrap: anywhere; }
+.bdx-name > a:hover { color: var(--accent); }
+.bdx-name .um-tag { font-weight: 500; }
+.bdx-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 5px 0 0; color: var(--ink-3); font-size: 12.5px; }
+.bdx-sub code { padding: 0; border: 0; background: none; color: inherit; font: 12px var(--mono); overflow-wrap: anywhere; }
+.bdx-sub .bdx-m { display: none; }
+.bdx-mod { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--ink-3); font-size: 13px; }
+.bdx-mod a { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--ink-2); }
+.bdx-mod a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bdx-mod a:hover { color: var(--accent); }
+.bdx-mod .av { flex: none; width: 24px; height: 24px; font-size: 11px; }
+.bdx-num { display: grid; justify-items: end; gap: 3px; margin: 0; }
+.bdx-num b { font: 300 22px/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.bdx-num .bdx-zero { color: var(--ink-3); opacity: .55; }
+.bdx-num small { color: var(--ink-3); font-size: 12px; }
+.bdx-pos b { color: var(--ink-3); font-size: 15px; line-height: 22px; }
+.bdx-end { display: flex; align-items: center; gap: 4px; }
+.bdx + #sections { margin-top: 26px; }
+@media (hover: hover) { .bdx-row:hover { background: color-mix(in srgb, var(--accent) 4%, var(--card)); } }
+
+/* 删版块：挑一个版块把帖子挪过去 */
+.mv { max-width: 700px; }
+.mv-err { margin: 0; padding: 12px 26px; border-top: 1px solid var(--line); color: var(--p-red); font-size: 13.5px; }
+.mv-flow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 22px 26px; border-top: 1px solid var(--line); }
+.mv-b { display: flex; align-items: center; gap: 13px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: var(--r); }
+.mv-b > div { min-width: 0; }
+.mv-b b { display: block; font-size: 15.5px; font-weight: 650; overflow-wrap: anywhere; }
+.mv-b small { color: var(--ink-3); font-size: 12.5px; }
+.mv-from { border-style: dashed; opacity: .75; }
+.mv-from b { text-decoration: line-through; text-decoration-color: var(--p-red); text-decoration-thickness: 1.5px; }
+.mv-to { border-color: var(--accent); background: var(--accent-soft); }
+.mv-arrow { display: grid; justify-items: center; gap: 5px; color: var(--accent); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.mv-pick { min-width: 0; margin: 0; padding: 0 26px 22px; border: 0; }
+.mv-h { padding: 0 0 10px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.mv-pick > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.mv-pick label { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 11px; border: 1px solid var(--line-2); border-radius: min(var(--r), 11px); font-size: 14px; font-weight: 600; line-height: 1.4; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.mv-pick label > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.mv-pick .bdx-ico { width: 30px; height: 30px; border-radius: 9px; }
+.mv-pick .b-ico { width: 15px; height: 15px; }
+.mv-pick small { display: block; color: var(--ink-3); font-size: 11.5px; font-weight: 400; }
+.mv-pick label:hover { border-color: var(--accent); }
+.mv-pick label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.mv-pick label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mv-then { display: grid; gap: 11px; margin: 0; padding: 18px 26px; border-top: 1px solid var(--line); background: var(--soft); color: var(--ink-2); font-size: 13.5px; line-height: 1.6; list-style: none; }
+.mv-then li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 11px; }
+.mv-then svg { margin-top: 2px; color: var(--p-green); }
+.mv-then .mv-w svg { color: var(--p-orange); }
+.mv-then .mv-bad { margin: 0 -12px; padding: 11px 12px; border-radius: min(var(--r), 10px); background: color-mix(in srgb, var(--p-red) 11%, var(--card)); color: var(--ink); }
+.mv-then .mv-bad svg { color: var(--p-red); }
+.mv-then b { color: var(--ink); font-weight: 600; }
+.mv-then a { color: var(--accent); font-weight: 600; }
+.mv-then a:hover { text-decoration: underline; }
+
 /* 小垃圾桶和它弹出来的确认框 */
 .um-bin { display: grid; place-items: center; width: 34px; height: 34px; border-radius: min(var(--r), 9px); color: var(--ink-3); transition: background-color .15s, color .15s; }
 .um-bin:hover, .um-del[open] > .um-bin { background: color-mix(in srgb, var(--p-red) 12%, transparent); color: var(--p-red); }
@@ -2010,6 +2074,21 @@ a.mod-item { display: block; }
   .rm-skip .rm-list li { padding: 8px 18px; }
   .rm-end { padding: 14px 18px; }
   .rm-end .btn { flex: 1; }
+  .bdx-row { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 4px 14px; min-height: 0; padding: 16px; }
+  .bdx-sec { padding: 10px 16px; }
+  .bdx-mod, .bdx-num { display: none; }
+  .bdx-sub .bdx-m { display: inline; }
+  .bdx-d { flex: 1 1 100%; }
+  .mv-flow { grid-template-columns: minmax(0, 1fr); padding: 18px; }
+  .mv-arrow { grid-auto-flow: column; justify-content: center; align-items: center; gap: 8px; }
+  .mv-arrow svg { transform: rotate(90deg); }
+  .mv-pick { padding: 0 18px 18px; }
+  .mv-pick > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mv-then { padding: 16px 18px; }
+}
+@media (min-width: 701px) and (max-width: 1080px) {
+  .bdx-row { grid-template-columns: 42px minmax(0, 1fr) 62px auto; }
+  .bdx-mod, .bdx-pos { display: none; }
 }
 
 /* 管理日志：横幅下面一排分类，一张卡里找，下面一天一段。电脑上一条一行，手机上一条一张卡 */
@@ -2542,6 +2621,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .has-err input, .has-err select, .has-err textarea { border-color: var(--p-red); }
 .callout { margin: 0 0 18px; padding: 10px 12px; border: 1px solid var(--accent-line); border-radius: var(--r-sm); background: var(--accent-soft); font-size: 13.5px; overflow-wrap: anywhere; }
 /* 写在 .callout 后面：优先级一样，后写的才生效 */
+.callout-ok > a { color: var(--accent); font-weight: 600; }
 .callout-danger { border-color: color-mix(in srgb, var(--p-red) 40%, transparent); background: color-mix(in srgb, var(--p-red) 8%, transparent); }
 .callout-ok { border-color: color-mix(in srgb, var(--p-green) 40%, transparent); background: color-mix(in srgb, var(--p-green) 9%, transparent); }
 .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
@@ -2721,8 +2801,8 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 
 /* 后台的表单都一个样：一行一件事，左边是名字和说明，右边是要填的；最下面一条放保存。窄屏上叠起来。
    选择器写得重，是为了盖过各个表单自己的排法，又轻过"选了哪家才显示哪几项"的那些规则。 */
-.admin-main form.card:not(.mg, .mg-find, .lg-tools) { --pad: 20px; padding: 18px var(--pad) 0; overflow: clip; }
-.admin-main form.card:not(.mg, .mg-find, .lg-tools) > .form-actions { flex-wrap: wrap; justify-content: flex-end; gap: 10px 16px; margin: 18px calc(-1 * var(--pad)) 0; padding: 12px var(--pad); border-top: 1px solid var(--line); background: var(--soft); }
+.admin-main form.card:not(.mg, .mg-find, .lg-tools, .mv) { --pad: 20px; padding: 18px var(--pad) 0; overflow: clip; }
+.admin-main form.card:not(.mg, .mg-find, .lg-tools, .mv) > .form-actions { flex-wrap: wrap; justify-content: flex-end; gap: 10px 16px; margin: 18px calc(-1 * var(--pad)) 0; padding: 12px var(--pad); border-top: 1px solid var(--line); background: var(--soft); }
 .admin-main form.card > .form-actions .hint { display: block; flex: 1 1 240px; margin: 0; font-family: inherit; font-size: 12.5px; line-height: 1.6; overflow-wrap: anywhere; }
 .admin-main form.card > .form-actions > .btn-primary { order: 1; } /* 主要的按钮总在最右边；页面里还是它在前，按回车提交的是它 */
 .admin-main form.card > h2 { margin: 0 0 4px; font: 700 14.5px/1.5 var(--sans); letter-spacing: 0; }
@@ -2748,7 +2828,7 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .admin-main :is(.hours-switch, .mail-verify, .conf-check, .check:first-child:has(+ .hint)) > input[type="checkbox"]:checked::before { background: var(--on-accent); transform: translateX(16px); }
 .admin-main :is(.hours-switch, .mail-verify, .conf-check, .check:first-child:has(+ .hint)) > input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 760px) {
-  .admin-main form.card:not(.mg, .mg-find, .lg-tools) { --pad: 14px; padding-top: 14px; }
+  .admin-main form.card:not(.mg, .mg-find, .lg-tools, .mv) { --pad: 14px; padding-top: 14px; }
 }
 
 /* 一览：账号设置首页、后台首页的"运行状况"。每行一件事和它现在的样子，点了去那一页 */
@@ -2870,7 +2950,6 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 .table th { padding: 10px 14px; background: var(--soft); color: var(--ink-3); font: 600 10.5px var(--mono); letter-spacing: .12em; text-align: left; text-transform: uppercase; white-space: nowrap; }
 .table td { padding: 10px 14px; border-top: 1px solid var(--line); }
 .table .num { text-align: right; }
-.table .sec-tr th { padding: 9px 14px; border-top: 1px solid var(--line); background: transparent; color: var(--ink-2); font: 600 12.5px var(--sans); letter-spacing: 0; text-transform: none; }
 
 /* 数据统计：一张图一样东西，都是单色，不用图例 */
 .stat-today { display: block; margin-top: 2px; color: var(--ink-3); font-size: 12.5px; }
@@ -2926,8 +3005,6 @@ textarea.drop-on { border-color: var(--accent); outline: 2px dashed var(--accent
 /* 版块图标：只有描边，颜色用版块自己的 */
 .b-ico { flex: none; width: 17px; height: 17px; fill: none; stroke: var(--bc, currentColor); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-.bd-ico { display: inline-block; margin-right: 8px; vertical-align: -4px; }
-.bd-ico .b-ico { display: block; }
 
 /* 选版块图标（后台的版块表单） */
 .icon-pick { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -5059,8 +5136,6 @@ a.badge-real:hover { border-color: var(--accent-line); color: var(--accent); }
 .board-access svg { position: absolute; top: 3px; left: 0; color: var(--ink-3); }
 .board-access span + span::before { content: "·"; margin: 0 .5em 0 .2em; color: var(--ink-3); }
 .tide-board .board-access { margin-top: 8px; }
-.tag-access { color: var(--ink-2); font-weight: 500; }
-.tag-access svg { margin: 0 3px 0 -1px; vertical-align: -1.5px; }
 .board-access-field { min-width: 0; margin: 4px 0 16px; padding: 14px 16px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .board-access-field legend { padding: 0 6px; margin-left: -6px; color: var(--ink); font-size: 13px; font-weight: 600; }
 .access-selects { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; }
@@ -5210,9 +5285,6 @@ form.follow-form { display: inline-flex; flex-wrap: wrap; align-items: center; g
 .profile-modof { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; margin: 6px 0 0; color: var(--ink-3); font-size: 12.5px; }
 .profile-modof .shield { color: color-mix(in srgb, var(--p-teal) 72%, var(--ink)); }
 .profile-modof .board-tag { font-size: 12px; }
-.admin-bmods { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; }
-.admin-bmods a { color: var(--ink); text-decoration: none; }
-.admin-bmods a:hover { color: var(--accent); }
 .board-mods { margin-top: 18px; padding: 18px 20px; }
 .board-mods-head h2 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 15px; }
 .board-mods-head h2 .shield { color: color-mix(in srgb, var(--p-teal) 72%, var(--ink)); }

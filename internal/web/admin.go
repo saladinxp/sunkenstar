@@ -167,7 +167,11 @@ func (s *Server) boardsData(r *http.Request) (d views.BoardsData, err error) {
 	if d.Sections, err = s.svc.Sections(ctx); err != nil {
 		return d, err
 	}
-	d.BoardMods, err = s.svc.AllBoardMods(ctx)
+	if d.BoardMods, err = s.svc.AllBoardMods(ctx); err != nil {
+		return d, err
+	}
+	d.Gone = boardGone(r.URL.Query(), d.Boards)
+	d.Empty, err = s.svc.EmptyBoards(ctx, d.Boards)
 	return d, err
 }
 

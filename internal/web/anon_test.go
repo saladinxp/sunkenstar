@@ -35,7 +35,7 @@ func TestAnonymousBoardPages(t *testing.T) {
 		t.Fatal("应该建成匿名版块")
 	}
 	editPath := "/admin/boards/" + strconv.Itoa(hole.ID)
-	contains(t, "后台版块表", page, `<span class="tag tag-anon">`, `href="`+editPath+`"`)
+	contains(t, "后台版块表", page, `<span class="um-tag ">匿名</span>`, `href="`+editPath+`"`)
 	_, page = e.do(alice, "GET", "/admin/boards/new", nil, nil)
 	contains(t, "新建版块", page, `name="anonymous" value="1"`)
 

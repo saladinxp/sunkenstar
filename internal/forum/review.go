@@ -476,7 +476,7 @@ func (s *Service) Approve(ctx context.Context, actor *ent.User, id int) (Approve
 	extra := decodeExtra(h.Extra)
 	if h.Kind == heldpost.KindThread {
 		t, err := s.createThread(ctx, author, ThreadInput{
-			BoardID: h.BoardID, Title: h.Title, Body: h.Body,
+			BoardID: s.boardNow(ctx, h.BoardID), Title: h.Title, Body: h.Body,
 			Poll: extra.Poll, Wager: extra.Wager, Help: extra.Help, Tag: extra.Tag, TopicDay: extra.TopicDay, NoPics: extra.NoPics,
 		}, ap)
 		if err != nil {

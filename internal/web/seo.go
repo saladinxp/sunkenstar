@@ -174,6 +174,9 @@ func (s *Server) boardFeed(w http.ResponseWriter, r *http.Request) {
 	r = s.feedCtx(r)
 	ctx := r.Context()
 	b, err := s.svc.BoardFor(ctx, r.PathValue("slug"), nil)
+	if errors.Is(err, forum.ErrNotFound) && s.goneBoard(w, r, "/feed.xml") {
+		return
+	}
 	if noFeed(err) {
 		err = forum.ErrNotFound
 	}

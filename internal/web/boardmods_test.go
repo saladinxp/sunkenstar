@@ -69,7 +69,7 @@ func TestBoardModPages(t *testing.T) {
 	}
 	// 后台版块列表多了一栏版主。
 	_, page = e.do(admin, "GET", "/admin/boards", nil, nil)
-	contains(t, "后台版块列表", page, `<span class="admin-bmods"><a href="/u/alice">alice</a>`)
+	contains(t, "后台版块列表", page, `<a href="/u/alice" title="版主 alice">`)
 	// 管理日志里记着。
 	_, page = e.do(admin, "GET", "/admin/log", nil, nil)
 	contains(t, "管理日志", page, "任命版块版主", "撤销版块版主")

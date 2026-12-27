@@ -190,8 +190,14 @@ func (s *Service) CreateBoardIn(ctx context.Context, in BoardInput) (*ent.Board,
 		if err != nil {
 			return err
 		}
+		if err := s.takeSlug(ctx, tx, b.Slug); err != nil {
+			return err
+		}
 		return s.logBy(ctx, tx, modLog{action: modlog.ActionBoardAdd, subject: b.Name, detail: "/b/" + b.Slug})
 	})
+	if err == nil {
+		s.forgetSetting(goneKey)
+	}
 	return b, err
 }
 

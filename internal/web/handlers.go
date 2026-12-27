@@ -245,6 +245,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/boards", s.requireAdmin(s.createBoard))
 	mux.HandleFunc("GET /admin/boards/{id}", s.requireAdmin(s.boardEdit))
 	mux.HandleFunc("POST /admin/boards/{id}", s.requireAdmin(s.boardUpdate))
+	mux.HandleFunc("GET /admin/boards/{id}/delete", s.requireAdmin(s.boardDelete))
+	mux.HandleFunc("POST /admin/boards/{id}/delete", s.requireAdmin(s.confirm("confirm.board_delete", s.boardDeletePost)))
 	mux.HandleFunc("POST /admin/boards/{id}/mods", s.requireAdmin(s.boardMods))
 	mux.HandleFunc("POST /admin/boards/{id}/tags", s.requireAdmin(s.boardTags))
 	mux.HandleFunc("POST /admin/signin/oauth/{provider}", s.requireAdmin(s.confirm("confirm.conf", s.oauthSave)))
@@ -451,6 +453,8 @@ func (s *Server) boardPage(w http.ResponseWriter, r *http.Request) {
 	locked := errors.As(err, &gate)
 	if locked {
 		b = gate.Board // 不是会员：标题看得到，点进去才拦
+	} else if errors.Is(err, forum.ErrNotFound) && s.goneBoard(w, r, "") {
+		return
 	} else if err != nil {
 		s.handleErr(w, r, err)
 		return

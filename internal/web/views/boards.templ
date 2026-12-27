@@ -1,0 +1,282 @@
+package views
+
+import (
+	"strconv"
+
+	"sunkenstar/internal/ent"
+	"sunkenstar/internal/i18n"
+)
+
+// BoardsPage 是后台的"版块和分区"：一行一个版块，点垃圾桶删；下面是分区。
+templ BoardsPage(p Page, d BoardsData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "boards")
+			<div class="admin-main">
+				@seaHead(i18n.T(ctx, "admin.boards_page"), i18n.T(ctx, "boards.intro"), []bigNum{{Key: "admin.boards", N: len(d.Boards)}, {Key: "admin.threads", N: d.threads()}}) {
+					<p class="um-new">
+						<a class="sea-btn sea-gold" href="/admin/boards/new">{ i18n.T(ctx, "admin.new_board") }</a>
+					</p>
+				}
+				if d.Gone.On {
+					<p class="callout callout-ok" role="status">
+						if d.Gone.To == nil {
+							{ i18n.T(ctx, "bdel.done") }
+						} else {
+							{ i18n.T(ctx, "bdel.done_moved", d.Gone.Moved) }
+							<a href={ boardURL(d.Gone.To.Slug) }>{ d.Gone.To.Name }</a>
+						}
+					</p>
+				}
+				<ul class="card bdx" id="boards">
+					for _, g := range d.groups() {
+						if g.Section != nil {
+							<li class="bdx-sec">{ g.Section.Name }</li>
+						}
+						for _, b := range g.Boards {
+							@boardRow(d, b)
+						}
+					}
+				</ul>
+				@sectionsPanel(d)
+			</div>
+		</div>
+	}
+}
+
+templ boardRow(d BoardsData, b *ent.Board) {
+	<li class="bdx-row">
+		@boardTile(b)
+		<div class="bdx-main">
+			<p class="bdx-name">
+				<a href={ boardURL(b.Slug) }>{ b.Name }</a>
+				for _, t := range boardTagsOf(ctx, b) {
+					<span
+						class={ "um-tag", t.Class }
+						if t.Title != "" {
+							title={ t.Title }
+						}
+					>{ t.Text }</span>
+				}
+			</p>
+			<p class="bdx-sub">
+				<span class="bdx-m">{ i18n.T(ctx, "bdel.threads", b.ThreadCount) }</span>
+				<code>/b/{ b.Slug }</code>
+				if b.Description != "" {
+					<span class="bdx-d">{ b.Description }</span>
+				}
+			</p>
+		</div>
+		@boardRowMods(d.BoardMods[b.ID])
+		<p class="bdx-num">
+			<b class={ templ.KV("bdx-zero", b.ThreadCount == 0) }>{ itoa(b.ThreadCount) }</b>
+			<small>{ i18n.T(ctx, "admin.threads") }</small>
+		</p>
+		<p class="bdx-num bdx-pos">
+			<b>{ strconv.Itoa(b.Position) }</b>
+			<small>{ i18n.T(ctx, "admin.position") }</small>
+		</p>
+		<div class="bdx-end">
+			<a class="btn btn-ghost btn-sm" href={ templ.SafeURL(boardEditURL(b.ID)) }>{ i18n.T(ctx, "admin.edit") }</a>
+			if len(d.Boards) > 1 {
+				if d.Empty[b.ID] {
+					<details class="act-menu um-del">
+						<summary class="um-bin" title={ i18n.T(ctx, "bdel.title") } aria-label={ i18n.T(ctx, "bdel.ask", b.Name) }>
+							@binIcon()
+						</summary>
+						<form method="post" action={ templ.SafeURL(boardDeleteURL(b.ID)) } class="act-pop um-pop">
+							<div class="um-pop-who">
+								@boardTile(b)
+								<div>
+									<b>{ i18n.T(ctx, "bdel.ask", b.Name) }</b>
+									<small>/b/{ b.Slug }</small>
+								</div>
+							</div>
+							<p>{ i18n.T(ctx, "bdel.empty") }</p>
+							<button class="btn btn-danger" type="submit">{ i18n.T(ctx, "remove.btn") }</button>
+						</form>
+					</details>
+				} else {
+					<a class="um-bin" href={ templ.SafeURL(boardDeleteURL(b.ID)) } title={ i18n.T(ctx, "bdel.title") } aria-label={ i18n.T(ctx, "bdel.ask", b.Name) }>
+						@binIcon()
+					</a>
+				}
+			}
+		</div>
+	</li>
+}
+
+// boardTile 是版块图标的小方块，颜色是版块自己的。
+templ boardTile(b *ent.Board) {
+	<span class={ "bdx-ico", boardVar(b.Color) } aria-hidden="true">
+		@boardIcon(b)
+	</span>
+}
+
+// boardRowMods 是"版主"一栏：一个人写头像和名字，几个人叠着头像。
+templ boardRowMods(mods []*ent.User) {
+	<div class="bdx-mod">
+		for i, u := range mods {
+			if i < 3 {
+				<a href={ templ.SafeURL(userURL(u.Username)) } title={ i18n.T(ctx, "bdel.mod", u.Username) }>
+					<span class={ userAv(u) } aria-hidden="true">
+						@face(u)
+					</span>
+					<span class={ templ.KV("sr-only", len(mods) > 1) }>{ u.Username }</span>
+				</a>
+			}
+		}
+		if len(mods) > 3 {
+			<small>+{ itoa(len(mods) - 3) }</small>
+		}
+	</div>
+}
+
+// BoardDeletePage 是删一个有帖子的版块：挑一个版块把帖子挪过去，说清楚会怎么样。
+// 换一个版块，下面的说明跟着换：有脚本时换掉这一块，没有脚本时按下按钮先看一遍新的说明（见 web/boardgone.go）。
+templ BoardDeletePage(p Page, d BoardDeleteData) {
+	@Layout(p) {
+		<div class="admin-wrap">
+			@adminNav(p, "boards")
+			<div class="admin-main">
+				if len(d.Boards) == 0 {
+					<section class="card rm mv" aria-labelledby="rm-h">
+						@boardDeleteHead(d, true)
+						<div class="rm-end">
+							<a class="btn btn-ghost" href="/admin/boards">{ i18n.T(ctx, "remove.back") }</a>
+						</div>
+					</section>
+				} else {
+					<form
+						method="post"
+						action={ templ.SafeURL(boardDeleteURL(d.Board.ID)) }
+						class="card rm mv"
+						id="mv"
+						aria-labelledby="rm-h"
+						hx-get={ boardDeleteURL(d.Board.ID) }
+						hx-trigger="change"
+						hx-select="#mv"
+						hx-target="this"
+						hx-swap="outerHTML"
+					>
+						@boardDeleteHead(d, false)
+						if d.Err != "" {
+							<p class="mv-err" role="alert">{ d.Err }</p>
+						}
+						if d.Move.To != nil {
+							@boardMoveBody(d)
+						}
+						<div class="rm-end">
+							<a class="btn btn-ghost" href="/admin/boards">{ i18n.T(ctx, "bdel.no") }</a>
+							<button class="btn btn-danger" type="submit">{ d.button(ctx) }</button>
+						</div>
+					</form>
+				}
+			</div>
+		</div>
+	}
+}
+
+templ boardDeleteHead(d BoardDeleteData, none bool) {
+	<header class={ "rm-head", templ.KV("rm-none", none) }>
+		<span class="rm-ico">
+			@binIcon()
+		</span>
+		<div>
+			<h1 id="rm-h">{ i18n.T(ctx, "bdel.h1", d.Board.Name) }</h1>
+			<p>{ d.intro(ctx) }</p>
+		</div>
+	</header>
+}
+
+templ boardMoveBody(d BoardDeleteData) {
+	{{ m := d.Move }}
+	<div class="mv-flow">
+		<div class="mv-b mv-from">
+			@boardTile(m.From)
+			<div>
+				<b>{ m.From.Name }</b>
+				<small>{ i18n.T(ctx, "remove.btn") }</small>
+			</div>
+		</div>
+		<div class="mv-arrow">
+			@lineIcon("M5 12h14M13 6l6 6-6 6", 24)
+			<span>
+				if m.Stock.Threads > 0 {
+					{ i18n.T(ctx, "bdel.move", m.Stock.Threads) }
+				}
+			</span>
+		</div>
+		<div class="mv-b mv-to">
+			@boardTile(m.To)
+			<div>
+				<b>{ m.To.Name }</b>
+				<small>
+					if m.Stock.Threads > 0 {
+						{ i18n.T(ctx, "bdel.becomes", m.To.ThreadCount, m.To.ThreadCount+m.Stock.Threads) }
+					} else {
+						{ i18n.T(ctx, "bdel.threads", m.To.ThreadCount) }
+					}
+				</small>
+			</div>
+		</div>
+	</div>
+	<fieldset class="mv-pick">
+		<legend class="mv-h">{ i18n.T(ctx, "bdel.pick") }</legend>
+		<div>
+			for _, b := range d.Boards {
+				<label>
+					<input class="sr-only" type="radio" name="to" id={ "mv-" + itoa(b.ID) } value={ itoa(b.ID) } checked?={ b.ID == m.To.ID }/>
+					@boardTile(b)
+					<span>
+						{ b.Name }
+						<small>{ pickNote(ctx, b) }</small>
+					</span>
+				</label>
+			}
+		</div>
+	</fieldset>
+	<input type="hidden" name="seen" value={ itoa(m.To.ID) }/>
+	<ul class="mv-then">
+		if m.Wider {
+			@moveNote("bad", i18n.T(ctx, "bdel.wider"), i18n.T(ctx, "bdel.wider_more", whoSees(ctx, m.From), whoSees(ctx, m.To)))
+		}
+		if m.Narrower {
+			@moveNote("w", i18n.T(ctx, "bdel.narrower"), i18n.T(ctx, "bdel.wider_more", whoSees(ctx, m.From), whoSees(ctx, m.To)))
+		}
+		if m.Pics {
+			@moveNote("w", i18n.T(ctx, "bdel.pics"), i18n.T(ctx, "bdel.pics_more", m.From.Name, m.To.Name))
+		}
+		@moveNote("", i18n.T(ctx, "bdel.keep"), i18n.T(ctx, "bdel.keep_more"))
+		if m.From.Anonymous {
+			@moveNote("", i18n.T(ctx, "bdel.anon"), i18n.T(ctx, "bdel.anon_more", m.To.Name))
+		}
+		if m.Stock.Deleted > 0 {
+			@moveNote("", i18n.T(ctx, "bdel.deleted"), i18n.T(ctx, "bdel.deleted_more", m.Stock.Deleted))
+		}
+		if m.Stock.Held > 0 {
+			@moveNote("", i18n.T(ctx, "bdel.held"), i18n.T(ctx, "bdel.held_more", m.Stock.Held))
+		}
+		@moveNote("", i18n.T(ctx, "bdel.url"), i18n.T(ctx, "bdel.url_more", m.From.Slug, m.To.Slug))
+		if len(m.Mods) > 0 {
+			@moveNote("w", i18n.T(ctx, "bdel.mods", modNames(ctx, m.Mods)), i18n.T(ctx, "bdel.mods_not", m.To.Name)) {
+				<a href={ templ.SafeURL(boardEditURL(m.To.ID) + "#mods") }>{ i18n.T(ctx, "bdel.mods_add") }</a>
+			}
+		}
+	</ul>
+}
+
+// moveNote 是"会怎么样"里的一条：kind 空着是没事的，w 是要留意的，bad 是要当心的。
+templ moveNote(kind, head, more string) {
+	<li class={ templ.KV("mv-"+kind, kind != "") }>
+		if kind == "" {
+			@lineIcon("M5 12.5l4.6 4.6L19 7.5", 18)
+		} else {
+			@lineIcon("M12 4.5l8.5 15h-17zM12 10v4.2M12 16.9v.1", 18)
+		}
+		<span>
+			<b>{ head }</b>{ more }
+			{ children... }
+		</span>
+	</li>
+}

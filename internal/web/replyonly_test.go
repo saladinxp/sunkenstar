@@ -155,7 +155,7 @@ func TestReplyOnlyFlow(t *testing.T) {
 	_, page = e.do(admin, "GET", "/admin/boards/"+id, nil, nil)
 	contains(t, "版块表单", page, `name="reply_to_view" value="1" checked`)
 	_, page = e.do(admin, "GET", "/admin/boards", nil, nil)
-	contains(t, "版块列表", page, "tag-hide")
+	contains(t, "版块列表", page, `<span class="um-tag ">回复可见</span>`)
 
 	_, page = e.do(alice, "GET", "/new?board=chat", nil, nil)
 	contains(t, "发帖页", page, `data-word="hide"`, `data-hide>`, ":::hide<br>")

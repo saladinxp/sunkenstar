@@ -308,8 +308,10 @@ templ heldMineItem(v HeldView) {
 		<header class="held-mine-head">
 			@heldStatus(h)
 			<span class="held-where">
-				if heldIsThread(h) {
-					{ i18n.T(ctx, "held.where_thread", boardName(v.Board)) }
+				if heldIsThread(h) && v.Board == nil {
+					{ i18n.T(ctx, "held.where_new") }
+				} else if heldIsThread(h) {
+					{ i18n.T(ctx, "held.where_thread", v.Board.Name) }
 				} else {
 					if heldIsComment(h) {
 						{ i18n.T(ctx, "held.where_comment") }

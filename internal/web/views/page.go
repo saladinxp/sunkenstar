@@ -1757,6 +1757,8 @@ type BoardsData struct {
 	Form      BoardForm           // 新建版块的表单
 	Errors    map[string]string
 	Palette   []string
+	Empty     map[int]bool // 什么都没有、能直接删的版块
+	Gone      BoardGone    // 刚删掉了一个
 }
 
 // FrontData 是后台的"首页展示"。

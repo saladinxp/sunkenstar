@@ -29,6 +29,27 @@ func (_u *HeldPostUpdate) Where(ps ...predicate.HeldPost) *HeldPostUpdate {
 	return _u
 }
 
+// SetBoardID sets the "board_id" field.
+func (_u *HeldPostUpdate) SetBoardID(v int) *HeldPostUpdate {
+	_u.mutation.ResetBoardID()
+	_u.mutation.SetBoardID(v)
+	return _u
+}
+
+// SetNillableBoardID sets the "board_id" field if the given value is not nil.
+func (_u *HeldPostUpdate) SetNillableBoardID(v *int) *HeldPostUpdate {
+	if v != nil {
+		_u.SetBoardID(*v)
+	}
+	return _u
+}
+
+// AddBoardID adds value to the "board_id" field.
+func (_u *HeldPostUpdate) AddBoardID(v int) *HeldPostUpdate {
+	_u.mutation.AddBoardID(v)
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *HeldPostUpdate) SetStatus(v heldpost.Status) *HeldPostUpdate {
 	_u.mutation.SetStatus(v)
@@ -192,6 +213,12 @@ func (_u *HeldPostUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.BoardID(); ok {
+		_spec.SetField(heldpost.FieldBoardID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBoardID(); ok {
+		_spec.AddField(heldpost.FieldBoardID, field.TypeInt, value)
+	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(heldpost.FieldStatus, field.TypeEnum, value)
 	}
@@ -239,6 +266,27 @@ type HeldPostUpdateOne struct {
 	hooks     []Hook
 	mutation  *HeldPostMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetBoardID sets the "board_id" field.
+func (_u *HeldPostUpdateOne) SetBoardID(v int) *HeldPostUpdateOne {
+	_u.mutation.ResetBoardID()
+	_u.mutation.SetBoardID(v)
+	return _u
+}
+
+// SetNillableBoardID sets the "board_id" field if the given value is not nil.
+func (_u *HeldPostUpdateOne) SetNillableBoardID(v *int) *HeldPostUpdateOne {
+	if v != nil {
+		_u.SetBoardID(*v)
+	}
+	return _u
+}
+
+// AddBoardID adds value to the "board_id" field.
+func (_u *HeldPostUpdateOne) AddBoardID(v int) *HeldPostUpdateOne {
+	_u.mutation.AddBoardID(v)
+	return _u
 }
 
 // SetStatus sets the "status" field.
@@ -433,6 +481,12 @@ func (_u *HeldPostUpdateOne) sqlSave(ctx context.Context) (_node *HeldPost, err 
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.BoardID(); ok {
+		_spec.SetField(heldpost.FieldBoardID, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedBoardID(); ok {
+		_spec.AddField(heldpost.FieldBoardID, field.TypeInt, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(heldpost.FieldStatus, field.TypeEnum, value)

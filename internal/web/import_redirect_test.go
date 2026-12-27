@@ -76,4 +76,23 @@ func TestImportRedirects(t *testing.T) {
 	check(e, "GET", "/t/"+boards[1].Slug, http.StatusMovedPermanently, "/b/"+boards[1].Slug)
 	check(e, "GET", "/t/no-such-tag", http.StatusNotFound, "")
 	check(e, "GET", "/t/1", http.StatusOK, "")
+
+	// 版块删了、并进别的版块：旧论坛的地址跟着到新的那个
+	drop := func(e *env) (from, to int, slug string) {
+		bs, _ := e.svc.Boards(ctx)
+		au, _ := e.svc.UserByName(ctx, "站长")
+		if _, err := e.svc.DeleteBoard(ctx, au, bs[0].ID, bs[1].ID); err != nil {
+			t.Fatal(err)
+		}
+		return bs[0].ID, bs[1].ID, bs[1].Slug
+	}
+	old := boards[0].Slug
+	_, _, into := drop(e)
+	check(e, "GET", "/t/"+url.PathEscape("综合"), http.StatusMovedPermanently, "/b/"+into)
+	check(e, "GET", "/t/"+old, http.StatusMovedPermanently, "/b/"+into)
+	check(e, "GET", "/d/1-old-post", http.StatusMovedPermanently, "/t/1")
+	e = setup("discuz", "")
+	from, _, into := drop(e)
+	check(e, "GET", "/forum-"+strconv.Itoa(from)+"-1.html", http.StatusMovedPermanently, "/b/"+into)
+	check(e, "GET", "/forum.php?mod=forumdisplay&fid="+strconv.Itoa(from), http.StatusMovedPermanently, "/b/"+into)
 }

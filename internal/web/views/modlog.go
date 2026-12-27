@@ -538,6 +538,10 @@ func logDetail(ctx context.Context, l *ent.ModLog) string {
 		}
 	case modlog.ActionThreadSlow, modlog.ActionThreadTimer:
 		return paceLogText(ctx, l)
+	case modlog.ActionBoardDelete:
+		if n, to, ok := strings.Cut(l.Detail, " → "); ok {
+			return i18n.T(ctx, "log.board_moved", n, to)
+		}
 	case modlog.ActionReportDismiss:
 		if n, err := strconv.Atoi(l.Detail); err == nil {
 			return i18n.T(ctx, "log.dismissed", n)

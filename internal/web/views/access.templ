@@ -4,7 +4,6 @@ import (
 	"strconv"
 
 	"sunkenstar/internal/ent"
-	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/forum"
 	"sunkenstar/internal/i18n"
 )
@@ -37,28 +36,6 @@ templ boardAccessNote(b *ent.Board, denied *forum.BoardDenied) {
 				<span class="muted">{ i18n.T(ctx, "access.you_now", denied.Level, denied.Days) }</span>
 			}
 		</p>
-	}
-}
-
-// boardAccessTags 是后台版块表里的权限标签。
-templ boardAccessTags(b *ent.Board) {
-	if s := lockTitle(ctx, b); s != "" {
-		<span class="tag tag-access">
-			@padlock(11)
-			{ s }
-		</span>
-	}
-	if b.ThreadAccess != board.ThreadAccessAll && b.ViewAccess != board.ViewAccessStaff {
-		<span class="tag tag-access">{ i18n.T(ctx, "access.tag_thread") }</span>
-	}
-	if b.ReplyAccess != board.ReplyAccessAll && b.ViewAccess != board.ViewAccessStaff {
-		<span class="tag tag-access">{ i18n.T(ctx, "access.tag_reply") }</span>
-	}
-	if mode, w := forum.BoardHours(b); mode == forum.HoursOwn {
-		<span class="tag tag-access" title={ hoursText(ctx, w) }>
-			@clockIcon(11)
-			{ i18n.T(ctx, "hours.tag_own") }
-		</span>
 	}
 }
 

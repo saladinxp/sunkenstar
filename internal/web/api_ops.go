@@ -805,7 +805,10 @@ func (s *Server) boardArg(c *apiCall, name string) (*ent.Board, error) {
 		}
 	}
 	if errors.Is(err, forum.ErrNotFound) {
-		return nil, forum.FormError{name: "api.err.board"}
+		// 站长删掉的版块，机器人里还写着老的 slug：算挪去的那个。
+		if b, err = s.svc.GoneBoard(c.ctx, strings.ToLower(v), c.me); err == nil && b == nil {
+			return nil, forum.FormError{name: "api.err.board"}
+		}
 	}
 	return b, err
 }

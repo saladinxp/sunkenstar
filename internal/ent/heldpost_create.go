@@ -480,6 +480,24 @@ type (
 	}
 )
 
+// SetBoardID sets the "board_id" field.
+func (u *HeldPostUpsert) SetBoardID(v int) *HeldPostUpsert {
+	u.Set(heldpost.FieldBoardID, v)
+	return u
+}
+
+// UpdateBoardID sets the "board_id" field to the value that was provided on create.
+func (u *HeldPostUpsert) UpdateBoardID() *HeldPostUpsert {
+	u.SetExcluded(heldpost.FieldBoardID)
+	return u
+}
+
+// AddBoardID adds v to the "board_id" field.
+func (u *HeldPostUpsert) AddBoardID(v int) *HeldPostUpsert {
+	u.Add(heldpost.FieldBoardID, v)
+	return u
+}
+
 // SetStatus sets the "status" field.
 func (u *HeldPostUpsert) SetStatus(v heldpost.Status) *HeldPostUpsert {
 	u.Set(heldpost.FieldStatus, v)
@@ -581,9 +599,6 @@ func (u *HeldPostUpsertOne) UpdateNewValues() *HeldPostUpsertOne {
 		if _, exists := u.create.mutation.AuthorID(); exists {
 			s.SetIgnore(heldpost.FieldAuthorID)
 		}
-		if _, exists := u.create.mutation.BoardID(); exists {
-			s.SetIgnore(heldpost.FieldBoardID)
-		}
 		if _, exists := u.create.mutation.ThreadID(); exists {
 			s.SetIgnore(heldpost.FieldThreadID)
 		}
@@ -631,6 +646,27 @@ func (u *HeldPostUpsertOne) Update(set func(*HeldPostUpsert)) *HeldPostUpsertOne
 		set(&HeldPostUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetBoardID sets the "board_id" field.
+func (u *HeldPostUpsertOne) SetBoardID(v int) *HeldPostUpsertOne {
+	return u.Update(func(s *HeldPostUpsert) {
+		s.SetBoardID(v)
+	})
+}
+
+// AddBoardID adds v to the "board_id" field.
+func (u *HeldPostUpsertOne) AddBoardID(v int) *HeldPostUpsertOne {
+	return u.Update(func(s *HeldPostUpsert) {
+		s.AddBoardID(v)
+	})
+}
+
+// UpdateBoardID sets the "board_id" field to the value that was provided on create.
+func (u *HeldPostUpsertOne) UpdateBoardID() *HeldPostUpsertOne {
+	return u.Update(func(s *HeldPostUpsert) {
+		s.UpdateBoardID()
+	})
 }
 
 // SetStatus sets the "status" field.
@@ -913,9 +949,6 @@ func (u *HeldPostUpsertBulk) UpdateNewValues() *HeldPostUpsertBulk {
 			if _, exists := b.mutation.AuthorID(); exists {
 				s.SetIgnore(heldpost.FieldAuthorID)
 			}
-			if _, exists := b.mutation.BoardID(); exists {
-				s.SetIgnore(heldpost.FieldBoardID)
-			}
 			if _, exists := b.mutation.ThreadID(); exists {
 				s.SetIgnore(heldpost.FieldThreadID)
 			}
@@ -964,6 +997,27 @@ func (u *HeldPostUpsertBulk) Update(set func(*HeldPostUpsert)) *HeldPostUpsertBu
 		set(&HeldPostUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetBoardID sets the "board_id" field.
+func (u *HeldPostUpsertBulk) SetBoardID(v int) *HeldPostUpsertBulk {
+	return u.Update(func(s *HeldPostUpsert) {
+		s.SetBoardID(v)
+	})
+}
+
+// AddBoardID adds v to the "board_id" field.
+func (u *HeldPostUpsertBulk) AddBoardID(v int) *HeldPostUpsertBulk {
+	return u.Update(func(s *HeldPostUpsert) {
+		s.AddBoardID(v)
+	})
+}
+
+// UpdateBoardID sets the "board_id" field to the value that was provided on create.
+func (u *HeldPostUpsertBulk) UpdateBoardID() *HeldPostUpsertBulk {
+	return u.Update(func(s *HeldPostUpsert) {
+		s.UpdateBoardID()
+	})
 }
 
 // SetStatus sets the "status" field.

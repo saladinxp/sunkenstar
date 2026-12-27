@@ -24,8 +24,8 @@ func (HeldPost) Fields() []ent.Field {
 		field.Enum("kind").Values("thread", "reply", "comment").Immutable(),
 		field.Int("author_id").Immutable(),
 		// board_id 是新主题要发到的版块；回帖和楼中楼记下提交时主题所在的版块，管辖范围按主题现在在哪个版块算。
-		// 版块不会被删掉，不建外键。
-		field.Int("board_id").Immutable(),
+		// 不建外键：删版块时跟着主题一起改（见 forum/boardgone.go）；空版块直接删的，驳回了的还留着原来的编号。
+		field.Int("board_id"),
 		field.Int("thread_id").Optional().Nillable().Immutable(),
 		field.String("title").MaxLen(480).Default("").Immutable(),
 		field.Text("body").Immutable(),

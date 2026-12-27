@@ -983,6 +983,7 @@ var english = map[string]string{
 	"保存星图的小图失败":     "Saving a gallery picture failed",
 	"数星图有几张图失败":     "Counting gallery pictures failed",
 	"理星图上一样的图失败":    "Sorting out duplicate gallery pictures failed",
+	"管理员删了版块":       "An admin deleted a board",
 	"管理员改了星图":       "An admin changed the gallery",
 
 	// internal/web/push.go

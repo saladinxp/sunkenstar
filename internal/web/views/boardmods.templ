@@ -47,24 +47,6 @@ templ profileModOf(boards []*ent.Board) {
 	}
 }
 
-// adminBoardMods 是后台版块列表里"版主"一栏：最多列三个名字，多的写"等 N 人"。
-templ adminBoardMods(mods []*ent.User) {
-	if len(mods) == 0 {
-		<span class="muted">—</span>
-	} else {
-		<span class="admin-bmods">
-			for i, u := range mods {
-				if i < 3 {
-					<a href={ templ.SafeURL(userURL(u.Username)) }>{ u.Username }</a>
-				}
-			}
-			if len(mods) > 3 {
-				<span class="muted">{ i18n.T(ctx, "boardmod.more", len(mods)) }</span>
-			}
-		</span>
-	}
-}
-
 // boardModsPanel 是修改版块页下面的版主名单：按用户名添加，每个人后面一个"撤掉"。
 // 全站版主和管理员本来就管所有版块，这里只列版块版主。
 templ boardModsPanel(d BoardEditData) {

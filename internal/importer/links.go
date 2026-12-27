@@ -12,6 +12,7 @@ import (
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/ent/board"
 	"sunkenstar/internal/ent/post"
+	"sunkenstar/internal/ent/setting"
 	"sunkenstar/internal/ent/thread"
 )
 
@@ -202,18 +203,20 @@ func Resolve(ctx context.Context, c *ent.Client, kind, slugs string, u *url.URL)
 		}
 		return FloorURL(p.ThreadID, p.Floor)
 	case "board":
-		q := c.Board.Query()
+		slug, is := "", board.ID(t.ID)
 		if t.Name != "" {
-			slug := t.Name
+			slug = t.Name
 			var m map[string]string
 			if json.Unmarshal([]byte(slugs), &m) == nil && m[slug] != "" {
 				slug = m[slug]
 			}
-			q = q.Where(board.Slug(strings.ToLower(slug)))
-		} else {
-			q = q.Where(board.ID(t.ID))
+			slug = strings.ToLower(slug)
+			is = board.Slug(slug)
 		}
-		b, err := q.Select(board.FieldSlug).Only(ctx)
+		b, err := c.Board.Query().Where(is).Select(board.FieldSlug).Only(ctx)
+		if ent.IsNotFound(err) { // 站长删掉了，看看转到了哪里
+			b, err = c.Board.Query().Where(board.ID(goneTo(ctx, c, slug, t.ID))).Select(board.FieldSlug).Only(ctx)
+		}
 		if err != nil {
 			return ""
 		}
@@ -229,4 +232,26 @@ func Resolve(ctx context.Context, c *ent.Client, kind, slugs string, u *url.URL)
 		return "/u/" + url.PathEscape(u.Username)
 	}
 	return ""
+}
+
+// goneSetting 存着站长删掉的版块转到了哪里，和 forum 包的 goneKey 一样（见 forum/boardgone.go）。
+const goneSetting = "boards.gone"
+
+// goneTo 是删掉的版块（按 slug，没有 slug 时按编号）转去的版块，没有是 0。
+func goneTo(ctx context.Context, c *ent.Client, slug string, id int) int {
+	row, err := c.Setting.Query().Where(setting.Key(goneSetting)).Only(ctx)
+	if err != nil {
+		return 0
+	}
+	var gs []struct {
+		Slug   string
+		ID, To int
+	}
+	_ = json.Unmarshal([]byte(row.Value), &gs)
+	for _, g := range gs {
+		if slug != "" && g.Slug == slug || slug == "" && g.ID == id {
+			return g.To
+		}
+	}
+	return 0
 }
