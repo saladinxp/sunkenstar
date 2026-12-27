@@ -16,7 +16,7 @@ import (
 func (s *Server) appsAdmin(w http.ResponseWriter, r *http.Request) {
 	s.renderApps(w, r, http.StatusOK, func(d *views.AppsData) {
 		q := r.URL.Query()
-		if k := map[string]string{"save": "settings.saved", "toggle": "settings.saved", "deleted": "app.deleted"}[q.Get("done")]; k != "" {
+		if k := map[string]string{"save": "rules.saved", "toggle": "rules.saved", "deleted": "app.deleted"}[q.Get("done")]; k != "" {
 			d.At, d.Msg = atoi(q.Get("app"), 0), i18n.T(r.Context(), k)
 		}
 	})

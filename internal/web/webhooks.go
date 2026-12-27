@@ -639,6 +639,7 @@ func (s *Server) hooksAdmin(w http.ResponseWriter, r *http.Request) {
 		switch done := q.Get("done"); done {
 		case "new", "save", "delete", "on", "off", "sent":
 			d.Msg = i18n.T(r.Context(), "hook.done_"+done)
+			d.Open = done == "new" || done == "sent" // 接着就要点"发一条试试"
 		}
 		if !slices.ContainsFunc(d.Items, func(x forum.Webhook) bool { return x.ID == d.At }) {
 			d.At = ""
@@ -653,7 +654,7 @@ func (s *Server) renderHooks(w http.ResponseWriter, r *http.Request, status int,
 		s.serverError(w, r, err)
 		return
 	}
-	d := views.HooksData{Items: ws, NoURL: s.baseURL() == "", Site: s.siteName(r), State: map[string]views.HookState{}}
+	d := views.HooksData{Items: ws, NoURL: s.baseURL() == "", URL: strings.TrimSuffix(s.baseURL(), "/"), Site: s.siteName(r), State: map[string]views.HookState{}}
 	s.hooks.mu.Lock()
 	for _, x := range ws {
 		if l := s.hooks.lines[x.ID]; l != nil {
@@ -687,27 +688,41 @@ func (s *Server) hookSave(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("id")
 	in := forum.Webhook{ID: id, Name: r.PostForm.Get("name"), URL: r.PostForm.Get("url"), Events: r.PostForm["event"]}
+	set, kind := r.PostForm.Get("set"), r.PostForm.Get("for")
+	if es, ok := views.HookSet(set); ok { // 加的时候选了现成的一套
+		in.Events = es
+	}
 	if id != "" {
 		old, ok := s.hookByID(w, r, id)
 		if !ok {
 			return
 		}
 		in.Off = old.Off
+	} else if strings.TrimSpace(in.Name) == "" { // 没起名字的，是哪一家就叫什么
+		ws, err := s.svc.Webhooks(ctx)
+		if err != nil {
+			s.serverError(w, r, err)
+			return
+		}
+		in.Name = views.HookName(ctx, hook.KindOf(strings.TrimSpace(in.URL)), ws)
 	}
 	x, err := s.svc.SaveWebhook(ctx, currentUser(ctx), in)
 	var fe forum.FormError
 	switch {
 	case errors.As(err, &fe):
-		s.renderHooks(w, r, http.StatusUnprocessableEntity, func(d *views.HooksData) { d.At, d.In, d.Errors = id, in, fe })
+		s.renderHooks(w, r, http.StatusUnprocessableEntity, func(d *views.HooksData) { d.At, d.In, d.For, d.Set, d.Errors = id, in, kind, set, fe })
 	case err != nil:
 		s.handleErr(w, r, err)
 	default:
 		s.log.Info("管理员改了 Webhook", "user", currentUser(ctx).Username, "name", x.Name, "kind", x.Kind())
-		done := "save"
-		if id == "" {
-			done = "new"
+		switch {
+		case id != "":
+			hookDone(w, r, x.ID, "save")
+		case r.PostForm.Get("try") != "": // 接上马上发一条
+			s.hookTry(w, r, x, "hook.failed_new")
+		default:
+			hookDone(w, r, x.ID, "new")
 		}
-		hookDone(w, r, x.ID, done)
 	}
 }
 
@@ -746,10 +761,13 @@ func (s *Server) hookToggle(w http.ResponseWriter, r *http.Request) {
 
 // hookTest 马上发一条试试 POST /admin/webhooks/{id}/test，等它回了再说送到没有。
 func (s *Server) hookTest(w http.ResponseWriter, r *http.Request) {
-	x, ok := s.hookByID(w, r, r.PathValue("id"))
-	if !ok {
-		return
+	if x, ok := s.hookByID(w, r, r.PathValue("id")); ok {
+		s.hookTry(w, r, x, "hook.failed")
 	}
+}
+
+// hookTry 发一条试试，没送到时用 failed 那句说为什么。
+func (s *Server) hookTry(w http.ResponseWriter, r *http.Request, x forum.Webhook, failed string) {
 	ctx := r.Context()
 	text := i18n.T(i18n.WithLang(ctx, s.ext().cfg.Lang), "hook.text.ping")
 	m, err := s.hookMessage(ctx, forum.HookPing, &hookThing{Ping: text}, text)
@@ -761,7 +779,7 @@ func (s *Server) hookTest(w http.ResponseWriter, r *http.Request) {
 	s.hooks.note(x.ID, err, 1)
 	if err != nil {
 		s.renderHooks(w, r, http.StatusOK, func(d *views.HooksData) {
-			d.At, d.Fail = x.ID, i18n.T(ctx, "hook.failed", err.Error())
+			d.At, d.Fail = x.ID, i18n.T(ctx, failed, views.HookWhy(ctx, err.Error()))
 		})
 		return
 	}

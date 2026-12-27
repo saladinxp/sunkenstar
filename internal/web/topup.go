@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -77,25 +78,71 @@ func (s *Server) walletTopup(w http.ResponseWriter, r *http.Request) {
 // ---- 星砂充值：后台 ----
 
 func (s *Server) topupAdmin(w http.ResponseWriter, r *http.Request) {
-	s.renderTopupAdmin(w, r, http.StatusOK, func(d *views.TopupAdminData) {
-		switch r.URL.Query().Get("done") {
+	ctx, q := r.Context(), r.URL.Query()
+	done, at := q.Get("done"), atoi(q.Get("at"), 0)
+	var open *views.TopupBatchData
+	page := atoi(q.Get("page"), 1)
+	if at > 0 { // 点开着第 at 批
+		d, err := s.topupOpen(ctx, at, atoi(q.Get("used"), 1))
+		if err == nil {
+			open = &d
+			page, err = s.svc.TopupPageOf(ctx, at)
+		}
+		if err != nil {
+			s.handleErr(w, r, err)
+			return
+		}
+	}
+	s.renderTopupAdmin(w, r, http.StatusOK, page, func(d *views.TopupAdminData) {
+		if d.Open = open; open != nil {
+			d.At = at
+			switch done {
+			case "new":
+				d.AtMsg = i18n.T(ctx, "topup.made")
+			case "off", "on":
+				d.AtMsg = i18n.T(ctx, "topup.done_"+done)
+			case "keep":
+				d.AtErr = i18n.T(ctx, "topup.err_keep")
+			}
+			return
+		}
+		switch done {
 		case "shop":
-			d.Msg = i18n.T(r.Context(), "settings.saved")
+			d.ShopMsg = i18n.T(ctx, "rules.saved")
 		case "deleted":
-			d.Msg = i18n.T(r.Context(), "topup.deleted")
+			d.Msg = i18n.T(ctx, "topup.deleted")
+		default:
+			d.Msg = pluginDone(ctx, done)
 		}
 	})
 }
 
-func (s *Server) renderTopupAdmin(w http.ResponseWriter, r *http.Request, status int, fill func(*views.TopupAdminData)) {
+// topupOpen 是点开的一批里面的：没用过的码，用过的第 page 页。
+func (s *Server) topupOpen(ctx context.Context, id, page int) (d views.TopupBatchData, err error) {
+	d.Page = max(page, 1)
+	if d.Row, err = s.svc.TopupBatch(ctx, id); err != nil {
+		return d, err
+	}
+	if d.Fresh, err = s.svc.TopupFresh(ctx, id); err != nil {
+		return d, err
+	}
+	d.Used, d.More, err = s.svc.TopupUsed(ctx, id, d.Page)
+	return d, err
+}
+
+func (s *Server) renderTopupAdmin(w http.ResponseWriter, r *http.Request, status, page int, fill func(*views.TopupAdminData)) {
 	ctx := r.Context()
-	d := views.TopupAdminData{On: s.pluginOn(ctx, forum.PluginTopup), Page: max(atoi(r.URL.Query().Get("page"), 1), 1), Now: s.svc.Now()}
+	d := views.TopupAdminData{On: s.pluginOn(ctx, forum.PluginTopup), Page: max(page, 1), Now: s.svc.Now()}
 	var err error
 	if d.Rows, d.More, err = s.svc.TopupBatches(ctx, d.Page); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
 	if d.Shop, err = s.svc.TopupShop(ctx); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Sum, err = s.svc.TopupTotals(ctx); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -119,7 +166,7 @@ func (s *Server) topupNew(w http.ResponseWriter, r *http.Request) {
 	b, err := s.svc.NewTopupBatch(ctx, u, in)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
-		s.renderTopupAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.TopupAdminData) { d.Errors, d.Form = fe, r.PostForm })
+		s.renderTopupAdmin(w, r, http.StatusUnprocessableEntity, 1, func(d *views.TopupAdminData) { d.Errors, d.Form = fe, r.PostForm })
 		return
 	}
 	if err != nil {
@@ -127,7 +174,7 @@ func (s *Server) topupNew(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员生成了一批充值码", "user", u.Username, "batch", b.ID, "coins", b.Amount, "count", b.Count)
-	redirect(w, r, "/admin/plugins/topup/"+strconv.Itoa(b.ID)+"?done=new")
+	redirect(w, r, views.TopupAt(b.ID, "done", "new"))
 }
 
 // topupShopSave 存去哪买 POST /admin/plugins/topup/shop。
@@ -140,7 +187,7 @@ func (s *Server) topupShopSave(w http.ResponseWriter, r *http.Request) {
 	err := s.svc.SetTopupShop(ctx, currentUser(ctx), t)
 	var fe forum.FormError
 	if errors.As(err, &fe) {
-		s.renderTopupAdmin(w, r, http.StatusUnprocessableEntity, func(d *views.TopupAdminData) { d.Errors, d.Shop = fe, t })
+		s.renderTopupAdmin(w, r, http.StatusUnprocessableEntity, 1, func(d *views.TopupAdminData) { d.Errors, d.Shop = fe, t })
 		return
 	}
 	if err != nil {
@@ -162,7 +209,7 @@ func (s *Server) topupFind(w http.ResponseWriter, r *http.Request) {
 		s.serverError(w, r, err)
 		return
 	}
-	s.renderTopupAdmin(w, r, http.StatusOK, func(d *views.TopupAdminData) {
+	s.renderTopupAdmin(w, r, http.StatusOK, 1, func(d *views.TopupAdminData) {
 		d.Find = &views.TopupFound{Code: code}
 		if err == nil {
 			d.Find.Use, d.Find.Batch = &use, &b
@@ -170,40 +217,30 @@ func (s *Server) topupFind(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// topupBatch 是一批里的码 GET /admin/plugins/topup/{id}。
+// topupBatch 去列表里点开着这一批 GET /admin/plugins/topup/{id}。
 func (s *Server) topupBatch(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	if !ok {
 		s.notFound(w, r)
 		return
 	}
-	ctx, q := r.Context(), r.URL.Query()
-	d := views.TopupBatchData{Page: max(atoi(q.Get("page"), 1), 1), Now: s.svc.Now()}
-	var err error
-	if d.Row, err = s.svc.TopupBatch(ctx, id); err != nil {
+	redirect(w, r, views.TopupAt(id))
+}
+
+// topupOpened 是点开一批时脚本来取的那一块 GET /admin/plugins/topup/{id}/open。
+func (s *Server) topupOpened(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		s.notFound(w, r)
+		return
+	}
+	d, err := s.topupOpen(r.Context(), id, 1)
+	if err != nil {
 		s.handleErr(w, r, err)
 		return
 	}
-	if d.Fresh, err = s.svc.TopupFresh(ctx, id); err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	if d.Used, d.More, err = s.svc.TopupUsed(ctx, id, d.Page); err != nil {
-		s.serverError(w, r, err)
-		return
-	}
-	switch q.Get("done") {
-	case "new":
-		d.Msg = i18n.T(ctx, "topup.made")
-	case "off":
-		d.Msg = i18n.T(ctx, "topup.done_off")
-	case "on":
-		d.Msg = i18n.T(ctx, "topup.done_on")
-	case "keep":
-		d.Err = i18n.T(ctx, "topup.err_keep")
-	}
 	w.Header().Set("Cache-Control", "no-store")
-	s.render(w, r, http.StatusOK, views.TopupBatchPage(s.page(r, i18n.T(ctx, "plugin.topup")), d))
+	s.render(w, r, http.StatusOK, views.TopupOpen(d))
 }
 
 // topupCodes 把没用过的码下载成一个文本文件，一行一个，发卡网一般就要这样的。
@@ -242,16 +279,16 @@ func (s *Server) topupDo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	u, do, to := currentUser(ctx), r.PathValue("do"), "/admin/plugins/topup/"+strconv.Itoa(id)
+	u, do := currentUser(ctx), r.PathValue("do")
+	to := views.TopupAt(id, "done", do)
 	var err error
 	switch do {
 	case "off", "on":
 		err = s.svc.SetTopupOff(ctx, u, id, do == "off")
-		to += "?done=" + do
 	case "delete":
 		err = s.svc.DeleteTopupBatch(ctx, u, id)
 		if errors.Is(err, forum.ErrTopupKeep) {
-			redirect(w, r, to+"?done=keep")
+			redirect(w, r, views.TopupAt(id, "done", "keep"))
 			return
 		}
 		to = "/admin/plugins/topup?done=deleted"

@@ -381,7 +381,7 @@ templ shopTab(url, name string, n int, on bool) {
 
 // ShopAdminPage 是商城的商品：一件一行，点开改；最下面上架新的。
 templ ShopAdminPage(p Page, d ShopAdminData) {
-	@adminPage(p, "plugins", "SHOP", i18n.T(ctx, "plugin.shop"), i18n.T(ctx, "shop.admin_intro")) {
+	@pluginPage(p, forum.PluginShop, i18n.T(ctx, "shop.admin_intro"), d.On, shopNums(d.Rows, d.Waiting)) {
 		@shopTabs(d.Waiting, "items")
 		if !d.On {
 			<p class="callout">{ i18n.T(ctx, "shop.is_off") }</p>
@@ -705,7 +705,7 @@ templ shopPics(d ShopAdminData, r forum.ShopRow, n int) {
 
 // ShopOrdersAdminPage 是后台的订单：默认只列等处理的，先来的在前。
 templ ShopOrdersAdminPage(p Page, d ShopOrdersData, waiting int) {
-	@adminPage(p, "plugins", "SHOP", i18n.T(ctx, "plugin.shop"), d.intro(ctx)) {
+	@pluginPage(p, forum.PluginShop, d.intro(ctx), d.On, shopNums(d.Items, waiting)) {
 		if d.All {
 			@shopTabs(waiting, "all")
 		} else {

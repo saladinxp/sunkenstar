@@ -2541,7 +2541,7 @@ func ShopAdminPage(p Page, d ShopAdminData) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = adminPage(p, "plugins", "SHOP", i18n.T(ctx, "plugin.shop"), i18n.T(ctx, "shop.admin_intro")).Render(templ.WithChildren(ctx, templ_7745c5c3_Var122), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = pluginPage(p, forum.PluginShop, i18n.T(ctx, "shop.admin_intro"), d.On, shopNums(d.Rows, d.Waiting)).Render(templ.WithChildren(ctx, templ_7745c5c3_Var122), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -4957,7 +4957,7 @@ func ShopOrdersAdminPage(p Page, d ShopOrdersData, waiting int) templ.Component 
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = adminPage(p, "plugins", "SHOP", i18n.T(ctx, "plugin.shop"), d.intro(ctx)).Render(templ.WithChildren(ctx, templ_7745c5c3_Var249), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = pluginPage(p, forum.PluginShop, d.intro(ctx), d.On, shopNums(d.Items, waiting)).Render(templ.WithChildren(ctx, templ_7745c5c3_Var249), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

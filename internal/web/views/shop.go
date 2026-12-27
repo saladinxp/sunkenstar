@@ -107,6 +107,7 @@ func shopFacts(ctx context.Context, r forum.ShopRow) []string {
 
 // ShopOrdersData 是"我换过的"和后台的订单。
 type ShopOrdersData struct {
+	On   bool // 商城开着，只有后台用
 	Rows []*ent.ShopOrder
 	Page int
 	More bool
@@ -115,7 +116,20 @@ type ShopOrdersData struct {
 	Err  string // 没处理成的原因
 	Text string // 没处理成时填的回复
 
-	All bool // 后台：看全部，不然只看等处理的
+	All   bool            // 后台：看全部，不然只看等处理的
+	Items []forum.ShopRow // 后台：全部商品，横幅上的数字用
+}
+
+// shopNums 是后台横幅上的三个数：上架的、等着处理的、一共换走的。
+func shopNums(rows []forum.ShopRow, waiting int) []bigNum {
+	on, sold := 0, 0
+	for _, r := range rows {
+		if !r.Off {
+			on++
+		}
+		sold += r.Sold
+	}
+	return []bigNum{{Key: "shop.n_on", N: on}, {Key: "shop.n_wait", N: waiting, Bad: true}, {Key: "shop.n_sold", N: sold}}
 }
 
 func shopOrderDOM(id int) string { return "o" + strconv.Itoa(id) }

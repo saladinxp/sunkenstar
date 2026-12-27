@@ -84,14 +84,19 @@ func (s *Server) vipAdmin(w http.ResponseWriter, r *http.Request) {
 		d.To = q.Get("to")
 		switch name := q.Get("who"); q.Get("done") {
 		case "set":
-			d.Msg = i18n.T(ctx, "rules.saved")
+			d.SetMsg = i18n.T(ctx, "rules.saved")
 		case "give":
 			d.Msg = i18n.T(ctx, "vip.done_give", name)
 			if u, err := s.svc.UserByName(ctx, name); err == nil && forum.IsVIP(u, d.Now) {
 				d.Msg = i18n.T(ctx, "vip.done_give_until", u.Username, views.VIPUntil(ctx, *u.VipUntil, d.Now))
+				if slices.ContainsFunc(d.Users, func(x *ent.User) bool { return x.ID == u.ID }) { // 在这一页上，说在他那一行
+					d.Who, d.WhoMsg, d.Msg = u.ID, d.Msg, ""
+				}
 			}
 		case "take":
 			d.Msg = i18n.T(ctx, "vip.done_take", name)
+		default:
+			d.Msg = pluginDone(ctx, q.Get("done"))
 		}
 	})
 }
@@ -108,6 +113,10 @@ func (s *Server) renderVIPAdmin(w http.ResponseWriter, r *http.Request, status i
 		return
 	}
 	if d.Users, d.More, d.Total, err = s.svc.VIPUsers(ctx, d.Page); err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Soon, err = s.svc.VIPEnding(ctx, 7*24*time.Hour); err != nil {
 		s.serverError(w, r, err)
 		return
 	}
@@ -142,7 +151,7 @@ func (s *Server) vipSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员改了会员的名字和说明", "user", u.Username)
-	redirect(w, r, "/admin/plugins/vip?done=set")
+	redirect(w, r, "/admin/plugins/vip?done=set#set")
 }
 
 // vipGive 给一个人开通 POST /admin/plugins/vip/give。
@@ -152,6 +161,9 @@ func (s *Server) vipGive(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	me, name, days := currentUser(ctx), strings.TrimSpace(r.PostFormValue("to")), strings.TrimSpace(r.PostFormValue("days"))
+	if days == "other" { // 没点那几样，自己填的
+		days = strings.TrimSpace(r.PostFormValue("other"))
+	}
 	target, err := s.svc.UserByName(ctx, name)
 	var until time.Time
 	if err == nil {
@@ -170,7 +182,7 @@ func (s *Server) vipGive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("管理员给人开通了会员", "user", me.Username, "target", target.Username, "days", days, "until", until)
-	redirect(w, r, "/admin/plugins/vip?done=give&who="+url.QueryEscape(target.Username))
+	redirect(w, r, "/admin/plugins/vip?done=give&who="+url.QueryEscape(target.Username)+"#list")
 }
 
 // vipTake 收回一个人的会员 POST /admin/plugins/vip/take。

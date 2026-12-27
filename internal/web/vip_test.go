@@ -74,7 +74,7 @@ func TestVIPPages(t *testing.T) {
 	contains(t, "名字太长", html, "最多 10 个字", "&lt;b&gt;说明&lt;/b&gt;")
 	res, _ = e.do(admin, "POST", page, url.Values{"name": {"星友"}, "about": {"<b>找站长买</b>"}}, nil)
 	expect(t, res, 303)
-	_, html = e.do(admin, "GET", res.Header.Get("Location"), nil, nil)
+	_, html = e.do(admin, "GET", strings.TrimSuffix(res.Header.Get("Location"), "#set"), nil, nil)
 	contains(t, "存好了", html, `value="星友"`, "保存好了，马上生效")
 	notContains(t, "提示是一句话，不是代号", html, "settings.saved", "rules.saved")
 
@@ -84,6 +84,9 @@ func TestVIPPages(t *testing.T) {
 	res, html = e.do(admin, "POST", page+"/give", url.Values{"to": {"阿猫"}, "days": {"0"}}, nil)
 	expect(t, res, 422)
 	contains(t, "天数不对", html, "要填 1 到 36500 的整数")
+	res, html = e.do(admin, "POST", page+"/give", url.Values{"to": {"阿猫"}, "days": {"other"}, "other": {"45天"}}, nil)
+	expect(t, res, 422)
+	contains(t, "自己填的不是数", html, "要填 1 到 36500 的整数", `value="45天"`, `value="other" checked`)
 
 	b = vipBoard(t, e, admin)
 	_, html = e.do(admin, "GET", bp, nil, nil)
@@ -104,8 +107,8 @@ func TestVIPPages(t *testing.T) {
 	// 手动开通、通知、标志、个人主页。
 	res, _ = e.do(admin, "POST", page+"/give", url.Values{"to": {" 阿猫 "}, "days": {"30"}}, nil)
 	expect(t, res, 303)
-	_, html = e.do(admin, "GET", res.Header.Get("Location"), nil, nil)
-	contains(t, "名单", html, "给 阿猫 开通了，到期：", "现在的会员（1）", "还有 30 天", "收回 阿猫 的会员？")
+	_, html = e.do(admin, "GET", strings.TrimSuffix(res.Header.Get("Location"), "#list"), nil, nil)
+	contains(t, "名单", html, "给 阿猫 开通了，到期：", "<dd>1</dd>", "<b>30</b> 天", "收回 阿猫 的会员？")
 	_, html = e.do(cat, "GET", "/notifications", nil, nil)
 	contains(t, "通知", html, "星友已经开通，")
 	_, html = e.do(cat, "GET", "/notifications", nil, nil)
@@ -127,7 +130,7 @@ func TestVIPPages(t *testing.T) {
 	res, _ = e.do(admin, "POST", "/admin/plugins/shop/items", url.Values{"kind": {"vip"}, "name": {"一个月"}, "price": {"20"}, "days": {"30"}, "stock": {""}}, nil)
 	expect(t, res, 303)
 	_, html = e.do(admin, "GET", page, nil, nil)
-	contains(t, "后台写着卖什么", html, "一个月（30 天，20 星砂）")
+	contains(t, "后台写着卖什么", html, "一个月 20 星砂")
 	u := mustUser(t, e, "阿猫")
 	if err := e.db.User.UpdateOneID(u.ID).SetCoins(50).Exec(context.Background()); err != nil {
 		t.Fatal(err)

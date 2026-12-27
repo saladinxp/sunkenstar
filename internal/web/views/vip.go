@@ -6,9 +6,12 @@ import (
 	"encoding/hex"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/a-h/templ"
 
 	"sunkenstar/internal/ent"
 	"sunkenstar/internal/forum"
@@ -282,6 +285,7 @@ type VIPAdminData struct {
 	Set    forum.VIPSettings
 	Users  []*ent.User
 	Total  int
+	Soon   int // 七天内到期的
 	Page   int
 	More   bool
 	Boards []*ent.Board
@@ -294,6 +298,69 @@ type VIPAdminData struct {
 	To     string // 给谁开通，从个人主页点过来时填好
 	Days   string
 	Errors map[string]string
+	Who    int    // 刚动过的那个会员
+	WhoMsg string // 写在他那一行上面的话
+	SetMsg string // 名字和说明存好了
+}
+
+func (d VIPAdminData) nums() []bigNum {
+	return []bigNum{{Key: "vip.n_now", N: d.Total}, {Key: "vip.n_soon", N: d.Soon, Bad: true}}
+}
+
+// vipChoices 是开通几天能直接点的几样，最后一个是一直有效。
+var vipChoices = []int{30, 90, 365, forum.MaxVIPDays}
+
+func vipChoice(ctx context.Context, n int) string {
+	switch n {
+	case 365:
+		return i18n.T(ctx, "vip.days_year")
+	case forum.MaxVIPDays:
+		return i18n.T(ctx, "vip.forever")
+	}
+	return i18n.T(ctx, "vip.days_n", n)
+}
+
+// vipGive 是一张"开通几天"的表单。
+type vipGive struct {
+	Pick  int    // 点着的那一样，0 是自己填
+	Other string // 自己填的
+	Long  bool   // 他已经一直有效了，没什么可加的
+	Attrs templ.Attributes
+}
+
+// give 是给 u 加天数的表单，u 是空的时是给新的人开通。
+func (d VIPAdminData) give(ctx context.Context, u *ent.User) vipGive {
+	f, days := vipGive{Pick: vipChoices[0]}, d.Now
+	if u != nil {
+		days, f.Long = *u.VipUntil, forum.VIPForever(*u.VipUntil, d.Now)
+	} else if n, err := strconv.Atoi(d.Days); err != nil || !slices.Contains(vipChoices, n) {
+		f.Pick, f.Other = 0, d.Days
+	} else {
+		f.Pick = n
+	}
+	f.Attrs = dateAttrs(ctx, days)
+	f.Attrs["data-vip-give"] = true
+	f.Attrs["data-forever"] = i18n.T(ctx, "vip.days_never")
+	f.Attrs["data-long"] = strconv.Itoa(forum.MaxVIPDays)
+	f.Attrs["data-until"] = i18n.T(ctx, "vip.days_until")
+	if u == nil {
+		f.Attrs["data-until"] = i18n.T(ctx, "vip.days_to")
+		f.Attrs["data-do"] = i18n.T(ctx, "vip.give_n")
+		f.Attrs["data-do-long"] = i18n.T(ctx, "vip.give_do")
+	}
+	return f
+}
+
+// vipWhen 是一个会员那行小字：哪天到期，提醒过他没有。
+func vipWhen(ctx context.Context, u *ent.User, now time.Time) string {
+	if forum.VIPForever(*u.VipUntil, now) {
+		return i18n.T(ctx, "vip.never")
+	}
+	s := i18n.T(ctx, "vip.ends", niceDate(ctx, *u.VipUntil))
+	if u.VipStage > 0 {
+		s = i18n.T(ctx, "vip.warned", s)
+	}
+	return s
 }
 
 func (d VIPAdminData) prev() string { return topupPage(vipAdminURL, d.Page-1, d.Page > 1) }

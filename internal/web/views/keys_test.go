@@ -14,7 +14,7 @@ import (
 
 // 页面上写死的文案键都要有文案，漏了的话访客看到的是键本身。中英文的键一不一样由 i18n 包自己的测试管。
 func TestTextKeysExist(t *testing.T) {
-	re := regexp.MustCompile(`i18n\.T\(ctx, "([a-z0-9_.]+)"[,)]`)
+	re := regexp.MustCompile(`i18n\.T\([^"\n]*?, "([a-z0-9_.]+)"[,)]`)
 	found := 0
 	err := filepath.WalkDir("../..", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, "_templ.go") ||

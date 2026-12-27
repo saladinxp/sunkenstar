@@ -27,7 +27,7 @@ func TestTopupPages(t *testing.T) {
 	contains(t, "能发竞猜", html, `name="wager_options"`)
 
 	// 后台只有管理员进得来，没打开也能先生成
-	for _, u := range []string{at, at + "/1", at + "/1/codes.txt"} {
+	for _, u := range []string{at, at + "/1", at + "/1/open", at + "/1/codes.txt"} {
 		res, _ = e.do(cat, "GET", u, nil, nil)
 		expect(t, res, 403)
 	}
@@ -43,9 +43,17 @@ func TestTopupPages(t *testing.T) {
 	contains(t, "填得不对", html, "填 1 到 1000000 的整数", "填 1 到 1000 的整数", `value="&lt;b&gt;店"`)
 	res, _ = e.do(admin, "POST", at+"/batches", url.Values{"amount": {"300"}, "count": {"3"}, "days": {""}, "name": {"<b>店"}}, nil)
 	expect(t, res, 303)
-	page := res.Header.Get("Location")
-	res, html = e.do(admin, "GET", page, nil, nil)
-	expect(t, res, 200)
+	open := func(loc string) string { // 跳回列表，那一批点开着
+		t.Helper()
+		page, anchor, _ := strings.Cut(loc, "#")
+		res, html = e.do(admin, "GET", page, nil, nil)
+		expect(t, res, 200)
+		if anchor == "" || !strings.Contains(html, `id="`+anchor+`"`) {
+			t.Errorf("%s 里没有要跳到的那一批", loc)
+		}
+		return html
+	}
+	html = open(res.Header.Get("Location"))
 	rows, _, err := e.svc.TopupBatches(ctx, 1)
 	if err != nil || len(rows) != 1 {
 		t.Fatal(rows, err)
@@ -55,7 +63,7 @@ func TestTopupPages(t *testing.T) {
 	if err != nil || len(codes) != 3 {
 		t.Fatal(codes, err)
 	}
-	contains(t, "一批", html, "生成好了", "300 星砂 × 3 个", "没用过的 3 个", strings.Join(codes, "\n"), "&lt;b&gt;店", at+"/"+id+"/delete")
+	contains(t, "一批", html, "生成好了", "没用过的 3 个", "用掉 0 个", "还剩 3 个", "一直有效", strings.Join(codes, "\n"), "&lt;b&gt;店", at+"/"+id+"/delete")
 	if cc := res.Header.Get("Cache-Control"); cc != "no-store" {
 		t.Error("有码的页面不该缓存：", cc)
 	}
@@ -65,16 +73,34 @@ func TestTopupPages(t *testing.T) {
 		t.Errorf("下载的不对：%q %v", txt, res.Header)
 	}
 
+	// 列表里没点开的不带着码，点开了脚本再来取；没有脚本时点进去是同一批点开着
+	_, html = e.do(admin, "GET", at, nil, nil)
+	contains(t, "没点开", html, `hx-get="`+at+"/"+id+`/open"`, "看谁用了", at+"/"+id+`/codes.txt" data-copy-from`)
+	notContains(t, "没点开的不带码", html, codes[0])
+	res, html = e.do(admin, "GET", at+"/"+id+"/open", nil, nil)
+	expect(t, res, 200)
+	contains(t, "取来的那一块", html, "没用过的 3 个", codes[2], at+"/"+id+"/off")
+	notContains(t, "只有那一块", html, "<html", "生成一批")
+	if cc := res.Header.Get("Cache-Control"); cc != "no-store" {
+		t.Error("有码的不该缓存：", cc)
+	}
+
 	// 去哪买
+	contains(t, "还没写去哪买", func() string { _, h := e.do(admin, "GET", at, nil, nil); return h }(), "还没写，用户不知道去哪买")
 	res, html = e.do(admin, "POST", at+"/shop", url.Values{"url": {"javascript:alert(1)"}, "note": {"一块钱"}}, nil)
 	expect(t, res, 422)
 	contains(t, "地址不对", html, "网址不对", "一块钱")
 	res, _ = e.do(admin, "POST", at+"/shop", url.Values{"url": {"https://shop.example/x?a=1&b=2"}, "note": {"一块钱 <300> 星砂"}}, nil)
 	expect(t, res, 303)
+	_, html = e.do(admin, "GET", strings.TrimSuffix(res.Header.Get("Location"), "#where"), nil, nil)
+	contains(t, "去哪买存好了", html, "钱包里的按钮", ">shop.example<", "一块钱 &lt;300&gt; 星砂")
 
 	// 打开
-	res, _ = e.do(admin, "POST", at+"/toggle", url.Values{"on": {"1"}}, nil)
-	expect(t, res, 303)
+	res, _ = e.do(admin, "POST", at+"/toggle", url.Values{"on": {"1"}, "back": {"1"}}, nil)
+	goesTo(t, "在自己那一页上打开的，回那一页", res, at+"?done=plugin-on")
+	_, html = e.do(admin, "GET", at+"?done=plugin-on", nil, nil)
+	contains(t, "打开了", html, "打开了", `aria-checked="true"`)
+	notContains(t, "打开了", html, "现在关着")
 	_, html = e.do(cat, "GET", "/wallet", nil, nil)
 	contains(t, "开着", html, `id="topup"`, `href="https://shop.example/x?a=1&amp;b=2"`, "一块钱 &lt;300&gt; 星砂", "不能换回钱")
 	notContains(t, "开着", html, "不能充值", "竞猜押中", "到账")
@@ -116,11 +142,14 @@ func TestTopupPages(t *testing.T) {
 	notContains(t, "没充过", html, "到账")
 
 	// 后台：谁用的、查码、有人用过的不能删、停用
-	_, html = e.do(admin, "GET", at+"/"+id, nil, nil)
-	contains(t, "谁用的", html, "没用过的 2 个", "用过的 1 个", codes[0], `href="/u/%E9%98%BF%E7%8C%AB"`)
+	res, _ = e.do(admin, "GET", at+"/"+id, nil, nil)
+	expect(t, res, 303)
+	html = open(res.Header.Get("Location"))
+	contains(t, "谁用的", html, "用掉 1 个", "还剩 2 个", "<dd>2</dd>", "<dd>1</dd>", "<dd>300</dd>", "没用过的 2 个", "用过的 1 个", codes[0], `href="/u/%E9%98%BF%E7%8C%AB"`)
 	notContains(t, "用过的不能删", html, at+"/"+id+"/delete")
 	res, _ = e.do(admin, "POST", at+"/"+id+"/delete", nil, nil)
-	goesTo(t, "用过的不能删", res, at+"/"+id+"?done=keep")
+	goesTo(t, "用过的不能删", res, at+"?at="+id+"&done=keep#batch-"+id)
+	contains(t, "用过的不能删", open(res.Header.Get("Location")), "不能删。可以停用")
 	for c, want := range map[string]string{codes[0]: "用掉了，用的人", codes[1]: "还没人用，能用", "没有的": "没有这个码。"} {
 		res, html = e.do(admin, "POST", at+"/find", url.Values{"code": {c}}, nil)
 		expect(t, res, 200)
@@ -136,8 +165,10 @@ func TestTopupPages(t *testing.T) {
 	contains(t, "停用了查得出来", html, "这一批停用或者过期了", "停用了")
 	res, _ = e.do(admin, "POST", at+"/"+id+"/nope", nil, nil)
 	expect(t, res, 404)
-	res, _ = e.do(admin, "GET", at+"/99", nil, nil)
-	expect(t, res, 404)
+	for _, u := range []string{at + "?at=99", at + "/99/open", at + "/99/codes.txt"} {
+		res, _ = e.do(admin, "GET", u, nil, nil)
+		expect(t, res, 404)
+	}
 
 	// 开着的时候，老页面里提交的竞猜说清楚为什么不行，填的还在
 	board, err := e.svc.Boards(ctx)

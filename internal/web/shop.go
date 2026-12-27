@@ -77,7 +77,22 @@ func (s *Server) pluginToggle(w http.ResponseWriter, r *http.Request) {
 	if on {
 		done = "on"
 	}
+	if r.PostFormValue("back") != "" { // 在它自己那一页上点的，回那一页
+		redirect(w, r, "/admin/plugins/"+key+"?done=plugin-"+done)
+		return
+	}
 	redirect(w, r, "/admin/plugins?done="+done+"&at="+key+"#plugin-"+key)
+}
+
+// pluginDone 是在插件自己那一页上点了开关以后说的话，done 是地址里的那个词，别的词返回空的。
+func pluginDone(ctx context.Context, done string) string {
+	switch done {
+	case "plugin-on":
+		return i18n.T(ctx, "plugin.done_on")
+	case "plugin-off":
+		return i18n.T(ctx, "plugin.done_off")
+	}
+	return ""
 }
 
 // ---- 星砂商城：大家看的 ----
@@ -201,7 +216,7 @@ func (s *Server) shopAdmin(w http.ResponseWriter, r *http.Request) {
 		d.At = atoi(q.Get("item"), 0)
 		switch n := atoi(q.Get("n"), 0); q.Get("done") {
 		case "save":
-			d.Msg = i18n.T(r.Context(), "settings.saved")
+			d.Msg = i18n.T(r.Context(), "rules.saved")
 			if n > 0 {
 				d.Msg = i18n.T(r.Context(), "shop.codes_added", n)
 			}
@@ -209,6 +224,8 @@ func (s *Server) shopAdmin(w http.ResponseWriter, r *http.Request) {
 			d.Msg = i18n.T(r.Context(), "shop.cleared", n)
 		case "deleted":
 			d.Msg = i18n.T(r.Context(), "shop.deleted")
+		default:
+			d.Msg = pluginDone(r.Context(), q.Get("done"))
 		}
 	})
 }
@@ -451,7 +468,7 @@ func (s *Server) shopOrdersAdmin(w http.ResponseWriter, r *http.Request) {
 func (s *Server) renderShopOrders(w http.ResponseWriter, r *http.Request, status int, fill func(*views.ShopOrdersData)) {
 	w.Header().Set("Cache-Control", "no-store") // 有兑换码和别人填的地址
 	ctx, q := r.Context(), r.URL.Query()
-	d := views.ShopOrdersData{Page: max(atoi(q.Get("page"), 1), 1), All: q.Get("all") == "1"}
+	d := views.ShopOrdersData{Page: max(atoi(q.Get("page"), 1), 1), All: q.Get("all") == "1", On: s.pluginOn(ctx, forum.PluginShop)}
 	var err error
 	if d.Rows, d.More, err = s.svc.ShopOrders(ctx, !d.All, d.Page); err != nil {
 		s.serverError(w, r, err)
@@ -459,6 +476,10 @@ func (s *Server) renderShopOrders(w http.ResponseWriter, r *http.Request, status
 	}
 	n, err := s.svc.ShopWaiting(ctx)
 	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	if d.Items, err = s.svc.ShopItems(ctx, true); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

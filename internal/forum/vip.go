@@ -251,6 +251,12 @@ func (s *Service) VIPUsers(ctx context.Context, page int) (us []*ent.User, more 
 	return us, more, total, err
 }
 
+// VIPEnding 是现在的会员里，再过 d 就到期了的有几个。
+func (s *Service) VIPEnding(ctx context.Context, d time.Duration) (int, error) {
+	now := s.Now()
+	return s.db.User.Query().Where(user.VipUntilGT(now), user.VipUntilLTE(now.Add(d)), user.DeletedAtIsNil()).Count(ctx)
+}
+
 // VIPBoards 是只给会员看的版块。
 func (s *Service) VIPBoards(ctx context.Context) ([]*ent.Board, error) {
 	return s.db.Board.Query().Where(board.ViewAccessEQ(board.ViewAccessVip)).Order(ent.Asc(board.FieldPosition, board.FieldID)).All(ctx)

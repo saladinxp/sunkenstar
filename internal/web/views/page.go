@@ -2007,6 +2007,26 @@ func (d BackupData) migrateCmd(docker bool) string {
 
 func bakTime(t time.Time) string { return t.Local().Format("2006-01-02 15:04") }
 
+// niceDate 是写给人看的哪一天："2027年3月26日"，按站点时区。
+func niceDate(ctx context.Context, t time.Time) string {
+	if z := vipLook(ctx).Zone; z != nil {
+		t = t.In(z)
+	}
+	if i18n.Chinese(ctx) {
+		return t.Format("2006年1月2日")
+	}
+	return t.Format("Jan 2, 2006")
+}
+
+// dateAttrs 是给脚本算"到哪一天"用的：现在是什么时候、按哪个时区写。
+func dateAttrs(ctx context.Context, now time.Time) templ.Attributes {
+	a := templ.Attributes{"data-now": strconv.FormatInt(now.UnixMilli(), 10)}
+	if z := vipLook(ctx).Zone; z != nil {
+		a["data-zone"] = z.String()
+	}
+	return a
+}
+
 func bakClock(t time.Time) string { return t.Local().Format("15:04") }
 
 // BackupReadyURL 是确认完身份以后回到后台，放着下载 name 的链接。

@@ -3185,6 +3185,110 @@
     show();
   });
 
+  // ---- 后台的充值、会员、群通知：表单旁边的预览跟着填的变 ----
+  // day 是从 data-now 那一刻往后数 n 天是哪一天，写法和服务器上的 niceDate 一样。
+  function day(form, n) {
+    var o = { year: "numeric", month: "short", day: "numeric" }, d = new Date(+form.getAttribute("data-now") + n * 864e5), z = form.getAttribute("data-zone");
+    if (z && z !== "Local") o.timeZone = z;
+    try { return d.toLocaleDateString(document.documentElement.lang || "zh-CN", o); } catch (_) { return d.toLocaleDateString(); }
+  }
+  function whole(input) { return input && /^\d+$/.test(input.value.trim()) ? +input.value : 0; }
+  function preview(sel, draw) {
+    document.querySelectorAll(sel).forEach(function (form) {
+      form.addEventListener("input", function () { draw(form); });
+      form.addEventListener("change", function () { draw(form); });
+      draw(form);
+    });
+  }
+  preview("[data-topup-form]", function (form) {
+    var a = whole(form.elements.amount), n = whole(form.elements.count), d = whole(form.elements.days), sum = $("[data-tk-sum]", form);
+    var big = $("[data-tk-amount]", form);
+    big.textContent = a || "0";
+    big.classList.toggle("tk-long", big.textContent.length > 5);
+    $("[data-tk-valid]", form).textContent = d ? form.getAttribute("data-valid").replace("%d", d) : form.getAttribute("data-forever");
+    if (n) $("[data-tk-make]", form).textContent = form.getAttribute("data-make").replace("%d", n);
+    sum.hidden = !(a && n);
+    sum.textContent = form.getAttribute("data-sum").replace("%d", a * n);
+  });
+  preview("[data-topup-where]", function (form) {
+    var note = $("[data-tk-note]", form);
+    $("[data-tk-buy]", form).hidden = !form.elements.url.value.trim();
+    note.textContent = form.elements.note.value.trim();
+    note.hidden = !note.textContent;
+  });
+  preview("[data-vip-give]", function (form) {
+    var p = form.elements.days, b = $("[data-vip-do]", form), out = $("[data-vip-until]", form), long = +form.getAttribute("data-long");
+    if (!p) return;
+    var n = p.value === "other" ? whole(form.elements.other) : +p.value;
+    if (!out.hasAttribute("data-was")) { out.setAttribute("data-was", out.textContent); if (b) b.setAttribute("data-was", b.textContent); }
+    out.textContent = !n || n > long ? out.getAttribute("data-was") : n === long ? form.getAttribute("data-forever") : form.getAttribute("data-until").replace("%s", day(form, n));
+    if (b) b.textContent = n && n < long ? form.getAttribute("data-do").replace("%d", n) : b.getAttribute("data-was");
+  });
+  preview("[data-vip-form]", function (form) {
+    var name = $("[data-vip-name]", form), about = $("[data-vip-about]", form);
+    name.textContent = form.elements.name.value.trim() || name.getAttribute("data-empty");
+    about.textContent = form.elements.about.value.trim();
+    about.hidden = !about.textContent;
+  });
+  // 群通知：发哪几样，看选的是哪一套，或者自己勾的；最多露三条。
+  preview("[data-hook-form]", function (form) {
+    var none = $("[data-hook-none]", form), title = $("[data-hook-title]", form), set = $('[name="set"]:checked', form), n = 0;
+    if (title && form.elements.name) title.textContent = form.elements.name.value.trim() || "…";
+    if (!none) return;
+    var es = set && set.value !== "pick" ? set.getAttribute("data-events").split(" ") : [].map.call(form.querySelectorAll('[name="event"]:checked'), function (x) { return x.value; });
+    form.querySelectorAll("[data-hook-eg]").forEach(function (x) {
+      x.hidden = n > 2 || es.indexOf(x.getAttribute("data-hook-eg")) < 0;
+      if (!x.hidden) n++;
+    });
+    none.hidden = n > 0;
+  });
+  // 没动过"发什么"时，选自己的程序就换成全部，选别的换回来。
+  document.querySelectorAll(".hk-new").forEach(function (form) {
+    var first = $('[name="set"]:checked', form), touched = false;
+    form.addEventListener("change", function (e) {
+      if (e.target.name === "set") touched = true;
+      if (e.target.name !== "for" || touched || !first) return;
+      var to = e.target.value === "json" ? $('[name="set"][value="all"]', form) : first;
+      if (to.checked) return;
+      to.checked = true;
+      to.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  });
+  // 充值码的卡片："抄码"直接抄走还没用的，"看谁用了"就地点开。
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-opens],a[data-copy-from]");
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    if (a.hasAttribute("data-opens")) {
+      var box = $(a.getAttribute("data-opens") + " > details");
+      if (!box) return;
+      e.preventDefault();
+      box.open = true;
+      $("summary", box).focus({ preventScroll: true });
+      box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+    if (!navigator.clipboard || !window.isSecureContext) return; // 抄不了的就下载
+    e.preventDefault();
+    if (a._busy) return;
+    a._busy = true;
+    var was = a.textContent, n = 0, got = fetch(a.href, { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.text();
+    }).then(function (t) {
+      t = t.trim();
+      n = t ? t.split(/\r?\n/).length : 0;
+      return t;
+    });
+    // Safari 只认点的那一下，等取回来再抄就不让了：先把"等一下就有"交给它。
+    var put = window.ClipboardItem && navigator.clipboard.write
+      ? navigator.clipboard.write([new ClipboardItem({ "text/plain": got.then(function (t) { return new Blob([t], { type: "text/plain" }); }) })]).catch(function () { return got.then(function (t) { return navigator.clipboard.writeText(t); }); })
+      : got.then(function (t) { return navigator.clipboard.writeText(t); });
+    put.then(function () {
+      a.textContent = a.getAttribute("data-copied").replace("%d", n);
+      setTimeout(function () { a.textContent = was; a._busy = false; }, 2200);
+    }, function () { a._busy = false; location.href = a.href; });
+  });
+
   // 商城后台：填着名字、价钱，选了图，"商城里看到的"马上跟着变。图只在这台设备上看，点了保存才传上去。
   document.querySelectorAll("[data-shop-form]").forEach(function (form) {
     var first = form.querySelector("[data-shop-pic] .sh-pic"), kept = first ? first.getAttribute("src") : ""; // 存着的那张

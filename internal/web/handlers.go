@@ -308,6 +308,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /admin/plugins/topup/shop", s.requireAdmin(s.topupShopSave))
 	mux.HandleFunc("POST /admin/plugins/topup/find", s.requireAdmin(s.topupFind))
 	mux.HandleFunc("GET /admin/plugins/topup/{id}", s.requireAdmin(s.topupBatch))
+	mux.HandleFunc("GET /admin/plugins/topup/{id}/open", s.requireAdmin(s.topupOpened))
 	mux.HandleFunc("GET /admin/plugins/topup/{id}/codes.txt", s.requireAdmin(s.topupCodes))
 	mux.HandleFunc("POST /admin/plugins/topup/{id}/{do}", s.requireAdmin(s.topupDo))
 	mux.HandleFunc("GET /admin/plugins/vip", s.requireAdmin(s.vipAdmin))

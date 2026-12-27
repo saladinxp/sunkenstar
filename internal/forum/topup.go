@@ -185,6 +185,32 @@ func (s *Service) TopupBatches(ctx context.Context, page int) ([]TopupRow, bool,
 	return rows, more, err
 }
 
+// TopupSum 是全部充值码加起来的几个数。
+type TopupSum struct {
+	Left  int // 还能用的码
+	Used  int // 用掉了的码
+	Coins int // 一共到账多少星砂
+}
+
+// TopupTotals 把每一批加起来。停用的、过期的那几批里没用过的不算还能用。
+func (s *Service) TopupTotals(ctx context.Context) (t TopupSum, err error) {
+	bs, err := s.db.TopupBatch.Query().Order(topupbatch.ByID()).All(ctx)
+	for len(bs) > 0 && err == nil {
+		n := min(len(bs), 500)
+		var rows []TopupRow
+		rows, err = s.topupRows(ctx, bs[:n])
+		for _, r := range rows {
+			t.Used += r.Used
+			t.Coins += r.Used * r.Amount
+			if !r.Off && !s.TopupExpired(r.TopupBatch) {
+				t.Left += r.Left()
+			}
+		}
+		bs = bs[n:]
+	}
+	return t, err
+}
+
 // TopupBatch 是其中一批。
 func (s *Service) TopupBatch(ctx context.Context, id int) (TopupRow, error) {
 	b, err := s.db.TopupBatch.Get(ctx, id)
@@ -199,6 +225,12 @@ func (s *Service) TopupBatch(ctx context.Context, id int) (TopupRow, error) {
 		return TopupRow{}, err
 	}
 	return rows[0], nil
+}
+
+// TopupPageOf 是第 id 批在 TopupBatches 的第几页。
+func (s *Service) TopupPageOf(ctx context.Context, id int) (int, error) {
+	n, err := s.db.TopupBatch.Query().Where(topupbatch.IDGT(id)).Count(ctx)
+	return n/TopupPage + 1, err
 }
 
 // TopupFresh 是一批里还没用过的码，显示的样子，按生成的先后。

@@ -384,6 +384,8 @@ func TestAppsAdmin(t *testing.T) {
 	form.Set("scope", "notify")
 	res, _ = e.do(admin, "POST", at, form, nil)
 	goesTo(t, "改", res, "/admin/apps?done=save&app="+strconv.Itoa(rows[0].ID)+"#app-"+strconv.Itoa(rows[0].ID))
+	_, page = e.do(admin, "GET", "/admin/apps?done=save&app="+strconv.Itoa(rows[0].ID), nil, nil)
+	contains(t, "存好了说一句话", page, "保存好了，马上生效")
 	res, _ = e.do(admin, "POST", at+"/toggle", url.Values{}, nil)
 	expect(t, res, http.StatusSeeOther)
 	(apiClient{e, m[1]}).call(401, "GET", "/me", nil)

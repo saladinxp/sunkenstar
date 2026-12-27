@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -102,7 +103,7 @@ func TestWebhooks(t *testing.T) {
 	expect(t, res, 403)
 	res, html := e.do(admin, "POST", "/admin/webhooks", url.Values{"name": {"我的程序"}, "url": {"http://example.com/x"}, "event": {forum.HookPost}}, nil)
 	expect(t, res, 422)
-	contains(t, "地址不对", html, "只有本机和内网的可以用 http://", `value="我的程序"`, `value="http://example.com/x"`, `value="post.created" checked`)
+	contains(t, "地址不对", html, "只有本机和内网的可以用 http://", `value="http://example.com/x"`, `value="post.created" checked`)
 	notContains(t, "留着勾的", html, `value="thread.created" checked`)
 
 	all := url.Values{"name": {"我的程序"}, "url": {k.URL + "/in?key=SECRETKEY"}, "event": forum.WebhookEvents}
@@ -129,7 +130,7 @@ func TestWebhooks(t *testing.T) {
 	k.status.Store(410)
 	res, html = e.do(admin, "POST", "/admin/webhooks/"+id+"/test", nil, nil)
 	expect(t, res, 200)
-	contains(t, "没送到", html, "没送到：410")
+	contains(t, "没送到", html, "没送到：410", "那边不认这个地址", `class="pg-num-bad"`)
 	k.next(t, "试发没成")
 	k.status.Store(200)
 
@@ -388,4 +389,71 @@ func TestWebhookGone(t *testing.T) {
 		t.Fatal(err)
 	}
 	k.next(t, "楼中楼").want(t, "楼中楼", "data.comment.author_id", float64(boss.ID), "data.post.author_id", nil, "data.thread.author_id", nil)
+}
+
+// 加一个的时候选现成的一套，或者一样一样选。
+func TestWebhookSets(t *testing.T) {
+	e := newEnv(t)
+	admin := regUser(t, e, "站长")
+	add := func(name, set string, events ...string) (int, string) {
+		t.Helper()
+		res, html := e.do(admin, "POST", "/admin/webhooks", url.Values{"name": {name}, "url": {"https://open.feishu.cn/open-apis/bot/v2/hook/x"}, "set": {set}, "event": events, "for": {"slack"}}, nil)
+		if res.StatusCode == 303 {
+			page, _, _ := strings.Cut(res.Header.Get("Location"), "#")
+			_, html = e.do(admin, "GET", page, nil, nil)
+		}
+		return res.StatusCode, html
+	}
+	for _, x := range []struct {
+		set  string
+		want []string
+	}{
+		{"big", []string{forum.HookThread, forum.HookFeatured, forum.HookAccept}},
+		{"mods", []string{forum.HookReport, forum.HookHeld, forum.HookUser}},
+		{"all", forum.WebhookEvents},
+		{"pick", []string{forum.HookTip}},
+	} {
+		n, html := add("到"+x.set, x.set, forum.HookTip) // 藏着的那几组开关也会交上来，选了现成的就不看它
+		if n != 303 {
+			t.Fatal(x.set, n)
+		}
+		contains(t, "加好了，点开着", html, "加好了", "<details open", "飞书", "群里会看到")
+		ws, err := e.svc.Webhooks(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ws[len(ws)-1].Events
+		if len(got) != len(x.want) || slices.ContainsFunc(x.want, func(k string) bool { return !slices.Contains(got, k) }) {
+			t.Errorf("%s：%v，应为 %v", x.set, got, x.want)
+		}
+	}
+	n, html := add("一样没选", "pick")
+	if n != 422 {
+		t.Fatal(n)
+	}
+	contains(t, "一样没选", html, `value="slack" checked`, `value="pick" checked`, "至少")
+
+	// 没起名字的，是哪一家就叫什么，重了加个数；表单上接的顺手发一条试试
+	for _, want := range []string{"飞书群", "飞书群 2"} {
+		if n, html = add("", "big"); n != 303 {
+			t.Fatal(n)
+		}
+		contains(t, "默认的名字", html, "<b>"+want+"</b>")
+	}
+	k := newHookSink(t)
+	for _, x := range []struct {
+		status int32
+		want   []string
+	}{{200, []string{"送到了", "<b>自己的程序</b>"}}, {500, []string{"接上了，不过试发的一条没送到：那边出错了", "<b>自己的程序 2</b>"}}} {
+		k.status.Store(x.status)
+		res, html := e.do(admin, "POST", "/admin/webhooks", url.Values{"url": {k.URL}, "set": {"all"}, "for": {"json"}, "try": {"1"}}, nil)
+		if res.StatusCode == 303 {
+			_, html = e.do(admin, "GET", strings.SplitN(res.Header.Get("Location"), "#", 2)[0], nil, nil)
+		}
+		contains(t, "接上就试", html, x.want...)
+		k.next(t, "接上就试").want(t, "接上就试", "event", "ping")
+	}
+	_, html = e.do(admin, "GET", "/admin/webhooks", nil, nil)
+	contains(t, "默认发到大群", html, `value="big" checked`, "全部 16 样", "还有 13 样")
+	notContains(t, "一开始哪家都没选", html, `value="feishu" checked`)
 }
