@@ -155,8 +155,16 @@ func (s *Server) SetCardNet(rt http.RoundTripper) {
 	s.cards.mu.Unlock()
 }
 
-// WaitPics 等后台正在做的星图小图。
-func (s *Server) WaitPics() { s.wall.wg.Wait() }
+// WaitPics 等星图的小图做完，再忘掉记着的数目：数得慢时页面先用上次的，机器忙的时候测试会看到旧的。
+func (s *Server) WaitPics() {
+	s.wall.wg.Wait()
+	s.wall.boards.mu.Lock()
+	s.wall.boards.at = time.Time{}
+	s.wall.boards.mu.Unlock()
+	s.wall.mu.Lock()
+	s.wall.people = nil
+	s.wall.mu.Unlock()
+}
 
 // BackfillPics 补一轮星图的小图（平时启动时和每小时一次）。
 func (s *Server) BackfillPics(ctx context.Context) { s.backfillPics(ctx) }
