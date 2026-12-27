@@ -66,7 +66,7 @@ func (e *setupEnv) boot() (*config.Config, *forum.Service) {
 	e.t.Helper()
 	select {
 	case <-e.setup.Done():
-	case <-time.After(5 * time.Second):
+	case <-time.After(time.Minute): // 搬数据开着竞态检测要三四秒，机器忙的时候十来秒
 		e.t.Fatal("安装没有完成")
 	}
 	cfg, err := config.Load(e.args)
