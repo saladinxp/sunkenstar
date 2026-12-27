@@ -93,7 +93,7 @@ templ shopKindIcon(kind, size string) {
 	</svg>
 }
 
-// ShopPage 是大家看的商城：上面是有多少星砂，下面一件一张卡。
+// ShopPage 是大家看的商城：上面是标题和有多少星砂，下面一件一张卡。
 templ ShopPage(p Page, d ShopData) {
 	@Layout(p) {
 		<div class="wallet-page">
@@ -116,36 +116,38 @@ templ ShopPage(p Page, d ShopData) {
 	}
 }
 
-// shopTop 是商城和"我换过的"共用的横幅：有多少星砂，去另一页、看流水、充值。
+// shopTop 是商城和"我换过的"共用的开头：标题，两页来回换的标签，右边是有多少星砂，看流水、充值。
 templ shopTop(p Page, here string) {
-	<header class="sea sh-top">
-		<div>
-			if here == "orders" {
-				<h1>{ i18n.T(ctx, "shop.mine") }</h1>
-			} else {
-				<h1>{ i18n.T(ctx, "nav.shop") }</h1>
-			}
+	<header>
+		if here == "orders" {
+			<p class="chip-mono">ORDERS</p>
+			<h1 class="form-title">{ i18n.T(ctx, "shop.mine") }</h1>
+		} else {
+			<p class="chip-mono">SHOP</p>
+			<h1 class="form-title">{ i18n.T(ctx, "nav.shop") }</h1>
+		}
+		<div class="sh-bar">
 			if p.User == nil {
-				<p class="sea-dim">{ i18n.T(ctx, "shop.lead") }</p>
+				<p class="sh-bal">{ i18n.T(ctx, "shop.lead") }</p>
+				<a class="btn btn-primary btn-sm" href={ loginURL("/shop") }>{ i18n.T(ctx, "nav.login") }</a>
 			} else {
-				<p class="sh-bal"><b>{ fmtNum(ctx, p.User.Coins) }</b> { i18n.T(ctx, "shop.balance") }</p>
+				<nav class="seg" aria-label={ i18n.T(ctx, "nav.shop") }>
+					<a href="/shop" class={ templ.KV("on", here != "orders") } { currentAttr(here != "orders")... }>{ i18n.T(ctx, "nav.shop") }</a>
+					<a href="/shop/orders" class={ templ.KV("on", here == "orders") } { currentAttr(here == "orders")... }>{ i18n.T(ctx, "shop.mine") }</a>
+				</nav>
+				<div class="sh-have">
+					<p class="sh-bal">
+						@coinGlyph("20")
+						<b>{ fmtNum(ctx, p.User.Coins) }</b>
+						{ i18n.T(ctx, "shop.balance") }
+					</p>
+					<a class="btn btn-ghost btn-sm" href="/wallet#logs">{ i18n.T(ctx, "wallet.logs") }</a>
+					if p.Topup {
+						<a class="btn btn-primary btn-sm" href="/wallet#topup">{ i18n.T(ctx, "topup.heading") }</a>
+					}
+				</div>
 			}
 		</div>
-		<nav class="sea-acts" aria-label={ i18n.T(ctx, "nav.shop") }>
-			if p.User == nil {
-				<a class="sea-btn sea-gold" href={ loginURL("/shop") }>{ i18n.T(ctx, "nav.login") }</a>
-			} else {
-				if here == "orders" {
-					<a class="sea-btn" href="/shop">{ i18n.T(ctx, "nav.shop") }</a>
-				} else {
-					<a class="sea-btn" href="/shop/orders">{ i18n.T(ctx, "shop.mine") }</a>
-				}
-				<a class="sea-btn" href="/wallet#logs">{ i18n.T(ctx, "wallet.logs") }</a>
-				if p.Topup {
-					<a class="sea-btn sea-gold" href="/wallet#topup">{ i18n.T(ctx, "topup.heading") }</a>
-				}
-			}
-		</nav>
 	</header>
 }
 
@@ -384,7 +386,7 @@ templ shopNotes(os []*ent.ShopOrder) {
 // ---- 后台 ----
 // shopTabs 是商城后台三页共用的小标签：商品、等处理的、全部订单。
 templ shopTabs(waiting int, here string) {
-	<nav class="sh-tabs" aria-label={ i18n.T(ctx, "plugin.shop") }>
+	<nav class="seg um-tabs" aria-label={ i18n.T(ctx, "plugin.shop") }>
 		@shopTab("/admin/plugins/shop", i18n.T(ctx, "shop.goods"), 0, here == "items")
 		@shopTab("/admin/plugins/shop/orders", i18n.T(ctx, "shop.status.wait"), waiting, here == "wait")
 		@shopTab("/admin/plugins/shop/orders?all=1", i18n.T(ctx, "shop.orders_all"), 0, here == "all")

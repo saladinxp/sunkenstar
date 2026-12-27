@@ -14,8 +14,8 @@ templ UsersAdminPage(p Page, d UsersAdminData) {
 		<div class="admin-wrap">
 			@adminNav(p, "users")
 			<div class="admin-main">
-				@seaHead(i18n.T(ctx, "members.heading"), i18n.T(ctx, "members.intro"), d.nums()) {
-					<p class="um-new"><a class="sea-btn sea-gold" href="#add">{ i18n.T(ctx, "members.add") }</a></p>
+				@pageHead(i18n.T(ctx, "members.heading"), i18n.T(ctx, "members.intro"), d.nums()) {
+					<p class="pg-act"><a class="btn btn-primary btn-sm" href="#add">{ i18n.T(ctx, "members.add") }</a></p>
 				}
 				if d.Link != "" {
 					<div class="callout callout-ok mg-added" role="status">
@@ -24,7 +24,7 @@ templ UsersAdminPage(p Page, d UsersAdminData) {
 					</div>
 				}
 				@managed(d.Result)
-				<nav class="sh-tabs um-tabs" aria-label={ i18n.T(ctx, "members.kind") }>
+				<nav class="seg um-tabs" aria-label={ i18n.T(ctx, "members.kind") }>
 					for _, k := range d.kinds() {
 						<a href={ templ.SafeURL(d.kindURL(k)) } class={ templ.KV("on", k == d.Filter.Kind) } { currentAttr(k == d.Filter.Kind)... }>
 							{ i18n.T(ctx, "members.kind_"+k) }
@@ -241,20 +241,12 @@ templ RemoveUsersPage(p Page, d RemoveUsersData) {
 		<div class="admin-wrap">
 			@adminNav(p, "users")
 			<div class="admin-main">
-				<section class="card rm" aria-labelledby="rm-h">
-					<header class={ "rm-head", templ.KV("rm-none", len(ok) == 0) }>
-						<span class="rm-ico">
-							@binIcon()
-						</span>
-						<div>
-							<h1 id="rm-h">{ d.title(ctx, ok) }</h1>
-							if len(ok) > 0 {
-								<p>{ i18n.T(ctx, "remove.intro") }</p>
-							} else {
-								<p>{ i18n.T(ctx, "remove.none") }</p>
-							}
-						</div>
-					</header>
+				if len(ok) > 0 {
+					@pageHead(d.title(ctx, ok), i18n.T(ctx, "remove.intro"), nil)
+				} else {
+					@pageHead(d.title(ctx, ok), i18n.T(ctx, "remove.none"), nil)
+				}
+				<section class="card rm" aria-labelledby="pg-h">
 					if len(ok) > 0 {
 						<ul class="rm-list">
 							for _, r := range ok {

@@ -141,7 +141,7 @@ func WelcomePage(p Page, d WelcomeData) templ.Component {
 				}
 				return nil
 			})
-			templ_7745c5c3_Err = seaHead(i18n.T(ctx, "welcome.heading"), i18n.T(ctx, "welcome.intro"), d.nums()).Render(templ.WithChildren(ctx, templ_7745c5c3_Var3), templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = pageHead(i18n.T(ctx, "welcome.heading"), i18n.T(ctx, "welcome.intro"), d.nums()).Render(templ.WithChildren(ctx, templ_7745c5c3_Var3), templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -219,7 +219,7 @@ func WelcomePage(p Page, d WelcomeData) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<div class=\"sx-row2\"><form id=\"sx-welcome\" method=\"post\" action=\"/admin/welcome\" class=\"card sx-card\" data-once hx-post=\"/admin/welcome/preview\" hx-trigger=\"input delay:400ms\" hx-target=\"#sx-phone\" hx-swap=\"outerHTML\" hx-sync=\"this:replace\"><div class=\"sx-f\"><label class=\"sx-h\" for=\"sx-from\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "<div class=\"sx-row2\"><form id=\"sx-welcome\" method=\"post\" action=\"/admin/welcome\" class=\"card sx-card\" data-once hx-post=\"/admin/welcome/preview\" hx-trigger=\"input delay:400ms\" hx-target=\"#sx-dm\" hx-swap=\"outerHTML\" hx-sync=\"this:replace\"><div class=\"sx-f\"><label class=\"sx-h\" for=\"sx-from\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -532,7 +532,7 @@ func WelcomePage(p Page, d WelcomeData) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = WelcomePhone(d.See).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = WelcomeDM(d.See).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -701,7 +701,7 @@ func WelcomePreview(s WelcomeSee) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = WelcomePhone(s).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = WelcomeDM(s).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -713,8 +713,8 @@ func WelcomePreview(s WelcomeSee) templ.Component {
 	})
 }
 
-// WelcomePhone 是右边那一块手机样子的预览，写的时候一直换新的。
-func WelcomePhone(s WelcomeSee) templ.Component {
+// WelcomeDM 是右边那一块预览，写的时候一直换新的。
+func WelcomeDM(s WelcomeSee) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -731,7 +731,7 @@ func WelcomePhone(s WelcomeSee) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<div class=\"sx-ph\" id=\"sx-phone\"><div class=\"sx-ph-top\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 60, "<div class=\"sx-ph\" id=\"sx-dm\"><div class=\"sx-ph-top\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

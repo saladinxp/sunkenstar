@@ -17,7 +17,7 @@ type NotifyData struct {
 	Notice string            // 发完、收回以后说一句
 	Count  int               // 会发给几个人
 	Stats  forum.NoteStats
-	Faces  []*ent.User // 横幅和预览里的几个头像
+	Face   *ent.User // 预览里垫在下面那条是谁的
 	Notes  []*ent.SiteNote
 	Actors map[int]*ent.User // 谁发的
 	Page   int
@@ -25,7 +25,7 @@ type NotifyData struct {
 	Now    time.Time
 }
 
-// nums 是横幅上的数字，一次没发过时没有"平均看过"。
+// nums 是页头下面的数字，一次没发过时没有"平均看过"。
 func (d NotifyData) nums() []bigNum {
 	out := []bigNum{{Key: "note.sent_n", N: d.Stats.Notes}}
 	if d.Stats.Total > 0 {

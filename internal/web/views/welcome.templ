@@ -11,7 +11,7 @@ templ WelcomePage(p Page, d WelcomeData) {
 		<div class="admin-wrap">
 			@adminNav(p, "welcome")
 			<div class="admin-main">
-				@seaHead(i18n.T(ctx, "welcome.heading"), i18n.T(ctx, "welcome.intro"), d.nums()) {
+				@pageHead(i18n.T(ctx, "welcome.heading"), i18n.T(ctx, "welcome.intro"), d.nums()) {
 					<div class="pg-switch">
 						// 按回车时浏览器点的是表单的第一个按钮，要是"保存"，不能是开关
 						<button type="submit" form="sx-welcome" name="do" value="save" hidden></button>
@@ -44,7 +44,7 @@ templ WelcomePage(p Page, d WelcomeData) {
 						data-once
 						hx-post="/admin/welcome/preview"
 						hx-trigger="input delay:400ms"
-						hx-target="#sx-phone"
+						hx-target="#sx-dm"
 						hx-swap="outerHTML"
 						hx-sync="this:replace"
 					>
@@ -96,7 +96,7 @@ templ WelcomePage(p Page, d WelcomeData) {
 							@lineIcon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5", 16)
 							{ i18n.T(ctx, "welcome.see") }
 						</h2>
-						@WelcomePhone(d.See)
+						@WelcomeDM(d.See)
 					</aside>
 				</div>
 			</div>
@@ -132,13 +132,13 @@ templ welcomeFace(s WelcomeSee, oob bool) {
 
 // WelcomePreview 是边写边看时换掉的两块。
 templ WelcomePreview(s WelcomeSee) {
-	@WelcomePhone(s)
+	@WelcomeDM(s)
 	@welcomeFace(s, true)
 }
 
-// WelcomePhone 是右边那一块手机样子的预览，写的时候一直换新的。
-templ WelcomePhone(s WelcomeSee) {
-	<div class="sx-ph" id="sx-phone">
+// WelcomeDM 是右边那一块预览，写的时候一直换新的。
+templ WelcomeDM(s WelcomeSee) {
+	<div class="sx-ph" id="sx-dm">
 		<div class="sx-ph-top">
 			if s.From != nil {
 				<span class="sx-ph-who">

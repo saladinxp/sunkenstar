@@ -47,18 +47,24 @@ templ topupCard(d TopupBox) {
 
 // ---- 后台 ----
 
-// seaHead 是后台几页顶上的深海横幅，和前台的商城、会员页一个样子：叫什么、一句话、几个大数字，右边放什么由各页给。
-templ seaHead(title, intro string, nums []bigNum) {
-	<header class="sea pg-sea">
-		<div>
-			<h1 id="pg-h">{ title }</h1>
-			if intro != "" {
-				<p class="sea-dim">{ intro }</p>
-			}
-			<dl class="pg-nums">
+// pageHead 是后台一页的开头：叫什么、一句话，右边放什么由各页给；有数字的在下面排成一张白卡，和概况页一个样子。
+templ pageHead(title, intro string, nums []bigNum) {
+	<header class="pg-head">
+		<h1 class="form-title" id="pg-h">{ title }</h1>
+		if intro != "" {
+			<p class="inv-intro">{ intro }</p>
+		}
+		{ children... }
+		if len(nums) > 0 {
+			<dl class="card pg-nums">
 				for _, n := range nums {
 					<div class={ templ.KV("pg-num-bad", n.Bad && n.N > 0) }>
-						<dt>{ i18n.T(ctx, n.Key) }</dt>
+						<dt>
+							<i aria-hidden="true">
+								@lineIcon(numIcons[n.Key], 20)
+							</i>
+							{ i18n.T(ctx, n.Key) }
+						</dt>
 						if n.Of != "" {
 							<dd>{ itoa(n.N) }<small>{ n.Of }</small></dd>
 						} else {
@@ -67,18 +73,17 @@ templ seaHead(title, intro string, nums []bigNum) {
 					</div>
 				}
 			</dl>
-		</div>
-		{ children... }
+		}
 	</header>
 }
 
-// pluginPage 是一个官方插件自己的后台页：横幅右边就是它的开关，不用回"官方插件"去打开。
+// pluginPage 是一个官方插件自己的后台页：标题右边就是它的开关，不用回"官方插件"去打开。
 templ pluginPage(p Page, key, intro string, on bool, nums []bigNum) {
 	@Layout(p) {
 		<div class="admin-wrap">
 			@adminNav(p, "plugins")
 			<div class="admin-main">
-				@seaHead(i18n.T(ctx, "plugin."+key), intro, nums) {
+				@pageHead(i18n.T(ctx, "plugin."+key), intro, nums) {
 					<form method="post" action={ templ.SafeURL("/admin/plugins/" + key + "/toggle") } class="pg-switch">
 						<input type="hidden" name="back" value="1"/>
 						if on {

@@ -340,9 +340,13 @@ func (s *Service) dropNotes(ctx context.Context, where ...predicate.SiteNoteTo) 
 	}
 }
 
-// NoteFaces 是几个新来的人，横幅上画着玩。
-func (s *Service) NoteFaces(ctx context.Context) ([]*ent.User, error) {
-	return s.db.User.Query().Where(noteWho("all", nil, s.Now())...).Order(ent.Desc(user.FieldID)).Limit(5).All(ctx)
+// NoteFace 是最新来的一个人，预览里拿他摆样子；一个能收的都没有时是空的。
+func (s *Service) NoteFace(ctx context.Context) (*ent.User, error) {
+	u, err := s.db.User.Query().Where(noteWho("all", nil, s.Now())...).Order(ent.Desc(user.FieldID)).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	return u, err
 }
 
 // SiteNotes 是"发过的"，新的在前，第二个值是后面还有没有。

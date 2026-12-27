@@ -13,7 +13,7 @@ templ ModLogPage(p Page, d ModLogData) {
 			<div class="admin-wrap">
 				@adminNav(p, "log")
 				<div class="admin-main">
-					@seaHead(i18n.T(ctx, "log.heading"), i18n.T(ctx, "log.intro"), d.nums())
+					@pageHead(i18n.T(ctx, "log.heading"), i18n.T(ctx, "log.intro"), d.nums())
 					@modLogBody(d)
 				</div>
 			</div>
@@ -28,7 +28,7 @@ templ ModLogPage(p Page, d ModLogData) {
 }
 
 templ modLogBody(d ModLogData) {
-	<nav class="sh-tabs um-tabs" aria-label={ i18n.T(ctx, "log.kind") }>
+	<nav class="seg um-tabs" aria-label={ i18n.T(ctx, "log.kind") }>
 		for _, k := range d.kinds() {
 			<a href={ templ.SafeURL(d.url(k, 0)) } class={ templ.KV("on", k == d.Filter.Kind) } { currentAttr(k == d.Filter.Kind)... }>
 				{ i18n.T(ctx, "log.kind_"+k) }

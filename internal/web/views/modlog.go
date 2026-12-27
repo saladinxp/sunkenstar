@@ -15,7 +15,7 @@ import (
 	"sunkenstar/internal/i18n"
 )
 
-// 管理日志页：横幅、分类、找的条件、一天一段。连着做的同一件事并成一条，不然批量处理一次就占满一屏。
+// 管理日志页：页头、分类、找的条件、一天一段。连着做的同一件事并成一条，不然批量处理一次就占满一屏。
 
 // ModLogData 是管理日志页。
 type ModLogData struct {
@@ -28,7 +28,7 @@ type ModLogData struct {
 	Actors []*ent.User    // 做过操作的人
 	Loc    *time.Location
 
-	// 横幅上的数字：今天、这七天、这七天改过几次设置
+	// 页头下面的数字：今天、这七天、这七天改过几次设置
 	Today, Week, Sets int
 	// 这一页头一天和末一天各有几条（中间几天都在这一页里，数得出来）
 	First, Last int
@@ -545,6 +545,15 @@ func logDetail(ctx context.Context, l *ent.ModLog) string {
 	case modlog.ActionReportDismiss:
 		if n, err := strconv.Atoi(l.Detail); err == nil {
 			return i18n.T(ctx, "log.dismissed", n)
+		}
+	case modlog.ActionNoticeSend:
+		// 发给谁记的是代号，指定几个人时后面接着名字。
+		to, names, _ := strings.Cut(l.Detail, " ")
+		if to == "some" {
+			return joinNames(ctx, strings.Fields(names))
+		}
+		if slices.Contains(forum.NoteAudiences, to) {
+			return i18n.T(ctx, "note.to."+to)
 		}
 	}
 	return l.Detail

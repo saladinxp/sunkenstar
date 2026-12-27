@@ -52,7 +52,7 @@ func (s *Server) renderNotify(w http.ResponseWriter, r *http.Request, status int
 		s.serverError(w, r, err)
 		return
 	}
-	if d.Faces, err = s.svc.NoteFaces(ctx); err != nil {
+	if d.Face, err = s.svc.NoteFace(ctx); err != nil {
 		s.serverError(w, r, err)
 		return
 	}

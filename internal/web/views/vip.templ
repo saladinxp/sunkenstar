@@ -82,6 +82,10 @@ templ vipLockBar(p Page) {
 templ VIPPage(p Page, d VIPData) {
 	@Layout(p) {
 		<div class="wallet-page vip-page">
+			<header>
+				<p class="chip-mono">MEMBERSHIP</p>
+				<h1 class="form-title">{ VIPName(ctx) }</h1>
+			</header>
 			@vipCard(p, d)
 			<ul class="vp-perks">
 				<li class="card">
@@ -169,32 +173,28 @@ templ VIPPage(p Page, d VIPData) {
 // vipCard 是我的会员卡：是谁、到哪一天、还有几天。没开通的写怎么回事。
 templ vipCard(p Page, d VIPData) {
 	{{ on := forum.IsVIP(p.User, d.Now) }}
-	<header class={ "sea", "vp-card", templ.KV("vp-on", on) }>
+	<section class={ "card", "vp-card", templ.KV("vp-on", on) }>
 		<div class="vp-me">
 			if p.User == nil {
 				<span class="vp-seal" aria-hidden="true">
 					@vipGlyph("26")
 				</span>
-				<div>
-					<h1>{ VIPName(ctx) }</h1>
-					<p class="sea-dim">{ i18n.T(ctx, "vip.guest") }</p>
-				</div>
+				<p class="vp-when">{ i18n.T(ctx, "vip.guest") }</p>
 			} else {
 				<span class={ userAv(p.User) + " vp-av" } aria-hidden="true">
 					@face(p.User)
 				</span>
 				<div>
-					<h1 class="sr-only">{ VIPName(ctx) }</h1>
 					<p class="vp-name">
 						{ p.User.Username }
 						if on {
-							<span class="vp-tag">
+							<span class="vip-tag">
 								@vipGlyph("10")
 								{ VIPName(ctx) }
 							</span>
 						}
 					</p>
-					<p class="sea-dim">
+					<p class="vp-when">
 						if on && forum.VIPForever(*p.User.VipUntil, d.Now) {
 							{ i18n.T(ctx, "vip.mine_long") }
 						} else if on {
@@ -209,9 +209,7 @@ templ vipCard(p Page, d VIPData) {
 			}
 		</div>
 		if p.User == nil {
-			<div class="sea-acts">
-				<a class="sea-btn sea-gold" href={ loginURL("/vip") }>{ i18n.T(ctx, "nav.login") }</a>
-			</div>
+			<a class="btn btn-primary btn-sm" href={ loginURL("/vip") }>{ i18n.T(ctx, "nav.login") }</a>
 		}
 		if on && !forum.VIPForever(*p.User.VipUntil, d.Now) {
 			{{ g := vipGaugeOf(ctx, *p.User.VipUntil, d.Now) }}
@@ -224,7 +222,7 @@ templ vipCard(p Page, d VIPData) {
 			</p>
 			@vipGauge(g)
 		}
-	</header>
+	</section>
 }
 
 // vipGauge 是会员卡上的尺：左边是今天，星星停在到期那天。
@@ -241,7 +239,7 @@ templ vipGauge(g vipGaugeData) {
 		}
 		<text class="vp-end" x={ g.at() } y="42" text-anchor={ g.anchor() }>{ i18n.T(ctx, "vip.mine", g.Date) }</text>
 		if g.Pct < 70 {
-			<text x="100%" y="42" text-anchor="end">{ i18n.T(ctx, "vip.adds", g.Span) }</text>
+			<text class={ templ.KV("vp-near", g.Pct > 60) } x="100%" y="42" text-anchor="end">{ i18n.T(ctx, "vip.adds", g.Span) }</text>
 		}
 	</svg>
 }
@@ -393,7 +391,7 @@ templ vipMember(d VIPAdminData, u *ent.User) {
 				</span>
 				<span class="vm-who">
 					<b>{ u.Username }</b>
-					<span class="vm-tag">
+					<span class="vip-tag">
 						@vipGlyph("10")
 						{ VIPName(ctx) }
 					</span>
@@ -556,10 +554,10 @@ templ vipNameRow(p Page, d VIPAdminData) {
 				<div class="sh-edit">
 					<div class="sh-seen" aria-hidden="true">
 						<p class="hint">{ i18n.T(ctx, "vip.seen") }</p>
-						<div class="sea vip-sea">
+						<div class="card vp-card vip-see">
 							<p class="vp-name">
 								{ p.User.Username }
-								<span class="vp-tag">
+								<span class="vip-tag">
 									@vipGlyph("10")
 									<span data-vip-name data-empty={ i18n.T(ctx, "vip.name") }>{ VIPName(ctx) }</span>
 								</span>

@@ -57,7 +57,7 @@ func (d HooksData) set() string {
 	return "pick"
 }
 
-// hookNums 是横幅上的三个数：接着几个、这次启动以来送到几条、几个地址上次没送到。
+// hookNums 是页头下面的三个数：接着几个、这次启动以来送到几条、几个地址上次没送到。
 func hookNums(d HooksData) []bigNum {
 	on, sent, bad := 0, 0, 0
 	for _, w := range d.Items {

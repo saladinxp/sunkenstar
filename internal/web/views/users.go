@@ -70,7 +70,7 @@ func (d UsersAdminData) nextURL() string {
 	return ""
 }
 
-// nums 是横幅上的几个数字。
+// nums 是页头下面的几个数字。
 func (d UsersAdminData) nums() []bigNum {
 	return []bigNum{{Key: "members.n_all", N: d.Counts["all"]}, {Key: "members.n_week", N: d.Counts["week"]}, {Key: "members.n_restricted", N: d.Counts["restricted"], Bad: true}}
 }

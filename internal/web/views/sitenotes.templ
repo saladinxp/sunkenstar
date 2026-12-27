@@ -66,19 +66,7 @@ templ NotifyPage(p Page, d NotifyData) {
 		<div class="admin-wrap">
 			@adminNav(p, "notify")
 			<div class="admin-main">
-				@seaHead(i18n.T(ctx, "note.heading"), i18n.T(ctx, "note.intro"), d.nums()) {
-					if len(d.Faces) > 0 {
-						<p class="sx-art" aria-hidden="true">
-							@starGlyph(34)
-							<i></i>
-							for _, u := range d.Faces {
-								<span class={ userAv(u) }>
-									@face(u)
-								</span>
-							}
-						</p>
-					}
-				}
+				@pageHead(i18n.T(ctx, "note.heading"), i18n.T(ctx, "note.intro"), d.nums())
 				if d.Notice != "" {
 					<p class="callout callout-ok" role="status">{ d.Notice }</p>
 				}
@@ -160,16 +148,16 @@ templ NotifyPage(p Page, d NotifyData) {
 										<span class="notif-dot"></span>
 									</div>
 								</li>
-								if len(d.Faces) > 0 {
+								if d.Face != nil {
 									<li class="card notif sx-dimrow">
 										<div class="notif-link">
-											<span class={ userAv(d.Faces[0]) }>
-												@face(d.Faces[0])
+											<span class={ userAv(d.Face) }>
+												@face(d.Face)
 											</span>
 											<span class="notif-main">
 												<span class="notif-line">
 													<span class="notif-what">
-														<b>{ d.Faces[0].Username }</b>
+														<b>{ d.Face.Username }</b>
 														<span class="notif-kind">{ i18n.T(ctx, "note.like_kind") }</span>
 													</span>
 													<span class="notif-time">{ i18n.RelTime(ctx, d.Now.Add(-time.Hour)) }</span>

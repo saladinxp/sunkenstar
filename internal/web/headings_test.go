@@ -15,7 +15,12 @@ func TestHeadings(t *testing.T) {
 	if n := len(h1.FindAllString(html, -1)); res.StatusCode != http.StatusOK || n != 1 {
 		t.Errorf("私信对话页：%d，有 %d 个 h1", res.StatusCode, n)
 	}
-	for _, p := range []string{"/", "/?page=2", "/?sort=new", "/b/chat", "/b/chat?page=2", "/wallet", "/messages", "/notifications", "/top", "/search", "/u/alice", "/new", "/settings"} {
+	for _, k := range []string{"shop", "vip"} {
+		res, _ := e.do(admin, "POST", "/admin/plugins/"+k+"/toggle", url.Values{"on": {"1"}}, nil)
+		expect(t, res, http.StatusSeeOther)
+	}
+	for _, p := range []string{"/", "/?page=2", "/?sort=new", "/b/chat", "/b/chat?page=2", "/wallet", "/messages", "/notifications", "/top", "/search", "/u/alice", "/new", "/settings", "/settings/username",
+		"/shop", "/shop/orders", "/vip", "/admin/users", "/admin/log", "/admin/boards", "/admin/notify", "/admin/welcome", "/admin/webhooks", "/admin/plugins/shop", "/admin/plugins/topup", "/admin/plugins/vip"} {
 		for _, skin := range []string{"muse", "nano", "clean", "tide"} {
 			res, html := e.do(admin, "GET", p, nil, map[string]string{"Cookie": "skin=" + skin})
 			if res.StatusCode != http.StatusOK {

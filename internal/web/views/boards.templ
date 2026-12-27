@@ -13,9 +13,9 @@ templ BoardsPage(p Page, d BoardsData) {
 		<div class="admin-wrap">
 			@adminNav(p, "boards")
 			<div class="admin-main">
-				@seaHead(i18n.T(ctx, "admin.boards_page"), i18n.T(ctx, "boards.intro"), []bigNum{{Key: "admin.boards", N: len(d.Boards)}, {Key: "admin.threads", N: d.threads()}}) {
-					<p class="um-new">
-						<a class="sea-btn sea-gold" href="/admin/boards/new">{ i18n.T(ctx, "admin.new_board") }</a>
+				@pageHead(i18n.T(ctx, "admin.boards_page"), i18n.T(ctx, "boards.intro"), []bigNum{{Key: "admin.boards", N: len(d.Boards)}, {Key: "admin.threads", N: d.threads()}}) {
+					<p class="pg-act">
+						<a class="btn btn-primary btn-sm" href="/admin/boards/new">{ i18n.T(ctx, "admin.new_board") }</a>
 					</p>
 				}
 				if d.Gone.On {
@@ -139,9 +139,9 @@ templ BoardDeletePage(p Page, d BoardDeleteData) {
 		<div class="admin-wrap">
 			@adminNav(p, "boards")
 			<div class="admin-main">
+				@pageHead(i18n.T(ctx, "bdel.h1", d.Board.Name), d.intro(ctx), nil)
 				if len(d.Boards) == 0 {
-					<section class="card rm mv" aria-labelledby="rm-h">
-						@boardDeleteHead(d, true)
+					<section class="card rm mv" aria-labelledby="pg-h">
 						<div class="rm-end">
 							<a class="btn btn-ghost" href="/admin/boards">{ i18n.T(ctx, "remove.back") }</a>
 						</div>
@@ -152,14 +152,13 @@ templ BoardDeletePage(p Page, d BoardDeleteData) {
 						action={ templ.SafeURL(boardDeleteURL(d.Board.ID)) }
 						class="card rm mv"
 						id="mv"
-						aria-labelledby="rm-h"
+						aria-labelledby="pg-h"
 						hx-get={ boardDeleteURL(d.Board.ID) }
 						hx-trigger="change"
 						hx-select="#mv"
 						hx-target="this"
 						hx-swap="outerHTML"
 					>
-						@boardDeleteHead(d, false)
 						if d.Err != "" {
 							<p class="mv-err" role="alert">{ d.Err }</p>
 						}
@@ -175,18 +174,6 @@ templ BoardDeletePage(p Page, d BoardDeleteData) {
 			</div>
 		</div>
 	}
-}
-
-templ boardDeleteHead(d BoardDeleteData, none bool) {
-	<header class={ "rm-head", templ.KV("rm-none", none) }>
-		<span class="rm-ico">
-			@binIcon()
-		</span>
-		<div>
-			<h1 id="rm-h">{ i18n.T(ctx, "bdel.h1", d.Board.Name) }</h1>
-			<p>{ d.intro(ctx) }</p>
-		</div>
-	</header>
 }
 
 templ boardMoveBody(d BoardDeleteData) {

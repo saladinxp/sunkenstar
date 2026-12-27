@@ -131,10 +131,10 @@ type ShopOrdersData struct {
 	Text string // 没处理成时填的回复
 
 	All   bool            // 后台：看全部，不然只看等处理的
-	Items []forum.ShopRow // 后台：全部商品，横幅上的数字用
+	Items []forum.ShopRow // 后台：全部商品，页头下面的数字用
 }
 
-// shopNums 是后台横幅上的三个数：上架的、等着处理的、一共换走的。
+// shopNums 是后台页头下面的三个数：上架的、等着处理的、一共换走的。
 func shopNums(rows []forum.ShopRow, waiting int) []bigNum {
 	on, sold := 0, 0
 	for _, r := range rows {

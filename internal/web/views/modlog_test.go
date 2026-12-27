@@ -98,6 +98,8 @@ func TestLogTexts(t *testing.T) {
 		"名单":     {&ent.ModLog{Action: "setting", Subject: "words", Detail: `[{"k":"words.block","t":"list","a":"旧词","b":"一\n二\n+3"}]`}, []string{"<s>旧词</s>", "<b>一</b>", "<b>还有 3 个</b>"}, ""},
 		"存坏了的设置": {&ent.ModLog{Action: "setting", Subject: "没有的页", Detail: `[{"k":`}, []string{"没有的页"}, "<dl"},
 		"账号没了":   {&ent.ModLog{Action: "user_delete", TargetUserID: u, Subject: "路人甲", Detail: "#5"}, []string{"删账号", "#5"}, "/u/%E8%B7%AF"},
+		"发给所有人":  {&ent.ModLog{Action: "notice_send", Subject: "周六放电影", Detail: "all"}, []string{"周六放电影", "所有人"}, ">all<"},
+		"发给几个人":  {&ent.ModLog{Action: "notice_send", Subject: "周六放电影", Detail: "some 路人甲 麻薯"}, []string{"路人甲", "麻薯"}, "some"},
 		"驳回":     {&ent.ModLog{Action: "review_reject", Subject: "想发的帖子", Detail: "广告\n原文"}, []string{"理由和原文"}, "<a href=\"/u/%E6%83%B3"},
 	} {
 		html := render(c.l)

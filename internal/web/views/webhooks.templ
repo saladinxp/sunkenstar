@@ -12,15 +12,7 @@ templ HooksPage(p Page, d HooksData) {
 		<div class="admin-wrap">
 			@adminNav(p, "hooks")
 			<div class="admin-main">
-				@seaHead(i18n.T(ctx, "hook.heading"), i18n.T(ctx, "hook.intro"), hookNums(d)) {
-					<p class="hk-fly" aria-hidden="true">
-						@vipGlyph("36")
-						<i></i>
-						for _, k := range hookKinds[:5] {
-							@hookLogo(k)
-						}
-					</p>
-				}
+				@pageHead(i18n.T(ctx, "hook.heading"), i18n.T(ctx, "hook.intro"), hookNums(d))
 				if d.NoURL {
 					@noBase(i18n.T(ctx, "hook.no_url"))
 				}
