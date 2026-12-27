@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -65,7 +66,7 @@ func (s *Server) renderNotify(w http.ResponseWriter, r *http.Request, status int
 // notifyCount 是 GET /admin/notify/count："会发给几个人"，换了发给谁就来问。
 func (s *Server) notifyCount(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	n, err := s.svc.CountNote(r.Context(), q.Get("to"), q.Get("names"))
+	n, err := s.svc.CountNote(r.Context(), cmp.Or(q.Get("to"), "all"), q.Get("names"))
 	if err != nil {
 		s.handleErr(w, r, err)
 		return
