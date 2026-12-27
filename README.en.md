@@ -62,10 +62,16 @@ There are five palettes (Rose gold, Ice, White, Nebula, Teal), each with a light
 **Running it**
 
 - A one-page setup wizard in the browser, and an admin panel with a search box for settings.
-- Moderators for the whole site or for single boards, a report queue, splitting threads, slow mode and timed locks for heated threads, optional auto-hiding of posts several people have reported, pre-moderation, word filters, posting hours, IP bans, a moderation log, and a recycle bin to restore deleted posts.
+- Moderators for the whole site or for single boards, a report queue, splitting threads, slow mode and timed locks for heated threads, optional auto-hiding of posts several people have reported, pre-moderation, word filters, posting hours, IP bans, and a recycle bin to restore deleted posts.
+- A searchable log of what moderators did and which settings were changed, from what to what. Passwords and keys are only marked as replaced, and only admins see the settings part.
+- Send a notification to everyone, premium members, moderators, recent visitors or certain people. See how many have read it, and recall it from those who haven't.
+- An optional welcome message, off by default: newcomers get a private message from you when they sign up or verify their email, and replies land in your inbox.
+- Delete a board by moving its threads to another one. Thread addresses stay the same and the old board address redirects.
+- Optional cleanup of images nobody uses, off by default. Unused uploads wait 7 days, are set aside for 30 more, and only then are deleted.
 - Per-board rules for who can read, start threads and reply.
 - An optional AI spam check with OpenAI, Claude, DeepSeek, any OpenAI-compatible API or a local Ollama. It hides suspicious posts for a moderator to decide on and never deletes anything.
 - Built-in statistics that store counts only, without cookies or outside services.
+- Members can change their username (once every 90 days by default; you can change how often or turn it off). The old name stays reserved for them, and old links and mentions still work.
 - Members can download their data or delete their account. Default privacy policy and terms pages are included.
 
 **Signing in**
