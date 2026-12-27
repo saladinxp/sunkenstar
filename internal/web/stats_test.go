@@ -36,6 +36,11 @@ func waitVisits(t *testing.T, e *env, what string, views, visitors, members int)
 // 只数真的打开了一页的人。
 func TestCountVisits(t *testing.T) {
 	e := newEnv(t)
+	// 人数是估的：盐是随机的，三个人一千多次里会有一次撞进同一格，少数一位。这里接着一份盐固定的草稿数，每次都一样。
+	e.db.DayStat.Create().SetDay(e.svc.Today()).SetViews(0).SetVisitors(0).SetMembers(0).SetState(make([]byte, 16+2*4096)).ExecX(t.Context())
+	if err := e.svc.LoadVisits(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	admin := regUser(t, e, "站长") // Go 自己的浏览器标识，不算
 	guest := e.client(false)
 	ua := map[string]string{"User-Agent": firefox}
